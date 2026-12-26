@@ -1112,8 +1112,8 @@ func checkSkillIntegrity(result *doctorResult, discovered []sync.DiscoveredSkill
 
 	for _, skill := range discovered {
 		entry := store.GetByPath(skill.RelPath)
-		if entry == nil {
-			continue // Local skill without meta — expected, skip silently
+		if entry == nil || entry.Source == "" {
+			continue // Local skill without a source to compare with — expected, skip silently
 		}
 		if entry.FileHashes == nil {
 			skippedNames = append(skippedNames, skill.RelPath)

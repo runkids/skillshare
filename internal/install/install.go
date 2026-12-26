@@ -236,6 +236,13 @@ type TrackedRepoResult struct {
 // friendly skip, not a hard failure.
 var ErrSkipSameRepo = errors.New("already installed from same repo")
 
+const (
+	forceRetry = `To overwrite, run the same install again with --force ("Force overwrite" in the dashboard).`
+	forceHint  = forceRetry + ` --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.`
+	// --track takes no selection.
+	trackedForceHint = forceRetry + ` --force replaces the whole repo and accepts its audit findings.`
+)
+
 // checkExistingConflict compares the repo_url and subdir recorded for an
 // existing skill with the incoming source. recorded is the skill's entry in
 // the source's .metadata.json, or nil; skills installed before that store
@@ -243,7 +250,7 @@ var ErrSkipSameRepo = errors.New("already installed from same repo")
 //   - nil when the directory is empty/invalid (caller should overwrite)
 //   - ErrSkipSameRepo when it is the same skill of the same repo (caller should skip gracefully)
 //   - a descriptive error otherwise, or when no record is found (real conflict)
-func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingCloneURL, incomingSubdir, forceHint string) error {
+func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingCloneURL, incomingSubdir string) error {
 	repoURL, subdir := "", ""
 	if recorded != nil {
 		repoURL, subdir = recorded.RepoURL, recorded.Subdir
@@ -258,8 +265,11 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 		if dirIsEmpty(destPath) {
 			return nil
 		}
+		if err := groupFolderConflict(destPath); err != nil {
+			return err
+		}
 		// Non-empty directory without a record — unknown origin.
-		return fmt.Errorf("already exists. To overwrite: %s", forceHint)
+		return fmt.Errorf("already exists. %s", forceHint)
 	}
 
 	// Updating a skill installed from ".../skills/" records "skills//name".
@@ -268,7 +278,17 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 	}
 
 	// Another repo, or another skill of it — real conflict with provenance info.
-	return fmt.Errorf("already exists (installed from %s). To overwrite: %s", repoURL, forceHint)
+	return fmt.Errorf("already exists (installed from %s). %s", repoURL, forceHint)
+}
+
+// groupFolderConflict refuses a folder that is no skill but holds other skills, because
+// --force would delete them all. The dashboard offers Force overwrite for errors that
+// start with "already exists", so this one does not.
+func groupFolderConflict(destPath string) error {
+	if _, err := os.Stat(filepath.Join(destPath, "SKILL.md")); err != nil && hasDescendantSkillFile(destPath) {
+		return errors.New("a folder with this name holds other skills. Install under another name (--name) or into another folder (--into); --force would delete those skills")
+	}
+	return nil
 }
 
 // dirIsEmpty returns true if the directory has no entries (or only OS junk
@@ -313,17 +333,6 @@ func normalizeCloneURL(u string) string {
 	u = strings.TrimPrefix(u, "https://")
 	u = strings.TrimPrefix(u, "http://")
 	return strings.ToLower(u)
-}
-
-// buildForceHint constructs a user-facing hint like
-// "skillshare install <source> --into <dir> --force".
-func buildForceHint(rawSource, into string) string {
-	cmd := "skillshare install " + rawSource
-	if into != "" {
-		cmd += " --into " + into
-	}
-	cmd += " --force"
-	return cmd
 }
 
 // removeAll is a test hook used by audit/install paths.
