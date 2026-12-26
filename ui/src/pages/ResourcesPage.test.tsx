@@ -475,7 +475,11 @@ describe('Link folder', () => {
     localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
-    vi.mocked(api.getConfig).mockResolvedValue({ config: { FollowSourceLinks: false }, raw: '' });
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: { FollowSourceLinks: false },
+      raw: '',
+      revision: '',
+    });
     vi.mocked(api.createSourceLink).mockResolvedValue({
       path: '/source/_team',
       target: '/work/team',

@@ -146,7 +146,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		}
 		missing := len(held) > 0 && !sparseHolds(held, source.Subdir)
 		if missing && (opts.Update || !opts.Force) {
-			return nil, otherSubdirError(source, opts.Into, trackedName, held)
+			return nil, otherSubdirError(source, trackedName, held)
 		}
 		if missing {
 			if dropped := droppedSparsePaths(held, source.Subdir); len(dropped) > 0 {
@@ -157,14 +157,13 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
-			hint := trackForceHint(source.Raw, opts.Into)
 			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
 			}
 			if existingURL != "" {
-				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). To overwrite: %s", trackedName, existingURL, hint)
+				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). %s", trackedName, existingURL, trackedForceHint)
 			}
-			return nil, fmt.Errorf("tracked repo '%s' already exists. To overwrite: %s", trackedName, hint)
+			return nil, fmt.Errorf("tracked repo '%s' already exists. %s", trackedName, trackedForceHint)
 		}
 		// A local source that is, or lies inside, the destination would be
 		// replaced under itself; a clone cannot carry its uncommitted work.
@@ -372,8 +371,6 @@ type TrackedPartMissingError struct {
 	Held    []string // the subdirectories the checkout holds
 	Want    string   // the requested subdirectory; empty for the whole repository
 	Dropped []string // the held subdirectories replacing the checkout removes
-	plain   string   // the command that installs Want without --track
-	force   string   // the command that replaces the tracked repo
 }
 
 func (e *TrackedPartMissingError) Error() string {
@@ -381,28 +378,21 @@ func (e *TrackedPartMissingError) Error() string {
 	if want == "" {
 		want = "the whole repository"
 	}
-	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run it without --track: %s. To replace the tracked repo with it: %s",
-		e.Repo, strings.Join(e.Held, ", "), want, want, e.plain, e.force)
+	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run the same install without --track and --name. To replace the tracked repo and any local changes in it, run it with --force and without --update.",
+		e.Repo, strings.Join(e.Held, ", "), want, want)
 	if len(e.Dropped) > 0 {
-		msg += fmt.Sprintf(" (it will no longer hold %s)", strings.Join(e.Dropped, ", "))
+		msg += fmt.Sprintf(" Replacing it removes %s.", strings.Join(e.Dropped, ", "))
 	}
 	return msg
 }
 
-func otherSubdirError(source *Source, into, trackedName string, held []string) error {
+func otherSubdirError(source *Source, trackedName string, held []string) error {
 	return &TrackedPartMissingError{
 		Repo:    trackedName,
 		Held:    held,
 		Want:    sparseRel(source.Subdir),
 		Dropped: droppedSparsePaths(held, source.Subdir),
-		plain:   strings.TrimSuffix(buildForceHint(source.Raw, into), " --force"),
-		force:   trackForceHint(source.Raw, into),
 	}
-}
-
-// trackForceHint is the command that replaces a tracked repo.
-func trackForceHint(rawSource, into string) string {
-	return strings.Replace(buildForceHint(rawSource, into), " --force", " --track --force", 1)
 }
 
 func errTrackedNeedsBranch(ref string) error {

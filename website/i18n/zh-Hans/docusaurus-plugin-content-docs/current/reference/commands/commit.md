@@ -53,6 +53,8 @@ flowchart TD
 
 如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`commit` 会打印一条 "Git root mismatch" 错误，并说明解决方式：把 `git_root` 改回仓库所在的作用域，或在可行时，在配置的作用域建立全新仓库。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
 
+如果你把某个 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了这个 Git 仓库之外，而提交会从仓库中删除它的文件，`commit` 会在暂存任何内容之前中止。`--dry-run` 同样适用。参见[如何继续](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
+
 ## 前提条件
 
 你的 skills source 目录必须是一个 git 仓库：
