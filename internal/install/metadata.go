@@ -71,7 +71,7 @@ type MetadataEntry struct {
 	TreeHash    string            `json:"tree_hash,omitempty"`
 	Commit      string            `json:"commit,omitempty"` // full SHA; the lockfile records it
 	FileHashes  map[string]string `json:"file_hashes,omitempty"`
-	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
+	Layout      string            `json:"layout,omitempty"` // local installs: one of the Layout constants
 	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
 	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.

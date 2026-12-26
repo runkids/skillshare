@@ -79,6 +79,10 @@ func updateAllLogOutcome(results []updateResultItem) (status, msg string, failed
 // the dashboard offers Force Retry on its "(try force update)" hint.
 const locallyModifiedMessage = "has local changes since install (try force update)"
 
+// locallyModifiedLocalAgent is the reason for an agent from a local folder. It
+// has no recorded commit to merge from, so the dashboard must not offer Merge.
+const locallyModifiedLocalAgent = "was edited since install, and its source is a local folder, so the edits cannot be merged (try force update)"
+
 // updateFailure reports a failed skill or agent update. A merge conflict keeps
 // the force hint: discarding the local edits is the other way to update.
 func updateFailure(name, kind string, err error) updateResultItem {
@@ -286,17 +290,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		}
 	}
 
-	source, err := install.AgentRepoSource(entry, s.parseOpts())
-	if err != nil {
-		return updateResultItem{Name: metaKey, Kind: "agent", Action: "error", Message: "invalid source: " + err.Error()}
-	}
-
-	var discovery *install.DiscoveryResult
-	if source.HasSubdir() {
-		discovery, err = install.DiscoverFromGitSubdir(source)
-	} else {
-		discovery, err = install.DiscoverFromGit(source)
-	}
+	discovery, err := install.DiscoverAgentSource(entry, s.projectRoot, s.parseOpts())
 	if err != nil {
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "error", Message: err.Error()}
 	}
@@ -320,10 +314,21 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 	}
 
+	if path, ok := install.RecordedLocalPath(entry.Source, s.projectRoot); ok {
+		hash, err := utils.FileHashFormatted(path)
+		if err == nil && hash == entry.FileHashes[filepath.Base(localAgent.SourcePath)] {
+			return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
+		}
+	}
+
 	// Checked only once there is a new version to write over the local edits.
 	modified := !force && entry.AgentLocallyModified(localAgent.SourcePath)
 	if modified && !merge {
-		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: locallyModifiedMessage}
+		message := locallyModifiedMessage
+		if entry.IsLocalSource() {
+			message = locallyModifiedLocalAgent
+		}
+		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: message}
 	}
 
 	opts := install.InstallOptions{

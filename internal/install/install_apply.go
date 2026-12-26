@@ -227,12 +227,37 @@ func AgentRepoSource(entry *MetadataEntry, opts ParseOptions) (*Source, error) {
 		// Whole-repo SSH and file:// sources join the path with "//".
 		raw = strings.TrimSuffix(root, "/")
 	}
+	if entry.IsLocalSource() {
+		raw += "/" // ".." alone does not parse as a path
+	}
 	source, err := ParseSourceWithOptions(raw, opts)
 	if err != nil {
 		return nil, err
 	}
 	source.ApplyRecordedBranch(entry.Branch)
 	return source, nil
+}
+
+// DiscoverAgentSource discovers the repository or folder the agent of entry was
+// installed from. A relative folder resolves against projectRoot. The caller
+// cleans the result up with CleanupDiscovery.
+func DiscoverAgentSource(entry *MetadataEntry, projectRoot string, opts ParseOptions) (*DiscoveryResult, error) {
+	source, err := AgentRepoSource(entry, opts)
+	if err != nil {
+		return nil, fmt.Errorf("invalid source: %w", err)
+	}
+	switch {
+	case source.Type == SourceTypeLocalPath:
+		dir, ok := RecordedLocalPath(source.Raw, projectRoot)
+		if !ok {
+			return nil, fmt.Errorf("relative source %s has no project to resolve against", source.Raw)
+		}
+		source.Path = dir
+		return DiscoverLocal(source)
+	case source.HasSubdir():
+		return DiscoverFromGitSubdir(source)
+	}
+	return DiscoverFromGit(source)
 }
 
 // AgentBlobPath is the repository path of the agent file source names: where
@@ -752,6 +777,11 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		}
 		if err := opts.checkReplacement(destPath); err != nil {
 			return nil, err
+		}
+		// Replacing a folder that holds the source would delete the rest of it.
+		// The same folder is fine: it is copied before it is replaced.
+		if src := filepath.Join(discoverySourceRoot(discovery), filepath.FromSlash(skill.Path)); discovery.Source.Type == SourceTypeLocalPath && pathWithin(destPath, src) && !pathWithin(src, destPath) {
+			return nil, fmt.Errorf("source %s is inside the install destination %s; nothing to install", src, destPath)
 		}
 		// Stage the new content in a temp dir and swap only after the copy and
 		// audit pass, so a failed or blocked install keeps the previously

@@ -59,6 +59,7 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 	var agents []check.AgentCheckResult
 	if only == nil {
 		agents = check.CheckAgents(agentsDir)
+		check.CompareLocalAgentSources(agents, projectRoot)
 	}
 
 	// Total = repos + URL groups (the actual network-bound work units).
