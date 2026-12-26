@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -371,6 +372,120 @@ targets: {}
 	// No half-success: the skill must NOT be installed.
 	if sb.FileExists(filepath.Join(sb.SourcePath, "skill-one")) {
 		t.Error("skill-one should NOT be installed when the -a agent filter fails")
+	}
+}
+
+// Asking for agents only installs no skill and opens no skill prompt (#1812).
+func TestInstall_MixedRepo_AgentsOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		files []string
+		json  []string
+	}{
+		{"named", []string{"-a", "tutor"}, []string{"agents/tutor.md"}, []string{"tutor"}},
+		{"kind", []string{"--kind", "agent"}, []string{"agents/coach.md", "agents/tutor.md"}, []string{"coach", "tutor"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			pack := writeLocalPack(t, sb)
+			initGitRepo(t, pack)
+
+			res := sb.RunCLI(append([]string{"install", "file://" + pack, "-g", "--json"}, tc.flags...)...)
+			res.AssertSuccess(t)
+
+			if got := installedMarkdown(t, filepath.Dir(sb.SourcePath)); !slices.Equal(got, tc.files) {
+				t.Errorf("installed %v, want %v", got, tc.files)
+			}
+			if got := jsonStrings(t, parseJSON(t, res.Stdout)["skills"]); !slices.Equal(got, tc.json) {
+				t.Errorf("JSON lists %v, want %v", got, tc.json)
+			}
+		})
+	}
+}
+
+// The duplicate check compares skills, so it does not stand in the way of agents.
+func TestInstall_MixedRepo_AgentAfterSkillInFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	pack := writeLocalPack(t, sb)
+	initGitRepo(t, pack)
+	sb.RunCLI("install", "file://"+pack, "-g", "-s", "notes", "--into", "team").AssertSuccess(t)
+
+	sb.RunCLI("install", "file://"+pack, "-g", "-a", "tutor").AssertSuccess(t)
+}
+
+// Tracking agents of a repository without any used to succeed and leave its
+// skills in the agents folder. A forced replacement keeps the tracked copy.
+func TestInstall_TrackKindAgent_RepoWithoutAgentsFails(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	pack := writeLocalPack(t, sb)
+	agents := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+	initGitRepo(t, pack)
+	sb.RunCLI("install", pack, "-g", "--track", "--kind", "agent").AssertSuccess(t)
+	for _, args := range [][]string{{"rm", "-rq", "agents"}, {"commit", "-qm", "drop agents"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = pack
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s %v", args, out, err)
+		}
+	}
+
+	res := sb.RunCLI("install", pack, "-g", "--track", "--kind", "agent", "--force")
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "no agents to track")
+	res.AssertAnyOutputContains(t, "only committed files count")
+	res.AssertOutputNotContains(t, "Failed to clone")
+	if !sb.FileExists(filepath.Join(agents, "_pack", "agents", "tutor.md")) {
+		t.Error("the refused replacement removed the tracked repo")
+	}
+
+	sb.RunCLI("install", pack, "-g", "--track", "--kind", "agent", "--name", "other").AssertFailure(t)
+	if sb.FileExists(filepath.Join(agents, "_other")) {
+		t.Error("a refused install left the clone behind")
+	}
+}
+
+// Sync delivers agents kept outside an agents/ folder of a tracked repo, so
+// tracking them works beside skills; a skill's own files are not agents.
+func TestInstall_TrackKindAgent_AgentsOutsideAgentsFolder(t *testing.T) {
+	for _, tc := range []struct {
+		files []string
+		ok    bool
+	}{
+		{[]string{"reviewer.md"}, true},
+		{[]string{"team/reviewer.md"}, true},
+		{[]string{"skills/notes/reference.md"}, false},
+		{[]string{"CLAUDE.md"}, false},
+		{[]string{".github/reviewer.md"}, false},
+		{[]string{"agents/README.md", "reviewer.md"}, false}, // an agents/ folder is the only place looked at
+	} {
+		t.Run(strings.Join(tc.files, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			repo := filepath.Join(t.TempDir(), "mixed")
+			sb.WriteFile(filepath.Join(repo, "skills", "notes", "SKILL.md"), "# Notes\n")
+			for _, file := range tc.files {
+				sb.WriteFile(filepath.Join(repo, filepath.FromSlash(file)), "# Text\n")
+			}
+			initGitRepo(t, repo)
+
+			res := sb.RunCLI("install", repo, "-g", "--track", "--kind", "agent")
+
+			if tc.ok {
+				res.AssertSuccess(t)
+				res.AssertAnyOutputContains(t, "reviewer")
+			} else {
+				res.AssertFailure(t)
+				res.AssertAnyOutputContains(t, "no agents to track")
+			}
+		})
 	}
 }
 

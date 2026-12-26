@@ -10,6 +10,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  TriangleAlert,
 } from 'lucide-react';
 import { api, type CompiledRule } from '../api/client';
 import Switch from '../components/Switch';
@@ -20,7 +21,7 @@ import PageHeader from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
-import { useT } from '../i18n';
+import { plural, useT } from '../i18n';
 import { getCachedAuditResult } from '../lib/auditCache';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import AuditRulesYaml from './AuditRulesYaml';
@@ -54,6 +55,7 @@ export default function AuditRulesPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [openRule, setOpenRule] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmBuiltinOff, setConfirmBuiltinOff] = useState(false);
   const [yamlSave, setYamlSave] = useState<{
     dirty: boolean;
     saving: boolean;
@@ -79,6 +81,17 @@ export default function AuditRulesPage() {
     },
     onError: (e: Error) => toast(e.message, 'error'),
   });
+  const setBuiltin = useMutation({
+    mutationFn: (enabled: boolean) => api.setBuiltinRules(enabled),
+    onSuccess: (res) => {
+      void invalidate(queryClient, 'auditRulesChanged');
+      toast(
+        t(res.builtin.enabled ? 'auditRules.toast.builtinOn' : 'auditRules.toast.builtinOff'),
+        'success',
+      );
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  });
   const setProfile = useMutation({
     mutationFn: (profile: string) => api.setAuditProfile(profile),
     onSuccess: (res) => {
@@ -89,6 +102,7 @@ export default function AuditRulesPage() {
   });
 
   const rules = compiled.data?.rules ?? [];
+  const builtin = compiled.data?.builtin;
   const stats = useMemo(() => {
     let enabled = 0,
       custom = 0;
@@ -258,6 +272,37 @@ export default function AuditRulesPage() {
         </Button>
       </div>
 
+      {builtin && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Switch
+            checked={builtin.enabled}
+            aria-labelledby="audit-builtin-rules"
+            disabled={setBuiltin.isPending}
+            onChange={(on) => (on ? setBuiltin.mutate(true) : setConfirmBuiltinOff(true))}
+          />
+          <span id="audit-builtin-rules" className="text-[13px] font-semibold">
+            {t('auditRules.builtin.label')}
+          </span>
+          <span className="min-w-0 flex-1 text-[13px] text-ink-3">
+            {t(
+              builtin.enabled
+                ? plural('auditRules.builtin.hintOn', builtin.count)
+                : 'auditRules.builtin.hintOff',
+              { count: builtin.count },
+            )}
+            {isProjectMode && builtin.source === 'global' && (
+              <> · {t('auditRules.builtin.fromGlobal')}</>
+            )}
+          </span>
+        </div>
+      )}
+      {builtin && !builtin.enabled && (
+        <div className="ss-note warn">
+          <TriangleAlert size={16} />
+          <div className="flex-1">{t('auditRules.builtin.offNote')}</div>
+        </div>
+      )}
+
       {compiled.error ? (
         <div className="ss-note bad">
           <AlertCircle size={16} />
@@ -287,6 +332,8 @@ export default function AuditRulesPage() {
         <div className="ss-list">
           {groups.map(([pattern, groupRules]) => {
             const expanded = open.has(pattern);
+            // A group toggle would drop the overrides saved for when built-in rules are back on.
+            const builtinOff = rules.some((r) => r.pattern === pattern && r.builtinOff);
             return (
               <Fragment key={pattern}>
                 <div className="ss-gh !min-h-[46px]">
@@ -316,6 +363,7 @@ export default function AuditRulesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={builtinOff}
                         onClick={() => toggle.mutate({ pattern, enabled: true })}
                       >
                         {t('auditRules.pattern.enableAll')}
@@ -323,6 +371,7 @@ export default function AuditRulesPage() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        disabled={builtinOff}
                         onClick={() => toggle.mutate({ pattern, enabled: false })}
                       >
                         {t('auditRules.pattern.disableAll')}
@@ -371,6 +420,21 @@ export default function AuditRulesPage() {
           reset.mutate();
         }}
       />
+      <ConfirmDialog
+        open={confirmBuiltinOff}
+        variant="danger"
+        title={t('auditRules.builtin.confirm.title')}
+        message={t(plural('auditRules.builtin.confirm.message', builtin?.count), {
+          count: builtin?.count ?? 0,
+        })}
+        confirmText={t('auditRules.builtin.confirm.confirmText')}
+        cancelText={t('auditRules.confirm.cancel')}
+        onCancel={() => setConfirmBuiltinOff(false)}
+        onConfirm={() => {
+          setConfirmBuiltinOff(false);
+          setBuiltin.mutate(false);
+        }}
+      />
     </div>
   );
 }
@@ -396,7 +460,15 @@ function RuleRow({
       <div className="ss-r !min-h-[46px]">
         <Switch
           checked={rule.enabled}
-          aria-label={t(rule.enabled ? 'auditRules.toggle.disable' : 'auditRules.toggle.enable')}
+          disabled={rule.builtinOff}
+          title={rule.builtinOff ? t('auditRules.builtin.ruleOff') : undefined}
+          aria-label={t(
+            rule.builtinOff
+              ? 'auditRules.builtin.ruleOff'
+              : rule.enabled
+                ? 'auditRules.toggle.disable'
+                : 'auditRules.toggle.enable',
+          )}
           onChange={onToggle}
         />
         <button

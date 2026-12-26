@@ -435,10 +435,12 @@ complete -c skillshare -n '__fish_skillshare_using_command audit' -l analyzer -r
 complete -c skillshare -n '__fish_skillshare_using_command audit' -l help -s h -d 'Show help'
 
 # audit rules
-complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -a 'disable enable severity reset init' -d 'Rules command'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -a 'disable enable severity reset init builtin' -d 'Rules command'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l pattern -r -d 'Filter by pattern name'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l severity -r -a 'critical high medium low info' -d 'Filter by minimum severity'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l disabled -d 'Only show disabled rules'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l yes -s y -d 'Turn off built-in rules without asking'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules; and __fish_seen_subcommand_from builtin' -a 'on off' -d 'Turn built-in rules on or off'
 
 # hub subcommands
 complete -c skillshare -n '__fish_skillshare_using_command hub' -a add -d 'Add hub'

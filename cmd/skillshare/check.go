@@ -264,7 +264,7 @@ func runCheckCommand(args []string) error {
 				logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, err)
 				return err
 			}
-			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), opts.groups, opts.json, opts.exitCode, parseOptsFromProjectConfig(projectCfg))
+			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), cwd, opts.groups, opts.json, opts.exitCode, parseOptsFromProjectConfig(projectCfg))
 			logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 			return cmdErr
 		}
@@ -281,7 +281,7 @@ func runCheckCommand(args []string) error {
 	// Agent-only check: scan agents source directory and skip repo checks.
 	if kind == kindAgents {
 		agentsDir := cfg.EffectiveAgentsSource()
-		cmdErr := renderAgentCheck(agentsDir, opts.groups, opts.json, opts.exitCode, parseOptsFromConfig(cfg))
+		cmdErr := renderAgentCheck(agentsDir, "", opts.groups, opts.json, opts.exitCode, parseOptsFromConfig(cfg))
 		logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 		return cmdErr
 	}
@@ -371,7 +371,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
 			ui.Next("skillshare install <repo> --track", "add a tracked repository")
 		}
-		return finishCheck(nil, nil, nil, agentsDir, opts)
+		return finishCheck(nil, nil, nil, agentsDir, projectRoot, opts)
 	}
 
 	// Collect & group
@@ -419,13 +419,13 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		warnings := unknownSkillTargetWarnings(sourceDir, extraTargetNames, walk)
 		renderCheckResults(repoResults, skillResults, newSkills, false, warnings, start)
 	}
-	return finishCheck(repoResults, skillResults, newSkills, agentsDir, opts)
+	return finishCheck(repoResults, skillResults, newSkills, agentsDir, projectRoot, opts)
 }
 
 // finishCheck closes a whole-source check: it checks the agents when agentsDir
 // is set (--all), writes the JSON result, and decides the exit status from
 // everything that was checked.
-func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir string, opts *checkOptions) error {
+func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir, projectRoot string, opts *checkOptions) error {
 	tally := tallyCheck(repos, skills)
 	output := checkOutput{TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
 	if output.NewSkills == nil {
@@ -442,7 +442,7 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 		if !opts.json {
 			ui.Section("Agents")
 		}
-		agents, err := collectAgentCheck(agentsDir, nil, opts.json, opts.parseOpts)
+		agents, err := collectAgentCheck(agentsDir, projectRoot, nil, opts.json, opts.parseOpts)
 		if err != nil {
 			return err
 		}
@@ -989,8 +989,8 @@ func formatSourceShort(source string) string {
 
 // renderAgentCheck checks the agents in agentsDir and displays the results
 // (text or JSON).
-func renderAgentCheck(agentsDir string, groups []string, jsonMode, exitCode bool, parseOpts install.ParseOptions) error {
-	agentResults, err := collectAgentCheck(agentsDir, groups, jsonMode, parseOpts)
+func renderAgentCheck(agentsDir, projectRoot string, groups []string, jsonMode, exitCode bool, parseOpts install.ParseOptions) error {
+	agentResults, err := collectAgentCheck(agentsDir, projectRoot, groups, jsonMode, parseOpts)
 	if err != nil {
 		if jsonMode {
 			return writeJSONError(err)
@@ -1011,8 +1011,8 @@ func renderAgentCheck(agentsDir string, groups []string, jsonMode, exitCode bool
 
 // collectAgentCheck checks the agents in agentsDir against their recorded
 // sources. If groups is non-empty, only agents in those group subdirectories
-// are checked. quiet leaves the spinner out.
-func collectAgentCheck(agentsDir string, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
+// are checked. projectRoot is "" in global mode. quiet leaves the spinner out.
+func collectAgentCheck(agentsDir, projectRoot string, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
 	agentResults := check.CheckAgents(agentsDir)
 
 	if len(groups) > 0 {
@@ -1022,6 +1022,8 @@ func collectAgentCheck(agentsDir string, groups []string, quiet bool, parseOpts 
 		}
 		agentResults = filtered
 	}
+
+	check.CompareLocalAgentSources(agentResults, projectRoot)
 
 	trackedIndices := make([]int, 0, len(agentResults))
 	tracked := make([]check.AgentCheckResult, 0, len(agentResults))

@@ -189,7 +189,8 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | GET | `/api/audit/rules` | 사용자 지정 audit rules YAML 조회 |
 | PUT | `/api/audit/rules` | 사용자 지정 audit rules 저장(regex 검증) |
 | POST | `/api/audit/rules` | 초기 audit-rules.yaml 생성 |
-| GET | `/api/audit/rules/compiled` | built-in rule과 사용자 지정 rule을 병합한 모든 rule, 그리고 활성 profile |
+| GET | `/api/audit/rules/compiled` | built-in rule과 사용자 지정 rule을 병합한 모든 rule, 활성 profile, 그리고 built-in rule 실행 여부 |
+| POST | `/api/audit/rules/builtin` | 모든 built-in rule을 끄거나 다시 켬 (`{"enabled": false}`) |
 | POST | `/api/audit/rules/toggle` | rule 또는 패턴 전체를 활성화, 비활성화, 재평가 |
 | POST | `/api/audit/rules/reset` | 사용자 지정 rule을 삭제하고 built-in 기본값으로 복원 |
 | PATCH | `/api/audit/policy` | `blockThreshold`, `profile`, 또는 둘 다 설정 |
