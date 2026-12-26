@@ -61,7 +61,9 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 
 	info, err := os.Stat(agentPath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if broken := brokenLinkBlockingSync(agentPath, mode == "symlink"); broken != nil {
+			err = broken
+		} else if os.IsNotExist(err) {
 			row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
 			result.addCheck("agent_target_"+name, checkPass,
 				fmt.Sprintf("Agent target %s: not created yet", name), details)

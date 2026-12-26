@@ -137,6 +137,7 @@ Source link 검사는 global과 project mode 모두에서 수행됩니다. sourc
   - "N skills not synced"는 `sync`가 배치할 skill만 센다. `sync`가 의도적으로 건너뛰는 것(`standard`/`prefixed` naming에서 잘못된 이름)은 제외한다
 - Agents: sync mode, linked 개수, drift 탐지. Developer Mode가 없는 Windows에서는 `merge`가 `copy`로 표시되며, 최신 상태의 관리되는 복사본은 linked로 집계됩니다. skillshare가 소유하지 않는 내용이 같은 로컬 파일은 유지됩니다. copy fallback에서 agent 개수는 이를 `local preserved`로 따로 표시합니다(예: `0/1 linked, 1 local preserved`).
 - 깨진 symlink 없음
+- 깨진 target 링크: skills, agents, extras 폴더 자체나 그 상위 폴더가 존재하지 않는 위치를 가리키는 링크이면 `sync`가 사용할 수 없으므로 오류가 되며, 링크와 그 위치를 알려 줍니다. symlink 모드에서는 폴더보다 위에 있는 링크만 해당합니다
 - 의도치 않은 local 충돌에 대한 중복 skill 검사:
   - `merge` 모드: 건너뜀 (local skill은 예상된 것)
   - `copy` 모드: manifest로 관리되는 복사본은 무시하며, local 충돌 복사본만 경고

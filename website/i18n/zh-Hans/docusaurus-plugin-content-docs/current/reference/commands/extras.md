@@ -344,7 +344,7 @@ skillshare extras remove app@rules --prune
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
 
-切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
+切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。例外是 target 文件夹本身或其上层文件夹是指向不存在位置的链接：`sync` 会保留该链接并报错，请删除链接，或恢复它指向的文件夹。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
 
 ---
 

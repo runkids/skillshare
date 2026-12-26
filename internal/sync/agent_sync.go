@@ -81,6 +81,9 @@ func SyncAgents(agents []resource.DiscoveredResource, sourceDir, targetDir, mode
 		}
 		return result, nil
 	}
+	if err := BrokenTargetLinkError(targetDir); err != nil {
+		return nil, err
+	}
 
 	switch mode {
 	case "copy":
@@ -387,6 +390,9 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 
 	// With a trailing slash the path means what a link leads to, not the link.
 	targetDir = filepath.Clean(targetDir)
+	if err := BrokenTargetLinkError(filepath.Dir(targetDir)); err != nil {
+		return nil, err
+	}
 	info, err := os.Lstat(targetDir)
 	if err == nil {
 		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
@@ -634,6 +640,11 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 	left, err := leaveSymlinkMode(targetDir, sourceDir, "copy", dryRun)
 	if err != nil {
 		return nil, err
+	}
+	if !left {
+		if err := BrokenTargetLinkError(targetDir); err != nil {
+			return nil, err
+		}
 	}
 	// Outputs are tracked so prune removes only what skillshare wrote.
 	copies := loadCopyTracker(targetDir)

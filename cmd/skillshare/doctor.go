@@ -765,9 +765,22 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 	return cache
 }
 
+// brokenLinkBlockingSync reports the broken link that stops sync from using path.
+// Where sync writes path itself as a link, only a link above it is in the way.
+func brokenLinkBlockingSync(path string, linkItself bool) error {
+	if linkItself {
+		path = filepath.Dir(filepath.Clean(path))
+	}
+	return sync.BrokenTargetLinkError(path)
+}
+
 func checkTargetIssues(target config.TargetConfig, source, mode string) []string {
 	sc := target.SkillsConfig()
 	var targetIssues []string
+
+	if err := brokenLinkBlockingSync(sc.Path, mode == "symlink"); err != nil {
+		return []string{err.Error()}
+	}
 
 	info, err := os.Lstat(sc.Path)
 	if err != nil {
@@ -1558,7 +1571,10 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 		var targetErrors, targetWarnings []string
 		for _, t := range extra.Targets {
 			targetPath := resolveDoctorExtraTarget(t.Path, isProject, projectRoot)
-			if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
+			if err := brokenLinkBlockingSync(targetPath, extra.File == "" && t.Mode == "symlink"); err != nil {
+				reachable++ // the error says more than "parent dir missing"
+				targetErrors = append(targetErrors, extra.Name+" → "+shortenPath(t.Path)+": "+err.Error())
+			} else if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
 				reachable++
 				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath)
 				targetErrors = append(targetErrors, errs...)
