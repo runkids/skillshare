@@ -247,7 +247,7 @@ skillshare sync
 `push`/`pull` 通过 git 同步实际的 Skill **文件**。`install` from config 则从 **source URL** 重新下载。两者是互补的 —— 具体该用哪个，参见 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。
 :::
 
-使用不带参数的 install 时，`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 和 `--update` 不受支持（它们需要 source 参数）。`--dry-run`、`--force`、`--skip-audit` 以及阈值覆盖项（`--audit-threshold` / `--threshold` / `-T`）可以正常使用。
+使用不带参数的 install 时，`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes` 和 `--update` 不受支持（它们需要 source 参数）。`--dry-run`、`--force`、`--skip-audit` 以及阈值覆盖项（`--audit-threshold` / `--threshold` / `-T`）可以正常使用。在项目中，`--dry-run` 不会 fetch：tracked 仓库有本地 commit 时，只会警告移动到锁定的 commit 可能被拒绝。
 
 ### CI 中的 frozen 安装 {#frozen-install}
 

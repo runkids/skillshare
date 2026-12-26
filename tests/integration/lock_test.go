@@ -773,7 +773,7 @@ func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
 	}
 }
 
-func TestLock_DryRunRefusesTrackedRepoWithLocalCommitsOrEdits(t *testing.T) {
+func TestLock_DryRunChecksTrackedRepoForLocalWork(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	project, other, bump := trackedPair(t, sb)
@@ -802,16 +802,18 @@ func TestLock_DryRunRefusesTrackedRepoWithLocalCommitsOrEdits(t *testing.T) {
 		res.AssertOutputNotContains(t, "would move to locked commit")
 	}
 
-	// Local commits refuse without --force and preview the move with --force.
+	// Local commits: only the fetch of the real run tells whether they are lost,
+	// so the preview warns, and it shows the move with --force.
 	testutil.ConfigureGitUser(t, clone)
 	testutil.RunGit(t, clone, "add", "-A")
 	testutil.RunGit(t, clone, "commit", "-m", "mine")
 	headBefore := testutil.RunGit(t, clone, "rev-parse", "HEAD")
 
-	dryRefused := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
-	dryRefused.AssertFailure(t)
-	dryRefused.AssertAnyOutputContains(t, "local commits")
-	dryRefused.AssertOutputNotContains(t, "would move to locked commit")
+	dryWarned := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	dryWarned.AssertSuccess(t)
+	dryWarned.AssertAnyOutputContains(t, "has local commits")
+	dryWarned.AssertAnyOutputContains(t, "may be refused")
+	dryWarned.AssertOutputNotContains(t, "would move to locked commit")
 	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != headBefore {
 		t.Fatalf("dry-run changed HEAD: got %s, want %s", got, headBefore)
 	}
@@ -824,3 +826,32 @@ func TestLock_DryRunRefusesTrackedRepoWithLocalCommitsOrEdits(t *testing.T) {
 	}
 }
 
+// My commit was merged upstream and a teammate's lock holds it. The clone does
+// not know that before a fetch, so the preview must not fail where the install works.
+func TestLock_DryRunDoesNotFailOnCommitsMergedUpstream(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, other, _ := trackedPair(t, sb)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+	testutil.ConfigureGitUser(t, clone)
+	sb.WriteFile(filepath.Join(clone, "mine.md"), "my notes\n")
+	testutil.RunGit(t, clone, "add", "-A")
+	testutil.RunGit(t, clone, "commit", "-m", "mine")
+	testutil.RunGit(t, clone, "push", "origin", "HEAD:refs/heads/mine")
+
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "fetch", "origin", "mine")
+	testutil.RunGit(t, seed, "merge", "--no-ff", "-m", "merge mine", "FETCH_HEAD")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+	sb.WriteFile(
+		filepath.Join(other, ".skillshare", install.LockFileName),
+		sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)),
+	)
+
+	preview := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "may be refused")
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+}

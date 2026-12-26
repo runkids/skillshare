@@ -336,8 +336,15 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 					if entry != nil {
 						installed = entry.Commit
 					}
-					if err := checkRelockGitRepo(destPath, locked, installed, opts); err != nil {
+					ownCommits, err := checkRelockGitRepo(destPath, locked, installed, opts)
+					if err != nil {
 						fail(displayName, err)
+						continue
+					}
+					if ownCommits {
+						if !opts.Quiet {
+							ui.StepSkip(displayName, "has local commits, so moving to locked commit "+shortHash(locked)+" may be refused; --force replaces them")
+						}
 						continue
 					}
 				}

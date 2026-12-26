@@ -258,35 +258,21 @@ func gitOutput(repoPath string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// isCommitAncestor reports whether ancestor is reachable from descendant without
-// triggering any network fetch.
-func isCommitAncestor(repoPath, ancestor, descendant string) bool {
-	cmd := gitenv.Command("merge-base", "--is-ancestor", ancestor, descendant)
-	cmd.Dir = repoPath
-	cmd.Env = append(cmd.Env, "GIT_ALLOW_PROTOCOL=none")
-	return cmd.Run() == nil
-}
-
-// checkRelockGitRepo runs the read-only local guards of relockGitRepo for
-// --dry-run without fetching or modifying refs.
-func checkRelockGitRepo(repoPath, sha, installed string, opts InstallOptions) error {
+// checkRelockGitRepo runs the guards of relockGitRepo that need no network, for
+// --dry-run. ownCommits reports local commits: the real run fetches before it
+// refuses them, and only that shows whether they reached origin in the meantime.
+func checkRelockGitRepo(repoPath, sha, installed string, opts InstallOptions) (ownCommits bool, err error) {
 	before, err := getGitFullHash(repoPath)
 	if err != nil || before == "" {
-		return fmt.Errorf("cannot read the current commit of %s", repoPath)
+		return false, fmt.Errorf("cannot read the current commit of %s", repoPath)
 	}
 	if strings.HasPrefix(before, sha) {
-		return nil
+		return false, nil
 	}
 	if err := checkRepoCleanForRelock(repoPath); err != nil {
-		return err
+		return false, err
 	}
-	if !opts.Force && HasOwnCommits(repoPath, installed, []string{"GIT_ALLOW_PROTOCOL=none"}) {
-		if hasCommitLocally(repoPath, sha) && isCommitAncestor(repoPath, "HEAD", sha) {
-			return nil
-		}
-		return errOwnCommits
-	}
-	return nil
+	return !opts.Force && HasOwnCommits(repoPath, installed, []string{"GIT_ALLOW_PROTOCOL=none"}), nil
 }
 
 // relockGitRepo moves an installed git checkout (tracked repo, or a skill that
