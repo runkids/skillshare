@@ -47,6 +47,7 @@ func TestInstall_ContainerDirectoryName_SourceUpdateCollision(t *testing.T) {
 			if result.ExitCode == 0 || !strings.Contains(result.Stdout+result.Stderr, "already exists") {
 				t.Fatalf("expected an already exists error, got %d: %s%s", result.ExitCode, result.Stdout, result.Stderr)
 			}
+			sb.RunCLIInDir(cwd, append(args, "--update", "--force")...).AssertAnyOutputContains(t, "collision")
 			if got := sb.ReadFile(filepath.Join(destRoot, "pdf", "SKILL.md")); got != original {
 				t.Fatalf("collision overwrote the installed skill: %q", got)
 			}
@@ -247,5 +248,26 @@ func TestInstall_UpdateWithNameReplacesWhatItMay(t *testing.T) {
 				t.Errorf("skill was not installed: %q", got)
 			}
 		})
+	}
+}
+
+// --force does not replace a link, so the refusal must not suggest it.
+func TestInstall_UpdateWithNameRefusesALink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	source := filepath.Join(sb.Root, "tools")
+	sb.WriteFile(filepath.Join(source, "SKILL.md"), "# Upstream")
+	own := filepath.Join(sb.Root, "own", "SKILL.md")
+	sb.WriteFile(own, "# Mine")
+	if err := os.Symlink(filepath.Dir(own), filepath.Join(sb.SourcePath, "docx")); err != nil {
+		t.Fatal(err)
+	}
+
+	result := sb.RunCLI("install", source, "--name", "docx", "--update", "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "is a link; edit its target directly")
+	if got := sb.ReadFile(own); got != "# Mine" {
+		t.Errorf("linked skill changed: %q", got)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/skillignore"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 	"skillshare/internal/validate"
@@ -264,6 +265,9 @@ func CheckUpdateDestination(sourceDir, destPath string, source *Source, opts Par
 		if entry != nil && isRecordedSource(entry, source, opts) {
 			return nil
 		}
+	}
+	if utils.IsSymlinkOrJunction(destPath) {
+		return &sourcefs.LinkError{Path: destPath} // --force does not replace a link either
 	}
 	return refuseOccupied(destPath)
 }
