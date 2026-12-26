@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -203,8 +205,6 @@ func TestMigrateExtras_LeavesFoldersInUse(t *testing.T) {
 		"source of another extra": func(t *testing.T, cfg *Config, dir string) {
 			cfg.Extras = append(cfg.Extras, notes(filepath.Join(dir, "rules", "notes")))
 		},
-		"agents source": func(t *testing.T, cfg *Config, dir string) { cfg.Sources.Agents = filepath.Join(dir, "rules") },
-		"skills source": func(t *testing.T, cfg *Config, dir string) { cfg.Source = filepath.Join(dir, "rules") },
 		"source through a link": func(t *testing.T, cfg *Config, dir string) {
 			link := filepath.Join(t.TempDir(), "link")
 			if err := os.Mkdir(filepath.Join(dir, "rules", "sub"), 0755); err != nil {
@@ -223,7 +223,7 @@ func TestMigrateExtras_LeavesFoldersInUse(t *testing.T) {
 			cfg.Projects = map[string]ManagedProject{filepath.Join(dir, "gone"): {Extras: []ExtraConfig{notes(filepath.Join(dir, "rules"))}}}
 		},
 		"code file of a hook": func(t *testing.T, cfg *Config, dir string) {
-			if err := yaml.Unmarshal([]byte("lint: {codeFile: rules/lint.ts}"), &cfg.Hooks); err != nil {
+			if err := yaml.Unmarshal([]byte("x: &f rules/lint.ts\nlint: {pi: {codeFile: *f}}"), &cfg.Hooks); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -235,10 +235,30 @@ func TestMigrateExtras_LeavesFoldersInUse(t *testing.T) {
 			t.Setenv("USERPROFILE", dir)
 			writeTestFile(t, ConfigPath(), "mcp:\n  servers:\n    a:\n      args: [$HOME/rules/a.js]\n")
 		},
+		"command from ~": func(t *testing.T, cfg *Config, dir string) {
+			t.Setenv("HOME", dir)
+			t.Setenv("USERPROFILE", dir)
+			writeTestFile(t, ConfigPath(), "mcp:\n  servers:\n    a:\n      args: [~/Rules/a.js]\n")
+		},
+		"command through the real folder": func(t *testing.T, cfg *Config, dir string) {
+			link := filepath.Join(t.TempDir(), "link")
+			testSymlink(t, dir, link)
+			cfg.Source = filepath.Join(link, "skills")
+			writeTestFile(t, ConfigPath(), "a: '"+filepath.ToSlash(dir)+"/rules/a.js'\n")
+		},
 		"MCP source": func(t *testing.T, cfg *Config, dir string) { cfg.Sources.MCP = filepath.Join(dir, "rules", "mcp.yaml") },
 		"command in the MCP source": func(t *testing.T, cfg *Config, dir string) {
 			cfg.Sources.MCP = filepath.Join(dir, "mcp.yaml")
 			writeTestFile(t, cfg.Sources.MCP, "servers:\n  a:\n    command: '"+filepath.ToSlash(dir)+"/rules/a'\n")
+		},
+		"command with a variable": func(t *testing.T, cfg *Config, dir string) {
+			writeTestFile(t, ConfigPath(), "hooks:\n  lint:\n    command: '\"${CONFIG}/"+filepath.Base(dir)+"\"//rules/lint.js'\n")
+		},
+		"an MCP source that cannot be read": func(t *testing.T, cfg *Config, dir string) {
+			cfg.Sources.MCP = filepath.Join(dir, "mcp.yaml")
+			if err := os.Mkdir(cfg.Sources.MCP, 0755); err != nil {
+				t.Fatal(err)
+			}
 		},
 		"a config that cannot be read": func(t *testing.T, cfg *Config, dir string) { writeTestFile(t, ConfigPath(), "a: [") },
 	} {
@@ -246,8 +266,25 @@ func TestMigrateExtras_LeavesFoldersInUse(t *testing.T) {
 			cfg, dir := legacyExtra(t)
 			setup(t, cfg, dir)
 			moves, warnings := MigrateExtrasDir(cfg, false)
-			if len(moves) > 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "also used by something else") || !dirExists(filepath.Join(dir, "rules")) {
+			if len(moves) != 1 || !moves[0].Kept || len(warnings) != 1 || !strings.Contains(warnings[0], "other settings may use it") || !dirExists(filepath.Join(dir, "rules")) {
 				t.Errorf("moves %v, warnings %q", moves, warnings)
+			}
+		})
+	}
+}
+
+// The skills and agents sources are no extras, so they are not read as one either.
+func TestMigrateExtras_LeavesSkillsAndAgents(t *testing.T) {
+	for name, setup := range map[string]func(cfg *Config, dir string){
+		"agents": func(cfg *Config, dir string) { cfg.Sources.Agents = filepath.Join(dir, "rules") },
+		"skills": func(cfg *Config, dir string) { cfg.Source = filepath.Join(dir, "rules") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, dir := legacyExtra(t)
+			setup(cfg, dir)
+			found, warnings := MigrateExtrasDir(cfg, false)
+			if len(found) > 0 || len(warnings) != 1 || !dirExists(filepath.Join(dir, "rules")) {
+				t.Errorf("found %v, warnings %q", found, warnings)
 			}
 		})
 	}
@@ -261,7 +298,7 @@ func TestMigrateExtras_MovesFoldersNotInUse(t *testing.T) {
 		},
 		"other names": func(cfg *Config, dir string) {
 			writeTestFile(t, ConfigPath(), "a: "+dir+"/rules.md\nb: "+dir+"/rules-old/x\nc: "+dir+"/extras/rules\nd: rules\n")
-			if err := yaml.Unmarshal([]byte("rules: {command: npm test}"), &cfg.Hooks); err != nil {
+			if err := yaml.Unmarshal([]byte("rules: {command: ./rules/lint.sh}"), &cfg.Hooks); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -269,7 +306,7 @@ func TestMigrateExtras_MovesFoldersNotInUse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cfg, dir := legacyExtra(t)
 			setup(cfg, dir)
-			if moves, warnings := MigrateExtrasDir(cfg, false); len(moves) != 1 || len(warnings) > 0 {
+			if moves, warnings := MigrateExtrasDir(cfg, false); len(moves) != 1 || moves[0].Kept || len(warnings) > 0 {
 				t.Errorf("moves %v, warnings %q", moves, warnings)
 			}
 		})
@@ -308,19 +345,80 @@ func TestMigrateExtras_MovesThroughLink(t *testing.T) {
 }
 
 // A symlink-mode target links to the legacy folder; the sync must be able to
-// link it to the new one.
-func TestMigrateExtras_RemovesTargetLinks(t *testing.T) {
+// link it to the new one. Any other link is the user's.
+func TestMigrateExtras_RemovesOnlyLinksToTheOldPlace(t *testing.T) {
 	cfg, dir := legacyExtra(t)
-	target := filepath.Join(t.TempDir(), "rules")
-	testSymlink(t, filepath.Join(dir, "rules"), target)
-	cfg.Extras[0].Targets = []ExtraTargetConfig{{Path: target, Mode: "symlink"}}
-	MigrateExtrasDir(cfg, true)
-	if _, err := os.Lstat(target); err != nil {
-		t.Fatalf("a dry run removed the link: %v", err)
+	if err := os.Rename(filepath.Join(dir, "rules"), filepath.Join(dir, "real")); err != nil {
+		t.Fatal(err)
 	}
-	MigrateExtrasDir(cfg, false)
-	if _, err := os.Lstat(target); !os.IsNotExist(err) {
-		t.Errorf("the link to the old place is still there: %v", err)
+	testSymlink(t, filepath.Join(dir, "real"), filepath.Join(dir, "rules"))
+	targets := filepath.Join(dir, "targets")
+	if err := os.Mkdir(targets, 0755); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{
+		"absolute":  filepath.Join(dir, "rules"),
+		"relative":  filepath.Join("..", "rules"),
+		"same":      filepath.Join(dir, "real"), // the user's own link to where the folder leads
+		"unrelated": targets,
+	}
+	for name, dest := range links {
+		testSymlink(t, dest, filepath.Join(targets, name))
+		cfg.Extras[0].Targets = append(cfg.Extras[0].Targets, ExtraTargetConfig{Path: filepath.Join(targets, name), Mode: "symlink"})
+	}
+	left := func() (names []string) {
+		entries, err := os.ReadDir(targets)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	if MigrateExtrasDir(cfg, true); len(left()) != len(links) {
+		t.Fatalf("a dry run removed links: %v left", left())
+	}
+	if MigrateExtrasDir(cfg, false); strings.Join(left(), " ") != "same unrelated" {
+		t.Errorf("left: %v", left())
+	}
+}
+
+// The folder has moved even when a link to the old place cannot be removed.
+func TestMigrateExtras_ReportsMoveWhenLinkStays(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder that refuses writes")
+	}
+	cfg, dir := legacyExtra(t)
+	locked := t.TempDir()
+	testSymlink(t, filepath.Join(dir, "rules"), filepath.Join(locked, "x"))
+	if err := os.Chmod(locked, 0555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0755) })
+	cfg.Extras[0].Targets = []ExtraTargetConfig{{Path: filepath.Join(locked, "x"), Mode: "symlink"}}
+	found, warnings := MigrateExtrasDir(cfg, false)
+	if len(found) != 1 || found[0].Kept || len(warnings) != 1 || !strings.Contains(warnings[0], "stays") {
+		t.Errorf("found %v, warnings %q", found, warnings)
+	}
+}
+
+// Two syncs at once: the one that comes second finds the folder moved.
+func TestMigrateExtras_Concurrent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a rename can also fail there while the other one runs")
+	}
+	for range 200 {
+		cfg, _ := legacyExtra(t)
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() {
+				if _, warnings := MigrateExtrasDir(cfg, false); len(warnings) > 0 && !strings.HasPrefix(warnings[0], "both") {
+					t.Errorf("warnings %q", warnings)
+				}
+			})
+		}
+		wg.Wait()
 	}
 }
 
@@ -355,6 +453,17 @@ func TestMigrateExtras_LeavesWhatIsInTheWay(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestMigrateExtras_DryRunSeesBlockedParent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a path below a file reads as missing there")
+	}
+	cfg, dir := legacyExtra(t)
+	writeTestFile(t, filepath.Join(dir, "extras"), "a file")
+	if found, warnings := MigrateExtrasDir(cfg, true); len(found) > 0 || len(warnings) != 1 {
+		t.Errorf("found %v, warnings %q", found, warnings)
 	}
 }
 

@@ -199,7 +199,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 }
 
 // globalExtraSource moves legacy extras folders (flat → extras/<name>/) and
-// returns where to read each extra: after a dry run, still the legacy folder.
+// returns where to read each extra: the legacy folder while that is still there.
 func globalExtraSource(cfg *config.Config, dryRun, jsonOutput bool) func(config.ExtraConfig) string {
 	out, verb := os.Stdout, "Migrated"
 	if jsonOutput {
@@ -209,11 +209,13 @@ func globalExtraSource(cfg *config.Config, dryRun, jsonOutput bool) func(config.
 		verb = "Would migrate"
 	}
 	legacy := map[string]string{}
-	moves, warnings := config.MigrateExtrasDir(cfg, dryRun)
-	for _, m := range moves {
-		fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, m.Name, m.Name)
-		if dryRun {
-			legacy[m.Name] = m.From
+	found, warnings := config.MigrateExtrasDir(cfg, dryRun)
+	for _, l := range found {
+		if !l.Kept {
+			fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, l.Name, l.Name)
+		}
+		if dryRun || l.Kept {
+			legacy[l.Name] = l.Dir
 		}
 	}
 	for _, w := range warnings {

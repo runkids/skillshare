@@ -766,6 +766,24 @@ extras:
 	}
 }
 
+// A legacy folder that a hook uses stays, and its extra is still synced from there.
+func TestExtras_MigrationKeepsFolderInUse(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	legacy := filepath.Join(sb.Home, ".config", "skillshare", "scripts")
+	target := filepath.Join(sb.Home, "scripts")
+	sb.WriteFile(filepath.Join(legacy, "lint.ts"), "// lint")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nhooks:\n  entries:\n    lint:\n      bindings:\n        pi:\n          codeFile: scripts/lint.ts\nextras:\n  - name: scripts\n    targets:\n      - path: " + target + "\n")
+
+	result := sb.RunCLI("sync", "extras", "-g")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "set this extra's source to ~/.config/skillshare/scripts")
+	result.AssertOutputNotContains(t, "Migrated")
+	if !sb.FileExists(filepath.Join(legacy, "lint.ts")) || !sb.FileExists(filepath.Join(target, "lint.ts")) {
+		t.Error("the folder must stay and be synced")
+	}
+}
+
 // `sync --all --json` moves a legacy folder too, and notices stay off stdout.
 func TestExtras_MigrationJSON(t *testing.T) {
 	sb := testutil.NewSandbox(t)
