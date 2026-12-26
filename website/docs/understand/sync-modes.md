@@ -290,7 +290,7 @@ targets:
       target_naming: prefixed
 ```
 
-**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. This includes a skill whose `name:` differs from its folder when you switch away from `prefixed`.
+**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. Switching from `prefixed` to `flat` also renames a skill whose `name:` differs from its folder; `standard` skips that skill and removes its copy.
 
 **Symlink mode**: `flat` and `standard` are ignored — the entire directory is linked as-is. `prefixed` fails validation, as above.
 

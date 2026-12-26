@@ -4,6 +4,7 @@ package integration
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -150,5 +151,30 @@ func TestStatusDoctor_IncludeReplacement(t *testing.T) {
 				status.AssertOutputNotContains(t, "not synced")
 			})
 		}
+	}
+}
+
+// Standard naming keeps the entry name of a moved skill, so diff has nothing to
+// do; an edit to an ignored file does not change that.
+func TestStatusDoctor_MovedSkillCopyIsInPlace(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "ignore: [\"*.tmp\"]\ntargets:\n  - name: claude\n    skills:\n      mode: copy\n      target_naming: standard\n")
+	skill := sb.CreateProjectSkill(root, "dev", map[string]string{"SKILL.md": "---\nname: dev\n---\n", "x.tmp": "a"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	moved := filepath.Join(filepath.Dir(skill), "red", "dev")
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(skill, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(moved, "x.tmp"), []byte("b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"status", "doctor"} {
+		sb.RunCLIInDir(root, cmd, "-p").AssertOutputNotContains(t, "not synced")
 	}
 }

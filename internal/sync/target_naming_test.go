@@ -470,3 +470,10 @@ func TestLegacyNames_SkillFileNameNeedsPrefixedRecord(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillFileCandidate_RejectsInvalidName(t *testing.T) {
+	skill := createTempSkill(t, t.TempDir(), "notes", "../diary")
+	if c := skillFileCandidate(skill); c.name != "" {
+		t.Fatalf("invalid SKILL.md name became the entry name %q", c.name)
+	}
+}
