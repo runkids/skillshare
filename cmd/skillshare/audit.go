@@ -58,6 +58,7 @@ type auditOptions struct {
 	PolicyProfile   string   // resolved profile name (for summary/TUI)
 	PolicyDedupe    string   // resolved dedupe mode (for summary/TUI)
 	PolicyAnalyzers []string // resolved enabled analyzers (for summary/TUI)
+	BuiltinRulesOff bool     // audit-rules.yaml turns the built-in rules off
 	RespectAccepted bool     // --respect-accepted: findings accepted with --force do not fail the audit
 	skillsWalk      sourcewalk.Options
 	acceptRoots     []string // skills and agents sources whose .metadata.json records acceptances
@@ -115,6 +116,7 @@ type auditRunSummary struct {
 	PolicyProfile    string              `json:"policyProfile,omitempty"`
 	PolicyDedupe     string              `json:"policyDedupe,omitempty"`
 	PolicyAnalyzers  []string            `json:"policyAnalyzers,omitempty"`
+	BuiltinRulesOff  bool                `json:"builtinRulesOff,omitempty"`
 
 	// SourceWarnings and Incomplete feed reports that show source-link
 	// warnings beside the results; JSON carries them at the top level.
@@ -160,6 +162,7 @@ func (s auditRunSummary) toMarkdownOptions() audit.MarkdownOptions {
 		SkippedFiles:     s.SkippedFiles,
 		OversizedFiles:   s.OversizedFiles,
 		Profile:          s.PolicyProfile,
+		BuiltinRulesOff:  s.BuiltinRulesOff,
 		ByCategory:       s.ByCategory,
 		SourceWarnings:   s.SourceWarnings,
 		Incomplete:       s.Incomplete,
@@ -313,6 +316,14 @@ func cmdAudit(args []string) (err error) {
 	opts.PolicyProfile = string(policy.Profile)
 	opts.PolicyDedupe = string(policy.DedupeMode)
 	opts.PolicyAnalyzers = policy.EnabledAnalyzers
+	// A rules file that cannot be read makes the scan itself fail.
+	if builtin, err := audit.BuiltinRulesFor(projectRoot); err == nil && !builtin.Enabled {
+		opts.BuiltinRulesOff = true
+		if !opts.isStructured() {
+			ui.Warning(builtinOffNotice)
+			ui.Note("Turn them on with 'skillshare audit rules builtin on'")
+		}
+	}
 
 	var (
 		results []*audit.Result
@@ -359,7 +370,7 @@ func cmdAudit(args []string) (err error) {
 
 	switch opts.Format {
 	case formatSARIF:
-		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures})
+		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff})
 		out, _ := json.MarshalIndent(log, "", "  ")
 		fmt.Println(string(out))
 	case formatJSON:

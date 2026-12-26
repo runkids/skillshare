@@ -1517,6 +1517,114 @@ func TestAuditRules_Init(t *testing.T) {
 	}
 }
 
+// builtinSwitchState decodes `audit rules builtin --format json`.
+func builtinSwitchState(t *testing.T, result *testutil.Result) (state struct {
+	Enabled bool   `json:"enabled"`
+	Source  string `json:"source"`
+}) {
+	t.Helper()
+	result.AssertSuccess(t)
+	if err := json.Unmarshal([]byte(result.Stdout), &state); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, result.Stdout)
+	}
+	return state
+}
+
+// The rule semantics are tested in internal/audit; these cover the command:
+// its confirmation, its JSON output and the file of each mode.
+func TestAuditRules_BuiltinSwitch(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	rulesPath := filepath.Join(filepath.Dir(sb.ConfigPath), "audit-rules.yaml")
+	os.WriteFile(rulesPath, []byte("rules:\n  - id: shell-chain-0\n    enabled: false\n"), 0644)
+
+	// Declining the warning changes nothing.
+	sb.RunCLIWithInput("n\n", "audit", "rules", "builtin", "off").AssertSuccess(t)
+	if strings.Contains(sb.ReadFile(rulesPath), "builtin:") {
+		t.Fatal("declined confirmation must not write the switch")
+	}
+
+	sb.RunCLIWithInput("y\n", "audit", "rules", "builtin", "off").AssertSuccess(t)
+	if !strings.Contains(sb.ReadFile(rulesPath), "builtin: false") {
+		t.Fatalf("expected builtin: false, got:\n%s", sb.ReadFile(rulesPath))
+	}
+	if state := builtinSwitchState(t, sb.RunCLI("audit", "rules", "builtin", "--format", "json")); state.Enabled || state.Source != "global" {
+		t.Fatalf("state = %+v, want off from global", state)
+	}
+
+	// Turning back on asks nothing; JSON without --yes is fine here.
+	if state := builtinSwitchState(t, sb.RunCLI("audit", "rules", "builtin", "on", "--format", "json")); !state.Enabled {
+		t.Fatalf("state = %+v, want on", state)
+	}
+	if content := sb.ReadFile(rulesPath); strings.Contains(content, "builtin:") || !strings.Contains(content, "shell-chain-0") {
+		t.Fatalf("turning back on lost an override:\n%s", content)
+	}
+}
+
+func TestAuditRules_BuiltinSwitch_JSONNeedsYes(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	sb.RunCLI("audit", "rules", "builtin", "off", "--format", "json").AssertFailure(t)
+
+	if state := builtinSwitchState(t, sb.RunCLI("audit", "rules", "builtin", "off", "--yes", "--format", "json")); state.Enabled {
+		t.Fatalf("state = %+v, want off", state)
+	}
+}
+
+// While the built-in rules are off, a clean report must not read as a full audit.
+func TestAudit_ReportsSayBuiltinRulesAreOff(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("one", map[string]string{"SKILL.md": "---\nname: one\n---\n# One"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	notes := map[string]string{
+		"text":     "not a full audit",
+		"markdown": "not a full audit",
+		"json":     `"builtinRulesOff": true`,
+		"sarif":    `"skillshareBuiltinRulesOff": true`,
+	}
+	for _, off := range []bool{false, true} {
+		if off {
+			sb.RunCLI("audit", "rules", "-g", "builtin", "off", "--yes").AssertSuccess(t)
+		}
+		for format, note := range notes {
+			for _, target := range [][]string{nil, {"one"}} {
+				result := sb.RunCLI(append([]string{"audit", "-g", "--format", format, "--no-tui"}, target...)...)
+				result.AssertSuccess(t)
+				if strings.Contains(result.Stdout, note) != off {
+					t.Errorf("off=%v, %s report of %v: %q present = %v\n%s", off, format, target, note, !off, result.Stdout)
+				}
+			}
+		}
+	}
+	if log := sb.RunCLI("log", "-g", "--json").Output(); !strings.Contains(log, `"action":"builtin"`) || !strings.Contains(log, `"state":"off"`) {
+		t.Errorf("the switch is not in the operation log:\n%s", log)
+	}
+}
+
+func TestAuditRules_BuiltinSwitch_ProjectOverridesGlobal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	projectRoot := sb.SetupProjectDir("claude")
+
+	sb.RunCLI("audit", "-g", "rules", "builtin", "off", "--yes").AssertSuccess(t)
+	if state := builtinSwitchState(t, sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "--format", "json")); state.Source != "global" {
+		t.Fatalf("state = %+v, want the global choice", state)
+	}
+
+	sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "on").AssertSuccess(t)
+	if !strings.Contains(sb.ReadFile(filepath.Join(projectRoot, ".skillshare", "audit-rules.yaml")), "builtin: true") {
+		t.Fatal("the project file should turn built-in rules back on")
+	}
+	if state := builtinSwitchState(t, sb.RunCLIInDir(projectRoot, "audit", "-p", "rules", "builtin", "--format", "json")); !state.Enabled || state.Source != "project" {
+		t.Fatalf("state = %+v, want on from the project", state)
+	}
+}
+
 // Regression for #1811.
 func TestAuditRules_RefusesWhatHasNoEffect(t *testing.T) {
 	sb := testutil.NewSandbox(t)

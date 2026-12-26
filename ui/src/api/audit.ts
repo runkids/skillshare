@@ -4,6 +4,7 @@ import type {
   AuditPolicy,
   AuditRulesResponse,
   AuditSkillResponse,
+  BuiltinRulesState,
   CompiledRulesResponse,
 } from './types/audit';
 
@@ -42,4 +43,9 @@ export const auditApi = {
   toggleRule: (req: { id?: string; pattern?: string; enabled: boolean; severity?: string }) =>
     http.post<{ success: boolean }>('/audit/rules/toggle', req),
   resetRules: () => http.post<{ success: boolean }>('/audit/rules/reset'),
+  /** Turns every built-in rule off or back on; the caller confirms turning them off. */
+  setBuiltinRules: (enabled: boolean) =>
+    http.post<{ success: boolean; builtin: BuiltinRulesState }>('/audit/rules/builtin', {
+      enabled,
+    }),
 };
