@@ -12,5 +12,5 @@ func (a *integrityAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 	if ctx.NewSource != nil || ctx.DisabledIDs["content-integrity"] {
 		return nil, nil
 	}
-	return checkContentIntegrity(ctx.SkillPath, ctx.FileCache, ctx.AllFiles), nil
+	return checkContentIntegrity(ctx.SkillPath, ctx.metaStores, ctx.FileCache, ctx.AllFiles), nil
 }

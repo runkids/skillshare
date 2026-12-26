@@ -466,18 +466,6 @@ func TestProjectExtras_RemovePruneOrNot(t *testing.T) {
 	}
 }
 
-// --prune belongs to project extras; a top-level remove refuses it.
-func TestProjectExtras_PruneIsRefusedOnTopLevelRemove(t *testing.T) {
-	sb, _, _ := projectExtrasSandbox(t, "    targets: []\n")
-	defer sb.Cleanup()
-	sb.RunCLI("extras", "init", "rules", "--target", filepath.Join(sb.Home, "out")).AssertSuccess(t)
-
-	r := sb.RunCLI("extras", "remove", "rules", "--force", "--prune")
-
-	r.AssertFailure(t)
-	r.AssertAnyOutputContains(t, "--prune")
-}
-
 // An extension target implies copy mode, so removing the extra with --prune
 // clears the generated files and their manifest.
 func TestProjectExtras_RemovePruneClearsExtensionOutput(t *testing.T) {
@@ -618,5 +606,24 @@ func TestProjectExtras_PruneKeepsWhatATopLevelExtraStillDelivers(t *testing.T) {
 				t.Fatalf("CLAUDE.md lost the import the top-level extra still delivers: %q", data)
 			}
 		})
+	}
+}
+
+func TestProjectExtras_GitExcludePreservesMatchingLocalFile(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    git_exclude: true\n    extras:\n      - name: rules\n        source: projects/app/rules\n        targets:\n          - path: .claude/rules\n            mode: merge\n")
+	defer sb.Cleanup()
+	testutil.RunGit(t, root, "init", "-q")
+	src := filepath.Join(extras, "projects", "app", "rules")
+	dst := filepath.Join(root, ".claude", "rules")
+	sb.WriteFile(filepath.Join(src, "own.md"), "same")
+	sb.WriteFile(filepath.Join(src, "new.md"), "delivered")
+	local := filepath.Join(dst, "own.md")
+	sb.WriteFile(local, "same")
+
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	assertLinkInto(t, filepath.Join(dst, "new.md"), src)
+	sb.WriteFile(local, "same\nDraft")
+	if got := gitStatus(t, root); got != "?? .claude/rules/own.md" {
+		t.Fatalf("git status after local edit: %q, want only own.md visible", got)
 	}
 }

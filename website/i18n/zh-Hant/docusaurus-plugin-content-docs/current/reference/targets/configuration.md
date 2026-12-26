@@ -1092,12 +1092,21 @@ git_root: skills
 skillshare init --git-root <scope>   # Global mode；如果你的 cwd 是一個專案，加上 -g
 ```
 
-這會在新的 scope 目錄上初始化一個 git 儲存庫（如果那裡已經有一個則重複使用），把 `git_root` 寫入設定，且不會提示或要求 `--remote`。不過，它**不會**搬移既有的儲存庫 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移歷史紀錄」：
+這個指令會在新的 scope 目錄上建立 git 儲存庫（如果那裡已有儲存庫則重複使用），把 `git_root` 寫入設定，且不會提示或要求 `--remote`。它不會搬移既有的儲存庫 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移歷史紀錄」：
 
-- **全新歷史紀錄** — `skillshare init --git-root <scope>` 會在新的 scope 目錄上初始化一個空的儲存庫。
-- **保留歷史紀錄** — 先執行 `mv <old-scope>/.git <new-scope>/.git`，再執行 `skillshare init --git-root <scope>` 來記錄這個 scope。
+- **全新歷史紀錄** — 執行上面的指令。如果該 scope 目錄已經位於另一個儲存庫之內（例如既有儲存庫在 `root` 時的 `skills`），這個指令不會在其中建立儲存庫。請先執行 `git init`：
 
-你也可以直接編輯 `config.yaml` 中的 `git_root`。如果 `git_root` 指向一個沒有儲存庫的目錄，而另一個 scope 目錄卻有，`commit`/`push`/`pull` 會印出「Git root mismatch」錯誤，並附上確切的 `skillshare init` / `mv` 指令來解決問題。
+  ```bash
+  git init "<scope-dir>"
+  # 只有在 Git 沒有 user.name 和 user.email 時才需要；缺少它們，commit 會失敗
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **保留歷史紀錄** — 讓 `git_root` 維持為（或改回）儲存庫所在的 scope。不要把 `.git` 搬到另一個 scope 的目錄：儲存庫中的檔案路徑是相對於 scope 目錄的，搬移後下一次 `push` 會在 remote 上刪除或移動檔案。
+
+你也可以直接編輯 `config.yaml` 中的 `git_root`。無論以何種方式變更，如果 `git_root` 指向一個沒有儲存庫的目錄，而另一個 scope 目錄卻有，`commit`/`push`/`pull` 會印出「Git root mismatch」錯誤。它一律會提供可繼續使用既有儲存庫的 `git_root` 值，並在 `skillshare init --git-root <scope>` 能夠建立新儲存庫時提供該指令。
 
 :::note 僅限 Global mode
 `git_root` 只適用於 Global mode。Project mode 使用 `.skillshare/` 目錄，不支援此欄位。

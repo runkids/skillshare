@@ -146,7 +146,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -267,6 +267,10 @@ Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.a
 ## CUGA
 
 CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.toml`, and only while `[skills] root` keeps its default `cuga`. Syncing files alone does not enable discovery. See [CUGA's configuration guide](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills).
+
+## ForgeCode
+
+ForgeCode keeps its files in `~/.forge`, but uses `~/forge` instead when that folder already exists. skillshare follows the same rule for skills and `AGENTS.md`. skillshare does not follow `FORGE_CONFIG`, which ForgeCode checks first and uses as its folder; if you set it, give the `forgecode` target an explicit skills path, and give a shared `AGENTS.md` extra an explicit path too if you use one.
 
 ## JCode
 
