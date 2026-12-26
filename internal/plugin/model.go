@@ -145,6 +145,11 @@ type Candidate struct {
 	// catalogEntry keeps the component fields a Claude catalog entry defines itself, for the
 	// catalog Skillshare writes at install time (strict: false plugins have nothing else).
 	catalogEntry map[string]json.RawMessage
+	// digest, files and ignore describe this package's own payload, set only when the whole
+	// source is over the limits.
+	digest string
+	files  map[string]int64
+	ignore func(string) bool
 }
 
 // pathFor is the folder, relative to the source, that target installs from.

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -30,6 +31,17 @@ var githubPattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$`)
 
 // Codex accepts only ASCII letters, digits, `_`, and `-` in marketplace names.
 var marketUnsafe = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+
+const (
+	maxSourceFiles = 20000
+	maxSourceBytes = 100 * 1024 * 1024
+	// maxCatalogBytes bounds a marketplace read from a source too large to digest whole.
+	maxCatalogBytes = 1 << 20
+	// partialMarker marks a snapshot that holds only one package of its source.
+	partialMarker = ".skillshare-partial"
+)
+
+var errSourceTooLarge = errors.New("plugin source exceeds 20,000 files or 100 MiB")
 
 // acquire checks out remote sources in an ephemeral directory, without running
 // repository code or registering anything with an Agent. Callers must clean up.
@@ -276,8 +288,8 @@ func hashTree(root string, ignore func(string) bool) (string, map[string]bool, e
 		}
 		count++
 		size += info.Size()
-		if count > 20000 || size > 100*1024*1024 {
-			return fmt.Errorf("plugin source exceeds 20,000 files or 100 MiB")
+		if count > maxSourceFiles || size > maxSourceBytes {
+			return errSourceTooLarge
 		}
 		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", filepath.ToSlash(rel), info.Mode().Perm(), info.Size())
 		f, err := os.Open(path)
@@ -357,19 +369,22 @@ func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery
 }
 
 func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
+	// A source over the limits can still be a marketplace of small packages: each declared
+	// package is then limited, digested and copied on its own.
 	digest, skipped, err := hashTree(root, nil)
-	if err != nil {
+	tooLarge := err
+	scoped := errors.Is(err, errSourceTooLarge)
+	if scoped {
+		digest, skipped = "", nil
+	} else if err != nil {
 		return nil, err
 	}
 	result := &Discovery{TargetDefinitions: TargetDefinitions(), Source: source, Digest: digest, Candidates: []Candidate{}}
-	if len(skipped) > 0 {
-		links := slices.Sorted(maps.Keys(skipped))
-		if len(links) > 3 {
-			links = append(links[:3], "...")
-		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
-	}
+	result.warnSkipped(skipped)
 	if link, kind := githubPluginLink(source); kind == "blob" {
+		if scoped {
+			return nil, tooLarge
+		}
 		if len(explicit) > 0 && explicit[0] != "" {
 			return nil, errHerdrModLink
 		}
@@ -389,6 +404,11 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 	var antigravityCatalog map[string]Candidate
 	// Read all native catalogs; the same package may be advertised more than once.
 	for _, path := range []string{".agents/plugins/marketplace.json", ".omp-plugin/marketplace.json", ".antigravity-plugin/marketplace.json", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json", ".github/plugin/marketplace.json", ".plugin/marketplace.json", "marketplace.json"} {
+		if scoped {
+			if err := boundedCatalog(root, path); err != nil {
+				return nil, err
+			}
+		}
 		data, err := os.ReadFile(filepath.Join(root, path))
 		if os.IsNotExist(err) {
 			continue
@@ -460,6 +480,9 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 				}
 			case filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)):
 				c.block("plugins.problem.pathEscapes", "Plugin path escapes the marketplace: "+rel, map[string]string{"path": rel})
+			case scoped && !plainDirectory(root, filepath.Join(root, clean)):
+				c.Path = filepath.ToSlash(clean)
+				c.block("", "Plugin folder is missing or reached through a link: "+rel, nil)
 			default:
 				dir := filepath.Join(root, clean)
 				found, err := inspect(dir, explicit...)
@@ -557,6 +580,9 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 		}
 	}
 	if len(result.Candidates) == 0 {
+		if scoped {
+			return nil, tooLarge
+		}
 		c, err := inspect(root, explicit...)
 		if err != nil {
 			entry := ""
@@ -609,7 +635,204 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 		}
 		c.collectTargets()
 	}
+	if scoped {
+		if err := result.scopePayloads(root); err != nil {
+			return nil, err
+		}
+	}
 	return result, nil
+}
+
+func plainDirectory(root, dir string) bool {
+	return noSymlink(root, dir) == nil && isDirectory(dir)
+}
+
+// boundedCatalog refuses a catalog that is linked, special or too large to read.
+func boundedCatalog(root, rel string) error {
+	file := filepath.Join(root, filepath.FromSlash(rel))
+	if err := noSymlink(root, file); err != nil {
+		return fmt.Errorf("%s: %w", rel, err)
+	}
+	info, err := os.Lstat(file)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxCatalogBytes {
+		return fmt.Errorf("%s: marketplace must be a regular file of at most 1 MiB", rel)
+	}
+	return nil
+}
+
+// scopePayloads gives each usable candidate the digest of what installing it copies: the
+// catalogs, its declared folders and what their links need. The paths keep their place, so
+// that digest is also the digest of the copy. It fails when no candidate fits the limits.
+func (d *Discovery) scopePayloads(root string) error {
+	var digests []string
+	var refused error
+	skippedLinks := map[string]bool{}
+	for i := range d.Candidates {
+		c := &d.Candidates[i]
+		if c.Problem != "" || c.Path == "" {
+			continue
+		}
+		keep := map[string]bool{}
+		for catalog := range catalogOwner {
+			keep[catalog] = true
+		}
+		// The root marketplace.json has no owning Agent.
+		keep["marketplace.json"] = true
+		keep[c.Path] = true
+		for _, info := range c.TargetInfo {
+			if info.Path != "" {
+				keep[info.Path] = true
+			}
+		}
+		digest, skipped, files, err := hashPayload(root, keep)
+		if errors.Is(err, errSourceTooLarge) {
+			refused = err
+			c.block("", c.Name+": "+err.Error(), nil)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		c.digest, c.files, c.ignore = digest, files, outside(keep)
+		digests = append(digests, c.Name+"\x00"+digest)
+		maps.Copy(skippedLinks, skipped)
+	}
+	if len(digests) == 0 && refused != nil {
+		return refused
+	}
+	d.Digest = hash([]byte(strings.Join(digests, "\x00")))
+	d.warnSkipped(skippedLinks)
+	return nil
+}
+
+// outside ignores every path that is neither in keep, under it, nor a folder leading to it.
+func outside(keep map[string]bool) func(string) bool {
+	return func(rel string) bool {
+		for kept := range keep {
+			if kept == "." || rel == kept || strings.HasPrefix(rel, kept+"/") || strings.HasPrefix(kept, rel+"/") {
+				return false
+			}
+		}
+		return true
+	}
+}
+
+// hashPayload is hashTree over keep, first adding to keep whatever a safe link inside it
+// needs, so a shared file is limited and copied too rather than left dangling.
+func hashPayload(root string, keep map[string]bool) (string, map[string]bool, map[string]int64, error) {
+	for added := true; added; {
+		added = false
+		ignore := outside(keep)
+		need := func(path string) {
+			rel, err := filepath.Rel(root, path)
+			if rel = filepath.ToSlash(rel); err == nil && !keep[rel] && (rel == "." || ignore(rel) || isDirectory(path)) {
+				keep[rel], added = true, true
+			}
+		}
+		entries := 0
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(root, path)
+			if rel != "." && (entry.Name() == ".git" || ignore(filepath.ToSlash(rel))) {
+				if entry.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if entries++; entries > maxSourceFiles {
+				return errSourceTooLarge
+			}
+			info, err := entry.Info()
+			if err != nil || !utils.IsLinkMode(path, info.Mode()) {
+				return err
+			}
+			var links []string
+			// An unsafe or broken link is left out, as hashTree does.
+			if target, err := resolveSourcePath(root, path, func(link string) { links = append(links, link) }); err == nil {
+				for _, needed := range append(links, target) {
+					need(needed)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return "", nil, nil, err
+		}
+	}
+	ignore := outside(keep)
+	digest, skipped, err := hashTree(root, ignore)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	files := map[string]int64{}
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		if rel != "." && (entry.Name() == ".git" || ignore(filepath.ToSlash(rel))) {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if entry.Type().IsRegular() {
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			files[rel] = info.Size()
+		}
+		return nil
+	})
+	return digest, skipped, files, err
+}
+
+// digestFor is the digest a binding of the named plugin records.
+func (d *Discovery) digestFor(name string) string {
+	for _, c := range d.Candidates {
+		if c.Name == name && c.digest != "" {
+			return c.digest
+		}
+	}
+	return d.Digest
+}
+
+// selectionWithinLimits applies the limits to the files several selected plugins add up to.
+func (d *Discovery) selectionWithinLimits(names []string) error {
+	files := map[string]int64{}
+	for _, c := range d.Candidates {
+		if slices.Contains(names, c.Name) {
+			maps.Copy(files, c.files)
+		}
+	}
+	var size int64
+	for _, n := range files {
+		size += n
+	}
+	if len(files) > maxSourceFiles || size > maxSourceBytes {
+		return errSourceTooLarge
+	}
+	return nil
+}
+
+func (d *Discovery) warnSkipped(skipped map[string]bool) {
+	if len(skipped) == 0 {
+		return
+	}
+	links := slices.Sorted(maps.Keys(skipped))
+	if len(links) > 3 {
+		links = append(links[:3], "...")
+	}
+	d.Warnings = append(d.Warnings, fmt.Sprintf("Skipped %d broken or unsafe links; they are left out of the install: %s", len(skipped), strings.Join(links, ", ")))
 }
 
 // catalogOwner is the Agent each native catalog is written for.
@@ -632,8 +855,9 @@ func mergeCatalogPath(kept *Candidate, c Candidate, owner string) {
 	kept.collectTargets()
 }
 
-func copyTree(root, dest string) error {
-	_, skipped, err := hashTree(root, nil)
+// copyTree copies what hashTree digests; ignore is the same as there.
+func copyTree(root, dest string, ignore func(string) bool) error {
+	_, skipped, err := hashTree(root, ignore)
 	if err != nil {
 		return err
 	}
@@ -642,6 +866,12 @@ func copyTree(root, dest string) error {
 			return err
 		}
 		rel, _ := filepath.Rel(root, path)
+		if rel != "." && ignore != nil && ignore(filepath.ToSlash(rel)) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		to := filepath.Join(dest, rel)
 		if d.IsDir() {
 			if d.Name() == ".git" {

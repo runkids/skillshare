@@ -194,7 +194,7 @@ func (s *Service) applyLocalIn(layout localFolderLayout, c Change, b Binding, so
 		return err
 	}
 	defer os.RemoveAll(temp)
-	if err = copyTree(source, temp); err != nil {
+	if err = copyTree(source, temp, nil); err != nil {
 		return err
 	}
 	digest, _, err := hashTree(temp, layout.ignore)

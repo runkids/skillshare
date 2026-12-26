@@ -63,7 +63,7 @@ func TestPluginHostStateProducerLegacyProjection(t *testing.T) {
 			pack := legacy.Plugins.Packages["demo"]
 			binding := pack.Bindings["pi"]
 			snapshot := s.snapshotPath(binding, "pi")
-			if err := copyTree("testdata/legacy-host-state/source", filepath.Join(snapshot, "content")); err != nil {
+			if err := copyTree("testdata/legacy-host-state/source", filepath.Join(snapshot, "content"), nil); err != nil {
 				t.Fatal(err)
 			}
 			for _, name := range []string{".skillshare-owner", ".skillshare-digest"} {
@@ -245,7 +245,7 @@ func TestPluginHostStateLegacyHintNeedsLocalProof(t *testing.T) {
 				b.ID = filepath.Join(snapshot, "content", "nested", "pkg")
 			}
 			if mode != "missing" {
-				if err := copyTree("testdata/legacy-host-state/source", filepath.Join(snapshot, "content")); err != nil {
+				if err := copyTree("testdata/legacy-host-state/source", filepath.Join(snapshot, "content"), nil); err != nil {
 					t.Fatal(err)
 				}
 				for _, name := range []string{".skillshare-owner", ".skillshare-digest"} {
