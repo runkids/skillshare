@@ -322,7 +322,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 只安裝一個 skill 時覆寫其安裝名稱 |
 | `--into <dir>` | | 安裝到子目錄中（例如 `--into frontend` 或 `--into frontend/react`） |
-| `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變 |
+| `--force` | `-f` | 覆蓋既有 skill；略過 audit 發現項目的阻擋（掃描失敗除外）與跨路徑重複檢查。新版本安裝失敗或被阻擋時，已安裝的 skill 保持不變。如果 skill 的資料夾中包含另一個單獨安裝的 skill，則不會取代它 |
 | `--update` | `-u` | 若已存在則更新（git pull 或重新安裝） |
 | `--branch <ref>` | `-b` | 要安裝的 git branch、tag 或 commit SHA（預設：remote 的預設分支） |
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
@@ -433,6 +433,8 @@ skillshare install anthropics/skills/skills/pdf
 
 用 `--update` 更新，或用 `--force` 覆蓋。
 
+對 skill 來說，`--update` 只會更新從該 source 安裝的內容。如果要寫入的資料夾（例如用 `--name` 指定）裡是你自己寫的 skill，或來自其他 source 的 skill，安裝會失敗；加上 `--force` 才會覆蓋。
+
 只有同一個 repo 中的同一個 skill 會被跳過。如果同一個 repo 的另一個 skill（例如透過 `--name`）要使用同一個資料夾，安裝會像[下文](#conflict-with-different-repo)所述以衝突失敗。
 
 對檢出分支與所記錄分支不同的 tracked repo 使用 `--update` 時，會像 [`update`](./update.md#處理衝突) 一樣拒絕拉取。
@@ -461,11 +463,12 @@ skillshare install runkids/feature-radar
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` 提示訊息一律會包含正確的旗標組合（包括適用時的 `--into`）。
+保留 `--name`、`--into` 等其他選項，加上 `--force` 重新執行同一個指令。`--force` 會套用到該指令選取的所有項目，並接受它們的 audit 發現項目。如果只想取代部分 skill，請用 `--skill` 代替 `--all` 或 `--yes`。`--json` 在未指定名稱時也會選取全部項目。使用 `--track` 時，一律取代整個儲存庫。
+
+如果該名稱是一個存放其他 skill 的資料夾，`--force` 會刪除整個資料夾和其中所有 skill。請改用其他名稱（`--name`）或其他資料夾（`--into`）安裝。
 
 ## 常見情境
 

@@ -1,11 +1,14 @@
 package sync
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 
 	"skillshare/internal/config"
 	"skillshare/internal/utils"
@@ -76,7 +79,7 @@ func ManagedCopies(targetPath string) []string {
 func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	report := DetachReport{}
 	info, err := os.Lstat(path)
-	if os.IsNotExist(err) {
+	if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
 		return report, nil
 	}
 	if err != nil {
@@ -92,19 +95,6 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 		}
 		report.Removed = append(report.Removed, path)
 	} else if root == TargetRootExternalLink || (root == TargetRootPlain && info.IsDir()) {
-		// Remove manifest if present (merge/copy mode); another tool's link
-		// stays, and what sync wrote through it goes.
-		manifestPath := filepath.Join(path, ManifestFile)
-		if opts.DryRun {
-			_, err = os.Lstat(manifestPath)
-		} else {
-			err = removeTargetPath(manifestPath)
-		}
-		if err == nil {
-			report.Removed = append(report.Removed, manifestPath)
-		} else if !os.IsNotExist(err) {
-			return report, fmt.Errorf("failed to remove target manifest: %w", err)
-		}
 		// Merge mode: remove individual skill symlinks pointing to source
 		if err := unlinkMergeSymlinks(path, opts, &report); err != nil {
 			return report, fmt.Errorf("failed to clean target symlinks: %w", err)
@@ -115,8 +105,60 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 	return report, nil
 }
 
+// HasNonDotEntries reports whether a folder contains entries eligible for copy-back.
+func HasNonDotEntries(path string) bool {
+	entries, _ := os.ReadDir(path)
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
+}
+
+// ErrSourceUnavailable refuses a removal that could not copy any skill back.
+var ErrSourceUnavailable = errors.New("nothing was removed: the source folder is not available, so its skills cannot be copied back")
+
+// SourceUnavailable reports that the source is missing or cannot be read, as
+// when the drive or network share it is on is not connected.
+func SourceUnavailable(sourcePath string) bool {
+	dir, err := os.Open(sourcePath)
+	if err != nil {
+		return true
+	}
+	defer dir.Close()
+	_, err = dir.ReadDir(1)
+	return err != nil && err != io.EOF // io.EOF: an empty folder
+}
+
+// LinksToUnavailableSource reports that targetPath, or a link in it, leads into
+// a source that is not available: removing the target would only delete links.
+func LinksToUnavailableSource(targetPath, sourcePath string) bool {
+	if !SourceUnavailable(sourcePath) {
+		return false
+	}
+	report, err := DetachSkillsTarget(targetPath, DetachOptions{Source: sourcePath, DryRun: true})
+	return err == nil && slices.ContainsFunc(report.Removed, func(p string) bool { return filepath.Base(p) != ManifestFile })
+}
+
+// RestoreFolderLink replaces a target's source link with an independent copy, or
+// only removes it when the source is unavailable; see LinksToUnavailableSource.
+func RestoreFolderLink(targetPath, sourcePath string) error {
+	if SourceUnavailable(sourcePath) {
+		return removeTargetPath(targetPath)
+	}
+	stage, err := os.MkdirTemp(filepath.Dir(targetPath), ".skillshare-detach-*")
+	if err != nil {
+		return fmt.Errorf("cannot copy skills beside %s: %w", targetPath, err)
+	}
+	defer os.RemoveAll(stage)
+	staged := filepath.Join(stage, "skills")
+	if err := copyDirectory(sourcePath, staged); err != nil {
+		return fmt.Errorf("failed to copy skills from %s to %s; the link is unchanged: %w", sourcePath, targetPath, err)
+	}
+	if err := removeTargetPath(targetPath); err != nil {
+		return fmt.Errorf("failed to remove symlink: %w", err)
+	}
+	return os.Rename(staged, targetPath)
+}
+
 // unlinkMergeSymlinks removes symlinks in targetPath that point under the
-// source directory and copies the skill contents back as real files.
+// source directory and copies back skills whose paths can be statted.
 func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport) error {
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -129,8 +171,12 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 	}
 	absSourcePrefix := absSource + string(filepath.Separator)
 
+	// Stage every copy on the target filesystem before removing any links.
+	var stage string
+	var links []string
+	copies := make(map[string]string)
 	for _, entry := range entries {
-		// The manifest is already accounted for, but remains present in previews.
+		// Handle the manifest separately after staging.
 		if entry.Name() == ManifestFile {
 			continue
 		}
@@ -152,63 +198,57 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 			continue
 		}
 
-		// Remove symlink and copy the skill back if source still exists
+		links = append(links, skillPath)
+		if _, err := os.Stat(absLink); err != nil {
+			continue
+		}
+		if opts.DryRun {
+			copies[skillPath] = ""
+			continue
+		}
+		if stage == "" {
+			stage, err = os.MkdirTemp(targetPath, ".skillshare-detach-*")
+			if err != nil {
+				return err
+			}
+			defer os.RemoveAll(stage)
+		}
+		staged := filepath.Join(stage, entry.Name())
+		if err := copyDirectory(absLink, staged); err != nil {
+			return fmt.Errorf("failed to copy %s to %s; no link was removed: %w", absLink, skillPath, err)
+		}
+		copies[skillPath] = staged
+	}
+
+	// Remove manifest if present (merge/copy mode); another tool's link
+	// stays, and what sync wrote through it goes.
+	manifestPath := filepath.Join(targetPath, ManifestFile)
+	if opts.DryRun {
+		_, err = os.Lstat(manifestPath)
+	} else {
+		err = removeTargetPath(manifestPath)
+	}
+	if err == nil {
+		report.Removed = append(report.Removed, manifestPath)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("failed to remove target manifest: %w", err)
+	}
+
+	for _, skillPath := range links {
 		if !opts.DryRun {
 			if err := removeTargetPath(skillPath); err != nil {
-				return fmt.Errorf("remove %s: %w", skillPath, err)
+				return err // names the link
 			}
 		}
 		report.Removed = append(report.Removed, skillPath)
-		if _, statErr := os.Stat(absLink); statErr == nil {
+		if staged, ok := copies[skillPath]; ok {
 			if !opts.DryRun {
-				if err := copySkillDir(absLink, skillPath); err != nil {
-					return fmt.Errorf("restore %s from %s: %w", skillPath, absLink, err)
+				if err := os.Rename(staged, skillPath); err != nil {
+					return fmt.Errorf("restore %s: %w", skillPath, err)
 				}
 			}
 			report.CopiedBack = append(report.CopiedBack, skillPath)
 		}
 	}
 	return nil
-}
-
-// copySkillDir copies a directory tree from src to dst.
-func copySkillDir(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		relPath, err := filepath.Rel(src, path)
-		if err != nil {
-			return fmt.Errorf("failed to compute relative path from %s to %s: %w", src, path, err)
-		}
-		dstPath := filepath.Join(dst, relPath)
-
-		if info.IsDir() {
-			return os.MkdirAll(dstPath, info.Mode())
-		}
-
-		srcFile, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer srcFile.Close()
-
-		srcInfo, err := srcFile.Stat()
-		if err != nil {
-			return err
-		}
-		if dstInfo, err := os.Stat(dstPath); err == nil && os.SameFile(srcInfo, dstInfo) {
-			return fmt.Errorf("refusing to copy %s onto itself", path)
-		}
-
-		dstFile, err := os.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
-		if err != nil {
-			return err
-		}
-		defer dstFile.Close()
-
-		_, err = io.Copy(dstFile, srcFile)
-		return err
-	})
 }

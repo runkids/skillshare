@@ -146,8 +146,8 @@ or `--kind agent` to choose which resource to manage.
 | `--kind <skill\|agent>` | Restrict resource discovery |
 | `--agent, -a <names>` | Select agents by name (comma-separated) |
 | `--branch, -b <name>` | Select a Git branch, tag or commit SHA (overrides a ref in a web URL) |
-| `--force, -f` | Overwrite existing and explicitly override audit blocking from findings (not a failed scan); if the new version fails to install or is blocked, the installed skill is kept |
-| `--update, -u` | Update if exists |
+| `--force, -f` | Overwrite existing and explicitly override audit blocking from findings (not a failed scan); if the new version fails to install or is blocked, the installed skill is kept. A skill whose folder contains another separately installed skill is refused |
+| `--update, -u` | Update if exists. A skill is refreshed only from the source it was installed from; a skill of the same name from elsewhere, or made by hand, is refused without `--force` |
 | `--track, -t` | Track for updates (preserves .git); a local path works if it is a git repository. Rejects `--all`, `--yes`, `--skill`, and `--agent` |
 | `--skill, -s <names>` | Select specific skills from multi-skill repo (comma-separated). Rejects `--track`, `--all`, and `--yes` |
 | `--into <dir>` | Install into subdirectory (e.g., `--into frontend`) |
@@ -216,6 +216,7 @@ Update installed skills or tracked repositories.
 
 - **Tracked repos (`_repo-name`):** Runs `git pull`
 - **Regular skills:** Reinstalls from stored source metadata. `--all`, `--group`, and several skills named at once skip the ones already at the upstream commit and report them as up to date; `--force` reinstalls them anyway
+- **Failures:** a skill or tracked repo that cannot be fetched or updated is named with its reason, the rest still update, and the command exits 1; with `--json` it is an item with `"status": "failed"`, or `"skipped"` for a tracked repo with local changes or on another branch
 
 ```bash
 # Global
@@ -244,7 +245,7 @@ skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 |------|-------------|
 | `--all, -a` | Update all tracked repos and skills with metadata |
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
-| `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero |
+| `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero. A skill whose folder contains another separately installed skill is refused |
 | `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
 | `--dry-run, -n` | Preview without making changes |
 | `--skip-audit` | Skip security audit gate |

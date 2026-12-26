@@ -955,6 +955,7 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 
 	// Dashboard requests can arrive after the source rules have changed.
 	disabled := DisabledAgentCheck(sourcePath)
+	previewed := map[string]bool{} // what a dry run would have put in source by now
 	for _, agent := range agents {
 		if disabled(agent.Name) {
 			result.Skipped = append(result.Skipped, agent.Name)
@@ -968,11 +969,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 		if opts.DryRun {
 			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil || previewed[agent.Name] {
 					result.Skipped = append(result.Skipped, agent.Name)
 					continue
 				}
 			}
+			previewed[agent.Name] = true
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}

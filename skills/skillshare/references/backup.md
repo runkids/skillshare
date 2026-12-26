@@ -24,7 +24,7 @@ Cleanup also removes incomplete `.snapshot-*` directories left by interrupted ba
 
 ## backup files
 
-Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
+Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, `config.yaml` saved in the dashboard's editor, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
 
 ```bash
 skillshare backup files [list] [-p|-g]                        # Files with saved versions

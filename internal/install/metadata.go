@@ -141,8 +141,8 @@ func (s *MetadataStore) GetExact(relPath string) *MetadataEntry {
 // For full-path keys it returns the key as-is; for legacy basename keys
 // it prepends the entry's Group.
 func KeyToRelPath(key string, entry *MetadataEntry) string {
-	if entry != nil && entry.Group != "" && !strings.HasPrefix(key, entry.Group+"/") {
-		return entry.Group + "/" + key
+	if entry != nil && entry.Group != "" && !strings.HasPrefix(key, path.Clean(entry.Group)+"/") {
+		return path.Join(entry.Group, key)
 	}
 	return key
 }
@@ -213,6 +213,17 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 		found = key
 	}
 	return found, nil
+}
+
+// Release makes a plugin's skill the user's own. A copy from a remote source keeps
+// its record, so update still protects the edits and can bring upstream back. A copy
+// from a local plugin keeps only its place: update has nothing to overwrite it from,
+// and the folder still counts as a separate skill.
+func (e *MetadataEntry) Release() {
+	e.Bundle = ""
+	if e.RepoURL == "" && !e.IsArchive() {
+		*e = MetadataEntry{Group: e.Group, Into: e.Into}
+	}
 }
 
 // LocallyModified reports whether a remote skill's files at dir differ from
@@ -757,7 +768,19 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		store.Entries = make(map[string]*MetadataEntry)
 	}
 	store.dropOSMetadataHashes()
+	store.releaseLocalPluginSkills()
 	return &store, nil
+}
+
+// releaseLocalPluginSkills finishes the release of skills an earlier version let go:
+// it cleared Bundle but kept the plugin's source, from which update overwrote the
+// user's edits. Only plugins record type "local" with a subdirectory.
+func (s *MetadataStore) releaseLocalPluginSkills() {
+	for _, e := range s.Entries {
+		if e != nil && !e.Tracked && e.Bundle == "" && e.Type == "local" && e.Subdir != "" {
+			e.Release()
+		}
+	}
 }
 
 // dropOSMetadataHashes removes OS metadata files from recorded hashes. Hashes
