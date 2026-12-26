@@ -76,13 +76,13 @@ func BuildIndex(sourcePath string, full bool, auditSkills bool, walk ...sourcewa
 		}
 
 		// Determine source: prefer entry.Source (remote origin or absolute local
-		// path), fallback to relPath so cwd-relative local installs stay valid
-		// when resolved against sourcePath by another reader.
-		source := d.RelPath
+		// path), fallback to the skill's own path, which readers resolve against
+		// sourcePath.
+		source := localSource(d.RelPath)
 		if entry := store.GetByPath(d.RelPath); entry != nil {
 			if entry.Source != "" {
 				recorded := install.RecordedSourceString(entry, install.ParseOptions{})
-				if !isRelativeLocalSource(recorded, entry.Type) {
+				if !isRelativeLocalSource(recorded) {
 					source = recorded
 				}
 			}
@@ -158,33 +158,24 @@ func BuildIndex(sourcePath string, full bool, auditSkills bool, walk ...sourcewa
 	}, nil
 }
 
-// isRelativeLocalSource reports whether recorded is a cwd-relative local path
-// (such as "./vendor/guide") that cannot be resolved reliably outside the
-// publisher's working directory.
-func isRelativeLocalSource(recorded, entryType string) bool {
-	s := strings.TrimSpace(recorded)
-	if s == "" {
-		return false
+// localSource names a skill by its path in the source folder. In team.one/skill
+// the first folder reads as a host unless the path starts with "./".
+func localSource(relPath string) string {
+	if first, _, nested := strings.Cut(relPath, "/"); nested && strings.Contains(first, ".") {
+		return "./" + relPath
 	}
-	if strings.HasPrefix(s, "./") || strings.HasPrefix(s, "../") ||
-		strings.HasPrefix(s, `.\`) || strings.HasPrefix(s, `..\`) {
-		return true
+	return relPath
+}
+
+// isRelativeLocalSource reports whether an install recorded a path relative to
+// the folder it ran in, such as ./vendor/guide. Only that folder can resolve it.
+func isRelativeLocalSource(recorded string) bool {
+	for _, prefix := range []string{"./", "../", `.\`, `..\`} {
+		if strings.HasPrefix(recorded, prefix) {
+			return true
+		}
 	}
-	if entryType != "local" {
-		return false
-	}
-	if filepath.IsAbs(s) || strings.HasPrefix(s, "/") || strings.HasPrefix(s, "~") || strings.HasPrefix(s, "file://") {
-		return false
-	}
-	if len(s) >= 3 && s[1] == ':' &&
-		((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z')) &&
-		(s[2] == '/' || s[2] == '\\') {
-		return false
-	}
-	if strings.HasPrefix(s, `\\`) {
-		return false
-	}
-	return true
+	return false
 }
 
 // WriteIndex writes the index JSON to a file with stable pretty formatting.
@@ -259,7 +250,7 @@ func readSkillTags(skillPath string) []string {
 		case string:
 			return splitCommaTags(v)
 		}
-		return nil
+		// Anything else, such as the number 1.10, is read as written below.
 	}
 	lines := strings.Split(utils.TrimBOM(string(data)), "\n")
 	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
@@ -301,9 +292,10 @@ func readSkillDescription(skillPath string) (string, error) {
 			return "", nil
 		}
 		if s, ok := raw.(string); ok {
-			return strings.TrimSpace(s), nil
+			// One line, as the search results show it.
+			return strings.Join(strings.Fields(s), " "), nil
 		}
-		return "", nil
+		// Anything else, such as the number 1.10, is read as written below.
 	}
 	lines := strings.Split(utils.TrimBOM(string(data)), "\n")
 	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
@@ -321,9 +313,8 @@ func readSkillDescription(skillPath string) (string, error) {
 		if strings.HasPrefix(strings.ToLower(line), "description:") {
 			desc := strings.TrimSpace(line[len("description:"):])
 			desc = strings.Trim(desc, `"'`)
-			// Skip YAML block scalar indicators (| or >).
 			if desc == "|" || desc == ">" || desc == "|+" || desc == "|-" || desc == ">+" || desc == ">-" {
-				return "", nil
+				return utils.ParseFrontmatterField(filepath.Join(skillPath, "SKILL.md"), "description"), nil
 			}
 			return desc, nil
 		}

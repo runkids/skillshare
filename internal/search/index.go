@@ -78,11 +78,10 @@ func searchIndex(query string, limit int, doc *indexDocument, hubCtx hubSourceCo
 		}
 
 		// Resolve relative source paths using sourcePath from the index.
-		// A relative source (e.g. "team/skill" or "team.one/authored") would
-		// otherwise be misinterpreted as a GitHub shorthand or remote host.
-		// Joining with sourcePath produces an absolute local path that
-		// ParseSource handles correctly.
-		if sourcePath != "" && shouldJoinSourcePath(sourcePath, source) {
+		// A relative source (e.g. "team/skill") would otherwise be misinterpreted
+		// as a GitHub shorthand. Joining with sourcePath produces an absolute
+		// local path that ParseSource handles correctly.
+		if sourcePath != "" && isRelativeSource(source) {
 			source = filepath.Join(sourcePath, source)
 		}
 		source = rewriteSourceForSSHHub(source, hubCtx)
@@ -158,21 +157,6 @@ func rewriteSourceForSSHHub(source string, hubCtx hubSourceContext) string {
 	return rewritten
 }
 
-func shouldJoinSourcePath(sourcePath, source string) bool {
-	if isRelativeSource(source) {
-		return true
-	}
-	// A locally authored nested skill whose first directory contains a dot
-	// (e.g. "team.one/sub/authored") looks like host/owner/repo syntactically,
-	// so check whether it resolves directly inside sourcePath on disk.
-	if isDomainPrefixedSource(source) {
-		if _, err := os.Stat(filepath.Join(sourcePath, filepath.FromSlash(source))); err == nil {
-			return true
-		}
-	}
-	return false
-}
-
 // isRelativeSource returns true if the source looks like a relative path
 // rather than a remote URL or absolute path.
 func isRelativeSource(source string) bool {
@@ -198,11 +182,9 @@ func isRelativeSource(source string) bool {
 	if strings.HasPrefix(source, `\\`) {
 		return false
 	}
-	// A domain-prefixed remote source has a dot in its first segment and at
-	// least host/owner/repo (two slashes), distinguishing gitlab.com/org/repo
-	// from local dotted directories such as team.one/authored.
+	// If the first path segment contains a dot, it's a domain (e.g. gitlab.com/...)
 	firstSlash := strings.Index(source, "/")
-	if firstSlash > 0 && strings.Contains(source[:firstSlash], ".") && strings.Count(source, "/") >= 2 {
+	if firstSlash > 0 && strings.Contains(source[:firstSlash], ".") {
 		return false
 	}
 	return true
