@@ -241,6 +241,17 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result := byKey[k]
 		result.Findings = append(result.Findings, f)
 	}
+	// After the sync findings, the plan's changes name every Agent that gets each command.
+	for _, k := range selected {
+		var targets []string
+		for _, c := range synced {
+			if keyOf(c) == k && c.Action != "remove" && !slices.Contains(targets, c.Target) {
+				targets = append(targets, c.Target)
+			}
+		}
+		result := byKey[k]
+		result.Findings = append(result.Findings, checkHomeCommand(k.server(source), targets, source.Accounts)...)
+	}
 	if opts.Live {
 		s.checkLive(source, report, opts)
 	}
@@ -309,6 +320,29 @@ func checkLaunch(server Server, opts CheckOptions) []CheckFinding {
 		return []CheckFinding{{Level: "warning", Check: "dns", Subject: host, Message: fmt.Sprintf("host %s did not resolve", host)}}
 	}
 	return nil
+}
+
+// checkHomeCommand reports a command that starts with ~. checkLaunch expands it to find the
+// program, but sync writes it as is, and an Agent that starts it without a shell cannot.
+// Claude Code is known to fail; the others are not verified, so they only warn. There is no
+// Subject: a client would phrase it as a command that was not found.
+func checkHomeCommand(server Server, targets []string, accounts map[string]Account) []CheckFinding {
+	if expanded, err := expandHome(server.Command); err != nil || expanded == server.Command {
+		return nil
+	}
+	var out []CheckFinding
+	for _, target := range targets {
+		agent := target
+		if account, ok := accounts[target]; ok {
+			agent = account.Agent
+		}
+		level, reason := "warning", "this Agent may not expand ~"
+		if agent == "claude" {
+			level, reason = "error", "Claude Code does not expand ~"
+		}
+		out = append(out, CheckFinding{Level: level, Check: "command", Target: target, Message: fmt.Sprintf("command %s is written as is, and %s; use the full path or a name on PATH", server.Command, reason)})
+	}
+	return out
 }
 
 // Flags of each launcher whose value must not be mistaken for the package or image.
