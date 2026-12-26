@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "가져옴 {pulled} · 건너뜀 {skipped} · 실패 {failed}",
   "collectDialog.pulled": "가져옴",
   "collectDialog.skipped": "건너뜀 · 이미 소스에 있음",
+  "collectDialog.skipReason.holdsSkills": "건너뜀 · 소스 폴더에 다른 skill이 있음. 수집하려면 대상에서 skill 이름을 바꾸세요",
   "collectDialog.skipReason.selfCopy": "건너뜀 · 이미 소스에 있어 같은 위치에 복사할 수 없음",
   "collectDialog.skipReason.sourceLink": "건너뜀 · 따라가는 소스 링크는 유지되며 수집으로 바꿀 수 없음",
   "collectDialog.failed": "실패 · {error}",

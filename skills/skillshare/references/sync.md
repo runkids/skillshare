@@ -132,6 +132,9 @@ A skill folder whose name is disabled in the source root's `.skillignore` or `.s
 
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 
+Even with `--force`, a skill is skipped if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing it could delete them; rename its folder in the
+target, and the `name:` in its `SKILL.md` to match, to collect it.
+
 ## commit and Git scope
 
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.

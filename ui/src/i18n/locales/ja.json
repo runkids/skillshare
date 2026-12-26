@@ -2393,6 +2393,7 @@
   "collectDialog.resultsSummary": "取得 {pulled} · スキップ {skipped} · 失敗 {failed}",
   "collectDialog.pulled": "取得済み",
   "collectDialog.skipped": "スキップ · ソースに既にあり",
+  "collectDialog.skipReason.holdsSkills": "スキップ · ソースフォルダーに他のスキルが含まれています。収集するには、ターゲット側でスキルの名前を変更してください",
   "collectDialog.skipReason.selfCopy": "スキップ · 既にソースにあるため、同じ場所にはコピーできません",
   "collectDialog.skipReason.sourceLink": "スキップ · 参照先をたどるソースリンクは保持され、収集では置き換えられません",
   "collectDialog.failed": "失敗 · {error}",
