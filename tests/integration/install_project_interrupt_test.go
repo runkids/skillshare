@@ -18,7 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/projects"
 	"skillshare/internal/testutil"
 )
 
@@ -204,5 +206,40 @@ func TestInstallProject_FromConfig_Interrupted(t *testing.T) {
 				t.Fatalf("four: %v", err)
 			}
 		})
+	}
+}
+
+// The lock has to last until the install is done, not only while it starts.
+func TestInstallProject_HoldsTheLockWhileCopying(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeSkill(t, root, "alpha", "alpha", "Notes")
+	pipe := filepath.Join(root, "alpha", "asset")
+	if err := syscall.Mkfifo(pipe, 0600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *testutil.Result, 1)
+	go func() { done <- sb.RunCLIInDir(root, "install", "./alpha", "-p", "--json") }()
+	// Opening the FIFO succeeds once the copy reads it, and keeps the copy waiting.
+	var writer *os.File
+	for deadline := time.Now().Add(5 * time.Second); writer == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the install never started to copy")
+		}
+		writer, _ = os.OpenFile(pipe, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	release, err := projects.LockConfig(ctx, config.ProjectConfigPath(root))
+
+	if err == nil {
+		release()
+	}
+	writer.Close()
+	(<-done).AssertSuccess(t)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("lock during the copy = %v, want it held", err)
 	}
 }
