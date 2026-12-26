@@ -610,7 +610,8 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | 全域 [plugin](/docs/reference/commands/plugin) 同步會遵循絕對路徑的 `OPENCODE_CONFIG`。設定了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_DIR` 時，專案 plugin 同步會拒絕執行；設定了 `OPENCODE_CONFIG_CONTENT` 時，任何 plugin 同步都會拒絕執行。設定了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_CONTENT` 時，[Hooks](/docs/reference/commands/hooks) 會拒絕管理 OpenCode 註冊 |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare 不再把 OpenCode 此時會跳過的資料夾（如 `~/.claude/skills` 和 `.claude/skills`）算作 OpenCode 會讀取的資料夾；[`doctor`](/docs/reference/commands/doctor) 會回報它們 |
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) 也會計算這個絕對路徑資料夾中 Pi session 記錄裡的 skill 載入 |
-| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 與 `PI_CODING_AGENT_DIR` 一樣，會阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
+| `PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR` | Oh My Pi | 會擋下 OMP [plugin 管理](/docs/reference/commands/plugin)；命名 profile 會忽略 `PI_CODING_AGENT_DIR` |
+| `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 選擇 OMP [plugin 管理](/docs/reference/commands/plugin) 使用的命名 profile 及其 plugin store（定義 `OMP_PROFILE` 時優先） |
 | `PI_CONFIG_FILES` | Oh My Pi | 由於設定疊加層可能改變它，會把已啟用的 OMP 擴充功能回報為未知 |
 | `XDG_DATA_HOME` | Muse Code | Muse 把已安裝的 plugin 存放在 `$XDG_DATA_HOME/muse` 底下。Skillshare 會把它安裝到那裡的 [plugin](/docs/reference/commands/plugin) 綁定到該資料夾，因此變數改變後，在你改回之前會阻止它們。Muse 帳號的 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) 只會為該帳號設為 `XDG_DATA_HOME`；當該變數指向某個帳號的 store 時，一般的 `muse` target 會被阻止 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，取代 `~/.config/herdr-app` |

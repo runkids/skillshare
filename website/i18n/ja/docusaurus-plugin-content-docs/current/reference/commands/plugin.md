@@ -184,7 +184,7 @@ Claude Code の [mod](https://code.claude.com/docs/en/plugins/mods/overview) は
 
 ### Agent の別のアカウント {#accounts}
 
-[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi`、および `data_dir` を持つ `muse`（後述）については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR` を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。
+[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi`、`data_dir` を持つ `muse`（後述）、および `config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` である OMP アカウント（後述）については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR`（OMP プロファイルアカウントは `OMP_PROFILE=<name>`）を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。
 
 ```yaml
 targets:
@@ -213,6 +213,8 @@ targets:
 その Muse を `XDG_CONFIG_HOME=~/muse-config` と `XDG_DATA_HOME=~/muse-data` で起動している場合は、`config_dir: ~/muse-config/muse` と `data_dir: ~/muse-data/muse` を設定します。
 
 Skillshare を実行するシェルの `XDG_DATA_HOME` がアカウントのストアを指しているときは、`muse` Target はブロックされます。アカウントの plugin をご自身のものとして管理してしまうためです。ご自身の Muse plugin を管理するには、この変数のないシェルから Skillshare を実行してください。
+
+OMP アカウントの `config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` であるとき、そのアカウントは plugin Target にもなります。Skillshare は `OMP_PROFILE=<name>`（またはアカウントの `cli`）で `omp` を実行し、そのプロファイルの plugin ストア、marketplace レジストリ、cache だけを管理します。ほかの OMP `config_dir` は OMP の plugin ストアをリダイレクトせず、plugin Target にはなりません。シェルの `OMP_PROFILE` または `PI_PROFILE` が同じプロファイルを選択している場合、通常の `omp` Target はそのプロファイルではブロックされます。
 
 アカウントは、所属する Agent の操作をそのまま引き継ぎ、自分の名前で独自のバインディングを保持します。そのため、一方のアカウントにだけ plugin をインストールすることもできます。アカウントは global スコープにのみ存在します。project の plugin は、1 つのアカウントではなく project に属します。`--target` と `--from` はアカウント名を受け付け、ターミナルのピッカーとダッシュボードの Plugins ページでは Agent と並んで一覧表示されます。
 
@@ -342,11 +344,24 @@ OMP の plugin コマンドはそのロックに参加しません。ネイテ�
 インポートされたコードが、レビュー済みの source なしに upgrade されることはありません。
 
 project の操作では、選択したルートが OMP ネイティブの project アンカーと一致する必要があります。
-暗黙に global や祖先の project にインストールすることはありません。ネイティブの
-プロファイル/config ルートの上書き（`PI_CONFIG_DIR`、`PI_CODING_AGENT_DIR`、
-`OMP_PROFILE`、`PI_PROFILE`）があると plugin 管理はブロックされます。ネイティブ cache が移動された場合、
-既存のプレビューは無効になります。任意のアカウントの `config_dir` は OMP の
-plugin ストアをリダイレクトしないため、OMP アカウントの plugin target はサポートされません。
+暗黙に global や祖先の project にインストールすることはありません。名前付きプロファイルは
+`OMP_PROFILE` または `PI_PROFILE` で選択します（`OMP_PROFILE` が定義されていれば常に優先され、
+`default` または空値はデフォルトプロファイルを選択します）。各名前付きプロファイルは
+`~/.omp/profiles/<name>/` に独自の plugin ストア、marketplace レジストリ、cache を持ちます
+（そのプロファイルディレクトリが XDG データルートに存在する場合はそちら）。Skillshare は選択した
+プロファイルのみを操作します。`agent: omp` と `config_dir: ~/.omp/profiles/<name>/agent` で宣言した
+OMP アカウントは、そのプロファイルに固定された plugin target として提供されます。ほかの config
+ディレクトリは OMP の plugin ストアをリダイレクトせず、plugin target にはなりません。
+選択したプロファイルを OMP アカウント target がすでに管理している場合、通常の `omp` target は
+そのプロファイルではブロックされ、同じストアを二重に管理しません。アカウント target を使うか、
+別のプロファイルを選択してください。通常の `omp` target は plugin ごとに 1 つのローカル receipt
+しか持たないため、`OMP_PROFILE`/`PI_PROFILE` を別のプロファイルに切り替えると、その plugin の sync、
+import、remove は `Native account or scope changed` でブロックされます。同じ plugin を複数の
+プロファイルで管理するには、プロファイルごとに OMP アカウント target を宣言してください。plugin
+管理は選択したプロファイルに従いますが、通常の `omp` target の Skill と MCP は
+`PI_CODING_AGENT_DIR` を設定しない限り既定の `~/.omp/agent` を使います。
+`PI_CONFIG_DIR` と、デフォルトプロファイルでの `PI_CODING_AGENT_DIR` は引き続き plugin 管理を
+ブロックします。ネイティブ cache が移動された場合、既存のプレビューは無効になります。
 
 ネイティブの npm/Git/link package はインベントリに表示されますが、
 マーケットプレイスの plugin としてはインポートされません。それらの package は OMP で管理するか、後述のとおり Skillshare で npm package を追加してください。

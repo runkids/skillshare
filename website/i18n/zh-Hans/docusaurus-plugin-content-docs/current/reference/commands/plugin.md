@@ -196,7 +196,7 @@ Claude Code 的 [mod](https://code.claude.com/docs/en/plugins/mods/overview) 只
 
 ### 某个 Agent 的另一个账号 {#accounts}
 
-声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`，以及设置了 `data_dir` 的 `muse`（见下文）。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`，针对该账号的配置目录运行该 Agent 自己的 CLI：
+声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`、设置了 `data_dir` 的 `muse`（见下文），以及 `config_dir` 为命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 的 OMP 账号（见下文）。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`（OMP profile 账号使用 `OMP_PROFILE=<name>`），针对该账号的配置目录运行该 Agent 自己的 CLI：
 
 ```yaml
 targets:
@@ -225,6 +225,8 @@ targets:
 如果你用 `XDG_CONFIG_HOME=~/muse-config` 和 `XDG_DATA_HOME=~/muse-data` 启动那个 Muse，就设置 `config_dir: ~/muse-config/muse` 和 `data_dir: ~/muse-data/muse`。
 
 当运行 Skillshare 的 shell 中的 `XDG_DATA_HOME` 指向某个账号的 store 时，`muse` target 会被阻止，因为它会把该账号的 plugin 当作你自己的来管理。要管理你自己的 Muse plugin，请在没有该变量的 shell 中运行 Skillshare。
+
+当 OMP 账号的 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时，它也是 plugin target。Skillshare 会以 `OMP_PROFILE=<name>`（或账号的 `cli`）运行 `omp`，并且只管理该 profile 的 plugin store、marketplace 注册表和 cache。其他 OMP `config_dir` 不会重定向 OMP 的 plugin store，也不会成为 plugin target。如果 shell 中的 `OMP_PROFILE` 或 `PI_PROFILE` 选中了同一 profile，普通 `omp` target 会在该 profile 上被阻止。
 
 这个账号会沿用它所属 Agent 的各项操作，并以自己的名称保存自己的绑定，因此一个 plugin 可以只安装在其中一个账号而不装在另一个账号。账号只存在于 global 作用域：项目的 plugins 属于该项目，而不属于某一个账号。`--target` 和 `--from` 都接受账号名称，终端选择器和仪表盘的 Plugins 页面也会把它列在各个 Agent 旁边。
 
@@ -348,9 +350,19 @@ Skillshare 绑定；另一个 plugin 的 `node_modules` 目录不会阻止它。
 `update --all` 会报告失败及原因，并继续处理其他目标。没有经审核的来源，导入的代码永远不会被升级。
 
 项目操作要求所选的根目录与 OMP 原生的项目锚点相符；它们绝不会悄悄地安装到 global 或某个上层项目中。
-原生 profile/config-root 覆盖（`PI_CONFIG_DIR`、`PI_CODING_AGENT_DIR`、`OMP_PROFILE` 或
-`PI_PROFILE`）会阻止 plugin 管理。迁移过的原生 cache 会使现有预览失效。任意账号的 `config_dir`
-不会重定向 OMP 的 plugin store，因此不支持 OMP 账号 plugin target。
+命名 profile 通过 `OMP_PROFILE` 或 `PI_PROFILE` 选择（只要定义了 `OMP_PROFILE` 就以它为准；
+`default` 或空值选择默认 profile）。每个命名 profile 都有自己独立的 plugin store、marketplace
+注册表和 cache，位于 `~/.omp/profiles/<name>/`（若该 profile 目录存在于 XDG 数据根目录下，则位于
+该处），Skillshare 只操作选中的 profile。使用 `agent: omp` 和
+`config_dir: ~/.omp/profiles/<name>/agent` 声明的 OMP 账号会作为固定到该 profile 的 plugin target
+提供；其他 config 目录不会重定向 OMP 的 plugin store，也不会成为 plugin target。当选中的 profile
+已由某个 OMP 账号 target 管理时，普通 `omp` target 在该 profile 上会被阻止，避免两者管理同一个
+store；请改用该账号 target 或选择其他 profile。由于普通 `omp` target 每个 plugin 只保留一份本地
+receipt，把 `OMP_PROFILE`/`PI_PROFILE` 切换到另一个 profile 后，该 plugin 的 sync、import 和 remove
+会被阻止并提示 `Native account or scope changed`；如果要在多个 profile 中管理同一个 plugin，请为每个
+profile 声明一个 OMP 账号 target。plugin 管理跟随选中的 profile，而普通 `omp` target 的 skills 和 MCP
+仍使用默认的 `~/.omp/agent`（除非设置了 `PI_CODING_AGENT_DIR`）。`PI_CONFIG_DIR`，
+以及默认 profile 中的 `PI_CODING_AGENT_DIR`，仍会阻止 plugin 管理。迁移过的原生 cache 会使现有预览失效。
 
 原生的 npm/Git/link package 会出现在清单中，但不会作为 marketplace plugin 导入。请在 OMP 中管理
 这些 package，或按下文所述用 Skillshare 添加 npm 包。不要另外把 plugin 的 extension、hook、

@@ -15,7 +15,7 @@ type ompInstalledPlugin struct {
 
 func (inv *ompInventory) plugins(base, agent, scope string) {
 	roots := []ompRoot{}
-	if root := ompPluginRoot(base, agent); root != "" {
+	if root := ompPluginRoot(base, agent, scope == "account"); root != "" {
 		roots = append(roots, ompRoot{root, scope})
 	} else {
 		inv.warn("The agent config_dir does not establish a user plugin root; default-user plugins were not inspected.")

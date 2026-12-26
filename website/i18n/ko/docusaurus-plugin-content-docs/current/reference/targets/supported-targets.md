@@ -238,8 +238,9 @@ OMP의 enable/disable 목록과 네이티브 서버 설정을 보존합니다. n
 Hooks 소유 파일은 Skillshare의 소유권 기록과 파일 해시가 일치할 때만 Hooks로 다시 연결됩니다.
 
 [OMP plugin 관리](../commands/plugin.md#omp)는 네이티브 user/project scope에서 marketplace 기반
-로컬/Git source를 지원합니다. OMP 계정은 plugin 저장소를 바꾸지 않습니다. extension 편집에
-필요한 검증된 버전, 소유권, 네이티브 lock 요구 사항은 같은 레퍼런스를 참고하세요.
+로컬/Git source를 지원합니다. `OMP_PROFILE` 또는 `PI_PROFILE`로 선택한 이름 있는 profile과,
+`config_dir`이 profile의 agent 디렉터리인 OMP 계정은 각자의 plugin store, marketplace registry,
+cache를 사용합니다. extension 편집에 필요한 검증된 버전, 소유권, 네이티브 lock 요구 사항은 같은 레퍼런스를 참고하세요.
 
 OMP에는 project trust 확인이 없습니다. hooks를 sync하기 전에 코드를 검토하세요. 작성된
 extension은 다음 OMP 시작 시 실행될 수 있습니다.

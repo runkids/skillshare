@@ -183,7 +183,7 @@ Claude Code의 [mod](https://code.claude.com/docs/en/plugins/mods/overview)는 C
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, 그리고 `data_dir`가 있는 `muse`(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, `data_dir`가 있는 `muse`(아래 참고), 그리고 `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`인 OMP 계정(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`(OMP profile 계정은 `OMP_PROFILE=<name>`)을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
 
 ```yaml
 targets:
@@ -212,6 +212,8 @@ targets:
 그 Muse를 `XDG_CONFIG_HOME=~/muse-config`와 `XDG_DATA_HOME=~/muse-data`로 실행한다면 `config_dir: ~/muse-config/muse`와 `data_dir: ~/muse-data/muse`로 설정하세요.
 
 Skillshare를 실행하는 셸의 `XDG_DATA_HOME`이 계정의 저장소를 가리키면 `muse` target은 차단됩니다. 계정의 plugin을 사용자 자신의 것으로 관리하게 되기 때문입니다. 사용자 자신의 Muse plugin을 관리하려면 이 변수가 없는 셸에서 Skillshare를 실행하세요.
+
+OMP 계정의 `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 그 계정도 plugin target이 됩니다. Skillshare는 `OMP_PROFILE=<name>`(또는 계정의 `cli`)으로 `omp`를 실행하고 해당 profile의 plugin store, marketplace registry, cache만 관리합니다. 다른 OMP `config_dir`은 OMP의 plugin store를 바꾸지 않으며 plugin target이 되지 않습니다. 셸의 `OMP_PROFILE` 또는 `PI_PROFILE`이 같은 profile을 선택하면 일반 `omp` target은 그 profile에서 차단됩니다.
 
 계정은 자신이 속한 Agent의 작업을 그대로 수행하면서 바인딩은 자기 이름으로 따로 관리하므로, 한 계정에는 plugin을 설치하고 다른 계정에는 설치하지 않을 수 있습니다. 계정은 global scope에만 존재합니다. 프로젝트의 plugin은 특정 계정이 아니라 프로젝트에 속합니다. `--target`과 `--from`은 계정 이름을 받으며, 터미널 선택기와 대시보드의 Plugins 페이지는 이를 Agent 옆에 나열합니다.
 
@@ -283,7 +285,12 @@ skillshare plugin import demo@my-market --from omp --dry-run --json -g
 
 adapter는 Skillshare의 제거 작업을 직렬화하고 네이티브 파일 revision을 확인하지만, OMP의 plugin 명령은 그 lock에 참여하지 않습니다. 네이티브 plugin 변경을 동시에 실행하지 마세요. 이것은 여러 파일에 걸친 atomic 네이티브 트랜잭션이 아닙니다. 업데이트는 OMP의 네이티브 upgrade를 실행하지 않습니다. 같은 adapter로 이 scope의 등록을 제거한 뒤 검토한 commit을 새 cache identity에 설치하므로, 유지된 cache는 다른 프로젝트를 위해 남습니다. 제거하기 전에 그 commit을 다운로드하고 확인합니다. source를 읽을 수 없으면 기존 설치는 그대로 남고 업데이트는 실패로 보고됩니다. 제거 후 설치가 실패하면 바인딩은 `pending: install`로 남고 다음 `update`가 이를 마무리합니다. 제거를 검증할 수 없으면 업데이트는 차단되고, `update --all`은 이유와 함께 실패를 보고하고 다른 대상을 계속 처리합니다. import된 코드는 검토한 source 없이 업그레이드되지 않습니다.
 
-project 작업은 선택한 루트가 OMP의 네이티브 project anchor와 일치해야 합니다. 조용히 global이나 상위 프로젝트에 설치하지 않습니다. 네이티브 profile/config-root override(`PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `OMP_PROFILE` 또는 `PI_PROFILE`)가 있으면 plugin 관리가 차단됩니다. 네이티브 cache 위치가 바뀌면 기존 미리보기는 무효가 됩니다. 임의의 계정 `config_dir`은 OMP의 plugin store를 바꾸지 않으므로 OMP 계정 plugin target은 지원되지 않습니다.
+project 작업은 선택한 루트가 OMP의 네이티브 project anchor와 일치해야 합니다. 조용히 global이나 상위 프로젝트에 설치하지 않습니다. 이름 있는 profile은 `OMP_PROFILE` 또는 `PI_PROFILE`로 선택합니다(`OMP_PROFILE`이 정의되어 있으면 항상 우선하며, `default` 또는 빈 값은 기본 profile을 선택합니다). 각 이름 있는 profile은 `~/.omp/profiles/<name>/` 아래에 자체 plugin store, marketplace registry, cache를 가지며(해당 profile 디렉터리가 XDG 데이터 루트에 있으면 그곳에 위치), Skillshare는 선택한 profile만 다룹니다. `agent: omp`와 `config_dir: ~/.omp/profiles/<name>/agent`로 선언한 OMP 계정은 해당 profile에 고정된 plugin target으로 제공됩니다. 다른 config 디렉터리는 OMP의 plugin store를 바꾸지 않으며 plugin target이 되지 않습니다. 선택한 profile을 OMP 계정 target이 이미 관리하고 있으면 일반 `omp` target은 그 profile에서 차단되어 같은 store를 중복 관리하지 않습니다. 계정 target을 사용하거나 다른 profile을 선택하세요. 일반 `omp` target은 plugin마다 로컬 receipt를
+하나만 보관하므로 `OMP_PROFILE`/`PI_PROFILE`을 다른 profile로 바꾸면 그 plugin의 sync, import,
+remove가 `Native account or scope changed`로 차단됩니다. 같은 plugin을 여러 profile에서 관리하려면
+profile마다 OMP 계정 target을 하나씩 선언하세요. plugin 관리는 선택한 profile을 따르지만, 일반
+`omp` target의 skills와 MCP는 `PI_CODING_AGENT_DIR`을 설정하지 않는 한 기본 `~/.omp/agent`를
+사용합니다. `PI_CONFIG_DIR`와 기본 profile의 `PI_CODING_AGENT_DIR`은 계속 plugin 관리를 차단합니다. 네이티브 cache 위치가 바뀌면 기존 미리보기는 무효가 됩니다.
 
 네이티브 npm/Git/link 패키지는 inventory에 표시되지만 marketplace plugin으로 import되지 않습니다. 이런 패키지는 OMP에서 관리하거나, 아래 설명처럼 Skillshare로 npm 패키지를 추가하세요. plugin의 extension, hooks, skills, MCP 항목을 Skillshare의 다른 리소스로 따로 복사하지 마세요.
 

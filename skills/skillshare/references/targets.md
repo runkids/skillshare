@@ -32,7 +32,8 @@ commands with a compatible CLI, such as `omo` for Pi: a name on PATH or an absol
 arguments, shell aliases not seen. It affects plugins only. A Muse account gets plugins only
 with `--data-dir <dir>` (`data_dir:`): the folder its Muse reads as `$XDG_DATA_HOME/muse`,
 named `muse`, never `~/.local/share/muse`. OMP accounts support
-skills, instructions, files, MCP and native code hooks; plugin sync is not supported.
+skills, instructions, files, MCP and native code hooks, and are plugin targets when
+`config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`.
 
 Instruction file of a custom target (`instructions` in config.yaml; `target add` has no
 flag for it, the dashboard sets it in the Custom target dialog or the target's file tab):

@@ -97,6 +97,13 @@ func (s *Service) storeIdentity(target string) string {
 	if account && agent == "muse" {
 		dir = a.DataDir
 	}
+	if account && agent == "omp" {
+		cacheRoot := ""
+		if roots, key, _, _ := s.ompRoots(target); key == "" {
+			cacheRoot = roots.cacheRoot
+		}
+		dir = a.Dir + "\x00" + cacheRoot
+	}
 	if !account {
 		switch agent {
 		case "pi":
@@ -106,7 +113,11 @@ func (s *Service) storeIdentity(target string) string {
 		case "claude", "codex":
 			dir = s.agentConfigDir(target)
 		case "omp":
-			dir = ompPluginRoot(home, "omp") + "\x00" + ompDefaultCacheRoot()
+			cacheRoot := ompDefaultCacheRoot()
+			if roots, key, _, _ := s.ompRoots(target); key == "" {
+				cacheRoot = roots.cacheRoot
+			}
+			dir = "\x00" + cacheRoot
 		case "cursor", "antigravity":
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":

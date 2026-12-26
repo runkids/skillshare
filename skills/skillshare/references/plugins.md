@@ -259,8 +259,21 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   JSON keeps one logical candidate with per-target metadata in `targetInfo`;
   its shared version is empty when target versions differ or one is unknown.
   User/project scopes require the matching native root. Import `name@marketplace`,
-  not bare npm/Git/link packages; manage those in OMP. OMP accounts are not plugin
-  targets: `config_dir` does not redirect its plugin store. Preview never calls native
+  not bare npm/Git/link packages; manage those in OMP. Named profiles selected by
+  `OMP_PROFILE` or `PI_PROFILE` (`OMP_PROFILE` wins when defined) use their own plugin
+  store, marketplace registry and cache under `~/.omp/profiles/<name>/` (or the XDG
+  profile data root when it exists), and Skillshare touches only the selected profile.
+  An OMP account whose `config_dir` is `~/.omp/profiles/<name>/agent` is a plugin
+  target pinned to that profile through `OMP_PROFILE`; another `config_dir` does not
+  redirect OMP's plugin store. When `OMP_PROFILE`/`PI_PROFILE` selects a profile an
+  OMP account already owns, the plain `omp` target is blocked for that profile so both
+  never manage the same store. The plain `omp` target keeps one local receipt per
+  plugin, so switching profiles blocks that plugin's sync, import and remove as
+  `Native account or scope changed`; use one OMP account target per profile to manage
+  the same plugin in several profiles. Plugin management follows the selected profile,
+  while skills and MCP for plain `omp` still use the default `~/.omp/agent` unless
+  `PI_CODING_AGENT_DIR` is set. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
+  default profile, block plugin management. Preview never calls native
   `--dry-run`. OMP has no project trust prompt; plugin extensions/tools may execute
   in-process on its next startup. Keep every plugin's resources together.
   When the plugin's `package.json` lists `dependencies` or `optionalDependencies`,
@@ -291,9 +304,9 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   be available. The CLI version selects the schema; do not guess from docs alone.
 - Another account of an Agent (a target with `agent:` and `config_dir:` in the global
   config) is a plugin target under its own name: `--target claude-work`, `--from
-  claude-work`. Supported for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir`. Skillshare runs that Agent's CLI
+  claude-work`. Supported for `claude`, `codex`, `opencode` and `pi`, for `muse` with `data_dir`, and for an OMP account at `~/.omp/profiles/<name>/agent`. Skillshare runs that Agent's CLI
   against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
-  `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`, and the account keeps its own bindings. Global scope only. With
+  `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR` (or `OMP_PROFILE=<name>` for an OMP profile account), and the account keeps its own bindings. Global scope only. With
   `cli:` it runs that compatible CLI instead (such as `omo` for Pi); a Pi account also sets
   `SENPI_CODING_AGENT_DIR` and `OMO_CODING_AGENT_DIR`. A missing CLI never falls back to the default one; `plugin sync` skips that account like any Agent whose CLI is missing here.
 - `plugin sync` skips an Agent whose CLI is not installed on this machine (one `skipped: omp (not installed here)`

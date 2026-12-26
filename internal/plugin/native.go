@@ -274,11 +274,15 @@ func (s *Service) hostListing(ctx context.Context, target string, list func(mark
 		h.block("plugins.error.userScoped", "Codex native plugin installation is user-scoped; use global mode. Project operations never fall back to global.")
 		return h
 	}
+	var ompCacheRoot string
 	if agent == "omp" {
-		if key, message := s.ompHostProblem(); key != "" {
+		roots, key, message, args := s.ompHostProblem(target)
+		if key != "" {
 			h.block(key, message)
+			h.ErrorArgs = args
 			return h
 		}
+		ompCacheRoot = roots.cacheRoot
 		h.NoteKey, h.Note = "plugins.note.omp", "Marketplace plugins only; npm, Git and linked plugins are installed by bun and stay managed in omp. OMP loads plugin extension modules in-process when it starts."
 	}
 	version, err := s.run(ctx, target, "--version")
@@ -294,7 +298,7 @@ func (s *Service) hostListing(ctx context.Context, target string, list func(mark
 		return h
 	}
 	if agent == "omp" {
-		h.ompCacheRoot = ompDefaultCacheRoot()
+		h.ompCacheRoot = ompCacheRoot
 	}
 	// Marketplaces stays nil when the list cannot be read: planning then keeps a removal
 	// pending instead of guessing that nothing is left to clean up.
