@@ -336,8 +336,8 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--branch <ref>` | `-b` | Git branch, tag, or commit SHA to install from (default: remote default branch) |
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
 | `--kind <skill\|agent>` | | Limit install to one resource kind |
-| `--agent <names>` | `-a` | Select specific agents from a repo (comma-separated) |
-| `--skill` | `-s` | Select specific skills from multi-skill repo (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
+| `--agent <names>` | `-a` | Select specific agents from a repo or local folder (comma-separated) |
+| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
 | `--all` | | Install all discovered skills without the selection prompt |
 | `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
@@ -358,7 +358,7 @@ skillshare install anthropics/skills --json
 
 JSON output alone preserves existing skills and agents. Pass `--force` explicitly to overwrite them. The `skipped` array reports names skipped by duplicate checks; other conflicts return an `error` or appear in `failed`. The `skills` array contains installed names only. When the project cannot be found or created, such as `install -p --dry-run` in a folder with no project, the output is only `{"error": "..."}`.
 
-For an explicit, untracked skill source, add `--dry-run --json` to read a `planned` array of `{name, path}` objects without installing. Names are the CLI's install names; Git paths are relative to the repository root (including any selected subdirectory), and a local skill uses `.`. The plan follows discovery, `.skillignore`, and selection rules. Without a selection filter, JSON mode selects all skills. `skills` still reports only installed names and stays empty in a dry run. A discovered source with no selected skills returns `planned: []`; tracked and config-based installs do not provide this field. Existing destinations and cross-path duplicates do not block this read-only preview.
+For an explicit, untracked skill source, add `--dry-run --json` to read a `planned` array of `{name, path}` objects without installing. Names are the CLI's install names; Git paths are relative to the repository root (including any selected subdirectory), and a local skill uses `.`, or its path in the folder when picked with `--skill`. Agents the install would add are listed too, with `"kind": "agent"`. The plan follows discovery, `.skillignore`, and selection rules. Without a selection filter, JSON mode selects all skills. `skills` still reports only installed names and stays empty in a dry run. A discovered source with no selected skills returns `planned: []`; tracked and config-based installs do not provide this field. Existing destinations and cross-path duplicates do not block this read-only preview.
 
 ```json
 {
@@ -786,7 +786,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 When skills are excluded, a message shows what was skipped: `Excluded 2 skills: cli-sentry, delayed-command`.
 
 :::note Requires multi-skill discovery
-`--exclude` only works when installing from a **git repo** that contains multiple skills. It works with `--all`, `--yes`, `--skill`, and interactive selection modes. For direct installs (local paths or single-skill git URLs), `--exclude` is not applicable — a warning is shown if specified.
+`--exclude` only works when installing from a **git repo**, or a local folder with `--skill`, that contains multiple skills. It works with `--all`, `--yes`, `--skill`, and interactive selection modes. For direct installs (a local folder installed whole, or single-skill git URLs), `--exclude` is not applicable — a warning is shown if specified.
 :::
 
 ### .skillignore {#skillignore}
@@ -861,7 +861,7 @@ Lines starting with `#` are comments. Empty lines are ignored.
 | **Where it lives** | `.skillignore` in repo root | CLI flag |
 | **When it applies** | During discovery (before selection) | After discovery (before prompt) |
 | **Scope** | All users installing from this repo | This install only |
-| **Requires** | Git repo with multiple skills | Git repo with multiple skills |
+| **Requires** | Git repo with multiple skills, or a local folder with `-s` | Git repo with multiple skills, or a local folder with `-s` |
 
 ## Agent Support
 
@@ -891,7 +891,7 @@ The `-a <name>` flag is the agent equivalent of `-s <name>` for skills. Agents a
 
 A path to one agent file installs only that agent and records the same source as `-a`, so later updates read the file's directory. It cannot be combined with `--track`.
 
-A local folder without `--track` is installed as one skill, so `--kind agent` and `-a` are refused there and nothing is installed. To install the agents of a local git repository, commit them and give the repository's root folder with `--track --kind agent`.
+A local folder is searched in the same way when you say what to take from it: `-s <names>`, `-a <names>` or `--kind agent` installs only those. Without one of them the whole folder is installed as one skill, also with `--all`. To track the agents of a local git repository instead, commit them and give its root folder with `--track --kind agent`. A repository that has no agents is refused there.
 
 ### Scoping skills vs agents in a mixed repo
 
@@ -904,6 +904,7 @@ When a repo contains both skills and agents, the filters control exactly what is
 | `-s <names>` | Only the named skills — **no agents** |
 | `-s <names> -a <names>` | The named skills and the named agents |
 | `-a <names>` | Only the named agents |
+| `--kind agent` | Only agents — **no skills** |
 
 ```bash
 # Install just one skill from a mixed repo — agents are NOT pulled in

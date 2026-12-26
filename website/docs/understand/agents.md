@@ -245,6 +245,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# The same flags pick from a local folder
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```

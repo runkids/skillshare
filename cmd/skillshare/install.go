@@ -139,6 +139,7 @@ func firstError(errs ...error) error {
 // parseInstallArgs parses install command arguments
 func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	result := &installArgs{}
+	skillsOnly := false // --kind skill was given; -a sets the kind itself
 
 	i := 0
 	for i < len(args) {
@@ -193,6 +194,7 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 				return nil, false, fmt.Errorf("--kind must be 'skill' or 'agent', got %q", args[i])
 			}
 			result.opts.Kind = kind
+			skillsOnly = kind == "skill"
 		case arg == "--agent" || arg == "-a":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
@@ -288,6 +290,9 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	}
 	if result.opts.HasSkillFilter() && result.opts.Track {
 		return nil, false, fmt.Errorf("--skill cannot be used with --track")
+	}
+	if result.opts.HasAgentFilter() && skillsOnly {
+		return nil, false, fmt.Errorf("--agent cannot be used with --kind skill")
 	}
 	if result.opts.HasAgentFilter() && result.opts.Track {
 		return nil, false, fmt.Errorf("--agent cannot be used with --track")
@@ -559,12 +564,13 @@ func dispatchInstall(source *install.Source, cfg *config.Config, opts install.In
 		return handleTrackedRepoInstall(source, cfg, opts)
 	}
 
-	if source.IsGit() || source.Type == install.SourceTypeArchive {
+	// A local folder is copied as one skill, unless the flags pick something out of it.
+	picks := opts.HasSkillFilter() || opts.HasAgentFilter() || opts.IsAgentMode()
+	if source.IsGit() || source.Type == install.SourceTypeArchive || source.Type == install.SourceTypeLocalPath && picks {
 		return handleGitInstall(source, cfg, opts)
 	}
 
-	// handleDirectInstall refuses an agent request, so no skill name is needed.
-	if source.Type == install.SourceTypeLocalPath && !opts.IsAgentMode() && !opts.HasAgentFilter() {
+	if source.Type == install.SourceTypeLocalPath {
 		skill := install.SkillInfo{Name: install.DefaultSkillName(source.Path, source.Name), Path: "."}
 		name, err := install.ExistingSkillInstallName(cfg.EffectiveSkillsSource(), source, skill, opts)
 		if err != nil {
@@ -876,7 +882,7 @@ func printInstallHelp() {
 			{"github.com/user/repo/path", "Subdirectory in GitHub repo (direct install)"},
 			{"https://github.com/...", "HTTPS git URL"},
 			{"git@github.com:...", "SSH git URL"},
-			{"~/path/to/skill", "Local directory"},
+			{"~/path/to/skill", "Local directory, copied as one skill; --skill, --agent and\n--kind agent pick from inside it"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--name <name>", "Override installed name when exactly one skill is installed"},
@@ -886,8 +892,8 @@ func printInstallHelp() {
 			{"-u, --update", "Update existing (git pull if possible, else reinstall)"},
 			{"-b, --branch <ref>", "Git branch, tag, or commit SHA to install from (default: remote default)"},
 			{"-t, --track", "Keep a Git checkout for updates; no selection prompt.\nCannot combine with --all, --yes, --skill, or --agent"},
-			{"-a, --agent <names>", "Select specific agents from a multi-agent repo (comma-separated)"},
-			{"-s, --skill <names>", "Select specific skills from multi-skill repo (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},
+			{"-a, --agent <names>", "Select specific agents from a repo or local folder (comma-separated);\ninstalls no skills unless --skill is given too"},
+			{"-s, --skill <names>", "Select specific skills from a repo or local folder (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},
 			{"--exclude <names>", "Skip specific skills during install (comma-separated;\nsupports glob patterns like \"test-*\")"},
 			{"--all", "Install all discovered skills without the selection prompt"},
 			{"-y, --yes", "Auto-accept all prompts (equivalent to --all for multi-skill repos); audit findings are still asked about"},

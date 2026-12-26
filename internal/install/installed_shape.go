@@ -6,21 +6,22 @@ import (
 	"strings"
 )
 
-// keepInstalledShape trims a fresh copy of a git skill in dir to the shape its
+// keepInstalledShape trims a fresh copy of a skill in dir to the shape its
 // install recorded in entry. A discovery install leaves out the skills nested
 // inside the one it installs, since each installs on its own, and copies only
 // SKILL.md from a repository root that holds other skills. A reinstall from
 // the recorded source copies everything, so without this an update or a
-// rebuilt base would gain those files. It reports whether it removed any.
+// rebuilt base would gain those files. A local install that copied its whole
+// directory keeps doing so. It reports whether it removed any.
 func keepInstalledShape(entry *MetadataEntry, source *Source, dir string) (bool, error) {
-	if entry == nil || len(entry.FileHashes) == 0 || !source.IsGit() {
+	if entry == nil || len(entry.FileHashes) == 0 || !source.IsGit() && !entry.leavesOutNestedSkills() {
 		return false, nil
 	}
 	nested := discoverSkillsByDirectory(dir, false)
 	if len(nested) == 0 {
 		return false, nil
 	}
-	if _, ok := entry.FileHashes["SKILL.md"]; ok && len(entry.FileHashes) == 1 && !source.HasSubdir() {
+	if _, ok := entry.FileHashes["SKILL.md"]; ok && len(entry.FileHashes) == 1 && source.IsGit() && !source.HasSubdir() {
 		return true, keepOnlySkillFile(dir)
 	}
 	removed := false
