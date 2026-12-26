@@ -320,6 +320,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 	if prune && !result.incomplete {
 		// A record the config no longer lists must not declare the skill again.
 		keepNotInstalled(store, result.live, func(rel string) bool { _, ok := declared[rel]; return ok })
+		keepBelowEmptyFolders(sourcePath, store, result.live)
 		for _, key := range store.List() {
 			if !result.live[key] {
 				gone[filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))] = true

@@ -255,6 +255,19 @@ func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declar
 	}
 }
 
+// keepBelowEmptyFolders retains the records of skills whose nearest folder that
+// still exists is empty: the drive mounted there may not be connected. Uninstall
+// removes both the record and the folders it empties.
+func keepBelowEmptyFolders(walkRoot string, store *install.MetadataStore, live map[string]bool) {
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		rel := filepath.FromSlash(install.KeyToRelPath(key, entry))
+		if !entry.NotInstalled && utils.EmptyFolderAt(filepath.Join(walkRoot, rel)) != "" {
+			live[key] = true
+		}
+	}
+}
+
 // pruneStaleEntries removes store entries not present in the live set.
 func pruneStaleEntries(store *install.MetadataStore, live map[string]bool) bool {
 	changed := false

@@ -277,12 +277,11 @@ internal/memory/commit.go	commitNote	os.Rename	draft, path	extras
 internal/memory/commit.go	createExclusive	os.OpenFile	path	extras
 internal/memory/commit.go	createExclusive	os.Remove	path	extras
 internal/memory/commit.go	lockWrites	os.MkdirAll	state	config
-internal/memory/commit.go	removeNote	os.Remove	path	extras
+internal/memory/commit.go	removeFile	os.Remove	path	extras
 internal/memory/guidance_plan.go	commitGuidanceChange	os.MkdirAll	filepath.Dir(c.Path)	plugin
 internal/memory/move.go	Move	os.MkdirAll	filepath.Dir(destination)	extras
 internal/memory/move.go	Move	os.OpenFile	destination	extras
 internal/memory/move.go	Move	os.Remove	destination	extras
-internal/memory/move.go	Move	os.Remove	source	extras
 internal/memory/store.go	Write	os.CreateTemp	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.Remove	tmp.Name()	extras

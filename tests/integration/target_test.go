@@ -591,6 +591,7 @@ func TestTargetRemove_SourceNotAvailable(t *testing.T) {
 	for _, tt := range []struct{ mode, scope, left string }{
 		{"symlink", "-g", ""}, {"merge", "-g", ""}, {"symlink", "-p", ""}, {"merge", "-p", ""},
 		{"symlink", "-g", "a file"}, {"merge", "-g", "a file"},
+		{"merge", "-g", "an empty folder"}, {"merge", "-p", "an empty folder"},
 	} {
 		mode, scope := tt.mode, tt.scope
 		t.Run(mode+" "+scope+" "+tt.left, func(t *testing.T) {
@@ -614,8 +615,13 @@ func TestTargetRemove_SourceNotAvailable(t *testing.T) {
 			if err := os.Rename(source, filepath.Join(sb.Root, "unmounted")); err != nil {
 				t.Fatal(err)
 			}
-			if tt.left != "" {
-				sb.WriteFile(source, tt.left)
+			switch tt.left {
+			case "a file":
+				sb.WriteFile(source, "")
+			case "an empty folder":
+				if err := os.Mkdir(source, 0755); err != nil {
+					t.Fatal(err)
+				}
 			}
 			link := skills
 			if mode == "merge" {
@@ -662,6 +668,57 @@ func TestTargetRemove_SourceNotAvailableWithoutLinks(t *testing.T) {
 	sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
 	if got := sb.ReadFile(own); got != "# Mine" {
 		t.Errorf("own skill changed: %q", got)
+	}
+}
+
+// A link to the whole source says nothing about the skills that were there, so
+// an empty source counts as a missing drive.
+func TestTargetRemove_FolderLinkToAnEmptySource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	drive := filepath.Join(sb.Root, "mnt", "skills")
+	if err := os.MkdirAll(drive, 0755); err != nil {
+		t.Fatal(err)
+	}
+	linked := filepath.Join(filepath.Dir(sb.SourcePath), "linked")
+	if err := os.Symlink(drive, linked); err != nil {
+		t.Fatal(err)
+	}
+	skills := filepath.Join(sb.Home, "claude-skills")
+	for _, tt := range []struct {
+		source string
+		exit   int
+	}{{drive, 1}, {linked, 1}, {linked + "/", 1}, {sb.SourcePath, 1}, {sb.SourcePath + "/", 1}} {
+		sb.WriteConfig("source: " + tt.source + "\nmode: symlink\ntargets:\n  claude:\n    path: " + skills + "\n")
+		_ = os.Remove(skills)
+		if err := os.Symlink(tt.source, skills); err != nil {
+			t.Fatal(err)
+		}
+		result := sb.RunCLI("target", "remove", "claude")
+		result.AssertExitCode(t, tt.exit)
+		info, err := os.Lstat(skills)
+		if err != nil || info.IsDir() != (tt.exit == 0) {
+			t.Errorf("%s: want the link kept or a folder in its place, got %v %v", tt.source, info, err)
+		}
+	}
+}
+
+// Uninstalling every skill leaves the source without skills on purpose, which
+// is not the empty folder a missing drive leaves behind.
+func TestTargetRemove_AfterUninstallingEverySkill(t *testing.T) {
+	for _, mode := range []string{"merge", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+			sb.WriteConfig("source: " + sb.SourcePath + "\nmode: " + mode + "\ntargets:\n  claude:\n    path: " + filepath.Join(sb.Home, "claude-skills") + "\n")
+			sb.RunCLI("sync").AssertSuccess(t)
+			sb.RunCLI("uninstall", "alpha", "--force").AssertSuccess(t)
+
+			sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+		})
 	}
 }
 

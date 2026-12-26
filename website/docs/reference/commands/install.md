@@ -314,6 +314,8 @@ This guard applies to both the CLI and the Web UI ([`skillshare ui`](./ui.md)).
 
 Installing a skill again from another source or branch (after an uninstall, or over the existing copy with `--force`) replaces its entry in `.skillshare/config.yaml` and its pin in `skills.lock.json`, so teammates install from the new source. Other entries are never rewritten from this machine's install records.
 
+Only one `install -p` changes a project at a time, as long as every run uses the same state directory (`XDG_STATE_HOME`) and, on macOS, spells the project path with the same upper and lower case. When another is already installing into the same project, the second waits up to a minute for it to finish, then stops without installing anything, with `another skillshare process is still installing into this project; retry when it finishes`. An install waiting at a selection or setup prompt also holds the project, so answer or cancel the prompt to let the other one continue. `--dry-run` waits only when `.skillshare/config.yaml` is missing and ignored by Git (`init -p --config local`), because it then writes a new one. When the state directory cannot be used (not writable, as for a CI user without a home folder, or not an absolute path), the install goes on without waiting and prints a warning (`warnings` with `--json`): run one install at a time there.
+
 **Tracked repos in project mode** work the same as global — the repo is cloned with `.git` preserved and added to `.skillshare/.gitignore` (which also ignores `.skillshare/logs/`, `.skillshare/trash/`, `.skillshare/backups/`, and the `.metadata.json` files by default). The `tracked: true` flag is auto-recorded in `.skillshare/config.yaml`:
 
 ```bash
@@ -888,6 +890,8 @@ skillshare install github.com/user/repo --kind agent -p
 The `-a <name>` flag is the agent equivalent of `-s <name>` for skills. Agents are installed into `~/.config/skillshare/agents/` (global) or `.skillshare/agents/` (project). See [Agents](/docs/understand/agents) for the full concepts.
 
 A path to one agent file installs only that agent and records the same source as `-a`, so later updates read the file's directory. It cannot be combined with `--track`.
+
+A local folder without `--track` is installed as one skill, so `--kind agent` and `-a` are refused there and nothing is installed. To install the agents of a local git repository, commit them and give the repository's root folder with `--track --kind agent`.
 
 ### Scoping skills vs agents in a mixed repo
 

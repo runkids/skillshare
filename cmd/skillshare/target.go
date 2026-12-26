@@ -114,7 +114,7 @@ func printTargetHelp() {
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
 			{"remove --all", "Remove all targets"},
-			{"remove <name> --force", "Remove it even when the source folder is not available"},
+			{"remove <name> --force", "Remove it even when the source folder is not available or empty"},
 			{"list", "List configured targets"},
 			{"<name>", "Show target info or modify settings"},
 		}},
@@ -388,7 +388,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 }
 
 // unlinkedWithoutCopies begins what unlinkTarget says when links were removed without a copy.
-const unlinkedWithoutCopies = "unlinked; not available: "
+const unlinkedWithoutCopies = "unlinked; not available or empty: "
 
 // unavailableSources names the source folders whose skills cannot be copied back.
 func unavailableSources(path, sourcePath string) string {
@@ -406,7 +406,7 @@ func unlinkTarget(target config.TargetConfig, sourcePath string, force bool) (st
 	sc := target.SkillsConfig()
 	missing := unavailableSources(sc.Path, sourcePath)
 	if missing != "" && !force {
-		return "", fmt.Errorf("%w. Make %s available again, or use --force to remove the links and the target's settings anyway", sync.ErrSourceUnavailable, missing)
+		return "", fmt.Errorf("%w. Make the skills in %s available again (or delete it, if it is an empty folder in the source that you no longer use), or use --force to remove the links and the target's settings anyway", sync.ErrSourceUnavailable, missing)
 	}
 	withoutCopies := unlinkedWithoutCopies + missing + "; the skills there were not copied back"
 	switch skillsUnlinkKind(sc.Path, sourcePath) {
@@ -588,9 +588,9 @@ func previewUnavailable(path, sourcePath string, force bool) string {
 	case missing == "":
 		return ""
 	case force:
-		return "would remove its links and remove from config · not available: " + missing + "; the skills there are not copied back"
+		return "would remove its links and remove from config · not available or empty: " + missing + "; the skills there are not copied back"
 	default:
-		return "would not be removed · not available: " + missing + "; the skills there cannot be copied back; --force removes it anyway"
+		return "would not be removed · not available or empty: " + missing + "; the skills there cannot be copied back; --force removes it anyway"
 	}
 }
 

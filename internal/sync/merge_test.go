@@ -717,7 +717,7 @@ func TestSyncTargetMerge_DryRun_NoManifest(t *testing.T) {
 }
 
 func TestPruneOrphanLinks_ManifestTrackedDir_Removed(t *testing.T) {
-	src, tgt := setupMergeTest(t, "my-skill")
+	src, tgt := setupMergeTest(t, "my-skill", "kept")
 	target := config.TargetConfig{Path: tgt, Mode: "merge"}
 
 	// Sync to create symlink + manifest

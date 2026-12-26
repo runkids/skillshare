@@ -320,6 +320,7 @@ func moveOut(item Item, o Options) error {
 	if err := saveMetadata(trashPath, saved); err != nil {
 		return &TrashError{Err: err}
 	}
+	sourcefs.RemoveEmptyParents(o.SourceDir, item.Path, o.Follow)
 	return nil
 }
 
@@ -344,7 +345,7 @@ type Agent struct {
 }
 
 // Agents moves each agent file, with its legacy sidecar, to the agent trash
-// and removes its metadata entry. errs holds one entry per agent in input
+// and removes its metadata entry and the folders it leaves empty. errs holds one entry per agent in input
 // order. store may be nil; it is saved to sourceDir when anything was removed.
 func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataStore) (errs []error, saveErr error) {
 	errs = make([]error, len(agents))
@@ -363,6 +364,7 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 			continue
 		}
 		removed = true
+		sourcefs.RemoveEmptyParents(sourceDir, a.File)
 		if store != nil {
 			store.Remove(a.Name)
 		}

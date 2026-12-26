@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
+	"skillshare/internal/projects"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -32,8 +34,37 @@ func cmdInstallProject(args []string, root string) (installLogSummary, error) {
 	return cmdInstallProjectParsed(parsed, root)
 }
 
-func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummary, error) {
-	summary := installLogSummary{
+// projectInstallWait is long enough for another install to finish a slow clone.
+var projectInstallWait = time.Minute
+
+// lockProjectInstall makes installs into one project take turns, from their
+// first read to the last record they save. Where the lock cannot be created, as
+// for a CI user without a writable home folder, the install goes on without it
+// and the returned warning says so.
+func lockProjectInstall(root string) (release func(), warning string, err error) {
+	lock := func(wait time.Duration) (func(), error) {
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
+		defer cancel()
+		return projects.LockConfig(ctx, config.ProjectConfigPath(root))
+	}
+	// Without a home folder the state directory is relative, inside the project.
+	if !filepath.IsAbs(config.ProjectStateDir()) {
+		err = errors.New("the state directory is not an absolute path (is HOME set?)")
+	} else if release, err = lock(min(time.Second, projectInstallWait)); errors.Is(err, context.DeadlineExceeded) {
+		ui.Note("Waiting for another install into this project to finish")
+		release, err = lock(projectInstallWait)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, "", fmt.Errorf("another skillshare process is still installing into this project; retry when it finishes: %w", err)
+	}
+	if err != nil {
+		return func() {}, fmt.Sprintf("This install is not protected from another install into the same project at the same time: %v", err), nil
+	}
+	return release, "", nil
+}
+
+func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installLogSummary, err error) {
+	summary = installLogSummary{
 		Mode: "project",
 	}
 	summary.DryRun = parsed.opts.DryRun
@@ -46,6 +77,19 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (installLogSummar
 	// A check never creates the project it checks.
 	if parsed.frozen && !projectConfigExists(root) {
 		return summary, projectSetupError{fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")}
+	}
+	// A preview writes only when it regenerates a missing gitignored config.
+	if !parsed.opts.DryRun || regeneratesProjectConfig(root) {
+		release, warning, err := lockProjectInstall(root)
+		if err != nil {
+			return summary, err
+		}
+		defer release()
+		if warning != "" {
+			ui.Warning("%s", warning)
+			// Later steps replace the summary, so add it at the end.
+			defer func() { summary.Warnings = append(summary.Warnings, warning) }()
+		}
 	}
 	if err := ensureProjectConfigFor(root, parsed.opts.DryRun); err != nil {
 		return summary, projectSetupError{err}

@@ -155,11 +155,37 @@ func (t *copyTracker) forget(rel string) {
 		delete(t.m.SourceDirs, key)
 		t.changed = true
 	}
+	if _, ok := t.m.Origins[key]; ok {
+		delete(t.m.Origins, key)
+		t.changed = true
+	}
+}
+
+// recordOrigins remembers where in the source each agent's copy came from. The
+// flat name does not tell: a__b.md is the agent a__b or b of the folder a.
+func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, outputExt string) {
+	origins := make(map[string]string)
+	for _, a := range agents {
+		if name := ApplyOutputExt(a.FlatName, outputExt); t.m.Managed[name] != "" {
+			origins[name] = filepath.ToSlash(a.RelPath) // of two with one name, the last is the copy
+		}
+	}
+	for name, origin := range origins {
+		if t.m.Origins[name] == origin {
+			continue
+		}
+		if t.m.Origins == nil {
+			t.m.Origins = make(map[string]string)
+		}
+		t.m.Origins[name] = origin
+		t.changed = true
+	}
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping
-// edited ones, and forgets them. It returns the removed names.
-func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]string, error) {
+// edited ones, and forgets them. A copy that empty keeps stays tracked, so it is
+// still skillshare's when its source is back. It returns the removed names.
+func (t *copyTracker) pruneOrphans(expected map[string]bool, empty *EmptySources, dryRun bool) ([]string, error) {
 	var removed []string
 	var errs []error
 	for key := range t.m.Managed {
@@ -168,6 +194,9 @@ func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]str
 			continue
 		}
 		if t.owns(rel) {
+			if empty.Keeps(rel) {
+				continue
+			}
 			if !dryRun {
 				if err := os.Remove(filepath.Join(t.dir, rel)); err != nil {
 					errs = append(errs, fmt.Errorf("failed to remove orphaned copy %s: %w", rel, err))

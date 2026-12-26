@@ -290,7 +290,7 @@ targets:
       target_naming: prefixed
 ```
 
-**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. When you switch away from `prefixed`, a skill whose `name:` differs from its folder is copied again under its new name and its old copy is removed.
+**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. Switching from `prefixed` to `flat` also renames a skill whose `name:` differs from its folder; `standard` skips that skill and removes its copy.
 
 **Symlink mode**: `flat` and `standard` are ignored — the entire directory is linked as-is. `prefixed` fails validation, as above.
 
@@ -314,7 +314,7 @@ targets:
 
 In both merge and copy modes, `sync` automatically prunes orphans:
 
-- **Symlinks** pointing to deleted source skills are always removed
+- **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
 - **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
 - **Broken links pointing outside the source** are removed only when the manifest records them (for example, after the source moved); a broken link that another tool or you made is kept with a warning

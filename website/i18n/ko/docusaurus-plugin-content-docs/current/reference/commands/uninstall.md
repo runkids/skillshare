@@ -44,6 +44,8 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+이 작업으로 비게 된 source 안의 폴더도 제거됩니다. source 폴더 자체는 항상 유지됩니다.
+
 ## 옵션
 
 | Flag | Description |

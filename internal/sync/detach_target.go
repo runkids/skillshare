@@ -3,7 +3,6 @@ package sync
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -112,24 +111,38 @@ func HasNonDotEntries(path string) bool {
 }
 
 // ErrSourceUnavailable refuses a removal that could not copy every skill back.
-var ErrSourceUnavailable = errors.New("nothing was removed: a source folder is not available, so its skills cannot be copied back")
+var ErrSourceUnavailable = errors.New("nothing was removed: a source folder is not available or is empty, so its skills cannot be copied back")
 
-// SourceUnavailable reports that the source is missing or cannot be read, as
-// when the drive or network share it is on is not connected.
+// SourceUnavailable reports that the source is missing, cannot be read or has
+// nothing in it, as when the drive or network share it is on is not connected:
+// its mount point can stay behind as an empty folder. A source whose skills
+// were all uninstalled still has the install metadata.
 func SourceUnavailable(sourcePath string) bool {
-	dir, err := os.Open(sourcePath)
-	if err != nil {
-		return true
+	entries, err := os.ReadDir(sourcePath)
+	return err != nil || len(entries) == 0
+}
+
+// isUnusedSource reports the empty default source of a project whose config
+// lists no skills: a source without skills yet, not a drive that is missing.
+func isUnusedSource(sourcePath string) bool {
+	sourcePath = filepath.Clean(sourcePath) // a trailing slash hides a link
+	root, dir := filepath.Dir(filepath.Dir(sourcePath)), filepath.Dir(sourcePath)
+	if dir != filepath.Dir(config.ProjectConfigPath(root)) || utils.PathsEqual(dir, filepath.Dir(config.ConfigPath())) {
+		return false // the global folder is named like a project's
 	}
-	defer dir.Close()
-	_, err = dir.ReadDir(1)
-	return err != nil && err != io.EOF // io.EOF: an empty folder
+	cfg, err := config.LoadProject(root)
+	return err == nil && len(cfg.Skills) == 0 && !utils.IsSymlinkOrJunction(sourcePath) && isEmptyFolder(sourcePath)
+}
+
+func isEmptyFolder(path string) bool {
+	entries, err := os.ReadDir(path)
+	return err == nil && len(entries) == 0
 }
 
 // UnavailableSources lists the source folders that are not available and that
-// targetPath, or a link in it, leads into: the source itself, or a folder linked
-// into it, as `skillshare link` does. Removing the target would delete those
-// links without leaving a copy.
+// targetPath, or a link in it, leads into: the source itself, a folder linked
+// into it, as `skillshare link` does, or an empty folder in it. Removing the
+// target would delete those links without leaving a copy.
 func UnavailableSources(targetPath, sourcePath string) []string {
 	report, err := DetachSkillsTarget(targetPath, DetachOptions{Source: sourcePath, DryRun: true})
 	if err != nil {
@@ -138,33 +151,38 @@ func UnavailableSources(targetPath, sourcePath string) []string {
 	links := slices.DeleteFunc(report.Removed, func(p string) bool {
 		return filepath.Base(p) == ManifestFile || slices.Contains(report.CopiedBack, p)
 	})
-	if len(links) > 0 && SourceUnavailable(sourcePath) {
+	wholeFolder := ClassifyTargetRoot(targetPath, sourcePath) == TargetRootSourceLink
+	if len(links) > 0 && SourceUnavailable(sourcePath) && !(wholeFolder && isUnusedSource(sourcePath)) {
 		return []string{sourcePath}
 	}
-	if ClassifyTargetRoot(targetPath, sourcePath) == TargetRootSourceLink {
-		return brokenSourceLinks(sourcePath)
+	if wholeFolder {
+		return unavailableSourceFolders(sourcePath)
 	}
 	var found []string
 	for _, link := range links {
 		folder := linkedSourceFolder(link, sourcePath)
-		if folder != "" && !slices.Contains(found, folder) && SourceUnavailable(folder) {
+		if folder == "" || !SourceUnavailable(folder) {
+			folder, _ = NewEmptySources(targetPath, sourcePath, nil).folder(filepath.Base(link))
+		}
+		if folder != "" && !slices.Contains(found, folder) {
 			found = append(found, folder)
 		}
 	}
 	return found
 }
 
-// brokenSourceLinks lists the links directly under the source that lead nowhere.
-func brokenSourceLinks(sourcePath string) []string {
+// unavailableSourceFolders lists the links directly under the source that lead
+// nowhere, and the empty folders there.
+func unavailableSourceFolders(sourcePath string) []string {
 	entries, _ := os.ReadDir(sourcePath)
-	var broken []string
+	var found []string
 	for _, entry := range entries {
 		path := filepath.Join(sourcePath, entry.Name())
-		if _, err := os.Stat(path); err != nil && utils.IsSymlinkOrJunction(path) {
-			broken = append(broken, path)
+		if _, err := os.Stat(path); isEmptyFolder(path) || (err != nil && utils.IsSymlinkOrJunction(path)) {
+			found = append(found, path)
 		}
 	}
-	return broken
+	return found
 }
 
 // linkedSourceFolder returns the link directly under the source that link, a
@@ -190,10 +208,10 @@ func linkedSourceFolder(link, sourcePath string) string {
 }
 
 // RestoreFolderLink replaces a target's source link with an independent copy
-// without what is not available, or only removes it when that is the whole
-// source; see UnavailableSources.
+// without what is not available, or only removes it when the whole source is
+// missing or cannot be read; see UnavailableSources.
 func RestoreFolderLink(targetPath, sourcePath string) error {
-	if SourceUnavailable(sourcePath) {
+	if SourceUnavailable(sourcePath) && !isEmptyFolder(sourcePath) {
 		return removeTargetPath(targetPath)
 	}
 	stage, err := os.MkdirTemp(filepath.Dir(targetPath), ".skillshare-detach-*")
@@ -203,7 +221,7 @@ func RestoreFolderLink(targetPath, sourcePath string) error {
 	defer os.RemoveAll(stage)
 	staged := filepath.Join(stage, "skills")
 	var skip []string
-	for _, path := range brokenSourceLinks(sourcePath) {
+	for _, path := range unavailableSourceFolders(sourcePath) {
 		skip = append(skip, filepath.Base(path))
 	}
 	if err := copyDirectoryWithState(sourcePath, staged, map[string]bool{}, &copyDirectoryOpts{Skip: skip}); err != nil {
@@ -216,7 +234,7 @@ func RestoreFolderLink(targetPath, sourcePath string) error {
 }
 
 // unlinkMergeSymlinks removes symlinks in targetPath that point under the
-// source directory and copies back skills whose paths can be statted.
+// source directory and copies back skills whose folders are there and not empty.
 func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport) error {
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -257,7 +275,7 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 		}
 
 		links = append(links, skillPath)
-		if _, err := os.Stat(absLink); err != nil {
+		if _, err := os.Stat(absLink); err != nil || isEmptyFolder(absLink) {
 			continue
 		}
 		if opts.DryRun {

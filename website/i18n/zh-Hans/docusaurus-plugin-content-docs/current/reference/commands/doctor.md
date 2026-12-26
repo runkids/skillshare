@@ -303,7 +303,7 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.cl
 - 最近一次备份的时间戳（global mode）
 - Trash 状态（条目数量、总大小、最旧条目的存续时间）
 - Skill 列表上限（global mode）：state 目录下的 `listing/pending.json` 日志或 `listing/state.json` 记录无法读取时报错，在修复之前，每次 global `sync` 都无法写入 Agent 的[列表键](./sync.md#skill-listing-limits)；否则在 skillshare 写入过键时，显示写入了多少个键
-- targets 中损坏的 symlinks。位于目标不可用（例如未挂载的硬盘）的 source link 背后的 target 链接会单独以警告形式报告，`N links behind an unavailable source link, kept until it is back`，且不会建议清理：`sync` 是有意保留它们的，并且在 `doctor --json` 中 `broken_symlinks` 检查为 `warning` 而不是 `error`。
+- targets 中损坏的 symlinks。位于目标不可用（例如未挂载的硬盘）的 source link 背后的 target 链接会单独以警告形式报告，`N links behind an unavailable source link, kept until it is back`，且不会建议清理：`sync` 是有意保留它们的，并且在 `doctor --json` 中 `broken_symlinks` 检查为 `warning` 而不是 `error`。指向[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)的链接也是警告，因为 `sync` 会保留它们。
 
 :::note Project Mode
 当某个项目存在 `.skillshare/config.yaml` 时，`skillshare doctor` 会自动以 project mode 运行。
@@ -326,7 +326,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target 已链接的 skills 数量少于 source（例如在安装新 skills 之后）：
+Target 应有的 skill 尚未就位（例如在安装新 skills 之后）：
 
 ```bash
 skillshare sync
@@ -353,6 +353,8 @@ skillshare sync  # Will prune orphaned symlinks
 如果该行显示的是 `behind an unavailable source link, kept until it is back`，说明这个 skill 位于某个[被跟随的 source link](../targets/configuration.md#follow_source_links) 背后，而该链接的目标暂时不可用。无需清理：挂载硬盘或恢复 checkout 后运行 `skillshare sync` 即可。
 
 被跟随的 source link 不可用时，`sync` 不会清理任何内容，所以原本会被清理的损坏链接会显示为 `broken symlink kept while a source link is unavailable`，报告为警告而不是错误。链接恢复后，`sync` 就会移除它。
+
+如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。
 
 如果该行显示的是 `broken link skillshare did not create, kept`，说明这个链接指向 source 之外，且 manifest 没有记录，是其他工具或你自己建立的。`sync` 会保留它，`doctor --json` 中的 `broken_symlinks` 检查为 `warning` 而不是 `error`。如果这个链接已经没用，请自行删除。如果损坏的链接所用的名称在 manifest 中有记录，而 source 中已没有 skill 使用这个名称，`sync` 会清理它，所以会报告为 broken symlink。
 

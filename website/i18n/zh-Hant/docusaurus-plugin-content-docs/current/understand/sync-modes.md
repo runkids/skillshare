@@ -289,7 +289,7 @@ targets:
       target_naming: prefixed
 ```
 
-**Migration（遷移）**：在 `flat`、`standard` 與 `prefixed` 之間切換時，會就地重新命名既有的受管理項目。在 copy mode 下，manifest 會記錄每個複本是由哪種命名方式產生的，因此即使 source 沒有變動，被重新命名的複本也會重新複製，使其 `name:` 與新的命名方式一致。如果某個本機 skill 已佔用新名稱，原本的受管理項目會被保留。從 `prefixed` 切換出去時，`name:` 與資料夾名稱不同的 skill 會以新名稱重新複製，舊複本會被刪除。
+**Migration（遷移）**：在 `flat`、`standard` 與 `prefixed` 之間切換時，會就地重新命名既有的受管理項目。在 copy mode 下，manifest 會記錄每個複本是由哪種命名方式產生的，因此即使 source 沒有變動，被重新命名的複本也會重新複製，使其 `name:` 與新的命名方式一致。如果某個本機 skill 已佔用新名稱，原本的受管理項目會被保留。從 `prefixed` 切換到 `flat` 時，`name:` 與資料夾名稱不同的 skill 也會重新命名；切換到 `standard` 時，這類 skill 會被略過，其複本會被刪除。
 
 **Symlink mode**：`flat` 和 `standard` 會被忽略 — 整個目錄會原封不動地被連結。`prefixed` 則如上所述會驗證失敗。
 
@@ -313,7 +313,7 @@ targets:
 
 在 merge 與 copy 兩種模式下，`sync` 都會自動清理孤兒：
 
-- **指向已刪除 source skills 的 symlink** 一律會被移除
+- **指向已刪除 source skills 的 symlink** 會被移除，除非其 [source 資料夾是空的](/docs/reference/targets/configuration#empty-source-folders)
 - **真實目錄** 若出現在 `.skillshare-manifest.json` 中（先前由 skillshare 管理）會被移除
 - **未知目錄**（不在 manifest 中）會被保留並顯示警告（假設為使用者自建）。名稱只是看起來像 skillshare 項目的資料夾（`_repo`、`group__skill`）也算在內；`sync --force` 會移除它們
 - **指向 source 之外的失效連結** 只有在 manifest 有記錄時才會被移除（例如 source 搬移之後）；其他工具或你自己建立的失效連結會被保留並顯示警告

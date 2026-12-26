@@ -298,6 +298,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		Source:            rt.sourcePath,
 		AgentsSource:      rt.agentsSourcePath,
 		FollowSourceLinks: rt.config.FollowSourceLinks,
+		Ignore:            rt.config.Ignore,
 		Targets:           rt.targets,
 		Mode:              "merge",
 		Audit:             rt.config.Audit,
@@ -644,10 +645,9 @@ func envOrDefault(name, def string) string {
 // cachedTargetStatus stores CheckStatusMerge/Copy results so checkSyncDrift
 // can reuse them without a second call.
 type cachedTargetStatus struct {
-	syncedCount int
-	mode        string
-	status      sync.TargetStatus
-	needsSync   bool
+	mode      string
+	status    sync.TargetStatus
+	needsSync bool
 }
 
 // checkTargets checks each target. With sourceComplete, skills is the whole
@@ -832,7 +832,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 	case "merge":
 		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source)
 		cached.status = status
-		cached.syncedCount = linkedCount
 		switch status {
 		case sync.StatusMerged:
 			statusWord = "merged"
@@ -847,7 +846,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 	case "copy":
 		status, managedCount, localCount := sync.CheckStatusCopy(sc.Path, source)
 		cached.status = status
-		cached.syncedCount = managedCount
 		switch status {
 		case sync.StatusCopied:
 			statusWord = "copied"
@@ -904,40 +902,29 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 			continue
 		}
 		sc := target.SkillsConfig()
-		expectedCount, err := sync.ExpectedSkillCount(name, sc, discovered)
+		resolution, err := sync.ResolveTargetSkillsForTarget(name, sc, discovered)
 		if err != nil {
 			ui.Row(ui.MarkFail, name, fmt.Sprintf("invalid include/exclude config: %v", err), width)
 			result.addError()
 			continue
 		}
-		if expectedCount == 0 {
-			continue
-		}
-
+		verb := "linked"
 		if cached.mode == "copy" {
 			if cached.status != sync.StatusCopied {
 				continue
 			}
-			if cached.syncedCount < expectedCount {
-				drift := expectedCount - cached.syncedCount
-				msg := fmt.Sprintf("%s: %d skill(s) not synced (%d/%d copied)", name, drift, cached.syncedCount, expectedCount)
-				ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(fmt.Sprintf(" · %d/%d copied", cached.syncedCount, expectedCount)), width)
-				result.suggest("skillshare sync", "bring the targets up to date")
-				result.addWarning()
-				driftDetails = append(driftDetails, msg)
-			}
-		} else {
-			if cached.status != sync.StatusMerged {
-				continue
-			}
-			if cached.syncedCount < expectedCount {
-				drift := expectedCount - cached.syncedCount
-				msg := fmt.Sprintf("%s: %d skill(s) not synced (%d/%d linked)", name, drift, cached.syncedCount, expectedCount)
-				ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(fmt.Sprintf(" · %d/%d linked", cached.syncedCount, expectedCount)), width)
-				result.suggest("skillshare sync", "bring the targets up to date")
-				result.addWarning()
-				driftDetails = append(driftDetails, msg)
-			}
+			verb = "copied"
+		} else if cached.status != sync.StatusMerged {
+			continue
+		}
+		expected := len(resolution.Skills)
+		synced := resolution.SyncedSkillCount(cached.mode, sc.Path, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
+		if drift := expected - synced; drift > 0 {
+			detail := fmt.Sprintf("%d/%d %s", synced, expected, verb)
+			ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(" · "+detail), width)
+			result.suggest("skillshare sync", "bring the targets up to date")
+			result.addWarning()
+			driftDetails = append(driftDetails, fmt.Sprintf("%s: %d skill(s) not synced (%s)", name, drift, detail))
 		}
 	}
 
@@ -1273,7 +1260,7 @@ func checkSkillTargetsField(result *doctorResult, discovered []sync.DiscoveredSk
 // is an error either way, so the split follows what sync does, except while a
 // source link is unavailable: sync prunes nothing then, so it is kept too.
 func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *doctorResult, discovered []sync.DiscoveredSkill, discoveredOK bool) {
-	var allBroken, allWaiting, allForeign, allKept []string
+	var allBroken, allWaiting, allForeign, allKept, allEmpty []string
 	unavailable := follow.Unavailable()
 	names := targetNamesFromConfig(cfg.Targets)
 	sort.Strings(names)
@@ -1283,8 +1270,9 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		var broken, waiting, foreign, kept []string
+		var broken, waiting, foreign, kept, inEmpty []string
 		manifest, _ := sync.ReadManifest(target.SkillsConfig().Path)
+		empty := sync.NewEmptySources(target.SkillsConfig().Path, cfg.EffectiveSkillsSource(), manifest)
 		orphan := orphanNames(name, target, cfg.Mode, manifest, discovered, discoveredOK)
 		for _, b := range findBrokenSymlinks(target.SkillsConfig().Path) {
 			link := filepath.Join(target.SkillsConfig().Path, b)
@@ -1294,6 +1282,8 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				(orphan != nil && orphan(b) && sync.OrphanLink(link, cfg.EffectiveSkillsSource(), manifest.Records(b), false).RemoveReason != "") {
 				if len(unavailable) > 0 {
 					kept = append(kept, b)
+				} else if empty.Keeps(b) {
+					inEmpty = append(inEmpty, b)
 				} else {
 					broken = append(broken, b)
 				}
@@ -1323,6 +1313,13 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				allKept = append(allKept, fmt.Sprintf("%s/%s", name, b))
 			}
 		}
+		if len(inEmpty) > 0 {
+			ui.Row(ui.MarkWarn, name, strings.Join(empty.Warnings(), "; "), width)
+			result.addWarning()
+			for _, b := range inEmpty {
+				allEmpty = append(allEmpty, fmt.Sprintf("%s/%s", name, b))
+			}
+		}
 		if len(foreign) > 0 {
 			ui.Row(ui.MarkWarn, name, plural(len(foreign), "broken link")+" skillshare did not create, kept: "+strings.Join(foreign, ", ")+" (delete by hand if stale)", width)
 			result.addWarning()
@@ -1335,7 +1332,7 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 	case len(allBroken) > 0:
 		result.addCheck("broken_symlinks", checkError,
 			fmt.Sprintf("%d broken symlink(s) found", len(allBroken)), append(allBroken, allForeign...))
-	case len(allWaiting)+len(allKept)+len(allForeign) > 0:
+	case len(allWaiting)+len(allKept)+len(allEmpty)+len(allForeign) > 0:
 		var parts []string
 		if len(allWaiting) > 0 {
 			parts = append(parts, fmt.Sprintf("%d link(s) behind an unavailable source link", len(allWaiting)))
@@ -1343,10 +1340,13 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 		if len(allKept) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken symlink(s) kept while a source link is unavailable", len(allKept)))
 		}
+		if len(allEmpty) > 0 {
+			parts = append(parts, fmt.Sprintf("%d link(s) into an empty source folder, kept", len(allEmpty)))
+		}
 		if len(allForeign) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken link(s) skillshare did not create", len(allForeign)))
 		}
-		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), slices.Concat(allWaiting, allKept, allForeign))
+		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), slices.Concat(allWaiting, allKept, allEmpty, allForeign))
 	default:
 		result.addCheck("broken_symlinks", checkPass, "No broken symlinks", nil)
 	}

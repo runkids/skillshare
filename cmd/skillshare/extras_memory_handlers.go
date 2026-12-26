@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 func runMemory(mode runMode, opts memoryOptions) error {
@@ -24,6 +27,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		return fmt.Errorf("handoffs require project mode (-p)")
 	}
 	var root, cfgPath, projectRoot string
+	var extras []config.ExtraConfig
 	var initialize func() error
 	if mode == modeProject {
 		cfg, err := config.LoadProject(cwd)
@@ -35,6 +39,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			return err
 		}
 		cfgPath, projectRoot = config.ProjectConfigPath(cwd), cwd
+		extras = cfg.Extras
 		initialize = func() error {
 			if err := memory.Init(root); err != nil {
 				return err
@@ -56,6 +61,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			return err
 		}
 		cfgPath = config.ConfigPath()
+		extras = cfg.Extras
 		initialize = func() error {
 			if err := memory.Init(root); err != nil {
 				return err
@@ -177,6 +183,18 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		ui.Done(ui.MarkOK, "Saved "+opts.path, 0)
 	case "delete":
 		ui.Done(ui.MarkOK, "Deleted "+opts.path, 0)
+		extra, _, _ := memory.Extra(extras)
+		linked := slices.ContainsFunc(extra.Targets, func(t config.ExtraTargetConfig) bool {
+			return sync.EffectiveMode(t.EffectiveMode()) == "merge"
+		})
+		if linked && utils.EmptyFolderAt(root) != "" {
+			// A plain sync keeps the links that lead into an empty source folder.
+			command := "skillshare sync extras --force"
+			if mode == modeGlobal && resolveAutoMode(modeAuto, cwd) == modeProject {
+				command += " -g"
+			}
+			ui.Next(command, "remove the last note from the targets too")
+		}
 	}
 	return nil
 }

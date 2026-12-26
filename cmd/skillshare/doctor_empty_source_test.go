@@ -1,0 +1,36 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"skillshare/internal/config"
+)
+
+// Only a merge sync removes links, and never a hidden one it did not make, so
+// doctor must not offer --force for the others.
+func TestDoctor_EmptySourceFolderByMode(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	for name, dir := range map[string]string{"gone.md": source, ".hidden": t.TempDir()} {
+		if err := os.Symlink(filepath.Join(dir, name), filepath.Join(target, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	for mode, want := range map[string][2]int{"": {1, 1}, "copy": {2, 0}} {
+		errs, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Mode: mode}, source, target)
+		if got := [2]int{len(errs), len(warns)}; got != want {
+			t.Errorf("extras, mode %q: errors %q, warnings %q", mode, errs, warns)
+		}
+	}
+	for mode, want := range map[string]string{
+		"merge": "Agent target claude: kept 1 agent from " + source + ", which is empty: if its drive is not connected, connect it and sync again; if you deleted the agents on purpose, sync agents with --force to remove them here too",
+		"copy":  "Agent target claude: [copy] 0/0 linked, 1 broken",
+	} {
+		result := &doctorResult{}
+		checkAgentTargetInline("claude", config.TargetConfig{Agents: &config.ResourceTargetConfig{Path: target, Mode: mode}}, nil, source, nil, result, func(_, _, _ string) {})
+		if len(result.checks) != 1 || result.checks[0].Message != want {
+			t.Errorf("agents, mode %s: %+v", mode, result.checks)
+		}
+	}
+}
