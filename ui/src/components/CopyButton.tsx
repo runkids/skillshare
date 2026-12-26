@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { copyText } from '../lib/copyText';
 import { useToast } from './Toast';
 
 interface CopyButtonProps {
@@ -48,7 +49,7 @@ export default function CopyButton({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       setCopied(true);
       if (resetTimeoutRef.current !== null) {
         window.clearTimeout(resetTimeoutRef.current);

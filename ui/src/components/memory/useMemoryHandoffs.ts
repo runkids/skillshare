@@ -1,15 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import { useAppContext } from '../../context/AppContext';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 
-/** The open handoffs of this checkout. They exist in a project only. */
+/** The handoffs, open and closed: this project's, or in global mode the global ones and every project's. */
 export function useMemoryHandoffs() {
-  const { isProjectMode } = useAppContext();
   return useQuery({
     queryKey: queryKeys.memory.handoffs,
     queryFn: ({ signal }) => api.listMemoryHandoffs(signal),
-    enabled: isProjectMode,
     staleTime: staleTimes.extras,
+    // Agents save and take them from a terminal, so look again on the way back from one.
+    refetchOnWindowFocus: 'always',
   });
 }

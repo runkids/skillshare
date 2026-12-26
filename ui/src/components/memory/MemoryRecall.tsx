@@ -71,7 +71,10 @@ export default function MemoryRecall({
     { title: t('memory.recall.partial'), hits: hits.filter((hit) => hit.partial) },
   ].filter((group) => group.hits.length > 0);
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-label={t('memory.recall.title')}>
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
+      aria-label={t('memory.recall.title')}
+    >
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-[17px] font-bold" aria-live="polite">
           {hits.length === LIMIT
@@ -100,7 +103,7 @@ export default function MemoryRecall({
           />
         </div>
       ) : (
-        <div className="ss-list">
+        <div className="ss-list min-h-0 !overflow-y-auto">
           {groups.flatMap((group) => [
             <div key={group.title} className="ss-gh">
               {group.title}

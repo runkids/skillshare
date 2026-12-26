@@ -1,14 +1,7 @@
-import type { MemoryFinding, MemoryNote } from '../../api/memory';
-
-export function updatedNotes(notes: MemoryNote[]) {
-  return notes
-    .filter((note) => !note.invalid && !note.starter)
-    .sort(
-      (a, b) =>
-        (Date.parse(b.modified_at ?? '') || 0) - (Date.parse(a.modified_at ?? '') || 0) ||
-        a.path.localeCompare(b.path),
-    );
-}
+import { ApiError } from '../../api/client';
+import type { MemoryBrief, MemoryFinding, MemoryNote } from '../../api/memory';
+import type { useT } from '../../i18n';
+import { instructionsErrorMessage } from '../instructions/instructionsView';
 
 // Letter by letter, as Go does it. A whole word at once gives other text for "İ" and a final "Σ".
 const lower = (text: string) =>
@@ -52,6 +45,14 @@ export function groupFindings(findings: MemoryFinding[]) {
     .filter((group) => group.findings.length > 0);
 }
 
+/** Every unlisted note as one finding: they are all mended by the same edit of INDEX.md. */
+export function bundleUnlisted(findings: MemoryFinding[]): MemoryFinding[] {
+  const unlisted = findings.filter((f) => f.code === 'unindexed');
+  if (unlisted.length < 2) return findings;
+  const all = { ...unlisted[0], path: 'INDEX.md', paths: unlisted.map((f) => f.path) };
+  return findings.flatMap((f) => (f === unlisted[0] ? [all] : f.code === 'unindexed' ? [] : [f]));
+}
+
 export const findingKey = (f: MemoryFinding) =>
   [f.code, f.path, f.target ?? '', f.start ?? ''].join('\0');
 
@@ -63,36 +64,66 @@ export function mergeFindings(shown: MemoryFinding[], current: MemoryFinding[]) 
   return [...kept, ...current.filter((f) => !seen.has(findingKey(f)))];
 }
 
-/** One line on what a handoff is about: the first under its Goal heading, else its first text. */
-export function handoffGoal(content: string): string {
-  const lines = content.split(/\r?\n/).map((line) => line.trim());
-  const goal = lines.findIndex((line) => /^#{1,6}\s+goal\s*#*$/i.test(line));
-  const text = (from: number) => {
-    for (const line of lines.slice(from)) {
-      if (from > 0 && line.startsWith('#')) return '';
-      if (line && !line.startsWith('#')) return line.replace(/^(?:[-*+]|\d+\.)\s+/, '');
-    }
-    return '';
-  };
-  return (goal >= 0 && text(goal + 1)) || text(0);
-}
-
 /** Same rule as the server's. */
 export const validHandoffId = (id: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id);
-
-const MAX_OWNER_BYTES = 128;
-export const ownerTooLong = (owner: string) =>
-  new TextEncoder().encode(owner.trim()).length > MAX_OWNER_BYTES;
-
-/** What the server counts a brief in: code points, so an emoji is one. */
-export const charCount = (text: string) => Array.from(text).length;
-
-/** A character limit the server takes, or null. */
-export function parseBudget(text: string): number | null {
-  const n = /^\d+$/.test(text.trim()) ? Number(text) : 0;
-  return n >= 1 && n <= 20000 ? n : null;
-}
 
 /** The branch and short commit of a checkout, as far as it has them. */
 export const checkoutLabel = (branch = '', commit = '') =>
   [branch, commit.slice(0, 7)].filter(Boolean).join(' @ ');
+
+/** A folder of notes, or a note, in the list. `count` is every note inside a folder. */
+export type NoteRow =
+  | { folder: string; label: string; depth: number; count: number }
+  | { note: MemoryNote; depth: number };
+
+/** Up to this many notes, every folder starts open. */
+export const FEW_NOTES = 25;
+
+/** The list of notes: folders first by name, then notes with the latest change on top, because an
+ *  agent writes them and what it wrote last is what gets looked for. The index is always first and
+ *  replaced notes are kept apart. */
+export function noteList(notes: MemoryNote[]) {
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const latest = [...notes].sort(
+    (a, b) =>
+      (b.modified_at ?? '').localeCompare(a.modified_at ?? '') || byName.compare(a.path, b.path),
+  );
+  const live = latest.filter((note) => note.path !== 'INDEX.md' && !note.superseded_by);
+  const rows = (prefix: string, depth: number): NoteRow[] => {
+    const inside = live.filter((note) => note.path.startsWith(prefix));
+    const names = inside.map((note) => note.path.slice(prefix.length).split('/'));
+    const folders = [...new Set(names.filter((parts) => parts.length > 1).map(([name]) => name))];
+    return [
+      ...folders.sort(byName.compare).flatMap((label) => {
+        const folder = `${prefix}${label}`;
+        const count = inside.filter((note) => note.path.startsWith(`${folder}/`)).length;
+        return [{ folder, label, depth, count }, ...rows(`${folder}/`, depth + 1)];
+      }),
+      ...inside.filter((_, i) => names[i].length === 1).map((note) => ({ note, depth })),
+    ];
+  };
+  return {
+    index: notes.find((note) => note.path === 'INDEX.md'),
+    rows: rows('', 0),
+    old: latest.filter((note) => note.path !== 'INDEX.md' && note.superseded_by),
+  };
+}
+
+/**
+ * The notes in a brief without the list of other files it ends with: a tool that needs the
+ * notes pasted cannot open them.
+ */
+export function briefNotes({ text, sections, truncated }: MemoryBrief): string {
+  const lines = (truncated ? text.replace(/\n?…$/, '') : text).split('\n');
+  for (const section of sections.filter((s) => s.kind === 'index' && s.included).reverse())
+    if (lines.at(-1)?.startsWith(`- ${section.path}`)) lines.pop();
+  return lines.join('\n');
+}
+
+/** What a refused change to a handoff says: someone else changed it, or it is gone. */
+export function handoffErrorMessage(error: unknown, t: ReturnType<typeof useT>): string {
+  const code = error instanceof ApiError ? error.code : undefined;
+  if (code === 'memory_conflict') return t('memory.handoff.changed');
+  if (code === 'memory_not_found') return t('memory.handoff.gone');
+  return instructionsErrorMessage(error, t);
+}

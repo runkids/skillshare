@@ -41,7 +41,7 @@ const cached = {
   memoryOverview: k.memory.overview,
   memoryRecall: k.memory.recall('docker', false),
   memoryDoctor: k.memory.doctor,
-  memoryBrief: k.memory.brief('docker', 2000, true),
+  memoryBrief: k.memory.brief('docker', 2000, true, []),
   memoryHandoffs: k.memory.handoffs,
   instructions: k.instructions.shared,
   targetFiles: k.targetFiles.list('claude'),
@@ -160,7 +160,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   managedFilesChanged: [...CONFIG_READS, 'skillFile'],
   memoryNotesChanged: [...N, ...X, 'fileBackups'],
   memoryRefreshed: N,
-  memoryHandoffsChanged: ['memoryHandoffs', 'memoryBrief'],
+  memoryHandoffsChanged: ['fileBackups', 'memoryHandoffs', 'memoryBrief'],
 
   mcpChanged: [...M, 'config', 'bundles'],
   mcpSynced: [...M, 'log'],

@@ -1,48 +1,51 @@
 import { useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryHandoff } from '../../api/memory';
+import { useAppContext } from '../../context/AppContext';
 import { useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import Button from '../Button';
+import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Input, Textarea } from '../Input';
 import { useToast } from '../Toast';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
+import { HANDOFF_HEADINGS, handoffMarkdown } from './handoffForm';
+import type { HandoffForm } from './handoffForm';
 import { checkoutLabel, validHandoffId } from './memoryView';
 import { useDialogStep } from './useDialogStep';
 import { useReturnFocus } from './useReturnFocus';
 
-export interface HandoffDraft {
-  id: string;
-  content: string;
-}
+export type HandoffDraft = HandoffForm & { id: string };
 
-/** Writes a handoff in two steps: nothing is saved before the server's preview of it was shown. */
+/** Asks an agent to save a handoff, or lets one be written here. Nothing typed here is saved before
+ *  the server's preview of it was shown. */
 export default function NewHandoffDialog({
   draft,
-  template,
   onDraft,
   onClose,
   onSaved,
 }: {
   draft: HandoffDraft;
-  /** The server's headings, which say nothing on their own. */
-  template: string;
   onDraft: (draft: HandoffDraft) => void;
   onClose: () => void;
   onSaved: (handoff: MemoryHandoff) => Promise<void>;
 }) {
   const t = useT();
   const { toast } = useToast();
-  const { step, go, confirm, body } = useDialogStep<'edit' | 'preview'>('edit');
+  const { isProjectMode } = useAppContext();
+  // Something already written is what the dialog is opened again for.
+  const { step, go, confirm, body } = useDialogStep<'ask' | 'write' | 'preview'>(
+    Object.values(draft).some((value) => value.trim()) ? 'write' : 'ask',
+  );
   const [preview, setPreview] = useState<MemoryHandoff | null>(null);
   /** The name the server refused, and completed handoffs keep theirs. */
   const [used, setUsed] = useState('');
   const [busy, setBusy] = useState(false);
   useReturnFocus(true);
   const badId = draft.id !== '' && !validHandoffId(draft.id);
-  const filled = !!draft.content.trim() && draft.content.trim() !== template.trim();
+  const filled = !!draft.goal.trim() && !!draft.next.trim();
 
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -52,7 +55,7 @@ export default function NewHandoffDialog({
     } catch (err) {
       if (err instanceof ApiError && err.code === 'memory_destination_exists') {
         setUsed(draft.id);
-        if (step === 'preview') go('edit', 'back');
+        if (step === 'preview') go('write', 'back');
       } else {
         toast(instructionsErrorMessage(err, t), 'error');
       }
@@ -62,7 +65,7 @@ export default function NewHandoffDialog({
   };
   const showPreview = () =>
     run(async () => {
-      setPreview(await api.previewMemoryHandoff(draft.id, draft.content));
+      setPreview(await api.previewMemoryHandoff(draft.id, handoffMarkdown(draft)));
       go('preview', 'fwd');
     });
   // What was shown is what is saved.
@@ -81,18 +84,41 @@ export default function NewHandoffDialog({
       ariaLabel={t('memory.handoff.new')}
     >
       <DialogHeader title={t('memory.handoff.new')} onClose={onClose} closeDisabled={busy} />
-      <div className="db !gap-4">
+      <div className="db">
         <div key={body.key} {...body.props}>
-          {step === 'edit' ? (
+          {step === 'ask' ? (
+            <>
+              <ol className="flex flex-col gap-3.5">
+                {([1, 2, 3] as const).map((n) => (
+                  <li key={n} className="flex gap-3 text-[14px] leading-6">
+                    <span
+                      aria-hidden
+                      className="grid size-6 shrink-0 place-items-center rounded-full bg-sunken text-[12.5px] font-semibold text-ink-2"
+                    >
+                      {n}
+                    </span>
+                    <span className="min-w-0 flex-1">{t(`memory.handoff.step${n}`)}</span>
+                  </li>
+                ))}
+              </ol>
+              {!isProjectMode && (
+                <p className="text-[13px] leading-relaxed text-ink-2">
+                  {t('memory.handoff.newHint')}
+                </p>
+              )}
+            </>
+          ) : step === 'write' ? (
             <>
               <div className="flex flex-col gap-1.5">
                 <Input
                   autoFocus
                   label={t('memory.handoff.name')}
+                  placeholder={t('memory.handoff.hint.id')}
                   className="font-mono"
                   value={draft.id}
                   onChange={(e) => onDraft({ ...draft, id: e.target.value })}
                   maxLength={64}
+                  required
                   disabled={busy}
                   aria-invalid={badId || used === draft.id || undefined}
                 />
@@ -105,15 +131,21 @@ export default function NewHandoffDialog({
                   </p>
                 )}
               </div>
-              <Textarea
-                dir="auto"
-                label={t('memory.handoff.content')}
-                rows={13}
-                className="font-mono !text-[13px] !leading-relaxed"
-                value={draft.content}
-                onChange={(e) => onDraft({ ...draft, content: e.target.value })}
-                disabled={busy}
-              />
+              {HANDOFF_HEADINGS.map(([field]) => (
+                <Textarea
+                  key={field}
+                  dir="auto"
+                  rows={1}
+                  label={t(`memory.handoff.field.${field}`)}
+                  placeholder={t(`memory.handoff.hint.${field}`)}
+                  className="field-sizing-content !min-h-0 max-h-[160px]"
+                  value={draft[field]}
+                  onChange={(e) => onDraft({ ...draft, [field]: e.target.value })}
+                  required={field === 'goal' || field === 'next'}
+                  disabled={busy}
+                />
+              ))}
+              <p className="text-[12px] text-ink-3">{t('memory.handoff.required')}</p>
             </>
           ) : (
             preview && (
@@ -145,12 +177,31 @@ export default function NewHandoffDialog({
         </div>
       </div>
       <div className="df flex-wrap">
-        {step === 'edit' ? (
+        {step === 'ask' ? (
           <>
-            <span className="flex-1" />
-            <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-              {t('common.cancel')}
+            <Button variant="ghost" size="sm" onClick={() => go('write', 'fwd')}>
+              {t('memory.handoff.writeOwn')}
             </Button>
+            <span className="flex-1" />
+            <CopyButton
+              value={t(
+                isProjectMode ? 'memory.handoff.savePrompt' : 'memory.handoff.savePromptGlobal',
+              )}
+              title={t('memory.handoff.copy')}
+              label={t('memory.handoff.copy')}
+              copiedLabel={t('memory.copied')}
+              errorMessage={t('memory.copyFailed')}
+              size={14}
+              unstyled
+              className="ss-btn pri sm"
+            />
+          </>
+        ) : step === 'write' ? (
+          <>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => go('ask', 'back')}>
+              {t('memory.handoff.askInstead')}
+            </Button>
+            <span className="flex-1" />
             <Button
               variant="primary"
               size="sm"
@@ -163,7 +214,7 @@ export default function NewHandoffDialog({
           </>
         ) : (
           <>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => go('edit', 'back')}>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => go('write', 'back')}>
               {t('memory.handoff.edit')}
             </Button>
             <span className="flex-1" />

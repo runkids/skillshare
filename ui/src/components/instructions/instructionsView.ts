@@ -1,5 +1,6 @@
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
+import { plural } from '../../i18n';
 import type { useT } from '../../i18n';
 import type {
   InstructionLocation,
@@ -198,12 +199,46 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   return out;
 }
 
+/** lineDiff in Git's order: within each run of changed lines, removals come before additions. */
+export function gitDiff(before: string, after: string): DiffLine[] {
+  const lines: DiffLine[] = [];
+  let run: DiffLine[] = [];
+  for (const l of [...lineDiff(before, after), null]) {
+    if (l && l.kind !== 'same') {
+      run.push(l);
+      continue;
+    }
+    lines.push(...run.filter((r) => r.kind === 'del'), ...run.filter((r) => r.kind === 'add'));
+    run = [];
+    if (l) lines.push(l);
+  }
+  return lines;
+}
+
 /** Tone of an assignment's status for .ss-st. */
 export function statusTone(status: string): string {
   if (status === 'synced') return 'ok';
   if (status === 'no source') return 'bad';
   return 'warn';
 }
+
+const STATUS_LABELS: Record<string, string> = {
+  synced: 'extras.status.synced',
+  drift: 'extras.status.drift',
+  modified: 'extras.status.modified',
+  'not synced': 'extras.status.notSynced',
+  'no source': 'extras.status.sourceMissing',
+};
+
+/** A file's sync status in words, the same ones the Folders tab uses. */
+/** Up to three targets by name, more as a count, so a long list stays one line. */
+export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
+  names.length > 3
+    ? t(plural('instructions.shared.count', names.length), { count: names.length })
+    : names.join(t('instructions.shared.listSep'));
+
+export const statusLabel = (status: string, t: ReturnType<typeof useT>) =>
+  STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : status;
 
 /** The status that most needs attention among a target's shared files. */
 export function worstStatus(assigned: InstructionsAssignment[]): string | null {
@@ -256,10 +291,22 @@ export const needsSync = (targets: SharedInstructionsTarget[], name: string) =>
     ['not synced', 'drift'].includes(tg.assigned.find((a) => a.name === name)!.status),
   );
 
+/** Whether a file holds more than the blocks skillshare writes for shared files. */
+export const hasOwnContent = (content: string) =>
+  content
+    .replace(/<!-- skillshare:extra [\s\S]*?<!-- \/skillshare:extra -->/g, '')
+    .replace(
+      /<!-- skillshare:instructions:begin -->[\s\S]*?<!-- skillshare:instructions:end -->/g,
+      '',
+    )
+    .trim() !== '';
+
 export type ConnectStep = {
   target: string;
   extras: string[];
   note: 'import' | 'block' | 'link' | 'tooLong' | 'held';
+  /** Left out when the server's default is right. */
+  mode?: 'prepend';
   other?: string;
   max?: number;
 };
@@ -269,47 +316,32 @@ export type ConnectStep = {
  * A target another shared file holds (its file links to or copies that file,
  * or it is assigned in link or copy mode) is skipped (held): connecting it
  * would change that file or silently take the target away from it.
+ * keepOwn: a file a target already has gets a block at its start instead of
+ * being replaced, for a run that does not ask about each one.
  */
 export function connectPlan(
   targets: SharedInstructionsTarget[],
   file: SharedInstructionsFile,
+  keepOwn = false,
 ): ConnectStep[] {
   return targets
     .filter((tg) => !tg.same_as && !usesOf(tg).includes(file.name))
     .map((tg) => {
-      const step = { target: tg.name, extras: connectExtras(tg, file.name) };
+      const step: Omit<ConnectStep, 'note'> = {
+        target: tg.name,
+        extras: connectExtras(tg, file.name),
+      };
       if (tg.linked_shared && tg.linked_shared !== file.name)
         return { ...step, note: 'held', other: tg.linked_shared };
       const holder = tg.assigned.find((a) => !managedMode(a.mode));
       if (holder) return { ...step, note: 'held', other: holder.name };
+      const keeps =
+        keepOwn && tg.exists && !tg.import && tg.assigned.length === 0 && !tg.linked_shared;
+      if (keeps) step.mode = 'prepend';
       if (tg.max_chars && file.chars > tg.max_chars)
         return { ...step, note: 'tooLong', max: tg.max_chars };
-      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : 'link' };
+      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) || keeps ? 'block' : 'link' };
     });
-}
-
-export type RestoreStep = {
-  target: string;
-  note: 'import' | 'importKeep' | 'block' | 'blockKeep' | 'link' | 'modified';
-  others?: string[];
-};
-
-/** One step per target that would stop using name, with what happens to its file. */
-export function restorePlan(targets: SharedInstructionsTarget[], name: string): RestoreStep[] {
-  return connectedTo(targets, name).map((tg) => {
-    const a = tg.assigned.find((x) => x.name === name)!;
-    const others = usesOf(tg).filter((n) => n !== name);
-    if (a.status === 'modified') return { target: tg.name, note: 'modified' };
-    if (a.mode === 'import')
-      return others.length
-        ? { target: tg.name, note: 'importKeep', others }
-        : { target: tg.name, note: 'import' };
-    if (managedMode(a.mode))
-      return others.length
-        ? { target: tg.name, note: 'blockKeep', others }
-        : { target: tg.name, note: 'block' };
-    return { target: tg.name, note: 'link' };
-  });
 }
 
 export type SharedMode = 'import' | 'prepend' | 'append' | 'symlink' | 'copy';
@@ -468,6 +500,24 @@ export function locationHint(l: InstructionLocation): LocationHint | null {
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
   return l.mode === 'import' ? 'import' : null;
+}
+
+const MEMORY_BLOCK =
+  /^<!-- skillshare:memory scope=(?:global|project)(?: mode=(passive|active))? sha256=[0-9a-f]{16} -->\r?\n[\s\S]*?^<!-- \/skillshare:memory -->[^\n]*\n?/m;
+
+/** Content around its memory guidance block, and how that block says to save notes (null without one). */
+export function splitMemoryBlock(content: string): {
+  before: string;
+  after: string;
+  mode: 'passive' | 'active' | null;
+} {
+  const found = MEMORY_BLOCK.exec(content);
+  if (!found) return { before: content, after: '', mode: null };
+  return {
+    before: content.slice(0, found.index),
+    after: content.slice(found.index + found[0].length),
+    mode: found[1] === 'active' ? 'active' : 'passive',
+  };
 }
 
 /** Line count of a file as an editor shows it: a trailing newline does not start a new line. */

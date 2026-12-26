@@ -1,81 +1,98 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryHandoff } from '../../api/memory';
-import { formatDateTime, formatRelativeTime, useI18n, useT } from '../../i18n';
+import { useAppContext } from '../../context/AppContext';
+import { formatRelativeTime, useI18n, useT } from '../../i18n';
 import { downloadText } from '../../lib/downloadText';
+import { shortenHome } from '../../lib/paths';
 import Button from '../Button';
 import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import { Input } from '../Input';
 import MarkdownView from '../MarkdownView';
 import { useToast } from '../Toast';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
-import HandoffStatus from './HandoffStatus';
-import { checkoutLabel, ownerTooLong } from './memoryView';
+import CopyForAgent from './CopyForAgent';
+import { handoffSections, handoffSummary } from './handoffForm';
+import { checkoutLabel, handoffErrorMessage } from './memoryView';
 import { useDialogStep } from './useDialogStep';
 import { useReturnFocus } from './useReturnFocus';
 
-/** One handoff: read it, then take it over or close it. Both ask first, against the version shown. */
+/** One handoff: read it, copy it for an agent, or close it; a closed one can be deleted. The agent
+ *  records by itself that it took over, so nobody has to say here who that is. */
 export default function HandoffDialog({
   handoff,
   onClose,
+  onDeleted,
   onRefresh,
-  onClaimed,
+  focusNext,
 }: {
   handoff: MemoryHandoff;
   onClose: () => void;
+  onDeleted: () => void;
   onRefresh: () => Promise<unknown>;
-  onClaimed: () => void;
+  /** Where the focus goes when the row it was opened from is gone. */
+  focusNext: () => HTMLElement | null;
 }) {
   const t = useT();
   const { locale } = useI18n();
   const { toast } = useToast();
-  const { step, go, confirm, body } = useDialogStep<'view' | 'claim' | 'complete'>('view');
-  const [owner, setOwner] = useState('');
+  const { isProjectMode } = useAppContext();
+  const { step, go, confirm, body } = useDialogStep<'view' | 'complete' | 'delete'>('view');
   const [busy, setBusy] = useState(false);
-  useReturnFocus(true);
-  // What the question was asked about. The list can refetch meanwhile, and a newer version sent
-  // here would take over or close a handoff nobody read.
+  useReturnFocus(true, focusNext);
+  const closed = handoff.status === 'completed';
+  // What was read when closing or deleting it was asked for. The list can refetch meanwhile, and a
+  // newer version sent here would act on a handoff nobody read.
   const [asked, setAsked] = useState(handoff.version);
-  const ask = (next: 'claim' | 'complete') => {
-    setAsked(handoff.version);
-    go(next, 'fwd');
-  };
-  const canClaim = !!owner.trim() && !ownerTooLong(owner);
 
-  const change = async (write: () => Promise<unknown>, done: () => void) => {
+  const apply = async () => {
     if (busy) return;
     setBusy(true);
+    const project = isProjectMode ? undefined : handoff.project;
     try {
-      await write();
+      if (step === 'delete') {
+        await api.deleteMemoryHandoff(handoff.id, asked, project);
+        onDeleted();
+      } else {
+        await api.completeMemoryHandoff(handoff.id, asked, project);
+      }
       await onRefresh();
       onClose();
-      done();
+      toast(t(`memory.handoff.${step === 'delete' ? 'deleted' : 'completed'}`), 'success');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'memory_conflict') {
-        // Someone else took or finished it. Show what it is now before anything else is done to it.
-        await onRefresh();
-        go('view', 'back');
-        toast(t('memory.handoff.changed'), 'warning');
-      } else {
-        toast(instructionsErrorMessage(err, t), 'error');
-      }
+      // Someone else may have taken, closed or deleted it. Show what it is now before anything else is
+      // done to it; one that is gone takes this dialog along.
+      await onRefresh();
+      const changed = err instanceof ApiError && err.code === 'memory_conflict';
+      if (changed) go('view', 'back');
+      toast(handoffErrorMessage(err, t), changed ? 'warning' : 'error');
+    } finally {
       setBusy(false);
     }
   };
-  const claim = () =>
-    change(() => api.claimMemoryHandoff(handoff.id, asked, owner.trim()), onClaimed);
-  const complete = () =>
-    change(
-      () => api.completeMemoryHandoff(handoff.id, asked),
-      () => toast(t('memory.handoff.completed'), 'success'),
-    );
-
-  const created = checkoutLabel(handoff.branch, handoff.commit);
+  const ask = (what: 'complete' | 'delete') => {
+    setAsked(handoff.version);
+    go(what, 'fwd');
+  };
+  const title = handoffSummary(handoff.content).goal || handoff.id;
+  const sections = handoffSections(handoff.content);
+  const next = sections.find(({ field }) => field === 'next')?.body;
+  // The title says the goal already, unless there is more to it.
+  const rest = sections.filter(
+    ({ field, heading, body: text }) =>
+      field !== 'next' && (text !== title || (!!heading && field !== 'goal')),
+  );
+  const project = shortenHome(handoff.project ?? '');
+  const facts = [
+    ...(!isProjectMode && project ? [['project', project, handoff.project ?? '']] : []),
+    ['file', shortenHome(handoff.path), handoff.path],
+  ];
+  const state = closed
+    ? t('memory.handoff.closed')
+    : handoff.owner
+      ? t('memory.handoff.takenBy', { owner: handoff.owner })
+      : t('memory.handoff.waiting');
   const otherBranch = handoff.warnings.includes('branch_mismatch');
-  const mismatch = handoff.warnings.length > 0;
   return (
     <DialogShell
       open
@@ -83,121 +100,130 @@ export default function HandoffDialog({
       preventClose={busy}
       maxWidth="2xl"
       padding="none"
-      ariaLabel={handoff.id}
+      ariaLabel={title}
     >
       <DialogHeader
-        title={handoff.id}
+        title={step === 'view' ? title : t(`memory.handoff.${step}Title`)}
         titleClassName="[overflow-wrap:anywhere]"
+        subtitle={
+          step === 'view' ? `${state} · ${formatRelativeTime(handoff.updated_at, locale)}` : title
+        }
         onClose={onClose}
         closeDisabled={busy}
       />
-      <div className="db !gap-4">
+      <div className="db">
         <div key={body.key} {...body.props}>
           {step === 'view' ? (
             <>
-              <dl className="ss-kv">
-                <dt>{t('memory.handoff.status')}</dt>
-                <dd>
-                  <HandoffStatus handoff={handoff} />
-                </dd>
-                {created && (
+              {next && (
+                <section className="flex flex-col gap-1 rounded-[var(--r-inner)] bg-sunken px-4 py-3.5">
+                  <h3 className="text-[12.5px] text-ink-3">{t('memory.handoff.field.next')}</h3>
+                  <MarkdownView size="lg" className="font-semibold !text-ink">
+                    {next}
+                  </MarkdownView>
+                </section>
+              )}
+              {rest.length > 0 && (
+                <div className="flex flex-col">
+                  {rest.map(({ field, heading, body: text }, i) => {
+                    const label = field ? t(`memory.handoff.field.${field}`) : heading;
+                    return (
+                      <section
+                        key={i}
+                        className={`flex flex-wrap gap-x-4 gap-y-1 py-3 ${i > 0 ? '[border-top:var(--sep)]' : 'pt-0'}`}
+                      >
+                        {label && (
+                          <h3 className="w-full text-[13px] leading-[1.7] text-ink-3 [overflow-wrap:anywhere] sm:w-[116px]">
+                            {label}
+                          </h3>
+                        )}
+                        {text && (
+                          <div className="min-w-0 flex-[1_1_260px]">
+                            <MarkdownView>{text}</MarkdownView>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+              <dl className="flex flex-col gap-1.5 text-[12.5px]">
+                {facts.map(([name, shown, value]) => (
+                  <div key={name} className="flex items-center gap-x-4">
+                    <dt className="w-[60px] shrink-0 text-ink-3 sm:w-[116px]">
+                      {t(`memory.handoff.${name}`)}
+                    </dt>
+                    <dd className="flex min-w-0 flex-1 items-center gap-1">
+                      <bdi className="min-w-0 truncate font-mono text-ink-2" title={value}>
+                        {shown}
+                      </bdi>
+                      <CopyButton
+                        value={value}
+                        title={`${t('common.copyPath')}: ${shown}`}
+                        copiedLabel={t('memory.copied')}
+                        errorMessage={t('memory.copyFailed')}
+                        copiedLabelClassName="sr-only"
+                        size={13}
+                        unstyled
+                        className="ss-ib"
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+                {closed
+                  ? t('memory.handoff.closedHint')
+                  : handoff.project_missing
+                    ? t('memory.handoff.goneHint', { project })
+                    : handoff.owner
+                      ? t('memory.handoff.takenHint', { owner: handoff.owner })
+                      : isProjectMode
+                        ? t('memory.handoff.pasteWhere')
+                        : project
+                          ? t('memory.handoff.pasteProject', { project })
+                          : t('memory.handoff.pasteAnywhere')}
+                {!closed && handoff.warnings.length > 0 && (
                   <>
-                    <dt>{t('memory.handoff.created')}</dt>
-                    <dd className="font-mono [overflow-wrap:anywhere]">{created}</dd>
+                    {' '}
+                    {t(otherBranch ? 'memory.handoff.otherBranch' : 'memory.handoff.otherCommit', {
+                      created: handoff.branch ?? '',
+                      current: handoff.current_branch || checkoutLabel('', handoff.current_commit),
+                    })}
                   </>
                 )}
-                <dt>{t('memory.handoff.updated')}</dt>
-                <dd>
-                  <time
-                    dateTime={handoff.updated_at}
-                    title={formatDateTime(handoff.updated_at, locale)}
-                  >
-                    {formatRelativeTime(handoff.updated_at, locale)}
-                  </time>
-                </dd>
-              </dl>
-              <div className={`ss-note ${mismatch ? 'warn' : ''}`}>
-                <div className="flex flex-1 flex-col gap-1">
-                  {mismatch && (
-                    <Mismatch
-                      sentence={t(
-                        otherBranch ? 'memory.handoff.otherBranch' : 'memory.handoff.otherCommit',
-                      )}
-                      current={
-                        (otherBranch && handoff.current_branch) ||
-                        checkoutLabel('', handoff.current_commit) ||
-                        '—'
-                      }
-                    />
-                  )}
-                  <p>{t('memory.handoff.uncommitted')}</p>
-                </div>
-              </div>
-              <div className="ss-list !shadow-none">
-                <div className="max-h-[300px] overflow-y-auto px-5 py-4">
-                  <MarkdownView>{handoff.content}</MarkdownView>
-                </div>
-              </div>
-            </>
-          ) : step === 'claim' ? (
-            <>
-              <p className="text-[14px] leading-relaxed">{t('memory.handoff.claimHint')}</p>
-              <div className="flex flex-col gap-1.5">
-                <Input
-                  autoFocus
-                  label={t('memory.handoff.owner')}
-                  value={owner}
-                  onChange={(e) => setOwner(e.target.value)}
-                  placeholder={t('memory.handoff.ownerPlaceholder')}
-                  disabled={busy}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && canClaim) confirm(claim);
-                  }}
-                />
-                {ownerTooLong(owner) && (
-                  <p className="text-[12px] text-bad">{t('memory.handoff.ownerTooLong')}</p>
-                )}
-              </div>
+              </p>
             </>
           ) : (
-            <p className="text-[14px] leading-relaxed">{t('memory.handoff.completeHint')}</p>
+            <p className="text-[14px] leading-relaxed">{t(`memory.handoff.${step}Hint`)}</p>
           )}
         </div>
       </div>
       <div className="df flex-wrap">
         {step === 'view' ? (
           <>
-            <span className="flex grow flex-wrap items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => downloadText(`${handoff.id}.md`, handoff.content, 'text/markdown')}
-              >
-                <Download size={14} />
-                {t('memory.handoff.download')}
+            {!closed && (
+              <Button variant="ghost" size="sm" onClick={() => ask('complete')}>
+                {t('memory.handoff.close')}
               </Button>
-              <CopyButton
-                value={`skillshare extras memory resume ${handoff.id} -p`}
-                title={t('memory.handoff.copyResume')}
-                label={t('memory.handoff.copyResume')}
-                copiedLabel={t('memory.copied')}
-                errorMessage={t('memory.copyFailed')}
-                size={14}
-                strokeWidth={2}
-                unstyled
-                className="ss-btn ghost sm"
-              />
-            </span>
-            <span className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => ask('complete')}>
-                {t('memory.handoff.complete')}
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => downloadText(`${handoff.id}.md`, handoff.content, 'text/markdown')}
+            >
+              {t('memory.handoff.download')}
+            </Button>
+            <span className="flex-1" />
+            {closed ? (
+              <Button variant="danger" size="sm" onClick={() => ask('delete')}>
+                {t('memory.handoff.delete')}
               </Button>
-              {handoff.status === 'pending' && (
-                <Button variant="primary" size="sm" onClick={() => ask('claim')}>
-                  {t('memory.handoff.claim')}
-                </Button>
-              )}
-            </span>
+            ) : (
+              !handoff.project_missing && (
+                <CopyForAgent handoff={handoff} primary={!handoff.owner} />
+              )
+            )}
           </>
         ) : (
           <>
@@ -205,36 +231,17 @@ export default function HandoffDialog({
               {t('common.back')}
             </Button>
             <span className="flex-1" />
-            {step === 'claim' ? (
-              <Button
-                variant="primary"
-                size="sm"
-                loading={busy}
-                disabled={!canClaim}
-                onClick={() => confirm(claim)}
-              >
-                {t('memory.handoff.claimConfirm')}
-              </Button>
-            ) : (
-              <Button variant="primary" size="sm" loading={busy} onClick={() => confirm(complete)}>
-                {t('memory.handoff.completeConfirm')}
-              </Button>
-            )}
+            <Button
+              variant={step === 'delete' ? 'danger' : 'primary'}
+              size="sm"
+              loading={busy}
+              onClick={() => confirm(apply)}
+            >
+              {t(`memory.handoff.${step === 'delete' ? 'delete' : 'close'}`)}
+            </Button>
           </>
         )}
       </div>
     </DialogShell>
-  );
-}
-
-/** The sentence has a {current} place, drawn in mono. */
-function Mismatch({ sentence, current }: { sentence: string; current: string }) {
-  const [before, after] = sentence.split('{current}');
-  return (
-    <p>
-      {before}
-      <span className="font-mono [overflow-wrap:anywhere]">{current}</span>
-      {after}
-    </p>
   );
 }

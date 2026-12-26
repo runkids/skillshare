@@ -1,14 +1,14 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Copy,
-  Ellipsis,
   FileText,
   Folder,
+  ChevronRight,
+  Code,
+  Copy,
+  Ellipsis,
+  Eye,
   FolderInput,
   History,
   Trash2,
@@ -16,9 +16,9 @@ import {
 import type { Components } from 'react-markdown';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
-import type { MemoryNote, MemoryIndex } from '../../api/memory';
+import type { MemoryFinding, MemoryNote } from '../../api/memory';
 import { formatDateTime, formatRelativeTime, useI18n, useT } from '../../i18n';
-import { fileTree } from '../../lib/fileTree';
+import { copyText } from '../../lib/copyText';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
@@ -27,121 +27,121 @@ import MarkdownView from '../MarkdownView';
 import Spinner from '../Spinner';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
-import { BoxHeader } from '../instructions/ViewTabs';
+import NoteEditor from './NoteEditor';
+import { findingNotice } from './findingText';
+import { FEW_NOTES, groupFindings, noteList } from './memoryView';
+import { linkPath } from './noteFixes';
 
-const PREVIEW_LINES = 8;
-const EXPANDED_KEY = 'skillshare:memory-preview-expanded';
+// The fold of replaced notes. No folder is called this: a note's path has no empty part.
+const OLD = '';
 
-/**
- * Laid out like a shared AGENTS.md file: the note tree (with the search box on
- * top) on the left, the selected note and then footer on the right. A search replaces the right side.
- */
+/** The notes on the left, the latest first, and the picked one on the right, to read or to edit. A search shows its results on the right instead. */
 export default function MemoryBrowser({
   notes,
   root,
   busy,
+  findings,
   onEdit,
+  onEditEnd,
+  onSaved,
   onMove,
   onDelete,
-  index,
-  onLinkIndex,
+  onFix,
   search,
   results,
   onOpen,
-  footer,
 }: {
   notes: MemoryNote[];
   root: string;
   busy: boolean;
-  onEdit: (note: MemoryNote) => void;
+  /** What the check found in these notes. */
+  findings: MemoryFinding[];
+  /** Opens a note's editor, which `?edit` keeps in the address. */
+  onEdit: (path: string) => void;
+  onEditEnd: () => void;
+  onSaved: (note: MemoryNote) => void;
   onMove: (note: MemoryNote) => void;
   onDelete: (note: MemoryNote) => void;
-  index?: MemoryIndex;
-  onLinkIndex: (path: string) => Promise<void>;
+  onFix: (finding: MemoryFinding | { superseded: MemoryNote }) => void;
   search: ReactNode;
-  /** Search results, shown in place of the note and the footer. */
+  /** Search results, shown in place of the note. */
   results?: ReactNode;
-  /** A note was picked in the tree. */
+  /** A note was picked in the list. */
   onOpen: (path: string) => void;
-  /** Shown under the note. */
-  footer?: ReactNode;
 }) {
   const t = useT();
   const { locale } = useI18n();
   const [params] = useSearchParams();
   const picked = params.get('note') ?? '';
-  const [view, setView] = useState<'preview' | 'source'>('preview');
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [expanded, setExpanded] = useState(() => {
-    try {
-      return localStorage.getItem(EXPANDED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const toggleExpanded = () => {
-    const next = !expanded;
-    setExpanded(next);
-    try {
-      localStorage.setItem(EXPANDED_KEY, next ? '1' : '0');
-    } catch {
-      /* storage unavailable */
-    }
-  };
+  const [source, setSource] = useState(false);
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
+  const nav = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const selected = notes.some((note) => note.path === picked)
-    ? picked
-    : (notes.find((note) => note.path === 'INDEX.md')?.path ?? notes[0]?.path ?? '');
-  const invalid = notes.find((note) => note.path === selected)?.invalid;
+  const list = noteList(notes);
+  const editing = params.has('edit');
+  const listedNote = notes.find((note) => note.path === picked);
+  // The note being edited stays when an agent moves or deletes it: a draft may be in its editor.
+  const [held, setHeld] = useState<MemoryNote>();
+  if (editing && listedNote && listedNote !== held) setHeld(listedNote);
+  const selected =
+    listedNote ??
+    (editing && held?.path === picked ? held : undefined) ??
+    list.index ??
+    list.rows.flatMap((row) => ('note' in row ? [row.note] : []))[0] ??
+    list.old[0];
+  const path = selected?.path ?? '';
+  const invalid = selected?.invalid;
   const file = useQuery({
-    queryKey: queryKeys.memory.content(selected),
-    queryFn: () => api.readMemoryNote(selected),
-    enabled: !!selected && !invalid,
+    queryKey: queryKeys.memory.content(path),
+    queryFn: () => api.readMemoryNote(path),
+    enabled: !!path && !invalid,
     staleTime: staleTimes.extras,
   });
-  const newer = notes.find((note) => note.path === selected)?.superseded_by;
-  const paths = notes.map((note) => note.path).sort();
-  const noteLink = (path: string) => {
+  // A note opened from a link or a search shows in the list too, whatever was closed by hand.
+  const [listed, setListed] = useState(path);
+  if (listed !== path) {
+    setListed(path);
+    setFolds((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).filter(
+          ([folder, open]) => open || (folder !== OLD && !path.startsWith(`${folder}/`)),
+        ),
+      ),
+    );
+  }
+  useEffect(() => {
+    const box = nav.current;
+    const on = box?.querySelector('[aria-current]');
+    if (!box || !on) return;
+    // Only the list moves; scrollIntoView would take the page along.
+    const { top, bottom } = on.getBoundingClientRect();
+    const frame = box.getBoundingClientRect();
+    if (top < frame.top) box.scrollTop -= frame.top - top + 6;
+    else if (bottom > frame.bottom) box.scrollTop += bottom - frame.bottom + 6;
+  }, [path]);
+  const paths = notes.map((note) => note.path);
+  const titles = notes.map((note) => note.title);
+  // The rest of the page calls this one by its file name, whatever its heading says.
+  const titleOf = (note: MemoryNote) =>
+    note.path === 'INDEX.md' ? note.path : note.title || note.path;
+  const noteLink = (to: string) => {
     const next = new URLSearchParams(params);
-    next.set('note', path);
+    next.set('note', to);
     return `?${next}`;
   };
-  const flip = (path: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(path)) next.add(path);
-      return next;
-    });
   const markdown: Components = {
     a: ({ href, id, children }) => {
       if (href && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(href)) {
-        const parts = selected.split('/').slice(0, -1);
-        let decoded: string;
-        try {
-          decoded = decodeURIComponent(href.split(/[?#]/)[0]);
-        } catch {
-          decoded = '';
-        }
-        for (const part of decoded.split('/')) {
-          if (part === '..') parts.pop();
-          else if (part && part !== '.') parts.push(part);
-        }
-        const path = parts.join('/');
-        if (paths.includes(path))
+        const to = linkPath([...path.split('/').slice(0, -1), href].join('/'));
+        if (paths.includes(to)) return <Link to={noteLink(to)}>{children}</Link>;
+        if (/\.md$/i.test(to))
           return (
-            <Link
-              to={noteLink(path)}
-              onClick={() => {
-                setCollapsed(
-                  (prev) =>
-                    new Set(Array.from(prev).filter((folder) => !path.startsWith(`${folder}/`))),
-                );
-              }}
-            >
+            <span className="text-warn">
               {children}
-            </Link>
+              {t('memory.deadLink', { path: to })}
+            </span>
           );
       }
       return href?.startsWith('#') ? (
@@ -156,107 +156,157 @@ export default function MemoryBrowser({
     },
   };
   const unavailable = busy || !!invalid || !file.data || file.isFetching;
-  const content = invalid || file.error ? undefined : file.data?.content;
-  const notePath = `${root}/${selected}`;
-  const long = (content ?? '').replace(/\n$/, '').split('\n').length > PREVIEW_LINES;
+  const notePath = `${root}/${path}`;
   const copyPath = async () => {
     try {
-      await navigator.clipboard.writeText(notePath);
+      await copyText(notePath);
       toast(t('instructions.shared.pathCopied', { path: shortenHome(notePath) }), 'success');
     } catch {
       toast(t('memory.copyFailed'), 'error');
     }
   };
-  const [supersededBefore, supersededAfter] = t('memory.supersededBy').split('{note}');
+  const newer = notes.find((note) => note.path === selected?.superseded_by);
+  const unlisted = findings.some((f) => f.code === 'unindexed' && f.path === path);
+  const when = newer
+    ? 'memory.when.old'
+    : path === 'INDEX.md'
+      ? 'memory.when.always'
+      : unlisted
+        ? 'memory.when.unlisted'
+        : 'memory.when.related';
+  const mine = groupFindings(findings.filter((f) => f.paths.includes(path))).flatMap(
+    (group) => group.findings,
+  );
+  // One at a time: the next one shows once this one is dealt with.
+  const problem = mine[0];
+  const notice = newer
+    ? t('memory.fix.superseded.notice', { name: titleOf(newer) })
+    : problem &&
+      findingNotice(problem, mine.filter((f) => f.code === problem.code).length, path, notes, t);
+  // Only the note asked for: another one may stand in while the list still loads.
+  const edits = editing && path === picked && !!file.data;
+
+  // Folders opened or closed by hand; the others go by how many notes there are.
+  const isOpen = (folder: string) =>
+    folds[folder] ?? (notes.length <= FEW_NOTES || path.startsWith(`${folder}/`));
+  const shown = list.rows.filter((row) => {
+    const parts = ('note' in row ? row.note.path : row.folder).split('/').slice(0, -1);
+    return parts.every((_, i) => isOpen(parts.slice(0, i + 1).join('/')));
+  });
+  const row = (note: MemoryNote, depth = 0) => {
+    const on = !results && note.path === path;
+    // Two notes of one name are told apart by their files.
+    const twin = titles.indexOf(note.title) !== titles.lastIndexOf(note.title);
+    return (
+      <button
+        key={note.path}
+        type="button"
+        className={`ss-tn w-full shrink-0 text-start ${on ? 'sel' : ''}`}
+        style={{ '--d': depth } as CSSProperties}
+        disabled={busy}
+        aria-current={on ? 'true' : undefined}
+        title={note.path}
+        onClick={() => onOpen(note.path)}
+      >
+        <FileText size={14} aria-hidden className="ms-1 shrink-0 text-ink-3" />
+        <span className="min-w-0 flex-1 truncate">
+          {titleOf(note)}
+          {twin && <span className="font-mono text-[11.5px] text-ink-3"> {note.path}</span>}
+        </span>
+        {note.invalid ? (
+          <span className="ss-tag warn">{t('memory.invalid')}</span>
+        ) : (
+          <span className="shrink-0 text-[11.5px] text-ink-3">
+            {note === list.index
+              ? t('memory.group.always')
+              : note.modified_at && formatRelativeTime(note.modified_at, locale)}
+          </span>
+        )}
+      </button>
+    );
+  };
+  const fold = (key: string, label: string, count: number, depth: number, open: boolean) => (
+    <button
+      key={`${key}/`}
+      type="button"
+      className="ss-tn w-full shrink-0 text-start"
+      style={{ '--d': depth } as CSSProperties}
+      aria-expanded={open}
+      onClick={() => setFolds((prev) => ({ ...prev, [key]: !open }))}
+    >
+      <ChevronRight
+        size={14}
+        aria-hidden
+        className={`ms-1 shrink-0 text-ink-3 ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
+      />
+      {key !== OLD && <Folder size={14} aria-hidden className="shrink-0 text-ink-3" />}
+      <span className={`min-w-0 flex-1 truncate ${key === OLD ? 'text-ink-3' : ''}`}>{label}</span>
+      <span className="shrink-0 text-[11.5px] text-ink-3">{count}</span>
+    </button>
+  );
+  const oldOpen = folds[OLD] ?? list.old.some((note) => note.path === path);
   return (
-    <div className="grid grid-cols-1 @min-[700px]:grid-cols-[220px_minmax(0,1fr)] items-start gap-6">
-      <div className="@min-[700px]:sticky top-6 flex max-h-[240px] @min-[700px]:max-h-[calc(100dvh-48px)] min-w-0 flex-col gap-2.5">
+    // Side by side, both halves have one height and scroll on their own, however many notes there are
+    // and however long one is. In a single column the page scrolls.
+    <div className="grid grid-cols-1 @min-[700px]:h-[clamp(400px,calc(100dvh-180px),600px)] @min-[700px]:grid-cols-[272px_minmax(0,1fr)] @min-[700px]:grid-rows-[minmax(0,1fr)] gap-6">
+      <div className="flex max-h-[280px] @min-[700px]:max-h-none min-h-0 min-w-0 flex-col gap-2.5">
         {search}
         <nav
-          className={`ss-list min-h-0 !overflow-y-auto flex-col *:shrink-0 gap-0.5 p-1.5 ${results ? 'hidden @min-[700px]:flex' : 'flex'}`}
+          ref={nav}
+          className={`ss-list min-h-0 flex-1 !overflow-y-auto flex-col p-1.5 ${results ? 'hidden @min-[700px]:flex' : 'flex'}`}
           aria-label={t('memory.title')}
         >
-          {fileTree(paths)
-            .filter((row) => !Array.from(collapsed).some((path) => row.path.startsWith(`${path}/`)))
-            .map((row) => {
-              const note = notes.find((note) => note.path === row.path);
-              const Icon = row.folder ? Folder : FileText;
-              const on = !results && !row.folder && selected === row.path;
-              return (
-                <button
-                  key={row.path}
-                  type="button"
-                  className={`ss-nv !mb-0 text-start ${on ? 'on' : ''}`}
-                  style={{ paddingLeft: 10 + row.depth * 20 }}
-                  disabled={busy}
-                  aria-expanded={row.folder ? !collapsed.has(row.path) : undefined}
-                  aria-current={on ? 'true' : undefined}
-                  aria-label={
-                    row.folder
-                      ? row.path
-                      : [note?.title, row.path, note?.superseded_by && t('memory.superseded')]
-                          .filter(Boolean)
-                          .join(' ')
-                  }
-                  onClick={() => {
-                    if (row.folder) return flip(row.path);
-                    onOpen(row.path);
-                  }}
-                >
-                  {row.folder &&
-                    (collapsed.has(row.path) ? (
-                      <ChevronRight size={13} />
-                    ) : (
-                      <ChevronDown size={13} />
-                    ))}
-                  <Icon size={15} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{row.label}</span>
-                  {note?.invalid && <span className="ss-tag warn">{t('memory.invalid')}</span>}
-                  {note?.superseded_by && (
-                    <span className="ss-tag" title={t('memory.superseded')}>
-                      {t('memory.supersededTag')}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          {list.index && row(list.index)}
+          {shown.map((item) =>
+            'note' in item
+              ? row(item.note, item.depth)
+              : fold(item.folder, item.label, item.count, item.depth, isOpen(item.folder)),
+          )}
+          {list.old.length > 0 && fold(OLD, t('memory.superseded'), list.old.length, 0, oldOpen)}
+          {oldOpen && list.old.map((note) => row(note, 1))}
         </nav>
-        <span
-          className={`shrink-0 truncate px-1 font-mono text-[12px] text-ink-3 ${results ? 'hidden @min-[700px]:inline' : ''}`}
-          title={shortenHome(root)}
-        >
-          {shortenHome(root)}
-        </span>
       </div>
-      <div className="flex min-w-0 flex-col gap-7">
-        {results ?? (
-          <section className="flex min-w-0 flex-col gap-4" aria-label={selected}>
+      <div className="flex min-h-0 min-w-0 flex-col">
+        {results}
+        {selected && (
+          // Kept while a search covers it, so a draft survives the search.
+          <section
+            className={`min-h-0 min-w-0 flex-1 flex-col gap-3.5 ${results ? 'hidden' : 'flex'}`}
+            aria-label={titleOf(selected)}
+          >
             <div className="flex items-start gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h2 className="truncate font-mono text-[20px] font-bold">{selected}</h2>
-                <span className="truncate font-mono text-[12px] text-ink-3" title={notePath}>
-                  {shortenHome(notePath)}
-                </span>
-                {!file.data?.starter && file.data?.modified_at && (
-                  <time
-                    dateTime={file.data.modified_at}
-                    title={formatDateTime(file.data.modified_at, locale)}
-                    className="text-[12px] text-ink-3"
-                  >
-                    {t('memory.updated', {
-                      time: formatRelativeTime(file.data.modified_at, locale),
-                    })}
-                  </time>
-                )}
+                <h2 className="text-[20px] font-bold [overflow-wrap:anywhere]">
+                  {titleOf(selected)}
+                </h2>
+                <p
+                  className="text-[13px] text-ink-3 [overflow-wrap:anywhere]"
+                  title={[
+                    shortenHome(notePath),
+                    selected.modified_at && formatDateTime(selected.modified_at, locale),
+                  ]
+                    .filter(Boolean)
+                    .join('\n')}
+                >
+                  {t(when)}
+                  {titleOf(selected) !== path && (
+                    <>
+                      {' · '}
+                      <span className="font-mono">{path}</span>
+                    </>
+                  )}
+                </p>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={unavailable}
-                onClick={() => file.data && onEdit(file.data)}
-              >
-                {t('instructions.edit')}
-              </Button>
+              {!edits && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={unavailable}
+                  onClick={() => onEdit(path)}
+                >
+                  {t('instructions.edit')}
+                </Button>
+              )}
               <button
                 type="button"
                 className="ss-ib"
@@ -265,88 +315,74 @@ export default function MemoryBrowser({
                 aria-expanded={menu !== null}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({ x: r.right - 200, y: r.bottom + 4 });
+                  setMenu({ x: r.right, y: r.bottom + 4 });
                 }}
               >
                 <Ellipsis size={16} />
               </button>
             </div>
-            {newer && (
-              <div className="ss-note inf">
-                <span className="flex-1">
-                  {supersededBefore}
-                  <Link className="ss-more" to={noteLink(newer)}>
-                    {notes.find((note) => note.path === newer)?.title || newer}
-                  </Link>
-                  {supersededAfter}
-                </span>
-              </div>
-            )}
-            {!newer && index?.unindexed.includes(selected) && (
-              <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
-                {t('memory.notInIndex')}
+            {notice && !edits && (
+              <div className={`ss-note items-center ${newer ? 'inf' : 'warn'}`}>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{notice}</span>
                 <Button
-                  variant="link"
-                  disabled={busy || !index.version}
-                  onClick={() => void onLinkIndex(selected)}
+                  variant="secondary"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={busy}
+                  onClick={() => onFix(newer ? { superseded: selected } : problem)}
                 >
-                  {t('memory.addToIndex')}
+                  {t(newer ? 'memory.fix.superseded.action' : `memory.fix.button.${problem.code}`)}
                 </Button>
-              </p>
-            )}
-            <div className="ss-list">
-              <BoxHeader
-                content={content}
-                view={view}
-                onChange={setView}
-                views={[
-                  { value: 'preview', label: t('instructions.target.view.preview') },
-                  { value: 'source', label: t('instructions.target.view.source') },
-                ]}
-              >
-                {long && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={expanded}
-                    onClick={toggleExpanded}
-                  >
-                    {t(expanded ? 'instructions.preview.collapse' : 'instructions.preview.expand')}
-                    {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  </Button>
-                )}
-              </BoxHeader>
-              <div
-                className={`px-6 py-5 ${long && !expanded ? 'max-h-[360px] overflow-y-auto' : ''}`}
-              >
-                {invalid ? (
-                  <div className="ss-note warn">
-                    <span>
-                      {invalid}
-                      <br />
-                      {t('memory.invalidHint')}
-                    </span>
-                  </div>
-                ) : file.error ? (
-                  <div className="ss-note bad">{file.error.message}</div>
-                ) : !file.data ? (
-                  <div className="grid min-h-[200px] place-items-center">
-                    <Spinner />
-                  </div>
-                ) : view === 'source' ? (
-                  <CodeView content={file.data.content ?? ''} lang={selected} />
-                ) : (
-                  <MarkdownView size="lg" components={markdown}>
-                    {file.data.content ?? ''}
-                  </MarkdownView>
-                )}
               </div>
-            </div>
+            )}
+            {edits ? (
+              <NoteEditor
+                key={path}
+                note={file.data!}
+                hint={notice}
+                onSaved={onSaved}
+                onClose={onEditEnd}
+              />
+            ) : (
+              // Another note starts at its top.
+              <div key={path} className="ss-list min-h-0 flex-1 !overflow-y-auto">
+                <div className="px-6 py-5">
+                  {invalid ? (
+                    <div className="ss-note warn">
+                      <span>
+                        {invalid}
+                        <br />
+                        {t('memory.invalidHint')}
+                      </span>
+                    </div>
+                  ) : file.error ? (
+                    <div className="ss-note bad">{file.error.message}</div>
+                  ) : !file.data ? (
+                    <div className="grid min-h-[200px] place-items-center">
+                      <Spinner />
+                    </div>
+                  ) : source ? (
+                    <CodeView content={file.data.content ?? ''} lang={path} />
+                  ) : (
+                    <MarkdownView size="lg" components={markdown}>
+                      {withoutTitle(file.data.content ?? '', titleOf(selected))}
+                    </MarkdownView>
+                  )}
+                </div>
+              </div>
+            )}
             <SkillContextMenu
               open={menu !== null}
               anchorPoint={menu ?? undefined}
+              align="end"
               onClose={() => setMenu(null)}
               items={[
+                {
+                  key: 'source',
+                  label: t(source ? 'memory.viewPreview' : 'memory.viewSource'),
+                  icon: source ? <Eye size={14} /> : <Code size={14} />,
+                  onSelect: () => setSource(!source),
+                },
                 {
                   key: 'copy',
                   label: t('instructions.shared.copyPath'),
@@ -360,7 +396,8 @@ export default function MemoryBrowser({
                   onSelect: () =>
                     navigate(`/backup?tab=files&path=${encodeURIComponent(notePath)}`),
                 },
-                ...(unavailable
+                // A draft would be left behind under the old name.
+                ...(unavailable || edits
                   ? []
                   : [
                       {
@@ -381,8 +418,15 @@ export default function MemoryBrowser({
             />
           </section>
         )}
-        {!results && footer}
       </div>
     </div>
   );
+}
+
+/** The page already shows the title, so the note's own first heading is not drawn again. */
+function withoutTitle(content: string, title: string) {
+  const [first, ...rest] = content.split('\n');
+  return /^#\s/.test(first) && first.replace(/^#\s+/, '').trim() === title.trim()
+    ? rest.join('\n')
+    : content;
 }

@@ -26,27 +26,27 @@ it('escapes the recall query and sends only the options that are set', async () 
   ]);
 });
 
-it('asks for handoffs in a brief only when told to, as the global scope refuses them', async () => {
+it('asks for handoffs in a brief only when told to', async () => {
   const requests = recordRequests();
-  await memoryApi.briefMemory('', 2000, false);
-  await memoryApi.briefMemory('release', 500, true);
+  await memoryApi.briefMemory('', 2000, false, []);
+  await memoryApi.briefMemory('release', 500, true, ['match:3:9:a b.md', 'index:1:2:INDEX.md']);
   expect(requests.map(([, url]) => url)).toEqual([
     '/api/extras/memory/brief?query=&budget=2000',
-    '/api/extras/memory/brief?query=release&budget=500&handoffs=true',
+    '/api/extras/memory/brief?query=release&budget=500&exclude=match%3A3%3A9%3Aa+b.md&exclude=index%3A1%3A2%3AINDEX.md&handoffs=true',
   ]);
 });
 
-it('previews without creating, and sends the read version when claiming or completing', async () => {
+it('previews without creating, and sends the read version when changing one', async () => {
   const requests = recordRequests();
   await memoryApi.previewMemoryHandoff('search', '## Goal');
   await memoryApi.createMemoryHandoff('search', '## Goal');
-  await memoryApi.claimMemoryHandoff('search', 'v1', 'codex');
   await memoryApi.completeMemoryHandoff('search', 'v2');
+  await memoryApi.deleteMemoryHandoff('search', 'v3', '/work/web');
   const url = '/api/extras/memory/handoffs';
   expect(requests).toEqual([
     ['POST', url, { action: 'preview', id: 'search', content: '## Goal' }],
     ['POST', url, { action: 'create', id: 'search', content: '## Goal' }],
-    ['POST', url, { action: 'claim', id: 'search', version: 'v1', owner: 'codex' }],
     ['POST', url, { action: 'complete', id: 'search', version: 'v2' }],
+    ['POST', url, { action: 'delete', id: 'search', version: 'v3', project: '/work/web' }],
   ]);
 });

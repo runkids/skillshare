@@ -1,3 +1,4 @@
+import { copyText } from '../lib/copyText';
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -1195,8 +1196,10 @@ function FilesTab({
   const tree = fileTree(sorted);
 
   const copyPath = () => {
-    void navigator.clipboard?.writeText(`${resource.sourcePath}/${selected}`);
-    toast(t('skillEditor.toast.pathCopied'), 'info');
+    void copyText(`${resource.sourcePath}/${selected}`).then(
+      () => toast(t('skillEditor.toast.pathCopied'), 'info'),
+      () => toast(t('memory.copyFailed'), 'error'),
+    );
   };
 
   return (
