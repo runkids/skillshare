@@ -42,13 +42,17 @@ var projectInstallWait = time.Minute
 // for a CI user without a writable home folder, the install goes on without it
 // and the returned warning says so.
 func lockProjectInstall(root string) (release func(), warning string, err error) {
+	lock := func(wait time.Duration) (func(), error) {
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
+		defer cancel()
+		return projects.LockConfig(ctx, config.ProjectConfigPath(root))
+	}
 	// Without a home folder the state directory is relative, inside the project.
 	if !filepath.IsAbs(config.ProjectStateDir()) {
-		err = errors.New("no home folder")
-	} else {
-		ctx, cancel := context.WithTimeout(context.Background(), projectInstallWait)
-		defer cancel()
-		release, err = projects.LockConfig(ctx, config.ProjectConfigPath(root))
+		err = errors.New("the state directory is not an absolute path (is HOME set?)")
+	} else if release, err = lock(min(time.Second, projectInstallWait)); errors.Is(err, context.DeadlineExceeded) {
+		ui.Note("Waiting for another install into this project to finish")
+		release, err = lock(projectInstallWait)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return nil, "", fmt.Errorf("another skillshare process is still installing into this project; retry when it finishes: %w", err)

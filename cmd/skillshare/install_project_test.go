@@ -12,7 +12,7 @@ import (
 	"skillshare/internal/projects"
 )
 
-func TestLockProjectInstall_GivesUpWhenAnotherInstallStays(t *testing.T) {
+func TestLockProjectInstall_SaysItWaitsAndGivesUp(t *testing.T) {
 	defer func(wait time.Duration) { projectInstallWait = wait }(projectInstallWait)
 	projectInstallWait = 50 * time.Millisecond
 	root := t.TempDir()
@@ -23,8 +23,11 @@ func TestLockProjectInstall_GivesUpWhenAnotherInstallStays(t *testing.T) {
 	}
 	defer held()
 
-	_, _, err = lockProjectInstall(root)
+	out := captureStdout(t, func() { _, _, err = lockProjectInstall(root) })
 
+	if !strings.Contains(out, "Waiting for another install") {
+		t.Errorf("printed %q, want it to say why nothing happens", out)
+	}
 	if err == nil || !strings.Contains(err.Error(), "another skillshare process is still installing into this project") {
 		t.Errorf("err = %v, want it to name the other install", err)
 	}
