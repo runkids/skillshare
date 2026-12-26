@@ -39,4 +39,25 @@ describe('formatLogDetail', () => {
       ),
     ).toBe('all-skills, scanned=2, passed=2, 3 accepted');
   });
+
+  it('shows audit rule mutations with target, severity, and scope', () => {
+    expect(
+      formatLogDetail(
+        entry('audit-rules', { action: 'disable', ids: ['dangling-link'], scope: 'project' }),
+      ),
+    ).toBe('disable, ids=dangling-link, scope=project');
+    expect(
+      formatLogDetail(
+        entry('audit-rules', {
+          action: 'severity',
+          pattern: 'prompt-injection',
+          severity: 'medium',
+          scope: 'global',
+        }),
+      ),
+    ).toBe('severity, pattern=prompt-injection, severity=MEDIUM, scope=global');
+    expect(formatLogDetail(entry('audit-rules', { action: 'reset', scope: 'global' }))).toBe(
+      'reset, scope=global',
+    );
+  });
 });

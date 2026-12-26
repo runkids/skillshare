@@ -222,10 +222,13 @@ func cmdAudit(args []string) (err error) {
 		opts.Format = formatText
 	}
 	if opts.InitRules {
-		if mode == modeProject {
-			return initAuditRules(audit.ProjectAuditRulesPath(cwd))
-		}
-		return initAuditRules(audit.GlobalAuditRulesPath())
+		path := auditRulesPathForMode(mode, cwd)
+		err := initAuditRules(path)
+		writeAuditRulesLog(mode, cwd, start, map[string]any{
+			"action": "init",
+			"scope":  auditRulesScopeLabel(mode),
+		}, err)
+		return err
 	}
 
 	var (
