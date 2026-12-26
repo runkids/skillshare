@@ -154,9 +154,10 @@ func TestFollowTeamMoves(t *testing.T) {
 // The team's .skillignore says what the team wants at the new path.
 func TestFollowTeamMoves_IgnoreWarnings(t *testing.T) {
 	for name, tt := range map[string]struct{ team, local, want string }{
+		"a skill below, by local":      {local: "/one/sub", want: "web/one/sub becomes enabled by the .skillignore rules"},
 		"the team moved its rule":      {team: "/web/one"},
-		"only the old path, by local":  {local: "/one", want: "web/one becomes enabled by the .skillignore rules"},
-		"only the new path, by local":  {local: "/web/", want: "web/one becomes disabled by the .skillignore rules"},
+		"only the old path, by local":  {local: "/one\n!/one/sub", want: "web/one becomes enabled by the .skillignore rules"},
+		"only the new path, by local":  {local: "/web/one\n!/web/one/sub", want: "web/one becomes disabled by the .skillignore rules"},
 		"both paths, by local":         {local: "one"},
 		"the new path, by both files":  {team: "/web/one", local: "/web/one"},
 		"local enables what team does": {team: "/web/one", local: "!/web/one"},
@@ -165,6 +166,7 @@ func TestFollowTeamMoves_IgnoreWarnings(t *testing.T) {
 			dir := t.TempDir()
 			store := NewMetadataStore()
 			writeSkillAt(t, dir, "one", "one")
+			writeSkillAt(t, dir, "one/sub", "mine") // without a record
 			store.Set("one", &MetadataEntry{Source: "S"})
 			if err := store.Save(dir); err != nil {
 				t.Fatal(err)
@@ -182,6 +184,29 @@ func TestFollowTeamMoves_IgnoreWarnings(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A skill that its parent carries first is named at its last path.
+func TestFollowTeamMoves_IgnoreWarningAfterTwoMoves(t *testing.T) {
+	dir := t.TempDir()
+	store := NewMetadataStore()
+	for path, source := range map[string]string{"one": "S", "one/in": "T"} {
+		writeSkillAt(t, dir, path, path)
+		store.Set(path, &MetadataEntry{Source: source})
+	}
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	writeFileAt(t, filepath.Join(dir, ".skillignore.local"), "/one/in")
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{
+		{Name: "web/one", Source: "S"}, {Name: "z/in", Source: "T"},
+	}}
+	for _, dryRun := range []bool{true, false} {
+		_, warnings, err := FollowTeamMoves(ctx, dryRun)
+		if want := []string{"z/in becomes enabled by the .skillignore rules"}; err != nil || !slices.Equal(warnings, want) {
+			t.Errorf("dry run %v: warnings %q, %v, want %q", dryRun, warnings, err, want)
+		}
 	}
 }
 
@@ -230,8 +255,8 @@ func TestFollowTeamMoves_RecordsCannotBeSaved(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
 	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{{Name: "b/one", Source: "S"}}}
 
-	if _, _, err := FollowTeamMoves(ctx, false); err == nil {
-		t.Error("no error for records that were not saved")
+	if moved, _, err := FollowTeamMoves(ctx, false); err == nil || len(moved) != 0 {
+		t.Errorf("moved %v, error %v, want an error for records that were not saved", moved, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "a", "one", "SKILL.md")); err != nil {
 		t.Errorf("the skill is not back: %v", err)

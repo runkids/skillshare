@@ -119,6 +119,26 @@ func TestHandleInstallFromConfig_MovedCopyKeepsThePin(t *testing.T) {
 	}
 }
 
+// A run that stops before it installs anything is logged as well.
+func TestHandleInstallFromConfig_LogsARunThatStopsEarly(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource()
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "https://example.com/demo.git"}}
+	if err := os.MkdirAll(s.skillsSource(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), install.MetadataFileName), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	entries, _ := oplog.Read(s.configPath(), oplog.OpsFile, 10)
+	if rr.Code != http.StatusInternalServerError || len(entries) != 1 || entries[0].Status != "error" {
+		t.Errorf("status %d, log %+v, want a failed run in the log", rr.Code, entries)
+	}
+}
+
 // A folder without an install record is left alone (#1586). The response says
 // why, and its pin does not take the commit of a root skill of the same name.
 func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {

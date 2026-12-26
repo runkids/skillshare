@@ -377,6 +377,7 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "moved from one")
 	result.AssertAnyOutputContains(t, "not in config.yaml: two")
+	result.AssertAnyOutputContains(t, "skillshare uninstall two -p")
 	assertShared("install -p", "frontend/one")
 	if ignored := sb.ReadFile(filepath.Join(project, ".skillshare", ".gitignore")); !strings.Contains(ignored, "skills/frontend/one") {
 		t.Errorf("Git does not ignore the new path:\n%s", ignored)
