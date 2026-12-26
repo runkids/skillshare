@@ -123,8 +123,10 @@ Version
 | Agents | agents source 디렉터리 존재 여부 (구성된 경우) |
 | Skillignore | `.skillignore` (및 `.skillignore.local`) 활성 패턴과 무시된 skill 수 |
 | Source link | skills source 바로 아래의 symlink 또는 Windows junction마다 한 줄. [`follow_source_links`](../targets/configuration.md#follow_source_links)가 꺼져 있을 때(기본값): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. 켜져 있을 때: info `followed as a directory (follow_source_links)`, 또는 warning `not followed: <reason>`(대상 없음, source 루트 또는 그 상위, sync target 겹침) |
+| Leftovers | 해당 폴더가 있을 때만 표시. install, update 또는 `collect`가 중단되어 skills source에 남은 숨김 폴더 `.skillshare-*`입니다. skill로 나열되지 않으며 `commit`, `push`, `pull`에서도 제외됩니다. Doctor는 이 폴더를 삭제하지 않고, 휴지통으로 옮기는 `skillshare uninstall <folder>`를 제안합니다. 해당 skill의 유일한 사본이면 폴더 이름을 원래대로 바꾸도록 제안합니다. `--json`에서 이 검사의 이름은 `leftover_folders`입니다 |
+| Lockfile | project 모드 전용. 병합 충돌 이후처럼 `.skillshare/skills.lock.json`을 읽을 수 없을 때만 오류로 표시됩니다. `--json`에서 이 검사의 이름은 `lockfile`입니다 |
 | Links | 시스템이 symlink를 생성할 수 있는지 여부 |
-| Git | 저장소 상태 및 remote 구성 |
+| Git | [`git_root`](./commit.md#git-root-scope)가 가리키는 폴더의 저장소 상태 및 remote 구성. `commit`과 `push`가 거부하는 상태를 경고합니다. `git_root` 값이 유효하지 않거나, 저장소가 다른 폴더에 있거나, ignore 대상도 submodule도 아닌 하위 폴더에 자체 `.git`이 있는 경우입니다 |
 
 Source link 검사는 global과 project mode 모두에서 수행됩니다. source 루트는 discovery와 같은 방식으로 해석되며, 바로 아래 항목만 검사합니다. 해당 링크가 없으면 출력이 추가되지 않습니다. 각 링크는 `doctor --json`에서 `undeclared_source_links` 검사로도 나타나며, status는 `info`이고 정책에 따라 건너뛴 링크는 `warning`입니다.
 
@@ -135,6 +137,7 @@ Source link 검사는 global과 project mode 모두에서 수행됩니다. sourc
   - "N skills not synced"는 `sync`가 배치할 skill만 센다. `sync`가 의도적으로 건너뛰는 것(`standard`/`prefixed` naming에서 잘못된 이름)은 제외한다
 - Agents: sync mode, linked 개수, drift 탐지. Developer Mode가 없는 Windows에서는 `merge`가 `copy`로 표시되며, 최신 상태의 관리되는 복사본은 linked로 집계됩니다. skillshare가 소유하지 않는 내용이 같은 로컬 파일은 유지됩니다. copy fallback에서 agent 개수는 이를 `local preserved`로 따로 표시합니다(예: `0/1 linked, 1 local preserved`).
 - 깨진 symlink 없음
+- 깨진 target 링크: skills, agents, extras 폴더 자체나 그 상위 폴더가 존재하지 않는 위치를 가리키는 링크이면 `sync`가 사용할 수 없으므로 오류가 되며, 링크와 그 위치를 알려 줍니다. symlink 모드에서는 폴더보다 위에 있는 링크만 해당합니다
 - 의도치 않은 local 충돌에 대한 중복 skill 검사:
   - `merge` 모드: 건너뜀 (local skill은 예상된 것)
   - `copy` 모드: manifest로 관리되는 복사본은 무시하며, local 충돌 복사본만 경고
@@ -154,7 +157,7 @@ Doctor는 런타임 피커에 도달하기 전에 세 가지 종류의 중복 sk
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-해결 방법: 중복된 target 중 하나를 비활성화하거나, `skillshare target <name> --path <dir>`로 별도의 경로를 설정하십시오.
+해결 방법: `skillshare target <name> --skills=false`로 중복된 target 중 하나의 skill을 끄거나, `config.yaml`의 해당 target에 `skills.path`를 설정해 별도의 폴더를 사용하게 하십시오.
 
 경로를 공유하는 target들의 `include`, `exclude` 필터, `mode`, `target_naming`이 서로 다르면 (두 target 모두 `symlink` 모드이면 폴더 전체를 링크하므로 필터와 이름 규칙은 영향을 주지 않습니다), 동기화할 때마다 한 target의 설정대로 폴더를 다시 쓰고 다른 target의 결과를 되돌립니다. 그래서 폴더가 안정되지 않고 `sync`에 같은 대기 중 변경이 계속 표시됩니다. Doctor는 이 경우를 표시하고, target을 제거하는 대신 하나(`universal`이 포함되어 있으면 그것)만 남기고 나머지는 Skills 동기화를 끄도록 제안합니다:
 
@@ -199,7 +202,7 @@ OMP(`omp`)도 `~/.agents/skills`, project의 `.claude/skills`, 자신의 폴더 
 
 JCode(`jcode`)도 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`, 자신의 폴더 사이에서 이름이 같은 skill을 하나만 남기므로 같은 검사가 적용됩니다. `universal`의 폴더나 project에서는 `claude`의 폴더에서 로드하는 skill 중 자신의 폴더에 없는 것만 경고합니다.
 
-`shared_target_paths`는 구성된 경로만 읽습니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`, `omp`, `claw`, `jcode`의 경우 각 target이 받는 skill도 확인합니다.
+`shared_target_paths`는 구성된 경로를 비교합니다. 링크도 따라가서, 설정이 다른 target들이 링크를 통해 같은 폴더를 쓰면 알려 줍니다. `cross_target_discovery`는 내장된 `also_scans` 테이블도 읽고, `opencode`, `omp`, `claw`, `jcode`의 경우 각 target이 받는 skill도 확인합니다.
 
 전역 모드에서 `cross_target_discovery`는 [등록된 프로젝트](./project.md)의 각 target도, 그 도구가 해당 프로젝트 안에서 읽는 폴더와 대조해 확인합니다. 예를 들어 `app@goose`는 `app@claude`가 쓰는 `.claude/skills`를 읽습니다. 전역 `sync`와 대시보드도 이 겹침을 셉니다. 폴더를 공유하는 도구들은 하나의 target이 되며, 그 target은 각 도구가 읽는 것을 모두 읽습니다. 이름마다 skill 하나만 유지하는 것으로 보는 것은 모든 도구가 그럴 때뿐입니다. 프로젝트의 target은 단독으로 제거할 수 없으므로, 제안은 위에서 설명한 대로 그 도구를 프로젝트에서 빼는 방법을 안내합니다.
 
@@ -296,7 +299,7 @@ plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌
 - 마지막 backup 타임스탬프 (global mode)
 - Trash 상태 (항목 수, 총 용량, 가장 오래된 항목의 경과 시간)
 - Skill 목록 한도(global mode): state 디렉터리의 `listing/pending.json` 저널이나 `listing/state.json` 기록을 읽을 수 없으면 오류이며, 복구할 때까지 모든 global `sync`가 Agent의 [목록 키](./sync.md#skill-listing-limits)를 쓰지 못합니다. 그렇지 않으면 skillshare가 키를 썼을 때 그 개수를 표시합니다
-- target 내 깨진 symlink. 대상을 사용할 수 없는 source 링크(마운트되지 않은 드라이브) 뒤의 target 링크는 prune 제안 없이 `N links behind an unavailable source link, kept until it is back`이라는 warning으로 따로 보고됩니다. `sync`는 이를 의도적으로 유지하며, `doctor --json`에서 `broken_symlinks` 검사는 `error` 대신 `warning`입니다.
+- target 내 깨진 symlink. 대상을 사용할 수 없는 source 링크(마운트되지 않은 드라이브) 뒤의 target 링크는 prune 제안 없이 `N links behind an unavailable source link, kept until it is back`이라는 warning으로 따로 보고됩니다. `sync`는 이를 의도적으로 유지하며, `doctor --json`에서 `broken_symlinks` 검사는 `error` 대신 `warning`입니다. [빈 source 폴더](../targets/configuration.md#empty-source-folders)를 가리키는 링크도 `sync`가 유지하므로 warning입니다.
 
 :::note Project Mode
 project에 `.skillshare/config.yaml`이 있으면 `skillshare doctor`는 자동으로 project mode로 실행됩니다.
@@ -319,7 +322,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target이 source보다 linked skill 수가 적음 (예: 새 skill 설치 후):
+Target에 있어야 할 skill이 아직 배치되지 않음 (예: 새 skill 설치 후):
 
 ```bash
 skillshare sync
@@ -346,6 +349,8 @@ skillshare sync  # 고아 symlink를 정리함
 해당 줄이 대신 `behind an unavailable source link, kept until it is back`이라고 표시되면, 그 skill은 대상이 사라진 [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤에 있는 것입니다. prune할 것은 없습니다. 드라이브를 마운트하거나 checkout을 복구한 뒤 `skillshare sync`를 실행하세요.
 
 따라가는 source 링크를 사용할 수 없는 동안 `sync`는 아무것도 prune하지 않습니다. 그래서 원래 prune될 깨진 링크는 `broken symlink kept while a source link is unavailable`로 error 대신 warning으로 보고됩니다. 링크가 돌아오면 `sync`가 제거합니다.
+
+해당 줄이 대신 `kept N skills from <folder>, which is empty`라고 표시되면, 그 skills의 source 폴더 안에 아무것도 없는 것입니다. 드라이브를 연결하고 `skillshare sync`를 실행하세요. skill을 의도적으로 삭제했다면 빈 폴더도 삭제하거나 `skillshare sync --force`를 실행하세요. agent나 extras 파일이라면 대신 `skillshare sync agents --force` 또는 `skillshare sync extras --force`를 실행하세요.
 
 해당 줄이 `broken link skillshare did not create, kept`라고 표시되면, 그 링크는 source 밖을 가리키고 manifest에 기록되어 있지 않으므로 다른 도구나 사용자가 만든 것입니다. `sync`는 이 링크를 그대로 두며, `doctor --json`의 `broken_symlinks` 검사는 `error`가 아니라 `warning`이 됩니다. 필요 없는 링크라면 직접 삭제하세요. manifest에 기록된 이름의 깨진 링크는 source의 어떤 skill도 그 이름을 쓰지 않게 되면 `sync`가 제거하므로 broken symlink로 보고됩니다.
 

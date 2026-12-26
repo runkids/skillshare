@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **85 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **86 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -97,6 +97,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -145,7 +146,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -194,6 +195,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -259,6 +261,10 @@ Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 
 ## CUGA
 
 只有在 `settings.toml` 中设置 `[skills] enabled = true`，且 `[skills] root` 保持默认值 `cuga` 时，CUGA 才会读取 `.cuga/skills`。仅同步文件并不会启用发现。参见 [CUGA 的配置指南](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)。
+
+## ForgeCode
+
+ForgeCode 把文件放在 `~/.forge`，但如果 `~/forge` 文件夹已经存在，就会改用它。skillshare 对 skills 和 `AGENTS.md` 采用同样的规则。skillshare 不会跟随 `FORGE_CONFIG`，而 ForgeCode 会最先检查它，并将其用作自己的文件夹；如果你设置了它，请为 `forgecode` target 指定明确的 skills 路径；如果你使用共享的 `AGENTS.md` extra，也请为它指定明确的路径。
 
 ## JCode
 

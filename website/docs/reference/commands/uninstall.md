@@ -7,7 +7,7 @@ description: Reference for skillshare uninstall, which moves skills, groups or t
 
 Remove one or more skills or tracked repositories from the source directory. Skills are moved to trash and kept for 7 days before automatic cleanup.
 
-A global tracked declaration without a checkout can instead be removed as metadata only; see [Tracked Repositories](#tracked-repositories).
+A skill or tracked repository with no folder here is removed as metadata only; see [Skills Without a Folder](#skills-without-a-folder) and [Tracked Repositories](#tracked-repositories).
 
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
@@ -45,6 +45,8 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+Folders inside the source that this leaves empty are removed too. The source folder itself always stays.
+
 ## Options
 
 | Flag | Description |
@@ -74,7 +76,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-In global mode, the optional `record_only` array is the subset of `removed` names whose declarations were removed without a checkout. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty, including agent and project removals. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
+The optional `record_only` array is the subset of `removed` names whose records were removed without a checkout or skill folder. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty, including agent removals. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
 
 Combine with `--dry-run` to preview:
 
@@ -134,19 +136,10 @@ Running `skillshare uninstall *` without quotes causes your shell to expand `*` 
 
 ## Group Removal
 
-When you uninstall a directory that contains sub-skills, skillshare automatically detects it as a **group** and lists the contained skills before asking for confirmation:
+When you uninstall a directory that contains sub-skills, skillshare automatically detects it as a **group** and shows its path and the number of skills it holds before asking for confirmation:
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -163,7 +156,9 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-When group removal is applied (including auto-detected directory groups), each removed member is also removed from the managed `skills:` list in config (`~/.config/skillshare/config.yaml` or `.skillshare/config.yaml` in project mode).
+A folder installed as one unit, such as a local folder of several skills (`skillshare install ./pack --into team`), counts as one item unless it contains a tracked repo. `--group team` lists and removes `team/pack` with everything in it, and `skillshare trash restore team/pack` brings it all back.
+
+When group removal is applied (including auto-detected directory groups), each removed member also loses its install record in `.metadata.json` and, in project mode, its entry in the `skills:` list of `.skillshare/config.yaml`.
 
 You can combine positional names with `--group`, and even use `-G` multiple times:
 
@@ -187,11 +182,19 @@ In the dashboard, Uninstall is hidden for these skills; choose "Choose skills an
 
 When several names, a glob, `--group` or `--all` are given, the bundle's skills are skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled. A skill whose bundle was removed with `plugin remove` is an ordinary skill and can be uninstalled.
 
+## Skills Without a Folder {#skills-without-a-folder}
+
+A skill can be recorded but have no folder, for example when `skillshare install` could not reach its source. `skillshare uninstall <name>` with the full recorded path, such as `frontend/hooks`, removes only the record and its audit acceptances. No skill files are deleted and nothing goes to trash, so `trash restore` cannot undo it. A skill recorded below that path, such as `frontend/hooks/extra`, stays. Globs, `--all`, and `--group` do not select these records.
+
+In project mode, the same command removes the entry from `.skillshare/config.yaml` and its pin from `.skillshare/skills.lock.json`, also when the skill or tracked repo was never installed on this machine. Both files are shared, so your teammates stop getting it too.
+
+If you moved the skill to another folder by hand and did not edit it, `uninstall` finds the moved folder by the old name and moves it to trash together with its record. If you edited it, only the record goes and the folder stays.
+
 ## Tracked Repositories
 
 For existing checkouts (including links to Git checkouts):
 
-- Checks for uncommitted changes (use `--force` to override)
+- Checks for uncommitted changes (use `--force` to override), also when you select a folder above the repo or use `--all`. The whole folder then stays
 - Fails with `failed to check git status` when skillshare cannot read the repo's git status; other items in the batch are still removed, and `--force` skips the check
 - Automatically removes the entry from `.gitignore`
 - The `_` prefix is optional when uninstalling
@@ -207,7 +210,7 @@ skillshare uninstall devops/_team-skills # Repo installed with --into devops
 skillshare uninstall devops/team-skills  # Same repo, unless this path already exists
 ```
 
-- In global mode, an explicitly named tracked declaration with no checkout here (absent, a plain folder, or a link to a non-checkout) can be removed without contacting its source, even if the source is unreachable. Only its record and audit acceptances are removed: the occupant and `.gitignore` stay untouched, no Git check runs, and nothing goes to trash. `trash restore` cannot undo this removal. Use the canonical `_` name or full recorded path, such as `skillshare uninstall devops/_team-skills -g`; shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select declarations without checkouts.
+- In global mode, an explicitly named tracked declaration with no checkout here (absent, a plain folder, or a link to a non-checkout) can be removed without contacting its source, even if the source is unreachable. Only its record and audit acceptances are removed: the occupant and `.gitignore` stay untouched, no Git check runs, and nothing goes to trash. `trash restore` cannot undo this removal. Use the canonical `_` name or full recorded path, such as `skillshare uninstall devops/_team-skills -g`; shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select declarations without checkouts. For project mode, see [Skills Without a Folder](#skills-without-a-folder).
 
 Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
 
@@ -341,12 +344,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent Support
 
-Use `--kind agent` to uninstall agents instead of skills:
+Use `uninstall agents` to uninstall agents instead of skills:
 
 ```bash
-skillshare uninstall --kind agent tutor              # Remove an agent
-skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
-skillshare uninstall --kind agent --all               # Remove all agents
+skillshare uninstall agents tutor              # Remove an agent
+skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name always selects that agent, even a disabled one; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"skillshare/internal/mcp"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -965,8 +966,13 @@ func (c *Config) Save() error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write config: %w", err)
+	// Write a symlinked config's target so the link survives.
+	dest, err := utils.ConfigWritePath(path, false)
+	if err != nil {
+		return fmt.Errorf("failed to resolve config path: %w", err)
+	}
+	if err := WriteFile(dest, data); err != nil {
+		return fmt.Errorf("failed to save config: %w", err)
 	}
 
 	return nil
@@ -1097,7 +1103,7 @@ func migrateSkillsToRegistry(configPath string) error {
 	if err != nil {
 		return nil
 	}
-	return os.WriteFile(configPath, cleaned, 0644)
+	return WriteFile(utils.ResolveSymlink(configPath), cleaned)
 }
 
 // isValidHostname reports whether h is a bare hostname
@@ -1205,4 +1211,75 @@ func normalizeAuditBlockThreshold(v string) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported value %q", v)
 	}
+}
+
+// UnbackedSource is a source outside the Git repository that push uploads.
+type UnbackedSource struct {
+	Name string `json:"name"`
+	Path string `json:"path"` // where the files are, after following links
+}
+
+func (u UnbackedSource) String() string {
+	return fmt.Sprintf("The %s source %s is outside the Git repository that push uploads, so push does not back it up.", u.Name, u.Path)
+}
+
+// GitRootSources maps Git paths to active (true) or moved (false) sources.
+// Only report sources whose conventional location belongs to this scope.
+func (c *Config) GitRootSources() (folders map[string]bool, unbacked []UnbackedSource) {
+	root, base, extras := c.EffectiveGitRoot(), BaseDir(), c.EffectiveExtrasSource()
+	canonicalRoot := sourcewalk.Canonical(root)
+	folders = make(map[string]bool)
+	relative := func(root, dir string) (string, bool) {
+		rel, err := filepath.Rel(root, dir)
+		return filepath.ToSlash(rel), err == nil && filepath.IsLocal(rel)
+	}
+	place := func(source string, defaults ...string) (moved bool) {
+		if rel, ok := relative(canonicalRoot, source); ok {
+			folders[rel] = true
+			return false
+		}
+		for _, dir := range defaults {
+			if rel, ok := relative(root, dir); ok {
+				if !folders[rel] {
+					folders[rel] = false
+				}
+				moved = true
+			}
+		}
+		return moved
+	}
+	check := func(name, source string, defaults ...string) {
+		if source = sourcewalk.Canonical(source); place(source, defaults...) {
+			unbacked = append(unbacked, UnbackedSource{Name: name, Path: source})
+		}
+	}
+	for _, name := range []string{"skills", "agents", "extras"} {
+		check(name, ScopeDir(c, name), filepath.Join(base, name))
+	}
+	// sources.mcp has no default, so keeping it elsewhere is not worth a warning on every push.
+	if c.Sources.MCP != "" {
+		if file, err := mcp.ExternalPath(ConfigPath(), c.Sources.MCP); err == nil {
+			// A moved file usually keeps its name; its old path is not recorded anywhere.
+			place(sourcewalk.Canonical(file), file, filepath.Join(base, "mcp.yaml"), filepath.Join(base, filepath.Base(file)))
+		}
+	}
+	checkExtra := func(extra ExtraConfig, dir string) {
+		name := filepath.Join("extras", dir, extra.File)
+		check(filepath.ToSlash(name), filepath.Join(ResolveExtrasSourceDir(extra, extras, c.EffectiveSkillsSource()), extra.File), filepath.Join(base, name), filepath.Join(extras, dir, extra.File))
+	}
+	for _, extra := range c.Extras {
+		if _, inside := relative(canonicalRoot, sourcewalk.Canonical(extras)); inside || extra.Source != "" {
+			checkExtra(extra, extra.Name)
+		}
+	}
+	// A missing project checkout can still have files tracked in HEAD.
+	for dir, project := range c.Projects {
+		resolved, _ := c.ProjectExtras(dir, project)
+		for _, extra := range resolved {
+			name, _, _ := SplitProjectTarget(extra.Name)
+			checkExtra(extra, filepath.Join("projects", name))
+		}
+	}
+	slices.SortFunc(unbacked, func(a, b UnbackedSource) int { return strings.Compare(a.String(), b.String()) })
+	return folders, slices.Compact(unbacked)
 }

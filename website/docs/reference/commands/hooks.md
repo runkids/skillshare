@@ -416,7 +416,9 @@ sync never changes trust or executes a hook unless you pass `--trust`.
 Codex runs a user-level hook only after it is trusted, and keeps that trust in
 the same home's `config.toml` as `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`.
 The key is the hook's position, so a hook Skillshare adds or moves starts
-untrusted, and `codex exec` skips it.
+untrusted, and `codex exec` skips it. When a change moves other hooks, for
+example because you removed or reordered one before them, Skillshare warns that
+they need trust again.
 
 ```bash
 skillshare hooks sync --trust -g
@@ -565,7 +567,12 @@ project Entry with a binding for each Agent.
 
 Sync preserves unrelated settings and unowned hooks. Matching content alone
 does not establish ownership. Modified owned outputs are conflicts, including
-on disable, remove and restore. Use the preview to inspect exact actions; an
+on disable, remove and restore. A group that also holds a command you added is a
+conflict even with `--replace`, since replacing the group would delete that
+command: move it into a group of its own. `--replace` recognizes a changed hook
+by its command, with the same matcher or in its old place. When no command
+matches, it adds the hook again and leaves the others, since one of them may be
+yours: remove an edited copy yourself. Use the preview to inspect exact actions; an
 explicit replacement applies only to the named entries, and the sync stays
 blocked while any other entry conflicts. When several hooks conflict, name them
 all: `skillshare hooks sync NAME1 NAME2 --replace`. In the dashboard's sync

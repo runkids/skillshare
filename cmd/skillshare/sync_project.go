@@ -64,7 +64,7 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		spinner = ui.StartSpinner("Discovering skills")
 	}
 	walk := runtime.skillsWalk()
-	discoveredSkills, ignoreStats, discoverErr := sync.DiscoverSourceSkillsWithStatsAndContext(runtime.sourcePath, walk)
+	discoveredSkills, costSkills, ignoreStats, discoverErr := sync.DiscoverSkillsForSync(runtime.sourcePath, runtime.targets, "", walk)
 	if discoverErr != nil {
 		if spinner != nil {
 			spinner.Fail("Discovery failed")
@@ -137,11 +137,11 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		printIgnoredSkills(ignoreStats)
 
 		// One-liner path-overlap hint — points users at `doctor` for details.
-		printSyncOverlapHint(runtime.targets, nil, root, jsonOutput, "", discoveredSkills)
+		printSyncOverlapHint(runtime.targets, nil, root, jsonOutput, "", runtime.sourcePath, discoveredSkills)
 	}
 
 	// Compute context cost once — used by both text summary and JSON output
-	analyzeEntries, analyzeErr := buildAnalyzeEntries(discoveredSkills, runtime.targets, "", runtime.sourcePath, "")
+	analyzeEntries, analyzeErr := buildAnalyzeEntries(costSkills, runtime.targets, "", runtime.sourcePath, "")
 
 	var ctxCost *contextCostJSON
 	if analyzeErr == nil && len(analyzeEntries) > 0 {

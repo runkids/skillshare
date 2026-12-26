@@ -57,6 +57,28 @@ func TestSync_AgentsExtension_TransformsAndRenames(t *testing.T) {
 	}
 }
 
+func TestTargetList_AgentsExtension_CountsLocalAgents(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	createAgentSource(t, sb, map[string]string{"notes.md": "body"})
+	agentsPath := createAgentTarget(t, sb, "claude")
+	ext := writeAgentExtension(t, sb, "identity", "run: [\"tr\", \"a-z\", \"a-z\"]\n")
+	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      mode: copy\n      extension: "+ext+"\n"))
+	sb.WriteFile(filepath.Join(agentsPath, "own.md"), "body")
+
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+
+	res := sb.RunCLI("target", "list", "--json")
+	res.AssertSuccess(t)
+	if !strings.Contains(res.Stdout, `"agentLinkedCount": 1`) || !strings.Contains(res.Stdout, `"agentLocalCount": 1`) {
+		t.Errorf("expected one managed and one local agent, got:\n%s", res.Stdout)
+	}
+	detail := sb.RunCLI("target", "claude")
+	detail.AssertSuccess(t)
+	detail.AssertOutputContains(t, "1 local")
+}
+
 // Refs #391: status compared extension outputs against the source name and
 // content, so every converted agent counted as missing.
 func TestStatus_AgentsExtension_CountsConvertedOutputs(t *testing.T) {
@@ -234,6 +256,42 @@ func TestSync_AgentsExtension_OpencodeRejectsClaudeTools(t *testing.T) {
 	}
 }
 
+func codexAgentsExtension(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node not available")
+	}
+	path, err := filepath.Abs(filepath.Join("..", "..", "extensions", "codex-agents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestSync_AgentsExtension_CodexDropsClaudeModel(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	createAgentSource(t, sb, map[string]string{
+		"reviewer.md": "---\nname: reviewer\ndescription: Reviews PRs\nmodel: opus\n---\nCheck correctness.\n",
+	})
+	agentsPath := createAgentTarget(t, sb, "codex")
+	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      extension: "+codexAgentsExtension(t)+"\n"))
+
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+
+	out, err := os.ReadFile(filepath.Join(agentsPath, "reviewer.toml"))
+	if err != nil {
+		t.Fatalf("expected reviewer.toml: %v", err)
+	}
+	if strings.Contains(string(out), "model =") {
+		t.Errorf("expected Claude model to be omitted from Codex TOML, got:\n%s", string(out))
+	}
+	if !strings.Contains(string(out), `name = "reviewer"`) {
+		t.Errorf("expected name in Codex TOML, got:\n%s", string(out))
+	}
+}
+
 func TestSync_AgentsExtension_PartialFailureStillPrunes(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -257,5 +315,32 @@ func TestSync_AgentsExtension_PartialFailureStillPrunes(t *testing.T) {
 	}
 	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
 		t.Error("orphans should be pruned even when one agent fails")
+	}
+}
+
+// The local file was never written by skillshare, so a failed conversion must
+// not remove it, in the sync or in the prune that follows (#1474).
+func TestSync_AgentsExtension_FailureKeepsLocalFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	createAgentSource(t, sb, map[string]string{"guide.md": "ok", "notes.md": "FAIL"})
+	agentsPath := createAgentTarget(t, sb, "claude")
+	notes := filepath.Join(agentsPath, "notes.md")
+	sb.WriteFile(notes, "My own notes")
+	ext := writeAgentExtension(t, sb, "picky", "run: [\"sh\", \"-c\", \"grep -q FAIL \\\"$SS_SRC_PATH\\\" && exit 1; cat\"]\n")
+	sb.WriteConfig(agentExtensionConfig(sb, agentsPath, "      extension: "+ext+"\n"))
+
+	for range 2 { // the second run finds the manifest the first one wrote
+		sb.RunCLI("sync", "agents", "--json").AssertFailure(t)
+		if !sb.FileExists(notes) {
+			t.Fatal("the user's notes.md was removed")
+		}
+		if got := sb.ReadFile(notes); got != "My own notes" {
+			t.Fatalf("notes.md = %q, want the user's text", got)
+		}
+	}
+	if !sb.FileExists(filepath.Join(agentsPath, "guide.md")) {
+		t.Error("guide.md should still sync")
 	}
 }

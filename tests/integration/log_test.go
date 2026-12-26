@@ -56,6 +56,73 @@ targets:
 	logResult.AssertOutputNotContains(t, "TIME | CMD | STATUS | DUR")
 }
 
+// Regression for #1758: --clear ignored the filters next to it and emptied the
+// whole log. Values --status and --tail do not know were skipped as well.
+func TestLog_ClearRefusesFilters(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	log := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	const entries = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n" + `{"ts":"2026-01-01T00:00:01Z","cmd":"install","status":"ok"}` + "\n"
+	sb.WriteFile(log, entries)
+
+	for _, tt := range []struct{ args, want string }{
+		{"log --clear --cmd sync", "--clear"},
+		{"log --status error --clear", "--clear"},
+		{"log --clear --since 2d", "--clear"},
+		{"log --status errors", "unknown status"},
+		{"log --tail abc", "--tail"},
+		{"log --tail 0", "--tail"},
+	} {
+		r := sb.RunCLI(strings.Fields(tt.args)...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, tt.want)
+		if got := sb.ReadFile(log); !strings.HasPrefix(got, entries) {
+			t.Fatalf("%s changed the log:\n%s", tt.args, got)
+		}
+	}
+	sb.RunCLI("log", "--status", "OK", "--tail", "1").AssertSuccess(t)
+}
+
+// Regression for #2028: missing or blank values on log filter/tail flags must
+// fail instead of silently showing the unfiltered log (or clearing it).
+func TestLog_FilterFlagsRequireValue(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	logPath := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	const entries = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n" + `{"ts":"2026-01-01T00:00:01Z","cmd":"install","status":"ok"}` + "\n"
+	sb.WriteFile(logPath, entries)
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing --cmd", []string{"log", "--no-tui", "--cmd"}, "--cmd requires a value"},
+		{"missing --status", []string{"log", "--no-tui", "--status"}, "--status requires a value"},
+		{"missing --since", []string{"log", "--no-tui", "--since"}, "--since requires a value"},
+		{"missing --tail", []string{"log", "--no-tui", "--tail"}, "--tail requires a value"},
+		{"missing -t", []string{"log", "--no-tui", "-t"}, "-t requires a value"},
+		{"empty --cmd", []string{"log", "--no-tui", "--cmd", ""}, "--cmd requires a value"},
+		{"flag after --cmd", []string{"log", "--cmd", "--no-tui"}, "--cmd requires a value"},
+		{"empty --since", []string{"log", "--no-tui", "--since", ""}, "--since requires a value"},
+		{"clear with missing --since", []string{"log", "--clear", "--since"}, "--since requires a value"},
+		{"clear with empty --cmd", []string{"log", "--clear", "--cmd", ""}, "--cmd requires a value"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := sb.RunCLI(tc.args...)
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, tc.want)
+			if got := sb.ReadFile(logPath); got != entries {
+				t.Fatalf("%v modified log:\n%s", tc.args, got)
+			}
+		})
+	}
+}
+
 func TestLog_ClearRemovesEntries(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

@@ -441,7 +441,7 @@ _skillshare() {
                     _arguments \
                         '1:project command:(list show add edit sync remove localize share)' \
                         '2:project: ' \
-                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
+                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder)' \
                         '--name[Set project name]:name: ' \
                         '--skills[Enable skills]' \
                         '--no-skills[Disable skills]' \
@@ -459,6 +459,8 @@ _skillshare() {
                         '*--scan[Also add Git checkouts below this folder]:folder:_directories' \
                         '--machine-local[Save a new project on this machine only]' \
                         '--shared[Save in config.yaml, or also remove its copy]' \
+                        '--force[Edit, remove: also remove links whose source is not available or empty]' \
+                        '-f[Edit, remove: also remove links whose source is not available or empty]' \
                         '--sync[Sync after add or edit]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
@@ -501,6 +503,8 @@ _skillshare() {
                         '--no-skills[With add: do not sync skills]' \
                         '--all[With remove: remove all targets]' \
                         '-a[With remove: remove all targets]' \
+                        '--force[With remove: remove even when the source folder is not available or empty]' \
+                        '-f[With remove: remove even when the source folder is not available or empty]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         $global_flags \
@@ -586,6 +590,7 @@ _skillshare() {
                 trash)
                     local -a trash_subcmds
                     trash_subcmds=(
+                        'skills:Trashed skills (default)'
                         'agents:Trashed agents'
                         'list:List trashed items'
                         'restore:Restore from trash'
@@ -595,6 +600,8 @@ _skillshare() {
                     _arguments -C \
                         '1:subcommand:->subcmd' \
                         '--all[Include skills + agents]' \
+                        '--force[Empty without asking]' \
+                        '-f[Empty without asking]' \
                         '--no-tui[Skip interactive TUI]' \
                         $global_flags \
                         '--help[Show help]' \
@@ -748,9 +755,13 @@ _skillshare() {
                         if [[ ${words[2]} == memory ]]; then
                             shift words; (( CURRENT-- ))
                             if (( CURRENT == 2 )); then
-                                _arguments '1:command:(init list show write delete instructions)' $global_flags '--help[Show help]' '-h[Show help]'
+                                _arguments '1:command:(init list show write delete instructions recall doctor brief handoff resume)' $global_flags '--help[Show help]' '-h[Show help]'
                             else
                                 case ${words[2]} in
+                                    recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]') ;;
+                                    brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include local handoffs]') ;;
+                                    handoff) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--apply[Apply creation or deletion]' '--completed[List completed handoffs]' '--delete[Delete a completed handoff]' '--version[Last read hash]:hash:') ;;
+                                    resume) extras_sub_flags=('--claim[Claim task]:owner:' '--complete[Complete task]' '--version[Last read hash]:hash:') ;;
                                     list) extras_sub_flags=('--search[Search names and content]:text:') ;;
                                     delete) extras_sub_flags=('--version[Last read hash]:hash:') ;;
                                     write) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--version[Last read hash]:hash:') ;;
@@ -786,7 +797,7 @@ _skillshare() {
                                 extras_sub_flags=(
                                     '--force[Skip confirmation]'
                                     '-f[Skip confirmation]'
-                                    '--prune[Project extras: also take delivered files out]'
+                                    '--prune[Also remove the synced files from its targets]'
                                 )
                                 ;;
                             collect)

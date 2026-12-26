@@ -53,6 +53,12 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # 범위별 로컬 인계
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 원본 파일과 복원 지점
+├── hooks/                   # 훅 상태 및 잠금
+├── bundles/                 # 설정별 번들 상태
 ├── projects/                # 머신 로컬 프로젝트 등록 및 잠금
 │   ├── <config-identity>.yaml # 로컬 프로젝트 레지스트리
 │   └── <config-identity>.lock # 프로젝트 변경 직렬화
@@ -84,6 +90,8 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 ```
 
 Windows의 프로젝트 등록과 잠금은 기본적으로 `%LOCALAPPDATA%\skillshare\state\projects\`에 저장됩니다. `XDG_STATE_HOME`을 명시하면 모든 플랫폼에서 `$XDG_STATE_HOME/skillshare/projects/`를 사용합니다. 이 디렉터리는 머신 로컬로 유지하세요. [로컬 등록과 공유 선언](../commands/project.md#local-registrations)을 참고하세요.
+
+Windows에서 `XDG_STATE_HOME`을 설정하지 않으면 인계는 기본적으로 `%LOCALAPPDATA%\skillshare\state\handoffs\`에 저장됩니다.
 
 ---
 
@@ -176,6 +184,7 @@ ignore:
 | `version`, `commit`, `tree_hash` | 설치된 리비전. `commit`은 전체 SHA이며, Project 모드에서는 `skills.lock.json`에 고정됩니다 |
 | `file_hashes` | 파일별 hash. `audit`가 변경된 파일을 감지하는 데 사용합니다 |
 | `content_hash` | HTTPS 아카이브 skill: 아카이브에서 설치한 파일 전체의 hash. `check`와 `update`가 아카이브의 현재 파일과 비교합니다 |
+| `not_installed` | `skillshare install`이 skill을 설치하지 못했을 때 설정되며, 설치에 성공하거나, 제거하거나 거부할 때까지 폴더가 없는 항목을 유지합니다 |
 | `installed_at`, `layout` | 설치 시각과 로컬 설치가 단일 파일인지 디렉터리인지 여부 |
 | `audit_accepted` | `--force`로 수락한 audit 결과. 항목이 다시 작성되어도 유지됩니다 |
 | `target_overrides` | Tracked 저장소 안의 Skill의 Targets. 저장소의 `SKILL.md`가 변경되지 않도록 여기에 보관되며, 빈 목록은 모든 Target을 뜻합니다. 이전 Dashboard가 설정했으며, Skills 페이지의 **Remove the targets limit**은 재정의를 빈 목록으로 설정합니다 |
@@ -388,6 +397,7 @@ trash/
 - `skillshare uninstall`에 의해 생성됨
 - 7일간 보관된 후 자동으로 정리됨
 - 원래 Skill 이름과 타임스탬프로 이름이 지정됨
+- 그룹에 속해 있었다면 그룹 이름의 폴더에 보관됨. 그룹 이름 자체가 같은 형식의 타임스탬프로 끝나면 그 폴더 이름 끝에 `.skillshare-group`가 붙음
 
 ---
 

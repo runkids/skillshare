@@ -189,7 +189,7 @@ skillshare sync
 使用 `.git` 檔案的 Git worktree 與 submodule 也是 checkout：`update --all` 會略過它們，dashboard 會拒絕更新它們。
 
 :::warning Update 會改動真實的 checkout
-`skillshare update _dev-skills` 會準備並稽核隔離的候選副本，再將核准的 revision 發布至 `~/code/dev-skills`。拒絕時實際 checkout 保持不變。`skillshare update _dev-skills --force` 只會在發布候選副本時丟棄其本機變更。`skillshare update --all`（即使加上 `--force`）會略過已跟進的連結並顯示警告；請以名稱逐一更新。`skillshare install <url> --track --update` 仍會拒絕有未提交變更的連結 checkout；請先 commit 或 stash。dashboard 永遠不會更新連結指向的 Git checkout，包含強制重試；這些 checkout 由你管理。
+`skillshare update _dev-skills` 會準備並稽核隔離的候選副本，再將核准的 revision 發布至 `~/code/dev-skills`。拒絕時實際 checkout 保持不變。`skillshare update _dev-skills --force` 只會在發布候選副本時丟棄其未提交的變更。`skillshare update --all`（即使加上 `--force`）會略過已跟進的連結並顯示警告；請以名稱逐一更新。`skillshare install <url> --track --update` 仍會拒絕有未提交變更的連結 checkout；請先 commit 或 stash。dashboard 永遠不會更新連結指向的 Git checkout，包含強制重試；這些 checkout 由你管理。
 :::
 
 #### 安全防護 {#safety-guards}
@@ -241,6 +241,22 @@ skillshare sync
 - 不需要重新註冊任何東西：掛載硬碟後再執行一次 `skillshare sync` 即可。
 
 掛載路徑在不同工作階段之間必須保持一致。macOS 上是 `/Volumes/<name>`，所以請固定磁碟區名稱。Windows 上，若磁碟機代號每次插拔都不同，junction 就會指向錯誤的位置；請在「磁碟管理」中指派固定的代號，或改用掛載資料夾路徑。
+
+#### 空的 source 資料夾 {#empty-source-folders}
+
+硬碟也可以掛載在 source 資料夾本身，或其中的某個資料夾上，例如 `skills/nas/`。沒有掛載時，該資料夾仍然存在，但是空的。`sync` 無法分辨這種情況和你手動刪除了 Skill、agent 或 extras 檔案，所以會保留指向空 source 資料夾的 target 連結與複本，並印出一則帶有該資料夾名稱的警告：
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 其他內容照常同步，其他孤立項目仍會被 prune。對於 Skill 和 agent，`diff` 和 dashboard 的 Sync 頁面也會列出該資料夾。`doctor` 會把這些連結列為警告（不包括複本；extras 只包括直接位於 target 資料夾裡的連結）。
+- 原本在 source 內某個空資料夾裡的 Skill，其安裝中繼資料和專案的 `skills:` 項目也會保留。
+- `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 會移除因此清空的資料夾，所以下一次 `sync` 會照常 prune。連結的資料夾或真正的掛載點清空後無法移除，這時請依 `uninstall` 輸出的提示使用 `sync --force`。`skillshare uninstall agents`，以及刪除或移動 memory 筆記，也會移除因此清空的資料夾。刪除最後一則 memory 筆記後，請執行 `sync extras --force`。如果你手動刪除了某個資料夾裡的最後一個檔案，請把那個資料夾也刪除。
+- `sync --force` 只處理 Skill。agents 請用 `sync agents --force`，extras 請用 `sync extras --force`，全部一起處理則用 `sync --all --force`。它們也都會取代在 target 中修改過的檔案，以及在 target 中新增、與 source 中項目同名的檔案。
+- symlink 模式連結整個 source 資料夾，因此只要 source 第一層有任何空資料夾，`target remove` 就會拒絕執行。請刪除不再使用的資料夾，或加上 `--force`，它會把其餘 Skill 複製回去。
+- 只要資料夾裡有任何檔案，即使是隱藏檔，就不算空的。
+- `copy` 模式的 extra 本來就不會被 prune，所以沒有變化。因為無法使用檔案連結而改為複製的 flatten extra，只有在整個 source 資料夾是空的時才會保留檔案。
 
 #### 透過連結寫入 {#writes-through-the-link}
 
@@ -1092,12 +1108,21 @@ git_root: skills
 skillshare init --git-root <scope>   # Global mode；如果你的 cwd 是一個專案，加上 -g
 ```
 
-這會在新的 scope 目錄上初始化一個 git 儲存庫（如果那裡已經有一個則重複使用），把 `git_root` 寫入設定，且不會提示或要求 `--remote`。不過，它**不會**搬移既有的儲存庫 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移歷史紀錄」：
+這個指令會在新的 scope 目錄上建立 git 儲存庫（如果那裡已有儲存庫則重複使用），把 `git_root` 寫入設定，且不會提示或要求 `--remote`。它不會搬移既有的儲存庫 — 切換 scope 的意思是「開始為另一個目錄建立版本控制」，而不是「搬移歷史紀錄」：
 
-- **全新歷史紀錄** — `skillshare init --git-root <scope>` 會在新的 scope 目錄上初始化一個空的儲存庫。
-- **保留歷史紀錄** — 先執行 `mv <old-scope>/.git <new-scope>/.git`，再執行 `skillshare init --git-root <scope>` 來記錄這個 scope。
+- **全新歷史紀錄** — 執行上面的指令。如果該 scope 目錄已經位於另一個儲存庫之內（例如既有儲存庫在 `root` 時的 `skills`），這個指令不會在其中建立儲存庫。請先執行 `git init`：
 
-你也可以直接編輯 `config.yaml` 中的 `git_root`。如果 `git_root` 指向一個沒有儲存庫的目錄，而另一個 scope 目錄卻有，`commit`/`push`/`pull` 會印出「Git root mismatch」錯誤，並附上確切的 `skillshare init` / `mv` 指令來解決問題。
+  ```bash
+  git init "<scope-dir>"
+  # 只有在 Git 沒有 user.name 和 user.email 時才需要；缺少它們，commit 會失敗
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **保留歷史紀錄** — 讓 `git_root` 維持為（或改回）儲存庫所在的 scope。不要把 `.git` 搬到另一個 scope 的目錄：儲存庫中的檔案路徑是相對於 scope 目錄的，搬移後下一次 `push` 會在 remote 上刪除或移動檔案。
+
+你也可以直接編輯 `config.yaml` 中的 `git_root`。無論以何種方式變更，如果 `git_root` 指向一個沒有儲存庫的目錄，而另一個 scope 目錄卻有，`commit`/`push`/`pull` 會印出「Git root mismatch」錯誤。它一律會提供可繼續使用既有儲存庫的 `git_root` 值，並在 `skillshare init --git-root <scope>` 能夠建立新儲存庫時提供該指令。
 
 :::note 僅限 Global mode
 `git_root` 只適用於 Global mode。Project mode 使用 `.skillshare/` 目錄，不支援此欄位。

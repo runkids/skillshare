@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import Button from './Button';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 
 interface ConfirmDialogProps {
   open: boolean;
-  onConfirm: () => void;
+  onConfirm: (e: MouseEvent) => void;
   onCancel: () => void;
   title: string;
   message: ReactNode;
@@ -14,6 +14,8 @@ interface ConfirmDialogProps {
   cancelText?: string;
   variant?: 'default' | 'danger';
   loading?: boolean;
+  /** The confirm button waits, such as for what the dialog shows to load. */
+  disabled?: boolean;
   wide?: boolean;
   /** A second choice shown before the confirm button. */
   extraAction?: { label: string; onClick: () => void };
@@ -29,6 +31,7 @@ export default function ConfirmDialog({
   cancelText,
   variant = 'default',
   loading = false,
+  disabled = false,
   wide = false,
   extraAction,
 }: ConfirmDialogProps) {
@@ -61,6 +64,7 @@ export default function ConfirmDialog({
           variant={variant === 'danger' ? 'danger' : 'primary'}
           onClick={onConfirm}
           loading={loading}
+          disabled={disabled}
         >
           {resolvedConfirmText}
         </Button>

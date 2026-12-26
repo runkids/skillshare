@@ -127,19 +127,19 @@ export function TargetPanel({
     const { done, failed } = await write.clearLimits.mutateAsync(limited);
     if (done > 0)
       toast(t(plural('resources.groupTargets.cleared', done), { count: done }), 'success');
-    if (failed.length > 0)
-      toast(
-        failed
-          .map(({ skill, error }) => {
-            const refused = error instanceof ApiError && error.code === 'target_frontmatter';
-            const why = refused
-              ? t('resources.targets.error.target_frontmatter')
-              : (error as Error).message;
-            return `${skill.name}: ${why}`;
-          })
-          .join('\n'),
-        'error',
-      );
+    if (failed.length > 0) {
+      const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
+      const lines = failed.map(({ skill, error }) => {
+        // One reason for every skill that is left, so it is said once.
+        if (codeOf(error) === 'project_busy') return t('move.error.project_busy');
+        const why =
+          codeOf(error) === 'target_frontmatter'
+            ? t('resources.targets.error.target_frontmatter')
+            : (error as Error).message;
+        return `${skill.name}: ${why}`;
+      });
+      toast([...new Set(lines)].join('\n'), 'error');
+    }
   };
 
   // A partly on target turns on, as a mixed switch does; a full one asks before turning off.

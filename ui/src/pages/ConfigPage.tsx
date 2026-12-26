@@ -34,7 +34,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import FilesDialog from '../components/FilesDialog';
 import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
-import { api, isConnectionLost } from '../api/client';
+import { api, ApiError, isConnectionLost } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import { handTheme } from '../lib/codemirror-theme';
@@ -48,6 +48,7 @@ import { invalidate } from '../lib/queryEvents';
 import EmptyState from '../components/EmptyState';
 
 type ConfigTab = 'config' | 'skillignore' | 'agentignore' | 'extensions';
+type EditableTab = Exclude<ConfigTab, 'extensions'>;
 
 const FILES: { value: ConfigTab; label: string }[] = [
   { value: 'config', label: 'config.yaml' },
@@ -90,11 +91,32 @@ export default function ConfigPage() {
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
   const [pendingTab, setPendingTab] = useState<ConfigTab | null>(null);
   const [showRevertDialog, setShowRevertDialog] = useState(false);
+  const [changedFile, setChangedFile] = useState<EditableTab | null>(null);
+  // Runs one write. False means the file changed since it was loaded: nothing was written.
+  const unlessChanged = async <T,>(file: EditableTab, write: Promise<T>): Promise<T | false> => {
+    try {
+      return await write;
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === 'config_changed')) throw e;
+      setChangedFile(file);
+      return false;
+    }
+  };
+  // After a save or a Reload. Wait for the file's own re-read: it puts the text in the editor
+  // together with the revision the next save must send.
+  const reread = (file: EditableTab) => {
+    void invalidate(queryClient, `${file}Saved`);
+    return queryClient.refetchQueries(
+      { queryKey: queryKeys[file], exact: true },
+      { cancelRefetch: false },
+    );
+  };
 
   // --- config.yaml state ---
   const {
     data: configData,
     isPending: configPending,
+    isFetching: configFetching,
     error: configError,
   } = useQuery({
     queryKey: queryKeys.config,
@@ -103,9 +125,13 @@ export default function ConfigPage() {
   });
   const configFile = useEditableFile(configData, {
     skipEmpty: true,
-    save: async (value) => {
+    save: async (value, base) => {
       const formatted = formatYaml(value, { organizeConfig: true });
-      const res = await api.putConfig(formatted);
+      const res = await unlessChanged('config', api.putConfig(formatted, base?.revision));
+      if (!res) return false;
+      // The re-read brings the same data when the formatted text equals the loaded one, which
+      // leaves the editor alone, so show what was written here.
+      configFile.saved(formatted);
       if (res.warnings?.length) {
         toast(
           t('config.toast.savedWithWarnings', { warnings: res.warnings.join('; ') }),
@@ -115,9 +141,7 @@ export default function ConfigPage() {
         toast(t('config.toast.savedSuccess'), 'success');
       }
       setShowSyncBanner(true);
-      // Invalidate all data that depends on config
-      void invalidate(queryClient, 'configSaved');
-      return formatted;
+      await reread('config');
     },
   });
   const raw = configFile.value;
@@ -171,7 +195,7 @@ export default function ConfigPage() {
   // Assistant panel hooks
   const { errors: yamlErrors } = useYamlValidation(raw);
   const { fieldPath, cursorLine, extension: cursorExtension } = useCursorField();
-  const { diff, changeCount } = useLineDiff(configData?.raw ?? '', raw, true);
+  const { diff, changeCount } = useLineDiff(configFile.original, raw, true);
 
   // Linter reads errors from ref to stay stable
   const errorsRef = useRef<ValidationError[]>([]);
@@ -230,6 +254,7 @@ export default function ConfigPage() {
   const {
     data: ignoreData,
     isPending: ignorePending,
+    isFetching: ignoreFetching,
     error: ignoreError,
   } = useQuery({
     queryKey: queryKeys.skillignore,
@@ -238,10 +263,11 @@ export default function ConfigPage() {
     enabled: tab === 'skillignore',
   });
   const ignoreFile = useEditableFile(ignoreData, {
-    save: async (value) => {
-      await api.putSkillignore(value);
+    save: async (value, base) => {
+      if (!(await unlessChanged('skillignore', api.putSkillignore(value, base?.revision))))
+        return false;
       toast(t('config.skillignore.savedSuccess'), 'success');
-      void invalidate(queryClient, 'skillignoreSaved');
+      await reread('skillignore');
     },
   });
 
@@ -263,6 +289,7 @@ export default function ConfigPage() {
   const {
     data: agentIgnoreData,
     isPending: agentIgnorePending,
+    isFetching: agentIgnoreFetching,
     error: agentIgnoreError,
   } = useQuery({
     queryKey: queryKeys.agentignore,
@@ -271,10 +298,11 @@ export default function ConfigPage() {
     enabled: tab === 'agentignore',
   });
   const agentIgnoreFile = useEditableFile(agentIgnoreData, {
-    save: async (value) => {
-      await api.putAgentignore(value);
+    save: async (value, base) => {
+      if (!(await unlessChanged('agentignore', api.putAgentignore(value, base?.revision))))
+        return false;
       toast(t('config.agentignore.savedSuccess'), 'success');
-      void invalidate(queryClient, 'agentignoreSaved');
+      await reread('agentignore');
     },
   });
 
@@ -307,6 +335,14 @@ export default function ConfigPage() {
       : tab === 'skillignore'
         ? ignoreChangeCount
         : agentIgnoreChangeCount;
+  // Drops the edits only once the file was read, so a failed Reload loses nothing.
+  const reloadChanged = async () => {
+    if (!changedFile) return;
+    await reread(changedFile);
+    if (queryClient.getQueryState(queryKeys[changedFile])?.status === 'success')
+      fileOf(changedFile)?.reset();
+    setChangedFile(null);
+  };
   const dirtyOf = (file: ConfigTab) => fileOf(file)?.dirty ?? false;
 
   // What the editor edits, and the line under it that says what the side panel is for.
@@ -422,6 +458,7 @@ export default function ConfigPage() {
           key={tab}
           value={editor.value}
           onChange={editor.onChange}
+          readOnly={activeSaving}
           extensions={editor.extensions}
           theme="none"
           height={expanded ? 'calc(100vh - 13rem)' : '500px'}
@@ -439,9 +476,9 @@ export default function ConfigPage() {
           }}
         />
       </div>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 @4xl:flex-nowrap">
         <span className="text-[13px] text-ink-3">{editor.hint}</span>
-        <span className="flex items-center gap-2.5">
+        <span className="flex flex-wrap items-center gap-2.5 @4xl:flex-nowrap">
           {tab === 'config' && (
             <Button
               variant="ghost"
@@ -540,35 +577,40 @@ export default function ConfigPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-[140px_minmax(0,1fr)_240px] items-start gap-5">
-            <nav className="flex flex-col" aria-label={t('settings.tab.files')}>
-              {FILES.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`ss-nv ${tab === value ? 'on' : ''}`}
-                  aria-current={tab === value ? 'page' : undefined}
-                  onClick={() => handleTabChange(value)}
-                >
-                  <FileCode size={15} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{label}</span>
-                  {dirtyOf(value) && (
-                    <span
-                      className="n"
-                      title={t('config.unsavedChanges')}
-                      aria-label={t('config.unsavedChanges')}
-                    >
-                      •
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
+          <div className="@container">
+            <div className="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[140px_minmax(0,1fr)_240px]">
+              <nav
+                className="flex flex-wrap gap-1 @4xl:flex-col @4xl:flex-nowrap @4xl:gap-0"
+                aria-label={t('settings.tab.files')}
+              >
+                {FILES.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`ss-nv ${tab === value ? 'on' : ''}`}
+                    aria-current={tab === value ? 'page' : undefined}
+                    onClick={() => handleTabChange(value)}
+                  >
+                    <FileCode size={15} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{label}</span>
+                    {dirtyOf(value) && (
+                      <span
+                        className="n"
+                        title={t('config.unsavedChanges')}
+                        aria-label={t('config.unsavedChanges')}
+                      >
+                        •
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
 
-            {expanded ? <div /> : editorBlock}
+              {expanded ? <div /> : editorBlock}
 
-            {/* Sticky: the file can be long, the panel should stay where the eye is */}
-            <div className="sticky top-6">{!expanded && panelBlock}</div>
+              {/* Sticky beside the editor: the file can be long, the panel should stay where the eye is */}
+              <div className="top-6 min-w-0 @4xl:sticky">{!expanded && panelBlock}</div>
+            </div>
           </div>
         </>
       )}
@@ -587,9 +629,11 @@ export default function ConfigPage() {
           onClose={() => setExpanded(false)}
         />
         <div className="db">
-          <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5">
-            {expanded && editorBlock}
-            {expanded && panelBlock}
+          <div className="@container">
+            <div className="grid grid-cols-1 items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_360px]">
+              {expanded && editorBlock}
+              {expanded && panelBlock}
+            </div>
           </div>
         </div>
       </DialogShell>
@@ -614,6 +658,19 @@ export default function ConfigPage() {
         message={t('config.revert.message')}
         confirmText={t('config.revert.confirmText')}
         variant="danger"
+      />
+
+      <ConfirmDialog
+        open={changedFile !== null}
+        onConfirm={() => void reloadChanged()}
+        onCancel={() => setChangedFile(null)}
+        title={t('config.changed.title', {
+          file: changedFile === 'config' ? 'config.yaml' : `.${changedFile}`,
+        })}
+        message={t('config.changed.message')}
+        confirmText={t('config.changed.reload')}
+        variant="danger"
+        loading={configFetching || ignoreFetching || agentIgnoreFetching}
       />
     </div>
   );

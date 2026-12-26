@@ -93,8 +93,10 @@ func main() {
 	}
 	// mcp serve speaks the protocol on stdout, so its errors, notices and trailers stay off it.
 	serving := len(os.Args) > 2 && os.Args[1] == "mcp" && os.Args[2] == "serve"
+	// A redirected snapshot must round-trip and a briefing must fit its budget.
+	memoryText := memoryTextOutput(os.Args[1:])
 	stdout := os.Stdout
-	if serving {
+	if serving || memoryText {
 		os.Stdout = os.Stderr // ui writes through fmt.Printf
 	}
 	reportMigrationResults(results)
@@ -153,7 +155,7 @@ func main() {
 		if errors.As(err, &silent) {
 			os.Exit(exitCode)
 		}
-		if serving {
+		if serving || memoryText {
 			fmt.Fprintf(os.Stderr, "✗ %v\n", err)
 			os.Exit(1)
 		}
@@ -166,7 +168,7 @@ func main() {
 	// --format json/sarif/markdown) must produce only structured data on
 	// stdout and nothing on stderr.  Skip the trailing newline and update
 	// check entirely so machine consumers get a clean payload.
-	if !isStructuredOutput(args) && !serving {
+	if !isStructuredOutput(args) && !serving && !memoryText {
 		fmt.Println()
 
 		// Check for updates (non-blocking, silent on errors)

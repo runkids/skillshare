@@ -108,7 +108,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**注意:** 復元後、Target にはシンボリックリンクではなく実ファイルが含まれます。シンボリックリンクを再構築するには `skillshare sync` を実行してください。
+**注意:** 復元すると、ローカルファイルと自分で作成したリンクが戻ります。sync された Skill へのリンクはバックアップに含まれないため、`skillshare sync` を実行して作り直してください。
 
 ---
 
@@ -179,7 +179,7 @@ Project mode では Agent のみバックアップ・復元が可能です — `
 
 ### ファイルの以前のバージョンを取り戻す
 
-skillshare は、`AGENTS.md`、`CLAUDE.md`、共有ファイルの配置先、ダッシュボードや MCP の `apply_skill_edit` で変更した Skill や Agent のファイルなど、書き換える単一ファイルの以前のバージョンも保存しています。
+skillshare は、`AGENTS.md`、`CLAUDE.md`、共有ファイルの配置先、ダッシュボードのエディターで保存した `config.yaml`、ダッシュボードや MCP の `apply_skill_edit` で変更した Skill や Agent のファイルなど、書き換える単一ファイルの以前のバージョンも保存しています。
 
 ```bash
 skillshare backup files                               # 保存済みバージョンがあるファイル

@@ -26,7 +26,25 @@ import { useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
 type Kind = 'skill' | 'agent';
-type Outcome = { item: LocalSkillInfo; outcome: 'pulled' | 'skipped' | 'failed'; error?: string };
+type Outcome = {
+  item: LocalSkillInfo;
+  outcome: 'pulled' | 'skipped' | 'failed';
+  error?: string;
+  reason?: string;
+};
+
+function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT>) {
+  switch (reason) {
+    case 'already in source; collect cannot copy it onto itself':
+      return t('collectDialog.skipReason.selfCopy');
+    case 'source folder holds other skills; rename the skill in the target to collect it':
+      return t('collectDialog.skipReason.holdsSkills');
+    case 'followed source link preserved; collect cannot replace it':
+      return t('collectDialog.skipReason.sourceLink');
+    default:
+      return reason;
+  }
+}
 
 const keyOf = (i: LocalSkillInfo) => `${i.targetName}/${i.kind ?? 'skill'}/${i.name}`;
 const displayName = (i: LocalSkillInfo) =>
@@ -101,7 +119,11 @@ export default function CollectDialog({
           outcomes.push(
             failure
               ? { item, outcome: 'failed', error: failure }
-              : { item, outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped' },
+              : {
+                  item,
+                  outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped',
+                  reason: res.warnings?.[item.name],
+                },
           );
         }
       }
@@ -139,7 +161,7 @@ export default function CollectDialog({
         />
         <div className="db">
           <div className="ss-list !shadow-none">
-            {results.map(({ item, outcome, error: why }) => (
+            {results.map(({ item, outcome, error: why, reason }) => (
               <div key={keyOf(item)} className="ss-r !min-h-11">
                 {outcome === 'pulled' ? (
                   <CircleCheck size={16} className="shrink-0 text-ok" />
@@ -149,18 +171,19 @@ export default function CollectDialog({
                   <CircleX size={16} className="shrink-0 text-bad" />
                 )}
                 <KindMark kind={item.kind} />
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold">
-                  {displayName(item)}
-                </span>
-                <span
-                  className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why}
-                >
-                  {outcome === 'pulled'
-                    ? t('collectDialog.pulled')
-                    : outcome === 'skipped'
-                      ? t('collectDialog.skipped')
-                      : t('collectDialog.failed', { error: why ?? '' })}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-0.5">
+                  <span className="min-w-0 flex-auto break-words font-mono text-[13px] font-semibold">
+                    {displayName(item)}
+                  </span>
+                  <span
+                    className={`min-w-0 break-words text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
+                  >
+                    {outcome === 'pulled'
+                      ? t('collectDialog.pulled')
+                      : outcome === 'skipped'
+                        ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
+                        : t('collectDialog.failed', { error: why ?? '' })}
+                  </span>
                 </span>
               </div>
             ))}

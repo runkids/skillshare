@@ -2,6 +2,9 @@ import { http } from './http';
 import type {
   ConvertMethod,
   InstructionsChange,
+  InstructionsMode,
+  InstructionsPreview,
+  InstructionsPreviewChange,
   InstructionsWarning,
   ProjectInstructions,
   SharedCopyResult,
@@ -13,6 +16,11 @@ import type {
   TargetInstructions,
   TargetInstructionsSetup,
 } from './types/instructions';
+
+type ModeOn = { target: string } | { path: string };
+const pathOf = (on: ModeOn) => ('path' in on ? { path: on.path } : {});
+const modePath = (name: string, on: ModeOn) =>
+  `/instructions/${encodeURIComponent(name)}/${'path' in on ? 'locations' : `targets/${encodeURIComponent(on.target)}`}/mode`;
 
 export const instructionsApi = {
   getTargetInstructions: (name: string) =>
@@ -78,22 +86,58 @@ export const instructionsApi = {
       `/instructions/${encodeURIComponent(name)}/content`,
       { content },
     ),
-  /** Sets exactly which shared files each target uses; [] restores their own files. */
-  assignSharedInstructions: (targets: string[], extras: string[]) =>
+  /** Sets exactly which shared files each target uses; [] restores their own files. `mode` is for the ones not attached yet. */
+  assignSharedInstructions: (targets: string[], extras: string[], mode?: InstructionsMode) =>
     http.post<{ success: boolean; errors: string[]; warnings?: InstructionsWarning[] }>(
       '/instructions/assign',
-      { targets, extras },
+      { targets, extras, mode },
+    ),
+  /** What attaching the shared files would write. `mode` is for the ones not attached yet. */
+  previewSharedAssign: (targets: string[], extras: string[], mode?: InstructionsMode) =>
+    http.post<InstructionsPreview>('/instructions/assign', {
+      targets,
+      extras,
+      mode,
+      dry_run: true,
+    }),
+  /** Writes what previewSharedAssign showed, or fails when a file changed since. */
+  applySharedAssign: (
+    targets: string[],
+    extras: string[],
+    mode: InstructionsMode | undefined,
+    token: string,
+  ) =>
+    http.post<{ success: boolean; errors: string[]; warnings?: InstructionsWarning[] }>(
+      '/instructions/assign',
+      { targets, extras, mode, token },
+    ),
+  /** What a sync would write. A place other than a target is named by its `path`; none means all. */
+  previewSharedSync: (name: string, targets: string[] = []) => {
+    const params = new URLSearchParams(targets.map((target) => ['target', target]));
+    return http.get<InstructionsPreview>(
+      `/instructions/${encodeURIComponent(name)}/sync-preview${targets.length ? `?${params}` : ''}`,
+    );
+  },
+  applySharedSync: (name: string, targets: string[], token: string) =>
+    http.post<{ success: boolean; changes: InstructionsPreviewChange[] }>(
+      `/instructions/${encodeURIComponent(name)}/sync`,
+      { ...(targets.length && { targets }), token },
     ),
   restoreSharedInstructions: (name: string, target: string) =>
     http.post<{ success: boolean; errors: string[] }>(
       `/instructions/${encodeURIComponent(name)}/restore`,
       { target },
     ),
-  setSharedInstructionsMode: (name: string, target: string, mode: string) =>
-    http.put<{ success: boolean; warnings?: InstructionsWarning[] }>(
-      `/instructions/${encodeURIComponent(name)}/targets/${encodeURIComponent(target)}/mode`,
-      { mode },
-    ),
+  /** What another mode would write to a target's file, or to a location's when `on` has its `path`. */
+  previewSharedInstructionsMode: (name: string, on: ModeOn, mode: InstructionsMode) =>
+    http.put<InstructionsPreview>(modePath(name, on), { ...pathOf(on), mode, dry_run: true }),
+  /** Writes what previewSharedInstructionsMode showed, or fails when a file changed since. */
+  setSharedInstructionsMode: (name: string, on: ModeOn, mode: InstructionsMode, token: string) =>
+    http.put<{ success: boolean; warnings?: InstructionsWarning[] }>(modePath(name, on), {
+      ...pathOf(on),
+      mode,
+      token,
+    }),
   getSharedRestorePreview: (name: string, target: string) =>
     http.get<SharedRestorePreview>(
       `/instructions/${encodeURIComponent(name)}/restore-preview?target=${encodeURIComponent(target)}`,
@@ -102,11 +146,6 @@ export const instructionsApi = {
     http.post<{ success: boolean; warnings?: InstructionsWarning[] }>(
       `/instructions/${encodeURIComponent(name)}/locations`,
       body,
-    ),
-  setInstructionLocationMode: (name: string, path: string, mode: string) =>
-    http.put<{ success: boolean; warnings?: InstructionsWarning[] }>(
-      `/instructions/${encodeURIComponent(name)}/locations/mode`,
-      { path, mode },
     ),
   removeInstructionLocation: (name: string, path: string) =>
     http.delete<{ success: boolean; warnings?: InstructionsWarning[] }>(

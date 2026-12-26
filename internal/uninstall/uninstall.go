@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	gosync "sync"
 
 	"skillshare/internal/git"
@@ -17,6 +19,7 @@ import (
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/trash"
+	"skillshare/internal/utils"
 )
 
 // Item is one resolved skill, group directory or tracked repo.
@@ -24,8 +27,9 @@ type Item struct {
 	Name         string // source-relative slash path; its metadata key
 	Path         string // logical path below the source
 	TrashName    string // name of the trash entry, which decides where restore puts it
-	Repo         bool   // tracked repo: refused while dirty unless forced
-	MetadataOnly bool   // remove only the declaration; Path and Gitignore are ignored
+	Repo         bool   // tracked repo; like one inside a folder, refused while dirty unless forced
+	MetadataOnly bool   // remove only the record; Path is ignored
+	SkillRecord  bool   // the MetadataOnly record is of a plain skill without a folder
 	Gitignore    string // .gitignore entry to drop once removed; "" for none
 }
 
@@ -36,12 +40,16 @@ type Options struct {
 	TrashDir     string
 	Store        *install.MetadataStore // pruned and saved to SourceDir
 	GitignoreDir string                 // "" skips .gitignore cleanup
-	Force        bool                   // skip the dirty check of tracked repos
+	Force        bool                   // skip the dirty check of tracked repos, nested ones too
 	// BundleDeclared reports whether bundles: still declares the named unpacked
 	// plugin bundle. It is called only for a skill that records an owner. Nil
 	// skips the ownership check, which the bundle service itself relies on to
 	// trash the skills it owns.
 	BundleDeclared func(bundle string) bool
+	// AdoptMoved makes the records of skills moved by hand follow them, so that
+	// an uninstalled one takes its record along; nil skips it. It runs after the
+	// metadata-only items, whose records must not move.
+	AdoptMoved func() error
 }
 
 // ErrDirty refuses a tracked repo with uncommitted changes.
@@ -52,6 +60,10 @@ var ErrInsideRepo = errors.New("inside a tracked repo; uninstall the repo instea
 
 // ErrNotDeclared refuses metadata-only removal when the declaration is gone.
 var ErrNotDeclared = errors.New("no tracked repository declaration")
+
+// ErrSkillRecordChanged refuses to forget a skill whose folder is back or
+// whose record is gone.
+var ErrSkillRecordChanged = errors.New("its folder exists again or its record is gone; run uninstall again")
 
 // ErrCheckoutRestored refuses a stale metadata-only selection, even with force.
 var ErrCheckoutRestored = errors.New("checkout now exists; refresh and confirm checkout removal")
@@ -74,6 +86,16 @@ type StatusError struct{ Err error }
 func (e *StatusError) Error() string { return fmt.Sprintf("failed to check git status: %v", e.Err) }
 func (e *StatusError) Unwrap() error { return e.Err }
 
+// NestedRepoError is the ErrDirty or *StatusError of a tracked repo inside the
+// selected folder, which would go to the trash with it.
+type NestedRepoError struct {
+	Repo string // source-relative slash path
+	Err  error
+}
+
+func (e *NestedRepoError) Error() string { return fmt.Sprintf("tracked repo %s: %v", e.Repo, e.Err) }
+func (e *NestedRepoError) Unwrap() error { return e.Err }
+
 // TrashError reports an item that passed its checks but could not be moved.
 type TrashError struct{ Err error }
 
@@ -90,6 +112,7 @@ type Result struct {
 // that failed after items were already removed.
 type Outcome struct {
 	Results      []Result
+	AdoptErr     error
 	GitignoreErr error
 	SaveErr      error
 }
@@ -97,7 +120,8 @@ type Outcome struct {
 // Preflight reports why each item cannot be uninstalled, without changing
 // anything and regardless of Force, so a caller can warn or confirm first.
 // The error is a move-out refusal (including ErrInsideRepo), ErrDirty or a
-// *StatusError. Move-out comes first: a linked folder is never told to retry
+// *StatusError, the last two in a *NestedRepoError when they concern a repo
+// inside the item. Move-out comes first: a linked folder is never told to retry
 // with force.
 func Preflight(items []Item, o Options) []error {
 	errs := make([]error, len(items))
@@ -108,7 +132,7 @@ func Preflight(items []Item, o Options) []error {
 		if item.MetadataOnly {
 			continue
 		}
-		if errs[i] = checkMoveOut(item, o); errs[i] != nil || !item.Repo {
+		if errs[i] = checkMoveOut(item, o); errs[i] != nil {
 			continue
 		}
 		wg.Add(1)
@@ -116,11 +140,33 @@ func Preflight(items []Item, o Options) []error {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			errs[i] = checkDirty(item.Path)
+			errs[i] = checkRepos(item)
 		}()
 	}
 	wg.Wait()
 	return errs
+}
+
+// checkRepos checks the item, or the tracked repos inside it when it is a
+// plain folder or skill.
+func checkRepos(item Item) error {
+	if item.Repo {
+		return checkDirty(item.Path)
+	}
+	// Only the link itself moves, not the checkouts behind it.
+	if utils.IsSymlinkOrJunction(item.Path) {
+		return nil
+	}
+	repos, err := install.AllTrackedRepos(item.Path)
+	if err != nil {
+		return &StatusError{Err: err}
+	}
+	for _, rel := range repos {
+		if err := checkDirty(filepath.Join(item.Path, filepath.FromSlash(rel))); err != nil {
+			return &NestedRepoError{Repo: path.Join(item.Name, rel), Err: err}
+		}
+	}
+	return nil
 }
 
 func checkDirty(repoPath string) error {
@@ -134,9 +180,8 @@ func checkDirty(repoPath string) error {
 	return nil
 }
 
-// Run uninstalls the items in order: metadata-only items forget a declaration;
-// other items check move-out and git state, then move to trash. Only trashed
-// items drop .gitignore entries. The pruned metadata is saved once at the end.
+// Run uninstalls the items: metadata-only items go first and forget a record;
+// other items check move-out and git state, then move to trash. The pruned metadata is saved once at the end.
 func Run(items []Item, o Options) Outcome {
 	out := Outcome{Results: make([]Result, len(items))}
 	names := map[string]bool{}
@@ -148,11 +193,29 @@ func Run(items []Item, o Options) Outcome {
 			// Recheck the resolved name after confirmation, never the caller's Path.
 			if err := CheckRecordOnly(o.SourceDir, item.Name); err != nil {
 				out.Results[i].Err = err
+			} else if item.SkillRecord {
+				if owned := BundleSkills(item, o); len(owned) > 0 {
+					out.Results[i].Err = &owned[0]
+				} else if o.Store.ForgetSkillWithoutFolder(o.SourceDir, item.Name) {
+					forgot = true
+				} else {
+					out.Results[i].Err = ErrSkillRecordChanged
+				}
 			} else if o.Store.ForgetTrackedRepo(item.Name) {
 				forgot = true
 			} else {
 				out.Results[i].Err = ErrNotDeclared
 			}
+			if out.Results[i].Err == nil && item.Gitignore != "" {
+				gitignore = append(gitignore, item.Gitignore)
+			}
+		}
+	}
+	if o.AdoptMoved != nil && slices.ContainsFunc(items, func(item Item) bool { return !item.MetadataOnly }) {
+		out.AdoptErr = o.AdoptMoved()
+	}
+	for i, item := range items {
+		if item.MetadataOnly {
 			continue
 		}
 		out.Results[i] = Result{Item: item, Err: moveOut(item, o)}
@@ -183,11 +246,11 @@ func Run(items []Item, o Options) Outcome {
 	return out
 }
 
-// BundleSkills lists the skills at or below the item that a still-declared
+// BundleSkills lists the skills the item removes that a still-declared
 // unpacked plugin bundle owns. A skill whose bundle is no longer declared, for
 // example after plugin remove kept an edited copy, is not listed.
 func BundleSkills(item Item, o Options) []BundleSkillError {
-	if item.MetadataOnly || o.Store == nil || o.BundleDeclared == nil {
+	if item.MetadataOnly && !item.SkillRecord || o.Store == nil || o.BundleDeclared == nil {
 		return nil
 	}
 	var owned []BundleSkillError
@@ -196,6 +259,9 @@ func BundleSkills(item Item, o Options) []BundleSkillError {
 		entry := o.Store.Get(key)
 		if entry == nil || entry.Bundle == "" {
 			continue
+		}
+		if item.SkillRecord && filepath.ToSlash(install.KeyToRelPath(key, entry)) != item.Name {
+			continue // only the skill itself goes
 		}
 		d, ok := declared[entry.Bundle]
 		if !ok {
@@ -236,8 +302,8 @@ func moveOut(item Item, o Options) error {
 	if err := checkMoveOut(item, o); err != nil {
 		return err
 	}
-	if item.Repo && !o.Force {
-		if err := checkDirty(item.Path); err != nil {
+	if !o.Force {
+		if err := checkRepos(item); err != nil {
 			return err
 		}
 	}
@@ -254,6 +320,7 @@ func moveOut(item Item, o Options) error {
 	if err := saveMetadata(trashPath, saved); err != nil {
 		return &TrashError{Err: err}
 	}
+	sourcefs.RemoveEmptyParents(o.SourceDir, item.Path, o.Follow)
 	return nil
 }
 
@@ -278,7 +345,7 @@ type Agent struct {
 }
 
 // Agents moves each agent file, with its legacy sidecar, to the agent trash
-// and removes its metadata entry. errs holds one entry per agent in input
+// and removes its metadata entry and the folders it leaves empty. errs holds one entry per agent in input
 // order. store may be nil; it is saved to sourceDir when anything was removed.
 func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataStore) (errs []error, saveErr error) {
 	errs = make([]error, len(agents))
@@ -297,6 +364,7 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 			continue
 		}
 		removed = true
+		sourcefs.RemoveEmptyParents(sourceDir, a.File)
 		if store != nil {
 			store.Remove(a.Name)
 		}
@@ -315,6 +383,36 @@ func Restore(entry *trash.TrashEntry, destDir string, follow *sourcewalk.Follow,
 		return err
 	}
 	return restoreMetadata(entry.Path, destDir, store)
+}
+
+// IgnoreRestoredRepos adds the .gitignore lines of the tracked repos restored
+// at name back to the global source, where uninstall removed them. Without
+// them the next push commits each repo as an empty submodule. A project's lines
+// come back when its config is reconciled.
+func IgnoreRestoredRepos(sourceDir, name string) error {
+	dest := filepath.Join(sourceDir, filepath.FromSlash(name))
+	if utils.IsSymlinkOrJunction(dest) {
+		return nil
+	}
+	var repos []string
+	if utils.IsTrackedRepoDir(path.Base(name)) && install.IsGitRepo(dest) {
+		repos = []string{name}
+	} else {
+		inside, err := install.AllTrackedRepos(dest)
+		if err != nil {
+			return fmt.Errorf("restored but failed to look for tracked repos: %w", err)
+		}
+		for _, rel := range inside {
+			repos = append(repos, path.Join(name, filepath.ToSlash(rel)))
+		}
+	}
+	if len(repos) == 0 {
+		return nil
+	}
+	if err := install.UpdateGitIgnoreBatch(sourceDir, repos); err != nil {
+		return fmt.Errorf("restored but failed to update .gitignore: %w", err)
+	}
+	return nil
 }
 
 // RestoreAgent is Restore for a trashed agent.

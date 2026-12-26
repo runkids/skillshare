@@ -53,3 +53,16 @@ func TestMetadataSkillEntries_LegacyBasenameKeyWithGroup(t *testing.T) {
 		t.Fatalf("FullName() = %q, want %q", got.FullName(), "team/_demo")
 	}
 }
+
+// Installing from the records must not fail on a skill released from a local plugin
+// whose folder the user has deleted.
+func TestMetadataSkillEntries_SkipsReleasedLocalPluginSkill(t *testing.T) {
+	entry := &MetadataEntry{Source: "/work/pack", Type: "local", Subdir: "skills/notes", Group: "tools", Bundle: "papers"}
+	entry.Release()
+	store := NewMetadataStore()
+	store.Set("tools/notes", entry)
+
+	if dtos := MetadataSkillEntries(store); len(dtos) != 0 {
+		t.Fatalf("expected no config skills, got %+v", dtos)
+	}
+}

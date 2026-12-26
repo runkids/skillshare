@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -143,6 +144,71 @@ func TestRun_DirtyRepoNeedsForce(t *testing.T) {
 	}
 }
 
+// Issue 1475: a folder took a dirty tracked repo inside it to the trash.
+func TestRun_FolderWithDirtyRepoNeedsForce(t *testing.T) {
+	f := newFixture(t)
+	repo := f.repo(t, "tools/_papers")
+	f.skill(t, "tools/other")
+	folder := Item{Name: "tools", Path: filepath.Join(f.source, "tools"), TrashName: "tools"}
+	if errs := Preflight([]Item{folder}, f.opts); errs[0] != nil {
+		t.Fatalf("a folder with a clean repo should pass, got %v", errs[0])
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "wip.txt"), []byte("wip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, err := range []error{Preflight([]Item{folder}, f.opts)[0], Run([]Item{folder}, f.opts).Results[0].Err} {
+		var nested *NestedRepoError
+		if !errors.Is(err, ErrDirty) || !errors.As(err, &nested) || nested.Repo != "tools/_papers" {
+			t.Fatalf("err = %v, want ErrDirty naming tools/_papers", err)
+		}
+	}
+	if !exists(repo.Path) {
+		t.Fatal("refused folder must stay")
+	}
+
+	f.opts.Force = true
+	if out := Run([]Item{folder}, f.opts); out.Results[0].Err != nil || exists(folder.Path) {
+		t.Errorf("forced uninstall = %v", out.Results[0].Err)
+	}
+}
+
+// A repo below a directory that cannot be read may be dirty, so not finding it
+// must not pass for a clean folder.
+func TestRun_FolderWithUnreadableDirNeedsForce(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("permissions do not stop this user")
+	}
+	f := newFixture(t)
+	repo := f.repo(t, "tools/locked/_papers")
+	locked := filepath.Dir(repo.Path)
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	folder := Item{Name: "tools", Path: filepath.Join(f.source, "tools"), TrashName: "tools"}
+
+	for _, err := range []error{Preflight([]Item{folder}, f.opts)[0], Run([]Item{folder}, f.opts).Results[0].Err} {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) {
+			t.Fatalf("err = %v, want *StatusError", err)
+		}
+	}
+	if !exists(folder.Path) {
+		t.Fatal("refused folder must stay")
+	}
+
+	f.opts.Force = true
+	out := Run([]Item{folder}, f.opts)
+	moved, _ := filepath.Glob(filepath.Join(f.opts.TrashDir, "tools_*", "locked"))
+	for _, dir := range moved {
+		_ = os.Chmod(dir, 0o755) // or the temp dir cannot be removed
+	}
+	if out.Results[0].Err != nil || exists(folder.Path) {
+		t.Errorf("forced uninstall = %v", out.Results[0].Err)
+	}
+}
+
 func TestRun_UnreadableGitStatusNeedsForce(t *testing.T) {
 	f := newFixture(t)
 	repo := f.repo(t, "_team")
@@ -265,6 +331,9 @@ func TestAgents_MovesFilesAndPrunesMetadata(t *testing.T) {
 	}
 	if exists(file) {
 		t.Error("agent file should have left the source")
+	}
+	if exists(filepath.Dir(file)) {
+		t.Error("the folder it leaves empty should go too, or sync keeps the agent's links")
 	}
 	saved, err := install.LoadMetadata(source)
 	if err != nil {
@@ -416,7 +485,7 @@ func TestForgetUnlinkedName_FailureAndUndo(t *testing.T) {
 				t.Fatal(err)
 			}
 			before, _ := os.ReadFile(install.MetadataPath(f.source))
-			trashPath, err := sourcelink.Remove(f.source, f.opts.TrashDir, "_team")
+			_, trashPath, err := sourcelink.Remove(f.source, f.opts.TrashDir, "_team")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -699,9 +768,53 @@ func TestRun_RefusesBundleSkillWhileItsBundleIsDeclared(t *testing.T) {
 	if !exists(owned.Path) || !exists(kept.Path) {
 		t.Fatal("a refused item must stay in the source")
 	}
+	f.opts.Store.Set("aws/missing", &install.MetadataEntry{Source: "x", Bundle: "demo"})
+	record := Item{Name: "aws/missing", MetadataOnly: true, SkillRecord: true}
+	var bErr *BundleSkillError
+	if err := Run([]Item{record}, f.opts).Results[0].Err; !errors.As(err, &bErr) {
+		t.Fatalf("record without a folder: got %v, want BundleSkillError", err)
+	}
+	// Only the named record goes, so a bundle skill below it is no obstacle.
+	f.opts.Store.Set("aws", &install.MetadataEntry{Source: "github.com/example/aws"})
+	if err := Run([]Item{{Name: "aws", MetadataOnly: true, SkillRecord: true}}, Options{SourceDir: t.TempDir(), Store: f.opts.Store, BundleDeclared: f.opts.BundleDeclared}).Results[0].Err; err != nil {
+		t.Fatalf("record above a bundle skill: %v", err)
+	}
 
 	declared = false
 	if err := Run([]Item{owned}, f.opts).Results[0].Err; err != nil {
 		t.Fatalf("bundle no longer declared: %v", err)
+	}
+}
+
+// The folder may come back between resolving the name and removing the record.
+func TestRun_SkillRecordKeptWhenFolderIsBack(t *testing.T) {
+	source := t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "plain"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("plain", &install.MetadataEntry{Source: "github.com/example/plain"})
+	out := Run([]Item{{Name: "plain", MetadataOnly: true, SkillRecord: true}}, Options{SourceDir: source, Store: store})
+	if !errors.Is(out.Results[0].Err, ErrSkillRecordChanged) || !store.Has("plain") {
+		t.Fatalf("result: %+v, records: %v", out.Results[0], store.List())
+	}
+}
+
+// An empty folder in the source reads as a drive that is not connected, so
+// uninstall leaves none behind.
+func TestRun_RemovesFoldersItEmpties(t *testing.T) {
+	f := newFixture(t)
+	items := []Item{f.skill(t, "grp/deep/one"), f.skill(t, "other/two")}
+	f.skill(t, "other/kept")
+	for _, res := range Run(items, f.opts).Results {
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+	}
+	if exists(filepath.Join(f.source, "grp")) {
+		t.Error("grp is left behind empty")
+	}
+	if !exists(filepath.Join(f.source, "other", "kept", "SKILL.md")) || !exists(f.source) {
+		t.Error("removed more than the emptied folders")
 	}
 }

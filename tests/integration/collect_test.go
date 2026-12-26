@@ -236,3 +236,122 @@ func writeManifest(t *testing.T, targetPath string, managed map[string]string) {
 		t.Fatal(err)
 	}
 }
+
+// Automation reads the exit status and JSON: an unreadable target and a failed
+// copy must both show there, while the readable target is still collected (#1487).
+func TestCollect_JSONReportsFailuresAndCollectsTheRest(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	claudePath := sb.CreateTarget("claude")
+	os.RemoveAll(claudePath)
+	os.WriteFile(claudePath, []byte("not a folder"), 0644)
+	codexPath := sb.CreateTarget("codex")
+	for _, name := range []string{"broken", "good"} {
+		os.MkdirAll(filepath.Join(codexPath, name), 0755)
+		os.WriteFile(filepath.Join(codexPath, name, "SKILL.md"), []byte("# "+name), 0644)
+	}
+	os.Symlink("missing.md", filepath.Join(codexPath, "broken", "reference.md"))
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + claudePath + `
+  codex:
+    path: ` + codexPath + `
+`)
+
+	result := sb.RunCLI("collect", "--all", "--json")
+
+	result.AssertExitCode(t, 1)
+	var out struct {
+		Pulled     []string          `json:"pulled"`
+		Failed     map[string]string `json:"failed"`
+		ScanErrors map[string]string `json:"scan_errors"`
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, result.Stdout)
+	}
+	if len(out.Pulled) != 1 || out.Pulled[0] != "good" || out.Failed["broken"] == "" || out.ScanErrors["claude"] == "" {
+		t.Errorf("unexpected result: %+v", out)
+	}
+}
+
+func TestCollectAgents_UnreadableTargetFailsPreview(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsPath := filepath.Join(sb.Home, "claude-agents")
+	os.WriteFile(agentsPath, []byte("not a folder"), 0644)
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + sb.CreateTarget("claude") + `
+    agents:
+      path: ` + agentsPath + `
+`)
+
+	jsonResult := sb.RunCLI("collect", "agents", "claude", "--dry-run", "--json")
+	jsonResult.AssertExitCode(t, 1)
+	jsonResult.AssertOutputContains(t, `"scan_errors"`)
+
+	text := sb.RunCLI("collect", "agents", "claude", "--dry-run")
+	text.AssertExitCode(t, 1)
+	text.AssertOutputNotContains(t, "No local agents found")
+}
+
+// Declining the prompt does not make an unreadable target readable.
+func TestCollect_DeclinedStillFailsOnUnreadableTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	claudePath := sb.CreateTarget("claude")
+	os.RemoveAll(claudePath)
+	os.WriteFile(claudePath, []byte("not a folder"), 0644)
+	codexPath := sb.CreateTarget("codex")
+	os.MkdirAll(filepath.Join(codexPath, "good"), 0755)
+	os.WriteFile(filepath.Join(codexPath, "good", "SKILL.md"), []byte("# good"), 0644)
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + claudePath + `
+  codex:
+    path: ` + codexPath + `
+`)
+
+	sb.RunCLIWithInput("n\n", "collect", "--all").AssertExitCode(t, 1)
+}
+
+func TestCollectProject_FailedItemCanBeRetried(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	project := sb.SetupProjectDir("claude")
+	skill := filepath.Join(project, ".claude", "skills", "notes")
+	os.MkdirAll(skill, 0755)
+	os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("# notes"), 0644)
+	os.Symlink("supporting.md", filepath.Join(skill, "reference.md"))
+
+	sb.RunCLIInDirWithInput(project, "y\n", "collect", "claude", "-p").AssertExitCode(t, 1)
+
+	os.WriteFile(filepath.Join(skill, "supporting.md"), []byte("now present"), 0644)
+	sb.RunCLIInDirWithInput(project, "y\n", "collect", "claude", "-p").AssertSuccess(t)
+	if data, _ := os.ReadFile(filepath.Join(project, ".skillshare", "skills", "notes", "reference.md")); string(data) != "now present" {
+		t.Errorf("retry left the skill incomplete: reference.md = %q", data)
+	}
+}
+
+func TestCollectProject_UnreadableTargetIsInJSON(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	project := sb.SetupProjectDir("claude")
+	target := filepath.Join(project, ".claude", "skills")
+	os.RemoveAll(target)
+	os.WriteFile(target, []byte("not a folder"), 0644)
+
+	result := sb.RunCLIInDir(project, "collect", "claude", "-p", "--json")
+
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, `"scan_errors"`)
+}

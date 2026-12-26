@@ -45,7 +45,7 @@ Every mutating CLI and Web UI operation is recorded as a JSONL entry with timest
 
 | Command | Log File |
 |---------|----------|
-| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `upgrade` | `operations.log` |
+| `install`, `uninstall`, `sync`, `push`, `pull`, `collect`, `backup`, `restore`, `update`, `enable`, `disable`, `target`, `project`, `trash`, `config`, `check`, `diff`, `init`, `new`, `upgrade`, `audit-rules` | `operations.log` |
 | `audit` | `audit.log` |
 
 Web UI actions that call these APIs are logged the same way as CLI operations.
@@ -174,7 +174,7 @@ If your repository root `.gitignore` also ignores `.skillshare/`, add matching u
 | `--stats` | Show summary statistics (total, success rate, per-command breakdown) |
 | `--json` | Output raw JSONL (one JSON object per line) |
 | `--no-tui` | Disable interactive TUI, use plain text output |
-| `-c`, `--clear` | Clear selected log file (operations by default, audit with `--audit`) |
+| `-c`, `--clear` | Clear selected log file (operations by default, audit with `--audit`). Not combined with `--cmd`, `--status` or `--since` |
 | `-p`, `--project` | Use project-level log |
 | `-g`, `--global` | Use global log |
 | `-h`, `--help` | Show help |

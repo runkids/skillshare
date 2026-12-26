@@ -31,7 +31,7 @@ export interface ChangeRow {
   detail?: string;
   /** False for rows sync leaves alone (kept local copies, conflicts) */
   counts: boolean;
-  /** Edited inside the target: sync keeps it unless Force is on */
+  /** Edited inside the target, or its source folder is empty: sync keeps it unless Force is on */
   edited?: boolean;
   /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
   diff?: string;
@@ -53,6 +53,9 @@ export interface ChangeGroup {
   diffs?: boolean;
   rows: ChangeRow[];
 }
+
+/** The server's reason (FolderLinkReason) for an agents or extras folder that left symlink mode and is still one link. */
+const FOLDER_LINK = 'still a link to the whole source folder';
 
 /** The server's reason (CopyToLinkReason) for a copy left by copy mode that a merge sync turns into a link. */
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
@@ -100,7 +103,9 @@ export function resourceGroups(
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
-      const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
+      const emptyFolder = item.skill === '(empty source folder)';
+      const warning =
+        item.skill === '(target naming)' || item.skill === '(skill selection)' || emptyFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
@@ -115,15 +120,33 @@ export function resourceGroups(
           text: 'sync.skipped.ambiguousVariant',
           counts: false,
         });
+      else if (emptyFolder)
+        rows.push({
+          ...row,
+          name: /([^\\/]+), which is empty/.exec(item.reason ?? '')?.[1] ?? item.skill,
+          icon: force ? 'remove' : 'kept',
+          text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
+          detail: item.reason,
+          counts: force,
+          edited: true,
+        });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
+      else if (item.reason === FOLDER_LINK)
+        rows.push({
+          ...row,
+          name: target?.agentPath ?? item.skill,
+          icon: 'update',
+          text: 'sync.row.folderUnlink',
+          counts: true,
+        });
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force)
+            : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({
@@ -226,7 +249,12 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
                   ? editedRow(force, i.reason === LINKED_ELSEWHERE)
                   : {
                       icon: i.action === 'update' ? 'update' : 'add',
-                      text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',
+                      text:
+                        i.reason === FOLDER_LINK
+                          ? 'sync.row.folderUnlink'
+                          : i.action === 'update'
+                            ? 'sync.row.extraUpdate'
+                            : 'sync.row.extraCreate',
                       counts: true,
                     }),
             },
@@ -599,7 +627,12 @@ export interface SyncFailure {
   error: string;
   /** A symlink points elsewhere; Force replaces it */
   conflict?: boolean;
+  /** The target kept its own edits; Force discards them */
+  local_edits?: boolean;
 }
+
+/** Whether syncing again with Force would get past this failure. */
+export const forceFixes = (f: SyncFailure) => !!(f.conflict || f.local_edits);
 
 // OS error texts (Go's syscall messages) and the explanation each gets; read-only first, as it also denies writes.
 const KNOWN_ERRORS: [string, string][] = [
@@ -691,8 +724,15 @@ export async function runSync(run: SyncRun) {
     }
   }
   const failures: SyncFailure[] = (resources?.failed ?? []).map(
-    ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
+    ({ target, part, error, conflict, local_edits }) => ({
+      target,
+      part,
+      error,
+      conflict,
+      local_edits,
+    }),
   );
+  const extraWarnings: string[] = [];
   if (run.extras) {
     const extras = await api.syncExtras({
       force: run.force,
@@ -702,6 +742,7 @@ export async function runSync(run: SyncRun) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');
         if (error) failures.push({ target: t.target, part: 'extra', extra: e.name, error });
+        for (const w of t.warnings ?? []) extraWarnings.push(`${e.name} → ${t.target}: ${w}`);
       }
     }
   }
@@ -709,11 +750,21 @@ export async function runSync(run: SyncRun) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
     else await mcpApi.configure({}, await recheck(), true);
   }
+  let hookWarnings: string[] | undefined;
   if (reviewedHooks) {
-    if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
-    else await hooksApi.configure({}, await recheckHooks(), true);
+    const revision = await recheckHooks();
+    const { plan } = run.project
+      ? await hooksApi.syncProject(run.project.path, revision)
+      : await hooksApi.configure({}, revision, true);
+    hookWarnings = plan?.warnings;
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return {
+    resources,
+    failures,
+    ...(extraWarnings.length > 0 && { extraWarnings }),
+    ...(hookWarnings && { hookWarnings }),
+    ...(listingError && { listingError }),
+  };
 }
 
 /** Each independent remedy needed for the skipped skills. */

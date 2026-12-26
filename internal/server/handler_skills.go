@@ -121,13 +121,14 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if found := duplicates.Find(discovered, s.skillEntryExact); found != nil {
+		if found := duplicates.Find(discovered, s.skillEntry); found != nil {
 			duplicates.MarkDiffer(found, discovered, walk.Follow)
 			dupes = found
 		}
 
 		// Resolve each first-level entry once with the same policy used for discovery.
 		linkTargets := make(map[string]string)
+		branches := make(map[string]string) // branch of each tracked repo, read once
 		for _, d := range discovered {
 			item := skillItem{
 				Name:       filepath.Base(d.SourcePath),
@@ -154,7 +155,15 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Branch = entry.Branch
 				item.Bundle = entry.Bundle
 			}
-			enrichSkillBranch(&item)
+			if item.Branch == "" && item.IsInRepo {
+				branch, seen := branches[item.RepoPath]
+				if !seen {
+					enrichSkillBranch(&item)
+					branch = item.Branch
+					branches[item.RepoPath] = branch
+				}
+				item.Branch = branch
+			}
 			item.RepoKey = install.CloneURLKey(item.RepoURL)
 
 			items = append(items, item)
@@ -164,6 +173,8 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 	// Agents — recursive discovery (supports --into subdirectories)
 	if (kindFilter == "" || kindFilter == "agent") && agentsSource != "" {
 		discovered, _ := resource.AgentKind{}.DiscoverAll(agentsSource)
+		type gitInfo struct{ url, version, branch string }
+		repos := map[string]gitInfo{} // each tracked repo is read once
 		for _, d := range discovered {
 			item := skillItem{
 				Name:       d.Name,
@@ -190,17 +201,16 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Version = entry.Version
 				item.Branch = entry.Branch
 			} else if d.RepoRelPath != "" {
-				repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
-				if repoURL, err := git.GetRemoteURL(repoPath); err == nil {
-					item.Source = repoURL
-					item.RepoURL = repoURL
+				repo, seen := repos[d.RepoRelPath]
+				if !seen {
+					repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
+					repo.url, _ = git.GetRemoteURL(repoPath)
+					repo.version, _ = git.GetCurrentFullHash(repoPath)
+					repo.branch, _ = git.GetCurrentBranch(repoPath)
+					repos[d.RepoRelPath] = repo
 				}
-				if version, err := git.GetCurrentFullHash(repoPath); err == nil {
-					item.Version = version
-				}
-				if branch, err := git.GetCurrentBranch(repoPath); err == nil {
-					item.Branch = branch
-				}
+				item.Source, item.RepoURL = repo.url, repo.url
+				item.Version, item.Branch = repo.version, repo.branch
 			}
 
 			items = append(items, item)
@@ -571,7 +581,7 @@ func (s *Server) handleUninstallSkill(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		res := s.uninstallSkills([]uninstall.Item{skillUninstallItem(d, followed)}, false)[0]
+		res := s.uninstallSkills([]uninstall.Item{s.skillUninstallItem(d, followed)}, false)[0]
 		if writeUninstallConflict(w, res) {
 			return
 		}

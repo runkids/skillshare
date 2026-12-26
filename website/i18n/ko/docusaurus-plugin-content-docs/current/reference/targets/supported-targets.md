@@ -8,7 +8,7 @@ skillshare가 기본적으로 지원하는 AI CLI 전체 목록입니다.
 
 ## Overview
 
-skillshare는 공유 Universal target을 포함해 **85개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
+skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
 
 ---
 
@@ -97,6 +97,7 @@ skillshare는 공유 Universal target을 포함해 **85개의 내장 target**을
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -145,7 +146,7 @@ skillshare는 공유 Universal target을 포함해 **85개의 내장 target**을
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -194,6 +195,7 @@ skillshare는 공유 Universal target을 포함해 **85개의 내장 target**을
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -261,6 +263,10 @@ Crow는 `universal` 폴더인 `~/.agents/skills`를 읽습니다. 프로젝트�
 ## CUGA
 
 CUGA는 `settings.toml`에서 `[skills] enabled = true`이고 `[skills] root`가 기본값 `cuga`일 때만 `.cuga/skills`를 읽습니다. 파일을 sync하는 것만으로는 discovery가 활성화되지 않습니다. [CUGA 설정 가이드](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)를 참고하세요.
+
+## ForgeCode
+
+ForgeCode는 파일을 `~/.forge`에 두지만, `~/forge` 폴더가 이미 있으면 그 폴더를 대신 사용합니다. skillshare도 skills와 `AGENTS.md`에 같은 규칙을 따릅니다. skillshare는 ForgeCode가 가장 먼저 확인해 자신의 폴더로 사용하는 `FORGE_CONFIG`를 따르지 않습니다. 이 값을 설정했다면 `forgecode` target에 skills 경로를 직접 지정하고, 공유 `AGENTS.md` extra를 사용한다면 그 경로도 직접 지정하세요.
 
 ## JCode
 

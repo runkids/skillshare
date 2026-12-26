@@ -21,7 +21,7 @@ func hasGitDir(dir string) bool {
 //
 // Option (a) mismatch handling: if the configured scope has no repo directly at
 // its directory but another scope's directory does, the user changed git_root
-// without relocating the repo. We print guidance and return an error so the
+// without a repo at the new scope. We print guidance and return an error so the
 // caller aborts. When no stray repo is found we return the resolved directory and
 // let the caller's existing repo check emit the standard "not a git repository"
 // guidance (this also preserves the legacy case of a skills source nested inside
@@ -33,44 +33,63 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 	if !config.ValidGitRoot(cfg.GitRoot) {
 		spinner.Fail("Invalid git_root")
 		ui.Note(fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot))
-		ui.Note(fmt.Sprintf("valid values: %s (or leave empty for skills)", strings.Join(config.ValidGitRoots, ", ")))
+		ui.Note(validGitRootsHint())
 		return "", fmt.Errorf("invalid git_root %q", cfg.GitRoot)
 	}
 
 	root := cfg.EffectiveGitRoot()
 	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
-		configured := cfg.GitRoot
-		if configured == "" {
-			configured = "skills"
-		}
 		spinner.Fail("Git root mismatch")
 		ui.Note(fmt.Sprintf("git_root operates on: %s", root))
 		ui.Note(fmt.Sprintf("but the git repo lives at: %s (%s)", dir, scope))
-		ui.Note("Fix it with one of:")
-		ui.Note(fmt.Sprintf("  - skillshare init --git-root %s   (start a fresh repo at the configured scope)", configured))
-		ui.Note(fmt.Sprintf("  - mv \"%s/.git\" \"%s/.git\"   (move the existing repo over, keeps history)", dir, root))
-		ui.Note(fmt.Sprintf("  - set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
+		ui.Note("To fix it:")
+		for _, fix := range gitRootFixes(cfg, scope) {
+			ui.Note("  - " + fix)
+		}
 		return "", fmt.Errorf("git root mismatch (see guidance above)")
 	}
 	return root, nil
 }
 
-// rootSweepResult reports what the root-scope safety sweep changed or found.
-type rootSweepResult struct {
+// validGitRootsHint lists the scopes git_root accepts.
+func validGitRootsHint() string {
+	return fmt.Sprintf("valid values: %s (or leave empty for skills)", strings.Join(config.ValidGitRoots, ", "))
+}
+
+// configuredGitRoot is the git_root scope in use, with the default spelled out.
+func configuredGitRoot(cfg *config.Config) string {
+	if cfg.GitRoot == "" {
+		return "skills"
+	}
+	return cfg.GitRoot
+}
+
+// gitRootFixes lists the ways out of a git_root that names a folder without a
+// repo while the repo lives at scope.
+func gitRootFixes(cfg *config.Config, scope string) []string {
+	var fixes []string
+	if !gitops.IsRepo(cfg.EffectiveGitRoot()) {
+		fixes = append(fixes, fmt.Sprintf("skillshare init --git-root %s   (start a fresh repo at the configured scope)", configuredGitRoot(cfg)))
+	}
+	return append(fixes, fmt.Sprintf("set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
+}
+
+// gitSweepResult reports what the safety sweep changed or found.
+type gitSweepResult struct {
 	configUntracked bool     // config.yaml was (or, on dry-run, would be) untracked
 	ignoreRepair    bool     // dry-run: .gitignore would gain a config.yaml rule
 	nested          []string // subdirs (relative) that have their own .git
 	dryRun          bool     // when true, the sweep made no changes (notice wording differs)
 }
 
-func (r rootSweepResult) hasNotice() bool {
+func (r gitSweepResult) hasNotice() bool {
 	return r.configUntracked || r.ignoreRepair || len(r.nested) > 0
 }
 
 // previewChanges adjusts a dry run's `git status --porcelain` output for the
 // .gitignore repair a real run makes first: config.yaml drops out and
 // .gitignore is listed as modified.
-func (r rootSweepResult) previewChanges(changes string) string {
+func (r gitSweepResult) previewChanges(changes string) string {
 	if !r.ignoreRepair {
 		return changes
 	}
@@ -92,11 +111,11 @@ func (r rootSweepResult) previewChanges(changes string) string {
 	return strings.Join(kept, "\n")
 }
 
-// rootScopeSafetySweep guards a root-scope repo before staging. It detects
-// nested git repos that would otherwise be committed as empty submodules and
-// keeps skillshare's own config.yaml out of version control (the push-time net
-// for repos not created via InitScopeRepo). It is a no-op (zero result) for
-// non-root scopes.
+// gitSafetySweep guards the scope's repo before staging. In every scope it
+// detects nested git repos that would otherwise be committed as empty
+// submodules. At the root scope it also keeps skillshare's own config.yaml out
+// of version control (the push-time net for repos not created via
+// InitScopeRepo).
 //
 // When dryRun is true the sweep is strictly read-only: it reports whether
 // config.yaml WOULD be untracked (via IsConfigTracked) without writing
@@ -105,13 +124,13 @@ func (r rootSweepResult) previewChanges(changes string) string {
 // behavior, never a blocked push. Nested-repo detection is always read-only.
 // Push checks unpushed config history separately before this sweep: removing
 // config.yaml from the index cannot remove it from earlier commits.
-func rootScopeSafetySweep(cfg *config.Config, dir string, dryRun bool) rootSweepResult {
-	res := rootSweepResult{dryRun: dryRun}
+func gitSafetySweep(cfg *config.Config, dir string, dryRun bool) gitSweepResult {
+	res := gitSweepResult{dryRun: dryRun}
+	if nested, err := gitops.NestedRepos(dir, cfg.EffectiveSkillsSource()); err == nil {
+		res.nested = nested
+	}
 	if cfg.GitRoot != "root" {
 		return res
-	}
-	if nested, err := gitops.NestedRepos(dir); err == nil {
-		res.nested = nested
 	}
 	if dryRun {
 		res.configUntracked = gitops.IsConfigTracked(dir)
@@ -122,9 +141,20 @@ func rootScopeSafetySweep(cfg *config.Config, dir string, dryRun bool) rootSweep
 	return res
 }
 
+// disableNestedCommand is the command that disables a nested repo under dir,
+// ready to paste when there is only one.
+func disableNestedCommand(dir string, nested []string) string {
+	sub := "<dir>"
+	if len(nested) == 1 {
+		sub = nested[0]
+	}
+	dotGit := filepath.Join(dir, sub, ".git")
+	return "mv " + shellArg(dotGit) + " " + shellArg(dotGit+".disabled")
+}
+
 // printNotices reports the sweep outcome. Callers stop any active spinner first
 // so the warning box renders cleanly.
-func (r rootSweepResult) printNotices(dir string) {
+func (r gitSweepResult) printNotices(dir string) {
 	if r.configUntracked {
 		if r.dryRun {
 			fmt.Println("  Would remove config.yaml from version control")
@@ -146,14 +176,14 @@ func (r rootSweepResult) printNotices(dir string) {
 		lines = append(lines,
 			"",
 			"Their files will NOT be tracked. Disable each nested repo, then retry:",
-			fmt.Sprintf("  mv \"%s/<dir>/.git\" \"%s/<dir>/.git.disabled\"", dir, dir),
+			"  "+disableNestedCommand(dir, r.nested),
 			"(or use one-click disable on the web UI Git Sync page)",
 		)
 		ui.WarningBox("Nested git repositories found", lines...)
 	}
 }
 
-// errNestedRepos blocks commit/push when a root-scope repo contains nested git
+// errNestedRepos blocks commit/push when the scope's repo contains nested git
 // repositories. They would upload as empty submodules (silent data loss), so
 // the operation aborts until the user disables them. printNotices renders the
 // per-directory remediation box; this carries only the short headline for the

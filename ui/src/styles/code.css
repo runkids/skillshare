@@ -48,6 +48,37 @@
     margin: 0 -16px;
     padding: 0 16px;
   }
+  /* A file as it will be: the mark keeps its own column, so wrapped lines stay aligned. */
+  .ss-diff {
+    padding: 12px 0;
+    font: 12.5px/1.75 var(--fm);
+  }
+  .ss-diff > div {
+    display: flex;
+    gap: 10px;
+    padding: 0 18px;
+  }
+  .ss-diff > div > span:first-child {
+    flex: none;
+    width: 9px;
+  }
+  .ss-diff > div > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .ss-diff > .add {
+    background: var(--ok-bg);
+  }
+  .ss-diff > .del {
+    background: var(--bad-bg);
+  }
+  .ss-diff > .add > span:first-child {
+    color: var(--ok);
+  }
+  .ss-diff > .del > span:first-child {
+    color: var(--bad);
+  }
   .ss-disc {
     display: flex;
     align-items: center;
@@ -172,5 +203,13 @@
   }
   :root[data-theme='playful'] .ss-pager > *.on {
     outline: 1.5px solid var(--line);
+  }
+
+  /* A box cut to a fixed height: a shade at its lower edge while there is more to scroll to. */
+  .ss-cut {
+    background:
+      linear-gradient(transparent, var(--surface) 70%) bottom / 100% 44px no-repeat local,
+      linear-gradient(transparent, color-mix(in srgb, var(--ink) 12%, transparent)) bottom / 100%
+        18px no-repeat scroll;
   }
 }

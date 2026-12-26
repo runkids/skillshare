@@ -38,14 +38,22 @@ type PullConflictError struct {
 	RemoteHash string         `json:"remoteHash"`
 	Files      []ConflictFile `json:"files"`
 	RepoPath   string         `json:"-"`
+	// Metadata are the install records in conflict. A pull merges them by
+	// itself once Files are chosen, but a merge done by hand has to resolve them.
+	Metadata []string `json:"-"`
 }
 
-func (e *PullConflictError) Error() string {
+// Paths lists the conflicting files.
+func (e *PullConflictError) Paths() []string {
 	paths := make([]string, 0, len(e.Files))
 	for _, file := range e.Files {
 		paths = append(paths, file.Path)
 	}
-	return fmt.Sprintf("pull stopped: this machine and the remote both changed %s; the merge was undone, resolve it with git in %s", strings.Join(paths, ", "), e.RepoPath)
+	return paths
+}
+
+func (e *PullConflictError) Error() string {
+	return fmt.Sprintf("pull stopped: this machine and the remote both changed %s; the merge was undone, resolve it with git in %s", strings.Join(append(e.Paths(), e.Metadata...), ", "), e.RepoPath)
 }
 
 // PullWithResolution retries a pull with the user's reviewed choices, preserving both histories.
@@ -91,6 +99,7 @@ func resolvePullConflicts(dir string, paths []string, resolution *PullResolution
 			Path: path, Local: conflictVersion(dir, path, 2), Remote: conflictVersion(dir, path, 3),
 		})
 	}
+	conflict.Metadata = metadata
 	if len(conflict.Files) > 0 {
 		if resolution == nil || resolution.LocalHash != conflict.LocalHash || resolution.RemoteHash != conflict.RemoteHash || len(resolution.Choices) != len(conflict.Files) {
 			return conflict

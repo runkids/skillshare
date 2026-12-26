@@ -70,7 +70,8 @@ type Target struct {
 // EnabledTargets lists the skills targets a move is checked against, in name
 // order. A symlink-mode target links the whole source, so neither its filters
 // nor its naming apply.
-func EnabledTargets(targets map[string]config.TargetConfig) []Target {
+func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) []Target {
+	targets = sync.PerSkillTargets(targets, defaultMode)
 	names := make([]string, 0, len(targets))
 	for name := range targets {
 		names = append(names, name)
@@ -79,7 +80,7 @@ func EnabledTargets(targets map[string]config.TargetConfig) []Target {
 	var out []Target
 	for _, name := range names {
 		target := targets[name]
-		if sc := target.SkillsConfig(); sc.IsEnabled() && sc.Mode != "symlink" {
+		if sc := target.SkillsConfig(); sc.IsEnabled() {
 			out = append(out, Target{Name: name, Config: sc})
 		}
 	}
@@ -130,12 +131,25 @@ type Planned struct {
 }
 
 // renames maps each path that moves to where it goes: the root, its skills and
-// whatever carries a record below it, so a literal ignore line or a lock pin
-// naming any of them follows.
+// whatever carries a record below it, so a lock pin naming any of them follows.
 func (p Planned) renames() map[string]string {
 	m := map[string]string{p.From: p.To}
 	for _, s := range p.Skills {
 		m[s.From] = s.To
+	}
+	return m
+}
+
+// ignoreRenames is renames plus the folders between the root and its skills,
+// which a literal ignore line can name too. Only ignore lines may use it: to
+// Reconcile a path in the map is a skill that left, and it drops the config
+// entry of one that is declared there but not installed yet.
+func (p Planned) ignoreRenames() map[string]string {
+	m := p.renames()
+	for _, s := range p.Skills {
+		for from := s.From; from != p.From; from = path.Dir(from) {
+			m[from] = p.To + strings.TrimPrefix(from, p.From)
+		}
 	}
 	return m
 }
@@ -220,18 +234,16 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 	if repo, ok := install.TrackedAncestor(o.SourceDir, dest+"/x", o.Follow); ok {
 		return "", &Refusal{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
 	}
-	if err := validate.IntoPath(dest); err != nil {
-		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
-	}
 	prefix := ""
 	for _, seg := range strings.Split(dest, "/") {
 		prefix = path.Join(prefix, seg)
 		abs := filepath.Join(o.SourceDir, filepath.FromSlash(prefix))
 		info, err := os.Lstat(abs)
 		linked := err == nil && utils.IsLinkMode(abs, info.Mode())
+		if err != nil {
+			break
+		}
 		switch {
-		case err != nil:
-			return dest, nil // the rest does not exist yet
 		case linked && !o.Install:
 			return "", &Refusal{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
 		case linked:
@@ -241,6 +253,9 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 		if _, err := os.Stat(filepath.Join(abs, "SKILL.md")); err == nil {
 			return "", &Refusal{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
 		}
+	}
+	if err := validate.IntoPath(dest); err != nil {
+		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
 	}
 	return dest, nil
 }
@@ -371,23 +386,33 @@ func checkSource(root string, o Options) *Refusal {
 	return refusal
 }
 
-// refuseBatchConflicts refuses names that cannot be satisfied together: two
-// resolving to one destination, or one root equal to or below another. Both
-// sides go, as neither order is clearly what was meant.
+// refuseBatchConflicts refuses names that cannot be satisfied together: names
+// resolving to one destination, or one root equal to or below another. Every
+// side goes, as no order is clearly what was meant.
 func refuseBatchConflicts(planned []Planned) {
+	// Pick the names to compare first: one refused here still conflicts with
+	// the names after it.
+	var names []*Planned
 	for i := range planned {
-		for j := i + 1; j < len(planned); j++ {
-			a, b := &planned[i], &planned[j]
-			if a.From == "" || b.From == "" || (a.Err != nil && a.Err.Code != CodeSameFolder) || (b.Err != nil && b.Err.Code != CodeSameFolder) {
-				continue
+		if p := &planned[i]; p.From != "" && (p.Err == nil || p.Err.Code == CodeSameFolder) {
+			names = append(names, p)
+		}
+	}
+	refused := make(map[*Planned]bool)
+	refuse := func(a, b *Planned, r *Refusal) {
+		for _, p := range []*Planned{a, b} {
+			if !refused[p] { // the first conflict found is the one reported
+				p.Err, refused[p] = r, true
 			}
+		}
+	}
+	for i, a := range names {
+		for _, b := range names[i+1:] {
 			switch {
 			case a.From == b.From || strings.HasPrefix(a.From, b.From+"/") || strings.HasPrefix(b.From, a.From+"/"):
-				r := &Refusal{CodeOverlappingSources, fmt.Sprintf("%s and %s overlap: the folder already carries what is below it", a.From, b.From)}
-				a.Err, b.Err = r, r
+				refuse(a, b, &Refusal{CodeOverlappingSources, fmt.Sprintf("%s and %s overlap: the folder already carries what is below it", a.From, b.From)})
 			case a.To == b.To:
-				r := &Refusal{CodeDuplicateDest, fmt.Sprintf("%s and %s would both become %s", a.From, b.From, a.To)}
-				a.Err, b.Err = r, r
+				refuse(a, b, &Refusal{CodeDuplicateDest, fmt.Sprintf("%s and %s would both become %s", a.From, b.From, a.To)})
 			}
 		}
 	}
@@ -590,7 +615,7 @@ func ignoreWarnings(p *Planned, files ignoreFiles, before *skillignore.Matcher) 
 	if !before.HasRules() {
 		return nil
 	}
-	after := files.matcher(p.renames())
+	after := files.matcher(p.ignoreRenames())
 	var warnings []string
 	for _, s := range p.Skills {
 		if was, now := before.Match(s.From, true), after.Match(s.To, true); was != now {
@@ -639,6 +664,7 @@ func Run(planned []Planned, o Options) Outcome {
 			p.Err = &Refusal{CodeMoveFailed, fmt.Sprintf("cannot move %s: %v", p.From, err)}
 			continue
 		}
+		root.RemoveEmptyParents(filepath.FromSlash(p.From))
 		moved = append(moved, p)
 	}
 	if len(moved) > 0 {
@@ -658,8 +684,10 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	}
 
 	pins := map[string]string{} // every old path that follows its root
+	rules := map[string]string{}
 	for _, p := range moved {
 		maps.Copy(pins, p.renames())
+		maps.Copy(rules, p.ignoreRenames())
 		if o.Store != nil {
 			// A record below an installed skill may have no skill of its own.
 			for _, key := range o.Store.KeysUnder(p.From) {
@@ -685,10 +713,19 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	if o.ProjectRoot != "" {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
-	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
+	maps.Copy(rules, pins)
+	ignoreFile := filepath.Join(o.SourceDir, ".skillignore")
+	data, err := os.ReadFile(ignoreFile)
 	if err == nil {
-		if out, changed := skillignore.RenamePatterns(string(data), pins); changed {
-			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
+		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
+			if utils.IsSymlinkOrJunction(ignoreFile) {
+				// Through the user's link, as disable and enable write it. Left
+				// at the old path, the rule would enable a disabled skill.
+				err = os.WriteFile(ignoreFile, []byte(out), 0o644)
+			} else {
+				err = root.WriteFileAtomic(".skillignore", []byte(out), 0o644)
+			}
+			note("update .skillignore", err)
 		}
 	} else if !os.IsNotExist(err) {
 		note("read .skillignore", err)

@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
 )
 
 func TestHandleAudit_HeaderCoverage(t *testing.T) {
@@ -390,5 +391,22 @@ func TestHandleAuditSkill_AgentInIgnoredFolder(t *testing.T) {
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/audit/demo__reviewer.md?kind=agent", nil))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200 for an agent the dashboard lists as disabled, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+// A target linked to the whole source still reads these folders, so audit scans them.
+func TestDiscoverAuditSkills_IncludesStagingFolders(t *testing.T) {
+	src := t.TempDir()
+	for _, dir := range []string{"notes", "group/.skillshare-guide.old.dnrfdebdvb94"} {
+		os.MkdirAll(filepath.Join(src, dir), 0755)
+		os.WriteFile(filepath.Join(src, dir, "SKILL.md"), []byte("---\nname: x\n---\n"), 0644)
+	}
+
+	skills, err := discoverAuditSkills(src, sourcewalk.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 2 {
+		t.Errorf("skills = %+v, want notes and the leftover", skills)
 	}
 }

@@ -83,7 +83,7 @@ backup:
   max_size_mb: 1000  # 기본값 500
 ```
 
-가장 최신 스냅샷은 그 자체만으로 크기 제한을 초과하더라도 항상 유지됩니다 — 복원 지점 없이 남겨지는 일은 없습니다.
+가장 최신 스냅샷은 30일이 지났거나 그 자체만으로 크기 제한을 초과하더라도 항상 유지됩니다 — 복원 지점 없이 남겨지는 일은 없습니다. 한 번의 `sync`에서 만든 target 백업은 모두 같은 스냅샷에 들어가므로, 파일을 교체하기 전에 이 제한 때문에 일부만 삭제되는 일은 없습니다.
 
 이 정책은 모든 `sync` 이후 자동으로 실행되므로, `--cleanup`은 필요할 때 수동으로 정리하는 용도로만 사용하면 됩니다.
 
@@ -101,7 +101,7 @@ timestamp는 `--list`에 표시되는 폴더 이름입니다. 스냅샷 전체�
 
 ### 파일 이력 {#file-history}
 
-skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다.
+skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 대시보드 편집기에서 저장하는 `config.yaml`, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -134,7 +134,9 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 | `history` | `edit` | 대시보드나 MCP로 편집을 저장하기 전 |
 | `history` | `collect` | target의 변경 사항을 공유 파일로 수집하기 전 |
 | `history` | `attach` | 처음 연결할 때 공유 파일이 이를 교체하기 전 |
+| `history` | `delete` | 노트 또는 완료한 인계를 삭제하기 전 |
 | `history` | `restore` | 이전 버전을 복원하기 전 |
+| `history` | `pull` | `init`이 연결한 저장소의 파일로 교체하기 전 |
 | `history` | `migrate` | 0.23.0에서 폐지된 MCP 설정을 뺀 config를 sync가 저장하기 전. [0.22에서 Pi 업그레이드하기](/docs/reference/commands/mcp#pi-migration) 참고 |
 | `drift` | `overwrite` | 파일을 직접 편집한 뒤 **공유 파일로 덮어쓰기**를 선택했을 때 |
 | `drift` | `mode` | 위치의 mode를 바꾸기 전 |
@@ -144,7 +146,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 
 `restore`는 먼저 현재 내용을 reason이 `restore`인 새 버전으로 저장한 뒤, 선택한 버전을 씁니다. 경로가 symlink이면 `--unlink`를 추가하지 않는 한 거부하며, `--unlink`는 링크를 일반 파일로 교체합니다.
 
-`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일만 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
+`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일과 해당 프로젝트의 인계 백업을 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
 
 ## 대시보드 {#dashboard}
 
@@ -156,7 +158,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 
 ![설정 › 백업 › 파일: 복원 전에 이전 CLAUDE.md 버전 미리 보기](/img/backup-files-preview.png)
 
-project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshare/backups/`의 agent 스냅샷, 프로젝트 안의 파일, 프로젝트 MCP 설정의 백업입니다. 삭제된 skill과 agent는 여기에 없으며, **Skills**와 **Agents**의 **휴지통** 탭으로 이동합니다.
+project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshare/backups/`의 agent 스냅샷, 프로젝트 안의 파일, 해당 프로젝트의 인계, 프로젝트 MCP 설정의 백업입니다. 삭제된 skill과 agent는 여기에 없으며, **Skills**와 **Agents**의 **휴지통** 탭으로 이동합니다.
 
 ## 옵션
 
@@ -199,6 +201,7 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 
 - target 안의 일반 파일과 디렉터리는 백업됩니다
 - merge-mode target의 skill별 symlink는 백업에서 **제외**됩니다 — source를 가리키는 symlink는 이미 안전한 단일 source of truth이기 때문입니다. `skillshare sync`가 이를 다시 생성합니다
+- 그 밖의 링크(작업 폴더의 skill로 직접 만든 링크, 로컬 skill 안의 링크)는 **링크 그대로** 보관됩니다. 링크가 가리키는 파일은 복사하지 않으며, `restore`가 링크를 다시 만듭니다
 
 이는 다음을 의미합니다.
 - merge mode: 로컬(symlink되지 않은) skill만 백업됩니다. 동기화된 skill은 source에 존재합니다
@@ -206,7 +209,7 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 - symlink mode: 아무것도 백업되지 않습니다(전체 디렉터리가 하나의 symlink이므로)
 - target 폴더가 다른 도구의 링크(dotfiles manager)이면 그 링크가 가리키는 디렉터리에서 백업합니다. `restore`는 그 디렉터리의 내용을 교체하고 링크는 그대로 유지합니다
 
-target에 symlink만 존재하는 경우 백업이 생성되지 않으며, `backup`은 할 일이 없다고 보고합니다 — 비어 있는 복원 지점은 쓸모가 없기 때문입니다.
+target에 symlink, skillshare 자체의 `.skillshare-manifest.json`, `.DS_Store` 같은 OS 파일만 존재하는 경우 백업이 생성되지 않으며, `backup`은 할 일이 없다고 보고합니다 — 비어 있는 복원 지점은 쓸모가 없기 때문입니다.
 
 ## 백업과 디스크 공간 {#backups--disk-space}
 
@@ -216,7 +219,7 @@ target에 symlink만 존재하는 경우 백업이 생성되지 않으며, `back
 |-----------|-------|------------------|
 | `.gitignore` in your source | Git 전용 | Git이 추적하는 항목. 무시된 파일도 디스크에는 그대로 존재함 |
 | `ignore:` in `config.yaml` | `sync` | `sync`가 target에 복사하는 파일(주로 copy mode). [sync](/docs/reference/commands/sync) 참고 |
-| Backup | Snapshot | 로컬 target 콘텐츠만 해당 — symlink 및 그에 따른 source artifact는 제외됨 |
+| Backup | Snapshot | 로컬 target 콘텐츠만 해당 — symlink를 따라가지 않으므로 source artifact는 제외됨 |
 
 symlink된 skill은 따라가지 않으므로, source skill 안에 있는 무거운 아티팩트(모델 가중치, `.venv`, 브라우저 프로필, 미디어)는 `.gitignore`나 `ignore:`에 언급되었는지 여부와 관계없이 스냅샷에 **절대** 복사되지 않습니다.
 

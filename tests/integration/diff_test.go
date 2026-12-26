@@ -46,6 +46,16 @@ targets:
 
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "claude")
+	result.AssertOutputContains(t, "local-skill")
+	result.AssertOutputContains(t, "skillshare collect")
+
+	if err := os.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), []byte("local-*\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	result = sb.RunCLI("diff")
+	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "local-skill")
+	result.AssertOutputNotContains(t, "skillshare collect")
 }
 
 func TestDiff_TargetWithoutSkills_DoesNotSuggestTargetAdd(t *testing.T) {
@@ -577,4 +587,77 @@ targets:
 	result := sb.RunCLI("diff", "all", "--no-tui")
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "New", "skill-a")
+}
+
+// Regression for #1898: right after a switch to symlink mode diff said "in sync",
+// although the next sync moves the user's files into the source.
+func TestDiff_SwitchToSymlinkIsPending(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteFile(filepath.Join(target, "mine", "SKILL.md"), "# Mine")
+	sb.WriteConfig(singleTargetConfig(sb.SourcePath, target, "symlink"))
+
+	text := sb.RunCLI("diff", "--no-tui")
+	text.AssertSuccess(t)
+	text.AssertOutputNotContains(t, "in sync")
+	text.AssertRowContains(t, "Replace folder with link", "(entire directory)")
+	text.AssertAnyOutputContains(t, "apply the changes")
+	sb.RunCLI("diff", "--json").AssertAnyOutputContains(t, `"synced": false`)
+
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("diff", "--json").AssertAnyOutputContains(t, `"synced": true`)
+}
+
+// sync refuses the switch when it would lose a file, so diff must not say that a
+// plain sync applies it.
+func TestDiff_SwitchToSymlinkThatSyncRefuses(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.CreateSkill("shared", map[string]string{"SKILL.md": "# Source"})
+	sb.WriteConfig(singleTargetConfig(sb.SourcePath, target, "symlink"))
+
+	sb.WriteFile(filepath.Join(target, "shared", "SKILL.md"), "# Edited")
+	edited := sb.RunCLI("diff", "--no-tui")
+	edited.AssertRowContains(t, "Local override", "(entire directory)")
+	edited.AssertAnyOutputContains(t, "skillshare sync --force")
+	edited.AssertOutputNotContains(t, "apply the changes")
+
+	// --force does not help with a link the source has nothing for.
+	sb.WriteFile(filepath.Join(target, "shared", "SKILL.md"), "# Source")
+	if err := os.Symlink(t.TempDir(), filepath.Join(target, "outside")); err != nil {
+		t.Skipf("cannot create a link: %v", err)
+	}
+	linked := sb.RunCLI("diff", "--no-tui")
+	linked.AssertAnyOutputContains(t, "links to other folders cannot move into the source: outside")
+	linked.AssertOutputNotContains(t, "sync --force")
+	linked.AssertOutputNotContains(t, "in sync")
+}
+
+// sync also stops when linking the folder would delete what the source points to,
+// or when there is no source to link to.
+func TestDiff_SwitchToSymlinkWithoutAUsableSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteFile(filepath.Join(target, "mine", "SKILL.md"), "# Mine")
+	sb.WriteConfig(singleTargetConfig(sb.SourcePath, target, "symlink"))
+	refused := func(want string) {
+		t.Helper()
+		sb.RunCLI("sync").AssertFailure(t)
+		text := sb.RunCLI("diff", "--no-tui")
+		text.AssertAnyOutputContains(t, want)
+		text.AssertOutputNotContains(t, "apply the changes")
+	}
+
+	link := filepath.Join(sb.SourcePath, "mine")
+	if err := os.Symlink(filepath.Join(target, "mine"), link); err != nil {
+		t.Skipf("cannot create a link: %v", err)
+	}
+	refused("source entry mine links into the target folder")
+	if err := os.RemoveAll(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	refused("cannot read the source folder")
 }

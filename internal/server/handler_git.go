@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/git"
+	"skillshare/internal/install"
 )
 
 type gitStatusResponse struct {
@@ -32,9 +33,9 @@ type gitStatusResponse struct {
 	Ahead int `json:"ahead"`
 	// Behind counts upstream commits HEAD lacks as of the last fetch, i.e. what a pull brings in.
 	Behind int `json:"behind"`
-	// Root-scope hazards (populated only when scope == "root"): NestedRepos are
-	// subdirectories with their own .git that commit as empty submodules;
-	// ConfigTracked means config.yaml leaked into version control.
+	// NestedRepos are subdirectories with their own .git that commit as empty
+	// submodules. ConfigTracked means config.yaml leaked into version control;
+	// it is set only when scope == "root".
 	NestedRepos   []string `json:"nestedRepos"`
 	ConfigTracked bool     `json:"configTracked"`
 }
@@ -50,6 +51,7 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	scope := s.cfg.GitRoot
 	mScope, mDir, mismatch := s.cfg.GitRootMismatch()
+	skills := s.cfg.EffectiveSkillsSource()
 	s.mu.RUnlock()
 	if scope == "" {
 		scope = "skills"
@@ -84,12 +86,10 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Branch = branch
 	}
 
-	if dirty, err := git.IsDirty(src); err == nil {
-		resp.IsDirty = dirty
-	}
-
-	if files, err := git.GetDirtyFiles(src); err == nil && len(files) > 0 {
-		resp.Files = files
+	// What a commit would include, so that disabling a repo by hand counts too.
+	if status, err := git.PreviewStatus(src, git.SourcePathspec(src, skills)...); err == nil && status != "" {
+		resp.IsDirty = true
+		resp.Files = strings.Split(status, "\n")
 	}
 
 	if url, err := git.GetRemoteURL(src); err == nil {
@@ -113,11 +113,10 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Behind = git.BehindCount(src)
 	}
 
-	// Root-scope hazards: nested submodule traps and a leaked config.yaml.
+	if nested, err := git.NestedRepos(src, skills); err == nil {
+		resp.NestedRepos = nested
+	}
 	if scope == "root" {
-		if nested, err := git.NestedRepos(src); err == nil {
-			resp.NestedRepos = nested
-		}
 		resp.ConfigTracked = git.IsConfigTracked(src)
 	}
 
@@ -211,6 +210,7 @@ func (s *Server) handleGitBranches(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
 	src, ok := s.gitSource(w)
+	skills := s.cfg.EffectiveSkillsSource()
 	s.mu.RUnlock()
 	if !ok {
 		return
@@ -247,12 +247,13 @@ func (s *Server) handleGitBranches(w http.ResponseWriter, r *http.Request) {
 		resp.Remote = remote
 	}
 
-	if dirty, err := git.IsDirty(src); err == nil {
+	pathspec := git.SourcePathspec(src, skills)
+	if dirty, err := git.IsDirty(src, pathspec...); err == nil {
 		resp.IsDirty = dirty
 	}
 
 	if resp.IsDirty {
-		if files, err := git.GetDirtyFiles(src); err == nil && len(files) > 0 {
+		if files, err := git.GetDirtyFiles(src, pathspec...); err == nil && len(files) > 0 {
 			resp.DirtyFiles = files
 		}
 	}
@@ -299,13 +300,14 @@ func (s *Server) handleGitCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Dirty check
-	dirty, err := git.IsDirty(src)
+	pathspec := s.sourcePathspec(src)
+	dirty, err := git.IsDirty(src, pathspec...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to check git status: "+err.Error())
 		return
 	}
 	if dirty {
-		files, _ := git.GetDirtyFiles(src)
+		files, _ := git.GetDirtyFiles(src, pathspec...)
 		resp := map[string]any{
 			"error":      "working tree has uncommitted changes — commit or stash before switching branches",
 			"isDirty":    true,
@@ -360,6 +362,10 @@ type pushResponse struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
 	DryRun  bool   `json:"dryRun"`
+	// Warnings are also in Message, for clients that show only that.
+	Warnings []string `json:"warnings,omitempty"`
+	// NotBackedUp are the sources outside the repo. The dashboard words them, so they are not in Message.
+	NotBackedUp []config.UnbackedSource `json:"notBackedUp,omitempty"`
 }
 
 // handleGitCommit stages and commits changes without pushing.
@@ -386,11 +392,15 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.rootScopeGuard(w, src, body.DryRun) {
+	if _, blocked := s.gitScopeGuard(w, src, body.DryRun); blocked {
 		return
 	}
 
-	status, err := git.GetStatus(src)
+	getStatus := git.GetStatus
+	if body.DryRun {
+		getStatus = git.PreviewStatus
+	}
+	status, err := getStatus(src, s.sourcePathspec(src)...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return
@@ -437,7 +447,7 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		"scope":   "ui",
 	}, "")
 
-	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("committed successfully", warnings)})
+	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("committed successfully", warnings), Warnings: warnings})
 }
 
 // handlePush commits pending changes, then pushes every commit the remote
@@ -472,11 +482,16 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.rootScopeGuard(w, src, body.DryRun) {
+	unbacked, blocked := s.gitScopeGuard(w, src, body.DryRun)
+	if blocked {
 		return
 	}
 
-	status, err := git.GetStatus(src)
+	getStatus := git.GetStatus
+	if body.DryRun {
+		getStatus = git.PreviewStatus
+	}
+	status, err := getStatus(src, s.sourcePathspec(src)...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return
@@ -488,7 +503,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 			"dry_run": body.DryRun,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun})
+		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun, NotBackedUp: unbacked})
 		return
 	}
 
@@ -506,7 +521,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		if status == "" {
 			msg = fmt.Sprintf("dry run: would push %d commit(s)", ahead)
 		}
-		writeJSON(w, pushResponse{Success: true, Message: stagingMessage(msg, warnings), DryRun: true})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage(msg, warnings), DryRun: true, NotBackedUp: unbacked})
 		return
 	}
 
@@ -548,7 +563,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.writeOpsLog("push", "ok", start, args, "")
-	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings)})
+	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings), Warnings: warnings, NotBackedUp: unbacked})
 }
 
 // rootConfigHistoryGuard checks before staging and again before uploading, so
@@ -583,35 +598,51 @@ func (s *Server) gitSource(w http.ResponseWriter) (string, bool) {
 	return s.cfg.EffectiveGitRoot(), true
 }
 
-// rootScopeGuard enforces root-scope safety before staging (server-side parity
-// with the CLI push sweep). It blocks the request with a 400 when nested git
-// repos would upload as empty submodules, and keeps config.yaml untracked. The
-// config mutation runs only on a real request — on dry-run the guard is
-// strictly read-only so a preview never writes .gitignore or rewrites the
-// index. No-op off the root scope. Returns blocked=true once it has written an
-// error response.
-func (s *Server) rootScopeGuard(w http.ResponseWriter, src string, dryRun bool) (blocked bool) {
-	if s.cfg.GitRoot != "root" {
-		return false
-	}
-	if nested, err := git.NestedRepos(src); err == nil && len(nested) > 0 {
+// sourcePathspec keeps leftover staging folders out of the source repo's status.
+// Callers must hold at least s.mu.RLock.
+func (s *Server) sourcePathspec(src string) []string {
+	return git.SourcePathspec(src, s.cfg.EffectiveSkillsSource())
+}
+
+// gitScopeGuard checks the scope's repo before staging (server-side parity with
+// the CLI push sweep). It blocks the request with a 400 when nested git repos
+// would upload as empty submodules or when the commit would delete the files of
+// a source that moved out of the repo and, at the root scope, keeps config.yaml
+// untracked. The config mutation runs only on a real request — on dry-run the
+// guard is strictly read-only so a preview never writes .gitignore or rewrites
+// the index. Returns the sources the repo does not back up, and
+// blocked=true once it has written an error response.
+func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (unbacked []config.UnbackedSource, blocked bool) {
+	if nested, err := git.NestedRepos(src, s.cfg.EffectiveSkillsSource()); err == nil && len(nested) > 0 {
 		writeError(w, http.StatusBadRequest,
 			"nested git repositories must be disabled before committing (they upload as empty submodules): "+strings.Join(nested, ", "))
-		return true
+		return nil, true
 	}
-	if !dryRun {
+	folders, unbacked := s.cfg.GitRootSources()
+	if err := git.CheckMovedSources(src, folders); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return nil, true
+	}
+	if dryRun {
+		return unbacked, false
+	}
+	if err := git.SettleDisabledRepos(src); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to prepare disabled repositories: "+err.Error())
+		return nil, true
+	}
+	if s.cfg.GitRoot == "root" {
 		_, _ = git.EnsureConfigUntracked(src)
 	}
-	return false
+	return unbacked, false
 }
 
 type absorbNestedRequest struct {
 	Subdirs []string `json:"subdirs"`
 }
 
-// handleAbsorbNested disables nested git repos under the root scope by renaming
+// handleAbsorbNested disables nested git repos under the git scope by renaming
 // each <sub>/.git to <sub>/.git.disabled, so the directory's files get tracked
-// normally instead of as an empty submodule. Global mode + root scope only; each
+// normally instead of as an empty submodule. Global mode only; each
 // subdir must match a currently-detected nested repo (this also blocks path
 // traversal).
 func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
@@ -637,14 +668,13 @@ func (s *Server) handleAbsorbNested(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.cfg.GitRoot != "root" {
-		writeError(w, http.StatusBadRequest, "nested repos can only be disabled at the root scope")
+	src, ok := s.gitSource(w)
+	if !ok {
 		return
 	}
-	src := s.cfg.EffectiveGitRoot()
 
 	allowed := make(map[string]bool)
-	if nested, err := git.NestedRepos(src); err == nil {
+	if nested, err := git.NestedRepos(src, s.cfg.EffectiveSkillsSource()); err == nil {
 		for _, n := range nested {
 			allowed[n] = true
 		}
@@ -714,8 +744,18 @@ func (s *Server) handlePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The CLI or a second dashboard may be pulling into the same checkout.
+	if !body.DryRun {
+		unlock, err := install.LockCheckout(src)
+		if err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		defer unlock()
+	}
+
 	// Check dirty
-	dirty, err := git.IsDirty(src)
+	dirty, err := git.IsDirty(src, s.sourcePathspec(src)...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to check git status: "+err.Error())
 		return

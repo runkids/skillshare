@@ -161,7 +161,7 @@ Skills and MCP servers are chosen separately. For each, give at most one of:
 
 At least one of the two kinds must be selected, and an included name that the plugin does not have is an error. Running `unpack` again with a different selection adds the new items and removes the ones no longer selected.
 
-`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have.
+`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have. A `DIR` that is, or sits inside, a skill or a tracked repo is refused, also with `--force` and `--dry-run`.
 
 ### Ownership and local edits {#unpack-ownership}
 
@@ -185,9 +185,9 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Command | On an unpacked plugin |
 |---|---|
 | `plugin list`, `plugin inspect NAME` | Listed under **Unpacked plugins (bundles)** with the skills and servers it added; `--json` has a `bundles` key. A plugin also installed natively under `plugins:` is flagged, since Agents may load duplicates |
-| `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing |
-| `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones |
-| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours); `--force` removes it too. `--dry-run` previews |
+| `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing. `NAME --target` checks the native plugin if one shares the name |
+| `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones; `NAME --target` updates the native plugin if one shares the name |
+| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours; a skill from a git or archive source can still be updated from there); `--force` removes it too. `--dry-run` previews |
 | `sync`, `sync plugins` | `sync plugins` handles native plugins only. Run `skillshare sync` (or `sync --all`) to deliver unpacked skills and servers |
 
 `skillshare update` and `skillshare check` leave unpacked skills alone; naming the plugin there fails with a hint to use `plugin update` or `plugin check`. The dashboard manages them on the [Plugins page](./ui.md).

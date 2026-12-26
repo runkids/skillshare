@@ -2,6 +2,7 @@ import { FileCog } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import { useToast } from './Toast';
+import { copyText } from '../lib/copyText';
 import Tooltip from './Tooltip';
 
 /**
@@ -44,8 +45,10 @@ export default function SourcePathButton({
           className="ss-btn ghost"
           aria-label={t('mcp.copySource')}
           onClick={() => {
-            void navigator.clipboard?.writeText(path);
-            toast(t('mcp.copied'), 'success');
+            void copyText(path).then(
+              () => toast(t('mcp.copied'), 'success'),
+              () => toast(t('memory.copyFailed'), 'error'),
+            );
           }}
         >
           {label}

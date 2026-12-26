@@ -167,6 +167,8 @@ rm -rf ~/.claude/skills/my-skill  # ❌ Deletes from SOURCE
 skillshare target remove claude   # ✅ Safe way to unlink
 ```
 
+Source 和 target 必须是不同的文件夹。如果 target 就是 source 文件夹本身，`sync` 在每种模式下都会拒绝；在 symlink 模式下，target 包含 source、位于 source 里面，或放着 source 链接到的文件时，也会拒绝。请参阅[常见错误](../troubleshooting/common-errors.md)。
+
 ---
 
 ## 更改模式
@@ -187,7 +189,13 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链接，不需要 `--force`。其他项目会保留，直到运行 `sync --force`：自建的文件夹（manifest 没有记录），以及 copy 模式创建后被编辑过的副本。为 `prefixed` naming 而被 copy 模式改写 `name:` 的副本，也视为已编辑。如果在同一次 sync 中同时更改 `target_naming`，副本会获得新的条目名称，因此无论是否被编辑过，都会作为孤儿条目被移除；普通 `sync` 的备份中会保留它。
+copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链接，不需要 `--force`。其他项目会保留，直到运行 `sync --force`：自建的文件夹（manifest 没有记录），以及 copy 模式创建后被编辑过，或被放入 `.git` 文件夹的副本。为 `prefixed` naming 而被 copy 模式改写 `name:` 的副本，也视为已编辑。如果在同一次 sync 中同时更改 `target_naming`，副本会获得新的条目名称，因此无论是否被编辑过，都会作为孤儿条目被移除；普通 `sync` 的备份中会保留它。
+
+切换到 symlink 模式时，整个 target 文件夹会被替换为链接。skillshare 创建的链接和未被编辑的副本会被移除，你自己的文件会移入 source。如果 target 中的文件与 source 的版本不同，或者有已被移动或卸载的 skill 的已编辑副本，或者有链接指向 source 之外的文件夹，sync 会在做任何更改之前停止，并列出它们的名称。请把你的修改复制到 source 后再次 sync，或运行 `sync --force` 保留 source 的版本。source 中没有对应条目的链接需要手动删除。copy 模式为 `prefixed` naming 改写的 `name:` 不算编辑，除非 source 的 skill 在创建该副本后有变更。副本中的 `.git` 文件夹是你自己的文件：它会移入 source；如果 source 的相同位置已有 `.git`，sync 会停止。
+
+agents 文件夹更简单：其中的文件不会移入 source。如果文件夹是空的，或者只有指向 source 的链接，以及仍在 source 中的 agent 未被编辑的副本，下一次 sync 会把它替换为链接。含有其他内容的文件夹会保持原样，直到你运行 `sync agents --force`，它会删除其中的内容。
+
+从 symlink 模式切换到其他模式时，下一次 sync 会把指向整个 source 文件夹的链接替换为真正的文件夹。skills、agents 和 extras 都一样，不需要 `--force`。之后文件夹里只有符合过滤条件的项目，source 保持不变。指向 source 以外位置的链接会保留。
 
 ### 按 target 覆盖（推荐）
 
@@ -281,7 +289,7 @@ targets:
       target_naming: prefixed
 ```
 
-**迁移**：在 `flat`、`standard` 和 `prefixed` 之间切换，会就地重命名现有受管理的条目。在 copy 模式下，manifest 会记录每个副本是由哪种命名方式生成的，因此即使 source 没有变化，被重命名的副本也会重新复制，使其 `name:` 与新的命名方式一致。如果某个本地 skill 已经占用了新名称，旧的受管理条目会被保留。从 `prefixed` 切换出去时，`name:` 与文件夹名称不同的 skill 会以新名称重新复制，旧副本会被删除。
+**迁移**：在 `flat`、`standard` 和 `prefixed` 之间切换，会就地重命名现有受管理的条目。在 copy 模式下，manifest 会记录每个副本是由哪种命名方式生成的，因此即使 source 没有变化，被重命名的副本也会重新复制，使其 `name:` 与新的命名方式一致。如果某个本地 skill 已经占用了新名称，旧的受管理条目会被保留。从 `prefixed` 切换到 `flat` 时，`name:` 与文件夹名称不同的 skill 也会被重命名；切换到 `standard` 时，这类 skill 会被跳过，其副本会被删除。
 
 **Symlink 模式**：`flat` 和 `standard` 会被忽略 — 整个目录会按原样被链接。`prefixed` 则如上所述会校验失败。
 
@@ -305,9 +313,10 @@ targets:
 
 在 merge 和 copy 两种模式下，`sync` 都会自动清理孤儿：
 
-- **指向已删除 source skill 的 symlink** 总是会被移除
+- **指向已删除 source skill 的 symlink** 会被移除，除非其 [source 文件夹是空的](/docs/reference/targets/configuration#empty-source-folders)
 - **真实目录** 如果出现在 `.skillshare-manifest.json` 中（此前由 skillshare 管理），会被移除
 - **不在 manifest 中的未知目录** 会被保留，并给出警告（假定为用户自行创建）。名称只是看起来像 skillshare 条目的文件夹（`_repo`、`group__skill`）也在此列；`sync --force` 会移除它们
+- **指向 source 之外的有效链接** 会被保留，包括你用自己的链接替换 skillshare 条目的情况。`sync --force` 会移除这类链接：merge 模式一律移除，copy 模式只在 manifest 仍记录该名称时移除
 - **指向 source 之外的失效链接** 只有在 manifest 有记录时才会被移除（例如 source 搬移之后）；其他工具或你自己建立的失效链接会被保留，并给出警告
 
 这意味着在 `uninstall` + `sync` 之后，即使是非 symlink 的残留（例如之前 `copy` 模式留下的目录）也会被安全清理。

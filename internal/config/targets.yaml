@@ -348,12 +348,12 @@ targets:
       project: "AGENTS.md"
   - name: forgecode
     skills:
-      global: "~/forge/skills"
+      global: "~/.forge/skills"
       project: ".forge/skills"
     also_scans:
       - {global: "~/.agents/skills"}
     instructions:
-      global: "~/forge/AGENTS.md"
+      global: "~/.forge/AGENTS.md"
       project: "AGENTS.md"
     aliases: [forge-code]
   - name: fx
@@ -769,6 +769,10 @@ targets:
     skills:
       global: "~/.agents/skills"
       project: ".agents/skills"
+  - name: workbuddy
+    skills:
+      global: "~/.workbuddy/skills"
+      project: ".workbuddy/skills"
   - name: xcode-claude
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills"

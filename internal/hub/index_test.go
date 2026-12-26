@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -457,5 +458,63 @@ func TestBuildIndex_RelativeLocalSourceFallsBackToRelPath(t *testing.T) {
 	}
 	if got := byName["remote-guide"].Source; got != "github.com/org/repo/remote-guide" {
 		t.Errorf("remote-guide source = %q, want %q", got, "github.com/org/repo/remote-guide")
+	}
+}
+
+// A skill the user wrote must not be published with the source of an installed
+// skill of the same name (#1486): installing it from the hub would fetch the
+// other one.
+func TestPublishedSource_IsNotBorrowedFromANamesake(t *testing.T) {
+	source := t.TempDir()
+	const content = "---\nname: pdf\ndescription: d\n---\n"
+	for _, name := range []string{"pdf", "mine/pdf", "_team/pdf", "grp/doc", "other/doc"} {
+		createSkill(t, source, name, content)
+	}
+	if err := os.MkdirAll(filepath.Join(source, "_team", ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	// "doc" is a record from before records were keyed by path.
+	records := `{"version":1,"entries":{
+		"pdf":{"source":"acme/vendor/pdf"},
+		"doc":{"source":"acme/vendor/doc","group":"grp"},
+		"_team":{"source":"acme/team","tracked":true}}}`
+	if err := os.WriteFile(filepath.Join(source, ".metadata.json"), []byte(records), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	idx, err := BuildIndex(source, true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := map[string]string{}
+	for _, skill := range idx.Skills {
+		rel := skill.RelPath
+		if rel == "" { // left out when it equals the source
+			rel = skill.Source
+		}
+		index[rel] = skill.Source
+	}
+	wantIndex := map[string]string{
+		"pdf": "acme/vendor/pdf", "grp/doc": "acme/vendor/doc",
+		"mine/pdf": "mine/pdf", "other/doc": "other/doc", "_team/pdf": "_team/pdf",
+	}
+	if !maps.Equal(index, wantIndex) {
+		t.Errorf("index sources = %v, want %v", index, wantIndex)
+	}
+
+	entries, err := DraftCandidates(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := map[string]string{}
+	for _, entry := range entries {
+		draft[filepath.ToSlash(entry.ID)] = field(entry.Data, "source")
+	}
+	wantDraft := map[string]string{
+		"pdf": "acme/vendor/pdf", "grp/doc": "acme/vendor/doc", "_team/pdf": "acme/team",
+		"mine/pdf": filepath.Join(source, "mine", "pdf"), "other/doc": filepath.Join(source, "other", "doc"),
+	}
+	if !maps.Equal(draft, wantDraft) {
+		t.Errorf("draft sources = %v, want %v", draft, wantDraft)
 	}
 }

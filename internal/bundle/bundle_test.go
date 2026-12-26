@@ -1076,3 +1076,30 @@ func TestSaveBundlesKeepsBlankLinesBetweenSections(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant prefix:\n%s", data, want)
 	}
 }
+
+func TestUnpack_IntoSkill(t *testing.T) {
+	repo := makeAWSCoreFixture(t, "2.0.0")
+	for _, into := range []string{"tools", "tools/sub", "tools/my.plugin", "my.plugin"} {
+		t.Run(into, func(t *testing.T) {
+			svc, _ := newTestService(t)
+			writeFile(t, filepath.Join(svc.SkillsSource, "tools", "SKILL.md"), "Original.")
+			req := UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}, Into: into}
+			if !strings.HasPrefix(into, "tools") {
+				if _, err := svc.Unpack(context.Background(), req); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			for _, mode := range []string{"normal", "force", "preview"} {
+				req.Force, req.DryRun = mode == "force", mode == "preview"
+				if _, err := svc.Unpack(context.Background(), req); err == nil || !strings.Contains(err.Error(), "inside the skill tools") {
+					t.Fatalf("%s: got %v, want skill refusal", mode, err)
+				}
+				entries, err := os.ReadDir(filepath.Join(svc.SkillsSource, "tools"))
+				if err != nil || len(entries) != 1 || entries[0].Name() != "SKILL.md" {
+					t.Fatalf("%s: unexpected contents %v, %v", mode, entries, err)
+				}
+			}
+		})
+	}
+}
