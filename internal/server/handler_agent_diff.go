@@ -89,7 +89,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			if resource.ConventionalExcludes[e.Name()] {
 				continue
 			}
-			existing[e.Name()] = e.Type()
+			existing[sync.AgentNameOf(targetDir, e.Name(), agents)] = e.Type()
 		}
 	}
 

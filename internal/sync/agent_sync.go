@@ -340,6 +340,7 @@ func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, p
 	copies := loadCopyTracker(targetDir)
 	n := 0
 	for _, a := range agents {
+		copies.followCaseRename(a.FlatName)
 		if canCreateFileLink() {
 			if _, tracked := copies.m.Managed[a.FlatName]; !tracked {
 				continue
@@ -821,11 +822,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 			continue
 		}
 
-		if expected[name] || !PrunableLink(filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
-			continue
-		}
-		// After a rename that only changes case, the disk may take both for one link.
-		if slices.ContainsFunc(agents, func(a resource.DiscoveredResource) bool { return oneFile(targetDir, name, a.FlatName) }) {
+		if expected[AgentNameOf(targetDir, name, agents)] || !PrunableLink(filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
 			continue
 		}
 

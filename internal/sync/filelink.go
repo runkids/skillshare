@@ -90,6 +90,18 @@ func oneFile(dir, a, b string) bool {
 	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
 }
 
+// AgentNameOf returns the name of the agent that the file name in targetDir is
+// for. The two differ after a rename that only changes case, on a disk that takes
+// both names for one file.
+func AgentNameOf(targetDir, name string, agents []resource.DiscoveredResource) string {
+	for _, a := range agents {
+		if a.FlatName != name && oneFile(targetDir, name, a.FlatName) {
+			return a.FlatName
+		}
+	}
+	return name
+}
+
 // followCaseRename moves the record of a file to rel when the disk takes both
 // names for one file, as after a rename that only changes case. Otherwise the
 // file would look like the user's under its new name and a leftover under its old.

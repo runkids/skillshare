@@ -251,7 +251,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 				continue
 			}
-			existing[e.Name()] = e.Type()
+			existing[sync.AgentNameOf(targetDir, e.Name(), agents)] = e.Type()
 		}
 	}
 

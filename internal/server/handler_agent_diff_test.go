@@ -460,3 +460,26 @@ func TestComputeAgentTargetDiff_FolderNotLinkedYet(t *testing.T) {
 		}
 	}
 }
+
+// A file that the disk also finds under the agent's name, as after a rename that
+// only changes case, is the agent's copy, not a file of the user's to collect.
+// Two hard links stand in for that where the disk tells case apart.
+func TestComputeAgentTargetDiff_RenameThatOnlyChangesCase(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	path := filepath.Join(src, "tutor.md")
+	os.WriteFile(path, []byte("# Tutor"), 0644)
+	old := []resource.DiscoveredResource{{FlatName: "Tutor.md", AbsPath: path}}
+	if _, err := sync.SyncAgents(old, src, tgt, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, "tutor.md")); os.IsNotExist(err) {
+		if err := os.Link(filepath.Join(tgt, "Tutor.md"), filepath.Join(tgt, "tutor.md")); err != nil {
+			t.Skipf("hard links unavailable: %v", err)
+		}
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
+
+	if items := computeAgentTargetDiff("claude", tgt, src, config.ResourceTargetConfig{Mode: "copy"}, agents); len(items) != 0 {
+		t.Errorf("diff = %+v, want none", items)
+	}
+}
