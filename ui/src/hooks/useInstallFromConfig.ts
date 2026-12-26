@@ -35,6 +35,8 @@ export function useInstallFromConfig() {
   const done = phase === 'done' || phase === 'closing';
   const repoSkills = useCountUp(result?.installedRepoSkills ?? 0, done);
   const failed = new Set(result?.failed ?? []);
+  /** Why the run failed, or one line per failed entry. An entry may be missing from `entries`, which lists absent ones only. */
+  const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
   const installedRepos = result?.installedRepos ?? 0;
   const installed = result?.installed ?? 0;
   const repos = entries.filter((e) => e.tracked).length;
@@ -56,7 +58,7 @@ export function useInstallFromConfig() {
   const contents = counts(repos, entries.length - repos);
 
   const run = useCallback(async () => {
-    setSnapshot(live);
+    setSnapshot(entries); // a retry keeps its rows: what did install is no longer missing
     setPhase('running');
     setError(null);
     try {
@@ -71,9 +73,9 @@ export function useInstallFromConfig() {
       } else {
         setError((err as Error).message);
       }
-      setPhase('idle');
+      setPhase(done ? 'done' : 'idle'); // idle hides the panel when nothing is missing
     }
-  }, [live, queryClient, t]);
+  }, [entries, done, queryClient, t]);
 
   /** Collapses the finished panel, then hands the list back to the query. */
   const dismiss = useCallback(() => {
@@ -90,6 +92,7 @@ export function useInstallFromConfig() {
     phase,
     done,
     failed,
+    reasons,
     summary,
     contents,
     error,

@@ -192,15 +192,17 @@ func nextTrashPath(name, trashBase string) (string, error) {
 		return "", fmt.Errorf("invalid trash name: %w", err)
 	}
 
-	// Compare wall-clock seconds in the same zone-free form that List reads.
-	now, err := time.Parse(trashTimeLayout, time.Now().Format(trashTimeLayout))
-	if err != nil {
-		return "", fmt.Errorf("invalid trash timestamp: %w", err)
+	// Compare the names' wall-clock seconds without a zone. Adding a second to a
+	// local time can repeat an earlier name when daylight saving time ends.
+	timestamp := time.Now().Format(trashTimeLayout)
+	if latest := FindByName(trashBase, name); latest != nil && latest.Timestamp >= timestamp {
+		last, err := time.Parse(trashTimeLayout, latest.Timestamp)
+		if err != nil {
+			return "", fmt.Errorf("invalid trash timestamp: %w", err)
+		}
+		timestamp = last.Add(time.Second).Format(trashTimeLayout)
 	}
-	if latest := FindByName(trashBase, name); latest != nil && !latest.Date.Before(now) {
-		now = latest.Date.Add(time.Second)
-	}
-	trashPath := entryPath(trashBase, name, now.Format(trashTimeLayout))
+	trashPath := entryPath(trashBase, name, timestamp)
 	if err := ensureUnderBase(trashBase, trashPath); err != nil {
 		return "", fmt.Errorf("trash path unsafe: %w", err)
 	}
@@ -297,6 +299,19 @@ func moveToTrash(srcPath, name, trashBase string, rename func(string, string) er
 	return trashPath, nil
 }
 
+// CopyToTrash is MoveToTrash for a directory that stays where it is, because
+// the caller is about to overwrite files in it.
+func CopyToTrash(srcPath, name, trashBase string) (string, error) {
+	trashPath, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
+	}
+	if err := copyDir(srcPath, trashPath); err != nil {
+		return "", fmt.Errorf("failed to copy to trash: %w", err)
+	}
+	return trashPath, nil
+}
+
 // List returns all trashed items sorted by date (newest first).
 // Walks recursively to find nested entries (e.g., "org/_team-skills_<ts>").
 func List(trashBase string) []TrashEntry {
@@ -324,7 +339,7 @@ func List(trashBase string) []TrashEntry {
 		parentRel, _ := filepath.Rel(trashBase, filepath.Dir(path))
 		fullName := trashLogicalName(parentRel, name)
 
-		date, parseErr := time.Parse(trashTimeLayout, ts)
+		date, parseErr := time.ParseInLocation(trashTimeLayout, ts, time.Local) // names hold local time
 		if parseErr != nil {
 			if info, serr := d.Info(); serr == nil {
 				date = info.ModTime()

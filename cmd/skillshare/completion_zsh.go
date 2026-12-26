@@ -786,7 +786,7 @@ _skillshare() {
                                 extras_sub_flags=(
                                     '--force[Skip confirmation]'
                                     '-f[Skip confirmation]'
-                                    '--prune[Project extras: also take delivered files out]'
+                                    '--prune[Also remove the synced files from its targets]'
                                 )
                                 ;;
                             collect)

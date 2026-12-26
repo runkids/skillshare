@@ -157,7 +157,7 @@ Antigravity 无法遍历 junction。参见 [Antigravity does not load synced ski
 ```powershell
 Set-Alias -Name ss -Value skillshare
 function sss { skillshare sync }
-function ssp { param($m) skillshare push -m $m }
+function ssp { param($m = "Update skills") skillshare push -m $m }
 function ssl { skillshare pull }
 ```
 

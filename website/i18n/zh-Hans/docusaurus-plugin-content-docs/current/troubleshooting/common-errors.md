@@ -283,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**原因：** `config.yaml` 中的 `git_root` 指向一个没有 git 仓库的 scope 目录，而另一个 scope 目录却有。这通常发生在你只改了 `git_root` 却没有搬动仓库时——切换 scope 的意思是「开始为另一个目录建立版本控制」，而不是「搬移既有的历史记录」。参见 [`git_root`](/docs/reference/targets/configuration#git-root)。
+**原因：** `config.yaml` 中的 `git_root` 指向一个没有 git 仓库的 scope 目录，而另一个 scope 目录却有。这会发生在你编辑 `config.yaml` 中的 `git_root` 时，或者你对一个已经位于另一个仓库之内的目录（例如现有仓库在 `root` 时的 `skills`）运行 `skillshare init --git-root <scope>` 时：该命令不会在其中创建新仓库。切换 scope 的意思是「开始为另一个目录建立版本控制」，而不是「搬移既有的历史记录」。参见 [`git_root`](/docs/reference/targets/configuration#git-root)。
 
-**解决方式：** 从错误信息给出的三个选项中选一个：
+**解决方式：** 把 `git_root` 改回去以保留历史，或建立全新仓库：
 ```bash
-# 在配置的 scope 上建立全新仓库（不保留历史）
-skillshare init --git-root <scope>
-
-# 把既有仓库搬过去，保留历史
-mv <old-scope>/.git <new-scope>/.git
-
-# 或继续使用既有仓库：把 config.yaml 的 git_root 改回去
+# 继续使用既有仓库，保留历史：把 config.yaml 的 git_root 改回去
 #   git_root: <scope-that-has-the-repo>
+
+# 或在配置的 scope 上建立全新仓库（不保留历史）
+skillshare init --git-root <scope>
 ```
+
+当该 scope 目录位于另一个仓库之内时，错误信息不会给出 `skillshare init` 选项。要在那里建立全新仓库，请在 init 命令之前先运行 `git init "<scope-dir>"`；参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)，其中也说明了所需的 Git 身份。
 
 ### `tracked repository clone is missing`
 
@@ -325,12 +324,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因：** 当 `git_root: root` 时，某个未被 Git 忽略的子目录（例如手动 clone 的 skill）自带 `.git`。Git 会把它当成一个**空的 submodule** 上传，导致其中的文件被悄悄丢弃，因此在每个嵌套仓库被停用之前，`commit`/`push` 会中止。用 `--track` 安装的 track 仓库会列在受管理的 `.gitignore` 区块中，因此除非已经提交过，否则会被跳过。
+**原因：** 在 `git_root` 所选的文件夹中，某个未被 Git 忽略的子目录（例如手动 clone 的 skill）自带 `.git`。Git 会把它当成一个**空的 submodule** 上传，导致其中的文件被悄悄丢弃，因此在每个嵌套仓库被停用之前，`commit`/`push` 会中止。用 `--track` 安装的 track 仓库会列在受管理的 `.gitignore` 区块中，因此除非已经提交过，否则会被跳过。在 `.gitmodules` 中声明的 submodule 也会被跳过。
 
 **解决方式：**
 ```bash
 # 停用每个被报告的嵌套仓库（可逆——改回名字即可重新启用）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 也可以在 Web UI 的 Git Sync 页面上一键停用。skillshare 也会自动把 `config.yaml` 排除在 root-scope 仓库之外（因为它包含机器专属的路径）。
 
@@ -479,20 +478,25 @@ Git for Windows 已内置 Git LFS。
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+### `your commits conflict with upstream in ...`（tracked 仓库）
 
-**原因：** tracked 仓库里有本地 commit，与远程发生冲突。`update` 会合并分歧的历史，但遇到冲突的文件会停止，并撤销合并。
+**原因：** 你在 tracked 仓库里有自己的 commit，而 upstream 改了同样的行。`update` 不会改动任何内容，并以错误结束。`--force` 会保留你的 commit，所以也会停在同一个冲突。
 
-**解决方式：**
+**解决方式：** 到消息指出的文件夹用 git 合并：
 ```bash
-# 强制更新（用远程内容取代本地）
-skillshare update --force
-
-# 或手动解决
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 编辑冲突文件，然后
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+
+**原因：** Upstream 重写了历史，新旧版本互相冲突，而你在这个仓库里没有自己的 commit。合并已撤销。
+
+**解决方式：** 把仓库移到新的 upstream 版本。这也会丢弃其中未提交的更改，并且即使有审计发现也会安装：
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（tracked 仓库）
@@ -605,6 +609,25 @@ skillshare sync --force
 在 Antigravity 中：**Settings → Customizations → Skill Custom Paths → "+ Add"**，然后输入 skillshare Source 的**绝对路径**（例如 `/Users/you/.config/skillshare/skills`）。`~` 缩写不会被展开，所以必须填写完整路径。
 
 无论用哪种方式，都要重启 Antigravity 以重新加载 Skill。
+
+### 同步后 Forge 的设置、provider 和 Skill 不见了 {#forge-lost-settings}
+
+**原因：** 较早版本的 skillshare 创建了 `~/forge`。只要这个文件夹存在，Forge 就会使用它，而不是 `~/.forge`。没有任何内容被删除，你的文件仍在 `~/.forge` 中。
+
+这只适用于 `~/forge` 由 skillshare 创建的情况。如果你的 Forge 一直使用 `~/forge`，请保持原样。如果你之后用 `forge config migrate` 把它迁移到 `~/.forge`，请在下次同步前完成第 2 至 4 步，否则那次同步可能会再次创建 `~/forge`。
+
+**解决方式：**
+
+1. 重命名 `~/forge`。不要删除它：Forge 可能已在其中保存了较新的对话或登录信息。
+2. 在 `~/.config/skillshare/config.yaml` 中，把 forgecode 的 skills 路径从 `~/forge/skills` 改为 `~/.forge/skills`。它可能写成包含主目录的完整路径。如果不改，下次同步会再次创建 `~/forge`。
+3. 如果你与 Forge 共享 `AGENTS.md`，还要把 `extras` 下对应的 `path` 从 `~/forge` 改为 `~/.forge`。
+4. 重新同步：
+
+```bash
+skillshare sync -g
+```
+
+如果改了 `extras` 下的路径，还要执行 `skillshare sync extras -g`。
 
 ### `skill name 'X' is defined in multiple places`
 
@@ -724,9 +747,30 @@ skillshare install <repo> --kind agent --all --force
 1. 在那台机器上安装 Codex app 或 Codex CLI。
 2. 如果 Codex 装在其他地方，在启动 Skillshare 的环境（例如计划任务）把 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) 设为它的路径。这个设置只留在那台机器，不会影响与其他操作系统共用的 config。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因：** Agent CLI 的单次调用超过 3 分钟，Skillshare 就会停止它。如果是 Codex，可能是在下载 plugin 目录：缓存超过三小时后，`codex plugin list` 会重新下载整份目录，而中途停止的下载不会留下任何缓存。
+
+添加、同步、检查、更新和移除 plugin 都不会读取这份目录，除非这次涉及的 plugin 来自 Codex 自己的 `openai-curated-remote` marketplace，或者 Codex 无法逐个列出 marketplace。`plugin list`、`plugin inspect`、plugin TUI 的列表和导入界面，以及 dashboard 的 Plugins 页面也会显示在 Skillshare 之外安装的 plugin，所以仍会读取。
+
+**解决方式：**
+
+1. 如果是 Codex，在终端运行 `codex plugin list --json` 并等它跑完，在那里没有时间限制。如果是 Codex 账号，请先把 `CODEX_HOME` 设为该账号的文件夹，因为每个账号各有一份目录缓存。然后在三小时内重试。如果终端里没有 `codex` 命令，请用完整路径运行 Codex 桌面应用自带的 CLI，位置见 [Skillshare 搜索的位置](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
+2. 如果是其他 Agent，在终端运行它的 CLI，看它在等什么。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。对于 Claude 或 Codex plugin，也可以改为[共享其原生 ID](/docs/reference/commands/plugin#native-ids)，让 sync 在每台机器上安装。
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因：** 命令没有这个选项或参数。0.38.9 之前，有些命令会忽略它并照常执行，所以原本能跑的脚本可能会停在这里。例如 `skillshare sync --dryrun` 会真的同步，`skillshare sync claude` 会同步所有 target。
+
+**解决方式：** 移除或改正它。运行该命令并加上 `--help`，可查看支持的选项。
 
 ---
 

@@ -82,42 +82,53 @@ func (o auditOptions) isStructured() bool {
 }
 
 type auditRunSummary struct {
-	Scope            string         `json:"scope,omitempty"`
-	Skill            string         `json:"skill,omitempty"`
-	Path             string         `json:"path,omitempty"`
-	Scanned          int            `json:"scanned"`
-	Passed           int            `json:"passed"`
-	Warning          int            `json:"warning"`
-	Failed           int            `json:"failed"`
-	Critical         int            `json:"critical"`
-	High             int            `json:"high"`
-	Medium           int            `json:"medium"`
-	Low              int            `json:"low"`
-	Info             int            `json:"info"`
-	Accepted         int            `json:"accepted,omitempty"` // findings --respect-accepted no longer fails
-	WarnSkills       []string       `json:"warningSkills,omitempty"`
-	FailSkills       []string       `json:"failedSkills,omitempty"`
-	LowSkills        []string       `json:"lowSkills,omitempty"`
-	InfoSkills       []string       `json:"infoSkills,omitempty"`
-	ScanErrors       int            `json:"scanErrors"`
-	Mode             string         `json:"mode,omitempty"`
-	Threshold        string         `json:"threshold,omitempty"`
-	MaxSeverity      string         `json:"maxSeverity,omitempty"`
-	RiskScore        int            `json:"riskScore"`
-	RiskLabel        string         `json:"riskLabel,omitempty"`
-	AvgAnalyzability float64        `json:"avgAnalyzability"`
-	BinaryFiles      int            `json:"binaryFiles"`
-	SkippedFiles     int            `json:"skippedFiles"`
-	OversizedFiles   int            `json:"oversizedFiles"`
-	ByCategory       map[string]int `json:"byCategory,omitempty"`
-	PolicyProfile    string         `json:"policyProfile,omitempty"`
-	PolicyDedupe     string         `json:"policyDedupe,omitempty"`
-	PolicyAnalyzers  []string       `json:"policyAnalyzers,omitempty"`
+	Scope      string   `json:"scope,omitempty"`
+	Skill      string   `json:"skill,omitempty"`
+	Path       string   `json:"path,omitempty"`
+	Scanned    int      `json:"scanned"`
+	Passed     int      `json:"passed"`
+	Warning    int      `json:"warning"`
+	Failed     int      `json:"failed"`
+	Critical   int      `json:"critical"`
+	High       int      `json:"high"`
+	Medium     int      `json:"medium"`
+	Low        int      `json:"low"`
+	Info       int      `json:"info"`
+	Accepted   int      `json:"accepted,omitempty"` // findings --respect-accepted no longer fails
+	WarnSkills []string `json:"warningSkills,omitempty"`
+	FailSkills []string `json:"failedSkills,omitempty"`
+	LowSkills  []string `json:"lowSkills,omitempty"`
+	InfoSkills []string `json:"infoSkills,omitempty"`
+	ScanErrors int      `json:"scanErrors"`
+	// ScanFailures names each resource behind ScanErrors and why it was not scanned.
+	ScanFailures     []audit.ScanFailure `json:"scanFailures,omitempty"`
+	Mode             string              `json:"mode,omitempty"`
+	Threshold        string              `json:"threshold,omitempty"`
+	MaxSeverity      string              `json:"maxSeverity,omitempty"`
+	RiskScore        int                 `json:"riskScore"`
+	RiskLabel        string              `json:"riskLabel,omitempty"`
+	AvgAnalyzability float64             `json:"avgAnalyzability"`
+	BinaryFiles      int                 `json:"binaryFiles"`
+	SkippedFiles     int                 `json:"skippedFiles"`
+	OversizedFiles   int                 `json:"oversizedFiles"`
+	ByCategory       map[string]int      `json:"byCategory,omitempty"`
+	PolicyProfile    string              `json:"policyProfile,omitempty"`
+	PolicyDedupe     string              `json:"policyDedupe,omitempty"`
+	PolicyAnalyzers  []string            `json:"policyAnalyzers,omitempty"`
 
 	// SourceWarnings and Incomplete feed reports that show source-link
 	// warnings beside the results; JSON carries them at the top level.
 	SourceWarnings []string `json:"-"`
 	Incomplete     bool     `json:"-"`
+}
+
+// setScanFailures records what could not be scanned. Without a finding the risk
+// is then unknown, not clean.
+func (s *auditRunSummary) setScanFailures(failures []audit.ScanFailure) {
+	s.ScanErrors, s.ScanFailures = len(failures), failures
+	if len(failures) > 0 && s.RiskLabel == "clean" {
+		s.RiskLabel = "unknown"
+	}
 }
 
 // addSourceLinkWarnings records the source links walk did not follow.
@@ -139,6 +150,7 @@ func (s auditRunSummary) toMarkdownOptions() audit.MarkdownOptions {
 		Info:             s.Info,
 		Accepted:         s.Accepted,
 		ScanErrors:       s.ScanErrors,
+		ScanFailures:     s.ScanFailures,
 		RiskScore:        s.RiskScore,
 		RiskLabel:        s.RiskLabel,
 		Threshold:        s.Threshold,
@@ -344,7 +356,7 @@ func cmdAudit(args []string) (err error) {
 
 	switch opts.Format {
 	case formatSARIF:
-		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version})
+		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures})
 		out, _ := json.MarshalIndent(log, "", "  ")
 		fmt.Println(string(out))
 	case formatJSON:
@@ -693,11 +705,11 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 	// Collect results and their elapsed times together.
 	results := make([]*audit.Result, 0, len(skillPaths))
 	elapsed := make([]time.Duration, 0, len(skillPaths))
-	scanErrors := 0
+	var failures []audit.ScanFailure
 	for i, sp := range skillPaths {
 		sr := scanResults[i]
 		if sr.Err != nil {
-			scanErrors++
+			failures = append(failures, audit.ScanFailure{Name: sp.name, Error: sr.Err.Error()})
 			if !jsonOutput {
 				ui.Row(ui.MarkFail, sp.name, fmt.Sprintf("scan error: %v", sr.Err), ui.RowWidth(sp.name))
 			}
@@ -718,7 +730,7 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 	summary := summarizeAuditResults(len(skillPaths), results, threshold)
 	summary.Scope = "all"
 	summary.Mode = mode
-	summary.ScanErrors = scanErrors
+	summary.setScanFailures(failures)
 
 	// Cross-skill analysis (after summary so counts are unaffected).
 	if xr := audit.CrossSkillAnalysis(results, crossSkillDisabledIDs(projectRoot)); xr != nil {
@@ -839,11 +851,11 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	// Collect results and their elapsed times together.
 	results := make([]*audit.Result, 0, len(matched))
 	elapsed := make([]time.Duration, 0, len(matched))
-	scanErrors := 0
+	var failures []audit.ScanFailure
 	for i, sp := range matched {
 		sr := scanResults[i]
 		if sr.Err != nil {
-			scanErrors++
+			failures = append(failures, audit.ScanFailure{Name: sp.name, Error: sr.Err.Error()})
 			if !jsonOutput {
 				ui.Row(ui.MarkFail, sp.name, fmt.Sprintf("scan error: %v", sr.Err), ui.RowWidth(sp.name))
 			}
@@ -863,7 +875,7 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	summary := summarizeAuditResults(len(matched), results, threshold)
 	summary.Scope = "filtered"
 	summary.Mode = mode
-	summary.ScanErrors = scanErrors
+	summary.setScanFailures(failures)
 
 	// Cross-skill analysis (after summary so counts are unaffected).
 	if xr := audit.CrossSkillAnalysis(results, crossSkillDisabledIDs(projectRoot)); xr != nil {
@@ -1107,7 +1119,7 @@ func summarizeAuditResults(total int, results []*audit.Result, threshold string)
 }
 
 // recountSummary recalculates finding counts after deduplication.
-// It preserves fields not affected by dedupe (Scope, Mode, Path, Skill, ScanErrors, AvgAnalyzability).
+// It preserves fields not affected by dedupe (Scope, Mode, Path, Skill, ScanFailures, AvgAnalyzability).
 func recountSummary(results []*audit.Result, threshold string, prev auditRunSummary) auditRunSummary {
 	s := auditRunSummary{
 		Scanned:          prev.Scanned,
@@ -1115,7 +1127,6 @@ func recountSummary(results []*audit.Result, threshold string, prev auditRunSumm
 		Skill:            prev.Skill,
 		Path:             prev.Path,
 		Mode:             prev.Mode,
-		ScanErrors:       prev.ScanErrors,
 		Threshold:        threshold,
 		AvgAnalyzability: prev.AvgAnalyzability,
 		BinaryFiles:      prev.BinaryFiles,
@@ -1155,6 +1166,7 @@ func recountSummary(results []*audit.Result, threshold string, prev auditRunSumm
 	s.RiskScore = maxRisk
 	s.MaxSeverity = maxSev
 	s.RiskLabel = audit.RiskLabelFromScoreAndMaxSeverity(maxRisk, maxSev)
+	s.setScanFailures(prev.ScanFailures)
 
 	catCounts := make(map[string]int)
 	for _, r := range results {
