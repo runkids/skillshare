@@ -61,7 +61,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 
 	info, err := os.Stat(agentPath)
 	if err != nil {
-		if broken := sync.BrokenTargetLinkError(agentPath); broken != nil {
+		if broken := brokenLinkBlockingSync(agentPath, mode == "symlink"); broken != nil {
 			err = broken
 		} else if os.IsNotExist(err) {
 			row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))

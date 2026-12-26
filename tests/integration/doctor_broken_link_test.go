@@ -21,19 +21,44 @@ func TestDoctor_ReportsBrokenTargetLinks(t *testing.T) {
 	if err := os.Symlink(gone, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  mine:\n    skills:\n      path: " + filepath.Join(link, "skills") + "\n    agents:\n      path: " + link + "\n")
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.ConfigPath), "extras", "rules", "a.md"), "# A\n")
+	extras := "extras:\n  - name: rules\n    targets:\n      - path: " + link + "\n        flatten: true\n      - path: " + filepath.Join(link, "sub", "rules") + "\n"
+	sb.WriteConfig("source: " + sb.SourcePath + "\n" + extras + "targets:\n  mine:\n    skills:\n      path: " + filepath.Join(link, "skills") + "\n    agents:\n      path: " + link + "\n")
 
 	result := sb.RunCLI("doctor", "--json")
 
 	result.AssertFailure(t)
 	found := 0
 	for _, c := range parseDoctorJSON(t, result.Stdout).Checks {
-		text := c.Message + strings.Join(c.Details, " ")
-		if (c.Name == "targets" || c.Name == "agent_target_mine") && c.Status == "error" && strings.Contains(text, "is a broken link") && strings.Contains(text, gone) {
-			found++
+		if c.Status != "error" {
+			continue
+		}
+		want := link + " leads to " + gone + ", which does not exist; restore that folder or remove the link"
+		found += strings.Count(c.Message+strings.Join(c.Details, " "), want)
+	}
+	if found != 4 {
+		t.Fatalf("want the skills, agents and two extras folders reported, got %d in:\n%s", found, result.Stdout)
+	}
+}
+
+// Symlink mode writes the target's own link, so a broken one there is not in the way.
+func TestDoctor_SymlinkModeAllowsItsOwnBrokenLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("demo", map[string]string{"SKILL.md": "---\nname: demo\n---\n"})
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.ConfigPath), "agents", "a.md"), "# A\n")
+	skills, agents := filepath.Join(sb.Root, "skills-link"), filepath.Join(sb.Root, "agents-link")
+	for _, link := range []string{skills, agents} {
+		if err := os.Symlink(filepath.Join(sb.Root, "gone"), link); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
 		}
 	}
-	if found != 2 {
-		t.Fatalf("want the skills and agents folders reported, got %d in:\n%s", found, result.Stdout)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  mine:\n    skills:\n      path: " + skills + "\n      mode: symlink\n    agents:\n      path: " + agents + "\n      mode: symlink\n")
+
+	result := sb.RunCLI("doctor", "--json")
+
+	if strings.Contains(result.Stdout, "is a broken link") || !strings.Contains(result.Stdout, "symlink points to wrong location") {
+		t.Errorf("doctor reported a link that sync replaces:\n%s", result.Stdout)
 	}
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
 }
