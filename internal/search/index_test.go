@@ -675,3 +675,36 @@ func TestBuildHubRequest_ConfiguredHostAuthorization(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchFromIndexURL_DottedAndRelativeLocalSources(t *testing.T) {
+	publisherSource := t.TempDir()
+	indexPath := writeTestIndex(t, t.TempDir(), "catalog.json", `{
+		"schemaVersion": 1,
+		"sourcePath": "`+filepath.ToSlash(publisherSource)+`",
+		"skills": [
+			{"name": "authored", "source": "./team.one/authored"},
+			{"name": "relative", "source": "./guide"},
+			{"name": "remote", "source": "gitlab.com/team/repo/remote"},
+			{"name": "short-remote", "source": "git.example.com/repo"}
+		]
+	}`)
+
+	results, err := SearchFromIndexURL("", 20, indexPath, install.ParseOptions{})
+	if err != nil {
+		t.Fatalf("SearchFromIndexURL: %v", err)
+	}
+	got := make(map[string]string, len(results))
+	for _, r := range results {
+		got[r.Name] = r.Source
+	}
+	for name, want := range map[string]string{
+		"authored":     filepath.Join(publisherSource, "team.one", "authored"),
+		"relative":     filepath.Join(publisherSource, "guide"),
+		"remote":       "gitlab.com/team/repo/remote",
+		"short-remote": "git.example.com/repo",
+	} {
+		if got[name] != want {
+			t.Errorf("%s source = %q, want %q", name, got[name], want)
+		}
+	}
+}

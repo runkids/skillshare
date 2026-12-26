@@ -160,6 +160,9 @@ func rewriteSourceForSSHHub(source string, hubCtx hubSourceContext) string {
 // isRelativeSource returns true if the source looks like a relative path
 // rather than a remote URL or absolute path.
 func isRelativeSource(source string) bool {
+	if strings.HasPrefix(source, "./") || strings.HasPrefix(source, "../") {
+		return true
+	}
 	if strings.HasPrefix(source, "/") ||
 		strings.HasPrefix(source, "~") ||
 		strings.HasPrefix(source, "git@") ||

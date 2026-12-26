@@ -223,6 +223,8 @@ source:     _team/frontend-skill
 
 这可避免相对路径被误判为 GitHub 简写（`owner/repo`）。
 
+如果文件夹名称包含点号，其中的 skill 会写成 `./team.one/skill`，因为 `team.one/skill` 会被当成主机名。
+
 ### 将来源固定到 Tag 或 Commit
 
 若要将某个条目固定到特定版本，请使用在路径中带有 ref 的网页 URL。`tree/` 或 `blob/`（GitHub）、`-/tree/` 或 `-/blob/`（GitLab）、`src/`（Bitbucket）之后的分支、tag 或 commit SHA 会作为安装的 ref，效果与 `install --branch` 相同：
