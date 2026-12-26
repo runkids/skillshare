@@ -433,6 +433,8 @@ skillshare install anthropics/skills/skills/pdf
 
 새로고침하려면 `--update`를, 덮어쓰려면 `--force`를 사용하세요.
 
+skill의 경우 `--update`는 해당 source에서 설치한 항목만 새로고침합니다. `--name` 등으로 지정한 폴더에 직접 만든 skill이나 다른 source의 skill이 있으면 설치가 실패합니다. 덮어쓰려면 `--force`를 추가하세요.
+
 건너뛰는 것은 같은 repo의 같은 skill뿐입니다. `--name` 등으로 같은 repo의 다른 skill이 같은 폴더를 쓰게 되면, [아래](#conflict-with-different-repo)와 같이 충돌로 실패합니다.
 
 tracked repo가 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 상태에서 `--update`를 사용하면, [`update`](./update.md#충돌-처리)와 마찬가지로 pull을 거부합니다.
