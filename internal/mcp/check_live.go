@@ -324,6 +324,9 @@ type rpcError struct {
 	Data    json.RawMessage `json:"data,omitempty"`
 }
 
+// methodNotFound is the JSON-RPC code for a method the server does not have.
+const methodNotFound = -32601
+
 func (e *rpcError) Error() string { return fmt.Sprintf("JSON-RPC error %d: %s", e.Code, e.Message) }
 
 // modern reports a code from the range the MCP specification reserves, which only a
@@ -370,9 +373,14 @@ func callResult(ctx context.Context, conn rpcConn, method string, params, out an
 }
 
 // handshake asks the server who it is and counts its tools. discoverWait, when set, is how
-// long server/discover may go unanswered before the server counts as legacy (stdio).
-func (p *liveProbe) handshake(ctx context.Context, conn rpcConn, discoverWait time.Duration, fallback func(error) bool) (*CheckLive, error) {
-	live, err := p.discover(ctx, conn, discoverWait, fallback)
+// long server/discover may go unanswered before the server counts as legacy (stdio). legacy
+// skips server/discover.
+func (p *liveProbe) handshake(ctx context.Context, conn rpcConn, legacy bool, discoverWait time.Duration, fallback func(error) bool) (*CheckLive, error) {
+	var live *CheckLive
+	var err error
+	if !legacy {
+		live, err = p.discover(ctx, conn, discoverWait, fallback)
+	}
 	if err == nil && live == nil {
 		live, err = p.initialize(ctx, conn)
 	}
@@ -508,8 +516,27 @@ type toolListIncompleteError struct{ reason string }
 
 func (e toolListIncompleteError) Error() string { return "tools/list: " + e.reason }
 
-// stdio starts the server, probes it over stdin/stdout, and always stops it again.
+// stdio probes a local server. Some legacy servers exit when the first request is not
+// initialize, so one that exits without answering is started once more and gets that first.
 func (p *liveProbe) stdio(ctx context.Context) (*CheckLive, error) {
+	live, err := p.stdioOnce(ctx, false)
+	var exit *serverExitError
+	if !errors.As(err, &exit) || exit.answered {
+		return live, err
+	}
+	live, retryErr := p.stdioOnce(ctx, true)
+	var timeout *liveTimeoutError
+	var rpc *rpcError
+	if errors.As(retryErr, &timeout) || errors.As(retryErr, &rpc) && rpc.Code == methodNotFound {
+		// The first exit says more than a second start that ran out of time, or
+		// than a modern server that has no initialize.
+		return nil, err
+	}
+	return live, retryErr
+}
+
+// stdioOnce starts the server, probes it over stdin/stdout, and always stops it again.
+func (p *liveProbe) stdioOnce(ctx context.Context, legacy bool) (*CheckLive, error) {
 	command, err := expandHome(p.server.Command)
 	if err != nil {
 		return nil, err
@@ -558,7 +585,7 @@ func (p *liveProbe) stdio(ctx context.Context) (*CheckLive, error) {
 		close(exited)
 	}()
 	conn := newStdioConn(stdin, outR, exited, &waitErr)
-	live, err := p.handshake(ctx, conn, p.timeout/3, func(error) bool { return false })
+	live, err := p.handshake(ctx, conn, legacy, p.timeout/3, func(error) bool { return false })
 	stopGroup(cmd, stdin, exited)
 	close(conn.stop)
 	if err != nil {
@@ -598,6 +625,8 @@ type stdioConn struct {
 	exited  <-chan struct{}
 	waitErr *error
 	nextID  int
+	// answered is set once call has returned a reply.
+	answered bool
 }
 
 func newStdioConn(stdin io.Writer, stdout io.Reader, exited <-chan struct{}, waitErr *error) *stdioConn {
@@ -650,6 +679,7 @@ func (c *stdioConn) call(ctx context.Context, method string, params any) (json.R
 			if string(msg.ID) != id {
 				continue
 			}
+			c.answered = true
 			if msg.Error != nil {
 				return nil, msg.Error
 			}
@@ -664,14 +694,25 @@ func (c *stdioConn) notify(_ context.Context, method string, params any) error {
 
 func (c *stdioConn) legacy(string) {}
 
+// serverExitError is a server that exited during the probe. answered reports whether a call
+// got a reply from it before that.
+type serverExitError struct {
+	waitErr  error
+	answered bool
+}
+
+func (e *serverExitError) Error() string {
+	if e.waitErr != nil {
+		return fmt.Sprintf("server exited early (%v)", e.waitErr)
+	}
+	return "server exited early"
+}
+
 // exitError describes a server that stopped answering, with its exit status once known.
 func (c *stdioConn) exitError() error {
 	select {
 	case <-c.exited:
-		if *c.waitErr != nil {
-			return fmt.Errorf("server exited early (%v)", *c.waitErr)
-		}
-		return errors.New("server exited early")
+		return &serverExitError{waitErr: *c.waitErr, answered: c.answered}
 	case <-time.After(liveGrace):
 		return errors.New("server closed its output")
 	}
@@ -715,7 +756,7 @@ func (b *tailBuffer) lastLines(n int) string {
 func (p *liveProbe) http(ctx context.Context) (*CheckLive, error) {
 	conn := &httpConn{client: &http.Client{}, url: p.server.URL, headers: p.headers, protocol: liveProtocolVersion}
 	defer conn.close(ctx)
-	return p.handshake(ctx, conn, 0, func(err error) bool {
+	return p.handshake(ctx, conn, false, 0, func(err error) bool {
 		var status *httpStatusError
 		return errors.As(err, &status) && status.fallsBack()
 	})

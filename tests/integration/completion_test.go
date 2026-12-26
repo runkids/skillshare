@@ -668,6 +668,23 @@ func TestCompletion_Move_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_TargetRemoveForce_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `target_remove_flags="--all -a --dry-run -n --force -f"`,
+		"zsh":        "'--force[With remove: ",
+		"fish":       "using_subcommand target remove' -l force -s f",
+		"powershell": "'--all', '-a', '--force', '-f', '--dry-run', '-n', '--project'",
+		"nushell":    "--force(-f)              # With remove: ",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}
+
 func TestCompletion_EnableDisableJSON_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
