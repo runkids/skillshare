@@ -90,7 +90,7 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	trashDir := t.TempDir()
-	trashPath, err := Remove(source, trashDir, "_dev/")
+	_, trashPath, err := Remove(source, trashDir, "_dev/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestRemoveRefusesInvalidTarget(t *testing.T) {
 		} else if err != nil {
 			t.Fatal(err)
 		}
-		if path, err := Remove(source, t.TempDir(), "BOX"); path != "" || err == nil || !strings.Contains(err.Error(), "not found in source") {
+		if _, path, err := Remove(source, t.TempDir(), "BOX"); path != "" || err == nil || !strings.Contains(err.Error(), "not found in source") {
 			t.Fatalf("Remove = %q, %v", path, err)
 		}
 		if _, err := os.Lstat(link); err != nil {
@@ -129,11 +129,41 @@ func TestRemoveRefusesInvalidTarget(t *testing.T) {
 		if err := os.Mkdir(filepath.Join(source, "local"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if path, err := Remove(source, t.TempDir(), "local"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
+		if _, path, err := Remove(source, t.TempDir(), "local"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
 			t.Fatalf("Remove = %v", err)
 		}
 		if _, err := os.Stat(filepath.Join(source, "local")); err != nil {
 			t.Fatal(err)
 		}
 	})
+}
+
+// The wrong-case refusal above needs a case-insensitive filesystem; this checks
+// the same rule on any.
+func TestFindEntry(t *testing.T) {
+	const composed, decomposed = "caf\u00e9", "cafe\u0301"
+	for _, tc := range []struct{ name, stored, asked, want string }{
+		{"exact", "box", "box", "box"},
+		{"wrong case", "box", "BOX", ""},
+		{"other Unicode form", decomposed, composed, decomposed},
+		{"other Unicode form, wrong case", decomposed, "CAF\u00c9", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.Mkdir(filepath.Join(dir, tc.stored), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			if entry := findEntry(entries, tc.asked); entry != nil {
+				got = entry.Name()
+			}
+			if got != tc.want {
+				t.Fatalf("findEntry(%q) = %q, want %q", tc.asked, got, tc.want)
+			}
+		})
+	}
 }

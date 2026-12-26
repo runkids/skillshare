@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
@@ -76,44 +78,55 @@ func Create(source string, targets []string, target, name string) (Result, error
 
 // Remove moves the link <source>/<name> to trashDir, the way uninstall
 // removes a first-level link: only the link entry moves, its target stays.
-// It returns the moved entry's trash path and refuses a non-first-level link.
-func Remove(source, trashDir, name string) (string, error) {
+// It returns the link's name as the source stores it and the moved entry's
+// trash path, and refuses a non-first-level link.
+func Remove(source, trashDir, name string) (stored, trashPath string, err error) {
 	name = strings.TrimRight(name, `/\`)
 	if err := checkName(name); err != nil {
-		return "", err
+		return "", "", err
 	}
+	entries, err := sourcewalk.ReadDir(source, sourcewalk.Options{})
+	if err != nil && !os.IsNotExist(err) {
+		return "", "", err
+	}
+	entry := findEntry(entries, name)
+	if entry == nil {
+		return "", "", fmt.Errorf("%s not found in source", name)
+	}
+	info, err := entry.Info()
+	if err != nil {
+		return "", "", err
+	}
+	name = entry.Name()
 	link := filepath.Join(source, name)
-	info, err := exactEntryInfo(source, name)
-	if os.IsNotExist(err) {
-		return "", fmt.Errorf("%s not found in source", name)
-	} else if err != nil {
-		return "", err
-	}
 	if !utils.IsLinkMode(link, info.Mode()) {
-		return "", fmt.Errorf("%s is not a link", name)
+		return "", "", fmt.Errorf("%s is not a link", name)
 	}
 	if err := sourcefs.CheckMoveOut(source, link); err != nil {
-		return "", err
+		return "", "", err
 	}
-	trashPath, err := trash.MoveToTrash(link, name, trashDir)
+	trashPath, err = trash.MoveToTrash(link, name, trashDir)
 	if err != nil {
-		return "", fmt.Errorf("failed to move to trash: %w", err)
+		return "", "", fmt.Errorf("failed to move to trash: %w", err)
 	}
-	return trashPath, nil
+	return name, trashPath, nil
 }
 
-// Metadata keys are case-sensitive even when filesystem lookups are not.
-func exactEntryInfo(source, name string) (os.FileInfo, error) {
-	entries, err := sourcewalk.ReadDir(source, sourcewalk.Options{})
-	if err != nil {
-		return nil, err
-	}
+// findEntry returns the entry called name, or nil. Metadata keys are
+// case-sensitive even when filesystem lookups are not, so another case is not a
+// match. The same name in another Unicode form is: macOS may store an accent
+// apart from its letter, unlike the way it is typed.
+func findEntry(entries []os.DirEntry, name string) os.DirEntry {
+	var match os.DirEntry
 	for _, entry := range entries {
 		if entry.Name() == name {
-			return entry.Info()
+			return entry
+		}
+		if norm.NFC.String(entry.Name()) == norm.NFC.String(name) {
+			match = entry
 		}
 	}
-	return nil, os.ErrNotExist
+	return match
 }
 
 // Check reports a request that fails wherever the source is: a name that is

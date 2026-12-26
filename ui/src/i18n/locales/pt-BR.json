@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "Desvincular",
   "sourceLinks.unlinkTitle": "Desvincular {name}?",
   "sourceLinks.unlinked": "{name} desvinculado",
-  "sourceLinks.metadataWarning": "O link foi removido, mas o registro do repositório rastreado pode permanecer. Verifique o log de operações antes de instalar novamente.",
+  "sourceLinks.metadataWarning": "O link foi removido, mas os registros de instalação podem permanecer. Verifique o log de operações antes de instalar novamente.",
   "sourceLinks.title": "Vincular pasta",
   "sourceLinks.description": "Vincule uma pasta deste computador à fonte de skills.",
   "sourceLinks.path": "Caminho da pasta",

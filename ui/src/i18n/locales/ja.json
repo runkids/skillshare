@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "リンクを解除",
   "sourceLinks.unlinkTitle": "{name} のリンクを解除しますか？",
   "sourceLinks.unlinked": "{name} のリンクを解除しました",
-  "sourceLinks.metadataWarning": "リンクは削除されましたが、追跡リポジトリの記録が残っている可能性があります。再インストールする前に操作ログを確認してください。",
+  "sourceLinks.metadataWarning": "リンクは削除されましたが、インストール記録が残っている可能性があります。再インストールする前に操作ログを確認してください。",
   "sourceLinks.title": "フォルダーをリンク",
   "sourceLinks.description": "この端末のフォルダーをスキルソースにリンクします。",
   "sourceLinks.path": "フォルダーのパス",

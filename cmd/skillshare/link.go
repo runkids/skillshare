@@ -225,7 +225,7 @@ func cmdUnlink(args []string) error {
 		logLinkOp(scope.configPath, "unlink", opArgs, start, statusFromErr(err), err)
 		return fmt.Errorf("cannot unlink %s: %w", name, err)
 	}
-	name = strings.TrimRight(name, `/\`)
+	name = res.Name
 	status := "ok"
 	if res.MetadataErr != nil {
 		status = "partial"

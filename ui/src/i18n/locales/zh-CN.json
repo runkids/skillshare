@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "取消链接",
   "sourceLinks.unlinkTitle": "取消链接 {name}？",
   "sourceLinks.unlinked": "已取消链接 {name}",
-  "sourceLinks.metadataWarning": "链接已移除，但其跟踪仓库记录可能仍然存在。重新安装前请检查操作日志。",
+  "sourceLinks.metadataWarning": "链接已移除，但其安装记录可能仍然存在。重新安装前请检查操作日志。",
   "sourceLinks.title": "链接文件夹",
   "sourceLinks.description": "将这台电脑上的文件夹链接至技能来源。",
   "sourceLinks.path": "文件夹路径",

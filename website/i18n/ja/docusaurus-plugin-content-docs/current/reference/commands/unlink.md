@@ -28,7 +28,7 @@ Next
 
 ## 実行内容
 
-`unlink` はリンクのエントリのみを trash に移動します。リンク先フォルダーの直下に `SKILL.md` がある場合も同じです。ダッシュボードの **Unlink** も同じ動作をします。trash にはそれが `link → <target>` として一覧表示され、`skillshare trash restore <name>` はリンク（またはジャンクション）を再作成し、リンク先のコピーにはしません。その後 `skillshare sync` を実行すると、その Skill が target から削除されます。 `unlink` はそのリンク名とその配下のインストール記録、監査の承認記録、target の上書き設定も削除します。リンク先の内容は変更しません。Project mode では `config.yaml` のエントリと `skills.lock.json` の固定は残るため、宣言済みの Skill のフォルダーがなければ、後の `install -p` で再びインストールされることがあります。同じ名前でリンクした別のフォルダーにも入ります。
+`unlink` はリンクのエントリのみを trash に移動します。リンク先フォルダーの直下に `SKILL.md` がある場合も同じです。ダッシュボードの **Unlink** も同じ動作をします。trash にはそれが `link → <target>` として一覧表示され、`skillshare trash restore <name>` はリンク（またはジャンクション）を再作成し、リンク先のコピーにはしません。その後 `skillshare sync` を実行すると、その Skill が target から削除されます。 `unlink` はそのリンク名とその配下のインストール記録、監査の承認記録、target の上書き設定も削除します。リンク先の内容は変更しません。Project mode では `config.yaml` のエントリと `skills.lock.json` の固定は残るため、宣言済みの Skill のフォルダーがなければ、後の `install -p` で再びインストールされることがあります。同じ名前でリンクした別のフォルダーに入ることもあります。このようなエントリと固定を削除するには、その名前で別のフォルダーをリンクする前に `skillshare uninstall <name>/<skill> -p` を実行してください。同じフォルダーを記録ごとリンクし直すには、`link` ではなく `skillshare trash restore <name>` を使ってください。
 
 リンクを trash に移動した後でメタデータの削除に失敗すると、CLI とダッシュボードは記録が残っている可能性を警告します。リンクの削除は完了しています。存在しないリンクへの操作を再試行せず、再インストール前にメタデータのエラーを解決してください。
 

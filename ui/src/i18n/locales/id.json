@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "Lepas tautan",
   "sourceLinks.unlinkTitle": "Lepas tautan {name}?",
   "sourceLinks.unlinked": "Tautan {name} dilepas",
-  "sourceLinks.metadataWarning": "Tautan telah dihapus, tetapi catatan repositori terlacaknya mungkin masih ada. Periksa log operasi sebelum memasang lagi.",
+  "sourceLinks.metadataWarning": "Tautan telah dihapus, tetapi catatan pemasangannya mungkin masih ada. Periksa log operasi sebelum memasang lagi.",
   "sourceLinks.title": "Tautkan folder",
   "sourceLinks.description": "Tautkan folder di komputer ini ke sumber skill.",
   "sourceLinks.path": "Jalur folder",

@@ -27,7 +27,7 @@
   "sourceLinks.unlink": "Unlink",
   "sourceLinks.unlinkTitle": "Unlink {name}?",
   "sourceLinks.unlinked": "Unlinked {name}",
-  "sourceLinks.metadataWarning": "The link was removed, but its tracked repository record may remain. Check the operation log before installing again.",
+  "sourceLinks.metadataWarning": "The link was removed, but its install records may remain. Check the operation log before installing again.",
   "sourceLinks.title": "Link folder",
   "sourceLinks.description": "Link a folder on this machine into the skills source.",
   "sourceLinks.path": "Folder path",

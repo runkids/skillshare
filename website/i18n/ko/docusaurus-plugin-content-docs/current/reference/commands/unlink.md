@@ -28,7 +28,7 @@ Next
 
 ## 동작 방식
 
-`unlink`는 링크 항목만 휴지통으로 옮깁니다. 링크된 폴더 바로 아래에 `SKILL.md`가 있는 경우도 같습니다. 대시보드의 **Unlink**도 같은 동작을 합니다. 휴지통에는 `link → <target>`으로 나열되고, `skillshare trash restore <name>`은 링크(또는 junction)를 다시 만들 뿐 대상의 복사본을 만들지 않습니다. 이후 `skillshare sync`를 실행하면 해당 skill이 target에서 제거됩니다. `unlink`는 해당 링크 이름과 그 하위의 설치 기록, 감사 승인 기록, target 재정의도 제거합니다. 링크 대상은 그대로 유지됩니다. Project mode에서는 `config.yaml` 항목과 `skills.lock.json`의 고정이 남으므로, 선언된 skill의 폴더가 없으면 이후 `install -p`가 다시 설치할 수 있습니다. 같은 이름으로 링크한 다른 폴더에도 설치될 수 있습니다.
+`unlink`는 링크 항목만 휴지통으로 옮깁니다. 링크된 폴더 바로 아래에 `SKILL.md`가 있는 경우도 같습니다. 대시보드의 **Unlink**도 같은 동작을 합니다. 휴지통에는 `link → <target>`으로 나열되고, `skillshare trash restore <name>`은 링크(또는 junction)를 다시 만들 뿐 대상의 복사본을 만들지 않습니다. 이후 `skillshare sync`를 실행하면 해당 skill이 target에서 제거됩니다. `unlink`는 해당 링크 이름과 그 하위의 설치 기록, 감사 승인 기록, target 재정의도 제거합니다. 링크 대상은 그대로 유지됩니다. Project mode에서는 `config.yaml` 항목과 `skills.lock.json`의 고정이 남으므로, 선언된 skill의 폴더가 없으면 이후 `install -p`가 다시 설치할 수 있습니다. 같은 이름으로 링크한 다른 폴더에도 설치될 수 있습니다. 이런 항목과 고정을 제거하려면 그 이름으로 다른 폴더를 링크하기 전에 `skillshare uninstall <name>/<skill> -p`를 실행하세요. 같은 폴더를 기록과 함께 다시 링크하려면 `link` 대신 `skillshare trash restore <name>`을 사용하세요.
 
 링크가 휴지통으로 이동한 뒤 메타데이터 정리에 실패하면 CLI와 대시보드에 기록이 남아 있을 수 있다는 경고가 표시됩니다. 링크 제거는 이미 완료되었습니다. 없는 링크를 다시 제거하려 하지 말고 재설치 전에 메타데이터 오류를 해결하세요.
 

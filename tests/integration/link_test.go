@@ -374,6 +374,23 @@ func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
 	}
 }
 
+func TestUnlink_ProjectRestoreBringsRecordsBack(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := linkedProject(t, sb, root)
+	writeSkill(t, root, "notes", "notes", "Vendor")
+	run("install", filepath.Join(root, "notes"), "--into", "box", "-p").AssertSuccess(t)
+	run("unlink", "box", "-p").AssertSuccess(t)
+	run("trash", "restore", "box", "-p").AssertSuccess(t)
+
+	writeSkill(t, root, "notes", "notes", "Revision")
+	run("update", "box/notes", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(root, "box", "notes", "SKILL.md")); !strings.Contains(got, "Revision") {
+		t.Fatalf("restored skill was not updated: %s", got)
+	}
+}
+
 func TestUnlink_ProjectPreservesDeclarationsAndPins(t *testing.T) {
 	for _, tc := range []struct {
 		name      string

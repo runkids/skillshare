@@ -482,7 +482,7 @@ func TestForgetUnlinkedName_FailureAndUndo(t *testing.T) {
 				t.Fatal(err)
 			}
 			before, _ := os.ReadFile(install.MetadataPath(f.source))
-			trashPath, err := sourcelink.Remove(f.source, f.opts.TrashDir, "_team")
+			_, trashPath, err := sourcelink.Remove(f.source, f.opts.TrashDir, "_team")
 			if err != nil {
 				t.Fatal(err)
 			}
