@@ -87,7 +87,10 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	preserved := 0
 	linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
 	// An extension's outputs are converted copies; a leftover link still counts as broken.
-	empty := sync.NewEmptyAgentSources(agentPath, agentsSource)
+	var empty *sync.EmptySources
+	if mode == "merge" { // the only mode that prunes links
+		empty = sync.NewEmptyAgentSources(agentPath, agentsSource)
+	}
 	_, broken := countAgentLinksAndBroken(agentPath, expected, empty)
 	countLabel := agentCountLabel(linked, agentCount, preserved)
 	if broken > 0 {

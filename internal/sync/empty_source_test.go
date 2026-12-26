@@ -254,8 +254,17 @@ func TestEmptySources_SharedTargetFolder(t *testing.T) {
 		}
 	}
 	extra(false)
-	if _, err := PruneOrphanAgentLinks(target, other, nil, NewEmptyAgentSources(target, other), false); err != nil {
+	empty := NewEmptyAgentSources(target, other)
+	if _, err := PruneOrphanAgentLinks(target, other, nil, empty, false); err != nil {
 		t.Fatal(err)
+	}
+	// Neither folder is the source of this sync, so it must not ask to delete them.
+	want := []string{
+		"kept 1 link to " + agents + ", which is empty: if its drive is not connected, connect it; otherwise sync agents with --force to remove it",
+		"kept 1 link to " + rules + ", which is empty: if its drive is not connected, connect it; otherwise sync agents with --force to remove it",
+	}
+	if got := empty.Warnings(); !slices.Equal(got, want) {
+		t.Errorf("warnings: %q", got)
 	}
 	if got := left(); got != 2 {
 		t.Errorf("%d links left, want 2", got)

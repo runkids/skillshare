@@ -162,7 +162,7 @@ func UnavailableSources(targetPath, sourcePath string) []string {
 	for _, link := range links {
 		folder := linkedSourceFolder(link, sourcePath)
 		if folder == "" || !SourceUnavailable(folder) {
-			folder = NewEmptySources(targetPath, sourcePath, nil).folder(filepath.Base(link))
+			folder, _ = NewEmptySources(targetPath, sourcePath, nil).folder(filepath.Base(link))
 		}
 		if folder != "" && !slices.Contains(found, folder) {
 			found = append(found, folder)

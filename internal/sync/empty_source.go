@@ -20,6 +20,7 @@ type EmptySources struct {
 	noun, force        string            // what an entry is, and how to remove it, for Warnings
 	origins            map[string]string // copy → the source path it came from, relative to source
 	kept               map[string]int    // empty folder → entries kept for it
+	shared             map[string]int    // the same for links that lead outside source
 }
 
 // NewEmptySources returns a finder for the skills folder at targetPath.
@@ -41,7 +42,7 @@ func NewEmptyExtraSources(targetPath, source string) *EmptySources {
 }
 
 func newEmptySources(targetPath, source, noun, force string, manifest *Manifest) *EmptySources {
-	e := &EmptySources{targetPath: targetPath, source: source, noun: noun, force: force, kept: map[string]int{}}
+	e := &EmptySources{targetPath: targetPath, source: source, noun: noun, force: force, kept: map[string]int{}, shared: map[string]int{}}
 	if manifest != nil {
 		e.origins = manifest.Origins
 	}
@@ -53,11 +54,15 @@ func (e *EmptySources) Keeps(name string) bool {
 	if e == nil {
 		return false
 	}
-	folder := e.folder(name)
+	folder, own := e.folder(name)
 	if folder == "" {
 		return false
 	}
-	e.kept[folder]++
+	if own {
+		e.kept[folder]++
+	} else {
+		e.shared[folder]++
+	}
 	return true
 }
 
@@ -78,32 +83,45 @@ func (e *EmptySources) Warnings() []string {
 		}
 		warnings = append(warnings, fmt.Sprintf("kept %d %s from %s, which is empty: if its drive is not connected, connect it and sync again; if you deleted the %ss on purpose, %s", n, noun, folder, e.noun, remedy))
 	}
+	for folder, n := range e.shared {
+		// The folder is not this source: another extra, the agents or the user
+		// owns it, so nothing here says to delete it.
+		noun, them := "links", "them"
+		if n == 1 {
+			noun, them = "link", "it"
+		}
+		warnings = append(warnings, fmt.Sprintf("kept %d %s to %s, which is empty: if its drive is not connected, connect it; otherwise %s to remove %s", n, noun, folder, e.force, them))
+	}
 	slices.Sort(warnings)
 	return warnings
 }
 
-func (e *EmptySources) folder(name string) string {
+// folder is the empty folder that the entry name leads to, or "", and whether
+// the entry came from source.
+func (e *EmptySources) folder(name string) (folder string, own bool) {
 	absSource, err := filepath.Abs(e.source)
 	if e.source == "" || err != nil {
-		return ""
+		return "", false
 	}
 	path := filepath.Join(e.targetPath, name)
 	if utils.IsSymlinkOrJunction(path) {
 		dest, err := utils.ResolveLinkTarget(path)
 		if err != nil {
-			return ""
+			return "", false
 		}
+		own := linksIntoSource(path, absSource)
 		// Agents and extras may share a folder with another extra, whose links
-		// their sync would prune too once those are broken.
-		if e.noun == "skill" && !linksIntoSource(path, absSource) {
-			return ""
+		// their sync would prune too once those are broken. It leaves the hidden
+		// ones alone.
+		if !own && (e.noun == "skill" || strings.HasPrefix(filepath.Base(name), ".")) {
+			return "", false
 		}
-		return utils.EmptyFolderAt(dest)
+		return utils.EmptyFolderAt(dest), own
 	}
 	// A copy made before the manifest recorded origins has only its name.
 	origin := e.origins[name]
 	if origin == "" {
 		origin = strings.ReplaceAll(name, "__", "/")
 	}
-	return utils.EmptyFolderAt(filepath.Join(e.source, filepath.FromSlash(origin)))
+	return utils.EmptyFolderAt(filepath.Join(e.source, filepath.FromSlash(origin))), true
 }
