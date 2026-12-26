@@ -348,9 +348,13 @@ Adapter 會將 Skillshare 的移除操作序列化並檢查原生檔案的版本
 `update --all` 會回報失敗與原因，並繼續處理其他目標。匯入的程式碼絕不會在沒有已審閱 source 的情況下升級。
 
 Project 操作要求所選的根目錄與 OMP 原生的 project anchor 相符；絕不會默默改為全域安裝或
-安裝到上層 project。原生 profile/config 根目錄覆寫（`PI_CONFIG_DIR`、`PI_CODING_AGENT_DIR`、
-`OMP_PROFILE` 或 `PI_PROFILE`）會擋下 plugin 管理。原生 cache 位置變動會使既有預覽失效。
-任意帳號的 `config_dir` 不會改變 OMP 的 plugin 儲存位置，因此不支援 OMP 帳號作為 plugin target。
+安裝到上層 project。命名 profile 以 `OMP_PROFILE` 或 `PI_PROFILE` 選擇（只要定義了
+`OMP_PROFILE` 就以它為準；`default` 或空值選擇預設 profile）。每個命名 profile 都有自己的
+plugin store、marketplace 註冊表與 cache，位於 `~/.omp/profiles/<name>/`（若該 profile 目錄存在於
+XDG 資料根目錄下，則位於該處），Skillshare 只操作選中的 profile。以 `agent: omp` 與
+`config_dir: ~/.omp/profiles/<name>/agent` 宣告的 OMP 帳號會作為固定到該 profile 的 plugin target
+提供；其他 config 目錄不會改變 OMP 的 plugin 儲存位置，也不會成為 plugin target。`PI_CONFIG_DIR`，
+以及預設 profile 中的 `PI_CODING_AGENT_DIR`，仍會擋下 plugin 管理。原生 cache 位置變動會使既有預覽失效。
 
 原生的 npm/Git/link 套件會出現在清單中，但不會作為 marketplace plugin 匯入。請在 OMP 中
 管理這些套件，或依下方說明用 Skillshare 加入 npm 套件。請勿另外把 plugin 的 extensions、

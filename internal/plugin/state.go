@@ -106,7 +106,11 @@ func (s *Service) storeIdentity(target string) string {
 		case "claude", "codex":
 			dir = s.agentConfigDir(target)
 		case "omp":
-			dir = ompPluginRoot(home, "omp") + "\x00" + ompDefaultCacheRoot()
+			cacheRoot := ompDefaultCacheRoot()
+			if roots, key, _ := s.ompRoots(target); key == "" {
+				cacheRoot = roots.cacheRoot
+			}
+			dir = "\x00" + cacheRoot
 		case "cursor", "antigravity":
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":

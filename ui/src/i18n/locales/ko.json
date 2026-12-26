@@ -3262,7 +3262,7 @@
   "plugins.error.ompCacheInUse": "안전한 OMP 캐시 경로를 할당할 수 없습니다. 설치하거나 교체한 내용은 없습니다.",
   "plugins.error.ompInstallSafety": "설치에는 OMP {range}, 검토한 소스와 확인된 캐시 루트가 필요합니다. 변경한 내용은 없습니다.",
   "plugins.error.ompPackageImport": "OMP의 npm, Git, 링크 패키지는 OMP에서 관리합니다. Skillshare는 marketplace plugins만 가져옵니다.",
-  "plugins.error.ompRootEnv": "OMP profile 또는 디렉터리 재정의가 활성화되어 있습니다. plugin 루트를 확인할 수 없어 쓰기를 차단합니다.",
+  "plugins.error.ompRootEnv": "OMP 디렉터리 재정의 또는 잘못된 profile이 활성화되어 있습니다. plugin 루트를 확인할 수 없어 쓰기를 차단합니다.",
   "plugins.error.ompProjectAnchor": "OMP가 이 프로젝트의 plugins를 다른 상위 디렉터리에 배치합니다. 그곳에서 관리하거나 이 프로젝트에 .omp 폴더를 추가하세요.",
   "plugins.error.ompBunMissing": "이 플러그인은 npm 의존성 설치가 필요합니다. Skillshare를 실행하는 컴퓨터에 bun을 설치한 뒤 다시 미리 보세요.",
   "plugins.error.ompDependencies": "bun이 {path}에 npm 의존성을 설치하지 못해 플러그인을 이 범위에서 다시 제거했습니다. 캐시는 유지됩니다. 해당 폴더에서 `bun install --production --omit=peer --ignore-scripts`를 실행해 원인을 확인한 뒤 다시 동기화하세요.",

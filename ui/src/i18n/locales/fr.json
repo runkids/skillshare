@@ -3262,7 +3262,7 @@
   "plugins.error.ompCacheInUse": "Impossible d’allouer un emplacement de cache OMP sûr. Rien n’a été installé ni remplacé.",
   "plugins.error.ompInstallSafety": "L’installation nécessite OMP {range}, une source vérifiée et une racine de cache confirmée. Rien n’a changé.",
   "plugins.error.ompPackageImport": "Les paquets npm, Git et liés restent gérés dans OMP. Skillshare importe uniquement les plugins de marketplace.",
-  "plugins.error.ompRootEnv": "Un profil ou un répertoire OMP est redéfini. Les racines des plugins ne peuvent pas être vérifiées ; les écritures sont bloquées.",
+  "plugins.error.ompRootEnv": "Un répertoire OMP est redéfini ou un profil est invalide. Les racines des plugins ne peuvent pas être vérifiées ; les écritures sont bloquées.",
   "plugins.error.ompProjectAnchor": "OMP place les plugins de ce projet dans un autre répertoire parent. Gérez-les là-bas ou ajoutez un dossier .omp à ce projet.",
   "plugins.error.ompBunMissing": "Ce plugin a besoin de ses dépendances npm. Installez bun sur la machine qui exécute Skillshare, puis prévisualisez à nouveau.",
   "plugins.error.ompDependencies": "bun n'a pas pu installer les dépendances npm dans {path} ; le plugin a donc été retiré de cette portée et le cache est conservé. Exécutez `bun install --production --omit=peer --ignore-scripts` dans ce dossier pour voir pourquoi, puis synchronisez à nouveau.",

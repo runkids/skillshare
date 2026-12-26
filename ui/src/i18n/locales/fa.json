@@ -3262,7 +3262,7 @@
   "plugins.error.ompCacheInUse": "اختصاص مسیر ایمن حافظهٔ نهان OMP ممکن نیست. چیزی نصب یا جایگزین نشد.",
   "plugins.error.ompInstallSafety": "نصب به OMP {range}، منبع بررسی‌شده و ریشهٔ حافظهٔ نهان تأییدشده نیاز دارد. چیزی تغییر نکرد.",
   "plugins.error.ompPackageImport": "بسته‌های npm، Git و پیوندی در OMP مدیریت می‌شوند. Skillshare فقط افزونه‌های marketplace را وارد می‌کند.",
-  "plugins.error.ompRootEnv": "پروفایل یا مسیر OMP بازنویسی شده است. ریشهٔ افزونه‌ها قابل تأیید نیست؛ نوشتن مسدود است.",
+  "plugins.error.ompRootEnv": "مسیر OMP بازنویسی شده یا نام پروفایل نامعتبر است. ریشهٔ افزونه‌ها قابل تأیید نیست؛ نوشتن مسدود است.",
   "plugins.error.ompProjectAnchor": "OMP افزونه‌های این پروژه را در پوشهٔ والد دیگری قرار می‌دهد. آنجا مدیریت کنید یا پوشهٔ .omp را به این پروژه اضافه کنید.",
   "plugins.error.ompBunMissing": "این افزونه به نصب وابستگی‌های npm خود نیاز دارد. bun را روی دستگاهی که Skillshare را اجرا می‌کند نصب کنید و دوباره پیش‌نمایش بگیرید.",
   "plugins.error.ompDependencies": "bun نتوانست وابستگی‌های npm را در {path} نصب کند، بنابراین افزونه دوباره از این دامنه حذف شد؛ کش حفظ شده است. برای دیدن علت، `bun install --production --omit=peer --ignore-scripts` را در آن پوشه اجرا کنید و دوباره همگام‌سازی کنید.",

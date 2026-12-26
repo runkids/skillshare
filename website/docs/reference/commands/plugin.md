@@ -226,7 +226,7 @@ A Claude Code [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs 
 
 ### Another account of an Agent {#accounts}
 
-A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, and for `muse` with `data_dir` (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
+A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, for `muse` with `data_dir` (see below), and for an OMP account at a named profile's agent directory (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
 
 ```yaml
 targets:
@@ -255,6 +255,8 @@ targets:
 If you start that Muse with `XDG_CONFIG_HOME=~/muse-config` and `XDG_DATA_HOME=~/muse-data`, set `config_dir: ~/muse-config/muse` and `data_dir: ~/muse-data/muse`.
 
 When `XDG_DATA_HOME` in the shell running Skillshare points at an account's store, the `muse` target is blocked, since it would manage the account's plugins as yours. Run Skillshare from a shell without it to manage your own Muse plugins.
+
+An OMP account is a plugin target when its `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Skillshare runs `omp` with `OMP_PROFILE=<name>` (or the account's `cli`) and manages only that profile's plugin store, marketplace registry and cache. Another OMP `config_dir` does not redirect OMP's plugin store and is not a plugin target.
 
 The account takes the operations of the Agent it belongs to and keeps its own bindings under its own name, so a plugin can be installed in one account and not in the other. Accounts exist in global scope only: a project's plugins belong to the project, not to one account. `--target` and `--from` accept the account name, and the terminal picker and the dashboard's Plugins page list it next to the Agents.
 
@@ -477,11 +479,16 @@ continues other targets. Imported code is
 never upgraded without a reviewed source.
 
 Project operations require the selected root to match OMP's native project
-anchor; they never silently install globally or in an ancestor project. Native
-profile/config-root overrides (`PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR`,
-`OMP_PROFILE` or `PI_PROFILE`) block plugin management. A relocated native cache
-invalidates an existing preview. An arbitrary account `config_dir` does not redirect OMP's
-plugin store, so OMP account plugin targets are not supported.
+anchor; they never silently install globally or in an ancestor project. Named
+profiles are selected with `OMP_PROFILE` or `PI_PROFILE` (`OMP_PROFILE` wins whenever it is
+defined; `default` or empty selects the default profile). Each named profile has its own
+plugin store, marketplace registry and cache under `~/.omp/profiles/<name>/`, or its
+XDG data root when that profile directory exists there, and Skillshare touches only the
+selected profile. An OMP account declared with `agent: omp` and
+`config_dir: ~/.omp/profiles/<name>/agent` is offered as a plugin target pinned to that
+profile; another config directory does not redirect OMP's plugin store and is not a plugin
+target. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the default profile, still block
+plugin management. A relocated native cache invalidates an existing preview.
 
 Native npm/Git/link packages are visible in inventory but are not imported as
 marketplace plugins. Manage those packages in OMP, or add the npm package with

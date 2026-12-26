@@ -126,7 +126,14 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
 			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
 		}
-		if len(o.request.Targets) != 1 || plugin.NormalizeTarget(o.request.Targets[0]) != "omp" {
+		target := ""
+		if len(o.request.Targets) == 1 {
+			target = plugin.NormalizeTarget(o.request.Targets[0])
+		}
+		builtinOther := slices.ContainsFunc(plugin.TargetDefinitions(), func(d plugin.TargetDefinition) bool {
+			return d.Target == target && target != "omp"
+		})
+		if target == "" || builtinOther {
 			return o, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
 		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":

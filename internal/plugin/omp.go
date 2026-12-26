@@ -18,8 +18,8 @@ import (
 // plugin's npm dependencies in its cache with bun, install scripts off. Scoped removal
 // uses a non-destructive adapter that retains cache; native upgrade stays blocked. Its npm, Git
 // and linked plugins are installed by bun, which runs install scripts, so they are listed but
-// never managed. OMP accounts are not plugin targets: another config directory does not move
-// OMP's plugin roots (see accountEnv).
+// never managed. Named profiles each have their own plugin store: OMP_PROFILE/PI_PROFILE
+// select one, and an account whose config_dir is a profile's agent directory runs that profile.
 
 // marketplaceAgent reports whether an Agent installs plugins as name@marketplace from a
 // marketplace Skillshare registers for its snapshot.
@@ -32,25 +32,27 @@ var ompName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$`)
 
 func validOMPName(name string) bool { return len(name) <= 64 && ompName.MatchString(name) }
 
-// ompHostProblem is why OMP plugins cannot be managed here, "" when they can. A profile or
-// config-dir override moves OMP's roots, and a project is anchored at the nearest .omp folder,
-// else the nearest Git root: a command run elsewhere would write into another root.
-func (s *Service) ompHostProblem() (key, message string) {
-	if os.Getenv("PI_CONFIG_DIR") != "" || os.Getenv("OMP_PROFILE") != "" || os.Getenv("PI_PROFILE") != "" || os.Getenv("PI_CODING_AGENT_DIR") != "" {
-		return "plugins.error.ompRootEnv", "PI_CONFIG_DIR, PI_CODING_AGENT_DIR, OMP_PROFILE or PI_PROFILE is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked."
+// ompHostProblem resolves the plugin roots and reports why OMP plugins cannot be managed here,
+// "" when they can. A config-dir override or invalid profile leaves OMP's roots unverifiable,
+// and a project is anchored at the nearest .omp folder, else the nearest Git root: a command
+// run elsewhere would write into another root.
+func (s *Service) ompHostProblem(target string) (ompRoots, string, string) {
+	roots, key, message := s.ompRoots(target)
+	if key != "" {
+		return ompRoots{}, key, message
 	}
 	if s.ProjectRoot == "" {
-		return "", ""
+		return roots, "", ""
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "plugins.error.commandFailed", err.Error()
+		return ompRoots{}, "plugins.error.commandFailed", err.Error()
 	}
 	anchor := ompProjectAnchor(s.ProjectRoot, home)
 	if anchor == "" || filepath.Clean(anchor) == filepath.Clean(s.ProjectRoot) {
-		return "", ""
+		return roots, "", ""
 	}
-	return "plugins.error.ompProjectAnchor", fmt.Sprintf("OMP keeps this project's plugins under %s, not here; manage plugins from that folder, or add a .omp folder to this project.", anchor)
+	return roots, "plugins.error.ompProjectAnchor", fmt.Sprintf("OMP keeps this project's plugins under %s, not here; manage plugins from that folder, or add a .omp folder to this project.", anchor)
 }
 
 // ompProjectAnchor is where OMP resolves cwd's project plugins (discovery/helpers.ts
@@ -168,20 +170,18 @@ func ompGuard(h Host, c *Change) {
 	}
 }
 
-// ompDefaultCacheRoot is omp's plugin cache when no plugin is installed yet to show it.
+// ompDefaultCacheRoot is omp's plugin cache for the default profile when no plugin is
+// installed yet to show it.
 func ompDefaultCacheRoot() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" && !filepath.IsAbs(xdg) {
+	roots, err := ompProfileRoots(home, "")
+	if err != nil || ompSafePath(roots.pluginsRoot) != nil {
 		return ""
 	}
-	base := filepath.Join(home, ".omp")
-	if root := ompPluginRoot(base, filepath.Join(base, "agent")); root != "" && ompSafePath(root) == nil {
-		return filepath.Join(root, "cache", "plugins")
-	}
-	return ""
+	return roots.cacheRoot
 }
 
 // ompInstallVersion is the version omp records for a marketplace plugin whose catalog entry has

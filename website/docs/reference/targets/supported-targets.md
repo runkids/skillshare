@@ -241,9 +241,11 @@ settings. Hooks-owned files link back to Hooks only when Skillshare's ownership
 record and file hash match.
 
 [OMP plugin management](../commands/plugin.md#omp) supports marketplace-backed
-local/Git sources in native user/project scopes. OMP accounts do not redirect
-plugin storage. See the same reference for extension editing's verified-version,
-ownership and native-lock requirements.
+local/Git sources in native user/project scopes. Named profiles selected by
+`OMP_PROFILE` or `PI_PROFILE`, and OMP accounts whose `config_dir` is a profile's
+agent directory, use their own plugin store, marketplace registry and cache. See the
+same reference for extension editing's verified-version, ownership and native-lock
+requirements.
 
 OMP has no project trust prompt. Review code before syncing hooks: a written
 extension may execute at the next OMP startup.

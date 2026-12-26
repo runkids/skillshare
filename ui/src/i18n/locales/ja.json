@@ -3262,7 +3262,7 @@
   "plugins.error.ompCacheInUse": "安全な OMP キャッシュ先を確保できません。何もインストール・置換していません。",
   "plugins.error.ompInstallSafety": "インストールには OMP {range}、確認済みソースとキャッシュルートが必要です。何も変更していません。",
   "plugins.error.ompPackageImport": "OMP の npm、Git、リンクパッケージは OMP で管理してください。Skillshare は marketplace plugins のみインポートします。",
-  "plugins.error.ompRootEnv": "OMP profile またはディレクトリの上書きが有効です。plugin ルートを確認できないため書き込みません。",
+  "plugins.error.ompRootEnv": "OMP ディレクトリの上書きまたは無効な profile が有効です。plugin ルートを確認できないため書き込みません。",
   "plugins.error.ompProjectAnchor": "OMP はこのプロジェクトの plugins を別の親ディレクトリに配置します。そこで管理するか、このプロジェクトに .omp フォルダを追加してください。",
   "plugins.error.ompBunMissing": "このプラグインには npm 依存関係のインストールが必要です。Skillshare を実行しているマシンに bun をインストールしてから、もう一度プレビューしてください。",
   "plugins.error.ompDependencies": "bun が {path} に npm 依存関係をインストールできなかったため、プラグインをこのスコープから再び削除しました。キャッシュは保持されます。そのフォルダで `bun install --production --omit=peer --ignore-scripts` を実行して原因を確認し、もう一度同期してください。",

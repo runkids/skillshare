@@ -342,11 +342,16 @@ OMP の plugin コマンドはそのロックに参加しません。ネイテ�
 インポートされたコードが、レビュー済みの source なしに upgrade されることはありません。
 
 project の操作では、選択したルートが OMP ネイティブの project アンカーと一致する必要があります。
-暗黙に global や祖先の project にインストールすることはありません。ネイティブの
-プロファイル/config ルートの上書き（`PI_CONFIG_DIR`、`PI_CODING_AGENT_DIR`、
-`OMP_PROFILE`、`PI_PROFILE`）があると plugin 管理はブロックされます。ネイティブ cache が移動された場合、
-既存のプレビューは無効になります。任意のアカウントの `config_dir` は OMP の
-plugin ストアをリダイレクトしないため、OMP アカウントの plugin target はサポートされません。
+暗黙に global や祖先の project にインストールすることはありません。名前付きプロファイルは
+`OMP_PROFILE` または `PI_PROFILE` で選択します（`OMP_PROFILE` が定義されていれば常に優先され、
+`default` または空値はデフォルトプロファイルを選択します）。各名前付きプロファイルは
+`~/.omp/profiles/<name>/` に独自の plugin ストア、marketplace レジストリ、cache を持ちます
+（そのプロファイルディレクトリが XDG データルートに存在する場合はそちら）。Skillshare は選択した
+プロファイルのみを操作します。`agent: omp` と `config_dir: ~/.omp/profiles/<name>/agent` で宣言した
+OMP アカウントは、そのプロファイルに固定された plugin target として提供されます。ほかの config
+ディレクトリは OMP の plugin ストアをリダイレクトせず、plugin target にはなりません。
+`PI_CONFIG_DIR` と、デフォルトプロファイルでの `PI_CODING_AGENT_DIR` は引き続き plugin 管理を
+ブロックします。ネイティブ cache が移動された場合、既存のプレビューは無効になります。
 
 ネイティブの npm/Git/link package はインベントリに表示されますが、
 マーケットプレイスの plugin としてはインポートされません。それらの package は OMP で管理するか、後述のとおり Skillshare で npm package を追加してください。

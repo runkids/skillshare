@@ -364,14 +364,18 @@ func TestOMPProjectHostRequiresTheNativeAnchor(t *testing.T) {
 	}
 }
 
-// A profile or config-dir override moves OMP's roots; Skillshare cannot prove where its commands
-// would write, so the host is blocked instead of guessing.
+// A config-dir override moves OMP's roots; Skillshare cannot prove where its commands
+// would write, so the host is blocked instead of guessing. Named profiles are resolved.
 func TestOMPHostBlocksWhenNativeRootOverridesAreSet(t *testing.T) {
-	agents := &fakeAgents{}
-	s := agents.service(t)
-	t.Setenv("OMP_PROFILE", "work")
-	if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
-		t.Fatalf("profile override: %+v", h)
+	for _, key := range []string{"PI_CONFIG_DIR", "PI_CODING_AGENT_DIR"} {
+		t.Run(key, func(t *testing.T) {
+			agents := &fakeAgents{}
+			s := agents.service(t)
+			t.Setenv(key, filepath.Join(t.TempDir(), "override"))
+			if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
+				t.Fatalf("override: %+v", h)
+			}
+		})
 	}
 }
 

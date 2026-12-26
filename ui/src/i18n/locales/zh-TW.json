@@ -3262,7 +3262,7 @@
   "plugins.error.ompCacheInUse": "無法安全配置 OMP 快取位置，沒有安裝或取代任何內容。",
   "plugins.error.ompInstallSafety": "安裝需要 OMP {range}、已審閱的來源與可確認的快取根目錄。沒有變更任何內容。",
   "plugins.error.ompPackageImport": "OMP 的 npm、Git 與連結套件仍由 OMP 管理；Skillshare 只匯入 marketplace plugins。",
-  "plugins.error.ompRootEnv": "目前啟用了 OMP profile 或目錄覆寫。Skillshare 無法確認 plugin 根目錄，因此不會寫入。",
+  "plugins.error.ompRootEnv": "目前啟用了 OMP 目錄覆寫或 profile 名稱無效。Skillshare 無法確認 plugin 根目錄，因此不會寫入。",
   "plugins.error.ompProjectAnchor": "OMP 將這個專案的 plugins 定位在另一層上層目錄。請到該目錄管理，或在這個專案加入 .omp 資料夾。",
   "plugins.error.ompBunMissing": "這個 plugin 需要安裝 npm dependencies。請在執行 Skillshare 的電腦安裝 bun，再重新預覽。",
   "plugins.error.ompDependencies": "bun 無法在 {path} 安裝 npm dependencies，所以 plugin 已從目前範圍移除；快取會保留。請在該資料夾執行 `bun install --production --omit=peer --ignore-scripts` 查看原因，再重新同步。",

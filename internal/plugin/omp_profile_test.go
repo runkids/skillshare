@@ -1,0 +1,146 @@
+package plugin
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func ompProfileService(t *testing.T) (*Service, string, *[][]string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, key := range []string{"XDG_DATA_HOME", "PI_CONFIG_DIR", "PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	envs := &[][]string{}
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	s.Run = func(_ context.Context, _ string, env []string, bin string, args ...string) ([]byte, error) {
+		*envs = append(*envs, append([]string(nil), env...))
+		if bin != "omp" {
+			return nil, fmt.Errorf("unexpected binary %s", bin)
+		}
+		switch command := strings.Join(args, " "); command {
+		case "--version":
+			return []byte("omp/18.8.7"), nil
+		case "plugin list --json":
+			return []byte(`{"npm":[],"marketplace":[]}`), nil
+		case "plugin marketplace list":
+			return []byte("No marketplaces configured\n"), nil
+		default:
+			return nil, fmt.Errorf("unexpected omp command %q", command)
+		}
+	}
+	return s, home, envs
+}
+
+func TestOMPNamedProfileHostUsesProfileStore(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	t.Setenv("OMP_PROFILE", "work")
+	h := s.host(context.Background(), "omp")
+	want := filepath.Join(home, ".omp", "profiles", "work", "plugins", "cache", "plugins")
+	if h.Status != HostReady || h.Error != "" || h.ompCacheRoot != want {
+		t.Fatalf("profile host: %+v cache=%q want %q", h, h.ompCacheRoot, want)
+	}
+	if got := s.storeIdentity("omp"); !strings.Contains(got, filepath.Join("profiles", "work", "plugins", "cache", "plugins")) {
+		t.Fatalf("profile store identity: %s", got)
+	}
+}
+
+func TestOMPProfileEnvPrecedence(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	t.Setenv("PI_PROFILE", "legacy")
+	h := s.host(context.Background(), "omp")
+	if h.Error != "" || h.ompCacheRoot != filepath.Join(home, ".omp", "profiles", "legacy", "plugins", "cache", "plugins") {
+		t.Fatalf("PI_PROFILE fallback: %+v cache=%q", h, h.ompCacheRoot)
+	}
+	t.Setenv("OMP_PROFILE", "")
+	h = s.host(context.Background(), "omp")
+	if h.Error != "" || h.ompCacheRoot != filepath.Join(home, ".omp", "plugins", "cache", "plugins") {
+		t.Fatalf("empty OMP_PROFILE did not win: %+v cache=%q", h, h.ompCacheRoot)
+	}
+}
+
+func TestOMPProfileAccountTargetUsesOnlyItsProfile(t *testing.T) {
+	s, home, envs := ompProfileService(t)
+	accountDir := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	if err := os.MkdirAll(accountDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: accountDir}}
+	if !slices.Contains(s.targets(), "omp-work") {
+		t.Fatalf("profile account not offered: %v", s.targets())
+	}
+	if !slices.ContainsFunc(s.TargetDefinitions(), func(d TargetDefinition) bool {
+		return d.Target == "omp-work" && d.Agent == "omp" && !d.Project
+	}) {
+		t.Fatalf("profile account definition missing: %+v", s.TargetDefinitions())
+	}
+	if got := s.Accounts["omp-work"].env(); !slices.Equal(got, []string{"OMP_PROFILE=work"}) {
+		t.Fatalf("account env = %q", got)
+	}
+	t.Setenv("OMP_PROFILE", "personal")
+	h := s.host(context.Background(), "omp-work")
+	want := filepath.Join(home, ".omp", "profiles", "work", "plugins", "cache", "plugins")
+	if h.Status != HostReady || h.Error != "" || h.ompCacheRoot != want {
+		t.Fatalf("account host: %+v cache=%q want %q", h, h.ompCacheRoot, want)
+	}
+	if len(*envs) == 0 || !slices.Contains((*envs)[0], "OMP_PROFILE=work") {
+		t.Fatalf("account CLI env = %v", *envs)
+	}
+	if roots, key, _ := s.ompRoots("omp"); key != "" || roots.cacheRoot != filepath.Join(home, ".omp", "profiles", "personal", "plugins", "cache", "plugins") {
+		t.Fatalf("plain target roots = %+v key=%q", roots, key)
+	}
+}
+
+func TestOMPProfileValidationAndDirectoryOverrides(t *testing.T) {
+	s, _, _ := ompProfileService(t)
+	t.Setenv("OMP_PROFILE", "Bad/Name")
+	if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
+		t.Fatalf("invalid profile: %+v", h)
+	}
+	t.Setenv("OMP_PROFILE", "")
+	dir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
+		t.Fatalf("default agent override: %+v", h)
+	}
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("PI_CONFIG_DIR", "custom")
+	if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
+		t.Fatalf("config dir override: %+v", h)
+	}
+	t.Setenv("PI_CONFIG_DIR", "")
+	t.Setenv("OMP_PROFILE", "work")
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	if h := s.host(context.Background(), "omp"); h.Status != HostReady {
+		t.Fatalf("named profile ignores PI_CODING_AGENT_DIR: %+v", h)
+	}
+}
+
+func TestOMPProfileXDGDataRoot(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("OMP XDG routing is Unix-only")
+	}
+	s, home, _ := ompProfileService(t)
+	t.Setenv("OMP_PROFILE", "work")
+	xdg := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", xdg)
+	if h := s.host(context.Background(), "omp"); h.ompCacheRoot != filepath.Join(home, ".omp", "profiles", "work", "plugins", "cache", "plugins") {
+		t.Fatalf("without XDG profile root: %q", h.ompCacheRoot)
+	}
+	if err := os.MkdirAll(filepath.Join(xdg, "omp", "profiles", "work"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if h := s.host(context.Background(), "omp"); h.ompCacheRoot != filepath.Join(xdg, "omp", "profiles", "work", "plugins", "cache", "plugins") {
+		t.Fatalf("with XDG profile root: %q", h.ompCacheRoot)
+	}
+}
