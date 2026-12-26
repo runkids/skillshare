@@ -37,6 +37,22 @@ func TestSkillKind_Discover_SkipsTargetDotDirs(t *testing.T) {
 	}
 }
 
+func TestSkillKind_Discover_SkipsStagingDirs(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"notes", ".skillshare-notes.old.dnrfdebdvb94"} {
+		os.MkdirAll(filepath.Join(dir, name), 0o755)
+		os.WriteFile(filepath.Join(dir, name, "SKILL.md"), []byte("---\nname: notes\n---\n"), 0o644)
+	}
+
+	resources, err := SkillKind{}.Discover(dir)
+	if err != nil {
+		t.Fatalf("Discover error: %v", err)
+	}
+	if len(resources) != 1 || resources[0].RelPath != "notes" {
+		t.Errorf("expected only notes, got %+v", resources)
+	}
+}
+
 func TestSkillKind_Discover(t *testing.T) {
 	dir := t.TempDir()
 

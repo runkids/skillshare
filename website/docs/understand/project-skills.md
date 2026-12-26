@@ -206,7 +206,7 @@ skills:
 - `tracked: true`: Installed with `--track` (git repo with `.git/` preserved). When someone runs `skillshare install -p`, tracked skills are cloned with full git history so `skillshare update` works correctly.
 - `group`: Subdirectory path (corresponds to `--into` during install).
 
-Runtime metadata (install timestamps, file hashes, commit SHAs) is stored separately in `.skillshare/skills/.metadata.json` — this file is auto-managed and gitignored. A project that committed it before this rule existed should run `git rm --cached .skillshare/skills/.metadata.json` once to stop tracking it.
+Runtime metadata (install timestamps, file hashes, commit SHAs) is stored separately in `.skillshare/skills/.metadata.json` — this file is auto-managed and gitignored. A project that committed it before this rule existed should run `git rm --cached .skillshare/skills/.metadata.json` once to stop tracking it. Teammates who pull that change lose their copy of the file, so they delete the folders of their installed skills and run `skillshare install -p` to install and record them again.
 
 :::tip Portable Skill Manifest
 `config.yaml` is the declarative skill manifest. In a project, commit it to git and anyone can run `skillshare install -p && skillshare sync`. For global mode, `.metadata.json` serves as the manifest since global config doesn't need to be shared via git.
@@ -242,7 +242,7 @@ The file is written for you. You never edit it:
 
 Tracked repos are pinned too. They are reset to the pinned commit but stay on their branch, so `skillshare update` can still pull. A pin is ignored once the skill's `source` in `config.yaml` no longer matches it. Local-path sources have no commit and are not pinned.
 
-A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a tracked repo that has uncommitted changes; commit or discard them first. Nor does it touch an existing skill with no install record, tracked or not, even when the lockfile pins another commit; `--force` moves it to the pin.
+A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a skill you edited or a tracked repo with commits of your own; it says so and leaves the copy alone. `skillshare install -p --force` replaces your changes with the pinned commit. A Git checkout, which is a tracked repo or a skill folder that has its own `.git`, is not moved even then while it has uncommitted changes; commit or discard them first. A folder with the same name but no install record, such as a skill you wrote, is also left alone and reported as failed. Rename it to keep both, or run `skillshare install -p --force` to replace it. `--force` also installs skills the audit would block; deleting the folder and running `skillshare install -p` does not.
 
 Skills installed with an earlier skillshare version have no recorded commit. They are pinned the next time they are updated or reinstalled.
 
