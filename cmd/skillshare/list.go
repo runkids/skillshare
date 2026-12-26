@@ -523,8 +523,9 @@ func displayTrackedRepos(trackedRepos []string, discovered []sync.DiscoveredSkil
 	// Parallel git status checks
 	const maxDirtyWorkers = 8
 	type repoStatus struct {
-		dirty bool
-		err   error
+		dirty  bool
+		behind int
+		err    error
 	}
 	results := make([]repoStatus, len(trackedRepos))
 	sem := make(chan struct{}, maxDirtyWorkers)
@@ -538,7 +539,11 @@ func displayTrackedRepos(trackedRepos []string, discovered []sync.DiscoveredSkil
 			defer func() { <-sem }()
 			repoPath := filepath.Join(sourcePath, name)
 			dirty, err := git.IsDirty(repoPath)
-			results[idx] = repoStatus{dirty: dirty, err: err}
+			behind := 0
+			if err == nil {
+				behind = git.BehindCount(repoPath)
+			}
+			results[idx] = repoStatus{dirty: dirty, behind: behind, err: err}
 		}(i, repoName)
 	}
 	wg.Wait()
@@ -548,13 +553,19 @@ func displayTrackedRepos(trackedRepos []string, discovered []sync.DiscoveredSkil
 	for i, repoName := range trackedRepos {
 		c := counts[repoName]
 		skills := ui.DimText(" · " + sourceSkillCountText(c.Skills, c.Variants))
-		if err := results[i].err; err != nil {
+		st := results[i]
+		switch {
+		case st.err != nil:
 			ui.Row(ui.MarkWarn, repoName, "git status unknown"+skills, width)
-			ui.Note((&gitStatusError{err: err}).Error())
-		} else if results[i].dirty {
+			ui.Note((&gitStatusError{err: st.err}).Error())
+		case st.dirty && st.behind > 0:
+			ui.Row(ui.MarkWarn, repoName, "has changes · "+plural(st.behind, "commit")+" behind"+skills, width)
+		case st.dirty:
 			ui.Row(ui.MarkWarn, repoName, "has changes"+skills, width)
-		} else {
-			ui.Row(ui.MarkOK, repoName, "up to date"+skills, width)
+		case st.behind > 0:
+			ui.Row(ui.MarkWarn, repoName, plural(st.behind, "commit")+" behind"+skills, width)
+		default:
+			ui.Row(ui.MarkOK, repoName, "clean"+skills, width)
 		}
 	}
 }

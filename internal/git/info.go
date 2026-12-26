@@ -752,9 +752,20 @@ func AheadCount(dir string) int {
 }
 
 // BehindCount returns how many upstream commits HEAD lacks, as of the last
-// fetch. It returns 0 when unknown, e.g. without an upstream.
+// fetch. It falls back to origin/<branch> when no upstream tracking ref is
+// configured, and returns 0 when unknown.
 func BehindCount(dir string) int {
 	cmd := gitenv.Command("rev-list", "--count", "HEAD..@{u}")
+	cmd.Dir = dir
+	if out, err := cmd.Output(); err == nil {
+		n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+		return n
+	}
+	branch, err := GetCurrentBranch(dir)
+	if err != nil || branch == "" {
+		return 0
+	}
+	cmd = gitenv.Command("rev-list", "--count", "HEAD..origin/"+branch)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
