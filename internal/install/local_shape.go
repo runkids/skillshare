@@ -1,6 +1,8 @@
 package install
 
 import (
+	"maps"
+	"path/filepath"
 	"strings"
 )
 
@@ -12,7 +14,34 @@ const (
 	// LayoutDirectory: the whole source directory was copied, as
 	// `install <path>` does.
 	LayoutDirectory = "directory"
+	// LayoutOwnFiles: the directory was copied without the skills nested in
+	// it, which install on their own, as when one skill is picked from a folder.
+	LayoutOwnFiles = "own-files"
 )
+
+// IsLocalSource reports whether e was installed from a folder on this machine,
+// or from one skill or agent inside it.
+func (e *MetadataEntry) IsLocalSource() bool {
+	return e != nil && (e.Type == "local" || e.Type == "local-subdir")
+}
+
+// RecordedLocalPath returns the absolute path of a recorded local source. A
+// relative one resolves against baseDir, not the current directory: project
+// mode records sources as typed, relative to the project root. It returns false
+// for any other source, or a relative one when baseDir is empty.
+func RecordedLocalPath(raw, baseDir string) (string, bool) {
+	source, err := ParseSource(raw)
+	if err != nil || source.Type != SourceTypeLocalPath {
+		return "", false
+	}
+	if filepath.IsAbs(raw) || strings.HasPrefix(raw, "~") {
+		return source.Path, true
+	}
+	if baseDir == "" {
+		return "", false
+	}
+	return filepath.Join(baseDir, raw), true
+}
 
 // CopiesSkillFileOnly reports whether a local install copies only SKILL.md
 // from its source. source holds the current hashes of the source directory.
@@ -24,6 +53,9 @@ const (
 func CopiesSkillFileOnly(entry *MetadataEntry, source map[string]string) bool {
 	if entry.Layout != "" {
 		return entry.Layout == LayoutSkillFile
+	}
+	if entry.leavesOutNestedSkills() {
+		return false // a child skill, never the collection's root
 	}
 	if _, ok := entry.FileHashes["SKILL.md"]; !ok || len(entry.FileHashes) != 1 {
 		return false
@@ -37,8 +69,7 @@ func CopiesSkillFileOnly(entry *MetadataEntry, source map[string]string) bool {
 }
 
 // discoveredLocalLayout returns the layout a discovery install of skill
-// records for a local-path source, or "" when the copy is neither shape
-// (a child skill with nested skills excluded) or the source is not local.
+// records for a local-path source, or "" when the source is not local.
 func discoveredLocalLayout(discovery *DiscoveryResult, skill SkillInfo) string {
 	if discovery.Source == nil || discovery.Source.Type != SourceTypeLocalPath {
 		return ""
@@ -50,7 +81,36 @@ func discoveredLocalLayout(discovery *DiscoveryResult, skill SkillInfo) string {
 	case skill.Path == "." && !discovery.Source.HasSubdir():
 		return LayoutSkillFile
 	}
-	return ""
+	return LayoutOwnFiles
+}
+
+// leavesOutNestedSkills reports whether e is a local install that copied its
+// source without the skills nested in it. Before LayoutOwnFiles existed, such
+// a pick recorded no layout.
+func (e *MetadataEntry) leavesOutNestedSkills() bool {
+	return e != nil && (e.Layout == LayoutOwnFiles || e.Layout == "" && e.Type == "local-subdir")
+}
+
+// LocalInstallFiles narrows source, the current hashes of the directory e was
+// installed from, to the files an update of e copies.
+func (e *MetadataEntry) LocalInstallFiles(source map[string]string) map[string]string {
+	if CopiesSkillFileOnly(e, source) {
+		if hash, ok := source["SKILL.md"]; ok {
+			return map[string]string{"SKILL.md": hash}
+		}
+		return map[string]string{}
+	}
+	if !e.leavesOutNestedSkills() {
+		return source
+	}
+	files := maps.Clone(source)
+	for rel := range source {
+		dir, ok := strings.CutSuffix(rel, "/SKILL.md")
+		if ok && !recordsFilesUnder(e.FileHashes, dir) {
+			maps.DeleteFunc(files, func(f, _ string) bool { return strings.HasPrefix(f, dir+"/") })
+		}
+	}
+	return files
 }
 
 // isSkillFileOnlyLocalInstall reports whether the local skill at destPath

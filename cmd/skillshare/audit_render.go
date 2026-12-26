@@ -159,6 +159,7 @@ func launchAuditTUIWithTabs(results []*audit.Result, scanOutputs []audit.ScanOut
 	}
 
 	otherSummary.ScanErrors = otherScanErrors
+	otherSummary.BuiltinRulesOff = summary.BuiltinRulesOff
 	if otherKindFilter == kindSkills {
 		otherSummary.addSourceLinkWarnings(ctx.skillsWalk)
 	}

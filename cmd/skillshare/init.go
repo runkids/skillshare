@@ -604,6 +604,9 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	if err := gitops.CheckMovedSources(sourcePath, folders); err != nil {
 		return err
 	}
+	if err := gitops.CheckConflicts(sourcePath); err != nil {
+		return err
+	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
 	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
 	addCmd.Dir = sourcePath

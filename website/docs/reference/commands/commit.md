@@ -32,7 +32,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` stages all changes in the skills source directory, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`.
+`commit` stages all changes in the skills source directory, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`. While a merge has unresolved conflicts, `commit` stops and names the files; finish the merge with `git add` and `git commit` first.
 
 ## Options
 

@@ -661,3 +661,68 @@ func TestRestore_Agents_DryRun(t *testing.T) {
 		})
 	}
 }
+
+func TestBackup_Agents_ProjectMode_DeleteAndOplogScope(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectDir := setupProjectWithAgents(t, sb)
+	sb.WriteFile(
+		filepath.Join(projectDir, ".claude", "agents", "local-helper.md"),
+		"# Local project agent",
+	)
+
+	// Create a project agent backup using auto-resolved project scope.
+	result := sb.RunCLIInDir(projectDir, "backup", "agents", "claude")
+	result.AssertSuccess(t)
+
+	projectBackupRoot := filepath.Join(projectDir, ".skillshare", "backups")
+	entries, err := os.ReadDir(projectBackupRoot)
+	if err != nil {
+		t.Fatalf("read project backup dir %s: %v", projectBackupRoot, err)
+	}
+	var stamp string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			stamp = entry.Name()
+			break
+		}
+	}
+	if stamp == "" {
+		t.Fatalf("expected a project backup timestamp directory in %s, got entries %v", projectBackupRoot, entries)
+	}
+
+	// Seed a global backup with the exact same timestamp to ensure --delete
+	// targets the project scope rather than the global snapshot.
+	globalSnapshotFile := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups", stamp, "claude", "notes", "SKILL.md")
+	sb.WriteFile(globalSnapshotFile, "# Global skill backup")
+
+	// Verify dry-run preview selects the project agent snapshot, not the global one.
+	dryRun := sb.RunCLIInDir(projectDir, "backup", "agents", "--delete", stamp, "--dry-run")
+	dryRun.AssertSuccess(t)
+	dryRun.AssertAnyOutputContains(t, "claude-agents")
+
+	// Delete the listed project agent snapshot.
+	del := sb.RunCLIInDir(projectDir, "backup", "agents", "--delete", stamp)
+	del.AssertSuccess(t)
+	del.AssertAnyOutputContains(t, "Deleted backup "+stamp)
+
+	// Project snapshot must be gone; global snapshot with the same timestamp must survive.
+	if _, err := os.Stat(filepath.Join(projectBackupRoot, stamp)); !os.IsNotExist(err) {
+		t.Fatalf("expected project backup %s to be deleted, stat err=%v", stamp, err)
+	}
+	if _, err := os.Stat(globalSnapshotFile); err != nil {
+		t.Fatalf("expected global backup %s to remain intact: %v", globalSnapshotFile, err)
+	}
+
+	// Project oplog should record both backup creation and deletion, while global oplog has neither.
+	projLog := sb.RunCLIInDir(projectDir, "log", "-p", "--cmd", "backup", "--json")
+	projLog.AssertSuccess(t)
+	projLog.AssertAnyOutputContains(t, `"cmd":"backup"`)
+	projLog.AssertAnyOutputContains(t, `"action":"delete"`)
+
+	globalLog := sb.RunCLIInDir(projectDir, "log", "-g", "--cmd", "backup", "--json")
+	globalLog.AssertSuccess(t)
+	globalLog.AssertOutputNotContains(t, stamp)
+	globalLog.AssertOutputNotContains(t, `"target":"claude"`)
+}

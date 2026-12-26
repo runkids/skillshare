@@ -75,6 +75,7 @@ type auditSummary struct {
 	ByCategory       map[string]int `json:"byCategory,omitempty"`
 	PolicyProfile    string         `json:"policyProfile,omitempty"`
 	PolicyDedupe     string         `json:"policyDedupe,omitempty"`
+	BuiltinRulesOff  bool           `json:"builtinRulesOff,omitempty"` // audit-rules.yaml turns the built-in rules off
 }
 
 type skillEntry struct {
@@ -252,6 +253,7 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 	}
 	summary.PolicyProfile = string(policy.Profile)
 	summary.PolicyDedupe = string(policy.DedupeMode)
+	summary.BuiltinRulesOff = builtinRulesOff(projectRoot)
 	if len(catCounts) > 0 {
 		summary.ByCategory = catCounts
 	}
@@ -540,6 +542,7 @@ func (s *Server) handleAuditSkill(w http.ResponseWriter, r *http.Request) {
 			ByCategory:       byCat,
 			PolicyProfile:    string(policy.Profile),
 			PolicyDedupe:     string(policy.DedupeMode),
+			BuiltinRulesOff:  builtinRulesOff(projectRoot),
 		},
 	})
 }
@@ -703,6 +706,9 @@ func (s *Server) handlePutAuditRules(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to write rules: "+err.Error())
 		return
 	}
+	// The raw file can set any rule or the builtin switch, so scans must
+	// reload it.
+	audit.ResetGlobalCache()
 
 	writeJSON(w, map[string]any{"success": true})
 }
@@ -757,13 +763,62 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
 		return
 	}
+	builtin, err := audit.BuiltinRulesFor(projectRoot)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
+		return
+	}
 
 	patterns := audit.PatternSummary(rules)
 	writeJSON(w, map[string]any{
 		"rules":    rules,
 		"patterns": patterns,
 		"profile":  string(policy.Profile),
+		"builtin":  builtin,
 	})
+}
+
+// builtinRulesOff reports whether audit-rules.yaml turns the built-in rules
+// off, in project mode when projectRoot is set. An unreadable file makes the
+// scan itself fail.
+func builtinRulesOff(projectRoot string) bool {
+	state, err := audit.BuiltinRulesFor(projectRoot)
+	return err == nil && !state.Enabled
+}
+
+// handleSetBuiltinRules turns every built-in rule off or back on in the
+// audit-rules.yaml of the current mode. The dashboard asks before turning
+// them off; this endpoint does not.
+func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var req struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := decodeJSON(w, r, &req, defaultJSONBodyLimit); err != nil {
+		if !errors.Is(err, errBodyTooLarge) {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+		}
+		return
+	}
+	if req.Enabled == nil {
+		writeError(w, http.StatusBadRequest, "enabled required")
+		return
+	}
+
+	state, err := audit.SetBuiltinRulesFor(s.projectRoot, *req.Enabled)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "built-in rules: "+err.Error())
+		return
+	}
+	args := map[string]any{"action": "builtin", "state": "off", "scope": "ui"}
+	if *req.Enabled {
+		args["state"] = "on"
+	}
+	s.writeOpsLog("audit-rules", "ok", start, args, "")
+	writeJSON(w, map[string]any{"success": true, "builtin": state})
 }
 
 func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {

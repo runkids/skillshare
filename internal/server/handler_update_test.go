@@ -617,3 +617,55 @@ func TestUpdateAgent_InFolders(t *testing.T) {
 		t.Errorf("the update added files: %v", stray)
 	}
 }
+
+// An agent installed from a local folder updates from its file there; there is
+// no repository to clone.
+func TestUpdateAgent_LocalFolder(t *testing.T) {
+	s, _ := newTestServer(t)
+	pack := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upstream := filepath.Join(pack, "agents", "tutor.md")
+	write(upstream, "# v1\n")
+	source, err := install.ParseSource(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverLocal(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install.InstallAgentFromDiscovery(discovery, discovery.Agents[0], s.agentsSource(), install.InstallOptions{SourceDir: s.agentsSource()}); err != nil {
+		t.Fatal(err)
+	}
+	s.agentsStore = install.LoadMetadataOrNew(s.agentsSource())
+	installed := filepath.Join(s.agentsSource(), "tutor.md")
+
+	if got := s.updateAgent("tutor", false, true, false); got.Action != "up-to-date" {
+		t.Fatalf("unchanged source: %+v", got)
+	}
+	write(upstream, "# v2\n")
+	rr := httptest.NewRecorder()
+	s.handleCheckStream(rr, httptest.NewRequest(http.MethodGet, "/api/check/stream", nil))
+	if !strings.Contains(rr.Body.String(), "local source changed") {
+		t.Errorf("the check does not report the changed source: %s", rr.Body.String())
+	}
+	if got := s.updateAgent("tutor", false, true, false); got.Action != "updated" {
+		t.Fatalf("changed source: %+v", got)
+	}
+	if body, _ := os.ReadFile(installed); string(body) != "# v2\n" {
+		t.Errorf("installed agent = %q, want the new version", body)
+	}
+	write(upstream, "# v3\n")
+	write(installed, "# mine\n")
+	if got := s.updateAgent("tutor", false, true, false); got.Action != "skipped" || !strings.Contains(got.Message, "cannot be merged (try force update)") {
+		t.Errorf("edited agent: %+v", got)
+	}
+}

@@ -170,7 +170,7 @@ In project mode the page covers only the project: its agent snapshots in `.skill
 | `--global, -g` | Use global mode (default for skills) |
 | `--list, -l` | List all backups; with `-p`, the project's |
 | `--cleanup, -c` | Remove old snapshots and abandoned incomplete directories; with `-p`, the project's |
-| `--delete <timestamp>` | Delete one backup; with `-p`, from `.skillshare/backups/` |
+| `--delete <timestamp>` | Delete one backup; with `-p`, or `backup agents` inside a project, from `.skillshare/backups/` |
 | `--target, -t <name>` | Target specific backup (alternative to positional arg) |
 | `--dry-run, -n` | Preview without making changes |
 

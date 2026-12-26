@@ -26,7 +26,7 @@ _skillshare() {
     local backup_subcmds="files agents"
     local backup_files_subcmds="list show restore"
     local audit_subcmds="rules agents"
-    local audit_rules_subcmds="disable enable severity reset init"
+    local audit_rules_subcmds="disable enable severity reset init builtin"
     local ui_subcmds="start stop"
     local completion_subcmds="bash zsh fish powershell nushell"
 
@@ -61,7 +61,7 @@ _skillshare() {
     local search_flags="--json --list -l --hub --limit -n --help -h"
     local trash_flags="--all --force -f --no-tui --help -h"
     local audit_flags="--min-severity --init-rules --json --format --quiet -q --yes -y --no-tui --respect-accepted --threshold -T --group -G --profile --dedupe --analyzer --help -h"
-    local audit_rules_flags="--pattern --severity --disabled --format --no-tui --help -h"
+    local audit_rules_flags="--pattern --severity --disabled --format --no-tui --yes -y --help -h"
     local hub_flags="--help -h"
     local hub_index_flags="--source -s --output -o --full --audit --help -h"
     local hub_add_flags="--label -l --help -h"
@@ -238,6 +238,8 @@ _skillshare() {
                     rules)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "${audit_rules_subcmds} ${audit_rules_flags} ${global_flags}" -- "${cur}"))
+                        elif [[ ${cword} -eq 4 && "${words[3]}" == builtin ]]; then
+                            COMPREPLY=($(compgen -W "on off ${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         else
                             COMPREPLY=($(compgen -W "${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         fi
