@@ -10,7 +10,7 @@ description: |
   noninteractive automation, and guidance for the terminal UI.
 argument-hint: "[command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
-  version: v0.38.9
+  version: v0.39.0
 ---
 
 # Skillshare CLI
