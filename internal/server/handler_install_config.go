@@ -98,13 +98,13 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	ctx := serverInstallContext{s}
+	var warnings []string
 	if s.IsProjectMode() {
-		moved, err := install.FollowTeamMoves(ctx, false)
-		if err != nil {
+		var err error
+		if opts.Moved, warnings, err = install.FollowTeamMoves(ctx, false); err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		opts.Moved = moved
 	}
 	defer s.trackProjectLock()()
 
@@ -139,6 +139,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"installed_skills": result.InstalledSkills,
 		"failed_skills":    result.FailedSkills,
 		"skipped_skills":   result.SkippedSkills,
+		"moved_skills":     result.MovedSkills,
 	}, msg)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -150,7 +151,8 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"installedRepos":      result.InstalledRepos,
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
-		"moved":               result.Moved,
+		"moved":               len(result.MovedSkills),
+		"warnings":            warnings,
 		"failed":              result.FailedSkills,
 		"failures":            failures,
 	})

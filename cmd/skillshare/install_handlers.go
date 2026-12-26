@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -839,10 +840,16 @@ func buildConfigInstallSummary(r install.ConfigInstallResult) string {
 	} else {
 		parts = append(parts, "Installed "+plural(plainInstalled, "skill"))
 	}
-	if r.Moved > 0 {
-		parts = append(parts, fmt.Sprintf("%d moved", r.Moved))
+	n := r.Skipped
+	if len(r.MovedSkills) > 0 {
+		parts = append(parts, fmt.Sprintf("%d moved", len(r.MovedSkills)))
+		for _, name := range r.MovedSkills {
+			if slices.Contains(r.SkippedSkills, name) { // counted as moved
+				n--
+			}
+		}
 	}
-	if n := r.Skipped - r.Moved; n > 0 {
+	if n > 0 {
 		skipped := fmt.Sprintf("%d skipped", n)
 		if r.SkippedRepos > 0 {
 			kinds := []string{plural(r.SkippedRepos, "repo")}
@@ -983,6 +990,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills
 	summary.SkippedSkills = result.SkippedSkills
+	summary.MovedSkills = result.MovedSkills
 	summary.SkillCount = len(result.InstalledSkills)
 
 	if err != nil {

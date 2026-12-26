@@ -100,10 +100,16 @@ func TestHandleInstallFromConfig_MovedCopyKeepsThePin(t *testing.T) {
 	for i := range s.projectCfg.Skills {
 		s.projectCfg.Skills[i].Group = "web"
 	}
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), ".skillignore.local"), []byte("/same\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	body := installAll()
 
-	if !strings.Contains(body, `"moved":1`) || !strings.Contains(body, "web/demo") || !strings.Contains(body, "local changes") {
-		t.Errorf("response = %s, want same moved and demo kept for its edits", body)
+	if !strings.Contains(body, "web/same becomes enabled") {
+		t.Errorf("response = %s, want the warning about .skillignore.local", body)
+	}
+	if !strings.Contains(body, `"moved":2`) || !strings.Contains(body, "web/demo") || !strings.Contains(body, "local changes") {
+		t.Errorf("response = %s, want both moved and demo kept for its edits", body)
 	}
 	if data, err := os.ReadFile(filepath.Join(s.skillsSource(), "web", "demo", "SKILL.md")); err != nil || string(data) != "# Mine\n" {
 		t.Errorf("web/demo = %q, %v, want the edited copy", data, err)

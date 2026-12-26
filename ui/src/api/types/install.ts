@@ -106,8 +106,10 @@ export interface InstallFromConfigResult {
   installedRepos: number;
   installedRepoSkills: number;
   skipped: number;
-  /** Within `skipped`: already installed at another path, and moved to this one. */
+  /** Already installed at another path and moved. Each also counts as installed, skipped or failed. */
   moved: number;
+  /** What to know about the moves, such as a skill that `.skillignore` now enables. */
+  warnings: string[] | null;
   failed: string[];
   /** Why each entry in `failed` was not installed. */
   failures: { name: string; error: string }[];

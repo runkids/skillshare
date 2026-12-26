@@ -36,6 +36,8 @@ func TestFollowTeamMoves(t *testing.T) {
 		"with the skill below it":            {declared: "web/one=S web/one/in=T", installed: "one=S one/in=T", want: "web/one/in<-one/in web/one<-one"},
 		"the skill below goes elsewhere":     {declared: "web/one=S in=T", installed: "one=S one/in=T", want: "in<-one/in web/one<-one"},
 		"the skill below stays":              {declared: "web/one=S one/in=T", installed: "one=S one/in=T"},
+		"carried by its parent first":        {declared: "web/one=S z/in=T", installed: "one=S one/in=T", want: "web/one<-one z/in<-one/in"},
+		"a name that cannot be installed":    {declared: "web/a.b=S", installed: "one=S"},
 		"below a skill not installed yet":    {declared: "web=U web/one=S", installed: "one=S"},
 		"a folder is at the new path":        {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) { writeSkillAt(t, dir, "web/one", "mine") }},
 		"a file is where the folder must be": {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) { writeFileAt(t, filepath.Join(dir, "web"), "x") }},
@@ -56,6 +58,21 @@ func TestFollowTeamMoves(t *testing.T) {
 		"the new folder is below a link": {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) {
 			if err := os.Symlink(t.TempDir(), filepath.Join(dir, "web")); err != nil {
 				t.Skip(err)
+			}
+		}},
+		"the new folder is below a link to another folder": {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) {
+			writeFileAt(t, filepath.Join(dir, "other", "x"), "x")
+			if err := os.Symlink("other", filepath.Join(dir, "web")); err != nil {
+				t.Skip(err)
+			}
+		}},
+		"into a tracked checkout": {declared: "_web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) {
+			writeFileAt(t, filepath.Join(dir, "_web", "x"), "x")
+			testutil.RunGit(t, filepath.Join(dir, "_web"), "init", "-q")
+		}},
+		"the new path has a record": {declared: "web/one=S", installed: "one=S web/one=T", setup: func(t *testing.T, dir string) {
+			if err := os.RemoveAll(filepath.Join(dir, "web")); err != nil {
+				t.Fatal(err)
 			}
 		}},
 		"the team committed a file there": {declared: "web/one=S web/two=T", installed: "one=S two=T", want: "web/two<-two", setup: func(t *testing.T, dir string) {
@@ -96,7 +113,7 @@ func TestFollowTeamMoves(t *testing.T) {
 			before := treeOf(t, dir)
 
 			for _, dryRun := range []bool{true, false} {
-				moved, err := FollowTeamMoves(ctx, dryRun)
+				moved, _, err := FollowTeamMoves(ctx, dryRun)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -131,6 +148,59 @@ func TestFollowTeamMoves(t *testing.T) {
 				t.Errorf("records = %v, had %v", after.List(), store.List())
 			}
 		})
+	}
+}
+
+// A folder that came along with an earlier move is not replaced.
+func TestFollowTeamMoves_CarriedFolderAtTheNewPath(t *testing.T) {
+	dir := t.TempDir()
+	store := NewMetadataStore()
+	for path, source := range map[string]string{"one": "S", "two": "T"} {
+		writeSkillAt(t, dir, path, path)
+		store.Set(path, &MetadataEntry{Source: source})
+	}
+	if err := os.Mkdir(filepath.Join(dir, "one", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{
+		{Name: "web/one", Source: "S"}, {Name: "web/one/sub", Source: "T"},
+	}}
+	moved, _, err := FollowTeamMoves(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moved) != 1 || moved["web/one"] != "one" {
+		t.Errorf("moved = %v, want only one to web/one", moved)
+	}
+}
+
+// The saved records name the old path, so the folder goes back there.
+func TestFollowTeamMoves_RecordsCannotBeSaved(t *testing.T) {
+	if os.Geteuid() <= 0 {
+		t.Skip("needs a user that folder permissions apply to")
+	}
+	dir := t.TempDir()
+	store := NewMetadataStore()
+	writeSkillAt(t, dir, "a/one", "one")
+	writeFileAt(t, filepath.Join(dir, "b", "x"), "x")
+	store.Set("a/one", &MetadataEntry{Source: "S"})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{{Name: "b/one", Source: "S"}}}
+
+	if _, _, err := FollowTeamMoves(ctx, false); err == nil {
+		t.Error("no error for records that were not saved")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a", "one", "SKILL.md")); err != nil {
+		t.Errorf("the skill is not back: %v", err)
 	}
 }
 

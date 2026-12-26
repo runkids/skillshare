@@ -37,6 +37,7 @@ export function useInstallFromConfig() {
   const failed = new Set(result?.failed ?? []);
   /** Why the run failed, or one line per failed entry. An entry may be missing from `entries`, which lists absent ones only. */
   const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
+  const warnings = (result?.warnings ?? []).join('\n');
   const installedRepos = result?.installedRepos ?? 0;
   const installed = result?.installed ?? 0;
   const moved = result?.moved ?? 0;
@@ -95,6 +96,7 @@ export function useInstallFromConfig() {
     done,
     failed,
     reasons,
+    warnings,
     summary,
     contents,
     error,

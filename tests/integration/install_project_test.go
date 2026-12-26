@@ -362,12 +362,25 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 	edited := filepath.Join(project, ".skillshare", "skills", "one", "SKILL.md")
 	original := sb.ReadFile(edited)
 	sb.WriteFile(edited, "---\nname: one\n---\nmy edit\n")
-	sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertAnyOutputContains(t, "would move from one")
+	sb.WriteFile(filepath.Join(project, ".skillshare", "skills", ".skillignore.local"), "/one\n")
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertAnyOutputContains(t, "would move from one")
+	preview.AssertAnyOutputContains(t, "not in config.yaml: two")
+	preview.AssertOutputNotContains(t, "would clone")
+	var plan struct{ Moved, Warnings []string }
+	planned := sb.RunCLIInDir(project, "install", "-p", "--dry-run", "--json")
+	if err := json.Unmarshal([]byte(planned.Stdout), &plan); err != nil || len(plan.Moved) != 1 || len(plan.Warnings) != 1 {
+		t.Errorf("--json = %s, %v, want one move and its warning", planned.Stdout, err)
+	}
 	result := sb.RunCLIInDir(project, "install", "-p")
+	result.AssertAnyOutputContains(t, "frontend/one becomes enabled")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "moved from one")
 	result.AssertAnyOutputContains(t, "not in config.yaml: two")
 	assertShared("install -p", "frontend/one")
+	if ignored := sb.ReadFile(filepath.Join(project, ".skillshare", ".gitignore")); !strings.Contains(ignored, "skills/frontend/one") {
+		t.Errorf("Git does not ignore the new path:\n%s", ignored)
+	}
 	if sb.FileExists(filepath.Dir(edited)) {
 		t.Error("the old copy of the moved skill stays")
 	}
@@ -427,6 +440,25 @@ func TestInstallProject_FrozenLeavesTheOldPath(t *testing.T) {
 			t.Errorf("%s is missing", name)
 		}
 	}
+}
+
+// A team can move a skill and put another one at its old path.
+func TestInstallProject_PreviewsASkillAtAPathThatGetsFree(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	source := "file://" + createMultiSkillGitRepo(t, sb, "remote", []string{"one"}) + "//one"
+	other := "file://" + createMultiSkillGitRepo(t, sb, "other", []string{"one"}) + "//one"
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\nskills:\n  - name: one\n    source: "+source+"\n    group: web\n  - name: one\n    source: "+other+"\n")
+
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "would move from one")
+	preview.AssertOutputNotContains(t, "already exists")
+	result := sb.RunCLIInDir(project, "install", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Installed 1 skill, 1 moved")
 }
 
 // A skill the config no longer lists comes back when the user installs it again:
