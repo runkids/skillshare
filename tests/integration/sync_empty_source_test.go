@@ -49,7 +49,9 @@ func TestSync_EmptySourceFolder_KeepsItsSkills(t *testing.T) {
 				for _, args := range [][]string{{"diff", "--no-tui"}, {"sync", "--dry-run"}, {"sync"}} {
 					run(args...).AssertAnyOutputContains(t, warning)
 				}
-				run("diff", "--no-tui").AssertOutputNotContains(t, "to sync")
+				diff := run("diff", "--no-tui")
+				diff.AssertOutputNotContains(t, "to sync")
+				diff.AssertOutputContains(t, "Empty source folder  kept 1 skill from "+warning)
 				run("diff", "--json").AssertOutputContains(t, `"synced": true`)
 				var out struct {
 					Details []struct {
@@ -111,7 +113,7 @@ func TestSync_EmptySourceFolder_AfterRemovalOnPurpose(t *testing.T) {
 
 			removed := sb.RunCLI(strings.Fields(tt.remove)...)
 			removed.AssertSuccess(t)
-			removed.AssertAnyOutputContains(t, "skillshare "+tt.next+"  ")
+			removed.AssertAnyOutputContains(t, "skillshare "+tt.next+" ")
 			// Deleting the folder would break the link into the checkout.
 			sb.RunCLI("sync", "--dry-run").AssertOutputNotContains(t, "delete that folder")
 			sb.RunCLI(strings.Fields(tt.next)...).AssertSuccess(t)

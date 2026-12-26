@@ -250,11 +250,11 @@ skillshare sync
 ! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
 ```
 
-- 其他内容照常同步，其他孤立项仍会被清理。`diff` 和 dashboard 的 Sync 页面也会列出该文件夹，`doctor` 会把这些链接列为警告。
+- 其他内容照常同步，其他孤立项仍会被清理。`diff` 和 dashboard 的 Sync 页面也会列出该文件夹，`doctor` 会把这些链接列为警告（不包括副本）。
 - 原本在 Source 内某个空文件夹里的 Skill，其安装元数据和项目的 `skills:` 条目也会保留。
 - `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 会移除因它们而变空的文件夹，因此下一次 `sync` 会照常清理。链接的文件夹或真正的挂载点变空后无法移除，此时请按 `uninstall` 输出的提示使用 `sync --force`。如果你手动删除了某个文件夹里的最后一个 Skill，请把该文件夹也删除。
 - `sync --force` 还会替换在 Target 中修改过的 Skill，以及在 Target 中以 Source Skill 的名称添加的 Skill。
-- symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 和 `project remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
+- symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
 - 只要文件夹里有任何文件，即使是隐藏文件，就不算空。
 - 这只适用于 Skill。Agent 和 extras 在其 Source 文件夹为空时仍会被清理。
 

@@ -250,11 +250,11 @@ skillshare sync
 ! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
 ```
 
-- 나머지는 평소대로 sync되며, 다른 orphan은 계속 prune됩니다. `diff`와 대시보드의 Sync 페이지에도 그 폴더 이름이 표시되고, `doctor`는 해당 링크를 경고로 나열합니다.
+- 나머지는 평소대로 sync되며, 다른 orphan은 계속 prune됩니다. `diff`와 대시보드의 Sync 페이지에도 그 폴더 이름이 표시되고, `doctor`는 해당 링크를 경고로 나열합니다(복사본은 제외).
 - source 안의 빈 폴더에 있던 skill의 경우, install 메타데이터와 프로젝트의 `skills:` 항목도 유지됩니다.
 - `skillshare uninstall`, `skillshare move`, `skillshare update --prune`은 작업 결과 비게 된 폴더를 제거하므로, 다음 `sync`는 평소대로 prune합니다. 링크된 폴더나 실제 마운트 지점은 비어도 제거할 수 없으므로, 이때는 `uninstall` 출력의 안내대로 `sync --force`를 사용하세요. 폴더의 마지막 skill을 직접 삭제했다면 그 폴더도 삭제하세요.
 - `sync --force`는 target에서 수정한 skill이나 source의 skill과 같은 이름으로 target에 추가한 skill도 교체합니다.
-- source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`와 `project remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
+- source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
 - 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
 - 이 동작은 skills에 적용됩니다. Agents와 extras는 source 폴더가 비어 있으면 여전히 prune됩니다.
 

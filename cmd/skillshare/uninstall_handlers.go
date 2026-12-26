@@ -199,27 +199,26 @@ func uninstallTrashHint() string {
 func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, source string) {
 	cleanupUninstallTrash(mode)
 	name := target.name
-	command, note := mode.syncStep("it", target)
-	next := []string{
-		command, note,
-		"skillshare trash restore " + name + mode.reinstallFlags, "undo",
-	}
+	next := append(mode.syncSteps("it", target),
+		"skillshare trash restore "+name+mode.reinstallFlags, "undo",
+	)
 	if source != "" {
 		next = append(next, "skillshare install "+source+mode.reinstallFlags, "reinstall it later")
 	}
 	ui.Next(next...)
 }
 
-// syncStep returns the sync command that takes the removed targets out of the
-// sync targets, and what it does. Uninstall cannot remove a linked folder or a
-// mount point that it left empty, and a plain sync keeps the skills of one.
-func (m *uninstallMode) syncStep(pronoun string, removed ...*uninstallTarget) (command, note string) {
+// syncSteps are the ui.Next pairs that take the removed targets out of the sync
+// targets. Uninstall cannot remove a linked folder or a mount point that it
+// left empty, and a plain sync keeps links and copies of what was in one.
+func (m *uninstallMode) syncSteps(pronoun string, removed ...*uninstallTarget) []string {
+	steps := []string{"skillshare sync", m.syncNote(pronoun)}
 	for _, t := range removed {
 		if folder := utils.EmptyFolderAt(t.path); folder != "" {
-			return "skillshare sync --force", fmt.Sprintf("%s; without --force, sync keeps skills from %s because it is empty now", m.syncNote(pronoun), shortenPath(folder))
+			return append(steps, "skillshare sync --force", fmt.Sprintf("only if sync keeps %s because %s is empty now; also replaces skills you edited in your targets", pronoun, shortenPath(folder)))
 		}
 	}
-	return "skillshare sync", m.syncNote(pronoun)
+	return steps
 }
 
 // syncNote says what sync does after an uninstall; pronoun is "it" or "them".
@@ -807,11 +806,9 @@ func printUninstallBatch(targets []*uninstallTarget, results []uninstall.Result,
 	}
 	if len(trashed) > 0 {
 		cleanupUninstallTrash(mode)
-		command, note := mode.syncStep("them", trashed...)
-		ui.Next(
-			command, note,
+		ui.Next(append(mode.syncSteps("them", trashed...),
 			"skillshare trash list"+mode.reinstallFlags, "restore any of them within 7 days",
-		)
+		)...)
 	}
 }
 

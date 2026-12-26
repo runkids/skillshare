@@ -986,19 +986,10 @@ func diffFingerprint(items []copyDiffEntry) string {
 
 // actionCategory groups diff items by the user action needed.
 type actionCategory struct {
-	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "warn"
+	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "empty", "warn"
 	label  string // e.g. "New", "Modified", "Local Override"
 	names  []string
 	expand bool // true = list skill names
-}
-
-// title is the label in sentence case. A warning stays as written: it can name
-// a folder.
-func (c actionCategory) title() string {
-	if c.kind == "warn" {
-		return c.label
-	}
-	return sentenceCase(c.label)
 }
 
 // categorizeItems maps raw diff items to action-oriented categories.
@@ -1044,6 +1035,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("local", "local", "Local Only", item.name)
 		case item.foreign:
 			add("foreign", "foreign", "From Another Tool", item.name)
+		case item.name == emptySourceRow:
+			add("empty", "empty", "Empty source folder", item.reason)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}
@@ -1113,7 +1106,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	var groupLabels []string
 	for _, fp := range groupOrder {
 		for _, cat := range categorizeItems(groups[fp].result.items) {
-			groupLabels = append(groupLabels, cat.title())
+			groupLabels = append(groupLabels, sentenceCase(cat.label))
 		}
 	}
 	groupWidth := ui.RowWidth(groupLabels...)
@@ -1301,7 +1294,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 	cats := categorizeItems(items)
 	labels := make([]string, len(cats))
 	for i, cat := range cats {
-		labels[i] = cat.title()
+		labels[i] = sentenceCase(cat.label)
 	}
 	fileIndent := strings.Repeat(" ", width+4)
 
@@ -1312,8 +1305,8 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				agent = true
 			}
 			switch {
-			case cat.kind == "warn":
-				// Selection diagnostics describe skipped files, not sync work.
+			case cat.kind == "warn", cat.kind == "empty":
+				// These describe what sync skips or keeps, not sync work.
 			case cat.kind == "override" && agent:
 				next.forceAgents = true
 			case cat.kind == "override":

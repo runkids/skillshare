@@ -734,7 +734,7 @@ func (m diffTUIModel) buildDiffDetail() string {
 			kindStyle = theme.Success()
 		case "modified", "folder-link":
 			kindStyle = theme.Accent()
-		case "override", "kept":
+		case "override", "kept", "empty":
 			kindStyle = theme.Warning()
 		case "orphan":
 			kindStyle = theme.Danger()
@@ -747,6 +747,9 @@ func (m diffTUIModel) buildDiffDetail() string {
 		}
 
 		header := fmt.Sprintf("%s %d %s", cat.label, n, skillWord)
+		if cat.kind == "empty" {
+			header = cat.label // the text under it counts the skills
+		}
 		b.WriteString(kindStyle.Render(header))
 		b.WriteString("\n")
 
