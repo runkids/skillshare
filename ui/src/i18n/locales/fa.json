@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "از قبل در این پوشه است.",
   "move.error.name_collision": "skill دیگری در یک هدف همین نام را می‌گیرد.",
   "move.error.bundle_skill": "این skill از یک plugin بازشده آمده و همراه آن جابه‌جا می‌شود. به‌جای آن، plugin را در پوشهٔ دیگری باز کنید.",
+  "move.error.project_busy": "یک فرمان دیگر skillshare در حال تغییر این پروژه است. پس از پایان آن دوباره تلاش کنید.",
   "bundle.manage.more": "اقدام‌های افزونه {name}",
   "bundle.manage.check": "بررسی به‌روزرسانی",
   "bundle.manage.updateTo": "به‌روزرسانی به {version}",

@@ -307,7 +307,7 @@ skillshare install ./my-skill -p
 
 從另一個 source 或分支重新安裝同一個 skill 時（解除安裝之後，或用 `--force` 覆蓋現有副本），它在 `.skillshare/config.yaml` 的項目和 `skills.lock.json` 的 pin 會被換掉，隊友因此會從新的 source 安裝。其他項目不會被這台機器的安裝紀錄改寫。
 
-只要每次執行都使用同一個 state 目錄（`XDG_STATE_HOME`），而且在 macOS 上專案路徑的大小寫寫法一致，同一時間就只有一個 `install -p` 能變更同一個專案。如果另一個 install 已經在安裝到同一個專案，後一個最多等待一分鐘；若對方仍未完成，它會停止，不安裝任何內容，並顯示 `another skillshare process is still installing into this project; retry when it finishes`。停在選擇提示或設定提示的 install 也會占用該專案，因此請回答或取消提示，讓另一個繼續。只有當 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）時，`--dry-run` 才會等待，因為此時它會寫入新的檔案。如果無法使用 state 目錄（無法寫入，例如沒有家目錄的 CI 使用者；或不是絕對路徑），安裝會直接進行、不會等待，並顯示警告（使用 `--json` 時在 `warnings`）：在這種環境請一次只執行一個安裝。
+會變更專案中已安裝 skill 或 agent 的指令會輪流執行：`install -p`、`update`、`uninstall`、`move`、`link`、`unlink`、`trash restore`、從 `search` 安裝、plugin bundle，以及 dashboard 裡的相同操作。前提是每次執行都使用同一個 state 目錄（`XDG_STATE_HOME`），而且在 macOS 上專案路徑的大小寫寫法一致。其中一個正在執行時，另一個最多等待一分鐘（dashboard 為 10 秒）；若對方仍未完成，它會停止，不做任何變更，並顯示 `another skillshare process is still changing this project; retry when it finishes`。（`plugin update --all` 會先更新原生 plugin，只有 bundle 需要等待。）停在提示的指令也會占用該專案，因此請回答或取消提示，讓另一個繼續。只有當 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）時，`--dry-run` 才會等待，因為此時它會寫入新的檔案。如果無法使用 state 目錄（無法寫入，例如沒有家目錄的 CI 使用者；或不是絕對路徑），指令會直接進行、不會等待，並顯示警告（使用 `--json` 時，`install` 放在 `warnings`，其他指令輸出到 stderr；dashboard 寫入自己的 log，垃圾桶畫面則不顯示）：在這種環境請一次只執行一個指令。
 
 **Project mode 中的 tracked repos** 運作方式與 global 相同 — repo 會保留 `.git` 進行 clone，並加入 `.skillshare/.gitignore`（預設也會忽略 `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/` 與 `.metadata.json` 檔案）。`tracked: true` 旗標會自動記錄到 `.skillshare/config.yaml`：
 

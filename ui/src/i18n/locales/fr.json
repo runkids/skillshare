@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "Déjà dans ce dossier.",
   "move.error.name_collision": "Un autre skill aurait le même nom dans une cible.",
   "move.error.bundle_skill": "Ce skill vient d’un plugin décompressé et se déplace avec lui. Décompressez plutôt le plugin dans un autre dossier.",
+  "move.error.project_busy": "Une autre commande skillshare modifie ce projet. Réessayez quand elle aura fini.",
   "bundle.manage.more": "Actions du plugin {name}",
   "bundle.manage.check": "Rechercher des mises à jour",
   "bundle.manage.updateTo": "Mettre à jour vers {version}",

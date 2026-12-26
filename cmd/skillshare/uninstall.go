@@ -619,8 +619,7 @@ func cmdUninstall(args []string) error {
 			}
 			agentsDir := projectCfg.EffectiveAgentsSource(cwd)
 			opts.force = opts.force || opts.jsonOutput
-			err := cmdUninstallAgents(agentsDir, opts, config.ProjectConfigPath(cwd), trash.ProjectAgentTrashDir(cwd), start)
-			return err
+			return uninstallProjectAgents(cwd, agentsDir, opts, start)
 		}
 		return cmdUninstallProject(rest, cwd)
 	}

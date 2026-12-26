@@ -1463,6 +1463,7 @@
   "move.error.same_folder": "Already in this folder.",
   "move.error.name_collision": "Another skill would get the same name in a target.",
   "move.error.bundle_skill": "This skill comes from an unpacked plugin and moves with it. Unpack the plugin into another folder instead.",
+  "move.error.project_busy": "Another skillshare command is changing this project. Try again when it finishes.",
   "bundle.manage.more": "{name} plugin actions",
   "bundle.manage.check": "Check for updates",
   "bundle.manage.updateTo": "Update to {version}",
