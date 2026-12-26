@@ -38,9 +38,11 @@ type installJSONOutput struct {
 	Into     string                 `json:"into,omitempty"`
 	Skills   []string               `json:"skills"`
 	Skipped  []string               `json:"skipped"`
+	Moved    []string               `json:"moved,omitempty"`
 	Failed   []string               `json:"failed"`
 	Duration string                 `json:"duration"`
 	Error    string                 `json:"error,omitempty"`
+	Warnings []string               `json:"warnings,omitempty"`
 	Planned  *[]installPlannedSkill `json:"planned,omitempty"`
 	Frozen   []install.FrozenCheck  `json:"frozen,omitempty"`
 }
@@ -51,7 +53,9 @@ type installLogSummary struct {
 	SkillCount      int
 	InstalledSkills []string
 	SkippedSkills   []string
+	MovedSkills     []string // also in one of the lists above or below
 	FailedSkills    []string
+	Warnings        []string
 	PlannedSkills   []installPlannedSkill
 	TrackedRepo     string   // name of the repo a --track install added or found
 	SkillsOnly      []string // the skills in the two lists above, once WithAgents
@@ -777,6 +781,8 @@ func installOutputJSON(summary installLogSummary, start time.Time, installErr er
 		Into:     summary.Into,
 		Skills:   summary.InstalledSkills,
 		Skipped:  summary.SkippedSkills,
+		Moved:    summary.MovedSkills,
+		Warnings: summary.Warnings,
 		Failed:   summary.FailedSkills,
 		Duration: formatDuration(start),
 	}
@@ -844,6 +850,9 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	}
 	if len(summary.SkippedSkills) > 0 {
 		fields["skipped_skills"] = summary.SkippedSkills
+	}
+	if len(summary.MovedSkills) > 0 {
+		fields["moved_skills"] = summary.MovedSkills
 	}
 	if len(summary.FailedSkills) > 0 {
 		fields["failed_skills"] = summary.FailedSkills

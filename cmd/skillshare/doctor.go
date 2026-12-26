@@ -11,9 +11,11 @@ import (
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/listing"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -339,7 +341,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkTheme(result)
 
 	if !isProject {
-		checkGitStatus(cfg.EffectiveSkillsSource(), result)
+		checkGitStatus(cfg, result)
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
@@ -349,6 +351,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	projectRoot := ""
 	if len(projectRoots) > 0 {
 		projectRoot = projectRoots[0]
+	}
+	if isProject && projectRoot != "" {
+		checkProjectLockfile(projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -930,11 +935,11 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 	}
 }
 
-// checkGitStatus checks if source is a git repo and its status. Git can be slow
-// on a large source, so a streamed doctor runs it in the background.
-func checkGitStatus(source string, result *doctorResult) {
+// checkGitStatus checks if the configured git root is a git repo and its status.
+// Git can be slow on a large source, so a streamed doctor runs it in the background.
+func checkGitStatus(cfg *config.Config, result *doctorResult) {
 	result.later("git_status", "Checking Git...", func() func(*doctorResult) {
-		status, row, message := gitSourceStatus(source)
+		status, row, message, details, suggestions := gitSourceStatus(cfg)
 		return func(result *doctorResult) {
 			mark := ui.MarkOK
 			if status == checkWarning {
@@ -942,39 +947,71 @@ func checkGitStatus(source string, result *doctorResult) {
 				result.addWarning()
 			}
 			ui.Row(mark, "Git", row, doctorWidth)
-			result.addCheck("git_status", status, message, nil)
+			for _, s := range suggestions {
+				ui.Note(s)
+			}
+			result.addCheckWithSuggestions("git_status", status, message, details, suggestions)
 		}
 	})
 }
 
-// gitSourceStatus runs Git in source and returns the check status, the text row
-// and the JSON message.
-func gitSourceStatus(source string) (status, row, message string) {
+func formatNestedRepoList(nested []string) string {
+	const limit = 3
+	if len(nested) <= limit {
+		return strings.Join(nested, ", ")
+	}
+	return fmt.Sprintf("%s, +%d more", strings.Join(nested[:limit], ", "), len(nested)-limit)
+}
+
+// gitSourceStatus runs Git in the configured git root and returns the check
+// status, the text row, JSON message, details, and suggestions.
+func gitSourceStatus(cfg *config.Config) (status, row, message string, details, suggestions []string) {
+	gitRoot, skillsSource := cfg.EffectiveGitRoot(), cfg.EffectiveSkillsSource()
+	if !config.ValidGitRoot(cfg.GitRoot) {
+		row := fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot)
+		return checkWarning, row, "Git: " + row, nil, []string{validGitRootsHint()}
+	}
+	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
+		row := fmt.Sprintf("git_root is %s, but the repository is at %s", configuredGitRoot(cfg), utils.FoldHomePath(dir))
+		return checkWarning, row, "Git: " + row, nil, gitRootFixes(cfg, scope)
+	}
+
 	cmd := gitenv.Command("rev-parse", "--is-inside-work-tree")
-	cmd.Dir = source
+	cmd.Dir = gitRoot
 	if err := cmd.Run(); err != nil {
-		return checkWarning, "not initialized (recommended for backup)", "Git: not initialized (recommended for backup)"
+		return checkWarning, "not initialized (recommended for backup)", "Git: not initialized (recommended for backup)", nil, nil
+	}
+
+	// Check for nested git repositories that block commit/push (same check as gitSafetySweep).
+	if nested, err := gitops.NestedRepos(gitRoot, skillsSource); err == nil && len(nested) > 0 {
+		shown := formatNestedRepoList(nested)
+		hint := "Disable nested .git before commit/push: " + disableNestedCommand(gitRoot, nested)
+		return checkWarning,
+			fmt.Sprintf("%s (%s) — blocks commit and push", plural(len(nested), "nested git repo"), shown),
+			fmt.Sprintf("Git: %s (%s) — commit and push will be refused", plural(len(nested), "nested git repo"), strings.Join(nested, ", ")),
+			nested,
+			[]string{hint}
 	}
 
 	// Check for uncommitted changes
-	changes, err := getGitChanges(source, source)
+	changes, err := getGitChanges(gitRoot, skillsSource)
 	if err != nil {
-		return checkWarning, "unable to check status", "Git: unable to check status"
+		return checkWarning, "unable to check status", "Git: unable to check status", nil, nil
 	}
 
 	if changes != "" {
 		lines := strings.Split(changes, "\n")
-		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines))
+		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines)), nil, nil
 	}
 
 	// Check for remote
 	cmd = gitenv.Command("remote")
-	cmd.Dir = source
+	cmd.Dir = gitRoot
 	output, err := cmd.Output()
 	if err == nil && len(strings.TrimSpace(string(output))) == 0 {
-		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)"
+		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)", nil, nil
 	}
-	return checkPass, "initialized with remote", "Git: initialized with remote"
+	return checkPass, "initialized with remote", "Git: initialized with remote", nil, nil
 }
 
 // checkSkillsValidity checks if all skills have valid SKILL.md files
@@ -1057,6 +1094,16 @@ func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorR
 		result.addCheck("skills_validity", checkWarning, fmt.Sprintf("Skills without SKILL.md: %s", strings.Join(invalid, ", ")), invalid)
 	} else {
 		result.addCheck("skills_validity", checkPass, "All skills have valid SKILL.md", nil)
+	}
+}
+
+// checkProjectLockfile reports an unreadable project skills.lock.json.
+// A missing lockfile is expected and stays silent.
+func checkProjectLockfile(projectRoot string, result *doctorResult) {
+	if _, err := install.LoadLock(projectdir.Resolve(projectRoot)); err != nil {
+		ui.Row(ui.MarkFail, "Lockfile", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("lockfile", checkError, err.Error(), nil)
 	}
 }
 

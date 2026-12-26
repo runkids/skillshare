@@ -125,8 +125,9 @@ Version
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
 | Source link | One line per first-level symlink or Windows junction in the skills source. With [`follow_source_links`](../targets/configuration.md#follow_source_links) off (the default): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. With it on: info `followed as a directory (follow_source_links)`, or a warning `not followed: <reason>` (target missing, the source root or a parent, or a sync target overlap) |
 | Leftovers | Shown only when there are any: hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the skills source. They are not listed as skills, and `commit`, `push` and `pull` leave them out. Doctor never deletes them. It suggests `skillshare uninstall <folder>`, which moves them to trash, or renaming the folder back when it is the only copy of the skill. In `--json` the check is `leftover_folders` |
+| Lockfile | Project mode, shown only when `.skillshare/skills.lock.json` cannot be read, such as after a merge conflict. This is an error. In `--json` the check is `lockfile` |
 | Links | System can create symlinks |
-| Git | Repository status and remote configuration |
+| Git | Repository status and remote configuration of the folder [`git_root`](./commit.md#git-root-scope) selects. Warns about what `commit` and `push` refuse: a `git_root` that is not a valid scope, a repository in another folder, and a subfolder with its own `.git` that is neither ignored nor a submodule |
 
 Source-link checks apply in both global and project mode. The source root is resolved as in discovery; only its first-level entries are checked. No source-link output is added when there are none. Each link also appears as an `undeclared_source_links` check in `doctor --json`, with status `info`, or `warning` for a link the policy skipped.
 

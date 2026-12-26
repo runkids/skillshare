@@ -148,12 +148,21 @@ func resetTrackedToCommit(repoPath, sha string, extraEnv []string) error {
 	return gitResetHard(repoPath, target)
 }
 
+// checkRepoCleanForRelock rejects uncommitted edits in a git checkout before
+// moving it to a locked commit.
+func checkRepoCleanForRelock(repoPath string) error {
+	if out, err := gitOutput(repoPath, "status", "--porcelain", "--untracked-files=normal"); err != nil || out != "" {
+		return fmt.Errorf("uncommitted changes in %s: commit or discard them, then install again", filepath.Base(repoPath))
+	}
+	return nil
+}
+
 // fetchLockedCommit makes the locked commit available in a repo without
 // uncommitted changes and returns what to reset to.
 func fetchLockedCommit(repoPath, sha string, extraEnv []string) (string, error) {
 	// Local edits are the user's; update refuses to run over them and so does this.
-	if out, err := gitOutput(repoPath, "status", "--porcelain", "--untracked-files=normal"); err != nil || out != "" {
-		return "", fmt.Errorf("uncommitted changes in %s: commit or discard them, then install again", filepath.Base(repoPath))
+	if err := checkRepoCleanForRelock(repoPath); err != nil {
+		return "", err
 	}
 	// Tracked repos are cloned at depth 1. Resetting such a clone to an older
 	// commit leaves the branch with no ancestor in common with origin, and the
@@ -247,6 +256,23 @@ func gitOutput(repoPath string, args ...string) (string, error) {
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err
+}
+
+// checkRelockGitRepo runs the guards of relockGitRepo that need no network, for
+// --dry-run. ownCommits reports local commits: the real run fetches before it
+// refuses them, and only that shows whether they reached origin in the meantime.
+func checkRelockGitRepo(repoPath, sha, installed string, opts InstallOptions) (ownCommits bool, err error) {
+	before, err := getGitFullHash(repoPath)
+	if err != nil || before == "" {
+		return false, fmt.Errorf("cannot read the current commit of %s", repoPath)
+	}
+	if strings.HasPrefix(before, sha) {
+		return false, nil
+	}
+	if err := checkRepoCleanForRelock(repoPath); err != nil {
+		return false, err
+	}
+	return !opts.Force && HasOwnCommits(repoPath, installed, []string{"GIT_ALLOW_PROTOCOL=none"}), nil
 }
 
 // relockGitRepo moves an installed git checkout (tracked repo, or a skill that
