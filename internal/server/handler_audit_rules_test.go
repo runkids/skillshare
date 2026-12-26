@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 )
 
 func TestHandleGetAuditRules_NotExist(t *testing.T) {
@@ -187,6 +188,67 @@ func TestHandleToggleRule_RefusesWhatHasNoEffect(t *testing.T) {
 	for _, id := range []string{"id: python-bytecode", "id: dataflow-taint\n"} {
 		if !strings.Contains(string(data), id) {
 			t.Errorf("the rules file has no %q:\n%s", id, data)
+		}
+	}
+}
+
+func TestHandleAuditRules_WritesOpsLog(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	do := func(method, target, body string) int {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(method, target, strings.NewReader(body))
+		s.handler.ServeHTTP(rr, req)
+		return rr.Code
+	}
+
+	steps := []struct {
+		name   string
+		method string
+		target string
+		body   string
+		want   int
+		action string
+		key    string
+		val    string
+	}{
+		{"init", http.MethodPost, "/api/audit/rules", "", http.StatusOK, "init", "", ""},
+		{"save", http.MethodPut, "/api/audit/rules", `{"raw":"rules:\n  - id: prompt-injection-0\n    enabled: false\n"}`, http.StatusOK, "save", "", ""},
+		{"enable-id", http.MethodPost, "/api/audit/rules/toggle", `{"id":"prompt-injection-0","enabled":true}`, http.StatusOK, "enable", "ids", "prompt-injection-0"},
+		{"disable-pattern", http.MethodPost, "/api/audit/rules/toggle", `{"pattern":"destructive-commands","enabled":false}`, http.StatusOK, "disable", "pattern", "destructive-commands"},
+		{"severity-id", http.MethodPost, "/api/audit/rules/toggle", `{"id":"prompt-injection-0","severity":"HIGH"}`, http.StatusOK, "severity", "severity", "HIGH"},
+		{"reset", http.MethodPost, "/api/audit/rules/reset", "", http.StatusOK, "reset", "", ""},
+	}
+
+	for _, step := range steps {
+		if got := do(step.method, step.target, step.body); got != step.want {
+			t.Fatalf("%s: got status %d, want %d", step.name, got, step.want)
+		}
+	}
+
+	entries, err := oplog.Read(s.configPath(), oplog.OpsFile, 0)
+	if err != nil {
+		t.Fatalf("oplog.Read failed: %v", err)
+	}
+	if len(entries) != len(steps) {
+		t.Fatalf("got %d opslog entries, want %d: %+v", len(entries), len(steps), entries)
+	}
+	// oplog.Read returns newest-first.
+	for i, step := range steps {
+		e := entries[len(entries)-1-i]
+		if e.Command != "audit-rules" || e.Status != "ok" {
+			t.Errorf("%s: got cmd=%q status=%q, want audit-rules/ok", step.name, e.Command, e.Status)
+		}
+		if e.Args["action"] != step.action || e.Args["scope"] != "ui" {
+			t.Errorf("%s: got args=%+v, want action=%q scope=ui", step.name, e.Args, step.action)
+		}
+		if step.key == "ids" {
+			ids, ok := e.Args["ids"].([]any)
+			if !ok || len(ids) != 1 || ids[0] != step.val {
+				t.Errorf("%s: got ids=%v, want [%s]", step.name, e.Args["ids"], step.val)
+			}
+		} else if step.key != "" && e.Args[step.key] != step.val {
+			t.Errorf("%s: got %s=%v, want %q", step.name, step.key, e.Args[step.key], step.val)
 		}
 	}
 }
