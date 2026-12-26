@@ -129,6 +129,7 @@ func TestEmptySources_Keeps(t *testing.T) {
 // A flat name does not tell a folder from a "__" in a name, so sync records
 // where each copy came from.
 func TestEmptyAgentSources_CopiesKnowTheirFolder(t *testing.T) {
+	t.Cleanup(SetFileLinksForTest(false)) // merge mode copies too
 	for _, tt := range []struct {
 		agent, empty string
 		kept         bool
@@ -138,7 +139,11 @@ func TestEmptyAgentSources_CopiesKnowTheirFolder(t *testing.T) {
 		{"a__b.md", "a", false}, // deleted from the root, next to an unrelated empty folder
 		{"a__b/c.md", "a", false},
 	} {
-		for _, ext := range []string{"", "toml"} {
+		for _, mode := range []string{"copy", "merge", "toml"} {
+			ext := ""
+			if mode == "toml" {
+				mode, ext = "copy", "toml"
+			}
 			source, target := t.TempDir(), t.TempDir()
 			for _, rel := range []string{"keep.md", "a__b/keep.md", tt.agent} {
 				if rel == "a__b/keep.md" && tt.empty == "a__b" {
@@ -156,7 +161,7 @@ func TestEmptyAgentSources_CopiesKnowTheirFolder(t *testing.T) {
 					if _, err := SyncAgentsTransform(agents, source, target, "copy", spec, false, false); err != nil {
 						t.Fatal(err)
 					}
-				} else if _, err := SyncAgents(agents, source, target, "copy", false, false); err != nil {
+				} else if _, err := SyncAgents(agents, source, target, mode, false, false); err != nil {
 					t.Fatal(err)
 				}
 				empty := NewEmptyAgentSources(target, source)
@@ -178,7 +183,14 @@ func TestEmptyAgentSources_CopiesKnowTheirFolder(t *testing.T) {
 					break
 				}
 				if res := run(); (len(res.Warnings) == 1) != tt.kept || (len(res.Pruned) == 0) != tt.kept {
-					t.Errorf("%s %s run %d: %+v", tt.agent, ext, i+1, res)
+					t.Errorf("%s %s %s run %d: %+v", tt.agent, mode, ext, i+1, res)
+				}
+				manifest, err := ReadManifest(target)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(manifest.Origins) != len(manifest.Managed) {
+					t.Errorf("%s %s %s: origins %v of copies %v", tt.agent, mode, ext, manifest.Origins, manifest.Managed)
 				}
 			}
 		}

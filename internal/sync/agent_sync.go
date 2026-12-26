@@ -217,7 +217,6 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 	}
 
 	if !dryRun {
-		copies.recordOrigins(agents, "")
 		if err := copies.save(); err != nil {
 			return nil, fmt.Errorf("failed to update agent manifest: %w", err)
 		}

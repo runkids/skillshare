@@ -207,6 +207,15 @@ func TestSync_EmptySourceFolder_KeepsAgentsAndExtras(t *testing.T) {
 						diff.AssertOutputContains(t, "Empty source folder  kept 1 agent"+warning)
 					}
 
+					if kind == "agents" && mode == "merge" {
+						added := filepath.Join(source, "new.md")
+						sb.WriteFile(added, "---\nname: new\ndescription: demo\n---\n")
+						run("doctor").AssertAnyOutputContains(t, "drift (1/2 agents linked); kept 1 agent"+warning)
+						if err := os.Remove(added); err != nil {
+							t.Fatal(err)
+						}
+					}
+
 					// The drive is back: the entries are still managed.
 					if err := os.Remove(mount); err != nil {
 						t.Fatal(err)

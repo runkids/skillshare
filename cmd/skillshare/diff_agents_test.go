@@ -159,6 +159,16 @@ func TestComputeAgentDiff_EmptySourceKeepsConvertedFiles(t *testing.T) {
 	}
 }
 
+func TestCategorizeItems_ListsEachEmptySourceFolderOnItsOwn(t *testing.T) {
+	cats := categorizeItems([]copyDiffEntry{
+		{action: "skip", name: emptySourceRow, reason: "kept 1 skill from /s"},
+		{action: "skip", name: emptySourceRow, reason: "kept 1 agent from /a", kind: "agent"},
+	})
+	if len(cats) != 2 || cats[0].names[0] == cats[1].names[0] {
+		t.Errorf("%+v", cats)
+	}
+}
+
 func TestComputeAgentDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 	srcDir, targetDir := t.TempDir(), t.TempDir()
 	srcFile := filepath.Join(srcDir, "reviewer.md")
