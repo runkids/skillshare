@@ -7,6 +7,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -122,9 +123,9 @@ func cmdExtrasAddTarget(args []string) error {
 	}
 
 	storedPath := storedExtraTargetPath(mode, cwd, addPath)
-	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as}
-	if syncMode != "" {
-		et.Mode = syncMode
+	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as, Mode: syncMode}
+	if extras[idx].File != "" && et.Mode == "" && sync.NeedsCopy(singleFileTargetPath(extras[idx], et)) {
+		et.Mode = "copy"
 	}
 	if err := config.ValidateExtraConfig(config.ExtraConfig{Name: name, File: extras[idx].File, Targets: []config.ExtraTargetConfig{et}}); err != nil {
 		return err

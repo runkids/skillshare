@@ -75,7 +75,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--target <path>` | target 디렉터리 경로 (반복 가능) |
 | `--file <filename>` | source 디렉터리에서 이 파일만 동기화하여 [single-file extra](#single-file-extras)를 만듭니다. `/`나 `\` 없는 단순한 파일 이름 |
 | `--as <filename>` | 모든 target에 쓸 파일 이름 (기본값: `--file` 이름). `--file` 필요 |
-| `--mode <mode>` | 동기화 mode: `merge` (기본값), `copy`, 또는 `symlink`. `import`는 `--file`과 함께만 사용 가능 |
+| `--mode <mode>` | 동기화 mode: `merge` (기본값, 단일 파일 이름이 `.goosehints`이면 `copy`), `copy`, 또는 `symlink`. `import`는 `--file`과 함께만 사용 가능 |
 | `--flatten` | 하위 디렉터리의 파일을 target 루트에 바로 동기화 (`symlink` mode 또는 `--file`과 함께 사용 불가) |
 | `--include <pattern>` | 일치하는 파일만 동기화 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
 | `--exclude <pattern>` | 일치하는 파일 건너뛰기 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
@@ -595,8 +595,8 @@ extras:
 
 | Mode | Target 파일 |
 |------|-------------|
-| `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본) |
-| `copy` | source 파일의 복사본 |
+| `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본). `.goosehints`가 프로젝트 밖의 source를 가리키는 링크이면 Goose가 무시하므로 sync가 경고함 |
+| `copy` | source 파일의 복사본. `--mode`를 생략하면 `extras init`과 `--add-target`은 `.goosehints`에 이 mode를 저장함 |
 | `import` | 사용자의 파일 그대로, 맨 위 관리 블록에 `@<source file>` 한 줄 추가 |
 
 `import`는 `@` 줄을 `<!-- skillshare:instructions:begin -->`과

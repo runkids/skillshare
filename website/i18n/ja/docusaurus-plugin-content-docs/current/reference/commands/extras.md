@@ -75,7 +75,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--target <path>` | Target ディレクトリのパス（複数指定可） |
 | `--file <filename>` | Source ディレクトリ内のこのファイルだけを sync し、[単一ファイルの Extras](#single-file-extras) にする。`/` や `\` を含まない単純なファイル名 |
 | `--as <filename>` | すべての Target で書き出すファイル名（デフォルト: `--file` の名前）。`--file` が必要 |
-| `--mode <mode>` | sync モード: `merge`（デフォルト）、`copy`、または `symlink`。`import` は `--file` 指定時のみ |
+| `--mode <mode>` | sync モード: `merge`（デフォルト。単一ファイルの名前が `.goosehints` なら `copy`）、`copy`、または `symlink`。`import` は `--file` 指定時のみ |
 | `--flatten` | サブディレクトリ内のファイルを Target のルート直下に sync する（`symlink` モードや `--file` とは併用不可） |
 | `--include <pattern>` | 一致するファイルだけを sync する（[ファイルフィルター](#choosing-files)）。複数指定可。`symlink` モードや `--file` とは併用不可 |
 | `--exclude <pattern>` | 一致するファイルをスキップする（[ファイルフィルター](#choosing-files)）。複数指定可。`symlink` モードや `--file` とは併用不可 |
@@ -576,8 +576,8 @@ extras:
 
 | モード | Target のファイル |
 |------|-------------|
-| `merge`（デフォルト）または `symlink` | Source ファイルへのシンボリックリンク（Developer Mode がオフの Windows ではコピー） |
-| `copy` | Source ファイルのコピー |
+| `merge`（デフォルト）または `symlink` | Source ファイルへのシンボリックリンク（Developer Mode がオフの Windows ではコピー）。`.goosehints` がプロジェクト外の Source へのリンクの場合、Goose が無視するため sync が警告する |
+| `copy` | Source ファイルのコピー。`--mode` を省略すると、`extras init` と `--add-target` は `.goosehints` にこのモードを保存する |
 | `import` | あなたのファイル。先頭の管理ブロック内に `@<source file>` 行が入る |
 
 `import` は `@` 行を `<!-- skillshare:instructions:begin -->` と

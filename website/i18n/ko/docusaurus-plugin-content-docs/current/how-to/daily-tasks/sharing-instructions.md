@@ -168,7 +168,8 @@ target이 공유 파일을 쓰는 방식은 `@` import를 따르는지에 따라
 
 - **그 밖의 target**(codex, gemini 등)은 공유 파일 하나를 씁니다. 기존 파일은 백업된 뒤
   공유 파일에 대한 링크(symlink)로 교체됩니다. Developer Mode가 없는 Windows에서는
-  파일 링크를 쓸 수 없으므로 대신 복사본으로 교체됩니다.
+  파일 링크를 쓸 수 없으므로 대신 복사본으로 교체됩니다. Goose는 자체 폴더 밖의 파일을
+  가리키는 링크를 무시하므로 모든 운영체제에서 복사본을 받습니다.
 
 전역 모드에서 공유 파일 하나는 다음과 같이 각 target에 전달됩니다.
 
@@ -228,8 +229,11 @@ flowchart LR
 파일 링크를 사용할 수 없으면 **Targets** 옆의 정보 툴팁에 Windows Developer Mode 설명이 표시됩니다. 지침 파일의 경고와 오류는 대시보드 언어로 표시되며, 알 수 없는 코드는 원래 영어 메시지로 표시됩니다.
 
 선택기는 기본값을 표시합니다. `@` import를 따르는 target은 `import`, 그 밖에는
-`symlink`이며, Developer Mode가 없는 Windows에서는 `copy`입니다. 공유 파일을 둘 이상 쓰는
+`symlink`이며, goose와 Developer Mode가 없는 Windows에서는 `copy`입니다. 공유 파일을 둘 이상 쓰는
 target은 `import`만 쓸 수 있습니다. mode를 바꾸면 target이 바로 sync됩니다. `import`로 되돌리면 마지막 `import` mode의 자체 내용(사용한 적이 없다면 연결 전 내용)과 import 블록이 함께 돌아옵니다.
+
+Goose는 자체 폴더 밖의 파일을 가리키는 링크를 무시하므로, `symlink` mode인 goose 파일에는
+이전 버전에서 만든 링크를 포함해 경고가 표시됩니다. mode 선택기에서 `copy`로 전환하세요.
 
 Windows에서 파일이 폴더로 만들어진 링크인 target에는 도구가 읽을 수 없다는 경고가
 표시됩니다. `copy`로 전환하거나 `skillshare sync extras`를 실행하면 해결됩니다.
@@ -294,7 +298,7 @@ target 아래의 **다른 위치**에는 공유 파일이 쓰이는 곳 중 목�
 
 - **폴더**: 전체 경로 또는 `~`로 시작하는 경로. 없으면 만들어집니다.
 - **파일 이름**: 비워 두면 공유 파일의 이름인 `AGENTS.md`를 사용합니다.
-- 이 위치가 파일을 받는 방식: `symlink`(기본값), `copy`, `import`. `import`는 이 파일을 읽는 도구가
+- 이 위치가 파일을 받는 방식: `symlink`(기본값, `.goosehints`이면 `copy`), `copy`, `import`. `import`는 이 파일을 읽는 도구가
   `@import`를 지원한다고 체크한 뒤에만 고를 수 있습니다. 지원하지 않는 도구에는 경로 한 줄만 보이기
   때문입니다. Developer Mode가 꺼진 Windows에서는 `symlink`를 쓸 수 없고 `copy`가 기본값입니다.
 

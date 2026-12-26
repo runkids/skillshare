@@ -75,7 +75,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--target <path>` | Target 目录路径（可重复） |
 | `--file <filename>` | 只同步 source 目录中的这个文件，创建一个[单文件 extra](#single-file-extras)。必须是单纯的文件名，不能包含 `/` 或 `\` |
 | `--as <filename>` | 写入每个 target 的文件名（默认为 `--file` 的名称）。需要搭配 `--file` |
-| `--mode <mode>` | Sync mode：`merge`（默认）、`copy` 或 `symlink`；`import` 仅可搭配 `--file` |
+| `--mode <mode>` | Sync mode：`merge`（默认；单个文件名为 `.goosehints` 时为 `copy`）、`copy` 或 `symlink`；`import` 仅可搭配 `--file` |
 | `--flatten` | 将子目录中的文件直接同步到 target 根目录（不能与 `symlink` mode 或 `--file` 一起使用） |
 | `--include <pattern>` | 只同步匹配的文件（[文件筛选](#choosing-files)），可重复。不能与 `symlink` mode 或 `--file` 一起使用 |
 | `--exclude <pattern>` | 跳过匹配的文件（[文件筛选](#choosing-files)），可重复。不能与 `symlink` mode 或 `--file` 一起使用 |
@@ -579,8 +579,8 @@ extras:
 
 | Mode | Target 文件 |
 |------|-------------|
-| `merge`（默认）或 `symlink` | 指向 source 文件的 symlink（在未开启 Developer Mode 的 Windows 上为副本） |
-| `copy` | source 文件的副本 |
+| `merge`（默认）或 `symlink` | 指向 source 文件的 symlink（在未开启 Developer Mode 的 Windows 上为副本）。`.goosehints` 链接到项目之外的 source 时，sync 会显示警告，因为 Goose 会忽略它 |
+| `copy` | source 文件的副本。省略 `--mode` 时，`extras init` 和 `--add-target` 会为 `.goosehints` 保存此 mode |
 | `import` | 你自己的文件，顶部的受管区块中有一行 `@<source file>` |
 
 `import` 把 `@` 行放在 `<!-- skillshare:instructions:begin -->` 与

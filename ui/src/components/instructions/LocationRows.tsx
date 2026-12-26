@@ -115,7 +115,7 @@ export default function LocationRows({
                 onChange={(m) => {
                   if (m !== pickedMode(l.mode)) void setMode(l, m);
                 }}
-                options={locationModeOptions(fileLinks).map((o) => ({
+                options={locationModeOptions(fileLinks, l.file).map((o) => ({
                   value: o.mode,
                   label: o.mode,
                   note: o.isDefault ? t('instructions.mode.default') : undefined,

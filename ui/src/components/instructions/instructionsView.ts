@@ -259,7 +259,7 @@ export const needsSync = (targets: SharedInstructionsTarget[], name: string) =>
 export type ConnectStep = {
   target: string;
   extras: string[];
-  note: 'import' | 'block' | 'link' | 'tooLong' | 'held';
+  note: 'import' | 'block' | 'link' | 'copy' | 'tooLong' | 'held';
   other?: string;
   max?: number;
 };
@@ -284,7 +284,8 @@ export function connectPlan(
       if (holder) return { ...step, note: 'held', other: holder.name };
       if (tg.max_chars && file.chars > tg.max_chars)
         return { ...step, note: 'tooLong', max: tg.max_chars };
-      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : 'link' };
+      const own = dropsLinks(tg.path) ? 'copy' : 'link';
+      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : own };
     });
 }
 
@@ -319,9 +320,18 @@ export type ModeOption = {
   blocked?: 'fileLinks' | 'several' | 'noImport';
 };
 
-/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when file links are unavailable (Windows without Developer Mode). */
+/** Whether the tool reading this file ignores a link that leads outside the file's folder: Goose and its .goosehints. */
+export const dropsLinks = (path: string) => fileName(path) === '.goosehints';
+
+/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when the tool ignores links or file links are unavailable (Windows without Developer Mode). */
 export const defaultMode = (target: SharedInstructionsTarget, fileLinks: boolean): SharedMode =>
-  target.import ? 'import' : holdsManaged(target) ? 'prepend' : fileLinks ? 'symlink' : 'copy';
+  target.import
+    ? 'import'
+    : holdsManaged(target)
+      ? 'prepend'
+      : fileLinks && !dropsLinks(target.path)
+        ? 'symlink'
+        : 'copy';
 
 /** The picker's value for an assignment's mode: a single file written with merge is linked, as symlink does. */
 export const pickedMode = (mode: string) => (mode === 'merge' ? 'symlink' : mode);
@@ -349,6 +359,7 @@ export type RowHint =
   | { kind: 'directory' }
   | { kind: 'notSynced' | 'drift'; mode: string }
   | { kind: 'noSource' }
+  | { kind: 'gooseLink' }
   | { kind: 'tooLong'; max: number }
   | { kind: 'usesOther'; name: string }
   | { kind: 'alsoUses'; names: string[] };
@@ -365,6 +376,8 @@ export function rowHint(
   if (a?.status === 'not synced' || a?.status === 'drift')
     return { kind: a.status === 'drift' ? 'drift' : 'notSynced', mode: a.mode };
   if (a?.status === 'no source') return { kind: 'noSource' };
+  if (a && pickedMode(a.mode) === 'symlink' && dropsLinks(target.path))
+    return { kind: 'gooseLink' };
   if (target.max_chars && file.chars > target.max_chars)
     return { kind: 'tooLong', max: target.max_chars };
   const others = usesOf(target).filter((n) => n !== file.name);
@@ -409,9 +422,9 @@ export const blockOwner = (block: ManagedBlock, names: string[]) =>
 export const staleLocations = (locations: InstructionLocation[]) =>
   locations.filter((l) => ['not synced', 'drift'].includes(l.status));
 
-/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work. */
-export function locationModeOptions(fileLinks: boolean): ModeOption[] {
-  const def: SharedMode = fileLinks ? 'symlink' : 'copy';
+/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work and the tool reading path follows them. */
+export function locationModeOptions(fileLinks: boolean, path = ''): ModeOption[] {
+  const def: SharedMode = fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
   return (['symlink', 'copy', 'import', 'prepend', 'append'] as const).map((mode) =>
     mode === 'symlink' && !fileLinks
       ? { mode, isDefault: false, blocked: 'fileLinks' as const }

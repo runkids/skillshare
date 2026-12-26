@@ -19,6 +19,13 @@ import {
 
 type Problem = { text: string; field?: 'folder' | 'file'; tone: 'bad' | 'warn' };
 
+/** The picked mode, or until there is one the default for the file name, and the options it is picked from. */
+function useLocationMode(fileLinks: boolean, fileName: string) {
+  const [picked, setMode] = useState<SharedMode | ''>('');
+  const options = locationModeOptions(fileLinks, fileName);
+  return { mode: picked || options.find((o) => o.isDefault)!.mode, options, setMode };
+}
+
 /** Puts a shared file in any folder, under its own name or another, and syncs it there. */
 export default function AddLocationDialog({
   name,
@@ -40,7 +47,7 @@ export default function AddLocationDialog({
   const t = useT();
   const [folder, setFolder] = useState('');
   const [as, setAs] = useState('');
-  const [mode, setMode] = useState<SharedMode>(fileLinks ? 'symlink' : 'copy');
+  const { mode, options, setMode } = useLocationMode(fileLinks, as.trim() || file);
   // import only helps where the reading tool follows @import lines; the user has to say so.
   const [supportsImport, setSupportsImport] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -88,7 +95,7 @@ export default function AddLocationDialog({
 
   const pickImport = (on: boolean) => {
     setSupportsImport(on);
-    if (!on && mode === 'import') setMode(fileLinks ? 'symlink' : 'copy');
+    if (!on && mode === 'import') setMode('');
   };
 
   return (
@@ -185,7 +192,7 @@ export default function AddLocationDialog({
           <span className="mb-1 text-[13px] font-semibold">
             {t('instructions.locations.dialog.how', { name })}
           </span>
-          {locationModeOptions(fileLinks).map((o) => {
+          {options.map((o) => {
             const on = mode === o.mode;
             const disabled =
               saving || Boolean(o.blocked) || (o.mode === 'import' && !supportsImport);

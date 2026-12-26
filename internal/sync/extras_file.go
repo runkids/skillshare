@@ -89,6 +89,11 @@ func (f ExtraFile) isOurLink() bool {
 	return err == nil && filepath.Clean(resolveReadlink(dest, f.Target)) == filepath.Clean(f.Source)
 }
 
+// NeedsCopy reports whether the tool ignores links outside the target folder.
+func NeedsCopy(path string) bool {
+	return filepath.Base(path) == ".goosehints"
+}
+
 // SyncExtraFile writes one single-file extra target. A real target file that
 // differs from the source is backed up and replaced without --force: on first
 // attach it becomes the restore point, afterwards it is an edit and goes to
@@ -111,6 +116,9 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 		result, err := syncExtraFileReplace(f, dryRun, projectRoot)
 		if err == nil && f.linkFallback {
 			result.addFileWarning("file_link_fallback", FileLinkFallbackWarning, map[string]string{})
+		}
+		if err == nil && result.Skipped == 0 && f.Mode != "copy" && NeedsCopy(f.Target) && !shouldUseRelative(projectRoot, f.Source, f.Target) {
+			result.addFileWarning("goose_link", fmt.Sprintf("Goose ignores a link to a file outside its folder, so it may not read %s; use copy mode", f.Target), map[string]string{"path": f.Target})
 		}
 		return result, err
 	default:

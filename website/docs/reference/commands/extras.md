@@ -138,7 +138,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--target <path>` | Target directory path (repeatable) |
 | `--file <filename>` | Sync only this file from the source directory, making a [single-file extra](#single-file-extras). A plain file name, without `/` or `\` |
 | `--as <filename>` | File name to write at every target (default: the `--file` name). Requires `--file` |
-| `--mode <mode>` | Sync mode: `merge` (default), `copy`, or `symlink`; `import`, `prepend` and `append` only with `--file` |
+| `--mode <mode>` | Sync mode: `merge` (default; `copy` for a single file named `.goosehints`), `copy`, or `symlink`; `import`, `prepend` and `append` only with `--file` |
 | `--flatten` | Sync files from subdirectories directly into the target root (cannot be used with `symlink` mode or `--file`) |
 | `--include <pattern>` | Sync only files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
 | `--exclude <pattern>` | Skip files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
@@ -670,8 +670,8 @@ extras:
 
 | Mode | Target file |
 |------|-------------|
-| `merge` (default) or `symlink` | A symlink to the source file (a copy on Windows without Developer Mode) |
-| `copy` | A copy of the source file |
+| `merge` (default) or `symlink` | A symlink to the source file (a copy on Windows without Developer Mode). Sync warns when a `.goosehints` links to a source outside the project, because Goose ignores it |
+| `copy` | A copy of the source file. `extras init` and `--add-target` save this mode for a `.goosehints` when `--mode` is omitted |
 | `import` | Your file, with an `@<source file>` line in a managed block at the top |
 | `prepend` / `append` | Your file, with the source's content in a managed block at the top or end |
 

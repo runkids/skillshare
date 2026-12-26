@@ -12,7 +12,7 @@ import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import Switch from '../Switch';
 import { useToast } from '../Toast';
-import { isAgentsExtra } from '../instructions/instructionsView';
+import { dropsLinks, isAgentsExtra } from '../instructions/instructionsView';
 import { FILE_MODES, MODES, applyDraftChange } from './ExtraEditDialogs';
 import MonoText, { marked } from './MonoText';
 import { TargetMark } from './TargetMark';
@@ -30,7 +30,7 @@ export const isPathLike = (name: string) => /[\\/]/.test(name);
 export interface Draft {
   id: string; // stable key: paths can be empty or repeated while editing
   path: string;
-  mode: string;
+  mode: string; // empty until one is picked, see modeOf
   flatten: boolean;
   extension: string;
   as: string; // single-file extra: target file name, empty keeps the source name
@@ -39,11 +39,15 @@ export interface Draft {
 export const newDraft = (): Draft => ({
   id: crypto.randomUUID(),
   path: '',
-  mode: 'merge',
+  mode: '',
   flatten: false,
   extension: '',
   as: '',
 });
+
+/** The picked mode; until then a copy for a file whose tool ignores links, else merge. */
+const modeOf = (d: Draft, fileName = '') =>
+  d.mode || (dropsLinks(d.as.trim() || fileName) ? 'copy' : 'merge');
 
 /** A single-file extra to start from, as a target page's "Share with Extras" asks for it. */
 export interface FilePrefill {
@@ -149,7 +153,7 @@ function FileDraftFields({
       </span>
       <Select
         className="w-[104px] shrink-0"
-        value={draft.mode}
+        value={modeOf(draft, fileName)}
         onChange={(v) => onChange(applyDraftChange(draft, { mode: v }))}
         options={FILE_MODES.map((m) => ({
           value: m,
@@ -202,7 +206,7 @@ function DraftFields({
       />
       <Select
         className="w-[104px] shrink-0"
-        value={locked ? 'copy' : draft.mode}
+        value={locked ? 'copy' : draft.mode || 'merge'}
         onChange={(v) => onChange(applyDraftChange(draft, { mode: v }))}
         options={MODES.map((m) => ({
           value: m,
@@ -321,7 +325,7 @@ export function AddExtraDialog({
   const switchKind = (toSingle: boolean) => {
     const modes: readonly string[] = toSingle ? FILE_MODES : MODES;
     setSingle(toSingle);
-    setDrafts(drafts.map((d) => (modes.includes(d.mode) ? d : { ...d, mode: 'merge' })));
+    setDrafts(drafts.map((d) => (modes.includes(d.mode) ? d : { ...d, mode: '' })));
   };
 
   const create = async () => {
@@ -336,10 +340,10 @@ export function AddExtraDialog({
         ...(single && { file: fileName }),
         targets: valid.map((d) =>
           single
-            ? { path: rel(d), mode: d.mode, ...(d.as.trim() && { as: d.as.trim() }) }
+            ? { path: rel(d), mode: modeOf(d, fileName), ...(d.as.trim() && { as: d.as.trim() }) }
             : {
                 path: rel(d),
-                mode: d.extension ? 'copy' : d.mode,
+                mode: d.extension ? 'copy' : d.mode || 'merge',
                 flatten: d.flatten,
                 ...(d.extension && { extension: d.extension }),
               },
@@ -685,7 +689,7 @@ export function AddTargetRow({
   const add = async () => {
     if (!ready || busy) return;
     setBusy(true);
-    if (!(await onAdd(draft))) setBusy(false);
+    if (!(await onAdd({ ...draft, mode: modeOf(draft, file) }))) setBusy(false);
   };
   return (
     <>
