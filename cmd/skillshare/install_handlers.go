@@ -57,6 +57,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		if errors.Is(err, install.ErrSkipSameRepo) {
 			treeSpinner.Warn(firstWarningLine(err.Error()))
 			logSummary.SkippedSkills = append(logSummary.SkippedSkills, result.RepoName)
+			logSummary.TrackedRepo = result.RepoName
 			return logSummary, nil
 		}
 		if errors.Is(err, audit.ErrBlocked) {
@@ -113,6 +114,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		printInstallRow(result.RepoName, result.RepoPath, false, treeSpinner.Started())
 		logSummary.SkillCount = result.SkillCount
 		logSummary.InstalledSkills = append(logSummary.InstalledSkills, result.Skills...)
+		logSummary.TrackedRepo = result.RepoName
 	}
 
 	// Show next steps. Skip the sync hint when the tracked repo had nothing
@@ -276,25 +278,41 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	}
 	ui.StepEnd("Found", foundMsg)
 
-	// Apply --exclude early so excluded skills never appear in prompts
+	// Apply -s/--skill before --exclude and --name so:
+	// 1) --skill a,b,docs --exclude docs excludes docs instead of failing "not found",
+	// 2) --name and single-skill handling see the resolved selection.
+	// discovery.Skills stays complete: copying a skill leaves out the other
+	// discovered skills nested inside it, selected or not.
+	skills := discovery.Skills
+	if opts.HasSkillFilter() {
+		selected, err := selectSkills(skills, opts)
+		if err != nil {
+			return logSummary, err
+		}
+		skills = selected
+	}
+
+	// Apply --exclude after --skill so excluded skills never appear in prompts
 	if len(opts.Exclude) > 0 {
-		discovery.Skills = applyExclude(discovery.Skills, opts.Exclude)
-		if len(discovery.Skills) == 0 {
+		skills = applyExclude(skills, opts.Exclude)
+		if len(skills) == 0 {
 			ui.Done(ui.MarkNone, "All skills were excluded", 0)
 			return logSummary, nil
 		}
 	}
 
-	if opts.Name != "" && len(discovery.Skills) != 1 {
+	if opts.Name != "" && len(skills) != 1 {
 		return logSummary, fmt.Errorf("--name can only be used when exactly one skill is discovered")
 	}
 
-	// Single skill (non-subdir): show detailed box and install directly
-	if len(discovery.Skills) == 1 {
-		if err := resolveSkillUpdateNames(discovery.Skills, source, cfg, opts); err != nil {
+	// Single skill (non-subdir): show detailed box and install directly.
+	// One skill picked from several with --skill takes the batch path below, which
+	// records a failed skill and still installs the selected agents.
+	if len(skills) == 1 && !(opts.HasSkillFilter() && len(discovery.Skills) > 1) {
+		if err := resolveSkillUpdateNames(skills, source, cfg, opts); err != nil {
 			return logSummary, err
 		}
-		skill := discovery.Skills[0]
+		skill := skills[0]
 		if opts.Name != "" {
 			if err := validate.SkillName(opts.Name); err != nil {
 				return logSummary, fmt.Errorf("invalid skill name '%s': %w", opts.Name, err)
@@ -333,12 +351,15 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Non-interactive path: --skill or --all/--yes
 	if opts.HasSkillFilter() || opts.ShouldInstallAll() {
-		selected, err := selectSkills(discovery.Skills, opts)
-		if err != nil {
-			return logSummary, err
-		}
+		selected := skills
 		if err := resolveSkillUpdateNames(selected, source, cfg, opts); err != nil {
 			return logSummary, err
+		}
+		if opts.Name != "" && len(selected) == 1 {
+			if err := validate.SkillName(opts.Name); err != nil {
+				return logSummary, fmt.Errorf("invalid skill name '%s': %w", opts.Name, err)
+			}
+			selected[0].Name = opts.Name
 		}
 
 		if opts.DryRun {
@@ -369,7 +390,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	if opts.DryRun {
 		// Show skill list in dry-run mode
 		fmt.Println()
-		printSkillListCompact(discovery.Skills)
+		printSkillListCompact(skills)
 		fmt.Println()
 		ui.Done(ui.MarkNone, "Would ask which skills to install", 0)
 		ui.DryRun()
@@ -377,14 +398,14 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	}
 
 	// Non-TTY with large repo: require explicit flags
-	if !ui.IsTTY() && len(discovery.Skills) >= largeRepoThreshold {
-		ui.Note(fmt.Sprintf("Found %d skills. Non-interactive mode requires --all, --yes, or --skill <names>", len(discovery.Skills)))
+	if !ui.IsTTY() && len(skills) >= largeRepoThreshold {
+		ui.Note(fmt.Sprintf("Found %d skills. Non-interactive mode requires --all, --yes, or --skill <names>", len(skills)))
 		return logSummary, fmt.Errorf("interactive selection not available in non-TTY mode")
 	}
 
 	fmt.Println()
 
-	selected, err := promptSkillSelection(discovery.Skills)
+	selected, err := promptSkillSelection(skills)
 	if err != nil {
 		return logSummary, err
 	}
@@ -1069,6 +1090,7 @@ func truncateDesc(s string, max int) string {
 // Matches the skill install flow: single→direct, multi→TUI/flags, batch progress.
 func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, opts install.InstallOptions, logSummary installLogSummary) (installLogSummary, error) {
 	agents := discovery.Agents
+	logSummary.agentsFollow()
 
 	// Single agent: install directly (matches single-skill pattern)
 	if len(agents) == 1 && !opts.HasAgentFilter() && !opts.ShouldInstallAll() {
@@ -1182,6 +1204,7 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	if len(selected) == 0 {
 		return nil
 	}
+	summary.agentsFollow()
 
 	agentsRoot := cfg.EffectiveAgentsSource()
 	agentsDir := agentsDirWithInto(agentsRoot, opts)

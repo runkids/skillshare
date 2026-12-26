@@ -84,7 +84,7 @@ Global 的追踪声明及其审计接受记录会在 checkout 不存在时保留
 
 后续 `install` 或 reconcile 若遍历了该路径的普通文件夹或被跟随的非 checkout 链接，会将条目规范化为普通记录（`Tracked=false`）。此后适用普通卸载行为，会把占用该路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样遍历。
 
-在 project mode 中，没有本地安装记录的 config 声明会保留，以便在新克隆的仓库中运行 `skillshare install -p` 安装。
+在 project mode 中，没有本地安装记录的 config 声明会保留，以便在新克隆的仓库中运行 `skillshare install -p` 安装。运行 `skillshare uninstall <name> -p` 可以[移除它](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 ## Skill 条目字段
 

@@ -26,7 +26,7 @@ For skills you created yourself with `skillshare new`, a plain `mv` + `sync` wor
 
 ## Compared with `mv`
 
-A hand `mv` renames the directory and nothing else. The next `sync`, `install` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` and `uninstall` do not find the skill. `sync --dry-run` adopts nothing.
+A hand `mv` renames the directory and nothing else. The next `sync`, `install`, `uninstall` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` does not find the skill. `sync --dry-run` adopts nothing.
 
 What `mv` never does, and `move` does:
 
@@ -179,7 +179,7 @@ In project mode `move` also updates the files that describe the skill:
 - `.skillshare/config.yaml`: the skill's `group` is rewritten to the new folder
 - `.skillshare/.gitignore`: the ignore entry follows the skill
 
-Commit these files together, so teammates running `skillshare install -p` get the new layout. See [Project Skills](/docs/understand/project-skills#lockfile).
+Commit these files together, so teammates running `skillshare install -p` get the new layout. Their old copy stays until they uninstall it: `install -p` names it and does not add it back to `config.yaml`. See [Project Skills](/docs/understand/project-skills#lockfile).
 
 ## Dashboard / API
 

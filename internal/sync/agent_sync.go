@@ -363,7 +363,7 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 			rel := filepath.FromSlash(key)
 			// Only a transform records a source fingerprint; a tracked plain
 			// copy left from before the extension was enabled has none.
-			if _, converted := copies.m.Sources[key]; converted && copies.owns(rel) && copies.sourceMatches(rel, a.AbsPath) {
+			if copies.convertedMatches(rel, a.AbsPath) {
 				used[key] = true
 				synced[i] = true
 				break
@@ -380,10 +380,13 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 }
 
 // syncAgentsSymlink creates a single directory symlink from targetDir to sourceDir.
-// If targetDir already exists as a real directory, it's replaced only with force.
+// A real directory at targetDir is replaced when everything in it came from
+// skillshare, as after a switch from merge or copy mode, or with force.
 func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectRoot string) (*AgentSyncResult, error) {
 	result := &AgentSyncResult{}
 
+	// With a trailing slash the path means what a link leads to, not the link.
+	targetDir = filepath.Clean(targetDir)
 	info, err := os.Lstat(targetDir)
 	if err == nil {
 		relative := shouldUseRelative(projectRoot, sourceDir, targetDir)
@@ -420,11 +423,10 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 			result.Updated = append(result.Updated, "(directory)")
 		} else {
 			// Real directory
-			if force {
+			if force || holdsOnlySyncedAgents(targetDir, sourceDir) {
 				if !dryRun {
-					os.RemoveAll(targetDir)
-					if err := createLink(targetDir, sourceDir, relative); err != nil {
-						return nil, fmt.Errorf("failed to create directory symlink: %w", err)
+					if err := replaceFolderWithLink(targetDir, sourceDir, relative); err != nil {
+						return nil, err
 					}
 				}
 				result.Updated = append(result.Updated, "(directory)")
@@ -444,6 +446,93 @@ func syncAgentsSymlink(sourceDir, targetDir string, dryRun, force bool, projectR
 	}
 
 	return result, nil
+}
+
+// replaceFolderWithLink puts a link to sourceDir in the place of the folder at
+// dir. The link is made beside the folder first, so a place where none can be
+// made keeps the folder and what is in it.
+func replaceFolderWithLink(dir, sourceDir string, relative bool) error {
+	tmpPath := dir + ".ss-reformat"
+	os.Remove(tmpPath) // clean up stale temp
+	if err := createLink(tmpPath, sourceDir, relative); err != nil {
+		return fmt.Errorf("failed to create directory symlink: %w", err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("failed to replace the agents folder with a link: %w", err)
+	}
+	if err := os.Rename(tmpPath, dir); err == nil {
+		return nil
+	}
+	// Rename failed (Windows junction); see reformatLink.
+	os.Remove(tmpPath)
+	if err := createLink(dir, sourceDir, relative); err != nil {
+		return fmt.Errorf("failed to create directory symlink: %w", err)
+	}
+	return nil
+}
+
+// AgentsFolderLinked reports whether symlink mode has linked the whole agents
+// folder, so the tool sees every agent in the source.
+func AgentsFolderLinked(targetDir, sourceDir string) bool {
+	return ClassifyTargetRoot(targetDir, sourceDir) == TargetRootSourceLink
+}
+
+// AgentsFolderChange is why a diff lists the agents folder of a symlink mode
+// target as one change, or "" when the folder is linked or not there yet, or
+// there is no source to link to.
+// LocalAgentReason needs --force.
+func AgentsFolderChange(targetDir, sourceDir string) string {
+	switch ClassifyTargetRoot(targetDir, sourceDir) {
+	case TargetRootSourceLink:
+		return ""
+	case TargetRootExternalLink, TargetRootBrokenLink:
+		return FolderElsewhereReason
+	}
+	for _, dir := range []string{targetDir, sourceDir} {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			return ""
+		}
+	}
+	if holdsOnlySyncedAgents(targetDir, sourceDir) {
+		return FolderToLinkReason
+	}
+	return LocalAgentReason
+}
+
+// holdsOnlySyncedAgents reports whether removing targetDir loses nothing of the
+// user's: it is empty, or holds links into the source, copies of the agents as
+// skillshare wrote them, and its manifest. What an extra wrote is not the
+// agents' own: that extra would write its next file through the link into the
+// source.
+func holdsOnlySyncedAgents(targetDir, sourceDir string) bool {
+	entries, err := os.ReadDir(targetDir)
+	if err != nil {
+		return false
+	}
+	copies := loadCopyTracker(targetDir)
+	agents := map[string]bool{}
+	if found, err := (resource.AgentKind{}).DiscoverAll(sourceDir); err == nil {
+		for _, a := range found {
+			agents[a.FlatName] = true
+		}
+	}
+	ofAgent := func(name string) bool {
+		return copies.owns(name) && copies.m.SourceDirs[name] == "" && (agents[name] || copies.m.Sources[name] != "")
+	}
+	for _, e := range entries {
+		path := filepath.Join(targetDir, e.Name())
+		switch {
+		case utils.IsSymlinkOrJunction(path):
+			if !linkPointsIntoSource(path, sourceDir) {
+				return false
+			}
+		case e.Name() == ManifestFile:
+		case !ofAgent(e.Name()):
+			return false
+		}
+	}
+	return true
 }
 
 // syncAgentsCopy copies agent .md files to targetDir.
@@ -866,6 +955,7 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 
 	// Dashboard requests can arrive after the source rules have changed.
 	disabled := DisabledAgentCheck(sourcePath)
+	previewed := map[string]bool{} // what a dry run would have put in source by now
 	for _, agent := range agents {
 		if disabled(agent.Name) {
 			result.Skipped = append(result.Skipped, agent.Name)
@@ -879,11 +969,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 		if opts.DryRun {
 			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil || previewed[agent.Name] {
 					result.Skipped = append(result.Skipped, agent.Name)
 					continue
 				}
 			}
+			previewed[agent.Name] = true
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}

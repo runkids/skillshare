@@ -241,6 +241,8 @@ skillshare sync
 
 标记为 `tracked: true` 的 Skill 会以完整 git 历史克隆（与 `--track` 相同），因此 `skillshare update` 能正常工作。磁盘上已存在的 Skill 会被跳过，除非项目的固定版本已更改。即使如此，你编辑过的 Skill、含有你自己 commit 的仓库，以及没有安装记录的文件夹（例如你自己编写的 Skill）也只有加上 `--force` 才会被替换，参见[锁定文件](/docs/understand/project-skills#lockfile)。当 tracked repo 目录被 gitignore 掉、克隆后本地缺失时，这就是恢复用的命令。 使用 `--json` 时，即使项目锁定文件指向不同的 commit，也会跳过现有副本；加上 `--force` 才会更新到该固定版本。
 
+无法安装的 Skill（例如来源无法连接）会保留在项目配置或全局记录中，因此再次运行 `skillshare install` 会重试。之后安装或移动其他 Skill 时，不会将它移除。在全局模式下，在审计提示中拒绝的 Skill 会失去记录；按 Esc 或 Ctrl-C 离开提示则会保留。如果来源已不存在，不想再安装该 Skill，请运行 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)。
+
 :::tip push/pull 与 install from config 的区别
 `push`/`pull` 通过 git 同步实际的 Skill **文件**。`install` from config 则从 **source URL** 重新下载。两者是互补的 —— 具体该用哪个，参见 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)。
 :::
@@ -320,7 +322,7 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | 当只安装了恰好一个 Skill 时，覆盖安装后的名称 |
 | `--into <dir>` | | 安装到子目录中（例如 `--into frontend` 或 `--into frontend/react`） |
-| `--force` | `-f` | 覆盖已存在的 Skill；跳过 audit 发现项拦截（扫描失败除外）和跨路径重复检测。新版本安装失败或被拦截时，已安装的 Skill 保持不变 |
+| `--force` | `-f` | 覆盖已存在的 Skill；跳过 audit 发现项拦截（扫描失败除外）和跨路径重复检测。新版本安装失败或被拦截时，已安装的 Skill 保持不变。如果 Skill 的文件夹中包含另一个单独安装的 Skill，则不会替换它 |
 | `--update` | `-u` | 如果已存在则更新（git pull 或重新安装） |
 | `--branch <ref>` | `-b` | 要安装的 git branch、tag 或 commit SHA（默认：远程默认分支） |
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
@@ -459,11 +461,12 @@ skillshare install runkids/feature-radar
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` 提示始终会包含正确的 flag（包括适用时的 `--into`）。
+保留 `--name`、`--into` 等其他选项，加上 `--force` 重新运行同一条命令。`--force` 会应用于该命令选中的所有内容，并接受它们的 audit 发现项。如果只想替换部分 skill，请用 `--skill` 代替 `--all` 或 `--yes`。`--json` 在未指定名称时也会选中全部内容。使用 `--track` 时，始终替换整个仓库。
+
+如果该名称是一个存放其他 skill 的文件夹，`--force` 会删除整个文件夹和其中所有 skill。请改用其他名称（`--name`）或其他文件夹（`--into`）安装。
 
 ## 常见场景
 
@@ -497,9 +500,14 @@ skillshare install ~/my-skill --force
 # 按 Skill 名称（使用存储的 source）
 skillshare install pdf --update
 
+# 按路径（位于文件夹中的 skill）
+skillshare install tools/docx --update
+
 # 按 source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+使用 `--update` 时，已安装 skill 的路径优先于形式相同的 GitHub 简写 `owner/repo`。要从该仓库安装，请使用完整 URL，或加上 `--skill` 或 `--track`。
 
 **安装到子目录：**
 ```bash

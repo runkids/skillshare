@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 
 	"skillshare/internal/install"
@@ -778,6 +779,28 @@ func TestReconcileGlobalSkills_KeepsNestedRecordBelowInstalledParent(t *testing.
 // TestReconcileGlobalSkills_PrunesDeletedNestedRecord is the inverse: a nested
 // record whose directory is gone is still pruned, so the keep rule cannot pin
 // records of deleted skills for as long as their parent lives.
+func TestReconcileGlobalSkills_KeepsReleasedRecordWhileItsFolderExists(t *testing.T) {
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "skills")
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	for _, name := range []string{"notes", "unrecorded"} {
+		if err := os.MkdirAll(filepath.Join(sourceDir, "tools", name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := install.NewMetadataStore()
+	store.Set("tools/notes", &install.MetadataEntry{Group: "tools"})
+	store.Set("tools/gone", &install.MetadataEntry{Group: "tools"})
+	store.Set("tools/unrecorded", &install.MetadataEntry{Group: "tools", Type: "local"})
+
+	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
+		t.Fatal(err)
+	}
+	if !store.Has("tools/notes") || store.Has("tools/gone") || store.Has("tools/unrecorded") {
+		t.Errorf("records = %v, want only tools/notes", store.List())
+	}
+}
+
 func TestReconcileGlobalSkills_PrunesDeletedNestedRecord(t *testing.T) {
 	cfg, store, nested := nestedRecordFixture(t)
 	if err := os.RemoveAll(nested); err != nil {
@@ -890,5 +913,61 @@ func TestGitCurrentBranch_SameNameTag(t *testing.T) {
 	got = append(got, gitCurrentBranch(repo))
 	if want := []string{"main", "HEAD"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("branches = %q; want %q", got, want)
+	}
+}
+
+// The mark keeps a record without a folder, and goes once the skill has one.
+// A command that does not prune also drops the mark of a skill that is back or
+// was moved, so that deleting its folder later counts as removing it.
+func TestAdoptMovedGlobalSkills_ClearsNotInstalled(t *testing.T) {
+	source := t.TempDir()
+	for _, dir := range []string{"back", "web/moved"} {
+		if err := os.MkdirAll(filepath.Join(source, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "web/moved/SKILL.md"), []byte("# moved\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hashes, err := install.ComputeFileHashes(filepath.Join(source, "web/moved"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+	store.Set("moved", &install.MetadataEntry{Source: "https://example.com/moved", FileHashes: hashes, NotInstalled: true})
+
+	if err := AdoptMovedGlobalSkills(&Config{Source: source}, store); err != nil {
+		t.Fatal(err)
+	}
+
+	saved := install.LoadMetadataOrNew(source)
+	for _, name := range []string{"back", "web/moved"} {
+		if entry := saved.Get(name); entry == nil || entry.NotInstalled {
+			t.Errorf("%s = %+v, want a record without a mark", name, entry)
+		}
+	}
+}
+
+func TestReconcileGlobalSkills_NotInstalled(t *testing.T) {
+	sourceDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(sourceDir, "back"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("offline", &install.MetadataEntry{Source: "https://example.com/offline", NotInstalled: true})
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+	store.Set("removed", &install.MetadataEntry{Source: "https://example.com/removed"})
+
+	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
+		t.Fatal(err)
+	}
+
+	saved := install.LoadMetadataOrNew(sourceDir)
+	if got := saved.List(); !slices.Equal(got, []string{"back", "offline"}) {
+		t.Fatalf("records = %v, want back and offline", got)
+	}
+	if saved.Get("back").NotInstalled || !saved.Get("offline").NotInstalled {
+		t.Errorf("marks: back=%v offline=%v, want only offline", saved.Get("back").NotInstalled, saved.Get("offline").NotInstalled)
 	}
 }

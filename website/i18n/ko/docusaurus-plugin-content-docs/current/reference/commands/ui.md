@@ -111,7 +111,7 @@ Git 충돌 비교에서는 파일 전체 버전을 선택합니다. 파일마다
 
 `/collect`, `/install`, `/search`, `/trash`, `/backup`, `/log`, `/doctor`와 같은 이전 링크는 새 위치로 리디렉션되며, `/analyze`와 `/skills?tab=analyze`는 `target`을 유지한 채 `/context`의 **Context** 페이지로 리디렉션됩니다.
 
-**Files** 탭은 편집기 옆에, 좁은 창에서는 아래에 패널을 배치합니다. `config.yaml`의 경우 커서 아래 필드가 하는 역할, 파일 구조, 저장되지 않은 변경 사항을 보여줍니다. ignore 파일의 경우 패턴이 현재 무엇을 숨기고 있는지 나열합니다. `Cmd+S` / `Ctrl+S`로 저장합니다. **Audit -> Rules -> Edit YAML** 아래의 rules 편집기에는 동일한 패널과 함께, 붙여넣은 줄에 대해 rule의 regex를 실행하는 **Test** 탭이 있습니다.
+**Files** 탭은 편집기 옆에, 좁은 창에서는 아래에 패널을 배치합니다. `config.yaml`의 경우 커서 아래 필드가 하는 역할, 파일 구조, 저장되지 않은 변경 사항을 보여줍니다. ignore 파일의 경우 패턴이 현재 무엇을 숨기고 있는지 나열합니다. `Cmd+S` / `Ctrl+S`로 저장합니다. 파일을 연 뒤 `config.yaml`이 변경되었다면(예: 터미널에서 target을 추가한 경우) 저장해도 아무것도 기록되지 않고, 입력한 텍스트는 유지되며, 현재 파일을 다시 불러올 수 있습니다. 저장에 성공하면 교체된 버전이 [파일 이력](./backup.md#file-history)에 남습니다. **Audit -> Rules -> Edit YAML** 아래의 rules 편집기에는 동일한 패널과 함께, 붙여넣은 줄에 대해 rule의 regex를 실행하는 **Test** 탭이 있습니다.
 
 ### 테마 시스템
 
@@ -194,10 +194,10 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | POST | `/api/audit/rules/reset` | 사용자 지정 rule을 삭제하고 built-in 기본값으로 복원 |
 | PATCH | `/api/audit/policy` | `blockThreshold`, `profile`, 또는 둘 다 설정 |
 | GET | `/api/log` | 선택적 필터와 함께 로그 항목 조회 |
-| GET | `/api/config` | config를 YAML로 조회 |
-| PUT | `/api/config` | config YAML 업데이트 |
+| GET | `/api/config` | config를 YAML로 조회하며, 정확한 내용에 대한 `revision`을 함께 반환 |
+| PUT | `/api/config` | config YAML 업데이트. `GET`에서 받은 `revision`을 보내면 그 후 파일이 변경된 경우 `409`와 오류 코드 `config_changed`로 저장을 거부합니다. 보내지 않으면 현재 내용을 그대로 교체합니다 |
 | GET | `/api/skillignore` | `.skillignore` 내용, 있으면 `.skillignore.local` 내용, ignore 통계 조회 |
-| PUT | `/api/skillignore` | `.skillignore` 내용 업데이트 |
+| PUT | `/api/skillignore` | `.skillignore` 내용 업데이트. `/api/config`처럼 `GET`의 `revision`을 보낼 수 있습니다 |
 | GET | `/api/doctor` | 모든 상태 검사 실행(JSON) |
 | GET | `/api/doctor/stream` | 모든 상태 검사를 Server-Sent Events로 실행: 검사가 끝날 때마다 `check` 이벤트를 보냅니다. 오래 걸리는 검사는 먼저 `pending` 상태로 오고, 이름이 같은 이후 `check` 이벤트가 이를 대체합니다. 그 결과가 필요 없는 검사는 먼저 옵니다. 마지막에 `/api/doctor`와 같은 JSON을 담은 `done`을 보냅니다 |
 | GET | `/api/health` | liveness probe. 서버가 준비되면 `200`을 반환합니다 |

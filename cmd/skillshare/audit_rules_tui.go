@@ -513,9 +513,31 @@ func (m *arModel) togglePattern(item arHeaderItem) {
 		countStr = "1 rule"
 	}
 	m.execMutation(
-		func() error { return audit.TogglePattern(m.rulesPath, item.group.Pattern, !allEnabled) },
+		func() error {
+			// Built-in checks that have an entry are listed without a pattern.
+			if ids := m.rulesWithoutPattern(); item.group.Pattern == "" && len(ids) > 0 {
+				if err := audit.CheckRuleIDs(m.allRules, ids, !allEnabled); err != nil {
+					return err
+				}
+				return audit.ToggleRules(m.rulesPath, ids, !allEnabled)
+			}
+			if err := audit.CheckRulePattern(m.allRules, item.group.Pattern); err != nil {
+				return err
+			}
+			return audit.TogglePattern(m.rulesPath, item.group.Pattern, !allEnabled)
+		},
 		fmt.Sprintf("%s %s (%s)", action, item.group.Pattern, countStr),
 	)
+}
+
+func (m *arModel) rulesWithoutPattern() []string {
+	var ids []string
+	for _, r := range m.allRules {
+		if r.Pattern == "" {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids
 }
 
 // toggleRule toggles a single rule.
@@ -526,7 +548,12 @@ func (m *arModel) toggleRule(item arRuleItem) {
 		action = "Disabled"
 	}
 	m.execMutation(
-		func() error { return audit.ToggleRule(m.rulesPath, item.rule.ID, newEnabled) },
+		func() error {
+			if err := audit.CheckRuleIDs(m.allRules, []string{item.rule.ID}, newEnabled); err != nil {
+				return err
+			}
+			return audit.ToggleRule(m.rulesPath, item.rule.ID, newEnabled)
+		},
 		action+" "+item.rule.ID,
 	)
 }
@@ -557,7 +584,12 @@ func (m arModel) updateSeverityPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // setSeverityForRule sets the severity of a single rule.
 func (m *arModel) setSeverityForRule(item arRuleItem, sev string) {
 	m.execMutation(
-		func() error { return audit.SetSeverity(m.rulesPath, item.rule.ID, sev) },
+		func() error {
+			if err := audit.CheckRuleSeverityIDs(m.allRules, []string{item.rule.ID}); err != nil {
+				return err
+			}
+			return audit.SetSeverity(m.rulesPath, item.rule.ID, sev)
+		},
 		fmt.Sprintf("%s → %s", item.rule.ID, sev),
 	)
 }
@@ -569,7 +601,12 @@ func (m *arModel) setSeverityForPattern(item arHeaderItem, sev string) {
 		countStr = "1 rule"
 	}
 	m.execMutation(
-		func() error { return audit.SetPatternSeverity(m.rulesPath, item.group.Pattern, sev) },
+		func() error {
+			if err := audit.CheckRulePattern(m.allRules, item.group.Pattern); err != nil {
+				return err
+			}
+			return audit.SetPatternSeverity(m.rulesPath, item.group.Pattern, sev)
+		},
 		fmt.Sprintf("%s → %s (%s)", item.group.Pattern, sev, countStr),
 	)
 }

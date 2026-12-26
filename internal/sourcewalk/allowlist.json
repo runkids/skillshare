@@ -944,6 +944,14 @@
     "note": "Prune managed agent links"
   },
   {
+    "file": "internal/sync/agent_sync.go",
+    "function": "holdsOnlySyncedAgents",
+    "callee": "os.ReadDir",
+    "root": "targetDir",
+    "reason": "agents",
+    "note": "Check that a target folder holds only synced agents"
+  },
+  {
     "file": "internal/sync/analyze.go",
     "function": "folderSkills",
     "callee": "os.ReadDir",

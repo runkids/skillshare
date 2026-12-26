@@ -115,6 +115,23 @@ func DeclarationsWithoutCheckout(sourceDir string, store *MetadataStore) []strin
 	return names
 }
 
+// SkillRecordWithoutFolder returns the key of the plain skill recorded at the
+// source-relative path input when nothing is there. Below a source link that
+// cannot be read, the skill may still exist.
+func SkillRecordWithoutFolder(sourceDir string, store *MetadataStore, input string) string {
+	rel := cleanName(input)
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		if entry.Tracked || filepath.ToSlash(KeyToRelPath(key, entry)) != rel {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(sourceDir, filepath.FromSlash(rel))); os.IsNotExist(err) && !belowUnavailableLink(sourceDir, rel) {
+			return key
+		}
+	}
+	return ""
+}
+
 // FindTrackedDeclaration resolves an exact path before tracked-repo shorthand.
 // Only declarations with no checkout are returned; exact distinguishes an
 // occupied declared path from shorthand that must yield to an existing skill.
