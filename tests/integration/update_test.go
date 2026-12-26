@@ -1605,20 +1605,23 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 		}, "it contains team/pack/mine, which it was not installed with; move that out of team/pack first", ""},
 		"repository inside": {func(t *testing.T, sb *testutil.Sandbox, folder string, _ func(...string) *testutil.Result) {
 			sb.WriteFile(filepath.Join(folder, "work", ".git", "HEAD"), "ref: refs/heads/main")
-		}, "it contains team/pack/work, a Git repository", "work/.git/HEAD"},
+		}, "it contains team/pack/work, which it was not installed with; move that out of team/pack first", "work/.git/HEAD"},
 		"made a repository": {func(t *testing.T, sb *testutil.Sandbox, folder string, _ func(...string) *testutil.Result) {
 			sb.WriteFile(filepath.Join(folder, ".git", "HEAD"), "ref: refs/heads/main")
-		}, "it is a Git repository", ".git/HEAD"},
+		}, "it contains team/pack/.git, which it was not installed with; move that out", ".git/HEAD"},
+		"skill made a repository": {func(t *testing.T, sb *testutil.Sandbox, folder string, _ func(...string) *testutil.Result) {
+			sb.WriteFile(filepath.Join(folder, "alpha", ".git", "HEAD"), "ref: refs/heads/main")
+		}, "it contains team/pack/alpha/.git, which it was not installed with; move that out", "alpha/.git/HEAD"},
 		"worktree inside": {func(t *testing.T, sb *testutil.Sandbox, folder string, _ func(...string) *testutil.Result) {
 			sb.WriteFile(filepath.Join(folder, "work", ".git"), "gitdir: /elsewhere")
-		}, "it contains team/pack/work, a Git repository", ""},
+		}, "it contains team/pack/work, which it was not installed with", ""},
 		"folder linked into it": {func(t *testing.T, sb *testutil.Sandbox, folder string, _ func(...string) *testutil.Result) {
 			linked := filepath.Join(sb.Root, "linked")
 			sb.WriteFile(filepath.Join(linked, "SKILL.md"), "# Linked")
 			if err := os.Symlink(linked, filepath.Join(folder, "linked")); err != nil {
 				t.Fatal(err)
 			}
-		}, "it contains team/pack/linked, a Git repository or a link to a folder; move that out of team/pack first", "linked/SKILL.md"},
+		}, "it contains team/pack/linked, which it was not installed with; move that out of team/pack first", "linked/SKILL.md"},
 		"record without file hashes": {func(t *testing.T, _ *testutil.Sandbox, folder string, _ func(...string) *testutil.Result) {
 			source := filepath.Dir(filepath.Dir(folder))
 			store, err := install.LoadMetadata(source)
@@ -1674,6 +1677,62 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A skill missing from the source, as on an unmounted disk, is not deleted by
+// --all, and an empty source is refused by name too.
+func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			root, source := t.TempDir(), sb.SourcePath
+			if mode == "-p" {
+				root = sb.SetupProjectDir("claude")
+				source = filepath.Join(root, ".skillshare", "skills")
+			}
+			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, mode)...) }
+			remove := func(name string) {
+				if err := os.RemoveAll(filepath.Join(root, "pack", name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			has := func(name string) bool { return sb.FileExists(filepath.Join(source, "pack", name, "SKILL.md")) }
+			for _, name := range []string{"alpha", "beta", "gamma"} {
+				writeSkill(t, root, filepath.Join("pack", name), name, "Original.\n")
+			}
+			run("install", "./pack").AssertSuccess(t)
+
+			remove("alpha")
+			result := run("update", "--all", "--force")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "pack was not updated: its source no longer has pack/alpha; 'skillshare update pack' replaces it")
+			if !has("alpha") {
+				t.Error("--all deleted a skill its source lost")
+			}
+			run("update", "pack").AssertSuccess(t)
+			if has("alpha") || !has("beta") {
+				t.Error("update by name did not follow the source")
+			}
+
+			// Taken out here and gone from the source: nothing to bring back.
+			run("uninstall", "pack/beta", "-f").AssertSuccess(t)
+			remove("beta")
+			writeSkill(t, root, "pack/gamma", "gamma", "Changed.\n")
+			run("update", "--all").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(source, "pack", "gamma", "SKILL.md")); !strings.Contains(got, "Changed.") {
+				t.Errorf("folder was not updated: %s", got)
+			}
+
+			remove("gamma")
+			run("update", "--all").AssertAnyOutputContains(t, "its source no longer has pack/gamma")
+			run("update", "pack").AssertAnyOutputContains(t, "the source has no skills; kept the installed ones")
+			if !has("gamma") {
+				t.Error("an empty source deleted the installed skill")
+			}
+		})
 	}
 }
 

@@ -258,7 +258,7 @@ func cmdUpdate(args []string) error {
 					}
 					return filepath.SkipDir
 				}
-				target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, nested, walk.Follow)
+				target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, nested, walk.Follow, parseOptsFromConfig(cfg))
 				if warning != "" {
 					resolveWarnings = append(resolveWarnings, warning)
 				}

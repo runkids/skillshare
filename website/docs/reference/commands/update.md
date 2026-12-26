@@ -298,10 +298,11 @@ In global mode, you can instead run `skillshare uninstall <name> -g` to remove a
 Updating a local folder that holds several skills replaces all of it. `update --all` therefore leaves it as it is, with `--force` too, and says why when:
 
 - it contains a skill it was not installed with, a Git repository, or a link to a folder
-- a skill it was installed with was uninstalled, moved out or deleted
+- a skill it was installed with was uninstalled, moved out or deleted, and is still in its source
+- its source no longer has one of the skills, for example because a disk is not mounted
 - its install record does not list its files, as in very old installs
 
-A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, for example with `skillshare move`. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That also deletes skills you added to the folder by hand, and brings back the ones you removed. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
+A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That also deletes skills and Git repositories you added to the folder by hand, and brings back the skills you removed. It is refused while the folder contains a separately installed skill, or when its source has no skills at all. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
 
 ## Unpacked Plugin Skills
 

@@ -24,41 +24,67 @@ type updateTarget struct {
 	alone  bool                   // not updated from the fetch its repository's other skills share
 }
 
-// folderInstallChanged says why replacing the folder install at dir, which
-// holds skills but is none itself, would undo what was done in it since: a
-// skill added or taken out, a Git repository, or a link to another folder. It
-// returns "" when nothing was, and advice on what to do otherwise.
-func folderInstallChanged(rel, dir string, entry *install.MetadataEntry, follow *sourcewalk.Follow) (reason, advice string) {
+// folderInstallChanged says why --all should not replace the folder install at
+// dir, which holds skills but is none itself, with what source has now: it would
+// delete something added since or a skill the source lost, or bring back a skill
+// that was taken out. It returns "" when none of that is so, and otherwise
+// advice on what to do.
+func folderInstallChanged(rel, dir, source string, entry *install.MetadataEntry, follow *sourcewalk.Follow) (reason, advice string) {
 	again := fmt.Sprintf("'skillshare update %s' replaces it with a fresh copy", rel)
 	if len(entry.FileHashes) == 0 {
-		return "its install record does not list its files", again
+		return "its install record does not list its files", again + " and deletes anything added to it"
 	}
-	moveOut := fmt.Sprintf("move that out of %s first to update the folder", rel)
 	installed, err := install.ComputeFileHashes(dir, follow)
 	if err != nil {
 		return fmt.Sprintf("it cannot be read: %v", err), ""
 	}
-	if skill := skillOnlyIn(installed, entry.FileHashes); skill != "" {
-		return fmt.Sprintf("it contains %s, which it was not installed with", path.Join(rel, skill)), moveOut
+	added := ""
+	for _, skill := range skillsIn(installed) {
+		if _, ok := entry.FileHashes[path.Join(skill, "SKILL.md")]; !ok {
+			added = skill
+			break
+		}
 	}
-	if skill := skillOnlyIn(entry.FileHashes, installed); skill != "" {
-		return fmt.Sprintf("%s was taken out of it", path.Join(rel, skill)), again + ", that skill included"
-	}
-	added, err := addedRepoOrLink(utils.ResolveSymlink(dir), entry.FileHashes)
-	if err != nil {
-		return fmt.Sprintf("it cannot be read: %v", err), ""
-	}
-	if added == "." {
-		return "it is a Git repository", again
+	if added == "" {
+		if added, err = addedRepoOrLink(utils.ResolveSymlink(dir), entry.FileHashes); err != nil {
+			return fmt.Sprintf("it cannot be read: %v", err), ""
+		}
 	}
 	if added != "" {
-		return fmt.Sprintf("it contains %s, a Git repository or a link to a folder", path.Join(rel, added)), moveOut
+		return fmt.Sprintf("it contains %s, which it was not installed with", path.Join(rel, added)),
+			fmt.Sprintf("move that out of %s first to update the folder", rel)
+	}
+
+	if info, err := os.Stat(source); err != nil || !info.IsDir() {
+		return "", "" // the update reports it
+	}
+	for _, skill := range skillsIn(entry.FileHashes) {
+		_, here := installed[path.Join(skill, "SKILL.md")]
+		_, err := os.Stat(filepath.Join(source, filepath.FromSlash(skill), "SKILL.md"))
+		if here && err != nil {
+			return fmt.Sprintf("its source no longer has %s", path.Join(rel, skill)), again + ", without the skills the source no longer has"
+		}
+		if !here && err == nil {
+			return fmt.Sprintf("%s was taken out of it", path.Join(rel, skill)), again + ", that skill included"
+		}
 	}
 	return "", ""
 }
 
-// addedRepoOrLink returns the first folder below dir that is a Git repository
-// or a link and was added after the install, whose files are in recorded. An
+// skillsIn returns the folder of each SKILL.md in files, which are keyed by
+// slash path as install records are, in order.
+func skillsIn(files map[string]string) (skills []string) {
+	for _, rel := range slices.Sorted(maps.Keys(files)) {
+		if path.Base(rel) == "SKILL.md" {
+			skills = append(skills, path.Dir(rel))
+		}
+	}
+	return skills
+}
+
+// addedRepoOrLink returns what to move out of dir when a Git repository or a
+// link to a folder was added after the install, whose files are in recorded: the
+// folder or link itself, or the .git inside a folder the install brought. An
 // install copies no .git folder, only the .git file of a worktree or submodule,
 // and copies linked folders as real ones.
 func addedRepoOrLink(dir string, recorded map[string]string) (added string, err error) {
@@ -72,7 +98,12 @@ func addedRepoOrLink(dir string, recorded map[string]string) (added string, err 
 		}
 		rel = filepath.ToSlash(rel)
 		if d.Name() == ".git" && recorded[rel] == "" {
-			added = path.Dir(rel)
+			added = rel
+			parent := path.Dir(rel)
+			installed := func(file string) bool { return parent == "." || strings.HasPrefix(file, parent+"/") }
+			if !slices.ContainsFunc(slices.Collect(maps.Keys(recorded)), installed) {
+				added = parent
+			}
 		} else if !d.IsDir() && !d.Type().IsRegular() {
 			if info, err := os.Stat(p); err == nil && info.IsDir() {
 				added = rel
@@ -84,17 +115,6 @@ func addedRepoOrLink(dir string, recorded map[string]string) (added string, err 
 		return nil
 	})
 	return added, err
-}
-
-// skillOnlyIn returns the folder of the first skill whose SKILL.md is in files
-// but not in others, both keyed by slash path as install records are.
-func skillOnlyIn(files, others map[string]string) string {
-	for _, rel := range slices.Sorted(maps.Keys(files)) {
-		if _, ok := others[rel]; !ok && path.Base(rel) == "SKILL.md" {
-			return path.Dir(rel)
-		}
-	}
-	return ""
 }
 
 // nestedInstalls maps each folder that holds a separate install to why it
@@ -123,8 +143,7 @@ func nestedInstalls(root string, store *install.MetadataStore, walk sourcewalk.O
 type refusedFolders []updateJSONItem
 
 // addTo counts the folders in the result of the only item that was updated.
-// That path prints no summary, so one is added for them; --json
-// silences it.
+// That path prints no summary, so one is added for them; --json silences it.
 func (folders refusedFolders) addTo(result *updateResult, err error, opts *updateOptions) {
 	result.skipped += len(folders)
 	result.items = append(result.items, folders...)
@@ -136,7 +155,7 @@ func (folders refusedFolders) addTo(result *updateResult, err error, opts *updat
 // updateTargetForDir picks what --all updates at dir: a tracked repo, or a
 // recorded install as one item. A folder it must not replace is noted in
 // folders, with the returned warning, so that the skills in it are still found.
-func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, nested map[string]*install.NestedSkillError, follow *sourcewalk.Follow) (updateTarget, bool, string) {
+func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, nested map[string]*install.NestedSkillError, follow *sourcewalk.Follow, parseOpts install.ParseOptions) (updateTarget, bool, string) {
 	rel, _ := filepath.Rel(root, dir)
 	if install.IsTrackedCheckout(dir) {
 		return updateTarget{name: rel, path: dir, isRepo: true}, true, ""
@@ -157,7 +176,11 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 	if held := nested[slashRel]; held != nil {
 		reason = held.Error()
 	} else if isFolder {
-		reason, advice = folderInstallChanged(slashRel, dir, entry, follow)
+		source := ""
+		if parsed, err := install.RecordedSource(entry, parseOpts); err == nil {
+			source = parsed.Path
+		}
+		reason, advice = folderInstallChanged(slashRel, dir, source, entry, follow)
 	}
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""

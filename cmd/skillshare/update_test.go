@@ -399,7 +399,7 @@ func TestUpdateTargetForDir_FolderInstall(t *testing.T) {
 			tc.change(t, dir, entry)
 
 			var refused refusedFolders
-			_, ok, warning := refused.updateTargetForDir(root, dir, store, nil, nil)
+			_, ok, warning := refused.updateTargetForDir(root, dir, store, nil, nil, install.ParseOptions{})
 			if ok != tc.want || !strings.HasPrefix(warning, tc.warning) || (warning == "") != (tc.warning == "") {
 				t.Errorf("updateTargetForDir = %v, %q; want %v, %q", ok, warning, tc.want, tc.warning)
 			}
