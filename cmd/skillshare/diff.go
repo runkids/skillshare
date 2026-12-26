@@ -157,9 +157,10 @@ type targetDiffResult struct {
 }
 
 // inSync reports no pending work or selection diagnostics. Folders only the
-// target holds stay listed, but sync never touches them.
+// target holds, and the empty source folders whose skills sync keeps, stay
+// listed, but sync never touches them.
 func (r targetDiffResult) inSync() bool {
-	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" })
+	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && item.name != emptySourceRow })
 }
 
 type copyDiffEntry struct {
@@ -221,10 +222,9 @@ func (r targetDiffResult) keptCount() int {
 	return n
 }
 
-// onlyEmptySources reports that all there is to say is which skills sync keeps
-// for empty source folders.
-func (r targetDiffResult) onlyEmptySources() bool {
-	return r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && item.name != emptySourceRow })
+// keepsEmptySources reports that sync keeps skills whose source folder is empty.
+func (r targetDiffResult) keepsEmptySources() bool {
+	return slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.name == emptySourceRow })
 }
 
 // latestMtime returns the newest file mtime under dir.
@@ -1129,10 +1129,10 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		switch {
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)
+		case g.result.inSync() && g.result.keepsEmptySources():
+			emptyCount += len(g.names)
 		case g.result.inSync():
 			localOnly += len(g.names)
-		case g.result.onlyEmptySources():
-			emptyCount += len(g.names)
 		default:
 			needCount += len(g.names)
 		}

@@ -50,6 +50,7 @@ func TestSync_EmptySourceFolder_KeepsItsSkills(t *testing.T) {
 					run(args...).AssertAnyOutputContains(t, warning)
 				}
 				run("diff", "--no-tui").AssertOutputNotContains(t, "to sync")
+				run("diff", "--json").AssertOutputContains(t, `"synced": true`)
 				var out struct {
 					Details []struct {
 						Warnings []string `json:"warnings"`

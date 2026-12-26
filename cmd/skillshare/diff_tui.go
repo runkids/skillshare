@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -132,7 +131,7 @@ func (i diffTargetItem) row() (string, string) {
 	if n := r.foreignCount(); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d from another tool", n))
 	}
-	if slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.name == emptySourceRow }) {
+	if r.keepsEmptySources() {
 		parts = append(parts, "empty source folder")
 	}
 	desc := "differs"
