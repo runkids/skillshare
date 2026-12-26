@@ -237,16 +237,53 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 	if existing != "" {
 		return existing, nil
 	}
-	destPath := filepath.Join(sourceDir, opts.Into, skill.Name)
 	if !opts.Force {
-		if _, err := os.Stat(destPath); err == nil && !dirIsEmpty(destPath) {
-			if err := groupFolderConflict(destPath); err != nil {
-				return "", err
-			}
-			return "", fmt.Errorf("already exists at %s; use --force to overwrite", destPath)
+		if err := refuseOccupied(filepath.Join(sourceDir, opts.Into, skill.Name)); err != nil {
+			return "", err
 		}
 	}
 	return skill.Name, nil
+}
+
+// refuseOccupied refuses destPath unless it is missing or an empty folder.
+func refuseOccupied(destPath string) error {
+	if _, err := os.Stat(destPath); err != nil || dirIsEmpty(destPath) {
+		return nil
+	}
+	if err := groupFolderConflict(destPath); err != nil {
+		return err
+	}
+	return fmt.Errorf("already exists at %s; use --force to overwrite", destPath)
+}
+
+// CheckUpdateDestination refuses to update destPath from a source it was not
+// installed from, such as a hand-made skill that --name or --into points at.
+func CheckUpdateDestination(sourceDir, destPath string, source *Source, opts ParseOptions) error {
+	if rel, err := filepath.Rel(sourceDir, destPath); err == nil {
+		entry := LoadMetadataOrNew(sourceDir).GetByPath(filepath.ToSlash(rel))
+		if entry != nil && isRecordedSource(entry, source, opts) {
+			return nil
+		}
+	}
+	return refuseOccupied(destPath)
+}
+
+// isRecordedSource reports whether entry was installed from source. A local
+// folder is the same one however its path is written.
+func isRecordedSource(entry *MetadataEntry, source *Source, opts ParseOptions) bool {
+	recorded, err := RecordedSource(entry, opts)
+	if err != nil {
+		return false
+	}
+	if recorded.Raw == source.Raw {
+		return true
+	}
+	if recorded.Type != SourceTypeLocalPath || source.Type != SourceTypeLocalPath {
+		return false
+	}
+	a, errA := os.Stat(recorded.Path)
+	b, errB := os.Stat(source.Path)
+	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
 // discoverSkills finds directories containing SKILL.md
