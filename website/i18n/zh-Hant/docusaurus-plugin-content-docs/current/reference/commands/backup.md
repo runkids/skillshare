@@ -169,7 +169,7 @@ reason 說明 skillshare 當時正要做什麼：
 | `--global, -g` | Use global mode (default for skills) |
 | `--list, -l` | List all backups; with `-p`, the project's |
 | `--cleanup, -c` | 移除舊快照和遺留的不完整目錄；加 `-p` 時處理專案的 |
-| `--delete <timestamp>` | Delete one backup; with `-p`, from `.skillshare/backups/` |
+| `--delete <timestamp>` | 刪除一個備份；搭配 `-p`，或在專案內使用 `backup agents` 時，從 `.skillshare/backups/` 刪除 |
 | `--target, -t <name>` | Target specific backup (alternative to positional arg) |
 | `--dry-run, -n` | Preview without making changes |
 
