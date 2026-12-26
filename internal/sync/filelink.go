@@ -164,9 +164,14 @@ func (t *copyTracker) forget(rel string) {
 // recordOrigins remembers where in the source each agent's copy came from. The
 // flat name does not tell: a__b.md is the agent a__b or b of the folder a.
 func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, outputExt string) {
+	origins := make(map[string]string)
 	for _, a := range agents {
-		name, origin := ApplyOutputExt(a.FlatName, outputExt), filepath.ToSlash(a.RelPath)
-		if _, ok := t.m.Managed[name]; !ok || t.m.Origins[name] == origin {
+		if name := ApplyOutputExt(a.FlatName, outputExt); t.m.Managed[name] != "" {
+			origins[name] = filepath.ToSlash(a.RelPath) // of two with one name, the last is the copy
+		}
+	}
+	for name, origin := range origins {
+		if t.m.Origins[name] == origin {
 			continue
 		}
 		if t.m.Origins == nil {

@@ -197,6 +197,75 @@ func TestEmptyAgentSources_CopiesKnowTheirFolder(t *testing.T) {
 	}
 }
 
+// Two agents can share one flat name; which one is recorded must not alternate.
+func TestSyncAgents_UnchangedSyncKeepsTheManifest(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	writeDetachFile(t, filepath.Join(source, "a", "b.md"), "same")
+	writeDetachFile(t, filepath.Join(source, "a__b.md"), "same")
+	var first []byte
+	for range 2 {
+		agents, err := resource.AgentKind{}.Discover(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := SyncAgents(agents, source, target, "copy", false, false); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(target, ManifestFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first == nil {
+			first = data
+		} else if string(data) != string(first) {
+			t.Errorf("rewritten:\n%s\n%s", first, data)
+		}
+	}
+}
+
+// An extra or the agents that use the same folder must not prune the links that
+// the owner of an empty source folder keeps.
+func TestEmptySources_SharedTargetFolder(t *testing.T) {
+	root := t.TempDir()
+	rules, agents, other, target := filepath.Join(root, "rules"), filepath.Join(root, "agents"), filepath.Join(root, "other"), filepath.Join(root, "target")
+	for _, dir := range []string{rules, agents, target} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeDetachFile(t, filepath.Join(other, "o.md"), "o")
+	left := func() int {
+		n := 0
+		for _, name := range []string{"rule.md", "agent.md"} {
+			if _, err := os.Lstat(filepath.Join(target, name)); err == nil {
+				n++
+			}
+		}
+		return n
+	}
+	for name, dest := range map[string]string{"rule.md": rules, "agent.md": agents} {
+		if err := os.Symlink(filepath.Join(dest, name), filepath.Join(target, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	extra := func(force bool) {
+		if _, err := SyncExtraTarget(config.ExtraConfig{Name: "other"}, config.ExtraTargetConfig{}, other, target, "merge", nil, ExtraSyncOptions{Force: force}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	extra(false)
+	if _, err := PruneOrphanAgentLinks(target, other, nil, NewEmptyAgentSources(target, other), false); err != nil {
+		t.Fatal(err)
+	}
+	if got := left(); got != 2 {
+		t.Errorf("%d links left, want 2", got)
+	}
+	extra(true)
+	if got := left(); got != 0 {
+		t.Errorf("%d links left with force, want 0", got)
+	}
+}
+
 func TestSyncExtra_DryRunLeavesOrphanLinks(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	writeDetachFile(t, filepath.Join(source, "stays.md"), "x")

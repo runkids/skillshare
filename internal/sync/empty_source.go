@@ -30,14 +30,14 @@ func NewEmptySources(targetPath, source string, manifest *Manifest) *EmptySource
 // NewEmptyAgentSources returns a finder for the agents folder at targetPath.
 func NewEmptyAgentSources(targetPath, source string) *EmptySources {
 	manifest, _ := ReadManifest(targetPath) // without one, names tell where copies came from
-	return newEmptySources(targetPath, source, "agent", "run 'skillshare sync agents --force'", manifest)
+	return newEmptySources(targetPath, source, "agent", "sync agents with --force", manifest)
 }
 
 // NewEmptyExtraSources returns a finder for the target folder of an extra. A
 // flattened copy does not say which subfolder it came from, so only an extra
 // whose whole source is empty keeps those.
 func NewEmptyExtraSources(targetPath, source string) *EmptySources {
-	return newEmptySources(targetPath, source, "file", "run 'skillshare sync extras --force'", nil)
+	return newEmptySources(targetPath, source, "file", "sync extras with --force", nil)
 }
 
 func newEmptySources(targetPath, source, noun, force string, manifest *Manifest) *EmptySources {
@@ -90,7 +90,12 @@ func (e *EmptySources) folder(name string) string {
 	path := filepath.Join(e.targetPath, name)
 	if utils.IsSymlinkOrJunction(path) {
 		dest, err := utils.ResolveLinkTarget(path)
-		if err != nil || !linksIntoSource(path, absSource) {
+		if err != nil {
+			return ""
+		}
+		// Agents and extras may share a folder with another extra, whose links
+		// their sync would prune too once those are broken.
+		if e.noun == "skill" && !linksIntoSource(path, absSource) {
 			return ""
 		}
 		return utils.EmptyFolderAt(dest)
