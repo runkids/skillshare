@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -727,9 +728,21 @@ extras:
       - path: ` + rulesTarget + `
 `)
 
-	result := sb.RunCLI("sync", "extras", "-g")
+	// A dry run reads the legacy folder and leaves it there.
+	preview := sb.RunCLI("sync", "extras", "-g", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "Would migrate rules/ → extras/rules/")
+	preview.AssertOutputContains(t, "1 files synced")
+	if _, err := os.Stat(filepath.Join(legacySource, "legacy.md")); err != nil {
+		t.Fatalf("the dry run moved the folder: %v", err)
+	}
+
+	result := sb.RunCLI("sync", "extras", "-g", "--json")
 
 	result.AssertSuccess(t)
+	if !json.Valid([]byte(result.Stdout)) {
+		t.Errorf("not JSON: %s", result.Stdout)
+	}
 
 	// After migration, the new location should exist and legacy should be gone.
 	newSource := filepath.Join(configDir, "extras", "rules")

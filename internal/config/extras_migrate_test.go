@@ -6,6 +6,12 @@ import (
 	"testing"
 )
 
+// migrateExtras runs the migration with the skills source in configDir.
+func migrateExtras(configDir string, extras []ExtraConfig) []string {
+	_, warnings := MigrateExtrasDir(&Config{Source: filepath.Join(configDir, "skills"), Extras: extras}, false)
+	return warnings
+}
+
 func TestMigrateExtras_MovesOldToNew(t *testing.T) {
 	tmp := t.TempDir()
 
@@ -22,7 +28,7 @@ func TestMigrateExtras_MovesOldToNew(t *testing.T) {
 		{Name: "rules", Targets: []ExtraTargetConfig{{Path: "/some/target"}}},
 	}
 
-	warnings := MigrateExtrasDir(tmp, extras)
+	warnings := migrateExtras(tmp, extras)
 
 	// No warnings on clean migration
 	if len(warnings) != 0 {
@@ -65,7 +71,7 @@ func TestMigrateExtras_BothExist_Warns(t *testing.T) {
 		{Name: "rules", Targets: []ExtraTargetConfig{{Path: "/some/target"}}},
 	}
 
-	warnings := MigrateExtrasDir(tmp, extras)
+	warnings := migrateExtras(tmp, extras)
 
 	if len(warnings) != 1 {
 		t.Fatalf("expected 1 warning, got %d: %v", len(warnings), warnings)
@@ -79,7 +85,7 @@ func TestMigrateExtras_NothingToMigrate(t *testing.T) {
 		{Name: "rules", Targets: []ExtraTargetConfig{{Path: "/some/target"}}},
 	}
 
-	warnings := MigrateExtrasDir(tmp, extras)
+	warnings := migrateExtras(tmp, extras)
 
 	if len(warnings) != 0 {
 		t.Errorf("expected no warnings, got: %v", warnings)
@@ -100,7 +106,7 @@ func TestMigrateExtras_AlreadyMigrated(t *testing.T) {
 		{Name: "rules", Targets: []ExtraTargetConfig{{Path: "/some/target"}}},
 	}
 
-	warnings := MigrateExtrasDir(tmp, extras)
+	warnings := migrateExtras(tmp, extras)
 
 	if len(warnings) != 0 {
 		t.Errorf("expected no warnings, got: %v", warnings)
@@ -122,7 +128,7 @@ func TestMigrateExtras_OnlyConfiguredNames(t *testing.T) {
 		{Name: "rules", Targets: []ExtraTargetConfig{{Path: "/some/target"}}},
 	}
 
-	warnings := MigrateExtrasDir(tmp, extras)
+	warnings := migrateExtras(tmp, extras)
 
 	if len(warnings) != 0 {
 		t.Errorf("expected no warnings, got: %v", warnings)
@@ -137,5 +143,61 @@ func TestMigrateExtras_OnlyConfiguredNames(t *testing.T) {
 	unexpectedNew := filepath.Join(tmp, "extras", "commands")
 	if _, err := os.Stat(unexpectedNew); !os.IsNotExist(err) {
 		t.Error("extras/commands should not have been created")
+	}
+}
+
+// The folder of an extra's name can be in use: the config names it as a source.
+func TestMigrateExtras_LeavesFoldersInUse(t *testing.T) {
+	for name, setup := range map[string]func(t *testing.T, cfg *Config, dir string){
+		"source of the extra":  func(t *testing.T, cfg *Config, dir string) { cfg.Extras[0].Source = filepath.Join(dir, "rules") },
+		"extra from elsewhere": func(t *testing.T, cfg *Config, dir string) { cfg.Extras[0].Source = filepath.Join(dir, "other") },
+		"extras source":        func(t *testing.T, cfg *Config, dir string) { cfg.Sources.Extras = dir },
+		"source of another extra": func(t *testing.T, cfg *Config, dir string) {
+			cfg.Extras = append(cfg.Extras, ExtraConfig{Name: "notes", Source: filepath.Join(dir, "rules", "notes")})
+		},
+		"agents source": func(t *testing.T, cfg *Config, dir string) { cfg.Sources.Agents = filepath.Join(dir, "rules") },
+		"skills source": func(t *testing.T, cfg *Config, dir string) { cfg.Source = filepath.Join(dir, "rules") },
+		"folder around it": func(t *testing.T, cfg *Config, dir string) {
+			cfg.Extras = append(cfg.Extras, ExtraConfig{Name: "notes", Source: dir})
+		},
+		"source through a link": func(t *testing.T, cfg *Config, dir string) {
+			link := filepath.Join(t.TempDir(), "link")
+			if err := os.Symlink(filepath.Join(dir, "rules"), link); err != nil {
+				t.Skipf("no symlinks here: %v", err)
+			}
+			cfg.Extras = append(cfg.Extras, ExtraConfig{Name: "notes", Source: link})
+		},
+		"extra of a project whose folder is missing": func(t *testing.T, cfg *Config, dir string) {
+			cfg.Projects = map[string]ManagedProject{filepath.Join(dir, "gone"): {Extras: []ExtraConfig{{Name: "notes", Source: filepath.Join(dir, "rules"), Targets: []ExtraTargetConfig{{Path: "docs"}}}}}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(dir, "rules"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			cfg := &Config{Source: filepath.Join(dir, "skills"), Extras: []ExtraConfig{{Name: "rules"}}}
+			setup(t, cfg, dir)
+			moves, warnings := MigrateExtrasDir(cfg, false)
+			if len(moves)+len(warnings) > 0 || !dirExists(filepath.Join(dir, "rules")) {
+				t.Errorf("moves %v, warnings %q", moves, warnings)
+			}
+		})
+	}
+}
+
+func TestMigrateExtras_LeavesSkillshareFolders(t *testing.T) {
+	for _, name := range []string{"extensions", "hub-drafts"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("SKILLSHARE_CONFIG", filepath.Join(dir, "config.yaml"))
+			if err := os.MkdirAll(filepath.Join(dir, name), 0755); err != nil {
+				t.Fatal(err)
+			}
+			migrateExtras(dir, []ExtraConfig{{Name: name}})
+			if !dirExists(filepath.Join(dir, name)) {
+				t.Errorf("%s was moved", name)
+			}
+		})
 	}
 }

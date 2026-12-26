@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -109,12 +108,26 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return nil
 	}
 
-	configDir := filepath.Dir(cfg.EffectiveSkillsSource())
-
 	// Auto-migrate legacy extras directories (flat → extras/<name>/)
-	if warnings := config.MigrateExtrasDir(configDir, cfg.Extras); len(warnings) > 0 {
-		for _, w := range warnings {
-			ui.Warning(w)
+	moves, warnings := config.MigrateExtrasDir(cfg, dryRun)
+	legacySources := map[string]string{} // what a dry run reads instead
+	for _, m := range moves {
+		verb := "Migrated"
+		if dryRun {
+			verb = "Would migrate"
+			legacySources[m.Name] = m.From
+		}
+		out := os.Stdout
+		if jsonOutput {
+			out = os.Stderr
+		}
+		fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, m.Name, m.Name)
+	}
+	for _, w := range warnings {
+		if jsonOutput {
+			fmt.Fprintln(os.Stderr, "! "+w)
+		} else {
+			ui.Warning("%s", w)
 		}
 	}
 
@@ -146,6 +159,9 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 
 	for _, extra := range extras {
 		extraSource := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		if legacy := legacySources[extra.Name]; legacy != "" {
+			extraSource = legacy
+		}
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
