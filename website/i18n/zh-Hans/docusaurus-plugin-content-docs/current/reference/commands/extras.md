@@ -30,26 +30,51 @@ Extras 是 skillshare 管理的额外资源类型 —— 可以把它们理解�
 |---|---|
 | `init` | 创建没有 targets 的 memory extra，补上缺少的 `INDEX.md`、`LEARNED.md`，保留现有文件和设置 |
 | `list` | 列出笔记；`--search <text>` 忽略大小写搜索路径和内容，包含子目录 |
+| `recall <query>` | 按相关性列出段落、路径、行号范围和摘要。`--limit <n>` 可设为 1–50（默认 5）。加上 `--include-superseded` 可直接搜索旧版内容。 |
+| `doctor` | 只读检查无法读取的笔记、失效的索引链接、未列入索引的笔记及无效的替代关系。另标出超过 4,000 个 Unicode 码点的 `INDEX.md`，以及统一空白后达到 80 个码点的重复段落正文。 |
+| `brief` | 依次放入 `INDEX.md` 的 `## Pinned`、可选的进行中任务 ID 与状态（`--handoffs`）、`--query <text>` 的匹配段落和其余链接路径。`--budget <n>` 按 Unicode 码点计算（1–20,000，默认 2,000）。置顶内容超限时报错。JSON 包含 `omitted` 和 `truncated`。 |
+| `handoff` | 列出进行中的任务。加上 `<id> --from <file>` 或 `<id> --from -` 预览新的本地交接记录，再加 `--apply` 保存。 |
+| `resume <id>` | 单纯读取不会接手。用 `--claim <owner>` 接手待处理任务，或用 `--complete` 完成任何进行中的任务。两者都要使用最近一次 `resume <id> --json` 获取的 `--version <hash>`。 |
 | `show <note.md>` | 读取笔记；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 从文件或 stdin 读取内容；创建时不指定 `--version`，更新须使用最近读取的 version |
 | `delete <note.md> --version <hash>` | 备份后删除指定版本，拒绝过期或缺少的 version |
 | `instructions` | 输出指向实际 source 目录的读取指引；两种模式都会在每个 task 开始时读 `INDEX.md`；`--update-mode passive`（默认）让 Agent 提出值得记的事实、只在用户要求时更新笔记，`--update-mode active` 让 Agent 把这类事实保存在这里而不是工具自己的记忆、拿不准时先提议 |
 
-各子命令支持 `--json`、`-g` / `--global`、`-p` / `--project` 和 `--help`。
+各子命令支持 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 选择范围。
+
+项目工作请在项目根目录使用 `-p`。不属于单个项目的工作用 `-g`。`handoff -g` 列出本机所有未完成的交接，并标明各项目的工作目录。`resume <id> -g` 和 `brief --handoffs -g` 仅读取全局交接。不同范围可使用相同 ID。
 未指定时自动判断 scope。默认 global 路径为 `~/.config/skillshare/extras/memory/`，
 project 为 `.skillshare/extras/memory/`；沿用现有 extras source 覆盖设置。
 
-笔记须为相对 `.md` 路径、UTF-8，最多 1 MiB；排除隐藏文件、隐藏目录和内部符号链接。过大或非 UTF-8 文件仍列出并标为不支持，其他正常笔记仍可使用。`wiki/architecture.md` 会自动创建目录。Dashboard 提供目录树、**Preview** / **Source**、**Copy path**、**Edit**、**Delete note** 和 **History**。**Move or rename** 可输入新的相对 `.md` 路径，创建缺少的文件夹，保留内容和权限，并拒绝同名目标或过期版本。移动前会在旧路径备份；Markdown 链接需自行修复。请保留来源根目录的 `INDEX.md`，供 agent 指引读取。
+Recall 直接扫描本地 Markdown 段落，无需数据库。查询按空白分词、忽略大小写，完整匹配优先于部分匹配。同分时先看标题和路径是否匹配，再按路径和行号排序。检索质量评测使用开发测试的模拟笔记，没有独立的评测命令。
+
+要标记整篇笔记已被替代，请在前 20 行内、代码块之外单独写一行。
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+链接相对于旧笔记所在目录，须留在同一记忆文件夹内。Recall 和 brief 的索引链接会沿有效的替代关系找到最新笔记。目标缺失、循环或标记冲突时会保留旧笔记并警告。`show` 始终读取指定文件。
+
+任务 ID 以 ASCII 英文字母或数字开头，仅可使用英文字母、数字、`_` 和 `-`，最长 64 个字符。交接仅保存在本机。全局交接不记录分支或 commit。项目文件夹消失后，仍可在全局仪表板标记完成。完成后文件保留，仍可按 ID 读取。删除已完成的交接后即可重用 ID。全局页面的“全部删除”包含所有项目中已完成的交接。删除会移除列表项，备份仍保存在本机的 `extras/backups/`，不会释放交接内容所占的磁盘空间。可以从“备份 → 文件”恢复。导出前请检查敏感内容。
+
+用 `handoff --completed` 列出已完成的交接。读取最新的 `version`，用 `handoff <id> --delete --version <hash>` 预览，加上 `--apply` 才会先备份再删除。只能删除已完成的交接。JSON 返回 `path` 和 `backup_id`。恢复时请用备份 ID，即使项目文件夹已不存在也能恢复。
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
+
+笔记须为相对 `.md` 路径、UTF-8，最多 1 MiB；排除隐藏文件、隐藏目录和内部符号链接。过大或非 UTF-8 文件仍列出并标为不支持，其他正常笔记仍可使用。`wiki/architecture.md` 会自动创建目录。Dashboard 提供目录树、**更多操作 → 查看源代码** / **查看预览**、**复制文件路径**、**Edit**、**Delete note** 和 **History**。**Move or rename** 可输入新的相对 `.md` 路径，创建缺少的文件夹，保留内容和权限，并拒绝同名目标或过期版本。移动前会在旧路径备份；Markdown 链接需自行修复。请保留来源根目录的 `INDEX.md`，供 agent 指引读取。
 
 保存检查最近读取的 version。冲突会保留草稿，显示最新保存内容供比较。**Save my draft** 须确认，使用更新后的 version，备份已保存内容后再替换。删除也须确认、检查版本并备份。**History** 和删除后的恢复链接会打开 **Backup Files**，以笔记的绝对路径筛选。CLI 可用 `backup files show <absolute-path>` 和 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。**Add to INDEX** 可添加未索引的笔记。失效链接会显示警告，不会自动移除。CLI 写入不会新增索引链接。
+**New note** 的 **Link from INDEX.md** 在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。在未索引的笔记上选择 **添加 → 添加到 INDEX.md**，确认前先核对链接。失效链接可用 **记忆检查 → 修复此项** 应用建议的替换或移除操作，没有合适建议时请手动编辑。 CLI 写入不会新增索引链接。
 
-使用 **Connect to agents** 选择工具并为每个工具选择更新模式（`passive` 或 `active`），再 **Review changes** → **Apply changes**。读取同一个文件的工具共用一个块，会一起切换模式；已配置工具的模式也能通过同一个预览更改。此流程将 scope/hash 标记块添加或更新至现有 instructions 或共享来源，保留其他内容与分配。可检查更改、其他读取工具与已知字符上限。现有文件会备份，过期预览会被拒绝。完整但过期的块可经检查后更新；手动修改或格式错误的块会保留。未同步或无法读取的 instructions 文件会跳过。
+在 **让目标读取这些笔记** 选择 **连接** 或 **设置**，选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。预览后若文件变动，需重新确认。 如果同时读到两种模式（`mixed_modes`），请在 **Extras → AGENTS.md** 从其中一个文件移除整段 `skillshare:memory`（含首尾标记），只保留一份。 保留其他内容与指派，修改前会备份。
 
-**Configured** 仅表示读取链已有当前指引，不代表已读取。在 **Memory tools → Try across sessions** 复制保存、新对话读取与清理提示。读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
+先连接至少一个目标，再选择 **记忆工具 → 检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
 
-**Copy guidance** 是手动粘贴的替代方式，选择模式后粘贴即可；**Open AGENTS.md** 可编辑 instructions。Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
+**记忆工具 → 复制指引** 会复制第一个已设置的模式，默认为 `passive`。要指定模式可在连接窗口选择，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
 
 ### `extras init`
 
@@ -265,13 +290,13 @@ skillshare extras rules --remove-target ~/.cursor/rules --prune
 从配置中移除一个 extra。
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source 文件会保留。目录 extra 会保留已同步的 target。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
+Source 文件会保留。目录 extra 会把已同步的文件留在 target 中；`sync` 只处理配置中的 extra，之后也不会删除它们。加上 `--prune` 可随 extra 一起删除：指向 source 的链接、sync 创建的副本，或仍指向 source 的 `symlink` target。这些文件夹中你自己的文件会保留；与已同步文件同名、但被 sync 跳过或被你修改过的文件也会保留，命令会列出它们。如果某个 target 无法清理，则保留配置条目。[单文件 extra](#single-file-extras) 会先还原 target，再移除配置条目；还原失败时会保留配置，便于重试。
 
-`--prune` 只适用于[项目的 extra](#project-extras)：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
+对于[项目的 extra](#project-extras)，`--prune` 作用于项目文件夹：在删除声明之前，先把该 extra 投放到项目文件夹中的内容取走。不加时只删除声明，已投放的文件会保留。
 
 ### `extras collect`
 
@@ -336,7 +361,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge`（默认） | 从 target 到 source 的按文件 symlink |
-| `copy` | 按文件复制 |
+| `copy` | 按文件复制；source 中指向文件夹的链接会被跳过并给出警告 |
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
 
@@ -344,7 +369,7 @@ skillshare extras remove app@rules --prune
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
 
-切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
+切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。例外是 target 文件夹本身或其上层文件夹是指向不存在位置的链接：`sync` 会保留该链接并报错，请删除链接，或恢复它指向的文件夹。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
 
 ---
 
@@ -470,7 +495,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` 会将每个 `<agent>.md` 转换为 `~/.codex/agents/<agent>.toml`，映射 frontmatter 中的 `name`、`description` 和 `model`，并将 markdown 正文折叠进 `developer_instructions`（其他 frontmatter 字段会被丢弃）。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description` 和 `developer_instructions`，因此当解析出的 name、description 或 Markdown 正文为空时，参考 transform 会报出明确的错误。不需要单独再复制一份 agents。
+`skillshare sync extras` 会将每个 `<agent>.md` 转换为 `~/.codex/agents/<agent>.toml`，映射 frontmatter 中的 `name`、`description` 和 `model`，并将 markdown 正文折叠进 `developer_instructions`（其他 frontmatter 字段会被丢弃）。Claude 的模型名称（`inherit`、`opus`、`sonnet`、`haiku`、`fable` 和 `claude-*`）不会写入，Codex 会改用会话的模型。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description` 和 `developer_instructions`，因此当解析出的 name、description 或 Markdown 正文为空时，参考 transform 会报出明确的错误。不需要单独再复制一份 agents。
 
 agent target 也可以直接设置 `extension`，不需要 extra。参见[使用 extension 转换 agent](/docs/understand/agents#extensions)。
 

@@ -2,6 +2,7 @@ package sync
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,8 +12,11 @@ import (
 	"skillshare/internal/utils"
 )
 
+// errGitDir stops hasGitDir's walk at the first .git folder.
+var errGitDir = errors.New("git folder found")
+
 // ManifestFile is the filename for the sync manifest.
-const ManifestFile = ".skillshare-manifest.json"
+const ManifestFile = utils.SyncManifestFile
 
 // manifestSymlink is the Managed value merge mode records for a link it made.
 const manifestSymlink = "symlink"
@@ -21,15 +25,15 @@ const manifestSymlink = "symlink"
 // Used by both merge mode (values: "symlink") and copy mode (values: SHA-256 checksum).
 type Manifest struct {
 	Managed map[string]string `json:"managed"`           // flatName → "symlink" (merge) or SHA-256 checksum (copy)
-	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → source dir max mtime (UnixNano), copy mode only
+	Mtimes  map[string]int64  `json:"mtimes,omitempty"`  // flatName → DirStampWithIgnore of the source dir (its newest mtime in older manifests), copy mode only
 	Sources map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
 	// SourceDirs maps an extension output to the source folder of the extra
 	// that converted it, so an extra sharing the target folder leaves it alone.
 	SourceDirs map[string]string `json:"source_dirs,omitempty"`
 	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
-	// Origins maps an entry name to the source path (RelPath) of the skill it
-	// was copied from, copy mode only. A name passes between skills when a
-	// shared name appears or goes, so an unchanged mtime alone is not enough.
+	// Origins maps an entry name to the source path (RelPath) of the skill or
+	// agent it was copied from. A name passes between skills when a
+	// shared name appears or goes, so an unchanged stamp alone is not enough.
 	Origins   map[string]string `json:"origins,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }
@@ -74,15 +78,25 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Origins, name)
 }
 
+// ForgetReplacedCopy forgets a live external link in memory, even if recorded
+// in merge mode. Broken links and links into the source remain prunable.
+func (m *Manifest) ForgetReplacedCopy(name, path, sourcePath string) bool {
+	if !utils.IsSymlinkOrJunction(path) || OrphanLink(path, sourcePath, true, false).RemoveReason != "" {
+		return false
+	}
+	m.Remove(name)
+	return true
+}
+
 // CopyUnchanged reports whether the copy at name was made from the skill at
-// origin when its newest file had modified time mtime, so it needs no checksum.
+// origin when that had this DirStampWithIgnore, so it needs no checksum.
 // A copy recorded before origins were kept counts as the skill's own.
-func (m *Manifest) CopyUnchanged(name, origin string, mtime int64) bool {
+func (m *Manifest) CopyUnchanged(name, origin string, stamp int64) bool {
 	if m == nil {
 		return false
 	}
 	recorded := m.Origins[name]
-	return m.Mtimes[name] > 0 && m.Mtimes[name] == mtime && (recorded == "" || recorded == origin)
+	return m.Mtimes[name] > 0 && m.Mtimes[name] == stamp && (recorded == "" || recorded == origin)
 }
 
 // CopyToLinkReason is the diff reason for a copy-mode copy that merge sync replaces with a link.
@@ -90,9 +104,15 @@ const CopyToLinkReason = "copy mode copy (sync replaces with link)"
 
 // OwnsCopy reports whether dir is still the copy that copy mode made for name:
 // the manifest records a checksum (not a merge-mode link) and the folder still
-// hashes to it, so nothing the user edited is lost when it is replaced.
+// hashes to it, so nothing the user edited is lost when it is replaced. A
+// repository in it is the user's too: the hash and copy mode both leave .git out.
 // ignorePatterns are the effective patterns the copy was made under.
 func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
+	return m.copyUnedited(name, dir, ignorePatterns) && !hasGitDir(dir)
+}
+
+// copyUnedited is OwnsCopy for the files sync copied, whatever .git holds.
+func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool {
 	if m == nil {
 		return false
 	}
@@ -102,6 +122,21 @@ func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
 	}
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
 	return err == nil && sum == recorded
+}
+
+// hasGitDir reports whether dir holds a .git folder at any depth. A folder
+// that cannot be read counts, as what it holds is unknown.
+func hasGitDir(dir string) bool {
+	err := filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return errGitDir
+		}
+		return nil
+	})
+	return err != nil
 }
 
 // copyHashPatterns keeps the default patterns and the rules that re-include
@@ -163,7 +198,7 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 		return OrphanLinkVerdict{KeptWarning: "unable to resolve link target, kept"}
 	}
 	_, statErr := os.Stat(dest)
-	broken := statErr != nil
+	broken := statErr != nil && !errors.Is(statErr, os.ErrPermission)
 	absSource, absErr := filepath.Abs(sourcePath)
 
 	switch {
@@ -217,7 +252,25 @@ func WriteManifest(targetPath string, m *Manifest) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(targetPath, ManifestFile), data, 0644)
+	path := filepath.Join(targetPath, ManifestFile)
+	if utils.IsSymlinkOrJunction(path) {
+		return os.WriteFile(path, data, 0644) // through the user's link
+	}
+	// Replaced in one step: a manifest cut short by a full disk would lose the
+	// record of every managed skill.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".skillshare-manifest-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	err = errors.Join(err, tmp.Chmod(0644), tmp.Close())
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+	}
+	return err
 }
 
 // RemoveManifest deletes the manifest file from a target directory.

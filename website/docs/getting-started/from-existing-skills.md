@@ -102,7 +102,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-Resolve by hand: diff the two copies, keep whichever you want in source, then either leave the target version alone (it'll be replaced by the symlink on next `sync`) or re-run `collect --force` if the target version is the one you'd rather keep.
+Resolve by hand: diff the two copies, keep whichever you want in source, then either leave the target version alone (it'll be replaced by the symlink on next `sync`) or re-run `collect --force` if the target version is the one you'd rather keep. A source folder that holds other skills is not replaced even then; see [Handling Conflicts](/docs/reference/commands/collect#handling-conflicts).
 
 ---
 

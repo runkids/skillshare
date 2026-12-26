@@ -30,26 +30,51 @@ Extras는 skillshare가 관리하는 추가 리소스 유형입니다 — "skill
 |---|---|
 | `init` | Target이 없는 memory extra를 등록하고 누락된 `INDEX.md`, `LEARNED.md`를 생성. 기존 파일과 설정 유지 |
 | `list` | 노트 목록. `--search <text>`로 하위 폴더를 포함한 경로와 내용을 대소문자 구분 없이 검색 |
+| `recall <query>` | 관련도 순으로 섹션의 경로, 줄 범위와 발췌문을 반환합니다. `--limit <n>` 범위는 1~50(기본 5)입니다. `--include-superseded`를 추가하면 이전 내용을 직접 검색합니다. |
+| `doctor` | 읽을 수 없는 노트, 끊어진 색인 링크, 색인에 없는 노트, 잘못된 대체 관계를 읽기 전용으로 검사합니다. `INDEX.md`가 유니코드 코드 포인트 4,000개를 초과하거나 공백 정규화 후 80개 이상인 문단이 중복될 때도 알립니다. |
+| `brief` | `INDEX.md`의 `## Pinned`, 선택한 활성 작업 ID와 상태(`--handoffs`), `--query <text>` 검색 결과, 남은 링크 경로 순으로 담습니다. `--budget <n>`은 유니코드 코드 포인트 수(1~20,000, 기본 2,000)입니다. 고정 항목만으로 한도를 초과하면 오류가 발생합니다. JSON에는 `omitted`와 `truncated`가 포함됩니다. |
+| `handoff` | 활성 작업을 나열합니다. `<id> --from <file>` 또는 `<id> --from -`로 새 로컬 인계 기록을 미리 보고 `--apply`를 추가해 저장합니다. |
+| `resume <id>` | 읽기만 하면 담당자가 바뀌지 않습니다. `--claim <owner>`로 대기 중인 작업을 맡거나 `--complete`로 활성 작업을 완료합니다. 두 변경 모두 최신 `resume <id> --json`의 `--version <hash>`가 필요합니다. |
 | `show <note.md>` | 노트 읽기. `--json`에는 `version` hash 포함 |
 | `write <note.md> --from <file\|->` | 파일 또는 stdin에서 내용 읽기. 새 노트는 `--version`을 생략하고 업데이트는 마지막으로 읽은 version 필요 |
 | `delete <note.md> --version <hash>` | 백업 후 지정 version 삭제. 오래되거나 누락된 version은 거부 |
 | `instructions` | 실제 source 폴더를 가리키는 읽기 지침 출력. 두 모드 모두 각 작업 시작 시 `INDEX.md`를 읽습니다. `--update-mode passive`(기본값)는 남길 만한 사실을 알려 주되 요청할 때만 노트를 업데이트하게 하고, `--update-mode active`는 그런 사실을 도구 자체 메모리 대신 여기에 저장하고 확실하지 않으면 제안하게 합니다 |
 
-각 하위 명령은 `--json`, `-g` / `--global`, `-p` / `--project`, `--help`를 지원합니다.
+각 하위 명령은 `--json`과 `--help` / `-h`를 지원합니다. `--global` / `-g` 또는 `--project` / `-p`로 범위를 선택하세요.
+
+프로젝트 작업은 프로젝트 루트에서 `-p`를 사용하고 단일 프로젝트에 속하지 않는 작업은 `-g`를 사용하세요. `handoff -g`는 이 컴퓨터의 미완료 인계와 각 프로젝트 경로를 표시합니다. `resume <id> -g`와 `brief --handoffs -g`는 전역 인계만 읽습니다. 범위가 다르면 같은 ID를 사용할 수 있습니다.
 Scope는 생략하면 자동 감지합니다. 기본 global 경로는 `~/.config/skillshare/extras/memory/`,
 Project는 `.skillshare/extras/memory/`입니다. 기존 extras source 설정이 적용됩니다.
 
-노트는 상대 `.md` 경로의 UTF-8 파일이며 최대 1 MiB입니다. 숨김 파일, 숨김 폴더, 내부 심볼릭 링크는 제외합니다. 너무 크거나 UTF-8이 아닌 파일은 지원되지 않음으로 목록에 남고 다른 유효한 노트는 사용할 수 있습니다. `wiki/architecture.md`는 필요한 폴더를 생성합니다. Dashboard는 트리, **Preview** / **Source**, **Copy path**, **Edit**, **Delete note**, **History**를 제공합니다. **Move or rename**에서 새 상대 `.md` 경로를 지정합니다. 없는 폴더를 만들고 내용과 권한을 보존하며 기존 대상이나 오래된 version은 거부합니다. 이동 전 원래 경로를 백업합니다. Markdown 링크는 직접 수정하세요. Agent 지침이 가리키는 source 루트의 `INDEX.md`는 그 위치에 유지하세요.
+Recall은 데이터베이스 없이 로컬 Markdown 섹션을 검색합니다. 공백으로 검색어를 나누고 대소문자를 무시하며 모든 검색어가 일치하는 결과를 우선합니다. 동점이면 제목과 경로 일치 여부, 경로와 줄 번호 순으로 정렬합니다. 검색 품질은 개발 시 합성 노트로 테스트하므로 별도 평가 명령은 없습니다.
+
+노트 전체의 대체를 표시하려면 처음 20줄 안에서 코드 블록 밖에 다음 한 줄을 따로 넣으세요.
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+링크는 기존 노트에 상대적인 경로로 같은 메모리 폴더 안을 가리켜야 합니다. Recall과 brief의 색인 링크는 유효한 대체 관계를 따라갑니다. 대상 누락, 순환 또는 표시 충돌 시 기존 노트와 경고가 나타납니다. `show`는 항상 지정한 파일을 읽습니다.
+
+작업 ID는 ASCII 영숫자로 시작하고 영숫자, `_`, `-`만 사용하며 최대 64자입니다. 인계는 이 컴퓨터에만 저장됩니다. 전역 인계는 브랜치와 커밋을 기록하지 않습니다. 프로젝트 폴더가 사라져도 전역 대시보드에서 완료할 수 있습니다. 완료 후에도 파일이 남아 ID로 읽을 수 있습니다. 완료한 인계를 삭제하면 ID를 다시 쓸 수 있습니다. 전역 화면의 전체 삭제에는 모든 프로젝트의 완료된 인계가 포함됩니다. 목록에서 사라져도 로컬 `extras/backups/`에 백업이 남아 디스크 공간은 확보되지 않습니다. 백업 → 파일에서 복원할 수 있습니다. 내보내기 전에 민감한 정보를 확인하세요.
+
+`handoff --completed`로 완료한 인계를 확인합니다. 최신 `version`을 읽고 `handoff <id> --delete --version <hash>`로 미리 보세요. `--apply`를 추가하면 백업 후 삭제합니다. 완료한 항목만 삭제할 수 있습니다. JSON에는 `path`와 `backup_id`가 포함됩니다. 프로젝트 폴더가 없어도 백업 ID로 복원할 수 있습니다.
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
+
+노트는 상대 `.md` 경로의 UTF-8 파일이며 최대 1 MiB입니다. 숨김 파일, 숨김 폴더, 내부 심볼릭 링크는 제외합니다. 너무 크거나 UTF-8이 아닌 파일은 지원되지 않음으로 목록에 남고 다른 유효한 노트는 사용할 수 있습니다. `wiki/architecture.md`는 필요한 폴더를 생성합니다. Dashboard는 트리, **더 보기 → 원본 보기** / **미리보기 표시**, **파일 경로 복사**, **Edit**, **Delete note**, **History**를 제공합니다. **Move or rename**에서 새 상대 `.md` 경로를 지정합니다. 없는 폴더를 만들고 내용과 권한을 보존하며 기존 대상이나 오래된 version은 거부합니다. 이동 전 원래 경로를 백업합니다. Markdown 링크는 직접 수정하세요. Agent 지침이 가리키는 source 루트의 `INDEX.md`는 그 위치에 유지하세요.
 
 저장은 마지막으로 읽은 version을 확인합니다. 충돌하면 초안을 보존하고 최신 저장 내용을 비교용으로 표시합니다. **Save my draft**는 확인 후 갱신된 version을 사용하며 저장 내용을 백업한 다음 대체합니다. 삭제도 확인, version 검사, 백업을 수행합니다. **History**와 삭제 후 복원 링크는 노트의 절대 경로로 필터링된 **Backup Files**를 엽니다. CLI에서는 `backup files show <absolute-path>`와 `backup files restore <absolute-path> <id>`를 사용합니다.
 
-**New note**의 **Link from INDEX.md**는 인덱스를 읽을 수 있을 때 표시되며 기본으로 선택됩니다. 파일 끝에 링크를 추가하고 version을 확인하며 백업합니다. 실패해도 새 노트는 유지됩니다. **Add to INDEX**로 인덱스에 없는 노트를 추가할 수 있습니다. 깨진 링크는 경고하지만 자동 삭제하지 않습니다. CLI 쓰기는 링크를 추가하지 않습니다.
+**New note**의 **Link from INDEX.md**는 인덱스를 읽을 수 있을 때 표시되며 기본으로 선택됩니다. 파일 끝에 링크를 추가하고 version을 확인하며 백업합니다. 실패해도 새 노트는 유지됩니다. 목록에 없는 노트에서 **추가 → INDEX.md에 추가**를 선택하고 확인 전에 링크를 검토하세요. 끊어진 링크는 **메모리 검사 → 이 항목 수정**으로 교체하거나 제거할 수 있습니다. 적합한 제안이 없으면 직접 편집하세요. CLI 쓰기는 링크를 추가하지 않습니다.
 
-**Connect to agents**에서 도구와 각각의 업데이트 모드(`passive` 또는 `active`)를 선택하고 **Review changes** → **Apply changes**를 실행하세요. 같은 파일을 읽는 도구는 블록 하나를 공유하므로 모드도 함께 바뀝니다. 설정된 도구의 모드도 같은 검토로 변경할 수 있습니다. 기존 지침 파일이나 공유 소스에 scope/hash 마커 블록을 추가하거나 업데이트하고 다른 내용과 할당은 보존합니다. 변경 내용, 다른 읽기 도구, 알려진 글자 수 제한을 검토할 수 있습니다. 기존 파일을 백업하며 오래된 계획은 거부합니다. 수정되지 않은 오래된 블록은 검토 후 업데이트할 수 있으며 수동 수정되었거나 잘못된 블록은 보존합니다. 동기화되지 않았거나 읽을 수 없는 지침 파일은 건너뜁니다.
+**대상이 이 노트를 읽게 하기**에서 **연결** 또는 **설정**을 열어 대상과 저장 방식을 선택하세요. **저장 전에 묻기** (`passive`) / **자동 저장** (`active`). 미리 본 뒤 누를 버튼은 **파일 N개 변경**입니다. 같은 파일을 읽는 대상은 함께 바뀝니다. **설정**에서 모드를 바꾸거나 **안내 제거**를 선택하세요. 설정 상태는 파일 내용을 보여 줍니다. 공유 파일을 먼저 동기화하세요. 읽을 수 없는 파일은 건너뛰며 직접 편집했거나 형식이 잘못된 블록은 유지됩니다. 미리 본 뒤 파일이 바뀌면 다시 검토하세요. 두 모드가 감지되면(`mixed_modes`) **Extras → AGENTS.md**에서 한 파일의 `skillshare:memory` 블록을 시작과 끝 표시까지 삭제하고 한 곳에만 남기세요. 다른 내용과 할당을 유지하며 변경 전에 백업합니다.
 
-**Configured**는 읽기 경로에 현재 안내가 있음을 표시하며 읽었다는 뜻은 아닙니다. **Memory tools → Try across sessions**에서 저장, 새 대화 읽기, 정리 프롬프트를 복사합니다. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
+대상을 하나 이상 연결한 뒤 **메모리 도구 → 읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
 
-**Copy guidance**는 수동 붙여 넣기 대안으로 모드를 골라 복사하며 **Open AGENTS.md**에서 편집할 수 있습니다. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
+**메모리 도구 → 안내 복사**는 처음 설정된 모드를 사용하며 기본값은 `passive`입니다. 모드를 직접 고르려면 연결 창에서 선택하고 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
 
 ### `extras init`
 
@@ -265,13 +290,13 @@ TUI(`e` 키)와 Web UI의 target 메뉴에서도 사용할 수 있습니다. Web
 config에서 extra를 제거합니다.
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-source 파일은 유지됩니다. 디렉터리 extra는 동기화된 target을 그대로 둡니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
+source 파일은 유지됩니다. 디렉터리 extra는 동기화된 파일을 target에 그대로 둡니다. `sync`는 config에 있는 extra만 처리하므로 나중에 지우지도 않습니다. `--prune`을 추가하면 extra와 함께 제거합니다. 대상은 source로 연결된 링크, sync가 만든 복사본, 아직 source를 가리키는 `symlink` target입니다. 그 폴더에 있는 사용자의 파일은 남습니다. 동기화된 파일과 이름이 같아도 sync가 건너뛰었거나 직접 수정한 파일은 남기고, 명령이 그 이름을 알려 줍니다. target을 정리하지 못하면 config 항목을 유지합니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
 
-`--prune`은 [프로젝트의 extra](#project-extras)에만 적용됩니다. 선언을 지우기 전에, 그 extra가 프로젝트 폴더에 배치한 것을 꺼냅니다. 이 옵션이 없으면 선언만 사라지고 배치된 파일은 그대로 남습니다.
+[프로젝트의 extra](#project-extras)에서는 `--prune`이 프로젝트 폴더에 적용됩니다. 선언을 지우기 전에, 그 extra가 프로젝트 폴더에 배치한 것을 꺼냅니다. 이 옵션이 없으면 선언만 사라지고 배치된 파일은 그대로 남습니다.
 
 ### `extras collect`
 
@@ -336,7 +361,7 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (기본값) | target에서 source로의 파일별 symlink |
-| `copy` | 파일별 복사 |
+| `copy` | 파일별 복사. source 안의 폴더 링크는 경고와 함께 건너뜁니다 |
 | `symlink` | 디렉터리 전체 symlink |
 | `import` | [single-file extra](#single-file-extras) 전용: target 파일 안의 `@<source file>` 한 줄 |
 
@@ -344,7 +369,7 @@ Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
 
-mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다. `--force`는 sync가 배치한 것만 들어 있는 폴더, 즉 source로의 링크, 여전히 source 파일과 일치하는 복사본(`flatten`이 붙인 이름의 것 포함), 그리고 sync가 폴더의 `.skillshare-manifest.json`에 기록했고 사용자가 편집하지 않은 extension 출력과 Windows 복사본만 대체합니다. extension 출력은 sync가 그것을 쓰거나 이미 최신임을 확인할 때 기록되므로, 이전 Skillshare에서 만든 출력도 extension이 설정된 채로 sync를 한 번 실행하면 대상이 됩니다. 사용자 자신의 파일도 들어 있는 폴더는 유지되며, sync가 그중 처음 몇 개를 보고합니다. 그 파일을 옮긴 뒤 다시 sync하세요. `skillshare diff`와 대시보드는 이런 폴더를 `holds files skillshare did not place`로 표시합니다.
+mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 단, target 폴더 자체나 그 상위 폴더가 존재하지 않는 위치를 가리키는 링크인 경우는 예외입니다. `sync`는 그 링크를 유지하고 오류를 보고하므로, 링크를 제거하거나 링크가 가리키는 폴더를 복원하세요. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다. `--force`는 sync가 배치한 것만 들어 있는 폴더, 즉 source로의 링크, 여전히 source 파일과 일치하는 복사본(`flatten`이 붙인 이름의 것 포함), 그리고 sync가 폴더의 `.skillshare-manifest.json`에 기록했고 사용자가 편집하지 않은 extension 출력과 Windows 복사본만 대체합니다. extension 출력은 sync가 그것을 쓰거나 이미 최신임을 확인할 때 기록되므로, 이전 Skillshare에서 만든 출력도 extension이 설정된 채로 sync를 한 번 실행하면 대상이 됩니다. 사용자 자신의 파일도 들어 있는 폴더는 유지되며, sync가 그중 처음 몇 개를 보고합니다. 그 파일을 옮긴 뒤 다시 sync하세요. `skillshare diff`와 대시보드는 이런 폴더를 `holds files skillshare did not place`로 표시합니다.
 
 ---
 
@@ -470,7 +495,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras`는 각 `<agent>.md`를 `~/.codex/agents/<agent>.toml`로 변환하여, frontmatter의 `name`, `description`, `model`을 매핑하고 markdown 본문을 `developer_instructions`로 접어 넣습니다 (다른 frontmatter 키는 제거됩니다). [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema)는 `name`, `description`, `developer_instructions`를 요구하므로, 참조 transform은 해석된 name, description, 또는 Markdown 본문이 비어 있을 경우 명확한 오류를 보고합니다. agents의 별도 사본은 필요하지 않습니다.
+`skillshare sync extras`는 각 `<agent>.md`를 `~/.codex/agents/<agent>.toml`로 변환하여, frontmatter의 `name`, `description`, `model`을 매핑하고 markdown 본문을 `developer_instructions`로 접어 넣습니다 (다른 frontmatter 키는 제거됩니다). Claude 모델 이름(`inherit`, `opus`, `sonnet`, `haiku`, `fable`, `claude-*`)은 출력에서 제외되므로 Codex는 세션의 모델을 사용합니다. [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema)는 `name`, `description`, `developer_instructions`를 요구하므로, 참조 transform은 해석된 name, description, 또는 Markdown 본문이 비어 있을 경우 명확한 오류를 보고합니다. agents의 별도 사본은 필요하지 않습니다.
 
 Agent target은 extra 없이도 `extension`을 직접 사용할 수 있습니다. [extension으로 agent 변환하기](/docs/understand/agents#extensions)를 참고하세요.
 

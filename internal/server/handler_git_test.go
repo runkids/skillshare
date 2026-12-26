@@ -10,9 +10,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 // setServerGitRoot rewrites the test server's config file with a given git_root
@@ -297,29 +300,109 @@ func TestHandleGitCommit_InvalidGitRoot_Rejected(t *testing.T) {
 	}
 }
 
-// A nested git repo at the root scope blocks commit with a 400 — committing it
-// would record an empty submodule and silently drop its files.
+// A nested git repo blocks commit with a 400 in every scope — committing it
+// would record an empty submodule and silently drop its files. The page can
+// disable it, which lifts the block.
 func TestHandleGitCommit_NestedRepo_Blocked(t *testing.T) {
+	for _, scope := range []string{"root", "skills"} {
+		t.Run(scope, func(t *testing.T) {
+			s, src := newTestServer(t)
+			setServerGitRoot(t, scope, src)
+			root := src
+			if scope == "root" {
+				root = config.BaseDir()
+			}
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			initServerGitRepo(t, root)
+			if err := os.MkdirAll(filepath.Join(root, "vendored", ".git"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			call := func(method, path, body string) *httptest.ResponseRecorder {
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, strings.NewReader(body)))
+				return rr
+			}
+
+			rr := call(http.MethodPost, "/api/git/commit", `{"message":"x"}`)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "nested git repositories") {
+				t.Fatalf("commit = %d %s, want the nested-repo block", rr.Code, rr.Body.String())
+			}
+			if rr := call(http.MethodGet, "/api/git/status", ""); !strings.Contains(rr.Body.String(), `"nestedRepos":["vendored"]`) {
+				t.Errorf("status does not list the nested repo: %s", rr.Body.String())
+			}
+			if rr := call(http.MethodPost, "/api/git/absorb-nested", `{"subdirs":["vendored"]}`); rr.Code != http.StatusOK {
+				t.Fatalf("disable = %d %s", rr.Code, rr.Body.String())
+			}
+			if rr := call(http.MethodPost, "/api/git/commit", `{"message":"x","dryRun":true}`); rr.Code != http.StatusOK {
+				t.Errorf("commit after disabling = %d %s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+// Git reports no change after a committed gitlink's .git is renamed by hand. The
+// page enables its buttons from the status, so both must count the files.
+func TestHandleGit_ManuallyDisabledRepoIsAChange(t *testing.T) {
 	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	if err := os.WriteFile(filepath.Join(src, ".gitignore"), []byte(".git.disabled\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(src, "helper")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "SKILL.md"), []byte("# h\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{sub, src} {
+		testutil.RunGit(t, dir, "init")
+		testutil.ConfigureGitUser(t, dir)
+		testutil.RunGit(t, dir, "add", "-A")
+		testutil.RunGit(t, dir, "commit", "-m", "x")
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/git/status", nil))
+	if body := rr.Body.String(); !strings.Contains(body, `"isDirty":true`) || !strings.Contains(body, "?? helper/") {
+		t.Errorf("status = %s", body)
+	}
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x","dryRun":true}`)))
+	if body := rr.Body.String(); !strings.Contains(body, "would stage and commit") {
+		t.Errorf("dry run = %s", body)
+	}
+}
+
+// A folder an interrupted update left behind is no change, even with its own
+// .git, which at the root scope would otherwise block every commit.
+func TestHandleGitCommit_LeftoverIsNothingToCommit(t *testing.T) {
+	s, _ := newTestServer(t)
+	base := config.BaseDir()
+	src := filepath.Join(base, "skills")
 	setServerGitRoot(t, "root", src)
-	base := config.BaseDir() // root scope operates on BaseDir
-	if err := os.MkdirAll(base, 0o755); err != nil {
+	leftover := filepath.Join(src, ".skillshare-_team.old.dnrfdebdvb94")
+	if err := os.MkdirAll(leftover, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	initServerGitRepo(t, base)
-	if err := os.MkdirAll(filepath.Join(base, "vendored", ".git"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(base, ".gitignore"), []byte("/config.yaml\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	testutil.RunGit(t, base, "add", ".gitignore")
+	testutil.RunGit(t, base, "commit", "-m", "ignore config")
+	initServerGitRepo(t, leftover)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x"}`))
 	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/git/commit", strings.NewReader(`{"message":"x"}`)))
 
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 nested-repo block, got %d: %s", rr.Code, rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), "nested git repositories") {
-		t.Errorf("expected nested-repo error, got: %s", rr.Body.String())
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "nothing to commit") {
+		t.Errorf("got %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -441,6 +524,33 @@ func TestHandlePush_RefusesUnpushedConfigHistory(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Regression for #1715: the CLI may be pulling into the same checkout.
+func TestHandlePull_WaitsForAnotherPullOfTheSameCheckout(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+
+	unlock, err := install.LockCheckout(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- postPull(s, `{}`) }()
+	select {
+	case rr := <-done:
+		t.Errorf("did not wait for the other pull: %d %s", rr.Code, rr.Body.String())
+		done <- rr
+	case <-time.After(700 * time.Millisecond):
+	}
+	unlock()
+	if rr := <-done; rr.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -871,6 +981,9 @@ func TestHandleGitCommit_SourceLinkWarning(t *testing.T) {
 				if strings.Count(response.Message, operation+" will stage source link") != 1 || !strings.Contains(response.Message, "/_dev-skills") {
 					t.Fatalf("missing or duplicate warning: %s", response.Message)
 				}
+				if !dryRun && len(response.Warnings) != 1 {
+					t.Fatalf("warnings = %v, want the source link one", response.Warnings)
+				}
 			})
 		}
 	}
@@ -910,5 +1023,44 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 	}
 	if rr.Code != http.StatusOK || len(resp.SyncResults) == 0 || !slices.ContainsFunc(resp.Warnings, func(w string) bool { return strings.Contains(w, "skill listing limit") }) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestGitOutsideSource(t *testing.T) {
+	s, _ := newTestServer(t)
+	outside := filepath.Join(t.TempDir(), "skills")
+	setServerGitRoot(t, "root", outside)
+	base := config.BaseDir()
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	git := func(args ...string) string { return testutil.RunGit(t, base, args...) }
+	git("remote", "add", "origin", testutil.SetupBareRemoteRepo(t, t.TempDir()))
+	addSkill(t, filepath.Join(base, "skills"), "demo")
+	git("add", "skills")
+	git("commit", "-m", "track skills")
+	head := git("rev-parse", "HEAD")
+	if err := os.Rename(filepath.Join(base, "skills"), outside); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-u", "skills")
+	for _, path := range []string{"/api/git/commit", "/api/push"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"message":"x"}`)))
+		if rr.Code != 400 || !strings.Contains(rr.Body.String(), "skills/demo") || git("rev-parse", "HEAD") != head {
+			t.Fatalf("%s: %d %s", path, rr.Code, rr.Body.String())
+		}
+	}
+	git("commit", "-m", "Stop tracking skills")
+	for _, body := range []string{`{"dryRun":true}`, `{}`, `{}`} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(body)))
+		var resp pushResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || rr.Code != 200 || !slices.ContainsFunc(resp.NotBackedUp, func(u config.UnbackedSource) bool {
+			return u.Name == "skills" && utils.SameDir(u.Path, outside)
+		}) {
+			t.Fatalf("%d %s", rr.Code, rr.Body.String())
+		}
 	}
 }

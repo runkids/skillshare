@@ -192,3 +192,35 @@ func TestUninstall_RefusesABundleSkill(t *testing.T) {
 		t.Fatal("the bundle skill must stay in the source")
 	}
 }
+
+// Regression for #1921: the line left behind hid the user's own skill of the
+// same name from Git.
+func TestUninstall_ProjectSkillLeavesNoIgnoreLine(t *testing.T) {
+	for _, tt := range []struct{ name, method, url, body string }{
+		{"one", http.MethodDelete, "/api/resources/review", ""},
+		{"batch", http.MethodPost, "/api/uninstall/batch", `{"names":["review"]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, root := newTestProjectServerWithExtras(t, nil)
+			source := s.skillsSource()
+			addSkill(t, source, "review")
+			s.skillsStore = install.NewMetadataStore()
+			ignore := filepath.Join(root, ".skillshare", ".gitignore")
+			if err := install.UpdateGitIgnoreBatch(filepath.Dir(ignore), []string{"skills/review", "skills/other"}); err != nil {
+				t.Fatal(err)
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(tt.method, tt.url, strings.NewReader(tt.body)))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("got %d %s", rr.Code, rr.Body.String())
+			}
+			data, err := os.ReadFile(ignore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(data); strings.Contains(got, "skills/review/") || !strings.Contains(got, "skills/other/") {
+				t.Errorf(".gitignore after the uninstall:\n%s", got)
+			}
+		})
+	}
+}

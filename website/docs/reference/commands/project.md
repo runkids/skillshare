@@ -21,7 +21,7 @@ skillshare project edit <project> [options]
 skillshare project sync <project> [--dry-run] [--json]
 skillshare project localize <project> [--dry-run] [--json]
 skillshare project share <project> [--yes] [--dry-run] [--json]
-skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
+skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--json]
 ```
 
 `add` requires an existing folder and at least one target. Other commands accept the effective project name (custom name or folder basename) or its root path. Prefix relative paths with `./` or `../` to select a root explicitly. If a bare token matches one project's name and another project's root, the command reports both candidates instead of choosing one. Symlink aliases stay separate registrations.
@@ -44,6 +44,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--shared` | add, remove | add: save in `config.yaml` even when [`projects_storage`](#local-registrations) is `machine-local`. remove: also remove `config.yaml`'s copy of a project this machine overrides |
 | `--sync` | add, edit | Save, then sync this project's skills, agents and extras; force is off |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | Preview without writing or prompting |
+| `--force`, `-f` | edit, remove | Also remove merge-mode skill links when a source folder is not available or empty; its skills are not copied back |
 | `--yes` | remove, share | Skip confirmation; required for removal with JSON unless previewing. share asks only when `config.yaml` has different settings for the project |
 | `--json` | all | Structured output; check the process exit code as well |
 | `--global`, `-g` | all | Explicit global scope (also the default for this command) |
@@ -78,13 +79,13 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan` takes a folder inside the root (`.` is the root itself) and searches it for checkouts: folders with a `.git` folder, or with the `.git` file of a linked worktree. A checkout is not searched further. Hidden folders below a scan folder, `node_modules`, and links are skipped, so name hidden folders such as `.worktrees` explicitly. A scan folder that does not exist yet, or a folder that cannot be read, is skipped with a warning.
+`--scan` takes a folder inside the root (`.` is the root itself) and searches it for checkouts: folders with a `.git` folder, or with the `.git` file of a linked worktree. A checkout is not searched further. Hidden folders below a scan folder, `node_modules`, submodules, and links are skipped, so name hidden folders such as `.worktrees` explicitly. A scan folder that does not exist yet, or a folder that cannot be read, is skipped with a warning.
 
 Each checkout becomes an ordinary project entry. No scan setting is saved, and `project edit`, `project remove`, and `--machine-local` work as usual. The scan runs only when you run the command, so run it again after a new clone or worktree. It only adds projects:
 
 - A folder already registered with the same settings is kept.
 - A folder registered with different settings, the root included, is skipped and left as it is; change it with `project edit`.
-- A checkout with its own `.skillshare/` project config is skipped.
+- A checkout with its own `.skillshare/` project config is skipped. If it was already registered, it is skipped rather than kept but stays registered, and `skillshare sync` still writes to it.
 - New checkouts are registered in the same run, in one write, so the command is safe to rerun from a script.
 
 A checkout is named after its folder. When another project, or another checkout found in the same run, has that name, the checkout is named from its path under the root instead: `.worktrees/app-a` becomes `worktrees-app-a`, saved as `name` so later scans keep it. A checkout directly under the root keeps its folder name. If the derived name is taken too, that checkout is skipped with the reason; add it on its own with `--name`. `--sync` syncs the root and every added or kept checkout.
@@ -111,6 +112,8 @@ Removal deletes the project where it is saved. Removing a project from `config.y
 
 Removal detaches skills before removing the project. A whole-folder link is removed; merge-mode links become local copies while their source content exists; copy-mode files remain and their manifest is removed. A path still owned by a surviving enabled target is retained.
 
+In merge mode, if the source folder, or a folder in it such as one you added with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. The removal then changes nothing and exits with an error. Make the source available again, or add `--force` to remove the links and the project without copying those skills back.
+
 Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <project>@<extra> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
 
 Removal leaves the folder's entries under `mcp.projects` and `hooks.projects` in place and warns about each one. The dashboard's **Projects** page keeps listing the folder; remove it there again to delete those entries, or edit `config.yaml`.
@@ -126,7 +129,7 @@ CLI edits detach dropped skill paths by the same rules. While a project's skills
 | add, edit, remove, localize, share | `action`, `project`, `applied`, `affected`, `warnings`; optional `sync`, `detach`, or `remaining` (remove) |
 | sync | `action`, `project`, `sync`; previews also have `applied: false` |
 
-With `--scan`, `project` is the root and add also returns a `scan` array with one entry per folder: `root`, `path` (relative to the root; `.` for the root itself), `name`, `result` (`added`, `kept`, or `skipped`), and for a skipped folder `skip` (`different`, `storage`, `removed`, `own-config`, `name-taken`, or `bad-name`) and `reason`. With `--sync`, each entry also has that project's `sync` and any `error`.
+With `--scan`, `project` is the root and add also returns a `scan` array with one entry per folder: `root`, `path` (relative to the root; `.` for the root itself), `name`, `result` (`added`, `kept`, or `skipped`), and for a skipped folder `skip` (`different`, `storage`, `removed`, `own-config`, `still-registered`, `name-taken`, or `bad-name`) and `reason`. With `--sync`, each entry also has that project's `sync` and any `error`.
 
 Project objects include `root` (stored spelling), `path` (expanded path), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, and `hasOwnConfig`, `origin` (`shared` or `local`), `originPath` (the owning file), `sharedCopy` (a local project that `config.yaml` also declares), `gitExclude` (the project's own [`git_exclude`](#git-exclude), `null` when it follows `projects_git_exclude`), `gitExcludeOn` (the value in effect), and `extras` (the project's [extras](/docs/reference/targets/configuration#projects), each with `name`, `file`, `source` and `targets` as absolute paths). An omitted or disabled resource is `null`. Enabled resources expose their settings. Text `project list` and `project show` report the on/off state and origin, and `project show` reports the Git exclude setting, marked `(projects_git_exclude)` when the project follows the default, and one `Extra` row per project extra with where it writes. The sync result includes `results`, `failed`, `warnings`, `extras` (one entry per project extra, in the [`sync extras --json`](/docs/reference/commands/sync#sync-extras) shape), and discovery/filter diagnostics. A project extra whose source folder is missing adds a warning. When a project has agents on but none of its tools has a [project agents folder](/docs/understand/agents#supported-targets), `add`, `edit` and `sync` warn `No agents folder: <tools>`, since its agents go nowhere. When only some of its tools lack one, text sync output names them in a note instead.
 
@@ -158,7 +161,7 @@ A local project replaces the whole `config.yaml` entry at the same normalized ro
 
 The versioned registry is `projects/<config-identity>.yaml` under `$XDG_STATE_HOME/skillshare` when set, otherwise `~/.local/state/skillshare` on macOS/Linux or `%LOCALAPPDATA%\skillshare\state` on Windows. Keep explicit state overrides local. The identity follows the resolved absolute config destination: config symlink aliases share state, different config files do not, and moving the destination starts a new registry. Reads create no state files. Malformed or unsupported registry versions fail closed.
 
-The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. The raw config editor validates submitted YAML together with this machine's projects before writing it.
+The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML together with this machine's projects before writing it.
 
 ## Keep synced files out of git status {#git-exclude}
 
@@ -170,7 +173,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 Each sync then lists the paths it delivered into the folder in the checkout's `.git/info/exclude`, a file Git reads like `.gitignore` but never commits. Nothing in the repository changes, so teammates are not affected.
 
-- **Only what sync delivered.** The list holds the skill and agent entries sync placed in the project's tool folders, the copy manifest, and extras files written inside the folder, including the files a transform extension generates (a file at a generated file's name counts, as in the extras status). Each line is anchored to one path, so a skill you create in the same folder still shows in `git status`.
+- **Only what sync delivered.** The list holds the skill and agent entries sync placed in the project's tool folders, the copy manifest, and files that the project's own or top-level extras write inside the folder, including the files a transform extension generates (any file at a generated file's name counts, even one edited since). Each line is anchored to one path, so a skill you create in the same folder still shows in `git status`.
 - **One block per project.** The lines sit between `# BEGIN SKILLSHARE PROJECT <folder>` and `# END SKILLSHARE PROJECT <folder>`. Each sync rewrites the block, so a dropped target or skill leaves no line behind. Lines outside the block are yours and stay as they are.
 - **Changes apply on save.** `project add`, `project edit` and the dashboard's save rewrite the block at once, so turning the setting off removes it. So does a dashboard change that writes into the folder and saves the config, such as an instructions location added there. `project remove` deletes it.
 - **Tracked files are left out.** A delivered path the repository already tracks is not listed, since `info/exclude` cannot hide it. `skillshare doctor` warns about each one, and about a project folder that is not inside a Git work tree.

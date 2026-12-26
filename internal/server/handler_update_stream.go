@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	gosync "sync"
 	"time"
 
 	"skillshare/internal/install"
@@ -39,6 +40,12 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 
 	start := time.Now()
 	ctx := r.Context()
+	release, err := s.lockProject(ctx)
+	if err != nil {
+		safeSend("error", map[string]string{"error": err.Error()})
+		return
+	}
+	defer release()
 
 	force := r.URL.Query().Get("force") == "true"
 	merge := r.URL.Query().Get("merge") == "true"
@@ -117,6 +124,18 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	}
 	batch := s.newSkillBatch(skillNames, force, skipAudit, merge, walk.Follow)
 
+	// As in handleUpdate. It also runs when the client left: what was updated
+	// until then keeps its pin.
+	s.mu.Lock()
+	done := s.trackProjectUpdate()
+	s.mu.Unlock()
+	saveProject := gosync.OnceFunc(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		done()
+	})
+	defer saveProject()
+
 	safeSend("start", map[string]int{"total": len(items)})
 
 	var results []updateResultItem
@@ -187,6 +206,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	}, msg)
 	s.mu.Unlock()
 
+	saveProject()
 	safeSend("done", map[string]any{
 		"results": results,
 		"summary": summary,

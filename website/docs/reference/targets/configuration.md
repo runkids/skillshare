@@ -190,7 +190,7 @@ If `~/code/dev-skills` contains a `.git` entry, `_dev-skills` becomes a tracked-
 Git worktrees and submodules with a `.git` file are also checkouts: `update --all` skips them, and the dashboard refuses to update them.
 
 :::warning Updates change the real checkout
-`skillshare update _dev-skills` prepares and audits an isolated candidate, then publishes the approved revision into `~/code/dev-skills`. Rejection leaves that real checkout unchanged. `skillshare update _dev-skills --force` discards its local changes only when publishing the candidate. `skillshare update --all` skips followed links with a warning, including with `--force`; update them by name. `skillshare install <url> --track --update` still refuses a followed checkout with uncommitted changes; commit or stash first. The dashboard never updates followed Git checkouts, including force retries; they are managed by you.
+`skillshare update _dev-skills` prepares and audits an isolated candidate, then publishes the approved revision into `~/code/dev-skills`. Rejection leaves that real checkout unchanged. `skillshare update _dev-skills --force` discards its uncommitted changes only when publishing the candidate. `skillshare update --all` skips followed links with a warning, including with `--force`; update them by name. `skillshare install <url> --track --update` still refuses a followed checkout with uncommitted changes; commit or stash first. The dashboard never updates followed Git checkouts, including force retries; they are managed by you.
 :::
 
 #### Safety guards
@@ -242,6 +242,22 @@ While the drive is mounted, `_dev-skills` behaves like any other tracked-repo gr
 - Nothing has to be re-registered: mount the drive and run `skillshare sync` again.
 
 The mount path must stay the same between sessions. On macOS that is `/Volumes/<name>`, so keep the volume name fixed. On Windows, a drive letter that changes between plugs leaves the junction pointing at the wrong place; assign a fixed letter in Disk Management or use a mounted folder path instead.
+
+#### Empty source folders {#empty-source-folders}
+
+A drive can also be mounted on the source folder itself or on a folder inside it, such as `skills/nas/`. When it is not mounted, that folder is still there but empty. `sync` cannot tell this from skills, agents or extras files you deleted by hand, so it keeps the target links and copies that lead into an empty source folder and prints a warning with the folder's name:
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- Everything else syncs as usual, and other orphans are still pruned. For skills and agents, `diff` and the dashboard's Sync page name the folder too. `doctor` lists such links, but not copies, as a warning; for an extra, only links directly in its target folder.
+- Install metadata, and a project's `skills:` entries, also stay for the skills that were in an empty folder inside the source.
+- `skillshare uninstall`, `skillshare move` and `skillshare update --prune` remove the folders they empty, so the next `sync` prunes as usual. They cannot remove a linked folder or a real mount point that they leave empty; use `sync --force` after that, as the output of `uninstall` says. `skillshare uninstall agents`, and deleting or moving a memory note, remove the folders they empty too. After you delete the last memory note, run `sync extras --force`. After you delete the last file of a folder by hand, delete that folder too.
+- `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.
+- In symlink mode, where the whole source folder is linked, `target remove` refuses while any folder directly inside the source is empty. Delete a folder you no longer use, or add `--force`, which copies the other skills back.
+- A folder that holds any file, even a hidden one, is not empty.
+- An extra in `copy` mode is never pruned, so nothing changes for it. A flattened extra that is copied because file links are unavailable keeps its files only when its whole source folder is empty.
 
 #### Writes through the link
 
@@ -1103,12 +1119,21 @@ Switch the scope headlessly on an already-initialized setup:
 skillshare init --git-root <scope>   # global mode; add -g if your cwd is a project
 ```
 
-This initializes a git repo at the new scope directory (reusing one already there), persists `git_root` to config, and does not prompt or require `--remote`. It does **not** move an existing repo, though — switching scope means "start versioning a different directory", not "relocate history":
+This creates a git repo at the new scope directory (reusing one already there), persists `git_root` to config, and does not prompt or require `--remote`. It does not move an existing repo — switching scope means "start versioning a different directory", not "relocate history":
 
-- **Fresh history** — `skillshare init --git-root <scope>` initializes an empty repo at the new scope.
-- **Keep history** — first `mv <old-scope>/.git <new-scope>/.git`, then `skillshare init --git-root <scope>` to record the scope.
+- **Fresh history** — run the command above. If the scope directory is already inside another repo, as `skills` is when the existing repo is at `root`, the command creates no repo there. Run `git init` first:
 
-You can also edit `git_root` in `config.yaml` directly. If `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error that includes the exact `skillshare init` / `mv` commands to resolve it.
+  ```bash
+  git init "<scope-dir>"
+  # Only if Git has no user.name and user.email; without them, commits fail
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **Keep history** — leave `git_root` at, or set it back to, the scope that has the repo. Do not move `.git` to another scope's directory: file paths in the repo are relative to the scope's directory, so the next `push` would delete or move files on the remote.
+
+You can also edit `git_root` in `config.yaml` directly. However it was changed, if `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error. It always offers the `git_root` value that keeps using the existing repo, and offers `skillshare init --git-root <scope>` where that command can create a new one.
 
 :::note Global mode only
 `git_root` applies to global mode only. Project mode uses the `.skillshare/` directory and does not support this field.

@@ -83,7 +83,7 @@ backup:
   max_size_mb: 1000  # デフォルト 500
 ```
 
-最新のスナップショットは、それ単体でサイズ上限を超えていても常に保持されます — 復元ポイントがまったくない状態にはなりません。
+最新のスナップショットは、30 日を過ぎていても、それ単体でサイズ上限を超えていても、常に保持されます — 復元ポイントがまったくない状態にはなりません。1 回の `sync` で作成される target のバックアップはすべて同じスナップショットに入るため、ファイルを置き換える前に、これらの制限によって一部だけが削除されることはありません。
 
 このポリシーはすべての `sync` の後に自動的に実行されるため、`--cleanup` はオンデマンドで整理したいときにのみ必要です。
 
@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # プロジェクト�
 
 ### ファイル履歴 {#file-history}
 
-skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。
+skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、ダッシュボードのエディターで保存する `config.yaml`、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。 `sync extras --force` が置き換えるローカルファイルも同じように保存されます。
 
 ```bash
 skillshare backup files                                   # 保存済みバージョンがあるファイル
@@ -134,7 +134,9 @@ Versions  ~/.claude/CLAUDE.md
 | `history` | `edit` | ダッシュボードまたは MCP で編集を保存する前 |
 | `history` | `collect` | ターゲットの変更を共有ファイルに取り込む前 |
 | `history` | `attach` | 最初につないだときに共有ファイルで置き換える前 |
+| `history` | `delete` | ノートまたは完了した引き継ぎを削除する前 |
 | `history` | `restore` | 古いバージョンを復元する前 |
+| `history` | `pull` | `init` が接続先リポジトリのファイルで置き換える前 |
 | `history` | `migrate` | 0.23.0 で廃止された MCP 設定を除いて sync が config を保存する前。[0.22 からの Pi のアップグレード](/docs/reference/commands/mcp#pi-migration)を参照 |
 | `drift` | `overwrite` | ファイルを直接編集し、**上書き** を選んだとき |
 | `drift` | `mode` | 配置先のモードを切り替える前 |
@@ -144,7 +146,7 @@ Versions  ~/.claude/CLAUDE.md
 
 `restore` は、まず現在の内容を理由 `restore` の新しいバージョンとして保存してから、選んだバージョンを書き込みます。パスがシンボリックリンクの場合は、`--unlink` を付けない限り拒否されます。`--unlink` はリンクを通常のファイルに置き換えます。
 
-`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents source（別の場所にある場合もあります）内のファイルのみを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
+`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents source（別の場所にある場合もあります）内のファイルに加え、そのプロジェクトの引き継ぎのバックアップを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
 
 ## ダッシュボード {#dashboard}
 
@@ -156,7 +158,7 @@ Versions  ~/.claude/CLAUDE.md
 
 ![設定 › バックアップ › ファイル: 復元前に以前の CLAUDE.md を確認する](/img/backup-files-preview.png)
 
-プロジェクトモードでは、このページはプロジェクトのみを対象とします。`.skillshare/backups/` にある agent のスナップショット、プロジェクト内のファイル、プロジェクトの MCP 設定のバックアップです。削除した Skill と agent はここにはありません。**スキル** と **エージェント** の **ゴミ箱** タブに移動します。
+プロジェクトモードでは、このページはプロジェクトのみを対象とします。`.skillshare/backups/` にある agent のスナップショット、プロジェクト内のファイル、その引き継ぎ、プロジェクトの MCP 設定のバックアップです。削除した Skill と agent はここにはありません。**スキル** と **エージェント** の **ゴミ箱** タブに移動します。
 
 ## オプション
 
@@ -199,6 +201,7 @@ Versions  ~/.claude/CLAUDE.md
 
 - ターゲット内の通常のファイルやディレクトリはバックアップされます
 - merge モードのターゲットにあるシンボリックリンクは **スキップ** されます — これらはソース（唯一の信頼できる情報源）を指しており、すでに安全だからです。`skillshare sync` がこれらを再作成します
+- それ以外のリンク（作業フォルダの Skill へ自分で張ったリンクや、ローカル Skill の中のリンク）は**リンクのまま**保存されます。リンク先のファイルはコピーされず、`restore` がリンクを作り直します
 
 つまり:
 - merge モードでは: ローカル（シンボリックリンクされていない）Skill のみがバックアップされます。sync 済みの Skill はソースに存在します
@@ -206,7 +209,7 @@ Versions  ~/.claude/CLAUDE.md
 - symlink モードでは: 何もバックアップされません（ディレクトリ全体が単一のシンボリックリンクであるため）
 - target フォルダーが別のツールのリンク（dotfiles manager）である場合は、リンク先のディレクトリからバックアップされます。`restore` はそのディレクトリの内容を置き換え、リンクはそのまま残します
 
-ターゲットにシンボリックリンクしか含まれていない場合、バックアップは作成されず、`backup` は「何もすることがない」と報告します — 中身のない復元ポイントは意味がないからです。
+ターゲットにシンボリックリンク、skillshare 自身の `.skillshare-manifest.json`、`.DS_Store` などの OS ファイルしか含まれていない場合、バックアップは作成されず、`backup` は「何もすることがない」と報告します — 中身のない復元ポイントは意味がないからです。
 
 ## バックアップとディスク容量 {#backups--disk-space}
 
@@ -216,7 +219,7 @@ Versions  ~/.claude/CLAUDE.md
 |-----------|-------|------------------|
 | ソース内の `.gitignore` | Git のみ | Git が追跡する対象。無視されたファイルもディスク上には存在する |
 | `config.yaml` の `ignore:` | `sync` | `sync` がターゲットにコピーするファイル（主に copy モード）。[sync](/docs/reference/commands/sync) を参照 |
-| Backup | スナップショット | ローカルのターゲットコンテンツのみ — シンボリックリンク、したがってソースの成果物は除外される |
+| Backup | スナップショット | ローカルのターゲットコンテンツのみ — シンボリックリンクはたどらないため、ソースの成果物は除外される |
 
 シンボリックリンクされた Skill は辿られないため、ソース Skill 内にある重いアーティファクト（モデルの重み、`.venv`、ブラウザプロファイル、メディアなど）は、`.gitignore` や `ignore:` に記載されているかどうかにかかわらず、スナップショットに **決して** コピーされません。
 

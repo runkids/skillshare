@@ -8,7 +8,7 @@ import type { Overview } from '../../api/types/resources';
 import { AppProvider } from '../../context/AppContext';
 import { queryKeys } from '../../lib/queryKeys';
 import { ToastProvider } from '../Toast';
-import MemoryTools from './MemoryTools';
+import OrganizeDialog from './OrganizeDialog';
 
 vi.mock('../../api/client', async (load) => {
   const actual = await load<typeof import('../../api/client')>();
@@ -27,14 +27,14 @@ const overview: Overview = {
   isProjectMode: false,
   configDir: '/config',
 };
-const renderTools = () => {
+const renderDialog = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <AppProvider>
         <I18nProvider>
           <ToastProvider>
-            <MemoryTools root="/notes" disabled={false} />
+            <OrganizeDialog root="/notes" onClose={() => {}} />
           </ToastProvider>
         </I18nProvider>
       </AppProvider>
@@ -43,35 +43,11 @@ const renderTools = () => {
   return client;
 };
 
+const copyButton = () => screen.getByRole('button', { name: 'Copy for agent' });
+
 beforeEach(() => {
   vi.clearAllMocks();
-  sessionStorage.clear();
   vi.mocked(api.getOverview).mockReset().mockResolvedValue(overview);
-});
-
-it('offers three modes and keeps the full prompt collapsed when switching', async () => {
-  const user = userEvent.setup();
-  renderTools();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Memory tools' })).toBeEnabled());
-  await user.click(screen.getByRole('button', { name: 'Memory tools' }));
-  expect(screen.getByRole('button', { name: 'Try across sessions' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Dream' })).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Review this session' }));
-  expect(screen.getByText('Nothing is saved until you approve')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'View full prompt' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
-  expect(
-    screen.queryByText(/Review this session and its memory in four steps/),
-  ).not.toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'View full prompt' }));
-  expect(screen.getByText(/Review this session and its memory in four steps/)).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Dream' }));
-  expect(screen.getByRole('button', { name: 'View full prompt' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
 });
 
 it.each(['Review this session', 'Dream'])(
@@ -84,11 +60,10 @@ it.each(['Review this session', 'Dream'])(
     });
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, 'writeText');
-    renderTools();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Memory tools' })).toBeEnabled());
-    await user.click(screen.getByRole('button', { name: 'Memory tools' }));
-    await user.click(screen.getByRole('button', { name: mode }));
-    await user.click(screen.getByRole('button', { name: 'Copy for agent' }));
+    renderDialog();
+    await waitFor(() => expect(copyButton()).toBeEnabled());
+    await user.click(screen.getByRole('radio', { name: new RegExp(`^${mode}`) }));
+    await user.click(copyButton());
     const prompt = write.mock.calls[0][0];
     expect(prompt).toContain('/notes');
     expect(prompt).toContain('Scope: Project');
@@ -105,24 +80,6 @@ it.each(['Review this session', 'Dream'])(
   },
 );
 
-it('does not disclose the trial value in the fresh-session read prompt', async () => {
-  const user = userEvent.setup();
-  const write = vi.spyOn(navigator.clipboard, 'writeText');
-  renderTools();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Memory tools' })).toBeEnabled());
-  await user.click(screen.getByRole('button', { name: 'Memory tools' }));
-  const buttons = screen.getAllByRole('button', { name: /^Copy for agent:/ });
-  await user.click(buttons[0]);
-  await user.click(buttons[1]);
-  await user.click(buttons[2]);
-  const [save, read, cleanup] = write.mock.calls.slice(-3).map(([prompt]) => prompt);
-  const marker = save.match(/ss-\d+-\d+/)?.[0];
-  expect(marker).toBeDefined();
-  expect(cleanup).toContain(marker);
-  expect(read).not.toContain(marker);
-  expect(read).toContain('/notes');
-});
-
 it('keeps copying unavailable until the scope loads and then uses the confirmed project scope', async () => {
   let resolveOverview: ((value: Overview) => void) | undefined;
   vi.mocked(api.getOverview).mockReturnValue(
@@ -132,13 +89,11 @@ it('keeps copying unavailable until the scope loads and then uses the confirmed 
   );
   const user = userEvent.setup();
   const write = vi.spyOn(navigator.clipboard, 'writeText');
-  renderTools();
-  expect(screen.getByRole('button', { name: 'Memory tools' })).toBeDisabled();
+  renderDialog();
+  expect(copyButton()).toBeDisabled();
   resolveOverview?.({ ...overview, isProjectMode: true, projectRoot: '/project' });
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Memory tools' })).toBeEnabled());
-  await user.click(screen.getByRole('button', { name: 'Memory tools' }));
-  await user.click(screen.getByRole('button', { name: 'Dream' }));
-  await user.click(screen.getByRole('button', { name: 'Copy for agent' }));
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  await user.click(copyButton());
   expect(write.mock.calls[0][0]).toContain('Scope: Project');
   expect(write.mock.calls[0][0]).not.toContain('Scope: Global');
 });
@@ -151,11 +106,10 @@ it.each(['failed overview', 'missing project root'])(
     else vi.mocked(api.getOverview).mockResolvedValue({ ...overview, isProjectMode: true });
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, 'writeText');
-    const client = renderTools();
+    const client = renderDialog();
     await waitFor(() => expect(client.getQueryState(queryKeys.overview)?.fetchStatus).toBe('idle'));
-    expect(screen.getByRole('button', { name: 'Memory tools' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Memory tools' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    await user.click(copyButton());
     expect(write).not.toHaveBeenCalled();
   },
 );

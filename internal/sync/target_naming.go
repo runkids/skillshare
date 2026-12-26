@@ -213,17 +213,6 @@ func (r *TargetSkillResolution) ValidTargetNames() map[string]bool {
 	return names
 }
 
-// ExpectedSkillCount is how many skills sync places in a target: the ones its
-// filters select, less those naming validation skips. Running sync again cannot
-// add the rest, so status and doctor must not count them as missing.
-func ExpectedSkillCount(targetName string, sc config.ResourceTargetConfig, allSkills []DiscoveredSkill) (int, error) {
-	resolution, err := ResolveTargetSkillsForTarget(targetName, sc, allSkills)
-	if err != nil {
-		return 0, err
-	}
-	return len(resolution.Skills), nil
-}
-
 // LegacyNames returns the entries in targetPath that a skill still holds under
 // the name another target naming gave it, keyed by that name. Sync renames such
 // an entry unless the new name is taken, so prune and diff must not treat it
@@ -327,18 +316,34 @@ func RenameReason(old string) string {
 type namedTarget struct{ naming, name string }
 
 // targetNameCandidates returns the entry name a skill gets under each target
-// naming, in the order a manifest without naming records is checked. The
-// standard and prefixed names come from the folder name, which standard naming
-// requires name: to match, so no SKILL.md has to be read. A prefixed skill whose
-// name: differs from its folder is missed here; prune removes its old copy and
-// sync copies it again under the new name.
+// naming, in the order a manifest without naming records is checked.
 func targetNameCandidates(skill DiscoveredSkill) []namedTarget {
+	candidates := folderNameCandidates(skill)
+	if c := skillFileCandidate(skill); c.name != "" {
+		candidates = append(candidates, c)
+	}
+	return candidates
+}
+
+// folderNameCandidates are the candidates that come from the folder name, so
+// no SKILL.md has to be read. Standard naming requires name: to match it.
+func folderNameCandidates(skill DiscoveredSkill) []namedTarget {
 	base := filepath.Base(filepath.Clean(skill.SourcePath))
 	return []namedTarget{
 		{"flat", skill.FlatName},
 		{"standard", base},
 		{"prefixed", PrefixedTargetName(skill, base)},
 	}
+}
+
+// skillFileCandidate is the prefixed name of a skill whose name: differs from
+// its folder, which only prefixed naming accepts, or a zero value.
+func skillFileCandidate(skill DiscoveredSkill) namedTarget {
+	name, err := utils.ParseSkillName(skill.SourcePath)
+	if err != nil || name == filepath.Base(filepath.Clean(skill.SourcePath)) || skillpkg.ValidateName(name, name) != "" {
+		return namedTarget{}
+	}
+	return namedTarget{"prefixed", PrefixedTargetName(skill, name)}
 }
 
 // PrefixedTargetName returns "<repo>-<name>" for a skill inside a tracked repo,

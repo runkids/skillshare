@@ -26,7 +26,7 @@ skillshare trash --all list              # 列出 trash 中的 skills + agents
 
 ## 交互式 TUI
 
-在 TTY 上，`trash list` 会打开交互式的回收站列表，最新的在前面。可以选择一个或多个条目来恢复或永久删除，也可以清空整个回收站；每个操作都会先确认。打开条目会显示它的文件，恢复前可以先确认内容。按键列在界面底部。使用 `--all` 或未指定类型时，skills 和 agents 会列在一起。
+在 TTY 上，`trash list` 会打开交互式的回收站列表，最新的在前面。可以选择一个或多个条目来恢复或永久删除，也可以清空整个回收站；每个操作都会先确认。打开条目会显示它的文件，恢复前可以先确认内容。按键列在界面底部。使用 `--all` 时，skills 和 agents 会列在一起。否则列表只显示一种：默认是 skills，加上 `agents` 关键字则是 agents。
 
 如果部分条目失败（例如要恢复的 skill 名称已存在于 source），其余条目仍会继续处理，结果会列出失败的条目。
 
@@ -47,7 +47,10 @@ skillshare trash agents list             # 仅 agents
 skillshare trash --all list              # skills 和 agents 都包含
 skillshare trash agents restore tutor    # 恢复某个已放入 trash 的 agent
 skillshare trash agents empty            # 仅清空 agent trash
+skillshare trash --all empty             # 两者都清空
 ```
+
+使用 `--all` 时，`restore` 和 `delete` 会同时在 skills 和 agents 中查找名称。如果 trash 中的 skill 和 agent 同名，命令不会做任何更改，并以退出码 1 结束；这时请用 `trash skills` 或 `trash agents` 代替 `--all` 来指定其中一个，例如 `skillshare trash agents restore tutor`。`restore`、`delete` 和 `empty` 也不接受 `--all` 与 `skills` 或 `agents` 同时使用。
 
 ## 子命令
 
@@ -91,6 +94,8 @@ Next
 对于 agents，恢复提示会改为建议运行 `skillshare sync agents`。
 
 `replaced-by-init/<tool>/` 之下的文件夹是例外：它们是 [`init`](./init.md) 把工具中的文件夹替换为链接时移入的，而 source 中已有相同的 skill，所以 `restore` 拒绝恢复。需要时请从 trash 文件夹手动复制回去。
+
+放在 source 中名为 `agents` 的文件夹里的 skill 会进入 agent 的 trash。`restore` 同样会拒绝它，请从 trash 文件夹手动复制回来。
 
 恢复时也会还原安装时记录的信息：从 GitHub 或其他远程来源安装的 skill、tracked repo 和 agent 会保留来源，`update` 和 `check` 照常可用。旧版本移入 trash 的项目会以 local 恢复。
 
@@ -136,7 +141,7 @@ skillshare trash agents empty
 | **位置** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/`（skills）、`.../trash/agents/`（agents） |
 | **触发方式** | `sync`、`target remove` | `uninstall` |
 | **恢复方式** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自动清理** | 手动（`backup --cleanup`） | 7 天 |
+| **自动清理** | 每次 `sync` 之后（10 个快照、30 天、500 MB） | 7 天 |
 
 ## 选项
 
@@ -144,6 +149,7 @@ skillshare trash agents empty
 |------|------------|
 | `agents` | 位置关键字 —— 作用于 agents 而非 skills |
 | `--all` | 同时包含 skills 和 agents |
+| `--force, -f` | `empty`：跳过确认 |
 | `--no-tui` | 禁用交互式 TUI，使用纯文本输出 |
 | `--project, -p` | 使用 project 级别的 trash（`.skillshare/trash/`） |
 | `--global, -g` | 使用 global trash |

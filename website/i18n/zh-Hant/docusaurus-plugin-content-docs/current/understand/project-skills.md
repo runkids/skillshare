@@ -205,7 +205,7 @@ skills:
 - `tracked: true`：以 `--track` 安裝（保留 `.git/` 的 git repo）。當有人執行 `skillshare install -p` 時，tracked skills 會連同完整 git 歷史一起 clone，讓 `skillshare update` 能正常運作。
 - `group`：子目錄路徑（對應到安裝時的 `--into`）。
 
-執行期 metadata（安裝時間戳記、檔案雜湊值、commit SHA）另外儲存在 `.skillshare/skills/.metadata.json` 中 — 此檔案為自動管理且被 gitignore。如果專案在這條規則出現前已經 commit 了它，請執行一次 `git rm --cached .skillshare/skills/.metadata.json` 停止追蹤。
+執行期 metadata（安裝時間戳記、檔案雜湊值、commit SHA）另外儲存在 `.skillshare/skills/.metadata.json` 中 — 此檔案為自動管理且被 gitignore。如果專案在這條規則出現前已經 commit 了它，請執行一次 `git rm --cached .skillshare/skills/.metadata.json` 停止追蹤。隊友 pull 這個變更後會失去自己的那份檔案，需刪除已安裝 skill 的資料夾，再執行 `skillshare install -p` 重新安裝並建立紀錄。
 
 :::tip 可攜的 Skill Manifest
 `config.yaml` 就是宣告式的 skill manifest。在 project 中，把它 commit 進 git，任何人都能執行 `skillshare install -p && skillshare sync`。至於 global mode，由於 global config 不需要透過 git 分享，`.metadata.json` 就扮演 manifest 的角色。
@@ -241,11 +241,15 @@ skills:
 
 Tracked repos 也會被釘選。它們會被重設到釘選的 commit，但仍留在原本的分支上，讓 `skillshare update` 還是能繼續 pull。一旦 skill 在 `config.yaml` 中的 `source` 不再與釘選相符，該釘選就會被忽略。Local-path 來源沒有 commit，也不會被釘選。
 
-釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。Tracked repo 若有未 commit 的變更，`install -p` 不會移動它，請先 commit 或捨棄變更。
+釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。`install -p` 不會移動你編輯過的 skill，也不會移動含有你自己 commit 的 Tracked repo，並會說明原因。`install -p --dry-run` 不會 fetch，所以對含有你自己 commit 的 repo，它只會警告移動可能被拒絕。執行 `skillshare install -p --force` 會用釘選的 commit 取代你的變更。Git checkout（Tracked repo，或資料夾裡有自己的 `.git` 的 skill）若有未 commit 的變更，即使加上 `--force` 也不會移動，請先 commit 或捨棄變更。同名但沒有安裝紀錄的資料夾（例如你自己寫的 skill）也會保留原樣，並回報為失敗。想兩個都留就把它改名，或執行 `skillshare install -p --force` 取代它。`--force` 也會安裝 audit 原本會擋下的 skill；刪除資料夾後執行 `skillshare install -p` 則不會。
 
 用較舊版本 skillshare 安裝的 skill 沒有記錄 commit，會在下次更新或重新安裝時被釘選。
 
 Lockfile 與 `--branch <sha>` 不同：該旗標會把 skill 永久釘選，`update` 只會重新安裝同一個版本。使用 lockfile 時，skill 仍會持續跟隨它的分支，只有明確執行 `update` 才會移動它。
+
+### 隊友移動 skill 時 {#teammate-moves}
+
+如果隊友把某個 skill 移到其他資料夾，`skillshare install -p` 也會把你本機已安裝的副本移過去，保留你的編輯和已接受的 audit 結果；除非釘選的 commit 比你本機的新，否則不會下載任何東西。會移動的是來源相同、且 `config.yaml` 已不在該路徑列出的副本；有多份時，移動資料夾名稱相同的那一份。以下情況副本會留在原處，skill 則安裝到新路徑：從名稱無法判斷移動的是哪一份；它是 Tracked repo、連結或已解開的 plugin 的一部分；資料夾裡有團隊 commit 的檔案，或仍宣告在那裡的 skill。`--frozen` 不會移動副本。`install -p` 會列出 `config.yaml` 已經沒有的已安裝 skill 和移除它們的指令，不會把它們加回去。
 
 ---
 

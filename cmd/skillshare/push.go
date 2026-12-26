@@ -23,8 +23,8 @@ type pushOptions struct {
 	message string
 }
 
-// parsePushArgs parses push command arguments
-func parsePushArgs(args []string) *pushOptions {
+// parsePushArgs parses the arguments of push and commit
+func parsePushArgs(args []string) (*pushOptions, error) {
 	opts := &pushOptions{message: "Update skills"}
 
 	for i := 0; i < len(args); i++ {
@@ -35,20 +35,24 @@ func parsePushArgs(args []string) *pushOptions {
 		case "--pull":
 			opts.pull = true
 		case "-m", "--message":
-			if i+1 < len(args) {
-				i++
-				opts.message = args[i]
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			opts.message = args[i]
+		case "--global", "-g": // the only scope there is
 		default:
 			if strings.HasPrefix(arg, "-m=") {
 				opts.message = strings.TrimPrefix(arg, "-m=")
 			} else if strings.HasPrefix(arg, "--message=") {
 				opts.message = strings.TrimPrefix(arg, "--message=")
+			} else {
+				return nil, unknownArg(arg)
 			}
 		}
 	}
 
-	return opts
+	return opts, nil
 }
 
 // checkGitRepo verifies source is a git repo with remote
@@ -74,22 +78,36 @@ func checkGitRepo(sourcePath string, spinner *ui.Spinner) error {
 	return nil
 }
 
-// getGitChanges returns uncommitted changes
-func getGitChanges(sourcePath string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
-	cmd.Dir = sourcePath
-	output, err := cmd.Output()
+// getGitChanges returns the uncommitted changes that stageAndCommit would stage.
+func getGitChanges(sourcePath, skills string) (string, error) {
+	changes, err := gitops.GetStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
 	if err != nil {
 		return "", fmt.Errorf("failed to check git status: %w", err)
 	}
-	return strings.TrimSpace(string(output)), nil
+	return changes, nil
+}
+
+// changesToCommit is getGitChanges for a command that commits them: repos the
+// user disabled by hand count with their files. A dry run changes nothing.
+func changesToCommit(sourcePath, skills string, dryRun bool) (string, error) {
+	if dryRun {
+		changes, err := gitops.PreviewStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
+		if err != nil {
+			return "", fmt.Errorf("failed to check git status: %w", err)
+		}
+		return changes, nil
+	}
+	if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
+		return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
+	}
+	return getGitChanges(sourcePath, skills)
 }
 
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
-	cmd := gitenv.Command("add", "-A")
+	cmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
 	cmd.Dir = sourcePath
 	if err := cmd.Run(); err != nil {
 		spinner.Fail("Failed to stage changes")
@@ -222,7 +240,10 @@ func cmdPush(args []string) (err error) {
 	}
 
 	start := time.Now()
-	opts := parsePushArgs(args)
+	opts, err := parsePushArgs(args)
+	if err != nil {
+		return err
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -257,17 +278,25 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
-	if sweep.hasNotice() {
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
+	folders, unbacked := cfg.GitRootSources()
+	if sweep.hasNotice() || len(unbacked) > 0 {
 		spinner.Stop()
 		sweep.printNotices(source)
+		for _, source := range unbacked {
+			ui.Warning("%s", source)
+		}
 		if len(sweep.nested) > 0 {
 			return errNestedRepos // would push empty submodules — abort
 		}
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source)
+	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
@@ -318,6 +347,12 @@ func cmdPush(args []string) (err error) {
 	if opts.pull {
 		pullStart := time.Now()
 		spinner = ui.StartSpinner("Pulling from remote...")
+		unlock, err := install.LockCheckout(source)
+		if err != nil {
+			spinner.Fail("Pull failed")
+			return err
+		}
+		defer unlock()
 		info, _, err := integrateRemote(source, false, cfg.GitRoot == "root", spinner, parseOptsFromConfig(cfg))
 		if err != nil {
 			if hasChanges {

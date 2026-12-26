@@ -38,6 +38,7 @@ const (
 	StageDiscard Stage = "discard"
 	StagePull    Stage = "pull"
 	StageLinks   Stage = "links"
+	StageFolders Stage = "folders"
 )
 
 // Error is a failure before the audit gate. A blocked audit is reported as
@@ -53,7 +54,7 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("failed to check git status: %v", e.Err)
 	case StageDiscard:
 		return fmt.Sprintf("failed to discard changes: %v", e.Err)
-	case StageLinks:
+	case StageLinks, StageFolders:
 		return fmt.Sprintf("update refused: %v", e.Err)
 	}
 	return fmt.Sprintf("git pull failed: %v", e.Err)
@@ -61,14 +62,26 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// CommitsConflictError is a pull that stopped because upstream changed the same
+// lines as the checkout's own commits. Force keeps those commits, so it stops too.
+type CommitsConflictError struct {
+	RepoPath string
+	Files    []string
+}
+
+func (e *CommitsConflictError) Error() string {
+	return fmt.Sprintf("your commits conflict with upstream in %s; merge them with git in %s", strings.Join(e.Files, ", "), e.RepoPath)
+}
+
 // TrackedRepoOptions configures one tracked-repo update.
 type TrackedRepoOptions struct {
 	// SourceDir is the source root that holds the repo's metadata and accepted
 	// findings.
 	SourceDir    string
 	ParseOptions install.ParseOptions
-	// Force discards uncommitted changes, pulls with a hard reset and lets
-	// audit findings through. It never overrides a scan that could not run.
+	// Force discards uncommitted changes and lets audit findings through. It
+	// keeps commits of the checkout's own and merges upstream into them; without
+	// any it resets to upstream. It never overrides a scan that could not run.
 	Force       bool
 	DryRun      bool
 	SkipAudit   bool
@@ -186,11 +199,21 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		}
 		res.InPlace, publish = true, candidate.PublishInPlace
 	} else {
+		// Asked of the checkout: the candidate has no reflog of upstream.
+		authEnv := git.AuthEnvForRepo(repoPath, opts.ParseOptions)
+		ownCommits := install.HasOwnCommits(repoPath, "", authEnv)
 		pull := git.PullWithProgress
-		if opts.Force {
+		switch {
+		case opts.Force && ownCommits:
+			pull = git.ForcePullKeepingCommits
+		case opts.Force:
 			pull = git.ForcePullWithProgress
 		}
-		if info, err = pull(candidate.Path, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress); err != nil {
+		if info, err = pull(candidate.Path, authEnv, opts.OnProgress); err != nil {
+			var conflict *git.PullConflictError
+			if ownCommits && errors.As(err, &conflict) {
+				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
+			}
 			return res, &Error{Stage: StagePull, Err: err}
 		}
 	}
@@ -200,8 +223,11 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	}
 
 	// Checked before the audit, whose block offers --force and --skip-audit,
-	// neither of which lets such a link through.
+	// neither of which lets such an update through.
 	if !info.UpToDate {
+		if err := candidate.HoldsTrackedFolders(info.AfterHash); err != nil {
+			return res, &Error{Stage: StageFolders, Err: err}
+		}
 		if err := candidate.LinksWithin(); err != nil {
 			return res, &Error{Stage: StageLinks, Err: err}
 		}

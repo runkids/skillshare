@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -24,16 +23,16 @@ import (
 const MaxNoteBytes = 1 << 20
 
 var ErrConflict = errors.New("note changed on disk; reload it before saving")
-var writeMu sync.Mutex
 
 type Note struct {
-	Path       string `json:"path"`
-	Title      string `json:"title"`
-	Content    string `json:"content,omitempty"`
-	Version    string `json:"version"`
-	Invalid    string `json:"invalid,omitempty"`
-	ModifiedAt string `json:"modified_at,omitempty"`
-	Starter    bool   `json:"starter,omitempty"`
+	SupersededBy string `json:"superseded_by,omitempty"`
+	Path         string `json:"path"`
+	Title        string `json:"title"`
+	Content      string `json:"content,omitempty"`
+	Version      string `json:"version"`
+	Invalid      string `json:"invalid,omitempty"`
+	ModifiedAt   string `json:"modified_at,omitempty"`
+	Starter      bool   `json:"starter,omitempty"`
 }
 
 var starterNotes = []struct{ path, content string }{
@@ -195,10 +194,8 @@ func walkNotes(root string, visit func(string, fs.DirEntry) error) error {
 	})
 }
 
-func List(root, query string) ([]Note, error) {
-	notes := []Note{}
-	query = strings.ToLower(strings.TrimSpace(query))
-	err := walkNotes(root, func(rel string, entry fs.DirEntry) error {
+func visitNotes(root string, visit func(Note)) error {
+	return walkNotes(root, func(rel string, entry fs.DirEntry) error {
 		note, err := Read(root, rel)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -206,20 +203,39 @@ func List(root, query string) ([]Note, error) {
 			}
 			note = Note{Path: rel, Title: strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())), Invalid: err.Error()}
 		}
-		if query == "" || strings.Contains(strings.ToLower(note.Path+"\n"+note.Content), query) {
+		visit(note)
+		return nil
+	})
+}
+
+func matchesNote(note Note, query string) bool {
+	return query == "" || strings.Contains(strings.ToLower(note.Path+"\n"+note.Content), query)
+}
+
+func sortNotes(notes []Note) {
+	sort.Slice(notes, func(i, j int) bool { return notes[i].Path < notes[j].Path })
+}
+
+func List(root, query string) ([]Note, error) {
+	notes := []Note{}
+	query = strings.ToLower(strings.TrimSpace(query))
+	err := visitNotes(root, func(note Note) {
+		if matchesNote(note, query) {
 			note.Content = ""
 			notes = append(notes, note)
 		}
-		return nil
 	})
-	sort.Slice(notes, func(i, j int) bool { return notes[i].Path < notes[j].Path })
+	sortNotes(notes)
 	return notes, err
 }
 
 // Write requires the last read version; an empty version creates a new note.
 func Write(root, rel, content, version string) (Note, error) {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	lock, err := lockWrites()
+	if err != nil {
+		return Note{}, err
+	}
+	defer lock.Close()
 	if len(content) > MaxNoteBytes || !utf8.ValidString(content) {
 		return Note{}, fmt.Errorf("note must be UTF-8 text of at most 1 MiB")
 	}
@@ -275,8 +291,11 @@ func Write(root, rel, content, version string) (Note, error) {
 
 // Delete backs up the saved note and requires its last read version.
 func Delete(root, rel, version string) error {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	lock, err := lockWrites()
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	abs, err := notePath(root, rel)
 	if err != nil {
 		return err

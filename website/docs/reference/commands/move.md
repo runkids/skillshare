@@ -22,11 +22,11 @@ skillshare move react-best-practices frontend -p     # Project mode
 - Rename a group by moving its folder
 - Keep the source link, audit acceptance and project lock pin of a skill that you reorganize
 
-For skills you created yourself with `skillshare new`, a plain `mv` + `sync` works as well. Installed skills should always go through `move`: their install record is keyed by path, and `mv` would leave it behind. See [Organizing Skills](/docs/how-to/daily-tasks/organizing-skills#migrating-from-flat-to-folders).
+For skills you created yourself with `skillshare new`, a plain `mv` + `sync` works as well; if the old folder is empty afterwards, delete it before you sync, because `sync` [keeps the skills of an empty folder](/docs/reference/targets/configuration#empty-source-folders). Installed skills should always go through `move`: their install record is keyed by path, and `mv` would leave it behind. See [Organizing Skills](/docs/how-to/daily-tasks/organizing-skills#migrating-from-flat-to-folders).
 
 ## Compared with `mv`
 
-A hand `mv` renames the directory and nothing else. The next `sync`, `install` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` and `uninstall` do not find the skill. `sync --dry-run` adopts nothing.
+A hand `mv` renames the directory and nothing else. The next `sync`, `install`, `uninstall` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` does not find the skill. `sync --dry-run` adopts nothing.
 
 What `mv` never does, and `move` does:
 
@@ -46,7 +46,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-Step 2 checks everything before anything is renamed. One refusal stops that skill or folder as a whole, so a folder is never left half moved.
+Step 2 checks everything before anything is renamed. One refusal stops that skill or folder as a whole, so a folder is never left half moved. Step 3 also removes the folders that it leaves empty.
 
 What moves along with a skill or folder:
 
@@ -54,7 +54,7 @@ What moves along with a skill or folder:
 |------|----------------|
 | Install record | `.metadata.json` |
 | Audit acceptances | `.metadata.json` |
-| Literal `.skillignore` line (disabled skills) | `.skillignore` |
+| Literal `.skillignore` line of a skill or folder that moves (disabled skills) | `.skillignore` |
 | Commit pin (project mode) | `.skillshare/skills.lock.json` |
 | Skill group (project mode) | `.skillshare/config.yaml` |
 | Ignore entry (project mode) | `.skillshare/.gitignore` |
@@ -126,8 +126,8 @@ Each refusal has a stable code. It appears in `--json` output (`failed[].code`) 
 | `dest_is_skill` | The destination, or one of its ancestors, is itself a skill |
 | `invalid_dest` | Not a valid folder path: use letters, numbers, `_` and `-`, and no segment starting with `_` |
 | `dest_inside_source_folder` | A folder is moved into itself or one of its descendants |
-| `duplicate_dest` | Two names in one command resolve to the same destination. `--force` does not change it |
-| `overlapping_sources` | One name equals or is below another, such as `move foo foo/sub archive` |
+| `duplicate_dest` | Two or more names in one command resolve to the same destination. None of them moves, and `--force` does not change it |
+| `overlapping_sources` | One name equals or is below another, such as `move foo foo/sub archive`. None of them moves |
 | `same_folder` | Already in that folder. A no-op, exit code 0 |
 | `name_collision` | The new flat or target name equals another skill's name in a sync target. `--force` accepts it. Under `flat` naming only one of them reaches the target until one is renamed; under `standard` or `prefixed` both sync under their full path name |
 | `ambiguous_record` | Two install records in `.metadata.json` claim the same path below the moved name (a legacy basename key and a full-path key), so moving would drop one with its audit acceptances. Remove the stale one from `.metadata.json` by hand, then retry |
@@ -179,7 +179,7 @@ In project mode `move` also updates the files that describe the skill:
 - `.skillshare/config.yaml`: the skill's `group` is rewritten to the new folder
 - `.skillshare/.gitignore`: the ignore entry follows the skill
 
-Commit these files together, so teammates running `skillshare install -p` get the new layout. See [Project Skills](/docs/understand/project-skills#lockfile).
+Commit these files together, so teammates running `skillshare install -p` get the new layout. Their installed copy moves along with their edits, and nothing is downloaded unless you also updated the skill. What stays at its old path is listed in [Project Skills](/docs/understand/project-skills#teammate-moves).
 
 ## Dashboard / API
 

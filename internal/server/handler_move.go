@@ -35,9 +35,6 @@ type batchMoveItemResult struct {
 // until the dashboard runs sync.
 func (s *Server) handleBatchMove(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	var body batchMoveRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -57,6 +54,16 @@ func (s *Server) handleBatchMove(w http.ResponseWriter, r *http.Request) {
 		writeCodedError(w, http.StatusBadRequest, "invalid_body", "invalid kind: "+body.Kind, nil)
 		return
 	}
+	if !body.DryRun {
+		release, err := s.lockProject(r.Context())
+		if err != nil {
+			writeLockError(w, err)
+			return
+		}
+		defer release()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	source := s.skillsSource()
 	walk := s.skillsWalk()
@@ -64,7 +71,7 @@ func (s *Server) handleBatchMove(w http.ResponseWriter, r *http.Request) {
 		SourceDir: source,
 		Follow:    walk.Follow,
 		Store:     s.skillsStore,
-		Targets:   skillmove.EnabledTargets(s.cfg.Targets),
+		Targets:   skillmove.EnabledTargets(s.cfg.Targets, s.cfg.Mode),
 		Force:     body.Force,
 		DryRun:    body.DryRun,
 		Reconcile: func(moved map[string]string) error {

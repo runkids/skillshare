@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,6 +81,15 @@ func TestMetadataStore_GetMissing(t *testing.T) {
 	got := s.Get("nonexistent")
 	if got != nil {
 		t.Errorf("Get nonexistent = %v, want nil", got)
+	}
+}
+
+func TestMetadataStore_GetByPath_RejectsUnrelatedRootEntry(t *testing.T) {
+	s := NewMetadataStore()
+	s.Set("guide", &MetadataEntry{Source: "vendor/guide"})
+
+	if got := s.GetByPath("team/guide"); got != nil {
+		t.Errorf("GetByPath(team/guide) borrowed the root entry: %v", got)
 	}
 }
 
@@ -428,8 +438,7 @@ func TestMetadataStore_RefreshHashes_NoOp(t *testing.T) {
 	}
 }
 
-// The repair looks up the repo's own key only: the basename fallback of
-// GetByPath would hand it a different top-level item's entry.
+// Repair must not convert an untracked root install into a tracked repo.
 func TestRefreshTrackedRepoMetadata_LeavesBasenameSiblingAlone(t *testing.T) {
 	src := t.TempDir()
 	repo := filepath.Join(src, "org", "_team")
@@ -768,5 +777,59 @@ func TestMetadataStore_MovePath_TargetOverridesAndOverlap(t *testing.T) {
 		if got := ov.TargetOverrides["a/sub"]; len(got) != 1 || got[0] != "t2" {
 			t.Fatalf("overlap override[a/sub] = %v, want [t2]", got)
 		}
+	}
+}
+
+// An earlier version left the plugin's source on a skill it let go, so update overwrote the edits.
+func TestLoadMetadata_FinishesOlderReleases(t *testing.T) {
+	dir := t.TempDir()
+	hashes := map[string]string{"SKILL.md": "sha256:0"}
+	store := NewMetadataStore()
+	store.Set("tools/notes", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/notes", Group: "tools", Into: "tools", FileHashes: hashes})
+	store.Set("owned", &MetadataEntry{Source: "./pack", Type: "local", Subdir: "skills/owned", Bundle: "pack", FileHashes: hashes})
+	store.Set("subdir", &MetadataEntry{Source: "./pack/one", Type: "local-subdir", Subdir: "one", FileHashes: hashes})
+	store.Set("remote", &MetadataEntry{Source: "o/r/x", Type: "github", RepoURL: "https://github.com/o/r", Subdir: "x", FileHashes: hashes})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadMetadata(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := loaded.Get("tools/notes"); e == nil || !reflect.DeepEqual(*e, MetadataEntry{Group: "tools", Into: "tools"}) {
+		t.Errorf("released skill = %+v, want only its place", e)
+	}
+	for _, name := range []string{"owned", "subdir", "remote"} {
+		if e := loaded.Get(name); e == nil || e.Source == "" || len(e.FileHashes) == 0 {
+			t.Errorf("%s lost its source: %+v", name, e)
+		}
+	}
+}
+
+// Every writer goes through Save, so none can replace records it could not read.
+func TestMetadataStore_SaveKeepsUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, MetadataFileName)
+	const broken = "<<<<<<< HEAD\n{}"
+	if err := os.WriteFile(path, []byte(broken), 0644); err != nil {
+		t.Fatal(err)
+	}
+	err := NewMetadataStore().Save(dir)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Save error = %v, want one naming %s", err, path)
+	}
+	if got, _ := os.ReadFile(path); string(got) != broken {
+		t.Errorf("Save replaced the file with %q", got)
+	}
+}
+
+// Older versions stored a grouped skill under its name alone.
+func TestMetadataStore_ForgetSkillWithoutFolder_LegacyKey(t *testing.T) {
+	store := NewMetadataStore()
+	store.Set("kid", &MetadataEntry{Source: "a", Group: "web"})
+	store.AuditAccepted = map[string][]string{"web/kid": {"x"}, "web/other": {"y"}}
+
+	if !store.ForgetSkillWithoutFolder(t.TempDir(), "web/kid") || len(store.Entries) != 0 || len(store.AuditAccepted) != 1 {
+		t.Errorf("entries = %v, accepted = %v; want none and only web/other", store.List(), store.AuditAccepted)
 	}
 }

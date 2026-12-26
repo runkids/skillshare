@@ -330,6 +330,28 @@ func (r *Root) Remove(name string) error {
 	return r.root.Remove(name)
 }
 
+// RemoveEmptyParents removes the folders above name that a move left empty. An
+// empty folder in the source reads as the mount point of a drive that is not
+// connected, so sync would keep the entries of the skill that left. It stops at
+// a link and at a folder that cannot be removed, such as a real mount point.
+func (r *Root) RemoveEmptyParents(name string) {
+	for dir := filepath.Dir(name); dir != "." && r.Remove(dir) == nil; dir = filepath.Dir(dir) {
+	}
+}
+
+// RemoveEmptyParents is Root.RemoveEmptyParents for the absolute path of an
+// entry that left the source root dir.
+func RemoveEmptyParents(dir, path string, follow ...*sourcewalk.Follow) {
+	r, err := Open(dir, follow...)
+	if err != nil {
+		return
+	}
+	defer r.Close()
+	if rel, err := r.Rel(path); err == nil {
+		r.RemoveEmptyParents(rel)
+	}
+}
+
 // RemoveAll removes name and everything below it. Links below name are
 // removed, never followed.
 func (r *Root) RemoveAll(name string) error {

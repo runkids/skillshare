@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -626,5 +627,93 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(src, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s was created by a refused install", rel)
 		}
+	}
+}
+
+// A skill that the project config no longer lists stays out of it until the user
+// installs it again.
+// The same repository can be tracked for its skills and for its agents.
+func TestHandleInstall_TrackedAgentsDoNotDeclareTheSkills(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	repo := filepath.Join(t.TempDir(), "team")
+	for _, file := range []string{"skills/demo/SKILL.md", "agents/helper.md"} {
+		path := filepath.Join(repo, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("---\nname: demo\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initGitRepo(t, repo)
+	post := func(kind string, want int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"source":"file://%s","track":true,"kind":%q,"skipAudit":true}`, repo, kind)
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+		if rr.Code != want {
+			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+		}
+	}
+	post("skill", http.StatusOK)
+	post("agent", http.StatusOK)
+	s.projectCfg.Skills = nil // as a teammate left it
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		t.Fatal(err)
+	}
+
+	post("agent", http.StatusConflict)
+
+	if len(s.projectCfg.Skills) != 0 {
+		t.Errorf("declared: %+v", s.projectCfg.Skills)
+	}
+}
+
+func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
+	for name, tc := range map[string]struct {
+		url, body string
+		again     int // status of the second install, 200 when 0
+	}{
+		"single, kept": {"/api/install", `{"source":"%s//demo","skipAudit":true}`, http.StatusInternalServerError},
+		"track, kept":  {"/api/install", `{"source":"%s","track":true,"into":"tools","skipAudit":true}`, http.StatusConflict},
+		"single":       {"/api/install", `{"source":"%s//demo","force":true,"skipAudit":true}`, 0},
+		"batch":        {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"into":"tools","force":true,"skipAudit":true}`, 0},
+		"kept":         {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"skipAudit":true}`, 0},
+		"track":        {"/api/install", `{"source":"%s","track":true,"into":"tools","force":true,"skipAudit":true}`, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTestProjectServerWithExtras(t, nil)
+			s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+			repo := filepath.Join(t.TempDir(), "team")
+			if err := os.MkdirAll(filepath.Join(repo, "demo"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, "demo", "SKILL.md"), []byte("---\nname: demo\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			initGitRepo(t, repo)
+			post := func(url, body string, want int) {
+				t.Helper()
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, url, strings.NewReader(body)))
+				if rr.Code != cmp.Or(want, http.StatusOK) {
+					t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+				}
+			}
+			install := fmt.Sprintf(tc.body, "file://"+repo)
+			post(tc.url, install, 0)
+			if len(s.projectCfg.Skills) != 1 {
+				t.Fatalf("declared after the install: %+v", s.projectCfg.Skills)
+			}
+			s.projectCfg.Skills = nil // as a teammate left it
+			if err := s.projectCfg.Save(s.projectRoot); err != nil {
+				t.Fatal(err)
+			}
+			post(tc.url, install, tc.again)
+			if len(s.projectCfg.Skills) != 1 {
+				t.Errorf("declared after installing it again: %+v", s.projectCfg.Skills)
+			}
+		})
 	}
 }

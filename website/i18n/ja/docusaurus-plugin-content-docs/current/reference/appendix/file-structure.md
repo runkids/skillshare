@@ -53,6 +53,12 @@ skillshare のディレクトリレイアウトとファイルの場所です。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # 範囲別の引き継ぎ
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 元のファイルと復元ポイント
+├── hooks/                   # フックの状態とロック
+├── bundles/                 # 設定別のバンドルの状態
 ├── projects/                # マシンローカルのプロジェクト登録とロック
 │   ├── <config-identity>.yaml # ローカルプロジェクト登録
 │   └── <config-identity>.lock # プロジェクトの変更を直列化
@@ -84,6 +90,8 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 ```
 
 Windows のプロジェクト登録とロックは、既定で `%LOCALAPPDATA%\skillshare\state\projects\` に保存されます。`XDG_STATE_HOME` を明示すると、すべてのプラットフォームで `$XDG_STATE_HOME/skillshare/projects/` を使用します。このディレクトリはマシン内に保持してください。[ローカル登録と共有定義](../commands/project.md#local-registrations)を参照してください。
+
+Windows で `XDG_STATE_HOME` が未設定の場合、引き継ぎの保存先は `%LOCALAPPDATA%\skillshare\state\handoffs\` です。
 
 ---
 
@@ -181,6 +189,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `version`、`commit`、`tree_hash` | インストール済みのリビジョン。`commit` は完全な SHA で、Project モードでは `skills.lock.json` に固定されます |
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
 | `content_hash` | HTTPS アーカイブの Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
+| `not_installed` | `skillshare install` が Skill をインストールできなかったときに設定され、インストールが成功するか、アンインストールまたは拒否するまで、フォルダーのないエントリを残します |
 | `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
 | `audit_accepted` | `--force` で受け入れた audit の検出結果。エントリが書き換えられても保持されます |
 | `target_overrides` | Tracked repo 内の Skill の Targets。repo の `SKILL.md` は変更されないよう、ここに保持されます。空のリストは全 Target を意味します。以前の Dashboard が設定したもので、Skills ページの **Remove the targets limit** は上書きを空のリストにします |
@@ -414,6 +423,7 @@ Trash に入れられた Skill は:
 - `skillshare uninstall` によって作成される
 - 7日間保持された後、自動的にクリーンアップされる
 - 元の Skill 名とタイムスタンプで命名される
+- グループに属していた場合は、グループ名のフォルダに保存される。グループ名自体が同じ形式のタイムスタンプで終わる場合、そのフォルダ名の末尾に `.skillshare-group` が付く
 
 ---
 

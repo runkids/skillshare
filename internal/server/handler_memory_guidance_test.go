@@ -470,3 +470,65 @@ func TestMemoryGuidance_RefusesModeSwitchForTargetReadingSeveralBlocks(t *testin
 		t.Errorf("plan: %d %+v", rr.Code, plan)
 	}
 }
+
+func TestMemoryGuidance_EmbeddedSourceRouting(t *testing.T) {
+	for _, mode := range []string{"prepend", "append"} {
+		for _, order := range [][]string{{"team", "personal"}, {"personal", "team"}} {
+			t.Run(mode+"-"+order[0], func(t *testing.T) {
+				s, _ := newInstructionsServer(t, "gemini")
+				for _, name := range order {
+					createShared(t, s, name)
+				}
+				sources := map[string]string{}
+				for _, f := range listShared(t, s) {
+					sources[f.Name] = f.Path
+				}
+				assign := func(extras string) {
+					reviewCall(t, s, "POST", "instructions/assign", `{"targets":["gemini"],"extras":`+extras+`,"mode":"`+mode+`"}`, 200)
+				}
+				assign(`["team"]`)
+				if err := os.WriteFile(sources["team"], []byte("changed elsewhere\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				root, err := s.memoryRoot()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(sources["personal"], []byte(memory.Instructions(root, "", memory.ModePassive)), 0600); err != nil {
+					t.Fatal(err)
+				}
+				assign(`["team","personal"]`)
+				check := func() {
+					t.Helper()
+					got := guidanceState(t, s)["gemini"]
+					plan := planGuidanceFor(t, s, `["gemini"]`)
+					if got.State != "configured" || got.File != sources["personal"] || len(plan.Changes) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Reason != "configured" {
+						t.Fatalf("status %+v changes %d skipped %+v", got, len(plan.Changes), plan.Skipped)
+					}
+				}
+				check()
+				synced := readReview(t, reviewCall(t, s, "GET", "instructions/team/sync-preview", "", 200))
+				if len(synced.Changes) != 1 {
+					t.Fatal(synced)
+				}
+				reviewCall(t, s, "POST", "instructions/team/sync", `{"token":"`+synced.Token+`"}`, 200)
+				check()
+				removal := readReview(t, reviewCall(t, s, "POST", "extras/memory/guidance/plan", `{"remove":["gemini"]}`, 200))
+				if len(removal.Changes) != 1 || removal.Changes[0].Path != sources["personal"] {
+					t.Fatal(removal)
+				}
+				// Removing the source guidance elsewhere leaves a stale embedded
+				// block. Adding guidance to team would make the target read it twice.
+				if err := os.WriteFile(sources["personal"], []byte("removed elsewhere\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				got := guidanceState(t, s)["gemini"]
+				plan := planGuidanceFor(t, s, `["gemini"]`)
+				if got.State != "broken" || got.Detail != "not_synced" || got.File != sources["personal"] || len(plan.Changes) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Reason != "not_synced" {
+					t.Fatalf("stale block: %+v changes %d skipped %+v", got, len(plan.Changes), plan.Skipped)
+				}
+
+			})
+		}
+	}
+}

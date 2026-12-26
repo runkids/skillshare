@@ -51,7 +51,7 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 を参照してください。
 
 `_dev-skills` のようにリンクされた Tracked リポジトリでは、`skillshare update _dev-skills` は
-実際のチェックアウトの中で git を実行し、`--force` はそのチェックアウトをリセットします。
+実際のチェックアウトで git を実行し、`--force` はその中の未コミットの変更も破棄します。
 `skillshare unlink _dev-skills` はリンクのみを削除し、チェックアウトは決して削除しません。
 
 ### Skill を外部ドライブに置けますか？
@@ -62,7 +62,9 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 リンク、コピー、インストールメタデータはそのまま残ります。ドライブをマウントして `skillshare sync` を
 再実行すれば再開できます。マウントパスは固定してください（macOS では `/Volumes/<name>`、Windows では
 固定のドライブレター）。[外部ドライブ上の Skill](../reference/targets/configuration.md#skills-on-an-external-drive)
-を参照してください。
+を参照してください。Source フォルダーやその中のフォルダーにマウントしたドライブも使えます。
+マウントされていない間、`sync` は
+[空のフォルダーの Skill を保持します](../reference/targets/configuration.md#empty-source-folders)。
 
 dotfiles 経由で `config.yaml` をバージョン管理している場合は、パスを絶対パスではなく
 `~/...` のまま保つために `preserve_tilde_on_save: true` を有効にすることを検討してください —
@@ -172,7 +174,7 @@ trash コマンドには `-p` フラグを使用してください。
 | **場所** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **トリガー** | `sync`、`target remove` | `uninstall` |
 | **復元方法** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動クリーンアップ** | 手動（`backup --cleanup`） | 7日 |
+| **自動クリーンアップ** | 毎回の `sync` の後（10 個のスナップショット、30 日、500 MB） | 7日 |
 
 これらは補完関係にあります — backup は Sync の変更から Target を保護し、trash は誤削除から
 Source の Skill を保護します。
@@ -302,6 +304,8 @@ targets:
    実ファイルとしてコピーし戻す。merge モードでは、Source ディレクトリを指すシンボリックリンク
    のみが削除され、ローカルの（非シンボリックリンクの）Skill は保持される
 4. **Config を更新する** — config.yaml から Target を削除する
+
+ドライブが接続されていないなどの理由でいずれかの source フォルダーを利用できない、または空の場合は、その Skill をコピーし戻すことができないため、`--force` を付けない限り Target は残ります。`project remove` も同じです。
 
 これが、`rm -rf ~/.claude/skills` は Source ファイルを削除してしまうのに対し、
 `skillshare target remove` が安全である理由です。
@@ -436,7 +440,7 @@ ignore:
 
 ### バックアップはどのくらいの期間保持されますか？
 
-デフォルトでは無期限です。以下でクリーンアップしてください。
+`sync` のたびに、直近 10 個のスナップショットを残し、30 日を過ぎたものを削除し、合計サイズを 500 MB までに抑えます。最新のスナップショットは常に保持されます。上限の変更方法は [`backup` コマンド](/docs/reference/commands/backup)を参照してください。今すぐクリーンアップするには次を実行します。
 ```bash
 skillshare backup --cleanup
 ```

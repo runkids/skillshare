@@ -26,7 +26,7 @@ skillshare trash --all list              # trash된 skill + agent 나열
 
 ## 인터랙티브 TUI
 
-TTY에서 `trash list`는 휴지통 항목을 최신순으로 대화형 목록에 엽니다. 하나 이상을 선택해 복원하거나 영구 삭제할 수 있고, 휴지통 전체를 비울 수도 있으며, 모두 실행 전에 확인합니다. 항목을 열면 파일이 표시되어 복원 전에 내용을 확인할 수 있습니다. 키는 화면 아래쪽에 표시됩니다. `--all`을 사용하거나 종류를 지정하지 않으면 skill과 agent가 함께 표시됩니다.
+TTY에서 `trash list`는 휴지통 항목을 최신순으로 대화형 목록에 엽니다. 하나 이상을 선택해 복원하거나 영구 삭제할 수 있고, 휴지통 전체를 비울 수도 있으며, 모두 실행 전에 확인합니다. 항목을 열면 파일이 표시되어 복원 전에 내용을 확인할 수 있습니다. 키는 화면 아래쪽에 표시됩니다. `--all`을 사용하면 skill과 agent가 함께 표시됩니다. 그 외에는 한 종류만 표시되며, 기본은 skill이고 `agents` 키워드를 붙이면 agent입니다.
 
 일부 항목이 실패해도(예: 복원하려는 skill 이름이 source에 이미 있는 경우) 나머지 항목은 계속 처리되고, 결과에 실패한 항목이 표시됩니다.
 
@@ -47,7 +47,10 @@ skillshare trash agents list             # agent만
 skillshare trash --all list              # skill과 agent 모두
 skillshare trash agents restore tutor    # trash된 agent 복원
 skillshare trash agents empty            # agent trash만 비우기
+skillshare trash --all empty             # 둘 다 비우기
 ```
+
+`--all`을 사용하면 `restore`와 `delete`는 skill과 agent 모두에서 이름을 찾습니다. trash에 있는 skill과 agent의 이름이 같으면 아무것도 변경하지 않고 종료 코드 1로 끝납니다. 이때는 `--all` 대신 `trash skills` 또는 `trash agents`로 하나를 지정하세요(예: `skillshare trash agents restore tutor`). `restore`, `delete`, `empty`에서는 `--all`을 `skills` 또는 `agents`와 함께 사용할 수 없습니다.
 
 ## 하위 명령어
 
@@ -91,6 +94,8 @@ Next
 agent의 경우, restore 힌트는 대신 `skillshare sync agents`를 제안합니다.
 
 `replaced-by-init/<tool>/` 아래의 폴더는 예외입니다. [`init`](./init.md)이 도구 쪽 폴더를 링크로 바꾸면서 옮겨 둔 것이고 source에는 같은 skill이 이미 있으므로, `restore`로 복원할 수 없습니다. 필요하면 trash 폴더에서 직접 복사하세요.
+
+소스의 `agents`라는 폴더에 둔 skill은 agent trash로 들어갑니다. 이 항목도 `restore`가 거부하므로 trash 폴더에서 직접 복사해 되돌리세요.
 
 restore는 설치 시 기록된 정보도 함께 되돌립니다. GitHub 등 원격에서 설치한 skill, tracked repo, agent는 source를 유지하므로 `update`와 `check`를 계속 사용할 수 있습니다. 이전 버전에서 trash로 이동된 항목은 local로 복원됩니다.
 
@@ -136,7 +141,7 @@ skillshare trash agents empty
 | **위치** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/`(skill), `.../trash/agents/`(agent) |
 | **트리거** | `sync`, `target remove` | `uninstall` |
 | **복원 방법** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **자동 정리** | 수동(`backup --cleanup`) | 7일 |
+| **자동 정리** | 매 `sync` 이후 (스냅샷 10개, 30일, 500 MB) | 7일 |
 
 ## 옵션
 
@@ -144,6 +149,7 @@ skillshare trash agents empty
 |------|-------------|
 | `agents` | Positional 키워드 — skill 대신 agent에 대해 동작 |
 | `--all` | skill과 agent 모두 포함 |
+| `--force, -f` | `empty`: 확인을 건너뜁니다 |
 | `--no-tui` | interactive TUI를 비활성화하고 plain text 출력 사용 |
 | `--project, -p` | project 수준 trash(`.skillshare/trash/`) 사용 |
 | `--global, -g` | global trash 사용 |

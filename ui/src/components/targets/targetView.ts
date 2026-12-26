@@ -14,7 +14,7 @@ export function targetHealth(target: Target): { state: TargetState; pending: num
   // With skills off the skills folder is not skillshare's, so its status says nothing about this target.
   if (target.skillsEnabled === false)
     return { state: agentPending > 0 ? 'pending' : 'synced', pending: agentPending };
-  const pending = Math.max(0, target.expectedSkillCount - target.linkedCount) + agentPending;
+  const pending = target.missingSkillCount + agentPending;
   switch (target.status) {
     case 'merged':
     case 'copied':

@@ -1,3 +1,4 @@
+import { copyText } from '../../lib/copyText';
 import { scalarText } from '../../lib/scalarText';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -89,7 +90,7 @@ export default function ShareDialog({
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(hubAddCommand(location, name));
+      await copyText(hubAddCommand(location, name));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
