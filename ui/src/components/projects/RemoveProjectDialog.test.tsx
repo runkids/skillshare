@@ -20,7 +20,7 @@ const project = {
   hasOwnConfig: false,
 } as ProjectRow;
 
-const open = (p: ProjectRow, unavailable = false) => {
+const open = (p: ProjectRow, unavailable = '') => {
   const onConfirm = vi.fn();
   render(
     <I18nProvider>
@@ -54,8 +54,9 @@ describe('Remove project dialog', () => {
   });
 
   it('says that nothing can be copied back before it offers to remove anyway', async () => {
-    const onConfirm = open({ ...project, sharedCopy: false }, true);
-    expect(screen.getByText(/can't copy your skills back into this project/)).toBeTruthy();
+    const onConfirm = open({ ...project, sharedCopy: false }, '/mnt/skills');
+    expect(screen.getByText(/can't copy the skills in it back into this project/)).toBeTruthy();
+    expect(screen.getByText('/mnt/skills')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove project' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Remove anyway' }));
     expect(onConfirm).toHaveBeenCalledWith(false);

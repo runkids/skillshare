@@ -163,7 +163,13 @@ describe('Project detail page', () => {
     vi.mocked(api.listProjects).mockResolvedValue(list('shared', ['claude']));
     vi.mocked(api.removeProject)
       .mockReset()
-      .mockRejectedValueOnce(new ApiError(409, 'no source', { code: 'source_unavailable' }))
+      .mockRejectedValueOnce(new ApiError(500, 'disk full'))
+      .mockRejectedValueOnce(
+        new ApiError(409, 'no source', { code: 'source_unavailable', params: { path: '/mnt' } }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError(409, 'no source', { code: 'source_unavailable', params: { path: '/mnt' } }),
+      )
       .mockResolvedValue({ success: true, root: '/work/app', origin: 'shared', originPath: '' });
     render(
       <MemoryRouter initialEntries={['/projects/%2Fwork%2Fapp']}>
@@ -179,10 +185,19 @@ describe('Project detail page', () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole('button', { name: 'Remove project' }));
-    const dialog = within(screen.getByRole('dialog'));
-    await user.click(dialog.getByRole('button', { name: 'Remove project' }));
+    const press = async (name: string) =>
+      user.click(await within(screen.getByRole('dialog')).findByRole('button', { name }));
+    // Any other failure keeps the plain removal.
+    await press('Remove project');
+    await screen.findByText('disk full');
+    await press('Remove project');
+    // Reopening the dialog asks the server again.
+    await within(screen.getByRole('dialog')).findByRole('button', { name: 'Remove anyway' });
+    await press('Cancel');
+    await user.click(screen.getByRole('button', { name: 'Remove project' }));
+    await press('Remove project');
     expect(api.removeProject).toHaveBeenLastCalledWith('/work/app', false, false);
-    await user.click(await dialog.findByRole('button', { name: 'Remove anyway' }));
+    await press('Remove anyway');
     expect(api.removeProject).toHaveBeenLastCalledWith('/work/app', false, true);
   });
 });

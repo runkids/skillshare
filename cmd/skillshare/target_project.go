@@ -184,7 +184,7 @@ func targetRemoveProject(args []string, root string) error {
 					failed++
 					continue
 				}
-				if done == unlinkedWithoutCopies {
+				if strings.HasPrefix(done, unlinkedWithoutCopies) {
 					ui.Row(ui.MarkOK, name, done, width)
 				}
 				if left {

@@ -248,7 +248,7 @@ targets:
 3. **Unlink**——移除所有由 skillshare 管理的 symlink，并把 Source 内容以真实文件的形式复制回来。在 merge 模式下，只有指向 Source 目录的 symlink 会被移除；本地（非 symlink）的 Skill 会被保留。
 4. **更新配置**——从 config.yaml 中移除该 Target
 
-如果 source 文件夹无法使用（例如所在的磁盘没有连接），就无法复制回任何内容，因此除非加上 `--force`，该 Target 会被保留。
+如果某个 source 文件夹无法使用（例如所在的磁盘没有连接），就无法复制回其中的 skill，因此除非加上 `--force`，该 Target 会被保留。`project remove` 也是如此。
 
 这就是为什么 `skillshare target remove` 是安全的，而 `rm -rf ~/.claude/skills` 会删掉你的 Source 文件。
 

@@ -248,7 +248,7 @@ targets:
 3. **Unlink** — skillshare가 관리하는 모든 symlink를 제거하고, Source 내용을 실제 파일로 복사. merge 모드에서는 Source 디렉터리를 가리키는 symlink만 제거되며, 로컬(non-symlink) skill은 보존됨
 4. **Update config** — config.yaml에서 Target 제거
 
-드라이브가 연결되지 않은 경우처럼 source 폴더를 사용할 수 없으면 다시 복사할 수 없으므로, `--force`를 추가하기 전까지 Target은 그대로 유지됩니다.
+드라이브가 연결되지 않은 경우처럼 source 폴더 중 하나를 사용할 수 없으면 그 안의 skill을 다시 복사할 수 없으므로, `--force`를 추가하기 전까지 Target은 그대로 유지됩니다. `project remove`도 마찬가지입니다.
 
 이것이 `rm -rf ~/.claude/skills`가 Source 파일을 삭제하는 것과 달리, `skillshare target remove`가 안전한 이유입니다.
 

@@ -249,7 +249,7 @@ Yes, it's safe:
 3. **Unlink** — Removes all skillshare-managed symlinks, copies source content back as real files. In merge mode, only symlinks pointing to the source directory are removed; local (non-symlink) skills are preserved.
 4. **Update config** — Removes target from config.yaml
 
-If the source folder is not available, for example because its drive is not connected, nothing can be copied back, so the target is kept until you add `--force`.
+If a source folder is not available, for example because its drive is not connected, its skills cannot be copied back, so the target is kept until you add `--force`. `project remove` works the same way.
 
 This is why `skillshare target remove` is safe, while `rm -rf ~/.claude/skills` would delete your source files.
 

@@ -247,6 +247,16 @@ func layerEntries(path string, cfg *config.Config, entries map[string]config.Man
 	})
 }
 
+// SourceUnavailableError is ErrSourceUnavailable with the source folders that are
+// not available and the project's folders whose links lead into them.
+type SourceUnavailableError struct{ Sources, Folders []string }
+
+func (e *SourceUnavailableError) Error() string {
+	return fmt.Sprintf("%v (not available: %s; links in %s)", ssync.ErrSourceUnavailable, strings.Join(e.Sources, ", "), strings.Join(e.Folders, ", "))
+}
+
+func (e *SourceUnavailableError) Unwrap() error { return ssync.ErrSourceUnavailable }
+
 // detachDeparting compares paths, rather than target names, so renamed and
 // shared destinations stay owned. Effective candidates include alias changes.
 // Its warnings name the targets that stay and read a folder where copies of
@@ -272,7 +282,7 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 	}
 	type folder struct{ name, path string }
 	var leaving []folder
-	var unavailable []string
+	var refusal SourceUnavailableError
 	for _, name := range slices.Sorted(maps.Keys(departing)) {
 		path := filepath.Clean(config.ExpandPath(departing[name]))
 		if slices.ContainsFunc(seen, func(p string) bool { return utils.PathsEqual(p, path) }) {
@@ -289,15 +299,20 @@ func (s *Service) detachDeparting(before, after *config.Config, affected []strin
 		}
 		leaving = append(leaving, folder{name, path})
 		// A whole-folder link is never copied back, so its source does not matter.
-		if ssync.ClassifyTargetRoot(path, source) != ssync.TargetRootSourceLink && ssync.LinksToUnavailableSource(path, source) {
-			unavailable = append(unavailable, path)
+		if ssync.ClassifyTargetRoot(path, source) != ssync.TargetRootSourceLink {
+			if missing := ssync.UnavailableSources(path, source); len(missing) > 0 {
+				refusal.Folders = append(refusal.Folders, path)
+				refusal.Sources = append(refusal.Sources, missing...)
+			}
 		}
 	}
-	if len(unavailable) > 0 {
+	if len(refusal.Folders) > 0 {
+		slices.Sort(refusal.Sources)
+		refusal.Sources = slices.Compact(refusal.Sources)
 		if !force {
-			return report, warnings, fmt.Errorf("%w (source %s, links in %s)", ssync.ErrSourceUnavailable, source, strings.Join(unavailable, ", "))
+			return report, warnings, &refusal
 		}
-		warnings = append(warnings, fmt.Sprintf("the source folder %s is not available, so no skills are copied back to %s", source, strings.Join(unavailable, ", ")))
+		warnings = append(warnings, fmt.Sprintf("not available: %s; the skills there are not copied back to %s", strings.Join(refusal.Sources, ", "), strings.Join(refusal.Folders, ", ")))
 	}
 	for _, f := range leaving {
 		name, path := f.name, f.path

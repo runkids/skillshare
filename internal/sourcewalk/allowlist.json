@@ -840,6 +840,14 @@
     "note": "Read one entry to learn whether the source can be read before removing links to it"
   },
   {
+    "file": "internal/sync/detach_target.go",
+    "function": "brokenSourceLinks",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Find source links that lead nowhere before replacing a folder link with a copy"
+  },
+  {
     "file": "internal/sourcefs/sourcefs.go",
     "function": "(*Root).copyTreeIn",
     "callee": "filepath.Walk",

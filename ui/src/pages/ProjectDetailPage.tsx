@@ -146,7 +146,7 @@ function ProjectEditor({
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [sourceUnavailable, setSourceUnavailable] = useState(false);
+  const [sourceUnavailable, setSourceUnavailable] = useState('');
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -222,7 +222,7 @@ function ProjectEditor({
         project,
         { mcp: Boolean(mcpEntry), hooks: Boolean(hooksEntry) },
         alsoShared,
-        sourceUnavailable,
+        sourceUnavailable !== '',
       );
       refresh();
       if (sharedStays) {
@@ -235,7 +235,8 @@ function ProjectEditor({
       toast(t('projects.removed', { name: project.name }), 'success');
       void navigate('/projects');
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'source_unavailable') setSourceUnavailable(true);
+      if (e instanceof ApiError && e.code === 'source_unavailable')
+        setSourceUnavailable(String(e.params?.path));
       else toast((e as Error).message, 'error');
       setBusy(false);
     }
@@ -316,7 +317,7 @@ function ProjectEditor({
             <Button
               variant="ghost"
               onClick={() => {
-                setSourceUnavailable(false);
+                setSourceUnavailable('');
                 setRemoving(true);
               }}
             >

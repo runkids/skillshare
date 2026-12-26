@@ -640,7 +640,7 @@ func TestTargetRemove_SourceNotAvailable(t *testing.T) {
 			}
 			forced := run("target", "remove", "claude", "--force")
 			forced.AssertSuccess(t)
-			forced.AssertAnyOutputContains(t, "no skills were copied back")
+			forced.AssertAnyOutputContains(t, "the skills there were not copied back")
 			if linked() || strings.Contains(sb.ReadFile(configPath), "claude") {
 				t.Error("--force left the link or the target")
 			}

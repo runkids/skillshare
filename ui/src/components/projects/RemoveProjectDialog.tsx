@@ -10,8 +10,8 @@ interface Props {
   /** The project also has entries under mcp.projects or hooks.projects. */
   keeps: { mcp: boolean; hooks: boolean };
   loading: boolean;
-  /** The server refused: the skills source is not available, so nothing can be copied back. */
-  unavailable?: boolean;
+  /** The source folder the server could not reach when it refused, so its skills can't be copied back. */
+  unavailable?: string;
   onCancel: () => void;
   /** `alsoShared`: config.yaml's copy goes too. */
   onConfirm: (alsoShared: boolean) => void;
@@ -22,7 +22,7 @@ export default function RemoveProjectDialog({
   project,
   keeps,
   loading,
-  unavailable = false,
+  unavailable = '',
   onCancel,
   onConfirm,
 }: Props) {
@@ -76,6 +76,7 @@ export default function RemoveProjectDialog({
               name: project.name,
               action: t('targets.remove.anyway'),
             })}
+            <code className="mt-1.5 block font-mono text-xs break-all">{unavailable}</code>
           </span>
         </div>
       )}

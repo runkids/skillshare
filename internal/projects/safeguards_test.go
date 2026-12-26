@@ -269,7 +269,7 @@ func TestService_SourceUnavailableKeepsLinks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(result.Warnings) == 0 || !strings.Contains(result.Warnings[0], "no skills are copied back") {
+			if len(result.Warnings) == 0 || !strings.Contains(result.Warnings[0], "the skills there are not copied back") {
 				t.Errorf("force did not say that nothing was copied back: %q", result.Warnings)
 			}
 			left := 0

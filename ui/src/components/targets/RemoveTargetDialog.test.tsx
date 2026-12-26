@@ -29,7 +29,12 @@ describe('RemoveTargetDialog', () => {
 
   it('forces a removal only after saying the source is not available', async () => {
     vi.mocked(api.removeTarget)
-      .mockRejectedValueOnce(new ApiError(409, 'no source', { code: 'source_unavailable' }))
+      .mockRejectedValueOnce(
+        new ApiError(409, 'no source', {
+          code: 'source_unavailable',
+          params: { path: '/mnt/skills' },
+        }),
+      )
       .mockResolvedValueOnce({ success: true });
     const onRemoved = view(claude);
 
@@ -37,6 +42,7 @@ describe('RemoveTargetDialog', () => {
     expect(api.removeTarget).toHaveBeenLastCalledWith('claude', false);
     expect(onRemoved).not.toHaveBeenCalled();
 
+    expect(await screen.findByText('/mnt/skills')).toBeTruthy();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove anyway' }));
     expect(api.removeTarget).toHaveBeenLastCalledWith('claude', true);
     await waitFor(() => expect(onRemoved).toHaveBeenCalled());
@@ -44,7 +50,10 @@ describe('RemoveTargetDialog', () => {
 
   it('does not take a double click as the answer to the question it brings up', async () => {
     vi.mocked(api.removeTarget).mockRejectedValue(
-      new ApiError(409, 'no source', { code: 'source_unavailable' }),
+      new ApiError(409, 'no source', {
+        code: 'source_unavailable',
+        params: { path: '/mnt/skills' },
+      }),
     );
     view(claude);
     const user = userEvent.setup({ delay: 20 });

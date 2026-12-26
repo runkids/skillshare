@@ -267,7 +267,7 @@ func runProject(o projectOptions) error {
 // projectSourceHint adds what to do about links whose source is not available.
 func projectSourceHint(err error) error {
 	if errors.Is(err, ssync.ErrSourceUnavailable) {
-		return fmt.Errorf("%w. Make the source available again, or use --force to remove the links anyway", err)
+		return fmt.Errorf("%w. Make it available again, or use --force to remove the links anyway", err)
 	}
 	return err
 }

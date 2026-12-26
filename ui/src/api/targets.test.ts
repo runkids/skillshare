@@ -16,4 +16,18 @@ describe('target removal intent', () => {
       expect.objectContaining({ method: 'DELETE' }),
     );
   });
+
+  it.each<[boolean, boolean, string]>([
+    [false, false, ''],
+    [true, false, '&shared=true'],
+    [false, true, '&force=true'],
+  ])('encodes a project removal with shared=%s force=%s', async (shared, force, query) => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true })));
+    vi.stubGlobal('fetch', fetch);
+    await targetsApi.removeProject('/work/app', shared, force);
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/projects?root=%2Fwork%2Fapp${query}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
 });

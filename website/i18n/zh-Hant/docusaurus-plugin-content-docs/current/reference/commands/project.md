@@ -43,7 +43,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--shared` | add, remove | add：即使 [`projects_storage`](#local-registrations) 為 `machine-local`，也儲存到 `config.yaml`。remove：同時移除本機所覆寫專案在 `config.yaml` 中的副本 |
 | `--sync` | add, edit | 儲存後同步這個 project 的 skills、agents 與 extras；不啟用 force |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 預覽，不寫入也不提示確認 |
-| `--force`, `-f` | edit, remove | 即使 source 資料夾無法使用，也移除 merge 模式的 skill 連結；不會複製回任何 skill |
+| `--force`, `-f` | edit, remove | 即使 source 資料夾無法使用，也移除 merge 模式的 skill 連結；不會複製回其中的 skill |
 | `--yes` | remove, share | 略過確認；非預覽情況下以 JSON 輸出移除時必須提供。share 只在 `config.yaml` 中已有該專案的不同設定時才會詢問 |
 | `--json` | all | 結構化輸出；也請一併檢查程序的結束碼 |
 | `--global`, `-g` | all | 明確指定 global 範圍（也是這個指令的預設值） |
@@ -111,7 +111,7 @@ skillshare project remove shop-web --yes --json
 
 移除時會先分離 skills，再移除專案。整個資料夾的連結會被移除；merge 模式的連結在 source 內容仍存在時會變成本機副本；copy 模式的檔案會保留，只移除其 manifest。仍被某個存續且啟用的 target 擁有的路徑會被保留。
 
-在 merge 模式下，如果 source 資料夾無法使用（例如所在的磁碟沒有連接），就沒有內容可以複製回來。這時移除不會做任何更改，並以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製任何 skill 的情況下移除連結和該專案。
+在 merge 模式下，如果 source 資料夾，或用 [`link`](/docs/reference/commands/link) 加入的資料夾無法使用（例如所在的磁碟沒有連接），就無法複製回其中的 skill。這時移除不會做任何更改，並以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製這些 skill 的情況下移除連結和該專案。
 
 移除時也會把該專案的 [extras](/docs/reference/targets/configuration#projects) 從資料夾中取走，效果與 `extras <project>@<extra> --remove-target <path> --prune` 相同：單一檔案 extra 的 target 會恢復成 Skillshare 取代之前的樣子，目錄 extra 會失去 sync 放入的檔案。`config.yaml` 中仍有宣告的 extras 會保留。dry run 會把它們列在 `removed` 中，但不會改動。
 

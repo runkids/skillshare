@@ -98,7 +98,7 @@ skillshare target remove cursor --force   # source 文件夹已彻底不存在
 
 如果第 2 步无法复制某个 skill，链接和该 target 都会保留，命令以错误退出。使用 `--all` 时，没有失败的 target 仍会被移除。
 
-如果 source 文件夹无法使用（例如所在的磁盘没有连接），就无法复制回任何 skill。链接到它的 target 会保留链接和设置，命令以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制任何 skill 的情况下移除链接和该 target。
+如果 source 文件夹，或用 [`link`](/docs/reference/commands/link) 加入的文件夹无法使用（例如所在的磁盘没有连接），就无法复制回其中的 skill。链接到它的 target 会保留链接和设置，命令以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 skill 的情况下移除链接和该 target。
 
 如果还有其他 target 写入同一个 skills 文件夹（例如 `codex` 和 `universal` 都使用 `~/.agents/skills`），会跳过第 2 步：skills 仍为那个 target 保持链接，只有被移除的 target 从配置中删除。
 
@@ -325,7 +325,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--all, -a` | Remove all targets |
 | `--dry-run, -n` | Preview without making changes |
-| `--force, -f` | 即使 source 文件夹无法使用也移除该 target；不会复制回任何 skill |
+| `--force, -f` | 即使 source 文件夹无法使用也移除该 target；不会复制回其中的 skill |
 
 ### target list
 
