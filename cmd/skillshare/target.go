@@ -179,6 +179,14 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
+	// Expand ~
+	if utils.HasTildePrefix(path) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("cannot expand path: %w", err)
+		}
+		path = filepath.Join(home, path[1:])
+	}
 	path, err := storedExtraTargetPath(modeGlobal, path)
 	if err != nil {
 		return fmt.Errorf("resolve target path: %w", err)
