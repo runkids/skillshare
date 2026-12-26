@@ -55,7 +55,8 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   an unresolved host, an unpinned package or image (`pin`) or an unsynced entry is only a warning. In global mode it also checks
   servers under `mcp.projects`; `--json` marks each with its `project` root.
 - `mcp check --live [--timeout 10s]` also starts each local server (your environment plus
-  its `env`) and POSTs to each remote one, skipping servers with a static error. A 401 is a
+  its `env`) and POSTs to each remote one, skipping servers with a static error. A local server that exits before it answers
+  anything is started a second time. A 401 is a
   warning with the resource metadata URL; it never signs in. Use it only for trusted
   servers. `--json` adds `live: {protocolVersion, serverInfo, tools, toolNames, toolTokens}`; the
   info line shows `~N tokens`, an estimate of every tool's name, description and schema, saved
