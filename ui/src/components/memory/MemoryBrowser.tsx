@@ -38,6 +38,7 @@ const OLD = '';
 /** The notes on the left, the latest first, and the picked one on the right, to read or to edit. A search shows its results on the right instead. */
 export default function MemoryBrowser({
   notes,
+  held,
   root,
   busy,
   findings,
@@ -52,6 +53,8 @@ export default function MemoryBrowser({
   onOpen,
 }: {
   notes: MemoryNote[];
+  /** The note being edited, which stays when it leaves the list. */
+  held?: MemoryNote;
   root: string;
   busy: boolean;
   /** What the check found in these notes. */
@@ -82,12 +85,9 @@ export default function MemoryBrowser({
   const list = noteList(notes);
   const editing = params.has('edit');
   const listedNote = notes.find((note) => note.path === picked);
-  // The note being edited stays when an agent moves or deletes it: a draft may be in its editor.
-  const [held, setHeld] = useState<MemoryNote>();
-  if (editing && listedNote && listedNote !== held) setHeld(listedNote);
   const selected =
     listedNote ??
-    (editing && held?.path === picked ? held : undefined) ??
+    held ??
     list.index ??
     list.rows.flatMap((row) => ('note' in row ? [row.note] : []))[0] ??
     list.old[0];

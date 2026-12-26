@@ -52,7 +52,7 @@ export default function MemoryNotes({
   const [deleting, setDeleting] = useState<MemoryNote | null>(null);
   const [moving, setMoving] = useState<MemoryNote | null>(null);
   const [newPath, setNewPath] = useState('');
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [linkIndex, setLinkIndex] = useState(true);
@@ -65,6 +65,13 @@ export default function MemoryNotes({
     queryFn: () => api.listMemoryNotes(),
     staleTime: staleTimes.extras,
   });
+  // The note being edited stays when an agent moves or deletes it, even as the last one: a draft may
+  // be in its editor.
+  const editing = params.has('edit') ? params.get('note') : null;
+  const listed = data?.notes.find((note) => note.path === editing);
+  const [lastListed, setLastListed] = useState<MemoryNote>();
+  if (listed && listed !== lastListed) setLastListed(listed);
+  const held = lastListed?.path === editing ? lastListed : undefined;
   const { data: findings = NO_FINDINGS } = useMemoryChecks(!!data?.notes.length);
   const { data: guidance } = useQuery({
     queryKey: queryKeys.memory.guidance,
@@ -224,7 +231,7 @@ export default function MemoryNotes({
           {t('memory.restoreNote')}
         </Link>
       )}
-      {data.notes.length === 0 ? (
+      {data.notes.length === 0 && !held ? (
         <EmptyState
           icon={BookOpen}
           title={t('memory.empty')}
@@ -241,6 +248,7 @@ export default function MemoryNotes({
       ) : (
         <MemoryBrowser
           notes={data.notes}
+          held={held}
           root={data.root}
           busy={busy}
           findings={findings}

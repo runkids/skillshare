@@ -196,6 +196,30 @@ it('keeps a draft whose note was deleted elsewhere, and saving puts the note bac
   expect(api.writeMemoryNote).toHaveBeenLastCalledWith('build.md', '# Build!', '');
 });
 
+it.each([
+  ['the only note', true],
+  ['the whole folder', false],
+])('keeps a draft when %s was deleted elsewhere', async (_, initialized) => {
+  const user = userEvent.setup();
+  const { client } = renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized,
+    notes: [],
+    instructions: noGuidance,
+  });
+  vi.mocked(api.readMemoryNote).mockRejectedValue(
+    new ApiError(404, 'no such file', { code: 'memory_not_found' }),
+  );
+  await act(() => client.invalidateQueries({ queryKey: queryKeys.memory.all }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Build notes/ })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+});
+
 it('keeps a draft when the list cannot be read again', async () => {
   const user = userEvent.setup();
   const { client } = renderNotes();
