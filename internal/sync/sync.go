@@ -334,7 +334,7 @@ func resolveLinkRoot(root string) (string, error) {
 func CreateSymlink(targetPath, sourcePath, projectRoot string) error {
 	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 	// Ensure target parent exists
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(targetPath)); err != nil {
 		return fmt.Errorf("failed to create target parent: %w", err)
 	}
 
@@ -659,9 +659,8 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 	fi, statErr := os.Stat(targetPath)
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
-			cleanPath := filepath.Clean(targetPath)
-			if utils.IsSymlinkOrJunction(cleanPath) {
-				return false, brokenTargetLinkError(cleanPath)
+			if err := brokenTargetLinkError(targetPath); err != nil {
+				return false, err
 			}
 			if dryRun {
 				return true, nil
@@ -679,17 +678,30 @@ func ensureRealTargetDir(targetPath, sourcePath, modeName string, dryRun bool) (
 	return false, nil
 }
 
-// brokenTargetLinkError formats a clear error when a target folder is a symlink
-// or junction whose destination does not exist.
-func brokenTargetLinkError(cleanPath string) error {
-	shownPath := utils.FoldHomePath(cleanPath)
-	if dest, err := os.Readlink(cleanPath); err == nil {
-		return fmt.Errorf("target is a broken link: %s links to %s, which does not exist", shownPath, utils.FoldHomePath(dest))
+// brokenTargetLinkError explains a target folder that cannot be made because it,
+// or a folder above it, is a link to a place that does not exist. It returns nil
+// when no such link is in the way.
+func brokenTargetLinkError(path string) error {
+	link, dest, broken := utils.BrokenLink(path)
+	if !broken {
+		return nil
 	}
-	if dest, err := utils.ResolveLinkTarget(cleanPath); err == nil {
-		return fmt.Errorf("target is a broken link: %s links to %s, which does not exist", shownPath, utils.FoldHomePath(dest))
+	if dest == "" {
+		return fmt.Errorf("target is a broken link: %s", utils.FoldHomePath(link))
 	}
-	return fmt.Errorf("target is a broken link: %s", shownPath)
+	return fmt.Errorf("target is a broken link: %s leads to %s, which does not exist", utils.FoldHomePath(link), utils.FoldHomePath(dest))
+}
+
+// makeTargetDir creates a folder of a target. Where a broken link is in the way
+// the system only says "file exists", so the error names the link instead.
+func makeTargetDir(path string) error {
+	err := os.MkdirAll(path, 0755)
+	if err != nil {
+		if broken := brokenTargetLinkError(path); broken != nil {
+			return broken
+		}
+	}
+	return err
 }
 
 // SyncTargetMerge performs merge mode sync - creates symlinks for each skill individually

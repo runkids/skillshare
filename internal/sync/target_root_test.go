@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
 )
 
@@ -114,7 +115,10 @@ func TestSyncTarget_BrokenTargetLinkReportsDestination(t *testing.T) {
 	}{
 		{"merge", func() error { _, err := SyncTargetMerge("claude", target, source, false, false, ""); return err }},
 		{"merge dry-run", func() error { _, err := SyncTargetMerge("claude", target, source, true, false, ""); return err }},
-		{"merge trailing slash", func() error { _, err := SyncTargetMerge("claude", targetWithSlash, source, false, false, ""); return err }},
+		{"merge trailing slash", func() error {
+			_, err := SyncTargetMerge("claude", targetWithSlash, source, false, false, "")
+			return err
+		}},
 		{"copy", func() error { _, err := SyncTargetCopy("claude", target, source, false, false); return err }},
 		{"copy dry-run", func() error { _, err := SyncTargetCopy("claude", target, source, true, false); return err }},
 	}
@@ -136,3 +140,55 @@ func TestSyncTarget_BrokenTargetLinkReportsDestination(t *testing.T) {
 	}
 }
 
+// Agents and extras folders are linked into dotfiles too, by themselves or
+// through a folder above them.
+func TestSyncResources_BrokenTargetLinkReportsDestination(t *testing.T) {
+	tmp := t.TempDir()
+	source, gone, link := filepath.Join(tmp, "source"), filepath.Join(tmp, "gone"), filepath.Join(tmp, "link")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(source, "a.md")
+	if err := os.WriteFile(file, []byte("# A\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(gone, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: file}}
+	spec := &ExtensionSpec{Name: "x"}
+	below := filepath.Join(link, "sub")
+
+	for name, run := range map[string]func(dryRun bool) error{
+		"agents merge": func(dry bool) error { _, err := SyncAgents(agents, source, link, "merge", dry, false); return err },
+		"agents copy":  func(dry bool) error { _, err := SyncAgents(agents, source, link, "copy", dry, false); return err },
+		"agents extension": func(dry bool) error {
+			_, err := SyncAgentsTransform(agents, source, link, "copy", spec, dry, false)
+			return err
+		},
+		"extras merge": func(dry bool) error {
+			_, err := syncExtraDir(source, link, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: dry})
+			return err
+		},
+		"extras copy, folder above": func(dry bool) error {
+			_, err := syncExtraDir(source, below, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: dry})
+			return err
+		},
+		"extras extension": func(dry bool) error {
+			_, err := syncExtraDir(source, link, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{DryRun: dry})
+			return err
+		},
+		"skills symlink mode, folder above": func(dry bool) error {
+			if dry {
+				return brokenTargetLinkError(below)
+			}
+			return CreateSymlink(filepath.Join(below, "skills"), source, "")
+		},
+	} {
+		for _, dry := range []bool{true, false} {
+			if err := run(dry); err == nil || !strings.Contains(err.Error(), link+" leads to "+gone+", which does not exist") {
+				t.Errorf("%s (dry run %v): got %v", name, dry, err)
+			}
+		}
+	}
+}

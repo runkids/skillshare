@@ -77,19 +77,14 @@ func skillsCell(res targetStatusResult, path, mode string, expected int) statusC
 	case "not exist":
 		c.mark, c.text = ui.MarkWarn, "not synced yet"
 	case "conflict":
-		clean := filepath.Clean(path)
-		link, err := os.Readlink(clean)
-		if err != nil {
-			link, _ = utils.ResolveLinkTarget(clean)
-		}
-		if _, statErr := os.Stat(clean); os.IsNotExist(statErr) {
-			if link != "" {
-				c.mark, c.text = ui.MarkFail, "broken link to "+utils.FoldHomePath(link)
-			} else {
-				c.mark, c.text = ui.MarkFail, "broken link"
-			}
+		c.mark = ui.MarkFail
+		if _, dest, broken := utils.BrokenLink(path); !broken {
+			link, _ := os.Readlink(path)
+			c.text = "links to " + utils.FoldHomePath(link)
+		} else if dest == "" {
+			c.text = "broken link"
 		} else {
-			c.mark, c.text = ui.MarkFail, "links to "+utils.FoldHomePath(link)
+			c.text = "broken link to " + utils.FoldHomePath(dest)
 		}
 	case "broken":
 		c.mark, c.text = ui.MarkFail, "broken link"

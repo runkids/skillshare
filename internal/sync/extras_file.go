@@ -261,7 +261,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		result.Synced = 1
 		return result, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if copyMode {
@@ -468,7 +468,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	if info, statErr := os.Stat(f.Target); statErr == nil {
 		perm = info.Mode().Perm()
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if err := os.WriteFile(f.Target, []byte(updated), perm); err != nil {

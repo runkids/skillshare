@@ -155,6 +155,11 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	if err != nil {
 		return nil, err
 	}
+	if !left {
+		if err := brokenTargetLinkError(targetPath); err != nil {
+			return nil, err
+		}
+	}
 
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
@@ -439,7 +444,7 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		return result, nil
 	}
 
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(targetPath)); err != nil {
 		return nil, fmt.Errorf("failed to create parent directory: %w", err)
 	}
 	relative := shouldUseRelative(projectRoot, absSrc, targetPath)
@@ -467,6 +472,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	left, err := leaveSymlinkMode(targetPath, sourcePath, mode, dryRun)
 	if err != nil {
 		return nil, err
+	}
+	if !left {
+		if err := brokenTargetLinkError(targetPath); err != nil {
+			return nil, err
+		}
 	}
 
 	var copies *copyTracker
