@@ -354,7 +354,7 @@ skillshare sync  # Will prune orphaned symlinks
 
 被跟随的 source link 不可用时，`sync` 不会清理任何内容，所以原本会被清理的损坏链接会显示为 `broken symlink kept while a source link is unavailable`，报告为警告而不是错误。链接恢复后，`sync` 就会移除它。
 
-如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。对于 Agent 或 extras 文件，同样的提示会改为列出 `sync agents --force` 或 `sync extras --force`。
+如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。
 
 如果该行显示的是 `broken link skillshare did not create, kept`，说明这个链接指向 source 之外，且 manifest 没有记录，是其他工具或你自己建立的。`sync` 会保留它，`doctor --json` 中的 `broken_symlinks` 检查为 `warning` 而不是 `error`。如果这个链接已经没用，请自行删除。如果损坏的链接所用的名称在 manifest 中有记录，而 source 中已没有 skill 使用这个名称，`sync` 会清理它，所以会报告为 broken symlink。
 
