@@ -635,6 +635,38 @@ func TestPullWithProgress_FailedCheckoutKeepsLocalEdits(t *testing.T) {
 
 // Whoever resolves the merge by hand has .metadata.json to resolve as well, so
 // the message names it; the files to choose a side for leave it out (#1644).
+// Git names files from the top of the repo, so the message has to name that
+// folder too when the source is a folder inside a larger repo.
+func TestCheckConflicts_NamesTheRepoFolder(t *testing.T) {
+	repo := initTestRepo(t)
+	source := filepath.Join(repo, "skills")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	save := func(text string) {
+		if err := os.WriteFile(filepath.Join(source, "ref.md"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, repo, "add", "-A")
+		runGit(t, repo, "commit", "-m", text)
+	}
+	save("base")
+	runGit(t, repo, "branch", "other")
+	save("ours")
+	ours := strings.TrimSpace(runGit(t, repo, "rev-parse", "HEAD"))
+	runGit(t, repo, "checkout", "other")
+	save("theirs")
+	merge := exec.Command("git", "merge", ours)
+	merge.Dir = repo
+	_ = merge.Run() // expected to conflict
+
+	err := CheckConflicts(source)
+	want := "/" + filepath.Base(repo) + " with git add"
+	if err == nil || !strings.Contains(err.Error(), "conflicts in skills/ref.md;") || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want skills/ref.md and a folder ending in %q", err, want)
+	}
+}
+
 func TestPullWithProgress_ConflictNamesMetadata(t *testing.T) {
 	remote := createBareRemoteWithBranch(t, "main", map[string]string{"README.md": "# v1\n", ".metadata.json": "{}\n"})
 	repo := cloneRepo(t, remote)

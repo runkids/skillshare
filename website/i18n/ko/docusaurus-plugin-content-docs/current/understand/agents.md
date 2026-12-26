@@ -246,6 +246,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 같은 플래그로 로컬 폴더에서도 고를 수 있음
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```

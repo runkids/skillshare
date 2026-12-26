@@ -329,8 +329,8 @@ skillshare sync
 | `--branch <ref>` | `-b` | 설치할 git branch, tag 또는 commit SHA (기본값: remote 기본 브랜치) |
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
 | `--kind <skill\|agent>` | | 설치를 하나의 리소스 종류로 제한 |
-| `--agent <names>` | `-a` | repo에서 특정 agent만 선택 (쉼표로 구분) |
-| `--skill` | `-s` | multi-skill repo에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
+| `--agent <names>` | `-a` | repo 또는 로컬 폴더에서 특정 agent만 선택 (쉼표로 구분) |
+| `--skill` | `-s` | multi-skill repo 또는 로컬 폴더에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
 | `--all` | | 선택 프롬프트 없이 발견된 모든 skill 설치 |
 | `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합). 터미널에서는 audit findings 확인을 계속 묻습니다 |
@@ -351,7 +351,7 @@ skillshare install anthropics/skills --json
 
 JSON 출력만으로는 기존 skill과 agent를 덮어쓰지 않습니다. 덮어쓰려면 `--force`를 명시하세요. 중복 검사로 건너뛴 이름은 `skipped` 배열에 표시되며, 다른 충돌은 `error` 또는 `failed`로 보고됩니다. `skills` 배열에는 설치된 이름만 포함됩니다. 프로젝트가 없는 폴더에서 실행한 `install -p --dry-run`처럼 프로젝트를 찾거나 만들 수 없으면 `{"error": "..."}`만 출력합니다.
 
-명시적으로 지정한 비추적 skill 소스에 `--dry-run --json`을 추가하면 설치하지 않고 `{name, path}` 객체의 `planned` 배열을 받을 수 있습니다. 이름은 CLI의 설치 이름이며, Git 경로는 선택한 하위 디렉터리를 포함한 저장소 루트 기준 상대 경로입니다. 로컬 skill은 `.`을 사용합니다. 검색, `.skillignore`, 선택 규칙이 적용되며 JSON 모드에서 필터가 없으면 모두 선택됩니다. `skills`는 계속 설치된 이름만 보고하므로 dry-run에서는 비어 있습니다. 검색 후 선택한 skill이 없으면 `planned: []`를 반환합니다. 추적 및 설정 파일 기반 설치는 이 필드를 제공하지 않습니다. 기존 설치 대상과 다른 경로의 중복 설치는 이 읽기 전용 미리보기를 막지 않습니다.
+명시적으로 지정한 비추적 skill 소스에 `--dry-run --json`을 추가하면 설치하지 않고 `{name, path}` 객체의 `planned` 배열을 받을 수 있습니다. 이름은 CLI의 설치 이름이며, Git 경로는 선택한 하위 디렉터리를 포함한 저장소 루트 기준 상대 경로입니다. 로컬 skill은 `.`을 사용하고, `--skill`로 고른 경우 폴더 안의 경로를 사용합니다. 설치될 agent도 `"kind": "agent"`와 함께 포함됩니다. 검색, `.skillignore`, 선택 규칙이 적용되며 JSON 모드에서 필터가 없으면 모두 선택됩니다. `skills`는 계속 설치된 이름만 보고하므로 dry-run에서는 비어 있습니다. 검색 후 선택한 skill이 없으면 `planned: []`를 반환합니다. 추적 및 설정 파일 기반 설치는 이 필드를 제공하지 않습니다. 기존 설치 대상과 다른 경로의 중복 설치는 이 읽기 전용 미리보기를 막지 않습니다.
 
 ```json
 {
@@ -777,7 +777,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 skill이 제외되면, 무엇이 건너뛰어졌는지 메시지로 표시됩니다: `Excluded 2 skills: cli-sentry, delayed-command`.
 
 :::note Multi-skill discovery 필요
-`--exclude`는 여러 skill을 포함하는 **git repo**에서 설치할 때만 동작합니다. `--all`, `--yes`, `--skill`, 그리고 인터랙티브 선택 모드와 함께 동작합니다. 직접 설치(로컬 경로 또는 단일 skill git URL)에는 `--exclude`가 적용되지 않으며, 지정하면 경고가 표시됩니다.
+`--exclude`는 여러 skill을 포함하는 **git repo** 또는 `--skill`을 쓴 로컬 폴더에서 설치할 때만 동작합니다. `--all`, `--yes`, `--skill`, 그리고 인터랙티브 선택 모드와 함께 동작합니다. 직접 설치(폴더 전체를 설치하는 로컬 경로 또는 단일 skill git URL)에는 `--exclude`가 적용되지 않으며, 지정하면 경고가 표시됩니다.
 :::
 
 ### .skillignore {#skillignore}
@@ -852,7 +852,7 @@ skillshare install runkids/my-skills --exclude seo
 | **위치** | repo 루트의 `.skillignore` | CLI 플래그 |
 | **적용 시점** | discovery 중 (선택 이전) | discovery 이후 (프롬프트 이전) |
 | **범위** | 이 repo에서 설치하는 모든 사용자 | 이번 설치만 |
-| **요구 사항** | 여러 skill을 가진 git repo | 여러 skill을 가진 git repo |
+| **요구 사항** | 여러 skill을 가진 git repo, 또는 `-s`를 쓴 로컬 폴더 | 여러 skill을 가진 git repo, 또는 `-s`를 쓴 로컬 폴더 |
 
 ## Agent 지원
 
@@ -882,7 +882,7 @@ skillshare install github.com/user/repo --kind agent -p
 
 agent 파일 하나를 가리키는 경로는 그 agent만 설치하고 `-a`와 같은 source를 기록하므로, 이후 업데이트는 파일이 있는 디렉터리를 읽습니다. `--track`과 함께 쓸 수 없습니다.
 
-`--track` 없이 지정한 로컬 폴더는 skill 하나로 설치됩니다. 따라서 `--kind agent`와 `-a`는 거부되며 아무것도 설치되지 않습니다. 로컬 git 저장소의 agent를 설치하려면 agent를 commit한 뒤 저장소의 루트 폴더를 `--track --kind agent`와 함께 지정하세요.
+로컬 폴더도 무엇을 가져올지 지정하면 같은 방식으로 검색합니다. `-s <names>`, `-a <names>`, `--kind agent` 중 하나를 쓰면 지정한 것만 설치됩니다. 아무것도 쓰지 않으면 `--all`을 붙여도 폴더 전체가 skill 하나로 설치됩니다. 로컬 git 저장소의 agent를 추적하려면 agent를 commit한 뒤 저장소의 루트 폴더를 `--track --kind agent`와 함께 지정하세요. agent가 없는 저장소는 거부됩니다.
 
 ### 혼합 Repo에서 Skill과 Agent 범위 지정
 
@@ -895,6 +895,7 @@ repo에 skill과 agent가 모두 있을 때, 필터는 정확히 무엇이 설�
 | `-s <names>` | 지정한 skill만 — **agent는 제외** |
 | `-s <names> -a <names>` | 지정한 skill과 지정한 agent |
 | `-a <names>` | 지정한 agent만 |
+| `--kind agent` | agent만 — **skill은 제외** |
 
 ```bash
 # 혼합 repo에서 skill 하나만 설치 — agent는 딸려오지 않음

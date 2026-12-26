@@ -13,7 +13,7 @@ skillshare backup agents         # Agent targets
 skillshare backup --all          # Skills + agents
 skillshare backup --list [-p]    # List existing backups (-p: the project's)
 skillshare backup --cleanup [-p] # Remove old snapshots and abandoned incomplete directories
-skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (timestamp from --list)
+skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (timestamp from --list; `backup agents` in a project implies -p)
 ```
 
 **Location:** `~/.local/share/skillshare/backups/<timestamp>/` (XDG data dir, not config). Project agent backups: `.skillshare/backups/`.

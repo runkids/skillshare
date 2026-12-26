@@ -189,7 +189,8 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | GET | `/api/audit/rules` | 获取自定义 audit rules YAML |
 | PUT | `/api/audit/rules` | 保存自定义 audit rules（会校验正则表达式） |
 | POST | `/api/audit/rules` | 创建初始的 audit-rules.yaml |
-| GET | `/api/audit/rules/compiled` | 合并内置规则和自定义规则后的每一条规则，以及当前激活的 profile |
+| GET | `/api/audit/rules/compiled` | 合并内置规则和自定义规则后的每一条规则、当前激活的 profile，以及内置规则是否运行 |
+| POST | `/api/audit/rules/builtin` | 关闭或重新开启所有内置规则（`{"enabled": false}`） |
 | POST | `/api/audit/rules/toggle` | 启用、禁用或重新评级某条规则或整个 pattern |
 | POST | `/api/audit/rules/reset` | 删除自定义规则并恢复内置默认值 |
 | PATCH | `/api/audit/policy` | 设置 `blockThreshold`、`profile`，或两者一起 |

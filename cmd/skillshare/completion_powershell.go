@@ -159,6 +159,7 @@ $_skillshareCompleter = {
             @{ Name = 'severity'; Desc = 'Override rule severity' }
             @{ Name = 'reset'; Desc = 'Reset rule overrides' }
             @{ Name = 'init'; Desc = 'Create rules file' }
+            @{ Name = 'builtin'; Desc = 'Turn built-in rules on or off' }
         )
         'ui' = @(
             @{ Name = 'start'; Desc = 'Start a background UI server' }

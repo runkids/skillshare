@@ -225,6 +225,8 @@ source:     _team/frontend-skill
 
 이렇게 하면 상대 경로가 GitHub 축약형(`owner/repo`)으로 잘못 해석되는 것을 방지합니다.
 
+이름에 점이 있는 폴더의 skill은 `./team.one/skill`로 기록됩니다. `team.one/skill`은 호스트로 해석되기 때문입니다.
+
 ### Source를 tag 또는 commit에 고정
 
 항목을 특정 버전에 고정하려면 경로에 ref가 들어 있는 웹 URL을 사용하세요. `tree/` 또는 `blob/`(GitHub), `-/tree/` 또는 `-/blob/`(GitLab), `src/`(Bitbucket) 뒤의 브랜치, tag 또는 commit SHA가 `install --branch`와 동일하게 설치 ref로 사용됩니다:

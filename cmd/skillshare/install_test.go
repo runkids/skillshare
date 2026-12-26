@@ -370,6 +370,17 @@ func TestParseInstallArgs_FrozenRefusals(t *testing.T) {
 	}
 }
 
+func TestParseInstallArgs_AgentWithKindSkillRefused(t *testing.T) {
+	for _, args := range [][]string{
+		{"owner/repo", "--kind", "skill", "-a", "tutor"},
+		{"owner/repo", "-a", "tutor", "--kind", "skill"},
+	} {
+		if _, _, err := parseInstallArgs(args); err == nil || !strings.Contains(err.Error(), "--kind skill") {
+			t.Errorf("parseInstallArgs(%v) error = %v, want a refusal", args, err)
+		}
+	}
+}
+
 func TestParseInstallArgs_IntoTrailingSlash(t *testing.T) {
 	valid := []struct {
 		name string

@@ -120,7 +120,7 @@ skillshare push    # Push your changes
 3. Push 合併結果
 4. 和 `pull` 一樣，依照 git root 範圍涵蓋的內容 sync targets
 
-如果合併時發生衝突，就不會 push 任何東西，也不會 sync targets。你的變更仍以 commit 的形式保留在本機；解決衝突後，再執行一次 `skillshare push --pull`。如果 push 成功但 sync targets 失敗，remote 已經更新了，請執行畫面上印出的 `skillshare sync ... --global` 指令重試（依 `git_root` 對應的資源，每項一行）。
+如果合併時發生衝突，合併會復原，不會 push 任何東西，也不會 sync targets。你的變更仍以 commit 的形式保留在本機；請依 [`pull`](/docs/reference/commands/pull) 的說明手動合併 remote，然後再執行一次 `skillshare push --pull`。只要手動開始的合併還有未解決的衝突，`push` 和 `commit`（包括 dry run）都會停止並列出相關檔案。如果 push 成功但 sync targets 失敗，remote 已經更新了，請執行畫面上印出的 `skillshare sync ... --global` 指令重試（依 `git_root` 對應的資源，每項一行）。
 
 在 `git_root: root` 下，如果合併帶進了 remote 追蹤的 `config.yaml`，`push --pull` 會保留這台機器的副本，並在同一次 push 中把 `config.yaml` 從 remote 移除。
 

@@ -140,7 +140,12 @@ skillshare audit rules enable <id>              # Re-enable rule
 skillshare audit rules severity <id> <level>    # Override severity
 skillshare audit rules reset                    # Restore built-in defaults
 skillshare audit rules init                     # Create starter audit-rules.yaml
+skillshare audit rules builtin                  # Show whether built-in rules run
+skillshare audit rules builtin off --yes        # Turn off all built-in rules
+skillshare audit rules builtin on               # Turn them back on with their overrides
 ```
+
+`builtin off` writes `builtin: false` to the mode's `audit-rules.yaml` and asks first unless `--yes`; with `--format json` it requires `--yes`. Every built-in regex rule stops, including rules later releases add, while custom rules and built-in IDs replaced with their own `regex` keep running. The `bundled-*` checks and `whitespace-padding` are checks in code, not regex rules, so they keep running unless disabled by ID. Overrides stay saved for `builtin on`. The innermost file that sets `builtin` decides; `-p` always records the choice in the project file. While off, `audit` says so (JSON `summary.builtinRulesOff`). Analyzer findings without a rule (structural, dataflow, tier, cross-skill, header, integrity, metadata) keep coming; limit them with `audit.enabled_analyzers`. Turning built-in rules off removes protection the user may rely on, so run it only on the user's explicit request.
 
 Unknown ids and patterns are refused. Checks without a rule of their own (`tier-*`, `cross-skill-*`, `dataflow-taint`) have a fixed severity; most can still be disabled. Disable `content-integrity` for the `content-*` findings.
 

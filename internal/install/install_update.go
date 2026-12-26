@@ -164,11 +164,11 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	tempDest := filepath.Join(tempDir, "skill")
 
 	entry := opts.MergeBase
-	if entry == nil && source.IsGit() {
+	if entry == nil && (source.IsGit() || source.Type == SourceTypeLocalPath) {
 		entry = recordedEntry(destPath, opts.SourceDir)
 	}
 	recordedSubdir := ""
-	if entry != nil && repoURLsMatch(entry.RepoURL, source.CloneURL) {
+	if entry != nil && source.IsGit() && repoURLsMatch(entry.RepoURL, source.CloneURL) {
 		recordedSubdir = entry.Subdir
 	}
 
@@ -203,6 +203,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	updatedMeta := readTempUpdateMeta(tempDir)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
+		if !source.IsGit() && updatedMeta.Layout == LayoutDirectory && entry.leavesOutNestedSkills() {
+			updatedMeta.Layout = LayoutOwnFiles
+		}
 	}
 	trimmed, err := keepInstalledShape(entry, source, tempDest)
 	if err != nil {

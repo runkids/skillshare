@@ -190,7 +190,8 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | GET | `/api/audit/rules` | Get custom audit rules YAML |
 | PUT | `/api/audit/rules` | Save custom audit rules (validates regex) |
 | POST | `/api/audit/rules` | Create starter audit-rules.yaml |
-| GET | `/api/audit/rules/compiled` | Every rule after merging built-ins with custom rules, plus the active profile |
+| GET | `/api/audit/rules/compiled` | Every rule after merging built-ins with custom rules, plus the active profile and whether built-in rules run |
+| POST | `/api/audit/rules/builtin` | Turn all built-in rules off or back on (`{"enabled": false}`) |
 | POST | `/api/audit/rules/toggle` | Enable, disable, or re-rate a rule or a whole pattern |
 | POST | `/api/audit/rules/reset` | Delete custom rules and restore the built-in defaults |
 | PATCH | `/api/audit/policy` | Set `blockThreshold`, `profile`, or both |
