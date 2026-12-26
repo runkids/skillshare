@@ -157,6 +157,7 @@ func TestSyncResources_BrokenTargetLinkReportsDestination(t *testing.T) {
 	}
 	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: file}}
 	spec := &ExtensionSpec{Name: "x"}
+	empty := t.TempDir()
 	below := filepath.Join(link, "sub")
 	syncFile := func(mode string, dry bool) error {
 		_, err := SyncExtraFile(NewExtraFile(source, "a.md", link, "", mode), dry, "")
@@ -198,11 +199,19 @@ func TestSyncResources_BrokenTargetLinkReportsDestination(t *testing.T) {
 		"extras file, link":    func(dry bool) error { return syncFile("merge", dry) },
 		"extras file, import":  func(dry bool) error { return syncFile("import", dry) },
 		"extras file, prepend": func(dry bool) error { return syncFile("prepend", dry) },
+		// Nothing to place, but pruning must not take the user's link either.
+		"extras merge, empty source": func(dry bool) error {
+			_, err := syncExtraDir(empty, link, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: dry, Force: true})
+			return err
+		},
 	} {
 		for _, dry := range []bool{true, false} {
 			if err := run(dry); err == nil || !strings.Contains(err.Error(), link+" leads to "+gone+", which does not exist") {
 				t.Errorf("%s (dry run %v): got %v", name, dry, err)
 			}
 		}
+	}
+	if dest, err := os.Readlink(link); err != nil || dest != gone {
+		t.Fatalf("the user's link changed: %q, %v", dest, err)
 	}
 }
