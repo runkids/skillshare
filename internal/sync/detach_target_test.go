@@ -303,3 +303,28 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 		t.Errorf("alpha should be a copy behind the link: %v", err)
 	}
 }
+
+func TestCopySkillDir_RefusesSelfCopy(t *testing.T) {
+	root := t.TempDir()
+	srcDir := filepath.Join(root, "source", "alpha")
+	srcFile := filepath.Join(srcDir, "SKILL.md")
+	const want = "keep source intact"
+	writeDetachFile(t, srcFile, want)
+
+	if err := copySkillDir(srcDir, srcDir); err == nil {
+		t.Fatal("copySkillDir(src, src) returned nil, want error")
+	}
+	assertDetachContent(t, srcFile, want)
+
+	linkDir := filepath.Join(root, "target", "alpha")
+	if err := os.MkdirAll(filepath.Dir(linkDir), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(srcDir, linkDir); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := copySkillDir(srcDir, linkDir); err == nil {
+		t.Fatal("copySkillDir via symlink to same dir returned nil, want error")
+	}
+	assertDetachContent(t, srcFile, want)
+}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -13,6 +14,7 @@ type rule struct {
 	negated  bool     // starts with "!"
 	anchored bool     // contains "/" (other than trailing) or starts with "/"
 	dirOnly  bool     // ends with "/"
+	literal  bool     // has no wildcard, so it only matches itself
 }
 
 // normalizePath converts backslashes to forward slashes and strips leading "/".
@@ -22,10 +24,11 @@ func normalizePath(p string) string {
 
 // Matcher holds compiled .skillignore rules.
 type Matcher struct {
-	rules       []rule
-	patterns    []string // original non-blank, non-comment pattern strings
-	hasNegation bool
-	HasLocal    bool // true when .skillignore.local was found and merged
+	rules        []rule
+	patterns     []string // original non-blank, non-comment pattern strings
+	hasNegation  bool
+	lastNegation int  // index of last negation rule, or -1 when none exists
+	HasLocal     bool // true when .skillignore.local was found and merged
 }
 
 // parseRule parses a single .skillignore line into a rule.
@@ -86,13 +89,14 @@ func parseRule(line string) (rule, bool) {
 	if line == "" {
 		return rule{}, false
 	}
+	r.literal = !strings.ContainsAny(line, `*?[\`)
 
 	return r, true
 }
 
 // Compile parses pattern lines into a Matcher.
 func Compile(lines []string) *Matcher {
-	m := &Matcher{}
+	m := &Matcher{lastNegation: -1}
 	for _, line := range lines {
 		trimmed := strings.TrimRight(line, " \t\r")
 		r, ok := parseRule(line)
@@ -101,6 +105,7 @@ func Compile(lines []string) *Matcher {
 		}
 		if r.negated {
 			m.hasNegation = true
+			m.lastNegation = len(m.rules)
 		}
 		m.rules = append(m.rules, r)
 		m.patterns = append(m.patterns, trimmed)
@@ -181,8 +186,15 @@ func (m *Matcher) Patterns() []string {
 // It checks parent directories too: if "vendor" is ignored, "vendor/foo/bar"
 // is also ignored (unless a later negation rule un-ignores it).
 func (m *Matcher) Match(skillPath string, isDir bool) bool {
+	ignored, _ := m.matchWithRule(skillPath, isDir)
+	return ignored
+}
+
+// matchWithRule reports whether skillPath is ignored and, when ignored, the
+// index of the rule that caused it to be ignored (-1 otherwise).
+func (m *Matcher) matchWithRule(skillPath string, isDir bool) (bool, int) {
 	if m == nil || len(m.rules) == 0 {
-		return false
+		return false, -1
 	}
 
 	skillPath = normalizePath(skillPath)
@@ -191,61 +203,66 @@ func (m *Matcher) Match(skillPath string, isDir bool) bool {
 	// For "a/b/c": check "a" (dir), "a/b" (dir), "a/b/c" (isDir).
 	parts := strings.Split(skillPath, "/")
 
-	// Evaluate: last matching rule wins. Check from outermost prefix inward.
+	// Evaluate from outermost prefix inward: last matching rule wins, and an
+	// earlier rule cannot override a later rule that already hid a parent dir.
 	ignored := false
-	var buf strings.Builder
-	buf.Grow(len(skillPath))
-	for i, seg := range parts {
-		if i > 0 {
-			buf.WriteByte('/')
-		}
-		buf.WriteString(seg)
-		prefix := buf.String()
-
+	ignoredBy := -1
+	for i := range parts {
+		prefix := parts[:i+1]
 		cIsDir := i < len(parts)-1 || isDir
-		for _, r := range m.rules {
+		for idx, r := range m.rules {
+			if ignored && idx < ignoredBy {
+				continue
+			}
 			if r.dirOnly && !cIsDir {
 				continue
 			}
 			if matchRule(r, prefix) {
-				ignored = !r.negated
+				if r.negated {
+					ignored = false
+					ignoredBy = -1
+				} else {
+					ignored = true
+					ignoredBy = idx
+				}
 			}
 		}
 
-		// Early exit: if ignored and no negation rules can un-ignore descendants
-		if ignored && !m.hasNegation {
-			return true
+		// Early exit: if ignored and no later negation rule can un-ignore descendants.
+		if ignored && ignoredBy >= m.lastNegation {
+			return true, ignoredBy
 		}
 	}
 
-	return ignored
+	return ignored, ignoredBy
 }
 
 // CanSkipDir returns true if it's safe to skip this entire directory
 // during a filesystem walk (e.g., with filepath.SkipDir).
 // When negation patterns exist, it returns false if any negation pattern
-// could potentially match a descendant inside this directory.
+// after the rule that hid this directory could potentially match a descendant.
 func (m *Matcher) CanSkipDir(dirPath string) bool {
 	if m == nil || len(m.rules) == 0 {
 		return false
 	}
 
-	if !m.Match(dirPath, true) {
+	ignored, ignoredBy := m.matchWithRule(dirPath, true)
+	if !ignored {
 		return false
 	}
 
-	// If no negation rules, safe to skip.
-	if !m.hasNegation {
+	// If no negation rules follow the rule hiding dirPath, safe to skip.
+	if !m.hasNegation || ignoredBy >= m.lastNegation {
 		return true
 	}
 
-	// Check if any negation rule could match inside this directory.
-	// Path is already normalized by the Match call above, but normalize
-	// for callers that bypass Match in the future.
+	// Check if any later negation rule could match inside this directory.
+	// Path is already normalized by the matchWithRule call above, but normalize
+	// for callers that bypass it in the future.
 	dirPath = normalizePath(dirPath)
 
 	dirSegments := strings.Split(dirPath, "/")
-	for _, r := range m.rules {
+	for _, r := range m.rules[ignoredBy+1:] {
 		if !r.negated {
 			continue
 		}
@@ -282,9 +299,14 @@ func negationReachesUnder(pattern, dir []string) bool {
 	return true
 }
 
-// matchRule checks if a single rule matches a given path.
-func matchRule(r rule, p string) bool {
-	pathSegs := strings.Split(p, "/")
+// matchRule checks if a single rule matches a given path, split into segments.
+func matchRule(r rule, pathSegs []string) bool {
+	if r.literal {
+		if r.anchored {
+			return slices.Equal(r.segments, pathSegs)
+		}
+		return r.segments[0] == pathSegs[len(pathSegs)-1]
+	}
 
 	if r.anchored {
 		// Anchored: match from root

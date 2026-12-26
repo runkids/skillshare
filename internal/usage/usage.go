@@ -267,6 +267,16 @@ func NewReader(cacheOnly bool, targets map[string]config.TargetConfig) *Reader {
 	return r
 }
 
+// scan reads one source's loads. The cache file is replaced whole, so a cache-only
+// read needs no turn and never waits for a scan in progress, which can take a minute.
+func (r *Reader) scan(src Source) Report {
+	if !r.cacheOnly {
+		scanMu.Lock()
+		defer scanMu.Unlock()
+	}
+	return Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
+}
+
 // Target is the usage of one target's skills.
 type Target struct {
 	name    string
@@ -300,9 +310,7 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 	for _, src := range srcs {
 		ix, done := r.indexes[src]
 		if !done {
-			scanMu.Lock()
-			report := Scan(src, time.Now().AddDate(0, 0, -Days), filepath.Join(config.CacheDir(), "usage"), r.cacheOnly)
-			scanMu.Unlock()
+			report := r.scan(src)
 			if report.Sessions > 0 {
 				ix = newIndex(src.Agent, report.Events)
 			}

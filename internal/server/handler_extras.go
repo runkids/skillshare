@@ -371,6 +371,9 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	if mode == "symlink" {
 		return extraDirLinkItems(sourceDir, targetDir)
 	}
+	if syncpkg.LeftSymlinkMode(mode, targetDir, sourceDir) {
+		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.FolderLinkReason}}
+	}
 	var items []extrasDiffItem
 	seen := make(map[string]bool)
 

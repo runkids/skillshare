@@ -309,10 +309,9 @@ func buildSkillEntries(discovered []sync.DiscoveredSkill) []skillEntry {
 			}
 			sourceDir := strings.TrimSuffix(d.SourcePath, d.RelPath)
 			repoPath := filepath.Join(sourceDir, skills[i].RepoName)
-			if branch, err := git.GetCurrentBranch(repoPath); err == nil {
-				repoBranchCache[skills[i].RepoName] = branch
-				skills[i].Branch = branch
-			}
+			branch, _ := git.GetCurrentBranch(repoPath) // "" is cached too: a repo Git cannot read fails for every skill
+			repoBranchCache[skills[i].RepoName] = branch
+			skills[i].Branch = branch
 		}
 	}
 
@@ -333,6 +332,7 @@ func discoverAndBuildAgentEntries(agentsSource string) []skillEntry {
 
 	store := install.LoadMetadataOrNew(agentsSource)
 
+	repoURLs := make(map[string]string) // origin of each tracked repo, read once
 	entries := make([]skillEntry, len(discovered))
 	for i, d := range discovered {
 		entries[i] = skillEntry{
@@ -357,8 +357,12 @@ func discoverAndBuildAgentEntries(agentsSource string) []skillEntry {
 				entries[i].InstalledAt = entry.InstalledAt.Format("2006-01-02")
 			}
 		} else if d.RepoRelPath != "" {
-			repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
-			if repoURL, err := git.GetRemoteURL(repoPath); err == nil {
+			repoURL, seen := repoURLs[d.RepoRelPath]
+			if !seen {
+				repoURL, _ = git.GetRemoteURL(filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath)))
+				repoURLs[d.RepoRelPath] = repoURL
+			}
+			if repoURL != "" {
 				entries[i].Source = repoURL
 				entries[i].Type = "git"
 			}
@@ -769,9 +773,10 @@ func printSkillList(l skillList) {
 	}
 	tracked, remote := 0, 0
 	for _, e := range l.entries {
-		if e.RepoName != "" {
+		switch skillTypeCategory(e) {
+		case "tracked":
 			tracked++
-		} else if e.Source != "" {
+		case "remote":
 			remote++
 		}
 	}
