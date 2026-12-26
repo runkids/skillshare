@@ -99,7 +99,12 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		return
 	}
 
+	drift := linked != agentCount && agentCount > 0
 	if warnings := empty.Warnings(); len(warnings) > 0 {
+		if drift {
+			warnings = append([]string{fmt.Sprintf("drift (%d/%d agents linked)", linked, agentCount)}, warnings...)
+			result.suggest("skillshare sync agents", "sync the missing agents")
+		}
 		row(ui.MarkWarn, "agents", strings.Join(warnings, "; "))
 		result.addWarning()
 		result.addCheck("agent_target_"+name, checkWarning,
@@ -107,7 +112,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		return
 	}
 
-	if linked != agentCount && agentCount > 0 {
+	if drift {
 		row(ui.MarkWarn, "agents", "drift"+ui.DimText(" · "+mode+" · "+countLabel))
 		result.suggest("skillshare sync agents", "sync the missing agents")
 		result.addWarning()

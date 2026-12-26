@@ -252,8 +252,8 @@ skillshare sync
 
 - 나머지는 평소대로 sync되며, 다른 orphan은 계속 prune됩니다. skill과 agent의 경우 `diff`와 대시보드의 Sync 페이지에도 그 폴더 이름이 표시됩니다. `doctor`는 해당 링크를 경고로 나열합니다(복사본은 제외하며, extras는 target 폴더 바로 아래의 링크만 해당).
 - source 안의 빈 폴더에 있던 skill의 경우, install 메타데이터와 프로젝트의 `skills:` 항목도 유지됩니다.
-- `skillshare uninstall`, `skillshare move`, `skillshare update --prune`은 작업 결과 비게 된 폴더를 제거하므로, 다음 `sync`는 평소대로 prune합니다. 링크된 폴더나 실제 마운트 지점은 비어도 제거할 수 없으므로, 이때는 `uninstall` 출력의 안내대로 `sync --force`를 사용하세요. `skillshare uninstall agents`와, 노트를 삭제하거나 이동할 때의 대시보드 Memory 페이지도 비게 된 폴더를 제거합니다. 폴더의 마지막 파일을 직접 삭제했다면 그 폴더도 삭제하세요.
-- `sync --force`는 target에서 수정한 skill, agent, extras 파일이나 source의 것과 같은 이름으로 target에 추가한 것도 교체합니다. agent나 extras로 제한하려면 `sync agents --force` 또는 `sync extras --force`를 사용하세요.
+- `skillshare uninstall`, `skillshare move`, `skillshare update --prune`은 작업 결과 비게 된 폴더를 제거하므로, 다음 `sync`는 평소대로 prune합니다. 링크된 폴더나 실제 마운트 지점은 비어도 제거할 수 없으므로, 이때는 `uninstall` 출력의 안내대로 `sync --force`를 사용하세요. `skillshare uninstall agents`와 memory 노트의 삭제 및 이동도 비게 된 폴더를 제거합니다. 마지막 memory 노트를 삭제한 뒤에는 `sync extras --force`를 실행하세요. 폴더의 마지막 파일을 직접 삭제했다면 그 폴더도 삭제하세요.
+- `sync --force`는 skill만 다룹니다. agent에는 `sync agents --force`, extras에는 `sync extras --force`, 전체에는 `sync --all --force`를 사용하세요. 각 명령은 target에서 수정한 파일이나 source의 것과 같은 이름으로 target에 추가한 파일도 교체합니다.
 - source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
 - 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
 - `copy` mode의 extra는 원래 prune되지 않으므로 달라지지 않습니다. 파일 링크를 사용할 수 없어 복사되는 flatten extra는 source 폴더 전체가 비어 있을 때만 파일을 유지합니다.

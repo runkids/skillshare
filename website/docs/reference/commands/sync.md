@@ -142,7 +142,7 @@ skillshare sync -f           # Short form
 | `--all` | | Also sync agents, extras, MCP and hooks after skills (plugins only with `--plugins`) |
 | `--plugins` | | With `--all`, also sync plugins as the last step; an error without `--all` |
 | `--dry-run` | `-n` | Preview changes without writing |
-| `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode), and remove skills, agents and extras files whose [source folder is empty](../targets/configuration.md#empty-source-folders) |
+| `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode), and remove what an [empty source folder](../targets/configuration.md#empty-source-folders) left in the targets. Agents and extras need `sync agents --force`, `sync extras --force` or `--all` |
 | `--json` | | Output as JSON |
 | `--quiet` | `-q` | Suppress token summary and budget warnings |
 
@@ -728,7 +728,7 @@ flowchart TD
 
 1. Walks the source directory (`~/.config/skillshare/extras/<name>/`)
 2. For each target, creates symlinks or copies per configured mode
-3. Removes orphan files in the target that no longer exist in source
+3. Removes orphan files in the target that no longer exist in source, unless their [source folder is empty](../targets/configuration.md#empty-source-folders)
 
 ### Example output
 

@@ -2,7 +2,6 @@ package sync
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,46 +17,35 @@ import (
 // A nil finder keeps nothing: a sync with --force, and a removal on purpose.
 type EmptySources struct {
 	targetPath, source string
-	noun               string                   // what an entry is, for Warnings
-	origin             func(name string) string // the source path that a copy came from
-	kept               map[string]int           // empty folder → entries kept for it
+	noun, force        string            // what an entry is, and how to remove it, for Warnings
+	origins            map[string]string // copy → the source path it came from, relative to source
+	kept               map[string]int    // empty folder → entries kept for it
 }
 
 // NewEmptySources returns a finder for the skills folder at targetPath.
 func NewEmptySources(targetPath, source string, manifest *Manifest) *EmptySources {
-	return &EmptySources{targetPath: targetPath, source: source, noun: "skill", kept: map[string]int{}, origin: func(name string) string {
-		// A copy made before the manifest recorded origins has only its name.
-		origin := manifest.Origins[name]
-		if origin == "" {
-			origin = strings.ReplaceAll(name, "__", "/")
-		}
-		return filepath.Join(source, filepath.FromSlash(origin))
-	}}
+	return newEmptySources(targetPath, source, "skill", "sync with --force", manifest)
 }
 
 // NewEmptyAgentSources returns a finder for the agents folder at targetPath.
 func NewEmptyAgentSources(targetPath, source string) *EmptySources {
-	return &EmptySources{targetPath: targetPath, source: source, noun: "agent", kept: map[string]int{}, origin: func(name string) string {
-		// The manifest records no origin, and a folder name can hold "__" too,
-		// so follow the parts of the flat name down the folders that exist.
-		dir, parts := source, strings.Split(name, "__")
-		for start, end := 0, 1; end < len(parts); end++ {
-			next := filepath.Join(dir, strings.Join(parts[start:end], "__"))
-			if info, err := os.Stat(next); err == nil && info.IsDir() {
-				dir, start = next, end
-			}
-		}
-		return dir
-	}}
+	manifest, _ := ReadManifest(targetPath) // without one, names tell where copies came from
+	return newEmptySources(targetPath, source, "agent", "run 'skillshare sync agents --force'", manifest)
 }
 
 // NewEmptyExtraSources returns a finder for the target folder of an extra. A
 // flattened copy does not say which subfolder it came from, so only an extra
 // whose whole source is empty keeps those.
 func NewEmptyExtraSources(targetPath, source string) *EmptySources {
-	return &EmptySources{targetPath: targetPath, source: source, noun: "file", kept: map[string]int{}, origin: func(name string) string {
-		return filepath.Join(source, name)
-	}}
+	return newEmptySources(targetPath, source, "file", "run 'skillshare sync extras --force'", nil)
+}
+
+func newEmptySources(targetPath, source, noun, force string, manifest *Manifest) *EmptySources {
+	e := &EmptySources{targetPath: targetPath, source: source, noun: noun, force: force, kept: map[string]int{}}
+	if manifest != nil {
+		e.origins = manifest.Origins
+	}
+	return e
 }
 
 // Keeps reports whether sync keeps the orphan name, and counts it for Warnings.
@@ -84,9 +72,9 @@ func (e *EmptySources) Warnings() []string {
 		if n == 1 {
 			noun = e.noun
 		}
-		remedy := "delete that folder too, or sync with --force"
+		remedy := "delete that folder too, or " + e.force
 		if utils.PathsEqual(folder, filepath.Clean(e.source)) || utils.IsSymlinkOrJunction(folder) {
-			remedy = "sync with --force to remove them here too"
+			remedy = e.force + " to remove them here too"
 		}
 		warnings = append(warnings, fmt.Sprintf("kept %d %s from %s, which is empty: if its drive is not connected, connect it and sync again; if you deleted the %ss on purpose, %s", n, noun, folder, e.noun, remedy))
 	}
@@ -107,5 +95,10 @@ func (e *EmptySources) folder(name string) string {
 		}
 		return utils.EmptyFolderAt(dest)
 	}
-	return utils.EmptyFolderAt(e.origin(name))
+	// A copy made before the manifest recorded origins has only its name.
+	origin := e.origins[name]
+	if origin == "" {
+		origin = strings.ReplaceAll(name, "__", "/")
+	}
+	return utils.EmptyFolderAt(filepath.Join(e.source, filepath.FromSlash(origin)))
 }

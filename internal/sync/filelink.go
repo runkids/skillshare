@@ -155,6 +155,26 @@ func (t *copyTracker) forget(rel string) {
 		delete(t.m.SourceDirs, key)
 		t.changed = true
 	}
+	if _, ok := t.m.Origins[key]; ok {
+		delete(t.m.Origins, key)
+		t.changed = true
+	}
+}
+
+// recordOrigins remembers where in the source each agent's copy came from. The
+// flat name does not tell: a__b.md is the agent a__b or b of the folder a.
+func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, outputExt string) {
+	for _, a := range agents {
+		name, origin := ApplyOutputExt(a.FlatName, outputExt), filepath.ToSlash(a.RelPath)
+		if _, ok := t.m.Managed[name]; !ok || t.m.Origins[name] == origin {
+			continue
+		}
+		if t.m.Origins == nil {
+			t.m.Origins = make(map[string]string)
+		}
+		t.m.Origins[name] = origin
+		t.changed = true
+	}
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping

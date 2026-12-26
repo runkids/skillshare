@@ -217,6 +217,7 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 	}
 
 	if !dryRun {
+		copies.recordOrigins(agents, "")
 		if err := copies.save(); err != nil {
 			return nil, fmt.Errorf("failed to update agent manifest: %w", err)
 		}
@@ -298,6 +299,7 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 	}
 
 	if !dryRun {
+		copies.recordOrigins(agents, "")
 		if err := copies.save(); err != nil {
 			return nil, fmt.Errorf("failed to update agent manifest: %w", err)
 		}
@@ -617,6 +619,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, targetDir string, dryR
 	}
 
 	if !dryRun {
+		copies.recordOrigins(agents, "")
 		if err := copies.save(); err != nil {
 			return nil, fmt.Errorf("failed to update agent manifest: %w", err)
 		}
@@ -713,6 +716,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 	}
 
 	if !dryRun {
+		copies.recordOrigins(agents, spec.OutputExt)
 		if err := copies.save(); err != nil {
 			errs = append(errs, fmt.Errorf("failed to update agent manifest: %w", err))
 		}

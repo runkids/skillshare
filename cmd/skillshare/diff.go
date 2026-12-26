@@ -1037,7 +1037,7 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 		case item.foreign:
 			add("foreign", "foreign", "From Another Tool", item.name)
 		case item.name == emptySourceRow:
-			add("empty", "empty", "Empty source folder", item.reason)
+			add("empty:"+item.reason, "empty", "Empty source folder", item.reason)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}

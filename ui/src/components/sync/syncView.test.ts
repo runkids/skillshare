@@ -684,7 +684,7 @@ describe('runSync', () => {
     expect(mcpApi.configure).toHaveBeenCalled();
   });
 
-  it('returns the warnings of extras targets once each', async () => {
+  it('returns the warnings of extras with their target', async () => {
     const warnings = ['kept 1 file from /src/rules, which is empty'];
     const result = { mode: 'merge', synced: 0, skipped: 0, pruned: 0, warnings };
     vi.mocked(api.syncExtras).mockResolvedValueOnce({
@@ -699,7 +699,8 @@ describe('runSync', () => {
       ],
     });
     expect((await runSync({ ...run, mcp: null })).extraWarnings).toEqual([
-      'rules: kept 1 file from /src/rules, which is empty',
+      'rules → claude: kept 1 file from /src/rules, which is empty',
+      'rules → codex: kept 1 file from /src/rules, which is empty',
     ]);
   });
 

@@ -248,6 +248,8 @@ func TestSync_EmptySourceFolder_KeepsAgentsAndExtras(t *testing.T) {
 					if !has(top) {
 						t.Fatal("whole source empty: not kept")
 					}
+					// The command that the warning names.
+					kept.AssertAnyOutputContains(t, "run 'skillshare sync "+kind+" --force' to remove them")
 					run("sync", kind, "--force")
 					if has(top) {
 						t.Error("--force left it")
@@ -279,5 +281,38 @@ func TestSync_EmptySourceFolder_AfterUninstallingAgents(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(target, "top.md")); !os.IsNotExist(err) {
 		t.Errorf("the last agent is still there: %v", err)
+	}
+}
+
+// Deleting the last memory note leaves an empty folder that a plain sync keeps
+// links for, so the output names the command that removes them.
+func TestSync_EmptySourceFolder_AfterDeletingTheLastMemoryNote(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	memory, target := filepath.Join(sb.Root, "notes"), filepath.Join(sb.Root, "target")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: memory\n    source: " + memory + "\n    targets:\n      - path: " + target + "\n")
+	var last *testutil.Result
+	for _, note := range []string{"a.md", "b.md"} {
+		sb.WriteFile(filepath.Join(memory, note), "# "+note+"\n")
+	}
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	for _, note := range []string{"a.md", "b.md"} {
+		var shown struct {
+			Version string `json:"version"`
+		}
+		show := sb.RunCLI("extras", "memory", "show", note, "--json", "-g")
+		if err := json.Unmarshal([]byte(show.Stdout), &shown); err != nil {
+			t.Fatalf("%v: %s", err, show.Stdout)
+		}
+		if last != nil {
+			last.AssertOutputNotContains(t, "--force")
+		}
+		last = sb.RunCLI("extras", "memory", "delete", note, "--version", shown.Version, "-g")
+		last.AssertSuccess(t)
+	}
+	last.AssertAnyOutputContains(t, "skillshare sync extras --force")
+	sb.RunCLI("sync", "extras", "--force", "-g").AssertSuccess(t)
+	if _, err := os.Lstat(filepath.Join(target, "b.md")); !os.IsNotExist(err) {
+		t.Errorf("still in the target: %v", err)
 	}
 }

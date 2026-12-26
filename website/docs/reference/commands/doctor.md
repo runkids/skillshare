@@ -356,7 +356,7 @@ If the line says `behind an unavailable source link, kept until it is back` inst
 
 While a followed source link is unavailable, `sync` prunes nothing, so a broken link it would otherwise prune is reported as `broken symlink kept while a source link is unavailable` with a warning instead of an error. `sync` removes it once the link is back.
 
-If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`.
+If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`. The same line for agents or extras files names `sync agents --force` or `sync extras --force` instead.
 
 If the line says `broken link skillshare did not create, kept` instead, the link points outside the source and the manifest does not record it, so another tool or you made it. `sync` keeps it, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Delete the link yourself if it is stale. A broken link under a name the manifest does record is reported as a broken symlink once no skill in the source uses that name, because `sync` prunes it.
 

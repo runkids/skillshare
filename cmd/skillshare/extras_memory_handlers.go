@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 func runMemory(mode runMode, opts memoryOptions) error {
@@ -134,6 +135,10 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		ui.Done(ui.MarkOK, "Saved "+opts.path, 0)
 	case "delete":
 		ui.Done(ui.MarkOK, "Deleted "+opts.path, 0)
+		if utils.EmptyFolderAt(root) != "" {
+			// A plain sync keeps what an empty source folder left in the targets.
+			ui.Next("skillshare sync extras --force", "remove the last note from the targets too")
+		}
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 )
 
 // emptyFolder removes what is in dir, as when the drive mounted there is not
@@ -125,28 +126,78 @@ func TestEmptySources_Keeps(t *testing.T) {
 	}
 }
 
-func TestEmptyAgentSources_Keeps(t *testing.T) {
-	source, target := t.TempDir(), t.TempDir()
-	for _, dir := range []string{"nas", "a__b", "full/sub", "full/more"} {
-		if err := os.MkdirAll(filepath.Join(source, dir), 0755); err != nil {
-			t.Fatal(err)
+// A flat name does not tell a folder from a "__" in a name, so sync records
+// where each copy came from.
+func TestEmptyAgentSources_CopiesKnowTheirFolder(t *testing.T) {
+	for _, tt := range []struct {
+		agent, empty string
+		kept         bool
+	}{
+		{"nas/two.md", "nas", true},
+		{"a__b/c.md", "a__b", true},
+		{"a__b.md", "a", false}, // deleted from the root, next to an unrelated empty folder
+		{"a__b/c.md", "a", false},
+	} {
+		for _, ext := range []string{"", "toml"} {
+			source, target := t.TempDir(), t.TempDir()
+			for _, rel := range []string{"keep.md", "a__b/keep.md", tt.agent} {
+				if rel == "a__b/keep.md" && tt.empty == "a__b" {
+					continue
+				}
+				writeDetachFile(t, filepath.Join(source, filepath.FromSlash(rel)), rel)
+			}
+			run := func() AgentTargetResult {
+				agents, err := resource.AgentKind{}.Discover(source)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ext != "" {
+					spec := &ExtensionSpec{Run: []string{"cat"}, Dir: source, Name: "x", OutputExt: ext}
+					if _, err := SyncAgentsTransform(agents, source, target, "copy", spec, false, false); err != nil {
+						t.Fatal(err)
+					}
+				} else if _, err := SyncAgents(agents, source, target, "copy", false, false); err != nil {
+					t.Fatal(err)
+				}
+				empty := NewEmptyAgentSources(target, source)
+				pruned, err := PruneOrphanAgentCopies(target, agents, ext, empty, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return AgentTargetResult{Pruned: pruned, Warnings: empty.Warnings()}
+			}
+			run()
+			if err := os.Remove(filepath.Join(source, filepath.FromSlash(tt.agent))); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(source, tt.empty), 0755); err != nil {
+				t.Fatal(err)
+			}
+			for i := range 2 { // a kept copy is still known on the next sync
+				if i == 1 && !tt.kept {
+					break
+				}
+				if res := run(); (len(res.Warnings) == 1) != tt.kept || (len(res.Pruned) == 0) != tt.kept {
+					t.Errorf("%s %s run %d: %+v", tt.agent, ext, i+1, res)
+				}
+			}
 		}
 	}
-	writeDetachFile(t, filepath.Join(source, "full", "more", "x.md"), "x")
-	empty := NewEmptyAgentSources(target, source)
-	for name, want := range map[string]bool{
-		"nas__two.md":       true,
-		"nas__my__two.toml": true, // "__" in the file name
-		"a__b__three.md":    true, // "__" in the folder name
-		"full__sub__x.md":   true,
-		"full__more__x.md":  false,
-		"full__gone.md":     false,
-		"gone__two.md":      false, // its folder was deleted too
-		"gone.md":           false,
-		"a__c.md":           false,
-	} {
-		if got := empty.Keeps(name); got != want {
-			t.Errorf("%s: kept = %v, want %v", name, got, want)
+}
+
+func TestSyncExtra_DryRunLeavesOrphanLinks(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	writeDetachFile(t, filepath.Join(source, "stays.md"), "x")
+	link := filepath.Join(target, "gone.md")
+	if err := os.Symlink(filepath.Join(source, "gone.md"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for _, dryRun := range []bool{true, false} {
+		if _, errs := pruneExtraOrphans(target, source, map[string]bool{"stays.md": true}, "merge", nil, dryRun); len(errs) > 0 {
+			t.Fatal(errs)
+		}
+		if _, err := os.Lstat(link); (err == nil) != dryRun {
+			t.Errorf("dry run %v: %v", dryRun, err)
 		}
 	}
 }

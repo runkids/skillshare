@@ -252,8 +252,8 @@ skillshare sync
 
 - 其他內容照常同步，其他孤立項目仍會被 prune。對於 Skill 和 agent，`diff` 和 dashboard 的 Sync 頁面也會列出該資料夾。`doctor` 會把這些連結列為警告（不包括複本；extras 只包括直接位於 target 資料夾裡的連結）。
 - 原本在 source 內某個空資料夾裡的 Skill，其安裝中繼資料和專案的 `skills:` 項目也會保留。
-- `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 會移除因此清空的資料夾，所以下一次 `sync` 會照常 prune。連結的資料夾或真正的掛載點清空後無法移除，這時請依 `uninstall` 輸出的提示使用 `sync --force`。`skillshare uninstall agents`，以及 dashboard 的 Memory 頁面在刪除或移動筆記時，也會移除因此清空的資料夾。如果你手動刪除了某個資料夾裡的最後一個檔案，請把那個資料夾也刪除。
-- `sync --force` 也會取代在 target 中修改過的 Skill、agent 和 extras 檔案，以及在 target 中以 source 同類項目的名稱新增的內容。使用 `sync agents --force` 或 `sync extras --force` 可以只處理 agents 或 extras。
+- `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 會移除因此清空的資料夾，所以下一次 `sync` 會照常 prune。連結的資料夾或真正的掛載點清空後無法移除，這時請依 `uninstall` 輸出的提示使用 `sync --force`。`skillshare uninstall agents`，以及刪除或移動 memory 筆記，也會移除因此清空的資料夾。刪除最後一則 memory 筆記後，請執行 `sync extras --force`。如果你手動刪除了某個資料夾裡的最後一個檔案，請把那個資料夾也刪除。
+- `sync --force` 只處理 Skill。agents 請用 `sync agents --force`，extras 請用 `sync extras --force`，全部一起處理則用 `sync --all --force`。它們也都會取代在 target 中修改過的檔案，以及在 target 中以 source 同類項目的名稱新增的檔案。
 - symlink 模式連結整個 source 資料夾，因此只要 source 第一層有任何空資料夾，`target remove` 就會拒絕執行。請刪除不再使用的資料夾，或加上 `--force`，它會把其餘 Skill 複製回去。
 - 只要資料夾裡有任何檔案，即使是隱藏檔，就不算空的。
 - `copy` 模式的 extra 本來就不會被 prune，所以沒有變化。因為無法使用檔案連結而改為複製的 flatten extra，只有在整個 source 資料夾是空的時才會保留檔案。

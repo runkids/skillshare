@@ -254,8 +254,8 @@ skillshare sync
 
 - それ以外は通常どおり sync され、他の孤立したものは引き続き prune されます。Skill と Agent については、`diff` とダッシュボードの Sync ページにもそのフォルダー名が表示されます。`doctor` はそれらのリンクを警告として一覧表示します（コピーは対象外です。extras では Target フォルダー直下のリンクだけが対象です）。
 - Source 内の空のフォルダーにあった Skill については、インストールメタデータと project の `skills:` エントリも保持されます。
-- `skillshare uninstall`、`skillshare move`、`skillshare update --prune` は、処理の結果空になったフォルダーを削除するため、次の `sync` は通常どおり prune します。リンクしたフォルダーや実際のマウントポイントは、空になっても削除できません。その場合は、`uninstall` の出力にあるとおり `sync --force` を使ってください。`skillshare uninstall agents` と、ノートを削除または移動したときのダッシュボードの Memory ページも、空になったフォルダーを削除します。フォルダー内の最後のファイルを手動で削除した場合は、そのフォルダーも削除してください。
-- `sync --force` は、Target 側で編集した Skill、Agent、extras のファイルや、Source のものと同じ名前で Target に追加したものも置き換えます。対象を Agent または extras に限るには、`sync agents --force` または `sync extras --force` を使ってください。
+- `skillshare uninstall`、`skillshare move`、`skillshare update --prune` は、処理の結果空になったフォルダーを削除するため、次の `sync` は通常どおり prune します。リンクしたフォルダーや実際のマウントポイントは、空になっても削除できません。その場合は、`uninstall` の出力にあるとおり `sync --force` を使ってください。`skillshare uninstall agents` と、memory のノートの削除や移動でも、空になったフォルダーは削除されます。最後の memory ノートを削除した後は、`sync extras --force` を実行してください。フォルダー内の最後のファイルを手動で削除した場合は、そのフォルダーも削除してください。
+- `sync --force` の対象は Skill だけです。Agent には `sync agents --force`、extras には `sync extras --force`、すべてには `sync --all --force` を使ってください。いずれも、Target 側で編集したファイルや、Source のものと同じ名前で Target に追加したファイルを置き換えます。
 - Source フォルダー全体をリンクする symlink モードでは、Source 直下に空のフォルダーが1つでもあると、`target remove` は実行を拒否します。使わなくなったフォルダーを削除するか、`--force` を付けてください。`--force` は残りの Skill をコピーし直します。
 - ファイルが1つでもあるフォルダーは、隠しファイルであっても空ではありません。
 - `copy` モードの extra はもともと prune されないため、変わりません。ファイルリンクを使えないためにコピーされる flatten の extra は、Source フォルダー全体が空の場合にだけファイルを残します。
