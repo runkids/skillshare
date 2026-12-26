@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -55,6 +56,86 @@ func TestHandleInstallFromConfig_FollowsAdvancedProjectLock(t *testing.T) {
 	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
 	if body, err := os.ReadFile(installed); err != nil || string(body) != "# New pin\n" {
 		t.Fatalf("dashboard did not follow advanced lock: %q, %v; response: %s", body, err, rr.Body.String())
+	}
+}
+
+// A copy that follows a teammate's move keeps its edits, so it stays behind the
+// pin, which must not go back to the commit of this copy (#1735).
+func TestHandleInstallFromConfig_MovedCopyKeepsThePin(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n", "same/SKILL.md": "# Same\n"})
+	source := "file://" + remote + "//"
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: source + "demo"}, {Name: "same", Source: source + "same"}}
+	installAll := func() string {
+		if err := s.projectCfg.Save(project); err != nil {
+			t.Fatal(err)
+		}
+		rr := httptest.NewRecorder()
+		s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+		return rr.Body.String()
+	}
+	installAll()
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), "demo", "SKILL.md"), []byte("# Mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The teammate updated demo and moved both.
+	seed := filepath.Join(base, "seed-main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "advance")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	lockDir := filepath.Join(project, ".skillshare")
+	lock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := lock.Skills["demo"]
+	pin.Commit = strings.TrimSpace(testutil.RunGit(t, seed, "rev-parse", "HEAD"))
+	lock.Skills = map[string]install.LockEntry{"web/demo": pin, "web/same": lock.Skills["same"]}
+	if err := lock.Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	for i := range s.projectCfg.Skills {
+		s.projectCfg.Skills[i].Group = "web"
+	}
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), ".skillignore.local"), []byte("/same\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body := installAll()
+
+	if !strings.Contains(body, "web/same becomes enabled") {
+		t.Errorf("response = %s, want the warning about .skillignore.local", body)
+	}
+	if !strings.Contains(body, `"moved":2`) || !strings.Contains(body, "web/demo") || !strings.Contains(body, "local changes") {
+		t.Errorf("response = %s, want both moved and demo kept for its edits", body)
+	}
+	if data, err := os.ReadFile(filepath.Join(s.skillsSource(), "web", "demo", "SKILL.md")); err != nil || string(data) != "# Mine\n" {
+		t.Errorf("web/demo = %q, %v, want the edited copy", data, err)
+	}
+	if got, err := install.LoadLock(lockDir); err != nil || !maps.Equal(got.Skills, lock.Skills) {
+		t.Errorf("pins = %+v, %v, want %+v", got.Skills, err, lock.Skills)
+	}
+}
+
+// A run that stops before it installs anything is logged as well.
+func TestHandleInstallFromConfig_LogsARunThatStopsEarly(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource()
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "https://example.com/demo.git"}}
+	if err := os.MkdirAll(s.skillsSource(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), install.MetadataFileName), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	entries, _ := oplog.Read(s.configPath(), oplog.OpsFile, 10)
+	if rr.Code != http.StatusInternalServerError || len(entries) != 1 || entries[0].Status != "error" {
+		t.Errorf("status %d, log %+v, want a failed run in the log", rr.Code, entries)
 	}
 }
 

@@ -160,3 +160,71 @@ func signalDuringCopy(t *testing.T, pipe string, sig syscall.Signal, done <-chan
 		}
 	}
 }
+
+// Every folder that moved has its record, and the next run moves the rest.
+func TestFollowTeamMoves_Interrupted(t *testing.T) {
+	received := make(chan os.Signal, 1)
+	signal.Notify(received, syscall.SIGINT) // it must not end the tests
+	defer signal.Stop(received)
+	dir := t.TempDir()
+	store := NewMetadataStore()
+	var skills []SkillEntryDTO
+	for i := range 200 {
+		name := fmt.Sprintf("s%03d", i)
+		writeSkillAt(t, dir, name, name)
+		store.Set(name, &MetadataEntry{Source: name})
+		skills = append(skills, SkillEntryDTO{Name: "web/" + name, Source: name})
+	}
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "web", "s000")); err == nil {
+				_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+				return
+			}
+			time.Sleep(100 * time.Microsecond)
+		}
+	}()
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: skills}
+
+	if _, _, err := FollowTeamMoves(ctx, false); err == nil || !strings.Contains(err.Error(), "interrupted") {
+		t.Errorf("error = %v, want interrupted", err)
+	}
+	if len(ctx.batches) != 1 || len(ctx.batches[0]) == 0 || len(ctx.batches[0]) == len(skills) {
+		t.Errorf("batches = %v, want only what moved in .gitignore", ctx.batches)
+	}
+	saved, err := LoadMetadata(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range saved.List() {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name))); err != nil {
+			t.Errorf("no folder for the record %s", name)
+		}
+	}
+	if rest, _, err := FollowTeamMoves(ctx, false); err != nil || len(rest) == 0 {
+		t.Errorf("the next run moved %d, %v", len(rest), err)
+	}
+}
+
+// A signal after the last move also stops the install that follows.
+func TestFollowTeamMoves_InterruptedAfterTheLastMove(t *testing.T) {
+	received := make(chan os.Signal, 1)
+	signal.Notify(received, syscall.SIGINT)
+	defer signal.Stop(received)
+	dir := t.TempDir()
+	store := NewMetadataStore()
+	writeSkillAt(t, dir, "one", "one")
+	store.Set("one", &MetadataEntry{Source: "S"})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	ctx := interruptingContext{&declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{{Name: "web/one", Source: "S"}}}}
+
+	moved, _, err := FollowTeamMoves(ctx, false)
+	if err == nil || !strings.Contains(err.Error(), "interrupted") || moved["web/one"] != "one" {
+		t.Errorf("moved %v, error %v, want the move and interrupted", moved, err)
+	}
+}
