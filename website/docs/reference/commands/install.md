@@ -891,6 +891,8 @@ The `-a <name>` flag is the agent equivalent of `-s <name>` for skills. Agents a
 
 A path to one agent file installs only that agent and records the same source as `-a`, so later updates read the file's directory. It cannot be combined with `--track`.
 
+A local folder without `--track` is installed as one skill, so `--kind agent` and `-a` are refused there and nothing is installed. To install the agents of a local git repository, commit them and give the repository's root folder with `--track --kind agent`.
+
 ### Scoping skills vs agents in a mixed repo
 
 When a repo contains both skills and agents, the filters control exactly what is installed:
