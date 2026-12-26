@@ -84,6 +84,8 @@ In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as a
 
 Hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the source are a `leftover_folders` warning. They are not skills, and `commit`, `push` and `pull` leave them out. Doctor suggests `skillshare uninstall <folder>` (moves it to trash), or renaming it back when it is the only copy of the skill; never delete one without checking that.
 
+The `git_status` check warns about what `commit` and `push` refuse: an invalid `git_root`, a repository in another folder than `git_root` selects, and a nested repository that is neither ignored nor a submodule. Its suggestion says how to fix it.
+
 A skill installed more than once from the same repository and path, from any branch (for example once at the top level and once into a group folder) is a `duplicate_installs` warning: every copy syncs, and a target exclude for one copy's name misses the others. Its suggestion disables all but one copy (`skillshare disable tdd` writes `/tdd` when `matt-pocock/tdd` also exists, so only the top-level copy stops). `status` shows the count as `· N installed twice` and `duplicate_count` in JSON.
 
 ```bash

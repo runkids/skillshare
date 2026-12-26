@@ -1547,6 +1547,7 @@
   "install.fromConfig.installAll": "Alle installieren",
   "install.fromConfig.installing": "Installiere aus {file}…",
   "install.fromConfig.installed": "{items} installiert",
+  "install.fromConfig.moved": "{count} verschoben",
   "install.fromConfig.failed": "{count} fehlgeschlagen",
   "install.fromConfig.syncHint": "Führe sync aus, um sie mit deinen Zielen zu verknüpfen.",
   "install.fromConfig.repos.one": "{count} getracktes Repo",

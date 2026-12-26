@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -157,6 +158,14 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		return summary, nil
 	}
 
+	opts.Moved, summary.Warnings, err = install.FollowTeamMoves(ctx, opts.DryRun)
+	for _, warning := range summary.Warnings {
+		ui.Warning("%s", warning)
+	}
+	if err != nil {
+		summary.MovedSkills = slices.Sorted(maps.Keys(opts.Moved))
+		return summary, err
+	}
 	total := len(ctx.ConfigSkills())
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %d skill(s) from config...", total))
 
@@ -166,6 +175,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		summary.InstalledSkills = result.InstalledSkills
 		summary.FailedSkills = result.FailedSkills
 		summary.SkippedSkills = result.SkippedSkills
+		summary.MovedSkills = result.MovedSkills
 		summary.SkillCount = len(result.InstalledSkills)
 		return summary, err
 	}
@@ -173,10 +183,18 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills
 	summary.SkippedSkills = result.SkippedSkills
+	summary.MovedSkills = result.MovedSkills
 	summary.SkillCount = len(result.InstalledSkills)
 
 	if opts.DryRun {
 		spinner.Stop()
+		if err := allSkillsFailedError(total-len(result.Failures), result.Failures); err != nil {
+			return summary, err
+		}
+		// The skills that would move are not left over: do not advise to remove them.
+		for to, from := range opts.Moved {
+			runtime.skillsStore.MovePath(from, to)
+		}
 		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}

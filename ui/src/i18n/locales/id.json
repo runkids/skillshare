@@ -1547,6 +1547,7 @@
   "install.fromConfig.installAll": "Pasang semua",
   "install.fromConfig.installing": "Memasang dari {file}…",
   "install.fromConfig.installed": "Terpasang: {items}",
+  "install.fromConfig.moved": "{count} dipindahkan",
   "install.fromConfig.failed": "{count} gagal",
   "install.fromConfig.syncHint": "Jalankan sync untuk menautkannya ke target.",
   "install.fromConfig.repos.one": "{count} repo terlacak",

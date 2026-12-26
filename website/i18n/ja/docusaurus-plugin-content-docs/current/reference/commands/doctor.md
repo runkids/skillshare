@@ -126,7 +126,7 @@ Version
 | Leftovers | 該当するものがある場合のみ表示。install、update、`collect` が中断したときに skills source に残った、隠しフォルダー `.skillshare-*` です。skill としては一覧に出ず、`commit`、`push`、`pull` でも対象外になります。Doctor は削除せず、ゴミ箱へ移す `skillshare uninstall <folder>` を提案します。その skill の唯一のコピーである場合は、フォルダー名を元に戻すよう提案します。`--json` でのチェック名は `leftover_folders` |
 | Lockfile | プロジェクトモードのみ。マージコンフリクトの後など、`.skillshare/skills.lock.json` を読み取れない場合にだけエラーとして表示します。`--json` でのチェック名は `lockfile` |
 | Links | システムがシンボリックリンクを作成できること |
-| Git | リポジトリの状態と remote の設定 |
+| Git | [`git_root`](./commit.md#git-root-scope) が選ぶフォルダーのリポジトリの状態と remote の設定。`commit` と `push` が拒否する状態を警告します。`git_root` の値が無効な場合、リポジトリが別のフォルダーにある場合、ignore 対象でも submodule でもないサブフォルダーが独自の `.git` を持つ場合です |
 
 Source link の確認はグローバルモードとプロジェクトモードの両方で行われます。source のルートは discovery と同じ方法で解決され、直下のエントリだけを確認します。該当するリンクがなければ出力は追加されません。各リンクは `doctor --json` では `undeclared_source_links` チェックとしても現れ、status は `info`、ポリシーによってスキップされたリンクでは `warning` になります。
 

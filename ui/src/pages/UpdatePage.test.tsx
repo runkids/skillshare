@@ -502,6 +502,8 @@ describe('UpdatePage', () => {
       installedRepos: 1,
       installedRepoSkills: 3,
       skipped: 0,
+      moved: 0,
+      warnings: null,
       failed: [],
       failures: [],
     });
@@ -530,6 +532,8 @@ describe('UpdatePage', () => {
       installedRepos: 0,
       installedRepoSkills: 0,
       skipped: 0,
+      moved: 0,
+      warnings: null,
       failed: ['notes'],
       failures: [{ name: 'notes', error: 'no install record for this folder' }],
     });

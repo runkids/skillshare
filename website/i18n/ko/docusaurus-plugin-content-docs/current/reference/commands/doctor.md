@@ -126,7 +126,7 @@ Version
 | Leftovers | 해당 폴더가 있을 때만 표시. install, update 또는 `collect`가 중단되어 skills source에 남은 숨김 폴더 `.skillshare-*`입니다. skill로 나열되지 않으며 `commit`, `push`, `pull`에서도 제외됩니다. Doctor는 이 폴더를 삭제하지 않고, 휴지통으로 옮기는 `skillshare uninstall <folder>`를 제안합니다. 해당 skill의 유일한 사본이면 폴더 이름을 원래대로 바꾸도록 제안합니다. `--json`에서 이 검사의 이름은 `leftover_folders`입니다 |
 | Lockfile | project 모드 전용. 병합 충돌 이후처럼 `.skillshare/skills.lock.json`을 읽을 수 없을 때만 오류로 표시됩니다. `--json`에서 이 검사의 이름은 `lockfile`입니다 |
 | Links | 시스템이 symlink를 생성할 수 있는지 여부 |
-| Git | 저장소 상태 및 remote 구성 |
+| Git | [`git_root`](./commit.md#git-root-scope)가 가리키는 폴더의 저장소 상태 및 remote 구성. `commit`과 `push`가 거부하는 상태를 경고합니다. `git_root` 값이 유효하지 않거나, 저장소가 다른 폴더에 있거나, ignore 대상도 submodule도 아닌 하위 폴더에 자체 `.git`이 있는 경우입니다 |
 
 Source link 검사는 global과 project mode 모두에서 수행됩니다. source 루트는 discovery와 같은 방식으로 해석되며, 바로 아래 항목만 검사합니다. 해당 링크가 없으면 출력이 추가되지 않습니다. 각 링크는 `doctor --json`에서 `undeclared_source_links` 검사로도 나타나며, status는 `info`이고 정책에 따라 건너뛴 링크는 `warning`입니다.
 

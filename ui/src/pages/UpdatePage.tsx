@@ -1446,6 +1446,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                       ) : (
                         t('install.fromConfig.syncHint', { file: missing.file })
                       )}
+                      {missing.warnings && (
+                        <span className="block whitespace-pre-line break-words">
+                          {missing.warnings}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <>

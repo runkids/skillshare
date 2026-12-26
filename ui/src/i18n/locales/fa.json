@@ -1547,6 +1547,7 @@
   "install.fromConfig.installAll": "نصب همه",
   "install.fromConfig.installing": "در حال نصب از {file}…",
   "install.fromConfig.installed": "نصب شد: {items}",
+  "install.fromConfig.moved": "{count} جابه‌جا شد",
   "install.fromConfig.failed": "{count} ناموفق",
   "install.fromConfig.syncHint": "sync را اجرا کنید تا به مقصدها پیوند داده شوند.",
   "install.fromConfig.repos.one": "{count} مخزن ردیابی‌شده",
