@@ -14,6 +14,8 @@ import (
 	"skillshare/internal/gitenv"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
+	"skillshare/internal/sourcewalk"
+	"skillshare/internal/utils"
 	"skillshare/internal/validate"
 )
 
@@ -253,8 +255,8 @@ func (m *teamMoves) checkIgnored(dryRun bool) {
 	}
 	for _, base := range slices.Sorted(maps.Keys(at)) {
 		to := at[base]
-		dir := filepath.Join(m.root.Dir(), filepath.FromSlash(base))
-		_ = filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
+		dir := utils.ResolveSymlink(filepath.Join(m.root.Dir(), filepath.FromSlash(base)))
+		_ = sourcewalk.WalkDir(dir, sourcewalk.Options{}, func(file string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}

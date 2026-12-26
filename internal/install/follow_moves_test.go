@@ -189,7 +189,10 @@ func TestFollowTeamMoves_IgnoreWarnings(t *testing.T) {
 
 // A skill that its parent carries first is named at its last path.
 func TestFollowTeamMoves_IgnoreWarningAfterTwoMoves(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "skills") // a linked source
+	if err := os.Symlink(t.TempDir(), dir); err != nil {
+		t.Skip(err)
+	}
 	store := NewMetadataStore()
 	for path, source := range map[string]string{"one": "S", "one/in": "T"} {
 		writeSkillAt(t, dir, path, path)
