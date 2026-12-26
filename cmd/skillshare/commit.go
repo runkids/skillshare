@@ -80,6 +80,10 @@ func cmdCommit(args []string) error {
 		ui.Done(ui.MarkNone, "Nothing to commit", 0)
 		return nil
 	}
+	if err := gitops.CheckConflicts(source); err != nil {
+		spinner.Stop()
+		return err
+	}
 
 	if opts.dryRun {
 		printSourceLinkWarnings(source, cfg.EffectiveSkillsSource(), "commit", spinner)

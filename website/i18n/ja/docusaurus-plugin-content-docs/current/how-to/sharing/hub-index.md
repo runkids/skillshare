@@ -273,6 +273,8 @@ source:     _team/frontend-skill
 
 これにより、相対パスが GitHub の省略形（`owner/repo`）と誤解釈されるのを防ぎます。
 
+名前にドットを含むフォルダー内の skill は `./team.one/skill` と書き出されます。`team.one/skill` ではホスト名と解釈されるためです。
+
 ### Source をタグまたはコミットに固定する
 
 エントリを特定のバージョンに固定するには、パスに ref を含む Web URL を使います。`tree/` または `blob/`（GitHub）、`-/tree/` または `-/blob/`（GitLab）、`src/`（Bitbucket）の後にあるブランチ、タグ、または commit SHA が、`install --branch` と同じようにインストール ref として使われます。
