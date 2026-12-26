@@ -33,7 +33,7 @@ func TestDoctor_ReportsBrokenTargetLinks(t *testing.T) {
 		if c.Status != "error" {
 			continue
 		}
-		want := link + " leads to " + gone + ", which does not exist; restore that folder or remove the link"
+		want := link + " leads to " + gone + ", which does not exist; remove the link, or restore that folder if you made the link yourself"
 		found += strings.Count(c.Message+strings.Join(c.Details, " "), want)
 	}
 	if found != 4 {

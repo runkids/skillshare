@@ -692,7 +692,7 @@ func BrokenTargetLinkError(path string) error {
 	if dest == "" {
 		return fmt.Errorf("target is a broken link: %s", utils.FoldHomePath(link))
 	}
-	return fmt.Errorf("target is a broken link: %s leads to %s, which does not exist; restore that folder or remove the link", utils.FoldHomePath(link), utils.FoldHomePath(dest))
+	return fmt.Errorf("target is a broken link: %s leads to %s, which does not exist; remove the link, or restore that folder if you made the link yourself", utils.FoldHomePath(link), utils.FoldHomePath(dest))
 }
 
 // makeTargetDir creates a folder of a target. Where a broken link is in the way

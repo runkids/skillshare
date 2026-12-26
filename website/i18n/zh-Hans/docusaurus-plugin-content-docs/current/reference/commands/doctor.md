@@ -136,6 +136,7 @@ Source link 检查在 global 与 project mode 都会执行。source 根目录按
   - “N skills not synced” 只统计 `sync` 会放置的 skill；`sync` 有意跳过的（`standard` 或 `prefixed` 命名下名称无效）不计入
 - Agents：同步模式、已链接数量、drift 检测。在未开启 Developer Mode 的 Windows 上，`merge` 会显示为 `copy`；最新的受管理副本会计为 linked。skillshare 不拥有、但内容相同的本地文件会被保留。在 copy fallback 中，agent 计数会以 `local preserved` 单独显示，例如 `0/1 linked, 1 local preserved`。
 - 没有损坏的 symlinks
+- 损坏的 target 链接：skills、agents 或 extras 文件夹本身或其上层文件夹是指向不存在位置的链接时，`sync` 无法使用它，因此会报错，并列出该链接和位置。symlink 模式下只检查文件夹上层的链接
 - 针对意外本地冲突的重复 skill 检查：
   - `merge` 模式：跳过（本地 skills 是预期存在的）
   - `copy` 模式：忽略由 manifest 管理的副本；只警告本地冲突的副本
