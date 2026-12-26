@@ -434,10 +434,19 @@ targets: {}
 	sb.WriteFile(filepath.Join(sb.SourcePath, "notes", "SKILL.md"), "---\nname: notes\n---\n# Resolved")
 	testutil.RunGit(t, sb.SourcePath, "add", "notes/SKILL.md")
 
-	result := sb.RunCLI("push", "-m", "should fail")
-	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "unresolved merge conflicts")
-	result.AssertAnyOutputContains(t, "notes/ref.md")
+	// Previews and commit must refuse too, or they promise what a push cannot do.
+	for _, args := range [][]string{
+		{"push", "-m", "should fail"},
+		{"push", "--dry-run"},
+		{"push", "--pull", "-m", "should fail"},
+		{"commit", "-m", "should fail"},
+		{"commit", "--dry-run"},
+	} {
+		result := sb.RunCLI(args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "unresolved merge conflicts")
+		result.AssertAnyOutputContains(t, "notes/ref.md")
+	}
 
 	// Verify ref.md was not staged and remote still has peer's clean commit.
 	unmerged := strings.TrimSpace(testutil.RunGit(t, sb.SourcePath, "diff", "--name-only", "--diff-filter=U"))
@@ -447,5 +456,13 @@ targets: {}
 	remoteRef := testutil.RunGit(t, bareRepo, "show", branch+":notes/ref.md")
 	if strings.Contains(remoteRef, "<<<<<<<") {
 		t.Fatalf("remote ref.md contains conflict markers: %s", remoteRef)
+	}
+
+	// Once the last file is resolved and staged, the same push goes through.
+	sb.WriteFile(filepath.Join(sb.SourcePath, "notes", "ref.md"), "ref resolved")
+	testutil.RunGit(t, sb.SourcePath, "add", "notes/ref.md")
+	sb.RunCLI("push", "-m", "resolved").AssertSuccess(t)
+	if got := testutil.RunGit(t, bareRepo, "show", branch+":notes/ref.md"); strings.TrimSpace(got) != "ref resolved" {
+		t.Errorf("remote ref.md = %q", got)
 	}
 }

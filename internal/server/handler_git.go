@@ -414,6 +414,10 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, pushResponse{Success: true, Message: "nothing to commit (working tree clean)", DryRun: body.DryRun})
 		return
 	}
+	if err := git.CheckConflicts(src); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	warnings := []string{}
 	if body.DryRun {
@@ -505,6 +509,12 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		}, "")
 		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun, NotBackedUp: unbacked})
 		return
+	}
+	if status != "" {
+		if err := git.CheckConflicts(src); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	warnings := []string{}
