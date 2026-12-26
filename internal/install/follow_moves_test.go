@@ -249,6 +249,8 @@ func TestFollowTeamMoves_RecordsCannotBeSaved(t *testing.T) {
 	writeSkillAt(t, dir, "a/one", "one")
 	writeFileAt(t, filepath.Join(dir, "b", "x"), "x")
 	store.Set("a/one", &MetadataEntry{Source: "S"})
+	writeSkillAt(t, dir, "a/one/in", "in")
+	store.Set("a/one/in", &MetadataEntry{Source: "T"})
 	if err := store.Save(dir); err != nil {
 		t.Fatal(err)
 	}

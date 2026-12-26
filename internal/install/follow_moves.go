@@ -77,6 +77,7 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 					continue
 				}
 			}
+			before := maps.Clone(m.moved)
 			m.record(from, to)
 			again = true
 			if dryRun {
@@ -84,7 +85,7 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 			}
 			if err := store.Save(sourcePath); err != nil {
 				_ = m.rename(to, from) // the saved records still name the old path
-				delete(m.moved, to)
+				m.moved = before
 				stop.saveErr = err
 			}
 			if stop.halt() {
