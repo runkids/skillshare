@@ -362,6 +362,8 @@ skillshare install <source> --update
 skillshare install <source> --force
 ```
 
+只有當已安裝的 Skill 來自同一個 source 時，`--update` 才有效。如果要保留自己寫的 Skill，請用 `--name` 以其他名稱安裝新的 Skill。
+
 ### `git failed (exit 128): repository not found or authentication required`
 
 **原因：** 儲存庫 URL 錯誤、儲存庫不存在，或缺少身分驗證。

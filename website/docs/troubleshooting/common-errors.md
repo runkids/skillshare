@@ -393,6 +393,8 @@ skillshare install <source> --update
 skillshare install <source> --force
 ```
 
+`--update` works only when the installed skill came from the same source. To keep a skill you wrote yourself, install the new one under another name with `--name`.
+
 ### `git failed (exit 128): repository not found or authentication required`
 
 **Cause:** The repository URL is wrong, the repo doesn't exist, or authentication is missing.

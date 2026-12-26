@@ -542,6 +542,148 @@ func TestTargetRemove_WarnsWhenAnotherToolReadsTheCopies(t *testing.T) {
 	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills, where the skills left behind no longer follow your source")
 }
 
+// A tool that could not be removed still reads the copies the others left.
+func TestTargetRemove_AllWarnsAboutFailedReader(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	beta := sb.CreateSkill("beta", map[string]string{"SKILL.md": "# Beta"})
+	claude := filepath.Join(sb.Home, ".claude", "skills")
+	opencode := filepath.Join(sb.Home, ".config", "opencode", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + claude + "\n  opencode:\n    path: " + opencode + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	// Only opencode still links to the skill that cannot be copied.
+	if err := os.Remove(filepath.Join(claude, "beta")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(sb.Root, "missing"), filepath.Join(beta, "broken")); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLI("target", "remove", "--all")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills")
+}
+
+// A target must stay removable when its folder cannot exist.
+func TestTargetRemove_NothingToCopyBack(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	parent := filepath.Join(sb.Home, "tool")
+	sb.WriteFile(parent, "")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + filepath.Join(parent, "skills") + "\n")
+
+	preview := sb.RunCLI("target", "remove", "claude", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "remove from config")
+	preview.AssertOutputNotContains(t, "restore contents")
+	sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+	if strings.Contains(sb.ReadFile(sb.ConfigPath), "claude") {
+		t.Error("claude is still in the config")
+	}
+}
+
+// A source on a drive that is not connected cannot be copied back, so its links
+// are all the target has left: they go only with --force.
+func TestTargetRemove_SourceNotAvailable(t *testing.T) {
+	for _, tt := range []struct{ mode, scope, left string }{
+		{"symlink", "-g", ""}, {"merge", "-g", ""}, {"symlink", "-p", ""}, {"merge", "-p", ""},
+		{"symlink", "-g", "a file"}, {"merge", "-g", "a file"},
+	} {
+		mode, scope := tt.mode, tt.scope
+		t.Run(mode+" "+scope+" "+tt.left, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			cwd, source, configPath := sb.Root, sb.SourcePath, sb.ConfigPath
+			skills := filepath.Join(sb.Home, "tool", "skills")
+			if scope == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				source = filepath.Join(cwd, ".skillshare", "skills")
+				configPath = filepath.Join(cwd, ".skillshare", "config.yaml")
+				skills = filepath.Join(cwd, ".claude", "skills")
+				sb.WriteFile(configPath, "targets:\n  - name: claude\n    skills:\n      mode: "+mode+"\n")
+			} else {
+				sb.WriteConfig("source: " + source + "\nmode: " + mode + "\ntargets:\n  claude:\n    path: " + skills + "\n")
+			}
+			sb.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), "---\nname: alpha\n---\n# Alpha")
+			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(cwd, append(args, scope)...) }
+			run("sync").AssertSuccess(t)
+			if err := os.Rename(source, filepath.Join(sb.Root, "unmounted")); err != nil {
+				t.Fatal(err)
+			}
+			if tt.left != "" {
+				sb.WriteFile(source, tt.left)
+			}
+			link := skills
+			if mode == "merge" {
+				link = filepath.Join(skills, "alpha")
+			}
+			linked := func() bool { _, err := os.Readlink(link); return err == nil }
+			before := sb.ReadFile(configPath)
+
+			preview := run("target", "remove", "claude", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "would not be removed")
+			refused := run("target", "remove", "claude")
+			refused.AssertFailure(t)
+			refused.AssertAnyOutputContains(t, "--force")
+			if !linked() || sb.ReadFile(configPath) != before {
+				t.Fatal("a refused removal changed the target")
+			}
+
+			run("target", "remove", "claude", "--force", "--dry-run").AssertAnyOutputContains(t, "would remove its links")
+			if !linked() {
+				t.Fatal("dry run removed the link")
+			}
+			forced := run("target", "remove", "claude", "--force")
+			forced.AssertSuccess(t)
+			forced.AssertAnyOutputContains(t, "no skills were copied back")
+			if linked() || strings.Contains(sb.ReadFile(configPath), "claude") {
+				t.Error("--force left the link or the target")
+			}
+		})
+	}
+}
+
+// Without a link into the source there is nothing to lose, manifest or not.
+func TestTargetRemove_SourceNotAvailableWithoutLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	skills := filepath.Join(sb.Home, "tool", "skills")
+	own := filepath.Join(skills, "mine", "SKILL.md")
+	sb.WriteFile(own, "# Mine")
+	sb.WriteFile(filepath.Join(skills, ".skillshare-manifest.json"), `{"managed":{}}`)
+	sb.WriteConfig("source: " + filepath.Join(sb.Root, "gone") + "\ntargets:\n  claude:\n    path: " + skills + "\n")
+
+	sb.RunCLI("target", "remove", "claude").AssertSuccess(t)
+	if got := sb.ReadFile(own); got != "# Mine" {
+		t.Errorf("own skill changed: %q", got)
+	}
+}
+
+func TestTargetRemove_AllKeepsTargetsOfAMissingSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	source := filepath.Join(sb.Root, "drive")
+	linked, own := filepath.Join(sb.Home, "linked"), filepath.Join(sb.Home, "own")
+	if err := os.Symlink(source, linked); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(own, "mine", "SKILL.md"), "# Mine")
+	sb.WriteConfig("source: " + source + "\ntargets:\n  linked:\n    path: " + linked + "\n  own:\n    path: " + own + "\n")
+
+	sb.RunCLI("target", "remove", "--all").AssertFailure(t)
+	cfg := sb.ReadFile(sb.ConfigPath)
+	if !strings.Contains(cfg, "linked:") || strings.Contains(cfg, "own:") {
+		t.Errorf("want only linked left in the config:\n%s", cfg)
+	}
+}
+
 func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -557,6 +699,79 @@ func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 	result.AssertAnyOutputContains(t, "opencode also reads ~/.claude/skills")
 	if _, err := os.Lstat(filepath.Join(claude, "alpha")); err != nil {
 		t.Fatalf("dry run changed the folder: %v", err)
+	}
+}
+
+func TestTargetRemove_LinkedSkill(t *testing.T) {
+	for _, scope := range []string{"global", "project", "symlink"} {
+		t.Run(scope, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			diary := filepath.Join(checkout, "foo")
+			run := sb.RunCLI
+			var target, source string
+			files := map[string]string{"SKILL.md": "# Ordinary"}
+			if scope == "project" {
+				root := sb.SetupProjectDir("claude")
+				target = filepath.Join(root, ".claude", "skills")
+				source = filepath.Dir(sb.CreateProjectSkill(root, "ordinary", files))
+				run = func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, "-p")...) }
+			} else {
+				mode := "merge"
+				if scope == "symlink" {
+					mode = "symlink"
+					target = filepath.Join(sb.Home, ".claude", "skills")
+				} else {
+					target = sb.CreateTarget("claude")
+				}
+				source = sb.SourcePath
+				sb.CreateSkill("ordinary", files)
+				sb.WriteConfig("source: " + source + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: " + mode + "\n")
+			}
+			run("link", diary, "--name", "foo", "--enable").AssertSuccess(t)
+			run("sync").AssertSuccess(t)
+			if filepath.Separator == '/' {
+				sb.WriteFile(filepath.Join(diary, "a", "b"), "one")
+				sb.WriteFile(filepath.Join(diary, `a\b`), "two")
+			}
+			broken := filepath.Join(diary, "broken")
+			if err := os.Symlink(filepath.Join(sb.Root, "missing"), broken); err != nil {
+				t.Fatal(err)
+			}
+			failed := run("target", "remove", "claude")
+			failed.AssertFailure(t)
+			failed.AssertAnyOutputContains(t, "broken")
+			links := []string{filepath.Join(target, "foo"), filepath.Join(target, "ordinary")}
+			if scope == "symlink" {
+				links = []string{target}
+			}
+			for _, path := range links {
+				if !sb.IsSymlink(path) {
+					t.Fatalf("%s link lost", path)
+				}
+			}
+			if err := os.Remove(broken); err != nil {
+				t.Fatal(err)
+			}
+			run("target", "remove", "claude").AssertSuccess(t)
+			if sb.IsSymlink(target) {
+				t.Fatal("folder still linked")
+			}
+			if filepath.Separator == '/' {
+				if sb.ReadFile(filepath.Join(target, "foo", "a", "b")) != "one" || sb.ReadFile(filepath.Join(target, "foo", `a\b`)) != "two" {
+					t.Fatal("distinct filenames collapsed")
+				}
+			}
+			if !sb.IsSymlink(filepath.Join(source, "foo")) {
+				t.Fatal("source link lost")
+			}
+			for _, name := range []string{"foo", "ordinary"} {
+				path := filepath.Join(target, name)
+				if sb.IsSymlink(path) || sb.ReadFile(filepath.Join(path, "SKILL.md")) != sb.ReadFile(filepath.Join(source, name, "SKILL.md")) {
+					t.Fatalf("expected independent copy of %s", name)
+				}
+			}
+		})
 	}
 }
 

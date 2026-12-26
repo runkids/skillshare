@@ -362,6 +362,8 @@ skillshare install <source> --update
 skillshare install <source> --force
 ```
 
+`--update`는 설치된 skill이 같은 source에서 온 경우에만 동작합니다. 직접 만든 skill을 유지하려면 `--name`으로 다른 이름을 지정해 설치하세요.
+
 ### `git failed (exit 128): repository not found or authentication required`
 
 **Cause:** repository URL이 잘못되었거나, repo가 존재하지 않거나, 인증이 누락되었습니다.
