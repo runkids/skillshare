@@ -828,7 +828,7 @@ your own plugin store.
   install natively and import. Command-based sources are not auto-approved.
 - Complete source snapshots retain plugin scripts, assets, and safe relative
   symlinks (including `AGENTS.md → CLAUDE.md`). Absolute, escaping, dangling,
-  cyclic, and `.git`-referencing links and special files are rejected; sources are limited to 20,000 files and 100 MiB.
+  cyclic, and `.git`-referencing links and special files are rejected; sources are limited to 20,000 files and 100 MiB. For a marketplace repository over that limit, the limit applies to each declared plugin folder and the files its links need, and only those and the marketplace files are copied.
 - Native installation is not proof of runtime activation. Restart/reload the
   Agent and complete authentication or hook trust in that Agent.
 - Codex runs `codex` from `PATH`. When it is not there, Skillshare tries Homebrew's

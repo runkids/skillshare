@@ -87,6 +87,10 @@ func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry
 		if b.Source != source || b.SourceRef != ref || b.Digest == "" || b.Cleanup || b.ContextChanged || !s.ownedSnapshot(b, target) {
 			continue
 		}
+		// A snapshot of one package from a large source cannot answer for the others.
+		if _, err := os.Stat(filepath.Join(s.snapshotPath(b, target), partialMarker)); err == nil {
+			continue
+		}
 		found, err := discoverRoot(filepath.Join(s.snapshotPath(b, target), "content"), b.Source, entry)
 		if err != nil {
 			continue

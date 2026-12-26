@@ -70,7 +70,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	if err != nil {
 		return "", err
 	}
-	if d.Digest != b.Digest {
+	if d.digestFor(b.Plugin) != b.Digest {
 		return "", fmt.Errorf("plugin source changed; preview an update before synchronizing")
 	}
 	var candidate *Candidate
@@ -92,7 +92,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 		return "", err
 	}
 	defer os.RemoveAll(temp)
-	if err := copyTree(root, filepath.Join(temp, "content")); err != nil {
+	if err := copyTree(root, filepath.Join(temp, "content"), candidate.ignore); err != nil {
 		return "", err
 	}
 	// Catch local edits during the copy. Hash the copy before adding our catalog.
@@ -100,7 +100,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	if err != nil {
 		return "", err
 	}
-	if copied != d.Digest {
+	if copied != b.Digest {
 		return "", fmt.Errorf("source changed while copying; preview again")
 	}
 	agent := s.agentOf(target)
@@ -138,6 +138,11 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	}
 	if err := os.WriteFile(filepath.Join(temp, ".skillshare-digest"), []byte(b.Digest), 0600); err != nil {
 		return "", err
+	}
+	if candidate.ignore != nil {
+		if err := os.WriteFile(filepath.Join(temp, partialMarker), nil, 0600); err != nil {
+			return "", err
+		}
 	}
 	backup := expected + ".previous"
 	if _, err := os.Stat(backup); err == nil {
