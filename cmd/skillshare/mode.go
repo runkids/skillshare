@@ -172,6 +172,20 @@ func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 	return performProjectInit(root, projectInitOptions{})
 }
 
+// regeneratesProjectConfig reports whether prepareProjectConfig writes a config
+// even for a command that only reads: the project ignores it and it is missing.
+func regeneratesProjectConfig(root string) bool {
+	if projectConfigExists(root) {
+		return false
+	}
+	dir, ok := projectdir.FindPartial(root)
+	if !ok {
+		return false
+	}
+	gitignored, err := isConfigGitignored(dir)
+	return err == nil && gitignored
+}
+
 // projectDirHasContent reports whether the project directory holds authored
 // skills or agents that a regenerated config would no longer describe.
 func projectDirHasContent(dir string) bool {

@@ -307,7 +307,7 @@ skillshare install ./my-skill -p
 
 다른 source나 브랜치에서 같은 skill을 다시 설치하면(제거한 뒤, 또는 `--force`로 기존 복사본 위에) `.skillshare/config.yaml`의 항목과 `skills.lock.json`의 pin이 교체되어 팀원도 새 source에서 설치합니다. 그 밖의 항목은 이 머신의 설치 기록으로 다시 쓰이지 않습니다.
 
-모든 실행이 같은 상태 디렉터리(`XDG_STATE_HOME`)를 사용하는 한, 한 번에 하나의 `install -p`만 프로젝트를 변경합니다. 다른 install이 이미 같은 프로젝트에 설치 중이면 두 번째 install은 끝날 때까지 최대 1분간 기다린 뒤, 그래도 끝나지 않으면 아무것도 설치하지 않고 `another skillshare process is still installing into this project; retry when it finishes` 메시지와 함께 중단됩니다. 선택 또는 설정 프롬프트에서 대기 중인 install도 프로젝트를 점유하므로, 다른 install이 계속 진행되게 하려면 프롬프트에 답하거나 취소하세요. `--dry-run`은 프로젝트에 아직 `.skillshare/config.yaml`이 없을 때만 기다립니다. 이때는 설정 과정에서 이 파일을 쓰기 때문입니다.
+모든 실행이 같은 상태 디렉터리(`XDG_STATE_HOME`)를 사용하고 macOS에서 프로젝트 경로의 대소문자 표기도 같다면, 한 번에 하나의 `install -p`만 프로젝트를 변경합니다. 다른 install이 이미 같은 프로젝트에 설치 중이면 두 번째 install은 끝날 때까지 최대 1분간 기다린 뒤, 그래도 끝나지 않으면 아무것도 설치하지 않고 `another skillshare process is still installing into this project; retry when it finishes` 메시지와 함께 중단됩니다. 선택 또는 설정 프롬프트에서 대기 중인 install도 프로젝트를 점유하므로, 다른 install이 계속 진행되게 하려면 프롬프트에 답하거나 취소하세요. `--dry-run`은 `.skillshare/config.yaml`이 없고 Git에서 무시될 때(`init -p --config local`)만 기다립니다. 이때는 새 파일을 쓰기 때문입니다. 홈 디렉터리가 없는 CI 사용자처럼 상태 디렉터리에 쓸 수 없으면 install은 기다리지 않고 진행하며 경고를 표시합니다(`--json`에서는 `warnings`). 그런 환경에서는 install을 한 번에 하나씩 실행하세요.
 
 **project 모드의 tracked repo**는 global과 동일하게 동작합니다 — repo는 `.git`이 보존된 채 clone되고 `.skillshare/.gitignore`에 추가됩니다(기본적으로 `.skillshare/logs/`, `.skillshare/trash/`, `.skillshare/backups/`, `.metadata.json` 파일도 함께 무시됩니다). `tracked: true` 플래그는 `.skillshare/config.yaml`에 자동으로 기록됩니다.
 

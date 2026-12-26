@@ -13,9 +13,14 @@ import (
 	"skillshare/internal/utils"
 )
 
+// lockWait is how long LockConfig waits for a caller that sets no deadline.
+var lockWait = 10 * time.Second
+
 // LockConfig serializes project mutations across CLI and dashboard processes.
 // Callers reload after acquisition and hold the lock through detach and save.
-// Other config writers do not participate. Read-only previews skip the lock.
+// Other config writers do not participate. Reads and previews must not call it,
+// except a preview that has to write a missing config first. A deadline on ctx
+// replaces lockWait.
 // The lock lives in the state dir, like the MCP and hooks locks, so it never
 // lands in a config folder that skillshare push commits.
 func LockConfig(ctx context.Context, path string) (func(), error) {
@@ -30,7 +35,7 @@ func LockConfig(ctx context.Context, path string) (func(), error) {
 	lock := flock.New(file)
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
+		ctx, cancel = context.WithTimeout(ctx, lockWait)
 		defer cancel()
 	}
 	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)

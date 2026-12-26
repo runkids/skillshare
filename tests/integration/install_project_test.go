@@ -775,3 +775,56 @@ func TestInstallProject_WaitsForConfigLock(t *testing.T) {
 		})
 	}
 }
+
+// A preview that writes nothing answers at once and leaves no lock behind.
+func TestInstallProject_PreviewDoesNotTakeTheLock(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		init bool
+		want string
+	}{
+		{"project", true, "nothing was written"},
+		{"folder without a project", false, "project not initialized"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			state := filepath.Join(sb.Root, "state")
+			t.Setenv("XDG_STATE_HOME", state)
+			root := filepath.Join(sb.Root, "folder")
+			if tc.init {
+				root = sb.SetupProjectDir("claude")
+			}
+			writeSkill(t, root, "alpha", "alpha", "Notes")
+
+			result := sb.RunCLIInDir(root, "install", "./alpha", "-p", "--dry-run")
+
+			result.AssertAnyOutputContains(t, tc.want)
+			if sb.FileExists(filepath.Join(state, "skillshare", "projects")) {
+				t.Error("the preview took the lock")
+			}
+		})
+	}
+}
+
+// A CI user often has no home folder it can write, where the lock would live.
+func TestInstallProject_WorksWithoutAPlaceForTheLock(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	writeSkill(t, root, "alpha", "alpha", "Notes")
+	blocked := filepath.Join(sb.Root, "blocked")
+	sb.WriteFile(blocked, "")
+	t.Setenv("XDG_STATE_HOME", blocked)
+
+	installed := sb.RunCLIInDir(root, "install", "./alpha", "-p", "--json")
+	installed.AssertSuccess(t)
+	var out struct{ Skills, Warnings []string }
+	if err := json.Unmarshal([]byte(installed.Stdout), &out); err != nil || len(out.Skills) != 1 ||
+		len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "not protected from another install") {
+		t.Errorf("--json = %s, %v, want alpha and a warning", installed.Stdout, err)
+	}
+	frozen := sb.RunCLIInDir(root, "install", "-p", "--frozen")
+	frozen.AssertSuccess(t)
+	frozen.AssertAnyOutputContains(t, "not protected from another install")
+}
