@@ -461,11 +461,12 @@ skillshare install runkids/feature-radar
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` のヒントには、（該当する場合）`--into` を含む正しいフラグが常に表示されます。
+`--name` や `--into` などのオプションはそのままにして、同じコマンドに `--force` を付けて再実行してください。`--force` はコマンドが選択するすべてに適用され、その監査の検出結果も承認されます。一部の skill だけを置き換えるには、`--all` や `--yes` の代わりに `--skill` を使ってください。`--json` も、名前を指定しない限りすべてを選択します。`--track` では常にリポジトリ全体が置き換えられます。
+
+その名前が他の skill をまとめるフォルダのものである場合、`--force` はフォルダを中の skill ごと削除します。別の名前（`--name`）か別のフォルダ（`--into`）にインストールしてください。
 
 ## よくある使用例
 

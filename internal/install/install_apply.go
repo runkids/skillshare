@@ -510,12 +510,11 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 			return handleUpdate(source, destPath, result, opts)
 		}
 		if !opts.Force && !opts.DryRun {
-			hint := buildForceHint(source.Raw, opts.Into)
 			var recorded *MetadataEntry
 			if rel, err := filepath.Rel(opts.SourceDir, destPath); err == nil {
 				recorded = LoadMetadataOrNew(opts.SourceDir).GetExact(rel)
 			}
-			if err := checkExistingConflict(destPath, recorded, source.CloneURL, source.Subdir, hint); err != nil {
+			if err := checkExistingConflict(destPath, recorded, source.CloneURL, source.Subdir); err != nil {
 				return nil, err
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
@@ -737,9 +736,6 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	stage := false
 	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
 		if !opts.Force && !opts.DryRun {
-			// Use the original repo URL for force hints, not the per-skill
-			// fullSource URL (which isn't a valid install target).
-			hint := buildForceHint(discovery.Source.Raw, opts.Into)
 			store := LoadMetadataOrNew(opts.SourceDir)
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)
@@ -748,7 +744,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 				return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
 			}
 			if !knownUpdate {
-				if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir, hint); err != nil {
+				if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir); err != nil {
 					return nil, err
 				}
 			}
