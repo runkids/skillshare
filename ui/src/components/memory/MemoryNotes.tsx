@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { flushSync } from 'react-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Plus, Search } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryNote } from '../../api/memory';
-import { useT } from '../../i18n';
+import { plural, useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -17,10 +18,18 @@ import { useToast } from '../Toast';
 import InstructionsEditorDialog from '../instructions/InstructionsEditorDialog';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import MemoryBrowser from './MemoryBrowser';
+import MemoryChecks from './MemoryChecks';
 import MemoryGuidance from './MemoryGuidance';
+import MemoryHandoffs from './MemoryHandoffs';
+import type { HandoffDraft } from './NewHandoffDialog';
 import { MemorySummary } from './MemoryOverview';
+import MemoryRecall from './MemoryRecall';
+import { useMemoryHandoffs } from './useMemoryHandoffs';
+import { useReturnFocus } from './useReturnFocus';
 import { Checkbox } from '../Checkbox';
 import { invalidate } from '../../lib/queryEvents';
+
+const HANDOFFS_ID = 'memory-handoffs';
 
 /** creating: the New note dialog, opened from the page header. */
 export default function MemoryNotes({
@@ -35,6 +44,7 @@ export default function MemoryNotes({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<MemoryNote | null>(null);
+  useReturnFocus(!!editing);
   const [deleting, setDeleting] = useState<MemoryNote | null>(null);
   const [moving, setMoving] = useState<MemoryNote | null>(null);
   const [newPath, setNewPath] = useState('');
@@ -43,31 +53,28 @@ export default function MemoryNotes({
   const [busy, setBusy] = useState(false);
   const [linkIndex, setLinkIndex] = useState(true);
   const [notice, setNotice] = useState('');
+  const [handoffDraft, setHandoffDraft] = useState<HandoffDraft | null>(null);
   const [backupPath, setBackupPath] = useState('');
-  const { data, isPending, error } = useQuery({
-    placeholderData: keepPreviousData,
-    queryKey: queryKeys.memory.list(search),
-    queryFn: () => api.listMemoryNotes(search),
-    staleTime: staleTimes.extras,
-  });
-  const { data: allNotes } = useQuery({
-    queryKey: queryKeys.memory.list(''),
+  const query = search.trim();
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: queryKeys.memory.list,
     queryFn: () => api.listMemoryNotes(),
-    enabled: !!search,
     staleTime: staleTimes.extras,
   });
+  const { data: handoffs } = useMemoryHandoffs();
+  const pending = handoffs?.handoffs.filter((handoff) => handoff.status === 'pending').length ?? 0;
   const errorMessage = (error: unknown) =>
     error instanceof ApiError && error.code === 'memory_conflict'
       ? t('memory.conflict')
       : error instanceof ApiError && error.code === 'memory_destination_exists'
         ? t('memory.destinationExists')
         : instructionsErrorMessage(error, t);
-  const refresh = () => void invalidate(queryClient, 'memoryNotesChanged');
+  const refresh = () => invalidate(queryClient, 'memoryNotesChanged');
   const initialize = async () => {
     setBusy(true);
     try {
       await api.initMemory();
-      refresh();
+      void refresh();
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -82,10 +89,58 @@ export default function MemoryNotes({
       setBackupPath(`${data?.root}/${deleting.path}`);
       setDeleting(null);
       setEditing(null);
-      refresh();
+      void refresh();
       toast(t('memory.deleted'), 'success');
     } catch (err) {
       toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openNote = (path: string) => {
+    setSearch('');
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('note', path);
+      return next;
+    });
+  };
+  const openHit = async (path: string) => {
+    // Recall reads disk, so the tree may predate a note created by another tool.
+    if (!data?.notes.some((note) => note.path === path)) {
+      const latest = await refetch();
+      if (latest.error || !latest.data?.notes.some((note) => note.path === path)) {
+        toast(latest.error ? errorMessage(latest.error) : t('memory.noMatches'), 'error');
+        return;
+      }
+    }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.memory.content(path) });
+    openNote(path);
+  };
+  const editNote = async (path: string) => {
+    try {
+      setEditing(await api.readMemoryNote(path));
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
+  };
+  const addToIndex = async (path: string) => {
+    if (!data?.index?.version || busy) return;
+    setBusy(true);
+    try {
+      await api.linkMemoryIndex(path, data.index.version);
+      setNotice('');
+    } catch (err) {
+      toast(
+        err instanceof ApiError && err.code === 'memory_conflict'
+          ? t('memory.indexChanged')
+          : errorMessage(err),
+        'error',
+      );
+    }
+    // Also after a refusal: INDEX.md may have moved on, and the next try needs its new version.
+    try {
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -96,14 +151,9 @@ export default function MemoryNotes({
     try {
       const note = await api.moveMemoryNote(moving.path, newPath.trim(), moving.version);
       setBackupPath(`${data?.root}/${moving.path}`);
-      setSearch('');
       setMoving(null);
-      refresh();
-      setParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('note', note.path);
-        return next;
-      });
+      void refresh();
+      openNote(note.path);
       toast(t('memory.moved'), 'success');
     } catch (err) {
       toast(errorMessage(err), 'error');
@@ -134,7 +184,7 @@ export default function MemoryNotes({
       setCreating(false);
       setName('');
       setEditing(note);
-      refresh();
+      void refresh();
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -151,21 +201,42 @@ export default function MemoryNotes({
       </div>
     );
   if (!data) return null;
-  const guidance = (
-    <MemoryGuidance
-      initialized={data.initialized}
-      instructions={data.instructions}
-      root={data.root}
-    />
+  const footer = (
+    <>
+      <MemoryHandoffs id={HANDOFFS_ID} draft={handoffDraft} setDraft={setHandoffDraft} />
+      <MemoryGuidance
+        initialized={data.initialized}
+        instructions={data.instructions}
+        root={data.root}
+      />
+    </>
   );
 
   return (
     <section className="@container flex flex-col gap-6" aria-label={t('memory.title')}>
-      <MemorySummary data={search && allNotes ? allNotes : data} />
+      <MemorySummary data={data}>
+        {/* Also when a starter file is gone: that is one of the things it reports. */}
+        {data.notes.length > 0 && (
+          <MemoryChecks data={data} onOpen={openNote} onEdit={editNote} onLinkIndex={addToIndex} />
+        )}
+        {pending > 0 && (
+          <button
+            type="button"
+            className="ss-more"
+            onClick={() => {
+              // The handoffs are off the page during a search.
+              flushSync(() => setSearch(''));
+              document.getElementById(HANDOFFS_ID)?.scrollIntoView();
+            }}
+          >
+            {t(plural('memory.handoff.pending', pending), { count: pending })}
+          </button>
+        )}
+      </MemorySummary>
       {data.initialized &&
         data.notes.length > 0 &&
         data.notes.every((note) => note.starter) &&
-        !search && <div className="ss-note inf">{t('memory.starterHint')}</div>}
+        !query && <div className="ss-note inf">{t('memory.starterHint')}</div>}
       {notice && (
         <div role="status" className="ss-note warn">
           {notice}
@@ -176,12 +247,7 @@ export default function MemoryNotes({
           {t('memory.restoreNote')}
         </Link>
       )}
-      {(data.index?.broken_links.length ?? 0) > 0 && (
-        <div className="ss-note warn">
-          <span>{t('memory.brokenLinks', { paths: data.index!.broken_links.join(', ') })}</span>
-        </div>
-      )}
-      {data.notes.length === 0 && !search ? (
+      {data.notes.length === 0 ? (
         <>
           <EmptyState
             icon={BookOpen}
@@ -196,7 +262,7 @@ export default function MemoryNotes({
               )
             }
           />
-          {guidance}
+          {footer}
         </>
       ) : (
         <MemoryBrowser
@@ -210,7 +276,7 @@ export default function MemoryNotes({
             setNewPath(note.path);
           }}
           search={
-            <label className="ss-inp h-[34px] w-full">
+            <label className="ss-inp shrink-0 h-[34px] w-full">
               <Search size={15} className="shrink-0 text-ink-3" />
               <input
                 type="search"
@@ -221,25 +287,13 @@ export default function MemoryNotes({
               />
             </label>
           }
-          empty={
-            <EmptyState
-              icon={Search}
-              title={t('memory.noMatches')}
-              description={t('memory.emptyHint')}
-            />
+          results={
+            query ? <MemoryRecall query={query} notes={data.notes} onOpen={openHit} /> : undefined
           }
-          footer={guidance}
+          onOpen={openNote}
+          footer={footer}
           index={data.index}
-          onLinkIndex={async (path) => {
-            if (!data.index?.version) return;
-            try {
-              await api.linkMemoryIndex(path, data.index.version);
-              setNotice('');
-              refresh();
-            } catch (err) {
-              setNotice(errorMessage(err));
-            }
-          }}
+          onLinkIndex={addToIndex}
         />
       )}
       {editing && (
@@ -259,7 +313,7 @@ export default function MemoryNotes({
           onSave={async (content) => {
             const saved = await api.writeMemoryNote(editing.path, content, editing.version);
             setEditing(saved);
-            refresh();
+            void refresh();
             return t('memory.saved');
           }}
         />

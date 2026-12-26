@@ -8,6 +8,8 @@ export interface MemoryNote {
   invalid?: string;
   modified_at?: string;
   starter?: boolean;
+  /** The note that replaced this one, when its link resolves. */
+  superseded_by?: string;
 }
 
 export interface MemoryIndex {
@@ -65,10 +67,118 @@ export interface MemoryOverviewResponse {
   notes: MemoryNote[];
 }
 
+export interface MemoryRecallHit {
+  path: string;
+  heading: string;
+  start: number;
+  end: number;
+  excerpt: string;
+  /** The query's terms this section holds, lower case. */
+  matched: string[];
+  /** Some of the query's terms are missing. */
+  partial: boolean;
+  /** The older note that matched; this section belongs to its replacement. */
+  replaces?: string;
+  warning?: MemoryReplacementProblem;
+}
+
+export type MemoryReplacementProblem =
+  | 'replacement_missing'
+  | 'replacement_cycle'
+  | 'replacement_invalid'
+  | 'replacement_conflict';
+
+export interface MemoryFinding {
+  code:
+    | 'index_error'
+    | 'broken_link'
+    | 'unindexed'
+    | 'unreadable'
+    | 'large_index'
+    | 'duplicate'
+    | 'replacement';
+  path: string;
+  /** Every note involved; a duplicate names both. */
+  paths: string[];
+  /** English advice from the CLI. */
+  detail: string;
+  /** Each place a duplicate stands, the same note twice included. */
+  locations?: { path: string; start: number; end: number }[];
+  start?: number;
+  end?: number;
+  /** The link's missing destination. */
+  target?: string;
+  reason?: string;
+  chars?: number;
+  limit?: number;
+}
+
+export interface MemoryBrief {
+  text: string;
+  truncated: boolean;
+  /** How many matches did not fit the budget. */
+  omitted: number;
+}
+
+export interface MemoryHandoff {
+  id: string;
+  content: string;
+  status: 'pending' | 'claimed' | 'completed';
+  version: string;
+  owner?: string;
+  branch?: string;
+  commit?: string;
+  path: string;
+  /** Empty in a preview, which writes nothing. */
+  updated_at: string;
+  current_branch?: string;
+  current_commit?: string;
+  warnings: ('branch_mismatch' | 'commit_mismatch')[];
+}
+
+export interface MemoryHandoffsResponse {
+  /** Pending and claimed ones. A completed one is left out but still holds its ID. */
+  handoffs: MemoryHandoff[];
+  invalid: { path: string; error: string }[];
+  root: string;
+  template: string;
+}
+
+const writeHandoff = (body: Record<string, string>) =>
+  http.post<MemoryHandoff>('/extras/memory/handoffs', body);
+
 export const memoryApi = {
   getMemoryOverview: () => http.get<MemoryOverviewResponse>('/extras/memory/recent'),
-  listMemoryNotes: (search = '') =>
-    http.get<MemoryNotesResponse>(`/extras/memory/notes?search=${encodeURIComponent(search)}`),
+  listMemoryNotes: () => http.get<MemoryNotesResponse>('/extras/memory/notes'),
+  recallMemory: (
+    query: string,
+    opts: { limit?: number; includeSuperseded?: boolean } = {},
+    signal?: AbortSignal,
+  ) => {
+    const params = new URLSearchParams({ query });
+    if (opts.limit) params.set('limit', String(opts.limit));
+    if (opts.includeSuperseded) params.set('include_superseded', 'true');
+    return http.get<{ hits: MemoryRecallHit[] }>(`/extras/memory/recall?${params}`, signal);
+  },
+  checkMemory: (signal?: AbortSignal) =>
+    http.get<{ findings: MemoryFinding[] }>('/extras/memory/doctor', signal),
+  /** `handoffs` works in a project only. */
+  briefMemory: (query: string, budget: number, handoffs: boolean, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ query, budget: String(budget) });
+    if (handoffs) params.set('handoffs', 'true');
+    return http.get<MemoryBrief>(`/extras/memory/brief?${params}`, signal);
+  },
+  // Handoffs exist in a project only.
+  listMemoryHandoffs: (signal?: AbortSignal) =>
+    http.get<MemoryHandoffsResponse>('/extras/memory/handoffs', signal),
+  previewMemoryHandoff: (id: string, content: string) =>
+    writeHandoff({ action: 'preview', id, content }),
+  createMemoryHandoff: (id: string, content: string) =>
+    writeHandoff({ action: 'create', id, content }),
+  claimMemoryHandoff: (id: string, version: string, owner: string) =>
+    writeHandoff({ action: 'claim', id, version, owner }),
+  completeMemoryHandoff: (id: string, version: string) =>
+    writeHandoff({ action: 'complete', id, version }),
   initMemory: () => http.post<{ success: boolean; root: string }>('/extras/memory/init'),
   getMemoryGuidance: () => http.get<MemoryGuidance>('/extras/memory/guidance'),
   planMemoryGuidance: (targets: string[], modes: Record<string, MemoryUpdateMode>) =>

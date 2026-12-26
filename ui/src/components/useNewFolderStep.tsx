@@ -1,4 +1,5 @@
-import { useState, type AnimationEvent } from 'react';
+import { useState } from 'react';
+import { useStepMotion } from '../hooks/useStepMotion';
 import { useT } from '../i18n';
 import { newFolderPath, type FolderOption } from '../lib/moveFolders';
 import Button from './Button';
@@ -32,35 +33,28 @@ export function useNewFolderStep({
 }: Options) {
   const t = useT();
   const [draft, setDraft] = useState({ parent: '', name: '' });
-  // Which way the dialog's content just moved, until its slide-in has played.
-  const [dir, setDir] = useState<'fwd' | 'back' | null>(null);
+  const { slide, motion } = useStepMotion();
   const path = newFolderPath(draft.parent, draft.name);
   const back = () => {
-    setDir('back');
+    slide('back');
     onBack();
   };
   const use = () => {
     if (!path) return;
-    setDir('back');
+    slide('back');
     onUse(path);
   };
   return {
     start: (parent: string) => {
       setDraft({ parent, name: '' });
-      setDir('fwd');
+      slide('fwd');
     },
     back,
     /**
      * For the dialog's header, body and footer, each keyed by the step it shows: the slide-in class
      * and the handler that clears it, so a later change of content does not slide too.
      */
-    motion: {
-      className: dir === 'fwd' ? 'animate-step-fwd' : dir === 'back' ? 'animate-step-back' : '',
-      // A child's own animation (a dropdown, a spinner) bubbles up here; only the slide-in counts.
-      onAnimationEnd: (e: AnimationEvent<HTMLElement>) => {
-        if (e.target === e.currentTarget) setDir(null);
-      },
-    },
+    motion,
     title: t('folderPicker.newTitle'),
     sub: t('folderPicker.newHint'),
     body: (

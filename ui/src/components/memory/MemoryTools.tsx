@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useOverviewQuery } from '../../hooks/useSharedQueries';
@@ -7,8 +8,24 @@ import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
+import MemoryBrief from './MemoryBrief';
+import { useReturnFocus } from './useReturnFocus';
 
-export default function MemoryTools({ root, disabled }: { root: string; disabled: boolean }) {
+type Mode = 'trial' | 'organize' | 'dream' | 'brief';
+
+export default function MemoryTools({
+  root,
+  disabled,
+  start = 'trial',
+  children,
+}: {
+  root: string;
+  disabled: boolean;
+  /** The tab it opens on. */
+  start?: Mode;
+  /** What the button says, instead of the dialog's name. */
+  children?: ReactNode;
+}) {
   const t = useT();
   const { data: overview } = useOverviewQuery();
   const scopeReady =
@@ -17,7 +34,8 @@ export default function MemoryTools({ root, disabled }: { root: string; disabled
   const promptId = useId();
   const [marker, setMarker] = useState('');
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<'trial' | 'organize' | 'dream'>('trial');
+  useReturnFocus(open);
+  const [mode, setMode] = useState<Mode>(start);
   const [showPrompt, setShowPrompt] = useState(false);
   const copy = (value: string, primary = false, title = t('memory.copyPrompt')) => (
     <CopyButton
@@ -39,15 +57,35 @@ export default function MemoryTools({ root, disabled }: { root: string; disabled
           // The fresh-session prompt must not disclose the value it asks the agent to retrieve.
           prompt: t(`memory.trial.${step}.prompt`, step === 'read' ? { root } : { root, marker }),
         }))
-      : [`memory.${mode}.paste`, `memory.${mode}.propose`, 'memory.approveStep'].map((key) => ({
-          title: t(key),
-          hint: '',
-          prompt: '',
-        }));
+      : mode === 'brief'
+        ? []
+        : [`memory.${mode}.paste`, `memory.${mode}.propose`, 'memory.approveStep'].map((key) => ({
+            title: t(key),
+            hint: '',
+            prompt: '',
+          }));
   const prompt =
-    mode === 'trial'
-      ? steps.map((step, i) => `${i + 1}. ${step.title}\n${step.prompt}`).join('\n\n')
-      : `${t('memory.reviewContext', { root, scope: t(overview?.isProjectMode ? 'app.project' : 'app.global'), projectRoot: overview?.projectRoot ?? '—' })}\n\n${t(`memory.${mode}Prompt`, { root })}`;
+    mode === 'brief'
+      ? ''
+      : mode === 'trial'
+        ? steps.map((step, i) => `${i + 1}. ${step.title}\n${step.prompt}`).join('\n\n')
+        : `${t('memory.reviewContext', { root, scope: t(overview?.isProjectMode ? 'app.project' : 'app.global'), projectRoot: overview?.projectRoot ?? '—' })}\n\n${t(`memory.${mode}Prompt`, { root })}`;
+  const tabs = (
+    <SegmentedControl
+      className="self-start"
+      value={mode}
+      onChange={(value) => {
+        setMode(value);
+        setShowPrompt(false);
+      }}
+      options={[
+        { value: 'trial', label: t('memory.trial') },
+        { value: 'organize', label: t('memory.organize') },
+        { value: 'dream', label: t('memory.dream') },
+        { value: 'brief', label: t('memory.brief.title') },
+      ]}
+    />
+  );
   return (
     <>
       <Button
@@ -65,11 +103,11 @@ export default function MemoryTools({ root, disabled }: { root: string; disabled
           }
           setMarker(value);
           setOpen(true);
-          setMode('trial');
+          setMode(start);
           setShowPrompt(false);
         }}
       >
-        {t('memory.tools')}
+        {children ?? t('memory.tools')}
       </Button>
       <DialogShell
         open={open && !!root && scopeReady}
@@ -79,63 +117,57 @@ export default function MemoryTools({ root, disabled }: { root: string; disabled
         ariaLabel={t('memory.tools')}
       >
         <DialogHeader title={t('memory.tools')} onClose={close} />
-        <div className="db !gap-5">
-          <SegmentedControl
-            className="self-start"
-            value={mode}
-            onChange={(value) => {
-              setMode(value);
-              setShowPrompt(false);
-            }}
-            options={[
-              { value: 'trial', label: t('memory.trial') },
-              { value: 'organize', label: t('memory.organize') },
-              { value: 'dream', label: t('memory.dream') },
-            ]}
-          />
-          <p className="text-[14px] leading-relaxed text-ink">{t(`memory.${mode}Hint`)}</p>
-          <ol className="flex flex-col gap-4">
-            {steps.map((step, i) => (
-              <li key={step.title} className="flex items-start gap-3">
-                <span
-                  aria-hidden
-                  className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sunken text-[12px] font-semibold text-ink-2"
+        {mode === 'brief' ? (
+          <MemoryBrief tabs={tabs} />
+        ) : (
+          <>
+            <div className="db !gap-5">
+              {tabs}
+              <p className="text-[14px] leading-relaxed text-ink">{t(`memory.${mode}Hint`)}</p>
+              <ol className="flex flex-col gap-4">
+                {steps.map((step, i) => (
+                  <li key={step.title} className="flex items-start gap-3">
+                    <span
+                      aria-hidden
+                      className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sunken text-[12px] font-semibold text-ink-2"
+                    >
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <h3 className="text-[14px] font-semibold leading-snug">{step.title}</h3>
+                      {step.hint && (
+                        <p className="mt-1 text-[13px] leading-relaxed text-ink-2">{step.hint}</p>
+                      )}
+                    </div>
+                    {step.prompt &&
+                      copy(step.prompt, false, `${t('memory.copyPrompt')}: ${step.title}`)}
+                  </li>
+                ))}
+              </ol>
+              {showPrompt && (
+                <div
+                  id={promptId}
+                  className="ss-code whitespace-pre-wrap break-words max-h-72 !overflow-y-auto"
                 >
-                  {i + 1}
-                </span>
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <h3 className="text-[14px] font-semibold leading-snug">{step.title}</h3>
-                  {step.hint && (
-                    <p className="mt-1 text-[13px] leading-relaxed text-ink-2">{step.hint}</p>
-                  )}
+                  {prompt}
                 </div>
-                {step.prompt &&
-                  copy(step.prompt, false, `${t('memory.copyPrompt')}: ${step.title}`)}
-              </li>
-            ))}
-          </ol>
-          {showPrompt && (
-            <div
-              id={promptId}
-              className="ss-code whitespace-pre-wrap break-words max-h-72 !overflow-y-auto"
-            >
-              {prompt}
+              )}
             </div>
-          )}
-        </div>
-        <div className="df justify-between">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={showPrompt}
-            aria-controls={promptId}
-            onClick={() => setShowPrompt(!showPrompt)}
-          >
-            <ChevronDown size={14} className={showPrompt ? 'rotate-180' : ''} />
-            {t(showPrompt ? 'memory.hidePrompt' : 'memory.showPrompt')}
-          </Button>
-          {mode !== 'trial' && <span key={mode}>{copy(prompt, true)}</span>}
-        </div>
+            <div className="df justify-between">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={showPrompt}
+                aria-controls={promptId}
+                onClick={() => setShowPrompt(!showPrompt)}
+              >
+                <ChevronDown size={14} className={showPrompt ? 'rotate-180' : ''} />
+                {t(showPrompt ? 'memory.hidePrompt' : 'memory.showPrompt')}
+              </Button>
+              {mode !== 'trial' && <span key={mode}>{copy(prompt, true)}</span>}
+            </div>
+          </>
+        )}
       </DialogShell>
     </>
   );

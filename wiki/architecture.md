@@ -57,6 +57,22 @@ creation repairs missing starters before using the refreshed index. Unsupported
 notes remain listed and do not block valid notes. Explicit dashboard index actions
 append at EOF with version checks/backups; failed linking preserves a created
 note. Broken links are reported without rewriting user-owned index sections.
+The CLI and `handler_memory_tools.go` share request-scoped operations in
+`internal/memory`. `scanCatalog` visits readable and invalid notes once, resolves
+whole-note replacement chains, and discards bodies after each visitor. Recall
+ranks Markdown passages. Brief reuses that scan for ranked excerpts and current
+index links, reserving space for pinned guidance first. Doctor groups normalized
+paragraphs by digest and reports index and replacement problems without writes.
+Evaluation uses synthetic Go fixtures. The browser list adds `superseded_by`
+without changing the legacy CLI list or the metadata-only recent scan.
+
+Project handoffs live outside the note store in local project state, keyed by
+the canonical checkout path. Preview and resume are reads. Creation, claim and
+completion serialize the version check and atomic write under a local file lock.
+The lock covers cooperating processes on one machine. Exporting a snapshot
+does not transfer the working tree or coordinate ownership across copies.
+Keep snapshot bodies and owner names out of operation logs.
+
 Prepared writes and deletions recheck the version after backup immediately before
 replacement/removal; new notes use exclusive creation to reject concurrent creates.
 
@@ -68,6 +84,11 @@ The dashboard uses `/api/extras/memory/recent`: it counts entries from metadata
 and reads at most the two starters and four recent candidates. The full list and
 content APIs remain available to the Memory browser. Preview expansion is a
 browser preference shared across notes; collapsed previews allow 360 px.
+
+`memory.Instructions` generates CLI and dashboard guidance for both modes.
+It keeps the initial index read, scopes brief, recall and doctor to the selected
+source, and describes handoffs only for projects. Agents can read Markdown
+directly without CLI access. Existing blocks go through the normal review flow.
 
 `handler_memory_guidance.go` only resolves existing target read chains and
 instruction assignments into `memory.GuidanceInput` (including which file

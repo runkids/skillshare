@@ -138,3 +138,36 @@ func TestApplySwitchesModeInPlace(t *testing.T) {
 		t.Errorf("modes = %s, %s", Mode(after, ScopeGlobal), Mode(content, ScopeGlobal))
 	}
 }
+
+func TestInstructionsMemoryTools(t *testing.T) {
+	for _, mode := range []string{ModePassive, ModeActive} {
+		for flag, project := range map[string]string{"-g": "", "-p": "/repo"} {
+			got := Instructions("/repo/notes", project, mode)
+			for _, want := range []string{
+				"Read `INDEX.md` at the start", "skillshare extras memory brief --query \"keywords\" " + flag,
+				"skillshare extras memory recall \"keywords\" " + flag, "skillshare extras memory doctor " + flag,
+				"Superseded by", "## Pinned", "unavailable",
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("%s %s missing %q", mode, flag, want)
+				}
+			}
+			for _, cmd := range []string{"handoff", "resume"} {
+				if strings.Contains(got, "skillshare extras memory "+cmd) != (project != "") {
+					t.Errorf("%s %s wrong scope for %s", mode, flag, cmd)
+				}
+			}
+		}
+	}
+}
+
+func TestUpgradeIndexOnlyGuidance(t *testing.T) {
+	old := renderBlock(ScopeGlobal, ModeActive, "Read `INDEX.md` at the start of each task.", "\n")
+	want := Instructions("/notes", "", ModeActive)
+	if Inspect(old, want) != StateOutdated {
+		t.Fatal("intact earlier guidance should be offered for review")
+	}
+	if updated, err := Apply(old, want); err != nil || updated != want {
+		t.Fatalf("upgrade failed: %v", err)
+	}
+}

@@ -139,6 +139,8 @@ const events = {
   managedFilesChanged: () => [...configReads(), ...keys(k.skills.files)],
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
+  // A brief can list the open handoffs. Notes stay as they are.
+  memoryHandoffsChanged: () => keys(k.memory.handoffs, k.memory.briefs),
 
   // MCP, hooks and plugins
   // The MCP page tags a server with the unpacked plugin that owns it.

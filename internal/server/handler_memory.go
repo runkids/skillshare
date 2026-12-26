@@ -43,20 +43,12 @@ func (s *Server) handleMemoryNotes(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	notes, err := memory.List(root, r.URL.Query().Get("search"))
+	notes, all, err := memory.ListWithReplacements(root, r.URL.Query().Get("search"))
 	if err != nil {
 		writeMemoryError(w, err)
 		return
 	}
 	_, initialized, _ := memory.Extra(s.extrasConfig())
-	all := notes
-	if r.URL.Query().Get("search") != "" {
-		all, err = memory.List(root, "")
-		if err != nil {
-			writeMemoryError(w, err)
-			return
-		}
-	}
 	for _, path := range []string{"INDEX.md", "LEARNED.md"} {
 		initialized = initialized && slices.ContainsFunc(all, func(note memory.Note) bool {
 			return note.Path == path && note.Invalid == ""

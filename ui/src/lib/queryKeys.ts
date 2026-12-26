@@ -92,9 +92,16 @@ export const queryKeys = {
   memory: {
     all: ['memory'] as const,
     overview: ['memory', 'overview'] as const,
-    list: (search: string) => ['memory', 'notes', search] as const,
+    list: ['memory', 'notes'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
     guidance: ['memory', 'guidance'] as const,
+    recall: (query: string, includeSuperseded: boolean) =>
+      ['memory', 'recall', query, includeSuperseded] as const,
+    doctor: ['memory', 'doctor'] as const,
+    briefs: ['memory', 'brief'] as const,
+    brief: (query: string, budget: number, handoffs: boolean) =>
+      ['memory', 'brief', query, budget, handoffs] as const,
+    handoffs: ['memory', 'handoffs'] as const,
   },
   instructions: {
     all: ['instructions'] as const,

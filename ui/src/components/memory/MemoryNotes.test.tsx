@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../../api/client';
+import type { Overview } from '../../api/types/resources';
+import { AppProvider } from '../../context/AppContext';
 import { I18nProvider } from '../../i18n';
 import { ToastProvider } from '../Toast';
 import { useState } from 'react';
@@ -36,6 +38,10 @@ vi.mock('../../api/client', async (load) => {
       getMemoryGuidance: vi.fn(),
       planMemoryGuidance: vi.fn(),
       linkMemoryIndex: vi.fn(),
+      checkMemory: vi.fn(),
+      getOverview: vi.fn(),
+      listMemoryHandoffs: vi.fn(),
+      recallMemory: vi.fn(),
     },
   };
 });
@@ -52,13 +58,15 @@ const renderNotes = () =>
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <I18nProvider>
-        <ToastProvider>
-          <MemoryRouter>
-            <Notes />
-          </MemoryRouter>
-        </ToastProvider>
-      </I18nProvider>
+      <AppProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <MemoryRouter>
+              <Notes />
+            </MemoryRouter>
+          </ToastProvider>
+        </I18nProvider>
+      </AppProvider>
     </QueryClientProvider>,
   );
 
@@ -69,6 +77,8 @@ beforeEach(() => {
     instructions: noGuidance,
     targets: [],
   });
+  vi.mocked(api.checkMemory).mockResolvedValue({ findings: [] });
+  vi.mocked(api.getOverview).mockResolvedValue({ isProjectMode: false } as Overview);
   vi.mocked(api.listMemoryNotes).mockResolvedValue({
     root: '/shared/extras/memory',
     initialized: true,
@@ -121,7 +131,7 @@ it('saves against the version read from disk and offers an instruction entry poi
   );
 });
 
-it('moves a note with its read version, clears search and selects the new path', async () => {
+it('moves a note with its read version and selects the new path', async () => {
   vi.mocked(api.moveMemoryNote).mockImplementation(async () => {
     vi.mocked(api.listMemoryNotes).mockResolvedValue({
       root: '/shared/extras/memory',
@@ -139,10 +149,6 @@ it('moves a note with its read version, clears search and selects the new path',
   });
   const user = userEvent.setup();
   renderNotes();
-  await user.type(
-    await screen.findByRole('searchbox', { name: 'Search names and content' }),
-    'build',
-  );
   await user.click(await screen.findByRole('button', { name: 'More actions' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Move or rename' }));
   const field = within(screen.getByRole('dialog')).getByLabelText('New path');
@@ -151,7 +157,6 @@ it('moves a note with its read version, clears search and selects the new path',
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move' }));
   expect(api.moveMemoryNote).toHaveBeenCalledWith('build.md', 'wiki/build.md', 'old');
   expect(await screen.findByRole('heading', { name: 'Moved build' })).toBeInTheDocument();
-  expect(screen.getByRole('searchbox', { name: 'Search names and content' })).toHaveValue('');
   expect(screen.getByRole('link', { name: 'Restore in Backup Files' })).toHaveAttribute(
     'href',
     '/backup?tab=files&path=%2Fshared%2Fextras%2Fmemory%2Fbuild.md',
@@ -232,4 +237,88 @@ it('initializes missing starters before creating and linking the first note', as
     vi.mocked(api.writeMemoryNote).mock.invocationCallOrder[0],
   );
   expect(api.linkMemoryIndex).toHaveBeenCalledWith('decision.md', 'starter-index');
+});
+
+it('keeps a handoff being written while a search takes its section away', async () => {
+  vi.mocked(api.getOverview).mockResolvedValue({ isProjectMode: true } as Overview);
+  vi.mocked(api.recallMemory).mockResolvedValue({ hits: [] });
+  vi.mocked(api.listMemoryHandoffs).mockResolvedValue({
+    handoffs: [],
+    invalid: [],
+    root: '/state',
+    template: '## Goal\n',
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'New handoff' }));
+  await user.type(screen.getByLabelText('Name'), 'tests');
+  await user.keyboard('{Escape}');
+  await user.type(screen.getByRole('searchbox'), 'docker');
+  expect(screen.queryByRole('button', { name: 'New handoff' })).not.toBeInTheDocument();
+  await user.clear(screen.getByRole('searchbox'));
+  await user.click(await screen.findByRole('button', { name: 'New handoff' }));
+  expect(screen.getByLabelText('Name')).toHaveValue('tests');
+});
+
+it('links two notes in a row, each against the INDEX.md the last link wrote', async () => {
+  let version = 1;
+  const linked: string[] = [];
+  const unlisted = () => ['a.md', 'b.md'].filter((path) => !linked.includes(path));
+  vi.mocked(api.listMemoryNotes).mockImplementation(async () => ({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: ['a.md', 'b.md'].map((path) => ({ path, title: path, version: 'v' })),
+    instructions: noGuidance,
+    index: { version: `index-${version}`, unindexed: unlisted(), broken_links: [] },
+  }));
+  vi.mocked(api.checkMemory).mockImplementation(async () => ({
+    findings: unlisted().map((path) => ({ code: 'unindexed', path, paths: [path], detail: '' })),
+  }));
+  vi.mocked(api.linkMemoryIndex).mockImplementation(async (path) => {
+    linked.push(path);
+    version++;
+    return { path: 'INDEX.md', title: 'Index', version: `index-${version}` };
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: '2 items to check' }));
+  await user.click(screen.getByRole('button', { name: 'Add to INDEX: a.md' }));
+  const second = screen.getByRole('button', { name: 'Add to INDEX: b.md' });
+  await waitFor(() => expect(second).toBeEnabled());
+  await user.click(second);
+  expect(await screen.findByText('Nothing needs attention')).toBeInTheDocument();
+  expect(vi.mocked(api.linkMemoryIndex).mock.calls).toEqual([
+    ['a.md', 'index-1'],
+    ['b.md', 'index-2'],
+  ]);
+});
+
+it('opens a recall hit added outside the dashboard after the tree loaded', async () => {
+  const user = userEvent.setup();
+  renderNotes();
+  const search = await screen.findByRole('searchbox');
+  const note = { path: 'external.md', title: 'External', version: 'new' };
+  vi.mocked(api.listMemoryNotes).mockResolvedValue({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: [{ path: 'build.md', title: 'Build notes', version: 'old' }, note],
+    instructions: noGuidance,
+  });
+  vi.mocked(api.recallMemory).mockResolvedValue({
+    hits: [
+      {
+        path: note.path,
+        heading: 'External',
+        start: 1,
+        end: 2,
+        excerpt: 'Docker',
+        matched: ['docker'],
+        partial: false,
+      },
+    ],
+  });
+  vi.mocked(api.readMemoryNote).mockResolvedValue({ ...note, content: 'New Docker notes' });
+  await user.type(search, 'docker');
+  await user.click(await screen.findByRole('button', { name: /external\.md/i }));
+  await waitFor(() => expect(api.readMemoryNote).toHaveBeenCalledWith(note.path));
 });

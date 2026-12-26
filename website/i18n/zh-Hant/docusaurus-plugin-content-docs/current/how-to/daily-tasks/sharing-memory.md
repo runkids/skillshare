@@ -53,7 +53,7 @@ skillshare ui -g
 
 ![英文新增筆記對話框中的巢狀路徑與索引選項](/img/memory-folder-demo.png)
 
-Skillshare 自動建立缺少的子資料夾，並在 `INDEX.md` 檔案末尾附加相對 Markdown 連結。索引更新會檢查 version 並備份。若加入連結失敗，筆記仍保留，並顯示部分完成的警告。選取未索引的筆記，點擊 **Add to INDEX** 可重試；也可自行編輯索引。保持索引簡短。失效連結會顯示警告，不會自動移除。
+Skillshare 自動建立缺少的子資料夾，並在 `INDEX.md` 檔案末尾附加相對 Markdown 連結。索引更新會檢查 version 並備份。若加入連結失敗，筆記仍保留，並顯示部分完成的警告。選取未索引的筆記，點擊 **Add to INDEX** 可重試；也可自行編輯索引。保持索引簡短。點選摘要列的待檢查項目，開啟「記憶檢查」查看失效連結。請手動修正。
 
 筆記須為 UTF-8 `.md` 檔案，大小不超過 1 MiB。不支援的筆記仍列出並標示 **Unsupported file**，其他正常筆記仍可使用。來源內的隱藏檔案、隱藏資料夾與符號連結不包含在內。
 
@@ -81,7 +81,9 @@ Update notes when the user asks you to remember a decision.
 
 ## 4. 搜尋、編輯與還原
 
-在 **Search names and content** 輸入 `Retrieval`。搜尋包含子資料夾中的筆記路徑與內容，不分大小寫。清除搜尋即可顯示全部筆記。
+在搜尋框輸入 `Retrieval`。閱讀區會依相關性列出段落、檔案路徑與行號。筆記樹保留所有筆記，窄螢幕上會先收合。點選段落或樹中的筆記即可開啟並清除搜尋。勾選「包含已被取代的筆記」可查找舊決策。
+
+在記憶工具中預覽並複製有字數上限的任務摘要。專案模式下可新增交接，儲存前先確認內容與目的地。可複製接續指令到另一個工作階段讀取，選擇「接手」認領任務，結束後選擇「標記完成」。
 
 ![英文搜尋顯示巢狀筆記](/img/memory-search-demo.png)
 
@@ -119,6 +121,8 @@ Dashboard 的 Memory 區塊也能開啟同一個 **記憶工具** 彈窗。將�
 
 既有工具透過 **Connect to agents → Review changes → Apply changes** 更新指引；有過期區塊時，**Update to latest** 會開啟同一個檢查畫面，並預先勾選所有過期的工具。完整但過期的區塊可檢視更新；已手動修改的區塊仍保留。Skillshare 不會默默更新工具或既有筆記。
 
+新版指引保留先讀 `INDEX.md` 的步驟，因為任務摘要可能略過直接寫在索引裡的筆記。指引會請 Agent 在任務開始時用 `brief`、查找過往決策或寫入前用 `recall`，並在使用者要求 Dreaming 時先用 `doctor`。專案指引也會說明如何依要求交接。若 CLI 無法使用、受到限制、指向其他資料夾或執行失敗，Agent 就直接搜尋 Markdown。
+
 
 需要記錄經驗時，請要求 Agent 更新 `LEARNED.md` 的背景、結論與證據。兩種模式都會在每個 task 開始時讀 `INDEX.md`。筆記由使用者管理：`passive` 指引讓 Agent 提出值得記的事實、只在使用者要求時更新；`active` 指引則讓 Agent 依上述規則把這類事實存在這裡，而不是工具自己的記憶：一兩句話說得完的事實，直接作為 `INDEX.md` 中 `## Notes` 下的一個項目，較長的筆記才另建檔案。本功能不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
@@ -145,6 +149,43 @@ skillshare ui -p
 
 保留 scope 與 hash 標記。手動修改產生區塊的內文會使其標為已修改，後續連接預覽將保留此內容。
 
+## 找回經驗並交接未完成的工作
+
+在已初始化記憶的專案裡，把必讀指引放在 `INDEX.md` 的 `## Pinned` 下。即使兩個關鍵字分散在不同行，也能一起搜尋。
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 -p
+skillshare extras memory doctor -p
+```
+
+採用前請核對列出的原文行號。摘要會完整保留置頂項目。Doctor 只列出待檢查的問題，不會修改檔案。
+
+切換 Agent 前，在同步資料夾外準備一份私人 `task.md`，寫下目標、已完成項目、失敗嘗試、下一步和待驗證項目。先預覽內容與儲存位置，再儲存。
+
+```bash
+skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
+skillshare extras memory handoff build-fix --from "$HOME/task.md" --apply -p
+skillshare extras memory handoff -p
+skillshare extras memory resume build-fix -p
+```
+
+讀取交接紀錄後，請確認工作目錄現況，尤其是分支或 commit 不同時。接手時使用目前版本，完成前重新讀取版本。以下範例使用 `jq`。
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --claim alex --version "$version" -p
+```
+
+工作結束後再將任務標記為完成。
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --complete --version "$version" -p
+```
+
+交接紀錄只存於本機，限定目前專案工作目錄。要匯出內文，可將 `skillshare extras memory resume build-fix -p` 的輸出重新導向至私人檔案。分享前移除機密和敏感路徑。各副本的狀態彼此獨立，不包含未提交的變更。
+
 ## CLI 替代方式
 
 ```bash
@@ -167,7 +208,7 @@ CLI 只輸出閱讀指引（未指定 `--update-mode active` 時為 `passive`）
 
 內容與權限會保留；目標已存在或版本過期時會拒絕操作。移動前會備份來源，可使用 **Restore in Backup Files** 查看舊路徑的歷史；在該處還原會重建舊筆記，移動後的筆記仍保留。
 
-Markdown 連結不會自動更新，包含筆記內部的相對連結。請自行修正 `INDEX.md` 與其他筆記；失效的索引連結會顯示在瀏覽器上方。Agent 指引指向來源根目錄的 `INDEX.md`，請保留該位置。
+Markdown 連結不會自動更新，包含筆記內部的相對連結。請自行修正 `INDEX.md` 與其他筆記；可從摘要列開啟「記憶檢查」查看失效的索引連結。Agent 指引指向來源根目錄的 `INDEX.md`，請保留該位置。
 
 ## 刪除筆記
 

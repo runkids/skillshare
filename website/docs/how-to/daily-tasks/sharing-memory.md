@@ -104,8 +104,8 @@ Skillshare creates missing subfolders and appends a relative Markdown link at th
 end of `INDEX.md`. The index update checks its version and backs up changes. If
 linking fails, the note remains created and a warning explains the partial
 result. Select an unindexed note and click **Add to INDEX** to retry. You can also
-edit index links yourself; keep the index short. Broken links produce a warning
-and are not removed automatically.
+edit index links yourself. Keep the index short. Select **N items to check**
+in the summary to open **Memory check** and find broken links. Repair them manually.
 
 Notes must be UTF-8 `.md` files no larger than 1 MiB. Unsupported notes stay listed
 with an **Unsupported file** label; other valid notes remain usable. Hidden
@@ -141,8 +141,15 @@ in this viewer.
 
 ## 4. Find, edit, and recover
 
-Type `Retrieval` into **Search names and content**. Search covers note paths and
-contents, including subfolders, and ignores case. Clear it to show all notes.
+Type `Retrieval` in the search box. The reading pane shows ranked passages
+with file paths and line numbers. The tree keeps all notes and collapses on
+narrow screens. Select a passage or a note in the tree to open it and clear
+the search. Turn on **Include superseded notes** to search older decisions.
+
+Open **Task brief** in **Memory tools** to preview and copy a bounded summary.
+In project mode, choose **New handoff** under **Handoffs**. Review the snapshot
+and destination before saving. Use **Copy resume command** to read it in another
+session, **Claim** to take ownership, and **Mark complete** to close it.
 
 ![English search returning a nested note](/img/memory-search-demo.png)
 
@@ -186,6 +193,8 @@ Updated reading guidance suggests a useful retrospective or Dreaming opportunity
 Both update modes now request the date, reason, and available source or evidence for decisions and lessons, plus a one-line report of the saved content, project/shared scope, and file path after a successful write. For example: “Saved: run this project's tests in the devcontainer. Project memory: testing.md.” Use ordinary Markdown; no metadata schema is required. The editor shows the same provenance hint.
 
 Existing tools receive the updated guidance through **Connect to agents → Review changes → Apply changes**; when blocks are outdated, **Update to latest** opens the same review with every outdated tool already selected. Outdated intact blocks can be reviewed; modified blocks remain preserved. Skillshare does not silently update connected tools or existing notes.
+
+Updated guidance keeps the initial `INDEX.md` read because a task brief can omit inline notes. It asks agents to use `brief` at task start, `recall` for past decisions or before writing, and `doctor` before a requested Dreaming review. Project guidance also explains handoffs on request. If the CLI is unavailable, disallowed, points elsewhere or fails, agents search the Markdown directly.
 
 To save a lesson, ask the agent to update `LEARNED.md` with its context,
 conclusion, and evidence. Both modes read `INDEX.md` at the start of each task. Notes are user-owned:
@@ -232,6 +241,43 @@ replacement warnings in [Share one AGENTS.md across your tools](./sharing-instru
 Keep the scope and hash markers intact. Manually changing the generated block's
 body marks it as modified; a later connection review will preserve it.
 
+## Find a lesson and pass on unfinished work
+
+From a project with memory initialized, put must-read guidance under `## Pinned` in `INDEX.md`. Search for two clues even when they appear on different lines.
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 -p
+skillshare extras memory doctor -p
+```
+
+Check the reported lines before acting. The briefing keeps pinned entries intact. Doctor reports issues for review and leaves files unchanged.
+
+Before switching agents, prepare a private `task.md` outside synced folders. Include the goal, completed work, failed attempts, next step and checks still needed. Preview the text and destination before saving.
+
+```bash
+skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
+skillshare extras memory handoff build-fix --from "$HOME/task.md" --apply -p
+skillshare extras memory handoff -p
+skillshare extras memory resume build-fix -p
+```
+
+Read the snapshot and check the working tree, especially if the branch or commit differs. To take ownership, use the current version. Read it again before marking the task complete. These examples use `jq`.
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --claim alex --version "$version" -p
+```
+
+Once you have finished the work, mark the task complete.
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --complete --version "$version" -p
+```
+
+Handoffs stay on this machine and belong to this project checkout. To export the body, explicitly redirect `skillshare extras memory resume build-fix -p` to a private file. Remove secrets and sensitive paths before sharing. Copies have independent states and carry no uncommitted changes.
+
 ## CLI alternative
 
 ```bash
@@ -264,8 +310,8 @@ Backup Files** to view history at the old path. Restoring there recreates the ol
 note and leaves the moved note in place.
 
 Markdown links are not updated automatically, including links inside the moved
-note. Repair `INDEX.md` and other relative links yourself; broken index links
-are shown above the browser. Keep `INDEX.md` at the source root because the
+note. Open **Memory check** from the summary to find broken index links.
+Repair `INDEX.md` and other relative links yourself. Keep `INDEX.md` at the source root because the
 agent reading guidance points to it.
 
 ## Delete a note

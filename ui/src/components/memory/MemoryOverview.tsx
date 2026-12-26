@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BookOpen, ChevronRight, FileText, Plus } from 'lucide-react';
@@ -14,7 +15,14 @@ import { useToast } from '../Toast';
 import { updatedNotes } from './memoryView';
 import MemoryTools from './MemoryTools';
 
-export function MemorySummary({ data }: { data: MemoryNotesResponse }) {
+export function MemorySummary({
+  data,
+  children,
+}: {
+  data: MemoryNotesResponse;
+  /** Links to what needs a look. */
+  children?: ReactNode;
+}) {
   const t = useT();
   const { locale } = useI18n();
   const { data: guidance } = useQuery({
@@ -40,6 +48,7 @@ export function MemorySummary({ data }: { data: MemoryNotesResponse }) {
           })}
         </span>
       )}
+      {children}
     </div>
   );
 }

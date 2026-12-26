@@ -822,12 +822,20 @@ export extern "skillshare extras" [
 ]
 
 export extern "skillshare extras memory" [
-    command?: string@[init list show write delete instructions]
-    note?: string            # Relative Markdown path
+    command?: string@[init list show write delete instructions recall doctor brief handoff resume]
+    argument?: string        # Relative Markdown path, search query or handoff ID
     --from: string           # Input file or - for stdin
     --version: string        # Last read hash for updates
     --search: string         # list: search names and content
     --update-mode: string    # instructions: passive or active
+    --limit: int             # recall: maximum hits
+    --include-superseded     # recall: include old decisions
+    --query: string          # brief: search terms
+    --budget: int            # brief: character budget
+    --handoffs               # brief: include project handoffs
+    --apply                  # handoff: save the snapshot
+    --claim: string          # resume: claim task for owner
+    --complete               # resume: complete task
     --json                   # JSON output
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config

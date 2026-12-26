@@ -12,7 +12,7 @@ import MemoryTools from './MemoryTools';
 
 vi.mock('../../api/client', async (load) => {
   const actual = await load<typeof import('../../api/client')>();
-  return { ...actual, api: { ...actual.api, getOverview: vi.fn() } };
+  return { ...actual, api: { ...actual.api, getOverview: vi.fn(), briefMemory: vi.fn() } };
 });
 const overview: Overview = {
   source: '/skills',
@@ -159,3 +159,29 @@ it.each(['failed overview', 'missing project root'])(
     expect(write).not.toHaveBeenCalled();
   },
 );
+
+const openBrief = async (user: ReturnType<typeof userEvent.setup>) => {
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Memory tools' })).toBeEnabled());
+  await user.click(screen.getByRole('button', { name: 'Memory tools' }));
+  await user.click(screen.getByRole('button', { name: 'Task brief' }));
+};
+
+it('copies a brief only once it answers the task typed', async () => {
+  vi.mocked(api.briefMemory).mockImplementation(async (query) => ({
+    text: `brief for "${query}"`,
+    truncated: false,
+    omitted: 0,
+  }));
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  renderTools();
+  await openBrief(user);
+  const copy = screen.getByRole('button', { name: 'Copy for agent' });
+  await waitFor(() => expect(copy).toBeEnabled());
+  await user.type(screen.getByLabelText('Task'), 'release');
+  expect(copy).toBeDisabled();
+  await waitFor(() => expect(copy).toBeEnabled());
+  await user.click(copy);
+  expect(write).toHaveBeenLastCalledWith('brief for "release"');
+  expect(vi.mocked(api.briefMemory).mock.calls.map(([query]) => query)).toEqual(['', 'release']);
+});

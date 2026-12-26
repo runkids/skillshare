@@ -53,7 +53,7 @@ Target のない `memory` extra を登録し、不足する初期ノートを作
 
 ![ネストしたパスとインデックス設定を示す英語の New note ダイアログ](/img/memory-folder-demo.png)
 
-不足するサブフォルダーを作成し、`INDEX.md` の末尾に相対 Markdown リンクを追加します。インデックス更新では version を確認し、変更をバックアップします。リンク追加が失敗してもノートは残り、部分完了の警告を表示します。未登録のノートを選び **Add to INDEX** で再試行できます。インデックスは手動でも編集できます。短く保ってください。リンク切れには警告が表示され、自動削除はされません。
+不足するサブフォルダーを作成し、`INDEX.md` の末尾に相対 Markdown リンクを追加します。インデックス更新では version を確認し、変更をバックアップします。リンク追加が失敗してもノートは残り、部分完了の警告を表示します。未登録のノートを選び **Add to INDEX** で再試行できます。インデックスは手動でも編集できます。短く保ってください。概要欄の要確認項目から「メモリーチェック」を開き、リンク切れを手動で修正します。
 
 ノートは UTF-8 の `.md` ファイルで、最大 1 MiB です。未対応のノートは **Unsupported file** として一覧に残り、他の有効なノートは引き続き使えます。source 内の隠しファイル、隠しフォルダー、シンボリックリンクは除外します。
 
@@ -81,7 +81,9 @@ Update notes when the user asks you to remember a decision.
 
 ## 4. 検索・編集・復元する
 
-**Search names and content** に `Retrieval` と入力します。検索は大文字小文字を区別せず、サブフォルダーのパスと内容を含みます。検索をクリアすると全ノートが表示されます。
+検索欄に `Retrieval` と入力します。閲覧ペインに関連度順で該当箇所、ファイルパス、行番号が表示されます。ツリーにはすべてのノートが残り、狭い画面では折りたたまれます。検索結果またはツリーからノートを開くと検索が解除されます。古い決定も探す場合は、置き換え済みのノートを含めてください。
+
+メモリーツールで文字数を制限したタスク概要を確認し、コピーできます。プロジェクトモードで引き継ぎを作成し、保存前に内容と保存先を確認します。再開コマンドを別のセッションにコピーして内容を読み、「引き受ける」を選択し、作業後に「完了にする」を選択します。
 
 ![ネストしたノートを表示する英語の検索](/img/memory-search-demo.png)
 
@@ -119,6 +121,8 @@ Dashboard の Memory セクションにも同じ **メモリーツール** ダ�
 
 既存ツールは **Connect to agents → Review changes → Apply changes** で指示を更新します。古いブロックがあるときは **最新版に更新** が同じレビューを開き、古いツールをすべて選択済みにして既存のモードを保持します。手動変更したブロックは選択せず保持します。ツールや既存メモを無断で更新しません。
 
+タスク概要では索引内のメモが省略される場合があるため、新しい指示でも最初に `INDEX.md` を読みます。タスク開始時には `brief`、過去の決定の検索や書き込みの前には `recall`、依頼された Dreaming の前には `doctor` を使うよう促します。プロジェクトの指示には依頼時の引き継ぎ手順も含まれます。CLI が使えない場合や禁止されている場合、別の場所を指す場合やコマンドが失敗した場合は Markdown を直接検索します。
+
 
 教訓を残すときは、背景、結論、証拠を `LEARNED.md` に記録するよう依頼します。どちらのモードも各タスクの開始時に `INDEX.md` を読みます。ノートはユーザー所有です。`passive` のガイダンスは残す価値のある事実を指摘させ、更新は依頼時だけ行わせます。`active` のガイダンスは上記のとおり、そうした事実をツール自身のメモリではなくここに保存させます。1〜2 文で済む事実は `INDEX.md` の `## Notes` に箇条書き 1 件として直接書き、長いノートだけ別ファイルにします。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
 
@@ -145,6 +149,43 @@ skillshare ui -p
 
 Scope と hash のマーカーは保持してください。生成された本文を手動で変更すると変更済みとなり、後の接続レビューでは保持されます。
 
+## 教訓を探して作業を引き継ぐ
+
+メモリーを初期化済みのプロジェクトで、必読の指針を `INDEX.md` の `## Pinned` に記入します。手がかりが別の行にあってもまとめて検索できます。
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 -p
+skillshare extras memory doctor -p
+```
+
+利用する前に表示された行の原文を確認してください。要約は固定項目を丸ごと保持します。Doctor はファイルを変更せずに確認事項を報告します。
+
+エージェントを切り替える前に、同期フォルダーの外に非公開の `task.md` を用意します。目標、完了した作業、失敗した試み、次の作業、未検証の項目を書き、内容と保存先をプレビューしてから保存します。
+
+```bash
+skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
+skillshare extras memory handoff build-fix --from "$HOME/task.md" --apply -p
+skillshare extras memory handoff -p
+skillshare extras memory resume build-fix -p
+```
+
+引き継ぎを読み、特にブランチやコミットが異なる場合は作業ツリーを確認します。担当を引き受ける際は現在のバージョンを使い、完了前に再取得します。以下の例では `jq` を使います。
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --claim alex --version "$version" -p
+```
+
+作業が終わったらタスクを完了にします。
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --complete --version "$version" -p
+```
+
+引き継ぎはこのマシンの現在のチェックアウト専用です。本文を書き出すには `skillshare extras memory resume build-fix -p` の出力を非公開ファイルにリダイレクトします。共有前に機密情報や非公開パスを除いてください。コピーの状態は独立しており、未コミットの変更は含まれません。
+
 ## CLI の代替手段
 
 ```bash
@@ -167,7 +208,7 @@ CLI は読み取りガイダンス（`--update-mode active` を指定しなけ�
 
 内容と権限は保持されます。移動先が存在する場合や version が古い場合は拒否します。元のパスにバックアップを保存します。**Restore in Backup Files** でその履歴を確認できます。復元すると元のノートを再作成し、移動後のノートも残ります。
 
-Markdown リンクはノート内の相対リンクも含めて自動更新されません。`INDEX.md` と他のノートを手動で修正してください。壊れたインデックスリンクはビューアーの上に表示されます。Agent のガイダンスは source 直下の `INDEX.md` を参照するため、その場所を維持してください。
+Markdown リンクはノート内の相対リンクも含めて自動更新されません。`INDEX.md` と他のノートを手動で修正してください。索引のリンク切れは概要欄の要確認項目から確認できます。Agent のガイダンスは source 直下の `INDEX.md` を参照するため、その場所を維持してください。
 
 ## ノートを削除する
 

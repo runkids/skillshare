@@ -30,20 +30,37 @@ Extras 是 skillshare 管理的額外資源類型——可以把它想成「給�
 |---|---|
 | `init` | 建立沒有 targets 的 memory extra，補上缺少的 `INDEX.md`、`LEARNED.md`，保留既有檔案與設定 |
 | `list` | 列出筆記；`--search <text>` 不分大小寫搜尋路徑與內容，包含子資料夾 |
+| `recall <query>` | 依相關性列出段落、路徑、行號範圍和摘要。`--limit <n>` 可設 1–50（預設 5）。加上 `--include-superseded` 可直接搜尋舊版內容。 |
+| `doctor` | 唯讀檢查無法讀取的筆記、失效的索引連結、未列入索引的筆記及無效的取代關係。另標出超過 4,000 個 Unicode 碼位的 `INDEX.md`，以及統一空白後達 80 個碼位的重複段落內文。 |
+| `brief` | 依序放入 `INDEX.md` 的 `## Pinned`、選用的進行中任務 ID 與狀態（`--handoffs`）、`--query <text>` 的命中段落和其餘連結路徑。`--budget <n>` 以 Unicode 碼位計算（1–20,000，預設 2,000）。置頂內容超量時會報錯。JSON 包含 `omitted` 和 `truncated`。 |
+| `handoff` | 列出進行中的任務。加上 `<id> --from <file>` 或 `<id> --from -` 預覽新的本機交接紀錄，再加 `--apply` 儲存。 |
+| `resume <id>` | 單純讀取不會接手。用 `--claim <owner>` 接手待處理任務，或用 `--complete` 完成任何進行中的任務。兩者都要使用最近一次 `resume <id> --json` 取得的 `--version <hash>`。 |
 | `show <note.md>` | 讀取筆記；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 從檔案或 stdin 讀取內容；新增時不指定 `--version`，更新須使用最近讀取的 version |
 | `delete <note.md> --version <hash>` | 備份後刪除指定版本，拒絕過期或缺少的 version |
 | `instructions` | 輸出指向實際 source 資料夾的讀取指引；兩種模式都會在每個 task 開始時讀 `INDEX.md`；`--update-mode passive`（預設）讓 Agent 提出值得記的事實、只在使用者要求時更新筆記，`--update-mode active` 讓 Agent 把這類事實存在這裡而不是工具自己的記憶、拿不準時先提議 |
 
-各子命令支援 `--json`、`-g` / `--global`、`-p` / `--project` 及 `--help`。
+各子命令支援 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 選擇範圍。`handoff`、`resume` 和 `brief --handoffs` 只支援專案模式。
 未指定時自動判斷 scope。預設 global 路徑為 `~/.config/skillshare/extras/memory/`，
 project 為 `.skillshare/extras/memory/`；沿用既有 extras source 覆寫設定。
+
+Recall 直接掃描本機 Markdown 段落，不需要資料庫。查詢依空白分詞、不分大小寫，完整命中優先於部分命中。同分時先看標題和路徑是否命中，再依路徑和行號排序。檢索品質評測使用開發測試的模擬筆記，沒有獨立的評測指令。
+
+要標示整篇筆記已被取代，請在前 20 行內、程式碼區塊之外單獨寫一行。
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+連結以舊筆記所在目錄為基準，須留在同一記憶資料夾內。Recall 和 brief 的索引連結會沿有效的取代關係找到最新筆記。目標缺失、循環或標記衝突時會保留舊筆記並警告。`show` 一律讀取指定檔案。
+
+任務 ID 以 ASCII 英文字母或數字開頭，僅可使用英文字母、數字、`_` 和 `-`，最長 64 字元。交接紀錄僅存於本機，依工作目錄分開，與同步筆記分離。已完成的任務仍可依 ID 讀取。匯出前請檢查敏感內容。
 
 筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**Preview** / **Source**、**Copy path**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請保留來源根目錄的 `INDEX.md`，供 agent 指引讀取。
 
 儲存檢查最近讀取的 version。衝突會保留草稿，顯示最新儲存內容供比較。**Save my draft** 須確認，使用更新後的 version，備份已儲存內容後再取代。刪除也須確認、檢查版本並備份。**History** 與刪除後的還原連結會開啟 **Backup Files**，以筆記的絕對路徑篩選。CLI 可用 `backup files show <absolute-path>` 與 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。**Add to INDEX** 可加入未索引的筆記。失效連結會顯示警告，不會自動移除。CLI 寫入不會新增索引連結。
+**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。**Add to INDEX** 可加入未索引的筆記。點選摘要列的待檢查項目，開啟「記憶檢查」查看失效連結。請手動修正。CLI 寫入不會新增索引連結。
 
 使用 **Connect to agents** 選取工具並為每個工具選擇更新模式（`passive` 或 `active`），再 **Review changes** → **Apply changes**。讀取同一個檔案的工具共用一個區塊，會一起切換模式；已設定工具的模式也能透過同一個預覽變更。此流程將 scope/hash 標記區塊加入或更新至既有 instructions 或共用來源，保留其他內容與指派。可檢查變更、其他讀取工具與已知字元上限。既有檔案會備份，過期預覽會被拒絕。完整但過期的區塊可經檢查後更新；手動修改或格式有誤的區塊會保留。未同步或無法讀取的 instructions 檔案會略過。
 

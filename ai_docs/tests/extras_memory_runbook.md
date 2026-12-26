@@ -73,6 +73,8 @@ Expected:
 - exit_code: 0
 - jq: .root | endswith("/memory-project/notes")
 - jq: .instructions | contains("INDEX.md")
+- jq: .instructions | contains("skillshare extras memory doctor -p")
+- jq: .instructions | contains("skillshare extras memory handoff -p")
 - jq: .instructions | contains("Update these notes only when the user requests it.")
 
 ### 4. Exclude hidden state and links; reject traversal
@@ -130,7 +132,50 @@ Expected:
 - jq: [.notes[] | select(.invalid != null)] | length == 2
 - jq: [.notes[] | select(.path == "valid.md")] | length == 1
 
+### 7. Resolve an older decision and report a missing index link
+
+```bash
+memory_cli=${MEMORY_CLI:-skillshare}
+root=$("$memory_cli" extras memory init --json -g | jq -r '.root')
+printf '# Legacy tooling\n\n> Superseded by [Setup](current.md)\n' > "$root/previous.md"
+printf '# Current tooling\nCheck the lockfile.\n' > "$root/current.md"
+printf '## Pinned\nVerify the checkout.\n\n## Notes\n[Missing](absent.md)\n' > "$root/INDEX.md"
+"$memory_cli" extras memory doctor -g --json | jq -e '.findings | any(.code == "broken_link" and .target == "absent.md")' >/dev/null
+"$memory_cli" extras memory brief --query legacy --budget 300 -g --json | jq -e '(.text | contains("Verify the checkout.")) and (.text | contains("current.md")) and (.text | length <= 300)' >/dev/null
+"$memory_cli" extras memory recall legacy -g --limit 1 --json
+```
+
+Expected:
+- exit_code: 0
+- jq: .hits[0].path == "current.md"
+- jq: .hits[0].replaces == "previous.md"
+
+### 8. Preview, claim and close a checkout-local handoff
+
+```bash
+memory_cli=${MEMORY_CLI:-skillshare}
+mkdir -p "$HOME/checkout/.skillshare"
+cd "$HOME/checkout"
+printf 'targets: []\n' > .skillshare/config.yaml
+"$memory_cli" extras memory init -p >/dev/null
+printf '## Next step\nVerify the build.\n' > task.md
+"$memory_cli" extras memory handoff build --from task.md -p --json | jq -e '.path | endswith("/build.md")' >/dev/null
+"$memory_cli" extras memory handoff -p --json | jq -e '.handoffs == []' >/dev/null
+version=$("$memory_cli" extras memory handoff build --from task.md --apply -p --json | jq -r '.version')
+"$memory_cli" extras memory resume build -p > resumed.md
+cmp task.md resumed.md
+claimed=$("$memory_cli" extras memory resume build --claim reviewer --version "$version" --json -p | jq -r '.version')
+if "$memory_cli" extras memory resume build --complete --version "$version" -p >/dev/null 2>&1; then exit 1; fi
+"$memory_cli" extras memory resume build --complete --version "$claimed" -p >/dev/null
+"$memory_cli" extras memory handoff -p --json
+```
+
+Expected:
+- exit_code: 0
+- jq: .handoffs == []
+- jq: .invalid == []
+
 ## Pass Criteria
 
-All six steps pass. Existing files survive rejected writes and stale deletions, the project index
+All eight steps pass. Existing files survive rejected writes and stale deletions, the project index
 and lessons are preserved, and no native agent memory directory is modified.

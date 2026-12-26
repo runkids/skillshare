@@ -53,7 +53,7 @@ Targets가 없는 `memory` extra를 등록하고 없는 시작 노트를 생성�
 
 ![중첩 경로와 인덱스 옵션을 표시하는 영어 New note 대화 상자](/img/memory-folder-demo.png)
 
-없는 하위 폴더를 만들고 `INDEX.md` 끝에 상대 Markdown 링크를 추가합니다. 인덱스 업데이트는 version을 확인하고 변경 내용을 백업합니다. 링크 추가가 실패해도 노트는 유지되며 부분 완료 경고가 표시됩니다. 인덱스에 없는 노트를 선택하고 **Add to INDEX**를 클릭하여 재시도하세요. 인덱스는 직접 편집할 수도 있습니다. 짧게 유지하세요. 깨진 링크는 경고로 표시되며 자동 제거하지 않습니다.
+없는 하위 폴더를 만들고 `INDEX.md` 끝에 상대 Markdown 링크를 추가합니다. 인덱스 업데이트는 version을 확인하고 변경 내용을 백업합니다. 링크 추가가 실패해도 노트는 유지되며 부분 완료 경고가 표시됩니다. 인덱스에 없는 노트를 선택하고 **Add to INDEX**를 클릭하여 재시도하세요. 인덱스는 직접 편집할 수도 있습니다. 짧게 유지하세요. 요약 표시줄에서 확인할 항목을 선택해 메모리 검사를 열고 깨진 링크를 직접 수정하세요.
 
 노트는 UTF-8 `.md` 파일이어야 하며 최대 1 MiB입니다. 지원하지 않는 노트는 **Unsupported file** 표시와 함께 목록에 남고 다른 유효한 노트는 계속 사용할 수 있습니다. 소스 내부의 숨김 파일, 숨김 폴더, 심볼릭 링크는 제외합니다.
 
@@ -81,7 +81,9 @@ Update notes when the user asks you to remember a decision.
 
 ## 4. 검색, 편집, 복원
 
-**Search names and content**에 `Retrieval`을 입력하세요. 검색은 대소문자를 구분하지 않으며 하위 폴더의 경로와 내용도 포함합니다. 검색을 지우면 모든 노트가 표시됩니다.
+검색창에 `Retrieval`을 입력하세요. 읽기 영역에 관련도순으로 구절, 파일 경로, 줄 번호가 표시됩니다. 트리에는 모든 노트가 남으며 좁은 화면에서는 접힙니다. 검색 결과나 트리에서 노트를 열면 검색어가 지워집니다. 이전 결정을 찾으려면 대체된 노트를 포함하세요.
+
+메모리 도구에서 글자 수를 제한한 작업 요약을 미리 보고 복사할 수 있습니다. 프로젝트 모드에서 인계 항목을 만들고 저장 전에 내용과 위치를 확인하세요. 재개 명령을 다른 세션에 복사해 내용을 읽고 「맡기」를 선택한 뒤 작업이 끝나면 「완료로 표시」를 선택하세요.
 
 ![중첩 노트를 표시하는 영어 검색 결과](/img/memory-search-demo.png)
 
@@ -119,6 +121,8 @@ Dashboard의 Memory 영역에서도 같은 **메모리 도구** 대화 상자를
 
 기존 도구는 **Connect to agents → Review changes → Apply changes**로 지침을 업데이트합니다. 오래된 블록이 있으면 **최신 버전으로 업데이트**가 같은 검토를 열고 오래된 도구를 모두 선택하며 기존 모드를 유지합니다. 수동 수정된 블록은 선택하지 않고 보존합니다. 도구나 기존 메모를 조용히 업데이트하지 않습니다.
 
+작업 요약에서 색인에 직접 적은 노트가 빠질 수 있어 새 지침에서도 먼저 `INDEX.md`를 읽습니다. 작업 시작 시 `brief`, 이전 결정을 찾거나 기록하기 전에 `recall`, 사용자가 요청한 Dreaming 전에 `doctor`를 사용하도록 안내합니다. 프로젝트 지침에는 요청 시 인계하는 방법도 포함됩니다. CLI를 사용할 수 없거나 사용이 금지되었거나 다른 폴더를 가리키거나 명령이 실패하면 Markdown을 직접 검색합니다.
+
 
 교훈을 저장하려면 배경, 결론, 증거를 `LEARNED.md`에 기록하도록 요청하세요. 두 모드 모두 각 작업 시작 시 `INDEX.md`를 읽습니다. 노트는 사용자 소유입니다. `passive` 안내는 남길 만한 사실을 알려 주되 사용자 요청이 있을 때만 업데이트하게 하고, `active` 안내는 위 규칙에 따라 그런 사실을 도구 자체 메모리 대신 여기에 저장하게 합니다. 한두 문장으로 끝나는 사실은 `INDEX.md`의 `## Notes` 아래 항목 하나로 바로 적고, 긴 노트만 별도 파일로 만듭니다. Native automatic memory, 자동 학습, Obsidian 통합은 활성화하지 않습니다.
 
@@ -145,6 +149,43 @@ skillshare ui -p
 
 Scope와 hash 마커를 유지하세요. 생성된 본문을 직접 수정하면 수정됨으로 표시하고 이후 연결 검토에서도 보존합니다.
 
+## 교훈을 찾고 미완료 작업 인계하기
+
+메모리를 초기화한 프로젝트에서 필수 지침을 `INDEX.md`의 `## Pinned` 아래에 넣으세요. 두 단서가 서로 다른 줄에 있어도 함께 검색할 수 있습니다.
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 -p
+skillshare extras memory doctor -p
+```
+
+사용하기 전에 표시된 줄의 원문을 확인하세요. 요약은 고정 항목 전체를 유지합니다. Doctor는 파일을 수정하지 않고 검토할 문제를 알려 줍니다.
+
+에이전트를 전환하기 전에 동기화 폴더 밖에 비공개 `task.md`를 준비하세요. 목표, 완료한 작업, 실패한 시도, 다음 단계, 남은 검증 항목을 적고 내용과 저장 위치를 미리 본 뒤 저장하세요.
+
+```bash
+skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
+skillshare extras memory handoff build-fix --from "$HOME/task.md" --apply -p
+skillshare extras memory handoff -p
+skillshare extras memory resume build-fix -p
+```
+
+인계 기록을 읽고 작업 트리를 확인하세요. 특히 브랜치나 커밋이 다를 때 주의하세요. 작업을 맡을 때 현재 버전을 사용하고 완료 전에 다시 읽습니다. 다음 예시는 `jq`를 사용합니다.
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --claim alex --version "$version" -p
+```
+
+작업을 마친 다음 완료로 표시하세요.
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --complete --version "$version" -p
+```
+
+인계 기록은 이 컴퓨터의 현재 프로젝트 체크아웃에만 저장됩니다. 본문을 내보내려면 `skillshare extras memory resume build-fix -p` 출력을 비공개 파일로 리디렉션하세요. 공유 전에 기밀 정보와 민감한 경로를 제거하세요. 복사본의 상태는 독립적이며 커밋하지 않은 변경 사항은 포함되지 않습니다.
+
 ## CLI 대안
 
 ```bash
@@ -167,7 +208,7 @@ CLI는 읽기 안내(`--update-mode active`를 지정하지 않으면 `passive`)
 
 내용과 권한을 보존합니다. 대상이 이미 있거나 version이 오래되면 거부합니다. 이동 전 원래 경로를 백업하며 **Restore in Backup Files**에서 기록을 볼 수 있습니다. 거기서 복원하면 원래 노트를 다시 만들고 이동한 노트도 남습니다.
 
-Markdown 링크는 노트 안의 상대 링크까지 자동으로 변경하지 않습니다. `INDEX.md`와 다른 노트의 링크를 직접 수정하세요. 깨진 인덱스 링크는 뷰어 위에 표시됩니다. Agent 지침은 source 루트의 `INDEX.md`를 가리키므로 해당 위치를 유지하세요.
+Markdown 링크는 노트 안의 상대 링크까지 자동으로 변경하지 않습니다. `INDEX.md`와 다른 노트의 링크를 직접 수정하세요. 요약 표시줄에서 메모리 검사를 열면 깨진 인덱스 링크를 확인할 수 있습니다. Agent 지침은 source 루트의 `INDEX.md`를 가리키므로 해당 위치를 유지하세요.
 
 ## 노트 삭제
 

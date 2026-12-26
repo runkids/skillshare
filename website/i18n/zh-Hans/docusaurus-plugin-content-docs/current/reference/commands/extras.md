@@ -30,20 +30,37 @@ Extras 是 skillshare 管理的额外资源类型 —— 可以把它们理解�
 |---|---|
 | `init` | 创建没有 targets 的 memory extra，补上缺少的 `INDEX.md`、`LEARNED.md`，保留现有文件和设置 |
 | `list` | 列出笔记；`--search <text>` 忽略大小写搜索路径和内容，包含子目录 |
+| `recall <query>` | 按相关性列出段落、路径、行号范围和摘要。`--limit <n>` 可设为 1–50（默认 5）。加上 `--include-superseded` 可直接搜索旧版内容。 |
+| `doctor` | 只读检查无法读取的笔记、失效的索引链接、未列入索引的笔记及无效的替代关系。另标出超过 4,000 个 Unicode 码点的 `INDEX.md`，以及统一空白后达到 80 个码点的重复段落正文。 |
+| `brief` | 依次放入 `INDEX.md` 的 `## Pinned`、可选的进行中任务 ID 与状态（`--handoffs`）、`--query <text>` 的匹配段落和其余链接路径。`--budget <n>` 按 Unicode 码点计算（1–20,000，默认 2,000）。置顶内容超限时报错。JSON 包含 `omitted` 和 `truncated`。 |
+| `handoff` | 列出进行中的任务。加上 `<id> --from <file>` 或 `<id> --from -` 预览新的本地交接记录，再加 `--apply` 保存。 |
+| `resume <id>` | 单纯读取不会接手。用 `--claim <owner>` 接手待处理任务，或用 `--complete` 完成任何进行中的任务。两者都要使用最近一次 `resume <id> --json` 获取的 `--version <hash>`。 |
 | `show <note.md>` | 读取笔记；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 从文件或 stdin 读取内容；创建时不指定 `--version`，更新须使用最近读取的 version |
 | `delete <note.md> --version <hash>` | 备份后删除指定版本，拒绝过期或缺少的 version |
 | `instructions` | 输出指向实际 source 目录的读取指引；两种模式都会在每个 task 开始时读 `INDEX.md`；`--update-mode passive`（默认）让 Agent 提出值得记的事实、只在用户要求时更新笔记，`--update-mode active` 让 Agent 把这类事实保存在这里而不是工具自己的记忆、拿不准时先提议 |
 
-各子命令支持 `--json`、`-g` / `--global`、`-p` / `--project` 和 `--help`。
+各子命令支持 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 选择范围。`handoff`、`resume` 和 `brief --handoffs` 仅支持项目模式。
 未指定时自动判断 scope。默认 global 路径为 `~/.config/skillshare/extras/memory/`，
 project 为 `.skillshare/extras/memory/`；沿用现有 extras source 覆盖设置。
+
+Recall 直接扫描本地 Markdown 段落，无需数据库。查询按空白分词、忽略大小写，完整匹配优先于部分匹配。同分时先看标题和路径是否匹配，再按路径和行号排序。检索质量评测使用开发测试的模拟笔记，没有独立的评测命令。
+
+要标记整篇笔记已被替代，请在前 20 行内、代码块之外单独写一行。
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+链接相对于旧笔记所在目录，须留在同一记忆文件夹内。Recall 和 brief 的索引链接会沿有效的替代关系找到最新笔记。目标缺失、循环或标记冲突时会保留旧笔记并警告。`show` 始终读取指定文件。
+
+任务 ID 以 ASCII 英文字母或数字开头，仅可使用英文字母、数字、`_` 和 `-`，最长 64 个字符。交接记录仅保存在本地，按工作目录分开，与同步笔记分离。已完成的任务仍可按 ID 读取。导出前请检查敏感内容。
 
 笔记须为相对 `.md` 路径、UTF-8，最多 1 MiB；排除隐藏文件、隐藏目录和内部符号链接。过大或非 UTF-8 文件仍列出并标为不支持，其他正常笔记仍可使用。`wiki/architecture.md` 会自动创建目录。Dashboard 提供目录树、**Preview** / **Source**、**Copy path**、**Edit**、**Delete note** 和 **History**。**Move or rename** 可输入新的相对 `.md` 路径，创建缺少的文件夹，保留内容和权限，并拒绝同名目标或过期版本。移动前会在旧路径备份；Markdown 链接需自行修复。请保留来源根目录的 `INDEX.md`，供 agent 指引读取。
 
 保存检查最近读取的 version。冲突会保留草稿，显示最新保存内容供比较。**Save my draft** 须确认，使用更新后的 version，备份已保存内容后再替换。删除也须确认、检查版本并备份。**History** 和删除后的恢复链接会打开 **Backup Files**，以笔记的绝对路径筛选。CLI 可用 `backup files show <absolute-path>` 和 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。**Add to INDEX** 可添加未索引的笔记。失效链接会显示警告，不会自动移除。CLI 写入不会新增索引链接。
+**New note** 的 **Link from INDEX.md** 在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。**Add to INDEX** 可添加未索引的笔记。点击摘要栏中的待检查项，打开“记忆检查”查看失效链接。请手动修正。CLI 写入不会新增索引链接。
 
 使用 **Connect to agents** 选择工具并为每个工具选择更新模式（`passive` 或 `active`），再 **Review changes** → **Apply changes**。读取同一个文件的工具共用一个块，会一起切换模式；已配置工具的模式也能通过同一个预览更改。此流程将 scope/hash 标记块添加或更新至现有 instructions 或共享来源，保留其他内容与分配。可检查更改、其他读取工具与已知字符上限。现有文件会备份，过期预览会被拒绝。完整但过期的块可经检查后更新；手动修改或格式错误的块会保留。未同步或无法读取的 instructions 文件会跳过。
 

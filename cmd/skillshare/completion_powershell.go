@@ -126,6 +126,11 @@ $_skillshareCompleter = {
             @{ Name = 'write'; Desc = 'Memory write' }
             @{ Name = 'delete'; Desc = 'Memory delete' }
             @{ Name = 'instructions'; Desc = 'Memory instructions' }
+            @{ Name = 'recall'; Desc = 'Rank matching passages' }
+            @{ Name = 'doctor'; Desc = 'Check memory health' }
+            @{ Name = 'brief'; Desc = 'Prepare bounded context' }
+            @{ Name = 'handoff'; Desc = 'List or save project handoffs' }
+            @{ Name = 'resume'; Desc = 'Read or update a project handoff' }
         )
         'backup' = @(
             @{ Name = 'files'; Desc = 'Versions of single files skillshare rewrote' }
@@ -228,7 +233,7 @@ $_skillshareCompleter = {
         'analyze' = '--verbose', '-v', '--filter', '--fail-on', '--no-tui', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'mcp' = '--tools-allow', '--tools-deny', '--pi-options', '--target', '--from', '--url', '--file', '--sync', '--replace', '--disabled', '--keep-files', '--revision', '--dry-run', '-n', '--json', '--no-dns', '--live', '--accept-tools', '--timeout', '--http', '--tls-cert', '--tls-key', '--http-allow-insecure', '--check', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a', '--into', '--skills', '--exclude-skills', '--all-skills', '--no-skills', '--mcp', '--exclude-mcp', '--all-mcp', '--no-mcp', '--force', '-f', '--accept-audit', '--yes', '-y', '--skip-audit', '--share', '--accept-native', '--machine-local', '--audit-threshold', '--dry-run', '-n', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
-        'extras memory' = '--from', '--version', '--search', '--update-mode', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'extras memory' = '--from', '--version', '--search', '--update-mode', '--limit', '--include-superseded', '--query', '--budget', '--handoffs', '--apply', '--claim', '--complete', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'extras' = '--mode', '--target', '--source', '--file', '--as', '--flatten', '--no-flatten', '--include', '--exclude', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-target', '--remove-target', '--prune', '--from', '--dry-run', '--force', '-f', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'status' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'new' = '--pattern', '-P', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'

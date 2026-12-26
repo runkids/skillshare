@@ -3,7 +3,8 @@ name: skillshare
 description: |
   Manage skills, agents, extras, hooks, plugins, and MCP connection settings with the Skillshare CLI.
   Use when the user asks to configure or run Skillshare, install or sync resources
-  across AI tools, manage shared memory notes, review a session for lessons or dream over saved memories,
+  across AI tools, manage shared memory notes, hand off project work, review a
+  session for lessons or dream over saved memories,
   import MCP settings, manage targets and project folders, audit skills, recover backups,
   or troubleshoot Skillshare configuration and sync. Covers global and project modes,
   noninteractive automation, and guidance for the terminal UI.
@@ -37,6 +38,8 @@ Check `skillshare <command> --help` if the installed version differs from these 
   flattening/content transformation is required; `extension:` works only on extras targets.
 - Shared memory notes live in the `memory` extra. Use `extras memory` to manage Markdown
   notes and reading guidance; nested paths such as `wiki/architecture.md` are supported.
+  Use `recall` for passages, `brief` for bounded context and `doctor` for read-only checks.
+  Project-only `handoff` and `resume` keep unfinished work local to a checkout.
   Read [extras.md](references/extras.md) for scope, version checks, and agent setup.
   For a session retrospective or Dreaming across saved notes, read
   [memory-review.md](references/memory-review.md). The host agent performs the review;

@@ -34,7 +34,7 @@ const EXPANDED_KEY = 'skillshare:memory-preview-expanded';
 
 /**
  * Laid out like a shared AGENTS.md file: the note tree (with the search box on
- * top) on the left, the selected note and then footer on the right.
+ * top) on the left, the selected note and then footer on the right. A search replaces the right side.
  */
 export default function MemoryBrowser({
   notes,
@@ -46,7 +46,8 @@ export default function MemoryBrowser({
   index,
   onLinkIndex,
   search,
-  empty,
+  results,
+  onOpen,
   footer,
 }: {
   notes: MemoryNote[];
@@ -58,14 +59,16 @@ export default function MemoryBrowser({
   index?: MemoryIndex;
   onLinkIndex: (path: string) => Promise<void>;
   search: ReactNode;
-  /** Shown in place of the note when nothing matches. */
-  empty: ReactNode;
+  /** Search results, shown in place of the note and the footer. */
+  results?: ReactNode;
+  /** A note was picked in the tree. */
+  onOpen: (path: string) => void;
   /** Shown under the note. */
   footer?: ReactNode;
 }) {
   const t = useT();
   const { locale } = useI18n();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const picked = params.get('note') ?? '';
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -98,6 +101,7 @@ export default function MemoryBrowser({
     enabled: !!selected && !invalid,
     staleTime: staleTimes.extras,
   });
+  const newer = notes.find((note) => note.path === selected)?.superseded_by;
   const paths = notes.map((note) => note.path).sort();
   const noteLink = (path: string) => {
     const next = new URLSearchParams(params);
@@ -163,12 +167,13 @@ export default function MemoryBrowser({
       toast(t('memory.copyFailed'), 'error');
     }
   };
+  const [supersededBefore, supersededAfter] = t('memory.supersededBy').split('{note}');
   return (
     <div className="grid grid-cols-1 @min-[700px]:grid-cols-[220px_minmax(0,1fr)] items-start gap-6">
       <div className="@min-[700px]:sticky top-6 flex max-h-[240px] @min-[700px]:max-h-[calc(100dvh-48px)] min-w-0 flex-col gap-2.5">
         {search}
         <nav
-          className="ss-list min-h-0 !overflow-y-auto flex flex-col gap-0.5 p-1.5"
+          className={`ss-list min-h-0 !overflow-y-auto flex-col *:shrink-0 gap-0.5 p-1.5 ${results ? 'hidden @min-[700px]:flex' : 'flex'}`}
           aria-label={t('memory.title')}
         >
           {fileTree(paths)
@@ -176,7 +181,7 @@ export default function MemoryBrowser({
             .map((row) => {
               const note = notes.find((note) => note.path === row.path);
               const Icon = row.folder ? Folder : FileText;
-              const on = !row.folder && selected === row.path;
+              const on = !results && !row.folder && selected === row.path;
               return (
                 <button
                   key={row.path}
@@ -186,10 +191,17 @@ export default function MemoryBrowser({
                   disabled={busy}
                   aria-expanded={row.folder ? !collapsed.has(row.path) : undefined}
                   aria-current={on ? 'true' : undefined}
-                  aria-label={row.folder ? row.path : `${note?.title} ${row.path}`}
-                  onClick={() =>
-                    row.folder ? flip(row.path) : setParams(noteLink(row.path).slice(1))
+                  aria-label={
+                    row.folder
+                      ? row.path
+                      : [note?.title, row.path, note?.superseded_by && t('memory.superseded')]
+                          .filter(Boolean)
+                          .join(' ')
                   }
+                  onClick={() => {
+                    if (row.folder) return flip(row.path);
+                    onOpen(row.path);
+                  }}
                 >
                   {row.folder &&
                     (collapsed.has(row.path) ? (
@@ -200,18 +212,24 @@ export default function MemoryBrowser({
                   <Icon size={15} className="shrink-0" />
                   <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{row.label}</span>
                   {note?.invalid && <span className="ss-tag warn">{t('memory.invalid')}</span>}
+                  {note?.superseded_by && (
+                    <span className="ss-tag" title={t('memory.superseded')}>
+                      {t('memory.supersededTag')}
+                    </span>
+                  )}
                 </button>
               );
             })}
         </nav>
-        <span className="truncate px-1 font-mono text-[12px] text-ink-3" title={shortenHome(root)}>
+        <span
+          className={`shrink-0 truncate px-1 font-mono text-[12px] text-ink-3 ${results ? 'hidden @min-[700px]:inline' : ''}`}
+          title={shortenHome(root)}
+        >
           {shortenHome(root)}
         </span>
       </div>
       <div className="flex min-w-0 flex-col gap-7">
-        {!selected ? (
-          empty
-        ) : (
+        {results ?? (
           <section className="flex min-w-0 flex-col gap-4" aria-label={selected}>
             <div className="flex items-start gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -253,7 +271,18 @@ export default function MemoryBrowser({
                 <Ellipsis size={16} />
               </button>
             </div>
-            {index?.unindexed.includes(selected) && (
+            {newer && (
+              <div className="ss-note inf">
+                <span className="flex-1">
+                  {supersededBefore}
+                  <Link className="ss-more" to={noteLink(newer)}>
+                    {notes.find((note) => note.path === newer)?.title || newer}
+                  </Link>
+                  {supersededAfter}
+                </span>
+              </div>
+            )}
+            {!newer && index?.unindexed.includes(selected) && (
               <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
                 {t('memory.notInIndex')}
                 <Button
@@ -352,7 +381,7 @@ export default function MemoryBrowser({
             />
           </section>
         )}
-        {footer}
+        {!results && footer}
       </div>
     </div>
   );

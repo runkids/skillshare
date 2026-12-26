@@ -42,16 +42,33 @@ skillshare extras memory instructions --update-mode active -g
 |---|---|
 | `init` | Register a folder extra without targets and create missing `INDEX.md` and `LEARNED.md` templates; preserve existing files and configuration |
 | `list` | List notes; `--search <text>` searches filenames and content, case-insensitively |
+| `recall <query>` | Return ranked passages with paths, line ranges and excerpts. `--limit <n>` accepts 1–50 (default 5). Use `--include-superseded` to search historical text directly. |
+| `doctor` | Check unreadable notes, broken index links, unlisted notes and invalid replacements without editing. Flag `INDEX.md` over 4,000 Unicode code points and duplicate paragraphs of at least 80 code points after whitespace normalization. |
+| `brief` | Pack `## Pinned` from `INDEX.md` first, then optional active task IDs and states (`--handoffs`), matches for `--query <text>` and remaining linked paths. `--budget <n>` counts Unicode code points (1–20,000, default 2,000). If pins alone exceed it, the command fails. JSON includes `omitted` and `truncated`. |
+| `handoff` | List active tasks. Add `<id> --from <file>` or `<id> --from -` to preview a new local snapshot. Add `--apply` to save it. |
+| `resume <id>` | Read without claiming. Use `--claim <owner>` for a pending task or `--complete` for any active task. Both changes require `--version <hash>` from the latest `resume <id> --json`. |
 | `show <note.md>` | Print a note; `--json` includes its `version` hash |
 | `write <note.md>` | Read UTF-8 content from `--from <file>` or `--from -` (stdin) |
 | `instructions` | Print a scope/hash-marked guidance block; project sources inside the repo use paths relative to the project root. Both modes read `INDEX.md` at the start of each task. `--update-mode passive` (default) asks agents to point out facts worth keeping and update notes only on request; `--update-mode active` has them save such facts here instead of in the tool's own memory and propose notes they are unsure of |
 | `delete <note.md> --version <hash>` | Back up and delete the last read version; reject stale or missing versions |
 
-All subcommands accept `--json`, `--global` / `-g`, `--project` / `-p`, and
-`--help` / `-h`. Scope is auto-detected when omitted. The default source is
+All subcommands accept `--json` and `--help` / `-h`. Use `--global` / `-g` or `--project` / `-p`. Only project mode supports `handoff`, `resume` and `brief --handoffs`.
+Scope is auto-detected when omitted. The default source is
 `~/.config/skillshare/extras/memory/` globally and `.skillshare/extras/memory/`
 in a project. Existing `sources.extras`, global `extras_source`, and per-extra
 `source` overrides follow the same resolution as other extras.
+
+Recall scans local Markdown sections without a database. It splits the query on whitespace, ignores case and ranks full matches above partial ones. Heading and path matches break ties before path and line order. The retrieval quality checks use synthetic test notes and run during development. There is no separate evaluation command.
+
+To retire a whole note, place this standalone line in its first 20 lines, outside code blocks.
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+Resolve the link relative to the old note in the same memory folder. Recall and briefing links follow valid chains. Missing targets, cycles and conflicting markers keep the original visible with a warning. `show` always reads the requested file.
+
+Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay local to one checkout, separate from synced notes. Completed tasks remain readable by ID. Review content for sensitive data before exporting it.
 
 For a new note, omit `--version`. To update one, pass the `version` returned by
 `show --json`:
@@ -90,7 +107,7 @@ to the note's absolute path.
 **New note** offers **Link from INDEX.md**, checked by default when the index is
 readable. It appends a link at EOF with a version check and backup. A failed index
 update leaves the new note intact. **Add to INDEX** links an unindexed note.
-Broken links show a warning; deleted-note links must be removed manually. CLI
+Open **Memory check** from the summary to find broken links. Remove links to deleted notes manually. CLI
 writes do not add index links.
 
 Use **Connect to agents**, select tools and an update mode (`passive` or `active`)

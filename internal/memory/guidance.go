@@ -60,6 +60,15 @@ const (
 	projectExamples = "a decision about this project with its reason, a convention it follows, or a pitfall you confirmed in it"
 )
 
+func toolGuidance(scope string) string {
+	flag, handoff := "-g", ""
+	if scope == ScopeProject {
+		flag = "-p"
+		handoff = "\n\nRun project commands from the project root. Only on request, list project handoffs with `skillshare extras memory handoff -p` or inspect one with `skillshare extras memory resume <id> -p`. Check the branch, commit and working tree. Uncommitted changes are not included. Preview before saving. Save, claim or complete only with explicit approval."
+	}
+	return fmt.Sprintf("Use the CLI only when allowed and scoped to this folder. If unavailable, disallowed, misdirected or unsuccessful, search the Markdown here directly. Otherwise supplement the index at task start with `skillshare extras memory brief --query \"keywords\" %[1]s` using a few non-sensitive task terms. The brief preserves `## Pinned` but can omit inline notes. To find prior decisions or check for duplicates before writing, use `skillshare extras memory recall \"keywords\" %[1]s`.\n\nFollow verified replacement links. When authorized to replace an entire note, preserve its history with a standalone `> Superseded by [Current](current.md)` in its first 20 lines, using the path from the old note to its replacement. For a requested Dreaming review, run `skillshare extras memory doctor %[1]s` first under the same CLI conditions.", flag) + handoff
+}
+
 // Instructions returns the managed guidance block of the given mode for the
 // memory folder at root. projectRoot is empty in global mode; in project mode
 // a folder inside the project is named relative to its root, so the text
@@ -84,7 +93,7 @@ func Instructions(root, projectRoot, mode string) string {
 	} else {
 		mode = ModePassive
 	}
-	body := fmt.Sprintf("## %s\n\n%s\n\n%s Read `INDEX.md` at the start of each task; it is one short file. Open only the notes relevant to the task, and treat them as historical evidence: verify changeable claims before relying on them.\n\n%s\n\n%s", heading, where, shared, rule, recordRule)
+	body := fmt.Sprintf("## %s\n\n%s\n\n%s Read `INDEX.md` at the start of each task, including inline notes. Open only the notes relevant to the task. Treat notes as historical evidence and verify changeable claims before relying on them.\n\n%s\n\n%s\n\n%s", heading, where, shared, toolGuidance(scope), rule, recordRule)
 	return renderBlock(scope, mode, body, "\n")
 }
 

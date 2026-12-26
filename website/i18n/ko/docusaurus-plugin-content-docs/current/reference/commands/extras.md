@@ -30,20 +30,37 @@ Extras는 skillshare가 관리하는 추가 리소스 유형입니다 — "skill
 |---|---|
 | `init` | Target이 없는 memory extra를 등록하고 누락된 `INDEX.md`, `LEARNED.md`를 생성. 기존 파일과 설정 유지 |
 | `list` | 노트 목록. `--search <text>`로 하위 폴더를 포함한 경로와 내용을 대소문자 구분 없이 검색 |
+| `recall <query>` | 관련도 순으로 섹션의 경로, 줄 범위와 발췌문을 반환합니다. `--limit <n>` 범위는 1~50(기본 5)입니다. `--include-superseded`를 추가하면 이전 내용을 직접 검색합니다. |
+| `doctor` | 읽을 수 없는 노트, 끊어진 색인 링크, 색인에 없는 노트, 잘못된 대체 관계를 읽기 전용으로 검사합니다. `INDEX.md`가 유니코드 코드 포인트 4,000개를 초과하거나 공백 정규화 후 80개 이상인 문단이 중복될 때도 알립니다. |
+| `brief` | `INDEX.md`의 `## Pinned`, 선택한 활성 작업 ID와 상태(`--handoffs`), `--query <text>` 검색 결과, 남은 링크 경로 순으로 담습니다. `--budget <n>`은 유니코드 코드 포인트 수(1~20,000, 기본 2,000)입니다. 고정 항목만으로 한도를 초과하면 오류가 발생합니다. JSON에는 `omitted`와 `truncated`가 포함됩니다. |
+| `handoff` | 활성 작업을 나열합니다. `<id> --from <file>` 또는 `<id> --from -`로 새 로컬 인계 기록을 미리 보고 `--apply`를 추가해 저장합니다. |
+| `resume <id>` | 읽기만 하면 담당자가 바뀌지 않습니다. `--claim <owner>`로 대기 중인 작업을 맡거나 `--complete`로 활성 작업을 완료합니다. 두 변경 모두 최신 `resume <id> --json`의 `--version <hash>`가 필요합니다. |
 | `show <note.md>` | 노트 읽기. `--json`에는 `version` hash 포함 |
 | `write <note.md> --from <file\|->` | 파일 또는 stdin에서 내용 읽기. 새 노트는 `--version`을 생략하고 업데이트는 마지막으로 읽은 version 필요 |
 | `delete <note.md> --version <hash>` | 백업 후 지정 version 삭제. 오래되거나 누락된 version은 거부 |
 | `instructions` | 실제 source 폴더를 가리키는 읽기 지침 출력. 두 모드 모두 각 작업 시작 시 `INDEX.md`를 읽습니다. `--update-mode passive`(기본값)는 남길 만한 사실을 알려 주되 요청할 때만 노트를 업데이트하게 하고, `--update-mode active`는 그런 사실을 도구 자체 메모리 대신 여기에 저장하고 확실하지 않으면 제안하게 합니다 |
 
-각 하위 명령은 `--json`, `-g` / `--global`, `-p` / `--project`, `--help`를 지원합니다.
+각 하위 명령은 `--json`과 `--help` / `-h`를 지원합니다. `--global` / `-g` 또는 `--project` / `-p`로 범위를 선택하세요. `handoff`, `resume`, `brief --handoffs`는 프로젝트 모드에서만 사용할 수 있습니다.
 Scope는 생략하면 자동 감지합니다. 기본 global 경로는 `~/.config/skillshare/extras/memory/`,
 Project는 `.skillshare/extras/memory/`입니다. 기존 extras source 설정이 적용됩니다.
+
+Recall은 데이터베이스 없이 로컬 Markdown 섹션을 검색합니다. 공백으로 검색어를 나누고 대소문자를 무시하며 모든 검색어가 일치하는 결과를 우선합니다. 동점이면 제목과 경로 일치 여부, 경로와 줄 번호 순으로 정렬합니다. 검색 품질은 개발 시 합성 노트로 테스트하므로 별도 평가 명령은 없습니다.
+
+노트 전체의 대체를 표시하려면 처음 20줄 안에서 코드 블록 밖에 다음 한 줄을 따로 넣으세요.
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+링크는 기존 노트에 상대적인 경로로 같은 메모리 폴더 안을 가리켜야 합니다. Recall과 brief의 색인 링크는 유효한 대체 관계를 따라갑니다. 대상 누락, 순환 또는 표시 충돌 시 기존 노트와 경고가 나타납니다. `show`는 항상 지정한 파일을 읽습니다.
+
+작업 ID는 ASCII 영숫자로 시작하고 영숫자, `_`, `-`만 사용하며 최대 64자입니다. 인계 기록은 동기화된 노트와 분리하여 체크아웃별로 로컬에 저장합니다. 완료 후에도 ID로 읽을 수 있습니다. 내보내기 전에 민감한 정보를 확인하세요.
 
 노트는 상대 `.md` 경로의 UTF-8 파일이며 최대 1 MiB입니다. 숨김 파일, 숨김 폴더, 내부 심볼릭 링크는 제외합니다. 너무 크거나 UTF-8이 아닌 파일은 지원되지 않음으로 목록에 남고 다른 유효한 노트는 사용할 수 있습니다. `wiki/architecture.md`는 필요한 폴더를 생성합니다. Dashboard는 트리, **Preview** / **Source**, **Copy path**, **Edit**, **Delete note**, **History**를 제공합니다. **Move or rename**에서 새 상대 `.md` 경로를 지정합니다. 없는 폴더를 만들고 내용과 권한을 보존하며 기존 대상이나 오래된 version은 거부합니다. 이동 전 원래 경로를 백업합니다. Markdown 링크는 직접 수정하세요. Agent 지침이 가리키는 source 루트의 `INDEX.md`는 그 위치에 유지하세요.
 
 저장은 마지막으로 읽은 version을 확인합니다. 충돌하면 초안을 보존하고 최신 저장 내용을 비교용으로 표시합니다. **Save my draft**는 확인 후 갱신된 version을 사용하며 저장 내용을 백업한 다음 대체합니다. 삭제도 확인, version 검사, 백업을 수행합니다. **History**와 삭제 후 복원 링크는 노트의 절대 경로로 필터링된 **Backup Files**를 엽니다. CLI에서는 `backup files show <absolute-path>`와 `backup files restore <absolute-path> <id>`를 사용합니다.
 
-**New note**의 **Link from INDEX.md**는 인덱스를 읽을 수 있을 때 표시되며 기본으로 선택됩니다. 파일 끝에 링크를 추가하고 version을 확인하며 백업합니다. 실패해도 새 노트는 유지됩니다. **Add to INDEX**로 인덱스에 없는 노트를 추가할 수 있습니다. 깨진 링크는 경고하지만 자동 삭제하지 않습니다. CLI 쓰기는 링크를 추가하지 않습니다.
+**New note**의 **Link from INDEX.md**는 인덱스를 읽을 수 있을 때 표시되며 기본으로 선택됩니다. 파일 끝에 링크를 추가하고 version을 확인하며 백업합니다. 실패해도 새 노트는 유지됩니다. **Add to INDEX**로 인덱스에 없는 노트를 추가할 수 있습니다. 요약 표시줄에서 메모리 검사를 열고 깨진 링크를 직접 수정하세요. CLI 쓰기는 링크를 추가하지 않습니다.
 
 **Connect to agents**에서 도구와 각각의 업데이트 모드(`passive` 또는 `active`)를 선택하고 **Review changes** → **Apply changes**를 실행하세요. 같은 파일을 읽는 도구는 블록 하나를 공유하므로 모드도 함께 바뀝니다. 설정된 도구의 모드도 같은 검토로 변경할 수 있습니다. 기존 지침 파일이나 공유 소스에 scope/hash 마커 블록을 추가하거나 업데이트하고 다른 내용과 할당은 보존합니다. 변경 내용, 다른 읽기 도구, 알려진 글자 수 제한을 검토할 수 있습니다. 기존 파일을 백업하며 오래된 계획은 거부합니다. 수정되지 않은 오래된 블록은 검토 후 업데이트할 수 있으며 수동 수정되었거나 잘못된 블록은 보존합니다. 동기화되지 않았거나 읽을 수 없는 지침 파일은 건너뜁니다.
 

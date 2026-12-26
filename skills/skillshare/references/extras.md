@@ -331,6 +331,49 @@ skillshare extras memory instructions -g
 skillshare extras memory instructions --update-mode active -g
 ```
 
+### Find and check notes
+
+Read `INDEX.md` first for inline notes. Updated agent guidance supplements it with
+`brief` at task start, `recall` before writing or looking up decisions, and `doctor`
+before requested Dreaming. Search Markdown directly if the CLI is unavailable,
+disallowed, points elsewhere or fails. Use the requested scope explicitly. These commands read local Markdown without
+a database. Treat excerpts as historical evidence and verify the source before acting.
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 --json -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 --json -p
+skillshare extras memory doctor --json -p
+```
+
+- `recall` ranks sections by distinct matched terms. Check `partial`, the source
+  lines and any `warning`. The limit defaults to 5 and accepts 1–50.
+  A standalone `> Superseded by [Current](workflow.md)` line in the first
+  20 lines redirects a whole note to a relative target in the same memory root.
+  Check `replaces` and use `--include-superseded` to investigate history.
+- `brief` preserves the `## Pinned` section of `INDEX.md` and fits whole entries
+  into 1–20,000 Unicode code points (default 2,000). Check `truncated` and
+  `omitted`. If pins exceed the budget, read the index or raise the budget.
+  Include active task IDs and states only when requested with `--handoffs -p`.
+- `doctor` reports structural findings without changing notes or starting Dreaming.
+
+### Hand off project work
+
+From the project root, use `skillshare extras memory handoff -p` to list active
+tasks. Preview a new ID with `skillshare extras memory handoff build-fix --from - -p`
+and supply the goal, progress, failed attempts, next step and verification on
+stdin. Review the contents and destination before repeating with `--apply`.
+Keep secrets and private transcripts out of the snapshot.
+
+Read `skillshare extras memory resume build-fix --json -p` without taking ownership.
+Check the branch, commit and working tree. To claim a pending task, append
+`--claim <owner> --version <hash>` using the returned version. To finish an
+active task, read its latest version and use `--complete --version <hash>`.
+Completed tasks remain readable by ID. Snapshots stay outside synced notes and
+are local to this checkout. Export only on request after checking sensitive
+content. Copies carry neither uncommitted changes nor shared ownership state.
+
+### Edit and connect notes
+
 A new write omits `--version`; updates require the hash from `show --json`.
 Stale versions are rejected and changed notes are backed up. `--from -` reads
 stdin. Delete with `extras memory delete <note.md> --version <hash>` using the
