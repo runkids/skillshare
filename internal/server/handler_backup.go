@@ -130,7 +130,9 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	targets := make(map[string]string)
+	source := s.skillsSource()
 	if s.IsProjectMode() {
+		source = s.agentsSource()
 		// Project snapshots hold agents only, as with `skillshare backup agents -p`.
 		builtin := s.builtinAgentTargets()
 		for name, t := range s.cfg.Targets {
@@ -166,7 +168,7 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 	sort.Strings(names)
 	var created []string
 	for _, name := range names {
-		bp, err := backup.CreateInDir(s.backupDir(), name, targets[name])
+		bp, err := backup.CreateInDir(s.backupDir(), name, targets[name], source)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "backup failed for "+name+": "+err.Error())
 			return

@@ -65,7 +65,10 @@ func cmdCollect(args []string) error {
 	applyModeLabel(mode)
 
 	kind, rest := parseKindArg(rest)
-	opts := parseCollectOptions(rest)
+	opts, err := parseCollectOptions(rest)
+	if err != nil {
+		return err
+	}
 	scope := "global"
 	cfgPath := config.ConfigPath()
 	if mode == modeProject {
@@ -157,7 +160,7 @@ func printCollectHelp() {
 			{"-a, --all", "Collect from all targets"},
 			{"-n, --dry-run", "Preview changes without applying"},
 			{"-f, --force", "Overwrite existing items in source and skip confirmation"},
-			{"--json", "Output results as JSON (implies --force)"},
+			{"--json", "Output results as JSON and skip confirmation (existing items still need --force)"},
 			{"-p, --project", "Use project-level config"},
 			{"-g, --global", "Use global config"},
 		}},

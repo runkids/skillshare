@@ -47,6 +47,7 @@ func CheckDiscoveredAgents(agentsDir string, discovered []resource.DiscoveredRes
 	// Load centralized metadata store (auto-migrates any lingering sidecars).
 	store, loadErr := install.LoadMetadata(agentsDir)
 
+	repos := map[string]AgentCheckResult{} // a tracked repo is checked once for all its agents
 	var results []AgentCheckResult
 	for _, d := range discovered {
 		if loadErr != nil {
@@ -59,21 +60,26 @@ func CheckDiscoveredAgents(agentsDir string, discovered []resource.DiscoveredRes
 			})
 			continue
 		}
-		result := checkOneAgent(store, d.SourcePath, d.RelPath)
-		if d.RepoRelPath != "" {
-			result = checkTrackedAgentRepo(agentsDir, d)
+		if d.RepoRelPath == "" {
+			results = append(results, checkOneAgent(store, d.SourcePath, d.RelPath))
+			continue
 		}
+		result, seen := repos[d.RepoRelPath]
+		if !seen {
+			result = checkTrackedAgentRepo(agentsDir, d.RepoRelPath)
+			repos[d.RepoRelPath] = result
+		}
+		result.Name = d.RelPath[:len(d.RelPath)-len(".md")]
 		results = append(results, result)
 	}
 
 	return results
 }
 
-func checkTrackedAgentRepo(agentsDir string, d resource.DiscoveredResource) AgentCheckResult {
-	result := AgentCheckResult{
-		Name:     d.RelPath[:len(d.RelPath)-len(".md")],
-		RepoPath: filepath.Join(agentsDir, filepath.FromSlash(d.RepoRelPath)),
-	}
+// checkTrackedAgentRepo checks the repo at repoRel. The result holds for each
+// agent inside it; the caller fills in the name.
+func checkTrackedAgentRepo(agentsDir, repoRel string) AgentCheckResult {
+	result := AgentCheckResult{RepoPath: filepath.Join(agentsDir, filepath.FromSlash(repoRel))}
 
 	if !install.IsGitRepo(result.RepoPath) {
 		result.Status = "local"

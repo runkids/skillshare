@@ -335,13 +335,13 @@ and records it as the extra's `source`. The extras named `agents` and `memory` c
 Remove an extra from configuration.
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source files are kept. Directory extras leave synced targets in place. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
 
-`--prune` applies to an [extra of a project](#project-extras) only: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
+For an [extra of a project](#project-extras), `--prune` works on the project folder: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 
 ### `extras collect`
 
@@ -545,7 +545,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` converts each `<agent>.md` into `~/.codex/agents/<agent>.toml`, mapping frontmatter `name`, `description`, and `model` and folding the markdown body into `developer_instructions` (other frontmatter keys are dropped). The [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) requires `name`, `description`, and `developer_instructions`, so the reference transform reports a clear error when the resolved name, description, or Markdown body is blank. No separate copy of the agents is needed.
+`skillshare sync extras` converts each `<agent>.md` into `~/.codex/agents/<agent>.toml`, mapping frontmatter `name`, `description`, and `model` and folding the markdown body into `developer_instructions` (other frontmatter keys are dropped). Claude model names (`inherit`, `opus`, `sonnet`, `haiku`, `fable`, and `claude-*`) are omitted so Codex falls back to the session's model. The [Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) requires `name`, `description`, and `developer_instructions`, so the reference transform reports a clear error when the resolved name, description, or Markdown body is blank. No separate copy of the agents is needed.
 
 Agent targets can also take `extension` directly, without an extra. See [Converting agents with an extension](/docs/understand/agents#extensions).
 

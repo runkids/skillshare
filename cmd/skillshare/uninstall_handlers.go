@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -104,7 +105,7 @@ func (m *uninstallMode) withoutBundleSkills(targets []*uninstallTarget) (kept []
 			continue
 		}
 		// resolveGroupSkills fails on a group with no skill left; none is kept then.
-		skills, err := resolveGroupSkills(t.name, m.sourceDir, m.walk)
+		skills, err := resolveGroupSkills(t.name, m.sourceDir, nil, m.walk)
 		if err != nil {
 			continue
 		}
@@ -119,11 +120,11 @@ func (m *uninstallMode) withoutBundleSkills(targets []*uninstallTarget) (kept []
 
 // uninstallPreflightMessages reports tracked-repo git checks.
 type uninstallPreflightMessages struct {
-	forceStatus  func(name string, err error) // status unreadable, --force set
-	forceDirty   func(name string)            // dirty, --force set
-	batchDirty   func(name string, err error) // dirty repo skipped in a batch
-	singleStatus func(err error)              // status unreadable, single target; may be nil
-	noneLeft     func(skipped int) error      // every target skipped
+	forceStatus  func(name string, err error)     // status unreadable, --force set
+	forceDirty   func(name string)                // dirty, --force set
+	batchDirty   func(name, in string, err error) // dirty repo skipped in a batch; in is " in <repo>" for a folder holding it
+	singleStatus func(err error)                  // status unreadable, single target; may be nil
+	noneLeft     func(skipped int) error          // every target skipped
 }
 
 var globalUninstallPreflight = uninstallPreflightMessages{
@@ -133,8 +134,8 @@ var globalUninstallPreflight = uninstallPreflightMessages{
 	forceDirty: func(name string) {
 		ui.Warning("Repository %s has uncommitted changes (proceeding with --force)", name)
 	},
-	batchDirty: func(name string, _ error) {
-		ui.StepSkip(name, "uncommitted changes, use --force")
+	batchDirty: func(name, in string, _ error) {
+		ui.StepSkip(name, "uncommitted changes"+in+", use --force")
 	},
 	singleStatus: func(err error) { ui.Error("%v", err) },
 	noneLeft: func(skipped int) error {
@@ -152,7 +153,7 @@ var projectUninstallPreflight = uninstallPreflightMessages{
 	forceDirty: func(string) {
 		ui.Warning("Repository has uncommitted changes (proceeding with --force)")
 	},
-	batchDirty: func(name string, err error) {
+	batchDirty: func(name, _ string, err error) {
 		ui.Error("Repository has uncommitted changes!")
 		ui.Note("Use --force to uninstall anyway, or commit/stash your changes first")
 		ui.Warning("Skipping %s: %v", name, err)
@@ -313,7 +314,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	for _, group := range opts.groups {
-		groupTargets, err := resolveGroupSkills(group, mode.sourceDir, mode.walk)
+		groupTargets, err := resolveGroupSkills(group, mode.sourceDir, mode.store, mode.walk)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue
@@ -322,6 +323,11 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			if !seen[t.path] {
 				seen[t.path] = true
 				targets = append(targets, t)
+			} else if t.wholeFolder {
+				// The folder may have been named first, without the mark.
+				for _, named := range targets {
+					named.wholeFolder = named.wholeFolder || named.path == t.path
+				}
 			}
 		}
 	}
@@ -364,6 +370,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			targets = kept
 		}
 	}
+	targets = withoutCovered(targets)
 
 	// --- Phase 2: VALIDATE ---
 	if len(targets) == 0 {
@@ -416,20 +423,26 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if !opts.dryRun {
 		var preflight []*uninstallTarget
 		for i, t := range targets {
-			if !t.isTrackedRepo {
+			if checks[i] == nil {
 				preflight = append(preflight, t)
 				continue
+			}
+			// A folder is refused for a tracked repo inside it.
+			repoName, in := t.name, ""
+			var nested *uninstall.NestedRepoError
+			if errors.As(checks[i], &nested) {
+				repoName, in = nested.Repo, " in "+nested.Repo
 			}
 			var gitErr *uninstall.StatusError
 			if errors.As(checks[i], &gitErr) {
 				if opts.force {
 					if !opts.jsonOutput {
-						mode.preflight.forceStatus(t.name, gitErr.Err)
+						mode.preflight.forceStatus(repoName, gitErr.Err)
 					}
 					preflight = append(preflight, t)
 					continue
 				}
-				statusErr := gitErr
+				statusErr := checks[i]
 				if single {
 					if opts.jsonOutput {
 						return jsonError(statusErr)
@@ -445,28 +458,28 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				preflightFailed = append(preflightFailed, fmt.Sprintf("%s: %v", t.name, statusErr))
 				continue
 			}
-			if checks[i] == nil {
-				preflight = append(preflight, t)
-				continue
-			}
 			// Repo is dirty
 			if !opts.force {
-				dirtyErr := fmt.Errorf("uncommitted changes detected, use --force to override")
+				dirtyErr := fmt.Errorf("uncommitted changes detected%s, use --force to override", in)
 				if single {
 					if opts.jsonOutput {
 						return jsonError(dirtyErr)
 					}
-					ui.Error("Repository has uncommitted changes!")
+					if nested != nil {
+						ui.Error("Repository %s has uncommitted changes!", nested.Repo)
+					} else {
+						ui.Error("Repository has uncommitted changes!")
+					}
 					ui.Note("Use --force to uninstall anyway, or commit/stash your changes first")
 					return dirtyErr
 				}
 				if !opts.jsonOutput {
-					mode.preflight.batchDirty(t.name, dirtyErr)
+					mode.preflight.batchDirty(t.name, in, dirtyErr)
 				}
 				continue
 			}
 			if !opts.jsonOutput {
-				mode.preflight.forceDirty(t.name)
+				mode.preflight.forceDirty(repoName)
 			}
 			preflight = append(preflight, t)
 		}
@@ -622,7 +635,11 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// Partial failure: report but exit success (skip & continue)
 
 	removedNames, records := uninstallNames(succeeded)
-	logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), len(succeeded), records, false, start, finalErr)
+	opNames, removed := uninstallOpNames(rawArgs), len(succeeded)
+	if len(failed)+preflightSkipped+len(resolveWarnings) == 0 && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
+		removed = max(removed, len(opNames)) // one folder can cover several names
+	}
+	logUninstallOp(mode.configPath, opNames, removed, records, false, start, finalErr)
 
 	if opts.jsonOutput {
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
