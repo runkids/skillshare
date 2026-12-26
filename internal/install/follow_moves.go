@@ -40,8 +40,10 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 	if err != nil {
 		return nil, nil, err
 	}
+	teamIgnore, _ := os.ReadFile(filepath.Join(sourcePath, ".skillignore")) // often there is none
 	m := &teamMoves{
-		root: root, store: store, ignore: skillignore.ReadMatcher(root.Dir()),
+		root: root, store: store,
+		ignore: skillignore.ReadMatcher(root.Dir()), teamIgnore: skillignore.Compile(strings.Split(string(teamIgnore), "\n")),
 		declared: map[string]SkillEntryDTO{}, moved: map[string]string{}, failed: map[string]bool{},
 	}
 	for _, skill := range ctx.ConfigSkills() {
@@ -55,7 +57,7 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 		defer stop.unhold()
 	}
 	// One move can free the path of another, so look again after each round.
-	for again := true; again; {
+	for again := true; again && !stop.halted; {
 		again = false
 		missing, left := m.candidates()
 		for _, to := range missing {
@@ -80,23 +82,32 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 				return nil, m.warnings, fmt.Errorf("failed to save install records: %w", err)
 			}
 			if stop.halt() {
-				return m.moved, m.warnings, stop.err()
+				break
 			}
 		}
+	}
+	stop.unhold()
+	if err := stop.err(); err != nil {
+		// The next run can have nothing left to move, and then would not do this.
+		if reconcileErr := ctx.Reconcile(); reconcileErr != nil {
+			return m.moved, m.warnings, reconcileErr
+		}
+		return m.moved, m.warnings, err
 	}
 	return m.moved, m.warnings, nil
 }
 
 type teamMoves struct {
-	root      *sourcefs.Root
-	store     *MetadataStore
-	ignore    *skillignore.Matcher
-	declared  map[string]SkillEntryDTO
-	warnings  []string
-	moved     map[string]string // new path -> old path; a dry run has not moved them
-	failed    map[string]bool   // new paths that could not be moved to
-	committed []string          // files below the source that Git tracks, once read
-	readGit   bool
+	root       *sourcefs.Root
+	store      *MetadataStore
+	ignore     *skillignore.Matcher
+	teamIgnore *skillignore.Matcher // without .skillignore.local
+	declared   map[string]SkillEntryDTO
+	warnings   []string
+	moved      map[string]string // new path -> old path; a dry run has not moved them
+	failed     map[string]bool   // new paths that could not be moved to
+	committed  []string          // files below the source that Git tracks, once read
+	readGit    bool
 }
 
 // candidates lists the declared paths with nothing there, in a fixed order, and
@@ -212,10 +223,11 @@ func (m *teamMoves) record(from, to string) {
 	for _, key := range m.store.KeysUnder(from) {
 		old := filepath.ToSlash(KeyToRelPath(key, m.store.Get(key)))
 		dest := to + strings.TrimPrefix(old, from)
-		// The team's .skillignore came with the config; .skillignore.local did not.
+		// The team's .skillignore came with the config, and says what the team wants
+		// at dest; .skillignore.local did not.
 		if was, now := m.ignore.Match(old, true), m.ignore.Match(dest, true); was && !now {
 			m.warn("%s becomes enabled by the .skillignore rules", dest)
-		} else if now && !was {
+		} else if now && !was && !m.teamIgnore.Match(dest, true) {
 			m.warn("%s becomes disabled by the .skillignore rules", dest)
 		}
 		if first, ok := m.moved[old]; ok { // moved twice, the first time below its parent

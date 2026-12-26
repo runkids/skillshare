@@ -192,6 +192,9 @@ func TestFollowTeamMoves_Interrupted(t *testing.T) {
 	if _, _, err := FollowTeamMoves(ctx, false); err == nil || !strings.Contains(err.Error(), "interrupted") {
 		t.Errorf("error = %v, want interrupted", err)
 	}
+	if ctx.reconciled != 1 {
+		t.Errorf("reconciled %d times, want what moved in .gitignore", ctx.reconciled)
+	}
 	saved, err := LoadMetadata(dir)
 	if err != nil {
 		t.Fatal(err)

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -98,17 +100,18 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	}
 
 	ctx := serverInstallContext{s}
+	var result install.ConfigInstallResult
 	var warnings []string
+	var err error
 	if s.IsProjectMode() {
-		var err error
-		if opts.Moved, warnings, err = install.FollowTeamMoves(ctx, false); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
+		opts.Moved, warnings, err = install.FollowTeamMoves(ctx, false)
 	}
-	defer s.trackProjectLock()()
-
-	result, err := install.InstallFromConfig(ctx, opts)
+	if err != nil {
+		result.MovedSkills = slices.Sorted(maps.Keys(opts.Moved))
+	} else {
+		defer s.trackProjectLock()()
+		result, err = install.InstallFromConfig(ctx, opts)
+	}
 	// The records change even when nothing was installed.
 	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
 		s.skillsStore = st

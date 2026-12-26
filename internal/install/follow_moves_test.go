@@ -151,6 +151,40 @@ func TestFollowTeamMoves(t *testing.T) {
 	}
 }
 
+// The team's .skillignore says what the team wants at the new path.
+func TestFollowTeamMoves_IgnoreWarnings(t *testing.T) {
+	for name, tt := range map[string]struct{ team, local, want string }{
+		"the team moved its rule":      {team: "/web/one"},
+		"only the old path, by local":  {local: "/one", want: "web/one becomes enabled by the .skillignore rules"},
+		"only the new path, by local":  {local: "/web/", want: "web/one becomes disabled by the .skillignore rules"},
+		"both paths, by local":         {local: "one"},
+		"the new path, by both files":  {team: "/web/one", local: "/web/one"},
+		"local enables what team does": {team: "/web/one", local: "!/web/one"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			store := NewMetadataStore()
+			writeSkillAt(t, dir, "one", "one")
+			store.Set("one", &MetadataEntry{Source: "S"})
+			if err := store.Save(dir); err != nil {
+				t.Fatal(err)
+			}
+			writeFileAt(t, filepath.Join(dir, ".skillignore"), tt.team)
+			writeFileAt(t, filepath.Join(dir, ".skillignore.local"), tt.local)
+			ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{{Name: "web/one", Source: "S"}}}
+			for _, dryRun := range []bool{true, false} {
+				_, warnings, err := FollowTeamMoves(ctx, dryRun)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := strings.Join(warnings, "; "); got != tt.want {
+					t.Errorf("dry run %v: warnings %q, want %q", dryRun, got, tt.want)
+				}
+			}
+		})
+	}
+}
+
 // A folder that came along with an earlier move is not replaced.
 func TestFollowTeamMoves_CarriedFolderAtTheNewPath(t *testing.T) {
 	dir := t.TempDir()
