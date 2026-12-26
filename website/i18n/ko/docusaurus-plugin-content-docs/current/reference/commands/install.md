@@ -239,7 +239,7 @@ skillshare install -p    # project config의 모든 remote skill 설치
 skillshare sync
 ```
 
-`tracked: true`인 skill은 전체 git 히스토리와 함께 clone되므로(--track과 동일), `skillshare update`가 정상적으로 동작합니다. 프로젝트의 고정 커밋이 바뀐 경우를 제외하고 디스크에 이미 존재하는 skill은 건너뜁니다. 그 경우에도 직접 편집한 skill, 직접 만든 커밋이 있는 저장소, 설치 기록이 없는 폴더(예: 직접 작성한 skill)는 `--force`를 사용할 때만 교체됩니다. [Lockfile](/docs/understand/project-skills#lockfile)을 참고하세요. 이는 tracked repo 디렉터리가 gitignore되어 로컬에 없는 fresh clone 이후 실행하는 복구 명령입니다. `--json`을 사용하면 프로젝트 잠금 파일이 다른 커밋을 가리켜도 기존 복사본을 건너뜁니다. 해당 고정 커밋으로 맞추려면 `--force`를 추가하세요.
+`tracked: true`인 skill은 전체 git 히스토리와 함께 clone되므로(--track과 동일), `skillshare update`가 정상적으로 동작합니다. 프로젝트의 고정 커밋이 바뀐 경우를 제외하고 디스크에 이미 존재하는 skill은 건너뜁니다. 그 경우에도 직접 편집한 skill, 직접 만든 커밋이 있는 저장소, 설치 기록이 없는 폴더(예: 직접 작성한 skill)는 `--force`를 사용할 때만 교체됩니다. [Lockfile](/docs/understand/project-skills#lockfile)을 참고하세요. 프로젝트에서 팀원이 config에서 옮긴 skill은 다시 설치되지 않고 [내 로컬 복사본도 함께 옮겨집니다](/docs/understand/project-skills#teammate-moves). 이는 tracked repo 디렉터리가 gitignore되어 로컬에 없는 fresh clone 이후 실행하는 복구 명령입니다. `--json`을 사용하면 프로젝트 잠금 파일이 다른 커밋을 가리켜도 기존 복사본을 건너뜁니다. 해당 고정 커밋으로 맞추려면 `--force`를 추가하세요. 옮겨진 skill은 `moved`에 나열되며 `skills`, `skipped`, `failed` 중 하나에도 포함됩니다. 이동으로 skill의 활성화 여부가 바뀌면 `warnings`에 표시됩니다.
 
 소스에 연결할 수 없는 등의 이유로 설치하지 못한 skill은 project 설정이나 global 기록에 남으므로, `skillshare install`을 다시 실행하면 재시도합니다. 이후 다른 skill을 설치하거나 이동해도 여기에서 제거되지 않습니다. global mode에서는 감사 확인에서 거부한 skill의 기록이 제거되며, Esc나 Ctrl-C로 확인을 닫으면 유지됩니다. 소스가 사라진 skill을 더 이상 설치하지 않으려면 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)를 실행하세요.
 
@@ -247,7 +247,7 @@ skillshare sync
 `push`/`pull`은 git을 통해 실제 skill **파일**을 동기화합니다. `install`은 config에서 실행 시 **source URL**로부터 다시 다운로드합니다. 이 둘은 상호 보완적입니다 — 어떤 상황에 어느 것을 써야 하는지는 [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)를 참고하세요.
 :::
 
-인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다.
+인자 없이 install을 사용할 때는 `--name`, `--into`, `--track`, `--skill`, `--exclude`, `--all`, `--yes`, `--update`는 지원되지 않습니다(source 인자가 필요하기 때문). `--dry-run`, `--force`, `--skip-audit`, threshold override(`--audit-threshold` / `--threshold` / `-T`)는 예상대로 동작합니다. 프로젝트에서 `--dry-run`은 fetch하지 않습니다. tracked 저장소나 자체 `.git`이 있는 skill에 로컬 커밋이 있으면 잠긴 커밋으로의 이동이 거부될 수 있다고 경고만 합니다.
 
 ### CI용 frozen 설치 {#frozen-install}
 

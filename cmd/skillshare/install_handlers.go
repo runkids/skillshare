@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -839,11 +840,20 @@ func buildConfigInstallSummary(r install.ConfigInstallResult) string {
 	} else {
 		parts = append(parts, "Installed "+plural(plainInstalled, "skill"))
 	}
-	if r.Skipped > 0 {
-		skipped := fmt.Sprintf("%d skipped", r.Skipped)
+	n := r.Skipped
+	if len(r.MovedSkills) > 0 {
+		parts = append(parts, fmt.Sprintf("%d moved", len(r.MovedSkills)))
+		for _, name := range r.MovedSkills {
+			if slices.Contains(r.SkippedSkills, name) { // counted as moved
+				n--
+			}
+		}
+	}
+	if n > 0 {
+		skipped := fmt.Sprintf("%d skipped", n)
 		if r.SkippedRepos > 0 {
 			kinds := []string{plural(r.SkippedRepos, "repo")}
-			if n := r.Skipped - r.SkippedRepos; n > 0 {
+			if n -= r.SkippedRepos; n > 0 {
 				kinds = append(kinds, plural(n, "skill"))
 			}
 			skipped += " (" + strings.Join(kinds, ", ") + ")"
@@ -985,6 +995,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	summary.InstalledSkills = result.InstalledSkills
 	summary.FailedSkills = result.FailedSkills
 	summary.SkippedSkills = result.SkippedSkills
+	summary.MovedSkills = result.MovedSkills
 	summary.SkillCount = len(result.InstalledSkills)
 
 	if err != nil {
@@ -1001,7 +1012,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return summary, nil
+		return summary, allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
