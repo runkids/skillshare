@@ -212,11 +212,7 @@ func ActionLine(kind, text string) {
 
 // isTTY checks if stdout is a terminal (for animation support)
 func isTTY() bool {
-	fi, err := os.Stdout.Stat()
-	if err != nil {
-		return false
-	}
-	return (fi.Mode() & os.ModeCharDevice) != 0
+	return fileTTY(os.Stdout)
 }
 
 // Logo prints the ASCII art logo with optional version and animation

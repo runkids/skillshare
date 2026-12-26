@@ -123,6 +123,7 @@ Version
 | Agents | Agents source 目錄存在（若有設定） |
 | Skillignore | `.skillignore`（及 `.skillignore.local`）目前生效的 patterns 與被忽略的 skill 數量 |
 | Source link | skills source 第一層的每個 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 關閉時（預設）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。開啟時：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目標不存在、指向 source 根目錄或其上層，或與 sync target 重疊） |
+| Leftovers | 只在有殘留時顯示：安裝、更新或 `collect` 中斷後，留在 skills source 的隱藏 `.skillshare-*` 資料夾。它們不會被列為 skill，`commit`、`push` 和 `pull` 也會略過。Doctor 不會刪除它們，而是建議執行 `skillshare uninstall <folder>` 移到垃圾桶；如果那是該 skill 僅存的一份，則建議把資料夾改回原名。在 `--json` 中，這項檢查是 `leftover_folders` |
 | Links | 系統可以建立 symlinks |
 | Git | Repository 狀態與 remote 設定 |
 
@@ -154,7 +155,7 @@ Doctor 會在三類重複 skill 風險到達 runtime picker 之前先標示出�
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-解決方式：停用其中一個重疊的 target，或使用 `skillshare target <name> --path <dir>` 設定不同的路徑。
+解決方式：用 `skillshare target <name> --skills=false` 關閉其中一個重疊 target 的 skills，或在 `config.yaml` 的該 target 底下設定 `skills.path`，讓它使用自己的資料夾。
 
 若共用路徑的 targets 其 `include` 或 `exclude` 篩選、`mode` 或 `target_naming` 不同（兩個 target 都用 `symlink` 模式時，會直接連結整個資料夾，篩選與命名都不影響），每次同步都會照其中一個 target 的設定重寫資料夾、抵銷另一個 target 的結果，資料夾永遠不會穩定，`sync` 也會一直顯示同樣的待同步變更。Doctor 會標出這種情況，並建議只保留一個 target（若其中有 `universal` 就保留它）、其他的關閉 skills 同步，而不是移除 target：
 

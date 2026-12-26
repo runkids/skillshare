@@ -104,6 +104,51 @@ func TestHandleSync_BacksUpTargetsFirst(t *testing.T) {
 	}
 }
 
+// A forced sync from the dashboard replaces no local file it could not back up,
+// and reports the target as failed (#1987).
+func TestHandleSync_ForceKeepsFilesWithoutBackup(t *testing.T) {
+	skills, agents := filepath.Join(t.TempDir(), "claude-skills"), filepath.Join(t.TempDir(), "claude-agents")
+	s, src, _ := newAgentSyncServer(t)
+	addSkill(t, src, "alpha")
+	addSkill(t, skills, "alpha")
+	local := map[string]string{filepath.Join(skills, "alpha", "SKILL.md"): "local skill", filepath.Join(agents, "tutor.md"): "local agent"}
+	if err := os.MkdirAll(agents, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range local {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: skills}, Agents: &config.ResourceTargetConfig{Path: agents},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(backup.BackupDir()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(backup.BackupDir(), []byte("in the way"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"force":true}`)))
+	if !strings.Contains(rr.Body.String(), "nothing was changed, because the backup failed") {
+		t.Errorf("response does not report the target as failed: %d %s", rr.Code, rr.Body.String())
+	}
+	for path, want := range local {
+		if got, _ := os.ReadFile(path); string(got) != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Args["targets_failed"] != float64(1) {
+		t.Errorf("ops log = %+v (%v), want one failed target", entries, err)
+	}
+}
+
 func TestHandleSync_IgnoredSkillNotPrunedFromRegistry(t *testing.T) {
 	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
@@ -923,6 +968,38 @@ func TestHandleSync_ReportsFailedTargetsApartFromWarnings(t *testing.T) {
 	want := []syncFailure{{Target: "linked", Part: "skill", Error: errText, Message: "linked: sync failed: " + errText, Conflict: true}}
 	if !slices.Equal(resp.Failed, want) {
 		t.Fatalf("expected %+v, got %+v", want, resp.Failed)
+	}
+}
+
+func TestHandleSync_ReportsLocalEditsThatForceDiscards(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "alpha")
+	target := filepath.Join(t.TempDir(), "claude-skills")
+	if err := os.MkdirAll(filepath.Join(target, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "alpha", "SKILL.md"), []byte("my version"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: target, Mode: "symlink"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	var resp struct {
+		Failed []syncFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || !resp.Failed[0].LocalEdits || resp.Failed[0].Conflict {
+		t.Fatalf("expected one local-edits failure, got %+v", resp.Failed)
 	}
 }
 

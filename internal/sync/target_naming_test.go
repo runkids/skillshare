@@ -168,6 +168,70 @@ func TestCopySkillToTarget_RemovesCopyWhenNameRewriteFails(t *testing.T) {
 	}
 }
 
+// Regression for #1970: one failed copy left half a skill in the target, and the
+// copies made before it were missing from the manifest, so every later sync took
+// both for the user's own and stopped updating them.
+func TestSyncTargetCopy_FailedCopyIsRepairedByTheNextSync(t *testing.T) {
+	source, tgt := t.TempDir(), t.TempDir()
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"aaa", "mmm", "zzz"} {
+		write(filepath.Join(source, name, "SKILL.md"), "---\nname: "+name+"\ndescription: d\n---\nold")
+	}
+	target := config.TargetConfig{Path: tgt, Mode: "copy"}
+	sync := func() (*CopyResult, error) {
+		return SyncTargetCopy("claude", target, source, false, false)
+	}
+	if err := os.RemoveAll(filepath.Join(source, "zzz")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(source, "aaa")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sync(); err != nil { // mmm is managed before the failure
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"aaa", "mmm", "zzz"} {
+		write(filepath.Join(source, name, "SKILL.md"), "---\nname: "+name+"\ndescription: d\n---\nnew")
+	}
+	// A cycle fails the copy after SKILL.md was written, as a full disk would.
+	loop := filepath.Join(source, "zzz", "loop")
+	if err := os.Symlink(filepath.Join(source, "zzz"), loop); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	if _, err := sync(); err == nil {
+		t.Fatal("expected the copy of zzz to fail")
+	}
+	if err := os.Remove(loop); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(source, "aaa", "SKILL.md"), "---\nname: aaa\ndescription: d\n---\nnewer")
+	result, err := sync()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.KeptLocal) != 0 {
+		t.Errorf("skillshare's own copies were taken for local skills: %v", result.KeptLocal)
+	}
+	for name, want := range map[string]string{"aaa": "newer", "mmm": "new", "zzz": "new"} {
+		data, err := os.ReadFile(filepath.Join(tgt, name, "SKILL.md"))
+		if err != nil || !strings.HasSuffix(string(data), "\n"+want) {
+			t.Errorf("%s = %q, %v; want it to end with %q", name, data, err, want)
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(tgt, ".skillshare-copy-*")); len(left) != 0 {
+		t.Errorf("staging folders left behind: %v", left)
+	}
+}
+
 func TestCopySkillToTarget_RewritesReadOnlySkillFile(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("a read-only file is still writable as root")

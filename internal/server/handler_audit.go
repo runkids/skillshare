@@ -117,7 +117,7 @@ func discoverAuditSkills(source string, walk sourcewalk.Options) ([]skillEntry, 
 		return nil, err
 	}
 
-	discovered, err := sync.DiscoverSourceSkills(source, walk)
+	discovered, err := sync.DiscoverSourceSkillsForAudit(source, walk)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []skillEntry{}, nil
@@ -244,6 +244,9 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 	summary.ScanErrors = scanErrors
 	summary.RiskScore = maxRisk
 	summary.RiskLabel = audit.RiskLabelFromScoreAndMaxSeverity(maxRisk, maxSeverity)
+	if scanErrors > 0 && summary.RiskLabel == "clean" {
+		summary.RiskLabel = "unknown"
+	}
 	if len(results) > 0 {
 		summary.AvgAnalyzability = sumAnalyzability / float64(len(results))
 	}

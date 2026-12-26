@@ -258,3 +258,12 @@ func TestRenamePatterns_FollowsAnchoredLine(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// A path is tied to one place, but a bare name matches at any depth, so a line
+// that follows a skill to the root must not start matching its namesakes.
+func TestRenamePatterns_AnchorsPathMovedToRoot(t *testing.T) {
+	got, _ := RenamePatterns("one/tdd\n!/one/demo\n", map[string]string{"one/tdd": "tdd", "one/demo": "demo"})
+	if want := "/tdd\n!/demo\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

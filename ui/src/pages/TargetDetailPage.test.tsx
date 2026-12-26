@@ -48,7 +48,7 @@ const target = (name: string, over: Partial<Target> = {}) =>
     ...over,
   }) as Target;
 
-function renderPage(codex: Partial<Target>, universal: Partial<Target> = {}) {
+function renderPage(codex: Partial<Target>, universal: Partial<Target> = {}, search = '') {
   vi.mocked(api.listTargets).mockResolvedValue({
     targets: [
       target('codex', { skillsSharedWith: ['universal'], ...codex }),
@@ -57,7 +57,7 @@ function renderPage(codex: Partial<Target>, universal: Partial<Target> = {}) {
     sourceSkillCount: 3,
   });
   render(
-    <MemoryRouter initialEntries={['/targets/codex']}>
+    <MemoryRouter initialEntries={[`/targets/codex${search}`]}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
@@ -248,5 +248,19 @@ describe('Target page skill listing limit', () => {
     const limit = await block();
     expect(limit.queryByLabelText('Limit')).toBeNull();
     expect(limit.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+describe('Target page agent collect', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('offers no Collect for local agents of a target with an agents extension', async () => {
+    renderPage(
+      { agentPath: '/home/me/.codex/agents', agentExtension: 'same', agentLocalCount: 1 },
+      {},
+      '?tab=agents',
+    );
+    await screen.findByText('Sync mode');
+    expect(screen.queryByText(/agent exists only in this target/)).toBeNull();
   });
 });

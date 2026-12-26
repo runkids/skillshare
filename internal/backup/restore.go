@@ -84,7 +84,7 @@ func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions)
 	}
 
 	// Copy backup to destination
-	return copyDir(targetBackupPath, destPath)
+	return copyDir(targetBackupPath, destPath, nil)
 }
 
 // RestoreLatest restores the most recent backup for a target from the global backup dir.

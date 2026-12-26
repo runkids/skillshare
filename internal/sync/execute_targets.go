@@ -30,6 +30,8 @@ type TargetFailure struct {
 	Error    string `json:"error"`
 	Message  string `json:"message"`
 	Conflict bool   `json:"conflict,omitempty"`
+	// LocalEdits means the target kept its own edits; force discards them.
+	LocalEdits bool `json:"local_edits,omitempty"`
 }
 
 // TargetUnmatchedInclude describes include patterns that selected no skill.
@@ -67,6 +69,8 @@ type ExecuteOptions struct {
 	// subset runs. Nil uses the selected targets.
 	DiagnosticsTargets map[string]config.TargetConfig
 	MovedTargets       []MovedTarget
+	// Backups are the failures of the snapshots taken before this run.
+	Backups BackupFailures
 }
 
 // ExecuteResult retains completed rows even when one or every target fails.
@@ -122,7 +126,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		failTarget := func(name string, err error) {
 			msg := name + ": sync failed: " + err.Error()
 			warnings = append(warnings, msg)
-			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict)})
+			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict), LocalEdits: errors.Is(err, ErrLocalEdits)})
 		}
 		runOpts := SkillRunOptions{
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
@@ -150,7 +154,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				Pruned:  make([]string, 0),
 			}
 
-			run := SyncSkillTarget(SkillTarget{Name: name, Target: target, Mode: mode}, allSkills, runOpts)
+			run := SyncSkillTarget(SkillTarget{Name: name, Target: target, Mode: mode, BackupErr: opts.Backups.Skills[name]}, allSkills, runOpts)
 			if run.Err != nil {
 				failTarget(name, run.Err)
 				continue
@@ -200,9 +204,10 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				}
 				target := runTargets[name]
 				agentTargets = append(agentTargets, AgentTarget{
-					Name:   name,
-					Path:   ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode),
-					Config: target.AgentsConfig(),
+					Name:      name,
+					Path:      ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode),
+					Config:    target.AgentsConfig(),
+					BackupErr: opts.Backups.Agents[name],
 				})
 			}
 			runs := RunAgentSync(agentTargets, agents, AgentRunOptions{
