@@ -1002,7 +1002,8 @@ says why.
   third of the timeout, is treated as older than MCP 2026-07-28 and gets the
   `initialize` handshake instead. A server that exits without answering anything is
   started once more, this time with `initialize` as the first request, because some older
-  servers stop when another request comes first. Skillshare then calls `tools/list` to
+  servers stop when another request comes first. If that second start does not answer in
+  time, the check reports the first exit. Skillshare then calls `tools/list` to
   count the tools and stops the server: it closes stdin, then sends SIGTERM and then
   SIGKILL to the server's process group. On Windows it terminates the process.
 - **Remote (Streamable HTTP) servers.** Skillshare POSTs `server/discover` with the

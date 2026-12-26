@@ -854,7 +854,7 @@ skillshare mcp check docs --live --timeout 30s --json
   返回的 error 不是 MCP 协议错误，或者未在超时时间的三分之一内响应，就会被视为早于
   MCP 2026-07-28 的版本，改用 `initialize` 握手。如果 server 没有任何响应就退出，
   Skillshare 会再启动它一次，并把 `initialize` 作为第一个请求，因为有些较旧的 server
-  在先收到其他请求时会退出。之后 Skillshare 调用 `tools/list` 统计工具数量并停止该
+  在先收到其他请求时会退出。如果第二次启动未能及时响应，则报告第一次的退出。之后 Skillshare 调用 `tools/list` 统计工具数量并停止该
   server：先关闭 stdin，然后向该 server 的进程组依次发送 SIGTERM 和 SIGKILL。
   在 Windows 上则直接终止该进程。
 - **远程（Streamable HTTP）server。** Skillshare 带上该 server 的 `headers` 和 `bearerToken`

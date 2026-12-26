@@ -518,10 +518,15 @@ func (e toolListIncompleteError) Error() string { return "tools/list: " + e.reas
 func (p *liveProbe) stdio(ctx context.Context) (*CheckLive, error) {
 	live, err := p.stdioOnce(ctx, false)
 	var exit *serverExitError
-	if errors.As(err, &exit) && !exit.answered {
-		return p.stdioOnce(ctx, true)
+	if !errors.As(err, &exit) || exit.answered {
+		return live, err
 	}
-	return live, err
+	live, retryErr := p.stdioOnce(ctx, true)
+	var timeout *liveTimeoutError
+	if errors.As(retryErr, &timeout) {
+		return nil, err // the first exit says more than a second start that ran out of time
+	}
+	return live, retryErr
 }
 
 // stdioOnce starts the server, probes it over stdin/stdout, and always stops it again.

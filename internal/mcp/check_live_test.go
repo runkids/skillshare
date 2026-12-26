@@ -39,7 +39,19 @@ func TestMCPLiveHelperServer(t *testing.T) {
 		fmt.Fprintln(os.Stderr, "API_TOKEN was not passed")
 		os.Exit(4)
 	}
+	starts := 0
+	if path := os.Getenv("MCP_LIVE_STARTS"); path != "" {
+		seen, _ := os.ReadFile(path)
+		starts = len(seen) + 1
+		_ = os.WriteFile(path, append(seen, 'x'), 0600)
+	}
 	switch mode {
+	case "crash-then-hang":
+		if starts > 1 {
+			time.Sleep(time.Minute)
+		}
+		fmt.Fprintln(os.Stderr, "boom")
+		os.Exit(3)
 	case "crash":
 		fmt.Fprintf(os.Stderr, "starting\nfatal: token %s rejected\n", os.Getenv("API_TOKEN"))
 		os.Exit(3)
@@ -80,11 +92,13 @@ func TestMCPLiveHelperServer(t *testing.T) {
 		case mode == "strict" && msg.Method == "server/discover":
 			fmt.Fprintln(os.Stderr, "expect initialized request")
 			os.Exit(1)
+		case mode == "crash-on-tools" && msg.Method == "tools/list":
+			os.Exit(3)
 		case mode == "pinned" && msg.Method == "tools/list":
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case (mode == "modern" || mode == "pinned" || mode == "paged") && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "paged" || mode == "crash-on-tools") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
 		case (mode == "paged" || mode == "paged-legacy") && msg.Method == "tools/list":
@@ -270,6 +284,31 @@ func TestLiveStdioRestartsServerThatExitsOnDiscover(t *testing.T) {
 				t.Fatalf("live = %+v, finding = %+v", live, f)
 			}
 		})
+	}
+}
+
+// A crash says more than the second start running out of time.
+func TestLiveStdioKeepsTheFirstExitWhenTheRestartTimesOut(t *testing.T) {
+	starts := filepath.Join(t.TempDir(), "starts")
+	report, err := checkService(t, liveConfig("crash-then-hang", map[string]string{"MCP_LIVE_STARTS": starts})).Check(liveCheck(3*time.Second, tokenEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, f := liveOf(t, report)
+	if seen, _ := os.ReadFile(starts); len(seen) != 2 || f.Level != "error" || !strings.Contains(f.Message, "exit status 3") || !strings.Contains(f.Message, "boom") {
+		t.Fatalf("starts = %q, finding = %+v", seen, f)
+	}
+}
+
+func TestLiveStdioDoesNotRestartServerThatAnswered(t *testing.T) {
+	starts := filepath.Join(t.TempDir(), "starts")
+	report, err := checkService(t, liveConfig("crash-on-tools", map[string]string{"MCP_LIVE_STARTS": starts})).Check(liveCheck(10*time.Second, tokenEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, f := liveOf(t, report)
+	if seen, _ := os.ReadFile(starts); len(seen) != 1 || f.Level != "error" || !strings.Contains(f.Message, "exit status 3") {
+		t.Fatalf("starts = %q, finding = %+v", seen, f)
 	}
 }
 
