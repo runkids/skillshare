@@ -354,7 +354,12 @@ OMP アカウントは、そのプロファイルに固定された plugin targe
 ディレクトリは OMP の plugin ストアをリダイレクトせず、plugin target にはなりません。
 選択したプロファイルを OMP アカウント target がすでに管理している場合、通常の `omp` target は
 そのプロファイルではブロックされ、同じストアを二重に管理しません。アカウント target を使うか、
-別のプロファイルを選択してください。
+別のプロファイルを選択してください。通常の `omp` target は plugin ごとに 1 つのローカル receipt
+しか持たないため、`OMP_PROFILE`/`PI_PROFILE` を別のプロファイルに切り替えると、その plugin の sync、
+import、remove は `Native account or scope changed` でブロックされます。同じ plugin を複数の
+プロファイルで管理するには、プロファイルごとに OMP アカウント target を宣言してください。plugin
+管理は選択したプロファイルに従いますが、通常の `omp` target の Skill と MCP は
+`PI_CODING_AGENT_DIR` を設定しない限り既定の `~/.omp/agent` を使います。
 `PI_CONFIG_DIR` と、デフォルトプロファイルでの `PI_CODING_AGENT_DIR` は引き続き plugin 管理を
 ブロックします。ネイティブ cache が移動された場合、既存のプレビューは無効になります。
 

@@ -357,7 +357,11 @@ Skillshare 绑定；另一个 plugin 的 `node_modules` 目录不会阻止它。
 `config_dir: ~/.omp/profiles/<name>/agent` 声明的 OMP 账号会作为固定到该 profile 的 plugin target
 提供；其他 config 目录不会重定向 OMP 的 plugin store，也不会成为 plugin target。当选中的 profile
 已由某个 OMP 账号 target 管理时，普通 `omp` target 在该 profile 上会被阻止，避免两者管理同一个
-store；请改用该账号 target 或选择其他 profile。`PI_CONFIG_DIR`，
+store；请改用该账号 target 或选择其他 profile。由于普通 `omp` target 每个 plugin 只保留一份本地
+receipt，把 `OMP_PROFILE`/`PI_PROFILE` 切换到另一个 profile 后，该 plugin 的 sync、import 和 remove
+会被阻止并提示 `Native account or scope changed`；如果要在多个 profile 中管理同一个 plugin，请为每个
+profile 声明一个 OMP 账号 target。plugin 管理跟随选中的 profile，而普通 `omp` target 的 skills 和 MCP
+仍使用默认的 `~/.omp/agent`（除非设置了 `PI_CODING_AGENT_DIR`）。`PI_CONFIG_DIR`，
 以及默认 profile 中的 `PI_CODING_AGENT_DIR`，仍会阻止 plugin 管理。迁移过的原生 cache 会使现有预览失效。
 
 原生的 npm/Git/link package 会出现在清单中，但不会作为 marketplace plugin 导入。请在 OMP 中管理

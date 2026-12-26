@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -169,6 +170,57 @@ func TestOMPNamedProfileMarketplaceIdentityIsPerProfile(t *testing.T) {
 	}
 	if def := add(""); def == work || def == personal {
 		t.Fatalf("default profile shared a named profile identity: %s", def)
+	}
+}
+
+func TestOMPProfileSwitchBlocksExistingBinding(t *testing.T) {
+	s, _, _ := ompProfileService(t)
+	installed := map[string][]Installed{
+		"work":     {{ID: "demo@team", Name: "demo", Marketplace: "team", Version: "1.0.0", Scope: "user", Installed: true, Enabled: true, EnabledKnown: true}},
+		"personal": {{ID: "demo@team", Name: "demo", Marketplace: "team", Version: "1.0.0", Scope: "user", Installed: true, Enabled: true, EnabledKnown: true}},
+	}
+	markets := map[string]map[string]string{"work": {"team": "https://example.com/team"}, "personal": {"team": "https://example.com/team"}}
+	s.Run = func(_ context.Context, _ string, _ []string, bin string, args ...string) ([]byte, error) {
+		if bin != "omp" {
+			return nil, fmt.Errorf("unexpected binary %s", bin)
+		}
+		profile := os.Getenv("OMP_PROFILE")
+		switch command := strings.Join(args, " "); command {
+		case "--version":
+			return []byte("omp/18.8.7"), nil
+		case "plugin list --json":
+			mp := []map[string]any{}
+			for _, item := range installed[profile] {
+				mp = append(mp, map[string]any{"id": item.ID, "scope": "user", "entries": []map[string]any{{"version": item.Version}}})
+			}
+			data, err := json.Marshal(map[string]any{"npm": []any{}, "marketplace": mp})
+			return data, err
+		case "plugin marketplace list":
+			var text strings.Builder
+			text.WriteString("Configured Marketplaces:\n\n")
+			for name, root := range markets[profile] {
+				text.WriteString("  " + name + "  " + root + "\n")
+			}
+			return []byte(text.String()), nil
+		default:
+			if strings.Contains(command, "--help") {
+				return []byte("--json --scope upgrade"), nil
+			}
+			return nil, fmt.Errorf("unexpected omp command %q", command)
+		}
+	}
+	t.Setenv("OMP_PROFILE", "work")
+	applyPluginRequest(t, s, Request{Action: "import", From: "omp", Plugin: "demo@team", Name: "demo"})
+	t.Setenv("OMP_PROFILE", "personal")
+	for _, r := range []Request{
+		{Action: "sync"},
+		{Action: "import", From: "omp", Plugin: "demo@team", Name: "demo"},
+		{Action: "remove", Name: "demo"},
+	} {
+		p, err := s.Preview(context.Background(), r)
+		if err != nil || !p.Blocked || len(p.Changes) != 1 || p.Changes[0].MessageKey != "plugins.note.accountChanged" {
+			t.Fatalf("%s after profile switch: %+v %v", r.Action, p, err)
+		}
 	}
 }
 

@@ -357,7 +357,11 @@ XDG 資料根目錄下，則位於該處），Skillshare 只操作選中的 prof
 `config_dir: ~/.omp/profiles/<name>/agent` 宣告的 OMP 帳號會作為固定到該 profile 的 plugin target
 提供；其他 config 目錄不會改變 OMP 的 plugin 儲存位置，也不會成為 plugin target。當選中的 profile
 已由某個 OMP 帳號 target 管理時，一般的 `omp` target 在該 profile 上會被擋下，避免兩者管理同一個
-store；請改用該帳號 target 或選擇其他 profile。`PI_CONFIG_DIR`，
+store；請改用該帳號 target 或選擇其他 profile。由於一般 `omp` target 每個 plugin 只保留一份本機
+receipt，把 `OMP_PROFILE`/`PI_PROFILE` 切換到另一個 profile 後，該 plugin 的 sync、import 與 remove
+會被擋下並提示 `Native account or scope changed`；若要在多個 profile 中管理同一個 plugin，請為每個
+profile 宣告一個 OMP 帳號 target。plugin 管理跟隨選中的 profile，而一般 `omp` target 的 skills 與 MCP
+仍使用預設的 `~/.omp/agent`（除非設定了 `PI_CODING_AGENT_DIR`）。`PI_CONFIG_DIR`，
 以及預設 profile 中的 `PI_CODING_AGENT_DIR`，仍會擋下 plugin 管理。原生 cache 位置變動會使既有預覽失效。
 
 原生的 npm/Git/link 套件會出現在清單中，但不會作為 marketplace plugin 匯入。請在 OMP 中

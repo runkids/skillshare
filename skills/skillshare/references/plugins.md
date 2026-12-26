@@ -267,7 +267,12 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   target pinned to that profile through `OMP_PROFILE`; another `config_dir` does not
   redirect OMP's plugin store. When `OMP_PROFILE`/`PI_PROFILE` selects a profile an
   OMP account already owns, the plain `omp` target is blocked for that profile so both
-  never manage the same store. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
+  never manage the same store. The plain `omp` target keeps one local receipt per
+  plugin, so switching profiles blocks that plugin's sync, import and remove as
+  `Native account or scope changed`; use one OMP account target per profile to manage
+  the same plugin in several profiles. Plugin management follows the selected profile,
+  while skills and MCP for plain `omp` still use the default `~/.omp/agent` unless
+  `PI_CODING_AGENT_DIR` is set. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
   default profile, block plugin management. Preview never calls native
   `--dry-run`. OMP has no project trust prompt; plugin extensions/tools may execute
   in-process on its next startup. Keep every plugin's resources together.

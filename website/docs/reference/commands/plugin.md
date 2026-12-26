@@ -489,9 +489,14 @@ selected profile. An OMP account declared with `agent: omp` and
 profile; another config directory does not redirect OMP's plugin store and is not a plugin
 target. When the selected profile is already managed by an OMP account target, the plain
 `omp` target is blocked for that profile so the two never manage the same store; use the
-account target or select another profile. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
-default profile, still block plugin management. A relocated native cache invalidates an
-existing preview.
+account target or select another profile. Because the plain `omp` target keeps one local
+receipt per plugin, switching `OMP_PROFILE`/`PI_PROFILE` to another profile blocks that
+plugin's sync, import and remove with `Native account or scope changed`; to manage the same
+plugin in several profiles, declare one OMP account target per profile. Plugin management
+follows the selected profile, while skills and MCP for the plain `omp` target still use the
+default `~/.omp/agent` unless `PI_CODING_AGENT_DIR` is set. `PI_CONFIG_DIR`, and
+`PI_CODING_AGENT_DIR` in the default profile, still block plugin management. A relocated
+native cache invalidates an existing preview.
 
 Native npm/Git/link packages are visible in inventory but are not imported as
 marketplace plugins. Manage those packages in OMP, or add the npm package with
