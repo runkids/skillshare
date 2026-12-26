@@ -32,6 +32,8 @@ hub URL은 HTTP(S) URL, 로컬 파일 경로, 또는 SSH URL(scp 스타일 `git@
 
 SSH hub에 동일 호스트의 GitHub 또는 GitHub Enterprise 도메인 접두사 항목이 포함된 경우, Skillshare는 해당 hub의 SSH identity를 통해 설치합니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`으로 추가된 hub에 `acme.ghe.com/Org/skills/skills/reviewer`가 포함될 수 있으며, 검색 결과는 이를 `acme@acme.ghe.com:Org/skills.git//skills/reviewer`로 설치합니다. SSH hub 외부에서는 도메인 접두사 소스가 여전히 HTTPS를 의미합니다.
 
+`hub add`는 global config에 상대 경로를 절대 경로로 저장하므로 어느 폴더에서든 그 hub를 사용할 수 있습니다. project hub는 입력한 경로를 그대로 유지합니다.
+
 ```bash
 skillshare hub add https://internal.corp/hub.json --label team
 skillshare hub add ./local-hub.json                          # label derived: "local-hub"
@@ -55,7 +57,7 @@ skillshare hub list [options]
 ```
 $ skillshare hub list
   team      https://internal.corp/hub.json · default
-  local     ./local-hub.json
+  local     /home/user/local-hub.json
 
 2 hubs
 ```
@@ -231,7 +233,7 @@ hub:
     - label: team
       url: https://internal.corp/hub.json
     - label: local
-      url: ./local-hub.json
+      url: /home/user/local-hub.json
     - label: ghe
       url: git@ghe.corp.com:team/skills.git//hubs/team.json
 ```

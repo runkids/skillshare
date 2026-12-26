@@ -277,6 +277,21 @@ func loadIndex(indexURL string, opts install.ParseOptions) (*indexDocument, erro
 	return &doc, nil
 }
 
+// AbsoluteHubURL makes a relative local hub path absolute, so a hub saved for
+// every folder keeps naming the same file. Remote URLs are returned unchanged.
+func AbsoluteHubURL(hubURL string) (string, error) {
+	path := strings.TrimPrefix(hubURL, "file://")
+	if path == "" || strings.HasPrefix(path, "~") || filepath.IsAbs(path) ||
+		install.IsSSHURL(hubURL) || strings.HasPrefix(hubURL, "http://") || strings.HasPrefix(hubURL, "https://") {
+		return hubURL, nil
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("could not resolve hub path %q: %w", path, err)
+	}
+	return hubURL[:len(hubURL)-len(path)] + abs, nil
+}
+
 // loadIndexViaSSH resolves an scp-style SSH hub source by cloning the repo and
 // reading the index file. The index path within the repo is taken from the
 // //path suffix (e.g. git@host:org/repo.git//hubs/team.json); when absent it
