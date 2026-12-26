@@ -330,6 +330,16 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 			if opts.DryRun {
+				if !fresh && IsGitRepo(destPath) {
+					installed := ""
+					if entry != nil {
+						installed = entry.Commit
+					}
+					if err := checkRelockGitRepo(destPath, locked, installed, opts); err != nil {
+						fail(displayName, err)
+						continue
+					}
+				}
 				if !opts.Quiet {
 					action := "would move to locked commit "
 					if fresh {

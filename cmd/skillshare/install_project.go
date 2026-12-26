@@ -177,6 +177,9 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 
 	if opts.DryRun {
 		spinner.Stop()
+		if err := allSkillsFailedError(total-len(result.Failures), result.Failures); err != nil {
+			return summary, err
+		}
 		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}

@@ -772,3 +772,55 @@ func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
 		t.Fatalf("head = %s, want upstream %s", head, upstream)
 	}
 }
+
+func TestLock_DryRunRefusesTrackedRepoWithLocalCommitsOrEdits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, other, bump := trackedPair(t, sb)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	bump("v2")
+	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+	sb.WriteFile(
+		filepath.Join(other, ".skillshare", install.LockFileName),
+		sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)),
+	)
+
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+
+	// Clean tracked repo preview succeeds and shows planned move.
+	cleanDry := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	cleanDry.AssertSuccess(t)
+	cleanDry.AssertAnyOutputContains(t, "would move to locked commit")
+
+	// Uncommitted edits refuse even with --force, matching the real run.
+	mine := filepath.Join(clone, "mine.md")
+	sb.WriteFile(mine, "my notes\n")
+	for _, args := range [][]string{{"install", "-p", "--dry-run"}, {"install", "-p", "--dry-run", "--force"}} {
+		res := sb.RunCLIInDir(other, args...)
+		res.AssertFailure(t)
+		res.AssertAnyOutputContains(t, "uncommitted changes")
+		res.AssertOutputNotContains(t, "would move to locked commit")
+	}
+
+	// Local commits refuse without --force and preview the move with --force.
+	testutil.ConfigureGitUser(t, clone)
+	testutil.RunGit(t, clone, "add", "-A")
+	testutil.RunGit(t, clone, "commit", "-m", "mine")
+	headBefore := testutil.RunGit(t, clone, "rev-parse", "HEAD")
+
+	dryRefused := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	dryRefused.AssertFailure(t)
+	dryRefused.AssertAnyOutputContains(t, "local commits")
+	dryRefused.AssertOutputNotContains(t, "would move to locked commit")
+	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatalf("dry-run changed HEAD: got %s, want %s", got, headBefore)
+	}
+
+	dryForced := sb.RunCLIInDir(other, "install", "-p", "--dry-run", "--force")
+	dryForced.AssertSuccess(t)
+	dryForced.AssertAnyOutputContains(t, "would move to locked commit")
+	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatalf("forced dry-run changed HEAD: got %s, want %s", got, headBefore)
+	}
+}
+
