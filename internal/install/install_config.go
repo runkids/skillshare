@@ -3,9 +3,11 @@ package install
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcefs"
@@ -271,7 +273,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	store := LoadMetadataOrNew(sourcePath)
-	moved := 0
 	sources := map[string]string{}
 	declined := false // the answer to the last audit question
 	refused := false  // the user declined some skill
@@ -300,22 +301,36 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 		displayName := skill.FullName()
 		sources[displayName] = skill.Source
-		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
+		at := displayName
+		from, followed := opts.Moved[displayName]
+		if followed {
+			action := "moved from " + from
+			if opts.DryRun { // still at its old path, with the store that says so
+				at, action = from, "would move from "+from
+			}
+			result.MovedSkills = append(result.MovedSkills, displayName)
+			if !opts.Quiet {
+				ui.StepDone(displayName, action)
+			}
+		}
+		destPath := filepath.Join(sourcePath, filepath.FromSlash(at))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
 		// Skip existing skills unless replacement is requested and the lockfile
 		// moved on (a teammate updated). Output format never grants that intent.
 		relock, fresh := false, false
-		if _, err := os.Stat(destPath); err == nil {
+		// A dry run leaves the folder that would move away.
+		vacated := opts.DryRun && !followed && slices.Contains(slices.Collect(maps.Values(opts.Moved)), displayName)
+		if _, err := os.Stat(destPath); err == nil && !vacated {
 			// Exact, so a nested skill never borrows the record of a root namesake.
-			entry := store.GetExact(displayName)
+			entry := store.GetExact(at)
 			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, entry) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
 				if skill.Tracked {
 					result.SkippedRepos++
 				}
-				if !opts.Quiet {
+				if !followed && !opts.Quiet {
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
 				continue
@@ -378,9 +393,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			// Reconcile moves the record to the copy; installing would duplicate it.
 			result.Skipped++
 			result.SkippedSkills = append(result.SkippedSkills, displayName)
-			if !opts.DryRun {
-				moved++
-			}
+			result.MovedSkills = append(result.MovedSkills, displayName)
 			if !opts.Quiet {
 				ui.StepDone(displayName, "moved to "+to+", record follows")
 			}
@@ -588,7 +601,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	// ── Phase 4: Reconcile config after installs and moves ──
 	// After an interrupt, leave it to the run that finishes. A declined skill goes
 	// from the records even when nothing was installed.
-	changed := result.Installed > 0 || moved > 0 || refused && ctx.Mode() == "global"
+	changed := result.Installed > 0 || len(result.MovedSkills) > 0 || refused && ctx.Mode() == "global"
 	if changed && !opts.DryRun && !stop.halted {
 		if err := ctx.Reconcile(); err != nil {
 			return result, err
