@@ -54,6 +54,12 @@ Directory layout and file locations for skillshare.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # Local handoffs by scope
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # Original files and restore points
+├── hooks/                   # Hook state and lock
+├── bundles/                 # Bundle state by configuration
 ├── projects/                # Machine-local project registrations and locks
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
@@ -85,6 +91,8 @@ Directory layout and file locations for skillshare.
 ```
 
 On Windows, project registrations and their locks default to `%LOCALAPPDATA%\skillshare\state\projects\`. An explicit `XDG_STATE_HOME` places them under `$XDG_STATE_HOME/skillshare/projects/` on every platform. Keep this directory local to the machine; see [shared and local registrations](../commands/project.md#local-registrations).
+
+On Windows, handoffs default to `%LOCALAPPDATA%\skillshare\state\handoffs\` unless `XDG_STATE_HOME` is set.
 
 ---
 

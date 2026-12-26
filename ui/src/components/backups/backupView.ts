@@ -50,6 +50,16 @@ export function reasonKey(v: FileBackupVersion): string {
   return `backup.files.reason.${HISTORY_REASONS.includes(v.reason) ? v.reason : 'write'}`;
 }
 
+/** The name of the handoff a file holds. Their folders are long hashes, so a path cut to fit a row
+ *  does not say which one it is. A note may sit in a folder called `handoffs` too, so the state folder
+ *  has to be around it (with one more level on Windows). */
+export const handoffName = (path: string) =>
+  /[\\/]skillshare[\\/](?:state[\\/])?handoffs[\\/](?:global|[0-9a-f]{64})[\\/]([^\\/]+)\.md$/.exec(
+    path,
+  )?.[1];
+
+export const fileLabel = (path: string) => handoffName(path) ?? shortenHome(path);
+
 export const kindTone = { history: '', drift: 'warn', origin: 'ok' } as const;
 
 /** Server names a backup's write changed, by change. */

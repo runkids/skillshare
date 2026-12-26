@@ -53,6 +53,12 @@ skillshare のディレクトリレイアウトとファイルの場所です。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # 範囲別の引き継ぎ
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 元のファイルと復元ポイント
+├── hooks/                   # フックの状態とロック
+├── bundles/                 # 設定別のバンドルの状態
 ├── projects/                # マシンローカルのプロジェクト登録とロック
 │   ├── <config-identity>.yaml # ローカルプロジェクト登録
 │   └── <config-identity>.lock # プロジェクトの変更を直列化
@@ -84,6 +90,8 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 ```
 
 Windows のプロジェクト登録とロックは、既定で `%LOCALAPPDATA%\skillshare\state\projects\` に保存されます。`XDG_STATE_HOME` を明示すると、すべてのプラットフォームで `$XDG_STATE_HOME/skillshare/projects/` を使用します。このディレクトリはマシン内に保持してください。[ローカル登録と共有定義](../commands/project.md#local-registrations)を参照してください。
+
+Windows で `XDG_STATE_HOME` が未設定の場合、引き継ぎの保存先は `%LOCALAPPDATA%\skillshare\state\handoffs\` です。
 
 ---
 

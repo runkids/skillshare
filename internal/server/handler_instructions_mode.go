@@ -31,16 +31,20 @@ func checkSharedMode(w http.ResponseWriter, mode string) bool {
 	return true
 }
 
+type sharedModeRequest struct {
+	Mode   string `json:"mode"`
+	DryRun bool   `json:"dry_run"`
+	Token  string `json:"token"`
+}
+
 // handlePutSharedInstructionsMode — PUT /api/instructions/{name}/targets/{target}/mode
 // Changes how one attached target gets the shared file and syncs it again. The
 // restore point recorded when the target was first attached stays.
-// The success response always includes structured warnings from SyncExtraFile.
+// A dry run returns the reviewed file change. Writes return sync warnings.
 func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name, target := r.PathValue("name"), r.PathValue("target")
-	var body struct {
-		Mode string `json:"mode"`
-	}
+	var body sharedModeRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeCodedError(w, http.StatusBadRequest, "instructions_invalid_json", "invalid JSON body", map[string]string{})
@@ -77,30 +81,56 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 		return
 	}
 
-	s.setSharedTargetMode(w, start, i, j, body.Mode, target, it.Path, "instructions_target_directory",
+	s.setSharedTargetMode(w, start, i, j, body, target, "instructions_target_directory",
 		map[string]any{"name": name, "target": target, "mode": body.Mode, "scope": "ui"})
 }
 
 // setSharedTargetMode switches the j-th target of the i-th extra to mode,
 // syncs it again and saves the config; a failure leaves the mode as it was.
-// label names the target in a conflict; dirCode is the error code when a
-// directory sits at file. The success response lists the sync's structured
-// warnings. Callers must hold s.mu.
-func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, j int, mode, label, file, dirCode string, args map[string]any) {
+// label identifies the target or location in a preview. Callers must hold s.mu.
+func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, j int, body sharedModeRequest, label, dirCode string, args map[string]any) {
 	res := s.instructionsResolver()
 	extras := *s.sharedExtras()
+	mode := body.Mode
 	tc := &extras[i].Targets[j]
 	prev := tc.Mode
-	tc.Mode = mode
-	validationErr := config.ValidateExtraConnections(extras, res.SourceDir, res.TargetDir, extras[i].Name)
-	tc.Mode = prev
+	planned := slices.Clone(extras)
+	planned[i].Targets = slices.Clone(extras[i].Targets)
+	planned[i].Targets[j].Mode = mode
+	next := instructions.ExtraFile(planned[i], j, res)
+	validationErr := config.ValidateExtraConnections(planned, res.SourceDir, res.TargetDir, extras[i].Name)
 	if validationErr != nil {
+		if _, location := args["path"]; location {
+			label = next.Target
+		}
 		if !writeExtraTargetConflict(w, validationErr, label) {
 			writeCodedError(w, http.StatusBadRequest, "instructions_mode_failed", validationErr.Error(), map[string]string{"detail": validationErr.Error()})
 		}
 		return
 	}
-	if tc.Mode == mode {
+	if body.DryRun || body.Token != "" {
+		changes := []instructionChange{}
+		if prev != mode {
+			change, err := currentInstruction(label, next.Target)
+			if err == nil {
+				change.Edited = syncpkg.ExtraFileStatus(instructions.ExtraFile(extras[i], j, res)) == "modified"
+				err = change.preview(next, s.projectRoot, false)
+			}
+			if err != nil {
+				if body.Token != "" && !body.DryRun {
+					writeInstructionPreviewStale(w)
+					return
+				}
+				writeCodedError(w, 400, "instructions_mode_failed", err.Error(), map[string]string{"detail": err.Error()})
+				return
+			}
+			changes = append(changes, change)
+		}
+		if !reviewInstructionPlan(w, body.DryRun, body.Token, changes, []any{"mode", args, extras[i], next.Source}) {
+			return
+		}
+	}
+	if prev == mode {
 		writeJSON(w, map[string]any{"success": true, "warnings": []syncpkg.FileWarning{}})
 		return
 	}
@@ -109,25 +139,18 @@ func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, 
 		s.writeOpsLog("instructions-mode", "error", start, args, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_mode_failed", err.Error(), map[string]string{"detail": err.Error()})
 	}
-	tc.Mode = mode
-	if err := config.ValidateExtraConfig(extras[i]); err != nil {
-		tc.Mode = prev
-		writeCodedError(w, http.StatusBadRequest, "instructions_mode_failed", err.Error(), map[string]string{"detail": err.Error()})
-		return
-	}
-	result, err := syncpkg.SyncExtraFile(instructions.ExtraFile(extras[i], j, res), false, s.projectRoot)
+	result, err := syncpkg.SyncExtraFile(next, false, s.projectRoot)
 	if err != nil {
-		tc.Mode = prev
 		fail(err)
 		return
 	}
 	if result.Skipped > 0 {
-		tc.Mode = prev
 		diagnostic := strings.Join(result.Warnings, "; ")
 		s.writeOpsLog("instructions-mode", "error", start, args, diagnostic)
-		writeCodedError(w, http.StatusConflict, dirCode, diagnostic, map[string]string{"path": file})
+		writeCodedError(w, http.StatusConflict, dirCode, diagnostic, map[string]string{"path": next.Target})
 		return
 	}
+	tc.Mode = mode
 	if err := s.saveAndReloadConfig(); err != nil {
 		fail(err)
 		return
