@@ -49,16 +49,17 @@ type LintIssue struct {
 
 // lintRule is the YAML deserialization type for a single lint rule.
 type lintRule struct {
-	ID        string `yaml:"id"`
-	Severity  string `yaml:"severity"`
-	Category  string `yaml:"category"`
-	Check     string `yaml:"check"`
-	Field     string `yaml:"field,omitempty"`
-	Threshold int    `yaml:"threshold,omitempty"`
-	Min       int    `yaml:"min,omitempty"`
-	Max       int    `yaml:"max,omitempty"`
-	Pattern   string `yaml:"pattern,omitempty"`
-	Message   string `yaml:"message"`
+	ID        string   `yaml:"id"`
+	Severity  string   `yaml:"severity"`
+	Category  string   `yaml:"category"`
+	Check     string   `yaml:"check"`
+	Field     string   `yaml:"field,omitempty"`
+	Threshold int      `yaml:"threshold,omitempty"`
+	Min       int      `yaml:"min,omitempty"`
+	Max       int      `yaml:"max,omitempty"`
+	Pattern   string   `yaml:"pattern,omitempty"`
+	Patterns  []string `yaml:"patterns,omitempty"`
+	Message   string   `yaml:"message"`
 }
 
 type lintRulesFile struct {
@@ -68,7 +69,7 @@ type lintRulesFile struct {
 // compiledLintRule is a lint rule with its regex pre-compiled.
 type compiledLintRule struct {
 	lintRule
-	compiledPattern *regexp.Regexp
+	compiledPatterns []*regexp.Regexp
 }
 
 var (
@@ -92,7 +93,15 @@ func loadLintRules() ([]compiledLintRule, error) {
 					lintLoadErr = fmt.Errorf("lint: invalid regex in rule %s: %w", r.ID, err)
 					return
 				}
-				cr.compiledPattern = re
+				cr.compiledPatterns = append(cr.compiledPatterns, re)
+			}
+			for _, p := range r.Patterns {
+				re, err := regexp.Compile(p)
+				if err != nil {
+					lintLoadErr = fmt.Errorf("lint: invalid regex in rule %s: %w", r.ID, err)
+					return
+				}
+				cr.compiledPatterns = append(cr.compiledPatterns, re)
 			}
 			compiledLintRules = append(compiledLintRules, cr)
 		}
@@ -161,12 +170,12 @@ func evalLintRule(r compiledLintRule, in LintInput) (LintIssue, bool) {
 	case checkFieldLengthRange:
 		triggered = charCount >= r.Min && charCount <= r.Max
 	case checkFieldNotMatches:
-		if r.compiledPattern != nil && strings.TrimSpace(fieldValue) != "" {
-			triggered = !r.compiledPattern.MatchString(fieldValue)
+		if len(r.compiledPatterns) > 0 && strings.TrimSpace(fieldValue) != "" {
+			triggered = !matchesAny(r.compiledPatterns, fieldValue)
 		}
 	case checkFieldMatches:
-		if r.compiledPattern != nil {
-			triggered = r.compiledPattern.MatchString(fieldValue)
+		if len(r.compiledPatterns) > 0 {
+			triggered = matchesAny(r.compiledPatterns, fieldValue)
 		}
 	}
 
@@ -192,6 +201,15 @@ func evalLintRule(r compiledLintRule, in LintInput) (LintIssue, bool) {
 // LintSeverityAtLeast reports whether severity is min or worse.
 func LintSeverityAtLeast(severity, min LintSeverity) bool {
 	return severity == LintError || min == LintWarning
+}
+
+func matchesAny(patterns []*regexp.Regexp, s string) bool {
+	for _, re := range patterns {
+		if re.MatchString(s) {
+			return true
+		}
+	}
+	return false
 }
 
 func resolveField(field, name, description string) string {
