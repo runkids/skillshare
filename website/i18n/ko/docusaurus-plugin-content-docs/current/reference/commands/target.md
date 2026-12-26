@@ -85,17 +85,20 @@ target을 제거하고 해당 skill을 일반 디렉터리로 복원합니다.
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # source 폴더가 완전히 없어진 경우
 ```
 
 **진행 과정:**
 1. target의 백업을 생성합니다
 2. sync mode를 감지합니다.
-   - **Symlink mode:** 디렉터리 symlink를 제거하고 source 콘텐츠를 실제 디렉터리로 다시 복사합니다. source 폴더가 없어졌으면 symlink만 제거합니다
+   - **Symlink mode:** 디렉터리 symlink를 제거하고 source 콘텐츠를 실제 디렉터리로 다시 복사합니다
    - **Merge mode:** source를 가리키는 symlink만(경로 접두사 기준) 제거하고 각 skill을 실제 파일로 다시 복사합니다. 로컬(symlink가 아닌) skill은 보존됩니다.
    - **Copy mode:** `.skillshare-manifest.json`을 제거합니다. 관리되는 복사본과 로컬 skill은 일반 디렉터리로 보존됩니다.
 3. config에서 target을 제거합니다
 
 2단계에서 skill을 복사할 수 없으면 링크와 target은 그대로 남고 명령은 오류로 종료됩니다. `--all`을 사용해도 실패하지 않은 target은 제거됩니다.
+
+드라이브가 연결되지 않은 경우처럼 source 폴더를 사용할 수 없으면 skill을 다시 복사할 수 없습니다. 이때 그 폴더로 연결된 target은 링크와 설정이 그대로 남고 명령은 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 skill을 복사하지 않고 링크와 target을 제거하세요.
 
 같은 skills 폴더에 쓰는 다른 target이 있으면(예: `codex`와 `universal`은 둘 다 `~/.agents/skills`를 사용) 2단계를 건너뜁니다. skills는 그 target을 위해 링크된 채 남고, 제거한 target만 config에서 빠집니다.
 
@@ -319,6 +322,7 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 |------|-------------|
 | `--all, -a` | 모든 target 제거 |
 | `--dry-run, -n` | 변경 없이 미리보기 |
+| `--force, -f` | source 폴더를 사용할 수 없어도 target을 제거합니다. skill은 다시 복사되지 않습니다 |
 
 ### target list
 

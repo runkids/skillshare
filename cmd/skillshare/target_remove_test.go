@@ -91,7 +91,7 @@ func TestUnlinkTarget_ReadOnlyManifestPreservesSource(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(target, 0755) })
 
 	cfgTarget := config.TargetConfig{Path: target, Mode: "merge"}
-	if _, err := unlinkTarget(cfgTarget, source); err == nil {
+	if _, err := unlinkTarget(cfgTarget, source, false); err == nil {
 		t.Fatal("unlinkTarget on read-only target returned nil, want error")
 	}
 

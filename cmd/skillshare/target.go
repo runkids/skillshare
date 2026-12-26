@@ -114,6 +114,7 @@ func printTargetHelp() {
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
 			{"remove --all", "Remove all targets"},
+			{"remove <name> --force", "Remove it even when the source folder is not available"},
 			{"list", "List configured targets"},
 			{"<name>", "Show target info or modify settings"},
 		}},
@@ -302,6 +303,7 @@ type targetRemoveOptions struct {
 	name      string
 	removeAll bool
 	dryRun    bool
+	force     bool // remove links into a source that is not available
 }
 
 // parseTargetRemoveArgs parses target remove arguments
@@ -314,6 +316,8 @@ func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 			opts.removeAll = true
 		case "--dry-run", "-n":
 			opts.dryRun = true
+		case "--force", "-f":
+			opts.force = true
 		default:
 			if opts.name != "" || strings.HasPrefix(arg, "-") {
 				return nil, unknownArg(arg)
@@ -383,26 +387,33 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 	}
 }
 
-// unlinkedSourceGone is what unlinkTarget says when only the link was removed.
-const unlinkedSourceGone = "unlinked; the source folder is gone, so no skills were copied back"
+// unlinkedWithoutCopies is what unlinkTarget says when only links were removed.
+const unlinkedWithoutCopies = "unlinked; the source folder is not available, so no skills were copied back"
 
 // unlinkTarget unlinks a single target and says what it did, or "" when
-// there was nothing to unlink.
-func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error) {
+// there was nothing to unlink. force also removes links into a source that is
+// not available, which leaves no skills behind.
+func unlinkTarget(target config.TargetConfig, sourcePath string, force bool) (string, error) {
 	sc := target.SkillsConfig()
+	unavailable := sync.LinksToUnavailableSource(sc.Path, sourcePath)
+	if unavailable && !force {
+		return "", fmt.Errorf("%w. Make %s available again, or use --force to remove the links and the target's settings anyway", sync.ErrSourceUnavailable, shortenPath(sourcePath))
+	}
 	switch skillsUnlinkKind(sc.Path, sourcePath) {
 	case unlinkFolderLink:
-		done := "unlinked and restored"
-		if sync.SourceGone(sourcePath) {
-			done = unlinkedSourceGone
-		}
 		if err := sync.RestoreFolderLink(sc.Path, sourcePath); err != nil {
 			return "", err
 		}
-		return done, nil
+		if unavailable {
+			return unlinkedWithoutCopies, nil
+		}
+		return "unlinked and restored", nil
 	case unlinkSkillLinks:
 		if _, err := sync.DetachSkillsTarget(sc.Path, sync.DetachOptions{Source: sourcePath}); err != nil {
 			return "", err
+		}
+		if unavailable {
+			return unlinkedWithoutCopies, nil
 		}
 		return "skill symlinks removed", nil
 	}
@@ -483,7 +494,7 @@ func targetRemove(args []string) error {
 	}
 
 	if opts.dryRun {
-		return targetRemoveDryRun(cfg, toRemove)
+		return targetRemoveDryRun(cfg, toRemove, opts.force)
 	}
 
 	width := ui.RowWidth(toRemove...)
@@ -507,7 +518,7 @@ func targetRemove(args []string) error {
 		} else {
 			path := target.SkillsConfig().Path
 			left := leavesSkillCopies(path, cfg.EffectiveSkillsSource())
-			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource())
+			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource(), opts.force)
 			switch {
 			case err != nil:
 				ui.Row(ui.MarkFail, targetName, err.Error(), width)
@@ -559,7 +570,20 @@ func targetRemove(args []string) error {
 	return nil
 }
 
-func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
+// previewUnavailable says what removing a target does when its links lead into
+// a source that is not available; "" when they do not.
+func previewUnavailable(path, sourcePath string, force bool) string {
+	switch {
+	case !sync.LinksToUnavailableSource(path, sourcePath):
+		return ""
+	case force:
+		return "would remove its links and remove from config · the source folder is not available, so no skills are copied back"
+	default:
+		return "would not be removed · the source folder is not available, so its skills cannot be copied back; --force removes it anyway"
+	}
+}
+
+func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	var warnings []string
 	leaving := make(map[string]bool, len(toRemove))
@@ -585,13 +609,14 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 			continue
 		}
 
+		if action := previewUnavailable(target.SkillsConfig().Path, cfg.EffectiveSkillsSource(), force); action != "" {
+			ui.Row(ui.MarkWarn, targetName, action, width)
+			continue
+		}
+
 		switch skillsUnlinkKind(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()) {
 		case unlinkFolderLink:
-			action := "would back up, unlink and restore contents, and remove from config"
-			if sync.SourceGone(cfg.EffectiveSkillsSource()) {
-				action = "would unlink and remove from config · the source folder is gone, so no skills are copied back"
-			}
-			ui.Row(ui.MarkNone, targetName, action, width)
+			ui.Row(ui.MarkNone, targetName, "would back up, unlink and restore contents, and remove from config", width)
 		case unlinkSkillLinks:
 			ui.Row(ui.MarkNone, targetName, "would back up, remove skill symlinks, and remove from config", width)
 		default:

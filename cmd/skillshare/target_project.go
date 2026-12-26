@@ -160,7 +160,7 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root, opts.force)
 	}
 
 	width := ui.RowWidth(toRemove...)
@@ -178,13 +178,13 @@ func targetRemoveProject(args []string, root string) error {
 			} else {
 				path := target.SkillsConfig().Path
 				left := leavesSkillCopies(path, sourcePath)
-				done, err := unlinkTarget(target, sourcePath)
+				done, err := unlinkTarget(target, sourcePath, opts.force)
 				if err != nil {
 					ui.Row(ui.MarkFail, name, err.Error(), width)
 					failed++
 					continue
 				}
-				if done == unlinkedSourceGone {
+				if done == unlinkedWithoutCopies {
 					ui.Row(ui.MarkOK, name, done, width)
 				}
 				if left {
@@ -218,7 +218,7 @@ func targetRemoveProject(args []string, root string) error {
 	return nil
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	leaving := make(map[string]bool, len(toRemove))
 	for _, name := range toRemove {
@@ -250,13 +250,14 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 			continue
 		}
 
+		if action := previewUnavailable(sc.Path, sourcePath, force); action != "" {
+			ui.Row(ui.MarkWarn, name, action, width)
+			continue
+		}
+
 		switch skillsUnlinkKind(sc.Path, sourcePath) {
 		case unlinkFolderLink:
-			action := "would unlink and restore contents, and remove from config"
-			if sync.SourceGone(sourcePath) {
-				action = "would unlink and remove from config · the source folder is gone, so no skills are copied back"
-			}
-			ui.Row(ui.MarkNone, name, action, width)
+			ui.Row(ui.MarkNone, name, "would unlink and restore contents, and remove from config", width)
 		case unlinkSkillLinks:
 			ui.Row(ui.MarkNone, name, "would remove skill symlinks and remove from config", width)
 		default:

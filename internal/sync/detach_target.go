@@ -110,16 +110,30 @@ func HasNonDotEntries(path string) bool {
 	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
 }
 
-// SourceGone reports that a folder link's source no longer exists, so there is
-// nothing to copy back and the link leads nowhere.
-func SourceGone(sourcePath string) bool {
+// ErrSourceUnavailable refuses a removal that could not copy any skill back.
+var ErrSourceUnavailable = errors.New("nothing was removed: the source folder is not available, so its skills cannot be copied back")
+
+// SourceUnavailable reports that the source is missing or cannot be read, as
+// when the drive or network share it is on is not connected.
+func SourceUnavailable(sourcePath string) bool {
 	_, err := os.Stat(sourcePath)
-	return os.IsNotExist(err)
+	return err != nil
 }
 
-// RestoreFolderLink replaces a target's source link with an independent copy.
+// LinksToUnavailableSource reports that targetPath, or a link in it, leads into
+// a source that is not available: removing the target would only delete links.
+func LinksToUnavailableSource(targetPath, sourcePath string) bool {
+	if !SourceUnavailable(sourcePath) {
+		return false
+	}
+	report, err := DetachSkillsTarget(targetPath, DetachOptions{Source: sourcePath, DryRun: true})
+	return err == nil && slices.ContainsFunc(report.Removed, func(p string) bool { return filepath.Base(p) != ManifestFile })
+}
+
+// RestoreFolderLink replaces a target's source link with an independent copy, or
+// only removes it when the source is unavailable; see LinksToUnavailableSource.
 func RestoreFolderLink(targetPath, sourcePath string) error {
-	if SourceGone(sourcePath) {
+	if SourceUnavailable(sourcePath) {
 		return removeTargetPath(targetPath)
 	}
 	stage, err := os.MkdirTemp(filepath.Dir(targetPath), ".skillshare-detach-*")

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { api, type Target } from '../../api/client';
+import { api, ApiError, type Target } from '../../api/client';
 import { shortenHome } from '../../lib/paths';
 import { useT, plural } from '../../i18n';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 
-/** What removal does mirrors handleRemoveTarget: merge links become copies, a whole-folder link becomes a copy (or just goes when it is broken), copies stay. A folder another target uses is left as it is. */
+/** What removal does mirrors handleRemoveTarget: merge links become copies, a whole-folder link becomes a copy, copies stay. A folder another target uses is left as it is. Links into a source that is not available go only after the user is told that nothing can be copied back. */
 export default function RemoveTargetDialog({
   target,
   onClose,
@@ -20,32 +20,37 @@ export default function RemoveTargetDialog({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const sharedWith = target.skillsSharedWith ?? [];
+  // Known up front for a folder link; for skill links the server says so.
+  const [unavailable, setUnavailable] = useState(
+    sharedWith.length === 0 && target.mode === 'symlink' && target.status === 'broken',
+  );
   const title = t('targets.remove.title', { name: target.name });
   const remove = async () => {
     setBusy(true);
     setError('');
     try {
-      const result = await api.removeTarget(target.name);
+      const result = await api.removeTarget(target.name, unavailable);
       onRemoved(result.warnings ?? []);
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof ApiError && err.code === 'source_unavailable') setUnavailable(true);
+      else setError((err as Error).message);
       setBusy(false);
     }
   };
-  const sharedWith = target.skillsSharedWith ?? [];
-  const effect =
-    sharedWith.length > 0
+  const effect = unavailable
+    ? t('targets.remove.sourceUnavailable', {
+        path: shortenHome(target.path),
+        name: target.name,
+        action: t('targets.remove.anyway'),
+      })
+    : sharedWith.length > 0
       ? t('targets.remove.shared', {
           path: shortenHome(target.path),
           others: sharedWith.join(', '),
         })
       : target.mode === 'symlink'
-        ? t(
-            target.status === 'broken' ? 'targets.remove.symlinkBroken' : 'targets.remove.symlink',
-            {
-              path: shortenHome(target.path),
-            },
-          )
+        ? t('targets.remove.symlink', { path: shortenHome(target.path) })
         : target.mode === 'copy'
           ? t('targets.remove.copy')
           : t(plural('targets.remove.merge', target.linkedCount), {
@@ -82,7 +87,7 @@ export default function RemoveTargetDialog({
         </Button>
         <Button variant="secondary" onClick={remove} loading={busy}>
           {!busy && <Trash2 size={15} />}
-          {t('targets.remove.confirm')}
+          {t(unavailable ? 'targets.remove.anyway' : 'targets.remove.confirm')}
         </Button>
       </div>
     </DialogShell>

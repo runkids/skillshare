@@ -992,3 +992,40 @@ func TestHandleRemoveTarget_FolderLinkWarning(t *testing.T) {
 		})
 	}
 }
+
+func TestHandleRemoveTarget_SourceNotAvailable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skills")
+	s, source := newTestServerWithTargets(t, map[string]string{"claude": path})
+	addSkill(t, source, "alpha")
+	link := filepath.Join(path, "alpha")
+	if err := os.MkdirAll(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "alpha"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(source, source+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), `"source_unavailable"`) {
+		t.Fatalf("expected 409 source_unavailable, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Readlink(link); err != nil {
+		t.Fatalf("a refused removal changed the folder: %v", err)
+	}
+	if _, ok := s.cfg.Targets["claude"]; !ok {
+		t.Fatal("a refused removal dropped the target")
+	}
+
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude?force=true", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 with force, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("force left the link: %v", err)
+	}
+}

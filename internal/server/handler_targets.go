@@ -370,6 +370,11 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	// links; a target with skills off no longer manages its folder.
 	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
+		source := s.skillsSource()
+		if r.URL.Query().Get("force") != "true" && ssync.LinksToUnavailableSource(sc.Path, source) {
+			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+source, map[string]string{"path": source})
+			return
+		}
 		kept := ssync.ManagedCopies(sc.Path)
 		report, status, err := s.detachSkillsTarget(sc.Path)
 		if err != nil {
