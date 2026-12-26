@@ -353,7 +353,9 @@ Project 操作要求所選的根目錄與 OMP 原生的 project anchor 相符；
 plugin store、marketplace 註冊表與 cache，位於 `~/.omp/profiles/<name>/`（若該 profile 目錄存在於
 XDG 資料根目錄下，則位於該處），Skillshare 只操作選中的 profile。以 `agent: omp` 與
 `config_dir: ~/.omp/profiles/<name>/agent` 宣告的 OMP 帳號會作為固定到該 profile 的 plugin target
-提供；其他 config 目錄不會改變 OMP 的 plugin 儲存位置，也不會成為 plugin target。`PI_CONFIG_DIR`，
+提供；其他 config 目錄不會改變 OMP 的 plugin 儲存位置，也不會成為 plugin target。當選中的 profile
+已由某個 OMP 帳號 target 管理時，一般的 `omp` target 在該 profile 上會被擋下，避免兩者管理同一個
+store；請改用該帳號 target 或選擇其他 profile。`PI_CONFIG_DIR`，
 以及預設 profile 中的 `PI_CODING_AGENT_DIR`，仍會擋下 plugin 管理。原生 cache 位置變動會使既有預覽失效。
 
 原生的 npm/Git/link 套件會出現在清單中，但不會作為 marketplace plugin 匯入。請在 OMP 中

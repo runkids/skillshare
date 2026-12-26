@@ -265,7 +265,9 @@ OMP and OpenCode, never falling back to global scope. An update reports failed t
   profile data root when it exists), and Skillshare touches only the selected profile.
   An OMP account whose `config_dir` is `~/.omp/profiles/<name>/agent` is a plugin
   target pinned to that profile through `OMP_PROFILE`; another `config_dir` does not
-  redirect OMP's plugin store. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
+  redirect OMP's plugin store. When `OMP_PROFILE`/`PI_PROFILE` selects a profile an
+  OMP account already owns, the plain `omp` target is blocked for that profile so both
+  never manage the same store. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
   default profile, block plugin management. Preview never calls native
   `--dry-run`. OMP has no project trust prompt; plugin extensions/tools may execute
   in-process on its next startup. Keep every plugin's resources together.

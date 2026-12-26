@@ -3263,6 +3263,7 @@
   "plugins.error.ompInstallSafety": "Pemasangan memerlukan OMP {range}, sumber yang ditinjau dan akar cache yang terverifikasi. Tidak ada perubahan.",
   "plugins.error.ompPackageImport": "Paket npm, Git dan tertaut tetap dikelola di OMP. Skillshare hanya mengimpor plugin marketplace.",
   "plugins.error.ompRootEnv": "Direktori OMP sedang ditimpa atau nama profil tidak valid. Akar plugin tidak dapat diverifikasi, sehingga penulisan diblokir.",
+  "plugins.error.ompAccountStore": "OMP_PROFILE atau PI_PROFILE memilih penyimpanan plugin akun {account}. Kelola profil tersebut melalui target akun.",
   "plugins.error.ompProjectAnchor": "OMP menempatkan plugin proyek ini di direktori induk lain. Kelola di sana atau tambahkan folder .omp ke proyek ini.",
   "plugins.error.ompBunMissing": "Plugin ini memerlukan dependensi npm-nya terpasang. Pasang bun di mesin yang menjalankan Skillshare, lalu pratinjau lagi.",
   "plugins.error.ompDependencies": "bun tidak dapat memasang dependensi npm di {path}, jadi plugin dihapus lagi dari cakupan ini; cache tetap disimpan. Jalankan `bun install --production --omit=peer --ignore-scripts` di folder itu untuk melihat penyebabnya, lalu sinkronkan lagi.",

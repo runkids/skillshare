@@ -36,23 +36,23 @@ func validOMPName(name string) bool { return len(name) <= 64 && ompName.MatchStr
 // "" when they can. A config-dir override or invalid profile leaves OMP's roots unverifiable,
 // and a project is anchored at the nearest .omp folder, else the nearest Git root: a command
 // run elsewhere would write into another root.
-func (s *Service) ompHostProblem(target string) (ompRoots, string, string) {
-	roots, key, message := s.ompRoots(target)
+func (s *Service) ompHostProblem(target string) (ompRoots, string, string, map[string]string) {
+	roots, key, message, args := s.ompRoots(target)
 	if key != "" {
-		return ompRoots{}, key, message
+		return ompRoots{}, key, message, args
 	}
 	if s.ProjectRoot == "" {
-		return roots, "", ""
+		return roots, "", "", nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ompRoots{}, "plugins.error.commandFailed", err.Error()
+		return ompRoots{}, "plugins.error.commandFailed", err.Error(), nil
 	}
 	anchor := ompProjectAnchor(s.ProjectRoot, home)
 	if anchor == "" || filepath.Clean(anchor) == filepath.Clean(s.ProjectRoot) {
-		return roots, "", ""
+		return roots, "", "", nil
 	}
-	return roots, "plugins.error.ompProjectAnchor", fmt.Sprintf("OMP keeps this project's plugins under %s, not here; manage plugins from that folder, or add a .omp folder to this project.", anchor)
+	return roots, "plugins.error.ompProjectAnchor", fmt.Sprintf("OMP keeps this project's plugins under %s, not here; manage plugins from that folder, or add a .omp folder to this project.", anchor), nil
 }
 
 // ompProjectAnchor is where OMP resolves cwd's project plugins (discovery/helpers.ts

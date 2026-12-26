@@ -487,8 +487,11 @@ XDG data root when that profile directory exists there, and Skillshare touches o
 selected profile. An OMP account declared with `agent: omp` and
 `config_dir: ~/.omp/profiles/<name>/agent` is offered as a plugin target pinned to that
 profile; another config directory does not redirect OMP's plugin store and is not a plugin
-target. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the default profile, still block
-plugin management. A relocated native cache invalidates an existing preview.
+target. When the selected profile is already managed by an OMP account target, the plain
+`omp` target is blocked for that profile so the two never manage the same store; use the
+account target or select another profile. `PI_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` in the
+default profile, still block plugin management. A relocated native cache invalidates an
+existing preview.
 
 Native npm/Git/link packages are visible in inventory but are not imported as
 marketplace plugins. Manage those packages in OMP, or add the npm package with

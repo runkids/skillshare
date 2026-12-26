@@ -99,7 +99,7 @@ func TestOMPProfileAccountTargetUsesOnlyItsProfile(t *testing.T) {
 	if len(*envs) == 0 || !slices.Contains((*envs)[0], "OMP_PROFILE=work") {
 		t.Fatalf("account CLI env = %v", *envs)
 	}
-	if roots, key, _ := s.ompRoots("omp"); key != "" || roots.cacheRoot != filepath.Join(home, ".omp", "profiles", "personal", "plugins", "cache", "plugins") {
+	if roots, key, _, _ := s.ompRoots("omp"); key != "" || roots.cacheRoot != filepath.Join(home, ".omp", "profiles", "personal", "plugins", "cache", "plugins") {
 		t.Fatalf("plain target roots = %+v key=%q", roots, key)
 	}
 }
@@ -123,6 +123,27 @@ func TestOMPProfileAccountStoreIdentityTracksRoots(t *testing.T) {
 	after := s.storeIdentity("omp-work")
 	if before == after || !strings.Contains(after, filepath.Join(xdg, "omp", "profiles", "work", "plugins", "cache", "plugins")) {
 		t.Fatalf("store identity did not follow profile root: before=%s after=%s", before, after)
+	}
+}
+
+func TestOMPPlainTargetBlocksWhenProfileMatchesAccount(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	accountDir := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	if err := os.MkdirAll(accountDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: accountDir}}
+	t.Setenv("OMP_PROFILE", "work")
+	h := s.host(context.Background(), "omp")
+	if h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompAccountStore" || h.ErrorArgs["account"] != "omp-work" || !strings.Contains(h.Error, "omp-work") {
+		t.Fatalf("plain target was not blocked for account store: %+v", h)
+	}
+	if h := s.host(context.Background(), "omp-work"); h.Status != HostReady {
+		t.Fatalf("account target blocked: %+v", h)
+	}
+	t.Setenv("OMP_PROFILE", "personal")
+	if h := s.host(context.Background(), "omp"); h.Status != HostReady {
+		t.Fatalf("plain target blocked for another profile: %+v", h)
 	}
 }
 

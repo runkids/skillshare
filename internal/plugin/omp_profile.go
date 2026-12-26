@@ -99,37 +99,56 @@ func ompProfileRoots(home, profile string) (ompRoots, error) {
 	}, nil
 }
 
+// ompAccountForProfile names the OMP account whose config_dir is the named profile's agent
+// directory, "" when none is declared.
+func (s *Service) ompAccountForProfile(profile string) string {
+	if profile == "" {
+		return ""
+	}
+	for _, name := range s.accountNames() {
+		if a := s.Accounts[name]; a.Agent == "omp" {
+			if p, ok := a.ompProfile(); ok && p == profile {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
 // ompRoots resolves the OMP plugin roots a target manages. An account runs the named profile
 // its config_dir belongs to; the plain target follows OMP_PROFILE/PI_PROFILE.
-func (s *Service) ompRoots(target string) (ompRoots, string, string) {
+func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]string) {
 	if os.Getenv("PI_CONFIG_DIR") != "" {
-		return ompRoots{}, "plugins.error.ompRootEnv", "PI_CONFIG_DIR is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked."
+		return ompRoots{}, "plugins.error.ompRootEnv", "PI_CONFIG_DIR is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked.", nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ompRoots{}, "plugins.error.commandFailed", err.Error()
+		return ompRoots{}, "plugins.error.commandFailed", err.Error(), nil
 	}
 	var profile string
 	if account, ok := s.account(target); ok {
 		profile, ok = ompAccountProfile(home, account.Dir)
 		if !ok {
-			return ompRoots{}, "plugins.error.ompRootEnv", "The OMP account config_dir is not a named profile's agent directory; plugin writes are blocked."
+			return ompRoots{}, "plugins.error.ompRootEnv", "The OMP account config_dir is not a named profile's agent directory; plugin writes are blocked.", nil
 		}
 	} else {
 		profile, err = ompEnvProfile()
 		if err != nil {
-			return ompRoots{}, "plugins.error.ompRootEnv", "OMP_PROFILE or PI_PROFILE is not a valid OMP profile name; plugin writes are blocked."
+			return ompRoots{}, "plugins.error.ompRootEnv", "OMP_PROFILE or PI_PROFILE is not a valid OMP profile name; plugin writes are blocked.", nil
 		}
 		if profile == "" && os.Getenv("PI_CODING_AGENT_DIR") != "" {
-			return ompRoots{}, "plugins.error.ompRootEnv", "PI_CODING_AGENT_DIR is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked."
+			return ompRoots{}, "plugins.error.ompRootEnv", "PI_CODING_AGENT_DIR is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked.", nil
+		}
+		if name := s.ompAccountForProfile(profile); name != "" {
+			return ompRoots{}, "plugins.error.ompAccountStore", fmt.Sprintf("OMP_PROFILE or PI_PROFILE selects the plugin store of the %s account; manage that profile through its account target instead", name), map[string]string{"account": name}
 		}
 	}
 	roots, err := ompProfileRoots(home, profile)
 	if err != nil {
-		return ompRoots{}, "plugins.error.ompRootEnv", err.Error() + "; plugin writes are blocked."
+		return ompRoots{}, "plugins.error.ompRootEnv", err.Error() + "; plugin writes are blocked.", nil
 	}
 	if ompSafePath(roots.pluginsRoot) != nil {
 		roots.cacheRoot = ""
 	}
-	return roots, "", ""
+	return roots, "", "", nil
 }

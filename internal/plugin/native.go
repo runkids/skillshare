@@ -276,9 +276,10 @@ func (s *Service) hostListing(ctx context.Context, target string, list func(mark
 	}
 	var ompCacheRoot string
 	if agent == "omp" {
-		roots, key, message := s.ompHostProblem(target)
+		roots, key, message, args := s.ompHostProblem(target)
 		if key != "" {
 			h.block(key, message)
+			h.ErrorArgs = args
 			return h
 		}
 		ompCacheRoot = roots.cacheRoot

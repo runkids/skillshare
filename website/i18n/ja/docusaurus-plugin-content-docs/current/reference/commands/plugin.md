@@ -350,6 +350,9 @@ project の操作では、選択したルートが OMP ネイティブの projec
 プロファイルのみを操作します。`agent: omp` と `config_dir: ~/.omp/profiles/<name>/agent` で宣言した
 OMP アカウントは、そのプロファイルに固定された plugin target として提供されます。ほかの config
 ディレクトリは OMP の plugin ストアをリダイレクトせず、plugin target にはなりません。
+選択したプロファイルを OMP アカウント target がすでに管理している場合、通常の `omp` target は
+そのプロファイルではブロックされ、同じストアを二重に管理しません。アカウント target を使うか、
+別のプロファイルを選択してください。
 `PI_CONFIG_DIR` と、デフォルトプロファイルでの `PI_CODING_AGENT_DIR` は引き続き plugin 管理を
 ブロックします。ネイティブ cache が移動された場合、既存のプレビューは無効になります。
 

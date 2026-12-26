@@ -3263,6 +3263,7 @@
   "plugins.error.ompInstallSafety": "Installation erfordert OMP {range}, eine geprüfte Quelle und einen bestätigten Cache-Pfad. Nichts wurde geändert.",
   "plugins.error.ompPackageImport": "npm-, Git- und verlinkte OMP-Pakete werden in OMP verwaltet. Skillshare importiert nur Marketplace-Plugins.",
   "plugins.error.ompRootEnv": "Ein OMP-Verzeichnispfad wurde überschrieben oder ein Profil ist ungültig. Plugin-Pfade können nicht bestätigt werden; Schreibzugriffe sind gesperrt.",
+  "plugins.error.ompAccountStore": "OMP_PROFILE oder PI_PROFILE wählt den Plugin-Speicher des Kontos {account}. Verwalte dieses Profil stattdessen über das Konto-Ziel.",
   "plugins.error.ompProjectAnchor": "OMP verwendet für dieses Projekt einen anderen übergeordneten Plugin-Pfad. Dort verwalten oder diesem Projekt einen .omp-Ordner hinzufügen.",
   "plugins.error.ompBunMissing": "Dieses Plugin braucht installierte npm-Abhängigkeiten. Installiere bun auf dem Rechner, auf dem Skillshare läuft, und prüfe die Vorschau erneut.",
   "plugins.error.ompDependencies": "bun konnte die npm-Abhängigkeiten in {path} nicht installieren, daher wurde das Plugin wieder aus diesem Bereich entfernt; der Cache bleibt erhalten. Führe dort `bun install --production --omit=peer --ignore-scripts` aus, um den Grund zu sehen, und synchronisiere erneut.",

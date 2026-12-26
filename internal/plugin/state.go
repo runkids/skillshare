@@ -99,7 +99,7 @@ func (s *Service) storeIdentity(target string) string {
 	}
 	if account && agent == "omp" {
 		cacheRoot := ""
-		if roots, key, _ := s.ompRoots(target); key == "" {
+		if roots, key, _, _ := s.ompRoots(target); key == "" {
 			cacheRoot = roots.cacheRoot
 		}
 		dir = a.Dir + "\x00" + cacheRoot
@@ -114,7 +114,7 @@ func (s *Service) storeIdentity(target string) string {
 			dir = s.agentConfigDir(target)
 		case "omp":
 			cacheRoot := ompDefaultCacheRoot()
-			if roots, key, _ := s.ompRoots(target); key == "" {
+			if roots, key, _, _ := s.ompRoots(target); key == "" {
 				cacheRoot = roots.cacheRoot
 			}
 			dir = "\x00" + cacheRoot

@@ -432,7 +432,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// their own; the default profile keeps its existing name.
 				digestInput := s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target
 				if agent == "omp" {
-					if roots, key, _ := s.ompRoots(target); key == "" && roots.profile != "" {
+					if roots, key, _, _ := s.ompRoots(target); key == "" && roots.profile != "" {
 						digestInput += "\x00" + roots.profile + "\x00" + roots.cacheRoot
 					}
 				}

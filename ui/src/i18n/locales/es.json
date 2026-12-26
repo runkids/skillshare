@@ -3263,6 +3263,7 @@
   "plugins.error.ompInstallSafety": "La instalación requiere OMP {range}, una fuente revisada y una raíz de caché verificada. Nada cambió.",
   "plugins.error.ompPackageImport": "Los paquetes npm, Git y enlazados de OMP se gestionan en OMP. Skillshare solo importa plugins de marketplace.",
   "plugins.error.ompRootEnv": "Hay un directorio de OMP redefinido o un perfil no válido. No se pueden verificar las raíces de plugins y las escrituras están bloqueadas.",
+  "plugins.error.ompAccountStore": "OMP_PROFILE o PI_PROFILE selecciona el almacén de plugins de la cuenta {account}. Gestiona ese perfil mediante el target de la cuenta.",
   "plugins.error.ompProjectAnchor": "OMP sitúa los plugins de este proyecto en otro directorio superior. Gestiónalos allí o añade una carpeta .omp a este proyecto.",
   "plugins.error.ompBunMissing": "Este plugin necesita sus dependencias npm instaladas. Instala bun en el equipo donde se ejecuta Skillshare y vuelve a previsualizar.",
   "plugins.error.ompDependencies": "bun no pudo instalar las dependencias npm en {path}, así que el plugin se quitó de nuevo de este ámbito; la caché se conserva. Ejecuta `bun install --production --omit=peer --ignore-scripts` allí para ver el motivo y vuelve a sincronizar.",
