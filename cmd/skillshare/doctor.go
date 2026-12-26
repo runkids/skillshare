@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/listing"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -349,6 +350,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	projectRoot := ""
 	if len(projectRoots) > 0 {
 		projectRoot = projectRoots[0]
+	}
+	if isProject && projectRoot != "" {
+		checkProjectLockfile(projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -1057,6 +1061,16 @@ func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorR
 		result.addCheck("skills_validity", checkWarning, fmt.Sprintf("Skills without SKILL.md: %s", strings.Join(invalid, ", ")), invalid)
 	} else {
 		result.addCheck("skills_validity", checkPass, "All skills have valid SKILL.md", nil)
+	}
+}
+
+// checkProjectLockfile reports an unreadable project skills.lock.json.
+// A missing lockfile is expected and stays silent.
+func checkProjectLockfile(projectRoot string, result *doctorResult) {
+	if _, err := install.LoadLock(projectdir.Resolve(projectRoot)); err != nil {
+		ui.Row(ui.MarkFail, "Lockfile", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("lockfile", checkError, err.Error(), nil)
 	}
 }
 
