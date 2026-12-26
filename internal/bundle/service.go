@@ -640,15 +640,6 @@ func (s *Service) planBundleSkills(
 	for _, rel := range slices.Sorted(maps.Keys(prevOwned)) {
 		if !selectedPaths[rel] {
 			toRemove = append(toRemove, rel)
-			// All selected skills share the same destination directory. Stage
-			// unchanged copies too if that directory will move to trash.
-			if strings.HasPrefix(b.Into+"/", rel+"/") && s.skillRemoval(store, rel, opts.force).Action == "remove" {
-				for i := range planned {
-					if planned[i].action == "up_to_date" {
-						planned[i].action = "install"
-					}
-				}
-			}
 		}
 	}
 	return planned, toRemove, modifiedItems, warnings, nil
