@@ -307,6 +307,8 @@ skillshare install ./my-skill -p
 
 从另一个 source 或分支重新安装同一个 Skill 时（卸载之后，或用 `--force` 覆盖现有副本），它在 `.skillshare/config.yaml` 中的条目和 `skills.lock.json` 中的 pin 会被替换，队友因此会从新的 source 安装。其他条目不会被这台机器的安装记录改写。
 
+只要每次运行都使用同一个状态目录（`XDG_STATE_HOME`），并且在 macOS 上 project 路径的大小写写法一致，同一时间就只有一个 `install -p` 能更改同一个 project。如果另一个 install 已经在向同一个 project 安装，后一个最多等待一分钟；若对方仍未完成，它会停止，不安装任何内容，并显示 `another skillshare process is still installing into this project; retry when it finishes`。停在选择提示或设置提示处的 install 也会占用该 project，因此请回答或取消提示，让另一个继续。只有当 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）时，`--dry-run` 才会等待，因为此时它会写入新的文件。如果无法使用状态目录（无法写入，例如没有主目录的 CI 用户；或不是绝对路径），安装会直接进行、不会等待，并显示警告（使用 `--json` 时在 `warnings` 中）：在这种环境中请一次只运行一个安装。
+
 **Project mode 下的 tracked repo** 与 global 模式工作方式相同 —— 仓库会保留 `.git` 克隆下来，并添加到 `.skillshare/.gitignore` 中（该文件默认还会忽略 `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/` 和 `.metadata.json` 文件）。`tracked: true` 标记会自动记录到 `.skillshare/config.yaml` 中：
 
 ```bash
@@ -879,6 +881,8 @@ skillshare install github.com/user/repo --kind agent -p
 `-a <name>` flag 是 agent 版本的 `-s <name>`（用于 Skill）。Agent 会被安装到 `~/.config/skillshare/agents/`（global）或 `.skillshare/agents/`（project）。完整概念参见 [Agents](/docs/understand/agents)。
 
 指向单个 agent 文件的路径只会安装该 agent，记录的 source 与 `-a` 相同，之后的更新会读取文件所在的目录。这种写法不能与 `--track` 一起使用。
+
+不加 `--track` 的本地文件夹会作为一个 Skill 安装，因此 `--kind agent` 和 `-a` 会被拒绝，不会安装任何内容。要安装本地 git 仓库中的 agent，请先 commit，再对仓库的根目录使用 `--track --kind agent`。
 
 ### 在混合仓库中区分 Skill 与 Agent 的范围
 

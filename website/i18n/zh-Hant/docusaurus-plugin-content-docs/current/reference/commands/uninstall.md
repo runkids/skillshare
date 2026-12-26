@@ -44,6 +44,8 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+source 中因此清空的資料夾也會一併移除，但 source 資料夾本身會保留。
+
 ## 選項
 
 | 旗標 | 說明 |

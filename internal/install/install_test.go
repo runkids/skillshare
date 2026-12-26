@@ -733,22 +733,32 @@ func TestExtractGitFatal(t *testing.T) {
 }
 
 func TestGitCommand_SetsEnv(t *testing.T) {
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
+	t.Setenv("LANG", "de_DE.UTF-8")
+
 	ctx := context.Background()
 	cmd := gitCommand(ctx, "version")
 
-	want := map[string]bool{
-		"GIT_TERMINAL_PROMPT=0": false,
-		"GIT_ASKPASS=":          false,
-		"SSH_ASKPASS=":          false,
+	want := map[string]string{
+		"LC_ALL":              "C",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_ASKPASS":         "",
+		"SSH_ASKPASS":         "",
 	}
+	got := make(map[string]string, len(want))
 	for _, env := range cmd.Env {
-		if _, ok := want[env]; ok {
-			want[env] = true
+		k, v, ok := strings.Cut(env, "=")
+		if !ok {
+			continue
+		}
+		if _, tracked := want[k]; tracked {
+			got[k] = v
 		}
 	}
-	for k, found := range want {
-		if !found {
-			t.Errorf("gitCommand() missing env %q", k)
+	for k, wantVal := range want {
+		gotVal, found := got[k]
+		if !found || gotVal != wantVal {
+			t.Errorf("gitCommand() env %s = %q (found=%v), want %q", k, gotVal, found, wantVal)
 		}
 	}
 }

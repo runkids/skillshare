@@ -226,12 +226,13 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 		// A target with skills off expects nothing, so it has no drift.
 		expected := 0
 		if sc.IsEnabled() && (mode == "merge" || mode == "copy") {
-			var err error
-			expected, err = sync.ExpectedSkillCount(entry.Name, sc, discovered)
+			resolution, err := sync.ResolveTargetSkillsForTarget(entry.Name, sc, discovered)
 			if err != nil {
 				return fmt.Errorf("target %s has invalid include/exclude config: %w", entry.Name, err)
 			}
-			notSynced = max(notSynced, expected-res.syncedCount)
+			expected = len(resolution.Skills)
+			synced := resolution.SyncedSkillCount(mode, sc.Path, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
+			notSynced = max(notSynced, res.countInPlace(synced, expected))
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, entry.Name+": include/exclude ignored in symlink mode")
 		}

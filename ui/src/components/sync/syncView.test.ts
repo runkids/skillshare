@@ -100,6 +100,33 @@ describe('resourceGroups', () => {
       groups[0].rows[0].detail,
     ]).toEqual([0, '_repo/skills/claude/fix', 'sync.skipped.ambiguousVariant', undefined]);
   });
+  it('counts the skills of an empty source folder only when force removes them', () => {
+    const reason = 'kept 2 skills from /src/nas, which is empty';
+    const diffs: DiffTarget[] = [
+      { target: 'claude', items: [{ skill: '(empty source folder)', action: 'skip', reason }] },
+    ];
+    const row = (force: boolean) => {
+      const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), force);
+      const { name, icon, text, counts } = groups[0].rows[0];
+      return [name, icon, text, counts, countEdited(groups)];
+    };
+    expect([row(false), row(true)]).toEqual([
+      ['nas', 'kept', 'sync.row.emptyFolder', false, 1],
+      ['nas', 'remove', 'sync.row.forceEmptyFolder', true, 1],
+    ]);
+  });
+  it('names the empty source folder of agents too', () => {
+    const reason = 'kept 1 agent from /src/agents/nas, which is empty';
+    const diffs: DiffTarget[] = [
+      {
+        target: 'claude',
+        items: [{ skill: '(empty source folder)', action: 'skip', reason, kind: 'agent' }],
+      },
+    ];
+    const { groups } = resourceGroups(diffs, [target('claude')], new Set(['agent']), true);
+    const { part, name, text } = groups[0].rows[0];
+    expect([part, name, text]).toEqual(['agent', 'nas', 'sync.row.forceEmptyFolder']);
+  });
   it('counts kept local copies only when force is on', () => {
     const targets = [target('claude'), target('codex')];
     const all = new Set(['skill', 'agent'] as const);
@@ -655,6 +682,26 @@ describe('runSync', () => {
       { target: 'claude', part: 'extra', extra: 'rules', error: 'permission denied' },
     ]);
     expect(mcpApi.configure).toHaveBeenCalled();
+  });
+
+  it('returns the warnings of extras with their target', async () => {
+    const warnings = ['kept 1 file from /src/rules, which is empty'];
+    const result = { mode: 'merge', synced: 0, skipped: 0, pruned: 0, warnings };
+    vi.mocked(api.syncExtras).mockResolvedValueOnce({
+      extras: [
+        {
+          name: 'rules',
+          targets: [
+            { target: 'claude', ...result },
+            { target: 'codex', ...result },
+          ],
+        },
+      ],
+    });
+    expect((await runSync({ ...run, mcp: null })).extraWarnings).toEqual([
+      'rules → claude: kept 1 file from /src/rules, which is empty',
+      'rules → codex: kept 1 file from /src/rules, which is empty',
+    ]);
   });
 
   it('reports the targets the server failed to sync', async () => {

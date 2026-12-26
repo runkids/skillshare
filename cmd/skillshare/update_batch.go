@@ -660,8 +660,11 @@ func pruneSkill(skillPath, name string, uc *updateContext) error {
 	if err := sourcefs.CheckMoveOut(uc.sourcePath, skillPath, uc.follow); err != nil {
 		return err
 	}
-	_, err := trash.MoveToTrash(skillPath, name, trashDir)
-	return err
+	if _, err := trash.MoveToTrash(skillPath, name, trashDir); err != nil {
+		return err
+	}
+	sourcefs.RemoveEmptyParents(uc.sourcePath, skillPath, uc.follow)
+	return nil
 }
 
 // pruneRegistry removes pruned skill entries from the metadata store.

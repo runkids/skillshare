@@ -108,8 +108,11 @@ internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.MkdirTemp	""	tmp
 internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.RemoveAll	tmpDir	tmp
 internal/config/config.go	decodeConfig	os.Rename	tmpPath, dest	config
 internal/config/config.go	decodeConfig	os.WriteFile	tmpPath	config
-internal/config/extras_migrate.go	MigrateExtrasDir	os.MkdirAll	filepath.Join(configDir, "extras")	extras
-internal/config/extras_migrate.go	MigrateExtrasDir	os.Rename	oldPath, newPath	extras
+internal/config/extras_migrate.go	MigrateExtrasDir	os.Remove	target.Path	target
+internal/config/extras_migrate.go	moveExtrasDir	os.MkdirAll	filepath.Dir(newPath)	extras
+internal/config/extras_migrate.go	moveExtrasDir	os.Remove	oldPath	extras
+internal/config/extras_migrate.go	moveExtrasDir	os.Rename	oldPath, newPath	extras
+internal/config/extras_migrate.go	moveExtrasDir	os.Symlink	filepath.Join(utils.ResolveSymlink(filepath.Dir(oldPath)), dest), newPath	extras
 internal/config/migrate.go	migrateDir	os.MkdirAll	filepath.Dir(newPath)	source-root
 internal/config/migrate.go	migrateDir	os.Rename	oldPath, newPath	source-root
 internal/config/project.go	(*ProjectConfig).SaveIn	os.MkdirAll	dir	config
@@ -277,12 +280,11 @@ internal/memory/commit.go	commitNote	os.Rename	draft, path	extras
 internal/memory/commit.go	createExclusive	os.OpenFile	path	extras
 internal/memory/commit.go	createExclusive	os.Remove	path	extras
 internal/memory/commit.go	lockWrites	os.MkdirAll	state	config
-internal/memory/commit.go	removeNote	os.Remove	path	extras
+internal/memory/commit.go	removeFile	os.Remove	path	extras
 internal/memory/guidance_plan.go	commitGuidanceChange	os.MkdirAll	filepath.Dir(c.Path)	plugin
 internal/memory/move.go	Move	os.MkdirAll	filepath.Dir(destination)	extras
 internal/memory/move.go	Move	os.OpenFile	destination	extras
 internal/memory/move.go	Move	os.Remove	destination	extras
-internal/memory/move.go	Move	os.Remove	source	extras
 internal/memory/store.go	Write	os.CreateTemp	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.Remove	tmp.Name()	extras

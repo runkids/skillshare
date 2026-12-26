@@ -30,6 +30,7 @@ type targetItem struct {
 	LocalCount                  int      `json:"localCount"`
 	Include                     []string `json:"include"`
 	Exclude                     []string `json:"exclude"`
+	MissingSkillCount           int      `json:"missingSkillCount"`
 	ExpectedSkillCount          int      `json:"expectedSkillCount"`
 	SkippedSkillCount           int      `json:"skippedSkillCount,omitempty"`
 	NamingSkippedSkillCount     int      `json:"namingSkippedSkillCount,omitempty"`
@@ -153,6 +154,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				item.ExpectedSkillCount = len(resolution.Skills)
+				item.MissingSkillCount = item.ExpectedSkillCount - resolution.SyncedSkillCount(mode, sc.Path, ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore))
 				item.SkippedSkillCount = resolution.SkippedCount
 				item.NamingSkippedSkillCount = resolution.NamingSkippedCount
 				item.SelectionSkippedSkillCount = len(resolution.SelectionWarnings)
@@ -371,8 +373,8 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
 		source := s.skillsSource()
-		if r.URL.Query().Get("force") != "true" && ssync.LinksToUnavailableSource(sc.Path, source) {
-			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+source, map[string]string{"path": source})
+		if missing := strings.Join(ssync.UnavailableSources(sc.Path, source), ", "); missing != "" && r.URL.Query().Get("force") != "true" {
+			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+missing, map[string]string{"path": missing})
 			return
 		}
 		kept := ssync.ManagedCopies(sc.Path)

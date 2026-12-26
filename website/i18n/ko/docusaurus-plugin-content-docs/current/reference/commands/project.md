@@ -20,7 +20,7 @@ skillshare project edit <project> [options]
 skillshare project sync <project> [--dry-run] [--json]
 skillshare project localize <project> [--dry-run] [--json]
 skillshare project share <project> [--yes] [--dry-run] [--json]
-skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
+skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--json]
 ```
 
 `add`에는 존재하는 폴더와 하나 이상의 target이 필요합니다. 나머지 명령어는 유효한 프로젝트 이름(사용자 지정 이름 또는 폴더 basename)이나 루트 경로를 받습니다. 루트를 명시적으로 선택하려면 상대 경로 앞에 `./` 또는 `../`를 붙이세요. 접두사 없는 토큰이 한 프로젝트의 이름과 다른 프로젝트의 루트에 모두 일치하면, 명령어는 하나를 고르지 않고 두 후보를 모두 보고합니다. 심볼릭 링크 별칭은 별도의 등록으로 유지됩니다.
@@ -43,6 +43,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations)가 `machine-local`이어도 `config.yaml`에 저장합니다. remove: 이 기기가 재정의한 프로젝트의 `config.yaml` 사본도 함께 제거합니다 |
 | `--sync` | add, edit | 저장한 뒤 이 프로젝트의 skill, agent, extras를 동기화합니다. force는 꺼져 있습니다 |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 쓰기나 확인 없이 미리 봅니다 |
+| `--force`, `-f` | edit, remove | source 폴더를 사용할 수 없거나 비어 있어도 merge mode의 skill 링크를 제거합니다. 해당 skill은 다시 복사되지 않습니다 |
 | `--yes` | remove, share | 확인을 건너뜁니다. 미리보기가 아닌 상태에서 JSON으로 제거할 때 필수입니다. share는 `config.yaml`에 같은 프로젝트의 다른 설정이 있을 때만 묻습니다 |
 | `--json` | all | 구조화된 출력. 프로세스 종료 코드도 함께 확인하세요 |
 | `--global`, `-g` | all | global 범위를 명시합니다(이 명령어의 기본값이기도 합니다) |
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 제거는 프로젝트가 저장된 곳에서 삭제합니다. `config.yaml`에서 프로젝트를 제거하면 그 파일을 쓰는 모든 기기에서 제거되며, 확인 메시지에도 그렇게 표시됩니다. 이 기기가 `config.yaml` 프로젝트를 재정의한 경우에는 이 기기의 사본만 삭제합니다. `config.yaml` 버전이 다시 적용되며 JSON 결과는 `remaining`에 이를 보고합니다. `--shared`를 붙이면 둘 다 제거합니다.
 
 제거는 프로젝트를 지우기 전에 skill을 분리합니다. 폴더 전체 링크는 제거되고, merge mode 링크는 source 내용이 존재하는 동안 로컬 사본이 되며, copy mode 파일은 남기고 manifest만 제거합니다. 남아 있는 활성 target이 여전히 소유한 경로는 유지됩니다.
+
+merge mode에서 드라이브가 연결되지 않은 경우처럼 source 폴더, 또는 [`link`](/docs/reference/commands/link)로 추가한 폴더처럼 그 안에 있는 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 제거는 아무것도 바꾸지 않고 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 프로젝트를 제거하세요.
 
 제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <project>@<extra> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
 

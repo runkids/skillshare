@@ -876,6 +876,10 @@ func handleDirectInstall(source *install.Source, cfg *config.Config, opts instal
 		AuditThreshold: opts.AuditThreshold,
 	}
 
+	if opts.IsAgentMode() || opts.HasAgentFilter() {
+		return logSummary, errors.New("local paths and installed skill names do not support --kind agent or --agent, because they install one skill; to install the agents of a local git repository, commit them and use --track --kind agent")
+	}
+
 	// Warn about inapplicable flags
 	if len(opts.Exclude) > 0 {
 		ui.Warning("--exclude is only supported for multi-skill repos; ignored for direct install")

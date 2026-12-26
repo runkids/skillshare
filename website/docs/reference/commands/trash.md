@@ -48,7 +48,10 @@ skillshare trash agents list             # Agents only
 skillshare trash --all list              # Both skills and agents
 skillshare trash agents restore tutor    # Restore a trashed agent
 skillshare trash agents empty            # Empty agent trash only
+skillshare trash --all empty             # Empty both
 ```
+
+With `--all`, `restore` and `delete` find the name among skills and agents. When a skill and an agent in the trash share the name, they change nothing and exit 1: pick one with `trash skills` or `trash agents` instead of `--all`, for example `skillshare trash agents restore tutor`. `restore`, `delete` and `empty` also refuse `--all` together with `skills` or `agents`.
 
 ## Subcommands
 
@@ -92,6 +95,8 @@ Next
 For agents, the restore hint will suggest `skillshare sync agents` instead.
 
 Folders under `replaced-by-init/<tool>/` are the exception: [`init`](./init.md) put them there when it replaced a tool's folder with a link, and the source already holds the same skill, so `restore` refuses them. Copy one back from the trash folder by hand if you need it.
+
+A skill you keep in a source folder named `agents` is trashed among the agents. `restore` refuses it as well; copy it back from the trash folder by hand.
 
 Restore also brings back what the install recorded: a skill, tracked repo or agent installed from GitHub or another remote keeps its source, so `update` and `check` still work. Items trashed by an older version come back as local.
 
@@ -145,6 +150,7 @@ These two safety mechanisms protect different things:
 |------|-------------|
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
+| `--force, -f` | `empty`: skip the confirmation |
 | `--no-tui` | Disable interactive TUI, use plain text output |
 | `--project, -p` | Use project-level trash (`.skillshare/trash/`) |
 | `--global, -g` | Use global trash |

@@ -307,6 +307,8 @@ skillshare install ./my-skill -p
 
 다른 source나 브랜치에서 같은 skill을 다시 설치하면(제거한 뒤, 또는 `--force`로 기존 복사본 위에) `.skillshare/config.yaml`의 항목과 `skills.lock.json`의 pin이 교체되어 팀원도 새 source에서 설치합니다. 그 밖의 항목은 이 머신의 설치 기록으로 다시 쓰이지 않습니다.
 
+모든 실행이 같은 상태 디렉터리(`XDG_STATE_HOME`)를 사용하고 macOS에서 프로젝트 경로의 대소문자 표기도 같다면, 한 번에 하나의 `install -p`만 프로젝트를 변경합니다. 다른 install이 이미 같은 프로젝트에 설치 중이면 두 번째 install은 끝날 때까지 최대 1분간 기다린 뒤, 그래도 끝나지 않으면 아무것도 설치하지 않고 `another skillshare process is still installing into this project; retry when it finishes` 메시지와 함께 중단됩니다. 선택 또는 설정 프롬프트에서 대기 중인 install도 프로젝트를 점유하므로, 다른 install이 계속 진행되게 하려면 프롬프트에 답하거나 취소하세요. `--dry-run`은 `.skillshare/config.yaml`이 없고 Git에서 무시될 때(`init -p --config local`)만 기다립니다. 이때는 새 파일을 쓰기 때문입니다. 상태 디렉터리를 사용할 수 없으면(홈 디렉터리가 없는 CI 사용자처럼 쓸 수 없거나 절대 경로가 아닌 경우) install은 기다리지 않고 진행하며 경고를 표시합니다(`--json`에서는 `warnings`). 그런 환경에서는 install을 한 번에 하나씩 실행하세요.
+
 **project 모드의 tracked repo**는 global과 동일하게 동작합니다 — repo는 `.git`이 보존된 채 clone되고 `.skillshare/.gitignore`에 추가됩니다(기본적으로 `.skillshare/logs/`, `.skillshare/trash/`, `.skillshare/backups/`, `.metadata.json` 파일도 함께 무시됩니다). `tracked: true` 플래그는 `.skillshare/config.yaml`에 자동으로 기록됩니다.
 
 ```bash
@@ -879,6 +881,8 @@ skillshare install github.com/user/repo --kind agent -p
 `-a <name>` 플래그는 skill의 `-s <name>`에 해당하는 agent용 플래그입니다. Agent는 `~/.config/skillshare/agents/`(global) 또는 `.skillshare/agents/`(project)에 설치됩니다. 전체 개념은 [Agents](/docs/understand/agents)를 참고하세요.
 
 agent 파일 하나를 가리키는 경로는 그 agent만 설치하고 `-a`와 같은 source를 기록하므로, 이후 업데이트는 파일이 있는 디렉터리를 읽습니다. `--track`과 함께 쓸 수 없습니다.
+
+`--track` 없이 지정한 로컬 폴더는 skill 하나로 설치됩니다. 따라서 `--kind agent`와 `-a`는 거부되며 아무것도 설치되지 않습니다. 로컬 git 저장소의 agent를 설치하려면 agent를 commit한 뒤 저장소의 루트 폴더를 `--track --kind agent`와 함께 지정하세요.
 
 ### 혼합 Repo에서 Skill과 Agent 범위 지정
 

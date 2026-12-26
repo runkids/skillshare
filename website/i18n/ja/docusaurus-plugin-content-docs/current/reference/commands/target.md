@@ -98,7 +98,7 @@ skillshare target remove cursor --force   # source フォルダーがもう存�
 
 手順 2 で Skill をコピーできない場合、リンクと Target はそのまま残り、コマンドはエラーで終了します。`--all` の場合も、失敗しなかった Target は削除されます。
 
-ドライブが接続されていないなどの理由で source フォルダーを利用できない場合、Skill をコピーし直すことはできません。そこへリンクしている Target はリンクも設定もそのまま残り、コマンドはエラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、Skill をコピーせずにリンクと Target を削除してください。
+ドライブが接続されていないなどの理由で source フォルダー、またはその中のフォルダー（[`link`](/docs/reference/commands/link) で追加したものなど）を利用できない、または空の場合、その Skill をコピーし直すことはできません。そこへリンクしている Target はリンクも設定もそのまま残り、コマンドはエラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと Target を削除してください。symlink モードでは、`config.yaml` に Skill が1つも記載されていない新しい project の空の source フォルダーは、まだ Skill がないだけとみなし、Target を削除します。
 
 同じ skills フォルダーに書き込む別の Target がある場合（たとえば `codex` と `universal` はどちらも `~/.agents/skills` を使う）、手順 2 はスキップされます。skills はその Target 用にリンクされたまま残り、削除した Target だけが config から外れます。
 
@@ -322,7 +322,7 @@ Web ダッシュボードでは、Target の Skills タブ上部にある **Skil
 |------|-------------|
 | `--all, -a` | すべての Target を削除 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
-| `--force, -f` | source フォルダーを利用できない場合でも Target を削除（Skill はコピーし直されない） |
+| `--force, -f` | source フォルダーを利用できない、または空の場合でも Target を削除（その Skill はコピーし直されない） |
 
 ### target list
 

@@ -4,9 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
 )
@@ -192,10 +194,46 @@ func TestComputeAgentTargetDiff_ExtensionOutputOutdated(t *testing.T) {
 	}
 }
 
+// uninstalledAgentsSource is an agents source after its last agent was
+// uninstalled: the metadata stays, so it is not an empty folder.
+func uninstalledAgentsSource(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := install.NewMetadataStore().Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// Sync keeps the entries of an empty agents source, so the diff lists no prune
+// and no local file for them.
+func TestComputeAgentTargetDiff_EmptySourceKeepsEveryKindOfEntry(t *testing.T) {
+	output, _ := extensionTargetFixture(t)
+	copied, _ := copiedAgentFixture(t, "copy")
+	linked, source := t.TempDir(), t.TempDir()
+	if err := os.Symlink(filepath.Join(source, "gone.md"), filepath.Join(linked, "gone.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for name, tt := range map[string]struct {
+		target string
+		ac     config.ResourceTargetConfig
+	}{
+		"output":               {output, config.ResourceTargetConfig{Extension: "x"}},
+		"output, no extension": {output, config.ResourceTargetConfig{Mode: "copy"}},
+		"copy":                 {copied, config.ResourceTargetConfig{Mode: "copy"}},
+		"link":                 {linked, config.ResourceTargetConfig{}},
+	} {
+		items := computeAgentTargetDiff("claude", tt.target, source, tt.ac, nil)
+		if len(items) != 1 || items[0].Action != "skip" || items[0].Kind != kindAgent || !strings.Contains(items[0].Reason, "kept 1 agent from "+source) {
+			t.Errorf("%s: %+v", name, items)
+		}
+	}
+}
+
 func TestComputeAgentTargetDiff_ExtensionOrphanOutput(t *testing.T) {
 	targetDir, _ := extensionTargetFixture(t)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), config.ResourceTargetConfig{Extension: "x"}, nil)
+	items := computeAgentTargetDiff("codex", targetDir, uninstalledAgentsSource(t), config.ResourceTargetConfig{Extension: "x"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != "reviewer.toml" {
 		t.Fatalf("expected prune of reviewer.toml, got %+v", items)
@@ -307,7 +345,7 @@ func TestComputeAgentTargetDiff_MergeRelinksFallbackCopy(t *testing.T) {
 func TestComputeAgentTargetDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 	targetDir, _ := copiedAgentFixture(t, "copy")
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{Mode: "copy"}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, uninstalledAgentsSource(t), config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", items)
@@ -319,7 +357,7 @@ func TestComputeAgentTargetDiff_FallbackCopyOfRemovedAgentIsPruned(t *testing.T)
 	targetDir, _ := copiedAgentFixture(t, "merge")
 	restore()
 
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), config.ResourceTargetConfig{}, nil)
+	items := computeAgentTargetDiff("claude", targetDir, uninstalledAgentsSource(t), config.ResourceTargetConfig{}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" {
 		t.Fatalf("expected merge sync's prune of the removed agent's copy, got %+v", items)

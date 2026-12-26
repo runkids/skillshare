@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
+
 	"skillshare/internal/config"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcefs"
@@ -469,11 +471,18 @@ func TotalSize(trashBase string) int64 {
 
 // FindByName returns the most recent trashed item matching the given skill name.
 // Returns nil if not found.
+// A name in another Unicode form matches when no entry has the exact one: unlink
+// takes either form and trashes the link under the form on disk.
 func FindByName(trashBase, name string) *TrashEntry {
 	items := List(trashBase)
 	for i := range items {
 		if items[i].Name == name {
 			return &items[i] // List is sorted newest-first
+		}
+	}
+	for i := range items {
+		if norm.NFC.String(items[i].Name) == norm.NFC.String(name) {
+			return &items[i]
 		}
 	}
 	return nil
@@ -611,20 +620,24 @@ func RestoreAgent(entry *TrashEntry, destDir string) error {
 		return fmt.Errorf("restore path unsafe: %w", err)
 	}
 
-	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		return fmt.Errorf("failed to create agent destination: %w", err)
-	}
-
 	// Read files from the trashed directory
 	entries, err := os.ReadDir(entry.Path)
 	if err != nil {
 		return fmt.Errorf("failed to read trashed agent: %w", err)
 	}
+	// A skill from a source folder named "agents" lands among the trashed agents.
+	// Only files are restored below, so its subfolders would be lost.
+	for _, e := range entries {
+		if e.IsDir() || e.Name() == "SKILL.md" {
+			return fmt.Errorf("'%s' is a skill, not an agent; copy it back by hand from %s", entry.Name, entry.Path)
+		}
+	}
+
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		return fmt.Errorf("failed to create agent destination: %w", err)
+	}
 
 	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
 		srcPath := filepath.Join(entry.Path, e.Name())
 		destPath := filepath.Join(targetDir, e.Name())
 

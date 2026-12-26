@@ -83,8 +83,13 @@ func TestAuditRulesTUI_RefusesWhatHasNoEffect(t *testing.T) {
 
 // Built-in checks that were turned off are listed together without a pattern.
 func TestAuditRulesTUI_EnablesTheGroupWithoutAPattern(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "state"))
+	t.Setenv("HOME", tmp)
+
 	m := testARModel()
-	m.rulesPath = filepath.Join(t.TempDir(), "audit-rules.yaml")
+	m.rulesPath = filepath.Join(tmp, "audit-rules.yaml")
 	ids := []string{"dangling-link", "tier-interpreter"}
 	if err := audit.ToggleRules(m.rulesPath, ids, false); err != nil {
 		t.Fatal(err)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -751,7 +752,7 @@ func nestedRecordFixture(t *testing.T) (*Config, *install.MetadataStore, string)
 	sourceDir := filepath.Join(root, "skills")
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
 	nested := filepath.Join(sourceDir, "grp", "foo", "sub")
-	if err := os.MkdirAll(nested, 0755); err != nil {
+	if err := errors.Join(os.MkdirAll(nested, 0755), os.WriteFile(filepath.Join(filepath.Dir(nested), "SKILL.md"), []byte("# foo"), 0644)); err != nil {
 		t.Fatal(err)
 	}
 	store := install.NewMetadataStore()
@@ -784,7 +785,8 @@ func TestReconcileGlobalSkills_KeepsReleasedRecordWhileItsFolderExists(t *testin
 	sourceDir := filepath.Join(root, "skills")
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
 	for _, name := range []string{"notes", "unrecorded"} {
-		if err := os.MkdirAll(filepath.Join(sourceDir, "tools", name), 0755); err != nil {
+		dir := filepath.Join(sourceDir, "tools", name)
+		if err := errors.Join(os.MkdirAll(dir, 0755), os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# "+name), 0644)); err != nil {
 			t.Fatal(err)
 		}
 	}

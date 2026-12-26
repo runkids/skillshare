@@ -82,6 +82,36 @@ func TestUpdate_Prune_RemovesStaleSkill(t *testing.T) {
 	}
 }
 
+// A pruned skill's folder goes when it is left empty; sync would take it for
+// the mount point of a drive that is not connected and keep the skill's link.
+func TestUpdate_Prune_RemovesTheFolderItEmpties(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+
+	repo, work := filepath.Join(sb.Root, "group.git"), filepath.Join(sb.Root, "work-group")
+	gitInit(t, repo, true)
+	gitClone(t, repo, work)
+	for _, name := range []string{"keep-skill", "stale-skill"} {
+		sb.WriteFile(filepath.Join(work, "skills", name, "SKILL.md"), "---\nname: "+name+"\n---\n")
+	}
+	gitAddCommit(t, work, "add two skills")
+	gitPush(t, work)
+	sb.RunCLI("install", "file://"+repo+"//skills/keep-skill", "--skip-audit").AssertSuccess(t)
+	sb.RunCLI("install", "file://"+repo+"//skills/stale-skill", "--into", "team/tools", "--skip-audit", "--force").AssertSuccess(t)
+	if err := os.RemoveAll(filepath.Join(work, "skills", "stale-skill")); err != nil {
+		t.Fatal(err)
+	}
+	gitAddCommit(t, work, "remove stale-skill")
+	gitPush(t, work)
+
+	sb.RunCLI("update", "--all", "--prune", "--skip-audit").AssertSuccess(t)
+
+	if _, err := os.Stat(filepath.Join(sb.SourcePath, "team")); !os.IsNotExist(err) {
+		t.Errorf("empty folder left behind: %v", err)
+	}
+}
+
 func TestUpdate_StaleWarning_NoPruneFlag(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

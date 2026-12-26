@@ -131,6 +131,9 @@ func (i diffTargetItem) row() (string, string) {
 	if n := r.foreignCount(); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d from another tool", n))
 	}
+	if r.keepsEmptySources() {
+		parts = append(parts, "empty source folder")
+	}
 	desc := "differs"
 	if len(parts) > 0 {
 		desc = strings.Join(parts, " · ")
@@ -731,7 +734,7 @@ func (m diffTUIModel) buildDiffDetail() string {
 			kindStyle = theme.Success()
 		case "modified", "folder-link":
 			kindStyle = theme.Accent()
-		case "override", "kept":
+		case "override", "kept", "empty":
 			kindStyle = theme.Warning()
 		case "orphan":
 			kindStyle = theme.Danger()
@@ -744,6 +747,9 @@ func (m diffTUIModel) buildDiffDetail() string {
 		}
 
 		header := fmt.Sprintf("%s %d %s", cat.label, n, skillWord)
+		if cat.kind == "empty" {
+			header = cat.label // the text under it counts the skills
+		}
 		b.WriteString(kindStyle.Render(header))
 		b.WriteString("\n")
 

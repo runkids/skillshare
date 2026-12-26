@@ -137,6 +137,10 @@ plugin uses [the plugin lifecycle](plugins.md), not `install --track`.
 If the tracked source contains both skills and agents, specify `--kind skill`
 or `--kind agent` to choose which resource to manage.
 
+A local folder without `--track` is installed as one skill, so `--kind agent` and
+`--agent` are refused there. For the agents of a local git
+repository, commit them and use `--track --kind agent` with its root folder.
+
 ### Flags
 
 | Flag | Description |
@@ -168,6 +172,8 @@ or `--kind agent` to choose which resource to manage.
 Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
 **No-arg install:** `skillshare install` (global) or `skillshare install -p` (project) installs all remote skills listed in `config.yaml`. Useful for new machines, new team members, or reproducing a skill setup from a shared config.
+
+**Parallel installs (project mode):** Installs into one project take turns. A second one waits up to a minute, then exits 1 with `another skillshare process is still installing into this project; retry when it finishes` and installs nothing: run it again. With a warning that the install is not protected (the state directory is not writable or not an absolute path), run installs one at a time.
 
 **Lockfile (project mode):** `.skillshare/skills.lock.json` pins every remote skill to the commit it was installed from. It is written automatically and meant to be committed. `install -p` installs the pinned commits, and moves an already-installed skill that is at another commit. A skill edited since install, or a tracked repo with local commits, is left alone and reported as failed; `install -p --force` replaces it. A Git checkout (a tracked repo, or a skill folder that has its own `.git`) with uncommitted changes is not moved even then: commit or discard them first. `install -p --dry-run` does not fetch, so for a Git checkout with local commits it only warns that the move may be refused. A same-named folder without an install record, such as a hand-written skill, is left alone and reported as failed (with `--json` and no `--force`, it is listed in `skipped`); rename it, or replace it with `install -p --force` (which also overrides audit blocks; deleting the folder and running `install -p` does not). `update -p` moves a skill forward and rewrites its pin; `uninstall -p` removes it. Never edit the file by hand. When a teammate moved a skill in `config.yaml`, `install -p` moves the installed copy from the same source to the new path with its edits (when several fit, the one with the same folder name; not with `--frozen`, for tracked repos, links or skills of an unpacked plugin, when the names do not settle it, or when the folder holds files the team committed), and names installed skills that `config.yaml` no longer lists. For CI, `install -p --frozen` fails instead of changing the lock, and `check -p --exit-code` fails when upstream moved.
 
@@ -317,7 +323,7 @@ skillshare uninstall my-skill --json
 
 **After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
 
-**Unlink:** In global mode, `skillshare unlink <name>` also forgets the matching tracked-repository record and audit acceptances, while leaving the link target untouched. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
+**Unlink:** `skillshare unlink <name>` also forgets the install records, audit acceptances and target overrides at or below that name, while leaving the link target untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name; to drop the entry and its pin, run `skillshare uninstall <name>/<skill> -p` before reusing the name, with `--force` when there is no terminal to confirm in (it cancels and exits 0 otherwise). To link the same folder again with its records, use `skillshare trash restore <name>`, not `link`. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
 
 **Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A folder holding such a repo is refused as a whole, also with `--all`. Use `--force` to override both.
 

@@ -442,7 +442,8 @@ func copyDirectory(src, dst string) error {
 
 // copyDirectoryOpts controls behavior of copyDirectoryWithState.
 type copyDirectoryOpts struct {
-	SkipGit bool // skip .git directories
+	SkipGit bool     // skip .git directories
+	Skip    []string // names directly under src to leave out
 	Ignore  *skillignore.Matcher
 
 	// relPrefix is the skill-root-relative path of src when the walk re-roots
@@ -508,6 +509,10 @@ func copyDirectoryWithState(src, dst string, active map[string]bool, opts *copyD
 		}
 		if relPrefix != "" {
 			ignoreRel = strings.TrimSuffix(relPrefix+"/"+ignoreRel, "/")
+		}
+
+		if opts != nil && slices.Contains(opts.Skip, ignoreRel) {
+			return nil // a link, so there is nothing below to skip
 		}
 
 		if info.IsDir() {
@@ -995,6 +1000,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 	validTargetNames := resolution.ValidTargetNames()
 	legacyNames := resolution.LegacyNames("merge", targetPath, manifest)
 	naming := config.EffectiveTargetNaming(targetNaming)
+	empty := NewEmptySources(targetPath, sourcePath, manifest)
 	// Scan target directory
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -1070,7 +1076,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		}
 
-		if shouldRemove {
+		if shouldRemove && (force || !empty.Keeps(name)) {
 			if dryRun {
 				fmt.Fprintf(DiagOutput, "[dry-run] Would remove %s: %s\n", reason, entryPath)
 			} else {
@@ -1087,6 +1093,10 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 				manifestChanged = true
 			}
 		}
+	}
+
+	for _, w := range empty.Warnings() {
+		result.Warnings = append(result.Warnings, targetName+": "+w)
 	}
 
 	// Write back manifest if entries were removed (skip in dry-run)

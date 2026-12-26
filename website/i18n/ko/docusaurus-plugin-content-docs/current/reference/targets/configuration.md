@@ -242,6 +242,22 @@ skillshare sync
 
 마운트 경로는 세션 간에 동일하게 유지되어야 합니다. macOS에서는 `/Volumes/<name>`이므로 볼륨 이름을 고정하세요. Windows에서는 연결할 때마다 드라이브 문자가 바뀌면 junction이 잘못된 위치를 가리키게 되므로, 디스크 관리에서 고정 문자를 할당하거나 마운트된 폴더 경로를 대신 사용하세요.
 
+#### 빈 source 폴더 {#empty-source-folders}
+
+드라이브는 source 폴더 자체나 `skills/nas/`처럼 그 안의 폴더에 마운트할 수도 있습니다. 마운트되어 있지 않으면 그 폴더는 그대로 있지만 비어 있습니다. `sync`는 이를 직접 손으로 삭제한 skill, agent, extras 파일과 구분할 수 없으므로, 빈 source 폴더를 가리키는 target 링크와 복사본을 유지하고 해당 폴더 이름을 담은 경고를 출력합니다:
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 나머지는 평소대로 sync되며, 다른 orphan은 계속 prune됩니다. skill과 agent의 경우 `diff`와 대시보드의 Sync 페이지에도 그 폴더 이름이 표시됩니다. `doctor`는 해당 링크를 경고로 나열합니다(복사본은 제외하며, extras는 target 폴더 바로 아래의 링크만 해당).
+- source 안의 빈 폴더에 있던 skill의 경우, install 메타데이터와 프로젝트의 `skills:` 항목도 유지됩니다.
+- `skillshare uninstall`, `skillshare move`, `skillshare update --prune`은 작업 결과 비게 된 폴더를 제거하므로, 다음 `sync`는 평소대로 prune합니다. 링크된 폴더나 실제 마운트 지점은 비어도 제거할 수 없으므로, 이때는 `uninstall` 출력의 안내대로 `sync --force`를 사용하세요. `skillshare uninstall agents`와 memory 노트의 삭제 및 이동도 비게 된 폴더를 제거합니다. 마지막 memory 노트를 삭제한 뒤에는 `sync extras --force`를 실행하세요. 폴더의 마지막 파일을 직접 삭제했다면 그 폴더도 삭제하세요.
+- `sync --force`는 skill만 다룹니다. agent에는 `sync agents --force`, extras에는 `sync extras --force`, 전체에는 `sync --all --force`를 사용하세요. 각 명령은 target에서 수정한 파일이나 source의 것과 같은 이름으로 target에 추가한 파일도 교체합니다.
+- source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
+- 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
+- `copy` mode의 extra는 원래 prune되지 않으므로 달라지지 않습니다. 파일 링크를 사용할 수 없어 복사되는 flatten extra는 source 폴더 전체가 비어 있을 때만 파일을 유지합니다.
+
 #### 링크를 통한 쓰기 {#writes-through-the-link}
 
 링크 뒤에 있는 skill에 대한 쓰기는 실제 checkout에 반영됩니다. 대시보드에서 내용을 편집하거나, `skillshare install --into _dev-skills`를 실행하거나, 링크된 디렉터리 안의 일반 skill을 교체하는 것은 모두 `~/code/dev-skills`를 변경합니다. `skillshare uninstall _dev-skills/<child>`는 그 하위 항목을 실제 checkout에서 휴지통으로 이동합니다. `skillshare unlink _dev-skills`는 링크 항목만 제거하며 실제 checkout은 결코 제거하지 않습니다. 휴지통에는 링크가 나열되고 `restore`는 링크를 다시 만듭니다. `skillshare trash restore _dev-skills/<child>`는 같은 정책에 따라 하위 항목을 실제 checkout에 되돌려 놓으며, checkout 아래에 다른 곳으로 이어지는 중첩 링크가 있으면 복원은 실패하고 휴지통 항목은 유지됩니다. checkout을 벗어나는 경로(`..`, 또는 바깥으로 이어지는 중첩 링크)는 여전히 거부됩니다.

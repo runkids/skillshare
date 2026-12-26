@@ -332,6 +332,9 @@ func TestAgents_MovesFilesAndPrunesMetadata(t *testing.T) {
 	if exists(file) {
 		t.Error("agent file should have left the source")
 	}
+	if exists(filepath.Dir(file)) {
+		t.Error("the folder it leaves empty should go too, or sync keeps the agent's links")
+	}
 	saved, err := install.LoadMetadata(source)
 	if err != nil {
 		t.Fatal(err)
@@ -482,7 +485,7 @@ func TestForgetUnlinkedName_FailureAndUndo(t *testing.T) {
 				t.Fatal(err)
 			}
 			before, _ := os.ReadFile(install.MetadataPath(f.source))
-			trashPath, err := sourcelink.Remove(f.source, f.opts.TrashDir, "_team")
+			_, trashPath, err := sourcelink.Remove(f.source, f.opts.TrashDir, "_team")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -794,5 +797,24 @@ func TestRun_SkillRecordKeptWhenFolderIsBack(t *testing.T) {
 	out := Run([]Item{{Name: "plain", MetadataOnly: true, SkillRecord: true}}, Options{SourceDir: source, Store: store})
 	if !errors.Is(out.Results[0].Err, ErrSkillRecordChanged) || !store.Has("plain") {
 		t.Fatalf("result: %+v, records: %v", out.Results[0], store.List())
+	}
+}
+
+// An empty folder in the source reads as a drive that is not connected, so
+// uninstall leaves none behind.
+func TestRun_RemovesFoldersItEmpties(t *testing.T) {
+	f := newFixture(t)
+	items := []Item{f.skill(t, "grp/deep/one"), f.skill(t, "other/two")}
+	f.skill(t, "other/kept")
+	for _, res := range Run(items, f.opts).Results {
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+	}
+	if exists(filepath.Join(f.source, "grp")) {
+		t.Error("grp is left behind empty")
+	}
+	if !exists(filepath.Join(f.source, "other", "kept", "SKILL.md")) || !exists(f.source) {
+		t.Error("removed more than the emptied folders")
 	}
 }

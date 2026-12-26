@@ -299,7 +299,7 @@ plugin sync をプレビューします。ローカルインストールがな�
 - 最後のバックアップのタイムスタンプ（グローバルモード）
 - Trash の状態（アイテム数、合計サイズ、最も古いアイテムの経過日数）
 - Skill 一覧の上限（グローバルモード）：state ディレクトリの `listing/pending.json` ジャーナルまたは `listing/state.json` レコードが読み取れない場合はエラーになり、修復するまで、すべてのグローバル `sync` が Agent の[一覧キー](./sync.md#skill-listing-limits)を書き込めなくなります。それ以外の場合は、skillshare がキーを書き込んだときに、その数を表示します
-- Target 内の壊れたシンボリックリンク。リンク先が利用できない source リンク（マウントされていないドライブ）の背後にある Target リンクは、警告 `N links behind an unavailable source link, kept until it is back` として別に報告され、prune の提案はありません。`sync` は意図的にそれらを保持し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。
+- Target 内の壊れたシンボリックリンク。リンク先が利用できない source リンク（マウントされていないドライブ）の背後にある Target リンクは、警告 `N links behind an unavailable source link, kept until it is back` として別に報告され、prune の提案はありません。`sync` は意図的にそれらを保持し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)を指すリンクも、`sync` が保持するため警告になります。
 
 :::note Project mode
 プロジェクトに `.skillshare/config.yaml` がある場合、`skillshare doctor` は自動的に Project mode で実行されます。
@@ -322,7 +322,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target のリンク済み Skill が Source より少ない状態です（新しい Skill をインストールした後など）。
+Target にあるべき Skill がまだ配置されていない状態です（新しい Skill をインストールした後など）。
 
 ```bash
 skillshare sync
@@ -349,6 +349,8 @@ skillshare sync  # 孤立したシンボリックリンクを削除します
 代わりに行に `behind an unavailable source link, kept until it is back` と表示される場合、その Skill はリンク先が利用できない[たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にあります。prune するものはありません。ドライブをマウントするかチェックアウトを復元して、`skillshare sync` を実行してください。
 
 たどる source リンクが利用できない間、`sync` は何も prune しません。そのため、本来 prune される壊れたリンクは `broken symlink kept while a source link is unavailable` としてエラーではなく警告で報告されます。リンクが戻ると `sync` が削除します。
+
+行に `kept N skills from <folder>, which is empty` と表示される場合は、それらの Skill の source フォルダーが空になっています。そのドライブを接続して `skillshare sync` を実行してください。意図的に Skill を削除した場合は、空のフォルダーも削除するか、`skillshare sync --force` を実行してください。Agent や extras のファイルの場合は、代わりに `skillshare sync agents --force` または `skillshare sync extras --force` を実行してください。
 
 行に `broken link skillshare did not create, kept` と表示される場合、そのリンクは source の外を指していてマニフェストに記録がないため、他のツールかユーザー自身が作ったものです。`sync` はこれを残し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。不要なリンクであれば自分で削除してください。マニフェストに記録がある名前の壊れたリンクは、source のどの Skill もその名前を使わなくなると、`sync` が刈り取るため broken symlink として報告されます。
 
