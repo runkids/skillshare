@@ -183,7 +183,7 @@ Claude Code의 [mod](https://code.claude.com/docs/en/plugins/mods/overview)는 C
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, 그리고 `data_dir`가 있는 `muse`(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, `data_dir`가 있는 `muse`(아래 참고), 그리고 `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`인 OMP 계정(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`(OMP profile 계정은 `OMP_PROFILE=<name>`)을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
 
 ```yaml
 targets:
@@ -212,6 +212,8 @@ targets:
 그 Muse를 `XDG_CONFIG_HOME=~/muse-config`와 `XDG_DATA_HOME=~/muse-data`로 실행한다면 `config_dir: ~/muse-config/muse`와 `data_dir: ~/muse-data/muse`로 설정하세요.
 
 Skillshare를 실행하는 셸의 `XDG_DATA_HOME`이 계정의 저장소를 가리키면 `muse` target은 차단됩니다. 계정의 plugin을 사용자 자신의 것으로 관리하게 되기 때문입니다. 사용자 자신의 Muse plugin을 관리하려면 이 변수가 없는 셸에서 Skillshare를 실행하세요.
+
+OMP 계정의 `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 그 계정도 plugin target이 됩니다. Skillshare는 `OMP_PROFILE=<name>`(또는 계정의 `cli`)으로 `omp`를 실행하고 해당 profile의 plugin store, marketplace registry, cache만 관리합니다. 다른 OMP `config_dir`은 OMP의 plugin store를 바꾸지 않으며 plugin target이 되지 않습니다. 셸의 `OMP_PROFILE` 또는 `PI_PROFILE`이 같은 profile을 선택하면 일반 `omp` target은 그 profile에서 차단됩니다.
 
 계정은 자신이 속한 Agent의 작업을 그대로 수행하면서 바인딩은 자기 이름으로 따로 관리하므로, 한 계정에는 plugin을 설치하고 다른 계정에는 설치하지 않을 수 있습니다. 계정은 global scope에만 존재합니다. 프로젝트의 plugin은 특정 계정이 아니라 프로젝트에 속합니다. `--target`과 `--from`은 계정 이름을 받으며, 터미널 선택기와 대시보드의 Plugins 페이지는 이를 Agent 옆에 나열합니다.
 

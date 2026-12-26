@@ -184,7 +184,7 @@ Claude Code の [mod](https://code.claude.com/docs/en/plugins/mods/overview) は
 
 ### Agent の別のアカウント {#accounts}
 
-[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi`、および `data_dir` を持つ `muse`（後述）については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR` を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。
+[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)として宣言された Target は、`claude`、`codex`、`opencode`、`pi`、`data_dir` を持つ `muse`（後述）、および `config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` である OMP アカウント（後述）については plugin の Target でもあります。Skillshare は `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR`、`PI_CODING_AGENT_DIR`（OMP プロファイルアカウントは `OMP_PROFILE=<name>`）を通じて、そのアカウントの config ディレクトリに対して Agent 自身の CLI を実行します。
 
 ```yaml
 targets:
@@ -213,6 +213,8 @@ targets:
 その Muse を `XDG_CONFIG_HOME=~/muse-config` と `XDG_DATA_HOME=~/muse-data` で起動している場合は、`config_dir: ~/muse-config/muse` と `data_dir: ~/muse-data/muse` を設定します。
 
 Skillshare を実行するシェルの `XDG_DATA_HOME` がアカウントのストアを指しているときは、`muse` Target はブロックされます。アカウントの plugin をご自身のものとして管理してしまうためです。ご自身の Muse plugin を管理するには、この変数のないシェルから Skillshare を実行してください。
+
+OMP アカウントの `config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` であるとき、そのアカウントは plugin Target にもなります。Skillshare は `OMP_PROFILE=<name>`（またはアカウントの `cli`）で `omp` を実行し、そのプロファイルの plugin ストア、marketplace レジストリ、cache だけを管理します。ほかの OMP `config_dir` は OMP の plugin ストアをリダイレクトせず、plugin Target にはなりません。シェルの `OMP_PROFILE` または `PI_PROFILE` が同じプロファイルを選択している場合、通常の `omp` Target はそのプロファイルではブロックされます。
 
 アカウントは、所属する Agent の操作をそのまま引き継ぎ、自分の名前で独自のバインディングを保持します。そのため、一方のアカウントにだけ plugin をインストールすることもできます。アカウントは global スコープにのみ存在します。project の plugin は、1 つのアカウントではなく project に属します。`--target` と `--from` はアカウント名を受け付け、ターミナルのピッカーとダッシュボードの Plugins ページでは Agent と並んで一覧表示されます。
 

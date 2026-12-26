@@ -256,7 +256,7 @@ If you start that Muse with `XDG_CONFIG_HOME=~/muse-config` and `XDG_DATA_HOME=~
 
 When `XDG_DATA_HOME` in the shell running Skillshare points at an account's store, the `muse` target is blocked, since it would manage the account's plugins as yours. Run Skillshare from a shell without it to manage your own Muse plugins.
 
-An OMP account is a plugin target when its `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Skillshare runs `omp` with `OMP_PROFILE=<name>` (or the account's `cli`) and manages only that profile's plugin store, marketplace registry and cache. Another OMP `config_dir` does not redirect OMP's plugin store and is not a plugin target.
+An OMP account is a plugin target when its `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Skillshare runs `omp` with `OMP_PROFILE=<name>` (or the account's `cli`) and manages only that profile's plugin store, marketplace registry and cache. Another OMP `config_dir` does not redirect OMP's plugin store and is not a plugin target. When `OMP_PROFILE` or `PI_PROFILE` in the shell selects the same profile, the plain `omp` target is blocked for it.
 
 The account takes the operations of the Agent it belongs to and keeps its own bindings under its own name, so a plugin can be installed in one account and not in the other. Accounts exist in global scope only: a project's plugins belong to the project, not to one account. `--target` and `--from` accept the account name, and the terminal picker and the dashboard's Plugins page list it next to the Agents.
 

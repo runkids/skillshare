@@ -73,7 +73,7 @@ Muse 계정은 `--data-dir`(그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽�
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent`는 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`, `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리)를 받습니다. Codex, OpenCode, Pi, OMP, Muse 계정은 skill을 `<config_dir>/skills`로 동기화하며, Claude, OpenCode, Muse는 agents 디렉터리도 함께 가집니다. Muse 계정은 skills, agents, MCP, hooks를 지원하며, `--data-dir`이 있으면 plugin도 지원합니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin 명령은 지원하지 않습니다. 디렉터리는 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리여서는 안 되며, 두 target이 함께 사용할 수 없습니다.
+`--agent`는 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`, `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리)를 받습니다. Codex, OpenCode, Pi, OMP, Muse 계정은 skill을 `<config_dir>/skills`로 동기화하며, Claude, OpenCode, Muse는 agents 디렉터리도 함께 가집니다. Muse 계정은 skills, agents, MCP, hooks를 지원하며, `--data-dir`이 있으면 plugin도 지원합니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하며, `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 plugin도 지원합니다. 디렉터리는 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리여서는 안 되며, 두 target이 함께 사용할 수 없습니다.
 
 이런 target을 제거할 때 MCP 때문에 실패하는 일은 없습니다. `mcp.targets`나 어떤 서버의 `targets`가 여전히 그 이름을 가리키고 있어도, `skillshare target remove`는 target을 제거하고 그쪽에서도 이름을 빼라고 경고합니다.
 

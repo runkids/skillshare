@@ -235,8 +235,9 @@ Dashboard 的 **Extensions** 分頁會列出原生、已設定、hook 與 plugin
 檔案雜湊相符時，由 Hooks 擁有的檔案才會連回 Hooks。
 
 [OMP plugin 管理](../commands/plugin.md#omp)支援在原生 user/project scope 中，以
-marketplace 為基礎的本機/Git source。OMP 帳號不會改變 plugin 的儲存位置。extension
-編輯對已驗證版本、所有權與原生鎖的要求，請參閱同一份參考文件。
+marketplace 為基礎的本機/Git source。以 `OMP_PROFILE` 或 `PI_PROFILE` 選擇的命名 profile，
+以及 `config_dir` 是 profile 的 agent 目錄的 OMP 帳號，會使用各自的 plugin store、marketplace
+註冊表與 cache。extension 編輯對已驗證版本、所有權與原生鎖的要求，請參閱同一份參考文件。
 
 OMP 沒有 project 信任提示。同步 hooks 前請先審閱程式碼：寫入的 extension 可能會在下次
 OMP 啟動時執行。

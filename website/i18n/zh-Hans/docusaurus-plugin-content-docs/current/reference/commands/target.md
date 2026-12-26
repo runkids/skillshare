@@ -73,7 +73,7 @@ Muse 账号只有使用 `--data-dir`（该账号的 Muse 读取为 `$XDG_DATA_HO
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。Codex、OpenCode、Pi、OMP 或 Muse 账号会把它的 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 还有 agents 目录。Muse 账号支持 skills、agents、MCP 和 hooks，有 `--data-dir` 时还支持 plugins。OMP 账号支持 skills、指示文件、files、MCP 和原生代码 hooks，但不支持 plugin 命令。该目录必须是绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，也不能被两个 target 共用。
+`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。Codex、OpenCode、Pi、OMP 或 Muse 账号会把它的 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 还有 agents 目录。Muse 账号支持 skills、agents、MCP 和 hooks，有 `--data-dir` 时还支持 plugins。OMP 账号支持 skills、指示文件、files、MCP、原生代码 hooks，并且当 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时也支持 plugins。该目录必须是绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，也不能被两个 target 共用。
 
 移除这类 target 不会因为 MCP 而失败：即使 `mcp.targets` 或某个 server 的 `targets` 仍然写着它，`skillshare target remove` 也会移除该 target，并提醒你把那里的名称也一并删掉。
 

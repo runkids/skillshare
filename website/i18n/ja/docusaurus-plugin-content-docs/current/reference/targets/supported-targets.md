@@ -243,8 +243,9 @@ extension ファイルと、そのスコープ、検査した設定からの選�
 Hooks が所有するファイルは、Skillshare の所有権の記録とファイルのハッシュが一致する場合にのみ Hooks にリンクされます。
 
 [OMP の plugin 管理](../commands/plugin.md#omp)は、ネイティブのユーザー/project スコープで、マーケットプレイス経由の
-ローカル/Git source に対応します。OMP のアカウントは plugin のストレージをリダイレクトしません。
-extension 編集の検証済みバージョン、所有権、ネイティブロックの要件も同じリファレンスを参照してください。
+ローカル/Git source に対応します。`OMP_PROFILE` または `PI_PROFILE` で選択した名前付きプロファイル、
+および `config_dir` がプロファイルの agent ディレクトリである OMP アカウントは、それぞれの plugin ストア、
+marketplace レジストリ、cache を使います。extension 編集の検証済みバージョン、所有権、ネイティブロックの要件も同じリファレンスを参照してください。
 
 OMP には project の信頼確認がありません。hooks を同期する前にコードを確認してください。書き込まれた
 extension は次回の OMP 起動時に実行される可能性があります。
