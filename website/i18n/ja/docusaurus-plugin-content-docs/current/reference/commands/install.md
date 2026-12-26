@@ -882,6 +882,8 @@ skillshare install github.com/user/repo --kind agent -p
 
 1 つの agent ファイルを指すパスは、その agent だけをインストールし、`-a` と同じ source を記録します。そのため、以降の更新はファイルのあるディレクトリを読み取ります。`--track` とは併用できません。
 
+`--track` を付けないローカルフォルダは、1 つの Skill としてインストールされます。そのため、`--kind agent` と `-a` は拒否され、何もインストールされません。ローカルの git リポジトリにある agent をインストールするには、agent を commit してから、リポジトリのルートフォルダを `--track --kind agent` 付きで指定してください。
+
 ### 混在リポジトリでの Skill と agent のスコープ指定
 
 Skill と agent の両方を含むリポジトリでは、フィルタによってインストール対象が正確に制御されます。

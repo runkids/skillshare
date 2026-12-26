@@ -882,6 +882,8 @@ skillshare install github.com/user/repo --kind agent -p
 
 agent 파일 하나를 가리키는 경로는 그 agent만 설치하고 `-a`와 같은 source를 기록하므로, 이후 업데이트는 파일이 있는 디렉터리를 읽습니다. `--track`과 함께 쓸 수 없습니다.
 
+`--track` 없이 지정한 로컬 폴더는 skill 하나로 설치됩니다. 따라서 `--kind agent`와 `-a`는 거부되며 아무것도 설치되지 않습니다. 로컬 git 저장소의 agent를 설치하려면 agent를 commit한 뒤 저장소의 루트 폴더를 `--track --kind agent`와 함께 지정하세요.
+
 ### 혼합 Repo에서 Skill과 Agent 범위 지정
 
 repo에 skill과 agent가 모두 있을 때, 필터는 정확히 무엇이 설치될지를 제어합니다.

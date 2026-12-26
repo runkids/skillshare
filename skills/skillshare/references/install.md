@@ -137,6 +137,10 @@ plugin uses [the plugin lifecycle](plugins.md), not `install --track`.
 If the tracked source contains both skills and agents, specify `--kind skill`
 or `--kind agent` to choose which resource to manage.
 
+A local folder without `--track` is installed as one skill, so `--kind agent` and
+`--agent` are refused there. For the agents of a local git
+repository, commit them and use `--track --kind agent` with its root folder.
+
 ### Flags
 
 | Flag | Description |

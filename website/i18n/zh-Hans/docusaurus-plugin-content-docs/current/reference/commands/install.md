@@ -882,6 +882,8 @@ skillshare install github.com/user/repo --kind agent -p
 
 指向单个 agent 文件的路径只会安装该 agent，记录的 source 与 `-a` 相同，之后的更新会读取文件所在的目录。这种写法不能与 `--track` 一起使用。
 
+不加 `--track` 的本地文件夹会作为一个 Skill 安装，因此 `--kind agent` 和 `-a` 会被拒绝，不会安装任何内容。要安装本地 git 仓库中的 agent，请先 commit，再对仓库的根目录使用 `--track --kind agent`。
+
 ### 在混合仓库中区分 Skill 与 Agent 的范围
 
 当一个仓库同时包含 Skill 和 Agent 时，过滤条件会精确控制安装哪些内容：
