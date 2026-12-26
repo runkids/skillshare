@@ -766,6 +766,31 @@ extras:
 	}
 }
 
+// `sync --all --json` moves a legacy folder too, and notices stay off stdout.
+func TestExtras_MigrationJSON(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	configDir := filepath.Join(sb.Home, ".config", "skillshare")
+	target := filepath.Join(sb.Home, "rules")
+	sb.WriteFile(filepath.Join(configDir, "rules", "legacy.md"), "# Legacy")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nextras:\n  - name: rules\n    targets:\n      - path: " + target + "\n")
+
+	run := func(notice string) {
+		t.Helper()
+		result := sb.RunCLI("sync", "--all", "-g", "--json")
+		result.AssertSuccess(t)
+		if !json.Valid([]byte(result.Stdout)) || !strings.Contains(result.Stderr, notice) {
+			t.Errorf("stdout: %s\nstderr: %s", result.Stdout, result.Stderr)
+		}
+	}
+	run("Migrated rules/ → extras/rules/")
+	if !sb.FileExists(filepath.Join(target, "legacy.md")) {
+		t.Error("the moved extra was not synced")
+	}
+	sb.WriteFile(filepath.Join(configDir, "rules", "late.md"), "# Late")
+	run("both legacy rules/ and extras/rules/ exist")
+}
+
 // TestExtras_Mode_SingleTarget verifies that "extras mode" changes the sync mode
 // of an extra's target when the extra has only one target (auto-resolved).
 func TestExtras_Mode_SingleTarget(t *testing.T) {

@@ -108,28 +108,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return nil
 	}
 
-	// Auto-migrate legacy extras directories (flat → extras/<name>/)
-	moves, warnings := config.MigrateExtrasDir(cfg, dryRun)
-	legacySources := map[string]string{} // what a dry run reads instead
-	for _, m := range moves {
-		verb := "Migrated"
-		if dryRun {
-			verb = "Would migrate"
-			legacySources[m.Name] = m.From
-		}
-		out := os.Stdout
-		if jsonOutput {
-			out = os.Stderr
-		}
-		fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, m.Name, m.Name)
-	}
-	for _, w := range warnings {
-		if jsonOutput {
-			fmt.Fprintln(os.Stderr, "! "+w)
-		} else {
-			ui.Warning("%s", w)
-		}
-	}
+	source := globalExtraSource(cfg, dryRun, jsonOutput)
 
 	// Detect overlap between extras "agents" and the agents sync system
 	var agentTargetPaths map[string]bool
@@ -158,10 +137,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	}
 
 	for _, extra := range extras {
-		extraSource := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-		if legacy := legacySources[extra.Name]; legacy != "" {
-			extraSource = legacy
-		}
+		extraSource := source(extra)
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
@@ -220,6 +196,39 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return fmt.Errorf("%d extras sync error(s)", totals.errors)
 	}
 	return nil
+}
+
+// globalExtraSource moves legacy extras folders (flat → extras/<name>/) and
+// returns where to read each extra: after a dry run, still the legacy folder.
+func globalExtraSource(cfg *config.Config, dryRun, jsonOutput bool) func(config.ExtraConfig) string {
+	out, verb := os.Stdout, "Migrated"
+	if jsonOutput {
+		out = os.Stderr
+	}
+	if dryRun {
+		verb = "Would migrate"
+	}
+	legacy := map[string]string{}
+	moves, warnings := config.MigrateExtrasDir(cfg, dryRun)
+	for _, m := range moves {
+		fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, m.Name, m.Name)
+		if dryRun {
+			legacy[m.Name] = m.From
+		}
+	}
+	for _, w := range warnings {
+		if jsonOutput {
+			fmt.Fprintln(out, "! "+w)
+		} else {
+			ui.Warning("%s", w)
+		}
+	}
+	return func(extra config.ExtraConfig) string {
+		if dir := legacy[extra.Name]; dir != "" {
+			return dir
+		}
+		return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+	}
 }
 
 func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
