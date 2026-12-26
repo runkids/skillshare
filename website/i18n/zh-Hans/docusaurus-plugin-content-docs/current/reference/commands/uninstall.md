@@ -137,19 +137,10 @@ skillshare 会检测到这一点，并建议改用 `--all`。请始终为通配�
 ## Group 移除
 
 当你 uninstall 一个包含子 skills 的目录时，skillshare 会自动将其检测为一个 **group**，
-并在请求确认之前列出其中包含的 skills：
+并在请求确认之前显示其路径和包含的 skill 数量：
 
 ```
-Uninstalling group (5 skills)
-─────────────────────────────────────────
-  - feature-radar
-  - feature-radar-archive
-  - feature-radar-learn
-  - feature-radar-ref
-  - feature-radar-scan
-→ Name: feature-radar
-→ Path: ~/.config/skillshare/skills/feature-radar
-
+  feature-radar  ~/.config/skillshare/skills/feature-radar · group, 5 skills
 ? Uninstall group feature-radar? moved to trash for 7 days   Yes   No
 ```
 
@@ -166,8 +157,11 @@ skillshare uninstall --group frontend --force
 skillshare uninstall --group frontend --dry-run
 ```
 
-当执行 group 移除（包括自动检测到的目录 group）时，每个被移除的成员也会从配置中受管理的
-`skills:` 列表中移除（`~/.config/skillshare/config.yaml`，或 project mode 下的 `.skillshare/config.yaml`）。
+作为一个整体安装的文件夹，例如包含多个 skills 的本地文件夹（`skillshare install ./pack --into team`），除非其中包含 tracked repo，否则会算作一个项目。
+`--group team` 会将 `team/pack` 列为一项，并连同其中所有内容一起移除；`skillshare trash restore team/pack` 可将其全部恢复。
+
+当执行 group 移除（包括自动检测到的目录 group）时，每个被移除的成员在 `.metadata.json` 中的安装记录也会被移除；
+在 project mode 下，还会从 `.skillshare/config.yaml` 的 `skills:` 列表中移除。
 
 你可以将位置参数名称与 `--group` 组合使用，甚至可以多次使用 `-G`：
 
@@ -346,12 +340,12 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 
 ## Agent 支持
 
-使用 `--kind agent` 来 uninstall agents 而非 skills：
+使用 `uninstall agents` 来 uninstall agents 而非 skills：
 
 ```bash
-skillshare uninstall --kind agent tutor              # Remove an agent
-skillshare uninstall --kind agent tutor reviewer -f   # Remove multiple agents
-skillshare uninstall --kind agent --all               # Remove all agents
+skillshare uninstall agents tutor              # Remove an agent
+skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，总会选中该 agent，即使它已被禁用；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。

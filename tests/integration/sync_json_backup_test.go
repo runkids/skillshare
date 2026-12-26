@@ -4,6 +4,7 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,39 +94,62 @@ func TestSync_JSONForceBacksUpLocalFiles(t *testing.T) {
 	}
 }
 
-// A backup that fails does not stop the sync, so the JSON has to say there is none.
-func TestSync_JSONReportsFailedBackup(t *testing.T) {
+// Force replaces local files, so a target without a backup is left alone and
+// reported as failed. A plain sync keeps local files and only warns (#1987).
+func TestSync_FailedBackup(t *testing.T) {
 	tests := []struct {
-		name    string
-		project bool
-		args    []string
+		name          string
+		project       bool
+		args          []string
+		skill, agents bool // which local files a forced sync must keep
 	}{
-		{"global skills", false, []string{"sync", "-g"}},
-		{"global agents", false, []string{"sync", "agents", "-g"}},
-		{"project agents", true, []string{"sync", "agents", "-p"}},
-		{"project all", true, []string{"sync", "--all", "-p"}},
+		{"global skills", false, []string{"sync", "-g"}, true, true},
+		{"global agents", false, []string{"sync", "agents", "-g"}, false, true},
+		{"global all", false, []string{"sync", "--all", "-g"}, true, true},
+		{"project agents", true, []string{"sync", "agents", "-p"}, false, true},
+		{"project all", true, []string{"sync", "--all", "-p"}, false, true},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			sb := testutil.NewSandbox(t)
-			defer sb.Cleanup()
-			dir, backups, _, _ := setupJSONBackup(t, sb, tt.project)
-			if err := os.RemoveAll(backups); err != nil {
-				t.Fatal(err)
-			}
-			sb.WriteFile(backups, "a file where the backup folder belongs")
+		for _, jsonOutput := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s json=%v", tt.name, jsonOutput), func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				dir, backups, skill, agent := setupJSONBackup(t, sb, tt.project)
+				if err := os.RemoveAll(backups); err != nil {
+					t.Fatal(err)
+				}
+				sb.WriteFile(backups, "a file where the backup folder belongs")
+				args := tt.args
+				if jsonOutput {
+					args = append(args, "--json")
+				}
 
-			result := sb.RunCLIInDir(dir, append(tt.args, "--force", "--json")...)
-			result.AssertSuccess(t)
-			var out struct {
-				Warnings []string `json:"warnings"`
-			}
-			if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
-				t.Fatalf("parse JSON: %v\n%s", err, result.Stdout)
-			}
-			if !strings.Contains(strings.Join(out.Warnings, "\n"), "backup failed for claude-agents") {
-				t.Errorf("warnings = %q, want the failed backup of claude-agents", out.Warnings)
-			}
-		})
+				plain := sb.RunCLIInDir(dir, args...)
+				plain.AssertSuccess(t)
+				if jsonOutput {
+					var out struct {
+						Warnings []string `json:"warnings"`
+					}
+					if err := json.Unmarshal([]byte(plain.Stdout), &out); err != nil {
+						t.Fatalf("parse JSON: %v\n%s", err, plain.Stdout)
+					}
+					if !strings.Contains(strings.Join(out.Warnings, "\n"), "backup failed for claude-agents") {
+						t.Errorf("warnings = %q, want the failed backup of claude-agents", out.Warnings)
+					}
+				}
+
+				forced := sb.RunCLIInDir(dir, append(args, "--force")...)
+				forced.AssertFailure(t)
+				forced.AssertAnyOutputContains(t, "backup failed and force replaces local files")
+				if jsonOutput && !json.Valid([]byte(forced.Stdout)) {
+					t.Errorf("stdout is not JSON:\n%s", forced.Stdout)
+				}
+				for path, keep := range map[string]bool{skill: tt.skill, agent: tt.agents} {
+					if keep && sb.ReadFile(path) != backupLocalText {
+						t.Errorf("%s was replaced without a backup", path)
+					}
+				}
+			})
+		}
 	}
 }

@@ -46,7 +46,7 @@ func (s *Server) handleGitDiscard(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, pushResponse{Success: true, Message: "dry run: would restore tracked files to HEAD and remove untracked files", DryRun: true})
 		return
 	}
-	if err := git.DiscardChanges(src, s.cfg.GitRoot == "root"); err != nil {
+	if err := git.DiscardChanges(src, s.cfg.EffectiveSkillsSource(), s.cfg.GitRoot == "root"); err != nil {
 		s.writeOpsLog("discard", "error", start, args, err.Error())
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

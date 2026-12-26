@@ -48,6 +48,7 @@ type uninstallTarget struct {
 	path          string
 	isTrackedRepo bool
 	declaration   bool
+	wholeFolder   bool // installed as one unit and selected by --group
 }
 
 type uninstallTypeSummary struct {
@@ -233,32 +234,8 @@ func resolveUninstallByGlob(pattern, sourceDir string, walk sourcewalk.Options) 
 	return targets, nil
 }
 
-// A declaration moves no folder, and moving a link leaves its contents behind.
-func collapseTargets(targets []*uninstallTarget) []*uninstallTarget {
-	var folders []os.FileInfo
-	for _, target := range targets {
-		if info, err := os.Lstat(target.path); err == nil && !target.declaration && !utils.IsSymlinkOrJunction(target.path) {
-			folders = append(folders, info)
-		}
-	}
-	return slices.SortedStableFunc(slices.Values(slices.DeleteFunc(targets, func(child *uninstallTarget) bool {
-		for dir := filepath.Dir(child.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
-				return true
-			}
-		}
-		return false
-	})), deepestFirst)
-}
-
-// deepestFirst moves a skill inside a followed link before the link it goes through.
-func deepestFirst(a, b *uninstallTarget) int {
-	return strings.Count(b.path, string(filepath.Separator)) - strings.Count(a.path, string(filepath.Separator))
-}
-
-// resolveGroupSkills finds all skills under a group directory (prefix match).
-// Returns uninstallTargets for each skill found.
-func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([]*uninstallTarget, error) {
+// resolveGroupSkills keeps installed folders intact unless the caller omits the store.
+func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, walks ...sourcewalk.Options) ([]*uninstallTarget, error) {
 	group = strings.TrimRight(strings.TrimSpace(group), `/\`)
 	group = normalizeUninstallName(group)
 	if group == "" || group == "." {
@@ -290,7 +267,7 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		if err != nil {
 			return err
 		}
-		if path == walkRoot || !fi.IsDir() {
+		if !fi.IsDir() {
 			return nil
 		}
 		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
@@ -310,18 +287,34 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		}
 		isRepo := install.IsTrackedCheckout(path)
 
-		if hasSkillMD || isRepo {
-			rel, relErr := filepath.Rel(resolvedSourceDir, logicalPath)
-			if relErr == nil && !strings.HasPrefix(rel, "..") {
-				targets = append(targets, &uninstallTarget{
-					name:          normalizeUninstallName(rel),
-					path:          logicalPath,
-					isTrackedRepo: isRepo,
-				})
-			}
-			return filepath.SkipDir // don't descend into skill dirs
+		rel, relErr := filepath.Rel(resolvedSourceDir, logicalPath)
+		if relErr != nil || strings.HasPrefix(rel, "..") {
+			return filepath.SkipDir
 		}
-		return nil
+		name := normalizeUninstallName(rel)
+		if hasSkillMD || isRepo {
+			if path == walkRoot {
+				return nil
+			}
+		} else {
+			// A folder installed as one unit owns the record for all its skills.
+			entry := store.GetExact(name)
+			dir, _ := filepath.Split(name)
+			parent := strings.TrimSuffix(dir, "/")
+			if entry == nil || entry.Source == "" || entry.Tracked || entry.Group != parent {
+				return nil
+			}
+			// Nested checkouts need their own dirty check before removal.
+			repos, err := install.GetTrackedRepos(path)
+			if err != nil {
+				return err
+			}
+			if len(repos) > 0 {
+				return nil
+			}
+		}
+		targets = append(targets, &uninstallTarget{name: name, path: logicalPath, isTrackedRepo: isRepo, wholeFolder: !hasSkillMD && !isRepo})
+		return filepath.SkipDir
 	}); walkErr != nil {
 		return nil, fmt.Errorf("failed to walk group '%s': %w", group, walkErr)
 	}
@@ -331,6 +324,36 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 	}
 
 	return targets, nil
+}
+
+// withoutCovered drops the targets that move with another selected folder. It
+// compares folders on disk, so other spellings match, and follows links, so a
+// skill reached through a link inside the folder is not taken for one in it.
+// A link or a declaration moves nothing below it, and a declaration stays: only
+// its record is removed.
+func withoutCovered(targets []*uninstallTarget) []*uninstallTarget {
+	var folders []os.FileInfo
+	for _, t := range targets {
+		if info, err := os.Lstat(t.path); err == nil && !t.declaration && !utils.IsSymlinkOrJunction(t.path) {
+			folders = append(folders, info)
+		}
+	}
+	return slices.SortedStableFunc(slices.Values(slices.DeleteFunc(targets, func(t *uninstallTarget) bool {
+		if t.declaration {
+			return false
+		}
+		for dir := utils.ResolveSymlink(filepath.Dir(t.path)); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
+				return true
+			}
+		}
+		return false
+	})), deepestFirst)
+}
+
+// deepestFirst moves a skill inside a followed link before the link it goes through.
+func deepestFirst(a, b *uninstallTarget) int {
+	return strings.Count(b.path, string(filepath.Separator)) - strings.Count(a.path, string(filepath.Separator))
 }
 
 // resolveNestedSkillDir searches for a skill directory by basename within
@@ -545,9 +568,12 @@ func cmdUninstall(args []string) error {
 
 	// Load centralized metadata store for display/reinstall hints.
 	sourceDir := cfg.EffectiveSkillsSource()
-	skillsStore, _ := install.LoadMetadataWithMigration(sourceDir, "")
-	if skillsStore == nil {
-		skillsStore = install.NewMetadataStore()
+	skillsStore, err := install.LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		if opts.jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
 	}
 
 	targetNames := targetNamesFromConfig(cfg.Targets)

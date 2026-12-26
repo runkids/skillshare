@@ -578,7 +578,6 @@ REAL_TARGET="$HOME/dotfiles/claude-skills"
 CLAUDE_TARGET="$HOME/.claude/skills"
 mkdir -p "$REAL_TARGET/backup-local"
 echo "# Original" > "$REAL_TARGET/backup-local/SKILL.md"
-sleep 1  # a second backup within the same second keeps the first snapshot
 ss backup claude
 echo "# Modified" > "$REAL_TARGET/backup-local/SKILL.md"
 ss restore claude --force

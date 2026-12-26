@@ -193,6 +193,8 @@ copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链
 
 切换到 symlink 模式时，整个 target 文件夹会被替换为链接。skillshare 创建的链接和未被编辑的副本会被移除，你自己的文件会移入 source。如果 target 中的文件与 source 的版本不同，或者有已被移动或卸载的 skill 的已编辑副本，或者有链接指向 source 之外的文件夹，sync 会在做任何更改之前停止，并列出它们的名称。请把你的修改复制到 source 后再次 sync，或运行 `sync --force` 保留 source 的版本。source 中没有对应条目的链接需要手动删除。copy 模式为 `prefixed` naming 改写的 `name:` 不算编辑，除非 source 的 skill 在创建该副本后有变更。副本中的 `.git` 文件夹是你自己的文件：它会移入 source；如果 source 的相同位置已有 `.git`，sync 会停止。
 
+从 symlink 模式切换到其他模式时，下一次 sync 会把指向整个 source 文件夹的链接替换为真正的文件夹。skills、agents 和 extras 都一样，不需要 `--force`。之后文件夹里只有符合过滤条件的项目，source 保持不变。指向 source 以外位置的链接会保留。
+
 ### 按 target 覆盖（推荐）
 
 你不需要为每个 target 都设置同一个全局模式。一种常见的模式是：

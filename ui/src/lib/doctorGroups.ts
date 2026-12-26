@@ -67,6 +67,7 @@ const CATEGORY: Record<string, DoctorCategory> = {
   git_status: 'setup',
   skillignore: 'setup',
   undeclared_source_links: 'setup',
+  leftover_folders: 'maintenance',
   theme: 'setup',
   skills_validity: 'skills',
   skill_integrity: 'skills',

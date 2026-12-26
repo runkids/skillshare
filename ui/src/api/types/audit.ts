@@ -55,7 +55,8 @@ export interface AuditSummary {
   accepted?: number;
   threshold: string;
   riskScore: number;
-  riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical';
+  /** unknown: something could not be scanned and nothing else set the risk. */
+  riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical' | 'unknown';
   byCategory?: Record<string, number>;
   scanErrors?: number;
 }

@@ -314,19 +314,18 @@ Or remove the repo setting so your global identity applies: `git -C ~/.config/sk
 
 ### `Git root mismatch`
 
-**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you change `git_root` without relocating the repository — switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
+**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you edit `git_root` in `config.yaml`, or when you run `skillshare init --git-root <scope>` for a directory that is already inside another repo, such as `skills` when the existing repo is at `root`: the command creates no new repo there. Switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
 
-**Solution:** Pick one of the three options the error prints:
+**Solution:** Set `git_root` back to keep your history, or start a fresh repo:
 ```bash
-# Start a fresh repo at the configured scope (no history)
-skillshare init --git-root <scope>
-
-# Move the existing repo over, keeping history
-mv <old-scope>/.git <new-scope>/.git
-
-# Or keep using the existing repo: set git_root back in config.yaml
+# Keep using the existing repo, with its history: set git_root back in config.yaml
 #   git_root: <scope-that-has-the-repo>
+
+# Or start a fresh repo at the configured scope (no history)
+skillshare init --git-root <scope>
 ```
+
+The error leaves out the `skillshare init` option when the scope directory is inside another repo. To start fresh there, run `git init "<scope-dir>"` before the init command; see [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init), which also covers the Git identity it needs.
 
 ### `tracked repository clone is missing`
 
@@ -356,12 +355,12 @@ Use the full canonical recorded name with `_` (for example `devops/_team-skills`
 
 ### `nested git repositories must be disabled first`
 
-**Cause:** With `git_root: root`, a subdirectory that Git does not ignore (e.g. a skill you cloned by hand) has its own `.git`. Git would upload it as an **empty submodule**, silently dropping its files, so `commit`/`push` abort until each nested repo is disabled. Tracked repositories installed with `--track` are listed in the managed `.gitignore` block, so they are skipped unless they were already committed.
+**Cause:** In the folder that [`git_root`](../reference/targets/configuration.md#git-root) selects, a subdirectory that Git does not ignore (e.g. a skill you cloned by hand) has its own `.git`. Git would upload it as an **empty submodule**, silently dropping its files, so `commit`/`push` abort until each nested repo is disabled. Tracked repositories installed with `--track` are listed in the managed `.gitignore` block, so they are skipped unless they were already committed. Submodules declared in `.gitmodules` are skipped too.
 
 **Solution:**
 ```bash
 # Disable each reported nested repo (reversible — just rename back to re-enable)
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
 
@@ -516,20 +515,25 @@ If the message says the files *could not be downloaded* instead, Git LFS is inst
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+### `your commits conflict with upstream in ...` (tracked repository)
 
-**Cause:** A tracked repository has local commits that conflict with the remote. `update` merges diverged history, but a conflicting file stops it and the merge is undone.
+**Cause:** You committed changes in a tracked repository, and upstream changed the same lines. `update` changes nothing and exits with an error. `--force` keeps your commits, so it stops at the same conflict.
 
-**Solution:**
+**Solution:** Merge with git in the folder the message names:
 ```bash
-# Force update (replaces local with remote)
-skillshare update --force
-
-# Or manually resolve
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # Edit the conflicted files, then
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+
+**Cause:** Upstream rewrote its history, and the old and new versions conflict. You have no commits of your own in the repository. The merge was undone.
+
+**Solution:** Move the repository to the new upstream version. This also discards uncommitted changes in it and installs it despite audit findings:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>` (tracked repository)
@@ -642,6 +646,25 @@ Real directories are written instead of symlinks. Trade-off: re-run `skillshare 
 In Antigravity: **Settings → Customizations → Skill Custom Paths → "+ Add"**, then enter the **absolute** path to your skillshare source (e.g. `/Users/you/.config/skillshare/skills`). The `~` shorthand is not expanded, so a full path is required.
 
 Either way, restart Antigravity to reload skills.
+
+### Forge lost its settings, provider and skills after a sync {#forge-lost-settings}
+
+**Cause:** An earlier skillshare version created `~/forge`. Forge uses that folder instead of `~/.forge` whenever it exists. Nothing was deleted: your files are still in `~/.forge`.
+
+This applies only if skillshare created `~/forge`. If Forge has always used `~/forge`, leave it as it is. If you later move it to `~/.forge` with `forge config migrate`, do steps 2–4 before your next sync, or that sync may create `~/forge` again.
+
+**Solution:**
+
+1. Rename `~/forge`. Don't delete it: Forge may have saved newer conversations or logins there.
+2. In `~/.config/skillshare/config.yaml`, change the forgecode skills path from `~/forge/skills` to `~/.forge/skills`. It may be written with your full home path. If you skip this, the next sync creates `~/forge` again.
+3. If you share an `AGENTS.md` with Forge, also change its `path` under `extras` from `~/forge` to `~/.forge`.
+4. Sync again:
+
+```bash
+skillshare sync -g
+```
+
+If you changed a path under `extras`, also run `skillshare sync extras -g`.
 
 ### `skill name 'X' is defined in multiple places`
 
@@ -761,6 +784,17 @@ skillshare install <repo> --kind agent --all --force
 1. Install the Codex app or the Codex CLI on that machine.
 2. If Codex is somewhere else, set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) to its path in the environment that starts Skillshare, such as the scheduled job. It stays on that machine, so a config shared with another OS is not affected.
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**Cause:** Skillshare stops an Agent CLI call after 3 minutes. For Codex, the reason can be its plugin catalog: `codex plugin list` downloads all of it again when the cached copy is more than three hours old, and a stopped download saves nothing.
+
+Adding, syncing, checking, updating and removing plugins do not read that catalog, unless one of the plugins involved comes from Codex's own `openai-curated-remote` marketplace or Codex cannot list its marketplaces one at a time. `plugin list`, `plugin inspect`, the plugin TUI's list and import screens, and the dashboard's Plugins page still read it, because they show what is installed outside Skillshare too.
+
+**Solutions:**
+
+1. For Codex, run `codex plugin list --json` in a terminal and let it finish; it has no time limit there. For a Codex account, set `CODEX_HOME` to its folder first, because each account keeps its own copy of the catalog. Then try again within three hours. If the terminal has no `codex` command, use the full path of the CLI in the Codex desktop app; [the places Skillshare searches](/docs/reference/appendix/environment-variables#skillshare_codex_cli) list it.
+2. For another Agent, run its CLI in a terminal to see what it is waiting for.
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 **Cause:** This machine has a local import receipt, but its native marketplace is no longer registered. Skillshare skips the operation; a receipt is not a reviewed reinstall source.
@@ -771,6 +805,16 @@ skillshare install <repo> --kind agent --all --force
 2. Or remove that Agent from the plugin and add the plugin again from its source. See [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
 A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name. For a Claude or Codex plugin, you can instead [share its native ID](/docs/reference/commands/plugin#native-ids) so sync installs it on each machine.
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**Cause:** The command does not take that option or argument. Before 0.38.9, some commands skipped it and ran anyway, so a script that worked before can stop here. For example, `skillshare sync --dryrun` synced for real, and `skillshare sync claude` synced every target.
+
+**Solution:** Remove or correct it. Run the command with `--help` to see the options it takes.
 
 ---
 

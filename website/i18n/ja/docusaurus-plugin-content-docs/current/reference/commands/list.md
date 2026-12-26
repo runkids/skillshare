@@ -230,7 +230,7 @@ Skills · project
   Add -v for sources and install dates
 ```
 
-プロジェクトの list は、ヘッダーに `· project` ラベルが付く点を除き、グローバルの list と同じ表示形式を使います。Skill はディレクトリごとにグルーピングされ、`local`（メタデータなし）またはソース URL（リモート）で分類されます。
+プロジェクトの list は、ヘッダーに `· project` ラベルが付く点を除き、グローバルの list と同じ表示形式を使います。Skill はディレクトリごとにグルーピングされ、`local`（ローカルで作成、またはローカルパスからインストール）またはソース URL（リモート）で分類されます。
 
 ## オプション
 
@@ -279,6 +279,7 @@ skillshare install owner/repo -s vue-patterns --into frontend
 | ラベル | 意味 |
 |-------|---------|
 | `local` | ローカルで作成、メタデータなし |
+| `./my-skill` | ローカルパスからインストール。`local` として扱われる |
 | `github.com/...` | GitHub からインストール |
 | `tracked: <repo>` | トラック対象リポジトリの一部 |
 | `[disabled]` | `.skillignore` により除外された Skill（[enable/disable](./enable.md) を参照） |
