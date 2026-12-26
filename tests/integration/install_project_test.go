@@ -359,10 +359,37 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 			}
 		}
 	}
+	edited := filepath.Join(project, ".skillshare", "skills", "one", "SKILL.md")
+	original := sb.ReadFile(edited)
+	sb.WriteFile(edited, "---\nname: one\n---\nmy edit\n")
+	sb.WriteFile(filepath.Join(project, ".skillshare", "skills", ".skillignore.local"), "/one\n")
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertAnyOutputContains(t, "would move from one")
+	preview.AssertAnyOutputContains(t, "not in config.yaml: two")
+	preview.AssertOutputNotContains(t, "would clone")
+	var plan struct{ Moved, Warnings []string }
+	planned := sb.RunCLIInDir(project, "install", "-p", "--dry-run", "--json")
+	if err := json.Unmarshal([]byte(planned.Stdout), &plan); err != nil || len(plan.Moved) != 1 || len(plan.Warnings) != 1 {
+		t.Errorf("--json = %s, %v, want one move and its warning", planned.Stdout, err)
+	}
 	result := sb.RunCLIInDir(project, "install", "-p")
+	result.AssertAnyOutputContains(t, "frontend/one becomes enabled")
 	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "not in config.yaml")
+	result.AssertAnyOutputContains(t, "moved from one")
+	result.AssertAnyOutputContains(t, "not in config.yaml: two")
+	result.AssertAnyOutputContains(t, "skillshare uninstall two -p")
 	assertShared("install -p", "frontend/one")
+	if ignored := sb.ReadFile(filepath.Join(project, ".skillshare", ".gitignore")); !strings.Contains(ignored, "skills/frontend/one") {
+		t.Errorf("Git does not ignore the new path:\n%s", ignored)
+	}
+	if sb.FileExists(filepath.Dir(edited)) {
+		t.Error("the old copy of the moved skill stays")
+	}
+	edited = filepath.Join(project, ".skillshare", "skills", "frontend", "one", "SKILL.md")
+	if body := sb.ReadFile(edited); !strings.Contains(body, "my edit") {
+		t.Errorf("the edit did not move along:\n%s", body)
+	}
+	sb.WriteFile(edited, original)
 	sb.RunCLIInDir(project, "install", "file://"+other+"//three", "-p").AssertSuccess(t)
 	assertShared("install three", "frontend/one", "three")
 	sb.RunCLIInDir(project, "update", "--all", "-p").AssertSuccess(t)
@@ -370,7 +397,7 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 	// Naming the source again is a wish to have the skill in the project.
 	sb.RunCLIInDir(project, "install", source+"two", "-p", "--force").AssertSuccess(t)
 	assertShared("install two --force", "frontend/one", "three", "two")
-	sb.RunCLIInDir(project, "uninstall", "one", "two", "-p", "--force").AssertSuccess(t)
+	sb.RunCLIInDir(project, "uninstall", "two", "-p", "--force").AssertSuccess(t)
 	assertShared("uninstall", "frontend/one", "three")
 
 	// Neither moving another skill nor bringing one back declares a leftover.
@@ -392,6 +419,47 @@ func TestInstallProject_KeepsWhatATeammateMovedOrRemoved(t *testing.T) {
 	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
 	frozen.AssertSuccess(t)
 	frozen.AssertAnyOutputContains(t, "not in config.yaml: tools/inner/two, tools/two")
+}
+
+// --frozen checks the lock and changes no installed copy, a moved one included.
+func TestInstallProject_FrozenLeavesTheOldPath(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	repo := createMultiSkillGitRepo(t, sb, "remote", []string{"one"})
+	source := "file://" + repo + "//one"
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	lock := filepath.Join(project, ".skillshare", "skills.lock.json")
+	sb.WriteFile(lock, strings.Replace(sb.ReadFile(lock), `"one": {`, `"web/one": {`, 1))
+	sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\nskills:\n  - name: one\n    source: "+source+"\n    group: web\n")
+
+	result := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "not in config.yaml: one")
+	for _, name := range []string{"one", "web/one"} {
+		if !sb.FileExists(filepath.Join(project, ".skillshare", "skills", filepath.FromSlash(name), "SKILL.md")) {
+			t.Errorf("%s is missing", name)
+		}
+	}
+}
+
+// A team can move a skill and put another one at its old path.
+func TestInstallProject_PreviewsASkillAtAPathThatGetsFree(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	source := "file://" + createMultiSkillGitRepo(t, sb, "remote", []string{"one"}) + "//one"
+	other := "file://" + createMultiSkillGitRepo(t, sb, "other", []string{"one"}) + "//one"
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\nskills:\n  - name: one\n    source: "+source+"\n    group: web\n  - name: one\n    source: "+other+"\n")
+
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "would move from one")
+	preview.AssertOutputNotContains(t, "already exists")
+	result := sb.RunCLIInDir(project, "install", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Installed 1 skill, 1 moved")
 }
 
 // A skill the config no longer lists comes back when the user installs it again:

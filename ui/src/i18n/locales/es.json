@@ -1546,6 +1546,7 @@
   "install.fromConfig.installAll": "Instalar todo",
   "install.fromConfig.installing": "Instalando desde {file}…",
   "install.fromConfig.installed": "Instalado: {items}",
+  "install.fromConfig.moved": "{count} movido(s)",
   "install.fromConfig.failed": "{count} con error",
   "install.fromConfig.syncHint": "Ejecuta sync para enlazarlos con tus destinos.",
   "install.fromConfig.repos.one": "{count} repo rastreado",

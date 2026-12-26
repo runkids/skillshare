@@ -1546,6 +1546,7 @@
   "install.fromConfig.installAll": "全部安装",
   "install.fromConfig.installing": "正在从 {file} 安装…",
   "install.fromConfig.installed": "已安装 {items}",
+  "install.fromConfig.moved": "{count} 个已移动",
   "install.fromConfig.failed": "{count} 个失败",
   "install.fromConfig.syncHint": "运行 sync 将它们链接到目标。",
   "install.fromConfig.repos.one": "{count} 个 tracked repo",
