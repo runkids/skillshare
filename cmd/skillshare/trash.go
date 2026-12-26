@@ -57,9 +57,12 @@ func cmdTrash(args []string) error {
 		}
 	}
 
-	// "agents empty --all" can mean every agent, so do not empty the skills too.
-	if kindNamed && kind == kindAll && sub != "list" && sub != "ls" {
-		return fmt.Errorf("use either --all or a kind ('skills' or 'agents') with trash %s, not both", sub)
+	switch sub {
+	case "restore", "delete", "rm", "empty":
+		// "agents empty --all" can mean every agent, so do not empty the skills too.
+		if kindNamed && kind == kindAll {
+			return fmt.Errorf("use either --all or a kind ('skills' or 'agents') with trash %s, not both", sub)
+		}
 	}
 
 	switch sub {
