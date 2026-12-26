@@ -477,6 +477,8 @@ skillshare update my-skill --force
 
 대시보드의 **Updates** 탭에서는 해당 skill이 **Modified locally**로 표시되고, 변경 사항을 보여 주고 **Merge** 또는 **Force overwrite local edits**를 선택할 수 있는 **View changes** 버튼이 나타납니다. 업데이트하기 전에 **Force overwrite local edits**를 선택하거나, 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하세요. skill 자체 페이지에서 업데이트하면 변경 사항을 보여 주고, 버리기 옵션 옆에 **Merge**도 제공합니다. `update --dry-run`은 이름을 지정하든 `--all`을 쓰든 이 skill을 건너뛸 대상으로 보고합니다. upstream은 확인하지 않으므로, 다른 skill이 upstream에서 변경되거나 삭제되었는지는 미리보기로 알 수 없습니다. upstream에서도 삭제된 modified skill은 `--prune`을 사용해도 `--force`를 추가하기 전까지 유지됩니다.
 
+폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하면 그 skill까지 삭제되므로, `update`와 `install --force`가 교체를 거부합니다. 안쪽 skill이 플러그인을 unpack한 것이면 다른 `--into`로 플러그인을 다시 unpack한 뒤 남아 있는 편집된 복사본을 `skillshare move`로 옮기세요. 안쪽 폴더가 tracked repo이면 변경 사항을 push하거나 복사해 둔 뒤 제거하고 skill 밖에 다시 설치하세요. 그 외에는 안쪽 skill을 `skillshare move`로 밖으로 옮기세요.
+
 설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요.
 
 ### upstream 변경 사항 병합 {#merging-upstream-changes}

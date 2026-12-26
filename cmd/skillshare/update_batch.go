@@ -128,6 +128,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	var offBranchEntries []batchBlockedEntry
 	var dirtyEntries []batchBlockedEntry
 	var fetchFailedEntries []batchBlockedEntry
+	var refused []batchBlockedEntry
+	recordRefusal := func(t updateTarget, err error) {
+		refused = append(refused, batchBlockedEntry{name: t.name, errMsg: err.Error()})
+		result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
+	}
 
 	recordFailure := func(name, kind string, err error) {
 		item := updateJSONItem{Name: name, Type: kind, Status: "failed", Error: err.Error()}
@@ -368,7 +373,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 			t := pathToTarget[subdir]
 
 			if err := batchResult.Errors[subdir]; err != nil {
-				if isStaleError(err) {
+				var nested *install.NestedSkillError
+				if errors.As(err, &nested) {
+					recordRefusal(t, err)
+				} else if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
 							prunedNames = append(prunedNames, t.name)
@@ -424,7 +432,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		}
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
-			if isStaleError(err) {
+			var nested *install.NestedSkillError
+			if errors.As(err, &nested) {
+				recordRefusal(t, err)
+			} else if isStaleError(err) {
 				if uc.opts.prune {
 					if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
 						prunedNames = append(prunedNames, t.name)
@@ -472,7 +483,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
-		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries) {
+		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries, refused) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
 		for _, e := range offBranchEntries {
@@ -548,6 +559,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget) (updateResult
 	ui.Next(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
+	if len(refused) > 0 {
+		errs = append(errs, fmt.Errorf("%s could not be replaced", plural(len(refused), "skill")))
+	}
 	if upstreamErr != nil {
 		errs = append(errs, upstreamErr)
 	}

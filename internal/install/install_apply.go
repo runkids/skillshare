@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
@@ -412,6 +413,82 @@ func skillsRootFor(destPath string, opts InstallOptions) string {
 	return dir
 }
 
+// NestedSkillError reports an independent install that replacing a directory would delete.
+type NestedSkillError struct {
+	Parent, Child, Bundle string
+	Tracked               bool // Child is a tracked repo, which move refuses
+}
+
+func (e *NestedSkillError) Error() string {
+	reason := fmt.Sprintf("cannot replace %q: contains installed skill %q", e.Parent, e.Child)
+	if e.Bundle != "" {
+		return fmt.Sprintf("%s; run your plugin unpack command for %q again with a different --into, then use skillshare move if an edited copy remains", reason, e.Bundle)
+	}
+	if e.Tracked {
+		return fmt.Sprintf("%s, a tracked repo; push or copy your changes in it, uninstall it, and install it again outside %q", reason, e.Parent)
+	}
+	return fmt.Sprintf("%s; use skillshare move to move it outside %q", reason, e.Parent)
+}
+
+func (opts InstallOptions) checkReplacement(destPath string) error {
+	store, err := loadMetadataFile(opts.SourceDir)
+	if err != nil {
+		return err
+	}
+	src, err := sourcefs.Open(opts.SourceDir, opts.SourceFollow)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	rel, err := src.Rel(destPath)
+	if err != nil {
+		return err
+	}
+	if err := src.CheckNoLink(rel); err != nil {
+		return err
+	}
+	parent, err := src.Lstat(rel)
+	if err != nil {
+		return err
+	}
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		child := KeyToRelPath(key, entry)
+		nested, err := installedBelow(src, parent, filepath.FromSlash(child))
+		if err != nil {
+			// A record elsewhere, such as one below a link to an unmounted drive, is not in the way.
+			if !strings.HasPrefix(strings.ToLower(child), strings.ToLower(filepath.ToSlash(rel))+"/") {
+				continue
+			}
+			return err
+		}
+		if nested {
+			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle, Tracked: entry.Tracked}
+		}
+	}
+	return nil
+}
+
+func installedBelow(src *sourcefs.Root, parent os.FileInfo, child string) (bool, error) {
+	for dir := filepath.Dir(child); dir != "."; dir = filepath.Dir(dir) {
+		info, err := src.Lstat(dir)
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if info.IsDir() && os.SameFile(parent, info) {
+			childInfo, err := src.Lstat(child)
+			if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+				return false, nil
+			}
+			return err == nil && childInfo.IsDir(), err
+		}
+	}
+	return false, nil
+}
+
 func installImpl(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
 	opts.ParseOptions.CNBHosts, opts.ParseOptions.GiteaHosts = source.CNBHosts, source.GiteaHosts
 	opts.SourceDir = skillsRootFor(destPath, opts)
@@ -442,6 +519,11 @@ func installImpl(source *Source, destPath string, opts InstallOptions) (*Install
 				return nil, err
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
+		}
+		if opts.Force || !opts.DryRun {
+			if err := opts.checkReplacement(destPath); err != nil {
+				return nil, err
+			}
 		}
 		// Force mode (or empty dir): set the existing skill aside, and put it
 		// back if the new version fails to install.
@@ -653,7 +735,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 	// Check if destination exists
 	stage := false
-	if _, err := os.Stat(destPath); err == nil {
+	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
 		if !opts.Force && !opts.DryRun {
 			// Use the original repo URL for force hints, not the per-skill
 			// fullSource URL (which isn't a valid install target).
@@ -671,6 +753,9 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 				}
 			}
 			// nil means empty/invalid dir — safe to overwrite, fall through.
+		}
+		if err := opts.checkReplacement(destPath); err != nil {
+			return nil, err
 		}
 		// Stage the new content in a temp dir and swap only after the copy and
 		// audit pass, so a failed or blocked install keeps the previously
