@@ -1679,6 +1679,9 @@ func TestCopyTracker_CaseRenameLeavesOtherRecords(t *testing.T) {
 			for _, name := range tt.agents {
 				agents = append(agents, resource.DiscoveredResource{FlatName: name})
 			}
+			if got := AgentNameOf(targetDir, "tutor.md", agents); got != "tutor.md" {
+				t.Errorf("tutor.md belongs to %s", got)
+			}
 			for range 20 { // the names are visited in random order
 				copies := loadCopyTracker(targetDir)
 				copies.m.Managed = maps.Clone(tt.records)
@@ -1716,6 +1719,10 @@ func TestSyncAgents_FollowsARenameThatOnlyChangesCase(t *testing.T) {
 				}
 			}
 			agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: src}}
+			lists := func(name string) bool {
+				entries, _ := os.ReadDir(targetDir)
+				return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == name })
+			}
 
 			if action := AgentCopyActions(tt.mode, targetDir, agents)(agents[0]); action != "update" && action != "relink" {
 				t.Errorf("diff says %q, want the copy replaced", action)
@@ -1741,13 +1748,15 @@ func TestSyncAgents_FollowsARenameThatOnlyChangesCase(t *testing.T) {
 				if m, _ := ReadManifest(targetDir); dryRun && m.Managed["Tutor.md"] == "" {
 					t.Errorf("the dry run changed the manifest: %v", m.Managed)
 				}
+				if dryRun && !lists("Tutor.md") {
+					t.Error("the dry run renamed the target's file")
+				}
 			}
 			if got, _ := os.ReadFile(target); string(got) != "# New" {
 				t.Errorf("target holds %q, want the new content", got)
 			}
-			entries, _ := os.ReadDir(targetDir)
-			if !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == "tutor.md" }) {
-				t.Errorf("target lists %v, want tutor.md", entries)
+			if !lists("tutor.md") {
+				t.Error("the target's file did not take the new name")
 			}
 		})
 	}
