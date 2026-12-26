@@ -501,6 +501,8 @@ _skillshare() {
                         '--no-skills[With add: do not sync skills]' \
                         '--all[With remove: remove all targets]' \
                         '-a[With remove: remove all targets]' \
+                        '--force[With remove: remove even when the source folder is not available]' \
+                        '-f[With remove: remove even when the source folder is not available]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         $global_flags \

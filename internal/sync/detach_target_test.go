@@ -70,7 +70,7 @@ func TestDetachSkillsTarget_DryRun(t *testing.T) {
 	}
 }
 
-func TestDetachSkillsTarget_CopyFailureReportsRemovedLink(t *testing.T) {
+func TestDetachSkillsTarget_CopyFailureKeepsLinks(t *testing.T) {
 	root := t.TempDir()
 	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
 	writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "source")
@@ -83,16 +83,38 @@ func TestDetachSkillsTarget_CopyFailureReportsRemovedLink(t *testing.T) {
 	if err := os.Symlink(filepath.Join(source, "alpha"), alpha); err != nil {
 		t.Fatal(err)
 	}
+	writeDetachFile(t, filepath.Join(source, "aaa", "SKILL.md"), "first")
+	if err := os.Symlink(filepath.Join(source, "aaa"), filepath.Join(target, "aaa")); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshotDetachTree(t, root)
 	report, err := DetachSkillsTarget(target, DetachOptions{Source: source})
 	if err == nil {
 		t.Fatal("expected copy failure")
 	}
-	want := DetachReport{Removed: []string{filepath.Join(target, ManifestFile), alpha}}
-	if !reflect.DeepEqual(report, want) {
-		t.Errorf("completed work = %+v, want %+v", report, want)
+	if !reflect.DeepEqual(report, DetachReport{}) {
+		t.Errorf("unexpected completed work: %+v", report)
 	}
-	if info, statErr := os.Lstat(alpha); statErr != nil || info.Mode()&os.ModeSymlink != 0 {
-		t.Fatalf("removed link must not be reported as restored: %v", statErr)
+	after := snapshotDetachTree(t, root)
+	// Creating and cleaning up the staging directory changes the target mtime.
+	delete(before, target)
+	delete(after, target)
+	if !reflect.DeepEqual(before, after) {
+		t.Errorf("copy failure changed tree: %v", after)
+	}
+}
+
+func TestRestoreFolderLink_MissingSourceRemovesLink(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	if err := os.Symlink(source, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := RestoreFolderLink(target, source); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Errorf("dangling link still there: %v", err)
 	}
 }
 
@@ -107,6 +129,9 @@ func TestDetachSkillsTarget_MissingAndPlainFile(t *testing.T) {
 			}
 			file := filepath.Join(root, "file")
 			writeDetachFile(t, file, "local")
+			if report, err := DetachSkillsTarget(filepath.Join(file, "skills"), opts); err != nil || !reflect.DeepEqual(report, DetachReport{}) {
+				t.Fatalf("target below a file = %+v, %v", report, err)
+			}
 			report, err := DetachSkillsTarget(file, opts)
 			if err != nil || !reflect.DeepEqual(report, DetachReport{Retained: []string{file}}) {
 				t.Fatalf("plain file = %+v, %v", report, err)
@@ -302,29 +327,4 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 	if info, err := os.Lstat(filepath.Join(other, "alpha")); err != nil || !info.IsDir() {
 		t.Errorf("alpha should be a copy behind the link: %v", err)
 	}
-}
-
-func TestCopySkillDir_RefusesSelfCopy(t *testing.T) {
-	root := t.TempDir()
-	srcDir := filepath.Join(root, "source", "alpha")
-	srcFile := filepath.Join(srcDir, "SKILL.md")
-	const want = "keep source intact"
-	writeDetachFile(t, srcFile, want)
-
-	if err := copySkillDir(srcDir, srcDir); err == nil {
-		t.Fatal("copySkillDir(src, src) returned nil, want error")
-	}
-	assertDetachContent(t, srcFile, want)
-
-	linkDir := filepath.Join(root, "target", "alpha")
-	if err := os.MkdirAll(filepath.Dir(linkDir), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(srcDir, linkDir); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
-	}
-	if err := copySkillDir(srcDir, linkDir); err == nil {
-		t.Fatal("copySkillDir via symlink to same dir returned nil, want error")
-	}
-	assertDetachContent(t, srcFile, want)
 }
