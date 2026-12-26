@@ -44,7 +44,7 @@ Skill Source **内部**的链接则另当别论。默认情况下，发现阶段
 
 ### 我可以把 Skill 放在外置硬盘上吗？
 
-可以，前提是 `follow_source_links: true`：把硬盘上的 checkout 链接到 Source 中（`skillshare link /Volumes/Work/dev-skills --enable`）。硬盘未挂载时，各命令会跳过该链接并给出警告，不删除任何内容：这些 Skill 的 Target 链接、副本和安装元数据都保持原样。挂载硬盘后再执行一次 `skillshare sync` 即可恢复。请保持挂载路径稳定（macOS 上为 `/Volumes/<name>`，Windows 上为固定盘符）。参见[外置硬盘上的 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)。
+可以，前提是 `follow_source_links: true`：把硬盘上的 checkout 链接到 Source 中（`skillshare link /Volumes/Work/dev-skills --enable`）。硬盘未挂载时，各命令会跳过该链接并给出警告，不删除任何内容：这些 Skill 的 Target 链接、副本和安装元数据都保持原样。挂载硬盘后再执行一次 `skillshare sync` 即可恢复。请保持挂载路径稳定（macOS 上为 `/Volumes/<name>`，Windows 上为固定盘符）。参见[外置硬盘上的 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)。挂载在 Source 文件夹或其中某个文件夹上的硬盘也可以：未挂载时，`sync` 会[保留空文件夹的 Skill](../reference/targets/configuration.md#empty-source-folders)。
 
 如果你用 dotfiles 管理工具对 `config.yaml` 做版本控制，可以考虑启用 `preserve_tilde_on_save: true`，让路径以 `~/...` 的形式保存，而不是绝对路径——参见 [Configuration](/docs/reference/targets/configuration#preserve_tilde_on_save)。
 

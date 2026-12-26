@@ -22,7 +22,7 @@ skillshare move react-best-practices frontend -p     # Project mode
 - Rename a group by moving its folder
 - Keep the source link, audit acceptance and project lock pin of a skill that you reorganize
 
-For skills you created yourself with `skillshare new`, a plain `mv` + `sync` works as well. Installed skills should always go through `move`: their install record is keyed by path, and `mv` would leave it behind. See [Organizing Skills](/docs/how-to/daily-tasks/organizing-skills#migrating-from-flat-to-folders).
+For skills you created yourself with `skillshare new`, a plain `mv` + `sync` works as well; if the old folder is empty afterwards, delete it before you sync, because `sync` [keeps the skills of an empty folder](/docs/reference/targets/configuration#empty-source-folders). Installed skills should always go through `move`: their install record is keyed by path, and `mv` would leave it behind. See [Organizing Skills](/docs/how-to/daily-tasks/organizing-skills#migrating-from-flat-to-folders).
 
 ## Compared with `mv`
 
@@ -46,7 +46,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-Step 2 checks everything before anything is renamed. One refusal stops that skill or folder as a whole, so a folder is never left half moved.
+Step 2 checks everything before anything is renamed. One refusal stops that skill or folder as a whole, so a folder is never left half moved. Step 3 also removes the folders that it leaves empty.
 
 What moves along with a skill or folder:
 

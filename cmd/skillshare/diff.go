@@ -157,9 +157,10 @@ type targetDiffResult struct {
 }
 
 // inSync reports no pending work or selection diagnostics. Folders only the
-// target holds stay listed, but sync never touches them.
+// target holds, and the empty source folders whose skills sync keeps, stay
+// listed, but sync never touches them.
 func (r targetDiffResult) inSync() bool {
-	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" })
+	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && item.name != emptySourceRow })
 }
 
 type copyDiffEntry struct {
@@ -219,6 +220,11 @@ func (r targetDiffResult) keptCount() int {
 		}
 	}
 	return n
+}
+
+// keepsEmptySources reports that sync keeps skills whose source folder is empty.
+func (r targetDiffResult) keepsEmptySources() bool {
+	return slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.name == emptySourceRow })
 }
 
 // latestMtime returns the newest file mtime under dir.
@@ -808,11 +814,12 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	}
 
 	// Orphan managed copies
+	empty := sync.NewEmptySources(targetPath, source, manifest)
 	for name := range manifest.Managed {
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue
 		}
-		if !sourceSkills[name] && !r.keepOrphans {
+		if !sourceSkills[name] && !r.keepOrphans && !empty.Keeps(name) {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -841,7 +848,20 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			r.localCount++
 		}
 	}
+	r.addEmptySources(empty)
 	r.synced = len(r.items) == 0
+}
+
+// emptySourceRow names the row for skills that sync keeps because their source
+// folder is empty.
+const emptySourceRow = "(empty source folder)"
+
+// addEmptySources says which orphans sync keeps because their source folder is
+// empty, after the counts: they are neither changes nor local skills.
+func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources) {
+	for _, warning := range empty.Warnings() {
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: emptySourceRow, reason: warning})
+	}
 }
 
 func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkills map[string]bool, sourceMap map[string]string, legacyNames map[string]sync.ResolvedTargetSkill, ignorePatterns []string) {
@@ -899,6 +919,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 	}
 
 	// Skills only in target (local only)
+	empty := sync.NewEmptySources(targetPath, source, manifest)
 	for skill := range targetSkills {
 		if _, keepLegacy := legacyNames[skill]; keepLegacy {
 			continue
@@ -912,12 +933,13 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			if !item.foreign {
 				r.localCount++
 			}
-		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) {
+		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
 			r.syncCount++
 		}
 	}
 
+	r.addEmptySources(empty)
 	r.synced = len(r.items) == 0
 }
 
@@ -964,7 +986,7 @@ func diffFingerprint(items []copyDiffEntry) string {
 
 // actionCategory groups diff items by the user action needed.
 type actionCategory struct {
-	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "warn"
+	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "empty", "warn"
 	label  string // e.g. "New", "Modified", "Local Override"
 	names  []string
 	expand bool // true = list skill names
@@ -1013,6 +1035,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("local", "local", "Local Only", item.name)
 		case item.foreign:
 			add("foreign", "foreign", "From Another Tool", item.name)
+		case item.name == emptySourceRow:
+			add("empty", "empty", "Empty source folder", item.reason)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}
@@ -1089,7 +1113,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 
 	out := &diffOutput{}
 	var next diffNext
-	needCount, keptCount := 0, 0
+	needCount, keptCount, emptyCount := 0, 0, 0
 	for _, fp := range groupOrder {
 		g := groups[fp]
 		sort.Strings(g.names)
@@ -1098,6 +1122,8 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		switch {
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)
+		case g.result.inSync() && g.result.keepsEmptySources():
+			emptyCount += len(g.names)
 		case g.result.inSync():
 			localOnly += len(g.names)
 		default:
@@ -1140,7 +1166,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		fmt.Println()
 	}
 	total := len(results)
-	if needCount == 0 && keptCount == 0 && len(errorResults) == 0 {
+	if needCount == 0 && keptCount == 0 && emptyCount == 0 && len(errorResults) == 0 {
 		text := "No differences"
 		switch {
 		case total == 1:
@@ -1168,6 +1194,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	}
 	if keptCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d kept under old name", keptCount))
+	}
+	if emptyCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d with an empty source folder", emptyCount))
 	}
 	if len(errorResults) > 0 {
 		parts = append(parts, fmt.Sprintf("%d unreadable", len(errorResults)))
@@ -1276,8 +1305,8 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				agent = true
 			}
 			switch {
-			case cat.kind == "warn":
-				// Selection diagnostics describe skipped files, not sync work.
+			case cat.kind == "warn", cat.kind == "empty":
+				// These describe what sync skips or keeps, not sync work.
 			case cat.kind == "override" && agent:
 				next.forceAgents = true
 			case cat.kind == "override":

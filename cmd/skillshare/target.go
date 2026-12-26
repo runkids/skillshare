@@ -406,7 +406,7 @@ func unlinkTarget(target config.TargetConfig, sourcePath string, force bool) (st
 	sc := target.SkillsConfig()
 	missing := unavailableSources(sc.Path, sourcePath)
 	if missing != "" && !force {
-		return "", fmt.Errorf("%w. Make the skills in %s available again, or use --force to remove the links and the target's settings anyway", sync.ErrSourceUnavailable, missing)
+		return "", fmt.Errorf("%w. Make the skills in %s available again (or delete it, if it is an empty folder in the source that you no longer use), or use --force to remove the links and the target's settings anyway", sync.ErrSourceUnavailable, missing)
 	}
 	withoutCopies := unlinkedWithoutCopies + missing + "; the skills there were not copied back"
 	switch skillsUnlinkKind(sc.Path, sourcePath) {

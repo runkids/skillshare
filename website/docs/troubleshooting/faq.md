@@ -45,7 +45,7 @@ For a linked tracked repo such as `_dev-skills`, `skillshare update _dev-skills`
 
 ### Can I keep skills on an external drive?
 
-Yes, with `follow_source_links: true`: link the checkout on the drive into the source (`skillshare link /Volumes/Work/dev-skills --enable`). When the drive is not mounted, commands skip the link with a warning and delete nothing: target links, copies, and install metadata for those skills stay as they are. Mount the drive and run `skillshare sync` again to resume. Keep the mount path stable (`/Volumes/<name>` on macOS, a fixed drive letter on Windows). See [Skills on an external drive](../reference/targets/configuration.md#skills-on-an-external-drive).
+Yes, with `follow_source_links: true`: link the checkout on the drive into the source (`skillshare link /Volumes/Work/dev-skills --enable`). When the drive is not mounted, commands skip the link with a warning and delete nothing: target links, copies, and install metadata for those skills stay as they are. Mount the drive and run `skillshare sync` again to resume. Keep the mount path stable (`/Volumes/<name>` on macOS, a fixed drive letter on Windows). See [Skills on an external drive](../reference/targets/configuration.md#skills-on-an-external-drive). A drive mounted on the source folder, or on a folder inside it, works too: while it is not mounted, `sync` [keeps the skills of the empty folder](../reference/targets/configuration.md#empty-source-folders).
 
 If you version-control `config.yaml` via dotfiles, consider enabling `preserve_tilde_on_save: true` to keep paths as `~/...` instead of absolute — see [Configuration](/docs/reference/targets/configuration#preserve_tilde_on_save).
 

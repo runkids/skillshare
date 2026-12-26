@@ -316,7 +316,7 @@ targets:
 
 merge mode と copy mode の両方で、`sync` は自動的に孤立ファイルを削除します。
 
-- 削除された source Skill を指す **symlink** は常に削除される
+- 削除された source Skill を指す **symlink** は削除される（[source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）
 - `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
 - マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
 - **source の外を指す壊れたリンク** は、マニフェストに記録がある場合（source を移動した後など）だけ削除される。他のツールやユーザーが作った壊れたリンクは、警告とともに保持される

@@ -672,7 +672,7 @@ func TestTargetRemove_SourceNotAvailableWithoutLinks(t *testing.T) {
 }
 
 // A link to the whole source says nothing about the skills that were there, so
-// an empty source counts as a missing drive only outside its default place.
+// an empty source counts as a missing drive.
 func TestTargetRemove_FolderLinkToAnEmptySource(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -689,7 +689,7 @@ func TestTargetRemove_FolderLinkToAnEmptySource(t *testing.T) {
 	for _, tt := range []struct {
 		source string
 		exit   int
-	}{{drive, 1}, {linked, 1}, {linked + "/", 1}, {sb.SourcePath, 0}, {sb.SourcePath + "/", 0}} {
+	}{{drive, 1}, {linked, 1}, {linked + "/", 1}, {sb.SourcePath, 1}, {sb.SourcePath + "/", 1}} {
 		sb.WriteConfig("source: " + tt.source + "\nmode: symlink\ntargets:\n  claude:\n    path: " + skills + "\n")
 		_ = os.Remove(skills)
 		if err := os.Symlink(tt.source, skills); err != nil {

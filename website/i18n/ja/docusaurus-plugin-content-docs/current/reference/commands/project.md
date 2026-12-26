@@ -111,7 +111,7 @@ skillshare project remove shop-web --yes --json
 
 削除では、project を外す前に Skill を切り離します。フォルダー全体のリンクは削除され、merge モードのリンクは Source の内容が存在する限りローカルコピーになり、copy モードのファイルは残してマニフェストだけを削除します。存続している有効な Target がまだ所有するパスは残されます。
 
-merge モードでは、ドライブが接続されていないなどの理由で source フォルダー、または [`link`](/docs/reference/commands/link) で追加したフォルダーを利用できない、または空の場合、その Skill をコピーし直すことはできません。このとき削除は何も変更せず、エラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと project を削除してください。
+merge モードでは、ドライブが接続されていないなどの理由で source フォルダー、またはその中のフォルダー（[`link`](/docs/reference/commands/link) で追加したものなど）を利用できない、または空の場合、その Skill をコピーし直すことはできません。このとき削除は何も変更せず、エラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと project を削除してください。
 
 削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
 

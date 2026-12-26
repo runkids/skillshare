@@ -320,6 +320,7 @@ func moveOut(item Item, o Options) error {
 	if err := saveMetadata(trashPath, saved); err != nil {
 		return &TrashError{Err: err}
 	}
+	sourcefs.RemoveEmptyParents(o.SourceDir, item.Path, o.Follow)
 	return nil
 }
 

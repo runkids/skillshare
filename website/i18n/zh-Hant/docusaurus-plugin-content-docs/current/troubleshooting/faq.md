@@ -44,7 +44,7 @@ skills source **內部**的連結則不同。預設情況下，discovery 會忽�
 
 ### 我可以把 Skill 放在外接硬碟上嗎？
 
-可以，搭配 `follow_source_links: true`：把硬碟上的 checkout 連結進 source（`skillshare link /Volumes/Work/dev-skills --enable`）。硬碟未掛載時，指令會略過該連結並顯示警告，且不會刪除任何東西：那些 Skill 的 target 連結、複本與安裝中繼資料都會原樣保留。掛載硬碟後再執行一次 `skillshare sync` 即可恢復。請保持掛載路徑穩定（macOS 上為 `/Volumes/<name>`，Windows 上為固定的磁碟機代號）。詳見[外接硬碟上的 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)。
+可以，搭配 `follow_source_links: true`：把硬碟上的 checkout 連結進 source（`skillshare link /Volumes/Work/dev-skills --enable`）。硬碟未掛載時，指令會略過該連結並顯示警告，且不會刪除任何東西：那些 Skill 的 target 連結、複本與安裝中繼資料都會原樣保留。掛載硬碟後再執行一次 `skillshare sync` 即可恢復。請保持掛載路徑穩定（macOS 上為 `/Volumes/<name>`，Windows 上為固定的磁碟機代號）。詳見[外接硬碟上的 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)。掛載在 source 資料夾或其中某個資料夾上的硬碟也可以：沒有掛載時，`sync` 會[保留空資料夾的 Skill](../reference/targets/configuration.md#empty-source-folders)。
 
 如果你透過 dotfiles 對 `config.yaml` 做版本控制，可以考慮啟用 `preserve_tilde_on_save: true`，讓路徑保持 `~/...` 的形式而非絕對路徑 — 詳見[設定](/docs/reference/targets/configuration#preserve_tilde_on_save)。
 

@@ -386,6 +386,7 @@ func TestDoctor_BrokenSymlink_ShowsError(t *testing.T) {
 	defer sb.Cleanup()
 
 	targetPath := sb.CreateTarget("claude")
+	sb.CreateSkill("kept", map[string]string{"SKILL.md": "---\nname: kept\n---\n"})
 
 	// A link into the source whose skill is gone: sync prunes it, so it is an error.
 	brokenLink := filepath.Join(targetPath, "broken-skill")

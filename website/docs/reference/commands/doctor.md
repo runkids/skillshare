@@ -305,7 +305,7 @@ in `skillshare plugin check`. Shows `info` when no package is configured.
 - Last backup timestamp (global mode)
 - Trash status (item count, total size, oldest item age)
 - Skill listing limits (global mode): an error when the `listing/pending.json` journal or the `listing/state.json` record under the state directory cannot be read, which stops every global `sync` from writing the Agents' [listing keys](./sync.md#skill-listing-limits) until it is repaired; otherwise how many keys skillshare wrote, when it wrote any
-- Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`.
+- Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Links into an [empty source folder](../targets/configuration.md#empty-source-folders) are a warning too, because `sync` keeps them.
 
 :::note Project Mode
 When a project has `.skillshare/config.yaml`, `skillshare doctor` auto-runs in project mode.
@@ -355,6 +355,8 @@ skillshare sync  # Will prune orphaned symlinks
 If the line says `behind an unavailable source link, kept until it is back` instead, the skill lives behind a [followed source link](../targets/configuration.md#follow_source_links) whose target is away. Nothing to prune: mount the drive or restore the checkout and run `skillshare sync`.
 
 While a followed source link is unavailable, `sync` prunes nothing, so a broken link it would otherwise prune is reported as `broken symlink kept while a source link is unavailable` with a warning instead of an error. `sync` removes it once the link is back.
+
+If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`.
 
 If the line says `broken link skillshare did not create, kept` instead, the link points outside the source and the manifest does not record it, so another tool or you made it. `sync` keeps it, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Delete the link yourself if it is stale. A broken link under a name the manifest does record is reported as a broken symlink once no skill in the source uses that name, because `sync` prunes it.
 

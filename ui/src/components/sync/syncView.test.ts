@@ -100,6 +100,21 @@ describe('resourceGroups', () => {
       groups[0].rows[0].detail,
     ]).toEqual([0, '_repo/skills/claude/fix', 'sync.skipped.ambiguousVariant', undefined]);
   });
+  it('counts the skills of an empty source folder only when force removes them', () => {
+    const reason = 'kept 2 skills from /src/nas, which is empty';
+    const diffs: DiffTarget[] = [
+      { target: 'claude', items: [{ skill: '(empty source folder)', action: 'skip', reason }] },
+    ];
+    const row = (force: boolean) => {
+      const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), force);
+      const { name, icon, text, counts } = groups[0].rows[0];
+      return [name, icon, text, counts, countEdited(groups)];
+    };
+    expect([row(false), row(true)]).toEqual([
+      ['nas', 'kept', 'sync.row.emptyFolder', false, 1],
+      ['nas', 'remove', 'sync.row.forceEmptyFolder', true, 1],
+    ]);
+  });
   it('counts kept local copies only when force is on', () => {
     const targets = [target('claude'), target('codex')];
     const all = new Set(['skill', 'agent'] as const);

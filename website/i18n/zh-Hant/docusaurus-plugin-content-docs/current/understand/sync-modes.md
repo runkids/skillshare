@@ -313,7 +313,7 @@ targets:
 
 在 merge 與 copy 兩種模式下，`sync` 都會自動清理孤兒：
 
-- **指向已刪除 source skills 的 symlink** 一律會被移除
+- **指向已刪除 source skills 的 symlink** 會被移除，除非其 [source 資料夾是空的](/docs/reference/targets/configuration#empty-source-folders)
 - **真實目錄** 若出現在 `.skillshare-manifest.json` 中（先前由 skillshare 管理）會被移除
 - **未知目錄**（不在 manifest 中）會被保留並顯示警告（假設為使用者自建）。名稱只是看起來像 skillshare 項目的資料夾（`_repo`、`group__skill`）也算在內；`sync --force` 會移除它們
 - **指向 source 之外的失效連結** 只有在 manifest 有記錄時才會被移除（例如 source 搬移之後）；其他工具或你自己建立的失效連結會被保留並顯示警告

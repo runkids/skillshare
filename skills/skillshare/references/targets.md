@@ -335,7 +335,7 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
 If a skill can't be copied back, its target keeps its links and config entry, and the command exits
 with an error; `--all` still removes the targets without a failure. A target
-whose links lead into a source folder that is not available or is empty (such as an unmounted drive, or one added with `link`) is also kept: ask
+whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask
 the user before adding `--force`, which removes the links and the target without copying those skills back.
 
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink

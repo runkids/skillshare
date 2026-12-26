@@ -111,7 +111,7 @@ skillshare project remove shop-web --yes --json
 
 移除时会先分离 Skill，再删除项目。整个文件夹的链接会被删除；merge 模式的链接在 Source 内容仍存在时会变成本地副本；copy 模式的文件会保留，只删除其 manifest。仍被某个存续且启用的 Target 拥有的路径会被保留。
 
-在 merge 模式下，如果 source 文件夹，或用 [`link`](/docs/reference/commands/link) 加入的文件夹无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 Skill。此时移除不会做任何更改，并以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 Skill 的情况下移除链接和该项目。
+在 merge 模式下，如果 source 文件夹或其中的某个文件夹（例如用 [`link`](/docs/reference/commands/link) 加入的文件夹）无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 Skill。此时移除不会做任何更改，并以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 Skill 的情况下移除链接和该项目。
 
 移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
 

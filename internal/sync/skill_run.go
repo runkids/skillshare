@@ -157,7 +157,11 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
 		res.warnExcludedAll(sc, skills)
-		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.DryRun)
+		source := opts.Source
+		if opts.Force {
+			source = ""
+		}
+		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, source, opts.DryRun)
 		res.addPrune(prune, err)
 
 	default:

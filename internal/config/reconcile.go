@@ -42,6 +42,7 @@ func reconcileGlobalSkills(cfg *Config, store *install.MetadataStore, prune bool
 
 	if prune && !result.incomplete {
 		keepNotInstalled(store, result.live, func(string) bool { return true })
+		keepBelowEmptyFolders(sourcePath, store, result.live)
 		keepTrackedDeclarations(store, result.live)
 		if pruneStaleEntries(store, result.live) {
 			result.changed = true
