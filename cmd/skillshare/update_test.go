@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -354,6 +355,55 @@ func TestResolveGroupUpdatable_SkipsBundleSkills(t *testing.T) {
 	}
 	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/solo" {
 		t.Fatalf("matches = %+v, want only org/solo", matches)
+	}
+}
+
+func TestUpdateTargetForDir_FolderInstall(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change  func(t *testing.T, dir string, entry *install.MetadataEntry)
+		want    bool
+		warning string
+	}{
+		"unchanged": {func(*testing.T, string, *install.MetadataEntry) {}, true, ""},
+		"installed with a .git file": {func(t *testing.T, dir string, entry *install.MetadataEntry) {
+			if err := os.WriteFile(filepath.Join(dir, "alpha", ".git"), []byte("gitdir: /elsewhere"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			entry.FileHashes["alpha/.git"] = "sha256:x"
+		}, true, ""},
+		"bundle":              {func(_ *testing.T, _ string, entry *install.MetadataEntry) { entry.Bundle = "demo" }, false, ""},
+		"missing tracked one": {func(_ *testing.T, _ string, entry *install.MetadataEntry) { entry.Tracked = true }, false, ""},
+		"unreadable": {func(t *testing.T, dir string, _ *install.MetadataEntry) {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("needs a folder that cannot be read")
+			}
+			locked := filepath.Join(dir, "alpha")
+			if err := os.Chmod(locked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+		}, false, "pack was not updated: it cannot be read: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "pack")
+			if err := os.MkdirAll(filepath.Join(dir, "alpha"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "alpha", "SKILL.md"), []byte("# Alpha"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			store := install.NewMetadataStore()
+			entry := &install.MetadataEntry{Source: "/src/pack", FileHashes: map[string]string{"alpha/SKILL.md": "sha256:x"}}
+			store.Set("pack", entry)
+			tc.change(t, dir, entry)
+
+			var refused refusedFolders
+			_, ok, warning := refused.updateTargetForDir(root, dir, store, nil, nil, install.ParseOptions{})
+			if ok != tc.want || !strings.HasPrefix(warning, tc.warning) || (warning == "") != (tc.warning == "") {
+				t.Errorf("updateTargetForDir = %v, %q; want %v, %q", ok, warning, tc.want, tc.warning)
+			}
+		})
 	}
 }
 

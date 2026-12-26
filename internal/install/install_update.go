@@ -223,6 +223,10 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
 		return nil, fmt.Errorf("the new version has no SKILL.md; kept the installed skill")
 	}
+	// So would a source folder that was emptied, or is not mounted.
+	if !skillFileExists(tempDest) && !holdsSkill(tempDest) && holdsSkill(destPath, opts.SourceFollow) {
+		return nil, fmt.Errorf("the source has no skills; kept the installed ones")
+	}
 	// The repository listing reaches the caller even when the merge leaves this
 	// skill alone, so a sibling added upstream is reported and not absorbed.
 	if innerResult != nil {
