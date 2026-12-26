@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -21,13 +22,14 @@ func (s *Server) memoryRoot() (string, error) {
 
 func writeMemoryError(w http.ResponseWriter, err error) {
 	status, code := http.StatusBadRequest, "memory_invalid"
-	if errors.Is(err, memory.ErrConflict) {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		status, code = http.StatusServiceUnavailable, "memory_busy"
+	case errors.Is(err, memory.ErrConflict):
 		status, code = http.StatusConflict, "memory_conflict"
-	}
-	if errors.Is(err, os.ErrExist) {
+	case errors.Is(err, os.ErrExist):
 		status, code = http.StatusConflict, "memory_destination_exists"
-	}
-	if os.IsNotExist(err) {
+	case os.IsNotExist(err):
 		status, code = http.StatusNotFound, "memory_not_found"
 	}
 	writeCodedError(w, status, code, err.Error(), map[string]string{})
