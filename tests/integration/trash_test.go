@@ -397,7 +397,7 @@ func TestTrash_All_RefusesANamedKindToo(t *testing.T) {
 		result.AssertFailure(t)
 		result.AssertAnyOutputContains(t, "not both")
 	}
-	sb.RunCLI("trash", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
+	sb.RunCLI("trash", "agents", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
 }
 
 func TestTrash_All_ProjectMode(t *testing.T) {
@@ -416,4 +416,15 @@ func TestTrash_All_ProjectMode(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Emptied trash: 1 item")
 	sb.RunCLI("trash", "-g", "--all", "list", "--no-tui").AssertAnyOutputContains(t, "2 items")
+}
+
+func TestTrash_All_RestoresTheNewestVersion(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Newer"})
+	sb.RunCLI("uninstall", "-g", "notes", "--force").AssertSuccess(t)
+
+	sb.RunCLI("trash", "--all", "restore", "notes").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(sb.SourcePath, "notes", "SKILL.md")); got != "# Newer" {
+		t.Errorf("restored %q, want the newest version", got)
+	}
 }
