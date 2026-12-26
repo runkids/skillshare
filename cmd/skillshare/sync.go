@@ -605,9 +605,7 @@ func cmdSync(args []string) error {
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
 		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(extras, func(extra config.ExtraConfig) string {
-				return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
-			}, dryRun, force, "", agentPaths)
+			extrasEntries, extrasErr := runExtrasSyncEntries(extras, globalExtraSource(cfg, dryRun, true), dryRun, force, "", agentPaths)
 			if syncErr == nil {
 				syncErr = extrasErr
 			}

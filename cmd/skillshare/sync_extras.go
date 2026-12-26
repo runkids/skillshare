@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -109,14 +108,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return nil
 	}
 
-	configDir := filepath.Dir(cfg.EffectiveSkillsSource())
-
-	// Auto-migrate legacy extras directories (flat → extras/<name>/)
-	if warnings := config.MigrateExtrasDir(configDir, cfg.Extras); len(warnings) > 0 {
-		for _, w := range warnings {
-			ui.Warning(w)
-		}
-	}
+	source := globalExtraSource(cfg, dryRun, jsonOutput)
 
 	// Detect overlap between extras "agents" and the agents sync system
 	var agentTargetPaths map[string]bool
@@ -145,7 +137,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	}
 
 	for _, extra := range extras {
-		extraSource := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		extraSource := source(extra)
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
@@ -204,6 +196,41 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return fmt.Errorf("%d extras sync error(s)", totals.errors)
 	}
 	return nil
+}
+
+// globalExtraSource moves legacy extras folders (flat → extras/<name>/) and
+// returns where to read each extra: the legacy folder while that is still there.
+func globalExtraSource(cfg *config.Config, dryRun, jsonOutput bool) func(config.ExtraConfig) string {
+	out, verb := os.Stdout, "Migrated"
+	if jsonOutput {
+		out = os.Stderr
+	}
+	if dryRun {
+		verb = "Would migrate"
+	}
+	legacy := map[string]string{}
+	found, warnings := config.MigrateExtrasDir(cfg, dryRun)
+	for _, l := range found {
+		if !l.Kept {
+			fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, l.Name, l.Name)
+		}
+		if dryRun || l.Kept {
+			legacy[l.Name] = l.Dir
+		}
+	}
+	for _, w := range warnings {
+		if jsonOutput {
+			fmt.Fprintln(out, "! "+w)
+		} else {
+			ui.Warning("%s", w)
+		}
+	}
+	return func(extra config.ExtraConfig) string {
+		if dir := legacy[extra.Name]; dir != "" {
+			return dir
+		}
+		return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+	}
 }
 
 func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
