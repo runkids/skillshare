@@ -84,7 +84,7 @@ Global の tracked 宣言と監査の承認記録は checkout がなくても残
 
 その後の `install` や reconcile がそのパスの通常フォルダ、または追跡対象のリンク先（Git checkout ではないもの）を走査すると、通常の記録（`Tracked=false`）に正規化されます。その後は通常の uninstall が適用され、その場所の内容が trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの走査の対象外です。
 
-Project mode では、ローカルのインストール記録がない config の宣言は、fresh clone で `skillshare install -p` を実行できるように残ります。
+Project mode では、ローカルのインストール記録がない config の宣言は、fresh clone で `skillshare install -p` を実行できるように残ります。`skillshare uninstall <name> -p` で[削除できます](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 ## Skill エントリのフィールド
 

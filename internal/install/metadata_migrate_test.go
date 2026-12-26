@@ -308,6 +308,65 @@ func writeSkillMetaSidecar(t *testing.T, skillDir string, meta *SkillMeta) {
 	}
 }
 
+// Regression for #1973: a sidecar committed in a tracked repo belongs to the
+// repo's author. Loading the metadata deleted it, and the uncommitted change
+// blocked every update.
+func TestLoadMetadata_LeavesTrackedReposAlone(t *testing.T) {
+	for name, load := range map[string]func(dir string) (*MetadataStore, error){
+		"migration": func(dir string) (*MetadataStore, error) { return LoadMetadataWithMigration(dir, "") },
+		"load":      LoadMetadata,
+		"agents":    func(dir string) (*MetadataStore, error) { return LoadMetadataWithMigration(dir, MetadataKindAgent) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			kept := []string{
+				filepath.Join(dir, "_team", "frontend", "audit", MetaFileName),
+				filepath.Join(dir, "group", "_team", "audit", MetaFileName),
+				filepath.Join(dir, "_team", "agents", "reviewer"+MetaFileName),
+			}
+			// Old versions left a .git in some ordinary skills, too.
+			moved := []string{
+				filepath.Join(dir, "group", "legacy", MetaFileName),
+				filepath.Join(dir, "cloned", MetaFileName),
+			}
+			for _, path := range append(moved, kept...) {
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(`{"source":"github.com/o/r","type":"github"}`), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, repo := range []string{"_team", filepath.Join("group", "_team"), "cloned"} {
+				if err := os.MkdirAll(filepath.Join(dir, repo, ".git"), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			store, err := load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range kept {
+				if _, err := os.Stat(path); err != nil {
+					t.Errorf("removed a file of a tracked repo: %v", err)
+				}
+			}
+			if name == "agents" { // skill sidecars are not its business
+				return
+			}
+			if store.Get("group/legacy") == nil || store.Get("cloned") == nil || len(store.Entries) != 2 {
+				t.Errorf("entries = %v, want only the two ordinary skills", store.Entries)
+			}
+			for _, path := range moved {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Errorf("the sidecar of an ordinary skill should have been moved: %v", err)
+				}
+			}
+		})
+	}
+}
+
 // Regression for #1718: sync, status and doctor read the metadata without
 // migrating. The first of them wrote .metadata.json for the sidecars it found,
 // and from then on nothing read registry.yaml.

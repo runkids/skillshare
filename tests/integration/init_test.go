@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -1560,5 +1561,47 @@ func TestInit_ForgeCodeLegacyHomeMoved(t *testing.T) {
 	}
 	if sb.FileExists(legacy) {
 		t.Error("sync should not recreate ~/forge")
+	}
+}
+
+// Regression for #1933: a relative source was saved as given, so every command
+// used the skills folder below wherever it ran.
+func TestInit_RelativeSourceStaysWhereItWasGiven(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	work, other := filepath.Join(sb.Root, "work"), filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(work, "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	sb.WriteFile(filepath.Join(other, "skills", "theirs", "SKILL.md"), "---\nname: theirs\n---\n# Theirs")
+	os.Remove(sb.ConfigPath)
+
+	sb.RunCLIInDir(work, "init", "--source", "./skills", "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+	result := sb.RunCLIInDir(other, "list", "-g", "--no-tui")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "mine")
+	result.AssertOutputNotContains(t, "theirs")
+}
+
+// $PWD keeps the name of a link the user went through, and ".." of that name is
+// another folder than the one the system means.
+func TestInit_RelativeSourceFromALinkedFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, link := filepath.Join(sb.Root, "dotfiles", "repo"), filepath.Join(sb.Root, "short")
+	sb.WriteFile(filepath.Join(sb.Root, "dotfiles", "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	if err := os.MkdirAll(repo, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(repo, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows resolves .. by name")
+	}
+	for _, source := range []string{"../skills", link + "/../skills"} { // the second is what "$PWD/../skills" gives
+		os.Remove(sb.ConfigPath)
+		sb.RunCLIInDir(link, "init", "--source", source, "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+		result := sb.RunCLIInDir(sb.Root, "list", "-g", "--no-tui")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "mine")
 	}
 }

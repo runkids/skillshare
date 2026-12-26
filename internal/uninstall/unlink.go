@@ -5,6 +5,7 @@ import (
 
 	"skillshare/internal/install"
 	"skillshare/internal/sourcelink"
+	"skillshare/internal/utils"
 )
 
 // UnlinkResult separates a completed link removal from metadata cleanup faults.
@@ -26,6 +27,13 @@ func Unlink(sourceDir, trashDir, name string) (UnlinkResult, error) {
 		return UnlinkResult{}, err
 	}
 	var result UnlinkResult
+	if utils.EmptyFolderAt(sourceDir) != "" {
+		// Sync takes a source with nothing in it for a drive that is not
+		// connected. As after uninstalling every skill, metadata tells them apart.
+		if result.MetadataErr = install.NewMetadataStore().Save(sourceDir); result.MetadataErr != nil {
+			return result, nil
+		}
+	}
 	store, err := install.LoadMetadataWithMigration(sourceDir, "")
 	if err != nil {
 		result.MetadataErr = err

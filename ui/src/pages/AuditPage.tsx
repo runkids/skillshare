@@ -477,6 +477,12 @@ export default function AuditPage() {
   );
 }
 
+/** A changed-file finding is turned off with the whole integrity check, and low analyzability not at all. */
+const canIgnore = (f: AuditFinding) => {
+  const rule = f.ruleId || f.pattern;
+  return !!rule && !rule.startsWith('content-') && rule !== 'low-analyzability';
+};
+
 /** One resource with its findings. LOW and INFO stay collapsed unless the reader asks for them. */
 function ResultGroup({
   result,
@@ -536,7 +542,7 @@ function ResultGroup({
         </span>
         {!!f.relatedLocations?.length && <RelatedLocations locations={f.relatedLocations} />}
       </div>
-      {(f.ruleId || f.pattern) && (
+      {canIgnore(f) && (
         <Button variant="ghost" size="sm" onClick={() => onIgnore(f)}>
           {t('audit.ignore.button')}
         </Button>

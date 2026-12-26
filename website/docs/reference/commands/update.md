@@ -121,6 +121,8 @@ Possible `status` values: `updated`, `merged`, `conflict`, `skipped`, `failed`, 
 
 When a batch update finds remote skills already at the upstream commit, it leaves them alone and counts them in an `up_to_date` field. The field is omitted when the count is zero.
 
+Skills counted in `up_to_date` or `pruned` have no entry in `items`.
+
 The optional `warnings` array lists problems found while selecting skills, such as a missing name or a broken source link. These warnings do not increase `skipped` or cause an otherwise successful update to fail. If every requested name or group is rejected, the output is only `error`, with the reasons.
 
 `new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
@@ -189,6 +191,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 Only updatable skills (tracked repos or skills with metadata) are processed. Skills not found are warned but don't cause failure. However, if any skill is **blocked by the security audit gate**, the batch command exits with a non-zero code.
+
+If a skill or tracked repo fails to update, the command reports the reason, continues with the rest, then exits with code 1. `--group` and `--all` do the same.
 
 ### Glob Patterns
 
@@ -287,7 +291,7 @@ If `.metadata.json` declares a tracked repo (`tracked: true`) but its clone dire
 
 This applies to both global and project (`-p`) mode. To recreate the clones from metadata, run no-argument [install](/docs/reference/commands/install) (see [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)).
 
-In global mode, you can instead run `skillshare uninstall <name> -g` to remove an unwanted declaration without a checkout; nothing moves to trash and there is no trash undo. Project mode suggests `skillshare install -p` and does not support declaration-only removal.
+In global mode, you can instead run `skillshare uninstall <name> -g` to remove an unwanted declaration without a checkout; nothing moves to trash and there is no trash undo. In project mode, `skillshare uninstall <name> -p` also removes it from the shared `config.yaml`.
 
 ## Unpacked Plugin Skills
 
@@ -473,6 +477,8 @@ skillshare update my-skill --force
 To keep your edits and take the upstream changes as well, use `--merge` instead; see [Merging upstream changes](#merging-upstream-changes).
 
 On the dashboard's **Updates** tab, the skill shows **Modified locally** and a **View changes** button that shows its changes and offers **Merge** or **Force overwrite local edits**; you can also tick **Force overwrite local edits** before updating it, or use **Merge** or **Force Retry** on the skipped row. Updating it from the skill's own page shows the changes and offers **Merge** beside discarding them. `update --dry-run` reports the skill as one it would skip, whether you name it or use `--all`. It does not check upstream, so the preview cannot tell which of the other skills changed or were deleted there. A modified skill that was also deleted upstream is kept until you add `--force`, even with `--prune`.
+
+`update` and `install --force` refuse to replace a skill whose folder contains another separately installed skill, because replacing the folder would delete it. If a plugin unpacked the inner skill, unpack the plugin again with a different `--into`, then use `skillshare move` on any edited copy left behind. If the inner folder is a tracked repo, push or copy your changes in it, uninstall it, and install it again outside the skill. Otherwise move the inner skill out with `skillshare move`.
 
 An agent edited since install is protected as well. When a newer version would overwrite the edits, the update is skipped: `skillshare check agents` reports the agent with `update available upstream`, and `update agents` lists it under **Modified locally**. Merge with `skillshare update agents <name> --merge`, or on the dashboard use **Merge** or **Force Retry** on the skipped row, or update from the agent's own page.
 

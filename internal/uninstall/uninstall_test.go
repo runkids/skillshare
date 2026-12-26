@@ -765,9 +765,53 @@ func TestRun_RefusesBundleSkillWhileItsBundleIsDeclared(t *testing.T) {
 	if !exists(owned.Path) || !exists(kept.Path) {
 		t.Fatal("a refused item must stay in the source")
 	}
+	f.opts.Store.Set("aws/missing", &install.MetadataEntry{Source: "x", Bundle: "demo"})
+	record := Item{Name: "aws/missing", MetadataOnly: true, SkillRecord: true}
+	var bErr *BundleSkillError
+	if err := Run([]Item{record}, f.opts).Results[0].Err; !errors.As(err, &bErr) {
+		t.Fatalf("record without a folder: got %v, want BundleSkillError", err)
+	}
+	// Only the named record goes, so a bundle skill below it is no obstacle.
+	f.opts.Store.Set("aws", &install.MetadataEntry{Source: "github.com/example/aws"})
+	if err := Run([]Item{{Name: "aws", MetadataOnly: true, SkillRecord: true}}, Options{SourceDir: t.TempDir(), Store: f.opts.Store, BundleDeclared: f.opts.BundleDeclared}).Results[0].Err; err != nil {
+		t.Fatalf("record above a bundle skill: %v", err)
+	}
 
 	declared = false
 	if err := Run([]Item{owned}, f.opts).Results[0].Err; err != nil {
 		t.Fatalf("bundle no longer declared: %v", err)
+	}
+}
+
+// The folder may come back between resolving the name and removing the record.
+func TestRun_SkillRecordKeptWhenFolderIsBack(t *testing.T) {
+	source := t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "plain"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("plain", &install.MetadataEntry{Source: "github.com/example/plain"})
+	out := Run([]Item{{Name: "plain", MetadataOnly: true, SkillRecord: true}}, Options{SourceDir: source, Store: store})
+	if !errors.Is(out.Results[0].Err, ErrSkillRecordChanged) || !store.Has("plain") {
+		t.Fatalf("result: %+v, records: %v", out.Results[0], store.List())
+	}
+}
+
+// An empty folder in the source reads as a drive that is not connected, so
+// uninstall leaves none behind.
+func TestRun_RemovesFoldersItEmpties(t *testing.T) {
+	f := newFixture(t)
+	items := []Item{f.skill(t, "grp/deep/one"), f.skill(t, "other/two")}
+	f.skill(t, "other/kept")
+	for _, res := range Run(items, f.opts).Results {
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+	}
+	if exists(filepath.Join(f.source, "grp")) {
+		t.Error("grp is left behind empty")
+	}
+	if !exists(filepath.Join(f.source, "other", "kept", "SKILL.md")) || !exists(f.source) {
+		t.Error("removed more than the emptied folders")
 	}
 }

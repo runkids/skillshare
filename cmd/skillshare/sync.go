@@ -522,7 +522,7 @@ func cmdSync(args []string) error {
 		printIgnoredSkills(ignoreStats)
 
 		// One-liner path-overlap hint — points users at `doctor` for details.
-		printSyncOverlapHint(cfg.Targets, cfg.Projects, "", jsonOutput, cfg.Mode, discoveredSkills)
+		printSyncOverlapHint(cfg.Targets, cfg.Projects, "", jsonOutput, cfg.Mode, cfg.EffectiveSkillsSource(), discoveredSkills)
 
 		// Opportunistic cleanup of expired trash items
 		if !dryRun {
@@ -1006,7 +1006,7 @@ func printSyncHelp() {
 			{"--all", "Sync skills, agents, extras, MCP and hooks"},
 			{"--plugins", "With --all, also sync plugins (runs each Agent's native installer)"},
 			{"-n, --dry-run", "Preview changes without applying"},
-			{"-f, --force", "Force sync (overwrite local changes)"},
+			{"-f, --force", "Force sync (overwrite local changes, remove skills whose source folder is empty)"},
 			{"--json", "Output results as JSON"},
 			{"-q, --quiet", "Suppress token summary and budget warnings"},
 			{"-p, --project", "Use project-level config"},

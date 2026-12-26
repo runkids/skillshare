@@ -63,13 +63,14 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 	}
 	if len(checks) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
+		ui.Next(warnUndeclaredSkills(runtime)...)
 		return summary, nil
 	}
 
 	// A lock that cannot be relied on fails before anything is installed.
 	if frozenFailed(checks) > 0 {
 		summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks, false)
-		return summary, renderFrozen(checks, lockPath, start, nil, nil)
+		return summary, renderFrozen(checks, lockPath, start, nil, nil, nil)
 	}
 
 	missing := map[string]bool{}
@@ -117,7 +118,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 		}
 	}
 	summary.Frozen, summary.FailedSkills = checks, frozenFailedNames(checks, false)
-	return summary, renderFrozen(checks, lockPath, start, missing, reasons)
+	return summary, renderFrozen(checks, lockPath, start, missing, reasons, func() []string { return warnUndeclaredSkills(runtime) })
 }
 
 func frozenFailedNames(checks []install.FrozenCheck, lockOnly bool) []string {
@@ -138,7 +139,7 @@ func frozenFailed(checks []install.FrozenCheck) int { return len(frozenFailedNam
 // renderFrozen prints one row per skill and the closing line, and returns the
 // error that makes the exit code non-zero when any skill failed. installed
 // names the skills this run installed; reasons says why an install failed.
-func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time, installed map[string]bool, reasons map[string]string) error {
+func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time, installed map[string]bool, reasons map[string]string, undeclared func() []string) error {
 	labels := make([]string, len(checks))
 	for i, c := range checks {
 		labels[i] = c.Name
@@ -200,7 +201,7 @@ func renderFrozen(checks []install.FrozenCheck, lockPath string, start time.Time
 	if failed == 0 {
 		ui.Done(ui.MarkOK, "Lock verified · "+plural(checked, "skill"), took)
 		ui.Note(lockPath + " unchanged")
-		ui.Next("skillshare sync", "link them into your targets")
+		ui.Next(append([]string{"skillshare sync", "link them into your targets"}, undeclared()...)...)
 		return nil
 	}
 	var msg string

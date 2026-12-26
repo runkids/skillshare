@@ -393,7 +393,7 @@ func TestCopyFallbackMissingManifestIsSyncedButUnowned(t *testing.T) {
 	if err != nil || extra.Synced != 0 || extra.Skipped != 1 || extra.Preserved != 1 {
 		t.Errorf("result=%+v err=%v", extra, err)
 	}
-	if status := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, ""); status != "synced" {
+	if status := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, nil); status != "synced" {
 		t.Errorf("status=%q", status)
 	}
 	os.Remove(filepath.Join(src, "a.md"))

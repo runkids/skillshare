@@ -30,7 +30,7 @@ In project mode, adoption updates only the moved declared skill's config entry,
 ignore rule and existing lock pin. A stale record without a move leaves those
 files unchanged; unrelated remote installs are not added to the project manifest.
 
-Sync runs every target. A target whose sync fails, or whose own settings are invalid (for example a skills path that is a file), is reported as failed and skipped; the rest still sync and the command exits non-zero. Config-wide problems (source, global `mode`/`target_naming`, `git_root`, extras) still stop sync before any target runs. Under `target_naming: standard`, a skill name must equal its directory name and use at most 64 lowercase letters (any script), digits and single hyphens, with no leading or trailing `-` and no underscores; other skills are warned and skipped. Skills that share a name sync under their full path names (`_team-a__ui`, `_team-b__ui`) instead, and a skill at the top of the source keeps its name; if a full path name is itself another skill's name, that skill is warned and skipped. To give each its own name, rename one (its folder and its `name:`) or adjust filters. `target_naming: prefixed` (copy mode only; merge or symlink targets fail validation, and `status` and `doctor` flag them before sync, `target list` too for targets under `targets:`, with the fix `mode: copy`) applies the same rules except that `name:` need not match the directory (sync lists such skills), then names each skill inside a tracked repo `<repo>-<name>` (repo folder without `_`, e.g. `mattpocock-skills-prototype`) in both the folder and the copy's `name:`, so same-named skills from different repos both sync; a name already starting with the repo is kept, and prefixed names over 64 characters are skipped. Switching between namings renames managed entries in place; switching away from `prefixed`, a skill whose `name:` differs from its directory is copied again and its old copy pruned.
+Sync runs every target. A target whose sync fails, or whose own settings are invalid (for example a skills path that is a file), is reported as failed and skipped; the rest still sync and the command exits non-zero. Links and copies whose source folder is empty are kept with a warning, because the folder's drive may not be connected: ask the user whether they deleted the skills before you delete that folder or add `--force`. Config-wide problems (source, global `mode`/`target_naming`, `git_root`, extras) still stop sync before any target runs. Under `target_naming: standard`, a skill name must equal its directory name and use at most 64 lowercase letters (any script), digits and single hyphens, with no leading or trailing `-` and no underscores; other skills are warned and skipped. Skills that share a name sync under their full path names (`_team-a__ui`, `_team-b__ui`) instead, and a skill at the top of the source keeps its name; if a full path name is itself another skill's name, that skill is warned and skipped. To give each its own name, rename one (its folder and its `name:`) or adjust filters. `target_naming: prefixed` (copy mode only; merge or symlink targets fail validation, and `status` and `doctor` flag them before sync, `target list` too for targets under `targets:`, with the fix `mode: copy`) applies the same rules except that `name:` need not match the directory (sync lists such skills), then names each skill inside a tracked repo `<repo>-<name>` (repo folder without `_`, e.g. `mattpocock-skills-prototype`) in both the folder and the copy's `name:`, so same-named skills from different repos both sync; a name already starting with the repo is kept, and prefixed names over 64 characters are skipped. Switching between namings renames managed entries in place; switching away from `prefixed`, a skill whose `name:` differs from its directory is copied again and its old copy pruned.
 
 ### Sync modes (quick reference)
 
@@ -132,6 +132,9 @@ A skill folder whose name is disabled in the source root's `.skillignore` or `.s
 
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 
+Even with `--force`, a skill is skipped if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing it could delete them; rename its folder in the
+target, and the `name:` in its `SKILL.md` to match, to collect it.
+
 ## commit and Git scope
 
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.
@@ -158,6 +161,18 @@ push always sends only the current branch there. Remove the file from the listed
 commits with the `git rebase -i <commit>` shown in the error and amend them
 before retrying; skillshare never rewrites history automatically. A later
 removal does not erase earlier contents. Removal-only commits remain pushable.
+
+If the user moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp`
+names) from its place in the Git repository to a folder outside it, `commit` and `push` (dry runs included) refuse when committing would delete
+its files from the repository, because other machines would lose them on their next pull.
+Ask the user which they want: move it back, replacing any link at its old
+location, and restore its path in `config.yaml` if it changed; or stop backing it up there
+by running the last two commands in the error. Its `git commit -a` also commits every other
+pending change to tracked files. If a link remains at the old location, `push` would upload
+it, so first add the path the error names to `.gitignore`, without a trailing slash, and run
+the `git rm -r --cached` command it shows. Never swap in another folder: that deletes its
+backup. Otherwise `push` succeeds and warns that it does not back up that source (a moved
+`mcp.yaml` gets no such warning).
 
 **Project mode:** Use `git push` directly on the project repo.
 

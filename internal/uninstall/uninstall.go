@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	gosync "sync"
 
 	"skillshare/internal/git"
@@ -27,7 +28,8 @@ type Item struct {
 	Path         string // logical path below the source
 	TrashName    string // name of the trash entry, which decides where restore puts it
 	Repo         bool   // tracked repo; like one inside a folder, refused while dirty unless forced
-	MetadataOnly bool   // remove only the declaration; Path and Gitignore are ignored
+	MetadataOnly bool   // remove only the record; Path is ignored
+	SkillRecord  bool   // the MetadataOnly record is of a plain skill without a folder
 	Gitignore    string // .gitignore entry to drop once removed; "" for none
 }
 
@@ -44,6 +46,10 @@ type Options struct {
 	// skips the ownership check, which the bundle service itself relies on to
 	// trash the skills it owns.
 	BundleDeclared func(bundle string) bool
+	// AdoptMoved makes the records of skills moved by hand follow them, so that
+	// an uninstalled one takes its record along; nil skips it. It runs after the
+	// metadata-only items, whose records must not move.
+	AdoptMoved func() error
 }
 
 // ErrDirty refuses a tracked repo with uncommitted changes.
@@ -54,6 +60,10 @@ var ErrInsideRepo = errors.New("inside a tracked repo; uninstall the repo instea
 
 // ErrNotDeclared refuses metadata-only removal when the declaration is gone.
 var ErrNotDeclared = errors.New("no tracked repository declaration")
+
+// ErrSkillRecordChanged refuses to forget a skill whose folder is back or
+// whose record is gone.
+var ErrSkillRecordChanged = errors.New("its folder exists again or its record is gone; run uninstall again")
 
 // ErrCheckoutRestored refuses a stale metadata-only selection, even with force.
 var ErrCheckoutRestored = errors.New("checkout now exists; refresh and confirm checkout removal")
@@ -102,6 +112,7 @@ type Result struct {
 // that failed after items were already removed.
 type Outcome struct {
 	Results      []Result
+	AdoptErr     error
 	GitignoreErr error
 	SaveErr      error
 }
@@ -169,9 +180,8 @@ func checkDirty(repoPath string) error {
 	return nil
 }
 
-// Run uninstalls the items in order: metadata-only items forget a declaration;
-// other items check move-out and git state, then move to trash. Only trashed
-// items drop .gitignore entries. The pruned metadata is saved once at the end.
+// Run uninstalls the items: metadata-only items go first and forget a record;
+// other items check move-out and git state, then move to trash. The pruned metadata is saved once at the end.
 func Run(items []Item, o Options) Outcome {
 	out := Outcome{Results: make([]Result, len(items))}
 	names := map[string]bool{}
@@ -183,11 +193,29 @@ func Run(items []Item, o Options) Outcome {
 			// Recheck the resolved name after confirmation, never the caller's Path.
 			if err := CheckRecordOnly(o.SourceDir, item.Name); err != nil {
 				out.Results[i].Err = err
+			} else if item.SkillRecord {
+				if owned := BundleSkills(item, o); len(owned) > 0 {
+					out.Results[i].Err = &owned[0]
+				} else if o.Store.ForgetSkillWithoutFolder(o.SourceDir, item.Name) {
+					forgot = true
+				} else {
+					out.Results[i].Err = ErrSkillRecordChanged
+				}
 			} else if o.Store.ForgetTrackedRepo(item.Name) {
 				forgot = true
 			} else {
 				out.Results[i].Err = ErrNotDeclared
 			}
+			if out.Results[i].Err == nil && item.Gitignore != "" {
+				gitignore = append(gitignore, item.Gitignore)
+			}
+		}
+	}
+	if o.AdoptMoved != nil && slices.ContainsFunc(items, func(item Item) bool { return !item.MetadataOnly }) {
+		out.AdoptErr = o.AdoptMoved()
+	}
+	for i, item := range items {
+		if item.MetadataOnly {
 			continue
 		}
 		out.Results[i] = Result{Item: item, Err: moveOut(item, o)}
@@ -218,11 +246,11 @@ func Run(items []Item, o Options) Outcome {
 	return out
 }
 
-// BundleSkills lists the skills at or below the item that a still-declared
+// BundleSkills lists the skills the item removes that a still-declared
 // unpacked plugin bundle owns. A skill whose bundle is no longer declared, for
 // example after plugin remove kept an edited copy, is not listed.
 func BundleSkills(item Item, o Options) []BundleSkillError {
-	if item.MetadataOnly || o.Store == nil || o.BundleDeclared == nil {
+	if item.MetadataOnly && !item.SkillRecord || o.Store == nil || o.BundleDeclared == nil {
 		return nil
 	}
 	var owned []BundleSkillError
@@ -231,6 +259,9 @@ func BundleSkills(item Item, o Options) []BundleSkillError {
 		entry := o.Store.Get(key)
 		if entry == nil || entry.Bundle == "" {
 			continue
+		}
+		if item.SkillRecord && filepath.ToSlash(install.KeyToRelPath(key, entry)) != item.Name {
+			continue // only the skill itself goes
 		}
 		d, ok := declared[entry.Bundle]
 		if !ok {
@@ -289,6 +320,7 @@ func moveOut(item Item, o Options) error {
 	if err := saveMetadata(trashPath, saved); err != nil {
 		return &TrashError{Err: err}
 	}
+	sourcefs.RemoveEmptyParents(o.SourceDir, item.Path, o.Follow)
 	return nil
 }
 

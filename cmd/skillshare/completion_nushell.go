@@ -82,6 +82,7 @@ export extern "skillshare project" [
     --scan: path
     --machine-local
     --shared
+    --force(-f)
     --sync
     --dry-run(-n)
     --yes
@@ -619,6 +620,7 @@ export extern "skillshare target" [
     --skills: string         # Sync skills to this target (true or false)
     --no-skills              # With add: do not sync skills to the new target
     --all(-a)                # With remove: remove all targets
+    --force(-f)              # With remove: remove even when the source folder is not available or empty
     --dry-run(-n)            # With --skills=false: preview removed links
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config

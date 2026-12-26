@@ -786,6 +786,36 @@ func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
 	path := s.auditRulesPath()
 	var err error
 
+	var rules []audit.CompiledRule
+	if s.IsProjectMode() {
+		rules, err = audit.ListRulesWithProject(s.projectRoot)
+	} else {
+		rules, err = audit.ListRules()
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list rules: "+err.Error())
+		return
+	}
+	// The audit page sends the pattern of a finding, which for a built-in check
+	// is the name of that check.
+	if req.Severity == "" && req.Pattern != "" && audit.IsSingleCheck(rules, req.Pattern) {
+		req.ID, req.Pattern = req.Pattern, ""
+	}
+	switch {
+	case req.Pattern != "":
+		if err = audit.CheckRulePattern(rules, req.Pattern); req.Severity == "" && req.Enabled && audit.HasPatternEntry(path, req.Pattern) {
+			err = nil
+		}
+	case req.ID != "" && req.Severity != "":
+		err = audit.CheckRuleSeverityIDs(rules, []string{req.ID})
+	case req.ID != "":
+		err = audit.CheckRuleIDs(rules, []string{req.ID}, req.Enabled)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	// Severity override takes precedence when provided
 	if req.Severity != "" {
 		if req.Pattern != "" {

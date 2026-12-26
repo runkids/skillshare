@@ -31,7 +31,7 @@ export interface ChangeRow {
   detail?: string;
   /** False for rows sync leaves alone (kept local copies, conflicts) */
   counts: boolean;
-  /** Edited inside the target: sync keeps it unless Force is on */
+  /** Edited inside the target, or its source folder is empty: sync keeps it unless Force is on */
   edited?: boolean;
   /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
   diff?: string;
@@ -103,7 +103,9 @@ export function resourceGroups(
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
-      const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
+      const emptyFolder = item.skill === '(empty source folder)';
+      const warning =
+        item.skill === '(target naming)' || item.skill === '(skill selection)' || emptyFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
@@ -118,6 +120,16 @@ export function resourceGroups(
           text: 'sync.skipped.ambiguousVariant',
           counts: false,
         });
+      else if (emptyFolder)
+        rows.push({
+          ...row,
+          name: /([^\\/]+), which is empty/.exec(item.reason ?? '')?.[1] ?? item.skill,
+          icon: force ? 'remove' : 'kept',
+          text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
+          detail: item.reason,
+          counts: force,
+          edited: true,
+        });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
       else if (item.reason === FOLDER_LINK)
@@ -131,10 +143,10 @@ export function resourceGroups(
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force)
+            : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({
@@ -736,11 +748,20 @@ export async function runSync(run: SyncRun) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
     else await mcpApi.configure({}, await recheck(), true);
   }
+  let hookWarnings: string[] | undefined;
   if (reviewedHooks) {
-    if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
-    else await hooksApi.configure({}, await recheckHooks(), true);
+    const revision = await recheckHooks();
+    const { plan } = run.project
+      ? await hooksApi.syncProject(run.project.path, revision)
+      : await hooksApi.configure({}, revision, true);
+    hookWarnings = plan?.warnings;
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return {
+    resources,
+    failures,
+    ...(hookWarnings && { hookWarnings }),
+    ...(listingError && { listingError }),
+  };
 }
 
 /** Each independent remedy needed for the skipped skills. */

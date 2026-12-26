@@ -42,6 +42,7 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-ex
 complete -c skillshare -n '__fish_skillshare_using_command project' -l scan -x -a '(__fish_complete_directories)' -d 'Also add Git checkouts below this folder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l machine-local -d 'Save a new project on this machine only'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l shared -d 'Save in config.yaml, or also remove its copy'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l force -s f -d 'Edit, remove: also remove links whose source is not available or empty'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-include -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-exclude -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l sync
@@ -356,6 +357,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l help -s h 
 # target remove
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l all -s a -d 'Remove all targets'
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l force -s f -d 'Remove even when the source folder is not available or empty'
 
 # upgrade
 complete -c skillshare -n '__fish_skillshare_using_command upgrade' -l dry-run -s n -d 'Preview changes'

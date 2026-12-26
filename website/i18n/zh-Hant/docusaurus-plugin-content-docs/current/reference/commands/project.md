@@ -20,7 +20,7 @@ skillshare project edit <project> [options]
 skillshare project sync <project> [--dry-run] [--json]
 skillshare project localize <project> [--dry-run] [--json]
 skillshare project share <project> [--yes] [--dry-run] [--json]
-skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
+skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--json]
 ```
 
 `add` 需要一個已存在的資料夾，以及至少一個 target。其他指令接受 project 的有效名稱（自訂名稱或資料夾 basename）或它的根路徑。要明確指定根路徑，請在相對路徑前加上 `./` 或 `../`。如果一個沒有前綴的參數同時符合某個 project 的名稱和另一個 project 的根路徑，指令會回報這兩個候選，而不會替你挑一個。Symlink 別名會維持為各自獨立的註冊。
@@ -43,6 +43,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--shared` | add, remove | add：即使 [`projects_storage`](#local-registrations) 為 `machine-local`，也儲存到 `config.yaml`。remove：同時移除本機所覆寫專案在 `config.yaml` 中的副本 |
 | `--sync` | add, edit | 儲存後同步這個 project 的 skills、agents 與 extras；不啟用 force |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 預覽，不寫入也不提示確認 |
+| `--force`, `-f` | edit, remove | 即使 source 資料夾無法使用或是空的，也移除 merge 模式的 skill 連結；不會複製回其中的 skill |
 | `--yes` | remove, share | 略過確認；非預覽情況下以 JSON 輸出移除時必須提供。share 只在 `config.yaml` 中已有該專案的不同設定時才會詢問 |
 | `--json` | all | 結構化輸出；也請一併檢查程序的結束碼 |
 | `--global`, `-g` | all | 明確指定 global 範圍（也是這個指令的預設值） |
@@ -77,7 +78,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan` 接受根路徑內的資料夾（`.` 代表根路徑本身），並在其中尋找 checkout：含有 `.git` 資料夾，或含有連結 worktree 的 `.git` 檔案的資料夾。找到 checkout 後不再往下搜尋。掃描資料夾底下的隱藏資料夾、`node_modules` 與連結都會略過，所以 `.worktrees` 這類隱藏資料夾請明確指定。尚不存在的掃描資料夾，或無法讀取的資料夾，會略過並產生警告。
+`--scan` 接受根路徑內的資料夾（`.` 代表根路徑本身），並在其中尋找 checkout：含有 `.git` 資料夾，或含有連結 worktree 的 `.git` 檔案的資料夾。找到 checkout 後不再往下搜尋。掃描資料夾底下的隱藏資料夾、`node_modules`、submodule 與連結都會略過，所以 `.worktrees` 這類隱藏資料夾請明確指定。尚不存在的掃描資料夾，或無法讀取的資料夾，會略過並產生警告。
 
 每個 checkout 都會成為一般的專案項目。不會儲存任何掃描設定，`project edit`、`project remove` 與 `--machine-local` 照常運作。只有執行指令時才會掃描，所以新增 clone 或 worktree 後請再執行一次。它只會新增專案：
 
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 移除會從專案所在的位置刪除它。從 `config.yaml` 移除專案，會讓所有使用該檔案的機器都失去該專案，確認提示中也會說明這一點。如果本機覆寫了 `config.yaml` 中的專案，移除只會刪除本機的副本：`config.yaml` 中的版本會重新生效，JSON 結果會在 `remaining` 中回報。加上 `--shared` 則兩者都移除。
 
 移除時會先分離 skills，再移除專案。整個資料夾的連結會被移除；merge 模式的連結在 source 內容仍存在時會變成本機副本；copy 模式的檔案會保留，只移除其 manifest。仍被某個存續且啟用的 target 擁有的路徑會被保留。
+
+在 merge 模式下，如果 source 資料夾或其中的某個資料夾（例如用 [`link`](/docs/reference/commands/link) 加入的資料夾）無法使用或是空的（例如所在的磁碟沒有連接），就無法複製回其中的 skill。這時移除不會做任何更改，並以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製這些 skill 的情況下移除連結和該專案。
 
 移除時也會把該專案的 [extras](/docs/reference/targets/configuration#projects) 從資料夾中取走，效果與 `extras <project>@<extra> --remove-target <path> --prune` 相同：單一檔案 extra 的 target 會恢復成 Skillshare 取代之前的樣子，目錄 extra 會失去 sync 放入的檔案。`config.yaml` 中仍有宣告的 extras 會保留。dry run 會把它們列在 `removed` 中，但不會改動。
 
@@ -157,7 +160,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 儲存位置為 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定時，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。請保持狀態目錄為本機位置。識別碼依解析後的設定檔目的地決定；設定檔符號連結別名共用狀態，搬移目的地會使用新註冊。讀取不建立檔案，無效版本或內容會拒絕載入。
 
-儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。原始設定編輯器會在寫入前，把提交的 YAML 與本機專案合併後再驗證。
+儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。如果轉換後（例如因為新名稱 `<project>@<tool>`）下次 sync 會改變某個資料夾收到的 skill 或 agent，也無法轉換；訊息會列出這些項目。原始設定編輯器會在寫入前，把提交的 YAML 與本機專案合併後再驗證。
 
 ## 讓同步的檔案不出現在 git status 中 {#git-exclude}
 
@@ -169,7 +172,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 之後每次 sync 都會把它放進該資料夾的路徑列入 checkout 的 `.git/info/exclude`。Git 會像讀取 `.gitignore` 一樣讀取這個檔案，但它不會被 commit。儲存庫中的內容不會改變，因此不影響團隊成員。
 
-- **只包含 sync 放入的內容。** 清單中有 sync 放在專案工具資料夾裡的 skill 與 agent 項目、copy manifest，以及專案自身或頂層 extras 寫在該資料夾內的檔案，包括 transform extension 產生的檔案（與 extras 狀態相同，位於產生檔案名稱處的檔案即計入）。每一行都固定指向一個路徑，所以你在同一資料夾中自己建立的 skill 仍會顯示在 `git status` 中。
+- **只包含 sync 放入的內容。** 清單中有 sync 放在專案工具資料夾裡的 skill 與 agent 項目、copy manifest，以及專案自身或頂層 extras 寫在該資料夾內的檔案，包括 transform extension 產生的檔案（位於產生檔案名稱處的檔案即計入，之後編輯過的也算）。每一行都固定指向一個路徑，所以你在同一資料夾中自己建立的 skill 仍會顯示在 `git status` 中。
 - **每個專案一個區塊。** 這些行位於 `# BEGIN SKILLSHARE PROJECT <folder>` 與 `# END SKILLSHARE PROJECT <folder>` 之間。每次 sync 都會重寫該區塊，所以移除的 target 或 skill 不會留下行。區塊之外的行屬於你，保持不變。
 - **變更在儲存時生效。** `project add`、`project edit` 和儀表板的儲存會立即重寫該區塊，所以關閉該設定會移除它。向該資料夾寫入並儲存設定的儀表板變更也一樣，例如在其中新增的 instructions location。`project remove` 會刪除它。
 - **已追蹤的檔案不列入。** 儲存庫已經追蹤的放入路徑不會列出，因為 `info/exclude` 無法隱藏它們。`skillshare doctor` 會對每一個這樣的路徑發出警告，也會對不在 Git 工作樹內的專案資料夾發出警告。

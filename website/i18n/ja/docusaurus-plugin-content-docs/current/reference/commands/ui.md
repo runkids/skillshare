@@ -111,7 +111,7 @@ Git の競合比較ではファイル全体のバージョンを選びます。�
 
 `/collect`、`/install`、`/search`、`/trash`、`/backup`、`/log`、`/doctor` などの古いリンクは新しい場所にリダイレクトされ、`/analyze` と `/skills?tab=analyze` は `target` を保ったまま `/context` の **Context** ページにリダイレクトされます。
 
-**Files** タブでは、エディタの横（幅の狭いウィンドウでは下）にパネルが表示されます。`config.yaml` の場合、カーソル位置のフィールドが何をするか、ファイルの構造、未保存の変更が表示されます。ignore ファイルの場合、現在のパターンが何を隠しているかが一覧表示されます。`Cmd+S` / `Ctrl+S` で保存します。**Audit -> Rules -> Edit YAML** のルールエディタには同じパネルに加え、貼り付けた行に対してルールの正規表現を実行する **Test** タブがあります。
+**Files** タブでは、エディタの横（幅の狭いウィンドウでは下）にパネルが表示されます。`config.yaml` の場合、カーソル位置のフィールドが何をするか、ファイルの構造、未保存の変更が表示されます。ignore ファイルの場合、現在のパターンが何を隠しているかが一覧表示されます。`Cmd+S` / `Ctrl+S` で保存します。開いた後に `config.yaml` が変更されていた場合（たとえばターミナルで Target が追加された場合）、保存しても何も書き込まれず、入力したテキストは残り、現在のファイルを再読み込みできます。保存に成功すると、置き換えられたバージョンが[ファイル履歴](./backup.md#file-history)に残ります。**Audit -> Rules -> Edit YAML** のルールエディタには同じパネルに加え、貼り付けた行に対してルールの正規表現を実行する **Test** タブがあります。
 
 ### テーマシステム
 
@@ -194,10 +194,10 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | POST | `/api/audit/rules/reset` | カスタムルールを削除し、組み込みのデフォルトに戻す |
 | PATCH | `/api/audit/policy` | `blockThreshold`、`profile`、またはその両方を設定 |
 | GET | `/api/log` | オプションのフィルタ付きでログエントリを一覧 |
-| GET | `/api/config` | 設定を YAML として取得 |
-| PUT | `/api/config` | 設定 YAML を更新 |
+| GET | `/api/config` | 設定を YAML として取得。内容そのものに対応する `revision` 付き |
+| PUT | `/api/config` | 設定 YAML を更新。`GET` で得た `revision` を送ると、その後ファイルが変更されていた場合に `409` とエラーコード `config_changed` で保存を拒否する。送らない場合は、現在の内容をそのまま置き換える |
 | GET | `/api/skillignore` | `.skillignore` の内容、ある場合は `.skillignore.local` の内容、ignore の統計を取得 |
-| PUT | `/api/skillignore` | `.skillignore` の内容を更新 |
+| PUT | `/api/skillignore` | `.skillignore` の内容を更新。`/api/config` と同じく `GET` の `revision` を送れる |
 | GET | `/api/doctor` | すべてのヘルスチェックを実行（JSON） |
 | GET | `/api/doctor/stream` | すべてのヘルスチェックを Server-Sent Events で実行。チェックが見つかるたびに `check` イベントを送る。時間のかかるチェックはまず状態 `pending` で届き、同じ名前の後続の `check` イベントで置き換えられる。その結果を必要としないチェックは先に届く。最後に `/api/doctor` と同じ JSON を `done` で送る |
 | GET | `/api/health` | 死活監視プローブ。サーバーの準備ができると `200` を返す |

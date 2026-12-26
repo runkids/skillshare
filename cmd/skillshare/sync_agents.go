@@ -361,6 +361,9 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
 			row.Warnings = append(row.Warnings, kept)
 			totals.warnings = append(totals.warnings, kept)
+			if !jsonOutput {
+				fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), kept)
+			}
 		case len(r.Skipped) > 0:
 			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
 			row.Warnings = append(row.Warnings, kept)

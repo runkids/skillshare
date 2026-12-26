@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -75,6 +76,9 @@ type MetadataEntry struct {
 	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.
 	ContentHash string `json:"content_hash,omitempty"`
+	// NotInstalled marks a skill without a folder that an install from the
+	// config could not install: reconcile keeps its record for the next one.
+	NotInstalled bool `json:"not_installed,omitempty"`
 }
 
 // NewMetadataStore returns an empty store with version 1.
@@ -137,8 +141,8 @@ func (s *MetadataStore) GetExact(relPath string) *MetadataEntry {
 // For full-path keys it returns the key as-is; for legacy basename keys
 // it prepends the entry's Group.
 func KeyToRelPath(key string, entry *MetadataEntry) string {
-	if entry != nil && entry.Group != "" && !strings.HasPrefix(key, entry.Group+"/") {
-		return entry.Group + "/" + key
+	if entry != nil && entry.Group != "" && !strings.HasPrefix(key, path.Clean(entry.Group)+"/") {
+		return path.Join(entry.Group, key)
 	}
 	return key
 }
@@ -152,6 +156,19 @@ func (s *MetadataStore) MigrateLegacyKey(fullPath string, existing *MetadataEntr
 	s.Remove(filepath.Base(fullPath))
 	s.Set(fullPath, existing)
 	return true
+}
+
+// belowUnavailableLink reports whether rel lies below a link whose target
+// cannot be read, such as an unmounted drive.
+func belowUnavailableLink(sourcePath, rel string) bool {
+	for dir := path.Dir(rel); dir != "." && dir != "/"; dir = path.Dir(dir) {
+		full := filepath.Join(sourcePath, filepath.FromSlash(dir))
+		if _, err := os.Lstat(full); err == nil {
+			_, err := os.Stat(full)
+			return err != nil
+		}
+	}
+	return false
 }
 
 // MovedEntryKey returns the key of the recorded skill that dir, found at
@@ -178,13 +195,8 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 			continue
 		}
 		// Below a source link that cannot be read, the skill may still exist.
-		if first, _, nested := strings.Cut(old, "/"); nested {
-			top := filepath.Join(sourcePath, first)
-			if _, err := os.Lstat(top); err == nil {
-				if _, err := os.Stat(top); err != nil {
-					continue
-				}
-			}
+		if belowUnavailableLink(sourcePath, old) {
+			continue
 		}
 		if hashes == nil {
 			var err error
@@ -201,6 +213,17 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 		found = key
 	}
 	return found, nil
+}
+
+// Release makes a plugin's skill the user's own. A copy from a remote source keeps
+// its record, so update still protects the edits and can bring upstream back. A copy
+// from a local plugin keeps only its place: update has nothing to overwrite it from,
+// and the folder still counts as a separate skill.
+func (e *MetadataEntry) Release() {
+	e.Bundle = ""
+	if e.RepoURL == "" && !e.IsArchive() {
+		*e = MetadataEntry{Group: e.Group, Into: e.Into}
+	}
 }
 
 // LocallyModified reports whether a remote skill's files at dir differ from
@@ -512,23 +535,39 @@ func (s *MetadataStore) ForgetTrackedRepo(rel string) bool {
 		if filepath.ToSlash(KeyToRelPath(key, s.Get(key))) != rel {
 			continue
 		}
-		s.forgetName(rel, unlinkedWith)
+		s.forgetName(rel)
 		return true
 	}
 	return false
+}
+
+// ForgetSkillWithoutFolder removes what the store holds for a plain skill whose
+// folder is gone, and nothing below it: those skills have records of their own.
+// It reports false when the folder is back.
+func (s *MetadataStore) ForgetSkillWithoutFolder(sourceDir, rel string) bool {
+	rel = cleanName(rel)
+	key := SkillRecordWithoutFolder(sourceDir, s, rel)
+	if key == "" {
+		return false
+	}
+	s.Remove(key)
+	delete(s.AuditAccepted, rel)
+	delete(s.TargetOverrides, rel)
+	s.pruneBaselines()
+	return true
 }
 
 // ForgetUnlinkedName removes records and acceptances at or below a removed
 // source link, including ordinary records normalized by reconcile. It never
 // reads the link's referent. Removal uses the existing resolved/legacy paths.
 func (s *MetadataStore) ForgetUnlinkedName(rel string) bool {
-	return s.forgetName(rel, unlinkedWith)
+	return s.forgetName(rel)
 }
 
-func (s *MetadataStore) forgetName(rel string, matches func(string, *MetadataEntry, string) bool) bool {
+func (s *MetadataStore) forgetName(rel string) bool {
 	rel = cleanName(rel)
 	before := len(s.Entries) + len(s.AuditAccepted) + len(s.TargetOverrides)
-	s.removeByNames(map[string]bool{rel: true}, matches)
+	s.removeByNames(map[string]bool{rel: true}, unlinkedWith)
 	for accepted := range s.AuditAccepted {
 		if accepted == rel || strings.HasPrefix(accepted, rel+"/") {
 			delete(s.AuditAccepted, accepted)
@@ -569,9 +608,86 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	if sourceDir == "" {
 		sourceDir = filepath.Dir(destPath)
 	}
+	return writeMetadataBatch(sourceDir, []metadataWrite{{destPath, meta}})
+}
+
+type metadataWrite struct {
+	destPath string
+	meta     *SkillMeta
+}
+
+func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+	// Reload at flush time to retain audit acceptances and upstream baselines.
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, w := range writes {
+		applied, err := applyMetadata(store, sourceDir, w.destPath, w.meta)
+		if err != nil {
+			return err
+		}
+		changed = changed || applied
+	}
+	if changed {
+		return store.Save(sourceDir)
+	}
+	return nil
+}
+
+// markNotInstalled notes which of the skills an install from the config handled
+// have no folder. A skill the user declined, true in declined, is let go.
+func markNotInstalled(sourceDir string, declined map[string]bool) error {
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		return err
+	}
+	repos := store.TrackedDeclarations()
+	changed := false
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		rel := filepath.ToSlash(KeyToRelPath(key, entry))
+		no, handled := declined[rel]
+		// A member an older version recorded as its own repo is not worth retrying.
+		if !handled || entry.Source == "" || entry.Tracked && !slices.Contains(repos, key) {
+			continue
+		}
+		_, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(rel)))
+		if missing := err != nil && !no; entry.NotInstalled != missing {
+			entry.NotInstalled = missing
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return store.Save(sourceDir)
+}
+
+// ClearInstalledMarks drops the not-installed mark of each skill that has a
+// folder by now. It reports whether it dropped any.
+func (s *MetadataStore) ClearInstalledMarks(sourceDir string) bool {
+	changed := false
+	for key, entry := range s.Entries {
+		if !entry.NotInstalled {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(sourceDir, filepath.FromSlash(KeyToRelPath(key, entry)))); err == nil {
+			entry.NotInstalled = false
+			changed = true
+		}
+	}
+	return changed
+}
+
+func applyMetadata(store *MetadataStore, sourceDir, destPath string, meta *SkillMeta) (bool, error) {
 	rel, err := filepath.Rel(sourceDir, destPath)
 	if err != nil {
-		return fmt.Errorf("relative path: %w", err)
+		return false, fmt.Errorf("relative path: %w", err)
 	}
 	rel = filepath.ToSlash(rel)
 	if meta.Kind == MetadataKindAgent {
@@ -582,11 +698,6 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 	group := ""
 	if idx := strings.LastIndex(rel, "/"); idx >= 0 {
 		group = rel[:idx]
-	}
-
-	store, loadErr := LoadMetadata(sourceDir)
-	if loadErr != nil {
-		return loadErr
 	}
 
 	// Use full relative path as key to avoid collisions between grouped
@@ -616,10 +727,10 @@ func WriteMetaToStore(sourceDir, destPath string, meta *SkillMeta) error {
 		ContentHash: meta.ContentHash,
 	}
 	if !meta.Locked && sameSubdirFiles(store.Get(rel), entry) {
-		return nil
+		return false, nil
 	}
 	store.Set(rel, entry)
-	return store.Save(sourceDir)
+	return true, nil
 }
 
 // sameSubdirFiles reports whether entry reinstalled the files old recorded
@@ -657,7 +768,19 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 		store.Entries = make(map[string]*MetadataEntry)
 	}
 	store.dropOSMetadataHashes()
+	store.releaseLocalPluginSkills()
 	return &store, nil
+}
+
+// releaseLocalPluginSkills finishes the release of skills an earlier version let go:
+// it cleared Bundle but kept the plugin's source, from which update overwrote the
+// user's edits. Only plugins record type "local" with a subdirectory.
+func (s *MetadataStore) releaseLocalPluginSkills() {
+	for _, e := range s.Entries {
+		if e != nil && !e.Tracked && e.Bundle == "" && e.Type == "local" && e.Subdir != "" {
+			e.Release()
+		}
+	}
 }
 
 // dropOSMetadataHashes removes OS metadata files from recorded hashes. Hashes

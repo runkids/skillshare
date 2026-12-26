@@ -196,6 +196,8 @@ copy mode が作ったコピーのうち、編集されていないものは、�
 
 symlink mode に切り替えると、target フォルダー全体がリンクに置き換わります。skillshare が作ったリンクと編集されていないコピーは取り除かれ、自分で作ったファイルは source へ移動します。target のファイルが source の内容と異なる場合、その後に移動またはアンインストールした skill の編集済みコピーがある場合、source の外のフォルダーを指すリンクがある場合、sync は何も変更せずに停止し、その名前を表示します。編集内容を source にコピーしてもう一度 sync するか、`sync --force` で source の内容を優先してください。source に対応するものがないリンクは、手動で削除する必要があります。copy mode が `prefixed` naming のために書き換えた `name:` は編集とみなされません。ただし、コピーの作成後に source の skill が変わった場合は除きます。コピー内の `.git` フォルダーは自分で作ったファイルとして source へ移動します。source の同じ場所にすでに `.git` がある場合、sync は停止します。
 
+agents フォルダーはもっと単純で、中のファイルが source へ移動することはありません。フォルダーが空の場合、または source へのリンクと、source に今もある agent の編集されていないコピーだけの場合、次の sync でリンクに置き換わります。それ以外のものが入っているフォルダーは、`sync agents --force` を実行するまでそのまま残ります。`--force` はその中身を削除します。
+
 symlink mode から別の mode に切り替えると、次の sync で source フォルダー全体へのリンクが実際のフォルダーに置き換わります。skills、agents、extras のいずれも同じで、`--force` は不要です。その後のフォルダーには、フィルターに一致する項目だけが入り、source は変わりません。source 以外の場所を指すリンクは、そのまま残ります。
 
 ### target ごとの上書き(推奨)
@@ -314,7 +316,7 @@ targets:
 
 merge mode と copy mode の両方で、`sync` は自動的に孤立ファイルを削除します。
 
-- 削除された source Skill を指す **symlink** は常に削除される
+- 削除された source Skill を指す **symlink** は削除される（[source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）
 - `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
 - マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
 - **source の外を指す壊れたリンク** は、マニフェストに記録がある場合（source を移動した後など）だけ削除される。他のツールやユーザーが作った壊れたリンクは、警告とともに保持される
