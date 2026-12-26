@@ -37,7 +37,6 @@ func localKindFixture(t *testing.T) (target, source string) {
 	}
 
 	skill(filepath.Join(target, "mine"))
-	skill(filepath.Join(target, "copied"))
 	skill(filepath.Join(target, ".hidden"))
 	if err := os.MkdirAll(filepath.Join(target, "notes"), 0o755); err != nil {
 		t.Fatal(err)
@@ -51,7 +50,31 @@ func localKindFixture(t *testing.T) (target, source string) {
 	link(filepath.Join(other, "gone"), "broken")
 	link(filepath.Join(other, "made-here"), "recorded")
 
-	m := &Manifest{Managed: map[string]string{"copied": "abc", "recorded": "symlink"}}
+	m := &Manifest{Managed: map[string]string{"recorded": "symlink"}}
+	for _, name := range []string{"gone", "reincluded", "copied"} {
+		dir := filepath.Join(target, name)
+		skill(dir)
+		if name == "reincluded" {
+			if err := os.WriteFile(filepath.Join(dir, ".DS_Store"), []byte("finder"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sum, err := DirChecksum(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Managed[name] = sum
+	}
+	if err := os.WriteFile(filepath.Join(target, "copied", "SKILL.md"), []byte("edited"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(target, "gone", "__pycache__")
+	if err := os.Mkdir(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cache, "x.pyc"), []byte("cache"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := WriteManifest(target, m); err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +91,8 @@ func TestClassifyLocal(t *testing.T) {
 		copy  LocalKind
 	}{
 		{"mine", LocalSkill, LocalSkill},
-		// A copy the manifest records is skillshare's in copy mode; in merge mode
-		// it stays listed until sync prunes it.
+		{"gone", NotLocal, NotLocal},
+		{"reincluded", NotLocal, NotLocal},
 		{"copied", LocalSkill, NotLocal},
 		{".hidden", NotLocal, NotLocal},
 		{"notes", NotLocal, NotLocal},

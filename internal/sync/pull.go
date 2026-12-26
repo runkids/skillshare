@@ -82,9 +82,10 @@ const (
 
 // ClassifyLocal reports what the entry name in targetPath is. The target
 // status count, collect and diff all use it, so they list the same skills.
-// In copy mode, folders the manifest records are skillshare's copies; in merge
-// mode they are listed until sync prunes them, so collect can still keep them,
-// unless the source root's ignore rules disable them.
+// Copy mode excludes all recorded folders. After switching to merge, edited
+// copies remain collectable until sync, unless the source root's ignore rules
+// disable them. A prefixed name rewritten by sync also looks edited because the
+// manifest records the original checksum.
 func ClassifyLocal(targetPath, name, sourcePath, syncMode string, manifest *Manifest) LocalKind {
 	var scan localClassifier
 	return scan.classify(targetPath, name, sourcePath, syncMode, manifest)
@@ -105,7 +106,7 @@ func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string
 	if err != nil {
 		return NotLocal
 	}
-	// The SKILL.md check costs a stat, so it runs last.
+	// Check SKILL.md before hashing a recorded directory.
 	if utils.IsLinkMode(path, info.Mode()) {
 		absSource, absErr := filepath.Abs(sourcePath)
 		if absErr != nil || manifest.Records(name) || linksIntoSource(path, absSource) || !HasSkillFile(path) {
@@ -120,6 +121,9 @@ func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string
 		c.ignore = skillignore.ReadMatcher(sourcePath)
 	}
 	if disabledInSource(c.ignore, sourcePath, name) {
+		return NotLocal
+	}
+	if manifest.copyUnedited(name, path, nil) {
 		return NotLocal
 	}
 	return LocalSkill

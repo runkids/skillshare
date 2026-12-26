@@ -121,6 +121,10 @@ func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool 
 		return false
 	}
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
+	if err == nil && sum != recorded {
+		// A former ! rule may have included files the current patterns skip.
+		sum, err = DirChecksum(dir)
+	}
 	return err == nil && sum == recorded
 }
 
