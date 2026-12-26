@@ -476,13 +476,13 @@ func (s *Service) applyPluginToWorkspace(
 	warnings := append(skillWarnings, mcpWarnings...)
 
 	if opts.dryRun {
-		items = appendDryRunItems(items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
+		items = s.appendDryRunItems(store, opts.force, items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
 		return prev, items, warnings, nil
 	}
 	// A server that would run something else is a change the user reviews first:
 	// stop before anything is written, with the plan listing what changes.
 	if unconfirmed := unconfirmedMCPs(plannedMCPs, opts); len(unconfirmed) > 0 {
-		items = appendDryRunItems(items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
+		items = s.appendDryRunItems(store, opts.force, items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
 		return prev, items, warnings, fmt.Errorf("%w: %s", ErrMCPChangeUnconfirmed, strings.Join(unconfirmed, ", "))
 	}
 
@@ -497,12 +497,6 @@ func (s *Service) applyPluginToWorkspace(
 	if auditErr != nil {
 		return prev, items, warnings, auditErr
 	}
-	// Record --accept-audit acceptances in the store that publishBundleSkills saves:
-	// a separate save of the metadata file would be overwritten by it.
-	for _, stg := range staged {
-		store.AcceptFindings(stg.plan.relPath, stg.accepted)
-	}
-
 	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, items, opts)
 	items = append(items, pubItems...)
 	warnings = append(warnings, pubWarnings...)
@@ -565,6 +559,19 @@ func conflictItem(kind, name, bundleName string) ItemAction {
 		Action: "conflict",
 		Reason: fmt.Sprintf("%s not unpacked by bundle %q already uses this name; skipped", what, bundleName),
 	}
+}
+
+func (s *Service) skillRemoval(store *install.MetadataStore, rel string, force bool) ItemAction {
+	action := ItemAction{Kind: "skill", Name: rel, Action: "remove"}
+	entry := store.GetByPath(rel)
+	if !force && entry != nil && len(entry.FileHashes) > 0 {
+		dir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
+		if hashes, err := install.ComputeFileHashes(dir); err == nil && !maps.Equal(hashes, entry.FileHashes) {
+			action.Action = "modified"
+			action.Reason = "edited locally; kept on disk as your own (skillshare uninstall removes it)"
+		}
+	}
+	return action
 }
 
 func (s *Service) planBundleSkills(
@@ -633,6 +640,15 @@ func (s *Service) planBundleSkills(
 	for _, rel := range slices.Sorted(maps.Keys(prevOwned)) {
 		if !selectedPaths[rel] {
 			toRemove = append(toRemove, rel)
+			// All selected skills share the same destination directory. Stage
+			// unchanged copies too if that directory will move to trash.
+			if strings.HasPrefix(b.Into+"/", rel+"/") && s.skillRemoval(store, rel, opts.force).Action == "remove" {
+				for i := range planned {
+					if planned[i].action == "up_to_date" {
+						planned[i].action = "install"
+					}
+				}
+			}
 		}
 	}
 	return planned, toRemove, modifiedItems, warnings, nil
@@ -738,12 +754,12 @@ func (s *Service) planBundleMCPs(
 	return planned, toRemove, modifiedItems, warnings, nil
 }
 
-func appendDryRunItems(items []ItemAction, plannedSkills []plannedSkill, skillsToRemove []string, plannedMCPs []plannedMCP, mcpsToRemove []string) []ItemAction {
+func (s *Service) appendDryRunItems(store *install.MetadataStore, force bool, items []ItemAction, plannedSkills []plannedSkill, skillsToRemove []string, plannedMCPs []plannedMCP, mcpsToRemove []string) []ItemAction {
 	for _, ps := range plannedSkills {
 		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
 	}
 	for _, rel := range skillsToRemove {
-		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
+		items = append(items, s.skillRemoval(store, rel, force))
 	}
 	for _, pm := range plannedMCPs {
 		items = append(items, plannedMCPItem(pm))
@@ -909,18 +925,15 @@ func (s *Service) publishBundleSkills(
 	var items []ItemAction
 	var warnings []string
 
-	// Trashing a replaced copy prunes its audit acceptances. The plugin's copy
-	// keeps the ones this run accepted, and a skill the bundle already owned
-	// (a local edit --force replaces) keeps its earlier ones too.
+	// Moving a skill or its parent to trash prunes its audit acceptances.
+	// Keep earlier acceptances only for copies the bundle already owned.
 	var takeovers []string
 	accepted := map[string][]string{}
 	for _, stg := range staged {
-		if !stg.plan.takeover {
-			continue
-		}
 		rel := stg.plan.relPath
-		takeovers = append(takeovers, rel)
-		accepted[rel] = stg.accepted
+		if stg.plan.takeover {
+			takeovers = append(takeovers, rel)
+		}
 		if e := store.GetByPath(rel); e != nil && e.Bundle == b.Name {
 			accepted[rel] = slices.Clone(store.AuditAccepted[rel])
 		}
@@ -928,62 +941,54 @@ func (s *Service) publishBundleSkills(
 	if err := s.trashSkills(root, store, takeovers, opts.force); err != nil {
 		return nil, items, warnings, err
 	}
-	for rel, keys := range accepted {
-		store.AcceptFindings(rel, keys)
+	// Check and move deselected parents before installing anything under them.
+	var removed []string
+	for _, rel := range skillsToRemove {
+		action := s.skillRemoval(store, rel, opts.force)
+		items = append(items, action)
+		if action.Action == "modified" {
+			store.GetByPath(rel).Release()
+			warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
+		} else {
+			removed = append(removed, rel)
+		}
 	}
+	trashErr := s.trashSkills(root, store, removed, opts.force)
 
+	var installErr error
 	for _, stg := range staged {
 		ps := stg.plan
 		name := filepath.FromSlash(ps.relPath)
 		if err := root.RemoveAll(name); err != nil {
-			return nil, items, warnings, fmt.Errorf("replace skill %q: %w", ps.relPath, err)
+			installErr = fmt.Errorf("replace skill %q: %w", ps.relPath, err)
+			break
 		}
 		if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
-			return nil, items, warnings, err
+			installErr = err
+			break
 		}
 		if err := root.CopyIn(stg.stageDir, name); err != nil {
-			return nil, items, warnings, fmt.Errorf("install skill %q: %w", ps.relPath, err)
+			installErr = fmt.Errorf("install skill %q: %w", ps.relPath, err)
+			break
 		}
 		hashes, err := install.ComputeFileHashes(ps.destDir)
 		if err != nil {
-			return nil, items, warnings, fmt.Errorf("hash skill %q: %w", ps.relPath, err)
+			installErr = fmt.Errorf("hash skill %q: %w", ps.relPath, err)
+			break
 		}
+		store.AcceptFindings(ps.relPath, accepted[ps.relPath])
+		store.AcceptFindings(ps.relPath, stg.accepted)
 		store.Set(ps.relPath, buildSkillMetadataEntry(b, pi, ps.item, acq, hashes))
 		owned[ps.relPath] = true
 		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
 	}
 
-	var removed []string
-	for _, rel := range skillsToRemove {
-		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
-		entry := store.GetByPath(rel)
-		if entry != nil && len(entry.FileHashes) > 0 && !opts.force {
-			if curHashes, err := install.ComputeFileHashes(destDir); err == nil && !maps.Equal(curHashes, entry.FileHashes) {
-				items = append(items, ItemAction{
-					Kind:   "skill",
-					Name:   rel,
-					Action: "modified",
-					Reason: "edited locally; kept on disk as your own (skillshare uninstall removes it)",
-				})
-				warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
-				// The bundle lets it go, as remove does: it is the user's to uninstall,
-				// and later updates leave it alone.
-				entry.Bundle = ""
-				store.Set(rel, entry)
-				continue
-			}
-		}
-		removed = append(removed, rel)
-		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
-	}
-	// Save the records of the skills written above even when the move to
-	// trash fails, so the next update does not take them for local edits.
-	trashErr := s.trashSkills(root, store, removed, opts.force)
+	// Persist releases and completed installs even if a later move or copy failed.
 	if err := store.Save(s.SkillsSource); err != nil {
-		return nil, items, warnings, errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
+		return nil, items, warnings, errors.Join(trashErr, installErr, fmt.Errorf("save skill metadata: %w", err))
 	}
-	if trashErr != nil {
-		return nil, items, warnings, trashErr
+	if trashErr != nil || installErr != nil {
+		return nil, items, warnings, errors.Join(trashErr, installErr)
 	}
 	return owned, items, warnings, nil
 }
@@ -1483,25 +1488,15 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 	var removed []string
 
 	for _, rel := range slices.Sorted(maps.Keys(ownedSkills)) {
-		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
-		entry := store.GetByPath(rel)
-		if entry != nil && len(entry.FileHashes) > 0 && !force {
-			if curHashes, err := install.ComputeFileHashes(destDir); err == nil && !maps.Equal(curHashes, entry.FileHashes) {
-				res.Items = append(res.Items, ItemAction{
-					Kind:   "skill",
-					Name:   rel,
-					Action: "modified",
-					Reason: "edited locally; kept on disk (use --force to remove)",
-				})
-				res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept (use --force to remove)", rel))
-				if !dryRun && entry != nil {
-					entry.Bundle = ""
-					store.Set(rel, entry)
-				}
-				continue
+		action := s.skillRemoval(store, rel, force)
+		res.Items = append(res.Items, action)
+		if action.Action == "modified" {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits. Removing the plugin keeps it as your own. You can then run skillshare uninstall %s", rel, rel))
+			if !dryRun {
+				store.GetByPath(rel).Release()
 			}
+			continue
 		}
-		res.Items = append(res.Items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
 		removed = append(removed, rel)
 	}
 

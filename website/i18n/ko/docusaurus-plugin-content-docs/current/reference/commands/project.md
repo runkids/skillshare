@@ -77,7 +77,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan`에는 루트 안의 폴더를 지정합니다(`.`은 루트 자체). 그 폴더에서 checkout, 즉 `.git` 폴더나 연결된 worktree의 `.git` 파일이 있는 폴더를 찾습니다. checkout 안은 더 찾지 않습니다. 스캔 폴더 아래의 숨김 폴더, `node_modules`, 링크는 건너뛰므로 `.worktrees` 같은 숨김 폴더는 직접 지정하세요. 아직 없는 스캔 폴더나 읽을 수 없는 폴더는 경고와 함께 건너뜁니다.
+`--scan`에는 루트 안의 폴더를 지정합니다(`.`은 루트 자체). 그 폴더에서 checkout, 즉 `.git` 폴더나 연결된 worktree의 `.git` 파일이 있는 폴더를 찾습니다. checkout 안은 더 찾지 않습니다. 스캔 폴더 아래의 숨김 폴더, `node_modules`, submodule, 링크는 건너뛰므로 `.worktrees` 같은 숨김 폴더는 직접 지정하세요. 아직 없는 스캔 폴더나 읽을 수 없는 폴더는 경고와 함께 건너뜁니다.
 
 각 checkout은 일반 프로젝트 항목이 됩니다. 스캔 설정은 저장되지 않으며 `project edit`, `project remove`, `--machine-local`은 평소처럼 동작합니다. 스캔은 명령을 실행할 때만 하므로, 새 clone이나 worktree를 만든 뒤에는 다시 실행하세요. 추가만 합니다:
 

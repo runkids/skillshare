@@ -89,6 +89,15 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 			source = gitRemoteOrigin(path)
 		}
 		if source == "" {
+			// A skill released from a local plugin has neither source nor type; its
+			// record still marks the folder as a separate skill. An install that could
+			// not record its source has a type, and its record goes.
+			if existing != nil && existing.Type == "" {
+				if store.MigrateLegacyKey(fullPath, existing) {
+					result.changed = true
+				}
+				result.live[fullPath] = true
+			}
 			return nil
 		}
 
