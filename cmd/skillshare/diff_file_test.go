@@ -199,6 +199,7 @@ func TestCopiedMtimeLeavesOutIgnoredFiles(t *testing.T) {
 // it. A live link to another location is kept, so diff says nothing about it.
 func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, source, "README.md", "not a skill")
 	if err := os.Symlink(filepath.Join(source, "removed"), filepath.Join(target, "removed")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}

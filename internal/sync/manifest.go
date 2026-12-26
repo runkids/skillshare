@@ -31,8 +31,8 @@ type Manifest struct {
 	// that converted it, so an extra sharing the target folder leaves it alone.
 	SourceDirs map[string]string `json:"source_dirs,omitempty"`
 	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
-	// Origins maps an entry name to the source path (RelPath) of the skill it
-	// was copied from, copy mode only. A name passes between skills when a
+	// Origins maps an entry name to the source path (RelPath) of the skill or
+	// agent it was copied from. A name passes between skills when a
 	// shared name appears or goes, so an unchanged stamp alone is not enough.
 	Origins   map[string]string `json:"origins,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`

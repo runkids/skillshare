@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -35,6 +36,234 @@ func TestMoveToTrash(t *testing.T) {
 	// Trash path should be under trashBase
 	if rel, err := filepath.Rel(trashBase, trashPath); err != nil || rel == "" {
 		t.Error("trash path should be under trashBase")
+	}
+}
+
+func TestMoveToTrashLongNameMetadata(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(123456789 * time.Nanosecond)
+		name := strings.Repeat("a", 220)
+		root := t.TempDir()
+		src := filepath.Join(root, name)
+		if err := os.Mkdir(src, 0755); err != nil {
+			t.Fatal(err)
+		}
+		entry, err := MoveToTrash(src, name, filepath.Join(root, "trash"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(MetadataFile(entry), []byte("{}"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestMoveToTrashSameSecond(t *testing.T) {
+	// Freeze the clock so both removals see exactly the same timestamp.
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		base := filepath.Join(root, "trash")
+		agentBase := filepath.Join(base, "agents")
+		agent := filepath.Join(root, "notes.md")
+		src := filepath.Join(root, "notes")
+		for _, version := range []string{"first", "second"} {
+			if err := os.Mkdir(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{"SKILL.md", version + ".md"} {
+				if err := os.WriteFile(filepath.Join(src, file), []byte(version), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := MoveToTrash(src, "notes", base); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(agent, []byte(version), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := MoveAgentToTrash(agent, "", "notes", agentBase); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		items := List(base)
+		if len(items) != 2 || !items[0].Date.After(items[1].Date) {
+			t.Fatalf("expected two entries newest first, got %+v", items)
+		}
+		for _, version := range []string{"second", "first"} {
+			entry := FindByName(base, "notes")
+			if entry == nil {
+				t.Fatalf("missing %s version", version)
+			}
+			dest := t.TempDir()
+			if err := Restore(entry, dest); err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Join(dest, "notes")
+			files, err := os.ReadDir(dir)
+			if err != nil || len(files) != 2 {
+				t.Fatalf("restored %s files = %v, err = %v", version, files, err)
+			}
+			for _, file := range []string{"SKILL.md", version + ".md"} {
+				if data, err := os.ReadFile(filepath.Join(dir, file)); err != nil || string(data) != version {
+					t.Fatalf("%s version of %s = %q, err = %v", version, file, data, err)
+				}
+			}
+
+			agentEntry := FindByName(agentBase, "notes")
+			if agentEntry == nil {
+				t.Fatalf("missing %s agent", version)
+			}
+			if err := RestoreAgent(agentEntry, dest); err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(dest, "notes.md")); err != nil || string(data) != version {
+				t.Fatalf("%s agent = %q, err = %v", version, data, err)
+			}
+		}
+	})
+}
+
+// List skips the skills trash's reserved agents folder, which a skill group
+// can also be named.
+func TestMoveToTrashSameSecondInAgentsGroup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		src := filepath.Join(root, "notes")
+		for _, version := range []string{"first", "second"} {
+			if err := os.Mkdir(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(version), 0644); err != nil {
+				t.Fatal(err)
+			}
+			path, err := MoveToTrash(src, "agents/notes", filepath.Join(root, "trash"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(path, "SKILL.md")); err != nil || string(data) != version {
+				t.Fatalf("trashed %s = %q, err = %v", version, data, err)
+			}
+		}
+	})
+}
+
+func TestCopyToTrashSameSecond(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		base := filepath.Join(t.TempDir(), "trash")
+		src := filepath.Join(t.TempDir(), "notes")
+		if err := os.Mkdir(src, 0755); err != nil {
+			t.Fatal(err)
+		}
+		for _, version := range []string{"first", "second"} {
+			if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(version), 0644); err != nil {
+				t.Fatal(err)
+			}
+			path, err := CopyToTrash(src, "team/notes", base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(path, "SKILL.md")); err != nil || string(data) != version {
+				t.Fatalf("copy of %s = %q, err = %v", version, data, err)
+			}
+		}
+		if items := List(base); len(items) != 2 {
+			t.Fatalf("expected two entries, got %+v", items)
+		}
+	})
+}
+
+func TestMoveToTrashRemovalOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want string
+	}{
+		{"Gap", "third"},
+		{"DST", "second"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				base := t.TempDir()
+				src := filepath.Join(t.TempDir(), "notes")
+				remove := func(version string) string {
+					t.Helper()
+					if err := os.Mkdir(src, 0755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(version), 0644); err != nil {
+						t.Fatal(err)
+					}
+					path, err := MoveToTrash(src, "notes", base)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return path
+				}
+
+				if tc.name == "Gap" {
+					first := remove("first")
+					remove("second")
+					if err := Delete(first); err != nil {
+						t.Fatal(err)
+					}
+					remove("third")
+				} else {
+					loc, err := time.LoadLocation("America/Los_Angeles")
+					if err != nil {
+						t.Fatal(err)
+					}
+					old := time.Local
+					time.Local = loc
+					defer func() { time.Local = old }()
+					// One second before 01:59:59 PDT rolls back to 01:00:00 PST.
+					time.Sleep(time.Until(time.Date(2025, 11, 2, 8, 59, 59, 0, time.UTC)))
+					remove("first")
+					time.Sleep(time.Second)
+					remove("second")
+				}
+
+				entry := FindByName(base, "notes")
+				if entry == nil {
+					t.Fatal("missing notes")
+				}
+				dest := t.TempDir()
+				if err := Restore(entry, dest); err != nil {
+					t.Fatal(err)
+				}
+				data, err := os.ReadFile(filepath.Join(dest, "notes", "SKILL.md"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(data) != tc.want {
+					t.Fatalf("restored %q, want %q", data, tc.want)
+				}
+			})
+		})
+	}
+}
+
+func TestMoveToTrashOccupiedCopyDestination(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "notes")
+	if err := os.Mkdir(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("new"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Another removal claims the destination after the initial check.
+	_, err := moveToTrash(src, "notes", filepath.Join(root, "trash"), func(_, dst string) error {
+		if err := os.Mkdir(dst, 0755); err != nil {
+			t.Fatal(err)
+		}
+		return os.ErrExist
+	})
+	if err == nil {
+		t.Fatal("copy fallback merged into an occupied destination")
+	}
+	if _, err := os.Stat(filepath.Join(src, "SKILL.md")); err != nil {
+		t.Fatalf("source should remain intact: %v", err)
 	}
 }
 

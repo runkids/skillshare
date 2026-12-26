@@ -145,10 +145,55 @@ func (o mcpOptions) applyToolFlags(t mcp.ToolPolicy) mcp.ToolPolicy {
 	return t
 }
 
+func mcpHasJSONFlag(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if arg == "--json" {
+			return true
+		}
+	}
+	return false
+}
+
+func mcpJSONError(err error, asJSON bool) error {
+	var silent *jsonSilentError
+	if err != nil && asJSON && !errors.As(err, &silent) {
+		return writeJSONError(err)
+	}
+	return err
+}
+
+func writeMCPResultJSON(result *mcp.Result, cmdErr error) error {
+	var payload any = result
+	if cmdErr != nil {
+		payload = struct {
+			*mcp.Result
+			Error string `json:"error,omitempty"`
+		}{Result: result, Error: cmdErr.Error()}
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(payload); err != nil {
+		return err
+	}
+	if cmdErr != nil {
+		return &jsonSilentError{cause: cmdErr}
+	}
+	return nil
+}
+
 func cmdMCP(args []string) (resultErr error) {
+	asJSON := mcpHasJSONFlag(args)
+	subCmd := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		subCmd = args[0]
+	}
 	defer func() {
 		if errors.Is(resultErr, errMCPCancelled) {
 			resultErr = nil
+		}
+		if subCmd != "serve" && subCmd != "check" {
+			resultErr = mcpJSONError(resultErr, asJSON)
 		}
 	}()
 	helpArgs := args
@@ -232,11 +277,15 @@ func cmdMCP(args []string) (resultErr error) {
 	}
 }
 
-func cmdSyncMCP(args []string) error {
+func cmdSyncMCP(args []string) (resultErr error) {
 	if wantsHelp(args) {
 		printMCPHelp()
 		return nil
 	}
+	asJSON := mcpHasJSONFlag(args)
+	defer func() {
+		resultErr = mcpJSONError(resultErr, asJSON)
+	}()
 	service, rest, err := mcpContext(args)
 	if err != nil {
 		return err
@@ -262,10 +311,12 @@ func cmdSyncMCP(args []string) error {
 			return err
 		}
 		if p.Blocked {
-			if !o.json {
-				printMCPConflictReplaceHint(service, p, o.replaceEntries)
+			conflictErr := fmt.Errorf("MCP conflicts found; no files changed")
+			if o.json {
+				return &jsonSilentError{cause: conflictErr}
 			}
-			return fmt.Errorf("MCP conflicts found; no files changed")
+			printMCPConflictReplaceHint(service, p, o.replaceEntries)
+			return conflictErr
 		}
 		return nil
 	}
@@ -273,10 +324,13 @@ func cmdSyncMCP(args []string) error {
 	result, err := service.ApplyResolved(o.revision, o.replaceEntries)
 	logMCPOp(service.ConfigPath, "sync mcp", start, err)
 	if result != nil {
-		if outputErr := printMCPResult(result, o.json); outputErr != nil {
+		if o.json {
+			return writeMCPResultJSON(result, err)
+		}
+		if outputErr := printMCPResult(result, false); outputErr != nil {
 			return outputErr
 		}
-		if result.Plan != nil && result.Plan.Blocked && !o.json {
+		if result.Plan != nil && result.Plan.Blocked {
 			printMCPConflictReplaceHint(service, result.Plan, o.replaceEntries)
 		}
 	}

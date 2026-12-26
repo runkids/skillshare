@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 // setServerGitRoot rewrites the test server's config file with a given git_root
@@ -980,6 +981,9 @@ func TestHandleGitCommit_SourceLinkWarning(t *testing.T) {
 				if strings.Count(response.Message, operation+" will stage source link") != 1 || !strings.Contains(response.Message, "/_dev-skills") {
 					t.Fatalf("missing or duplicate warning: %s", response.Message)
 				}
+				if !dryRun && len(response.Warnings) != 1 {
+					t.Fatalf("warnings = %v, want the source link one", response.Warnings)
+				}
 			})
 		}
 	}
@@ -1019,5 +1023,44 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 	}
 	if rr.Code != http.StatusOK || len(resp.SyncResults) == 0 || !slices.ContainsFunc(resp.Warnings, func(w string) bool { return strings.Contains(w, "skill listing limit") }) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestGitOutsideSource(t *testing.T) {
+	s, _ := newTestServer(t)
+	outside := filepath.Join(t.TempDir(), "skills")
+	setServerGitRoot(t, "root", outside)
+	base := config.BaseDir()
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	git := func(args ...string) string { return testutil.RunGit(t, base, args...) }
+	git("remote", "add", "origin", testutil.SetupBareRemoteRepo(t, t.TempDir()))
+	addSkill(t, filepath.Join(base, "skills"), "demo")
+	git("add", "skills")
+	git("commit", "-m", "track skills")
+	head := git("rev-parse", "HEAD")
+	if err := os.Rename(filepath.Join(base, "skills"), outside); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-u", "skills")
+	for _, path := range []string{"/api/git/commit", "/api/push"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"message":"x"}`)))
+		if rr.Code != 400 || !strings.Contains(rr.Body.String(), "skills/demo") || git("rev-parse", "HEAD") != head {
+			t.Fatalf("%s: %d %s", path, rr.Code, rr.Body.String())
+		}
+	}
+	git("commit", "-m", "Stop tracking skills")
+	for _, body := range []string{`{"dryRun":true}`, `{}`, `{}`} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(body)))
+		var resp pushResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || rr.Code != 200 || !slices.ContainsFunc(resp.NotBackedUp, func(u config.UnbackedSource) bool {
+			return u.Name == "skills" && utils.SameDir(u.Path, outside)
+		}) {
+			t.Fatalf("%d %s", rr.Code, rr.Body.String())
+		}
 	}
 }

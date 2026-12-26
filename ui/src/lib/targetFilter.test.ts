@@ -19,6 +19,7 @@ const target = (filters: Partial<Target>): Target => ({
   include: [],
   exclude: [],
   expectedSkillCount: 0,
+  missingSkillCount: 0,
   skillsEnabled: true,
   ...filters,
 });

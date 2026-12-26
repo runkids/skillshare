@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
 )
 
@@ -178,12 +181,15 @@ func cmdAuditRulesEnable(mode runMode, args []string) error {
 }
 
 func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
+	start := time.Now()
 	cwd, _ := os.Getwd()
 	rulesPath := auditRulesPathForMode(mode, cwd)
 
 	verb := "Enabled"
+	action := "enable"
 	if !enabled {
 		verb = "Disabled"
+		action = "disable"
 	}
 
 	var pattern string
@@ -204,8 +210,21 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 		}
 	}
 
+	rules, err := auditRulesForMode(mode, cwd)
+	if err != nil {
+		return err
+	}
 	if pattern != "" {
-		if err := audit.TogglePattern(rulesPath, pattern, enabled); err != nil {
+		if err := audit.CheckRulePattern(rules, pattern); err != nil && !(enabled && audit.HasPatternEntry(rulesPath, pattern)) {
+			return err
+		}
+		err = audit.TogglePattern(rulesPath, pattern, enabled)
+		writeAuditRulesLog(mode, cwd, start, map[string]any{
+			"action":  action,
+			"pattern": pattern,
+			"scope":   auditRulesScopeLabel(mode),
+		}, err)
+		if err != nil {
 			return err
 		}
 		ui.Row(ui.MarkOK, verb, "all rules in "+pattern, ui.RowWidth(verb))
@@ -215,7 +234,16 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 	if len(ids) == 0 {
 		return fmt.Errorf("specify a rule ID or --pattern <name>")
 	}
-	if err := audit.ToggleRules(rulesPath, ids, enabled); err != nil {
+	if err := audit.CheckRuleIDs(rules, ids, enabled); err != nil {
+		return err
+	}
+	err = audit.ToggleRules(rulesPath, ids, enabled)
+	writeAuditRulesLog(mode, cwd, start, map[string]any{
+		"action": action,
+		"ids":    ids,
+		"scope":  auditRulesScopeLabel(mode),
+	}, err)
+	if err != nil {
 		return err
 	}
 	for _, id := range ids {
@@ -225,6 +253,7 @@ func cmdAuditRulesToggle(mode runMode, args []string, enabled bool) error {
 }
 
 func cmdAuditRulesSeverity(mode runMode, args []string) error {
+	start := time.Now()
 	cwd, _ := os.Getwd()
 	rulesPath := auditRulesPathForMode(mode, cwd)
 
@@ -248,13 +277,27 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 		}
 	}
 
+	rules, err := auditRulesForMode(mode, cwd)
+	if err != nil {
+		return err
+	}
 	// The last positional arg is the severity level
 	if pattern != "" {
 		if len(ids) < 1 {
 			return fmt.Errorf("usage: audit rules severity --pattern <name> <level>")
 		}
 		severity = ids[len(ids)-1]
-		if err := audit.SetPatternSeverity(rulesPath, pattern, severity); err != nil {
+		if err := audit.CheckRulePattern(rules, pattern); err != nil {
+			return err
+		}
+		err = audit.SetPatternSeverity(rulesPath, pattern, severity)
+		writeAuditRulesLog(mode, cwd, start, map[string]any{
+			"action":   "severity",
+			"pattern":  pattern,
+			"severity": severity,
+			"scope":    auditRulesScopeLabel(mode),
+		}, err)
+		if err != nil {
 			return err
 		}
 		ui.Row(ui.MarkOK, "Severity", "all rules in "+pattern+" → "+formatSeverity(severity), ui.RowWidth("Severity"))
@@ -266,7 +309,17 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 	}
 	severity = ids[len(ids)-1]
 	ruleIDs := ids[:len(ids)-1]
-	if err := audit.SetSeverityBatch(rulesPath, ruleIDs, severity); err != nil {
+	if err := audit.CheckRuleSeverityIDs(rules, ruleIDs); err != nil {
+		return err
+	}
+	err = audit.SetSeverityBatch(rulesPath, ruleIDs, severity)
+	writeAuditRulesLog(mode, cwd, start, map[string]any{
+		"action":   "severity",
+		"ids":      ruleIDs,
+		"severity": severity,
+		"scope":    auditRulesScopeLabel(mode),
+	}, err)
+	if err != nil {
 		return err
 	}
 	for _, id := range ruleIDs {
@@ -275,11 +328,25 @@ func cmdAuditRulesSeverity(mode runMode, args []string) error {
 	return nil
 }
 
+// auditRulesForMode lists the rules that apply in the mode, disabled ones included.
+func auditRulesForMode(mode runMode, cwd string) ([]audit.CompiledRule, error) {
+	if mode == modeProject {
+		return audit.ListRulesWithProject(cwd)
+	}
+	return audit.ListRules()
+}
+
 func cmdAuditRulesReset(mode runMode) error {
+	start := time.Now()
 	cwd, _ := os.Getwd()
 	rulesPath := auditRulesPathForMode(mode, cwd)
 
-	if err := audit.ResetRules(rulesPath); err != nil {
+	err := audit.ResetRules(rulesPath)
+	writeAuditRulesLog(mode, cwd, start, map[string]any{
+		"action": "reset",
+		"scope":  auditRulesScopeLabel(mode),
+	}, err)
+	if err != nil {
 		return err
 	}
 	audit.ResetGlobalCache()
@@ -288,9 +355,35 @@ func cmdAuditRulesReset(mode runMode) error {
 }
 
 func cmdAuditRulesInit(mode runMode) error {
+	start := time.Now()
 	cwd, _ := os.Getwd()
 	path := auditRulesPathForMode(mode, cwd)
-	return initAuditRules(path)
+	err := initAuditRules(path)
+	writeAuditRulesLog(mode, cwd, start, map[string]any{
+		"action": "init",
+		"scope":  auditRulesScopeLabel(mode),
+	}, err)
+	return err
+}
+
+func auditRulesScopeLabel(mode runMode) string {
+	if mode == modeProject {
+		return "project"
+	}
+	return "global"
+}
+
+func writeAuditRulesLog(mode runMode, cwd string, start time.Time, args map[string]any, err error) {
+	cfgPath := config.ConfigPath()
+	if mode == modeProject {
+		cfgPath = config.ProjectConfigPath(cwd)
+	}
+	e := oplog.NewEntry("audit-rules", statusFromErr(err), time.Since(start))
+	e.Args = args
+	if err != nil {
+		e.Message = err.Error()
+	}
+	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }
 
 func auditRulesPathForMode(mode runMode, cwd string) string {

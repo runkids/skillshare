@@ -142,7 +142,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤兒清理的運作方式相同 — 找不到對應 source 的失效 symlink 或已複製檔案，會被自動清除。
+孤兒清理的運作方式相同 — 找不到對應 source 的失效 symlink 或已複製檔案，會被自動清除，除非其 [source 資料夾是空的](/docs/reference/targets/configuration#empty-source-folders)。
 
 ### 使用 extension 轉換 agents {#extensions}
 

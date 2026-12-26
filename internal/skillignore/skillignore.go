@@ -113,6 +113,15 @@ func Compile(lines []string) *Matcher {
 	return m
 }
 
+func readRegularFile(path string) ([]byte, bool) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, false
+	}
+	data, err := os.ReadFile(path)
+	return data, err == nil
+}
+
 // ReadMatcher reads .skillignore and .skillignore.local from dir, merges
 // their patterns (local appended after base so negations can override),
 // and compiles them into a single Matcher.
@@ -121,13 +130,11 @@ func ReadMatcher(dir string) *Matcher {
 	var lines []string
 	var hasLocal bool
 
-	data, err := os.ReadFile(filepath.Join(dir, ".skillignore"))
-	if err == nil {
+	if data, ok := readRegularFile(filepath.Join(dir, ".skillignore")); ok {
 		lines = strings.Split(string(data), "\n")
 	}
 
-	localData, localErr := os.ReadFile(filepath.Join(dir, ".skillignore.local"))
-	if localErr == nil {
+	if localData, ok := readRegularFile(filepath.Join(dir, ".skillignore.local")); ok {
 		hasLocal = true
 		lines = append(lines, strings.Split(string(localData), "\n")...)
 	}

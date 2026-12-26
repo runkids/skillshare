@@ -18,7 +18,7 @@ import (
 // ExtraResult holds the result of an extras sync operation.
 type ExtraResult struct {
 	Preserved    int           // Skipped files whose identical local content was kept
-	Shadowed     int           // Skipped files whose flattened name another file took; force does not help
+	Explained    int           // Skipped files a warning names; force does not help
 	Synced       int           // Files synced (new + already correct)
 	Skipped      int           // Files skipped (local conflict, no --force)
 	Pruned       int           // Orphan files removed
@@ -155,6 +155,11 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	if err != nil {
 		return nil, err
 	}
+	if !left {
+		if err := BrokenTargetLinkError(targetPath); err != nil {
+			return nil, err
+		}
+	}
 
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
@@ -176,7 +181,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			base := filepath.Base(rel)
 			if prev, ok := seen[base]; ok {
 				result.Skipped++
-				result.Shadowed++
+				result.Explained++
 				result.Warnings = append(result.Warnings,
 					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
 				continue
@@ -434,12 +439,15 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		}
 	}
 
+	if err := BrokenTargetLinkError(filepath.Dir(targetPath)); err != nil {
+		return nil, err
+	}
 	if dryRun {
 		result.Synced = 1
 		return result, nil
 	}
 
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(targetPath)); err != nil {
 		return nil, fmt.Errorf("failed to create parent directory: %w", err)
 	}
 	relative := shouldUseRelative(projectRoot, absSrc, targetPath)
@@ -468,6 +476,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	if err != nil {
 		return nil, err
 	}
+	if !left {
+		if err := BrokenTargetLinkError(targetPath); err != nil {
+			return nil, err
+		}
+	}
 
 	var copies *copyTracker
 	if mode == "merge" {
@@ -491,7 +504,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			base := filepath.Base(rel)
 			if prev, exists := seen[base]; exists {
 				result.Skipped++
-				result.Shadowed++
+				result.Explained++
 				result.Warnings = append(result.Warnings,
 					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
 				continue
@@ -500,6 +513,14 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			tgtRel = base
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
+		// A link to the folder at the target itself is up to date.
+		if info, err := os.Stat(srcFile); mode == "copy" && err == nil && info.IsDir() && !HoldsSource(tgtFile, srcFile) {
+			result.Skipped++
+			result.Explained++
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("%s skipped: a link to a folder is not copied; use merge mode, or a real folder in the source", rel))
+			continue
+		}
 		if left && dryRun {
 			result.Synced++
 			continue
@@ -519,11 +540,16 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 	}
 
-	// Prune merge-mode symlink orphans (only when not dry-run). Copy targets do
+	// Prune merge-mode symlink orphans; a dry run only says what an empty source
+	// folder keeps. Copy targets do
 	// not carry ownership metadata, so sync must not delete local files that are
 	// absent from the current source set. Never prune a target that leads to the
 	// source: that deletes source files.
-	if !dryRun && !utils.SameDir(targetPath, sourcePath) {
+	if !utils.SameDir(targetPath, sourcePath) {
+		var empty *EmptySources
+		if !force {
+			empty = NewEmptyExtraSources(targetPath, sourcePath)
+		}
 		sourceSet := make(map[string]bool, len(files))
 		if target.Flatten {
 			for base := range seen {
@@ -535,7 +561,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			}
 		}
 		if mode == "merge" {
-			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode)
+			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode, empty, dryRun)
 			result.Pruned = pruned
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
@@ -548,18 +574,21 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 					sourceSet[filepath.FromSlash(key)] = true
 				}
 			}
-			removed, err := copies.pruneOrphans(sourceSet, false)
+			removed, err := copies.pruneOrphans(sourceSet, empty, dryRun)
 			if err != nil {
 				result.Errors = append(result.Errors, err.Error())
 			}
-			for _, rel := range removed {
-				cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
-				result.Pruned++
-			}
-			if err := copies.save(); err != nil {
-				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
+			if !dryRun {
+				for _, rel := range removed {
+					cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
+					result.Pruned++
+				}
+				if err := copies.save(); err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
+				}
 			}
 		}
+		result.Warnings = append(result.Warnings, empty.Warnings()...)
 	}
 
 	return result, nil
@@ -652,6 +681,8 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 		}
 	case "copy":
 		if err := copyFile(srcFile, tgtFile); err != nil {
+			// Half a file would pass for the user's own on the next sync.
+			os.Remove(tgtFile)
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
@@ -664,9 +695,9 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 
 // pruneExtraOrphans walks the target directory and removes files that have no
 // corresponding source. In merge mode only symlinks into sourcePath are pruned;
-// user-created local files and links elsewhere are preserved. Empty parent
-// directories are cleaned up.
-func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string) (pruned int, errors []string) {
+// user-created local files, links elsewhere and the links that empty keeps are
+// preserved. Empty parent directories are cleaned up. A dry run removes nothing.
+func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string, empty *EmptySources, dryRun bool) (pruned int, errors []string) {
 	// Collect paths to prune (walk first, delete after to avoid mutation during walk)
 	var toRemove []string
 
@@ -713,9 +744,14 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 			}
 		}
 
-		toRemove = append(toRemove, path)
+		if !empty.Keeps(rel) {
+			toRemove = append(toRemove, path)
+		}
 		return nil
 	})
+	if dryRun {
+		return 0, nil
+	}
 
 	for _, path := range toRemove {
 		if err := os.Remove(path); err != nil {
@@ -743,7 +779,7 @@ func PruneExtraTarget(targetPath, sourcePath, mode string) (pruned int, errors [
 	}
 	// An empty source set means "nothing should remain" — every managed file
 	// under the target is an orphan and gets pruned.
-	return pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode)
+	return pruneExtraOrphans(targetPath, sourcePath, map[string]bool{}, mode, nil, false)
 }
 
 // PruneExtraTargetFiles removes the files known to be managed in a removed
@@ -1012,11 +1048,9 @@ func FlattenRel(rel string, flatten bool, seen map[string]bool) (tgtRel string, 
 	return base, true
 }
 
-// CheckSyncStatus compares source files against the target directory and
-// returns a status string: "synced" or "drift". When outputExt is non-empty a
-// transform extension is in effect, so the expected target file carries the
-// transformed extension (e.g. foo.md → foo.toml) instead of the source name.
-func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) string {
+// CheckSyncStatus compares plain copies directly and converted files against
+// the recorded source and output hashes, even when the filename is unchanged.
+func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, spec *ExtensionSpec) string {
 	if mode == "symlink" {
 		switch ExtraDirLinkState(sourceDir, targetDir) {
 		case ExtraLinkSynced:
@@ -1034,13 +1068,19 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 	if mode == "merge" && !canCreateFileLink() {
 		mode = "copy"
 	}
+	var copies *copyTracker
+	if spec != nil {
+		copies = loadCopyTracker(targetDir)
+	}
 	seen := make(map[string]bool)
 	for _, rel := range sourceFiles {
 		tgtRel, ok := FlattenRel(rel, flatten, seen)
 		if !ok {
 			continue
 		}
-		tgtRel = ApplyOutputExt(tgtRel, outputExt)
+		if spec != nil {
+			tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
+		}
 		targetFile := filepath.Join(targetDir, tgtRel)
 		sourceFile := filepath.Join(sourceDir, rel)
 
@@ -1063,7 +1103,11 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 			if !tInfo.Mode().IsRegular() {
 				return "drift"
 			}
-			if outputExt == "" && !contentEqual(sourceFile, targetFile) {
+			if copies != nil {
+				if !copies.convertedMatches(tgtRel, sourceFile) {
+					return "drift"
+				}
+			} else if !contentEqual(sourceFile, targetFile) {
 				return "drift"
 			}
 		}

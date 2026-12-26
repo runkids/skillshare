@@ -381,6 +381,21 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に
 除外します。
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**原因:** Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）を、Git リポジトリの
+外へ移動した。Git からは元のファイルが削除されたように見えるため、コミットするとリポジトリから削除され、
+他のマシンでも次の `pull` で失われます。`commit` と `push` は何もステージせずに中止し、既存の
+セットアップでの `init --remote` はコミットをスキップします。
+
+**解決策:** ここでのバックアップを続けるには、元の場所に戻し（リンクが残っていれば置き換え）、
+`config.yaml` のパスを変更した場合は元に戻してください。やめる場合は、エラーの最後に表示された
+2 つのコマンドを実行してください。元の場所にリンクが残っていると `push` がそれをアップロードするため、
+先にエラーに示されたパスを末尾のスラッシュなしで `.gitignore` に追加し、表示された
+`git rm -r --cached` コマンドを実行してください。`git commit -a` は、追跡中のファイルに対する他の未コミットの変更もすべてコミットします。移動した
+ファイルはそのまま残りますが、他のマシンでは次の `pull` で元のファイルが失われます。以後、`push` は
+成功し、その Source をバックアップしないことを警告します（移動した `mcp.yaml` には警告しません）。
+
 ### `Invalid git_root`
 
 **原因:** `config.yaml` の `git_root` が認識できない値に設定されている（例: タイプミス）。
@@ -404,6 +419,8 @@ skillshare install <source> --update
 # または強制的に上書きする
 skillshare install <source> --force
 ```
+
+`--update` が使えるのは、インストール済みの Skill が同じ source から来ている場合だけです。自分で作成した Skill を残すには、`--name` で別の名前を付けてインストールしてください。
 
 ### `git failed (exit 128): repository not found or authentication required`
 

@@ -84,7 +84,7 @@ Global 的追蹤宣告及其稽核接受紀錄會在 checkout 不存在時保留
 
 後續 `install` 或 reconcile 若走訪該路徑的一般資料夾或有跟隨的非 checkout 連結，會將項目正規化為一般紀錄（`Tracked=false`）。此後適用一般解除安裝行為，會把佔用該路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣走訪。
 
-在 project mode 中，沒有本機安裝紀錄的 config 宣告會保留，以便在新 clone 的儲存庫中執行 `skillshare install -p` 安裝。
+在 project mode 中，沒有本機安裝紀錄的 config 宣告會保留，以便在新 clone 的儲存庫中執行 `skillshare install -p` 安裝。執行 `skillshare uninstall <name> -p` 可以[移除它](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 ## Skill 項目欄位
 
