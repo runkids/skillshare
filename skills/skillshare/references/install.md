@@ -216,6 +216,7 @@ Update installed skills or tracked repositories.
 
 - **Tracked repos (`_repo-name`):** Runs `git pull`
 - **Regular skills:** Reinstalls from stored source metadata. `--all`, `--group`, and several skills named at once skip the ones already at the upstream commit and report them as up to date; `--force` reinstalls them anyway
+- **Failures:** a skill or tracked repo that cannot be fetched or updated is named with its reason, the rest still update, and the command exits 1; with `--json` it is an item with `"status": "failed"`, or `"skipped"` for a tracked repo with local changes or on another branch
 
 ```bash
 # Global

@@ -120,6 +120,8 @@ skillshare update --all --json
 
 バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
 
+`up_to_date` と `pruned` にカウントされた skill は `items` に含まれません。
+
 省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。これらの警告で `skipped` の値が増えたり、正常な更新が失敗扱いになったりすることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
 
 `new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
@@ -188,6 +190,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 更新可能な skill（tracked repos または metadata を持つ skill）のみが処理されます。見つからない skill は警告されますが失敗にはなりません。ただし、いずれかの skill が **security audit gate によってブロック**された場合、バッチコマンドは非ゼロのコードで終了します。
+
+skill または tracked repo の更新に失敗した場合、コマンドは理由を表示し、残りの更新を続けてから終了コード 1 で終了します。`--group` と `--all` でも同じです。
 
 ### Glob パターン
 

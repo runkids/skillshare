@@ -120,6 +120,8 @@ skillshare update --all --json
 
 배치 업데이트에서 원격 skill이 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
 
+`up_to_date` 또는 `pruned`로 집계된 skill은 `items`에 포함되지 않습니다.
+
 선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. 이러한 경고는 `skipped` 값을 늘리거나 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
 
 `new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
@@ -188,6 +190,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 업데이트 가능한 skill(tracked 저장소 또는 metadata가 있는 skill)만 처리됩니다. 찾을 수 없는 skill은 경고만 표시되고 실패로 이어지지 않습니다. 다만 어떤 skill이든 **보안 audit gate에 의해 차단**되면 batch 명령은 0이 아닌 코드로 종료됩니다.
+
+skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유를 표시하고 나머지 업데이트를 계속한 후 종료 코드 1로 종료합니다. `--group`과 `--all`도 마찬가지입니다.
 
 ### Glob 패턴
 

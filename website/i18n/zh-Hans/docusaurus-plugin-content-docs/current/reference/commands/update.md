@@ -120,6 +120,8 @@ skillshare update --all --json
 
 批量更新时，如果远程 skill 已经处于 upstream commit，会保持不变并计入 `up_to_date` 字段。计数为 0 时省略该字段。
 
+计入 `up_to_date` 或 `pruned` 的 skill 不会出现在 `items` 中。
+
 可选的 `warnings` 数组列出选择技能时发现的问题，例如找不到指定的技能或来源链接失效。这些警告不会增加 `skipped` 计数，也不会让原本成功的更新失败。如果指定的名称或组全部被拒绝，则只输出 `error`，并附上原因。
 
 `new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止或安装失败的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
@@ -188,6 +190,8 @@ skillshare update skill-a skill-b skill-c
 ```
 
 只有可更新的 skills（tracked repos 或带 metadata 的 skills）会被处理。找不到的 skills 会被警告但不会导致失败。但是，如果任何 skill 被 **security audit gate 阻止**，批量命令会以非零代码退出。
+
+如果某个 skill 或 tracked repo 更新失败，命令会报告原因，继续更新其余项，最后以退出码 1 结束。`--group` 和 `--all` 也是如此。
 
 ### Glob 模式
 

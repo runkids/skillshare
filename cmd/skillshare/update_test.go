@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"skillshare/internal/audit"
@@ -589,6 +590,40 @@ func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 	if !strings.Contains(output, "'tools/notes' not found as tracked repo or skill with metadata") {
 		t.Errorf("unexpected named update response: %s", output)
 	}
+}
+
+func TestUpdateBatchLockedCheckout(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo := filepath.Join(sb.SourcePath, "_locked")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := install.LockCheckout(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+
+	src := filepath.Join(sb.Root, "notes")
+	dst := filepath.Join(sb.SourcePath, "notes")
+	sb.WriteFile(filepath.Join(src, "SKILL.md"), "# Latest")
+	sb.WriteFile(filepath.Join(dst, "SKILL.md"), "# Original")
+	uc := &updateContext{sourcePath: sb.SourcePath, opts: &updateOptions{skipAudit: true}}
+	targets := []updateTarget{
+		{name: "_locked", path: repo, isRepo: true},
+		{name: "notes", path: dst, meta: &install.MetadataEntry{Source: src}},
+	}
+	// Advance the checkout lock timeout on a virtual clock.
+	synctest.Test(t, func(t *testing.T) {
+		result, err := executeBatchUpdate(uc, targets)
+		if err == nil || len(result.items) != 2 || result.items[0].Status != "failed" || !strings.Contains(result.items[0].Error, "still updating") {
+			t.Errorf("expected lock failure, got items %+v, err %v", result.items, err)
+		}
+		if result.updated != 1 || sb.ReadFile(filepath.Join(dst, "SKILL.md")) != "# Latest" {
+			t.Error("notes should still update")
+		}
+	})
 }
 
 // A folder the user names wins over the one the skill is in.

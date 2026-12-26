@@ -337,3 +337,32 @@ func writeMetaForRepo(t *testing.T, skillDir, repoURL, subdir string) {
 		t.Fatalf("writeMetaForRepo: save: %v", err)
 	}
 }
+
+func TestUpdate_PruneFailure(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	_, work := setupGroupedSkills(t, sb, "stale", "kept")
+	if err := os.RemoveAll(filepath.Join(work, "skills", "stale")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(work, ".gitkeep"), "")
+	gitAddCommit(t, work, "remove stale skill")
+	gitPush(t, work)
+	trash := filepath.Join(sb.Home, ".local", "share", "skillshare", "trash")
+	if err := os.Rename(trash, trash+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(trash, "blocked")
+
+	for _, target := range []string{"stale", "--all"} {
+		t.Run(target, func(t *testing.T) {
+			result := sb.RunCLI("update", target, "--prune", "--json")
+			result.AssertExitCode(t, 1)
+			out := parseMergeJSON(t, result.Stdout)
+			if item := out.item(t, "stale"); out.Skipped != 1 || item.Status != "failed" || item.Error == "" {
+				t.Fatalf("expected prune failure: %+v", out)
+			}
+		})
+	}
+}
