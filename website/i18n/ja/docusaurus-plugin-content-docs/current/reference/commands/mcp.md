@@ -47,7 +47,7 @@ skillshare sync --all
 | `--file PATH` | ネイティブの JSON/JSONC、TOML、または Goose/Hermes の YAML。`.toml` はデフォルトで Codex とみなされ、他のフォーマットはその MCP セクションから検出される。明示的な方言を指定するには `--from` を使う |
 | `--sync` | 保存して同期する。非インタラクティブな add/import/remove ではそうしない限り保存のみ |
 | `--keep-files` | `remove` と併用: サーバーの管理をやめ、Agent のエントリはそのまま残す。`--sync` とは併用できない。[下記](#stop-managing-a-server)を参照 |
-| `--replace` | add/import 中に既存の source 定義を明示的に置き換える。import では、インポート元クライアントのエントリが異なる場合にそれも書き換える |
+| `--replace` | add/import 時に既存の定義を置換します。インポート元のクライアントは対象に含まれる場合のみ書き換えます。 |
 | `--dry-run`, `-n` | 保存もネイティブ設定への書き込みも行わずにプレビュー |
 | `--json` | 構造化出力。sync/preview のレポートには name、path、action が含まれ、サーバーの値は含まれない |
 | `--no-dns` | `check` で使用。リモートサーバーのホスト名の名前解決をスキップする。[下記](#check-servers-before-an-agent-starts-them)を参照 |
@@ -63,6 +63,8 @@ skillshare sync --all
 | `--replace-entry TARGET:SERVER` | `sync mcp` で使用。その Agent の、そのサーバーで競合しているエントリを、バックアップ後に source の定義で置き換える。競合している `mcp.projects` のすべての root が対象。繰り返し指定可。[下記](#take-over-an-entry-an-agent-already-has)を参照 |
 | `--global`, `-g` | global の Skillshare 設定を使う |
 | `--project`, `-p` | project の Skillshare 設定を使う |
+
+名前を指定した `mcp import --replace` では `--target` が優先されます。指定しなければ `[]` を含む既存の対象を保持します。未設定なら既定値または共有先のプロジェクトに従い、どちらもない場合のみ `--from` を使います。
 
 サブコマンドを指定しない場合、`mcp` はインタラクティブなターミナルで検索可能なマネージャーを開くか、非インタラクティブモードではステータスを表示します。名前を指定しない非インタラクティブなインポートは、解析済みの候補を選択のために一覧表示し、保存は行いません。候補にはポータブルな定義が含まれ、認識可能な secret は参照に変換されます。Agent 固有のフィールドはその Agent の [`options`](#agent-options) に入ります。`options` に保持できないフィールドは警告として一覧表示され除外されます。無効化されたサーバーと非対応のトランスポートは候補をブロックします。`restore` は適用前に必ず再度プレビューします。適用せずに確認するには `--dry-run` を使ってください。
 

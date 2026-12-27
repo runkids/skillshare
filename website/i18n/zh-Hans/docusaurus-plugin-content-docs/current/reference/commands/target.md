@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+全局模式下，CLI 会将目标相对路径转换为基于当前目录的绝对路径保存。在仪表板或配置文件中，请使用绝对路径或以 `~/` 开头的路径。
+
 添加一个新的 target 用于 skill 同步。
 
 ```bash

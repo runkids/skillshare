@@ -130,7 +130,7 @@ Each refusal has a stable code. It appears in `--json` output (`failed[].code`) 
 | `duplicate_dest` | Two or more names in one command resolve to the same destination. None of them moves, and `--force` does not change it |
 | `overlapping_sources` | One name equals or is below another, such as `move foo foo/sub archive`. None of them moves |
 | `same_folder` | Already in that folder. A no-op, exit code 0 |
-| `name_collision` | The new flat or target name equals another skill's name in a sync target. `--force` accepts it. Under `flat` naming only one of them reaches the target until one is renamed; under `standard` or `prefixed` both sync under their full path name |
+| `name_collision` | Checks target names after applying the new `.skillignore` rules. Even two skills that stay in place can collide if a rule stops hiding one. `--force` accepts the collision. With `flat`, only one reaches the target. With `standard` or `prefixed`, sync tries full path names and skips a skill if its fallback also collides |
 | `ambiguous_record` | Two install records in `.metadata.json` claim the same path below the moved name (a legacy basename key and a full-path key), so moving would drop one with its audit acceptances. Remove the stale one from `.metadata.json` by hand, then retry |
 | `bundle_skill` | The skill, or a skill inside the moved folder, belongs to an unpacked plugin bundle. Unpack the plugin again with `skillshare plugin unpack <source> --into <folder>` instead |
 

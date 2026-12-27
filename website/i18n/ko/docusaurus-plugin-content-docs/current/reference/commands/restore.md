@@ -31,10 +31,12 @@ TUI를 건너뛰고 일반 백업 목록을 보려면 `--no-tui`를 사용하세
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+교체에 실패하면 원본을 다시 옮깁니다. 이 작업도 실패하면 오류에 원본 위치가 표시됩니다.
 
 ## 옵션
 

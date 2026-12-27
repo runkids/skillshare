@@ -30,11 +30,13 @@ If you want to save a local checkpoint without sharing it yet, use [`skillshare 
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Untracked `.skillignore.local` and `.agentignore.local` stay local. Git still includes changes to tracked copies. Resolve merge conflicts first, even for a dry run.
 
 ## Options
 

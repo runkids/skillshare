@@ -138,6 +138,8 @@ target, and the `name:` in its `SKILL.md` to match, to collect it.
 
 ## commit and Git scope
 
+Resolve merge conflicts before `commit` or `push`, even for a dry run. Both leave untracked `.skillignore.local` and `.agentignore.local` files out. Git still includes changes to tracked copies.
+
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.
 Global `commit`, `push`, and `pull` use `git_root`: `skills` (default), `agents`,
 `extras`, or `root`. Inspect the configured repository rather than assuming it is

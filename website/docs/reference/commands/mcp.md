@@ -48,7 +48,7 @@ skillshare sync --all
 | `--file PATH` | Native JSON/JSONC, TOML or Goose/Hermes YAML; `.toml` defaults to Codex, other formats are detected from their MCP section; use `--from` for an explicit dialect |
 | `--sync` | Save and synchronize; noninteractive add/import/remove otherwise save only |
 | `--keep-files` | With `remove`: stop managing the server and leave its Agent entries as they are. Not with `--sync`. See [below](#stop-managing-a-server) |
-| `--replace` | Explicitly replace an existing source definition during add/import; on import, also rewrite the imported client's entry when it differs |
+| `--replace` | Replace an existing definition on add/import. Import only rewrites the original client if selected. |
 | `--dry-run`, `-n` | Preview without saving or writing native configuration |
 | `--json` | Structured output; sync/preview reports contain names, paths and actions, not server values |
 | `--no-dns` | With `check`: skip the host lookup of remote servers. See [below](#check-servers-before-an-agent-starts-them) |
@@ -64,6 +64,8 @@ skillshare sync --all
 | `--replace-entry TARGET:SERVER` | With `sync mcp`: replace that Agent's conflicting entry for the server with the source definition, after a backup, in every `mcp.projects` root where it conflicts. Repeatable. See [below](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | Use global Skillshare configuration |
 | `--project`, `-p` | Use project Skillshare configuration |
+
+For a named `mcp import --replace`, an explicit `--target` wins. Otherwise the server keeps its targets, including `[]`. Without its own list it follows defaults or the selected projects. Only without either does it fall back to `--from`.
 
 With no subcommand, `mcp` opens the searchable manager in an interactive terminal,
 or prints status in noninteractive mode. Noninteractive import without a name lists
