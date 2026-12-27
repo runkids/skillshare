@@ -297,7 +297,7 @@ func printLinkHelp() {
 }
 
 func printUnlinkHelp() {
-	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIt also forgets the install records, audit acceptances and target overrides kept\nunder that name. In project mode config.yaml entries and lockfile pins stay, so\ninstall -p can install a missing skill again.",
+	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nThe leading _ prefix is optional when _<name> is a link and no exact entry\nexists. It also forgets the install records, audit acceptances and target\noverrides kept under that name. In project mode config.yaml entries and\nlockfile pins stay, so install -p can install a missing skill again.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -305,6 +305,7 @@ func printUnlinkHelp() {
 		}},
 		helpExamples(
 			helpRow{"skillshare unlink _my-skills", "Remove the link"},
+			helpRow{"skillshare unlink my-skills", "Remove _my-skills (leading _ optional)"},
 			helpRow{"skillshare unlink _team -p", "Remove a project source link"},
 			helpRow{"skillshare unlink -- -local", "Remove a link whose name starts with -"},
 		),
