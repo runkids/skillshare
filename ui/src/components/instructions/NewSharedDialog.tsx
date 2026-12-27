@@ -11,7 +11,6 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import CodeEditor from '../CodeEditor';
 import { FilePane } from '../FileChange';
-import { useReturnFocus } from '../memory/useReturnFocus';
 import OptionList from '../OptionList';
 import SplitDialog from '../SplitDialog';
 import { useToast } from '../Toast';
@@ -47,7 +46,6 @@ export default function NewSharedDialog({
 }) {
   const t = useT();
   const { toast } = useToast();
-  useReturnFocus(true);
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
   const [content, setContent] = useState('');

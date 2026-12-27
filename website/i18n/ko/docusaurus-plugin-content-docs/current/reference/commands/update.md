@@ -300,6 +300,7 @@ global mode에서는 checkout이 없는 불필요한 선언을 `skillshare unins
 - 설치할 때 있던 skill을 제거하거나 옮기거나 삭제했지만 소스에는 아직 있는 경우
 - 디스크가 마운트되지 않은 경우처럼 소스에 일부 또는 모든 skill이 더 이상 없는 경우
 - 아주 오래된 설치처럼 설치 기록에 파일 목록이 없는 경우
+- skill 없이 설치된 경우(이전 버전에서는 경고만 표시하고 설치했습니다). `skillshare uninstall <name>`으로 제거할 수 있습니다
 
 별도로 설치한 다른 skill이 들어 있는 skill 폴더도 건너뜁니다. 먼저 추가한 내용을 다른 곳으로 옮기세요. skill은 `skillshare move`로 옮길 수 있습니다. 폴더 전체를 소스와 같게 하려면 이름을 지정하세요: `skillshare update team/pack`. 이렇게 하면 제거했던 skill은 다시 생기고 소스에서 없어진 skill은 삭제됩니다. 위 첫 번째 항목에 해당하는 내용이나 별도로 설치한 skill이 폴더에 있거나 소스에 skill이 하나도 없으면 `--force`를 사용해도 업데이트를 거부합니다. `--group`도 마찬가지입니다. 아주 오래된 설치 기록에는 파일 목록이 없으므로 소스에서 없어진 skill도 추가한 것으로 취급합니다. 이 skill도 다른 곳으로 옮기세요. 직접 추가한 skill과 Git 저장소까지 포함해 폴더를 교체하려면(추가한 내용은 삭제됩니다) 같은 `--into`를 지정해 `skillshare install <source> --force`로 다시 설치하세요. 로컬 설치를 업데이트할 때마다 파일을 수정한 내용은 덮어쓰고, 추가한 다른 파일은 삭제합니다.
 
@@ -404,7 +405,7 @@ skillshare update --all --skip-audit
 
 ### 수락된 Findings {#accepted-findings}
 
-`--force`로 gate를 재정의하거나(또는 프롬프트에서 `y`로 응답하면), 수락한 findings는 `.metadata.json`의 `audit_accepted` 아래에 기록됩니다. 이후 동일한 skill의 업데이트는 정확히 동일한 findings에서 더 이상 차단되지 않으므로, `update --all`을 실행할 때마다 `--force`를 반복할 필요가 없습니다. 대시보드 **Updates** 탭의 Force Retry도 같은 방식으로 기록하며, 어느 쪽에서 수락한 findings든 양쪽 모두에서 적용됩니다.`skillshare audit --respect-accepted`와 대시보드의 **Audit** 페이지도 이를 적용합니다. [audit — 수락된 Findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
+`--force`로 gate를 재정의하거나(또는 프롬프트에서 `y`로 응답하면), 수락한 findings는 `.metadata.json`의 `audit_accepted` 아래에 기록됩니다. 이후 동일한 skill의 업데이트는 정확히 동일한 findings에서 더 이상 차단되지 않으므로, `update --all`을 실행할 때마다 `--force`를 반복할 필요가 없습니다. 대시보드 **Updates** 탭의 Force Retry도 같은 방식으로 기록하며, 어느 쪽에서 수락한 findings든 양쪽 모두에서 적용됩니다.`skillshare audit --respect-accepted`와 대시보드의 **Audit** 페이지도 이를 적용하며, Audit 페이지에서는 finding을 하나씩 승인하거나 승인을 취소할 수도 있습니다. [audit — 수락된 Findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
 
 ```
   1 previously accepted finding skipped

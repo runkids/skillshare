@@ -300,6 +300,7 @@ Next
 - 安装时就有的 skill 已被卸载、移走或删除，但来源仍有这个 skill
 - 来源已经没有其中某个或全部 skill，例如磁盘没有挂载
 - 安装记录没有列出文件，例如很早以前的安装
+- 安装时就没有 skill（旧版本只会警告，仍会安装）；可以用 `skillshare uninstall <name>` 移除
 
 如果 skill 文件夹中含有另一个单独安装的 skill，也会被跳过。请先把后来添加的内容移到别处；skill 可以用 `skillshare move` 移动。如果要让整个文件夹与来源一致，请指定名称：`skillshare update team/pack`。这会恢复你移除的 skill，并删除来源已经没有的 skill。如果文件夹中含有上面第一项所列的内容或单独安装的 skill，或来源完全没有 skill，则会拒绝更新，加上 `--force` 也一样；`--group` 也是如此。很旧的安装记录没有列出文件，因此来源已经没有的 skill 也会被视为后来添加的内容，同样请先移走。如果要连同手动添加的 skill 和 Git 仓库一起替换整个文件夹（添加的内容会被删除），请用相同的 `--into` 重新安装：`skillshare install <source> --force`。每次更新本地安装时，都会覆盖你对其文件所做的修改，并删除你添加的其他文件。
 
@@ -404,7 +405,7 @@ skillshare update --all --skip-audit
 
 ### Accepted Findings {#accepted-findings}
 
-当你用 `--force`（或在提示时回答 `y`）覆盖 gate 时，你所接受的 findings 会被记录在 `.metadata.json` 的 `audit_accepted` 下。同一个 skill 之后的更新不会再因这些完全相同的 findings 而被阻止，因此你不必在每次 `update --all` 时都重复使用 `--force`。dashboard **Updates** 标签页的 Force Retry 也会以相同方式记录，两者都会沿用在任一处接受的 findings。`skillshare audit --respect-accepted` 和 dashboard 的 **Audit** 页面也会沿用它们；见 [audit — 已接受的 findings](/docs/reference/commands/audit#accepted-findings)。
+当你用 `--force`（或在提示时回答 `y`）覆盖 gate 时，你所接受的 findings 会被记录在 `.metadata.json` 的 `audit_accepted` 下。同一个 skill 之后的更新不会再因这些完全相同的 findings 而被阻止，因此你不必在每次 `update --all` 时都重复使用 `--force`。dashboard **Updates** 标签页的 Force Retry 也会以相同方式记录，两者都会沿用在任一处接受的 findings。`skillshare audit --respect-accepted` 和 dashboard 的 **Audit** 页面也会沿用它们，Audit 页面还可以单独接受一个 finding 或撤销接受；见 [audit — 已接受的 findings](/docs/reference/commands/audit#accepted-findings)。
 
 ```
   1 previously accepted finding skipped

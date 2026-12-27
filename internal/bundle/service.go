@@ -876,6 +876,15 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, repoURL stri
 				warnings = append(warnings, fmt.Sprintf("skill %q had audit findings at/above %s; accepted with --accept-audit", ps.relPath, threshold))
 				accepted = scanRes.AcceptKeysAtOrAbove(threshold)
 			}
+			if ps.takeover {
+				// The user's copy goes to trash with its record. Text it accepted let
+				// this copy pass, so that text has to stay accepted.
+				for _, f := range scanRes.Findings {
+					if f.Acknowledged && audit.HasAcceptEvidence(f) {
+						accepted = append(accepted, audit.AcceptKey(f))
+					}
+				}
+			}
 		}
 		staged = append(staged, stagedSkill{plan: ps, stageDir: stageDir, cleanup: cleanup, accepted: accepted})
 	}

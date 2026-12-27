@@ -8,7 +8,6 @@ import { invalidate } from '../../lib/queryEvents';
 import { queryKeys } from '../../lib/queryKeys';
 import ConfirmDialog from '../ConfirmDialog';
 import FileChange from '../FileChange';
-import { useReturnFocus } from '../memory/useReturnFocus';
 import Spinner from '../Spinner';
 import { useToast } from '../Toast';
 import {
@@ -43,7 +42,6 @@ export default function ModeDialog({
   const t = useT();
   const { toast } = useToast();
   const client = useQueryClient();
-  useReturnFocus(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const {

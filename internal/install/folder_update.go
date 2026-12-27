@@ -139,6 +139,10 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 	if len(entry.FileHashes) == 0 {
 		return "its install record does not list its files", again
 	}
+	if len(skillsIn(entry.FileHashes)) == 0 {
+		// Installed by mistake before install refused such a folder.
+		return "it was installed without a skill", fmt.Sprintf("'skillshare uninstall %s' removes it", rel)
+	}
 
 	if info, err := os.Stat(source); err != nil || !info.IsDir() {
 		return "", "" // the update reports it

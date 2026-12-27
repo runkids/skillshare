@@ -7,7 +7,6 @@ import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import { useReturnFocus } from '../memory/useReturnFocus';
 import Spinner from '../Spinner';
 import { useToast } from '../Toast';
 
@@ -23,7 +22,6 @@ export default function PluginCopiesDialog({
   const { locale } = useI18n();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  useReturnFocus(open);
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: queryKeys.pluginCopies,
     queryFn: ({ signal }) => pluginsApi.copies(signal),

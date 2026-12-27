@@ -5,7 +5,6 @@ import Button from '../Button';
 import CopyButton from '../CopyButton';
 import SplitDialog from '../SplitDialog';
 import { useDialogStep } from './useDialogStep';
-import { useReturnFocus } from './useReturnFocus';
 
 const STEPS = ['save', 'read', 'cleanup'] as const;
 
@@ -39,7 +38,6 @@ export default function TrialDialog({
   onClose: () => void;
 }) {
   const t = useT();
-  useReturnFocus(true);
   const [marker] = useState(() => trialMarker(root));
   const { step, go, confirm, body } = useDialogStep<'save' | 'read' | 'cleanup' | 'done'>('save');
   const [failed, setFailed] = useState(false);

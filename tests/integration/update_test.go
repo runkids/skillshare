@@ -1894,6 +1894,46 @@ func TestUpdateByName_FolderReusedAfterSkill(t *testing.T) {
 	}
 }
 
+// A folder installed by mistake before install refused it must not fail every
+// update --all, nor bring in more of its files.
+func TestUpdateAll_SkipsFolderInstalledWithoutSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	root := t.TempDir()
+	notes := filepath.Join(root, "notes")
+	writeSkill(t, root, "notes", "notes", "Original.\n")
+	sb.WriteFile(filepath.Join(notes, "diary.md"), "made up")
+	sb.RunCLI("install", notes, "-g").AssertSuccess(t)
+
+	// Leave what the old install left: a record and a copy without SKILL.md.
+	installed := filepath.Join(sb.SourcePath, "notes")
+	for _, dir := range []string{notes, installed} {
+		if err := os.Remove(filepath.Join(dir, "SKILL.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := install.LoadMetadataOrNew(sb.SourcePath)
+	delete(store.Get("notes").FileHashes, "SKILL.md")
+	if err := store.Save(sb.SourcePath); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(notes, "new.md"), "made up")
+
+	result := sb.RunCLI("update", "--all", "-g")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "notes was not updated: it was installed without a skill; 'skillshare uninstall notes' removes it")
+	if sb.FileExists(filepath.Join(installed, "new.md")) || !sb.FileExists(filepath.Join(installed, "diary.md")) {
+		t.Error("--all changed the folder")
+	}
+
+	// A skill added to it is named first: uninstalling would remove it too.
+	sb.WriteFile(filepath.Join(installed, "mine", "SKILL.md"), "# Mine")
+	result = sb.RunCLI("update", "--all", "-g")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "notes was not updated: it contains notes/mine, which it was not installed with; move that out of notes first")
+}
+
 // A skill missing from the source, as on an unmounted disk, is not deleted by
 // --all, and an empty source is refused by name too.
 func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
@@ -1942,7 +1982,7 @@ func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
 
 			remove("gamma")
 			run("update", "--all").AssertAnyOutputContains(t, "pack was not updated: its source has no skills")
-			run("update", "pack").AssertAnyOutputContains(t, "the source has no skills; kept the installed ones")
+			run("update", "pack").AssertAnyOutputContains(t, "no skill found in ")
 			if !has("gamma") {
 				t.Error("an empty source deleted the installed skill")
 			}

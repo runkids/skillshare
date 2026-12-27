@@ -26,6 +26,7 @@ const cached = {
   gitStatus: k.gitStatus,
   gitBranches: k.gitBranches,
   auditRules: k.audit.rules,
+  auditSkill: k.audit.skillOfKind('a', 'skill'),
   auditCompiled: k.audit.compiled,
   log: k.log('ops', 10),
   logStats: k.logStats('ops'),
@@ -60,6 +61,7 @@ const cached = {
   pluginCheck: k.pluginCheck,
   bundles: k.bundles,
   bundleCheck: k.bundleCheck,
+  hubConfig: k.hubConfig,
   hubDrafts: k.hub.drafts,
   hubDraft1: k.hub.draft('1'),
   hubDraft2: k.hub.draft('2'),
@@ -153,6 +155,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   agentignoreSaved: ['agentignore', 'diff', 'overview', ...S, 'doctor'],
   extensionsChanged: ['extensions', 'extrasExtensions'],
   auditRulesChanged: ['auditRules', 'auditCompiled'],
+  auditFindingAccepted: ['auditSkill', 'log'],
 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', ...N],
   projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],
@@ -210,6 +213,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   sourceDiscarded: Object.keys(cached) as Label[],
   appUpgraded: ['version'],
 
+  hubAdded: ['hubConfig'],
   hubDraftsChanged: ['hubDrafts'],
   hubDraftReverted: { args: ['1'], stale: ['hubDraft1'] },
 };

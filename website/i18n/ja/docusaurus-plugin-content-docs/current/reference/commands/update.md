@@ -300,6 +300,7 @@ global mode では、checkout のない不要な宣言を `skillshare uninstall 
 - インストール時にあった skill がアンインストール、移動、または削除されたが、ソースにはまだある
 - ディスクがマウントされていないなどの理由で、ソースに skill の一部または全部がなくなっている
 - 非常に古いインストールなどで、インストール記録にファイルの一覧がない
+- skill のないままインストールされている（以前のバージョンでは警告だけで可能でした）。`skillshare uninstall <name>` で削除できます
 
 個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを別の場所に移してください。skill は `skillshare move` で移せます。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、取り除いた skill は元に戻り、ソースからなくなった skill は削除されます。上の最初の項目に当たるものや、個別にインストールした skill がフォルダに含まれる場合、またはソースに skill が 1 つもない場合は、`--force` を付けても更新は拒否されます。`--group` も同じです。非常に古いインストール記録にはファイルの一覧がないため、ソースからなくなった skill も追加したものとして扱われます。これも別の場所に移してください。手動で追加した skill や Git リポジトリごとフォルダを置き換える（追加したものは削除されます）には、同じ `--into` を指定して `skillshare install <source> --force` でもう一度インストールしてください。ローカルからインストールしたものを更新すると、毎回、ファイルへの編集は上書きされ、追加したその他のファイルは削除されます。
 
@@ -404,7 +405,7 @@ skillshare update --all --skip-audit
 
 ### 承認済みの検出結果 {#accepted-findings}
 
-`--force`（またはプロンプトで `y` と回答）で gate を上書きすると、受け入れた検出結果は `.metadata.json` の `audit_accepted` に記録されます。同じ skill の以降の更新では、それらの正確な検出結果ではブロックされなくなるため、`update --all` のたびに `--force` を繰り返す必要はありません。ダッシュボードの **Updates** タブの Force Retry も同じように記録し、どちらで受け入れた検出結果も両方で尊重されます。`skillshare audit --respect-accepted` とダッシュボードの **Audit** ページも、これらを尊重します。[audit — 承認済みの検出結果](/docs/reference/commands/audit#accepted-findings) を参照してください。
+`--force`（またはプロンプトで `y` と回答）で gate を上書きすると、受け入れた検出結果は `.metadata.json` の `audit_accepted` に記録されます。同じ skill の以降の更新では、それらの正確な検出結果ではブロックされなくなるため、`update --all` のたびに `--force` を繰り返す必要はありません。ダッシュボードの **Updates** タブの Force Retry も同じように記録し、どちらで受け入れた検出結果も両方で尊重されます。`skillshare audit --respect-accepted` とダッシュボードの **Audit** ページも、これらを尊重します。Audit ページでは、検出結果を 1 件ずつ承認したり、承認を取り消したりもできます。[audit — 承認済みの検出結果](/docs/reference/commands/audit#accepted-findings) を参照してください。
 
 ```
   1 previously accepted finding skipped

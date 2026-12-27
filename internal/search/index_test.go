@@ -392,6 +392,29 @@ func TestIsRelativeSource(t *testing.T) {
 	}
 }
 
+func TestLoadIndex_ExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.WriteFile(filepath.Join(home, "hub.json"), []byte(`{"skills":[{"name":"alpha"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{"~/hub.json", "file://~/hub.json"} {
+		if doc, err := loadIndex(in, install.ParseOptions{}); err != nil || len(doc.Skills) != 1 {
+			t.Errorf("loadIndex(%q) = %+v, %v", in, doc, err)
+		}
+	}
+
+	// A file whose own name starts with "~" is not in the home folder.
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("~hub.json", []byte(`{"skills":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if doc, err := loadIndex("~hub.json", install.ParseOptions{}); err != nil || len(doc.Skills) != 0 {
+		t.Errorf("~hub.json = %+v, %v; want the file in the current folder", doc, err)
+	}
+}
+
 func TestAbsoluteHubURL(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -406,6 +429,7 @@ func TestAbsoluteHubURL(t *testing.T) {
 		"file://./hub.json": "file://" + abs,
 		abs:                 abs,
 		"~/hub.json":        "~/hub.json",
+		"~hub.json":         filepath.Join(cwd, "~hub.json"),
 
 		"https://internal.corp/hub.json":                  "https://internal.corp/hub.json",
 		"git@host:org/repo.git":                           "git@host:org/repo.git",
