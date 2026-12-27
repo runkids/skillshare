@@ -116,7 +116,7 @@ export interface UnmatchedInclude {
   all: boolean;
 }
 
-/** A name skills share on a target, so all but a top-level one sync under their full path names. */
+/** A name skills share on a target, so all but an untracked skill at the top of the source sync under their full path names. */
 export interface SharedName {
   target: string;
   name: string;

@@ -1224,9 +1224,9 @@ type SharedName struct {
 func (s SharedName) Warning() string {
 	paths := strings.Join(s.Paths[:len(s.Paths)-1], ", ") + " and " + s.Paths[len(s.Paths)-1]
 	if s.SameName {
-		return fmt.Sprintf("%s: %s share the name %s; all but a top-level one sync under their full path names, and a tool that loads skills by name may load only one", s.Target, paths, s.Name)
+		return fmt.Sprintf("%s: %s share the name %s; all but an untracked skill at the top of the source sync under their full path names, and a tool that loads skills by name may load only one", s.Target, paths, s.Name)
 	}
-	return fmt.Sprintf("%s: %s would both sync as %s; all but a top-level one sync under their full path names instead", s.Target, paths, s.Name)
+	return fmt.Sprintf("%s: %s would both sync as %s; all but an untracked skill at the top of the source sync under their full path names instead", s.Target, paths, s.Name)
 }
 
 // SharedNames returns the names skills share on each target that syncs skills

@@ -23,7 +23,7 @@ describe('Shared name notices', () => {
 
     expect(
       screen.getByText(
-        /claude: backend\/dev and frontend\/dev share the name dev\. All but a top-level one/,
+        /claude: backend\/dev and frontend\/dev share the name dev\. All but an untracked skill at the top of the source/,
       ),
     ).toBeInTheDocument();
     expect(
