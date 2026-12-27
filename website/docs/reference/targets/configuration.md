@@ -243,6 +243,22 @@ While the drive is mounted, `_dev-skills` behaves like any other tracked-repo gr
 
 The mount path must stay the same between sessions. On macOS that is `/Volumes/<name>`, so keep the volume name fixed. On Windows, a drive letter that changes between plugs leaves the junction pointing at the wrong place; assign a fixed letter in Disk Management or use a mounted folder path instead.
 
+#### Empty source folders {#empty-source-folders}
+
+A drive can also be mounted on the source folder itself or on a folder inside it, such as `skills/nas/`. When it is not mounted, that folder is still there but empty. `sync` cannot tell this from skills, agents or extras files you deleted by hand, so it keeps the target links and copies that lead into an empty source folder and prints a warning with the folder's name:
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- Everything else syncs as usual, and other orphans are still pruned. For skills and agents, `diff` and the dashboard's Sync page name the folder too. `doctor` lists such links, but not copies, as a warning; for an extra, only links directly in its target folder.
+- Install metadata, and a project's `skills:` entries, also stay for the skills that were in an empty folder inside the source.
+- `skillshare uninstall`, `skillshare move` and `skillshare update --prune` remove the folders they empty, so the next `sync` prunes as usual. They cannot remove a linked folder or a real mount point that they leave empty; use `sync --force` after that, as the output of `uninstall` says. `skillshare uninstall agents`, and deleting or moving a memory note, remove the folders they empty too. After you delete the last memory note, run `sync extras --force`. After you delete the last file of a folder by hand, delete that folder too.
+- `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.
+- In symlink mode, where the whole source folder is linked, `target remove` refuses while any folder directly inside the source is empty. Delete a folder you no longer use, or add `--force`, which copies the other skills back.
+- A folder that holds any file, even a hidden one, is not empty.
+- An extra in `copy` mode is never pruned, so nothing changes for it. A flattened extra that is copied because file links are unavailable keeps its files only when its whole source folder is empty.
+
 #### Writes through the link
 
 Writes to a skill behind the link land in the real checkout: editing content in the dashboard, `skillshare install --into _dev-skills`, and replacing a regular skill inside the linked directory all change `~/code/dev-skills`. `skillshare uninstall _dev-skills/<child>` moves that child from the real checkout to the trash. `skillshare unlink _dev-skills` removes the link entry only, never the real checkout; the trash lists the link and `restore` recreates it. `skillshare trash restore _dev-skills/<child>` puts the child back in the real checkout under the same policy, and a nested link below the checkout that leads elsewhere makes the restore fail while the trash entry is kept. Paths that would escape the checkout (`..`, or a nested link leading outside it) are still refused.

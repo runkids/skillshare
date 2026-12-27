@@ -15,8 +15,20 @@ const stagger = (i: number): CSSProperties => ({
 /** Install dialog section: what config records but the disk lacks, installed in one go. */
 export default function ConfigInstallPanel() {
   const t = useT();
-  const { entries, file, phase, done, failed, reasons, summary, contents, error, run, dismiss } =
-    useInstallFromConfig();
+  const {
+    entries,
+    file,
+    phase,
+    done,
+    failed,
+    reasons,
+    warnings,
+    summary,
+    contents,
+    error,
+    run,
+    dismiss,
+  } = useInstallFromConfig();
   if (entries.length === 0) return null;
 
   let icon = <FolderDown size={16} />;
@@ -45,7 +57,9 @@ export default function ConfigInstallPanel() {
     );
     tone = failed.size ? 'warn' : 'ok';
     title = summary;
-    sub = failed.size ? reasons : t('install.fromConfig.syncHint', { file });
+    sub = [failed.size ? reasons : t('install.fromConfig.syncHint', { file }), warnings]
+      .filter(Boolean)
+      .join('\n');
     action = failed.size ? (
       <Button variant="secondary" size="sm" onClick={run}>
         {t('install.preview.retry')}

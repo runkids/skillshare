@@ -642,3 +642,44 @@ func TestDiff_RenamedMergeLinkShowsNoFileChanges(t *testing.T) {
 		t.Errorf("dry run copies to the old name:\n%s", out)
 	}
 }
+
+func TestSync_TargetNamingPrefixedToFlat_DifferentFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "---\nname: diary\ndescription: Notes\n---\n"})
+	target := sb.CreateTarget("claude")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	assertEntries(t, sb, target, "diary")
+
+	writeNamingConfig(sb, target, "flat", "copy")
+	for cmd, want := range map[string]string{"status": "1 copied", "doctor": "1 managed"} {
+		result := sb.RunCLI(cmd)
+		result.AssertOutputContains(t, want)
+		result.AssertOutputNotContains(t, "not synced")
+	}
+	sb.RunCLI("sync", "--dry-run").AssertAnyOutputContains(t, "diary -> notes")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := filterVisible(sb.ListDir(target)); strings.Join(got, ",") != "notes" {
+		t.Fatalf("target entries = %v, want only notes", got)
+	}
+}
+
+func TestSync_TargetNamingPrefixedToFlatOutsideRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateNestedSkill("red/notes", map[string]string{"SKILL.md": "---\nname: notes\ndescription: Notes\n---\n# Notes"})
+	target := sb.CreateTarget("claude")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	assertEntries(t, sb, target, "notes")
+
+	writeNamingConfig(sb, target, "flat", "copy")
+	preview := sb.RunCLI("sync", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "Would rename managed target entry: notes -> red__notes")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := filterVisible(sb.ListDir(target)); len(got) != 1 || got[0] != "red__notes" {
+		t.Fatalf("after flat: entries = %v, want only red__notes", got)
+	}
+}

@@ -445,6 +445,14 @@ test("metadata keeps the findings accepted and the targets chosen on this machin
   assert.deepEqual(got.target_overrides, { both: ["codex"], "_team/one": [] });
 });
 
+test("metadata does not bring back an accepted finding one side took back", () => {
+  const base = '{"version":1,"entries":{},"audit_accepted":{"a":["k1","k2"],"b":["k1"]}}';
+  const ours = '{"version":1,"entries":{},"audit_accepted":{"a":["k2","k4"]}}';
+  const theirs = '{"version":1,"entries":{},"audit_accepted":{"a":["k1","k2","k3"],"b":["k1","k3"]}}';
+  for (const [mine, remote] of [[ours, theirs], [theirs, ours]])
+    assert.deepEqual(JSON.parse(mergeMetadata(base, mine, remote)).audit_accepted, { a: ["k2", "k3", "k4"], b: ["k3"] });
+});
+
 test("metadata treats HTTPS and SSH clone URLs of one repository as one upstream baseline", () => {
   const ours = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"git@github.com:Org/Repo.git","skills":["a","b"]}]}';
   const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"https://github.com/org/repo","skills":["a","d"]}]}';

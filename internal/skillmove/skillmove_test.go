@@ -883,6 +883,30 @@ func TestPlan_RefusedNameDoesNotBlockOthersAtItsPaths(t *testing.T) {
 	wantMoved(t, planned[1])
 }
 
+// Regression for #2038: the rule stayed at the old path when .skillignore was a
+// link, so the next sync delivered a disabled skill.
+func TestRun_SkillignoreFollowsThroughALink(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "fe/a")
+	dotfile := filepath.Join(t.TempDir(), "skillignore")
+	if err := os.WriteFile(dotfile, []byte("fe/a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfile, f.path(".skillignore")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	if out := Run(f.plan(t, "other", "fe/a"), f.opts); out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	if data, _ := os.ReadFile(dotfile); string(data) != "other/a\n" {
+		t.Errorf("linked .skillignore = %q, want the new path", data)
+	}
+	if info, err := os.Lstat(f.path(".skillignore")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf(".skillignore is no longer a link: %v", err)
+	}
+}
+
 // A .skillignore that cannot be read is reported after the rename, because a
 // literal line in it stays keyed to the old path.
 func TestRun_UnreadableSkillignoreIsReported(t *testing.T) {
@@ -914,4 +938,21 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantRefusal(t, planned[1], CodeNameCollision)
+}
+
+// An empty folder in the source reads as a drive that is not connected, so a
+// move leaves none behind.
+func TestRun_RemovesTheFolderItEmpties(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "grp/deep/demo")
+	f.skill(t, "other/a")
+	f.skill(t, "other/b")
+	for _, item := range Run(f.plan(t, "dest", "grp/deep/demo", "other/a"), f.opts).Items {
+		if item.Err != nil {
+			t.Fatal(item.Err)
+		}
+	}
+	if f.exists("grp") || !f.exists("other/b") || !f.exists("dest/demo") {
+		t.Errorf("grp left: %v, other/b: %v, dest/demo: %v", f.exists("grp"), f.exists("other/b"), f.exists("dest/demo"))
+	}
 }

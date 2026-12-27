@@ -89,7 +89,7 @@ func TestCheckSyncStatus_MergeThroughTargetAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := CheckSyncStatus([]string{"style.md"}, source, target, "merge", false, ""); got != "synced" {
+	if got := CheckSyncStatus([]string{"style.md"}, source, target, "merge", false, nil); got != "synced" {
 		t.Fatalf("status = %q, want synced", got)
 	}
 }

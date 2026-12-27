@@ -576,7 +576,7 @@ func TestRestoreExtraTarget_NeverSyncedLinkedSibling(t *testing.T) {
 }
 
 func TestRestoreExtraTarget_RefusedLinkedBlockSwitch(t *testing.T) {
-	for _, mode := range []string{"copy", "merge", "import"} {
+	for _, mode := range []string{"copy", "merge", "import", "append", "prepend"} {
 		t.Run(mode+"/unedited", func(t *testing.T) {
 			f, dot := setupLinkedExtraBlock(t, "prepend")
 			f.Mode = mode
@@ -605,6 +605,9 @@ func TestRestoreExtraTarget_RefusedLinkedBlockSwitch(t *testing.T) {
 				_, syncErr := SyncExtraFile(f, false, "")
 				if syncErr == nil || !strings.Contains(syncErr.Error(), want) || (kind == "edited" && syncErr.Error() != want) {
 					t.Fatalf("sync error = %v, want %q", syncErr, want)
+				}
+				if _, err := PreviewDetach(f, nil); err == nil || err.Error() != syncErr.Error() {
+					t.Errorf("detach preview error = %v, want %v", err, syncErr)
 				}
 				if changed, err := RestoreExtraTarget(f); changed || err == nil || err.Error() != syncErr.Error() {
 					t.Errorf("restore changed=%v err=%v, want %v", changed, err, syncErr)

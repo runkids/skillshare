@@ -332,6 +332,12 @@ func TestExtraFileUnreadableLinkedFile(t *testing.T) {
 	if err := os.Symlink(file, f.Target); err != nil {
 		t.Skip(err)
 	}
+	if _, err := PreviewDetach(f, nil); !os.IsPermission(err) {
+		t.Errorf("detach preview error = %v, want permission error", err)
+	}
+	if changed, err := RestoreExtraTarget(f); changed || !os.IsPermission(err) {
+		t.Errorf("restore changed=%v err=%v, want permission error", changed, err)
+	}
 	for _, preview := range []bool{true, false} {
 		if _, err := SyncExtraFile(f, preview, ""); !os.IsPermission(err) {
 			t.Errorf("preview=%v: expected permission error, got %v", preview, err)

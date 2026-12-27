@@ -1071,6 +1071,7 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 
 	sourceDir := m.sourceFunc(*extra)
 	projectRoot := m.projectRoot()
+	synced, skipped := 0, 0
 	messages := []string{fmt.Sprintf("✓ Synced %q to %d target(s)", name, len(targets))}
 	for _, t := range targets {
 		mode := sync.EffectiveMode(t.Mode)
@@ -1099,6 +1100,11 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 			return "", fmt.Errorf("%s: %w", strings.Join(append(messages[1:], "sync "+t.Path), " · "), err)
 		}
 		messages = append(messages, result.Warnings...)
+		synced++
+		skipped += result.Skipped - result.Preserved - result.Explained
+	}
+	if skipped > 0 {
+		messages[0] = fmt.Sprintf("Synced %q to %d target(s), %s skipped (skillshare diff shows why)", name, synced, plural(skipped, "file"))
 	}
 	return strings.Join(messages, " · "), nil // one line: the frame has no room for a second
 }

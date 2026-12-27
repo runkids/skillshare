@@ -103,7 +103,7 @@ target을 읽지 못했거나 항목 복사에 실패하면 `collect`는 `--json
 
 복사에 실패해도 source는 그대로 유지됩니다. 새 항목은 아무것도 추가되지 않으며, `--force`를 사용해도 기존 항목이 남습니다. 원인을 해결한 뒤 `collect`를 다시 실행하세요.
 
-## 충돌 처리
+## 충돌 처리 {#handling-conflicts}
 
 항목이 source에 이미 존재하는 경우, 수집은 기본적으로 이를 건너뜁니다.
 
@@ -129,6 +129,8 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+source 폴더가 그룹(자체 `SKILL.md` 없이 skill을 모아 둔 폴더)이거나, target 쪽 사본에는 없는 skill이 안에 들어 있는 skill이면, 폴더를 교체할 때 안에 있는 skill이 삭제될 수 있으므로 `collect`는 `--force`를 사용해도 해당 항목을 건너뜁니다. 그래도 수집하려면 target에서 폴더 이름을 바꾸고 `SKILL.md`의 `name:`도 같은 이름으로 맞추세요.
 
 ## 워크플로우
 

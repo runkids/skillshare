@@ -257,7 +257,7 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 		args[len(args)-1] = "--progress"
 	}
 	if err := runGitWithProgress(repoPath, args, extraEnv, onProgress); err != nil {
-		conflicts := conflictedFiles(repoPath)
+		conflicts, _ := conflictedFiles(repoPath) // none listed also aborts below
 		var conflictErr error
 		if len(conflicts) > 0 {
 			conflictErr = resolvePullConflicts(repoPath, conflicts, resolution)
@@ -287,17 +287,36 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 }
 
 // conflictedFiles lists the paths an in-progress merge left unmerged.
-func conflictedFiles(dir string) []string {
+func conflictedFiles(dir string) ([]string, error) {
 	cmd := gitenv.Command("diff", "--name-only", "--diff-filter=U", "-z")
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("failed to check for merge conflicts: %w", err)
 	}
 	if len(out) == 0 {
+		return nil, nil
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
+}
+
+// CheckConflicts refuses a repo with unresolved merge conflicts. Run it before
+// staging: git add -A marks every conflict as resolved, markers included.
+func CheckConflicts(dir string) error {
+	files, err := conflictedFiles(dir)
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
 		return nil
 	}
-	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	// The files are named from the top of the repo, which can be above dir.
+	cmd := gitenv.Command("rev-parse", "--show-toplevel")
+	cmd.Dir = dir
+	if out, err := cmd.Output(); err == nil {
+		dir = strings.TrimSpace(string(out))
+	}
+	return fmt.Errorf("unresolved merge conflicts in %s; resolve them in %s with git add, then git commit (or git rebase --continue), and try again", strings.Join(files, ", "), dir)
 }
 
 // resolveMetadataConflicts concludes a merge whose only conflicts are
@@ -461,7 +480,8 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 // IsDirty checks if repo has uncommitted changes. For the source repo, pass
 // SourcePathspec.
 func IsDirty(repoPath string, pathspec ...string) (bool, error) {
-	cmd := gitenv.Command(append([]string{"status", "--porcelain"}, pathspec...)...)
+	// The user's status.showUntrackedFiles=no must not hide new files.
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -477,7 +497,7 @@ func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 // GetDirtyFiles returns list of modified files. For the source repo, pass
 // SourcePathspec.
 func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
-	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short"}, pathspec...)...)
+	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -799,6 +819,15 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	if RemoteTracksConfig(dir, remote) && HasLocalRootConfig(dir) {
 		return nil, fmt.Errorf("%w at %s: remote tracks machine-specific config.yaml", ErrRemoteTracksConfig, remote)
 	}
+	// No status shows these. A reset replaces them without asking, and a merge does
+	// so with the ones .gitignore names.
+	for _, path := range listOverrides(dir, "--others") {
+		has := gitenv.Command("cat-file", "-e", remote+":./"+path)
+		has.Dir = dir
+		if has.Run() == nil {
+			return nil, fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, remote)
+		}
+	}
 	if hasLocal && !force {
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
 		merge.Dir = dir
@@ -833,10 +862,11 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
-// GetStatus returns git status --porcelain output. For the source repo, pass
-// SourcePathspec.
+// GetStatus returns git status --porcelain output with every untracked file on
+// a line of its own, whatever the user's status.showUntrackedFiles says. For the
+// source repo, pass SourcePathspec.
 func GetStatus(dir string, pathspec ...string) (string, error) {
-	cmd := gitenv.Command(append([]string{"status", "--porcelain"}, pathspec...)...)
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {

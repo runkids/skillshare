@@ -85,6 +85,26 @@ func TestSharedInstructionsMode_PrependKeepsOwnFile(t *testing.T) {
 	}
 }
 
+func TestSharedInstructionsRestorePreview_DamagedBlock(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	attachShared(t, s, "codex")
+	if rr := instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/codex/mode", `{"mode":"prepend"}`); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	file := filepath.Join(home, ".codex", "AGENTS.md")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(strings.Replace(string(data), "<!-- /skillshare:extra -->", "", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rr := instructionsRequest(t, s, http.MethodGet, "/api/instructions/team/restore-preview?target=codex", "")
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "damaged") {
+		t.Fatalf("preview: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestSharedInstructionsRestorePreview_ReplacedFile(t *testing.T) {
 	s, home := newInstructionsServer(t, "codex")
 	writeHome(t, home, ".codex/AGENTS.md", "mine\n")

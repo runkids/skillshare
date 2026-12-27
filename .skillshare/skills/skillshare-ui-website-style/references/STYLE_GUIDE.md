@@ -153,7 +153,7 @@ Motion confirms an interaction. Nothing animates on its own except the skeleton 
 | Target size | 24px minimum (WCAG 2.2 SC 2.5.8). Grow the hit area with `::after` rather than the visual box |
 | Contrast | 4.5:1 for text, in all four looks |
 | Icon-only buttons | `IconButton` with `label`, or `aria-label` |
-| Dialogs | `DialogShell` supplies `role="dialog"`, `aria-modal`, focus trap, Escape and scroll lock. Pass `ariaLabel` |
+| Dialogs | `DialogShell` supplies `role="dialog"`, `aria-modal`, focus trap, focus return on close, Escape and scroll lock. Pass `ariaLabel` |
 | Tabs, segments | `aria-current` on the active `.ss-tabs` item; `SegmentedControl` sets `aria-pressed` |
 | Form fields | `Input`, `Textarea` and `Select` tie the label to the control. A bare `.ss-inp` needs its own `label` or `aria-label` |
 | Hidden checkbox | `sr-only ss-chk-input` directly before `.ss-chk`, so the focus ring lands on the visible box |

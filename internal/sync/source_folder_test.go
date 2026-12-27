@@ -170,7 +170,7 @@ func TestSync_ForceKeepsEntryThatHoldsTheSource(t *testing.T) {
 		}},
 		{"agents/copy, then excluded", func(a []resource.DiscoveredResource, source, target string) {
 			SyncAgents(a, source, target, "copy", false, true)
-			PruneOrphanAgentCopies(target, nil, "", false)
+			PruneOrphanAgentCopies(target, nil, "", nil, false)
 		}},
 		{"agents/extension", func(a []resource.DiscoveredResource, source, target string) {
 			SyncAgentsTransform(a, source, target, "copy", upper, false, true)
