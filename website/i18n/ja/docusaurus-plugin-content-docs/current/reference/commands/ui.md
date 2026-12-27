@@ -185,7 +185,8 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | GET | `/api/hooks/changes?path=` | `path` の Agent ファイルに同期で書き込む hooks イベントごとの差分。秘密情報は隠す |
 | GET | `/api/search?q=` | GitHub で Skill を検索 |
 | POST | `/api/install` | ソースから Skill をインストール |
-| GET | `/api/audit` | すべての Skill をセキュリティ脅威についてスキャン。たどる source link を読み取れなかった場合は、`audit --format json` と同じく `warnings` と `incomplete: true` を加える。以前に `--force` で承認した検出結果は `acknowledged: true` を持ち、重大度ではなく `summary.accepted` に数える |
+| GET | `/api/audit` | すべての Skill をセキュリティ脅威についてスキャン。たどる source link を読み取れなかった場合は、`audit --format json` と同じく `warnings` と `incomplete: true` を加える。以前に承認した検出結果は `acknowledged: true` を持ち、重大度ではなく `summary.accepted` に数える |
+| POST | `/api/audit/accept` | 1 つの Skill または agent の検出結果 1 件を承認、または承認を取り消す（`{"kind": "skill", "path": "…", "key": "…", "accepted": true}`。`path` と `key` はスキャン結果の `scanTarget` と `acceptKey`）。検出結果がもうない場合は `finding_changed` を付けて `409` |
 | GET | `/api/audit/rules` | カスタム監査ルールの YAML を取得 |
 | PUT | `/api/audit/rules` | カスタム監査ルールを保存（正規表現を検証） |
 | POST | `/api/audit/rules` | スターター用の audit-rules.yaml を作成 |

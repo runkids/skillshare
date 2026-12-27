@@ -73,3 +73,24 @@ func TestMergeMetadata_KeepsAcceptedFindingsAndTargetChoices(t *testing.T) {
 		t.Errorf("target_overrides = %v, want %v", got.TargetOverrides, wantTargets)
 	}
 }
+
+// Undo removes one key, so a side that still has it must not bring it back.
+func TestMergeMetadata_AcceptanceTakenBackStaysGone(t *testing.T) {
+	doc := func(accepted string) []byte {
+		return []byte(`{"version":1,"entries":{},"audit_accepted":` + accepted + `}`)
+	}
+	base, undone, more := doc(`{"a":["k1","k2"],"b":["k1"]}`), doc(`{"a":["k2","k4"]}`), doc(`{"a":["k1","k2","k3"],"b":["k1","k3"]}`)
+	for _, sides := range [][2][]byte{{undone, more}, {more, undone}} {
+		out, err := MergeMetadata(base, sides[0], sides[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got MetadataStore
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatal(err)
+		}
+		if want := map[string][]string{"a": {"k2", "k3", "k4"}, "b": {"k3"}}; !reflect.DeepEqual(got.AuditAccepted, want) {
+			t.Errorf("audit_accepted = %v, want %v", got.AuditAccepted, want)
+		}
+	}
+}

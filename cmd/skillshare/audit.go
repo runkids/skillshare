@@ -59,12 +59,12 @@ type auditOptions struct {
 	PolicyDedupe    string   // resolved dedupe mode (for summary/TUI)
 	PolicyAnalyzers []string // resolved enabled analyzers (for summary/TUI)
 	BuiltinRulesOff bool     // audit-rules.yaml turns the built-in rules off
-	RespectAccepted bool     // --respect-accepted: findings accepted with --force do not fail the audit
+	RespectAccepted bool     // --respect-accepted: findings accepted earlier do not fail the audit
 	skillsWalk      sourcewalk.Options
 	acceptRoots     []string // skills and agents sources whose .metadata.json records acceptances
 }
 
-// markAccepted flags the findings accepted with --force when
+// markAccepted flags the findings accepted earlier when
 // --respect-accepted is set, so they show as accepted and stop failing.
 func (o auditOptions) markAccepted(r *audit.Result) {
 	if !o.RespectAccepted {

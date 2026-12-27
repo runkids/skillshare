@@ -186,7 +186,8 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | GET | `/api/hooks/changes?path=` | Each hooks event sync writes into the Agent file at `path`, as a diff with secrets hidden |
 | GET | `/api/search?q=` | Search GitHub for skills |
 | POST | `/api/install` | Install a skill from source |
-| GET | `/api/audit` | Scan all skills for security threats; adds `warnings` and `incomplete: true` when a followed source link could not be read, as `audit --format json` does. Findings accepted earlier with `--force` carry `acknowledged: true` and are counted in `summary.accepted` instead of their severity |
+| GET | `/api/audit` | Scan all skills for security threats; adds `warnings` and `incomplete: true` when a followed source link could not be read, as `audit --format json` does. Findings accepted earlier carry `acknowledged: true` and are counted in `summary.accepted` instead of their severity |
+| POST | `/api/audit/accept` | Accept one finding of one skill or agent, or take that back (`{"kind": "skill", "path": "…", "key": "…", "accepted": true}`, with `path` and `key` from the scan's `scanTarget` and `acceptKey`). `409` with `finding_changed` when the finding is no longer there |
 | GET | `/api/audit/rules` | Get custom audit rules YAML |
 | PUT | `/api/audit/rules` | Save custom audit rules (validates regex) |
 | POST | `/api/audit/rules` | Create starter audit-rules.yaml |

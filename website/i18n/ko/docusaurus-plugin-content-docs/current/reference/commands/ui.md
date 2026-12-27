@@ -185,7 +185,8 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | GET | `/api/hooks/changes?path=` | `path`의 Agent 파일에 동기화가 쓸 hooks 이벤트별 diff, 비밀 정보는 가림 |
 | GET | `/api/search?q=` | GitHub에서 skill 검색 |
 | POST | `/api/install` | source에서 skill 설치 |
-| GET | `/api/audit` | 모든 skill에 대해 보안 위협 스캔. 따라가는 source link를 읽지 못하면 `audit --format json`처럼 `warnings`와 `incomplete: true`를 추가. 이전에 `--force`로 승인한 발견 항목은 `acknowledged: true`를 갖고, 심각도 대신 `summary.accepted`에 집계 |
+| GET | `/api/audit` | 모든 skill에 대해 보안 위협 스캔. 따라가는 source link를 읽지 못하면 `audit --format json`처럼 `warnings`와 `incomplete: true`를 추가. 이전에 승인한 발견 항목은 `acknowledged: true`를 갖고, 심각도 대신 `summary.accepted`에 집계 |
+| POST | `/api/audit/accept` | 한 skill 또는 agent의 발견 항목 하나를 승인하거나 승인을 취소 (`{"kind": "skill", "path": "…", "key": "…", "accepted": true}`, `path`와 `key`는 스캔 결과의 `scanTarget`과 `acceptKey`). 발견 항목이 더 이상 없으면 `finding_changed`와 함께 `409` |
 | GET | `/api/audit/rules` | 사용자 지정 audit rules YAML 조회 |
 | PUT | `/api/audit/rules` | 사용자 지정 audit rules 저장(regex 검증) |
 | POST | `/api/audit/rules` | 초기 audit-rules.yaml 생성 |
