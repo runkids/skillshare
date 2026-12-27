@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -20,7 +19,6 @@ import (
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/theme"
 	"skillshare/internal/ui"
-	"skillshare/internal/utils"
 	"skillshare/internal/validate"
 )
 
@@ -182,19 +180,14 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
-	// Expand ~
-	if utils.HasTildePrefix(path) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return fmt.Errorf("cannot expand path: %w", err)
-		}
-		path = filepath.Join(home, path[1:])
+	path, err := storedExtraTargetPath(modeGlobal, path)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
 	}
 
 	// Validate target path and get warnings. With skills off nothing is
 	// written there, so the folder need not exist yet.
 	var warnings []string
-	var err error
 	if noSkills {
 		err = validate.Path(path)
 	} else {
@@ -938,7 +931,7 @@ func showTargetInfo(cfg *config.Config, name string, target config.TargetConfig)
 		status, managed, local := sync.CheckStatusCopy(sc.Path, cfg.EffectiveSkillsSource())
 		statusLine = statusWithCounts(status, managed, "managed", local)
 	case effectiveMode == "merge":
-		status, linked, local := sync.CheckStatusMerge(sc.Path, cfg.EffectiveSkillsSource())
+		status, linked, local := sync.CheckStatusMerge(sc.Path, cfg.EffectiveSkillsSource(), sync.EffectiveFileIgnorePatterns(cfg.Ignore)...)
 		statusLine = statusWithCounts(status, linked, "linked", local)
 	default:
 		statusLine = sync.CheckStatus(sc.Path, cfg.EffectiveSkillsSource()).String()

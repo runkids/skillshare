@@ -50,7 +50,7 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
   const restore = async (item: TrashedSkill) => {
     setRestoring(itemKey(item));
     try {
-      await api.restoreTrash(item.name, kind);
+      await api.restoreTrash(item.name, kind, item.timestamp);
       toast(t('trash.toast.restored', { name: label(item) }), 'success');
       refresh();
     } catch (e) {
@@ -64,7 +64,7 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
     if (!deleteItem) return;
     setDeleting(true);
     try {
-      await api.deleteTrash(deleteItem.name, kind);
+      await api.deleteTrash(deleteItem.name, kind, deleteItem.timestamp);
       toast(t('trash.toast.deleted', { name: label(deleteItem) }), 'success');
       refresh();
     } catch (e) {

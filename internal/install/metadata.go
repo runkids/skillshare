@@ -41,11 +41,11 @@ type MetadataStore struct {
 	// accepted with --force or on the Audit page. Kept outside Entries so it survives entry rewrites
 	// and works for tracked repos that have no entry of their own.
 	AuditAccepted map[string][]string `json:"audit_accepted,omitempty"`
-	// TargetOverrides maps the source-relative path of a skill inside a tracked
-	// repo to the targets set from the dashboard. Stored here so the repo's
-	// SKILL.md stays untouched and the clone stays clean for update. An empty
-	// list means "all targets"; a missing key falls back to the frontmatter.
-	TargetOverrides map[string][]string `json:"target_overrides,omitempty"`
+	// TargetOverrides applies only inside tracked repositories. InstalledTargets
+	// follows an installed skill even if it leaves its folder install or upgrade
+	// drops the built-in skill's record. Empty lists mean all targets.
+	TargetOverrides  map[string][]string `json:"target_overrides,omitempty"`
+	InstalledTargets map[string][]string `json:"installed_targets,omitempty"`
 	// Baselines record, per source repository, the skills it held the last
 	// time the user installed or updated from it, so check can tell a skill
 	// added upstream since from one the user chose not to install.
@@ -272,11 +272,13 @@ func (e *MetadataEntry) MatchesDeclaration(skill SkillEntryDTO) bool {
 	return !e.Tracked && !skill.Tracked && e.Source == skill.Source && e.Branch == skill.Branch
 }
 
-// MoveEntry re-keys the entry at oldKey to newKey, with the audit findings
-// accepted for it.
+// MoveEntry re-keys the entry at oldKey to newKey, with its accepted audit
+// findings and dashboard target overrides.
 func (s *MetadataStore) MoveEntry(oldKey, newKey string) {
 	entry := s.Entries[oldKey]
 	oldPath := filepath.ToSlash(KeyToRelPath(oldKey, entry))
+	rekeyPathPrefix(s.TargetOverrides, oldPath, newKey)
+	rekeyPathPrefix(s.InstalledTargets, oldPath, newKey)
 	accepted, ok := s.AuditAccepted[oldPath]
 	s.Remove(oldKey)
 	delete(s.AuditAccepted, oldPath)
@@ -346,6 +348,7 @@ func (s *MetadataStore) MovePath(from, to string) int {
 	}
 
 	rekeyPathPrefix(s.TargetOverrides, from, to)
+	rekeyPathPrefix(s.InstalledTargets, from, to)
 	return len(keys)
 }
 
@@ -413,12 +416,17 @@ func (s *MetadataStore) extract(relPath string, matches func(string, *MetadataEn
 			out.SetTargetOverride(k, v)
 		}
 	}
+	for k, v := range s.InstalledTargets {
+		if under(k) {
+			out.SetInstalledTargets(k, v)
+		}
+	}
 	return out
 }
 
 // IsEmpty reports whether the store records nothing.
 func (s *MetadataStore) IsEmpty() bool {
-	return len(s.Entries) == 0 && len(s.AuditAccepted) == 0 && len(s.TargetOverrides) == 0
+	return len(s.Entries) == 0 && len(s.AuditAccepted) == 0 && len(s.TargetOverrides) == 0 && len(s.InstalledTargets) == 0
 }
 
 // Merge copies other's entries, accepted audit findings and target overrides
@@ -439,6 +447,9 @@ func (s *MetadataStore) Merge(other *MetadataStore) {
 		s.TargetOverrides = map[string][]string{}
 	}
 	maps.Copy(s.TargetOverrides, other.TargetOverrides)
+	for k, v := range other.InstalledTargets {
+		s.SetInstalledTargets(k, v)
+	}
 }
 
 // List returns sorted entry names.
@@ -555,7 +566,7 @@ func (s *MetadataStore) ForgetTrackedRepo(rel string) bool {
 }
 
 // ForgetSkillWithoutFolder removes what the store holds for a plain skill whose
-// folder is gone, and nothing below it: those skills have records of their own.
+// folder is gone, preserving skills below it with records of their own.
 // It reports false when the folder is back.
 func (s *MetadataStore) ForgetSkillWithoutFolder(sourceDir, rel string) bool {
 	rel = cleanName(rel)
@@ -566,6 +577,20 @@ func (s *MetadataStore) ForgetSkillWithoutFolder(sourceDir, rel string) bool {
 	s.Remove(key)
 	delete(s.AuditAccepted, rel)
 	delete(s.TargetOverrides, rel)
+	delete(s.InstalledTargets, rel)
+	// A folder install owns its members until a nested install takes over.
+	for child := range s.InstalledTargets {
+		if !strings.HasPrefix(child, rel+"/") {
+			continue
+		}
+		owner := child
+		for strings.HasPrefix(owner, rel+"/") && s.GetByPath(owner) == nil {
+			owner = path.Dir(owner)
+		}
+		if owner == rel {
+			delete(s.InstalledTargets, child)
+		}
+	}
 	s.pruneBaselines()
 	return true
 }
@@ -579,10 +604,10 @@ func (s *MetadataStore) ForgetUnlinkedName(rel string) bool {
 
 func (s *MetadataStore) forgetName(rel string) bool {
 	rel = cleanName(rel)
-	before := len(s.Entries) + len(s.AuditAccepted) + len(s.TargetOverrides)
+	before := len(s.Entries) + len(s.AuditAccepted) + len(s.TargetOverrides) + len(s.InstalledTargets)
 	s.removeByNames(map[string]bool{rel: true}, unlinkedWith)
 	s.removeAccepted(rel)
-	return before != len(s.Entries)+len(s.AuditAccepted)+len(s.TargetOverrides)
+	return before != len(s.Entries)+len(s.AuditAccepted)+len(s.TargetOverrides)+len(s.InstalledTargets)
 }
 
 // unlinkedWith reports whether forgetting a declaration or unlinking name

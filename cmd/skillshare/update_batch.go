@@ -438,7 +438,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
 			var nested *install.NestedSkillError
-			if errors.As(err, &nested) {
+			if uc.opts.dryRun {
+				recordFailure(t.name, "skill", err) // only reported, never pruned
+			} else if errors.As(err, &nested) {
 				recordRefusal(t, err)
 			} else if isStaleError(err) {
 				if uc.opts.prune {
@@ -688,7 +690,8 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 
 	changed := false
 	for _, name := range prunedNames {
-		if store.Has(name) {
+		if entry := store.Get(name); entry != nil {
+			store.RemoveTargetOverrides(install.KeyToRelPath(name, entry))
 			store.Remove(name)
 			changed = true
 		}

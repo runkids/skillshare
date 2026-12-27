@@ -926,6 +926,7 @@ type PruneResult struct {
 type PruneOptions struct {
 	SharedTargets []config.SkillTargetIdentity
 	Agent         string
+	ProjectScope  bool
 	TargetPath    string
 	SourcePath    string
 	Skills        []DiscoveredSkill // pre-discovered; if nil, will be discovered from SourcePath
@@ -988,6 +989,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 	resolution, err := ResolveTargetSkillsForTarget(targetName, config.ResourceTargetConfig{
 		SharedTargets: opts.SharedTargets,
 		Agent:         opts.Agent,
+		ProjectScope:  opts.ProjectScope,
 		Path:          targetPath,
 		TargetNaming:  targetNaming,
 		Include:       include,
@@ -1253,7 +1255,7 @@ func SharedNames(skills []DiscoveredSkill, targets map[string]config.TargetConfi
 }
 
 // CheckStatusMerge checks the status of a target in merge mode
-func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
+func CheckStatusMerge(targetPath, sourcePath string, ignorePatterns ...string) (TargetStatus, int, int) {
 	// Returns: status, linked count, local count
 
 	info, err := os.Lstat(targetPath)
@@ -1288,7 +1290,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
+		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns...) == LocalSkill {
 			localCount++
 		}
 	}

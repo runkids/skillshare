@@ -255,7 +255,7 @@ skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
 | `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero. A skill whose folder contains another separately installed skill is refused |
 | `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes or checking upstream; a local source that is missing or holds no skill anymore is an error and exits non-zero |
 | `--skip-audit` | Skip security audit gate |
 | `--json` | JSON output |
 | `--diff` | Show file-level change summary after update |
@@ -327,7 +327,7 @@ skillshare uninstall my-skill --json
 
 **After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
 
-**Unlink:** `skillshare unlink <name>` also forgets the install records, audit acceptances and target overrides at or below that name, while leaving the link target untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name; to drop the entry and its pin, run `skillshare uninstall <name>/<skill> -p` before reusing the name, with `--force` when there is no terminal to confirm in (it cancels and exits 0 otherwise). To link the same folder again with its records, use `skillshare trash restore <name>`, not `link`. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
+**Unlink:** `skillshare unlink dev` removes the link `_dev` only when no entry named `dev` exists. Use the stored name (`_dev`) for trash restore. `skillshare unlink <name>` also forgets the install records, audit acceptances and target overrides at or below that name, while leaving the link target untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name; to drop the entry and its pin, run `skillshare uninstall <name>/<skill> -p` before reusing the name, with `--force` when there is no terminal to confirm in (it cancels and exits 0 otherwise). To link the same folder again with its records, use `skillshare trash restore <name>`, not `link`. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
 
 **Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A folder holding such a repo is refused as a whole, also with `--all`. Use `--force` to override both.
 
@@ -364,7 +364,9 @@ unique skill base name. A skill with nested skills moves with them.
 | `--project, -p` / `--global, -g` | Select mode |
 
 Agents are not supported (no `--kind`). Refusals use stable codes in `failed[].code`:
-`skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten), `inside_tracked_repo`,
+`skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten),
+`dest_declared` (project mode only: the project's `config.yaml` already declares a skill at an overlapping path;
+choose another folder, or remove that entry if the project no longer needs it; `--force` does not change it), `inside_tracked_repo`,
 `dest_inside_tracked_repo`, `linked_folder`, `dest_is_skill`, `invalid_dest`,
 `dest_inside_source_folder`, `duplicate_dest`, `overlapping_sources`, `same_folder` (no-op),
 `name_collision`, `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.

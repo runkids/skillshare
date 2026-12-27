@@ -358,6 +358,7 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 	}
 	store := install.NewMetadataStore()
 	store.Set("old/demo", &install.MetadataEntry{Source: "github.com/user/repo/demo", Group: "old", FileHashes: hashes})
+	store.SetInstalledTargets("old/demo", []string{"claude"})
 
 	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
 		t.Fatal(err)
@@ -365,6 +366,12 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 
 	if got := store.Get("new/demo"); got == nil || got.Source != "github.com/user/repo/demo" {
 		t.Errorf("moved skill entry = %+v, want the record under new/demo", got)
+	}
+	if got := store.InstalledTargets["new/demo"]; len(got) != 1 || got[0] != "claude" {
+		t.Errorf("moved target override = %v, want [claude]", got)
+	}
+	if _, ok := store.InstalledTargets["old/demo"]; ok {
+		t.Error("target override left at the old path")
 	}
 }
 

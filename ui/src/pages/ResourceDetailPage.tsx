@@ -1,7 +1,7 @@
 import { copyText } from '../lib/copyText';
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { Components } from 'react-markdown';
 import {
@@ -47,7 +47,7 @@ import { parseSkillMarkdown } from '../lib/frontmatter';
 import { formatVersion } from '../lib/format';
 import { isMarkdown } from '../lib/highlight';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
-import { resourceHref } from '../lib/resourceNames';
+import { resourceHref, resourceId } from '../lib/resourceNames';
 import { canUninstall, repoOf, sourceLinkOf } from '../lib/resourceGrouping';
 import { targetFilterPatch } from '../lib/targetFilter';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
@@ -104,9 +104,9 @@ const str = (v: unknown) =>
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 export default function ResourceDetailPage() {
-  const { name } = useParams<{ name: string }>();
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
+  const name = decodeURIComponent(pathname.split('/')[2]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -175,8 +175,7 @@ export default function ResourceDetailPage() {
         const flatName = movedTo.current;
         movedTo.current = null;
         setMoving(null);
-        if (flatName)
-          void navigate(resourceHref({ flatName, kind: moving.kind }), { replace: true });
+        if (flatName) void navigate(resourceHref({ flatName, kind: 'skill' }), { replace: true });
       }}
     />
   );
@@ -211,7 +210,7 @@ export default function ResourceDetailPage() {
     allSkills.data?.resources ?? [resource],
     resource.kind,
     allSkills.data?.linked_repos,
-  ).find((u) => u.items.some((i) => i.flatName === resource.flatName));
+  ).find((u) => u.items.some((i) => resourceId(i) === resourceId(resource)));
   const check = statuses.get(checkKey(resource)) ?? { status: 'unchecked' as const };
   const updateAvailable = hasUpdate(check);
   const audit = auditQuery.data?.result;
@@ -250,7 +249,7 @@ export default function ResourceDetailPage() {
   ) => {
     setUpdating(true);
     try {
-      const target = repoOf(resource) ?? (isAgent ? resource.flatName : resource.relPath);
+      const target = repoOf(resource) ?? resource.relPath;
       const res = await api.update({
         name: target,
         kind: resource.kind,
@@ -315,8 +314,8 @@ export default function ResourceDetailPage() {
   const toggleDisabled = async () => {
     setToggling(true);
     try {
-      if (resource.disabled) await api.enableResource(resource.flatName, resource.kind);
-      else await api.disableResource(resource.flatName, resource.kind);
+      if (resource.disabled) await api.enableResource(resourceId(resource), resource.kind);
+      else await api.disableResource(resourceId(resource), resource.kind);
       toast(
         t(resource.disabled ? 'resourceDetail.toast.enabled' : 'resourceDetail.toast.disabled', {
           name: resource.name,
@@ -333,7 +332,7 @@ export default function ResourceDetailPage() {
 
   const openInEditor = async () => {
     try {
-      const resp = await api.openSkillInEditor(resource.flatName, { kind: resource.kind });
+      const resp = await api.openSkillInEditor(resourceId(resource), { kind: resource.kind });
       toast(t('resourceDetail.toast.openedIn', { editor: resp.editor }), 'info');
     } catch (e) {
       toast((e as Error).message, 'error');

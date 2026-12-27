@@ -491,14 +491,19 @@ func TotalSize(trashBase string) int64 {
 // A name in another Unicode form matches when no entry has the exact one: unlink
 // takes either form and trashes the link under the form on disk.
 func FindByName(trashBase, name string) *TrashEntry {
+	return FindVersion(trashBase, name, "")
+}
+
+// FindVersion selects a listed version. An omitted timestamp selects the latest.
+func FindVersion(trashBase, name, timestamp string) *TrashEntry {
 	items := List(trashBase)
 	for i := range items {
-		if items[i].Name == name {
+		if items[i].Name == name && (timestamp == "" || items[i].Timestamp == timestamp) {
 			return &items[i] // List is sorted newest-first
 		}
 	}
 	for i := range items {
-		if norm.NFC.String(items[i].Name) == norm.NFC.String(name) {
+		if timestamp == "" && norm.NFC.String(items[i].Name) == norm.NFC.String(name) {
 			return &items[i]
 		}
 	}
@@ -753,12 +758,12 @@ func dirSize(path string) int64 {
 
 // copyDir copies a directory recursively.
 func copyDir(src, dst string) error {
-	if err := os.Mkdir(dst, 0755); err != nil {
+	entries, err := os.ReadDir(src)
+	if err != nil {
 		return err
 	}
 
-	entries, err := os.ReadDir(src)
-	if err != nil {
+	if err := os.Mkdir(dst, 0755); err != nil {
 		return err
 	}
 

@@ -76,7 +76,7 @@ flowchart TD
 | `--group, -G <name>` | 更新群組中所有可更新的 skills，或某個 agent 子目錄中所有 agents |
 | `--force, -f` | 捨棄未 commit 的變更與 skill 的編輯內容並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
 | `--merge` | 保留從儲存庫安裝的 skill 或 agent 的本機變更，並把 upstream 變更合併進去；見[合併 upstream 變更](#merging-upstream-changes)。不能與 `--force` 併用 |
-| `--dry-run, -n` | 預覽而不做任何變更 |
+| `--dry-run, -n` | 預覽，不做任何變更，也不檢查上游。本機來源不存在或已沒有 skill 時，會回報錯誤並以非零狀態碼結束 |
 | `--skip-audit` | 跳過安全性 audit 關卡 |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | 覆寫更新 audit 的封鎖門檻（`critical|high|medium|low|info`；簡寫：`c|h|m|l|i`，以及 `crit`、`med`） |
 | `--diff` | 在 skill/儲存庫更新後顯示檔案層級的變更摘要 |
@@ -172,9 +172,12 @@ skillshare update agents --all --json
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # 更新一個 agent 以及 team/ 中的所有 agents
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+名稱與 group 可以同時使用：符合任一項的 agent 都會更新一次。只要有一個 agent 名稱或 group 沒有符合項目，整個指令就會失敗；沒有符合項目的 skill 名稱在有其他符合項目時只會觸發警告。
 
 Agent 更新遵循與 skills 相同的 audit 關卡：
 

@@ -76,7 +76,7 @@ flowchart TD
 | `--group, -G <name>` | 그룹 내 업데이트 가능한 모든 skill을 업데이트하거나, agent 하위 디렉터리의 모든 agent를 업데이트 |
 | `--force, -f` | 커밋되지 않은 변경 사항과 skill 편집 내용을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 업데이트하지 않습니다. [충돌 처리](#충돌-처리) 참고 |
 | `--merge` | 저장소에서 설치한 skill 또는 agent의 로컬 변경 사항을 유지한 채 upstream 변경 사항을 그 위에 병합합니다. [upstream 변경 사항 병합](#merging-upstream-changes)을 참고하세요. `--force`와 함께 사용할 수 없습니다 |
-| `--dry-run, -n` | 변경 없이 미리보기 |
+| `--dry-run, -n` | 변경하지 않고 업스트림도 확인하지 않는 미리보기. 로컬 소스가 없거나 그 안에 더 이상 skill이 없으면 오류로 보고되며, 종료 코드는 0이 아닙니다 |
 | `--skip-audit` | 보안 audit gate를 건너뜀 |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | update audit block threshold 재정의(`critical|high|medium|low|info`; 축약형: `c|h|m|l|i`, 그리고 `crit`, `med`) |
 | `--diff` | skill/저장소 업데이트 후 파일 수준 변경 요약 표시 |
@@ -172,9 +172,12 @@ skillshare update agents --all --json
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # Update one agent plus all agents in team/
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+이름과 그룹을 함께 사용할 수 있으며, 둘 중 하나라도 일치하는 agent는 한 번씩 업데이트됩니다. 일치하지 않는 agent 이름이나 그룹이 하나라도 있으면 명령 전체가 실패하지만, 일치하지 않는 skill 이름은 다른 일치 항목이 있으면 경고만 표시됩니다.
 
 Agent 업데이트는 skill과 동일한 audit gate를 따릅니다:
 

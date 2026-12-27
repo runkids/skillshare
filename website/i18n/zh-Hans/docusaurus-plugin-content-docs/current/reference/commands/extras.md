@@ -203,7 +203,7 @@ skillshare extras source            # 显示当前值
 skillshare extras source <path>     # 设置新值
 ```
 
-不带参数时，显示当前的 `extras_source` 路径（若为自动检测则显示 `(default)`）。带路径参数时，更新 global 配置中的 `extras_source`。
+不带参数时，显示当前的 `extras_source` 路径（若为自动检测则显示 `(default)`）。指定路径时，如果已设置 `sources.extras`，则更新该字段，否则更新 `extras_source`。执行 `skillshare extras source '~/shared'` 时，skillshare 会将 `~` 展开为用户主目录。
 
 文件不会被移动，请自行移动。如果之后旧文件夹仍然存在，请运行 `skillshare sync extras --force`：普通的 sync 会保留指向旧文件夹的链接，就像保留任何指向 source 之外的链接一样。
 
@@ -637,6 +637,12 @@ extras 则显示在 **Folders & files**。在那里，**添加 Extra** 提供 **
 每个 target 都有 **文件名**，单个文件可以使用 `merge`、`copy` 或 `import`。单个文件的 **名称** 会跟随
 文件名去掉扩展名自动填入（`APPEND_SYSTEM.md` 会填成 `APPEND_SYSTEM`），直到你自己输入名称为止。控制台不会编辑
 文件内容；请直接编辑 source 文件。
+
+### `prepend` / `append`
+
+在 `prepend` 或 `append` 模式下，手动编辑的区块会标为 `modified`，同步和两种模式间的切换都会停止。切换到 `import`、`copy`、`merge` 或 `symlink` 如果会移除手动编辑的区块，普通文件会先收到警告并备份，预览只会警告。如果是符号链接，预览、同步和还原都会停止，以保留链接指向的文件内容。
+
+先把需要保留的修改复制到源文件，再从目标文件移除整个区块（包括首尾标记），然后重新同步。
 
 ### 一个文件夹，多个文件
 

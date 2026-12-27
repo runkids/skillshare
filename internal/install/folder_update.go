@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -16,6 +17,28 @@ import (
 
 // An update of a folder install, one that holds skills but is none itself,
 // replaces the folder whole.
+
+// NestedInstalls maps each folder that holds a separate install to why it
+// cannot be updated, which would replace it whole.
+func NestedInstalls(root string, store *MetadataStore, repos []string) map[string]*NestedSkillError {
+	installs := make(map[string]*MetadataEntry)
+	for _, rel := range repos {
+		installs[rel] = &MetadataEntry{Tracked: true}
+	}
+	for _, key := range store.List() {
+		rel := KeyToRelPath(key, store.Get(key))
+		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+			installs[rel] = store.Get(key)
+		}
+	}
+	nested := make(map[string]*NestedSkillError)
+	for _, rel := range slices.Sorted(maps.Keys(installs)) {
+		for dir := path.Dir(rel); dir != "." && dir != "/" && nested[dir] == nil; dir = path.Dir(dir) {
+			nested[dir] = &NestedSkillError{Parent: dir, Child: rel, Bundle: installs[rel].Bundle, Tracked: installs[rel].Tracked}
+		}
+	}
+	return nested
+}
 
 // IsFolderInstall reports whether entry records dir as a folder of skills. The
 // fetch that a repository's skills share does not know folders.
@@ -63,14 +86,30 @@ func folderRefusal(rel string, err error) error {
 	return fmt.Errorf("cannot replace %q: %w", rel, err)
 }
 
-// CheckFolderUpdate returns the error with which an update would refuse to
-// replace the folder install at destPath, for a dry run.
-func (opts InstallOptions) CheckFolderUpdate(destPath, newVersion string, entry *MetadataEntry) error {
-	if _, err := os.Stat(destPath); err != nil || skillFileExists(destPath) {
-		return nil
+var errSkillFileGone = errors.New("the new version has no SKILL.md; kept the installed skill")
+
+// CheckUpdate returns the error with which an update from source would refuse
+// to replace the install at destPath, for a dry run. It finds what can be told
+// without a fetch, in the order the update does. source is nil when the record
+// names none that can be read.
+func (opts InstallOptions) CheckUpdate(source *Source, destPath string, entry *MetadataEntry) error {
+	if _, err := os.Stat(destPath); err == nil && !skillFileExists(destPath) {
+		if err := opts.checkReplacement(destPath); err != nil {
+			return err
+		}
 	}
-	if err := opts.checkReplacement(destPath); err != nil {
-		return err
+	newVersion := ""
+	if source != nil && source.Type == SourceTypeLocalPath {
+		newVersion = source.Path
+		if err := checkLocalSource(newVersion); err != nil {
+			return err
+		}
+		if skillFileExists(destPath) && !skillFileExists(newVersion) {
+			return errSkillFileGone
+		}
+	}
+	if skillFileExists(destPath) {
+		return nil
 	}
 	rel, err := filepath.Rel(opts.SourceDir, destPath)
 	if err != nil {

@@ -203,7 +203,7 @@ skillshare extras source            # 現在の値を表示
 skillshare extras source <path>     # 新しい値を設定
 ```
 
-引数なしの場合、現在の `extras_source` パスを表示します（自動検出された場合は `(default)` が付きます）。パスを引数に渡すと、グローバル設定の `extras_source` を更新します。
+引数なしの場合、現在の `extras_source` パスを表示します（自動検出された場合は `(default)` が付きます）。パスを指定すると、設定済みの `sources.extras` を更新します。未設定の場合は `extras_source` を更新します。`skillshare extras source '~/shared'` では、skillshare が `~` をホームディレクトリに展開します。
 
 ファイル自体は移動されないので、自分で移動してください。その後も古いフォルダーが残っている場合は、`skillshare sync extras --force` を実行してください。通常の sync は、Source の外を指すほかのリンクと同じように、古いフォルダーへのリンクを残します。
 
@@ -638,6 +638,12 @@ Claude Code のように `@` import に従うツールでのみ使ってくだ�
 **Folder** または **Single file** を選べ、各 Target には **File name** があり、単一ファイルでは
 `merge`、`copy`、`import` を使えます。単一ファイルの **Name** は、自分で入力するまで
 拡張子を除いたファイル名に合わせて入力されます（`APPEND_SYSTEM.md` なら `APPEND_SYSTEM`）。ダッシュボードはファイルの内容を編集しません。Source ファイルを直接編集してください。
+
+### `prepend` / `append`
+
+手動で編集したブロックは `modified` と表示され、`prepend` と `append` での同期や両モード間の切り替えは停止します。`import`、`copy`、`merge`、`symlink` への変更で編集済みブロックを削除する場合、通常ファイルでは警告後にバックアップを作成します。プレビューは警告のみです。シンボリックリンクの場合はリンク先の編集を守るため、プレビュー、同期、復元が停止します。
+
+残したい変更をソースファイルにコピーしてから、ターゲットのブロックを開始・終了マーカーごと削除し、再度同期してください。
 
 ### 1 つのフォルダーに複数のファイル
 

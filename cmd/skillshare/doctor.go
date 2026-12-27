@@ -741,7 +741,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %s", name, strings.Join(targetIssues, ", ")))
 			hasError = true
 		} else {
-			cached := displayTargetStatus(target, cfg.EffectiveSkillsSource(), mode, row)
+			cached := displayTargetStatus(target, cfg.EffectiveSkillsSource(), mode, row, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 			cache[name] = cached
 			if cached.needsSync {
 				result.suggest("skillshare sync", "bring the targets up to date")
@@ -821,7 +821,7 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 	return targetIssues
 }
 
-func displayTargetStatus(target config.TargetConfig, source, mode string, row func(mark, kind, text string)) cachedTargetStatus {
+func displayTargetStatus(target config.TargetConfig, source, mode string, row func(mark, kind, text string), ignorePatterns []string) cachedTargetStatus {
 	sc := target.SkillsConfig()
 	var statusWord, detail string
 	var cached cachedTargetStatus
@@ -830,7 +830,7 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 
 	switch mode {
 	case "merge":
-		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source)
+		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
 		cached.status = status
 		switch status {
 		case sync.StatusMerged:

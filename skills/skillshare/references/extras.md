@@ -13,7 +13,7 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 | `diff` | Includes extras diff automatically | ✓ (auto) | ✓ |
 
 **Source directories:**
-- Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
+- Global extras default to `~/.config/skillshare/extras/<name>/`. A per-extra `source` overrides the global directory. `skillshare extras source '~/shared'` expands `~` to your home directory and updates `sources.extras` if set, or `extras_source` otherwise.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
 ## extras init
@@ -219,10 +219,15 @@ extras:
 A block sits between `<!-- skillshare:extra src="<source>" sha256=… -->` and
 `<!-- /skillshare:extra -->`; sync rewrites it in place when the source changes and
 never touches lines outside it. Several sources can share one target file this way.
-A block edited by hand shows as `modified` and sync stops for that target until the
-edit is copied back to the source or the block is removed; damaged markers stop
+A hand-edited block shows as `modified`. In `prepend` and `append` modes, sync stops until the
+block is removed; to keep the edit, copy it to the source first. Damaged markers stop
 sync, mode changes and restore until repaired. Switching modes removes what the
-previous mode wrote (block, `@` line, or copy), so the file never holds the source twice.
+previous mode wrote, including a block in a linked file; a switch to `copy`, `merge`
+or `symlink` leaves a block another target of the same extra still keeps there.
+Switching between `prepend` and `append` stops if the block was edited by hand.
+When switching to `import`, `copy`, `merge` or `symlink` would remove an edited
+block from a regular file, sync warns and backs up the file first. Preview only
+warns. In a linked file, both stop and leave the edit in place.
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and

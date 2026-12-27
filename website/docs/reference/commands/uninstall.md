@@ -168,6 +168,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # Duplicates are automatically deduplicated
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
+skillshare uninstall frontend frontend/hooks --force  # frontend removed once, hooks with it
 ```
 
 ## Plugin Bundle Skills
@@ -352,7 +353,7 @@ skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
 skillshare uninstall agents --all              # Remove all agents
 ```
 
-Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name always selects that agent, even a disabled one; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.
+Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name selects that agent, even a disabled one, and the path wins if both match; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.
 
 ## See Also
 

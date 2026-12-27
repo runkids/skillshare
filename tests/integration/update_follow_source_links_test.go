@@ -110,9 +110,19 @@ func TestUpdateAndCheck_FollowSourceLinks_UnprefixedCheckout(t *testing.T) {
 				}
 			}
 
+			// A second checkout with the default prefix must not shadow the exact name.
+			other := filepath.Join(sb.Root, "other", "devskills")
+			testutil.RunGit(t, "", "clone", remote, other)
+			testutil.RunGit(t, other, "reset", "--hard", before)
+			runCLI("link", other).AssertSuccess(t)
+			runCLI("check", "devskills", "--json").AssertSuccess(t)
+
 			// 4. Running the suggested command pulls the checkout.
 			upd := runCLI("update", "devskills")
 			upd.AssertSuccess(t)
+			if got := testutil.RunGit(t, other, "rev-parse", "HEAD"); got != before {
+				t.Fatalf("update devskills moved _devskills to %s, want %s", got, before)
+			}
 			if got := testutil.RunGit(t, checkout, "rev-parse", "HEAD"); got != afterRemote {
 				t.Fatalf("update devskills HEAD = %s, want %s\n%s", got, afterRemote, upd.Output())
 			}

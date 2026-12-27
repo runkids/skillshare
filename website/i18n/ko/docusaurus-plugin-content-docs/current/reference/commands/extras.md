@@ -203,7 +203,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로 인수를 전달하면 전역 config의 `extras_source`를 업데이트합니다.
+인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로를 지정하면 `sources.extras`가 설정된 경우 해당 값을 업데이트하고, 아니면 `extras_source`를 업데이트합니다. `skillshare extras source '~/shared'`에서 skillshare는 `~`를 홈 디렉터리로 확장합니다.
 
 파일은 옮겨지지 않으므로 직접 옮기세요. 그 후에도 이전 폴더가 남아 있다면 `skillshare sync extras --force`를 실행하세요. 일반 sync는 source 밖을 가리키는 다른 링크와 마찬가지로 이전 폴더를 가리키는 링크를 유지합니다.
 
@@ -657,6 +657,12 @@ single-file extra는 **Folders & files**에 표시됩니다. 그곳의 **Add ext
 **Single file**을 고를 수 있고, 각 target에는 **File name**이 있으며, 단일 파일은 `merge`, `copy`,
 `import`를 사용할 수 있습니다. 단일 파일의 **Name**은 직접 입력하기 전까지 확장자를 뺀 파일 이름으로
 채워집니다(`APPEND_SYSTEM.md`는 `APPEND_SYSTEM`). 대시보드는 파일 내용을 편집하지 않으므로 source 파일을 직접 편집하세요.
+
+### `prepend` / `append`
+
+직접 편집한 블록은 `modified`로 표시되며 `prepend`와 `append` 모드에서 동기화와 두 모드 간 전환이 중단됩니다. `import`, `copy`, `merge`, `symlink`로 전환하면서 편집한 블록을 제거해야 하면 일반 파일은 경고 후 백업됩니다. 미리보기는 경고만 표시합니다. 심볼릭 링크라면 연결된 파일의 편집 내용을 보호하기 위해 미리보기, 동기화, 복원이 중단됩니다.
+
+보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
 
 ### 폴더 하나, 여러 파일
 

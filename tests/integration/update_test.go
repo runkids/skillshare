@@ -27,8 +27,10 @@ func writeMeta(t *testing.T, skillDir string) {
 	if err != nil {
 		t.Fatalf("failed to load metadata: %v", err)
 	}
+	source := t.TempDir()
+	writeSkill(t, source, "", "source", "Source.\n")
 	store.Set(rel, &install.MetadataEntry{
-		Source: "/tmp/fake-source",
+		Source: source,
 		Type:   "local",
 	})
 	if err := store.Save(sourceDir); err != nil {
@@ -1816,12 +1818,98 @@ func TestUpdateByName_LocalFolderDryRunMatches(t *testing.T) {
 			}
 			run("install", "./pack").AssertSuccess(t)
 			tc.change(t, filepath.Join(sb.SourcePath, "pack"), run)
-			for _, args := range [][]string{{"update", "pack", "--dry-run"}, {"update", "pack"}} {
+			run("install", "./solo").AssertSuccess(t)
+			for _, args := range [][]string{{"update", "pack", "--dry-run"}, {"update", "pack", "solo", "--dry-run"}, {"update", "pack"}} {
 				result := run(args...)
 				result.AssertFailure(t)
 				result.AssertAnyOutputContains(t, tc.reason)
 			}
 		})
+	}
+}
+
+// A dry run fails like the update when the local source cannot be used, which it
+// can tell without a fetch, and changes nothing.
+func TestUpdate_DryRunReportsUnusableLocalSource(t *testing.T) {
+	remove := func(t *testing.T, path string) {
+		if err := os.RemoveAll(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		change func(t *testing.T, sb *testutil.Sandbox, source string)
+		reason string
+	}{
+		"missing": {func(t *testing.T, _ *testutil.Sandbox, source string) { remove(t, source) }, "source path does not exist: "},
+		"a file": {func(t *testing.T, sb *testutil.Sandbox, source string) {
+			remove(t, source)
+			sb.WriteFile(source, "text")
+		}, "source path is not a directory: "},
+		"no skill": {func(t *testing.T, sb *testutil.Sandbox, source string) {
+			remove(t, source)
+			sb.WriteFile(filepath.Join(source, "notes.md"), "text")
+		}, "no skill found in "},
+		"only skills inside": {func(t *testing.T, sb *testutil.Sandbox, source string) {
+			remove(t, filepath.Join(source, "SKILL.md"))
+			sb.WriteFile(filepath.Join(source, "inner", "SKILL.md"), "# Inner")
+		}, "the new version has no SKILL.md; kept the installed skill"},
+	} {
+		for _, mode := range []string{"-g", "-p"} {
+			t.Run(name+" "+mode, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				setupGlobalConfig(sb)
+				root, installed := t.TempDir(), sb.SourcePath
+				if mode == "-p" {
+					root = sb.SetupProjectDir("claude")
+					installed = filepath.Join(root, ".skillshare", "skills")
+				}
+				run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, mode)...) }
+				for _, name := range []string{"solo", "other"} {
+					writeSkill(t, root, name, name, "Original.\n")
+					run("install", "./"+name).AssertSuccess(t)
+				}
+				writeSkill(t, root, "other", "other", "Changed.\n")
+				tc.change(t, sb, filepath.Join(root, "solo"))
+				for _, args := range [][]string{{"update", "solo"}, {"update", "solo", "other"}, {"update", "--all", "--prune"}, {"install", "./solo", "--update"}} {
+					dry := run(append(args, "--dry-run")...)
+					dry.AssertFailure(t)
+					dry.AssertAnyOutputContains(t, tc.reason)
+					if strings.Contains(sb.ReadFile(filepath.Join(installed, "other", "SKILL.md")), "Changed.") {
+						t.Fatalf("%v --dry-run updated a skill", args)
+					}
+				}
+				run("update", "solo", "other", "--dry-run").AssertAnyOutputContains(t, "Would update 1 skill")
+				report := run("update", "solo", "--dry-run", "--json")
+				report.AssertFailure(t)
+				report.AssertAnyOutputContains(t, tc.reason)
+
+				all := run("update", "--all")
+				all.AssertFailure(t)
+				all.AssertAnyOutputContains(t, tc.reason)
+				if !sb.FileExists(filepath.Join(installed, "solo", "SKILL.md")) {
+					t.Error("the installed skill is gone")
+				}
+
+				if mode == "-p" {
+					return // a skill whose folder is gone is not found in a project
+				}
+				// Named alone it is installed again; an update of several leaves it out.
+				remove(t, filepath.Join(installed, "solo"))
+				if name != "only skills inside" {
+					for _, args := range [][]string{{"update", "solo", "--dry-run"}, {"update", "solo"}} {
+						result := run(args...)
+						result.AssertFailure(t)
+						result.AssertAnyOutputContains(t, tc.reason)
+					}
+				}
+				run("update", "solo", "other", "--dry-run").AssertSuccess(t)
+				run("update", "solo", "other").AssertSuccess(t)
+				remove(t, filepath.Join(root, "solo"))
+				writeSkill(t, root, "solo", "solo", "Back.\n")
+				run("update", "solo", "--dry-run").AssertSuccess(t)
+			})
+		}
 	}
 }
 

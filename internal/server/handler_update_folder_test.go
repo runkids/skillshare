@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,5 +121,50 @@ func TestUpdateAll_UpdatesRepositoryFolder(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(src, "pack", "alpha", "SKILL.md")); string(got) != "# Second" {
 		t.Errorf("alpha = %q, want the new version", got)
+	}
+}
+
+func TestUpdateAll_SkipsChangedPackButVisitsNestedInstalls(t *testing.T) {
+	for _, nested := range []bool{false, true} {
+		for _, stream := range []bool{false, true} {
+			s, folder := folderInstallServer(t)
+			upstream := s.skillsStore.GetByPath("pack").Source
+			if nested {
+				solo := filepath.Join(t.TempDir(), "solo")
+				addSkill(t, filepath.Dir(solo), "solo")
+				source, err := install.ParseSource(solo)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := install.Install(source, filepath.Join(folder, "solo"), install.InstallOptions{SourceDir: s.skillsSource()}); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.reloadSkillsStore(); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(solo, "SKILL.md"), []byte("# New solo"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Remove(filepath.Join(upstream, "alpha", "SKILL.md")); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest("POST", "/api/update", strings.NewReader(`{"all":true,"force":true}`))
+			if stream {
+				req = httptest.NewRequest("GET", "/api/update/stream?force=true", nil)
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, req)
+			if !strings.Contains(rr.Body.String(), `"action":"skipped"`) {
+				t.Errorf("nested=%v stream=%v: %s", nested, stream, rr.Body)
+			}
+			for file, want := range map[string]string{"alpha": "# Original", "beta": "# Original", "solo": "# New solo"} {
+				if file == "solo" && !nested {
+					continue
+				}
+				if got, err := os.ReadFile(filepath.Join(folder, file, "SKILL.md")); err != nil || string(got) != want {
+					t.Errorf("nested=%v stream=%v %s=%q, %v", nested, stream, file, got, err)
+				}
+			}
+		}
 	}
 }

@@ -127,6 +127,16 @@ func TestLink_WarnsWhenTargetIsNotCheckout(t *testing.T) {
 	result.AssertOutputNotContains(t, "not a git checkout")
 }
 
+func TestUnlink_DefaultLinkByFolderName(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("link", checkout).AssertSuccess(t)
+	result := sb.RunCLI("unlink", "dev-skills")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "Unlinked _dev-skills")
+}
+
 func TestUnlink_OptionTerminator(t *testing.T) {
 	for _, name := range []string{"-local", "-g", "-p"} {
 		t.Run(name, func(t *testing.T) {
