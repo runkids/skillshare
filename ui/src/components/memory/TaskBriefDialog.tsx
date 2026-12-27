@@ -12,7 +12,6 @@ import { Input } from '../Input';
 import SplitDialog from '../SplitDialog';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { briefNotes } from './memoryView';
-import { useReturnFocus } from './useReturnFocus';
 
 // The most the server takes. A search finds only a few passages, so they nearly always fit.
 const BUDGET = 20000;
@@ -20,7 +19,6 @@ const BUDGET = 20000;
 /** The notes about a task, as text to paste into a tool that does not read them by itself. */
 export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  useReturnFocus(true);
   const [task, setTask] = useState('');
   // What was unchecked belongs to the task it was unchecked under.
   const [unchecked, setUnchecked] = useState<{ task: string; keys: string[] }>({

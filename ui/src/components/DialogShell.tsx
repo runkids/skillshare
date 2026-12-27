@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { dialogGhost } from '../lib/exitGhost';
 import { topDialog } from '../lib/topDialog';
 
@@ -36,6 +37,8 @@ interface DialogShellProps {
   preventClose?: boolean;
   className?: string;
   ariaLabel?: string;
+  /** Where the focus goes on close when what opened the dialog is gone, like a deleted row */
+  focusNext?: () => HTMLElement | null;
 }
 
 export default function DialogShell({
@@ -47,8 +50,10 @@ export default function DialogShell({
   preventClose = false,
   className = '',
   ariaLabel,
+  focusNext,
 }: DialogShellProps) {
   const trapRef = useFocusTrap(open);
+  useReturnFocus(open, trapRef, focusNext);
 
   useEffect(() => {
     if (!open) return;
@@ -87,7 +92,10 @@ export default function DialogShell({
       aria-modal="true"
       aria-label={ariaLabel}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !preventClose) onClose();
+        if (e.target !== e.currentTarget || preventClose) return;
+        // The rest of the press would take the focus away from what opened the dialog.
+        e.preventDefault();
+        onClose();
       }}
     >
       <div
