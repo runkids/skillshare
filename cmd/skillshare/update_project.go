@@ -24,6 +24,11 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		return nil, parseErr
 	}
 
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return nil, err
 	}
@@ -186,6 +191,8 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*updateResult, error) {
 	var targets []updateTarget
+	var refused refusedFolders
+	var refusedWarnings []string
 	metaStore, err := install.LoadMetadataWithMigration(uc.sourcePath, "")
 	if err != nil {
 		return nil, err
@@ -194,17 +201,13 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 	var resolveWarnings []string
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
+	repos, _ := install.GetTrackedRepos(walkRoot, walk)
+	nested := install.NestedInstalls(walkRoot, metaStore, repos)
 	err = sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		if path == walkRoot {
+		if err != nil || path == walkRoot {
 			return nil
 		}
 		if info.IsDir() && utils.IsHidden(info.Name()) {
-			return filepath.SkipDir
-		}
-		if info.IsDir() && info.Name() == ".git" {
 			return filepath.SkipDir
 		}
 
@@ -218,28 +221,20 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 				}
 				return filepath.SkipDir
 			}
-		}
-
-		// Tracked repo (_-prefixed)
-		if info.IsDir() && install.IsTrackedCheckout(path) {
-			rel, _ := filepath.Rel(walkRoot, path)
-			targets = append(targets, updateTarget{name: rel, path: path, isRepo: true})
-			return filepath.SkipDir
-		}
-
-		// Regular skill with metadata
-		if !info.IsDir() && info.Name() == "SKILL.md" {
-			skillDir := filepath.Dir(path)
-			rel, _ := filepath.Rel(walkRoot, skillDir)
-			if rel != "." {
-				if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
-					targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
-				}
+			target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, nested, walk.Follow, uc.parseOpts)
+			if warning != "" {
+				refusedWarnings = append(refusedWarnings, warning)
+			}
+			if ok {
+				targets = append(targets, target)
+				return filepath.SkipDir
 			}
 		}
 		return nil
 	})
 	scanSpinner.Stop()
+	printWarningLines(refusedWarnings, uc.opts.jsonOutput)
+	resolveWarnings = append(resolveWarnings, refusedWarnings...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan skills: %w", err)
 	}
@@ -264,8 +259,8 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 
 	total := len(targets)
 	if total == 0 {
-		ui.UpdateSummary(ui.UpdateStats{})
-		return &updateResult{resolveWarnings: resolveWarnings}, nil
+		ui.UpdateSummary(ui.UpdateStats{Skipped: len(refused)})
+		return &updateResult{skipped: len(refused), items: refused, resolveWarnings: resolveWarnings}, nil
 	}
 
 	// Single item: use verbose single-target path
@@ -283,11 +278,12 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
+		refused.addTo(&r, updateErr, uc.opts)
 		r.resolveWarnings = resolveWarnings
 		return &r, updateErr
 	}
 
-	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	batchResult, batchErr := executeBatchUpdate(uc, targets, refused...)
 	batchResult.resolveWarnings = resolveWarnings
 	return &batchResult, batchErr
 }

@@ -101,7 +101,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # From the project's .
 
 ### 檔案歷史 {#file-history}
 
-skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。`sync extras --force` 取代的本機檔案也會以同樣方式儲存。
+skillshare 在改寫或取代單一檔案之前——例如 `AGENTS.md`、`CLAUDE.md` 這類指令檔，[共用檔案](/docs/how-to/daily-tasks/sharing-instructions#backups)的某個位置，在 dashboard 編輯器中儲存的 `config.yaml`，或是 dashboard 編輯器、dashboard 的 target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改動的 source 中的 skill 或 agent 檔案——會先保存舊內容。`backup files` 可以列出並還原這些版本。`sync extras --force` 取代的本機檔案也會以同樣方式儲存。
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -134,6 +134,7 @@ reason 說明 skillshare 當時正要做什麼：
 | `history` | `edit` | 從 dashboard 或透過 MCP 儲存編輯 |
 | `history` | `collect` | 把 target 的改動收進共用檔案 |
 | `history` | `attach` | 第一次接上時被共用檔案取代 |
+| `history` | `delete` | 刪除筆記或已結案交接前 |
 | `history` | `restore` | 還原較舊的版本 |
 | `history` | `pull` | `init` 以所連接 repo 中的檔案取代它 |
 | `history` | `migrate` | 同步儲存設定時，移除 0.23.0 淘汰的 MCP 設定。請參閱[從 0.22 升級 Pi](/docs/reference/commands/mcp#pi-migration) |
@@ -143,21 +144,21 @@ reason 說明 skillshare 當時正要做什麼：
 
 舊版本保存的版本沒有 reason。每個檔案的每一種 kind 保留最近 10 份。
 
-`restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會把連結換成一般檔案。
+`restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會取代連結，但不會改動它指向的檔案。
 
-`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills 與 agents source（可能位於其他地方）中的檔案，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
+`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills 與 agents source（可能位於其他地方）中的檔案，另含這個專案自己的交接備份，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
 
 ## Dashboard {#dashboard}
 
 [`skillshare ui`](/docs/reference/commands/ui) 中的 **設定 › 備份** 有三個分頁：
 
 - **目標資料夾** — 上面說明的快照，依日期分組。可依 target 或 **只看 agents** 篩選。展開某個快照可看到每個資料夾的檔案數與大小，並可 **還原** 其中任一個（skill 與 agent 項目都可以）、**複製路徑** 或 **刪除這份備份**。**立即備份** 與 **清理舊備份** 分別對應 `backup` 與 `--cleanup`。旁邊的保留摘要可以開啟面板調整份數和大小上限，**全部刪除** 會在你確認後刪除所有快照，檔案、MCP 和 Hooks 的備份不受影響。
-- **檔案** — 上面說明的檔案歷史。選擇一個檔案即可看到它的各個版本與 reason，接著 **預覽並還原** 會顯示與目前檔案的差異或完整版本。有連結的位置只有在你確認 **還原並切斷連結** 之後，才會被換成一般檔案。
+- **檔案** — 上面說明的檔案歷史。選擇一個檔案即可看到它的各個版本與 reason，接著 **預覽並還原** 會顯示與目前檔案的差異或完整版本。連結只有在你確認 **還原並切斷連結** 之後才會被取代。
 - **MCP** — 每次寫入 MCP 設定前建立的備份，依 Agent 設定分組，並列出每份備份新增、變更或移除的 server。**預覽並還原** 會開啟與 **MCP** 頁面相同的還原對話框（命令列上則是 [`mcp restore`](/docs/reference/commands/mcp)）。
 
 ![設定 › 備份 › 檔案：還原前預覽較早的 CLAUDE.md 版本](/img/backup-files-preview.png)
 
-在 project mode 下，這個頁面只涵蓋該專案：`.skillshare/backups/` 中的 agent 快照、專案內的檔案，以及專案 MCP 設定的備份。刪除的 skills 與 agents 不在這裡；它們會進入 **Skills** 與 **Agents** 的 **垃圾桶** 分頁。
+在 project mode 下，這個頁面只涵蓋該專案：`.skillshare/backups/` 中的 agent 快照、專案內的檔案、該專案的交接，以及專案 MCP 設定的備份。刪除的 skills 與 agents 不在這裡；它們會進入 **Skills** 與 **Agents** 的 **垃圾桶** 分頁。
 
 ## 選項
 
@@ -168,7 +169,7 @@ reason 說明 skillshare 當時正要做什麼：
 | `--global, -g` | Use global mode (default for skills) |
 | `--list, -l` | List all backups; with `-p`, the project's |
 | `--cleanup, -c` | 移除舊快照和遺留的不完整目錄；加 `-p` 時處理專案的 |
-| `--delete <timestamp>` | Delete one backup; with `-p`, from `.skillshare/backups/` |
+| `--delete <timestamp>` | 刪除一個備份；搭配 `-p`，或在專案內使用 `backup agents` 時，從 `.skillshare/backups/` 刪除 |
 | `--target, -t <name>` | Target specific backup (alternative to positional arg) |
 | `--dry-run, -n` | Preview without making changes |
 

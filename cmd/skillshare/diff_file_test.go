@@ -115,6 +115,27 @@ func TestDiffListsLinkFromAnotherToolAsOverride(t *testing.T) {
 	}
 }
 
+func TestDiffMergePrunesUnselectedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(source, "other"), "SKILL.md", "# other")
+	copyDir := filepath.Join(target, "alpha")
+	writeTestFile(t, copyDir, "SKILL.md", "# alpha")
+	checksum, err := sync.DirChecksum(copyDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, target, "beta", "regular file")
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"alpha": checksum, "beta": checksum}}); err != nil {
+		t.Fatal(err)
+	}
+
+	var r targetDiffResult
+	collectMergeDiff(&r, target, source, nil, nil, nil, nil)
+	if len(r.items) != 1 || r.items[0].name != "alpha" || r.items[0].reason != "orphan (will be pruned)" || r.syncCount != 1 {
+		t.Fatalf("items = %+v syncCount = %d, want one prune", r.items, r.syncCount)
+	}
+}
+
 // A copy made under ignore: ["!.DS_Store"] holds .DS_Store; merge sync still
 // recognizes it as copy mode's copy and replaces it, so diff says so.
 func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) {
@@ -199,6 +220,7 @@ func TestCopiedMtimeLeavesOutIgnoredFiles(t *testing.T) {
 // it. A live link to another location is kept, so diff says nothing about it.
 func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, source, "README.md", "not a skill")
 	if err := os.Symlink(filepath.Join(source, "removed"), filepath.Join(target, "removed")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
@@ -259,12 +281,16 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 	collectMergeDiff(&merge, target, source, map[string]bool{}, map[string]string{}, nil, nil)
 	collectCopyDiff(&copyMode, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
 
-	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode} {
+	manifest.Managed["ext"] = "checksum"
+	var replaced targetDiffResult
+	collectCopyDiff(&replaced, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
+
+	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode, "replaced copy": replaced} {
 		got := map[string][]string{}
 		for _, cat := range categorizeItems(r.items) {
 			got[cat.kind] = cat.names
 		}
-		if len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
+		if r.syncCount != 0 || len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
 			t.Errorf("%s: categories %v, local count %d; want local [mine], foreign [ext], count 1", mode, got, r.localCount)
 		}
 	}

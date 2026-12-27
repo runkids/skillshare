@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -967,6 +968,30 @@ func TestPlan_RefusedNameDoesNotBlockOthersAtItsPaths(t *testing.T) {
 	wantMoved(t, planned[1])
 }
 
+// Regression for #2038: the rule stayed at the old path when .skillignore was a
+// link, so the next sync delivered a disabled skill.
+func TestRun_SkillignoreFollowsThroughALink(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "fe/a")
+	dotfile := filepath.Join(t.TempDir(), "skillignore")
+	if err := os.WriteFile(dotfile, []byte("fe/a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfile, f.path(".skillignore")); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	if out := Run(f.plan(t, "other", "fe/a"), f.opts); out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	if data, _ := os.ReadFile(dotfile); string(data) != "other/a\n" {
+		t.Errorf("linked .skillignore = %q, want the new path", data)
+	}
+	if info, err := os.Lstat(f.path(".skillignore")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf(".skillignore is no longer a link: %v", err)
+	}
+}
+
 // A .skillignore that cannot be read is reported after the rename, because a
 // literal line in it stays keyed to the old path.
 func TestRun_UnreadableSkillignoreIsReported(t *testing.T) {
@@ -998,4 +1023,79 @@ func TestPlan_NamesCollidingOnlyWithEachOtherAreAllRefused(t *testing.T) {
 
 	wantRefusal(t, planned[0], CodeNameCollision)
 	wantRefusal(t, planned[1], CodeNameCollision)
+}
+
+// An empty folder in the source reads as a drive that is not connected, so a
+// move leaves none behind.
+func TestRun_RemovesTheFolderItEmpties(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "grp/deep/demo")
+	f.skill(t, "other/a")
+	f.skill(t, "other/b")
+	for _, item := range Run(f.plan(t, "dest", "grp/deep/demo", "other/a"), f.opts).Items {
+		if item.Err != nil {
+			t.Fatal(item.Err)
+		}
+	}
+	if f.exists("grp") || !f.exists("other/b") || !f.exists("dest/demo") {
+		t.Errorf("grp left: %v, other/b: %v, dest/demo: %v", f.exists("grp"), f.exists("other/b"), f.exists("dest/demo"))
+	}
+}
+
+func TestPlan_RuleRewriteEnablesStationaryCollision(t *testing.T) {
+	f := newFixture(t)
+	for _, name := range []string{"notes", "x/notes", "x__notes", "other"} {
+		f.skill(t, name)
+	}
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+	f.file(t, ".skillignore", "notes\n")
+	planned := f.plan(t, "team", "notes", "other")
+	wantRefusal(t, planned[0], CodeNameCollision)
+	wantMoved(t, planned[1])
+
+	f.opts.Force = true
+	forced := f.plan(t, "team", "notes")[0]
+	wantMoved(t, forced)
+	if !strings.Contains(strings.Join(forced.Warnings, " "), "x__notes") {
+		t.Fatalf("missing collision warning: %v", forced.Warnings)
+	}
+}
+
+func TestPlan_TwoRulesEnableStationaryCollision(t *testing.T) {
+	f := newFixture(t)
+	for _, name := range []string{"foo", "notes", "x/foo/notes", "x__foo__notes"} {
+		f.skill(t, name)
+	}
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+	f.file(t, ".skillignore", "foo\nnotes\n")
+	planned := f.plan(t, "team", "foo", "notes")
+	wantMoved(t, planned[0])
+	wantRefusal(t, planned[1], CodeNameCollision)
+}
+
+func TestRun_FailedRuleMoveDoesNotEnableCollision(t *testing.T) {
+	for _, extra := range []string{"", "!draft/foo__notes\n"} {
+		for _, names := range [][]string{{"notes", "draft/foo__notes"}, {"draft/foo__notes", "notes"}} {
+			f := newFixture(t)
+			for _, name := range []string{"notes", "draft/foo__notes", "team__foo/notes", "other"} {
+				f.skill(t, name)
+			}
+			f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+			f.file(t, ".skillignore", "team__foo/*\n!notes\ndraft/*\n"+extra)
+			planned := f.plan(t, "team", append(names, "other")...)
+			for _, p := range planned {
+				wantMoved(t, p)
+			}
+			if err := os.Rename(f.path("notes"), f.path("renamed")); err != nil {
+				t.Fatal(err)
+			}
+			out := Run(planned, f.opts)
+			wantRefusal(t, out.Items[slices.Index(names, "notes")], CodeMoveFailed)
+			wantRefusal(t, out.Items[slices.Index(names, "draft/foo__notes")], CodeNameCollision)
+			wantMoved(t, out.Items[2])
+			if !f.exists("draft/foo__notes/SKILL.md") || !f.exists("team/other/SKILL.md") {
+				t.Fatal("unexpected partial move")
+			}
+		}
+	}
 }

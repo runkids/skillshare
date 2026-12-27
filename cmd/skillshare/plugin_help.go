@@ -16,6 +16,7 @@ func printPluginHelp() {
 			{"enable [name]", "Select managed targets for the next sync"},
 			{"disable [name]", "Deselect managed targets; the next sync removes their installs"},
 			{"remove [name]", "Uninstall managed bindings; retain shared marketplaces"},
+			{"prune", "Move plugin copies that updates and removals left behind and\nnothing uses to the trash"},
 			{"prune --target omp", "Remove OMP marketplaces and cache that earlier updates\nleft behind and nothing uses"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
