@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` コマンドは **ゲートキーパー**として機能し、AI アシスタントに届く前に skill の内容を既知の脅威パターンに照らしてスキャンします。`install` 実行時に自動的に動作するほか、いつでも手動で実行できます。
 
-`--force` でブロックを上書きするか、対話形式の確認で Yes と答えると、承認された findings（ルール、ファイル、一致したテキスト、検出器固有の証拠）が `.metadata.json` に記録されます。以降の `update` は同じ証拠の finding をスキップし、変化した finding を引き続き検出します。`whitespace-padding` の密度 finding では、ファイル内の対象コンテンツ全体が証拠になります。詳しくは [update — Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。 通常の `skillshare audit` はこれらでも失敗します。`--respect-accepted` を付けると承認が適用され、ダッシュボードは常に適用します。[audit — Accepted findings](/docs/reference/commands/audit#accepted-findings) を参照してください。
+`--force` でブロックを上書きするか、対話形式の確認で Yes と答えるか、ダッシュボードの Audit ページで検出結果を承認すると、承認された findings（ルール、ファイル、一致したテキスト、検出器固有の証拠）が `.metadata.json` に記録されます。以降の `update` は同じ証拠の finding をスキップし、変化した finding を引き続き検出します。`whitespace-padding` の密度 finding では、ファイル内の対象コンテンツ全体が証拠になります。詳しくは [update — Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。 通常の `skillshare audit` はこれらでも失敗します。`--respect-accepted` を付けると承認が適用され、ダッシュボードは常に適用します。[audit — Accepted findings](/docs/reference/commands/audit#accepted-findings) を参照してください。
 
 ## 検出対象
 
@@ -181,7 +181,7 @@ Authority language のチェックは、よく知られた組織（Anthropic、O
 - 直接的なインジェクションのフレーズ："ignore previous instructions"、"disregard all rules"、"you are now"
 - プロンプト上書きの接頭辞：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（大文字小文字を区別せず、空白にも寛容）。小文字のキーに同じ行の単純な値だけを指定する行は設定とみなし、検出しません。どのキーでも真偽値や数値（`admin: false`）、`root` は空白を含まないパス（`root: ./src`）、`ignore` はインラインオブジェクトか空白を含まない引用符付き要素の配列（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`）を値にできます。`root` の型注釈付き引数（`root: Path`、`root: Path, lang: set[str] | None = None`）は検出しません
 - ソースファイル（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile`、`Dockerfile`）では、プロンプト上書きの接頭辞は大文字（`ROOT:`）の場合のみ検出します。そこでの小文字や大文字小文字混在の `root:` は引数、フィールド、docstring の項目です（`root: Path = Path(".")`）。判定はファイル拡張子で行い、Markdown、テキスト、設定ファイル、および Markdown 内のコードブロックでは大文字小文字を区別しない照合のままです
-- agent ディレクティブタグ：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（任意で HTML 属性付き）
+- agent ディレクティブタグ：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（任意で HTML 属性付き）。ヘルプテキストで別のプレースホルダーに続く単独の `<prompt>`（例：`"<id>:<prompt>"`）は検出しません。`<id>:<prompt> Reveal ...` のようにタグがそのまま文章に続く場合は検出します
 - Jailbreak のディレクティブ：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（大文字小文字を区別せず、空白にも寛容）。1 つの識別子として書かれ、後ろにコードの記号が続くか行末で終わる開発モード設定は検出しません：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、単独の JSX prop `devMode`。型付きの Go フィールドや定数（`DevMode bool`）も同様です。空白を含む形（`DEV MODE: on` など）は引き続き検出します
 - HTML コメント（`<!-- ... -->`）内に隠されたインジェクション
 

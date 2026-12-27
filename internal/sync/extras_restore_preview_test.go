@@ -42,15 +42,31 @@ func TestPreviewRestoreExtraTarget_NoFileBefore(t *testing.T) {
 }
 
 func TestPreviewRestoreExtraTarget_PreservesUnmanagedFile(t *testing.T) {
-	src, tgt := setupExtraFileTest(t, "shared")
-	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "copy")
-	os.WriteFile(f.Target, []byte("mine"), 0644)
-	p := PreviewRestoreExtraTarget(f)
-	changed, err := RestoreExtraTarget(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.Kind != RestoreKindContent || p.Content != "mine" || p.Drift || changed {
-		t.Fatalf("preview=%+v, restore changed=%v, actual=%q", p, changed, readFile(t, f.Target))
+	for _, tc := range []struct {
+		name, content string
+		syncFirst     bool
+	}{
+		{"different", "mine", false},
+		{"identical before sync", "shared", false},
+		{"identical after sync", "shared", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "shared")
+			f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "copy")
+			writeFile(t, f.Target, tc.content)
+			if tc.syncFirst {
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			p := PreviewRestoreExtraTarget(f)
+			changed, err := RestoreExtraTarget(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); p.Kind != RestoreKindContent || p.Content != tc.content || p.Drift || changed != tc.syncFirst || got != tc.content {
+				t.Fatalf("preview=%+v, restore changed=%v, actual=%q", p, changed, got)
+			}
+		})
 	}
 }

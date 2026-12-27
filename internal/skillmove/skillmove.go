@@ -237,18 +237,16 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 	if repo, ok := install.TrackedAncestor(o.SourceDir, dest+"/x", o.Follow); ok {
 		return "", &Refusal{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
 	}
-	if err := validate.IntoPath(dest); err != nil {
-		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
-	}
 	prefix := ""
 	for _, seg := range strings.Split(dest, "/") {
 		prefix = path.Join(prefix, seg)
 		abs := filepath.Join(o.SourceDir, filepath.FromSlash(prefix))
 		info, err := os.Lstat(abs)
 		linked := err == nil && utils.IsLinkMode(abs, info.Mode())
+		if err != nil {
+			break
+		}
 		switch {
-		case err != nil:
-			return dest, nil // the rest does not exist yet
 		case linked && !o.Install:
 			return "", &Refusal{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
 		case linked:
@@ -258,6 +256,9 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 		if _, err := os.Stat(filepath.Join(abs, "SKILL.md")); err == nil {
 			return "", &Refusal{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
 		}
+	}
+	if err := validate.IntoPath(dest); err != nil {
+		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
 	}
 	return dest, nil
 }
@@ -462,19 +463,43 @@ func checkDeclarations(planned []Planned, o Options) {
 				old := p.From + strings.TrimPrefix(dest, p.To)
 				if _, err := os.Lstat(filepath.Join(o.SourceDir, filepath.FromSlash(old))); errors.Is(err, fs.ErrNotExist) {
 					// Installing the child first on a fresh checkout would block its parent skill.
-					if !slices.ContainsFunc(p.Skills, func(s Skill) bool { return strings.HasPrefix(dest, s.To+"/") }) {
+					if !underMovedInstall(old, p, o.Store) {
 						continue
 					}
 				} else if record := o.Store.GetExact(old); record != nil && install.KeyToRelPath(old, record) == old && record.MatchesDeclaration(declarations[j]) {
 					continue
 				}
-			} else if !strings.HasPrefix(p.To, dest+"/") {
+			} else if utils.PathHasPrefix(p.To, dest+"/") {
+				// An installed folder can already contain local additions.
+				// Update protects them by skipping the folder.
+				if record := o.Store.GetExact(dest); record != nil && record.MatchesDeclaration(declarations[j]) {
+					if info, err := os.Stat(filepath.Join(o.SourceDir, filepath.FromSlash(dest))); err == nil && info.IsDir() {
+						continue
+					}
+				}
+			} else if !utils.PathsEqual(p.To, dest) && !utils.PathHasPrefix(dest, p.To+"/") {
 				continue
 			}
 			p.Err = &Refusal{CodeDestDeclared, fmt.Sprintf("the project's config.yaml already declares %s from %s; choose another folder, or remove that entry if the project no longer needs it", dest, entry.Source)}
 			break
 		}
 	}
+}
+
+// An installed folder can own a subtree without a SKILL.md at its root.
+// A plain group, by contrast, can accept unrelated children later.
+func underMovedInstall(old string, p *Planned, store *install.MetadataStore) bool {
+	if slices.ContainsFunc(p.Skills, func(s Skill) bool { return utils.PathHasPrefix(old, s.From+"/") }) {
+		return true
+	}
+	if p.Records > 0 {
+		for _, key := range store.KeysUnder(p.From) {
+			if utils.PathHasPrefix(old, install.KeyToRelPath(key, store.Get(key))+"/") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // checkTargets looks at what the new flat names do to each target: a name
@@ -696,6 +721,7 @@ func Run(planned []Planned, o Options) Outcome {
 			p.Err = &Refusal{CodeMoveFailed, fmt.Sprintf("cannot move %s: %v", p.From, err)}
 			continue
 		}
+		root.RemoveEmptyParents(filepath.FromSlash(p.From))
 		moved = append(moved, p)
 	}
 	if len(moved) > 0 {
@@ -745,10 +771,18 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
 	maps.Copy(rules, pins)
-	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
+	ignoreFile := filepath.Join(o.SourceDir, ".skillignore")
+	data, err := os.ReadFile(ignoreFile)
 	if err == nil {
 		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
-			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
+			if utils.IsSymlinkOrJunction(ignoreFile) {
+				// Through the user's link, as disable and enable write it. Left
+				// at the old path, the rule would enable a disabled skill.
+				err = os.WriteFile(ignoreFile, []byte(out), 0o644)
+			} else {
+				err = root.WriteFileAtomic(".skillignore", []byte(out), 0o644)
+			}
+			note("update .skillignore", err)
 		}
 	} else if !os.IsNotExist(err) {
 		note("read .skillignore", err)

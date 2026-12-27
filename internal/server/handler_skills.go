@@ -581,7 +581,7 @@ func (s *Server) handleUninstallSkill(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		res := s.uninstallSkills([]uninstall.Item{skillUninstallItem(d, followed)}, false)[0]
+		res := s.uninstallSkills([]uninstall.Item{s.skillUninstallItem(d, followed)}, false)[0]
 		if writeUninstallConflict(w, res) {
 			return
 		}

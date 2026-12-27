@@ -23,10 +23,15 @@ on:
         type: string
         default: ""
 
-# A newer push to a pull request supersedes its running tests; other events keep their own run.
+# A newer push to a pull request supersedes its running tests. Pushes to main share one group: the
+# running tests finish, and only the newest waiting commit runs next. Other events, re-runs (which
+# could replace that newest commit), and the tests of a release (inputs.ref) keep their own run.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('test-pr-{0}', github.event.pull_request.number) || format('test-{0}', github.run_id) }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.event_name == 'pull_request' && format('test-pr-{0}', github.event.pull_request.number)
+    || github.event_name == 'push' && github.run_attempt == 1 && !inputs.ref && 'test-main'
+    || format('test-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   unit-test:
@@ -87,14 +92,57 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm format:check
           pnpm lint:typed
+      # The offline sandbox image also builds it, but most pull requests skip that job.
+      - name: Build dashboard
+        working-directory: ui
+        run: pnpm build
+
+  # Decides which slow jobs a pull request can leave to main.
+  pr-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      skip-macos: ${{ steps.macos.outputs.skip }}
+      skip-sandbox: ${{ steps.sandbox.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: macos
+        # Compare the PR merge commit to its base parent. Only skip on a clean
+        # negative match, so a failed comparison still runs macOS.
+        run: |
+          if ! git diff --quiet --no-renames HEAD^1 HEAD -- \
+              .github/workflows/test.yaml Makefile go.mod go.sum \
+              ':(icase)*darwin*' ':(icase)*macos*' '*_unix*.go'; then
+            exit 0
+          fi
+          # Include unchanged platform guards around edits to shared files.
+          git diff --no-renames -U999999 HEAD^1 HEAD -- '*.go' '*.yaml' '*.sh' > "$RUNNER_TEMP/mac.diff"
+          if grep -Ei 'darwin|macos|/Applications/|Library/Application Support' "$RUNNER_TEMP/mac.diff" > /dev/null; then
+            exit 0
+          elif [[ $? == 1 ]]; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+          fi
+      - id: sandbox
+        # The offline sandbox repeats the unit and integration tests without a network, so a pull
+        # request needs it only for the sandbox itself: its image, its scripts, the production
+        # entrypoint those scripts test, and the modules the image downloads. A failed comparison
+        # runs it too.
+        run: |
+          if git diff --quiet --no-renames HEAD^1 HEAD -- \
+              .github/workflows/test.yaml .dockerignore docker docker-compose.sandbox.yml \
+              Makefile go.mod go.sum third_party scripts/_sandbox_common.sh scripts/test.sh \
+              scripts/test_docker.sh scripts/test_production_entrypoint.sh; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+          fi
 
   integration-test:
+    name: integration-test (ubuntu-latest)
     if: *not-release-duplicate
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
+    runs-on: ubuntu-latest
+    steps: &integration-steps
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -112,6 +160,15 @@ jobs:
         run: go test -v -race -timeout 20m ./tests/integration/...
         env:
           SKILLSHARE_TEST_BINARY: ${{ github.workspace }}/bin/skillshare
+
+  integration-test-macos:
+    name: integration-test (macos-latest)
+    needs: pr-changes
+    if: >-
+      !cancelled() && needs.pr-changes.outputs.skip-macos != 'true' &&
+      !(github.event_name == 'push' && !inputs.ref && startsWith(github.event.head_commit.message, 'chore(main): release '))
+    runs-on: macos-latest
+    steps: *integration-steps
 
   windows-test:
     # Releases publish windows_amd64 and windows_arm64 archives, and `_windows.go` files are compiled
@@ -185,7 +242,10 @@ jobs:
           go test -v -count=1 ./tests/integration -run '^TestProject_NativeLinksSmoke$'
 
   docker-sandbox-offline:
-    if: *not-release-duplicate
+    needs: pr-changes
+    if: >-
+      !cancelled() && needs.pr-changes.outputs.skip-sandbox != 'true' &&
+      !(github.event_name == 'push' && !inputs.ref && startsWith(github.event.head_commit.message, 'chore(main): release '))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

@@ -224,8 +224,8 @@ func relativeHubSource(source string) bool {
 	if len(source) > 2 && source[1] == ':' {
 		return false
 	}
-	first, _, _ := strings.Cut(source, "/")
-	return !strings.Contains(first, ".") || first == "." || first == ".."
+	first, _, nested := strings.Cut(source, "/")
+	return !nested || !strings.Contains(first, ".") || first == "." || first == ".."
 }
 
 // ExportDraft emits a portable index, never the draft envelope or author paths.

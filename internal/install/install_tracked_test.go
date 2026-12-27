@@ -65,13 +65,13 @@ func (c metadataInstallContext) SourcePath() string { return c.dir }
 func (c metadataInstallContext) ConfigSkills() []SkillEntryDTO {
 	return MetadataSkillEntries(LoadMetadataOrNew(c.dir))
 }
-func (metadataInstallContext) Reconcile() error              { return nil }
-func (metadataInstallContext) PostInstallSkill(string) error { return nil }
-func (metadataInstallContext) Mode() string                  { return "global" }
-func (metadataInstallContext) GitLabHosts() []string         { return nil }
-func (metadataInstallContext) AzureHosts() []string          { return nil }
-func (metadataInstallContext) CNBHosts() []string            { return nil }
-func (metadataInstallContext) GiteaHosts() []string          { return nil }
+func (metadataInstallContext) Reconcile() error                 { return nil }
+func (metadataInstallContext) PostInstallSkills([]string) error { return nil }
+func (metadataInstallContext) Mode() string                     { return "global" }
+func (metadataInstallContext) GitLabHosts() []string            { return nil }
+func (metadataInstallContext) AzureHosts() []string             { return nil }
+func (metadataInstallContext) CNBHosts() []string               { return nil }
+func (metadataInstallContext) GiteaHosts() []string             { return nil }
 
 // TestInstallFromConfig_SkipsMovedSkill verifies that a recorded skill the
 // user moved to another folder is not installed again at its old path, which
