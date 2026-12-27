@@ -207,7 +207,7 @@ func (s *Service) ompInUse(h Host, userRoot string) (map[string]string, error) {
 				if r == nil {
 					continue
 				}
-				_, market, _ := strings.Cut(r.Binding.ID, "@")
+				market := marketOf(r.Binding.ID)
 				use(market, "named by this configuration's plugin state")
 				use(filepath.Base(s.snapshotPath(r.Binding, target)), "named by this configuration's plugin state")
 			}
@@ -322,7 +322,7 @@ func ompRootReferences(root, cacheRoot string, use func(market, reason string)) 
 		if json.Unmarshal(raw, &entries) != nil {
 			return fmt.Errorf("cannot read %s: unrecognized entry for %s", registry, id)
 		}
-		_, market, _ := strings.Cut(id, "@")
+		market := marketOf(id)
 		use(market, "registered in "+registry)
 		for _, e := range entries {
 			use(ompCacheMarket(e.InstallPath, cacheRoot), "registered in "+registry)

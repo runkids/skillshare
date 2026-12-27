@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -316,6 +317,12 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 	// In project mode, also update the project config
 	if s.IsProjectMode() {
 		entry := config.ProjectTargetEntry{Name: body.Name, Instructions: body.Instructions}
+		if known, ok := config.LookupProjectTarget(body.Name); !ok || filepath.ToSlash(filepath.Clean(body.Path)) != filepath.ToSlash(filepath.Clean(known.Path)) {
+			entry.EnsureSkills().Path = body.Path
+		}
+		if known, ok := config.LookupProjectAgentTarget(body.Name); body.AgentPath != "" && (!ok || body.AgentPath != known.Path) {
+			entry.Agents = &config.ResourceTargetConfig{Path: body.AgentPath}
+		}
 		if skillsOff {
 			entry.EnsureSkills().SetEnabled(false)
 		}

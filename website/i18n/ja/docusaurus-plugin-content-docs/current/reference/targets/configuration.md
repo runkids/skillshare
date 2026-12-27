@@ -1147,19 +1147,30 @@ git_root: skills
 skillshare init --git-root <scope>   # グローバルモード。cwd がプロジェクトの場合は -g を追加
 ```
 
-これは新しいスコープディレクトリに git リポジトリを初期化し（すでにある場合はそれを再利用し）、
-`git_root` を Config に永続化し、`--remote` を要求したりプロンプトを表示したりしません。ただし、
-既存のリポジトリを**移動しません** — スコープの切り替えは「別のディレクトリのバージョン管理を
-開始する」ことであり、「履歴を再配置する」ことではありません。
+このコマンドは新しいスコープディレクトリに git リポジトリを作成し（すでにある場合は再利用し）、`git_root` を Config に永続化し、
+`--remote` を要求したりプロンプトを表示したりしません。既存のリポジトリは移動しません — スコープの切り替えは
+「別のディレクトリのバージョン管理を開始する」ことであり、「履歴を再配置する」ことではありません。
 
-- **新しい履歴** — `skillshare init --git-root <scope>` は新しいスコープディレクトリに空の
-  リポジトリを初期化します。
-- **履歴を保持** — 先に `mv <old-scope>/.git <new-scope>/.git` を実行してから、
-  `skillshare init --git-root <scope>` を実行してスコープを記録します。
+- **新しい履歴** — 上記のコマンドを実行します。既存のリポジトリが `root` にある場合の `skills` のように、
+  スコープディレクトリがすでに別のリポジトリの内側にある場合、このコマンドはそこにリポジトリを作成しません。
+  その場合は、先に `git init` を実行してください。
 
-`config.yaml` 内の `git_root` を直接編集することもできます。`git_root` がリポジトリのないディレクトリを
-指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は解決に必要な
-正確な `skillshare init` / `mv` コマンドを含む「Git root mismatch」エラーを表示します。
+  ```bash
+  git init "<scope-dir>"
+  # Git に user.name と user.email がない場合のみ。ないと commit が失敗する
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **履歴を保持** — `git_root` をリポジトリのあるスコープのままにするか、そのスコープに戻します。
+  `.git` を別のスコープのディレクトリに移動しないでください。リポジトリ内のファイルパスは
+  スコープのディレクトリからの相対パスなので、移動すると次の `push` でリモートのファイルが削除または移動されます。
+
+`config.yaml` 内の `git_root` を直接編集することもできます。変更方法にかかわらず、`git_root` がリポジトリのないディレクトリを
+指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は「Git root mismatch」
+エラーを表示します。このエラーは、既存のリポジトリを使い続けるための `git_root` の値を常に提示し、
+`skillshare init --git-root <scope>` で新しいリポジトリを作成できる場合はそのコマンドも提示します。
 
 :::note グローバルモードのみ
 `git_root` はグローバルモードにのみ適用されます。プロジェクトモードは `.skillshare/` ディレクトリを

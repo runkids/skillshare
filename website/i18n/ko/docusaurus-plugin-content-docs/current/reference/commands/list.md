@@ -231,7 +231,7 @@ Skills · project
   Add -v for sources and install dates
 ```
 
-Project list는 global list와 동일한 시각적 형식을 사용하며, 헤더에 `· project` 레이블이 붙습니다. skill은 디렉터리별로 그룹화되며 `local`(메타데이터 없음) 또는 source URL(remote)로 분류됩니다.
+Project list는 global list와 동일한 시각적 형식을 사용하며, 헤더에 `· project` 레이블이 붙습니다. skill은 디렉터리별로 그룹화되며 `local`(로컬에서 생성했거나 로컬 경로에서 설치함) 또는 source URL(remote)로 분류됩니다.
 
 ## 옵션
 
@@ -280,6 +280,7 @@ skillshare install owner/repo -s vue-patterns --into frontend
 | Label | Meaning |
 |-------|---------|
 | `local` | 로컬에서 생성됨, 메타데이터 없음 |
+| `./my-skill` | 로컬 경로에서 설치됨, `local`로 분류됨 |
 | `github.com/...` | GitHub에서 설치됨 |
 | `tracked: <repo>` | tracked repository의 일부 |
 | `[disabled]` | `.skillignore`로 제외된 skill([enable/disable](./enable.md) 참조) |
