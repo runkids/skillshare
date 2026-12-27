@@ -1743,9 +1743,9 @@ func TestUpdate_RepositoryFolderIsNotPruned(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	setupGlobalConfig(sb)
-	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"one", "pack/alpha", "pack/beta"})
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"one", "deep/pack/alpha", "deep/pack/beta"})
 	root := sb.SetupProjectDir("claude")
-	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: one\n    source: file://"+repo+"//one\n  - name: pack\n    source: file://"+repo+"//pack\n")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: one\n    source: file://"+repo+"//one\n  - name: pack\n    source: file://"+repo+"//deep/pack\n")
 	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
 	alpha := filepath.Join(root, ".skillshare", "skills", "pack", "alpha", "SKILL.md")
 	if !sb.FileExists(alpha) {
@@ -1757,14 +1757,18 @@ func TestUpdate_RepositoryFolderIsNotPruned(t *testing.T) {
 	all.AssertOutputNotContains(t, "pack")
 	named := sb.RunCLIInDir(root, "update", "pack", "one", "--prune", "-p")
 	named.AssertFailure(t)
-	named.AssertAnyOutputContains(t, "is a folder of several skills in the repository; update it on its own")
+	named.AssertAnyOutputContains(t, "a repository folder of several skills is not updated together with others; run 'skillshare update pack'")
+	sb.RunCLIInDir(root, "update", "pack", "-p").AssertSuccess(t)
 	if !sb.FileExists(alpha) {
 		t.Fatal("--prune deleted a folder that is still in its repository")
 	}
 
-	if err := os.RemoveAll(filepath.Join(repo, "pack")); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"alpha", "beta"} {
+		if err := os.RemoveAll(filepath.Join(repo, "deep", "pack", name)); err != nil {
+			t.Fatal(err)
+		}
 	}
+	sb.WriteFile(filepath.Join(repo, "deep", "pack", "README.md"), "No skills left")
 	if err := os.Mkdir(filepath.Join(repo, "one", "inner"), 0755); err != nil {
 		t.Fatal(err)
 	}
