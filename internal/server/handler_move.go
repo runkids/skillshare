@@ -64,7 +64,7 @@ func (s *Server) handleBatchMove(w http.ResponseWriter, r *http.Request) {
 		SourceDir: source,
 		Follow:    walk.Follow,
 		Store:     s.skillsStore,
-		Targets:   skillmove.EnabledTargets(s.cfg.Targets),
+		Targets:   skillmove.EnabledTargets(s.cfg.Targets, s.cfg.Mode),
 		Force:     body.Force,
 		DryRun:    body.DryRun,
 		Reconcile: func(moved map[string]string) error {

@@ -54,7 +54,7 @@ What moves along with a skill or folder:
 |------|----------------|
 | Install record | `.metadata.json` |
 | Audit acceptances | `.metadata.json` |
-| Literal `.skillignore` line (disabled skills) | `.skillignore` |
+| Literal `.skillignore` line of a skill or folder that moves (disabled skills) | `.skillignore` |
 | Commit pin (project mode) | `.skillshare/skills.lock.json` |
 | Skill group (project mode) | `.skillshare/config.yaml` |
 | Ignore entry (project mode) | `.skillshare/.gitignore` |

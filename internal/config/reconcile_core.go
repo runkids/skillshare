@@ -70,15 +70,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		var source string
 		tracked := install.IsTrackedCheckout(path)
 
-		// A basename key is this skill's record only when its group matches. A
-		// top-level record found under another folder is a move candidate, and
-		// MovedEntryKey below decides on gone path, hashes and uniqueness.
-		existing := store.Get(fullPath)
-		if existing == nil {
-			if e := store.GetByPath(fullPath); e != nil && e.Group == group {
-				existing = e
-			}
-		}
+		existing := store.GetByPath(fullPath)
 		// A skill moved with mv takes its record along once the walk shows a
 		// single destination.
 		if existing == nil && !tracked {

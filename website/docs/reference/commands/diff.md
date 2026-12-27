@@ -167,7 +167,7 @@ For targets using symlink mode:
 - Simply checks if symlink points to correct source
 - Shows "in sync" or warns about wrong symlink
 
-A merge or copy target whose folder is still a link to the source is checked the same way. A folder that is another tool's link (a dotfiles manager) is compared as the directory it leads to; if that link leads nowhere, `diff` reports it instead of listing every skill.
+A merge or copy target whose folder is still a link to the source lists every selected skill as new, because the next sync replaces the link with a real folder and fills it. A folder that is another tool's link (a dotfiles manager) is compared as the directory it leads to; if that link leads nowhere, `diff` reports it instead of listing every skill.
 
 ## Use Cases
 

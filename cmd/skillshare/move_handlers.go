@@ -15,12 +15,13 @@ import (
 
 // moveMode is what differs between global and project mode.
 type moveMode struct {
-	declared  []config.SkillEntry
-	sourceDir string
-	walk      sourcewalk.Options
-	store     *install.MetadataStore
-	targets   map[string]config.TargetConfig
-	cfgPath   string // the config the oplog entry is written next to
+	declared    []config.SkillEntry
+	sourceDir   string
+	walk        sourcewalk.Options
+	store       *install.MetadataStore
+	targets     map[string]config.TargetConfig
+	defaultMode string
+	cfgPath     string // the config the oplog entry is written next to
 
 	projectRoot                   string // "" in global mode
 	gitignoreDir, gitignorePrefix string
@@ -34,7 +35,7 @@ func (m *moveMode) options(o *moveOptions) skillmove.Options {
 		SourceDir:       m.sourceDir,
 		Follow:          m.walk.Follow,
 		Store:           m.store,
-		Targets:         skillmove.EnabledTargets(m.targets),
+		Targets:         skillmove.EnabledTargets(m.targets, m.defaultMode),
 		Force:           o.force,
 		DryRun:          o.dryRun,
 		ProjectRoot:     m.projectRoot,
@@ -56,12 +57,13 @@ func globalMoveMode() (*moveMode, error) {
 		return nil, err
 	}
 	return &moveMode{
-		sourceDir: sourceDir,
-		walk:      cfg.SkillsWalk(),
-		store:     store,
-		targets:   cfg.Targets,
-		cfgPath:   config.ConfigPath(),
-		reconcile: func(map[string]string) error { return config.ReconcileGlobalSkills(cfg, store) },
+		sourceDir:   sourceDir,
+		walk:        cfg.SkillsWalk(),
+		store:       store,
+		targets:     cfg.Targets,
+		defaultMode: cfg.Mode,
+		cfgPath:     config.ConfigPath(),
+		reconcile:   func(map[string]string) error { return config.ReconcileGlobalSkills(cfg, store) },
 	}, nil
 }
 

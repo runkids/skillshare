@@ -341,6 +341,8 @@ Audit 페이지의 "Custom Rules" 버튼에서 접근할 수 있습니다.
 | `1` | 활성 threshold 이상의 findings가 하나 이상 있고 스캔 오류는 없음 |
 | `2` | 스캔 실패를 포함한 audit 실행, 사용 또는 설정 오류 |
 
+스캔에 실패하면 모든 보고서에 스캔하지 못한 대상과 이유가 표시됩니다. Markdown은 **Not Scanned**, JSON은 `summary.scanFailures`, SARIF는 `executionSuccessful: false`인 invocation에 표시됩니다. 다른 findings로 위험도가 정해지지 않으면 위험도는 `clean`이 아니라 `unknown`입니다.
+
 `--respect-accepted`를 사용하면 `--force`로 이미 수락한 findings는 `1`에 포함되지 않습니다.대규모 스캔 확인을 거절하면 스캔 없이 `0`으로 종료합니다. `list`에서 시작한 audit도 같은 종료 코드를 사용합니다.
 
 스캔 오류는 findings보다 우선합니다. 가능한 경우 부분 구조화 보고서도 출력됩니다.
