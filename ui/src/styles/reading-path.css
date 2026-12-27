@@ -1,0 +1,46 @@
+@layer components {
+  /* The picture of which target reads which file. Lines stretch with the box, so their stroke does not. */
+  .ss-path {
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .ss-path.warn {
+    stroke: var(--warn);
+    stroke-dasharray: 5 4;
+  }
+  .ss-path.none {
+    stroke: var(--line-2);
+    stroke-dasharray: 5 4;
+  }
+  .ss-path-n {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-ctl);
+    box-shadow: var(--sh-btn);
+    transform: translateY(-50%);
+  }
+  a.ss-path-n:hover {
+    border-color: var(--ink-3);
+  }
+  .ss-path-l {
+    position: absolute;
+    padding: 3px 9px;
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: 99px;
+    font: 500 11.5px/1.3 var(--fm);
+    color: var(--ink-2);
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+  }
+  .ss-path-l.warn {
+    color: var(--warn);
+  }
+}

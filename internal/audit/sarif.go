@@ -71,7 +71,7 @@ type sarifResult struct {
 	Properties   map[string]any     `json:"properties,omitempty"`
 }
 
-// sarifSuppression records a finding accepted earlier with --force.
+// sarifSuppression records a finding accepted earlier.
 type sarifSuppression struct {
 	Kind          string `json:"kind"`
 	Justification string `json:"justification,omitempty"`
@@ -117,6 +117,8 @@ type SARIFOptions struct {
 	BaseURI     string
 	// ScanFailures are the resources that could not be scanned.
 	ScanFailures []ScanFailure
+	// BuiltinRulesOff records that the built-in rules did not run.
+	BuiltinRulesOff bool
 }
 
 // ToSARIF converts audit results into a SARIF 2.1.0 log.
@@ -180,7 +182,7 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 				sr.Fingerprints = map[string]string{"skillshare/v1": f.Fingerprint}
 			}
 			if f.Acknowledged {
-				sr.Suppressions = []sarifSuppression{{Kind: "external", Justification: "accepted earlier with --force"}}
+				sr.Suppressions = []sarifSuppression{{Kind: "external", Justification: "accepted earlier"}}
 			}
 
 			props := map[string]any{}
@@ -232,6 +234,11 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 		invocations = append(invocations, failed)
 	}
 
+	properties := map[string]any{"skillshareCoverage": coverage}
+	if opts.BuiltinRulesOff {
+		properties["skillshareBuiltinRulesOff"] = true
+	}
+
 	return &sarifLog{
 		Schema:  sarifSchema,
 		Version: sarifVersion,
@@ -247,7 +254,7 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 				},
 				Invocations: invocations,
 				Results:     sarifResults,
-				Properties:  map[string]any{"skillshareCoverage": coverage},
+				Properties:  properties,
 			},
 		},
 	}

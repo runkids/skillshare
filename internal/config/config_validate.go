@@ -44,6 +44,9 @@ func globalConfigPathError(cfg *Config) error {
 			return fmt.Errorf("extra %q source: %w", extra.Name, err)
 		}
 		for _, target := range extra.Targets {
+			if target.Path == "" {
+				return fmt.Errorf("extra %q target: an absolute path is required", extra.Name)
+			}
 			if err := GlobalPathError(target.Path); err != nil {
 				return fmt.Errorf("extra %q target: %w", extra.Name, err)
 			}

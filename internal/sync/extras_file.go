@@ -38,6 +38,8 @@ type ExtraFile struct {
 	Target string // <target path>/<as or file>
 	Mode   string // merge (default), symlink, copy, import, prepend, or append
 
+	previewBase  *string // dry-run input after a previous planned edit
+	others       []ExtraFile
 	projectRoot  string
 	linkFallback bool // Mode is copy because file links are unavailable
 }
@@ -55,6 +57,40 @@ func NewExtraFile(sourceDir, file, targetDir, as, mode string) ExtraFile {
 	}
 	m := ExtraTargetMode(mode, true)
 	return ExtraFile{Source: src, Target: filepath.Join(targetDir, as), Mode: m, linkFallback: m != EffectiveMode(mode)}
+}
+
+// WithSiblings records targets that maintain instructions in place.
+// Replacing a link to one of them must leave those instructions intact.
+func (f ExtraFile) WithSiblings(extra config.ExtraConfig, resolve func(string) string) ExtraFile {
+	for _, t := range extra.Targets {
+		if isContentBlockMode(t.Mode) || t.Mode == "import" {
+			f.others = append(f.others, NewExtraFile(filepath.Dir(f.Source), extra.File, resolve(t.Path), t.As, t.Mode))
+		}
+	}
+	return f
+}
+
+func (f ExtraFile) siblingKeepsBlock(block contentBlock) bool {
+	for _, other := range f.others {
+		if isContentBlockMode(other.Mode) && other.ownsContentBlock(block) && utils.SameDir(f.Target, other.Target) {
+			return true
+		}
+	}
+	return false
+}
+
+func (f ExtraFile) removeUnsharedImports(content string) (string, bool) {
+	original := content
+lines:
+	for _, line := range []string{"@" + f.Source, f.relativeImportLine()} {
+		for _, other := range f.others {
+			if other.Mode == "import" && (line == "@"+other.Source || line == other.relativeImportLine()) && utils.SameDir(f.Target, other.Target) {
+				continue lines
+			}
+		}
+		content, _ = removeImportLine(content, line)
+	}
+	return content, content != original
 }
 
 // DiscoverExtraSource returns the source files of an extra relative to
@@ -102,6 +138,9 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	if f.Mode != "copy" && HoldsSource(f.Target, f.Source) {
 		return nil, fmt.Errorf("target file %s is the same file as the source %s: %s", f.Target, f.Source, apartAdvice)
 	}
+	if err := BrokenTargetLinkError(filepath.Dir(f.Target)); err != nil {
+		return nil, err
+	}
 	switch f.Mode {
 	case "import":
 		return syncExtraImport(f, dryRun)
@@ -130,7 +169,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 	case err != nil:
 		return nil, fmt.Errorf("failed to inspect target: %w", err)
 	case utils.IsSymlinkOrJunction(f.Target):
-		if !copyMode && f.isOurLink() && fileLinkUsable(f.Target) {
+		ourLink := f.isOurLink()
+		if !copyMode && ourLink && fileLinkUsable(f.Target) {
 			dest, _ := os.Readlink(f.Target)
 			if linkNeedsReformat(dest, relative) && !dryRun {
 				if err := reformatLink(f.Target, f.Source, relative); err != nil {
@@ -140,24 +180,43 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 			result.Synced = 1
 			return result, nil
 		}
-		// Before replacing a user's import link, remove our line from its
-		// destination and retain the user's base for a later mode switch.
-		data, _ := os.ReadFile(f.Target)
-		base, leavingImport := f.removeImport(string(data))
-		drift := attached && !f.isOurLink() && !leavingImport
-		if drift || !attached && !f.isOurLink() {
+		// Remove our instructions from the user's linked file before replacing the link.
+		var base string
+		var leavingImport, leavingBlock bool
+		if !ourLink {
+			data, err := os.ReadFile(f.Target)
+			if os.IsPermission(err) {
+				return nil, err
+			}
+			base, leavingImport = f.removeUnsharedImports(string(data))
+			block, err := f.findContentBlock(strings.Split(base, "\n"))
+			if err != nil {
+				return nil, err
+			}
+			if block != nil && !f.siblingKeepsBlock(*block) {
+				if block.edited() {
+					return nil, f.editedBlockError()
+				}
+				base, leavingBlock = f.removeContentBlock(base)
+			}
+		}
+		leaving := leavingImport || leavingBlock
+		drift := attached && !ourLink && !leaving
+		if drift || !attached && !ourLink {
 			warning := replacementWarning(f.Target, dryRun)
 			result.addFileWarning(warning.Code, warning.Message, warning.Params)
 		}
-		if !dryRun && leavingImport {
+		if !dryRun && leaving {
 			if !attached {
 				if err := recordExtraRestoreLink(f.Target); err != nil {
 					return nil, err
 				}
 				attached = true
 			}
-			if err := recordExtraImportBase(f.Target, base); err != nil {
-				return nil, err
+			if leavingImport {
+				if err := recordExtraImportBase(f.Target, base); err != nil {
+					return nil, err
+				}
 			}
 			info, err := os.Stat(f.Target)
 			if err != nil {
@@ -175,7 +234,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		// Any other symlink is left over from a mode change, or, on first
 		// attach, the user's own link: record it so restore can put it back.
 		if !dryRun {
-			if !attached && !f.isOurLink() {
+			if !attached && !ourLink {
 				if err := recordExtraRestoreLink(f.Target); err != nil {
 					return nil, err
 				}
@@ -198,7 +257,14 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
-			if !dryRun && attached && !isOurExtraCopy(f.Target) {
+			if !dryRun && !attached {
+				if err := recordExtraRestorePoint(f); err != nil {
+					return nil, err
+				}
+				if err := recordExtraWritten(f.Target); err != nil {
+					return nil, fmt.Errorf("failed to record copied file: %w", err)
+				}
+			} else if !dryRun && !isOurExtraCopy(f.Target) {
 				_ = recordExtraWritten(f.Target) // best effort: only saves a later drift backup
 			}
 			result.Synced = 1
@@ -254,7 +320,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		result.Synced = 1
 		return result, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if copyMode {
@@ -378,7 +444,9 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	ourLink := f.isOurLink()
 	var data []byte
 	var err error
-	if !ourLink {
+	if dryRun && f.previewBase != nil {
+		data, ourLink, attached = []byte(*f.previewBase), false, false
+	} else if !ourLink {
 		data, err = os.ReadFile(f.Target)
 		if err != nil && !os.IsNotExist(err) {
 			return nil, fmt.Errorf("failed to read target: %w", err)
@@ -389,17 +457,16 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	}
 	exists := ourLink || err == nil
 	// This extra's content block is left over from prepend or append mode; the
-	// import line takes its place. A hand-edited block is kept as a drift backup.
+	// import line takes its place. A link backup would save only the link, losing any edit.
 	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
 	if err != nil {
 		return nil, err // a damaged block must be repaired first, or the import line would double it
 	}
+	editedBlock := block != nil && block.edited()
+	if editedBlock && utils.IsSymlinkOrJunction(f.Target) {
+		return nil, f.editedBlockError()
+	}
 	if block != nil {
-		if contentBlockHash(block.body) != block.hash && !dryRun {
-			if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
-				return nil, err
-			}
-		}
 		stripped, _ := f.removeContentBlock(string(data))
 		data = []byte(stripped)
 	}
@@ -432,7 +499,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 			updated, changed = addImportLine(string(data), f.importLine())
 		}
 	}
-	if editedCopy {
+	if editedCopy || editedBlock {
 		warning := replacementWarning(f.Target, dryRun)
 		result.addFileWarning(warning.Code, warning.Message, warning.Params)
 	}
@@ -447,7 +514,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		return result, nil
 	}
 
-	if editedCopy {
+	if editedCopy || editedBlock {
 		if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
 			return nil, err
 		}
@@ -461,7 +528,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	if info, statErr := os.Stat(f.Target); statErr == nil {
 		perm = info.Mode().Perm()
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if err := os.WriteFile(f.Target, []byte(updated), perm); err != nil {
@@ -669,15 +736,22 @@ func ExtraFileStatus(f ExtraFile) string {
 // file. An attached target the user edited is saved as a drift backup first.
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
-func RestoreExtraTarget(f ExtraFile) (bool, error) {
+func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	if HoldsSource(f.Target, f.Source) {
 		return false, nil // the source itself; there is nothing of sync's to take back
 	}
+	defer func() {
+		if err == nil {
+			ForgetMovedImport(f)
+		}
+	}()
+	if block, err := f.checkLinkedBlock(); err != nil {
+		return false, err
+	} else if block {
+		return restoreExtraBlock(f)
+	}
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
-	}
-	if isContentBlockMode(f.Mode) {
-		return restoreExtraBlock(f)
 	}
 
 	info, err := os.Lstat(f.Target)
@@ -706,12 +780,40 @@ func RestoreExtraTarget(f ExtraFile) (bool, error) {
 	return true, putBackExtraRestorePoint(f.Target)
 }
 
+// checkLinkedBlock includes blocks left behind a user's link after a mode
+// switch. Only the sibling still managing a shared block may remove it.
+func (f ExtraFile) checkLinkedBlock() (bool, error) {
+	blockMode := isContentBlockMode(f.Mode)
+	if !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
+		return blockMode, nil
+	}
+	info, err := os.Stat(f.Target)
+	if os.IsNotExist(err) || err == nil && !info.Mode().IsRegular() {
+		return blockMode, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	data, err := os.ReadFile(f.Target)
+	if err != nil {
+		return false, err
+	}
+	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
+	if err != nil || block == nil || !blockMode && f.siblingKeepsBlock(*block) {
+		return blockMode, err
+	}
+	if block.edited() {
+		return false, f.editedBlockError()
+	}
+	return true, nil
+}
+
 // extraRestoreOwnership shares restore's removal and drift decisions with preview.
 func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && extraAttached(f.Target) && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 
@@ -725,6 +827,12 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 		return false, fmt.Errorf("failed to read target: %w", err)
 	}
 	updated, changed := f.removeImport(string(data))
+	if changed {
+		updated, err = f.restoreMoved(updated)
+		if err != nil {
+			return false, err
+		}
+	}
 	_, remaining := splitImportBlock(updated)
 	if !changed {
 		if len(remaining) == 0 {
@@ -808,11 +916,11 @@ func ReapplyExtraFile(f ExtraFile, projectRoot string) error {
 	return replaceDriftedTarget(f, projectRoot)
 }
 
-// replaceDriftedTarget links a modified target back to its source. The edited
-// file is kept as a drift backup, not a regular one: a later restore must put
-// back what was there before the target was attached, not the edit.
+// replaceDriftedTarget saves edits to attached files as drift so the original
+// restore point survives. Leave unattached files in place for SyncExtraFile
+// to record a restore point if it replaces them.
 func replaceDriftedTarget(f ExtraFile, projectRoot string) error {
-	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() {
+	if info, err := os.Lstat(f.Target); err == nil && info.Mode().IsRegular() && extraAttached(f.Target) {
 		if err := backupExtraDrift(f.Target, DriftReasonOverwrite); err != nil {
 			return err
 		}
@@ -842,7 +950,7 @@ func RestoreExtraFileTargets(extra config.ExtraConfig, sourceDir string, resolve
 	restored := 0
 	var errs []string
 	for _, t := range extra.Targets {
-		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode))
+		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode).WithSiblings(extra, resolve))
 		if err != nil {
 			errs = append(errs, err.Error())
 		}

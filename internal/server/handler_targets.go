@@ -30,6 +30,7 @@ type targetItem struct {
 	LocalCount                  int      `json:"localCount"`
 	Include                     []string `json:"include"`
 	Exclude                     []string `json:"exclude"`
+	MissingSkillCount           int      `json:"missingSkillCount"`
 	ExpectedSkillCount          int      `json:"expectedSkillCount"`
 	SkippedSkillCount           int      `json:"skippedSkillCount,omitempty"`
 	NamingSkippedSkillCount     int      `json:"namingSkippedSkillCount,omitempty"`
@@ -70,6 +71,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 	projectRoot := s.projectRoot
 	agentsSourcePath := s.agentsSource()
 	cfgSnapshot := *s.cfg
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(cfgSnapshot.Ignore)
 	var projectEntries []config.ProjectTargetEntry
 	if isProjectMode && s.projectCfg != nil {
 		projectEntries = append([]config.ProjectTargetEntry(nil), s.projectCfg.Targets...)
@@ -153,6 +155,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				item.ExpectedSkillCount = len(resolution.Skills)
+				item.MissingSkillCount = item.ExpectedSkillCount - resolution.SyncedSkillCount(mode, sc.Path, ignorePatterns)
 				item.SkippedSkillCount = resolution.SkippedCount
 				item.NamingSkippedSkillCount = resolution.NamingSkippedCount
 				item.SelectionSkippedSkillCount = len(resolution.SelectionWarnings)
@@ -160,7 +163,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 				item.Warnings = append(resolution.Warnings, resolution.SelectionWarnings...)
 			}
 			if mode == "merge" {
-				status, linked, local := ssync.CheckStatusMerge(sc.Path, source)
+				status, linked, local := ssync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
 				item.Status = status.String()
 				item.LinkedCount = linked
 				item.LocalCount = local
@@ -384,6 +387,11 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	// links; a target with skills off no longer manages its folder.
 	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
+		source := s.skillsSource()
+		if missing := strings.Join(ssync.UnavailableSources(sc.Path, source), ", "); missing != "" && r.URL.Query().Get("force") != "true" {
+			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+missing, map[string]string{"path": missing})
+			return
+		}
 		kept := ssync.ManagedCopies(sc.Path)
 		report, status, err := s.detachSkillsTarget(sc.Path)
 		if err != nil {
@@ -728,7 +736,18 @@ func (s *Server) handleSkillsOffPreview(w http.ResponseWriter, r *http.Request) 
 
 // detachSkillsTarget keeps HTTP error translation at the server boundary.
 func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error) {
-	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()})
+	source := s.cfg.EffectiveSkillsSource()
+	if ssync.ClassifyTargetRoot(path, source) == ssync.TargetRootSourceLink {
+		if err := ssync.RestoreFolderLink(path, source); err != nil {
+			return ssync.DetachReport{}, http.StatusInternalServerError, err
+		}
+		report := ssync.DetachReport{Removed: []string{path}}
+		if ssync.HasNonDotEntries(path) {
+			report.CopiedBack = []string{path}
+		}
+		return report, 0, nil
+	}
+	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: source})
 	if err != nil {
 		return report, http.StatusInternalServerError, err
 	}

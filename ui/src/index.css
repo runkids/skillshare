@@ -12,6 +12,7 @@
 @import './styles/content.css';
 @import './styles/board.css';
 @import './styles/overlays.css';
+@import './styles/reading-path.css';
 @import './styles/misc.css';
 @import './styles/theme-editor.css';
 @import './styles/code.css';

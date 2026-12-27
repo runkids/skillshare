@@ -168,7 +168,7 @@ func TestSync_RefusesTargetLinkTheSourceGoesThrough(t *testing.T) {
 
 func TestCheckSyncStatus_LeftoverFolderLinkIsDrift(t *testing.T) {
 	source, target := leftoverTarget(t)
-	if got := CheckSyncStatus([]string{"a.md"}, source, target, "copy", false, ""); got != "drift" {
+	if got := CheckSyncStatus([]string{"a.md"}, source, target, "copy", false, nil); got != "drift" {
 		t.Errorf("got %q, want drift: the next sync replaces the link", got)
 	}
 }

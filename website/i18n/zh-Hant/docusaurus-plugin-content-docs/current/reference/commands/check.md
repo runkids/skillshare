@@ -39,7 +39,7 @@ result=$(skillshare check --json)
 
 ## 結束狀態
 
-只要任一受檢項目的狀態為 `error`（例如無法連線遠端或本機來源不存在），`check` 就會以代碼 `1` 結束。僅有可用更新、過期項目或本機修改不會造成失敗。使用 `--json` 時，stdout 仍會包含完整結果；請查看各項目的 `status` 與 `message`。指定的名稱或群組沒有任何可檢查的對象時，`check` 以代碼 `1` 結束；使用 `--json` 時輸出 `{"error": "..."}` 而不是結果。使用 `--json` 且只有部分名稱被略過時，這些名稱會列在結果的 `warnings` 陣列中。使用 `--json` 時的其他失敗（例如無效的旗標組合或缺少設定檔）也以同樣的 `error` 物件回報。
+只要任一受檢項目的狀態為 `error`（例如無法連線遠端或本機來源不存在），`check` 就會以代碼 `1` 結束。僅有可用更新、過期項目或本機修改不會造成失敗。使用 `--json` 時，stdout 仍會包含完整結果；請查看各項目的 `status` 與 `message`。指定的名稱或群組沒有任何可檢查的對象時，`check` 以代碼 `1` 結束；使用 `--json` 時輸出 `{"error": "..."}` 而不是結果。使用 `--json` 且只有部分名稱被略過時，這些名稱會列在結果的 `warnings` 陣列中。使用 `--json` 時的其他失敗（例如無效的旗標組合或缺少設定檔）也以同樣的 `error` 物件回報。在 project 模式下檢查 skills 時，如果無法讀取 `.skillshare/skills.lock.json`，`check` 不會檢查任何項目，直接以代碼 `1` 結束。
 
 傳入 `--exit-code` 後，即使所有項目都能完成檢查，只要有項目不是最新，也會以結束代碼 `1` 結束：有可用更新、stale 或本地被修改的 skill，或者落後、有未提交變更、遺失的追蹤儲存庫。只有狀態為 `local`（沒有可比較的對象）的項目不計入；從本地路徑安裝的 skill 若來源已變更，屬於可用更新，會計入。`check agents` 與 `check --all` 同樣適用，安裝後檔案被修改的 agent 也計入。可與 `--json` 一起使用，不能與 `--diff` 同時使用。
 
@@ -80,7 +80,9 @@ skillshare sync
 
 在記錄檔案 hash 之前安裝的 skill，會維持「local source」狀態，直到執行 update 或重新安裝。在 project mode 中，相對路徑（如 `./vendor/my-skill`）以 project root 為基準解析。
 
-在 dashboard 中安裝一個還包含子 skill 的目錄的根時，只會複製該根目錄的 `SKILL.md`。此時 `check` 只比對 `SKILL.md`，`update` 也只重新複製 `SKILL.md`。
+在 dashboard 中或用 `install -s` 選擇一個還包含子 skill 的目錄的根時，只會複製該根目錄的 `SKILL.md`。此時 `check` 只比對 `SKILL.md`，`update` 也只重新複製 `SKILL.md`。
+
+從本機資料夾中選取的 skill 和 agent（`skillshare install ./pack -s pdf -a tutor`，或在 dashboard 中選取）會與該資料夾中各自的檔案比對。所選 skill 內部的其他 skill 不算在內：`check` 會忽略它們，`update` 也不會複製它們。
 
 ## 上游新增的 Skills {#new-skills-upstream}
 
@@ -250,7 +252,7 @@ skillshare check agents -p           # 檢查 project agents
 skillshare check --all               # 同時檢查 skills 與 agents
 ```
 
-每個 agent 都會與安裝時的分支比對。該分支有新的 commit、但 agent 檔案沒有變更時，仍算 up to date。安裝後被你編輯過的 agent 會被回報為 drifted；當 upstream 也有更新版本時，其 `message` 以 `update available upstream` 結尾，`--json` 會設定 `"upstreamChanged": true`，並且可用 `skillshare update agents <name> --merge` 合併。記錄的 source 被先前的 `update agents` 弄丟的 agent 會回報 `error` 並提示重新安裝，請參閱[疑難排解](/docs/troubleshooting/common-errors#agent-source-lost)。
+每個 agent 都會與安裝時的分支或本機資料夾比對。該分支有新的 commit、但 agent 檔案沒有變更時，仍算 up to date。安裝後被你編輯過的 agent 會被回報為 drifted；當 upstream 也有更新版本時，其 `message` 以 `update available upstream` 結尾，`--json` 會設定 `"upstreamChanged": true`，並且可用 `skillshare update agents <name> --merge` 合併。記錄的 source 被先前的 `update agents` 弄丟的 agent 會回報 `error` 並提示重新安裝，請參閱[疑難排解](/docs/troubleshooting/common-errors#agent-source-lost)。
 
 若不加 `agents` 參數或 `--all`，`check` 僅針對 skills 運作（預設行為）。詳見 [Agents](/docs/understand/agents) 了解背景概念。
 

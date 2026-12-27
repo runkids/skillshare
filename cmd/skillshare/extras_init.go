@@ -212,7 +212,9 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return err
 	}
 
+	var replaced []config.ExtraConfig
 	if o.force {
+		replaced = cfg.Extras
 		cfg.Extras = removeExtraByName(cfg.Extras, o.name)
 	} else if err := config.ValidateExtraNameUnique(o.name, cfg.Extras); err != nil {
 		return err
@@ -224,6 +226,9 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		return fmt.Errorf("resolve source path: %w", err)
 	}
 	for i, target := range extra.Targets {
+		if target.Path == "" {
+			return fmt.Errorf("--target requires a path argument")
+		}
 		extra.Targets[i].Path, err = storedExtraTargetPath(modeGlobal, target.Path)
 		if err != nil {
 			return fmt.Errorf("resolve target path: %w", err)
@@ -252,6 +257,11 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	} else {
 		ui.Done(ui.MarkOK, fmt.Sprintf("Created extras/%s/ with %s", o.name, plural(len(o.targets), "target")), 0)
 		ui.Next("skillshare sync extras", fmt.Sprintf("after adding files to extras/%s/", o.name))
+		for _, old := range replaced {
+			if old.Name == o.name {
+				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDir(old, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()), sourceDir), "-g")
+			}
+		}
 	}
 
 	// Oplog
@@ -271,7 +281,9 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 		return err
 	}
 
+	var replaced []config.ExtraConfig
 	if o.force {
+		replaced = projCfg.Extras
 		projCfg.Extras = removeExtraByName(projCfg.Extras, o.name)
 	} else if err := config.ValidateExtraNameUnique(o.name, projCfg.Extras); err != nil {
 		return err
@@ -303,6 +315,11 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 	} else {
 		ui.Done(ui.MarkOK, fmt.Sprintf("Created .skillshare/extras/%s/ with %s", o.name, plural(len(o.targets), "target")), 0)
 		ui.Next("skillshare sync extras -p", fmt.Sprintf("after adding files to .skillshare/extras/%s/", o.name))
+		for _, old := range replaced {
+			if old.Name == o.name {
+				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDirProject(old, projCfg.EffectiveExtrasSource(cwd), cwd), sourceDir), "-p")
+			}
+		}
 	}
 
 	// Oplog

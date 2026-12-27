@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
 
@@ -180,6 +181,12 @@ func lookupSkillSubdir(repoPath, subdir string) (SkillInfo, bool) {
 func skillFileExists(dir string) bool {
 	info, err := os.Stat(filepath.Join(dir, "SKILL.md"))
 	return err == nil && !info.IsDir()
+}
+
+// holdsSkill reports whether dir or a folder in it is a skill.
+func holdsSkill(dir string, follow ...*sourcewalk.Follow) bool {
+	files, err := ComputeFileHashes(dir, follow...)
+	return len(skillsIn(files)) > 0 || err != nil // a folder that cannot be read may hold one
 }
 
 // installedMeta is the recorded state of an installed skill, read from the

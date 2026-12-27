@@ -1106,6 +1106,64 @@ func TestConfigGitignoreNeedsRepair_ExplicitEntryUnderBroaderRule(t *testing.T) 
 	}
 }
 
+func TestCheckMovedSources(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "$backup")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "init")
+	file := filepath.Join(dir, "extras", "rules", "a.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "add", ".")
+	moved := map[string]bool{"extras": true, "extras/rules": false}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("uncommitted addition: %v", err)
+	}
+	gitExec(t, dir, "restore", "--worktree", "extras/rules")
+	gitExec(t, dir, "commit", "-m", "initial")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "rules"), file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, map[string]bool{"extras/rules/a.md": false}); err == nil {
+		t.Error("expected refusal for tracked file replaced by link")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, staged := range []bool{false, true} {
+		if staged {
+			gitExec(t, dir, "add", "-u")
+		}
+		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "add /extras/rules to .gitignore") || !strings.Contains(err.Error(), "git -C "+shellQuoteLink(dir)+" rm -r --cached -- 'extras/rules'\n") {
+			t.Fatalf("staged=%v: %v", staged, err)
+		}
+		if err := CheckMovedSources(dir, map[string]bool{"extras": false, "extras/rules": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitExec(t, dir, "restore", "--source=HEAD", "--worktree", "extras/rules")
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("restored file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/extras/rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err == nil {
+		t.Fatal("expected refusal for ignored restored file")
+	}
+}
+
 func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	repo, remote := rootScopeRepoTrackingRemote(t)
 	pushFromOtherClone(t, remote, map[string]string{"config.yaml": "LOCAL-config\n"})
@@ -1118,5 +1176,31 @@ func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	}
 	if tracked, err := restore(); err != nil || !tracked {
 		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
+	}
+}
+
+// A disabled repo that is still a gitlink hides its override from the pathspec,
+// and the commit leaves it out.
+func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
+	dir := initTestRepo(t)
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, sub, "init")
+	gitExec(t, sub, "-c", "user.name=t", "-c", "user.email=t@t.com", "commit", "--allow-empty", "-m", "nested")
+	gitExec(t, dir, "add", "-A")
+	gitExec(t, dir, "commit", "-m", "gitlink")
+	if err := os.WriteFile(filepath.Join(sub, ".skillignore.local"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := PreviewStatus(dir, SourcePathspec(dir, dir)...)
+
+	if err != nil || strings.Contains(got, ".skillignore.local") {
+		t.Errorf("preview = %q, %v", got, err)
 	}
 }
