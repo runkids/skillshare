@@ -13,6 +13,7 @@ import (
 
 	"skillshare/internal/check/checktest"
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -100,6 +101,120 @@ func TestCheckFollowedCheckoutResolution(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCheckFollowedCheckoutWithoutPrefix(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		for _, withMeta := range []bool{false, true} {
+			t.Run(fmt.Sprintf("project=%t/withMeta=%t", project, withMeta), func(t *testing.T) {
+				root := t.TempDir()
+				testutil.SetIsolatedXDG(t, root)
+				t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+				source := filepath.Join(root, "skills")
+				cfg := &config.Config{Source: source, FollowSourceLinks: true}
+				if err := cfg.Save(); err != nil {
+					t.Fatal(err)
+				}
+				if project {
+					projectCfg := &config.ProjectConfig{Sources: config.ProjectSources{Skills: source}, FollowSourceLinks: true}
+					if err := projectCfg.Save(root); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.MkdirAll(source, 0755); err != nil {
+					t.Fatal(err)
+				}
+
+				remote := testutil.SetupBareRemoteRepo(t, root)
+				seedFiles := map[string]string{"foo/SKILL.md": "# Safe skill\n"}
+				if withMeta {
+					seedFiles["SKILL.md"] = "# Root skill\n"
+				}
+				testutil.SeedRemoteBranch(t, root, remote, "main", seedFiles)
+				checkout := filepath.Join(root, "checkout")
+				testutil.RunGit(t, "", "clone", remote, checkout)
+
+				// Advance remote by one commit so check reports behind=1.
+				seed := filepath.Join(root, "seed-main")
+				if err := os.WriteFile(filepath.Join(seed, "foo", "SKILL.md"), []byte("# Updated skill\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				testutil.RunGit(t, seed, "add", ".")
+				testutil.RunGit(t, seed, "commit", "-m", "advance remote")
+				testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+
+				if err := os.Symlink(checkout, filepath.Join(source, "devskills")); err != nil {
+					t.Fatal(err)
+				}
+				// Plain non-symlink git dir without "_" must NOT appear in check.
+				if err := os.MkdirAll(filepath.Join(source, "plainrepo", ".git"), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if withMeta {
+					store := install.LoadMetadataOrNew(source)
+					store.Set("devskills", &install.MetadataEntry{Source: "file://" + remote})
+					if err := store.Save(source); err != nil {
+						t.Fatal(err)
+					}
+				}
+
+				for _, names := range [][]string{nil, {"devskills"}} {
+					output := captureStdoutStderr(t, func() {
+						var err error
+						if project {
+							err = cmdCheckProject(root, &checkOptions{names: names, json: true})
+						} else {
+							err = cmdCheck(append([]string{"-g", "--json"}, names...))
+						}
+						if err != nil {
+							t.Errorf("check %v: %v", names, err)
+						}
+					})
+					var result checkOutput
+					if err := json.Unmarshal([]byte(output), &result); err != nil {
+						t.Fatalf("invalid check output: %v: %s", err, output)
+					}
+					if len(result.TrackedRepos) != 1 || result.TrackedRepos[0].Name != "devskills" || result.TrackedRepos[0].Status != "behind" || result.TrackedRepos[0].Behind != 1 {
+						t.Fatalf("check %v did not resolve unprefixed followed checkout: %s", names, output)
+					}
+					if len(result.Skills) != 0 {
+						t.Fatalf("check %v duplicated followed checkout as regular skill: %s", names, output)
+					}
+				}
+
+				// With follow_source_links off, unprefixed linked checkout is not listed.
+				if project {
+					projectCfg := &config.ProjectConfig{Sources: config.ProjectSources{Skills: source}, FollowSourceLinks: false}
+					if err := projectCfg.Save(root); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					cfg.FollowSourceLinks = false
+					if err := cfg.Save(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				disabledOut := captureStdoutStderr(t, func() {
+					var err error
+					if project {
+						err = cmdCheckProject(root, &checkOptions{json: true})
+					} else {
+						err = cmdCheck([]string{"-g", "--json"})
+					}
+					if err != nil {
+						t.Errorf("check disabled: %v", err)
+					}
+				})
+				var disabledResult checkOutput
+				if err := json.Unmarshal([]byte(disabledOut), &disabledResult); err != nil {
+					t.Fatalf("invalid check output: %v: %s", err, disabledOut)
+				}
+				if len(disabledResult.TrackedRepos) != 0 {
+					t.Fatalf("disabled follow_source_links still listed checkout: %s", disabledOut)
+				}
+			})
+		}
 	}
 }
 

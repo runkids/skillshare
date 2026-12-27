@@ -125,8 +125,9 @@ func (u *updatableItems) load() {
 		return
 	}
 	u.loaded = true
-	u.repos, _ = install.GetTrackedRepos(u.sourceDir, u.walks...)
-	u.skills, _ = install.GetUpdatableSkills(u.sourceDir)
+	u.repos, _ = updatableRepos(u.sourceDir, u.walks...)
+	skills, _ := install.GetUpdatableSkills(u.sourceDir)
+	u.skills = filterOutRepos(skills, u.repos)
 	u.store, _ = install.LoadMetadata(u.sourceDir)
 	u.named = make(map[string][]string, len(u.skills))
 	for _, s := range u.skills {
@@ -272,17 +273,22 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 }
 
 // isGroupDir checks if a name corresponds to a group directory (a container
-// for other skills). Returns false for tracked repos, skills with metadata,
-// and directories that are themselves a skill (have SKILL.md).
-func isGroupDir(name, sourceDir string, store *install.MetadataStore) bool {
+// for other skills). Returns false for tracked repos, followed linked checkouts,
+// skills with metadata, and directories that are themselves a skill (have SKILL.md).
+func isGroupDir(name, sourceDir string, store *install.MetadataStore, follow ...*sourcewalk.Follow) bool {
 	path := filepath.Join(sourceDir, name)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
 		return false
 	}
-	// Not a tracked repo
+	// Not a tracked repo or followed linked checkout
 	if install.IsTrackedCheckout(path) {
 		return false
+	}
+	if len(follow) > 0 {
+		if _, repoPath := findFollowedCheckout(sourceDir, name, follow[0]); repoPath != "" {
+			return false
+		}
 	}
 	// Not a skill with metadata
 	if entry := store.GetByPath(name); entry != nil && entry.Source != "" {

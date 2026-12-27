@@ -349,7 +349,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		scanSpinner = ui.StartSpinner("Scanning skills...")
 	}
 
-	repos, err := install.GetTrackedRepos(sourceDir, walk)
+	repos, err := updatableRepos(sourceDir, walk)
 	if err != nil {
 		repos = nil
 	}
@@ -362,6 +362,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 	if err != nil {
 		skills = nil
 	}
+	skills = filterOutRepos(skills, repos)
 
 	if len(repos) == 0 && len(missingRepos) == 0 && len(skills) == 0 {
 		if scanSpinner != nil {
@@ -669,10 +670,14 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	var resolveWarnings []string
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 	items := newUpdatableItems(sourceDir, walks...)
+	var follow *sourcewalk.Follow
+	if len(walks) > 0 {
+		follow = walks[0].Follow
+	}
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
-		if isGroupDir(name, sourceDir, checkStore) {
+		if isGroupDir(name, sourceDir, checkStore, follow) {
 			groupMatches, groupErr := resolveGroupUpdatable(name, sourceDir, walks...)
 			if groupErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -756,10 +761,6 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		return err
 	}
 
-	var follow *sourcewalk.Follow
-	if len(walks) > 0 {
-		follow = walks[0].Follow
-	}
 	if opts.diff {
 		return runCheckDiff(sourceDir, targets, opts.parseOpts, follow)
 	}
