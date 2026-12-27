@@ -112,6 +112,11 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 		}
 		if !ok {
 			result.Errors[repoSubdir] = fmt.Errorf("skill path %q not found in repository", repoSubdir)
+			folder := filepath.Join(repoPath, filepath.FromSlash(lookupKey))
+			if _, err := os.Stat(folder); err == nil && filepath.IsLocal(lookupKey) && !skillFileExists(destPath) && holdsSkill(folder) {
+				// Not deleted upstream, which --prune would remove.
+				result.Errors[repoSubdir] = fmt.Errorf("%q is a folder of several skills in the repository; update it on its own", lookupKey)
+			}
 			processedSkills++
 			emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 			continue

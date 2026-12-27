@@ -171,16 +171,20 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 		// skill that is gone from this folder.
 		return updateTarget{}, false, ""
 	}
+	source, sourceErr := install.RecordedSource(entry, parseOpts)
+	if isFolder && sourceErr == nil && source.Type != install.SourceTypeLocalPath {
+		return updateTarget{}, false, "" // --all replaces only local folders
+	}
 	slashRel := filepath.ToSlash(rel)
 	var reason, advice string
 	if held := nested[slashRel]; held != nil {
 		reason = held.Error()
 	} else if isFolder {
-		source := ""
-		if parsed, err := install.RecordedSource(entry, parseOpts); err == nil {
-			source = parsed.Path
+		from := ""
+		if sourceErr == nil {
+			from = source.Path
 		}
-		reason, advice = folderInstallChanged(slashRel, dir, source, entry, follow)
+		reason, advice = folderInstallChanged(slashRel, dir, from, entry, follow)
 	}
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""
