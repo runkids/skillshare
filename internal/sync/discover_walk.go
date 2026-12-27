@@ -476,13 +476,14 @@ func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
 	if len(skills) == 0 {
 		return
 	}
-	overrides, hasOwner := install.LoadEffectiveTargetOverrides(sourceDir)
-	if len(overrides) == 0 {
+	repos, installed := install.LoadEffectiveTargetOverrides(sourceDir)
+	if len(repos) == 0 && len(installed) == 0 {
 		return
 	}
 	for i := range skills {
-		if !skills[i].IsInRepo && !hasOwner(skills[i].RelPath) {
-			continue
+		overrides := installed
+		if skills[i].IsInRepo {
+			overrides = repos
 		}
 		targets, ok := overrides[skills[i].RelPath]
 		if !ok {

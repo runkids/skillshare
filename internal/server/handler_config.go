@@ -135,6 +135,12 @@ func (s *Server) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
+	release, err := s.takeProjectLock(r.Context())
+	if err != nil {
+		writeLockError(w, err)
+		return
+	}
+	defer release()
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()

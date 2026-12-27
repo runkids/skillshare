@@ -2,11 +2,9 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -22,29 +20,6 @@ type updateTarget struct {
 	isRepo bool                   // true for tracked repos (_-prefixed git repos)
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 	alone  bool                   // not updated from the fetch its repository's other skills share
-}
-
-// nestedInstalls maps each folder that holds a separate install to why it
-// cannot be updated, which would replace it whole.
-func nestedInstalls(root string, store *install.MetadataStore, walk sourcewalk.Options) map[string]*install.NestedSkillError {
-	installs := make(map[string]*install.MetadataEntry)
-	repos, _ := install.GetTrackedRepos(root, walk)
-	for _, rel := range repos {
-		installs[rel] = &install.MetadataEntry{Tracked: true}
-	}
-	for _, key := range store.List() {
-		rel := install.KeyToRelPath(key, store.Get(key))
-		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
-			installs[rel] = store.Get(key)
-		}
-	}
-	nested := make(map[string]*install.NestedSkillError)
-	for _, rel := range slices.Sorted(maps.Keys(installs)) {
-		for dir := path.Dir(rel); dir != "." && dir != "/" && nested[dir] == nil; dir = path.Dir(dir) {
-			nested[dir] = &install.NestedSkillError{Parent: dir, Child: rel, Bundle: installs[rel].Bundle, Tracked: installs[rel].Tracked}
-		}
-	}
-	return nested
 }
 
 type refusedFolders []updateJSONItem

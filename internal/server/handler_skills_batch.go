@@ -64,7 +64,11 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			// Tracked-repo and installed skills keep their SKILL.md untouched so
 			// clones stay clean and later updates keep the dashboard choice; the
 			// targets live in .metadata.json.
-			s.skillsStore.SetTargetOverride(d.RelPath, values)
+			if d.IsInRepo {
+				s.skillsStore.SetTargetOverride(d.RelPath, values)
+			} else {
+				s.skillsStore.SetInstalledTargets(d.RelPath, values)
+			}
 			err := s.skillsStore.Save(s.cfg.EffectiveSkillsSource())
 			s.mu.Unlock()
 

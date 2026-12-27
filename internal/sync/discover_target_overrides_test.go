@@ -88,9 +88,9 @@ func TestDiscover_TargetOverrideAppliesToInstalledSkill(t *testing.T) {
 		Source:     "org/repo/pack",
 		FileHashes: map[string]string{"alpha/SKILL.md": "sha256:abc"},
 	})
-	store.SetTargetOverride("notes", nil)
-	store.SetTargetOverride("pinned", []string{"cursor"})
-	store.SetTargetOverride("pack/alpha", nil)
+	store.SetInstalledTargets("notes", nil)
+	store.SetInstalledTargets("pinned", []string{"cursor"})
+	store.SetInstalledTargets("pack/alpha", nil)
 	if err := store.Save(src); err != nil {
 		t.Fatal(err)
 	}
@@ -104,5 +104,28 @@ func TestDiscover_TargetOverrideAppliesToInstalledSkill(t *testing.T) {
 	}
 	if got["pack/alpha"] != nil {
 		t.Errorf("folder-install skill with empty override: want nil (all targets), got %v", got["pack/alpha"])
+	}
+}
+
+func TestDiscover_TargetsSurviveLeavingInstall(t *testing.T) {
+	src := t.TempDir()
+	fm := "---\nname: example\nmetadata:\n  targets: [claude]\n---\n"
+	writeSkillMD(t, filepath.Join(src, "skillshare"), fm)
+	writeSkillMD(t, filepath.Join(src, "other", "alpha"), fm)
+	store := install.NewMetadataStore()
+	store.Set("skillshare", &install.MetadataEntry{Source: "org/repo/skillshare"})
+	store.Set("pack", &install.MetadataEntry{Source: "org/repo/pack", FileHashes: map[string]string{"alpha/SKILL.md": "sha256:abc"}})
+	store.SetInstalledTargets("skillshare", []string{"cursor"})
+	store.SetInstalledTargets("pack/alpha", []string{"cursor"})
+	store.ForgetEntry("skillshare")
+	store.MovePath("pack/alpha", "other/alpha")
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	got := discoveredTargets(t, src)
+	for _, rel := range []string{"skillshare", "other/alpha"} {
+		if !reflect.DeepEqual(got[rel], []string{"cursor"}) {
+			t.Errorf("%s: got %v, want [cursor]", rel, got[rel])
+		}
 	}
 }
