@@ -130,9 +130,11 @@ Agent 同步支持全部三种模式,与 Skills 相同:
 
 | 模式 | 行为 |
 |------|----------|
-| **merge**(默认) | 逐文件符号链接。Target 中的本地 agent 文件会被保留。在未开启 Developer Mode 的 Windows 上，agents 会改为复制，并像链接一样被更新和清理（[详情](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
+| **merge**(默认) | 逐文件符号链接。Target 中你自己的 agent 文件，以及指向其他位置文件的链接，都会被保留。在未开启 Developer Mode 的 Windows 上，agents 会改为复制，并像链接一样被更新和清理（[详情](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
 | **symlink** | 整个 agents 目录被符号链接。 |
-| **copy** | Agent 文件被复制为真实文件。 |
+| **copy** | Agent 文件被复制为真实文件。Target 中你自己的 agent 文件，以及指向其他位置文件的链接，都会被保留。 |
+
+如果你自己的文件，或指向 agents source 之外的链接，已经占用了某个 agent 的名称，sync 会保留它，并以 `kept local agents` 报告。运行 `skillshare sync agents --force` 可以替换它。在 symlink 模式下，指向另一个 agents 文件夹的链接同样会被保留，并以 `kept the agents folder as it is` 报告。所指文件已不存在的链接会被替换。如果 agents source 移到新文件夹（例如修改了 `agents_source`），而旧文件夹仍然存在，指向旧文件夹的链接也会被视为你自己的，此时请运行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 则不同：转换 agent 时，它会覆盖与输出同名的内容。
 
 ```bash
 # Sync everything (skills + agents)

@@ -131,9 +131,11 @@ Agent sync supports all three modes, same as skills:
 
 | Mode | Behavior |
 |------|----------|
-| **merge** (default) | Per-file symlinks. Local agent files in the target are preserved. On Windows without Developer Mode, agents are copied instead and kept updated and pruned like links ([details](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
+| **merge** (default) | Per-file symlinks. Your own agent files in the target, and links to files elsewhere, are preserved. On Windows without Developer Mode, agents are copied instead and kept updated and pruned like links ([details](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
 | **symlink** | Entire agents directory symlinked. |
-| **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target are preserved. |
+| **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target, and links to files elsewhere, are preserved. |
+
+When your own file, or a link that leads outside the agents source, already has an agent's name, sync keeps it and reports it as `kept local agents`. `skillshare sync agents --force` replaces it. In symlink mode, a link to another agents folder is kept the same way and reported as `kept the agents folder as it is`. A link whose file is gone is replaced. If the agents source moves to a new folder, such as through `agents_source`, and the old one stays in place, links into the old folder count as your own too, so run `sync agents --force` once. An [extension](#extensions) is different: when it converts an agent, it overwrites what has the name of its output.
 
 ```bash
 # Sync everything (skills + agents)

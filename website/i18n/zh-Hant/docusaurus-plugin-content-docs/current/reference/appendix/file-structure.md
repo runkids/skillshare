@@ -63,6 +63,8 @@ skillshare 的目錄配置與檔案位置。
 │   ├── <config-identity>.yaml # 本機專案註冊表
 │   └── <config-identity>.lock # 序列化專案修改
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # 已安裝 plugin 的副本；`plugin prune` 會把沒人使用的移到垃圾桶
+│   ├── pi-projects/         # Skillshare 改過 Pi 設定的 project；`plugin prune` 會檢查它們
 │   ├── state.json           # 本機 plugin 回執、遷移提示與選擇
 │   └── .operation.lock
 ├── logs/                    # 操作記錄（JSONL）

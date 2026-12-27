@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/theme"
 	"skillshare/internal/trash"
@@ -563,7 +565,7 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 					errMsgs = append(errMsgs, fmt.Sprintf("%s: %s", entry.Name, restoreErr))
 					continue // don't stop — process remaining items
 				}
-				if e.Kind != "agent" {
+				if e.Kind != "agent" && !trash.IsPluginCopy(e.Name) {
 					skills = append(skills, e.Name)
 				}
 				count++
@@ -760,22 +762,26 @@ func (m trashTUIModel) confirmNote() string {
 
 // restoreDestination says where the pending restore puts things.
 func (m trashTUIModel) restoreDestination() string {
-	var hasSkills, hasAgents bool
+	dests := map[string]string{}
 	for _, e := range m.confirmEntries {
-		if e.Kind == "agent" {
-			hasAgents = true
-		} else {
-			hasSkills = true
+		switch {
+		case e.Kind == "agent":
+			dests["agents"] = m.agentDestDir
+		case trash.IsPluginCopy(e.Name):
+			dests["plugin copies"] = trash.PluginCopiesDir()
+		default:
+			dests["skills"] = m.destDir
 		}
 	}
-	switch {
-	case hasSkills && hasAgents:
-		return "skills to " + shortenPath(m.destDir) + ", agents to " + shortenPath(m.agentDestDir)
-	case hasAgents:
-		return shortenPath(m.agentDestDir)
-	default:
-		return shortenPath(m.destDir)
+	parts := []string{}
+	for _, kind := range []string{"skills", "agents", "plugin copies"} {
+		if dir, ok := dests[kind]; ok && len(dests) == 1 {
+			return shortenPath(dir)
+		} else if ok {
+			parts = append(parts, kind+" to "+shortenPath(dir))
+		}
 	}
+	return strings.Join(parts, ", ")
 }
 
 // trashKeyGroups lists every key for the ? panel.
@@ -812,11 +818,10 @@ func (m trashTUIModel) renderTrashDetailPanel(entry trash.TrashEntry, width int)
 	row := func(label, value string) {
 		b.WriteString(theme.Dim().Render(fmt.Sprintf("%-9s ", label)) + value + "\n")
 	}
-	kind := "skill"
-	if entry.Kind == "agent" {
-		kind = "agent"
+	row("Kind", trashKindName(entry))
+	if trash.IsPluginCopy(entry.Name) {
+		row("Plugin", cmp.Or(plugin.CopyPlugin(entry.Path), "unknown"))
 	}
-	row("Kind", kind)
 	row("Trashed", entry.Date.Format("2006-01-02 15:04")+theme.Dim().Render(" · "+timeAgo(entry.Date)))
 	row("Size", formatBytes(entry.Size))
 	row("Path", shortenPath(entry.Path))

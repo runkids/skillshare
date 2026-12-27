@@ -130,9 +130,11 @@ Agent sync는 skill과 동일하게 세 가지 mode를 모두 지원합니다:
 
 | Mode | 동작 |
 |------|--------|
-| **merge** (기본값) | 파일별 symlink. target의 로컬 agent 파일이 보존됨. Developer Mode가 없는 Windows에서는 agents를 대신 복사하며, 링크처럼 업데이트되고 정리됨 ([자세히](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
+| **merge** (기본값) | 파일별 symlink. target에 있는 사용자의 agent 파일과 다른 위치의 파일을 가리키는 링크가 보존됨. Developer Mode가 없는 Windows에서는 agents를 대신 복사하며, 링크처럼 업데이트되고 정리됨 ([자세히](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
 | **symlink** | 전체 agents 디렉터리가 symlink됨. |
-| **copy** | agent 파일이 실제 파일로 복사됨. |
+| **copy** | agent 파일이 실제 파일로 복사됨. target에 있는 사용자의 agent 파일과 다른 위치의 파일을 가리키는 링크가 보존됨. |
+
+사용자의 파일이나 agents source 밖을 가리키는 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 그것을 유지하고 `kept local agents`로 알립니다. `skillshare sync agents --force`로 교체할 수 있습니다. symlink mode에서는 다른 agents 폴더를 가리키는 링크도 똑같이 유지되며 `kept the agents folder as it is`로 알립니다. 가리키는 파일이 사라진 링크는 교체됩니다. `agents_source` 변경 등으로 agents source가 새 폴더로 옮겨지고 이전 폴더가 그대로 남아 있으면, 이전 폴더를 가리키는 링크도 사용자의 것으로 취급되므로 `sync agents --force`를 한 번 실행하세요. [Extension](/docs/understand/agents#extensions)은 다릅니다. agent를 변환하면 출력과 이름이 같은 항목을 덮어씁니다.
 
 ```bash
 # Sync everything (skills + agents)

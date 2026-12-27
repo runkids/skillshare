@@ -64,6 +64,8 @@ Directory layout and file locations for skillshare.
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # Copy of an installed plugin; `plugin prune` moves unused ones to the trash
+│   ├── pi-projects/         # Projects whose Pi settings Skillshare changed; `plugin prune` checks them
 │   ├── state.json           # Machine-local plugin receipts, migration hints and selections
 │   └── .operation.lock      # Serializes plugin mutations for this config
 ├── logs/                    # Operation logs (JSONL)

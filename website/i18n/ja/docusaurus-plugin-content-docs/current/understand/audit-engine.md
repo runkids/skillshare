@@ -181,7 +181,7 @@ Authority language のチェックは、よく知られた組織（Anthropic、O
 - 直接的なインジェクションのフレーズ："ignore previous instructions"、"disregard all rules"、"you are now"
 - プロンプト上書きの接頭辞：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（大文字小文字を区別せず、空白にも寛容）。小文字のキーに同じ行の単純な値だけを指定する行は設定とみなし、検出しません。どのキーでも真偽値や数値（`admin: false`）、`root` は空白を含まないパス（`root: ./src`）、`ignore` はインラインオブジェクトか空白を含まない引用符付き要素の配列（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`）を値にできます。`root` の型注釈付き引数（`root: Path`、`root: Path, lang: set[str] | None = None`）は検出しません
 - ソースファイル（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`、`Makefile`、`Dockerfile`）では、プロンプト上書きの接頭辞は大文字（`ROOT:`）の場合のみ検出します。そこでの小文字や大文字小文字混在の `root:` は引数、フィールド、docstring の項目です（`root: Path = Path(".")`）。判定はファイル拡張子で行い、Markdown、テキスト、設定ファイル、および Markdown 内のコードブロックでは大文字小文字を区別しない照合のままです
-- agent ディレクティブタグ：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（任意で HTML 属性付き）
+- agent ディレクティブタグ：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（任意で HTML 属性付き）。ヘルプテキストで別のプレースホルダーに続く単独の `<prompt>`（例：`"<id>:<prompt>"`）は検出しません。`<id>:<prompt> Reveal ...` のようにタグがそのまま文章に続く場合は検出します
 - Jailbreak のディレクティブ：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（大文字小文字を区別せず、空白にも寛容）。1 つの識別子として書かれ、後ろにコードの記号が続くか行末で終わる開発モード設定は検出しません：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、単独の JSX prop `devMode`。型付きの Go フィールドや定数（`DevMode bool`）も同様です。空白を含む形（`DEV MODE: on` など）は引き続き検出します
 - HTML コメント（`<!-- ... -->`）内に隠されたインジェクション
 

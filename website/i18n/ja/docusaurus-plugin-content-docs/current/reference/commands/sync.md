@@ -585,6 +585,8 @@ Agent sync は 3 つすべての mode（merge、copy、symlink）をサポート
 
 Orphan のクリーンアップ、`.agentignore` フィルタリング、target ごとの include/exclude フィルターはすべて skills と同じように動作します。
 
+自分のファイル、または別の場所のファイルへの有効なリンクが agent と同じ名前ですでにある場合、sync は merge と copy の両 mode でそれを保持し、`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)` と表示します。`diff agents` では `Local override` として表示されます。[extension](/docs/understand/agents#extensions) を設定した target では、出力と同じ名前のものが上書きされます。
+
 ---
 
 ## Plugin の Sync

@@ -6,6 +6,8 @@ export interface TrashedSkill {
   date: string;
   size: number;
   path: string;
+  /** Set for a copy that plugin clean-up moved here: the plugin it holds. */
+  plugin?: string;
 }
 
 export interface TrashListResponse {

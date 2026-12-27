@@ -279,6 +279,33 @@ export interface PluginCandidate {
     }
   >;
 }
+export type PluginCopyReason =
+  | 'in-use'
+  | 'referenced'
+  | 'omp'
+  | 'installed'
+  | 'unreadable'
+  | 'unfinished'
+  | 'changed';
+
+export interface PluginCopy {
+  name: string;
+  path: string;
+  plugin?: string;
+  source?: string;
+  bytes: number;
+  reason?: PluginCopyReason;
+  /** The file or tool the reason is about. */
+  detail?: string;
+  error?: string;
+}
+
+export interface PluginCopies {
+  removed: PluginCopy[];
+  kept: PluginCopy[];
+  bytes: number;
+}
+
 export interface PluginDiscovery {
   warnings?: string[];
   source: string;
@@ -488,6 +515,11 @@ export const pluginsApi = {
         { once: true },
       );
     }),
+  /** Which plugin copies nothing uses any more, and why each other one stays. */
+  copies: (signal?: AbortSignal) => http.get<PluginCopies>('/plugins/copies', signal),
+  /** Moves the named copies to the trash; one that came into use since the preview stays. */
+  pruneCopies: (names: string[]) =>
+    http.post<{ result: PluginCopies; failure: string }>('/plugins/copies/prune', { names }),
   apply: (request: PluginRequest, revision: string) =>
     http.post<PluginResult>('/plugins/apply', { request, revision }),
   /** Updates the plugins one after another on the server; each one's progress arrives through `on`. */

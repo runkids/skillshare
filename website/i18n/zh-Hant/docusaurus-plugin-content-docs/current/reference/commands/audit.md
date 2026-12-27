@@ -330,7 +330,7 @@ Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣�
 - **Create**：如果尚未存在 `audit-rules.yaml`，點擊「Create Rules File」即可建立一份
 - **Edit**：具語法標示與驗證功能的 YAML 編輯器
 - **Save**：儲存前會驗證 YAML 格式與 regex 模式
-- **內建規則**：規則清單上方的開關在你確認警告後關閉所有[內建規則](/docs/reference/commands/audit-rules#builtin-rules)，重新開啟時不再詢問
+- **內建規則**：規則清單上方的開關在你確認警告後關閉所有[內建規則](/docs/reference/commands/audit-rules#builtin-rules)，重新開啟時不再詢問；**Settings → General** 中也有同一個開關
 
 可從 Audit 頁面透過「Custom Rules」按鈕進入。
 

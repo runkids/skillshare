@@ -30,7 +30,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			switch reason {
 			case sync.FolderToLinkReason:
 				action = "link"
-			case sync.LocalAgentReason:
+			case sync.LocalAgentReason, sync.ForeignAgentLinkReason:
 				action = "skip"
 			}
 			return []diffItem{{Skill: "(entire directory)", Action: action, Reason: reason, Kind: kindAgent}}
@@ -89,13 +89,13 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			if resource.ConventionalExcludes[e.Name()] {
 				continue
 			}
-			existing[e.Name()] = e.Type()
+			existing[sync.AgentNameOf(targetDir, e.Name(), agents)] = e.Type()
 		}
 	}
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
-	copyAction := sync.AgentCopyActions(ac.Mode, targetDir)
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir, agents)
 
 	// Missing agents → link
 	for flatName, agent := range expected {
@@ -113,6 +113,10 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		// Exists — check if symlink points to correct source
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+			if sync.KeepsAgentLink(targetPath, sourceDir, agent) {
+				items = append(items, diffItem{Skill: flatName, Action: "skip", Reason: sync.ForeignAgentLinkReason, Kind: kindAgent})
+				continue
+			}
 			if copies {
 				// Sync replaces the link with a full copy.
 				items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})

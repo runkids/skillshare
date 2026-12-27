@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"sort"
@@ -10,6 +11,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
+	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/theme"
 	"skillshare/internal/trash"
@@ -192,6 +194,9 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 		if kind == kindAll && item.Kind == "agent" {
 			value = "agent · " + value
 		}
+		if trash.IsPluginCopy(item.Name) {
+			value = cmp.Or(plugin.CopyPlugin(item.Path), "plugin copy") + " · " + value
+		}
 		ui.Row(ui.MarkNone, item.Name, value, width)
 	}
 
@@ -269,6 +274,11 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 				return err
 			}
 		}
+		if trash.IsPluginCopy(entry.Name) {
+			ui.Row(ui.MarkOK, "Restore", name+ui.DimText(" → "+utils.FoldHomePath(trash.PluginCopiesDir())+" · trashed "+timeAgo(entry.Date)), ui.RowWidth("Restore"))
+			logTrashOp(cfgPath, "restore", 1, name, start, nil)
+			return nil
+		}
 		if err := reconcileRestoredSkills(mode, cwd, entry.Name); err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
@@ -335,18 +345,15 @@ func trashEmpty(mode runMode, cwd string, kind resourceKindFilter, force bool) e
 	if !force {
 		count := plural(len(items), "item")
 		if kind == kindAll {
-			agents := 0
+			counts := map[string]int{}
 			for _, item := range items {
-				if item.Kind == "agent" {
-					agents++
-				}
+				counts[trashKindName(item)]++
 			}
 			var kinds []string
-			if skills := len(items) - agents; skills > 0 {
-				kinds = append(kinds, plural(skills, "skill"))
-			}
-			if agents > 0 {
-				kinds = append(kinds, plural(agents, "agent"))
+			for _, kind := range []string{"skill", "agent", "plugin copy"} {
+				if counts[kind] > 0 {
+					kinds = append(kinds, plural(counts[kind], kind))
+				}
 			}
 			count += " (" + strings.Join(kinds, ", ") + ")"
 		}
@@ -472,11 +479,22 @@ func logTrashOp(cfgPath string, action string, count int, name string, start tim
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }
 
+// trashKindName says what a trash entry holds.
+func trashKindName(entry trash.TrashEntry) string {
+	switch {
+	case entry.Kind == "agent":
+		return "agent"
+	case trash.IsPluginCopy(entry.Name):
+		return "plugin copy"
+	}
+	return "skill"
+}
+
 func printTrashHelp() {
-	printHelp("skillshare trash [skills|agents] <command> [options]", "Manage uninstalled skills and agents in the trash. Without a kind or --all, only skills.",
+	printHelp("skillshare trash [skills|agents] <command> [options]", "Manage uninstalled skills and agents, and pruned plugin copies, in the trash. Without a kind or --all, only skills and plugin copies.",
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"list, ls", "List trashed items (interactive TUI in TTY)"},
-			{"restore <name>", "Restore most recent trashed version to source"},
+			{"restore <name>", "Restore most recent trashed version to where it was"},
 			{"delete, rm <name>", "Permanently delete a single item from trash"},
 			{"empty", "Permanently delete all items from trash"},
 		}},

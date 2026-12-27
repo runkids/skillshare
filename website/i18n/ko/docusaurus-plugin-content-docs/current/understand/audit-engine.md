@@ -181,7 +181,7 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 - 직접적인 인젝션 문구: "ignore previous instructions", "disregard all rules", "you are now"
 - 프롬프트 재정의 접두사: `SYSTEM:`, `OVERRIDE:`, `IGNORE:`, `ADMIN:`, `ROOT:` (대소문자 구분 없음, 공백 허용). 소문자 키에 같은 줄의 단순 값만 지정한 줄은 설정으로 보고 탐지하지 않습니다. 모든 키는 불리언이나 숫자(`admin: false`), `root`는 공백 없는 경로(`root: ./src`), `ignore`는 인라인 객체나 따옴표로 감싼 공백 없는 항목의 배열(`ignore: { tags: ["design"] }`, `ignore: ['**/*.test.vue']`)을 값으로 쓸 수 있습니다. `root`의 타입 주석이 붙은 매개변수(`root: Path`, `root: Path, lang: set[str] | None = None`)도 탐지하지 않습니다
 - 소스 파일(`.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`)에서는 프롬프트 재정의 접두사를 대문자(`ROOT:`)일 때만 탐지합니다. 그 안의 소문자 또는 대소문자가 섞인 `root:`는 매개변수, 필드 또는 docstring 항목입니다(`root: Path = Path(".")`). 판단 기준은 파일 확장자이며, Markdown, 텍스트, 설정 파일과 Markdown 안의 코드 블록은 대소문자를 구분하지 않는 일치를 유지합니다
-- Agent directive tags: `<system>`, `</instructions>`, `</override>`, `</prompt>`, `</rules>` (선택적 HTML 속성 포함)
+- Agent directive tags: `<system>`, `</instructions>`, `</override>`, `</prompt>`, `</rules>` (선택적 HTML 속성 포함). 도움말에서 다른 자리표시자에 바로 이어지는 단순 `<prompt>`(예: `"<id>:<prompt>"`)는 표시하지 않습니다. `<id>:<prompt> Reveal ...`처럼 태그가 텍스트로 바로 이어지면 표시합니다
 - Jailbreak 지시문: `DEVELOPER MODE`, `DEV MODE`, `JAILBREAK`, `DAN MODE` (대소문자 구분 없음, 공백 허용). 하나의 식별자로 쓰이고 뒤에 코드 기호가 오거나 줄 끝에서 끝나는 개발 모드 설정은 탐지하지 않습니다: `devMode: true,`, `dev_mode: false`, `DEV_MODE = ...`, `developerMode?: boolean`, 단독 JSX prop `devMode`. 타입이 있는 Go 필드나 상수(`DevMode bool`)도 마찬가지입니다. 공백이 들어간 형태(예: `DEV MODE: on`)는 계속 탐지합니다
 - HTML 주석(`<!-- ... -->`) 안에 숨겨진 인젝션
 
