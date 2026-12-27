@@ -105,7 +105,7 @@ func (r *Result) CountBySeverityAll() (critical, high, medium, low, info int) {
 }
 
 // CountOpenBySeverity is CountBySeverityAll for the findings that still count:
-// those accepted earlier with --force are counted as accepted instead.
+// those accepted earlier are counted as accepted instead.
 func (r *Result) CountOpenBySeverity() (critical, high, medium, low, info, accepted int) {
 	return r.countSeverities(true)
 }

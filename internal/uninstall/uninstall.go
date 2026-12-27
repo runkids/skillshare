@@ -353,8 +353,15 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 	for i, a := range agents {
 		sidecar := filepath.Join(filepath.Dir(a.File), filepath.Base(a.Name)+install.MetaFileName)
 		saved := install.NewMetadataStore()
-		if store != nil && store.Has(a.Name) {
-			saved.Set(a.Name, store.Get(a.Name))
+		var file string // the agent's key for accepted findings, which keeps ".md"
+		if store != nil {
+			if store.Has(a.Name) {
+				saved.Set(a.Name, store.Get(a.Name))
+			}
+			if rel, err := filepath.Rel(sourceDir, a.File); err == nil {
+				file = filepath.ToSlash(rel)
+				saved.AcceptFindings(file, store.AuditAccepted[file])
+			}
 		}
 		trashPath, err := trash.MoveAgentToTrash(a.File, sidecar, a.Name, trashDir)
 		if errs[i] = err; err != nil {
@@ -367,6 +374,7 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 		sourcefs.RemoveEmptyParents(sourceDir, a.File)
 		if store != nil {
 			store.Remove(a.Name)
+			delete(store.AuditAccepted, file)
 		}
 	}
 	if removed && store != nil {

@@ -58,6 +58,7 @@ func TestProjectLock_RequestsThatChangeRecords(t *testing.T) {
 		{"POST", "/api/update", `{"all":true}`},
 		{"DELETE", "/api/repos/_team", ""},
 		{"POST", "/api/trash/alpha/restore", ""},
+		{"POST", "/api/audit/accept", `{}`},
 		{"POST", "/api/bundles/apply", `{}`},
 		{"POST", "/api/bundles/kit/update", `{}`},
 		{"POST", "/api/bundles/kit/remove", `{}`},

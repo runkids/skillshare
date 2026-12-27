@@ -185,7 +185,8 @@ Web dashboard 在 `/api/` 上提供 REST API。所有端點皆回傳 JSON。
 | GET | `/api/hooks/changes?path=` | 同步寫進 `path` 這個 Agent 檔案的每個 hooks 事件的差異，密鑰隱藏 |
 | GET | `/api/search?q=` | 在 GitHub 上搜尋 skills |
 | POST | `/api/install` | 從來源安裝一個 skill |
-| GET | `/api/audit` | 掃描所有 skills 是否存在安全威脅；跟進的 source 連結無法讀取時，會像 `audit --format json` 一樣加上 `warnings` 與 `incomplete: true`。先前已用 `--force` 接受的發現帶有 `acknowledged: true`，計入 `summary.accepted` 而非原本的嚴重程度 |
+| GET | `/api/audit` | 掃描所有 skills 是否存在安全威脅；跟進的 source 連結無法讀取時，會像 `audit --format json` 一樣加上 `warnings` 與 `incomplete: true`。先前已接受的發現帶有 `acknowledged: true`，計入 `summary.accepted` 而非原本的嚴重程度 |
+| POST | `/api/audit/accept` | 接受一個 skill 或 agent 的一個發現，或撤銷接受（`{"kind": "skill", "path": "…", "key": "…", "accepted": true}`，`path` 與 `key` 取自掃描結果的 `scanTarget` 與 `acceptKey`）。發現已不存在時回傳 `409` 與 `finding_changed` |
 | GET | `/api/audit/rules` | 取得自訂稽核規則 YAML |
 | PUT | `/api/audit/rules` | 儲存自訂稽核規則（驗證正規表示式） |
 | POST | `/api/audit/rules` | 建立起始 audit-rules.yaml |

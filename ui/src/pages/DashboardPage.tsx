@@ -579,7 +579,7 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
     }
   }
   if (audit && audit.summary.critical + audit.summary.high > 0) {
-    // Findings accepted earlier with --force are left out of the summary counts, so leave their resources out too.
+    // Findings accepted earlier are left out of the summary counts, so leave their resources out too.
     const names = audit.results
       .filter((r) =>
         r.findings.some(
