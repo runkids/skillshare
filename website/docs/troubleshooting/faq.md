@@ -145,7 +145,7 @@ Run `skillshare doctor` to see current trash status (item count, size, age).
 | **Location** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **Triggered by** | `sync`, `target remove` | `uninstall` |
 | **Restore with** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **Auto-cleanup** | manual (`backup --cleanup`) | 7 days |
+| **Auto-cleanup** | after each `sync` (10 snapshots, 30 days, 500 MB) | 7 days |
 
 They are complementary — backup protects targets from sync changes, trash protects source skills from accidental deletion.
 
@@ -374,7 +374,7 @@ Thousands of small skills work fine.
 
 ### How long are backups kept?
 
-By default, indefinitely. Clean up with:
+Each `sync` keeps the last 10 snapshots, removes those older than 30 days, and caps the total at 500 MB. The newest one is always kept. See [Cleanup Old Backups](/docs/reference/commands/backup#cleanup-old-backups) to change the limits, or clean up now with:
 ```bash
 skillshare backup --cleanup
 ```

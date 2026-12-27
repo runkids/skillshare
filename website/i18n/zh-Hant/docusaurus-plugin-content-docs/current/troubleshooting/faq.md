@@ -144,7 +144,7 @@ skillshare sync
 | **位置** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **觸發時機** | `sync`、`target remove` | `uninstall` |
 | **還原方式** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動清理** | 手動（`backup --cleanup`） | 7 天 |
+| **自動清理** | 每次 `sync` 之後（10 個快照、30 天、500 MB） | 7 天 |
 
 兩者是互補的關係 — backup 保護 Target 不受同步變更影響，trash 保護 Source Skill 不被意外刪除。
 
@@ -373,7 +373,7 @@ ignore:
 
 ### 備份會保留多久？
 
-預設情況下，會無限期保留。可用以下方式清理：
+每次 `sync` 會保留最近 10 個快照，移除超過 30 天的快照，並將總大小限制在 500 MB。最新的快照一定會保留。若要調整限制，請參閱 [`backup` 指令](/docs/reference/commands/backup)；也可以立即清理：
 ```bash
 skillshare backup --cleanup
 ```

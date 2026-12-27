@@ -959,3 +959,41 @@ func TestUninstall_DeclarationWithUnreachableSource(t *testing.T) {
 		})
 	}
 }
+
+func writeUninstallPack(t *testing.T, root string) {
+	t.Helper()
+	for _, name := range []string{"alpha", "beta"} {
+		writeSkill(t, root, filepath.Join("pack", name), name, "Original.")
+	}
+}
+
+func TestUninstall_GroupInstalledFolderSkipsDirtyRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	writeUninstallPack(t, sb.Root)
+	sb.RunCLIInDir(sb.Root, "install", "./pack", "--into", "team", "-g").AssertSuccess(t)
+	pack := filepath.Join(sb.SourcePath, "team", "pack")
+	writeSkill(t, pack, "_up", "up", "Original.")
+	repo := filepath.Join(pack, "_up")
+	initGitRepo(t, repo)
+	edit := filepath.Join(repo, "uncommitted.txt")
+	sb.WriteFile(edit, "dirty")
+
+	sb.RunCLIWithInput("y\n", "uninstall", "--group", "team", "-g").AssertSuccess(t)
+	if !sb.FileExists(edit) || sb.FileExists(filepath.Join(pack, "alpha")) {
+		t.Fatal("expected group removal to preserve dirty checkout and remove alpha")
+	}
+	assertUninstallPackRecord(t, sb.SourcePath, true)
+}
+
+func assertUninstallPackRecord(t *testing.T, source string, want bool) {
+	t.Helper()
+	store, err := install.LoadMetadata(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.GetExact("team/pack") != nil; got != want {
+		t.Errorf("team/pack record present = %v, want %v", got, want)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"skillshare/internal/utils"
 )
@@ -29,6 +30,53 @@ func SkipTargetDotDir(walkRoot, path string, info os.FileInfo) bool {
 		return false
 	}
 	return filepath.Dir(path) != walkRoot
+}
+
+// stagingName matches the folders skillshare keeps beside a skill while it
+// replaces it: a clone, a staged copy or the previous version, each ending in
+// a base-36 nanosecond stamp.
+var stagingName = regexp.MustCompile(`^\.skillshare-(?:clone-|collect-|.+\.)[0-9a-z]{12}$`)
+
+// IsStagingName reports whether name is one of skillshare's staging folders.
+func IsStagingName(name string) bool { return stagingName.MatchString(name) }
+
+// SkipStagingDir reports whether a directory found while looking for skills is
+// a staging folder an interrupted write left behind, which is not a skill of
+// its own. The root is never skipped. Audit does not use this, because a
+// target linked to the whole source still reads these folders, and Walk and
+// ReadDir do not apply it, because checks of downloaded content must see
+// every folder.
+func SkipStagingDir(walkRoot, path string, info os.FileInfo) bool {
+	return path != walkRoot && info.IsDir() && IsStagingName(info.Name())
+}
+
+// StagingDirs lists the staging folders interrupted writes left in the source,
+// relative to root. Nothing inside a tracked repo is listed: skillshare stages
+// nothing there. Unreadable folders are skipped.
+func StagingDirs(root string, opts Options) []string {
+	base := utils.ResolveSymlink(root)
+	var found []string
+	_ = WalkDir(root, opts, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || path == base {
+			return nil
+		}
+		if IsStagingName(d.Name()) {
+			if rel, relErr := filepath.Rel(base, path); relErr == nil {
+				found = append(found, rel)
+			}
+			return filepath.SkipDir
+		}
+		if d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if utils.IsTrackedRepoDir(d.Name()) {
+			if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
+				return filepath.SkipDir
+			}
+		}
+		return nil
+	})
+	return found
 }
 
 var errSkillFound = errors.New("skill found")

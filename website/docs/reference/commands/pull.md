@@ -39,7 +39,7 @@ flowchart TD
 
 ## Git Root Scope
 
-`pull` operates on the directory selected by the `git_root` config field (default: `skills` source). See [commit — Git Root Scope](./commit.md#git-root-scope) for the scope table. If `git_root` was changed but the git repo still lives in another scope's directory, `pull` prints a "Git root mismatch" error with the exact `git init` / `mv` commands to fix it. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
+`pull` operates on the directory selected by the `git_root` config field (default: `skills` source). See [commit — Git Root Scope](./commit.md#git-root-scope) for the scope table. If `git_root` was changed but the git repo still lives in another scope's directory, `pull` prints a "Git root mismatch" error that says how to fix it: set `git_root` back to the scope that has the repo or, where possible, start a fresh repo at the configured scope. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
 
 After pulling, `pull` syncs what the scope holds: `skills` runs `sync`, `agents` runs `sync agents`, `extras` runs `sync extras`, and `root` runs all three.
 
@@ -87,7 +87,7 @@ git stash pop
 
 If this machine has commits the remote lacks and the remote has commits this machine lacks, `pull` merges the two histories into a merge commit, then syncs. Push afterwards to share the merge.
 
-Both machines rewrite `.metadata.json` whenever they install or update a skill, so it often conflicts. `pull` resolves those conflicts on its own: each skill's entry is merged separately, and when both machines changed the same entry, the one with the later `installed_at` wins.
+Both machines rewrite `.metadata.json` whenever they install or update a skill, so it often conflicts. `pull` resolves those conflicts on its own: each skill's entry is merged separately, and when both machines changed the same entry, the one with the later `installed_at` wins. Audit findings you accepted and target choices made on either machine are kept too; when both machines changed the targets of the same skill, the remote choice wins.
 
 A conflict in any other file stops the pull, undoes the merge, and names the files:
 
@@ -107,6 +107,8 @@ git add . && git commit --no-edit
 skillshare push
 skillshare sync
 ```
+
+A merge you make by hand has to resolve `.metadata.json` too, so it is named when it conflicts. While it cannot be read, for example because conflict markers were committed, `install`, `update`, `check` and `uninstall` stop and name the file instead of replacing its records.
 
 ## First Pull with Existing Skills
 

@@ -99,6 +99,9 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	if !f.sourceExists() {
 		return nil, fmt.Errorf("extras source file does not exist: %s", f.Source)
 	}
+	if f.Mode != "copy" && HoldsSource(f.Target, f.Source) {
+		return nil, fmt.Errorf("target file %s is the same file as the source %s: %s", f.Target, f.Source, apartAdvice)
+	}
 	switch f.Mode {
 	case "import":
 		return syncExtraImport(f, dryRun)
@@ -667,6 +670,9 @@ func ExtraFileStatus(f ExtraFile) string {
 // A file skillshare never attached to is left alone. It reports whether
 // anything was changed.
 func RestoreExtraTarget(f ExtraFile) (bool, error) {
+	if HoldsSource(f.Target, f.Source) {
+		return false, nil // the source itself; there is nothing of sync's to take back
+	}
 	if f.Mode == "import" {
 		return restoreExtraImport(f)
 	}

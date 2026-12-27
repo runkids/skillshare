@@ -70,6 +70,26 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**Cause:** Target 폴더와 Source가 디스크에서 같은 폴더입니다. 보통 Source가 그 폴더를 가리키는 symlink이기 때문입니다. 항목을 교체하면 하나뿐인 파일이 삭제되므로, `sync`는 해당 Target을 변경하기 전에 멈춥니다. `--force`나 `--dry-run`을 사용해도 마찬가지입니다. symlink 모드에서는 한 폴더가 다른 폴더 안에 있을 때도 멈춥니다(`target folder X overlaps the source Y`). 이 검사는 skill, agent, extras에 적용되며 전역 모드와 프로젝트 모드 모두에서 동작합니다.
+
+**Solution:** Source에 별도의 폴더를 지정하세요. Source 링크를 실제 폴더로 바꾸고 파일을 그곳으로 옮기면 됩니다. 도구가 지금 폴더를 그대로 읽게 하려면 `skillshare target remove <name>`으로 Target을 제거하세요. extras는 `skillshare extras remove <name>`를 사용하세요.
+
+`target entry X holds the source of that skill`과 `target file X is the same file as the source Y`는 같은 문제가 skill 하나 또는 파일 하나에서 발생했음을 나타냅니다.
+
+---
+
+### `source entry X links into the target folder Y`
+
+**Cause:** symlink 모드에서 `sync`는 Target 폴더 전체를 Source를 가리키는 링크로 교체합니다. Source의 항목이 그 폴더 안의 내용을 가리키는 링크이므로, 링크가 가리키는 파일도 함께 삭제됩니다.
+
+**Solution:** Source의 링크를 링크가 가리키는 파일로 바꾸거나, 해당 Target에 `merge` 또는 `copy` 모드를 사용하세요.
+
+extension을 사용할 때 나타나는 `X is the source file itself, which the converted file would overwrite`도 해결 방법이 같습니다. 링크를 실제 파일로 바꾸세요. Target 폴더 자체가 링크라면 그 링크를 삭제하세요.
+
+---
+
 ## Target Errors
 
 ### `target add: path does not exist`
@@ -263,19 +283,18 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 
 ### `Git root mismatch`
 
-**Cause:** `config.yaml`의 `git_root`가 git repo가 없는 scope 디렉터리를 가리키는데, 다른 scope 디렉터리에는 repo가 있습니다. 이는 repository를 옮기지 않고 `git_root`를 변경할 때 발생합니다 — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "기존 히스토리를 옮긴다"는 의미가 아닙니다. [`git_root`](/docs/reference/targets/configuration#git-root)를 참고하세요.
+**Cause:** `config.yaml`의 `git_root`가 git repo가 없는 scope 디렉터리를 가리키는데, 다른 scope 디렉터리에는 repo가 있습니다. 이는 `config.yaml`에서 `git_root`를 직접 편집하거나, 기존 repo가 `root`에 있을 때의 `skills`처럼 이미 다른 repo 안에 있는 디렉터리에 대해 `skillshare init --git-root <scope>`를 실행할 때 발생합니다. 후자의 경우 이 명령은 그곳에 새 repo를 만들지 않습니다. scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "기존 히스토리를 옮긴다"는 의미가 아닙니다. [`git_root`](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
-**Solution:** 오류 메시지가 출력하는 세 가지 옵션 중 하나를 선택하세요.
+**Solution:** `git_root`를 되돌려 히스토리를 유지하거나, 새 repo를 시작하세요.
 ```bash
-# 설정된 scope에 새 repo 시작 (히스토리 없음)
-skillshare init --git-root <scope>
-
-# 히스토리를 유지하며 기존 repo 이동
-mv <old-scope>/.git <new-scope>/.git
-
-# 또는 기존 repo를 계속 사용: config.yaml에서 git_root를 되돌리기
+# 기존 repo를 히스토리와 함께 계속 사용: config.yaml에서 git_root를 되돌리기
 #   git_root: <scope-that-has-the-repo>
+
+# 또는 설정된 scope에 새 repo 시작 (히스토리 없음)
+skillshare init --git-root <scope>
 ```
+
+scope 디렉터리가 다른 repo 안에 있으면 오류에 `skillshare init` 옵션이 표시되지 않습니다. 그곳에서 새로 시작하려면 init 명령 전에 `git init "<scope-dir>"`를 실행하세요. 필요한 Git identity를 포함한 자세한 내용은 [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
 
 ### `tracked repository clone is missing`
 
@@ -305,12 +324,12 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**Cause:** `git_root: root`에서, Git이 무시하지 않는 하위 디렉터리(예: 직접 clone한 skill)가 자체 `.git`을 가지고 있습니다. Git은 이를 **빈 submodule**로 업로드해 조용히 파일을 누락시키므로, 각 중첩 repo가 비활성화될 때까지 `commit`/`push`가 중단됩니다. `--track`으로 설치한 tracked repo는 관리되는 `.gitignore` 블록에 등록되므로, 이미 커밋된 경우가 아니라면 건너뜁니다.
+**Cause:** `git_root`가 가리키는 폴더에서, Git이 무시하지 않는 하위 디렉터리(예: 직접 clone한 skill)가 자체 `.git`을 가지고 있습니다. Git은 이를 **빈 submodule**로 업로드해 조용히 파일을 누락시키므로, 각 중첩 repo가 비활성화될 때까지 `commit`/`push`가 중단됩니다. `--track`으로 설치한 tracked repo는 관리되는 `.gitignore` 블록에 등록되므로, 이미 커밋된 경우가 아니라면 건너뜁니다. `.gitmodules`에 선언된 submodule도 건너뜁니다.
 
 **Solution:**
 ```bash
 # 보고된 각 중첩 repo 비활성화 (되돌릴 수 있음 — 이름을 다시 바꾸면 재활성화됨)
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 또는 웹 UI의 Git Sync 페이지에서 원클릭으로 비활성화하세요. skillshare는 또한 머신별 경로를 담고 있는 `config.yaml`을 root-scope repo에서 자동으로 제외합니다.
 
@@ -459,20 +478,25 @@ Git for Windows에는 Git LFS가 포함되어 있습니다.
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...` (tracked 저장소)
+### `your commits conflict with upstream in ...` (tracked 저장소)
 
-**Cause:** tracked 저장소에 remote와 충돌하는 로컬 커밋이 있습니다. `update`는 갈라진 히스토리를 병합하지만, 충돌하는 파일이 있으면 중단되고 병합이 되돌려집니다.
+**Cause:** tracked 저장소에 직접 만든 커밋이 있고, upstream이 같은 줄을 변경했습니다. `update`는 아무것도 변경하지 않고 오류로 종료합니다. `--force`는 커밋을 유지하므로 같은 충돌에서 멈춥니다.
 
-**Solution:**
+**Solution:** 메시지에 나온 폴더에서 git으로 병합하세요:
 ```bash
-# 강제 업데이트 (로컬을 remote로 대체)
-skillshare update --force
-
-# 또는 수동으로 해결
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 충돌한 파일을 수정한 뒤
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...` (tracked 저장소)
+
+**Cause:** Upstream이 히스토리를 다시 썼고, 이전 버전과 새 버전이 충돌합니다. 저장소에 직접 만든 커밋은 없습니다. 병합은 되돌려졌습니다.
+
+**Solution:** 저장소를 새 upstream 버전으로 옮기세요. 커밋하지 않은 변경 사항도 버려지며, 감사에서 발견된 문제가 있어도 설치됩니다:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>` (tracked 저장소)
@@ -585,6 +609,25 @@ symlink 대신 실제 디렉터리가 작성됩니다. Trade-off: Source skill�
 Antigravity에서: **Settings → Customizations → Skill Custom Paths → "+ Add"**로 이동한 뒤, skillshare Source의 **절대** 경로(예: `/Users/you/.config/skillshare/skills`)를 입력하세요. `~` 축약형은 확장되지 않으므로 전체 경로가 필요합니다.
 
 어느 방법을 쓰든, skill을 다시 불러오려면 Antigravity를 재시작하세요.
+
+### Sync 후 Forge의 설정, provider, skill이 사라짐 {#forge-lost-settings}
+
+**Cause:** 이전 버전의 skillshare가 `~/forge`를 만들었습니다. Forge는 `~/forge`가 있으면 `~/.forge` 대신 그 폴더를 사용합니다. 삭제된 것은 없으며, 파일은 `~/.forge`에 그대로 있습니다.
+
+skillshare가 `~/forge`를 만든 경우에만 해당합니다. Forge에서 원래부터 `~/forge`를 사용해 왔다면 그대로 두세요. 나중에 `forge config migrate`로 `~/.forge`로 옮겼다면 다음 sync 전에 2~4단계를 진행하세요. 그러지 않으면 그 sync 때 `~/forge`가 다시 만들어질 수 있습니다.
+
+**Solution:**
+
+1. `~/forge`의 이름을 바꾸세요. Forge가 더 최근의 대화나 로그인 정보를 저장했을 수 있으므로 삭제하지 마세요.
+2. `~/.config/skillshare/config.yaml`에서 forgecode의 skills 경로를 `~/forge/skills`에서 `~/.forge/skills`로 바꾸세요. 홈 디렉터리의 전체 경로로 적혀 있을 수도 있습니다. 바꾸지 않으면 다음 sync 때 `~/forge`가 다시 만들어집니다.
+3. Forge와 `AGENTS.md`를 공유한다면 `extras`에 있는 해당 `path`도 `~/forge`에서 `~/.forge`로 바꾸세요.
+4. 다시 sync하세요.
+
+```bash
+skillshare sync -g
+```
+
+`extras`의 경로를 바꿨다면 `skillshare sync extras -g`도 실행하세요.
 
 ### `skill name 'X' is defined in multiple places`
 
@@ -704,9 +747,30 @@ skillshare install <repo> --kind agent --all --force
 1. 해당 머신에 Codex app 또는 Codex CLI를 설치하세요.
 2. Codex가 다른 곳에 있다면 Skillshare를 시작하는 환경(예: 예약 작업)에서 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)를 그 경로로 설정하세요. 이 설정은 해당 머신에만 남으므로 다른 OS와 공유하는 config에는 영향을 주지 않습니다.
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**Cause:** Skillshare는 Agent CLI 호출이 3분을 넘으면 중단합니다. Codex라면 플러그인 카탈로그 다운로드가 원인일 수 있습니다. 캐시가 3시간보다 오래되면 `codex plugin list`가 카탈로그 전체를 다시 다운로드하며, 중간에 멈춘 다운로드는 아무것도 저장하지 않습니다.
+
+플러그인 추가, sync, check, update, 제거는 이 카탈로그를 읽지 않습니다. 단, 대상 플러그인 중에 Codex 자체의 `openai-curated-remote` marketplace에서 온 것이 있거나 Codex가 marketplace를 하나씩 나열하지 못하는 경우는 예외입니다. `plugin list`, `plugin inspect`, 플러그인 TUI의 목록과 가져오기 화면, dashboard의 Plugins 페이지는 Skillshare 밖에서 설치된 항목도 표시하므로 계속 카탈로그를 읽습니다.
+
+**Solutions:**
+
+1. Codex라면 터미널에서 `codex plugin list --json`을 실행하고 끝날 때까지 기다리세요. 터미널에서는 시간 제한이 없습니다. Codex 계정이라면 카탈로그 캐시가 계정마다 따로 있으므로 먼저 `CODEX_HOME`을 해당 폴더로 설정하세요. 그런 다음 3시간 안에 다시 시도하세요. 터미널에 `codex` 명령이 없으면 Codex 데스크톱 앱에 포함된 CLI를 전체 경로로 실행하세요. 위치는 [Skillshare가 검색하는 위치](/docs/reference/appendix/environment-variables#skillshare_codex_cli)에 있습니다.
+2. 다른 Agent라면 터미널에서 해당 CLI를 실행해 무엇을 기다리는지 확인하세요.
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 이 머신에는 로컬 가져오기 기록이 있지만 원래 marketplace가 등록되어 있지 않습니다. Skillshare는 작업을 건너뜁니다. 기록만으로는 검토된 재설치 소스가 되지 않습니다. 네이티브 클라이언트에서 marketplace를 복원하고 플러그인을 설치하거나 업데이트하세요. 다시 연결해야 하면 선언된 패키지 이름으로 로컬 ID를 가져옵니다. 또는 해당 Agent 연결을 제거하고 소스에서 다시 추가하세요. 다른 머신에 로컬 기록이 없으면 가져오기가 필요하다고 표시하고 sync가 건너뜁니다. 그 머신에서 네이티브로 설치한 뒤 선언된 패키지 이름으로 로컬 ID를 가져오세요. Claude 또는 Codex plugin은 대신 [네이티브 ID를 공유](/docs/reference/commands/plugin#native-ids)하면 sync가 각 머신에 설치합니다.
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**Cause:** 명령에 그 옵션이나 인수가 없습니다. 0.38.9 이전에는 일부 명령이 이를 무시하고 그대로 실행했으므로, 전에 동작하던 스크립트가 여기서 멈출 수 있습니다. 예를 들어 `skillshare sync --dryrun`은 실제로 sync했고, `skillshare sync claude`는 모든 target을 sync했습니다.
+
+**Solution:** 제거하거나 올바르게 고치세요. 사용할 수 있는 옵션은 명령에 `--help`를 붙여 확인할 수 있습니다.
 
 ---
 

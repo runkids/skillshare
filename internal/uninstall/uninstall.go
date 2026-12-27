@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	gosync "sync"
 
@@ -17,6 +18,7 @@ import (
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/trash"
+	"skillshare/internal/utils"
 )
 
 // Item is one resolved skill, group directory or tracked repo.
@@ -24,7 +26,7 @@ type Item struct {
 	Name         string // source-relative slash path; its metadata key
 	Path         string // logical path below the source
 	TrashName    string // name of the trash entry, which decides where restore puts it
-	Repo         bool   // tracked repo: refused while dirty unless forced
+	Repo         bool   // tracked repo; like one inside a folder, refused while dirty unless forced
 	MetadataOnly bool   // remove only the declaration; Path and Gitignore are ignored
 	Gitignore    string // .gitignore entry to drop once removed; "" for none
 }
@@ -36,7 +38,7 @@ type Options struct {
 	TrashDir     string
 	Store        *install.MetadataStore // pruned and saved to SourceDir
 	GitignoreDir string                 // "" skips .gitignore cleanup
-	Force        bool                   // skip the dirty check of tracked repos
+	Force        bool                   // skip the dirty check of tracked repos, nested ones too
 	// BundleDeclared reports whether bundles: still declares the named unpacked
 	// plugin bundle. It is called only for a skill that records an owner. Nil
 	// skips the ownership check, which the bundle service itself relies on to
@@ -74,6 +76,16 @@ type StatusError struct{ Err error }
 func (e *StatusError) Error() string { return fmt.Sprintf("failed to check git status: %v", e.Err) }
 func (e *StatusError) Unwrap() error { return e.Err }
 
+// NestedRepoError is the ErrDirty or *StatusError of a tracked repo inside the
+// selected folder, which would go to the trash with it.
+type NestedRepoError struct {
+	Repo string // source-relative slash path
+	Err  error
+}
+
+func (e *NestedRepoError) Error() string { return fmt.Sprintf("tracked repo %s: %v", e.Repo, e.Err) }
+func (e *NestedRepoError) Unwrap() error { return e.Err }
+
 // TrashError reports an item that passed its checks but could not be moved.
 type TrashError struct{ Err error }
 
@@ -97,7 +109,8 @@ type Outcome struct {
 // Preflight reports why each item cannot be uninstalled, without changing
 // anything and regardless of Force, so a caller can warn or confirm first.
 // The error is a move-out refusal (including ErrInsideRepo), ErrDirty or a
-// *StatusError. Move-out comes first: a linked folder is never told to retry
+// *StatusError, the last two in a *NestedRepoError when they concern a repo
+// inside the item. Move-out comes first: a linked folder is never told to retry
 // with force.
 func Preflight(items []Item, o Options) []error {
 	errs := make([]error, len(items))
@@ -108,7 +121,7 @@ func Preflight(items []Item, o Options) []error {
 		if item.MetadataOnly {
 			continue
 		}
-		if errs[i] = checkMoveOut(item, o); errs[i] != nil || !item.Repo {
+		if errs[i] = checkMoveOut(item, o); errs[i] != nil {
 			continue
 		}
 		wg.Add(1)
@@ -116,11 +129,33 @@ func Preflight(items []Item, o Options) []error {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			errs[i] = checkDirty(item.Path)
+			errs[i] = checkRepos(item)
 		}()
 	}
 	wg.Wait()
 	return errs
+}
+
+// checkRepos checks the item, or the tracked repos inside it when it is a
+// plain folder or skill.
+func checkRepos(item Item) error {
+	if item.Repo {
+		return checkDirty(item.Path)
+	}
+	// Only the link itself moves, not the checkouts behind it.
+	if utils.IsSymlinkOrJunction(item.Path) {
+		return nil
+	}
+	repos, err := install.AllTrackedRepos(item.Path)
+	if err != nil {
+		return &StatusError{Err: err}
+	}
+	for _, rel := range repos {
+		if err := checkDirty(filepath.Join(item.Path, filepath.FromSlash(rel))); err != nil {
+			return &NestedRepoError{Repo: path.Join(item.Name, rel), Err: err}
+		}
+	}
+	return nil
 }
 
 func checkDirty(repoPath string) error {
@@ -236,8 +271,8 @@ func moveOut(item Item, o Options) error {
 	if err := checkMoveOut(item, o); err != nil {
 		return err
 	}
-	if item.Repo && !o.Force {
-		if err := checkDirty(item.Path); err != nil {
+	if !o.Force {
+		if err := checkRepos(item); err != nil {
 			return err
 		}
 	}
@@ -315,6 +350,36 @@ func Restore(entry *trash.TrashEntry, destDir string, follow *sourcewalk.Follow,
 		return err
 	}
 	return restoreMetadata(entry.Path, destDir, store)
+}
+
+// IgnoreRestoredRepos adds the .gitignore lines of the tracked repos restored
+// at name back to the global source, where uninstall removed them. Without
+// them the next push commits each repo as an empty submodule. A project's lines
+// come back when its config is reconciled.
+func IgnoreRestoredRepos(sourceDir, name string) error {
+	dest := filepath.Join(sourceDir, filepath.FromSlash(name))
+	if utils.IsSymlinkOrJunction(dest) {
+		return nil
+	}
+	var repos []string
+	if utils.IsTrackedRepoDir(path.Base(name)) && install.IsGitRepo(dest) {
+		repos = []string{name}
+	} else {
+		inside, err := install.AllTrackedRepos(dest)
+		if err != nil {
+			return fmt.Errorf("restored but failed to look for tracked repos: %w", err)
+		}
+		for _, rel := range inside {
+			repos = append(repos, path.Join(name, filepath.ToSlash(rel)))
+		}
+	}
+	if len(repos) == 0 {
+		return nil
+	}
+	if err := install.UpdateGitIgnoreBatch(sourceDir, repos); err != nil {
+		return fmt.Errorf("restored but failed to update .gitignore: %w", err)
+	}
+	return nil
 }
 
 // RestoreAgent is Restore for a trashed agent.

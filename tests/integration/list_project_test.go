@@ -30,12 +30,17 @@ func TestListProject_ShowsLocalAndRemote(t *testing.T) {
 	metaStore := `{"version":1,"entries":{"remote-skill":{"source":"someone/skills/remote-skill","type":"github"}}}`
 	os.WriteFile(filepath.Join(skillsDir, install.MetadataFileName), []byte(metaStore), 0644)
 
+	sb.CreateProjectSkill(projectRoot, "notes", map[string]string{"SKILL.md": "# Notes"})
+	writeListMeta(t, skillsDir, "notes", &install.MetadataEntry{Source: "./notes", Type: "local"})
+
 	result := sb.RunCLIInDir(projectRoot, "list", "-p")
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "local-skill")
 	result.AssertOutputContains(t, "local")
 	result.AssertOutputContains(t, "remote-skill")
 	result.AssertOutputContains(t, "remote")
+	result.AssertOutputContains(t, "./notes")
+	result.AssertOutputContains(t, "1 remote, 2 local")
 }
 
 func TestListProject_Empty(t *testing.T) {
