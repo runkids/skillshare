@@ -45,6 +45,7 @@ func TestProjectLock_RequestsThatChangeRecords(t *testing.T) {
 	const code = `"error_code":"project_busy"`
 
 	for _, tc := range []struct{ method, path, body string }{
+		{"PUT", "/api/config", `{"raw":"targets: []"}`},
 		{"PATCH", "/api/resources/alpha/source", `{"source":"acme/repo"}`},
 		{"PATCH", "/api/resources/alpha/targets", `{}`},
 		{"DELETE", "/api/resources/alpha", ""},
@@ -58,6 +59,7 @@ func TestProjectLock_RequestsThatChangeRecords(t *testing.T) {
 		{"POST", "/api/update", `{"all":true}`},
 		{"DELETE", "/api/repos/_team", ""},
 		{"POST", "/api/trash/alpha/restore", ""},
+		{"POST", "/api/audit/accept", `{}`},
 		{"POST", "/api/bundles/apply", `{}`},
 		{"POST", "/api/bundles/kit/update", `{}`},
 		{"POST", "/api/bundles/kit/remove", `{}`},

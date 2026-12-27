@@ -373,6 +373,34 @@ func TestRestore_PutsBackWhatUninstallRemoved(t *testing.T) {
 	}
 }
 
+// A skill written by hand has no entry, so its accepted findings are all there
+// is to remove; otherwise they would apply to the next skill of that name.
+func TestRun_AcceptedFindingsLeaveWithASkillWithoutEntry(t *testing.T) {
+	f := newFixture(t)
+	mine := f.skill(t, "group/mine")
+	f.skill(t, "group/mine2")
+	f.opts.Store.AcceptFindings("group/mine", []string{"k"})
+	f.opts.Store.AcceptFindings("group/mine/nested", []string{"n"})
+	f.opts.Store.AcceptFindings("group/mine2", []string{"keep"})
+	if out := Run([]Item{mine}, f.opts); out.Results[0].Err != nil || out.SaveErr != nil {
+		t.Fatalf("unexpected outcome: %+v", out)
+	}
+	saved, err := install.LoadMetadata(f.source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.AuditAccepted) != 1 || len(saved.AuditAccepted["group/mine2"]) != 1 {
+		t.Errorf("accepted after uninstall: %v, want only group/mine2", saved.AuditAccepted)
+	}
+
+	if err := Restore(trash.FindByName(f.opts.TrashDir, "group/mine"), f.source, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if saved, _ = install.LoadMetadata(f.source); len(saved.AuditAccepted) != 3 {
+		t.Errorf("accepted after restore: %v, want all three", saved.AuditAccepted)
+	}
+}
+
 func TestRestore_RekeysToTheTrashName(t *testing.T) {
 	f := newFixture(t)
 	item := f.skill(t, "frontend/foo")
@@ -403,8 +431,12 @@ func TestRestoreAgent_PutsBackItsMetadata(t *testing.T) {
 	}
 	store := install.NewMetadataStore()
 	store.Set("team/reviewer", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "github.com/acme/agents"})
+	store.AcceptFindings("team/reviewer.md", []string{"k"})
 	if errs, _ := Agents([]Agent{{Name: "team/reviewer", File: file}}, source, trashDir, store); errs[0] != nil {
 		t.Fatal(errs[0])
+	}
+	if len(store.AuditAccepted) != 0 {
+		t.Errorf("accepted findings left behind: %v", store.AuditAccepted)
 	}
 
 	if err := RestoreAgent(trash.FindByName(trashDir, "team/reviewer"), source, nil); err != nil {
@@ -417,6 +449,9 @@ func TestRestoreAgent_PutsBackItsMetadata(t *testing.T) {
 	}
 	if e := saved.Get("team/reviewer"); e == nil || e.Source != "github.com/acme/agents" {
 		t.Errorf("restored agent should keep its source, got %+v", e)
+	}
+	if len(saved.AuditAccepted["team/reviewer.md"]) != 1 {
+		t.Errorf("restored agent should keep its accepted findings, got %v", saved.AuditAccepted)
 	}
 }
 

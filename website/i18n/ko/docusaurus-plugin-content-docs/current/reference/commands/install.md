@@ -208,7 +208,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-로컬 경로는 source 디렉터리로 복사됩니다. Global mode에서는 `./my-skill` 같은 상대 경로가 절대 경로로 기록되므로 `update`와 [`check`](./check.md#local-path-installs)가 어느 디렉터리에서든 해당 경로를 찾을 수 있습니다. Project mode에서는 `.skillshare/config.yaml`을 여러 머신에서 공유하므로 입력한 그대로 기록됩니다.
+로컬 경로는 source 디렉터리로 복사됩니다. Global mode에서는 `./my-skill` 같은 상대 경로가 절대 경로로 기록되므로 `update`와 [`check`](./check.md#local-path-installs)가 어느 디렉터리에서든 해당 경로를 찾을 수 있습니다. Project mode에서는 `.skillshare/config.yaml`을 여러 머신에서 공유하므로 입력한 그대로 기록됩니다. skill이 없는 폴더(예: 잘못 입력한 경로)는 거부되며 아무것도 복사되지 않습니다. `.claude` 같은 도구 폴더 안의 skill은 세지 않습니다.
 
 :::tip Fuzzy 하위 디렉터리 해석
 `owner/repo/skill-name`과 같은 하위 디렉터리 경로를 지정할 때, repo에 정확한 경로가 없으면 skillshare는 모든 `SKILL.md` 파일을 스캔하여 디렉터리 basename으로 매칭합니다. 같은 이름을 가진 skill이 여러 개면, 전체 경로와 함께 모호성 오류가 표시되어 정확한 것을 지정할 수 있습니다.
@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 새로고침하려면 `--update`를, 덮어쓰려면 `--force`를 사용하세요.
 
-skill의 경우 `--update`는 해당 source에서 설치한 항목만 새로고침합니다. `--name` 등으로 지정한 폴더에 직접 만든 skill이나 다른 source의 skill이 있으면 설치가 실패합니다. 덮어쓰려면 `--force`를 추가하세요.
+skill의 경우 `--update`는 해당 source에서 설치한 항목만 새로고침합니다. `--name` 등으로 지정한 폴더에 직접 만든 skill이나 다른 source의 skill이 있으면 설치가 실패합니다. 덮어쓰려면 `--force`를 추가하세요. 여러 skill이 든 폴더에 무언가를 추가했다면 `--update` 없이 `--force`를 사용해야만 폴더를 교체합니다.
 
 건너뛰는 것은 같은 repo의 같은 skill뿐입니다. `--name` 등으로 같은 repo의 다른 skill이 같은 폴더를 쓰게 되면, [아래](#conflict-with-different-repo)와 같이 충돌로 실패합니다.
 

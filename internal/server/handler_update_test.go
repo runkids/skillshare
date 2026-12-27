@@ -669,3 +669,42 @@ func TestUpdateAgent_LocalFolder(t *testing.T) {
 		t.Errorf("edited agent: %+v", got)
 	}
 }
+
+func TestUpdateAgent_MissingLocalNamesake(t *testing.T) {
+	s, _ := newTestServer(t)
+	pack := t.TempDir()
+	for _, n := range []string{"a", "b"} {
+		dir := filepath.Join(pack, "agents", n)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "helper.md"), []byte("# "+n), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := install.ParseSource(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverLocal(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range discovery.Agents {
+		if _, err := install.InstallAgentFromDiscovery(discovery, a, s.agentsSource(), install.InstallOptions{SourceDir: s.agentsSource()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.agentsStore = install.LoadMetadataOrNew(s.agentsSource())
+	if err := os.Remove(filepath.Join(pack, "agents", "b", "helper.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, force := range []bool{false, true} {
+		if got := s.updateAgent("b/helper", force, false, false); got.Action != "error" {
+			t.Errorf("force=%v: %+v", force, got)
+		}
+		if after, e := os.ReadFile(filepath.Join(s.agentsSource(), "b", "helper.md")); e != nil || string(after) != "# b" {
+			t.Errorf("agent=%q err=%v", after, e)
+		}
+	}
+}

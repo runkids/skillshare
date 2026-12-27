@@ -49,7 +49,22 @@ func (h *projectHold) drop() {
 // take, then reloads what another process saved while this one waited. Global
 // mode has no such lock. Call it before s.mu, so waiting does not block the
 // rest of the dashboard.
-func (s *Server) lockProject(ctx context.Context) (release func(), err error) {
+func (s *Server) lockProject(ctx context.Context) (func(), error) {
+	release, err := s.takeProjectLock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.IsProjectMode() {
+		if err := s.refreshConfig(); err != nil {
+			release()
+			return nil, err
+		}
+	}
+	return release, nil
+}
+
+// Config edits must also work when the current YAML needs repair.
+func (s *Server) takeProjectLock(ctx context.Context) (func(), error) {
 	if !s.IsProjectMode() {
 		return func() {}, nil
 	}
@@ -61,10 +76,6 @@ func (s *Server) lockProject(ctx context.Context) (release func(), err error) {
 	}
 	if warning != "" {
 		log.Printf("warning: %s", warning)
-	}
-	if err := s.refreshConfig(); err != nil {
-		release()
-		return nil, err
 	}
 	return release, nil
 }

@@ -208,7 +208,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-ローカルパスはソースディレクトリにコピーされます。Global mode では `./my-skill` のような相対パスは絶対パスとして記録されるため、`update` と [`check`](./check.md#local-path-installs) はどのディレクトリからでもそのパスを見つけられます。Project mode では `.skillshare/config.yaml` が複数のマシンで共有されるため、入力どおりに記録されます。
+ローカルパスはソースディレクトリにコピーされます。Global mode では `./my-skill` のような相対パスは絶対パスとして記録されるため、`update` と [`check`](./check.md#local-path-installs) はどのディレクトリからでもそのパスを見つけられます。Project mode では `.skillshare/config.yaml` が複数のマシンで共有されるため、入力どおりに記録されます。Skill のないフォルダ（パスの入力ミスなど）は拒否され、何もコピーされません。`.claude` などのツール用フォルダ内の Skill は数えません。
 
 :::tip ファジーなサブディレクトリ解決
 `owner/repo/skill-name` のようなサブディレクトリパスを指定した際、そのパスがリポジトリ内に完全一致で存在しない場合、skillshare はすべての `SKILL.md` ファイルをスキャンし、ディレクトリのベース名でマッチさせます。同名の Skill が複数存在する場合は、フルパス付きの曖昧性エラーが表示されるので、正確なパスを指定できます。
@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 更新するには `--update`、上書きするには `--force` を使用します。
 
-skill の場合、`--update` が更新するのは、その source からインストールしたものだけです。`--name` などで指定した書き込み先に、自分で作成した skill や別の source の skill がある場合、インストールは失敗します。上書きするには `--force` を付けてください。
+skill の場合、`--update` が更新するのは、その source からインストールしたものだけです。`--name` などで指定した書き込み先に、自分で作成した skill や別の source の skill がある場合、インストールは失敗します。上書きするには `--force` を付けてください。複数の skill を含むフォルダに何かを追加した場合、フォルダを置き換えられるのは `--update` なしの `--force` だけです。
 
 スキップされるのは、同じリポジトリの同じ Skill だけです。`--name` などで同じリポジトリの別の Skill が同じフォルダを使う場合は、[下記](#conflict-with-different-repo)と同様に競合として失敗します。
 

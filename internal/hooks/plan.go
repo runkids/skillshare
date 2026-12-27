@@ -627,7 +627,8 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		Replace      []string
 		Adopt        []string
 		AdoptSources map[string]string
-	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources})
+		NativeImport bool
+	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, source.nativeImport})
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	owned, _ := json.Marshal(state)
 	fingerprint := digest(proposal) + digest(owned)
@@ -940,6 +941,39 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			pl.note(target, path, w.root, w.entry, "conflict", "still managed by parked target "+state.Records[key].Target+"; explicitly replace its owning entry to stop managing it")
 			continue
 		}
+		// An import uses the native order, so an insertion or removal can
+		// change every ordinal. Match by content before applying the old key.
+		_, stillLocated := located[key]
+		if pl.adopts(w.root, w.entry) && (pl.source.nativeImport || !stillLocated) {
+			for i, item := range items {
+				if elementHash(item) != wantHash {
+					continue
+				}
+				if holder, held := taken[w.event][i]; held {
+					r := all[holder]
+					if !pl.source.nativeImport || pl.parked[holder] || track[w.event][i] != "" {
+						continue
+					}
+					if r.Owner != owner || r.Root != w.root || r.Entry != w.entry || r.Target != target {
+						continue
+					}
+					delete(located, holder)
+				}
+				recordAdopt(key, next, i)
+				if taken[w.event] == nil {
+					taken[w.event] = map[int]string{}
+				}
+				taken[w.event][i] = key
+				next.Index = i
+				p.state.Records[key] = next
+				keep(w.event, i, key)
+				pl.note(target, path, w.root, w.entry, "adopt", "")
+				break
+			}
+			if _, adopted := p.adopted[key]; adopted {
+				continue
+			}
+		}
 		if r, has := state.Records[key]; has {
 			if i, ok := located[key]; ok {
 				if r.Hash == wantHash {
@@ -958,31 +992,6 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 					pl.note(target, path, w.root, w.entry, "update", "")
 				}
 				continue
-			}
-			if pl.adopts(w.root, w.entry) {
-				matched := -1
-				for idx, item := range items {
-					if elementHash(item) != wantHash {
-						continue
-					}
-					if _, held := taken[w.event][idx]; held {
-						continue
-					}
-					matched = idx
-					break
-				}
-				if matched >= 0 {
-					recordAdopt(key, next, matched)
-					if taken[w.event] == nil {
-						taken[w.event] = map[int]string{}
-					}
-					taken[w.event][matched] = key
-					next.Index = matched
-					p.state.Records[key] = next
-					keep(w.event, matched, key)
-					pl.note(target, path, w.root, w.entry, "adopt", "")
-					continue
-				}
 			}
 			i, foreign := r.Index, []string(nil)
 			if agent != "antigravity" {

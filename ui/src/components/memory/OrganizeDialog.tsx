@@ -7,14 +7,12 @@ import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import OptionList from '../OptionList';
-import { useReturnFocus } from './useReturnFocus';
 
 const MODES = ['dream', 'organize'] as const;
 
 /** Hands an agent the text that makes it tidy the notes. Nothing is changed from here. */
 export default function OrganizeDialog({ root, onClose }: { root: string; onClose: () => void }) {
   const t = useT();
-  useReturnFocus(true);
   const promptId = useId();
   const { data: overview } = useOverviewQuery();
   // The text names the scope, so it is not offered before the scope is known.

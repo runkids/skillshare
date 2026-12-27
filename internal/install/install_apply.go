@@ -587,17 +587,27 @@ func installBySourceType(source *Source, destPath string, result *InstallResult,
 	}
 }
 
-func installFromLocal(source *Source, destPath string, result *InstallResult, opts InstallOptions) (*InstallResult, error) {
-	// Verify source exists
-	srcInfo, err := os.Stat(source.Path)
+// checkLocalSource reports why nothing can be installed from the local path.
+func checkLocalSource(path string) error {
+	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("source path does not exist: %s", source.Path)
+			return fmt.Errorf("source path does not exist: %s", path)
 		}
-		return nil, fmt.Errorf("cannot access source path: %w", err)
+		return fmt.Errorf("cannot access source path: %w", err)
 	}
-	if !srcInfo.IsDir() {
-		return nil, fmt.Errorf("source path is not a directory: %s", source.Path)
+	if !info.IsDir() {
+		return fmt.Errorf("source path is not a directory: %s", path)
+	}
+	if !installsSkill(path) {
+		return fmt.Errorf("no skill found in %s, so nothing was installed: a skill is a folder with a SKILL.md file; check the path, or name what to take from the folder with -s or -a", path)
+	}
+	return nil
+}
+
+func installFromLocal(source *Source, destPath string, result *InstallResult, opts InstallOptions) (*InstallResult, error) {
+	if err := checkLocalSource(source.Path); err != nil {
+		return nil, err
 	}
 
 	if opts.DryRun {
@@ -1137,6 +1147,10 @@ func (d *DiscoveryResult) InstalledAgent(store *MetadataStore, key string, opts 
 		files[discoveredAgentFile(d, d.Agents[i])] = true
 	}
 
+	// A local install names a specific file. A namesake is not evidence of a move.
+	if entry.IsLocalSource() {
+		return nil
+	}
 	name := path.Base(key)
 	taken := map[string]bool{}
 	for otherKey, file := range d.otherInstalledFiles(store, entry, opts) {

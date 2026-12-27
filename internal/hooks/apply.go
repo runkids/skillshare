@@ -254,6 +254,7 @@ func (s *Service) draftSource(m Mutation) (*Source, map[string]bool, map[string]
 		replace[root+"\x00"+m.Name] = true
 	}
 	if m.Adopt {
+		source.nativeImport = m.NativeImport
 		adopt[root+"\x00"+m.Name] = true
 		if m.AdoptSource != "" {
 			source.adoptSources[root+"\x00"+m.Name] = m.AdoptSource

@@ -9,7 +9,6 @@ import { useToast } from '../Toast';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { findingText } from './findingText';
 import { useNoteFix } from './useNoteFix';
-import { useReturnFocus } from './useReturnFocus';
 
 /** Says what is wrong with a note and why it matters, and fixes it only after a yes. */
 export default function NoteFixDialog({
@@ -25,7 +24,6 @@ export default function NoteFixDialog({
 }) {
   const t = useT();
   const { toast } = useToast();
-  useReturnFocus(true);
   const { fixes, fix, pick, loading, ready, error, busy, apply } = useNoteFix(finding, notes);
   const text = findingText(finding, notes, t);
   const changes = fix?.changes ?? [];

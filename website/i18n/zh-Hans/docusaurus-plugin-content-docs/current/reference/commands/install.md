@@ -208,7 +208,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-本地路径会复制到 source 目录。在 global mode 中，`./my-skill` 这类相对路径会记录为绝对路径，因此 `update` 和 [`check`](./check.md#local-path-installs) 在任何目录下都能找到它。在 project mode 中，由于 `.skillshare/config.yaml` 会在多台机器之间共享，路径会按输入原样记录。
+本地路径会复制到 source 目录。在 global mode 中，`./my-skill` 这类相对路径会记录为绝对路径，因此 `update` 和 [`check`](./check.md#local-path-installs) 在任何目录下都能找到它。在 project mode 中，由于 `.skillshare/config.yaml` 会在多台机器之间共享，路径会按输入原样记录。没有 Skill 的文件夹（例如路径输错时）会被拒绝，不会复制任何内容。`.claude` 等工具文件夹中的 Skill 不算在内。
 
 :::tip 模糊子目录解析
 当指定像 `owner/repo/skill-name` 这样的子目录路径时，如果该精确路径在仓库中不存在，skillshare 会扫描所有 `SKILL.md` 文件并按目录 basename 进行匹配。如果多个 Skill 共享同一个名称，会显示带完整路径的歧义错误，方便你指定具体的那一个。
@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 使用 `--update` 刷新，或使用 `--force` 覆盖。
 
-对于 skill，`--update` 只会刷新从该 source 安装的内容。如果要写入的文件夹（例如通过 `--name` 指定）里是你自己编写的 skill，或来自其他 source 的 skill，安装会失败；加上 `--force` 才会覆盖。
+对于 skill，`--update` 只会刷新从该 source 安装的内容。如果要写入的文件夹（例如通过 `--name` 指定）里是你自己编写的 skill，或来自其他 source 的 skill，安装会失败；加上 `--force` 才会覆盖。如果含有多个 skill 的文件夹里添加过其他内容，只有不带 `--update` 的 `--force` 才会替换整个文件夹。
 
 只有同一个仓库中的同一个 Skill 会被跳过。如果同一个仓库的另一个 Skill（例如通过 `--name`）要使用同一个文件夹，安装会像[下文](#conflict-with-different-repo)所述那样以冲突失败。
 

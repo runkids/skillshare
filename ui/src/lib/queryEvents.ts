@@ -128,6 +128,8 @@ const events = {
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
   auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
+  // Not the full scan: the Audit page runs that again itself and shows the old one meanwhile.
+  auditFindingAccepted: () => keys(k.audit.skills, k.logAll),
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),
@@ -200,6 +202,7 @@ const events = {
   sourceDiscarded: (): InvalidateQueryFilters[] => [{}],
   appUpgraded: () => keys(k.versionCheck),
 
+  hubAdded: () => keys(k.hubConfig),
   // Hub drafts: the list only, since each draft's query sits under it and is written directly.
   hubDraftsChanged: (): InvalidateQueryFilters[] => [{ queryKey: k.hub.drafts, exact: true }],
   hubDraftReverted: (id: string) => keys(k.hub.draft(id)),

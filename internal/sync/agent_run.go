@@ -110,7 +110,7 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 			res.Warnings = append(res.Warnings, t.Name+": agents "+w)
 		}
 	}
-	filtered = FilterAgentsByTarget(filtered, t.Name)
+	filtered = FilterAgentsForScope(filtered, t.Name, t.Config.ProjectScope)
 
 	spec, err := opts.ResolveExtension(t.Config.Extension)
 	if err != nil {

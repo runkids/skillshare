@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/hooks"
@@ -62,6 +63,22 @@ func TestHooksImportFilePreservesAdoptWithoutAdoptSource(t *testing.T) {
 }
 
 func TestHooksImportReplaceUnblocksSubsequentSync(t *testing.T) {
+	t.Run("replace from file", func(t *testing.T) {
+		testHooksImportReplace(t, "", false)
+	})
+	for name, edited := range map[string]string{
+		"edit second":  `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo A"}]},{"hooks":[{"type":"command","command":"echo v2"}]}]}}`,
+		"remove first": `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}`,
+		"insert first": `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo new"}]},{"hooks":[{"type":"command","command":"echo A"}]},{"hooks":[{"type":"command","command":"echo v1"}]}]}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			testHooksImportReplace(t, edited, name != "insert first")
+		})
+	}
+}
+
+func testHooksImportReplace(t *testing.T, edited string, wantConflict bool) {
+	t.Helper()
 	dir := t.TempDir()
 	home := filepath.Join(dir, "home")
 	configPath := filepath.Join(dir, "config.yaml")
@@ -72,7 +89,7 @@ func TestHooksImportReplaceUnblocksSubsequentSync(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(settingsPath, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}`), 0644); err != nil {
+	if err := os.WriteFile(settingsPath, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo A"}]},{"hooks":[{"type":"command","command":"echo v1"}]}]}}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,13 +108,27 @@ func TestHooksImportReplaceUnblocksSubsequentSync(t *testing.T) {
 		t.Fatalf("initial runHooksImport: %v", err)
 	}
 
+	if edited == "" {
+		file := filepath.Join(dir, "only-second.json")
+		if err := os.WriteFile(file, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}`), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := runHooksImport(service, hooksOptions{from: "claude", name: "fmt", file: file, replace: true, sync: true, json: true}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(settingsPath)
+		if err != nil || strings.Contains(string(got), "echo A") || strings.Count(string(got), "echo v1") != 1 {
+			t.Fatalf("file replacement left unexpected hooks: %s, err=%v", got, err)
+		}
+		return
+	}
+
 	// Edit ~/.claude/settings.json outside Skillshare.
-	edited := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v2"}]}]}}`
 	if err := os.WriteFile(settingsPath, []byte(edited), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if p, err := service.Preview(); err != nil || !p.Blocked {
-		t.Fatalf("expected conflict after external edit, got blocked=%v err=%v", p != nil && p.Blocked, err)
+	if p, err := service.Preview(); err != nil || p.Blocked != wantConflict {
+		t.Fatalf("after external edit, want blocked=%v, got blocked=%v err=%v", wantConflict, p != nil && p.Blocked, err)
 	}
 
 	// Run `hooks import fmt --from claude --replace` (without --sync).

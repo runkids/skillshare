@@ -56,6 +56,8 @@ type Mutation struct {
 	// imported file-based hook adopts; sync writes Skillshare's file and deletes the
 	// original after taking a backup.
 	AdoptSource string `json:"adoptSource,omitempty"`
+	// NativeImport allows a live re-import to follow changes in registration order.
+	NativeImport bool `json:"-"`
 	// Unmanage, with Remove and a Name, also forgets which native registrations the
 	// hook wrote, so sync leaves them in place as the user's own hooks.
 	Unmanage bool `json:"unmanage,omitempty"`
@@ -229,7 +231,8 @@ type Inventory struct {
 // ImportRequest reads native hooks without executing them. Content, when set,
 // replaces reading the Agent's file in the current scope.
 type ImportRequest struct {
-	From string `json:"from"`
+	Replace bool   `json:"-"`
+	From    string `json:"from"`
 	// Root reads a hooks.projects root's native files instead of the current scope's.
 	Root    string `json:"root,omitempty"`
 	Content string `json:"content,omitempty"`

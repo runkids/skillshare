@@ -33,7 +33,7 @@ A hub URL can be an HTTP(S) URL, a local file path, or an SSH URL — scp-style 
 
 When an SSH hub contains same-host GitHub or GitHub Enterprise domain-prefixed entries, Skillshare installs them through the hub's SSH identity. For example, a hub added as `acme@acme.ghe.com:Org/skills.git//hubs/team.json` can contain `acme.ghe.com/Org/skills/skills/reviewer`, and search results install it as `acme@acme.ghe.com:Org/skills.git//skills/reviewer`. Outside an SSH hub, domain-prefixed sources still mean HTTPS.
 
-`hub add` saves a relative path as an absolute one in the global config, so the hub works from any folder. A project hub keeps the path as typed.
+`hub add` saves a relative path as an absolute one in the global config, so the hub works from any folder. The dashboard does the same when you add a hub, starting from the folder its server was started in. A project hub keeps the path as typed.
 
 ```bash
 skillshare hub add https://internal.corp/hub.json --label team

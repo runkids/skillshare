@@ -211,7 +211,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-A local path is copied into the source directory. In global mode, a relative path such as `./my-skill` is recorded as an absolute path, so `update` and [`check`](./check.md#local-path-installs) find it from any directory. In project mode it is recorded as written, because `.skillshare/config.yaml` is shared across machines.
+A local path is copied into the source directory. In global mode, a relative path such as `./my-skill` is recorded as an absolute path, so `update` and [`check`](./check.md#local-path-installs) find it from any directory. In project mode it is recorded as written, because `.skillshare/config.yaml` is shared across machines. A folder without a skill, for example a mistyped path, is refused and nothing is copied. Skills inside tool folders such as `.claude` do not count.
 
 :::tip Fuzzy subdirectory resolution
 When specifying a subdirectory path like `owner/repo/skill-name`, if the exact path doesn't exist in the repo, skillshare scans all `SKILL.md` files and matches by directory basename. If multiple skills share the same name, an ambiguity error is shown with full paths so you can specify the exact one.
@@ -442,7 +442,7 @@ skillshare install anthropics/skills/skills/pdf
 
 Use `--update` to refresh, or `--force` to overwrite.
 
-For a skill, `--update` refreshes only what was installed from that source. If the folder it would write to, for example through `--name`, holds a skill you wrote yourself or one from elsewhere, the install fails; add `--force` to overwrite it.
+For a skill, `--update` refreshes only what was installed from that source. If the folder it would write to, for example through `--name`, holds a skill you wrote yourself or one from elsewhere, the install fails; add `--force` to overwrite it. A folder of several skills that something was added to is replaced only by `--force` without `--update`.
 
 Only the same skill of that repo is skipped. If another skill of the same repo would take the folder, for example through `--name`, the install fails as a conflict, as described [below](#conflict-with-different-repo).
 

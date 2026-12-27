@@ -44,7 +44,7 @@ type extraDiffJSONItem struct {
 }
 
 // collectExtrasDiff computes diff for all configured extras.
-func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
+func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
 	var results []extraDiffResult
 
 	for _, extra := range extras {
@@ -56,7 +56,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 		}
 
 		for _, t := range extra.Targets {
-			mode := sync.ExtraTargetMode(t.Mode, extra.File != "")
+			mode := sync.ExtraTargetMode(t.EffectiveMode(), false)
 			files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", t)
 			if err != nil {
 				// Source doesn't exist
@@ -88,30 +88,40 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				continue
 			}
 
-			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
-				// Target doesn't exist — all files need to be added
-				for _, f := range files {
-					r.items = append(r.items, extraDiffItem{
-						action: "add",
-						file:   f,
-						reason: "target directory missing",
-					})
-				}
+			spec, err := resolveExtension(t.Extension, extensionsDir)
+			if err != nil {
+				r.errMsg = err.Error()
 				results = append(results, r)
 				continue
 			}
-
-			// Compare source files with target
+			var converted func(string, string) bool
+			if spec != nil {
+				converted = sync.ConvertedFileMatches(t.Path)
+			}
+			_, dirErr := os.Stat(t.Path)
+			seen := make(map[string]bool)
 			allSynced := true
 			for _, rel := range files {
+				tgtRel, ok := sync.FlattenRel(rel, t.Flatten, seen)
+				if !ok {
+					continue
+				}
+				if spec != nil {
+					tgtRel = sync.ApplyOutputExt(tgtRel, spec.OutputExt)
+				}
+				if os.IsNotExist(dirErr) {
+					r.items = append(r.items, extraDiffItem{action: "add", file: tgtRel, reason: "target directory missing"})
+					allSynced = false
+					continue
+				}
 				sourceFile := filepath.Join(sourceDir, rel)
-				targetFile := filepath.Join(t.Path, rel)
+				targetFile := filepath.Join(t.Path, tgtRel)
 
 				tInfo, statErr := os.Lstat(targetFile)
 				if statErr != nil {
 					r.items = append(r.items, extraDiffItem{
 						action: "add",
-						file:   rel,
+						file:   tgtRel,
 						reason: "missing in target",
 					})
 					allSynced = false
@@ -129,7 +139,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 							}
 							r.items = append(r.items, extraDiffItem{
 								action: "modify",
-								file:   rel,
+								file:   tgtRel,
 								reason: reason,
 							})
 							allSynced = false
@@ -137,7 +147,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 					} else {
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
-							file:   rel,
+							file:   tgtRel,
 							reason: "not a symlink (local file)",
 						})
 						allSynced = false
@@ -150,9 +160,12 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 						}
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
-							file:   rel,
+							file:   tgtRel,
 							reason: reason,
 						})
+						allSynced = false
+					} else if converted != nil && !converted(tgtRel, sourceFile) {
+						r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: "content differs"})
 						allSynced = false
 					}
 				}

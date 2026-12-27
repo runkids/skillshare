@@ -61,12 +61,18 @@ func (m *uninstallMode) items(targets []*uninstallTarget) []uninstall.Item {
 			}
 			continue
 		}
+		// Keep the spelling the user typed for output. Collapse repeated
+		// separators for records, without cleaning away invalid . or .. segments.
+		record := *t
+		for strings.Contains(record.name, "//") {
+			record.name = strings.ReplaceAll(record.name, "//", "/")
+		}
 		items[i] = uninstall.Item{
-			Name:      t.name,
+			Name:      record.name,
 			Path:      t.path,
-			TrashName: t.name,
+			TrashName: record.name,
 			Repo:      t.isTrackedRepo,
-			Gitignore: m.gitignoreEntry(t),
+			Gitignore: m.gitignoreEntry(&record),
 		}
 	}
 	return items
@@ -292,7 +298,12 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		for _, d := range discovered {
 			topDirs[topLevelDir(d.RelPath)] = true
 		}
+		dirs := make([]string, 0, len(topDirs))
 		for dir := range topDirs {
+			dirs = append(dirs, dir)
+		}
+		slices.Sort(dirs)
+		for _, dir := range dirs {
 			skillPath := filepath.Join(mode.sourceDir, dir)
 			targets = append(targets, &uninstallTarget{
 				name:          dir,
@@ -424,15 +435,51 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 	checks := uninstall.Preflight(checkItems, mode.options())
+	var linkedRoots []error
 	for _, err := range checks {
 		var gitErr *uninstall.StatusError
 		if err == nil || errors.Is(err, uninstall.ErrDirty) || errors.As(err, &gitErr) {
 			continue // tracked-repo state, reported in the pre-flight phase
 		}
+		if errors.Is(err, sourcefs.ErrLinkedSkillRoot) {
+			linkedRoots = append(linkedRoots, err)
+			continue
+		}
 		if opts.jsonOutput {
 			return jsonError(err)
 		}
 		return err
+	}
+	if len(linkedRoots) > 0 {
+		if len(targets) == 1 && len(resolveWarnings) == 0 {
+			err := linkedRoots[0]
+			if opts.jsonOutput {
+				return jsonError(err)
+			}
+			return err
+		}
+		keptTargets := make([]*uninstallTarget, 0, len(targets)-len(linkedRoots))
+		keptChecks := make([]error, 0, len(checks)-len(linkedRoots))
+		for i, err := range checks {
+			if errors.Is(err, sourcefs.ErrLinkedSkillRoot) {
+				resolveWarnings = append(resolveWarnings, err.Error())
+				if !opts.jsonOutput {
+					ui.Warning("Skipping %s", err.Error())
+				}
+				continue
+			}
+			keptTargets = append(keptTargets, targets[i])
+			keptChecks = append(keptChecks, err)
+		}
+		targets = keptTargets
+		checks = keptChecks
+		if len(targets) == 0 {
+			noTargetsErr := fmt.Errorf("no valid skills to uninstall")
+			if opts.jsonOutput {
+				return jsonError(noTargetsErr)
+			}
+			return noTargetsErr
+		}
 	}
 
 	// --- Phase 3: DISPLAY ---
@@ -538,7 +585,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if opts.dryRun {
 		if opts.jsonOutput {
 			dryRunNames, records := uninstallNames(targets)
-			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, start, nil)
+			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, false, start, nil)
 			return jsonResult(dryRunNames, records, resolveWarnings, preflightSkipped, true, nil)
 		}
 		names := make([]string, len(targets))
@@ -673,11 +720,12 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// Partial failure: report but exit success (skip & continue)
 
 	removedNames, records := uninstallNames(succeeded)
+	incomplete := len(failed) > 0 || preflightSkipped > 0 || len(resolveWarnings) > 0
 	opNames, removed := uninstallOpNames(rawArgs), len(succeeded)
-	if len(failed)+preflightSkipped+len(resolveWarnings) == 0 && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
+	if !incomplete && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
 		removed = max(removed, len(opNames)) // one folder can cover several names
 	}
-	logUninstallOp(mode.configPath, opNames, removed, records, false, start, finalErr)
+	logUninstallOp(mode.configPath, opNames, removed, records, false, incomplete, start, finalErr)
 
 	if opts.jsonOutput {
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
