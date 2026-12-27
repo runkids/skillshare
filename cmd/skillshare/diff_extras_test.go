@@ -56,3 +56,17 @@ func TestCollectExtrasDiff_MergeRelativeLinkInSync(t *testing.T) {
 		t.Errorf("a synced relative link: expected in sync, got %+v", got)
 	}
 }
+
+func TestCollectExtrasDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
+	src, target := t.TempDir(), filepath.Join(t.TempDir(), "rules")
+	writeTestFile(t, src, "a.md", "# A")
+	if err := os.Symlink(src, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}}
+
+	got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+	if len(got) != 1 || got[0].synced || len(got[0].items) != 1 || got[0].items[0].file != "rules" {
+		t.Errorf("want one change for the folder, got %+v", got)
+	}
+}

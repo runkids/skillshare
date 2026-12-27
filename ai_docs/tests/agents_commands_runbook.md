@@ -428,7 +428,7 @@ Expected:
 - [ ] `sync agents` creates symlinks in agent target directories
 - [ ] `sync agents --dry-run` makes no changes
 - [ ] Default `sync` does NOT sync agents
-- [ ] `sync all` syncs both skills and agents
+- [ ] `sync --all` syncs both skills and agents
 - [ ] `status` shows both skills and agents by default
 - [ ] `status --json` includes agents section
 - [ ] `diff agents` shows drift status

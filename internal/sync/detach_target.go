@@ -194,6 +194,14 @@ func copySkillDir(src, dst string) error {
 		}
 		defer srcFile.Close()
 
+		srcInfo, err := srcFile.Stat()
+		if err != nil {
+			return err
+		}
+		if dstInfo, err := os.Stat(dstPath); err == nil && os.SameFile(srcInfo, dstInfo) {
+			return fmt.Errorf("refusing to copy %s onto itself", path)
+		}
+
 		dstFile, err := os.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
 		if err != nil {
 			return err

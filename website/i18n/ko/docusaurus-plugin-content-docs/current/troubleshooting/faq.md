@@ -144,7 +144,7 @@ Project mode의 경우, 휴지통은 프로젝트 디렉터리 내의 `.skillsha
 | **위치** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **트리거** | `sync`, `target remove` | `uninstall` |
 | **복원 방법** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **자동 정리** | 수동 (`backup --cleanup`) | 7일 |
+| **자동 정리** | 매 `sync` 이후 (스냅샷 10개, 30일, 500 MB) | 7일 |
 
 둘은 상호 보완적입니다 — backup은 sync로 인한 변경으로부터 Target을 보호하고, trash는 실수로 인한 삭제로부터 Source skill을 보호합니다.
 
@@ -373,7 +373,7 @@ ignore:
 
 ### How long are backups kept?
 
-기본적으로 무기한입니다. 다음으로 정리하세요.
+`sync`할 때마다 최근 스냅샷 10개를 유지하고, 30일이 지난 스냅샷을 제거하며, 총 크기를 500 MB로 제한합니다. 최신 스냅샷은 항상 유지됩니다. 제한을 바꾸려면 [`backup` 명령](/docs/reference/commands/backup)을 참조하세요. 지금 정리하려면 다음을 실행하세요.
 ```bash
 skillshare backup --cleanup
 ```

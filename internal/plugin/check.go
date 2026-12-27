@@ -48,12 +48,19 @@ type reads struct {
 	hosts *memo[Host]
 }
 
-// sharedHost reads an Agent once per check, however many plugins ask about it.
-func (s *Service) sharedHost(ctx context.Context, target string) Host {
+// sharedHost reads an Agent once per check, however many plugins ask about it. ids are the plugins
+// the operation looks up (see boundHost).
+func (s *Service) sharedHost(ctx context.Context, target string, ids []string) Host {
 	if s.reads == nil || s.reads.hosts == nil {
-		return s.host(ctx, target)
+		return s.boundHost(ctx, target, ids...)
 	}
-	h, _ := s.reads.hosts.get(target, func() (Host, error) { return s.readHost(ctx, target), nil })
+	h, _ := s.reads.hosts.get(target, func() (Host, error) {
+		if s.skipsCatalog(target, ids) {
+			// The page's read of everything installed may be waiting on the catalog.
+			return s.boundHost(ctx, target, ids...), nil
+		}
+		return s.readHost(ctx, target), nil
+	})
 	return h
 }
 
@@ -98,7 +105,7 @@ func (s *Service) Check(ctx context.Context, r Request, each func(name string, p
 	}
 	for _, target := range asked {
 		wg.Go(func() {
-			check.sharedHost(ctx, target)
+			check.sharedHost(ctx, target, d.boundIDs(target))
 			if agent != nil {
 				mu.Lock()
 				defer mu.Unlock()

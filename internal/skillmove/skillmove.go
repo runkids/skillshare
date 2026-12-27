@@ -70,7 +70,8 @@ type Target struct {
 // EnabledTargets lists the skills targets a move is checked against, in name
 // order. A symlink-mode target links the whole source, so neither its filters
 // nor its naming apply.
-func EnabledTargets(targets map[string]config.TargetConfig) []Target {
+func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) []Target {
+	targets = sync.PerSkillTargets(targets, defaultMode)
 	names := make([]string, 0, len(targets))
 	for name := range targets {
 		names = append(names, name)
@@ -79,7 +80,7 @@ func EnabledTargets(targets map[string]config.TargetConfig) []Target {
 	var out []Target
 	for _, name := range names {
 		target := targets[name]
-		if sc := target.SkillsConfig(); sc.IsEnabled() && sc.Mode != "symlink" {
+		if sc := target.SkillsConfig(); sc.IsEnabled() {
 			out = append(out, Target{Name: name, Config: sc})
 		}
 	}
@@ -142,6 +143,20 @@ func (p Planned) renames(store *install.MetadataStore) map[string]string {
 		for _, key := range store.KeysUnder(p.From) {
 			rel := filepath.ToSlash(install.KeyToRelPath(key, store.Get(key)))
 			m[rel] = p.To + strings.TrimPrefix(rel, p.From)
+		}
+	}
+	return m
+}
+
+// ignoreRenames is renames plus the folders between the root and its skills,
+// which a literal ignore line can name too. Only ignore lines may use it: to
+// Reconcile a path in the map is a skill that left, and it drops the config
+// entry of one that is declared there but not installed yet.
+func (p Planned) ignoreRenames(store *install.MetadataStore) map[string]string {
+	m := p.renames(store)
+	for _, s := range p.Skills {
+		for from := s.From; from != p.From; from = path.Dir(from) {
+			m[from] = p.To + strings.TrimPrefix(from, p.From)
 		}
 	}
 	return m
@@ -456,7 +471,7 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 			if p.Err != nil {
 				continue
 			}
-			maps.Copy(moved, p.renames(o.Store))
+			maps.Copy(moved, p.ignoreRenames(o.Store))
 			for _, s := range p.Skills {
 				newPaths[s.To] = true
 			}
@@ -611,7 +626,7 @@ func ignoreWarnings(p *Planned, files ignoreFiles, before *skillignore.Matcher, 
 	if !before.HasRules() {
 		return nil
 	}
-	after := files.matcher(p.renames(store))
+	after := files.matcher(p.ignoreRenames(store))
 	var warnings []string
 	for _, s := range p.Skills {
 		if was, now := before.Match(s.From, true), after.Match(s.To, true); was != now {
@@ -679,8 +694,10 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	}
 
 	pins := map[string]string{} // every old path that follows its root
+	rules := map[string]string{}
 	for _, p := range moved {
 		maps.Copy(pins, p.renames(o.Store))
+		maps.Copy(rules, p.ignoreRenames(o.Store))
 		if o.Store != nil {
 			o.Store.MovePath(p.From, p.To)
 		}
@@ -701,9 +718,10 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 	if o.ProjectRoot != "" {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
+	maps.Copy(rules, pins)
 	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
 	if err == nil {
-		if out, changed := skillignore.RenamePatterns(string(data), pins); changed {
+		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
 			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
 		}
 	} else if !os.IsNotExist(err) {

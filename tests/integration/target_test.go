@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -557,4 +558,76 @@ func TestTargetRemove_DryRunPreviewsTheCopiesWarning(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(claude, "alpha")); err != nil {
 		t.Fatalf("dry run changed the folder: %v", err)
 	}
+}
+
+func TestTargetRemove_ReadOnlyTarget_PreservesSource(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("POSIX directory write permissions are bypassed on Windows or as root")
+	}
+
+	t.Run("global", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		const skillContent = "---\nname: alpha\n---\n# Alpha content\n"
+		const extraContent = "helper data\n"
+		sb.CreateSkill("alpha", map[string]string{
+			"SKILL.md":  skillContent,
+			"helper.md": extraContent,
+		})
+		targetPath := sb.CreateTarget("claude")
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + targetPath + "\n")
+		sb.RunCLI("sync").AssertSuccess(t)
+
+		if err := os.Chmod(targetPath, 0555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(targetPath, 0755) })
+
+		result := sb.RunCLI("target", "remove", "claude")
+		result.AssertFailure(t)
+
+		if got := sb.ReadFile(filepath.Join(sb.SourcePath, "alpha", "SKILL.md")); got != skillContent {
+			t.Fatalf("source SKILL.md corrupted: got %q, want %q", got, skillContent)
+		}
+		if got := sb.ReadFile(filepath.Join(sb.SourcePath, "alpha", "helper.md")); got != extraContent {
+			t.Fatalf("source helper.md corrupted: got %q, want %q", got, extraContent)
+		}
+		if !strings.Contains(sb.ReadFile(sb.ConfigPath), "claude") {
+			t.Error("failed target removal should keep claude in config")
+		}
+		if !sb.IsSymlink(filepath.Join(targetPath, "alpha")) {
+			t.Error("symlink should remain in read-only target")
+		}
+	})
+
+	t.Run("project", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		projectRoot := sb.SetupProjectDir("claude")
+		const skillContent = "---\nname: alpha\n---\n# Project alpha\n"
+		sb.CreateProjectSkill(projectRoot, "alpha", map[string]string{
+			"SKILL.md": skillContent,
+		})
+		sb.RunCLIInDir(projectRoot, "sync", "-p").AssertSuccess(t)
+
+		targetPath := filepath.Join(projectRoot, ".claude", "skills")
+		if err := os.Chmod(targetPath, 0555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(targetPath, 0755) })
+
+		result := sb.RunCLIInDir(projectRoot, "target", "remove", "claude", "-p")
+		result.AssertFailure(t)
+
+		srcSkill := filepath.Join(projectRoot, ".skillshare", "skills", "alpha", "SKILL.md")
+		if got := sb.ReadFile(srcSkill); got != skillContent {
+			t.Fatalf("project source SKILL.md corrupted: got %q, want %q", got, skillContent)
+		}
+		cfg := sb.ReadFile(filepath.Join(projectRoot, ".skillshare", "config.yaml"))
+		if !strings.Contains(cfg, "claude") {
+			t.Error("failed project target removal should keep claude in project config")
+		}
+	})
 }

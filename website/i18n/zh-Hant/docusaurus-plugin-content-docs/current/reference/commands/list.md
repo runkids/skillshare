@@ -231,7 +231,7 @@ Skills · project
   Add -v for sources and install dates
 ```
 
-Project list 使用與 global list 相同的視覺格式，標題會加上 `· project` 標籤。Skills 依目錄分組，並依有無 metadata 分類為 `local`（無 metadata）或依來源 URL 分類（remote）。
+Project list 使用與 global list 相同的視覺格式，標題會加上 `· project` 標籤。Skills 依目錄分組，並分類為 `local`（本機建立或從本機路徑安裝）或依來源 URL 分類（remote）。
 
 ## 選項
 
@@ -280,6 +280,7 @@ skillshare install owner/repo -s vue-patterns --into frontend
 | 標籤 | 意義 |
 |-------|---------|
 | `local` | 本地建立，沒有 metadata |
+| `./my-skill` | 從本機路徑安裝，歸類為 `local` |
 | `github.com/...` | 從 GitHub 安裝 |
 | `tracked: <repo>` | 屬於某個 tracked repository |
 | `[disabled]` | 透過 `.skillignore` 排除的 skill（見 [enable/disable](./enable.md)） |

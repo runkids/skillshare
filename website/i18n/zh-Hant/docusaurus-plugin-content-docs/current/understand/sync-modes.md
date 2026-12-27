@@ -167,6 +167,8 @@ rm -rf ~/.claude/skills/my-skill  # ❌ Deletes from SOURCE
 skillshare target remove claude   # ✅ Safe way to unlink
 ```
 
+Source 和 target 必須是不同的資料夾。如果 target 就是 source 資料夾本身，`sync` 在每種 mode 下都會拒絕；在 symlink mode 下，target 包含 source、位於 source 裡面，或放著 source 連結到的檔案時，也會拒絕。請參閱[常見錯誤](../troubleshooting/common-errors.md)。
+
 ---
 
 ## 變更 Mode
@@ -187,9 +189,11 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode 建立且未被編輯的副本，會在這次 sync 中被替換為連結，不需要 `--force`。其他項目會保留，直到執行 `sync --force`：自建的資料夾（manifest 沒有記錄），以及 copy mode 建立後被編輯過的副本。為 `prefixed` naming 而被 copy mode 改寫 `name:` 的副本，也視為已編輯。若在同一次 sync 中同時變更 `target_naming`，副本會有新的項目名稱，因此不論是否編輯過，都會被當成孤兒項目移除；一般 `sync` 的備份中會保留它。
+copy mode 建立且未被編輯的副本，會在這次 sync 中被替換為連結，不需要 `--force`。其他項目會保留，直到執行 `sync --force`：自建的資料夾（manifest 沒有記錄），以及 copy mode 建立後被編輯過，或被放入 `.git` 資料夾的副本。為 `prefixed` naming 而被 copy mode 改寫 `name:` 的副本，也視為已編輯。若在同一次 sync 中同時變更 `target_naming`，副本會有新的項目名稱，因此不論是否編輯過，都會被當成孤兒項目移除；一般 `sync` 的備份中會保留它。
 
-切換到 symlink mode 時，整個 target 資料夾會被替換為連結。skillshare 建立的連結和未被編輯的副本會被移除，你自己的檔案會移入 source。如果 target 中的檔案與 source 的版本不同，或有已被移動或解除安裝的 skill 的已編輯副本，或有連結指向 source 以外的資料夾，sync 會在做任何變更之前停止，並列出它們的名稱。請把你的修改複製到 source 後再次 sync，或執行 `sync --force` 保留 source 的版本。source 中沒有對應項目的連結需要手動刪除。同樣地，為 `prefixed` naming 而被改寫 `name:` 的副本也視為已編輯。
+切換到 symlink mode 時，整個 target 資料夾會被替換為連結。skillshare 建立的連結和未被編輯的副本會被移除，你自己的檔案會移入 source。如果 target 中的檔案與 source 的版本不同，或有已被移動或解除安裝的 skill 的已編輯副本，或有連結指向 source 以外的資料夾，sync 會在做任何變更之前停止，並列出它們的名稱。請把你的修改複製到 source 後再次 sync，或執行 `sync --force` 保留 source 的版本。source 中沒有對應項目的連結需要手動刪除。copy mode 為 `prefixed` naming 改寫的 `name:` 不算編輯，除非 source 的 skill 在建立該副本後有變更。副本中的 `.git` 資料夾是你自己的檔案：它會移入 source；如果 source 的相同位置已有 `.git`，sync 會停止。
+
+從 symlink mode 切換到其他 mode 時，下一次 sync 會把指向整個 source 資料夾的連結換成真正的資料夾。skills、agents 和 extras 都一樣，不需要 `--force`。之後資料夾裡只有符合篩選條件的項目，source 維持不變。指向 source 以外位置的連結會保留。
 
 ### 依 target 覆寫（建議做法）
 

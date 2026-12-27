@@ -63,7 +63,7 @@ skillshare 命令速查。
 | `list agents` | 列出已安装的 agents |
 | `install <source> --kind agent` | 只安装 repo 中的 agents |
 | `install <source> -a <name>` | 按名称安装指定的 agent |
-| `uninstall --kind agent <name>` | 移除一个 agent |
+| `uninstall agents <name>` | 移除一个 agent |
 | `sync agents` | 只把 agents 同步到 Targets |
 | `check agents` | 检查 agents 的更新 |
 | `audit agents` | 对 agents 做安全扫描 |
