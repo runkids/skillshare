@@ -60,6 +60,7 @@ const cached = {
   pluginCheck: k.pluginCheck,
   bundles: k.bundles,
   bundleCheck: k.bundleCheck,
+  hubConfig: k.hubConfig,
   hubDrafts: k.hub.drafts,
   hubDraft1: k.hub.draft('1'),
   hubDraft2: k.hub.draft('2'),
@@ -210,6 +211,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   sourceDiscarded: Object.keys(cached) as Label[],
   appUpgraded: ['version'],
 
+  hubAdded: ['hubConfig'],
   hubDraftsChanged: ['hubDrafts'],
   hubDraftReverted: { args: ['1'], stale: ['hubDraft1'] },
 };
