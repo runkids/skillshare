@@ -586,6 +586,8 @@ agent sync는 세 가지 mode(merge, copy, symlink) 모두를 지원하며, targ
 
 Orphan cleanup, `.agentignore` 필터링, target별 include/exclude filter는 모두 skill과 동일하게 동작합니다.
 
+사용자의 파일이나 다른 위치의 파일을 가리키는 유효한 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 merge와 copy mode에서 그것을 유지하고 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`를 출력합니다. `diff agents`에는 `Local override`로 표시됩니다. [extension](/docs/understand/agents#extensions)이 설정된 target에서는 출력과 이름이 같은 항목을 덮어씁니다.
+
 ---
 
 ## Sync Plugins
@@ -675,7 +677,9 @@ Source 파일은 `extras/` 하위 디렉터리에 있습니다.
 | `copy` | 파일별 복사 |
 | `symlink` | 전체 source 디렉터리를 target 경로로 symlink |
 
-merge mode에서는 symlink만 pruning되며 — target에 사용자가 만든 local 파일은 보존됩니다.
+merge mode에서는 깨진 symlink와 extra의 source를 가리키는 symlink만 pruning되며 — 사용자가 만든 local 파일과 다른 곳을 가리키는 유효한 링크는 보존됩니다.
+
+폴더 extra의 경우, merge mode와 copy mode에서는 동기화할 이름에 있는 사용자의 파일이나 다른 곳을 가리키는 링크도 보존됩니다. sync는 이를 건너뛴 것으로 집계하며, `--force`를 사용하면 대체합니다. 깨진 링크와 extra의 source를 가리키는 링크는 `--force` 없이 대체됩니다. source 파일 자체가 링크이고 사용자의 링크가 같은 파일을 가리키면, merge mode는 그 링크를 그대로 두고 copy mode는 복사본으로 대체합니다. 한 폴더를 쓰는 두 extra에 같은 이름의 파일이 있으면 이미 있는 쪽이 유지되고 다른 쪽은 건너뜁니다. 둘 다 동기화하려면 한쪽을 다른 폴더로 지정하세요.
 
 Developer Mode가 없는 Windows에서는 merge mode(그리고 symlink mode의 [single-file extra](./extras.md#single-file-extras))가 대신 파일을 복사하고, target을 `(copy)`로 표시하며, 그 아래에 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이 복사본은 링크처럼 업데이트되고 pruning되며, 파일 링크를 쓸 수 있게 되면 링크로 교체됩니다.
 

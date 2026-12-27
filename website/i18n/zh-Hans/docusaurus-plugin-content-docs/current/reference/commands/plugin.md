@@ -24,6 +24,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 只取部分 skills 和服务器
 ```
@@ -59,6 +60,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
 | `unpack SOURCE` | [解包 Agent Plugin](#unpack)，把你选的 skills 和 MCP 服务器作为独立资源取出，而不是把它安装为 plugin |
+| `prune` | 把更新与移除后留下、已没有任何地方使用的 [plugin 旧副本](#prune-copies)移到回收站 |
 | `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 裸命令会在终端中提示缺失的输入。非交互式的变更命令需要显式输入。
@@ -579,6 +581,31 @@ capabilities 和清单 schemas 会在运行时检查；不受支持的操作会�
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## 清理 plugin 旧副本 {#prune-copies}
+
+Skillshare 会为它安装的每个 plugin 在 `<StateDir>/plugins/<config-path-hash>/` 保存一份副本，Agent 就从那里加载 plugin。更新或移除 plugin 后，旧副本可能会留下来。不指定 target 的 `plugin prune` 会把没有任何地方使用的副本移到[回收站](./trash.md)：
+
+```bash
+skillshare plugin prune --dry-run -g   # 列出将被移走的副本
+skillshare plugin prune -g             # 移到回收站
+```
+
+在仪表板中，打开**设置 → 存储空间**，点击**检查**。
+
+以下情况的副本会保留，并显示原因：
+
+- 此配置的 plugin 状态仍指向它；
+- Claude Code、Codex、Pi、OpenCode 或 OMP 的设置提到它，包括主目录中它们的任何配置文件夹、已配置的[账号](#accounts)，以及项目：project 模式是当前项目，global 模式是 [`projects`](../targets/configuration.md#projects) 列出的项目、Pi 的 `trust.json` 列出的项目，以及你在 dashboard 改过 Pi 扩展的项目；
+- Copilot、Grok、Muse 或 Antigravity CLI 将该 plugin 列为已安装；
+- 上述任一文件无法读取，或任一工具没有响应；
+- 它的更新没有完成，或文件被改过。
+
+OMP 自己也会记录旧副本。[`plugin prune --target omp`](#omp-prune) 会移除在那里已没人使用的记录，连同副本一起移除；它需要 `omp` CLI。
+
+只会检查此配置自己的副本。在 global 模式下，其他项目，或文件夹当前不在的项目不会被检查；该项目需要时恢复副本即可。
+
+在终端中，prune 会列出副本并先询问；使用 `--no-tui` 或 `--json` 时不询问直接移动。副本会在回收站至少保留 7 天，之后下一次在终端运行的 `sync` 会删除它们并释放空间；从 dashboard 或用 `--json` 同步则不会。要立即释放空间，运行 [`trash empty`](./trash.md)。[`trash restore`](./trash.md#restore) 会把副本放回原位。Skillshare 不会自动运行 prune。
 
 ## 共享声明与本机安装 {#host-state}
 

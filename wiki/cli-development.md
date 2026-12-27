@@ -53,6 +53,7 @@ Most commands route through `parseModeArgs()` for global (`-g`) or project (`-p`
 Operations that change configuration, sources, targets, or managed files must:
 
 - follow existing dry-run, backup, rollback, and conflict-handling patterns;
+- in project mode, take `lockProjectChange` (dashboard: `changesProject` or `lockProject`) before the first read when they change install records, so parallel commands do not overwrite each other. The lock is not reentrant: only the outermost command takes it, once, and previews skip it;
 - write an oplog entry to `operations.log` with the operation, status, duration, and necessary arguments;
 - send security scan events to the audit log rather than the regular operation log;
 - preserve path validation, scope checks, and ownership checks;

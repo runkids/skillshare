@@ -308,6 +308,10 @@ func cmdPush(args []string) (err error) {
 	var files []string
 	if hasChanges {
 		files = strings.Split(changes, "\n")
+		if err := gitops.CheckConflicts(source); err != nil {
+			spinner.Stop()
+			return err
+		}
 	}
 
 	if opts.dryRun {

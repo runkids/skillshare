@@ -37,6 +37,12 @@ func cmdUninstallProject(args []string, root string) error {
 		setupUI.Flush()
 		return writeJSONError(err)
 	}
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logUninstallOp(config.ProjectConfigPath(root), uninstallOpNames(args), 0, nil, opts.dryRun, start, err)
+		return fail(err)
+	}
+	defer release()
 	if err := ensureProjectConfigFor(root, opts.dryRun); err != nil {
 		return fail(err)
 	}

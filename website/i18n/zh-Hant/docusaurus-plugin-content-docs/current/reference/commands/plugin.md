@@ -24,6 +24,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 只取部分 skills 與伺服器
 ```
@@ -59,6 +60,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | 在下一次 sync 中納入/排除某個 target |
 | `remove [NAME]` | 解除安裝受管理的綁定並移除其定義 |
 | `unpack SOURCE` | [解開 Agent Plugin](#unpack)，把你選的 skills 與 MCP 伺服器當作獨立資源取出，而不是把它安裝為 plugin |
+| `prune` | 把更新與移除後留下、已沒有人使用的 [plugin 舊副本](#prune-copies)移到垃圾桶 |
 | `prune --target omp` | 移除先前更新留下、且沒有任何地方使用的 [OMP marketplace 與 cache](#omp-prune) |
 
 在終端機中執行不帶參數的指令會提示輸入缺少的內容。非互動式的異動指令則需要明確的輸入。
@@ -571,6 +573,31 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## 清理 plugin 舊副本 {#prune-copies}
+
+Skillshare 會把它安裝的每個 plugin 存一份副本在 `<StateDir>/plugins/<config-path-hash>/`，Agent 就從那裡載入 plugin。更新或移除 plugin 後，舊副本可能會留下來。不指定 target 的 `plugin prune` 會把沒有人使用的副本移到[垃圾桶](./trash.md)：
+
+```bash
+skillshare plugin prune --dry-run -g   # 列出將被移走的副本
+skillshare plugin prune -g             # 移到垃圾桶
+```
+
+在儀表板中，打開**設定 → 儲存空間**，按**檢查**。
+
+下列情況的副本會保留，並顯示原因：
+
+- 此設定的 plugin 狀態仍指向它；
+- Claude Code、Codex、Pi、OpenCode 或 OMP 的設定提到它，包含家目錄中它們的任何設定資料夾、已設定的[帳號](#accounts)，以及 project：project 模式是目前這個，global 模式是 [`projects`](../targets/configuration.md#projects) 列出的、Pi 的 `trust.json` 列出的，以及你在 dashboard 改過 Pi 擴充的；
+- Copilot、Grok、Muse 或 Antigravity CLI 將該 plugin 列為已安裝；
+- 上述任一檔案無法讀取，或任一工具沒有回應；
+- 它的更新沒有完成，或檔案被改過。
+
+OMP 自己也會記錄舊副本。[`plugin prune --target omp`](#omp-prune) 會移除在那裡已沒人使用的紀錄，連同副本一起移除；它需要 `omp` CLI。
+
+只會檢查此設定自己的副本。在 global 模式下，其他 project，或資料夾目前不在的 project 不會被檢查；該 project 需要時把副本還原即可。
+
+在終端機中，prune 會列出副本並先詢問；使用 `--no-tui` 或 `--json` 時不詢問直接移動。副本會在垃圾桶至少保留 7 天，之後下一次在終端機執行的 `sync` 會刪除它們並釋放空間；從 dashboard 或用 `--json` 同步則不會。要立刻釋放空間，執行 [`trash empty`](./trash.md)。[`trash restore`](./trash.md#restore) 會把副本放回原位。Skillshare 不會自動執行 prune。
 
 ## 共用宣告與本機安裝 {#host-state}
 

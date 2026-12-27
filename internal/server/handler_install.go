@@ -601,6 +601,11 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 				})
 				return
 			}
+			var kind *install.TrackedKindMissingError
+			if errors.As(err, &kind) {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

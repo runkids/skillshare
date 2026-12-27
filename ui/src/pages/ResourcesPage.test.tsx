@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Skill, SyncMatrixEntry } from '../api/client';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
@@ -316,6 +316,32 @@ describe('Target switches', () => {
     const panel = await screen.findByRole('dialog', { name: 'Targets for one' });
     await user.click(within(panel).getByRole('menuitem', { name: /Remove the targets limit/ }));
     expect(api.clearSkillTargets).toHaveBeenCalledWith('local__one');
+  });
+
+  it('says once that a command is changing the project, not for every skill', async () => {
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({
+      entries: ['local__one', 'local__two'].map((skill) => ({
+        skill,
+        target: 'cursor',
+        status: 'skill_target_mismatch',
+        reason: 'claude',
+      })),
+    } as unknown as Awaited<ReturnType<typeof api.getSyncMatrix>>);
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('local/one'), at('local/two')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.clearSkillTargets).mockRejectedValue(
+      new ApiError(409, 'busy', { code: 'project_busy' }),
+    );
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Targets for Local' }));
+    const panel = await screen.findByRole('dialog', { name: 'Targets for Local' });
+    await user.click(within(panel).getByRole('menuitem', { name: /Remove the targets limit/ }));
+
+    const said = await screen.findAllByText(/Another skillshare command is changing/);
+    expect(said).toHaveLength(1);
+    expect(said[0].textContent?.match(/Another skillshare command/g)).toHaveLength(1);
   });
 });
 

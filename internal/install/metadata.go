@@ -38,7 +38,7 @@ type MetadataStore struct {
 	// LoadMetadataWithMigration merges them even though the file exists.
 	RegistryPending bool `json:"registry_pending,omitempty"`
 	// AuditAccepted maps a resource relPath to audit.AcceptKey values the user
-	// accepted via --force. Kept outside Entries so it survives entry rewrites
+	// accepted with --force or on the Audit page. Kept outside Entries so it survives entry rewrites
 	// and works for tracked repos that have no entry of their own.
 	AuditAccepted map[string][]string `json:"audit_accepted,omitempty"`
 	// TargetOverrides maps the source-relative path of a skill inside a tracked
@@ -71,7 +71,7 @@ type MetadataEntry struct {
 	TreeHash    string            `json:"tree_hash,omitempty"`
 	Commit      string            `json:"commit,omitempty"` // full SHA; the lockfile records it
 	FileHashes  map[string]string `json:"file_hashes,omitempty"`
-	Layout      string            `json:"layout,omitempty"` // local installs: LayoutSkillFile or LayoutDirectory
+	Layout      string            `json:"layout,omitempty"` // local installs: one of the Layout constants
 	Bundle      string            `json:"bundle,omitempty"` // logical name of the unpacked plugin bundle that owns this skill
 	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.
@@ -495,9 +495,22 @@ func (e *MetadataEntry) EffectiveKind() string {
 // and tracked repos. names are their resolved source-relative paths: an entry
 // goes when it is one of them or lies below one, whether its key is a full
 // path or a legacy basename with a Group. A basename alone never matches, so
-// "foo" and "frontend/foo" stay independent.
+// "foo" and "frontend/foo" stay independent. Accepted findings go with them even
+// without an entry, as for a skill written by hand.
 func (s *MetadataStore) RemoveByNames(names map[string]bool) {
 	s.removeByNames(names, removedWith)
+	for name := range names {
+		s.removeAccepted(name)
+	}
+}
+
+// removeAccepted drops the acceptances recorded for rel and below it.
+func (s *MetadataStore) removeAccepted(rel string) {
+	for key := range s.AuditAccepted {
+		if key == rel || strings.HasPrefix(key, rel+"/") {
+			delete(s.AuditAccepted, key)
+		}
+	}
 }
 
 func (s *MetadataStore) removeByNames(names map[string]bool, matches func(string, *MetadataEntry, string) bool) {
@@ -568,11 +581,7 @@ func (s *MetadataStore) forgetName(rel string) bool {
 	rel = cleanName(rel)
 	before := len(s.Entries) + len(s.AuditAccepted) + len(s.TargetOverrides)
 	s.removeByNames(map[string]bool{rel: true}, unlinkedWith)
-	for accepted := range s.AuditAccepted {
-		if accepted == rel || strings.HasPrefix(accepted, rel+"/") {
-			delete(s.AuditAccepted, accepted)
-		}
-	}
+	s.removeAccepted(rel)
 	return before != len(s.Entries)+len(s.AuditAccepted)+len(s.TargetOverrides)
 }
 

@@ -137,9 +137,11 @@ plugin uses [the plugin lifecycle](plugins.md), not `install --track`.
 If the tracked source contains both skills and agents, specify `--kind skill`
 or `--kind agent` to choose which resource to manage.
 
-A local folder without `--track` is installed as one skill, so `--kind agent` and
-`--agent` are refused there. For the agents of a local git
-repository, commit them and use `--track --kind agent` with its root folder.
+A local folder is copied whole as one skill unless `-s <names>`, `-a <names>` or
+`--kind agent` says what to take from it (`install ./pack -s pdf -a tutor -p`);
+`--all` alone does not. A folder that holds no skill is refused and nothing is
+copied. `check` and `update` then follow the picked files in that
+folder. `--track --kind agent` on a repository without agents is refused.
 
 ### Flags
 
@@ -173,7 +175,7 @@ Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
 **No-arg install:** `skillshare install` (global) or `skillshare install -p` (project) installs all remote skills listed in `config.yaml`. Useful for new machines, new team members, or reproducing a skill setup from a shared config.
 
-**Parallel installs (project mode):** Installs into one project take turns. A second one waits up to a minute, then exits 1 with `another skillshare process is still installing into this project; retry when it finishes` and installs nothing: run it again. With a warning that the install is not protected (the state directory is not writable or not an absolute path), run installs one at a time.
+**Parallel commands (project mode):** `install`, `update`, `uninstall`, `move`, `link`, `unlink`, `trash restore`, installs from `search`, plugin bundles and the same dashboard actions in one project take turns. A second one waits up to a minute, then exits 1 (the dashboard waits 10 seconds, then shows an error) with `another skillshare process is still changing this project; retry when it finishes` and changes nothing (`plugin update --all` has updated the native plugins by then): run it again. With a warning that the change is not protected (the state directory is not writable or not an absolute path), run them one at a time.
 
 **Lockfile (project mode):** `.skillshare/skills.lock.json` pins every remote skill to the commit it was installed from. It is written automatically and meant to be committed. `install -p` installs the pinned commits, and moves an already-installed skill that is at another commit. A skill edited since install, or a tracked repo with local commits, is left alone and reported as failed; `install -p --force` replaces it. A Git checkout (a tracked repo, or a skill folder that has its own `.git`) with uncommitted changes is not moved even then: commit or discard them first. `install -p --dry-run` does not fetch, so for a Git checkout with local commits it only warns that the move may be refused. A same-named folder without an install record, such as a hand-written skill, is left alone and reported as failed (with `--json` and no `--force`, it is listed in `skipped`); rename it, or replace it with `install -p --force` (which also overrides audit blocks; deleting the folder and running `install -p` does not). `update -p` moves a skill forward and rewrites its pin; `uninstall -p` removes it. Never edit the file by hand. When a teammate moved a skill in `config.yaml`, `install -p` moves the installed copy from the same source to the new path with its edits (when several fit, the one with the same folder name; not with `--frozen`, for tracked repos, links or skills of an unpacked plugin, when the names do not settle it, or when the folder holds files the team committed), and names installed skills that `config.yaml` no longer lists. For CI, `install -p --frozen` fails instead of changing the lock, and `check -p --exit-code` fails when upstream moved.
 
@@ -260,6 +262,8 @@ skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 | `--discover` | Also install skills added to a source repo since the last install or update from it, through the same audit as `install`; not with `--dry-run`, skills only |
 
 `--discover` installs each new skill beside the skills already installed from its source (their shared group, else the top level); a name already in use is skipped. A blocked skill's row names its first finding, and Next names a `skillshare install` for each blocked or failed one, since the update records it as seen. Without it, an update that finds new skills prints how many were left, and the next `check` no longer lists them. With `--json`, the new skills an update left uninstalled are in `new_skills`. Problems found while selecting skills, such as a missing name or a broken source link, are in the optional `warnings` array; they do not increase `skipped` or fail an otherwise successful update. If every requested name or group is rejected, the output is only `error`, with the reasons.
+
+`--all` updates a local folder installed with several skills as one item. It leaves the folder alone, with `--force` too, when a skill, a Git repository or a link to a folder was added to it, one of its skills was taken out or is gone from its source, its source has no skills, or its install record lists no files, and says why in a warning (`warnings` with `--json`); the folder then counts in `skipped`. A skill folder that contains a separately installed skill is skipped too. Move an addition out first: `skillshare update <folder>` and `--group` refuse the folder too while it holds one, `--force` included, and exit non-zero. For the other reasons, `skillshare update <folder>` replaces the folder with a fresh copy, which brings back removed skills and deletes those its source no longer has; it refuses a source with no skills at all and, when the record lists no files, a folder with a skill its source lacks.
 
 With `follow_source_links: true`, `update --all` skips followed Git checkouts,
 even with `--force`; update them by name instead.

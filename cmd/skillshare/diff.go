@@ -819,7 +819,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue
 		}
-		if !sourceSkills[name] && !r.keepOrphans && !empty.Keeps(name) {
+		if !sourceSkills[name] && !manifest.ForgetReplacedCopy(name, filepath.Join(targetPath, name), source) && !r.keepOrphans && !empty.Keeps(name) {
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -1026,7 +1026,7 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
-		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
+		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason, item.reason == sync.ForeignAgentLinkReason:
 			add("override", "override", "Local Override", item.name)
 		case strings.Contains(item.reason, "orphan"):
 			add("orphan", "orphan", "Orphan", item.name)
@@ -1158,9 +1158,8 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	if len(extras) > 0 {
 		out.section("Extras")
 		extrasNeed = renderExtrasDiffPlain(extras)
-		if extrasNeed > 0 {
-			next.extras = true
-		}
+		plain, force := extrasDiffNext(extras)
+		next.extras, next.forceExtras = plain, force
 	}
 
 	if out.printed {
@@ -1243,6 +1242,7 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 type diffNext struct {
 	skills, agents, extras bool // something to sync
 	force, forceAgents     bool // local copies sync would only replace with --force
+	forceExtras            bool // the same for the user's own links and folders in extras targets
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
@@ -1265,7 +1265,10 @@ func (n diffNext) pairs() []string {
 		pairs = append(pairs, "skillshare sync --force", "also replace local copies")
 	}
 	if n.forceAgents {
-		pairs = append(pairs, "skillshare sync agents --force", "also replace local agent copies")
+		pairs = append(pairs, "skillshare sync agents --force", "replace your own agent files and links too")
+	}
+	if n.forceExtras {
+		pairs = append(pairs, "skillshare sync extras --force", "replace your own links and folders in extras targets too")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)

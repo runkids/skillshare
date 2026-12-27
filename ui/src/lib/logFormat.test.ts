@@ -32,7 +32,7 @@ describe('formatLogDetail', () => {
     ).toBe('root=~/work/app, targets=2, scope=cli');
   });
 
-  it('counts findings accepted earlier with --force apart from the severities', () => {
+  it('counts findings accepted earlier apart from the severities', () => {
     expect(
       formatLogDetail(
         entry('audit', { scope: 'all', scanned: 2, passed: 2, critical: 0, accepted: 3 }),
@@ -56,6 +56,9 @@ describe('formatLogDetail', () => {
         }),
       ),
     ).toBe('severity, pattern=prompt-injection, severity=MEDIUM, scope=global');
+    expect(
+      formatLogDetail(entry('audit-rules', { action: 'builtin', state: 'off', scope: 'global' })),
+    ).toBe('builtin, state=off, scope=global');
     expect(formatLogDetail(entry('audit-rules', { action: 'reset', scope: 'global' }))).toBe(
       'reset, scope=global',
     );

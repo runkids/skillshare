@@ -65,9 +65,10 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 			treeSpinner.Fail("Blocked by security audit")
 			return logSummary, renderBlockedAuditError(err)
 		}
-		// Refused before cloning: the tracked repo holds another part.
+		// Nothing failed: the repo holds another part, or not the requested kind.
 		var part *install.TrackedPartMissingError
-		if errors.As(err, &part) {
+		var kind *install.TrackedKindMissingError
+		if errors.As(err, &part) || errors.As(err, &kind) {
 			treeSpinner.Fail("Not installed")
 			return logSummary, err
 		}
@@ -141,6 +142,8 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	return logSummary, nil
 }
 
+// handleGitInstall installs what discovery finds in a repository, an archive,
+// or a local folder the flags pick something out of.
 func handleGitInstall(source *install.Source, cfg *config.Config, opts install.InstallOptions) (installLogSummary, error) {
 	logSummary := installLogSummary{
 		Source:         source.Raw,
@@ -155,6 +158,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	progressMsg := "Cloning " + sourceLabel(source.Raw) + "..."
 	if source.Type == install.SourceTypeArchive {
 		progressMsg = "Downloading archive..."
+	} else if source.Type == install.SourceTypeLocalPath {
+		progressMsg = "Reading " + sourceLabel(source.Raw) + "..."
 	} else if source.HasSubdir() && source.GitHubOwner() != "" && source.GitHubRepo() != "" {
 		progressMsg = "Downloading via GitHub API..."
 	}
@@ -169,6 +174,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	var err error
 	if source.Type == install.SourceTypeArchive {
 		discovery, err = install.DiscoverArchive(source, opts.OnProgress)
+	} else if source.Type == install.SourceTypeLocalPath {
+		discovery, err = install.DiscoverLocal(source)
 	} else if source.HasSubdir() {
 		discovery, err = install.DiscoverFromGitSubdirWithProgress(source, opts.OnProgress)
 	} else {
@@ -197,7 +204,9 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Cross-path duplicate detection: block if same repo is already installed
 	// at a different location (e.g. user forgot they used --into before).
-	if !opts.Force && !opts.DryRun && source.CloneURL != "" {
+	// It looks at skills, so an install of agents alone is no duplicate.
+	agentsOnly := !opts.HasSkillFilter() && (opts.HasAgentFilter() || opts.IsAgentMode())
+	if !agentsOnly && !opts.Force && !opts.DryRun && source.CloneURL != "" {
 		if err := install.CheckCrossPathDuplicate(cfg.EffectiveSkillsSource(), source.CloneURL, opts.Into); err != nil {
 			return logSummary, err
 		}
@@ -211,6 +220,26 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		if _, notFound := filterAgentsByName(discovery.Agents, opts.AgentNames); len(notFound) > 0 {
 			return logSummary, fmt.Errorf("agents not found: %s", strings.Join(notFound, ", "))
 		}
+	}
+
+	// The same for -s/--skill, which selectSkills checks only when there are skills.
+	if opts.HasSkillFilter() && len(discovery.Skills) == 0 {
+		return logSummary, fmt.Errorf("skills not found: %s", strings.Join(opts.Skills, ", "))
+	}
+
+	// Only agents were asked for: leave the skills out, so none is installed
+	// and no skill prompt opens.
+	if agentsOnly {
+		if len(discovery.Agents) == 0 {
+			return logSummary, fmt.Errorf("no agents found in %s", sourceLabel(source.Raw))
+		}
+		if opts.Name != "" {
+			return logSummary, errors.New("--name renames a skill and cannot be used when only agents are installed")
+		}
+		if len(opts.Exclude) > 0 {
+			ui.Warning("--exclude applies to skills only; ignored for agents")
+		}
+		discovery.Skills = nil
 	}
 
 	// Subdir mode handles single skill before empty check (shows "1 skill: name")
@@ -243,7 +272,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				ui.Warning("%s: %s", skill.Name, firstWarningLine(err.Error()))
 				logSummary.SkippedSkills = append(logSummary.SkippedSkills, skill.Name)
-				return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				return logSummary, agentErr
 			}
 			if errors.Is(err, audit.ErrBlocked) {
 				return logSummary, renderBlockedAuditError(err)
@@ -254,7 +284,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		installSpinner.Stop()
 		logSummary.finishSkillInstall(skill.Name, destPath, installStart, result)
-		return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		return logSummary, agentErr
 	}
 
 	// Step 3: Show found resources
@@ -336,7 +367,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				ui.Warning("%s: %s", skill.Name, firstWarningLine(err.Error()))
 				logSummary.SkippedSkills = append(logSummary.SkippedSkills, skill.Name)
-				return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				return logSummary, agentErr
 			}
 			if errors.Is(err, audit.ErrBlocked) {
 				return logSummary, renderBlockedAuditError(err)
@@ -347,7 +379,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		installSpinner.Stop()
 		logSummary.finishSkillInstall(skill.Name, destPath, installStart, result)
-		return logSummary, installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+		return logSummary, agentErr
 	}
 
 	// Non-interactive path: --skill or --all/--yes
@@ -372,8 +405,9 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 			printSkillListCompact(selected)
 			fmt.Println()
 			ui.Done(ui.MarkNone, "Would install "+plural(len(selected), "skill"), 0)
+			err := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 			ui.DryRun()
-			return logSummary, nil
+			return logSummary, err
 		}
 
 		batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
@@ -877,7 +911,7 @@ func handleDirectInstall(source *install.Source, cfg *config.Config, opts instal
 	}
 
 	if opts.IsAgentMode() || opts.HasAgentFilter() {
-		return logSummary, errors.New("local paths and installed skill names do not support --kind agent or --agent, because they install one skill; to install the agents of a local git repository, commit them and use --track --kind agent")
+		return logSummary, errors.New("an installed skill's name does not support --kind agent or --agent, because it updates that one skill; to install agents, give the repository or folder they are in")
 	}
 
 	// Warn about inapplicable flags
@@ -1150,6 +1184,7 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 				return logSummary, err
 			}
 		}
+		logSummary.planAgents(discovery.Source, selected)
 		fmt.Println()
 		for _, a := range selected {
 			fmt.Printf("  %s  %s\n", a.Name, ui.DimText(a.FileName))
@@ -1245,9 +1280,11 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 			summary.SkippedSkills = append(summary.SkippedSkills, agent.Name)
 			ui.StepSkip(agent.Name, strings.Join(result.Warnings, "; "))
 		case agentOpts.DryRun:
+			summary.planAgents(discovery.Source, []install.AgentInfo{agent})
 			ui.Row(ui.MarkNone, agent.Name, "would install", ui.RowWidth(agent.Name))
 		default:
 			ui.StepDone(agent.Name, "installed")
+			summary.InstalledSkills = append(summary.InstalledSkills, agent.Name)
 		}
 	}
 	return agentsFailedError(failures)

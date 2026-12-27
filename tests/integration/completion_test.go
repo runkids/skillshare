@@ -367,27 +367,31 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			`backup_subcmds="files agents"`,
 			`backup_files_subcmds="list show restore"`,
 			`extras_subcmds="init list remove collect source memory"`,
-			`audit_rules_subcmds="disable enable severity reset init"`,
+			`audit_rules_subcmds="disable enable severity reset init builtin"`,
+			`audit_rules_flags="--pattern --severity --disabled --format --no-tui --yes -y --help -h"`,
 			`ui_subcmds="start stop"`,
 			"--base-path -b --trusted-origin",
 		},
 		"zsh": {
 			"'files:Versions of single files skillshare rewrote'",
 			"'1:files command:(list show restore)'",
-			"'1:rules command:(disable enable severity reset init)'",
+			"'1:rules command:(disable enable severity reset init builtin)'",
+			"'(-y --yes)'{-y,--yes}'[Turn off built-in rules without asking]'",
 			"'1:subcommand:(start stop)'",
 			"'*--trusted-origin[Also answer at this origin]:origin:'",
 		},
 		"fish": {
 			"backup' -a files",
 			"backup files' -a 'list show restore'",
-			"audit rules' -a 'disable enable severity reset init'",
+			"audit rules' -a 'disable enable severity reset init builtin'",
+			"audit rules' -l yes -s y",
 			"ui' -a 'start stop'",
 			"ui' -l trusted-origin -r",
 		},
 		"powershell": {
 			"'backup files' = @(",
 			"'audit rules' = @(",
+			"@{ Name = 'builtin'; Desc = 'Turn built-in rules on or off' }",
 			"@{ Name = 'start'; Desc = 'Start a background UI server' }",
 			"@{ Name = 'plugins'; Desc = 'Sync plugins' }",
 			"'-b', '--trusted-origin'",
@@ -395,6 +399,7 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 		"nushell": {
 			`export extern "skillshare backup files"`,
 			`export extern "skillshare audit rules"`,
+			`{ value: "builtin", description: "Turn built-in rules on or off" }`,
 			`export extern "skillshare status"`,
 			`subcommand?: string@"nu-complete skillshare ui"`,
 			"--trusted-origin: string",
@@ -615,17 +620,17 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	for shell, commands := range map[string]string{
-		"bash":       "init list show write delete instructions",
-		"zsh":        "(init list show write delete instructions)",
-		"fish":       "-a 'init list show write delete instructions'",
+		"bash":       "init list show write delete instructions recall doctor brief handoff resume",
+		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume)",
+		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume'",
 		"powershell": "'extras memory' = @(",
-		"nushell":    "[init list show write delete instructions]",
+		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume]",
 	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete"} {
 				result.AssertOutputContains(t, flag)
 			}
 		})

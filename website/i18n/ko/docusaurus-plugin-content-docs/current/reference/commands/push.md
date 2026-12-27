@@ -120,7 +120,7 @@ skillshare push    # 내 변경 사항 push
 3. 결과를 push합니다
 4. `pull`처럼 git root scope에 포함된 항목에 대해 target을 sync합니다
 
-병합 중 충돌이 발생하면 아무것도 push되지 않고 target도 sync되지 않습니다. 변경 사항은 로컬에 커밋된 상태로 남아 있으니, 충돌을 해결한 뒤 `skillshare push --pull`을 다시 실행하세요. push는 성공했지만 target sync가 실패한 경우에는 remote가 이미 업데이트되었으므로 출력된 `skillshare sync ... --global` 명령(`git_root`에 맞는 리소스별 명령)을 실행해 다시 시도하세요.
+병합 중 충돌이 발생하면 병합이 취소되고 아무것도 push되지 않고 target도 sync되지 않습니다. 변경 사항은 로컬에 커밋된 상태로 남아 있으니, [`pull`](/docs/reference/commands/pull)의 설명대로 remote를 직접 병합한 뒤 `skillshare push --pull`을 다시 실행하세요. 직접 시작한 병합에 해결되지 않은 충돌이 남아 있으면 dry run을 포함해 `push`와 `commit`이 중단되고 해당 파일을 표시합니다. push는 성공했지만 target sync가 실패한 경우에는 remote가 이미 업데이트되었으므로 출력된 `skillshare sync ... --global` 명령(`git_root`에 맞는 리소스별 명령)을 실행해 다시 시도하세요.
 
 `git_root: root`에서 병합으로 remote가 추적하는 `config.yaml`이 들어오면, `push --pull`은 이 머신의 사본을 유지하고 같은 push에서 remote의 `config.yaml`을 제거합니다.
 

@@ -80,7 +80,9 @@ skillshare sync
 
 在記錄檔案 hash 之前安裝的 skill，會維持「local source」狀態，直到執行 update 或重新安裝。在 project mode 中，相對路徑（如 `./vendor/my-skill`）以 project root 為基準解析。
 
-在 dashboard 中安裝一個還包含子 skill 的目錄的根時，只會複製該根目錄的 `SKILL.md`。此時 `check` 只比對 `SKILL.md`，`update` 也只重新複製 `SKILL.md`。
+在 dashboard 中或用 `install -s` 選擇一個還包含子 skill 的目錄的根時，只會複製該根目錄的 `SKILL.md`。此時 `check` 只比對 `SKILL.md`，`update` 也只重新複製 `SKILL.md`。
+
+從本機資料夾中選取的 skill 和 agent（`skillshare install ./pack -s pdf -a tutor`，或在 dashboard 中選取）會與該資料夾中各自的檔案比對。所選 skill 內部的其他 skill 不算在內：`check` 會忽略它們，`update` 也不會複製它們。
 
 ## 上游新增的 Skills {#new-skills-upstream}
 
@@ -250,7 +252,7 @@ skillshare check agents -p           # 檢查 project agents
 skillshare check --all               # 同時檢查 skills 與 agents
 ```
 
-每個 agent 都會與安裝時的分支比對。該分支有新的 commit、但 agent 檔案沒有變更時，仍算 up to date。安裝後被你編輯過的 agent 會被回報為 drifted；當 upstream 也有更新版本時，其 `message` 以 `update available upstream` 結尾，`--json` 會設定 `"upstreamChanged": true`，並且可用 `skillshare update agents <name> --merge` 合併。記錄的 source 被先前的 `update agents` 弄丟的 agent 會回報 `error` 並提示重新安裝，請參閱[疑難排解](/docs/troubleshooting/common-errors#agent-source-lost)。
+每個 agent 都會與安裝時的分支或本機資料夾比對。該分支有新的 commit、但 agent 檔案沒有變更時，仍算 up to date。安裝後被你編輯過的 agent 會被回報為 drifted；當 upstream 也有更新版本時，其 `message` 以 `update available upstream` 結尾，`--json` 會設定 `"upstreamChanged": true`，並且可用 `skillshare update agents <name> --merge` 合併。記錄的 source 被先前的 `update agents` 弄丟的 agent 會回報 `error` 並提示重新安裝，請參閱[疑難排解](/docs/troubleshooting/common-errors#agent-source-lost)。
 
 若不加 `agents` 參數或 `--all`，`check` 僅針對 skills 運作（預設行為）。詳見 [Agents](/docs/understand/agents) 了解背景概念。
 

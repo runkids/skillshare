@@ -2,14 +2,17 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"skillshare/internal/install"
 	"skillshare/internal/sourcewalk"
+	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 )
 
@@ -19,6 +22,86 @@ type updateTarget struct {
 	isRepo bool                   // true for tracked repos (_-prefixed git repos)
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 	alone  bool                   // not updated from the fetch its repository's other skills share
+}
+
+// nestedInstalls maps each folder that holds a separate install to why it
+// cannot be updated, which would replace it whole.
+func nestedInstalls(root string, store *install.MetadataStore, walk sourcewalk.Options) map[string]*install.NestedSkillError {
+	installs := make(map[string]*install.MetadataEntry)
+	repos, _ := install.GetTrackedRepos(root, walk)
+	for _, rel := range repos {
+		installs[rel] = &install.MetadataEntry{Tracked: true}
+	}
+	for _, key := range store.List() {
+		rel := install.KeyToRelPath(key, store.Get(key))
+		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+			installs[rel] = store.Get(key)
+		}
+	}
+	nested := make(map[string]*install.NestedSkillError)
+	for _, rel := range slices.Sorted(maps.Keys(installs)) {
+		for dir := path.Dir(rel); dir != "." && dir != "/" && nested[dir] == nil; dir = path.Dir(dir) {
+			nested[dir] = &install.NestedSkillError{Parent: dir, Child: rel, Bundle: installs[rel].Bundle, Tracked: installs[rel].Tracked}
+		}
+	}
+	return nested
+}
+
+type refusedFolders []updateJSONItem
+
+// addTo counts the folders in the result of the only item that was updated.
+// That path prints no summary, so one is added for them; --json silences it.
+func (folders refusedFolders) addTo(result *updateResult, err error, opts *updateOptions) {
+	result.skipped += len(folders)
+	result.items = append(result.items, folders...)
+	if len(folders) > 0 && err == nil && !opts.dryRun {
+		ui.UpdateSummary(ui.UpdateStats{Updated: result.updated, Skipped: result.skipped, Pruned: result.pruned, SecurityFailed: result.securityFailed})
+	}
+}
+
+// updateTargetForDir picks what --all updates at dir: a tracked repo, or a
+// recorded install as one item. A folder it must not replace is noted in
+// folders, with the returned warning, so that the skills in it are still found.
+func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, nested map[string]*install.NestedSkillError, follow *sourcewalk.Follow, parseOpts install.ParseOptions) (updateTarget, bool, string) {
+	rel, _ := filepath.Rel(root, dir)
+	if install.IsTrackedCheckout(dir) {
+		return updateTarget{name: rel, path: dir, isRepo: true}, true, ""
+	}
+	entry := store.GetExact(rel)
+	if entry == nil || entry.Source == "" || entry.Bundle != "" {
+		return updateTarget{}, false, ""
+	}
+	_, statErr := os.Stat(filepath.Join(dir, "SKILL.md"))
+	isFolder := statErr != nil
+	if isFolder && (entry.Tracked || entry.FileHashes["SKILL.md"] != "") {
+		// The record is of a missing repo, which is reported as one, or of a
+		// skill that is gone from this folder.
+		return updateTarget{}, false, ""
+	}
+	source, sourceErr := install.RecordedSource(entry, parseOpts)
+	if isFolder && sourceErr == nil && source.Type != install.SourceTypeLocalPath {
+		return updateTarget{}, false, "" // --all replaces only local folders
+	}
+	slashRel := filepath.ToSlash(rel)
+	var reason, advice string
+	if held := nested[slashRel]; held != nil {
+		reason = held.Error()
+	} else if isFolder {
+		from := ""
+		if sourceErr == nil {
+			from = source.Path
+		}
+		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow)
+	}
+	if reason == "" {
+		return updateTarget{name: rel, path: dir, meta: entry}, true, ""
+	}
+	*folders = append(*folders, updateJSONItem{Name: rel, Type: "skill", Status: "skipped", Error: reason})
+	warning := fmt.Sprintf("%s was not updated: %s", slashRel, reason)
+	if advice != "" {
+		warning += "; " + advice
+	}
+	return updateTarget{}, false, warning
 }
 
 // updatableItems is a source's tracked repos and updatable skills. They are

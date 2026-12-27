@@ -406,6 +406,11 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 		logInstallOp(config.ProjectConfigPath(cwd), result.Source, start, err, logSummary)
 	}()
 
+	release, err := lockProjectChange(cwd, false, false)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := ensureProjectConfig(cwd); err != nil {
 		return err
 	}

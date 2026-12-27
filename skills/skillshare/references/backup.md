@@ -13,7 +13,7 @@ skillshare backup agents         # Agent targets
 skillshare backup --all          # Skills + agents
 skillshare backup --list [-p]    # List existing backups (-p: the project's)
 skillshare backup --cleanup [-p] # Remove old snapshots and abandoned incomplete directories
-skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (timestamp from --list)
+skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (timestamp from --list; `backup agents` in a project implies -p)
 ```
 
 **Location:** `~/.local/share/skillshare/backups/<timestamp>/` (XDG data dir, not config). Project agent backups: `.skillshare/backups/`.
@@ -32,7 +32,7 @@ skillshare backup files show <path>                           # Versions, newest
 skillshare backup files restore <path> <id> [--unlink] [--dry-run]
 ```
 
-IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. In a project, only files inside it or its skills and agents sources. A target named `files` needs `backup -t files`.
+IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `delete`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. Project mode covers its files, skills and agents sources and its own handoff backups. Use `-g` to restore a deleted handoff when the checkout is gone. A target named `files` needs `backup -t files`.
 
 The dashboard's **Settings › Backup** has the same in three tabs: **Target folders**, **Files**, **MCP** (also in project mode, scoped to the project).
 

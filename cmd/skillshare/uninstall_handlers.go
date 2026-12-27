@@ -292,7 +292,12 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		for _, d := range discovered {
 			topDirs[topLevelDir(d.RelPath)] = true
 		}
+		dirs := make([]string, 0, len(topDirs))
 		for dir := range topDirs {
+			dirs = append(dirs, dir)
+		}
+		slices.Sort(dirs)
+		for _, dir := range dirs {
 			skillPath := filepath.Join(mode.sourceDir, dir)
 			targets = append(targets, &uninstallTarget{
 				name:          dir,
@@ -424,15 +429,51 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 	checks := uninstall.Preflight(checkItems, mode.options())
+	var linkedRoots []error
 	for _, err := range checks {
 		var gitErr *uninstall.StatusError
 		if err == nil || errors.Is(err, uninstall.ErrDirty) || errors.As(err, &gitErr) {
 			continue // tracked-repo state, reported in the pre-flight phase
 		}
+		if errors.Is(err, sourcefs.ErrLinkedSkillRoot) {
+			linkedRoots = append(linkedRoots, err)
+			continue
+		}
 		if opts.jsonOutput {
 			return jsonError(err)
 		}
 		return err
+	}
+	if len(linkedRoots) > 0 {
+		if len(targets) == 1 && len(resolveWarnings) == 0 {
+			err := linkedRoots[0]
+			if opts.jsonOutput {
+				return jsonError(err)
+			}
+			return err
+		}
+		keptTargets := make([]*uninstallTarget, 0, len(targets)-len(linkedRoots))
+		keptChecks := make([]error, 0, len(checks)-len(linkedRoots))
+		for i, err := range checks {
+			if errors.Is(err, sourcefs.ErrLinkedSkillRoot) {
+				resolveWarnings = append(resolveWarnings, err.Error())
+				if !opts.jsonOutput {
+					ui.Warning("Skipping %s", err.Error())
+				}
+				continue
+			}
+			keptTargets = append(keptTargets, targets[i])
+			keptChecks = append(keptChecks, err)
+		}
+		targets = keptTargets
+		checks = keptChecks
+		if len(targets) == 0 {
+			noTargetsErr := fmt.Errorf("no valid skills to uninstall")
+			if opts.jsonOutput {
+				return jsonError(noTargetsErr)
+			}
+			return noTargetsErr
+		}
 	}
 
 	// --- Phase 3: DISPLAY ---

@@ -164,11 +164,11 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	tempDest := filepath.Join(tempDir, "skill")
 
 	entry := opts.MergeBase
-	if entry == nil && source.IsGit() {
+	if entry == nil && (source.IsGit() || source.Type == SourceTypeLocalPath) {
 		entry = recordedEntry(destPath, opts.SourceDir)
 	}
 	recordedSubdir := ""
-	if entry != nil && repoURLsMatch(entry.RepoURL, source.CloneURL) {
+	if entry != nil && source.IsGit() && repoURLsMatch(entry.RepoURL, source.CloneURL) {
 		recordedSubdir = entry.Subdir
 	}
 
@@ -203,6 +203,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	updatedMeta := readTempUpdateMeta(tempDir)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
+		if !source.IsGit() && updatedMeta.Layout == LayoutDirectory && entry.leavesOutNestedSkills() {
+			updatedMeta.Layout = LayoutOwnFiles
+		}
 	}
 	trimmed, err := keepInstalledShape(entry, source, tempDest)
 	if err != nil {
@@ -219,6 +222,22 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// with a plain folder.
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
 		return nil, fmt.Errorf("the new version has no SKILL.md; kept the installed skill")
+	}
+	// So would a source folder that was emptied, or is not mounted.
+	if !skillFileExists(tempDest) && !holdsSkill(tempDest) && holdsSkill(destPath, opts.SourceFollow) {
+		return nil, fmt.Errorf("the source has no skills; kept the installed ones")
+	}
+	rel, err := filepath.Rel(opts.SourceDir, destPath)
+	if err != nil {
+		return nil, err
+	}
+	if opts.MergeBase == nil {
+		if entry == nil {
+			entry = recordedEntry(destPath, opts.SourceDir)
+		}
+		if err := CheckFolderAdditions(filepath.ToSlash(rel), destPath, tempDest, entry, opts.SourceFollow); err != nil {
+			return nil, err
+		}
 	}
 	// The repository listing reaches the caller even when the merge leaves this
 	// skill alone, so a sibling added upstream is reported and not absorbed.
@@ -240,6 +259,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 			}
 			result.Action = "up-to-date"
 			return result, nil
+		}
+		if err := checkMergeAdditions(filepath.ToSlash(rel), destPath, opts.MergeBase); err != nil {
+			return nil, err
 		}
 	}
 

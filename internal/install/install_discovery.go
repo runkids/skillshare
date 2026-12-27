@@ -80,6 +80,9 @@ func discoverLocalImpl(source *Source) (*DiscoveryResult, error) {
 
 	info, err := os.Stat(source.Path)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("source path does not exist: %s", source.Path)
+		}
 		return nil, fmt.Errorf("cannot access source path: %w", err)
 	}
 	if !info.IsDir() {

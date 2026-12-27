@@ -207,7 +207,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 			if _, keepLegacy := legacyNames[managedName]; keepLegacy {
 				continue
 			}
-			if !validNames[managedName] && !empty.Keeps(managedName) {
+			if !validNames[managedName] && !manifest.ForgetReplacedCopy(managedName, filepath.Join(sc.Path, managedName), source) && !empty.Keeps(managedName) {
 				dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "prune", Reason: "orphan copy", Kind: kindSkill})
 			}
 		}

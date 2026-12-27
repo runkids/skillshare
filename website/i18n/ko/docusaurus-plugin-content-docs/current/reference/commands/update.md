@@ -57,7 +57,7 @@ flowchart TD
 
 ### 일반 Skill의 경우
 
-원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다.
+원격 source에서 설치한 skill은 해당 source에서 재설치됩니다. 로컬 경로에서 설치한 skill(`skillshare install /path/to/skill`)은 그 경로에서 다시 복사되므로 `update`가 그곳의 변경 사항을 반영합니다. 경로가 변경되었는지는 [`check`](./check.md#local-path-installs)가 알려 줍니다. `-s`나 `-a`로 로컬 폴더에서 고른 skill과 agent도 마찬가지입니다.
 
 ```mermaid
 flowchart TD
@@ -122,7 +122,7 @@ skillshare update --all --json
 
 `up_to_date` 또는 `pruned`로 집계된 skill은 `items`에 포함되지 않습니다.
 
-선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. 이러한 경고는 `skipped` 값을 늘리거나 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
+선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. `--all`이 설치된 폴더를 건너뛴 이유도 여기에 표시됩니다. 이런 폴더는 `skipped`에 집계되고 자체 항목이 있습니다. 그 밖의 경고는 `skipped` 값을 늘리지 않으며, 어떤 경고도 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
 
 `new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
@@ -244,7 +244,7 @@ skillshare update --all
 
 이는 다음을 업데이트합니다:
 1. 모든 tracked 저장소(git pull)
-2. source metadata가 있는 모든 skill(upstream이 바뀌었을 때 재설치)
+2. source metadata가 있는 모든 skill(upstream이 바뀌었을 때 재설치). 여러 skill이 들어 있는 로컬 폴더는 하나의 항목으로 업데이트합니다. [`--all`이 건너뛰는 폴더](#folders-skipped-by---all)를 참고하세요.
 
 `update --all`과 `update --group`은 원격 skill을 저장소별로 묶어 저장소마다 한 번만 clone합니다. upstream에서 폴더가 바뀌지 않은 skill은 그대로 두고 up to date로 집계합니다. 단, 폴더에 symlink가 있는 skill은 예외입니다. 폴더가 바뀌지 않아도 파일이 바뀔 수 있으므로 upstream commit이 바뀔 때마다 다시 설치합니다. `.agents/skills/<name>`처럼 폴더를 가리키는 링크로 설치한 skill은 링크가 가리키는 폴더로 비교합니다. 한 명령에서 여러 skill을 이름으로 지정해도 같습니다. 모든 skill을 다시 설치하려면 `--force`를 사용하세요. skill이 하나뿐이면 항상 다시 설치합니다. 저장소 하위 폴더에서 같은 파일을 다시 설치하면 `.metadata.json`은 바뀌지 않으므로, Git으로 관리하는 skills source는 깨끗하게 유지됩니다. 설치 후 파일을 변경한 skill은 어떤 경우에도 `--merge` 또는 `--force`를 추가하기 전까지 건너뜁니다([충돌 처리](#충돌-처리) 참고). 저장소를 가져오지 못하면 해당 skill은 skipped로 집계되고, 저장소와 오류를 알려 주는 경고가 표시됩니다. URL에 포함된 인증 정보는 제거됩니다.
 
@@ -291,6 +291,18 @@ Next
 이는 global mode와 project(`-p`) mode 모두에 적용됩니다. metadata로부터 클론을 다시 생성하려면 인수 없이 [install](/docs/reference/commands/install)을 실행하세요([Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) 참고).
 
 global mode에서는 checkout이 없는 불필요한 선언을 `skillshare uninstall <name> -g`로 제거할 수도 있습니다. trash로 이동하지 않으므로 trash에서 복원할 수 없습니다. project mode에서는 `skillshare uninstall <name> -p`로 공유 `config.yaml`에서도 제거할 수 있습니다.
+
+### `--all`이 건너뛰는 폴더 {#folders-skipped-by---all}
+
+여러 skill이 들어 있는 로컬 폴더를 업데이트하면 폴더 전체가 교체됩니다. 따라서 `update --all`은 다음과 같은 경우 `--force`를 사용해도 폴더를 그대로 두고 이유를 표시합니다.
+
+- 설치할 때 없던 skill, Git 저장소 또는 폴더 링크가 들어 있는 경우
+- 설치할 때 있던 skill을 제거하거나 옮기거나 삭제했지만 소스에는 아직 있는 경우
+- 디스크가 마운트되지 않은 경우처럼 소스에 일부 또는 모든 skill이 더 이상 없는 경우
+- 아주 오래된 설치처럼 설치 기록에 파일 목록이 없는 경우
+- skill 없이 설치된 경우(이전 버전에서는 경고만 표시하고 설치했습니다). `skillshare uninstall <name>`으로 제거할 수 있습니다
+
+별도로 설치한 다른 skill이 들어 있는 skill 폴더도 건너뜁니다. 먼저 추가한 내용을 다른 곳으로 옮기세요. skill은 `skillshare move`로 옮길 수 있습니다. 폴더 전체를 소스와 같게 하려면 이름을 지정하세요: `skillshare update team/pack`. 이렇게 하면 제거했던 skill은 다시 생기고 소스에서 없어진 skill은 삭제됩니다. 위 첫 번째 항목에 해당하는 내용이나 별도로 설치한 skill이 폴더에 있거나 소스에 skill이 하나도 없으면 `--force`를 사용해도 업데이트를 거부합니다. `--group`도 마찬가지입니다. 아주 오래된 설치 기록에는 파일 목록이 없으므로 소스에서 없어진 skill도 추가한 것으로 취급합니다. 이 skill도 다른 곳으로 옮기세요. 직접 추가한 skill과 Git 저장소까지 포함해 폴더를 교체하려면(추가한 내용은 삭제됩니다) 같은 `--into`를 지정해 `skillshare install <source> --force`로 다시 설치하세요. 로컬 설치를 업데이트할 때마다 파일을 수정한 내용은 덮어쓰고, 추가한 다른 파일은 삭제합니다.
 
 ## 압축 해제한 플러그인의 Skill
 
@@ -393,7 +405,7 @@ skillshare update --all --skip-audit
 
 ### 수락된 Findings {#accepted-findings}
 
-`--force`로 gate를 재정의하거나(또는 프롬프트에서 `y`로 응답하면), 수락한 findings는 `.metadata.json`의 `audit_accepted` 아래에 기록됩니다. 이후 동일한 skill의 업데이트는 정확히 동일한 findings에서 더 이상 차단되지 않으므로, `update --all`을 실행할 때마다 `--force`를 반복할 필요가 없습니다. 대시보드 **Updates** 탭의 Force Retry도 같은 방식으로 기록하며, 어느 쪽에서 수락한 findings든 양쪽 모두에서 적용됩니다.`skillshare audit --respect-accepted`와 대시보드의 **Audit** 페이지도 이를 적용합니다. [audit — 수락된 Findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
+`--force`로 gate를 재정의하거나(또는 프롬프트에서 `y`로 응답하면), 수락한 findings는 `.metadata.json`의 `audit_accepted` 아래에 기록됩니다. 이후 동일한 skill의 업데이트는 정확히 동일한 findings에서 더 이상 차단되지 않으므로, `update --all`을 실행할 때마다 `--force`를 반복할 필요가 없습니다. 대시보드 **Updates** 탭의 Force Retry도 같은 방식으로 기록하며, 어느 쪽에서 수락한 findings든 양쪽 모두에서 적용됩니다.`skillshare audit --respect-accepted`와 대시보드의 **Audit** 페이지도 이를 적용하며, Audit 페이지에서는 finding을 하나씩 승인하거나 승인을 취소할 수도 있습니다. [audit — 수락된 Findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
 
 ```
   1 previously accepted finding skipped
@@ -479,7 +491,7 @@ skillshare update my-skill --force
 
 폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하면 그 skill까지 삭제되므로, `update`와 `install --force`가 교체를 거부합니다. 안쪽 skill이 플러그인을 unpack한 것이면 다른 `--into`로 플러그인을 다시 unpack한 뒤 남아 있는 편집된 복사본을 `skillshare move`로 옮기세요. 안쪽 폴더가 tracked repo이면 변경 사항을 push하거나 복사해 둔 뒤 제거하고 skill 밖에 다시 설치하세요. 그 외에는 안쪽 skill을 `skillshare move`로 밖으로 옮기세요.
 
-설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요.
+설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요. 로컬 폴더에서 설치한 agent에는 병합의 기준이 될 버전 기록이 없습니다. 편집 내용을 바꾸려면 `skillshare update agents <name> --force`를 실행하거나 대시보드에서 **Force Retry**를 사용하세요.
 
 ### upstream 변경 사항 병합 {#merging-upstream-changes}
 

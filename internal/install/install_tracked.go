@@ -6,11 +6,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
+	"skillshare/internal/utils"
 )
 
 // localFileURL builds the file:// URL for a local path. A Windows drive path
@@ -244,12 +247,26 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 
 	// Also discover agents in the tracked repo
 	agents := discoverAgents(clonePath, len(skills) > 0)
+	if opts.Kind == "agent" && len(agents) == 0 {
+		agents = looseTrackedAgents(clonePath, skills)
+	}
 	result.AgentCount = len(agents)
 	if len(agents) > 0 {
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
 		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+	}
+
+	// Tracking a kind the repository lacks would report success with nothing to
+	// sync. An empty repository may still be tracked to follow what it adds.
+	if opts.Kind == "agent" && len(agents) == 0 || opts.Kind == "skill" && len(skills) == 0 && len(agents) > 0 {
+		return nil, &TrackedKindMissingError{
+			Kind:   opts.Kind,
+			Skills: len(skills),
+			Agents: len(agents),
+			Local:  localCloneSource(source) != "",
+		}
 	}
 
 	if len(skills) == 0 && len(agents) == 0 {
@@ -382,6 +399,50 @@ func (e *TrackedPartMissingError) Error() string {
 		e.Repo, strings.Join(e.Held, ", "), want, want)
 	if len(e.Dropped) > 0 {
 		msg += fmt.Sprintf(" Replacing it removes %s.", strings.Join(e.Dropped, ", "))
+	}
+	return msg
+}
+
+// looseTrackedAgents finds the agents of a repository that holds skills and
+// keeps its agents outside an agents/ folder. Sync delivers every .md file of a
+// tracked repo without that folder; those of a skill in a folder of its own are
+// the skill's, not agents.
+func looseTrackedAgents(repoPath string, skills []SkillInfo) []AgentInfo {
+	if info, err := os.Stat(filepath.Join(repoPath, "agents")); err == nil && info.IsDir() {
+		return nil
+	}
+	var agents []AgentInfo
+	for _, agent := range scanAgentDir(repoPath, repoPath) {
+		parts := strings.Split(agent.Path, "/")
+		inSkill := slices.ContainsFunc(skills, func(s SkillInfo) bool {
+			return strings.HasPrefix(agent.Path, s.Path+"/")
+		})
+		if !inSkill && !slices.ContainsFunc(parts, utils.IsHidden) && !resource.ConventionalExcludes[agent.FileName] {
+			agents = append(agents, agent)
+		}
+	}
+	return agents
+}
+
+// TrackedKindMissingError refuses to track a repository for a kind of resource
+// it does not hold.
+type TrackedKindMissingError struct {
+	Kind   string // the requested kind, "skill" or "agent"
+	Skills int    // the skills the repository holds
+	Agents int    // the agents it holds
+	Local  bool   // the repository is on this machine
+}
+
+func (e *TrackedKindMissingError) Error() string {
+	holds := "no skills or agents"
+	if e.Skills > 0 {
+		holds = fmt.Sprintf("%d skill(s) and no agents", e.Skills)
+	} else if e.Agents > 0 {
+		holds = fmt.Sprintf("%d agent(s) and no skills", e.Agents)
+	}
+	msg := fmt.Sprintf("no %ss to track: this repository holds %s", e.Kind, holds)
+	if e.Local {
+		msg += " (only committed files count)"
 	}
 	return msg
 }

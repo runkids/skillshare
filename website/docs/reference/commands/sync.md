@@ -604,6 +604,8 @@ Agent sync supports all three modes (merge, copy, symlink), matching the target'
 
 Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
 
+When your own file, or a live link to a file elsewhere, already has an agent's name, sync keeps it in merge and copy mode and prints `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` lists it as `Local override`. A target with an [extension](/docs/understand/agents#extensions) overwrites what has the name of its output.
+
 ---
 
 ## Sync Plugins
@@ -709,6 +711,8 @@ Source files live under the `extras/` subdirectory:
 | `symlink` | Entire source directory symlinked to target path |
 
 In merge mode, only broken symlinks and symlinks into the extra's source are pruned — user-created local files and live links to other locations are preserved.
+
+For an extra that is a folder, in merge and copy mode, a file of your own under a synced name, or a link there that leads somewhere else, is kept too: sync counts it as skipped, and `--force` replaces it. Broken links and links into the extra's source are replaced without `--force`. If the source file is itself a link and yours leads to the same file, merge mode leaves your link and copy mode replaces it with a copy. When two extras in one folder have a file with the same name, the one already there stays and the other is skipped; give one of them another folder to sync both.
 
 On Windows without Developer Mode, merge mode (and a [single-file extra](./extras.md#single-file-extras) in symlink mode) copies files instead, reports the target as `(copy)`, and prints `file links need Windows Developer Mode; copying instead` under it. These copies are updated and pruned like links, and replaced with links once file links work.
 

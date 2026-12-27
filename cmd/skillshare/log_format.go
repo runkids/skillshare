@@ -233,6 +233,9 @@ func formatAuditRulesLogPairs(args map[string]any) []logDetailPair {
 	if action, ok := logArgString(args, "action"); ok && action != "" {
 		pairs = append(pairs, logDetailPair{key: "action", value: action})
 	}
+	if state, ok := logArgString(args, "state"); ok && state != "" {
+		pairs = append(pairs, logDetailPair{key: "state", value: state})
+	}
 	if pattern, ok := logArgString(args, "pattern"); ok && pattern != "" {
 		pairs = append(pairs, logDetailPair{key: "pattern", value: pattern})
 	}
@@ -254,6 +257,9 @@ func formatAuditRulesLogDetail(args map[string]any) string {
 
 	if action, ok := logArgString(args, "action"); ok && action != "" {
 		parts = append(parts, action)
+	}
+	if state, ok := logArgString(args, "state"); ok && state != "" {
+		parts = append(parts, "state="+state)
 	}
 	if pattern, ok := logArgString(args, "pattern"); ok && pattern != "" {
 		parts = append(parts, "pattern="+pattern)

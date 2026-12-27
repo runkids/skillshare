@@ -151,6 +151,58 @@ func TestHandleAuditPolicy_SavesProfile(t *testing.T) {
 	}
 }
 
+// postBuiltinRules posts to the switch handler and decodes the state it
+// returns. It calls the handler directly, as other project-mode tests do,
+// because the router reloads a project config the temporary root lacks.
+func postBuiltinRules(t *testing.T, s *Server, body string) (int, audit.BuiltinRulesState) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/audit/rules/builtin", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	s.handleSetBuiltinRules(rr, req)
+	var resp struct {
+		Builtin audit.BuiltinRulesState `json:"builtin"`
+	}
+	if rr.Code == http.StatusOK {
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		t.Logf("%d: %s", rr.Code, rr.Body.String())
+	}
+	return rr.Code, resp.Builtin
+}
+
+// The rule semantics are tested in internal/audit; this covers the request,
+// the mode it applies to and the state the dashboard reads back.
+func TestHandleSetBuiltinRules(t *testing.T) {
+	s, _ := newTestServer(t)
+	t.Cleanup(audit.ResetGlobalCache)
+
+	if code, _ := postBuiltinRules(t, s, `{}`); code != http.StatusBadRequest {
+		t.Fatalf("missing enabled: expected 400, got %d", code)
+	}
+
+	code, state := postBuiltinRules(t, s, `{"enabled":false}`)
+	if code != http.StatusOK || state.Enabled || state.Source != audit.BuiltinSourceGlobal {
+		t.Fatalf("turn off: %d, %+v", code, state)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/rules/compiled", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	var compiled struct {
+		Builtin audit.BuiltinRulesState `json:"builtin"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &compiled); err != nil || compiled.Builtin != state {
+		t.Fatalf("compiled builtin = %+v, %v; want %+v", compiled.Builtin, err, state)
+	}
+
+	s.projectRoot = t.TempDir()
+	code, state = postBuiltinRules(t, s, `{"enabled":true}`)
+	if code != http.StatusOK || !state.Enabled || state.Source != audit.BuiltinSourceProject {
+		t.Fatalf("project on: %d, %+v", code, state)
+	}
+}
+
 func TestHandleToggleRule_RefusesWhatHasNoEffect(t *testing.T) {
 	s, _ := newTestServer(t)
 	toggle := func(body string) int {

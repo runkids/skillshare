@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"skillshare/internal/install"
 )
 
 func createSkill(t *testing.T, dir, name, content string) {
@@ -395,6 +397,70 @@ func TestWriteIndex_NilIndex(t *testing.T) {
 	}
 }
 
+func TestBuildIndex_YAMLBlockDescriptionsAndComments(t *testing.T) {
+	source := t.TempDir()
+	createSkill(t, source, "inline", "---\nname: inline\ndescription: Paint watercolors\n---\n# Body")
+	createSkill(t, source, "literal-strip", "---\nname: literal-strip\ndescription: |-\n  Paint watercolors\n---\n# Body")
+	createSkill(t, source, "folded-strip", "---\nname: folded-strip\ndescription: >-\n  Paint\n  watercolors\n---\n# Body")
+	createSkill(t, source, "commented", "---\nname: commented\ndescription: Paint watercolors # backstage\ntags: art, paint # backstage\n---\n# Body")
+
+	idx, err := BuildIndex(source, false, false)
+	if err != nil {
+		t.Fatalf("BuildIndex: %v", err)
+	}
+	if len(idx.Skills) != 4 {
+		t.Fatalf("got %d skills, want 4", len(idx.Skills))
+	}
+
+	byName := make(map[string]SkillEntry, len(idx.Skills))
+	for _, s := range idx.Skills {
+		byName[s.Name] = s
+	}
+	for _, name := range []string{"inline", "literal-strip", "folded-strip", "commented"} {
+		if got := byName[name].Description; got != "Paint watercolors" {
+			t.Errorf("%s description = %q, want %q", name, got, "Paint watercolors")
+		}
+	}
+	if !slices.Equal(byName["commented"].Tags, []string{"art", "paint"}) {
+		t.Errorf("commented tags = %v, want [art paint]", byName["commented"].Tags)
+	}
+}
+
+func TestBuildIndex_RelativeLocalSourceFallsBackToRelPath(t *testing.T) {
+	source := t.TempDir()
+	absOrigin := filepath.Join(t.TempDir(), "abs-guide")
+	createSkill(t, source, "rel-guide", "---\nname: rel-guide\ndescription: Relative install\n---\n# Rel")
+	createSkill(t, source, "abs-guide", "---\nname: abs-guide\ndescription: Absolute install\n---\n# Abs")
+	createSkill(t, source, "remote-guide", "---\nname: remote-guide\ndescription: Remote install\n---\n# Remote")
+
+	store := install.NewMetadataStore()
+	store.Set("rel-guide", &install.MetadataEntry{Source: "./vendor/guide", Type: "local"})
+	store.Set("abs-guide", &install.MetadataEntry{Source: absOrigin, Type: "local"})
+	store.Set("remote-guide", &install.MetadataEntry{Source: "github.com/org/repo/remote-guide", Type: "github-subdir"})
+	if err := store.Save(source); err != nil {
+		t.Fatalf("save metadata: %v", err)
+	}
+
+	idx, err := BuildIndex(source, false, false)
+	if err != nil {
+		t.Fatalf("BuildIndex: %v", err)
+	}
+	byName := make(map[string]SkillEntry, len(idx.Skills))
+	for _, s := range idx.Skills {
+		byName[s.Name] = s
+	}
+
+	if got := byName["rel-guide"].Source; got != "rel-guide" {
+		t.Errorf("rel-guide source = %q, want %q", got, "rel-guide")
+	}
+	if got := byName["abs-guide"].Source; got != absOrigin {
+		t.Errorf("abs-guide source = %q, want %q", got, absOrigin)
+	}
+	if got := byName["remote-guide"].Source; got != "github.com/org/repo/remote-guide" {
+		t.Errorf("remote-guide source = %q, want %q", got, "github.com/org/repo/remote-guide")
+	}
+}
+
 // A skill the user wrote must not be published with the source of an installed
 // skill of the same name (#1486): installing it from the hub would fetch the
 // other one.
@@ -450,5 +516,83 @@ func TestPublishedSource_IsNotBorrowedFromANamesake(t *testing.T) {
 	}
 	if !maps.Equal(draft, wantDraft) {
 		t.Errorf("draft sources = %v, want %v", draft, wantDraft)
+	}
+}
+
+// A folder with a dot reads as a host, so its skills are published as ./ paths,
+// which the search and the dashboard import both resolve against sourcePath.
+func TestBuildIndex_DottedFolderImportsAsLocal(t *testing.T) {
+	source := t.TempDir()
+	createSkill(t, source, "team.one/sub/authored", "---\nname: authored\ndescription: d\n---\n")
+	createSkill(t, source, "top.level", "---\nname: top.level\ndescription: d\n---\n")
+	idx, err := BuildIndex(source, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A single name cannot be a host, and released versions resolve it as it is.
+	want := map[string]string{"authored": "./team.one/sub/authored", "top.level": "top.level"}
+	for _, s := range idx.Skills {
+		if s.Source != want[s.Name] {
+			t.Errorf("%s source = %q, want %q", s.Name, s.Source, want[s.Name])
+		}
+	}
+	raw, err := json.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := ImportDraft(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range draft.Entries {
+		name := field(e.Data, "name")
+		if got, want := field(e.Data, "source"), filepath.Join(source, want[name]); got != want {
+			t.Errorf("imported %s source = %q, want %q", name, got, want)
+		}
+	}
+}
+
+// The dashboard's candidates and the index describe a skill the same way.
+func TestIndexAndCandidates_AgreeOnTextAndLocalSource(t *testing.T) {
+	source := t.TempDir()
+	for name, front := range map[string]string{
+		"comment": "description: Paint watercolors # backstage",
+		"literal": "description: |\n  Paint\n  watercolors",
+		"number":  "description: 1.10\ntags: 1.10",
+		"broken":  "argument-hint: [file] [mode]\ndescription: |\n  Paint\n  watercolors",
+	} {
+		createSkill(t, source, name, "---\nname: "+name+"\n"+front+"\n---\n")
+	}
+	store := install.NewMetadataStore()
+	store.Set("comment", &install.MetadataEntry{Source: "./vendor/comment", Type: "local"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+
+	idx, err := BuildIndex(source, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates, err := DraftCandidates(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"comment": "Paint watercolors", "literal": "Paint watercolors", "number": "1.10", "broken": "Paint watercolors"}
+	for _, s := range idx.Skills {
+		if s.Description != want[s.Name] {
+			t.Errorf("index %s description = %q, want %q", s.Name, s.Description, want[s.Name])
+		}
+		if s.Name == "number" && !slices.Equal(s.Tags, []string{"1.10"}) {
+			t.Errorf("number tags = %v", s.Tags)
+		}
+	}
+	for _, c := range candidates {
+		name := field(c.Data, "name")
+		if got := field(c.Data, "description"); got != want[name] {
+			t.Errorf("candidate %s description = %q, want %q", name, got, want[name])
+		}
+		if got := field(c.Data, "source"); got != filepath.Join(source, name) {
+			t.Errorf("candidate %s source = %q", name, got)
+		}
 	}
 }

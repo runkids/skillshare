@@ -126,15 +126,17 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
 			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
 		}
-		target := ""
-		if len(o.request.Targets) == 1 {
-			target = plugin.NormalizeTarget(o.request.Targets[0])
+		if len(r.Targets) > 1 {
+			return o, fmt.Errorf("prune takes no target but omp; without one it covers the unused plugin copies of every tool")
 		}
-		builtinOther := slices.ContainsFunc(plugin.TargetDefinitions(), func(d plugin.TargetDefinition) bool {
-			return d.Target == target && target != "omp"
-		})
-		if target == "" || builtinOther {
-			return o, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		if len(r.Targets) == 1 {
+			target := r.Targets[0]
+			builtinOther := slices.ContainsFunc(plugin.TargetDefinitions(), func(d plugin.TargetDefinition) bool {
+				return d.Target == target && target != "omp"
+			})
+			if target == "" || builtinOther {
+				return o, fmt.Errorf("prune takes no target but omp; without one it covers the unused plugin copies of every tool")
+			}
 		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {
@@ -547,6 +549,12 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				packages, packagesErr := s.BoundPackages(ctx)
 				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
+					release, err := lockBundleProject(bundleSvc, o.dryRun, o.json)
+					if err != nil {
+						logPluginOperation(s, "remove", err, start)
+						return err
+					}
+					defer release()
 					res, err := bundleSvc.Remove(r.Name, o.dryRun, o.force)
 					if !o.dryRun {
 						_ = oplog.Write(s.ConfigPath, oplog.OpsFile, oplog.NewEntry("plugin remove", statusFromErr(err), time.Since(start)))

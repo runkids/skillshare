@@ -116,7 +116,7 @@ Glob patterns match against **top-level directory names** in the source folder. 
 
 `--group` refuses a [followed source link](../targets/configuration.md#follow_source_links) such as `_dev-skills`, because it would move every skill out of the real checkout. Use `skillshare unlink _dev-skills` to remove the link entry, or name the skills (`skillshare uninstall _dev-skills/foo`) to trash them from the checkout.
 
-If the linked folder itself contains `SKILL.md`, uninstall refuses that root skill: moving it would remove the link and hide all nested skills. Use [`unlink`](./unlink.md) to remove only the link; the checkout stays untouched.
+If the linked folder itself contains `SKILL.md`, uninstall refuses that root skill: moving it would remove the link and hide all nested skills. Use [`unlink`](./unlink.md) to remove only the link; the checkout stays untouched. When several names, a glob, `--group`, or `--all` select other skills too, the linked root skill is skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled.
 
 ## Remove All
 

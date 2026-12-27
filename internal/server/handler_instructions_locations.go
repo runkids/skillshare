@@ -235,7 +235,7 @@ func (s *Server) handlePutSharedInstructionsLocationMode(w http.ResponseWriter, 
 	name := r.PathValue("name")
 	var body struct {
 		Path string `json:"path"`
-		Mode string `json:"mode"`
+		sharedModeRequest
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -252,8 +252,7 @@ func (s *Server) handlePutSharedInstructionsLocationMode(w http.ResponseWriter, 
 	if !ok {
 		return
 	}
-	file := instructions.ExtraFile((*s.sharedExtras())[i], j, s.instructionsResolver()).Target
-	s.setSharedTargetMode(w, start, i, j, body.Mode, file, file, "instructions_location_directory",
+	s.setSharedTargetMode(w, start, i, j, body.sharedModeRequest, body.Path, "instructions_location_directory",
 		map[string]any{"name": name, "path": body.Path, "mode": body.Mode, "scope": "ui"})
 }
 

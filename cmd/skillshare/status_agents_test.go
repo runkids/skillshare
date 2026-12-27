@@ -55,3 +55,81 @@ func TestAgentStatusPreservedFallbackCopy(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// diff, status and doctor counted a link to the user's own file as synced.
+func TestAgentDisplays_LinkToTheUsersOwnFile(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			src, tgt, mine := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "tutor.md")
+			os.WriteFile(filepath.Join(src, "tutor.md"), []byte("# Tutor"), 0644)
+			os.WriteFile(mine, []byte("# Mine"), 0644)
+			if err := os.Symlink(mine, filepath.Join(tgt, "tutor.md")); err != nil {
+				t.Skip("symlinks unavailable")
+			}
+			agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(src, "tutor.md")}}
+			ac := config.ResourceTargetConfig{Mode: mode}
+
+			diff := computeAgentDiff("claude", tgt, src, ac, agents)
+			if len(diff.items) != 1 || diff.items[0].reason != sync.ForeignAgentLinkReason {
+				t.Errorf("diff = %+v; want the link listed as kept", diff.items)
+			}
+			if n := countLinkedAgents(ac, tgt, src, agents); n != 0 {
+				t.Errorf("linked = %d, want 0", n)
+			}
+			result := &doctorResult{}
+			suggestAgentSync(result, 1, diff)
+			if len(result.next) != 2 || result.next[0] != "skillshare diff agents" {
+				t.Errorf("doctor suggests %v; a plain sync would keep the link", result.next)
+			}
+			// Another agent is missing for a reason the diff does not list, such as a
+			// matching copy that no manifest records yet.
+			result = &doctorResult{}
+			suggestAgentSync(result, 2, diff)
+			if len(result.next) != 4 || result.next[0] != "skillshare sync agents" {
+				t.Errorf("doctor suggests %v; want the sync that helps too", result.next)
+			}
+		})
+	}
+}
+
+func TestSuggestAgentSync(t *testing.T) {
+	folder := targetDiffResult{items: []copyDiffEntry{{name: "(entire directory)", reason: sync.ForeignAgentLinkReason}}}
+	missing := targetDiffResult{items: []copyDiffEntry{{name: "tutor.md", reason: "not in target"}}}
+	for _, tt := range []struct {
+		name string
+		diff targetDiffResult
+		want string
+	}{{"the folder is the user's link", folder, "skillshare diff agents"}, {"nothing is the user's", missing, "skillshare sync agents"}} {
+		result := &doctorResult{}
+		suggestAgentSync(result, 3, tt.diff)
+		if len(result.next) != 2 || result.next[0] != tt.want {
+			t.Errorf("%s: doctor suggests %v, want only %s", tt.name, result.next, tt.want)
+		}
+	}
+}
+
+// A file that the disk also finds under the agent's name, as after a rename that
+// only changes case, is the agent's copy, not a file of the user's to collect.
+// Two hard links stand in for that where the disk tells case apart.
+func TestComputeAgentDiff_RenameThatOnlyChangesCase(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	path := filepath.Join(src, "tutor.md")
+	os.WriteFile(path, []byte("# Tutor"), 0644)
+	old := []resource.DiscoveredResource{{FlatName: "Tutor.md", AbsPath: path}}
+	if _, err := sync.SyncAgents(old, src, tgt, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, "tutor.md")); os.IsNotExist(err) {
+		if err := os.Link(filepath.Join(tgt, "Tutor.md"), filepath.Join(tgt, "tutor.md")); err != nil {
+			t.Skipf("hard links unavailable: %v", err)
+		}
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
+
+	if items := computeAgentDiff("claude", tgt, src, config.ResourceTargetConfig{Mode: "copy"}, agents).items; len(items) != 0 {
+		t.Errorf("diff = %+v, want none", items)
+	}
+	if n := countLinkedAgents(config.ResourceTargetConfig{Mode: "copy"}, tgt, src, agents); n != 1 {
+		t.Errorf("status counts %d linked, want 1", n)
+	}
+}

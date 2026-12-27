@@ -585,6 +585,8 @@ Agent sync は 3 つすべての mode（merge、copy、symlink）をサポート
 
 Orphan のクリーンアップ、`.agentignore` フィルタリング、target ごとの include/exclude フィルターはすべて skills と同じように動作します。
 
+自分のファイル、または別の場所のファイルへの有効なリンクが agent と同じ名前ですでにある場合、sync は merge と copy の両 mode でそれを保持し、`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)` と表示します。`diff agents` では `Local override` として表示されます。[extension](/docs/understand/agents#extensions) を設定した target では、出力と同じ名前のものが上書きされます。
+
 ---
 
 ## Plugin の Sync
@@ -672,7 +674,9 @@ Source ファイルは `extras/` サブディレクトリ配下に置かれま�
 | `copy` | ファイルごとのコピー |
 | `symlink` | source ディレクトリ全体が target パスにシンボリックリンクされる |
 
-merge mode では、シンボリックリンクのみが削除されます — target にあるユーザー作成のローカルファイルは保持されます。
+merge mode では、壊れたシンボリックリンクと extra の source を指すシンボリックリンクのみが削除されます — ユーザー作成のローカルファイルと、別の場所を指す有効なリンクは保持されます。
+
+フォルダーの extra では、merge mode と copy mode のとき、sync 対象と同じ名前にある自分のファイルや、別の場所を指すリンクも保持されます。sync はそれをスキップとして数え、`--force` を付けると置き換えます。壊れたリンクと extra の source を指すリンクは、`--force` なしで置き換えられます。source のファイル自体がリンクで、自分のリンクが同じファイルを指す場合、merge mode ではそのリンクを残し、copy mode ではコピーに置き換えます。同じフォルダーを使う 2 つの extras に同じ名前のファイルがある場合は、すでにあるほうが残り、もう一方はスキップされます。両方を sync するには、片方を別のフォルダーにしてください。
 
 Developer Mode がオフの Windows では、merge mode（および symlink mode の[単一ファイルの Extras](./extras.md#single-file-extras)）は代わりにファイルをコピーし、target を `(copy)` と報告して、その下に `file links need Windows Developer Mode; copying instead` と表示します。これらのコピーはリンクと同じように更新・削除され、ファイルのリンクが使えるようになるとリンクに置き換えられます。
 

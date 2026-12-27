@@ -364,19 +364,17 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			}
 		}
 		totals.warnings = append(totals.warnings, r.Warnings...)
-		switch {
-		case r.Mode == "symlink" && len(r.Skipped) > 0:
-			// Symlink mode links the whole folder, so what it kept is the folder.
-			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
+		if len(r.Skipped) > 0 {
+			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
+			if r.Mode == "symlink" {
+				// Symlink mode links the whole folder, so what it kept is the folder.
+				kept = r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
+			}
 			row.Warnings = append(row.Warnings, kept)
 			totals.warnings = append(totals.warnings, kept)
 			if !jsonOutput {
 				fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), kept)
 			}
-		case len(r.Skipped) > 0:
-			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
-			row.Warnings = append(row.Warnings, kept)
-			totals.warnings = append(totals.warnings, kept)
 		}
 		row.Linked, row.Local, row.Updated, row.Pruned = stats.linked, stats.local, stats.updated, stats.pruned
 		totals.rows = append(totals.rows, row)

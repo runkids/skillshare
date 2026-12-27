@@ -821,10 +821,10 @@ func TestInstallProject_WorksWithoutAPlaceForTheLock(t *testing.T) {
 	installed.AssertSuccess(t)
 	var out struct{ Skills, Warnings []string }
 	if err := json.Unmarshal([]byte(installed.Stdout), &out); err != nil || len(out.Skills) != 1 ||
-		len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "not protected from another install") {
+		len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "not protected from another skillshare command") {
 		t.Errorf("--json = %s, %v, want alpha and a warning", installed.Stdout, err)
 	}
 	frozen := sb.RunCLIInDir(root, "install", "-p", "--frozen")
 	frozen.AssertSuccess(t)
-	frozen.AssertAnyOutputContains(t, "not protected from another install")
+	frozen.AssertAnyOutputContains(t, "not protected from another skillshare command")
 }

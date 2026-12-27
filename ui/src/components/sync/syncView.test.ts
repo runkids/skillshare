@@ -252,6 +252,37 @@ describe('resourceGroups', () => {
       text: 'sync.row.kept',
       counts: false,
     });
+    expect(row('skip', 'link that leads elsewhere (sync agents --force to replace)')).toMatchObject(
+      {
+        name: '/home/claude/agents',
+        text: 'sync.row.linkedElsewhere',
+        counts: false,
+      },
+    );
+  });
+
+  it('says a kept link leads elsewhere, not that it was edited', () => {
+    const row = (force: boolean) =>
+      resourceGroups(
+        [
+          {
+            target: 'claude',
+            items: [
+              {
+                skill: 'tutor.md',
+                action: 'skip',
+                reason: 'link that leads elsewhere (sync agents --force to replace)',
+                kind: 'agent',
+              },
+            ],
+          },
+        ],
+        [target('claude')],
+        new Set(['agent']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ text: 'sync.row.linkedElsewhere', counts: false });
+    expect(row(true)).toMatchObject({ text: 'sync.row.forceRelink', counts: true });
   });
 
   it('treats a target with only local items as in sync', () => {
@@ -461,6 +492,32 @@ describe('extraGroups', () => {
     expect(rows.map((r) => [r.text, r.edited, r.diff])).toEqual([
       ['sync.row.linkedElsewhere', true, undefined],
       ['sync.row.kept', true, undefined],
+    ]);
+  });
+
+  it.each([
+    [false, 'sync.row.linkedElsewhere', 0],
+    [true, 'sync.row.forceRelink', 1],
+  ])("keeps a file's link that leads elsewhere unless force (%s) is on", (force, text, changes) => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'merge',
+        items: [
+          {
+            action: 'update',
+            file: 'a.md',
+            reason: 'link that leads elsewhere (sync extras --force to replace)',
+          },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    const groups = extraGroups(extras, force);
+    expect([groups[0].rows[0].text, groups[0].rows[0].diff, countChanges(groups)]).toEqual([
+      text,
+      undefined,
+      changes,
     ]);
   });
 
