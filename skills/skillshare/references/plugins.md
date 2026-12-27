@@ -182,6 +182,14 @@ package imports may use native update, retried while OpenCode is still loading i
 require known native enabled state; Muse reinstalls the reviewed snapshot and keeps a plugin disabled in Muse disabled; Grok updates natively. Project mode supports Claude, Antigravity, Pi,
 OMP and OpenCode, never falling back to global scope. An update reports failed targets and continues healthy targets; intentional skips remain pending. Dry runs print the complete plan and exit nonzero on failure; isolated failures include `failed: true` in JSON.
 
+Updates and removals can leave old plugin copies in Skillshare's state folder.
+`skillshare plugin prune [--dry-run] [--json]` without a target moves this config's copies that
+nothing uses to the trash: not named by its plugin state or a tool's own settings, not listed as
+installed, and unchanged. The rest stay with a `reason`. Preview with `--dry-run` and show the
+user the list first: without a terminal, prune does not ask. Copies OMP still lists are left to
+`plugin prune --target omp`. `skillshare trash restore plugin-copies/<hash>/<copy>`, the name
+`trash list` shows, puts a copy back; do not delete these folders by hand.
+
 ## Additional formats and scopes
 
 - Cursor: `.cursor-plugin/plugin.json` or Agent Plugins root manifest; copy to

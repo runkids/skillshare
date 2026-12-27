@@ -316,6 +316,8 @@ internal/plugin/config.go	(*Service).save	os.CreateTemp	filepath.Dir(path)	plugi
 internal/plugin/config.go	(*Service).save	os.MkdirAll	filepath.Dir(path)	plugin
 internal/plugin/config.go	(*Service).save	os.Remove	f.Name()	plugin
 internal/plugin/config.go	(*Service).save	os.Rename	f.Name(), path	plugin
+internal/plugin/copies.go	(*Service).notePiProject	os.MkdirAll	filepath.Dir(path)	plugin
+internal/plugin/copies.go	(*Service).notePiProject	os.WriteFile	path	plugin
 internal/plugin/lifecycle.go	(*Service).Lock	os.MkdirAll	filepath.Dir(path)	config
 internal/plugin/lifecycle.go	(*Service).Lock	os.OpenFile	path	config
 internal/plugin/lifecycle.go	(*Service).Lock	os.Remove	path	config
@@ -587,6 +589,9 @@ internal/trash/trash.go	moveLink	os.Remove	src	source-checked
 internal/trash/trash.go	moveToTrash	os.RemoveAll	srcPath	source-checked
 internal/trash/trash.go	nextTrashPath	os.MkdirAll	filepath.Dir(trashPath)	trash
 internal/trash/trash.go	recreateLink	os.Symlink	target, dst	source-unmigrated
+internal/trash/trash.go	restore	os.Chmod	destPath	plugin
+internal/trash/trash.go	restore	os.MkdirAll	destDir	plugin
+internal/trash/trash.go	restore	os.RemoveAll	destPath	plugin
 internal/trash/trash.go	restore	os.RemoveAll	entry.Path	trash
 internal/uidist/uidist.go	ClearCache	os.RemoveAll	dir	config
 internal/uidist/uidist.go	ClearVersion	os.RemoveAll	dir	config
