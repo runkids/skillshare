@@ -111,6 +111,8 @@ type Plan struct {
 	adoptedFiles map[string]record
 	gitGuards    []*gitGuard
 	gitInactive  map[string]string
+	// moved are the warnings about Codex hooks a write moves, per hooks.projects root.
+	moved map[string][]string
 }
 
 // FileDiff is one native file's text before and after a planned sync.

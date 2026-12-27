@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"skillshare/internal/sync"
 )
 
 func TestExpandDiffCmd_ReturnsFilesForDstOnlyEntry(t *testing.T) {
@@ -172,5 +174,16 @@ func TestDiffTUI_RowNamesAnotherToolsSkill(t *testing.T) {
 	}}
 	if _, desc := (diffTargetItem{result: r}).row(); !strings.Contains(desc, "1 from another tool") {
 		t.Errorf("row = %q, want 1 from another tool", desc)
+	}
+}
+
+// A folder that sync replaces with a link is work for sync, so the detail names it.
+func TestDiffTUI_FolderToLinkNamesSync(t *testing.T) {
+	m := newDiffTUIModel([]targetDiffResult{{name: "claude", mode: "symlink", syncCount: 1, items: []copyDiffEntry{
+		{action: "modify", name: "(entire directory)", reason: sync.FolderToLinkReason, isSync: true},
+	}}})
+	m.refreshDetailCache()
+	if out := m.buildDiffDetail(); !strings.Contains(out, "Next") {
+		t.Errorf("detail names no next step:\n%s", out)
 	}
 }

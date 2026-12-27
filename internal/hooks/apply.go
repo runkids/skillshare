@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -449,6 +450,11 @@ func (s *Service) ApplyProject(revision, root string) (*Result, error) {
 	if revision != p.Revision {
 		return nil, ErrStaleRevision
 	}
+	// Only this root's files are written, also when another one blocks the plan.
+	for _, moved := range p.moved {
+		p.Warnings = slices.DeleteFunc(p.Warnings, func(w string) bool { return slices.Contains(moved, w) })
+	}
+	p.Warnings = append(p.Warnings, p.moved[root]...)
 	return s.applyScoped(p, &root)
 }
 
@@ -920,6 +926,7 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 	}
 	f := &filePlan{path: b.Path, target: b.Target, agent: scope.agentOf(b.Target), root: b.Root, base: base, kind: b.Kind, before: current, exists: exists, mode: mode}
 	change := Change{Target: b.Target, Path: b.Path, Root: b.Root, Action: "restore"}
+	var moved []string
 	conflict := func(message string) {
 		change.Action, change.Message = "conflict", message
 		p.Blocked = true
@@ -1175,6 +1182,13 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 					p.state.Records[key] = r
 				}
 			}
+			if f.agent == "codex" {
+				written, err := parseNative(f.agent, after)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", b.Path, err)
+				}
+				moved = movedCodexHooks(b.Path, b.Root, b.Owner, s.ProjectRoot != "", doc, written, p.state.Records)
+			}
 		}
 	}
 	gitRevision := ""
@@ -1196,6 +1210,8 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 		f.ops, f.write, f.remove, f.keys = nil, nil, false, nil
 		f.include, f.gitSection = nil, nil
 		p.state = ledger{Version: 1, Records: state.Records, Created: state.Created, NewFiles: state.NewFiles, Dirs: state.Dirs}
+	} else {
+		p.Warnings = append(p.Warnings, moved...)
 	}
 	p.Changes = append(p.Changes, change)
 	p.files = []*filePlan{f}

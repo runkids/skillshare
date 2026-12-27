@@ -17,7 +17,7 @@ type MarkdownOptions struct {
 	Medium         int
 	Low            int
 	Info           int
-	Accepted       int // accepted earlier with --force; left out of the severity counts
+	Accepted       int // accepted earlier; left out of the severity counts
 	BinaryFiles    int
 	SkippedFiles   int
 	OversizedFiles int
@@ -35,6 +35,7 @@ type MarkdownOptions struct {
 
 	AvgAnalyzability float64
 	Profile          string
+	BuiltinRulesOff  bool // the built-in rules did not run
 	ByCategory       map[string]int
 }
 
@@ -109,6 +110,9 @@ func writeHeader(b *strings.Builder, opts MarkdownOptions) {
 	fmt.Fprintf(b, "- **Threshold**: %s\n", opts.Threshold)
 	if opts.Profile != "" && opts.Profile != "default" {
 		fmt.Fprintf(b, "- **Profile**: %s\n", opts.Profile)
+	}
+	if opts.BuiltinRulesOff {
+		b.WriteString("- **Built-in rules**: off, so this is not a full audit\n")
 	}
 }
 

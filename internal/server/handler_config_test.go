@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/skillpkg"
+	syncpkg "skillshare/internal/sync"
 )
 
 func TestHandleGetConfig(t *testing.T) {
@@ -27,6 +29,9 @@ func TestHandleGetConfig(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if resp["raw"] == nil || resp["raw"] == "" {
 		t.Error("expected non-empty raw config")
+	}
+	if resp["revision"] != skillpkg.Digest([]byte(resp["raw"].(string))) {
+		t.Error("revision does not match raw config")
 	}
 	if resp["config"] == nil {
 		t.Error("expected config object in response")
@@ -115,24 +120,113 @@ func TestHandlePutConfig_InvalidYAML(t *testing.T) {
 	}
 }
 
-func TestHandlePutConfig_ValidYAML(t *testing.T) {
-	s, sourceDir := newTestServer(t)
-	body := `{"raw":"source: ` + sourceDir + `\nmode: merge\ntargets: {}\n"}`
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
-	rr := httptest.NewRecorder()
-	s.handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+func TestHandlePutConfig_Revision(t *testing.T) {
+	for _, tc := range []struct {
+		name                                   string
+		stale, symlink, relative, omitRevision bool
+	}{
+		{name: "stale", stale: true},
+		{name: "regular"},
+		{name: "symlink", symlink: true},
+		{name: "relative SKILLSHARE_CONFIG", relative: true},
+		{name: "without revision", omitRevision: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := newTestServer(t)
+			if tc.relative {
+				t.Chdir(filepath.Dir(s.configPath()))
+				t.Setenv("SKILLSHARE_CONFIG", "config.yaml")
+			}
+			path := s.configPath()
+			if tc.symlink {
+				path = filepath.Join(t.TempDir(), "linked.yaml")
+				if err := os.Rename(s.configPath(), path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(path, s.configPath()); err != nil {
+					t.Fatal(err)
+				}
+				// The save resolves the whole path, and macOS links its temporary folder.
+				resolved, err := filepath.EvalSymlinks(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				path = resolved
+			}
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := string(original) + "# edit\n"
+			payload := map[string]string{"raw": edited}
+			if tc.omitRevision {
+				payload["raw"] = string(original)
+			} else {
+				payload["revision"] = skillpkg.Digest(original)
+			}
+			newer := string(original) + "# other writer\n"
+			if tc.stale {
+				if err := os.WriteFile(path, []byte(newer), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body, err := json.Marshal(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body))
+			resp := decodeBody[struct {
+				Success bool   `json:"success"`
+				Code    string `json:"error_code"`
+			}](t, rr)
+			if tc.stale {
+				if rr.Code != http.StatusConflict || resp.Code != "config_changed" {
+					t.Fatalf("expected 409 config_changed, got %d: %s", rr.Code, rr.Body.String())
+				}
+				if got, err := os.ReadFile(path); err != nil || string(got) != newer {
+					t.Fatalf("config changed: %q, %v", got, err)
+				}
+				return
+			}
+			if rr.Code != http.StatusOK || !resp.Success {
+				t.Fatalf("expected 200 with success true, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if tc.omitRevision {
+				return
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != edited {
+				t.Fatalf("saved config: %q, %v", got, err)
+			}
+			if v := assertKeptVersion(t, path, string(original)); v.Reason != syncpkg.BackupReasonEdit {
+				t.Fatalf("unexpected backup reason: %q", v.Reason)
+			}
+		})
 	}
+}
 
-	var resp struct {
-		Success  bool     `json:"success"`
-		Warnings []string `json:"warnings"`
+// Without a copy of the current file, a save must not replace it.
+func TestHandlePutConfig_BackupFailureKeepsConfig(t *testing.T) {
+	s, _ := newTestServer(t)
+	original, err := os.ReadFile(s.configPath())
+	if err != nil {
+		t.Fatal(err)
 	}
-	json.Unmarshal(rr.Body.Bytes(), &resp)
-	if !resp.Success {
-		t.Error("expected success true")
+	// A file where the history folder goes makes every backup fail.
+	if err := os.MkdirAll(config.StateDir(), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(config.StateDir(), "extras"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]string{"raw": string(original) + "# edit\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body)); rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if got, err := os.ReadFile(s.configPath()); err != nil || string(got) != string(original) {
+		t.Fatalf("config changed: %q, %v", got, err)
 	}
 }
 

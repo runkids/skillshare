@@ -88,6 +88,26 @@ export interface InstructionsChange {
   after: string;
 }
 
+export type InstructionsMode = 'import' | 'prepend' | 'append' | 'symlink' | 'copy';
+
+/** One file a reviewed change of a shared file writes. */
+export interface InstructionsPreviewChange {
+  target: string; // a target, or another location's folder as stored
+  path: string; // the file itself
+  before: string;
+  after: string;
+  mode: InstructionsMode;
+  created?: boolean;
+  deleted?: boolean; // the file goes away: there was none before it was connected
+  link_to?: string; // the file becomes a link to this
+  edited?: boolean; // changed outside skillshare: backed up before it is replaced
+}
+
+export interface InstructionsPreview {
+  changes: InstructionsPreviewChange[];
+  token: string; // sent back to write exactly this
+}
+
 export interface SharedInstructionsFile {
   name: string;
   file: string;

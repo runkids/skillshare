@@ -475,3 +475,41 @@ func TestUninstallProject_GroupInstalledFolderKeepsLinkedSkillRefusal(t *testing
 		t.Errorf("reported success but x is still installed: %s", result.Stdout)
 	}
 }
+
+func TestUninstall_OverlapInstalledChild(t *testing.T) {
+	for _, parent := range []string{"org//team", "org/Team"} {
+		t.Run(parent, func(t *testing.T) {
+			testUninstallInstalledChild(t, parent)
+		})
+	}
+}
+
+func testUninstallInstalledChild(t *testing.T, parent string) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"alpha"})
+	sb.RunCLIInDir(root, "install", "file://"+repo+"//alpha", "--into", "org/team", "-p").AssertSuccess(t)
+	dir := filepath.Join(root, ".skillshare")
+	const child = "org/team/alpha"
+	ignore := filepath.Join(dir, ".gitignore")
+	if !strings.Contains(sb.ReadFile(ignore), child) {
+		t.Fatal("missing managed ignore rule after install")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "skills", parent)); parent == "org/Team" && os.IsNotExist(err) {
+		t.Skip("case-sensitive volume")
+	}
+	sb.RunCLIInDir(root, "uninstall", "-p", "-f", child, parent).AssertSuccess(t)
+	if strings.Contains(sb.ReadFile(ignore), child) {
+		t.Error("managed ignore rule left behind")
+	}
+	if strings.Contains(sb.ReadFile(config.ProjectConfigPath(root)), "alpha") {
+		t.Error("project declaration left behind")
+	}
+	if lock, err := install.LoadLock(dir); err != nil || len(lock.Skills) != 0 {
+		t.Errorf("lock after uninstall = %+v, err = %v", lock, err)
+	}
+	if store, err := install.LoadMetadata(filepath.Join(dir, "skills")); err != nil || store.GetByPath(child) != nil {
+		t.Errorf("metadata after uninstall = %+v, err = %v", store, err)
+	}
+}

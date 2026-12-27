@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
 import type { MoveItemResult, MoveResult, Skill } from '../../api/client';
 import { I18nProvider } from '../../i18n';
 import { MoveDialog } from './MoveDialog';
@@ -499,5 +499,18 @@ describe('MoveDialog', () => {
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Move folder' })).toBeDisabled();
     });
+  });
+
+  it('says why nothing moved while a command changes the project', async () => {
+    vi.mocked(api.moveResources).mockImplementation(async (opts) => {
+      if (opts.dryRun) return result([ok('solo', 'archive/solo')], true);
+      throw new ApiError(409, 'busy', { code: 'project_busy' });
+    });
+    const user = userEvent.setup();
+    mount({ skills: [ALL[3]] });
+    await pick(user, /^archive/);
+    await user.click(await screen.findByRole('button', { name: /^Move/ }));
+
+    expect(await screen.findByText(/Another skillshare command is changing/)).toBeInTheDocument();
   });
 });

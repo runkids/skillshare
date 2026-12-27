@@ -53,10 +53,18 @@ skillshare 的目錄配置與檔案位置。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── handoffs/                # 依範圍分開的本機交接
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 原始檔與還原點
+├── hooks/                   # Hook 狀態與鎖定
+├── bundles/                 # 依設定分開的套件組狀態
 ├── projects/                # 本機專案註冊及鎖定
 │   ├── <config-identity>.yaml # 本機專案註冊表
 │   └── <config-identity>.lock # 序列化專案修改
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # 已安裝 plugin 的副本；`plugin prune` 會把沒人使用的移到垃圾桶
+│   ├── pi-projects/         # Skillshare 改過 Pi 設定的 project；`plugin prune` 會檢查它們
 │   ├── state.json           # 本機 plugin 回執、遷移提示與選擇
 │   └── .operation.lock
 ├── logs/                    # 操作記錄（JSONL）
@@ -84,6 +92,8 @@ skillshare 的目錄配置與檔案位置。
 ```
 
 Windows 上的專案註冊及鎖定預設存放在 `%LOCALAPPDATA%\skillshare\state\projects\`。明確設定 `XDG_STATE_HOME` 後，所有平台均使用 `$XDG_STATE_HOME/skillshare/projects/`。請將此目錄保留在本機；參閱[本機與共用註冊](../commands/project.md#local-registrations)。
+
+未設定 `XDG_STATE_HOME` 時，Windows 預設將交接存放在 `%LOCALAPPDATA%\skillshare\state\handoffs\`。
 
 ---
 
@@ -176,8 +186,9 @@ ignore:
 | `version`、`commit`、`tree_hash` | 已安裝的版本；`commit` 是完整 SHA，project 模式會把它鎖定在 `skills.lock.json` |
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
 | `content_hash` | HTTPS 封存檔 skills：從封存檔安裝的檔案整體的 hash，`check` 和 `update` 用它與封存檔現在的檔案比對 |
+| `not_installed` | `skillshare install` 無法安裝該 skill 時會設定此欄位，讓沒有資料夾的項目保留下來，直到安裝成功，或你將它解除安裝或拒絕安裝 |
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
-| `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
+| `audit_accepted` | 透過 `--force` 或在儀表板的 Audit 頁面接受的 audit findings，項目被改寫時仍會保留 |
 | `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |
 | `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 

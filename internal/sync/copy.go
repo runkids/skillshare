@@ -328,16 +328,19 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
-	return PruneOrphanCopiesWithSkills(targetPath, allSourceSkills, include, exclude, targetName, targetNaming, dryRun)
+	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, true, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
-func PruneOrphanCopiesWithSkills(targetPath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
+func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, dryRun)
 }
 
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, dryRun bool) (*PruneResult, error) {
+// pruneOrphanCopiesWithConfig keeps a link that replaced a copy unless force is
+// set, and the copies of an empty source folder when keepEmpty is; see EmptySources.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, force, keepEmpty, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -353,7 +356,11 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	validTargetNames := resolution.ValidTargetNames()
 	legacyNames := resolution.LegacyNames("copy", targetPath, manifest)
 
-	// Remove manifest entries that are no longer in source
+	var empty *EmptySources
+	if keepEmpty {
+		empty = NewEmptySources(targetPath, sourcePath, manifest)
+	}
+	managedBefore := len(manifest.Managed)
 	for entryName := range manifest.Managed {
 		if validTargetNames[entryName] {
 			continue
@@ -363,8 +370,14 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		}
 
 		entryPath := filepath.Join(targetPath, entryName)
+		if !force && manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
+			continue
+		}
 		if slices.ContainsFunc(allSourceSkills, func(s DiscoveredSkill) bool { return HoldsSource(entryPath, s.SourcePath) }) {
 			continue // a source kept inside the target
+		}
+		if empty.Keeps(entryName) {
+			continue
 		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)
@@ -379,8 +392,11 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		result.Removed = append(result.Removed, entryName)
 	}
 
-	// Write updated manifest (only if we actually removed something)
-	if !dryRun && len(result.Removed) > 0 {
+	for _, w := range empty.Warnings() {
+		result.Warnings = append(result.Warnings, targetName+": "+w)
+	}
+
+	if !dryRun && len(manifest.Managed) != managedBefore {
 		if err := WriteManifest(targetPath, manifest); err != nil {
 			return result, fmt.Errorf("failed to write manifest: %w", err)
 		}

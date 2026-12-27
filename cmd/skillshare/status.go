@@ -322,6 +322,18 @@ type targetStatusResult struct {
 	localCount  int
 }
 
+// countInPlace takes how many of the expected skills are in place and returns
+// how many are missing. With none missing, syncedCount stays the number of
+// entries on disk, which doctor and --json show too.
+func (r *targetStatusResult) countInPlace(synced, expected int) int {
+	if synced < expected {
+		r.syncedCount = synced
+		return expected - synced
+	}
+	r.syncedCount = max(r.syncedCount, synced)
+	return 0
+}
+
 // printTargetsStatus prints each target. With sourceComplete, discovered is
 // the whole source, and include/exclude filters that select nothing are reported.
 func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, sourceComplete bool) error {
@@ -352,12 +364,13 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 		// A target with skills off expects nothing, so it has no drift.
 		expected := 0
 		if sc.IsEnabled() && (mode == "merge" || mode == "copy") {
-			var err error
-			expected, err = sync.ExpectedSkillCount(name, sc, discovered)
+			resolution, err := sync.ResolveTargetSkillsForTarget(name, sc, discovered)
 			if err != nil {
 				return fmt.Errorf("target %s has invalid include/exclude config: %w", name, err)
 			}
-			notSynced = max(notSynced, expected-res.syncedCount)
+			expected = len(resolution.Skills)
+			synced := resolution.SyncedSkillCount(mode, sc.Path, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
+			notSynced = max(notSynced, res.countInPlace(synced, expected))
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, name+": include/exclude ignored in symlink mode")
 		}
@@ -377,7 +390,7 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
+				linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, name+": agents "+w)

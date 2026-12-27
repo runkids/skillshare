@@ -73,11 +73,14 @@ func TrackedAncestor(sourceDir, rel string, follow *sourcewalk.Follow) (string, 
 // Remote tracked-repo clones can take longer in constrained CI/Docker networks.
 const gitCommandTimeout = 180 * time.Second
 
-// gitCommand creates an exec.Cmd for git with GIT_TERMINAL_PROMPT=0
-// to prevent interactive credential prompts that hang CLI spinners and web UI.
+// gitCommand creates an exec.Cmd for git with LC_ALL=C (so WrapGitError
+// matches English diagnostics regardless of system locale) and
+// GIT_TERMINAL_PROMPT=0 to prevent interactive credential prompts that hang
+// CLI spinners and web UI.
 func gitCommand(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := gitenv.CommandContext(ctx, args...)
 	cmd.Env = append(cmd.Env,
+		"LC_ALL=C",
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"SSH_ASKPASS=",
