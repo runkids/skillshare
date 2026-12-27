@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "現在との差分",
   "backup.files.restore.tab.full": "このバージョンの全文",
   "backup.files.restore.saveFirst": "現在の内容はまず新しいバックアップとして保存されます。",
-  "backup.files.restore.link": "この場所は現在 {dest} へのリンクです。復元すると通常のファイルに置き換わり、リンクは切れます。",
+  "backup.files.restore.link": "この場所は現在 {dest} へのリンクです。復元するとこのリンクは置き換えられますが、リンク先のファイルは変わりません。",
   "backup.files.restore.removes": "復元すると現在のファイルは削除されます。",
   "backup.files.restore.confirm": "このバージョンを復元",
   "backup.files.restore.confirmUnlink": "復元してリンクを切る",

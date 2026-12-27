@@ -124,6 +124,13 @@ func extrasInitProjectExtra(project string, o extrasInitOptions, start time.Time
 	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Created extra %s", full), 0)
 	ui.Next("skillshare sync extras -g", "sync it")
+	for _, old := range res.Before {
+		for _, e := range res.After {
+			if old.Name == full && e.Name == full && e.File == "" {
+				noteOldExtraLinks(old, old.Source, e.Source, "-g")
+			}
+		}
+	}
 	return nil
 }
 

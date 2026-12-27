@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "تفاوت با نسخهٔ فعلی",
   "backup.files.restore.tab.full": "متن کامل این نسخه",
   "backup.files.restore.saveFirst": "محتوای فعلی اول به‌عنوان یک پشتیبان تازه ذخیره می‌شود.",
-  "backup.files.restore.link": "این مکان اکنون پیوندی به {dest} است. بازیابی آن را با یک فایل معمولی جایگزین می‌کند و پیوند قطع می‌شود.",
+  "backup.files.restore.link": "این مکان اکنون پیوندی به {dest} است. بازیابی این پیوند را جایگزین می‌کند و فایلی که پیوند به آن اشاره دارد تغییری نمی‌کند.",
   "backup.files.restore.removes": "بازیابی فایل فعلی را حذف می‌کند.",
   "backup.files.restore.confirm": "بازیابی این نسخه",
   "backup.files.restore.confirmUnlink": "بازیابی و قطع پیوند",

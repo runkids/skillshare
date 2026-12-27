@@ -195,7 +195,7 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 			return err
 		}
 		if st := sync.CurrentFileState(abs); st.LinkTo != "" && !unlink {
-			return fmt.Errorf("%s is a link to %s; add --unlink to replace it with a regular file", abs, st.LinkTo)
+			return fmt.Errorf("%s is a link to %s; add --unlink to replace the link", abs, st.LinkTo)
 		}
 		ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s to version %s", utils.FoldHomePath(abs), v.ID), 0)
 		ui.Note(fmt.Sprintf("%s · %s", fileVersionLabel(v), v.Time.Format("2006-01-02 15:04:05")))
@@ -207,7 +207,7 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 	saved, err := sync.RestoreFileBackup(abs, id, unlink)
 	var linkErr *sync.FileBackupLinkError
 	if errors.As(err, &linkErr) {
-		return fmt.Errorf("%s is a link to %s; add --unlink to replace it with a regular file", linkErr.Path, linkErr.LinkTo)
+		return fmt.Errorf("%s is a link to %s; add --unlink to replace the link", linkErr.Path, linkErr.LinkTo)
 	}
 	e := oplog.NewEntry("restore", statusFromErr(err), time.Since(start))
 	e.Args = map[string]any{"action": "restore-file", "path": abs, "id": id}

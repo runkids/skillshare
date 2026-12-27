@@ -375,6 +375,59 @@ targets:
 	}
 }
 
+// After a source moves while the old folder stays, sync cannot tell its old
+// links from the user's, so the command that moved it says how to renew them.
+func TestExtras_MovedSourceSaysHowToRenewItsLinks(t *testing.T) {
+	const global = `
+extras:
+  - name: rules
+    targets: [{path: HOME/target}]
+`
+	const project = `
+projects:
+  HOME/app:
+    name: app
+    extras:
+      - name: rules
+        targets: [{path: target}]
+`
+	for name, tt := range map[string]struct {
+		config, source, target string
+		move                   []string
+	}{
+		"extras source":              {global, "new/rules", "target", []string{"extras", "source", "HOME/new", "-g"}},
+		"extras source of a project": {project, "new/projects/app", "app/target", []string{"extras", "source", "HOME/new", "-g"}},
+		"extras init --force":        {global, "new/rules", "target", []string{"extras", "init", "rules", "--target", "HOME/target", "--source", "HOME/new/rules", "--force", "-g"}},
+		"extras init in a project":   {project, "new/rules", "app/target", []string{"extras", "init", "app@rules", "--target", "target", "--source", "HOME/new/rules", "--force", "-g"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			home := func(s string) string { return strings.ReplaceAll(s, "HOME", filepath.ToSlash(sb.Home)) }
+			sb.WriteConfig("source: " + sb.SourcePath + "\nextras_source: " + filepath.Join(sb.Home, "old") + home(tt.config))
+			os.MkdirAll(filepath.Join(sb.Home, "app"), 0755)
+			sb.WriteFile(filepath.Join(sb.Home, strings.Replace(tt.source, "new", "old", 1), "a.md"), "old")
+			if strings.Contains(tt.config, "projects:") {
+				sb.WriteFile(filepath.Join(sb.Home, "old", "projects", "app", "a.md"), "old")
+			}
+			sb.WriteFile(filepath.Join(sb.Home, tt.source, "a.md"), "new")
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+
+			for i := range tt.move {
+				tt.move[i] = home(tt.move[i])
+			}
+			result := sb.RunCLI(tt.move...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "skillshare sync extras --force -g")
+
+			sb.RunCLI("sync", "extras", "--force", "-g").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.Home, tt.target, "a.md")); got != "new" {
+				t.Errorf("target reads %q after the forced sync, want the new source's file", got)
+			}
+		})
+	}
+}
+
 // TestExtras_Source_ProjectModeRejected verifies that "extras source -p" is rejected.
 func TestExtras_Source_ProjectModeRejected(t *testing.T) {
 	sb := testutil.NewSandbox(t)

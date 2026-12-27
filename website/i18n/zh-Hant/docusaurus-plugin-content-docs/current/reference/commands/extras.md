@@ -205,6 +205,8 @@ skillshare extras source <path>     # 設定新的值
 
 不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。帶路徑參數時，會更新 global 設定中的 `extras_source`。
 
+檔案不會被搬移，請自行搬移。如果之後舊資料夾仍然存在，請執行 `skillshare sync extras --force`：一般的 sync 會保留指向舊資料夾的連結，就像保留任何指向 source 以外的連結一樣。
+
 :::note
 此指令僅限 global。Project mode 一律使用 `.skillshare/extras/`，不支援 `extras_source`。
 :::
@@ -369,7 +371,7 @@ skillshare extras remove app@rules --prune
 
 內容相同的本機檔案會顯示為 `local preserved`；`sync extras` 不會為它們建議使用 `--force`。它們仍是本機檔案，不是受管理的連結。
 
-切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。例外是 target 資料夾本身或其上層資料夾是指向不存在位置的連結：`sync` 會保留該連結並回報錯誤，請移除連結，或還原它指向的資料夾。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
+切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。指向 source 的連結和失效的連結不需要 `--force`。對於資料夾形式的 extra，指向其他位置的連結會像你自己的檔案一樣保留，直到你使用 `--force`。例外是 target 資料夾本身或其上層資料夾是指向不存在位置的連結：`sync` 會保留該連結並回報錯誤，請移除連結，或還原它指向的資料夾。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
 
 ---
 
@@ -445,7 +447,7 @@ extras:
 
 **單向** — transform 只會由 source 執行到 target。`extras collect` 會略過有 extension 的 target。
 
-**覆寫安全性** — 產生的輸出遵循與 `copy` 模式相同的衝突規則。輸出路徑上殘留的 symlink 會自動被取代；本機建立的既有一般檔案或目錄則會維持原狀並被略過，除非你加上 `--force`（加上 `--force` 時，衝突的目錄會被產生的檔案整個取代）。
+**覆寫安全性** — 產生的輸出遵循與 `copy` 模式相同的衝突規則。輸出路徑上殘留的、指向 source 或已失效的 symlink 會自動被取代；本機建立的既有一般檔案或目錄，以及指向其他位置的連結，則會維持原狀並被略過，除非你加上 `--force`（加上 `--force` 時，衝突的目錄會被產生的檔案整個取代）。
 
 ### Extension layout
 

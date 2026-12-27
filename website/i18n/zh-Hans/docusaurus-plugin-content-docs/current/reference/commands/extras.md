@@ -205,6 +205,8 @@ skillshare extras source <path>     # 设置新值
 
 不带参数时，显示当前的 `extras_source` 路径（若为自动检测则显示 `(default)`）。带路径参数时，更新 global 配置中的 `extras_source`。
 
+文件不会被移动，请自行移动。如果之后旧文件夹仍然存在，请运行 `skillshare sync extras --force`：普通的 sync 会保留指向旧文件夹的链接，就像保留任何指向 source 之外的链接一样。
+
 :::note
 此命令仅限 global 使用。Project mode 始终使用 `.skillshare/extras/`，不支持 `extras_source`。
 :::
@@ -369,7 +371,7 @@ skillshare extras remove app@rules --prune
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
 
-切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。无需 `--force` —— symlink 始终可以安全替换。例外是 target 文件夹本身或其上层文件夹是指向不存在位置的链接：`sync` 会保留该链接并报错，请删除链接，或恢复它指向的文件夹。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
+切换 mode 时（例如从 `merge` 切换到 `copy`），下一次 `sync` 会自动将已有的 symlink 替换为新 mode 的格式。指向 source 的链接和失效的链接无需 `--force`。对于文件夹形式的 extra，指向其他位置的链接会像你自己的文件一样保留，直到你使用 `--force`。例外是 target 文件夹本身或其上层文件夹是指向不存在位置的链接：`sync` 会保留该链接并报错，请删除链接，或恢复它指向的文件夹。本地创建的普通文件需要 `--force` 才能被覆盖。切换到 `symlink` 会把整个 target 文件夹替换成一个链接，因此已存在的文件夹（包括存放 `merge` 链接的文件夹）也需要 `--force`；dashboard 的 Sync 页面会把它显示为一项，在使用 **Force** 前保持不变。`--force` 只会替换仅包含 sync 所放置内容的文件夹：指向 source 的链接、仍与某个 source 文件一致的副本（包括 `flatten` 改名后的），以及 sync 记录在该文件夹的 `.skillshare-manifest.json` 中且你未编辑过的 extension 输出和 Windows 副本。extension 输出会在 sync 写入或发现其已是最新时被记录，因此旧版 Skillshare 生成的输出，只要在仍设置该 extension 的情况下运行过一次 sync，就会被计入。如果文件夹中还有你自己的文件，则会保留，sync 会报告其中前几个；请先把它们移走，再重新 sync。`skillshare diff` 和 dashboard 会把这样的文件夹显示为 `holds files skillshare did not place`。
 
 ---
 
@@ -445,7 +447,7 @@ extras:
 
 **One-way** —— transform 只从 source 运行到 target。`extras collect` 会跳过带 extension 的 target。
 
-**Overwrite safety** —— 生成的输出遵循与 `copy` mode 相同的冲突规则。输出路径上遗留的 symlink 会被自动替换；你在本地创建的现有普通文件或目录会被保留并跳过，除非传入 `--force`（使用 `--force` 时，冲突的目录会被生成的文件整体替换）。
+**Overwrite safety** —— 生成的输出遵循与 `copy` mode 相同的冲突规则。输出路径上遗留的指向 source 的 symlink 或失效的 symlink 会被自动替换；你在本地创建的现有普通文件或目录，以及指向其他位置的链接，会被保留并跳过，除非传入 `--force`（使用 `--force` 时，冲突的目录会被生成的文件整体替换）。
 
 ### Extension 目录结构
 

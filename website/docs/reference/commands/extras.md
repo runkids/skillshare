@@ -264,6 +264,8 @@ skillshare extras source <path>     # set new value
 
 Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, updates `extras_source` in the global config.
 
+The files stay where they are; move them yourself. If the old folder still exists afterwards, run `skillshare sync extras --force`: a plain sync keeps links into it, as it does any link that leads outside the source.
+
 :::note
 This command is global-only. Project mode always uses `.skillshare/extras/` and does not support `extras_source`.
 :::
@@ -436,7 +438,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed for links into the source and broken links. For a folder extra, a link that leads somewhere else is kept, like a file of your own, until you use `--force`. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 
@@ -516,7 +518,7 @@ extras:
 
 **One-way** — transforms run source → target only. `extras collect` skips extension targets.
 
-**Overwrite safety** — generated output follows the same conflict rules as `copy` mode. A leftover symlink at an output path is replaced automatically; an existing regular file or directory you created locally is left untouched and skipped unless you pass `--force` (with `--force`, a conflicting directory is replaced wholesale by the generated file).
+**Overwrite safety** — generated output follows the same conflict rules as `copy` mode. A leftover symlink into the source, or a broken one, at an output path is replaced automatically; an existing regular file or directory you created locally, or a link that leads somewhere else, is left untouched and skipped unless you pass `--force` (with `--force`, a conflicting directory is replaced wholesale by the generated file).
 
 ### Extension layout
 

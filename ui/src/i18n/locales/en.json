@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "Diff with current",
   "backup.files.restore.tab.full": "Full version",
   "backup.files.restore.saveFirst": "The current content is saved as a new backup first.",
-  "backup.files.restore.link": "This location is now a link to {dest}. Restoring replaces it with a regular file and cuts the link.",
+  "backup.files.restore.link": "This location is now a link to {dest}. Restoring replaces the link; the file it leads to stays as it is.",
   "backup.files.restore.removes": "Restoring deletes the current file.",
   "backup.files.restore.confirm": "Restore this version",
   "backup.files.restore.confirmUnlink": "Restore and cut the link",
