@@ -373,6 +373,26 @@ targets:
 	if !strings.Contains(configContent, newExtras) {
 		t.Errorf("expected config to contain %s, got:\n%s", newExtras, configContent)
 	}
+	result.AssertOutputNotContains(t, "plain sync keeps links")
+}
+
+// A plain sync skips the user's own link, so diff suggests only --force for it.
+func TestExtras_DiffSuggestsForceForAUsersLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := filepath.Join(sb.Home, "rules")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nextras_source: " + filepath.Join(sb.Home, "extras") + "\nextras:\n  - name: rules\n    targets:\n      - path: " + target + "\n")
+	sb.WriteFile(filepath.Join(sb.Home, "extras", "rules", "a.md"), "source")
+	sb.WriteFile(filepath.Join(sb.Home, "own.md"), "own")
+	os.MkdirAll(target, 0755)
+	if err := os.Symlink(filepath.Join(sb.Home, "own.md"), filepath.Join(target, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	result := sb.RunCLI("diff", "-g")
+
+	result.AssertAnyOutputContains(t, "skillshare sync extras --force")
+	result.AssertOutputNotContains(t, "update the extras")
 }
 
 func TestExtras_MovedProjectSourceSaysHowToRenewItsLinks(t *testing.T) {

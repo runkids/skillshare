@@ -242,7 +242,8 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 	resolved.Path = targetPath
 	// diff does not model flattened or transformed targets, so ask the list.
 	if target.Flatten || target.Extension != "" {
-		if extra.File != "" {
+		// Without files sync has nothing to do and leaves a missing folder missing.
+		if files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", resolved); err != nil || len(files) == 0 {
 			return errors, warnings
 		}
 		one := []config.ExtraConfig{{Name: extra.Name, Targets: []config.ExtraTargetConfig{resolved}}}

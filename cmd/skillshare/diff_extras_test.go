@@ -147,4 +147,10 @@ func TestExtrasListTUISync_SaysAFileWasSkipped(t *testing.T) {
 	if err != nil || !strings.Contains(got, "1 file skipped") {
 		t.Errorf("message = %q, %v; want the skipped file named", got, err)
 	}
+
+	// A file that already holds the source's content needs nothing.
+	writeTestFile(t, filepath.Join(dir, "rules"), "a.md", "# A")
+	if got, err := m.doSync("rules", ""); err != nil || strings.Contains(got, "skipped") {
+		t.Errorf("message = %q, %v; want no skipped file", got, err)
+	}
 }

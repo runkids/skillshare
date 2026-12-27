@@ -52,3 +52,11 @@ func TestDoctor_FlattenedExtraWithTheUsersLinkIsNotOK(t *testing.T) {
 		}
 	}
 }
+
+// Sync never makes the folder of a target with no files, so doctor must not ask for it.
+func TestDoctor_FlattenedExtraWithoutFilesIsOK(t *testing.T) {
+	target := config.ExtraTargetConfig{Path: filepath.Join(t.TempDir(), "missing"), Flatten: true}
+	if _, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, target, t.TempDir(), target.Path, ""); len(warns) != 0 {
+		t.Errorf("warnings %q, want none", warns)
+	}
+}
