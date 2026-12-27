@@ -568,7 +568,7 @@ func (m auditTUIModel) findingNote() string {
 		theme.Primary().Bold(true).Render(f.Pattern) + acceptedSuffixTUI(f) + theme.Dim().Render(" · "+f.ExplainedMessage())
 }
 
-// acceptedSuffixTUI marks a finding accepted earlier with --force.
+// acceptedSuffixTUI marks a finding accepted earlier.
 func acceptedSuffixTUI(f audit.Finding) string {
 	if !f.Acknowledged {
 		return ""

@@ -272,6 +272,14 @@
     "note": "Classify a selected uninstall candidate by contents"
   },
   {
+    "file": "internal/install/folder_update.go",
+    "function": "addedRepoOrLink",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Find repositories and links added to one folder install"
+  },
+  {
     "file": "cmd/skillshare/update_resolve.go",
     "function": "resolveGroupUpdatable",
     "callee": "filepath.Walk",

@@ -17,7 +17,7 @@ type MarkdownOptions struct {
 	Medium         int
 	Low            int
 	Info           int
-	Accepted       int // accepted earlier with --force; left out of the severity counts
+	Accepted       int // accepted earlier; left out of the severity counts
 	BinaryFiles    int
 	SkippedFiles   int
 	OversizedFiles int

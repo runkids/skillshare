@@ -44,6 +44,7 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	source := s.cfg.EffectiveSkillsSource()
 	globalMode := s.cfg.Mode
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cfg.OwnTargets() // a project's own skills stay in the project
 	agentsSource := s.agentsSource()
 	s.mu.RUnlock()
@@ -71,7 +72,7 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 			if sc.Mode == "" && globalMode != "" {
 				mode = globalMode
 			}
-			locals, err := ssync.FindLocalSkills(sc.Path, source, mode)
+			locals, err := ssync.FindLocalSkills(sc.Path, source, mode, ignorePatterns...)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, "scan failed for "+name+": "+err.Error())
 				return

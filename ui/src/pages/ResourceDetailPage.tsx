@@ -1356,7 +1356,7 @@ function AuditTab({
     );
   }
 
-  // Findings accepted earlier with --force no longer block, so they wait behind their own expander.
+  // Findings accepted earlier no longer block, so they wait behind their own expander.
   const bySeverity = [...findings].sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]);
   const openCount = bySeverity.filter((f) => !f.acknowledged).length;
   const sorted = [

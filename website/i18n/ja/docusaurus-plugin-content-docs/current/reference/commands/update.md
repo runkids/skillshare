@@ -76,7 +76,7 @@ flowchart TD
 | `--group, -G <name>` | グループ内の更新可能なすべての skill、または agent サブディレクトリ内のすべての agent を更新 |
 | `--force, -f` | 未コミットの変更と skill への編集を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
 | `--merge` | リポジトリからインストールした skill または agent のローカルの変更を残したまま、upstream の変更をそこにマージします。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。`--force` とは併用できません |
-| `--dry-run, -n` | 変更を加えずにプレビュー |
+| `--dry-run, -n` | 変更を加えず、上流も確認せずにプレビュー。ローカルの取得元が存在しない、または skill がなくなっている場合はエラーとして報告され、終了コードは 0 以外になります |
 | `--skip-audit` | security audit gate をスキップ |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | update の audit ブロックしきい値を上書き（`critical|high|medium|low|info`；省略形: `c|h|m|l|i`、加えて `crit`、`med`） |
 | `--diff` | skill/repo 更新後にファイルレベルの変更サマリーを表示 |
@@ -122,7 +122,7 @@ skillshare update --all --json
 
 `up_to_date` と `pruned` にカウントされた skill は `items` に含まれません。
 
-省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。これらの警告で `skipped` の値が増えたり、正常な更新が失敗扱いになったりすることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
+省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。`--all` がインストール済みフォルダをスキップした理由もここに入ります。そのフォルダは `skipped` に数えられ、専用の項目もあります。それ以外の警告で `skipped` の値が増えることはなく、どの警告でも正常な更新が失敗扱いになることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
 
 `new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
 
@@ -172,9 +172,12 @@ skillshare update agents --all --json
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # 1 つの agent と team/ 内のすべての agents を更新
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+名前とグループは併用でき、いずれかに一致する agent がそれぞれ 1 回だけ更新されます。一致しない agent 名またはグループが 1 つでもあるとコマンド全体が失敗しますが、一致しない skill 名は、他に一致するものがあれば警告だけです。
 
 Agent の更新は skills と同じ audit gate に従います:
 
@@ -244,7 +247,7 @@ skillshare update --all
 
 これにより以下が更新されます:
 1. すべての tracked repositories（git pull）
-2. source metadata を持つすべての skill（upstream が変わったときに再インストール）
+2. source metadata を持つすべての skill（upstream が変わったときに再インストール）。複数の skill を含むローカルフォルダは 1 つの項目として更新されます。[`--all` がスキップするフォルダ](#folders-skipped-by---all)を参照してください。
 
 `update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリを 1 回だけ clone します。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。1 つのコマンドで複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。
 
@@ -291,6 +294,18 @@ Next
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode では、`skillshare uninstall <name> -p` で共有の `config.yaml` からも削除できます。
+
+### `--all` がスキップするフォルダ {#folders-skipped-by---all}
+
+複数の skill を含むローカルフォルダを更新すると、フォルダ全体が置き換えられます。そのため `update --all` は、次の場合に `--force` を付けてもフォルダをそのまま残し、理由を表示します。
+
+- インストール時になかった skill、Git リポジトリ、またはフォルダへのリンクを含む
+- インストール時にあった skill がアンインストール、移動、または削除されたが、ソースにはまだある
+- ディスクがマウントされていないなどの理由で、ソースに skill の一部または全部がなくなっている
+- 非常に古いインストールなどで、インストール記録にファイルの一覧がない
+- skill のないままインストールされている（以前のバージョンでは警告だけで可能でした）。`skillshare uninstall <name>` で削除できます
+
+個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを別の場所に移してください。skill は `skillshare move` で移せます。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、取り除いた skill は元に戻り、ソースからなくなった skill は削除されます。上の最初の項目に当たるものや、個別にインストールした skill がフォルダに含まれる場合、またはソースに skill が 1 つもない場合は、`--force` を付けても更新は拒否されます。`--group` も同じです。非常に古いインストール記録にはファイルの一覧がないため、ソースからなくなった skill も追加したものとして扱われます。これも別の場所に移してください。手動で追加した skill や Git リポジトリごとフォルダを置き換える（追加したものは削除されます）には、同じ `--into` を指定して `skillshare install <source> --force` でもう一度インストールしてください。ローカルからインストールしたものを更新すると、毎回、ファイルへの編集は上書きされ、追加したその他のファイルは削除されます。
 
 ## 展開したプラグインの Skill
 
@@ -393,7 +408,7 @@ skillshare update --all --skip-audit
 
 ### 承認済みの検出結果 {#accepted-findings}
 
-`--force`（またはプロンプトで `y` と回答）で gate を上書きすると、受け入れた検出結果は `.metadata.json` の `audit_accepted` に記録されます。同じ skill の以降の更新では、それらの正確な検出結果ではブロックされなくなるため、`update --all` のたびに `--force` を繰り返す必要はありません。ダッシュボードの **Updates** タブの Force Retry も同じように記録し、どちらで受け入れた検出結果も両方で尊重されます。`skillshare audit --respect-accepted` とダッシュボードの **Audit** ページも、これらを尊重します。[audit — 承認済みの検出結果](/docs/reference/commands/audit#accepted-findings) を参照してください。
+`--force`（またはプロンプトで `y` と回答）で gate を上書きすると、受け入れた検出結果は `.metadata.json` の `audit_accepted` に記録されます。同じ skill の以降の更新では、それらの正確な検出結果ではブロックされなくなるため、`update --all` のたびに `--force` を繰り返す必要はありません。ダッシュボードの **Updates** タブの Force Retry も同じように記録し、どちらで受け入れた検出結果も両方で尊重されます。`skillshare audit --respect-accepted` とダッシュボードの **Audit** ページも、これらを尊重します。Audit ページでは、検出結果を 1 件ずつ承認したり、承認を取り消したりもできます。[audit — 承認済みの検出結果](/docs/reference/commands/audit#accepted-findings) を参照してください。
 
 ```
   1 previously accepted finding skipped

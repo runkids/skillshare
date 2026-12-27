@@ -339,7 +339,7 @@ _skillshare() {
                         shift words; (( CURRENT-- ))
                         _arguments \
                             '1:files command:(list show restore)' \
-                            '--unlink[restore: replace a symlink with a regular file]' \
+                            '--unlink[restore: replace a symlink]' \
                             '--dry-run[Preview changes]' \
                             '-n[Preview changes]' \
                             $global_flags \

@@ -139,7 +139,8 @@ or `--kind agent` to choose which resource to manage.
 
 A local folder is copied whole as one skill unless `-s <names>`, `-a <names>` or
 `--kind agent` says what to take from it (`install ./pack -s pdf -a tutor -p`);
-`--all` alone does not. `check` and `update` then follow the picked files in that
+`--all` alone does not. A folder that holds no skill is refused and nothing is
+copied. `check` and `update` then follow the picked files in that
 folder. `--track --kind agent` on a repository without agents is refused.
 
 ### Flags
@@ -254,13 +255,15 @@ skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
 | `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero. A skill whose folder contains another separately installed skill is refused |
 | `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes or checking upstream; a local source that is missing or holds no skill anymore is an error and exits non-zero |
 | `--skip-audit` | Skip security audit gate |
 | `--json` | JSON output |
 | `--diff` | Show file-level change summary after update |
 | `--discover` | Also install skills added to a source repo since the last install or update from it, through the same audit as `install`; not with `--dry-run`, skills only |
 
 `--discover` installs each new skill beside the skills already installed from its source (their shared group, else the top level); a name already in use is skipped. A blocked skill's row names its first finding, and Next names a `skillshare install` for each blocked or failed one, since the update records it as seen. Without it, an update that finds new skills prints how many were left, and the next `check` no longer lists them. With `--json`, the new skills an update left uninstalled are in `new_skills`. Problems found while selecting skills, such as a missing name or a broken source link, are in the optional `warnings` array; they do not increase `skipped` or fail an otherwise successful update. If every requested name or group is rejected, the output is only `error`, with the reasons.
+
+`--all` updates a local folder installed with several skills as one item. It leaves the folder alone, with `--force` too, when a skill, a Git repository or a link to a folder was added to it, one of its skills was taken out or is gone from its source, its source has no skills, or its install record lists no files, and says why in a warning (`warnings` with `--json`); the folder then counts in `skipped`. A skill folder that contains a separately installed skill is skipped too. Move an addition out first: `skillshare update <folder>` and `--group` refuse the folder too while it holds one, `--force` included, and exit non-zero. For the other reasons, `skillshare update <folder>` replaces the folder with a fresh copy, which brings back removed skills and deletes those its source no longer has; it refuses a source with no skills at all and, when the record lists no files, a folder with a skill its source lacks.
 
 With `follow_source_links: true`, `update --all` skips followed Git checkouts,
 even with `--force`; update them by name instead.
@@ -324,7 +327,7 @@ skillshare uninstall my-skill --json
 
 **After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
 
-**Unlink:** `skillshare unlink <name>` also forgets the install records, audit acceptances and target overrides at or below that name, while leaving the link target untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name; to drop the entry and its pin, run `skillshare uninstall <name>/<skill> -p` before reusing the name, with `--force` when there is no terminal to confirm in (it cancels and exits 0 otherwise). To link the same folder again with its records, use `skillshare trash restore <name>`, not `link`. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
+**Unlink:** `skillshare unlink dev` removes the link `_dev` only when no entry named `dev` exists. Use the stored name (`_dev`) for trash restore. `skillshare unlink <name>` also forgets the install records, audit acceptances and target overrides at or below that name, while leaving the link target untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name; to drop the entry and its pin, run `skillshare uninstall <name>/<skill> -p` before reusing the name, with `--force` when there is no terminal to confirm in (it cancels and exits 0 otherwise). To link the same folder again with its records, use `skillshare trash restore <name>`, not `link`. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
 
 **Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A folder holding such a repo is refused as a whole, also with `--all`. Use `--force` to override both.
 
@@ -361,7 +364,9 @@ unique skill base name. A skill with nested skills moves with them.
 | `--project, -p` / `--global, -g` | Select mode |
 
 Agents are not supported (no `--kind`). Refusals use stable codes in `failed[].code`:
-`skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten), `inside_tracked_repo`,
+`skill_not_found`, `ambiguous_name`, `dest_exists` (never overwritten),
+`dest_declared` (project mode only: the project's `config.yaml` already declares a skill at an overlapping path;
+choose another folder, or remove that entry if the project no longer needs it; `--force` does not change it), `inside_tracked_repo`,
 `dest_inside_tracked_repo`, `linked_folder`, `dest_is_skill`, `invalid_dest`,
 `dest_inside_source_folder`, `duplicate_dest`, `overlapping_sources`, `same_folder` (no-op),
 `name_collision`, `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.

@@ -14,6 +14,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/instructions"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -402,11 +403,17 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 			continue
 		}
 
+		isLink := utils.IsLinkMode(targetFile, info.Mode())
+		current := isLink && mode == "merge" && syncpkg.ExtraLinkCurrent(targetFile, sourceDir, sourceFile)
+		if isLink && !current && syncpkg.KeepsLink(targetFile, sourceDir, sourceFile) {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.ForeignExtraLinkReason})
+			continue
+		}
+
 		switch mode {
 		case "merge":
-			if utils.IsLinkMode(targetFile, info.Mode()) {
-				link, readErr := utils.ResolveLinkTarget(targetFile)
-				if readErr != nil || link != filepath.Clean(sourceFile) {
+			if isLink {
+				if !current {
 					items = append(items, extrasDiffItem{
 						Action: "update",
 						File:   rel,
@@ -562,8 +569,26 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Build ExtraConfig
+	if !s.requireAbsoluteGlobalPath(w, body.Source) {
+		return
+	}
+	if !s.IsProjectMode() && body.Source != "" {
+		resolved, err := config.ResolveGlobalPath(body.Source)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		body.Source = resolved
+	}
 	extra := config.ExtraConfig{Name: body.Name, Source: body.Source, File: body.File}
 	for _, t := range body.Targets {
+		if t.Path == "" {
+			writeError(w, http.StatusBadRequest, "target path is required")
+			return
+		}
+		if !s.requireAbsoluteGlobalPath(w, t.Path) {
+			return
+		}
 		et := config.ExtraTargetConfig{Path: t.Path, Mode: t.Mode, Flatten: t.Flatten, Extension: t.Extension, As: t.As}
 		et.Normalize()
 		extra.Targets = append(extra.Targets, et)
@@ -1121,6 +1146,9 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "extra not found: "+name)
 		return
 	}
+	if !s.requireAbsoluteGlobalPath(w, body.Path) {
+		return
+	}
 	newPath := filepath.Clean(resolveExtrasTargetPath(s.projectRoot, body.Path))
 	for _, t := range extras[idx].Targets {
 		if filepath.Clean(resolveExtrasTargetPath(s.projectRoot, t.Path)) == newPath {
@@ -1229,8 +1257,7 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 	}
 
 	if extra := extras[idx]; extra.File != "" {
-		t := extra.Targets[tIdx]
-		f := syncpkg.NewExtraFile(s.extrasSourceDir(extra), extra.File, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, t.Mode)
+		f := instructions.ExtraFile(extra, tIdx, s.instructionsResolver())
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to restore target: "+err.Error())
 			return

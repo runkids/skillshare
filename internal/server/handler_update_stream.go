@@ -66,6 +66,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 		isRepo  bool
 		agent   bool
 		path    string
+		skip    string
 		invalid bool // the name would resolve outside the source; reported, never touched
 	}
 
@@ -107,9 +108,12 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		s.mu.RLock()
-		skills, err := getServerUpdatableSkills(source, s.skillsStore, walk)
+		skills, skipped, err := getServerUpdatableSkills(source, s.skillsStore, walk, repos, s.projectRoot)
 		s.mu.RUnlock()
 		if err == nil {
+			for _, item := range skipped {
+				items = append(items, updateItem{name: item.Name, skip: item.Message})
+			}
 			for _, skill := range skills {
 				items = append(items, updateItem{name: skill})
 			}
@@ -118,7 +122,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 
 	var skillNames []string
 	for _, item := range items {
-		if !item.invalid && !item.agent && !item.isRepo {
+		if item.skip == "" && !item.invalid && !item.agent && !item.isRepo {
 			skillNames = append(skillNames, item.name)
 		}
 	}
@@ -160,6 +164,8 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 		// Lock per-item for write operations
 		s.mu.Lock()
 		switch {
+		case item.skip != "":
+			result = updateResultItem{Name: item.name, Action: "skipped", Message: item.skip}
 		case item.invalid:
 			result = updateResultItem{Name: item.name, Action: "error", Message: "invalid skill name: " + item.name}
 		case item.agent:

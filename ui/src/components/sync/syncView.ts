@@ -62,7 +62,7 @@ const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
 const CONTENT_CHANGED = 'content changed';
 
-/** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason) for a link of the user's own that sync keeps. */
+/** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason, ForeignExtraLinkReason) for a link of the user's own that sync keeps. */
 const FOREIGN_LINK = /^link (from another tool|that leads elsewhere)/;
 
 /** Something sync replaces only with force; a link that leads elsewhere says so. */
@@ -208,9 +208,10 @@ const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
+const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIGN_LINK.test(reason);
 /**
  * Whether sync writes a file to compare: a copy, a file standing in a link's place, a single file's
- * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one; a
+ * drift. A wrong link is kept or relinked, and a block edited by hand is refused, so neither has one; a
  * symlink-mode folder is linked as a whole, so it has no file either.
  */
 const extraDiffs = (reason: string, mode: string) =>
@@ -249,8 +250,8 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
                     text: 'sync.row.extraHoldsOwnFiles',
                     counts: false,
                   } as const)
-                : i.reason === LINKED_ELSEWHERE || EXTRA_EDITED.has(i.reason)
-                  ? editedRow(force, i.reason === LINKED_ELSEWHERE)
+                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason)
+                  ? editedRow(force, linksElsewhere(i.reason))
                   : {
                       icon: i.action === 'update' ? 'update' : 'add',
                       text:

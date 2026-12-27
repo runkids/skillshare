@@ -208,7 +208,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-本機路徑會複製到 source 目錄。在 global mode 中，`./my-skill` 這類相對路徑會記錄為絕對路徑，因此 `update` 和 [`check`](./check.md#local-path-installs) 在任何目錄下都能找到它。在 project mode 中，由於 `.skillshare/config.yaml` 會在多台機器之間共用，路徑會照輸入原樣記錄。
+本機路徑會複製到 source 目錄。在 global mode 中，`./my-skill` 這類相對路徑會記錄為絕對路徑，因此 `update` 和 [`check`](./check.md#local-path-installs) 在任何目錄下都能找到它。在 project mode 中，由於 `.skillshare/config.yaml` 會在多台機器之間共用，路徑會照輸入原樣記錄。沒有 skill 的資料夾（例如路徑打錯時）會被拒絕，不會複製任何內容。`.claude` 等工具資料夾裡的 skill 不算在內。
 
 :::tip 模糊子目錄解析
 指定像 `owner/repo/skill-name` 這樣的子目錄路徑時，如果該 repo 中沒有完全相符的路徑，skillshare 會掃描所有 `SKILL.md` 檔案，並依目錄基礎名稱比對。如果有多個 skills 共用同一個名稱，會顯示含完整路徑的模糊錯誤，讓你指定確切的那一個。
@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 用 `--update` 更新，或用 `--force` 覆蓋。
 
-對 skill 來說，`--update` 只會更新從該 source 安裝的內容。如果要寫入的資料夾（例如用 `--name` 指定）裡是你自己寫的 skill，或來自其他 source 的 skill，安裝會失敗；加上 `--force` 才會覆蓋。
+對 skill 來說，`--update` 只會更新從該 source 安裝的內容。如果要寫入的資料夾（例如用 `--name` 指定）裡是你自己寫的 skill，或來自其他 source 的 skill，安裝會失敗；加上 `--force` 才會覆蓋。如果含有多個 skill 的資料夾裡加入過其他內容，只有不加 `--update` 的 `--force` 才會取代整個資料夾。
 
 只有同一個 repo 中的同一個 skill 會被跳過。如果同一個 repo 的另一個 skill（例如透過 `--name`）要使用同一個資料夾，安裝會像[下文](#conflict-with-different-repo)所述以衝突失敗。
 

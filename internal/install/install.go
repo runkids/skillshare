@@ -476,6 +476,7 @@ func InstallTrackedRepo(source *Source, sourceDir string, opts InstallOptions) (
 	if err := checkRecordable(sourceDir, opts); err != nil {
 		return nil, err
 	}
+	opts.SourceDir = sourceDir // callers may name the skills folder for an agent repository
 	return installTrackedRepoImpl(source, sourceDir, opts)
 }
 

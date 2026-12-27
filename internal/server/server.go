@@ -796,6 +796,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/audit/rules", s.handleGetAuditRules)
 	s.mux.HandleFunc("PUT /api/audit/rules", s.handlePutAuditRules)
 	s.mux.HandleFunc("POST /api/audit/rules", s.handleInitAuditRules)
+	s.mux.HandleFunc("POST /api/audit/accept", s.changesProject(s.handleAuditAccept))
 	s.mux.HandleFunc("GET /api/audit", s.handleAuditAll)
 	s.mux.HandleFunc("GET /api/audit/{name}", s.handleAuditSkill)
 

@@ -616,7 +616,7 @@ Source Skills
 
 两层都必须通过（AND 关系）。配置过滤器始终优先——即使某个 Skill 声明了 `targets: [claude]`，配置中的 `exclude: [claude-*]` 仍会将其排除。
 
-**跨模式匹配：** `targets: [claude]` 会同时匹配全局 Target `claude` 和项目 Target `claude`，因为它们指的是同一个 AI CLI。参见 [supported targets](/docs/reference/targets/supported-targets)。
+**跨模式匹配：** `targets: [claude]` 会同时匹配全局 Target `claude` 和项目 Target `claude`，因为它们指的是同一个 AI CLI。其他工具只有在当前同步的模式下默认 skills 文件夹相同时才会匹配：例如 `targets: [cursor]` 在项目中也会匹配 `codex`（两者都使用 `.agents/skills`），在全局模式下则不会。参见 [supported targets](/docs/reference/targets/supported-targets)。
 
 :::tip
 当**使用者**想要控制什么内容去到哪里时，使用配置过滤器（`include`/`exclude`）。当**作者**知道某个 Skill 只适用于特定 AI CLI 时，使用 Skill 级别的 `targets`。
@@ -730,12 +730,12 @@ projects:
 
 - **共享的文件夹只会被写入一次。** 多个工具会读取同一个 project 文件夹（`cursor` 和 `codex` 都读取 `.agents/skills`），它们会合并成同一个 Sync Target。
 - **输出中的名称。** `sync`、`status`、`diff`、`doctor` 和 `backup` 会把一个项目的 targets 显示为 `<name>@<target>`，例如 `shop-web@claude`。`name` 不能包含 `@`、`/` 或 `\`，且两个项目不能共用同一个名称。
-- **Agent** 只会写入拥有 project Agent 目录的工具。只设置了 `agents`、没有设置 `skills` 的项目只会 sync Agent。
+- **Agent** 只会写入拥有 project Agent 目录的工具。同时列出 `cursor` 和 `muse` 时，只会写入排在前面的工具的 Agent 目录。只设置了 `agents`、没有设置 `skills` 的项目只会 sync Agent。
 - **缺失的文件夹会被跳过。** 全局 Skill 同步只用一条警告汇总缺失的项目文件夹数量，不会重新创建你已经移动或删除的项目。运行 `skillshare project list` 查看完整列表，或用 `skillshare project list --json` 读取各项的 `missing` 字段。
 - **`target` 和 `collect` 不会改动 projects。** `skillshare target` 只列出并编辑 `targets` 部分，`collect` 也不会把项目自己的 Skill 拉回 Source。使用 [`skillshare project`](/docs/reference/commands/project) 添加、编辑、同步或移除项目，也可以使用仪表盘的 **Projects** 页面。
 - 带有 `targets` frontmatter 字段的 Skill 会与工具进行匹配，因此 `targets: [claude]` 能到达 `shop-web@claude`。
 - **`git_exclude: true`** 会把 sync 放进该文件夹的内容列入 checkout 的 `.git/info/exclude`，使其在本机的 `git status` 中不出现。当 [`projects_git_exclude`](#projects-git-exclude) 开启时，`false` 可只为某一个项目关闭。参见[让同步的文件不出现在 git status 中](/docs/reference/commands/project#git-exclude)。
-- **`extras`** 是属于该项目的 [extras](#extras)，字段与顶层 extra 相同。`source` 默认为 extras Source 下的 `projects/<name>`，相对的 `source` 以 extras Source 为基准解析。`targets` 默认为该文件夹，相对的 `path` 以该文件夹为基准解析，且不能超出该文件夹。目录 extra 不能在该文件夹本身使用 `symlink` 模式，因为那会把文件夹替换成链接。它们与其他 extras 一起同步（`sync --all`、`sync extras`），也随项目一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式出现，例如 `api-server@instructions`；只声明了 extras 的项目同样适用。文件夹缺失时不会写入任何内容。重命名项目时，默认的 `source` 会随名称一起移动，因此要保留同一个文件夹，请设置 `source`。它们会随项目一起移到本机注册表，也可以移回（`project localize`、`project share`），`project show` 会列出它们，`project remove` 会把它们从文件夹中移除。如果顶层目录 extra 的 source 文件夹包含某个项目 extra 的 source，它会把该项目的文件一并同步，因此 sync 会拒绝它；名为 `projects` 的顶层 extra 就属于这种情况，除非其中一个设置了 `source`。`skillshare extras` 用名称 `<project>@<extra>` 编辑它们，dashboard 则在项目的 **Extras** 标签页中编辑，target 路径相对于项目文件夹；参见[项目的 extras](/docs/reference/commands/extras#project-extras)。
+- **`extras`** 是属于该项目的 [extras](#extras)，字段与顶层 extra 相同。`source` 默认为 extras Source 下的 `projects/<name>`，相对的 `source` 以 extras Source 为基准解析。`targets` 默认为该文件夹，相对的 `path` 以该文件夹为基准解析，且不能超出该文件夹。目录 extra 不能在该文件夹本身使用 `symlink` 模式，因为那会把文件夹替换成链接。它们与其他 extras 一起同步（`sync --all`、`sync extras`），也随项目一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式出现，例如 `api-server@instructions`；只声明了 extras 的项目同样适用。文件夹缺失时不会写入任何内容。重命名项目时，会为每个未设置 `source` 的 extra 写入 `source: projects/<old name>`，因此它会继续使用原来的文件夹。之后使用旧名称的项目会默认指向同一个文件夹，因此要将两者分开，请为其中一个设置 `source`。它们会随项目一起移到本机注册表，也可以移回（`project localize`、`project share`），`project show` 会列出它们，`project remove` 会把它们从文件夹中移除。如果顶层目录 extra 的 source 文件夹包含某个项目 extra 的 source，它会把该项目的文件一并同步，因此 sync 会拒绝它；名为 `projects` 的顶层 extra 就属于这种情况，除非其中一个设置了 `source`。`skillshare extras` 用名称 `<project>@<extra>` 编辑它们，dashboard 则在项目的 **Extras** 标签页中编辑，target 路径相对于项目文件夹；参见[项目的 extras](/docs/reference/commands/extras#project-extras)。
 
 同样，这些文件夹下的 MCP server 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 中，以相同的文件夹作为 key。设为 `global: false` 的 server 只会在 `use` 中列出它的文件夹里加载；参见[与选定的项目共享 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。完整的分步设置参见 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)。
 

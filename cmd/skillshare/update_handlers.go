@@ -266,6 +266,12 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	from := "from " + sourceLabel(meta.Source)
 	if uc.opts.dryRun {
+		if err := previewRefusal(uc, skillPath, meta, modified); err != nil {
+			printUpdateRow(ui.MarkFail, skillName, err.Error(), 0)
+			fmt.Println()
+			ui.DryRun()
+			return updateResult{skipped: 1}, fmt.Errorf("update failed: %w", err)
+		}
 		mark, action := skillPreview(uc.opts, false, modified, " "+from)
 		printUpdateRow(mark, skillName, action, 0)
 		fmt.Println()
@@ -376,6 +382,20 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	return updateResult{updated: 1}, nil
 }
 
+// previewRefusal returns why the update a dry run previews would keep the
+// installed skill as it is, as far as can be told without a fetch.
+func previewRefusal(uc *updateContext, skillPath string, meta *install.MetadataEntry, merge bool) error {
+	source, err := install.RecordedSource(meta, uc.parseOpts)
+	if err != nil {
+		source = nil // the update reports it
+	}
+	opts := uc.makeInstallOpts()
+	if merge {
+		opts.MergeBase = meta
+	}
+	return opts.CheckUpdate(source, skillPath, meta)
+}
+
 // printModifiedSkillNext suggests what to do with a skill update skipped
 // because of its local edits.
 func printModifiedSkillNext(name string) {
@@ -459,12 +479,11 @@ func (e *offBranchError) Error() string { return "not on the tracked branch: " +
 // merge merges the skill's local edits into the update (update --merge).
 // Returns (updated, installResult, error).
 func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *install.MetadataEntry, merge bool) (bool, *install.InstallResult, error) {
-	if uc.opts.dryRun {
-		return false, nil, nil
-	}
-
 	if _, err := os.Stat(skillPath); err != nil {
 		return false, nil, nil
+	}
+	if uc.opts.dryRun {
+		return false, nil, previewRefusal(uc, skillPath, cachedMeta, merge)
 	}
 
 	meta := cachedMeta

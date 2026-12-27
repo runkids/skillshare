@@ -56,6 +56,8 @@ type Mutation struct {
 	// imported file-based hook adopts; sync writes Skillshare's file and deletes the
 	// original after taking a backup.
 	AdoptSource string `json:"adoptSource,omitempty"`
+	// NativeImport allows a live re-import to follow changes in registration order.
+	NativeImport bool `json:"-"`
 	// Unmanage, with Remove and a Name, also forgets which native registrations the
 	// hook wrote, so sync leaves them in place as the user's own hooks.
 	Unmanage bool `json:"unmanage,omitempty"`
@@ -105,9 +107,13 @@ type Plan struct {
 	state      ledger
 	stateBytes []byte
 	files      []*filePlan
-	// adopted are the shared-file ledger keys an Adopt mutation claims; adoptedFiles
-	// are file-based records (including retired source files) recorded even without sync.
-	adopted      []string
+	// adopted holds the on-disk ledger records an Adopt mutation claims before any
+	// file write; released are prior ledger keys dropped when an Adopt+Replace
+	// mutation no longer owns a registration removed or changed outside Skillshare;
+	// adoptedFiles are file-based records (including retired source files) recorded
+	// even without sync.
+	adopted      map[string]record
+	released     []string
 	adoptedFiles map[string]record
 	gitGuards    []*gitGuard
 	gitInactive  map[string]string
@@ -225,7 +231,8 @@ type Inventory struct {
 // ImportRequest reads native hooks without executing them. Content, when set,
 // replaces reading the Agent's file in the current scope.
 type ImportRequest struct {
-	From string `json:"from"`
+	Replace bool   `json:"-"`
+	From    string `json:"from"`
 	// Root reads a hooks.projects root's native files instead of the current scope's.
 	Root    string `json:"root,omitempty"`
 	Content string `json:"content,omitempty"`

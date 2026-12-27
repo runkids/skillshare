@@ -505,7 +505,7 @@ func targetInfoProject(name string, args []string, root string) error {
 		status, managed, local := sync.CheckStatusCopy(resolvedSC.Path, sourcePath)
 		statusLine = statusWithCounts(status, managed, "managed", local)
 	default:
-		status, linked, local := sync.CheckStatusMerge(resolvedSC.Path, sourcePath)
+		status, linked, local := sync.CheckStatusMerge(resolvedSC.Path, sourcePath, sync.EffectiveFileIgnorePatterns(cfg.Ignore)...)
 		statusLine = statusWithCounts(status, linked, "linked", local)
 	}
 

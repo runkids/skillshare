@@ -145,7 +145,7 @@ The reason says what skillshare was about to do:
 
 Versions saved by older releases have no reason. The last 10 of each kind are kept per file.
 
-`restore` saves the current content first as a new version with reason `restore`, then writes the chosen one. If the path is a symlink, it refuses unless you add `--unlink`, which replaces the link with a regular file.
+`restore` saves the current content first as a new version with reason `restore`, then writes the chosen one. If the path is a symlink, it refuses unless you add `--unlink`, which replaces the link and leaves the file it leads to unchanged.
 
 `backup files` follows the mode: inside a project (or with `-p`) it lists project files, its skills and agents sources and its own handoff backups, and `show` / `restore` refuse other paths; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
 
@@ -154,7 +154,7 @@ Versions saved by older releases have no reason. The last 10 of each kind are ke
 **Settings › Backup** in [`skillshare ui`](/docs/reference/commands/ui) has three tabs:
 
 - **Target folders** — the snapshots above, grouped by day. Filter by target or **Agents only**. Open a snapshot to see each folder's file count and size, **Restore** any one of them (skill and agent entries alike), **Copy path**, or **Delete this backup**. **Back up now** and **Clean up old backups** match `backup` and `--cleanup`. The retention summary next to them opens a panel to change the count and size limits, and **Delete all** removes every snapshot after you confirm. Files, MCP and Hooks backups are not affected.
-- **Files** — the file history above. Pick a file to see its versions with their reason, then **Preview and restore** shows the diff with the current file or the full version. A linked location is replaced by a regular file only after you confirm **Restore and cut the link**.
+- **Files** — the file history above. Pick a file to see its versions with their reason, then **Preview and restore** shows the diff with the current file or the full version. A link is replaced only after you confirm **Restore and cut the link**.
 - **MCP** — the backups taken before each MCP config write, grouped by Agent config, with the servers each one added, changed or removed. **Preview and restore** opens the same restore dialog as the **MCP** page (or [`mcp restore`](/docs/reference/commands/mcp) on the command line).
 
 ![Settings › Backup › Files: preview an earlier CLAUDE.md version before restoring](/img/backup-files-preview.png)

@@ -188,7 +188,8 @@ ignore:
 | `content_hash` | HTTPS 封存檔 skills：從封存檔安裝的檔案整體的 hash，`check` 和 `update` 用它與封存檔現在的檔案比對 |
 | `not_installed` | `skillshare install` 無法安裝該 skill 時會設定此欄位，讓沒有資料夾的項目保留下來，直到安裝成功，或你將它解除安裝或拒絕安裝 |
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
-| `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
+| `audit_accepted` | 透過 `--force` 或在儀表板的 Audit 頁面接受的 audit findings，項目被改寫時仍會保留 |
+| `installed_targets` | 已安裝技能的 dashboard target 設定，包含整包安裝的子技能。空清單代表允許所有 target。 |
 | `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |
 | `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 

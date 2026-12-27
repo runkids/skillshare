@@ -302,6 +302,9 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 
 	target := discovery.InstalledAgent(s.agentsStore, metaKey, s.parseOpts())
 	if target == nil {
+		if entry.IsLocalSource() {
+			return updateResultItem{Name: metaKey, Kind: "agent", Action: "error", Message: "local source not found: " + entry.Source}
+		}
 		return updateResultItem{
 			Name:    metaKey,
 			Kind:    "agent",
@@ -580,7 +583,8 @@ func (s *Server) updateAll(force, skipAudit, merge bool) []updateResultItem {
 	}
 
 	// Update regular skills with source metadata
-	skills, err := getServerUpdatableSkills(s.cfg.EffectiveSkillsSource(), s.skillsStore, walk)
+	skills, skipped, err := getServerUpdatableSkills(s.cfg.EffectiveSkillsSource(), s.skillsStore, walk, repos, s.projectRoot)
+	results = append(results, skipped...)
 	if err == nil {
 		batch := s.newSkillBatch(skills, force, skipAudit, merge, walk.Follow)
 		for _, skill := range skills {
@@ -673,8 +677,9 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 			b.done[name] = *refusal
 			continue
 		}
-		if !b.force && entry.LocallyModified(skillPath, b.follow) {
-			// A merge needs this skill's own base, not the shared fetch.
+		if install.IsFolderInstall(skillPath, entry) || !b.force && entry.LocallyModified(skillPath, b.follow) {
+			// A merge needs this skill's own base, not the shared fetch, which
+			// does not know folders either.
 			b.done[name] = b.s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
 			continue
 		}
@@ -741,10 +746,11 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	}
 }
 
-// getServerUpdatableSkills returns relative paths of skills that have metadata with a remote source.
-// It walks the source directory recursively to find nested skills (e.g. utils/ascii-box-check).
-func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, walk sourcewalk.Options) ([]string, error) {
+// A skipped parent must not hide independently installed children.
+func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, walk sourcewalk.Options, repos []string, projectRoot string) ([]string, []updateResultItem, error) {
 	var skills []string
+	var skipped []updateResultItem
+	nested := install.NestedInstalls(sourceDir, store, repos)
 	walkRoot := utils.ResolveSymlink(sourceDir)
 	err := sourcewalk.WalkDir(walkRoot, walk, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -777,16 +783,25 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 		if entry.Bundle != "" {
 			return filepath.SkipDir // an unpacked plugin bundle updates its own skills
 		}
-		relPath, relErr := filepath.Rel(walkRoot, path)
-		if relErr == nil {
-			skills = append(skills, filepath.ToSlash(relPath))
+		var reason string
+		if child := nested[relName]; child != nil {
+			reason = child.Error()
+		} else if entry.IsLocalSource() && install.IsFolderInstall(path, entry) {
+			from, ok := install.RecordedLocalPath(entry.Source, projectRoot)
+			if !ok {
+				reason = "cannot resolve local source"
+			} else {
+				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow)
+			}
 		}
+		if reason != "" {
+			skipped = append(skipped, updateResultItem{Name: relName, Action: "skipped", Message: reason})
+			return nil
+		}
+		skills = append(skills, relName)
 		return filepath.SkipDir // don't recurse into skill directories
 	})
-	if err != nil {
-		return nil, err
-	}
-	return skills, nil
+	return skills, skipped, err
 }
 
 // trackProjectUpdate returns a function to call after the update, holding s.mu:

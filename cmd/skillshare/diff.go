@@ -542,7 +542,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
-		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {
+		extrasResults = collectExtrasDiff(extras, globalExtensionsDir(), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
 	}
@@ -833,7 +833,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		if _, keepLegacy := legacyNames[e.Name()]; keepLegacy {
 			continue
 		}
-		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 		}
 	}
@@ -929,7 +929,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
@@ -956,9 +956,9 @@ func mergeSyncPrunes(path, source string, recorded bool) bool {
 
 // localDiffEntry lists a target entry no source skill maps to: a skill collect
 // can take, or another tool's skill, which sync and collect leave alone.
-func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest) (copyDiffEntry, bool) {
+func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest, ignorePatterns []string) (copyDiffEntry, bool) {
 	dstDir := filepath.Join(targetPath, name)
-	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest) {
+	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest, ignorePatterns...) {
 	case sync.LocalSkill:
 		return copyDiffEntry{action: "remove", name: name, reason: "local only", dstDir: dstDir}, true
 	case sync.ForeignSkill:
@@ -1158,9 +1158,8 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	if len(extras) > 0 {
 		out.section("Extras")
 		extrasNeed = renderExtrasDiffPlain(extras)
-		if extrasNeed > 0 {
-			next.extras = true
-		}
+		plain, force := extrasDiffNext(extras)
+		next.extras, next.forceExtras = plain, force
 	}
 
 	if out.printed {
@@ -1243,6 +1242,7 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 type diffNext struct {
 	skills, agents, extras bool // something to sync
 	force, forceAgents     bool // local copies sync would only replace with --force
+	forceExtras            bool // the same for the user's own links and folders in extras targets
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
@@ -1266,6 +1266,9 @@ func (n diffNext) pairs() []string {
 	}
 	if n.forceAgents {
 		pairs = append(pairs, "skillshare sync agents --force", "replace your own agent files and links too")
+	}
+	if n.forceExtras {
+		pairs = append(pairs, "skillshare sync extras --force", "replace your own links and folders in extras targets too")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)
