@@ -108,7 +108,7 @@ func TestCollectExtrasDiff_ALinkToTheFileTheSourceLinksToIsInSync(t *testing.T) 
 	}
 }
 
-func TestNoteOldExtraLinks_OnlyWhenSyncKeepsThem(t *testing.T) {
+func TestOldExtraLinkDirs_OnlyWhenSyncKeepsTheLinks(t *testing.T) {
 	oldDir, newDir := t.TempDir(), t.TempDir()
 	folder := func(mode string) config.ExtraConfig {
 		return config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: "t", Mode: mode}}}
@@ -127,9 +127,8 @@ func TestNoteOldExtraLinks_OnlyWhenSyncKeepsThem(t *testing.T) {
 		"same folder":       {folder(""), oldDir, oldDir, false},
 		"old folder gone":   {folder(""), filepath.Join(oldDir, "gone"), newDir, false},
 	} {
-		out := captureStdout(t, func() { noteOldExtraLinks(tt.extra, tt.old, tt.new, "-g") })
-		if got := out != ""; got != tt.want {
-			t.Errorf("%s: printed %q, want a note: %v", name, out, tt.want)
+		if got := oldExtraLinkDirs(tt.extra, tt.old, tt.new); (len(got) > 0) != tt.want {
+			t.Errorf("%s: got %q, want a folder: %v", name, got, tt.want)
 		}
 	}
 }

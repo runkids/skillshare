@@ -127,7 +127,7 @@ func extrasInitProjectExtra(project string, o extrasInitOptions, start time.Time
 	for _, old := range res.Before {
 		for _, e := range res.After {
 			if old.Name == full && e.Name == full && e.File == "" {
-				noteOldExtraLinks(old, old.Source, e.Source, "-g")
+				noteOldExtraLinks(oldExtraLinkDirs(old, old.Source, e.Source), "-g")
 			}
 		}
 	}

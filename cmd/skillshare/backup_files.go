@@ -238,7 +238,7 @@ func printBackupFilesHelp() {
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-p, --project", "Only project files, skills and agents sources, and this checkout’s handoffs"},
 			{"-g, --global", "All files (default outside a project)"},
-			{"--unlink", "Replace a symlink at <path> with a regular file"},
+			{"--unlink", "Replace a symlink at <path>"},
 			{"-n, --dry-run", "Preview the restore without changing anything"},
 		}},
 		helpGroup{title: "Version IDs", rows: []helpRow{

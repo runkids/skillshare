@@ -1538,6 +1538,10 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 	width := ui.RowWidth(names...)
 
+	extensionsDir := globalExtensionsDir()
+	if isProject {
+		extensionsDir = projectExtensionsDir(projectRoot)
+	}
 	var details []string
 	hasIssue, hasError := false, false
 
@@ -1576,7 +1580,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 				targetErrors = append(targetErrors, extra.Name+" → "+shortenPath(t.Path)+": "+err.Error())
 			} else if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
 				reachable++
-				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath)
+				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath, extensionsDir)
 				targetErrors = append(targetErrors, errs...)
 				targetWarnings = append(targetWarnings, warns...)
 			} else {

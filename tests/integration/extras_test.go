@@ -375,6 +375,18 @@ targets:
 	}
 }
 
+func TestExtras_MovedProjectSourceSaysHowToRenewItsLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(root, "extras", "init", "rules", "--target", "rules", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "extras", "init", "rules", "--target", "rules", "--source", "moved", "--force", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "skillshare sync extras --force -p")
+}
+
 // After a source moves while the old folder stays, sync cannot tell its old
 // links from the user's, so the command that moved it says how to renew them.
 func TestExtras_MovedSourceSaysHowToRenewItsLinks(t *testing.T) {

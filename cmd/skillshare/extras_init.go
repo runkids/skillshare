@@ -246,7 +246,7 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 		ui.Next("skillshare sync extras", fmt.Sprintf("after adding files to extras/%s/", o.name))
 		for _, old := range replaced {
 			if old.Name == o.name {
-				noteOldExtraLinks(old, config.ResolveExtrasSourceDir(old, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()), sourceDir, "-g")
+				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDir(old, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()), sourceDir), "-g")
 			}
 		}
 	}
@@ -304,7 +304,7 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 		ui.Next("skillshare sync extras -p", fmt.Sprintf("after adding files to .skillshare/extras/%s/", o.name))
 		for _, old := range replaced {
 			if old.Name == o.name {
-				noteOldExtraLinks(old, config.ResolveExtrasSourceDirProject(old, projCfg.EffectiveExtrasSource(cwd), cwd), sourceDir, "-p")
+				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDirProject(old, projCfg.EffectiveExtrasSource(cwd), cwd), sourceDir), "-p")
 			}
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -90,13 +91,15 @@ func cmdExtrasSource(args []string) error {
 	// Loading again resolves the extras of the projects against the new root.
 	if moved, err := config.Load(); err == nil {
 		after := moved.EffectiveExtras()
+		var dirs []string
 		for _, old := range before {
 			if i := slices.IndexFunc(after, func(e config.ExtraConfig) bool { return e.Name == old.Name }); i >= 0 {
-				noteOldExtraLinks(old,
+				dirs = append(dirs, oldExtraLinkDirs(old,
 					config.ResolveExtrasSourceDir(old, oldRoot, cfg.EffectiveSkillsSource()),
-					config.ResolveExtrasSourceDir(after[i], moved.EffectiveExtrasSource(), moved.EffectiveSkillsSource()), "-g")
+					config.ResolveExtrasSourceDir(after[i], moved.EffectiveExtrasSource(), moved.EffectiveSkillsSource()))...)
 			}
 		}
+		noteOldExtraLinks(dirs, "-g")
 	}
 
 	e := oplog.NewEntry("extras-source", "ok", time.Since(start))
@@ -106,17 +109,27 @@ func cmdExtrasSource(args []string) error {
 	return nil
 }
 
-// noteOldExtraLinks says how to renew the links extra has into its old source
-// folder. While that folder exists, sync takes them for the user's own. scope is
-// the mode flag of the command.
-func noteOldExtraLinks(extra config.ExtraConfig, oldDir, newDir, scope string) {
+// oldExtraLinkDirs returns oldDir when extra moved from it to newDir and sync
+// takes the links extra has there for the user's own, else nothing.
+func oldExtraLinkDirs(extra config.ExtraConfig, oldDir, newDir string) []string {
 	links := extra.File == "" && slices.ContainsFunc(extra.Targets, func(t config.ExtraTargetConfig) bool {
 		return sync.EffectiveMode(t.EffectiveMode()) != "copy"
 	})
 	if info, err := os.Stat(oldDir); err != nil || !info.IsDir() || !links || utils.SameDir(oldDir, newDir) {
+		return nil
+	}
+	return []string{shortenPath(oldDir)}
+}
+
+// noteOldExtraLinks says how to renew links into the old source folders dirs.
+// scope is the mode flag of the command.
+func noteOldExtraLinks(dirs []string, scope string) {
+	if len(dirs) == 0 {
 		return
 	}
-	ui.Note("sync keeps links into " + shortenPath(oldDir) + ". To point them at the new folder: skillshare sync extras --force " + scope)
+	ui.Note("A plain sync keeps links into " + strings.Join(dirs, ", "))
+	ui.Note("To link to the new source instead: skillshare sync extras --force " + scope)
+	ui.Note("That also replaces your own files on synced names; skillshare backup files keeps them")
 }
 
 func printExtrasSourceHelp() {

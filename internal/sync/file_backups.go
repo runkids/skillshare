@@ -39,14 +39,14 @@ var (
 )
 
 // FileBackupLinkError is returned when restoring over a symlink or junction
-// without permission to replace it by a regular file.
+// without permission to replace the link.
 type FileBackupLinkError struct {
 	Path   string
 	LinkTo string
 }
 
 func (e *FileBackupLinkError) Error() string {
-	return fmt.Sprintf("%s is a link to %s; restoring replaces it with a regular file", e.Path, e.LinkTo)
+	return fmt.Sprintf("%s is a link to %s; restoring replaces the link", e.Path, e.LinkTo)
 }
 
 // FileBackup summarizes the versions kept for one file.

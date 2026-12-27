@@ -289,7 +289,7 @@ complete -c skillshare -n '__fish_skillshare_using_command backup' -l help -s h 
 
 # backup files
 complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -a 'list show restore' -d 'Backup files command'
-complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -l unlink -d 'restore: replace a symlink with a regular file'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -l unlink -d 'restore: replace a symlink'
 
 # restore
 complete -c skillshare -n '__fish_skillshare_using_command restore' -a agents -d 'Restore agents'
