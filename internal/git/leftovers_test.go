@@ -46,7 +46,7 @@ func TestStageAll_LeavesLeftoversOut(t *testing.T) {
 	if err := StageAll(root, root, "commit", func(string) {}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := GetStatus(root); got != "A  group/fresh/SKILL.md\n?? group/.skillshare-notes.old.dnrfdebdvb94/" {
+	if got, _ := GetStatus(root); got != "A  group/fresh/SKILL.md\n?? group/.skillshare-notes.old.dnrfdebdvb94/SKILL.md" {
 		t.Errorf("status = %q", got)
 	}
 }
@@ -91,5 +91,59 @@ func TestNestedRepos_SkipsLeftovers(t *testing.T) {
 
 	if got, err := NestedRepos(root, filepath.Join(root, "skills")); err != nil || len(got) != 0 {
 		t.Errorf("got %v, %v, want none", got, err)
+	}
+}
+
+// Only an override git does not know stays out: one committed earlier keeps
+// getting its changes, and git add fails on an exclude that names an ignored one.
+func TestStageAll_LeavesLocalOverridesOut(t *testing.T) {
+	root := initTestRepo(t)
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stage := func() {
+		t.Helper()
+		if err := StageAll(root, root, "commit", func(string) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("skills/.skillignore.local", "old")
+	write(".gitignore", "/ignored/\n")
+	runGit(t, root, "add", "-A")
+	runGit(t, root, "commit", "-m", "before")
+
+	write("skills/.skillignore.local", "new")
+	write("ignored/.skillignore.local", "x")
+	write(".skillignore.local", "x")
+	write("agents/.agentignore.local", "x")
+	stage()
+	if got, _ := GetStatus(root); got != "M  skills/.skillignore.local\n?? .skillignore.local\n?? agents/.agentignore.local" {
+		t.Errorf("status = %q", got)
+	}
+}
+
+// doctor asks from the skills folder of a repo that also holds agents.
+func TestSourcePathspec_OverrideOutsideDir(t *testing.T) {
+	root := initTestRepo(t)
+	for _, name := range []string{"skills/.skillignore.local", "agents/.agentignore.local"} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skills := filepath.Join(root, "skills")
+
+	if got, err := GetStatus(skills, SourcePathspec(skills, skills)...); err != nil || got != "" {
+		t.Errorf("status = %q, %v, want clean", got, err)
 	}
 }

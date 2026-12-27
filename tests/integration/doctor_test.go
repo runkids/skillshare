@@ -386,6 +386,7 @@ func TestDoctor_BrokenSymlink_ShowsError(t *testing.T) {
 	defer sb.Cleanup()
 
 	targetPath := sb.CreateTarget("claude")
+	sb.CreateSkill("kept", map[string]string{"SKILL.md": "---\nname: kept\n---\n"})
 
 	// A link into the source whose skill is gone: sync prunes it, so it is an error.
 	brokenLink := filepath.Join(targetPath, "broken-skill")
@@ -1195,4 +1196,21 @@ func installTDDTwiceInProject(t *testing.T, sb *testutil.Sandbox) string {
 		writeListMeta(t, src, rel, &install.MetadataEntry{RepoURL: "https://github.com/mattpocock/skills.git", Subdir: "skills/tdd"})
 	}
 	return projectDir
+}
+
+func TestDoctor_ProjectReportsBrokenLockfile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(project, ".skillshare", install.LockFileName), "{\n<<<<<<< HEAD\n")
+
+	result := sb.RunCLIInDir(project, "doctor", "-p", "--json")
+
+	result.AssertFailure(t)
+	for _, c := range parseDoctorJSON(t, result.Stdout).Checks {
+		if c.Name == "lockfile" && c.Status == "error" && strings.Contains(c.Message, "invalid "+install.LockFileName) {
+			return
+		}
+	}
+	t.Fatalf("no lockfile error in:\n%s", result.Stdout)
 }

@@ -138,7 +138,7 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 	}
 
 	if p.git {
-		if err := commitSourceFiles(res.gitRoot, cfg.EffectiveSkillsSource()); err != nil {
+		if err := commitSourceFiles(res.gitRoot, cfg); err != nil {
 			res.warnings = append(res.warnings, fmt.Sprintf("Failed to create initial commit: %v", err))
 		}
 	}
@@ -331,7 +331,11 @@ func firstSync(cfg *config.Config) (skills int, warnings []string, err error) {
 func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) (notTrashed []string) {
 	for name, target := range cfg.Targets {
 		sc := target.SkillsConfig()
-		if getTargetMode(sc.Mode, cfg.Mode) != "merge" {
+		if !sc.IsEnabled() || getTargetMode(sc.Mode, cfg.Mode) != "merge" {
+			continue
+		}
+		// A flattened name can match another source skill, not just itself.
+		if utils.SameDir(sc.Path, cfg.EffectiveSkillsSource()) {
 			continue
 		}
 		resolved, err := ssync.ResolveTargetSkillsForTarget(name, sc, skills)

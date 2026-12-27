@@ -89,6 +89,15 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 			source = gitRemoteOrigin(path)
 		}
 		if source == "" {
+			// A skill released from a local plugin has neither source nor type; its
+			// record still marks the folder as a separate skill. An install that could
+			// not record its source has a type, and its record goes.
+			if existing != nil && existing.Type == "" {
+				if store.MigrateLegacyKey(fullPath, existing) {
+					result.changed = true
+				}
+				result.live[fullPath] = true
+			}
 			return nil
 		}
 
@@ -163,6 +172,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		}
 		result.moved[filepath.ToSlash(install.KeyToRelPath(key, entry))] = dests[0]
 		store.MoveEntry(key, dests[0])
+		entry.NotInstalled = false
 		entry.Group = ""
 		if idx := strings.LastIndex(dests[0], "/"); idx >= 0 {
 			entry.Group = dests[0][:idx]
@@ -231,6 +241,30 @@ func keepNestedRecords(walkRoot string, store *install.MetadataStore, live map[s
 func keepTrackedDeclarations(store *install.MetadataStore, live map[string]bool) {
 	for _, key := range store.TrackedDeclarations() {
 		live[key] = true
+	}
+}
+
+// keepNotInstalled retains the declared records an install from the config could
+// not install.
+func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declared func(rel string) bool) {
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		if entry.NotInstalled && declared(filepath.ToSlash(install.KeyToRelPath(key, entry))) {
+			live[key] = true
+		}
+	}
+}
+
+// keepBelowEmptyFolders retains the records of skills whose nearest folder that
+// still exists is empty: the drive mounted there may not be connected. Uninstall
+// removes both the record and the folders it empties.
+func keepBelowEmptyFolders(walkRoot string, store *install.MetadataStore, live map[string]bool) {
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		rel := filepath.FromSlash(install.KeyToRelPath(key, entry))
+		if !entry.NotInstalled && utils.EmptyFolderAt(filepath.Join(walkRoot, rel)) != "" {
+			live[key] = true
+		}
 	}
 }
 

@@ -223,3 +223,74 @@ esac
 		t.Fatalf("native commands:\n%s\nwant:\n%s", log, want)
 	}
 }
+
+// plugin prune previews, moves an unused copy to the trash, and trash restore puts it back in
+// the state folder instead of the skills source.
+func TestPluginPruneMovesUnusedCopiesToTheTrash(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	name := "skillshare-demo-0123456789abcdef"
+	stateDir := filepath.Join(sb.Home, ".local", "state", "skillshare")
+	copies := (&plugin.Service{ConfigPath: sb.ConfigPath, StateDir: stateDir}).CopiesDir()
+	dir := filepath.Join(copies, name)
+	if err := os.MkdirAll(filepath.Join(dir, "content"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(dir, ".skillshare-owner"), "https://example.test/demo\ndemo")
+	// The digest of an empty folder.
+	sb.WriteFile(filepath.Join(dir, ".skillshare-digest"), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+
+	preview := sb.RunCLI("plugin", "prune", "--dry-run", "-g")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "1 unused plugin copy")
+	if !sb.FileExists(dir) {
+		t.Fatal("the dry run moved the copy")
+	}
+	project := filepath.Join(sb.Home, "acme")
+	sb.WriteFile(filepath.Join(project, ".pi", "settings.json"), `{"packages":[{"source":"../`+name+`/content","autoload":false}]}`)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nprojects:\n  ~/acme:\n    targets: [pi]\n")
+	sb.RunCLI("plugin", "prune", "--no-tui", "-g").AssertSuccess(t)
+	// Plugins read this config, but its projects cannot be told.
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nprojects:\n  relative/acme:\n    targets: [pi]\n")
+	sb.RunCLI("plugin", "prune", "--no-tui", "-g").AssertFailure(t)
+	if !sb.FileExists(dir) {
+		t.Fatal("prune moved a copy that a project uses")
+	}
+	// No config names no project.
+	if err := os.Remove(sb.ConfigPath); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("plugin", "prune", "--no-tui", "-g").AssertSuccess(t)
+	if sb.FileExists(dir) {
+		t.Fatal("the unused copy stayed")
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	trashed := "plugin-copies/" + filepath.Base(copies) + "/" + name
+	sb.RunCLI("trash", "list", "--no-tui", "-g").AssertAnyOutputContains(t, trashed)
+	restored := sb.RunCLI("trash", "restore", trashed, "-g")
+	restored.AssertSuccess(t)
+	restored.AssertOutputNotContains(t, "skillshare sync")
+	if !sb.FileExists(filepath.Join(dir, ".skillshare-owner")) {
+		t.Fatal("restore did not put the copy back")
+	}
+	if sb.FileExists(filepath.Join(sb.SourcePath, "plugin-copies")) {
+		t.Fatal("restore wrote to the skills source")
+	}
+}
+
+// A project keeps its own trash.
+func TestPluginPruneInAProjectUsesItsTrash(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	configPath, name := filepath.Join(root, ".skillshare", "config.yaml"), "skillshare-demo-0123456789abcdef"
+	copies := (&plugin.Service{ConfigPath: configPath, StateDir: filepath.Join(sb.Home, ".local", "state", "skillshare")}).CopiesDir()
+	sb.WriteFile(filepath.Join(copies, name, ".skillshare-owner"), "https://example.test/demo\ndemo")
+	sb.WriteFile(filepath.Join(copies, name, ".skillshare-digest"), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	if err := os.MkdirAll(filepath.Join(copies, name, "content"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "plugin", "prune", "--no-tui", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "trash", "list", "--no-tui", "-p").AssertAnyOutputContains(t, "plugin-copies/"+filepath.Base(copies)+"/"+name)
+}

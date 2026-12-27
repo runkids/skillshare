@@ -31,7 +31,7 @@ flowchart TD
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` は skills source ディレクトリ内のすべての変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。
+`commit` は skills source ディレクトリ内のすべての変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。マージに未解決のコンフリクトがある間、`commit` は停止して該当ファイルを表示します。先に `git add` と `git commit` でマージを完了してください。
 
 ## オプション
 
@@ -52,6 +52,8 @@ flowchart TD
 | `root` | 設定ルート（`~/.config/skillshare/`）— skills + agents + extras を 1 つのリポジトリでバージョン管理 |
 
 `git_root` を変更したのに git リポジトリが別のスコープのディレクトリに残っている場合、`commit` は "Git root mismatch" エラーを表示し、修正方法を示します。`git_root` をリポジトリのあるスコープに戻すか、可能な場合は、設定されているスコープで新しいリポジトリを開始します。詳細は [Changing the scope after init](/docs/reference/targets/configuration#git-root) を参照してください。
+
+Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）をこの Git リポジトリの外へ移動した場合、コミットするとそのファイルがリポジトリから削除されるときは、`commit` は何もステージせずに中止します。`--dry-run` にも適用されます。[対処方法](/docs/troubleshooting/common-errors#source-moved-out-of-git)を参照してください。
 
 ## 前提条件
 

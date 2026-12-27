@@ -79,6 +79,10 @@ func updateAllLogOutcome(results []updateResultItem) (status, msg string, failed
 // the dashboard offers Force Retry on its "(try force update)" hint.
 const locallyModifiedMessage = "has local changes since install (try force update)"
 
+// locallyModifiedLocalAgent is the reason for an agent from a local folder. It
+// has no recorded commit to merge from, so the dashboard must not offer Merge.
+const locallyModifiedLocalAgent = "was edited since install, and its source is a local folder, so the edits cannot be merged (try force update)"
+
 // updateFailure reports a failed skill or agent update. A merge conflict keeps
 // the force hint: discarding the local edits is the other way to update.
 func updateFailure(name, kind string, err error) updateResultItem {
@@ -117,8 +121,7 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectLock()()
-	defer s.followRepairedSources()()
+	defer s.trackProjectUpdate()()
 
 	var body updateRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
@@ -287,17 +290,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		}
 	}
 
-	source, err := install.AgentRepoSource(entry, s.parseOpts())
-	if err != nil {
-		return updateResultItem{Name: metaKey, Kind: "agent", Action: "error", Message: "invalid source: " + err.Error()}
-	}
-
-	var discovery *install.DiscoveryResult
-	if source.HasSubdir() {
-		discovery, err = install.DiscoverFromGitSubdir(source)
-	} else {
-		discovery, err = install.DiscoverFromGit(source)
-	}
+	discovery, err := install.DiscoverAgentSource(entry, s.projectRoot, s.parseOpts())
 	if err != nil {
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "error", Message: err.Error()}
 	}
@@ -309,6 +302,9 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 
 	target := discovery.InstalledAgent(s.agentsStore, metaKey, s.parseOpts())
 	if target == nil {
+		if entry.IsLocalSource() {
+			return updateResultItem{Name: metaKey, Kind: "agent", Action: "error", Message: "local source not found: " + entry.Source}
+		}
 		return updateResultItem{
 			Name:    metaKey,
 			Kind:    "agent",
@@ -321,10 +317,21 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 	}
 
+	if path, ok := install.RecordedLocalPath(entry.Source, s.projectRoot); ok {
+		hash, err := utils.FileHashFormatted(path)
+		if err == nil && hash == entry.FileHashes[filepath.Base(localAgent.SourcePath)] {
+			return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
+		}
+	}
+
 	// Checked only once there is a new version to write over the local edits.
 	modified := !force && entry.AgentLocallyModified(localAgent.SourcePath)
 	if modified && !merge {
-		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: locallyModifiedMessage}
+		message := locallyModifiedMessage
+		if entry.IsLocalSource() {
+			message = locallyModifiedLocalAgent
+		}
+		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: message}
 	}
 
 	opts := install.InstallOptions{
@@ -576,7 +583,8 @@ func (s *Server) updateAll(force, skipAudit, merge bool) []updateResultItem {
 	}
 
 	// Update regular skills with source metadata
-	skills, err := getServerUpdatableSkills(s.cfg.EffectiveSkillsSource(), s.skillsStore, walk)
+	skills, skipped, err := getServerUpdatableSkills(s.cfg.EffectiveSkillsSource(), s.skillsStore, walk, repos, s.projectRoot)
+	results = append(results, skipped...)
 	if err == nil {
 		batch := s.newSkillBatch(skills, force, skipAudit, merge, walk.Follow)
 		for _, skill := range skills {
@@ -669,8 +677,9 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 			b.done[name] = *refusal
 			continue
 		}
-		if !b.force && entry.LocallyModified(skillPath, b.follow) {
-			// A merge needs this skill's own base, not the shared fetch.
+		if install.IsFolderInstall(skillPath, entry) || !b.force && entry.LocallyModified(skillPath, b.follow) {
+			// A merge needs this skill's own base, not the shared fetch, which
+			// does not know folders either.
 			b.done[name] = b.s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
 			continue
 		}
@@ -737,10 +746,11 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	}
 }
 
-// getServerUpdatableSkills returns relative paths of skills that have metadata with a remote source.
-// It walks the source directory recursively to find nested skills (e.g. utils/ascii-box-check).
-func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, walk sourcewalk.Options) ([]string, error) {
+// A skipped parent must not hide independently installed children.
+func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, walk sourcewalk.Options, repos []string, projectRoot string) ([]string, []updateResultItem, error) {
 	var skills []string
+	var skipped []updateResultItem
+	nested := install.NestedInstalls(sourceDir, store, repos)
 	walkRoot := utils.ResolveSymlink(sourceDir)
 	err := sourcewalk.WalkDir(walkRoot, walk, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -773,32 +783,47 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 		if entry.Bundle != "" {
 			return filepath.SkipDir // an unpacked plugin bundle updates its own skills
 		}
-		relPath, relErr := filepath.Rel(walkRoot, path)
-		if relErr == nil {
-			skills = append(skills, filepath.ToSlash(relPath))
+		var reason string
+		if child := nested[relName]; child != nil {
+			reason = child.Error()
+		} else if entry.IsLocalSource() && install.IsFolderInstall(path, entry) {
+			from, ok := install.RecordedLocalPath(entry.Source, projectRoot)
+			if !ok {
+				reason = "cannot resolve local source"
+			} else {
+				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow)
+			}
 		}
+		if reason != "" {
+			skipped = append(skipped, updateResultItem{Name: relName, Action: "skipped", Message: reason})
+			return nil
+		}
+		skills = append(skills, relName)
 		return filepath.SkipDir // don't recurse into skill directories
 	})
-	if err != nil {
-		return nil, err
-	}
-	return skills, nil
+	return skills, skipped, err
 }
 
-// followRepairedSources returns a function for defer: the project config
-// follows the records the request rewrote because their source did not parse
-// (config.FollowRepairedSources). Defer it after trackProjectLock, which pins
-// by the config's source.
-func (s *Server) followRepairedSources() func() {
+// trackProjectUpdate returns a function to call after the update, holding s.mu:
+// the project config follows the records the update rewrote because their source
+// did not parse (config.FollowRepairedSources), then the lockfile pins of the
+// skills it changed move. Global mode has neither.
+func (s *Server) trackProjectUpdate() func() {
 	if !s.IsProjectMode() {
 		return func() {}
 	}
 	sourceDir := s.cfg.EffectiveSkillsSource()
 	before := install.LoadMetadataOrNew(sourceDir)
+	trackLock := s.trackProjectLock()
 	return func() {
+		// Another request or a CLI command can have changed the config meanwhile.
+		if err := s.reloadConfig(); err != nil {
+			log.Printf("warning: failed to reload project config: %v", err)
+		}
 		if err := config.FollowRepairedSources(s.projectRoot, s.projectCfg, before, install.LoadMetadataOrNew(sourceDir), s.parseOpts()); err != nil {
 			log.Printf("warning: failed to update project config: %v", err)
 		}
+		trackLock()
 	}
 }
 
@@ -810,7 +835,7 @@ func (s *Server) trackProjectLock() func() {
 	}
 	done := config.TrackProjectLock(s.projectRoot, s.projectCfg, s.cfg.EffectiveSkillsSource())
 	return func() {
-		if err := done(); err != nil {
+		if err := done(s.projectCfg); err != nil {
 			log.Printf("warning: failed to update %s: %v", install.LockFileName, err)
 		}
 	}
