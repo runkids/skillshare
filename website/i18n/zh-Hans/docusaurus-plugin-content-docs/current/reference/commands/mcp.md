@@ -47,7 +47,7 @@ skillshare sync --all
 | `--file PATH` | 原生 JSON/JSONC、TOML 或 Goose/Hermes YAML；`.toml` 默认对应 Codex，其他格式会根据其 MCP 区块自动检测；如需明确指定方言请使用 `--from` |
 | `--sync` | 保存并同步；非交互式的 add/import/remove 默认仅保存 |
 | `--keep-files` | 配合 `remove` 使用：停止管理该 server，并让它的 Agent 条目保持原样。不能与 `--sync` 同时使用。参见[下文](#stop-managing-a-server) |
-| `--replace` | 在 add/import 期间显式替换已存在的 source 定义；在 import 时，若导入的 client 条目不同，也会重写它 |
+| `--replace` | 添加或导入时替换现有定义。只有选中来源客户端时才会改写它的条目。 |
 | `--dry-run`, `-n` | 预览，不保存也不写入原生配置 |
 | `--json` | 结构化输出；sync/preview 报告只包含名称、路径和动作，不包含 server 值 |
 | `--no-dns` | 与 `check` 一起使用：跳过远程 server 的主机名解析。参见[下文](#check-servers-before-an-agent-starts-them) |
@@ -63,6 +63,8 @@ skillshare sync --all
 | `--replace-entry TARGET:SERVER` | 与 `sync mcp` 一起使用：备份后，用 source 定义替换该 Agent 中该 server 的冲突条目，作用于每个存在冲突的 `mcp.projects` root。可重复。参见[下文](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | 使用 global Skillshare 配置 |
 | `--project`, `-p` | 使用 project Skillshare 配置 |
+
+按名称执行 `mcp import --replace` 时，显式指定的 `--target` 优先。省略时保留现有目标，包括 `[]`。没有独立列表时使用默认值或共享项目设置，两者都没有时才回退到 `--from`。
 
 不带子命令时，`mcp` 会在交互式终端中打开可搜索的管理器，
 或在非交互模式下打印状态。不带名称的非交互式 import 会列出

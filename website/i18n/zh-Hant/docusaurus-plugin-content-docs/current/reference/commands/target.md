@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # 停止同步 skills
 
 ### target add
 
+全域模式下，CLI 會將目標相對路徑轉成以目前目錄為基準的絕對路徑儲存。在儀表板或設定檔中，請使用絕對路徑或以 `~/` 開頭的路徑。
+
 新增一個新的 skill 同步 target。
 
 ```bash

@@ -153,7 +153,7 @@ folder. `--track --kind agent` on a repository without agents is refused.
 | `--agent, -a <names>` | Select agents by name (comma-separated) |
 | `--branch, -b <name>` | Select a Git branch, tag or commit SHA (overrides a ref in a web URL) |
 | `--force, -f` | Overwrite existing and explicitly override audit blocking from findings (not a failed scan); if the new version fails to install or is blocked, the installed skill is kept. A skill whose folder contains another separately installed skill is refused |
-| `--update, -u` | Update if exists. A skill is refreshed only from the source it was installed from; a skill of the same name from elsewhere, or made by hand, is refused without `--force` |
+| `--update, -u` | In a project, equivalent local paths with the same `--into` keep the installed alias. A skill is refreshed only from the source it was installed from; a skill of the same name from elsewhere, or made by hand, is refused without `--force` |
 | `--track, -t` | Track for updates (preserves .git); a local path works if it is a git repository. Rejects `--all`, `--yes`, `--skill`, and `--agent` |
 | `--skill, -s <names>` | Select specific skills from multi-skill repo (comma-separated). Rejects `--track`, `--all`, and `--yes` |
 | `--into <dir>` | Install into subdirectory (e.g., `--into frontend`) |
@@ -327,6 +327,8 @@ skillshare uninstall my-skill --json
 
 **After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
 
+**Linked roots:** Use `unlink` for a linked root containing `SKILL.md`. Even with `--force`, `uninstall` refuses that root and a batch reports it as failed while processing other items. Uninstalling a child can move it out of the actual checkout. A real folder and its child named together move to trash only once.
+
 **Unlink:** `skillshare unlink dev` removes the link `_dev` only when no entry named `dev` exists. Use the stored name (`_dev`) for trash restore. `skillshare unlink <name>` also forgets the install records, audit acceptances and target overrides at or below that name, while leaving the link target untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name; to drop the entry and its pin, run `skillshare uninstall <name>/<skill> -p` before reusing the name, with `--force` when there is no terminal to confirm in (it cancels and exits 0 otherwise). To link the same folder again with its records, use `skillshare trash restore <name>`, not `link`. If metadata cleanup fails, the link is already in trash and a warning says its record may remain; resolve the metadata error before installing again.
 
 **Safety:** Tracked repos with uncommitted changes are skipped, and repos whose git status cannot be read fail. A folder holding such a repo is refused as a whole, also with `--all`. Use `--force` to override both.
@@ -369,7 +371,7 @@ Agents are not supported (no `--kind`). Refusals use stable codes in `failed[].c
 choose another folder, or remove that entry if the project no longer needs it; `--force` does not change it), `inside_tracked_repo`,
 `dest_inside_tracked_repo`, `linked_folder`, `dest_is_skill`, `invalid_dest`,
 `dest_inside_source_folder`, `duplicate_dest`, `overlapping_sources`, `same_folder` (no-op),
-`name_collision`, `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.
+`name_collision` (including collisions between unmoved skills enabled by rewritten `.skillignore` rules), `ambiguous_record`, `bundle_skill`. A folder holding a tracked repo is refused as a whole before anything is renamed.
 The exit code is non-zero when `failed` is not empty.
 
 **After move:** `skillshare sync`. Move does not sync, so old target links dangle until then.

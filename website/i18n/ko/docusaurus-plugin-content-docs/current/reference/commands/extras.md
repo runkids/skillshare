@@ -78,6 +78,8 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 ### `extras init`
 
+전역 모드에서 CLI는 상대 경로를 현재 디렉터리 기준 절대 경로로 저장합니다. 대시보드나 설정 파일에서는 절대 경로나 `~/`로 시작하는 경로를 사용하세요.
+
 새로운 extra 리소스 유형을 생성합니다.
 
 ```bash

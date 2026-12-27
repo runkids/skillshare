@@ -32,10 +32,12 @@ Use `--no-tui` to skip the TUI and show a plain backup list instead.
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+If the swap fails, restore tries to put the original back. If that fails too, the error tells you where to find the original.
 
 ## Options
 

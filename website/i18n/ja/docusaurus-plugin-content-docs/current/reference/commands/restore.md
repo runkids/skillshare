@@ -31,10 +31,12 @@ TUI をスキップしてプレーンなバックアップ一覧を表示する�
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+入れ替えに失敗した場合、元に戻そうとします。戻せなければエラーに元のデータの場所が表示されます。
 
 ## オプション
 

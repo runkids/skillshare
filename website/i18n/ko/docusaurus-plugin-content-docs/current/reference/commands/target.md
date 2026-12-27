@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+전역 모드에서 CLI는 상대 경로를 현재 디렉터리 기준 절대 경로로 저장합니다. 대시보드나 설정 파일에서는 절대 경로나 `~/`로 시작하는 경로를 사용하세요.
+
 skill 동기화를 위한 새 target을 추가합니다.
 
 ```bash

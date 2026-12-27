@@ -78,6 +78,8 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 ### `extras init`
 
+全局模式下，CLI 会将目标相对路径转换为基于当前目录的绝对路径保存。在仪表板或配置文件中，请使用绝对路径或以 `~/` 开头的路径。
+
 创建一个新的 extra 资源类型。
 
 ```bash

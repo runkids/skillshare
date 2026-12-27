@@ -518,6 +518,8 @@ skillshare install tools/docx --update
 skillshare install anthropics/skills/skills/pdf --update
 ```
 
+In project mode, `--update` keeps the installed alias when a relative and an absolute path refer to the same local source. Keep the same `--into` folder.
+
 With `--update`, the path of an installed skill wins over the GitHub shorthand `owner/repo` that looks the same. To install from that repository, use its full URL, or name what you want with `--skill` or `--track`.
 
 **Install into a subdirectory:**

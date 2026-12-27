@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Skill の同期を停止
 
 ### target add
 
+グローバルモードの CLI は相対パスを現在のディレクトリを基準に絶対パスで保存します。ダッシュボードや設定ファイルでは絶対パスか `~/` で始まるパスを使います。
+
 Skill 同期のための新しい Target を追加します。
 
 ```bash

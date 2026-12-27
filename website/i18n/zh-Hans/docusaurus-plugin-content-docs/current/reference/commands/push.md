@@ -29,11 +29,13 @@ skillshare push --dry-run        # 预览
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+未跟踪的 `.skillignore.local` 和 `.agentignore.local` 只保留在本机。Git 已跟踪的文件仍会提交更改。即使是预演，也请先解决合并冲突。
 
 ## 选项
 

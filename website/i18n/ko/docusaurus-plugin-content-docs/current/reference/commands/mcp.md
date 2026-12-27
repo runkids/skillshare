@@ -47,7 +47,7 @@ skillshare sync --all
 | `--file PATH` | 네이티브 JSON/JSONC, TOML 또는 Goose/Hermes YAML; `.toml`은 기본적으로 Codex로 처리되며, 다른 형식은 MCP 섹션에서 감지됨; 명시적인 방언을 지정하려면 `--from` 사용 |
 | `--sync` | 저장 후 동기화; noninteractive add/import/remove는 그렇지 않으면 저장만 함 |
 | `--keep-files` | `remove`와 함께 사용: 서버 관리를 멈추고 Agent 항목은 그대로 둡니다. `--sync`와 함께 쓸 수 없습니다. [아래](#stop-managing-a-server) 참고 |
-| `--replace` | add/import 중 기존 source 정의를 명시적으로 교체; import 시 가져온 client의 항목이 다르면 이것도 다시 작성 |
+| `--replace` | add/import 시 기존 정의를 바꿉니다. 가져온 클라이언트는 대상으로 선택된 경우에만 다시 씁니다. |
 | `--dry-run`, `-n` | 저장하거나 네이티브 구성을 작성하지 않고 미리보기 |
 | `--json` | 구조화된 출력; sync/preview 보고서에는 이름, 경로, 작업만 포함되며 서버 값은 포함되지 않음 |
 | `--no-dns` | `check`와 함께 사용: 원격 서버의 호스트 조회를 건너뜀. [아래](#check-servers-before-an-agent-starts-them) 참고 |
@@ -63,6 +63,8 @@ skillshare sync --all
 | `--replace-entry TARGET:SERVER` | `sync mcp`와 함께 사용: 그 Agent에서 해당 서버와 충돌하는 항목을 백업 후 source 정의로 교체하며, 충돌하는 모든 `mcp.projects` root에 적용. 반복 지정 가능. [아래](#take-over-an-entry-an-agent-already-has) 참고 |
 | `--global`, `-g` | global Skillshare 구성 사용 |
 | `--project`, `-p` | project Skillshare 구성 사용 |
+
+이름을 지정한 `mcp import --replace`는 명시한 `--target`을 우선합니다. 생략하면 `[]`를 포함한 기존 목록을 유지합니다. 목록이 없으면 기본값이나 공유 프로젝트 설정을 따르고 둘 다 없을 때만 `--from`을 사용합니다.
 
 서브커맨드 없이 실행하면 `mcp`는 대화형 터미널에서 검색 가능한 관리자를 열거나,
 noninteractive mode에서는 상태를 출력합니다. 이름 없이 noninteractive import를 실행하면

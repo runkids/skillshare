@@ -78,6 +78,8 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 ### `extras init`
 
+グローバルモードの CLI は相対パスを現在のディレクトリを基準に絶対パスで保存します。ダッシュボードや設定ファイルでは絶対パスか `~/` で始まるパスを使います。
+
 新しい Extras リソースタイプを作成します。
 
 ```bash

@@ -511,6 +511,8 @@ skillshare install tools/docx --update
 skillshare install anthropics/skills/skills/pdf --update
 ```
 
+プロジェクトモードの `--update` は、相対パスと絶対パスが同じローカルソースを指す場合、インストール済みの別名を保持します。`--into` は同じフォルダーを指定してください。
+
 `--update` では、インストール済み skill のパスが、同じ形の GitHub 短縮表記 `owner/repo` より優先されます。そのリポジトリからインストールするには、完全な URL を使うか、`--skill` または `--track` を指定してください。
 
 **サブディレクトリへインストール:**

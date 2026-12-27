@@ -1226,8 +1226,13 @@ skillshare sync
 ### Reset config
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 대상 백업에는 config.yaml이 포함되지 않습니다. 원본을 보관하고 동기화 전에 MCP, 훅, extras, 필터 설정을 복원하세요.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---
