@@ -299,11 +299,11 @@ Updating a local folder that holds several skills replaces all of it. `update --
 
 - it contains a skill it was not installed with, a Git repository, or a link to a folder
 - a skill it was installed with was uninstalled, moved out or deleted, and is still in its source
-- its source no longer has one of the skills, for example because a disk is not mounted
+- its source no longer has one of the skills, or any skills at all, for example because a disk is not mounted
 - its install record does not list its files, as in very old installs
 - it was installed without a skill, which older versions allowed with a warning; `skillshare uninstall <name>` removes it
 
-A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That also deletes skills and Git repositories you added to the folder by hand, and brings back the skills you removed. It is refused while the folder contains a separately installed skill, or when its source has no skills at all. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
+A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That brings back the skills you removed and deletes the ones its source no longer has. It is refused, with `--force` too, while the folder contains anything it was not installed with from the first item above or a separately installed skill, or when its source has no skills at all. The same goes for `--group`. A very old install record does not list its files, so a skill that its source no longer has counts as added there: move it out too. To replace the folder together with the skills and Git repositories you added by hand, which deletes them, install it again with `skillshare install <source> --force` and the same `--into`. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
 
 ## Unpacked Plugin Skills
 

@@ -298,11 +298,11 @@ Next
 
 - 資料夾中含有安裝時沒有的 skill、Git 儲存庫，或指向資料夾的連結
 - 安裝時就有的 skill 已被解除安裝、移走或刪除，但來源仍有這個 skill
-- 來源已經沒有其中某個 skill，例如磁碟沒有掛載
+- 來源已經沒有其中某個或全部 skill，例如磁碟沒有掛載
 - 安裝紀錄沒有列出檔案，例如很舊的安裝
 - 安裝時就沒有 skill（舊版本只會警告，仍會安裝）；可以用 `skillshare uninstall <name>` 移除
 
-如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處；skill 可以用 `skillshare move` 移動。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這也會刪除你手動加入該資料夾的 skill 和 Git 儲存庫，並還原你移除的 skill。如果資料夾中含有個別安裝的 skill，或來源完全沒有 skill，則會拒絕更新。每次更新本機安裝時，都會覆寫你對其檔案所做的修改，並刪除你加入的其他檔案。
+如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處；skill 可以用 `skillshare move` 移動。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這會還原你移除的 skill，並刪除來源已經沒有的 skill。如果資料夾中含有上面第一項所列的內容或個別安裝的 skill，或來源完全沒有 skill，則會拒絕更新，加上 `--force` 也一樣；`--group` 也是如此。很舊的安裝記錄沒有列出檔案，因此來源已經沒有的 skill 也會被視為後來加入的內容，同樣請先移走。若要連同手動加入的 skill 和 Git 儲存庫一起取代整個資料夾（加入的內容會被刪除），請用相同的 `--into` 重新安裝：`skillshare install <source> --force`。每次更新本機安裝時，都會覆寫你對其檔案所做的修改，並刪除你加入的其他檔案。
 
 ## 解包 plugin 的 Skills
 

@@ -112,15 +112,6 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 		}
 		if !ok {
 			result.Errors[repoSubdir] = fmt.Errorf("skill path %q not found in repository", repoSubdir)
-			folder := filepath.Join(repoPath, filepath.FromSlash(lookupKey))
-			if _, err := os.Stat(folder); err == nil && filepath.IsLocal(lookupKey) && !skillFileExists(destPath) && holdsSkill(folder) {
-				// Not deleted upstream, which --prune would remove.
-				name, err := filepath.Rel(opts.SourceDir, destPath)
-				if err != nil {
-					name = filepath.Base(destPath)
-				}
-				result.Errors[repoSubdir] = fmt.Errorf("a repository folder of several skills is not updated together with others; run 'skillshare update %s'", filepath.ToSlash(name))
-			}
 			processedSkills++
 			emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 			continue
@@ -195,12 +186,7 @@ func skillFileExists(dir string) bool {
 // holdsSkill reports whether dir or a folder in it is a skill.
 func holdsSkill(dir string, follow ...*sourcewalk.Follow) bool {
 	files, err := ComputeFileHashes(dir, follow...)
-	for rel := range files {
-		if path.Base(rel) == "SKILL.md" {
-			return true
-		}
-	}
-	return err != nil // a folder that cannot be read may hold one
+	return len(skillsIn(files)) > 0 || err != nil // a folder that cannot be read may hold one
 }
 
 // installedMeta is the recorded state of an installed skill, read from the
