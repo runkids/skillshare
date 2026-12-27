@@ -35,6 +35,7 @@ type Code string
 const (
 	CodeNotFound              Code = "skill_not_found"
 	CodeAmbiguousName         Code = "ambiguous_name"
+	CodeDestDeclared          Code = "dest_declared"
 	CodeDestExists            Code = "dest_exists"
 	CodeInsideTrackedRepo     Code = "inside_tracked_repo"
 	CodeDestInsideTrackedRepo Code = "dest_inside_tracked_repo"
@@ -89,6 +90,7 @@ func EnabledTargets(targets map[string]config.TargetConfig, defaultMode string) 
 
 // Options describes the source the names live in.
 type Options struct {
+	Declared  []config.SkillEntry
 	SourceDir string
 	Follow    *sourcewalk.Follow
 	Store     *install.MetadataStore // re-keyed and saved to SourceDir by Run
@@ -210,6 +212,7 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 	}
 	refuseBatchConflicts(planned)
 	checkRecords(planned, o)
+	checkDeclarations(planned, o)
 	files := readIgnoreFiles(o.SourceDir)
 	checkTargets(planned, discovered, o, files)
 	before := files.matcher(nil)
@@ -451,6 +454,60 @@ func checkRecords(planned []Planned, o Options) {
 			p.Records++
 		}
 	}
+}
+
+// checkDeclarations protects paths reserved by skills not yet installed here.
+// A matching record lets this checkout follow a move already in the config.
+func checkDeclarations(planned []Planned, o Options) {
+	declarations := config.ProjectSkillEntries(o.Declared)
+	for i := range planned {
+		p := &planned[i]
+		if p.Err != nil {
+			continue
+		}
+		for j, entry := range o.Declared {
+			dest := entry.FullName()
+			if dest == p.To || strings.HasPrefix(dest, p.To+"/") {
+				old := p.From + strings.TrimPrefix(dest, p.To)
+				if _, err := os.Lstat(filepath.Join(o.SourceDir, filepath.FromSlash(old))); errors.Is(err, fs.ErrNotExist) {
+					// Installing the child first on a fresh checkout would block its parent skill.
+					if !underMovedInstall(old, p, o.Store) {
+						continue
+					}
+				} else if record := o.Store.GetExact(old); record != nil && install.KeyToRelPath(old, record) == old && record.MatchesDeclaration(declarations[j]) {
+					continue
+				}
+			} else if utils.PathHasPrefix(p.To, dest+"/") {
+				// An installed folder can already contain local additions.
+				// Update protects them by skipping the folder.
+				if record := o.Store.GetExact(dest); record != nil && record.MatchesDeclaration(declarations[j]) {
+					if info, err := os.Stat(filepath.Join(o.SourceDir, filepath.FromSlash(dest))); err == nil && info.IsDir() {
+						continue
+					}
+				}
+			} else if !utils.PathsEqual(p.To, dest) && !utils.PathHasPrefix(dest, p.To+"/") {
+				continue
+			}
+			p.Err = &Refusal{CodeDestDeclared, fmt.Sprintf("the project's config.yaml already declares %s from %s; choose another folder, or remove that entry if the project no longer needs it", dest, entry.Source)}
+			break
+		}
+	}
+}
+
+// An installed folder can own a subtree without a SKILL.md at its root.
+// A plain group, by contrast, can accept unrelated children later.
+func underMovedInstall(old string, p *Planned, store *install.MetadataStore) bool {
+	if slices.ContainsFunc(p.Skills, func(s Skill) bool { return utils.PathHasPrefix(old, s.From+"/") }) {
+		return true
+	}
+	if p.Records > 0 {
+		for _, key := range store.KeysUnder(p.From) {
+			if utils.PathHasPrefix(old, install.KeyToRelPath(key, store.Get(key))+"/") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // checkTargets looks at what the new flat names do to each target: a name
