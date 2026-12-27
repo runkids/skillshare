@@ -402,11 +402,17 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 			continue
 		}
 
+		isLink := utils.IsLinkMode(targetFile, info.Mode())
+		current := isLink && mode == "merge" && syncpkg.ExtraLinkCurrent(targetFile, sourceDir, sourceFile)
+		if isLink && !current && syncpkg.KeepsLink(targetFile, sourceDir, sourceFile) {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.ForeignExtraLinkReason})
+			continue
+		}
+
 		switch mode {
 		case "merge":
-			if utils.IsLinkMode(targetFile, info.Mode()) {
-				link, readErr := utils.ResolveLinkTarget(targetFile)
-				if readErr != nil || link != filepath.Clean(sourceFile) {
+			if isLink {
+				if !current {
 					items = append(items, extrasDiffItem{
 						Action: "update",
 						File:   rel,

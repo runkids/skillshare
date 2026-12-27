@@ -126,8 +126,8 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
 			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
 		}
-		if len(o.request.Targets) != 1 || plugin.NormalizeTarget(o.request.Targets[0]) != "omp" {
-			return o, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		if len(r.Targets) > 1 || len(r.Targets) == 1 && r.Targets[0] != "omp" {
+			return o, fmt.Errorf("prune takes no target but omp; without one it covers the unused plugin copies of every tool")
 		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {

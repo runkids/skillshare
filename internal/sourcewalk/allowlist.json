@@ -273,6 +273,14 @@
   },
   {
     "file": "cmd/skillshare/update_resolve.go",
+    "function": "addedRepoOrLink",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Find repositories and links added to one folder install"
+  },
+  {
+    "file": "cmd/skillshare/update_resolve.go",
     "function": "resolveGroupUpdatable",
     "callee": "filepath.Walk",
     "root": "walkRoot",
@@ -638,6 +646,54 @@
     "root": "dir",
     "reason": "preview",
     "note": "List a plugin package or the extensions folder for the dashboard's read-only viewer"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "cache",
+    "reason": "plugin",
+    "note": "List OMP's plugin cache folders to find the copies they came from, not the skills source"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"profiles\")",
+    "reason": "plugin",
+    "note": "List OMP profiles that may use a plugin copy, not the skills source"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "home",
+    "reason": "plugin",
+    "note": "Find each tool's config folders in the home folder that may use a plugin copy"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "s.piProjectsDir()",
+    "reason": "plugin",
+    "note": "List the projects whose Pi settings Skillshare changed, noted in the state folder"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).pluginCopies",
+    "callee": "os.ReadDir",
+    "root": "managed",
+    "reason": "plugin",
+    "note": "List this configuration's plugin copies in the state folder"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "copyUnchanged",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Check a plugin copy for files Skillshare did not write"
   },
   {
     "file": "internal/plugin/herdr_app.go",

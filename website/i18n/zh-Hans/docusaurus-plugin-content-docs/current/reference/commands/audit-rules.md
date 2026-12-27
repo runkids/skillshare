@@ -93,7 +93,7 @@ rules:
 | `source` | `default`、`global` 或 `project`：做出决定的文件 |
 | `count` | 开关关闭的内置规则数量 |
 
-被开关关闭的每条规则都带有 `"builtinOff": true`。使用 `--format json` 关闭规则时需要 `--yes`。没有终端时，`off` 从标准输入读取回答，没有回答则取消且不做任何更改。在仪表盘中，Audit Rules 页面上的 **内置规则** 开关执行同样的操作，并在关闭前确认。
+被开关关闭的每条规则都带有 `"builtinOff": true`。使用 `--format json` 关闭规则时需要 `--yes`。没有终端时，`off` 从标准输入读取回答，没有回答则取消且不做任何更改。在仪表盘中，Audit Rules 页面上的 **内置规则** 开关和 **Settings → General** 中的 **内置审计规则** 开关执行同样的操作，并在关闭前确认。
 
 ## 自定义规则 {#custom-rules}
 

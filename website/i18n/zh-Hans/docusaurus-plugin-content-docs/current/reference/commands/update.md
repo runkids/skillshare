@@ -122,7 +122,7 @@ skillshare update --all --json
 
 计入 `up_to_date` 或 `pruned` 的 skill 不会出现在 `items` 中。
 
-可选的 `warnings` 数组列出选择技能时发现的问题，例如找不到指定的技能或来源链接失效。这些警告不会增加 `skipped` 计数，也不会让原本成功的更新失败。如果指定的名称或组全部被拒绝，则只输出 `error`，并附上原因。
+可选的 `warnings` 数组列出选择技能时发现的问题，例如找不到指定的技能或来源链接失效。其中也会说明 `--all` 跳过已安装文件夹的原因；这类文件夹会计入 `skipped`，并有自己的条目。其他警告不会增加 `skipped` 计数，而且所有警告都不会让原本成功的更新失败。如果指定的名称或组全部被拒绝，则只输出 `error`，并附上原因。
 
 `new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止或安装失败的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
 
@@ -244,7 +244,7 @@ skillshare update --all
 
 这会更新：
 1. 所有 tracked repositories（git pull）
-2. 所有带来源 metadata 的 skills（upstream 有变化时重新安装）
+2. 所有带来源 metadata 的 skills（upstream 有变化时重新安装）。含有多个 skill 的本地文件夹会作为一个项目更新。请参阅[`--all` 会跳过的文件夹](#folders-skipped-by---all)。
 
 `update --all` 和 `update --group` 会按仓库对远程 skill 分组，每个仓库只 clone 一次。文件夹在 upstream 中没有变化的 skill 保持不变，并计为 up to date。文件夹中含有 symlink 的 skill 例外：文件夹不变时文件也可能变化，因此只要 upstream commit 有变动就会重新安装。通过指向文件夹的 link 安装的 skill（例如 `.agents/skills/<name>`）按 link 指向的文件夹比较。在同一个命令中按名称指定多个 skill 时也一样。使用 `--force` 可重新安装所有 skill。只更新一个 skill 时总是重新安装。从仓库子文件夹重新安装的文件没有变化时，`.metadata.json` 保持不变，因此用 Git 管理的 skills source 不会出现改动。安装后你修改过文件的 skill，在任何情况下都会被跳过，直到你加上 `--merge` 或 `--force`（参见[处理冲突](#处理冲突)）。无法获取某个仓库时，其 skill 计为 skipped，`update` 会显示一条警告，写明该仓库和错误，并移除 URL 中的凭据。
 
@@ -291,6 +291,17 @@ Next
 这适用于全局模式和项目（`-p`）模式。要从 metadata 重新创建克隆，运行不带参数的 [install](/docs/reference/commands/install)（参见 [全新克隆后的恢复](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
 
 在全局模式下，也可以运行 `skillshare uninstall <name> -g` 移除没有 checkout 的多余声明；不会移入 trash，因此无法通过 trash 撤销。在项目模式下，`skillshare uninstall <name> -p` 也会将它从共享的 `config.yaml` 移除。
+
+### `--all` 会跳过的文件夹 {#folders-skipped-by---all}
+
+更新含有多个 skill 的本地文件夹时，会替换整个文件夹。因此在以下情况，`update --all` 会保持文件夹原样并说明原因，加上 `--force` 也一样：
+
+- 文件夹中含有安装时没有的 skill、Git 仓库，或指向文件夹的链接
+- 安装时就有的 skill 已被卸载、移走或删除，但来源仍有这个 skill
+- 来源已经没有其中某个 skill，例如磁盘没有挂载
+- 安装记录没有列出文件，例如很早以前的安装
+
+如果 skill 文件夹中含有另一个单独安装的 skill，也会被跳过。请先把后来添加的内容移到别处；skill 可以用 `skillshare move` 移动。如果要让整个文件夹与来源一致，请指定名称：`skillshare update team/pack`。这也会删除你手动添加到该文件夹的 skill 和 Git 仓库，并恢复你移除的 skill。如果文件夹中含有单独安装的 skill，或来源完全没有 skill，则会拒绝更新。每次更新本地安装时，都会覆盖你对其文件所做的修改，并删除你添加的其他文件。
 
 ## 解包插件的 Skills
 

@@ -208,6 +208,16 @@ func (c *Config) MissingProjects() []string {
 	return missing
 }
 
+// ProjectRoots lists the absolute folders of the projects this config names.
+func (c *Config) ProjectRoots() []string {
+	roots := make([]string, 0, len(c.Projects))
+	for root := range c.Projects {
+		roots = append(roots, expandPath(root))
+	}
+	slices.Sort(roots)
+	return roots
+}
+
 // expandProjects adds each project's targets to c.Targets, where sync, status, diff and
 // doctor find them like any other. Save leaves them out again.
 func (c *Config) expandProjects() error {

@@ -720,7 +720,9 @@ Source 文件存放在 `extras/` 子目录下：
 | `copy` | 逐文件复制 |
 | `symlink` | 整个 source 目录 symlink 到 target path |
 
-在 merge 模式下，只有 symlink 会被清理——用户在 target 上自行创建的本地文件会被保留。
+在 merge 模式下，只有失效的 symlink 和指向该 extra 的 source 的 symlink 会被清理——用户自行创建的本地文件，以及指向其他位置的有效链接会被保留。
+
+对于文件夹形式的 extra，在 merge 和 copy 模式下，如果要同步的名称上已有你自己的文件，或指向其他位置的链接，也会保留：sync 会将其计为已跳过，使用 `--force` 才会替换。失效的链接和指向该 extra 的 source 的链接无需 `--force` 就会被替换。如果 source 文件本身是链接，而你的链接指向同一个文件，merge 模式会保留你的链接，copy 模式会将其替换为副本。当同一个文件夹中的两个 extra 有同名文件时，已存在的那个会保留，另一个会被跳过；要同时同步两者，请为其中一个指定另一个文件夹。
 
 在未开启 Developer Mode 的 Windows 上，merge 模式（以及 symlink 模式下的[单文件 extra](./extras.md#single-file-extras)）会改为复制文件，把该 target 报告为 `(copy)`，并在其下打印 `file links need Windows Developer Mode; copying instead`。这些副本会像链接一样被更新和清理，并在文件链接可用后替换为链接。
 

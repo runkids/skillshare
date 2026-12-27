@@ -166,6 +166,8 @@ export const queryKeys = {
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,
+  // Not under `plugins`: it hashes every copy, so only the clean-up dialog asks for it.
+  pluginCopies: ['plugin-copies'] as const,
   // Unpacked plugins (bundles:). Under `bundles`, so writes refresh the list and update checks together.
   bundles: ['bundles'] as const,
   bundleCheck: ['bundles', 'check'] as const,

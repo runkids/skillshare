@@ -331,7 +331,7 @@ The web dashboard includes a dedicated **Audit Rules** page at `/audit/rules` fo
 - **Create**: If no `audit-rules.yaml` exists, click "Create Rules File" to scaffold one
 - **Edit**: YAML editor with syntax highlighting and validation
 - **Save**: Validates YAML format and regex patterns before saving
-- **Built-in rules**: The switch above the rule list turns all [built-in rules](/docs/reference/commands/audit-rules#builtin-rules) off after a warning you confirm, and back on without one
+- **Built-in rules**: The switch above the rule list turns all [built-in rules](/docs/reference/commands/audit-rules#builtin-rules) off after a warning you confirm, and back on without one. **Settings → General** has the same switch
 
 Access it from the Audit page via the "Custom Rules" button.
 

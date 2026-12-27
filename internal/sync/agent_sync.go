@@ -125,7 +125,14 @@ func PrunableLink(path, sourceDir string) bool {
 // agent's name in a target: it leads to a file of the user's or another tool's.
 // Sync and every display of agents call this.
 func KeepsAgentLink(path, sourceDir string, agent resource.DiscoveredResource) bool {
-	return leadsElsewhere(path, sourceDir) && !IsSymlinkToSource(path, agent.AbsPath)
+	return KeepsLink(path, sourceDir, agent.AbsPath)
+}
+
+// KeepsLink reports whether sync without --force keeps the link at path, on the
+// name it gives srcFile: it leads outside sourceDir, to another file than srcFile
+// is. Sync and every display of extras call this.
+func KeepsLink(path, sourceDir, srcFile string) bool {
+	return leadsElsewhere(path, sourceDir) && !IsSymlinkToSource(path, srcFile)
 }
 
 // leadsElsewhere reports whether the link at path leads to something outside

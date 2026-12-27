@@ -93,7 +93,7 @@ rules:
 | `source` | `default`、`global` 或 `project`：做出決定的檔案 |
 | `count` | 開關關閉的內建規則數量 |
 
-被開關關閉的每條規則都帶有 `"builtinOff": true`。使用 `--format json` 關閉規則時需要 `--yes`。沒有終端機時，`off` 會從標準輸入讀取回答，沒有回答則取消且不做任何變更。在儀表板中，Audit Rules 頁面上的 **內建規則** 開關會執行相同操作，並在關閉前確認。
+被開關關閉的每條規則都帶有 `"builtinOff": true`。使用 `--format json` 關閉規則時需要 `--yes`。沒有終端機時，`off` 會從標準輸入讀取回答，沒有回答則取消且不做任何變更。在儀表板中，Audit Rules 頁面上的 **內建規則** 開關和 **Settings → General** 中的 **內建稽核規則** 開關會執行相同操作，並在關閉前確認。
 
 ## Custom Rules {#custom-rules}
 

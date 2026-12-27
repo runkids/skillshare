@@ -495,6 +495,32 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it.each([
+    [false, 'sync.row.linkedElsewhere', 0],
+    [true, 'sync.row.forceRelink', 1],
+  ])("keeps a file's link that leads elsewhere unless force (%s) is on", (force, text, changes) => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'merge',
+        items: [
+          {
+            action: 'update',
+            file: 'a.md',
+            reason: 'link that leads elsewhere (sync extras --force to replace)',
+          },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    const groups = extraGroups(extras, force);
+    expect([groups[0].rows[0].text, groups[0].rows[0].diff, countChanges(groups)]).toEqual([
+      text,
+      undefined,
+      changes,
+    ]);
+  });
+
   it('says a folder that left symlink mode gets a folder of its own', () => {
     const extras = [
       {

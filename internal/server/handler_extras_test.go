@@ -12,6 +12,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	syncpkg "skillshare/internal/sync"
 )
 
 // newTestServerWithExtras creates a test server with pre-configured extras
@@ -1049,6 +1050,42 @@ func TestBuildExtrasDiffItems_SymlinkModeReportsTheFolder(t *testing.T) {
 	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "linked elsewhere"}}
 	if !reflect.DeepEqual(items, want) {
 		t.Errorf("got %+v, want %+v", items, want)
+	}
+}
+
+func TestBuildExtrasDiffItems_LinkElsewhereNeedsForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		sourceDir, targetDir, other := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "own.md")
+		for _, path := range []string{filepath.Join(sourceDir, "a.md"), other} {
+			if err := os.WriteFile(path, []byte(path), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Symlink(other, filepath.Join(targetDir, "a.md")); err != nil {
+			t.Fatal(err)
+		}
+
+		items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, mode, false, nil)
+		want := []extrasDiffItem{{Action: "update", File: "a.md", Reason: syncpkg.ForeignExtraLinkReason}}
+		if !reflect.DeepEqual(items, want) {
+			t.Errorf("%s: got %+v, want %+v", mode, items, want)
+		}
+	}
+}
+
+func TestBuildExtrasDiffItems_LinkToTheFileTheSourceLinksToIsSynced(t *testing.T) {
+	sourceDir, targetDir, other := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "own.md")
+	if err := os.WriteFile(other, []byte("own"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{sourceDir, targetDir} {
+		if err := os.Symlink(other, filepath.Join(dir, "a.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "merge", false, nil); len(items) != 0 {
+		t.Errorf("got %+v, want none", items)
 	}
 }
 

@@ -94,7 +94,7 @@ rules:
 | `source` | `default`, `global` or `project`: the file that decided |
 | `count` | Number of built-in rules the switch turns off |
 
-Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. Without a terminal, `off` reads the answer from standard input, and no answer cancels it without a change. In the dashboard, the **Built-in rules** switch on the Audit Rules page does the same and asks before turning them off.
+Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. Without a terminal, `off` reads the answer from standard input, and no answer cancels it without a change. In the dashboard, the **Built-in rules** switch on the Audit Rules page and the **Built-in audit rules** switch in **Settings → General** do the same and ask before turning them off.
 
 ## Custom Rules {#custom-rules}
 

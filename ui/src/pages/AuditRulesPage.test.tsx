@@ -8,7 +8,10 @@ import { ToastProvider } from '../components/Toast';
 import { I18nProvider } from '../i18n';
 import AuditRulesPage from './AuditRulesPage';
 
-vi.mock('../hooks/useSharedQueries', () => ({ useOverviewQuery: () => ({ data: {} }) }));
+vi.mock('../hooks/useSharedQueries', async (original) => ({
+  ...(await original<typeof import('../hooks/useSharedQueries')>()),
+  useOverviewQuery: () => ({ data: {} }),
+}));
 
 afterEach(() => vi.restoreAllMocks());
 

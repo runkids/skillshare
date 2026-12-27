@@ -93,6 +93,8 @@ Next
 
 agent の場合、復元時のヒントには代わりに `skillshare sync agents` が提案されます。
 
+`plugin-copies/` 以下の項目は、[`plugin prune`](./plugin.md#prune-copies) が移動した plugin の古いコピーです。skills と一緒に表示され、`restore` は source ではなく Skillshare の state フォルダに戻すため、sync は不要です。
+
 `replaced-by-init/<tool>/` 以下のフォルダは例外です。[`init`](./init.md) がツール側のフォルダをリンクに置き換えたときに移したもので、source には同じ Skill がすでにあるため、`restore` では復元できません。必要な場合は trash のフォルダから手動でコピーしてください。
 
 ソース内の `agents` という名前のフォルダーに置いた Skill は、agent の trash に入ります。これも `restore` では復元できないため、trash フォルダーから手動でコピーして戻してください。
