@@ -41,6 +41,12 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 		return nil, fmt.Errorf("repoURL is required")
 	}
 
+	if opts.SourceDir != "" {
+		if err := checkRecordable(opts.SourceDir, opts); err != nil {
+			return nil, err
+		}
+	}
+
 	source, err := ParseSourceWithOptions(repoURL, opts.ParseOptions)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse repo URL %q: %w", repoURL, err)

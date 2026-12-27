@@ -965,8 +965,13 @@ func (c *Config) Save() error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write config: %w", err)
+	// Write a symlinked config's target so the link survives.
+	dest, err := utils.ConfigWritePath(path, false)
+	if err != nil {
+		return fmt.Errorf("failed to resolve config path: %w", err)
+	}
+	if err := WriteFile(dest, data); err != nil {
+		return fmt.Errorf("failed to save config: %w", err)
 	}
 
 	return nil
@@ -1097,7 +1102,7 @@ func migrateSkillsToRegistry(configPath string) error {
 	if err != nil {
 		return nil
 	}
-	return os.WriteFile(configPath, cleaned, 0644)
+	return WriteFile(utils.ResolveSymlink(configPath), cleaned)
 }
 
 // isValidHostname reports whether h is a bare hostname

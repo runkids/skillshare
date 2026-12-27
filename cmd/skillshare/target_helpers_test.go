@@ -291,6 +291,70 @@ func TestScopeFilterChanges_Agents(t *testing.T) {
 	assertStringSlice(t, "changes", changes, want)
 }
 
+func TestMissingFilterRemovals(t *testing.T) {
+	tests := []struct {
+		name    string
+		scope   string
+		include []string
+		exclude []string
+		opts    filterUpdateOpts
+		want    []string
+	}{
+		{
+			name:    "missing include lists current",
+			scope:   "skills",
+			include: []string{"team-*"},
+			opts:    filterUpdateOpts{RemoveInclude: []string{"team*"}},
+			want:    []string{`no include filter "team*" (current: team-*)`},
+		},
+		{
+			name:  "missing exclude when empty",
+			scope: "skills",
+			opts:  filterUpdateOpts{RemoveExclude: []string{"draft-*"}},
+			want:  []string{`no exclude filter "draft-*" (current: none)`},
+		},
+		{
+			name:    "missing agent filters use agent scope",
+			scope:   "agents",
+			include: []string{"a", "b"},
+			exclude: []string{"old-*"},
+			opts: filterUpdateOpts{
+				RemoveInclude: []string{"a", "missing"},
+				RemoveExclude: []string{"nope"},
+			},
+			want: []string{
+				`no agent include filter "missing" (current: a, b)`,
+				`no agent exclude filter "nope" (current: old-*)`,
+			},
+		},
+		{
+			name:    "present pattern produces no warning",
+			scope:   "skills",
+			include: []string{"team-*"},
+			opts:    filterUpdateOpts{RemoveInclude: []string{"team-*"}},
+			want:    nil,
+		},
+		{
+			name:  "pattern added and removed in same command produces no warning",
+			scope: "skills",
+			opts: filterUpdateOpts{
+				AddInclude:    []string{"new"},
+				RemoveInclude: []string{"new"},
+				AddExclude:    []string{"tmp-*"},
+				RemoveExclude: []string{"tmp-*"},
+			},
+			want: nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := missingFilterRemovals(tt.scope, tt.include, tt.exclude, tt.opts)
+			assertStringSlice(t, "warnings", got, tt.want)
+		})
+	}
+}
+
 func TestFindUnknownSkillTargets_CustomTargets(t *testing.T) {
 	discovered := []ssync.DiscoveredSkill{
 		{RelPath: "skill-a", Targets: []string{"claude", "custom-tool"}},

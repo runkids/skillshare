@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.8 — Claude eklentileri artık aynı GitHub deposundaki bir sürüm dalını izleyebilir. Codex eklentisi kancalar tanımlıyorsa Skillshare bunları `/hooks` ile incelemenizi hatırlatır. Denetim, işaretlenen meta veri adresinin aynı dosyada nerede kullanıldığını gösterir. Crow desteği de eklendi. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.9 — Bu sürüm öncelikle dosyalarınızı korur. Yedekleme başarısız olursa `sync --force` o hedefi değiştirmez; değiştireceği kuralları veya komutları önce kaydeder. `update --force` yerel commit'lerinizi korur. Komutlar artık bilmedikleri seçenekleri reddeder; yanlış yazılan `--dryrun` gerçek bir çalıştırmaya dönüşmez. Panel, genel bir MCP sunucusunu geçersiz kılan projeleri listeler. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

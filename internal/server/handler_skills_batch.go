@@ -50,7 +50,7 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if d := findDiscovered(discovered, name); d != nil {
-		if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(d.RelPath))); bErr != nil {
+		if bErr := install.BundleSkillError(name, s.skillEntry(filepath.ToSlash(d.RelPath))); bErr != nil {
 			writeError(w, http.StatusConflict, bErr.Error())
 			return
 		}

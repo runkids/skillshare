@@ -170,6 +170,8 @@ export const queryKeys = {
   preview: (source: string) => ['preview', source] as const,
   extrasDiff: (name?: string) => ['extras-diff', name ?? '__all'] as const,
   analyze: ['analyze'] as const,
+  // Under `analyze`, so invalidating that refreshes it too.
+  analyzeCachedUsage: ['analyze', 'cached-usage'] as const,
   doctor: ['doctor'] as const,
   skillignore: ['skillignore'] as const,
   agentignore: ['agentignore'] as const,

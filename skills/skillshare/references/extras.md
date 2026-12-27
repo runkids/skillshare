@@ -77,7 +77,6 @@ where the project is declared (`config.yaml` or this machine's registry).
   default `projects/<project>` folder. The last target cannot be removed.
 - `extras remove <p>@<x> --prune` and `--remove-target <path> --prune` take delivered files out
   of the folder (single file restored, directory loses sync's files); without `--prune` they stay.
-  `--prune` on a top-level `remove` is an error.
 
 ```bash
 skillshare extras init app@rules --target .claude/rules
@@ -117,15 +116,17 @@ Remove an extra from config. Source files are preserved.
 ```bash
 skillshare extras remove rules
 skillshare extras remove rules --force    # Skip confirmation
+skillshare extras remove rules --prune    # Also remove the synced files from its targets
 skillshare extras remove prompts -p
 ```
 
 | Flag | Description |
 |------|-------------|
 | `--force` / `-f` | Skip y/N confirmation prompt |
+| `--prune` | Also remove what sync put in the targets; the user's own files stay, also a same-named one that sync skipped or the user edited |
 | `-p` / `-g` | Force project / global mode |
 
-After removal, run `sync extras` to clean up orphaned links. A single-file extra (below) needs no cleanup: remove restores each target file before removing its config entry. If restoration fails, the entry is kept for retry.
+Without `--prune` the synced files stay, and `sync extras` never removes them: it visits only the extras in the config. A single-file extra (below) needs no cleanup: remove restores each target file before removing its config entry. If restoration fails, the entry is kept for retry.
 
 ## extras collect
 
@@ -152,7 +153,7 @@ Distribute extra files from source to all configured targets.
 ```bash
 skillshare sync extras              # Sync all extras
 skillshare sync extras --dry-run    # Preview
-skillshare sync extras --force      # Overwrite conflicts
+skillshare sync extras --force      # Overwrite conflicts; replaced files stay in `backup files`
 skillshare sync extras --json       # JSON output
 skillshare sync --all               # Skills + agents + extras + MCP
 ```

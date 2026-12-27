@@ -83,7 +83,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 
 - 같은 설정으로 등록된 폴더는 그대로 유지됩니다.
 - 다른 설정으로 등록된 폴더(루트 포함)는 건너뛰고 그대로 둡니다. 바꾸려면 `project edit`을 쓰세요.
-- 자체 `.skillshare/` 프로젝트 설정이 있는 checkout은 건너뜁니다.
+- 자체 `.skillshare/` 프로젝트 설정이 있는 checkout은 건너뜁니다. 이미 등록된 checkout도 유지로 처리하지 않고 건너뛰지만 등록은 남아 있으며, `skillshare sync`가 계속 그곳에 씁니다.
 - 새 checkout은 같은 실행에서 한 번의 쓰기로 등록되므로, 스크립트에서 안전하게 다시 실행할 수 있습니다.
 
 checkout의 이름은 폴더 이름입니다. 다른 프로젝트나 같은 실행에서 찾은 다른 checkout이 그 이름을 쓰고 있으면, 루트 아래 경로로 이름을 짓습니다: `.worktrees/app-a`는 `worktrees-app-a`가 되고 `name`으로 저장되므로 이후 스캔에서도 유지됩니다. 루트 바로 아래의 checkout은 폴더 이름을 유지합니다. 만든 이름도 이미 쓰이고 있으면 그 checkout은 이유와 함께 건너뜁니다. `--name`으로 따로 추가하세요. `--sync`는 루트와 추가되거나 유지된 모든 checkout을 sync합니다.
@@ -125,7 +125,7 @@ CLI edit은 빠진 skill 경로를 같은 규칙으로 분리합니다. 프로�
 | add, edit, remove, localize, share | `action`, `project`, `applied`, `affected`, `warnings`; 선택적으로 `sync`, `detach`, 또는 `remaining`(remove) |
 | sync | `action`, `project`, `sync`; 미리보기에는 `applied: false`도 포함 |
 
-`--scan`을 쓰면 `project`는 루트이고, add는 폴더마다 한 항목씩 담긴 `scan` 배열도 반환합니다: `root`, `path`(루트 기준 상대 경로, 루트 자체는 `.`), `name`, `result`(`added`, `kept`, `skipped`), 그리고 건너뛴 폴더에는 `skip`(`different`, `storage`, `removed`, `own-config`, `name-taken`, `bad-name`)과 `reason`. `--sync`를 쓰면 각 항목에 그 프로젝트의 `sync`와, 있다면 `error`도 포함됩니다.
+`--scan`을 쓰면 `project`는 루트이고, add는 폴더마다 한 항목씩 담긴 `scan` 배열도 반환합니다: `root`, `path`(루트 기준 상대 경로, 루트 자체는 `.`), `name`, `result`(`added`, `kept`, `skipped`), 그리고 건너뛴 폴더에는 `skip`(`different`, `storage`, `removed`, `own-config`, `still-registered`, `name-taken`, `bad-name`)과 `reason`. `--sync`를 쓰면 각 항목에 그 프로젝트의 `sync`와, 있다면 `error`도 포함됩니다.
 
 프로젝트 객체에는 `root`(저장된 표기), `path`(확장된 경로), `name`, `targets`, `skills`, `agents`, `groups`, `missing`, `hasOwnConfig`, `origin`(`shared` 또는 `local`), `originPath`(소유 파일), `sharedCopy`(`config.yaml`에도 선언된 로컬 프로젝트), `gitExclude`(프로젝트 자체의 [`git_exclude`](#git-exclude), `projects_git_exclude`를 따르면 `null`), `gitExcludeOn`(실제로 적용되는 값), `extras`(프로젝트의 [extras](/docs/reference/targets/configuration#projects)이며, 각각 절대 경로인 `name`, `file`, `source`, `targets`를 가짐)가 포함됩니다. 생략되었거나 꺼진 리소스는 `null`입니다. 켜진 리소스는 해당 설정을 노출합니다. 텍스트 형식의 `project list`와 `project show`는 켜짐/꺼짐 상태와 origin을 보고하며, `project show`는 Git exclude 설정도 보고합니다. 프로젝트가 기본값을 따르면 `(projects_git_exclude)`로 표시됩니다. 또한 프로젝트 extra마다 기록 위치를 보여 주는 `Extra` 행을 하나씩 보고합니다. sync 결과에는 `results`, `failed`, `warnings`, `extras`(프로젝트 extra마다 한 항목이며 [`sync extras --json`](/docs/reference/commands/sync#sync-extras)와 같은 형식), 그리고 탐색/필터 진단 정보가 포함됩니다. source 폴더가 없는 프로젝트 extra는 warning을 추가합니다. agent를 켠 프로젝트에서 어떤 tool에도 [프로젝트 agents 폴더](/docs/understand/agents#supported-targets)가 없으면 agent가 갈 곳이 없으므로 `add`, `edit`, `sync`가 `No agents folder: <tools>`라고 경고합니다. 일부 tool에만 없는 경우에는 텍스트 형식의 sync 출력이 대신 note로 해당 tool을 알려 줍니다.
 
@@ -169,7 +169,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 이후 sync할 때마다 폴더에 배치한 경로가 checkout의 `.git/info/exclude`에 나열됩니다. 이 파일은 Git이 `.gitignore`처럼 읽지만 커밋되지는 않습니다. 저장소의 내용은 바뀌지 않으므로 팀원에게는 영향이 없습니다.
 
-- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 폴더 안에 쓴 extras 파일(transform extension이 생성하는 파일 포함. extras 상태와 마찬가지로 생성 파일 이름에 있는 파일이면 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
+- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 프로젝트 자체 또는 최상위 extras가 폴더 안에 쓴 파일(transform extension이 생성하는 파일 포함. extras 상태와 마찬가지로 생성 파일 이름에 있는 파일이면 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
 - **프로젝트당 블록 하나.** 줄은 `# BEGIN SKILLSHARE PROJECT <folder>`와 `# END SKILLSHARE PROJECT <folder>` 사이에 들어갑니다. sync할 때마다 블록을 다시 쓰므로, 제외한 target이나 skill의 줄은 남지 않습니다. 블록 밖의 줄은 사용자의 것이며 그대로 유지됩니다.
 - **변경은 저장할 때 적용됩니다.** `project add`, `project edit`, 대시보드의 저장은 블록을 즉시 다시 쓰므로, 설정을 끄면 블록이 제거됩니다. 폴더에 쓰고 설정을 저장하는 대시보드 변경도 마찬가지입니다(예: 그곳에 추가한 instructions location). `project remove`는 블록을 삭제합니다.
 - **추적 중인 파일은 제외합니다.** 저장소가 이미 추적하는 배치 경로는 `info/exclude`로 숨길 수 없으므로 나열하지 않습니다. `skillshare doctor`는 그런 경로마다, 그리고 Git 작업 트리 밖에 있는 프로젝트 폴더에 대해 경고합니다.

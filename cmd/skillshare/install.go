@@ -708,7 +708,7 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 	}
 	if summary.FrozenMode {
 		fields["frozen"] = true
-		if failed := frozenFailedNames(summary.Frozen); len(failed) > 0 {
+		if failed := frozenFailedNames(summary.Frozen, true); len(failed) > 0 {
 			fields["frozen_mismatched"] = failed
 		}
 	}

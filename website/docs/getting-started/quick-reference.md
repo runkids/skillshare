@@ -65,7 +65,7 @@ Command cheat sheet for skillshare.
 | `list agents` | List installed agents |
 | `install <source> --kind agent` | Install only agents from a repo |
 | `install <source> -a <name>` | Install specific agent(s) by name |
-| `uninstall --kind agent <name>` | Remove an agent |
+| `uninstall agents <name>` | Remove an agent |
 | `sync agents` | Sync only agents to targets |
 | `check agents` | Check agents for updates |
 | `audit agents` | Security scan agents |

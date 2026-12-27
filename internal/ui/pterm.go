@@ -11,6 +11,7 @@ import (
 
 	"github.com/mattn/go-runewidth"
 	"github.com/pterm/pterm"
+	"golang.org/x/term"
 )
 
 // ansiRegex matches ANSI escape sequences (CSI sequences ending with any letter).
@@ -44,11 +45,8 @@ func DisplayWidth(s string) int {
 
 // fileTTY returns true if the given file descriptor is a terminal.
 func fileTTY(f *os.File) bool {
-	fi, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return (fi.Mode() & os.ModeCharDevice) != 0
+	// Not the character-device bit: /dev/null has it too.
+	return term.IsTerminal(int(f.Fd()))
 }
 
 // IsTTY returns true if stdout is a terminal.

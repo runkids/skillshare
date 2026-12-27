@@ -24,12 +24,13 @@ const (
 
 // Why a scanned folder was skipped, for callers that word the reason themselves.
 const (
-	SkipDifferent = "different"
-	SkipStorage   = "storage"
-	SkipRemoved   = "removed"
-	SkipOwnConfig = "own-config"
-	SkipNameTaken = "name-taken"
-	SkipBadName   = "bad-name"
+	SkipDifferent       = "different"
+	SkipStorage         = "storage"
+	SkipRemoved         = "removed"
+	SkipOwnConfig       = "own-config"
+	SkipStillRegistered = "still-registered"
+	SkipNameTaken       = "name-taken"
+	SkipBadName         = "bad-name"
 )
 
 // ScanRow is one folder a scan considered: the root or a checkout below it.
@@ -179,8 +180,13 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 		if err != nil {
 			return nil, nil, err
 		}
-		if row == nil && ownsConfig(config.ExpandPath(key)) {
-			row = &ScanRow{Root: key, Name: path.Base(rel), Result: ScanSkipped, Skip: SkipOwnConfig, Reason: "has its own .skillshare/ project config"}
+		if ownsConfig(config.ExpandPath(key)) {
+			const reason = "has its own .skillshare/ project config"
+			if row == nil {
+				row = &ScanRow{Root: key, Name: path.Base(rel), Result: ScanSkipped, Skip: SkipOwnConfig, Reason: reason}
+			} else if row.Skip != SkipRemoved {
+				row.Result, row.Skip, row.Reason = ScanSkipped, SkipStillRegistered, reason+" but is still registered; skillshare sync still writes to it"
+			}
 		}
 		if row != nil {
 			row.Path = rel

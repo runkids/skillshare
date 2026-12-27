@@ -644,9 +644,12 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	}
 
 	// An external link (a dotfiles manager) counts as the directory it leads
-	// to, as in sync; only symlink mode compares the link itself.
-	switch root := sync.ClassifyTargetRoot(sc.Path, source); {
-	case root == sync.TargetRootSourceLink || (mode == "symlink" && root != sync.TargetRootPlain):
+	// to, as in sync; only symlink mode compares the link itself. Sync to copy
+	// or merge replaces a link to the source with an empty directory.
+	root := sync.ClassifyTargetRoot(sc.Path, source)
+	leavesSymlink := root == sync.TargetRootSourceLink && (mode == "copy" || mode == "merge")
+	switch {
+	case (root == sync.TargetRootSourceLink && !leavesSymlink) || (mode == "symlink" && root != sync.TargetRootPlain):
 		r.mode = "symlink"
 		collectSymlinkDiff(&r, sc.Path, source)
 		dp.add(len(resolution.Skills))
@@ -657,20 +660,32 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		return r
 	}
 
-	// Legacy lookups read the manifest in both modes: a merge link the manifest
-	// records may be another skill's, which this skill takes over.
-	manifest, _ := sync.ReadManifest(sc.Path)
-	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 	r.keepOrphans = sourceIncomplete
+	if leavesSymlink {
+		// No dstDir: through the link it is the source itself.
+		for _, resolved := range resolution.Skills {
+			r.items = append(r.items, copyDiffEntry{action: "add", name: resolved.TargetName, reason: "source only", isSync: true, srcDir: resolved.Skill.SourcePath})
+		}
+		r.syncCount = len(r.items)
+		r.synced = len(r.items) == 0
+		dp.add(len(resolution.Skills))
+	} else {
+		// Legacy lookups read the manifest in both modes: a merge link the manifest
+		// records may be another skill's, which this skill takes over.
+		manifest, _ := sync.ReadManifest(sc.Path)
+		legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
+		if mode == "copy" {
+			collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
+		} else {
+			// Merge mode (instant)
+			collectMergeDiff(&r, sc.Path, source, sourceSkills, sourceMap, legacyNames, ignorePatterns)
+			dp.add(len(resolution.Skills))
+		}
+	}
 	if mode == "copy" {
-		collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
 		for i := range r.items {
 			r.items[i].copyIgnore = ignorePatterns
 		}
-	} else {
-		// Merge mode (instant)
-		collectMergeDiff(&r, sc.Path, source, sourceSkills, sourceMap, legacyNames, ignorePatterns)
-		dp.add(len(resolution.Skills))
 	}
 
 	for _, warning := range resolution.SelectionWarnings {
@@ -682,7 +697,9 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 
 	// Compute mtime only for copy mode (merge uses symlinks, mtime is misleading)
 	if mode == "copy" {
-		r.dstMtime = latestMtime(sourcewalk.Canonical(sc.Path))
+		if !leavesSymlink {
+			r.dstMtime = latestMtime(sourcewalk.Canonical(sc.Path))
+		}
 		var srcLatest time.Time
 		for _, resolved := range resolution.Skills {
 			mt := copiedMtime(resolved.Skill.SourcePath, ignorePatterns)
@@ -760,9 +777,9 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.NamingChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
-		// mtime fast-path
-		currentMtime, mtimeErr := sync.DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
-		if mtimeErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentMtime) {
+		// Fast path: the source is as it was when copied
+		currentStamp, stampErr := sync.DirStampWithIgnore(skill.SourcePath, ignorePatterns)
+		if stampErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
 			continue
 		}
 		srcChecksum, err := sync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
@@ -875,19 +892,28 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		// A link no skill maps to is listed when sync would prune it.
-		if targetSymlinks[skill] && !r.keepOrphans && sync.OrphanLink(dstDir, source, manifest.Records(skill), false).RemoveReason != "" {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
-			r.syncCount++
-		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
 			}
+		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) {
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
+			r.syncCount++
 		}
 	}
 
 	r.synced = len(r.items) == 0
+}
+
+// mergeSyncPrunes reports whether merge sync deletes the entry at path, which no
+// source skill maps to: an orphan link, or a folder the manifest records.
+func mergeSyncPrunes(path, source string, recorded bool) bool {
+	if utils.IsSymlinkOrJunction(path) {
+		return sync.OrphanLink(path, source, recorded, false).RemoveReason != ""
+	}
+	info, err := os.Lstat(path)
+	return recorded && err == nil && info.IsDir()
 }
 
 // localDiffEntry lists a target entry no source skill maps to: a skill collect
@@ -956,6 +982,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("restore", "new", "Restore", item.name)
 		case item.reason == "content changed" || item.reason == sync.NamingChangedReason || item.reason == sync.CopyToLinkReason:
 			add("modified", "modified", "Modified", item.name)
+		case item.reason == sync.FolderLinkReason:
+			add("folder-link", "folder-link", "Replace folder link", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
