@@ -343,3 +343,148 @@ func TestFetchRemoteTreeHashes_SkillPaths(t *testing.T) {
 		t.Errorf("skill paths = %v, want %v", trees.SkillPaths, want)
 	}
 }
+
+func TestRemoteTrees_HasSkillFile(t *testing.T) {
+	trees := &RemoteTrees{
+		Hashes: map[string]string{
+			"split":                     "t1",
+			"split/README.md":           "b1",
+			"split/js":                  "t2",
+			"split/js/SKILL.md":         "b2",
+			".claude/skills/c":          "t3",
+			".claude/skills/c/SKILL.md": "b3",
+			"dirskill":                  "t4",
+			"dirskill/SKILL.md":         "t5",
+			"dirskill/SKILL.md/x":       "b4",
+			"store/real":                "t6",
+			"store/real/SKILL.md":       "b5",
+			"store/empty":               "t7",
+			"store/empty/README.md":     "b6",
+			"link/real":                 "",
+			"link/empty":                "",
+			"symfile":                   "",
+			"symfile/SKILL.md":          "",
+			"dangling":                  "",
+			"dangling/SKILL.md":         "",
+			"shared/GUIDE.md":           "b7",
+		},
+		DirPaths: map[string]bool{
+			"split":             true,
+			"split/js":          true,
+			".claude/skills/c":  true,
+			"dirskill":          true,
+			"dirskill/SKILL.md": true,
+			"store/real":        true,
+			"store/empty":       true,
+			"symfile":           true,
+			"dangling":          true,
+		},
+		Links: map[string]string{
+			"link/real":         "../store/real",
+			"link/empty":        "../store/empty",
+			"symfile/SKILL.md":  "../shared/GUIDE.md",
+			"dangling/SKILL.md": "../shared/MISSING.md",
+		},
+		EntriesKnown: true,
+	}
+
+	tests := []struct {
+		subdir string
+		want   bool
+	}{
+		{"split", false},
+		{"/split/", false},
+		{"split/js", true},
+		{".claude/skills/c", true},
+		{"dirskill", false}, // SKILL.md is a directory, not a file
+		{"link/real", true},
+		{"link/empty", false},
+		{"symfile", true},
+		{"dangling", false},
+		{".", false}, // no root SKILL.md
+		{"missing", false},
+	}
+	for _, tt := range tests {
+		if got := trees.HasSkillFile(tt.subdir); got != tt.want {
+			t.Errorf("HasSkillFile(%q) = %v, want %v", tt.subdir, got, tt.want)
+		}
+	}
+
+	// Unknown file entries or unread links must not falsely report stale.
+	unknown := &RemoteTrees{Hashes: map[string]string{"split": "t1"}}
+	if !unknown.HasSkillFile("split") {
+		t.Error("EntriesKnown=false should conservatively return true")
+	}
+	unread := &RemoteTrees{
+		Hashes:       trees.Hashes,
+		DirPaths:     trees.DirPaths,
+		LinksUnread:  map[string]bool{"symfile/SKILL.md": true},
+		EntriesKnown: true,
+	}
+	if !unread.HasSkillFile("symfile") {
+		t.Error("unread link on SKILL.md should conservatively return true")
+	}
+}
+
+func TestFetchRemoteTreeHashes_SplitSkillFolderBecomesStale(t *testing.T) {
+	dir := t.TempDir()
+	work := filepath.Join(dir, "work")
+	bare := filepath.Join(dir, "bare.git")
+
+	gitRun(t, "", "init", "--bare", bare)
+	gitRun(t, "", "clone", bare, work)
+	gitConfig(t, work)
+
+	// Initial commit: split/SKILL.md + split/README.md.
+	os.MkdirAll(filepath.Join(work, "split"), 0755)
+	os.WriteFile(filepath.Join(work, "split", "SKILL.md"), []byte("# Split\n"), 0644)
+	os.WriteFile(filepath.Join(work, "split", "README.md"), []byte("docs\n"), 0644)
+	gitRun(t, work, "add", "-A")
+	gitRun(t, work, "commit", "-m", "initial split skill")
+	gitRun(t, work, "push", "origin", "HEAD")
+
+	firstTrees := FetchRemoteTreeHashes("file://"+bare, install.ParseOptions{})
+	if firstTrees == nil {
+		t.Fatal("expected initial trees")
+	}
+	if !firstTrees.HasSkillFile("split") {
+		t.Fatal("expected initial split/SKILL.md to be found")
+	}
+	oldTreeHash, ok := firstTrees.Hash("split")
+	if !ok || oldTreeHash == "" {
+		t.Fatalf("expected tree hash for split, got %q (%v)", oldTreeHash, ok)
+	}
+
+	// Upstream splits the skill: split/SKILL.md moves to split/js/SKILL.md,
+	// while split/README.md remains in split/.
+	os.Remove(filepath.Join(work, "split", "SKILL.md"))
+	os.MkdirAll(filepath.Join(work, "split", "js"), 0755)
+	os.WriteFile(filepath.Join(work, "split", "js", "SKILL.md"), []byte("# Split JS\n"), 0644)
+	gitRun(t, work, "add", "-A")
+	gitRun(t, work, "commit", "-m", "split into sub-skill")
+	gitRun(t, work, "push", "origin", "HEAD")
+
+	secondTrees := FetchRemoteTreeHashes("file://"+bare, install.ParseOptions{})
+	if secondTrees == nil {
+		t.Fatal("expected updated trees")
+	}
+	if _, ok := secondTrees.Hash("split"); !ok {
+		t.Fatal("expected split directory to still exist in tree")
+	}
+	if secondTrees.HasSkillFile("split") {
+		t.Error("expected HasSkillFile(split) == false after SKILL.md moved to split/js/")
+	}
+	if !secondTrees.HasSkillFile("split/js") {
+		t.Error("expected HasSkillFile(split/js) == true")
+	}
+	entry := &install.MetadataEntry{
+		Source:   "file://" + bare + "//split",
+		RepoURL:  "file://" + bare,
+		Subdir:   "split",
+		Version:  "old-commit",
+		TreeHash: oldTreeHash,
+	}
+	if got := remoteStatus(entry, "new-commit", secondTrees); got != "stale" {
+		t.Errorf("remoteStatus(split) = %q, want stale", got)
+	}
+}
