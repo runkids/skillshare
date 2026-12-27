@@ -271,7 +271,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** は [Agent Skills specification](https://agentskills.io/specification) に従い、SKILL.md の `name` フィールドが親ディレクトリ名と一致することを要求します。ただし、追跡対象リポジトリのルートでは、`_tools/SKILL.md` に `name: review` とあれば `review` としてリンクされます。有効な名前は最大 64 文字の小文字（どの文字体系でも可）、数字、単独のハイフンで構成され、`-` で始まったり終わったりしません。アンダースコアは使えません。名前が無効な Skill は警告され、スキップされます。同じ名前の Skill は `flat` と同じくフルパス名（`_team-a__ui`、`_team-b__ui`）で sync されるため、どれも落とされません。source の最上位にある未追跡の Skill は、それがフルパスなので名前を保ちます。まれにフルパス名が別の Skill の名前と同じになる場合、sync は警告してその Skill をスキップします。`name:` で Skill を読み込むツールには `ui` が 2 つ見えるため、どれかの名前（フォルダ名と `SKILL.md` の名前）を変えるか、フィルターを調整して、それぞれに固有の名前を付けてください。
+**Standard mode** は [Agent Skills specification](https://agentskills.io/specification) に従い、SKILL.md の `name` フィールドが親ディレクトリ名と一致することを要求します。ただし、追跡対象リポジトリのルートでは、`_tools/SKILL.md` に `name: review` とあれば `review` としてリンクされます。有効な名前は最大 64 文字の小文字（どの文字体系でも可）、数字、単独のハイフンで構成され、`-` で始まったり終わったりしません。アンダースコアは使えません。名前が無効な Skill は警告され、スキップされます。同じ名前の Skill は `flat` と同じくフルパス名（`_team-a__ui`、`_team-b__ui`）で sync されるため、どれも落とされません。まれにフルパス名が別の Skill の名前と同じになる場合、sync は警告してその Skill をスキップします。`name:` で Skill を読み込むツールには `ui` が 2 つ見えるため、どれかの名前（フォルダ名と `SKILL.md` の名前）を変えるか、フィルターを調整して、それぞれに固有の名前を付けてください。
 
 **Prefixed mode** は、同じ名前の Skill を提供する tracked repo のためのものです。`standard` では、別々の repo にある 2 つの `prototype` Skill が同じ名前になるため両方ともフルパス名になりますが、`prefixed` では tracked repo 内の各 Skill が `<repo>-<name>` になるため、両方がツールに届きます。`<repo>` は tracked repo フォルダー名から先頭の `_` を除き、小文字にし、文字と数字（任意の文字体系）以外をすべて `-` に置き換えたものです。prefixed 名はフォルダー名として使われ、コピーされた `SKILL.md` の `name:` にも書き込まれます。source は変更されません。
 

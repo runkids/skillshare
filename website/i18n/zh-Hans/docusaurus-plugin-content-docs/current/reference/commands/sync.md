@@ -194,7 +194,7 @@ skillshare sync --json
 只会到达 symlink 模式的 Target，且仍计入其 `context_cost`。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
 来源提示。模式语法参见 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的未跟踪 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`。普通 sync 仍会继续；使用 `--force` 时，无法备份的 Target 不会被改动，并报告为失败。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
+`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`。普通 sync 仍会继续；使用 `--force` 时，无法备份的 Target 不会被改动，并报告为失败。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
 
 如果运行在向任何 Target 同步 skills 之前就停止（例如 skills Source 文件夹不存在），顶层的 `error` 会说明原因。在项目中，即使该文件夹不存在，`sync --all --json` 仍会同步 agents，并列在 `agents` 下。
 

@@ -499,7 +499,7 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 					}
 					msg := fmt.Sprintf("target %s would get two skills named %q (%s)", t.Name, name, strings.Join(paths, ", "))
 					if o.Force {
-						outcome := "; all but an untracked skill at the top of the source sync under their full path names until one is renamed"
+						outcome := "; they sync under their full path names until one is renamed"
 						if config.EffectiveTargetNaming(t.Config.TargetNaming) == "flat" {
 							outcome = "; sync keeps only one of them until one is renamed"
 						}

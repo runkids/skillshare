@@ -4,7 +4,7 @@ import { I18nProvider } from '../../i18n';
 import SharedNameNotices from './SharedNameNotices';
 
 describe('Shared name notices', () => {
-  it('names the target, the paths and the shared name, and says which sync under full path names', () => {
+  it('names the target, the paths and the shared name, and says they sync under full path names', () => {
     render(
       <I18nProvider>
         <SharedNameNotices
@@ -23,7 +23,7 @@ describe('Shared name notices', () => {
 
     expect(
       screen.getByText(
-        /claude: backend\/dev and frontend\/dev share the name dev\. All but an untracked skill at the top of the source/,
+        /claude: backend\/dev and frontend\/dev share the name dev\. They sync under their full path names/,
       ),
     ).toBeInTheDocument();
     expect(
