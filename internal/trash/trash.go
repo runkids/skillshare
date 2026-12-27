@@ -758,12 +758,12 @@ func dirSize(path string) int64 {
 
 // copyDir copies a directory recursively.
 func copyDir(src, dst string) error {
-	if err := os.Mkdir(dst, 0755); err != nil {
+	entries, err := os.ReadDir(src)
+	if err != nil {
 		return err
 	}
 
-	entries, err := os.ReadDir(src)
-	if err != nil {
+	if err := os.Mkdir(dst, 0755); err != nil {
 		return err
 	}
 

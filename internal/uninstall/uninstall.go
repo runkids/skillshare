@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	gosync "sync"
 
 	"skillshare/internal/git"
@@ -225,6 +226,13 @@ func Run(items []Item, o Options) Outcome {
 		names[item.Name] = true
 		if item.Gitignore != "" {
 			gitignore = append(gitignore, item.Gitignore)
+			// Moving a folder also removes installed skills below it.
+			for _, key := range o.Store.KeysUnder(item.Name) {
+				rel := filepath.ToSlash(install.KeyToRelPath(key, o.Store.Get(key)))
+				if suffix, ok := strings.CutPrefix(rel, item.Name+"/"); ok {
+					gitignore = append(gitignore, path.Join(item.Gitignore, suffix))
+				}
+			}
 		}
 	}
 	if len(names) == 0 && !forgot {
