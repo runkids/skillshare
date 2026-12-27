@@ -63,6 +63,8 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   ├── <config-identity>.yaml # ローカルプロジェクト登録
 │   └── <config-identity>.lock # プロジェクトの変更を直列化
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # インストール済み plugin のコピー。未使用のものは `plugin prune` でゴミ箱へ
+│   ├── pi-projects/         # Skillshare が Pi 設定を変更した project。`plugin prune` が確認する
 │   ├── state.json           # このマシン固有の plugin レシート、移行ヒント、選択
 │   └── .operation.lock
 ├── logs/                    # Operation logs (JSONL)

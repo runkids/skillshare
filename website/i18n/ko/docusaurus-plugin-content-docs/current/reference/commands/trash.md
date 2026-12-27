@@ -93,6 +93,8 @@ Next
 
 agent의 경우, restore 힌트는 대신 `skillshare sync agents`를 제안합니다.
 
+`plugin-copies/` 아래의 항목은 [`plugin prune`](./plugin.md#prune-copies)이 옮긴 plugin 이전 사본입니다. skills와 함께 나열되며, `restore`는 source가 아니라 Skillshare의 state 폴더로 되돌리므로 sync가 필요 없습니다.
+
 `replaced-by-init/<tool>/` 아래의 폴더는 예외입니다. [`init`](./init.md)이 도구 쪽 폴더를 링크로 바꾸면서 옮겨 둔 것이고 source에는 같은 skill이 이미 있으므로, `restore`로 복원할 수 없습니다. 필요하면 trash 폴더에서 직접 복사하세요.
 
 소스의 `agents`라는 폴더에 둔 skill은 agent trash로 들어갑니다. 이 항목도 `restore`가 거부하므로 trash 폴더에서 직접 복사해 되돌리세요.

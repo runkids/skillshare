@@ -390,6 +390,9 @@ func Restore(entry *trash.TrashEntry, destDir string, follow *sourcewalk.Follow,
 // them the next push commits each repo as an empty submodule. A project's lines
 // come back when its config is reconciled.
 func IgnoreRestoredRepos(sourceDir, name string) error {
+	if trash.IsPluginCopy(name) {
+		return nil // not in the source
+	}
 	dest := filepath.Join(sourceDir, filepath.FromSlash(name))
 	if utils.IsSymlinkOrJunction(dest) {
 		return nil

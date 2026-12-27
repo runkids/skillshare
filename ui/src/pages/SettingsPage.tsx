@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
 import Button from '../components/Button';
 import UpdateDialog from '../components/UpdateDialog';
+import PluginCopiesDialog from '../components/plugins/PluginCopiesDialog';
 import type { VersionCheck } from '../api/client';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
 import { Select } from '../components/Select';
@@ -75,6 +76,7 @@ export default function SettingsPage() {
   });
   const cfg = (config.data?.config ?? {}) as ConfigShape;
   const [threshold, setThreshold] = useState<string | null>(null);
+  const [copiesOpen, setCopiesOpen] = useState(false);
   const [manualUpgrade, setManualUpgrade] = useState<VersionCheck | null>(null);
 
   const patch = useMutation({
@@ -348,6 +350,28 @@ export default function SettingsPage() {
                 </div>
               )}
             </div>
+          </section>
+
+          <section>
+            <div className="ss-sec">
+              <h2 className="ss-h2">{t('settings.storage.title')}</h2>
+            </div>
+            <div className="ss-list">
+              <div className="ss-setrow">
+                <div className="l">
+                  <b>{t('settings.storage.pluginCopies')}</b>
+                  <span>{t('settings.storage.pluginCopiesHint')}</span>
+                </div>
+                <Button
+                  variant="secondary"
+                  className="shrink-0"
+                  onClick={() => setCopiesOpen(true)}
+                >
+                  {t('settings.storage.check')}
+                </Button>
+              </div>
+            </div>
+            <PluginCopiesDialog open={copiesOpen} onClose={() => setCopiesOpen(false)} />
           </section>
         </div>
       )}
