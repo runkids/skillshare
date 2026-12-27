@@ -1,7 +1,9 @@
 package instructions
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +15,7 @@ import (
 // Target is a target's global instruction file, the unit shared files attach to.
 type Target struct {
 	Name   string
+	Mode   string // optional override for newly attached files
 	File   string // absolute path
 	Import bool   // several shared files can attach, each as an @path line
 }
@@ -54,8 +57,7 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 		if j == -1 {
 			continue
 		}
-		tc := extras[i].Targets[j]
-		f := syncpkg.NewExtraFile(r.SourceDir(extras[i]), extras[i].File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+		f := ExtraFile(extras[i], j, r)
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			errs = append(errs, err.Error())
 			continue
@@ -82,7 +84,12 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 			return extras, err
 		}
 		f := syncpkg.NewExtraFile(r.SourceDir(extras[i]), extras[i].File, r.TargetDir(tc.Path), tc.As, tc.Mode)
-		result, err := syncpkg.SyncExtraFile(f, false, "")
+		if config.ManagedExtraMode(f.Mode) {
+			if err := syncpkg.BackupFile(f.Target, syncpkg.BackupReasonAttach); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return extras, err
+			}
+		}
+		result, err := syncpkg.SyncExtraFile(f.WithSiblings(extras[i], r.TargetDir), false, "")
 		if err != nil {
 			return extras, fmt.Errorf("attach %s to %s: %w", name, t.Name, err)
 		}
@@ -116,7 +123,7 @@ func PlanAssign(extras []config.ExtraConfig, t Target, want []string, r Resolver
 			next[i].Targets = slices.Delete(next[i].Targets, j, j+1)
 		}
 	}
-	if !t.Import && len(want) > 1 && !holdsManaged(next, t, r) {
+	if !t.Import && !config.ManagedExtraMode(t.Mode) && len(want) > 1 && !holdsManaged(next, t, r) {
 		return nil, &config.ExtraTargetConflict{Name: want[0], Target: t.Name}
 	}
 	for _, name := range want {
@@ -145,6 +152,9 @@ func holdsManaged(extras []config.ExtraConfig, t Target, r Resolver) bool {
 // new one goes in a block of its own (a link would replace the file). A target
 // without @import is switched to prepend or append from the mode picker.
 func defaultAssignMode(t Target, extras []config.ExtraConfig, r Resolver) string {
+	if t.Mode != "" {
+		return t.Mode
+	}
 	if t.Import {
 		return "import"
 	}
@@ -172,7 +182,7 @@ func Find(extras []config.ExtraConfig, name, file string, r Resolver) (int, int)
 // ExtraFile returns the sync view of an extra's j-th target.
 func ExtraFile(extra config.ExtraConfig, j int, r Resolver) syncpkg.ExtraFile {
 	tc := extra.Targets[j]
-	return syncpkg.NewExtraFile(r.SourceDir(extra), extra.File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+	return syncpkg.NewExtraFile(r.SourceDir(extra), extra.File, r.TargetDir(tc.Path), tc.As, tc.Mode).WithSiblings(extra, r.TargetDir)
 }
 
 func indexOf(extras []config.ExtraConfig, name string) int {

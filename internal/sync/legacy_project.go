@@ -110,7 +110,7 @@ func CleanMovedProjectDirs(root, sourcePath string, targets []MovedTarget, dryRu
 				}
 			}
 			// Sweeps manifest entries whose directory is already gone.
-			if r, err := PruneOrphanCopiesWithSkills(dir, nil, nil, nil, t.Name, t.TargetNaming, dryRun); err == nil {
+			if r, err := PruneOrphanCopiesWithSkills(dir, sourcePath, nil, nil, nil, t.Name, t.TargetNaming, dryRun); err == nil {
 				for _, name := range r.Removed {
 					removed[name] = true
 				}

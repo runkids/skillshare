@@ -28,6 +28,7 @@ import { TargetAgents } from '../components/targetAgents';
 import { useAppContext } from '../context/AppContext';
 import { formatDateTime, formatRelativeTime, formatSize, useI18n, useT, plural } from '../i18n';
 import type { Locale } from '../i18n/locales';
+import { copyText } from '../lib/copyText';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { SettingsTabs } from './SettingsPage';
@@ -247,8 +248,10 @@ function FolderBackups({ creating }: { creating: boolean }) {
     .filter((r) => r.items.length > 0);
 
   const copyPath = (b: BackupInfo) => {
-    void navigator.clipboard?.writeText(b.path);
-    toast(t('backup.toast.pathCopied'), 'success');
+    void copyText(b.path).then(
+      () => toast(t('backup.toast.pathCopied'), 'success'),
+      () => toast(t('memory.copyFailed'), 'error'),
+    );
   };
 
   return (

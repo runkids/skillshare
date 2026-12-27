@@ -71,3 +71,16 @@ func TestParseUIBackgroundOptionsIgnoresAMistypedTrustedOrigin(t *testing.T) {
 		t.Fatalf("parseUIBackgroundOptions: %v", err)
 	}
 }
+
+func TestValidateUIPort(t *testing.T) {
+	for _, port := range []string{"1", "8080", "19420", "65535"} {
+		if err := validateUIPort(port); err != nil {
+			t.Errorf("validateUIPort(%q) unexpected error: %v", port, err)
+		}
+	}
+	for _, port := range []string{"", "0", "-1", "65536", "+8080", "abc"} {
+		if err := validateUIPort(port); err == nil {
+			t.Errorf("validateUIPort(%q) expected error, got nil", port)
+		}
+	}
+}

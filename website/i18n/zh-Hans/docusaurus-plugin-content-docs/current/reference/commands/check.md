@@ -39,7 +39,7 @@ result=$(skillshare check --json)
 
 ## 退出状态
 
-只要任一检查项的状态为 `error`（例如无法连接远程仓库或本地来源不存在），`check` 就会以代码 `1` 退出。仅有可用更新、过时项目或本地修改不会导致失败。使用 `--json` 时，stdout 仍包含完整结果；请查看各项的 `status` 和 `message`。指定的名称或 group 没有任何可检查的对象时，`check` 以代码 `1` 退出；使用 `--json` 时输出 `{"error": "..."}` 而不是结果。使用 `--json` 且只有部分名称被跳过时，这些名称会列在结果的 `warnings` 数组中。使用 `--json` 时的其他失败（例如无效的参数组合或缺少配置）也以同样的 `error` 对象报告。
+只要任一检查项的状态为 `error`（例如无法连接远程仓库或本地来源不存在），`check` 就会以代码 `1` 退出。仅有可用更新、过时项目或本地修改不会导致失败。使用 `--json` 时，stdout 仍包含完整结果；请查看各项的 `status` 和 `message`。指定的名称或 group 没有任何可检查的对象时，`check` 以代码 `1` 退出；使用 `--json` 时输出 `{"error": "..."}` 而不是结果。使用 `--json` 且只有部分名称被跳过时，这些名称会列在结果的 `warnings` 数组中。使用 `--json` 时的其他失败（例如无效的参数组合或缺少配置）也以同样的 `error` 对象报告。在 project 模式下检查 skills 时，如果无法读取 `.skillshare/skills.lock.json`，`check` 不会检查任何项目，直接以代码 `1` 退出。
 
 传入 `--exit-code` 后，即使所有项目都能完成检查，只要有项目不是最新，也会以退出码 `1` 结束：有可用更新、stale 或本地被修改的 skill，或者落后、有未提交更改、缺失的追踪仓库。只有状态为 `local`（没有可比较的对象）的项目不计入；从本地路径安装的 skill 若来源已变更，属于可用更新，会计入。`check agents` 与 `check --all` 同样适用，安装后文件被修改的 agent 也计入。可与 `--json` 一起使用，不能与 `--diff` 同时使用。
 
@@ -80,7 +80,9 @@ skillshare sync
 
 在记录文件哈希值之前安装的 skill，会保持 "local source" 状态，直到执行 update 或重新安装。在 project mode 中，相对路径（如 `./vendor/my-skill`）以 project root 为基准解析。
 
-在仪表板中安装一个还包含子 skill 的目录的根时，只会复制该根目录的 `SKILL.md`。此时 `check` 只比较 `SKILL.md`，`update` 也只重新复制 `SKILL.md`。
+在仪表板中或用 `install -s` 选择一个还包含子 skill 的目录的根时，只会复制该根目录的 `SKILL.md`。此时 `check` 只比较 `SKILL.md`，`update` 也只重新复制 `SKILL.md`。
+
+从本地文件夹中选取的 skill 和 agent（`skillshare install ./pack -s pdf -a tutor`，或在仪表板中选取）会与该文件夹中各自的文件比较。所选 skill 内部的其他 skill 不算在内：`check` 会忽略它们，`update` 也不会复制它们。
 
 ## 上游新增的 Skills {#new-skills-upstream}
 
@@ -253,7 +255,7 @@ skillshare check --all               # 同时检查 skills 和 agents
 
 名称和 `--group` 选择 agents 的方式与 [`update agents`](/docs/reference/commands/update) 相同：匹配任意一项的 agent 都会检查一次；只要有一个名称或 group 没有匹配到 agent，命令就会在检查开始前以代码 `1` 退出。
 
-每个 agent 都会与安装时的分支比较。该分支有新的 commit、但 agent 文件没有变化时，仍算 up to date。安装后被你编辑过的 agent 会被报告为 drifted；当 upstream 也有更新版本时，其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstreamChanged": true`，并且可用 `skillshare update agents <name> --merge` 合并。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
+每个 agent 都会与安装时的分支或本地文件夹比较。该分支有新的 commit、但 agent 文件没有变化时，仍算 up to date。安装后被你编辑过的 agent 会被报告为 drifted；当 upstream 也有更新版本时，其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstreamChanged": true`，并且可用 `skillshare update agents <name> --merge` 合并。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
 
 不带 `agents` 参数或 `--all` 时，`check` 仅对 skills 起作用（默认行为）。关于背景信息，参见 [Agents](/docs/understand/agents)。
 

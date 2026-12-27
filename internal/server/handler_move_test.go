@@ -294,8 +294,11 @@ func TestHandleBatchMove_ReportsReconcileFailure(t *testing.T) {
 	addSkill(t, skills, "demo")
 	s.skillsStore = install.NewMetadataStore()
 	s.skillsStore.Set("demo", &install.MetadataEntry{Source: "github.com/user/repo/demo"})
-	// A directory where config.yaml belongs: the group change cannot be saved.
-	if err := os.MkdirAll(filepath.Join(root, ".skillshare", "config.yaml"), 0o755); err != nil {
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	// A directory where the lockfile belongs: its pins cannot follow the move.
+	if err := os.MkdirAll(filepath.Join(root, ".skillshare", install.LockFileName), 0o755); err != nil {
 		t.Fatal(err)
 	}
 

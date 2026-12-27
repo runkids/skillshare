@@ -17,6 +17,7 @@ import (
 
 // discoverOptions controls the behavior of discoverSourceSkillsInternal.
 type discoverOptions struct {
+	failOnWalkError  bool
 	parseFrontmatter bool                   // parse SKILL.md frontmatter for targets
 	collectIgnored   bool                   // collect ignored skill paths into IgnoreStats
 	collectTracked   bool                   // collect tracked repo paths (for Lite mode)
@@ -188,6 +189,9 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	visit := func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			if opts.failOnWalkError {
+				return err
+			}
 			return nil // Skip inaccessible paths
 		}
 
@@ -464,20 +468,22 @@ func walkRepoAgentsSkills(walkRoot string, repoRoots map[string]bool, skills []D
 	return nil
 }
 
-// applyTargetOverrides replaces the frontmatter targets of tracked-repo skills
-// with the overrides stored in the source's .metadata.json, so every consumer
-// of discovery sees the same effective targets. An empty override means all
-// targets.
+// applyTargetOverrides replaces the frontmatter targets of tracked-repo and
+// installed skills with the overrides stored in the source's .metadata.json,
+// so every consumer of discovery sees the same effective targets. An empty
+// override means all targets.
 func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
-	var overrides map[string][]string
-	loaded := false
+	if len(skills) == 0 {
+		return
+	}
+	repos, installed := install.LoadEffectiveTargetOverrides(sourceDir)
+	if len(repos) == 0 && len(installed) == 0 {
+		return
+	}
 	for i := range skills {
-		if !skills[i].IsInRepo {
-			continue
-		}
-		if !loaded {
-			overrides = install.LoadTargetOverrides(sourceDir)
-			loaded = true
+		overrides := installed
+		if skills[i].IsInRepo {
+			overrides = repos
 		}
 		targets, ok := overrides[skills[i].RelPath]
 		if !ok {

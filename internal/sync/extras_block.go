@@ -38,6 +38,10 @@ type contentBlock struct {
 	body       string
 }
 
+func (b contentBlock) edited() bool {
+	return contentBlockHash(b.body) != b.hash
+}
+
 // parseContentBlocks finds managed blocks outside Markdown code: fenced
 // blocks and lines indented four or more spaces are examples, not markers. Any
 // marker problem makes the whole file malformed, so nothing in it is rewritten.
@@ -90,6 +94,29 @@ func parseContentBlocks(lines []string) ([]contentBlock, bool) {
 		}
 	}
 	return out, open == nil
+}
+
+// SplitContentBlocks separates a target's own lines from embedded copies
+// for inspection. The returned source names are labels, never paths to open.
+func SplitContentBlocks(target, content string) (string, map[string]string, bool) {
+	lines := strings.Split(content, "\n")
+	blocks, ok := parseContentBlocks(lines)
+	if !ok {
+		return "", nil, false
+	}
+	copies := make(map[string]string, len(blocks))
+	for _, block := range blocks {
+		name := filepath.FromSlash(block.src)
+		if !filepath.IsAbs(name) {
+			name = filepath.Join(filepath.Dir(target), name)
+		}
+		if _, exists := copies[name]; exists {
+			return "", nil, false
+		}
+		copies[name] = block.body
+		clear(lines[block.start : block.end+1])
+	}
+	return strings.Join(lines, "\n"), copies, true
 }
 
 // blockBodyOf joins the lines between a block's markers as its body.
@@ -203,6 +230,10 @@ func syncExtraBlock(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	return applyExtraBlock(f, dryRun, false)
 }
 
+func (f ExtraFile) editedBlockError() error {
+	return fmt.Errorf("the managed block of %s in %s was edited by hand; copy the edit into the source to keep it, then remove the block and sync again", f.Source, f.Target)
+}
+
 // applyExtraBlock is syncExtraBlock; with overwriteEdited a hand-edited block
 // is rewritten from the source instead of refused.
 func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, error) {
@@ -217,7 +248,9 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	// would edit the source, so it is replaced by a new file.
 	ourLink := f.isOurLink()
 	var data []byte
-	if ourLink {
+	if dryRun && f.previewBase != nil {
+		data, ourLink, attached = []byte(*f.previewBase), false, false
+	} else if ourLink {
 		data = []byte(extraRestoreBase(f.Target))
 	} else {
 		data, err = os.ReadFile(f.Target)
@@ -263,7 +296,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	}
 	// A block left where the other mode put it is moved: taken out here and
 	// inserted afresh below. A hand-edited one is refused first, as usual.
-	if found != nil && (overwriteEdited || contentBlockHash(found.body) == found.hash) && !f.blockInPlace(found, lines) {
+	if found != nil && (overwriteEdited || !found.edited()) && !f.blockInPlace(found, lines) {
 		content, _ = f.removeContentBlock(content)
 		lines = strings.Split(content, "\n")
 		found = nil
@@ -287,9 +320,9 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			}
 			updated = content + eol + block
 		}
-	case contentBlockHash(found.body) != found.hash && !overwriteEdited:
-		return nil, fmt.Errorf("the managed block of %s in %s was edited by hand; collect the edit into the source or remove the block before syncing", f.Source, f.Target)
-	case found.body == body && contentBlockHash(found.body) == found.hash:
+	case found.edited() && !overwriteEdited:
+		return nil, f.editedBlockError()
+	case found.body == body && !found.edited():
 		return result, nil
 	default:
 		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")
@@ -320,7 +353,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 	if info, statErr := os.Stat(f.Target); statErr == nil {
 		perm = info.Mode().Perm()
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Target), 0755); err != nil {
+	if err := makeTargetDir(filepath.Dir(f.Target)); err != nil {
 		return nil, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 	if err := os.WriteFile(f.Target, []byte(updated), perm); err != nil {
@@ -369,7 +402,7 @@ func extraBlockStatus(f ExtraFile) string {
 	if err != nil || found == nil {
 		return "drift"
 	}
-	if contentBlockHash(found.body) != found.hash {
+	if found.edited() {
 		return "modified"
 	}
 	if body, err := f.blockBody(); err == nil && body == found.body {
@@ -459,12 +492,16 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 		return false, nil
 	}
 	// A hand-edited block is kept as a drift backup, as an edited copy or link would be.
-	if contentBlockHash(found.body) != found.hash {
+	if found.edited() {
 		if err := backupExtraDrift(f.Target, DriftReasonRestore); err != nil {
 			return false, err
 		}
 	}
 	updated, _ := f.removeContentBlock(string(data))
+	updated, err = f.restoreMoved(updated)
+	if err != nil {
+		return false, err
+	}
 	if strings.TrimSpace(updated) == "" && extraAttached(f.Target) {
 		if err := os.Remove(f.Target); err != nil {
 			return false, fmt.Errorf("failed to remove target: %w", err)
