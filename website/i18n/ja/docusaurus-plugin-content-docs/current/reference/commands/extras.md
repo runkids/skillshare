@@ -203,7 +203,7 @@ skillshare extras source            # 現在の値を表示
 skillshare extras source <path>     # 新しい値を設定
 ```
 
-引数なしの場合、現在の `extras_source` パスを表示します（自動検出された場合は `(default)` が付きます）。パスを引数に渡すと、グローバル設定の `extras_source` を更新します。
+引数なしの場合、現在の `extras_source` パスを表示します（自動検出された場合は `(default)` が付きます）。パスを指定すると、設定済みの `sources.extras` を更新します。未設定の場合は `extras_source` を更新します。`skillshare extras source '~/shared'` では、skillshare が `~` をホームディレクトリに展開します。
 
 ファイル自体は移動されないので、自分で移動してください。その後も古いフォルダーが残っている場合は、`skillshare sync extras --force` を実行してください。通常の sync は、Source の外を指すほかのリンクと同じように、古いフォルダーへのリンクを残します。
 

@@ -377,6 +377,42 @@ targets:
 	result.AssertOutputNotContains(t, "plain sync keeps links")
 }
 
+func TestExtras_Source_ExpandsQuotedHome(t *testing.T) {
+	for _, tc := range []struct{ name, config, key string }{
+		{"legacy", "", "extras_source"},
+		{"sources", "sources:\n  extras: ~/old\n", "extras"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n" + tc.config)
+
+			sb.RunCLIInDir(t.TempDir(), "extras", "source", "~/shared", "-g").AssertSuccess(t)
+			want := tc.key + ": " + filepath.Join(sb.Home, "shared")
+			if got := sb.ReadFile(sb.ConfigPath); !strings.Contains(got, want) {
+				t.Fatalf("expected %q in config, got:\n%s", want, got)
+			}
+			sb.RunCLI("extras", "source", "-g").AssertAnyOutputContains(t, filepath.Join("~", "shared"))
+		})
+	}
+}
+
+func TestExtras_Source_PreservesRelativePaths(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"~team/shared", "missing/../shared"} {
+		sb.RunCLIInDir(dir, "extras", "source", path, "-g").AssertSuccess(t)
+		if got := sb.ReadFile(sb.ConfigPath); !strings.Contains(got, filepath.Join(dir, path)) {
+			t.Errorf("unexpected source for %q: %s", path, got)
+		}
+	}
+}
+
 // A plain sync skips the user's own link, so diff suggests only --force for it.
 func TestExtras_DiffSuggestsForceForAUsersLink(t *testing.T) {
 	sb := testutil.NewSandbox(t)
