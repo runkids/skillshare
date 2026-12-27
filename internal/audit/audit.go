@@ -114,7 +114,7 @@ type Finding struct {
 	Category     string  `json:"category,omitempty"`     // injection|exfiltration|credential|obfuscation|...
 	Confidence   float64 `json:"confidence,omitempty"`   // 0~1
 	Fingerprint  string  `json:"fingerprint,omitempty"`  // sha256 stable hash for deduplication
-	Acknowledged bool    `json:"acknowledged,omitempty"` // previously accepted via --force; excluded from blocking
+	Acknowledged bool    `json:"acknowledged,omitempty"` // accepted earlier; excluded from blocking
 
 	// SeverityContext names why Severity is lower than the rule's configured
 	// severity; empty when it is not. See SeverityContextPythonInert.

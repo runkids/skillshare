@@ -67,9 +67,9 @@ targets: [claude, cursor]
 
 **行为：** 白名单——该 Skill 只会 sync 到列出的 Target。省略此字段表示 sync 到所有 Target。如果 `metadata.targets` 与顶层 `targets` 同时存在，`metadata.targets` 优先。
 
-**Tracked repos：** tracked repo 内的 skill 也可以把 targets 放在 source 的 `.metadata.json`（`target_overrides`，早期的 dashboard 会写入）中，而不是它的 SKILL.md，因此 clone 保持干净，`update` 也能照常运行。该设置优先于 skill 的 `metadata.targets`；其中的空列表表示所有 target。
+**已安装的技能和 tracked repo**  Dashboard 的选择优先于 `metadata.targets`，更新后仍会保留，且不会修改 `SKILL.md`。来源的 `.metadata.json` 用 `installed_targets` 保存已安装技能的设置，用 `target_overrides` 保存 tracked repo 内技能的设置。空列表表示允许所有 target。
 
-**Dashboard 编辑：** Skills 页面 [target 开关](/docs/reference/commands/ui)中的 **Remove the targets limit** 只会删除文件 frontmatter 里的 `targets` 那几行（对于 tracked repo 内的 skill，则改为把覆盖设置为空列表）；其他字段、换行格式和正文都保持原样。frontmatter 的写法无法这样安全编辑时，dashboard 会拒绝并保持文件不变，例如 frontmatter 前面有其他文字、`---` 行有缩进或缺少结尾的 `---` 行、`metadata` 是 YAML alias 或含有非字符串的 key、最外层 mapping 整体缩进，或 flow 写法的 `metadata: {...}` 中 target 列表不是 `[a, b]` 这种形式。遇到这种情况，请直接在文件中编辑 `targets`。
+**Dashboard 编辑：** Skills 页面 [target 开关](/docs/reference/commands/ui)中的 **Remove the targets limit** 只会删除文件 frontmatter 里的 `targets` 那几行（对于已安装或位于 tracked repo 内的 skill，则改为把覆盖设置为空列表）；其他字段、换行格式和正文都保持原样。frontmatter 的写法无法这样安全编辑时，dashboard 会拒绝并保持文件不变，例如 frontmatter 前面有其他文字、`---` 行有缩进或缺少结尾的 `---` 行、`metadata` 是 YAML alias 或含有非字符串的 key、最外层 mapping 整体缩进，或 flow 写法的 `metadata: {...}` 中 target 列表不是 `[a, b]` 这种形式。遇到这种情况，请直接在文件中编辑 `targets`。
 
 ### Tracked repo 中的 Agent 专用变体 {#agent-specific-variants-in-tracked-repositories}
 
@@ -114,7 +114,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **存储位置：** `config.yaml` 中，Skill 对应 `targets.<name>.include` / `targets.<name>.exclude`，Agent 对应 `targets.<name>.agents.include` / `targets.<name>.agents.exclude`。
 
-**语法：** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 模式，匹配扁平化的资源名称。Skill 使用扁平化的 Skill 名称（例如 `_team__frontend__ui`）；Agent 使用扁平化的 `.md` 文件名。
+**语法：** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 模式，匹配扁平化的资源名称。Skill 使用扁平化的 Skill 名称（例如 `_team__frontend__ui`）；Agent 使用去掉 `.md` 的扁平化文件名（例如 `team/beta.md` 对应 `team__beta`）。
 
 | 支持 | 不支持 |
 |-----------|--------------|

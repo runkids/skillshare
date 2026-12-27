@@ -11,6 +11,7 @@ skillshare install org/agents --agent reviewer,tutor
 skillshare list agents --json
 skillshare check agents --json
 skillshare check agents --exit-code   # exit 1 when an agent is not up to date
+skillshare check agents reviewer -G team  # reviewer plus every agent in team/
 skillshare check --all                # skills and agents in one run
 skillshare update agents reviewer
 skillshare update agents reviewer --merge  # keep local edits, merge upstream changes
@@ -22,6 +23,10 @@ skillshare sync agents
 Add `-p` for project resources or `-g` for global resources. Install uses `--kind agent`
 or `--agent`; resource-aware commands such as list, check, update, collect, and sync
 accept positional `agents`. Do not assume every command has identical selectors.
+
+`check agents` and `update agents` take names and `-G <group>` together and select every
+agent either matches. A name or group that matches no agent exits 1 and nothing is
+checked or updated.
 
 ## Sources, targets, and filters
 

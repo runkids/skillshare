@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/sourcefs"
@@ -74,7 +75,7 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 		// A plugin's skill changes from Plugins: an edited skill no longer updates
 		// with its plugin.
 		if rel, relErr := filepath.Rel(source, filepath.Dir(targetPath)); relErr == nil {
-			if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(rel))); bErr != nil {
+			if bErr := install.BundleSkillError(name, s.skillEntry(filepath.ToSlash(rel))); bErr != nil {
 				writeError(w, http.StatusConflict, bErr.Error())
 				return
 			}
@@ -217,6 +218,8 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		m.Store.Set(m.RelPath, entry)
 	}
 
+	updatedSources := make(map[string]string)
+
 	// For tracked repos, update ALL skills sharing the same git repo.
 	if oldRepoURL != "" && isTracked {
 		oldBase := strings.TrimSuffix(oldRepoURL, ".git")
@@ -230,26 +233,43 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 			if oldBase != newBase {
 				e.Source = strings.Replace(e.Source, oldBase, newBase, 1)
 			}
+			updatedSources[filepath.ToSlash(install.KeyToRelPath(key, e))] = e.Source
 			updated++
 		}
 		// Also update the entry itself if it was freshly created (no RepoURL yet).
 		if entry.RepoURL != newRepoURL {
 			entry.Source = req.Source
 			entry.RepoURL = newRepoURL
+			updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 			updated++
 		}
 	} else if entry.IsArchive() || parsed.Type == install.SourceTypeArchive {
 		entry.SetSource(parsed)
+		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	} else {
 		entry.Source = req.Source
 		entry.RepoURL = newRepoURL
+		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	}
 
 	if err := m.Store.Save(m.StoreDir); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save metadata: "+err.Error())
 		return
+	}
+
+	if s.IsProjectMode() && s.projectCfg != nil {
+		if err := s.syncProjectSourceURL(m, updatedSources, repoRoot, oldRepoURL, newRepoURL); err != nil {
+			s.writeOpsLog("skill.source", "error", start, map[string]any{
+				"name":      name,
+				"kind":      m.Kind,
+				"oldSource": oldSource,
+				"newSource": req.Source,
+			}, err.Error())
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 
 	s.writeOpsLog("skill.source", "ok", start, map[string]any{
@@ -266,6 +286,57 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		"repoUrl": entry.RepoURL,
 		"updated": updated,
 	})
+}
+
+// syncProjectSourceURL keeps .skillshare/config.yaml and skills.lock.json in sync
+// when a skill or agent's source URL is edited in project dashboard mode.
+func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[string]string, repoRoot, oldRepoURL, newRepoURL string) error {
+	relRepo := ""
+	if repoRoot != "" {
+		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
+			relRepo = filepath.ToSlash(rel)
+		}
+	}
+	oldBase := strings.TrimSuffix(oldRepoURL, ".git")
+	newBase := strings.TrimSuffix(newRepoURL, ".git")
+
+	cfgChanged := false
+	for i := range s.projectCfg.Skills {
+		sk := &s.projectCfg.Skills[i]
+		if sk.EffectiveKind() != m.Kind {
+			continue
+		}
+		fullName := sk.FullName()
+		if newSrc, ok := updatedSources[fullName]; ok && newSrc != "" {
+			if sk.Source != newSrc {
+				sk.Source = newSrc
+				cfgChanged = true
+			}
+			continue
+		}
+		if m.Kind == "skill" && relRepo != "" && sk.Tracked && fullName == relRepo {
+			newSrc := newRepoURL
+			if oldBase != "" && oldBase != newBase && strings.Contains(sk.Source, oldBase) {
+				newSrc = strings.Replace(sk.Source, oldBase, newBase, 1)
+			}
+			if newSrc != "" && sk.Source != newSrc {
+				sk.Source = newSrc
+				cfgChanged = true
+			}
+		}
+	}
+	if !cfgChanged {
+		return nil
+	}
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		return fmt.Errorf("failed to save project config: %w", err)
+	}
+	if m.Kind == "skill" {
+		if err := config.WriteProjectLock(s.projectRoot, s.projectCfg, m.Store, m.StoreDir); err != nil {
+			return fmt.Errorf("failed to update %s: %w", install.LockFileName, err)
+		}
+	}
+	return nil
 }
 
 // metadataLookup holds the result of findMetadataEntry.

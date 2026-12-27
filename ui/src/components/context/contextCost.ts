@@ -5,6 +5,20 @@ import type { Locale } from '../../i18n/locales';
 import { shortenHome } from '../../lib/paths';
 import { targetLabel } from '../mcp/mcpView';
 
+type Answer<T> = { data?: T; dataUpdatedAt: number };
+
+/**
+ * The analysis to show. The full one waits for the session logs, so while it is on its way,
+ * or when it failed, the quick one with the last use counts stands in if it is newer.
+ */
+export const shownAnalysis = <T>(
+  full: Answer<T> & { isFetching: boolean; isError: boolean },
+  quick: Answer<T>,
+) =>
+  (full.isFetching || full.isError) && quick.dataUpdatedAt > full.dataUpdatedAt
+    ? quick.data
+    : (full.data ?? quick.data);
+
 /** Thousands collapse to "3.4k" so the column stays one glance wide; smaller counts stay exact. */
 export const kTokens = (n: number) =>
   n < 1000

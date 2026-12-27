@@ -63,7 +63,7 @@ skillshare 命令速查。
 | `list agents` | 列出已安装的 agents |
 | `install <source> --kind agent` | 只安装 repo 中的 agents |
 | `install <source> -a <name>` | 按名称安装指定的 agent |
-| `uninstall --kind agent <name>` | 移除一个 agent |
+| `uninstall agents <name>` | 移除一个 agent |
 | `sync agents` | 只把 agents 同步到 Targets |
 | `check agents` | 检查 agents 的更新 |
 | `audit agents` | 对 agents 做安全扫描 |
@@ -85,6 +85,7 @@ skillshare 命令速查。
 | `plugin enable [name] --target codex` | 为下一次 Sync 选中一个 Target |
 | `plugin disable [name] --target codex` | 为下一次 Sync 取消选中一个 Target |
 | `plugin remove [name]` | 卸载受管绑定并移除定义 |
+| `plugin prune` | 把更新与移除后留下的 plugin 旧副本移到回收站 |
 | `plugin prune --target omp` | 移除之前更新留下、且没有任何地方使用的 OMP marketplace 与 cache |
 | `sync plugins [name]` | 应用 plugin 的 Sync 选择；等同于 `plugin sync` |
 

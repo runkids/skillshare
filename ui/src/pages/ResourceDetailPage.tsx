@@ -1,3 +1,4 @@
+import { copyText } from '../lib/copyText';
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -1194,8 +1195,10 @@ function FilesTab({
   const tree = fileTree(sorted);
 
   const copyPath = () => {
-    void navigator.clipboard?.writeText(`${resource.sourcePath}/${selected}`);
-    toast(t('skillEditor.toast.pathCopied'), 'info');
+    void copyText(`${resource.sourcePath}/${selected}`).then(
+      () => toast(t('skillEditor.toast.pathCopied'), 'info'),
+      () => toast(t('memory.copyFailed'), 'error'),
+    );
   };
 
   return (
@@ -1352,7 +1355,7 @@ function AuditTab({
     );
   }
 
-  // Findings accepted earlier with --force no longer block, so they wait behind their own expander.
+  // Findings accepted earlier no longer block, so they wait behind their own expander.
   const bySeverity = [...findings].sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]);
   const openCount = bySeverity.filter((f) => !f.acknowledged).length;
   const sorted = [

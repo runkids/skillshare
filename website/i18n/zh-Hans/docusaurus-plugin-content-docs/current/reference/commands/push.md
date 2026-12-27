@@ -45,7 +45,9 @@ flowchart TD
 
 ## Git Root 作用域
 
-`push` 作用于 `git_root` 配置字段所选定的目录（默认：`skills` source）。作用域表参见 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`push` 会打印一条 "Git root mismatch" 错误，并给出精确的 `git init` / `mv` 命令来修复。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
+`push` 作用于 `git_root` 配置字段所选定的目录（默认：`skills` source）。作用域表参见 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`push` 会打印一条 "Git root mismatch" 错误，并说明解决方式：把 `git_root` 改回仓库所在的作用域，或在可行时，在配置的作用域建立全新仓库。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
+
+如果你把某个 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了这个 Git 仓库之外，而提交会从仓库中删除它的文件，`push` 会在暂存任何内容之前中止。`--dry-run` 同样适用。如果没有文件会被删除，`push` 会继续执行，并警告它不会备份该 Source（`mcp.yaml` 除外）。参见[如何继续](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
 
 在 `git_root: root` 下，如果任何尚未推送的 commit 添加或修改了 `config.yaml` 或 `config.yaml/` 下的文件，即使后续 commit 已将其删除，`push` 仍会拒绝推送。此检查也适用于 `--pull` 和 `--dry-run`，并在 staging 或 pull 之前执行；dry-run 不会修改任何内容。错误会列出相关 commit hash。只有 `push` 推送目标 remote（upstream 所在的 remote，首次推送前为 `origin`）的任何 ref 都不包含的 commit 才视为尚未推送，因此该 remote 已有的 history 不会被拒绝。无论 `push.default` 或 `remote.pushDefault` 如何设置，`push` 都只会把当前分支推送到该 remote。
 
@@ -118,7 +120,7 @@ skillshare push    # 推送你的更改
 3. 推送结果
 4. 像 `pull` 一样，按 git root 作用域包含的内容 sync targets
 
-如果合并遇到冲突，不会推送任何内容，也不会 sync targets。你的更改仍以 commit 形式保留在本地；解决冲突后，再次运行 `skillshare push --pull`。如果推送成功但 sync targets 失败，remote 已经更新，请运行输出中给出的 `skillshare sync ... --global` 命令重试（按 `git_root` 对应的资源，每项一行）。
+如果合并遇到冲突，合并会被撤销，不会推送任何内容，也不会 sync targets。你的更改仍以 commit 形式保留在本地；请按 [`pull`](/docs/reference/commands/pull) 的说明手动合并 remote，然后再次运行 `skillshare push --pull`。只要手动开始的合并还有未解决的冲突，`push` 和 `commit`（包括 dry run）都会停止并列出相关文件。如果推送成功但 sync targets 失败，remote 已经更新，请运行输出中给出的 `skillshare sync ... --global` 命令重试（按 `git_root` 对应的资源，每项一行）。
 
 在 `git_root: root` 下，如果合并带入了 remote 跟踪的 `config.yaml`，`push --pull` 会保留本机的副本，并在同一次推送中把 `config.yaml` 从 remote 移除。
 

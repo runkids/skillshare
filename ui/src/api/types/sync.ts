@@ -68,6 +68,8 @@ export interface SyncTargetFailure {
   message: string;
   /** A symlink points elsewhere; Force replaces it */
   conflict?: boolean;
+  /** The target kept its own edits; Force discards them */
+  local_edits?: boolean;
 }
 
 export interface SyncResponse extends IgnoreSources {

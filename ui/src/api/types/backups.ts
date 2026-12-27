@@ -6,6 +6,8 @@ export interface TrashedSkill {
   date: string;
   size: number;
   path: string;
+  /** Set for a copy that plugin clean-up moved here: the plugin it holds. */
+  plugin?: string;
 }
 
 export interface TrashListResponse {
@@ -46,6 +48,8 @@ export interface FileBackup {
   extra?: string;
   /** The shared file itself, not a place it is put. */
   source?: boolean;
+  /** The project a handoff belongs to; a global one has none. */
+  project?: string;
 }
 
 /** `history`: saved before a write; `drift`: edits a write replaced; `origin`: the file before it was first attached. */

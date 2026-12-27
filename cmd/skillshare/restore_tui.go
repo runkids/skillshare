@@ -938,7 +938,7 @@ func (m restoreTUIModel) renderVersionDetail(v backup.BackupVersion) string {
 			b.WriteString(theme.Primary().Bold(true).Render("Compared with the target now"))
 			b.WriteString("\n")
 			if len(common) > 0 {
-				row("Same", countNoun(len(common), "skill"))
+				row("In both", countNoun(len(common), "skill")+theme.Dim().Render(" · edits are not compared"))
 			}
 			if len(added) > 0 {
 				b.WriteString(theme.Dim().Width(10).Render("Brings"))
@@ -960,7 +960,8 @@ func (m restoreTUIModel) renderVersionDetail(v backup.BackupVersion) string {
 			}
 		} else if len(common) > 0 {
 			b.WriteString("\n")
-			b.WriteString(theme.Success().Render("✓") + " Same skills as the target now")
+			b.WriteString(theme.Success().Render("✓") + " Same skill names as the target now")
+			b.WriteString(theme.Dim().Render("\n  Edits are not compared; a restore replaces them"))
 			b.WriteString("\n")
 		}
 	}

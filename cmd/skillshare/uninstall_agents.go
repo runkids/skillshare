@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
@@ -14,6 +15,20 @@ import (
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
 )
+
+// uninstallProjectAgents is cmdUninstallAgents for a project.
+func uninstallProjectAgents(root, agentsDir string, opts *uninstallOptions, start time.Time) error {
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(root, "uninstall", start, err)
+		if opts.jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
+	}
+	defer release()
+	return cmdUninstallAgents(agentsDir, opts, config.ProjectConfigPath(root), trash.ProjectAgentTrashDir(root), start)
+}
 
 // cmdUninstallAgents removes agents from the source directory by moving them to agent trash.
 func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string, trashBase string, start time.Time) error {
@@ -91,6 +106,11 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		return fail(fmt.Errorf("specify agent name(s), --group, or --all"))
 	}
 
+	store, err := install.LoadMetadata(agentsDir)
+	if err != nil {
+		return fail(err)
+	}
+
 	// Confirmation (unless --force or --json)
 	if !opts.force && !opts.jsonOutput {
 		const maxDisplay = 20
@@ -118,7 +138,6 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		}
 	}
 
-	store, _ := install.LoadMetadata(agentsDir)
 	var removed []string
 	var failed []string
 	var reasons []string

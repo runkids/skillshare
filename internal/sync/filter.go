@@ -310,19 +310,23 @@ type targetSkillSelection struct {
 	Skipped  map[string]string // Physical relative path to its selection diagnostic
 }
 
+func enabledSkills(skills []DiscoveredSkill) []DiscoveredSkill {
+	return slices.DeleteFunc(slices.Clone(skills), func(s DiscoveredSkill) bool { return s.Disabled })
+}
+
 func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.ResourceTargetConfig) (targetSkillSelection, error) {
-	enabled := slices.DeleteFunc(slices.Clone(skills), func(s DiscoveredSkill) bool { return s.Disabled })
+	enabled := enabledSkills(skills)
 	filtered, err := FilterSkills(enabled, sc.Include, sc.Exclude)
 	if err != nil {
 		return targetSkillSelection{}, err
 	}
 	if len(sc.SharedTargets) == 0 {
-		return filterSkillsByTarget(filtered, targetName, targetAgent(targetName, sc)), nil
+		return filterSkillsByTarget(filtered, targetName, targetAgent(targetName, sc), sc.ProjectScope), nil
 	}
 	selected := make(map[string]bool)
 	skipped := make(map[string]string)
 	for _, identity := range sc.SharedTargets {
-		part := filterSkillsByTarget(filtered, identity.Name, targetAgent(identity.Name, config.ResourceTargetConfig{Agent: identity.Agent}))
+		part := filterSkillsByTarget(filtered, identity.Name, targetAgent(identity.Name, config.ResourceTargetConfig{Agent: identity.Agent}), sc.ProjectScope)
 		for _, skill := range part.Skills {
 			selected[skill.RelPath] = true
 		}
@@ -342,7 +346,7 @@ func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.R
 	return result, nil
 }
 
-func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) targetSkillSelection {
+func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string, project bool) targetSkillSelection {
 	variants := make(map[string]int)
 	for _, skill := range skills {
 		if skill.variantRouting && skill.VariantAgent == agent {
@@ -371,7 +375,7 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) ta
 			continue
 		}
 		for _, t := range skill.Targets {
-			if config.MatchesTargetName(t, targetName) {
+			if config.MatchesTargetName(t, targetName, false, project) {
 				selection.Skills = append(selection.Skills, skill)
 				break
 			}
@@ -384,6 +388,12 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string) ta
 // include the given target name. Agents with nil Targets (no field declared)
 // pass through unconditionally. Uses the same explicit target matching as skill selection.
 func FilterAgentsByTarget(agents []resource.DiscoveredResource, targetName string) []resource.DiscoveredResource {
+	return FilterAgentsForScope(agents, targetName, false)
+}
+
+// FilterAgentsForScope is FilterAgentsByTarget for a target in the global config
+// or, when project is set, in a project's own config.
+func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName string, project bool) []resource.DiscoveredResource {
 	filtered := make([]resource.DiscoveredResource, 0, len(agents))
 	for _, agent := range agents {
 		if agent.Targets == nil {
@@ -391,7 +401,7 @@ func FilterAgentsByTarget(agents []resource.DiscoveredResource, targetName strin
 			continue
 		}
 		for _, t := range agent.Targets {
-			if config.MatchesTargetName(t, targetName) {
+			if config.MatchesTargetName(t, targetName, true, project) {
 				filtered = append(filtered, agent)
 				break
 			}

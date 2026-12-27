@@ -44,11 +44,13 @@ Skills
   …
 
 Tracked repos
-✓ _superpowers  up to date · 15 skills
+✓ _superpowers  clean · 15 skills
 
 28 skills · 15 tracked, 9 remote, 4 local
   Add -v for sources and install dates
 ```
+
+`Tracked repos`는 각 저장소를 마지막으로 fetch한 내용과 비교하므로 `list`는 오프라인에서도 동작합니다. `clean`은 커밋되지 않은 변경이 없다는 뜻이고, `N commits behind`는 이미 fetch한 커밋의 수입니다. 원격에 확인하려면 [`skillshare check`](./check.md)를 실행하세요.
 
 ## Interactive TUI
 
@@ -121,7 +123,7 @@ Skills
   old-draft        local · disabled
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 
 8 skills · 3 tracked, 3 remote, 2 local
   Add -v for sources and install dates
@@ -154,7 +156,7 @@ Skills
     Installed  2026-01-15
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 ! _other-repo   has changes · 5 skills
 
 12 skills · 8 tracked, 3 remote, 1 local
@@ -231,7 +233,7 @@ Skills · project
   Add -v for sources and install dates
 ```
 
-Project list는 global list와 동일한 시각적 형식을 사용하며, 헤더에 `· project` 레이블이 붙습니다. skill은 디렉터리별로 그룹화되며 `local`(메타데이터 없음) 또는 source URL(remote)로 분류됩니다.
+Project list는 global list와 동일한 시각적 형식을 사용하며, 헤더에 `· project` 레이블이 붙습니다. skill은 디렉터리별로 그룹화되며 `local`(로컬에서 생성했거나 로컬 경로에서 설치함) 또는 source URL(remote)로 분류됩니다.
 
 ## 옵션
 
@@ -280,6 +282,7 @@ skillshare install owner/repo -s vue-patterns --into frontend
 | Label | Meaning |
 |-------|---------|
 | `local` | 로컬에서 생성됨, 메타데이터 없음 |
+| `./my-skill` | 로컬 경로에서 설치됨, `local`로 분류됨 |
 | `github.com/...` | GitHub에서 설치됨 |
 | `tracked: <repo>` | tracked repository의 일부 |
 | `[disabled]` | `.skillignore`로 제외된 skill([enable/disable](./enable.md) 참조) |

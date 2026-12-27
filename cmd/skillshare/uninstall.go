@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -46,7 +48,9 @@ type uninstallTarget struct {
 	name          string
 	path          string
 	isTrackedRepo bool
-	declaration   bool
+	declaration   bool // only a record: nothing on disk is removed
+	skillRecord   bool // the declaration is of a plain skill, not a tracked repo
+	wholeFolder   bool // installed as one unit and selected by --group
 }
 
 type uninstallTypeSummary struct {
@@ -183,9 +187,15 @@ func resolveUninstallTarget(skillName, sourceDir, sourceLabel string, walk sourc
 // resolveUninstallName gives an exact declaration precedence over its occupant,
 // then preserves existing disk resolution before using declaration shorthand.
 func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, error) {
-	var store *install.MetadataStore
-	if mode.declarations {
-		store = mode.store
+	if target, err := resolveSkillRecord(name, mode); target != nil || err != nil {
+		return target, err
+	}
+	store := mode.store
+	if mode.project {
+		// A folder at a project's declared path goes to trash with its entry.
+		if _, err := os.Lstat(filepath.Join(mode.sourceDir, filepath.FromSlash(strings.TrimSpace(name)))); err == nil {
+			store = nil
+		}
 	}
 	var diskErr error
 	item, err := uninstall.ResolveName(mode.sourceDir, store, name, false, func() (uninstall.Item, error) {
@@ -204,7 +214,105 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 	if err != nil {
 		return nil, err
 	}
+	if !item.MetadataOnly && mode.store != nil {
+		item.Name = recordedUninstallName(mode, item)
+	}
 	return &uninstallTarget{name: item.Name, path: item.Path, isTrackedRepo: item.Repo, declaration: item.MetadataOnly}, nil
+}
+
+// A differently cased folder can name the same directory. Match the spelling
+// in the records only when both paths actually refer to the same entry.
+func recordedUninstallName(mode *uninstallMode, item uninstall.Item) string {
+	parts := strings.Split(item.Name, "/")
+	if slices.Contains(parts, ".") || slices.Contains(parts, "..") {
+		return item.Name
+	}
+	name := path.Clean(item.Name)
+	depth := strings.Count(name, "/") + 1
+	for key, entry := range mode.store.Entries {
+		record := strings.SplitN(filepath.ToSlash(install.KeyToRelPath(key, entry)), "/", depth+1)
+		if len(record) < depth {
+			continue
+		}
+		rel := strings.Join(record[:depth], "/")
+		if rel == name || !strings.EqualFold(rel, name) {
+			continue
+		}
+		a, err := os.Lstat(item.Path)
+		b, otherErr := os.Lstat(filepath.Join(mode.sourceDir, rel))
+		if err == nil && otherErr == nil && os.SameFile(a, b) {
+			return rel
+		}
+	}
+	return item.Name
+}
+
+// resolveSkillRecord resolves the full recorded path of a plain skill whose
+// folder is gone: to the copy the skill was moved to by hand, or else to the
+// record alone. It runs before any shorthand, which could pick the repo _name
+// or another skill with the same last name. It returns nil when there is no
+// such record.
+func resolveSkillRecord(name string, mode *uninstallMode) (*uninstallTarget, error) {
+	if mode.store == nil {
+		return nil, nil
+	}
+	key := install.SkillRecordWithoutFolder(mode.sourceDir, mode.store, strings.TrimSpace(name))
+	if key == "" {
+		return nil, nil
+	}
+	rel := filepath.ToSlash(install.KeyToRelPath(key, mode.store.Get(key)))
+	copies, err := movedSkillCopies(key, path.Base(rel), mode)
+	if err != nil {
+		return nil, err
+	}
+	switch len(copies) {
+	case 0:
+		return &uninstallTarget{name: rel, path: filepath.Join(mode.sourceDir, filepath.FromSlash(rel)), declaration: true, skillRecord: true}, nil
+	case 1:
+		return &uninstallTarget{name: copies[0], path: filepath.Join(mode.sourceDir, filepath.FromSlash(copies[0]))}, nil
+	}
+	return nil, ambiguousSkillError(name, copies)
+}
+
+// movedSkillCopies lists the folders called base that are copies of the skill
+// recorded at key.
+func movedSkillCopies(key, base string, mode *uninstallMode) ([]string, error) {
+	var copies []string
+	root := utils.ResolveSymlink(mode.sourceDir)
+	if _, err := os.Stat(root); os.IsNotExist(err) {
+		return nil, nil // a fresh clone has no skills folder
+	}
+	err := sourcewalk.Walk(root, mode.walk, func(dir string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if dir == root || !info.IsDir() {
+			return nil
+		}
+		if info.Name() == ".git" || sourcewalk.SkipStagingDir(root, dir, info) || install.IsTrackedCheckout(dir) {
+			return filepath.SkipDir
+		}
+		if info.Name() != base {
+			return nil
+		}
+		rel, err := filepath.Rel(root, dir)
+		if err != nil {
+			return err
+		}
+		moved, err := mode.store.MovedEntryKey(root, rel, dir, mode.walk.Follow)
+		if err != nil {
+			return err
+		}
+		if moved == key {
+			copies = append(copies, filepath.ToSlash(rel))
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to search for copies of '%s': %w", base, err)
+	}
+	return copies, nil
 }
 
 // resolveUninstallByGlob scans the source directory for top-level entries
@@ -217,7 +325,7 @@ func resolveUninstallByGlob(pattern, sourceDir string, walk sourcewalk.Options) 
 
 	var targets []*uninstallTarget
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || sourcewalk.IsStagingName(e.Name()) {
 			continue
 		}
 		if matchGlob(pattern, e.Name()) {
@@ -232,9 +340,8 @@ func resolveUninstallByGlob(pattern, sourceDir string, walk sourcewalk.Options) 
 	return targets, nil
 }
 
-// resolveGroupSkills finds all skills under a group directory (prefix match).
-// Returns uninstallTargets for each skill found.
-func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([]*uninstallTarget, error) {
+// resolveGroupSkills keeps installed folders intact unless the caller omits the store.
+func resolveGroupSkills(group, sourceDir string, store *install.MetadataStore, walks ...sourcewalk.Options) ([]*uninstallTarget, error) {
 	group = strings.TrimRight(strings.TrimSpace(group), `/\`)
 	group = normalizeUninstallName(group)
 	if group == "" || group == "." {
@@ -266,10 +373,10 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		if err != nil {
 			return err
 		}
-		if path == walkRoot || !fi.IsDir() {
+		if !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
 			return filepath.SkipDir
 		}
 
@@ -286,18 +393,34 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 		}
 		isRepo := install.IsTrackedCheckout(path)
 
-		if hasSkillMD || isRepo {
-			rel, relErr := filepath.Rel(resolvedSourceDir, logicalPath)
-			if relErr == nil && !strings.HasPrefix(rel, "..") {
-				targets = append(targets, &uninstallTarget{
-					name:          normalizeUninstallName(rel),
-					path:          logicalPath,
-					isTrackedRepo: isRepo,
-				})
-			}
-			return filepath.SkipDir // don't descend into skill dirs
+		rel, relErr := filepath.Rel(resolvedSourceDir, logicalPath)
+		if relErr != nil || strings.HasPrefix(rel, "..") {
+			return filepath.SkipDir
 		}
-		return nil
+		name := normalizeUninstallName(rel)
+		if hasSkillMD || isRepo {
+			if path == walkRoot {
+				return nil
+			}
+		} else {
+			// A folder installed as one unit owns the record for all its skills.
+			entry := store.GetExact(name)
+			dir, _ := filepath.Split(name)
+			parent := strings.TrimSuffix(dir, "/")
+			if entry == nil || entry.Source == "" || entry.Tracked || entry.Group != parent {
+				return nil
+			}
+			// Nested checkouts need their own dirty check before removal.
+			repos, err := install.GetTrackedRepos(path)
+			if err != nil {
+				return err
+			}
+			if len(repos) > 0 {
+				return nil
+			}
+		}
+		targets = append(targets, &uninstallTarget{name: name, path: logicalPath, isTrackedRepo: isRepo, wholeFolder: !hasSkillMD && !isRepo})
+		return filepath.SkipDir
 	}); walkErr != nil {
 		return nil, fmt.Errorf("failed to walk group '%s': %w", group, walkErr)
 	}
@@ -307,6 +430,36 @@ func resolveGroupSkills(group, sourceDir string, walks ...sourcewalk.Options) ([
 	}
 
 	return targets, nil
+}
+
+// withoutCovered drops the targets that move with another selected folder. It
+// compares folders on disk, so other spellings match, and follows links, so a
+// skill reached through a link inside the folder is not taken for one in it.
+// A link or a declaration moves nothing below it, and a declaration stays: only
+// its record is removed.
+func withoutCovered(targets []*uninstallTarget) []*uninstallTarget {
+	var folders []os.FileInfo
+	for _, t := range targets {
+		if info, err := os.Lstat(t.path); err == nil && !t.declaration && !utils.IsSymlinkOrJunction(t.path) {
+			folders = append(folders, info)
+		}
+	}
+	return slices.SortedStableFunc(slices.Values(slices.DeleteFunc(targets, func(t *uninstallTarget) bool {
+		if t.declaration {
+			return false
+		}
+		for dir := utils.ResolveSymlink(filepath.Dir(t.path)); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if info, err := os.Lstat(dir); err == nil && slices.ContainsFunc(folders, func(folder os.FileInfo) bool { return os.SameFile(info, folder) }) {
+				return true
+			}
+		}
+		return false
+	})), deepestFirst)
+}
+
+// deepestFirst moves a skill inside a followed link before the link it goes through.
+func deepestFirst(a, b *uninstallTarget) int {
+	return strings.Count(b.path, string(filepath.Separator)) - strings.Count(a.path, string(filepath.Separator))
 }
 
 // resolveNestedSkillDir searches for a skill directory by basename within
@@ -333,6 +486,10 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 			}
 			return filepath.SkipDir
 		}
+		// A leftover can be named itself, but nothing inside it is a match.
+		if sourcewalk.SkipStagingDir(walkRoot, path, info) {
+			return filepath.SkipDir
+		}
 		return nil
 	}); walkErr != nil {
 		return "", fmt.Errorf("failed to search for skill '%s': %w", name, walkErr)
@@ -344,13 +501,17 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 	case 1:
 		return matches[0], nil
 	default:
-		lines := []string{fmt.Sprintf("'%s' matches multiple skills:", name)}
-		for _, m := range matches {
-			lines = append(lines, fmt.Sprintf("  - %s", m))
-		}
-		lines = append(lines, "Please specify the full path")
-		return "", fmt.Errorf("%s", strings.Join(lines, "\n"))
+		return "", ambiguousSkillError(name, matches)
 	}
+}
+
+func ambiguousSkillError(name string, matches []string) error {
+	lines := []string{fmt.Sprintf("'%s' matches multiple skills:", name)}
+	for _, m := range matches {
+		lines = append(lines, fmt.Sprintf("  - %s", m))
+	}
+	lines = append(lines, "Please specify the full path")
+	return errors.New(strings.Join(lines, "\n"))
 }
 
 // countGroupSkills counts sub-skills inside a directory (non-recursive per skill).
@@ -365,7 +526,7 @@ func countGroupSkills(dir string) []string {
 		if path == walkRoot || !fi.IsDir() {
 			return nil
 		}
-		if fi.Name() == ".git" {
+		if fi.Name() == ".git" || sourcewalk.SkipStagingDir(walkRoot, path, fi) {
 			return filepath.SkipDir
 		}
 		if _, statErr := os.Stat(filepath.Join(path, "SKILL.md")); statErr == nil {
@@ -387,7 +548,7 @@ func summarizeUninstallTargets(targets []*uninstallTarget) uninstallTypeSummary 
 	}
 
 	for _, t := range targets {
-		if t.isTrackedRepo || t.declaration {
+		if t.isTrackedRepo || t.declaration && !t.skillRecord {
 			s.trackedRepos++
 			continue
 		}
@@ -427,6 +588,9 @@ func displayUninstallInfo(target *uninstallTarget) {
 // uninstallTargetKind describes what a target holds: a tracked repository,
 // a group of skills or a skill's files.
 func uninstallTargetKind(target *uninstallTarget) string {
+	if target.skillRecord {
+		return "skill record (no folder)"
+	}
 	if target.declaration {
 		return "tracked repository record (no checkout)"
 	}
@@ -493,8 +657,7 @@ func cmdUninstall(args []string) error {
 			}
 			agentsDir := projectCfg.EffectiveAgentsSource(cwd)
 			opts.force = opts.force || opts.jsonOutput
-			err := cmdUninstallAgents(agentsDir, opts, config.ProjectConfigPath(cwd), trash.ProjectAgentTrashDir(cwd), start)
-			return err
+			return uninstallProjectAgents(cwd, agentsDir, opts, start)
 		}
 		return cmdUninstallProject(rest, cwd)
 	}
@@ -517,9 +680,12 @@ func cmdUninstall(args []string) error {
 
 	// Load centralized metadata store for display/reinstall hints.
 	sourceDir := cfg.EffectiveSkillsSource()
-	skillsStore, _ := install.LoadMetadataWithMigration(sourceDir, "")
-	if skillsStore == nil {
-		skillsStore = install.NewMetadataStore()
+	skillsStore, err := install.LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		if opts.jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
 	}
 
 	targetNames := targetNamesFromConfig(cfg.Targets)
@@ -533,7 +699,6 @@ func cmdUninstall(args []string) error {
 		store:          skillsStore,
 		emptySourceErr: "no skills found in source",
 		globs:          true,
-		declarations:   true,
 		targetNames:    targetNames,
 		dryRunGitignore: func(t *uninstallTarget) string {
 			if t.isTrackedRepo {
@@ -549,6 +714,7 @@ func cmdUninstall(args []string) error {
 			}
 			return ""
 		},
+		adoptMoved:     func() error { return config.AdoptMovedGlobalSkills(cfg, skillsStore) },
 		preflight:      globalUninstallPreflight,
 		bundleDeclared: bundleDeclaredForScope(""),
 	}
@@ -589,9 +755,9 @@ func uninstallOpNames(args []string) []string {
 	return names
 }
 
-func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []string, dryRun bool, start time.Time, cmdErr error) {
+func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []string, dryRun, incomplete bool, start time.Time, cmdErr error) {
 	status := statusFromErr(cmdErr)
-	if succeeded > 0 && succeeded < len(names) {
+	if succeeded > 0 && incomplete {
 		status = "partial"
 	}
 	e := oplog.NewEntry("uninstall", status, time.Since(start))
@@ -621,7 +787,7 @@ func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []
 }
 
 func printUninstallHelp() {
-	printHelp("skillshare uninstall <name>... [options]\n       skillshare uninstall [agents] <name|--all> [options]\n       skillshare uninstall --group <group> [options]\n       skillshare uninstall --all [options]", "Remove one or more skills or tracked repositories from the source directory.\nSkills are moved to trash and kept for 7 days before automatic cleanup.\nIf the skill was installed from a remote source, a reinstall command is shown.\n\nFor tracked repositories (_repo-name):\n  - Checks for uncommitted changes (requires --force to override)\n  - Fails if git status cannot be read (requires --force to override)\n  - Automatically removes the entry from .gitignore\n  - The _ prefix is optional (automatically detected)\n  - In global mode, a declaration without a checkout removes only its record; nothing on disk is deleted\n\nSkill names support glob patterns (e.g. \"core-*\", \"test-?\").",
+	printHelp("skillshare uninstall <name>... [options]\n       skillshare uninstall [agents] <name|--all> [options]\n       skillshare uninstall --group <group> [options]\n       skillshare uninstall --all [options]", "Remove one or more skills or tracked repositories from the source directory.\nSkills are moved to trash and kept for 7 days before automatic cleanup.\nIf the skill was installed from a remote source, a reinstall command is shown.\n\nFor tracked repositories (_repo-name):\n  - Checks for uncommitted changes (requires --force to override)\n  - Fails if git status cannot be read (requires --force to override)\n  - Automatically removes the entry from .gitignore\n  - The _ prefix is optional (automatically detected)\n\nNaming a skill or repository that has no folder here removes only its record and, in project mode, its config.yaml entry.\n\nSkill names support glob patterns (e.g. \"core-*\", \"test-?\").",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--all", "Remove ALL skills from source (requires confirmation)"},
 			{"-G, --group <name>", "Remove all skills in a group (prefix match, repeatable)"},

@@ -3,8 +3,10 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"path"
 	"time"
 
+	"skillshare/internal/plugin"
 	"skillshare/internal/trash"
 	"skillshare/internal/uninstall"
 )
@@ -24,6 +26,8 @@ type trashItemJSON struct {
 	Date      string `json:"date"`
 	Size      int64  `json:"size"`
 	Path      string `json:"path"`
+	// Plugin is set for a plugin copy: the plugin it holds.
+	Plugin string `json:"plugin,omitempty"`
 }
 
 type resolvedTrashEntry struct {
@@ -70,10 +74,10 @@ func (s *Server) trashDest(kind trashKind) string {
 	}
 }
 
-func (s *Server) findTrashEntry(name string, kind trashKind) (*resolvedTrashEntry, error) {
+func (s *Server) findTrashEntry(name string, kind trashKind, timestamp string) (*resolvedTrashEntry, error) {
 	if kind == trashKindSkill || kind == trashKindAll {
 		base := s.trashBase()
-		if entry := trash.FindByName(base, name); entry != nil {
+		if entry := trash.FindVersion(base, name, timestamp); entry != nil {
 			return &resolvedTrashEntry{
 				entry: entry,
 				kind:  trashKindSkill,
@@ -84,7 +88,7 @@ func (s *Server) findTrashEntry(name string, kind trashKind) (*resolvedTrashEntr
 
 	if kind == trashKindAgent || kind == trashKindAll {
 		base := s.agentTrashBase()
-		if entry := trash.FindByName(base, name); entry != nil {
+		if entry := trash.FindVersion(base, name, timestamp); entry != nil {
 			return &resolvedTrashEntry{
 				entry: entry,
 				kind:  trashKindAgent,
@@ -116,6 +120,7 @@ func (s *Server) handleListTrash(w http.ResponseWriter, r *http.Request) {
 			Date:      item.Date.Format("2006-01-02T15:04:05Z07:00"),
 			Size:      item.Size,
 			Path:      item.Path,
+			Plugin:    trashedPlugin(item),
 		})
 	}
 	for _, item := range agentItems {
@@ -136,6 +141,17 @@ func (s *Server) handleListTrash(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// trashedPlugin names the plugin in a trashed plugin copy, "" for a skill.
+func trashedPlugin(item trash.TrashEntry) string {
+	if !trash.IsPluginCopy(item.Name) {
+		return ""
+	}
+	if name := plugin.CopyPlugin(item.Path); name != "" {
+		return name
+	}
+	return path.Base(item.Name)
+}
+
 // handleRestoreTrash restores a trashed skill or agent back to its source directory.
 func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
@@ -149,7 +165,7 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resolved, err := s.findTrashEntry(name, kind)
+	resolved, err := s.findTrashEntry(name, kind, r.URL.Query().Get("timestamp"))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to resolve trashed item: "+err.Error())
 		return
@@ -163,8 +179,11 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 	case trashKindAgent:
 		err = uninstall.RestoreAgent(resolved.entry, resolved.dest, s.agentsStore)
 	default:
-		if err = uninstall.Restore(resolved.entry, resolved.dest, s.skillsWalk().Follow, s.skillsStore); err == nil {
-			s.reconcileSkillsConfig(resolved.dest)
+		if err = uninstall.Restore(resolved.entry, resolved.dest, s.skillsWalk().Follow, s.skillsStore); err == nil && !s.IsProjectMode() {
+			err = uninstall.IgnoreRestoredRepos(resolved.dest, resolved.entry.Name)
+		}
+		if err == nil && !trash.IsPluginCopy(resolved.entry.Name) {
+			s.reconcileSkillsConfig(resolved.dest, resolved.entry.Name)
 		}
 	}
 	if err != nil {
@@ -195,7 +214,7 @@ func (s *Server) handleDeleteTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resolved, err := s.findTrashEntry(name, kind)
+	resolved, err := s.findTrashEntry(name, kind, r.URL.Query().Get("timestamp"))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to resolve trashed item: "+err.Error())
 		return
