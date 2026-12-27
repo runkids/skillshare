@@ -29,11 +29,13 @@ skillshare push --dry-run        # 미리보기
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Git에서 추적하지 않는 `.skillignore.local`과 `.agentignore.local`은 로컬에 남습니다. 이미 추적하는 파일의 변경은 포함됩니다. 미리 보기 전에도 병합 충돌을 해결하세요.
 
 ## 옵션
 

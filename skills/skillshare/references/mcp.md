@@ -38,7 +38,7 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   client; the next sync removes entries it had. Omitting `--target` inherits
   `mcp.targets` instead, and fails when that is empty — except for a named `mcp import`,
   which keeps an existing entry's `targets` on `--replace` and otherwise falls back to
-  the `--from` client when `mcp.targets` is empty. Not valid with `--disabled`.
+  the `--from` client when `mcp.targets` is empty and the server is not shared with projects. Shared servers follow their projects. Not valid with `--disabled`.
 - `add`, `edit`, `import` and `remove` save the source only. Add `--sync` to write the
   Agent files too. `sync --all` includes MCP along with skills, agents and extras.
 - Scripted `edit` accepts `--url`, repeated `--target`, `--tools-allow`,

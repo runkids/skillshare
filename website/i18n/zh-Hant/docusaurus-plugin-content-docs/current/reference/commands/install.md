@@ -511,6 +511,8 @@ skillshare install tools/docx --update
 skillshare install anthropics/skills/skills/pdf --update
 ```
 
+專案模式下，若相對路徑與絕對路徑指向同一本機來源，`--update` 會保留安裝時的別名。請保持 `--into` 目錄不變。
+
 使用 `--update` 時，已安裝 skill 的路徑優先於形式相同的 GitHub 簡寫 `owner/repo`。要從該儲存庫安裝，請使用完整 URL，或加上 `--skill` 或 `--track`。
 
 **安裝到子目錄：**

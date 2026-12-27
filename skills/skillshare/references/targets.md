@@ -5,6 +5,8 @@ and MCP client support are identical.
 
 ## Global Targets
 
+The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
+
 Only a global OMP config entry with its skills path omitted follows
 `PI_CODING_AGENT_DIR`, after trimming whitespace. Empty or relative values use
 `~/.omp/agent/skills`. When the override matches a declared OMP account's
@@ -309,7 +311,7 @@ metadata:
 ---
 ```
 
-- Skills **without** `targets` sync to all targets (backward compatible)
+- Dashboard target overrides for installed skills take precedence over `SKILL.md`. Without a target list or override, all targets are eligible, subject to filters.
 - `check` warns about unknown target names in the `targets` field
 - Works with both global and project mode target names
 - A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project (both `.agents/skills`), not globally. An agent file's `targets` compares agents folders instead
@@ -340,7 +342,7 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 
 ## Safety
 
-Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
+Use `target remove` to detach a target. When another target uses the same skills folder, only the configuration entry is removed. A user-owned link to a dotfiles folder stays in place and cleanup happens in its destination.
 If a skill can't be copied back, its target keeps its links and config entry, and the command exits
 with an error; `--all` still removes the targets without a failure. A target
 whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask

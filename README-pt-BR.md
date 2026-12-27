@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.38.9 — Esta versão protege principalmente os seus arquivos. Se um backup falhar, o `sync --force` não altera esse destino, e guarda as regras ou os comandos antes de substituí-los. O `update --force` mantém seus commits locais. Os comandos agora recusam opções que não conhecem, então um `--dryrun` digitado errado não é mais executado de verdade. O painel mostra quais projetos sobrescrevem um servidor MCP global. [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.38.10 — Se a pasta de origem estiver vazia, os arquivos sincronizados serão preservados. Ver cópias de plugins sem uso (`skillshare plugin prune --dry-run`) · Pesquisar nas notas compartilhadas (`skillshare extras memory recall "build"`). [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

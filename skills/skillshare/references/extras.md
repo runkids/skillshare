@@ -18,6 +18,8 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 
 ## extras init
 
+The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
+
 Create a new extra resource type. Without arguments, asks for each setting interactively.
 
 ```bash

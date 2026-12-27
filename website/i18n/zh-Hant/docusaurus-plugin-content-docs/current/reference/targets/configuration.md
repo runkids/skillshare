@@ -1221,8 +1221,13 @@ skillshare sync
 ### 重設設定
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目標備份不含 config.yaml。請保留原檔，同步前先還原 MCP、hooks、extras 與篩選設定。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

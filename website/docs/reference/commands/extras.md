@@ -137,6 +137,8 @@ integration. Connection and index actions above are dashboard workflows.
 
 ### `extras init`
 
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
+
 Create a new extra resource type.
 
 ```bash

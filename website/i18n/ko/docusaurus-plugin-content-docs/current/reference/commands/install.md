@@ -511,6 +511,8 @@ skillshare install tools/docx --update
 skillshare install anthropics/skills/skills/pdf --update
 ```
 
+프로젝트 모드에서 상대 경로와 절대 경로가 같은 로컬 원본을 가리키면 `--update`는 기존 별칭을 유지합니다. `--into`는 같은 폴더를 지정하세요.
+
 `--update`를 사용하면 설치된 skill의 경로가 같은 모양의 GitHub 축약형 `owner/repo`보다 우선합니다. 그 저장소에서 설치하려면 전체 URL을 쓰거나 `--skill` 또는 `--track`을 지정하세요.
 
 **하위 디렉터리에 설치:**

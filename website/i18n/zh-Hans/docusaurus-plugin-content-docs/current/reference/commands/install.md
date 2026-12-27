@@ -511,6 +511,8 @@ skillshare install tools/docx --update
 skillshare install anthropics/skills/skills/pdf --update
 ```
 
+在项目模式下，若相对路径和绝对路径指向同一本地来源，`--update` 会保留安装时的别名。请保持 `--into` 目录不变。
+
 使用 `--update` 时，已安装 skill 的路径优先于形式相同的 GitHub 简写 `owner/repo`。要从该仓库安装，请使用完整 URL，或加上 `--skill` 或 `--track`。
 
 **安装到子目录：**

@@ -58,8 +58,13 @@ skillshare doctor
 ### Start fresh
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# Backups of targets do not include config.yaml. Keep the original and restore your MCP, hooks, extras and filters before syncing.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

@@ -31,10 +31,12 @@ skillshare restore claude --dry-run                    # 预览
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+如果替换失败，程序会尝试放回原文件。若仍然失败，错误信息会指出原文件的位置。
 
 ## 选项
 

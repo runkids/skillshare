@@ -31,6 +31,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
+
 Add a new target for skill synchronization.
 
 ```bash

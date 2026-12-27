@@ -78,6 +78,8 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 ### `extras init`
 
+全域模式下，CLI 會將目標相對路徑轉成以目前目錄為基準的絕對路徑儲存。在儀表板或設定檔中，請使用絕對路徑或以 `~/` 開頭的路徑。
+
 建立新的 extra 資源類型。
 
 ```bash

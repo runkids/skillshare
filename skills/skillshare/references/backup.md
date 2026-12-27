@@ -38,7 +38,7 @@ The dashboard's **Settings › Backup** has the same in three tabs: **Target fol
 
 ## restore
 
-Restore target from backup.
+Restore prepares a copy beside the target before moving the original aside. If replacement fails, it tries to put the original back and reports its location if that also fails.
 
 ```bash
 skillshare restore claude                            # Latest backup
