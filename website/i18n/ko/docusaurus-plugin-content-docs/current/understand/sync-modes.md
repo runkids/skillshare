@@ -268,7 +268,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode**는 [Agent Skills specification](https://agentskills.io/specification)을 따르며, SKILL.md의 `name` 필드가 부모 디렉터리 이름과 일치해야 합니다. 유효한 이름은 최대 64자의 소문자(문자 체계 무관), 숫자, 단일 하이픈으로 이루어지며 `-`로 시작하거나 끝나지 않습니다. 밑줄은 허용되지 않습니다. 이름이 유효하지 않은 skill은 경고와 함께 건너뛰어집니다. 이름이 같은 skill은 `flat`처럼 전체 경로 이름(`_team-a__ui`, `_team-b__ui`)으로 sync되므로 어느 것도 빠지지 않습니다. source 최상위에 있는 skill은 그것이 전체 경로이므로 이름을 유지합니다. 드물게 전체 경로 이름이 다른 skill의 이름과 같으면 sync는 경고하고 그 skill을 건너뜁니다. `name:`으로 skill을 읽는 도구에는 `ui`가 두 개 보이므로, 그중 하나의 이름(폴더와 `SKILL.md`의 이름)을 바꾸거나 필터를 조정해 각각 고유한 이름을 주세요.
+**Standard mode**는 [Agent Skills specification](https://agentskills.io/specification)을 따르며, SKILL.md의 `name` 필드가 부모 디렉터리 이름과 일치해야 합니다. 단, 추적 중인 저장소 루트의 `_tools/SKILL.md`에 `name: review`가 있으면 `review`로 링크됩니다. 유효한 이름은 최대 64자의 소문자(문자 체계 무관), 숫자, 단일 하이픈으로 이루어지며 `-`로 시작하거나 끝나지 않습니다. 밑줄은 허용되지 않습니다. 이름이 유효하지 않은 skill은 경고와 함께 건너뛰어집니다. 이름이 같은 skill은 `flat`처럼 전체 경로 이름(`_team-a__ui`, `_team-b__ui`)으로 sync되므로 어느 것도 빠지지 않습니다. source 최상위에 있는 추적되지 않는 skill은 그것이 전체 경로이므로 이름을 유지합니다. 드물게 전체 경로 이름이 다른 skill의 이름과 같으면 sync는 경고하고 그 skill을 건너뜁니다. `name:`으로 skill을 읽는 도구에는 `ui`가 두 개 보이므로, 그중 하나의 이름(폴더와 `SKILL.md`의 이름)을 바꾸거나 필터를 조정해 각각 고유한 이름을 주세요.
 
 **Prefixed mode**는 같은 이름의 skill을 제공하는 tracked repo를 위한 것입니다. `standard`에서는 서로 다른 repo의 `prototype` skill 두 개가 이름이 같아 둘 다 전체 경로 이름을 사용하지만, `prefixed`에서는 tracked repo 안의 각 skill이 `<repo>-<name>`이 되므로 둘 다 도구에 전달됩니다. `<repo>`는 tracked repo 폴더 이름에서 앞의 `_`를 제거하고 소문자로 바꾼 뒤, 문자와 숫자(모든 문자 체계) 이외의 문자는 모두 `-`로 바꾼 것입니다. 접두사가 붙은 이름은 폴더 이름으로 사용되고 복사된 `SKILL.md`의 `name:`에도 기록되며, source는 변경되지 않습니다.
 
@@ -289,7 +289,7 @@ targets:
       target_naming: prefixed
 ```
 
-**마이그레이션**: `flat`, `standard`, `prefixed` 사이를 전환하면 기존에 관리되던 항목의 이름이 그 자리에서 변경됩니다. copy mode에서는 manifest가 각 복사본을 만든 naming을 기록하므로, source가 바뀌지 않았더라도 이름이 바뀐 복사본은 다시 복사되어 `name:`이 새 naming과 일치합니다. 로컬 skill이 이미 새 이름을 차지하고 있다면 기존 관리 항목이 보존됩니다. `prefixed`에서 `flat`으로 전환하면 `name:`이 폴더 이름과 다른 skill의 이름도 변경됩니다. `standard`에서는 해당 skill을 건너뛰고 그 복사본을 삭제합니다.
+**마이그레이션**: `flat`, `standard`, `prefixed` 사이를 전환하면 기존에 관리되던 항목의 이름이 그 자리에서 변경됩니다. copy mode에서는 manifest가 각 복사본을 만든 naming을 기록하므로, source가 바뀌지 않았더라도 이름이 바뀐 복사본은 다시 복사되어 `name:`이 새 naming과 일치합니다. 로컬 skill이 이미 새 이름을 차지하고 있다면 기존 관리 항목이 보존됩니다. `prefixed`에서 `flat`으로 전환하면 `name:`이 폴더 이름과 다른 skill의 이름도 변경됩니다. `standard`에서는 추적 중인 저장소 루트를 제외하고 해당 skill을 건너뛰고 그 복사본을 삭제합니다.
 
 **Symlink mode**: `flat`과 `standard`는 무시됩니다 — 디렉터리 전체가 그대로 연결됩니다. `prefixed`는 위에서 설명한 대로 검증에 실패합니다.
 

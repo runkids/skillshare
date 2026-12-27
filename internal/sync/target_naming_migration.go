@@ -65,11 +65,14 @@ func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, t
 		return namedTarget{}, nil
 	}
 	candidates := folderNameCandidates(skill.Skill)
-	// Prefixed naming is copy mode only and has always recorded itself, so other
-	// entries cannot match and their SKILL.md is not read.
-	if mode == "copy" && manifest != nil && len(manifest.Naming) > 0 {
-		if c := skillFileCandidate(skill.Skill); c.name != "" && manifest.Naming[c.name] == c.naming {
-			candidates = append(candidates, c)
+	// A tracked root can have a standard link or copy under its SKILL.md
+	// name. Prefixed copies always have a naming record.
+	prefixed := mode == "copy" && manifest != nil && len(manifest.Naming) > 0
+	if skill.Skill.isTrackedRoot() || prefixed {
+		for _, c := range skillFileCandidates(skill.Skill) {
+			if c.naming == "standard" || (prefixed && manifest.Naming[c.name] == c.naming) {
+				candidates = append(candidates, c)
+			}
 		}
 	}
 	for _, c := range candidates {

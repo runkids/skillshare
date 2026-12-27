@@ -55,6 +55,28 @@ func TestResolveTargetSkillsForTarget_BOMFrontmatter(t *testing.T) {
 	}
 }
 
+func TestResolveTargetSkillsForTarget_StandardNamingTrackedRoot(t *testing.T) {
+	dir := t.TempDir()
+	createTempSkill(t, dir, "_rodboev-pr", "pr")
+	createTempSkill(t, dir, "_team/skills/odd", "not-odd")
+	createTempSkill(t, dir, "_invalid", "bad_name")
+	skills, err := DiscoverSourceSkills(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, skills)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolution.Skills) != 1 || resolution.Skills[0].TargetName != "pr" || resolution.Skills[0].Naming != "standard" {
+		t.Fatalf("skills = %+v, want only pr under standard naming", resolution.Skills)
+	}
+	if len(resolution.Warnings) != 2 {
+		t.Fatalf("warnings = %v, want nested mismatch and invalid name", resolution.Warnings)
+	}
+}
+
 func TestResolveTargetSkillsForTarget_PrefixedNaming(t *testing.T) {
 	dir := t.TempDir()
 	inRepo := func(s DiscoveredSkill, repo string) DiscoveredSkill {
@@ -306,15 +328,16 @@ func TestResolveTargetSkillsForTarget_SkipsFlatNamesThatStillClash(t *testing.T)
 	})
 }
 
-// A top-level skill's flat name is its own name, so it keeps it, and with it
-// the target's naming, while the nested one moves to its flat name.
+// Only the untracked top-level skill already has its flat name.
 func TestResolveTargetSkillsForTarget_TopLevelSkillKeepsItsNameInACollision(t *testing.T) {
 	dir := t.TempDir()
 	top := createTempSkill(t, dir, "dev", "dev")
 	nested := createTempSkill(t, dir, "frontend/dev", "dev")
 	nested.FlatName = "frontend__dev"
+	root := createTempSkill(t, dir, "_team", "dev")
+	root.IsInRepo, root.RepoRelPath = true, "_team"
 
-	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{top, nested})
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{top, nested, root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,8 +345,8 @@ func TestResolveTargetSkillsForTarget_TopLevelSkillKeepsItsNameInACollision(t *t
 	for _, s := range resolution.Skills {
 		got[s.TargetName] = s.Naming
 	}
-	if len(got) != 2 || got["dev"] != "standard" || got["frontend__dev"] != "flat" {
-		t.Fatalf("skills = %v; want dev under standard and frontend__dev under flat", got)
+	if len(got) != 3 || got["_team"] != "flat" || got["dev"] != "standard" || got["frontend__dev"] != "flat" {
+		t.Fatalf("skills = %v; want dev under standard and _team and frontend__dev under flat", got)
 	}
 }
 
@@ -453,6 +476,22 @@ func TestSyncedSkillCount_MovedSkillCopy(t *testing.T) {
 	}
 }
 
+func TestLegacyNames_TrackedRootStandardToFlat(t *testing.T) {
+	target := t.TempDir()
+	root := createTempSkill(t, t.TempDir(), "_rodboev-pr", "pr")
+	root.IsInRepo, root.RepoRelPath = true, root.RelPath
+	if err := os.Symlink(root.SourcePath, filepath.Join(target, "pr")); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{}, []DiscoveredSkill{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolution.LegacyNames("merge", target, nil)["pr"].TargetName; got != root.FlatName {
+		t.Fatalf("rename pr to %q, want %q", got, root.FlatName)
+	}
+}
+
 func TestLegacyNames_SkillFileNameNeedsPrefixedRecord(t *testing.T) {
 	target := t.TempDir()
 	skill := createTempSkill(t, t.TempDir(), "notes", "diary")
@@ -471,9 +510,9 @@ func TestLegacyNames_SkillFileNameNeedsPrefixedRecord(t *testing.T) {
 	}
 }
 
-func TestSkillFileCandidate_RejectsInvalidName(t *testing.T) {
+func TestSkillFileCandidates_RejectsInvalidName(t *testing.T) {
 	skill := createTempSkill(t, t.TempDir(), "notes", "../diary")
-	if c := skillFileCandidate(skill); c.name != "" {
-		t.Fatalf("invalid SKILL.md name became the entry name %q", c.name)
+	if c := skillFileCandidates(skill); len(c) != 0 {
+		t.Fatalf("invalid SKILL.md name produced candidates %v", c)
 	}
 }
