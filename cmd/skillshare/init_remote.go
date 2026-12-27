@@ -57,8 +57,9 @@ func inspectRemote(url string) *remoteRepo {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteInspectTimeout)
 	defer cancel()
 	repo := filepath.Join(tmp, "repo")
+	env := remoteFetchEnv(url, parseOptsFromConfig(&config.Config{}))
 	cmd := gitenv.CommandContext(ctx, "clone", "--depth", "1", "--quiet", "--", url, repo)
-	cmd.Env = remoteFetchEnv(url, parseOptsFromConfig(&config.Config{}))
+	cmd.Env = env
 	if out, err := cmd.CombinedOutput(); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			r.reason = "timed out"
@@ -68,6 +69,7 @@ func inspectRemote(url string) *remoteRepo {
 		return r
 	}
 	r.reachable = true
+	checkoutRemoteFallbackBranch(ctx, repo, env)
 
 	skillsDir := repo
 	switch {
@@ -90,6 +92,31 @@ func inspectRemote(url string) *remoteRepo {
 		r.skills = ssync.CountSkills(discovered).Skills
 	}
 	return r
+}
+
+// checkoutRemoteFallbackBranch checks out the branch GetRemoteDefaultBranch
+// selects when the shallow clone left an unborn HEAD (for example a bare repo
+// initialized with HEAD -> main while commits were pushed to master).
+func checkoutRemoteFallbackBranch(ctx context.Context, repo string, env []string) {
+	head := gitenv.CommandContext(ctx, "rev-parse", "--verify", "--quiet", "HEAD")
+	head.Dir = repo
+	if head.Run() == nil {
+		return
+	}
+	fetch := gitenv.CommandContext(ctx, "fetch", "--depth", "1", "--no-tags", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*")
+	fetch.Dir = repo
+	fetch.Env = env
+	if fetch.Run() != nil {
+		return
+	}
+	branch, err := gitops.GetRemoteDefaultBranch(repo)
+	if err != nil || branch == "" {
+		return
+	}
+	checkout := gitenv.CommandContext(ctx, "checkout", "--quiet", "--detach", "refs/remotes/origin/"+branch)
+	checkout.Dir = repo
+	checkout.Env = env
+	_ = checkout.Run()
 }
 
 // remoteFailureReason turns git's error output into a short reason.

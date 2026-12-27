@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -115,6 +116,55 @@ func TestInspectRemote_AnchoredConfigRuleMeansRootScope(t *testing.T) {
 	if r := inspectRemote(repo); !r.rootScope {
 		t.Error("rootScope = false; want a repo ignoring /config.yaml read as the whole skillshare folder")
 	}
+}
+
+func TestInspectRemote_FallbackBranchWhenDefaultUnborn(t *testing.T) {
+	fileURL := func(p string) string {
+		u := filepath.ToSlash(p)
+		if !strings.HasPrefix(u, "/") {
+			u = "/" + u
+		}
+		return "file://" + u
+	}
+
+	for _, branch := range []string{"master", "develop"} {
+		t.Run(branch, func(t *testing.T) {
+			bare := filepath.Join(t.TempDir(), "remote.git")
+			runGit(t, filepath.Dir(bare), "init", "--bare", bare)
+			// Bare repo HEAD points to an unborn default branch ("main").
+			runGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+
+			src := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(src, "pdf"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "pdf", "SKILL.md"), []byte("---\nname: pdf\n---\n# pdf\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			runGit(t, src, "init")
+			runGit(t, src, "checkout", "-b", branch)
+			runGit(t, src, "add", ".")
+			runGit(t, src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "skills")
+			runGit(t, src, "remote", "add", "origin", bare)
+			runGit(t, src, "push", "origin", branch)
+
+			r := inspectRemote(fileURL(bare))
+			if !r.reachable || r.skills != 1 || !slices.Equal(r.names, []string{"pdf"}) {
+				t.Fatalf("inspectRemote(%s) = reachable:%v skills:%d names:%v; want reachable:true skills:1 names:[pdf]", branch, r.reachable, r.skills, r.names)
+			}
+		})
+	}
+
+	t.Run("truly_empty_repo", func(t *testing.T) {
+		bare := filepath.Join(t.TempDir(), "empty.git")
+		runGit(t, filepath.Dir(bare), "init", "--bare", bare)
+		runGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+
+		r := inspectRemote(fileURL(bare))
+		if !r.reachable || r.skills != 0 || len(r.names) != 0 {
+			t.Fatalf("inspectRemote(empty) = reachable:%v skills:%d names:%v; want reachable:true skills:0 names:[]", r.reachable, r.skills, r.names)
+		}
+	})
 }
 
 func TestSameNameAsRemote_ListsImportsTheRepoAlsoHas(t *testing.T) {
