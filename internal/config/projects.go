@@ -58,6 +58,11 @@ func (c *Config) ProjectExtras(root string, p ManagedProject) ([]ExtraConfig, er
 	return c.resolveProjectExtras(root, expandPath(root), p.ProjectName(root), p.Extras)
 }
 
+// DefaultProjectExtraSource returns the folder relative to the extras source.
+func DefaultProjectExtraSource(name string) string {
+	return filepath.ToSlash(filepath.Join("projects", name))
+}
+
 // resolveProjectExtras checks the extras of the project named name, whose
 // folder is abs, and returns them ready to sync.
 func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConfig) ([]ExtraConfig, error) {
@@ -76,7 +81,7 @@ func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConf
 		resolved.Name = ProjectTargetName(name, extra.Name)
 		switch source := expandPath(extra.Source); {
 		case source == "":
-			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), "projects", name)
+			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), DefaultProjectExtraSource(name))
 		case filepath.IsAbs(source):
 			resolved.Source = source
 		default:
