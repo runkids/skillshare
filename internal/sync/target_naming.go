@@ -11,6 +11,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/skillpkg"
 	"skillshare/internal/utils"
 )
@@ -316,7 +317,7 @@ func RenameReason(old string) string {
 type namedTarget struct{ naming, name string }
 
 func (s DiscoveredSkill) isTrackedRoot() bool {
-	return s.IsInRepo && s.RelPath == s.RepoRelPath
+	return s.IsInRepo && s.RelPath == s.RepoRelPath && install.IsTrackedCheckout(s.SourcePath)
 }
 
 // targetNameCandidates returns the entry name a skill gets under each target

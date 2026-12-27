@@ -60,6 +60,10 @@ func TestResolveTargetSkillsForTarget_StandardNamingTrackedRoot(t *testing.T) {
 	createTempSkill(t, dir, "_rodboev-pr", "pr")
 	createTempSkill(t, dir, "_team/skills/odd", "not-odd")
 	createTempSkill(t, dir, "_invalid", "bad_name")
+	for _, repo := range []string{"_rodboev-pr", "_team", "_invalid"} {
+		mustMkdir(t, filepath.Join(dir, repo, ".git"))
+	}
+	createTempSkill(t, dir, "_draft", "review")
 	skills, err := DiscoverSourceSkills(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -72,8 +76,8 @@ func TestResolveTargetSkillsForTarget_StandardNamingTrackedRoot(t *testing.T) {
 	if len(resolution.Skills) != 1 || resolution.Skills[0].TargetName != "pr" || resolution.Skills[0].Naming != "standard" {
 		t.Fatalf("skills = %+v, want only pr under standard naming", resolution.Skills)
 	}
-	if len(resolution.Warnings) != 2 {
-		t.Fatalf("warnings = %v, want nested mismatch and invalid name", resolution.Warnings)
+	if len(resolution.Warnings) != 3 || !strings.Contains(strings.Join(resolution.Warnings, "\n"), `SKILL.md name "review" does not match directory name "_draft"`) {
+		t.Fatalf("warnings = %v, want nested and untracked mismatches and invalid name", resolution.Warnings)
 	}
 }
 
@@ -335,6 +339,7 @@ func TestResolveTargetSkillsForTarget_TopLevelSkillKeepsItsNameInACollision(t *t
 	nested := createTempSkill(t, dir, "frontend/dev", "dev")
 	nested.FlatName = "frontend__dev"
 	root := createTempSkill(t, dir, "_team", "dev")
+	mustMkdir(t, filepath.Join(root.SourcePath, ".git"))
 	root.IsInRepo, root.RepoRelPath = true, "_team"
 
 	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{top, nested, root})
@@ -481,6 +486,7 @@ func TestLegacyNames_TrackedRootStandardToFlat(t *testing.T) {
 		t.Run(fmt.Sprintf("local=%t", local), func(t *testing.T) {
 			source, target := t.TempDir(), t.TempDir()
 			root := createTempSkill(t, source, "_rodboev-pr", "pr")
+			mustMkdir(t, filepath.Join(root.SourcePath, ".git"))
 			if local {
 				createTempSkill(t, target, "pr", "local")
 			}
