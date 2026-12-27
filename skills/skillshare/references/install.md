@@ -139,7 +139,8 @@ or `--kind agent` to choose which resource to manage.
 
 A local folder is copied whole as one skill unless `-s <names>`, `-a <names>` or
 `--kind agent` says what to take from it (`install ./pack -s pdf -a tutor -p`);
-`--all` alone does not. `check` and `update` then follow the picked files in that
+`--all` alone does not. A folder that holds no skill is refused and nothing is
+copied. `check` and `update` then follow the picked files in that
 folder. `--track --kind agent` on a repository without agents is refused.
 
 ### Flags

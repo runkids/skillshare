@@ -3,6 +3,7 @@ package install
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -111,6 +112,24 @@ func (e *MetadataEntry) LocalInstallFiles(source map[string]string) map[string]s
 		}
 	}
 	return files
+}
+
+// installsSkill reports whether copying dir whole installs a skill: dir is one,
+// or holds some where sync finds them. Without this check a mistyped path copies
+// private files into the source, and the next push uploads them.
+//
+// Tool folders such as .claude do not count: sync skips them, and a private
+// folder can hold copies synced to its tools. That includes .agents/skills,
+// which the search falls back to.
+// Links that leave dir do count, because the copy includes what they lead to.
+func installsSkill(dir string) bool {
+	if skillFileExists(dir) {
+		return true
+	}
+	anywhere := filepath.VolumeName(dir) + string(filepath.Separator)
+	return slices.ContainsFunc(discoverSkillsIn(dir, anywhere, true), func(s SkillInfo) bool {
+		return !strings.HasPrefix(s.Path, ".agents/skills/")
+	})
 }
 
 // isSkillFileOnlyLocalInstall reports whether the local skill at destPath
