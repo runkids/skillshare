@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "跟現在的差異",
   "backup.files.restore.tab.full": "這個版本的全文",
   "backup.files.restore.saveFirst": "現在的內容會先存成一份新備份。",
-  "backup.files.restore.link": "這個位置現在是連到 {dest} 的連結。還原會把它換成一般檔案，連結就斷了。",
+  "backup.files.restore.link": "這個位置現在是連到 {dest} 的連結。還原會取代這個連結，它指向的檔案不會變動。",
   "backup.files.restore.removes": "還原會刪掉現在的檔案。",
   "backup.files.restore.confirm": "還原這個版本",
   "backup.files.restore.confirmUnlink": "還原並切斷連結",

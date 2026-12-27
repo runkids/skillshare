@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "Perbedaan dengan saat ini",
   "backup.files.restore.tab.full": "Versi lengkap",
   "backup.files.restore.saveFirst": "Isi saat ini disimpan dulu sebagai cadangan baru.",
-  "backup.files.restore.link": "Lokasi ini sekarang tautan ke {dest}. Memulihkan akan menggantinya dengan file biasa dan memutus tautannya.",
+  "backup.files.restore.link": "Lokasi ini sekarang tautan ke {dest}. Memulihkan akan mengganti tautan itu; file yang ditujunya tidak berubah.",
   "backup.files.restore.removes": "Memulihkan akan menghapus file saat ini.",
   "backup.files.restore.confirm": "Pulihkan versi ini",
   "backup.files.restore.confirmUnlink": "Pulihkan dan putus tautan",

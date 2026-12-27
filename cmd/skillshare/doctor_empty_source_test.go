@@ -18,7 +18,7 @@ func TestDoctor_EmptySourceFolderByMode(t *testing.T) {
 		}
 	}
 	for mode, want := range map[string][2]int{"": {1, 1}, "copy": {2, 0}} {
-		errs, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Mode: mode}, source, target)
+		errs, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Mode: mode}, source, target, "")
 		if got := [2]int{len(errs), len(warns)}; got != want {
 			t.Errorf("extras, mode %q: errors %q, warnings %q", mode, errs, warns)
 		}
@@ -32,5 +32,31 @@ func TestDoctor_EmptySourceFolderByMode(t *testing.T) {
 		if len(result.checks) != 1 || result.checks[0].Message != want {
 			t.Errorf("agents, mode %s: %+v", mode, result.checks)
 		}
+	}
+}
+
+// diff leaves flattened targets out, so doctor said OK while sync skipped a link.
+func TestDoctor_FlattenedExtraWithTheUsersLinkIsNotOK(t *testing.T) {
+	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(source, "sub"), "a.md", "# A")
+	writeTestFile(t, other, "own.md", "# Own")
+	link := filepath.Join(target, "a.md")
+	for dest, want := range map[string]int{filepath.Join(other, "own.md"): 1, filepath.Join(source, "sub", "a.md"): 0} {
+		os.Remove(link)
+		if err := os.Symlink(dest, link); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		_, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Flatten: true}, source, target, "")
+		if len(warns) != want {
+			t.Errorf("link to %s: warnings %q, want %d", dest, warns, want)
+		}
+	}
+}
+
+// Sync never makes the folder of a target with no files, so doctor must not ask for it.
+func TestDoctor_FlattenedExtraWithoutFilesIsOK(t *testing.T) {
+	target := config.ExtraTargetConfig{Path: filepath.Join(t.TempDir(), "missing"), Flatten: true}
+	if _, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, target, t.TempDir(), target.Path, ""); len(warns) != 0 {
+		t.Errorf("warnings %q, want none", warns)
 	}
 }

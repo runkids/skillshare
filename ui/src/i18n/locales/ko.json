@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "현재와의 차이",
   "backup.files.restore.tab.full": "이 버전 전체",
   "backup.files.restore.saveFirst": "현재 내용은 먼저 새 백업으로 저장됩니다.",
-  "backup.files.restore.link": "이 위치는 현재 {dest}(으)로 연결된 링크입니다. 복원하면 일반 파일로 바뀌고 링크가 끊어집니다.",
+  "backup.files.restore.link": "이 위치는 현재 {dest}(으)로 연결된 링크입니다. 복원하면 이 링크가 대체되며, 링크가 가리키는 파일은 그대로 유지됩니다.",
   "backup.files.restore.removes": "복원하면 현재 파일이 삭제됩니다.",
   "backup.files.restore.confirm": "이 버전 복원",
   "backup.files.restore.confirmUnlink": "복원하고 링크 끊기",

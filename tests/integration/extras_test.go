@@ -373,6 +373,91 @@ targets:
 	if !strings.Contains(configContent, newExtras) {
 		t.Errorf("expected config to contain %s, got:\n%s", newExtras, configContent)
 	}
+	result.AssertOutputNotContains(t, "plain sync keeps links")
+}
+
+// A plain sync skips the user's own link, so diff suggests only --force for it.
+func TestExtras_DiffSuggestsForceForAUsersLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := filepath.Join(sb.Home, "rules")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nextras_source: " + filepath.Join(sb.Home, "extras") + "\nextras:\n  - name: rules\n    targets:\n      - path: " + target + "\n")
+	sb.WriteFile(filepath.Join(sb.Home, "extras", "rules", "a.md"), "source")
+	sb.WriteFile(filepath.Join(sb.Home, "own.md"), "own")
+	os.MkdirAll(target, 0755)
+	if err := os.Symlink(filepath.Join(sb.Home, "own.md"), filepath.Join(target, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	result := sb.RunCLI("diff", "-g")
+
+	result.AssertAnyOutputContains(t, "skillshare sync extras --force")
+	result.AssertOutputNotContains(t, "update the extras")
+}
+
+func TestExtras_MovedProjectSourceSaysHowToRenewItsLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(root, "extras", "init", "rules", "--target", "rules", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "extras", "init", "rules", "--target", "rules", "--source", "moved", "--force", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "skillshare sync extras --force -p")
+}
+
+// After a source moves while the old folder stays, sync cannot tell its old
+// links from the user's, so the command that moved it says how to renew them.
+func TestExtras_MovedSourceSaysHowToRenewItsLinks(t *testing.T) {
+	const global = `
+extras:
+  - name: rules
+    targets: [{path: HOME/target}]
+`
+	const project = `
+projects:
+  HOME/app:
+    name: app
+    extras:
+      - name: rules
+        targets: [{path: target}]
+`
+	for name, tt := range map[string]struct {
+		config, source, target string
+		move                   []string
+	}{
+		"extras source":              {global, "new/rules", "target", []string{"extras", "source", "HOME/new", "-g"}},
+		"extras source of a project": {project, "new/projects/app", "app/target", []string{"extras", "source", "HOME/new", "-g"}},
+		"extras init --force":        {global, "new/rules", "target", []string{"extras", "init", "rules", "--target", "HOME/target", "--source", "HOME/new/rules", "--force", "-g"}},
+		"extras init in a project":   {project, "new/rules", "app/target", []string{"extras", "init", "app@rules", "--target", "target", "--source", "HOME/new/rules", "--force", "-g"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			home := func(s string) string { return strings.ReplaceAll(s, "HOME", filepath.ToSlash(sb.Home)) }
+			sb.WriteConfig("source: " + sb.SourcePath + "\nextras_source: " + filepath.Join(sb.Home, "old") + home(tt.config))
+			os.MkdirAll(filepath.Join(sb.Home, "app"), 0755)
+			sb.WriteFile(filepath.Join(sb.Home, strings.Replace(tt.source, "new", "old", 1), "a.md"), "old")
+			if strings.Contains(tt.config, "projects:") {
+				sb.WriteFile(filepath.Join(sb.Home, "old", "projects", "app", "a.md"), "old")
+			}
+			sb.WriteFile(filepath.Join(sb.Home, tt.source, "a.md"), "new")
+			sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+
+			for i := range tt.move {
+				tt.move[i] = home(tt.move[i])
+			}
+			result := sb.RunCLI(tt.move...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "skillshare sync extras --force -g")
+
+			sb.RunCLI("sync", "extras", "--force", "-g").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.Home, tt.target, "a.md")); got != "new" {
+				t.Errorf("target reads %q after the forced sync, want the new source's file", got)
+			}
+		})
+	}
 }
 
 // TestExtras_Source_ProjectModeRejected verifies that "extras source -p" is rejected.

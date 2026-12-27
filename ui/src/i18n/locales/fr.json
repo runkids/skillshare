@@ -2942,7 +2942,7 @@
   "backup.files.restore.tab.diff": "Différences avec l’actuel",
   "backup.files.restore.tab.full": "Version complète",
   "backup.files.restore.saveFirst": "Le contenu actuel est d’abord enregistré comme nouvelle sauvegarde.",
-  "backup.files.restore.link": "Cet emplacement est actuellement un lien vers {dest}. La restauration le remplace par un fichier normal et coupe le lien.",
+  "backup.files.restore.link": "Cet emplacement est actuellement un lien vers {dest}. La restauration remplace le lien ; le fichier vers lequel il mène ne change pas.",
   "backup.files.restore.removes": "La restauration supprime le fichier actuel.",
   "backup.files.restore.confirm": "Restaurer cette version",
   "backup.files.restore.confirmUnlink": "Restaurer et couper le lien",

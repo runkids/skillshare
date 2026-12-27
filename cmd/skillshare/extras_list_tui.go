@@ -1071,7 +1071,7 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 
 	sourceDir := m.sourceFunc(*extra)
 	projectRoot := m.projectRoot()
-	synced := 0
+	synced, skipped := 0, 0
 	for _, t := range targets {
 		mode := sync.EffectiveMode(t.Mode)
 		resolved := config.ExpandPath(t.Path)
@@ -1094,11 +1094,15 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 				return "", fmt.Errorf("sync %s: %w", t.Path, specErr)
 			}
 		}
-		_, err := sync.SyncExtraTarget(*extra, t, sourceDir, resolved, mode, spec, sync.ExtraSyncOptions{ProjectRoot: projectRoot})
+		result, err := sync.SyncExtraTarget(*extra, t, sourceDir, resolved, mode, spec, sync.ExtraSyncOptions{ProjectRoot: projectRoot})
 		if err != nil {
 			return "", fmt.Errorf("sync %s: %w", t.Path, err)
 		}
 		synced++
+		skipped += result.Skipped - result.Preserved - result.Explained
+	}
+	if skipped > 0 {
+		return fmt.Sprintf("Synced %q to %d target(s), %s skipped (skillshare diff shows why)", name, synced, plural(skipped, "file")), nil
 	}
 	return fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced), nil
 }

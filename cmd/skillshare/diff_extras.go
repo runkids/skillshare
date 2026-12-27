@@ -121,12 +121,16 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				switch mode {
 				case "merge":
 					if utils.IsLinkMode(targetFile, tInfo.Mode()) {
-						link, err := utils.ResolveLinkTarget(targetFile)
-						if err != nil || link != filepath.Clean(sourceFile) {
+						if !sync.ExtraLinkCurrent(targetFile, sourceDir, sourceFile) {
+							link, _ := utils.ResolveLinkTarget(targetFile)
+							reason := fmt.Sprintf("symlink points to %s", link)
+							if sync.KeepsLink(targetFile, sourceDir, sourceFile) {
+								reason = sync.ForeignExtraLinkReason
+							}
 							r.items = append(r.items, extraDiffItem{
 								action: "modify",
 								file:   rel,
-								reason: fmt.Sprintf("symlink points to %s", link),
+								reason: reason,
 							})
 							allSynced = false
 						}
@@ -140,10 +144,14 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 					}
 				case "copy":
 					if !tInfo.Mode().IsRegular() {
+						reason := "not a regular file"
+						if utils.IsLinkMode(targetFile, tInfo.Mode()) && sync.KeepsLink(targetFile, sourceDir, sourceFile) {
+							reason = sync.ForeignExtraLinkReason
+						}
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
 							file:   rel,
-							reason: "not a regular file",
+							reason: reason,
 						})
 						allSynced = false
 					}
@@ -223,6 +231,22 @@ func renderExtrasDiffPlain(results []extraDiffResult) int {
 		}
 	}
 	return need
+}
+
+// extrasDiffNext reports whether a plain sync has something to do for results,
+// and whether something waits for --force, which its reason then names.
+func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
+	for _, r := range results {
+		plain = plain || r.errMsg != ""
+		for _, item := range r.items {
+			if strings.Contains(item.reason, "--force") {
+				force = true
+			} else {
+				plain = true
+			}
+		}
+	}
+	return plain, force
 }
 
 // extrasDiffToJSON converts internal results to JSON-friendly structs.
