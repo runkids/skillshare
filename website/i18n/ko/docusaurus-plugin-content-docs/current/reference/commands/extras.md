@@ -205,6 +205,8 @@ skillshare extras source <path>     # set new value
 
 인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로 인수를 전달하면 전역 config의 `extras_source`를 업데이트합니다.
 
+파일은 옮겨지지 않으므로 직접 옮기세요. 그 후에도 이전 폴더가 남아 있다면 `skillshare sync extras --force`를 실행하세요. 일반 sync는 source 밖을 가리키는 다른 링크와 마찬가지로 이전 폴더를 가리키는 링크를 유지합니다.
+
 :::note
 이 명령어는 전역 전용입니다. 프로젝트 모드는 항상 `.skillshare/extras/`를 사용하며 `extras_source`를 지원하지 않습니다.
 :::
@@ -294,7 +296,7 @@ skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-source 파일은 유지됩니다. 디렉터리 extra는 동기화된 파일을 target에 그대로 둡니다. `sync`는 config에 있는 extra만 처리하므로 나중에 지우지도 않습니다. `--prune`을 추가하면 extra와 함께 제거합니다. 대상은 source로 연결된 링크, sync가 만든 복사본, 아직 source를 가리키는 `symlink` target입니다. 그 폴더에 있는 사용자의 파일은 남습니다. 동기화된 파일과 이름이 같아도 sync가 건너뛰었거나 직접 수정한 파일은 남기고, 명령이 그 이름을 알려 줍니다. target을 정리하지 못하면 config 항목을 유지합니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
+source 파일은 유지됩니다. 디렉터리 extra는 동기화된 파일을 target에 그대로 둡니다. `sync`는 config에 있는 extra만 처리하므로 나중에 지우지도 않습니다. `--prune`을 추가하면 extra와 함께 제거합니다. 대상은 source로 연결된 링크, sync가 만든 복사본, 아직 source를 가리키는 `symlink` target입니다. 그 폴더에 있는 사용자의 파일은 남습니다. 동기화된 파일과 이름이 같아도 sync가 건너뛰었거나 직접 수정한 파일은 남깁니다. `copy` target에서는 명령이 그 이름을 알려 줍니다. target을 정리하지 못하면 config 항목을 유지합니다. [single-file extra](#single-file-extras)는 target을 복원한 뒤 config 항목을 제거하며, 복원에 실패하면 재시도할 수 있도록 항목을 유지합니다.
 
 [프로젝트의 extra](#project-extras)에서는 `--prune`이 프로젝트 폴더에 적용됩니다. 선언을 지우기 전에, 그 extra가 프로젝트 폴더에 배치한 것을 꺼냅니다. 이 옵션이 없으면 선언만 사라지고 배치된 파일은 그대로 남습니다.
 
@@ -369,7 +371,7 @@ Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
 
-mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. `--force`는 필요하지 않습니다 — symlink는 항상 안전하게 대체됩니다. 단, target 폴더 자체나 그 상위 폴더가 존재하지 않는 위치를 가리키는 링크인 경우는 예외입니다. `sync`는 그 링크를 유지하고 오류를 보고하므로, 링크를 제거하거나 링크가 가리키는 폴더를 복원하세요. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다. `--force`는 sync가 배치한 것만 들어 있는 폴더, 즉 source로의 링크, 여전히 source 파일과 일치하는 복사본(`flatten`이 붙인 이름의 것 포함), 그리고 sync가 폴더의 `.skillshare-manifest.json`에 기록했고 사용자가 편집하지 않은 extension 출력과 Windows 복사본만 대체합니다. extension 출력은 sync가 그것을 쓰거나 이미 최신임을 확인할 때 기록되므로, 이전 Skillshare에서 만든 출력도 extension이 설정된 채로 sync를 한 번 실행하면 대상이 됩니다. 사용자 자신의 파일도 들어 있는 폴더는 유지되며, sync가 그중 처음 몇 개를 보고합니다. 그 파일을 옮긴 뒤 다시 sync하세요. `skillshare diff`와 대시보드는 이런 폴더를 `holds files skillshare did not place`로 표시합니다.
+mode를 전환할 때 (예: `merge`에서 `copy`로), 다음 `sync`는 기존 symlink를 새 mode 형식으로 자동으로 대체합니다. source를 가리키는 링크와 깨진 링크에는 `--force`가 필요하지 않습니다. 폴더 extra에서는 다른 곳을 가리키는 링크가 직접 만든 파일처럼 `--force`를 사용할 때까지 유지됩니다. 단, target 폴더 자체나 그 상위 폴더가 존재하지 않는 위치를 가리키는 링크인 경우는 예외입니다. `sync`는 그 링크를 유지하고 오류를 보고하므로, 링크를 제거하거나 링크가 가리키는 폴더를 복원하세요. 로컬에서 생성된 일반 파일을 덮어쓰려면 `--force`가 필요합니다. `symlink`로 전환하면 target 폴더 전체가 하나의 링크로 대체되므로, 이미 있는 폴더(`merge` 링크가 들어 있는 폴더 포함)도 `--force`가 필요합니다. dashboard의 Sync 페이지에서는 **Force**를 쓰기 전까지 유지되는 항목 하나로 표시됩니다. `--force`는 sync가 배치한 것만 들어 있는 폴더, 즉 source로의 링크, 여전히 source 파일과 일치하는 복사본(`flatten`이 붙인 이름의 것 포함), 그리고 sync가 폴더의 `.skillshare-manifest.json`에 기록했고 사용자가 편집하지 않은 extension 출력과 Windows 복사본만 대체합니다. extension 출력은 sync가 그것을 쓰거나 이미 최신임을 확인할 때 기록되므로, 이전 Skillshare에서 만든 출력도 extension이 설정된 채로 sync를 한 번 실행하면 대상이 됩니다. 사용자 자신의 파일도 들어 있는 폴더는 유지되며, sync가 그중 처음 몇 개를 보고합니다. 그 파일을 옮긴 뒤 다시 sync하세요. `skillshare diff`와 대시보드는 이런 폴더를 `holds files skillshare did not place`로 표시합니다.
 
 ---
 
@@ -445,7 +447,7 @@ extras:
 
 **One-way** — transform은 source → target 방향으로만 실행됩니다. `extras collect`는 extension target을 건너뜁니다.
 
-**Overwrite safety** — 생성된 출력은 `copy` mode와 동일한 충돌 규칙을 따릅니다. 출력 경로에 남아 있는 symlink는 자동으로 대체됩니다. 사용자가 직접 만든 기존 일반 파일이나 디렉터리는 그대로 유지되며 `--force`를 전달하지 않으면 건너뜁니다 (`--force`를 사용하면 충돌하는 디렉터리가 생성된 파일로 완전히 대체됩니다).
+**Overwrite safety** — 생성된 출력은 `copy` mode와 동일한 충돌 규칙을 따릅니다. 출력 경로에 남아 있는 source를 가리키는 symlink나 깨진 symlink는 자동으로 대체됩니다. 사용자가 직접 만든 기존 일반 파일이나 디렉터리, 다른 곳을 가리키는 링크는 그대로 유지되며 `--force`를 전달하지 않으면 건너뜁니다 (`--force`를 사용하면 충돌하는 디렉터리가 생성된 파일로 완전히 대체됩니다).
 
 ### Extension layout
 
@@ -655,6 +657,12 @@ single-file extra는 **Folders & files**에 표시됩니다. 그곳의 **Add ext
 **Single file**을 고를 수 있고, 각 target에는 **File name**이 있으며, 단일 파일은 `merge`, `copy`,
 `import`를 사용할 수 있습니다. 단일 파일의 **Name**은 직접 입력하기 전까지 확장자를 뺀 파일 이름으로
 채워집니다(`APPEND_SYSTEM.md`는 `APPEND_SYSTEM`). 대시보드는 파일 내용을 편집하지 않으므로 source 파일을 직접 편집하세요.
+
+### `prepend` / `append`
+
+직접 편집한 블록은 `modified`로 표시되며 `prepend`와 `append` 모드에서 동기화와 두 모드 간 전환이 중단됩니다. `import`, `copy`, `merge`, `symlink`로 전환하면서 편집한 블록을 제거해야 하면 일반 파일은 경고 후 백업됩니다. 미리보기는 경고만 표시합니다. 심볼릭 링크라면 연결된 파일의 편집 내용을 보호하기 위해 미리보기, 동기화, 복원이 중단됩니다.
+
+보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
 
 ### 폴더 하나, 여러 파일
 

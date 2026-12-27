@@ -542,7 +542,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
-		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {
+		extrasResults = collectExtrasDiff(extras, globalExtensionsDir(), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
 	}
@@ -1158,9 +1158,8 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	if len(extras) > 0 {
 		out.section("Extras")
 		extrasNeed = renderExtrasDiffPlain(extras)
-		if extrasNeed > 0 {
-			next.extras = true
-		}
+		plain, force := extrasDiffNext(extras)
+		next.extras, next.forceExtras = plain, force
 	}
 
 	if out.printed {
@@ -1243,6 +1242,7 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 type diffNext struct {
 	skills, agents, extras bool // something to sync
 	force, forceAgents     bool // local copies sync would only replace with --force
+	forceExtras            bool // the same for the user's own links and folders in extras targets
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
@@ -1266,6 +1266,9 @@ func (n diffNext) pairs() []string {
 	}
 	if n.forceAgents {
 		pairs = append(pairs, "skillshare sync agents --force", "replace your own agent files and links too")
+	}
+	if n.forceExtras {
+		pairs = append(pairs, "skillshare sync extras --force", "replace your own links and folders in extras targets too")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)

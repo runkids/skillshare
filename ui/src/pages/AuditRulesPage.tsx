@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ChevronRight,
@@ -16,16 +16,16 @@ import { api, type CompiledRule } from '../api/client';
 import Switch from '../components/Switch';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
+import BuiltinRulesSwitch, { BuiltinRulesHint } from '../components/audit/BuiltinRulesSwitch';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
-import { plural, useT } from '../i18n';
+import { useT } from '../i18n';
 import { getCachedAuditResult } from '../lib/auditCache';
-import { queryKeys, staleTimes } from '../lib/queryKeys';
 import AuditRulesYaml from './AuditRulesYaml';
-import { useOverviewQuery } from '../hooks/useSharedQueries';
+import { useCompiledRulesQuery, useOverviewQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 import { segSlide } from '../lib/segSlide';
 import Tabs, { TabLink } from '../components/Tabs';
@@ -42,11 +42,7 @@ export default function AuditRulesPage() {
   const { isProjectMode } = useAppContext();
   const queryClient = useQueryClient();
 
-  const compiled = useQuery({
-    queryKey: queryKeys.audit.compiled,
-    queryFn: () => api.getCompiledRules(),
-    staleTime: staleTimes.auditRules,
-  });
+  const compiled = useCompiledRulesQuery();
   const overview = useOverviewQuery();
 
   const [yamlView, setYamlView] = useState(false);
@@ -55,7 +51,6 @@ export default function AuditRulesPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [openRule, setOpenRule] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmBuiltinOff, setConfirmBuiltinOff] = useState(false);
   const [yamlSave, setYamlSave] = useState<{
     dirty: boolean;
     saving: boolean;
@@ -78,17 +73,6 @@ export default function AuditRulesPage() {
     onSuccess: () => {
       void invalidate(queryClient, 'auditRulesChanged');
       toast(t('auditRules.toast.resetSuccess'), 'success');
-    },
-    onError: (e: Error) => toast(e.message, 'error'),
-  });
-  const setBuiltin = useMutation({
-    mutationFn: (enabled: boolean) => api.setBuiltinRules(enabled),
-    onSuccess: (res) => {
-      void invalidate(queryClient, 'auditRulesChanged');
-      toast(
-        t(res.builtin.enabled ? 'auditRules.toast.builtinOn' : 'auditRules.toast.builtinOff'),
-        'success',
-      );
     },
     onError: (e: Error) => toast(e.message, 'error'),
   });
@@ -274,25 +258,12 @@ export default function AuditRulesPage() {
 
       {builtin && (
         <div className="flex flex-wrap items-center gap-2.5">
-          <Switch
-            checked={builtin.enabled}
-            aria-labelledby="audit-builtin-rules"
-            disabled={setBuiltin.isPending}
-            onChange={(on) => (on ? setBuiltin.mutate(true) : setConfirmBuiltinOff(true))}
-          />
+          <BuiltinRulesSwitch builtin={builtin} aria-labelledby="audit-builtin-rules" />
           <span id="audit-builtin-rules" className="text-[13px] font-semibold">
             {t('auditRules.builtin.label')}
           </span>
           <span className="min-w-0 flex-1 text-[13px] text-ink-3">
-            {t(
-              builtin.enabled
-                ? plural('auditRules.builtin.hintOn', builtin.count)
-                : 'auditRules.builtin.hintOff',
-              { count: builtin.count },
-            )}
-            {isProjectMode && builtin.source === 'global' && (
-              <> · {t('auditRules.builtin.fromGlobal')}</>
-            )}
+            <BuiltinRulesHint builtin={builtin} />
           </span>
         </div>
       )}
@@ -418,21 +389,6 @@ export default function AuditRulesPage() {
         onConfirm={() => {
           setConfirmReset(false);
           reset.mutate();
-        }}
-      />
-      <ConfirmDialog
-        open={confirmBuiltinOff}
-        variant="danger"
-        title={t('auditRules.builtin.confirm.title')}
-        message={t(plural('auditRules.builtin.confirm.message', builtin?.count), {
-          count: builtin?.count ?? 0,
-        })}
-        confirmText={t('auditRules.builtin.confirm.confirmText')}
-        cancelText={t('auditRules.confirm.cancel')}
-        onCancel={() => setConfirmBuiltinOff(false)}
-        onConfirm={() => {
-          setConfirmBuiltinOff(false);
-          setBuiltin.mutate(false);
         }}
       />
     </div>

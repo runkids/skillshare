@@ -64,6 +64,8 @@ In global mode, `GET /api/overview` includes tracked declarations without a chec
 
 Source-link removal returns HTTP 200 with `success: true` and a nonempty `warning` when the link moved but metadata loading or cleanup failed; the oplog status is `partial`. The shared operation loads metadata after the move and writes its trash-side undo copy before pruning. The server adopts the returned fresh store, including a successful reload after a cleanup failure, so later cache saves use that snapshot. A failed reload does not guarantee recovery. Project unlink does the same and leaves `config.yaml` entries and `skills.lock.json` pins in place.
 
+The Trash page sends the listed `timestamp` with `kind` for restore and delete. A missing version returns 404. Requests without a timestamp still select the newest matching entry.
+
 `POST /api/trash/{name}/restore` restores skills using the current global/project follow policy. A logical name such as `_dev-skills/foo` restores into the link target when the policy follows that link; with `follow_source_links` off, it returns HTTP 500 with the existing `is a link; edit its target directly` refusal and preserves the trash entry. Link names do not determine permission to follow; agents restore without a follow policy. Uninstall saves the metadata it prunes beside the trash entry (`trash.MetadataFile`), re-keyed to the trash name; `uninstall.Restore` / `RestoreAgent`, used by CLI, TUI and this route, merge it back into the store, and `trash.Delete` removes it with the entry. A skill restore then reconciles the skills config, so in project mode `config.yaml`, the lockfile and `.gitignore` get the restored remote skill back.
 
 ## Report

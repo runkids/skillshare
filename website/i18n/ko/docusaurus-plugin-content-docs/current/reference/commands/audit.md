@@ -46,13 +46,13 @@ skillshare audit --respect-accepted
 skillshare audit --respect-accepted --threshold high --format json
 ```
 
-`install`이나 `update`에서 `--force`로 수락한 findings는 `.metadata.json`에 기록됩니다([Accepted Findings](/docs/reference/commands/update#accepted-findings) 참고). 일반 `audit`은 여전히 이 findings로 실패합니다. `--respect-accepted`를 사용하면 audit이 update gate와 같은 방식으로 이 수락을 적용합니다. findings는 보고서에 남지만 더 이상 실패 원인이 되지 않습니다. 나머지 findings가 임계값 미만인 리소스는 경고로 집계되며, 다른 finding이 임계값에 도달하지 않으면 종료 코드는 `0`입니다. 내용이 바뀐 finding은 다시 수락해야 합니다.
+`install`이나 `update`에서 `--force`로, 또는 대시보드의 [Audit 페이지](#web-ui)에서 수락한 findings는 `.metadata.json`에 기록됩니다([Accepted Findings](/docs/reference/commands/update#accepted-findings) 참고). 일반 `audit`은 여전히 이 findings로 실패합니다. `--respect-accepted`를 사용하면 audit이 update gate와 같은 방식으로 이 수락을 적용합니다. findings는 보고서에 남지만 더 이상 실패 원인이 되지 않습니다. 나머지 findings가 임계값 미만인 리소스는 경고로 집계되며, 다른 finding이 임계값에 도달하지 않으면 종료 코드는 `0`입니다. 내용이 바뀐 finding은 다시 수락해야 합니다.
 
 수락된 findings는 모든 출력 형식에서 다음과 같이 표시됩니다.
 
 | 형식 | 표시 |
 |------|------|
-| 텍스트와 TUI | finding 아래에 `accepted earlier with --force`. 텍스트 요약에 **Accepted** 행이 추가됩니다 |
+| 텍스트와 TUI | finding 아래에 `accepted earlier`. 텍스트 요약에 **Accepted** 행이 추가됩니다 |
 | JSON | finding에 `"acknowledged": true`. `summary.accepted`가 개수를 세고, `summary.critical` 같은 심각도 개수에서는 제외합니다 |
 | Markdown | 메시지 뒤에 `(accepted earlier)`. 요약 표에 **Accepted** 행이 추가됩니다 |
 | SARIF | kind가 `external`인 `suppressions` 항목 |
@@ -227,7 +227,7 @@ skillshare install /path/to/skill --skip-audit
 
 `skillshare update`는 tracked repo를 격리된 후보에 pull하고 게시 전에 audit합니다. 활성 threshold(기본적으로 `audit.block_threshold`, 또는 `--audit-threshold` / `--threshold` / `-T` 재정의) 이상의 findings는 명시적으로 수락하지 않으면 게시를 차단합니다. 거부하면 실제 checkout은 변경되지 않습니다. 자세한 내용은 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)를 참조하십시오.
 
-`--force`로 수락한 findings는 해당 skill에 대해 기억됩니다. 승인 키는 줄 번호를 무시하고 rule, 파일, 일치한 텍스트와 탐지기별 증거를 포함합니다. `whitespace-padding`은 패딩된 내용이 바뀌면 새 키를 만들고, 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참조하세요.
+`--force`로 또는 대시보드의 Audit 페이지에서 수락한 findings는 해당 skill에 대해 기억됩니다. 승인 키는 줄 번호를 무시하고 rule, 파일, 일치한 텍스트와 탐지기별 증거를 포함합니다. `whitespace-padding`은 패딩된 내용이 바뀌면 새 키를 만들고, 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참조하세요.
 
 install을 통해 tracked repo를 업데이트할 때(`skillshare install <repo> --track --update`), 게이트는 동일한 threshold 정책(`audit.block_threshold` 또는 `--audit-threshold` / `--threshold` / `-T`)을 사용합니다.
 
@@ -321,7 +321,9 @@ skillshare ui
 
 Dashboard 페이지에는 빠른 스캔 요약이 포함된 Security Audit 섹션이 있습니다.
 
-Audit 페이지는 항상 [수락된 findings](#accepted-findings)를 적용합니다. 이전에 `--force`로 승인했다는 안내와 함께 흐리게 표시하고, 심각도 대신 **승인됨**으로 집계하며, 차단으로 집계하지 않습니다. **승인된 항목 표시**를 해제하면 숨겨집니다. skill의 Audit 탭에서는 별도의 펼치기 버튼 뒤에 접혀 있고, 대시보드의 확인 필요 카드는 고위험 개수에서 제외합니다.
+Audit 페이지는 항상 [수락된 findings](#accepted-findings)를 적용합니다. 이전에 승인했다는 안내와 함께 흐리게 표시하고, 심각도 대신 **승인됨**으로 집계하며, 차단으로 집계하지 않습니다. **승인된 항목 표시**를 해제하면 숨겨집니다. skill의 Audit 탭에서는 별도의 펼치기 버튼 뒤에 접혀 있고, 대시보드의 확인 필요 카드는 고위험 개수에서 제외합니다.
+
+Audit 페이지의 **승인**은 해당 skill 또는 agent의 finding 하나만 승인합니다. rule은 모든 곳에서 계속 실행되며, 일치한 텍스트가 바뀌면 다시 집계합니다. **승인 취소**는 `--force`로 기록한 승인을 포함해 승인을 되돌립니다. 한 파일 안에서 같은 텍스트가 여러 번 일치하면 함께 승인되고 함께 취소됩니다(`whitespace-padding`은 일치마다 따로 처리합니다). `tier-stealth`나 `disguised-executable`처럼 텍스트를 인용하지 않는 finding은 나중에 파일이 바뀌어도 승인된 상태로 유지되며, 대화상자에도 그렇게 표시됩니다. `content-*`와 `low-analyzability` finding은 이후의 모든 변경을 숨기게 되므로 여기서 승인할 수 없습니다. `tier-stealth`처럼 skill 전체에 대한 finding은 그 skill에 대해서만 승인됩니다. tracked repo, skill을 모아 둔 폴더, 하위 skill이 있는 skill도 전체로 스캔되며, 거기서 나온 같은 finding은 계속 집계됩니다. 이런 저장소를 업데이트하려면 `--force`(또는 Updates 탭의 **Force Retry**)가 한 번 필요합니다. rule을 전체에서 끄려면 **규칙 무시**를 사용하세요.
 
 ### 커스텀 규칙 에디터
 
@@ -330,7 +332,7 @@ web dashboard에는 브라우저에서 직접 커스텀 규칙을 생성하고 �
 - **생성**: `audit-rules.yaml`이 없으면 "Create Rules File"을 클릭하여 새로 생성
 - **편집**: 구문 강조와 검증 기능이 있는 YAML 에디터
 - **저장**: 저장하기 전에 YAML 형식과 정규식 패턴을 검증
-- **내장 규칙**: 규칙 목록 위의 스위치는 확인하는 경고 후에 모든 [내장 규칙](/docs/reference/commands/audit-rules#builtin-rules)을 끄고, 경고 없이 다시 켬
+- **내장 규칙**: 규칙 목록 위의 스위치는 확인하는 경고 후에 모든 [내장 규칙](/docs/reference/commands/audit-rules#builtin-rules)을 끄고, 경고 없이 다시 켬. **Settings → General**에도 같은 스위치가 있음
 
 Audit 페이지의 "Custom Rules" 버튼에서 접근할 수 있습니다.
 
@@ -344,7 +346,7 @@ Audit 페이지의 "Custom Rules" 버튼에서 접근할 수 있습니다.
 
 스캔에 실패하면 모든 보고서에 스캔하지 못한 대상과 이유가 표시됩니다. Markdown은 **Not Scanned**, JSON은 `summary.scanFailures`, SARIF는 `executionSuccessful: false`인 invocation에 표시됩니다. 다른 findings로 위험도가 정해지지 않으면 위험도는 `clean`이 아니라 `unknown`입니다.
 
-`--respect-accepted`를 사용하면 `--force`로 이미 수락한 findings는 `1`에 포함되지 않습니다.대규모 스캔 확인을 거절하면 스캔 없이 `0`으로 종료합니다. `list`에서 시작한 audit도 같은 종료 코드를 사용합니다.
+`--respect-accepted`를 사용하면 이미 수락한 findings는 `1`에 포함되지 않습니다.대규모 스캔 확인을 거절하면 스캔 없이 `0`으로 종료합니다. `list`에서 시작한 audit도 같은 종료 코드를 사용합니다.
 
 스캔 오류는 findings보다 우선합니다. 가능한 경우 부분 구조화 보고서도 출력됩니다.
 
@@ -378,7 +380,7 @@ audit는 skill 디렉터리 내 텍스트 기반 파일을 스캔합니다:
 | `--yes`, `-y` | 대규모 스캔 확인 프롬프트 건너뛰기 (자동 확인) |
 | `--quiet`, `-q` | findings가 있는 skill과 요약만 표시 (정상 ✓ 줄 숨김) |
 | `--no-tui` | 대화형 TUI 비활성화, 일반 텍스트 출력 |
-| `--respect-accepted` | `--force`로 이미 수락한 findings로는 실패하지 않으며, 수락됨으로 표시됩니다. [수락된 Findings](#accepted-findings) 참고 |
+| `--respect-accepted` | `--force`로 또는 대시보드에서 이미 수락한 findings로는 실패하지 않으며, 수락됨으로 표시됩니다. [수락된 Findings](#accepted-findings) 참고 |
 | `--init-rules` | 시작용 `audit-rules.yaml` 생성 (`-p`/`-g` 반영) |
 | `-h`, `--help` | 도움말 표시 |
 

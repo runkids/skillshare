@@ -64,6 +64,8 @@ Directory layout and file locations for skillshare.
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # Copy of an installed plugin; `plugin prune` moves unused ones to the trash
+│   ├── pi-projects/         # Projects whose Pi settings Skillshare changed; `plugin prune` checks them
 │   ├── state.json           # Machine-local plugin receipts, migration hints and selections
 │   └── .operation.lock      # Serializes plugin mutations for this config
 ├── logs/                    # Operation logs (JSONL)
@@ -187,7 +189,8 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
 | `not_installed` | Set when `skillshare install` could not install the skill, so its entry stays without a folder until an install succeeds or you uninstall or decline it |
 | `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
-| `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
+| `audit_accepted` | Audit findings you accepted with `--force` or on the dashboard's Audit page, kept when an entry is rewritten |
+| `installed_targets` | Dashboard target choices for installed skills, including folder members. An empty list allows all targets. |
 | `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |
 | `source_baselines` | The skills each source repository held at your last install or update from it, so `check` can tell which ones were added since ([New Skills Upstream](/docs/reference/commands/check#new-skills-upstream)) |
 

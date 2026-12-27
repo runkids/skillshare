@@ -126,14 +126,18 @@ func runMCPImport(service *mcp.Service, o mcpOptions) error {
 		if err != nil {
 			return err
 		}
-		if _, exists := source.Servers[c.Name]; exists && !o.replace {
+		existing, exists := source.Servers[c.Name]
+		if exists && !o.replace {
 			return fmt.Errorf("MCP source entry exists; use --replace")
 		}
-		c.Server.Targets = o.targets
+		c.Server.Targets = mcpImportTargets(o.targets, existing, exists, source.Targets, c.From)
 		c.Server.Tools = o.applyToolFlags(c.Server.Tools)
 		selectedTargets := c.Server.Targets
 		if selectedTargets == nil {
 			selectedTargets = source.Targets
+		}
+		if exists && existing.Shared() {
+			selectedTargets = nil
 		}
 		mutation, err := mcpImportMutation(service, c, selectedTargets, o)
 		if err != nil {
@@ -142,6 +146,26 @@ func runMCPImport(service *mcp.Service, o mcpOptions) error {
 		return finishMCPMutation(service, mutation, o, time.Now())
 	}
 	return fmt.Errorf("MCP server %q not found in import", o.name)
+}
+
+// mcpImportTargets chooses the targets for an imported server: explicit --target
+// flags win, replacing an existing entry keeps its own targets (including an
+// explicit empty list), and otherwise an import without scope defaults falls
+// back to the client it was read from.
+func mcpImportTargets(explicit []string, existing mcp.Server, exists bool, defaults []string, from string) mcp.TargetList {
+	if explicit != nil {
+		return slices.Clone(explicit)
+	}
+	if exists && existing.Targets != nil {
+		return slices.Clone(existing.Targets)
+	}
+	if len(defaults) > 0 || (exists && existing.Shared()) {
+		return nil
+	}
+	if from != "" {
+		return mcp.TargetList{from}
+	}
+	return nil
 }
 
 // mcpImportMutation adopts the imported client's own entry when it already

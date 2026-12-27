@@ -3,6 +3,7 @@ package trash
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -786,6 +787,16 @@ func TestRestore_RefusesFolderReplacedByInit(t *testing.T) {
 	}
 }
 
+func TestMoveToTrash_MissingSource(t *testing.T) {
+	base := t.TempDir()
+	if _, err := MoveToTrash(filepath.Join(base, "missing"), "missing", base); err == nil {
+		t.Fatal("expected missing source error")
+	}
+	if entries := List(base); len(entries) != 0 {
+		t.Fatalf("unexpected trash: %v", entries)
+	}
+}
+
 // Regression for #1984: names hold local time but were read as UTC, so west of
 // UTC an item looked hours older and was removed for good too early.
 func TestCleanup_ReadsNamesAsLocalTime(t *testing.T) {
@@ -807,6 +818,81 @@ func TestCleanup_ReadsNamesAsLocalTime(t *testing.T) {
 			items := List(base)
 			if len(items) != 1 || items[0].Name != "kept" {
 				t.Fatalf("want only the item younger than 7 days, got %+v", items)
+			}
+		})
+	}
+}
+
+// The state folder and the trash can be on different disks, such as a project's own trash.
+func TestRestore_PluginCopy(t *testing.T) {
+	for name, state := range map[string]string{"same disk": t.TempDir(), "another disk": "/dev/shm"} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := os.Stat(state); err != nil {
+				t.Skip(err)
+			}
+			state, err := os.MkdirTemp(state, "state")
+			if err != nil {
+				t.Skip(err)
+			}
+			t.Cleanup(func() { os.RemoveAll(state) })
+			t.Setenv("XDG_STATE_HOME", state)
+			copyName, base := "skillshare-demo-0123456789abcdef", t.TempDir()
+			src := filepath.Join(t.TempDir(), copyName)
+			if err := os.MkdirAll(src, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "a.md"), []byte("a"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "run.sh"), []byte("a"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("a.md", filepath.Join(src, "alias.md")); err != nil {
+				t.Skip(err)
+			}
+			entryName := PluginCopyName("0123456789abcdef", copyName)
+			for range 2 { // the second one finds the copy in place
+				if _, err := CopyToTrash(src, entryName, base); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dir := filepath.Join(PluginCopiesDir(), "0123456789abcdef")
+			if name == "another disk" && runtime.GOOS != "windows" && os.Geteuid() != 0 {
+				// A restore that stops half way leaves nothing that would block the next one.
+				locked := filepath.Join(FindByName(base, entryName).Path, "run.sh")
+				if err := os.Chmod(locked, 0); err != nil {
+					t.Fatal(err)
+				}
+				if err := Restore(FindByName(base, entryName), base); err == nil {
+					t.Fatal("restored a copy with a file it cannot read")
+				}
+				if _, err := os.Lstat(filepath.Join(dir, copyName)); !os.IsNotExist(err) {
+					t.Fatalf("half a copy stayed: %v", err)
+				}
+				if err := os.Chmod(locked, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := Restore(FindByName(base, entryName), filepath.Join(base, "source")); err != nil {
+				t.Fatal(err)
+			}
+			if text, err := os.Readlink(filepath.Join(dir, copyName, "alias.md")); err != nil || text != "a.md" {
+				t.Fatalf("link not kept: %q %v", text, err)
+			}
+			private := []string{PluginCopiesDir(), dir}
+			if name == "another disk" { // a rename keeps the mode the copy had
+				private = append(private, filepath.Join(dir, copyName))
+			}
+			for _, path := range private {
+				if info, err := os.Stat(path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0700 {
+					t.Fatalf("state folder %s: %v %v", path, info, err)
+				}
+			}
+			if info, err := os.Stat(filepath.Join(dir, copyName, "run.sh")); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0755 {
+				t.Fatalf("script: %v %v", info, err)
+			}
+			if err := Restore(FindByName(base, entryName), base); err == nil || !strings.Contains(err.Error(), "already in place") {
+				t.Fatalf("second restore: %v", err)
 			}
 		})
 	}

@@ -148,7 +148,7 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 		sourceDir := s.extrasSourceDir(extra)
 		oldMode := syncpkg.ExtraTargetMode(old.Mode, extra.File != "")
 		var errs []string
-		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra.File, sourceDir, oldPath, old.As, oldMode, nil)
+		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra, sourceDir, oldPath, old.As, oldMode, nil, s.instructionsResolver().TargetDir)
 		results := s.syncExtras(name, false, false)
 		resp["extras"] = results
 		if len(errs) > 0 {
@@ -279,7 +279,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	if relink {
 		for _, t := range extra.Targets {
 			mode := syncpkg.ExtraTargetMode(t.Mode, extra.File != "")
-			_, _, errs := syncpkg.ClearExtraTarget(extra.File, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, mode, nil)
+			_, _, errs := syncpkg.ClearExtraTarget(extra, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, mode, nil, s.instructionsResolver().TargetDir)
 			pruneErrs = append(pruneErrs, errs...)
 		}
 	}

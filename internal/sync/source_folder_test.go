@@ -261,13 +261,13 @@ func TestClearExtraTarget_KeepsTheSourceItself(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "notes.md")
 	writeSourceFile(t, file)
-	ClearExtraTarget("", dir, dir, "", "copy", map[string]bool{"notes.md": true})
+	ClearExtraTarget(config.ExtraConfig{}, dir, dir, "", "copy", map[string]bool{"notes.md": true}, nil)
 
 	source := filepath.Join(t.TempDir(), "source")
 	symlinkOrSkip(t, file, filepath.Join(source, "notes.md"))
-	ClearExtraTarget("", source, dir, "", "copy", map[string]bool{"notes.md": true})
+	ClearExtraTarget(config.ExtraConfig{}, source, dir, "", "copy", map[string]bool{"notes.md": true}, nil)
 	for _, mode := range []string{"copy", "merge"} {
-		ClearExtraTarget("notes.md", source, dir, "", mode, nil)
+		ClearExtraTarget(config.ExtraConfig{File: "notes.md"}, source, dir, "", mode, nil, nil)
 	}
 	if _, err := os.ReadFile(file); err != nil {
 		t.Errorf("the source file is gone: %v", err)
@@ -493,5 +493,25 @@ func BenchmarkPruneOrphanCopies_DisabledMany(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestTargetSourceIndexMatchesDirectoryIdentity(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	for _, dir := range []string{filepath.Join(source, "nested"), target} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Move the directory after indexing to exercise a second path to the
+	// same directory identity without requiring a privileged bind mount.
+	idx := newTargetSourceIndex([]DiscoveredSkill{{SourcePath: filepath.Join(source, "nested")}})
+	dest := filepath.Join(target, "notes")
+	if err := os.Rename(source, dest); err != nil {
+		t.Fatal(err)
+	}
+	if !idx.holds(dest) {
+		t.Fatal("source ancestor reached through another parent must be protected")
 	}
 }

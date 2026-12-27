@@ -537,7 +537,7 @@ export extern "skillshare backup files" [
     command?: string@"nu-complete skillshare backup-files"
     path?: string
     id?: string
-    --unlink                 # restore: replace a symlink with a regular file
+    --unlink                 # restore: replace a symlink
     --dry-run(-n)            # Preview changes
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config

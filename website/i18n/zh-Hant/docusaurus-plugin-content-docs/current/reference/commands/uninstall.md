@@ -115,7 +115,7 @@ Glob patterns 只會比對 source 資料夾中的**頂層目錄名稱**。巢狀
 
 `--group` 會拒絕像 `_dev-skills` 這樣[已跟進的 source 連結](../targets/configuration.md#follow_source_links)，因為它會把每個 skill 都從真實的 checkout 移出。要移除連結項目請用 `skillshare unlink _dev-skills`，或指定 skill 名稱（`skillshare uninstall _dev-skills/foo`）把它們從 checkout 丟進垃圾桶。
 
-如果連結資料夾的根目錄包含 `SKILL.md`，uninstall 會拒絕移除該根層 skill，因為移動它會移除連結，讓所有巢狀 skills 也從列表消失。請用 [`unlink`](./unlink.md) 只移除連結，checkout 保持不變。
+如果連結資料夾的根目錄包含 `SKILL.md`，uninstall 會拒絕移除該根層 skill，因為移動它會移除連結，讓所有巢狀 skills 也從列表消失。請用 [`unlink`](./unlink.md) 只移除連結，checkout 保持不變。用多個名稱、glob、`--group` 或 `--all` 同時選到其他 skill 時，這個根層 skill 會帶警告被跳過（使用 `--json` 時列入 `failed`），其餘照常 uninstall。
 
 ## 移除全部
 
@@ -167,6 +167,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # 重複項目會自動去除
 skillshare uninstall frontend/hooks -G frontend --force  # hooks 只會被移除一次
+skillshare uninstall frontend frontend/hooks --force  # 只移除一次 frontend，包含其中的 hooks
 ```
 
 ## 外掛 bundle 的 skill

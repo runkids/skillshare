@@ -23,6 +23,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 일부 skill과 서버만
 ```
@@ -55,6 +56,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
 | `unpack SOURCE` | [Agent Plugin을 unpack](#unpack)하여 plugin으로 설치하는 대신, 고른 skill과 MCP 서버를 독립 리소스로 가져옴 |
+| `prune` | 업데이트와 제거 후 남았고 아무도 쓰지 않는 [plugin 이전 사본](#prune-copies)을 휴지통으로 이동 |
 | `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
 
 인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
@@ -422,6 +424,31 @@ Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## plugin 이전 사본 정리 {#prune-copies}
+
+Skillshare는 설치한 각 plugin의 사본을 `<StateDir>/plugins/<config-path-hash>/`에 보관하고, Agent는 그곳에서 plugin을 불러옵니다. plugin을 업데이트하거나 제거하면 이전 사본이 남을 수 있습니다. target 없이 실행한 `plugin prune`은 아무도 쓰지 않는 사본을 [휴지통](./trash.md)으로 옮깁니다.
+
+```bash
+skillshare plugin prune --dry-run -g   # 옮겨질 사본 나열
+skillshare plugin prune -g             # 휴지통으로 이동
+```
+
+대시보드에서는 **설정 → 저장 공간**을 열고 **확인**을 선택합니다.
+
+다음 경우에는 사본을 그대로 두고 이유를 표시합니다.
+
+- 이 구성의 plugin 상태가 그 사본을 가리킬 때
+- Claude Code, Codex, Pi, OpenCode 또는 OMP의 설정에 적혀 있을 때(홈 폴더에 있는 각 도구의 모든 설정 폴더, 설정된 [계정](#accounts), 프로젝트 설정 포함. project 모드에서는 현재 프로젝트, global 모드에서는 [`projects`](../targets/configuration.md#projects)에 있는 프로젝트, Pi의 `trust.json`에 있는 프로젝트, dashboard에서 Pi 확장을 변경한 프로젝트)
+- Copilot, Grok, Muse 또는 Antigravity CLI가 그 plugin을 설치된 것으로 표시할 때
+- 이 파일 중 하나를 읽을 수 없거나 도구가 응답하지 않을 때
+- 업데이트가 완료되지 않았거나 파일이 변경되었을 때
+
+OMP는 이전 사본을 따로 기록합니다. [`plugin prune --target omp`](#omp-prune)는 OMP에서 더 이상 쓰이지 않는 것을 사본과 함께 제거합니다. `omp` CLI가 필요합니다.
+
+이 구성의 사본만 확인합니다. global 모드에서는 그 밖의 프로젝트나 폴더가 지금 없는 프로젝트는 확인하지 않습니다. 그 프로젝트에 필요하면 사본을 복원하세요.
+
+터미널에서는 prune이 사본을 나열하고 먼저 확인을 받습니다. `--no-tui` 또는 `--json`을 쓰면 묻지 않고 옮깁니다. 사본은 휴지통에 최소 7일 동안 보관되며, 그 뒤 터미널에서 처음 실행한 `sync`가 삭제하고 공간을 확보합니다. dashboard에서 동기화하거나 `--json`을 쓰면 삭제하지 않습니다. 바로 공간을 확보하려면 [`trash empty`](./trash.md)를 실행하세요. [`trash restore`](./trash.md#restore)는 사본을 원래 위치로 되돌립니다. prune은 자동으로 실행되지 않습니다.
 
 ## 공유 선언과 머신별 설치 {#host-state}
 

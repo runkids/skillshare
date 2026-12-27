@@ -144,7 +144,7 @@ reason 說明 skillshare 當時正要做什麼：
 
 舊版本保存的版本沒有 reason。每個檔案的每一種 kind 保留最近 10 份。
 
-`restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會把連結換成一般檔案。
+`restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會取代連結，但不會改動它指向的檔案。
 
 `backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills 與 agents source（可能位於其他地方）中的檔案，另含這個專案自己的交接備份，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
 
@@ -153,7 +153,7 @@ reason 說明 skillshare 當時正要做什麼：
 [`skillshare ui`](/docs/reference/commands/ui) 中的 **設定 › 備份** 有三個分頁：
 
 - **目標資料夾** — 上面說明的快照，依日期分組。可依 target 或 **只看 agents** 篩選。展開某個快照可看到每個資料夾的檔案數與大小，並可 **還原** 其中任一個（skill 與 agent 項目都可以）、**複製路徑** 或 **刪除這份備份**。**立即備份** 與 **清理舊備份** 分別對應 `backup` 與 `--cleanup`。旁邊的保留摘要可以開啟面板調整份數和大小上限，**全部刪除** 會在你確認後刪除所有快照，檔案、MCP 和 Hooks 的備份不受影響。
-- **檔案** — 上面說明的檔案歷史。選擇一個檔案即可看到它的各個版本與 reason，接著 **預覽並還原** 會顯示與目前檔案的差異或完整版本。有連結的位置只有在你確認 **還原並切斷連結** 之後，才會被換成一般檔案。
+- **檔案** — 上面說明的檔案歷史。選擇一個檔案即可看到它的各個版本與 reason，接著 **預覽並還原** 會顯示與目前檔案的差異或完整版本。連結只有在你確認 **還原並切斷連結** 之後才會被取代。
 - **MCP** — 每次寫入 MCP 設定前建立的備份，依 Agent 設定分組，並列出每份備份新增、變更或移除的 server。**預覽並還原** 會開啟與 **MCP** 頁面相同的還原對話框（命令列上則是 [`mcp restore`](/docs/reference/commands/mcp)）。
 
 ![設定 › 備份 › 檔案：還原前預覽較早的 CLAUDE.md 版本](/img/backup-files-preview.png)

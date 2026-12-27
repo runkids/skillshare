@@ -14,6 +14,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/instructions"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -402,11 +403,17 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 			continue
 		}
 
+		isLink := utils.IsLinkMode(targetFile, info.Mode())
+		current := isLink && mode == "merge" && syncpkg.ExtraLinkCurrent(targetFile, sourceDir, sourceFile)
+		if isLink && !current && syncpkg.KeepsLink(targetFile, sourceDir, sourceFile) {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.ForeignExtraLinkReason})
+			continue
+		}
+
 		switch mode {
 		case "merge":
-			if utils.IsLinkMode(targetFile, info.Mode()) {
-				link, readErr := utils.ResolveLinkTarget(targetFile)
-				if readErr != nil || link != filepath.Clean(sourceFile) {
+			if isLink {
+				if !current {
 					items = append(items, extrasDiffItem{
 						Action: "update",
 						File:   rel,
@@ -1229,8 +1236,7 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 	}
 
 	if extra := extras[idx]; extra.File != "" {
-		t := extra.Targets[tIdx]
-		f := syncpkg.NewExtraFile(s.extrasSourceDir(extra), extra.File, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, t.Mode)
+		f := instructions.ExtraFile(extra, tIdx, s.instructionsResolver())
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to restore target: "+err.Error())
 			return

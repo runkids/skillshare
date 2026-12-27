@@ -374,9 +374,9 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 			continue
 		}
 		if sources == nil {
-			sources = newTargetSourceIndex(targetPath, allSourceSkills)
+			sources = newTargetSourceIndex(allSourceSkills)
 		}
-		if sources.holds(entryName, entryPath) {
+		if sources.holds(entryPath) {
 			continue // a source kept inside the target
 		}
 		if empty.Keeps(entryName) {

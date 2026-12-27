@@ -264,6 +264,8 @@ skillshare extras source <path>     # set new value
 
 Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, updates `extras_source` in the global config.
 
+The files stay where they are; move them yourself. If the old folder still exists afterwards, run `skillshare sync extras --force`: a plain sync keeps links into it, as it does any link that leads outside the source.
+
 :::note
 This command is global-only. Project mode always uses `.skillshare/extras/` and does not support `extras_source`.
 :::
@@ -360,7 +362,7 @@ skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; for a `copy` target the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
 
 For an [extra of a project](#project-extras), `--prune` works on the project folder: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 
@@ -436,7 +438,7 @@ On Windows without Developer Mode, `merge` copies each file instead of linking i
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed for links into the source and broken links. For a folder extra, a link that leads somewhere else is kept, like a file of your own, until you use `--force`. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 
@@ -516,7 +518,7 @@ extras:
 
 **One-way** — transforms run source → target only. `extras collect` skips extension targets.
 
-**Overwrite safety** — generated output follows the same conflict rules as `copy` mode. A leftover symlink at an output path is replaced automatically; an existing regular file or directory you created locally is left untouched and skipped unless you pass `--force` (with `--force`, a conflicting directory is replaced wholesale by the generated file).
+**Overwrite safety** — generated output follows the same conflict rules as `copy` mode. A leftover symlink into the source, or a broken one, at an output path is replaced automatically; an existing regular file or directory you created locally, or a link that leads somewhere else, is left untouched and skipped unless you pass `--force` (with `--force`, a conflicting directory is replaced wholesale by the generated file).
 
 ### Extension layout
 
@@ -705,8 +707,8 @@ between `<!-- skillshare:extra src="<source file>" sha256=… -->` and
 `<!-- /skillshare:extra -->`, and the rest of the file is never changed. When the
 source changes, the next sync replaces the block in place. The hash records what
 skillshare wrote: a block edited by hand is not synced, and `extras list` shows the
-target as `modified` until the edit is copied back to the source or the block is
-removed. Several shared files can share one target this way, each in its own block.
+target as `modified` until the block is removed. To keep the edit, copy it to the
+source first. Several shared files can share one target this way, each in its own block.
 
 Rules:
 
@@ -720,13 +722,20 @@ Rules:
   file is kept as a drift backup, not as the restore point.
 - `extras list` shows `modified` when a linked target was replaced by a regular file with different
   content, a managed copy was edited, or a `prepend`/`append` block was edited by hand.
-- Sync never overwrites a block edited by hand: it stops with an error for that target
-  until the edit is copied back to the source or the block is removed.
+- In `prepend` and `append` modes, sync stops at a hand-edited block until the block is
+  removed. To keep the edit, copy it to the source first.
 - Switching between modes removes what the previous mode wrote, so a target never
   holds the same source twice: `import` drops a block, `prepend`/`append` drop the `@`
   line and rebuild the file instead of keeping a `copy`, and a link or `copy` records the
   file without the block as its restore point. Switching between `prepend` and
   `append` moves the block. Several blocks on the same side keep their order.
+- If the target is a symlink, switching out of `prepend` or `append` also removes the
+  block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
+  that another target of the same extra still keeps there.
+- Switching between `prepend` and `append` stops if the block was edited by hand.
+  When switching to `import`, `copy`, `merge` or `symlink` would remove an edited
+  block from a regular file, sync warns and backs up the file first. Preview only
+  warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends
   inside an open code fence, and when the source has a line that reads as a block

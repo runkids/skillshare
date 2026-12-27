@@ -32,7 +32,7 @@ hub URL には、HTTP(S) URL、ローカルファイルパス、または SSH UR
 
 SSH hub に同一ホストの GitHub または GitHub Enterprise ドメインプレフィックス付きエントリが含まれる場合、Skillshare はその hub の SSH identity 経由でインストールを行います。例えば、`acme@acme.ghe.com:Org/skills.git//hubs/team.json` として追加された hub には `acme.ghe.com/Org/skills/skills/reviewer` を含めることができ、検索結果ではそれを `acme@acme.ghe.com:Org/skills.git//skills/reviewer` としてインストールします。SSH hub の外では、ドメインプレフィックス付きの source は引き続き HTTPS を意味します。
 
-`hub add` は global config に相対パスを絶対パスとして保存するため、どのフォルダーからでもその hub を使えます。project の hub は入力したパスのまま保存されます。
+`hub add` は global config に相対パスを絶対パスとして保存するため、どのフォルダーからでもその hub を使えます。ダッシュボードで hub を追加したときも同様で、ダッシュボードのサーバーを起動したフォルダーが基準になります。project の hub は入力したパスのまま保存されます。
 
 ```bash
 skillshare hub add https://internal.corp/hub.json --label team

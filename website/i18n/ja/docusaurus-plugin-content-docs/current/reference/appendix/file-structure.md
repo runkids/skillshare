@@ -63,6 +63,8 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   ├── <config-identity>.yaml # ローカルプロジェクト登録
 │   └── <config-identity>.lock # プロジェクトの変更を直列化
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # インストール済み plugin のコピー。未使用のものは `plugin prune` でゴミ箱へ
+│   ├── pi-projects/         # Skillshare が Pi 設定を変更した project。`plugin prune` が確認する
 │   ├── state.json           # このマシン固有の plugin レシート、移行ヒント、選択
 │   └── .operation.lock
 ├── logs/                    # Operation logs (JSONL)
@@ -191,7 +193,8 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `content_hash` | HTTPS アーカイブの Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
 | `not_installed` | `skillshare install` が Skill をインストールできなかったときに設定され、インストールが成功するか、アンインストールまたは拒否するまで、フォルダーのないエントリを残します |
 | `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
-| `audit_accepted` | `--force` で受け入れた audit の検出結果。エントリが書き換えられても保持されます |
+| `audit_accepted` | `--force` またはダッシュボードの Audit ページで受け入れた audit の検出結果。エントリが書き換えられても保持されます |
+| `installed_targets` | フォルダーごとインストールしたスキルを含む、インストール済みスキルの dashboard の設定。空のリストはすべての target を許可します。 |
 | `target_overrides` | Tracked repo 内の Skill の Targets。repo の `SKILL.md` は変更されないよう、ここに保持されます。空のリストは全 Target を意味します。以前の Dashboard が設定したもので、Skills ページの **Remove the targets limit** は上書きを空のリストにします |
 | `source_baselines` | 各ソースリポジトリが前回のインストールまたは更新時点で持っていた skill。`check` がその後に追加された skill を判断するために使います（[upstream で追加された Skill](/docs/reference/commands/check#new-skills-upstream)） |
 

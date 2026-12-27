@@ -82,8 +82,9 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 
 // ExtraSyncOptions holds the run flags of one extras sync or collect.
 type ExtraSyncOptions struct {
-	DryRun bool
-	Force  bool
+	ResolvePath func(string) string // resolves sibling target directories
+	DryRun      bool
+	Force       bool
 	// ProjectRoot decides relative links; empty in global mode.
 	ProjectRoot string
 }
@@ -199,13 +200,14 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		// Dry-run reports the outcome without spawning the extension and without
 		// touching the filesystem. The transformed output can only be produced by
 		// a subprocess, and a preview must never execute arbitrary extension code,
-		// so content can't be compared here. An existing real file or directory is
-		// therefore conservatively reported as a conflict requiring --force —
-		// matching the non-dry-run skip path below — while a missing target, a
-		// leftover symlink, or --force would be (re)written and counts as synced.
+		// so content can't be compared here. An existing real file or directory, or
+		// a link of the user's own, is therefore conservatively reported as a
+		// conflict requiring --force — matching the non-dry-run skip path below —
+		// while a missing target, a leftover symlink, or --force would be
+		// (re)written and counts as synced.
 		if dryRun {
-			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil && !left &&
-				!utils.IsLinkMode(tgtFile, info.Mode()) && !force {
+			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil && !left && !force &&
+				(!utils.IsLinkMode(tgtFile, info.Mode()) || KeepsLink(tgtFile, sourcePath, srcFile)) {
 				result.Skipped++
 			} else {
 				result.Synced++
@@ -227,11 +229,21 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		}
 
 		// Conflict/force contract, mirroring syncOneExtraFile copy semantics:
-		// only leftover symlinks auto-replace; real files and directories are
-		// never destroyed without --force.
+		// only leftover symlinks auto-replace; real files, directories and links
+		// that lead elsewhere are never replaced without --force.
 		if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil {
 			switch {
 			case utils.IsLinkMode(tgtFile, info.Mode()):
+				if KeepsLink(tgtFile, sourcePath, srcFile) {
+					if !force {
+						result.Skipped++
+						continue
+					}
+					if bErr := backupExtraDrift(tgtFile, ""); bErr != nil {
+						result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, bErr))
+						continue
+					}
+				}
 				// Leftover symlink from a different mode: safe to replace.
 				// os.Remove drops the link itself without following it.
 				if rmErr := os.Remove(tgtFile); rmErr != nil {
@@ -526,7 +538,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			continue
 		}
 
-		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, mode, dryRun, force, relative, copies, tgtRel)
+		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, sourcePath, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, syncErr))
 			continue
@@ -594,10 +606,25 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	return result, nil
 }
 
-// syncOneExtraFile syncs a single file. Returns (synced, skipped, error).
-// copies, when set, tracks copies made in place of merge-mode links under
-// the target-relative name tgtRel.
-func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative bool, copies *copyTracker, tgtRel string) (int, int, error) {
+// ExtraLinkCurrent reports whether merge mode has nothing to do for the link at
+// path: it names srcFile, or it leads outside sourceDir to the very file that
+// srcFile is itself a link to. The second can be the user's own, so sync leaves
+// it as it is.
+func ExtraLinkCurrent(path, sourceDir, srcFile string) bool {
+	if !fileLinkUsable(path) {
+		return false
+	}
+	dest, err := utils.ResolveLinkTarget(path)
+	if err != nil {
+		return false
+	}
+	return dest == filepath.Clean(srcFile) || leadsElsewhere(path, sourceDir) && IsSymlinkToSource(path, srcFile)
+}
+
+// syncOneExtraFile syncs a single file of the extra at sourceDir. Returns
+// (synced, skipped, error). copies, when set, tracks copies made in place of
+// merge-mode links under the target-relative name tgtRel.
+func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, relative bool, copies *copyTracker, tgtRel string) (int, int, error) {
 	// Ensure parent directory exists
 	if !dryRun {
 		if err := os.MkdirAll(filepath.Dir(tgtFile), 0755); err != nil {
@@ -637,6 +664,9 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 					return 1, 0, nil
 				}
 			}
+			if ExtraLinkCurrent(tgtFile, sourceDir, srcFile) {
+				return 1, 0, nil
+			}
 		}
 		if mode == "copy" && !isSymlink && !info.IsDir() {
 			srcInfo, srcErr := os.Stat(srcFile)
@@ -648,9 +678,10 @@ func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative boo
 			}
 		}
 
-		// Symlinks left over from a different mode are safe to replace, and so
-		// are unedited copies made in place of merge-mode links.
-		autoReplace := isSymlink || (copies != nil && !info.IsDir() && copies.owns(tgtRel))
+		// Broken links and links into the source, such as those left over from a
+		// different mode, are safe to replace, and so are unedited copies made in
+		// place of merge-mode links.
+		autoReplace := (isSymlink && !KeepsLink(tgtFile, sourceDir, srcFile)) || (copies != nil && !info.IsDir() && copies.owns(tgtRel))
 		if !autoReplace && !force {
 			return 0, 1, nil
 		}
@@ -808,9 +839,9 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 // managedFiles go in copy mode, and in symlink mode the target goes only when
 // it is a link to sourceDir. kept reports a symlink-mode target left in place
 // because it is something else, or a target that is the source folder.
-func ClearExtraTarget(file, sourceDir, targetPath, as, mode string, managedFiles map[string]bool) (pruned int, kept bool, errors []string) {
-	if file != "" {
-		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, file, targetPath, as, mode))
+func ClearExtraTarget(extra config.ExtraConfig, sourceDir, targetPath, as, mode string, managedFiles map[string]bool, resolve func(string) string) (pruned int, kept bool, errors []string) {
+	if extra.File != "" {
+		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, targetPath, as, mode).WithSiblings(extra, resolve))
 		if err != nil {
 			return 0, false, []string{err.Error()}
 		}
@@ -861,7 +892,8 @@ func withoutLinkedSources(managed map[string]bool, sourceDir, targetPath string)
 // the managedFiles ClearExtraTarget takes for a copy-mode target. A file under
 // one of those names counts only while it is what sync writes: an output the
 // manifest records or, without an extension, the content of the source. Any
-// other is in changed, as it may be the user's own, which sync skips.
+// other, and a link that leads elsewhere, is in changed, as it may be the user's
+// own, which sync skips.
 func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string) (managed map[string]bool, changed []string, err error) {
 	files, _, err := DiscoverExtraTargetFiles(sourceDir, "", target)
 	if err != nil {
@@ -887,8 +919,10 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetP
 		}
 		tgtRel = ApplyOutputExt(tgtRel, outputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
-		if info, err := os.Lstat(tgtFile); err == nil && !info.IsDir() &&
-			!copies.owns(tgtRel) && (target.Extension != "" || !contentEqual(filepath.Join(sourceDir, rel), tgtFile)) {
+		srcFile := filepath.Join(sourceDir, rel)
+		if info, err := os.Lstat(tgtFile); err == nil && !info.IsDir() && !copies.owns(tgtRel) &&
+			(target.Extension != "" || !contentEqual(srcFile, tgtFile) ||
+				utils.IsLinkMode(tgtFile, info.Mode()) && KeepsLink(tgtFile, sourceDir, srcFile)) {
 			changed = append(changed, tgtRel)
 			continue
 		}
@@ -1091,12 +1125,7 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 
 		switch mode {
 		case "merge":
-			if utils.IsSymlinkOrJunction(targetFile) {
-				link, readErr := os.Readlink(targetFile)
-				if readErr != nil || filepath.Clean(resolveReadlink(link, targetFile)) != filepath.Clean(sourceFile) || !fileLinkUsable(targetFile) {
-					return "drift"
-				}
-			} else {
+			if !utils.IsSymlinkOrJunction(targetFile) || !ExtraLinkCurrent(targetFile, sourceDir, sourceFile) {
 				return "drift"
 			}
 		case "copy":
