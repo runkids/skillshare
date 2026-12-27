@@ -146,6 +146,12 @@ func newTargetSourceIndex(skills []DiscoveredSkill) *targetSourceIndex {
 				continue
 			}
 			if info.IsDir() {
+				// Windows loads the file ID lazily. Capture it while the
+				// original path still names this directory.
+				if !os.SameFile(info, info) {
+					idx.incomplete = true
+					continue
+				}
 				idx.ancestors = append(idx.ancestors, info)
 			}
 		}
