@@ -2,6 +2,8 @@ package sync
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -312,5 +314,184 @@ func TestHoldsSource_HardLinkIsASecondName(t *testing.T) {
 	}
 	if HoldsSource(target, source) {
 		t.Error("a hard link can be replaced without losing the source")
+	}
+}
+
+func TestPruneOrphanCopies_KeepsSymlinkedSkillPointingIntoTarget(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	target := filepath.Join(root, "target")
+
+	// Source skill is a symlink pointing to a real directory inside target.
+	realSkill := filepath.Join(target, "kept-real")
+	writeSourceFile(t, filepath.Join(realSkill, "SKILL.md"))
+	symlinkOrSkip(t, realSkill, filepath.Join(source, "kept-real"))
+
+	// Source group directory is a symlink pointing to a real directory inside target.
+	realGroup := filepath.Join(target, "team")
+	writeSourceFile(t, filepath.Join(realGroup, "nested", "SKILL.md"))
+	symlinkOrSkip(t, realGroup, filepath.Join(source, "team"))
+
+	// Ordinary orphan copy outside source should be pruned.
+	orphan := filepath.Join(target, "orphan")
+	writeSourceFile(t, filepath.Join(orphan, "SKILL.md"))
+	otherSrc := filepath.Join(source, "other")
+	writeSourceFile(t, filepath.Join(otherSrc, "SKILL.md"))
+
+	manifest, err := ReadManifest(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest.Managed["kept-real"] = "abc"
+	manifest.Managed["team"] = "def"
+	manifest.Managed["orphan"] = "ghi"
+	if err := WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+
+	allSkills := []DiscoveredSkill{
+		{SourcePath: filepath.Join(source, "kept-real"), RelPath: "kept-real", FlatName: "kept-real"},
+		{SourcePath: filepath.Join(source, "team", "nested"), RelPath: "team/nested", FlatName: "team__nested"},
+		{SourcePath: otherSrc, RelPath: "other", FlatName: "other"},
+	}
+
+	res, err := PruneOrphanCopiesWithSkills(target, source, allSkills, nil, []string{"kept-real", "team__nested", "orphan"}, "claude", "flat", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Removed) != 1 || res.Removed[0] != "orphan" {
+		t.Fatalf("removed = %v, want [orphan]", res.Removed)
+	}
+	if _, err := os.Stat(filepath.Join(realSkill, "SKILL.md")); err != nil {
+		t.Errorf("symlinked skill inside target was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(realGroup, "nested", "SKILL.md")); err != nil {
+		t.Errorf("symlinked group inside target was removed: %v", err)
+	}
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Errorf("orphan copy should be removed, stat err = %v", err)
+	}
+}
+
+func TestPruneOrphanCopies_SourceInsideTargetKeepsSourceAndPrunesOthers(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "target")
+	source := filepath.Join(target, "_team")
+
+	manifest := &Manifest{
+		Managed: make(map[string]string),
+		Mtimes:  make(map[string]int64),
+		Naming:  make(map[string]string),
+		Origins: make(map[string]string),
+	}
+	manifest.Managed["_team"] = "0"
+
+	allSkills := make([]DiscoveredSkill, 0, 50)
+	exclude := make([]string, 0, 20)
+	for i := range 50 {
+		name := fmt.Sprintf("team-skill-%02d", i)
+		sdir := filepath.Join(source, name)
+		writeSourceFile(t, filepath.Join(sdir, "SKILL.md"))
+		allSkills = append(allSkills, DiscoveredSkill{
+			SourcePath: sdir,
+			RelPath:    name,
+			FlatName:   name,
+		})
+	}
+	for i := range 20 {
+		orphanName := fmt.Sprintf("orphan-%02d", i)
+		writeSourceFile(t, filepath.Join(target, orphanName, "SKILL.md"))
+		manifest.Managed[orphanName] = "abc"
+		exclude = append(exclude, orphanName)
+	}
+	if err := WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := PruneOrphanCopiesWithSkills(target, source, allSkills, nil, exclude, "claude", "flat", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Removed) != 20 {
+		t.Fatalf("removed = %d, want 20", len(res.Removed))
+	}
+	if _, err := os.Stat(filepath.Join(source, "team-skill-00", "SKILL.md")); err != nil {
+		t.Errorf("source inside target was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(target, "orphan-00")); !os.IsNotExist(err) {
+		t.Errorf("orphan-00 should be removed, stat err = %v", err)
+	}
+}
+
+func BenchmarkPruneOrphanCopies_DisabledMany(b *testing.B) {
+	for _, tc := range []struct {
+		skills   int
+		disabled int
+	}{
+		{150, 50},
+		{600, 200},
+	} {
+		b.Run(fmt.Sprintf("skills=%d/disabled=%d", tc.skills, tc.disabled), func(b *testing.B) {
+			root := b.TempDir()
+			source := filepath.Join(root, "source")
+			target := filepath.Join(root, "target")
+			if err := os.MkdirAll(source, 0755); err != nil {
+				b.Fatal(err)
+			}
+			if err := os.MkdirAll(target, 0755); err != nil {
+				b.Fatal(err)
+			}
+			allSkills := make([]DiscoveredSkill, 0, tc.skills)
+			exclude := make([]string, 0, tc.disabled)
+			manifest := &Manifest{
+				Managed: make(map[string]string, tc.skills),
+				Mtimes:  make(map[string]int64, tc.skills),
+				Naming:  make(map[string]string, tc.skills),
+				Origins: make(map[string]string, tc.skills),
+			}
+			for i := range tc.skills {
+				name := fmt.Sprintf("skill-%04d", i)
+				sdir := filepath.Join(source, name)
+				tdir := filepath.Join(target, name)
+				if err := os.MkdirAll(sdir, 0755); err != nil {
+					b.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(sdir, "SKILL.md"), []byte("---\nname: "+name+"\ndescription: d\n---\n"), 0644); err != nil {
+					b.Fatal(err)
+				}
+				if err := os.MkdirAll(tdir, 0755); err != nil {
+					b.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(tdir, "SKILL.md"), []byte("---\nname: "+name+"\ndescription: d\n---\n"), 0644); err != nil {
+					b.Fatal(err)
+				}
+				allSkills = append(allSkills, DiscoveredSkill{
+					SourcePath: sdir,
+					RelPath:    name,
+					FlatName:   name,
+				})
+				manifest.Managed[name] = "abc"
+				if i < tc.disabled {
+					exclude = append(exclude, name)
+				}
+			}
+			if err := WriteManifest(target, manifest); err != nil {
+				b.Fatal(err)
+			}
+
+			origDiag := DiagOutput
+			DiagOutput = io.Discard
+			b.Cleanup(func() { DiagOutput = origDiag })
+
+			b.ResetTimer()
+			for range b.N {
+				res, err := PruneOrphanCopiesWithSkills(target, source, allSkills, nil, exclude, "claude", "flat", true)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if len(res.Removed) != tc.disabled {
+					b.Fatalf("removed = %d, want %d", len(res.Removed), tc.disabled)
+				}
+			}
+		})
 	}
 }

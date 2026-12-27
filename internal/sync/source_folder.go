@@ -114,8 +114,9 @@ func HoldsSource(targetEntry, sourceEntry string) bool {
 // holds reports whether path, spelled without links, is dir or below it. It
 // compares folder identity, so a different case on a case-insensitive volume matches.
 func holds(dir, path string) bool {
+	dirInfo, _ := os.Stat(dir)
 	for {
-		if utils.SameDir(dir, path) {
+		if sameDirWithInfo(dir, dirInfo, path) {
 			return true
 		}
 		parent := filepath.Dir(path)
@@ -124,4 +125,138 @@ func holds(dir, path string) bool {
 		}
 		path = parent
 	}
+}
+
+// sameDirWithInfo matches utils.SameDir while avoiding repeated os.Stat(dir)
+// and filepath.EvalSymlinks calls when both paths exist as distinct entries.
+func sameDirWithInfo(dir string, dirInfo os.FileInfo, path string) bool {
+	if dirInfo != nil {
+		if pathInfo, err := os.Stat(path); err == nil {
+			return os.SameFile(dirInfo, pathInfo)
+		}
+	}
+	return utils.SameDir(dir, path)
+}
+
+type targetMatch struct {
+	inTarget bool
+	isTarget bool
+	child    string
+}
+
+// targetSourceIndex pre-filters source skills that lie inside one target
+// directory so pruning many orphan copies does not walk every source skill for
+// every removed copy.
+type targetSourceIndex struct {
+	inTarget []string          // canonical direct children of targetPath holding a source skill
+	all      []DiscoveredSkill // fallback for non-direct entry names
+}
+
+func newTargetSourceIndex(targetPath string, skills []DiscoveredSkill) *targetSourceIndex {
+	idx := &targetSourceIndex{all: skills}
+	if len(skills) == 0 {
+		return idx
+	}
+
+	targetInfo, _ := os.Stat(targetPath)
+	dirCanon := make(map[string]string)
+	canonicalDir := func(dir string) string {
+		if c, ok := dirCanon[dir]; ok {
+			return c
+		}
+		c := sourcewalk.Canonical(dir)
+		dirCanon[dir] = c
+		return c
+	}
+
+	matchCache := make(map[string]targetMatch)
+	var match func(string) targetMatch
+	match = func(p string) targetMatch {
+		if m, ok := matchCache[p]; ok {
+			return m
+		}
+		if sameDirWithInfo(targetPath, targetInfo, p) {
+			m := targetMatch{inTarget: true, isTarget: true}
+			matchCache[p] = m
+			return m
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			matchCache[p] = targetMatch{}
+			return targetMatch{}
+		}
+		pm := match(parent)
+		if !pm.inTarget {
+			matchCache[p] = targetMatch{}
+			return targetMatch{}
+		}
+		child := pm.child
+		if pm.isTarget {
+			child = p
+		}
+		m := targetMatch{inTarget: true, child: child}
+		matchCache[p] = m
+		return m
+	}
+
+	seen := make(map[string]struct{})
+	record := func(child string) {
+		if child == "" {
+			return
+		}
+		if _, ok := seen[child]; ok {
+			return
+		}
+		seen[child] = struct{}{}
+		idx.inTarget = append(idx.inTarget, child)
+	}
+
+	for _, s := range skills {
+		srcPath := filepath.Clean(s.SourcePath)
+		if !filepath.IsAbs(srcPath) {
+			if abs, err := filepath.Abs(srcPath); err == nil {
+				srcPath = abs
+			}
+		}
+		linfo, err := os.Lstat(srcPath)
+		if err == nil && !utils.IsLinkMode(srcPath, linfo.Mode()) {
+			parent := canonicalDir(filepath.Dir(srcPath))
+			pm := match(parent)
+			if !pm.inTarget {
+				continue
+			}
+			if pm.isTarget {
+				record(filepath.Join(parent, filepath.Base(srcPath)))
+			} else {
+				record(pm.child)
+			}
+			continue
+		}
+		if m := match(sourcewalk.Canonical(srcPath)); m.inTarget {
+			record(m.child)
+		}
+	}
+
+	return idx
+}
+
+func (idx *targetSourceIndex) holds(entryName, entryPath string) bool {
+	if isDirectEntryName(entryName) {
+		for _, src := range idx.inTarget {
+			if HoldsSource(entryPath, src) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, s := range idx.all {
+		if HoldsSource(entryPath, s.SourcePath) {
+			return true
+		}
+	}
+	return false
+}
+
+func isDirectEntryName(name string) bool {
+	return filepath.IsLocal(name) && !strings.ContainsAny(name, `/\`)
 }
