@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 更新するには `--update`、上書きするには `--force` を使用します。
 
-skill の場合、`--update` が更新するのは、その source からインストールしたものだけです。`--name` などで指定した書き込み先に、自分で作成した skill や別の source の skill がある場合、インストールは失敗します。上書きするには `--force` を付けてください。
+skill の場合、`--update` が更新するのは、その source からインストールしたものだけです。`--name` などで指定した書き込み先に、自分で作成した skill や別の source の skill がある場合、インストールは失敗します。上書きするには `--force` を付けてください。複数の skill を含むフォルダに何かを追加した場合、フォルダを置き換えられるのは `--update` なしの `--force` だけです。
 
 スキップされるのは、同じリポジトリの同じ Skill だけです。`--name` などで同じリポジトリの別の Skill が同じフォルダを使う場合は、[下記](#conflict-with-different-repo)と同様に競合として失敗します。
 

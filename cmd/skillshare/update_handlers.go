@@ -266,6 +266,12 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	from := "from " + sourceLabel(meta.Source)
 	if uc.opts.dryRun {
+		if err := previewRefusal(uc, skillPath, meta, modified); err != nil {
+			printUpdateRow(ui.MarkFail, skillName, err.Error(), 0)
+			fmt.Println()
+			ui.DryRun()
+			return updateResult{skipped: 1}, fmt.Errorf("update failed: %w", err)
+		}
 		mark, action := skillPreview(uc.opts, false, modified, " "+from)
 		printUpdateRow(mark, skillName, action, 0)
 		fmt.Println()
@@ -376,6 +382,20 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	return updateResult{updated: 1}, nil
 }
 
+// previewRefusal returns why the update a dry run previews would keep a folder
+// install as it is: something was added to it.
+func previewRefusal(uc *updateContext, skillPath string, meta *install.MetadataEntry, merge bool) error {
+	newVersion := ""
+	if source, err := install.RecordedSource(meta, uc.parseOpts); err == nil {
+		newVersion = source.Path
+	}
+	opts := uc.makeInstallOpts()
+	if merge {
+		opts.MergeBase = meta
+	}
+	return opts.CheckFolderUpdate(skillPath, newVersion, meta)
+}
+
 // printModifiedSkillNext suggests what to do with a skill update skipped
 // because of its local edits.
 func printModifiedSkillNext(name string) {
@@ -460,7 +480,7 @@ func (e *offBranchError) Error() string { return "not on the tracked branch: " +
 // Returns (updated, installResult, error).
 func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *install.MetadataEntry, merge bool) (bool, *install.InstallResult, error) {
 	if uc.opts.dryRun {
-		return false, nil, nil
+		return false, nil, previewRefusal(uc, skillPath, cachedMeta, merge)
 	}
 
 	if _, err := os.Stat(skillPath); err != nil {

@@ -24,99 +24,6 @@ type updateTarget struct {
 	alone  bool                   // not updated from the fetch its repository's other skills share
 }
 
-// folderInstallChanged says why --all should not replace the folder install at
-// dir, which holds skills but is none itself, with what source has now: it would
-// delete something added since or a skill the source lost, or bring back a skill
-// that was taken out. It returns "" when none of that is so, and otherwise
-// advice on what to do.
-func folderInstallChanged(rel, dir, source string, entry *install.MetadataEntry, follow *sourcewalk.Follow) (reason, advice string) {
-	again := fmt.Sprintf("'skillshare update %s' replaces it with a fresh copy", rel)
-	if len(entry.FileHashes) == 0 {
-		return "its install record does not list its files", again + " and deletes anything added to it"
-	}
-	installed, err := install.ComputeFileHashes(dir, follow)
-	if err != nil {
-		return fmt.Sprintf("it cannot be read: %v", err), ""
-	}
-	added := ""
-	for _, skill := range skillsIn(installed) {
-		if _, ok := entry.FileHashes[path.Join(skill, "SKILL.md")]; !ok {
-			added = skill
-			break
-		}
-	}
-	if added == "" {
-		if added, err = addedRepoOrLink(utils.ResolveSymlink(dir), entry.FileHashes); err != nil {
-			return fmt.Sprintf("it cannot be read: %v", err), ""
-		}
-	}
-	if added != "" {
-		return fmt.Sprintf("it contains %s, which it was not installed with", path.Join(rel, added)),
-			fmt.Sprintf("move that out of %s first to update the folder", rel)
-	}
-
-	if info, err := os.Stat(source); err != nil || !info.IsDir() {
-		return "", "" // the update reports it
-	}
-	for _, skill := range skillsIn(entry.FileHashes) {
-		_, here := installed[path.Join(skill, "SKILL.md")]
-		_, err := os.Stat(filepath.Join(source, filepath.FromSlash(skill), "SKILL.md"))
-		if here && err != nil {
-			return fmt.Sprintf("its source no longer has %s", path.Join(rel, skill)), again + ", without the skills the source no longer has"
-		}
-		if !here && err == nil {
-			return fmt.Sprintf("%s was taken out of it", path.Join(rel, skill)), again + ", that skill included"
-		}
-	}
-	return "", ""
-}
-
-// skillsIn returns the folder of each SKILL.md in files, which are keyed by
-// slash path as install records are, in order.
-func skillsIn(files map[string]string) (skills []string) {
-	for _, rel := range slices.Sorted(maps.Keys(files)) {
-		if path.Base(rel) == "SKILL.md" {
-			skills = append(skills, path.Dir(rel))
-		}
-	}
-	return skills
-}
-
-// addedRepoOrLink returns what to move out of dir when a Git repository or a
-// link to a folder was added after the install, whose files are in recorded: the
-// folder or link itself, or the .git inside a folder the install brought. An
-// install copies no .git folder, only the .git file of a worktree or submodule,
-// and copies linked folders as real ones.
-func addedRepoOrLink(dir string, recorded map[string]string) (added string, err error) {
-	err = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil || p == dir {
-			return err
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if d.Name() == ".git" && recorded[rel] == "" {
-			added = rel
-			parent := path.Dir(rel)
-			installed := func(file string) bool { return parent == "." || strings.HasPrefix(file, parent+"/") }
-			if !slices.ContainsFunc(slices.Collect(maps.Keys(recorded)), installed) {
-				added = parent
-			}
-		} else if !d.IsDir() && !d.Type().IsRegular() {
-			if info, err := os.Stat(p); err == nil && info.IsDir() {
-				added = rel
-			}
-		}
-		if added != "" {
-			return filepath.SkipAll
-		}
-		return nil
-	})
-	return added, err
-}
-
 // nestedInstalls maps each folder that holds a separate install to why it
 // cannot be updated, which would replace it whole.
 func nestedInstalls(root string, store *install.MetadataStore, walk sourcewalk.Options) map[string]*install.NestedSkillError {
@@ -184,7 +91,7 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 		if sourceErr == nil {
 			from = source.Path
 		}
-		reason, advice = folderInstallChanged(slashRel, dir, from, entry, follow)
+		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow)
 	}
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""

@@ -156,7 +156,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			continue
 		}
 		// An edited checkout still merges with its group.
-		alone := t.alone && !(uc.opts.merge && t.meta.LocallyModified(t.path, uc.follow))
+		alone := (t.alone || install.IsFolderInstall(t.path, t.meta)) && !(uc.opts.merge && t.meta.LocallyModified(t.path, uc.follow))
 		if t.meta != nil && t.meta.RepoURL != "" && !alone {
 			// Group by URL+branch: skills installed from a non-default branch
 			// must be re-fetched from that branch, not the remote HEAD.
@@ -270,6 +270,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				item := updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"}
 				if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
 					if uc.opts.merge {
+						if _, _, err := updateSkillFromMeta(uc, t.path, t.meta, true); err != nil {
+							progressBar.Increment()
+							recordFailure(t.name, "skill", err)
+							continue
+						}
 						mergeNames = append(mergeNames, t.name)
 					} else {
 						modifiedNames = append(modifiedNames, t.name)
@@ -518,9 +523,16 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		for _, e := range dirtyEntries {
 			dirty[e.name] = e.errMsg
 		}
-		repos := 0
+		failed := make(map[string]string, len(failedEntries))
+		for _, e := range failedEntries {
+			failed[e.name] = e.errMsg
+		}
+		repos, kept := 0, 0
 		for _, t := range targets {
-			if reason, ok := dirty[t.name]; ok && t.isRepo {
+			if reason, ok := failed[t.name]; ok && !t.isRepo {
+				kept++
+				printUpdateRow(ui.MarkFail, t.name, reason, 0)
+			} else if reason, ok := dirty[t.name]; ok && t.isRepo {
 				printUpdateRow(ui.MarkFail, t.name, reason, 0)
 			} else if reason, ok := offBranch[t.name]; ok && t.isRepo {
 				printUpdateRow(ui.MarkFail, t.name, reason+"; would skip", 0)
@@ -536,7 +548,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames)
+		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames) - kept
 		if skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}

@@ -673,8 +673,9 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 			b.done[name] = *refusal
 			continue
 		}
-		if !b.force && entry.LocallyModified(skillPath, b.follow) {
-			// A merge needs this skill's own base, not the shared fetch.
+		if install.IsFolderInstall(skillPath, entry) || !b.force && entry.LocallyModified(skillPath, b.follow) {
+			// A merge needs this skill's own base, not the shared fetch, which
+			// does not know folders either.
 			b.done[name] = b.s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
 			continue
 		}

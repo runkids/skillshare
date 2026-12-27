@@ -272,7 +272,7 @@
     "note": "Classify a selected uninstall candidate by contents"
   },
   {
-    "file": "cmd/skillshare/update_resolve.go",
+    "file": "internal/install/folder_update.go",
     "function": "addedRepoOrLink",
     "callee": "filepath.WalkDir",
     "root": "dir",
