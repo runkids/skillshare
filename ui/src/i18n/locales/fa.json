@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "همه‌جا",
   "settings.custom.glass.solid": "یکدست",
   "settings.safety.title": "ایمنی",
+  "settings.safety.builtin": "قوانین ممیزی داخلی",
   "settings.safety.threshold": "بررسی پیش از نصب",
   "settings.safety.thresholdHint": "وقتی یافته‌ای در این سطح یا بالاتر باشد، مهارت مسدود می‌شود.",
   "settings.safety.logLimit": "نگهداری رکوردهای گزارش",

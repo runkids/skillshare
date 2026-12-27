@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "Semua",
   "settings.custom.glass.solid": "Solid",
   "settings.safety.title": "Keamanan",
+  "settings.safety.builtin": "Aturan audit bawaan",
   "settings.safety.threshold": "Audit sebelum memasang",
   "settings.safety.thresholdHint": "Blokir skill saat ada temuan pada tingkat ini atau lebih tinggi.",
   "settings.safety.logLimit": "Simpan entri log",

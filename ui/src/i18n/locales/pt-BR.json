@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "Em tudo",
   "settings.custom.glass.solid": "Sólido",
   "settings.safety.title": "Segurança",
+  "settings.safety.builtin": "Regras de auditoria embutidas",
   "settings.safety.threshold": "Auditar antes de instalar",
   "settings.safety.thresholdHint": "Bloqueia uma skill quando um achado atinge ou supera esta severidade.",
   "settings.safety.logLimit": "Manter entradas de log",

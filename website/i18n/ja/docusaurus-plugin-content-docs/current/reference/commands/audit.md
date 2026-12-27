@@ -330,7 +330,7 @@ Web ダッシュボードには、ブラウザ上で直接カスタムルール�
 - **作成**: `audit-rules.yaml` が存在しない場合、「Create Rules File」をクリックしてスキャフォールドする
 - **編集**: シンタックスハイライトと検証機能付きの YAML エディタ
 - **保存**: 保存前に YAML フォーマットと正規表現パターンを検証する
-- **組み込みルール**: ルール一覧の上のスイッチは、確認する警告の後にすべての [built-in ルール](/docs/reference/commands/audit-rules#builtin-rules) をオフにし、警告なしでオンに戻す
+- **組み込みルール**: ルール一覧の上のスイッチは、確認する警告の後にすべての [built-in ルール](/docs/reference/commands/audit-rules#builtin-rules) をオフにし、警告なしでオンに戻す。**Settings → General** にも同じスイッチがある
 
 Audit ページの「Custom Rules」ボタンからアクセスできます。
 
