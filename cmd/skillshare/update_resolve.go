@@ -100,8 +100,9 @@ func (u *updatableItems) load() {
 		return
 	}
 	u.loaded = true
-	u.repos, _ = install.GetTrackedRepos(u.sourceDir, u.walks...)
-	u.skills, _ = install.GetUpdatableSkills(u.sourceDir)
+	u.repos, _ = updatableRepos(u.sourceDir, u.walks...)
+	skills, _ := install.GetUpdatableSkills(u.sourceDir)
+	u.skills = filterOutRepos(skills, u.repos)
 	u.store, _ = install.LoadMetadata(u.sourceDir)
 	u.named = make(map[string][]string, len(u.skills))
 	for _, s := range u.skills {
@@ -130,6 +131,13 @@ func (u *updatableItems) skillTarget(rel string) updateTarget {
 // byBasename searches nested skills and tracked repos by their directory
 // basename. Returns an error when zero or multiple matches found.
 func (u *updatableItems) byBasename(name string) (updateTarget, error) {
+	// An exact followed link wins over aliases such as _dev for dev,
+	// matching the project update resolver.
+	if len(u.walks) > 0 {
+		if rel, dir := findFollowedCheckout(u.sourceDir, name, u.walks[0].Follow); dir != "" {
+			return updateTarget{name: rel, path: dir, isRepo: true}, nil
+		}
+	}
 	u.load()
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
 	var matches []updateTarget
@@ -247,17 +255,22 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 }
 
 // isGroupDir checks if a name corresponds to a group directory (a container
-// for other skills). Returns false for tracked repos, skills with metadata,
-// and directories that are themselves a skill (have SKILL.md).
-func isGroupDir(name, sourceDir string, store *install.MetadataStore) bool {
+// for other skills). Returns false for tracked repos, followed linked checkouts,
+// skills with metadata, and directories that are themselves a skill (have SKILL.md).
+func isGroupDir(name, sourceDir string, store *install.MetadataStore, follow ...*sourcewalk.Follow) bool {
 	path := filepath.Join(sourceDir, name)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
 		return false
 	}
-	// Not a tracked repo
+	// Not a tracked repo or followed linked checkout
 	if install.IsTrackedCheckout(path) {
 		return false
+	}
+	if len(follow) > 0 {
+		if _, repoPath := findFollowedCheckout(sourceDir, name, follow[0]); repoPath != "" {
+			return false
+		}
 	}
 	// Not a skill with metadata
 	if entry := store.GetByPath(name); entry != nil && entry.Source != "" {
