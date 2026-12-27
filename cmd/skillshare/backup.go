@@ -33,23 +33,11 @@ func cmdBackup(args []string) error {
 
 	cwd, _ := os.Getwd()
 
-	// --delete works on either mode's snapshot folders, so it is handled
-	// before the project-mode restriction below.
-	for i := 0; i < len(args); i++ {
-		if args[i] == "--delete" {
-			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return fmt.Errorf("--delete requires a backup timestamp (see backup --list)")
-			}
-			applyModeLabel(mode)
-			return backupDelete(mode, cwd, args[i+1], hasFlag(args, "--dry-run") || hasFlag(args, "-n"))
-		}
-	}
-
 	// Extract kind filter (e.g. "skillshare backup agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
 
 	start := time.Now()
-	var targetName string
+	var targetName, deleteTimestamp string
 	doList := false
 	doCleanup := false
 	dryRun := false
@@ -66,11 +54,21 @@ func cmdBackup(args []string) error {
 		case "--dry-run", "-n":
 			dryRun = true
 		case "--target", "-t":
-			if i+1 < len(args) {
-				targetName = args[i+1]
-				i++
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", args[i])
 			}
+			i++
+			targetName = args[i]
+		case "--delete":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return fmt.Errorf("--delete requires a backup timestamp (see backup --list)")
+			}
+			i++
+			deleteTimestamp = args[i]
 		default:
+			if targetName != "" || strings.HasPrefix(args[i], "-") {
+				return unknownArg(args[i])
+			}
 			targetName = args[i]
 		}
 	}
@@ -78,6 +76,17 @@ func cmdBackup(args []string) error {
 	if mode == modeAuto && kind == kindAgents && projectConfigExists(cwd) {
 		mode = modeProject
 	}
+
+	// --delete works on either mode's snapshot folders, so it is handled
+	// before the project-mode restriction below.
+	if deleteTimestamp != "" {
+		if targetName != "" {
+			return fmt.Errorf("--delete removes the whole backup, not only %s; leave the target out", targetName)
+		}
+		applyModeLabel(mode)
+		return backupDelete(mode, cwd, deleteTimestamp, dryRun)
+	}
+
 	applyModeLabel(mode)
 
 	// Listing and cleanup work on the project's snapshots too (agents only).
@@ -124,14 +133,28 @@ func cmdBackup(args []string) error {
 		if err != nil {
 			e.Message = err.Error()
 		}
-		logConfig := config.ConfigPath()
-		if mode == modeProject {
-			logConfig = config.ProjectConfigPath(cwd)
-		}
-		oplog.WriteWithLimit(logConfig, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+		oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 	}
 
 	return err
+}
+
+func backupOplogConfigPath(mode runMode, cwd string) string {
+	if mode == modeProject {
+		return config.ProjectConfigPath(cwd)
+	}
+	return config.ConfigPath()
+}
+
+// Skills and agents share a snapshot namespace, including on case-insensitive disks.
+func checkAgentBackupName(cfg *config.Config, targetName string) error {
+	entry := targetName + "-agents"
+	for name := range cfg.Targets {
+		if strings.EqualFold(name, entry) {
+			return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target", entry, name)
+		}
+	}
+	return nil
 }
 
 func createAllBackups(targetName string, dryRun bool) error {
@@ -144,17 +167,10 @@ func createAllBackups(targetName string, dryRun bool) error {
 		return err
 	}
 
-	// Unfiltered backups share a snapshot namespace. Never let a skills
-	// entry stand in for another target's agents on a case-insensitive disk.
 	if targetName == "" {
-		skills := make(map[string]string, len(cfg.Targets))
-		for name := range cfg.Targets {
-			skills[strings.ToLower(name)] = name
-		}
 		for _, target := range agents {
-			entryName := target.name + "-agents"
-			if name, exists := skills[strings.ToLower(entryName)]; exists {
-				return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target before backing up all targets", entryName, name)
+			if err := checkAgentBackupName(cfg, target.name); err != nil {
+				return err
 			}
 		}
 	}
@@ -186,7 +202,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	if dryRun {
 		for _, name := range names {
 			target := targets[name]
-			if err := previewBackup(name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), width); err != nil {
+			if err := previewBackup(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), width); err != nil {
 				ui.Row(ui.MarkWarn, name, fmt.Sprintf("could not inspect: %v", err), width)
 			}
 		}
@@ -209,7 +225,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	for _, name := range names {
 		spinner.Update(fmt.Sprintf("Backing up %s...", name))
 		target := targets[name]
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), at)
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), at)
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
@@ -254,8 +270,7 @@ func printBackupDone(created, failed int, what string, start time.Time) {
 	}
 }
 
-func previewBackup(targetName, targetPath string, width int) error {
-	backupDir := backup.BackupDir()
+func previewBackup(backupDir, targetName, targetPath string, width int) error {
 	if backupDir == "" {
 		return fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
@@ -274,9 +289,12 @@ func previewBackup(targetName, targetPath string, width int) error {
 		return nil
 	}
 
-	entries, err := os.ReadDir(targetPath)
-	if err != nil || len(entries) == 0 {
-		ui.Row(ui.MarkNone, targetName, ui.DimText("nothing to back up (empty)"), width)
+	hasContent, err := backup.HasLocalContent(targetPath)
+	if err != nil {
+		return err
+	}
+	if !hasContent {
+		ui.Row(ui.MarkNone, targetName, ui.DimText("nothing to back up (empty or symlink)"), width)
 		return nil
 	}
 
@@ -340,7 +358,7 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	if err != nil {
 		e.Message = err.Error()
 	}
-	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+	oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 	if err != nil {
 		return err
 	}
@@ -430,9 +448,6 @@ func cmdRestore(args []string) error {
 	}
 	applyModeLabel(mode)
 
-	start := time.Now()
-	_ = start // used below
-
 	var targetName string
 	var fromTimestamp string
 	force := false
@@ -445,10 +460,11 @@ func cmdRestore(args []string) error {
 			printRestoreHelp()
 			return nil
 		case "--from", "-f":
-			if i+1 < len(args) {
-				fromTimestamp = args[i+1]
-				i++
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", args[i])
 			}
+			i++
+			fromTimestamp = args[i]
 		case "--force":
 			force = true
 		case "--dry-run", "-n":
@@ -456,15 +472,20 @@ func cmdRestore(args []string) error {
 		case "--no-tui":
 			noTUI = true
 		default:
-			if targetName == "" {
-				targetName = args[i]
+			if targetName != "" || strings.HasPrefix(args[i], "-") {
+				return unknownArg(args[i])
 			}
+			targetName = args[i]
 		}
 	}
 
-	// Agent restore uses agent-specific backup entries (name suffixed with "-agents")
-	if kind == kindAgents {
-		return restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
+	if mode == modeProject || kind == kindAgents {
+		err := restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
+		if dryRun && err == nil {
+			fmt.Println()
+			ui.DryRun()
+		}
+		return err
 	}
 
 	// No target specified → TUI dispatch (or plain text fallback)
@@ -477,6 +498,7 @@ func cmdRestore(args []string) error {
 		return fmt.Errorf("usage: skillshare restore <target> [--from <timestamp>] [--force] [--dry-run]")
 	}
 
+	start := time.Now()
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -487,22 +509,20 @@ func cmdRestore(args []string) error {
 		return fmt.Errorf("target '%s' not found in config", targetName)
 	}
 
-	opts := backup.RestoreOptions{Force: force}
-
 	// Another tool's link keeps pointing where it did; the snapshot goes into its directory.
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
-	if dryRun {
-		if fromTimestamp != "" {
-			return previewRestoreFromTimestamp(targetName, dest, fromTimestamp, opts)
-		}
-		return previewRestoreFromLatest(targetName, dest, opts)
-	}
-
 	var restoreErr error
-	if fromTimestamp != "" {
-		restoreErr = restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+	if kind == kindAll {
+		restoreErr = restoreAllBackups(cfg, targetName, dest, fromTimestamp, force, dryRun)
 	} else {
-		restoreErr = restoreFromLatest(targetName, dest, opts)
+		restoreErr = restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun)
+	}
+	if dryRun {
+		if restoreErr == nil {
+			fmt.Println()
+			ui.DryRun()
+		}
+		return restoreErr
 	}
 
 	e := oplog.NewEntry("restore", statusFromErr(restoreErr), time.Since(start))
@@ -516,6 +536,59 @@ func cmdRestore(args []string) error {
 	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return restoreErr
+}
+
+// restoreAllBackups restores a global target's skills and agents. Either may have
+// no backup, because backup leaves out a folder without local files; only a
+// target with neither is an error.
+func restoreAllBackups(cfg *config.Config, targetName, dest, fromTimestamp string, force, dryRun bool) error {
+	backupDir, targets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	if err != nil {
+		return err
+	}
+	hasSkills, err := hasBackup(backupDir, targetName, fromTimestamp)
+	if err != nil {
+		return err
+	}
+	hasAgents := false
+	if slices.ContainsFunc(targets, func(at agentTarget) bool { return at.name == targetName }) {
+		if hasAgents, err = hasBackup(backupDir, targetName+"-agents", fromTimestamp); err != nil {
+			return err
+		}
+	}
+
+	var errs []error
+	if hasSkills || !hasAgents {
+		errs = append(errs, restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun))
+	} else {
+		ui.Done(ui.MarkNone, fmt.Sprintf("Skills for %s: nothing to restore", targetName), 0)
+	}
+	if hasAgents {
+		errs = append(errs, restoreAgentBackup(modeGlobal, "", targetName, fromTimestamp, force, dryRun))
+	} else {
+		ui.Done(ui.MarkNone, fmt.Sprintf("Agents for %s: nothing to restore", targetName), 0)
+	}
+	return errors.Join(errs...)
+}
+
+// hasBackup reports whether entryName is in any snapshot, or in the one at
+// timestamp when that is set.
+func hasBackup(backupDir, entryName, timestamp string) (bool, error) {
+	backups, err := backup.FindBackupsForTargetInDir(backupDir, entryName)
+	return slices.ContainsFunc(backups, func(b backup.BackupInfo) bool {
+		return timestamp == "" || b.Timestamp == timestamp
+	}), err
+}
+
+func restoreSkillBackup(targetName, dest, fromTimestamp string, force, dryRun bool) error {
+	opts := backup.RestoreOptions{Force: force}
+	if dryRun {
+		return previewRestoreInDir(backup.BackupDir(), targetName, dest, fromTimestamp, opts)
+	}
+	if fromTimestamp != "" {
+		return restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+	}
+	return restoreFromLatest(targetName, dest, opts)
 }
 
 // restoreTUIDispatch handles the no-args TUI flow for restore.
@@ -603,8 +676,8 @@ func restoreTUIDispatch(noTUI bool) error {
 		if err != nil {
 			return err
 		}
-		return runTrashTUI(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func() error { return reconcileRestoredSkills(mode, cwd) })
+		return runTrashTUI(items, kindAll, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
 	}
 
 	return nil
@@ -654,8 +727,8 @@ func restoreFromLatestInDir(backupDir, targetName, targetPath string, opts backu
 	return nil
 }
 
-func previewRestoreFromTimestamp(targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
-	backupInfo, err := backup.GetBackupByTimestamp(timestamp)
+func previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+	backupInfo, err := backup.GetBackupByTimestampInDir(backupDir, timestamp)
 	if err != nil {
 		return err
 	}
@@ -665,13 +738,15 @@ func previewRestoreFromTimestamp(targetName, targetPath, timestamp string, opts 
 	}
 
 	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from backup %s", targetName, timestamp), 0)
-	fmt.Println()
-	ui.DryRun()
 	return nil
 }
 
-func previewRestoreFromLatest(targetName, targetPath string, opts backup.RestoreOptions) error {
-	backups, err := backup.FindBackupsForTarget(targetName)
+func previewRestoreInDir(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+	if timestamp != "" {
+		return previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp, opts)
+	}
+
+	backups, err := backup.FindBackupsForTargetInDir(backupDir, targetName)
 	if err != nil {
 		return err
 	}
@@ -686,8 +761,6 @@ func previewRestoreFromLatest(targetName, targetPath string, opts backup.Restore
 	}
 
 	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from the latest backup, %s", targetName, latest.Timestamp), 0)
-	fmt.Println()
-	ui.DryRun()
 	return nil
 }
 
@@ -702,7 +775,7 @@ func printBackupHelp() {
 			{"-g, --global", "Use global mode (default for skills)"},
 			{"-l, --list", "List all existing backups"},
 			{"-c, --cleanup", "Remove backups beyond retention limits and abandoned incomplete directories"},
-			{"--delete <ts>", "Delete one backup (timestamp from --list); with -p,\nfrom the project's .skillshare/backups/"},
+			{"--delete <ts>", "Delete one backup (timestamp from --list); with -p, or\n'backup agents' in a project, from .skillshare/backups/"},
 			{"-n, --dry-run", "Preview what would be backed up, cleaned up, or deleted"},
 			{"-t, --target <name>", "Specify target name (alternative to positional arg)"},
 		}},

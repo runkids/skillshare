@@ -108,7 +108,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**注意：** Restore 之后，Target 中包含的是真实文件（而非符号链接）。运行 `skillshare sync` 以重新建立符号链接。
+**注意：** Restore 会恢复你的本地文件和你自己创建的链接。指向已同步 skills 的链接不在备份中，请运行 `skillshare sync` 重新创建。
 
 ---
 
@@ -179,7 +179,7 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 
 ### 找回文件的早期版本
 
-skillshare 也会保留它改写过的单个文件的早期版本，例如 `AGENTS.md`、`CLAUDE.md`、共享文件的各个位置，以及你在 dashboard 中或通过 MCP `apply_skill_edit` 修改的 skill 或 agent 文件：
+skillshare 也会保留它改写过的单个文件的早期版本，例如 `AGENTS.md`、`CLAUDE.md`、共享文件的各个位置、在 dashboard 编辑器中保存的 `config.yaml`，以及你在 dashboard 中或通过 MCP `apply_skill_edit` 修改的 skill 或 agent 文件：
 
 ```bash
 skillshare backup files                               # 有已保存版本的文件

@@ -68,9 +68,9 @@ targets: [claude, cursor]
 
 **Behavior:** Whitelist — the skill only syncs to the listed targets. Omitting the field means sync to all targets. If both `metadata.targets` and top-level `targets` are present, `metadata.targets` wins.
 
-**Tracked repos:** a skill inside a tracked repo can also have its targets in the source's `.metadata.json` (`target_overrides`, which earlier dashboards wrote) instead of its SKILL.md, so the clone stays clean and `update` keeps working. That setting takes precedence over the skill's `metadata.targets`; an empty list there means every target.
+**Installed skills and tracked repos**  Dashboard choices take precedence over `metadata.targets` and survive updates without changing `SKILL.md`. The source’s `.metadata.json` stores installed skills under `installed_targets` and tracked repository members under `target_overrides`. An empty list allows every target.
 
-**Dashboard edits:** **Remove the targets limit**, in the Skills page's [target switches](/docs/reference/commands/ui), removes only the `targets` lines of the file's frontmatter (for a skill inside a tracked repo, it sets the override to an empty list instead); the other fields, the line endings, and the body stay as written. A file whose frontmatter cannot be edited that way is refused and left unchanged, for example when other text comes before the frontmatter, when one of its `---` lines is indented or the closing one is missing, when `metadata` is a YAML alias or has non-string keys, when the whole top-level mapping is indented, or when a flow-style `metadata: {...}` writes its target list in a form other than `[a, b]`. Edit `targets` in the file directly in that case.
+**Dashboard edits:** **Remove the targets limit**, in the Skills page's [target switches](/docs/reference/commands/ui), removes only the `targets` lines of the file's frontmatter (for an installed skill or a tracked repo member, it sets the override to an empty list instead); the other fields, the line endings, and the body stay as written. A file whose frontmatter cannot be edited that way is refused and left unchanged, for example when other text comes before the frontmatter, when one of its `---` lines is indented or the closing one is missing, when `metadata` is a YAML alias or has non-string keys, when the whole top-level mapping is indented, or when a flow-style `metadata: {...}` writes its target list in a form other than `[a, b]`. Edit `targets` in the file directly in that case.
 
 ### Agent-specific variants in tracked repositories
 
@@ -146,7 +146,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **Stored in:** `config.yaml` under `targets.<name>.include` / `targets.<name>.exclude` for skills, and `targets.<name>.agents.include` / `targets.<name>.agents.exclude` for agents.
 
-**Syntax:** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob patterns matched against the flat resource name. Skills use flat skill names (e.g., `_team__frontend__ui`); agents use flat `.md` filenames.
+**Syntax:** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob patterns matched against the flat resource name. Skills use flat skill names (e.g., `_team__frontend__ui`); agents use flat filenames without `.md` (e.g., `team__beta` for `team/beta.md`).
 
 | Supported | Not supported |
 |-----------|--------------|

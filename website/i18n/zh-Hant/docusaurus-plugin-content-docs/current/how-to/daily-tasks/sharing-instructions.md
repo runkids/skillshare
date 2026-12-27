@@ -54,7 +54,7 @@ skillshare 知道這些指示檔案：
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | 否 |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | 否 |
+| forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，則為 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
@@ -131,9 +131,8 @@ skills 資料夾，Gemini CLI、Pi、OpenCode 等工具則是除了自己的資�
 前往 **Extras**，開啟 **AGENTS.md** 分頁。**新增共用 AGENTS.md** 會詢問名稱（英文字母、數字、
 `-` 和 `_`）以及要從哪裡開始：
 
-- **空白檔案**：在對話框中寫第一版內容。
-- **把 claude 的檔案移進來**（或任何其他有檔案、且尚未使用共用檔案的 target）：該 target 目前的
-  檔案會移進共用檔案，之後這個 target 就改用共用檔案。原檔會先備份。
+- **空白** 可從頭撰寫。
+- **用 claude 現在的檔案** 可從尚未接上共用檔案的目標開始。系統先備份原檔，再讓該目標讀取共用檔案。
 
 每份共用檔案都儲存在 `<extras source>/<name>/AGENTS.md`，預設為
 `~/.config/skillshare/extras/<name>/AGENTS.md`。
@@ -152,9 +151,7 @@ Target 使用共用檔案的方式，取決於它是否會展開 `@` import：
   你自己只給 Claude 的指示留在這裡。
   ```
 
-- **其他 target**（codex、gemini 及其餘工具）只使用一份共用檔案。它們的檔案會先備份，再換成
-  指向共用檔案的連結（symlink）。在沒有開啟開發人員模式的 Windows 上無法建立檔案連結，
-  所以會改換成一份複本。
+- 不支援 `@import` 的目標使用 **全部接上** 或勾選多列接上時，已有自有檔案就用 `prepend` 把共用內容加在開頭，保留原文。沒有檔案才建立連結，Windows 未開開發人員模式時改用複本。單獨接上時，可選擇保留原文或備份後取代。 若某個目標的檔案不是 UTF-8 等原因導致檢查失敗，畫面會列出原因並繼續處理其他目標。
 
 在全域模式下，一份共用檔案會這樣送到各個 target：
 
@@ -177,8 +174,7 @@ flowchart LR
 以及每個 target 和它的開關。選取的檔案會寫進 URL（`/extras?tab=instructions&file=<name>`），
 所以用連結就能直接開啟那份檔案。
 
-- 打開 target 的開關就會接上。Import target 會多一行 import，其他共用檔案維持不變。已經在使用
-  另一份共用檔案的 target 會先詢問，因為它只能用一份。
+- 開啟目標的開關即可接上。匯入和受管理區塊可並存，連結和複本則獨占檔案。
 - 關掉開關會[還原](#restore-and-delete)該 target，並會先預覽還原後的結果。對 import target 來說，
   只會拿掉這份檔案的 import 行，其他共用檔案保留。
 - **全部接上** 與 **全部還原** 在動手之前，會先列出每個會變動的 target，並註明各自會發生什麼事。
@@ -201,6 +197,8 @@ flowchart LR
 | 模式 | Target 檔案 | 可用時機 |
 |------|-------------|-----------|
 | `import` | 你自己的檔案，受管理區塊中有一行 `@import`。共用檔案的改動會立即生效 | 會展開 `@` import 的 target |
+| `prepend` | 把受管理區塊加在檔案開頭，同步時更新 | 一律可用 |
+| `append` | 將相同區塊加在檔案末尾 | 一律可用 |
 | `symlink` | 指向共用檔案的連結。改動會立即生效 | 沒有開啟開發人員模式的 Windows 上不可用 |
 | `copy` | 共用檔案的複本。在儀表板儲存共用檔案時會一併更新複本；在其他地方編輯共用檔案後，請在這一頁按 **Sync** 再同步一次 | 一律可用 |
 
@@ -208,9 +206,9 @@ flowchart LR
 
 無法使用檔案連結時，**Targets** 旁的資訊提示會說明 Windows Developer Mode。指令檔的警告與錯誤會使用儀表板語言；未知代碼則顯示原始英文訊息。
 
-選單會標出預設值：會展開 `@` import 的 target 是 `import`，其他是 `symlink`，在沒有開啟
-開發人員模式的 Windows 上則是 `copy`。使用多份共用檔案的 target 只能用 `import`。變更模式會
-立即同步該 target。切回 `import` 時，會放回上次在 `import` mode 的自有內容（若未用過則使用連接前的內容），再加上 import 區塊。
+多份共用檔案可用 `prepend`、`append`，支援匯入時也可用 `import`。
+
+在目標或其他位置切換接法時，先在對話框比對修改前後的內容，確認後才寫入。在目標頁按 **更換** 改接其他共用檔案時，原本的 `prepend` 或 `append` 會沿用。 切回 `import` 時，會放回上次在 `import` mode 的自有內容（若未用過則使用連接前的內容），再加上 import 區塊。
 
 在 Windows 上，如果 target 的檔案是一個被建成資料夾的連結，會顯示警告：工具讀不到它。把它切換成
 `copy`（或執行 `skillshare sync extras`）就能修正；請參閱
@@ -220,16 +218,16 @@ flowchart LR
 
 | 狀態 | 意義 |
 |--------|---------|
-| `synced`（已同步） | 連結、複本或 import 那一行都在正確位置 |
-| `modified` | 連結被換成內容不同的一般檔案，或受管理的複本被修改 ([見下方](#when-a-linked-file-is-edited)) |
-| `drift`（有差異） | Target 檔案存在，但沒有連結到共用檔案，或已經沒有 import 那一行 |
+| `synced`（已同步） | 連結、複本或 import 那一行都在正確位置，受管理區塊也在正確位置 |
+| `modified` | 連結被換成內容不同的一般檔案，或受管理的複本被修改 ([見下方](#when-a-linked-file-is-edited))，或手動編輯了區塊 |
+| `drift`（有差異） | Target 檔案存在，但沒有連結到共用檔案，或已經沒有 import 那一行，或區塊缺少或過期 |
 | `not synced`（尚未同步） | Target 檔案還不存在 |
 | `no source`（來源不存在） | 共用檔案本身不見了 |
 
 若 target 檔案路徑被資料夾占用，請先移除或重新命名該資料夾，再同步；同步不會取代它。
 
 當已接上的 target 是 `drift` 或 `not synced` 時，標題會顯示有幾個需要同步，並出現 **同步** 按鈕，
-把這份檔案的連結、複本與 import 行放回正確位置。
+把這份檔案的連結、複本與 import 行放回正確位置。 同步也會更新受管理區塊。
 
 **編輯** 會在大型編輯器中開啟檔案，編輯器有 **編輯** 與 **預覽** 兩個分頁。側邊面板會列出存檔後立即讀到新內容的
 target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（Ctrl+S）儲存。前一個版本會先備份，
@@ -279,7 +277,7 @@ target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（C
 - 該檔案已經連結或複製另一份共用檔案。請先從那份共用檔案移除它，或兩邊都用 `import`。
 - 這個資料夾已經是這份共用檔案的位置。請在那一列變更模式。
 
-每一列會顯示檔案、模式選單與[狀態](#manage-one-shared-file)。變更模式會立即同步該位置。
+每一列會顯示檔案、模式選單與[狀態](#manage-one-shared-file)。確認後才同步該位置。
 `drift` 或 `not synced` 的位置會計入標題的 **同步** 按鈕。**移除** 會先顯示
 [還原預覽](#restore-and-delete)；**移除並還原** 會放回檔案原本的內容，並把該位置從清單移除。
 `modified` 的位置和 target 列一樣有兩個按鈕，可以收回修改或覆蓋它（[見下方](#when-a-linked-file-is-edited)）。

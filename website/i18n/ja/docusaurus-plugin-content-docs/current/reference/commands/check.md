@@ -39,7 +39,7 @@ result=$(skillshare check --json)
 
 ## 終了ステータス
 
-確認した項目のいずれかが `error` の場合（リモートに接続できない、ローカルのソースが存在しないなど）、`check` はコード `1` で終了します。更新あり、Stale、ローカルの変更だけでは失敗になりません。`--json` 使用時も stdout にすべての結果を出力します。各項目の `status` と `message` を確認してください。指定した名前やグループに確認対象がひとつもない場合、`check` はコード `1` で終了し、`--json` では結果の代わりに `{"error": "..."}` を出力します。`--json` 使用時、一部の名前だけがスキップされた場合、その名前は結果の `warnings` 配列に含まれます。`--json` 使用時のその他の失敗（無効なフラグの組み合わせや設定ファイルがない場合など）も、同じ `error` オブジェクトで報告されます。
+確認した項目のいずれかが `error` の場合（リモートに接続できない、ローカルのソースが存在しないなど）、`check` はコード `1` で終了します。更新あり、Stale、ローカルの変更だけでは失敗になりません。`--json` 使用時も stdout にすべての結果を出力します。各項目の `status` と `message` を確認してください。指定した名前やグループに確認対象がひとつもない場合、`check` はコード `1` で終了し、`--json` では結果の代わりに `{"error": "..."}` を出力します。`--json` 使用時、一部の名前だけがスキップされた場合、その名前は結果の `warnings` 配列に含まれます。`--json` 使用時のその他の失敗（無効なフラグの組み合わせや設定ファイルがない場合など）も、同じ `error` オブジェクトで報告されます。プロジェクトモードで skill を確認する場合は、`.skillshare/skills.lock.json` を読み取れない場合も、何も確認せずにコード `1` で終了します。
 
 `--exit-code` を指定すると、すべての項目を確認できた場合でも、最新でないものがあれば終了コード `1` で終了します。対象は、利用可能な更新、stale またはローカルで変更された Skill、遅れている・未コミットの変更がある・存在しない追跡リポジトリです。除外されるのは状態が `local`（比較対象なし）の項目だけです。ローカルパスからインストールした Skill のソースが変更された場合は利用可能な更新として数えます。`check agents` と `check --all` でも同様で、インストール後にファイルが変更された agent も対象です。`--json` と併用でき、`--diff` とは併用できません。
 
@@ -80,7 +80,9 @@ skillshare sync
 
 ファイルハッシュが記録される前にインストールされた Skill は、update または再インストールするまで「local source」のままです。 Project mode では、相対パス（`./vendor/my-skill` など）は project root を基準に解決されます。
 
-ダッシュボードで、子 Skill を含むディレクトリのルートをインストールすると、そのルートの `SKILL.md` だけがコピーされます。その場合 `check` は `SKILL.md` だけを比較し、`update` も `SKILL.md` だけを再コピーします。
+ダッシュボードまたは `install -s` で、子 Skill を含むディレクトリのルートを選ぶと、そのルートの `SKILL.md` だけがコピーされます。その場合 `check` は `SKILL.md` だけを比較し、`update` も `SKILL.md` だけを再コピーします。
+
+ローカルフォルダから選んだ Skill と agent（`skillshare install ./pack -s pdf -a tutor`、またはダッシュボードでの選択）は、そのフォルダ内の元のファイルと比較されます。選んだ Skill の内側にある別の Skill は対象外です。`check` は無視し、`update` もコピーしません。
 
 ## upstream で追加された Skill {#new-skills-upstream}
 
@@ -245,12 +247,15 @@ skillshare check -p --json             # Project 向けの JSON 出力
 
 ```bash
 skillshare check agents              # すべての Agent を確認
+skillshare check agents reviewer -G team  # 1 つの Agent と team/ 内のすべての Agent を確認
 skillshare check agents --json       # Agent 向けの JSON 出力
 skillshare check agents -p           # Project の Agent を確認
 skillshare check --all               # Skill と Agent をまとめて確認
 ```
 
-各 Agent はインストール元のブランチと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
+名前と `--group` による Agent の選択は [`update agents`](/docs/reference/commands/update) と同じです。いずれかに一致する Agent はそれぞれ 1 回だけ確認され、どの Agent にも一致しない名前またはグループが 1 つでもあると、確認を始める前に終了コード `1` で終了します。
+
+各 Agent はインストール元のブランチまたはローカルフォルダと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
 
 `agents` 引数も `--all` も指定しない場合、`check` は Skill のみを対象にします（デフォルトの挙動）。背景については [Agents](/docs/understand/agents) を参照してください。
 

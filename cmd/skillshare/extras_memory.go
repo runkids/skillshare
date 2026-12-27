@@ -2,30 +2,83 @@ package main
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 
 	"skillshare/internal/memory"
 )
 
 type memoryOptions struct {
-	command, path, from, version, search, mode string
-	json                                       bool
+	command, path, from, version, search, mode   string
+	json                                         bool
+	query, claim                                 string
+	limit, budget                                int
+	includeSuperseded, handoffs, apply, complete bool
+	completed, deleteHandoff                     bool
+}
+
+func memoryTextOutput(args []string) bool {
+	if len(args) < 3 || args[0] != "extras" || args[1] != "memory" {
+		return false
+	}
+	for _, arg := range args[2:] {
+		switch arg {
+		case "-p", "--project", "-g", "--global":
+			continue
+		default:
+			return arg == "brief" || arg == "resume"
+		}
+	}
+	return false
 }
 
 func cmdExtrasMemory(args []string) error {
-	mode, rest, err := parseModeArgs(args, "--from", "--version", "--search", "--update-mode")
+	mode, rest, err := parseModeArgs(args, "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim")
 	if err != nil {
 		return err
 	}
-	if len(rest) == 0 || hasFlag(rest, "--help") || hasFlag(rest, "-h") {
+	flags := rest
+	if i := slices.Index(rest, "--"); i >= 0 {
+		flags = rest[:i]
+	}
+	if len(rest) == 0 || hasFlag(flags, "--help") || hasFlag(flags, "-h") {
 		printMemoryHelp()
 		return nil
 	}
-	opts := memoryOptions{command: rest[0]}
+	opts := memoryOptions{command: rest[0], limit: memory.DefaultRecallLimit, budget: memory.DefaultBriefBudget}
+	allowed := map[string]string{
+		"--search": "list", "--update-mode": "instructions",
+		"--limit": "recall", "--include-superseded": "recall",
+		"--query": "brief", "--budget": "brief", "--handoffs": "brief",
+		"--apply": "handoff", "--completed": "handoff", "--delete": "handoff", "--claim": "resume", "--complete": "resume",
+	}
 	for i := 1; i < len(rest); i++ {
+		if command := allowed[rest[i]]; command != "" && command != opts.command {
+			return fmt.Errorf("%s is only supported by %s", rest[i], command)
+		}
 		switch rest[i] {
+		case "--":
+			if opts.command != "recall" || opts.path != "" || i+2 != len(rest) {
+				return fmt.Errorf("expected one recall query after --")
+			}
+			i++
+			opts.path = rest[i]
 		case "--json":
 			opts.json = true
-		case "--from", "--version", "--search", "--update-mode":
+		case "--include-superseded":
+			opts.includeSuperseded = true
+		case "--handoffs":
+			opts.handoffs = true
+		case "--delete":
+			opts.deleteHandoff = true
+		case "--completed":
+			opts.completed = true
+		case "--apply":
+			opts.apply = true
+		case "--complete":
+			opts.complete = true
+		case "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim":
 			flag := rest[i]
 			if i+1 == len(rest) {
 				return fmt.Errorf("%s requires a value", flag)
@@ -40,6 +93,23 @@ func cmdExtrasMemory(args []string) error {
 				opts.search = rest[i]
 			case "--update-mode":
 				opts.mode = rest[i]
+			case "--query":
+				opts.query = rest[i]
+			case "--limit":
+				opts.limit, err = strconv.Atoi(rest[i])
+				if err != nil {
+					return fmt.Errorf("--limit must be between 1 and 50")
+				}
+			case "--budget":
+				opts.budget, err = strconv.Atoi(rest[i])
+				if err != nil {
+					return fmt.Errorf("--budget must be between 1 and 20000")
+				}
+			case "--claim":
+				opts.claim = strings.TrimSpace(rest[i])
+				if opts.claim == "" {
+					return fmt.Errorf("--claim requires an owner")
+				}
 			}
 		default:
 			if opts.path != "" || len(rest[i]) > 0 && rest[i][0] == '-' {
@@ -49,9 +119,33 @@ func cmdExtrasMemory(args []string) error {
 		}
 	}
 	switch opts.command {
-	case "init", "list", "instructions":
+	case "init", "list", "instructions", "doctor", "brief":
 		if opts.path != "" || opts.from != "" || opts.version != "" {
 			return fmt.Errorf("%s does not accept a note or write options", opts.command)
+		}
+	case "recall":
+		if strings.TrimSpace(opts.path) == "" || opts.from != "" || opts.version != "" {
+			return fmt.Errorf("recall requires a search query and no write options")
+		}
+	case "handoff":
+		if opts.deleteHandoff {
+			if opts.completed || opts.from != "" || opts.path == "" || opts.version == "" {
+				return fmt.Errorf("use handoff <id> --delete --version <hash> [--apply]")
+			}
+			break
+		}
+		if opts.completed && opts.path != "" {
+			return fmt.Errorf("--completed only lists handoffs")
+		}
+		if opts.version != "" || (opts.path == "") != (opts.from == "") || opts.apply && opts.path == "" {
+			return fmt.Errorf("use handoff to list tasks or handoff <id> --from <file|-> [--apply]")
+		}
+	case "resume":
+		if opts.path == "" || opts.from != "" || opts.complete && opts.claim != "" {
+			return fmt.Errorf("use resume <id> [--claim <owner> | --complete]")
+		}
+		if (opts.complete || opts.claim != "") != (opts.version != "") {
+			return fmt.Errorf("--version is required only with --claim or --complete")
 		}
 	case "show":
 		if opts.path == "" || opts.from != "" || opts.version != "" {
@@ -68,12 +162,6 @@ func cmdExtrasMemory(args []string) error {
 	default:
 		return fmt.Errorf("unknown memory command: %s", opts.command)
 	}
-	if opts.search != "" && opts.command != "list" {
-		return fmt.Errorf("--search is only supported by list")
-	}
-	if opts.mode != "" && opts.command != "instructions" {
-		return fmt.Errorf("--update-mode is only supported by instructions")
-	}
 	if opts.mode, err = memory.ParseMode(opts.mode); err != nil {
 		return err
 	}
@@ -85,6 +173,18 @@ func printMemoryHelp() {
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"init", "Create the memory extra with INDEX.md and LEARNED.md"},
 			{"list [--search <text>]", "List notes, searching names and content"},
+			{"recall <query> [--limit <n>] [--include-superseded]", ""},
+			{"", "Rank passages (1–50, default 5). Use -- before a query starting with a dash."},
+			{"doctor", "Check the index and notes without changing them"},
+			{"brief [--query <text>] [--budget <n>] [--handoffs]", ""},
+			{"", "Prepare context (1–20000 characters, default 2000). Include active handoffs from this scope."},
+			{"handoff [--completed]", "List active or completed tasks (-g includes projects)."},
+			{"handoff <id> --delete --version <hash> [--apply]", ""},
+			{"", "Preview deleting a completed task. --apply backs it up and frees its ID."},
+			{"handoff <id> --from <file|-> [--apply]", ""},
+			{"", "Preview a local handoff. Use --apply to save."},
+			{"resume <id> [--claim <owner> | --complete] [--version <hash>]", ""},
+			{"", "Read a snapshot in the selected scope. Claiming or completing requires its version."},
 			{"show <note.md>", "Read a note; --json includes its version"},
 			{"write <note.md> --from <file|-> [--version <hash>]", ""},
 			{"", "Create a note or update the last read version"},

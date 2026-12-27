@@ -128,7 +128,7 @@ targets: [claude, cursor]
 | `[claude]` | "claude"와 일치하는 target에만 sync됨 |
 | `[claude, cursor]` | 둘 중 하나의 이름과 일치하는 target에 sync됨 |
 
-**모드 간 매칭:** `targets: [claude]`를 선언한 skill은 project target `claude`와도 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. 매칭은 [target registry](/docs/reference/targets/supported-targets)를 사용합니다.
+**모드 간 매칭:** `targets: [claude]`를 선언한 skill은 project target `claude`와도 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. 다른 도구는 sync하는 모드에서 기본 skills 폴더가 같을 때만 일치합니다. 예를 들어 `targets: [cursor]`는 둘 다 `.agents/skills`를 사용하는 project에서는 `codex`와도 일치하지만, global에서는 일치하지 않습니다. 매칭은 [target registry](/docs/reference/targets/supported-targets)를 사용합니다.
 
 **Config 필터와의 상호작용:** skill 레벨의 `targets`는 config 레벨의 `include`/`exclude` **이후에** 적용됩니다. skill이 sync되려면 둘 다 통과해야 합니다. 자세한 내용은 [Configuration](/docs/reference/targets/configuration#skill-level-targets)을 참고하세요.
 

@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -719,6 +720,37 @@ func TestHandleAvailableTargets_AccountShellKeepsOpenCodeFolders(t *testing.T) {
 	t.Fatal("opencode not offered")
 }
 
+// Regression for #1981: a project's config kept only the name of an added target.
+func TestHandleAddTarget_ProjectKeepsTheFolder(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	for _, body := range []string{
+		`{"name":"mine","path":"extra/skills","agentPath":"extra/agents"}`,
+		`{"name":"cursor","path":"team/cursor-skills"}`,
+		`{"name":"codex","path":".agents/skills"}`,
+	} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/targets", strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("add %s: got %d %s", body, rr.Code, rr.Body.String())
+		}
+	}
+	cfg, err := config.LoadProject(s.projectRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][2]string{}
+	for _, entry := range cfg.Targets {
+		got[entry.Name] = [2]string{entry.SkillsConfig().Path, entry.AgentsConfig().Path}
+	}
+	for name, want := range map[string][2]string{
+		"mine": {"extra/skills", "extra/agents"}, "cursor": {"team/cursor-skills", ""}, "codex": {"", ""},
+	} {
+		if got[name] != want {
+			t.Errorf("%s saved with folders %q, want %q", name, got[name], want)
+		}
+	}
+}
+
 func TestHandleAddTarget_ProjectPrefixedNamingUsesCopyMode(t *testing.T) {
 	s, _ := newTestProjectServerWithExtras(t, nil)
 	s.projectCfg.TargetNaming = "prefixed"
@@ -877,5 +909,123 @@ func TestHandleUpdateTarget_ResumingSkillsChecksKeptFilters(t *testing.T) {
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/claude", strings.NewReader(`{"skills_enabled":true}`)))
 	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "removes everything include selects") {
 		t.Fatalf("PATCH skills_enabled = %d %s, want 400: skills on would sync nothing", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleRemoveTarget_FolderLink(t *testing.T) {
+	for _, name := range []string{"success", "copy failure"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "skills")
+			s, source := newTestServerWithTargets(t, map[string]string{"claude": path})
+			addSkill(t, source, "alpha")
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(source, path); err != nil {
+				t.Fatal(err)
+			}
+			want := http.StatusOK
+			if name == "copy failure" {
+				want = http.StatusInternalServerError
+				if err := os.Symlink(filepath.Join(source, "missing"), filepath.Join(source, "alpha", "broken")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+			if rr.Code != want {
+				t.Fatalf("expected %d, got %d: %s", want, rr.Code, rr.Body.String())
+			}
+			if want == http.StatusOK {
+				if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+					t.Fatalf("expected restored directory, got %v, %v", info, err)
+				}
+				if _, err := os.Stat(filepath.Join(path, "alpha", "SKILL.md")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if _, err := os.Readlink(path); err != nil {
+					t.Fatal(err)
+				}
+				if _, ok := s.cfg.Targets["claude"]; !ok {
+					t.Fatal("lost target after copy failure")
+				}
+			}
+		})
+	}
+}
+
+func TestHandleRemoveTarget_FolderLinkWarning(t *testing.T) {
+	for _, skills := range []int{0, 1} {
+		t.Run(fmt.Sprintf("%d skills", skills), func(t *testing.T) {
+			s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "goose"}})
+			source := filepath.Join(root, ".skillshare", "skills")
+			if err := os.MkdirAll(source, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if skills > 0 {
+				addSkill(t, source, "alpha")
+			}
+			path := filepath.Join(root, ".claude", "skills")
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(source, path); err != nil {
+				t.Fatal(err)
+			}
+
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+			}
+			var resp struct {
+				Warnings []string `json:"warnings"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			// Only copied skills are worth a warning that goose still reads them.
+			if len(resp.Warnings) != skills {
+				t.Errorf("warnings = %v, want %d", resp.Warnings, skills)
+			}
+		})
+	}
+}
+
+func TestHandleRemoveTarget_SourceNotAvailable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skills")
+	s, source := newTestServerWithTargets(t, map[string]string{"claude": path})
+	addSkill(t, source, "alpha")
+	link := filepath.Join(path, "alpha")
+	if err := os.MkdirAll(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "alpha"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(source, source+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), `"source_unavailable"`) {
+		t.Fatalf("expected 409 source_unavailable, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Readlink(link); err != nil {
+		t.Fatalf("a refused removal changed the folder: %v", err)
+	}
+	if _, ok := s.cfg.Targets["claude"]; !ok {
+		t.Fatal("a refused removal dropped the target")
+	}
+
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude?force=true", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 with force, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("force left the link: %v", err)
 	}
 }

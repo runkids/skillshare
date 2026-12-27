@@ -63,7 +63,7 @@ skillshare 명령 치트시트입니다.
 | `list agents` | 설치된 Agent 목록 표시 |
 | `install <source> --kind agent` | 리포지터리에서 Agent만 설치 |
 | `install <source> -a <name>` | 이름으로 특정 Agent 설치 |
-| `uninstall --kind agent <name>` | Agent 제거 |
+| `uninstall agents <name>` | Agent 제거 |
 | `sync agents` | Agent만 Target에 Sync |
 | `check agents` | Agent 업데이트 확인 |
 | `audit agents` | Agent 보안 스캔 |
@@ -85,6 +85,7 @@ skillshare 명령 치트시트입니다.
 | `plugin enable [name] --target codex` | 다음 Sync에 포함할 Target 선택 |
 | `plugin disable [name] --target codex` | 다음 Sync에서 Target 선택 해제 |
 | `plugin remove [name]` | 관리 중인 바인딩을 제거하고 정의 삭제 |
+| `plugin prune` | 업데이트와 제거 후 남은 plugin 이전 사본을 휴지통으로 이동 |
 | `plugin prune --target omp` | 이전 업데이트가 남기고 아무도 사용하지 않는 OMP marketplace와 cache 삭제 |
 | `sync plugins [name]` | 플러그인 Sync 선택 적용. `plugin sync`의 별칭 |
 

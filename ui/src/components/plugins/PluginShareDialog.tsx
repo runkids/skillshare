@@ -6,6 +6,7 @@ import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import PiPackageIcon from '../PiPackageIcon';
 import { useToast } from '../Toast';
+import { copyText } from '../../lib/copyText';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -35,7 +36,7 @@ export default function PluginShareDialog({ plugins, initial, onClose }: Props) 
       return next;
     });
   const copy = () =>
-    void navigator.clipboard.writeText(command).then(
+    void copyText(command).then(
       () => toast(t('plugins.shareCopied'), 'success'),
       () => toast(t('plugins.shareCopyFailed', { command }), 'error'),
     );

@@ -5,14 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 // WriteScopeGitignore ensures a .gitignore at dir. If none exists it writes a
@@ -588,13 +592,30 @@ func snapshotConfig(path string) (put func() (replaced bool, err error), err err
 // NestedRepos returns subdirectories of dir (relative paths, excluding dir
 // itself) that contain their own .git. Git records such directories as gitlinks
 // (submodules) on commit, silently dropping all of their files — so callers warn
-// about them before staging a root-scope repo. The walk prunes at each match and
-// skips .git / .git.disabled internals; results are sorted. Repos that git
-// ignores and does not track (such as tracked skill repos in the managed
-// .gitignore block) are left out, because staging never adds them.
-func NestedRepos(dir string) ([]string, error) {
-	root := filepath.Clean(dir)
-	found := make([]string, 0)
+// about them before staging. The walk prunes at each match and skips .git /
+// .git.disabled internals; results are sorted. Repos that git ignores and does
+// not track (such as tracked skill repos in the managed .gitignore block) are
+// left out, because staging never adds them. So are submodules .gitmodules
+// declares, whose files another machine can fetch, and the leftover staging
+// folders in skills that SourcePathspec excludes.
+func NestedRepos(dir, skills string) ([]string, error) {
+	root := utils.ResolveSymlink(filepath.Clean(dir)) // WalkDir does not enter a linked root
+	leftovers := untrackedLeftovers(root, skills)
+	repos, err := subdirsHolding(root, ".git")
+	found := make([]string, 0, len(repos))
+	for _, rel := range repos {
+		if !slices.Contains(leftovers, rel) && !IsIgnoredUntracked(root, rel) && !isSubmodule(root, rel) {
+			found = append(found, rel)
+		}
+	}
+	return found, err
+}
+
+// subdirsHolding returns the subdirectories of root, sorted and relative to it,
+// that hold an entry called name. It does not look inside a folder with its own
+// .git: whatever is there belongs to that repo.
+func subdirsHolding(root, name string) ([]string, error) {
+	var found []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || !d.IsDir() {
 			return nil //nolint:nilerr // skip unreadable entries, keep walking
@@ -602,15 +623,21 @@ func NestedRepos(dir string) ([]string, error) {
 		if path == root {
 			return nil // the scope repo's own .git is not "nested"
 		}
-		if name := d.Name(); name == ".git" || name == ".git.disabled" {
+		if base := d.Name(); base == ".git" || base == ".git.disabled" {
 			return filepath.SkipDir
 		}
-		if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
+		_, gitErr := os.Stat(filepath.Join(path, ".git"))
+		holds := gitErr == nil
+		if name != ".git" {
+			_, statErr := os.Stat(filepath.Join(path, name))
+			holds = !holds && statErr == nil
+		}
+		if holds {
 			rel, _ := filepath.Rel(root, path)
-			if !IsIgnoredUntracked(root, rel) {
-				found = append(found, rel)
-			}
-			return filepath.SkipDir // don't descend into a nested repo
+			found = append(found, rel)
+		}
+		if gitErr == nil {
+			return filepath.SkipDir
 		}
 		return nil
 	})
@@ -626,6 +653,14 @@ func NestedRepos(dir string) ([]string, error) {
 // not ignored.
 func IsIgnoredUntracked(dir, path string) bool {
 	cmd := gitenv.Command("check-ignore", "-q", "--", filepath.ToSlash(path))
+	cmd.Dir = dir
+	return cmd.Run() == nil
+}
+
+// isSubmodule reports whether path is a submodule that the repo at dir declares
+// in .gitmodules. Git fails for any other path, a bare gitlink included.
+func isSubmodule(dir, path string) bool {
+	cmd := gitenv.Command("submodule", "--quiet", "status", "--", filepath.ToSlash(path))
 	cmd.Dir = dir
 	return cmd.Run() == nil
 }
@@ -646,18 +681,120 @@ func DisableNestedRepo(dir, sub string) error {
 	if err := os.Rename(gitDir, disabled); err != nil {
 		return err
 	}
+	return settleDisabledRepo(dir, sub)
+}
+
+// SettleDisabledRepos finishes what DisableNestedRepo does for repos the user
+// disabled by renaming .git, as the CLI tells them to. Run it before staging:
+// otherwise the files stay missing and .git.disabled is committed.
+func SettleDisabledRepos(dir string) error {
+	root, subs, err := disabledRepos(dir)
+	if err != nil {
+		return err
+	}
+	for _, sub := range subs {
+		if err := settleDisabledRepo(root, sub); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// disabledRepos returns the resolved dir and the subdirectories whose .git was
+// renamed to .git.disabled, leaving out those enabled again.
+func disabledRepos(dir string) (root string, subs []string, err error) {
+	root = utils.ResolveSymlink(filepath.Clean(dir))
+	subs, err = subdirsHolding(root, ".git.disabled")
+	return root, subs, err
+}
+
+// PreviewStatus returns what GetStatus of the source repo would after
+// SettleDisabledRepos, without changing the repo: the gitlinks are dropped from a
+// copy of the index. Pass SourcePathspec.
+func PreviewStatus(dir string, pathspec ...string) (string, error) {
+	root, subs, err := disabledRepos(dir)
+	if err != nil || len(subs) == 0 {
+		return GetStatus(dir, pathspec...)
+	}
+	env := []string{}
+	run := func(args ...string) (string, error) {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = root
+		cmd.Env = append(cmd.Env, env...)
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 {
+		index, err := run("rev-parse", "--git-path", "index")
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(index) {
+			index = filepath.Join(root, index)
+		}
+		data, err := os.ReadFile(index)
+		if err != nil {
+			return "", err
+		}
+		tmp, err := os.MkdirTemp("", "skillshare-index-*")
+		if err != nil {
+			return "", err
+		}
+		defer os.RemoveAll(tmp)
+		copied := filepath.Join(tmp, "index")
+		if err := os.WriteFile(copied, data, 0o600); err != nil {
+			return "", err
+		}
+		env = append(env, "GIT_INDEX_FILE="+copied)
+		if _, err := run(append([]string{"rm", "--cached", "-f", "-q", "--"}, links...)...); err != nil {
+			return "", err
+		}
+	}
+	status, err := run(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
+	if err != nil {
+		return "", err
+	}
+	var kept []string
+	gitignoreListed := false
+	for _, line := range strings.Split(status, "\n") {
+		path, untracked := strings.CutPrefix(line, "?? ")
+		parts := strings.Split(strings.Trim(path, `"`), "/")
+		if line == "" || untracked && slices.Contains(parts, ".git.disabled") {
+			continue
+		}
+		// pathspec was made while a disabled repo still hid its overrides.
+		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local") {
+			continue
+		}
+		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
+		kept = append(kept, line)
+	}
+	content, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if !gitignoreListed && !gitignoreHasEntry(string(content), ".git.disabled") {
+		if err != nil {
+			kept = append(kept, "?? .gitignore")
+		} else {
+			kept = append(kept, " M .gitignore")
+		}
+	}
+	return strings.Join(kept, "\n"), nil
+}
+
+func settleDisabledRepo(dir, sub string) error {
 	if err := ensureGitignoreEntry(dir, ".git.disabled"); err != nil {
 		return err
 	}
-	// If the parent repo already committed <sub> as a gitlink (160000), renaming
-	// .git is not enough: the stale gitlink stays in the index and `git add -A`
-	// won't deconvert it. Drop the index entry so the directory's files are
-	// re-tracked as blobs on the next add. Best-effort: a repo that never
-	// committed the gitlink has no such entry.
+	// If the parent repo already staged or committed <sub> as a gitlink (160000),
+	// renaming .git is not enough: the stale gitlink stays in the index and
+	// `git add -A` won't deconvert it. Drop the index entry so the directory's
+	// files are re-tracked as blobs on the next add. Without -f git refuses to
+	// drop an entry that was staged and never committed.
 	if IsRepo(dir) && isGitlink(dir, sub) {
-		cmd := gitenv.Command("rm", "--cached", "-q", "--", sub)
+		cmd := gitenv.Command("rm", "--cached", "-f", "-q", "--", sub)
 		cmd.Dir = dir
-		_ = cmd.Run()
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("drop the submodule entry of %s: %w: %s", sub, err, strings.TrimSpace(string(out)))
+		}
 	}
 	return nil
 }
@@ -672,4 +809,47 @@ func isGitlink(dir, sub string) bool {
 		return false
 	}
 	return strings.HasPrefix(strings.TrimSpace(string(out)), "160000")
+}
+
+// CheckMovedSources refuses deletions owned by a moved source before staging.
+func CheckMovedSources(dir string, folders map[string]bool) error {
+	if !slices.Contains(slices.Collect(maps.Values(folders)), false) {
+		return nil
+	}
+	changes, err := LocalChanges(dir)
+	if err != nil {
+		return fmt.Errorf("check moved sources: %w", err)
+	}
+	untracked := make(map[string]bool)
+	for _, change := range changes {
+		if change.Code == "??" {
+			untracked[change.Path] = true
+		}
+	}
+	var deleted, moved []string
+	for _, change := range changes {
+		if change.Code[0] == 'A' || !strings.ContainsAny(change.Code, "DT") || untracked[change.Path] {
+			continue
+		}
+		// The most specific configured source owns the file.
+		for p := change.Path; ; p = path.Dir(p) {
+			if active, ok := folders[p]; ok || p == "." {
+				if ok && !active {
+					deleted = append(deleted, change.Path)
+					moved = append(moved, p)
+				}
+				break
+			}
+		}
+	}
+	if len(deleted) == 0 {
+		return nil
+	}
+	slices.Sort(moved)
+	moved = slices.Compact(moved)
+	quoted := make([]string, len(moved))
+	for i, p := range moved {
+		quoted[i] = shellQuoteLink(p)
+	}
+	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the source back, replacing any link at its old location, and restore its path in config.yaml if you changed it.\nTo stop backing them up here and delete them from the repository, run the last two commands below (the first of them also commits every other pending change to tracked files). If a link remains at the old location, push would upload it, so first add /%[4]s to .gitignore, without a trailing slash, and run:\ngit -C %[3]s rm -r --cached -- %[5]s\nThen, in every case:\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", len(deleted), deleted[0], shellQuoteLink(dir), strings.Join(moved, " and /"), strings.Join(quoted, " "))
 }

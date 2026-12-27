@@ -19,10 +19,11 @@ import {
 } from '../../lib/frontmatter';
 import { highlightLines } from '../../lib/highlight';
 import { parseRemoteURL } from '../../lib/parseRemoteURL';
-import { folderOf, formatTrackedRepoName } from '../../lib/resourceNames';
+import { folderOf, formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
 import { useI18n, useT, plural } from '../../i18n';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
+import { useSaveShortcut } from '../instructions/useSaveShortcut';
 import MarkdownView from '../MarkdownView';
 import PageHeader from '../PageHeader';
 import SegmentedControl from '../SegmentedControl';
@@ -137,8 +138,8 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
     setSaving(true);
     try {
       if (sourceChanged)
-        await api.updateSkillSource(resource.flatName, source.trim(), resource.kind);
-      if (dirty) await api.saveSkillContent(resource.flatName, next, resource.kind);
+        await api.updateSkillSource(resourceId(resource), source.trim(), resource.kind);
+      if (dirty) await api.saveSkillContent(resourceId(resource), next, resource.kind);
       setReviewing(false);
       toast(t('skillEditor.toast.saved', { name: resource.name }), 'success');
       onSaved(next);
@@ -173,15 +174,14 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
     else onBack();
   };
 
+  useSaveShortcut(requestSave);
+
   // Re-registered every render so the handler sees current state
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
-      if (mod && k === 's') {
-        e.preventDefault();
-        requestSave();
-      } else if (mod && k === 'p') {
+      if (mod && k === 'p') {
         e.preventDefault();
         setPane((p) => (p === 'edit' ? 'split' : p === 'split' ? 'preview' : 'edit'));
       } else if (e.key === 'Escape' && !reviewing && leaveTo === null) {
