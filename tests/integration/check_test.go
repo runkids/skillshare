@@ -580,6 +580,25 @@ targets: {}
 	}
 }
 
+func assertLocalCheckStatus(t *testing.T, sb *testutil.Sandbox, dir, flag, name, want string) {
+	t.Helper()
+	result := sb.RunCLIInDir(dir, "check", flag, "--json")
+	result.AssertSuccess(t)
+	var output checkOutput
+	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
+		t.Fatalf("failed to parse JSON output: %v\noutput: %s", err, result.Stdout)
+	}
+	for _, s := range output.Skills {
+		if s.Name == name {
+			if s.Status != want {
+				t.Fatalf("%s status = %q, want %q", name, s.Status, want)
+			}
+			return
+		}
+	}
+	t.Fatalf("%s missing from check output: %s", name, result.Stdout)
+}
+
 func TestCheck_LocalSource_DetectsChangeUntilUpdated(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -589,36 +608,13 @@ func TestCheck_LocalSource_DetectsChangeUntilUpdated(t *testing.T) {
 	sb.WriteFile(filepath.Join(external, "SKILL.md"), "---\nname: app-skill\n---\n# v1")
 	sb.RunCLI("install", external).AssertSuccess(t)
 
-	checkStatus := func() string {
-		t.Helper()
-		result := sb.RunCLI("check", "--json")
-		result.AssertSuccess(t)
-		var output checkOutput
-		if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-			t.Fatalf("failed to parse JSON output: %v\noutput: %s", err, result.Stdout)
-		}
-		for _, s := range output.Skills {
-			if s.Name == "app-skill" {
-				return s.Status
-			}
-		}
-		t.Fatalf("app-skill missing from check output: %s", result.Stdout)
-		return ""
-	}
-
-	if got := checkStatus(); got != "up_to_date" {
-		t.Fatalf("after install: status = %q, want up_to_date", got)
-	}
+	assertLocalCheckStatus(t, sb, sb.Root, "-g", "app-skill", "up_to_date")
 
 	sb.WriteFile(filepath.Join(external, "SKILL.md"), "---\nname: app-skill\n---\n# v2")
-	if got := checkStatus(); got != "update_available" {
-		t.Fatalf("after source change: status = %q, want update_available", got)
-	}
+	assertLocalCheckStatus(t, sb, sb.Root, "-g", "app-skill", "update_available")
 
 	sb.RunCLI("update", "app-skill").AssertSuccess(t)
-	if got := checkStatus(); got != "up_to_date" {
-		t.Fatalf("after update: status = %q, want up_to_date", got)
-	}
+	assertLocalCheckStatus(t, sb, sb.Root, "-g", "app-skill", "up_to_date")
 }
 
 func TestCheck_LocalSource_Missing(t *testing.T) {
@@ -964,35 +960,43 @@ func TestCheckProject_RelativeLocalSource_DetectsChangeUntilUpdated(t *testing.T
 	sb.WriteFile(skillFile, "---\nname: team-skill\n---\n# v1")
 	sb.RunCLIInDir(projectRoot, "install", "./vendor/team-skill", "-p").AssertSuccess(t)
 
-	checkStatus := func() string {
-		t.Helper()
-		result := sb.RunCLIInDir(projectRoot, "check", "-p", "--json")
-		result.AssertSuccess(t)
-		var output checkOutput
-		if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-			t.Fatalf("failed to parse JSON output: %v\noutput: %s", err, result.Stdout)
-		}
-		for _, s := range output.Skills {
-			if s.Name == "team-skill" {
-				return s.Status
-			}
-		}
-		t.Fatalf("team-skill missing from check output: %s", result.Stdout)
-		return ""
-	}
-
-	if got := checkStatus(); got != "up_to_date" {
-		t.Fatalf("after install: status = %q, want up_to_date", got)
-	}
+	assertLocalCheckStatus(t, sb, projectRoot, "-p", "team-skill", "up_to_date")
 
 	sb.WriteFile(skillFile, "---\nname: team-skill\n---\n# v2")
-	if got := checkStatus(); got != "update_available" {
-		t.Fatalf("after source change: status = %q, want update_available", got)
-	}
+	assertLocalCheckStatus(t, sb, projectRoot, "-p", "team-skill", "update_available")
 
 	sb.RunCLIInDir(projectRoot, "update", "team-skill", "-p").AssertSuccess(t)
-	if got := checkStatus(); got != "up_to_date" {
-		t.Fatalf("after update: status = %q, want up_to_date", got)
+	assertLocalCheckStatus(t, sb, projectRoot, "-p", "team-skill", "up_to_date")
+}
+
+func TestCheck_LocalSourceDirectorySymlink(t *testing.T) {
+	for _, mode := range []string{"global", "project"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.Root
+			flag := "-g"
+			if mode == "project" {
+				root = sb.SetupProjectDir("claude")
+				flag = "-p"
+			} else {
+				setupGlobalConfig(sb)
+			}
+
+			file := filepath.Join(root, "diary", "SKILL.md")
+			const header = "---\nname: diary\ndescription: Notes\n---\n"
+			sb.WriteFile(file, header+"Notes")
+			sb.CreateSymlink("diary", filepath.Join(root, "alias"))
+			sb.RunCLIInDir(root, "install", "./alias", "--name", "alias", flag).AssertSuccess(t)
+
+			assertLocalCheckStatus(t, sb, root, flag, "alias", "up_to_date")
+			sb.WriteFile(file, header+"Updated notes")
+			assertLocalCheckStatus(t, sb, root, flag, "alias", "update_available")
+			sb.RunCLIInDir(root, "update", "--all", flag).AssertSuccess(t)
+			assertLocalCheckStatus(t, sb, root, flag, "alias", "up_to_date")
+			sb.RunCLIInDir(root, "update", "alias", flag).AssertSuccess(t)
+			assertLocalCheckStatus(t, sb, root, flag, "alias", "up_to_date")
+		})
 	}
 }
 
