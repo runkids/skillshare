@@ -229,6 +229,18 @@ func TestRenderCheckResults_ListsNewUpstreamSkills(t *testing.T) {
 	}
 }
 
+func TestRenderCheckResults_LinkedRepo(t *testing.T) {
+	const message = "not checked: no matching origin branch for feature"
+	repos := []checkRepoResult{{Name: "_dev", Status: "local", Message: message}}
+	output := captureStdoutStderr(t, func() { renderCheckResults(repos, nil, nil, false, nil, time.Now()) })
+	if !strings.Contains(output, message) || !strings.Contains(output, "1 repo not checked") {
+		t.Errorf("output: %s", output)
+	}
+	if err := checkResultsError(repos, nil, true); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRenderCheckResults_NoNewSkillsPrintsNoSection(t *testing.T) {
 	output := captureStdoutStderr(t, func() {
 		renderCheckResults(nil, []checkSkillResult{{Name: "beta", Status: "up_to_date"}}, nil, false, nil, time.Now())
