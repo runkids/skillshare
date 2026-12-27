@@ -599,6 +599,9 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 	if !srcInfo.IsDir() {
 		return nil, fmt.Errorf("source path is not a directory: %s", source.Path)
 	}
+	if !installsSkill(source.Path) {
+		return nil, fmt.Errorf("no skill found in %s, so nothing was installed: a skill is a folder with a SKILL.md file; check the path, or name what to take from the folder with -s or -a", source.Path)
+	}
 
 	if opts.DryRun {
 		result.Action = "would copy"

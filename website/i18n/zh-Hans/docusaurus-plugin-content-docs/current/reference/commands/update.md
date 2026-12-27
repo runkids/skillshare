@@ -300,6 +300,7 @@ Next
 - 安装时就有的 skill 已被卸载、移走或删除，但来源仍有这个 skill
 - 来源已经没有其中某个 skill，例如磁盘没有挂载
 - 安装记录没有列出文件，例如很早以前的安装
+- 安装时就没有 skill（旧版本只会警告，仍会安装）；可以用 `skillshare uninstall <name>` 移除
 
 如果 skill 文件夹中含有另一个单独安装的 skill，也会被跳过。请先把后来添加的内容移到别处；skill 可以用 `skillshare move` 移动。如果要让整个文件夹与来源一致，请指定名称：`skillshare update team/pack`。这也会删除你手动添加到该文件夹的 skill 和 Git 仓库，并恢复你移除的 skill。如果文件夹中含有单独安装的 skill，或来源完全没有 skill，则会拒绝更新。每次更新本地安装时，都会覆盖你对其文件所做的修改，并删除你添加的其他文件。
 

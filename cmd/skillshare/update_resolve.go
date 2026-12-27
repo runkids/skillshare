@@ -34,6 +34,10 @@ func folderInstallChanged(rel, dir, source string, entry *install.MetadataEntry,
 	if len(entry.FileHashes) == 0 {
 		return "its install record does not list its files", again + " and deletes anything added to it"
 	}
+	if len(skillsIn(entry.FileHashes)) == 0 {
+		// Installed by mistake before install refused such a folder.
+		return "it was installed without a skill", fmt.Sprintf("'skillshare uninstall %s' removes it", rel)
+	}
 	installed, err := install.ComputeFileHashes(dir, follow)
 	if err != nil {
 		return fmt.Sprintf("it cannot be read: %v", err), ""
