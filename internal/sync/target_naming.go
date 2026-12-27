@@ -322,7 +322,7 @@ func (s DiscoveredSkill) isTrackedRoot() bool {
 // targetNameCandidates returns the entry name a skill gets under each target
 // naming, in the order a manifest without naming records is checked.
 func targetNameCandidates(skill DiscoveredSkill) []namedTarget {
-	return append(folderNameCandidates(skill), skillFileCandidates(skill)...)
+	return append(folderNameCandidates(skill), ResolvedTargetSkill{Skill: skill}.skillFileCandidates(true)...)
 }
 
 // folderNameCandidates are the candidates that come from the folder name, so
@@ -337,16 +337,31 @@ func folderNameCandidates(skill DiscoveredSkill) []namedTarget {
 }
 
 // skillFileCandidates covers names that differ from the source folder.
-func skillFileCandidates(skill DiscoveredSkill) []namedTarget {
-	name, err := utils.ParseSkillName(skill.SourcePath)
-	if err != nil || name == filepath.Base(filepath.Clean(skill.SourcePath)) || skillpkg.ValidateName(name, name) != "" {
+func (r ResolvedTargetSkill) skillFileCandidates(prefixed bool) []namedTarget {
+	standard := r.Skill.isTrackedRoot() && r.Naming != "standard"
+	if !standard && !prefixed {
+		return nil
+	}
+	name := r.SkillName
+	if name == "" {
+		// Flat naming and unresolved variants have no validated name yet.
+		var err error
+		name, err = utils.ParseSkillName(r.Skill.SourcePath)
+		if err != nil || skillpkg.ValidateName(name, name) != "" {
+			return nil
+		}
+	}
+	if name == filepath.Base(filepath.Clean(r.Skill.SourcePath)) {
 		return nil
 	}
 	var candidates []namedTarget
-	if skill.isTrackedRoot() {
+	if standard {
 		candidates = append(candidates, namedTarget{"standard", name})
 	}
-	return append(candidates, namedTarget{"prefixed", PrefixedTargetName(skill, name)})
+	if prefixed {
+		candidates = append(candidates, namedTarget{"prefixed", PrefixedTargetName(r.Skill, name)})
+	}
+	return candidates
 }
 
 // PrefixedTargetName returns "<repo>-<name>" for a skill inside a tracked repo,
