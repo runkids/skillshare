@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.38.10](https://github.com/runkids/skillshare/compare/v0.38.9...v0.38.10) (2026-12-27)
+## [0.38.10] - 2026-12-27
 
 
 * release as 0.38.10 ([417a4a9](https://github.com/runkids/skillshare/commit/417a4a95678f5377c43dcaded1de7f3964c2d4e9))
