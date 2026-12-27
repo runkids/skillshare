@@ -299,6 +299,64 @@ func TestPreview_MatchesApply(t *testing.T) {
 	}
 }
 
+func TestAgentSelection(t *testing.T) {
+	set, err := source(t, true, map[string]string{
+		"team/guide.md":  "# Nested",
+		"team__guide.md": "# Literal",
+		"a/check.MD":     "# Check",
+		"b/check.MD":     "# Check",
+		"a/lint.Md":      "# Lint",
+		"b/other.md":     "---\nname: lint.Md\n---\n",
+	}).Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items := set.Named("team__guide.md"); len(items) != 1 || items[0].RelPath != "team__guide.md" {
+		t.Errorf("expected the exact path, got %v", items)
+	}
+	if items := set.Named("check.MD"); len(items) != 2 {
+		t.Errorf("expected both check.MD files, got %v", items)
+	}
+	if err := set.ValidateName("lint.Md"); err == nil {
+		t.Error("expected a filename and frontmatter alias to be ambiguous")
+	}
+}
+
+func TestValidateName(t *testing.T) {
+	set, err := source(t, true, map[string]string{
+		"a/guide.md": "# Guide",
+		"b/guide.md": "# Guide",
+		"c/x.md":     "---\nname: guide\n---\n",
+		"a/rev.md":   "---\nname: critic\n---\n",
+		"b/check.md": "---\nname: critic\n---\n",
+		"d/lint.md":  "---\nname: helper\n---\n",
+		"e/y.md":     "---\nname: lint\n---\n",
+	}).Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"guide.md", "lint.md", "a/rev", "a/rev.md", "b__check.md"} {
+		if err := set.ValidateName(name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"guide", "lint", "critic"} {
+		if err := set.ValidateName(name); err == nil {
+			t.Errorf("%s: expected ambiguous agent name", name)
+		}
+	}
+	set, err = source(t, true, map[string]string{
+		"a/guide.md": "---\nname: guide\n---\n",
+		"b/guide.md": "---\nname: guide\n---\n",
+	}).Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ValidateName("guide"); err != nil {
+		t.Errorf("guide declared only by guide.md files: %v", err)
+	}
+}
+
 // Issue 1449: each line was a separate rewrite of the ignore file, compared
 // with every item. Bytes allocated show that growth without timing anything.
 func TestToggle_WorkGrowsInStepWithTheNames(t *testing.T) {

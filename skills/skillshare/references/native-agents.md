@@ -44,6 +44,8 @@ skillshare enable reviewer --kind agent
 skillshare sync agents
 ```
 
+If a name is ambiguous, use the listed relative path, such as `team/reviewer.md`.
+An exact path takes precedence over a flattened name.
 Choose disable or enable as requested, then sync. Quote patterns such as `'draft-*'`.
 Native agent targets do not run extras extensions. Use extras only if the requested
 output needs flattening or transformation; see [extras.md](extras.md).
