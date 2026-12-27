@@ -1636,3 +1636,18 @@ func TestInit_RelativeSourceFromALinkedFolder(t *testing.T) {
 		result.AssertOutputContains(t, "mine")
 	}
 }
+
+func TestInit_SharedSourceKeepsCollidingFlatNames(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := sb.CreateTarget("claude")
+	for _, name := range []string{"team/alpha", "team__alpha"} {
+		sb.WriteFile(filepath.Join(dir, name, "SKILL.md"), "---\nname: alpha\n---\nsame")
+	}
+	sb.WriteFile(filepath.Join(dir, "team/alpha/.git"), "gitdir: ../repo/.git/worktrees/alpha\n")
+
+	sb.RunCLI("init", "--source", dir, "--no-copy", "--targets", "claude", "--mode", "merge", "--no-git", "--no-skill").AssertSuccess(t)
+	for _, name := range []string{"team/alpha", "team__alpha"} {
+		sb.ReadFile(filepath.Join(dir, name, "SKILL.md"))
+	}
+}
