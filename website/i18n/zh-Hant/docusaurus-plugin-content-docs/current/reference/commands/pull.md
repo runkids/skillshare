@@ -38,7 +38,7 @@ flowchart TD
 
 ## Git Root 範圍
 
-`pull` 會操作 `git_root` 設定欄位所選定的目錄（預設為 `skills` source）。範圍對照表參見 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 已變更，但 git repo 仍存在於另一個 scope 的目錄下，`pull` 會印出「Git root mismatch」錯誤，並附上確切的 `git init` / `mv` 修正指令。參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)。
+`pull` 會操作 `git_root` 設定欄位所選定的目錄（預設為 `skills` source）。範圍對照表參見 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 已變更，但 git repo 仍存在於另一個 scope 的目錄下，`pull` 會印出「Git root mismatch」錯誤，並說明解決方式：把 `git_root` 改回儲存庫所在的 scope，或在可行時，在設定的 scope 上開始一個全新的儲存庫。參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)。
 
 拉取完成後，`pull` 會同步該 scope 所涵蓋的內容：`skills` 執行 `sync`，`agents` 執行 `sync agents`，`extras` 執行 `sync extras`，`root` 三者都執行。
 
@@ -86,7 +86,7 @@ git stash pop
 
 如果這台機器有 remote 沒有的 commits，而 remote 也有這台機器沒有的 commits，`pull` 會把兩邊的歷史合併成一個 merge commit，然後再同步。之後 push 就能把合併結果分享出去。
 
-兩台機器每次安裝或更新 skill 時都會改寫 `.metadata.json`，所以這個檔案經常發生衝突。`pull` 會自動解決這些衝突：每個 skill 的條目分開合併，如果兩台機器改了同一個條目，以 `installed_at` 較新的一方為準。
+兩台機器每次安裝或更新 skill 時都會改寫 `.metadata.json`，所以這個檔案經常發生衝突。`pull` 會自動解決這些衝突：每個 skill 的條目分開合併，如果兩台機器改了同一個條目，以 `installed_at` 較新的一方為準。任一機器上接受的稽核結果和選擇的目標也會保留；如果兩台機器都改了同一個 skill 的目標，以遠端的選擇為準。
 
 其他檔案的衝突則會讓 pull 停止、復原 merge，並列出衝突的檔案：
 
@@ -106,6 +106,8 @@ git add . && git commit --no-edit
 skillshare push
 skillshare sync
 ```
+
+手動合併時也必須解決 `.metadata.json` 的衝突，所以它發生衝突時也會列出。在該檔案無法讀取期間（例如提交時留下了衝突標記），`install`、`update`、`check` 和 `uninstall` 會停止並指出該檔案，而不會取代其中的記錄。
 
 ## 首次 Pull 且已有現存 Skills
 

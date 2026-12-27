@@ -126,7 +126,7 @@ skillshare backup -g
 skillshare backup -g --list
 ```
 
-출력의 실패 여부와 실제 skill 파일 포함 여부를 확인하세요. Target 백업은 **symlink를 건너뛰며**, 링크 대상의 콘텐츠나 target 디렉터리 밖의 npx lock을 저장하지 않습니다. 1단계 스냅샷을 보완하는 것이지 대체하지 않습니다.
+출력의 실패 여부와 실제 skill 파일 포함 여부를 확인하세요. Skillshare source 밖을 가리키는 링크의 경우 Target 백업은 링크 자체만 저장하며, **링크가 가리키는 파일은 포함하지 않습니다**. 링크만 있는 target은 전혀 백업되지 않으며, target 디렉터리 밖의 npx lock도 포함되지 않습니다. 1단계 스냅샷을 보완하는 것이지 대체하지 않습니다.
 
 ### 3단계: 로컬 복사본 또는 원본 추적 선택하기
 
@@ -182,7 +182,7 @@ Force는 설정된 targets 전체에 적용되며 skill별 이전 스위치가 �
 
 Skillshare는 이전 npx lock 항목을 제거하지 않습니다. 인계 후 이전한 skills에 `npx skills update`, `remove`, `install`, `sync`를 사용하지 마세요. 일부만 이전했다면 해당 skills까지 포함하는 범위 미지정 일괄 명령을 피하세요.
 
-되돌리려면 두 관리 도구를 중지하고 저장한 원래 파일, 링크 구성, lock을 함께 복원하세요. Skillshare target 백업은 로컬 파일 복구에 도움이 되지만 원래 npx symlink나 lock을 단독으로 재구성하지 못합니다.
+되돌리려면 두 관리 도구를 중지하고 저장한 원래 파일, 링크 구성, lock을 함께 복원하세요. Skillshare target 백업은 로컬 파일과 일부 링크 복구에 도움이 되지만, 원래 npx 링크 구성을 복원하는 데 의존하지 마세요. lock은 포함되지 않습니다.
 
 ### 프로젝트 설치와 npm 동기화
 

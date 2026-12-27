@@ -22,7 +22,7 @@ skillshare sync --json         # JSON output
 skillshare sync -g             # Force global mode
 ```
 
-With `--json`, each `details` entry carries that target's `warnings` (unmatched include, an exclude that removes every included skill, failed prunes). `sync agents --json` prints `{"agents": [...], "duration": ...}` with one row per agent target in the same shape; `sync --all --json` adds those rows as `agents`.
+With `--json`, each `details` entry carries that target's `warnings` (unmatched include, an exclude that removes every included skill, failed prunes). `sync agents --json` prints `{"agents": [...], "duration": ...}` with one row per agent target in the same shape; `sync --all --json` adds those rows as `agents`. A run that stops before syncing any target gives the reason in a top-level `error`.
 
 Before linking, `sync` adopts the install record of a skill moved by hand (`mv`) when exactly one unchanged copy with that name exists; it never removes a record. `--dry-run` adopts nothing.
 
@@ -36,7 +36,7 @@ Sync runs every target. A target whose sync fails, or whose own settings are inv
 
 - `merge` (default): per-skill symlinks, preserves local target skills.
 - `copy`: real-file copies with `.skillshare-manifest.json` tracking managed entries.
-- `symlink`: whole target directory symlinked to source.
+- `symlink`: whole target directory symlinked to source. Switching a target to it stops with `local edits would be lost` when target files differ from the source. Show the user the named files before running `sync --force`, which keeps the source's version; project skill targets have no backup.
 
 Tracked repositories with `skills/<known-agent>/<skill-path>/SKILL.md` use exact
 agent routing in merge/copy mode only when the same complete suffix occurs beneath
@@ -87,7 +87,7 @@ Sync non-skill resources (rules, commands, prompts) to arbitrary directories. Su
 ```bash
 skillshare sync extras            # Sync all configured extras
 skillshare sync extras --dry-run  # Preview
-skillshare sync extras --force    # Overwrite conflicts
+skillshare sync extras --force    # Overwrite conflicts; replaced files stay in `backup files`
 ```
 
 Config example:
@@ -127,6 +127,8 @@ skillshare collect --all --force   # Skip confirmation
 skillshare collect -p --json       # Project JSON output
 skillshare collect -p agents --json   # Project agent JSON output
 ```
+
+A skill folder whose name is disabled in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. The same goes for agents disabled in the agents source's `.agentignore` or `.agentignore.local`.
 
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 

@@ -140,3 +140,31 @@ func TestFirstSyncReportsAgentFileKeptInTool(t *testing.T) {
 		t.Fatalf("warnings = %v, want %q", warnings, want)
 	}
 }
+
+// A Git checkout is not a copy of the source, which has neither its history nor
+// its unpushed commits: the first sync keeps it and says so.
+func TestFirstSync_KeepsGitCheckouts(t *testing.T) {
+	for _, git := range []string{".git", filepath.Join("docs", ".git")} {
+		t.Run(git, func(t *testing.T) {
+			cfg, skills, tgt := identicalCopySetup(t)
+			cfg.Source = filepath.Dir(skills[0].SourcePath)
+			head := filepath.Join(tgt, "alpha", git, "HEAD")
+			if err := os.MkdirAll(filepath.Dir(head), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(head, []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, warnings, err := firstSync(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(head); err != nil {
+				t.Errorf("the checkout is gone: %v", err)
+			}
+			if !strings.Contains(strings.Join(warnings, "\n"), "alpha") {
+				t.Errorf("warnings = %q, want the kept folder named", warnings)
+			}
+		})
+	}
+}

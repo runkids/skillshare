@@ -352,6 +352,36 @@ func Restore(entry *trash.TrashEntry, destDir string, follow *sourcewalk.Follow,
 	return restoreMetadata(entry.Path, destDir, store)
 }
 
+// IgnoreRestoredRepos adds the .gitignore lines of the tracked repos restored
+// at name back to the global source, where uninstall removed them. Without
+// them the next push commits each repo as an empty submodule. A project's lines
+// come back when its config is reconciled.
+func IgnoreRestoredRepos(sourceDir, name string) error {
+	dest := filepath.Join(sourceDir, filepath.FromSlash(name))
+	if utils.IsSymlinkOrJunction(dest) {
+		return nil
+	}
+	var repos []string
+	if utils.IsTrackedRepoDir(path.Base(name)) && install.IsGitRepo(dest) {
+		repos = []string{name}
+	} else {
+		inside, err := install.AllTrackedRepos(dest)
+		if err != nil {
+			return fmt.Errorf("restored but failed to look for tracked repos: %w", err)
+		}
+		for _, rel := range inside {
+			repos = append(repos, path.Join(name, filepath.ToSlash(rel)))
+		}
+	}
+	if len(repos) == 0 {
+		return nil
+	}
+	if err := install.UpdateGitIgnoreBatch(sourceDir, repos); err != nil {
+		return fmt.Errorf("restored but failed to update .gitignore: %w", err)
+	}
+	return nil
+}
+
 // RestoreAgent is Restore for a trashed agent.
 func RestoreAgent(entry *trash.TrashEntry, destDir string, store *install.MetadataStore) error {
 	if err := trash.RestoreAgent(entry, destDir); err != nil {

@@ -108,7 +108,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**참고:** 복원 후 target에는 (symlink가 아닌) 실제 파일이 포함됩니다. symlink를 다시 설정하려면 `skillshare sync`를 실행하세요.
+**참고:** 복원하면 로컬 파일과 직접 만든 링크가 돌아옵니다. 동기화된 skill로 연결되는 링크는 백업에 없으므로 `skillshare sync`를 실행해 다시 만드세요.
 
 ---
 

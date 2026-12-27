@@ -129,8 +129,8 @@ skillshare target claude --remove-agent-include "team-*"
 Agent 用の `targets.<name>.agents.include` / `targets.<name>.agents.exclude`。
 
 **構文:** フラットなリソース名に対して照合される Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match)
-の glob パターン。Skill はフラットな Skill 名（例: `_team__frontend__ui`）を使い、Agent はフラットな
-`.md` ファイル名を使います。
+の glob パターン。Skill はフラットな Skill 名（例: `_team__frontend__ui`）を使い、Agent は `.md` を除いた
+フラットなファイル名（例: `team/beta.md` なら `team__beta`）を使います。
 
 | 対応 | 非対応 |
 |-----------|--------------|

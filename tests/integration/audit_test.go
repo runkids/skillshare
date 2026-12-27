@@ -1433,6 +1433,37 @@ func TestAuditRules_Init(t *testing.T) {
 	}
 }
 
+// Regression for #1810: when nothing could be scanned the reports still said
+// CLEAN, or held no results and no error.
+func TestAudit_ReportsSayWhatWasNotScanned(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("one", map[string]string{"SKILL.md": "---\nname: one\n---\n# One"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.ConfigPath), "audit-rules.yaml"),
+		"rules:\n  - id: broken\n    severity: HIGH\n    pattern: p\n    message: m\n    regex: \"(\"\n")
+
+	for format, want := range map[string][]string{
+		"markdown": {"UNKNOWN", "## Not Scanned (1)", "`one`", "broken"},
+		"sarif":    {`"executionSuccessful": false`, "one was not scanned", "broken"},
+		"json":     {`"riskLabel": "unknown"`, `"scanFailures"`, `"name": "one"`, "broken"},
+		"text":     {"UNKNOWN", "1 of 1 skill could not be scanned"},
+	} {
+		result := sb.RunCLI("audit", "-g", "--format", format, "--no-tui")
+		if result.ExitCode != 2 {
+			t.Errorf("%s: exit code %d, want 2", format, result.ExitCode)
+		}
+		for _, w := range want {
+			if !strings.Contains(result.Output(), w) {
+				t.Errorf("%s report does not say %q:\n%s", format, w, result.Output())
+			}
+		}
+		if strings.Contains(result.Output(), "CLEAN") || strings.Contains(result.Output(), "No issues found") {
+			t.Errorf("%s report calls an unscanned skill clean:\n%s", format, result.Output())
+		}
+	}
+}
+
 func TestAuditRules_SeverityThenScan(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

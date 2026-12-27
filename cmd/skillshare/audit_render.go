@@ -340,6 +340,8 @@ func printAuditDone(summary auditRunSummary, kind resourceKindFilter, name strin
 			text = fmt.Sprintf("%d of %s with findings %s", summary.Warning, scanned, below)
 		}
 		ui.Done(ui.MarkWarn, text, took)
+	case summary.ScanErrors > 0:
+		ui.Done(ui.MarkFail, fmt.Sprintf("%d of %s could not be scanned", summary.ScanErrors, scanned), took)
 	default:
 		ui.Done(ui.MarkOK, "No issues found in "+scanned, took)
 	}

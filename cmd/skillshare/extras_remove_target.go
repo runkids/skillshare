@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -109,14 +111,10 @@ func cmdExtrasRemoveTarget(args []string) error {
 	}
 
 	tIdx := -1
-	var targetMode string
-	var targetExtension string
 	var target config.ExtraTargetConfig
 	for j, t := range extras[idx].Targets {
 		if extraTargetPathMatches(mode, cwd, t.Path, rmPath) {
 			tIdx = j
-			targetMode = t.Mode
-			targetExtension = t.Extension
 			target = t
 			break
 		}
@@ -127,37 +125,15 @@ func cmdExtrasRemoveTarget(args []string) error {
 	if len(extras[idx].Targets) == 1 {
 		return fmt.Errorf("%q is the last target of %q — use 'skillshare extras remove %s' to remove the whole extra", rmPath, name, name)
 	}
-	if prune && targetExtension != "" {
-		effectiveMode, modeErr := validateExtensionMode(targetMode)
-		if modeErr != nil {
-			return fmt.Errorf("target %q: %w", rmPath, modeErr)
-		}
-		targetMode = effectiveMode
-	}
-
 	// Resolve the on-disk target path for optional pruning before mutating config.
 	resolved := canonicalExtraTargetPath(mode, cwd, target.Path)
 
 	var pruned int
 	var kept bool
 	if prune {
-		sourceDir := sourceDirForExtra(extras[idx])
-		var managedFiles map[string]bool
-		if extras[idx].File == "" && targetMode == "copy" {
-			var managedErr error
-			managedFiles, managedErr = sync.ManagedExtraTargetFiles(target, sourceDir, extensionsDir)
-			if managedErr != nil {
-				return managedErr
-			}
-		}
-
-		var errs []string
-		pruned, kept, errs = sync.ClearExtraTarget(extras[idx].File, sourceDir, resolved, target.As, targetMode, managedFiles)
-		if len(errs) > 0 {
-			for _, msg := range errs {
-				ui.Warning("%s", msg)
-			}
-			return fmt.Errorf("failed to prune target %s", shortenPath(rmPath))
+		pruned, kept, err = clearExtraTarget(extras[idx].File, target, sourceDirForExtra(extras[idx]), resolved, extensionsDir)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -168,22 +144,19 @@ func cmdExtrasRemoveTarget(args []string) error {
 	}
 	if !prune && extras[idx].File != "" {
 		// No longer managed: a later attach here must record a fresh restore point.
-		sync.ForgetExtraTarget(sync.NewExtraFile(sourceDirForExtra(extras[idx]), extras[idx].File, resolved, target.As, targetMode))
+		sync.ForgetExtraTarget(sync.NewExtraFile(sourceDirForExtra(extras[idx]), extras[idx].File, resolved, target.As, target.Mode))
 	}
 
 	ui.Done(ui.MarkOK, fmt.Sprintf("Removed target %s from %s", shortenPath(rmPath), name), 0)
 
-	if kept && targetMode != "symlink" {
-		ui.Warning("%s is %s's source folder; left in place", shortenPath(rmPath), name)
-	} else if kept {
-		ui.Warning("%s is not a link to %s's source; left in place", shortenPath(rmPath), name)
+	if kept {
+		warnExtraTargetKept(rmPath, name, target.Mode)
 	} else if prune {
 		ui.Note(fmt.Sprintf("Pruned %s from %s", plural(pruned, "file"), shortenPath(rmPath)))
 	} else if extras[idx].File != "" {
 		ui.Note("Target file left in place and no longer managed. Sync will not remove it.")
 	} else {
-		ui.Note("Synced files left in place")
-		ui.Next("skillshare sync extras"+projectSuffix(mode), "clean up orphaned links", "--prune", "or remove them with this command")
+		ui.Note("Synced files left in place. Sync will not remove them; --prune removes them with the target.")
 	}
 
 	e := oplog.NewEntry("extras-target", "ok", time.Since(start))
@@ -191,6 +164,59 @@ func cmdExtrasRemoveTarget(args []string) error {
 	oplog.WriteWithLimit(configPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
 	return nil
+}
+
+// clearExtraTarget takes out what skillshare put at one target of an extra,
+// which resolved is the absolute path of. kept reports a target that stays:
+// see warnExtraTargetKept.
+func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, resolved, extensionsDir string) (pruned int, kept bool, err error) {
+	mode := target.Mode
+	if target.Extension != "" {
+		if mode, err = validateExtensionMode(mode); err != nil {
+			return 0, false, fmt.Errorf("target %q: %w", target.Path, err)
+		}
+	}
+	var managedFiles map[string]bool
+	var changed []string
+	if file == "" && mode == "copy" {
+		if managedFiles, changed, err = sync.ManagedExtraTargetFiles(target, sourceDir, resolved, extensionsDir); err != nil {
+			return 0, false, err
+		}
+	}
+	pruned, kept, errs := sync.ClearExtraTarget(file, sourceDir, resolved, target.As, mode, managedFiles)
+	if len(errs) > 0 {
+		for _, msg := range errs {
+			ui.Warning("%s", msg)
+		}
+		return pruned, kept, fmt.Errorf("failed to prune target %s", shortenPath(target.Path))
+	}
+	for i, rel := range changed {
+		changed[i] = filepath.Join(resolved, rel)
+	}
+	warnExtraFilesKept(changed)
+	return pruned, kept, nil
+}
+
+// warnExtraFilesKept names files pruning left in place because they are not, or
+// no longer, what sync writes there.
+func warnExtraFilesKept(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	short := make([]string, len(paths))
+	for i, path := range paths {
+		short[i] = shortenPath(path)
+	}
+	ui.Warning("Left in place, not what sync would write: %s", strings.Join(short, ", "))
+}
+
+// warnExtraTargetKept says why pruning left a whole target in place.
+func warnExtraTargetKept(path, name, mode string) {
+	if mode == "symlink" {
+		ui.Warning("%s is not a link to %s's source; left in place", shortenPath(path), name)
+		return
+	}
+	ui.Warning("%s is %s's source folder; left in place", shortenPath(path), name)
 }
 
 func printExtrasRemoveTargetHelp() {

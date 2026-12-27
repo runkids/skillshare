@@ -458,7 +458,7 @@ func TestUpdateProject_BatchAll_SubdirSkills_NoDuplication(t *testing.T) {
 	if err := store.Save(skillsDir); err != nil {
 		t.Fatal(err)
 	}
-	sb.RunCLIInDir(projectRoot, "update", "a*", "-p", "--skip-audit").AssertSuccess(t)
+	sb.RunCLIInDir(projectRoot, "update", "a*", "-p").AssertSuccess(t)
 	for _, name := range []string{"one/alpha", "two/alpha"} {
 		body, err := os.ReadFile(filepath.Join(skillsDir, name, "SKILL.md"))
 		if err != nil || !strings.Contains(string(body), "alpha v1") {
@@ -484,7 +484,7 @@ func TestUpdateProject_NamedCheckoutUsesTrackedRule(t *testing.T) {
 	for name, want := range map[string]string{
 		"team":      "would run git pull",
 		"org/_team": "would run git pull",
-		"solo":      "would reinstall",
+		"solo":      "would update from",
 	} {
 		result := sb.RunCLIInDir(projectRoot, "update", name, "--dry-run", "-p")
 		result.AssertSuccess(t)

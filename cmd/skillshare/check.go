@@ -324,11 +324,22 @@ func logCheckOp(cfgPath string, repos, skills, updatesAvailable, errors int, sco
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }
 
+// checkFailure returns err, as JSON when --json asks for it.
+func checkFailure(opts *checkOptions, err error) error {
+	if opts.json {
+		return writeJSONError(err)
+	}
+	return err
+}
+
 // runCheck checks every tracked repo and updatable skill in sourceDir, and
 // every agent in agentsDir when it is set (--all).
 func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extraTargetNames []string, walk sourcewalk.Options) error {
 	start := time.Now()
 	jsonOutput, parseOpts := opts.json, opts.parseOpts
+	if err := install.CheckMetadata(sourceDir); err != nil {
+		return checkFailure(opts, err)
+	}
 	if agentsDir != "" && !jsonOutput {
 		ui.Section("Skills")
 	}
@@ -646,7 +657,13 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		resolveSpinner = ui.StartSpinner("Resolving skills...")
 	}
 
-	checkStore, _ := install.LoadMetadata(sourceDir)
+	checkStore, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		if resolveSpinner != nil {
+			resolveSpinner.Stop()
+		}
+		return checkFailure(opts, err)
+	}
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string

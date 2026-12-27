@@ -16,11 +16,6 @@ func getUpdatableSkillsImpl(sourceDir string) ([]string, error) {
 		return nil, err
 	}
 
-	return store.UpdatableSkills(sourceDir), nil
-}
-
-// UpdatableSkills returns the skill paths eligible for individual updates.
-func (store *MetadataStore) UpdatableSkills(sourceDir string) []string {
 	var skills []string
 	for _, name := range store.List() {
 		entry := store.Get(name)
@@ -35,7 +30,7 @@ func (store *MetadataStore) UpdatableSkills(sourceDir string) []string {
 		}
 		skills = append(skills, rel)
 	}
-	return skills
+	return skills, nil
 }
 
 // BundleSkillError refuses a per-skill update on a skill that an unpacked plugin

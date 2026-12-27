@@ -50,6 +50,35 @@ func SkipStagingDir(walkRoot, path string, info os.FileInfo) bool {
 	return path != walkRoot && info.IsDir() && IsStagingName(info.Name())
 }
 
+// StagingDirs lists the staging folders interrupted writes left in the source,
+// relative to root. Nothing inside a tracked repo is listed: skillshare stages
+// nothing there. Unreadable folders are skipped.
+func StagingDirs(root string, opts Options) []string {
+	base := utils.ResolveSymlink(root)
+	var found []string
+	_ = WalkDir(root, opts, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || path == base {
+			return nil
+		}
+		if IsStagingName(d.Name()) {
+			if rel, relErr := filepath.Rel(base, path); relErr == nil {
+				found = append(found, rel)
+			}
+			return filepath.SkipDir
+		}
+		if d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if utils.IsTrackedRepoDir(d.Name()) {
+			if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
+				return filepath.SkipDir
+			}
+		}
+		return nil
+	})
+	return found
+}
+
 var errSkillFound = errors.New("skill found")
 
 // AgentsSkillsDir returns repoRoot/.agents/skills when the repository authors

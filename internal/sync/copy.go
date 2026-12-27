@@ -3,13 +3,16 @@ package sync
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/skillignore"
@@ -59,7 +62,7 @@ func SyncTargetCopyWithSkills(name string, target config.TargetConfig, allSkills
 }
 
 // SyncTargetCopyWithSkillsOptions is SyncTargetCopyWithSkills with explicit copy behavior options.
-func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, allSkills []DiscoveredSkill, sourcePath string, dryRun, force bool, onProgress func(current, total int, skill string), opts CopyOptions) (*CopyResult, error) {
+func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, allSkills []DiscoveredSkill, sourcePath string, dryRun, force bool, onProgress func(current, total int, skill string), opts CopyOptions) (_ *CopyResult, err error) {
 	sc := target.SkillsConfig()
 	result := &CopyResult{}
 	if !sc.IsEnabled() {
@@ -94,6 +97,16 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	if err != nil {
 		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
+	// Written on failure too: a copy the manifest does not name would pass for
+	// the user's own skill, and no later sync would update it.
+	defer func() {
+		if dryRun {
+			return
+		}
+		if saveErr := WriteManifest(sc.Path, manifest); saveErr != nil {
+			err = errors.Join(err, fmt.Errorf("failed to write manifest: %w", saveErr))
+		}
+	}()
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
@@ -184,9 +197,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								fmt.Fprintf(DiagOutput, "[dry-run] Would replace non-directory entry with copy: %s\n", activeName)
 							}
 						} else {
-							if err := os.RemoveAll(targetSkillPath); err != nil {
-								return nil, fmt.Errorf("failed to remove invalid entry %s: %w", activeName, err)
-							}
 							if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 								return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 							}
@@ -226,11 +236,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							fmt.Fprintf(DiagOutput, "[dry-run] Would update copy: %s\n", activeName)
 						}
 					} else {
-						if err := os.RemoveAll(targetSkillPath); err != nil {
-							return nil, fmt.Errorf("failed to remove old copy %s: %w", activeName, err)
-						}
-					}
-					if !dryRun {
 						if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 							return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
 						}
@@ -277,35 +282,41 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		result.Copied = append(result.Copied, activeName)
 	}
 
-	// Write updated manifest
-	if !dryRun {
-		if err := WriteManifest(sc.Path, manifest); err != nil {
-			return nil, fmt.Errorf("failed to write manifest: %w", err)
-		}
-	}
-
 	return result, nil
 }
 
-// copySkillToTarget copies a skill into dst and, when newName is set, rewrites
-// name: in the copied SKILL.md to it. The source is never touched.
-func copySkillToTarget(src, dst, newName string, ignorePatterns []string) error {
-	if err := copyDirectoryWithIgnore(src, dst, ignorePatterns); err != nil {
+// copySkillToTarget copies a skill into dst, replacing what is there, and, when
+// newName is set, rewrites name: in the copied SKILL.md to it. The copy is made
+// under a hidden sibling and moved in once complete, so a failed one leaves dst
+// as it was. The source is never touched.
+func copySkillToTarget(src, dst, newName string, ignorePatterns []string) (err error) {
+	staged := filepath.Join(filepath.Dir(dst), ".skillshare-copy-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	defer func() {
+		if err != nil {
+			os.RemoveAll(staged)
+		}
+	}()
+	if err := copyDirectoryWithIgnore(src, staged, ignorePatterns); err != nil {
 		return err
 	}
-	if newName == "" {
-		return nil
+	if newName != "" {
+		if err := setCopiedName(filepath.Join(staged, "SKILL.md"), newName); err != nil {
+			return err
+		}
 	}
-	skillFile := filepath.Join(dst, "SKILL.md")
+	if err := os.RemoveAll(dst); err != nil {
+		return fmt.Errorf("failed to remove the previous entry: %w", err)
+	}
+	return os.Rename(staged, dst)
+}
+
+func setCopiedName(skillFile, name string) error {
 	// The copy keeps the source's mode; lift a read-only one for the rewrite only.
 	if info, err := os.Stat(skillFile); err == nil && info.Mode().Perm()&0o200 == 0 {
 		os.Chmod(skillFile, info.Mode().Perm()|0o200)
 		defer os.Chmod(skillFile, info.Mode().Perm())
 	}
-	if err := utils.SetFrontmatterValue(skillFile, "name", newName); err != nil {
-		// dst was just created by this copy; left behind without a manifest
-		// entry, it would pass for a user's folder and never be refreshed.
-		os.RemoveAll(dst)
+	if err := utils.SetFrontmatterValue(skillFile, "name", name); err != nil {
 		return fmt.Errorf("failed to set prefixed name: %w", err)
 	}
 	return nil
@@ -409,8 +420,9 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	// Count local (non-managed) entries
 	localCount := 0
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
+		if scan.classify(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
 			localCount++
 		}
 	}

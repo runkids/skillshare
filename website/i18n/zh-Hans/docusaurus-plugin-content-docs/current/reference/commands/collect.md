@@ -26,7 +26,7 @@ skillshare collect agents claude    # 收集 agents 而不是 skills
 - Skills：`~/.claude/skills/my-skill/`
 - Agents：`~/.claude/agents/tutor.md`
 
-技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的）会留给该工具，同样不会被 collect。`diff` 和仪表板会将其列为 **From another tool**。
+技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的）会留给该工具，同样不会被 collect。`diff` 和仪表板会将其列为 **From another tool**。文件夹名称在 Source 根目录的 `.skillignore` 或 `.skillignore.local` 中[已禁用](/docs/reference/commands/enable)的技能不会被 collect，即使使用 `--force`。[Target 命名](/docs/understand/sync-modes#target-naming)为 `standard` 或 `prefixed` 时，无法从目标文件夹的名称识别出按路径禁用的嵌套技能（如 `frontend/foo`），因此本地的 `foo` 仍会作为单独的技能被 collect。在 agents source 的 `.agentignore` 或 `.agentignore.local` 中禁用的 agent 同样不会被 collect。
 
 ## 会发生什么
 
@@ -41,10 +41,6 @@ flowchart TD
 
 :::tip
 在收集过程中会自动排除 `.git/` 目录。如果你直接把某个 skill 仓库 git clone 到了 target 目录中，只有 skill 内容会被复制——仓库元数据会被保留在原处。
-:::
-
-:::note
-Web 仪表盘的 **Collect** 页面目前仅支持 skills。如需 `collect agents`，请使用 CLI。
 :::
 
 ## 选项

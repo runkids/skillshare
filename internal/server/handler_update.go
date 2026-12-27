@@ -307,16 +307,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 	}
 
-	var target *install.AgentInfo
-	for i := range discovery.Agents {
-		candidate := discovery.Agents[i]
-		if candidate.Path == entry.Subdir ||
-			candidate.FileName == filepath.Base(localAgent.RelPath) ||
-			candidate.Name == filepath.Base(metaKey) {
-			target = &discovery.Agents[i]
-			break
-		}
-	}
+	target := discovery.InstalledAgent(s.agentsStore, metaKey, s.parseOpts())
 	if target == nil {
 		return updateResultItem{
 			Name:    metaKey,
@@ -336,14 +327,13 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: locallyModifiedMessage}
 	}
 
-	destDir := agentsSource
 	opts := install.InstallOptions{
 		Kind:           "agent",
 		Force:          force,
 		Update:         true,
 		SkipAudit:      skipAudit,
 		AuditThreshold: s.updateAuditThreshold(),
-		SourceDir:      agentsSource,
+		ParseOptions:   s.parseOpts(),
 	}
 	if s.IsProjectMode() {
 		opts.AuditProjectRoot = s.projectRoot
@@ -351,7 +341,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 	if modified {
 		opts.MergeBase = entry
 	}
-	res, err := install.UpdateAgentFromDiscovery(discovery, *target, destDir, opts)
+	res, err := install.UpdateInstalledAgent(discovery, s.agentsStore, agentsSource, metaKey, opts)
 	if err != nil {
 		return updateFailure(metaKey, "agent", err)
 	}
@@ -657,8 +647,9 @@ func (b *skillBatch) update(name string) updateResultItem {
 func (b *skillBatch) updateRepo(repoURL, branch string) {
 	s := b.s
 	sourceDir := s.cfg.EffectiveSkillsSource()
-	targets := make(map[string]string) // skill path → repo subdir
-	owners := make(map[string]string)  // skill path → skill name
+	targets := make(map[string]string) // repo subdir → skill path
+	owners := make(map[string]string)  // repo subdir → skill name
+	sources := make(map[string]string) // skill name → the source its record keeps
 	for _, name := range b.names {
 		if _, ok := b.done[name]; ok {
 			continue
@@ -687,8 +678,17 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		if subdir == "" {
 			subdir = "."
 		}
-		targets[skillPath] = subdir
-		owners[skillPath] = name
+		if owners[subdir] == name {
+			continue // named twice in the request
+		}
+		if _, taken := targets[subdir]; taken {
+			// A second local copy of the same repo path updates on its own.
+			b.done[name] = s.updateRegularSkill(name, skillPath, b.force, b.skipAudit, b.merge, b.follow)
+			continue
+		}
+		targets[subdir] = skillPath
+		owners[subdir] = name
+		sources[name] = install.RecordedSourceString(entry, s.parseOpts())
 	}
 	if len(targets) == 0 {
 		return
@@ -697,28 +697,43 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	opts := s.skillUpdateOpts(b.force, b.skipAudit)
 	opts.SourceFollow = b.follow
 	res, err := install.UpdateSkillsFromRepo(repoURL, branch, targets, opts)
-	for skillPath, name := range owners {
+	for subdir, name := range owners {
 		item := updateResultItem{Name: name}
 		switch {
 		case err != nil:
 			item.Action, item.Message = "error", err.Error()
-		case res.Errors[skillPath] != nil:
-			item.Action, item.Message = "error", res.Errors[skillPath].Error()
-		case res.Results[skillPath] != nil:
+		case res.Errors[subdir] != nil:
+			item.Action, item.Message = "error", res.Errors[subdir].Error()
+		case res.Results[subdir] != nil:
 			item.Action, item.Message = "updated", "reinstalled from source"
-			if label := res.Results[skillPath].AuditRiskLabel; label != "" {
-				item.AuditRiskScore = res.Results[skillPath].AuditRiskScore
+			if label := res.Results[subdir].AuditRiskLabel; label != "" {
+				item.AuditRiskScore = res.Results[subdir].AuditRiskScore
 				item.AuditRiskLabel = label
 			}
-		case res.Current[skillPath]:
+		case res.Current[subdir]:
 			item.Action = "up-to-date"
 		default:
 			item.Action = "skipped"
 		}
 		b.done[name] = item
 	}
-	if err == nil {
-		s.reloadSkillsStore()
+	if err != nil || s.reloadSkillsStore() != nil {
+		return
+	}
+	// The shared fetch records each source in the repository's canonical
+	// spelling. Declarations match the spelling a skill was installed with, so
+	// the record keeps it, as updating one skill does.
+	respelled := false
+	for name, source := range sources {
+		if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != source && b.done[name].Action == "updated" {
+			entry.Source = source
+			respelled = true
+		}
+	}
+	if respelled {
+		if saveErr := s.skillsStore.Save(sourceDir); saveErr != nil {
+			log.Printf("warning: failed to keep recorded sources: %v", saveErr)
+		}
 	}
 }
 

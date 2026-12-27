@@ -65,7 +65,10 @@ func cmdCollect(args []string) error {
 	applyModeLabel(mode)
 
 	kind, rest := parseKindArg(rest)
-	opts := parseCollectOptions(rest)
+	opts, err := parseCollectOptions(rest)
+	if err != nil {
+		return err
+	}
 	scope := "global"
 	cfgPath := config.ConfigPath()
 	if mode == modeProject {

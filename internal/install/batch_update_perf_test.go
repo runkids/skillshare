@@ -29,14 +29,14 @@ func TestUpdateSkillsFromRepo_SkipsSkillCurrentInStore(t *testing.T) {
 
 	sourceDir := t.TempDir()
 	dest := filepath.Join(sourceDir, "my-skill")
-	targets := map[string]string{dest: "skills/my-skill"}
+	targets := map[string]string{"skills/my-skill": dest}
 	opts := InstallOptions{Update: true, Force: true, SkipAudit: true, SourceDir: sourceDir}
 
 	first, err := UpdateSkillsFromRepo("file://"+repo, "", targets, opts)
 	if err != nil {
 		t.Fatalf("initial install: %v", err)
 	}
-	if first.Results[dest] == nil {
+	if first.Results["skills/my-skill"] == nil {
 		t.Fatalf("expected initial install, errors=%v", first.Errors)
 	}
 
@@ -44,7 +44,7 @@ func TestUpdateSkillsFromRepo_SkipsSkillCurrentInStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second update: %v", err)
 	}
-	if second.Results[dest] != nil || !second.Current[dest] {
+	if second.Results["skills/my-skill"] != nil || !second.Current["skills/my-skill"] {
 		t.Fatalf("expected unchanged skill to be skipped as current, results=%v current=%v errors=%v",
 			second.Results, second.Current, second.Errors)
 	}
@@ -60,7 +60,7 @@ func TestUpdateSkillsFromRepo_SkipsSkillCurrentInStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("restore update: %v", err)
 	}
-	if restored.Results[dest] == nil {
+	if restored.Results["skills/my-skill"] == nil {
 		t.Fatalf("deleted install must be reinstalled, current=%v errors=%v", restored.Current, restored.Errors)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); err != nil {
@@ -72,7 +72,7 @@ func TestUpdateSkillsFromRepo_SkipsSkillCurrentInStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("forced update: %v", err)
 	}
-	if forced.Results[dest] == nil {
+	if forced.Results["skills/my-skill"] == nil {
 		t.Fatalf("Reinstall must bypass the fast path, current=%v errors=%v", forced.Current, forced.Errors)
 	}
 }
@@ -87,8 +87,8 @@ func TestUpdateSkillsFromRepo_TreeMatchKeepsStore(t *testing.T) {
 
 	sourceDir := t.TempDir()
 	targets := map[string]string{
-		filepath.Join(sourceDir, "alpha"): "skills/alpha",
-		filepath.Join(sourceDir, "beta"):  "skills/beta",
+		"skills/alpha": filepath.Join(sourceDir, "alpha"),
+		"skills/beta":  filepath.Join(sourceDir, "beta"),
 	}
 	opts := InstallOptions{Update: true, Force: true, SkipAudit: true, SourceDir: sourceDir}
 	if _, err := UpdateSkillsFromRepo("file://"+repo, "", targets, opts); err != nil {
@@ -110,7 +110,7 @@ func TestUpdateSkillsFromRepo_TreeMatchKeepsStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !result.Current[filepath.Join(sourceDir, "alpha")] || !result.Current[filepath.Join(sourceDir, "beta")] {
+	if !result.Current["skills/alpha"] || !result.Current["skills/beta"] {
 		t.Fatalf("expected tree-hash match to skip, results=%v errors=%v", result.Results, result.Errors)
 	}
 	if after, _ := os.ReadFile(metaPath); string(after) != string(before) {

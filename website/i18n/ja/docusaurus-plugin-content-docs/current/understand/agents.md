@@ -194,6 +194,7 @@ skillshare collect -p agents --json
 - 既存の Source agent はデフォルトでスキップされます
 - 既存の Source agent を上書きするには `--force` を使用します
 - `--json` は確認プロンプトをスキップします。既存の Source agent を上書きするには引き続き `--force` が必要です
+- `.agentignore` または `.agentignore.local` で[無効化](#agentignore)されている agent は、`--force` を付けても collect されません
 - agent [extension](#extensions) を持つ Target には変換済みのファイルが格納されているため、collect の対象には決してなりません。`--all` はそれらをスキップし、個別に指定するとエラーになります
 
 ---
@@ -251,7 +252,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI コマンド
 
-ほとんどのコマンドは、agent に範囲を絞るための `agents` 位置引数または `--kind agent` フラグを受け付けます。
+agent に範囲を絞るには、ほとんどのコマンドで `agents` 位置引数を、`install`、`enable`、`disable` では `--kind agent` を使います。
 
 | コマンド | 例 | 動作内容 |
 |---------|---------|--------------|

@@ -265,13 +265,13 @@ TUI（`e` キー）と Web UI の Target メニューからも操作できます
 設定から Extras を削除します。
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source ファイルは残ります。ディレクトリの Extras は sync 済みの Target を残します。[単一ファイルの Extras](#single-file-extras) は Target を復元してから設定エントリを削除します。復元に失敗した場合は、再試行できるよう設定を残します。
+Source ファイルは残ります。ディレクトリの Extras は sync 済みのファイルを Target に残します。`sync` は設定にある Extras だけを処理するため、後から削除することもありません。`--prune` を付けると、Extras と一緒に削除します。対象は source へのリンク、sync が作成したコピー、source を指したままの `symlink` Target です。そのフォルダーにある自分のファイルは残ります。sync 済みのファイルと同じ名前でも、sync がスキップしたファイルや自分で編集したファイルは残り、コマンドがその名前を表示します。Target を片付けられない場合、設定エントリは残ります。[単一ファイルの Extras](#single-file-extras) は Target を復元してから設定エントリを削除します。復元に失敗した場合は、再試行できるよう設定を残します。
 
-`--prune` は [project の extra](#project-extras) にのみ適用されます。宣言を削除する前に、その extra が project フォルダーに配置したものを取り除きます。付けない場合は宣言だけが削除され、配置済みのファイルは残ります。
+[project の extra](#project-extras) では、`--prune` は project フォルダーを対象にします。宣言を削除する前に、その extra が project フォルダーに配置したものを取り除きます。付けない場合は宣言だけが削除され、配置済みのファイルは残ります。
 
 ### `extras collect`
 

@@ -67,6 +67,7 @@ internal/audit/rules_mutate.go	writeRulesFile	os.MkdirAll	filepath.Dir(path)	con
 internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
+internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
 internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	timestampDir	backup
@@ -105,13 +106,11 @@ internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.MkdirTemp	""	tmp
 internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.RemoveAll	tmpDir	tmp
 internal/config/config.go	decodeConfig	os.Rename	tmpPath, dest	config
 internal/config/config.go	decodeConfig	os.WriteFile	tmpPath	config
-internal/config/config.go	migrateSkillsToRegistry	os.WriteFile	configPath	config
 internal/config/extras_migrate.go	MigrateExtrasDir	os.MkdirAll	filepath.Join(configDir, "extras")	extras
 internal/config/extras_migrate.go	MigrateExtrasDir	os.Rename	oldPath, newPath	extras
 internal/config/migrate.go	migrateDir	os.MkdirAll	filepath.Dir(newPath)	source-root
 internal/config/migrate.go	migrateDir	os.Rename	oldPath, newPath	source-root
 internal/config/project.go	(*ProjectConfig).SaveIn	os.MkdirAll	dir	config
-internal/config/project.go	(*ProjectConfig).SaveIn	os.WriteFile	path	config
 internal/config/project.go	LoadProject	os.Chmod	f.Name()	config
 internal/config/project.go	LoadProject	os.CreateTemp	filepath.Dir(dest)	config
 internal/config/project.go	LoadProject	os.Remove	f.Name()	config
@@ -120,14 +119,19 @@ internal/config/registry.go	(*Registry).Save	os.MkdirAll	dir	source-unmigrated
 internal/config/registry.go	(*Registry).Save	os.WriteFile	path	source-unmigrated
 internal/config/registry.go	MigrateRegistryToSource	os.Remove	oldPath	source-unmigrated
 internal/config/registry.go	MigrateRegistryToSource	os.WriteFile	newPath	source-unmigrated
-internal/config/save_candidate.go	(*SaveCandidate).write	os.MkdirAll	dir	config
-internal/config/save_candidate.go	(*SaveCandidate).write	os.OpenFile	tmpPath	config
+internal/config/save_candidate.go	(*SaveCandidate).write	os.MkdirAll	filepath.Dir(dest)	config
 internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	dest	config
-internal/config/save_candidate.go	(*SaveCandidate).write	os.Remove	tmp.Name()	config
-internal/config/save_candidate.go	(*SaveCandidate).write	os.Rename	tmp.Name(), dest	config
+internal/config/save_candidate.go	WriteFile	os.OpenFile	path	config
+internal/config/save_candidate.go	WriteFile	os.WriteFile	path	config
+internal/config/save_candidate.go	replaceFile	os.OpenFile	tmpPath	config
+internal/config/save_candidate.go	replaceFile	os.Remove	tmpPath	config
+internal/config/save_candidate.go	replaceFile	os.Rename	tmpPath, dest	config
 internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
 internal/git/scope.go	DisableNestedRepo	os.Rename	gitDir, disabled	source-unmigrated
 internal/git/scope.go	InitScopeRepo	os.MkdirAll	dir	source-unmigrated
+internal/git/scope.go	PreviewStatus	os.MkdirTemp	""	tmp
+internal/git/scope.go	PreviewStatus	os.RemoveAll	tmp	tmp
+internal/git/scope.go	PreviewStatus	os.WriteFile	copied	tmp
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	appendGitignoreLine	os.WriteFile	gitignore	source-unmigrated
@@ -270,6 +274,7 @@ internal/mcp/write.go	atomicWrite	os.Rename	file.Name(), path	plugin
 internal/memory/commit.go	commitNote	os.Rename	draft, path	extras
 internal/memory/commit.go	createExclusive	os.OpenFile	path	extras
 internal/memory/commit.go	createExclusive	os.Remove	path	extras
+internal/memory/commit.go	lockWrites	os.MkdirAll	state	config
 internal/memory/commit.go	removeNote	os.Remove	path	extras
 internal/memory/guidance_plan.go	commitGuidanceChange	os.MkdirAll	filepath.Dir(c.Path)	plugin
 internal/memory/move.go	Move	os.MkdirAll	filepath.Dir(destination)	extras
@@ -359,7 +364,6 @@ internal/server/handler_agentignore.go	(*Server).handlePutAgentignore	os.Remove	
 internal/server/handler_agentignore.go	(*Server).handlePutAgentignore	os.WriteFile	ignorePath	agents
 internal/server/handler_audit.go	(*Server).handlePutAuditRules	os.MkdirAll	filepath.Dir(path)	config
 internal/server/handler_audit.go	(*Server).handlePutAuditRules	os.WriteFile	path	config
-internal/server/handler_config.go	(*Server).handlePutConfig	os.WriteFile	path	config
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.MkdirAll	dirPath	source-unmigrated
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.MkdirAll	skillDir	source-unmigrated
 internal/server/handler_create_skill.go	(*Server).handleCreateSkill	os.RemoveAll	skillDir	source-unmigrated
@@ -388,7 +392,6 @@ internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
 internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
-internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	tgtFile	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	tgtFile	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.WriteFile	tgtFile	target
@@ -402,16 +405,15 @@ internal/sync/agent_sync.go	syncAgentsMerge	os.Remove	targetPath	target
 internal/sync/agent_sync.go	syncAgentsMerge	os.Remove	targetPath	target
 internal/sync/agent_sync.go	syncAgentsMergeCopy	os.MkdirAll	targetDir	target
 internal/sync/agent_sync.go	syncAgentsMergeCopy	os.Remove	targetPath	target
-internal/sync/agent_sync.go	syncAgentsSymlink	os.MkdirAll	filepath.Dir(targetDir)	target
 internal/sync/agent_sync.go	syncAgentsSymlink	os.Remove	targetDir	target
 internal/sync/agent_sync.go	syncAgentsSymlink	os.RemoveAll	targetDir	target
 internal/sync/copy.go	pruneOrphanCopiesWithConfig	os.RemoveAll	entryPath	target
 internal/sync/copy.go	SyncTargetCopyWithSkillsOptions	os.Remove	targetSkillPath	target
-internal/sync/copy.go	SyncTargetCopyWithSkillsOptions	os.RemoveAll	targetSkillPath	target
-internal/sync/copy.go	SyncTargetCopyWithSkillsOptions	os.RemoveAll	targetSkillPath	target
-internal/sync/copy.go	copySkillToTarget	os.Chmod	skillFile	target
-internal/sync/copy.go	copySkillToTarget	os.Chmod	skillFile	target
 internal/sync/copy.go	copySkillToTarget	os.RemoveAll	dst	target
+internal/sync/copy.go	copySkillToTarget	os.RemoveAll	staged	target
+internal/sync/copy.go	copySkillToTarget	os.Rename	staged, dst	target
+internal/sync/copy.go	setCopiedName	os.Chmod	skillFile	target
+internal/sync/copy.go	setCopiedName	os.Chmod	skillFile	target
 internal/sync/detach_target.go	<package>	os.Remove	<ref>	target
 internal/sync/detach_target.go	copySkillDir	os.MkdirAll	dstPath	target
 internal/sync/detach_target.go	copySkillDir	os.OpenFile	dstPath	target
@@ -482,7 +484,10 @@ internal/sync/file_backups.go	RestoreFileBackup	os.Symlink	v.LinkTo, path	target
 internal/sync/file_backups.go	RestoreFileBackup	os.WriteFile	path	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target
-internal/sync/manifest.go	WriteManifest	os.WriteFile	filepath.Join(targetPath, ManifestFile)	target
+internal/sync/manifest.go	WriteManifest	os.CreateTemp	filepath.Dir(path)	target
+internal/sync/manifest.go	WriteManifest	os.Remove	tmp.Name()	target
+internal/sync/manifest.go	WriteManifest	os.Rename	tmp.Name(), path	target
+internal/sync/manifest.go	WriteManifest	os.WriteFile	path	target
 internal/sync/relative.go	reformatLink	os.Remove	linkPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
@@ -514,8 +519,6 @@ internal/sync/sync.go	copyDirectoryWithState	os.MkdirAll	dstPath	source-unmigrat
 internal/sync/sync.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/sync/sync.go	createPendingDirs	os.MkdirAll	dir	target
 internal/sync/sync.go	ensureRealTargetDir	os.MkdirAll	targetPath	target
-internal/sync/sync.go	ensureRealTargetDir	os.MkdirAll	targetPath	target
-internal/sync/sync.go	ensureRealTargetDir	os.Remove	targetPath	target
 internal/sync/sync.go	mergeDirectories	os.MkdirAll	dstPath	source-unmigrated
 internal/sync/sync.go	replaceWithLink	os.Remove	path	target
 internal/sync/sync.go	replaceWithLink	os.RemoveAll	parked	target
@@ -523,6 +526,8 @@ internal/sync/sync.go	replaceWithLink	os.Rename	parked, path	target
 internal/sync/sync.go	replaceWithLink	os.Rename	path, parked	target
 internal/sync/target_naming_migration.go	selectActiveTargetNameForSync	os.Rename	legacyPath, desiredPath	target
 internal/sync/target_naming_migration.go	selectActiveTargetNameForSync	os.Rename	desiredPath, legacyPath	target
+internal/sync/target_root.go	leaveSymlinkMode	os.MkdirAll	path	target
+internal/sync/target_root.go	leaveSymlinkMode	os.Remove	path	target
 internal/testutil/git_helpers.go	SeedRemoteBranch	os.MkdirAll	filepath.Dir(full)	test-helper
 internal/testutil/git_helpers.go	SeedRemoteBranch	os.WriteFile	full	test-helper
 internal/testutil/testutil.go	(*Sandbox).CreateNestedSkill	os.MkdirAll	skillDir	test-helper
@@ -598,6 +603,5 @@ internal/version/check.go	cleanupLegacyCache	os.Remove	parentDir	config
 internal/version/check.go	saveCacheAt	os.MkdirAll	filepath.Dir(cachePath)	config
 internal/version/check.go	saveCacheAt	os.WriteFile	cachePath	config
 internal/config/config.go	(*Config).Save	os.MkdirAll	dir	config
-internal/config/config.go	(*Config).Save	os.WriteFile	path	config
 internal/plugin/state.go	(*Service).saveState	os.MkdirAll	s.managedRoot()	config
 internal/testutil/private_git.go	ServePrivateGit	os.Mkdir	filepath.Join(root, "org")	test-helper

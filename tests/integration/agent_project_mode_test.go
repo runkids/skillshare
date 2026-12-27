@@ -183,6 +183,17 @@ func TestSyncProject_AgentsSymlinkModeUsesRelativeSymlink(t *testing.T) {
 `)
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
+	for _, args := range [][]string{
+		{"sync", "agents", "-p", "--dry-run"},
+		{"sync", "agents", "-p", "--dry-run", "--json"},
+	} {
+		preview := sb.RunCLIInDir(projectDir, args...)
+		preview.AssertSuccess(t)
+		if _, err := os.Lstat(filepath.Join(projectDir, ".claude")); !os.IsNotExist(err) {
+			t.Fatalf("%v should leave .claude absent, got Lstat error %v", args, err)
+		}
+	}
+
 	result := sb.RunCLIInDir(projectDir, "sync", "-p", "agents")
 	result.AssertSuccess(t)
 
