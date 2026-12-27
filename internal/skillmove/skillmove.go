@@ -234,18 +234,16 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 	if repo, ok := install.TrackedAncestor(o.SourceDir, dest+"/x", o.Follow); ok {
 		return "", &Refusal{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
 	}
-	if err := validate.IntoPath(dest); err != nil {
-		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
-	}
 	prefix := ""
 	for _, seg := range strings.Split(dest, "/") {
 		prefix = path.Join(prefix, seg)
 		abs := filepath.Join(o.SourceDir, filepath.FromSlash(prefix))
 		info, err := os.Lstat(abs)
 		linked := err == nil && utils.IsLinkMode(abs, info.Mode())
+		if err != nil {
+			break
+		}
 		switch {
-		case err != nil:
-			return dest, nil // the rest does not exist yet
 		case linked && !o.Install:
 			return "", &Refusal{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
 		case linked:
@@ -255,6 +253,9 @@ func CheckDest(dest string, o Options) (string, *Refusal) {
 		if _, err := os.Stat(filepath.Join(abs, "SKILL.md")); err == nil {
 			return "", &Refusal{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
 		}
+	}
+	if err := validate.IntoPath(dest); err != nil {
+		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
 	}
 	return dest, nil
 }
@@ -663,6 +664,7 @@ func Run(planned []Planned, o Options) Outcome {
 			p.Err = &Refusal{CodeMoveFailed, fmt.Sprintf("cannot move %s: %v", p.From, err)}
 			continue
 		}
+		root.RemoveEmptyParents(filepath.FromSlash(p.From))
 		moved = append(moved, p)
 	}
 	if len(moved) > 0 {
@@ -712,10 +714,18 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))
 	}
 	maps.Copy(rules, pins)
-	data, err := os.ReadFile(filepath.Join(o.SourceDir, ".skillignore"))
+	ignoreFile := filepath.Join(o.SourceDir, ".skillignore")
+	data, err := os.ReadFile(ignoreFile)
 	if err == nil {
 		if out, changed := skillignore.RenamePatterns(string(data), rules); changed {
-			note("update .skillignore", root.WriteFileAtomic(".skillignore", []byte(out), 0o644))
+			if utils.IsSymlinkOrJunction(ignoreFile) {
+				// Through the user's link, as disable and enable write it. Left
+				// at the old path, the rule would enable a disabled skill.
+				err = os.WriteFile(ignoreFile, []byte(out), 0o644)
+			} else {
+				err = root.WriteFileAtomic(".skillignore", []byte(out), 0o644)
+			}
+			note("update .skillignore", err)
 		}
 	} else if !os.IsNotExist(err) {
 		note("read .skillignore", err)

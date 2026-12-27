@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **85 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **86 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -98,6 +98,7 @@ skillshare は、共有の Universal target を含む **85 の組み込み targe
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -195,6 +196,7 @@ skillshare は、共有の Universal target を含む **85 の組み込み targe
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>

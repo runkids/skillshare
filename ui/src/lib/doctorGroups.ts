@@ -71,6 +71,7 @@ const CATEGORY: Record<string, DoctorCategory> = {
   theme: 'setup',
   skills_validity: 'skills',
   skill_integrity: 'skills',
+  lockfile: 'skills',
   skill_targets_field: 'skills',
   bundled_references: 'skills',
   duplicate_skills: 'skills',

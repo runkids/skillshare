@@ -614,3 +614,40 @@ func TestCheckSharedTargetPaths_ProjectWithoutSkillsPrunesTheFolder(t *testing.T
 		t.Errorf("suggestion %q does not stop mine, the target whose skills can be turned off", c.Suggestions[0])
 	}
 }
+
+// Regression for #1859: the check compared paths as text and stopped before it
+// saw targets that meet in one folder through a link.
+func TestCheckSharedTargetPaths_FolderReachedThroughALink(t *testing.T) {
+	dir := t.TempDir()
+	shared, source := filepath.Join(dir, "shared"), filepath.Join(dir, "source")
+	check := func(folder string) *doctorResult {
+		t.Helper()
+		if err := os.Mkdir(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		one, two := folder+"-one", folder+"-two"
+		for _, link := range []string{one, two} {
+			if err := os.Symlink(folder, link); err != nil {
+				t.Skipf("symlink not supported: %v", err)
+			}
+		}
+		r := &doctorResult{}
+		checkSharedTargetPaths(&config.Config{Source: source, Targets: map[string]config.TargetConfig{
+			"claude":    {Skills: &config.ResourceTargetConfig{Path: one, Include: []string{"a*"}}},
+			"universal": {Skills: &config.ResourceTargetConfig{Path: two, Include: []string{"b*"}}},
+		}}, r, false)
+		return r
+	}
+
+	r := check(shared)
+	if r.warnings != 1 || len(r.checks) != 1 || len(r.checks[0].Details) != 1 {
+		t.Fatalf("want one warning, got %+v", r.checks)
+	}
+	if d := r.checks[0].Details[0]; !strings.Contains(d, "claude, universal (different settings") {
+		t.Errorf("detail = %q", d)
+	}
+	// Left from symlink mode: the next sync gives each target its own folder.
+	if r := check(source); r.warnings != 0 {
+		t.Errorf("links to the source are not a shared folder, got %+v", r.checks)
+	}
+}

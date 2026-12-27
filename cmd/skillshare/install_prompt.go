@@ -150,7 +150,6 @@ func promptMultiSelect(skills []install.SkillInfo) ([]install.SkillInfo, error) 
 
 // selectSkills routes to the appropriate skill selection method:
 // --skill filter, --all/--yes auto-select, or interactive prompt.
-// Callers are expected to apply --exclude filtering before calling this function.
 func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]install.SkillInfo, error) {
 	switch {
 	case opts.HasSkillFilter():

@@ -1,6 +1,8 @@
 package check
 
 import (
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -27,6 +29,11 @@ type AgentCheckResult struct {
 	// recorded no branch. Only the dashboard links with it, so check --json
 	// leaves it out.
 	DefaultBranch string `json:"-"`
+	// LocalSourceChanged marks a drifted agent whose local source changed too.
+	// Unlike UpstreamChanged there is no recorded version to merge from.
+	LocalSourceChanged bool `json:"-"`
+	// localHash is the recorded hash of an agent installed from a local folder.
+	localHash string
 	// treeHash is the git blob hash of the agent file it was installed from.
 	treeHash string
 }
@@ -159,6 +166,9 @@ func checkOneAgent(store *install.MetadataStore, sourcePath, relPath string) Age
 		result.Status = "local"
 		return result
 	}
+	if entry.IsLocalSource() {
+		result.localHash = entry.FileHashes[fileName]
+	}
 
 	currentHash, err := utils.FileHashFormatted(sourcePath)
 	if err != nil {
@@ -175,6 +185,35 @@ func checkOneAgent(store *install.MetadataStore, sourcePath, relPath string) Age
 	}
 
 	return result
+}
+
+// CompareLocalAgentSources checks the agents installed from a local folder
+// against the file they were installed from. projectRoot is the base of
+// relative sources; "" in global mode.
+func CompareLocalAgentSources(results []AgentCheckResult, projectRoot string) {
+	for i := range results {
+		r := &results[i]
+		if r.localHash == "" || r.Status == "error" {
+			continue
+		}
+		path, ok := install.RecordedLocalPath(r.Source, projectRoot)
+		if !ok {
+			continue
+		}
+		hash, err := utils.FileHashFormatted(path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			r.Status, r.Message = "error", "local source not found: "+path
+		case err != nil:
+			r.Status, r.Message = "error", "cannot read local source: "+err.Error()
+		case hash == r.localHash:
+		case r.Status == "up_to_date":
+			r.Status, r.Message = "update_available", "local source changed"
+		case r.Status == "drifted":
+			r.LocalSourceChanged = true
+			r.Message += "; its source changed too (update it with --force to replace your edits)"
+		}
+	}
 }
 
 // agentRemotes groups the agents that have RepoURL + Version by the remote

@@ -104,7 +104,7 @@ Next
 
 A failed copy leaves the source as it was: nothing is added for a new item, and `--force` keeps the existing one. Fix the cause and run `collect` again.
 
-## Handling Conflicts
+## Handling Conflicts {#handling-conflicts}
 
 If an item already exists in source, collection skips it by default:
 
@@ -130,6 +130,8 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+Even with `--force`, `collect` skips a skill if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing the folder could delete them. To collect it anyway, rename its folder in the target, and the `name:` in its `SKILL.md` to match.
 
 ## Workflow
 

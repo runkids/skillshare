@@ -119,8 +119,10 @@ func TestClassifyLocal(t *testing.T) {
 func TestLocalCountMatchesCollect(t *testing.T) {
 	target, source := localKindFixture(t)
 	for mode, check := range map[string]func(string, string) (TargetStatus, int, int){
-		"merge": CheckStatusMerge,
-		"copy":  CheckStatusCopy,
+		"merge": func(target, source string) (TargetStatus, int, int) {
+			return CheckStatusMerge(target, source)
+		},
+		"copy": CheckStatusCopy,
 	} {
 		skills, err := FindLocalSkills(target, source, mode)
 		if err != nil {

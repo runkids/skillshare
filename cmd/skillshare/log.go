@@ -51,7 +51,8 @@ func runLog(args []string, configPath string) error {
 	var filter oplog.Filter
 
 	for i := 0; i < len(args); i++ {
-		switch args[i] {
+		arg := args[i]
+		switch arg {
 		case "--audit", "-a":
 			auditOnly = true
 		case "--clear", "-c":
@@ -63,41 +64,49 @@ func runLog(args []string, configPath string) error {
 		case "--stats":
 			stats = true
 		case "--cmd":
-			if i+1 < len(args) {
-				i++
-				filter.Cmd = args[i]
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", arg)
 			}
+			val := strings.TrimSpace(args[i+1])
+			if val == "" || strings.HasPrefix(val, "-") {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			i++
+			filter.Cmd = args[i]
 		case "--status":
-			if i+1 < len(args) {
-				i++
-				filter.Status = args[i]
-				if !slices.Contains(logStatuses, strings.ToLower(filter.Status)) {
-					return fmt.Errorf("unknown status %q: use %s", filter.Status, strings.Join(logStatuses, ", "))
-				}
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			i++
+			filter.Status = args[i]
+			if !slices.Contains(logStatuses, strings.ToLower(filter.Status)) {
+				return fmt.Errorf("unknown status %q: use %s", filter.Status, strings.Join(logStatuses, ", "))
 			}
 		case "--since":
-			if i+1 < len(args) {
-				i++
-				t, err := oplog.ParseSince(args[i])
-				if err != nil {
-					return err
-				}
-				filter.Since = t
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			t, err := oplog.ParseSince(args[i])
+			if err != nil {
+				return err
+			}
+			filter.Since = t
 		case "--tail", "-t":
-			if i+1 < len(args) {
-				i++
-				n, err := strconv.Atoi(args[i])
-				if err != nil || n <= 0 {
-					return fmt.Errorf("invalid --tail value %q: use a number above 0", args[i])
-				}
-				limit = n
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			n, err := strconv.Atoi(args[i])
+			if err != nil || n <= 0 {
+				return fmt.Errorf("invalid --tail value %q: use a number above 0", args[i])
+			}
+			limit = n
 		case "--help", "-h":
 			printLogHelp()
 			return nil
 		default:
-			return unknownArg(args[i])
+			return unknownArg(arg)
 		}
 	}
 

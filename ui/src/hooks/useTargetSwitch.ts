@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, type Skill } from '../api/client';
+import { api, ApiError, type Skill } from '../api/client';
 import { invalidate } from '../lib/queryEvents';
 
 /**
@@ -15,13 +15,18 @@ export function useTargetSwitch() {
     onSettled: () => invalidate(queryClient, 'skillTargetFilterChanged'),
   });
   // Drops each skill's own targets limit, one at a time; a refused skill does not stop the rest.
+  // A busy project does: every further request would wait its full time and fail as well.
   const clearLimits = useMutation({
     mutationFn: async (skills: Skill[]) => {
       const failed: { skill: Skill; error: unknown }[] = [];
-      for (const skill of skills) {
+      for (const [i, skill] of skills.entries()) {
         try {
           await api.clearSkillTargets(skill.flatName);
         } catch (error) {
+          if (error instanceof ApiError && error.code === 'project_busy') {
+            failed.push(...skills.slice(i).map((rest) => ({ skill: rest, error })));
+            break;
+          }
           failed.push({ skill, error });
         }
       }

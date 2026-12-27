@@ -364,12 +364,16 @@ func TestCollect_PendingCopyToMerge(t *testing.T) {
 	sb.RunCLIInDir(dir, "target", "claude", "--mode", "copy", "-p").AssertSuccess(t)
 	notes := filepath.Join(source, "notes", "SKILL.md")
 	sb.WriteFile(notes, "# old")
+	sb.WriteProjectConfig(dir, "ignore: ['!.DS_Store']\ntargets:\n  - name: claude\n    skills:\n      mode: copy\n")
+	sb.WriteFile(filepath.Join(source, "notes", ".DS_Store"), "finder")
 	sb.WriteFile(filepath.Join(source, "team", "diary", "SKILL.md"), "# diary")
 	sb.RunCLIInDir(dir, "sync", "-p").AssertSuccess(t)
 	target := filepath.Join(dir, ".claude", "skills")
 	for _, skill := range []string{"notes", "team__diary"} {
 		sb.ReadFile(filepath.Join(target, skill, "SKILL.md"))
 	}
+	sb.ReadFile(filepath.Join(target, "notes", ".DS_Store"))
+	sb.WriteFile(filepath.Join(target, "notes", "__pycache__", "x.pyc"), "cache")
 	sb.WriteFile(notes, "# newer")
 	sb.WriteFile(filepath.Join(target, "own", "SKILL.md"), "# own")
 	sb.RunCLIInDir(dir, "target", "claude", "--mode", "merge", "-p").AssertSuccess(t)

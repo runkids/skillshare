@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { copyText } from '../lib/copyText';
 import { useToast } from './Toast';
 
 interface CopyButtonProps {
@@ -15,6 +16,7 @@ interface CopyButtonProps {
   errorMessage?: string;
   size?: number;
   strokeWidth?: number;
+  disabled?: boolean;
 }
 
 const baseClassName =
@@ -31,6 +33,7 @@ export default function CopyButton({
   errorMessage = 'Failed to copy to clipboard.',
   size = 12,
   strokeWidth = 2.5,
+  disabled,
 }: CopyButtonProps) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
@@ -46,7 +49,7 @@ export default function CopyButton({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       setCopied(true);
       if (resetTimeoutRef.current !== null) {
         window.clearTimeout(resetTimeoutRef.current);
@@ -69,6 +72,7 @@ export default function CopyButton({
     <button
       type="button"
       onClick={handleCopy}
+      disabled={disabled}
       className={unstyled ? className : className ? `${baseClassName} ${className}` : baseClassName}
       // A visible label says what the button does, so a hover tooltip would only repeat it
       title={label ? undefined : title}

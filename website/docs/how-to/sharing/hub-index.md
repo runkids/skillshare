@@ -226,6 +226,8 @@ source:     _team/frontend-skill
 
 This prevents relative paths from being misinterpreted as GitHub shorthand (`owner/repo`).
 
+A skill in a folder whose name contains a dot is written as `./team.one/skill`, because `team.one/skill` would read as a host.
+
 ### Pinning a Source to a Tag or Commit
 
 To pin an entry to a specific version, use a web URL with the ref in the path. The branch, tag or commit SHA after `tree/` or `blob/` (GitHub), `-/tree/` or `-/blob/` (GitLab), or `src/` (Bitbucket) is used as the install ref, the same as `install --branch`:

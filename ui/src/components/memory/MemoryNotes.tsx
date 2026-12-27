@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Plus, Search } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
-import type { MemoryNote } from '../../api/memory';
+import type { MemoryFinding, MemoryNote } from '../../api/memory';
 import { useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
@@ -14,66 +14,79 @@ import EmptyState from '../EmptyState';
 import { Input } from '../Input';
 import { PageSkeleton } from '../Skeleton';
 import { useToast } from '../Toast';
-import InstructionsEditorDialog from '../instructions/InstructionsEditorDialog';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
+import ProblemDialog from '../ProblemDialog';
+import ChecksDialog from './ChecksDialog';
+import ConnectDialog from './ConnectDialog';
 import MemoryBrowser from './MemoryBrowser';
 import MemoryGuidance from './MemoryGuidance';
-import { MemorySummary } from './MemoryOverview';
+import MemoryHandoffs from './MemoryHandoffs';
+import MemoryRecall from './MemoryRecall';
+import NoteFixDialog from './NoteFixDialog';
+import OrganizeDialog from './OrganizeDialog';
+import TaskBriefDialog from './TaskBriefDialog';
+import TrialDialog from './TrialDialog';
+import type { MemoryDialog } from './memoryDialog';
+import { useMemoryChecks } from './useMemoryChecks';
 import { Checkbox } from '../Checkbox';
 import { invalidate } from '../../lib/queryEvents';
+import { needsFileSync } from './guidanceFiles';
+import { useHandoffDraft } from './useHandoffDraft';
 
-/** creating: the New note dialog, opened from the page header. */
+const NO_FINDINGS: MemoryFinding[] = [];
+
+/** The Memory tab. */
 export default function MemoryNotes({
-  creating,
-  setCreating,
+  dialog,
+  setDialog,
 }: {
-  creating: boolean;
-  setCreating: (open: boolean) => void;
+  /** Opened from the page header too, so the page holds it. */
+  dialog: MemoryDialog | null;
+  setDialog: (dialog: MemoryDialog | null) => void;
 }) {
   const t = useT();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<MemoryNote | null>(null);
+  const [fixing, setFixing] = useState<MemoryFinding | { superseded: MemoryNote } | null>(null);
   const [deleting, setDeleting] = useState<MemoryNote | null>(null);
   const [moving, setMoving] = useState<MemoryNote | null>(null);
   const [newPath, setNewPath] = useState('');
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [linkIndex, setLinkIndex] = useState(true);
   const [notice, setNotice] = useState('');
+  const [handoffDraft, setHandoffDraft] = useHandoffDraft();
   const [backupPath, setBackupPath] = useState('');
+  const query = search.trim();
   const { data, isPending, error } = useQuery({
-    placeholderData: keepPreviousData,
-    queryKey: queryKeys.memory.list(search),
-    queryFn: () => api.listMemoryNotes(search),
-    staleTime: staleTimes.extras,
-  });
-  const { data: allNotes } = useQuery({
-    queryKey: queryKeys.memory.list(''),
+    queryKey: queryKeys.memory.list,
     queryFn: () => api.listMemoryNotes(),
-    enabled: !!search,
     staleTime: staleTimes.extras,
   });
+  // The note being edited stays when an agent moves or deletes it, even as the last one: a draft may
+  // be in its editor.
+  const editing = params.has('edit') ? params.get('note') : null;
+  const listed = data?.notes.find((note) => note.path === editing);
+  const [lastListed, setLastListed] = useState<MemoryNote>();
+  if (listed && listed !== lastListed) setLastListed(listed);
+  const held = lastListed?.path === editing ? lastListed : undefined;
+  const { data: findings = NO_FINDINGS } = useMemoryChecks(!!data?.notes.length);
+  const { data: guidance } = useQuery({
+    queryKey: queryKeys.memory.guidance,
+    queryFn: api.getMemoryGuidance,
+    enabled: !!data?.initialized,
+    staleTime: staleTimes.extras,
+  });
+  const closeDialog = () => setDialog(null);
   const errorMessage = (error: unknown) =>
     error instanceof ApiError && error.code === 'memory_conflict'
       ? t('memory.conflict')
       : error instanceof ApiError && error.code === 'memory_destination_exists'
         ? t('memory.destinationExists')
         : instructionsErrorMessage(error, t);
-  const refresh = () => void invalidate(queryClient, 'memoryNotesChanged');
-  const initialize = async () => {
-    setBusy(true);
-    try {
-      await api.initMemory();
-      refresh();
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const refresh = () => invalidate(queryClient, 'memoryNotesChanged');
   const remove = async () => {
     if (!deleting || busy) return;
     setBusy(true);
@@ -81,13 +94,43 @@ export default function MemoryNotes({
       await api.deleteMemoryNote(deleting.path, deleting.version);
       setBackupPath(`${data?.root}/${deleting.path}`);
       setDeleting(null);
-      setEditing(null);
-      refresh();
+      void refresh();
       toast(t('memory.deleted'), 'success');
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
       setBusy(false);
+    }
+  };
+  /** Moves to a note. An editor with a draft asks before it lets go. */
+  const openNote = (path: string, edit = false) => {
+    setSearch('');
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('note', path);
+      if (edit) next.set('edit', '1');
+      else next.delete('edit');
+      return next;
+    });
+  };
+  const endEdit = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('edit');
+        return next;
+      },
+      { replace: true },
+    );
+  const keepContent = (note: MemoryNote) =>
+    queryClient.setQueryData(queryKeys.memory.content(note.path), note);
+  const editNote = async (path: string) => {
+    try {
+      // An edit starts from what is on disk now, not from a cached copy.
+      keepContent(await api.readMemoryNote(path));
+      openNote(path, true);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
     }
   };
   const move = async () => {
@@ -96,14 +139,9 @@ export default function MemoryNotes({
     try {
       const note = await api.moveMemoryNote(moving.path, newPath.trim(), moving.version);
       setBackupPath(`${data?.root}/${moving.path}`);
-      setSearch('');
       setMoving(null);
-      refresh();
-      setParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('note', note.path);
-        return next;
-      });
+      void refresh();
+      openNote(note.path);
       toast(t('memory.moved'), 'success');
     } catch (err) {
       toast(errorMessage(err), 'error');
@@ -131,10 +169,10 @@ export default function MemoryNotes({
           setNotice(`${t('memory.indexPartial')}: ${errorMessage(err)}`);
         }
       }
-      setCreating(false);
+      closeDialog();
       setName('');
-      setEditing(note);
-      refresh();
+      await refresh();
+      await editNote(note.path);
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -144,28 +182,45 @@ export default function MemoryNotes({
   const canMove =
     !!moving && newPath.trim() !== moving.path && newPath.trim().toLowerCase().endsWith('.md');
   if (isPending) return <PageSkeleton />;
-  if (error)
-    return (
-      <div className="ss-note bad">
-        <span className="flex-1">{errorMessage(error)}</span>
-      </div>
-    );
-  if (!data) return null;
-  const guidance = (
-    <MemoryGuidance
-      initialized={data.initialized}
-      instructions={data.instructions}
-      root={data.root}
-    />
+  const failed = error && (
+    <div role="alert" className="ss-note bad">
+      <span className="flex-1">{errorMessage(error)}</span>
+    </div>
   );
+  if (!data) return failed;
+  const creating = dialog?.kind === 'create';
+  const newerTitle = (note: MemoryNote) =>
+    data.notes.find((other) => other.path === note.superseded_by)?.title ||
+    note.superseded_by ||
+    '';
 
   return (
-    <section className="@container flex flex-col gap-6" aria-label={t('memory.title')}>
-      <MemorySummary data={search && allNotes ? allNotes : data} />
+    <section className="@container flex flex-col gap-7" aria-label={t('memory.title')}>
+      {/* The notes read before stay: one of them may have a draft in its editor. */}
+      {failed}
+      {data.initialized && (
+        <MemoryGuidance
+          onConnect={(preselect) => setDialog({ kind: 'connect', preselect })}
+          onTrial={() => setDialog({ kind: 'trial' })}
+        />
+      )}
+      {!data.initialized && data.notes.length > 0 && (
+        <div className="ss-note inf items-center">
+          <span className="flex-1">{t('memory.startHint')}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            onClick={() => setDialog({ kind: 'connect' })}
+          >
+            {t('memory.init')}
+          </Button>
+        </div>
+      )}
       {data.initialized &&
         data.notes.length > 0 &&
         data.notes.every((note) => note.starter) &&
-        !search && <div className="ss-note inf">{t('memory.starterHint')}</div>}
+        !query && <div className="ss-note inf">{t('memory.starterHint')}</div>}
       {notice && (
         <div role="status" className="ss-note warn">
           {notice}
@@ -176,41 +231,41 @@ export default function MemoryNotes({
           {t('memory.restoreNote')}
         </Link>
       )}
-      {(data.index?.broken_links.length ?? 0) > 0 && (
-        <div className="ss-note warn">
-          <span>{t('memory.brokenLinks', { paths: data.index!.broken_links.join(', ') })}</span>
-        </div>
-      )}
-      {data.notes.length === 0 && !search ? (
-        <>
-          <EmptyState
-            icon={BookOpen}
-            title={t('memory.empty')}
-            description={t('memory.emptyHint')}
-            action={
-              !data.initialized && (
-                <Button variant="primary" disabled={busy} onClick={() => void initialize()}>
-                  <Plus size={15} />
-                  {t('memory.init')}
-                </Button>
-              )
-            }
-          />
-          {guidance}
-        </>
+      {data.notes.length === 0 && !held ? (
+        <EmptyState
+          icon={BookOpen}
+          title={t('memory.empty')}
+          description={t('memory.emptyHint')}
+          action={
+            !data.initialized && (
+              <Button variant="primary" onClick={() => setDialog({ kind: 'connect' })}>
+                <Plus size={15} />
+                {t('memory.init')}
+              </Button>
+            )
+          }
+        />
       ) : (
         <MemoryBrowser
           notes={data.notes}
+          held={held}
           root={data.root}
           busy={busy}
-          onEdit={setEditing}
+          findings={findings}
+          onEdit={(path) => void editNote(path)}
+          onEditEnd={endEdit}
+          onSaved={(note) => {
+            keepContent(note);
+            void refresh();
+          }}
           onDelete={setDeleting}
           onMove={(note) => {
             setMoving(note);
             setNewPath(note.path);
           }}
+          onFix={setFixing}
           search={
-            <label className="ss-inp h-[34px] w-full">
+            <label className="ss-inp shrink-0 h-[34px] w-full">
               <Search size={15} className="shrink-0 text-ink-3" />
               <input
                 type="search"
@@ -221,47 +276,66 @@ export default function MemoryNotes({
               />
             </label>
           }
-          empty={
-            <EmptyState
-              icon={Search}
-              title={t('memory.noMatches')}
-              description={t('memory.emptyHint')}
-            />
+          results={
+            query ? <MemoryRecall query={query} notes={data.notes} onOpen={openNote} /> : undefined
           }
-          footer={guidance}
-          index={data.index}
-          onLinkIndex={async (path) => {
-            if (!data.index?.version) return;
-            try {
-              await api.linkMemoryIndex(path, data.index.version);
-              setNotice('');
-              refresh();
-            } catch (err) {
-              setNotice(errorMessage(err));
-            }
-          }}
+          onOpen={openNote}
         />
       )}
-      {editing && (
-        <InstructionsEditorDialog
-          key={editing.path}
-          title={editing.path}
-          path={`${data.root}/${editing.path}`}
-          content={editing.content ?? ''}
-          note={t('memory.editorHint')}
-          onDelete={() => setDeleting(editing)}
-          onReadLatest={async () => {
-            const latest = await api.readMemoryNote(editing.path);
-            setEditing(latest);
-            return latest.content ?? '';
+      {!query && (
+        <MemoryHandoffs id="memory-handoffs" draft={handoffDraft} setDraft={setHandoffDraft} />
+      )}
+      {dialog?.kind === 'connect' && (
+        <ConnectDialog
+          fresh={!data.initialized}
+          preselect={dialog.preselect}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === 'checks' && (
+        <ChecksDialog
+          notes={data.notes}
+          onOpen={openNote}
+          onEdit={(path) => void editNote(path)}
+          onOrganize={() => setDialog({ kind: 'organize' })}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === 'brief' && <TaskBriefDialog onClose={closeDialog} />}
+      {dialog?.kind === 'trial' && guidance && (
+        <TrialDialog
+          root={data.root}
+          connected={guidance.targets
+            .filter(({ state }) => state === 'configured' || state === 'outdated')
+            .map(({ name }) => name)}
+          hasStale={guidance.targets.some(needsFileSync)}
+          onConnect={() => setDialog({ kind: 'connect' })}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === 'organize' && <OrganizeDialog root={data.root} onClose={closeDialog} />}
+      {fixing && 'superseded' in fixing && (
+        <ProblemDialog
+          title={t('memory.fix.superseded.title')}
+          problem={t('memory.fix.superseded.problem', {
+            name: fixing.superseded.title || fixing.superseded.path,
+            newer: newerTitle(fixing.superseded),
+          })}
+          reason={t('memory.fix.superseded.reason')}
+          confirmText={t('memory.fix.superseded.action')}
+          onConfirm={() => {
+            setFixing(null);
+            openNote(fixing.superseded.superseded_by!);
           }}
-          onClose={() => setEditing(null)}
-          onSave={async (content) => {
-            const saved = await api.writeMemoryNote(editing.path, content, editing.version);
-            setEditing(saved);
-            refresh();
-            return t('memory.saved');
-          }}
+          onClose={() => setFixing(null)}
+        />
+      )}
+      {fixing && !('superseded' in fixing) && (
+        <NoteFixDialog
+          finding={fixing}
+          notes={data.notes}
+          onEdit={(path) => void editNote(path)}
+          onClose={() => setFixing(null)}
         />
       )}
       <ConfirmDialog
@@ -311,18 +385,14 @@ export default function MemoryNotes({
       <DialogShell
         open={creating}
         onClose={() => {
-          setCreating(false);
+          closeDialog();
           setName('');
         }}
         preventClose={busy}
         ariaLabel={t('memory.new')}
         padding="none"
       >
-        <DialogHeader
-          title={t('memory.new')}
-          onClose={() => setCreating(false)}
-          closeDisabled={busy}
-        />
+        <DialogHeader title={t('memory.new')} onClose={() => closeDialog()} closeDisabled={busy} />
         <div className="db flex flex-col gap-3">
           <Input
             autoFocus
@@ -343,7 +413,7 @@ export default function MemoryNotes({
           )}
         </div>
         <div className="df">
-          <Button variant="ghost" onClick={() => setCreating(false)} disabled={busy}>
+          <Button variant="ghost" onClick={() => closeDialog()} disabled={busy}>
             {t('common.cancel')}
           </Button>
           <Button

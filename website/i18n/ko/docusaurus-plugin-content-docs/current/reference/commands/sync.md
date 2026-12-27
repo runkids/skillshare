@@ -125,7 +125,7 @@ skillshare sync -f           # 축약형
 |------|-------|-------------|
 | `--all` | | skill 이후 agent, extras, MCP + hooks도 함께 sync(plugin은 `--plugins`를 붙일 때만) |
 | `--dry-run` | `-n` | 실제로 쓰지 않고 변경 사항 미리보기 |
-| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode) |
+| `--force` | `-f` | checksum과 무관하게 관리 중인 모든 항목을 덮어쓰기(copy mode) 또는 기존 디렉터리를 symlink로 교체(merge mode). [빈 source 폴더](../targets/configuration.md#empty-source-folders)가 target에 남긴 항목도 제거. agent와 extras에는 `sync agents --force`, `sync extras --force` 또는 `--all`이 필요 |
 | `--json` | | JSON으로 출력 |
 | `--quiet` | `-q` | token summary와 budget warning을 표시하지 않음 |
 
@@ -183,7 +183,7 @@ skillshare sync --json
 
 skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync하기 전에 멈춘 실행은 최상위 `error`에 이유를 표시합니다. 프로젝트에서는 그 폴더가 없어도 `sync --all --json`이 agents를 sync하고 `agents`에 표시합니다.
 
-각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목 등입니다.
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, [source 폴더가 비어 있어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
 
 `sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
 
@@ -586,6 +586,8 @@ agent sync는 세 가지 mode(merge, copy, symlink) 모두를 지원하며, targ
 
 Orphan cleanup, `.agentignore` 필터링, target별 include/exclude filter는 모두 skill과 동일하게 동작합니다.
 
+사용자의 파일이나 다른 위치의 파일을 가리키는 유효한 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 merge와 copy mode에서 그것을 유지하고 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`를 출력합니다. `diff agents`에는 `Local override`로 표시됩니다. [extension](/docs/understand/agents#extensions)이 설정된 target에서는 출력과 이름이 같은 항목을 덮어씁니다.
+
 ---
 
 ## Sync Plugins
@@ -675,7 +677,9 @@ Source 파일은 `extras/` 하위 디렉터리에 있습니다.
 | `copy` | 파일별 복사 |
 | `symlink` | 전체 source 디렉터리를 target 경로로 symlink |
 
-merge mode에서는 symlink만 pruning되며 — target에 사용자가 만든 local 파일은 보존됩니다.
+merge mode에서는 깨진 symlink와 extra의 source를 가리키는 symlink만 pruning되며 — 사용자가 만든 local 파일과 다른 곳을 가리키는 유효한 링크는 보존됩니다.
+
+폴더 extra의 경우, merge mode와 copy mode에서는 동기화할 이름에 있는 사용자의 파일이나 다른 곳을 가리키는 링크도 보존됩니다. sync는 이를 건너뛴 것으로 집계하며, `--force`를 사용하면 대체합니다. 깨진 링크와 extra의 source를 가리키는 링크는 `--force` 없이 대체됩니다. source 파일 자체가 링크이고 사용자의 링크가 같은 파일을 가리키면, merge mode는 그 링크를 그대로 두고 copy mode는 복사본으로 대체합니다. 한 폴더를 쓰는 두 extra에 같은 이름의 파일이 있으면 이미 있는 쪽이 유지되고 다른 쪽은 건너뜁니다. 둘 다 동기화하려면 한쪽을 다른 폴더로 지정하세요.
 
 Developer Mode가 없는 Windows에서는 merge mode(그리고 symlink mode의 [single-file extra](./extras.md#single-file-extras))가 대신 파일을 복사하고, target을 `(copy)`로 표시하며, 그 아래에 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이 복사본은 링크처럼 업데이트되고 pruning되며, 파일 링크를 쓸 수 있게 되면 링크로 교체됩니다.
 
@@ -695,7 +699,7 @@ flowchart TD
 
 1. source 디렉터리(`~/.config/skillshare/extras/<name>/`)를 순회합니다
 2. 각 target에 대해 구성된 mode에 따라 symlink를 만들거나 복사합니다
-3. source에 더 이상 존재하지 않는 target 내 orphan 파일을 제거합니다
+3. source에 더 이상 존재하지 않는 target 내 orphan 파일을 제거합니다([source 폴더가 비어 있는](../targets/configuration.md#empty-source-folders) 경우 제외)
 
 ### 출력 예시
 

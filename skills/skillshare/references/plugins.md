@@ -126,7 +126,8 @@ skillshare sync --all
 Select each kind with one of `--skills`/`--mcp` (include list; new upstream items are not
 added), `--exclude-skills`/`--exclude-mcp`, `--all-skills`/`--all-mcp` (later additions
 arrive on update) or `--no-skills`/`--no-mcp`. `--target` limits where the servers go
-(`none` for no Agent); `--into DIR` namespaces the skills; `--name` and `--plugin` name
+(`none` for no Agent); `--into DIR` namespaces the skills (a `DIR` that is, or sits inside, a skill or a
+tracked repo is refused, also with `--force` and `--dry-run`); `--name` and `--plugin` name
 the record and pick one plugin from a multi-plugin source. The record lives under
 `bundles:` in config.yaml; ownership is kept per skill and per server.
 
@@ -136,7 +137,8 @@ wrote them (`--force` overwrites; the edited skill goes to the trash) and stops 
 server's command, args or URL changes until `--yes`. A skill audit finding at or above
 the threshold blocks the whole run: `--accept-audit` records it as accepted,
 `--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
-trashes the skills and removes the servers; edited ones are kept. `plugin sync` does not
+trashes the skills and removes the servers; edited ones are kept. If a native plugin shares
+the name, `check` and `update` with `--target` act on it instead. `plugin sync` does not
 cover unpacked plugins, and `skillshare update`/`check` skip them.
 
 ## Sync selection
@@ -179,6 +181,14 @@ local copies; Pi/OpenCode refresh reviewed source snapshots; OMP removes its sco
 package imports may use native update, retried while OpenCode is still loading its plugins (it then reports `Plugin is not configured`; packages its settings no longer list are skipped); imported local directories and project imports may not. Copilot and Antigravity CLI source updates
 require known native enabled state; Muse reinstalls the reviewed snapshot and keeps a plugin disabled in Muse disabled; Grok updates natively. Project mode supports Claude, Antigravity, Pi,
 OMP and OpenCode, never falling back to global scope. An update reports failed targets and continues healthy targets; intentional skips remain pending. Dry runs print the complete plan and exit nonzero on failure; isolated failures include `failed: true` in JSON.
+
+Updates and removals can leave old plugin copies in Skillshare's state folder.
+`skillshare plugin prune [--dry-run] [--json]` without a target moves this config's copies that
+nothing uses to the trash: not named by its plugin state or a tool's own settings, not listed as
+installed, and unchanged. The rest stay with a `reason`. Preview with `--dry-run` and show the
+user the list first: without a terminal, prune does not ask. Copies OMP still lists are left to
+`plugin prune --target omp`. `skillshare trash restore plugin-copies/<hash>/<copy>`, the name
+`trash list` shows, puts a copy back; do not delete these folders by hand.
 
 ## Additional formats and scopes
 
