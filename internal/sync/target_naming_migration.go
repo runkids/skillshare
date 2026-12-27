@@ -69,7 +69,7 @@ func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, t
 	// name. Prefixed copies always have a naming record.
 	prefixed := mode == "copy" && skill.Naming != "prefixed" && manifest != nil && len(manifest.Naming) > 0
 	for _, c := range skill.skillFileCandidates(prefixed) {
-		if c.naming == "standard" || (prefixed && manifest.Naming[c.name] == c.naming) {
+		if c.naming == "standard" || manifest.Naming[c.name] == c.naming {
 			candidates = append(candidates, c)
 		}
 	}

@@ -482,8 +482,15 @@ func TestSyncedSkillCount_MovedSkillCopy(t *testing.T) {
 }
 
 func TestLegacyNames_TrackedRootStandardToFlat(t *testing.T) {
-	for _, local := range []bool{false, true} {
-		t.Run(fmt.Sprintf("local=%t", local), func(t *testing.T) {
+	for _, tc := range []struct {
+		mode  string
+		local bool
+	}{
+		{"merge", false}, {"merge", true},
+		{"copy", false}, {"copy", true},
+	} {
+		mode, local := tc.mode, tc.local
+		t.Run(fmt.Sprintf("%s/local=%t", mode, local), func(t *testing.T) {
 			source, target := t.TempDir(), t.TempDir()
 			root := createTempSkill(t, source, "_rodboev-pr", "pr")
 			mustMkdir(t, filepath.Join(root.SourcePath, ".git"))
@@ -491,23 +498,37 @@ func TestLegacyNames_TrackedRootStandardToFlat(t *testing.T) {
 				createTempSkill(t, target, "pr", "local")
 			}
 			for _, naming := range []string{"flat", "standard", "flat"} {
-				cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "merge", TargetNaming: naming}}
-				if _, err := SyncTargetMerge("claude", cfg, source, false, false, ""); err != nil {
-					t.Fatal(err)
+				cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode, TargetNaming: naming}}
+				var pruned *PruneResult
+				var err error
+				if mode == "merge" {
+					if _, err := SyncTargetMerge("claude", cfg, source, false, false, ""); err != nil {
+						t.Fatal(err)
+					}
+					pruned, err = PruneOrphanLinks(target, source, nil, nil, "claude", naming, false, false)
+				} else {
+					if _, err := SyncTargetCopy("claude", cfg, source, false, false); err != nil {
+						t.Fatal(err)
+					}
+					pruned, err = PruneOrphanCopies(target, source, nil, nil, "claude", naming, false)
 				}
-				pruned, err := PruneOrphanLinks(target, source, nil, nil, "claude", naming, false, false)
 				if err != nil {
 					t.Fatal(err)
 				}
 				if len(pruned.Removed) != 0 {
-					t.Fatalf("%s: pruned %v instead of migrating the link", naming, pruned.Removed)
+					t.Fatalf("%s: pruned %v instead of migrating the entry", naming, pruned.Removed)
 				}
 				want, absent := root.FlatName, "pr"
 				if naming == "standard" && !local {
 					want, absent = absent, want
 				}
-				if !IsSymlinkToSource(filepath.Join(target, want), root.SourcePath) {
-					t.Fatalf("%s: expected %s to link to the tracked root", naming, want)
+				entry := filepath.Join(target, want)
+				if mode == "merge" {
+					if !IsSymlinkToSource(entry, root.SourcePath) {
+						t.Fatalf("%s: expected %s to link to the tracked root", naming, want)
+					}
+				} else if name, err := utils.ParseSkillName(entry); err != nil || name != "pr" || utils.IsSymlinkOrJunction(entry) {
+					t.Fatalf("%s: expected a copy of pr at %s, got name %q, err = %v", naming, want, name, err)
 				}
 				if local {
 					if name, err := utils.ParseSkillName(filepath.Join(target, "pr")); err != nil || name != "local" {

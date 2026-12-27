@@ -339,7 +339,7 @@ func folderNameCandidates(skill DiscoveredSkill) []namedTarget {
 
 // skillFileCandidates covers names that differ from the source folder.
 func (r ResolvedTargetSkill) skillFileCandidates(prefixed bool) []namedTarget {
-	standard := r.Skill.isTrackedRoot() && r.Naming != "standard"
+	standard := r.Skill.isTrackedRoot()
 	if !standard && !prefixed {
 		return nil
 	}
