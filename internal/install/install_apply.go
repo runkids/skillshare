@@ -58,8 +58,14 @@ func hasWebURLMarker(webHost, raw string) bool {
 // Installs from before #859 recorded a single-slash source, which GitLab,
 // Bitbucket and file:// hosts also use for a repository of its own, so that
 // form counts only when the recorded repository and path agree.
-func isDiscoverySkillSource(entry *MetadataEntry, source *Source, skillPath string) bool {
-	if entry.Source == buildDiscoverySkillSource(source, skillPath) {
+func isDiscoverySkillSource(entry *MetadataEntry, source *Source, skillPath, projectRoot string) bool {
+	fullSource := buildDiscoverySkillSource(source, skillPath)
+	if source.Type == SourceTypeLocalPath && isLocalPath(entry.Source) {
+		if recorded, ok := RecordedLocalPath(entry.Source, projectRoot); ok {
+			return recorded == filepath.Join(source.Path, skillPath)
+		}
+	}
+	if entry.Source == fullSource {
 		return true
 	}
 	return entry.Source == source.Raw+"/"+skillPath &&
@@ -770,20 +776,28 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	// Check if destination exists
 	stage := false
 	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
-		if !opts.Force && !opts.DryRun {
+		checkConflict := !opts.Force && !opts.DryRun
+		if checkConflict || opts.Update && discovery.Source.Type == SourceTypeLocalPath {
 			store := LoadMetadataOrNew(opts.SourceDir)
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)
-			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
-			if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
-				return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
+			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path, opts.AuditProjectRoot) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
+			// Keep each selected skill's portable source without changing the
+			// shared discovery root used by the next skill in the batch.
+			if knownUpdate && discovery.Source.Type == SourceTypeLocalPath && !filepath.IsAbs(meta.Source) {
+				fullSource, result.Source = meta.Source, meta.Source
 			}
-			if !knownUpdate {
-				if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir); err != nil {
-					return nil, err
+			if checkConflict {
+				if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
+					return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
 				}
+				if !knownUpdate {
+					if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir); err != nil {
+						return nil, err
+					}
+				}
+				// nil means empty/invalid dir — safe to overwrite, fall through.
 			}
-			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
 		if err := opts.checkReplacement(destPath); err != nil {
 			return nil, err
