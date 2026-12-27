@@ -28,6 +28,9 @@ func ValidateConfig(cfg *Config) (warnings []string, err error) {
 func ValidateConfigForSync(cfg *Config) (warnings []string, invalid map[string]error, err error) {
 	var errs []string
 
+	// A key the reader does not know is ignored silently; name it instead.
+	warnings = append(warnings, cfg.UnknownKeyWarnings()...)
+
 	// Source path validation checks the effective source, including the default
 	// <BaseDir>/skills fallback when source/sources.skills are omitted.
 	sourcePath := cfg.EffectiveSkillsSource()

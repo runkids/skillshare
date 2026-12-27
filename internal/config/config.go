@@ -467,6 +467,11 @@ type Config struct {
 	// RegistryDir is the resolved directory for registry.yaml (cached SourceRoot result).
 	// Set during Load(), not serialized to YAML.
 	RegistryDir string `yaml:"-"`
+
+	// rawData is the document this config was read from, kept so sync and
+	// doctor can name keys the reader does not know. Nil for a config built
+	// in memory.
+	rawData []byte
 }
 
 // SkillsWalk returns a fresh traversal policy for one operation on the skills
@@ -807,6 +812,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
+	cfg.rawData = data
 	slashProjectKeys(cfg.Projects)
 
 	// Retain legacy metadata until an ordinary Load migrates it to the registry.

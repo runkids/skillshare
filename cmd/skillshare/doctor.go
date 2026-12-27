@@ -343,6 +343,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 
 	if !isProject {
 		checkGitStatus(cfg, result)
+		if warnings := cfg.UnknownKeyWarnings(); len(warnings) > 0 {
+			result.addCheck("config_unknown_keys", checkWarning, "Config has keys this version does not read", warnings)
+		}
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
