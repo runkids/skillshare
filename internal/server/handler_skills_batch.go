@@ -59,10 +59,11 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			values = []string{req.Target}
 		}
 
-		if d.IsInRepo {
-			// Tracked-repo members keep their SKILL.md untouched so the clone
-			// stays clean for update; the targets live in .metadata.json.
-			s.mu.Lock()
+		s.mu.Lock()
+		if d.IsInRepo || s.skillsStore.HasTargetOverrideOwner(source, d.RelPath) {
+			// Tracked-repo and installed skills keep their SKILL.md untouched so
+			// clones stay clean and later updates keep the dashboard choice; the
+			// targets live in .metadata.json.
 			s.skillsStore.SetTargetOverride(d.RelPath, values)
 			err := s.skillsStore.Save(s.cfg.EffectiveSkillsSource())
 			s.mu.Unlock()
@@ -73,8 +74,6 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			skillMDPath := filepath.Join(d.SourcePath, "SKILL.md")
-
-			s.mu.Lock()
 			before, _ := utils.FileHashFormatted(skillMDPath)
 			changed, err := setSourceFrontmatterList(source, skillMDPath, "metadata.targets", values, walk.Follow)
 			if err == nil && changed {

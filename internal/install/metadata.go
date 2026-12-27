@@ -41,10 +41,11 @@ type MetadataStore struct {
 	// accepted with --force or on the Audit page. Kept outside Entries so it survives entry rewrites
 	// and works for tracked repos that have no entry of their own.
 	AuditAccepted map[string][]string `json:"audit_accepted,omitempty"`
-	// TargetOverrides maps the source-relative path of a skill inside a tracked
-	// repo to the targets set from the dashboard. Stored here so the repo's
-	// SKILL.md stays untouched and the clone stays clean for update. An empty
-	// list means "all targets"; a missing key falls back to the frontmatter.
+	// TargetOverrides maps the source-relative path of a tracked-repo or
+	// installed skill to the targets set from the dashboard. Stored here so the
+	// skill's SKILL.md stays untouched, clones stay clean, and updates preserve
+	// the user's choice. An empty list means "all targets"; a missing key falls
+	// back to the frontmatter.
 	TargetOverrides map[string][]string `json:"target_overrides,omitempty"`
 	// Baselines record, per source repository, the skills it held the last
 	// time the user installed or updated from it, so check can tell a skill

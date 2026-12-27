@@ -73,3 +73,36 @@ func TestDiscover_TargetOverrideIgnoredForRegularSkill(t *testing.T) {
 		t.Errorf("regular skill: want frontmatter [cursor], got %v", got)
 	}
 }
+
+func TestDiscover_TargetOverrideAppliesToInstalledSkill(t *testing.T) {
+	src := t.TempDir()
+	fm := "---\nname: notes\nmetadata:\n  targets:\n    - claude\n---\n# notes"
+	writeSkillMD(t, filepath.Join(src, "notes"), fm)
+	writeSkillMD(t, filepath.Join(src, "pinned"), fm)
+	writeSkillMD(t, filepath.Join(src, "pack", "alpha"), fm)
+
+	store := install.NewMetadataStore()
+	store.Set("notes", &install.MetadataEntry{Source: "org/repo/notes"})
+	store.Set("pinned", &install.MetadataEntry{Source: "org/repo/pinned"})
+	store.Set("pack", &install.MetadataEntry{
+		Source:     "org/repo/pack",
+		FileHashes: map[string]string{"alpha/SKILL.md": "sha256:abc"},
+	})
+	store.SetTargetOverride("notes", nil)
+	store.SetTargetOverride("pinned", []string{"cursor"})
+	store.SetTargetOverride("pack/alpha", nil)
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	got := discoveredTargets(t, src)
+	if got["notes"] != nil {
+		t.Errorf("installed skill with empty override: want nil (all targets), got %v", got["notes"])
+	}
+	if !reflect.DeepEqual(got["pinned"], []string{"cursor"}) {
+		t.Errorf("installed skill with target override: want [cursor], got %v", got["pinned"])
+	}
+	if got["pack/alpha"] != nil {
+		t.Errorf("folder-install skill with empty override: want nil (all targets), got %v", got["pack/alpha"])
+	}
+}
