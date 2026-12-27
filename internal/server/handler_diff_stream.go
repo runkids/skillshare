@@ -109,9 +109,12 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 		return dt // skills off: nothing is synced, so nothing differs
 	}
 
-	// As in the CLI diff: another tool's link counts as the directory it leads to.
-	switch root := ssync.ClassifyTargetRoot(sc.Path, source); {
-	case mode == "symlink" || root == ssync.TargetRootSourceLink:
+	// As in the CLI diff: another tool's link counts as the directory it leads
+	// to, and sync to copy or merge replaces a link to the source with an empty one.
+	root := ssync.ClassifyTargetRoot(sc.Path, source)
+	leavesSymlink := root == ssync.TargetRootSourceLink && (mode == "copy" || mode == "merge")
+	switch {
+	case mode == "symlink" || (root == ssync.TargetRootSourceLink && !leavesSymlink):
 		status := ssync.CheckStatus(sc.Path, source)
 		if status != ssync.StatusLinked {
 			dt.Items = append(dt.Items, diffItem{Skill: "(entire directory)", Action: "link", Reason: "source only", Kind: kindSkill})
@@ -134,6 +137,12 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 	dt.Warnings = resolution.Warnings
 	for _, warning := range resolution.SelectionWarnings {
 		dt.Items = append(dt.Items, diffItem{Skill: "(skill selection)", Action: "skip", Reason: warning, Kind: kindSkill})
+	}
+	if leavesSymlink {
+		for _, resolved := range resolution.Skills {
+			dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "link", Reason: "source only", Kind: kindSkill})
+		}
+		return dt
 	}
 	validNames := resolution.ValidTargetNames()
 	manifest, _ := ssync.ReadManifest(sc.Path)
@@ -180,8 +189,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					// A copy made under another naming carries another name:, so sync re-copies it.
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})
 				} else {
-					currentMtime, mtimeErr := ssync.DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
-					if mtimeErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentMtime) {
+					currentStamp, stampErr := ssync.DirStampWithIgnore(skill.SourcePath, ignorePatterns)
+					if stampErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
 						continue
 					}
 					srcChecksum, checksumErr := ssync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)

@@ -719,6 +719,37 @@ func TestHandleAvailableTargets_AccountShellKeepsOpenCodeFolders(t *testing.T) {
 	t.Fatal("opencode not offered")
 }
 
+// Regression for #1981: a project's config kept only the name of an added target.
+func TestHandleAddTarget_ProjectKeepsTheFolder(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	for _, body := range []string{
+		`{"name":"mine","path":"extra/skills","agentPath":"extra/agents"}`,
+		`{"name":"cursor","path":"team/cursor-skills"}`,
+		`{"name":"codex","path":".agents/skills"}`,
+	} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/targets", strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("add %s: got %d %s", body, rr.Code, rr.Body.String())
+		}
+	}
+	cfg, err := config.LoadProject(s.projectRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][2]string{}
+	for _, entry := range cfg.Targets {
+		got[entry.Name] = [2]string{entry.SkillsConfig().Path, entry.AgentsConfig().Path}
+	}
+	for name, want := range map[string][2]string{
+		"mine": {"extra/skills", "extra/agents"}, "cursor": {"team/cursor-skills", ""}, "codex": {"", ""},
+	} {
+		if got[name] != want {
+			t.Errorf("%s saved with folders %q, want %q", name, got[name], want)
+		}
+	}
+}
+
 func TestHandleAddTarget_ProjectPrefixedNamingUsesCopyMode(t *testing.T) {
 	s, _ := newTestProjectServerWithExtras(t, nil)
 	s.projectCfg.TargetNaming = "prefixed"

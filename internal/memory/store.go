@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -24,7 +23,6 @@ import (
 const MaxNoteBytes = 1 << 20
 
 var ErrConflict = errors.New("note changed on disk; reload it before saving")
-var writeMu sync.Mutex
 
 type Note struct {
 	Path       string `json:"path"`
@@ -218,8 +216,11 @@ func List(root, query string) ([]Note, error) {
 
 // Write requires the last read version; an empty version creates a new note.
 func Write(root, rel, content, version string) (Note, error) {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	lock, err := lockWrites()
+	if err != nil {
+		return Note{}, err
+	}
+	defer lock.Close()
 	if len(content) > MaxNoteBytes || !utf8.ValidString(content) {
 		return Note{}, fmt.Errorf("note must be UTF-8 text of at most 1 MiB")
 	}
@@ -275,8 +276,11 @@ func Write(root, rel, content, version string) (Note, error) {
 
 // Delete backs up the saved note and requires its last read version.
 func Delete(root, rel, version string) error {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	lock, err := lockWrites()
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	abs, err := notePath(root, rel)
 	if err != nil {
 		return err

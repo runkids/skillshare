@@ -272,7 +272,7 @@ func ompFreshCache(h Host, c *Change) error {
 		info, err := os.Lstat(ompCachePath(h.ompCacheRoot, candidate, c.Binding.Version))
 		if os.IsNotExist(err) {
 			if attempt > 0 {
-				_, market, _ := strings.Cut(candidate, "@")
+				market := marketOf(candidate)
 				if _, registered := h.Marketplaces[market]; registered {
 					continue
 				}

@@ -563,3 +563,57 @@ func TestHandleUpdate_AllSkipsBundleSkills(t *testing.T) {
 		t.Fatalf("results = %+v, want only plain", items)
 	}
 }
+
+// The dashboard updates an agent where it was installed, from its own file
+// even when another folder has an agent with the same name (#1570).
+func TestUpdateAgent_InFolders(t *testing.T) {
+	s, _ := newTestServer(t)
+	remote := t.TempDir()
+	initGitRepo(t, remote)
+	write := func(version string) {
+		t.Helper()
+		for _, dir := range []string{"core", "docs"} {
+			path := filepath.Join(remote, "agents", dir, "helper.md")
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("# "+dir+" "+version+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runGit(t, remote, "add", ".")
+		runGit(t, remote, "commit", "-m", version)
+	}
+	write("v1")
+	source, err := install.ParseSource("file://" + remote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverFromGit(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer install.CleanupDiscovery(discovery)
+	agentsDir := s.agentsSource()
+	for _, agent := range discovery.Agents {
+		if _, err := install.InstallAgentFromDiscovery(discovery, agent, filepath.Join(agentsDir, "team"), install.InstallOptions{Kind: "agent", SourceDir: agentsDir, SkipAudit: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.agentsStore, err = install.LoadMetadataWithMigration(agentsDir, install.MetadataKindAgent); err != nil {
+		t.Fatal(err)
+	}
+	write("v2")
+
+	for _, dir := range []string{"core", "docs"} {
+		if got := s.updateAgent("team/"+dir+"/helper", false, true, false); got.Action != "updated" {
+			t.Fatalf("%s: got %q: %s", dir, got.Action, got.Message)
+		}
+		if got, _ := os.ReadFile(filepath.Join(agentsDir, "team", dir, "helper.md")); string(got) != "# "+dir+" v2\n" {
+			t.Errorf("%s = %q, want its own v2", dir, got)
+		}
+	}
+	if stray, _ := filepath.Glob(filepath.Join(agentsDir, "*", "helper.md")); len(stray) != 0 {
+		t.Errorf("the update added files: %v", stray)
+	}
+}

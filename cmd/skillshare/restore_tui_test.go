@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +11,7 @@ import (
 	xansi "github.com/charmbracelet/x/ansi"
 
 	"skillshare/internal/backup"
+	"skillshare/internal/config"
 )
 
 func testRestoreModel() restoreTUIModel {
@@ -28,6 +31,24 @@ func TestRestoreTitleLine_NamesTheChosenTarget(t *testing.T) {
 	m.versionItems = []backup.BackupVersion{{Label: "2026-10-03 16:00"}, {Label: "2026-10-02 09:00"}}
 	if got := xansi.Strip(m.renderTitleLine()); !strings.Contains(got, "claude") || !strings.Contains(got, "2 backups") {
 		t.Fatalf("version phase title %q should name the target and count its backups", got)
+	}
+}
+
+// Regression for #2031: names alone are compared, so an edited skill was shown
+// as the same one, and the restore replaced the edit.
+func TestRestoreDetail_SaysThatEditsAreNotCompared(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "pdf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := testRestoreModel()
+	m.selectedTarget = "claude"
+	m.targets = map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{Path: dir}}}
+	for _, names := range [][]string{{"pdf"}, {"docx", "pdf"}} {
+		got := strings.ToLower(xansi.Strip(m.renderVersionDetail(backup.BackupVersion{SkillCount: len(names), SkillNames: names, TotalSize: -1})))
+		if !strings.Contains(got, "edits are not compared") {
+			t.Errorf("backup of %v does not say that edits are not compared:\n%s", names, got)
+		}
 	}
 }
 

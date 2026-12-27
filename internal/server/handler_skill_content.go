@@ -74,7 +74,7 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 		// A plugin's skill changes from Plugins: an edited skill no longer updates
 		// with its plugin.
 		if rel, relErr := filepath.Rel(source, filepath.Dir(targetPath)); relErr == nil {
-			if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(rel))); bErr != nil {
+			if bErr := install.BundleSkillError(name, s.skillEntry(filepath.ToSlash(rel))); bErr != nil {
 				writeError(w, http.StatusConflict, bErr.Error())
 				return
 			}

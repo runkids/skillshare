@@ -20,7 +20,7 @@ Initialize skillshare configuration (global or project).
 | `-d, --discover` | Discover new AI tools (no terminal: adds every new tool) |
 | `--discover --select "a,b"` | Non-interactive discovery |
 | `-s, --source <path>` | Custom source path |
-| `--remote <url>` | Set git remote (implies --git); pulls a repo that has skills, repo version wins for same-name skills |
+| `--remote <url>` | Set git remote (implies --git); pulls a repo that has skills, repo version wins for same-name skills (local copy goes to the trash) |
 | `--git-root <scope>` | Git scope: `skills`, `agents`, `extras`, or `root` |
 | `--skill` | Install built-in skillshare skill (default) |
 | `--no-skill` | Skip built-in skill installation |

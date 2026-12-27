@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.8 — Claude 外掛現在能追蹤同一個 GitHub 儲存庫裡的發佈分支。若 Codex 外掛宣告 hooks，Skillshare 會提醒你到 `/hooks` 檢查。稽核結果會列出標記的中繼資料位址在同一檔案中的使用位置。新增 Crow 支援。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.9 — 這一版主要在保護你的檔案。備份失敗時，`sync --force` 不會改動那個目標；要取代的規則或指令檔也會先存一份。`update --force` 會保留你的本機 commit。指令遇到不認得的選項會直接拒絕，把 `--dry-run` 誤打成 `--dryrun` 不會再真的執行。Dashboard 會列出哪些專案覆寫了全域 MCP server。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

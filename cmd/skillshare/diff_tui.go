@@ -727,7 +727,7 @@ func (m diffTUIModel) buildDiffDetail() string {
 		switch cat.kind {
 		case "new", "restore":
 			kindStyle = theme.Success()
-		case "modified":
+		case "modified", "folder-link":
 			kindStyle = theme.Accent()
 		case "override", "kept":
 			kindStyle = theme.Warning()
