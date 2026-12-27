@@ -924,6 +924,8 @@ function TrackedRepos({ repos }: { repos: Overview['trackedRepos'] }) {
                       role="menuitem"
                       className="dng"
                       onClick={() => {
+                        // The dialog gives the focus back here: the menu item is gone by then.
+                        menuRef.current?.querySelector('button')?.focus();
                         setMenuFor(null);
                         setToDelete(repo);
                         setRefusal(null);

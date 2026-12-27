@@ -14,7 +14,6 @@ import { findingKey, bundleUnlisted, groupFindings, mergeFindings } from './memo
 import type { NoteChange } from './noteFixes';
 import { useMemoryChecks } from './useMemoryChecks';
 import { useNoteFix } from './useNoteFix';
-import { useReturnFocus } from './useReturnFocus';
 import { useSecondPress } from './useSecondPress';
 
 const NONE: MemoryFinding[] = [];
@@ -34,7 +33,6 @@ export default function ChecksDialog({
   onClose: () => void;
 }) {
   const t = useT();
-  useReturnFocus(true);
   const { data, error, isFetching, refetch } = useMemoryChecks();
   const findings = useMemo(() => bundleUnlisted(data ?? NONE), [data]);
   // The rows since the dialog opened. A fixed one stays among them, ticked.

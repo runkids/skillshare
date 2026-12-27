@@ -17,7 +17,6 @@ import SplitDialog from '../SplitDialog';
 import { instructionsErrorMessage, targetNames } from '../instructions/instructionsView';
 import { canChange, guidanceChange, guidanceFiles, guidanceRequest } from './guidanceFiles';
 import type { GuidanceChange, GuidanceFile } from './guidanceFiles';
-import { useReturnFocus } from './useReturnFocus';
 
 const WAYS: MemoryUpdateMode[] = ['passive', 'active'];
 // Past this many files, picking them one by one gets long.
@@ -37,7 +36,6 @@ export default function ConnectDialog({
 }) {
   const t = useT();
   const client = useQueryClient();
-  useReturnFocus(true);
   // Other tabs and the CLI change these files, so a cached copy is never trusted.
   const guidance = useQuery({
     queryKey: queryKeys.memory.guidance,

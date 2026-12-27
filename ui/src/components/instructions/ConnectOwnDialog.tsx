@@ -7,7 +7,6 @@ import { invalidate } from '../../lib/queryEvents';
 import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import { FilePane } from '../FileChange';
-import { useReturnFocus } from '../memory/useReturnFocus';
 import OptionList from '../OptionList';
 import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
@@ -38,7 +37,6 @@ export default function ConnectOwnDialog({
   const t = useT();
   const { toast } = useToast();
   const client = useQueryClient();
-  useReturnFocus(true);
   const [how, setHow] = useState<How>('keep');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

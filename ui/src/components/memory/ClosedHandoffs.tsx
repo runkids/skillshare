@@ -9,7 +9,6 @@ import ConfirmDialog from '../ConfirmDialog';
 import { useToast } from '../Toast';
 import { handoffSummary } from './handoffForm';
 import { handoffErrorMessage } from './memoryView';
-import { useReturnFocus } from './useReturnFocus';
 
 const titleOf = (handoff: MemoryHandoff) => handoffSummary(handoff.content).goal || handoff.id;
 
@@ -43,7 +42,6 @@ export default function ClosedHandoffs({
   /** The ones the dialog lists. Another one closed meanwhile was not in the question. */
   const [asked, setAsked] = useState<MemoryHandoff[]>([]);
   const [busy, setBusy] = useState(false);
-  useReturnFocus(asked.length > 0, focusNext);
   const newestFirst = [...handoffs].sort(
     (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at),
   );
@@ -126,6 +124,7 @@ export default function ClosedHandoffs({
       )}
       <ConfirmDialog
         open={asked.length > 0}
+        focusNext={focusNext}
         title={t(plural('memory.handoff.deleteAllTitle', asked.length), { count: asked.length })}
         message={
           <div className="flex flex-col gap-3">

@@ -688,6 +688,7 @@ function ChangeMenu({
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useDismiss(ref, open, () => setOpen(false));
 
@@ -706,6 +707,8 @@ function ChangeMenu({
     }
   };
   const pick = (name: string) => {
+    // The dialog gives the focus back here: the menu item is gone by then.
+    trigger.current?.focus();
     setOpen(false);
     if (name === current) return;
     if (linked) setPicked(name);
@@ -715,6 +718,7 @@ function ChangeMenu({
   return (
     <div ref={ref} className="relative shrink-0">
       <button
+        ref={trigger}
         type="button"
         className="ss-btn ghost sm"
         aria-haspopup="menu"
