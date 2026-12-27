@@ -542,14 +542,28 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 	}
 
 	agentCount := 0
+	var unfollowedLinks []string
 	entries, _ := os.ReadDir(agentsSource)
 	for _, e := range entries {
+		path := filepath.Join(agentsSource, e.Name())
+		if info, infoErr := e.Info(); infoErr == nil && utils.IsLinkMode(path, info.Mode()) {
+			target, statErr := os.Stat(path)
+			if statErr != nil || target.IsDir() {
+				unfollowedLinks = append(unfollowedLinks, e.Name())
+				continue
+			}
+		}
 		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 			agentCount++
 		}
 	}
 	ui.Row(ui.MarkOK, "Agents", shortenPath(agentsSource)+ui.DimText(" · "+plural(agentCount, "agent")), doctorWidth)
 	result.addCheck("agents_source", checkPass, fmt.Sprintf("Agents source: %s (%d agents)", agentsSource, agentCount), nil)
+	for _, name := range unfollowedLinks {
+		message := name + ": not followed by agent discovery; its contents are invisible to skillshare"
+		ui.Row(ui.MarkNone, "Agents link", message, doctorWidth)
+		result.addInfo("agents_source_links", message)
+	}
 }
 
 func checkSymlinkSupport(result *doctorResult) {

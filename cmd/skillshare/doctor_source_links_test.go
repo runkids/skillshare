@@ -276,3 +276,98 @@ func TestCheckBrokenSymlinksFollowsWhatSyncPrunes(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckAgentsSource_ReportsLinkedFoldersAndKeepsLinkedFiles(t *testing.T) {
+	base := t.TempDir()
+	agentsDir := filepath.Join(base, "agents")
+	if err := os.MkdirAll(agentsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentsDir, "local.md"), []byte("# Local agent"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	external := filepath.Join(base, "team")
+	if err := os.MkdirAll(external, 0755); err != nil {
+		t.Fatal(err)
+	}
+	externalFile := filepath.Join(external, "t.md")
+	if err := os.WriteFile(externalFile, []byte("# Team agent"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Linked directory and broken link are not followed by agent discovery.
+	if err := os.Symlink(external, filepath.Join(agentsDir, "team")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(base, "missing"), filepath.Join(agentsDir, "gone")); err != nil {
+		t.Fatal(err)
+	}
+	// Linked .md file is discovered by filepath.Walk, so it counts as an agent
+	// and must not be reported as unfollowed.
+	if err := os.Symlink(externalFile, filepath.Join(agentsDir, "linked-agent.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Symlinked agents root itself should also work cleanly.
+	agentsRootLink := filepath.Join(base, "agents-root-link")
+	if err := os.Symlink(agentsDir, agentsRootLink); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{AgentsSource: agentsRootLink}
+	result := &doctorResult{}
+	output := captureStdout(t, func() { checkAgentsSource(cfg, result) })
+
+	if result.errors != 0 || result.warnings != 0 {
+		t.Fatalf("agent source links must be informational: %+v", result)
+	}
+	if !strings.Contains(output, "2 agents") {
+		t.Errorf("expected 2 agents (local.md + linked-agent.md), got:\n%s", output)
+	}
+	wantLinks := map[string]bool{
+		"team: not followed by agent discovery; its contents are invisible to skillshare": false,
+		"gone: not followed by agent discovery; its contents are invisible to skillshare": false,
+	}
+	for _, check := range result.checks {
+		if check.Name != "agents_source_links" {
+			continue
+		}
+		if check.Status != checkInfo {
+			t.Errorf("unexpected status for agents_source_links: %+v", check)
+		}
+		if _, ok := wantLinks[check.Message]; !ok {
+			t.Errorf("unexpected agents_source_links message: %+v", check)
+		}
+		wantLinks[check.Message] = true
+		if !strings.Contains(output, check.Message) {
+			t.Errorf("text output missing %q:\n%s", check.Message, output)
+		}
+	}
+	for msg, seen := range wantLinks {
+		if !seen {
+			t.Errorf("missing agents_source_links check %q", msg)
+		}
+	}
+	if strings.Contains(output, "linked-agent.md") {
+		t.Errorf("linked .md file must not be reported as unfollowed:\n%s", output)
+	}
+}
+
+func TestCheckAgentsSource_NoLinksIsSilent(t *testing.T) {
+	agentsDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(agentsDir, "local.md"), []byte("# Local agent"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{AgentsSource: agentsDir}
+	result := &doctorResult{}
+	output := captureStdout(t, func() { checkAgentsSource(cfg, result) })
+
+	if strings.Contains(output, "Agents link") || strings.Contains(output, "invisible to skillshare") {
+		t.Errorf("unexpected link hint when no links exist:\n%s", output)
+	}
+	for _, check := range result.checks {
+		if check.Name == "agents_source_links" {
+			t.Errorf("unexpected agents_source_links check: %+v", check)
+		}
+	}
+}
