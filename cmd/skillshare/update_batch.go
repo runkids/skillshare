@@ -438,7 +438,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
 			var nested *install.NestedSkillError
-			if errors.As(err, &nested) {
+			if uc.opts.dryRun {
+				recordFailure(t.name, "skill", err) // only reported, never pruned
+			} else if errors.As(err, &nested) {
 				recordRefusal(t, err)
 			} else if isStaleError(err) {
 				if uc.opts.prune {

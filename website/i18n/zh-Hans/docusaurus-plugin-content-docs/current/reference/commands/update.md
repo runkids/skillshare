@@ -76,7 +76,7 @@ flowchart TD
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
 | `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | 预览，不做任何更改，也不检查上游。本地来源不存在或已没有 skill 时，会报告错误并以非零状态码退出 |
 | `--skip-audit` | Skip the security audit gate |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | Override update audit block threshold (`critical|high|medium|low|info`; shorthand: `c|h|m|l|i`, plus `crit`, `med`) |
 | `--diff` | Show file-level change summary after skill/repo update |

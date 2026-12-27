@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -85,14 +86,30 @@ func folderRefusal(rel string, err error) error {
 	return fmt.Errorf("cannot replace %q: %w", rel, err)
 }
 
-// CheckFolderUpdate returns the error with which an update would refuse to
-// replace the folder install at destPath, for a dry run.
-func (opts InstallOptions) CheckFolderUpdate(destPath, newVersion string, entry *MetadataEntry) error {
-	if _, err := os.Stat(destPath); err != nil || skillFileExists(destPath) {
-		return nil
+var errSkillFileGone = errors.New("the new version has no SKILL.md; kept the installed skill")
+
+// CheckUpdate returns the error with which an update from source would refuse
+// to replace the install at destPath, for a dry run. It finds what can be told
+// without a fetch, in the order the update does. source is nil when the record
+// names none that can be read.
+func (opts InstallOptions) CheckUpdate(source *Source, destPath string, entry *MetadataEntry) error {
+	if _, err := os.Stat(destPath); err == nil && !skillFileExists(destPath) {
+		if err := opts.checkReplacement(destPath); err != nil {
+			return err
+		}
 	}
-	if err := opts.checkReplacement(destPath); err != nil {
-		return err
+	newVersion := ""
+	if source != nil && source.Type == SourceTypeLocalPath {
+		newVersion = source.Path
+		if err := checkLocalSource(newVersion); err != nil {
+			return err
+		}
+		if skillFileExists(destPath) && !skillFileExists(newVersion) {
+			return errSkillFileGone
+		}
+	}
+	if skillFileExists(destPath) {
+		return nil
 	}
 	rel, err := filepath.Rel(opts.SourceDir, destPath)
 	if err != nil {

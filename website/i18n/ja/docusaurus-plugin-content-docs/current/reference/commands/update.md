@@ -76,7 +76,7 @@ flowchart TD
 | `--group, -G <name>` | グループ内の更新可能なすべての skill、または agent サブディレクトリ内のすべての agent を更新 |
 | `--force, -f` | 未コミットの変更と skill への編集を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
 | `--merge` | リポジトリからインストールした skill または agent のローカルの変更を残したまま、upstream の変更をそこにマージします。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。`--force` とは併用できません |
-| `--dry-run, -n` | 変更を加えずにプレビュー |
+| `--dry-run, -n` | 変更を加えず、上流も確認せずにプレビュー。ローカルの取得元が存在しない、または skill がなくなっている場合はエラーとして報告され、終了コードは 0 以外になります |
 | `--skip-audit` | security audit gate をスキップ |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | update の audit ブロックしきい値を上書き（`critical|high|medium|low|info`；省略形: `c|h|m|l|i`、加えて `crit`、`med`） |
 | `--diff` | skill/repo 更新後にファイルレベルの変更サマリーを表示 |

@@ -255,7 +255,7 @@ skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 | `--group, -G <name>` | Update all updatable skills in a group (repeatable) |
 | `--force, -f` | Discard uncommitted changes and skill edits, and let audit findings through. A tracked repo keeps its unpushed commits, with upstream merged in; if they conflict, nothing changes and it exits non-zero. A skill whose folder contains another separately installed skill is refused |
 | `--merge` | 3-way merge upstream changes into a locally modified skill or agent; a conflict changes nothing and exits non-zero. Does not apply to tracked repos: commit there instead |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes or checking upstream; a local source that is missing or holds no skill anymore is an error and exits non-zero |
 | `--skip-audit` | Skip security audit gate |
 | `--json` | JSON output |
 | `--diff` | Show file-level change summary after update |
