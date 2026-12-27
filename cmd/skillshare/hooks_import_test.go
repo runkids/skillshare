@@ -60,3 +60,69 @@ func TestHooksImportFilePreservesAdoptWithoutAdoptSource(t *testing.T) {
 		t.Fatalf("runHooksImport pi --file: %v", err)
 	}
 }
+
+func TestHooksImportReplaceUnblocksSubsequentSync(t *testing.T) {
+	dir := t.TempDir()
+	home := filepath.Join(dir, "home")
+	configPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(configPath, []byte("targets: {}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	settingsPath := filepath.Join(home, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settingsPath), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settingsPath, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	service := &hooks.Service{
+		ConfigPath: configPath,
+		Home:       home,
+		StateDir:   filepath.Join(dir, "state"),
+	}
+	// Initial import + sync so fmt is managed by Skillshare.
+	if err := runHooksImport(service, hooksOptions{
+		from: "claude",
+		name: "fmt",
+		sync: true,
+		json: true,
+	}); err != nil {
+		t.Fatalf("initial runHooksImport: %v", err)
+	}
+
+	// Edit ~/.claude/settings.json outside Skillshare.
+	edited := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v2"}]}]}}`
+	if err := os.WriteFile(settingsPath, []byte(edited), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := service.Preview(); err != nil || !p.Blocked {
+		t.Fatalf("expected conflict after external edit, got blocked=%v err=%v", p != nil && p.Blocked, err)
+	}
+
+	// Run `hooks import fmt --from claude --replace` (without --sync).
+	if err := runHooksImport(service, hooksOptions{
+		from:    "claude",
+		name:    "fmt",
+		replace: true,
+		json:    true,
+	}); err != nil {
+		t.Fatalf("runHooksImport --replace: %v", err)
+	}
+
+	// Subsequent plain sync must adopt in place without conflict.
+	plan, err := service.Preview()
+	if err != nil {
+		t.Fatalf("Preview after import --replace: %v", err)
+	}
+	if plan.Blocked || len(plan.Changes) != 1 || plan.Changes[0].Action != "adopt" {
+		t.Fatalf("expected unblocked adopt after import --replace, got blocked=%t changes=%+v", plan.Blocked, plan.Changes)
+	}
+	res, err := service.Mutate(hooks.Mutation{}, plan.Revision, true)
+	if err != nil {
+		t.Fatalf("sync after import --replace: %v", err)
+	}
+	if len(res.Applied) != 0 {
+		t.Fatalf("expected zero file rewrites during adoption, got applied=%v", res.Applied)
+	}
+}

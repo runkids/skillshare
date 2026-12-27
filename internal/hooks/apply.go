@@ -377,24 +377,25 @@ func (s *Service) Mutate(m Mutation, revision string, sync bool) (*Result, error
 	return result, err
 }
 
-// recordAdopted claims the registrations an import adopts without syncing, so the
-// next sync adopts them in place instead of reporting a conflict.
+// recordAdopted claims the registrations an import adopts without syncing, and
+// drops any stale records it released, so the next sync adopts them in place
+// instead of reporting a conflict.
 func (s *Service) recordAdopted(p *Plan) error {
-	if len(p.adopted) == 0 && len(p.adoptedFiles) == 0 {
+	if len(p.adopted) == 0 && len(p.adoptedFiles) == 0 && len(p.released) == 0 {
 		return nil
 	}
 	state, _, err := s.loadLedger()
 	if err != nil {
 		return err
 	}
-	for _, key := range p.adopted {
-		if r, ok := p.state.Records[key]; ok {
-			r.Adopted = true
-			state.Records[key] = r
-		}
+	for key, r := range p.adopted {
+		state.Records[key] = r
 	}
 	for key, r := range p.adoptedFiles {
 		state.Records[key] = r
+	}
+	for _, key := range p.released {
+		delete(state.Records, key)
 	}
 	return writeJSONFile(s.statePath(), state)
 }
@@ -493,9 +494,8 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 	// Persist adoptions before the first write: Mutate has already saved the source, so
 	// a later refresh or write error must not lose ownership of the imported native hook.
 	adoptedChanged := false
-	for _, key := range p.adopted {
-		if r, ok := p.state.Records[key]; ok && inScope(r.Root) {
-			r.Adopted = true
+	for key, r := range p.adopted {
+		if inScope(r.Root) {
 			state.Records[key] = r
 			adoptedChanged = true
 		}
@@ -503,6 +503,12 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 	for key, r := range p.adoptedFiles {
 		if inScope(r.Root) {
 			state.Records[key] = r
+			adoptedChanged = true
+		}
+	}
+	for _, key := range p.released {
+		if r, ok := state.Records[key]; ok && inScope(r.Root) {
+			delete(state.Records, key)
 			adoptedChanged = true
 		}
 	}

@@ -913,6 +913,21 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		}
 		pl.event(target, path, root, entry, event, kind)
 	}
+	docCounts := map[string]int{}
+	for event, items := range doc.events {
+		for _, item := range items {
+			docCounts[event+"\x00"+elementHash(item)]++
+		}
+	}
+	recordAdopt := func(key string, rec record, idx int) {
+		rec.Index = idx
+		rec.Peers = docCounts[rec.Event+"\x00"+rec.Hash]
+		rec.Adopted = true
+		if p.adopted == nil {
+			p.adopted = map[string]record{}
+		}
+		p.adopted[key] = rec
+	}
 	wanted := map[string]bool{}
 	for _, w := range want {
 		key := elementKey(owner, w.root, path, w.event, w.entry, w.ordinal)
@@ -943,6 +958,31 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 					pl.note(target, path, w.root, w.entry, "update", "")
 				}
 				continue
+			}
+			if pl.adopts(w.root, w.entry) {
+				matched := -1
+				for idx, item := range items {
+					if elementHash(item) != wantHash {
+						continue
+					}
+					if _, held := taken[w.event][idx]; held {
+						continue
+					}
+					matched = idx
+					break
+				}
+				if matched >= 0 {
+					recordAdopt(key, next, matched)
+					if taken[w.event] == nil {
+						taken[w.event] = map[int]string{}
+					}
+					taken[w.event][matched] = key
+					next.Index = matched
+					p.state.Records[key] = next
+					keep(w.event, matched, key)
+					pl.note(target, path, w.root, w.entry, "adopt", "")
+					continue
+				}
 			}
 			i, foreign := r.Index, []string(nil)
 			if agent != "antigravity" {
@@ -1003,7 +1043,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			pl.note(target, path, w.root, w.entry, "conflict", "an identical hook exists that Skillshare does not manage; import it or explicitly replace it")
 		case identical >= 0:
 			if pl.adopts(w.root, w.entry) {
-				p.adopted = append(p.adopted, key)
+				recordAdopt(key, next, identical)
 			}
 			if taken[w.event] == nil {
 				taken[w.event] = map[int]string{}
@@ -1066,6 +1106,9 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			continue
 		}
 		if pl.replaces(r.Root, r.Entry) {
+			if pl.adopts(r.Root, r.Entry) {
+				p.released = append(p.released, key)
+			}
 			delete(p.state.Records, key)
 			pl.note(target, path, r.Root, r.Entry, "release", "left in place; Skillshare no longer manages it")
 			continue
@@ -1184,6 +1227,9 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		}
 		pl.note(w.target, w.path, w.root, w.entry, "remove", msg)
 	case w.content == nil && replace:
+		if adopt {
+			p.released = append(p.released, key)
+		}
 		delete(p.state.Records, key)
 		pl.note(w.target, w.path, w.root, w.entry, "release", "left in place; Skillshare no longer manages it")
 	case w.content == nil:
@@ -1200,6 +1246,14 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 	case has && exists && current == r.Hash:
 		f.write = w.content
 		set("update", "")
+	case has && exists && current == next.Hash && adopt:
+		adopted := next
+		adopted.Adopted = true
+		if p.adopted == nil {
+			p.adopted = map[string]record{}
+		}
+		p.adopted[key] = adopted
+		set("adopt", "")
 	case has && !replace:
 		pl.note(w.target, w.path, w.root, w.entry, "conflict", "file changed or removed outside Skillshare; import it or explicitly replace it")
 	case !has && !exists:
@@ -1207,7 +1261,12 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		set("add", "")
 	case !has && current == next.Hash && (replace || adopt):
 		if adopt {
-			p.adopted = append(p.adopted, key)
+			adopted := next
+			adopted.Adopted = true
+			if p.adopted == nil {
+				p.adopted = map[string]record{}
+			}
+			p.adopted[key] = adopted
 		}
 		set("adopt", "")
 	case !has && !replace:

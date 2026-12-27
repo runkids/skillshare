@@ -105,9 +105,13 @@ type Plan struct {
 	state      ledger
 	stateBytes []byte
 	files      []*filePlan
-	// adopted are the shared-file ledger keys an Adopt mutation claims; adoptedFiles
-	// are file-based records (including retired source files) recorded even without sync.
-	adopted      []string
+	// adopted holds the on-disk ledger records an Adopt mutation claims before any
+	// file write; released are prior ledger keys dropped when an Adopt+Replace
+	// mutation no longer owns a registration removed or changed outside Skillshare;
+	// adoptedFiles are file-based records (including retired source files) recorded
+	// even without sync.
+	adopted      map[string]record
+	released     []string
 	adoptedFiles map[string]record
 	gitGuards    []*gitGuard
 	gitInactive  map[string]string
