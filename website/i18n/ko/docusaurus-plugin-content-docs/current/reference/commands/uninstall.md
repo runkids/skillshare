@@ -115,7 +115,7 @@ Glob 패턴은 source 폴더 내의 **최상위 디렉터리 이름**에만 매�
 
 `--group`은 `_dev-skills` 같은 [따라간 source 링크](../targets/configuration.md#follow_source_links)를 거부합니다. 실제 checkout에서 모든 skill을 옮겨 버리기 때문입니다. 링크 항목을 제거하려면 `skillshare unlink _dev-skills`를 사용하고, checkout에서 휴지통으로 보내려면 skill 이름을 지정하세요(`skillshare uninstall _dev-skills/foo`).
 
-링크된 폴더 바로 아래에 `SKILL.md`가 있으면 해당 루트 skill의 uninstall을 거부합니다. 이동하면 링크가 제거되어 중첩된 skill도 모두 보이지 않게 되기 때문입니다. [`unlink`](./unlink.md)로 링크만 제거하세요. checkout은 변경되지 않습니다.
+링크된 폴더 바로 아래에 `SKILL.md`가 있으면 해당 루트 skill의 uninstall을 거부합니다. 이동하면 링크가 제거되어 중첩된 skill도 모두 보이지 않게 되기 때문입니다. [`unlink`](./unlink.md)로 링크만 제거하세요. checkout은 변경되지 않습니다. 여러 이름, glob, `--group`, `--all`로 다른 skill도 함께 선택하면 이 루트 skill은 경고와 함께 건너뛰고(`--json`에서는 `failed`에 담깁니다) 나머지를 uninstall합니다.
 
 ## Remove All
 

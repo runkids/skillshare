@@ -115,7 +115,7 @@ Glob パターンは source フォルダ内の**トップレベルのディレ�
 
 `--group` は `_dev-skills` のような[たどられた source リンク](../targets/configuration.md#follow_source_links)を拒否します。実際のチェックアウトからすべての skill を移動してしまうためです。リンクのエントリを削除するには `skillshare unlink _dev-skills` を使い、チェックアウトから skill を trash に移動するには skill を名前で指定してください（`skillshare uninstall _dev-skills/foo`）。
 
-リンク先フォルダーの直下に `SKILL.md` がある場合、そのルート skill の uninstall は拒否されます。移動するとリンクが削除され、入れ子の skill もすべて見えなくなるためです。[`unlink`](./unlink.md) でリンクだけを削除してください。チェックアウトは変更されません。
+リンク先フォルダーの直下に `SKILL.md` がある場合、そのルート skill の uninstall は拒否されます。移動するとリンクが削除され、入れ子の skill もすべて見えなくなるためです。[`unlink`](./unlink.md) でリンクだけを削除してください。チェックアウトは変更されません。複数の名前、glob、`--group`、`--all` でほかの skill も選択された場合、このルート skill は警告を出してスキップされ（`--json` では `failed` に入ります）、残りは uninstall されます。
 
 ## すべて削除
 
