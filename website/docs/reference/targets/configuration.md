@@ -626,7 +626,7 @@ Source Skills
 
 Both layers must pass (AND relationship). Config filters always take priority — even if a skill declares `targets: [claude]`, a config `exclude: [claude-*]` will still exclude it.
 
-**Cross-mode matching:** `targets: [claude]` matches both the global target `claude` and the project target `claude`, because they refer to the same AI CLI. See [supported targets](/docs/reference/targets/supported-targets).
+**Cross-mode matching:** `targets: [claude]` matches both the global target `claude` and the project target `claude`, because they refer to the same AI CLI. A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project, where both use `.agents/skills`, but not globally. See [supported targets](/docs/reference/targets/supported-targets).
 
 :::tip
 Use config filters (`include`/`exclude`) when the **consumer** wants to control what goes where. Use skill-level `targets` when the **author** knows the skill only works with specific AI CLIs.
@@ -741,7 +741,7 @@ Each entry in `targets` is a [supported target](./supported-targets.md) name. Sk
 
 - **Shared folders are written once.** Several tools read the same project folder (`cursor` and `codex` both read `.agents/skills`). They become one sync target.
 - **Names in output.** `sync`, `status`, `diff`, `doctor` and `backup` show a project's targets as `<name>@<target>`, for example `shop-web@claude`. `name` cannot contain `@`, `/` or `\`, and two projects cannot share one.
-- **Agents** are written only for tools that have a project agents folder. A project with `agents` and no `skills` syncs agents alone.
+- **Agents** are written only for tools that have a project agents folder. If `cursor` and `muse` are both listed, only the first one's agents folder is written. A project with `agents` and no `skills` syncs agents alone.
 - **A missing folder is skipped.** Global skill sync reports one warning with the number of missing project folders and never recreates a project you moved or deleted. Run `skillshare project list` to inspect the full list, or `skillshare project list --json` to read each entry's `missing` field.
 - **`target` and `collect` leave projects alone.** `skillshare target` lists and edits the `targets` section only, and `collect` does not pull a project's own skills into the source. Use [`skillshare project`](/docs/reference/commands/project) to add, edit, sync, or remove projects, or use the dashboard’s **Projects** page.
 - Skills with a `targets` frontmatter field are matched against the tool, so `targets: [claude]` reaches `shop-web@claude`.

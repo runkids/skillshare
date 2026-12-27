@@ -633,6 +633,9 @@ Source Skill
 
 **モード横断のマッチング:** `targets: [claude]` は、グローバルの Target `claude` とプロジェクトの
 Target `claude` の両方にマッチします。同じ AI CLI を指しているためです。
+別のツールは、同期するモードでデフォルトの skills フォルダが同じ場合にのみマッチします。
+たとえば `targets: [cursor]` は、どちらも `.agents/skills` を使うプロジェクトでは `codex` にも
+マッチしますが、グローバルではマッチしません。
 [対応する Target](/docs/reference/targets/supported-targets) を参照してください。
 
 :::tip
@@ -759,7 +762,7 @@ projects:
 
 - **共有フォルダーへの書き込みは1回だけ。** 複数のツールが同じ project フォルダーを読む場合（`cursor` と `codex` はどちらも `.agents/skills` を読む）、それらは1つの sync Target にまとまります。
 - **出力での名前表記。** `sync`、`status`、`diff`、`doctor`、`backup` は project の Target を `<name>@<target>`（例: `shop-web@claude`）の形で表示します。`name` に `@`、`/`、`\` は使えず、2つの project で同じ名前は共有できません。
-- **Agent** は project 用の Agent フォルダーを持つツールにのみ書き込まれます。`agents` があり `skills` がない project は Agent だけを sync します。
+- **Agent** は project 用の Agent フォルダーを持つツールにのみ書き込まれます。`cursor` と `muse` を両方指定すると、先に書いたツールの Agent フォルダーにのみ書き込まれます。`agents` があり `skills` がない project は Agent だけを sync します。
 - **見つからないフォルダーはスキップされます。** グローバルの Skill 同期では、見つからない project フォルダーの数を 1 件の警告にまとめ、移動または削除した project を再作成しません。`skillshare project list` で全件を確認するか、`skillshare project list --json` で各項目の `missing` フィールドを取得できます。
 - **`target` と `collect` は project に触れません。** `skillshare target` は `targets` セクションのみを一覧・編集し、`collect` は project 自身の Skill を Source に取り込みません。[`skillshare project`](/docs/reference/commands/project) でプロジェクトの追加・編集・同期・削除を行うか、ダッシュボードの **プロジェクト** ページを使用してください。
 - `targets` フロントマターフィールドを持つ Skill はツールと照合されるため、`targets: [claude]` は `shop-web@claude` に届きます。

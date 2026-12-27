@@ -621,7 +621,7 @@ Source Skills
 
 두 계층 모두 통과해야 합니다 (AND 관계). Config 필터가 항상 우선합니다 — skill이 `targets: [claude]`를 선언하더라도, config의 `exclude: [claude-*]`가 여전히 그 skill을 제외시킵니다.
 
-**Cross-mode matching:** `targets: [claude]`는 global Target `claude`와 project Target `claude` 모두와 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. [supported targets](/docs/reference/targets/supported-targets)를 참고하세요.
+**Cross-mode matching:** `targets: [claude]`는 global Target `claude`와 project Target `claude` 모두와 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. 다른 도구는 sync하는 모드에서 기본 skills 폴더가 같을 때만 일치합니다. 예를 들어 `targets: [cursor]`는 둘 다 `.agents/skills`를 사용하는 project에서는 `codex`와도 일치하지만, global에서는 일치하지 않습니다. [supported targets](/docs/reference/targets/supported-targets)를 참고하세요.
 
 :::tip
 **소비자**가 무엇을 어디로 보낼지 제어하고 싶을 때는 config 필터(`include`/`exclude`)를 사용하세요. **작성자**가 특정 AI CLI에서만 동작한다는 것을 알고 있을 때는 skill 수준의 `targets`를 사용하세요.
@@ -735,7 +735,7 @@ projects:
 
 - **공유 폴더는 한 번만 기록됩니다.** 여러 tool이 같은 프로젝트 폴더를 읽는 경우(`cursor`와 `codex` 모두 `.agents/skills`를 읽음) 하나의 sync target으로 합쳐집니다.
 - **출력에 표시되는 이름.** `sync`, `status`, `diff`, `doctor`, `backup`은 프로젝트의 target을 `<name>@<target>` 형태로 표시합니다. 예: `shop-web@claude`. `name`에는 `@`, `/`, `\`를 포함할 수 없으며, 두 프로젝트가 같은 이름을 공유할 수 없습니다.
-- **Agent**는 프로젝트 agent 폴더가 있는 tool에만 기록됩니다. `agents`만 있고 `skills`가 없는 프로젝트는 agent만 동기화합니다.
+- **Agent**는 프로젝트 agent 폴더가 있는 tool에만 기록됩니다. `cursor`와 `muse`를 모두 지정하면 먼저 적은 tool의 agent 폴더에만 기록됩니다. `agents`만 있고 `skills`가 없는 프로젝트는 agent만 동기화합니다.
 - **폴더가 없으면 건너뜁니다.** 전역 Skill 동기화는 없는 프로젝트 폴더 수를 경고 한 줄로 요약하며, 이동하거나 삭제한 프로젝트를 다시 만들지 않습니다. `skillshare project list`로 전체 목록을 확인하거나 `skillshare project list --json`으로 각 항목의 `missing` 필드를 읽을 수 있습니다.
 - **`target`과 `collect`는 프로젝트를 건드리지 않습니다.** `skillshare target`은 `targets` 섹션만 나열하고 편집하며, `collect`는 프로젝트 자체 skill을 source로 가져오지 않습니다. [`skillshare project`](/docs/reference/commands/project)로 프로젝트를 추가·편집·동기화·제거하거나 대시보드의 **프로젝트** 페이지를 사용하세요.
 - `targets` frontmatter 필드가 있는 skill은 tool을 기준으로 매칭되므로, `targets: [claude]`는 `shop-web@claude`에 도달합니다.
