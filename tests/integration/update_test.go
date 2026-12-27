@@ -1728,7 +1728,7 @@ func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
 
 			remove("gamma")
 			run("update", "--all").AssertAnyOutputContains(t, "its source no longer has pack/gamma")
-			run("update", "pack").AssertAnyOutputContains(t, "the source has no skills; kept the installed ones")
+			run("update", "pack").AssertAnyOutputContains(t, "no skill found in ")
 			if !has("gamma") {
 				t.Error("an empty source deleted the installed skill")
 			}
