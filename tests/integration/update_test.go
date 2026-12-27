@@ -1765,10 +1765,16 @@ func TestUpdate_RepositoryFolderIsNotPruned(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(repo, "pack")); err != nil {
 		t.Fatal(err)
 	}
-	gitAddCommit(t, repo, "remove pack")
+	if err := os.Mkdir(filepath.Join(repo, "one", "inner"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(repo, "one", "SKILL.md"), filepath.Join(repo, "one", "inner", "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	gitAddCommit(t, repo, "remove pack and split one")
 	sb.RunCLIInDir(root, "update", "pack", "one", "--prune", "-p").AssertSuccess(t)
-	if sb.FileExists(alpha) {
-		t.Error("--prune kept a folder that is gone from its repository")
+	if sb.FileExists(alpha) || sb.FileExists(filepath.Join(root, ".skillshare", "skills", "one", "SKILL.md")) {
+		t.Error("--prune kept a folder or skill that is gone from its repository")
 	}
 }
 
