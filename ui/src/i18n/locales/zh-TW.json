@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "全部",
   "settings.custom.glass.solid": "實色",
   "settings.safety.title": "安全",
+  "settings.safety.builtin": "內建稽核規則",
   "settings.safety.threshold": "安裝前稽核",
   "settings.safety.thresholdHint": "當發現項達到或超過此嚴重度時封鎖該技能。",
   "settings.safety.logLimit": "保留日誌筆數",

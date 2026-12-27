@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "すべて",
   "settings.custom.glass.solid": "ソリッド",
   "settings.safety.title": "安全性",
+  "settings.safety.builtin": "組み込みの監査ルール",
   "settings.safety.threshold": "インストール前に監査",
   "settings.safety.thresholdHint": "この深刻度以上の検出があるスキルをブロックします。",
   "settings.safety.logLimit": "ログの保持件数",

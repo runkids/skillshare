@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "전체",
   "settings.custom.glass.solid": "단색",
   "settings.safety.title": "안전",
+  "settings.safety.builtin": "내장 감사 규칙",
   "settings.safety.threshold": "설치 전 감사",
   "settings.safety.thresholdHint": "이 심각도 이상인 항목이 발견되면 스킬을 차단합니다.",
   "settings.safety.logLimit": "로그 보관 수",

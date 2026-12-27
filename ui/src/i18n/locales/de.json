@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "Überall",
   "settings.custom.glass.solid": "Deckend",
   "settings.safety.title": "Sicherheit",
+  "settings.safety.builtin": "Integrierte Audit-Regeln",
   "settings.safety.threshold": "Vor der Installation prüfen",
   "settings.safety.thresholdHint": "Einen Skill blockieren, wenn ein Fund diesen Schweregrad erreicht oder übersteigt.",
   "settings.safety.logLimit": "Log-Einträge behalten",

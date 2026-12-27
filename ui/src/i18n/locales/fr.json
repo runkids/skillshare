@@ -2859,6 +2859,7 @@
   "settings.custom.glass.surfaces": "Partout",
   "settings.custom.glass.solid": "Opaque",
   "settings.safety.title": "Sécurité",
+  "settings.safety.builtin": "Règles d'audit intégrées",
   "settings.safety.threshold": "Auditer avant l'installation",
   "settings.safety.thresholdHint": "Bloque un skill lorsqu'un résultat atteint ou dépasse cette gravité.",
   "settings.safety.logLimit": "Conserver les entrées du journal",
