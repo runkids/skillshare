@@ -203,7 +203,7 @@ skillshare extras source            # 顯示目前的值
 skillshare extras source <path>     # 設定新的值
 ```
 
-不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。帶路徑參數時，會更新 global 設定中的 `extras_source`。
+不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。指定路徑時，如果已設定 `sources.extras`，就會更新該欄位，否則會更新 `extras_source`。執行 `skillshare extras source '~/shared'` 時，skillshare 會將 `~` 展開為家目錄。
 
 檔案不會被搬移，請自行搬移。如果之後舊資料夾仍然存在，請執行 `skillshare sync extras --force`：一般的 sync 會保留指向舊資料夾的連結，就像保留任何指向 source 以外的連結一樣。
 

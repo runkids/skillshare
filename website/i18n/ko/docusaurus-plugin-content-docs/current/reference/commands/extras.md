@@ -203,7 +203,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로 인수를 전달하면 전역 config의 `extras_source`를 업데이트합니다.
+인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로를 지정하면 `sources.extras`가 설정된 경우 해당 값을 업데이트하고, 아니면 `extras_source`를 업데이트합니다. `skillshare extras source '~/shared'`에서 skillshare는 `~`를 홈 디렉터리로 확장합니다.
 
 파일은 옮겨지지 않으므로 직접 옮기세요. 그 후에도 이전 폴더가 남아 있다면 `skillshare sync extras --force`를 실행하세요. 일반 sync는 source 밖을 가리키는 다른 링크와 마찬가지로 이전 폴더를 가리키는 링크를 유지합니다.
 

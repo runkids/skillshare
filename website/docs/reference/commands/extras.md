@@ -262,7 +262,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, updates `extras_source` in the global config.
+Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, the command updates `sources.extras` if set, or `extras_source` otherwise. In `skillshare extras source '~/shared'`, skillshare expands `~` to your home directory.
 
 The files stay where they are; move them yourself. If the old folder still exists afterwards, run `skillshare sync extras --force`: a plain sync keeps links into it, as it does any link that leads outside the source.
 

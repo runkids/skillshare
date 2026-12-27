@@ -13,7 +13,7 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 | `diff` | Includes extras diff automatically | ✓ (auto) | ✓ |
 
 **Source directories:**
-- Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
+- Global extras default to `~/.config/skillshare/extras/<name>/`. A per-extra `source` overrides the global directory. `skillshare extras source '~/shared'` expands `~` to your home directory and updates `sources.extras` if set, or `extras_source` otherwise.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
 ## extras init
