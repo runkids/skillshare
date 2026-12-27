@@ -208,15 +208,19 @@ func (s *Server) handleSharedInstructionsRestorePreview(w http.ResponseWriter, r
 		return
 	}
 	f := instructions.ExtraFile(s.cfg.Extras[i], j, res)
-	writeJSON(w, restorePreview(f))
+	writeRestorePreview(w, name, f)
 }
 
-func restorePreview(f syncpkg.ExtraFile) sharedRestorePreview {
+func writeRestorePreview(w http.ResponseWriter, name string, f syncpkg.ExtraFile) {
+	sp, err := syncpkg.PreviewDetach(f, nil)
+	if err != nil {
+		writeCodedError(w, http.StatusBadRequest, "instructions_restore_failed", err.Error(), map[string]string{"name": name, "detail": err.Error()})
+		return
+	}
 	current, _ := readLimited(f.Target)
-	sp := syncpkg.PreviewRestoreExtraTarget(f)
 	p := sharedRestorePreview{Kind: sp.Kind, Path: f.Target, Content: sp.Content, Current: string(current), LinkTo: sp.LinkTo, Drift: sp.Drift}
 	if !sp.RecordedAt.IsZero() {
 		p.RecordedAt = &sp.RecordedAt
 	}
-	return p
+	writeJSON(w, p)
 }

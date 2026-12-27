@@ -131,7 +131,7 @@ func cmdExtrasRemoveTarget(args []string) error {
 	var pruned int
 	var kept bool
 	if prune {
-		pruned, kept, err = clearExtraTarget(extras[idx].File, target, sourceDirForExtra(extras[idx]), resolved, extensionsDir)
+		pruned, kept, err = clearExtraTarget(extras[idx], target, sourceDirForExtra(extras[idx]), extensionsDir, func(p string) string { return canonicalExtraTargetPath(mode, cwd, p) })
 		if err != nil {
 			return err
 		}
@@ -166,10 +166,11 @@ func cmdExtrasRemoveTarget(args []string) error {
 	return nil
 }
 
-// clearExtraTarget takes out what skillshare put at one target of an extra,
-// which resolved is the absolute path of. kept reports a target that stays:
+// clearExtraTarget takes out what skillshare put at one target of an extra;
+// resolve makes a target path absolute. kept reports a target that stays:
 // see warnExtraTargetKept.
-func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, resolved, extensionsDir string) (pruned int, kept bool, err error) {
+func clearExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, extensionsDir string, resolve func(string) string) (pruned int, kept bool, err error) {
+	resolved := resolve(target.Path)
 	mode := target.Mode
 	if target.Extension != "" {
 		if mode, err = validateExtensionMode(mode); err != nil {
@@ -178,12 +179,12 @@ func clearExtraTarget(file string, target config.ExtraTargetConfig, sourceDir, r
 	}
 	var managedFiles map[string]bool
 	var changed []string
-	if file == "" && mode == "copy" {
+	if extra.File == "" && mode == "copy" {
 		if managedFiles, changed, err = sync.ManagedExtraTargetFiles(target, sourceDir, resolved, extensionsDir); err != nil {
 			return 0, false, err
 		}
 	}
-	pruned, kept, errs := sync.ClearExtraTarget(file, sourceDir, resolved, target.As, mode, managedFiles)
+	pruned, kept, errs := sync.ClearExtraTarget(extra, sourceDir, resolved, target.As, mode, managedFiles, resolve)
 	if len(errs) > 0 {
 		for _, msg := range errs {
 			ui.Warning("%s", msg)

@@ -207,6 +207,10 @@ skillshare backup --cleanup
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+先把要保留的修改複製到來源檔，再從目標檔移除整個區塊（含首尾標記），然後重新同步。
+
 ## Git 錯誤
 
 ### `Could not read from remote repository`
