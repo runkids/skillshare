@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -569,6 +570,90 @@ func TestPlan_NameResolution(t *testing.T) {
 	}
 }
 
+func TestPlan_CollisionAfterIgnoreRules(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "team__notes")
+	f.skill(t, "draft/notes")
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+
+	t.Run("negation follows install record", func(t *testing.T) {
+		f.skill(t, "pack/tools/demo")
+		f.record("pack/tools")
+		f.skill(t, "dest__pack__tools__demo")
+		f.file(t, ".skillignore", "dest/*\n!pack/tools\n")
+		wantRefusal(t, f.plan(t, "dest", "pack")[0], CodeNameCollision)
+	})
+	t.Run("enabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "draft/*\n")
+		wantRefusal(t, f.plan(t, "team", "draft/notes")[0], CodeNameCollision)
+		f.opts.Force = true
+		forced := f.plan(t, "team", "draft/notes")[0]
+		f.opts.Force = false
+		wantMoved(t, forced)
+	})
+	t.Run("disabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "team/*\n")
+		p := f.plan(t, "team", "draft/notes")[0]
+		wantMoved(t, p)
+		if !strings.Contains(strings.Join(p.Warnings, " "), "team/notes becomes disabled") {
+			t.Errorf("missing disable warning: %v", p.Warnings)
+		}
+	})
+	t.Run("literal", func(t *testing.T) {
+		f.file(t, ".skillignore", "draft/notes\n")
+		wantMoved(t, f.plan(t, "team", "draft/notes")[0])
+	})
+}
+
+func TestPlan_BatchCollisionAfterRuleRewrite(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "notes")
+	f.skill(t, "draft/foo__notes")
+	f.skill(t, "team__foo/notes")
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+
+	t.Run("stationary skill becomes disabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "team__foo/*\n!notes\ndraft/*\n")
+		planned := f.plan(t, "team", "notes", "draft/foo__notes")
+		wantMoved(t, planned[0])
+		wantMoved(t, planned[1])
+	})
+	t.Run("stationary skill becomes enabled", func(t *testing.T) {
+		f.file(t, ".skillignore", "notes\ndraft/*\n")
+		planned := f.plan(t, "team", "notes", "draft/foo__notes")
+		wantMoved(t, planned[0])
+		wantRefusal(t, planned[1], CodeNameCollision)
+	})
+	f.repo(t, "team__x/_repo")
+	f.skill(t, "team__x/_repo/notes")
+	f.skill(t, "draft/x___repo__notes")
+	f.file(t, ".skillignore", "notes\ndraft/*\n")
+	t.Run("tracked skill becomes enabled", func(t *testing.T) {
+		planned := f.plan(t, "team", "notes", "draft/x___repo__notes")
+		wantMoved(t, planned[0])
+		wantRefusal(t, planned[1], CodeNameCollision)
+	})
+	t.Run("tracked skill stays disabled by repo", func(t *testing.T) {
+		f.file(t, "team__x/_repo/.skillignore", "/notes\n")
+		planned := f.plan(t, "team", "notes", "draft/x___repo__notes")
+		wantMoved(t, planned[0])
+		wantMoved(t, planned[1])
+	})
+	t.Run("refused moves leave stationary skill enabled", func(t *testing.T) {
+		f := newFixture(t)
+		f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+		f.skill(t, "notes/x")
+		f.skill(t, "draft/notes__x")
+		f.skill(t, "draft/foo__notes")
+		f.skill(t, "team__foo/notes")
+		f.file(t, ".skillignore", "team__foo/*\n!notes\n")
+		planned := f.plan(t, "team", "notes", "draft/notes__x", "draft/foo__notes")
+		wantRefusal(t, planned[0], CodeNameCollision)
+		wantRefusal(t, planned[1], CodeNameCollision)
+		wantRefusal(t, planned[2], CodeNameCollision)
+	})
+}
+
 func TestPlan_FlatNameCollisionIsForceable(t *testing.T) {
 	f := newFixture(t)
 	f.skill(t, "grp__demo") // a top-level skill already holds the flat name
@@ -1035,5 +1120,63 @@ func TestRun_RemovesTheFolderItEmpties(t *testing.T) {
 	}
 	if f.exists("grp") || !f.exists("other/b") || !f.exists("dest/demo") {
 		t.Errorf("grp left: %v, other/b: %v, dest/demo: %v", f.exists("grp"), f.exists("other/b"), f.exists("dest/demo"))
+	}
+}
+
+func TestPlan_RuleRewriteEnablesStationaryCollision(t *testing.T) {
+	f := newFixture(t)
+	for _, name := range []string{"notes", "x/notes", "x__notes", "other"} {
+		f.skill(t, name)
+	}
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+	f.file(t, ".skillignore", "notes\n")
+	planned := f.plan(t, "team", "notes", "other")
+	wantRefusal(t, planned[0], CodeNameCollision)
+	wantMoved(t, planned[1])
+
+	f.opts.Force = true
+	forced := f.plan(t, "team", "notes")[0]
+	wantMoved(t, forced)
+	if !strings.Contains(strings.Join(forced.Warnings, " "), "x__notes") {
+		t.Fatalf("missing collision warning: %v", forced.Warnings)
+	}
+}
+
+func TestPlan_TwoRulesEnableStationaryCollision(t *testing.T) {
+	f := newFixture(t)
+	for _, name := range []string{"foo", "notes", "x/foo/notes", "x__foo__notes"} {
+		f.skill(t, name)
+	}
+	f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+	f.file(t, ".skillignore", "foo\nnotes\n")
+	planned := f.plan(t, "team", "foo", "notes")
+	wantMoved(t, planned[0])
+	wantRefusal(t, planned[1], CodeNameCollision)
+}
+
+func TestRun_FailedRuleMoveDoesNotEnableCollision(t *testing.T) {
+	for _, extra := range []string{"", "!draft/foo__notes\n"} {
+		for _, names := range [][]string{{"notes", "draft/foo__notes"}, {"draft/foo__notes", "notes"}} {
+			f := newFixture(t)
+			for _, name := range []string{"notes", "draft/foo__notes", "team__foo/notes", "other"} {
+				f.skill(t, name)
+			}
+			f.opts.Targets = []Target{{Name: "claude", Config: config.ResourceTargetConfig{TargetNaming: "flat"}}}
+			f.file(t, ".skillignore", "team__foo/*\n!notes\ndraft/*\n"+extra)
+			planned := f.plan(t, "team", append(names, "other")...)
+			for _, p := range planned {
+				wantMoved(t, p)
+			}
+			if err := os.Rename(f.path("notes"), f.path("renamed")); err != nil {
+				t.Fatal(err)
+			}
+			out := Run(planned, f.opts)
+			wantRefusal(t, out.Items[slices.Index(names, "notes")], CodeMoveFailed)
+			wantRefusal(t, out.Items[slices.Index(names, "draft/foo__notes")], CodeNameCollision)
+			wantMoved(t, out.Items[2])
+			if !f.exists("draft/foo__notes/SKILL.md") || !f.exists("team/other/SKILL.md") {
+				t.Fatal("unexpected partial move")
+			}
+		}
 	}
 }
