@@ -166,7 +166,7 @@ export default function AuditPage() {
         t(accepted ? 'audit.accept.done' : 'audit.accept.undone', { name: result.skillName }),
         'success',
       );
-      invalidate(queryClient, 'auditFindingAccepted');
+      void invalidate(queryClient, 'auditFindingAccepted');
       rescan(true);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'finding_changed') {
