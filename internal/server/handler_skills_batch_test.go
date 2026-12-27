@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/resource"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -498,5 +500,83 @@ func TestHandleSetSkillTargets_RefusesABundleSkill(t *testing.T) {
 	after, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
 	if rr.Code != http.StatusConflict || string(after) != string(before) {
 		t.Fatalf("got %d %s, SKILL.md changed: %v; want 409 and no change", rr.Code, rr.Body.String(), string(after) != string(before))
+	}
+}
+
+// team/guide.md and team__guide.md share a flat name, so the dashboard names
+// each by its path, nested slash included.
+func TestAgentEndpoints_ActOnTheFileTheirRelPathNames(t *testing.T) {
+	const nested, literal = "team/guide.md", "team__guide.md"
+	contains := func(path, text string) bool {
+		data, err := os.ReadFile(path)
+		return err == nil && strings.Contains(string(data), text)
+	}
+	gone := func(dir, rel string) bool {
+		_, err := os.Stat(filepath.Join(dir, rel))
+		return os.IsNotExist(err)
+	}
+	disabled := func(dir, rel string) bool {
+		agents, _ := resource.AgentKind{}.DiscoverAll(dir)
+		for _, a := range agents {
+			if a.RelPath == rel {
+				return a.Disabled
+			}
+		}
+		return false
+	}
+	actions := []struct {
+		name, method, path, body string
+		acted                    func(dir, rel string) bool
+	}{
+		{"delete", http.MethodDelete, "/api/resources/%s?kind=agent", "", gone},
+		{"batch uninstall", http.MethodPost, "/api/uninstall/batch", `{"kind":"agent","names":[%q]}`, gone},
+		{"disable", http.MethodPost, "/api/resources/%s/disable?kind=agent", "", disabled},
+		{"content save", http.MethodPut, "/api/resources/%s/content?kind=agent", `{"content":"# saved"}`,
+			func(dir, rel string) bool { return contains(filepath.Join(dir, rel), "# saved") }},
+	}
+	for _, action := range actions {
+		for _, rel := range []string{nested, literal} {
+			t.Run(action.name+" "+rel, func(t *testing.T) {
+				s, _ := newTestServer(t)
+				dir := s.agentsSource()
+				addAgent(t, dir, nested)
+				addAgent(t, dir, literal)
+
+				path, body := action.path, action.body
+				if strings.Contains(path, "%s") {
+					path = fmt.Sprintf(path, url.PathEscape(rel))
+				}
+				if strings.Contains(body, "%q") {
+					body = fmt.Sprintf(body, rel)
+				}
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(action.method, path, strings.NewReader(body)))
+
+				other := nested
+				if rel == nested {
+					other = literal
+				}
+				if rr.Code != http.StatusOK || !action.acted(dir, rel) || action.acted(dir, other) {
+					t.Fatalf("want only %s changed, got %d: %s", rel, rr.Code, rr.Body.String())
+				}
+			})
+		}
+	}
+}
+
+func TestHandleSetSkillTargets_MissingSkillLeavesNestedAgentUnchanged(t *testing.T) {
+	s, _ := newTestServer(t)
+	dir := s.agentsSource()
+	addAgent(t, dir, "team/guide.md")
+	path := filepath.Join(dir, "team/guide.md")
+	before := []byte("---\nname: guide\ntargets: [claude]\n---\n# agent")
+	if err := os.WriteFile(path, before, 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/resources/guide/targets", strings.NewReader(`{"target":""}`)))
+	after, err := os.ReadFile(path)
+	if err != nil || rr.Code != http.StatusNotFound || !bytes.Equal(before, after) {
+		t.Fatalf("got %d %s, agent changed: %v, read error: %v", rr.Code, rr.Body.String(), !bytes.Equal(before, after), err)
 	}
 }
