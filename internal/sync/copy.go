@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -360,6 +359,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	if keepEmpty {
 		empty = NewEmptySources(targetPath, sourcePath, manifest)
 	}
+	var sources *targetSourceIndex
 	managedBefore := len(manifest.Managed)
 	for entryName := range manifest.Managed {
 		if validTargetNames[entryName] {
@@ -373,7 +373,10 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		if !force && manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
 			continue
 		}
-		if slices.ContainsFunc(allSourceSkills, func(s DiscoveredSkill) bool { return HoldsSource(entryPath, s.SourcePath) }) {
+		if sources == nil {
+			sources = newTargetSourceIndex(allSourceSkills)
+		}
+		if sources.holds(entryPath) {
 			continue // a source kept inside the target
 		}
 		if empty.Keeps(entryName) {
