@@ -117,7 +117,7 @@ Glob 模式只匹配 source 文件夹中的**顶层目录名**。嵌套的 skill
 
 `--group` 会拒绝像 `_dev-skills` 这样[被跟随的 source link](../targets/configuration.md#follow_source_links)，因为它会把真实 checkout 中的所有 skills 都移走。移除链接条目请用 `skillshare unlink _dev-skills`，或按名称指定 skills（`skillshare uninstall _dev-skills/foo`）把它们从 checkout 移到 trash。
 
-如果链接文件夹的根目录包含 `SKILL.md`，uninstall 会拒绝移除该根级 skill，因为移动它会移除链接，让所有嵌套 skills 也从列表中消失。请用 [`unlink`](./unlink.md) 只移除链接，checkout 保持不变。
+如果链接文件夹的根目录包含 `SKILL.md`，uninstall 会拒绝移除该根级 skill，因为移动它会移除链接，让所有嵌套 skills 也从列表中消失。请用 [`unlink`](./unlink.md) 只移除链接，checkout 保持不变。用多个名称、glob、`--group` 或 `--all` 同时选中其他 skill 时，这个根级 skill 会带警告被跳过（使用 `--json` 时列入 `failed`），其余照常 uninstall。
 
 ## 移除全部
 
