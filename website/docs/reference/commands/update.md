@@ -301,6 +301,7 @@ Updating a local folder that holds several skills replaces all of it. `update --
 - a skill it was installed with was uninstalled, moved out or deleted, and is still in its source
 - its source no longer has one of the skills, for example because a disk is not mounted
 - its install record does not list its files, as in very old installs
+- it was installed without a skill, which older versions allowed with a warning; `skillshare uninstall <name>` removes it
 
 A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That also deletes skills and Git repositories you added to the folder by hand, and brings back the skills you removed. It is refused while the folder contains a separately installed skill, or when its source has no skills at all. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
 
