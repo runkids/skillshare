@@ -71,6 +71,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 	projectRoot := s.projectRoot
 	agentsSourcePath := s.agentsSource()
 	cfgSnapshot := *s.cfg
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(cfgSnapshot.Ignore)
 	var projectEntries []config.ProjectTargetEntry
 	if isProjectMode && s.projectCfg != nil {
 		projectEntries = append([]config.ProjectTargetEntry(nil), s.projectCfg.Targets...)
@@ -154,7 +155,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				item.ExpectedSkillCount = len(resolution.Skills)
-				item.MissingSkillCount = item.ExpectedSkillCount - resolution.SyncedSkillCount(mode, sc.Path, ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore))
+				item.MissingSkillCount = item.ExpectedSkillCount - resolution.SyncedSkillCount(mode, sc.Path, ignorePatterns)
 				item.SkippedSkillCount = resolution.SkippedCount
 				item.NamingSkippedSkillCount = resolution.NamingSkippedCount
 				item.SelectionSkippedSkillCount = len(resolution.SelectionWarnings)
@@ -162,7 +163,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 				item.Warnings = append(resolution.Warnings, resolution.SelectionWarnings...)
 			}
 			if mode == "merge" {
-				status, linked, local := ssync.CheckStatusMerge(sc.Path, source)
+				status, linked, local := ssync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
 				item.Status = status.String()
 				item.LinkedCount = linked
 				item.LocalCount = local

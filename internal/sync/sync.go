@@ -1255,7 +1255,7 @@ func SharedNames(skills []DiscoveredSkill, targets map[string]config.TargetConfi
 }
 
 // CheckStatusMerge checks the status of a target in merge mode
-func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
+func CheckStatusMerge(targetPath, sourcePath string, ignorePatterns ...string) (TargetStatus, int, int) {
 	// Returns: status, linked count, local count
 
 	info, err := os.Lstat(targetPath)
@@ -1290,7 +1290,7 @@ func CheckStatusMerge(targetPath, sourcePath string) (TargetStatus, int, int) {
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest) == LocalSkill {
+		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns...) == LocalSkill {
 			localCount++
 		}
 	}

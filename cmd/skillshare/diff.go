@@ -833,7 +833,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		if _, keepLegacy := legacyNames[e.Name()]; keepLegacy {
 			continue
 		}
-		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 		}
 	}
@@ -929,7 +929,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
@@ -956,9 +956,9 @@ func mergeSyncPrunes(path, source string, recorded bool) bool {
 
 // localDiffEntry lists a target entry no source skill maps to: a skill collect
 // can take, or another tool's skill, which sync and collect leave alone.
-func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest) (copyDiffEntry, bool) {
+func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest, ignorePatterns []string) (copyDiffEntry, bool) {
 	dstDir := filepath.Join(targetPath, name)
-	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest) {
+	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest, ignorePatterns...) {
 	case sync.LocalSkill:
 		return copyDiffEntry{action: "remove", name: name, reason: "local only", dstDir: dstDir}, true
 	case sync.ForeignSkill:
