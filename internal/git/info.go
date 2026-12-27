@@ -257,7 +257,7 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 		args[len(args)-1] = "--progress"
 	}
 	if err := runGitWithProgress(repoPath, args, extraEnv, onProgress); err != nil {
-		conflicts := conflictedFiles(repoPath)
+		conflicts, _ := conflictedFiles(repoPath) // none listed also aborts below
 		var conflictErr error
 		if len(conflicts) > 0 {
 			conflictErr = resolvePullConflicts(repoPath, conflicts, resolution)
@@ -287,17 +287,36 @@ func pullWithResolution(repoPath string, extraEnv []string, onProgress func(stri
 }
 
 // conflictedFiles lists the paths an in-progress merge left unmerged.
-func conflictedFiles(dir string) []string {
+func conflictedFiles(dir string) ([]string, error) {
 	cmd := gitenv.Command("diff", "--name-only", "--diff-filter=U", "-z")
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("failed to check for merge conflicts: %w", err)
 	}
 	if len(out) == 0 {
+		return nil, nil
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
+}
+
+// CheckConflicts refuses a repo with unresolved merge conflicts. Run it before
+// staging: git add -A marks every conflict as resolved, markers included.
+func CheckConflicts(dir string) error {
+	files, err := conflictedFiles(dir)
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
 		return nil
 	}
-	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	// The files are named from the top of the repo, which can be above dir.
+	cmd := gitenv.Command("rev-parse", "--show-toplevel")
+	cmd.Dir = dir
+	if out, err := cmd.Output(); err == nil {
+		dir = strings.TrimSpace(string(out))
+	}
+	return fmt.Errorf("unresolved merge conflicts in %s; resolve them in %s with git add, then git commit (or git rebase --continue), and try again", strings.Join(files, ", "), dir)
 }
 
 // resolveMetadataConflicts concludes a merge whose only conflicts are
@@ -458,9 +477,11 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 	return changes, nil
 }
 
-// IsDirty checks if repo has uncommitted changes
-func IsDirty(repoPath string) (bool, error) {
-	cmd := gitenv.Command("status", "--porcelain")
+// IsDirty checks if repo has uncommitted changes. For the source repo, pass
+// SourcePathspec.
+func IsDirty(repoPath string, pathspec ...string) (bool, error) {
+	// The user's status.showUntrackedFiles=no must not hide new files.
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -473,9 +494,10 @@ func IsDirty(repoPath string) (bool, error) {
 	return strings.TrimSpace(string(out)) != "", nil
 }
 
-// GetDirtyFiles returns list of modified files
-func GetDirtyFiles(repoPath string) ([]string, error) {
-	cmd := gitenv.Command("-c", "color.status=false", "status", "--short")
+// GetDirtyFiles returns list of modified files. For the source repo, pass
+// SourcePathspec.
+func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
+	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -624,12 +646,12 @@ func HasRemote(dir string) bool {
 	return strings.TrimSpace(string(out)) != ""
 }
 
-// StageAll stages all changes (git add -A)
+// StageAll stages all changes (git add -A) but leftover staging folders.
 func StageAll(dir, skills, operation string, warn func(string)) error {
 	for _, warning := range SourceLinkWarnings(dir, skills, operation) {
 		warn(warning)
 	}
-	cmd := gitenv.Command("add", "-A")
+	cmd := gitenv.Command(append([]string{"add", "-A"}, SourcePathspec(dir, skills)...)...)
 	cmd.Dir = dir
 	return cmd.Run()
 }
@@ -797,6 +819,15 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	if RemoteTracksConfig(dir, remote) && HasLocalRootConfig(dir) {
 		return nil, fmt.Errorf("%w at %s: remote tracks machine-specific config.yaml", ErrRemoteTracksConfig, remote)
 	}
+	// No status shows these. A reset replaces them without asking, and a merge does
+	// so with the ones .gitignore names.
+	for _, path := range listOverrides(dir, "--others") {
+		has := gitenv.Command("cat-file", "-e", remote+":./"+path)
+		has.Dir = dir
+		if has.Run() == nil {
+			return nil, fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, remote)
+		}
+	}
 	if hasLocal && !force {
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
 		merge.Dir = dir
@@ -831,9 +862,11 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
-// GetStatus returns git status --porcelain output
-func GetStatus(dir string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
+// GetStatus returns git status --porcelain output with every untracked file on
+// a line of its own, whatever the user's status.showUntrackedFiles says. For the
+// source repo, pass SourcePathspec.
+func GetStatus(dir string, pathspec ...string) (string, error) {
+	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -858,6 +891,22 @@ func GetCurrentBranch(repoPath string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// ComparisonBranch returns the branch to compare with origin, or HEAD when detached.
+func ComparisonBranch(repoPath string) (string, error) {
+	// Read the full ref so an unborn branch or a tag with the same name
+	// cannot change the branch we compare with origin.
+	cmd := gitenv.Command("symbolic-ref", "--quiet", "HEAD")
+	cmd.Dir = repoPath
+	out, err := cmd.Output()
+	if e, ok := err.(*exec.ExitError); ok && e.ExitCode() == 1 {
+		return "HEAD", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/"), nil
 }
 
 // GetRemoteDefaultBranch returns the default branch name for origin.
@@ -964,7 +1013,7 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	if err := FetchWithEnv(repoPath, extraEnv); err != nil {
 		return 0, err
 	}
-	branch, err := GetCurrentBranch(repoPath)
+	branch, err := ComparisonBranch(repoPath)
 	if err != nil {
 		return 0, err
 	}
@@ -1176,57 +1225,6 @@ func ForcePullWithProgress(repoPath string, extraEnv []string, onProgress func(s
 	info.AfterHash = afterHash
 
 	return finishUpdateInfo(repoPath, info), nil
-}
-
-// HasOwnCommits reports whether the checked-out branch holds work that never
-// came from origin. After upstream rewrote its history the old upstream commits
-// are not on its branch any more either; the branch's reflog and the refs a
-// locked install leaves tell them from the user's. A merge counts only when its
-// result differs from what git makes of its parents, as after a conflict the
-// user resolved. A repository that cannot say counts as having some.
-func HasOwnCommits(repoPath string, extraEnv []string) bool {
-	branch, err := GetCurrentBranch(repoPath)
-	if err != nil {
-		return true
-	}
-	var known strings.Builder // "^<commit>" lines, on stdin because a reflog can be long
-	run := func(args ...string) (string, error) {
-		cmd := gitenv.Command(args...)
-		cmd.Dir = repoPath
-		cmd.Stdin = strings.NewReader(known.String())
-		cmd.Env = append(cmd.Env, extraEnv...)
-		out, err := cmd.Output()
-		return strings.TrimSpace(string(out)), err
-	}
-	upstream := "refs/remotes/origin/" + branch
-	out, err := run("rev-list", "--walk-reflogs", upstream)
-	if err != nil {
-		return true
-	}
-	reflog := strings.Fields(out)
-	// The walk lists what each entry moved to. What the oldest one moved from
-	// is the commit the repo was cloned at; @{n} names it.
-	if n := len(reflog); n > 0 {
-		cloned, err := run("rev-parse", "--verify", "--quiet", fmt.Sprintf("%s@{%d}", upstream, n))
-		if err == nil && strings.Trim(cloned, "0") != "" {
-			reflog = append(reflog, cloned)
-		}
-	}
-	for _, rev := range append(reflog, upstream) {
-		known.WriteString("^" + rev + "\n")
-	}
-	own := func(args ...string) (string, error) {
-		return run(append(args, "HEAD", "--stdin", "--not", "--glob="+install.LockedCommitRefs+"*")...)
-	}
-	if out, err = own("rev-list", "--max-count=1"); err != nil || out == "" {
-		return err != nil
-	}
-	if out, err = own("rev-list", "--max-count=1", "--no-merges"); err != nil || out != "" {
-		return true
-	}
-	// Only merges are left. Git before 2.35 has no --remerge-diff and fails here.
-	out, err = own("log", "--merges", "--remerge-diff", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=")
-	return err != nil || out != ""
 }
 
 // ForcePullKeepingCommits discards what is not committed, then merges upstream

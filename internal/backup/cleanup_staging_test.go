@@ -100,3 +100,29 @@ func TestBackupInterruptedProcess(t *testing.T) {
 		t.Fatalf("interrupted staging remains: %v", err)
 	}
 }
+
+// Regression for #1976: the age limit removed the only backup.
+func TestCleanupInDir_AgeLimitKeepsNewest(t *testing.T) {
+	root := t.TempDir()
+	for name, days := range map[string]int{"2026-01-03_00-00-00": 31, "2026-01-02_00-00-00": 32, "2026-01-01_00-00-00": 33} {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Join(dir, "claude"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		writeTestFile(t, filepath.Join(dir, "claude", "SKILL.md"), "x")
+		at := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if count, _, err := PreviewCleanupInDir(root, DefaultCleanupConfig()); err != nil || count != 2 {
+		t.Fatalf("preview = (%d, %v), want (2, nil)", count, err)
+	}
+	if removed, err := CleanupInDir(root, DefaultCleanupConfig()); err != nil || removed != 2 {
+		t.Fatalf("CleanupInDir = (%d, %v), want (2, nil)", removed, err)
+	}
+	backups, err := ListInDir(root)
+	if err != nil || len(backups) != 1 || backups[0].Timestamp != "2026-01-03_00-00-00" {
+		t.Fatalf("want only the newest backup left, got %+v, %v", backups, err)
+	}
+}

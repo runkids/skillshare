@@ -107,6 +107,19 @@ func TestParallelCheckURLs_IndexAlignment(t *testing.T) {
 	}
 }
 
+func TestCheckOneRepo_UnbornLinkedBranch(t *testing.T) {
+	dir, source := t.TempDir(), t.TempDir()
+	gitRun(t, dir, "init", "-b", "main")
+	link := filepath.Join(source, "_dev")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	input := RepoCheckInput{Name: "_dev", RepoPath: link, SourceDir: source, Follow: sourcewalk.NewFollow(source, nil)}
+	if got := checkOneRepo(input); got.Status != "local" || got.Branch != "main" {
+		t.Errorf("unborn linked branch: %+v", got)
+	}
+}
+
 func TestCheckOneRepo_UnpushedBranch(t *testing.T) {
 	origin := setupBareRepoWithSubdir(t, "mine", "SKILL.md", "# Mine")
 	root := t.TempDir()
@@ -143,6 +156,10 @@ func TestCheckOneRepo_UnpushedBranch(t *testing.T) {
 	}
 
 	record("")
+	gitRun(t, dir, "tag", "feature")
+	if got := checkOneRepo(input); got.Status != "behind" || got.Behind != 1 || got.Branch != "feature" {
+		t.Errorf("branch also named by a tag: %+v", got)
+	}
 	gitRun(t, dir, "checkout", "-b", "topic")
 	if got := checkOneRepo(unlinked); got.Status != "error" {
 		t.Errorf("unlinked unpushed branch: %+v", got)

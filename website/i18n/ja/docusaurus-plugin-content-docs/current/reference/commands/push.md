@@ -45,7 +45,9 @@ flowchart TD
 
 ## Git Root スコープ
 
-`push` は `git_root` 設定フィールド（デフォルト: `skills` source）で選択されたディレクトリに対して動作します。スコープの一覧は [commit — Git Root スコープ](./commit.md#git-root-scope) を参照してください。`git_root` が変更されたものの、git リポジトリが別のスコープのディレクトリにまだ存在している場合、`push` は修正に必要な正確な `git init` / `mv` コマンドとともに「Git root mismatch」エラーを表示します。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) も参照してください。
+`push` は `git_root` 設定フィールド（デフォルト: `skills` source）で選択されたディレクトリに対して動作します。スコープの一覧は [commit — Git Root スコープ](./commit.md#git-root-scope) を参照してください。`git_root` が変更されたものの、git リポジトリが別のスコープのディレクトリにまだ存在している場合、`push` は「Git root mismatch」エラーを表示し、修正方法を示します。`git_root` をリポジトリのあるスコープに戻すか、可能な場合は、設定されているスコープで新しいリポジトリを開始します。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) も参照してください。
+
+Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）をこの Git リポジトリの外へ移動した場合、コミットするとそのファイルがリポジトリから削除されるときは、`push` は何もステージせずに中止します。`--dry-run` にも適用されます。削除されるファイルがない場合、`push` はそのまま続行し、`mcp.yaml` 以外では、その Source をバックアップしないことを警告します。[対処方法](/docs/troubleshooting/common-errors#source-moved-out-of-git)を参照してください。
 
 `git_root: root` では、未プッシュのコミットが `config.yaml` または `config.yaml/` 内のファイルを追加・変更している場合、後のコミットで削除していても `push` は拒否します。`--pull` と `--dry-run` にも適用され、ステージングや pull の前に確認します。dry-run は何も変更しません。エラーには対象コミットのハッシュが表示されます。`push` の送信先リモート（upstream のリモート、初回 push 前は `origin`）のどの ref にも含まれないコミットを未プッシュとみなすため、そのリモートにすでにある履歴は拒否されません。`push` は `push.default` や `remote.pushDefault` に関係なく、常に現在のブランチだけをそのリモートへ送信します。
 
@@ -118,7 +120,7 @@ skillshare push    # 自分の変更をプッシュ
 3. 結果をプッシュ
 4. `pull` と同様に、git root スコープに含まれるものについて target を sync
 
-マージでコンフリクトが発生した場合、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。コンフリクトを解決してから、もう一度 `skillshare push --pull` を実行してください。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。
+マージでコンフリクトが発生した場合、マージは取り消され、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。[`pull`](/docs/reference/commands/pull) の説明に従って remote を手動でマージしてから、もう一度 `skillshare push --pull` を実行してください。手動で始めたマージに未解決のコンフリクトが残っている間は、dry run も含めて `push` と `commit` は停止し、該当ファイルを表示します。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。
 
 `git_root: root` では、マージによって remote が追跡している `config.yaml` が取り込まれた場合、`push --pull` はこのマシンのコピーを保持し、同じプッシュで remote から `config.yaml` を取り除きます。
 

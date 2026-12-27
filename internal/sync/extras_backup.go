@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"skillshare/internal/config"
 	"skillshare/internal/utils"
 )
 
@@ -26,7 +26,11 @@ const keepExtraBackups = 10
 // restore uses only that record, never a newer history backup.
 func extraBackupDir(path string) string {
 	sum := sha256.Sum256([]byte(filepath.Clean(path)))
-	return filepath.Join(config.StateDir(), "extras", "backups", fmt.Sprintf("%x", sum[:8]))
+	root := fileBackupsRoot()
+	if IsHandoffPath(path) {
+		root = handoffBackupsRoot()
+	}
+	return filepath.Join(root, fmt.Sprintf("%x", sum[:8]))
 }
 
 // Why a history backup was taken; stored in its file name.
@@ -39,6 +43,7 @@ const (
 	BackupReasonCollect = "collect" // before a target's edit is collected into the shared file
 	BackupReasonAttach  = "attach"  // the file replaced when a target was first attached
 	BackupReasonRestore = "restore" // before an older version is restored
+	BackupReasonPull    = "pull"    // before init's first pull of a repository replaces the file
 	BackupReasonMigrate = "migrate" // before a sync drops settings a release retired
 )
 
@@ -87,7 +92,13 @@ func storeExtraBackupData(path string, data []byte, reason string) (string, erro
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	name := extraBackupName(reason)
-	if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+	perm := os.FileMode(0600)
+	if reason == BackupReasonDelete {
+		if info, err := os.Stat(path); err == nil {
+			perm &= info.Mode().Perm()
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), data, perm); err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	pruneExtraBackups(dir)
@@ -124,6 +135,20 @@ func backupExtraDrift(path, reason string) error {
 	}
 	pruneExtraBackups(dir)
 	return nil
+}
+
+// backupExtraFolder saves every file and link in a folder that skillshare is
+// about to replace, each in its own file history.
+func backupExtraFolder(dir string) error {
+	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("back up %s: %w", path, err)
+		}
+		if d.IsDir() {
+			return nil
+		}
+		return backupExtraDrift(path, "")
+	})
 }
 
 // extraBackupNames returns the backup file names of dir, oldest first.
@@ -201,7 +226,9 @@ func recordExtraRestorePoint(f ExtraFile) error {
 	if err == nil {
 		// What this extra put there before the mode switch (an import line or
 		// a content block) is not the user's file; restoring must not bring it back.
+		managed := false
 		if stripped, changed := removeImportLine(string(data), f.importLine()); changed {
+			managed = true
 			data = []byte(stripped)
 		}
 		// A damaged block cannot be told apart from the user's lines; keeping it
@@ -210,7 +237,15 @@ func recordExtraRestorePoint(f ExtraFile) error {
 			return findErr
 		}
 		if stripped, changed := f.removeContentBlock(string(data)); changed {
+			managed = true
 			data = []byte(stripped)
+		}
+		if managed {
+			original, err := f.restoreMoved(string(data))
+			if err != nil {
+				return err
+			}
+			data = []byte(original)
 		}
 		err = recordExtraAttach(path, attachRestore, data, 0600)
 	}

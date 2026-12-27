@@ -161,3 +161,33 @@ func TestProjectDeliveries_TransformOutputs(t *testing.T) {
 		t.Fatalf("deliveries = %v, want %v", got, want)
 	}
 }
+
+func TestProjectDeliveries_MergeFallbackCopies(t *testing.T) {
+	withoutFileLinks(t)
+	src, dst := setupExtrasTest(t, map[string]string{"own.md": "same", "new.md": "delivered"})
+	writeFile(t, filepath.Join(dst, "own.md"), "same")
+	target := config.ExtraTargetConfig{}
+	if _, err := syncExtraDir(src, dst, "", target, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	delivered := func(name string) bool {
+		return slices.Contains(extraDeliveries(config.ExtraConfig{}, target, src, dst, ""), filepath.Join(dst, name))
+	}
+	if !delivered("new.md") || delivered("own.md") {
+		t.Fatal("merge should count only the tracked copy")
+	}
+	target.Mode = "copy"
+	writeFile(t, filepath.Join(src, "new.md"), "updated")
+	if !delivered("new.md") {
+		t.Fatal("copy mode should still count the tracked fallback copy after a source change")
+	}
+	target.Mode = ""
+	writeFile(t, filepath.Join(dst, "new.md"), "edited")
+	if delivered("new.md") {
+		t.Fatal("edited fallback copy still counted as delivered")
+	}
+	target.Mode = "copy"
+	if !delivered("own.md") {
+		t.Fatal("explicit copy mode should count matching content")
+	}
+}

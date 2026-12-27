@@ -81,7 +81,7 @@ func ParallelCheckRepos(repos []RepoCheckInput, onDone func()) []RepoCheckOutput
 
 func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 	out := RepoCheckOutput{Name: r.Name}
-	if branch, err := git.GetCurrentBranch(r.RepoPath); err == nil {
+	if branch, err := git.ComparisonBranch(r.RepoPath); err == nil {
 		out.Branch = branch
 	}
 	_, linked := r.Follow.Resolve(r.RepoPath)

@@ -31,7 +31,7 @@ export interface ChangeRow {
   detail?: string;
   /** False for rows sync leaves alone (kept local copies, conflicts) */
   counts: boolean;
-  /** Edited inside the target: sync keeps it unless Force is on */
+  /** Edited inside the target, or its source folder is empty: sync keeps it unless Force is on */
   edited?: boolean;
   /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
   diff?: string;
@@ -54,12 +54,18 @@ export interface ChangeGroup {
   rows: ChangeRow[];
 }
 
+/** The server's reason (FolderLinkReason) for an agents or extras folder that left symlink mode and is still one link. */
+const FOLDER_LINK = 'still a link to the whole source folder';
+
 /** The server's reason (CopyToLinkReason) for a copy left by copy mode that a merge sync turns into a link. */
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
 const CONTENT_CHANGED = 'content changed';
 
-/** Something sync replaces only with force; a symlink-mode folder linking elsewhere says so. */
+/** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason, ForeignExtraLinkReason) for a link of the user's own that sync keeps. */
+const FOREIGN_LINK = /^link (from another tool|that leads elsewhere)/;
+
+/** Something sync replaces only with force; a link that leads elsewhere says so. */
 const editedRow = (force: boolean, elsewhere = false) =>
   ({
     icon: force ? 'update' : 'kept',
@@ -100,7 +106,9 @@ export function resourceGroups(
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
-      const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
+      const emptyFolder = item.skill === '(empty source folder)';
+      const warning =
+        item.skill === '(target naming)' || item.skill === '(skill selection)' || emptyFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
@@ -115,15 +123,33 @@ export function resourceGroups(
           text: 'sync.skipped.ambiguousVariant',
           counts: false,
         });
+      else if (emptyFolder)
+        rows.push({
+          ...row,
+          name: /([^\\/]+), which is empty/.exec(item.reason ?? '')?.[1] ?? item.skill,
+          icon: force ? 'remove' : 'kept',
+          text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
+          detail: item.reason,
+          counts: force,
+          edited: true,
+        });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
+      else if (item.reason === FOLDER_LINK)
+        rows.push({
+          ...row,
+          name: target?.agentPath ?? item.skill,
+          icon: 'update',
+          text: 'sync.row.folderUnlink',
+          counts: true,
+        });
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force, FOREIGN_LINK.test(item.reason ?? ''))
+            : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({
@@ -159,7 +185,8 @@ export function resourceGroups(
             : 'sync.row.prune',
           counts: true,
         });
-      else if (item.action === 'skip') rows.push({ ...row, ...editedRow(force) });
+      else if (item.action === 'skip')
+        rows.push({ ...row, ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')) });
     }
     if (rows.length)
       groups.push({
@@ -181,9 +208,10 @@ const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
+const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIGN_LINK.test(reason);
 /**
  * Whether sync writes a file to compare: a copy, a file standing in a link's place, a single file's
- * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one; a
+ * drift. A wrong link is kept or relinked, and a block edited by hand is refused, so neither has one; a
  * symlink-mode folder is linked as a whole, so it has no file either.
  */
 const extraDiffs = (reason: string, mode: string) =>
@@ -222,11 +250,16 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
                     text: 'sync.row.extraHoldsOwnFiles',
                     counts: false,
                   } as const)
-                : i.reason === LINKED_ELSEWHERE || EXTRA_EDITED.has(i.reason)
-                  ? editedRow(force, i.reason === LINKED_ELSEWHERE)
+                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason)
+                  ? editedRow(force, linksElsewhere(i.reason))
                   : {
                       icon: i.action === 'update' ? 'update' : 'add',
-                      text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',
+                      text:
+                        i.reason === FOLDER_LINK
+                          ? 'sync.row.folderUnlink'
+                          : i.action === 'update'
+                            ? 'sync.row.extraUpdate'
+                            : 'sync.row.extraCreate',
                       counts: true,
                     }),
             },
@@ -704,6 +737,7 @@ export async function runSync(run: SyncRun) {
       local_edits,
     }),
   );
+  const extraWarnings: string[] = [];
   if (run.extras) {
     const extras = await api.syncExtras({
       force: run.force,
@@ -713,6 +747,7 @@ export async function runSync(run: SyncRun) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');
         if (error) failures.push({ target: t.target, part: 'extra', extra: e.name, error });
+        for (const w of t.warnings ?? []) extraWarnings.push(`${e.name} → ${t.target}: ${w}`);
       }
     }
   }
@@ -720,11 +755,21 @@ export async function runSync(run: SyncRun) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
     else await mcpApi.configure({}, await recheck(), true);
   }
+  let hookWarnings: string[] | undefined;
   if (reviewedHooks) {
-    if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
-    else await hooksApi.configure({}, await recheckHooks(), true);
+    const revision = await recheckHooks();
+    const { plan } = run.project
+      ? await hooksApi.syncProject(run.project.path, revision)
+      : await hooksApi.configure({}, revision, true);
+    hookWarnings = plan?.warnings;
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return {
+    resources,
+    failures,
+    ...(extraWarnings.length > 0 && { extraWarnings }),
+    ...(hookWarnings && { hookWarnings }),
+    ...(listingError && { listingError }),
+  };
 }
 
 /** Each independent remedy needed for the skipped skills. */

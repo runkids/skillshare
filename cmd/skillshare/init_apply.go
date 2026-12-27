@@ -32,6 +32,7 @@ type initResult struct {
 	linked         bool
 	pulled         int
 	pullErr        error
+	replaced       replacedLocal
 	imported       int
 	skillInstalled bool
 	skillFallback  bool // download failed, the minimal skill was written
@@ -114,7 +115,9 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 			res.warnings = append(res.warnings, fmt.Sprintf("Skipped %s: %v", s.name, err))
 			continue
 		}
-		if err := copyDir(src, dst); err != nil {
+		// Copied whole or not at all: half a skill in the source would be taken
+		// for the real one by the next init and by sync --force.
+		if err := ssync.PullSkill(ssync.LocalSkillInfo{Name: s.name, Path: src}, p.source(), false); err != nil {
 			res.warnings = append(res.warnings, fmt.Sprintf("Failed to copy %s: %v", s.name, err))
 			continue
 		}
@@ -135,7 +138,7 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 	}
 
 	if p.git {
-		if err := commitSourceFiles(res.gitRoot, cfg.EffectiveSkillsSource()); err != nil {
+		if err := commitSourceFiles(res.gitRoot, cfg); err != nil {
 			res.warnings = append(res.warnings, fmt.Sprintf("Failed to create initial commit: %v", err))
 		}
 	}
@@ -164,7 +167,8 @@ func applyRemote(p *initPlan, res *initResult, hadRepo bool) {
 		res.warnings = append(res.warnings, fmt.Sprintf("%s already had a git repo, so the remote's skills were not pulled. Run: skillshare pull", utils.FoldHomePath(res.gitRoot)))
 		return
 	}
-	if err := pullRemote(res.gitRoot, p.remoteURL, parseOptsFromConfig(res.cfg)); err != nil {
+	var err error
+	if res.replaced, err = pullRemote(res.gitRoot, p.source(), p.remoteURL, parseOptsFromConfig(res.cfg)); err != nil {
 		res.pullErr = err
 		return
 	}
@@ -253,6 +257,12 @@ func printInitDone(p *initPlan, res *initResult) {
 		}
 		ui.Answered("Pulled", pulled)
 	}
+	if names := res.replaced.skills; len(names) > 0 {
+		ui.Answered("Replaced", strings.Join(names, ", ")+" "+dim.Render("(repo version used; yours is in the trash: skillshare trash list)"))
+	}
+	if names := res.replaced.files; len(names) > 0 {
+		ui.Answered("Replaced", strings.Join(names, ", ")+" "+dim.Render("(repo version used; yours is saved: skillshare backup files)"))
+	}
 	if res.pullErr != nil {
 		ui.Warning("Could not pull the repo: %v", res.pullErr)
 		ui.Note("Try again: skillshare pull")
@@ -289,7 +299,7 @@ func firstSync(cfg *config.Config) (skills int, warnings []string, err error) {
 		entries = append(entries, syncTargetEntry{name: name, target: target, mode: getTargetMode(target.SkillsConfig().Mode, cfg.Mode)})
 	}
 	results, failed := runParallelSyncQuiet(entries, cfg.EffectiveSkillsSource(), discovered, ssync.EffectiveFileIgnorePatterns(cfg.Ignore), false, false, "")
-	agentStats, agentErr := syncAgentsGlobal(cfg, false, false, true, start)
+	agentStats, agentErr := syncAgentsGlobal(cfg, nil, false, false, true, start)
 	if agentErr != nil && err == nil {
 		err = agentErr
 	}
@@ -314,36 +324,63 @@ func firstSync(cfg *config.Config) (skills int, warnings []string, err error) {
 
 // replaceIdenticalCopies moves real skill folders in merge-mode targets whose
 // content matches the source byte for byte to the trash, so sync can link them.
-// Folders that differ are left for sync, which keeps and reports them.
+// Folders that differ are left for sync, which keeps and reports them. So is a
+// Git checkout: the source has no copy of its history, nor of unpushed commits.
 // notTrashed holds "tool/name: error" for identical folders the trash could
 // not take; sync keeps those as local copies too.
 func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) (notTrashed []string) {
 	for name, target := range cfg.Targets {
 		sc := target.SkillsConfig()
-		if getTargetMode(sc.Mode, cfg.Mode) != "merge" {
+		if !sc.IsEnabled() || getTargetMode(sc.Mode, cfg.Mode) != "merge" {
 			continue
 		}
-		for _, s := range skills {
-			dst := filepath.Join(sc.Path, s.FlatName)
+		// A flattened name can match another source skill, not just itself.
+		if utils.SameDir(sc.Path, cfg.EffectiveSkillsSource()) {
+			continue
+		}
+		resolved, err := ssync.ResolveTargetSkillsForTarget(name, sc, skills)
+		if err != nil {
+			continue // sync will report the resolution failure
+		}
+		for _, s := range resolved.Skills {
+			dst := filepath.Join(sc.Path, s.TargetName)
 			info, err := os.Lstat(dst)
 			if err != nil || !info.IsDir() {
 				continue // missing, or already a link
 			}
-			if !sameTree(s.SourcePath, dst) {
+			if ssync.HoldsSource(dst, s.Skill.SourcePath) {
+				continue // the skill itself, not a copy; sync refuses the shared folder
+			}
+			if !sameTree(s.Skill.SourcePath, dst) || holdsGit(dst) {
 				continue
 			}
 			// Move the copy to the trash rather than deleting it, so it can be
 			// copied back by hand.
-			if _, err := trash.MoveToTrash(dst, s.FlatName, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
-				notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, s.FlatName, err))
+			if _, err := trash.MoveToTrash(dst, s.TargetName, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
+				notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, s.TargetName, err))
 			}
 		}
 	}
 	return notTrashed
 }
 
+// holdsGit reports whether dir is or contains a Git checkout. A folder that
+// cannot be read counts as one.
+func holdsGit(dir string) bool {
+	found := false
+	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Name() == ".git" {
+			found = true
+			return filepath.SkipAll
+		}
+		return err
+	})
+	return found || err != nil
+}
+
 // sameTree reports whether two folders hold the same files with the same
-// bytes.
+// bytes. Ignore .git files and directories in the source (a), but preserve any
+// Git metadata in the target (b).
 func sameTree(a, b string) bool {
 	files := func(root string) (map[string]string, error) {
 		out := map[string]string{}
@@ -351,14 +388,13 @@ func sameTree(a, b string) bool {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() {
-				if d.Name() == ".git" {
-					return filepath.SkipDir
-				}
-				return nil
+			switch {
+			case d.IsDir() && d.Name() == ".git":
+				return filepath.SkipDir
+			case !d.IsDir() && d.Name() != ".git":
+				rel, _ := filepath.Rel(root, path)
+				out[rel] = path
 			}
-			rel, _ := filepath.Rel(root, path)
-			out[rel] = path
 			return nil
 		})
 		return out, err

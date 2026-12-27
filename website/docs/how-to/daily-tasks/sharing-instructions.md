@@ -66,7 +66,7 @@ skillshare knows these instruction files:
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | No |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | No |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | No |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | No |
+| forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` if `~/forge` exists) | `AGENTS.md` | No |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | No |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, plus `~/.grok/rules/` | `AGENTS.md`, plus `.grok/rules/` | No |
@@ -153,10 +153,8 @@ When no other shared file is available, **Convert…** asks only for the new nam
 Go to **Extras** and open the **AGENTS.md** tab. **New shared AGENTS.md** asks for a
 name (letters, digits, `-` and `_`) and where to start:
 
-- **Empty file**: write the first version in the dialog.
-- **Move claude's file here** (or any other target that has a file and doesn't use a
-  shared one yet): the target's current file moves into the shared file, and the
-  target uses the shared file from then on. The original is backed up first.
+- **Blank** starts a new file.
+- **Use claude's current file** starts from an eligible target's own instructions. Skillshare backs up the original and connects that target to the shared file.
 
 Each shared file is stored at `<extras source>/<name>/AGENTS.md`, by default
 `~/.config/skillshare/extras/<name>/AGENTS.md`.
@@ -177,13 +175,7 @@ How a target uses a shared file depends on whether it follows `@` imports:
   Your own Claude-only instructions stay here.
   ```
 
-- **Other targets** (codex, gemini and the rest) get one shared file by default. Their file is
-  backed up, then replaced by a link (symlink) to the shared file. On Windows without
-  Developer Mode, file links aren't available, so it is replaced by a copy instead.
-  To keep the target's own content, switch the target to `prepend` or `append` in the
-  mode picker: the shared file's content is then written into a managed block at the
-  top or end of the target's file, and the file can hold several shared files, each in
-  its own block.
+- For targets without `@import` support, **Connect all** and connecting selected rows keep an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link or a copy on Windows without Developer Mode. When connecting one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
 
 In global mode, one shared file reaches each target like this:
 
@@ -208,9 +200,7 @@ Click one to show it on the right: its path, its content (a rendered **Preview**
 target with a switch. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
-- Turn a target's switch on to connect it. An import target gets one more import line
-  and keeps its other shared files. A target that already uses another shared file
-  asks first, because it can use only one.
+- Turn a target on to connect it. Imports and managed blocks can coexist. Only a link or copy requires exclusive use of the file.
 - Turn the switch off to [restore](#restore-and-delete) the target. It shows a
   preview of the result first. For an import target only this file's import line
   goes; its other shared files stay.
@@ -251,7 +241,10 @@ The picker marks the default: `import` for targets that follow `@` imports, othe
 `symlink`, or `copy` on Windows without Developer Mode; `prepend` once the target's file
 already holds a shared file in a managed block. A target that uses more than
 one shared file can only use `import`, `prepend` or `append`; `import` is listed but
-blocked for targets that do not follow `@` imports. Changing the mode syncs the target right away.
+blocked for targets that do not follow `@` imports.
+
+When you switch between `import`, `prepend`, `append`, `symlink` and `copy` for a target or another location, compare the before and after text in the dialog. Skillshare writes only after confirmation. On the target page, **Change** keeps `prepend` or `append` when you select another shared file.
+
 Switching back to `import` restores your last content from `import` mode (or the
 pre-attach content if you have not used `import`), plus the import block.
 A mode change also removes what the previous mode wrote: switching from `import` to
@@ -353,7 +346,7 @@ skillshare refuses a location when:
 - The folder is already a location of this shared file. Change its mode in that row.
 
 Each row shows the file, a mode picker and the [status](#manage-one-shared-file).
-Changing the mode syncs the location right away. A location that is `drift` or
+Confirm the mode change to sync the location. A location that is `drift` or
 `not synced` counts toward the heading's **Sync** button. **Remove** first shows the
 [restore preview](#restore-and-delete); **Remove and restore** puts back what the file
 held before and takes the location off the list. A `modified` location has the same

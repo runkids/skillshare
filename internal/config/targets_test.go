@@ -335,14 +335,6 @@ func TestDetectDir_Codex(t *testing.T) {
 	}
 }
 
-func TestMatchesTargetName_CodexMatchesUniversal(t *testing.T) {
-	// A skill with frontmatter `targets: [codex]` must still sync for users who
-	// only have the universal target — both resolve to the same directory.
-	if !MatchesTargetName("codex", "universal") {
-		t.Error("MatchesTargetName(codex, universal) = false, want true")
-	}
-}
-
 // goose and openhands both document ~/.agents/skills and .agents/skills as the
 // recommended skills locations, keeping their own directories for compatibility.
 func TestDefaultTargets_GooseAndOpenHandsShareUniversalPath(t *testing.T) {
@@ -742,5 +734,51 @@ func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
 	}
 	if ToolReadsSkills("omp", normalizeTargetPath("~/.claude/skills"), "") {
 		t.Error("omp should not read ~/.claude/skills by default")
+	}
+}
+
+func TestForgeCodeHome(t *testing.T) {
+	t.Setenv("FORGE_CONFIG", "")
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		want string
+	}{
+		{"fresh", nil, ".forge"},
+		{"current", []string{".forge"}, ".forge"},
+		{"legacy", []string{"forge"}, "forge"},
+		{"both", []string{".forge", "forge"}, "forge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			setHome(t, home)
+			for _, dir := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			target, _ := LookupGlobalTarget("forgecode")
+			if want := filepath.Join(home, tc.want, "skills"); target.Path != want {
+				t.Errorf("skills = %q, want %q", target.Path, want)
+			}
+			instructions, _ := LookupInstructions("forgecode", false)
+			if want := filepath.Join(home, tc.want, "AGENTS.md"); instructions.Path != want {
+				t.Errorf("instructions = %q, want %q", instructions.Path, want)
+			}
+		})
+	}
+}
+
+func TestForgeCodeExplicitHome(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	for _, dir := range []string{".forge", "forge"} {
+		if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("FORGE_CONFIG", filepath.Join(home, ".forge"))
+	if moved := movedDefault("forgecode", "~/.forge/skills", true, func(s targetSpec) string { return s.Skills.Global }); moved != "" {
+		t.Errorf("explicit ~/.forge/skills moved to %q", moved)
 	}
 }

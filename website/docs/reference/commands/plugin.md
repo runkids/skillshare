@@ -26,6 +26,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # Only some skills and servers
 ```
@@ -75,6 +76,7 @@ next sync or other change.
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
 | `unpack SOURCE` | [Unpack an Agent Plugin](#unpack) into standalone skills and MCP servers you choose, instead of installing it as a plugin |
+| `prune` | Move [plugin copies that updates and removals left behind](#prune-copies) and nothing uses to the trash |
 | `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 Bare commands prompt for missing inputs in a terminal. Noninteractive mutation
@@ -161,7 +163,7 @@ Skills and MCP servers are chosen separately. For each, give at most one of:
 
 At least one of the two kinds must be selected, and an included name that the plugin does not have is an error. Running `unpack` again with a different selection adds the new items and removes the ones no longer selected.
 
-`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have.
+`--target AGENT` (repeatable or comma-separated) sets which Agents the unpacked MCP servers are written to; `--target none` writes them to none. Without it the servers follow the MCP defaults. Skills always go to every target, like any skill in your source. `--into DIR` puts the skills in `DIR/<skill>` under the skills source, so they cannot clash with skills you already have. A `DIR` that is, or sits inside, a skill or a tracked repo is refused, also with `--force` and `--dry-run`.
 
 ### Ownership and local edits {#unpack-ownership}
 
@@ -185,9 +187,9 @@ Every skill is audited before it is written. A finding at or above the block thr
 | Command | On an unpacked plugin |
 |---|---|
 | `plugin list`, `plugin inspect NAME` | Listed under **Unpacked plugins (bundles)** with the skills and servers it added; `--json` has a `bundles` key. A plugin also installed natively under `plugins:` is flagged, since Agents may load duplicates |
-| `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing |
-| `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones |
-| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours); `--force` removes it too. `--dry-run` previews |
+| `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing. `NAME --target` checks the native plugin if one shares the name |
+| `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones; `NAME --target` updates the native plugin if one shares the name |
+| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours; a skill from a git or archive source can still be updated from there); `--force` removes it too. `--dry-run` previews |
 | `sync`, `sync plugins` | `sync plugins` handles native plugins only. Run `skillshare sync` (or `sync --all`) to deliver unpacked skills and servers |
 
 `skillshare update` and `skillshare check` leave unpacked skills alone; naming the plugin there fails with a hint to use `plugin update` or `plugin check`. The dashboard manages them on the [Plugins page](./ui.md).
@@ -888,6 +890,39 @@ runtime; unsupported operations are blocked with an explanation.
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## Cleaning up old plugin copies {#prune-copies}
+
+Skillshare keeps a copy of each plugin it installs in `<StateDir>/plugins/<config-path-hash>/`,
+and the Agent loads the plugin from there. Updating or removing a plugin can leave the old copy
+behind. `plugin prune` without a target moves the copies nothing uses to the [trash](./trash.md):
+
+```bash
+skillshare plugin prune --dry-run -g   # List what would be moved
+skillshare plugin prune -g             # Move it to the trash
+```
+
+In the dashboard, open **Settings → Storage** and select **Check**.
+
+A copy stays, with the reason shown, when:
+
+- this configuration's plugin state names it;
+- the settings of Claude Code, Codex, Pi, OpenCode or OMP name it, in any of their config folders in your home folder, in a configured [account](#accounts), or in a project. Project mode looks at this project; global mode at the ones under [`projects`](../targets/configuration.md#projects), the ones listed in Pi's `trust.json`, and the ones whose Pi extensions you changed in the dashboard;
+- Copilot, Grok, Muse or the Antigravity CLI lists the plugin as installed;
+- one of those files or tools can't be read or doesn't answer;
+- an update of it did not finish, or its files were changed.
+
+OMP keeps its own record of old copies. [`plugin prune --target omp`](#omp-prune) removes the ones
+no longer used there, copy included; it needs the `omp` CLI.
+
+Only this configuration's copies are checked. In global mode, any other
+project, or one whose folder is away, is not looked at; restore the copy if that project needs it.
+
+In a terminal, prune lists the copies and asks first; with `--no-tui` or `--json` it moves them
+without asking. They stay in the trash for at least 7 days; the next `sync`
+in a terminal after that deletes them and frees the space. A sync from the dashboard or with `--json` does not;
+[`trash empty`](./trash.md) frees the space at once.
+[`trash restore`](./trash.md#restore) puts a copy back where it was. Nothing prunes on its own.
 
 ## Shared declarations and local installations {#host-state}
 
