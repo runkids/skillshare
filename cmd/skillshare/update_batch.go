@@ -690,7 +690,8 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 
 	changed := false
 	for _, name := range prunedNames {
-		if store.Has(name) {
+		if entry := store.Get(name); entry != nil {
+			store.RemoveTargetOverrides(install.KeyToRelPath(name, entry))
 			store.Remove(name)
 			changed = true
 		}
