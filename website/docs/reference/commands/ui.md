@@ -164,11 +164,11 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/overview` | Skill/target counts, mode, version, config folder (`configDir`) |
-| GET | `/api/skills` | List all skills with metadata |
-| GET | `/api/skills/{name}` | Skill detail + SKILL.md content |
-| GET | `/api/skills/templates` | Get available patterns and categories for skill creation |
-| POST | `/api/skills` | Create a new skill (name, pattern, category, scaffoldDirs) |
-| DELETE | `/api/skills/{name}` | Uninstall a skill |
+| GET | `/api/resources` | List all skills with metadata |
+| GET | `/api/resources/{name}` | Skill detail + SKILL.md content |
+| GET | `/api/resources/templates` | Get available patterns and categories for skill creation |
+| POST | `/api/resources` | Create a new skill (name, pattern, category, scaffoldDirs) |
+| DELETE | `/api/resources/{name}` | Uninstall a skill |
 | GET | `/api/targets` | List targets with status, include/exclude filters, per-target expected counts, and `skillListing`: the skill listing limit each target's Agent applies, where it comes from and where the target's `listing_budget` stands |
 | POST | `/api/targets` | Add a target |
 | PATCH | `/api/targets/{name}` | Update a target's settings and filters; `listing_budget` sets `skills.listing_budget` and `0` clears it |

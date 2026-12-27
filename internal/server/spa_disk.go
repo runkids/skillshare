@@ -33,6 +33,21 @@ pre{background:#f0f0f0;padding:12px 16px;border-radius:6px;overflow-x:auto}</sty
 	})
 }
 
+// apiJSONFallback wraps the SPA fallback so that an unmatched /api/ path is
+// answered with a JSON 404 instead of the dashboard shell. The shell is HTML
+// meant for a browser; returning it with 200 for a missing API endpoint makes
+// scripts and API clients treat a typo or a removed route as success. Any
+// non-API path (a client-side route) still falls through to spa.
+func apiJSONFallback(spa http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			writeError(w, http.StatusNotFound, "API endpoint not found")
+			return
+		}
+		spa.ServeHTTP(w, r)
+	})
+}
+
 // spaHandlerFromDisk serves a SPA from a directory on disk.
 // Unknown paths fall back to index.html for client-side routing.
 // A <base> tag for basePath, plus a <script> injecting window.__BASE_PATH__ when

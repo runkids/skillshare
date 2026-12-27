@@ -821,12 +821,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/agentignore", s.handleGetAgentignore)
 	s.mux.HandleFunc("PUT /api/agentignore", s.handlePutAgentignore)
 
-	// SPA fallback — must be last
+	// SPA fallback — must be last. Unmatched /api/ paths get a JSON 404 rather
+	// than the SPA shell so API clients and scripts can detect a missing
+	// endpoint by status code instead of parsing a 200 HTML page.
+	var fallback http.Handler
 	if s.uiDistDir != "" {
-		s.mux.Handle("/", spaHandlerFromDisk(s.uiDistDir, s.basePath))
+		fallback = spaHandlerFromDisk(s.uiDistDir, s.basePath)
 	} else {
-		s.mux.Handle("/", uiPlaceholderHandler())
+		fallback = uiPlaceholderHandler()
 	}
+	s.mux.Handle("/", apiJSONFallback(fallback))
 }
 
 // handleHealth responds with status, version, and uptime
