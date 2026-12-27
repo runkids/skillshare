@@ -287,6 +287,82 @@ func TestHandleSetSkillTargets_TrackedRepoSkill_EmptyTargetMeansAll(t *testing.T
 	}
 }
 
+func TestHandleSetSkillTargets_InstalledSkill_OverridesSurviveUpdate(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkillWithTargets(t, src, "notes", []string{"claude"})
+	skillDir := filepath.Join(src, "notes")
+	skillMD := filepath.Join(skillDir, "SKILL.md")
+	original, err := os.ReadFile(skillMD)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashes, err := install.ComputeFileHashes(skillDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("notes", &install.MetadataEntry{
+		Source:     "org/repo/notes",
+		RepoURL:    "https://github.com/org/repo.git",
+		FileHashes: hashes,
+	})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	// Remove the targets limit via dashboard.
+	setSkillTarget(t, s, "notes", "")
+
+	// SKILL.md must remain untouched so upstream stays clean.
+	after, err := os.ReadFile(skillMD)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(original) {
+		t.Fatalf("installed skill SKILL.md was modified:\ngot:\n%s\nwant:\n%s", after, original)
+	}
+	if got := effectiveTargets(t, src, "notes"); got != nil {
+		t.Fatalf("after removing limit: effective targets = %v, want nil (all targets)", got)
+	}
+
+	// Simulate an upstream update replacing SKILL.md (still declaring targets: [claude])
+	// and updating the skill's metadata entry.
+	updatedContent := "---\nname: notes\nmetadata:\n  targets:\n    - claude\n---\n# notes v2\n"
+	if err := os.WriteFile(skillMD, []byte(updatedContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+	newHashes, err := install.ComputeFileHashes(skillDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := store.GetByPath("notes")
+	entry.FileHashes = newHashes
+	entry.Version = "v2"
+	store.Set("notes", entry)
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	s.skillsStore = store
+
+	// The override must survive the update instead of reverting to [claude].
+	if got := effectiveTargets(t, src, "notes"); got != nil {
+		t.Fatalf("after update: effective targets = %v, want nil (all targets)", got)
+	}
+
+	// Setting an explicit target override also leaves SKILL.md untouched.
+	setSkillTarget(t, s, "notes", "cursor")
+	if got := effectiveTargets(t, src, "notes"); len(got) != 1 || got[0] != "cursor" {
+		t.Fatalf("after setting cursor override: effective targets = %v, want [cursor]", got)
+	}
+	if cur, err := os.ReadFile(skillMD); err != nil || string(cur) != updatedContent {
+		t.Fatalf("SKILL.md changed when setting target override: %v", err)
+	}
+}
+
 func TestHandleUninstallRepo_RemovesTargetOverrides(t *testing.T) {
 	s, src := newTestServer(t)
 	addTrackedRepoSkill(t, src)

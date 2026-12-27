@@ -22,11 +22,11 @@ skillshare move react-best-practices frontend -p     # Project mode
 - Rename a group by moving its folder
 - Keep the source link, audit acceptance and project lock pin of a skill that you reorganize
 
-For skills you created yourself with `skillshare new`, a plain `mv` + `sync` works as well. Installed skills should always go through `move`: their install record is keyed by path, and `mv` would leave it behind. See [Organizing Skills](/docs/how-to/daily-tasks/organizing-skills#migrating-from-flat-to-folders).
+For skills you created yourself with `skillshare new`, a plain `mv` + `sync` works as well; if the old folder is empty afterwards, delete it before you sync, because `sync` [keeps the skills of an empty folder](/docs/reference/targets/configuration#empty-source-folders). Installed skills should always go through `move`: their install record is keyed by path, and `mv` would leave it behind. See [Organizing Skills](/docs/how-to/daily-tasks/organizing-skills#migrating-from-flat-to-folders).
 
 ## Compared with `mv`
 
-A hand `mv` renames the directory and nothing else. The next `sync`, `install` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` and `uninstall` do not find the skill. `sync --dry-run` adopts nothing.
+A hand `mv` renames the directory and nothing else. The next `sync`, `install`, `uninstall` or **Install missing** adopts the moved copy of an installed skill and moves its record, accepted audit findings and project lock pin, as long as the copy has the same name, its files are unchanged since the install and there is only one such copy. Until then `update` does not find the skill. `sync --dry-run` adopts nothing.
 
 What `mv` never does, and `move` does:
 
@@ -46,7 +46,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3 --> S4
 ```
 
-Step 2 checks everything before anything is renamed. One refusal stops that skill or folder as a whole, so a folder is never left half moved.
+Step 2 checks everything before anything is renamed. One refusal stops that skill or folder as a whole, so a folder is never left half moved. Step 3 also removes the folders that it leaves empty.
 
 What moves along with a skill or folder:
 
@@ -119,6 +119,7 @@ Each refusal has a stable code. It appears in `--json` output (`failed[].code`) 
 |------|------|
 | `skill_not_found` | The name matches no skill, and no folder with a skill below it |
 | `ambiguous_name` | The base name matches several skills. Use the full path |
+| `dest_declared` | Project mode only. The project's `config.yaml` already declares a skill, installed or not, at the new path, at a missing parent folder, at a path the moved folder would fill, or below a moved skill or folder install. You can still move a local skill into an installed folder with a matching record. Updates skip the folder to preserve the addition. Choose another folder, or remove that entry if the project no longer needs it. `--force` does not change it. An entry is accepted when its source and branch match the install record of the skill moving to that path |
 | `dest_exists` | `<dest>/<base>` already exists, as a skill or a folder. Never overwritten or merged; `--force` does not change it |
 | `inside_tracked_repo` | The skill is under a `_`-prefixed tracked repo checkout, which `update` pulls into. A folder that is or contains a tracked checkout, even one with no skill of its own, is refused as a whole |
 | `dest_inside_tracked_repo` | The destination is inside a tracked repo |
@@ -179,7 +180,7 @@ In project mode `move` also updates the files that describe the skill:
 - `.skillshare/config.yaml`: the skill's `group` is rewritten to the new folder
 - `.skillshare/.gitignore`: the ignore entry follows the skill
 
-Commit these files together, so teammates running `skillshare install -p` get the new layout. See [Project Skills](/docs/understand/project-skills#lockfile).
+Commit these files together, so teammates running `skillshare install -p` get the new layout. Their installed copy moves along with their edits, and nothing is downloaded unless you also updated the skill. What stays at its old path is listed in [Project Skills](/docs/understand/project-skills#teammate-moves).
 
 ## Dashboard / API
 

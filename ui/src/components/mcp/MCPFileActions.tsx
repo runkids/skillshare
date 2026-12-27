@@ -4,6 +4,7 @@ import { mcpApi } from '../../api/mcp';
 import FilesDialog from '../FilesDialog';
 import { useT } from '../../i18n';
 import { useToast } from '../Toast';
+import { copyText } from '../../lib/copyText';
 import { queryKeys } from '../../lib/queryKeys';
 import { baseName } from '../projects/projectView';
 import { describeError, targetLabel } from './mcpView';
@@ -81,8 +82,10 @@ export default function MCPFileActions({
           className="ss-ib"
           aria-label={`${t('mcp.copyPath')} · ${label}`}
           onClick={() => {
-            void navigator.clipboard?.writeText(path);
-            toast(t('mcp.copied'), 'success');
+            void copyText(path).then(
+              () => toast(t('mcp.copied'), 'success'),
+              () => toast(t('memory.copyFailed'), 'error'),
+            );
           }}
         >
           <Copy size={14} />

@@ -20,7 +20,7 @@ skillshare project edit <project> [options]
 skillshare project sync <project> [--dry-run] [--json]
 skillshare project localize <project> [--dry-run] [--json]
 skillshare project share <project> [--yes] [--dry-run] [--json]
-skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
+skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--json]
 ```
 
 `add`에는 존재하는 폴더와 하나 이상의 target이 필요합니다. 나머지 명령어는 유효한 프로젝트 이름(사용자 지정 이름 또는 폴더 basename)이나 루트 경로를 받습니다. 루트를 명시적으로 선택하려면 상대 경로 앞에 `./` 또는 `../`를 붙이세요. 접두사 없는 토큰이 한 프로젝트의 이름과 다른 프로젝트의 루트에 모두 일치하면, 명령어는 하나를 고르지 않고 두 후보를 모두 보고합니다. 심볼릭 링크 별칭은 별도의 등록으로 유지됩니다.
@@ -43,6 +43,7 @@ skillshare project remove <project> [--shared] [--yes] [--dry-run] [--json]
 | `--shared` | add, remove | add: [`projects_storage`](#local-registrations)가 `machine-local`이어도 `config.yaml`에 저장합니다. remove: 이 기기가 재정의한 프로젝트의 `config.yaml` 사본도 함께 제거합니다 |
 | `--sync` | add, edit | 저장한 뒤 이 프로젝트의 skill, agent, extras를 동기화합니다. force는 꺼져 있습니다 |
 | `--dry-run`, `-n` | add, edit, sync, remove, localize, share | 쓰기나 확인 없이 미리 봅니다 |
+| `--force`, `-f` | edit, remove | source 폴더를 사용할 수 없거나 비어 있어도 merge mode의 skill 링크를 제거합니다. 해당 skill은 다시 복사되지 않습니다 |
 | `--yes` | remove, share | 확인을 건너뜁니다. 미리보기가 아닌 상태에서 JSON으로 제거할 때 필수입니다. share는 `config.yaml`에 같은 프로젝트의 다른 설정이 있을 때만 묻습니다 |
 | `--json` | all | 구조화된 출력. 프로세스 종료 코드도 함께 확인하세요 |
 | `--global`, `-g` | all | global 범위를 명시합니다(이 명령어의 기본값이기도 합니다) |
@@ -77,7 +78,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
   --target codex --skills-include 'team-*' --sync
 ```
 
-`--scan`에는 루트 안의 폴더를 지정합니다(`.`은 루트 자체). 그 폴더에서 checkout, 즉 `.git` 폴더나 연결된 worktree의 `.git` 파일이 있는 폴더를 찾습니다. checkout 안은 더 찾지 않습니다. 스캔 폴더 아래의 숨김 폴더, `node_modules`, 링크는 건너뛰므로 `.worktrees` 같은 숨김 폴더는 직접 지정하세요. 아직 없는 스캔 폴더나 읽을 수 없는 폴더는 경고와 함께 건너뜁니다.
+`--scan`에는 루트 안의 폴더를 지정합니다(`.`은 루트 자체). 그 폴더에서 checkout, 즉 `.git` 폴더나 연결된 worktree의 `.git` 파일이 있는 폴더를 찾습니다. checkout 안은 더 찾지 않습니다. 스캔 폴더 아래의 숨김 폴더, `node_modules`, submodule, 링크는 건너뛰므로 `.worktrees` 같은 숨김 폴더는 직접 지정하세요. 아직 없는 스캔 폴더나 읽을 수 없는 폴더는 경고와 함께 건너뜁니다.
 
 각 checkout은 일반 프로젝트 항목이 됩니다. 스캔 설정은 저장되지 않으며 `project edit`, `project remove`, `--machine-local`은 평소처럼 동작합니다. 스캔은 명령을 실행할 때만 하므로, 새 clone이나 worktree를 만든 뒤에는 다시 실행하세요. 추가만 합니다:
 
@@ -109,6 +110,8 @@ skillshare project remove shop-web --yes --json
 제거는 프로젝트가 저장된 곳에서 삭제합니다. `config.yaml`에서 프로젝트를 제거하면 그 파일을 쓰는 모든 기기에서 제거되며, 확인 메시지에도 그렇게 표시됩니다. 이 기기가 `config.yaml` 프로젝트를 재정의한 경우에는 이 기기의 사본만 삭제합니다. `config.yaml` 버전이 다시 적용되며 JSON 결과는 `remaining`에 이를 보고합니다. `--shared`를 붙이면 둘 다 제거합니다.
 
 제거는 프로젝트를 지우기 전에 skill을 분리합니다. 폴더 전체 링크는 제거되고, merge mode 링크는 source 내용이 존재하는 동안 로컬 사본이 되며, copy mode 파일은 남기고 manifest만 제거합니다. 남아 있는 활성 target이 여전히 소유한 경로는 유지됩니다.
+
+merge mode에서 드라이브가 연결되지 않은 경우처럼 source 폴더, 또는 [`link`](/docs/reference/commands/link)로 추가한 폴더처럼 그 안에 있는 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 제거는 아무것도 바꾸지 않고 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 프로젝트를 제거하세요.
 
 제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <project>@<extra> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
 
@@ -157,7 +160,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 저장 위치는 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`입니다. 지정하지 않으면 Unix는 `~/.local/state/skillshare/projects`, Windows는 `%LOCALAPPDATA%\skillshare\state\projects`를 사용합니다. 상태 디렉터리는 로컬에 두세요. 식별자는 해석된 설정 파일 대상에 따르므로 설정 심볼릭 링크 별칭은 상태를 공유합니다. 대상을 이동하면 새 등록 영역을 사용합니다. 읽기는 파일을 만들지 않으며 잘못된 내용이나 버전은 거부합니다.
 
-대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 원시 설정 편집기는 저장 전에 제출한 YAML과 이 기기의 프로젝트를 합친 결과를 검증합니다.
+대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 새 이름 `<project>@<tool>` 등으로 인해 다음 sync에서 폴더에 들어갈 skill이나 agent가 달라지는 경우에도 변환할 수 없으며, 메시지에 해당 항목이 표시됩니다. 원시 설정 편집기는 저장 전에 제출한 YAML과 이 기기의 프로젝트를 합친 결과를 검증합니다.
 
 ## sync한 파일을 git status에서 제외하기 {#git-exclude}
 
@@ -169,7 +172,7 @@ skillshare project edit shop-web --git-exclude --sync
 
 이후 sync할 때마다 폴더에 배치한 경로가 checkout의 `.git/info/exclude`에 나열됩니다. 이 파일은 Git이 `.gitignore`처럼 읽지만 커밋되지는 않습니다. 저장소의 내용은 바뀌지 않으므로 팀원에게는 영향이 없습니다.
 
-- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 프로젝트 자체 또는 최상위 extras가 폴더 안에 쓴 파일(transform extension이 생성하는 파일 포함. extras 상태와 마찬가지로 생성 파일 이름에 있는 파일이면 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
+- **sync가 배치한 것만.** 목록에는 sync가 프로젝트의 도구 폴더에 둔 skill과 agent 항목, copy manifest, 프로젝트 자체 또는 최상위 extras가 폴더 안에 쓴 파일(transform extension이 생성하는 파일 포함. 생성 파일 이름에 있는 파일이면 이후 편집했더라도 포함됩니다)이 들어갑니다. 각 줄은 하나의 경로에 고정되므로, 같은 폴더에 직접 만든 skill은 계속 `git status`에 나타납니다.
 - **프로젝트당 블록 하나.** 줄은 `# BEGIN SKILLSHARE PROJECT <folder>`와 `# END SKILLSHARE PROJECT <folder>` 사이에 들어갑니다. sync할 때마다 블록을 다시 쓰므로, 제외한 target이나 skill의 줄은 남지 않습니다. 블록 밖의 줄은 사용자의 것이며 그대로 유지됩니다.
 - **변경은 저장할 때 적용됩니다.** `project add`, `project edit`, 대시보드의 저장은 블록을 즉시 다시 쓰므로, 설정을 끄면 블록이 제거됩니다. 폴더에 쓰고 설정을 저장하는 대시보드 변경도 마찬가지입니다(예: 그곳에 추가한 instructions location). `project remove`는 블록을 삭제합니다.
 - **추적 중인 파일은 제외합니다.** 저장소가 이미 추적하는 배치 경로는 `info/exclude`로 숨길 수 없으므로 나열하지 않습니다. `skillshare doctor`는 그런 경로마다, 그리고 Git 작업 트리 밖에 있는 프로젝트 폴더에 대해 경고합니다.

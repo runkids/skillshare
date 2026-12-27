@@ -299,6 +299,29 @@ func TestPreview_MatchesApply(t *testing.T) {
 	}
 }
 
+func TestAgentSelection(t *testing.T) {
+	set, err := source(t, true, map[string]string{
+		"team/guide.md":  "# Nested",
+		"team__guide.md": "# Literal",
+		"a/check.MD":     "# Check",
+		"b/check.MD":     "# Check",
+		"a/lint.Md":      "# Lint",
+		"b/other.md":     "---\nname: lint.Md\n---\n",
+	}).Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items := set.Named("team__guide.md"); len(items) != 1 || items[0].RelPath != "team__guide.md" {
+		t.Errorf("expected the exact path, got %v", items)
+	}
+	if items := set.Named("check.MD"); len(items) != 2 {
+		t.Errorf("expected both check.MD files, got %v", items)
+	}
+	if err := set.ValidateName("lint.Md"); err == nil {
+		t.Error("expected a filename and frontmatter alias to be ambiguous")
+	}
+}
+
 func TestValidateName(t *testing.T) {
 	set, err := source(t, true, map[string]string{
 		"a/guide.md": "# Guide",

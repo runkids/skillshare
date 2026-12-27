@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"skillshare/internal/trash"
 	"skillshare/internal/utils"
@@ -90,7 +91,7 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	trashDir := t.TempDir()
-	trashPath, err := Remove(source, trashDir, "_dev/")
+	_, trashPath, err := Remove(source, trashDir, "_dev/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,15 +106,71 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 	}
 }
 
-func TestRemoveRefusesDirectory(t *testing.T) {
-	source, _ := fixture(t)
-	if err := os.Mkdir(filepath.Join(source, "local"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if path, err := Remove(source, t.TempDir(), "local"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
-		t.Fatalf("Remove = %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(source, "local")); err != nil {
-		t.Fatal(err)
+func TestRemoveRefusesInvalidTarget(t *testing.T) {
+	t.Run("wrong case", func(t *testing.T) {
+		source, checkout := fixture(t)
+		link := filepath.Join(source, "box")
+		if err := os.Symlink(checkout, link); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Lstat(filepath.Join(source, "BOX")); os.IsNotExist(err) {
+			t.Skip("case-sensitive filesystem")
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "BOX"); path != "" || err == nil || !strings.Contains(err.Error(), "not found in source") {
+			t.Fatalf("Remove = %q, %v", path, err)
+		}
+		if _, err := os.Lstat(link); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("directory", func(t *testing.T) {
+		source, _ := fixture(t)
+		if err := os.Mkdir(filepath.Join(source, "local"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "local"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
+			t.Fatalf("Remove = %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(source, "local")); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// The wrong-case refusal above needs a case-insensitive filesystem; this checks
+// the same rule on any.
+func TestFindEntry(t *testing.T) {
+	const composed, decomposed = "caf\u00e9", "cafe\u0301"
+	for _, tc := range []struct {
+		name        string
+		stored      []string
+		asked, want string
+	}{
+		{"exact", []string{"box"}, "box", "box"},
+		{"wrong case", []string{"box"}, "BOX", ""},
+		{"other Unicode form", []string{decomposed}, composed, decomposed},
+		{"other Unicode form, wrong case", []string{decomposed}, "CAF\u00c9", ""},
+		{"both Unicode forms", []string{decomposed, composed}, decomposed, decomposed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Built in memory: macOS cannot hold both forms in one folder.
+			folder := fstest.MapFS{}
+			for _, name := range tc.stored {
+				folder[name] = &fstest.MapFile{Mode: os.ModeDir | 0o755}
+			}
+			entries, err := folder.ReadDir(".")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			if entry := findEntry(entries, tc.asked); entry != nil {
+				got = entry.Name()
+			}
+			if got != tc.want {
+				t.Fatalf("findEntry(%q) = %q, want %q", tc.asked, got, tc.want)
+			}
+		})
 	}
 }

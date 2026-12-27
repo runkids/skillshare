@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/utils"
@@ -293,9 +295,10 @@ func (s *Source) save(projectRoot string) error {
 	}
 	external := s.Path != s.ConfigPath
 	if external && s.serversChanged {
-		if err := put(&s.doc, "servers", s.Servers); err != nil {
+		if err := putServers(&s.doc, s.Servers); err != nil {
 			return err
 		}
+		inlineOrphanAliases(&s.doc)
 		if err := writeYAML(s.Path, projectRoot, &s.doc, mapping(&s.doc)); err != nil {
 			return err
 		}
@@ -312,7 +315,7 @@ func (s *Source) save(projectRoot string) error {
 		mcp = field(doc, "mcp")
 	}
 	if !external && s.serversChanged {
-		if err := put(mcp, "servers", s.Servers); err != nil {
+		if err := putServers(mcp, s.Servers); err != nil {
 			return err
 		}
 	}
@@ -401,6 +404,33 @@ func putOrDrop(node *yaml.Node, key string, value any, keep bool) error {
 	return nil
 }
 
+// putServers writes the servers that changed; the rest, with their order and
+// comments, stay as the user wrote them.
+func putServers(node *yaml.Node, servers map[string]Server) error {
+	written := field(node, "servers")
+	if written == nil || written.Kind != yaml.MappingNode || len(written.Content) == 0 {
+		return put(node, "servers", servers)
+	}
+	old, err := ParseServers(written)
+	if err != nil {
+		return put(node, "servers", servers)
+	}
+	for name := range old {
+		if _, kept := servers[name]; !kept {
+			drop(written, name)
+		}
+	}
+	for _, name := range sortedKeys(servers) {
+		if before, ok := old[name]; ok && reflect.DeepEqual(before, servers[name]) {
+			continue
+		}
+		if err := put(written, name, servers[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func drop(node *yaml.Node, key string) {
 	node = mapping(node)
 	for i := 0; i+1 < len(node.Content); i += 2 {
@@ -431,8 +461,8 @@ func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	return atomicWrite(path, data, mode)
 }
 
-// inlineOrphanAliases writes out in full every alias whose anchor put just dropped by
-// re-encoding mcp.servers, such as a project reusing a global server. Left alone, the
+// inlineOrphanAliases writes out in full every alias whose anchor putServers just dropped
+// with a server it changed or removed, such as a project reusing a global server. Left alone, the
 // saved file would not parse.
 func inlineOrphanAliases(doc *yaml.Node) {
 	kept := map[*yaml.Node]bool{}
@@ -458,6 +488,13 @@ func blockCollections(node *yaml.Node) {
 		return
 	}
 	if node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode {
+		// yaml.v3 writes the line comment of a block collection after its last
+		// entry, where it is read as the next key's.
+		if len(node.Content) > 0 && node.LineComment != "" {
+			first := node.Content[0]
+			first.HeadComment = strings.TrimSuffix(node.LineComment+"\n"+first.HeadComment, "\n")
+			node.LineComment = ""
+		}
 		node.Style &^= yaml.FlowStyle
 	}
 	for _, child := range node.Content {

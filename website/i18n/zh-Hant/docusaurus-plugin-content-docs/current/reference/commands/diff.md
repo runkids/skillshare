@@ -42,6 +42,8 @@ Next
 
 不明確的代理變體會顯示為附有診斷訊息的 `(skill selection)` 略過行。請使用 `include`/`exclude` 或來源目錄中的目標覆寫選擇所需變體。這些行說明略過選擇的原因，並非 sync 可以套用的變更。
 
+`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill 或 agent，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。
+
 ## 互動式 TUI
 
 在 TTY 中，`diff` 會開啟互動式畫面：左側是 targets，右側是選取 target 的差異，可以一路看到檔案層級的 diff。按鍵列在畫面底部。使用 `--no-tui` 或把輸出 pipe 出去，就會改印純文字。
@@ -97,7 +99,7 @@ cursor
 | Renamed | 受管理的項目仍使用先前 `target_naming` 給的名稱 | `sync` 會重新命名它 |
 | Local only, skill kept under old name | 本機資料夾佔用了目前 `target_naming` 給 skill 的名稱，skill 留在舊的受管理項目，顯示為 `name (stays at old-name)` | 重新命名或刪除該資料夾後 `sync` |
 | Local override | 本機複本而非 symlink（包含被編輯過的 copy mode 副本） | `sync --force` 以取代 |
-| Orphan | 存在於 manifest 但不在 source 中。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它 |
+| Orphan | 存在於 manifest 但不在 source 中。被你換成自己連結的項目不算在內。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它 |
 | Local only | 只存在於 target、不在 source 中的技能資料夾（含 `SKILL.md`） | 用 `collect` 匯入 |
 | From another tool | 指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的） | 無：sync 與 `collect` 不會處理它 |
 
@@ -165,6 +167,7 @@ claude
 對於使用 symlink 模式的 targets：
 - 只是檢查 symlink 是否指向正確的 source
 - 顯示「in sync」或警告 symlink 錯誤
+- Target 仍是一般資料夾時會回報為待處理的變更。下一次 sync 會先把其中你自己的檔案移入 source，再把資料夾替換為連結。如果有檔案會遺失，sync 會停止，`diff` 也會說明
 
 如果 merge 或 copy 模式 target 的資料夾仍是指向 source 的連結，會將每個選取的 skill 都列為新增，因為下一次 sync 會把該連結替換為真實資料夾並填入內容。如果資料夾是另一個工具的連結（dotfiles manager），則會以它指向的目錄來比較；如果該連結指向不存在的位置，`diff` 會回報這個狀況，而不是列出每個 skill。
 

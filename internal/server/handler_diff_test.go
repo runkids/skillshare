@@ -57,14 +57,11 @@ func TestHandleDiff_WithTarget(t *testing.T) {
 	}
 }
 
-func TestHandleDiff_AgentPruneWhenSourceEmpty(t *testing.T) {
+func TestHandleDiff_AgentPruneAfterLastUninstall(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	agentSource := filepath.Join(t.TempDir(), "agents")
+	agentSource := uninstalledAgentsSource(t)
 	agentTarget := filepath.Join(t.TempDir(), "claude-agents")
-	if err := os.MkdirAll(agentSource, 0o755); err != nil {
-		t.Fatalf("mkdir agent source: %v", err)
-	}
 	if err := os.MkdirAll(agentTarget, 0o755); err != nil {
 		t.Fatalf("mkdir agent target: %v", err)
 	}
@@ -162,7 +159,7 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 // marked so the dashboard does not offer to collect it; a folder that holds
 // no skill is not listed.
 func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
-	for _, mode := range []string{"merge", "copy"} {
+	for _, mode := range []string{"merge", "copy", "replaced copy"} {
 		t.Run(mode, func(t *testing.T) {
 			source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
 			for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(other, "ext")} {
@@ -179,6 +176,12 @@ func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
 			if err := os.Symlink(filepath.Join(other, "ext"), filepath.Join(target, "ext")); err != nil {
 				t.Skipf("symlinks unavailable: %v", err)
 			}
+			if mode == "replaced copy" {
+				mode = "copy"
+				if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"ext": "checksum"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			discovered, err := sync.DiscoverSourceSkills(source)
 			if err != nil {
 				t.Fatal(err)
@@ -188,7 +191,7 @@ func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
 
 			var local []diffItem
 			for _, item := range dt.Items {
-				if item.Action == "local" {
+				if item.Action == "local" || item.Skill == "ext" {
 					local = append(local, item)
 				}
 			}

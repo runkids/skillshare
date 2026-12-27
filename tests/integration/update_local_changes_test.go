@@ -80,7 +80,9 @@ func TestUpdate_LocallyModifiedSkillCountedOnceOnFetchFailure(t *testing.T) {
 	if err := os.RemoveAll(remote); err != nil {
 		t.Fatal(err)
 	}
-	if got := runUpdateAllJSON(t, sb); got.Skipped != 2 {
+	result := sb.RunCLI("update", "--all", "--skip-audit", "--json")
+	result.AssertExitCode(t, 1)
+	if got := parseMergeJSON(t, result.Stdout); got.Skipped != 2 {
 		t.Fatalf("update --all: got %+v, want 2 skipped", got)
 	}
 }
@@ -252,4 +254,7 @@ func TestUpdateAllDryRun_ShowsLocalEdits(t *testing.T) {
 	r := sb.RunCLI("update", "--all", "--dry-run", "--json")
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, "local changes since install")
+	if out := parseMergeJSON(t, r.Stdout); out.Skipped != len(out.Items) || out.item(t, "alpha").Status != "skipped" || out.item(t, "beta").Status != "skipped" {
+		t.Errorf("dry run = %+v, want one skipped item per skill", out)
+	}
 }

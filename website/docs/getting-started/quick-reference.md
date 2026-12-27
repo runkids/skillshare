@@ -87,6 +87,7 @@ Command cheat sheet for skillshare.
 | `plugin enable [name] --target codex` | Select a target for the next sync |
 | `plugin disable [name] --target codex` | Deselect a target for the next sync |
 | `plugin remove [name]` | Uninstall managed bindings and remove definitions |
+| `plugin prune` | Move plugin copies that updates and removals left behind to the trash |
 | `plugin prune --target omp` | Remove OMP marketplaces and cache that earlier updates left behind and nothing uses |
 | `sync plugins [name]` | Apply plugin sync selection; alias for `plugin sync` |
 

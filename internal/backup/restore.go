@@ -1,10 +1,12 @@
 package backup
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"syscall"
 	"time"
 
 	"skillshare/internal/utils"
@@ -17,6 +19,8 @@ type RestoreOptions struct {
 
 // ValidateRestore checks if a restore would succeed without modifying the destination.
 func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOptions) error {
+	// A slash at the end makes Lstat follow a link, which is replaced as a link.
+	destPath = filepath.Clean(destPath)
 	targetBackupPath := filepath.Join(backupPath, targetName)
 
 	// Verify backup source exists
@@ -56,35 +60,69 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 // backupPath is the full path to the backup (e.g., ~/.config/skillshare/backups/2024-01-15_14-30-45)
 // targetName is the name of the target to restore (e.g., "claude")
 // destPath is where to restore to (e.g., ~/.claude/skills)
+// The backup is copied next to destPath first and swapped in when complete: a
+// restore that fails leaves what is there now, of which no other copy may exist.
 func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions) error {
+	return restoreToPath(backupPath, targetName, destPath, opts, os.Rename)
+}
+
+func restoreToPath(backupPath, targetName, destPath string, opts RestoreOptions, rename func(string, string) error) error {
+	// Config keeps a slash at the end of a target path, and the parent of
+	// "skills/" would be "skills" itself.
+	destPath = filepath.Clean(destPath)
 	if err := ValidateRestore(backupPath, targetName, destPath, opts); err != nil {
 		return err
 	}
 
-	targetBackupPath := filepath.Join(backupPath, targetName)
-
-	// Check if destination exists
-	info, err := os.Lstat(destPath)
-	if err == nil {
-		if utils.IsLinkMode(destPath, info.Mode()) {
-			// It's a symlink - remove it
-			if err := os.Remove(destPath); err != nil {
-				return fmt.Errorf("failed to remove existing symlink: %w", err)
-			}
-		} else if info.IsDir() {
-			// Remove existing directory for clean restore
-			if err := os.RemoveAll(destPath); err != nil {
-				return fmt.Errorf("failed to remove existing directory: %w", err)
-			}
-		} else {
-			return fmt.Errorf("destination exists and is not a directory: %s", destPath)
-		}
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("cannot access destination: %w", err)
+	parent := filepath.Dir(destPath)
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return fmt.Errorf("failed to create %s: %w", parent, err)
+	}
+	work, err := os.MkdirTemp(parent, ".skillshare-restore-*")
+	if err != nil {
+		return fmt.Errorf("failed to prepare restore: %w", err)
+	}
+	// The copy is as deep as destPath: Windows looks up where a relative link
+	// leads when it creates one, to make it a link to a file or to a folder.
+	restored, previous := work+"-new", filepath.Join(work, "previous")
+	cleanUp := func() error { return errors.Join(os.RemoveAll(restored), os.RemoveAll(work)) }
+	if err := copyDir(filepath.Join(backupPath, targetName), restored, nil); err != nil {
+		cleanUp()
+		return fmt.Errorf("failed to copy backup, nothing was restored: %w", err)
 	}
 
-	// Copy backup to destination
-	return copyDir(targetBackupPath, destPath, nil)
+	// ValidateRestore allowed a directory or a link here, or nothing.
+	err = rename(destPath, previous)
+	if errors.Is(err, syscall.EXDEV) {
+		// A container cannot rename a folder that comes from its image, only
+		// copy and remove it.
+		if err = copyDir(destPath, previous, nil); err == nil {
+			if err := os.RemoveAll(destPath); err != nil {
+				// A folder in it is read-only or a mount: put back what is gone.
+				if copyDir(previous, destPath, nil) != nil {
+					os.RemoveAll(restored)
+					return fmt.Errorf("failed to replace %s: %w; its content is in %s", destPath, err, previous)
+				}
+				cleanUp()
+				return fmt.Errorf("failed to replace %s: %w", destPath, err)
+			}
+		}
+	}
+	if err != nil && !os.IsNotExist(err) {
+		cleanUp()
+		return fmt.Errorf("failed to replace %s: %w", destPath, err)
+	}
+	if err := rename(restored, destPath); err != nil {
+		if backErr := rename(previous, destPath); backErr != nil && !os.IsNotExist(backErr) {
+			return fmt.Errorf("failed to replace %s: %w; its content is in %s", destPath, err, previous)
+		}
+		cleanUp()
+		return fmt.Errorf("failed to replace %s: %w", destPath, err)
+	}
+	if err := cleanUp(); err != nil {
+		return fmt.Errorf("restored, but failed to remove the replaced folder: %w", err)
+	}
+	return nil
 }
 
 // RestoreLatest restores the most recent backup for a target from the global backup dir.

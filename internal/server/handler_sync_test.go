@@ -237,14 +237,11 @@ func TestHandleSync_AnswersAfterWriteTimeout(t *testing.T) {
 	}
 }
 
-func TestHandleSync_AgentPrunesOrphanWhenSourceEmpty(t *testing.T) {
+func TestHandleSync_AgentPrunesOrphanAfterLastUninstall(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	agentSource := filepath.Join(t.TempDir(), "agents")
+	agentSource := uninstalledAgentsSource(t)
 	agentTarget := filepath.Join(t.TempDir(), "claude-agents")
-	if err := os.MkdirAll(agentSource, 0o755); err != nil {
-		t.Fatalf("mkdir agent source: %v", err)
-	}
 	if err := os.MkdirAll(agentTarget, 0o755); err != nil {
 		t.Fatalf("mkdir agent target: %v", err)
 	}
@@ -292,6 +289,42 @@ func TestHandleSync_AgentPrunesOrphanWhenSourceEmpty(t *testing.T) {
 	}
 	if len(resp.Results[0].Pruned) != 1 || resp.Results[0].Pruned[0] != "tutor.md" {
 		t.Fatalf("expected pruned tutor.md, got %+v", resp.Results[0].Pruned)
+	}
+}
+
+func TestHandleSync_EmptyAgentsSourceKeepsLinksUntilForce(t *testing.T) {
+	s, _ := newTestServer(t)
+	agentSource, agentTarget := t.TempDir(), t.TempDir()
+	link := filepath.Join(agentTarget, "tutor.md")
+	if err := os.Symlink(filepath.Join(agentSource, "tutor.md"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	s.cfg.AgentsSource = agentSource
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
+		Agents: &config.ResourceTargetConfig{Path: agentTarget},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	run := func(body string) string {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%d: %s", rr.Code, rr.Body.String())
+		}
+		return rr.Body.String()
+	}
+
+	if body := run(`{"kind":"agent"}`); !strings.Contains(body, "claude: kept 1 agent from "+agentSource) {
+		t.Errorf("no warning: %s", body)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("not kept: %v", err)
+	}
+	run(`{"kind":"agent","force":true}`)
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("force left it: %v", err)
 	}
 }
 

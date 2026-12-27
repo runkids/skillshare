@@ -80,6 +80,11 @@ Each tool's own absolute folder variable wins over `XDG_CONFIG_HOME`: `OPENCODE_
 
 Crow reads `~/.agents/skills`, the `universal` folder. In a project it reads `.agents/skills` and the `skills/` folder of every other hidden folder up to the Git root. When `~/.agents/crow` exists, `skillshare init` lists Crow under `universal` so the shared folder syncs once. In a project, use `skillshare target add crow -p`.
 
+## WorkBuddy
+
+`workbuddy` syncs skills to `~/.workbuddy/skills` globally and `.workbuddy/skills`
+in projects. It does not sync WorkBuddy MCP settings.
+
 ## CUGA Agent
 
 `cuga` is a project target only: `.cuga/skills`. CUGA reads it only with
@@ -226,7 +231,9 @@ to `projects/<name>` under the extras source (relative resolves against it); `ta
 to the folder (relative paths resolve against it and cannot leave it). They sync with
 `sync --all` / `sync extras` / `project sync` / `--sync` as `<name>@<extra>`, skip a missing
 folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
-`project remove` restores their targets. Renaming the project moves the default source. A
+`project remove` restores their targets. Renaming the project writes
+`source: projects/<old name>` on extras without one, so they keep their folder. A project
+later given the old name defaults to that folder too; set `source` on one of them. A
 top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
 `skillshare extras <project>@<extra>` and the dashboard Extras page edit them (target paths
 relative to the folder; `remove --prune` clears what they delivered).
@@ -305,6 +312,7 @@ metadata:
 - Skills **without** `targets` sync to all targets (backward compatible)
 - `check` warns about unknown target names in the `targets` field
 - Works with both global and project mode target names
+- A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project (both `.agents/skills`), not globally. An agent file's `targets` compares agents folders instead
 
 ## Sync Modes
 
@@ -333,6 +341,10 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 ## Safety
 
 Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
+If a skill can't be copied back, its target keeps its links and config entry, and the command exits
+with an error; `--all` still removes the targets without a failure. A target
+whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask
+the user before adding `--force`, which removes the links and the target without copying those skills back.
 
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink
 itself and traversing its target are different operations; `target remove` handles the
@@ -342,7 +354,10 @@ Project add can be repeated with identical settings: it returns unchanged and
 still honors `--sync`. Different settings require `project edit`. Edits detach
 dropped skill paths, preserving paths owned by surviving enabled targets and
 all agent files. Partial failures report completed detach work and whether the
-registration was saved. CLI and dashboard project mutations share a config
+registration was saved. Merge-mode links into a source folder that is not available or is empty
+(such as an unmounted drive) cannot be copied back, so `project remove` and an edit that
+drops them change nothing and fail: ask the user before adding `--force`, which removes
+the links without copying those skills back. CLI and dashboard project mutations share a config
 lock and reload after acquisition; other config writers remain outside it.
 
 ## Where projects are saved

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -706,8 +708,9 @@ func disabledRepos(dir string) (root string, subs []string, err error) {
 	return root, subs, err
 }
 
-// PreviewStatus returns what GetStatus would after SettleDisabledRepos, without
-// changing the repo: the gitlinks are dropped from a copy of the index.
+// PreviewStatus returns what GetStatus of the source repo would after
+// SettleDisabledRepos, without changing the repo: the gitlinks are dropped from a
+// copy of the index. Pass SourcePathspec.
 func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	root, subs, err := disabledRepos(dir)
 	if err != nil || len(subs) == 0 {
@@ -747,7 +750,7 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 			return "", err
 		}
 	}
-	status, err := run(append([]string{"status", "--porcelain"}, pathspec...)...)
+	status, err := run(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
 	if err != nil {
 		return "", err
 	}
@@ -755,7 +758,12 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	gitignoreListed := false
 	for _, line := range strings.Split(status, "\n") {
 		path, untracked := strings.CutPrefix(line, "?? ")
-		if line == "" || untracked && slices.Contains(strings.Split(strings.Trim(path, `"`), "/"), ".git.disabled") {
+		parts := strings.Split(strings.Trim(path, `"`), "/")
+		if line == "" || untracked && slices.Contains(parts, ".git.disabled") {
+			continue
+		}
+		// pathspec was made while a disabled repo still hid its overrides.
+		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local") {
 			continue
 		}
 		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
@@ -801,4 +809,47 @@ func isGitlink(dir, sub string) bool {
 		return false
 	}
 	return strings.HasPrefix(strings.TrimSpace(string(out)), "160000")
+}
+
+// CheckMovedSources refuses deletions owned by a moved source before staging.
+func CheckMovedSources(dir string, folders map[string]bool) error {
+	if !slices.Contains(slices.Collect(maps.Values(folders)), false) {
+		return nil
+	}
+	changes, err := LocalChanges(dir)
+	if err != nil {
+		return fmt.Errorf("check moved sources: %w", err)
+	}
+	untracked := make(map[string]bool)
+	for _, change := range changes {
+		if change.Code == "??" {
+			untracked[change.Path] = true
+		}
+	}
+	var deleted, moved []string
+	for _, change := range changes {
+		if change.Code[0] == 'A' || !strings.ContainsAny(change.Code, "DT") || untracked[change.Path] {
+			continue
+		}
+		// The most specific configured source owns the file.
+		for p := change.Path; ; p = path.Dir(p) {
+			if active, ok := folders[p]; ok || p == "." {
+				if ok && !active {
+					deleted = append(deleted, change.Path)
+					moved = append(moved, p)
+				}
+				break
+			}
+		}
+	}
+	if len(deleted) == 0 {
+		return nil
+	}
+	slices.Sort(moved)
+	moved = slices.Compact(moved)
+	quoted := make([]string, len(moved))
+	for i, p := range moved {
+		quoted[i] = shellQuoteLink(p)
+	}
+	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the source back, replacing any link at its old location, and restore its path in config.yaml if you changed it.\nTo stop backing them up here and delete them from the repository, run the last two commands below (the first of them also commits every other pending change to tracked files). If a link remains at the old location, push would upload it, so first add /%[4]s to .gitignore, without a trailing slash, and run:\ngit -C %[3]s rm -r --cached -- %[5]s\nThen, in every case:\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", len(deleted), deleted[0], shellQuoteLink(dir), strings.Join(moved, " and /"), strings.Join(quoted, " "))
 }

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { hooksApi, type HookChange, type HookEntry, type HookInventory } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
+import { copyText } from '../../lib/copyText';
 import { relativeTo, shortenHome } from '../../lib/paths';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -53,8 +54,6 @@ import {
   writes,
 } from './hooksView';
 import { invalidate } from '../../lib/queryEvents';
-
-const copy = (text: string) => void navigator.clipboard?.writeText(text);
 
 interface Props {
   data: HookInventory;
@@ -292,8 +291,10 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                               label={t('hooks.copyPathOf', { name: hookLabel(tg.name) })}
                               size="sm"
                               onClick={() => {
-                                copy(paths[tg.name]);
-                                toast(t('mcp.copied'), 'success');
+                                void copyText(paths[tg.name]).then(
+                                  () => toast(t('mcp.copied'), 'success'),
+                                  () => toast(t('memory.copyFailed'), 'error'),
+                                );
                               }}
                             />
                           }
@@ -359,8 +360,10 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                               type="button"
                               className="flex items-center gap-1.5 text-xs font-semibold text-ink-2 hover:text-ink"
                               onClick={() => {
-                                copy(paths[tg.name]);
-                                toast(t('mcp.copied'), 'success');
+                                void copyText(paths[tg.name]).then(
+                                  () => toast(t('mcp.copied'), 'success'),
+                                  () => toast(t('memory.copyFailed'), 'error'),
+                                );
                               }}
                             >
                               <Copy size={13} />

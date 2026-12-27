@@ -101,6 +101,13 @@ func (src Source) Discover() (*Set, error) {
 	return s, nil
 }
 
+func agentFilename(name string) string {
+	if strings.EqualFold(path.Ext(name), ".md") {
+		return name
+	}
+	return name + ".md"
+}
+
 // ValidateName rejects ambiguous CLI agent aliases before any rules are edited.
 // Exact selectors take precedence, and a shared filename is a group only when no
 // other file declares that name.
@@ -108,7 +115,7 @@ func (s *Set) ValidateName(name string) error {
 	if _, ok := resource.FindExactAgent(s.agents, name); ok {
 		return nil
 	}
-	base := strings.TrimSuffix(name, ".md") + ".md"
+	base := agentFilename(name)
 	var paths []string
 	otherFile := false
 	for _, a := range s.agents {
@@ -134,7 +141,7 @@ func (s *Set) Named(name string) []Item {
 		if d, ok := resource.FindExactAgent(s.agents, name); ok {
 			return []Item{s.byRelPath[d.RelPath]}
 		}
-		base := strings.TrimSuffix(name, ".md") + ".md"
+		base := agentFilename(name)
 		if items := s.byBase[base]; len(items) > 0 {
 			return items
 		}
@@ -189,8 +196,8 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 		return []string{arg}, nil
 	}
 	line := arg
-	if s.src.Agent && !strings.HasSuffix(arg, ".md") && lineNames(items[0], arg+".md") {
-		line = arg + ".md"
+	if s.src.Agent && lineNames(items[0], agentFilename(arg)) {
+		line = agentFilename(arg)
 	}
 	var lines []string
 	if enable || slices.ContainsFunc(items, func(it Item) bool { return lineNames(it, line) }) {

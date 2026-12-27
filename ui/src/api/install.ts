@@ -20,7 +20,7 @@ export const installApi = {
   putHubConfig: (data: { hubs: HubSavedEntry[]; default: string }) =>
     http.put<{ success: boolean }>('/hub/saved', data),
   addHub: (hub: { label: string; url: string }) =>
-    http.post<{ success: boolean }>('/hub/saved', hub),
+    http.post<{ success: boolean; hub: HubSavedEntry }>('/hub/saved', hub),
   removeHub: (label: string) =>
     http.delete<{ success: boolean }>(`/hub/saved/${encodeURIComponent(label)}`),
   search: (q: string, limit = 20) =>

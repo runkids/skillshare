@@ -1,11 +1,16 @@
 package sync
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"skillshare/internal/sourcewalk"
 )
 
 func TestFindLocalSkills_EmptyTarget(t *testing.T) {
@@ -601,6 +606,145 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 		t.Errorf("collected skill = %q, want new", data)
 	}
 	assertOnlyEntries(t, src, "notes")
+}
+
+func TestPullSkills_KeepsChildren(t *testing.T) {
+	orig := sourcewalk.TargetDotDirs
+	sourcewalk.TargetDotDirs = map[string]bool{".agents": true, ".claude": true}
+	defer func() { sourcewalk.TargetDotDirs = orig }()
+
+	for _, tc := range []struct {
+		name, child                 string
+		root, matching, force, skip bool
+	}{
+		{"disabled child", "alpha", false, false, false, true},
+		{"disabled child with force", "alpha", false, false, true, true},
+		{"matching child of group", "alpha", false, true, false, true},
+		{"matching child of group with force", "alpha", false, true, true, true},
+		{"missing child of root skill", "group/writer", true, false, true, true},
+		{"matching child of root skill", "group/writer", true, true, true, false},
+		{"bundled target", ".claude/skills/writer", true, false, true, false},
+		{"group with only a skill under .agents/skills", ".agents/skills/alpha", false, false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, local := t.TempDir(), t.TempDir()
+			dest := filepath.Join(source, "team")
+			if tc.root {
+				writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
+			} else if !tc.matching {
+				writeFile(t, filepath.Join(dest, ".skillignore"), "alpha\n")
+			}
+			child := filepath.Join(dest, tc.child, "SKILL.md")
+			writeFile(t, child, "edited")
+			writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+			if tc.matching {
+				writeFile(t, filepath.Join(local, tc.child, "SKILL.md"), "updated")
+			}
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: tc.force})
+			if err != nil || len(result.Failed) > 0 {
+				t.Fatalf("pull: %+v, %v", result, err)
+			}
+			if tc.skip {
+				if !slices.Contains(result.Skipped, "team") || result.Warnings["team"] != ErrHoldsSkills.Error() {
+					t.Errorf("expected group warning: %+v", result)
+				}
+				if !tc.root {
+					if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); !os.IsNotExist(err) {
+						t.Errorf("expected group without SKILL.md, got %v", err)
+					}
+				}
+				if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+					t.Errorf("child: %q, %v", got, err)
+				}
+			} else if !slices.Contains(result.Pulled, "team") {
+				t.Errorf("expected replacement: %+v", result)
+			} else if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != "new" {
+				t.Errorf("replacement: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPullSkills_ForceReplacesLinkToGroup(t *testing.T) {
+	source, group, local := t.TempDir(), t.TempDir(), t.TempDir()
+	child := filepath.Join(group, "alpha", "SKILL.md")
+	writeFile(t, child, "edited")
+	writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+	if err := os.Symlink(group, filepath.Join(source, "team")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true})
+	if err != nil || !slices.Equal(result.Pulled, []string{"team"}) {
+		t.Fatalf("expected the link to be replaced: %+v, %v", result, err)
+	}
+	if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+		t.Errorf("skill behind the link: %q, %v", got, err)
+	}
+}
+
+func TestPullSkills_PreviewMatchesApplyForSameName(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		t.Run(fmt.Sprintf("force=%v", force), func(t *testing.T) {
+			first, second, source := t.TempDir(), t.TempDir(), t.TempDir()
+			writeFile(t, filepath.Join(first, "SKILL.md"), "first")
+			writeFile(t, filepath.Join(first, "nested", "SKILL.md"), "nested")
+			writeFile(t, filepath.Join(second, "SKILL.md"), "second")
+			for _, skills := range [][]LocalSkillInfo{
+				{{Name: "team", Path: first}, {Name: "team", Path: second}},
+				{{Name: "other", Path: second}, {Name: "other", Path: first}},
+			} {
+				preview, err := PullSkills(skills, source, PullOptions{Force: force, DryRun: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				applied, err := PullSkills(skills, source, PullOptions{Force: force})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(preview.Pulled, applied.Pulled) || !slices.Equal(preview.Skipped, applied.Skipped) || !maps.Equal(preview.Warnings, applied.Warnings) {
+					t.Errorf("preview %+v, applied %+v", preview, applied)
+				}
+			}
+		})
+	}
+}
+
+func TestPullSkills_UnreadableGroup(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("requires Unix permissions and a non-root user")
+	}
+	for _, tc := range []struct {
+		name          string
+		dryRun, force bool
+	}{{"preview", true, true}, {"apply", false, true}, {"preview without force", true, false}, {"apply without force", false, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, local := t.TempDir(), t.TempDir()
+			dest := filepath.Join(source, "team")
+			child := filepath.Join(dest, "alpha", "SKILL.md")
+			writeFile(t, child, "edited")
+			writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+			if err := os.Chmod(dest, 0311); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(dest, 0755); err != nil {
+					t.Error(err)
+				}
+			})
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: tc.force, DryRun: tc.dryRun})
+			if err != nil || len(result.Pulled) != 0 || (result.Failed["team"] != nil) != tc.force || slices.Contains(result.Skipped, "team") == tc.force {
+				t.Errorf("unexpected result for team: %+v, %v", result, err)
+			}
+			if err := os.Chmod(dest, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+				t.Errorf("child: %q, %v", got, err)
+			}
+			assertOnlyEntries(t, source, "team")
+			assertOnlyEntries(t, dest, "alpha")
+		})
+	}
 }
 
 func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {

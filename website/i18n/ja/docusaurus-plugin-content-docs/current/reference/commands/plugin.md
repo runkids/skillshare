@@ -23,6 +23,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 一部の skill とサーバーのみ
 ```
@@ -55,6 +56,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | 次の sync に target を含める / 除外する |
 | `remove [NAME]` | 管理下のバインディングをアンインストールし、その定義を削除 |
 | `unpack SOURCE` | [Agent Plugin を unpack](#unpack) し、plugin としてインストールする代わりに、選んだ skill と MCP サーバーを単独のリソースとして取り込む |
+| `prune` | 更新や削除のあとに残り、どこからも使われていない [plugin の古いコピー](#prune-copies)をゴミ箱に移動 |
 | `prune --target omp` | 以前の更新が残した、どこからも使われていない [OMP のマーケットプレイスと cache](#omp-prune) を削除 |
 
 引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません**。`sync plugins` を明示的に使うか、`--plugins` を付けて（`sync --all --plugins`）plugin sync を最後のステップとして実行してください。
@@ -125,7 +127,7 @@ skill と MCP サーバーは別々に選びます。それぞれ、次のうち
 
 2 種類のうち少なくとも 1 つは選択する必要があり、include に指定した名前が plugin にない場合はエラーです。別の選択で `unpack` を再実行すると、新しい項目が追加され、選択から外れた項目は削除されます。
 
-`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。
+`--target AGENT`（繰り返し指定またはカンマ区切り）は、unpack した MCP サーバーの書き込み先 Agent を設定します。`--target none` はどの Agent にも書き込みません。指定しない場合、サーバーは MCP のデフォルトに従います。skill は、source にある他の skill と同様、常にすべての target に届きます。`--into DIR` は skill を skills source の `DIR/<skill>` に置くため、すでにある skill と衝突しません。`DIR` が skill や tracked repo そのもの、またはその内側にある場合は、`--force` や `--dry-run` を付けても拒否されます。
 
 ### 所有権とローカルでの編集 {#unpack-ownership}
 
@@ -149,9 +151,9 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | コマンド | unpack 済み plugin に対する動作 |
 |---|---|
 | `plugin list`, `plugin inspect NAME` | 追加した skill とサーバーとともに **Unpacked plugins (bundles)** の下に一覧される。`--json` には `bundles` キーがある。`plugins:` でネイティブにもインストールされている plugin には、Agent が重複して読み込む可能性があるため印が付く |
-| `plugin check [NAME]` | `up_to_date`、`update_available`、`conflict`、`modified` と、新しい upstream の項目を報告する。何も変更しない |
-| `plugin update NAME` または `--all` | ソースを読み直し、audit して、変更を書き込む。`--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold` を受け付ける。`--all` はネイティブ plugin とともに unpack 済み plugin も更新する |
-| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる |
+| `plugin check [NAME]` | `up_to_date`、`update_available`、`conflict`、`modified` と、新しい upstream の項目を報告する。何も変更しない。同名のネイティブ plugin がある場合、`NAME --target` はそちらを確認する |
+| `plugin update NAME` または `--all` | ソースを読み直し、audit して、変更を書き込む。`--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold` を受け付ける。`--all` はネイティブ plugin とともに unpack 済み plugin も更新する。同名のネイティブ plugin がある場合、`NAME --target` はそちらを更新する |
+| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる。git またはアーカイブの source から来た skill は、引き続きそこから更新できる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる |
 | `sync`, `sync plugins` | `sync plugins` はネイティブ plugin のみを扱う。unpack した skill とサーバーを届けるには `skillshare sync`（または `sync --all`）を実行する |
 
 `skillshare update` と `skillshare check` は unpack した skill に触れません。そこで plugin 名を指定すると、`plugin update` または `plugin check` を使うよう促すヒントとともに失敗します。dashboard では [Plugins ページ](./ui.md)で管理できます。
@@ -525,6 +527,31 @@ Muse Code は、レビュー済みのスナップショットを `muse plugins i
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## plugin の古いコピーの整理 {#prune-copies}
+
+Skillshare は、インストールした各 plugin のコピーを `<StateDir>/plugins/<config-path-hash>/` に保存し、Agent はそこから plugin を読み込みます。plugin を更新または削除すると、古いコピーが残ることがあります。target を指定しない `plugin prune` は、どこからも使われていないコピーを[ゴミ箱](./trash.md)に移動します。
+
+```bash
+skillshare plugin prune --dry-run -g   # 移動対象を一覧表示
+skillshare plugin prune -g             # ゴミ箱に移動
+```
+
+ダッシュボードでは、**設定 → ストレージ**を開いて**確認**を選びます。
+
+次の場合、コピーは理由とともに残ります。
+
+- この設定の plugin 状態がそのコピーを指している
+- Claude Code、Codex、Pi、OpenCode、OMP の設定に記載されている（ホームフォルダにある各ツールの設定フォルダすべて、設定済みの[アカウント](#accounts)、project の設定を含む。project モードでは現在の project、global モードでは [`projects`](../targets/configuration.md#projects) にある project、Pi の `trust.json` にある project、dashboard で Pi 拡張を変更した project）
+- Copilot、Grok、Muse、Antigravity CLI がその plugin をインストール済みとして表示している
+- これらのファイルを読み取れない、またはツールが応答しない
+- 更新が完了していない、またはファイルが変更されている
+
+OMP は古いコピーを独自に記録しています。[`plugin prune --target omp`](#omp-prune) は、OMP で使われなくなったものをコピーごと削除します。`omp` CLI が必要です。
+
+チェックするのはこの設定のコピーだけです。global モードでは、それ以外の project や、フォルダが今ない project は確認されません。その project で必要な場合はコピーを復元してください。
+
+ターミナルでは、prune はコピーを一覧表示して先に確認します。`--no-tui` または `--json` を付けると確認なしで移動します。コピーはゴミ箱に少なくとも 7 日間残り、その後にターミナルで最初に実行した `sync` で削除されて容量が空きます。dashboard からの同期や `--json` では削除されません。すぐに容量を空けるには [`trash empty`](./trash.md) を実行します。[`trash restore`](./trash.md#restore) はコピーを元の場所に戻します。prune が自動で実行されることはありません。
 
 ## 共有宣言とマシンごとのインストール {#host-state}
 

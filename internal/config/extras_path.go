@@ -2,8 +2,11 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 )
 
 // ResolveExtrasSourceDir resolves the source directory for an extra using
@@ -72,4 +75,34 @@ func ResolveExtrasSourceType(extra ExtraConfig, extrasSource string) string {
 		return "extras_source"
 	}
 	return "default"
+}
+
+// ResolveGlobalPath anchors a non-empty global path before it is stored.
+func ResolveGlobalPath(path string) (string, error) {
+	if runtime.GOOS == "windows" {
+		return filepath.Abs(ExpandPath(path))
+	}
+	if rest, ok := strings.CutPrefix(path, "~"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		path = home + "/" + rest
+	} else if !filepath.IsAbs(path) {
+		// os.Getwd may preserve a symlink in PWD, making .. select the wrong parent.
+		dir, err := syscall.Getwd()
+		if err != nil {
+			return "", err
+		}
+		path = dir + "/" + path
+	}
+	// Resolve links before collapsing .., leaving a not-yet-created suffix alone.
+	if i := strings.LastIndex(path+"/", "/../"); i >= 0 {
+		parent, err := filepath.EvalSymlinks(path[:i+3])
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(parent, path[i+3:]), nil
+	}
+	return filepath.Clean(path), nil
 }
