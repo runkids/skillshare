@@ -79,6 +79,39 @@ sources:
 
 ---
 
+### `target folder X is the same folder as the source Y`
+
+**原因:** Target フォルダと Source が、ディスク上で同じフォルダになっています。多くの場合、Source が
+そのフォルダへの symlink になっているためです。中の項目を置き換えると唯一のファイルが消えてしまう
+ため、`sync` はその Target を変更する前に停止します。`--force` や `--dry-run` を付けても同じです。
+symlink モードでは、一方のフォルダがもう一方の中にある場合も停止します
+（`target folder X overlaps the source Y`）。このチェックは Skill、Agent、Extras が対象で、
+グローバルモードとプロジェクトモードの両方で働きます。
+
+**解決策:** Source 専用のフォルダを用意してください。Source のリンクを実際のフォルダに置き換え、
+ファイルをそこへ移動します。ツールに今のフォルダをそのまま読ませたい場合は、代わりに
+`skillshare target remove <name>` で Target を削除してください。Extras の場合は
+`skillshare extras remove <name>` を使います。
+
+`target entry X holds the source of that skill` と `target file X is the same file as the source Y` は、同じ問題が
+1 つの Skill または 1 つのファイルで起きたことを示します。
+
+---
+
+### `source entry X links into the target folder Y`
+
+**原因:** symlink モードでは、`sync` は Target フォルダ全体を Source へのリンクに置き換えます。
+Source 内の項目がそのフォルダの中身へのリンクになっているため、リンク先のファイルも一緒に削除されて
+しまいます。
+
+**解決策:** Source 内のリンクを、リンク先のファイルそのものに置き換えるか、その Target で `merge` または
+`copy` モードを使ってください。
+
+extension を使う場合の `X is the source file itself, which the converted file would overwrite` も同じ方法で解決できます。
+リンクを実際のファイルに置き換えてください。Target フォルダ自体がリンクの場合は、そのリンクを削除します。
+
+---
+
 ## Target エラー
 
 ### `target add: path does not exist`
@@ -280,22 +313,25 @@ git -C ~/.config/skillshare/skills config user.email "you@example.com"
 ### `Git root mismatch`
 
 **原因:** `config.yaml` の `git_root` が git リポジトリのないスコープディレクトリを指しているが、
-別のスコープディレクトリにはリポジトリがある。これは、リポジトリを再配置せずに `git_root` を
-変更した場合に発生します — スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
+別のスコープディレクトリにはリポジトリがある。これは、`config.yaml` の `git_root` を直接
+編集した場合や、既存のリポジトリが `root` にある場合の `skills` のように、すでに別のリポジトリの内側にある
+ディレクトリに対して `skillshare init --git-root <scope>` を実行した場合に発生します。後者では、このコマンドはそこに
+新しいリポジトリを作成しません。スコープの切り替えは「別のディレクトリのバージョン管理を開始する」
 ことであり、「既存の履歴を移動する」ことではありません。
 [`git_root`](/docs/reference/targets/configuration#git-root) を参照してください。
 
-**解決策:** エラーが表示する3つのオプションのいずれかを選んでください。
+**解決策:** `git_root` を戻して履歴を保持するか、新しいリポジトリを開始してください。
 ```bash
-# 設定されているスコープに新しいリポジトリを開始する（履歴なし）
-skillshare init --git-root <scope>
-
-# 既存のリポジトリを移動し、履歴を維持する
-mv <old-scope>/.git <new-scope>/.git
-
-# または既存のリポジトリを使い続ける: config.yaml の git_root を戻す
+# 既存のリポジトリを履歴ごと使い続ける: config.yaml の git_root を戻す
 #   git_root: <scope-that-has-the-repo>
+
+# または設定されているスコープに新しいリポジトリを開始する（履歴なし）
+skillshare init --git-root <scope>
 ```
+
+スコープディレクトリが別のリポジトリの内側にある場合、エラーに `skillshare init` のオプションは表示されません。
+そこで新しく開始するには、init コマンドの前に `git init "<scope-dir>"` を実行してください。必要な Git の identity も含め、
+詳細は [init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) を参照してください。
 
 ### `tracked repository clone is missing`
 
@@ -329,16 +365,17 @@ skillshare uninstall _team-skills -g
 
 ### `nested git repositories must be disabled first`
 
-**原因:** `git_root: root` の場合、Git が無視していないサブディレクトリ（例: 手動で clone した
+**原因:** `git_root` が選ぶフォルダの中で、Git が無視していないサブディレクトリ（例: 手動で clone した
 Skill）が独自の `.git` を持っている。Git はこれを **空のサブモジュール** として
 アップロードし、そのファイルを黙って失ってしまうため、それぞれのネストされたリポジトリが無効化
 されるまで `commit`/`push` は中止されます。`--track` でインストールした Tracked リポジトリは
 管理対象の `.gitignore` ブロックに記載されるため、すでにコミット済みでない限りスキップされます。
+`.gitmodules` で宣言されたサブモジュールもスキップされます。
 
 **解決策:**
 ```bash
 # 報告された各ネストされたリポジトリを無効化する（可逆的 — 名前を戻せば再度有効化できる）
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 または Web UI の Git Sync ページでワンクリック無効化を使ってください。skillshare は、
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に
@@ -495,20 +532,25 @@ Git for Windows には Git LFS が含まれています。
 
 ## Update エラー
 
-### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+### `your commits conflict with upstream in ...`（Tracked リポジトリ）
 
-**原因:** Tracked リポジトリに、リモートと競合するローカルコミットがある。`update` は分岐した履歴をマージするが、競合するファイルがあると停止し、マージは取り消される。
+**原因:** Tracked リポジトリに自分のコミットがあり、upstream が同じ行を変更した。`update` は何も変更せず、エラーで終了する。`--force` は自分のコミットを残すため、同じ競合で停止する。
 
-**解決策:**
+**解決策:** メッセージに示されたフォルダで git を使ってマージする:
 ```bash
-# 強制的に更新する（ローカルをリモートで置き換える）
-skillshare update --force
-
-# または手動で解決する
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 競合したファイルを編集してから
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+
+**原因:** Upstream が履歴を書き換え、古いバージョンと新しいバージョンが競合している。リポジトリに自分のコミットはない。マージは取り消された。
+
+**解決策:** リポジトリを新しい upstream のバージョンに移す。未コミットの変更も破棄され、監査の検出があってもインストールされる:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
@@ -632,6 +674,25 @@ skillshare の Source への**絶対**パス（例: `/Users/you/.config/skillsha
 ください。`~` の省略形は展開されないため、完全なパスが必要です。
 
 どちらの方法でも、Skill を再読み込みするために Antigravity を再起動してください。
+
+### Sync 後に Forge の設定、プロバイダー、Skill が消えた {#forge-lost-settings}
+
+**原因:** 以前のバージョンの skillshare が `~/forge` を作成しました。Forge は `~/forge` があると、`~/.forge` ではなくそちらを使います。何も削除されておらず、ファイルは `~/.forge` に残っています。
+
+これは skillshare が `~/forge` を作成した場合だけに当てはまります。以前から Forge で `~/forge` を使っている場合は、そのままにしてください。後で `forge config migrate` を使って `~/.forge` に移行した場合は、次の Sync の前に手順 2～4 を行ってください。行わないと、その Sync で `~/forge` が再び作成されることがあります。
+
+**解決策:**
+
+1. `~/forge` の名前を変更します。Forge が新しい会話やログイン情報を保存している可能性があるため、削除しないでください。
+2. `~/.config/skillshare/config.yaml` で、forgecode の skills のパスを `~/forge/skills` から `~/.forge/skills` に変更します。ホームディレクトリの完全なパスで書かれている場合もあります。変更しないと、次の Sync で `~/forge` が再び作成されます。
+3. Forge と `AGENTS.md` を共有している場合は、`extras` にあるその `path` も `~/forge` から `~/.forge` に変更します。
+4. もう一度 Sync します。
+
+```bash
+skillshare sync -g
+```
+
+`extras` のパスを変更した場合は、`skillshare sync extras -g` も実行してください。
 
 ### `skill name 'X' is defined in multiple places`
 
@@ -767,9 +828,30 @@ skillshare install <repo> --kind agent --all --force
 1. そのマシンに Codex app または Codex CLI をインストールします。
 2. Codex が別の場所にある場合は、Skillshare を起動する環境（スケジュールされたジョブなど）で [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) にそのパスを設定します。この設定はそのマシンだけに残るため、他の OS と共有する config には影響しません。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因:** Skillshare は Agent の CLI 呼び出しを 3 分で打ち切ります。Codex の場合は、プラグインカタログのダウンロードが原因のことがあります。キャッシュが 3 時間より古いと `codex plugin list` はカタログ全体をダウンロードし直し、途中で止まったダウンロードは何も保存されません。
+
+プラグインの追加、sync、check、update、削除はこのカタログを読みません。ただし、対象のプラグインに Codex 自身の `openai-curated-remote` marketplace のものが含まれる場合や、Codex が marketplace を 1 つずつ一覧表示できない場合は読みます。`plugin list`、`plugin inspect`、プラグイン TUI の一覧とインポートの画面、dashboard の Plugins ページは、Skillshare の外でインストールされたものも表示するため、引き続きカタログを読みます。
+
+**解決策:**
+
+1. Codex の場合は、ターミナルで `codex plugin list --json` を実行し、完了するまで待ちます。ターミナルでは時間制限がありません。Codex アカウントの場合は、カタログのキャッシュがアカウントごとに分かれているため、先に `CODEX_HOME` をそのフォルダに設定します。その後、3 時間以内に再試行してください。ターミナルに `codex` コマンドがない場合は、Codex デスクトップアプリに含まれる CLI をフルパスで実行します。場所は [Skillshare が検索する場所](/docs/reference/appendix/environment-variables#skillshare_codex_cli)にあります。
+2. 他の Agent の場合は、その CLI をターミナルで実行し、何を待っているのかを確認します。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
+
+---
+
+## Command エラー
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因:** そのコマンドにはそのオプションや引数がありません。0.38.9 より前は、無視してそのまま実行するコマンドがあったため、以前は動いていたスクリプトがここで止まることがあります。たとえば `skillshare sync --dryrun` は実際に sync を行い、`skillshare sync claude` はすべての target を sync していました。
+
+**解決策:** 削除するか、正しいものに直してください。使えるオプションは、コマンドに `--help` を付けて確認できます。
 
 ---
 

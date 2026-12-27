@@ -194,7 +194,8 @@ Rules:
 
 - Existing source agents are skipped by default
 - Use `--force` to overwrite existing source agents
-- `--json` implies `--force` and skips the confirmation prompt
+- `--json` skips the confirmation prompt; existing source agents still require `--force` to overwrite
+- Agents [disabled](#agentignore) in `.agentignore` or `.agentignore.local` are not collected, even with `--force`
 - Targets with an agent [extension](#extensions) hold converted files, so they are never collected: `--all` skips them and naming one is an error
 
 ---
@@ -252,7 +253,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI Commands
 
-Most commands accept a `agents` positional argument or `--kind agent` flag to scope to agents:
+To scope to agents, most commands accept an `agents` positional argument; `install`, `enable`, and `disable` use `--kind agent`:
 
 | Command | Example | What it does |
 |---------|---------|--------------|

@@ -139,6 +139,7 @@ export default function LogPage() {
   });
 
   const loading = (wantOps && ops.isPending) || (wantAudit && audit.isPending);
+  const error = (wantOps && !ops.data && ops.error) || (wantAudit && !audit.data && audit.error);
   const filtered = !!filters || !!search.trim();
   const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
   const start = Math.min(page, totalPages - 1) * pageSize;
@@ -218,16 +219,23 @@ export default function LogPage() {
         )}
       </div>
 
+      {error && (
+        <div className="ss-note bad">
+          <span className="flex-1">{error.message}</span>
+        </div>
+      )}
       {loading && entries.length === 0 ? (
         <PageSkeleton />
       ) : entries.length === 0 ? (
-        <EmptyState
-          icon={ScrollText}
-          title={filtered ? t('log.empty.filterTitle') : t('log.empty.noEntriesTitle')}
-          description={
-            filtered ? t('log.empty.filterDescription') : t('log.empty.noEntriesDescription')
-          }
-        />
+        !error && (
+          <EmptyState
+            icon={ScrollText}
+            title={filtered ? t('log.empty.filterTitle') : t('log.empty.noEntriesTitle')}
+            description={
+              filtered ? t('log.empty.filterDescription') : t('log.empty.noEntriesDescription')
+            }
+          />
+        )
       ) : (
         <>
           <div className="ss-list @container">

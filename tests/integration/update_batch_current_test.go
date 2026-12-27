@@ -73,6 +73,11 @@ func TestUpdateAll_UnchangedGroupedSkillsAreUpToDate(t *testing.T) {
 	if got := runUpdateAllJSON(t, sb); got.Updated != 0 || got.UpToDate != 2 {
 		t.Fatalf("unchanged upstream: got %+v, want 0 updated and 2 up to date", got)
 	}
+
+	// Several named skills take the same batch path.
+	result := sb.RunCLI("update", "alpha", "beta", "--skip-audit", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"up_to_date": 2`)
 	for _, name := range []string{"alpha", "beta"} {
 		if _, err := os.Stat(filepath.Join(sb.SourcePath, name, install.MetaFileName)); !os.IsNotExist(err) {
 			t.Fatalf("%s: update must not write a sidecar, stat err=%v", name, err)
@@ -212,4 +217,155 @@ func TestUpdate_NothingNewKeepsMetadata(t *testing.T) {
 
 	sb.RunCLI("update", "alpha", "--force", "--skip-audit").AssertSuccess(t)
 	assertUnchanged("update --force")
+}
+
+// The same upstream skill installed into two folders is two skills: both get
+// the update, whether --all finds them or they are named.
+func TestUpdate_UpdatesEveryCopyOfASkill(t *testing.T) {
+	for name, args := range map[string][]string{"all": {"--all"}, "named": {"one/alpha", "two/alpha"}} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			remote, work := setupGroupedSkills(t, sb, "alpha")
+			for _, group := range []string{"one", "two"} {
+				sb.RunCLI("install", "file://"+remote+"//skills/alpha", "--into", group, "--force", "--skip-audit").AssertSuccess(t)
+			}
+			writeGroupedSkill(t, work, "alpha", "v2")
+			gitAddCommit(t, work, "v2")
+			gitPush(t, work)
+
+			sb.RunCLI(append([]string{"update", "--skip-audit"}, args...)...).AssertSuccess(t)
+			for _, group := range []string{"one", "two"} {
+				if got := sb.ReadFile(filepath.Join(sb.SourcePath, group, "alpha", "SKILL.md")); !strings.Contains(got, "v2") {
+					t.Errorf("%s/alpha was not updated: %q", group, got)
+				}
+			}
+		})
+	}
+}
+
+// A skill that is its own Git checkout is pulled, not replaced by a copy from
+// the shared fetch.
+func TestUpdate_NamedCheckoutIsPulled(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	setupGroupedSkills(t, sb, "alpha")
+	remote, work := filepath.Join(sb.Root, "solo.git"), filepath.Join(sb.Root, "solo-work")
+	gitInit(t, remote, true)
+	gitClone(t, remote, work)
+	publish := func(version string) {
+		sb.WriteFile(filepath.Join(work, "SKILL.md"), "---\nname: solo\n---\n# "+version+"\n")
+		gitAddCommit(t, work, version)
+		gitPush(t, work)
+	}
+	publish("v1")
+	sb.RunCLI("install", "file://"+remote, "--name", "solo", "--skip-audit").AssertSuccess(t)
+	solo := filepath.Join(sb.SourcePath, "solo")
+	if err := os.RemoveAll(solo); err != nil {
+		t.Fatal(err)
+	}
+	gitClone(t, remote, solo)
+	publish("v2")
+
+	sb.RunCLI("update", "solo", "alpha", "--skip-audit").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(solo, "SKILL.md")); !strings.Contains(got, "v2") {
+		t.Errorf("checkout was not updated: %q", got)
+	}
+	if !sb.FileExists(filepath.Join(solo, ".git", "HEAD")) {
+		t.Error("the checkout's repository was replaced by a copy")
+	}
+}
+
+// A glob matches install records, which outlive a folder deleted by hand.
+func TestUpdate_GlobLeavesDeletedSkillDeleted(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	setupGroupedSkills(t, sb, "alpha", "beta")
+	if err := os.RemoveAll(filepath.Join(sb.SourcePath, "beta")); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("update", "*a", "--skip-audit").AssertSuccess(t)
+	if sb.FileExists(filepath.Join(sb.SourcePath, "beta", "SKILL.md")) {
+		t.Error("update brought back a deleted skill")
+	}
+}
+
+// A skill installed from a whole repository is a plain copy. Updating it by
+// name, or installing it again from the config, must not leave a .git folder:
+// commit and push stop at a repository inside the skills folder.
+func TestWholeRepoSkill_StaysAPlainCopy(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	project := sb.SetupProjectDir("claude")
+	remote, work := filepath.Join(sb.Root, "solo.git"), filepath.Join(sb.Root, "solo-work")
+	gitInit(t, remote, true)
+	gitClone(t, remote, work)
+	publish := func(version string) {
+		sb.WriteFile(filepath.Join(work, "SKILL.md"), "---\nname: solo\n---\n# "+version+"\n")
+		gitAddCommit(t, work, version)
+		gitPush(t, work)
+	}
+	assertCopy := func(step, dir, version string) {
+		t.Helper()
+		if got := sb.ReadFile(filepath.Join(dir, "SKILL.md")); !strings.Contains(got, version) {
+			t.Errorf("%s: SKILL.md = %q, want %s", step, got, version)
+		}
+		if sb.FileExists(filepath.Join(dir, ".git")) {
+			t.Errorf("%s: left a .git folder in the skill", step)
+		}
+	}
+
+	publish("v1")
+	global, local := filepath.Join(sb.SourcePath, "solo"), filepath.Join(project, ".skillshare", "skills", "solo")
+	sb.RunCLI("install", "file://"+remote, "--name", "solo", "--skip-audit").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "--skip-audit", "-p").AssertSuccess(t)
+	gitInit(t, sb.SourcePath, false)
+
+	// The second update starts from what the first left behind.
+	for _, version := range []string{"v2", "v3"} {
+		publish(version)
+		sb.RunCLI("update", "solo", "--skip-audit").AssertSuccess(t)
+		assertCopy("update to "+version, global, version)
+	}
+	sb.RunCLI("commit", "-m", "update solo").AssertSuccess(t)
+
+	if err := os.RemoveAll(local); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(project, "install", "--skip-audit", "-p").AssertSuccess(t)
+	assertCopy("install from config", local, "v1")
+}
+
+// The config install of a repository that holds more skills copies all of it.
+// Updating the root skill by name reduces it to SKILL.md, as a discovery
+// install leaves it.
+func TestUpdate_ConfigInstalledRootSkillIsReducedToItsFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote, work := filepath.Join(sb.Root, "suite"), filepath.Join(sb.Root, "suite-work")
+	gitInit(t, remote, true)
+	gitClone(t, remote, work)
+	sb.WriteFile(filepath.Join(work, "SKILL.md"), "---\nname: suite\n---\n# v1\n")
+	sb.WriteFile(filepath.Join(work, "skills", "child", "SKILL.md"), "---\nname: child\n---\n# child\n")
+	gitAddCommit(t, work, "v1")
+	gitPush(t, work)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+remote, "-s", "suite", "--skip-audit", "-p").AssertSuccess(t)
+	dir := filepath.Join(project, ".skillshare", "skills", "suite")
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(project, "install", "--skip-audit", "-p").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(dir, "skills", "child", "SKILL.md")) {
+		t.Fatal("the config install no longer copies the whole repository; this test needs another setup")
+	}
+	sb.RunCLIInDir(project, "update", "suite", "--skip-audit", "-p").AssertSuccess(t)
+	if sb.FileExists(filepath.Join(dir, "skills", "child", "SKILL.md")) {
+		t.Error("the update kept the other skills of the repository")
+	}
 }

@@ -61,7 +61,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | No |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | No |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | No |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | No |
+| forgecode | `~/.forge/AGENTS.md` (`~/forge`가 있으면 `~/forge/AGENTS.md`) | `AGENTS.md` | No |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | No |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, 그리고 `~/.grok/rules/` | `AGENTS.md`, 그리고 `.grok/rules/` | No |

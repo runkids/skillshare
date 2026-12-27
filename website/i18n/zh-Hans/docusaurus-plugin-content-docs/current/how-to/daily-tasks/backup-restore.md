@@ -108,7 +108,7 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**注意：** Restore 之后，Target 中包含的是真实文件（而非符号链接）。运行 `skillshare sync` 以重新建立符号链接。
+**注意：** Restore 会恢复你的本地文件和你自己创建的链接。指向已同步 skills 的链接不在备份中，请运行 `skillshare sync` 重新创建。
 
 ---
 

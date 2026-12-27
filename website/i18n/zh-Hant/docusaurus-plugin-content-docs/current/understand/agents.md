@@ -193,7 +193,8 @@ skillshare collect -p agents --json
 
 - 預設會略過已存在的 source agents
 - 使用 `--force` 覆寫已存在的 source agents
-- `--json` 隱含 `--force`，並跳過確認提示
+- `--json` 會跳過確認提示；source 中已存在的 agent 仍需要 `--force` 才會覆寫
+- 在 `.agentignore` 或 `.agentignore.local` 中[已停用](#agentignore)的 agents 不會被 collect，即使使用 `--force`
 - 具有 agent [extension](#extensions) 的 targets 存放的是轉換後的檔案，因此永遠不會被 collect：`--all` 會略過它們，而指名其中一個則會是錯誤
 
 ---
@@ -251,7 +252,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI 指令
 
-大多數指令都接受 `agents` 位置參數或 `--kind agent` 旗標，將範圍限定在 agents：
+要將範圍限定在 agents，大多數指令接受 `agents` 位置參數；`install`、`enable` 和 `disable` 使用 `--kind agent`：
 
 | 指令 | 範例 | 作用 |
 |---------|---------|--------------|

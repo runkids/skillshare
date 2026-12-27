@@ -193,7 +193,8 @@ skillshare collect -p agents --json
 
 - 기존 source agent는 기본적으로 건너뜀
 - 기존 source agent를 덮어쓰려면 `--force` 사용
-- `--json`은 `--force`를 암시하며 확인 프롬프트를 건너뜀
+- `--json`은 확인 프롬프트를 건너뜀; source의 기존 agent를 덮어쓰려면 여전히 `--force` 필요
+- `.agentignore` 또는 `.agentignore.local`에서 [비활성화](#agentignore)된 agent는 `--force`를 사용해도 collect되지 않습니다
 - agent [extension](#extensions)이 있는 target은 변환된 파일을 보유하므로 collect 대상이 되지 않습니다: `--all`은 이를 건너뛰며, 이름을 직접 지정하면 오류입니다
 
 ---
@@ -251,7 +252,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI 명령
 
-대부분의 명령은 agent로 범위를 좁히기 위해 `agents` 위치 인자나 `--kind agent` 플래그를 받습니다:
+agent로 범위를 좁히려면 대부분의 명령에서는 `agents` 위치 인자를, `install`, `enable`, `disable`에서는 `--kind agent`를 사용합니다:
 
 | 명령 | 예시 | 하는 일 |
 |---------|---------|--------------|

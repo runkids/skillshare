@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/install"
@@ -98,6 +99,52 @@ func TestUpdate_StaleWarning_NoPruneFlag(t *testing.T) {
 	// stale-skill should still exist (not pruned)
 	if _, err := os.Stat(filepath.Join(sb.SourcePath, staleName)); err != nil {
 		t.Error("stale-skill should still exist without --prune flag")
+	}
+}
+
+// Another skill of the same name is not the installed one, so a skill deleted
+// upstream is stale and keeps its files, however its path was typed (#2001).
+func TestUpdate_StaleSkillIsNotReplacedByNamesake(t *testing.T) {
+	for _, tt := range []struct {
+		name, installed string
+		others          []string
+	}{
+		{"one namesake", "frontend/lint", []string{"backend/lint"}},
+		{"two namesakes", "frontend/lint", []string{"backend/lint", "infra/lint"}},
+		{"installed by a short path", "lint", []string{"backend/lint"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+
+			remote, work := filepath.Join(sb.Root, "names.git"), filepath.Join(sb.Root, "names-work")
+			gitInit(t, remote, true)
+			gitClone(t, remote, work)
+			write := func(path string) {
+				sb.WriteFile(filepath.Join(work, path, "SKILL.md"), "---\nname: lint\ndescription: Lint code\n---\n"+path)
+			}
+			write("frontend/lint")
+			gitAddCommit(t, work, "add the skill")
+			gitPush(t, work)
+			sb.RunCLI("install", "file://"+remote+"//"+tt.installed, "--skip-audit").AssertSuccess(t)
+
+			os.RemoveAll(filepath.Join(work, "frontend"))
+			for _, other := range tt.others {
+				write(other)
+			}
+			gitAddCommit(t, work, "replace the skill")
+			gitPush(t, work)
+
+			for _, arg := range []string{"lint", "--all"} {
+				result := sb.RunCLI("update", arg, "--skip-audit")
+				result.AssertSuccess(t)
+				result.AssertAnyOutputContains(t, "stale")
+				if got := sb.ReadFile(filepath.Join(sb.SourcePath, "lint", "SKILL.md")); !strings.HasSuffix(got, "frontend/lint") {
+					t.Fatalf("update %s replaced the skill with %q", arg, got)
+				}
+			}
+		})
 	}
 }
 

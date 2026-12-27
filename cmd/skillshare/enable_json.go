@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"skillshare/internal/toggle"
@@ -37,8 +38,8 @@ type toggleDocument struct {
 }
 
 // toggleArg is one argument, exactly as typed, and the lines and items it
-// names. After Apply it holds one outcome per item, or whether its single line
-// changed when it names no item (a glob).
+// names. After Apply it holds one outcome per item, or whether one of its lines
+// changed when it names no item (a glob or a folder).
 type toggleArg struct {
 	name     string
 	lines    []string
@@ -91,7 +92,7 @@ func attachToggleResults(args []toggleArg, res toggle.Result) {
 	next := 0 // res.Items follows the arguments' items, argument by argument
 	for i := range args {
 		if len(args[i].items) == 0 {
-			args[i].changed = res.Changed[args[i].lines[0]]
+			args[i].changed = slices.ContainsFunc(args[i].lines, func(line string) bool { return res.Changed[line] })
 			continue
 		}
 		args[i].outcomes = make([]toggle.Outcome, 0, len(args[i].items))

@@ -3,6 +3,7 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -103,5 +104,91 @@ func TestSyncSkillTarget_SymlinkConflictNeedsForce(t *testing.T) {
 	r = SyncSkillTarget(st, skills, SkillRunOptions{Source: sourceDir, Force: true})
 	if r.Err != nil || r.SymlinkStatus != StatusConflict || CheckStatus(linkPath, sourceDir) != StatusLinked {
 		t.Fatalf("expected forced relink, got %+v", r)
+	}
+}
+
+func TestSyncSkillTarget_PreviewLeavingSymlink(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"notes", "red/plan", "diary"} {
+		createTempSkill(t, source, name, filepath.Base(name))
+	}
+	skills, err := DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "skills")
+			symlink(t, source, path)
+			target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: path, Exclude: []string{"diary"}}}
+			st := SkillTarget{Name: "claude", Mode: mode, Target: target}
+			var out strings.Builder
+			prev := DiagOutput
+			DiagOutput = &out
+			defer func() { DiagOutput = prev }()
+			preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
+			for rel, name := range map[string]string{"notes": "notes", "red/plan": "red__plan"} {
+				src, dest := filepath.Join(source, rel), filepath.Join(path, name)
+				want := "[dry-run] Would create link: " + dest + " -> " + src
+				if mode == "copy" {
+					want = "[dry-run] Would copy: " + src + " -> " + dest
+				}
+				if !slices.Contains(strings.Split(out.String(), "\n"), want) {
+					t.Errorf("missing %q in %q", want, out.String())
+				}
+			}
+			if !IsSymlinkToSource(path, source) {
+				t.Fatal("preview replaced the source link")
+			}
+			actual := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+			if actual.Err != nil || len(actual.Linked) != 2 || !reflect.DeepEqual(preview, actual) {
+				t.Fatalf("preview = %+v, sync = %+v", preview, actual)
+			}
+		})
+	}
+}
+
+// Copy mode reads every source skill, so a skill sync cannot copy fails the
+// preview with the same error.
+func TestSyncSkillTarget_PreviewLeavingSymlinkReportsUnreadableSkill(t *testing.T) {
+	source, skills := skillRunSource(t)
+	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "loop"))
+	path := filepath.Join(t.TempDir(), "skills")
+	symlink(t, source, path)
+	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
+
+	preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true})
+	actual := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+
+	if actual.Err == nil || preview.Err == nil || preview.Err.Error() != actual.Err.Error() || preview.Linked != nil {
+		t.Fatalf("preview = %+v, sync = %+v", preview, actual)
+	}
+}
+
+func TestSyncSkillTarget_PreviewLeavingSymlinkIgnoresArtifacts(t *testing.T) {
+	source, skills := skillRunSource(t)
+	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "__pycache__", "loop"))
+	path := filepath.Join(t.TempDir(), "skills")
+	symlink(t, source, path)
+	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
+
+	preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true, IgnorePatterns: EffectiveFileIgnorePatterns(nil)})
+	if preview.Err != nil || !slices.Equal(preview.Linked, []string{"alpha"}) {
+		t.Fatalf("preview = %+v, want alpha copied", preview)
+	}
+}
+
+func TestSyncSkillTarget_PreviewExternalLinkKeepsLocal(t *testing.T) {
+	source, skills := skillRunSource(t)
+	external := t.TempDir()
+	createTempSkill(t, external, "alpha", "local")
+	path := filepath.Join(t.TempDir(), "skills")
+	symlink(t, external, path)
+	for _, mode := range []string{"copy", "merge"} {
+		target := SkillTarget{Name: "claude", Mode: mode, Target: config.TargetConfig{Path: path}}
+		r := SyncSkillTarget(target, skills, SkillRunOptions{Source: source, DryRun: true})
+		if r.Err != nil || !slices.Equal(r.KeptLocal, []string{"alpha"}) {
+			t.Fatalf("%s: unexpected preview: %+v", mode, r)
+		}
 	}
 }
