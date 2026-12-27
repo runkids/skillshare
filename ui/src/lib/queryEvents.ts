@@ -200,6 +200,7 @@ const events = {
   sourceDiscarded: (): InvalidateQueryFilters[] => [{}],
   appUpgraded: () => keys(k.versionCheck),
 
+  hubAdded: () => keys(k.hubConfig),
   // Hub drafts: the list only, since each draft's query sits under it and is written directly.
   hubDraftsChanged: (): InvalidateQueryFilters[] => [{ queryKey: k.hub.drafts, exact: true }],
   hubDraftReverted: (id: string) => keys(k.hub.draft(id)),

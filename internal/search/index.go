@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"skillshare/internal/config"
 	ghclient "skillshare/internal/github"
 	"skillshare/internal/install"
 )
@@ -269,6 +270,10 @@ func loadIndex(indexURL string, opts install.ParseOptions) (*indexDocument, erro
 	}
 
 	rawPath := strings.TrimPrefix(s, "file://")
+	// No shell expands "~" in the dashboard or in a config file.
+	if inHome(rawPath) {
+		rawPath = config.ExpandPath(rawPath)
+	}
 	data, err := os.ReadFile(rawPath)
 	if err != nil {
 		return nil, fmt.Errorf("could not read local hub file %q: %w — check the path exists and points to a skillshare-hub.json file", rawPath, err)
@@ -280,11 +285,16 @@ func loadIndex(indexURL string, opts install.ParseOptions) (*indexDocument, erro
 	return &doc, nil
 }
 
+// inHome reports whether path starts at the home folder; "~notes.json" is a plain file name.
+func inHome(path string) bool {
+	return strings.HasPrefix(filepath.ToSlash(path), "~/")
+}
+
 // AbsoluteHubURL makes a relative local hub path absolute, so a hub saved for
 // every folder keeps naming the same file. Remote URLs are returned unchanged.
 func AbsoluteHubURL(hubURL string) (string, error) {
 	path := strings.TrimPrefix(hubURL, "file://")
-	if path == "" || strings.HasPrefix(path, "~") || filepath.IsAbs(path) ||
+	if path == "" || inHome(path) || filepath.IsAbs(path) ||
 		install.IsSSHURL(hubURL) || strings.HasPrefix(hubURL, "http://") || strings.HasPrefix(hubURL, "https://") {
 		return hubURL, nil
 	}
