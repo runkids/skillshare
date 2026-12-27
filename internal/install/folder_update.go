@@ -17,6 +17,28 @@ import (
 // An update of a folder install, one that holds skills but is none itself,
 // replaces the folder whole.
 
+// NestedInstalls maps each folder that holds a separate install to why it
+// cannot be updated, which would replace it whole.
+func NestedInstalls(root string, store *MetadataStore, repos []string) map[string]*NestedSkillError {
+	installs := make(map[string]*MetadataEntry)
+	for _, rel := range repos {
+		installs[rel] = &MetadataEntry{Tracked: true}
+	}
+	for _, key := range store.List() {
+		rel := KeyToRelPath(key, store.Get(key))
+		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
+			installs[rel] = store.Get(key)
+		}
+	}
+	nested := make(map[string]*NestedSkillError)
+	for _, rel := range slices.Sorted(maps.Keys(installs)) {
+		for dir := path.Dir(rel); dir != "." && dir != "/" && nested[dir] == nil; dir = path.Dir(dir) {
+			nested[dir] = &NestedSkillError{Parent: dir, Child: rel, Bundle: installs[rel].Bundle, Tracked: installs[rel].Tracked}
+		}
+	}
+	return nested
+}
+
 // IsFolderInstall reports whether entry records dir as a folder of skills. The
 // fetch that a repository's skills share does not know folders.
 func IsFolderInstall(dir string, entry *MetadataEntry) bool {

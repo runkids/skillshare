@@ -1140,6 +1140,10 @@ func (d *DiscoveryResult) InstalledAgent(store *MetadataStore, key string, opts 
 		files[discoveredAgentFile(d, d.Agents[i])] = true
 	}
 
+	// A local install names a specific file. A namesake is not evidence of a move.
+	if entry.IsLocalSource() {
+		return nil
+	}
 	name := path.Base(key)
 	taken := map[string]bool{}
 	for otherKey, file := range d.otherInstalledFiles(store, entry, opts) {
