@@ -232,8 +232,9 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			}
 		}
 		// Codex reads a local marketplace in place; its marketplace upgrade is for Git ones.
-		// omp installs from the catalog it cached when the marketplace was added.
-		if c.Action == "update" && (agent == "claude" || agent == "omp") || c.Action == "install" && agent == "omp" && registered {
+		// Claude and omp cache catalog metadata when a marketplace is added, so refresh it on
+		// update and when reinstalling from an already-registered marketplace.
+		if (c.Action == "update" || c.Action == "install" && registered) && (agent == "claude" || agent == "omp") {
 			market := marketOf(b.ID)
 			if err := s.checkApplyIntent(); err != nil {
 				return err
@@ -254,25 +255,48 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			return err
 		}
 	}
-	args, err := s.nativeArgs(c.Target, c.Action, b.ID)
-	upgrade := agent == "codex" && c.Action == "update" && b.Source == ""
-	if upgrade {
-		market := marketOf(b.ID)
-		args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
-	}
-	if err != nil {
-		return err
-	}
-	if agent == "omp" && c.Action == "install" {
-		if err := ompEmptyRuntime(c.ompRuntimePath); err != nil {
-			return agentError{cause: err, key: "plugins.error.ompRuntimeSafety", message: err.Error()}
+	if c.claudeReinstall {
+		uninstallArgs, err := s.nativeArgs(c.Target, "remove", b.ID)
+		if err != nil {
+			return err
 		}
-	}
-	if err := s.checkApplyIntent(); err != nil {
-		return err
-	}
-	if _, err := s.run(ctx, c.Target, args...); err != nil {
-		return err
+		installArgs, err := s.nativeArgs(c.Target, "install", b.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, uninstallArgs...); err != nil {
+			return err
+		}
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, installArgs...); err != nil {
+			return err
+		}
+	} else {
+		args, err := s.nativeArgs(c.Target, c.Action, b.ID)
+		upgrade := agent == "codex" && c.Action == "update" && b.Source == ""
+		if upgrade {
+			market := marketOf(b.ID)
+			args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
+		}
+		if err != nil {
+			return err
+		}
+		if agent == "omp" && c.Action == "install" {
+			if err := ompEmptyRuntime(c.ompRuntimePath); err != nil {
+				return agentError{cause: err, key: "plugins.error.ompRuntimeSafety", message: err.Error()}
+			}
+		}
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, args...); err != nil {
+			return err
+		}
 	}
 	h := s.boundHost(ctx, c.Target, b.ID)
 	if h.Error != "" {

@@ -1607,3 +1607,136 @@ func TestSyncStillBlocksAnInstalledCLIThatFails(t *testing.T) {
 		t.Fatalf("plan = %+v", p)
 	}
 }
+
+// Claude's native plugin update ignores content changes when the version string
+// did not change, so Skillshare uninstalls and reinstalls the updated snapshot.
+func TestClaudeUpdateSameVersionReinstalls(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"claude"}})
+	id := agents.installed["claude"][0].ID
+	market := marketOf(id)
+
+	// Change skill text without bumping version in plugin.json.
+	writeFile(t, source, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\nUpdated content")
+	agents.commands = nil
+
+	applyPluginRequest(t, s, Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+
+	want := []string{
+		"claude plugin marketplace update " + market,
+		"claude plugin uninstall " + id + " --scope user",
+		"claude plugin install " + id + " --scope user --json",
+	}
+	if !slices.Equal(agents.commands, want) {
+		t.Fatalf("commands = %q, want %q", agents.commands, want)
+	}
+	checkPlan, err := s.Preview(context.Background(), Request{Action: "check", Name: "demo", Targets: []string{"claude"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checkPlan.Changes) != 1 || checkPlan.Changes[0].Action != "noop" {
+		t.Fatalf("post-update check = %+v, want noop", checkPlan.Changes)
+	}
+}
+
+// Reinstalling a disabled Claude plugin would turn it back on, so a same-version
+// update skips it and keeps offering the update instead of marking it installed.
+func TestClaudeUpdateSameVersionSkipsDisabledPlugin(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"claude"}})
+	agents.installed["claude"][0].Enabled = false
+
+	writeFile(t, source, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\nUpdated content")
+	agents.commands = nil
+
+	p, err := s.Preview(context.Background(), Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Changes) != 1 || p.Changes[0].Action != "skip" || p.Changes[0].MessageKey != "plugins.skip.keepEnablement" {
+		t.Fatalf("plan = %+v, want skip with plugins.skip.keepEnablement", p.Changes)
+	}
+	if _, err := s.Apply(context.Background(), Request{Action: "update", Name: "demo", Targets: []string{"claude"}}, p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if len(agents.commands) != 0 {
+		t.Fatalf("disabled plugin mutated native state: %q", agents.commands)
+	}
+	checkPlan, err := s.Preview(context.Background(), Request{Action: "check", Name: "demo", Targets: []string{"claude"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checkPlan.Changes) != 1 || checkPlan.Changes[0].Action != "update-available" {
+		t.Fatalf("check after skip = %+v, want update-available", checkPlan.Changes)
+	}
+}
+
+// When the version does bump, Claude's native update stays in place (including
+// for disabled plugins, since Claude preserves their disabled state).
+func TestClaudeUpdateNewVersionUsesNativeUpdate(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"claude"}})
+	id := agents.installed["claude"][0].ID
+	market := marketOf(id)
+	agents.installed["claude"][0].Enabled = false
+
+	bumpDemo(t, source, agents)
+	applyPluginRequest(t, s, Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+
+	want := []string{
+		"claude plugin marketplace update " + market,
+		"claude plugin update " + id + " --scope user --json",
+	}
+	if !slices.Equal(agents.commands, want) {
+		t.Fatalf("commands = %q, want %q", agents.commands, want)
+	}
+}
+
+// If reinstall fails after uninstall, the update is not recorded as applied and
+// a later sync/update refreshes the registered marketplace and reinstalls cleanly.
+func TestClaudeUpdateSameVersionInstallFailureRecoversOnRetry(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"claude"}})
+	id := agents.installed["claude"][0].ID
+	market := marketOf(id)
+
+	writeFile(t, source, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\nUpdated content")
+	agents.commands = nil
+
+	failInstall := true
+	baseRun := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if failInstall && bin == "claude" && len(args) > 1 && args[0] == "plugin" && args[1] == "install" && !slices.Contains(args, "--help") {
+			return nil, fmt.Errorf("install failed")
+		}
+		return baseRun(ctx, dir, env, bin, args...)
+	}
+
+	applyFailure(t, s, Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+	if len(agents.installed["claude"]) != 0 {
+		t.Fatalf("expected plugin uninstalled before failed install, got %+v", agents.installed["claude"])
+	}
+
+	failInstall = false
+	agents.commands = nil
+	applyPluginRequest(t, s, Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+
+	want := []string{
+		"claude plugin marketplace update " + market,
+		"claude plugin install " + id + " --scope user --json",
+	}
+	if !slices.Equal(agents.commands, want) {
+		t.Fatalf("retry commands = %q, want %q", agents.commands, want)
+	}
+	if len(agents.installed["claude"]) != 1 || agents.installed["claude"][0].ID != id {
+		t.Fatalf("expected plugin reinstalled after retry, got %+v", agents.installed["claude"])
+	}
+}

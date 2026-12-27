@@ -1200,10 +1200,35 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 			}
 		}
 	}
+	if c.Action == "update" && agent == "claude" && c.Binding.Source != "" {
+		for _, item := range h.Installed {
+			if item.ID != c.ID {
+				continue
+			}
+			// Claude's native plugin update skips a plugin whose version did not change.
+			// Reinstall so updated content reaches Claude, but never re-enable one the
+			// user disabled natively.
+			if c.Binding.Version == "" || item.Version == c.Binding.Version {
+				if item.EnabledKnown && !item.Enabled {
+					skip("plugins.skip.keepEnablement", "Update in Claude Code to preserve native enablement.", map[string]string{"agent": "Claude Code"})
+				} else {
+					c.claudeReinstall = true
+				}
+			}
+			break
+		}
+	}
 	// Only changes that will run a native command need native support; an intentional skip above
 	// is not a failed target.
 	if c.Action != "blocked" && c.Action != "noop" && c.Action != "forget" && c.Action != "skip" && c.Action != "import" && c.Action != "update-available" && c.Action != "native-check" {
-		if err := s.verifyCommand(ctx, c.Target, c.Action, c.ID); err != nil {
+		if c.claudeReinstall {
+			for _, op := range []string{"remove", "install"} {
+				if err := s.verifyCommand(ctx, c.Target, op, c.ID); err != nil {
+					failChange(err.Error(), "", nil)
+					break
+				}
+			}
+		} else if err := s.verifyCommand(ctx, c.Target, c.Action, c.ID); err != nil {
 			failChange(err.Error(), "", nil)
 		}
 	}

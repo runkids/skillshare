@@ -306,6 +306,10 @@ type Change struct {
 	Failed          bool   `json:"failed,omitempty"`
 	ompRefresh      bool   // the install of an OMP update's refresh, under a fresh cache identity
 	ompDependencies string // OMP cache folder whose missing npm dependencies a noop installs
+	// claudeReinstall uninstalls and reinstalls a Claude plugin whose source
+	// content changed without a version bump, since Claude's native update
+	// skips installations at the same version.
+	claudeReinstall bool
 	Name            string `json:"name"`
 	Target          string `json:"target"`
 	ID              string `json:"id"`
