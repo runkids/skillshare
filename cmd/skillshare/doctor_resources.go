@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
 	"skillshare/internal/plugin"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -218,23 +219,42 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 
 // extraTargetFindings checks one resolved extra target beyond reachability: links
 // that no longer resolve, and files that differ from the source.
-func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath string) (errors, warnings []string) {
+func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string) (errors, warnings []string) {
 	label := extra.Name + " → " + shortenPath(target.Path)
 	if extra.File == "" {
-		for _, name := range findBrokenSymlinks(targetPath) {
-			errors = append(errors, label+": broken symlink "+name)
+		var empty *sync.EmptySources
+		if sync.EffectiveMode(target.EffectiveMode()) == "merge" { // the only mode that prunes links
+			empty = sync.NewEmptyExtraSources(targetPath, sourceDir)
 		}
-	}
-	// diff does not model flattened or transformed targets, so it cannot judge them.
-	if target.Flatten || target.Extension != "" {
-		return errors, warnings
+		for _, name := range findBrokenSymlinks(targetPath) {
+			if !empty.Keeps(name) {
+				errors = append(errors, label+": broken symlink "+name)
+			}
+		}
+		for _, w := range empty.Warnings() {
+			warnings = append(warnings, label+": "+w)
+		}
 	}
 	if _, err := os.Stat(sourceDir); err != nil {
 		return errors, warnings
 	}
 	resolved := target
 	resolved.Path = targetPath
-	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, func(config.ExtraConfig) string { return sourceDir }) {
+	// Use the list summary for flattened or transformed targets.
+	if target.Flatten || target.Extension != "" {
+		// Without files sync has nothing to do and leaves a missing folder missing.
+		if files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", resolved); err != nil || len(files) == 0 {
+			return errors, warnings
+		}
+		one := []config.ExtraConfig{{Name: extra.Name, Targets: []config.ExtraTargetConfig{resolved}}}
+		for _, e := range buildExtrasListEntries(one, "", extensionsDir, func(config.ExtraConfig) string { return sourceDir }, "") {
+			if status := e.Targets[0].Status; status != "synced" {
+				warnings = append(warnings, label+": "+status+" (skillshare sync extras updates it or says when --force is needed)")
+			}
+		}
+		return errors, warnings
+	}
+	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, extensionsDir, func(config.ExtraConfig) string { return sourceDir }) {
 		if !d.synced && d.errMsg == "" && len(d.items) > 0 {
 			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync (%s %s)", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
 		}

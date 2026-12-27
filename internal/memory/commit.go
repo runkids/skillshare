@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/flock"
 	"skillshare/internal/config"
+	"skillshare/internal/sourcefs"
 )
 
 // Lock outside the synced notes because renaming a draft replaces the note inode.
@@ -107,5 +108,15 @@ func removeNote(root, rel, version string) error {
 	if version == "" || latest.Version != version {
 		return ErrConflict
 	}
-	return os.Remove(path)
+	return removeFile(root, path)
+}
+
+// removeFile removes a note and the folders it leaves empty. Sync would keep the
+// target links of a note whose folder is empty.
+func removeFile(root, path string) error {
+	if err := os.Remove(path); err != nil {
+		return err
+	}
+	sourcefs.RemoveEmptyParents(root, path)
+	return nil
 }

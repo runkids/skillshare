@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/skillignore"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 	"skillshare/internal/validate"
@@ -79,6 +80,9 @@ func discoverLocalImpl(source *Source) (*DiscoveryResult, error) {
 
 	info, err := os.Stat(source.Path)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("source path does not exist: %s", source.Path)
+		}
 		return nil, fmt.Errorf("cannot access source path: %w", err)
 	}
 	if !info.IsDir() {
@@ -243,13 +247,52 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 		}
 		return filepath.Base(existing), nil
 	}
-	destPath := filepath.Join(sourceDir, opts.Into, skill.Name)
 	if !opts.Force {
-		if _, err := os.Stat(destPath); err == nil && !dirIsEmpty(destPath) {
-			return "", fmt.Errorf("already exists at %s; use --force to overwrite", destPath)
+		if err := refuseOccupied(filepath.Join(sourceDir, opts.Into, skill.Name)); err != nil {
+			return "", err
 		}
 	}
 	return skill.Name, nil
+}
+
+// refuseOccupied refuses destPath unless it is missing or an empty folder.
+func refuseOccupied(destPath string) error {
+	if _, err := os.Stat(destPath); err != nil || dirIsEmpty(destPath) {
+		return nil
+	}
+	if err := groupFolderConflict(destPath); err != nil {
+		return err
+	}
+	return fmt.Errorf("already exists at %s; use --force to overwrite", destPath)
+}
+
+// CheckUpdateDestination refuses to update destPath from a source it was not
+// installed from, such as a hand-made skill that --name or --into points at.
+func CheckUpdateDestination(sourceDir, destPath string, source *Source, opts ParseOptions) error {
+	if rel, err := filepath.Rel(sourceDir, destPath); err == nil {
+		entry := LoadMetadataOrNew(sourceDir).GetByPath(filepath.ToSlash(rel))
+		if entry != nil && isRecordedSource(entry, source, opts) {
+			return nil
+		}
+	}
+	if utils.IsSymlinkOrJunction(destPath) {
+		return &sourcefs.LinkError{Path: destPath} // --force does not replace a link either
+	}
+	return refuseOccupied(destPath)
+}
+
+// isRecordedSource reports whether entry was installed from source. A local
+// folder is the same one however its path is written.
+func isRecordedSource(entry *MetadataEntry, source *Source, opts ParseOptions) bool {
+	recorded, err := RecordedSource(entry, opts)
+	if err != nil {
+		return false
+	}
+	if recorded.Raw == source.Raw {
+		return true
+	}
+	return recorded.Type == SourceTypeLocalPath && source.Type == SourceTypeLocalPath &&
+		utils.SameDir(recorded.Path, source.Path)
 }
 
 // discoverSkills finds directories containing SKILL.md

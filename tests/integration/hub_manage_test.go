@@ -3,6 +3,8 @@
 package integration
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -143,4 +145,49 @@ func TestHub_HelpShowsSubcommands(t *testing.T) {
 	result.AssertAnyOutputContains(t, "remove")
 	result.AssertAnyOutputContains(t, "default")
 	result.AssertAnyOutputContains(t, "index")
+}
+
+func TestHubAdd_GlobalRelativePathResolvesToAbsolute(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	dirA := filepath.Join(sb.Home, "dir-a")
+	dirB := filepath.Join(sb.Home, "dir-b")
+	dirC := filepath.Join(sb.Home, "dir-c")
+	for _, d := range []string{dirA, dirB, dirC} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+
+	sb.WriteFile(filepath.Join(dirA, "catalog.json"), `{"schemaVersion":1,"skills":[{"name":"alpha","description":"alpha skill","source":"example/alpha"}]}`)
+	sb.WriteFile(filepath.Join(dirB, "catalog.json"), `{"schemaVersion":1,"skills":[{"name":"beta","description":"beta skill","source":"example/beta"}]}`)
+
+	addRes := sb.RunCLIInDir(dirA, "hub", "add", "./catalog.json", "-g", "-l", "team")
+	addRes.AssertSuccess(t)
+	addRes.AssertAnyOutputContains(t, filepath.Join(dirA, "catalog.json"))
+
+	// Searching from dirA, dirB (which has a different catalog.json), and dirC
+	// (which has none) must all return alpha.
+	for _, dir := range []string{dirA, dirB, dirC} {
+		res := sb.RunCLIInDir(dir, "search", "", "--hub", "team", "-g", "--json")
+		res.AssertSuccess(t)
+		res.AssertOutputContains(t, `"alpha"`)
+		res.AssertOutputNotContains(t, `"beta"`)
+	}
+
+	// Project hub should keep relative paths untouched.
+	projDir := filepath.Join(sb.Home, "proj")
+	sb.WriteFile(filepath.Join(projDir, ".skillshare", "config.yaml"), "targets: []\n")
+	projAdd := sb.RunCLIInDir(projDir, "hub", "add", "./catalog.json", "-p", "-l", "local")
+	projAdd.AssertSuccess(t)
+	projCfg, err := os.ReadFile(filepath.Join(projDir, ".skillshare", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read project config: %v", err)
+	}
+	if !strings.Contains(string(projCfg), "./catalog.json") {
+		t.Fatalf("expected project hub URL to stay relative, got:\n%s", string(projCfg))
+	}
 }
