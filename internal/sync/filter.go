@@ -387,7 +387,13 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string, pr
 // FilterAgentsByTarget removes agents whose frontmatter targets field does not
 // include the given target name. Agents with nil Targets (no field declared)
 // pass through unconditionally. Uses the same explicit target matching as skill selection.
-func FilterAgentsByTarget(agents []resource.DiscoveredResource, targetName string, project bool) []resource.DiscoveredResource {
+func FilterAgentsByTarget(agents []resource.DiscoveredResource, targetName string) []resource.DiscoveredResource {
+	return FilterAgentsForScope(agents, targetName, false)
+}
+
+// FilterAgentsForScope is FilterAgentsByTarget for a target in the global config
+// or, when project is set, in a project's own config.
+func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName string, project bool) []resource.DiscoveredResource {
 	filtered := make([]resource.DiscoveredResource, 0, len(agents))
 	for _, agent := range agents {
 		if agent.Targets == nil {

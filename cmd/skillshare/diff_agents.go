@@ -192,7 +192,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {
-		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName, ac.ProjectScope) // invalid include/exclude: sync reports it
+		agents = sync.FilterAgentsForScope(resource.ActiveAgents(agents), targetName, ac.ProjectScope) // invalid include/exclude: sync reports it
 	}
 
 	if ac.Extension != "" {
