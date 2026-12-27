@@ -2,6 +2,32 @@
 
 ## [0.38.10] - 2026-12-27
 
+### Behavior Changes
+
+#### Check before you update
+
+- **A later `.skillignore` rule wins** — an earlier line such as `!draft-keep` no longer brings back a skill that a later folder rule such as `archive/` hides. The next sync removes such a skill from your tools. Put the `!` line after the folder rule to keep it. (#2100)
+- **`update --all` includes local folder installs** — a folder installed with several skills was skipped before. It is now replaced from its source, which overwrites edits you made to its files. (#1639)
+- **`trash --all empty` deletes agents too** — it emptied only skills before. (#2134)
+- **`--exclude` covers nested skills** — a skill inside another one is now left out as well. (#2103)
+- **"Connect all" keeps your instruction files** — the dashboard adds the shared content as a block at the top of a tool's own file instead of replacing the file with a link. Run a sync after you change the shared file. (#2125)
+- **Project `unlink` forgets install records** — linking the same folder again leaves its skills unmanaged, so `update` skips them. `trash restore <name>` brings the link back with its records. (#1641)
+
+#### Run once if it applies to you
+
+- **`skillshare sync agents --force`** — if an agent in a target was copied before v0.23.1, or a project agent is itself a link that you now point elsewhere. Sync cannot tell these from your own files, so it keeps them. (#2145)
+- **`skillshare sync extras --force`** — if you moved an extras source and the old folder still exists. (#2152)
+- **`skillshare hub index`** — if your hub lists skills in a folder with a dot in its name, such as `team.one/guide`. (#1509)
+- **Add the hub again** — if you added one in the dashboard with a relative path. (#2148)
+
+#### More commands exit 1
+
+- **Updates** — `update` exits 1 when any skill fails, and `update --dry-run` when a local source is gone. Updating a folder by name is refused when you added a skill to it, also with `--force`. (#1647, #2172, #2158)
+- **Installs** — a local folder without skills is refused, also with `--force`. `install --update --name` over a skill that came from elsewhere needs `--force`. A preview of an install from config exits 1 when every skill would be refused. (#2157, #2117, #2111)
+- **Removing a target or project** — `target remove`, `project remove` and `project edit` stop when a skills source is missing or empty. `--force` removes anyway. (#1706, #2121, #2124)
+- **Projects in use** — a command that changes install records waits for another one to finish, and gives up after about a minute without changing anything. (#1744, #2137)
+- **Others** — `commit` and `push` during an unresolved merge, `log` filters without a value, and `ui --port` with an invalid number. (#1503, #2107, #2126)
+
 ### New Features
 
 #### Shared memory
@@ -29,31 +55,46 @@ skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
 #### Protect local work
 
 - **Empty sources** — when a source folder is empty, sync keeps the corresponding skills, agents and extras in place. If a drive is offline, reconnect it before removing the target. Removing one of two targets that share a skills folder leaves the other connected. (#2127, #2132, #2121, #2124, #1544)
-- **Files and links** — ordinary sync keeps user-created agent files and extras links. Pruning skips links that replaced managed copies. Detaching a copied extra preserves an identical file that was already there. Switching out of append or prepend mode removes the managed block. (#2145, #2152, #1687, #1567, #1628)
+- **Removing a target** — a linked skill is copied back in full. If a copy or an unlink fails, the target and its links stay, and a skill in your source is no longer emptied. (#1706, #2099)
+- **Files and links** — ordinary sync keeps user-created agent files and extras links. Pruning skips links that replaced managed copies. Detaching a copied extra preserves an identical file that was already there. Switching out of append or prepend mode removes the managed block. An agent converter still replaces a file that has its output's name. (#2145, #2152, #1687, #1567, #1628)
 - **Initialization and moves** — `init` only replaces identical copies that will get a link. `move` checks target names after ignore rules change and refuses destinations reserved by another project skill, even with `--force`. (#1569, #1591, #1702)
+- **Collect** — a skill group is never replaced, even with `--force`, and unedited copies are skipped after a switch to merge mode. (#1653, #1671)
 - **Folder updates** — bulk updates include local folder installs and skip changed packs that would lose skills. A named update protects local additions. Installing over a folder that contains another independent install is refused. (#1639, #2158, #2171, #1640)
 - **Recovery** — removals in the same second get separate trash entries. Dashboard trash actions check the selected version. `trash --all` includes agents. Restore stages the backup before moving the original target aside and handles agent-only backups. (#1565, #2171, #1598, #2134, #2072, #2092)
 - **Git** — `push` stops for unresolved conflicts or a moved source that would commit deletions. Untracked `.skillignore.local` and `.agentignore.local` stay out of commits. `doctor` warns about nested repositories. (#1503, #1721, #2084, #2113)
+- **Extras folders** — `sync extras` leaves an old folder where it is when something else in your config uses it. A broken link at a target is reported instead of deleted. In copy mode, a link to a folder no longer stops the sync. (#2136, #2110, #2066)
+- **Projects** — converting targets into a project is refused when a folder would lose or gain skills. Removing a renamed project restores your original files. `project add --scan` leaves submodules out. (#2079, #1625, #2069)
 
 #### Check and update the intended item
 
 - **Linked checkouts** — `check dev` and `update dev` work when you linked a Git checkout with `--name dev --enable`. The exact name wins over `_dev`. Bulk update still skips the checkout. A clean linked branch without a matching origin branch reports `local` and allows a scheduled check to succeed. A failed fetch still reports an error. (#2170, #1698)
 - **Local sources** — a skill installed through a directory symlink no longer reports an update immediately after install. In a project, equivalent paths to the same source keep the installed alias when updating in the same group. (#1668, #1729)
 - **Project installs** — an install follows a skill moved by a teammate and respects a removed declaration. Concurrent installs preserve both records. The dashboard updates the project lock after a source or version change. (#2120, #2080, #1744, #2104, #2076)
+- **Failed installs** — a skill that could not be installed stays listed and is tried again. `uninstall` removes it if you no longer want it. (#2106)
+- **Names and options** — `install <name> --update` finds an installed skill by its name or path. `--skill` is applied before `--exclude` and `--name`, and `--into` accepts a trailing slash. A conflict no longer suggests a command that replaces another skill. (#2077, #2103, #2105, #1727)
+- **Sources** — GitLab, Azure, CNB and Gitea hosts from your config match with a port. Git errors are recognized in every system language. Tracked repositories with old metadata files update again. (#2102, #2122, #2052)
+- **Kinds stay apart** — `--kind agent` with a skill's name is refused, and `backup agents --delete` in a project deletes the project's snapshot. Edited skills that a plugin released are no longer overwritten by `update --all`. (#1501, #1502, #1604)
 - **Uninstall and unlink** — a folder and its named child move to trash just once. A batch skips linked roots. Use `skillshare unlink dev` to remove the link `_dev` if no exact entry exists. Reusing a link name no longer gives the new folder the previous project's install records. (#1651, #2156, #2150, #1641)
+- **Targets in a skill** — `targets: [cursor]` no longer reaches Muse in a global sync, where the two use different folders. Dashboard changes to an installed skill's targets survive an update. (#1622, #2167)
 - **Agent names** — uninstall prefers a typed path over an identical flattened name. If a frontmatter alias is ambiguous, enable and disable list the paths before making changes. Check and update now select the same agents. (#1597, #1664, #1659)
-- **Automation** — batch updates report all failed skills and exit 1 on failure. `status` reports missing expected skills. `list` distinguishes an unchecked checkout from one that is current. (#1647, #1632, #2112)
+- **Automation** — batch updates report all failed skills and exit 1 on failure. `status` reports missing expected skills. `list` distinguishes an unchecked checkout from one that is current, and sorts by the full install time. `update agents` lists what it skipped. (#1647, #1632, #2112, #2115, #2095)
 
 #### Configuration and integrations
 
 - **Global paths** — the CLI saves relative target paths against the current directory. Use absolute paths or `~/` in the dashboard. Quoted home paths in extras sources expand correctly. (#1656, #2173)
+- **Symlink mode** — agents switched to symlink mode get their link, and `diff` reports a pending switch. `doctor` warns when two targets share a folder through a link. (#2083, #2081, #2063)
+- **Moves and Git** — `move` updates a `.skillignore` that is a link. `push` finds new files whatever Git is set to show. The dashboard removes the ignore line of an uninstalled project skill. (#2067, #2071, #2075)
+- **Setup and checks** — `init --source` saves a full path. Removing a filter that does not exist gives a warning. `doctor` and `check -p` report an unreadable `skills.lock.json`. `extras list` shows the right status for converted files. (#2078, #2094, #2116, #1747)
+- **Audit** — help text such as `<id>:<prompt>` is no longer flagged. A rule change that has no effect is refused, and rule changes appear in the log. (#2144, #2056, #2123)
 - **Dashboard** — the Config page refuses to overwrite newer changes. Keyboard focus stays in an open dialog and returns to its trigger when closed. (#1631, #2169, #2159)
 - **MCP and hooks** — replacing a named MCP import keeps existing targets unless explicitly changed. MCP JSON stays valid on errors. Hook imports record adopted registrations and warn when removal moves trusted Codex hooks. (#2128, #2097, #2154, #2068)
+- **MCP servers and Codex agents** — `mcp check --live` works with servers that exit on an unknown first request. Changing one server or audit rule keeps your comments. Agents converted for Codex leave out Claude model names. (#2114, #2082, #2101)
 - **Hub and plugins** — global hubs remember local paths across directory changes. Named plugin checks and updates respect the requested target. (#1504, #2148, #1509, #1752)
 
 ### Performance
 
 - **Install from config** — batch install records to reduce repeated writes when setting up a project with many skills. (#1771)
+- **Large collections** — audits read each metadata file once, bulk uninstalls no longer measure the whole trash, and pruning copies indexes the source once. (#2098, #2118, #2146)
 
 ## [0.38.9] - 2026-12-23
 
