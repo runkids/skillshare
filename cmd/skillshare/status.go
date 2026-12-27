@@ -180,7 +180,7 @@ func cmdStatus(args []string) error {
 	for name, target := range cfg.Targets {
 		sc := target.SkillsConfig()
 		tMode := getTargetMode(sc.Mode, cfg.Mode)
-		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), tMode)
+		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), tMode, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 		output.Targets = append(output.Targets, statusJSONTarget{
 			Name:        name,
 			Path:        sc.Path,
@@ -356,7 +356,7 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 		target := cfg.Targets[name]
 		sc := target.SkillsConfig()
 		mode := getTargetMode(sc.Mode, cfg.Mode)
-		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), mode)
+		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), mode, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 		if warning := skillTargetWarning(target, mode, warningSkills); warning != "" {
 			warnings = append(warnings, name+": "+warning)
 		}
@@ -453,13 +453,13 @@ func getTargetMode(targetMode, globalMode string) string {
 	return "merge"
 }
 
-func getTargetStatusDetail(target config.TargetConfig, source, mode string) targetStatusResult {
+func getTargetStatusDetail(target config.TargetConfig, source, mode string, ignorePatterns []string) targetStatusResult {
 	if !target.SkillsConfig().IsEnabled() {
 		return targetStatusResult{statusStr: "skills off"}
 	}
 	switch mode {
 	case "merge":
-		return getMergeStatusDetail(target, source, mode)
+		return getMergeStatusDetail(target, source, mode, ignorePatterns)
 	case "copy":
 		return getCopyStatusDetail(target, source, mode)
 	default:
@@ -467,8 +467,8 @@ func getTargetStatusDetail(target config.TargetConfig, source, mode string) targ
 	}
 }
 
-func getMergeStatusDetail(target config.TargetConfig, source, mode string) targetStatusResult {
-	status, linkedCount, localCount := sync.CheckStatusMerge(target.SkillsConfig().Path, source)
+func getMergeStatusDetail(target config.TargetConfig, source, mode string, ignorePatterns []string) targetStatusResult {
+	status, linkedCount, localCount := sync.CheckStatusMerge(target.SkillsConfig().Path, source, ignorePatterns...)
 
 	switch status {
 	case sync.StatusMerged, sync.StatusLinked:
