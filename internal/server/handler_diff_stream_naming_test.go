@@ -156,6 +156,14 @@ func TestComputeTargetDiff_EditedCopy(t *testing.T) {
 	if len(dt.Items) != 1 || dt.Items[0].Action != "skip" || dt.Items[0].Reason != ssync.EditedCopyReason {
 		t.Fatalf("unexpected diff: %+v", dt.Items)
 	}
+
+	for _, mode := range []string{"copy", "merge"} {
+		cfg.Skills.Mode = mode
+		dt = (&Server{}).computeTargetDiff("claude", cfg, nil, mode, source, nil)
+		if len(dt.Items) != 1 || dt.Items[0].Action != "skip" {
+			t.Fatalf("%s: %+v", mode, dt.Items)
+		}
+	}
 }
 
 func TestComputeTargetDiff_MergeModeCopyModeCopyIsReplacedWithLink(t *testing.T) {
@@ -275,5 +283,16 @@ func TestComputeTargetDiff_EmptySourceFolder(t *testing.T) {
 				t.Fatalf("items = %+v, want one row for the empty folder", dt.Items)
 			}
 		})
+	}
+}
+
+func TestWithoutPrunesKeepsOnlyEditsWithLiveSources(t *testing.T) {
+	items := []diffItem{
+		{Action: "skip", Reason: ssync.EditedRemovalReason},
+		{Action: "skip", Reason: ssync.EditedCopyReason},
+		{Action: "prune"},
+	}
+	if got := withoutPrunes(items); len(got) != 1 || got[0].Reason != ssync.EditedCopyReason {
+		t.Fatalf("unexpected preview with an unavailable source: %+v", got)
 	}
 }

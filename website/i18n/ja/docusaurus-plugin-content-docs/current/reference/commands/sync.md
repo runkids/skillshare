@@ -484,6 +484,8 @@ skills/                         ~/.cursor/skills/
 
 merge mode と copy mode はどちらも、管理対象の skill を追跡するために `.skillshare-manifest.json` を書き込みます。copy mode では、チェックサムによって差分 sync が可能です（変更のない skill はスキップされます）。`--force` はすべてを上書きします。
 
+ソースからスキルが消えても、copy モードと merge モードでは、`--force` を指定しない限り、編集済みまたは検証できないスキルのコピーを保持します。
+
 ### Symlink Mode
 
 ```

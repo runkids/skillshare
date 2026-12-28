@@ -824,6 +824,10 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			continue
 		}
 		if !sourceSkills[name] && !manifest.ForgetReplacedCopy(name, filepath.Join(targetPath, name), source) && !r.keepOrphans && !empty.Keeps(name) {
+			if manifest.KeepOrphanCopy(name, filepath.Join(targetPath, name)) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: name, reason: sync.EditedRemovalReason})
+				continue
+			}
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -933,14 +937,18 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
+		if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
+			if manifest.KeepOrphanCopy(skill, dstDir) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: skill, reason: sync.EditedRemovalReason})
+				continue
+			}
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
+			r.syncCount++
+		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
 			}
-		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
-			r.syncCount++
 		}
 	}
 
@@ -1127,7 +1135,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		// Kept rows need the user to move a folder first, so they are neither
 		// in sync nor something sync can apply.
 		switch {
-		case g.result.syncCount == 0 && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool { return i.reason == sync.EditedCopyReason }):
+		case g.result.syncCount == 0 && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool {
+			return i.reason == sync.EditedCopyReason || i.reason == sync.EditedRemovalReason
+		}):
 			editedCount += len(g.names)
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)
