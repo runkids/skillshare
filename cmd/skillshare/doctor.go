@@ -839,7 +839,8 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 		}
 	}
 
-	if mode != "symlink" {
+	// A switch to symlink mode still reads the manifest of the folder it replaces.
+	if mode != "symlink" || info.IsDir() {
 		if _, err := sync.ReadManifest(sc.Path); err != nil {
 			targetIssues = append(targetIssues, fmt.Sprintf("failed to read manifest: %v", err))
 		}
@@ -1491,9 +1492,11 @@ func checkDuplicateSkills(cfg *config.Config, result *doctorResult, discovered [
 
 		manifestManaged := map[string]string{}
 		if mode == "copy" {
-			if manifest, err := sync.ReadManifest(sc.Path); err == nil && manifest != nil {
-				manifestManaged = manifest.Managed
+			manifest, err := sync.ReadManifest(sc.Path)
+			if err != nil {
+				continue // reported by the target check; its copies cannot be told apart
 			}
+			manifestManaged = manifest.Managed
 		}
 
 		entries, err := os.ReadDir(sc.Path)

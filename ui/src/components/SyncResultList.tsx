@@ -55,6 +55,7 @@ export default function SyncResultList({
         const mcp = g.part === 'mcp';
         const hooks = g.part === 'hooks';
         const listed = mcp || hooks;
+        const problem = g.rows.find((r) => r.name === '(sync manifest)')?.detail;
         return (
           <div key={g.key} className="ss-r">
             <AgentTile target={g.name} iconSize={15} />
@@ -64,6 +65,9 @@ export default function SyncResultList({
             >
               {mcp ? targetLabel(g.name) : hooks ? hookLabel(g.name) : g.name}
             </span>
+            {problem && (
+              <span className="min-w-0 flex-[3] text-[12px] break-words text-ink-2">{problem}</span>
+            )}
             {/* One Agent file holds many servers: name the ones that change, and the project the file is for. */}
             {listed && (
               <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink-3">

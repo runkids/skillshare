@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	ssync "skillshare/internal/sync"
@@ -33,10 +34,21 @@ func TestUnreadableManifest_IsReportedPerTarget(t *testing.T) {
 			diff.AssertSuccess(t)
 			diff.AssertAnyOutputContains(t, "failed to read manifest")
 			diff.AssertAnyOutputContains(t, "beta")
-			sb.RunCLI("doctor").AssertAnyOutputContains(t, "failed to read manifest")
+			doctor := sb.RunCLI("doctor")
+			doctor.AssertAnyOutputContains(t, "failed to read manifest")
+			doctor.AssertOutputNotContains(t, "Duplicate skills")
+			skillsOff := sb.RunCLI("target", "claude", "--skills=false", "--dry-run")
+			skillsOff.AssertFailure(t)
+			if strings.Contains(skillsOff.Output(), "saved") {
+				t.Errorf("a dry run says it saved: %s", skillsOff.Output())
+			}
 			collect := sb.RunCLI("collect", "claude", "--dry-run")
 			collect.AssertAnyOutputContains(t, "failed to read manifest")
 			collect.AssertOutputNotContains(t, "alpha")
+
+			sb.RunCLI("target", "claude", "--mode", "symlink").AssertSuccess(t)
+			sb.RunCLI("sync").AssertFailure(t)
+			sb.RunCLI("doctor").AssertAnyOutputContains(t, "failed to read manifest")
 		})
 	}
 }
