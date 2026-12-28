@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { api, type AuditFinding, type Skill } from '../api/client';
 import { gitRefs } from '../api/hubDrafts';
@@ -115,19 +115,27 @@ function renderDetail(path: string, resources: Skill[], findings: AuditFinding[]
     result: { findings, threshold: 'CRITICAL' },
   } as never);
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <I18nProvider>
-          <ToastProvider>
-            <Routes>
-              <Route path="/:kind/:name" element={<ResourceDetailPage />} />
-            </Routes>
-          </ToastProvider>
-        </I18nProvider>
-      </QueryClientProvider>
-    </MemoryRouter>,
+    <RouterProvider
+      router={createMemoryRouter(
+        [
+          {
+            path: '/:kind/:name',
+            element: (
+              <QueryClientProvider
+                client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+              >
+                <I18nProvider>
+                  <ToastProvider>
+                    <ResourceDetailPage />
+                  </ToastProvider>
+                </I18nProvider>
+              </QueryClientProvider>
+            ),
+          },
+        ],
+        { initialEntries: [path] },
+      )}
+    />,
   );
 }
 

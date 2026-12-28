@@ -15,6 +15,7 @@ import {
 import { api, type CompiledRule } from '../api/client';
 import Switch from '../components/Switch';
 import Button from '../components/Button';
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import BuiltinRulesSwitch, { BuiltinRulesHint } from '../components/audit/BuiltinRulesSwitch';
 import EmptyState from '../components/EmptyState';
@@ -45,6 +46,7 @@ export default function AuditRulesPage() {
   const compiled = useCompiledRulesQuery();
   const overview = useOverviewQuery();
 
+  const [discardYaml, setDiscardYaml] = useState(false);
   const [yamlView, setYamlView] = useState(false);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState('ALL');
@@ -156,6 +158,11 @@ export default function AuditRulesPage() {
   );
 
   if (yamlView) {
+    const closeYaml = () => {
+      setDiscardYaml(false);
+      setYamlSave(null);
+      setYamlView(false);
+    };
     return (
       <div className="ss-wrap animate-page-in">
         {header}
@@ -167,7 +174,11 @@ export default function AuditRulesPage() {
               : t('auditRules.header.subtitleGlobal')}
           </span>
           <span className="flex-1" />
-          <Button variant="ghost" size="sm" onClick={() => setYamlView(false)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => (yamlSave?.dirty ? setDiscardYaml(true) : closeYaml())}
+          >
             <List size={14} />
             {t('auditRules.header.ruleBrowser')}
           </Button>
@@ -181,6 +192,16 @@ export default function AuditRulesPage() {
             {t(yamlSave?.saving ? 'auditRules.header.saving' : 'auditRules.header.save')}
           </Button>
         </div>
+        {yamlSave?.dirty && <UnsavedChangesGuard onDiscard={closeYaml} />}
+        <ConfirmDialog
+          open={discardYaml}
+          title={t('config.discard.title')}
+          message={t('config.discard.message')}
+          confirmText={t('config.discard.confirmText')}
+          variant="danger"
+          onCancel={() => setDiscardYaml(false)}
+          onConfirm={closeYaml}
+        />
         <AuditRulesYaml isProjectMode={isProjectMode} onSaveStateChange={onYamlSaveState} />
       </div>
     );
