@@ -161,6 +161,8 @@ skillshare push --pull         # Merge remote changes, push, then sync targets
 skillshare push --dry-run      # Preview
 ```
 
+Git reports `fetch first` or `non-fast-forward` when the remote has commits you need to pull. If you see `[remote rejected]`, check the server’s reason above the error. Pulling cannot fix a branch protection rule or a file size limit.
+
 At `git_root: root`, unpushed commits that add or modify `config.yaml` (including
 its directory tree) block push, `--pull`, and `--dry-run`. Unpushed means on no
 ref of the push remote (upstream remote, or `origin` before the first push);

@@ -497,3 +497,42 @@ func TestPush_IgnoredSkillFiles(t *testing.T) {
 		t.Fatalf("unexpected remote files: %s", tree)
 	}
 }
+
+func TestPush_RejectionAdvice(t *testing.T) {
+	for _, reason := range []string{"remote rejected", "fetch first", "non-fast-forward"} {
+		t.Run(reason, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			sb.CreateSkill("base", map[string]string{"SKILL.md": "# Base"})
+			initGitRepo(t, sb.SourcePath)
+			remote := filepath.Join(sb.Root, "remote")
+			run(t, sb.Root, "git", "clone", sb.SourcePath, remote)
+			run(t, sb.SourcePath, "git", "remote", "add", "origin", remote)
+			run(t, sb.SourcePath, "git", "push", "-u", "origin", "HEAD")
+			// A checked-out branch refuses even a fast-forward. If the remote
+			// advances, Git rejects locally before that server rule applies.
+			run(t, remote, "git", "config", "receive.denyCurrentBranch", "refuse")
+			if reason != "remote rejected" {
+				testutil.ConfigureGitUser(t, remote)
+				sb.WriteFile(filepath.Join(remote, "remote.md"), "remote")
+				commitAll(t, remote, "remote change")
+				if reason == "non-fast-forward" {
+					run(t, sb.SourcePath, "git", "fetch", "origin")
+				}
+			}
+			sb.CreateSkill("local", map[string]string{"SKILL.md": "# Local"})
+			result := sb.RunCLI("push")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, reason)
+			if reason == "remote rejected" {
+				result.AssertOutputContains(t, "The server refused the push")
+				result.AssertOutputNotContains(t, "Remote may have newer changes")
+				result.AssertOutputNotContains(t, "skillshare pull")
+			} else {
+				result.AssertOutputContains(t, "Remote may have newer changes")
+				result.AssertOutputContains(t, "skillshare pull")
+			}
+		})
+	}
+}

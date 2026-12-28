@@ -276,12 +276,16 @@ skillshare pull
 
 ### Push 失败（remote 领先）
 
+Git 报告 `fetch first` 或 `non-fast-forward` 时，请先拉取远程的新提交。如果看到 `[remote rejected]`，请查看错误消息上方的服务器说明。拉取无法解除分支保护或文件大小限制。
+
 ```
 $ skillshare push
-Push failed
+✗ Push failed
   Remote may have newer changes
-  Run: skillshare pull
-  Then: skillshare push
+
+Next
+  skillshare pull  get them first
+  skillshare push  then push again
 ```
 
 **解法：**

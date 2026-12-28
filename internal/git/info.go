@@ -655,13 +655,25 @@ func PushRemoteWithEnv(dir string, extraEnv []string) error {
 	err := cmd.Run()
 	if err != nil {
 		wrapped := install.WrapGitError(outBuf.String(), err, install.UsedTokenAuth(extraEnv))
-		out := outBuf.String()
-		if strings.Contains(out, "[rejected]") && (strings.Contains(out, "fetch first") || strings.Contains(out, "non-fast-forward")) {
+		if PushNeedsPull(outBuf.String()) {
 			return fmt.Errorf("%w: %v", ErrPushRejected, wrapped)
 		}
 		return wrapped
 	}
 	return nil
+}
+
+// PushNeedsPull recognizes Git's per-ref rejection, not a hook's diagnostic
+// or a branch name that happens to contain "non-fast-forward".
+func PushNeedsPull(output string) bool {
+	for line := range strings.SplitSeq(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "! [rejected]") &&
+			(strings.HasSuffix(line, "(fetch first)") || strings.HasSuffix(line, "(non-fast-forward)")) {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrPushRejected reports that the remote has commits this repository lacks,
