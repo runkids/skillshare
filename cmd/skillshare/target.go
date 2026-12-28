@@ -113,7 +113,7 @@ func printTargetHelp() {
 			{"add <name> ... --no-skills", ""},
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
-			{"remove --all", "Remove all targets"},
+			{"remove --all", "Remove all targets (omit the target name)"},
 			{"remove <name> --force", "Remove it even when the source folder is not available or empty"},
 			{"list", "List configured targets"},
 			{"<name>", "Show target info or modify settings"},
@@ -304,6 +304,7 @@ type targetRemoveOptions struct {
 // parseTargetRemoveArgs parses target remove arguments
 func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 	opts := &targetRemoveOptions{}
+	hasName := false // An empty shell argument still counts with --all.
 
 	for _, arg := range args {
 		switch arg {
@@ -314,13 +315,17 @@ func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 		case "--force", "-f":
 			opts.force = true
 		default:
-			if opts.name != "" || strings.HasPrefix(arg, "-") {
+			if hasName || strings.HasPrefix(arg, "-") {
 				return nil, unknownArg(arg)
 			}
+			hasName = true
 			opts.name = arg
 		}
 	}
 
+	if opts.removeAll && hasName {
+		return nil, fmt.Errorf("--all cannot be used with a target name")
+	}
 	if !opts.removeAll && opts.name == "" {
 		return nil, fmt.Errorf("usage: skillshare target remove <name> or --all")
 	}
