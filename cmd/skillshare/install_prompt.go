@@ -168,36 +168,35 @@ func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]in
 
 // applyExclude removes skills whose names appear in the exclude list.
 // Supports glob patterns (e.g. "test-*") for pattern-based exclusion.
-func applyExclude(skills []install.SkillInfo, exclude []string) []install.SkillInfo {
-	// Split into exact names and glob patterns
-	exactSet := make(map[string]bool)
-	var globPatterns []string
-	for _, name := range exclude {
-		if isGlobPattern(name) {
-			globPatterns = append(globPatterns, name)
-		} else {
-			exactSet[name] = true
-		}
-	}
-
+func (summary *installLogSummary) applyExclude(skills []install.SkillInfo, exclude []string) []install.SkillInfo {
+	matched := make(map[string]bool)
 	var excluded []string
 	filtered := make([]install.SkillInfo, 0, len(skills))
-	for _, s := range skills {
-		if exactSet[s.Name] {
-			excluded = append(excluded, s.Name)
-			continue
-		}
-		var matched bool
-		for _, pattern := range globPatterns {
-			if matchGlob(pattern, s.Name) {
-				excluded = append(excluded, s.Name)
-				matched = true
-				break
+	for _, skill := range skills {
+		drop := false
+		for _, pattern := range exclude {
+			if pattern == skill.Name || (isGlobPattern(pattern) && matchGlob(pattern, skill.Name)) {
+				matched[pattern] = true
+				drop = true
 			}
 		}
-		if !matched {
-			filtered = append(filtered, s)
+		if drop {
+			excluded = append(excluded, skill.Name)
+		} else {
+			filtered = append(filtered, skill)
 		}
+	}
+	var missing []string
+	for _, pattern := range exclude {
+		if !matched[pattern] {
+			missing = append(missing, pattern)
+			matched[pattern] = true
+		}
+	}
+	if len(missing) > 0 {
+		warning := "--exclude matched no selected skills: " + strings.Join(missing, ", ")
+		ui.Warning("%s", warning)
+		summary.Warnings = append(summary.Warnings, warning)
 	}
 	if len(excluded) > 0 {
 		ui.Note("Excluded " + plural(len(excluded), "skill") + ": " + strings.Join(excluded, ", "))
@@ -258,7 +257,16 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 			notFound = append(notFound, name)
 		}
 	}
-	return
+	// Overlapping selectors still identify a single install.
+	seen := make(map[install.SkillInfo]bool)
+	unique := matched[:0]
+	for _, s := range matched {
+		if !seen[s] {
+			seen[s] = true
+			unique = append(unique, s)
+		}
+	}
+	return unique, notFound
 }
 
 // skillNames returns a comma-separated list of skill names for error messages.
