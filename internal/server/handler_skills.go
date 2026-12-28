@@ -344,6 +344,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{
 				"resource":       item,
 				"skillMdContent": skillMdContent,
+				"contentVersion": contentVersion([]byte(skillMdContent)),
 				"files":          files,
 			})
 			return
@@ -399,6 +400,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{
 				"resource":       item,
 				"skillMdContent": string(data),
+				"contentVersion": contentVersion(data),
 				"files":          []string{filepath.Base(d.RelPath)},
 			})
 			return

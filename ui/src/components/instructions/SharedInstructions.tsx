@@ -796,6 +796,7 @@ function FilePanel({
           title={`${name} · ${file.file}`}
           path={file.path}
           content={content.data.content}
+          contentVersion={content.data.contentVersion}
           readers={connected.map((tg) => tg.name)}
           warnings={connected
             .filter((tg) => tg.max_chars && file.chars > tg.max_chars)
@@ -806,19 +807,20 @@ function FilePanel({
                 max: tg.max_chars!.toLocaleString(),
               }),
             )}
-          onSave={async (next) => {
-            const res = await api.putSharedInstructionsContent(name, next);
+          onSave={async (next, version) => {
+            const res = await api.putSharedInstructionsContent(name, next, version);
             void invalidate(queryClient, 'instructionsChanged');
             // Copy targets were rewritten; say which, and any problem, like the sync button.
             const copies = saveCopiesSummary(res.copies ?? []);
             copies.warnings.forEach((w) => toast(w, 'warning'));
             if (copies.errors.length) toast(copies.errors.join('; '), 'error');
-            return copies.updated.length
+            const message = copies.updated.length
               ? t('instructions.savedCopies', {
                   path: shortenHome(file.path),
                   targets: list(copies.updated),
                 })
               : undefined;
+            return { message, contentVersion: res.contentVersion };
           }}
           onClose={() => setEditing(false)}
         />

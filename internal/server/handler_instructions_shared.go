@@ -282,16 +282,18 @@ func (s *Server) handleGetSharedInstructionsContent(w http.ResponseWriter, r *ht
 		writeCodedError(w, http.StatusInternalServerError, "instructions_read_failed", err.Error(), map[string]string{"detail": err.Error()})
 		return
 	}
-	writeJSON(w, map[string]any{"name": name, "path": path, "exists": err == nil, "content": string(data)})
+	version := missingVersion
+	if err == nil {
+		version = contentVersion(data)
+	}
+	writeJSON(w, map[string]any{"contentVersion": version, "name": name, "path": path, "exists": err == nil, "content": string(data)})
 }
 
 // handlePutSharedInstructionsContent — PUT /api/instructions/{name}/content
 func (s *Server) handlePutSharedInstructionsContent(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name := r.PathValue("name")
-	var body struct {
-		Content string `json:"content"`
-	}
+	var body editorContentRequest
 	if err := decodeJSON(w, r, &body, maxInstructionsBytes+4096); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeCodedError(w, http.StatusBadRequest, "instructions_invalid_json", "invalid JSON body", map[string]string{})
@@ -306,6 +308,9 @@ func (s *Server) handlePutSharedInstructionsContent(w http.ResponseWriter, r *ht
 		return
 	}
 	path := filepath.Join(s.extrasSourceDir(extra), extra.File)
+	if !checkEditorVersion(w, path, body.ExpectedVersion) {
+		return
+	}
 	if err := writeInstructionsFile(path, body.Content); err != nil {
 		s.writeOpsLog("instructions-edit", "error", start, map[string]any{"name": name, "scope": "ui"}, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_write_failed", err.Error(), map[string]string{"detail": err.Error()})
@@ -320,7 +325,7 @@ func (s *Server) handlePutSharedInstructionsContent(w http.ResponseWriter, r *ht
 		}
 	}
 	s.writeOpsLog("instructions-edit", status, start, map[string]any{"name": name, "path": path, "copies": len(copies), "scope": "ui"}, msg)
-	writeJSON(w, map[string]any{"success": true, "path": path, "copies": copies})
+	writeJSON(w, map[string]any{"success": true, "contentVersion": contentVersion([]byte(body.Content)), "path": path, "copies": copies})
 }
 
 type sharedCopyResult struct {
