@@ -193,9 +193,13 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 		addResourceCheck(result, "plugins", "Plugins", "", []string{err.Error()}, nil)
 		return
 	}
-	var warnings []string
+	var failures, warnings []string
 	for _, c := range plan.Changes {
 		line := c.Name + " → " + c.Target
+		if c.Failed {
+			failures = append(failures, line+": "+c.Message)
+			continue
+		}
 		switch c.Action {
 		case "noop":
 			if c.Guidance {
@@ -208,13 +212,13 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 		}
 	}
 	ok := fmt.Sprintf("All %d plugin package(s) in sync", count)
-	if len(warnings) == 0 {
+	if len(failures) == 0 && len(warnings) == 0 {
 		ui.Row(ui.MarkOK, "Plugins", "all "+plural(count, "package")+" in sync", doctorWidth)
 	} else {
 		result.suggest("skillshare sync plugins --dry-run", "see what plugin sync would change")
 	}
-	printResourceFindings("Plugins", doctorWidth, nil, warnings)
-	addResourceCheck(result, "plugins", "Plugins", ok, nil, warnings)
+	printResourceFindings("Plugins", doctorWidth, failures, warnings)
+	addResourceCheck(result, "plugins", "Plugins", ok, failures, warnings)
 }
 
 // extraTargetFindings checks one resolved extra target beyond reachability: links

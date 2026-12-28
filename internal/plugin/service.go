@@ -790,7 +790,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						appendPrepared(skipped)
 						continue
 					}
-					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), nil)
+					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesSourceErrors(), nil)
 					if err != nil {
 						return nil, err
 					}
@@ -1297,7 +1297,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	}
 	disc, err := s.discover(ctx, source, ref, entry)
 	if err != nil {
-		if !r.isolatesTargets() {
+		if !r.isolatesSourceErrors() {
 			return c, err
 		}
 		key, args := ErrorKey(err)
@@ -1308,11 +1308,11 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 
 	candidate, candidateErr := updateCandidate(disc, plugin, agent)
 	if candidateErr != nil {
-		if candidate == nil && !r.isolatesTargets() {
+		if candidate == nil && !r.isolatesSourceErrors() {
 			return c, candidateErr
 		}
 		c.Action = "blocked"
-		if r.isolatesTargets() {
+		if r.isolatesTargets() || candidate == nil {
 			c.Action, c.Failed = "skip", true
 		}
 		c.Message = candidateErr.Error()

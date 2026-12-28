@@ -643,3 +643,23 @@ plugins:
 		t.Fatal(err)
 	}
 }
+
+func TestPluginCheckMissingBundleSource(t *testing.T) {
+	setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	captureStdout(t, func() {
+		if err := cmdPlugin([]string{"unpack", repo, "--all-skills", "--no-mcp", "-g", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := os.Rename(repo, filepath.Join(t.TempDir(), "gone")); err != nil {
+		t.Fatal(err)
+	}
+	for _, flag := range []string{"--no-tui", "--json"} {
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin([]string{"check", flag, "-g"}) })
+		if err == nil || !strings.Contains(out, "demo-bundle") || flag == "--json" && !json.Valid([]byte(out)) {
+			t.Fatalf("%s: %s %v", flag, out, err)
+		}
+	}
+}
