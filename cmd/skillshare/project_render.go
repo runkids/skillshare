@@ -160,7 +160,7 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 	}
 	printSyncFolderConflicts(synced.FolderConflicts, synced.PathOverlap, false, targets, managed)
 	for _, row := range synced.Results {
-		ui.Row(ui.MarkOK, row.Target, fmt.Sprintf("%d linked, %d updated, %d skipped, %d pruned", len(row.Linked), len(row.Updated), len(row.Skipped), len(row.Pruned)), ui.RowWidth(row.Target))
+		ui.Row(ui.MarkOK, row.Target, fmt.Sprintf("%d %s, %d updated, %d skipped, %d pruned", len(row.Linked), projectSyncVerb(expanded, row.Target), len(row.Updated), len(row.Skipped), len(row.Pruned)), ui.RowWidth(row.Target))
 	}
 	for _, failure := range synced.Failed {
 		ui.Row(ui.MarkFail, failure.Target, failure.Error, ui.RowWidth(failure.Target))
@@ -177,6 +177,20 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 			ui.Row(ui.MarkOK, extra.Name, fmt.Sprintf("%s %d synced, %d skipped, %d pruned", shortenPath(t.Path), t.Synced, t.Skipped, t.Pruned), ui.RowWidth(extra.Name))
 		}
 	}
+}
+
+// projectSyncVerb is the word for a target's delivered skills in the project
+// sync summary: "copied" when the target copies skills, "linked" otherwise,
+// as sync says. Results carry the same Linked list in both modes.
+func projectSyncVerb(expanded *config.Config, target string) string {
+	if expanded == nil {
+		return "linked"
+	}
+	tc := expanded.Targets[target]
+	if getTargetMode(tc.SkillsConfig().Mode, expanded.Mode) == "copy" {
+		return "copied"
+	}
+	return "linked"
 }
 
 func renderProjectItem(item projects.Item) {

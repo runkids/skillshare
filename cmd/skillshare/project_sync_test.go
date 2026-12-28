@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -295,5 +296,34 @@ func TestProjectSyncStatus_CountsExtras(t *testing.T) {
 
 	if got := projectSyncStatus(r, errors.New("1 extras sync error(s)")); got != "partial" {
 		t.Fatalf("status = %q, want partial", got)
+	}
+}
+
+// The project sync summary says "copied" for a target that copies skills
+// and "linked" for one that links them, as sync does (#1734).
+func TestRenderProjectSyncSaysCopiedInCopyMode(t *testing.T) {
+	synced := &projectSyncRun{ExecuteResult: ssync.ExecuteResult{Results: []ssync.TargetResult{
+		{Target: "pc@codex", Linked: []string{"alpha"}},
+		{Target: "pc@claude", Linked: []string{"alpha"}},
+		{Target: "pc@cursor", Linked: []string{"alpha"}},
+	}}}
+	expanded := &config.Config{Mode: "merge", Targets: map[string]config.TargetConfig{
+		"pc@codex":  {Skills: &config.ResourceTargetConfig{Mode: "copy"}},
+		"pc@claude": {Skills: &config.ResourceTargetConfig{Mode: "merge"}},
+		"pc@cursor": {},
+	}}
+	out := captureStdout(t, func() { renderProjectSync(synced, expanded) })
+	for _, want := range []string{"pc@codex", "1 copied, 0 updated", "pc@claude", "1 linked, 0 updated", "pc@cursor"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "1 linked") != 2 || strings.Count(out, "1 copied") != 1 {
+		t.Errorf("want two linked rows and one copied row:\n%s", out)
+	}
+	// Without an expanded config the summary keeps saying linked.
+	out = captureStdout(t, func() { renderProjectSync(synced, nil) })
+	if strings.Count(out, "1 linked") != 3 {
+		t.Errorf("nil config: want three linked rows:\n%s", out)
 	}
 }
