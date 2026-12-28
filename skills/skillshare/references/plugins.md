@@ -138,7 +138,7 @@ server's command, args or URL changes until `--yes`. A skill audit finding at or
 the threshold blocks the whole run: `--accept-audit` records it as accepted,
 `--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
 trashes the skills and removes the servers; edited ones are kept. If a native plugin shares
-the name, `check` and `update` with `--target` act on it instead. `plugin sync` does not
+the name, `check`, `update` and `remove` with `--target` act on it instead. `plugin sync` does not
 cover unpacked plugins, and `skillshare update`/`check` skip them.
 
 ## Sync selection

@@ -348,6 +348,8 @@ with an error; `--all` still removes the targets without a failure. A target
 whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask
 the user before adding `--force`, which removes the links and the target without copying those skills back.
 
+If you remove the account `work`, check the warnings for plugin bindings and MCP targets. Run `skillshare plugin remove review --target work -g` to drop just that binding. This leaves the former account’s native installation alone. For each affected MCP server, run `skillshare mcp edit docs --target cursor -g` to reassign it or `skillshare mcp remove docs -g` to remove it. Replace the example names with yours. If `mcp.targets` includes `work`, remove it there first. Finish all repairs before syncing.
+
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink
 itself and traversing its target are different operations; `target remove` handles the
 managed relationship without requiring manual recursive deletion.

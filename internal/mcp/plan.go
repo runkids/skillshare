@@ -66,6 +66,7 @@ func changeRoot(target, path, current string, roots []string) string {
 
 // Plan is a redacted, optimistic-concurrency-protected preview.
 type Plan struct {
+	SaveOnly   bool   `json:"saveOnly,omitempty"`
 	Revision   string `json:"revision"`
 	SourcePath string `json:"sourcePath"`
 	Blocked    bool   `json:"blocked"`
