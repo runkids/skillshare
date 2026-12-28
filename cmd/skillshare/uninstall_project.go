@@ -72,6 +72,7 @@ func cmdUninstallProject(args []string, root string) error {
 	}
 	sort.Strings(targetNames)
 	mode := &uninstallMode{
+		parseOpts:           parseOptsFromProjectConfig(projectCfg),
 		sourceDir:           sourceDir,
 		walk:                projectSkillsWalk(root, projectCfg),
 		sourceLabel:         ".skillshare/skills",

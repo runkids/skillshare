@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
 	"skillshare/internal/utils"
+	"skillshare/internal/validate"
 )
 
 // uninstallMode holds what differs between global and project skill uninstall.
@@ -29,6 +31,7 @@ type uninstallMode struct {
 	trashDir    string
 	configPath  string // oplog location
 	store       *install.MetadataStore
+	parseOpts   install.ParseOptions
 
 	emptySourceErr string   // --all found no skills
 	project        bool     // a record without a folder also stands for its config.yaml entry
@@ -200,16 +203,66 @@ func uninstallTrashHint() string {
 	return theme.Dim().Render("moved to trash for 7 days")
 }
 
+// Build the hint before removal drops the record. The installed path carries
+// the actual name and folder, including a rename or move since installation.
+func (m *uninstallMode) reinstallCommand(target *uninstallTarget) string {
+	entry := m.store.GetByPath(target.name)
+	if entry == nil || entry.Source == "" {
+		return ""
+	}
+	source, err := install.RecordedSource(entry, m.parseOpts)
+	if err != nil {
+		return ""
+	}
+	args := []string{"skillshare install", shellArg(source.Raw)}
+	name := filepath.Base(target.name)
+	defaultName := source.Name
+	if target.isTrackedRepo || entry.Tracked {
+		args = append(args, "--track")
+		defaultName = "_" + strings.TrimPrefix(source.TrackName(), "_")
+	} else if !source.HasSubdir() && !source.TargetsExplicitSkill() {
+		// A root skill shares the repo URL with its children. Select it before
+		// applying --name, which requires a single skill.
+		baseline := m.store.Baseline(entry.RepoURL, entry.Branch)
+		if baseline != nil && len(baseline.Skills) > 1 && slices.Contains(baseline.Skills, ".") {
+			selector := install.DefaultSkillName(target.path, source.Name)
+			// Discovery falls back to the directory name on a frontmatter collision.
+			for _, rel := range baseline.Skills {
+				if strings.EqualFold(filepath.Base(rel), selector) {
+					selector = source.Name
+					break
+				}
+			}
+			args = append(args, "--skill", shellArg(selector))
+		}
+	}
+	if entry.Branch != "" {
+		args = append(args, "--branch", shellArg(entry.Branch))
+	}
+	// A generic skill or skills folder can take its name from frontmatter.
+	if name != defaultName || validate.IsLikelySkillsPath(name) {
+		args = append(args, "--name", shellArg(name))
+	}
+	if folder := filepath.Dir(target.name); folder != "." {
+		args = append(args, "--into", shellArg(filepath.ToSlash(folder)))
+	}
+	cmd := strings.Join(args, " ") + m.reinstallFlags
+	if runtime.GOOS == "windows" && strings.ContainsAny(cmd, "$`%!") {
+		return "PowerShell: " + cmd
+	}
+	return cmd
+}
+
 // printUninstallNextSteps suggests syncing, undoing the uninstall and, when
 // the skill came from a remote source, reinstalling it later.
-func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, source string) {
+func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, reinstall string) {
 	cleanupUninstallTrash(mode)
 	name := target.name
 	next := append(mode.syncSteps("it", target),
 		"skillshare trash restore "+name+mode.reinstallFlags, "undo",
 	)
-	if source != "" {
-		next = append(next, "skillshare install "+source+mode.reinstallFlags, "reinstall it later")
+	if reinstall != "" {
+		next = append(next, reinstall, "reinstall it later")
 	}
 	ui.Next(next...)
 }
@@ -611,8 +664,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			if line := mode.dryRunGitignore(t); line != "" {
 				ui.Note(line)
 			}
-			if entry := mode.store.Get(t.name); entry != nil && entry.Source != "" {
-				ui.Note("reinstall with skillshare install " + entry.Source + mode.reinstallFlags)
+			if cmd := mode.reinstallCommand(t); cmd != "" {
+				ui.Note("reinstall with " + cmd)
 			}
 		}
 		fmt.Println()
@@ -649,9 +702,9 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 
 	// --- Phase 6: EXECUTE ---
 	batch := len(targets) > 1
-	var singleSource string // reinstall source of a single target
-	if entry := mode.store.Get(targets[0].name); !batch && entry != nil {
-		singleSource = entry.Source
+	var reinstall string
+	if !batch && !opts.jsonOutput && !targets[0].declaration {
+		reinstall = mode.reinstallCommand(targets[0])
 	}
 	var sp *ui.Spinner
 	if batch && !opts.jsonOutput {
@@ -710,7 +763,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	if !batch && !opts.jsonOutput && len(succeeded) == 1 && !succeeded[0].declaration {
-		printUninstallNextSteps(mode, succeeded[0], singleSource)
+		printUninstallNextSteps(mode, succeeded[0], reinstall)
 	}
 
 	var finalErr error
