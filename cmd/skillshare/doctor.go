@@ -839,6 +839,12 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 		}
 	}
 
+	if mode != "symlink" {
+		if _, err := sync.ReadManifest(sc.Path); err != nil {
+			targetIssues = append(targetIssues, fmt.Sprintf("failed to read manifest: %v", err))
+		}
+	}
+
 	return targetIssues
 }
 

@@ -110,7 +110,10 @@ export function resourceGroups(
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
       const emptyFolder = item.skill === '(empty source folder)';
       const warning =
-        item.skill === '(target naming)' || item.skill === '(skill selection)' || emptyFolder;
+        item.skill === '(target naming)' ||
+        item.skill === '(sync manifest)' ||
+        item.skill === '(skill selection)' ||
+        emptyFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
