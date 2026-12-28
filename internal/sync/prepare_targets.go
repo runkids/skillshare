@@ -65,19 +65,19 @@ func backupTargetsAt(at time.Time, targets map[string]config.TargetConfig, skill
 	if opts.ProjectMode {
 		skills = false
 	}
-	snapshot := func(kind backup.Kind, failures map[string]error, name, entry, path, source string) {
-		if _, err := backup.CreateInDirAt(dir, entry, path, source, at, kind); err != nil {
-			failures[name] = err
-			warnings = append(warnings, "backup failed for "+entry+": "+err.Error())
+	snapshot := func(failures map[string]error, entry backup.Entry, path, source string) {
+		if _, err := backup.CreateInDirAt(dir, entry, path, source, at); err != nil {
+			failures[entry.Target] = err
+			warnings = append(warnings, "backup failed for "+entry.Name()+": "+err.Error())
 		}
 	}
 	builtinAgents := opts.BuiltinAgentTargets
 	for name, target := range targets {
 		if skills && target.SkillsConfig().IsEnabled() {
-			snapshot(backup.Skills, failed.Skills, name, name, ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource), opts.SkillsSource)
+			snapshot(failed.Skills, backup.SkillsEntry(name), ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource), opts.SkillsSource)
 		}
 		if p := ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode); agents && p != "" {
-			snapshot(backup.Agents, failed.Agents, name, name+backup.AgentsEntrySuffix, ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource), opts.AgentsSource)
+			snapshot(failed.Agents, backup.AgentsEntry(name), ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource), opts.AgentsSource)
 		}
 	}
 	if _, err := backup.CleanupInDir(dir, opts.Retention); err != nil {
