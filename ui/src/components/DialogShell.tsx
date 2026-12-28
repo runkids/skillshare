@@ -5,6 +5,10 @@ import { dialogGhost } from '../lib/exitGhost';
 import { topDialog } from '../lib/topDialog';
 import FocusTrap from './FocusTrap';
 
+// A form and its confirmation can unmount together, in either order.
+let openDialogs = 0;
+let previousOverflow = '';
+
 const maxWidthClass = {
   sm: 'max-w-sm',
   md: 'max-w-md',
@@ -75,10 +79,14 @@ export default function DialogShell({
   // Prevent background scroll while modal is open
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (openDialogs === 0) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openDialogs++;
     return () => {
-      document.body.style.overflow = prev;
+      openDialogs--;
+      if (openDialogs === 0) document.body.style.overflow = previousOverflow;
     };
   }, [open]);
 
