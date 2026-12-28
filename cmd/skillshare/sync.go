@@ -358,8 +358,15 @@ func cmdSync(args []string) error {
 			if hasAll {
 				projCfg, loadErr := config.LoadProject(cwd)
 				if loadErr == nil && len(projCfg.Extras) > 0 {
+					if validationErr := projCfg.ValidateExtras(cwd); validationErr != nil {
+						if err == nil {
+							err = validationErr
+						}
+						err = syncPluginsStep(err)
+						return syncOutputJSON(results, dryRun, start, projIgnoreStats, err, projCtxCost, mcpResult, hooksResult, pluginsResult, linkWarnings, agentRows)
+					}
 					agentPaths := collectAgentTargetPathsProject(cwd)
-					extrasEntries, extrasErr := runExtrasSyncEntries(projCfg.Extras, func(extra config.ExtraConfig) string {
+					extrasEntries, extrasErr := runExtrasSyncEntries(projCfg.Extras, "", func(extra config.ExtraConfig) string {
 						return config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
 					}, dryRun, force, cwd, agentPaths)
 					if err == nil {
@@ -613,7 +620,7 @@ func cmdSync(args []string) error {
 		ctxCost = withListing(ctxCost, listingWarnings, listingResult, listingErr)
 		if extras := cfg.EffectiveExtras(); hasAll && len(extras) > 0 {
 			agentPaths := collectAgentTargetPathsGlobal(cfg)
-			extrasEntries, extrasErr := runExtrasSyncEntries(extras, globalExtraSource(cfg, dryRun, true), dryRun, force, "", agentPaths)
+			extrasEntries, extrasErr := runExtrasSyncEntries(extras, "", globalExtraSource(cfg, dryRun, true), dryRun, force, "", agentPaths)
 			if syncErr == nil {
 				syncErr = extrasErr
 			}

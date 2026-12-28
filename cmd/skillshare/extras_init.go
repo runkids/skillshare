@@ -295,10 +295,8 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 		return err
 	}
 	projCfg.Extras = append(projCfg.Extras, extra)
-	if o.file != "" {
-		if err := projCfg.ValidateExtras(cwd, o.name); err != nil {
-			return err
-		}
+	if err := projCfg.ValidateExtras(cwd, o.name); err != nil {
+		return err
 	}
 
 	// Create source directory
