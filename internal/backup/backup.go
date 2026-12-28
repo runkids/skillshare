@@ -19,6 +19,7 @@ import (
 	"skillshare/internal/utils"
 )
 
+const snapshotLayout = "2006-01-02_15-04-05"
 const stagingDirPrefix = ".snapshot-"
 const backupLockName = ".backup.lock"
 
@@ -45,17 +46,74 @@ func Create(entry Entry, targetPath, source string) (string, error) {
 // Links into source are left out, because sync creates them again.
 // Returns the backup path, or ("", nil) when there is nothing to back up.
 func CreateInDir(backupDir string, entry Entry, targetPath, source string) (string, error) {
-	return CreateInDirAt(backupDir, entry, targetPath, source, time.Now())
+	return NewRun(backupDir, time.Now(), false).Create(entry, targetPath, source)
 }
 
-// CreateInDirAt uses the run's timestamp so a batch can share one snapshot.
-func CreateInDirAt(backupDir string, entry Entry, targetPath, source string, at time.Time) (string, error) {
-	return createInDir(backupDir, entry, targetPath, at, func(src, dst string) error {
+// snapshotTime picks a starting time for a backup. A single target can reuse
+// the newest snapshot if unchanged, but never an older one: saving A, B, A
+// in one second must leave A as the latest version. Start a batch in a free
+// slot so retention cannot split it when one target changed.
+func snapshotTime(dir string, at time.Time, batch bool) (time.Time, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return time.Time{}, fmt.Errorf("list backup snapshots: %w", err)
+	}
+	stamp := at.Format(snapshotLayout)
+	for i := len(entries) - 1; i >= 0 && entries[i].Name() >= stamp; i-- {
+		if !entries[i].IsDir() {
+			continue
+		}
+		latest, err := time.ParseInLocation(snapshotLayout, entries[i].Name(), at.Location())
+		if err != nil {
+			continue
+		}
+		if batch {
+			latest = nextSnapshotTime(latest)
+		}
+		return latest, nil
+	}
+	return at, nil
+}
+
+// Directory names omit UTC offsets. Skip a repeated hour when clocks go back.
+func nextSnapshotTime(at time.Time) time.Time {
+	next := at.Add(time.Second)
+	_, before := at.Zone()
+	_, after := next.Zone()
+	if after < before {
+		next = next.Add(time.Duration(before-after) * time.Second)
+	}
+	return next
+}
+
+// Run shares a snapshot across the skills and agents of one command.
+type Run struct {
+	dir     string
+	at      time.Time
+	batch   bool
+	started bool
+}
+
+// NewRun starts a batch in a fresh snapshot. A single entry can reuse the latest.
+func NewRun(dir string, at time.Time, batch bool) *Run {
+	return &Run{dir: dir, at: at, batch: batch}
+}
+
+// Create adds one entry to this run's snapshot.
+func (b *Run) Create(entry Entry, path, source string) (string, error) {
+	return b.createInDir(entry, path, func(src, dst string) error {
 		return copyDir(src, dst, func(link string) bool { return linksInto(link, source) })
 	})
 }
 
-func createInDir(backupDir string, entry Entry, targetPath string, at time.Time, copyDirectory func(string, string) error) (backupPath string, retErr error) {
+// CreateInDirAt starts the search at an explicit timestamp.
+func CreateInDirAt(backupDir string, entry Entry, targetPath, source string, at time.Time) (string, error) {
+	run := Run{dir: backupDir, at: at, started: true}
+	return run.Create(entry, targetPath, source)
+}
+
+func (b *Run) createInDir(entry Entry, targetPath string, copyDirectory func(string, string) error) (backupPath string, retErr error) {
+	backupDir := b.dir
 	if backupDir == "" {
 		return "", fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
@@ -80,6 +138,16 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 	}
 	if !hasContent {
 		return "", nil
+	}
+
+	// Single-target copies that overlap can share identical versions published
+	// during staging. Only consider versions from the latest one at the start.
+	if !b.batch && !b.started {
+		at, err := snapshotTime(backupDir, b.at, false)
+		if err != nil {
+			return "", err
+		}
+		b.at, b.started = at, true
 	}
 
 	// Copy into a hidden staging directory so a failed copy can never be
@@ -131,13 +199,14 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 	if err != nil {
 		return "", fmt.Errorf("failed to resolve backup target: %w", err)
 	}
-	return publish(backupDir, stagingPath, entry.Name(), origin, at)
+	return b.publish(stagingPath, entry.Name(), origin)
 }
 
 // publish moves a staged copy into its snapshot and records what it was made
 // from. One writer does this at a time, so two backups of one second neither
 // take the same place nor miss that the other already saved the same content.
-func publish(backupDir, stagingPath, name string, origin record, at time.Time) (string, error) {
+func (b *Run) publish(stagingPath, name string, origin record) (string, error) {
+	backupDir := b.dir
 	lockPath := filepath.Join(backupDir, publishLockName)
 	lock := flock.New(lockPath)
 	if err := lock.Lock(); err != nil {
@@ -147,6 +216,17 @@ func publish(backupDir, stagingPath, name string, origin record, at time.Time) (
 	// Readable for everyone, whatever the umask: a run with sudo must not lock the
 	// user out. Only the owner of the file can do this.
 	_ = os.Chmod(lockPath, 0644)
+
+	// Pick a batch slot when its first copy is ready, under the same lock
+	// that publishes it. Two runs may have started before either wrote a file.
+	if !b.started {
+		at, err := snapshotTime(backupDir, b.at, true)
+		if err != nil {
+			return "", err
+		}
+		b.at, b.started = at, true
+	}
+	at := b.at
 
 	// Snapshot names have a precision of one second. When this folder name already
 	// has one for that second, other content, or the same from another folder or of
@@ -167,7 +247,7 @@ func publish(backupDir, stagingPath, name string, origin record, at time.Time) (
 		if made != nil && *made == origin && sameTree(stagingPath, existing) {
 			return existing, nil
 		}
-		at = at.Add(time.Second)
+		at = nextSnapshotTime(at)
 	}
 	if err := os.MkdirAll(timestampDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup timestamp directory: %w", err)
@@ -186,7 +266,7 @@ func publish(backupDir, stagingPath, name string, origin record, at time.Time) (
 }
 
 func snapshotDir(backupDir string, at time.Time) string {
-	return filepath.Join(backupDir, at.Format("2006-01-02_15-04-05"))
+	return filepath.Join(backupDir, at.Format(snapshotLayout))
 }
 
 // sameTree reports whether two snapshots hold the same folders, files with the
@@ -295,6 +375,9 @@ func ListInDir(backupDir string) ([]BackupInfo, error) {
 
 	// Sort by date (newest first)
 	sort.Slice(backups, func(i, j int) bool {
+		if backups[i].Date.Equal(backups[j].Date) {
+			return backups[i].Timestamp > backups[j].Timestamp
+		}
 		return backups[i].Date.After(backups[j].Date)
 	})
 

@@ -645,6 +645,12 @@ func TestListBackupVersions_SkipsInvalidTimestamps(t *testing.T) {
 
 // --- helpers ---
 
+// createInDir exercises staging with a controlled copy operation at a fixed time.
+func createInDir(dir string, entry Entry, path string, at time.Time, copyDirectory func(string, string) error) (string, error) {
+	run := NewRun(dir, at, false)
+	return run.createInDir(entry, path, copyDirectory)
+}
+
 func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0644); err != nil {

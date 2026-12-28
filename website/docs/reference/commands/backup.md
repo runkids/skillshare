@@ -34,6 +34,8 @@ Backups are created **automatically** before:
 
 Location: `~/.local/share/skillshare/backups/<timestamp>/` (global), `.skillshare/backups/` (project mode, agents only)
 
+If backups run in the same second, a changed version gets a later timestamp. A single unchanged target can reuse the latest snapshot. Targets backed up as a batch share a timestamp so cleanup can keep them together.
+
 Retention is applied automatically after each automatic backup, using the same policy as `--cleanup`. You do not need to prune snapshots by hand.
 
 ## Commands
