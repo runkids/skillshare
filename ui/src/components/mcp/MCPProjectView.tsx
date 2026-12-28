@@ -607,6 +607,7 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
               disabled={busy}
               problems={problemsByServer(check.report, root)}
               defaults={targets}
+              inProject
               onInherit={(n) =>
                 void save({ name: n, replace: true, server: { ...own[n], targets: undefined } })
               }
