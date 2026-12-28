@@ -52,6 +52,23 @@ func TestHandleBatchUninstall_DisabledSkill(t *testing.T) {
 	}
 }
 
+func TestHandleBatchUninstall_PruneByRelativePath(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "a/foo")
+	addSkill(t, src, "b/foo")
+
+	code, results := postBatchUninstall(t, s, true, "b/foo")
+	if code != http.StatusOK || len(results) != 1 || !results[0].Success || !results[0].MovedToTrash || results[0].Name != "b/foo" {
+		t.Fatalf("expected b/foo to move to trash, got %d: %+v", code, results)
+	}
+	if _, err := os.Stat(filepath.Join(src, "b/foo")); !os.IsNotExist(err) {
+		t.Fatalf("expected b/foo to be gone, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(src, "a/foo/SKILL.md")); err != nil {
+		t.Fatalf("expected a/foo to remain: %v", err)
+	}
+}
+
 func TestHandleBatchUninstall_ProjectMode_GitignorePath(t *testing.T) {
 	s, _ := newTestServer(t)
 
