@@ -110,6 +110,8 @@ flowchart TD
 
 **注意：** 還原會帶回你的本機檔案和你自己建立的連結。指向已同步 skills 的連結不在備份裡，請執行 `skillshare sync` 重新建立。
 
+如果 target 現在指向的資料夾和建立備份時不同，restore 會顯示兩者並先詢問。見[其他資料夾的備份](/docs/reference/commands/restore#other-folder)。
+
 ---
 
 ## 清理舊備份

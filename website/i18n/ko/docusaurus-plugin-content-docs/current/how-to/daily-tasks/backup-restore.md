@@ -110,6 +110,8 @@ flowchart TD
 
 **참고:** 복원하면 로컬 파일과 직접 만든 링크가 돌아옵니다. 동기화된 skill로 연결되는 링크는 백업에 없으므로 `skillshare sync`를 실행해 다시 만드세요.
 
+target이 백업을 만든 폴더와 다른 폴더를 가리키면, restore는 두 폴더를 보여 주고 먼저 확인합니다. [다른 폴더의 백업](/docs/reference/commands/restore#other-folder)을 참고하세요.
+
 ---
 
 ## 오래된 백업 정리

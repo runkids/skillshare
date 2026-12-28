@@ -350,7 +350,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(targetName, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
+		backupPath, err := backup.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -371,8 +371,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if _, ok := removeSet[at.name]; !ok {
 			continue
 		}
-		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
+		bp, bErr := backup.CreateInDir(backupDir, backup.AgentsEntry(at.name), at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {

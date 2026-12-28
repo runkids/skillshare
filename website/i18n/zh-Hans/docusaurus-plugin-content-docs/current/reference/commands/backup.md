@@ -246,6 +246,8 @@ Agents 有自己的 Backup 流程，与 skill Backup 并行运行，有两点值
 └── cursor/
 ```
 
+每个文件夹旁边有一个小的隐藏文件，例如 `.claude-agents.origin.json`，记录其中是 skills 还是 agents，以及它是从哪个文件夹创建的。`restore` 会用它来[在恢复到其他文件夹之前询问](/docs/reference/commands/restore#other-folder)。
+
 **Project mode 与 skills 相反。** 在 project mode（`-p`）下，`backup` 会拒绝备份 skill target，但**会**备份 agent target。如果你忘了加 `agents` 过滤条件，会看到这样的错误：
 
 ```

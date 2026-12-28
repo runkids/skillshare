@@ -497,6 +497,38 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle, Tracked: entry.Tracked}
 		}
 	}
+	if opts.Update && !opts.Force && !opts.Reinstall && opts.MergeBase == nil {
+		entry := store.GetExact(rel)
+		if entry == nil || entry.IsArchive() || entry.Tracked || entry.RepoURL == "" {
+			return nil
+		}
+		// Legacy full clones may record only the root skill. Check the
+		// checkout itself before replacing it with a plain copy.
+		if IsGitRepo(destPath) {
+			// Swapping out the directory also removes ignored files.
+			status, err := gitOutput(destPath, "status", "--porcelain", "--untracked-files=normal", "--ignored")
+			if err != nil {
+				return fmt.Errorf("cannot check local changes in %s: %w", rel, err)
+			}
+			if status != "" {
+				return fmt.Errorf("%s: uncommitted changes or ignored files; use --force to replace them", rel)
+			}
+			// A tag checkout can be detached with no remote branch reflog.
+			installed := installedCommit(entry)
+			if installed != "" {
+				if head, err := getGitFullHash(destPath); err == nil && strings.HasPrefix(head, installed) {
+					return nil
+				}
+			}
+			if !HasOwnCommits(destPath, installed, []string{"GIT_ALLOW_PROTOCOL=none"}) {
+				return nil
+			}
+		} else if !entry.LocallyModified(destPath, opts.SourceFollow) {
+			return nil
+		}
+
+		return fmt.Errorf("%s: local changes since install; use --force to replace them", rel)
+	}
 	return nil
 }
 

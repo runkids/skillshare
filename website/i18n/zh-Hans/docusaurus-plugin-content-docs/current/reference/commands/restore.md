@@ -47,6 +47,7 @@ flowchart TD
 | `--global, -g` | 使用 global mode（skills 的默认值） |
 | `--from, -f <timestamp>` | 从指定备份恢复 |
 | `--force` | 覆盖而不确认 |
+| `--yes, -y` | 不询问，直接恢复从其他文件夹创建的备份（见[其他文件夹的备份](#other-folder)） |
 | `--dry-run, -n` | 预览而不做任何更改 |
 | `--no-tui` | 跳过交互式 TUI，改为显示备份列表 |
 
@@ -99,6 +100,17 @@ skillshare sync              # 为被同步的 skills 重新创建 symlink
 
 恢复出的本地文件是普通文件，你自己创建的链接则会恢复为链接。如果该 target 一直只持有本地 skills，那么仅恢复就已足够。
 
+## 其他文件夹的备份 {#other-folder}
+
+每个备份都会记录它是从哪个文件夹创建的。如果 target 现在指向另一个文件夹，例如路径改了，或同一名称被用于另一个项目，`restore` 会显示两个文件夹，并在替换之前询问。`--force` 不会回答这个问题，`--yes` 才会；没有终端的脚本需要加上它。
+
+```bash
+skillshare restore claude --force --dry-run # 显示两个文件夹，不询问
+skillshare restore claude --force --yes     # 恢复到新文件夹
+```
+
+连同 `.skillshare/` 文件夹一起移动或重命名的项目，视为同一个文件夹。在 skillshare 开始记录之前创建的备份，恢复时不会询问。
+
 ## 使用场景
 
 ### 意外删除
@@ -139,7 +151,9 @@ skillshare restore --all claude -p                     # 仅 project agents
 skillshare restore --all claude                        # 一次性恢复 skills + agents
 ```
 
-使用 `--all -g` 时，如果 skills 或 agents 其中一方没有备份，会显示该方没有可恢复的内容，另一方仍会照常恢复。例如，只包含已同步 skills 链接的 target 没有 skills 备份。只有两者都没有备份时，命令才会失败。如果某个已配置的 skills target 与 agent 备份同名（例如 `claude-agents`），global agent 恢复会拒绝这个有歧义的条目并报错。
+使用 `--all -g` 时，如果 skills 或 agents 其中一方没有备份，会显示该方没有可恢复的内容，另一方仍会照常恢复。例如，只包含已同步 skills 链接的 target 没有 skills 备份。只有两者都没有备份时，命令才会失败。
+
+`claude` 的 agents 和名为 `claude-agents` 的 target 的 skills 会以相同名称存储。每个备份都会记录它保存的是哪一种，`restore` 不会把其中一种当作另一种使用。在 skillshare 开始记录之前创建的备份，只要两个 target 都已配置就会被拒绝，错误信息会给出可以复制文件的文件夹。
 
 在 project mode 下，restore——与 backup 一样——只对 agents 起作用。请使用 `agents` 或 `--all`。两者都省略时会报错：
 
@@ -147,7 +161,7 @@ skillshare restore --all claude                        # 一次性恢复 skills 
 restore is not supported in project mode (except for agents)
 ```
 
-通过 `skillshare backup --list` 列出备份时，agent 备份会以带 `-agents` 后缀的独立条目显示（例如 `claude-agents`）。
+通过 `skillshare backup --list` 列出备份时，agent 备份会以带 `-agents` 后缀的独立条目显示（例如 `claude-agents`）。名称如此的 target，其 skills 会显示为 `claude-agents (skills)`。
 
 ## 另请参阅
 

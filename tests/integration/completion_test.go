@@ -435,6 +435,23 @@ func TestCompletion_Hooks_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_RestoreYes_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `restore_flags="--from -f --force --yes -y --all`,
+		"zsh":        "'(-y --yes)'{-y,--yes}'[Restore a backup of another folder without asking]'",
+		"fish":       "__fish_skillshare_using_command restore' -l yes -s y",
+		"powershell": "'restore' = '--from', '-f', '--force', '--yes', '-y'",
+		"nushell":    "--yes(-y)                # Restore a backup of another folder without asking",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
+	}
+}
+
 func TestCompletion_UnsupportedShell_Errors(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

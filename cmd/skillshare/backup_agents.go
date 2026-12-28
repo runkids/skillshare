@@ -29,7 +29,7 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 	var names []string
 	for _, at := range targets {
 		if targetName == "" || at.name == targetName {
-			names = append(names, at.name+"-agents")
+			names = append(names, backup.AgentsEntry(at.name).Name())
 		}
 	}
 	width := ui.RowWidth(names...)
@@ -41,7 +41,8 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 			continue
 		}
 
-		entryName := at.name + "-agents"
+		entry := backup.AgentsEntry(at.name)
+		entryName := entry.Name()
 
 		if dryRun {
 			if err := previewBackup(backupDir, entryName, at.agentPath, width); err != nil {
@@ -50,7 +51,7 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 			continue
 		}
 
-		backupPath, backupErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, snapshotTime)
+		backupPath, backupErr := backup.CreateInDirAt(backupDir, entry, at.agentPath, at.source, snapshotTime)
 		if backupErr != nil {
 			ui.Row(ui.MarkFail, entryName, backupErr.Error(), width)
 			errs = append(errs, fmt.Errorf("%s: %w", entryName, backupErr))
@@ -77,22 +78,24 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 }
 
 // restoreAgentBackup restores agent target directories from backup.
-func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, force, dryRun bool) error {
+func restoreAgentBackup(mode runMode, cwd, targetName string, o restoreOptions) error {
 	if targetName == "" {
-		return fmt.Errorf("usage: skillshare restore <agents|--all> <target> [--from <timestamp>] [--force] [--dry-run]")
+		return fmt.Errorf("usage: skillshare restore <agents|--all> <target> [--from <timestamp>] [--force] [--yes] [--dry-run]")
 	}
 
 	var backupDir string
 	var targets []agentTarget
 	var err error
-	var cfg *config.Config
+	entry := backup.AgentsEntry(targetName)
+	ownName := true // project backups hold agents only
 	if mode == modeProject {
 		backupDir, targets, err = resolveProjectAgentBackupContext(cwd, "")
 	} else {
-		cfg, err = config.Load()
-		if err != nil {
-			return err
+		cfg, loadErr := config.Load()
+		if loadErr != nil {
+			return loadErr
 		}
+		ownName = !backupNameShared(entry, cfg.Targets)
 		backupDir, targets, err = resolveGlobalAgentBackupContextFromCfg(cfg)
 	}
 	if err != nil {
@@ -109,21 +112,7 @@ func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, for
 	if agentPath == "" {
 		return fmt.Errorf("target '%s' has no agent path configured", targetName)
 	}
-	if cfg != nil {
-		if err := checkAgentBackupName(cfg, targetName); err != nil {
-			return err
-		}
-	}
-
-	entryName := targetName + "-agents"
-	opts := backup.RestoreOptions{Force: force}
-	if dryRun {
-		return previewRestoreInDir(backupDir, entryName, agentPath, fromTimestamp, opts)
-	}
-	if fromTimestamp != "" {
-		return restoreFromTimestampInDir(backupDir, entryName, agentPath, fromTimestamp, opts)
-	}
-	return restoreFromLatestInDir(backupDir, entryName, agentPath, opts)
+	return restoreEntry(backupDir, entry, agentPath, ownName, o)
 }
 
 // agentTarget holds resolved name + agent path for backup/restore.

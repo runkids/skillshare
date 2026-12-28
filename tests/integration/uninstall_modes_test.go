@@ -109,10 +109,12 @@ func TestUninstallModes_ReinstallHint(t *testing.T) {
 	global := sb.RunCLI("uninstall", "remote", "--force", "-g")
 	global.AssertSuccess(t)
 	global.AssertAnyOutputContains(t, "skillshare install github.com/org/repo/remote  ")
+	global.AssertAnyOutputContains(t, "skillshare sync --global")
 
 	project := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--force", "-p")
 	project.AssertSuccess(t)
 	project.AssertAnyOutputContains(t, "skillshare install github.com/org/repo/remote --project  ")
+	project.AssertAnyOutputContains(t, "skillshare sync --project")
 }
 
 func TestUninstallModes_DryRunGitignoreLines(t *testing.T) {

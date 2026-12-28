@@ -267,6 +267,8 @@
   "backup.empty.title": "Nenhum backup encontrado",
   "backup.restore.checkingTarget": "Verificando estado do destino...",
   "backup.restore.emptyOrMissing": "O destino está vazio ou não existe — seguro para restaurar.",
+  "backup.restore.mayHold": "Uma versão anterior fez este backup, e ele não informa o que contém. Podem ser os {kind} de {target}, por isso não será restaurado. Copie os arquivos necessários de {path}.",
+  "backup.restore.otherFolder": "Este backup foi feito de {from}. Ao restaurar, ele irá para {to}.",
   "backup.restore.overwriteWarning.one": "{count} item na pasta de destino será excluído e substituído. Não é possível desfazer.",
   "backup.restore.overwriteWarning.other": "{count} itens na pasta de destino serão excluídos e substituídos. Não é possível desfazer.",
   "backup.restore.symlinkNote": "O destino atual é um symlink — será substituído com segurança.",

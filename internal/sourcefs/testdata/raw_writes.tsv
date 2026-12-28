@@ -28,7 +28,6 @@ cmd/skillshare/new.go	cmdNew	os.RemoveAll	skillDir	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.WriteFile	gitkeep	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.WriteFile	skillFile	source-unmigrated
 cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	tsDir	backup
-cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	version.Dir	backup
 cmd/skillshare/target_project.go	targetAddProject	os.MkdirAll	absPath	target
 cmd/skillshare/ui.go	clearCurrentUIStateIfMatches	os.Remove	currentUIStateFile()	config
 cmd/skillshare/ui.go	openUILog	os.MkdirAll	dir	config
@@ -67,15 +66,20 @@ internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
 internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
-internal/backup/backup.go	createInDir	os.MkdirAll	timestampDir	backup
 internal/backup/backup.go	createInDir	os.MkdirTemp	backupDir	backup
 internal/backup/backup.go	createInDir	os.RemoveAll	stagingPath	backup
-internal/backup/backup.go	createInDir	os.Rename	stagingPath, backupPath	backup
+internal/backup/backup.go	publish	os.Chmod	lockPath	backup
+internal/backup/backup.go	publish	os.MkdirAll	timestampDir	backup
+internal/backup/backup.go	publish	os.Rename	stagingPath, backupPath	backup
 internal/backup/backup.go	removeDirIfEmpty	os.Remove	path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
 internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
+internal/backup/cleanup.go	cleanEmptyDirs	os.RemoveAll	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
+internal/backup/delete.go	RemoveEntry	os.Remove	recordPath(filepath.Dir(dir), filepath.Base(dir))	backup
+internal/backup/delete.go	RemoveEntry	os.RemoveAll	dir	backup
+internal/backup/origin.go	(record).write	os.WriteFile	recordPath(snapshotDir, name)	backup
 internal/backup/restore.go	RestoreToPath	os.Rename	<ref>	target
 internal/backup/restore.go	restoreToPath	os.MkdirAll	parent	target
 internal/backup/restore.go	restoreToPath	os.MkdirTemp	parent	target

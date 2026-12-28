@@ -267,6 +267,8 @@
   "backup.empty.title": "Tidak ada cadangan ditemukan",
   "backup.restore.checkingTarget": "Memeriksa status target...",
   "backup.restore.emptyOrMissing": "Target kosong atau tidak ada — aman untuk dipulihkan.",
+  "backup.restore.mayHold": "Cadangan ini dibuat oleh versi lama dan tidak mencatat isinya. Isinya mungkin {kind} milik {target}, jadi tidak dipulihkan. Salin file yang Anda perlukan dari {path}.",
+  "backup.restore.otherFolder": "Cadangan ini dibuat dari {from}. Pemulihan akan menaruhnya di {to}.",
   "backup.restore.overwriteWarning.one": "{count} item di folder target akan dihapus dan diganti. Ini tidak bisa dibatalkan.",
   "backup.restore.overwriteWarning.other": "{count} item di folder target akan dihapus dan diganti. Ini tidak bisa dibatalkan.",
   "backup.restore.symlinkNote": "Target saat ini adalah symlink — akan diganti dengan aman.",

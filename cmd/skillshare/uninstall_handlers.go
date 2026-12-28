@@ -258,10 +258,14 @@ func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, reins
 // targets. Uninstall cannot remove a linked folder or a mount point that it
 // left empty, and a plain sync keeps links and copies of what was in one.
 func (m *uninstallMode) syncSteps(pronoun string, removed ...*uninstallTarget) []string {
-	steps := []string{"skillshare sync", m.syncNote(pronoun)}
+	scope := " --global"
+	if m.project {
+		scope = " --project"
+	}
+	steps := []string{"skillshare sync" + scope, m.syncNote(pronoun)}
 	for _, t := range removed {
 		if folder := utils.EmptyFolderAt(t.path); folder != "" {
-			return append(steps, "skillshare sync --force", fmt.Sprintf("only if sync keeps %s because %s is empty now; also replaces skills you edited in your targets", pronoun, shortenPath(folder)))
+			return append(steps, "skillshare sync --force"+scope, fmt.Sprintf("only if sync keeps %s because %s is empty now; also replaces skills you edited in your targets", pronoun, shortenPath(folder)))
 		}
 	}
 	return steps

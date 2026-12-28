@@ -267,6 +267,8 @@
   "backup.empty.title": "백업 없음",
   "backup.restore.checkingTarget": "대상 상태 확인 중...",
   "backup.restore.emptyOrMissing": "대상이 비어 있거나 존재하지 않습니다 — 안전하게 복원할 수 있습니다.",
+  "backup.restore.mayHold": "이 백업은 이전 버전에서 만들어져 내용이 기록되어 있지 않습니다. {target}의 {kind}일 수 있으므로 복원하지 않습니다. 필요한 파일을 {path}에서 복사하세요.",
+  "backup.restore.otherFolder": "이 백업은 {from}에서 만들어졌습니다. 복원하면 {to}에 들어갑니다.",
   "backup.restore.overwriteWarning.one": "대상 폴더의 {count}개 항목이 삭제되고 교체됩니다. 되돌릴 수 없습니다.",
   "backup.restore.overwriteWarning.other": "대상 폴더의 {count}개 항목이 삭제되고 교체됩니다. 되돌릴 수 없습니다.",
   "backup.restore.symlinkNote": "현재 대상은 심볼릭 링크입니다 — 안전하게 교체됩니다.",
