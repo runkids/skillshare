@@ -144,6 +144,8 @@ If Git ignores untracked files inside skill folders, the warning lists up to fiv
 
 Resolve merge conflicts before `commit` or `push`, even for a dry run. Both leave untracked `.skillignore.local` and `.agentignore.local` files out. Git still includes changes to tracked copies.
 
+Skillshare skips Python caches (`__pycache__/` and `*.pyc`) without an ignored-file warning. The next commit stops tracking regular files matching those patterns and keeps the local copies. Other machines may lose those copies on pull.
+
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.
 Global `commit`, `push`, and `pull` use `git_root`: `skills` (default), `agents`,
 `extras`, or `root`. Inspect the configured repository rather than assuming it is

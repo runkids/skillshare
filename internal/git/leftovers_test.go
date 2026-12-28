@@ -1,6 +1,7 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -145,5 +146,57 @@ func TestSourcePathspec_OverrideOutsideDir(t *testing.T) {
 
 	if got, err := GetStatus(skills, SourcePathspec(skills, skills)...); err != nil || got != "" {
 		t.Errorf("status = %q, %v, want clean", got, err)
+	}
+}
+
+func TestPythonCachesOnNextCommit(t *testing.T) {
+	root := initTestRepo(t)
+	cache := filepath.Join(root, "own", "__pycache__")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cache, "old.pyc"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, root, "add", ".")
+	gitExec(t, root, "commit", "-m", "legacy cache")
+	preview := func() string {
+		t.Helper()
+		out, err := PreviewStatus(root, SourcePathspec(root, root)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := preview(); got != "" {
+		t.Fatalf("clean checkout has pending changes: %q", got)
+	}
+	for i := range 500 {
+		if err := os.WriteFile(filepath.Join(cache, fmt.Sprintf("some_long_module_name_%d.cpython-311.pyc", i)), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if spec := SourcePathspec(root, root); len(spec) > 5 {
+		t.Fatalf("expanded cache into %d command arguments", len(spec))
+	}
+	writeLeftover(t, filepath.Join(root, "new"))
+	if got := preview(); got != "D  own/__pycache__/old.pyc\n?? new/SKILL.md" {
+		t.Fatalf("preview = %q", got)
+	}
+	if err := StageAll(root, root, "commit", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, root, "commit", "-m", "new skill")
+	if IsTracked(root, "own/__pycache__") {
+		t.Fatal("cache is still tracked")
+	}
+	if got := preview(); got != "" {
+		t.Fatalf("cache-only changes: %q", got)
+	}
+	if err := DiscardChanges(root, root, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cache, "old.pyc")); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -1,6 +1,7 @@
 package git
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -38,14 +39,55 @@ func untrackedOverrides(dir string) []string {
 }
 
 func listOverrides(dir string, which ...string) []string {
-	args := append([]string{"ls-files", "-z"}, which...)
-	cmd := gitenv.Command(append(args, "--", ":(top,glob)**/.skillignore.local", ":(top,glob)**/.agentignore.local")...)
+	files, _ := listLocalFiles(dir, append(which, "--", ":(top,glob)**/.skillignore.local", ":(top,glob)**/.agentignore.local")...)
+	return files
+}
+
+func listLocalFiles(dir string, args ...string) ([]string, error) {
+	cmd := gitenv.Command(append([]string{"ls-files", "-z"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
+		return nil, fmt.Errorf("git ls-files failed: %w", err)
+	}
+	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
+}
+
+const (
+	cacheFiles    = ":(glob)**/__pycache__/**"
+	bytecodeFiles = ":(glob)**/*.pyc"
+)
+
+// Only remove ordinary indexed files, never a submodule or a symlink.
+// Send literal pathspecs on stdin so a large cache fits on Windows.
+func indexedCaches(dir string) (string, error) {
+	entries, err := listLocalFiles(dir, "--stage", "--", cacheFiles, bytecodeFiles)
+	if err != nil {
+		return "", err
+	}
+	var paths strings.Builder
+	for _, entry := range entries {
+		meta, name, ok := strings.Cut(entry, "\t")
+		if ok && strings.HasPrefix(meta, "100") && strings.HasSuffix(meta, " 0") {
+			paths.WriteString(":(literal)" + name + "\x00")
+		}
+	}
+	return paths.String(), nil
+}
+
+func untrackCaches(dir, paths string, env []string) error {
+	if paths == "" {
 		return nil
 	}
-	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
+	// Python may have regenerated a staged cache. Only drop its index entry.
+	cmd := gitenv.Command("rm", "--cached", "-f", "-q", "--pathspec-from-file=-", "--pathspec-file-nul")
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Env, env...)
+	cmd.Stdin = strings.NewReader(paths)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("cannot stop tracking Python caches: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // unlisted lists, relative to dir, what no change list shows: a commit leaves it

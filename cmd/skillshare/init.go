@@ -621,14 +621,8 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 		return err
 	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
-	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
-	addCmd.Dir = sourcePath
-	if out, err := addCmd.CombinedOutput(); err != nil {
-		trimmed := strings.TrimSpace(string(out))
-		if trimmed == "" {
-			return fmt.Errorf("git add failed")
-		}
-		return fmt.Errorf("git add failed: %s", trimmed)
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
+		return err
 	}
 
 	// Determine commit message based on content

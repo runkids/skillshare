@@ -328,6 +328,11 @@ func TestWriteScopeGitignore_FreshNonRootOmitsConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readGitignore(t, dir)
+	for _, rule := range []string{"__pycache__/", "*.pyc"} {
+		if !gitignoreHasEntry(got, rule) {
+			t.Errorf("missing %q in %q", rule, got)
+		}
+	}
 	if strings.Contains(got, "config.yaml") {
 		t.Errorf("non-root .gitignore must not mention config.yaml, got:\n%s", got)
 	}
@@ -1198,9 +1203,10 @@ func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	writeLeftover(t, filepath.Join(sub, "__pycache__"))
 	got, err := PreviewStatus(dir, SourcePathspec(dir, dir)...)
 
-	if err != nil || strings.Contains(got, ".skillignore.local") {
+	if err != nil || strings.Contains(got, ".skillignore.local") || strings.Contains(got, "__pycache__") {
 		t.Errorf("preview = %q, %v", got, err)
 	}
 }
