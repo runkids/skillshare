@@ -17,7 +17,7 @@ Some AI CLIs (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, Junie,
 |---|---|---|
 | **Shape** | Directory containing `SKILL.md` + optional files | Single `.md` file |
 | **Name resolution** | `SKILL.md` frontmatter `name` field | Filename (e.g. `tutor.md` = "tutor"), optional frontmatter `name` override |
-| **Source directory** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/` (customizable via `agents_source`) |
+| **Source directory** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/` (customizable via `sources.agents`) |
 | **Project source** | `.skillshare/skills/` | `.skillshare/agents/` |
 | **Ignore file** | `.skillignore` | `.agentignore` |
 | **Sync unit** | Directory symlink (merge), whole-dir symlink (symlink), directory copy (copy) | File symlink (merge), whole-dir symlink (symlink), file copy (copy) |
@@ -60,15 +60,16 @@ Some AI CLIs (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, Junie,
 
 ### Custom Source Directory
 
-In global mode, the agent source defaults to `~/.config/skillshare/agents/`. To use a custom location, set `agents_source` in `config.yaml`:
+In global mode, the agent source defaults to `~/.config/skillshare/agents/`. To use a custom location, set `sources.agents` in `config.yaml`:
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
-Project mode always uses `.skillshare/agents/` and does not support `agents_source`.
+Project mode uses `.skillshare/agents/` by default (customizable via `sources.agents` in `.skillshare/config.yaml`) and does not support the legacy top-level `agents_source` key.
 
-See [Configuration — agents_source](/docs/reference/targets/configuration#agents-source) for details.
+See [Configuration — sources.agents](/docs/reference/targets/configuration#agents-source) for details.
 
 ---
 
@@ -135,7 +136,7 @@ Agent sync supports all three modes, same as skills:
 | **symlink** | Entire agents directory symlinked. |
 | **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target, and links to files elsewhere, are preserved. |
 
-When your own file, or a link that leads outside the agents source, already has an agent's name, sync keeps it and reports it as `kept local agents`. `skillshare sync agents --force` replaces it. In symlink mode, a link to another agents folder is kept the same way and reported as `kept the agents folder as it is`. A link whose file is gone is replaced. If the agents source moves to a new folder, such as through `agents_source`, and the old one stays in place, links into the old folder count as your own too, so run `sync agents --force` once. An [extension](#extensions) is different: when it converts an agent, it overwrites what has the name of its output.
+When your own file, or a link that leads outside the agents source, already has an agent's name, sync keeps it and reports it as `kept local agents`. `skillshare sync agents --force` replaces it. In symlink mode, a link to another agents folder is kept the same way and reported as `kept the agents folder as it is`. A link whose file is gone is replaced. If the agents source moves to a new folder, such as through `sources.agents`, and the old one stays in place, links into the old folder count as your own too, so run `sync agents --force` once. An [extension](#extensions) is different: when it converts an agent, it overwrites what has the name of its output.
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

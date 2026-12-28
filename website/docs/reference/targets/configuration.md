@@ -121,11 +121,11 @@ skills:
 # Directory for commit/push/pull (skills default, agents, extras, root)
 # git_root: skills
 
-# Custom agents source (optional, overrides default location)
-agents_source: ~/my-agents
-
-# Custom extras source (optional, overrides default location)
-extras_source: ~/my-extras
+# Custom source directories (preferred over legacy source / agents_source / extras_source)
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # Non-skill resources to sync
 extras:
@@ -672,20 +672,21 @@ The `skills:` list is automatically updated after each `install` and `uninstall`
 Starting from v0.16.2, installed skill entries moved from `config.yaml` to a separate file. In the current version, all installation metadata is stored in a centralized `.metadata.json` inside the `skills/` directory. Migration from older formats (`registry.yaml`, per-skill `.skillshare-meta.json`) is automatic on first run.
 :::
 
-### `agents_source` {#agents-source}
+### `sources.agents` (legacy: `agents_source`) {#agents-source}
 
 Custom source directory for agents. Overrides the default `~/.config/skillshare/agents/`.
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
 When set, all agents are read from this directory instead of the default. Supports `~` expansion.
 
 Default: `~/.config/skillshare/agents/` (auto-detected, no need to set explicitly unless you want a custom location).
 
-:::note Global mode only
-Project mode always uses `.skillshare/agents/` and does not support `agents_source`.
+:::note Precedence with legacy `agents_source`
+Configs created by `skillshare init` write `sources.agents`. The legacy top-level `agents_source` field is still accepted when `sources.agents` is unset, but `sources.agents` always takes precedence when both are present. The same applies to `sources.skills` over `source` and `sources.extras` over `extras_source`.
 :::
 
 See [Agents](/docs/understand/agents) for details on agent file format, sync behavior, and supported targets.
