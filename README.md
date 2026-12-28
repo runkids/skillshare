@@ -73,7 +73,7 @@ Use the desktop app or CLI to manage everything locally, [audit skills before us
 
 | UI Dashboard | UI Skills |
 |---|---|
-| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web dashboard overview" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web UI skills page" width="480"> |
+| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web dashboard relation map" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web UI skills page" width="480"> |
 
 ## Installation
 

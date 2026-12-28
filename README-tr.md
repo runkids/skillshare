@@ -75,7 +75,7 @@ Her şeyi yerel olarak yönetmek için masaüstü uygulamasını veya CLI'ı kul
 
 | Web Kontrol Paneli | Web Arayüzü Becerileri |
 |---|---|
-| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web kontrol paneli genel görünümü" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web arayüzü beceriler sayfası" width="480"> |
+| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web kontrol paneli ilişki haritası" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web arayüzü beceriler sayfası" width="480"> |
 
 ## Kurulum
 
