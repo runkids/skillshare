@@ -426,6 +426,8 @@ skillshare sync mcp
 
 ## global config から複数の project を管理する {#manage-several-projects-from-the-global-config}
 
+`mcp.projects` にあるフォルダーが存在しない場合、同期時にパスを含む警告を表示し、フォルダーを作成せずにスキップします。他のプロジェクトとグローバル項目は引き続き同期します。フォルダーが元の場所に戻ると、その項目の管理を再開します。
+
 project mode では、各 project の MCP 設定をその project の `.skillshare/config.yaml` に保持し、
 そのフォルダー内から sync します。すべての project を 1 か所で管理したい場合は、**global** config の
 `mcp.projects` の下に project フォルダーを列挙してください。そうすれば、どこからでも `skillshare sync mcp` を

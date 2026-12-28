@@ -42,6 +42,7 @@ import {
   overrideParts,
   projectFileTargets,
   projectOf,
+  projectReach,
   sharedUsers,
   switchTargets,
   targetLabel,
@@ -349,9 +350,7 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
             {data.plan ? (
               <MCPSyncBox
                 changes={changes}
-                roots={roots}
                 plan={data.plan}
-                byServer
                 check={ownRows.length > 0 ? check : undefined}
               />
             ) : (
@@ -630,14 +629,11 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
       {showFlow && (
         <MCPFlowDialog
           root={root}
-          global={{
-            on: shownGlobals.filter((n) => !servers[n]).length,
-            total: shownGlobals.length,
-          }}
-          shared={{ on: use.filter((n) => users[n]).length, total: Object.keys(users).length }}
-          own={Object.values(own).filter((x) => !x.disabled).length}
+          reach={projectReach(data.source, root)}
           files={files}
           paths={paths}
+          globalPaths={data.paths}
+          accounts={data.source.accounts}
           onClose={() => setShowFlow(false)}
         />
       )}

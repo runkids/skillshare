@@ -556,6 +556,8 @@ See the [Roborev recipe](../../how-to/recipes/git-hooks.md) for portable wrapper
 
 ## Projects, conflicts and recovery
 
+If a folder listed in `hooks.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 In a global config, `hooks.projects` maps absolute project roots to an `entries`
 mapping using the same Entry format. Manage these in **Projects → Hooks**; **Stop managing hooks here**
 there takes the root out of `hooks.projects`, and the next sync removes the hooks

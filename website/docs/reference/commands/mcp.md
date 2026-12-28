@@ -632,6 +632,8 @@ sits beside the **MCPs** heading; on a project's MCP tab, beside **Add MCP**.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
+If a folder listed in `mcp.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 Project mode keeps each project's MCP settings in that project's
 `.skillshare/config.yaml`, and you sync from inside the folder. If you would rather
 keep every project in one place, list the project folders under `mcp.projects` in the

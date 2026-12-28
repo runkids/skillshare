@@ -620,3 +620,86 @@ func TestHooksList_ShowsExternalHooksApart(t *testing.T) {
 	imported.AssertSuccess(t)
 	imported.AssertOutputNotContains(t, "moshi-hook")
 }
+
+func TestSyncAllSkipsMissingProjectRoots(t *testing.T) {
+	for _, state := range []string{"absent", "renamed"} {
+		t.Run(state, func(t *testing.T) {
+			sb := newHooksSandbox(t)
+			defer sb.Cleanup()
+			root := filepath.Join(sb.Home, "checkout")
+			config := `targets: {}
+mcp:
+  projects:
+    ~/checkout:
+      servers:
+        shop:
+          command: echo
+          targets: [cursor]
+hooks:
+  projects:
+    ~/checkout:
+      entries:
+        guard:
+          bindings:
+            claude:
+              events:
+                PreToolUse:
+                  - hooks:
+                      - type: command
+                        command: echo project
+`
+			sb.WriteConfig(config)
+			if state == "renamed" {
+				if err := os.Mkdir(root, 0755); err != nil {
+					t.Fatal(err)
+				}
+				sb.RunCLI("sync", "--all", "-g").AssertSuccess(t)
+				for _, path := range []string{".cursor/mcp.json", ".claude/settings.json"} {
+					if !sb.FileExists(filepath.Join(root, path)) {
+						t.Fatalf("missing initial %s", path)
+					}
+				}
+				if err := os.Rename(root, root+"-moved"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, scope := range []string{"--all", "mcp", "hooks"} {
+				preview := sb.RunCLI("sync", scope, "-g", "--dry-run")
+				preview.AssertSuccess(t)
+				preview.AssertAnyOutputContains(t, "checkout")
+				if scope != "hooks" {
+					preview.AssertAnyOutputContains(t, "mcp.projects")
+				}
+				if scope != "mcp" {
+					preview.AssertAnyOutputContains(t, "hooks.projects")
+				}
+				preview.AssertOutputNotContains(t, "No MCP servers configured")
+			}
+			config = strings.Replace(config, "mcp:\n", "mcp:\n  servers:\n    global-note: {command: echo, targets: [cursor]}\n", 1)
+			sb.WriteConfig(config)
+			r := sb.RunCLI("sync", "--all", "-g", "--json")
+			r.AssertSuccess(t)
+			if _, err := os.Stat(root); !os.IsNotExist(err) {
+				t.Fatal("sync recreated the missing checkout")
+			}
+			if !strings.Contains(sb.ReadFile(filepath.Join(sb.Home, ".cursor", "mcp.json")), "global-note") {
+				t.Fatal("global sync was skipped")
+			}
+			r.AssertOutputContains(t, "mcp.projects")
+			r.AssertOutputContains(t, "hooks.projects")
+			r.AssertOutputContains(t, "checkout")
+			if state == "renamed" {
+				if err := os.Rename(root+"-moved", root); err != nil {
+					t.Fatal(err)
+				}
+				sb.WriteConfig(strings.ReplaceAll(strings.Replace(config, "echo project", "echo restored", 1), "command: echo\n", "command: restored\n"))
+				sb.RunCLI("sync", "--all", "-g").AssertSuccess(t)
+				for _, path := range []string{".cursor/mcp.json", ".claude/settings.json"} {
+					if !strings.Contains(sb.ReadFile(filepath.Join(root, path)), "restored") {
+						t.Fatalf("did not resume managing %s", path)
+					}
+				}
+			}
+		})
+	}
+}

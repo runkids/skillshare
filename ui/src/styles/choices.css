@@ -76,10 +76,14 @@
     font: 500 12px/1 var(--f);
     color: var(--ink-3);
   }
+  /* The margin makes the box as tall as one line of the text beside it. In a top-aligned row it sits on
+     the first line, and in a centered one nothing changes. */
   .ss-chk {
+    --box: 16px;
     position: relative;
-    width: 16px;
-    height: 16px;
+    width: var(--box);
+    height: var(--box);
+    margin-block: calc((1lh - var(--box)) / 2);
     flex: none;
     display: grid;
     place-items: center;
@@ -100,8 +104,7 @@
     border-color: #b9b5ac;
   }
   :root[data-theme='playful'] .ss-chk {
-    width: 17px;
-    height: 17px;
+    --box: 17px;
     border: 2px solid var(--line);
     border-radius: 5px;
   }

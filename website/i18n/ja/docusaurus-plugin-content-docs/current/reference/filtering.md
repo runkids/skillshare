@@ -16,8 +16,8 @@ sidebar_position: 3
 | レイヤー | スコープ | 設定場所 | 構文 | 評価されるタイミング |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | すべての Target から隠す | Source ディレクトリまたは Tracked repo のルート | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | Skill をリストされた Target に制限する | Skill ごとのフロントマター | YAML リスト | Sync（discovery 時にパース） |
-| Agent `targets` | Agent をリストされた Target に制限する | Agent ごとのフロントマター | YAML リスト | Sync（discovery 時にパース） |
+| SKILL.md `metadata.targets` | Skill をリストされた Target に制限する | Skill ごとのフロントマター | 名前または YAML リスト | Sync（discovery 時にパース） |
+| Agent `targets` | Agent をリストされた Target に制限する | Agent ごとのフロントマター | 名前または YAML リスト | Sync（discovery 時にパース） |
 | Target の include/exclude | Target ごと、リソースごと | `config.yaml` または CLI フラグ | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) の glob | Sync |
 
 :::note Sync モードの注意点
@@ -62,6 +62,8 @@ Skill が Target に届くには、**すべての**レイヤーを通過する�
 
 ## SKILL.md targets フィールド {#skillmd-targets-field}
 
+`targets: cursor` は `targets: [cursor]` と同じです。merge と copy では、Skill または Agent の `targets` を解釈できない場合や `targets: ["*"]` を検出した場合、警告を表示し、新規同期を行わず既存の項目を保持します。symlink はディレクトリ全体をリンクします。
+
 **フォーマット:** トップレベルまたは `metadata` の下にネスト:
 
 ```yaml
@@ -105,7 +107,7 @@ Target に一致します。[対応する Target](/docs/reference/targets/suppor
 
 📖 [Skill フォーマット — targets フィールド](/docs/understand/skill-format#targets)
 
-**Agent** も、Agent のフロントマター内のトップレベルの `targets` リストを通じて同じホワイトリストに
+**Agent** も、Agent のフロントマター内のトップレベルの `targets` フィールドを通じて同じホワイトリストに
 対応しています。このフィールドがない Agent は、Agent 対応のすべての Target に Sync されます。
 [Agents — Agent ファイルフォーマット](/docs/understand/agents#agent-file-format) を参照してください。
 

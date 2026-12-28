@@ -644,7 +644,6 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		return r
 	}
 
-	sourceSkills := resolution.ValidTargetNames()
 	sourceMap := make(map[string]string, len(resolution.Skills))
 	for _, resolved := range resolution.Skills {
 		sourceMap[resolved.TargetName] = resolved.Skill.SourcePath
@@ -694,6 +693,7 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		// Legacy lookups read the manifest in both modes: a merge link the manifest
 		// records may be another skill's, which this skill takes over.
 		manifest, _ := sync.ReadManifest(sc.Path)
+		sourceSkills := resolution.NamesToKeep(mode, sc.Path, manifest)
 		legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 		if mode == "copy" {
 			collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
@@ -896,8 +896,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 
 	// Skills only in source (not synced)
 	renamedFrom := sync.RenamedFrom(legacyNames)
-	for skill := range sourceSkills {
-		srcDir := sourceMap[skill]
+	for skill, srcDir := range sourceMap {
 		dstDir := filepath.Join(targetPath, skill)
 		if old, ok := renamedFrom[skill]; ok && !targetSkills[skill] {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: sync.RenameReason(old), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
