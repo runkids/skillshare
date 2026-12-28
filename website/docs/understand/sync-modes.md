@@ -126,7 +126,7 @@ Even when your AI CLI handles symlinks correctly, copy mode provides value:
 On each `skillshare sync`, the checksum of each source skill is compared to the value stored in the manifest:
 
 - **Same checksum** → skill is skipped (fast)
-- **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill's `name:` line holds more than the name, such as a comment or a YAML tag. Check that copy, then run `sync --force` once.
+- **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill writes `name:` in a form sync cannot restore, such as with a comment or a YAML tag. Check that copy, then run `sync --force` once.
 - **`--force`** → all managed skills are overwritten regardless of checksum
 
 ### Manifest lifecycle
@@ -190,7 +190,7 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. If the same sync also changes `target_naming`, the entry names change: an unedited copy under its old name is removed as an orphan, and an edited one is kept.
+Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. If the same sync also changes `target_naming`, the entry names change: an unedited copy under its old name is removed as an orphan, and one that was edited or cannot be verified is kept.
 
 Switching to symlink mode replaces the whole target folder with a link. Links and unedited copies that skillshare made are dropped, and your own files move into the source. If a file in the target differs from the source's version, belongs to an edited copy of a skill you have since moved or uninstalled, or is a link to a folder outside the source, the sync stops before changing anything and names it. Copy your edits into the source and sync again, or run `sync --force` to keep the source's version. A link the source has nothing for must be removed by hand. A `name:` that copy mode rewrote for `prefixed` naming is not an edit, unless the source skill has changed since that copy was made. A `.git` folder in a copy is your own file: it moves into the source, and the sync stops if the source has one at that place.
 

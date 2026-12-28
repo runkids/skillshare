@@ -180,3 +180,21 @@ func TestPrefixedUpgrade_FollowsIgnoreRules(t *testing.T) {
 		})
 	}
 }
+
+// A sync that fails after the rename leaves the record for the next one. Junk a
+// tool changes in between is no edit.
+func TestPrefixedUpgrade_RecordLeavesOutJunk(t *testing.T) {
+	_, target := upgradedFixture(t, "review")
+	copied := filepath.Join(target, "repo-review")
+	manifest, err := ReadManifest(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSwitchFile(t, filepath.Join(copied, ".DS_Store"), "junk")
+	manifest.recordRenamed("repo-review", copied, nil)
+	writeSwitchFile(t, filepath.Join(copied, ".DS_Store"), "other junk")
+
+	if manifest.Rewritten["repo-review"] == "" || manifest.KeepCopy("repo-review", copied, nil) {
+		t.Errorf("want the copy recorded and still unedited, got record %q", manifest.Rewritten["repo-review"])
+	}
+}

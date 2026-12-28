@@ -40,9 +40,7 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 		return legacyName, nil
 	}
 
-	if mode == "copy" {
-		manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
-	}
+	manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
 	if err := os.Rename(legacyPath, desiredPath); err != nil {
 		return "", fmt.Errorf("failed to rename managed target entry %s -> %s: %w", legacyName, desiredName, err)
 	}
