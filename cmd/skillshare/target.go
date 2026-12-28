@@ -356,12 +356,13 @@ func resolveTargetsToRemove(cfg *config.Config, opts *targetRemoveOptions) ([]st
 
 // backupTargets creates backups for targets before removal
 func backupTargets(cfg *config.Config, toRemove []string, width int) {
+	run := backup.NewRun(backup.BackupDir(), time.Now(), true)
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
+		backupPath, err := run.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -370,7 +371,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 	}
 
 	// Also backup agent directories for targets being removed.
-	backupDir, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	_, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil || len(agentTargets) == 0 {
 		return
 	}
@@ -382,7 +383,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if _, ok := removeSet[at.name]; !ok {
 			continue
 		}
-		bp, bErr := backup.CreateInDir(backupDir, backup.AgentsEntry(at.name), at.agentPath, at.source)
+		bp, bErr := run.Create(backup.AgentsEntry(at.name), at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {

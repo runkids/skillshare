@@ -329,6 +329,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "snapshotTime",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Find the newest manual backup slot"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "ListTargetsWithBackups",
     "callee": "os.ReadDir",
     "root": "backupDir",
