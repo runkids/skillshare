@@ -95,6 +95,8 @@ skillshare push --dry-run
 
 ## 충돌 처리
 
+Git이 `fetch first` 또는 `non-fast-forward`를 표시하면 원격의 새 커밋을 먼저 가져오세요. `[remote rejected]`가 표시되면 오류 위에 있는 서버의 설명을 확인하세요. 풀을 실행해도 브랜치 보호 규칙이나 파일 크기 제한은 해제되지 않습니다.
+
 remote에 더 새로운 커밋이 있는 경우:
 
 ```bash

@@ -144,7 +144,11 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 		}
 		return dt
 	}
-	manifest, _ := ssync.ReadManifest(sc.Path)
+	manifest, err := ssync.ReadManifest(sc.Path)
+	if err != nil {
+		dt.Items = append(dt.Items, diffItem{Skill: "(sync manifest)", Action: "skip", Reason: "failed to read manifest: " + err.Error(), Kind: kindSkill})
+		return dt
+	}
 	validNames := resolution.NamesToKeep(mode, sc.Path, manifest)
 	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 	renamedFrom := ssync.RenamedFrom(legacyNames)

@@ -29,6 +29,12 @@ func conflictedServerRepo(t *testing.T) (*Server, string, string) {
 	testutil.RunGit(t, "", "init", "--bare", remote)
 	testutil.RunGit(t, src, "remote", "add", "origin", remote)
 	testutil.RunGit(t, src, "push", "-u", "origin", "HEAD")
+	const start = "# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n"
+	const end = "# END SKILLSHARE MANAGED\n"
+	pushRemoteFile(t, remote, ".gitignore", start+"_remote/\n"+end)
+	if err := os.WriteFile(filepath.Join(src, ".gitignore"), []byte(start+"_local/\n"+end), 0644); err != nil {
+		t.Fatal(err)
+	}
 	pushRemoteFile(t, remote, "shared file.md", "remote\n")
 	pushRemoteFile(t, remote, "removed.md", "remote edit\n")
 	pushRemoteFile(t, remote, "remote-only.md", "keep remote\n")
@@ -110,6 +116,10 @@ func TestHandlePull_ResolveConflictsPreservesBothHistories(t *testing.T) {
 				if _, err := os.Stat(filepath.Join(src, path)); err != nil {
 					t.Fatalf("lost non-conflicting file %s: %v", path, err)
 				}
+			}
+			ignore := testutil.RunGit(t, src, "show", "HEAD:.gitignore")
+			if !strings.Contains(ignore, "_local/") || !strings.Contains(ignore, "_remote/") {
+				t.Fatalf("missing managed rules: %q", ignore)
 			}
 			metadata, err := os.ReadFile(filepath.Join(src, ".metadata.json"))
 			if err != nil || !strings.Contains(string(metadata), `"local-only"`) || !strings.Contains(string(metadata), `"remote-only"`) {

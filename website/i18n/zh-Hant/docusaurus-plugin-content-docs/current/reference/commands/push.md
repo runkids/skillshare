@@ -95,6 +95,8 @@ skillshare push --dry-run
 
 ## 衝突處理
 
+Git 回報 `fetch first` 或 `non-fast-forward` 時，請先拉取遠端的新提交。若看到 `[remote rejected]`，請查看錯誤訊息上方的伺服器說明。拉取無法解除分支保護或檔案大小限制。
+
 如果 remote 有較新的 commits：
 
 ```bash

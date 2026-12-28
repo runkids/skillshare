@@ -1727,3 +1727,152 @@ func TestInitRemoteWithRulesButNoSkills(t *testing.T) {
 		t.Fatal("created competing attributes before the first pull")
 	}
 }
+
+func TestInitRemoteRootWithoutSkills(t *testing.T) {
+	for _, name := range []string{"agents/helper.md", "extras/rules/guide.md", "README.md"} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			os.Remove(sb.ConfigPath)
+			base := filepath.Dir(sb.SourcePath)
+			work := filepath.Join(sb.Root, "remote-work")
+			sb.WriteFile(filepath.Join(work, name), "remote")
+			rules := "remote.cache\n"
+			if name != "README.md" {
+				rules += "/config.yaml\n"
+			}
+			sb.WriteFile(filepath.Join(work, ".gitignore"), rules)
+			sb.WriteFile(filepath.Join(base, ".gitignore"), "local.cache\n")
+			remote := createSkillsRemote(t, sb.Root, nil)
+			args := []string{"init", "--remote", remote, "--no-copy", "--no-targets", "--no-skill"}
+			preview := sb.RunCLI(append(args, "--dry-run")...)
+			preview.AssertSuccess(t)
+			preview.AssertOutputContains(t, "→ this machine")
+			if sb.FileExists(filepath.Join(base, name)) {
+				t.Fatal("dry run wrote remote content")
+			}
+			result := sb.RunCLI(args...)
+			result.AssertSuccess(t)
+			result.AssertOutputContains(t, "Pulled")
+			if got := sb.ReadFile(filepath.Join(base, name)); got != "remote" {
+				t.Fatalf("unexpected %s: %s", name, got)
+			}
+			ignore := sb.ReadFile(filepath.Join(base, ".gitignore"))
+			for _, rule := range []string{"remote.cache", "local.cache", "/config.yaml"} {
+				if !strings.Contains(ignore, rule) {
+					t.Errorf("missing %s in %q", rule, ignore)
+				}
+			}
+			sb.RunCLI("push").AssertSuccess(t)
+			if files := testutil.RunGit(t, base, "ls-files", "config.yaml"); files != "" {
+				t.Fatalf("tracked machine config: %s", files)
+			}
+		})
+	}
+}
+
+func TestInitRemoteRootConfigStaysLocal(t *testing.T) {
+	for _, tracked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("tracked=%v", tracked), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			os.Remove(sb.ConfigPath)
+			work := filepath.Join(sb.Root, "remote-work")
+			sb.WriteFile(filepath.Join(work, "agents", "helper.md"), "helper")
+			if tracked {
+				sb.WriteFile(filepath.Join(work, "config.yaml"), "from remote")
+			}
+			remote := createSkillsRemote(t, sb.Root, nil)
+			result := sb.RunCLI("init", "--remote", remote, "--git-root", "root", "--no-copy", "--no-targets", "--no-skill")
+			result.AssertSuccess(t)
+			if tracked {
+				result.AssertOutputContains(t, "remote tracks machine-specific config.yaml")
+				result.AssertOutputNotContains(t, "skillshare push")
+				result.AssertOutputNotContains(t, "Pulled")
+			} else {
+				result.AssertOutputContains(t, "1 agent")
+				if !sb.FileExists(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "helper.md")) {
+					t.Fatal(result.Output())
+				}
+			}
+			if files := testutil.RunGit(t, filepath.Dir(sb.SourcePath), "ls-files", "config.yaml"); files != "" {
+				t.Fatalf("tracked machine config: %s", files)
+			}
+		})
+	}
+}
+
+func TestInitExistingRootRemoteWithHistory(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "--git-root", "root", "--no-copy", "--no-targets", "--no-skill").AssertSuccess(t)
+	base := filepath.Dir(sb.SourcePath)
+	before := testutil.RunGit(t, base, "rev-parse", "HEAD")
+	sb.WriteFile(filepath.Join(sb.Root, "remote-work", "README.md"), "remote")
+	remote := createSkillsRemote(t, sb.Root, nil)
+	result := sb.RunCLI("init", "--remote", remote)
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "skillshare pull")
+	result.AssertOutputNotContains(t, "skillshare push")
+	if after := testutil.RunGit(t, base, "rev-parse", "HEAD"); before != after {
+		t.Fatalf("local history changed from %s to %s", before, after)
+	}
+}
+
+func TestInitRemoteRootUsesInspectedBranch(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "main", map[string]string{"README.md": "# Main"})
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "trunk", map[string]string{"agents/helper.md": "helper"})
+	testutil.RunGit(t, remote, "tag", "trunk", "refs/heads/trunk")
+	result := sb.RunCLI("init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--no-skill")
+	result.AssertSuccess(t)
+	base := filepath.Dir(sb.SourcePath)
+	if branch := testutil.RunGit(t, base, "rev-parse", "--abbrev-ref", "@{upstream}"); branch != "origin/trunk" {
+		t.Fatalf("upstream = %q, want origin/trunk", branch)
+	}
+	if !sb.FileExists(filepath.Join(base, "agents", "helper.md")) {
+		t.Fatal(result.Output())
+	}
+}
+
+func TestInitRemoteRootRefusesLinkedIgnore(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	base := filepath.Dir(sb.SourcePath)
+	private := filepath.Join(sb.Home, "private")
+	sb.WriteFile(private, "keep local")
+	if err := os.Symlink(private, filepath.Join(base, ".gitignore")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	work := filepath.Join(sb.Root, "remote-work")
+	sb.WriteFile(filepath.Join(work, "README.md"), "remote")
+	sb.WriteFile(filepath.Join(work, ".gitignore"), "*.tmp\n")
+	remote := createSkillsRemote(t, sb.Root, nil)
+	result := sb.RunCLI("init", "--remote", remote, "--no-copy", "--no-targets", "--no-skill")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, ".gitignore")
+	if got := sb.ReadFile(private); got != "keep local" {
+		t.Fatalf("changed linked file: %q", got)
+	}
+}
+
+func TestInitRemoteRootAlreadyLinked(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	base := filepath.Dir(sb.SourcePath)
+	sb.WriteFile(filepath.Join(sb.Root, "remote-work", "agents", "helper.md"), "remote")
+	remote := createSkillsRemote(t, sb.Root, nil)
+	testutil.RunGit(t, base, "init")
+	testutil.ConfigureGitUser(t, base)
+	testutil.RunGit(t, base, "remote", "add", "origin", remote)
+	result := sb.RunCLI("init", "--remote", remote, "--no-copy", "--no-targets", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "skillshare pull")
+	result.AssertOutputNotContains(t, "skillshare push")
+	result.AssertOutputNotContains(t, "Pulled")
+}

@@ -684,7 +684,12 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	} else {
 		// Legacy lookups read the manifest in both modes: a merge link the manifest
 		// records may be another skill's, which this skill takes over.
-		manifest, _ := sync.ReadManifest(sc.Path)
+		manifest, err := sync.ReadManifest(sc.Path)
+		if err != nil {
+			r.errMsg = fmt.Sprintf("failed to read manifest: %v", err)
+			dp.add(len(resolution.Skills))
+			return r
+		}
 		sourceSkills := resolution.NamesToKeep(mode, sc.Path, manifest)
 		legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 		if mode == "copy" {

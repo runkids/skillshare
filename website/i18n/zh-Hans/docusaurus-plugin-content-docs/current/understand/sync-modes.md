@@ -125,7 +125,7 @@ skills/                         ~/.cursor/skills/
 每次运行 `skillshare sync` 时，都会将每个 source skill 的校验和与 manifest 中存储的值进行比较：
 
 - **校验和相同** → 跳过该 skill（速度快）
-- **校验和不同** → 更新未修改的副本。对于已编辑或无法验证的副本，sync 会保留并在警告中列出名称。即使来源未变，也可用 `skillshare diff` 检查修改。使用 `--force` 前请先保存需要的修改。 旧版 `prefixed` 副本若缺少改名后的校验和，可能需要检查后强制更新一次。
+- **校验和不同** → 更新未修改的副本。对于已编辑或无法验证的副本，sync 会保留并在警告中列出名称。即使来源未变，也可用 `skillshare diff` 检查修改。使用 `--force` 前请先保存需要的修改。v0.38.10 及更早版本建立的 `prefixed` 副本，只要未修改也会更新；但如果 skill 的 `name:` 写法是 sync 无法还原的，例如带有注释或 YAML 标签，请先检查副本，再执行一次 `sync --force`。
 - **`--force`** → 无论校验和如何，都覆盖所有受管理的 skill
 
 ### Manifest 生命周期
@@ -189,7 +189,7 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链接，不需要 `--force`。其他项目会保留，直到运行 `sync --force`：自建的文件夹（manifest 没有记录），以及 copy 模式创建后被编辑过，或被放入 `.git` 文件夹的副本。为 `prefixed` naming 而被 copy 模式改写 `name:` 的副本，也视为已编辑。如果在同一次 sync 中同时更改 `target_naming`，副本会获得新的条目名称，因此无论是否被编辑过，都会作为孤儿条目被移除；普通 `sync` 的备份中会保留它。
+copy 模式创建且未被编辑的副本，会在这次 sync 中被替换为链接，不需要 `--force`。其他项目会保留，直到运行 `sync --force`：自建的文件夹（manifest 没有记录），以及 copy 模式创建后被编辑过，或被放入 `.git` 文件夹的副本。如果在同一次 sync 中同时更改 `target_naming`，条目名称会改变：旧名称下未被编辑的副本会作为孤儿条目被移除，被编辑过或无法验证的则会保留。
 
 切换到 symlink 模式时，整个 target 文件夹会被替换为链接。skillshare 创建的链接和未被编辑的副本会被移除，你自己的文件会移入 source。如果 target 中的文件与 source 的版本不同，或者有已被移动或卸载的 skill 的已编辑副本，或者有链接指向 source 之外的文件夹，sync 会在做任何更改之前停止，并列出它们的名称。请把你的修改复制到 source 后再次 sync，或运行 `sync --force` 保留 source 的版本。source 中没有对应条目的链接需要手动删除。copy 模式为 `prefixed` naming 改写的 `name:` 不算编辑，除非 source 的 skill 在创建该副本后有变更。副本中的 `.git` 文件夹是你自己的文件：它会移入 source；如果 source 的相同位置已有 `.git`，sync 会停止。
 

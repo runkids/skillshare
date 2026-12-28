@@ -69,6 +69,8 @@ stdin 或 stdout 不是終端機時（CI、腳本、AI agent），`init` 不會�
 
 搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。已在 source 資料夾中的 skill 會在被 repo 版本取代之前複製到 trash，其他被取代的檔案（例如 agent）會儲存到[檔案歷史](./backup.md#file-history)。沒有終端機時的輸出不含顏色或控制碼。
 
+全新設定 `root` 時，即使預設分支只有 agents、extras 或 README，也會拉取。兩邊的 `.gitignore` 規則都會保留，本機規則放在最後。`config.yaml` 只留在本機，若遠端已追蹤此檔案，請先在遠端取消追蹤再拉取。既有的本機 root 倉庫會保留歷史，請先執行 `skillshare pull` 再推送。
+
 `init` 只會建立 skills source 目錄。旁邊的 `agents/` 目錄會由第一個新增 agent 的指令（例如 `skillshare install`）建立；若要手動撰寫 agent，請先建立該資料夾。使用 `--git-root agents` 時，init 會建立它以便 git 管理。檔案格式請見 [Agents](/docs/understand/agents)。
 
 :::info Universal target
@@ -149,7 +151,7 @@ skillshare init -p --discover --select cursor --mode copy
 | 旗標 | 說明 |
 |------|-------------|
 | `--source, -s <path>` | 自訂 source 目錄（也可在摘要的 **Change settings** 修改） |
-| `--remote <url>` | 設定 git remote（隱含 `--git`）。已有 skills 的 repo 會被 pull 下來；同名 skill 使用 repo 版本 |
+| `--remote <url>` | 設定 git remote（隱含 `--git`）。已有 skills 的 repo 會被 pull 下來；同名 skill 使用 repo 版本。全新設定 `root` 時，預設分支沒有技能也會拉取。 |
 | `--project, -p` | 在目前目錄初始化專案層級的 skills |
 | `--copy-from, -c <name\|path>` | 從特定 CLI 或路徑複製 skills |
 | `--no-copy` | 以空的 source 開始（跳過複製提示） |

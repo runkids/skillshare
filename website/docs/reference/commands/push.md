@@ -96,6 +96,8 @@ skillshare push --dry-run
 
 ## Conflict Handling
 
+Git reports `fetch first` or `non-fast-forward` when the remote has commits you need to pull. If you see `[remote rejected]`, check the server’s reason above the error. Pulling cannot fix a branch protection rule or a file size limit.
+
 If the remote has newer commits:
 
 ```bash

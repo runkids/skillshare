@@ -127,7 +127,54 @@ func (m *Manifest) KeepCopy(name, dir string, ignorePatterns []string) bool {
 	if sum := m.Rewritten[name]; sum != "" {
 		recorded = sum
 	}
-	return !matchesCopy(dir, ignorePatterns, recorded) || hasGitDir(dir)
+	return !matchesCopy(dir, nil, ignorePatterns, recorded) && !m.onlyRenamed(name, dir, ignorePatterns) || hasGitDir(dir)
+}
+
+// onlyRenamed reports whether the copy at dir differs from the source it was
+// made from only by the name: that prefixed naming wrote. Releases up to
+// v0.38.10 did not record Rewritten, and the source may have changed since, so
+// the original name: is put back and the folder checked against the source's
+// checksum. Writing the name again must then give this very SKILL.md, or what
+// the user added to the name: line would be lost with it. Prefixed naming only
+// ever puts "<repo>-" in front of the original name.
+func (m *Manifest) onlyRenamed(name, dir string, ignorePatterns []string) bool {
+	if m.Naming[name] != "prefixed" || m.Rewritten[name] != "" {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
+	if err != nil {
+		return false
+	}
+	for i, r := range name {
+		if r != '-' {
+			continue
+		}
+		for _, quote := range []string{"", `"`, "'"} {
+			original, err := utils.WithFrontmatterValue(string(data), "name", quote+name[i+1:]+quote)
+			if err != nil {
+				continue
+			}
+			delivered, err := utils.WithFrontmatterValue(original, "name", name)
+			if err == nil && delivered == string(data) && matchesCopy(dir, []byte(original), ignorePatterns, m.Managed[name]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// recordRenamed records what onlyRenamed proves while the entry still has the
+// name: it was given, as that proof is gone once the folder is renamed.
+func (m *Manifest) recordRenamed(name, dir string, ignorePatterns []string) {
+	if !m.onlyRenamed(name, dir, ignorePatterns) {
+		return
+	}
+	if sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns)); err == nil {
+		if m.Rewritten == nil {
+			m.Rewritten = make(map[string]string)
+		}
+		m.Rewritten[name] = sum
+	}
 }
 
 // CopyRenameReason reports both the rename and any local edits kept after it.
@@ -148,14 +195,16 @@ func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool 
 	if !ok || recorded == manifestSymlink {
 		return false
 	}
-	return matchesCopy(dir, ignorePatterns, recorded)
+	return matchesCopy(dir, nil, ignorePatterns, recorded)
 }
 
-func matchesCopy(dir string, ignorePatterns []string, recorded string) bool {
-	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
+// matchesCopy reports whether dir hashes to recorded, with skillFile in place
+// of its SKILL.md unless that is nil.
+func matchesCopy(dir string, skillFile []byte, ignorePatterns []string, recorded string) bool {
+	sum, err := dirChecksum(dir, skillFile, copyHashPatterns(ignorePatterns))
 	if err == nil && sum != recorded {
 		// A former ! rule may have included files the current patterns skip.
-		sum, err = DirChecksum(dir)
+		sum, err = dirChecksum(dir, skillFile, nil)
 	}
 	return err == nil && sum == recorded
 }

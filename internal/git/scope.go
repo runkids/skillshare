@@ -762,7 +762,7 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 		cmd.Dir = root
 		cmd.Env = append(cmd.Env, env...)
 		out, err := cmd.Output()
-		return strings.TrimSpace(string(out)), err
+		return strings.TrimSuffix(string(out), "\n"), err
 	}
 	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 {
 		index, err := run("rev-parse", "--git-path", "index")
@@ -790,7 +790,7 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 			return "", err
 		}
 	}
-	status, err := run(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
+	status, err := run(previewStatusArgs(pathspec)...)
 	if err != nil {
 		return "", err
 	}

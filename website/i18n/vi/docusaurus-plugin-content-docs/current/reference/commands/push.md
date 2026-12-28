@@ -96,6 +96,8 @@ skillshare push --dry-run
 
 ## Xử lý xung đột {#conflict-handling}
 
+Khi Git báo `fetch first` hoặc `non-fast-forward`, hãy kéo các commit mới từ remote trước. Nếu thấy `[remote rejected]`, hãy xem lý do máy chủ đưa ra phía trên lỗi. Việc kéo không thể gỡ bỏ quy tắc bảo vệ nhánh hoặc giới hạn kích thước tệp.
+
 Nếu remote có các commit mới hơn:
 
 ```bash

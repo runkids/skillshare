@@ -155,6 +155,15 @@ describe('resourceGroups', () => {
       groups[0].rows[0].detail,
     ]).toEqual([0, '_repo/skills/claude/fix', 'sync.skipped.ambiguousVariant', undefined]);
   });
+  it('shows an unreadable manifest as a problem force cannot fix', () => {
+    const reason = 'failed to read manifest: permission denied';
+    const diffs: DiffTarget[] = [
+      { target: 'claude', items: [{ skill: '(sync manifest)', action: 'skip', reason }] },
+    ];
+    const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), true);
+    const { text, detail, counts } = groups[0].rows[0];
+    expect([text, detail, counts, countEdited(groups)]).toEqual([null, reason, false, 0]);
+  });
   it('counts the skills of an empty source folder only when force removes them', () => {
     const reason = 'kept 2 skills from /src/nas, which is empty';
     const diffs: DiffTarget[] = [

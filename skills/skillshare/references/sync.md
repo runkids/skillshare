@@ -161,6 +161,8 @@ skillshare push --pull         # Merge remote changes, push, then sync targets
 skillshare push --dry-run      # Preview
 ```
 
+Git reports `fetch first` or `non-fast-forward` when the remote has commits you need to pull. If you see `[remote rejected]`, check the server’s reason above the error. Pulling cannot fix a branch protection rule or a file size limit.
+
 At `git_root: root`, unpushed commits that add or modify `config.yaml` (including
 its directory tree) block push, `--pull`, and `--dry-run`. Unpushed means on no
 ref of the push remote (upstream remote, or `origin` before the first push);
@@ -192,7 +194,7 @@ skillshare pull                # Pull + sync
 skillshare pull --dry-run      # Preview
 ```
 
-If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
+Even on the first pull, skillshare merges `.metadata.json` by entry and combines additions to the managed block in `.gitignore`. A rule removed on either machine stays removed. Conflicting edits outside the block still require manual resolution. Other conflicts stop the pull, undo the merge and list the affected files.
 
 **Project mode:** Use `git pull` directly, then `skillshare sync`.
 
