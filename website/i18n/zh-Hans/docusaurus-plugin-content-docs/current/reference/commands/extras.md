@@ -72,9 +72,9 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 在 **让目标读取这些笔记** 选择 **连接** 或 **设置**，选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。预览后若文件变动，需重新确认。 如果同时读到两种模式（`mixed_modes`），请在 **Extras → AGENTS.md** 从其中一个文件移除整段 `skillshare:memory`（含首尾标记），只保留一份。 保留其他内容与指派，修改前会备份。
 
-先连接至少一个目标，再选择 **记忆工具 → 检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
+先连接至少一个目标，再选择 Memory 标签页最上方的 **检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
 
-**记忆工具 → 复制指引** 会复制第一个已设置的模式，默认为 `passive`。要指定模式可在连接窗口选择，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
+在 **让目标读取这些笔记** 打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
 
 ### `extras init`
 
