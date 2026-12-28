@@ -44,7 +44,6 @@ export function usePanZoom({
 }) {
   const box = useRef<HTMLElement>(null);
   const world = useRef<HTMLDivElement>(null);
-  const grid = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
   /** What is on screen, and where a zoom is taking it. */
   const view = useRef({ x: 0, y: 0, k: 1 });
@@ -74,7 +73,6 @@ export function usePanZoom({
     el.classList.toggle('glide', glide);
     el.style.willChange = 'transform';
     el.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
-    if (grid.current) grid.current.style.transform = `translate(${x % 24}px, ${y % 24}px)`;
     if (percent.current) percent.current.textContent = `${Math.round(k * 100)}%`;
     // Drop the layer once the map rests, so text is drawn sharp at the new size.
     clearTimeout(rest.current);
@@ -373,7 +371,6 @@ export function usePanZoom({
     still: () => performance.now() - wheeled.current > 250,
     box,
     world,
-    grid,
     percent,
     onPointerDown,
     onPointerMove,

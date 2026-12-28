@@ -1,23 +1,23 @@
-import { KINDS, fits, type Group, type Kind, type RelationMap } from './mapModel';
+import {
+  KINDS,
+  SOURCES,
+  feedsOf,
+  fits,
+  type Group,
+  type Kind,
+  type RelationMap,
+  type Source,
+} from './mapModel';
 
 /** The map in its own pixels; zooming scales the whole of it. */
 export const MAP = {
   w: 1200,
   top: 36,
-  source: { x: 0, w: 172, h: 46 },
+  source: { x: 0, w: 172, h: 52, gap: 14 },
   /** `low` and `near` are the height of a kind with nothing in it, and the gap after it. */
   kind: { x: 252, w: 236, h: 56, gap: 35, low: 36, near: 16 },
   dest: { x: 936, w: 264 },
 } as const;
-
-export const SOURCES = ['skills', 'agents', 'extras', 'config'] as const;
-export type Source = (typeof SOURCES)[number];
-export const FEEDS: Record<Source, Kind[]> = {
-  skills: ['skill'],
-  agents: ['agent'],
-  extras: ['extra'],
-  config: ['mcp', 'hooks', 'plugin'],
-};
 
 export interface Edge {
   id: string;
@@ -44,6 +44,9 @@ export interface MapLayout {
   /** How far down the sources and the library have moved. */
   lift: number;
   kindY: Record<Kind, number>;
+  /** The sources that bring something, and the kinds each brings. */
+  sources: Source[];
+  feeds: Record<Source, Kind[]>;
   sourceY: Record<Source, number>;
   /** By the id of the group on the card. */
   destY: Map<string, number>;
@@ -87,34 +90,46 @@ export function mapLayout(map: RelationMap, groups: Group[], shared: boolean, li
   }
   const last = KINDS[KINDS.length - 1];
   const least = kindY[last] - lift + kindH[last] + 4;
-  const cardH = 78;
+  const cardH = 58;
   const count = groups.length;
   const step =
     count > 1
-      ? Math.max(cardH + 8, Math.min(shared ? 90 : 106, (least - top - 4 - cardH) / (count - 1)))
+      ? Math.max(cardH + 8, Math.min(shared ? 70 : 86, (least - top - 4 - cardH) / (count - 1)))
       : 0;
   const tall = (count - 1) * step + cardH;
   const first = Math.max(top, Math.round(top + (least - top - 4 - tall) / 2));
   const destY = new Map(groups.map((g, i) => [g.id, Math.round(first + i * step)]));
-  const sourceY = Object.fromEntries(
-    SOURCES.map((s) => {
-      const fed = FEEDS[s];
-      const end = fed[fed.length - 1];
-      return [s, (kindY[fed[0]] + kindY[end] + kindH[end]) / 2 - source.h / 2];
-    }),
-  ) as Record<Source, number>;
+  const feeds = feedsOf(map);
+  const sources = SOURCES.filter((s) => feeds[s].length > 0);
+  // Each stands beside the kinds it brings, and below the one before it.
+  const sourceY = {} as Record<Source, number>;
+  let free = -Infinity;
+  for (const s of sources) {
+    const fed = feeds[s];
+    const end = fed[fed.length - 1];
+    const beside = (kindY[fed[0]] + kindY[end] + kindH[end]) / 2 - source.h / 2;
+    sourceY[s] = Math.round(Math.max(beside, free));
+    free = sourceY[s] + source.h + source.gap;
+  }
 
   const edges: Edge[] = [];
-  for (const s of SOURCES)
-    FEEDS[s].forEach((k, i) => {
-      const y0 = port(i, FEEDS[s].length, sourceY[s], source.h);
+  for (const s of sources)
+    feeds[s].forEach((k, i) => {
+      const y0 = port(i, feeds[s].length, sourceY[s], source.h);
+      const into = sources.filter((other) => feeds[other].includes(k));
       edges.push({
         id: `s:${s}>k:${k}`,
         from: `s:${s}`,
         to: `k:${k}`,
         kind: k,
         out: false,
-        ...curve(source.x + source.w, y0, kind.x, kindY[k] + kindH[k] / 2, 38),
+        ...curve(
+          source.x + source.w,
+          y0,
+          kind.x,
+          port(into.indexOf(s), into.length, kindY[k], kindH[k]),
+          38,
+        ),
       });
     });
   const meets = (k: Kind, g: Group) => g.dests.some((d) => fits(map, k, d));
@@ -138,7 +153,18 @@ export function mapLayout(map: RelationMap, groups: Group[], shared: boolean, li
       });
     });
   }
-  return { h: Math.max(least, first + tall + 4), cardH, kindH, lift, kindY, sourceY, destY, edges };
+  return {
+    h: Math.max(least, first + tall + 4),
+    cardH,
+    kindH,
+    lift,
+    kindY,
+    sources,
+    feeds,
+    sourceY,
+    destY,
+    edges,
+  };
 }
 
 /** One card and what reaches it, brought together so both can be read at once. */
@@ -168,7 +194,7 @@ export function besideCard(layout: MapLayout, id: string, kinds: Kind[]): Focus 
   });
   const library = ends(rows);
   const lift = Math.max(0, Math.round(middle - (library.top + library.bottom) / 2));
-  const sources = SOURCES.filter((s) => FEEDS[s].some((k) => kinds.includes(k)));
+  const sources = layout.sources.filter((s) => layout.feeds[s].some((k) => kinds.includes(k)));
   const moved = [
     ...rows,
     ...sources.map((s): [number, number] => {

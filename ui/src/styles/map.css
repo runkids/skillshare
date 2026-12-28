@@ -72,7 +72,7 @@
     touch-action: none;
     user-select: none;
   }
-  /* The page can have dots of its own, which would stay put behind the map's. */
+  /* The page can have dots of its own, which would show between the map's. */
   :root:is([data-theme='playful'], [data-custom]:not([data-glass='surfaces'])) .ss-map {
     background: var(--bg);
   }
@@ -86,9 +86,10 @@
     height: auto;
     background: var(--bg);
   }
+  /* The dots are the table the map lies on: they stay put while it moves and grows. */
   .ss-map-grid {
     position: absolute;
-    inset: -24px;
+    inset: 0;
     background-image: radial-gradient(var(--line-2) 1px, transparent 1px);
     background-size: 24px 24px;
     opacity: 0.55;
@@ -245,9 +246,6 @@
     gap: 5px;
     font-size: inherit;
     line-height: inherit;
-    color: var(--ok);
-  }
-  .ss-map-card .state.warn b {
     color: var(--warn);
   }
   .ss-map-card .state b::before {
@@ -340,7 +338,7 @@
     }
   }
 
-  /* How many go along a line, where it ends. */
+  /* How many get through a line a filter holds some back from; pressing it says which. */
   .ss-map-chip {
     position: absolute;
     display: grid;
@@ -352,40 +350,30 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1;
-    /* In the colour of its line, which is set on it. */
-    color: var(--c);
-    background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--c) 50%, var(--surface));
+    color: var(--warn);
+    background: var(--warn-bg);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
     border-radius: 99px;
-    pointer-events: none;
+    cursor: pointer;
     transform: translate(-50%, -50%);
-    transition: opacity 0.12s;
+    transition:
+      opacity 0.12s,
+      border-color 0.12s,
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
     animation: fadeIn 0.2s ease-out 0.5s backwards;
   }
   .ss-map-chip.off {
     opacity: 0;
     pointer-events: none;
   }
-  /* A filter holds some back: pressing it says which. */
-  .ss-map-chip.short {
-    color: var(--warn);
-    background: var(--warn-bg);
-    border-color: color-mix(in srgb, var(--warn) 35%, transparent);
-    cursor: pointer;
-    pointer-events: auto;
-    transition:
-      opacity 0.12s,
-      border-color 0.12s,
-      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
-  }
-  .ss-map-chip.short:active {
+  .ss-map-chip:active {
     transform: translate(-50%, -50%) scale(0.97);
   }
-  .ss-map-chip.short[aria-expanded='true'] {
+  .ss-map-chip[aria-expanded='true'] {
     border-color: var(--warn);
   }
   @media (hover: hover) and (pointer: fine) {
-    .ss-map-chip.short:hover {
+    .ss-map-chip:hover {
       border-color: var(--warn);
     }
   }
@@ -524,7 +512,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  .ss-map-menu :is(button, a) {
+  .ss-map-menu :is(button, a, .row) {
     display: flex;
     flex: none;
     align-items: center;

@@ -155,6 +155,11 @@ describe('groupDests', () => {
     });
     expect(groupDests(map).map((g) => g.dests.length)).toEqual([6, 1, 1]);
   });
+
+  it('puts a target that also takes extras below those that take only skills', () => {
+    const map = build({ extras: [extra('rules', ['/h/.claude/rules'])] });
+    expect(groupDests(map).map((g) => g.id)).toEqual(['cursor', 'claude']);
+  });
 });
 
 describe('draft', () => {

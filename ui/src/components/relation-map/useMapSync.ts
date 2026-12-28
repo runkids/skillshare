@@ -1,35 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  useDiffQuery,
-  useExtrasDiffQuery,
-  useHooksQuery,
-  useMcpQuery,
-  useSyncedTargetsQuery,
-} from '../../hooks/useSharedQueries';
+import type { AvailableTarget, Target } from '../../api/client';
 import { plural, useT } from '../../i18n';
 import { invalidate } from '../../lib/queryEvents';
-import { staleTimes } from '../../lib/queryKeys';
-import {
-  extraGroups,
-  resourceGroups,
-  reviewSyncConfig,
-  runErrorText,
-  runSync,
-  syncItems,
-  type Part,
-  type SyncItem,
-} from '../sync/syncView';
+import { targetOf } from '../extras/TargetMark';
 import { mcpClient } from '../mcp/mcpView';
-import type { RelationMap } from './mapModel';
+import { runErrorText, runSync, type SyncItem } from '../sync/syncView';
+import { useSyncPlan } from '../sync/useSyncPlan';
+import { within, type RelationMap } from './mapModel';
 
-/** A part a sync leaves out: it has conflicts, or what it would write could not be worked out. */
-export interface Blocked {
-  part: 'mcp' | 'hooks';
-  error?: string;
-}
-
-const ALL: Set<Part> = new Set<Part>(['skill', 'agent', 'extra', 'mcp', 'hooks']);
+export type { Blocked } from '../sync/useSyncPlan';
 
 /** The destinations on the map that one change goes to. */
 export function destsOf(map: RelationMap, { group, targets }: SyncItem): string[] {
@@ -51,47 +31,52 @@ export function destsOf(map: RelationMap, { group, targets }: SyncItem): string[
   ];
 }
 
+/**
+ * The targets, by name, that a change goes to: the rule of `destsOf` for a page that lists targets
+ * and has no map. Keep the two in step.
+ */
+export function lateTargets(
+  items: SyncItem[],
+  targets: Target[],
+  known: AvailableTarget[],
+  accounts: Record<string, unknown> = {},
+): Set<string> {
+  const own = targets.filter((tg) => !tg.project);
+  const client = (name: string) => (accounts[name] ? name : mcpClient(name));
+  const late = new Set<string>();
+  for (const { row, group, targets: names } of items) {
+    if (!row.counts) continue;
+    if (group.root) {
+      for (const tg of targets) if (tg.project === group.root) late.add(tg.name);
+    } else if (group.part === 'extra') {
+      const path = group.path ?? '';
+      const name =
+        own.find((tg) => tg.configDir && within(path, tg.configDir))?.name ?? targetOf(path, known);
+      if (name && own.some((tg) => tg.name === name)) late.add(name);
+    } else {
+      for (const name of names)
+        for (const tg of own)
+          if (tg.name === name || (group.part === 'mcp' && client(tg.name) === mcpClient(name)))
+            late.add(tg.name);
+    }
+  }
+  return late;
+}
+
 /** What a sync would do now, and doing all of it. The same list and the same run as the Sync page with every part on. */
 export function useMapSync(map: RelationMap) {
   const t = useT();
   const queryClient = useQueryClient();
-  const targets = useSyncedTargetsQuery();
-  const diff = useDiffQuery();
-  const extras = useExtrasDiffQuery();
-  const mcp = useMcpQuery({ staleTime: staleTimes.extras });
-  const hooks = useHooksQuery({ staleTime: staleTimes.extras });
+  const { plan: base, ready, hasExtras } = useSyncPlan();
   const [error, setError] = useState('');
 
-  const plan = useMemo(() => {
-    const resources = resourceGroups(
-      diff.data?.diffs ?? [],
-      targets.data?.targets ?? [],
-      ALL,
-      false,
-      { skill: diff.data?.ignored_skills, agent: diff.data?.agent_ignored_skills },
-    ).groups;
-    const config = reviewSyncConfig(mcp.data?.plan, hooks.data?.plan);
-    const planned = syncItems([...resources, ...extraGroups(extras.data?.extras ?? [], false)]);
-    // A part with conflicts is left out of the sync as a whole.
-    const items = [
-      ...planned,
-      ...syncItems([
-        ...(config.mcpBlocked ? [] : config.mcpRows),
-        ...(config.hooksBlocked ? [] : config.hookRows),
-      ]),
-    ];
-    const blocked: Blocked[] = [
-      { part: 'mcp' as const, error: mcp.data?.previewError, conflict: config.mcpBlocked },
-      { part: 'hooks' as const, error: hooks.data?.previewError, conflict: config.hooksBlocked },
-    ].filter((x) => x.error || x.conflict);
-    return {
-      items,
-      config,
-      blocked,
-      count: planned.filter((i) => i.row.counts).length + config.count,
-      late: new Set(items.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i))),
-    };
-  }, [map, diff.data, targets.data, extras.data, mcp.data, hooks.data]);
+  const plan = useMemo(
+    () => ({
+      ...base,
+      late: new Set(base.items.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i))),
+    }),
+    [map, base],
+  );
   // A running sync keeps showing what it is doing, not what is left as each comparison comes back.
   const [doing, setDoing] = useState<typeof plan | null>(null);
 
@@ -103,7 +88,7 @@ export function useMapSync(map: RelationMap) {
     try {
       const { failures, listingError } = await runSync({
         resources: 'both',
-        extras: !!extras.data?.extras.length,
+        extras: hasExtras,
         ...plan.config.run,
         force: false,
       });
@@ -122,8 +107,7 @@ export function useMapSync(map: RelationMap) {
   };
   return {
     ...(doing ?? plan),
-    /** Not known yet, or the comparison itself failed: there is nothing to offer. */
-    ready: [diff, targets, extras, mcp, hooks].every((q) => q.data),
+    ready,
     running: !!doing,
     error,
     clearError: () => setError(''),

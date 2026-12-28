@@ -270,16 +270,6 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .ss-hand {
-    font: 400 17px/1.15 var(--fh);
-    color: var(--ink-2);
-  }
-  .ss-pinnote {
-    transition: transform 0.12s;
-  }
-  a.ss-pinnote:hover {
-    transform: translate(-1px, -1px);
-  }
   /* The floating selection bar rises from the bottom edge like a material arriving: blur 6 -> 0 and
    scale .97 -> 1 with the rise. It leaves the same way (bulkGhost in lib/exitGhost.ts). */
   .ss-bulk:not(.static) {

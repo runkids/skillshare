@@ -13,6 +13,7 @@ import {
   ChevronDown,
   FileCode,
   Folder,
+  GitBranch,
   List,
   LocateFixed,
   Maximize,
@@ -38,7 +39,7 @@ import { describeError } from '../mcp/mcpView';
 import type { SyncItem } from '../sync/syncView';
 import { previewReason } from '../targets/targetView';
 import MapBar from './MapBar';
-import { FindMenu, GroupMenu, LineMenu, type Anchor } from './MapMenus';
+import { FindMenu, GroupMenu, LineMenu, RepoMenu, type Anchor } from './MapMenus';
 import {
   canToggle,
   changedAlone,
@@ -52,25 +53,18 @@ import {
   withSharers,
 } from './mapDraft';
 import { KIND_ICON, KIND_LABEL, kindColor } from './mapLabels';
-import {
-  FEEDS,
-  MAP,
-  SOURCES,
-  besideCard,
-  chipSpots,
-  mapLayout,
-  type Edge,
-  type Source,
-} from './mapLayout';
+import { MAP, besideCard, chipSpots, mapLayout, type Edge } from './mapLayout';
 import {
   KINDS,
   NO_DRAFT,
+  broughtBy,
   entryOf,
   fate,
   fits,
   groupDests,
   isFiltered,
   modeOf,
+  reposOf,
   skillsOn,
   spread,
   taken,
@@ -79,6 +73,7 @@ import {
   type Fate,
   type Kind,
   type RelationMap as Model,
+  type Source,
 } from './mapModel';
 import { destsOf, useMapSync } from './useMapSync';
 import { usePanZoom } from './usePanZoom';
@@ -88,18 +83,12 @@ import { useDraftPreviews, useRelationMap } from './useRelationMap';
 type Menu =
   | { type: 'find'; kind: Kind; at: Anchor }
   | { type: 'group'; group: string; at: Anchor }
+  | { type: 'repos'; at: Anchor }
   | { type: 'line'; edge: string; at: Anchor };
 
-const FILE: Record<Source, string> = {
-  skills: 'skills/',
-  agents: 'agents/',
-  extras: 'extras/',
-  config: 'config.yaml',
-};
+const SOURCE_ICON = { repos: GitBranch, local: Folder, config: FileCode } as const;
 /** Logos a shared card shows before it counts the rest. */
 const LOGOS = 7;
-/** Past this many lines, only those a filter holds something back from say how many go along them. */
-const CHIPS = 14;
 /** Room a menu needs below its card before it opens above it instead. */
 const MENU_ROOM = 340;
 /** The kinds a sync covers besides skills. */
@@ -213,7 +202,6 @@ function LoadedMap({
   const {
     box,
     world,
-    grid,
     percent,
     onPointerDown,
     onPointerMove,
@@ -297,7 +285,7 @@ function LoadedMap({
       if (act[0] === 'd') shown.filter((x) => x.to === e.from).forEach(take);
     }
   }
-  const crowded = act?.[0] === 's' && FEEDS[act.slice(2) as Source].length > 1;
+  const crowded = act?.[0] === 's' && layout.feeds[act.slice(2) as Source].length > 1;
   // An MCP server that could be connected shows its line only while a card on it is picked.
   const offered = (e: Edge) =>
     map.items.mcp.length > 0 &&
@@ -506,37 +494,24 @@ function LoadedMap({
       card && !absent && !crowded && (offer || (on && lit.has(edge.id))) ? card : null;
     return { edge, dashed: !!dashed, opacity, label: labelled, f, offer, card, shown: on && !off };
   });
-  /* At rest a line says how many go along it. They stay in place while a card is lit, out of sight,
-     so coming back to rest does not play their entrance again. */
-  const counts = lines.flatMap(({ edge, card, shown }) => {
-    if (!card || !shown || one) return [];
+  /* At rest a line that a filter holds something back from says how many get through; the cards say
+     how many each target takes. They stay in place while a card is lit, out of sight, so coming back
+     to rest does not play their entrance again. */
+  const chips = lines.flatMap(({ edge, card, shown }) => {
+    if (!card || !shown || one || !isFiltered(edge.kind)) return [];
     const count = card.got[edge.kind];
     const total = map.items[edge.kind].length;
-    const short = isFiltered(edge.kind) && count < total;
-    return count > 0 || short ? [{ edge, card, count, total, short }] : [];
+    return count < total ? [{ edge, card, count, total }] : [];
   });
-  const chips = counts.length > CHIPS ? counts.filter((c) => c.short) : counts;
   const spots = chipSpots(chips.map((c) => c.edge));
-  const chip = ({ edge, card, count, total, short }: (typeof counts)[number]) => {
+  const chip = ({ edge, card, count, total }: (typeof chips)[number]) => {
     const [x, y] = spots.get(edge.id)!;
-    const filtered = isFiltered(edge.kind);
-    if (!short)
-      return (
-        <span
-          key={edge.id}
-          className={`ss-map-chip ${act ? 'off' : ''}`}
-          style={{ left: x, top: y, '--c': kindColor(edge.kind) } as CSSProperties}
-          aria-hidden="true"
-        >
-          {filtered ? `${count}/${total}` : count}
-        </span>
-      );
-    // The card says the same in words; this one opens what holds the rest back.
+    // Pressing it opens what holds the rest back.
     return (
       <button
         key={edge.id}
         type="button"
-        className={`ss-map-chip short ${act ? 'off' : ''}`}
+        className={`ss-map-chip ${act ? 'off' : ''}`}
         style={{ left: x, top: y }}
         disabled={locked || !!act}
         aria-label={`${t('relationMap.line', {
@@ -741,9 +716,11 @@ function LoadedMap({
     const gets = KINDS.flatMap((k) => {
       if (k === 'skill' && first.targets.length > 0 && !skillsOn(first, draft))
         return [t('targets.skillsOff')];
-      if (got[k] === 0) return [];
       const all = map.items[k].length;
-      return [`${isFiltered(k) && got[k] < all ? `${got[k]}/${all}` : got[k]} ${KIND_LABEL[k]}`];
+      // A filter that stops all of a kind is worth saying; a kind that never goes there is not.
+      const held = isFiltered(k) && got[k] < all && fits(map, k, first);
+      if (got[k] === 0 && !held) return [];
+      return [`${held ? `${got[k]}/${all}` : got[k]} ${KIND_LABEL[k]}`];
     });
     // A sync does not cover plugins, and leaves out a part with conflicts: of those nothing is known.
     const known =
@@ -756,8 +733,12 @@ function LoadedMap({
     const state = !known ? '' : who.some((d) => sync.late.has(d.id)) ? 'warn' : 'ok';
     const status = (
       <small className={`state ${state}`}>
-        {state && <b>{t(state === 'ok' ? 'targets.state.synced' : 'relationMap.flag.waiting')}</b>}
-        <span className="truncate">{gets.join(' · ') || t('projects.content.none')}</span>
+        {/* Only what waits is marked: a card with no mark is in step. */}
+        {state === 'warn' && <b>{t('relationMap.flag.waiting')}</b>}
+        <span className="truncate">
+          {[...(out ? [t('relationMap.only')] : []), ...gets].join(' · ') ||
+            t('projects.content.none')}
+        </span>
       </small>
     );
     return node(
@@ -771,12 +752,9 @@ function LoadedMap({
           {...hovers(id)}
         >
           {who.length > 1 ? (
-            <span className="two gap-1.5">
-              <span className="flex items-center gap-1.5">
-                <b>{label(who)}</b>
-                <small>{t('relationMap.same')}</small>
-              </span>
-              <span className="flex h-4 items-center gap-[7px]">
+            <span className="two pe-8">
+              <span className="flex h-[18px] items-center gap-[7px]" title={t('relationMap.same')}>
+                <b className="me-0.5 flex-none">{label(who)}</b>
                 {who.slice(0, LOGOS).map((d) => (
                   <AgentIcon key={d.id} target={d.id} size={16} />
                 ))}
@@ -794,7 +772,7 @@ function LoadedMap({
                 )}
               </span>
               <span className={`two ${group.dests.length > 1 ? 'pe-8' : ''}`}>
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1.5" title={first.path}>
                   <b className="truncate">{first.name}</b>
                   {first.type === 'account' && (
                     <span className="ss-tag" title={t('relationMap.account.tip')}>
@@ -803,9 +781,6 @@ function LoadedMap({
                   )}
                   {first.type === 'project' && <span className="ss-tag">{t('app.project')}</span>}
                 </span>
-                <small className={`truncate ${out ? '' : 'font-mono'}`} title={first.path}>
-                  {out ? t('relationMap.only') : first.path}
-                </small>
                 {status}
               </span>
             </>
@@ -875,7 +850,7 @@ function LoadedMap({
         }}
         onPointerCancel={endDrag}
       >
-        <div ref={grid} className="ss-map-grid" />
+        <div className="ss-map-grid" />
         <div ref={world} className="ss-map-world" style={{ width: MAP.w, height: layout.h }}>
           <div className="ss-map-head" style={at(MAP.source.x, lift)}>
             {t('relationMap.sources')}
@@ -905,15 +880,14 @@ function LoadedMap({
               />
             ))}
           </svg>
-          {SOURCES.map((source) => {
+          {layout.sources.map((source) => {
             const id = `s:${source}`;
-            const Icon = source === 'config' ? FileCode : Folder;
+            const Icon = SOURCE_ICON[source];
+            const y = layout.sourceY[source];
+            const repos = source === 'repos' ? reposOf(map).length : 0;
+            const brought = broughtBy(map, source);
             return (
-              <div
-                key={id}
-                className="ss-map-node"
-                style={place(MAP.source, layout.sourceY[source])}
-              >
+              <div key={id} className="ss-map-node" style={place(MAP.source, y)}>
                 <button
                   type="button"
                   className="ss-map-card"
@@ -922,9 +896,37 @@ function LoadedMap({
                   onClick={() => pick(id)}
                   {...hovers(id)}
                 >
-                  <Icon size={16} className="text-ink-3" />
-                  <b className="font-mono !text-[13px]">{FILE[source]}</b>
+                  <Icon size={16} className="shrink-0 text-ink-3" />
+                  <span className={`two ${repos ? 'pe-7' : ''}`}>
+                    {source === 'config' ? (
+                      <b className="font-mono !text-[13px]">config.yaml</b>
+                    ) : (
+                      <b className="truncate" title={t(`relationMap.from.${source}.tip`)}>
+                        {t(`relationMap.from.${source}`)}
+                      </b>
+                    )}
+                    <small className="truncate">
+                      {repos
+                        ? t(plural('relationMap.repos', repos), { count: repos })
+                        : t(plural('relationMap.items', brought), { count: brought })}
+                    </small>
+                  </span>
                 </button>
+                {repos > 0 && (
+                  <IconButton
+                    className="side"
+                    style={pct(dim(id))}
+                    icon={<List size={15} />}
+                    label={t('relationMap.from.list')}
+                    aria-expanded={menu?.type === 'repos'}
+                    onClick={() =>
+                      openMenu({
+                        type: 'repos',
+                        at: anchor(MAP.source.x + 130, y, y + MAP.source.h, 272),
+                      })
+                    }
+                  />
+                )}
               </div>
             );
           })}
@@ -985,6 +987,7 @@ function LoadedMap({
             onFind={(key) => find(menu.kind, key)}
           />
         )}
+        {menu?.type === 'repos' && <RepoMenu at={menu.at} repos={reposOf(map)} />}
         {menu?.type === 'group' && menuGroup && (
           <GroupMenu
             at={menu.at}

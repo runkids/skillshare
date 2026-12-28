@@ -11,6 +11,8 @@ import type { MCPServer } from '../../api/mcp';
 import type { PluginPackage } from '../../api/plugins';
 import { shortenHome } from '../../lib/paths';
 import { formatAgentDisplayName, formatTrackedRepoName } from '../../lib/resourceNames';
+import { repoOf } from '../../lib/resourceGrouping';
+import { resolveSource } from '../SourceBadge';
 import { mcpClient, projectReach, reachOf } from '../mcp/mcpView';
 import { targetOf } from '../extras/TargetMark';
 import { baseName } from '../projects/projectView';
@@ -27,6 +29,8 @@ export const isFiltered = (kind: Kind): kind is 'skill' | 'agent' =>
 export interface Item {
   key: string;
   name: string;
+  /** The repository a skill or agent came from; absent for one made here. */
+  from?: string;
 }
 
 /** A card on the right: a target, a whole project, or an Agent or folder that is no target. */
@@ -246,6 +250,9 @@ export function relationMap(input: MapInput): RelationMap {
           kind === 'agent'
             ? formatAgentDisplayName(s.flatName)
             : formatTrackedRepoName(s.relPath || s.flatName),
+        ...(resolveSource(s.type, s.isInRepo) !== 'local' && {
+          from: repoOf(s) ?? s.repoKey ?? s.source ?? s.type,
+        }),
       }))
       .sort(byName);
   const placedNames = (kind: 'mcp' | 'hooks') =>
@@ -272,10 +279,48 @@ export function relationMap(input: MapInput): RelationMap {
   };
 }
 
-const within = (path: string, dir: string) => {
+export const within = (path: string, dir: string) => {
   const plain = (p: string) => p.replaceAll('\\', '/').replace(/\/+$/, '');
   return `${plain(path)}/`.startsWith(`${plain(dir)}/`);
 };
+
+/* ── Where things come from ── */
+
+/** The left column, top to bottom: repositories, what was made here, and the settings file. */
+export const SOURCES = ['repos', 'local', 'config'] as const;
+export type Source = (typeof SOURCES)[number];
+
+const cameFrom = (map: RelationMap, kind: Kind) => map.items[kind].filter((item) => item.from);
+
+/** The kinds each source brings. One that brings nothing is left off the map. */
+export function feedsOf(map: RelationMap): Record<Source, Kind[]> {
+  return {
+    repos: KINDS.filter((kind) => cameFrom(map, kind).length > 0),
+    // Skills, agents and extras are made in the source folders, so that is where an empty kind starts.
+    local: ['skill', 'agent', 'extra'],
+    config: ['mcp', 'hooks', 'plugin'],
+  };
+}
+
+/** The repositories things came from, with how many each brought, the largest first. */
+export function reposOf(map: RelationMap): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const kind of KINDS)
+    for (const item of cameFrom(map, kind))
+      counts.set(item.from!, (counts.get(item.from!) ?? 0) + 1);
+  return [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** How many things a source brings. */
+export function broughtBy(map: RelationMap, source: Source): number {
+  if (source === 'repos') return reposOf(map).reduce((sum, repo) => sum + repo.count, 0);
+  return feedsOf(map)[source].reduce(
+    (sum, kind) => sum + map.items[kind].length - cameFrom(map, kind).length,
+    0,
+  );
+}
 
 /* ── One destination, with the draft on top ── */
 
@@ -418,5 +463,18 @@ export function groupDests(map: RelationMap): Group[] {
     if (group) group.dests.push(dest);
     else groups.set(key, { id: dest.id, dests: [dest] });
   }
-  return [...groups.values()];
+  // A card stands level with the kinds it takes, so fewer lines cross: one that takes only skills
+  // goes to the top, one that takes only what is lower in the library to the bottom. Cards level
+  // with each other keep the order of the config.
+  // A tool that could take MCP servers and has none draws no line, so it does not count.
+  const takes = (kind: Kind, dest: Dest) =>
+    kind === 'mcp' ? map.placed.mcp.has(dest.id) : fits(map, kind, dest);
+  const level = (group: Group) => {
+    const taken = KINDS.flatMap((kind, i) =>
+      group.dests.some((dest) => takes(kind, dest)) ? [i] : [],
+    );
+    return taken.reduce((sum, i) => sum + i, 0) / Math.max(1, taken.length);
+  };
+  const levels = new Map([...groups.values()].map((group) => [group, level(group)]));
+  return [...groups.values()].sort((a, b) => levels.get(a)! - levels.get(b)!);
 }

@@ -123,6 +123,26 @@ export function FindMenu({
   );
 }
 
+/** The repositories things came from. */
+export function RepoMenu({ at, repos }: { at: Anchor; repos: { name: string; count: number }[] }) {
+  const t = useT();
+  return (
+    <Panel at={at} label={t('relationMap.from.list')} width={272}>
+      <p>{t('relationMap.from.text')}</p>
+      <div className="scroll">
+        {repos.map((repo) => (
+          <div key={repo.name} className="row">
+            <span className="grow truncate" title={repo.name}>
+              {repo.name}
+            </span>
+            <small>{t(plural('relationMap.items', repo.count), { count: repo.count })}</small>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
 export function GroupMenu({
   at,
   dests,
