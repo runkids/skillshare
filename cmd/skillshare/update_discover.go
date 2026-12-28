@@ -35,7 +35,7 @@ func updateSingleSkill(uc *updateContext, name string) (updateResult, error) {
 	if r.updated > 0 || installed > 0 {
 		next = append([]string{"skillshare sync", "link the changes into your targets"}, next...)
 	}
-	ui.Next(next...)
+	scopedNext(next...)
 	return r, errors.Join(err, upErr)
 }
 

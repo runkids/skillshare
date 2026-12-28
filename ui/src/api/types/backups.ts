@@ -21,7 +21,13 @@ export interface BackupInfo {
   path: string;
   targets: string[];
   /** Each snapshot folder's size and file count, in `targets` order. */
-  entries?: { name: string; sizeBytes: number; files: number }[];
+  entries?: {
+    name: string;
+    target: string;
+    kind: 'skills' | 'agents';
+    sizeBytes: number;
+    files: number;
+  }[];
   date: string;
   sizeBytes: number;
 }
@@ -78,4 +84,10 @@ export interface RestoreValidateResponse {
   conflicts: string[];
   backupSizeBytes: number;
   currentIsSymlink: boolean;
+  /** The folder the backup restores into. */
+  path: string;
+  /** The folder the backup was made from, when it is another one. */
+  madeFrom: string;
+  /** What the backup may hold instead, when it does not say and two targets share its name. */
+  mayHold: { target: string; kind: 'skills' | 'agents' } | null;
 }

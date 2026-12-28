@@ -75,7 +75,8 @@ type InstallOptions struct {
 	// folder of skills is then left alone when its source has not changed, and
 	// refused with a FolderKeptError when the update would delete one of its
 	// skills or bring one back.
-	UpdateAll bool
+	UpdateAll       bool
+	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
 	// unlessAt stops an install whose fetch is what this entry records, before
 	// anything is copied or audited; its action is then "up-to-date".
 	unlessAt *MetadataEntry

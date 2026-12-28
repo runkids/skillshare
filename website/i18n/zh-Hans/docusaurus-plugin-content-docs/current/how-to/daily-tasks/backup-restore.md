@@ -110,6 +110,8 @@ flowchart TD
 
 **注意：** Restore 会恢复你的本地文件和你自己创建的链接。指向已同步 skills 的链接不在备份中，请运行 `skillshare sync` 重新创建。
 
+如果 target 现在指向的文件夹与创建备份时不同，restore 会显示两者并先询问。见[其他文件夹的备份](/docs/reference/commands/restore#other-folder)。
+
 ---
 
 ## 清理旧备份

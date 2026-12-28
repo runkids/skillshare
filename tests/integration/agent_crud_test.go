@@ -386,6 +386,7 @@ func TestUninstall_Agents_RemovesToTrash(t *testing.T) {
 	result := sb.RunCLI("uninstall", "-g", "agents", "tutor", "--force")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Uninstalled 1 agent")
+	result.AssertAnyOutputContains(t, "skillshare sync agents -g")
 	result.AssertAnyOutputContains(t, "tutor")
 
 	// Verify agent file was removed from source

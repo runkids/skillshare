@@ -42,6 +42,7 @@ func cmdTarget(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -244,11 +245,11 @@ func reportTargetAdded(name, path string, noSkills, copyForced bool) {
 	}
 	if noSkills {
 		ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s (skills off)", name, shortenPath(path)), 0)
-		ui.Next(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
+		scopedNext(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
 		return
 	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s", name, shortenPath(path)), 0)
-	ui.Next("skillshare sync", "sync skills to this target")
+	scopedNext("skillshare sync", "sync skills to this target")
 }
 
 // targetAddAgentConfigDir adds another config directory of a built-in Agent, such as a
@@ -350,7 +351,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(targetName, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
+		backupPath, err := backup.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -371,8 +372,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if _, ok := removeSet[at.name]; !ok {
 			continue
 		}
-		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
+		bp, bErr := backup.CreateInDir(backupDir, backup.AgentsEntry(at.name), at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {
@@ -725,7 +725,7 @@ func targetInfo(name string, args []string) error {
 
 	target, exists := cfg.Targets[name]
 	if !exists {
-		return fmt.Errorf("target '%s' not found. Use 'skillshare target list' to see available targets", name)
+		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)
 	}
 
 	// Apply filter updates if any
@@ -910,7 +910,7 @@ func (u targetSettingsUpdate) apply(settings parsedTargetSettingFlags) error {
 		ui.Warning("Agent include/exclude filters are ignored in symlink mode")
 	}
 	if changed {
-		ui.Next("skillshare sync", "apply the new settings")
+		scopedNext("skillshare sync", "apply the new settings")
 	}
 	return nil
 }

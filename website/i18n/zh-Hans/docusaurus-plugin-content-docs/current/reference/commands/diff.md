@@ -73,6 +73,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+建议命令会保留明确指定的 `-g` 或 `-p`。例如，在项目中执行 `skillshare diff -g` 后，只有确定要覆盖全局目标的本地副本时，才执行 `skillshare sync --force -g`。省略 `-g` 会改为同步项目。
+
 ### 分组显示多个 Target 的结果
 
 当多个 Target 的 diff 结果完全相同时，会被归并到同一个区块中以减少噪音：

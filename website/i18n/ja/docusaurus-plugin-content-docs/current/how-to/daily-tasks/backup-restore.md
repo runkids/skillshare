@@ -110,6 +110,8 @@ flowchart TD
 
 **注意:** 復元すると、ローカルファイルと自分で作成したリンクが戻ります。sync された Skill へのリンクはバックアップに含まれないため、`skillshare sync` を実行して作り直してください。
 
+target がバックアップの作成元とは別のフォルダを指している場合、restore は両方を表示して先に確認します。[別のフォルダのバックアップ](/docs/reference/commands/restore#other-folder)を参照してください。
+
 ---
 
 ## 古いバックアップのクリーンアップ

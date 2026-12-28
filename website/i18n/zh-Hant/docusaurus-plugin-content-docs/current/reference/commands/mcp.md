@@ -1065,7 +1065,7 @@ npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/l
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 

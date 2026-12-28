@@ -24,6 +24,7 @@ import (
 
 // diffRenderOpts controls diff output behavior.
 type diffRenderOpts struct {
+	scopeFlag  string
 	noTUI      bool
 	showPatch  bool
 	showStat   bool
@@ -33,8 +34,9 @@ type diffRenderOpts struct {
 
 // diffJSONOutput is the JSON representation for diff --json output.
 type diffJSONOutput struct {
-	Targets  []diffJSONTarget `json:"targets"`
-	Duration string           `json:"duration"`
+	Targets  []diffJSONTarget     `json:"targets"`
+	Extras   []extraDiffJSONEntry `json:"extras,omitempty"`
+	Duration string               `json:"duration"`
 }
 
 type diffJSONTarget struct {
@@ -68,6 +70,7 @@ func cmdDiff(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	opts := diffRenderOpts{scopeFlag: mode.hintSuffix()}
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -87,7 +90,6 @@ func cmdDiff(args []string) error {
 	}
 
 	var targetName string
-	var opts diffRenderOpts
 	for i := 0; i < len(rest); i++ {
 		switch rest[i] {
 		case "--help", "-h":
@@ -551,17 +553,33 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	results = mergeAgentDiffsGlobal(cfg, results, targetName)
 
 	if opts.jsonOutput {
-		return diffOutputJSONWithExtras(results, extrasResults, start)
+		return diffOutputJSON(results, extrasResults, start, opts.scopeFlag)
 	}
 	if shouldLaunchTUI(opts.noTUI, cfg) && len(results) > 0 {
-		return runDiffTUI(results, extrasResults)
+		return runDiffTUI(results, extrasResults, opts.scopeFlag)
 	}
 	opts.noTargets = len(cfg.Targets) == 0
 	renderGroupedDiffs(results, extrasResults, opts)
 	return nil
 }
 
-func diffItemToJSON(item copyDiffEntry) diffJSONItem {
+func scopedDiffReason(reason, scopeFlag string) string {
+	// Keep the original reasons for grouping and sync decisions.
+	if scopeFlag == "" {
+		return reason
+	}
+	if strings.HasSuffix(reason, "--force to replace)") || strings.HasSuffix(reason, "--force to remove)") {
+		i := strings.LastIndex(reason, "--force") + len("--force")
+		return reason[:i] + scopeFlag + reason[i:]
+	}
+	// Empty-source warnings include the original folder name before the hint.
+	if i := strings.LastIndex(reason, " with --force"); i >= 0 && strings.HasPrefix(reason, "kept ") {
+		return reason[:i] + " --force" + scopeFlag + reason[i+len(" with --force"):]
+	}
+	return reason
+}
+
+func diffItemToJSON(item copyDiffEntry, scopeFlag string) diffJSONItem {
 	k := item.kind
 	if k == "" {
 		k = "skill"
@@ -574,14 +592,15 @@ func diffItemToJSON(item copyDiffEntry) diffJSONItem {
 		Action: action,
 		Name:   item.name,
 		Kind:   k,
-		Reason: item.reason,
+		Reason: scopedDiffReason(item.reason, scopeFlag),
 		IsSync: item.isSync,
 	}
 }
 
-func diffOutputJSON(results []targetDiffResult, start time.Time) error {
-	output := diffJSONOutput{
+func diffOutputJSON(results []targetDiffResult, extrasResults []extraDiffResult, start time.Time, scopeFlag string) error {
+	o := diffJSONOutput{
 		Duration: formatDuration(start),
+		Extras:   extrasDiffToJSON(extrasResults, scopeFlag),
 	}
 	for _, r := range results {
 		jt := diffJSONTarget{
@@ -593,34 +612,7 @@ func diffOutputJSON(results []targetDiffResult, start time.Time) error {
 			Exclude: r.exclude,
 		}
 		for _, item := range r.items {
-			jt.Items = append(jt.Items, diffItemToJSON(item))
-		}
-		output.Targets = append(output.Targets, jt)
-	}
-	return writeJSON(&output)
-}
-
-func diffOutputJSONWithExtras(results []targetDiffResult, extrasResults []extraDiffResult, start time.Time) error {
-	type outputWithExtras struct {
-		Targets  []diffJSONTarget     `json:"targets"`
-		Extras   []extraDiffJSONEntry `json:"extras,omitempty"`
-		Duration string               `json:"duration"`
-	}
-	o := outputWithExtras{
-		Duration: formatDuration(start),
-		Extras:   extrasDiffToJSON(extrasResults),
-	}
-	for _, r := range results {
-		jt := diffJSONTarget{
-			Name:    r.name,
-			Mode:    r.mode,
-			Synced:  r.inSync(),
-			Error:   r.errMsg,
-			Include: r.include,
-			Exclude: r.exclude,
-		}
-		for _, item := range r.items {
-			jt.Items = append(jt.Items, diffItemToJSON(item))
+			jt.Items = append(jt.Items, diffItemToJSON(item, scopeFlag))
 		}
 		o.Targets = append(o.Targets, jt)
 	}
@@ -1078,7 +1070,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	if len(results) == 0 && len(extras) == 0 {
 		if opts.noTargets {
 			ui.Done(ui.MarkNone, "No targets configured", 0)
-			ui.Next("skillshare target add <name> <path>", "add one")
+			ui.Next("skillshare target add <name> <path>"+opts.scopeFlag, "add one")
 		} else {
 			ui.Done(ui.MarkNone, "Nothing to compare: no target takes skills", 0)
 		}
@@ -1174,7 +1166,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	extrasNeed := 0
 	if len(extras) > 0 {
 		out.section("Extras")
-		extrasNeed = renderExtrasDiffPlain(extras)
+		extrasNeed = renderExtrasDiffPlain(extras, opts.scopeFlag)
 		plain, force := extrasDiffNext(extras)
 		next.extras, next.forceExtras = plain, force
 	}
@@ -1193,7 +1185,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		}
 		if extrasNeed == 0 {
 			ui.Done(ui.MarkOK, text, 0)
-			ui.Next(next.pairs()...)
+			ui.Next(next.pairs(opts.scopeFlag)...)
 			return
 		}
 		if total == 0 {
@@ -1202,7 +1194,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 			text += " · "
 		}
 		ui.Done(ui.MarkWarn, text+plural(extrasNeed, "extra")+" to sync", 0)
-		ui.Next(next.pairs()...)
+		ui.Next(next.pairs(opts.scopeFlag)...)
 		return
 	}
 	var parts []string
@@ -1236,7 +1228,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		mark = ui.MarkFail
 	}
 	ui.Done(mark, text, 0)
-	ui.Next(next.pairs()...)
+	ui.Next(next.pairs(opts.scopeFlag)...)
 }
 
 // diffOutput tracks whether anything was printed, so the first section
@@ -1268,7 +1260,7 @@ type diffNext struct {
 	collectAgents          bool // local-only agents
 }
 
-func (n diffNext) pairs() []string {
+func (n diffNext) pairs(scopeFlag string) []string {
 	var pairs []string
 	switch {
 	case n.skills && n.agents:
@@ -1302,6 +1294,9 @@ func (n diffNext) pairs() []string {
 	if len(pairs) > 6 {
 		pairs = pairs[:6]
 	}
+	for i := 0; i < len(pairs); i += 2 {
+		pairs[i] += scopeFlag
+	}
 	return pairs
 }
 
@@ -1318,7 +1313,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 	cats := categorizeItems(items)
 	labels := make([]string, len(cats))
 	for i, cat := range cats {
-		labels[i] = sentenceCase(cat.label)
+		labels[i] = sentenceCase(scopedDiffReason(cat.label, opts.scopeFlag))
 	}
 	fileIndent := strings.Repeat(" ", width+4)
 
@@ -1355,6 +1350,9 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 			continue
 		}
 		shown := cat.names
+		if cat.kind == "empty" {
+			shown = []string{scopedDiffReason(cat.names[0], opts.scopeFlag)}
+		}
 		if cat.kind == "kept" {
 			shown = make([]string, len(cat.names))
 			for j, name := range cat.names {

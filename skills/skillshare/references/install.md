@@ -153,7 +153,7 @@ folder. `--track --kind agent` on a repository without agents is refused.
 | `--agent, -a <names>` | Select agents by name (comma-separated) |
 | `--branch, -b <name>` | Select a Git branch, tag or commit SHA (overrides a ref in a web URL) |
 | `--force, -f` | Overwrite existing and explicitly override audit blocking from findings (not a failed scan); if the new version fails to install or is blocked, the installed skill is kept. A skill whose folder contains another separately installed skill is refused |
-| `--update, -u` | In a project, equivalent local paths with the same `--into` keep the installed alias. A skill is refreshed only from the source it was installed from; a skill of the same name from elsewhere, or made by hand, is refused without `--force` |
+| `--update, -u` | In a project, equivalent local paths with the same `--into` keep the installed alias. Git skills with recorded hashes refuse local changes without `--force`, including in previews. A skill is refreshed only from the source it was installed from; a skill of the same name from elsewhere, or made by hand, is refused without `--force` |
 | `--track, -t` | Track for updates (preserves .git); a local path works if it is a git repository. Rejects `--all`, `--yes`, `--skill`, and `--agent` |
 | `--skill, -s <names>` | Select specific skills from multi-skill repo (comma-separated). Rejects `--track`, `--all`, and `--yes` |
 | `--into <dir>` | Install into subdirectory (e.g., `--into frontend`) |
@@ -219,6 +219,8 @@ With `follow_source_links: true`, check a followed Git checkout by its link name
 `skillshare check _dev-skills`.
 
 ## update
+
+When you specify `-g` or `-p`, the commands suggested by `update` and `check` keep that scope. Inside a project, use `skillshare update my-skill --force -g` to discard only the global edits. Omitting `-g` would discard the project edits instead.
 
 Update installed skills or tracked repositories.
 

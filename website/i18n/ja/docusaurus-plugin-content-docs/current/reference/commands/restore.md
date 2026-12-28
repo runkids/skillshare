@@ -47,6 +47,7 @@ flowchart TD
 | `--global, -g` | global mode を使用（skills のデフォルト） |
 | `--from, -f <timestamp>` | 特定のバックアップから復元 |
 | `--force` | 確認なしで上書き |
+| `--yes, -y` | 別のフォルダから作成されたバックアップを確認なしで復元（[別のフォルダのバックアップ](#other-folder)を参照） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 | `--no-tui` | 対話式 TUI をスキップし、バックアップ一覧を表示 |
 
@@ -99,6 +100,17 @@ skillshare sync              # sync された Skill のシンボリックリン�
 
 復元されたローカルファイルは通常のファイルになり、自分で作成したリンクはリンクとして戻ります。target がローカルの Skill しか保持していなかった場合は、restore だけで十分です。
 
+## 別のフォルダのバックアップ {#other-folder}
+
+各バックアップには、作成元のフォルダが記録されます。target のパスが変わった、または同じ名前が別のプロジェクトに使われたなどの理由で、target が今は別のフォルダを指している場合、`restore` は両方のフォルダを表示し、置き換える前に確認します。`--force` はこの確認の回答にはなりません。`--yes` で回答でき、ターミナルのないスクリプトでは `--yes` が必要です。
+
+```bash
+skillshare restore claude --force --dry-run # 確認せずに両方のフォルダを表示
+skillshare restore claude --force --yes     # 新しいフォルダに復元
+```
+
+`.skillshare/` フォルダごと移動または名前変更したプロジェクトは、同じフォルダとして扱われます。この記録が導入される前のバックアップは、確認なしで復元されます。
+
 ## ユースケース
 
 ### 誤削除
@@ -139,7 +151,9 @@ skillshare restore --all claude -p                     # Project agents のみ
 skillshare restore --all claude                        # skills + agents を一度に
 ```
 
-`--all -g` では、skills と agents のどちらかにバックアップがない場合、その側は復元対象なしと表示され、もう一方の復元はそのまま実行されます。たとえば、同期された skills へのリンクだけを持つ target には skills のバックアップがありません。どちらのバックアップもない場合にのみ、コマンドは失敗します。設定済みの skills target が agent バックアップと同じ名前（例: `claude-agents`）の場合、global の agent 復元はこの曖昧なエントリを拒否し、エラーを報告します。
+`--all -g` では、skills と agents のどちらかにバックアップがない場合、その側は復元対象なしと表示され、もう一方の復元はそのまま実行されます。たとえば、同期された skills へのリンクだけを持つ target には skills のバックアップがありません。どちらのバックアップもない場合にのみ、コマンドは失敗します。
+
+`claude` の agents と、`claude-agents` という名前の target の skills は、同じ名前で保存されます。各バックアップにはどちらの内容かが記録され、`restore` が一方をもう一方として使うことはありません。この記録が導入される前のバックアップは、両方の target が設定されている間は拒否され、ファイルのコピー元となるフォルダがエラーに表示されます。
 
 project mode では、restore は backup と同様に agents のみを操作します。`agents` または `--all` を使用してください。両方とも省略すると次のエラーになります。
 
@@ -147,7 +161,7 @@ project mode では、restore は backup と同様に agents のみを操作し�
 restore is not supported in project mode (except for agents)
 ```
 
-`skillshare backup --list` でバックアップを一覧表示する際、agent バックアップは `-agents` サフィックス（例: `claude-agents`）付きの別エントリとして表示されます。
+`skillshare backup --list` でバックアップを一覧表示する際、agent バックアップは `-agents` サフィックス（例: `claude-agents`）付きの別エントリとして表示されます。そのような名前の target の skills は `claude-agents (skills)` と表示されます。
 
 ## 関連項目
 

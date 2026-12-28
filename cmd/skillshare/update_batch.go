@@ -88,17 +88,18 @@ func (uc *updateContext) isProject() bool {
 
 func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 	opts := install.InstallOptions{
-		ParseOptions:   uc.parseOpts,
-		Force:          true,
-		AuditOverride:  uc.opts.force,
-		Reinstall:      uc.opts.force,
-		Update:         true,
-		SkipAudit:      uc.opts.skipAudit,
-		AuditThreshold: uc.opts.threshold,
-		SourceDir:      uc.sourcePath,
-		SourceFollow:   uc.follow,
-		UpdateAll:      uc.opts.all,
-		AuditConfirm:   uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
+		ParseOptions:    uc.parseOpts,
+		Force:           true,
+		AuditOverride:   uc.opts.force,
+		Reinstall:       uc.opts.force,
+		Update:          true,
+		SkipAudit:       uc.opts.skipAudit,
+		AuditThreshold:  uc.opts.threshold,
+		SourceDir:       uc.sourcePath,
+		SourceFollow:    uc.follow,
+		UpdateAll:       uc.opts.all,
+		UpdateScopeFlag: hintFlag,
+		AuditConfirm:    uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
 	}
 	if uc.isProject() {
 		opts.AuditProjectRoot = uc.projectRoot
@@ -589,7 +590,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	if (result.updated > 0 || result.pruned > 0 || installedNew > 0) && !uc.opts.dryRun {
 		next = append(next, "skillshare sync", "link the changes into your targets")
 	}
-	ui.Next(append(next, uc.upstreamNext()...)...)
+	scopedNext(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
 	if len(refused) > 0 {

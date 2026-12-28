@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
@@ -39,6 +39,8 @@ import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
+import Spinner from '../components/Spinner';
+import Tabs, { TabLink } from '../components/Tabs';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
 import { useRepoUpdate } from '../hooks/useRepoUpdate';
@@ -56,6 +58,8 @@ import MemoryOverview from '../components/memory/MemoryOverview';
 import { useHeldWhileClosing, useMenuPresence } from '../hooks/usePresence';
 import { useDismiss } from '../hooks/useDismiss';
 import EmptyState from '../components/EmptyState';
+
+const RelationMap = lazy(() => import('../components/relation-map/RelationMap'));
 
 const STAR_CTA_DISMISSED_KEY = 'skillshare.dashboard.starCta.dismissed';
 
@@ -137,9 +141,20 @@ export default function DashboardPage() {
     staleTime: staleTimes.log,
   });
   const health = useTargetHealth();
+  const [params] = useSearchParams();
+  const onMap = params.get('tab') === 'map';
+  // The map stays mounted behind the overview once opened, so its position and unsaved changes stay.
+  const [mapOpened, setMapOpened] = useState(onMap);
+  if (onMap && !mapOpened) setMapOpened(true);
+  const [mapDirty, setMapDirty] = useState(false);
+  // A pane slides in when the tab changes, not when the page opens.
+  const [firstOnMap] = useState(onMap);
+  const [switched, setSwitched] = useState(false);
+  if (onMap !== firstOnMap && !switched) setSwitched(true);
 
   if (isPending) return <PageSkeleton />;
-  if (error) {
+  // A failed refetch keeps the page, and the changes on the map that are not saved.
+  if (error && !data) {
     return (
       <EmptyState
         tone="bad"
@@ -210,7 +225,7 @@ export default function DashboardPage() {
     .join(' ');
 
   return (
-    <div className="ss-wrap @container animate-page-in">
+    <div className="ss-wrap animate-page-in">
       <PageHeader
         className="!mb-0"
         title={t('dashboard.title')}
@@ -235,85 +250,122 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div data-tour="stats-grid" className="flex flex-col gap-7">
-        <div className="ss-counts fold ss-only-clean grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6">
-          {counts.map(({ kind, icon: Icon, value, label, to }) => (
-            <Link key={kind} to={to}>
-              <span className={`ss-cat ${kind}`}>
-                <Icon size={17} />
-              </span>
-              <span className="flex flex-col gap-[3px]">
-                <b>{value}</b>
-                <span className="lbl">{label}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+      <Tabs aria-label={t('dashboard.title')} className="!mb-0">
+        <TabLink to="/" replace on={!onMap}>
+          {t('dashboard.tab.overview')}
+        </TabLink>
+        <TabLink to="?tab=map" replace on={onMap}>
+          {t('dashboard.tab.map')}
+          {mapDirty && (
+            <span
+              className="ss-tabdot"
+              role="img"
+              aria-label={t('dashboard.tab.unsaved')}
+              title={t('dashboard.tab.unsaved')}
+            />
+          )}
+        </TabLink>
+      </Tabs>
 
-        <div>
-          <div className="ss-sec ss-only-clean">
-            <h2>{t('dashboard.stats.targets')}</h2>
-            <span className="ss-cnt">{targets.length}</span>
-            <Link to="/targets" className="more">
-              {t('dashboard.targets.manage')}
-            </Link>
-          </div>
-          <div className="ss-list ss-only-clean">
-            {targets.length === 0 && (
-              <div className="ss-r text-[13px] text-ink-2">{t('dashboard.targets.noTargets')}</div>
-            )}
-            {targets.map((tgt, i) => (
-              <Link
-                key={tgt.name}
-                to={`/targets/${encodeURIComponent(tgt.name)}`}
-                className="ss-r link flex-wrap gap-y-1 @3xl:flex-nowrap"
-              >
-                <AgentTile target={tgt.name} />
-                <span className="flex flex-col min-w-0 flex-1 gap-px">
-                  <span className="font-semibold">{tgt.name}</span>
-                  <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
+      <div
+        hidden={onMap}
+        className={`ss-over-pane @container ${onMap ? '' : 'flex flex-col gap-7'} ${switched ? 'slide' : ''}`}
+      >
+        <div data-tour="stats-grid" className="flex flex-col gap-7">
+          <div className="ss-counts fold ss-only-clean grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6">
+            {counts.map(({ kind, icon: Icon, value, label, to }) => (
+              <Link key={kind} to={to}>
+                <span className={`ss-cat ${kind}`}>
+                  <Icon size={17} />
                 </span>
-                {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
-                <span className="order-last flex w-full items-center gap-3 pl-[42px] @3xl:order-none @3xl:w-auto @3xl:pl-0">
-                  <span className="@3xl:w-[100px]">
-                    {tgt.skillsEnabled === false ? (
-                      <span className="ss-tag !text-ink-3 whitespace-nowrap">
-                        {t('targets.skillsOff')}
-                      </span>
-                    ) : (
-                      <span className="ss-tag">{tgt.mode}</span>
-                    )}
-                  </span>
-                  <span className="w-[190px] text-[13px] text-ink-2 truncate">
-                    {healths[i].detail}
-                  </span>
+                <span className="flex flex-col gap-[3px]">
+                  <b>{value}</b>
+                  <span className="lbl">{label}</span>
                 </span>
-                <span className="w-[96px]">
-                  <span className={`ss-st ${healths[i].kind}`}>{healths[i].label}</span>
-                </span>
-                <ChevronRight size={15} className="text-ink-3" />
               </Link>
             ))}
           </div>
-          <TargetBoard data={data} targets={targets} healths={healths} counts={counts} />
+
+          <div>
+            <div className="ss-sec ss-only-clean">
+              <h2>{t('dashboard.stats.targets')}</h2>
+              <span className="ss-cnt">{targets.length}</span>
+              <Link to="/targets" className="more">
+                {t('dashboard.targets.manage')}
+              </Link>
+            </div>
+            <div className="ss-list ss-only-clean">
+              {targets.length === 0 && (
+                <div className="ss-r text-[13px] text-ink-2">
+                  {t('dashboard.targets.noTargets')}
+                </div>
+              )}
+              {targets.map((tgt, i) => (
+                <Link
+                  key={tgt.name}
+                  to={`/targets/${encodeURIComponent(tgt.name)}`}
+                  className="ss-r link flex-wrap gap-y-1 @3xl:flex-nowrap"
+                >
+                  <AgentTile target={tgt.name} />
+                  <span className="flex flex-col min-w-0 flex-1 gap-px">
+                    <span className="font-semibold">{tgt.name}</span>
+                    <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
+                  </span>
+                  {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
+                  <span className="order-last flex w-full items-center gap-3 pl-[42px] @3xl:order-none @3xl:w-auto @3xl:pl-0">
+                    <span className="@3xl:w-[100px]">
+                      {tgt.skillsEnabled === false ? (
+                        <span className="ss-tag !text-ink-3 whitespace-nowrap">
+                          {t('targets.skillsOff')}
+                        </span>
+                      ) : (
+                        <span className="ss-tag">{tgt.mode}</span>
+                      )}
+                    </span>
+                    <span className="w-[190px] text-[13px] text-ink-2 truncate">
+                      {healths[i].detail}
+                    </span>
+                  </span>
+                  <span className="w-[96px]">
+                    <span className={`ss-st ${healths[i].kind}`}>{healths[i].label}</span>
+                  </span>
+                  <ChevronRight size={15} className="text-ink-3" />
+                </Link>
+              ))}
+            </div>
+            <TargetBoard data={data} targets={targets} healths={healths} counts={counts} />
+          </div>
         </div>
-      </div>
 
-      {extrasData?.extras.some((extra) => extra.name.toLowerCase() === 'memory' && !extra.file) && (
-        <MemoryOverview />
+        {extrasData?.extras.some(
+          (extra) => extra.name.toLowerCase() === 'memory' && !extra.file,
+        ) && <MemoryOverview />}
+
+        <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+          <NeedsAttention targets={targets} healths={healths} />
+          <RecentLog />
+        </div>
+
+        <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+          {(data.trackedRepos?.length ?? 0) > 0 && <TrackedRepos repos={data.trackedRepos} />}
+          <Versions data={data} />
+        </div>
+
+        <StarReminder />
+      </div>
+      {mapOpened && (
+        <div hidden={!onMap} className={`ss-map-pane ${switched ? 'slide' : ''}`}>
+          <Suspense
+            fallback={
+              <div className="grid h-full place-items-center">
+                <Spinner />
+              </div>
+            }
+          >
+            <RelationMap active={onMap} onDirty={setMapDirty} />
+          </Suspense>
+        </div>
       )}
-
-      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <NeedsAttention targets={targets} healths={healths} />
-        <RecentLog />
-      </div>
-
-      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        {(data.trackedRepos?.length ?? 0) > 0 && <TrackedRepos repos={data.trackedRepos} />}
-        <Versions data={data} />
-      </div>
-
-      <StarReminder />
     </div>
   );
 }

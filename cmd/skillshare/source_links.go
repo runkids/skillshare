@@ -35,7 +35,7 @@ func followedRepoSkipped(walk sourcewalk.Options, walkRoot, path string) (warnin
 	if err != nil || strings.ContainsRune(rel, filepath.Separator) {
 		return "", true
 	}
-	return fmt.Sprintf("%s: followed source link, not updated by --all; run `skillshare update %s` to pull that checkout", rel, rel), true
+	return fmt.Sprintf("%s: followed source link, not updated by --all; run `skillshare update %s%s` to pull that checkout", rel, rel, hintFlag), true
 }
 
 // findFollowedCheckout reports whether name names a first-level followed source

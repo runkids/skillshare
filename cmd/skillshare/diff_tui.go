@@ -146,6 +146,7 @@ func (i diffTargetItem) FilterValue() string { return i.result.name }
 // --- Model ---
 
 type diffTUIModel struct {
+	scopeFlag  string
 	quitting   bool
 	termWidth  int
 	termHeight int
@@ -632,7 +633,7 @@ func (m diffTUIModel) buildExtraDetail(selected diffExtraItem) string {
 		default:
 			prefix, style = "  ", theme.Dim()
 		}
-		b.WriteString(style.Render(prefix+item.file) + "  " + theme.Dim().Render(item.reason))
+		b.WriteString(style.Render(prefix+item.file) + "  " + theme.Dim().Render(scopedDiffReason(item.reason, m.scopeFlag)))
 		b.WriteString("\n")
 	}
 
@@ -640,10 +641,10 @@ func (m diffTUIModel) buildExtraDetail(selected diffExtraItem) string {
 	b.WriteString("\n")
 	b.WriteString(theme.Primary().Bold(true).Render("Next"))
 	b.WriteString("\n")
-	b.WriteString("skillshare sync extras")
+	b.WriteString("skillshare sync extras" + m.scopeFlag)
 	b.WriteString("\n")
 	if hasLocal {
-		b.WriteString("skillshare extras collect " + r.extraName)
+		b.WriteString("skillshare extras collect " + r.extraName + m.scopeFlag)
 		b.WriteString("\n")
 	}
 
@@ -746,7 +747,7 @@ func (m diffTUIModel) buildDiffDetail() string {
 			kindStyle = theme.Dim()
 		}
 
-		header := fmt.Sprintf("%s %d %s", cat.label, n, skillWord)
+		header := fmt.Sprintf("%s %d %s", scopedDiffReason(cat.label, m.scopeFlag), n, skillWord)
 		if cat.kind == "empty" {
 			header = cat.label // the text under it counts the skills
 		}
@@ -757,6 +758,8 @@ func (m diffTUIModel) buildDiffDetail() string {
 			for _, name := range cat.names {
 				if agentNames[name] {
 					b.WriteString("  " + name + theme.Dim().Render("  agent"))
+				} else if cat.kind == "empty" {
+					b.WriteString("  " + scopedDiffReason(name, m.scopeFlag))
 				} else if cat.kind == "kept" {
 					b.WriteString("  " + findDiffItem(m.cachedItems, name).label())
 				} else {
@@ -826,13 +829,13 @@ func (m diffTUIModel) buildDiffDetail() string {
 		}
 		switch cat.kind {
 		case "new", "modified", "restore", "orphan", "folder-link":
-			hints = append(hints, sync)
+			hints = append(hints, sync+m.scopeFlag)
 		case "override":
-			hints = append(hints, sync+" --force")
+			hints = append(hints, sync+" --force"+m.scopeFlag)
 		case "kept":
-			hints = append(hints, "sync  "+theme.Dim().Render(keptSyncHint))
+			hints = append(hints, "sync"+m.scopeFlag+"  "+theme.Dim().Render(keptSyncHint))
 		case "local":
-			hints = append(hints, "collect")
+			hints = append(hints, "collect"+m.scopeFlag)
 		}
 	}
 	if len(hints) > 0 {
@@ -908,8 +911,9 @@ func expandDiffCmd(entry *copyDiffEntry) tea.Cmd {
 
 // --- Entry point ---
 
-func runDiffTUI(results []targetDiffResult, extrasResults ...[]extraDiffResult) error {
-	model := newDiffTUIModel(results, extrasResults...)
+func runDiffTUI(results []targetDiffResult, extrasResults []extraDiffResult, scopeFlag string) error {
+	model := newDiffTUIModel(results, extrasResults)
+	model.scopeFlag = scopeFlag
 	p := tea.NewProgram(model, tea.WithAltScreen())
 	_, err := p.Run()
 	return err

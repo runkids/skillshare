@@ -120,9 +120,10 @@ Version
 |-------|-----------------|
 | Config | config 파일 존재 여부 및 유효성 |
 | Source | source 디렉터리 존재 여부 및 읽기 가능 여부 |
-| Agents | agents source 디렉터리 존재 여부 (구성된 경우) |
+| Agents | agents source 디렉터리 존재 여부 (구성된 경우) 및 읽기 가능 여부 |
 | Skillignore | `.skillignore` (및 `.skillignore.local`) 활성 패턴과 무시된 skill 수 |
 | Source link | skills source 바로 아래의 symlink 또는 Windows junction마다 한 줄. [`follow_source_links`](../targets/configuration.md#follow_source_links)가 꺼져 있을 때(기본값): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. 켜져 있을 때: info `followed as a directory (follow_source_links)`, 또는 warning `not followed: <reason>`(대상 없음, source 루트 또는 그 상위, sync target 겹침) |
+| Agents link | agents source 바로 아래에서 폴더나 없는 위치를 가리키는 symlink 또는 Windows junction마다 한 줄: info, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links)는 agents에 적용되지 않습니다. 이름이 `*.md`인 링크는 agent로 계산되며 줄이 표시되지 않습니다. `--json`에서 검사 이름은 `agents_source_links`입니다 |
 | Leftovers | 해당 폴더가 있을 때만 표시. install, update 또는 `collect`가 중단되어 skills source에 남은 숨김 폴더 `.skillshare-*`입니다. skill로 나열되지 않으며 `commit`, `push`, `pull`에서도 제외됩니다. Doctor는 이 폴더를 삭제하지 않고, 휴지통으로 옮기는 `skillshare uninstall <folder>`를 제안합니다. 해당 skill의 유일한 사본이면 폴더 이름을 원래대로 바꾸도록 제안합니다. `--json`에서 이 검사의 이름은 `leftover_folders`입니다 |
 | Lockfile | project 모드 전용. 병합 충돌 이후처럼 `.skillshare/skills.lock.json`을 읽을 수 없을 때만 오류로 표시됩니다. `--json`에서 이 검사의 이름은 `lockfile`입니다 |
 | Links | 시스템이 symlink를 생성할 수 있는지 여부 |
