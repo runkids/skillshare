@@ -1148,3 +1148,21 @@ func TestHandleSetGitRootRemoteLeavesAttributesToRemote(t *testing.T) {
 		t.Fatalf("unexpected attributes when connecting remote: %v", err)
 	}
 }
+
+func TestHandleGitStatus_UnicodePaths(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	testutil.RunGit(t, src, "config", "core.quotePath", "true")
+	addSkill(t, src, "會議記錄")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/git/status", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	var resp gitStatusResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(resp.Files, "?? 會議記錄/SKILL.md") {
+		t.Errorf("expected readable skill name, got %q", resp.Files)
+	}
+}

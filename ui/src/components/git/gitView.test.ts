@@ -8,6 +8,8 @@ describe('parseStatusLine', () => {
         ' M pdf/SKILL.md',
         'M pdf/SKILL.md',
         '?? notes/SKILL.md',
+        '?? 　會議記錄/SKILL.md',
+        '?? café\u2028notes.md',
         ' D old/SKILL.md',
         'R  a.md -> b.md',
       ].map(parseStatusLine),
@@ -15,6 +17,8 @@ describe('parseStatusLine', () => {
       { path: 'pdf/SKILL.md', change: 'Changed' },
       { path: 'pdf/SKILL.md', change: 'Changed' },
       { path: 'notes/SKILL.md', change: 'New' },
+      { path: '　會議記錄/SKILL.md', change: 'New' },
+      { path: 'café\u2028notes.md', change: 'New' },
       { path: 'old/SKILL.md', change: 'Deleted' },
       { path: 'b.md', change: 'Renamed' },
     ]);

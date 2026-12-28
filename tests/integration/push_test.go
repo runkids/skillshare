@@ -536,3 +536,23 @@ func TestPush_RejectionAdvice(t *testing.T) {
 		})
 	}
 }
+
+func TestGitDryRunUnicodePaths(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	file := filepath.Join(sb.SourcePath, "會議記錄", "SKILL.md")
+	sb.WriteFile(file, "# Original")
+	initGitRepo(t, sb.SourcePath)
+	run(t, sb.SourcePath, "git", "remote", "add", "origin", testutil.SetupBareRemoteRepo(t, sb.Root))
+	run(t, sb.SourcePath, "git", "config", "core.quotePath", "true")
+	sb.WriteFile(file, "# Edited")
+	sb.WriteFile(filepath.Join(sb.SourcePath, "日本語　メモ", "SKILL.md"), "# New")
+
+	for _, op := range []string{"commit", "push"} {
+		preview := sb.RunCLI(op, "--dry-run")
+		preview.AssertSuccess(t)
+		preview.AssertAnyOutputContains(t, "~ 會議記錄/SKILL.md")
+		preview.AssertAnyOutputContains(t, "+ 日本語　メモ/SKILL.md")
+	}
+}

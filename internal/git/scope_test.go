@@ -667,7 +667,7 @@ func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			subs := []string{"plain", "with space", filepath.Join("group", "inner")}
+			subs := []string{"plain", "日本語 with space", filepath.Join("group", "inner")}
 			for _, rel := range subs {
 				sub := filepath.Join(dir, rel)
 				if err := os.MkdirAll(sub, 0o755); err != nil {
