@@ -12,7 +12,7 @@ import (
 // the skill still has a managed entry under the name an earlier target naming
 // gave it, that entry is renamed in place, unless the new name is taken.
 // taken holds the names other skills sync to in this run.
-func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTargetSkill, taken map[string]bool, manifest *Manifest, dryRun bool) (string, error) {
+func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTargetSkill, taken map[string]bool, manifest *Manifest, ignorePatterns []string, dryRun bool) (string, error) {
 	desiredName := skill.TargetName
 	legacy, err := findLegacyTargetEntry(mode, targetPath, skill, taken, manifest)
 	if err != nil || legacy.name == "" {
@@ -40,6 +40,9 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 		return legacyName, nil
 	}
 
+	if mode == "copy" {
+		manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
+	}
 	if err := os.Rename(legacyPath, desiredPath); err != nil {
 		return "", fmt.Errorf("failed to rename managed target entry %s -> %s: %w", legacyName, desiredName, err)
 	}

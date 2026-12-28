@@ -125,7 +125,7 @@ AI CLI가 symlink를 제대로 처리하더라도, copy mode는 다음과 같은
 `skillshare sync`를 실행할 때마다 각 source skill의 체크섬을 manifest에 저장된 값과 비교합니다:
 
 - **체크섬이 같음** → skill을 건너뜀 (빠름)
-- **체크섬이 다름** → 수정되지 않은 복사본을 업데이트함. 수정되었거나 확인할 수 없는 복사본은 유지하고 경고에 이름을 표시함. source가 그대로여도 `skillshare diff`로 확인할 수 있음. `--force` 사용 전에 필요한 변경 사항을 저장할 것. 이전 `prefixed` 복사본에 이름 변경 후 체크섬이 없다면 검토 후 한 번 강제 업데이트해야 할 수 있음.
+- **체크섬이 다름** → 수정되지 않은 복사본을 업데이트함. 수정되었거나 확인할 수 없는 복사본은 유지하고 경고에 이름을 표시함. source가 그대로여도 `skillshare diff`로 확인할 수 있음. `--force` 사용 전에 필요한 변경 사항을 저장할 것. v0.38.10 이하에서 만든 수정되지 않은 `prefixed` 복사본도 업데이트함. 단, 스킬의 `name:` 줄에 주석이나 YAML 태그처럼 이름 외의 내용이 있으면 복사본을 확인한 뒤 `sync --force`를 한 번 실행할 것.
 - **`--force`** → 체크섬과 관계없이 관리 중인 모든 skill을 덮어씀
 
 ### Manifest 생명주기
@@ -189,7 +189,7 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode가 만든 복사본 중 편집하지 않은 것은 이 sync에서 `--force` 없이 링크로 교체됩니다. 나머지는 `sync --force`를 실행할 때까지 유지됩니다. 직접 만든 폴더(manifest에 기록되지 않음)와 copy mode가 만든 뒤 편집했거나 `.git` 폴더를 넣은 복사본이 해당됩니다. `prefixed` naming 때문에 copy mode가 `name:`을 다시 쓴 복사본도 편집된 것으로 간주됩니다. 같은 sync에서 `target_naming`도 바꾸면 복사본의 항목 이름이 달라지므로, 편집 여부와 관계없이 orphan으로 제거됩니다. 일반 `sync`의 백업에 남아 있습니다.
+copy mode가 만든 복사본 중 편집하지 않은 것은 이 sync에서 `--force` 없이 링크로 교체됩니다. 나머지는 `sync --force`를 실행할 때까지 유지됩니다. 직접 만든 폴더(manifest에 기록되지 않음)와 copy mode가 만든 뒤 편집했거나 `.git` 폴더를 넣은 복사본이 해당됩니다. 같은 sync에서 `target_naming`도 바꾸면 항목 이름이 달라집니다. 이전 이름의 복사본 중 편집하지 않은 것은 orphan으로 제거되고, 편집한 것은 유지됩니다.
 
 symlink mode로 바꾸면 target 폴더 전체가 링크로 교체됩니다. skillshare가 만든 링크와 편집하지 않은 복사본은 제거되고, 직접 만든 파일은 source로 옮겨집니다. target의 파일이 source의 내용과 다르거나, 그 뒤에 옮기거나 제거한 skill의 편집된 복사본이 있거나, source 밖의 폴더를 가리키는 링크가 있으면, sync는 아무것도 바꾸지 않고 멈춘 뒤 그 이름을 알려 줍니다. 편집한 내용을 source에 복사하고 다시 sync하거나, `sync --force`로 source의 내용을 유지하세요. source에 대응하는 항목이 없는 링크는 직접 삭제해야 합니다. copy mode가 `prefixed` naming 때문에 다시 쓴 `name:`은 편집으로 보지 않습니다. 단, 복사본을 만든 뒤 source의 skill이 바뀐 경우는 예외입니다. 복사본 안의 `.git` 폴더는 직접 만든 파일로 보고 source로 옮깁니다. source의 같은 위치에 이미 `.git`이 있으면 sync가 멈춥니다.
 

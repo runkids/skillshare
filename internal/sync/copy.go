@@ -109,7 +109,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}
@@ -544,6 +544,12 @@ func DirChecksum(dir string) (string, error) {
 
 // DirChecksumWithIgnore computes a deterministic checksum of non-ignored files in dir.
 func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) {
+	return dirChecksum(dir, nil, ignorePatterns)
+}
+
+// dirChecksum is DirChecksumWithIgnore with skillFile, unless nil, hashed in
+// place of the SKILL.md in dir.
+func dirChecksum(dir string, skillFile []byte, ignorePatterns []string) (string, error) {
 	var entries []checksumEntry
 	err := collectChecksumEntries(dir, "", &entries, map[string]bool{}, compileFileIgnore(ignorePatterns))
 	if err != nil {
@@ -555,16 +561,22 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 		return entries[i].relPath < entries[j].relPath
 	})
 
-	return hashSortedChecksumEntries(entries)
+	return hashSortedChecksumEntries(entries, skillFile)
 }
 
-func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
+func hashSortedChecksumEntries(entries []checksumEntry, skillFile []byte) (string, error) {
 	h := sha256.New()
 	separator := []byte{0}
 	var buf [32 << 10]byte
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
 		h.Write(separator)
+
+		if skillFile != nil && e.relPath == "SKILL.md" {
+			h.Write(skillFile)
+			h.Write(separator)
+			continue
+		}
 
 		f, err := os.Open(e.path)
 		if err != nil {

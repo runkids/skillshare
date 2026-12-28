@@ -374,7 +374,7 @@ func TestSelectActiveTargetNameForSync_DryRunRenamesASharedCopyOnce(t *testing.T
 	taken := resolution.ValidTargetNames()
 	var got []string
 	for _, s := range resolution.Skills {
-		name, err := selectActiveTargetNameForSync("copy", target, s, taken, manifest, true)
+		name, err := selectActiveTargetNameForSync("copy", target, s, taken, manifest, nil, true)
 		if err != nil {
 			t.Fatal(err)
 		}
