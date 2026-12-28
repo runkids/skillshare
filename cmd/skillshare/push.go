@@ -430,15 +430,15 @@ func cmdPush(args []string) (err error) {
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
 // "+ path", "- path" form update uses for changed files.
 func porcelainChange(line string) string {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
+	// Porcelain v1 uses "XY path". Whitespace in the path is significant.
+	if len(line) < 4 || line[2] != ' ' {
 		return line
 	}
-	path := strings.Join(fields[1:], " ")
+	code, path := line[:2], line[3:]
 	switch {
-	case fields[0] == "??" || strings.Contains(fields[0], "A"):
+	case code == "??" || strings.Contains(code, "A"):
 		return "+ " + path
-	case strings.Contains(fields[0], "D"):
+	case strings.Contains(code, "D"):
 		return "- " + path
 	}
 	return "~ " + path

@@ -258,12 +258,15 @@ func TestIsDirtyAndGetDirtyFiles(t *testing.T) {
 		t.Error("expected dirty repo")
 	}
 
+	if err := os.WriteFile(filepath.Join(repo, "變更.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	files, err := GetDirtyFiles(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) == 0 {
-		t.Error("expected at least one dirty file")
+	if !slices.Contains(files, "?? 變更.md") {
+		t.Errorf("expected readable file name, got %q", files)
 	}
 }
 
