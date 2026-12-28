@@ -243,6 +243,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// A branch or upstream commit that dropped SKILL.md would replace a skill
 	// with a plain folder.
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
+		if source.IsGit() && !holdsRenamedSkillFile(tempDest) {
+			return nil, errSkillFileGoneUpstream
+		}
 		return nil, errSkillFileGone
 	}
 	if opts.MergeBase == nil {

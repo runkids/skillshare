@@ -50,7 +50,7 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 
 1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind. A repository checked out on another branch than the one it records reports `"status": "error"` with a message such as `checked out feature, tracking main`, because [`update`](./update.md#handling-conflicts) skips it. A [linked checkout](./link.md) instead reports `"status": "local"` when it is off its recorded branch, or when it is clean and origin has no branch with the same name. Its message then says why, such as `not checked: checked out feature, tracking main`, and this is not a failure
 2. **Installed skills (with metadata)** — Compares installed version against the remote HEAD. When they differ, a skill installed from a repository subfolder is still up to date if that subfolder did not change
-3. **Stale skills** — Detects skills whose subdirectory was deleted from the upstream repository
+3. **Stale skills** — Detects skills whose subdirectory, or the `SKILL.md` in it, was deleted from the upstream repository
 4. **Locally modified skills** — Compares the files of a skill installed from a repository with the files recorded at install time, and reports `"status": "modified"` when you edited, added, or deleted any of them
 5. **Local-path installs** — Compares the files at the path you installed from with the files recorded at install time (see [Local-Path Installs](#local-path-installs))
 6. **Local skills** — Marks skills without install metadata as "local source" (nothing to compare)
@@ -207,12 +207,12 @@ Skills with `"status": "error"` include a `message` field when the reason is kno
 |------|---------|
 | `✓` | Up to date |
 | `⬇` | Update available (tracked repo: commits behind; skill: newer version) |
-| `⚠` | Stale — subdirectory deleted or renamed upstream |
+| `⚠` | Stale — subdirectory or its `SKILL.md` deleted or renamed upstream |
 | `!` | Has uncommitted changes (tracked repo) or local changes since install (skill) |
 | `•` | Local source (no install metadata to compare) |
 
 :::info Stale skills
-When a skill's subdirectory was renamed or deleted upstream, `check` reports it as **stale**. Use `update --prune` to clean up stale skills.
+When a skill's subdirectory was renamed or deleted upstream, or no longer has a `SKILL.md` because the skill was split into smaller ones, `check` reports it as **stale**. Use `update --prune` to clean up stale skills.
 :::
 
 :::info Locally modified Git skills
