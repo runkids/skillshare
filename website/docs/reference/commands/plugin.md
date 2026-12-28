@@ -77,7 +77,7 @@ next sync or other change.
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
 | `unpack SOURCE` | [Unpack an Agent Plugin](#unpack) into standalone skills and MCP servers you choose, instead of installing it as a plugin |
 | `prune` | Move [plugin copies that updates and removals left behind](#prune-copies) and nothing uses to the trash |
-| `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
+| `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses; name an OMP account for its store |
 
 Bare commands prompt for missing inputs in a terminal. Noninteractive mutation
 commands require explicit inputs. `sync` and `check` may operate on all packages;

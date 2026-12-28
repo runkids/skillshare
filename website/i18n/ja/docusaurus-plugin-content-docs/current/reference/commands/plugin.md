@@ -57,7 +57,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `remove [NAME]` | 管理下のバインディングをアンインストールし、その定義を削除 |
 | `unpack SOURCE` | [Agent Plugin を unpack](#unpack) し、plugin としてインストールする代わりに、選んだ skill と MCP サーバーを単独のリソースとして取り込む |
 | `prune` | 更新や削除のあとに残り、どこからも使われていない [plugin の古いコピー](#prune-copies)をゴミ箱に移動 |
-| `prune --target omp` | 以前の更新が残した、どこからも使われていない [OMP のマーケットプレイスと cache](#omp-prune) を削除 |
+| `prune --target omp` | 以前の更新が残した、どこからも使われていない [OMP のマーケットプレイスと cache](#omp-prune) を削除（OMP アカウントのストアはアカウント名を指定） |
 
 引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません**。`sync plugins` を明示的に使うか、`--plugins` を付けて（`sync --all --plugins`）plugin sync を最後のステップとして実行してください。
 

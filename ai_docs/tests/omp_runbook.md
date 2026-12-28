@@ -108,9 +108,28 @@ Expected:
 - exit_code: 0
 - jq: .mcpServers.docs.type == "http" and .mcpServers.docs.url == "https://example.com/mcp"
 
+### Step 5: Only an account of a named profile takes plugins
+
+```bash
+set -eu
+CASE=$(mktemp -d "$HOME/omp-profile.XXXXXX")
+export SKILLSHARE_CONFIG="$CASE/config.yaml"
+mkdir -p "$CASE/skills"
+printf 'source: %s/skills\ntargets:\n  omp-work:\n    agent: omp\n    config_dir: %s/.omp/profiles/work/agent\n  omp-misc:\n    agent: omp\n    config_dir: %s/misc/agent\n' "$CASE" "$HOME" "$CASE" > "$SKILLSHARE_CONFIG"
+for target in omp-work omp-misc; do
+  ss plugin prune --target "$target" -g --dry-run --no-tui > "$CASE/$target.txt" 2>&1 || true
+  cat "$CASE/$target.txt"
+done
+! grep -q 'cleans up only omp or an OMP account of a named profile' "$CASE/omp-work.txt"
+grep -q 'cleans up only omp or an OMP account of a named profile, not "omp-misc"' "$CASE/omp-misc.txt"
+```
+
+Expected:
+- exit_code: 0
+
 ## Pass Criteria
 
-- All four steps pass without network access or launching MCP servers.
+- All five steps pass without network access or launching MCP servers.
 - Dry runs leave the source and native files unchanged.
 - OMP settings and unrelated servers survive update, restore and removal.
 - Native project and explicit account paths contain both skills and MCP configuration.

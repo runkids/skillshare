@@ -386,3 +386,37 @@ func TestOMPAccountOutsideAProfileSaysWhyItGetsNoPlugins(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// One profile's store has one owner per plugin, even while plain omp still has some there.
+func TestOMPOwnerConflict(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	t.Setenv("OMP_PROFILE", "work")
+	state := localState{Version: 1, Bindings: map[string]map[string]localBinding{"demo": {"omp": {Applied: &receipt{Store: s.storeIdentity("omp"), Binding: Binding{ID: "demo@team", Imported: true}}}}}}
+	raw, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(s.statePath()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.statePath(), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: filepath.Join(home, ".omp", "profiles", "work", "agent")}}
+	for _, tt := range []struct{ name, id, target, want string }{
+		{"demo", "demo@team", "omp", ""},
+		{"other", "other@team", "omp", "plugins.error.ompAccountStore"},
+		{"demo", "demo@elsewhere", "omp-work", "plugins.error.ompPlainOwns"},
+		{"renamed", "demo@team", "omp-work", "plugins.error.ompPlainOwns"},
+		{"other", "other@team", "omp-work", ""},
+	} {
+		c := s.prepareChange(context.Background(), Request{Action: "add"}, &document{}, func(target string) Host { return Host{Target: target, Status: HostReady} }, Change{Name: tt.name, Target: tt.target, ID: tt.id, Action: "install"}, nil)
+		got := c.MessageKey
+		if got == "plugins.error.ompInstallSafety" {
+			got = "" // The empty host stops an install later on, for its own reason.
+		}
+		if got != tt.want {
+			t.Errorf("%s %s on %s: %s %q, want %q", tt.name, tt.id, tt.target, c.Action, got, tt.want)
+		}
+	}
+}

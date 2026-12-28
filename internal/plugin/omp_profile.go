@@ -61,7 +61,6 @@ func ompAccountProfile(home, dir string) (string, bool) {
 
 type ompRoots struct {
 	profile     string
-	configRoot  string
 	dataRoot    string
 	pluginsRoot string
 	cacheRoot   string
@@ -93,7 +92,6 @@ func ompProfileRoots(home, profile string) (ompRoots, error) {
 	pluginsRoot := filepath.Join(dataRoot, "plugins")
 	return ompRoots{
 		profile:     profile,
-		configRoot:  configRoot,
 		dataRoot:    dataRoot,
 		pluginsRoot: pluginsRoot,
 		cacheRoot:   filepath.Join(pluginsRoot, "cache", "plugins"),
@@ -121,7 +119,7 @@ func (s *Service) ompAccountForProfile(profile string) string {
 func (s *Service) ompStoreTarget(home, root string) string {
 	for _, name := range s.accountNames() {
 		if profile, ok := s.Accounts[name].ompProfile(); ok {
-			if roots, err := ompProfileRoots(home, profile); err == nil && (root == roots.configRoot || root == roots.dataRoot) {
+			if roots, err := ompProfileRoots(home, profile); err == nil && root == roots.dataRoot {
 				return name
 			}
 		}
@@ -141,10 +139,7 @@ func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]
 	}
 	var profile string
 	if account, ok := s.account(target); ok {
-		profile, ok = ompAccountProfile(home, account.Dir)
-		if !ok {
-			return ompRoots{}, "plugins.error.ompRootEnv", "The OMP account config_dir is not a named profile's agent directory; plugin writes are blocked.", nil
-		}
+		profile, _ = ompAccountProfile(home, account.Dir) // account() returns only named profiles.
 	} else {
 		profile, err = ompEnvProfile()
 		if err != nil {
@@ -162,17 +157,44 @@ func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]
 		roots.cacheRoot = ""
 	}
 	if _, ok := s.account(target); !ok {
-		if name := s.ompAccountForProfile(profile); name != "" && !s.ompPlainInstalled(roots) {
-			return ompRoots{}, "plugins.error.ompAccountStore", fmt.Sprintf("OMP_PROFILE or PI_PROFILE selects the plugin store of the %s account; manage that profile through its account target instead", name), map[string]string{"account": name}
+		if name := s.ompAccountForProfile(profile); name != "" && !s.ompPlainInstalled(roots, nil) {
+			key, message, args := ompAccountStoreError(name)
+			return ompRoots{}, key, message, args
 		}
 	}
 	return roots, "", "", nil
 }
 
+func ompAccountStoreError(account string) (string, string, map[string]string) {
+	return "plugins.error.ompAccountStore", fmt.Sprintf("OMP_PROFILE or PI_PROFILE selects the plugin store of the %s account; manage that profile through its account target, or unset the variable to manage the default profile", account), map[string]string{"account": account}
+}
+
+// ompOwnerConflict refuses an install or import that would give one profile's store two owners:
+// the plain target adds nothing new to an account's store, and the account takes nothing the
+// plain target still manages there.
+func (s *Service) ompOwnerConflict(c Change) (string, string, map[string]string) {
+	roots, key, _, _ := s.ompRoots(c.Target)
+	if key != "" {
+		return "", "", nil // The host already says why.
+	}
+	mine := s.ompPlainInstalled(roots, func(name, id string) bool { return name == c.Name || id == c.ID })
+	if _, account := s.account(c.Target); account {
+		if mine {
+			return "plugins.error.ompPlainOwns", fmt.Sprintf("the omp target still manages %s in this profile; with OMP_PROFILE=%s, run skillshare plugin remove %s --target omp first", c.Name, roots.profile, c.Name), map[string]string{"name": c.Name, "profile": roots.profile}
+		}
+		return "", "", nil
+	}
+	if name := s.ompAccountForProfile(roots.profile); name != "" && !mine {
+		return ompAccountStoreError(name)
+	}
+	return "", "", nil
+}
+
 // ompPlainInstalled reports whether the plain target still has plugins of its own in the store
-// at roots, installed before an account was declared for that profile. It keeps managing them,
-// or nothing could remove them. An unreadable state counts as none; loading it reports why.
-func (s *Service) ompPlainInstalled(roots ompRoots) bool {
+// at roots, installed before an account was declared for that profile; match narrows it to
+// some. It keeps managing them, or nothing could remove them. An unreadable state counts as
+// none; loading it reports why.
+func (s *Service) ompPlainInstalled(roots ompRoots, match func(name, id string) bool) bool {
 	raw, err := os.ReadFile(s.statePath())
 	if err != nil {
 		return false
@@ -182,10 +204,10 @@ func (s *Service) ompPlainInstalled(roots ompRoots) bool {
 		return false
 	}
 	store := s.storeKey("omp", "\x00"+roots.cacheRoot, "")
-	for _, targets := range state.Bindings {
+	for name, targets := range state.Bindings {
 		local := targets["omp"]
 		for _, r := range []*receipt{local.Applied, local.Pending} {
-			if r != nil && r.Store == store {
+			if r != nil && r.Store == store && (match == nil || match(name, r.Binding.ID)) {
 				return true
 			}
 		}

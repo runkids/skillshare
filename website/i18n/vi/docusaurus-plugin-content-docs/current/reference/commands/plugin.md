@@ -77,7 +77,7 @@ lần sync hoặc thay đổi tiếp theo.
 | `remove [NAME]` | Gỡ cài đặt các binding được quản lý và gỡ định nghĩa của chúng |
 | `unpack SOURCE` | [Giải nén một Agent Plugin](#unpack) thành các skill và MCP server độc lập mà bạn chọn, thay vì cài đặt nó như một plugin |
 | `prune` | Chuyển [các bản sao plugin mà việc cập nhật và gỡ bỏ để lại](#prune-copies) và không gì dùng nữa vào trash |
-| `prune --target omp` | Gỡ [các marketplace và bộ nhớ đệm OMP mà các lần cập nhật trước để lại](#omp-prune) và không gì dùng nữa |
+| `prune --target omp` | Gỡ [các marketplace và bộ nhớ đệm OMP mà các lần cập nhật trước để lại](#omp-prune) và không gì dùng nữa (dùng tên tài khoản cho kho của một tài khoản OMP) |
 
 Các lệnh trơ (không kèm đối số) sẽ hỏi các đầu vào còn thiếu trong terminal. Các lệnh
 thay đổi không tương tác yêu cầu đầu vào rõ ràng. `sync` và `check` có thể hoạt động trên mọi gói;
@@ -229,7 +229,7 @@ Một [mod](https://code.claude.com/docs/en/plugins/mods/overview) Claude Code c
 
 ### Một tài khoản khác của một Agent {#accounts}
 
-Một target được khai báo là [một tài khoản khác của một Agent](/docs/reference/targets/configuration#agent-config-dir) cũng là một target plugin, cho `claude`, `codex`, `opencode` và `pi`, cho `muse` với `data_dir` (xem bên dưới), và cho một tài khoản OMP tại thư mục agent của một hồ sơ có tên (xem bên dưới). Skillshare chạy CLI của chính Agent đó đối với thư mục cấu hình của tài khoản, qua `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` hoặc `PI_CODING_AGENT_DIR`:
+Một target được khai báo là [một tài khoản khác của một Agent](/docs/reference/targets/configuration#agent-config-dir) cũng là một target plugin, cho `claude`, `codex`, `opencode` và `pi`, cho `muse` với `data_dir` (xem bên dưới), và cho một tài khoản OMP tại thư mục agent của một hồ sơ có tên (xem bên dưới). Skillshare chạy CLI của chính Agent đó đối với thư mục cấu hình của tài khoản, qua `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` hoặc `PI_CODING_AGENT_DIR` (`OMP_PROFILE` cho một tài khoản OMP):
 
 ```yaml
 targets:

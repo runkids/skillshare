@@ -88,7 +88,7 @@ Bảng tra cứu lệnh cho skillshare.
 | `plugin disable [name] --target codex` | Bỏ chọn một target cho lần sync tiếp theo |
 | `plugin remove [name]` | Gỡ cài đặt các liên kết được quản lý và gỡ định nghĩa |
 | `plugin prune` | Di chuyển các bản sao plugin mà cập nhật và gỡ bỏ để lại vào trash |
-| `plugin prune --target omp` | Gỡ marketplace và bộ nhớ đệm OMP mà các lần cập nhật trước để lại và không gì dùng tới |
+| `plugin prune --target omp` | Gỡ marketplace và bộ nhớ đệm OMP mà các lần cập nhật trước để lại và không gì dùng tới (dùng tên tài khoản cho kho của một tài khoản OMP) |
 | `sync plugins [name]` | Áp dụng lựa chọn sync plugin; bí danh của `plugin sync` |
 
 Targets: Claude Code, Codex, Cursor, Antigravity (`agy`), Pi và OpenCode.
