@@ -40,7 +40,7 @@ export function wireLength(d: string): number {
  * the whole cycle, measured from that end: in step, their lights would draw an arrowhead there.
  * `length` is the line's own when the shared end is its last one, 0 when it is its first.
  */
-export function lightLag(i: number, n: number, length: number): number {
+function lightLag(i: number, n: number, length: number): number {
   const turn = i % 2 ? Math.ceil(n / 2) + (i >> 1) : i / 2;
   const at = (turn * LIGHT_CYCLE) / n - length;
   return round(((at % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE);

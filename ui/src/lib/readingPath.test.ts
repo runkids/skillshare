@@ -104,14 +104,15 @@ describe('what the lines say', () => {
     expect([line.to, line.tone, line.label]).toEqual(['', 'none', 'none']);
   });
 
-  it('says that a stale copy needs a sync', () => {
+  it('does not say whether a shared file has guidance while its only copy is stale', () => {
     const picture = readingPath(
       [reads('a', 'copy', 'agents', true)],
       [hub('agents')],
       [{ name: 'a', state: 'broken', detail: 'not_synced', file: '/s/agents.md' }],
       WIDTH,
     );
-    expect(words(picture)).toEqual(['stale', 'none']);
+    expect(words(picture)).toEqual(['stale', 'stale']);
+    expect(picture.lines.at(-1)!.to).toBe('');
   });
 
   it('does not call a file with damaged guidance unconnected', () => {

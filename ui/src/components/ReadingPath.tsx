@@ -137,7 +137,7 @@ function Picture({
     const count = file.targets.length;
     if (file.missing) return t('readingPath.noFile');
     if (count === 1 && !file.hub) return t('readingPath.own');
-    if (file.paths.length < 2) return t(plural('readingPath.readers', count), { count });
+    if (file.paths.length < 2) return t(plural('instructions.reads.count', count), { count });
     return file.names.length < 3 || file.paths.length < count
       ? file.names.join(t('instructions.shared.listSep'))
       : t(plural('readingPath.ownEach', count), { count });
@@ -327,7 +327,7 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
   if (isPending || !found || found.sources.length === 0) return null;
   const picture =
     width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
-  const steps = t(`readingPath.${page}`).split('→');
+  const steps = t(`readingPath.${page}`).split(/[→←]/);
   return (
     <section className="ss-list ss-rel @container" aria-label={t('readingPath.title')}>
       <div

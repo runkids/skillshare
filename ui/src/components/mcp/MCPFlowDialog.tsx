@@ -20,8 +20,10 @@ interface Props {
   /** The Agents with a file in this project. */
   files: string[];
   paths: Record<string, string>;
-  /** Where an Agent without one loads its servers from. */
+  /** Where an Agent loads global servers from. */
   globalPaths: Record<string, string>;
+  /** Other accounts of an Agent, which read its files in the project. */
+  accounts?: Record<string, { agent: string }>;
   onClose: () => void;
 }
 
@@ -66,7 +68,7 @@ function ServersBox({
   title,
   servers,
   logos,
-  path,
+  paths = [],
   className = 'ss-node',
   style,
   children,
@@ -75,8 +77,8 @@ function ServersBox({
   servers: ServerReach[];
   /** Shows which Agents load each server. */
   logos?: boolean;
-  /** The file they load from, which the box may cut short. */
-  path?: string;
+  /** The files they load from, which the box may cut short. */
+  paths?: string[];
   className?: string;
   style: CSSProperties;
   children: ReactNode;
@@ -97,9 +99,13 @@ function ServersBox({
         // As wide as its box, less the card's own padding and border.
         style={{ minWidth: Number(style.width ?? FILES.w) - 26 }}
       >
-        {path && (
+        {paths.length > 0 && (
           <span className="mb-1 pb-1.5 font-mono text-[11px] text-ink-3 [border-bottom:var(--sep)] [overflow-wrap:anywhere]">
-            {path}
+            {paths.map((path) => (
+              <span key={path} className="block">
+                {path}
+              </span>
+            ))}
           </span>
         )}
         <span
@@ -175,6 +181,7 @@ export default function MCPFlowDialog({
   files: written,
   paths,
   globalPaths,
+  accounts = {},
   onClose,
 }: Props) {
   const t = useT();
@@ -191,8 +198,16 @@ export default function MCPFlowDialog({
     on: servers.filter(loads).length,
     total: servers.length,
   });
-  const pathOf = (file: string) =>
-    relativeTo(root, (written.includes(file) ? paths : globalPaths)[file]);
+  // An Agent loads global servers from its own file, and all others from the project's.
+  const pathsOf = (file: string) => {
+    const has = (servers: ServerReach[]) => servers.some(({ targets }) => targets.includes(file));
+    const inProject = paths[accounts[file]?.agent ?? file];
+    const found = [
+      has([...reach.shared, ...reach.own]) && inProject,
+      has(reach.global) && globalPaths[file],
+    ].filter((path) => !!path);
+    return (found.length > 0 ? found : [inProject]).map((path) => relativeTo(root, path || ''));
+  };
   const countOf = (servers: ServerReach[]) =>
     t(plural('mcp.flow.count', servers.length), { count: servers.length });
   const cards = files.length <= MAX_CARDS;
@@ -330,7 +345,7 @@ export default function MCPFlowDialog({
                   key={file}
                   title={targetLabel(file)}
                   servers={servers}
-                  path={pathOf(file)}
+                  paths={pathsOf(file)}
                   className={`ss-node ${servers.length > 0 ? '' : 'off'}`}
                   style={place(FILES.x, cardY(i), FILES.w, CARD.h, 0.5 + i * 0.03)}
                 >
@@ -338,7 +353,7 @@ export default function MCPFlowDialog({
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-[13px]">{targetLabel(file)}</b>
                     <span className="block truncate font-mono text-[11.5px] text-ink-3">
-                      {pathOf(file)}
+                      {pathsOf(file)[0]}
                     </span>
                   </span>
                   <span className="shrink-0 text-xs text-ink-2">{countOf(servers)}</span>
@@ -363,14 +378,14 @@ export default function MCPFlowDialog({
                       key={file}
                       title={targetLabel(file)}
                       servers={servers}
-                      path={pathOf(file)}
-                      className={`flex items-center gap-2.5 rounded-[var(--r-in)] px-1.5 hover:bg-sunken ${servers.length > 0 ? '' : 'opacity-55'}`}
+                      paths={pathsOf(file)}
+                      className={`flex items-center gap-2.5 rounded-[var(--r-in)] px-1.5 hover:bg-sunken ${servers.length > 0 ? '' : 'text-ink-3'}`}
                       style={{ height: ROW }}
                     >
                       <AgentIcon target={file} size={15} />
                       <span className="whitespace-nowrap text-[13px]">{targetLabel(file)}</span>
                       <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-3">
-                        {pathOf(file)}
+                        {pathsOf(file)[0]}
                       </span>
                       <span className="shrink-0 text-xs text-ink-2">{countOf(servers)}</span>
                     </ServersBox>

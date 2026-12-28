@@ -5065,8 +5065,6 @@
   "readingPath.guide": "有指引",
   "readingPath.direct": "直接讀",
   "readingPath.shared": "共用",
-  "readingPath.readers.one": "{count} 個目標讀這份",
-  "readingPath.readers.other": "{count} 個目標讀這份",
   "readingPath.own": "自己的指令檔",
   "readingPath.ownFiles": "各自的指令檔",
   "readingPath.ownEach.one": "{count} 個目標，各讀各的",

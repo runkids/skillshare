@@ -5065,8 +5065,6 @@
   "readingPath.guide": "com orientações",
   "readingPath.direct": "lê direto",
   "readingPath.shared": "compartilhado",
-  "readingPath.readers.one": "{count} destino lê",
-  "readingPath.readers.other": "{count} destinos leem",
   "readingPath.own": "Arquivo próprio",
   "readingPath.ownFiles": "Arquivos próprios",
   "readingPath.ownEach.one": "{count} destino, arquivo próprio",

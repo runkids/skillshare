@@ -5065,8 +5065,6 @@
   "readingPath.guide": "Has guidance",
   "readingPath.direct": "Reads it directly",
   "readingPath.shared": "shared",
-  "readingPath.readers.one": "{count} target reads it",
-  "readingPath.readers.other": "{count} targets read it",
   "readingPath.own": "Its own file",
   "readingPath.ownFiles": "Own files",
   "readingPath.ownEach.one": "{count} target, its own file",

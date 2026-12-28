@@ -5065,8 +5065,6 @@
   "readingPath.guide": "ガイダンスあり",
   "readingPath.direct": "直接読み込む",
   "readingPath.shared": "共有",
-  "readingPath.readers.one": "{count} 個のターゲットが読む",
-  "readingPath.readers.other": "{count} 個のターゲットが読む",
   "readingPath.own": "専用の指示ファイル",
   "readingPath.ownFiles": "それぞれの指示ファイル",
   "readingPath.ownEach.one": "{count} 個のターゲットが別々に読む",

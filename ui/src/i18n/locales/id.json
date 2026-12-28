@@ -5065,8 +5065,6 @@
   "readingPath.guide": "ada panduan",
   "readingPath.direct": "membacanya langsung",
   "readingPath.shared": "bersama",
-  "readingPath.readers.one": "{count} target membacanya",
-  "readingPath.readers.other": "{count} target membacanya",
   "readingPath.own": "File sendiri",
   "readingPath.ownFiles": "File masing-masing",
   "readingPath.ownEach.one": "{count} target, file sendiri",

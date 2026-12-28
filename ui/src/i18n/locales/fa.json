@@ -5065,8 +5065,6 @@
   "readingPath.guide": "دارای راهنما",
   "readingPath.direct": "مستقیم می‌خواند",
   "readingPath.shared": "مشترک",
-  "readingPath.readers.one": "{count} هدف آن را می‌خواند",
-  "readingPath.readers.other": "{count} هدف آن را می‌خوانند",
   "readingPath.own": "فایل خودش",
   "readingPath.ownFiles": "فایل‌های جداگانه",
   "readingPath.ownEach.one": "{count} هدف، فایل خودش",

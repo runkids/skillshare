@@ -635,6 +635,7 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
           files={files}
           paths={paths}
           globalPaths={data.paths}
+          accounts={data.source.accounts}
           onClose={() => setShowFlow(false)}
         />
       )}

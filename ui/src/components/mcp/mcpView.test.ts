@@ -949,4 +949,43 @@ describe('projectReach', () => {
       targets: ['codex', 'cursor'],
     });
   });
+
+  describe('with a second account of an Agent', () => {
+    const accounts = {
+      targets: ['claude', 'claude-work', 'codex-work'],
+      servers: { docs: { command: 'docs' } },
+      accounts: { 'claude-work': { agent: 'claude' }, 'codex-work': { agent: 'codex' } },
+    };
+    const at = (servers: Record<string, MCPServer>) =>
+      projectReach({ ...accounts, projects: { '/a': { targets: ['claude'], servers } } }, '/a');
+
+    it('turns a global server off in every account that takes the switch', () => {
+      expect(at({ docs: { disabled: true } }).global).toEqual([
+        { name: 'docs', targets: ['codex-work'] },
+      ]);
+    });
+
+    it('leaves an account on when the switch names its Agents', () => {
+      expect(at({ docs: { disabled: true, targets: ['claude'] } }).global).toEqual([
+        { name: 'docs', targets: ['claude-work', 'codex-work'] },
+      ]);
+    });
+
+    it('names an account once when the default targets have it and its Agent', () => {
+      const shared = {
+        ...accounts,
+        servers: { figma: { command: 'figma', global: false } },
+        projects: { '/a': { use: ['figma'], servers: {} } },
+      };
+      expect(projectReach(shared, '/a').shared[0].targets).toEqual(accounts.targets);
+    });
+
+    it("loads the project's own server in the accounts too, in place of the global one", () => {
+      const reach = at({ docs: { command: 'own' } });
+      expect([reach.own, reach.global]).toEqual([
+        [{ name: 'docs', targets: ['claude', 'claude-work'] }],
+        [{ name: 'docs', targets: ['codex-work'] }],
+      ]);
+    });
+  });
 });

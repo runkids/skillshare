@@ -141,7 +141,7 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | Hover and press | Built into `.ss-btn`, `.ss-ib`, `.ss-r.link`, `.ss-counts`. Add none. In Clean, a `.ss-r.link` followed by its `.ss-r.fold` hovers a step toward the ink so it stays apart from the fold. Playful hover lifts only under `(hover: hover) and (pointer: fine)` |
 | Style or mode switch | `html.theme-transitioning`, applied by `ThemeContext` |
 
-Motion confirms an interaction. Nothing animates on its own except the skeleton shimmer, the spinner, and the light that runs along the lines of a relation picture (`Wire`) to show which way things go: twice on a page, for as long as it is open in a dialog. Reduced motion turns the light off.
+Motion confirms an interaction. Nothing animates on its own except the skeleton shimmer, the spinner, and the light that runs along the lines of a relation picture (`Wire`) to show which way things go: twice on a page, for as long as it is open in a dialog. The boxes and lines of such a picture also come in once, in reading order. Reduced motion turns the light off and leaves only a fade.
 
 ---
 

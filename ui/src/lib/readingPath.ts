@@ -1,7 +1,7 @@
 import type { MemoryGuidanceTarget } from '../api/memory';
 import { lightLags, wire } from './wires';
 
-export type PathTone = 'ok' | 'warn' | 'none';
+type PathTone = 'ok' | 'warn' | 'none';
 
 /** One target's instruction file and the shared files it reads. */
 export interface PathSource {
@@ -22,7 +22,7 @@ export interface PathHub {
   path: string;
 }
 
-export interface PathRow {
+interface PathRow {
   key: string;
   targets: string[];
   y: number;
@@ -39,7 +39,7 @@ export interface PathFile {
   paths: string[];
   missing: boolean;
   /** Whether the guidance in it leads on to the notes. */
-  says: 'ok' | 'broken' | 'none';
+  says: 'ok' | 'broken' | 'none' | 'stale';
   y: number;
 }
 
@@ -136,6 +136,10 @@ function untangle(rows: Row[], files: PathFile[]) {
     .reduce((best, next) => (next.crossings < best.crossings ? next : best));
 }
 
+// What a file can say about the notes; where its readers differ, the first of these counts.
+const SAYS = ['ok', 'broken', 'none', 'stale'] as const;
+const leads = (file: PathFile) => file.says === 'ok' || file.says === 'broken';
+
 /**
  * Every path in full: a target reads its instruction file, a shared one or its own, and only guidance
  * in that file leads on to the notes.
@@ -146,18 +150,19 @@ export function readingPath(
   guidance: MemoryGuidanceTarget[],
   width: number,
 ): PathPicture {
-  // A stale copy is told on the line to its source.
+  // A stale copy leaves open whether its source has guidance.
   const says = (g?: MemoryGuidanceTarget): PathFile['says'] =>
-    !g || g.state === 'unconfigured' || g.detail === 'not_synced'
+    !g || g.state === 'unconfigured'
       ? 'none'
-      : g.state === 'broken'
-        ? 'broken'
-        : 'ok';
-  const told = (path: string) =>
-    guidance
-      .filter((g) => g.file === path)
-      .map(says)
-      .find((said) => said !== 'none') ?? 'none';
+      : g.detail === 'not_synced'
+        ? 'stale'
+        : g.state === 'broken'
+          ? 'broken'
+          : 'ok';
+  const told = (path: string) => {
+    const said = guidance.filter((g) => g.file === path).map(says);
+    return SAYS.find((word) => said.includes(word)) ?? 'none';
+  };
   const own = (source: PathSource) => {
     const g = guidance.find((item) => item.name === source.target);
     return hubs.some((hub) => hub.path === g?.file) ? 'none' : says(g);
@@ -203,8 +208,7 @@ export function readingPath(
     else paths.push({ key, sources: [source], to });
   }
   // Files with guidance come first, unless another order lets fewer lines cross.
-  const rank = (file: PathFile) =>
-    ['ok', 'broken', 'none'].indexOf(file.says) * 2 + (file.hub ? 0 : 1);
+  const rank = (file: PathFile) => SAYS.indexOf(file.says) * 2 + (file.hub ? 0 : 1);
   const { rows, files } = untangle(
     paths,
     [...found].sort((a, b) => rank(a) - rank(b)),
@@ -235,7 +239,7 @@ export function readingPath(
         i === files.length - 1 ? height - fileHeight / 2 - pile : files[i + 1].y - fileStep,
       ),
     );
-  const leading = files.filter((file) => file.says !== 'none').map((file) => file.y);
+  const leading = files.filter(leads).map((file) => file.y);
   const memoryY = round(
     leading.length
       ? Math.max(MEMORY / 2 + 1, Math.min(height - MEMORY / 2 - 1, mean(leading)))
@@ -287,20 +291,20 @@ export function readingPath(
   });
   const STUB = 26;
   const right = files.map((file): Unlit => {
-    const none = file.says === 'none';
-    const x1 = none ? fileEnd + STUB : columns.memory;
+    const short = !leads(file);
+    const x1 = short ? fileEnd + STUB : columns.memory;
     return {
       key: file.key,
       from: file.key,
-      to: none ? '' : MEMORY_KEY,
-      d: none
+      to: short ? '' : MEMORY_KEY,
+      d: short
         ? wire(fileEnd, file.y, x1, file.y)
         : wire(fileEnd, file.y, x1, memoryY, fileEnd + Math.round(rightGap * 0.445)),
       x0: fileEnd,
       x1,
-      tone: none ? 'none' : file.says === 'broken' ? 'warn' : 'ok',
-      label: file.says === 'ok' ? 'guide' : file.says === 'broken' ? 'broken' : 'none',
-      x: fileEnd + (none ? STUB : 22),
+      tone: file.says === 'ok' || file.says === 'none' ? file.says : 'warn',
+      label: file.says === 'ok' ? 'guide' : file.says,
+      x: fileEnd + (short ? STUB : 22),
       y: file.y,
       room: rightGap - STUB - 14,
     };

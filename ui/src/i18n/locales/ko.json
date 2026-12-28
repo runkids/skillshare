@@ -5065,8 +5065,6 @@
   "readingPath.guide": "안내 있음",
   "readingPath.direct": "직접 읽음",
   "readingPath.shared": "공유",
-  "readingPath.readers.one": "대상 {count}개가 읽음",
-  "readingPath.readers.other": "대상 {count}개가 읽음",
   "readingPath.own": "자체 지침 파일",
   "readingPath.ownFiles": "각자의 지침 파일",
   "readingPath.ownEach.one": "대상 {count}개가 각자 읽음",

@@ -40,9 +40,12 @@
     --acc: var(--c-mcp);
     --acc-bg: var(--c-mcp-bg);
   }
+  :root[data-theme='playful'] .ss-rel {
+    --glow: var(--sh-box);
+  }
   .ss-stage {
-    background: radial-gradient(circle at center, var(--line) 1px, transparent 1.3px) 0 0 / 20px
-      20px var(--stage);
+    background: radial-gradient(circle at center, var(--line-soft) 1px, transparent 1.3px) 0 0 /
+      20px 20px var(--stage);
   }
 
   /* One line. It is uncovered from the end it starts at, --hide-l or --hide-r away from the edges. */
@@ -180,7 +183,9 @@
     border-color: var(--ink-3);
   }
   .ss-node.back {
-    opacity: 0.55;
+    color: var(--ink-2);
+    background: var(--stage);
+    box-shadow: none;
   }
   .ss-node.off {
     background: var(--stage);
@@ -213,6 +218,9 @@
     border-color: var(--line-2);
     box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent);
     transition: border-color 0.15s ease;
+  }
+  :root[data-theme='playful'] .ss-sheet.face {
+    box-shadow: none;
   }
   .ss-node.pile.lit .ss-sheet.face {
     border-color: var(--ink-3);
@@ -370,8 +378,11 @@
     background: var(--warn-bg);
     border-color: color-mix(in srgb, var(--warn) 28%, var(--warn-bg));
   }
+  .ss-say.back {
+    color: var(--ink-3);
+  }
   /* Paler rather than see-through: its line runs right behind it. */
-  .ss-say:is(.faint, .back) {
+  .ss-say.faint {
     color: color-mix(in srgb, var(--ink-3) 60%, var(--surface));
     background: var(--surface);
     border-color: color-mix(in srgb, var(--line-2) 60%, var(--surface));

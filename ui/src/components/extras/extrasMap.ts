@@ -6,7 +6,7 @@ import { targetOf } from './TargetMark';
 
 export type MapSide = 'extra' | 'target';
 
-export interface MapExtra {
+interface MapExtra {
   id: string;
   side: 'extra';
   name: string;
@@ -15,7 +15,7 @@ export interface MapExtra {
   gone: boolean;
 }
 
-export interface MapTarget {
+interface MapTarget {
   id: string;
   side: 'target';
   name: string;

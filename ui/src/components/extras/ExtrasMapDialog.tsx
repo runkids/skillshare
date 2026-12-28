@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { FileText, Folder, FolderPlus } from 'lucide-react';
+import { FileText, Folder, FolderPlus, TriangleAlert } from 'lucide-react';
 import type { AvailableTarget, Extra } from '../../api/client';
 import { useMeasure } from '../../hooks/useMeasure';
 import { plural, useT } from '../../i18n';
@@ -391,9 +391,7 @@ export default function ExtrasMapDialog({
                 const gone = item.side === 'extra' && item.gone;
                 const need = troubles(links);
                 const on = item.id === focus.id;
-                const why = gone
-                  ? t('extras.status.sourceMissing')
-                  : t(plural('extras.map.needSync', need), { count: need });
+                const why = t(plural('extras.map.needSync', need), { count: need });
                 return (
                   <div key={item.id} className="px-3 last:pb-3">
                     {item === firstFolder && (
@@ -423,17 +421,28 @@ export default function ExtrasMapDialog({
                       <span className={`min-w-0 flex-1 truncate ${mono(item)}`}>
                         {nameOf(item)}
                       </span>
+                      {gone && (
+                        // An icon, so it does not take only its color to tell it from the dot.
+                        <span
+                          role="img"
+                          aria-label={t('extras.status.sourceMissing')}
+                          title={t('extras.status.sourceMissing')}
+                          className="shrink-0 text-bad"
+                        >
+                          <TriangleAlert size={14} aria-hidden="true" />
+                        </span>
+                      )}
                       {!gone && links.length === 0 && (
                         <span className="shrink-0 text-xs font-normal text-ink-3">
                           {t('extras.map.noTargets')}
                         </span>
                       )}
-                      {(gone || need > 0) && (
+                      {!gone && need > 0 && (
                         <span
                           role="img"
                           aria-label={why}
                           title={why}
-                          className={`size-[7px] shrink-0 rounded-full ${gone ? 'bg-bad' : 'bg-warn'}`}
+                          className="size-[7px] shrink-0 rounded-full bg-warn"
                         />
                       )}
                     </button>

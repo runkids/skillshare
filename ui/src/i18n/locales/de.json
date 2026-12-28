@@ -5065,8 +5065,6 @@
   "readingPath.guide": "mit Hinweisen",
   "readingPath.direct": "liest sie direkt",
   "readingPath.shared": "gemeinsam",
-  "readingPath.readers.one": "{count} Ziel liest sie",
-  "readingPath.readers.other": "{count} Ziele lesen sie",
   "readingPath.own": "Eigene Datei",
   "readingPath.ownFiles": "Eigene Dateien",
   "readingPath.ownEach.one": "{count} Ziel mit eigener Datei",
