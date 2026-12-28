@@ -16,22 +16,23 @@ export type SyncMark = 'late' | 'ok' | 'unknown';
 export const syncMark = (late: boolean, held: boolean, ready: boolean): SyncMark =>
   late ? 'late' : held || !ready ? 'unknown' : 'ok';
 
+export type TargetStatus = 'pending' | 'late' | 'left' | 'ok' | 'unsure' | 'none';
+
 /**
- * What a list of targets shows for one that has no problem of its own. Its count of skills still to
- * link says more than "not synced" and is known before the plan is, so it is shown in both cases.
+ * What a list of targets shows for one that has no problem of its own.
+ * - `pending`: its count of skills still to link, which says more than "not synced" and is known
+ *   before the plan is.
+ * - `left`: a sync would change nothing, yet skills of the source are not there: sync leaves them out
+ *   (a folder of the target's own has the name).
+ * - `unsure`: the plan is known, but a part of it that writes here is held back or unreadable.
+ * - `none`: the plan is not known yet.
  */
-export const targetStatus = (
-  mark: SyncMark,
-  pending: number,
-  ready: boolean,
-): 'pending' | 'late' | 'ok' | 'none' =>
-  pending > 0 && (mark === 'late' || !ready)
-    ? 'pending'
-    : mark === 'late'
-      ? 'late'
-      : mark === 'ok'
-        ? 'ok'
-        : 'none';
+export function targetStatus(mark: SyncMark, pending: number, ready: boolean): TargetStatus {
+  if (pending > 0 && (mark === 'late' || !ready)) return 'pending';
+  if (mark === 'late') return 'late';
+  if (mark === 'ok') return pending > 0 ? 'left' : 'ok';
+  return ready ? 'unsure' : 'none';
+}
 
 /** The mark of each target by name, for a page that lists targets. */
 export function useTargetMarks(targets: Target[]) {

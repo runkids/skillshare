@@ -443,11 +443,20 @@ describe('sync state', () => {
     expect([
       targetStatus('late', 2, true),
       targetStatus('unknown', 2, false),
-      targetStatus('unknown', 2, true),
-      targetStatus('ok', 2, true),
       targetStatus('late', 0, true),
+    ]).toEqual(['pending', 'pending', 'late']);
+  });
+
+  it('says so when a sync changes nothing and skills of the source are still not there', () => {
+    expect([targetStatus('ok', 2, true), targetStatus('ok', 0, true)]).toEqual(['left', 'ok']);
+  });
+
+  it('says it cannot tell once the plan is known, and nothing before that', () => {
+    expect([
+      targetStatus('unknown', 0, true),
+      targetStatus('unknown', 2, true),
       targetStatus('unknown', 0, false),
-    ]).toEqual(['pending', 'pending', 'none', 'ok', 'late', 'none']);
+    ]).toEqual(['unsure', 'unsure', 'none']);
   });
 
   it('says a target waits whatever else is unknown, and in step only when all is known', () => {

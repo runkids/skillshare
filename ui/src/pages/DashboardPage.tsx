@@ -72,6 +72,8 @@ interface Health {
   pending: number;
   /** What is in the target already, where the state is a count of what is missing. */
   linked?: string;
+  /** Why the state is what it is, where its few words do not say. */
+  tip?: string;
 }
 
 function useTargetHealth() {
@@ -195,6 +197,14 @@ export default function DashboardPage() {
     if (status === 'late')
       return { ...own, kind: 'warn', label: t('relationMap.flag.waiting'), detail };
     if (status === 'none') return { ...own, kind: 'off', label: '', detail };
+    if (status === 'left' || status === 'unsure')
+      return {
+        ...own,
+        kind: 'off',
+        label: t(`targets.state.${status}`, { count: own.pending }),
+        tip: t(`targets.state.${status}.tip`),
+        detail,
+      };
     return { ...own, kind: 'ok', label: t('dashboard.targets.inSync'), detail, pending: 0 };
   });
   const synced = healths.filter((h) => h.kind === 'ok').length;
@@ -248,10 +258,8 @@ export default function DashboardPage() {
 
   const subtitle = [
     isProjectMode ? t('dashboard.projectSummary') : '',
-    // Counted once every part is compared: before that, or when one cannot be, it would read too low.
-    ready && !plan.unsure
-      ? t(plural('dashboard.summary', targets.length), { synced, total: targets.length })
-      : '',
+    // Counted once the plan is known: before that it would read too low.
+    ready ? t(plural('dashboard.summary', targets.length), { synced, total: targets.length }) : '',
     lastSyncTs ? t('dashboard.lastSync', { time: formatRelativeTime(lastSyncTs, locale) }) : '',
   ]
     .filter(Boolean)
@@ -361,7 +369,9 @@ export default function DashboardPage() {
                   </span>
                   <span className="w-[96px]">
                     {healths[i].label && (
-                      <span className={`ss-st ${healths[i].kind}`}>{healths[i].label}</span>
+                      <span className={`ss-st ${healths[i].kind}`} title={healths[i].tip}>
+                        {healths[i].label}
+                      </span>
                     )}
                   </span>
                   <ChevronRight size={15} className="text-ink-3" />

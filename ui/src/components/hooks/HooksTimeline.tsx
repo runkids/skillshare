@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  useRef,
 } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -60,7 +61,7 @@ import {
   type TimelineLane,
 } from './hookTimeline';
 import { agentOfKey, keyLabel } from './hooksView';
-import { G, barRoom, colX, layoutOf } from './timelineLayout';
+import { G, barRoom, clearsBar, colX, layoutOf } from './timelineLayout';
 
 export interface TimelineProps {
   data: HookInventory;
@@ -148,10 +149,15 @@ function Drawing({
   /** The box's size, and whether the bar fits between the two groups of buttons; above them when not. */
   const [fits, setFits] = useState({ w: 1200, h: 700, beside: true });
   const { beside } = fits;
-  const layout = useMemo(() => {
+  const [layout, roomy] = useMemo(() => {
     const bare = layoutOf(timeline, 0);
-    return layoutOf(timeline, barRoom(fits, bare, fits.beside));
+    return [
+      layoutOf(timeline, barRoom(fits, bare, fits.beside)),
+      clearsBar(fits, bare, fits.beside),
+    ];
   }, [timeline, fits]);
+  /** The walk took the whole pane itself, for want of room, and gives it back when it ends. */
+  const tookPane = useRef(false);
   const { menu, setMenu, openMenu, opener } = useMapMenu<Menu>();
   const [full, setFull] = useState(false);
   /** The step of a walk through one conversation; null while it is not playing. */
@@ -186,6 +192,13 @@ function Drawing({
     );
     return () => clearTimeout(id);
   }, [step]);
+  // However the walk ends (its last step, Stop, Escape), a pane it took goes back.
+  useEffect(() => {
+    if (step !== null || !tookPane.current) return;
+    tookPane.current = false;
+    hold();
+    setFull(false);
+  }, [step, hold]);
   usePressOutside(box, menu !== null, () => setMenu(null));
   // The buttons are as wide as their words, so the room they leave is measured, not assumed.
   useLayoutEffect(() => {
@@ -236,9 +249,20 @@ function Drawing({
     return anchorIn(here, 0, b.top, b.bottom, MENU_W);
   };
   const toggleFull = () => {
+    tookPane.current = false;
     hold();
     setFull(!full);
     setMenu(null);
+  };
+  /** Starts or ends the walk. Where the bar would cover rows, the walk has the whole pane meanwhile. */
+  const walk = (on: boolean) => {
+    setMenu(null);
+    setStep(on ? 0 : null);
+    if (on && !full && !roomy) {
+      tookPane.current = true;
+      hold();
+      setFull(true);
+    }
   };
   const onEsc = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !(menu || step !== null || full)) return;
@@ -247,7 +271,7 @@ function Drawing({
     if (menu) {
       setMenu(null);
       opener.current?.focus({ preventScroll: true });
-    } else if (step !== null) setStep(null);
+    } else if (step !== null) walk(false);
     else toggleFull();
   };
 
@@ -942,10 +966,7 @@ function Drawing({
               className="ss-btn sm ml-auto"
               // With no line to walk along, a walk would have nothing to say.
               disabled={timeline.lanes.length === 0}
-              onClick={() => {
-                setMenu(null);
-                setStep(playing ? null : 0);
-              }}
+              onClick={() => walk(!playing)}
             >
               {playing ? <Square size={12} /> : <Play size={13} />}
               {t(playing ? 'hooks.timeline.stop' : 'hooks.timeline.play')}

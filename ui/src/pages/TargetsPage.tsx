@@ -246,8 +246,14 @@ export default function TargetsPage() {
                     </span>
                   ) : status === 'late' ? (
                     <span className="ss-st warn">{t('relationMap.flag.waiting')}</span>
+                  ) : status === 'ok' ? (
+                    <span className="ss-st ok">{t('targets.state.synced')}</span>
                   ) : (
-                    status === 'ok' && <span className="ss-st ok">{t('targets.state.synced')}</span>
+                    status !== 'none' && (
+                      <span className="ss-st off" title={t(`targets.state.${status}.tip`)}>
+                        {t(`targets.state.${status}`, { count: pending })}
+                      </span>
+                    )
                   )}
                 </span>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />

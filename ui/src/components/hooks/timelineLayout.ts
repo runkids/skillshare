@@ -43,6 +43,9 @@ export function barRoom(
   // The view shrinks no further than `least`: past that the drawing is panned, and more room is no use.
   return Math.ceil(Math.min(reach / FIT.least, Math.max(reach / FIT.most, byWidth, byHeight)));
 }
+/** Whether the whole drawing can stand above the bar in a box of this height without going under the smallest view. */
+export const clearsBar = (box: { h: number }, drawing: { h: number }, beside: boolean) =>
+  (box.h - FIT.ends - (beside ? BAR_REACH.beside : BAR_REACH.above)) / drawing.h >= FIT.least;
 export const colX = (c: number) => G.x0 + c * G.step;
 
 /** Rows from top to bottom: a lane per target as tall as its fullest point, then what is off the line. */
