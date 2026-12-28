@@ -4979,6 +4979,7 @@
   "plugins.note.selectionClearsLocal": "保存同步选择，并取消这台机器自己的选择。请同步以安装或移除此目标。",
   "plugins.note.localImportRequired": "此机器需要导入。请将本机原生标识符导入此软件包。",
   "plugins.note.noLocalBinding": "移除声明。未绑定本机安装。",
+  "sync.skipped.openCodeTools": "OpenCode 要求 tools 字段使用映射。请检查 Agent 文件。",
   "sync.skipped.ambiguousVariant": "代理变体不明确；请用 include/exclude 或目标覆盖选择一个。",
   "dashboard.trackedRepos.variantCount": "{count} 个变体",
   "plugins.importRetained": "共享安装配方已更改；已保留本机导入",

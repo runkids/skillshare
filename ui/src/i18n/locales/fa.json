@@ -4979,6 +4979,7 @@
   "plugins.note.selectionClearsLocal": "انتخاب همگام‌سازی ذخیره شود و انتخاب مخصوص این دستگاه کنار گذاشته شود. برای نصب یا حذف این مقصد همگام‌سازی کنید.",
   "plugins.note.localImportRequired": "ورود روی این دستگاه لازم است. شناسهٔ بومی محلی را به این بسته وارد کنید.",
   "plugins.note.noLocalBinding": "اعلان حذف شود. هیچ نصب محلی متصل نیست.",
+  "sync.skipped.openCodeTools": "OpenCode برای فیلد tools به یک نگاشت نیاز دارد. فایل‌های عامل را بررسی کنید.",
   "sync.skipped.ambiguousVariant": "گونهٔ عامل مبهم است؛ با include/exclude یا بازنویسی مقصد یکی را انتخاب کنید.",
   "dashboard.trackedRepos.variantCount": "{count} گونه",
   "plugins.importRetained": "دستور نصب مشترک تغییر کرده است؛ واردکردن محلی حفظ شد",

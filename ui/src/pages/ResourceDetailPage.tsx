@@ -54,6 +54,7 @@ import { useSyncMatrix } from '../hooks/useSyncMatrix';
 import Switch from '../components/Switch';
 import { projectUrl } from '../components/projects/projectView';
 import { receivesSkill } from '../components/sync/syncView';
+import { previewReason } from '../components/targets/targetView';
 import { formatDateTime, formatNumber, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
@@ -990,7 +991,7 @@ function TargetsSection({ resource }: { resource: Skill }) {
       case 'not_included':
         return t('resourceDetail.targets.notIncluded');
       case 'skipped':
-        return t('sync.skipped.ambiguousVariant');
+        return previewReason(t, entry, false);
       case 'skill_target_mismatch':
         return t('resourceDetail.targets.mismatch');
       case 'na':

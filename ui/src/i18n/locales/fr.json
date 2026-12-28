@@ -4979,6 +4979,7 @@
   "plugins.note.selectionClearsLocal": "Enregistrer la sélection de synchronisation et abandonner la sélection propre à cette machine. Synchronisez pour installer ou retirer cette cible.",
   "plugins.note.localImportRequired": "Un import est nécessaire sur cette machine. Importez son identifiant natif local dans ce paquet.",
   "plugins.note.noLocalBinding": "Retirer la déclaration. Aucune installation locale n’est associée.",
+  "sync.skipped.openCodeTools": "OpenCode attend une table de correspondance dans le champ tools. Vérifiez les fichiers des agents.",
   "sync.skipped.ambiguousVariant": "Variante d’agent ambiguë ; utilisez include/exclude ou une cible explicite pour en sélectionner une.",
   "dashboard.trackedRepos.variantCount": "{count} variantes",
   "plugins.importRetained": "La recette partagée a changé ; import local conservé",

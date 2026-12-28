@@ -170,6 +170,8 @@ targets:
 
 Web ダッシュボードでは、Target の **Agents** タブからこれを設定します。
 
+Agent の `tools` が文字列またはリストの場合（例: `tools: Read, Grep`）、OpenCode が起動しないことがあります。拡張機能が未設定のとき、merge と copy は警告を表示し、その Agent の OpenCode への同期をスキップします。`tools` がマッピングの場合や指定がない場合は同期されます。symlink モードはフォルダーを変更しません。既存のリンクに互換性のないファイルが含まれる場合は、merge または copy に切り替えて再同期してください。
+
 **`opencode-agents`** は Claude 形式の Agent を [OpenCode](https://opencode.ai/docs/agents/) 向けに変換します。OpenCode のドキュメントに記載されたフィールド（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`）だけを残し、`mode` がなければ `mode: subagent` を追加します。`provider/model-id` 形式でない `model` は削除され、`description` がない場合は失敗します。Claude の `tools:`、`disallowedTools:`、`permissionMode:` のいずれかを設定した Agent は推測で変換せずに失敗します。`permission:` と `targets: [opencode]` を使った OpenCode 用のバリアントを別に用意してください。
 
 ---

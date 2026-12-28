@@ -4979,6 +4979,7 @@
   "plugins.note.selectionClearsLocal": "同期対象の選択を保存し、このマシン独自の選択を解除します。同期してこのターゲットをインストールまたは削除してください。",
   "plugins.note.localImportRequired": "このマシンでインポートが必要です。ローカルのネイティブ識別子をこのパッケージにインポートしてください。",
   "plugins.note.noLocalBinding": "宣言を削除します。ローカルインストールは登録されていません。",
+  "sync.skipped.openCodeTools": "OpenCode の tools フィールドにはマッピングが必要です。エージェントファイルを確認してください。",
   "sync.skipped.ambiguousVariant": "エージェントのバリアントを特定できません。include/exclude またはターゲットの上書きで1つ選択してください。",
   "dashboard.trackedRepos.variantCount": "{count} バリアント",
   "plugins.importRetained": "共有レシピが変更されました。ローカルのインポートを保持しています",

@@ -4979,6 +4979,7 @@
   "plugins.note.selectionClearsLocal": "Save sync selection and drop this machine's own selection. Sync to install or remove this target.",
   "plugins.note.localImportRequired": "Import required on this machine. Import its local native identifier into this package.",
   "plugins.note.noLocalBinding": "Remove the declaration. No local installation is bound.",
+  "sync.skipped.openCodeTools": "OpenCode requires a mapping for the tools field. Check the agent files.",
   "sync.skipped.ambiguousVariant": "Ambiguous agent variant; use include/exclude or a target override to select one.",
   "dashboard.trackedRepos.variantCount": "{count} variants",
   "plugins.importRetained": "Shared recipe changed; local import retained",

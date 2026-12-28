@@ -4979,6 +4979,7 @@
   "plugins.note.selectionClearsLocal": "儲存同步選擇，並取消這台機器自己的選擇。請同步以安裝或移除此目標。",
   "plugins.note.localImportRequired": "此機器需要匯入。請將本機原生識別碼匯入此套件。",
   "plugins.note.noLocalBinding": "移除宣告。未綁定本機安裝。",
+  "sync.skipped.openCodeTools": "OpenCode 要求 tools 欄位使用對應表。請檢查 Agent 檔案。",
   "sync.skipped.ambiguousVariant": "代理變體不明確；請用 include/exclude 或目標覆寫選擇一個。",
   "dashboard.trackedRepos.variantCount": "{count} 個變體",
   "plugins.importRetained": "共用安裝配方已變更；已保留本機匯入",

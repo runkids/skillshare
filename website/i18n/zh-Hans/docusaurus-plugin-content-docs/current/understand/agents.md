@@ -170,6 +170,8 @@ targets:
 
 Web dashboard 会从 target 的 **Agents** 标签页设置这项。
 
+如果 Agent 的 `tools` 是文本或列表（例如 `tools: Read, Grep`），OpenCode 可能无法启动。未配置扩展时，merge 和 copy 会发出警告，跳过该 Agent 到 OpenCode 的同步。`tools` 是映射或未设置的 Agent 仍会同步。symlink 模式会保持整个文件夹不变。如果现有链接已包含不兼容的文件，请改用 merge 或 copy 后重新同步。
+
 **`opencode-agents`** 会把 Claude 风格的 agents 转换成 [OpenCode](https://opencode.ai/docs/agents/) 格式。它只保留 OpenCode 文档列出的字段（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`），缺少 `mode` 时补上 `mode: subagent`。不是 `provider/model-id` 格式的 `model` 会被丢弃，缺少 `description` 则会失败。设置了 Claude `tools:`、`disallowedTools:` 或 `permissionMode:` 的 agent 会直接失败而不是靠猜：请另写一份使用 `permission:` 并加上 `targets: [opencode]` 的 OpenCode 版本。
 
 ---

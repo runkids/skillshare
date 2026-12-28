@@ -104,14 +104,27 @@ func ParseFrontmatterList(filePath, field string) []string {
 	if err != nil {
 		return nil
 	}
-	return stringList(raw, field)
+	return stringList(raw, decodeFrontmatter(raw), field)
+}
+
+// ParseAgentRouting reads the target restrictions and the shape of the
+// top-level tools field in one pass. Nested metadata is not an Agent option.
+func ParseAgentRouting(path string) (targets []string, nonMappingTools bool) {
+	raw, err := readLenientBlock(path)
+	if err != nil {
+		return nil, false
+	}
+	fm := decodeFrontmatter(raw)
+	tools, present := fm["tools"]
+	_, mapping := tools.(map[string]any)
+	return stringList(raw, fm, "targets"), present && !mapping
 }
 
 // ParseFrontmatterListFromBytes parses a YAML list field from pre-read content.
 // Same as ParseFrontmatterList but avoids re-reading the file.
 func ParseFrontmatterListFromBytes(content []byte, field string) []string {
 	raw := locateFrontmatter(content, lenientBlock).withoutLastNewline()
-	return stringList(raw, field)
+	return stringList(raw, decodeFrontmatter(raw), field)
 }
 
 // Only use this hint when YAML decoding failed. Never infer a destination
@@ -120,8 +133,7 @@ var targetsKey = regexp.MustCompile(`(?m)(?:^|[,{])[ \t]*(?:targets|"targets"|'t
 
 // A nil targets list means unrestricted. A non-nil empty slice reserves an
 // unreadable restriction so discovery cannot silently route it to every tool.
-func stringList(raw []byte, field string) []string {
-	fm := decodeFrontmatter(raw)
+func stringList(raw []byte, fm map[string]any, field string) []string {
 	value, present := resolveField(fm, field)
 	if field == "targets" {
 		if (fm == nil && targetsKey.Match(raw)) || (present && value == nil) {
