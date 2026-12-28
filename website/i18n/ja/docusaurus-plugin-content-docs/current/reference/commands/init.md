@@ -69,6 +69,8 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 
 `--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。source フォルダにすでにある Skill は、リポジトリ版で置き換える前に trash へコピーされ、Agent など置き換えられるその他のファイルは[ファイル履歴](./backup.md#file-history)に保存されます。ターミナルがないときの出力には色やエスケープコードが含まれません。
 
+`root` の新規設定では、デフォルトブランチに agents、extras、README しかなくても取得します。両方の `.gitignore` のルールを保持し、ローカルのルールを最後に置きます。`config.yaml` はローカル専用です。リモートで追跡している場合は、先に追跡を解除してください。既存のローカル root リポジトリの履歴は保持されます。プッシュ前に `skillshare pull` を実行してください。
+
 `init` が作成するのは Skill の source ディレクトリのみです。その隣の `agents/` ディレクトリは、`skillshare install` など agent を追加する最初のコマンドによって作成されます。agent を手動で書く場合は、先にフォルダを作成してください。`--git-root agents` を指定した場合は、git で管理するために init が作成します。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
 
 :::info universal Target
@@ -149,7 +151,7 @@ skillshare init -p --discover --select cursor --mode copy
 | フラグ | 説明 |
 |------|-------------|
 | `--source, -s <path>` | カスタム source ディレクトリ（サマリーの **Change settings** でも変更可能） |
-| `--remote <url>` | git remote を設定（`--git` を暗黙指定）。Skill があるリポジトリは pull し、同名の Skill はリポジトリ版を使用 |
+| `--remote <url>` | git remote を設定（`--git` を暗黙指定）。Skill があるリポジトリは pull し、同名の Skill はリポジトリ版を使用。`root` の新規設定では Skill がないデフォルトブランチも取得します。 |
 | `--project, -p` | 現在のディレクトリに project レベルの Skill を初期化 |
 | `--copy-from, -c <name\|path>` | 特定の CLI またはパスから Skill をコピー |
 | `--no-copy` | 空の source から開始（コピーのプロンプトをスキップ） |

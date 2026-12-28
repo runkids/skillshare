@@ -30,6 +30,7 @@ type initResult struct {
 	gitInit        bool
 	identitySet    bool // git had no identity, a local default was set
 	linked         bool
+	checkedOut     bool
 	pulled         int
 	pullErr        error
 	replaced       replacedLocal
@@ -88,6 +89,9 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 
 	if p.git {
 		res.gitRoot = gitRootFor(p, cfg)
+		if p.gitScope == "root" && p.remoteURL != "" && utils.IsSymlinkOrJunction(filepath.Join(res.gitRoot, ".gitignore")) {
+			return res, fmt.Errorf("refusing to use a linked .gitignore in %s", res.gitRoot)
+		}
 		hadRepo := hasGitDir(res.gitRoot)
 		if hadRepo {
 			if err := gitops.WriteScopeGitignore(res.gitRoot, p.gitScope); err != nil {
@@ -102,7 +106,9 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 			res.gitInit, res.identitySet = true, identitySet
 		}
 		if p.remoteURL != "" {
-			applyRemote(p, res, hadRepo)
+			if err := applyRemote(p, res, hadRepo); err != nil {
+				return res, err
+			}
 		}
 	}
 
@@ -149,33 +155,71 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 // applyRemote links origin and, when chosen, moves the new repo onto the
 // remote's history. A repo that existed before init keeps its history; its
 // owner pulls by hand.
-func applyRemote(p *initPlan, res *initResult, hadRepo bool) {
+func applyRemote(p *initPlan, res *initResult, hadRepo bool) error {
 	if out, err := gitOutput(res.gitRoot, "remote", "get-url", "origin"); err == nil && out != "" {
 		if out != p.remoteURL {
 			res.warnings = append(res.warnings, fmt.Sprintf("Git remote already exists: %s (to change: git remote set-url origin %s)", out, p.remoteURL))
+			return nil
 		}
-		return
-	}
-	if err := gitops.SetOrAddRemote(res.gitRoot, p.remoteURL); err != nil {
+	} else if err := gitops.SetOrAddRemote(res.gitRoot, p.remoteURL); err != nil {
 		res.warnings = append(res.warnings, fmt.Sprintf("Failed to add remote: %v", err))
-		return
+		return nil
 	}
 	res.linked = true
 	if !p.pull {
-		return
+		return nil
 	}
 	if hadRepo {
-		res.warnings = append(res.warnings, fmt.Sprintf("%s already had a git repo, so the remote's skills were not pulled. Run: skillshare pull", utils.FoldHomePath(res.gitRoot)))
-		return
+		res.warnings = append(res.warnings, fmt.Sprintf("%s already had a git repo, so the remote was not pulled", utils.FoldHomePath(res.gitRoot)))
+		return nil
 	}
+	var localIgnore []byte
 	var err error
-	if res.replaced, err = pullRemote(res.gitRoot, p.source(), p.remoteURL, parseOptsFromConfig(res.cfg)); err != nil {
-		res.pullErr = err
-		return
+	if p.gitScope == "root" {
+		localIgnore, err = os.ReadFile(filepath.Join(res.gitRoot, ".gitignore"))
+		if err != nil {
+			return err
+		}
 	}
+	if res.replaced, err = pullRemote(res.gitRoot, p.source(), p.remote, parseOptsFromConfig(res.cfg), p.gitScope == "root"); err != nil {
+		res.pullErr = err
+		return nil
+	}
+	if p.gitScope == "root" {
+		if err := mergeRootIgnore(res.gitRoot, localIgnore); err != nil {
+			return fmt.Errorf("cannot protect the local config before committing: %w", err)
+		}
+	}
+	res.checkedOut = true
 	if discovered, err := ssync.DiscoverSourceSkills(p.source()); err == nil {
 		res.pulled = ssync.CountSkills(discovered).Skills
 	}
+	return nil
+}
+
+// Keep each file's patterns in order, with local rules last. A negation
+// must never let the initial commit include this machine's configuration.
+func mergeRootIgnore(dir string, local []byte) error {
+	root, err := sourcefs.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.CheckNoLink(".gitignore"); err != nil {
+		return err
+	}
+	remote, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(local, remote) && !bytes.HasSuffix(remote, append([]byte("\n"), local...)) {
+		data := append(bytes.TrimSuffix(remote, []byte("\n")), '\n')
+		if err := root.WriteFileAtomic(".gitignore", append(data, local...), 0644); err != nil {
+			return err
+		}
+	}
+	_, err = gitops.EnsureConfigUntracked(dir)
+	return err
 }
 
 func gitOutput(dir string, args ...string) (string, error) {
@@ -251,7 +295,9 @@ func printInitDone(p *initPlan, res *initResult) {
 	if res.linked {
 		ui.Answered("Remote", "linked "+p.remoteURL)
 	}
-	if p.pull && !p.connect && res.pulled > 0 {
+	if res.checkedOut && p.remote.skills == 0 {
+		ui.Answered("Pulled", describeRemote(p.remote)+" from the repo")
+	} else if p.pull && !p.connect && res.pulled > 0 {
 		pulled := plural(res.pulled, "skill") + " from the repo"
 		if same := p.sameNameAsRemote(); len(same) > 0 {
 			pulled += " " + dim.Render(fmt.Sprintf("(repo version used for %s)", strings.Join(same, ", ")))
@@ -421,7 +467,7 @@ func sameTree(a, b string) bool {
 
 // printInitNext prints the commands to try next and, on platforms with a
 // build, the desktop app.
-func printInitNext(p *initPlan, synced bool, interactive bool) {
+func printInitNext(p *initPlan, res *initResult, synced bool, interactive bool) {
 	cmd := func(c, note string) {
 		fmt.Printf("  %s %s\n", theme.Accent().Render(fmt.Sprintf("%-27s", c)), theme.Dim().Render(note))
 	}
@@ -431,6 +477,10 @@ func printInitNext(p *initPlan, synced bool, interactive bool) {
 		cmd("skillshare sync", "sync skills to your tools")
 	}
 	switch {
+	case p.remote != nil && p.remote.branch != "" && !res.checkedOut:
+		if res.linked && res.pullErr == nil {
+			cmd("skillshare pull", "merge the remote history before pushing")
+		}
 	case p.connect && len(p.imports) > 0:
 		cmd("skillshare push", fmt.Sprintf("upload the %s you kept to the repo", plural(len(p.imports), "skill")))
 	case p.remoteURL != "":
