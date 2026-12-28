@@ -1319,3 +1319,16 @@ func TestPullManagedIgnore(t *testing.T) {
 		})
 	}
 }
+
+func TestPushNeedsPull(t *testing.T) {
+	for _, output := range []string{
+		"remote: ! [rejected] main -> main (fetch first)\n ! [remote rejected] HEAD -> main (pre-receive hook declined)",
+		" ! [rejected] HEAD -> non-fast-forward (stale info)",
+		" ! [rejected] HEAD -> main (stale info)\nhint: fetch first",
+		"fatal: Could not resolve host: example.invalid",
+	} {
+		if PushNeedsPull(output) {
+			t.Errorf("unexpected pull advice for %q", output)
+		}
+	}
+}

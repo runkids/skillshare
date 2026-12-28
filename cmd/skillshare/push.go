@@ -227,10 +227,14 @@ func gitPush(sourcePath string, spinner *ui.Spinner, opts install.ParseOptions) 
 		spinner.Fail("Push failed")
 		outStr := string(output)
 		fmt.Print(outStr)
-		hintGitRemoteError(outStr)
-		if !strings.Contains(outStr, "Could not read from remote") && !isAuthError(outStr) {
+		switch {
+		case gitops.PushNeedsPull(outStr):
 			ui.Note("Remote may have newer changes")
 			ui.Next("skillshare pull", "get them first", "skillshare push", "then push again")
+		case strings.Contains(outStr, "[remote rejected]"):
+			ui.Note("The server refused the push. Check the reason above.")
+		default:
+			hintGitRemoteError(outStr)
 		}
 		return fmt.Errorf("push failed")
 	}
