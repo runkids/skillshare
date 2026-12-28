@@ -407,7 +407,8 @@ func (s *Server) convertKeepsItems(found config.ConvertibleProject, expanded *co
 		if err != nil {
 			return err
 		}
-		for _, agent := range ssync.FilterAgentsByTarget(selected, name) {
+		selected, _ = ssync.SelectTargetAgents(selected, name, ac)
+		for _, agent := range selected {
 			f.items[agent.RelPath] = strings.TrimSuffix(agent.FlatName, ".md")
 		}
 		return nil

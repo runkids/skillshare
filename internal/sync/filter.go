@@ -425,3 +425,48 @@ func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName strin
 	}
 	return filtered
 }
+
+// SelectTargetAgents applies frontmatter restrictions and native format
+// checks after include/exclude. Extensions validate their own input.
+func SelectTargetAgents(agents []resource.DiscoveredResource, name string, ac config.ResourceTargetConfig) ([]resource.DiscoveredResource, []string) {
+	selected := FilterAgentsForScope(agents, name, ac.ProjectScope)
+	if !nativeOpenCode(name, ac) || ac.Mode == "symlink" {
+		return selected, nil
+	}
+	var warnings []string
+	kept := selected[:0]
+	for _, agent := range selected {
+		if agent.NonMappingTools {
+			warnings = append(warnings, fmt.Sprintf("%s: skipped %s because OpenCode expects a tools mapping. opencode-agents cannot convert Claude tool restrictions. Use a separate agent with permission and targets: [opencode]", name, agent.RelPath))
+			continue
+		}
+		kept = append(kept, agent)
+	}
+	return kept, warnings
+}
+
+func nativeOpenCode(name string, ac config.ResourceTargetConfig) bool {
+	return ac.Extension == "" && targetAgent(name, ac) == "opencode"
+}
+
+// AgentFolderWarning checks the full source because a folder link bypasses
+// include/exclude and per-agent targets.
+func AgentFolderWarning(sourceDir, name string, ac config.ResourceTargetConfig) string {
+	if ac.Mode != "symlink" || !nativeOpenCode(name, ac) {
+		return ""
+	}
+	agents, err := (resource.AgentKind{}).DiscoverAll(sourceDir)
+	if err != nil {
+		return fmt.Sprintf("%s: left the agents folder unchanged because it could not be checked: %v", name, err)
+	}
+	var files []string
+	for _, agent := range agents {
+		if agent.NonMappingTools {
+			files = append(files, agent.RelPath)
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s: left the agents folder unchanged. OpenCode expects a tools mapping in %s. Switch to merge or copy to skip incompatible agents. opencode-agents cannot convert Claude tool restrictions", name, strings.Join(files, ", "))
+}

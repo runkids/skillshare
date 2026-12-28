@@ -127,7 +127,12 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 			res.Warnings = append(res.Warnings, t.Name+": "+a.RelPath+": "+warning)
 		}
 	}
-	filtered = FilterAgentsForScope(filtered, t.Name, t.Config.ProjectScope)
+	if warning := AgentFolderWarning(opts.Source, t.Name, t.Config); warning != "" {
+		res.Warnings = append(res.Warnings, warning)
+		return res
+	}
+	filtered, warnings := SelectTargetAgents(filtered, t.Name, t.Config)
+	res.Warnings = append(res.Warnings, warnings...)
 
 	spec, err := opts.ResolveExtension(t.Config.Extension)
 	if err != nil {

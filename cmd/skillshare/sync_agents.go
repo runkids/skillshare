@@ -341,6 +341,10 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			row.Error = "agent sync failed: " + r.SyncErr.Error()
 		}
 		if !r.Synced {
+			if !jsonOutput {
+				printPlanWarnings(r.Warnings)
+			}
+			totals.warnings = append(totals.warnings, r.Warnings...)
 			totals.rows = append(totals.rows, row)
 			continue
 		}

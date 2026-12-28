@@ -128,7 +128,7 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 		if err != nil {
 			return nil, err
 		}
-		expectedAgents = ssync.FilterAgentsForScope(filtered, targetName, ac.ProjectScope)
+		expectedAgents, _ = ssync.SelectTargetAgents(filtered, targetName, ac)
 	}
 
 	if b.sourceExists {
