@@ -319,8 +319,8 @@ merge mode と copy mode の両方で、`sync` は自動的に孤立ファイル
 - 削除された source Skill を指す **symlink** は削除される（[source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）
 - `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
 - マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
-- **source の外を指す有効なリンク** は保持される。skillshare のエントリを自分のリンクに置き換えた場合も同じ。`sync --force` はこうしたリンクを削除する。merge mode では常に、copy mode ではマニフェストにその名前の記録が残っている間だけ削除する
-- **source の外を指す壊れたリンク** は、マニフェストに記録がある場合（source を移動した後など）だけ削除される。他のツールやユーザーが作った壊れたリンクは、警告とともに保持される
+- **source の外を指す有効なリンク** は保持される。skillshare のエントリを自分のリンクに置き換えた場合も同じ。merge mode と copy mode では、同期対象のスキルと同名の場合にのみ `sync --force` が有効な外部リンクを置き換える。
+- **source の外を指す壊れたリンク** はマニフェストに記録されていれば削除される。未記録なら merge mode では警告して保持し、`--force` で削除する。copy mode では未記録のリンクはそのまま残す。
 
 つまり `uninstall` + `sync` の後は、symlink 以外の残骸(例: 以前の `copy` mode から残ったディレクトリ)も安全にクリーンアップされます。
 

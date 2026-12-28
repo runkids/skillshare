@@ -97,6 +97,32 @@ func TestPruneKeepsBrokenLinkItDidNotCreate(t *testing.T) {
 	}
 }
 
+func TestPruneOrphanLinkForgetsExternalReplacement(t *testing.T) {
+	src, tgt := setupMergeTest(t, "alpha")
+	link := filepath.Join(tgt, "alpha")
+	other := t.TempDir()
+	dirLink(t, link, other)
+	recordInManifest(t, tgt, "alpha")
+	for _, dry := range []bool{true, false} {
+		if _, err := PruneOrphanLinks(tgt, src, nil, []string{"alpha"}, "test", "", dry, true); err != nil {
+			t.Fatal(err)
+		}
+		m, err := ReadManifest(tgt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.Records("alpha") != dry {
+			t.Fatalf("dryRun=%v: unexpected manifest %v", dry, m.Managed)
+		}
+	}
+	if _, err := SyncTargetMerge("test", config.TargetConfig{Path: tgt, Mode: "merge"}, src, false, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := utils.ResolveLinkTarget(link); err != nil || !utils.PathsEqual(got, other) {
+		t.Fatalf("external replacement lost: %q (%v)", got, err)
+	}
+}
+
 func TestPruneRemovesBrokenLinkItCreated(t *testing.T) {
 	src, tgt := setupMergeTest(t, "alpha")
 	oldSource := filepath.Join(t.TempDir(), "old-source", "moved")
@@ -374,8 +400,7 @@ func TestSyncCopyKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 	}
 }
 
-// --force removes the link while the manifest records its name, as in merge mode.
-func TestSyncCopyForceRemovesLinkThatReplacedARecordedCopy(t *testing.T) {
+func TestSyncCopyForceKeepsLinkThatReplacedARecordedCopy(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	setupExternalLinks(t, tgt)
 	link := filepath.Join(tgt, "live-external")
@@ -393,12 +418,12 @@ func TestSyncCopyForceRemovesLinkThatReplacedARecordedCopy(t *testing.T) {
 		if res.Err != nil {
 			t.Fatal(res.Err)
 		}
-		if !slices.Equal(res.Pruned, []string{"live-external"}) {
-			t.Errorf("dryRun=%v: pruned %v, want the replaced link", dryRun, res.Pruned)
+		if len(res.Pruned) != 0 {
+			t.Errorf("dryRun=%v: unexpected removals %v", dryRun, res.Pruned)
 		}
 	}
-	if exists(link) {
-		t.Error("--force left the link")
+	if got, err := utils.ResolveLinkTarget(link); err != nil || !utils.PathsEqual(got, dest) {
+		t.Errorf("--force changed the external link: %q (%v)", got, err)
 	}
 	if !exists(dest) {
 		t.Error("the folder the link led to was removed")
@@ -493,7 +518,8 @@ func TestOrphanLinkVerdict(t *testing.T) {
 		{link: "broken-in-source", remove: true},
 		{link: "live-external"},
 		{link: "live-external", inManifest: true, warn: true},
-		{link: "live-external", force: true, remove: true},
+		{link: "live-external", force: true},
+		{link: "live-external", inManifest: true, force: true, warn: true},
 		{link: "broken-external", warn: true},
 		{link: "broken-external", inManifest: true, remove: true},
 		{link: "broken-external", force: true, remove: true},
