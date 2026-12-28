@@ -1,7 +1,6 @@
 package sync
 
 import (
-	"bytes"
 	"cmp"
 	"os"
 	"path/filepath"
@@ -137,35 +136,47 @@ func recordedCopy(manifest *Manifest, name string) bool {
 // ones, also of a skill the target no longer takes. The tool loads those files,
 // not the source.
 func keptCopies(targetPath, mode string, skills []ResolvedTargetSkill, manifest *Manifest, ignorePatterns []string) map[string]bool {
-	sources := make(map[string]string, len(skills))
+	delivered := make(map[string]ResolvedTargetSkill, len(skills))
 	for _, skill := range skills {
-		sources[skill.TargetName] = skill.Skill.SourcePath
+		delivered[skill.TargetName] = skill
 	}
 	kept := map[string]bool{}
 	for name := range manifest.Managed {
-		if !recordedCopy(manifest, name) {
+		path := filepath.Join(targetPath, name)
+		// A link that replaced the copy is no copy.
+		if !recordedCopy(manifest, name) || utils.IsSymlinkOrJunction(path) {
 			continue
 		}
-		path := filepath.Join(targetPath, name)
-		source, ok := sources[name]
+		skill, ok := delivered[name]
 		switch {
 		case !ok:
 			kept[name] = manifest.KeepOrphanCopy(name, path)
 		case mode == "merge":
 			kept[name] = !manifest.OwnsCopy(name, path, ignorePatterns)
 		default:
-			// Hashing every copy on each run is slow, and one with the source's
-			// SKILL.md measures the same.
-			kept[name] = !sameSkillFile(path, source) && manifest.KeepCopy(name, path, ignorePatterns)
+			// Hashing every copy on each run is slow, and one with the SKILL.md
+			// that sync delivers measures the same.
+			kept[name] = !deliversSkillFile(skill, path) && manifest.KeepCopy(name, path, ignorePatterns)
 		}
 	}
 	return kept
 }
 
-func sameSkillFile(a, b string) bool {
-	aData, aErr := os.ReadFile(filepath.Join(a, "SKILL.md"))
-	bData, bErr := os.ReadFile(filepath.Join(b, "SKILL.md"))
-	return aErr == nil && bErr == nil && bytes.Equal(aData, bData)
+// deliversSkillFile reports whether the copy at path has the SKILL.md that sync
+// would write for skill now, with the name prefixed naming gives it.
+func deliversSkillFile(skill ResolvedTargetSkill, path string) bool {
+	source, err := os.ReadFile(filepath.Join(skill.Skill.SourcePath, "SKILL.md"))
+	if err != nil {
+		return false
+	}
+	want := string(source)
+	if name := skill.CopyName(); name != "" {
+		if want, err = utils.WithFrontmatterValue(want, "name", name); err != nil {
+			return false
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(path, "SKILL.md"))
+	return err == nil && string(got) == want
 }
 
 func localTargetOptions(owned targetOwnership) discoverOptions {

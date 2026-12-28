@@ -293,6 +293,65 @@ func TestTargetSkills_ForeignLinkOverCopy(t *testing.T) {
 	assertLocalNotes(t, src, dst, "merge")
 }
 
+// The link's folder is not the copy the record names, so all it holds counts.
+func TestTargetSkills_ForeignLinkOverCopyCountsNested(t *testing.T) {
+	src, dst, external := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "source")
+	writeAnalyzeSkill(t, external, "notes", "another tool")
+	writeAnalyzeSkill(t, filepath.Join(external, "notes"), "deep", "another tool")
+	if _, err := SyncTargetCopy("claude", skillTarget(dst, "copy"), src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dst, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(external, "notes"), filepath.Join(dst, "notes")); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		got, err := TargetSkills("claude", skillTarget(dst, mode), mode, src, discovered)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byName := namesOf(got)
+		if len(got) != 2 || !byName["notes"].Local || !byName["notes__deep"].Local {
+			t.Errorf("%s: want both linked skills as local, got %+v", mode, got)
+		}
+	}
+}
+
+// Prefixed naming rewrites name:, which must not make every copy look changed:
+// each would be hashed again on every run.
+func TestDeliversSkillFile_PrefixedName(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, filepath.Join(src, "_team"), "notes", "source")
+	target := skillTarget(dst, "copy")
+	target.Skills.TargetNaming = "prefixed"
+	if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := ResolveTargetSkillsForTarget("claude", target.SkillsConfig(), discovered)
+	if err != nil || len(resolved.Skills) != 1 || resolved.Skills[0].CopyName() == "" {
+		t.Fatalf("want one renamed skill, got %+v, %v", resolved, err)
+	}
+	copied := filepath.Join(dst, resolved.Skills[0].TargetName)
+	if !deliversSkillFile(resolved.Skills[0], copied) {
+		t.Error("an unedited renamed copy should match what sync delivers")
+	}
+	writeAnalyzeSkill(t, dst, resolved.Skills[0].TargetName, "edited")
+	if deliversSkillFile(resolved.Skills[0], copied) {
+		t.Error("an edited copy should not match")
+	}
+}
+
 // With skills off nothing is synced, but links a sharing target keeps and
 // copies left from copy mode are still in the folder, so the tool loads them.
 func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
