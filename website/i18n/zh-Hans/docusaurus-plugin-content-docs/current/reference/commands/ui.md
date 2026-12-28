@@ -21,7 +21,7 @@ skillshare ui stop             # 停止后台 server
 | 模式 | 行为 |
 |------|------|
 | `skillshare ui`（默认） | 在前台运行 UI server；`Ctrl+C` 停止它 |
-| `skillshare ui start` | 把 UI server 作为后台进程启动，并把控制权交回 shell。再次运行 `start` 会复用现有进程（如果它仍然健康） |
+| `skillshare ui start` | 在后台启动 UI。仅当项目或全局配置及受信任来源均匹配时，才会复用正常运行的服务器。否则请指定其他 `--port` 或先停止现有服务器。 |
 | `skillshare ui stop` | 停止由 `skillshare ui start` 启动的后台 UI server |
 
 ## 何时使用

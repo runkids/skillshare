@@ -17,6 +17,9 @@ func TestHandleHealth_StatusOK(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
 
+	if got := rr.Header().Get("X-Skillshare-Scope"); got == "" || got != DashboardScope(s.projectRoot, s.trustedOrigins) {
+		t.Fatalf("unexpected dashboard scope %q", got)
+	}
 	var resp map[string]any
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)

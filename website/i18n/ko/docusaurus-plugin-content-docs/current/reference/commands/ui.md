@@ -21,7 +21,7 @@ skillshare ui stop             # 백그라운드 서버 중지
 | Mode | 동작 |
 |------|----------|
 | `skillshare ui` (기본값) | UI 서버를 포그라운드에서 실행합니다. `Ctrl+C`로 중지합니다 |
-| `skillshare ui start` | UI 서버를 백그라운드 프로세스로 시작하고 셸 제어권을 반환합니다. 기존 프로세스가 정상 상태이면 `start`를 다시 실행해도 해당 프로세스를 재사용합니다 |
+| `skillshare ui start` | UI를 백그라운드에서 시작합니다. 프로젝트 또는 전역 설정과 신뢰할 수 있는 출처가 모두 일치할 때만 정상 작동 중인 서버를 재사용합니다. 그렇지 않으면 다른 `--port`를 지정하거나 기존 서버를 먼저 중지하세요. |
 | `skillshare ui stop` | `skillshare ui start`로 시작한 백그라운드 UI 서버를 중지합니다 |
 
 ## 사용 시점
