@@ -17,52 +17,63 @@ import DialogShell from '../DialogShell';
 import MCPNotices from './MCPNotices';
 import { RailLine, SyncBox } from '../StatusRail';
 import SyncResultList from '../SyncResultList';
-import { MCP_CHANGED, mcpGroups, runSync } from '../sync/syncView';
+import { MCP_CHANGED, mcpGroups, projectLabels, runSync } from '../sync/syncView';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
-import {
-  groupByServer,
-  offListFor,
-  projectOf,
-  targetLabel,
-  writes,
-  type MCPChange,
-} from './mcpView';
+import { groupByServer, offListFor, targetLabel, writes, type MCPChange } from './mcpView';
 import { invalidate } from '../../lib/queryEvents';
 
-function ChangeLines({ changes, roots }: { changes: MCPChange[]; roots: string[] }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-1.5">
-      {changes.map((c) => {
-        const root = projectOf(roots, c);
-        return (
-          <RailLine
-            key={`${c.path}:${root ?? ''}:${c.target}:${c.name}`}
-            name={c.name}
-            agent={root ? `${targetLabel(c.target)} · ${shortenHome(root)}` : targetLabel(c.target)}
-            word={t(`mcp.status.${c.action}`)}
-          />
-        );
-      })}
-    </div>
-  );
-}
+/** Lines shown before the rest fold away, so the Sync button stays in view. */
+const OPEN_LINES = 8;
 
 /**
- * One line per server and action, for a single project where every change lands in the same root.
- * Ten Agents would otherwise make ten lines per server; the line opens to name them.
+ * One line per server and action. Ten Agents in three projects would otherwise make thirty lines
+ * per server; the line opens to name them. Without `roots` the changes are one project's, which
+ * needs no naming.
  */
-function ChangeGroups({ changes }: { changes: MCPChange[] }) {
+function ChangeGroups({ changes, roots }: { changes: MCPChange[]; roots?: string[] }) {
   const t = useT();
   const [open, setOpen] = useState('');
+  const [all, setAll] = useState(false);
+  const groups = groupByServer(changes, roots);
+  // One folded line would take as much room as its button.
+  const shown = all || groups.length <= OPEN_LINES + 1 ? groups : groups.slice(0, OPEN_LINES);
+  const rest = groups.length - shown.length;
+  const opens = (g: (typeof groups)[number]) => g.targets.length > 1 || g.places.length > 1;
+  const labels = projectLabels(
+    groups.flatMap((g) => g.places.flatMap((p) => p.root ?? [])),
+    [],
+  );
+  const placeLabel = (root?: string) =>
+    root ? (labels.get(root) ?? '') : t('resources.targets.global');
+  /** Where a group lands: nothing for the global files alone, one project by name, more by count. */
+  const where = (places: { root?: string }[]) => {
+    const inProjects = places.filter((p) => p.root);
+    if (inProjects.length === 0) return [];
+    return [
+      ...(inProjects.length < places.length ? [placeLabel()] : []),
+      inProjects.length === 1
+        ? placeLabel(inProjects[0].root)
+        : t(plural('mcp.shared.badge', inProjects.length), { count: inProjects.length }),
+    ];
+  };
   return (
     <div className="flex flex-col gap-1.5">
-      {groupByServer(changes).map((g) => {
-        const key = `${g.name}:${g.action}`;
+      {shown.map((g) => {
+        const key = g.key;
         const word = t(`mcp.status.${g.action}`);
-        if (g.targets.length === 1) {
-          return <RailLine key={key} name={g.name} agent={targetLabel(g.targets[0])} word={word} />;
+        const named = where(g.places);
+        if (!opens(g)) {
+          return (
+            // Clear of the arrow column, so the words line up.
+            <div key={key} className={groups.some(opens) ? 'pe-5' : ''}>
+              <RailLine
+                name={g.name}
+                agent={[targetLabel(g.targets[0]), ...named].join(' · ')}
+                word={word}
+              />
+            </div>
+          );
         }
         const expanded = open === key;
         return (
@@ -80,7 +91,11 @@ function ChangeGroups({ changes }: { changes: MCPChange[] }) {
                 {g.name}
               </span>
               <span className="min-w-0 flex-1 truncate">
-                → {t(plural('mcp.agents', g.targets.length), { count: g.targets.length })}
+                →{' '}
+                {[
+                  t(plural('mcp.agents', g.targets.length), { count: g.targets.length }),
+                  ...named,
+                ].join(' · ')}
               </span>
               <span className="shrink-0 font-mono text-xs text-ink">{word}</span>
               <ChevronRight
@@ -89,18 +104,35 @@ function ChangeGroups({ changes }: { changes: MCPChange[] }) {
               />
             </button>
             {expanded && (
-              <div className="flex flex-wrap gap-1.5 pb-1">
-                {g.targets.map((x) => (
-                  <span key={x} className="ss-tag inline-flex items-center gap-1">
-                    <AgentIcon target={x} size={12} />
-                    {targetLabel(x)}
-                  </span>
+              <div className="flex max-h-60 flex-col gap-2 overflow-y-auto pb-1">
+                {g.places.map((p) => (
+                  <div key={p.root ?? ''} className="flex flex-wrap gap-1.5">
+                    {named.length > 0 && (
+                      <span
+                        className="w-full truncate text-xs font-semibold text-ink-2"
+                        title={p.root && shortenHome(p.root)}
+                      >
+                        {placeLabel(p.root)}
+                      </span>
+                    )}
+                    {p.targets.map((x) => (
+                      <span key={x} className="ss-tag inline-flex items-center gap-1">
+                        <AgentIcon target={x} size={12} />
+                        {targetLabel(x)}
+                      </span>
+                    ))}
+                  </div>
                 ))}
               </div>
             )}
           </div>
         );
       })}
+      {rest > 0 && (
+        <button type="button" className="ss-more self-start" onClick={() => setAll(true)}>
+          {t(plural('sync.more', rest), { count: rest })}
+        </button>
+      )}
     </div>
   );
 }
@@ -264,20 +296,18 @@ export function MCPRailActions({ check, onBackups }: MCPRailActionsProps) {
   );
 }
 
-/** What Sync would write. A change inside a project names the folder, since one server can land in several. */
+/** What Sync would write, a line per server. */
 export default function MCPSyncBox({
   changes,
   roots,
   plan,
   check,
   onBackups,
-  byServer,
 }: {
   changes: MCPChange[];
-  roots: string[];
+  /** Every project's folder, to name where a change lands. Left out for one project's changes. */
+  roots?: string[];
   plan: MCPPlan;
-  /** Group the lines by server, for one project's changes. */
-  byServer?: boolean;
 } & MCPRailActionsProps) {
   const t = useT();
   const navigate = useNavigate();
@@ -295,11 +325,7 @@ export default function MCPSyncBox({
     >
       {pending.length > 0 && (
         <>
-          {byServer ? (
-            <ChangeGroups changes={pending} />
-          ) : (
-            <ChangeLines changes={pending} roots={roots} />
-          )}
+          <ChangeGroups changes={pending} roots={roots} />
           {/* A blocked plan applies nothing; the Sync page shows why. */}
           {plan.blocked ? (
             <Button className="w-full justify-center" onClick={() => navigate('/sync')}>
@@ -317,20 +343,14 @@ export default function MCPSyncBox({
           )}
         </>
       )}
-      {/* Ticks only change the source; say where the files get written, next to the state. */}
-      <p
-        className={
-          pending.length > 0
-            ? 'text-xs leading-normal text-ink-2'
-            : 'text-[13px] leading-normal text-ink-2'
-        }
-      >
-        {t('mcp.syncHint')}
-      </p>
+      {/* With changes pending, the state and the button already say what is left to write. */}
       {pending.length === 0 && (
-        <button type="button" className="ss-more self-start" onClick={() => navigate('/sync')}>
-          {t('mcp.reviewInSync')}
-        </button>
+        <>
+          <p className="text-[13px] leading-normal text-ink-2">{t('mcp.syncHint')}</p>
+          <button type="button" className="ss-more self-start" onClick={() => navigate('/sync')}>
+            {t('mcp.reviewInSync')}
+          </button>
+        </>
       )}
       {(check || onBackups) && (
         <>

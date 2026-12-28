@@ -349,9 +349,7 @@ export default function MCPProjectView({ data, root, offered, onChanged, onRemov
             {data.plan ? (
               <MCPSyncBox
                 changes={changes}
-                roots={roots}
                 plan={data.plan}
-                byServer
                 check={ownRows.length > 0 ? check : undefined}
               />
             ) : (

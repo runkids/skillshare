@@ -579,8 +579,39 @@ describe('parsePiOptions', () => {
         change('docs', 'codex', 'update'),
       ]),
     ).toEqual([
-      { name: 'docs', action: 'add', targets: ['claude', 'cursor'] },
-      { name: 'docs', action: 'update', targets: ['codex'] },
+      {
+        key: 'docs:add',
+        name: 'docs',
+        action: 'add',
+        targets: ['claude', 'cursor'],
+        places: [{ targets: ['claude', 'cursor'] }],
+      },
+      {
+        key: 'docs:update',
+        name: 'docs',
+        action: 'update',
+        targets: ['codex'],
+        places: [{ targets: ['codex'] }],
+      },
+    ]);
+  });
+
+  it('splits a server by project, and keeps turning it off apart from adding it', () => {
+    const groups = groupByServer(
+      [
+        change('docs', 'claude', 'add'),
+        { ...change('docs', 'claude', 'add'), root: '/work/api' },
+        { ...change('docs', 'cursor', 'add'), root: '/work/api' },
+        { ...change('docs', 'claude', 'add'), root: '/work/app', switch: true },
+      ],
+      ['/work/api', '/work/app'],
+    );
+    expect(groups.map(({ action, places }) => ({ action, places }))).toEqual([
+      {
+        action: 'add',
+        places: [{ targets: ['claude'] }, { root: '/work/api', targets: ['claude', 'cursor'] }],
+      },
+      { action: 'off', places: [{ root: '/work/app', targets: ['claude'] }] },
     ]);
   });
 });
