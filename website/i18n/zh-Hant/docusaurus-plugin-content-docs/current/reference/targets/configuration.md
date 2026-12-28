@@ -1018,7 +1018,7 @@ audit:
 | `strict` | `HIGH` | `global` | 對重視安全的團隊更嚴格的阻擋 |
 | `permissive` | `CRITICAL` | `legacy` | 僅供參考，最小程度的阻擋 |
 
-**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順序：** CLI 旗標 → Project 設定 → Global 設定 → Profile 預設值。
 

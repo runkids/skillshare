@@ -1023,7 +1023,7 @@ audit:
 | `strict` | `HIGH` | `global` | 보안을 중시하는 팀을 위한 더 엄격한 차단 |
 | `permissive` | `CRITICAL` | `legacy` | 권고 전용, 최소한의 차단 |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flag → project config → global config → profile 기본값.
 
