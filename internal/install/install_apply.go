@@ -499,12 +499,12 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 	}
 	if opts.Update && !opts.Force && !opts.Reinstall && opts.MergeBase == nil {
 		entry := store.GetExact(rel)
-		if entry == nil || entry.IsArchive() || entry.Tracked || entry.RepoURL == "" {
+		if entry == nil || entry.IsArchive() || entry.Tracked || (entry.RepoURL == "" && !entry.IsLocalSource()) {
 			return nil
 		}
 		// Legacy full clones may record only the root skill. Check the
 		// checkout itself before replacing it with a plain copy.
-		if IsGitRepo(destPath) {
+		if !entry.IsLocalSource() && IsGitRepo(destPath) {
 			// Swapping out the directory also removes ignored files.
 			status, err := gitOutput(destPath, "status", "--porcelain", "--untracked-files=normal", "--ignored")
 			if err != nil {

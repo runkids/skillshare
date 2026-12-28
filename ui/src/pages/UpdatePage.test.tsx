@@ -389,6 +389,28 @@ describe('UpdatePage', () => {
     );
   });
 
+  it('does not offer Merge for edits to a local-path skill', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [{ ...nestedSkill, type: 'local-subdir', source: '/pack/agent-browser' }],
+    });
+    vi.mocked(api.getLocalChanges).mockResolvedValue({ files: [] });
+    cacheStatus('tools/agent-browser', 'dirty');
+
+    const user = userEvent.setup();
+    renderUpdatePage('skill');
+    await user.click(await screen.findByRole('button', { name: 'View changes' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument();
+    expect(api.updateAllStream).not.toHaveBeenCalled();
+    streamResult({ name: nestedSkill.relPath, action: 'updated', isRepo: false });
+    await user.click(dialog.getByRole('button', { name: 'Force overwrite local edits' }));
+    expect(vi.mocked(api.updateAllStream).mock.calls[0][4]).toEqual({
+      names: [nestedSkill.relPath],
+      kind: 'skill',
+      force: true,
+    });
+  });
+
   it('merges from View changes without marking the skill up to date', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
     vi.mocked(api.getLocalChanges).mockResolvedValue({ files: [] });

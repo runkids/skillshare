@@ -244,7 +244,13 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	}
 
 	modified := !uc.opts.force && meta.LocallyModified(skillPath, uc.follow)
-	if modified && !uc.opts.merge {
+	if modified && meta.IsLocalSource() && !uc.opts.all {
+		// A skill replaced by a folder of other skills cannot be forced either.
+		if err := install.CheckFolderAdditions(skillName, skillPath, "", meta, uc.follow); err != nil {
+			return updateResult{skipped: 1}, err
+		}
+	}
+	if modified && (!uc.opts.merge || meta.IsLocalSource()) {
 		skipped := updateResult{skipped: 1, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "skipped", Error: modifiedSkillReason}}}
 		if uc.opts.dryRun {
 			mark, action := skillPreview(uc.opts, true, false, "")
@@ -256,11 +262,11 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		// Only a skill named on purpose fails; --all and --group skip it as the batch path does.
 		if uc.opts.all || len(uc.opts.groups) > 0 {
 			printUpdateRow(ui.MarkWarn, skillName, modifiedSkillReason, 0)
-			printModifiedSkillNext(skillName)
+			printModifiedSkillNext(skillName, meta.IsLocalSource())
 			return skipped, nil
 		}
 		printUpdateRow(ui.MarkFail, skillName, modifiedSkillReason, 0)
-		printModifiedSkillNext(skillName)
+		printModifiedSkillNext(skillName, meta.IsLocalSource())
 		return skipped, fmt.Errorf("local changes in skill")
 	}
 
@@ -405,7 +411,12 @@ func previewRefusal(uc *updateContext, skillPath string, meta *install.MetadataE
 
 // printModifiedSkillNext suggests what to do with a skill update skipped
 // because of its local edits.
-func printModifiedSkillNext(name string) {
+func printModifiedSkillNext(name string, local bool) {
+	if local {
+		scopedNext("skillshare check "+name+" --diff", "see the changes",
+			"skillshare update "+name+" --force", "discard them and reinstall")
+		return
+	}
 	scopedNext("skillshare check "+name+" --diff", "see the changes",
 		"skillshare update "+name+" --merge", "keep them and merge upstream changes",
 		"skillshare update "+name+" --force", "discard them and reinstall")

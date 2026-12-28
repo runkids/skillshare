@@ -61,6 +61,8 @@ result=$(skillshare check --json)
 
 ## 로컬 경로 설치 {#local-path-installs}
 
+로컬 경로에서 개별적으로 설치한 스킬(`-s`로 선택한 스킬 포함)의 사본이 기록된 해시와 다르면 `check`가 **modified**로 표시합니다. `check <name> --diff`로 변경된 파일을 확인하세요. 기록된 커밋이 없어 `--merge`로도 업데이트를 건너뜁니다. 수정 내용을 다른 곳에 저장한 뒤 `update <name> --force`로 교체하세요.
+
 디스크의 디렉터리에서 설치한 skill(`skillshare install /path/to/skill`)은 해당 경로와 복사한 모든 파일의 해시를 기록합니다. `check`는 그 경로의 파일을 다시 해시하여 다음과 같이 보고합니다.
 
 - **up to date** — 파일이 설치 시점과 일치함
@@ -212,7 +214,7 @@ skillshare check --json
 skill의 하위 디렉터리가 업스트림에서 이름이 바뀌거나 삭제된 경우, `check`는 이를 **stale**로 보고합니다. stale skill을 정리하려면 `update --prune`을 사용하세요.
 :::
 
-:::info 로컬에서 수정된 skills
+:::info Git에서 설치한 뒤 로컬에서 수정한 스킬
 설치한 뒤 편집한 skill은 upstream에 더 새로운 버전이 있어도 **modified**로 보고되며, 이때 `message`는 `update available upstream`으로 끝나고 `--json`에서는 `"upstream_changed": true`가 설정됩니다. `update`는 `skillshare update <name> --merge`(변경 사항을 유지한 채 upstream 변경 사항을 병합) 또는 `skillshare update <name> --force`(변경 사항을 버리고 다시 설치)를 실행하기 전까지 이 skill을 건드리지 않습니다. OS 메타데이터 파일(`.DS_Store`, `Thumbs.db`, `desktop.ini`)은 로컬 변경으로 보지 않습니다.
 
 먼저 변경 사항을 보려면 `skillshare check <name> --diff`를 실행하세요. skill이 설치된 commit을 가져오므로 upstream이 앞서 나가 있어도 diff에는 직접 수정한 내용만 표시됩니다:

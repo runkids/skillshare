@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 使用 `--update` 刷新，或使用 `--force` 覆盖。
 
-对于已记录文件哈希值的 Git 技能，`install --update` 会检查本地修改、新增和删除的文件，`--dry-run` 也会检查。使用 `--force` 丢弃更改前，请先另存文件。
+对于从 Git 或本地路径单独安装且已记录文件哈希值的技能，`install --update` 会检查本地修改、新增和删除的文件，`--dry-run` 也会检查。使用 `--force` 丢弃更改前，请先另存文件。
 
 对于 skill，`--update` 只会刷新从该 source 安装的内容。如果要写入的文件夹（例如通过 `--name` 指定）里是你自己编写的 skill，或来自其他 source 的 skill，安装会失败；加上 `--force` 才会覆盖。如果含有多个 skill 的文件夹里添加过其他内容，只有不带 `--update` 的 `--force` 才会替换整个文件夹。
 
