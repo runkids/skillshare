@@ -4985,6 +4985,7 @@
   "plugins.note.selectionClearsLocal": "Simpan pilihan sinkronisasi dan hapus pilihan khusus mesin ini. Sinkronkan untuk memasang atau menghapus target ini.",
   "plugins.note.localImportRequired": "Mesin ini memerlukan impor. Impor pengenal native lokal ke paket ini.",
   "plugins.note.noLocalBinding": "Hapus deklarasi. Tidak ada instalasi lokal yang terkait.",
+  "sync.skipped.openCodeTools": "OpenCode memerlukan pemetaan di kolom tools. Periksa berkas agen.",
   "sync.skipped.ambiguousVariant": "Varian agen ambigu; gunakan include/exclude atau penggantian target untuk memilih satu.",
   "dashboard.trackedRepos.variantCount": "{count} varian",
   "plugins.importRetained": "Resep bersama berubah; impor lokal dipertahankan",

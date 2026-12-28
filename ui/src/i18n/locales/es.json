@@ -4985,6 +4985,7 @@
   "plugins.note.selectionClearsLocal": "Guardar la selección de sincronización y quitar la selección propia de este equipo. Sincroniza para instalar o eliminar este destino.",
   "plugins.note.localImportRequired": "Esta máquina necesita una importación. Importa su identificador nativo local en este paquete.",
   "plugins.note.noLocalBinding": "Eliminar la declaración. No hay ninguna instalación local vinculada.",
+  "sync.skipped.openCodeTools": "OpenCode requiere un mapa en el campo tools. Revisa los archivos de los agentes.",
   "sync.skipped.ambiguousVariant": "Variante de agente ambigua; usa include/exclude o una asignación de destino para elegir una.",
   "dashboard.trackedRepos.variantCount": "{count} variantes",
   "plugins.importRetained": "La receta compartida cambió; se conserva la importación local",

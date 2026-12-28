@@ -430,19 +430,24 @@ func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName strin
 // checks after include/exclude. Extensions validate their own input.
 func SelectTargetAgents(agents []resource.DiscoveredResource, name string, ac config.ResourceTargetConfig) ([]resource.DiscoveredResource, []string) {
 	selected := FilterAgentsForScope(agents, name, ac.ProjectScope)
-	if !nativeOpenCode(name, ac) || ac.Mode == "symlink" {
-		return selected, nil
-	}
 	var warnings []string
 	kept := selected[:0]
 	for _, agent := range selected {
-		if agent.NonMappingTools {
-			warnings = append(warnings, fmt.Sprintf("%s: skipped %s because OpenCode expects a tools mapping. opencode-agents cannot convert Claude tool restrictions. Use a separate agent with permission and targets: [opencode]", name, agent.RelPath))
+		if warning := AgentCompatibilityWarning(agent, name, ac); warning != "" {
+			warnings = append(warnings, warning)
 			continue
 		}
 		kept = append(kept, agent)
 	}
 	return kept, warnings
+}
+
+// AgentCompatibilityWarning explains why a per-file delivery is skipped.
+func AgentCompatibilityWarning(agent resource.DiscoveredResource, name string, ac config.ResourceTargetConfig) string {
+	if !agent.NonMappingTools || ac.Mode == "symlink" || !nativeOpenCode(name, ac) {
+		return ""
+	}
+	return fmt.Sprintf("%s: skipped %s because OpenCode expects a tools mapping. opencode-agents cannot convert Claude tool restrictions. Use a separate agent with permission and targets: [opencode]", name, agent.RelPath)
 }
 
 func nativeOpenCode(name string, ac config.ResourceTargetConfig) bool {
