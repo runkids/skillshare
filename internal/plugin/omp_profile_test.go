@@ -501,3 +501,23 @@ func TestOMPUpdatesItsLastPluginInAnAccountsProfile(t *testing.T) {
 		t.Fatalf("the account does not own the store after the last removal: %+v", h)
 	}
 }
+
+// A plugin plain omp has in the default profile stays as it is in a shell that selects an
+// account's profile, and the message says which variable to unset.
+func TestOMPDefaultProfilePluginInAnAccountsShell(t *testing.T) {
+	s, _, install, emulate := ompProfileFake(t, false, "")
+	source := ompReplacementSource(t, "demo-runtime")
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"omp"}})
+	b := hostPackages(t, s)["demo"].Bindings["omp"]
+	install(b.ID, s.snapshotPath(b, "omp"), "")
+	emulate()
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: filepath.Join(os.Getenv("HOME"), ".omp", "profiles", "work", "agent")}}
+	t.Setenv("OMP_PROFILE", "work")
+
+	for _, r := range []Request{{Action: "sync"}, {Action: "update", Name: "demo"}, {Action: "remove", Name: "demo"}, {Action: "add", Source: source, Targets: []string{"omp"}}} {
+		p, err := s.Preview(context.Background(), r)
+		if err != nil || !p.Blocked || p.Changes[0].MessageKey != "plugins.error.ompAccountStore" {
+			t.Errorf("%s: %+v %v", r.Action, p, err)
+		}
+	}
+}

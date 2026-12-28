@@ -88,6 +88,17 @@ func (s *Service) agentConfigDir(target string) string {
 	return filepath.Join(home, "."+agent)
 }
 
+// contextChanged says why a receipt of another store is left alone. A plain omp whose shell
+// selects an account's profile is told so, since unsetting the variable is what helps.
+func (s *Service) contextChanged(target string) (key, message string, args map[string]string) {
+	if s.agentOf(target) == "omp" {
+		if _, key, message, args := s.ompRoots(target); key == "plugins.error.ompAccountStore" {
+			return key, message, args
+		}
+	}
+	return "plugins.note.accountChanged", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", nil
+}
+
 // storeIdentity prevents an old receipt from removing a plugin in a new account.
 func (s *Service) storeIdentity(target string) string {
 	a, account := s.account(target)
@@ -597,7 +608,8 @@ func (s *Service) manageChanges(ctx context.Context, r Request, d *document, hos
 		}
 		b := d.packages[name].Bindings[target]
 		if b.ContextChanged {
-			changes = append(changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
+			key, message, args := s.contextChanged(target)
+			changes = append(changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: message, MessageKey: key, MessageArgs: args})
 			continue
 		}
 		h := host(target)

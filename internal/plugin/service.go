@@ -435,7 +435,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				// their own; the default profile keeps its existing name.
 				digestInput := s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target
 				if agent == "omp" {
-					if roots, key, _, _ := s.ompSelectedRoots(target); key == "" && roots.profile != "" {
+					if roots, key, _, _ := s.ompRoots(target); key == "" && roots.profile != "" {
 						digestInput += "\x00" + roots.profile + "\x00" + roots.cacheRoot
 					}
 				}
@@ -744,7 +744,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					return nil, agentError{key: "plugins.error.unimportReceiptRequired", message: fmt.Sprintf("%s/%s has no local import backed by a shared source recipe", name, target), args: map[string]string{"name": name, "target": target}}
 				}
 				if b.ContextChanged {
-					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
+					key, message, args := s.contextChanged(target)
+					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: message, MessageKey: key, MessageArgs: args})
 					continue
 				}
 				// A native install that failed after its receipt was saved is planned again from
@@ -1065,8 +1066,8 @@ func skipsMissingCLI(r Request, h Host, c Change) (Change, bool) {
 
 func (s *Service) prepareChange(ctx context.Context, r Request, d *document, host func(string) Host, c Change, cleanup *ompRemoval) Change {
 	if (r.Action == "add" || r.Action == "import") && d.packages[c.Name].Bindings[c.Target].ContextChanged {
-		c.Action, c.Message = "blocked", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding."
-		c.MessageKey = "plugins.note.accountChanged"
+		c.Action = "blocked"
+		c.MessageKey, c.Message, c.MessageArgs = s.contextChanged(c.Target)
 		return c
 	}
 	h := host(c.Target)
