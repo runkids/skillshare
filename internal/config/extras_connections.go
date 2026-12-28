@@ -104,7 +104,7 @@ func (c *Config) ValidateExtras(focus ...string) error {
 	if err := c.validateProjectExtraSources(source, focus...); err != nil {
 		return err
 	}
-	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath, c.savedImports, focus...); err != nil {
+	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath, c.savedImports); err != nil {
 		return err
 	}
 	// A project's extras land in its folder, so they meet its project-relative
@@ -192,9 +192,8 @@ func importFiles(extras []ExtraConfig) map[string]bool {
 // validateExtrasImportSupport refuses import mode for a file whose tool does not read
 // @import lines. A tool's folder variable must not stop a saved config from syncing, so
 // with the variable set neither its folder nor the tool's own one refuses an import that
-// is saved. An import being added, to an extra in focus and not in saved, is refused in
-// both folders.
-func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string, saved map[string]bool, focus ...string) error {
+// is saved. An import that is not in saved, so being added, is refused in both folders.
+func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string, saved map[string]bool) error {
 	// Include known tools even when their skills target is not configured.
 	known := DefaultTargets()
 	for name, tc := range targets {
@@ -220,8 +219,7 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 			for _, target := range extra.Targets {
 				dest := extraTargetFile(extra, target, targetDir)
 				inOwn, inCurrent := dest == filepath.Clean(own), dest == filepath.Clean(file)
-				added := slices.Contains(focus, extra.Name) && !saved[dest]
-				if inOwn && inCurrent || added && (inOwn || inCurrent) {
+				if inOwn && inCurrent || !saved[dest] && (inOwn || inCurrent) {
 					if err := ValidateImportMode(target.Mode, name, it.Import); err != nil {
 						return err
 					}

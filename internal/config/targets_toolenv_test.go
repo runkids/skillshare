@@ -446,20 +446,16 @@ func TestValidateExtras_ImportAndTheToolFolderVariable(t *testing.T) {
 		for _, tc := range []struct {
 			name           string
 			moved, set     bool
-			focus          []string
 			refused, saved bool
 			was            string // the saved mode, when import is new
 		}{
 			{name: "saved, own folder", saved: true, refused: true},
 			{name: "saved, own folder, variable set", set: true, saved: true},
 			{name: "saved, variable's folder", set: true, moved: true, saved: true},
-			{name: "saved, variable's folder, extra changed", set: true, moved: true, saved: true, focus: []string{"team"}},
-			{name: "added, variable's folder", set: true, moved: true, focus: []string{"team"}, refused: true},
-			{name: "added, own folder, variable set", set: true, focus: []string{"team"}, refused: true},
-			{name: "added, other folder", moved: true, focus: []string{"team"}},
-			{name: "saved as copy, changed to import", set: true, moved: true, saved: true, was: "copy", focus: []string{"team"}, refused: true},
-			{name: "another extra changed, not saved here", set: true, moved: true, focus: []string{"other"}},
-			{name: "config edited as text", set: true, moved: true},
+			{name: "added, variable's folder", set: true, moved: true, refused: true},
+			{name: "added, own folder, variable set", set: true, refused: true},
+			{name: "added, other folder", moved: true},
+			{name: "saved as copy, changed to import", set: true, moved: true, saved: true, was: "copy", refused: true},
 		} {
 			t.Run(tool+", "+tc.name, func(t *testing.T) {
 				home := t.TempDir()
@@ -494,8 +490,8 @@ func TestValidateExtras_ImportAndTheToolFolderVariable(t *testing.T) {
 				if !tc.saved || tc.was != "" {
 					cfg.Extras = []ExtraConfig{{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: dir, Mode: "import"}}}}
 				}
-				if err := cfg.ValidateExtras(tc.focus...); (err != nil) != tc.refused {
-					t.Errorf("ValidateExtras(%v) = %v, want refused %v", tc.focus, err, tc.refused)
+				if err := cfg.ValidateExtras("team"); (err != nil) != tc.refused {
+					t.Errorf("ValidateExtras = %v, want refused %v", err, tc.refused)
 				}
 			})
 		}
