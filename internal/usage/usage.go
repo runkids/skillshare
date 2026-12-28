@@ -129,18 +129,26 @@ func (src Source) logs() Source {
 // that name the same folder, as every Pi does under PI_CODING_AGENT_SESSION_DIR, share
 // one entry, so a target reading several of them counts its logs once.
 func withPiSessionDirs(srcs []Source) []Source {
-	// A folder inside a Pi source's sessions/ is already read as one working directory's.
-	read := map[string]bool{}
-	for _, src := range srcs {
-		if src.Agent == "pi" && !src.SessionDir {
-			read[filepath.Join(src.ConfigDir, "sessions")] = true
-		}
+	// A folder inside a source's sessions/ is already read as one working directory's, and
+	// one a level deeper too where the logs are read as OMP's, for its subagents.
+	covered := func(dir string) bool {
+		return slices.ContainsFunc(srcs, func(src Source) bool {
+			sessions, parent := filepath.Join(src.ConfigDir, "sessions"), filepath.Dir(dir)
+			switch {
+			case src.SessionDir:
+				return false
+			case src.logs().Agent == "omp":
+				return parent == sessions || filepath.Dir(parent) == sessions
+			default:
+				return src.Agent == "pi" && parent == sessions
+			}
+		})
 	}
 	for _, src := range srcs {
 		if src.Agent != "pi" || src.SessionDir {
 			continue
 		}
-		if dir := piSessionDir(src.ConfigDir); dir != "" && !read[filepath.Dir(dir)] {
+		if dir := piSessionDir(src.ConfigDir); dir != "" && !covered(dir) {
 			if moved := (Source{Agent: "pi", ConfigDir: dir, SessionDir: true}); !slices.Contains(srcs, moved) {
 				srcs = append(srcs, moved)
 			}

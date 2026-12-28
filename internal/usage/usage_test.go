@@ -822,6 +822,46 @@ func TestReaderTarget_CountsTheFolderPiAndOmpShareOnce(t *testing.T) {
 	}
 }
 
+// OMP's logs are read one level deeper than Pi's, so a folder Pi moved its sessions to
+// can lie inside what is read already. One that is deeper still is read on its own.
+func TestReaderTarget_CountsASessionFolderInsideOMPsOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		variable bool   // PI_CODING_AGENT_DIR names the folder, so Pi and OMP share it
+		moved    string // inside that folder
+	}{
+		"shared, one level":  {true, "sessions/p"},
+		"shared, two levels": {true, "sessions/p/custom"},
+		"shared, deeper":     {true, "sessions/p/custom/more"},
+		"shared, outside":    {true, "elsewhere/p"},
+		"OMP's own folder":   {false, "sessions/p/custom"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			dir := filepath.Join(home, ".omp", "agent")
+			t.Setenv("HOME", home)
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("PI_CODING_AGENT_DIR", "")
+			if tc.variable {
+				dir = filepath.Join(home, "both")
+				t.Setenv("PI_CODING_AGENT_DIR", dir)
+			}
+			moved := filepath.Join(dir, filepath.FromSlash(tc.moved))
+			t.Setenv("PI_CODING_AGENT_SESSION_DIR", moved)
+			shared := filepath.Join(home, ".agents", "skills")
+			logAt(t, filepath.Join(moved, "a.jsonl"), recent(ompCall(stamp(1), "read", shared+"/review/SKILL.md")))
+
+			used := NewReader(false, nil).Target("universal", config.TargetConfig{Path: shared}, "")
+
+			if used == nil {
+				t.Fatal("universal has no usage")
+			}
+			if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 1 {
+				t.Errorf("review = %d, want 1", got)
+			}
+		})
+	}
+}
+
 // The variable belongs to the account's shell, whichever of the two tools the account is of.
 func TestSourcesFor_AccountOfPiOrOmpOwnsTheSharedVariable(t *testing.T) {
 	home, work := t.TempDir(), t.TempDir()
