@@ -497,6 +497,26 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle, Tracked: entry.Tracked}
 		}
 	}
+	if opts.Update && !opts.Force && !opts.Reinstall && opts.MergeBase == nil {
+		entry := store.GetExact(rel)
+		if entry == nil || entry.IsArchive() || entry.Tracked || entry.RepoURL == "" {
+			return nil
+		}
+		// Legacy full clones may record only the root skill. Check the
+		// checkout itself before replacing it with a plain copy.
+		if IsGitRepo(destPath) {
+			if err := checkRepoCleanForRelock(destPath); err != nil {
+				return err
+			}
+			if !HasOwnCommits(destPath, installedCommit(entry), []string{"GIT_ALLOW_PROTOCOL=none"}) {
+				return nil
+			}
+		} else if !entry.LocallyModified(destPath, opts.SourceFollow) {
+			return nil
+		}
+
+		return fmt.Errorf("%s: local changes since install; use --force to replace them", rel)
+	}
 	return nil
 }
 

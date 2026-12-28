@@ -74,6 +74,13 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(sourceDir, child)); err != nil {
 		t.Fatal(err)
 	}
+	writeTree(t, dest, map[string]string{"draft.md": "mine"})
+	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err == nil || !strings.Contains(err.Error(), "uncommitted changes") {
+		t.Fatalf("update = %v, want a refusal for the untracked draft", err)
+	}
+	if err := os.Remove(filepath.Join(dest, "draft.md")); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err != nil {
 		t.Fatalf("update failed: %v", err)
 	}
