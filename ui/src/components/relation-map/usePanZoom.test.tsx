@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { usePanZoom } from './usePanZoom';
 
-function Map() {
+function Host() {
   const { box, world, reveal } = usePanZoom({
     h: 400,
     focus: null,
@@ -40,7 +40,7 @@ it('moves the map once for two cards focused while it is still gliding', () => {
       disconnect() {}
     },
   );
-  render(<Map />);
+  render(<Host />);
   const world = screen.getByTestId('world');
   const [one, two] = screen.getAllByRole('button');
   place(world.parentElement!, 0, 0, 1000, 600);
@@ -48,7 +48,7 @@ it('moves the map once for two cards focused while it is still gliding', () => {
   place(world, 0, 0, 1200, 400);
   place(one, -300, 100, 200, 50);
   place(two, -300, 200, 200, 50);
-  for (const card of [one, two]) card.matches = (s) => s === ':focus-visible';
+  for (const card of [one, two]) Object.defineProperty(card, 'matches', { value: () => true });
 
   one.focus();
   two.focus();
