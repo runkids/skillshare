@@ -182,7 +182,11 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string, ignorePatterns ...
 		// Fall through to scan the resolved directory
 	}
 
-	manifest, _ := ReadManifest(targetPath)
+	// Without it, skillshare's own copies would pass for local skills.
+	manifest, err := ReadManifest(targetPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read manifest: %w", err)
+	}
 
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {

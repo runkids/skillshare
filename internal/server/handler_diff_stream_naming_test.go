@@ -296,3 +296,26 @@ func TestWithoutPrunesKeepsOnlyEditsWithLiveSources(t *testing.T) {
 		t.Fatalf("unexpected preview with an unavailable source: %+v", got)
 	}
 }
+
+func TestComputeTargetDiff_UnreadableManifest(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(target, "alpha"), filepath.Join(target, ssync.ManifestFile)} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}
+		dt := (&Server{}).computeTargetDiff("claude", cfg, discovered, mode, source, nil)
+		if len(dt.Items) != 1 || dt.Items[0].Skill != "(sync manifest)" || !strings.Contains(dt.Items[0].Reason, "failed to read manifest") {
+			t.Errorf("%s: want only the manifest problem, got %+v", mode, dt.Items)
+		}
+	}
+}

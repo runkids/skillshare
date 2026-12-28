@@ -780,7 +780,7 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 	taken := resolution.ValidTargetNames()
 	for _, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("merge", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, err := selectActiveTargetNameForSync("merge", sc.Path, resolved, taken, manifest, opts.IgnorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}

@@ -126,7 +126,7 @@ Ngay cả khi AI CLI của bạn xử lý symlink đúng cách, copy mode vẫn 
 Ở mỗi lần `skillshare sync`, tổng kiểm tra của mỗi skill trong source được so sánh với giá trị lưu trong manifest:
 
 - **Cùng tổng kiểm tra** → skill bị bỏ qua (nhanh)
-- **Tổng kiểm tra khác** → sync cập nhật một bản sao chưa chỉnh sửa. Nếu bản sao ở target đã bị chỉnh sửa hoặc không thể xác minh, sync giữ lại nó và nêu tên nó trong một cảnh báo. Dùng `skillshare diff` để kiểm tra các chỉnh sửa ngay cả khi source chưa thay đổi. Lưu mọi chỉnh sửa bạn cần trước khi dùng `--force`. Một bản sao `prefixed` cũ hơn không có tổng kiểm tra cho tên đã viết lại có thể cần một lần làm mới cưỡng bức một lần sau khi rà soát.
+- **Tổng kiểm tra khác** → sync cập nhật một bản sao chưa chỉnh sửa. Nếu bản sao ở target đã bị chỉnh sửa hoặc không thể xác minh, sync giữ lại nó và nêu tên nó trong một cảnh báo. Dùng `skillshare diff` để kiểm tra các chỉnh sửa ngay cả khi source chưa thay đổi. Lưu mọi chỉnh sửa bạn cần trước khi dùng `--force`. Bản sao `prefixed` chưa chỉnh sửa từ v0.38.10 trở về trước cũng được cập nhật, trừ khi skill viết `name:` ở dạng mà sync không thể khôi phục, chẳng hạn kèm chú thích hoặc thẻ YAML. Hãy kiểm tra bản sao đó rồi chạy `sync --force` một lần.
 - **`--force`** → tất cả các skill được quản lý bị ghi đè bất kể tổng kiểm tra
 
 ### Vòng đời manifest
@@ -190,7 +190,7 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-Các bản sao chưa chỉnh sửa mà copy mode đã tạo được thay thế bằng liên kết trong lần sync đó, không cần `--force`. Mọi thứ khác được giữ lại cho tới khi bạn chạy `sync --force`: một thư mục bạn tự tạo (manifest không ghi lại nó) và một bản sao bạn đã chỉnh sửa, hoặc đã đặt một thư mục `.git` vào, sau khi copy mode tạo ra nó. Một bản sao mà `name:` của nó đã bị copy mode viết lại cho cách đặt tên `prefixed` cũng tính là đã chỉnh sửa. Nếu cùng lần sync đó cũng thay đổi `target_naming`, một bản sao nhận tên mục mới và bị gỡ như mục mồ côi, dù đã chỉnh sửa hay chưa; backup của một lần `sync` thường chứa nó.
+Các bản sao chưa chỉnh sửa mà copy mode đã tạo được thay thế bằng liên kết trong lần sync đó, không cần `--force`. Mọi thứ khác được giữ lại cho tới khi bạn chạy `sync --force`: một thư mục bạn tự tạo (manifest không ghi lại nó) và một bản sao bạn đã chỉnh sửa, hoặc đã đặt một thư mục `.git` vào, sau khi copy mode tạo ra nó. Nếu cùng lần sync đó cũng thay đổi `target_naming`, tên mục sẽ đổi: bản sao chưa chỉnh sửa mang tên cũ bị gỡ như mục mồ côi, còn bản sao đã chỉnh sửa hoặc không thể xác minh được giữ lại.
 
 Chuyển sang symlink mode thay thế toàn bộ thư mục target bằng một liên kết. Các liên kết và bản sao chưa chỉnh sửa mà skillshare đã tạo bị loại bỏ, và các file của riêng bạn di chuyển vào source. Nếu một file trong target khác với phiên bản của source, thuộc về một bản sao đã chỉnh sửa của một skill bạn đã di chuyển hoặc gỡ cài đặt kể từ đó, hoặc là một liên kết tới một thư mục bên ngoài source, sync dừng lại trước khi thay đổi bất cứ điều gì và nêu tên nó. Sao chép các chỉnh sửa của bạn vào source và sync lại, hoặc chạy `sync --force` để giữ phiên bản của source. Một liên kết mà source không có gì tương ứng phải bị gỡ thủ công. Một `name:` mà copy mode đã viết lại cho cách đặt tên `prefixed` không phải là một chỉnh sửa, trừ khi skill trong source đã thay đổi kể từ khi bản sao đó được tạo. Một thư mục `.git` trong một bản sao là file của riêng bạn: nó di chuyển vào source, và sync dừng lại nếu source có một thư mục như vậy tại vị trí đó.
 
