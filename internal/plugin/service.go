@@ -105,6 +105,9 @@ func (s *Service) validate(r Request) error {
 			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
 				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
 			}
+			if a := s.Accounts[t]; a.Agent == "omp" && !a.plugins() && s.ProjectRoot == "" {
+				return fmt.Errorf("the OMP account %q gets no plugins, because its config_dir is not a named profile's agent folder; use ~/.omp/profiles/<name>/agent", t)
+			}
 			return fmt.Errorf("unsupported plugin target %q", t)
 		}
 		if seen[t] {
@@ -427,8 +430,16 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						return nil, err
 					}
 				}
-				// Name the plugin so native marketplace lists show what Skillshare added.
-				digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
+				// Name the plugin so native marketplace lists show what Skillshare added. OMP
+				// named profiles have separate stores, so their marketplace and snapshot stay
+				// their own; the default profile keeps its existing name.
+				digestInput := s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target
+				if agent == "omp" {
+					if roots, key, _, _ := s.ompRoots(target); key == "" && roots.profile != "" {
+						digestInput += "\x00" + roots.profile + "\x00" + roots.cacheRoot
+					}
+				}
+				digest := hash([]byte(digestInput))[:16]
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
@@ -733,7 +744,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					return nil, agentError{key: "plugins.error.unimportReceiptRequired", message: fmt.Sprintf("%s/%s has no local import backed by a shared source recipe", name, target), args: map[string]string{"name": name, "target": target}}
 				}
 				if b.ContextChanged {
-					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
+					key, message, args := s.contextChanged(target)
+					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: message, MessageKey: key, MessageArgs: args})
 					continue
 				}
 				// A native install that failed after its receipt was saved is planned again from
@@ -1054,8 +1066,8 @@ func skipsMissingCLI(r Request, h Host, c Change) (Change, bool) {
 
 func (s *Service) prepareChange(ctx context.Context, r Request, d *document, host func(string) Host, c Change, cleanup *ompRemoval) Change {
 	if (r.Action == "add" || r.Action == "import") && d.packages[c.Name].Bindings[c.Target].ContextChanged {
-		c.Action, c.Message = "blocked", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding."
-		c.MessageKey = "plugins.note.accountChanged"
+		c.Action = "blocked"
+		c.MessageKey, c.Message, c.MessageArgs = s.contextChanged(c.Target)
 		return c
 	}
 	h := host(c.Target)
@@ -1088,6 +1100,11 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	// A change already blocked or skipped keeps its own reason; the key always matches the message.
 	if h.Error != "" && c.Action != "blocked" && c.Action != "skip" {
 		failChange(h.Error, h.ErrorKey, h.ErrorArgs)
+	}
+	if agent == "omp" && (c.Action == "install" || c.Action == "import") {
+		if key, message, args := s.ompOwnerConflict(c); key != "" {
+			failChange(message, key, args)
+		}
 	}
 	if agent == "opencode" && openCode2(h.Version) && c.Action != "remove" && c.Action != "uninstall" && c.Action != "forget" && c.Action != "blocked" {
 		path, err := s.openCodeLocalPath(c.Target, c.ID)
