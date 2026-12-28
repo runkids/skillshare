@@ -2724,7 +2724,7 @@
   "analyze.open": "Analisar contexto",
   "analyze.tag.local": "local",
   "analyze.tag.disabled": "desativada",
-  "analyze.detail.local": "Esta skill fica diretamente na pasta de destino, não na fonte do skillshare. A ferramenta a carrega, mas o skillshare não a gerencia.",
+  "analyze.detail.local": "A ferramenta carrega esta skill diretamente da pasta de destino: você ou outra ferramenta a colocou lá, ou é uma cópia sincronizada que você editou.",
   "analyze.detail.disabled": "Desativada no .skillignore, mas este destino aponta um symlink para toda a pasta fonte, então a ferramenta ainda a carrega.",
   "layout.nav.context": "Context",
   "context.title": "Context",

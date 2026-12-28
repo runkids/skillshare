@@ -2724,7 +2724,7 @@
   "analyze.open": "Analyze context",
   "analyze.tag.local": "local",
   "analyze.tag.disabled": "disabled",
-  "analyze.detail.local": "This skill lives in the target folder itself, not in the skillshare source. The tool loads it, but skillshare does not manage it.",
+  "analyze.detail.local": "The tool loads this skill from the target folder itself: you or another tool put it there, or it is a synced copy you edited.",
   "analyze.detail.disabled": "Disabled in .skillignore, but this target symlinks the whole source folder, so the tool still loads it.",
   "layout.nav.context": "Context",
   "context.title": "Context",

@@ -2724,7 +2724,7 @@
   "analyze.open": "Analyser le contexte",
   "analyze.tag.local": "local",
   "analyze.tag.disabled": "désactivé",
-  "analyze.detail.local": "Ce skill se trouve directement dans le dossier cible, pas dans la source skillshare. L'outil le charge, mais skillshare ne le gère pas.",
+  "analyze.detail.local": "L'outil charge ce skill directement depuis le dossier cible : vous ou un autre outil l'y avez placé, ou c'est une copie synchronisée que vous avez modifiée.",
   "analyze.detail.disabled": "Désactivé dans .skillignore, mais cette cible relie tout le dossier source par symlink, donc l'outil le charge toujours.",
   "layout.nav.context": "Context",
   "context.title": "Context",

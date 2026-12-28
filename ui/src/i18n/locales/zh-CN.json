@@ -2724,7 +2724,7 @@
   "analyze.open": "分析 context",
   "analyze.tag.local": "本地",
   "analyze.tag.disabled": "已禁用",
-  "analyze.detail.local": "这个技能直接位于目标文件夹中，不在 skillshare 的源目录里。工具会加载它，但 skillshare 不管理它。",
+  "analyze.detail.local": "工具直接从目标文件夹加载这个技能：它由你或其他工具放入，或是你编辑过的同步副本。",
   "analyze.detail.disabled": "已在 .skillignore 中禁用，但该目标以 symlink 链接整个源文件夹，所以工具仍会加载它。",
   "layout.nav.context": "Context",
   "context.title": "Context",
