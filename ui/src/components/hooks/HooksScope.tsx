@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -23,6 +24,7 @@ import IconButton from '../IconButton';
 import EmptyState from '../EmptyState';
 import { RailLayout, RailRow, RailSection } from '../StatusRail';
 import SourcePathButton from '../SourcePathButton';
+import Tabs, { TabLink } from '../Tabs';
 import Tooltip from '../Tooltip';
 import { SkillContextMenu, type ContextMenuItem } from '../TargetMenu';
 import { useToast } from '../Toast';
@@ -52,6 +54,7 @@ import {
   scopePlan,
   scopeProblems,
   scopeUnmanaged,
+  unsyncedCount,
   writes,
 } from './hooksView';
 import { invalidate } from '../../lib/queryEvents';
@@ -68,6 +71,8 @@ interface Props {
   onRemoved?: () => void;
 }
 
+const HooksTimeline = lazy(() => import('./HooksTimeline'));
+
 const TARGETS_SHOWN = 5;
 
 /** The hooks of one scope with everything you do to them, on the Hooks page and in a project's tab. */
@@ -75,6 +80,9 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const t = useT();
   const { toast } = useToast();
   const cache = useQueryClient();
+  const [params] = useSearchParams();
+  // The timeline draws the global source; a project's tab keeps its list.
+  const onTimeline = !project && params.get('tab') === 'timeline';
   const [editing, setEditing] = useState<string | null>(null); // '' adds a new hook
   const [importing, setImporting] = useState(false);
   const [removing, setRemoving] = useState('');
@@ -103,6 +111,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const plan = scopePlan(data, project);
   // Global sync writes the whole plan, projects included, so the global rail shows all of it; a project's rail stays its root.
   const railPlan = project ? plan : data.plan;
+  const unsynced = unsyncedCount(railPlan?.changes);
   const paths = scopePaths(data, project);
   const targets = data.targets;
   const accounts = project ? {} : hookAccounts(targets);
@@ -257,19 +266,62 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </span>
   );
 
+  // The drawing takes back the gap under the tabs (map.css), so what stands above it leaves that much.
+  const noteGap = onTimeline ? 'mb-7' : 'mb-4';
   return (
     <>
       {header?.(actions)}
+      {!project && (
+        <Tabs aria-label={t('hooks.title')} className={onTimeline ? 'mb-7' : 'mb-6'}>
+          <TabLink to="?" replace on={!onTimeline}>
+            {t('hooks.tab.list')}
+          </TabLink>
+          <TabLink to="?tab=timeline" replace on={onTimeline}>
+            {t('hooks.tab.timeline')}
+          </TabLink>
+        </Tabs>
+      )}
       {/* A broken hook anywhere holds every sync, so the note lists them all; rows show only this scope's. */}
-      <HooksPausedNote problems={data.source.problems ?? []} className="mb-4" />
+      <HooksPausedNote problems={data.source.problems ?? []} className={noteGap} />
       {!data.source.problems?.length && data.previewError && (
-        <div className="ss-note bad mb-4">
+        <div className={`ss-note bad ${noteGap}`}>
           <AlertCircle size={16} />
           <span className="flex-1">{data.previewError}</span>
         </div>
       )}
+      {/* The list's rail says what a sync would write; the timeline has no rail, so it says so here. */}
+      {onTimeline && plan?.blocked && (
+        <div className="ss-note warn mb-7 items-center">
+          <AlertCircle size={16} />
+          <span className="flex-1">{blockedHint(t, railPlan ?? plan)}</span>
+          <Link to="?" replace className="ss-btn ghost sm">
+            {t('hooks.timeline.pending.open')}
+          </Link>
+        </div>
+      )}
+      {onTimeline && !plan?.blocked && unsynced > 0 && (
+        <div className="ss-note mb-7 items-center">
+          <span className="flex-1">
+            {t(plural('hooks.timeline.pending', unsynced), { count: unsynced })}
+          </span>
+          <Link to="?" replace className="ss-btn ghost sm">
+            {t('hooks.timeline.pending.open')}
+          </Link>
+        </div>
+      )}
+      {onTimeline && (
+        <Suspense fallback={null}>
+          <HooksTimeline
+            data={data}
+            accounts={accounts}
+            paths={paths}
+            onEdit={setEditing}
+            onAdd={() => setEditing('')}
+          />
+        </Suspense>
+      )}
       <RailLayout
-        className="[&>aside]:static"
+        className={`[&>aside]:static ${onTimeline ? 'hidden' : ''}`}
         rail={
           <>
             {/* Removing the last hook leaves native changes pending, so the box also shows without a source entry. */}

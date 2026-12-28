@@ -57,6 +57,8 @@ COLOR_USAGE = {
     "c-extra-bg": "Kind tile background for extras.",
     "c-mcp": "Kind tile icon for MCP servers.",
     "c-mcp-bg": "Kind tile background for MCP servers.",
+    "c-hooks": "Kind tile icon for hooks.",
+    "c-hooks-bg": "Kind tile background for hooks.",
     "c-target": "Kind tile icon for targets.",
     "c-target-bg": "Kind tile background for targets.",
     "c-plugin": "Kind tile icon for plugins and Pi packages.",

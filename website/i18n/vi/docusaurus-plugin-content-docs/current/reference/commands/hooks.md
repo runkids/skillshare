@@ -7,7 +7,16 @@ description: Tài liệu tham khảo cho skillshare hooks, lệnh quản lý cá
 
 Quản lý các hook có tên và sync cấu hình gốc của từng Agent hoặc Git nhận chúng.
 Dùng trang **Hooks** của dashboard để thêm, chỉnh sửa, nhập, bật hoặc tắt các mục,
-rồi xem trước trước khi sync. Hook cũng xuất hiện trong **Targets** đích và
+rồi xem trước trước khi sync. Tab **Dòng thời gian** vẽ một cuộc trò chuyện từ
+trái sang phải, mỗi Agent có hook được một đường riêng: mỗi điểm cho biết tên mà
+Agent đó dùng cho thời điểm ấy (`PreToolUse` trong Claude Code là `BeforeTool`
+trong Gemini CLI) và các hook chạy tại đó. Hook của các Agent dạng code và của Git
+không có thời điểm cố định nên được liệt kê bên cạnh các đường. Cửa sổ hẹp thay vào đó
+liệt kê các hook theo thời điểm, chọn một hook để chỉnh sửa. Trong hình vẽ, chọn một điểm để xem matcher,
+thời gian chờ và lệnh của từng hook rồi chỉnh sửa, chọn một thời điểm để so sánh
+tên gọi của nó ở mọi Agent, hoặc chọn **Phát một cuộc trò chuyện** để đi lần lượt
+qua các thời điểm và xem hook nào chạy mọi lần, hook nào chờ matcher của nó.
+Hook cũng xuất hiện trong **Targets** đích và
 **Projects**, **Sync**, và **Settings → Backups**. Trang **Hooks** chỉ hoạt động
 khi trình duyệt mở dashboard bằng `localhost`, một địa chỉ IP hoặc một origin
 đáng tin cậy; xem [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
