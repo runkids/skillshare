@@ -2724,7 +2724,7 @@
   "analyze.open": "컨텍스트 분석",
   "analyze.tag.local": "로컬",
   "analyze.tag.disabled": "비활성",
-  "analyze.detail.local": "이 스킬은 skillshare 소스가 아닌 대상 폴더에 직접 들어 있습니다. 도구는 이를 불러오지만 skillshare가 관리하지는 않습니다.",
+  "analyze.detail.local": "도구는 이 스킬을 대상 폴더에서 직접 불러옵니다. 사용자나 다른 도구가 넣은 것이거나, 동기화된 복사본을 사용자가 편집한 것입니다.",
   "analyze.detail.disabled": ".skillignore에서 비활성화되었지만 이 대상은 소스 폴더 전체를 symlink로 연결하므로 도구가 여전히 불러옵니다.",
   "layout.nav.context": "Context",
   "context.title": "Context",

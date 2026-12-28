@@ -2724,7 +2724,7 @@
   "analyze.open": "Phân tích ngữ cảnh",
   "analyze.tag.local": "local",
   "analyze.tag.disabled": "đã tắt",
-  "analyze.detail.local": "Skill này nằm ngay trong thư mục target, không nằm trong source của skillshare. Công cụ vẫn nạp nó, nhưng skillshare không quản lý nó.",
+  "analyze.detail.local": "Công cụ nạp skill này trực tiếp từ thư mục target: bạn hoặc công cụ khác đã đặt nó ở đó, hoặc đó là bản sao đã sync mà bạn đã sửa.",
   "analyze.detail.disabled": "Đã tắt trong .skillignore, nhưng target này symlink toàn bộ thư mục source nên công cụ vẫn nạp nó.",
   "layout.nav.context": "Ngữ cảnh",
   "context.title": "Ngữ cảnh",

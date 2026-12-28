@@ -2724,7 +2724,7 @@
   "analyze.open": "Analisis konteks",
   "analyze.tag.local": "lokal",
   "analyze.tag.disabled": "dinonaktifkan",
-  "analyze.detail.local": "Skill ini berada langsung di folder target, bukan di sumber skillshare. Alat memuatnya, tetapi skillshare tidak mengelolanya.",
+  "analyze.detail.local": "Alat memuat skill ini langsung dari folder target: Anda atau alat lain menaruhnya di sana, atau ini salinan tersinkron yang Anda edit.",
   "analyze.detail.disabled": "Dinonaktifkan di .skillignore, tetapi target ini me-symlink seluruh folder sumber, jadi alat tetap memuatnya.",
   "layout.nav.context": "Context",
   "context.title": "Context",
