@@ -356,9 +356,8 @@ func clearExtraWritten(path string) {
 	_ = os.Remove(filepath.Join(extraBackupDir(path), extraWritten))
 }
 
-// extraImportBase holds the target's own content (without this extra's
-// import line) when it left import mode, so switching back rebuilds the file
-// as it was then rather than as it was at attach time. Restore ignores it.
+// extraImportBase holds the target's own lines when leaving import, append
+// or prepend mode. Switching back uses them. Detaching uses the restore point.
 const extraImportBase = "import-base"
 
 func recordExtraImportBase(path, content string) error {
@@ -378,7 +377,7 @@ func hasExtraWritten(path string) bool {
 }
 
 // extraRestoreBase returns the file content to rebuild when switching back to
-// import: the content recorded when the target left import mode, else the one
+// import or a block: the last saved local lines, else the content
 // recorded at attach time, or "" when no file existed or a link was replaced
 // (a link's content is not the user's to rebuild).
 func extraRestoreBase(path string) string {

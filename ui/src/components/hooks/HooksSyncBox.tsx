@@ -16,6 +16,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { SyncBox } from '../StatusRail';
 import { useAppContext } from '../../context/AppContext';
@@ -234,18 +235,18 @@ function PendingGroups({ changes }: { changes: HookChange[] }) {
               </span>
               <ChevronRight
                 size={14}
-                className={`shrink-0 self-center transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                className={`shrink-0 self-center transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
               />
             </button>
-            {expanded && (
-              <div className="flex flex-col gap-0.5 pb-1 text-xs text-ink-2">
+            <Reveal open={expanded} className="-mt-1.5">
+              <div className="mt-1.5 flex flex-col gap-0.5 pb-1 text-xs text-ink-2">
                 {g.changes.map((c) => (
                   <span key={`${c.path}:${c.target}`} className="break-all">
                     {hookLabel(c.target)} · {c.root ? relativeTo(c.root, c.path) : fileName(c.path)}
                   </span>
                 ))}
               </div>
-            )}
+            </Reveal>
           </div>
         );
       })}

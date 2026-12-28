@@ -125,7 +125,7 @@ targets: [claude, cursor]
 | 値 | 動作 |
 |-------|----------|
 | *(省略時)* | すべての Target に Sync されます（デフォルト） |
-| `[claude]` | "claude" にマッチする Target にのみ Sync されます |
+| `claude`, `[claude]` | "claude" にマッチする Target にのみ Sync されます |
 | `[claude, cursor]` | いずれかの名前にマッチする Target に Sync されます |
 
 **モード横断のマッチング:** `targets: [claude]` を宣言した Skill は、project の Target `claude` ともマッチします。どちらも同じ AI CLI を指しているためです。別のツールは、Sync するモードでデフォルトの skills フォルダが同じ場合にのみマッチします。たとえば `targets: [cursor]` は、どちらも `.agents/skills` を使う project では `codex` にもマッチしますが、global ではマッチしません。マッチングには [target registry](/docs/reference/targets/supported-targets) が使われます。

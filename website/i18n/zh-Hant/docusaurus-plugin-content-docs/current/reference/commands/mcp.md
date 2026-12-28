@@ -504,6 +504,8 @@ skillshare sync mcp
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
+若 `mcp.projects` 列出的資料夾不存在，同步時會顯示路徑並略過該資料夾，不會建立它。其他專案和全域項目仍會同步。資料夾回到原路徑後，同步會恢復管理其中的項目。
+
 Project mode 會把每個 project 的 MCP 設定放在該 project 的
 `.skillshare/config.yaml` 中，並在該資料夾內執行同步。如果你比較想把所有 project
 集中在一處管理，請在 **global** config 的 `mcp.projects` 下列出這些 project 資料夾。

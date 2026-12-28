@@ -88,7 +88,7 @@ func (s *Server) handleDiffStream(w http.ResponseWriter, r *http.Request) {
 func withoutPrunes(items []diffItem) []diffItem {
 	kept := items[:0]
 	for _, item := range items {
-		if item.Action != "prune" {
+		if item.Action != "prune" && item.Reason != ssync.EditedRemovalReason {
 			kept = append(kept, item)
 		}
 	}
@@ -144,8 +144,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 		}
 		return dt
 	}
-	validNames := resolution.ValidTargetNames()
 	manifest, _ := ssync.ReadManifest(sc.Path)
+	validNames := resolution.NamesToKeep(mode, sc.Path, manifest)
 	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 	renamedFrom := ssync.RenamedFrom(legacyNames)
 	// The target's own entries, for the local skills and orphans listed below.
@@ -210,6 +210,10 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 				continue
 			}
 			if !validNames[managedName] && !manifest.ForgetReplacedCopy(managedName, filepath.Join(sc.Path, managedName), source) && !empty.Keeps(managedName) {
+				if manifest.KeepOrphanCopy(managedName, filepath.Join(sc.Path, managedName)) {
+					dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "skip", Reason: ssync.EditedRemovalReason, Kind: kindSkill})
+					continue
+				}
 				dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "prune", Reason: "orphan copy", Kind: kindSkill})
 			}
 		}
@@ -289,6 +293,10 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 			} else if info.IsDir() {
 				if _, inManifest := manifest.Managed[eName]; inManifest {
 					if !empty.Keeps(eName) {
+						if manifest.KeepOrphanCopy(eName, entryPath) {
+							dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "skip", Reason: ssync.EditedRemovalReason, Kind: kindSkill})
+							continue
+						}
 						dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "prune", Reason: "orphan managed directory (manifest)", Kind: kindSkill})
 					}
 				} else if item, ok := localDiffItem(sc.Path, eName, source, mode, manifest, ignorePatterns); ok {

@@ -644,7 +644,6 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		return r
 	}
 
-	sourceSkills := resolution.ValidTargetNames()
 	sourceMap := make(map[string]string, len(resolution.Skills))
 	for _, resolved := range resolution.Skills {
 		sourceMap[resolved.TargetName] = resolved.Skill.SourcePath
@@ -694,6 +693,7 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		// Legacy lookups read the manifest in both modes: a merge link the manifest
 		// records may be another skill's, which this skill takes over.
 		manifest, _ := sync.ReadManifest(sc.Path)
+		sourceSkills := resolution.NamesToKeep(mode, sc.Path, manifest)
 		legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 		if mode == "copy" {
 			collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
@@ -824,6 +824,10 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			continue
 		}
 		if !sourceSkills[name] && !manifest.ForgetReplacedCopy(name, filepath.Join(targetPath, name), source) && !r.keepOrphans && !empty.Keeps(name) {
+			if manifest.KeepOrphanCopy(name, filepath.Join(targetPath, name)) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: name, reason: sync.EditedRemovalReason})
+				continue
+			}
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -892,8 +896,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 
 	// Skills only in source (not synced)
 	renamedFrom := sync.RenamedFrom(legacyNames)
-	for skill := range sourceSkills {
-		srcDir := sourceMap[skill]
+	for skill, srcDir := range sourceMap {
 		dstDir := filepath.Join(targetPath, skill)
 		if old, ok := renamedFrom[skill]; ok && !targetSkills[skill] {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: sync.RenameReason(old), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
@@ -933,14 +936,18 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
+		if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
+			if manifest.KeepOrphanCopy(skill, dstDir) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: skill, reason: sync.EditedRemovalReason})
+				continue
+			}
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
+			r.syncCount++
+		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
 			}
-		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
-			r.syncCount++
 		}
 	}
 
@@ -1127,7 +1134,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		// Kept rows need the user to move a folder first, so they are neither
 		// in sync nor something sync can apply.
 		switch {
-		case g.result.syncCount == 0 && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool { return i.reason == sync.EditedCopyReason }):
+		case g.result.syncCount == 0 && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool {
+			return i.reason == sync.EditedCopyReason || i.reason == sync.EditedRemovalReason
+		}):
 			editedCount += len(g.names)
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)

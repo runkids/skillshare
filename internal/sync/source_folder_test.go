@@ -344,7 +344,7 @@ func TestPruneOrphanCopies_KeepsSymlinkedSkillPointingIntoTarget(t *testing.T) {
 	}
 	manifest.Managed["kept-real"] = "abc"
 	manifest.Managed["team"] = "def"
-	manifest.Managed["orphan"] = "ghi"
+	manifest.Managed["orphan"] = deliveredChecksum(t, orphan)
 	if err := WriteManifest(target, manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestPruneOrphanCopies_SourceInsideTargetKeepsSourceAndPrunesOthers(t *testi
 	for i := range 20 {
 		orphanName := fmt.Sprintf("orphan-%02d", i)
 		writeSourceFile(t, filepath.Join(target, orphanName, "SKILL.md"))
-		manifest.Managed[orphanName] = "abc"
+		manifest.Managed[orphanName] = deliveredChecksum(t, filepath.Join(target, orphanName))
 		exclude = append(exclude, orphanName)
 	}
 	if err := WriteManifest(target, manifest); err != nil {

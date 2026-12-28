@@ -481,6 +481,8 @@ skillshare sync mcp -p
 
 ## Several projects from the global config
 
+If a folder listed in `mcp.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 `mcp.projects` in the global config writes project files for many folders in one sync,
 without a `.skillshare/config.yaml` in each. Keys are absolute paths or start with `~`.
 Each project takes `targets` and `servers`; missing `targets` inherit the global ones.

@@ -323,9 +323,7 @@ description: Works everywhere
 ---
 ```
 
-**이 경고가 서드파티 skill에서 나온 것이라면**, skill 작성자가 지원되지 않는 문법을 사용한 것입니다. 다음 중 하나를 선택할 수 있습니다.
-1. **경고 무시** — skill은 여전히 설치되며, 단지 특정 Target으로 자동 필터링되지 않을 뿐입니다
-2. **Fork 후 수정** — skill의 `SKILL.md`에서 `targets` 필드를 제거하거나 수정하세요
+서드파티 Skill에서는 `["*"]`를 원하는 Target 이름으로 바꾸세요. 필드를 수정하거나 제거할 때까지 merge와 copy는 새 항목을 추가하지 않습니다.
 
 전체 명세는 [Skill Format — `targets`](/docs/understand/skill-format#targets)를 참고하세요.
 

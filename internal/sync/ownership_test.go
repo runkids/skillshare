@@ -531,3 +531,54 @@ func TestOrphanLinkVerdict(t *testing.T) {
 		}
 	}
 }
+
+func deliveredChecksum(t *testing.T, dir string) string {
+	t.Helper()
+	sum, err := DirChecksum(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sum
+}
+
+func TestPruneProtectsEditedOrphanCopy(t *testing.T) {
+	for _, mode := range []string{"copy", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			src, tgt := setupMergeTest(t, "alpha", "beta", "gamma")
+			target := config.TargetConfig{Path: tgt, Mode: "copy"}
+			if _, err := SyncTargetCopy("test", target, src, false, false); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(tgt, "alpha", "SKILL.md")
+			if err := os.WriteFile(path, []byte("local edit"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"alpha", "beta"} {
+				if err := os.RemoveAll(filepath.Join(src, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			skills, err := DiscoverSourceSkills(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st := SkillTarget{Name: "test", Target: target, Mode: mode}
+			for _, dry := range []bool{true, false} {
+				res := SyncSkillTarget(st, skills, SkillRunOptions{Source: src, DryRun: dry})
+				if res.Err != nil {
+					t.Fatal(res.Err)
+				}
+				if !slices.Equal(res.Pruned, []string{"beta"}) || len(res.Warnings) == 0 {
+					t.Errorf("dry=%v: %+v", dry, res)
+				}
+				if got, err := os.ReadFile(path); err != nil || string(got) != "local edit" {
+					t.Fatalf("lost edit: %q %v", got, err)
+				}
+			}
+			res := SyncSkillTarget(st, skills, SkillRunOptions{Source: src, Force: true})
+			if res.Err != nil || !slices.Equal(res.Pruned, []string{"alpha"}) {
+				t.Fatalf("force: %+v", res)
+			}
+		})
+	}
+}

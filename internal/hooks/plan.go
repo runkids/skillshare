@@ -125,6 +125,7 @@ type wantFile struct {
 }
 
 type desired struct {
+	missing    map[string]bool
 	git        map[string]gitWant
 	gitSkipped map[string]bool
 	elements   map[string][]wantElement // by path
@@ -170,7 +171,7 @@ func ownConfig(root string) bool {
 // render builds every native output the source asks for. A global source's projects
 // land in the same plan, so one revision and one owner cover every root.
 func (s *Service) render(source *Source) (*desired, error) {
-	d := &desired{elements: map[string][]wantElement{}, targets: map[string]string{}, roots: map[string]string{}, files: map[string]wantFile{}}
+	d := &desired{missing: map[string]bool{}, elements: map[string][]wantElement{}, targets: map[string]string{}, roots: map[string]string{}, files: map[string]wantFile{}}
 	if s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
@@ -178,6 +179,11 @@ func (s *Service) render(source *Source) (*desired, error) {
 		return nil, err
 	}
 	for _, root := range sortedKeys(source.Projects) {
+		if _, err := os.Stat(root); os.IsNotExist(err) {
+			d.missing[root] = true
+			d.warnings = append(d.warnings, fmt.Sprintf("hooks.projects: skipping missing project folder %s", root))
+			continue
+		}
 		if ownConfig(root) {
 			d.notes = append(d.notes, Change{Path: root, Root: root, Action: "conflict", Message: "project has its own Skillshare config; manage its hooks there with -p"})
 			continue
@@ -581,6 +587,10 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 	// A file the source no longer writes still needs a plan, to remove what it left there.
 	for key, r := range state.Records {
 		if r.Owner != owner {
+			continue
+		}
+		if d.missing[r.Root] {
+			pl.parked[key] = true
 			continue
 		}
 		if r.Target == "git" {

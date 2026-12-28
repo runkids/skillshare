@@ -24,6 +24,7 @@ import {
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import ExtensionsReviewDialog from './ExtensionsReviewDialog';
+import Reveal from '../Reveal';
 import Tooltip from '../Tooltip';
 import { PageSkeleton } from '../Skeleton';
 import { messagesByLocale, useT, plural } from '../../i18n';
@@ -392,10 +393,13 @@ function ExtensionGroup({
           onClick={() => setDetails(!details)}
         >
           {t('targetDetail.piExtensions.details.show')}
-          <ChevronDown size={12} className={details ? 'rotate-180' : ''} />
+          <ChevronDown
+            size={12}
+            className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${details ? 'rotate-180' : ''}`}
+          />
         </button>
       </div>
-      {details && (
+      <Reveal open={details} className="ss-rv">
         <div
           role="region"
           aria-label={t('targetDetail.piExtensions.details.label', { pkg: title })}
@@ -428,7 +432,7 @@ function ExtensionGroup({
               : t('targetDetail.piExtensions.details.none')}
           </span>
         </div>
-      )}
+      </Reveal>
       <div className="ss-r !block !min-h-0 !p-0">
         {dirLabel && (
           <div className="break-all px-4 pt-3 font-mono text-[12px] text-ink-3">{dirLabel}</div>

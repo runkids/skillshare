@@ -68,7 +68,7 @@ func TestMCPPiBuiltinFollowsScope(t *testing.T) {
 	t.Run("mcp.projects", func(t *testing.T) {
 		sb := testutil.NewSandbox(t)
 		defer sb.Cleanup()
-		root := filepath.Join(sb.Root, "work")
+		root := t.TempDir()
 		sb.WriteConfig("targets: {}\nmcp:\n  projects:\n    " + root + ":\n      servers:\n        docs:\n          url: https://example.com/mcp\n          targets: [pi]\n")
 		sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
 		if !strings.Contains(sb.ReadFile(filepath.Join(root, ".pi", "mcp.json")), `"docs"`) {

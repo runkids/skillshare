@@ -310,6 +310,15 @@
       margin-block: 0;
     }
   }
+  /* A text about to be replaced. The delay outlasts the pause a search waits for and a quick answer, so a
+     single edit shows no flicker. */
+  .ss-old {
+    transition: opacity 0.15s ease;
+  }
+  .ss-old[aria-busy='true'] {
+    opacity: 0.5;
+    transition-delay: 0.35s;
+  }
   /* A removed row slides out, then its .ss-collapse wrapper closes the gap */
   /* --d staggers the rows of one batch: each row and its gap start that much later. */
   .ss-collapse.out {

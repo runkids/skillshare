@@ -40,15 +40,17 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		}
 	}
 
+	allAgents := agents
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {
 		filtered = agents // invalid include/exclude: sync reports it
 	}
 	agents = sync.FilterAgentsForScope(filtered, targetName, ac.ProjectScope)
 
+	kept := sync.AgentsToKeep(agents, allAgents)
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, kept)
 		for i, a := range agents {
 			if !synced[i] {
 				items = append(items, diffItem{
@@ -160,7 +162,10 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	}
 
 	// Orphan/local detection
-	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
+	for _, a := range kept[len(agents):] {
+		expected[a.FlatName] = a
+	}
+	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, kept)
 	disabled := sync.DisabledAgentCheck(sourceDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {

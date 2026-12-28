@@ -3,7 +3,9 @@
 package integration
 
 import (
+	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -215,5 +217,73 @@ func TestSkillTargets_SharedProjectPathSurvivesPrune(t *testing.T) {
 	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
 	if !sb.IsSymlink(filepath.Join(root, ".agents", "skills", "cursor-only")) {
 		t.Error("expected cursor skill in the shared project folder after prune")
+	}
+}
+
+func TestSyncFrontmatterTargetGuard(t *testing.T) {
+	for _, mode := range []string{"copy", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			var cfg string
+			for _, tool := range []string{"claude", "cursor"} {
+				dir := filepath.Join(sb.Home, tool)
+				cfg += "  " + tool + ":\n    skills:\n      path: " + filepath.Join(dir, "skills") + "\n      mode: " + mode + "\n    agents:\n      path: " + filepath.Join(dir, "agents") + "\n      mode: " + mode + "\n"
+			}
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n" + cfg)
+			write := func(name, fields string) {
+				content := "---\nname: " + name + "\n" + fields + "\n---\n# Test"
+				sb.WriteFile(filepath.Join(sb.SourcePath, name, "SKILL.md"), content)
+				sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", name+".md"), content)
+			}
+			write("only", "targets: cursor")
+			write("shared", "description: shared")
+			write("nested", "targets: [cursor]\nmetadata:\n  targets: claude")
+			write("wild", "targets: [\"*\"]")
+			run := func(warnings ...string) {
+				for _, args := range [][]string{{"sync", "--json"}, {"sync", "agents", "--json"}} {
+					r := sb.RunCLI(args...)
+					r.AssertSuccess(t)
+					for _, warning := range warnings {
+						r.AssertOutputContains(t, warning)
+					}
+					if !json.Valid([]byte(r.Stdout)) {
+						t.Fatalf("invalid JSON: %s", r.Stdout)
+					}
+				}
+			}
+			check := func(tool, name string, want bool) {
+				for _, path := range []string{filepath.Join(sb.Home, tool, "skills", name, "SKILL.md"), filepath.Join(sb.Home, tool, "agents", name+".md")} {
+					if got := sb.FileExists(path); got != want {
+						t.Errorf("%s exists = %v, want %v", path, got, want)
+					}
+				}
+			}
+			run("wild", "wildcard")
+			check("cursor", "only", true)
+			check("claude", "only", false)
+			check("claude", "nested", true)
+			check("cursor", "nested", false)
+			check("claude", "wild", false)
+			check("cursor", "wild", false)
+			write("only", "description: Use when: testing\ntargets: [cursor]")
+			write("broken", "description: Use when: testing\ntargets: [claude]")
+			write("ok", "description: healthy")
+			write("shared", "targets: cursor")
+			sb.WriteFile(filepath.Join(sb.SourcePath, "team", "shared", "SKILL.md"), "---\nname: shared\ntargets: ['*']\n---\n")
+			run("broken", "invalid frontmatter targets")
+			check("claude", "shared", false)
+			check("cursor", "only", true)
+			check("claude", "only", false)
+			for _, tool := range []string{"claude", "cursor"} {
+				check(tool, "broken", false)
+				check(tool, "ok", true)
+			}
+			if mode == "copy" {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n" + strings.ReplaceAll(cfg, "mode: copy", "mode: merge"))
+				run("invalid frontmatter targets")
+				check("cursor", "only", true)
+			}
+		})
 	}
 }
