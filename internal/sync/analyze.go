@@ -136,25 +136,31 @@ func recordedCopy(manifest *Manifest, name string) bool {
 	return ok && record != manifestSymlink
 }
 
+func localTargetOptions(targetPath, sourcePath string, manifest *Manifest) discoverOptions {
+	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(targetPath, nil)}
+	root := utils.ResolveSymlink(targetPath)
+	hidden := hiddenTargetDir(manifest)
+	// Only top-level entries have ownership records. Skip managed trees
+	// before discovery reads and lints the same skills for every target.
+	prune := func(path string) bool {
+		return hidden(path) || (filepath.Dir(path) == root &&
+			!blockedTargetEntry(root, filepath.Base(path), sourcePath, manifest))
+	}
+	return discoverOptions{walk: walk, collectContext: true, pruneDir: prune}
+}
+
 // A real folder replacing a merge link, or a foreign link replacing a copy, is
 // local even while the old record remains.
 func localTargetSkills(targetPath, sourcePath string, manifest *Manifest) []DiscoveredSkill {
-	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(targetPath, nil)}
-	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{walk: walk, collectContext: true, pruneDir: hiddenTargetDir(manifest)})
+	found, _, _, err := discoverSourceSkillsInternal(targetPath, localTargetOptions(targetPath, sourcePath, manifest))
 	if err != nil {
 		return nil
 	}
-	var local []DiscoveredSkill
-	for _, s := range found {
-		top, _, _ := strings.Cut(s.RelPath, "/")
-		if !blockedTargetEntry(targetPath, top, sourcePath, manifest) {
-			continue
-		}
-		s.Local = true
-		s.Targets = nil // a folder the tool already reads is loaded whatever its path implies
-		local = append(local, s)
+	for i := range found {
+		found[i].Local = true
+		found[i].Targets = nil // the tool already reads the folder regardless of routing
 	}
-	return local
+	return found
 }
 
 // folderSkills lists every skill a target folder holds with skills off: links

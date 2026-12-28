@@ -107,6 +107,33 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 	}
 }
 
+func TestLocalTargetDiscoveryPrunesManagedLinks(t *testing.T) {
+	src, dst, external := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "managed")
+	writeAnalyzeSkill(t, external, "mine", "foreign")
+	for name, path := range map[string]string{
+		"notes":   filepath.Join(src, "notes"),
+		"legacy":  filepath.Join(src, "notes"),
+		"foreign": external,
+	} {
+		if err := os.Symlink(path, filepath.Join(dst, name)); err != nil {
+			t.Skip("symlinks unavailable:", err)
+		}
+	}
+	writeAnalyzeSkill(t, dst, "local", "local")
+	manifest := &Manifest{Managed: map[string]string{"notes": manifestSymlink}}
+	// Check discovery before any result filtering. Managed skills should
+	// never reach the context parser, even without a manifest entry.
+	found, _, _, err := discoverSourceSkillsInternal(dst, localTargetOptions(dst, src, manifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := namesOf(found)
+	if len(found) != 2 || got["foreign__mine"].BodyTokens == 0 || got["local"].BodyTokens == 0 {
+		t.Fatalf("want only foreign and local skills, discovered %v", got)
+	}
+}
+
 func TestTargetSkills_EditedCopyAfterMerge(t *testing.T) {
 	src, dst := t.TempDir(), t.TempDir()
 	writeAnalyzeSkill(t, src, "notes", "source")
