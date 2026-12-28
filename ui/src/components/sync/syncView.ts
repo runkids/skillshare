@@ -15,8 +15,8 @@ import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import { formatAgentDisplayName } from '../../lib/resourceNames';
 import { shortenHome } from '../../lib/paths';
-import { groupByFile as hookFiles } from '../hooks/hooksView';
-import { groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
+import { groupByFile as hookFiles, hookMessage } from '../hooks/hooksView';
+import { describeMessage, groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
 
 export type Part = 'skill' | 'agent' | 'extra' | 'mcp' | 'hooks';
 export type RowIcon = 'add' | 'adopt' | 'update' | 'remove' | 'kept' | 'conflict';
@@ -577,6 +577,12 @@ export const countEdited = (groups: ChangeGroup[]) =>
 export const MCP_CHANGED = 'mcp-changed';
 /** Thrown when the hooks plan no longer matches the one on screen. */
 export const HOOKS_CHANGED = 'hooks-changed';
+/** Why a sync stopped, in words to show. */
+export function runErrorText(t: (key: string) => string, err: unknown) {
+  const { message } = err as Error;
+  if (message === MCP_CHANGED) return t('sync.mcpChanged');
+  return message === HOOKS_CHANGED ? t('sync.hooksChanged') : message;
+}
 
 /** The plan's changes for one mcp.projects root. */
 export const projectChanges = (plan: MCPPlan | null | undefined, root: string) =>
@@ -806,4 +812,30 @@ export function skippedHintKeys(d: DiffTarget) {
     keys.push('sync.skipped.hintSelection' as const);
   if (d.sharedNameSkippedCount) keys.push('sync.skipped.hintSharedName' as const);
   return keys;
+}
+
+/** Reasons the status mark already says; a row shows only the ones that add something. */
+const IMPLIED = new Set([
+  'sync.row.newLink',
+  'sync.row.newCopy',
+  'sync.row.updateLink',
+  'sync.row.updateCopy',
+  'sync.row.prune',
+  'sync.row.extraCreate',
+  'sync.row.extraUpdate',
+  'sync.row.mcp.add',
+  'sync.row.mcp.update',
+  'sync.row.mcp.remove',
+  'sync.row.hooks.add',
+  'sync.row.hooks.update',
+  'sync.row.hooks.remove',
+]);
+
+/** Why a row changes, when its status mark does not already say it. */
+export function rowReason(t: (key: string) => string, r: ChangeRow) {
+  if (r.text && !IMPLIED.has(r.text)) return t(r.text);
+  if (!r.detail) return '';
+  if (r.part === 'mcp') return describeMessage(t, r.detail);
+  if (r.part === 'hooks') return hookMessage(t, r.detail);
+  return r.detail;
 }
