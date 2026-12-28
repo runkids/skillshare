@@ -124,30 +124,51 @@ func TestUninstall_ReinstallPreservesSelection(t *testing.T) {
 		{"skills", "--branch develop --name skills --into tools"},
 		{"root", "--skill original-extractor --branch develop --name root --into tools"},
 		{"collision", "--skill skills --branch develop --name collision --into tools"},
+		{"duplicate", "--skill skills --branch develop --name duplicate --into tools"},
+		{"nested", "--skill pack --branch develop --name nested --into tools"},
+		{"scoped", "--skill original-extractor --branch develop --name scoped --into tools"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
 			setupGlobalUninstall(sb)
 			repo := filepath.Join(sb.Root, "upstream", "skills")
-			sb.WriteFile(filepath.Join(repo, "SKILL.md"), "---\nname: Original Extractor\n---\n# Original")
-			if tc.name == "collision" {
+			folder := repo
+			source := "file://" + filepath.ToSlash(repo)
+			if tc.name == "scoped" {
+				folder = filepath.Join(repo, "skills")
+				sb.WriteFile(filepath.Join(repo, "original-extractor", "SKILL.md"), "# Outside")
+				sb.WriteFile(filepath.Join(folder, "my-skills", "SKILL.md"), "# Inside")
+			} else if tc.name == "nested" {
+				folder = filepath.Join(repo, "pack")
+				source += "//pack"
+			}
+			sb.WriteFile(filepath.Join(folder, "SKILL.md"), "---\nname: Original Extractor\n---\n# Original")
+			switch tc.name {
+			case "collision":
 				sb.WriteFile(filepath.Join(repo, "original-extractor", "SKILL.md"), "# Other")
-			} else if tc.name == "root" {
-				sb.WriteFile(filepath.Join(repo, "child", "SKILL.md"), "# Child")
+			case "duplicate":
+				sb.WriteFile(filepath.Join(repo, "skill", "SKILL.md"), "---\nname: Original Extractor\n---\n# Other")
+			case "root", "nested":
+				sb.WriteFile(filepath.Join(folder, "child", "SKILL.md"), "# Child")
 			}
 			initGitRepo(t, repo)
 			testutil.RunGit(t, repo, "branch", "develop")
-			source := "file://" + filepath.ToSlash(repo)
-			args := append([]string{"install", source}, strings.Fields(tc.flags)...)
-			sb.RunCLI(args...).AssertSuccess(t)
+			initial := tc.flags
+			if tc.name == "scoped" {
+				initial = "--skill skills --branch develop --name scoped --into tools"
+			}
+			sb.RunCLI(append([]string{"install", source}, strings.Fields(initial)...)...).AssertSuccess(t)
+			if tc.name == "scoped" {
+				source += "//skills"
+			}
 			for _, opt := range []string{"--dry-run", "--force"} {
 				result := sb.RunCLI("uninstall", "tools/"+tc.name, opt)
 				result.AssertSuccess(t)
 				result.AssertOutputContains(t, " "+tc.flags)
 			}
-			sb.RunCLI(args...).AssertSuccess(t)
-			if sb.ReadFile(filepath.Join(sb.SourcePath, "tools", tc.name, "SKILL.md")) != sb.ReadFile(filepath.Join(repo, "SKILL.md")) {
+			sb.RunCLI(append([]string{"install", source}, strings.Fields(tc.flags)...)...).AssertSuccess(t)
+			if sb.ReadFile(filepath.Join(sb.SourcePath, "tools", tc.name, "SKILL.md")) != sb.ReadFile(filepath.Join(folder, "SKILL.md")) {
 				t.Fatal("reinstall did not restore the original skill at its original path")
 			}
 		})

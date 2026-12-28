@@ -939,6 +939,22 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	meta := NewMetaFromSource(source)
 	meta.Layout = discoveredLocalLayout(discovery, skill)
 	sourceRoot := discoverySourceRoot(discovery)
+	// The recorded URL can narrow discovery to a subtree. Resolve the root
+	// name among only its descendants, before --name changes the destination.
+	if discovery.Source.IsGit() {
+		if children := descendantSkillPaths(discovery, skill); len(children) > 0 {
+			rootName := discovery.Source.Name
+			if fullSubdir != "" {
+				rootName = filepath.Base(fullSubdir)
+			}
+			scoped := []SkillInfo{{Path: "."}}
+			for rel := range children {
+				scoped = append(scoped, SkillInfo{Path: rel})
+			}
+			applySkillInstallNames(scoped, filepath.Join(sourceRoot, fullSubdir), rootName)
+			meta.SkillFilter = scoped[0].Name
+		}
+	}
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
 	} else if hash, err := getGitCommit(sourceRoot); err == nil && discovery.Source.Type != SourceTypeArchive {

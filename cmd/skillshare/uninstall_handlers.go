@@ -220,21 +220,8 @@ func (m *uninstallMode) reinstallCommand(target *uninstallTarget) string {
 	if target.isTrackedRepo || entry.Tracked {
 		args = append(args, "--track")
 		defaultName = "_" + strings.TrimPrefix(source.TrackName(), "_")
-	} else if !source.HasSubdir() && !source.TargetsExplicitSkill() {
-		// A root skill shares the repo URL with its children. Select it before
-		// applying --name, which requires a single skill.
-		baseline := m.store.Baseline(entry.RepoURL, entry.Branch)
-		if baseline != nil && len(baseline.Skills) > 1 && slices.Contains(baseline.Skills, ".") {
-			selector := install.DefaultSkillName(target.path, source.Name)
-			// Discovery falls back to the directory name on a frontmatter collision.
-			for _, rel := range baseline.Skills {
-				if strings.EqualFold(filepath.Base(rel), selector) {
-					selector = source.Name
-					break
-				}
-			}
-			args = append(args, "--skill", shellArg(selector))
-		}
+	} else if entry.SkillFilter != "" {
+		args = append(args, "--skill", shellArg(entry.SkillFilter))
 	}
 	if entry.Branch != "" {
 		args = append(args, "--branch", shellArg(entry.Branch))
