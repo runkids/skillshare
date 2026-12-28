@@ -520,6 +520,19 @@ describe('groupChanges', () => {
   });
 });
 
+describe('groupChanges across projects', () => {
+  it('keeps hooks of the same name in different projects apart', () => {
+    const c = (root?: string) => ({ name: 'lint', target: 'claude', action: 'add', root });
+    expect(
+      groupChanges([c(), c('/a'), c('/b'), c('/a')]).map((g) => [g.root, g.changes.length]),
+    ).toEqual([
+      [undefined, 1],
+      ['/a', 2],
+      ['/b', 1],
+    ]);
+  });
+});
+
 describe('inactive Git sync decisions', () => {
   it('never counts a skipped inactive output as a pending write', () => {
     expect(writes({ action: 'inactive' })).toBe(false);
