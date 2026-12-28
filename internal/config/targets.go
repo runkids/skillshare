@@ -1049,23 +1049,40 @@ func inFolder(path, folder string) (string, bool) {
 
 // toolConfigDirs lists, per target, the variable its tool reads in place of its own
 // folder, and where under it that folder's files go. A path outside the folder stays, such
-// as Codex's ~/.agents/skills. Checked 2026-12-09:
+// as Codex's ~/.agents/skills. Goose, Kilo and OpenCode checked 2026-12-09, the others
+// 2026-12-28; closed tools by running them with marker files in both folders:
+//   - claude: CLAUDE_CONFIG_DIR replaces ~/.claude for skills, agents, CLAUDE.md and rules
+//     (ran 2.1.358)
+//   - codex: CODEX_HOME replaces ~/.codex (codex-rs/utils/home-dir/src/lib.rs)
+//   - continue: CONTINUE_GLOBAL_DIR replaces ~/.continue (core/util/paths.ts)
+//   - copilot: COPILOT_HOME replaces ~/.copilot for skills, agents and
+//     copilot-instructions.md (ran 1.0.129)
 //   - goose: GOOSE_PATH_ROOT holds config/, data/ and state/; ~/.agents/skills stays
 //     (crates/goose/src/config/paths.rs, crates/goose/src/skills/mod.rs)
+//   - grok: GROK_HOME replaces ~/.grok for skills, AGENTS.md and rules (ran 1.0.116)
+//   - hermes: HERMES_HOME replaces ~/.hermes (hermes_constants.py)
 //   - kilocode: KILO_CONFIG_DIR replaces ~/.config/kilo for the global AGENTS.md, the only
 //     file skillshare keeps there; skills and config it reads in addition
 //     (packages/core/src/global.ts, packages/opencode/src/session/instruction.ts)
+//   - kimi-code: KIMI_CODE_HOME replaces ~/.kimi-code
+//     (packages/agent-core-v2/src/app/bootstrap/bootstrap.ts)
+//   - letta: LETTA_CONFIG_DIR replaces ~/.letta (settings-path.ts)
 //   - opencode: OPENCODE_CONFIG_DIR replaces ~/.config/opencode (packages/util/src/global.ts,
 //     packages/core/src/config/discovery.ts); 1.x read skills and agents from both
+//   - vibe: VIBE_HOME replaces ~/.vibe (utils/vibe_home.py)
 var toolConfigDirs = map[string]struct{ env, folder, sub string }{
-	"claude":   {env: "CLAUDE_CONFIG_DIR", folder: "~/.claude"},
-	"codex":    {env: "CODEX_HOME", folder: "~/.codex"},
-	"copilot":  {env: "COPILOT_HOME", folder: "~/.copilot"},
-	"goose":    {env: "GOOSE_PATH_ROOT", folder: "~/.config/goose", sub: "config"},
-	"grok":     {env: "GROK_HOME", folder: "~/.grok"},
-	"hermes":   {env: "HERMES_HOME", folder: "~/.hermes"},
-	"kilocode": {env: "KILO_CONFIG_DIR", folder: "~/.config/kilo"},
-	"opencode": {env: "OPENCODE_CONFIG_DIR", folder: "~/.config/opencode"},
+	"claude":    {env: "CLAUDE_CONFIG_DIR", folder: "~/.claude"},
+	"codex":     {env: "CODEX_HOME", folder: "~/.codex"},
+	"continue":  {env: "CONTINUE_GLOBAL_DIR", folder: "~/.continue"},
+	"copilot":   {env: "COPILOT_HOME", folder: "~/.copilot"},
+	"goose":     {env: "GOOSE_PATH_ROOT", folder: "~/.config/goose", sub: "config"},
+	"grok":      {env: "GROK_HOME", folder: "~/.grok"},
+	"hermes":    {env: "HERMES_HOME", folder: "~/.hermes"},
+	"kilocode":  {env: "KILO_CONFIG_DIR", folder: "~/.config/kilo"},
+	"kimi-code": {env: "KIMI_CODE_HOME", folder: "~/.kimi-code"},
+	"letta":     {env: "LETTA_CONFIG_DIR", folder: "~/.letta"},
+	"opencode":  {env: "OPENCODE_CONFIG_DIR", folder: "~/.config/opencode"},
+	"vibe":      {env: "VIBE_HOME", folder: "~/.vibe"},
 }
 
 // absEnv is the variable's value when it is an absolute path. Goose ignores a relative one,

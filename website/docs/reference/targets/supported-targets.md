@@ -299,10 +299,19 @@ Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder 
 
 ### Each tool's own folder variable {#tool-folder-variables}
 
-Some of these tools also read a variable of their own, which takes the folder's place ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
+Many tools read a variable of their own that names their folder. For a tool above, it goes ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, Letta Code refuses one, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
 
 | Variable | Target | What moves |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skills, agents, `CLAUDE.md` and rules go to the variable's folder instead of `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` and the scanned `~/.codex/skills` go to the variable's folder. Skills stay in `~/.agents/skills`, which Codex still reads |
+| `COPILOT_HOME` | `copilot` | Skills, agents and `copilot-instructions.md` go to the variable's folder instead of `~/.copilot` |
+| `GROK_HOME` | `grok` | Skills, `AGENTS.md` and rules go to the variable's folder instead of `~/.grok` |
+| `HERMES_HOME` | `hermes` | Skills go to the variable's folder instead of `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | Skills and `AGENTS.md` go to the variable's folder instead of `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skills go to the variable's folder instead of `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | Skills go to the variable's folder instead of `~/.letta` |
+| `VIBE_HOME` | `vibe` | Skills and `AGENTS.md` go to the variable's folder instead of `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents and `AGENTS.md` go to the variable's folder instead of `~/.config/opencode` |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` goes to the variable's folder. Skills stay in `~/.kilo/skills`, which Kilo still reads |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` and the scanned `~/.config/goose/skills` go to `<GOOSE_PATH_ROOT>/config`, on every platform. Skills stay in `~/.agents/skills` |
@@ -310,7 +319,7 @@ Some of these tools also read a variable of their own, which takes the folder's 
 
 Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` setting also replaces its default skills folders. skillshare reads it from the config Crush reads wherever it starts: `/etc/crush/crush.json` outside Windows, the global `crush.json` and `crushrc` (in `CRUSH_GLOBAL_CONFIG` when it is set), the `crush.json` in Crush's data folder (`CRUSH_GLOBAL_DATA`, else `XDG_DATA_HOME/crush`, else `~/.local/share/crush`, or `%LOCALAPPDATA%\crush` on Windows), and the scripts in its global `plugins` folder. Skills go to Crush's own skills folder (`~/.config/crush/skills`, or under `XDG_CONFIG_HOME`) when the list includes it, and otherwise to the first folder listed. skillshare does not run `crushrc` or plugins. It reads only their plain top-level `option global-skill-path` lines that come before any line that may `exit` or `return`. It skips every other line, such as one in a condition, loop or function, or one whose folder needs a command or a variable the script sets, and a script it cannot parse; set an explicit `skills` path on the target when such a line sets the folder. A project's own `crush.json`, `crushrc` and plugins apply only where Crush starts, so they do not move the target. When one of them sets the list, add the target's folder to it, or Crush does not read your skills in that project.
 
-When `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [OpenCode account](configuration.md#agent-config-dir), the shell belongs to that account, so the plain `opencode` target keeps OpenCode's own folder.
+When `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [account](configuration.md#agent-config-dir) of that tool, the shell belongs to that account, so the plain `claude`, `codex` or `opencode` target keeps the tool's own folder.
 
 ## Aliases
 

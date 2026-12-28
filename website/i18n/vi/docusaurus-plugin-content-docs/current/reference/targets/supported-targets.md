@@ -299,10 +299,19 @@ Hãy chạy skillshare với cùng `XDG_CONFIG_HOME` như công cụ đó, và c
 
 ### Biến thư mục riêng của từng công cụ {#tool-folder-variables}
 
-Một số công cụ trong số này cũng đọc một biến riêng của chúng, biến này thay thế thư mục và được ưu tiên hơn `XDG_CONFIG_HOME`. skillshare tuân theo biến đó khi nó là đường dẫn tuyệt đối. Goose bỏ qua giá trị tương đối, còn các công cụ khác đọc giá trị tương đối từ nơi chúng khởi động, điều skillshare không thể biết, nên hãy cấp đường dẫn tuyệt đối:
+Nhiều công cụ đọc một biến riêng chỉ định thư mục của chúng. Với các công cụ ở trên, biến này được ưu tiên hơn `XDG_CONFIG_HOME`. skillshare tuân theo biến đó khi nó là đường dẫn tuyệt đối. Goose bỏ qua giá trị tương đối, Letta Code từ chối giá trị đó, còn các công cụ khác đọc giá trị tương đối từ nơi chúng khởi động, điều skillshare không thể biết, nên hãy cấp đường dẫn tuyệt đối:
 
 | Biến | Target | Thứ di chuyển |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skill, agent, `CLAUDE.md` và rules đi tới thư mục của biến thay vì `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` và `~/.codex/skills` được quét đi tới thư mục của biến. Skill vẫn ở `~/.agents/skills`, nơi Codex vẫn đọc |
+| `COPILOT_HOME` | `copilot` | Skill, agent và `copilot-instructions.md` đi tới thư mục của biến thay vì `~/.copilot` |
+| `GROK_HOME` | `grok` | Skill, `AGENTS.md` và rules đi tới thư mục của biến thay vì `~/.grok` |
+| `HERMES_HOME` | `hermes` | Skill đi tới thư mục của biến thay vì `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | Skill và `AGENTS.md` đi tới thư mục của biến thay vì `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skill đi tới thư mục của biến thay vì `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | Skill đi tới thư mục của biến thay vì `~/.letta` |
+| `VIBE_HOME` | `vibe` | Skill và `AGENTS.md` đi tới thư mục của biến thay vì `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skill, agent và `AGENTS.md` đi tới thư mục của biến thay vì `~/.config/opencode` |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` đi tới thư mục của biến. Skill vẫn ở `~/.kilo/skills`, nơi Kilo vẫn đọc |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` và `~/.config/goose/skills` được quét đi tới `<GOOSE_PATH_ROOT>/config`, trên mọi nền tảng. Skill vẫn ở `~/.agents/skills` |
@@ -310,7 +319,7 @@ Một số công cụ trong số này cũng đọc một biến riêng của ch�
 
 Khi không có `CRUSH_SKILLS_DIR`, cài đặt `options.global_skills_paths` của Crush cũng thay thế các thư mục skill mặc định của nó. skillshare đọc cài đặt đó từ cấu hình mà Crush đọc ở bất cứ nơi nào nó khởi động: `/etc/crush/crush.json` ngoài Windows, `crush.json` và `crushrc` toàn cục (trong `CRUSH_GLOBAL_CONFIG` khi biến đó được đặt), `crush.json` trong thư mục dữ liệu của Crush (`CRUSH_GLOBAL_DATA`, nếu không thì `XDG_DATA_HOME/crush`, nếu không nữa thì `~/.local/share/crush`, hoặc `%LOCALAPPDATA%\crush` trên Windows), và các script trong thư mục `plugins` toàn cục của nó. Skill đi tới thư mục skill riêng của Crush (`~/.config/crush/skills`, hoặc dưới `XDG_CONFIG_HOME`) khi danh sách bao gồm thư mục đó, ngược lại đi tới thư mục đầu tiên trong danh sách. skillshare không chạy `crushrc` hay plugin. Nó chỉ đọc các dòng `option global-skill-path` thuần ở cấp cao nhất của chúng xuất hiện trước bất kỳ dòng nào có thể `exit` hoặc `return`. Nó bỏ qua mọi dòng khác, chẳng hạn dòng trong một điều kiện, vòng lặp hay hàm, hoặc dòng mà thư mục của nó cần một lệnh hay một biến do script đặt, và một script mà nó không phân tích được; hãy đặt đường dẫn `skills` tường minh trên target khi một dòng như vậy đặt thư mục. `crush.json`, `crushrc` và plugin riêng của một dự án chỉ áp dụng ở nơi Crush khởi động, nên chúng không làm target di chuyển. Khi một trong số đó đặt danh sách, hãy thêm thư mục của target vào danh sách, nếu không Crush sẽ không đọc skill của bạn trong dự án đó.
 
-Khi `OPENCODE_CONFIG_DIR` trỏ tới `config_dir` của một [tài khoản OpenCode](configuration.md#agent-config-dir), shell thuộc về tài khoản đó, nên target `opencode` thông thường giữ thư mục riêng của OpenCode.
+Khi `CLAUDE_CONFIG_DIR`, `CODEX_HOME` hoặc `OPENCODE_CONFIG_DIR` trỏ tới `config_dir` của một [tài khoản](configuration.md#agent-config-dir) của công cụ đó, shell thuộc về tài khoản đó, nên target `claude`, `codex` hoặc `opencode` thông thường giữ thư mục riêng của công cụ.
 
 ## Alias
 

@@ -293,10 +293,19 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 
 ### 각 도구 자체의 폴더 변수 {#tool-folder-variables}
 
-이 도구 중 일부는 자체 변수도 읽으며, 이 변수는 `XDG_CONFIG_HOME`보다 우선하여 폴더를 대신합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
+많은 도구가 자신의 폴더를 지정하는 자체 변수를 읽습니다. 위의 도구에서는 이 변수가 `XDG_CONFIG_HOME`보다 우선합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, Letta Code는 거부하며, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
 
 | 변수 | Target | 이동하는 것 |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skills, agents, `CLAUDE.md`, rules: `~/.claude` 대신 변수의 폴더로 갑니다 |
+| `CODEX_HOME` | `codex` | `AGENTS.md`와 스캔 대상인 `~/.codex/skills`가 변수의 폴더로 갑니다. Skills는 Codex가 계속 읽는 `~/.agents/skills`에 그대로 남습니다 |
+| `COPILOT_HOME` | `copilot` | Skills, agents, `copilot-instructions.md`: `~/.copilot` 대신 변수의 폴더로 갑니다 |
+| `GROK_HOME` | `grok` | Skills, `AGENTS.md`, rules: `~/.grok` 대신 변수의 폴더로 갑니다 |
+| `HERMES_HOME` | `hermes` | Skills: `~/.hermes` 대신 변수의 폴더로 갑니다 |
+| `KIMI_CODE_HOME` | `kimi-code` | Skills, `AGENTS.md`: `~/.kimi-code` 대신 변수의 폴더로 갑니다 |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skills: `~/.continue` 대신 변수의 폴더로 갑니다 |
+| `LETTA_CONFIG_DIR` | `letta` | Skills: `~/.letta` 대신 변수의 폴더로 갑니다 |
+| `VIBE_HOME` | `vibe` | Skills, `AGENTS.md`: `~/.vibe` 대신 변수의 폴더로 갑니다 |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents, `AGENTS.md`가 `~/.config/opencode` 대신 변수의 폴더로 갑니다 |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md`가 변수의 폴더로 갑니다. Skills는 Kilo가 계속 읽는 `~/.kilo/skills`에 그대로 남습니다 |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints`와 스캔 대상인 `~/.config/goose/skills`는 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config`로 갑니다. Skills는 `~/.agents/skills`에 그대로 남습니다 |
@@ -304,7 +313,7 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 
 `CRUSH_SKILLS_DIR`이 없으면 Crush의 `options.global_skills_paths` 설정도 기본 skills 폴더를 대체합니다. skillshare는 Crush가 어디서 시작하든 읽는 설정, 즉 Windows 외 환경의 `/etc/crush/crush.json`, global `crush.json`과 `crushrc`(`CRUSH_GLOBAL_CONFIG`가 설정되어 있으면 그 폴더 안의 것), Crush의 data 폴더(`CRUSH_GLOBAL_DATA`, 없으면 `XDG_DATA_HOME/crush`, 그것도 없으면 `~/.local/share/crush`, Windows에서는 `%LOCALAPPDATA%\crush`)에 있는 `crush.json`, 그리고 global `plugins` 폴더의 스크립트에서 이 설정을 읽습니다. 목록에 Crush 자체의 skills 폴더(`~/.config/crush/skills` 또는 `XDG_CONFIG_HOME` 아래)가 포함되어 있으면 skills는 그곳으로 가고, 그렇지 않으면 목록의 첫 번째 폴더로 갑니다. skillshare는 `crushrc`나 plugin을 실행하지 않습니다. `exit`나 `return`할 수 있는 줄보다 앞에 있는 최상위의 단순한 `option global-skill-path` 줄만 읽습니다. 조건문, 반복문, 함수 안의 줄이나 폴더에 명령 또는 스크립트가 직접 설정하는 변수가 필요한 줄 등 그 밖의 모든 줄은 건너뛰며, 파싱할 수 없는 스크립트도 건너뜁니다. 이런 줄이 폴더를 설정한다면 target에 명시적인 `skills` 경로를 지정하세요. project 자체의 `crush.json`, `crushrc`, plugin은 Crush가 그 project에서 시작할 때만 적용되므로 target을 옮기지 않습니다. 이 중 하나가 목록을 설정한다면 target의 폴더도 목록에 추가하세요. 그렇지 않으면 그 project에서 Crush가 skills를 읽지 못합니다.
 
-`OPENCODE_CONFIG_DIR`이 [OpenCode 계정](configuration.md#agent-config-dir)의 `config_dir`을 가리키면 그 shell은 해당 계정에 속하므로, 일반 `opencode` target은 OpenCode 자체 폴더를 유지합니다.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` 또는 `OPENCODE_CONFIG_DIR`이 해당 도구의 [계정](configuration.md#agent-config-dir)의 `config_dir`을 가리키면 그 shell은 해당 계정에 속하므로, 일반 `claude`, `codex` 또는 `opencode` target은 도구 자체 폴더를 유지합니다.
 
 ## Aliases
 

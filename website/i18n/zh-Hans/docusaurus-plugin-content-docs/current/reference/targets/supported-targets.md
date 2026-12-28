@@ -291,10 +291,19 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 
 ### 各工具自己的文件夹变量 {#tool-folder-variables}
 
-其中一些工具还会读取自己的变量，用它取代该文件夹，优先于 `XDG_CONFIG_HOME`。当它是绝对路径时，skillshare 会遵循它。Goose 会忽略相对路径的值，其他工具则从各自的启动位置解析相对路径，而 skillshare 无法得知该位置，因此请使用绝对路径：
+许多工具会读取自己的变量来指定自己的文件夹。对于上面的工具，它优先于 `XDG_CONFIG_HOME`。当它是绝对路径时，skillshare 会遵循它。Goose 会忽略相对路径的值，Letta Code 会拒绝，其他工具则从各自的启动位置解析相对路径，而 skillshare 无法得知该位置，因此请使用绝对路径：
 
 | 变量 | Target | 移动的内容 |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | skills、agents、`CLAUDE.md` 和 rules 放入变量所指的文件夹，而不是 `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` 和扫描的 `~/.codex/skills` 放入变量所指的文件夹。skills 保留在 `~/.agents/skills`，Codex 仍会读取该文件夹 |
+| `COPILOT_HOME` | `copilot` | skills、agents 和 `copilot-instructions.md` 放入变量所指的文件夹，而不是 `~/.copilot` |
+| `GROK_HOME` | `grok` | skills、`AGENTS.md` 和 rules 放入变量所指的文件夹，而不是 `~/.grok` |
+| `HERMES_HOME` | `hermes` | skills 放入变量所指的文件夹，而不是 `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | skills 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | skills 放入变量所指的文件夹，而不是 `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | skills 放入变量所指的文件夹，而不是 `~/.letta` |
+| `VIBE_HOME` | `vibe` | skills 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.config/opencode` |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入变量所指的文件夹。skills 保留在 `~/.kilo/skills`，Kilo 仍会读取该文件夹 |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和扫描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，在所有平台上都是如此。skills 保留在 `~/.agents/skills` |
@@ -302,7 +311,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 
 未设置 `CRUSH_SKILLS_DIR` 时，Crush 的 `options.global_skills_paths` 设置也会取代它的默认 skills 文件夹。skillshare 会从 Crush 无论在哪里启动都会读取的配置中读取该设置：非 Windows 系统上的 `/etc/crush/crush.json`、全局 `crush.json` 和 `crushrc`（设置了 `CRUSH_GLOBAL_CONFIG` 时位于该文件夹中）、Crush 数据文件夹（`CRUSH_GLOBAL_DATA`，否则为 `XDG_DATA_HOME/crush`，再否则为 `~/.local/share/crush`，在 Windows 上则为 `%LOCALAPPDATA%\crush`）中的 `crush.json`，以及全局 `plugins` 文件夹中的脚本。如果列表包含 Crush 自己的 skills 文件夹（`~/.config/crush/skills`，或位于 `XDG_CONFIG_HOME` 下），skills 会放入该文件夹，否则放入列出的第一个文件夹。skillshare 不会运行 `crushrc` 或 plugin。它只读取它们位于任何可能 `exit` 或 `return` 的行之前、最外层的普通 `option global-skill-path` 行。其他行都会跳过，例如位于条件、循环或函数中的行，或文件夹需要运行命令、或用到脚本自己设置的变量的行；无法解析的脚本也会跳过。当这样的行设置了文件夹时，请在 target 上设置明确的 `skills` 路径。项目自己的 `crush.json`、`crushrc` 和 plugin 只在 Crush 从该项目启动时生效，因此不会移动 target。如果其中某一项设置了该列表，请把 target 的文件夹也加进去，否则 Crush 在该项目中读不到你的 skills。
 
-当 `OPENCODE_CONFIG_DIR` 指向某个 [OpenCode 账号](configuration.md#agent-config-dir)的 `config_dir` 时，该 shell 属于那个账号，因此普通 `opencode` target 仍使用 OpenCode 自己的文件夹。
+当 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 或 `OPENCODE_CONFIG_DIR` 指向该工具某个[账号](configuration.md#agent-config-dir)的 `config_dir` 时，该 shell 属于那个账号，因此普通 `claude`、`codex` 或 `opencode` target 仍使用该工具自己的文件夹。
 
 ## 别名
 

@@ -350,6 +350,10 @@ func TestTargets_FollowAgentHomes(t *testing.T) {
 		{"copilot", "COPILOT_HOME", "skills", "agents", "copilot-instructions.md", ""},
 		{"grok", "GROK_HOME", "skills", "", "AGENTS.md", "rules"},
 		{"hermes", "HERMES_HOME", "skills", "", "", ""},
+		{"kimi-code", "KIMI_CODE_HOME", "skills", "", "AGENTS.md", ""},
+		{"continue", "CONTINUE_GLOBAL_DIR", "skills", "", "", ""},
+		{"letta", "LETTA_CONFIG_DIR", "skills", "", "", ""},
+		{"vibe", "VIBE_HOME", "skills", "", "AGENTS.md", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
