@@ -225,7 +225,6 @@ func TestHandlePutConfig_ImportTheToolCannotRead(t *testing.T) {
 				}
 			}
 			t.Setenv("OPENCODE_CONFIG_DIR", moved)
-			instructionsRequest(t, s, http.MethodGet, "/api/config", "") // opening the editor reads the file
 			edited := raw + "target_naming: flat\n"
 			if !tc.saved {
 				edited += extra

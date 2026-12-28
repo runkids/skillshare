@@ -191,7 +191,12 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid YAML: "+err.Error())
 			return
 		}
-		testCfg.ReplaceFor(s.cfg)
+		// /api/config skips the auto-reload middleware, so s.cfg can miss outside edits.
+		saved := s.cfg
+		if onDisk, err := config.LoadReadOnlyPath(s.configPath()); err == nil {
+			saved = onDisk
+		}
+		testCfg.ReplaceFor(saved)
 		// An account of an Agent is a target for plugins under the name the config gives it.
 		if err := plugin.Validate([]byte(body.Raw), testCfg.AgentConfigDirTargetAgents()); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
