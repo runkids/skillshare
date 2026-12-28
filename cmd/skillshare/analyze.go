@@ -415,7 +415,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 			if other == opts.targetName {
 				continue
 			}
-			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other); err == nil {
+			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other); err == nil && len(more[0].Skills) > 0 {
 				counted = append(counted, more...)
 			}
 		}
@@ -528,7 +528,7 @@ func buildAnalyzeEntries(
 			return nil, fmt.Errorf("target %s: %w", name, err)
 		}
 
-		if len(filtered) == 0 {
+		if filterTarget == "" && len(filtered) == 0 {
 			continue
 		}
 
