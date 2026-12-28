@@ -541,13 +541,19 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 		return
 	}
 
-	agentCount := 0
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	entries, err := os.ReadDir(agentsSource)
+	if err != nil {
+		ui.Row(ui.MarkFail, "Agents", "cannot be read: "+err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("agents_source", checkError, fmt.Sprintf("Agents source cannot be read: %v", err), nil)
+		return
+	}
+	agentCount := countSourceAgents(agentsSource)
 	var unfollowedLinks []string
-	entries, _ := os.ReadDir(agentsSource)
 	for _, e := range entries {
 		// Discovery takes a link named *.md as an agent, whatever it points to.
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			agentCount++
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
 			continue
 		}
 		path := filepath.Join(agentsSource, e.Name())
