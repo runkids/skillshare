@@ -79,6 +79,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 この種の Target の削除が MCP を理由に失敗することはありません。`mcp.targets` やサーバーの `targets` にまだその名前が残っていても、`skillshare target remove` は Target を削除し、そちらからも名前を取り除くよう警告します。
 
+アカウント `work` を削除するときは、プラグインの紐付けと MCP のターゲットに関する警告を確認してください。`skillshare plugin remove review --target work -g` は紐付けだけを解除し、元のアカウントにインストールされたプラグインは残します。該当する MCP サーバーごとに `skillshare mcp edit docs --target cursor -g` でターゲットを変更するか、`skillshare mcp remove docs -g` でサーバーを削除します。例の名前は実際の名前に置き換えてください。`mcp.targets` に `work` がある場合は、先にそこから削除してください。すべて修正してから同期します。
+
 ### target remove
 
 Target を削除し、その Skill を通常のディレクトリに復元します。

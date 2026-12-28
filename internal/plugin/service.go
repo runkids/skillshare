@@ -101,7 +101,7 @@ func (s *Service) validate(r Request) error {
 	seen := map[string]bool{}
 	targets := s.targets()
 	for _, t := range r.Targets {
-		if !slices.Contains(targets, t) {
+		if !slices.Contains(targets, t) && r.Action != "remove" {
 			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
 				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
 			}
@@ -205,7 +205,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		preview.reads = &reads{}
 		s = &preview
 	}
-	d, err := s.load()
+	d, err := s.loadFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -625,6 +625,16 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				return nil, fmt.Errorf("plugin package %q not found", name)
 			}
 		}
+		if r.Action == "remove" {
+			for _, target := range r.Targets {
+				if s.supportsTarget(target) {
+					continue
+				}
+				if !slices.ContainsFunc(picked, func(name string) bool { _, ok := d.intent[name].Bindings[target]; return ok }) {
+					return nil, fmt.Errorf("unsupported plugin target %q", target)
+				}
+			}
+		}
 		names := make([]string, 0, len(d.packages))
 		for name := range d.packages {
 			names = append(names, name)
@@ -667,6 +677,11 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			for _, target := range slices.Sorted(maps.Keys(d.packages[name].Bindings)) {
 				b, ok := d.packages[name].Bindings[target]
 				if !ok || (len(r.Targets) > 0 && !slices.Contains(r.Targets, target)) {
+					continue
+				}
+				// A deleted account has no native store we can safely address.
+				if r.Action == "remove" && !s.supportsTarget(target) {
+					p.Changes = append(p.Changes, Change{Name: name, Target: target, Action: "forget", Message: "Remove the binding only; the account is no longer configured."})
 					continue
 				}
 				agent := s.agentOf(target)
@@ -775,7 +790,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						appendPrepared(skipped)
 						continue
 					}
-					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), nil)
+					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesSourceErrors(), nil)
 					if err != nil {
 						return nil, err
 					}
@@ -1282,7 +1297,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	}
 	disc, err := s.discover(ctx, source, ref, entry)
 	if err != nil {
-		if !r.isolatesTargets() {
+		if !r.isolatesSourceErrors() {
 			return c, err
 		}
 		key, args := ErrorKey(err)
@@ -1293,11 +1308,11 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 
 	candidate, candidateErr := updateCandidate(disc, plugin, agent)
 	if candidateErr != nil {
-		if candidate == nil && !r.isolatesTargets() {
+		if candidate == nil && !r.isolatesSourceErrors() {
 			return c, candidateErr
 		}
 		c.Action = "blocked"
-		if r.isolatesTargets() {
+		if r.isolatesTargets() || candidate == nil {
 			c.Action, c.Failed = "skip", true
 		}
 		c.Message = candidateErr.Error()

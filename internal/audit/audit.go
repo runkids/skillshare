@@ -110,7 +110,7 @@ type Finding struct {
 
 	// Phase 2 fields — analyzer traceability and deduplication.
 	RuleID       string  `json:"ruleId,omitempty"`       // stable rule identifier
-	Analyzer     string  `json:"analyzer,omitempty"`     // static|dataflow|tier|integrity|structure|cross-skill
+	Analyzer     string  `json:"analyzer,omitempty"`     // static|dataflow|tier|integrity|metadata|structure|cross-skill
 	Category     string  `json:"category,omitempty"`     // injection|exfiltration|credential|obfuscation|...
 	Confidence   float64 `json:"confidence,omitempty"`   // 0~1
 	Fingerprint  string  `json:"fingerprint,omitempty"`  // sha256 stable hash for deduplication

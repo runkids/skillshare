@@ -70,21 +70,21 @@ func (s *Server) backupRetention() backup.CleanupConfig {
 // backupRestoreDest maps a snapshot entry to the directory it restores into:
 // "<target>-agents" is that target's agents directory, a bare target name its
 // skills directory (global mode only; project snapshots hold agents only).
-func (s *Server) backupRestoreDest(entry string, targets map[string]config.TargetConfig) (string, bool) {
+func (s *Server) backupRestoreDest(entry string, targets map[string]config.TargetConfig) (string, backup.Kind, bool) {
 	if name, ok := backup.AgentsEntryTarget(entry); ok {
 		if t, found := targets[name]; found {
 			if p := resolveAgentPath(t, s.builtinAgentTargets(), name, s.IsProjectMode()); p != "" {
-				return ssync.ResolveTargetRoot(p, s.agentsSource()), true
+				return ssync.ResolveTargetRoot(p, s.agentsSource()), backup.Agents, true
 			}
 		}
 	}
 	if s.IsProjectMode() {
-		return "", false
+		return "", "", false
 	}
 	if t, ok := targets[entry]; ok {
-		return ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource()), true
+		return ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource()), backup.Skills, true
 	}
-	return "", false
+	return "", "", false
 }
 
 // handleListBackups returns all backups
@@ -130,9 +130,9 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	targets := make(map[string]string)
-	source := s.skillsSource()
+	source, kind := s.skillsSource(), backup.Skills
 	if s.IsProjectMode() {
-		source = s.agentsSource()
+		source, kind = s.agentsSource(), backup.Agents
 		// Project snapshots hold agents only, as with `skillshare backup agents -p`.
 		builtin := s.builtinAgentTargets()
 		for name, t := range s.cfg.Targets {
@@ -168,7 +168,7 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 	sort.Strings(names)
 	var created []string
 	for _, name := range names {
-		bp, err := backup.CreateInDir(s.backupDir(), name, targets[name], source)
+		bp, err := backup.CreateInDirAt(s.backupDir(), name, targets[name], source, start, kind)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "backup failed for "+name+": "+err.Error())
 			return
@@ -243,7 +243,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Resolve where the snapshot entry restores to
-	targetPath, ok := s.backupRestoreDest(body.Target, s.cfg.Targets)
+	targetPath, kind, ok := s.backupRestoreDest(body.Target, s.cfg.Targets)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "target not found: "+body.Target)
 		return
@@ -256,7 +256,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	opts := backup.RestoreOptions{Force: body.Force}
+	opts := backup.RestoreOptions{Kind: kind, Force: body.Force}
 
 	// Validate first
 	if err := backup.ValidateRestore(bk.Path, body.Target, targetPath, opts); err != nil {
@@ -307,7 +307,7 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tPath, ok := s.backupRestoreDest(body.Target, targets)
+	tPath, kind, ok := s.backupRestoreDest(body.Target, targets)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "target not found: "+body.Target)
 		return
@@ -337,7 +337,7 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate backup source exists for target
-	opts := backup.RestoreOptions{Force: true}
+	opts := backup.RestoreOptions{Kind: kind, Force: true}
 	validErr := backup.ValidateRestore(bk.Path, body.Target, tPath, opts)
 
 	errMsg := ""

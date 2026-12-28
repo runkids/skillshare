@@ -50,7 +50,7 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 			continue
 		}
 
-		backupPath, backupErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, snapshotTime)
+		backupPath, backupErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, snapshotTime, backup.Agents)
 		if backupErr != nil {
 			ui.Row(ui.MarkFail, entryName, backupErr.Error(), width)
 			errs = append(errs, fmt.Errorf("%s: %w", entryName, backupErr))
@@ -116,7 +116,7 @@ func restoreAgentBackup(mode runMode, cwd, targetName, fromTimestamp string, for
 	}
 
 	entryName := targetName + "-agents"
-	opts := backup.RestoreOptions{Force: force}
+	opts := backup.RestoreOptions{Force: force, Kind: backup.Agents}
 	if dryRun {
 		return previewRestoreInDir(backupDir, entryName, agentPath, fromTimestamp, opts)
 	}

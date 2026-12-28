@@ -265,6 +265,7 @@
   "backup.cleanup.title": "清理旧备份",
   "backup.empty.description": "创建第一个备份以保护你的目标配置",
   "backup.empty.title": "没有找到备份",
+  "backup.restore.originMismatch": "备份类型或目录与 {dest} 不符。请先检查 {entry}，再手动恢复文件。",
   "backup.restore.checkingTarget": "检查目标状态中...",
   "backup.restore.emptyOrMissing": "目标为空或不存在——可安全恢复。",
   "backup.restore.overwriteWarning.one": "目标资料夹中的 {count} 个项目会被删除并覆盖，且无法复原。",

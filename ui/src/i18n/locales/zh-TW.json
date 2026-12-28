@@ -265,6 +265,7 @@
   "backup.cleanup.title": "清理舊備份",
   "backup.empty.description": "建立你的第一個備份以保護目標設定",
   "backup.empty.title": "找不到任何備份",
+  "backup.restore.originMismatch": "備份種類或目錄與 {dest} 不符。請先檢查 {entry}，再手動還原檔案。",
   "backup.restore.checkingTarget": "檢查目標狀態中…",
   "backup.restore.emptyOrMissing": "目標為空或不存在，可以安全還原。",
   "backup.restore.overwriteWarning.one": "目標資料夾中的 {count} 個項目會被刪除並覆蓋，且無法復原。",

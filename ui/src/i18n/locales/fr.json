@@ -265,6 +265,7 @@
   "backup.cleanup.title": "Nettoyer les anciennes sauvegardes",
   "backup.empty.description": "Créez votre première sauvegarde pour protéger vos configurations de cibles",
   "backup.empty.title": "Aucune sauvegarde trouvée",
+  "backup.restore.originMismatch": "Le type ou le dossier de la sauvegarde ne correspond pas à {dest}. Vérifiez {entry} avant de restaurer les fichiers manuellement.",
   "backup.restore.checkingTarget": "Vérification de l'état de la cible...",
   "backup.restore.emptyOrMissing": "La cible est vide ou inexistante — restauration possible en toute sécurité.",
   "backup.restore.overwriteWarning.one": "{count} élément du dossier cible sera supprimé et remplacé. Cette action est irréversible.",

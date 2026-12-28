@@ -265,6 +265,7 @@
   "backup.cleanup.title": "پاکسازی پشتیبان‌های قدیمی",
   "backup.empty.description": "اولین پشتیبان را ایجاد کنید تا تنظیمات هدف‌های خود را محافظت کنید",
   "backup.empty.title": "هیچ پشتیبانی پیدا نشد",
+  "backup.restore.originMismatch": "نوع یا پوشهٔ نسخهٔ پشتیبان با {dest} مطابقت ندارد. پیش از بازیابی دستی فایل‌ها، {entry} را بررسی کنید.",
   "backup.restore.checkingTarget": "در حال بررسی وضعیت هدف...",
   "backup.restore.emptyOrMissing": "هدف خالی است یا وجود ندارد — بازیابی بی‌خطر است.",
   "backup.restore.overwriteWarning.one": "{count} مورد در پوشهٔ مقصد حذف و جایگزین می‌شود. این کار برگشت‌پذیر نیست.",

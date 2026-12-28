@@ -298,6 +298,8 @@ installation or cleanup are warnings. Legacy reads save local migration hints
 without changing shared YAML. Checking an unchanged source for new releases stays
 in `skillshare plugin check`. Shows `info` when no package is configured.
 
+If a plugin source cannot be fetched, doctor reports an error for that plugin and still lists the other results.
+
 ### Other
 
 - Skills without `SKILL.md` files

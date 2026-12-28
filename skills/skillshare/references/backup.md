@@ -38,6 +38,8 @@ The dashboard's **Settings › Backup** has the same in three tabs: **Target fol
 
 ## restore
 
+New backups record the resource kind and a fingerprint of the target directory. Even with `--force`, restore refuses a different kind or directory. Older backups lack this check. Verify their contents before restoring, especially after reusing a target name.
+
 Restore prepares a copy beside the target before moving the original aside. If replacement fails, it tries to put the original back and reports its location if that also fails.
 
 ```bash

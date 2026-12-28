@@ -40,6 +40,8 @@ To follow a branch again after a pin, run `plugin update NAME --source-ref BRANC
 ref becomes that branch, and later updates fetch its latest commit. Pin a tag or commit only
 when the user asks for that version.
 
+When a plugin source is unavailable, `plugin check` and `plugin sync` without a package name report the failed plugin, continue with the others and exit nonzero. If the replacement source cannot be fetched, the previous installation stays in place.
+
 Discovery reads the source root for plugin manifests and marketplaces. To use a package
 inside a GitHub repository, pass the package folder's `https://github.com/OWNER/REPO/tree/REF/PATH`
 link. For a Herdr mod, pass its package folder (containing `mods/`) or the GitHub link to its
@@ -138,7 +140,7 @@ server's command, args or URL changes until `--yes`. A skill audit finding at or
 the threshold blocks the whole run: `--accept-audit` records it as accepted,
 `--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
 trashes the skills and removes the servers; edited ones are kept. If a native plugin shares
-the name, `check` and `update` with `--target` act on it instead. `plugin sync` does not
+the name, `check`, `update` and `remove` with `--target` act on it instead. `plugin sync` does not
 cover unpacked plugins, and `skillshare update`/`check` skip them.
 
 ## Sync selection

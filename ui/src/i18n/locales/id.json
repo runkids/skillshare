@@ -265,6 +265,7 @@
   "backup.cleanup.title": "Bersihkan Cadangan Lama",
   "backup.empty.description": "Buat cadangan pertama Anda untuk melindungi konfigurasi target",
   "backup.empty.title": "Tidak ada cadangan ditemukan",
+  "backup.restore.originMismatch": "Jenis atau direktori cadangan tidak cocok dengan {dest}. Periksa {entry} sebelum memulihkan berkas secara manual.",
   "backup.restore.checkingTarget": "Memeriksa status target...",
   "backup.restore.emptyOrMissing": "Target kosong atau tidak ada — aman untuk dipulihkan.",
   "backup.restore.overwriteWarning.one": "{count} item di folder target akan dihapus dan diganti. Ini tidak bisa dibatalkan.",
