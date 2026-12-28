@@ -265,6 +265,7 @@
   "backup.cleanup.title": "Limpiar copias antiguas",
   "backup.empty.description": "Crea tu primera copia de seguridad para proteger las configuraciones de tus destinos",
   "backup.empty.title": "No se encontraron copias de seguridad",
+  "backup.restore.originMismatch": "El tipo o directorio de la copia no coincide con {dest}. Revisa {entry} antes de restaurar los archivos manualmente.",
   "backup.restore.checkingTarget": "Comprobando estado del destino...",
   "backup.restore.emptyOrMissing": "El destino está vacío o no existe — es seguro restaurar.",
   "backup.restore.overwriteWarning.one": "Se eliminará y reemplazará {count} elemento de la carpeta de destino. Esto no se puede deshacer.",

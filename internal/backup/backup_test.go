@@ -200,7 +200,7 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 
 	writeTestFile(t, filepath.Join(target, "notes.txt"), "original")
 	t.Run("manifest alone after copy", func(t *testing.T) {
-		path, err := createInDir(t.TempDir(), "claude", target, time.Now(), func(_, dst string) error {
+		path, err := createInDir(t.TempDir(), "claude", target, time.Now(), Skills, func(_, dst string) error {
 			writeTestFile(t, filepath.Join(dst, manifest), "{}")
 			return nil
 		})
@@ -228,7 +228,7 @@ func TestCreateInDir_CopyFailureRemovesIncompleteSnapshot(t *testing.T) {
 	copyErr := errors.New("copy failed")
 	listedDuringCopy := false
 
-	backupPath, err := createInDir(backupDir, "claude", targetDir, time.Now(), func(_, dst string) error {
+	backupPath, err := createInDir(backupDir, "claude", targetDir, time.Now(), Skills, func(_, dst string) error {
 		if err := os.MkdirAll(filepath.Join(dst, "local-skill"), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -349,7 +349,7 @@ func TestCleanupInDir_SizeCapCountsOnlyRetainedBackups(t *testing.T) {
 func TestCleanupInDir_IgnoresActiveStagingDirectory(t *testing.T) {
 	backupDir, targetDir := t.TempDir(), t.TempDir()
 	writeTestFile(t, filepath.Join(targetDir, "SKILL.md"), "local")
-	_, err := createInDir(backupDir, "claude", targetDir, time.Now(), func(_, stagingPath string) error {
+	_, err := createInDir(backupDir, "claude", targetDir, time.Now(), Skills, func(_, stagingPath string) error {
 		removed, err := CleanupInDir(backupDir, DefaultCleanupConfig())
 		if err != nil || removed != 0 {
 			t.Fatalf("cleanup during copy = (%d, %v), want (0, nil)", removed, err)
@@ -847,7 +847,7 @@ func TestCreateInDir_SameSecond(t *testing.T) {
 		if err := os.WriteFile(file, []byte(text), 0644); err != nil {
 			t.Fatal(err)
 		}
-		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at)
+		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at, Skills)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -879,7 +879,7 @@ func TestCreateInDir_SameSecondWithLinks(t *testing.T) {
 	at := time.Now()
 	create := func() string {
 		t.Helper()
-		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at)
+		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at, Skills)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -978,5 +978,69 @@ func TestRestoreToPath_PutsBackWhatItCouldNotReplace(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
 		t.Errorf("left next to the target: %v (%v)", entries, err)
+	}
+}
+
+func TestBackupOrigin(t *testing.T) {
+	root, first, second := t.TempDir(), t.TempDir(), t.TempDir()
+	const entry = "app@claude-agents"
+	at := time.Now()
+	create := func(dir string, kind Kind) string {
+		t.Helper()
+		writeTestFile(t, filepath.Join(dir, "writer.md"), "saved")
+		path, err := CreateInDirAt(root, entry, dir, "", at, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return filepath.Dir(path)
+	}
+	snapshot := create(first, Agents)
+	if snapshot == create(first, Skills) || snapshot == create(second, Agents) {
+		t.Fatal("identical content from different origins shared a snapshot")
+	}
+	opts := RestoreOptions{Kind: Agents, Force: true}
+	if err := ValidateRestore(snapshot, entry, first, opts); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(second, "writer.md"), "keep")
+	if err := RestoreToPath(snapshot, entry, second, opts); err == nil {
+		t.Fatal("restored into a different project")
+	}
+	if data, err := os.ReadFile(filepath.Join(second, "writer.md")); err != nil || string(data) != "keep" {
+		t.Fatalf("new project changed: %q, %v", data, err)
+	}
+	if err := ValidateRestore(snapshot, entry, first, RestoreOptions{Kind: Skills, Force: true}); err == nil {
+		t.Fatal("accepted an agent snapshot as skills in the same directory")
+	}
+	writeTestFile(t, originFile(filepath.Join(snapshot, entry)), "invalid")
+	if err := ValidateRestore(snapshot, entry, first, opts); err == nil {
+		t.Fatal("accepted an invalid origin")
+	}
+}
+
+func TestCleanupInterruptedOrigin(t *testing.T) {
+	root, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(target, "writer.md"), "saved")
+	path, err := CreateInDir(root, "claude", target, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Dir(path), old, old); err != nil {
+		t.Fatal(err)
+	}
+	interrupted := snapshotDir(root, time.Now().Add(time.Minute))
+	if err := os.Mkdir(interrupted, 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, originFile(filepath.Join(interrupted, "claude")), "partial")
+	if _, err := CleanupInDir(root, CleanupConfig{MaxCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("lost the only complete snapshot: %v", err)
+	}
+	if _, err := os.Stat(interrupted); !os.IsNotExist(err) {
+		t.Fatalf("interrupted snapshot remains: %v", err)
 	}
 }

@@ -553,6 +553,18 @@ function RestoreDialog({
     queryFn: () => api.validateRestore({ timestamp: backup.timestamp, target }),
     staleTime: 0,
   });
+  const restoreError = (message: string) => {
+    const match =
+      /^backup origin does not match the target kind or directory (.+); inspect (.+) before recovering files manually$/s.exec(
+        message,
+      );
+    return match
+      ? t('backup.restore.originMismatch', { dest: match[1], entry: match[2] })
+      : message;
+  };
+  const validationError = restoreError(
+    check.error?.message ?? (check.data?.valid === false ? check.data.error : ''),
+  );
   const conflicts = check.data?.conflicts ?? [];
   const run = useMutation({
     mutationFn: () =>
@@ -561,7 +573,7 @@ function RestoreDialog({
       toast(t('backup.toast.restored', { target }), 'success');
       onDone();
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onError: (e: Error) => toast(restoreError(e.message), 'error'),
   });
 
   const taken = formatDateTime(backup.date, locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -586,9 +598,9 @@ function RestoreDialog({
         </div>
         {check.isPending ? (
           <p className="text-[13px] text-ink-3">{t('backup.restore.checkingTarget')}</p>
-        ) : check.error ? (
+        ) : validationError ? (
           <div className="ss-note bad">
-            <span className="flex-1">{check.error.message}</span>
+            <span className="flex-1">{validationError}</span>
           </div>
         ) : conflicts.length > 0 ? (
           <div className="ss-note warn flex-col !items-stretch">
@@ -630,7 +642,7 @@ function RestoreDialog({
           variant="danger"
           onClick={() => run.mutate()}
           loading={run.isPending}
-          disabled={check.isPending || !!check.error}
+          disabled={!check.data?.valid || !!check.error}
         >
           {conflicts.length > 0
             ? t('backup.actions.restoreOverwrite')

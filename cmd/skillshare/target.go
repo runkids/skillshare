@@ -372,7 +372,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 			continue
 		}
 		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
+		bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, time.Now(), backup.Agents)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {

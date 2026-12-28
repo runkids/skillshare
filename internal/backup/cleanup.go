@@ -257,6 +257,14 @@ func cleanEmptyDirs(path string) error {
 				cleanupErrs = append(cleanupErrs, fmt.Errorf("read backup timestamp %s: %w", entry.Name(), err))
 				continue
 			}
+			if ValidTimestamp(entry.Name()) && onlyOrigins(subEntries) {
+				for _, marker := range subEntries {
+					if err := os.Remove(filepath.Join(subPath, marker.Name())); err != nil {
+						cleanupErrs = append(cleanupErrs, err)
+					}
+				}
+				subEntries = nil
+			}
 			if len(subEntries) == 0 {
 				if err := os.Remove(subPath); err != nil && !os.IsNotExist(err) {
 					cleanupErrs = append(cleanupErrs, fmt.Errorf("remove empty backup timestamp %s: %w", entry.Name(), err))

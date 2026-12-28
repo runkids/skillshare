@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import type { Overview } from '../api/client';
 import { mcpApi } from '../api/mcp';
 import { ToastProvider } from '../components/Toast';
-import { I18nProvider } from '../i18n';
+import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
 import BackupPage from './BackupPage';
 
 vi.mock('../context/AppContext', () => ({ useAppContext: () => ({ isProjectMode: false }) }));
@@ -114,6 +114,32 @@ describe('BackupPage', () => {
         },
       ],
     } as Awaited<ReturnType<typeof mcpApi.list>>);
+  });
+
+  it('blocks restore when the backup origin no longer matches', async () => {
+    vi.mocked(api.validateRestore).mockResolvedValue({
+      valid: false,
+      error:
+        'backup origin does not match the target kind or directory /new/agents; inspect /backup/claude-agents before recovering files manually',
+      conflicts: [],
+      backupSizeBytes: 10,
+      currentIsSymlink: false,
+    });
+    const user = userEvent.setup();
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'zh-TW');
+    try {
+      renderPage();
+    } finally {
+      localStorage.removeItem(LOCALE_STORAGE_KEY);
+    }
+
+    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
+    await user.click(screen.getByRole('button', { name: '還原' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(/備份種類.*\/new\/agents.*\/backup\/claude-agents/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '還原' })).toBeDisabled();
   });
 
   it('restores an agents snapshot under its snapshot name', async () => {

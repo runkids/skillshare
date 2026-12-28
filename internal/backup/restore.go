@@ -14,6 +14,7 @@ import (
 
 // RestoreOptions holds options for restore operation
 type RestoreOptions struct {
+	Kind  Kind
 	Force bool // Overwrite existing files
 }
 
@@ -29,6 +30,10 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 			return fmt.Errorf("target '%s' not found in backup", targetName)
 		}
 		return fmt.Errorf("cannot access backup: %w", err)
+	}
+
+	if err := validateOrigin(targetBackupPath, destPath, opts.Kind); err != nil {
+		return err
 	}
 
 	// Check if destination exists

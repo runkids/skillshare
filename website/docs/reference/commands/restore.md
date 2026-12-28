@@ -39,6 +39,8 @@ flowchart TD
 
 If the swap fails, restore tries to put the original back. If that fails too, the error tells you where to find the original.
 
+New backups record the resource kind and a fingerprint of the target directory. Even with `--force`, restore refuses a different kind or directory. Older backups lack this check. Verify their contents before restoring, especially after reusing a target name.
+
 ## Options
 
 | Flag | Description |

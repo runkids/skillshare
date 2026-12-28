@@ -265,6 +265,7 @@
   "backup.cleanup.title": "Alte Backups bereinigen",
   "backup.empty.description": "Erstelle dein erstes Backup, um deine Zielkonfigurationen zu sichern",
   "backup.empty.title": "Keine Backups gefunden",
+  "backup.restore.originMismatch": "Art oder Verzeichnis der Sicherung stimmt nicht mit {dest} überein. Prüfe {entry}, bevor du Dateien manuell wiederherstellst.",
   "backup.restore.checkingTarget": "Zielzustand wird geprüft...",
   "backup.restore.emptyOrMissing": "Ziel ist leer oder nicht vorhanden – Wiederherstellung sicher.",
   "backup.restore.overwriteWarning.one": "{count} Eintrag im Zielordner wird gelöscht und ersetzt. Das lässt sich nicht rückgängig machen.",

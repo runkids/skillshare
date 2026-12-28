@@ -281,7 +281,7 @@ func TestBackup_All_ProjectMode_BacksUpOnlyProjectAgents(t *testing.T) {
 
 	sb.RunCLIInDir(projectDir, "backup", "--all", "-p").AssertSuccess(t)
 	projectBackups, _ := filepath.Glob(filepath.Join(projectDir, ".skillshare", "backups", "*", "*"))
-	if len(projectBackups) != 1 || filepath.Base(projectBackups[0]) != "claude-agents" {
+	if len(projectBackups) != 2 || !strings.HasPrefix(filepath.Base(projectBackups[0]), ".origin-") || filepath.Base(projectBackups[1]) != "claude-agents" {
 		t.Errorf("expected only the project agent backup, found %v", projectBackups)
 	}
 	if entries := sb.ListDir(filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")); len(entries) != 0 {
@@ -725,4 +725,25 @@ func TestBackup_Agents_ProjectMode_DeleteAndOplogScope(t *testing.T) {
 	globalLog.AssertSuccess(t)
 	globalLog.AssertOutputNotContains(t, stamp)
 	globalLog.AssertOutputNotContains(t, `"target":"claude"`)
+}
+
+func TestRestore_RefusesAgentSnapshotForSkills(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	_, agents := setupClaudeBackupTargets(t, sb)
+	sb.WriteFile(filepath.Join(agents, "writer.md"), "# Writer")
+	sb.RunCLI("backup", "agents", "claude", "-g").AssertSuccess(t)
+
+	other := sb.CreateTarget("claude-agents")
+	sb.RunCLI("target", "add", "claude-agents", other, "-g").AssertSuccess(t)
+	skill := filepath.Join(other, "local", "SKILL.md")
+	sb.WriteFile(skill, "# Keep")
+	for _, extra := range [][]string{{"--dry-run"}, nil} {
+		result := sb.RunCLI(append([]string{"restore", "claude-agents", "-g", "--force"}, extra...)...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "backup origin")
+	}
+	if sb.ReadFile(skill) != "# Keep" {
+		t.Error("restore replaced a skill with an agent")
+	}
 }

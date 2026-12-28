@@ -505,7 +505,9 @@ func (m restoreTUIModel) startRestore() (tea.Model, tea.Cmd) {
 		start := time.Now()
 
 		var destPath string
+		opts := backup.RestoreOptions{Force: true}
 		if isAgentBackupEntry(targetName) {
+			opts.Kind = backup.Agents
 			destPath = sync.ResolveTargetRoot(resolveAgentBackupPath(targets, targetName), agentsSource)
 		} else {
 			if tc, ok := targets[targetName]; ok {
@@ -517,7 +519,6 @@ func (m restoreTUIModel) startRestore() (tea.Model, tea.Cmd) {
 		}
 
 		backupPath := filepath.Dir(version.Dir)
-		opts := backup.RestoreOptions{Force: true}
 		err := backup.RestoreToPath(backupPath, targetName, destPath, opts)
 
 		e := oplog.NewEntry("restore", statusFromErr(err), time.Since(start))

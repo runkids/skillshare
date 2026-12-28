@@ -41,17 +41,17 @@ func Create(targetName, targetPath, source string) (string, error) {
 // Links into source are left out, because sync creates them again.
 // Returns the backup path, or ("", nil) when there is nothing to back up.
 func CreateInDir(backupDir, targetName, targetPath, source string) (string, error) {
-	return CreateInDirAt(backupDir, targetName, targetPath, source, time.Now())
+	return CreateInDirAt(backupDir, targetName, targetPath, source, time.Now(), Skills)
 }
 
 // CreateInDirAt uses the run's timestamp so a batch can share one snapshot.
-func CreateInDirAt(backupDir, targetName, targetPath, source string, at time.Time) (string, error) {
-	return createInDir(backupDir, targetName, targetPath, at, func(src, dst string) error {
+func CreateInDirAt(backupDir, targetName, targetPath, source string, at time.Time, kind Kind) (string, error) {
+	return createInDir(backupDir, targetName, targetPath, at, kind, func(src, dst string) error {
 		return copyDir(src, dst, func(link string) bool { return linksInto(link, source) })
 	})
 }
 
-func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDirectory func(string, string) error) (backupPath string, retErr error) {
+func createInDir(backupDir, targetName, targetPath string, at time.Time, kind Kind, copyDirectory func(string, string) error) (backupPath string, retErr error) {
 	if backupDir == "" {
 		return "", fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
@@ -138,6 +138,10 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		return "", nil
 	}
 
+	id, err := originID(kind, targetPath)
+	if err != nil {
+		return "", err
+	}
 	// Snapshot names have a precision of one second. When this target already has
 	// one for that second, other content takes the next free second, so neither
 	// copy is lost.
@@ -145,20 +149,24 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		timestampDir = snapshotDir(backupDir, at)
 		existing := filepath.Join(timestampDir, targetName)
 		if _, err := os.Lstat(existing); os.IsNotExist(err) {
-			break
+			if err := os.MkdirAll(timestampDir, 0755); err != nil {
+				return "", fmt.Errorf("failed to create backup timestamp directory: %w", err)
+			}
+			if err := claimOrigin(existing, id); err == nil {
+				break
+			} else if !os.IsExist(err) {
+				return "", fmt.Errorf("failed to record backup origin: %w", err)
+			}
 		} else if err != nil {
 			return "", fmt.Errorf("failed to inspect backup path: %w", err)
-		}
-		if sameTree(stagingPath, existing) {
+		} else if got, err := os.ReadFile(originFile(existing)); err == nil && string(got) == id && sameTree(stagingPath, existing) {
 			return existing, nil
 		}
 		at = at.Add(time.Second)
 	}
-	if err := os.MkdirAll(timestampDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to create backup timestamp directory: %w", err)
-	}
 	backupPath = filepath.Join(timestampDir, targetName)
 	if err := os.Rename(stagingPath, backupPath); err != nil {
+		os.Remove(originFile(backupPath))
 		backupPath = ""
 		return "", fmt.Errorf("failed to finalize backup: %w", err)
 	}
@@ -256,6 +264,9 @@ func ListInDir(backupDir string) ([]BackupInfo, error) {
 
 		// List targets in this backup
 		targetEntries, _ := os.ReadDir(backupPath)
+		if onlyOrigins(targetEntries) {
+			continue
+		}
 		var targets []string
 		for _, t := range targetEntries {
 			if t.IsDir() {
