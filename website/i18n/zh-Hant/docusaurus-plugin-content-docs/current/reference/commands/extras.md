@@ -561,7 +561,7 @@ Claude Code 讀取的是 `CLAUDE.md` 而不是 `AGENTS.md`，而匯入正是它�
 
 設定了 `file` 的 extra 只會同步 source 目錄中的一個檔案，而不是整個目錄。每個 target 會收到
 `<path>/<as>`，其中 `as` 預設為 `file` 的名稱。任何從固定路徑讀取單一檔案的工具都可以使用。例如 Pi
-會把 `~/.pi/agent/APPEND_SYSTEM.md` 附加到它的 system prompt；你可以把這段文字以
+會把 `~/.pi/agent/APPEND_SYSTEM.md`（或 `PI_CODING_AGENT_DIR` 所指資料夾中的同名檔案）附加到它的 system prompt；你可以把這段文字以
 `system.md` 放在 dotfiles 中，再連結過去：
 
 ```yaml

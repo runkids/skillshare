@@ -217,13 +217,23 @@ Dùng `omp` cho skill gốc, [cấu hình MCP](../commands/mcp.md#omp) và
 [hook mã](../commands/hooks.md#omp).
 Skill mặc định nằm ở `~/.omp/agent/skills` ở phạm vi toàn cục hoặc `.omp/skills` trong một dự án.
 OMP cũng đọc `~/.agents/skills` ở phạm vi toàn cục và `.agents/skills` trong một dự án — các thư mục mà `universal` sync tới — cùng `.claude/skills` của dự án, nên việc kiểm tra chồng lấn và số liệu sử dụng trong `analyze` xử lý theo cách đó. OMP chỉ đọc `~/.claude/skills` khi cài đặt `skills.enableClaudeUser` của nó được bật, mặc định là tắt.
-Chỉ mục cấu hình OMP toàn cục bỏ qua đường dẫn skill mới tuân theo
-`PI_CODING_AGENT_DIR`. Khoảng trắng ở hai đầu bị cắt bỏ; giá trị rỗng hoặc tương đối
-dùng mặc định chuẩn. Nếu giá trị ghi đè khớp với `config_dir` của một tài khoản OMP đã khai báo
-(bao gồm cả symlink), `omp` thông thường vẫn giữ `~/.omp/agent/skills`, để các bộ lọc của
+Skill toàn cục, `AGENTS.md` và `APPEND_SYSTEM.md` tuân theo `PI_CODING_AGENT_DIR`.
+Khoảng trắng ở hai đầu bị cắt bỏ; giá trị rỗng, tương đối hoặc bắt đầu bằng `~`
+dùng mặc định chuẩn.
+Đường dẫn skill đã lưu trong `config.yaml` được giữ nguyên vị trí, kể cả `~/.omp/agent/skills`.
+Nếu giá trị ghi đè khớp với `config_dir` của một tài khoản OMP hoặc Pi đã khai báo
+(bao gồm cả symlink), `omp` thông thường vẫn giữ `~/.omp/agent`, để các bộ lọc của
 tài khoản vẫn độc lập. Việc tự động phát hiện yêu cầu `~/.omp` tồn tại,
 vì Pi dùng chung biến môi trường đó.
-`init` và `target add` lưu đích đã chọn, và các đường dẫn đã lưu vẫn được ghim cố định.
+
+Khi `PI_CODING_AGENT_DIR` được đặt và cả `pi` lẫn `omp` đều bật, hai target sync vào cùng một
+`AGENTS.md` và, trừ khi một target có đường dẫn skill đã lưu, cùng một thư mục skill, vì cả hai công cụ đều đọc chúng ở đó. Nếu bộ lọc, chế độ hoặc
+cách đặt tên của chúng khác nhau, mỗi lần sync sẽ hoàn tác kết quả của target kia và cho bạn biết. Hãy tắt
+skill cho một trong hai, chẳng hạn `skillshare target pi --skills=false`; khi đó cả hai công cụ đọc các skill
+mà target còn lại sync. Pi không đọc các dòng `@import`, nên khi `pi` đang bật,
+không thể chuyển hướng dẫn dùng chung sang chế độ import trong `AGENTS.md` đó. Mục đã lưu từ trước
+vẫn tiếp tục được sync, nhưng Pi chỉ thấy chính dòng đó.
+
 Đường dẫn skill tường minh và `config_dir` của tài khoản được ưu tiên. OMP quét
 một cấp `<skill>/SKILL.md` và yêu cầu có mô tả; cách đặt tên phẳng cho target mặc định của Skillshare
 phù hợp với bố cục đó. `oh-my-pi` là một skill-target alias; ID máy khách MCP
@@ -296,22 +306,32 @@ Một số công cụ chuyển thư mục `~/.config` của chúng tới `$XDG_C
 | `opencode` | `opencode` | Tất cả |
 | `zed` | `zed` | Linux |
 
-Hãy chạy skillshare với cùng `XDG_CONFIG_HOME` như công cụ đó, và cùng các biến thư mục bên dưới. skillshare giữ nguyên đường dẫn `~/.config` của Amp và Devin, những công cụ chưa được xác nhận là có chuyển thư mục skill của chúng hay không, của Kimi và Kimchi, những công cụ không chuyển chúng, và của `~/.config/agents/skills` của Goose. Đường dẫn skill hoặc agent trong `config.yaml` trùng với mặc định `~/.config` của target cũng di chuyển theo; mọi đường dẫn khác giữ nguyên vị trí bạn đã đặt. Khi `skillshare init`, `target add` hoặc dashboard thêm một target trong lúc một trong các biến này đang được đặt, nó lưu mặc định thay vì thư mục mà biến chỉ tới, để target tiếp tục tuân theo biến đó. Lần sync tiếp theo sẽ liên kết skill trong thư mục mới và giữ nguyên thư mục cũ như cũ.
+Hãy chạy skillshare với cùng `XDG_CONFIG_HOME` như công cụ đó, và cùng các biến thư mục bên dưới. skillshare giữ nguyên đường dẫn `~/.config` của Amp và Devin, những công cụ chưa được xác nhận là có chuyển thư mục skill của chúng hay không, của Kimi và Kimchi, những công cụ không chuyển chúng, và của `~/.config/agents/skills` của Goose. Đường dẫn skill hoặc agent trong `config.yaml` trùng với mặc định `~/.config` của target cũng di chuyển theo; mọi đường dẫn khác giữ nguyên vị trí bạn đã đặt. Khi `skillshare init`, `target add` hoặc dashboard thêm một target trong lúc một trong các biến này đang được đặt, nó lưu mặc định thay vì thư mục mà biến chỉ tới, để target tiếp tục tuân theo biến đó. Lần sync tiếp theo sẽ liên kết skill trong thư mục mới và giữ nguyên thư mục cũ như cũ. Ở chế độ symlink, lần sync đó trước hết sao lưu rồi chuyển các skill đã có trong thư mục mới vào source, nên mọi target đều nhận được chúng. Các chỉ dẫn và hướng dẫn bộ nhớ đã ghi trong thư mục cũ cũng được giữ lại; để xóa chúng, hãy mở dashboard khi không đặt biến.
 
 ### Biến thư mục riêng của từng công cụ {#tool-folder-variables}
 
-Một số công cụ trong số này cũng đọc một biến riêng của chúng, biến này thay thế thư mục và được ưu tiên hơn `XDG_CONFIG_HOME`. skillshare tuân theo biến đó khi nó là đường dẫn tuyệt đối. Goose bỏ qua giá trị tương đối, còn các công cụ khác đọc giá trị tương đối từ nơi chúng khởi động, điều skillshare không thể biết, nên hãy cấp đường dẫn tuyệt đối:
+Nhiều công cụ đọc một biến riêng chỉ định thư mục của chúng. Với các công cụ ở trên, biến này được ưu tiên hơn `XDG_CONFIG_HOME`. skillshare tuân theo biến đó khi nó là đường dẫn tuyệt đối. Goose bỏ qua giá trị tương đối, Letta Code từ chối giá trị đó, còn các công cụ khác đọc giá trị tương đối từ nơi chúng khởi động, điều skillshare không thể biết, nên hãy cấp đường dẫn tuyệt đối:
 
 | Biến | Target | Thứ di chuyển |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skill, agent, `CLAUDE.md` và rules đi tới thư mục của biến thay vì `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` và `~/.codex/skills` được quét đi tới thư mục của biến. Skill vẫn ở `~/.agents/skills`, nơi Codex vẫn đọc |
+| `COPILOT_HOME` | `copilot` | Skill, agent và `copilot-instructions.md` đi tới thư mục của biến thay vì `~/.copilot` |
+| `GROK_HOME` | `grok` | Skill, `AGENTS.md` và rules đi tới thư mục của biến thay vì `~/.grok` |
+| `HERMES_HOME` | `hermes` | Skill đi tới thư mục của biến thay vì `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | Skill và `AGENTS.md` đi tới thư mục của biến thay vì `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skill đi tới thư mục của biến thay vì `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | Skill đi tới thư mục của biến thay vì `~/.letta` |
+| `VIBE_HOME` | `vibe` | Skill và `AGENTS.md` đi tới thư mục của biến thay vì `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skill, agent và `AGENTS.md` đi tới thư mục của biến thay vì `~/.config/opencode` |
+| `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skill, `AGENTS.md` và `APPEND_SYSTEM.md` đi tới thư mục của biến thay vì `~/.pi/agent` và `~/.omp/agent`. Cả hai công cụ đều đọc biến này, nên khi bật cả hai target, chúng [dùng chung thư mục đó](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` đi tới thư mục của biến. Skill vẫn ở `~/.kilo/skills`, nơi Kilo vẫn đọc |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` và `~/.config/goose/skills` được quét đi tới `<GOOSE_PATH_ROOT>/config`, trên mọi nền tảng. Skill vẫn ở `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skill đi tới thư mục của biến, thư mục này có thể bắt đầu bằng `~` hoặc một biến như `$HOME`. Crush không đọc thư mục skill toàn cục nào khác |
 
 Khi không có `CRUSH_SKILLS_DIR`, cài đặt `options.global_skills_paths` của Crush cũng thay thế các thư mục skill mặc định của nó. skillshare đọc cài đặt đó từ cấu hình mà Crush đọc ở bất cứ nơi nào nó khởi động: `/etc/crush/crush.json` ngoài Windows, `crush.json` và `crushrc` toàn cục (trong `CRUSH_GLOBAL_CONFIG` khi biến đó được đặt), `crush.json` trong thư mục dữ liệu của Crush (`CRUSH_GLOBAL_DATA`, nếu không thì `XDG_DATA_HOME/crush`, nếu không nữa thì `~/.local/share/crush`, hoặc `%LOCALAPPDATA%\crush` trên Windows), và các script trong thư mục `plugins` toàn cục của nó. Skill đi tới thư mục skill riêng của Crush (`~/.config/crush/skills`, hoặc dưới `XDG_CONFIG_HOME`) khi danh sách bao gồm thư mục đó, ngược lại đi tới thư mục đầu tiên trong danh sách. skillshare không chạy `crushrc` hay plugin. Nó chỉ đọc các dòng `option global-skill-path` thuần ở cấp cao nhất của chúng xuất hiện trước bất kỳ dòng nào có thể `exit` hoặc `return`. Nó bỏ qua mọi dòng khác, chẳng hạn dòng trong một điều kiện, vòng lặp hay hàm, hoặc dòng mà thư mục của nó cần một lệnh hay một biến do script đặt, và một script mà nó không phân tích được; hãy đặt đường dẫn `skills` tường minh trên target khi một dòng như vậy đặt thư mục. `crush.json`, `crushrc` và plugin riêng của một dự án chỉ áp dụng ở nơi Crush khởi động, nên chúng không làm target di chuyển. Khi một trong số đó đặt danh sách, hãy thêm thư mục của target vào danh sách, nếu không Crush sẽ không đọc skill của bạn trong dự án đó.
 
-Khi `OPENCODE_CONFIG_DIR` trỏ tới `config_dir` của một [tài khoản OpenCode](configuration.md#agent-config-dir), shell thuộc về tài khoản đó, nên target `opencode` thông thường giữ thư mục riêng của OpenCode.
+Khi `CLAUDE_CONFIG_DIR`, `CODEX_HOME` hoặc `OPENCODE_CONFIG_DIR` trỏ tới `config_dir` của một [tài khoản](configuration.md#agent-config-dir) của công cụ đó, shell thuộc về tài khoản đó, nên target `claude`, `codex` hoặc `opencode` thông thường giữ thư mục riêng của công cụ. `PI_CODING_AGENT_DIR` cũng hoạt động như vậy: khi nó trỏ tới một tài khoản của Pi hoặc OMP, cả `pi` và `omp` đều giữ thư mục riêng của mình.
 
 ## Alias
 

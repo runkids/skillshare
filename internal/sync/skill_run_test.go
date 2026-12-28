@@ -107,6 +107,37 @@ func TestSyncSkillTarget_SymlinkConflictNeedsForce(t *testing.T) {
 	}
 }
 
+// The user's own link to a folder that links to the source already gives the tool the
+// skills, so sync has nothing to do and keeps both links.
+func TestSyncSkillTarget_SymlinkThroughAnotherLink(t *testing.T) {
+	sourceDir, skills := skillRunSource(t)
+	dir := t.TempDir()
+	first, own := filepath.Join(dir, "first"), filepath.Join(dir, "own")
+	symlink(t, sourceDir, first)
+	symlink(t, "first", own)
+	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: own}}
+
+	r := SyncSkillTarget(SkillTarget{Name: "claude", Target: target, Mode: "symlink"}, skills, SkillRunOptions{Source: sourceDir})
+
+	if r.Err != nil || r.SymlinkStatus != StatusLinked {
+		t.Fatalf("result = %+v, want linked", r)
+	}
+	if dest, err := os.Readlink(own); err != nil || dest != "first" {
+		t.Errorf("own link leads to %q (%v), want it kept", dest, err)
+	}
+}
+
+// A source that is itself a link through the target is not in place: the target holds the files.
+func TestCheckStatus_SourceThroughTarget(t *testing.T) {
+	dir := t.TempDir()
+	files, target, source := t.TempDir(), filepath.Join(dir, "target"), filepath.Join(dir, "source")
+	symlink(t, files, target)
+	symlink(t, target, source)
+	if got := CheckStatus(target, source); got != StatusConflict {
+		t.Errorf("CheckStatus = %s, want %s", got, StatusConflict)
+	}
+}
+
 func TestSyncSkillTarget_PreviewLeavingSymlink(t *testing.T) {
 	source := t.TempDir()
 	for _, name := range []string{"notes", "red/plan", "diary"} {

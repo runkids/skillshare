@@ -187,3 +187,120 @@ func TestOMPAccountShellSymlink(t *testing.T) {
 		t.Fatalf("reloaded account = %+v", got)
 	}
 }
+
+// Pi and OMP read their skills, AGENTS.md and single files from the folder the variable names.
+func TestPiAndOMPFollowTheirSharedVariable(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	cfg, _, err := loadWithTargets(t, "  omp: {}\n  pi: {}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"omp", "pi"} {
+		target := cfg.Targets[name]
+		instructions, _ := TargetInstructions(name, target, false)
+		root, _ := TargetFileRoot(name, target, false, "")
+		for _, tt := range []struct{ what, got, want string }{
+			{"skills", target.SkillsConfig().Path, filepath.Join(dir, "skills")},
+			{"AGENTS.md", instructions.Path, filepath.Join(dir, "AGENTS.md")},
+			{"files", root, dir},
+			{"home", target.AgentHome(name), dir},
+		} {
+			if tt.got != tt.want {
+				t.Errorf("%s %s = %q, want %q", name, tt.what, tt.got, tt.want)
+			}
+		}
+	}
+}
+
+// A saved Pi default follows the variable, as other tools' do; a path elsewhere stays.
+func TestPiSavedSkillsPath(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	for saved, want := range map[string]string{
+		"~/.pi/agent/skills": filepath.Join(dir, "skills"),
+		"~/mine/skills":      normalizeTargetPath("~/mine/skills"),
+	} {
+		cfg, _, err := loadWithTargets(t, "  pi:\n    skills:\n      path: "+saved+"\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := cfg.Targets["pi"]
+		if got := target.SkillsConfig().Path; got != want {
+			t.Errorf("saved %s: skills = %q, want %q", saved, got, want)
+		}
+	}
+}
+
+// The variable is Pi's and OMP's, so in the shell of an account of either both plain
+// targets keep their own folders.
+func TestPiAndOMPStayOutOfEachOthersAccounts(t *testing.T) {
+	for _, agent := range []string{"omp", "pi"} {
+		t.Run(agent, func(t *testing.T) {
+			account := t.TempDir()
+			t.Setenv("PI_CODING_AGENT_DIR", account)
+			cfg, _, err := loadWithTargets(t, fmt.Sprintf("  omp: {}\n  pi: {}\n  work:\n    agent: %s\n    config_dir: %q\n", agent, account))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"omp", "pi"} {
+				target, own := cfg.Targets[name], normalizeTargetPath("~/."+name+"/agent")
+				if got := target.SkillsConfig().Path; got != filepath.Join(own, "skills") {
+					t.Errorf("%s skills = %q, want them in %s", name, got, own)
+				}
+				if it, _ := TargetInstructions(name, target, false); it.Path != filepath.Join(own, "AGENTS.md") {
+					t.Errorf("%s AGENTS.md = %q, want it in %s", name, it.Path, own)
+				}
+			}
+		})
+	}
+}
+
+// With one AGENTS.md for both, an import OMP reads is refused only when Pi is used too.
+func TestValidateExtras_ImportIntoTheFileOfPiAndOMP(t *testing.T) {
+	for targets, refused := range map[string]bool{
+		"  omp: {}\n":           false,
+		"  claude: {}\n":        false,
+		"  pi: {}\n":            true,
+		"  omp: {}\n  pi: {}\n": true,
+	} {
+		dir := t.TempDir()
+		t.Setenv("PI_CODING_AGENT_DIR", dir)
+		cfg, _, err := loadWithTargets(t, targets)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Extras = []ExtraConfig{{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: dir, Mode: "import"}}}}
+		if err := cfg.ValidateExtras("team"); (err != nil) != refused {
+			t.Errorf("targets %q: ValidateExtras = %v, want refused %v", targets, err, refused)
+		}
+	}
+}
+
+// In a project every tool reads the same AGENTS.md whatever is configured, so OMP reading
+// imports does not make one safe there.
+func TestValidateExtras_ProjectImportNextToOMP(t *testing.T) {
+	cfg := &ProjectConfig{
+		Targets: []ProjectTargetEntry{{Name: "omp"}},
+		Extras:  []ExtraConfig{{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: "./", Mode: "import"}}}},
+	}
+	if err := cfg.ValidateExtras(t.TempDir()); err == nil {
+		t.Error("an import in the project's AGENTS.md was accepted")
+	}
+}
+
+// The variable set to Pi's own folder is the case where Pi's two paths are one: an import
+// saved while only OMP was on must not stop every sync once Pi is added.
+func TestValidateExtras_AddingPiKeepsOMPsSavedImport(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	dir := filepath.Join(home, ".pi", "agent")
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	cfg, _, err := loadWithTargets(t, "  omp: {}\n  pi: {}\nextras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: "+dir+"\n        mode: import\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ValidateExtras(); err != nil {
+		t.Errorf("a saved import stops sync: %v", err)
+	}
+}

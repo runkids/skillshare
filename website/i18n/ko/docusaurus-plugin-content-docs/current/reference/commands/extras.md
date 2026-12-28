@@ -578,7 +578,7 @@ source 디렉터리는 모든 곳에 배포하고 싶은 파일로만 유지하�
 
 `file`이 있는 extra는 source 디렉터리 전체가 아니라 그 안의 파일 하나만 동기화합니다.
 각 target은 `<path>/<as>`를 받으며, `as`의 기본값은 `file` 이름입니다. 고정된 경로의 파일
-하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`를
+하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 파일)를
 system prompt에 덧붙입니다. 그 내용을 dotfiles에 `system.md`로 두고 링크하세요:
 
 ```yaml

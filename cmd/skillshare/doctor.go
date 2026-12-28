@@ -821,9 +821,7 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 	// parent directory, not the current working directory.
 	if mode == "symlink" && utils.IsLinkMode(sc.Path, info.Mode()) {
 		link, _ := os.Readlink(sc.Path)
-		absLink, err := utils.ResolveLinkTarget(sc.Path)
-		absSource, _ := filepath.Abs(source)
-		if err != nil || !utils.PathsEqual(absLink, absSource) {
+		if status := sync.CheckStatus(sc.Path, source); status == sync.StatusConflict || status == sync.StatusUnknown {
 			targetIssues = append(targetIssues, fmt.Sprintf("symlink points to wrong location: %s", link))
 		}
 	}

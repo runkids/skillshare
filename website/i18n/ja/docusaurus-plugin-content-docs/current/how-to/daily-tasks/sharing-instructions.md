@@ -82,7 +82,7 @@ skillshare が把握しているファイルは次のとおりです。
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（先頭 6,000 文字） | `AGENTS.md` | いいえ |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | いいえ |
 
-`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode など上記の一部の `~/.config` パスは移動します。[`~/.config` 配下の Target](../../reference/targets/supported-targets.md#targets-under-config) を参照してください。
+`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode の `~/.config/opencode/AGENTS.md` や、`CLAUDE_CONFIG_DIR` を設定した場合の `~/.claude/CLAUDE.md` など、上記の一部のパスは移動します。[`~/.config` 配下の Target](../../reference/targets/supported-targets.md#targets-under-config) と[各ツール独自のフォルダ変数](../../reference/targets/supported-targets.md#tool-folder-variables)を参照してください。
 
 Claude、Codex、Pi の[別のアカウント](../../reference/targets/configuration.md#agent-config-dir)は、
 自身の Config ディレクトリ内の同じファイル（例: `~/.claude-work/CLAUDE.md`）を読みます。その他の

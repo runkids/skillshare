@@ -562,7 +562,7 @@ Claude Code 读取的是 `CLAUDE.md` 而不是 `AGENTS.md`，而 import 正是�
 
 设置了 `file` 的 extra 只同步其 source 目录中的一个文件，而不是整个目录。每个
 target 会得到 `<path>/<as>`，其中 `as` 默认为 `file` 的名称。任何从固定路径读取单个文件的工具都可以使用它。例如，Pi
-会把 `~/.pi/agent/APPEND_SYSTEM.md` 附加到它的 system prompt；你可以把这段文字以
+会把 `~/.pi/agent/APPEND_SYSTEM.md`（或 `PI_CODING_AGENT_DIR` 所指文件夹中的同名文件）附加到它的 system prompt；你可以把这段文字以
 `system.md` 保存在 dotfiles 中，再链接过去：
 
 ```yaml

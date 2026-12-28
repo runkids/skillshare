@@ -105,8 +105,8 @@ Số đếm đến từ nhật ký phiên mà các công cụ này đã giữ tr
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude nạp skill, hoặc bạn gõ `/skill-name`. Hai loại được đếm riêng |
 | Codex | `~/.codex/sessions/` | Codex đọc `SKILL.md` của skill |
-| Pi | `~/.pi/agent/sessions/`, cộng thư mục mà `PI_CODING_AGENT_SESSION_DIR` chỉ định, hoặc nếu không thì `sessionDir` tuyệt đối hoặc dạng `~` trong `settings.json` toàn cục của Pi | Pi đọc `SKILL.md` của skill |
-| Oh My Pi | `~/.omp/agent/sessions/`, hoặc thư mục mà `PI_CODING_AGENT_DIR` chỉ định | OMP đọc `skill://<name>`, hoặc `SKILL.md` của skill. Phiên subagent cũng được tính |
+| Pi | `~/.pi/agent/sessions/`, hoặc `sessions/` trong thư mục mà `PI_CODING_AGENT_DIR` chỉ định, cộng thư mục mà `PI_CODING_AGENT_SESSION_DIR` chỉ định, hoặc nếu không thì `sessionDir` tuyệt đối hoặc dạng `~` trong `settings.json` toàn cục của Pi | Pi đọc `SKILL.md` của skill |
+| Oh My Pi | `~/.omp/agent/sessions/`, hoặc `sessions/` trong thư mục mà `PI_CODING_AGENT_DIR` chỉ định, trừ khi target đã lưu `~/.omp/agent/skills` làm đường dẫn | OMP đọc `skill://<name>`, hoặc `SKILL.md` của skill. Phiên subagent cũng được tính |
 
 `analyze` chỉ đọc các nhật ký này. Nó không cài đặt hook nào, không thay đổi file nào của công cụ, và không gửi gì đi đâu: nó giữ tên file nhật ký cùng các thư mục skill và thời gian tìm thấy trong đó ở thư mục bộ nhớ đệm của skillshare (`usage/`), để lần chạy tiếp theo chỉ đọc các nhật ký đã thay đổi. Thư mục đó xóa đi cũng an toàn. Một target cho tài khoản thứ hai đọc nhật ký trong thư mục cấu hình riêng của nó.
 

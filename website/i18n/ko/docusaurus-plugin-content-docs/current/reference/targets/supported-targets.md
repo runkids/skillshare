@@ -215,12 +215,21 @@ skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을
 네이티브 skills, [MCP 구성](../commands/mcp.md#omp), [code hooks](../commands/hooks.md#omp)에는 `omp`를 사용하세요.
 Skill의 기본 경로는 global에서는 `~/.omp/agent/skills`, project에서는 `.omp/skills`입니다.
 OMP는 global의 `~/.agents/skills`와 project의 `.agents/skills`(`universal`이 동기화하는 폴더), 그리고 project의 `.claude/skills`도 읽으므로, 중복 검사와 `analyze`의 사용 횟수는 이를 전제로 처리합니다. `~/.claude/skills`는 `skills.enableClaudeUser` 설정이 켜져 있을 때만 읽으며, 기본값은 꺼져 있습니다.
-Skill 경로를 생략한 global OMP 설정만 `PI_CODING_AGENT_DIR`을 따릅니다.
-앞뒤 공백을 제거하며, 빈 값이나 상대 경로는 표준 기본 경로를 사용합니다. 선언된 OMP 계정의
-`config_dir`과 일치하면(심볼릭 링크 포함) 일반 `omp`는 `~/.omp/agent/skills`를 유지하여
+global skills, `AGENTS.md`, `APPEND_SYSTEM.md`는 `PI_CODING_AGENT_DIR`을 따릅니다.
+앞뒤 공백을 제거하며, 빈 값, 상대 경로, `~`로 시작하는 값은 표준 기본 경로를 사용합니다.
+`config.yaml`에 저장된 skill 경로는 `~/.omp/agent/skills`를 포함해 그대로 유지됩니다.
+변수 값이 선언된 OMP 또는 Pi 계정의
+`config_dir`과 일치하면(심볼릭 링크 포함) 일반 `omp`는 `~/.omp/agent`를 유지하여
 계정 필터가 독립적으로 적용됩니다. Pi도 같은 변수를 사용하므로 OMP 자동 감지에는 `~/.omp`가 필요합니다.
-`init`과 `target add`는 선택한 경로를
-저장하며, 저장된 경로는 고정됩니다. 명시적 skill 경로와 계정의
+
+`PI_CODING_AGENT_DIR`이 설정되어 있고 `pi`와 `omp`가 모두 켜져 있으면, 두 도구 모두 그곳에서 읽으므로
+두 target은 하나의 `AGENTS.md`로, 그리고 저장된 skill 경로가 없는 한 하나의 skills 폴더로 sync합니다. 필터, 모드, naming이 서로 다르면
+sync할 때마다 상대의 결과를 되돌리며, 이를 알려 줍니다. `skillshare target pi --skills=false`처럼
+둘 중 하나의 skills를 끄면, 두 도구 모두 다른 쪽이 sync하는 skills를 읽습니다. Pi는 `@import` 줄을 읽지 않으므로, `pi`가 켜져 있는 동안에는
+그 `AGENTS.md`의 공유 지침을 import 모드로 바꿀 수 없습니다. 이미 저장된 것은 계속 sync되지만,
+Pi에는 그 줄 자체만 보입니다.
+
+명시적 skill 경로와 계정의
 `config_dir`이 우선합니다. OMP는
 `<skill>/SKILL.md`를 한 수준만 스캔하며 description을 요구합니다. Skillshare의 기본
 flat target naming은 이 구조에 맞습니다. `oh-my-pi`는 skill target alias이고, MCP
@@ -290,22 +299,32 @@ Muse Code에는 자체 project skills 폴더가 없으므로, project target은 
 | `opencode` | `opencode` | 전체 |
 | `zed` | `zed` | Linux |
 
-skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴더 변수로 실행하세요. skillshare는 skills 폴더가 이동하는지 확인되지 않은 Amp와 Devin, 이동하지 않는 Kimi와 Kimchi, 그리고 Goose의 `~/.config/agents/skills`는 `~/.config` 경로를 그대로 둡니다. `config.yaml`의 skills 또는 agents 경로가 target의 `~/.config` 기본 경로라면 그것도 함께 이동합니다. 그 밖의 경로는 설정한 그대로 유지됩니다. 이 변수 중 하나가 설정된 상태에서 `skillshare init`, `target add` 또는 대시보드가 target을 추가하면, 변수가 가리키는 폴더 대신 기본 경로를 저장하므로 target은 계속 그 변수를 따릅니다. 다음 sync에서 새 폴더에 skills를 연결하고, 이전 폴더는 그대로 둡니다.
+skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴더 변수로 실행하세요. skillshare는 skills 폴더가 이동하는지 확인되지 않은 Amp와 Devin, 이동하지 않는 Kimi와 Kimchi, 그리고 Goose의 `~/.config/agents/skills`는 `~/.config` 경로를 그대로 둡니다. `config.yaml`의 skills 또는 agents 경로가 target의 `~/.config` 기본 경로라면 그것도 함께 이동합니다. 그 밖의 경로는 설정한 그대로 유지됩니다. 이 변수 중 하나가 설정된 상태에서 `skillshare init`, `target add` 또는 대시보드가 target을 추가하면, 변수가 가리키는 폴더 대신 기본 경로를 저장하므로 target은 계속 그 변수를 따릅니다. 다음 sync에서 새 폴더에 skills를 연결하고, 이전 폴더는 그대로 둡니다. symlink 모드에서는 새 폴더에 이미 있는 skills를 백업한 뒤 먼저 source로 옮기므로, 모든 target이 그 skills를 받습니다. 이전 폴더에 이미 작성된 지침과 메모리 안내도 그대로 남습니다. 제거하려면 변수를 설정하지 않은 상태로 대시보드를 여세요.
 
 ### 각 도구 자체의 폴더 변수 {#tool-folder-variables}
 
-이 도구 중 일부는 자체 변수도 읽으며, 이 변수는 `XDG_CONFIG_HOME`보다 우선하여 폴더를 대신합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
+많은 도구가 자신의 폴더를 지정하는 자체 변수를 읽습니다. 위의 도구에서는 이 변수가 `XDG_CONFIG_HOME`보다 우선합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, Letta Code는 거부하며, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
 
 | 변수 | Target | 이동하는 것 |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skills, agents, `CLAUDE.md`, rules: `~/.claude` 대신 변수의 폴더로 갑니다 |
+| `CODEX_HOME` | `codex` | `AGENTS.md`와 스캔 대상인 `~/.codex/skills`가 변수의 폴더로 갑니다. Skills는 Codex가 계속 읽는 `~/.agents/skills`에 그대로 남습니다 |
+| `COPILOT_HOME` | `copilot` | Skills, agents, `copilot-instructions.md`: `~/.copilot` 대신 변수의 폴더로 갑니다 |
+| `GROK_HOME` | `grok` | Skills, `AGENTS.md`, rules: `~/.grok` 대신 변수의 폴더로 갑니다 |
+| `HERMES_HOME` | `hermes` | Skills: `~/.hermes` 대신 변수의 폴더로 갑니다 |
+| `KIMI_CODE_HOME` | `kimi-code` | Skills, `AGENTS.md`: `~/.kimi-code` 대신 변수의 폴더로 갑니다 |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skills: `~/.continue` 대신 변수의 폴더로 갑니다 |
+| `LETTA_CONFIG_DIR` | `letta` | Skills: `~/.letta` 대신 변수의 폴더로 갑니다 |
+| `VIBE_HOME` | `vibe` | Skills, `AGENTS.md`: `~/.vibe` 대신 변수의 폴더로 갑니다 |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents, `AGENTS.md`가 `~/.config/opencode` 대신 변수의 폴더로 갑니다 |
+| `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skills, `AGENTS.md`, `APPEND_SYSTEM.md`가 `~/.pi/agent`와 `~/.omp/agent` 대신 변수의 폴더로 갑니다. 두 도구 모두 이 변수를 읽으므로, 두 target을 모두 켜면 [해당 폴더를 공유합니다](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md`가 변수의 폴더로 갑니다. Skills는 Kilo가 계속 읽는 `~/.kilo/skills`에 그대로 남습니다 |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints`와 스캔 대상인 `~/.config/goose/skills`는 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config`로 갑니다. Skills는 `~/.agents/skills`에 그대로 남습니다 |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills가 변수의 폴더로 가며, 이 폴더는 `~`나 `$HOME` 같은 변수로 시작할 수 있습니다. Crush는 다른 global skills 폴더를 읽지 않습니다 |
 
 `CRUSH_SKILLS_DIR`이 없으면 Crush의 `options.global_skills_paths` 설정도 기본 skills 폴더를 대체합니다. skillshare는 Crush가 어디서 시작하든 읽는 설정, 즉 Windows 외 환경의 `/etc/crush/crush.json`, global `crush.json`과 `crushrc`(`CRUSH_GLOBAL_CONFIG`가 설정되어 있으면 그 폴더 안의 것), Crush의 data 폴더(`CRUSH_GLOBAL_DATA`, 없으면 `XDG_DATA_HOME/crush`, 그것도 없으면 `~/.local/share/crush`, Windows에서는 `%LOCALAPPDATA%\crush`)에 있는 `crush.json`, 그리고 global `plugins` 폴더의 스크립트에서 이 설정을 읽습니다. 목록에 Crush 자체의 skills 폴더(`~/.config/crush/skills` 또는 `XDG_CONFIG_HOME` 아래)가 포함되어 있으면 skills는 그곳으로 가고, 그렇지 않으면 목록의 첫 번째 폴더로 갑니다. skillshare는 `crushrc`나 plugin을 실행하지 않습니다. `exit`나 `return`할 수 있는 줄보다 앞에 있는 최상위의 단순한 `option global-skill-path` 줄만 읽습니다. 조건문, 반복문, 함수 안의 줄이나 폴더에 명령 또는 스크립트가 직접 설정하는 변수가 필요한 줄 등 그 밖의 모든 줄은 건너뛰며, 파싱할 수 없는 스크립트도 건너뜁니다. 이런 줄이 폴더를 설정한다면 target에 명시적인 `skills` 경로를 지정하세요. project 자체의 `crush.json`, `crushrc`, plugin은 Crush가 그 project에서 시작할 때만 적용되므로 target을 옮기지 않습니다. 이 중 하나가 목록을 설정한다면 target의 폴더도 목록에 추가하세요. 그렇지 않으면 그 project에서 Crush가 skills를 읽지 못합니다.
 
-`OPENCODE_CONFIG_DIR`이 [OpenCode 계정](configuration.md#agent-config-dir)의 `config_dir`을 가리키면 그 shell은 해당 계정에 속하므로, 일반 `opencode` target은 OpenCode 자체 폴더를 유지합니다.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` 또는 `OPENCODE_CONFIG_DIR`이 해당 도구의 [계정](configuration.md#agent-config-dir)의 `config_dir`을 가리키면 그 shell은 해당 계정에 속하므로, 일반 `claude`, `codex` 또는 `opencode` target은 도구 자체 폴더를 유지합니다. `PI_CODING_AGENT_DIR`도 같은 방식으로 동작합니다. 이 변수가 Pi 또는 OMP의 계정을 가리키면 `pi`와 `omp` 모두 자체 폴더를 유지합니다.
 
 ## Aliases
 

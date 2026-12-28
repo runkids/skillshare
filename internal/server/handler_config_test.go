@@ -205,6 +205,38 @@ func TestHandlePutConfig_Revision(t *testing.T) {
 }
 
 // Without a copy of the current file, a save must not replace it.
+// OpenCode does not read @import lines. A saved import must not stop an unrelated edit of
+// the config text; one that the edit adds is refused.
+func TestHandlePutConfig_ImportTheToolCannotRead(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved bool
+		want  int
+	}{{"saved before", true, http.StatusOK}, {"added", false, http.StatusBadRequest}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, home := newInstructionsServer(t)
+			moved := filepath.Join(home, "moved")
+			raw := readFile(t, s.configPath())
+			extra := "extras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: " + moved + "\n        mode: import\n"
+			if tc.saved {
+				raw += extra
+				if err := os.WriteFile(s.configPath(), []byte(raw), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv("OPENCODE_CONFIG_DIR", moved)
+			edited := raw + "target_naming: flat\n"
+			if !tc.saved {
+				edited += extra
+			}
+			body, _ := json.Marshal(map[string]string{"raw": edited})
+			if rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body)); rr.Code != tc.want {
+				t.Errorf("status %d %s, want %d", rr.Code, rr.Body.String(), tc.want)
+			}
+		})
+	}
+}
+
 func TestHandlePutConfig_BackupFailureKeepsConfig(t *testing.T) {
 	s, _ := newTestServer(t)
 	original, err := os.ReadFile(s.configPath())

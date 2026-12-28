@@ -104,8 +104,8 @@ token 估算採用 `chars / 4` 作為近似值。
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude 載入該 skill，或你輸入 `/skill-name`。兩者分開計算 |
 | Codex | `~/.codex/sessions/` | Codex 讀取該 skill 的 `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/`，以及 `PI_CODING_AGENT_SESSION_DIR` 指向的資料夾（未設定時為 Pi 全域 `settings.json` 中絕對路徑或以 `~` 開頭的 `sessionDir`） | Pi 讀取該 skill 的 `SKILL.md` |
-| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的資料夾 | OMP 讀取 `skill://<name>`，或該 skill 的 `SKILL.md`。subagent 的 session 也會計入 |
+| Pi | `~/.pi/agent/sessions/`（或 `PI_CODING_AGENT_DIR` 指向的資料夾中的 `sessions/`），以及 `PI_CODING_AGENT_SESSION_DIR` 指向的資料夾（未設定時為 Pi 全域 `settings.json` 中絕對路徑或以 `~` 開頭的 `sessionDir`） | Pi 讀取該 skill 的 `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 所指資料夾中的 `sessions/`（target 儲存的路徑為 `~/.omp/agent/skills` 時除外） | OMP 讀取 `skill://<name>`，或該 skill 的 `SKILL.md`。subagent 的 session 也會計入 |
 
 `analyze` 只會讀取這些記錄。它不安裝任何 hook、不更動工具的任何檔案，也不會把任何資料傳到任何地方：它會把記錄檔的檔名，以及在其中找到的 skill 資料夾與時間，存在 skillshare 的快取資料夾（`usage/`），所以下一次執行只讀取有變動的記錄。這個資料夾可以放心刪除。第二個帳號的 target 會讀取它自己設定目錄中的記錄。
 
