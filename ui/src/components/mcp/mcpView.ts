@@ -56,17 +56,39 @@ const MCP_CLIENTS: Record<string, string> = { droid: 'factory', 'antigravity-cli
 export const mcpClient = (target: string) => MCP_CLIENTS[target] ?? target;
 
 /** How many servers a scope writes to one Agent, none when it has no MCP file there. A switch-only entry turns a server off, so it does not count. */
-/** One server's changes of one kind, with the Agents they reach, in plan order. */
-export function groupByServer(changes: readonly MCPChange[]) {
-  const groups = new Map<string, { name: string; action: string; targets: string[] }>();
+/**
+ * One server's changes of one kind, with the Agents they reach, in plan order. `places` splits those
+ * Agents by project when `roots` is given; one without a root is the global files. A switch is a
+ * kind of its own: adding it turns the server off in a project, so it must not read as adding the
+ * server there.
+ */
+export function groupByServer(changes: readonly MCPChange[], roots?: string[]) {
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      name: string;
+      action: string;
+      targets: string[];
+      places: { root?: string; targets: string[] }[];
+    }
+  >();
   for (const c of changes) {
-    const key = `${c.name}:${c.action}`;
-    const group = groups.get(key) ?? { name: c.name, action: c.action, targets: [] };
+    const action = (c.switch && SWITCH_ACTIONS[c.action]) || c.action;
+    const key = `${c.name}:${action}`;
+    const group = groups.get(key) ?? { key, name: c.name, action, targets: [], places: [] };
     if (!group.targets.includes(c.target)) group.targets.push(c.target);
+    const root = roots && projectOf(roots, c);
+    let place = group.places.find((p) => p.root === root);
+    if (!place) group.places.push((place = { root, targets: [] }));
+    if (!place.targets.includes(c.target)) place.targets.push(c.target);
     groups.set(key, group);
   }
   return [...groups.values()];
 }
+
+/** What adding or removing a switch does to the global server it names, in the words of the status keys. */
+const SWITCH_ACTIONS: Record<string, string> = { add: 'off', remove: 'on' };
 
 export const serverCount = (
   data: {
