@@ -325,7 +325,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | Remove all targets |
+| `--all, -a` | Remove all targets. Cannot be combined with a target name. |
 | `--dry-run, -n` | Preview without making changes |
 | `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back |
 
