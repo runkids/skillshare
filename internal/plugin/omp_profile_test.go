@@ -420,3 +420,51 @@ func TestOMPOwnerConflict(t *testing.T) {
 		}
 	}
 }
+
+func TestOMPAccountProfileNeedsAProfileAgentFolder(t *testing.T) {
+	home := t.TempDir()
+	for dir, want := range map[string]string{
+		".omp/profiles/work/agent":       "work",
+		".omp/profiles/work":             "",
+		".omp/profiles/work/other":       "",
+		".omp/other/work/agent":          "",
+		".omp/profiles/default/agent":    "",
+		".omp/profiles/Work/agent":       "",
+		".omp/profiles/work/agent/inner": "",
+		"elsewhere/profiles/work/agent":  "",
+	} {
+		got, ok := ompAccountProfile(home, filepath.Join(home, filepath.FromSlash(dir)))
+		if got != want || ok != (want != "") {
+			t.Errorf("%s = %q, %v; want %q", dir, got, ok, want)
+		}
+	}
+}
+
+func TestOMPProfileXDGDataRootMustBeAFolder(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("OMP XDG routing is Unix-only")
+	}
+	home, xdg := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_DATA_HOME", xdg)
+	writeFile(t, xdg, "omp/profiles/work", "not a folder")
+	roots, err := ompProfileRoots(home, "work")
+	if want := filepath.Join(home, ".omp", "profiles", "work"); err != nil || roots.dataRoot != want {
+		t.Fatalf("data root %q, %v; want %q", roots.dataRoot, err, want)
+	}
+}
+
+func TestOMPLinkedProfilePluginRootIsNotUsed(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	t.Setenv("OMP_PROFILE", "work")
+	profile := filepath.Join(home, ".omp", "profiles", "work")
+	if err := os.MkdirAll(profile, 0755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.RemoveAll(filepath.Join(profile, "plugins"))
+	if err := os.Symlink(t.TempDir(), filepath.Join(profile, "plugins")); err != nil {
+		t.Skip(err)
+	}
+	if roots, key, _, _ := s.ompRoots("omp"); key != "" || roots.cacheRoot != "" {
+		t.Fatalf("linked plugin root used: %+v key=%q", roots, key)
+	}
+}
