@@ -10,7 +10,8 @@ and explicit account directories. No MCP server or OMP process is launched.
 
 Run in the devcontainer with mdproof's isolated HOME, or a fresh ssenv for manual
 execution. Every step creates its own config and working directory. Never run
-against real Agent configuration. Automatic named-profile routing is out of scope.
+against real Agent configuration. Plugins in named profiles need a real
+`omp` and are out of scope.
 
 ## Steps
 

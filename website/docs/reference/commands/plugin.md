@@ -230,7 +230,7 @@ A Claude Code [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs 
 
 ### Another account of an Agent {#accounts}
 
-A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, for `muse` with `data_dir` (see below), and for an OMP account at a named profile's agent directory (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR`:
+A target declared as [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) is a plugin target too, for `claude`, `codex`, `opencode` and `pi`, for `muse` with `data_dir` (see below), and for an OMP account at a named profile's agent directory (see below). Skillshare runs that Agent's own CLI against the account's config directory, through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` or `PI_CODING_AGENT_DIR` (`OMP_PROFILE` for an OMP account):
 
 ```yaml
 targets:
@@ -493,7 +493,10 @@ selected profile. An OMP account declared with `agent: omp` and
 profile; another config directory does not redirect OMP's plugin store and is not a plugin
 target. When the selected profile is already managed by an OMP account target, the plain
 `omp` target is blocked for that profile so the two never manage the same store; use the
-account target or select another profile. Because the plain `omp` target keeps one local
+account target or select another profile. Plugins the plain target installed there before you
+declared the account stay its own: with that profile selected, remove them with `--target omp`,
+then add them to the account. Accounts are global, so project mode always follows the selected
+profile. Because the plain `omp` target keeps one local
 receipt per plugin, switching `OMP_PROFILE`/`PI_PROFILE` to another profile blocks that
 plugin's sync, import and remove with `Native account or scope changed`; to manage the same
 plugin in several profiles, declare one OMP account target per profile. Plugin management

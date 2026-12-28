@@ -358,7 +358,10 @@ OMP アカウントは、そのプロファイルに固定された plugin targe
 ディレクトリは OMP の plugin ストアをリダイレクトせず、plugin target にはなりません。
 選択したプロファイルを OMP アカウント target がすでに管理している場合、通常の `omp` target は
 そのプロファイルではブロックされ、同じストアを二重に管理しません。アカウント target を使うか、
-別のプロファイルを選択してください。通常の `omp` target は plugin ごとに 1 つのローカル receipt
+別のプロファイルを選択してください。アカウントを宣言する前に通常の target がそこへインストールした
+plugin は、通常の target のものとして残ります。そのプロファイルを選択した状態で `--target omp` で
+削除してから、アカウントに追加してください。アカウントは global のみなので、project モードは常に
+選択したプロファイルに従います。通常の `omp` target は plugin ごとに 1 つのローカル receipt
 しか持たないため、`OMP_PROFILE`/`PI_PROFILE` を別のプロファイルに切り替えると、その plugin の sync、
 import、remove は `Native account or scope changed` でブロックされます。同じ plugin を複数の
 プロファイルで管理するには、プロファイルごとに OMP アカウント target を宣言してください。plugin

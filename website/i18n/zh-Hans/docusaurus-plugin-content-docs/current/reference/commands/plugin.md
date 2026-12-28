@@ -361,7 +361,9 @@ Skillshare 绑定；另一个 plugin 的 `node_modules` 目录不会阻止它。
 `config_dir: ~/.omp/profiles/<name>/agent` 声明的 OMP 账号会作为固定到该 profile 的 plugin target
 提供；其他 config 目录不会重定向 OMP 的 plugin store，也不会成为 plugin target。当选中的 profile
 已由某个 OMP 账号 target 管理时，普通 `omp` target 在该 profile 上会被阻止，避免两者管理同一个
-store；请改用该账号 target 或选择其他 profile。由于普通 `omp` target 每个 plugin 只保留一份本地
+store；请改用该账号 target 或选择其他 profile。声明账号之前由普通 target 安装在那里的
+plugin 仍归普通 target 管理：请在选中该 profile 时用 `--target omp` 移除，再添加到账号。账号只存在于
+global，因此 project 模式始终跟随选中的 profile。由于普通 `omp` target 每个 plugin 只保留一份本地
 receipt，把 `OMP_PROFILE`/`PI_PROFILE` 切换到另一个 profile 后，该 plugin 的 sync、import 和 remove
 会被阻止并提示 `Native account or scope changed`；如果要在多个 profile 中管理同一个 plugin，请为每个
 profile 声明一个 OMP 账号 target。plugin 管理跟随选中的 profile，而普通 `omp` target 的 skills 和 MCP

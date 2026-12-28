@@ -277,7 +277,9 @@ user the list first: without a terminal, prune does not ask. Copies OMP still li
   target pinned to that profile through `OMP_PROFILE`; another `config_dir` does not
   redirect OMP's plugin store. When `OMP_PROFILE`/`PI_PROFILE` selects a profile an
   OMP account already owns, the plain `omp` target is blocked for that profile so both
-  never manage the same store. The plain `omp` target keeps one local receipt per
+  never manage the same store. Plugins the plain target installed there before the account
+  was declared stay its own: with that profile selected, remove them with `--target omp`, then
+  add them to the account. Project mode has no accounts and follows the selected profile. The plain `omp` target keeps one local receipt per
   plugin, so switching profiles blocks that plugin's sync, import and remove as
   `Native account or scope changed`; use one OMP account target per profile to manage
   the same plugin in several profiles. Plugin management follows the selected profile,

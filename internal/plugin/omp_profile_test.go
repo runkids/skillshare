@@ -300,3 +300,89 @@ func TestPluginCopyKeptByOMPNamesTheTargetToPrune(t *testing.T) {
 		})
 	}
 }
+
+// Plugins the plain target installed in a profile stay removable after an account is declared
+// for that profile; once they are gone, the account alone manages the store.
+func TestOMPPlainTargetKeepsItsPluginsAfterAccountIsDeclared(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	t.Setenv("OMP_PROFILE", "work")
+	b := Binding{ID: "demo@team", Imported: true}
+	store := s.storeIdentity("omp")
+	write := func(store string) {
+		t.Helper()
+		state := localState{Version: 1, Bindings: map[string]map[string]localBinding{"demo": {"omp": {Applied: &receipt{Store: store, Binding: b}}}}}
+		raw, err := json.Marshal(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(s.statePath()), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(s.statePath(), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(store)
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: filepath.Join(home, ".omp", "profiles", "work", "agent")}}
+	if h := s.host(context.Background(), "omp"); h.Status != HostReady {
+		t.Fatalf("plain target lost its own plugins: %+v", h)
+	}
+	if got := s.storeIdentity("omp"); got != store {
+		t.Fatalf("store identity changed: %s != %s", got, store)
+	}
+	t.Setenv("OMP_PROFILE", "")
+	write(s.storeIdentity("omp"))
+	t.Setenv("OMP_PROFILE", "work")
+	if h := s.host(context.Background(), "omp"); h.ErrorKey != "plugins.error.ompAccountStore" {
+		t.Fatalf("a plugin of the default profile opened the account's store: %+v", h)
+	}
+}
+
+// The default profile keeps the marketplace name of releases before profiles, or an update
+// would reinstall every plugin under a new one.
+func TestOMPDefaultProfileKeepsItsMarketplaceName(t *testing.T) {
+	s, _, _ := ompProfileService(t)
+	source := fixture(t)
+	p, err := s.Preview(context.Background(), Request{Action: "add", Source: source, Targets: []string{"omp"}})
+	if err != nil || len(p.Changes) != 1 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	c := p.Changes[0]
+	want := hash([]byte(s.ConfigPath + "\x00" + c.Binding.Source + "\x00" + c.Name + "\x00omp"))[:16]
+	if !strings.HasSuffix(c.ID, "-"+want) {
+		t.Fatalf("marketplace %s does not end in %s", c.ID, want)
+	}
+}
+
+func TestOMPNormalizeProfile(t *testing.T) {
+	for raw, want := range map[string]string{"work": "work", " work ": "work", "": "", "default": "", "a.b_c-1": "a.b_c-1"} {
+		if got, err := ompNormalizeProfile(raw); err != nil || got != want {
+			t.Errorf("%q = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{"Work", "work.", "con", "nul.txt", "a/b", "..", strings.Repeat("a", 65)} {
+		if got, err := ompNormalizeProfile(raw); err == nil {
+			t.Errorf("%q accepted as %q", raw, got)
+		}
+	}
+}
+
+func TestOMPRelativeXDGDataHomeIsRefused(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("OMP XDG routing is Unix-only")
+	}
+	s, _, _ := ompProfileService(t)
+	t.Setenv("XDG_DATA_HOME", "relative")
+	if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || !strings.Contains(h.Error, "XDG_DATA_HOME") {
+		t.Fatalf("relative XDG_DATA_HOME: %+v", h)
+	}
+}
+
+func TestOMPAccountOutsideAProfileSaysWhyItGetsNoPlugins(t *testing.T) {
+	s, home, _ := ompProfileService(t)
+	s.Accounts = map[string]Account{"omp-misc": {Agent: "omp", Dir: filepath.Join(home, ".omp-misc")}}
+	_, err := s.Preview(context.Background(), Request{Action: "add", Source: fixture(t), Targets: []string{"omp-misc"}})
+	if err == nil || !strings.Contains(err.Error(), "profiles/<name>/agent") {
+		t.Fatalf("got %v", err)
+	}
+}

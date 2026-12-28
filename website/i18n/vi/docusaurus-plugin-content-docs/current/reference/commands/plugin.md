@@ -491,7 +491,10 @@ hồ sơ được chọn. Một tài khoản OMP được khai báo với `agent
 đó; một thư mục cấu hình khác không chuyển hướng kho plugin của OMP và không phải là một target
 plugin. Khi hồ sơ được chọn đã được một target tài khoản OMP quản lý, target `omp` thông thường
 bị chặn đối với hồ sơ đó để hai target không bao giờ quản lý cùng một kho; hãy dùng target
-tài khoản hoặc chọn một hồ sơ khác. Vì target `omp` thông thường giữ một biên nhận cục bộ cho
+tài khoản hoặc chọn một hồ sơ khác. Các plugin mà target thông thường đã cài đặt ở đó trước khi
+bạn khai báo tài khoản vẫn thuộc về nó: khi hồ sơ đó đang được chọn, hãy gỡ chúng bằng `--target omp`,
+rồi thêm chúng vào tài khoản. Tài khoản chỉ có ở phạm vi toàn cục, nên chế độ dự án luôn đi theo hồ sơ
+được chọn. Vì target `omp` thông thường giữ một biên nhận cục bộ cho
 mỗi plugin, việc chuyển `OMP_PROFILE`/`PI_PROFILE` sang một hồ sơ khác sẽ chặn sync, import và
 remove của plugin đó với `Native account or scope changed`; để quản lý cùng một plugin trong
 nhiều hồ sơ, hãy khai báo một target tài khoản OMP cho mỗi hồ sơ. Việc quản lý plugin đi theo

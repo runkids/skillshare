@@ -128,9 +128,14 @@ func (s *Service) storeIdentity(target string) string {
 			dir = home
 		}
 	}
-	raw, _ := json.Marshal([]any{agent, dir, a.CLI, s.ProjectRoot})
+	return s.storeKey(agent, dir, a.CLI)
+}
+
+func (s *Service) storeKey(agent, dir, cli string) string {
+	raw, _ := json.Marshal([]any{agent, dir, cli, s.ProjectRoot})
 	return string(raw)
 }
+
 func (s *Service) loadState(d *document) error {
 	path := s.statePath()
 	if err := noSymlink(s.StateDir, path); err != nil {

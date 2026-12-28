@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -152,9 +153,6 @@ func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]
 		if profile == "" && os.Getenv("PI_CODING_AGENT_DIR") != "" {
 			return ompRoots{}, "plugins.error.ompRootEnv", "PI_CODING_AGENT_DIR is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked.", nil
 		}
-		if name := s.ompAccountForProfile(profile); name != "" {
-			return ompRoots{}, "plugins.error.ompAccountStore", fmt.Sprintf("OMP_PROFILE or PI_PROFILE selects the plugin store of the %s account; manage that profile through its account target instead", name), map[string]string{"account": name}
-		}
 	}
 	roots, err := ompProfileRoots(home, profile)
 	if err != nil {
@@ -163,5 +161,34 @@ func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]
 	if ompSafePath(roots.pluginsRoot) != nil {
 		roots.cacheRoot = ""
 	}
+	if _, ok := s.account(target); !ok {
+		if name := s.ompAccountForProfile(profile); name != "" && !s.ompPlainInstalled(roots) {
+			return ompRoots{}, "plugins.error.ompAccountStore", fmt.Sprintf("OMP_PROFILE or PI_PROFILE selects the plugin store of the %s account; manage that profile through its account target instead", name), map[string]string{"account": name}
+		}
+	}
 	return roots, "", "", nil
+}
+
+// ompPlainInstalled reports whether the plain target still has plugins of its own in the store
+// at roots, installed before an account was declared for that profile. It keeps managing them,
+// or nothing could remove them. An unreadable state counts as none; loading it reports why.
+func (s *Service) ompPlainInstalled(roots ompRoots) bool {
+	raw, err := os.ReadFile(s.statePath())
+	if err != nil {
+		return false
+	}
+	var state localState
+	if json.Unmarshal(raw, &state) != nil {
+		return false
+	}
+	store := s.storeKey("omp", "\x00"+roots.cacheRoot, "")
+	for _, targets := range state.Bindings {
+		local := targets["omp"]
+		for _, r := range []*receipt{local.Applied, local.Pending} {
+			if r != nil && r.Store == store {
+				return true
+			}
+		}
+	}
+	return false
 }
