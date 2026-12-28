@@ -62,6 +62,8 @@ Khác với `update`, `check` không bao giờ sửa đổi bất kỳ file nào
 
 ## Cài đặt từ đường dẫn cục bộ {#local-path-installs}
 
+Với từng skill cài từ đường dẫn cục bộ (kể cả khi chọn bằng `-s`), `check` báo **modified** nếu bản đã cài khác với hash đã ghi. Dùng `check <name> --diff` để xem danh sách file thay đổi. Vì không có commit đã ghi, lệnh cập nhật bỏ qua skill này ngay cả khi có `--merge`. Hãy lưu các chỉnh sửa ở nơi khác trước khi dùng `update <name> --force` để ghi đè bản đã cài.
+
 Một skill cài đặt từ một thư mục trên đĩa (`skillshare install /path/to/skill`) ghi nhận đường dẫn đó và hash của mọi file nó đã sao chép. `check` tính lại hash các file tại đường dẫn đó và báo cáo:
 
 - **up to date** — các file khớp với những gì đã cài đặt
@@ -213,7 +215,7 @@ Skill có `"status": "error"` bao gồm trường `message` khi lý do đã bi�
 Khi thư mục con của một skill bị đổi tên hoặc xóa ở thượng nguồn, `check` báo cáo nó là **stale**. Dùng `update --prune` để dọn dẹp các skill đã cũ.
 :::
 
-:::info Skill đã sửa cục bộ
+:::info Skill cài từ Git đã sửa cục bộ
 Một skill bạn đã sửa sau khi cài đặt được báo cáo là **modified**, ngay cả khi thượng nguồn có phiên bản mới hơn; `message` của nó khi đó kết thúc bằng `update available upstream` và `--json` đặt `"upstream_changed": true`. `update` để yên nó cho đến khi bạn chạy `skillshare update <name> --merge`, lệnh giữ thay đổi của bạn và hợp nhất thay đổi của thượng nguồn vào chúng, hoặc `skillshare update <name> --force`, lệnh loại bỏ thay đổi của bạn và cài đặt lại nó. File metadata của hệ điều hành (`.DS_Store`, `Thumbs.db`, `desktop.ini`) không tính là thay đổi cục bộ.
 
 Để xem thay đổi trước, chạy `skillshare check <name> --diff`. Nó lấy commit mà skill đã được cài đặt tại đó, nên diff chỉ cho thấy các sửa đổi của bạn ngay cả khi thượng nguồn đã đi tiếp:

@@ -18,11 +18,10 @@ import (
 type FileChange struct {
 	Path   string `json:"path"`
 	Status string `json:"status"` // "modified", "added" or "deleted"
-	Diff   string `json:"diff"`   // textdiff.Files; empty for archives without historical contents
+	Diff   string `json:"diff"`   // textdiff.Files; empty for archives and local paths
 }
 
-// ErrNoInstallRecord means the skill has no remote source with recorded file
-// hashes, so there is nothing to compare it with.
+// ErrNoInstallRecord means the skill has no usable file hashes from installation, so there is nothing to compare it with.
 var ErrNoInstallRecord = errors.New("no install record to compare with")
 
 // LocalChanges lists the files of the skill at dir whose hashes differ from
