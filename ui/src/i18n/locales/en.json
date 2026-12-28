@@ -252,6 +252,7 @@
   "backup.cleanup.title": "Cleanup Old Backups",
   "backup.empty.description": "Create your first backup to protect your target configurations",
   "backup.empty.title": "No backups found",
+  "backup.restore.originMismatch": "The backup kind or directory does not match {dest}. Inspect {entry} before recovering files manually.",
   "backup.restore.checkingTarget": "Checking target state...",
   "backup.restore.emptyOrMissing": "Target is empty or does not exist — safe to restore.",
   "backup.restore.overwriteWarning.one": "{count} item in the target folder will be deleted and replaced. This cannot be undone.",
