@@ -340,7 +340,7 @@ git stash pop
 
 ### Merge conflicts
 
-When both machines committed, `pull` merges them. Conflicts in `.metadata.json` resolve automatically. A conflict in any other file stops the pull, undoes the merge, and names the files:
+Even on the first pull, skillshare merges `.metadata.json` by entry and combines additions to the managed block in `.gitignore`. A rule removed on either machine stays removed. Conflicting edits outside the block still require manual resolution. Other conflicts stop the pull, undo the merge and list the affected files.
 
 ```
 $ skillshare pull

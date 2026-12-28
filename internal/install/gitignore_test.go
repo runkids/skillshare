@@ -199,3 +199,21 @@ func TestRemoveFromGitIgnore_NormalizesBackslashes(t *testing.T) {
 		t.Errorf("entry should have been removed, got:\n%s", string(content))
 	}
 }
+
+func TestMergeManagedGitignore(t *testing.T) {
+	block := func(entries string) []byte {
+		return []byte(gitignoreMarkerStart + "\n" + entries + gitignoreMarkerEnd + "\n")
+	}
+	base := block("_removed/\n")
+	local := block("_shared/\n_one/\n")
+	remote := block("_removed/\n_shared/\n_two/\n")
+	merged, ok := MergeManagedGitignore(base, local, remote)
+	if !ok || string(merged) != string(block("_shared/\n_one/\n_two/\n")) {
+		t.Fatalf("expected unique additions and the removal to survive, got %q", merged)
+	}
+	for _, bad := range [][]byte{nil, []byte(gitignoreMarkerStart), append(local, local...)} {
+		if _, ok := MergeManagedGitignore(base, bad, remote); ok {
+			t.Errorf("unexpected merge for %q", bad)
+		}
+	}
+}

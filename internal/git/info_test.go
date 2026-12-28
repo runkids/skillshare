@@ -1256,3 +1256,66 @@ func TestFirstPull_KeepsALocalOverride(t *testing.T) {
 		})
 	}
 }
+
+func TestFirstPull_MergesInstallRecords(t *testing.T) {
+	remote := createBareRemoteWithBranch(t, "main", map[string]string{
+		".metadata.json": `{"version":1,"entries":{"other":{"source":"remote"}}}`,
+	})
+	repo := initTestRepo(t)
+	runGit(t, repo, "remote", "add", "origin", remote)
+	if err := os.WriteFile(filepath.Join(repo, ".metadata.json"), []byte(`{"version":1,"entries":{"mine":{"source":"local"}}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "add", ".metadata.json")
+	runGit(t, repo, "commit", "-m", "local install")
+
+	if _, err := FirstPull(repo, false, install.ParseOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(repo)
+	if err != nil || !store.Has("mine") || !store.Has("other") || !HasUpstream(repo) {
+		t.Fatalf("expected both records and upstream tracking: %v, %v", store, err)
+	}
+	if status := runGit(t, repo, "status", "--porcelain"); status != "" {
+		t.Fatal(status)
+	}
+}
+
+func TestPullManagedIgnore(t *testing.T) {
+	const path = "skills/.gitignore"
+	const start = "# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n"
+	const end = "# END SKILLSHARE MANAGED\n"
+	for _, tc := range []struct {
+		name, base, local, other, want string
+	}{
+		{"first block", "", start + "_one/\n" + end, start + "_two/\n" + end, start + "_one/\n_two/\n" + end},
+		{"first block with local rule", "old\n", "old\nlocal\n\n" + start + "_one/\n" + end,
+			"old\n\n" + start + "_two/\n" + end, "old\nlocal\n\n" + start + "_one/\n_two/\n" + end},
+		{"keep user edits", "old\n" + start + "_shared/\n" + end, "new\n" + start + "_shared/\n_one/\n" + end,
+			"old\n" + start + "_shared/\n_two/\n" + end, "new\n" + start + "_shared/\n_one/\n_two/\n" + end},
+		{"user conflict", "old\n" + start + end, "mine\n" + start + "_one/\n" + end, "theirs\n" + start + "_two/\n" + end, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			remote := createBareRemoteWithBranch(t, "main", map[string]string{path: tc.base})
+			repo := cloneRepo(t, remote)
+			divergeFromRemote(t, remote, repo, [2]string{path, tc.other}, [2]string{path, tc.local})
+			_, err := PullWithProgress(repo, nil, nil)
+			want := tc.want
+			if want == "" {
+				var conflict *PullConflictError
+				if !errors.As(err, &conflict) || !slices.Equal(conflict.Paths(), []string{path}) {
+					t.Fatalf("expected a user conflict, got %v", err)
+				}
+				want = tc.local
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if got := runGit(t, repo, "show", "HEAD:"+path); got != strings.TrimSpace(want) {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+			if status := runGit(t, repo, "status", "--porcelain"); status != "" {
+				t.Fatal(status)
+			}
+		})
+	}
+}

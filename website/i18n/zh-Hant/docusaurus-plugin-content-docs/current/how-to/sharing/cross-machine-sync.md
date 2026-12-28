@@ -318,7 +318,7 @@ git stash pop
 
 ### Merge 衝突
 
-兩台機器都有 commit 時，`pull` 會把它們合併。`.metadata.json` 的衝突會自動解決。其他檔案的衝突則會讓 pull 停止、復原 merge，並列出衝突的檔案：
+第一次 pull 時也會逐筆合併 `.metadata.json`，並整合兩台機器在 `.gitignore` 受管區塊中新增的規則。任一端移除的規則會維持移除。區塊外的衝突仍需手動處理。 其他衝突會讓 pull 停止、復原合併並列出相關檔案。
 
 ```
 $ skillshare pull
