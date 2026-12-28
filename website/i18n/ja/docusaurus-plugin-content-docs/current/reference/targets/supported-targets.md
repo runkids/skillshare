@@ -222,12 +222,20 @@ skillshare は、共有の Universal target を含む **86 の組み込み targe
 [コード hooks](../commands/hooks.md#omp) には `omp` を使います。
 Skill の既定の保存先は global では `~/.omp/agent/skills`、project では `.omp/skills` です。
 OMP は global の `~/.agents/skills` と project の `.agents/skills`（`universal` が同期するフォルダ）、さらに project の `.claude/skills` も読むため、重複チェックと `analyze` の使用回数はそれを前提に扱います。`~/.claude/skills` を読むのは `skills.enableClaudeUser` 設定がオンのときだけで、デフォルトはオフです。
-Skill パスを省略した global OMP 設定だけが `PI_CODING_AGENT_DIR` に従います。
-前後の空白を除去し、空の値や相対パスでは標準の既定パスを使います。宣言済みの OMP アカウントの
-`config_dir` と一致する場合（シンボリックリンクを含む）、通常の `omp` は `~/.omp/agent/skills` を使い、
+global の Skill、`AGENTS.md`、`APPEND_SYSTEM.md` は `PI_CODING_AGENT_DIR` に従います。
+前後の空白を除去し、空の値や相対パスでは標準の既定パスを使います。
+`config.yaml` に保存された Skill パスは、`~/.omp/agent/skills` も含めてそのまま変わりません。
+変数の値が宣言済みの OMP または Pi アカウントの
+`config_dir` と一致する場合（シンボリックリンクを含む）、通常の `omp` は `~/.omp/agent` を使い、
 アカウントのフィルターを独立させます。Pi も同じ変数を使うため、OMP の自動検出には `~/.omp` が必要です。
-`init` と `target add` は選択した保存先を
-保存し、保存済みのパスは固定されます。明示的な Skill パスとアカウントの
+
+`PI_CODING_AGENT_DIR` を設定し、`pi` と `omp` の両方をオンにしている場合、どちらのツールもそこから読み込むため、
+2 つの target は 1 つの Skill フォルダと 1 つの `AGENTS.md` に同期します。フィルター、モード、命名が異なると、
+同期するたびに互いの結果を元に戻し、そのことが表示されます。`skillshare target pi --skills=false` のように
+片方の target の Skill をオフにすると、両方のツールはもう片方が同期する Skill を読み込みます。Pi は `@import` 行を読み込まないため、
+`pi` がオンの間、その `AGENTS.md` の共有指示には import モードを使えません。
+
+明示的な Skill パスとアカウントの
 `config_dir` が優先されます。OMP は
 `<skill>/SKILL.md` を 1 階層だけスキャンし、description を必須とします。Skillshare のデフォルトの
 flat な target 命名はこのレイアウトに合っています。`oh-my-pi` は Skill の target のエイリアスで、MCP の
@@ -315,13 +323,14 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `LETTA_CONFIG_DIR` | `letta` | skills は `~/.letta` ではなく変数のフォルダに置かれます |
 | `VIBE_HOME` | `vibe` | skills、`AGENTS.md` は `~/.vibe` ではなく変数のフォルダに置かれます |
 | `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents、`AGENTS.md` は `~/.config/opencode` ではなく変数のフォルダに置かれます |
+| `PI_CODING_AGENT_DIR` | `pi`、`omp` | skills、`AGENTS.md`、`APPEND_SYSTEM.md` は `~/.pi/agent` と `~/.omp/agent` ではなく変数のフォルダに置かれます。どちらのツールもこの変数を読むため、両方の target をオンにすると[そのフォルダを共有します](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` は変数のフォルダに置かれます。skills は Kilo が引き続き読み込む `~/.kilo/skills` のままです |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` とスキャン対象の `~/.config/goose/skills` は、すべてのプラットフォームで `<GOOSE_PATH_ROOT>/config` に置かれます。skills は `~/.agents/skills` のままです |
 | `CRUSH_SKILLS_DIR` | `crush` | skills は変数のフォルダに置かれます。このフォルダは `~` や `$HOME` などの変数で始まってもかまいません。Crush はほかの global の skills フォルダを読み込みません |
 
 `CRUSH_SKILLS_DIR` がない場合、Crush の `options.global_skills_paths` 設定もデフォルトの skills フォルダを置き換えます。skillshare はこの設定を、Crush がどこで起動しても読み込む設定から読みます。対象は、Windows 以外での `/etc/crush/crush.json`、global の `crush.json` と `crushrc`（`CRUSH_GLOBAL_CONFIG` が設定されている場合はそのフォルダ内のもの）、Crush のデータフォルダ（`CRUSH_GLOBAL_DATA`、なければ `XDG_DATA_HOME/crush`、それもなければ `~/.local/share/crush`、Windows では `%LOCALAPPDATA%\crush`）内の `crush.json`、global の `plugins` フォルダ内のスクリプトです。リストに Crush 自身の skills フォルダ（`~/.config/crush/skills`、または `XDG_CONFIG_HOME` 配下）が含まれていれば skills はそこに置かれ、含まれていなければリストの最初のフォルダに置かれます。skillshare は `crushrc` や plugin を実行しません。読み込むのは、`exit` または `return` する可能性のある行より前にある、最上位の単純な `option global-skill-path` 行だけです。それ以外の行はすべてスキップします。たとえば条件、ループ、関数の中にある行や、フォルダにコマンドやスクリプト自身が設定する変数が必要な行です。解析できないスクリプトもスキップします。そのような行がフォルダを設定する場合は、target に明示的な `skills` パスを設定してください。project 独自の `crush.json`、`crushrc`、plugin は Crush がその project で起動したときだけ適用されるため、target は移動しません。そのいずれかがリストを設定する場合は、target のフォルダもリストに加えてください。加えないと、その project では Crush が skills を読み込みません。
 
-`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` がそのツールの[アカウント](configuration.md#agent-config-dir)の `config_dir` を指している場合、そのシェルはそのアカウントのものなので、通常の `claude`、`codex`、`opencode` target はツール自身のフォルダのままになります。
+`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` がそのツールの[アカウント](configuration.md#agent-config-dir)の `config_dir` を指している場合、そのシェルはそのアカウントのものなので、通常の `claude`、`codex`、`opencode` target はツール自身のフォルダのままになります。`PI_CODING_AGENT_DIR` も同様です。Pi または OMP のアカウントを指している場合、`pi` と `omp` はどちらも自身のフォルダのままになります。
 
 ## エイリアス
 

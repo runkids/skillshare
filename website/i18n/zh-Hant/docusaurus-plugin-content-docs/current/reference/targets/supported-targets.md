@@ -216,11 +216,19 @@ skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。
 [程式碼 hooks](../commands/hooks.md#omp)。
 Skills 預設在全域會放到 `~/.omp/agent/skills`，在 project 中放到 `.omp/skills`。
 OMP 也會讀取全域的 `~/.agents/skills` 與 project 中的 `.agents/skills`（`universal` 同步的資料夾），以及 project 中的 `.claude/skills`，所以重疊檢查與 `analyze` 的使用次數都依此處理。只有在 `skills.enableClaudeUser` 設定開啟時它才會讀取 `~/.claude/skills`，預設是關閉的。
-只有省略 skill 路徑的全域 OMP 設定項目才遵循 `PI_CODING_AGENT_DIR`。
-會去除前後空白；空值或相對路徑使用標準預設路徑。若變數指向已宣告的 OMP 帳號
-`config_dir`（包含符號連結），一般 `omp` 仍使用 `~/.omp/agent/skills`，讓帳號篩選條件保持獨立。
+全域 skills、`AGENTS.md` 與 `APPEND_SYSTEM.md` 遵循 `PI_CODING_AGENT_DIR`。
+會去除前後空白；空值或相對路徑使用標準預設路徑。
+儲存在 `config.yaml` 中的 skill 路徑會維持原位，`~/.omp/agent/skills` 也一樣。
+若變數指向已宣告的 OMP 或 Pi 帳號的
+`config_dir`（包含符號連結），一般 `omp` 仍使用 `~/.omp/agent`，讓帳號篩選條件保持獨立。
 因為 Pi 也使用相同變數，自動偵測 OMP 需要 `~/.omp` 存在。
-`init` 和 `target add` 會儲存選定的目標路徑，已儲存的路徑保持固定。
+
+設定了 `PI_CODING_AGENT_DIR` 且 `pi` 和 `omp` 都開啟時，這兩個 target 會同步到同一個 skills 資料夾和同一份
+`AGENTS.md`，因為兩個工具都從那裡讀取。如果它們的篩選條件、模式或命名不同，每次同步都會復原另一方的結果，
+並顯示提示。請關閉其中一個的 skills，例如 `skillshare target pi --skills=false`；之後兩個工具都會讀取
+另一個 target 同步的 skills。Pi 不會讀取 `@import` 行，因此在 `pi` 開啟時，
+共享指令無法在該 `AGENTS.md` 中使用 import 模式。
+
 明確的 skill 路徑和帳號 `config_dir` 優先。OMP 只掃描
 一層 `<skill>/SKILL.md`，且要求必須有 description；Skillshare 預設的 flat target 命名
 符合這種結構。`oh-my-pi` 是 skill target 的別名；MCP client ID 為 `omp`。
@@ -307,13 +315,14 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `LETTA_CONFIG_DIR` | `letta` | Skills 放入變數所指的資料夾，而不是 `~/.letta` |
 | `VIBE_HOME` | `vibe` | Skills 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills、agents 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.config/opencode` |
+| `PI_CODING_AGENT_DIR` | `pi`、`omp` | Skills、`AGENTS.md` 與 `APPEND_SYSTEM.md` 放入變數所指的資料夾，而不是 `~/.pi/agent` 與 `~/.omp/agent`。兩個工具都會讀取這個變數，因此兩個 target 都開啟時，它們會[共用該資料夾](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入變數所指的資料夾。Skills 留在 `~/.kilo/skills`，Kilo 仍會讀取該資料夾 |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和它掃描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，所有平台皆然。Skills 留在 `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills 放入變數所指的資料夾，路徑可以用 `~` 或 `$HOME` 這類變數開頭。Crush 不會讀取其他全域 skills 資料夾 |
 
 沒有設定 `CRUSH_SKILLS_DIR` 時，Crush 的 `options.global_skills_paths` 設定也會取代它預設的 skills 資料夾。skillshare 會從 Crush 無論在哪裡啟動都會讀取的設定中讀取這個設定：非 Windows 系統上的 `/etc/crush/crush.json`、全域的 `crush.json` 與 `crushrc`（有設定 `CRUSH_GLOBAL_CONFIG` 時位於該資料夾）、Crush 的 data 資料夾（`CRUSH_GLOBAL_DATA`，沒有的話是 `XDG_DATA_HOME/crush`，再沒有則是 `~/.local/share/crush`，Windows 上則是 `%LOCALAPPDATA%\crush`）中的 `crush.json`，以及全域 `plugins` 資料夾中的腳本。清單包含 Crush 自己的 skills 資料夾（`~/.config/crush/skills`，或在 `XDG_CONFIG_HOME` 底下）時，skills 會放入該資料夾，否則放入清單中的第一個資料夾。skillshare 不會執行 `crushrc` 或 plugins。它只讀取它們最外層、位於任何可能 `exit` 或 `return` 的行之前的單純 `option global-skill-path` 行。其他行一律略過，例如寫在條件、迴圈或函式裡的行，或資料夾需要執行指令、或用到腳本自己設定的變數的行；無法解析的腳本也會略過。當這類行設定了資料夾時，請在 target 上設定明確的 `skills` 路徑。project 自己的 `crush.json`、`crushrc` 與 plugins 只在 Crush 從該 project 啟動時生效，所以不會移動 target。如果其中之一設定了這個清單，請把 target 的資料夾也加進去，否則 Crush 在該 project 裡讀不到你的 skills。
 
-當 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 或 `OPENCODE_CONFIG_DIR` 指向該工具某個[帳號](configuration.md#agent-config-dir)的 `config_dir` 時，這個 shell 屬於該帳號，所以一般的 `claude`、`codex` 或 `opencode` target 會維持使用該工具自己的資料夾。
+當 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 或 `OPENCODE_CONFIG_DIR` 指向該工具某個[帳號](configuration.md#agent-config-dir)的 `config_dir` 時，這個 shell 屬於該帳號，所以一般的 `claude`、`codex` 或 `opencode` target 會維持使用該工具自己的資料夾。`PI_CODING_AGENT_DIR` 也是如此：當它指向 Pi 或 OMP 的某個帳號時，`pi` 和 `omp` 都會維持使用各自的資料夾。
 
 ## 別名
 
