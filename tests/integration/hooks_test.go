@@ -382,6 +382,22 @@ func TestSyncAllHooksConflictStopsEveryResource(t *testing.T) {
 	}
 }
 
+func TestHooksImportRejectsUnknownNativeName(t *testing.T) {
+	for _, events := range []string{
+		`"Stop":[{"hooks":[{"type":"command","command":"echo mine"}]}]`,
+		`"Stop":[{"hooks":[{"type":"command","command":"echo mine"}]}],"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"echo other"}]}]`,
+	} {
+		sb := newHooksSandbox(t)
+		defer sb.Cleanup()
+		settings := filepath.Join(sb.Home, ".claude", "settings.json")
+		sb.WriteFile(settings, `{"hooks":{`+events+`}}`)
+		r := sb.RunCLI("hooks", "import", "stop", "--from", "claude", "-g")
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, `hook "stop" not found in claude`)
+		sb.RunCLI("hooks", "import", "--from", "claude", "-g").AssertOutputContains(t, "claude-stop")
+	}
+}
+
 func TestHooksImport_TakesOverAndPlansShowEventDetail(t *testing.T) {
 	sb := newHooksSandbox(t)
 	defer sb.Cleanup()
