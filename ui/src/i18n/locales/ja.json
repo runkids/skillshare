@@ -2722,7 +2722,7 @@
   "analyze.open": "コンテキストを分析",
   "analyze.tag.local": "ローカル",
   "analyze.tag.disabled": "無効",
-  "analyze.detail.local": "このスキルは skillshare のソースではなく、ターゲットのフォルダーに直接置かれています。ツールは読み込みますが、skillshare は管理しません。",
+  "analyze.detail.local": "ツールはこのスキルをターゲットのフォルダーから直接読み込みます。ユーザーや他のツールが置いたものか、同期されたコピーをユーザーが編集したものです。",
   "analyze.detail.disabled": ".skillignore で無効化されていますが、このターゲットはソースフォルダー全体を symlink しているため、ツールは引き続き読み込みます。",
   "layout.nav.context": "Context",
   "context.title": "Context",

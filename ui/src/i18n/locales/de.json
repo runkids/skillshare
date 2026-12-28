@@ -2722,7 +2722,7 @@
   "analyze.open": "Kontext analysieren",
   "analyze.tag.local": "lokal",
   "analyze.tag.disabled": "deaktiviert",
-  "analyze.detail.local": "Dieser Skill liegt direkt im Zielordner, nicht in der skillshare-Quelle. Das Tool lädt ihn, skillshare verwaltet ihn aber nicht.",
+  "analyze.detail.local": "Das Tool lädt diesen Skill direkt aus dem Zielordner: Du oder ein anderes Tool hat ihn dort abgelegt, oder er ist eine synchronisierte Kopie, die du bearbeitet hast.",
   "analyze.detail.disabled": "In .skillignore deaktiviert, aber dieses Ziel verlinkt den gesamten Quellordner per Symlink, daher lädt das Tool ihn weiterhin.",
   "layout.nav.context": "Context",
   "context.title": "Context",
