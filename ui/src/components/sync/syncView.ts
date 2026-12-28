@@ -61,6 +61,8 @@ const FOLDER_LINK = 'still a link to the whole source folder';
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
 const CONTENT_CHANGED = 'content changed';
+/** EditedCopyReason is also appended to rename previews, where the old path still holds the copy. */
+const EDITED_COPY = 'edited copy or unverifiable contents (sync --force to replace)';
 
 /** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason, ForeignExtraLinkReason) for a link of the user's own that sync keeps. */
 const FOREIGN_LINK = /^link (from another tool|that leads elsewhere)/;
@@ -162,10 +164,7 @@ export function resourceGroups(
               : 'sync.row.newLink',
           counts: true,
         });
-      else if (
-        item.action === 'update' &&
-        item.reason?.includes(', edited copy or unverifiable contents')
-      )
+      else if (item.action === 'update' && item.reason?.endsWith(', ' + EDITED_COPY))
         rows.push({
           ...row,
           icon: 'update',
@@ -198,7 +197,11 @@ export function resourceGroups(
           counts: true,
         });
       else if (item.action === 'skip')
-        rows.push({ ...row, ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')) });
+        rows.push({
+          ...row,
+          ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')),
+          ...(item.reason === EDITED_COPY && { diff: item.skill }),
+        });
     }
     if (rows.length)
       groups.push({
