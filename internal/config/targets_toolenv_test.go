@@ -470,6 +470,19 @@ func TestValidateExtras_ImportIgnoresTheVariableForSavedExtras(t *testing.T) {
 			}
 		})
 	}
+
+	// An instruction file the user set, and an account's, do not follow the variable.
+	custom, work := filepath.Join(home, "custom"), filepath.Join(home, ".codex-work")
+	for dir, target := range map[string]map[string]TargetConfig{
+		custom: {"codex": {Instructions: &TargetInstructionsConfig{Path: filepath.Join(custom, "AGENTS.md")}}},
+		work:   {"codex-work": {Agent: "codex", ConfigDir: work}},
+	} {
+		cfg := config(dir)
+		cfg.Targets = target
+		if err := cfg.ValidateExtras(); err == nil {
+			t.Errorf("import into %s was accepted", dir)
+		}
+	}
 }
 
 // A default path that skillshare wrote out stays with the plain target in an account's shell.

@@ -626,9 +626,9 @@ func RuntimeScanPaths(name string, isProject bool) []string {
 
 // ownInstructionsPath is the instruction file of a global target in its tool's own
 // folder, whatever the tool's folder variable says. path is the one the target has now,
-// which an account or an instructions path of the user's own keeps.
+// which an account and an instructions path of the user's own keep.
 func ownInstructionsPath(name string, tc TargetConfig, path string) string {
-	if tc.Agent != "" || tc.Instructions != nil && strings.TrimSpace(tc.Instructions.Path) != "" {
+	if tc.Instructions != nil && strings.TrimSpace(tc.Instructions.Path) != "" {
 		return path
 	}
 	spec, ok := globalSpec(name)
