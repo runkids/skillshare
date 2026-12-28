@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -16,11 +15,11 @@ import (
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
+	"skillshare/internal/plugin"
 	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/theme"
 	"skillshare/internal/ui"
-	"skillshare/internal/utils"
 	"skillshare/internal/validate"
 )
 
@@ -43,6 +42,7 @@ func cmdTarget(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -182,19 +182,14 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
-	// Expand ~
-	if utils.HasTildePrefix(path) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return fmt.Errorf("cannot expand path: %w", err)
-		}
-		path = filepath.Join(home, path[1:])
+	path, err := storedExtraTargetPath(modeGlobal, path)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
 	}
 
 	// Validate target path and get warnings. With skills off nothing is
 	// written there, so the folder need not exist yet.
 	var warnings []string
-	var err error
 	if noSkills {
 		err = validate.Path(path)
 	} else {
@@ -250,11 +245,11 @@ func reportTargetAdded(name, path string, noSkills, copyForced bool) {
 	}
 	if noSkills {
 		ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s (skills off)", name, shortenPath(path)), 0)
-		ui.Next(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
+		scopedNext(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
 		return
 	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s", name, shortenPath(path)), 0)
-	ui.Next("skillshare sync", "sync skills to this target")
+	scopedNext("skillshare sync", "sync skills to this target")
 }
 
 // targetAddAgentConfigDir adds another config directory of a built-in Agent, such as a
@@ -356,7 +351,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(targetName, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
+		backupPath, err := backup.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -377,8 +372,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if _, ok := removeSet[at.name]; !ok {
 			continue
 		}
-		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath, at.source)
+		bp, bErr := backup.CreateInDir(backupDir, backup.AgentsEntry(at.name), at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {
@@ -543,15 +537,8 @@ func targetRemove(args []string) error {
 				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
 			}
 		}
-		// Read the MCP config before it is saved without the target: afterwards its
-		// own name no longer resolves, so the config no longer loads.
 		if target.Agent != "" {
-			if warning := mcp.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				warnings = append(warnings, warning)
-			}
-			if warning := hooks.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				warnings = append(warnings, warning)
-			}
+			warnings = append(warnings, accountRemovalWarnings(targetName)...)
 		}
 		delete(cfg.Targets, targetName)
 		removed++
@@ -594,6 +581,16 @@ func previewUnavailable(path, sourcePath string, force bool) string {
 	}
 }
 
+func accountRemovalWarnings(name string) []string {
+	var warnings []string
+	for _, warn := range []func(string, string) string{mcp.ReferenceWarning, hooks.ReferenceWarning, plugin.ReferenceWarning} {
+		if warning := warn(config.ConfigPath(), name); warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	return warnings
+}
+
 func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	var warnings []string
@@ -603,6 +600,9 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error
 	}
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
+		if target.Agent != "" {
+			warnings = append(warnings, accountRemovalWarnings(targetName)...)
+		}
 		if !target.SkillsConfig().IsEnabled() {
 			ui.Row(ui.MarkNone, targetName, "would remove from config · skills off, folder left as is", width)
 			continue
@@ -725,7 +725,7 @@ func targetInfo(name string, args []string) error {
 
 	target, exists := cfg.Targets[name]
 	if !exists {
-		return fmt.Errorf("target '%s' not found. Use 'skillshare target list' to see available targets", name)
+		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)
 	}
 
 	// Apply filter updates if any
@@ -910,7 +910,7 @@ func (u targetSettingsUpdate) apply(settings parsedTargetSettingFlags) error {
 		ui.Warning("Agent include/exclude filters are ignored in symlink mode")
 	}
 	if changed {
-		ui.Next("skillshare sync", "apply the new settings")
+		scopedNext("skillshare sync", "apply the new settings")
 	}
 	return nil
 }
@@ -938,7 +938,7 @@ func showTargetInfo(cfg *config.Config, name string, target config.TargetConfig)
 		status, managed, local := sync.CheckStatusCopy(sc.Path, cfg.EffectiveSkillsSource())
 		statusLine = statusWithCounts(status, managed, "managed", local)
 	case effectiveMode == "merge":
-		status, linked, local := sync.CheckStatusMerge(sc.Path, cfg.EffectiveSkillsSource())
+		status, linked, local := sync.CheckStatusMerge(sc.Path, cfg.EffectiveSkillsSource(), sync.EffectiveFileIgnorePatterns(cfg.Ignore)...)
 		statusLine = statusWithCounts(status, linked, "linked", local)
 	default:
 		statusLine = sync.CheckStatus(sc.Path, cfg.EffectiveSkillsSource()).String()

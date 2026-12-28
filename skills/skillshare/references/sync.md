@@ -13,6 +13,8 @@
 
 Distribute skills from source to all targets using each target's sync mode (`merge` / `copy` / `symlink`).
 
+A single name such as `targets: cursor` means the same as `targets: [cursor]`. In merge and copy modes, if sync detects an unreadable `targets` field or `targets: ["*"]` on a skill or agent, it warns and keeps existing entries without adding new ones. Symlink mode links the entire directory.
+
 ```bash
 skillshare sync                # Execute (auto-detects mode)
 skillshare sync --all          # Sync skills + agents + extras + MCP + hooks
@@ -137,6 +139,8 @@ Even with `--force`, a skill is skipped if its source folder is a group (skills 
 target, and the `name:` in its `SKILL.md` to match, to collect it.
 
 ## commit and Git scope
+
+Resolve merge conflicts before `commit` or `push`, even for a dry run. Both leave untracked `.skillignore.local` and `.agentignore.local` files out. Git still includes changes to tracked copies.
 
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.
 Global `commit`, `push`, and `pull` use `git_root`: `skills` (default), `agents`,

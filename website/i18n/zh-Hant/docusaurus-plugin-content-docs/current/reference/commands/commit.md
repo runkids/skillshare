@@ -26,12 +26,14 @@ skillshare commit --dry-run               # 預覽
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` 會 stage skill source 目錄中的所有變更（寫入中斷留下的殘留資料夾除外），並建立一個 git commit。它不需要 remote，也絕不會執行 `git push`。合併仍有未解決的衝突時，`commit` 會停止並列出相關檔案；請先用 `git add` 和 `git commit` 完成合併。
+未追蹤的 `.skillignore.local` 和 `.agentignore.local` 只保留在本機。Git 已追蹤的檔案仍會提交變更。即使是預演，也請先解決合併衝突。
+
+`commit` 會 暫存指定 Git 儲存庫中符合條件的變更（寫入中斷留下的殘留資料夾除外），並建立一個 git commit。它不需要 remote，也絕不會執行 `git push`。合併仍有未解決的衝突時，`commit` 會停止並列出相關檔案；請先用 `git add` 和 `git commit` 完成合併。
 
 ## Options
 

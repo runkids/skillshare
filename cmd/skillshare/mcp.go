@@ -412,9 +412,7 @@ func printMCPPlan(p *mcp.Plan, asJSON bool) error {
 		return json.NewEncoder(os.Stdout).Encode(p)
 	}
 	printMCPSource(p.SourcePath)
-	for _, notice := range p.Notices {
-		ui.Warning("%s", notice)
-	}
+	printPlanWarnings(p.Notices)
 	// mcp.projects puts one server into several roots; name the file only then.
 	seen := map[string]int{}
 	names := make([]string, len(p.Changes))
@@ -440,7 +438,7 @@ func printMCPPlan(p *mcp.Plan, asJSON bool) error {
 		}
 		ui.Row(mark, c.Name, c.Action+"  "+ui.DimText(detail), width)
 	}
-	if len(p.Changes) == 0 {
+	if len(p.Changes) == 0 && len(p.Notices) == 0 {
 		fmt.Println()
 		ui.Done(ui.MarkNone, "No MCP servers configured", 0)
 		ui.Next("skillshare mcp add", "add one")

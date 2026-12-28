@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"skillshare/internal/sourcewalk"
 )
 
 // Layouts a local-path install records in MetadataEntry.Layout.
@@ -148,7 +150,7 @@ func isSkillFileOnlyLocalInstall(source *Source, destPath, sourceDir string) boo
 	if len(entry.FileHashes) == 0 {
 		return false
 	}
-	hashes, err := ComputeFileHashes(source.Path)
+	hashes, err := ComputeFileHashes(sourcewalk.Canonical(source.Path))
 	if err != nil {
 		return false
 	}

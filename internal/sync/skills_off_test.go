@@ -301,7 +301,7 @@ func TestCleanMovedProjectDirs_KeepsLinkThatReplacedACopy(t *testing.T) {
 	own := filepath.Join(root, "own", "alpha")
 	mustWrite(t, filepath.Join(own, "SKILL.md"), "# own")
 	dirLink(t, filepath.Join(dir, "alpha"), own)
-	if err := WriteManifest(dir, &Manifest{Managed: map[string]string{"alpha": "checksum", "beta": "checksum"}}); err != nil {
+	if err := WriteManifest(dir, &Manifest{Managed: map[string]string{"alpha": "checksum", "beta": deliveredChecksum(t, filepath.Join(dir, "beta"))}}); err != nil {
 		t.Fatal(err)
 	}
 

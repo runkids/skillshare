@@ -15,8 +15,8 @@ import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import { formatAgentDisplayName } from '../../lib/resourceNames';
 import { shortenHome } from '../../lib/paths';
-import { groupByFile as hookFiles } from '../hooks/hooksView';
-import { groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
+import { groupByFile as hookFiles, hookMessage } from '../hooks/hooksView';
+import { describeMessage, groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
 
 export type Part = 'skill' | 'agent' | 'extra' | 'mcp' | 'hooks';
 export type RowIcon = 'add' | 'adopt' | 'update' | 'remove' | 'kept' | 'conflict';
@@ -61,6 +61,8 @@ const FOLDER_LINK = 'still a link to the whole source folder';
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
 const CONTENT_CHANGED = 'content changed';
+/** EditedCopyReason is also appended to rename previews, where the old path still holds the copy. */
+const EDITED_COPY = 'edited copy or unverifiable contents (sync --force to replace)';
 
 /** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason, ForeignExtraLinkReason) for a link of the user's own that sync keeps. */
 const FOREIGN_LINK = /^link (from another tool|that leads elsewhere)/;
@@ -162,6 +164,15 @@ export function resourceGroups(
               : 'sync.row.newLink',
           counts: true,
         });
+      else if (item.action === 'update' && item.reason?.endsWith(', ' + EDITED_COPY))
+        rows.push({
+          ...row,
+          icon: 'update',
+          text: force ? 'sync.row.forceReplace' : null,
+          detail: item.reason,
+          counts: true,
+          edited: true,
+        });
       else if (item.action === 'update')
         rows.push({
           ...row,
@@ -176,6 +187,14 @@ export function resourceGroups(
           // Only a copy is reported with this reason, including an agent copied where file links are unavailable.
           ...(item.reason === CONTENT_CHANGED && { diff: item.skill }),
         });
+      else if (item.reason === 'edited copy or unverifiable contents (sync --force to remove)')
+        rows.push({
+          ...row,
+          icon: force ? 'remove' : 'kept',
+          text: force ? 'sync.row.prune' : 'sync.row.kept',
+          counts: force,
+          edited: true,
+        });
       else if (item.action === 'prune')
         rows.push({
           ...row,
@@ -186,7 +205,11 @@ export function resourceGroups(
           counts: true,
         });
       else if (item.action === 'skip')
-        rows.push({ ...row, ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')) });
+        rows.push({
+          ...row,
+          ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')),
+          ...(item.reason === EDITED_COPY && { diff: item.skill }),
+        });
     }
     if (rows.length)
       groups.push({
@@ -554,6 +577,12 @@ export const countEdited = (groups: ChangeGroup[]) =>
 export const MCP_CHANGED = 'mcp-changed';
 /** Thrown when the hooks plan no longer matches the one on screen. */
 export const HOOKS_CHANGED = 'hooks-changed';
+/** Why a sync stopped, in words to show. */
+export function runErrorText(t: (key: string) => string, err: unknown) {
+  const { message } = err as Error;
+  if (message === MCP_CHANGED) return t('sync.mcpChanged');
+  return message === HOOKS_CHANGED ? t('sync.hooksChanged') : message;
+}
 
 /** The plan's changes for one mcp.projects root. */
 export const projectChanges = (plan: MCPPlan | null | undefined, root: string) =>
@@ -783,4 +812,30 @@ export function skippedHintKeys(d: DiffTarget) {
     keys.push('sync.skipped.hintSelection' as const);
   if (d.sharedNameSkippedCount) keys.push('sync.skipped.hintSharedName' as const);
   return keys;
+}
+
+/** Reasons the status mark already says; a row shows only the ones that add something. */
+const IMPLIED = new Set([
+  'sync.row.newLink',
+  'sync.row.newCopy',
+  'sync.row.updateLink',
+  'sync.row.updateCopy',
+  'sync.row.prune',
+  'sync.row.extraCreate',
+  'sync.row.extraUpdate',
+  'sync.row.mcp.add',
+  'sync.row.mcp.update',
+  'sync.row.mcp.remove',
+  'sync.row.hooks.add',
+  'sync.row.hooks.update',
+  'sync.row.hooks.remove',
+]);
+
+/** Why a row changes, when its status mark does not already say it. */
+export function rowReason(t: (key: string) => string, r: ChangeRow) {
+  if (r.text && !IMPLIED.has(r.text)) return t(r.text);
+  if (!r.detail) return '';
+  if (r.part === 'mcp') return describeMessage(t, r.detail);
+  if (r.part === 'hooks') return hookMessage(t, r.detail);
+  return r.detail;
 }

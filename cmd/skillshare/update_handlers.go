@@ -201,7 +201,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, up
 		printUpdateRow(ui.MarkFail, repoName, "uncommitted changes", 0)
 		printLocalChanges(res)
 		fmt.Println()
-		ui.Next("skillshare update "+repoName+" --force", "discard them and update, despite audit findings")
+		scopedNext("skillshare update "+repoName+" --force", "discard them and update, despite audit findings")
 		reason := &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
 		result := updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: reason.Error()}}}
 		if uc.opts.merge {
@@ -226,7 +226,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, up
 		return updateResult{skipped: 1}, nil
 	}
 
-	ui.Next("skillshare sync", "link the changes into your targets")
+	scopedNext("skillshare sync", "link the changes into your targets")
 	return updateResult{updated: 1}, nil
 }
 
@@ -317,9 +317,16 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			for _, f := range conflict.Files {
 				ui.Note(f)
 			}
-			ui.Next("skillshare check "+skillName+" --diff", "see your changes",
+			scopedNext("skillshare check "+skillName+" --diff", "see your changes",
 				"skillshare update "+skillName+" --force", "discard them and reinstall")
 			return updateResult{skipped: 1, items: []updateJSONItem{mergeConflictItem(skillName, err)}}, fmt.Errorf("merge conflicts in %s", skillName)
+		}
+
+		var kept *install.FolderKeptError
+		if errors.As(err, &kept) {
+			item, warning := keptFolder(skillName, kept)
+			printWarningLines([]string{warning}, uc.opts.jsonOutput)
+			return updateResult{skipped: 1, items: []updateJSONItem{item}, resolveWarnings: []string{warning}}, nil
 		}
 
 		// Stale skill: subdir deleted from upstream
@@ -327,7 +334,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			// A merge reaches here with an edited skill, which only --force may discard.
 			if modified {
 				printUpdateRow(ui.MarkWarn, skillName, "stale — deleted upstream · kept for its local changes", 0)
-				ui.Next("skillshare check "+skillName+" --diff", "see your changes",
+				scopedNext("skillshare check "+skillName+" --diff", "see your changes",
 					"skillshare update "+skillName+" --prune --force", "discard them and remove the skill")
 				return updateResult{skipped: 1}, nil
 			}
@@ -373,7 +380,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 
 	// updateSingleSkill prints this with what the update found upstream.
 	if len(uc.newUpstream) == 0 {
-		ui.Next("skillshare sync", "link the changes into your targets")
+		scopedNext("skillshare sync", "link the changes into your targets")
 	}
 
 	if modified {
@@ -382,24 +389,24 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	return updateResult{updated: 1}, nil
 }
 
-// previewRefusal returns why the update a dry run previews would keep a folder
-// install as it is: something was added to it.
+// previewRefusal returns why the update a dry run previews would keep the
+// installed skill as it is, as far as can be told without a fetch.
 func previewRefusal(uc *updateContext, skillPath string, meta *install.MetadataEntry, merge bool) error {
-	newVersion := ""
-	if source, err := install.RecordedSource(meta, uc.parseOpts); err == nil {
-		newVersion = source.Path
+	source, err := install.RecordedSource(meta, uc.parseOpts)
+	if err != nil {
+		source = nil // the update reports it
 	}
 	opts := uc.makeInstallOpts()
 	if merge {
 		opts.MergeBase = meta
 	}
-	return opts.CheckFolderUpdate(skillPath, newVersion, meta)
+	return opts.CheckUpdate(source, skillPath, meta)
 }
 
 // printModifiedSkillNext suggests what to do with a skill update skipped
 // because of its local edits.
 func printModifiedSkillNext(name string) {
-	ui.Next("skillshare check "+name+" --diff", "see the changes",
+	scopedNext("skillshare check "+name+" --diff", "see the changes",
 		"skillshare update "+name+" --merge", "keep them and merge upstream changes",
 		"skillshare update "+name+" --force", "discard them and reinstall")
 }
@@ -479,12 +486,11 @@ func (e *offBranchError) Error() string { return "not on the tracked branch: " +
 // merge merges the skill's local edits into the update (update --merge).
 // Returns (updated, installResult, error).
 func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *install.MetadataEntry, merge bool) (bool, *install.InstallResult, error) {
-	if uc.opts.dryRun {
-		return false, nil, previewRefusal(uc, skillPath, cachedMeta, merge)
-	}
-
 	if _, err := os.Stat(skillPath); err != nil {
 		return false, nil, nil
+	}
+	if uc.opts.dryRun {
+		return false, nil, previewRefusal(uc, skillPath, cachedMeta, merge)
 	}
 
 	meta := cachedMeta

@@ -5,6 +5,8 @@ and MCP client support are identical.
 
 ## Global Targets
 
+The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
+
 Only a global OMP config entry with its skills path omitted follows
 `PI_CODING_AGENT_DIR`, after trimming whitespace. Empty or relative values use
 `~/.omp/agent/skills`. When the override matches a declared OMP account's
@@ -232,7 +234,9 @@ to `projects/<name>` under the extras source (relative resolves against it); `ta
 to the folder (relative paths resolve against it and cannot leave it). They sync with
 `sync --all` / `sync extras` / `project sync` / `--sync` as `<name>@<extra>`, skip a missing
 folder, move with `localize`/`share`, show in `project show` (`extras` in JSON), and
-`project remove` restores their targets. Renaming the project moves the default source. A
+`project remove` restores their targets. Renaming the project writes
+`source: projects/<old name>` on extras without one, so they keep their folder. A project
+later given the old name defaults to that folder too; set `source` on one of them. A
 top-level directory extra whose source holds theirs (one named `projects`) fails sync. The
 `skillshare extras <project>@<extra>` and the dashboard Extras page edit them (target paths
 relative to the folder; `remove --prune` clears what they delivered).
@@ -308,9 +312,10 @@ metadata:
 ---
 ```
 
-- Skills **without** `targets` sync to all targets (backward compatible)
+- Dashboard target overrides for installed skills take precedence over `SKILL.md`. Without a target list or override, all targets are eligible, subject to filters.
 - `check` warns about unknown target names in the `targets` field
 - Works with both global and project mode target names
+- A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project (both `.agents/skills`), not globally. An agent file's `targets` compares agents folders instead
 
 ## Sync Modes
 
@@ -338,11 +343,13 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 
 ## Safety
 
-Unlink targets with `target remove`: it removes the link itself and leaves the linked destination alone.
+Use `target remove` to detach a target. When another target uses the same skills folder, only the configuration entry is removed. A user-owned link to a dotfiles folder stays in place and cleanup happens in its destination.
 If a skill can't be copied back, its target keeps its links and config entry, and the command exits
 with an error; `--all` still removes the targets without a failure. A target
 whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask
 the user before adding `--force`, which removes the links and the target without copying those skills back.
+
+If you remove the account `work`, check the warnings for plugin bindings and MCP targets. Run `skillshare plugin remove review --target work -g` to drop just that binding. This leaves the former account’s native installation alone. For each affected MCP server, run `skillshare mcp edit docs --target cursor -g` to reassign it or `skillshare mcp remove docs -g` to remove it. Replace the example names with yours. If `mcp.targets` includes `work`, remove it there first. Finish all repairs before syncing.
 
 Inspect whether a path is a symlink before filesystem operations. Removing a symlink
 itself and traversing its target are different operations; `target remove` handles the

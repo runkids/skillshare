@@ -48,7 +48,7 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 
 `check` inspects your source directory and reports update status for:
 
-1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind. A repository checked out on another branch than the one it records reports `"status": "error"` with a message such as `checked out feature, tracking main`, because [`update`](./update.md#handling-conflicts) skips it
+1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind. A repository checked out on another branch than the one it records reports `"status": "error"` with a message such as `checked out feature, tracking main`, because [`update`](./update.md#handling-conflicts) skips it. A [linked checkout](./link.md) instead reports `"status": "local"` when it is off its recorded branch, or when it is clean and origin has no branch with the same name. Its message then says why, such as `not checked: checked out feature, tracking main`, and this is not a failure
 2. **Installed skills (with metadata)** — Compares installed version against the remote HEAD. When they differ, a skill installed from a repository subfolder is still up to date if that subfolder did not change
 3. **Stale skills** — Detects skills whose subdirectory was deleted from the upstream repository
 4. **Locally modified skills** — Compares the files of a skill installed from a repository with the files recorded at install time, and reports `"status": "modified"` when you edited, added, or deleted any of them
@@ -248,10 +248,13 @@ skillshare check -p --json             # JSON output for project
 
 ```bash
 skillshare check agents              # Check all agents
+skillshare check agents reviewer -G team  # Check one agent plus all agents in team/
 skillshare check agents --json       # JSON output for agents
 skillshare check agents -p           # Check project agents
 skillshare check --all               # Check skills and agents together
 ```
+
+Names and `--group` select agents as in [`update agents`](/docs/reference/commands/update): every agent matched by either is checked once, and a name or group that matches no agent makes the command exit with code `1` before anything is checked.
 
 Each agent is compared with the branch or local folder it was installed from. When that branch has moved on but the agent's file did not change, the agent is still up to date. An agent you edited since install is reported as drifted; when upstream also has a newer version, its `message` ends with `update available upstream`, `--json` sets `"upstreamChanged": true`, and `skillshare update agents <name> --merge` merges it. An agent whose recorded source was lost by an earlier `update agents` reports `error` and asks you to reinstall it; see [Troubleshooting](/docs/troubleshooting/common-errors#agent-source-lost).
 

@@ -88,16 +88,18 @@ func (uc *updateContext) isProject() bool {
 
 func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 	opts := install.InstallOptions{
-		ParseOptions:   uc.parseOpts,
-		Force:          true,
-		AuditOverride:  uc.opts.force,
-		Reinstall:      uc.opts.force,
-		Update:         true,
-		SkipAudit:      uc.opts.skipAudit,
-		AuditThreshold: uc.opts.threshold,
-		SourceDir:      uc.sourcePath,
-		SourceFollow:   uc.follow,
-		AuditConfirm:   uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
+		ParseOptions:    uc.parseOpts,
+		Force:           true,
+		AuditOverride:   uc.opts.force,
+		Reinstall:       uc.opts.force,
+		Update:          true,
+		SkipAudit:       uc.opts.skipAudit,
+		AuditThreshold:  uc.opts.threshold,
+		SourceDir:       uc.sourcePath,
+		SourceFollow:    uc.follow,
+		UpdateAll:       uc.opts.all,
+		UpdateScopeFlag: hintFlag,
+		AuditConfirm:    uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
 	}
 	if uc.isProject() {
 		opts.AuditProjectRoot = uc.projectRoot
@@ -132,6 +134,19 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	recordRefusal := func(t updateTarget, err error) {
 		refused = append(refused, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 		result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
+	}
+
+	var keptWarnings []string
+	// recordKept records a folder that --all left alone, if that is what err says.
+	recordKept := func(name string, err error) bool {
+		var kept *install.FolderKeptError
+		if !errors.As(err, &kept) {
+			return false
+		}
+		item, warning := keptFolder(name, kept)
+		result.record(item)
+		keptWarnings = append(keptWarnings, warning)
+		return true
 	}
 
 	recordFailure := func(name, kind string, err error) {
@@ -312,6 +327,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 						result.updated++
 						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "merged"})
 						auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
+					case recordKept(t.name, err):
 					case isSecurityError(err):
 						result.securityFailed++
 						blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -438,7 +454,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
 			var nested *install.NestedSkillError
-			if errors.As(err, &nested) {
+			if uc.opts.dryRun {
+				recordFailure(t.name, "skill", err) // only reported, never pruned
+			} else if recordKept(t.name, err) {
+				// reported with the results
+			} else if errors.As(err, &nested) {
 				recordRefusal(t, err)
 			} else if isStaleError(err) {
 				if uc.opts.prune {
@@ -466,7 +486,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		} else {
 			result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 		}
-		if installRes != nil {
+		if installRes != nil && installRes.Action != "up-to-date" {
 			auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, installRes))
 		}
 		progressBar.Increment()
@@ -485,6 +505,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	if !uc.opts.dryRun {
 		blocked, declined := uc.splitDeclined(blockedEntries)
 		displayUpdateBlockedSection(blocked)
+		printWarningLines(keptWarnings, uc.opts.jsonOutput)
+		result.resolveWarnings = keptWarnings
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
@@ -568,7 +590,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	if (result.updated > 0 || result.pruned > 0 || installedNew > 0) && !uc.opts.dryRun {
 		next = append(next, "skillshare sync", "link the changes into your targets")
 	}
-	ui.Next(append(next, uc.upstreamNext()...)...)
+	scopedNext(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
 	if len(refused) > 0 {
@@ -688,7 +710,8 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 
 	changed := false
 	for _, name := range prunedNames {
-		if store.Has(name) {
+		if entry := store.Get(name); entry != nil {
+			store.RemoveTargetOverrides(install.KeyToRelPath(name, entry))
 			store.Remove(name)
 			changed = true
 		}

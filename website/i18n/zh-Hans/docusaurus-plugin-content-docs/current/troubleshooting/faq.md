@@ -207,7 +207,7 @@ targets:
 
 **需要留意的地方：**
 - **名称冲突**——如果两个工具都安装了同名 Skill，以最后一次 sync/install 为准。避免用两个工具安装同一个 Skill。
-- **copy 模式更激进**——在 copy 模式下（`skillshare target universal --mode copy`），skillshare 每次 sync 都会覆盖受管理的目录。如果 npx skills 在两次 sync 之间修改了同名 Skill，skillshare 会将其替换掉。merge 模式（默认）只创建 symlink，对共存来说更安全。
+- **copy 模式** — 如果其他工具编辑了副本，正常更新时会保留副本并发出警告。使用 `sync --force` 覆盖前，请先用 `skillshare diff` 检查。
 - **`npx skills list` 不会显示 skillshare 的 Skill**——npx skills CLI 是通过一个锁文件（`~/.agents/.skill-lock.json`）追踪安装内容的，而不是扫描目录。由 skillshare 同步的 Skill 不会出现在 `npx skills list -g` 中，但 Agent CLI **能**看到它们。
 - **其他 Agent 专属 Target 依然有用**——`universal` 和 `claude` 指向不同的路径（`~/.agents/skills` 与 `~/.claude/skills`）。同时选用两者是安全的，也不算多余。
 
@@ -323,9 +323,7 @@ description: Works everywhere
 ---
 ```
 
-**如果这个警告来自第三方 Skill**，说明该 Skill 作者使用了不受支持的写法。你可以：
-1. **忽略这个警告**——该 Skill 仍然能安装，只是不会自动过滤到特定 Target
-2. **Fork 并修复**——在该 Skill 的 `SKILL.md` 中移除或修正 `targets` 字段
+第三方 Skill 如果使用 `["*"]`，请改填需要的 Target 名称。修正或移除字段前，merge 和 copy 不会新增该 Skill。
 
 完整规范参见 [Skill Format — `targets`](/docs/understand/skill-format#targets)。
 

@@ -154,6 +154,14 @@ func TestHasRemote(t *testing.T) {
 	}
 }
 
+func TestComparisonBranchDetached(t *testing.T) {
+	repo := initTestRepo(t)
+	runGit(t, repo, "checkout", "--detach")
+	if branch, err := ComparisonBranch(repo); err != nil || branch != "HEAD" {
+		t.Fatalf("detached branch = %q, %v", branch, err)
+	}
+}
+
 func TestGetCurrentBranch(t *testing.T) {
 	repo := initTestRepo(t)
 	branch, err := GetCurrentBranch(repo)

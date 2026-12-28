@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Skill の同期を停止
 
 ### target add
 
+グローバルモードの CLI は相対パスを現在のディレクトリを基準に絶対パスで保存します。ダッシュボードや設定ファイルでは絶対パスか `~/` で始まるパスを使います。
+
 Skill 同期のための新しい Target を追加します。
 
 ```bash
@@ -76,6 +78,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 `--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP、hooks に対応し、`--data-dir` を付けた場合は plugin にも対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応し、`config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` である場合は plugin にも対応します。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
 
 この種の Target の削除が MCP を理由に失敗することはありません。`mcp.targets` やサーバーの `targets` にまだその名前が残っていても、`skillshare target remove` は Target を削除し、そちらからも名前を取り除くよう警告します。
+
+アカウント `work` を削除するときは、プラグインの紐付けと MCP のターゲットに関する警告を確認してください。`skillshare plugin remove review --target work -g` は紐付けだけを解除し、元のアカウントにインストールされたプラグインは残します。該当する MCP サーバーごとに `skillshare mcp edit docs --target cursor -g` でターゲットを変更するか、`skillshare mcp remove docs -g` でサーバーを削除します。例の名前は実際の名前に置き換えてください。`mcp.targets` に `work` がある場合は、先にそこから削除してください。すべて修正してから同期します。
 
 ### target remove
 

@@ -451,20 +451,23 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				return pErr
 			}
 			if o.json {
-				return json.NewEncoder(os.Stdout).Encode(struct {
+				if err := json.NewEncoder(os.Stdout).Encode(struct {
 					*plugin.Plan
 					Bundles []bundle.CheckResult `json:"bundles,omitempty"`
-				}{Plan: p, Bundles: bResults})
+				}{Plan: p, Bundles: bResults}); err != nil {
+					return err
+				}
+			} else {
+				if len(p.Changes) > 0 {
+					printPluginPlan(p)
+				}
+				ui.Section("Unpacked plugins (bundles)")
+				printBundleCheckResults(bResults)
 			}
-			if len(p.Changes) > 0 {
-				printPluginPlan(p)
+			if slices.ContainsFunc(bResults, func(b bundle.CheckResult) bool { return b.Status == "error" }) {
+				return pluginJSONWritten(o, fmt.Errorf("some unpacked plugins could not be checked"))
 			}
-			ui.Section("Unpacked plugins (bundles)")
-			printBundleCheckResults(bResults)
-			if p.Blocked {
-				return pluginJSONWritten(o, fmt.Errorf("plugin changes are blocked"))
-			}
-			return nil
+			return pluginJSONWritten(o, pluginPlanError(p))
 		}
 	case "update":
 		if r.Name != "" {
@@ -544,10 +547,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 	case "remove":
-		if r.Name != "" {
+		if r.Name != "" && len(r.Targets) == 0 {
 			if has, _ := bundleSvc.HasBundle(r.Name); has {
-				packages, packagesErr := s.BoundPackages(ctx)
-				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
+				packages, err := s.BoundPackagesFor(ctx, r)
+				if err != nil {
+					return err
+				}
+				if packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
 					release, err := lockBundleProject(bundleSvc, o.dryRun, o.json)
 					if err != nil {
@@ -631,17 +637,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		if bundleUpdateErr != nil {
 			return pluginJSONWritten(o, bundleUpdateErr)
 		}
-		if p.Blocked {
-			return pluginJSONWritten(o, fmt.Errorf("plugin changes are blocked"))
-		}
-		if o.dryRun {
-			for _, c := range p.Changes {
-				if c.Failed {
-					return pluginJSONWritten(o, fmt.Errorf("some plugin changes failed"))
-				}
-			}
-		}
-		return nil
+		return pluginJSONWritten(o, pluginPlanError(p))
 	}
 	if p.Blocked && !o.json {
 		// Say which targets block and why; applying would only say that something does.
@@ -714,6 +710,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		return pluginJSONWritten(o, err)
 	}
 	return err
+}
+
+func pluginPlanError(p *plugin.Plan) error {
+	if p.Blocked {
+		return fmt.Errorf("plugin changes are blocked")
+	}
+	for _, c := range p.Changes {
+		if c.Failed {
+			return fmt.Errorf("some plugin changes failed")
+		}
+	}
+	return nil
 }
 
 // pluginJSONWritten keeps an error from adding a line after the plan or result

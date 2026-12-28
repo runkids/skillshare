@@ -1,22 +1,20 @@
 import { ApiError } from '../../api/client';
-import type { BackupRetention, FileBackupVersion } from '../../api/client';
+import type { BackupInfo, BackupRetention, FileBackupVersion } from '../../api/client';
 import type { MCPBackup } from '../../api/mcp';
 import type { useT } from '../../i18n';
 import type { Locale } from '../../i18n/locales';
 import { shortenHome } from '../../lib/paths';
 
-/** One folder in a snapshot: an agents snapshot is stored under `<target>-agents`. */
+/** One folder in a snapshot. Agents are stored under `<target>-agents`, and so are the skills of a
+ *  target with that name, so the server says which it is. */
 export interface BackupItem {
   name: string;
   target: string;
   kind: 'skills' | 'agents';
 }
 
-export function backupItem(name: string): BackupItem {
-  return name.endsWith('-agents')
-    ? { name, target: name.slice(0, -'-agents'.length), kind: 'agents' }
-    : { name, target: name, kind: 'skills' };
-}
+export const backupItems = (b: BackupInfo): BackupItem[] =>
+  (b.entries ?? []).map(({ name, target, kind }) => ({ name, target, kind }));
 
 /** `''` keeps everything, `agents` only agents folders, anything else one target's folders. */
 export function filterItems(items: BackupItem[], filter: string): BackupItem[] {

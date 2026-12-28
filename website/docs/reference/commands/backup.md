@@ -247,6 +247,8 @@ Agents have their own backup flow that runs alongside skill backups, with two di
 └── cursor/
 ```
 
+A small hidden file beside each folder, such as `.claude-agents.origin.json`, records whether it holds skills or agents and which folder it was made from. `restore` uses it to [ask before restoring into another folder](/docs/reference/commands/restore#other-folder).
+
 **Project mode is the inverse of skills.** In project mode (`-p`), `backup` refuses to back up skill targets but **does** back up agent targets. The error you'll see if you forget the `agents` filter:
 
 ```

@@ -446,7 +446,7 @@ func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 	writeSizedSkill(t, src, "notes", 10)
 	writeSizedSkill(t, src, "tools/notes", 10)
 	s.skillsStore.Set("notes", &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
-	names, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk())
+	names, _, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk(), nil, s.projectRoot)
 	if err != nil || len(names) != 1 || names[0] != "notes" {
 		t.Errorf("updatable skills = %v, err = %v", names, err)
 	}

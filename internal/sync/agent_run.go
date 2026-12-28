@@ -71,6 +71,18 @@ func PrunedAgentCopies(mode, targetDir string, agents []resource.DiscoveredResou
 	return set
 }
 
+// AgentsToKeep adds entries with unreadable restrictions to the prune set
+// only. They must not be written to a target while their scope is unknown.
+func AgentsToKeep(selected, all []resource.DiscoveredResource) []resource.DiscoveredResource {
+	kept := selected[:len(selected):len(selected)]
+	for _, a := range all {
+		if !a.Disabled && holdTarget(a.Targets) {
+			kept = append(kept, a)
+		}
+	}
+	return kept
+}
+
 // RunAgentSync filters agents for each target, syncs or transforms them into
 // the target's agents path, and prunes orphans left by earlier syncs.
 func RunAgentSync(targets []AgentTarget, agents []resource.DiscoveredResource, opts AgentRunOptions) []AgentTargetResult {
@@ -110,7 +122,17 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 			res.Warnings = append(res.Warnings, t.Name+": agents "+w)
 		}
 	}
-	filtered = FilterAgentsByTarget(filtered, t.Name)
+	for _, a := range filtered {
+		if warning := targetRestrictionWarning(a.Targets); warning != "" {
+			res.Warnings = append(res.Warnings, t.Name+": "+a.RelPath+": "+warning)
+		}
+	}
+	if warning := AgentFolderWarning(opts.Source, t.Name, t.Config); warning != "" {
+		res.Warnings = append(res.Warnings, warning)
+		return res
+	}
+	filtered, warnings := SelectTargetAgents(filtered, t.Name, t.Config)
+	res.Warnings = append(res.Warnings, warnings...)
 
 	spec, err := opts.ResolveExtension(t.Config.Extension)
 	if err != nil {
@@ -155,6 +177,7 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	if !opts.Force {
 		empty = NewEmptyAgentSources(t.Path, opts.Source)
 	}
+	filtered = AgentsToKeep(filtered, agents)
 	switch mode {
 	case "copy":
 		res.Pruned, res.PruneErr = PruneOrphanAgentCopies(t.Path, filtered, outputExt, empty, opts.DryRun)

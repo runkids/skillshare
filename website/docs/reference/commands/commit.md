@@ -27,12 +27,14 @@ Use [`push`](./push.md) when you want to commit **and** push to a git remote.
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` stages all changes in the skills source directory, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`. While a merge has unresolved conflicts, `commit` stops and names the files; finish the merge with `git add` and `git commit` first.
+Untracked `.skillignore.local` and `.agentignore.local` stay local. Git still includes changes to tracked copies. Resolve merge conflicts first, even for a dry run.
+
+`commit` stages eligible changes in the configured Git repository, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`. While a merge has unresolved conflicts, `commit` stops and names the files; finish the merge with `git add` and `git commit` first.
 
 ## Options
 

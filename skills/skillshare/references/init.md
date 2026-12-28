@@ -26,6 +26,8 @@ Initialize skillshare configuration (global or project).
 | `--no-skill` | Skip built-in skill installation |
 | `-n, --dry-run` | Preview changes |
 
+New `skills` and `root` repositories get `* -text` in `.gitattributes` so Git preserves file bytes across different `core.autocrlf` settings. This keeps installation and audit hashes valid. Existing repositories, remote checkouts and existing attributes keep their own rules. For an older repository, review local changes on the machine with the original files, add the rule if compatible, then commit and push the attributes and original files together. The rule alone cannot restore bytes Git already converted. When connecting a remote, only a fresh setup that confirmed the remote has no attributes and needs no initial pull adds this default.
+
 ### AI Usage (Non-Interactive)
 
 Without a terminal, `init` asks nothing and uses the defaults: every detected tool, every existing skill imported, git on, built-in skill installed, then a first sync. Each decision is printed with the flag that changes it.

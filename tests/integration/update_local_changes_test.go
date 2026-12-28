@@ -258,3 +258,43 @@ func TestUpdateAllDryRun_ShowsLocalEdits(t *testing.T) {
 		t.Errorf("dry run = %+v, want one skipped item per skill", out)
 	}
 }
+
+func TestUpdate_ScopedSuggestions(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	project := sb.SetupProjectDir("claude")
+	repo := filepath.Join(sb.Root, "repo")
+	const original = "---\nname: notes\ndescription: Notes\n---\nOriginal\n"
+	sb.WriteFile(filepath.Join(repo, "notes", "SKILL.md"), original)
+	initGitRepo(t, repo)
+	run := func(args ...string) *testutil.Result {
+		return sb.RunCLIInDir(project, args...)
+	}
+	global := filepath.Join(sb.SourcePath, "notes", "SKILL.md")
+	local := filepath.Join(project, ".skillshare", "skills", "notes", "SKILL.md")
+	for _, scope := range []string{"-g", "-p"} {
+		run("install", "file://"+repo, "-s", "notes", scope).AssertSuccess(t)
+	}
+	sb.WriteFile(global, original+"Global edit")
+	sb.WriteFile(local, original+"Project edit")
+	for _, scope := range []string{"-g", "-p"} {
+		run("target", "missing", scope).AssertAnyOutputContains(t, "skillshare target list "+scope)
+		for _, name := range []string{"notes", "--all"} {
+			result := run("update", name, scope)
+			result.AssertAnyOutputContains(t, "skillshare check notes --diff "+scope)
+			result.AssertAnyOutputContains(t, "skillshare update notes --merge "+scope)
+			result.AssertAnyOutputContains(t, "skillshare update notes --force "+scope)
+		}
+		run("check", "notes", "--diff", scope).AssertAnyOutputContains(t, "skillshare update notes --force "+scope)
+		run("check", scope).AssertAnyOutputContains(t, "skillshare check <name> --diff "+scope)
+	}
+	run("update", "notes", "--force", "-g").AssertSuccess(t)
+	if sb.ReadFile(global) != original || sb.ReadFile(local) != original+"Project edit" {
+		t.Fatal("the global reinstall should leave the project edit alone")
+	}
+	run("status", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
+	run("disable", "notes", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
+	run("target", "claude", "--mode", "copy", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
+}

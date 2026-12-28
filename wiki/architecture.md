@@ -125,14 +125,15 @@ cap, and known character limits are review warnings. Guidance paths inside a pro
 external sources remain absolute. GET reports file-based configuration state,
 never agent reads. Fresh-session read events provide manual verification only.
 
-Memory tools offer a selectable brief, a manual save/read/cleanup check,
-retrospective and Dreaming prompts, guidance copy and refresh.
+The Memory tab opens with a manual save/read/cleanup check, a selectable brief
+and review prompts; before setup, its empty state lists them. Guidance copy is
+in the connection settings, refresh beside the note search.
 The dashboard links to Memory. The recent endpoint includes the source root
 without extra note reads. Retrospectives review available session evidence
 for durable lessons and separate memory proposals from project-check advice.
 Dreaming can synthesize saved lessons with multi-session provenance; no private
-history scan or transcript archive is required. Three inline modes show concise
-steps with full scoped prompts collapsed by default. Tools stay disabled until
+history scan or transcript archive is required. The dialog shows the full
+scoped prompt. Copying stays disabled until
 the overview confirms global/project scope and, for projects, the project root.
 Both review prompts require versioned CLI writes and stop on a source mismatch,
 unavailable CLI, or conflict. The built-in skill routes

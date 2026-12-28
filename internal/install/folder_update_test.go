@@ -18,12 +18,6 @@ func TestCheckFolderAdditions_LeavesOtherStatesToTheUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	store := NewMetadataStore()
-	store.Set("solo/extra", &MetadataEntry{Source: "/elsewhere/extra"})
-	if err := store.Save(root); err != nil {
-		t.Fatal(err)
-	}
-	opts := InstallOptions{SourceDir: root}
 	hashes := map[string]string{"SKILL.md": "sha256:x"}
 	for name, tc := range map[string]struct {
 		dir   string
@@ -36,9 +30,6 @@ func TestCheckFolderAdditions_LeavesOtherStatesToTheUpdate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if err := CheckFolderAdditions(tc.dir, filepath.Join(root, tc.dir), filepath.Join(root, "no-source"), tc.entry, nil); err != nil {
 				t.Errorf("got %v, want no error", err)
-			}
-			if err := opts.CheckFolderUpdate(filepath.Join(root, tc.dir), filepath.Join(root, "no-source"), tc.entry); err != nil {
-				t.Errorf("dry run: got %v, want no error", err)
 			}
 		})
 	}
@@ -76,5 +67,38 @@ func TestIsFolderInstall_KnowsASkillWhoseFileIsGone(t *testing.T) {
 	}
 	if IsFolderInstall(dir, &MetadataEntry{}) {
 		t.Error("a skill whose record lists no files is no folder of skills")
+	}
+}
+
+// A skill whose upstream did not change is left as it is, so a dry run does not
+// refuse one for the link it lies under.
+func TestCheckUpdate_LeavesSkillUnderLinkToTheUpdate(t *testing.T) {
+	root := t.TempDir()
+	createLocalSkillSource(t, root, "elsewhere/solo")
+	if err := os.Symlink(filepath.Join(root, "elsewhere"), filepath.Join(root, "group")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	opts := InstallOptions{SourceDir: root}
+	source := &Source{Type: SourceTypeArchive}
+	if err := opts.CheckUpdate(source, filepath.Join(root, "group", "solo"), &MetadataEntry{}); err != nil {
+		t.Errorf("got %v, want no error", err)
+	}
+}
+
+func TestInstall_FolderOfSkillsNeedsNoSkillFile(t *testing.T) {
+	source, src := filepath.Join(t.TempDir(), "pack"), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), []byte("# Alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := ParseSource(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Install(parsed, filepath.Join(src, "pack"), InstallOptions{SourceDir: src})
+	if err != nil || len(result.Warnings) > 0 {
+		t.Errorf("warnings = %v, error = %v; want none", result.Warnings, err)
 	}
 }

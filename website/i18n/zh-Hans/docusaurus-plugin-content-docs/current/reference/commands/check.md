@@ -47,7 +47,7 @@ result=$(skillshare check --json)
 
 `check` 会检查你的 source 目录，并报告以下内容的更新状态：
 
-1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它
+1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它。[链接的 checkout](./link.md) 如果不在所记录的分支上，或者没有未提交的更改且 origin 上没有同名分支，则改为报告 `"status": "local"`。此时会附带说明原因的消息，例如 `not checked: checked out feature, tracking main`，这不算失败
 2. **已安装 skills（带 metadata）**——将已安装版本与 remote HEAD 进行比较。两者不同时，从仓库子文件夹安装的 skill 只要该子文件夹没有变化，仍算 up to date
 3. **过时的 skills**——检测哪些 skill 的子目录已在 upstream 仓库中被删除
 4. **本地修改过的 skills**——将从仓库安装的 skill 的文件与安装时记录的文件进行比较，如果你编辑、添加或删除了其中任何文件，则报告 `"status": "modified"`
@@ -247,10 +247,13 @@ skillshare check -p --json             # project 的 JSON 输出
 
 ```bash
 skillshare check agents              # 检查所有 agents
+skillshare check agents reviewer -G team  # 检查一个 agent 以及 team/ 中的所有 agents
 skillshare check agents --json       # agents 的 JSON 输出
 skillshare check agents -p           # 检查 project agents
 skillshare check --all               # 同时检查 skills 和 agents
 ```
+
+名称和 `--group` 选择 agents 的方式与 [`update agents`](/docs/reference/commands/update) 相同：匹配任意一项的 agent 都会检查一次；只要有一个名称或 group 没有匹配到 agent，命令就会在检查开始前以代码 `1` 退出。
 
 每个 agent 都会与安装时的分支或本地文件夹比较。该分支有新的 commit、但 agent 文件没有变化时，仍算 up to date。安装后被你编辑过的 agent 会被报告为 drifted；当 upstream 也有更新版本时，其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstreamChanged": true`，并且可用 `skillshare update agents <name> --merge` 合并。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
 

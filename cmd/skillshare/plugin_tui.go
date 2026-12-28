@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -221,7 +222,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		r.Name = choices[idx[0]].name
 	default:
 		if r.Name == "" && !r.All && r.Action != "sync" && r.Action != "check" {
-			packages, err := s.BoundPackages(ctx)
+			packages, err := s.BoundPackagesFor(ctx, r)
 			if err != nil {
 				return err
 			}
@@ -254,13 +255,21 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 				return err
 			}
 		}
-		packages, err := s.BoundPackages(ctx)
+		packages, err := s.BoundPackagesFor(ctx, r)
 		if err != nil {
 			return err
 		}
 		targets := []string{}
 		items := []checklistItemData{}
-		for _, definition := range s.TargetDefinitions() {
+		definitions := s.TargetDefinitions()
+		if r.Action == "remove" {
+			for _, target := range slices.Sorted(maps.Keys(packages[r.Name].Bindings)) {
+				if !slices.ContainsFunc(definitions, func(d plugin.TargetDefinition) bool { return d.Target == target }) {
+					definitions = append(definitions, plugin.TargetDefinition{Target: target, Label: target + " (account removed)", Operations: []string{"remove"}})
+				}
+			}
+		}
+		for _, definition := range definitions {
 			target := definition.Target
 			action := r.Action
 			if action == "unimport" {

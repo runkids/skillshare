@@ -485,6 +485,8 @@ skills/                         ~/.cursor/skills/
 
 merge와 copy mode 모두 관리 중인 skill을 추적하기 위해 `.skillshare-manifest.json`을 씁니다. copy mode에서는 checksum이 incremental sync를 가능하게 합니다(변경되지 않은 skill은 건너뜀). `--force`는 모두 덮어씁니다.
 
+원본에서 스킬이 사라져도 copy 및 merge 모드에서는 `--force`를 지정하지 않는 한 수정되었거나 확인할 수 없는 스킬 복사본을 유지합니다.
+
 ### Symlink Mode
 
 ```

@@ -72,11 +72,13 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 在 **让目标读取这些笔记** 选择 **连接** 或 **设置**，选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。预览后若文件变动，需重新确认。 如果同时读到两种模式（`mixed_modes`），请在 **Extras → AGENTS.md** 从其中一个文件移除整段 `skillshare:memory`（含首尾标记），只保留一份。 保留其他内容与指派，修改前会备份。
 
-先连接至少一个目标，再选择 **记忆工具 → 检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
+先连接至少一个目标，再选择 Memory 标签页最上方的 **检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
 
-**记忆工具 → 复制指引** 会复制第一个已设置的模式，默认为 `passive`。要指定模式可在连接窗口选择，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
+在 **让目标读取这些笔记** 打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
 
 ### `extras init`
+
+全局模式下，CLI 会将目标相对路径转换为基于当前目录的绝对路径保存。在仪表板或配置文件中，请使用绝对路径或以 `~/` 开头的路径。
 
 创建一个新的 extra 资源类型。
 
@@ -203,7 +205,7 @@ skillshare extras source            # 显示当前值
 skillshare extras source <path>     # 设置新值
 ```
 
-不带参数时，显示当前的 `extras_source` 路径（若为自动检测则显示 `(default)`）。带路径参数时，更新 global 配置中的 `extras_source`。
+不带参数时，显示当前的 `extras_source` 路径（若为自动检测则显示 `(default)`）。指定路径时，如果已设置 `sources.extras`，则更新该字段，否则更新 `extras_source`。执行 `skillshare extras source '~/shared'` 时，skillshare 会将 `~` 展开为用户主目录。
 
 文件不会被移动，请自行移动。如果之后旧文件夹仍然存在，请运行 `skillshare sync extras --force`：普通的 sync 会保留指向旧文件夹的链接，就像保留任何指向 source 之外的链接一样。
 
@@ -637,6 +639,12 @@ extras 则显示在 **Folders & files**。在那里，**添加 Extra** 提供 **
 每个 target 都有 **文件名**，单个文件可以使用 `merge`、`copy` 或 `import`。单个文件的 **名称** 会跟随
 文件名去掉扩展名自动填入（`APPEND_SYSTEM.md` 会填成 `APPEND_SYSTEM`），直到你自己输入名称为止。控制台不会编辑
 文件内容；请直接编辑 source 文件。
+
+### `prepend` / `append`
+
+在 `prepend` 或 `append` 模式下，手动编辑的区块会标为 `modified`，同步和两种模式间的切换都会停止。对于手动编辑过的区块，改用 `import` 时预览和同步也会停止。请先将修改保存到来源，再移除区块。切换到 `copy`、`merge` 或 `symlink` 如果会移除手动编辑的区块，普通文件会先收到警告并备份，预览只会警告。如果是符号链接，预览、同步和还原都会停止，以保留链接指向的文件内容。
+
+先把需要保留的修改复制到源文件，再从目标文件移除整个区块（包括首尾标记），然后重新同步。
 
 ### 一个文件夹，多个文件
 

@@ -9,6 +9,7 @@ Remove a link created by [`skillshare link`](./link.md), or any first-level link
 
 ```bash
 skillshare unlink _dev-skills              # Remove the link
+skillshare unlink dev-skills               # Same link (leading _ is optional)
 skillshare unlink _team -p                 # Remove a project source link
 skillshare unlink -- -local                # End options for a name starting with -
 ```
@@ -29,7 +30,7 @@ Next
 
 ## What Happens
 
-`unlink` moves only the link entry to trash, including when the linked folder itself contains `SKILL.md`. The dashboard **Unlink** action does the same. The trash lists it as `link → <target>`, and `skillshare trash restore <name>` recreates the link (or junction), never a copy of its target. Run `skillshare sync` afterwards to remove its skills from your targets. `unlink` also forgets the install records, audit acceptances and target overrides kept at or below that link name; its target remains untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name. To drop such an entry and its pin, run `skillshare uninstall <name>/<skill> -p` and confirm, or add `--force` in a script, before you link another folder under that name. To link the same folder again with its records, use `skillshare trash restore <name>` instead of `link`.
+`unlink` moves only the link entry to trash, including when the linked folder itself contains `SKILL.md`. When `<name>` has no leading `_` and does not exist in the source, `unlink` matches a first-level link named `_<name>` instead (an existing entry at the typed name takes precedence). Only the CLI accepts this shorthand. The dashboard removes only the selected link. Restore it by its stored name, e.g. `skillshare trash restore _dev`. The trash lists it as `link → <target>`, and `skillshare trash restore <name>` recreates the link (or junction), never a copy of its target. Run `skillshare sync` afterwards to remove its skills from your targets. `unlink` also forgets the install records, audit acceptances and target overrides kept at or below that link name; its target remains untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name. To drop such an entry and its pin, run `skillshare uninstall <name>/<skill> -p` and confirm, or add `--force` in a script, before you link another folder under that name. To link the same folder again with its records, use `skillshare trash restore <name>` instead of `link`.
 
 If metadata cleanup fails after the link moves to trash, the CLI and dashboard warn that its record may remain. The unlink is already complete: resolve the metadata error before installing again instead of retrying the absent link.
 

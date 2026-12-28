@@ -1108,3 +1108,16 @@ func TestGitOutsideSource(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleSetGitRootRemoteLeavesAttributesToRemote(t *testing.T) {
+	s, _ := newTestServer(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/git/root", strings.NewReader(`{"scope":"skills","remoteURL":"https://example.com/skills.git"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("set root: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(filepath.Join(s.cfg.EffectiveGitRoot(), ".gitattributes")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected attributes when connecting remote: %v", err)
+	}
+}

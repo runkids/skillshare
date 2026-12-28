@@ -26,12 +26,14 @@ commit**과 함께** git remote에 push까지 하고 싶다면 [`push`](./push.m
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit`은 skills source 디렉터리의 모든 변경 사항(쓰기가 중단되어 남은 폴더 제외)을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다. 병합에 해결되지 않은 충돌이 있으면 `commit`은 중단되고 해당 파일을 표시합니다. 먼저 `git add`와 `git commit`으로 병합을 완료하세요.
+Git에서 추적하지 않는 `.skillignore.local`과 `.agentignore.local`은 로컬에 남습니다. 이미 추적하는 파일의 변경은 포함됩니다. 미리 보기 전에도 병합 충돌을 해결하세요.
+
+`commit`은 설정한 Git 저장소의 대상 변경 사항(쓰기가 중단되어 남은 폴더 제외)을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다. 병합에 해결되지 않은 충돌이 있으면 `commit`은 중단되고 해당 파일을 표시합니다. 먼저 `git add`와 `git commit`으로 병합을 완료하세요.
 
 ## 옵션
 

@@ -29,7 +29,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -167,6 +167,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # 重複は自動的に排除される
 skillshare uninstall frontend/hooks -G frontend --force  # hooks は 1 回だけ削除される
+skillshare uninstall frontend frontend/hooks --force  # hooks を含む frontend を 1 回だけ削除
 ```
 
 ## プラグインバンドルの Skill
@@ -257,7 +258,7 @@ uninstall された skill は完全に削除されるのではなく、**trash �
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -276,8 +277,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 大規模なバッチでは、簡略化されたフォーマットが使われます。
@@ -293,8 +294,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 誤って uninstall した skill を復元するには:
@@ -351,7 +352,7 @@ skillshare uninstall agents tutor reviewer -f  # 複数の agent を削除
 skillshare uninstall agents --all              # すべての agent を削除
 ```
 
-Agent の uninstall は skill と同じ trash-and-retain の挙動に従います（trash に移動され、7 日間保持）。`--all` は `.agentignore` で無効化された agent をそのまま残します。削除するには名前を指定するか `--group` を使います。agent のパス（`archive/reviewer`）または flat name を指定すると、無効化されていてもその agent が選ばれます。複数の agent が共有する agent 名だけを指定した場合は、有効な agent が優先されます。背景情報は [Agents](/docs/understand/agents) を参照してください。
+Agent の uninstall は skill と同じ trash-and-retain の挙動に従います（trash に移動され、7 日間保持）。`--all` は `.agentignore` で無効化された agent をそのまま残します。削除するには名前を指定するか `--group` を使います。agent のパス（`archive/reviewer`）または flat name を指定すると、無効化されていてもその agent が選ばれ、両方が一致する場合はパスが優先されます。複数の agent が共有する agent 名だけを指定した場合は、有効な agent が優先されます。背景情報は [Agents](/docs/understand/agents) を参照してください。
 
 ## 関連項目
 

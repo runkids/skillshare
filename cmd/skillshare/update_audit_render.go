@@ -260,7 +260,7 @@ func displayModifiedWarning(modified []string) {
 	for _, name := range modified {
 		ui.Row(ui.MarkWarn, name, modifiedSkillReason, width)
 	}
-	ui.Note("Run 'skillshare check <name> --diff' to see the changes. Update with --merge to keep them and merge upstream changes, or --force to discard them and reinstall")
+	ui.Note("Run 'skillshare check <name> --diff" + hintFlag + "' to see the changes. Update with --merge to keep them and merge upstream changes, or --force to discard them and reinstall")
 }
 
 // displayNotMergedSection lists skills an update --merge left unchanged: a
@@ -278,7 +278,7 @@ func displayNotMergedSection(entries []batchBlockedEntry) {
 	for _, e := range entries {
 		ui.Row(ui.MarkFail, e.name, e.errMsg, width)
 	}
-	ui.Note("Kept the local versions. Run 'skillshare check <name> --diff' to see your changes, or update with --force to discard them and reinstall")
+	ui.Note("Kept the local versions. Run 'skillshare check <name> --diff" + hintFlag + "' to see your changes, or update with --force to discard them and reinstall")
 }
 
 // displayMissingTrackedReposWarning warns about tracked repos declared in

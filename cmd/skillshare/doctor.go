@@ -541,15 +541,36 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 		return
 	}
 
-	agentCount := 0
-	entries, _ := os.ReadDir(agentsSource)
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	entries, err := os.ReadDir(agentsSource)
+	if err != nil {
+		ui.Row(ui.MarkFail, "Agents", "cannot be read: "+err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("agents_source", checkError, fmt.Sprintf("Agents source cannot be read: %v", err), nil)
+		return
+	}
+	agentCount := countSourceAgents(agentsSource)
+	var unfollowedLinks []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			agentCount++
+		// Discovery takes a link named *.md as an agent, whatever it points to.
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			continue
+		}
+		path := filepath.Join(agentsSource, e.Name())
+		if info, infoErr := e.Info(); infoErr == nil && utils.IsLinkMode(path, info.Mode()) {
+			target, statErr := os.Stat(path)
+			if statErr != nil || target.IsDir() {
+				unfollowedLinks = append(unfollowedLinks, e.Name())
+			}
 		}
 	}
 	ui.Row(ui.MarkOK, "Agents", shortenPath(agentsSource)+ui.DimText(" · "+plural(agentCount, "agent")), doctorWidth)
 	result.addCheck("agents_source", checkPass, fmt.Sprintf("Agents source: %s (%d agents)", agentsSource, agentCount), nil)
+	for _, name := range unfollowedLinks {
+		message := name + ": not followed by agent discovery; its contents are invisible to skillshare"
+		ui.Row(ui.MarkNone, "Agents link", message, doctorWidth)
+		result.addInfo("agents_source_links", message)
+	}
 }
 
 func checkSymlinkSupport(result *doctorResult) {
@@ -741,7 +762,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %s", name, strings.Join(targetIssues, ", ")))
 			hasError = true
 		} else {
-			cached := displayTargetStatus(target, cfg.EffectiveSkillsSource(), mode, row)
+			cached := displayTargetStatus(target, cfg.EffectiveSkillsSource(), mode, row, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 			cache[name] = cached
 			if cached.needsSync {
 				result.suggest("skillshare sync", "bring the targets up to date")
@@ -821,7 +842,7 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 	return targetIssues
 }
 
-func displayTargetStatus(target config.TargetConfig, source, mode string, row func(mark, kind, text string)) cachedTargetStatus {
+func displayTargetStatus(target config.TargetConfig, source, mode string, row func(mark, kind, text string), ignorePatterns []string) cachedTargetStatus {
 	sc := target.SkillsConfig()
 	var statusWord, detail string
 	var cached cachedTargetStatus
@@ -830,7 +851,7 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 
 	switch mode {
 	case "merge":
-		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source)
+		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
 		cached.status = status
 		switch status {
 		case sync.StatusMerged:
@@ -1389,7 +1410,7 @@ func orphanNames(name string, target config.TargetConfig, defaultMode string, ma
 	if err != nil {
 		return nil
 	}
-	valid := resolution.ValidTargetNames()
+	valid := resolution.NamesToKeep(getTargetMode(sc.Mode, defaultMode), sc.Path, manifest)
 	legacy := resolution.LegacyNames(getTargetMode(sc.Mode, defaultMode), sc.Path, manifest)
 	return func(entry string) bool {
 		_, isLegacy := legacy[entry]
