@@ -190,3 +190,30 @@ func TestCheck_Stale_SplitSkillIsPruned(t *testing.T) {
 		t.Error("update --all --prune kept the stale skill")
 	}
 }
+
+// Upstream still has a skill whose SKILL.md was only spelled in another case,
+// so --prune must not remove it.
+func TestUpdate_PruneKeepsSkillWithRenamedSkillFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+
+	remoteRepo := filepath.Join(sb.Root, "one.git")
+	workClone := filepath.Join(sb.Root, "one-work")
+	gitInit(t, remoteRepo, true)
+	gitClone(t, remoteRepo, workClone)
+	sb.WriteFile(filepath.Join(workClone, "one", "SKILL.md"), "# One")
+	gitAddCommit(t, workClone, "add skill")
+	gitPush(t, workClone)
+	sb.RunCLI("install", "file://"+remoteRepo+"//one", "-g").AssertSuccess(t)
+
+	run(t, workClone, "git", "mv", "one/SKILL.md", "one/skill.md")
+	gitAddCommit(t, workClone, "rename the file")
+	gitPush(t, workClone)
+
+	// The exit code depends on whether the disk ignores case.
+	result := sb.RunCLI("update", "--all", "--prune", "-g")
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "one", "SKILL.md")) {
+		t.Errorf("--prune removed a skill upstream still has:\n%s%s", result.Stdout, result.Stderr)
+	}
+}
