@@ -1927,3 +1927,68 @@ func TestGlobalExtraRejectsEmptyTarget(t *testing.T) {
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--file", "GUIDE.md", "--target", "", "-g").AssertFailure(t)
 }
+
+func TestExtrasRefuseAnotherExtrasDirectoryLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "-g", "--no-copy", "--targets", "claude", "--no-skill", "--no-git").AssertSuccess(t)
+	target := filepath.Join(sb.Home, ".claude", "rules")
+	sb.RunCLI("extras", "init", "team", "--target", target, "--mode", "symlink", "--no-tui", "-g").AssertSuccess(t)
+	root := filepath.Join(filepath.Dir(sb.ConfigPath), "extras")
+	team := filepath.Join(root, "team", "rule.md")
+	sb.WriteFile(team, "Team rule")
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	before := sb.ReadFile(sb.ConfigPath)
+	r := sb.RunCLI("extras", "init", "mine", "--target", target, "--no-tui", "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "team")
+	if sb.ReadFile(sb.ConfigPath) != before {
+		t.Error("conflicting init changed the configuration")
+	}
+
+	// A configuration saved by an older version must also fail before writing.
+	sb.WriteFile(filepath.Join(root, "mine", "rule.md"), "Private text")
+	sb.WriteConfig(fmt.Sprintf("source: %s\nextras:\n  - name: team\n    targets:\n      - path: %s\n        mode: symlink\n  - name: mine\n    targets:\n      - path: %s\n        mode: copy\n", sb.SourcePath, target, target))
+	r = sb.RunCLI("sync", "extras", "--force", "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "team")
+	if got := sb.ReadFile(team); got != "Team rule" {
+		t.Fatalf("team source overwritten: %q", got)
+	}
+}
+
+func TestExtrasProjectSourceProtectedDuringSync(t *testing.T) {
+	for _, tc := range []struct {
+		name, target, file string
+		args               []string
+	}{
+		{"json", ".claude/rules", "rule.md", []string{"sync", "--all", "--json", "-p", "--force"}},
+		{"nested", ".claude", "rules/rule.md", []string{"sync", "extras", "-p", "--force"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			extras := filepath.Join(root, ".skillshare", "extras")
+			team := filepath.Join(extras, "team", "rule.md")
+			sb.WriteFile(team, "Team rule")
+			sb.WriteFile(filepath.Join(extras, "mine", tc.file), "Private text")
+			sb.WriteProjectConfig(root, `targets: [claude]
+extras:
+  - name: team
+    targets: [{path: .claude/rules, mode: symlink}]
+  - name: mine
+    targets: [{path: `+tc.target+`, mode: copy}]
+`)
+			r := sb.RunCLIInDir(root, tc.args...)
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, "team")
+			if tc.name == "json" && sb.FileExists(filepath.Join(root, ".claude", "rules")) {
+				t.Fatal("sync created the team target despite invalid configuration")
+			}
+			if got := sb.ReadFile(team); got != "Team rule" {
+				t.Fatalf("team source overwritten: %q", got)
+			}
+		})
+	}
+}

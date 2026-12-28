@@ -157,3 +157,26 @@ func TestValidateExtras_ProjectImportMeetsProjectInstructionPaths(t *testing.T) 
 		t.Fatalf("ValidateExtras() = %v, want an import refusal", err)
 	}
 }
+
+func TestProjectValidateExtras_DirectoryOwnership(t *testing.T) {
+	root := t.TempDir()
+	cfg := ProjectConfig{Extras: []ExtraConfig{
+		{Name: "mine", Targets: []ExtraTargetConfig{{Mode: "copy"}}},
+		{Name: "team", Source: "shared", Targets: []ExtraTargetConfig{{Path: ".claude/rules", Mode: "symlink"}}},
+	}}
+	for _, path := range []string{"shared", "shared/nested", ".claude/rules", ".claude/rules/nested"} {
+		cfg.Extras[0].Targets[0].Path = path
+		if err := cfg.ValidateExtras(root); err == nil || !strings.Contains(err.Error(), "team") {
+			t.Errorf("expected %s to conflict with team, got %v", path, err)
+		}
+	}
+	cfg.Extras[0].Targets[0].Path = ".claude/rules-other"
+	if err := cfg.ValidateExtras(root); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Extras[1].Targets[0].Mode = "merge"
+	cfg.Extras[0].Targets[0].Path = ".claude/rules"
+	if err := cfg.ValidateExtras(root); err != nil {
+		t.Fatalf("ordinary shared directory: %v", err)
+	}
+}

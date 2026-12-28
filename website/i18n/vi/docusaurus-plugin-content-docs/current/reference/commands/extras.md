@@ -436,6 +436,8 @@ skillshare extras remove app@rules --prune
 | `import` | Chỉ [extras một file](#single-file-extras): một dòng `@<source file>` trong file target |
 | `prepend` / `append` | Chỉ [extras một file](#single-file-extras): nội dung của source trong một khối được quản lý ở đầu hoặc cuối file target |
 
+Không thể chọn thư mục nguồn, đích `symlink` hoặc thư mục con của một trong hai thư mục này của một extra dạng thư mục khác làm đích. Quy tắc này áp dụng ngay cả khi liên kết chưa tồn tại hoặc khi dùng `--force`. Hãy chọn một đích riêng để tránh đồng bộ tệp riêng tư đến các đích của extra kia.
+
 Trên Windows không có Developer Mode, `merge` sao chép từng file thay vì liên kết nó, và `sync` in ra `file links need Windows Developer Mode; copying instead`. `extras list` và `status` sau đó hiển thị target là `copy`. Các bản sao được theo dõi, nên các lần sync sau cập nhật và tỉa bớt chúng, giữ các file của riêng bạn, và thay thế chúng bằng liên kết một khi liên kết file hoạt động. Xem [khắc phục sự cố Windows](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Các file cục bộ giống hệt được báo cáo là `local preserved`; `sync extras` không đề xuất `--force` cho chúng. Chúng vẫn là file cục bộ, không phải liên kết được quản lý.
