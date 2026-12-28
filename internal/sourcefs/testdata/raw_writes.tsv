@@ -64,13 +64,13 @@ internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
-internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
-internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
-internal/backup/backup.go	createInDir	os.MkdirTemp	backupDir	backup
-internal/backup/backup.go	createInDir	os.RemoveAll	stagingPath	backup
-internal/backup/backup.go	publish	os.Chmod	lockPath	backup
-internal/backup/backup.go	publish	os.MkdirAll	timestampDir	backup
-internal/backup/backup.go	publish	os.Rename	stagingPath, backupPath	backup
+internal/backup/backup.go	(*Run).createInDir	os.Chmod	stagingPath	backup
+internal/backup/backup.go	(*Run).createInDir	os.MkdirAll	backupDir	backup
+internal/backup/backup.go	(*Run).createInDir	os.MkdirTemp	backupDir	backup
+internal/backup/backup.go	(*Run).createInDir	os.RemoveAll	stagingPath	backup
+internal/backup/backup.go	(*Run).publish	os.Chmod	lockPath	backup
+internal/backup/backup.go	(*Run).publish	os.MkdirAll	timestampDir	backup
+internal/backup/backup.go	(*Run).publish	os.Rename	stagingPath, backupPath	backup
 internal/backup/backup.go	removeDirIfEmpty	os.Remove	path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
