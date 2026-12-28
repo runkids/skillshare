@@ -162,6 +162,18 @@ export function resourceGroups(
               : 'sync.row.newLink',
           counts: true,
         });
+      else if (
+        item.action === 'update' &&
+        item.reason?.includes(', edited copy or unverifiable contents')
+      )
+        rows.push({
+          ...row,
+          icon: 'update',
+          text: force ? 'sync.row.forceReplace' : null,
+          detail: item.reason,
+          counts: true,
+          edited: true,
+        });
       else if (item.action === 'update')
         rows.push({
           ...row,

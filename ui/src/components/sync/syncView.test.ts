@@ -60,6 +60,19 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
+  it('counts the rename but keeps local edits unless force is selected', () => {
+    const reason =
+      'renamed from old (target naming changed), edited copy or unverifiable contents (sync --force to replace)';
+    const row = (force: boolean) =>
+      resourceGroups(
+        [{ target: 'codex', items: [{ skill: 'new', action: 'update', reason }] }],
+        [target('codex', 'copy')],
+        new Set(['skill']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ counts: true, edited: true, text: null, detail: reason });
+    expect(row(true)).toMatchObject({ counts: true, edited: true, text: 'sync.row.forceReplace' });
+  });
   it('offers the changes for each skill or agent copy whose content changed', () => {
     const groups = resourceGroups(
       [

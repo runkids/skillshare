@@ -135,6 +135,78 @@ targets:
 	}
 }
 
+func TestSync_CopyMode_EditedTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	src := sb.CreateSkill("one", map[string]string{"SKILL.md": "# Original"})
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: copy\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+	file := filepath.Join(target, "one", "SKILL.md")
+	if err := os.WriteFile(file, []byte("# Local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	diff := sb.RunCLI("diff", "--json")
+	diff.AssertAnyOutputContains(t, "edited copy")
+	diff.AssertAnyOutputContains(t, `"action": "skip"`)
+	plain := sb.RunCLI("diff", "--no-tui")
+	plain.AssertAnyOutputContains(t, "protected copies")
+	plain.AssertOutputNotContains(t, "to sync")
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("# New source version"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"sync", "--dry-run"}, {"sync", "--json"}, {"sync"}} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, "kept local: one")
+		if got := sb.ReadFile(file); got != "# Local" {
+			t.Fatalf("lost target edit: %q", got)
+		}
+	}
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(file); got != "# New source version" {
+		t.Fatalf("force left %q", got)
+	}
+}
+
+func TestSync_CopyMode_EditedRename(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := prefixedFixture(t, sb)
+	writeNamingConfig(sb, target, "flat", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(target, "_emil-design__skills__prototype", "SKILL.md"), "# Local")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("diff", "--no-tui").AssertAnyOutputContains(t, "keep edited copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(target, "emil-design-prototype", "SKILL.md")); got != "# Local" {
+		t.Fatalf("renamed copy overwritten: %q", got)
+	}
+}
+
+func TestSync_CopyMode_PrefixedEdit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := prefixedFixture(t, sb)
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("diff", "--json").AssertOutputNotContains(t, "edited copy")
+	src := filepath.Join(sb.SourcePath, "_emil-design/skills/prototype/SKILL.md")
+	dst := filepath.Join(target, "emil-design-prototype", "SKILL.md")
+	original := sb.ReadFile(dst)
+	sb.WriteFile(src, sb.ReadFile(src)+" updated")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := sb.ReadFile(dst); got != original+" updated" {
+		t.Fatalf("clean prefixed copy did not update: %q", got)
+	}
+	sb.WriteFile(dst, original+" local")
+	sb.WriteFile(src, sb.ReadFile(src)+" again")
+	sb.RunCLI("sync").AssertAnyOutputContains(t, "kept local: emil-design-prototype")
+	if got := sb.ReadFile(dst); got != original+" local" {
+		t.Fatalf("edited prefixed copy overwritten: %q", got)
+	}
+}
+
 func TestSync_CopyMode_ForceOverwrites(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

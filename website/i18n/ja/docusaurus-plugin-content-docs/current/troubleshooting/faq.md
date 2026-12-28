@@ -250,10 +250,7 @@ Skill 単位の `targets` フィールドが適用されます。
 **注意すべきこと:**
 - **名前の衝突** — 両方のツールが同じ名前の Skill をインストールした場合、最後に sync/install
   した方が勝ちます。同じ Skill を両方のツールでインストールすることは避けてください。
-- **copy モードはより積極的** — copy モード（`skillshare target universal --mode copy`）では、
-  skillshare は sync のたびに管理下のディレクトリを上書きします。npx skills が sync の間に
-  同名の Skill を変更した場合、skillshare がそれを置き換えてしまいます。merge モード
-  （デフォルト）はシンボリックリンクを作成するだけなので、共存にはより安全です。
+- **copy モード** — 他のツールがコピーを編集した場合、通常の更新ではコピーを保持して警告します。置き換える場合は `sync --force` の前に `skillshare diff` で確認してください。
 - **`npx skills list` に skillshare の Skill は表示されない** — npx skills CLI はディレクトリを
   スキャンするのではなく、ロックファイル（`~/.agents/.skill-lock.json`）でインストールを追跡
   します。skillshare が Sync した Skill は `npx skills list -g` には表示されませんが、Agent CLI

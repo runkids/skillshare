@@ -34,7 +34,9 @@ type Manifest struct {
 	// Origins maps an entry name to the source path (RelPath) of the skill or
 	// agent it was copied from. A name passes between skills when a
 	// shared name appears or goes, so an unchanged stamp alone is not enough.
-	Origins   map[string]string `json:"origins,omitempty"`
+	Origins map[string]string `json:"origins,omitempty"`
+	// Rewritten stores the delivered checksum when prefixed naming rewrites SKILL.md.
+	Rewritten map[string]string `json:"rewritten,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }
 
@@ -76,6 +78,7 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Mtimes, name)
 	delete(m.Naming, name)
 	delete(m.Origins, name)
+	delete(m.Rewritten, name)
 }
 
 // ForgetReplacedCopy forgets a live external link in memory, even if recorded
@@ -111,6 +114,31 @@ func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
 	return m.copyUnedited(name, dir, ignorePatterns) && !hasGitDir(dir)
 }
 
+// EditedCopyReason explains why a managed copy cannot be refreshed safely.
+const EditedCopyReason = "edited copy or unverifiable contents (sync --force to replace)"
+
+// KeepCopy checks an existing directory against what was delivered. A source
+// stamp can only prove that the source has not changed.
+func (m *Manifest) KeepCopy(name, dir string, ignorePatterns []string) bool {
+	if !m.Records(name) || m.Managed[name] == manifestSymlink || utils.IsSymlinkOrJunction(dir) {
+		return false
+	}
+	recorded := m.Managed[name]
+	if sum := m.Rewritten[name]; sum != "" {
+		recorded = sum
+	}
+	return !matchesCopy(dir, ignorePatterns, recorded) || hasGitDir(dir)
+}
+
+// CopyRenameReason reports both the rename and any local edits kept after it.
+func (m *Manifest) CopyRenameReason(old, targetPath string, ignorePatterns []string) string {
+	reason := RenameReason(old)
+	if m.KeepCopy(old, filepath.Join(targetPath, old), ignorePatterns) {
+		reason += ", " + EditedCopyReason
+	}
+	return reason
+}
+
 // copyUnedited is OwnsCopy for the files sync copied, whatever .git holds.
 func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool {
 	if m == nil {
@@ -120,6 +148,10 @@ func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool 
 	if !ok || recorded == manifestSymlink {
 		return false
 	}
+	return matchesCopy(dir, ignorePatterns, recorded)
+}
+
+func matchesCopy(dir string, ignorePatterns []string, recorded string) bool {
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
 	if err == nil && sum != recorded {
 		// A former ! rule may have included files the current patterns skip.

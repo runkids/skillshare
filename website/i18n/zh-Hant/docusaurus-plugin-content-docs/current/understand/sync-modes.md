@@ -125,7 +125,7 @@ skills/                         ~/.cursor/skills/
 每次 `skillshare sync` 時，會比對每個 source skill 的 checksum 與 manifest 中儲存的值：
 
 - **Checksum 相同** → 略過該 skill（速度快）
-- **Checksum 不同** → 用新版本覆寫
+- **Checksum 不同** → 更新未修改的副本。若副本已編輯或無法驗證，sync 會保留並在警告中列出名稱。即使來源沒變，也可用 `skillshare diff` 檢查修改。使用 `--force` 前請先保存需要的修改。 舊版 `prefixed` 副本若缺少改名後的 checksum，可能需要檢查後強制更新一次。
 - **`--force`** → 無視 checksum，覆寫所有受管理的 skills
 
 ### Manifest 生命週期
