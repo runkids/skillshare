@@ -82,6 +82,15 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 	}
 
+	for _, skill := range skills {
+		if skill.Disabled {
+			continue
+		}
+		if warning := targetRestrictionWarning(skill.Targets); warning != "" {
+			res.Warnings = append(res.Warnings, skill.RelPath+"/SKILL.md: "+warning)
+		}
+	}
+
 	// Conversion replaces the source link with an empty directory. Looking
 	// through it during preview would classify and prune the source itself.
 	if opts.DryRun && (t.Mode == "copy" || t.Mode == "merge") &&

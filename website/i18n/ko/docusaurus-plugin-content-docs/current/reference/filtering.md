@@ -15,8 +15,8 @@ sidebar_position: 3
 | 레이어 | 범위 | 설정 위치 | 문법 | 평가 시점 |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | 모든 Target에서 숨김 | Source 디렉터리 또는 Tracked 저장소 루트 | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | 나열된 Target으로만 Skill 제한 | Skill별 frontmatter | YAML 목록 | Sync (Discovery 시 파싱) |
-| Agent `targets` | 나열된 Target으로만 Agent 제한 | Agent별 frontmatter | YAML 목록 | Sync (Discovery 시 파싱) |
+| SKILL.md `metadata.targets` | 나열된 Target으로만 Skill 제한 | Skill별 frontmatter | 이름 또는 YAML 목록 | Sync (Discovery 시 파싱) |
+| Agent `targets` | 나열된 Target으로만 Agent 제한 | Agent별 frontmatter | 이름 또는 YAML 목록 | Sync (Discovery 시 파싱) |
 | Target include/exclude | Target별, 리소스별 | `config.yaml` 또는 CLI 플래그 | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync 모드 주의사항
@@ -53,6 +53,8 @@ Skill이 Target에 도달하려면 **모든** 레이어를 통과해야 합니�
 📖 [File structure reference](/docs/reference/appendix/file-structure#skillignore-optional)
 
 ## SKILL.md targets 필드 {#skillmd-targets-field}
+
+`targets: cursor`는 `targets: [cursor]`와 같습니다. merge와 copy 모드에서 Skill이나 Agent의 `targets`를 해석할 수 없거나 `targets: ["*"]`를 감지하면 경고를 표시하고 새 항목을 추가하지 않고 기존 항목을 유지합니다. symlink 모드는 전체 디렉터리를 연결합니다.
 
 **형식:** 최상위 또는 `metadata` 아래에 중첩:
 
@@ -94,7 +96,7 @@ Tracked 저장소의 `skills/<알려진-agent>/<전체-스킬-경로>/SKILL.md`�
 
 📖 [Skill format — targets field](/docs/understand/skill-format#targets)
 
-**Agent**도 Agent frontmatter의 최상위 `targets` 목록을 통해 동일한 화이트리스트를 지원합니다. 필드가 없는 Agent는 Agent를 지원하는 모든 Target에 Sync됩니다. [Agents — Agent File Format](/docs/understand/agents#agent-file-format)을 참고하세요.
+**Agent**도 Agent frontmatter의 최상위 `targets` 필드를 통해 동일한 화이트리스트를 지원합니다. 필드가 없는 Agent는 Agent를 지원하는 모든 Target에 Sync됩니다. [Agents — Agent File Format](/docs/understand/agents#agent-file-format)을 참고하세요.
 
 ## Target include/exclude 필터 {#target-includeexclude-filters}
 

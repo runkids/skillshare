@@ -323,9 +323,7 @@ description: Works everywhere
 ---
 ```
 
-**如果這個警告來自第三方 Skill**，代表該 Skill 作者使用了不支援的語法。你可以：
-1. **忽略警告** — 該 Skill 仍會安裝，只是不會自動篩選到特定 Target
-2. **Fork 並修正** — 移除或修正該 Skill 的 `SKILL.md` 中的 `targets` 欄位
+第三方 Skill 若使用 `["*"]`，請改填需要的 Target 名稱。修正或移除欄位前，merge 和 copy 不會新增該 Skill。
 
 完整規範請參閱 [Skill 格式 — `targets`](/docs/understand/skill-format#targets)。
 

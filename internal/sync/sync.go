@@ -999,7 +999,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 		return nil, err
 	}
 
-	validTargetNames := resolution.ValidTargetNames()
+	validTargetNames := resolution.NamesToKeep("merge", targetPath, manifest)
 	legacyNames := resolution.LegacyNames("merge", targetPath, manifest)
 	naming := config.EffectiveTargetNaming(targetNaming)
 	empty := NewEmptySources(targetPath, sourcePath, manifest)
