@@ -1,0 +1,461 @@
+---
+sidebar_position: 4
+description: Sync skill, plugin, máy chủ MCP và hook giữa các máy tính qua một Git remote, gồm thiết lập máy đầu tiên và máy thứ hai, push và pull hằng ngày, và xử lý xung đột.
+---
+
+# Sync giữa các máy
+
+Sync skill của bạn giữa nhiều máy tính bằng git.
+
+## Tổng quan
+
+```mermaid
+flowchart LR
+    subgraph A["Máy A (Công việc)"]
+        A_TARGETS["`Claude
+Cursor`"]
+        A_SRC["Source (git)"]
+        A_TARGETS --- A_SRC
+    end
+
+    REMOTE["GitHub Remote"]
+
+    subgraph B["Máy B (Nhà)"]
+        B_SRC["Source (git)"]
+        B_TARGETS["`Claude
+Codex`"]
+        B_SRC --- B_TARGETS
+    end
+
+    A_SRC -->|push| REMOTE
+    REMOTE -->|pull| B_SRC
+```
+
+---
+
+## Thiết lập máy đầu tiên
+
+### Tương tác (hướng dẫn theo gợi ý)
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git
+```
+
+### Không tương tác (không gợi ý)
+
+```bash
+# Remote đã có skill của bạn (hoặc bắt đầu source mới)
+skillshare init --remote git@github.com:you/my-skills.git --no-copy --all-targets --no-skill
+
+# Máy đầu tiên đã có skill Claude: nhập trong lúc init
+skillshare init --remote git@github.com:you/my-skills.git --copy-from claude --all-targets --no-skill
+```
+
+Lệnh này:
+1. Tạo thư mục source
+2. Khởi tạo git với commit đầu tiên
+3. Thêm remote
+4. Tự phát hiện và cấu hình các target
+
+Tùy chọn về sau (chỉ khi bạn cài thêm AI CLI sau khi thiết lập):
+
+```bash
+skillshare init --discover
+```
+
+Sau đó push skill của bạn:
+```bash
+skillshare push
+```
+
+:::tip Đã khởi tạo rồi?
+Thêm remote vào một thiết lập có sẵn:
+```bash
+skillshare init --remote git@github.com:you/my-skills.git
+```
+Cách này dùng được ngay cả sau thiết lập ban đầu — nó chỉ thêm remote.
+:::
+
+---
+
+## Thiết lập máy thứ hai {#second-machine-setup}
+
+Chạy `skillshare init`, chọn **Kết nối repo skillshare có sẵn của tôi**, và dán URL repo:
+
+<p>
+  <img src="/img/init-connect-demo.png" alt="skillshare init đang kết nối tới một repo có sẵn" width="720" />
+</p>
+
+Hoặc truyền URL trực tiếp:
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git
+```
+
+Init kiểm tra repo trước khi ghi bất cứ thứ gì, rồi pull nó xuống. Không cần `git clone` thủ công.
+
+:::info Điều diễn ra phía sau
+1. Clone repo vào một thư mục tạm để đếm skill của nó và phát hiện bố cục: một repo toàn thư mục được push bằng `--git-root root`, hoặc skill trong thư mục `skills/`
+2. Skill trên máy này trùng tên với skill trong repo sẽ dùng phiên bản của repo; skill chỉ có trên máy này được giữ lại và thêm vào ở lần `skillshare push` tiếp theo
+3. Sau khi bạn xác nhận: tạo source, khởi tạo git, thêm remote, reset về nhánh remote và thiết lập theo dõi
+4. Cấu hình các target cục bộ đã phát hiện và đề nghị sync lần đầu
+:::
+
+Nếu bạn thích kiểm soát thủ công:
+
+```bash
+# Clone trực tiếp, rồi init với source có sẵn
+git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
+skillshare init --source ~/.config/skillshare/skills
+skillshare sync
+```
+
+---
+
+## Quy trình hằng ngày
+
+### Máy A: Thay đổi và push
+
+```bash
+# Chỉnh sửa skill (thay đổi thấy ngay qua symlink)
+$EDITOR ~/.config/skillshare/skills/my-skill/SKILL.md
+
+# Tùy chọn: tạo checkpoint cục bộ mà không push
+skillshare commit -m "Update my-skill"
+
+# Push lên remote khi sẵn sàng chia sẻ
+skillshare push -m "Update my-skill"
+```
+
+### Máy B: Pull và sync
+
+```bash
+skillshare pull
+```
+
+Vậy là xong. `pull` tự chạy `sync` sau khi pull. Nó sync nội dung [phạm vi git root](/docs/reference/targets/configuration#git-root) chứa: skill theo mặc định, agent hoặc extras với các phạm vi đó, và cả ba với `git_root: root`. Plugin, máy chủ MCP và hook cần các bước bổ sung bên dưới.
+
+### Cả hai chiều trong một lệnh
+
+Khi bạn chỉnh sửa skill trên nhiều máy, hãy chạy lệnh này thay cho `push` và `pull`:
+
+```bash
+skillshare push --pull -m "Update my-skill"
+```
+
+Nó commit thay đổi của bạn, merge nội dung các máy khác đã push, push, và sync các target. Một xung đột sẽ dừng nó trước khi bất cứ thứ gì được push. Xem [Push và Pull cùng nhau](/docs/reference/commands/push#push-and-pull-together).
+
+---
+
+## Plugin, MCP và hook {#plugins-mcp-hooks}
+
+`push` và `pull` quản lý phiên bản các file trong thư mục git root. Plugin, hook và máy chủ MCP là cài đặt trong `config.yaml`, và `config.yaml` không bao giờ là một phần của repository đó: phạm vi `skills` mặc định giữ nó ngoài repo, và phạm vi `root` bỏ qua nó. Mỗi máy giữ `config.yaml` riêng, với target và đường dẫn riêng.
+
+| Tài nguyên | Lưu trong | Di chuyển theo `push` / `pull` |
+|---|---|---|
+| Skill | Source skill | Có |
+| Agent | Source agent | Với `git_root: agents` hoặc `root` |
+| Extras | Source extras | Với `git_root: extras` hoặc `root` |
+| Máy chủ MCP | `config.yaml`, hoặc file được `sources.mcp` đặt tên | Chỉ khi file đó nằm trong repository |
+| Plugin | `plugins:` trong `config.yaml` | Không |
+| Hook | `hooks:` trong `config.yaml` | Không |
+
+Sau khi pull trên máy khác, hãy tự áp dụng phần còn lại:
+
+```bash
+skillshare pull
+skillshare sync --all              # thêm agent, extras, MCP và hook
+skillshare sync plugins --no-tui   # plugin chỉ tham gia --all khi có --plugins
+```
+
+### Máy chủ MCP {#mcp-servers}
+
+Giữ định nghĩa máy chủ trong một file riêng bên trong repository. Với `git_root: root`, repository là thư mục chứa `config.yaml` (`~/.config/skillshare`, hoặc `%AppData%\skillshare` trên Windows), nên đường dẫn tương đối `sources.mcp` được commit trong khi `config.yaml` vẫn ở cục bộ:
+
+```yaml title="config.yaml (trên mỗi máy)"
+sources:
+  mcp: ./mcp.yaml
+
+mcp:
+  targets: [claude, codex]
+```
+
+`mcp.targets` vẫn nằm trong `config.yaml`, nên mỗi máy chọn client nhận riêng. Đặt `sources.mcp` trên mọi máy. Để chuyển máy chủ có sẵn ra khỏi `config.yaml`, xem [Tách MCP thành file riêng](/docs/how-to/daily-tasks/sharing-mcp#split-mcp-into-its-own-file). Để chuyển một thiết lập có sẵn sang phạm vi `root`, xem [`git_root`](/docs/reference/targets/configuration#git-root).
+
+Skillshare lưu thông tin xác thực dưới dạng tham chiếu `fromEnv`, không bao giờ là giá trị. Đặt các biến môi trường đó trên mỗi máy nơi agent có thể đọc chúng.
+
+### Plugin {#plugins}
+
+Chia sẻ phần `plugins:` của cấu hình để chia sẻ khai báo phiên bản 2: source,
+ref và target đã chọn. Giữ `StateDir` ở cục bộ trên mọi máy. Ngoài ra,
+dùng **Plugins → Chia sẻ** để sao chép một lệnh add vào một cấu hình được quản lý riêng.
+Để giữ một plugin khỏi một máy, hoặc chỉ cài nó trên một máy, hãy chọn target của nó trên
+máy đó bằng [`--machine-local`](/docs/reference/commands/plugin#machine-local)
+hoặc menu **Đặt chỉ cho máy này…** của plugin; lựa chọn dùng chung vẫn giữ nguyên.
+
+Trên máy mới, chạy `skillshare plugin sync` để review và cài plugin được quản lý theo source
+bằng đường dẫn snapshot cục bộ. Review và ghim commit là **theo từng máy**:
+một ref nhánh dùng chung được phân giải khi máy đó cài hoặc cập nhật nó. Một lần
+sync không tương tác có thể cài commit mới hơn commit máy khác đã review.
+Dùng SHA commit làm `source_ref` khi mọi máy phải dùng cùng một revision.
+Đường dẫn source cục bộ phải tồn tại trên mỗi máy.
+
+Khai báo chỉ-native hiển thị **Cần nhập trên máy này** và sync bỏ qua
+chúng. Cài trong client native, rồi chạy
+`skillshare plugin import LOCAL-ID --from TARGET --name NAME` trên mỗi máy.
+Nhập vào một khai báo source có sẵn chỉ ghi một biên nhận cục bộ;
+các máy khác giữ công thức source và bản cài của chúng.
+
+Một plugin Claude hoặc Codex từ marketplace của chính agent có thể được chia sẻ bằng
+ID native của nó thay thế: nhập nó một lần với `--share`, và mọi máy khác sẽ cài
+nó từ marketplace đó ở lần sync tiếp theo. Skillshare không review nội dung đó,
+nên sync không có terminal sẽ chờ `skillshare plugin sync --accept-native`. Xem
+[ID native chia sẻ giữa các máy](/docs/reference/commands/plugin#native-ids).
+
+Trước lần chỉnh sửa v2 đầu tiên, hãy nâng cấp mọi trình ghi và chạy `skillshare plugin list`
+trên **mỗi máy trong khi YAML dùng chung vẫn còn là legacy** để lưu gợi ý di chuyển cục bộ của nó. Xem [trạng thái và di chuyển plugin](/docs/reference/commands/plugin#host-state).
+
+`sync` cài plugin còn thiếu, đối chiếu ref đã thay đổi và thử lại dọn dẹp cục bộ.
+Dùng `skillshare plugin check` và `skillshare plugin update` cho bản phát hành mới trên
+một ref không thay đổi.
+
+### Hook {#hooks}
+
+Hook không có file riêng. Sao chép phần `hooks:` của `config.yaml` sang máy kia, rồi chạy `skillshare sync hooks`.
+
+### Nội dung ở lại trên mỗi máy {#per-machine}
+
+- Các CLI native cài plugin (`claude`, `codex`, v.v.) phải được cài và nằm trên `PATH` nơi Skillshare chạy. Một tác vụ theo lịch thường có `PATH` ngắn hơn terminal của bạn. Codex cũng được tìm thấy bên trong ứng dụng desktop Codex và trong các thư mục của Homebrew; đặt [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) trên máy nơi nó ở chỗ khác.
+- Đăng nhập, token OAuth, gợi ý tin cậy native và trạng thái bật/tắt ở lại trong từng agent.
+- Giá trị của biến môi trường mà máy chủ MCP tham chiếu.
+- Skill `skillshare` tích hợp, nếu bạn đưa nó ra khỏi repository. Xem [Giữ nó cục bộ trên mỗi máy](/docs/reference/commands/upgrade#local-only).
+
+---
+
+## Lệnh
+
+### Commit
+
+Tạo checkpoint cục bộ mà không push:
+
+```bash
+skillshare commit                  # Thông điệp mặc định
+skillshare commit -m "Add pdf"     # Thông điệp tùy chỉnh
+skillshare commit --dry-run        # Xem trước
+```
+
+**Điều diễn ra:**
+```
+git add -A
+git commit -m "Add pdf"
+```
+
+`commit` không yêu cầu remote và không bao giờ push.
+
+### Push
+
+Commit và push thay đổi cục bộ:
+
+```bash
+skillshare push                  # Thông điệp tự tạo
+skillshare push -m "Add pdf"     # Thông điệp tùy chỉnh
+```
+
+**Điều diễn ra:**
+```
+git add -A
+git commit -m "Add pdf"
+git push          # tự đặt upstream ở lần push đầu tiên
+```
+
+### Pull
+
+Pull thay đổi từ remote và sync:
+
+```bash
+skillshare pull
+```
+
+**Điều diễn ra:**
+```
+git pull           # merge khi cả hai máy đã commit; fetch + merge hoặc reset ở lần pull đầu tiên
+skillshare sync
+```
+
+---
+
+## Xử lý xung đột
+
+### Pull thất bại (thay đổi cục bộ chưa commit)
+
+Nếu bạn muốn giữ thay đổi cục bộ nhưng chưa sẵn sàng push chúng, hãy commit chúng cục bộ trước:
+
+```bash
+skillshare commit -m "Save local changes"
+skillshare pull
+```
+
+### Push thất bại (remote đi trước)
+
+```
+$ skillshare push
+Push failed
+  Remote may have newer changes
+  Run: skillshare pull
+  Then: skillshare push
+```
+
+**Giải pháp:**
+```bash
+skillshare pull
+skillshare push
+```
+
+### Pull vẫn thất bại với thay đổi cục bộ chưa commit
+
+```
+$ skillshare pull
+Local changes detected
+  Run: skillshare push
+  Or:  cd ~/.config/skillshare/skills && git stash
+```
+
+**Giải pháp:**
+```bash
+# Lựa chọn 1: Commit cục bộ trước
+skillshare commit -m "Local changes"
+skillshare pull
+
+# Lựa chọn 2: Push thay đổi của bạn trước
+skillshare push -m "Local changes"
+skillshare pull
+
+# Lựa chọn 3: Stash thay đổi tạm thời
+cd ~/.config/skillshare/skills
+git stash
+skillshare pull
+git stash pop
+```
+
+### Xung đột merge
+
+Khi cả hai máy đã commit, `pull` merge chúng. Xung đột trong `.metadata.json` tự phân giải. Xung đột trong bất kỳ file nào khác sẽ dừng pull, hoàn tác merge và nêu tên các file:
+
+```
+$ skillshare pull
+pull stopped: this machine and the remote both changed my-skill/SKILL.md; the merge was undone, resolve it with git in ~/.config/skillshare/skills
+```
+
+**Giải pháp:**
+```bash
+cd ~/.config/skillshare/skills
+git pull --no-rebase          # Làm lại merge và giữ xung đột
+# Chỉnh sửa các file bị xung đột
+git add .
+git commit --no-edit
+skillshare push
+skillshare sync
+```
+
+---
+
+## Kiểm tra trạng thái
+
+```bash
+skillshare status
+```
+
+Hiển thị:
+- Trạng thái Git (sạch, đi trước, đi sau)
+- Cấu hình remote
+- Trạng thái sync
+
+---
+
+## Repository riêng
+
+Dùng URL SSH cho repo riêng:
+
+```bash
+skillshare init --remote git@github.com:you/private-skills.git
+```
+
+Để bỏ qua Git được host hoàn toàn, hãy giữ repository trên một trong các máy của bạn và truy cập nó qua SSH. Xem [Máy trong mạng riêng](/docs/how-to/sharing/private-network).
+
+---
+
+## Mẹo
+
+### Dùng khóa SSH
+
+Thiết lập khóa SSH để tránh gợi ý mật khẩu:
+```bash
+ssh-keygen -t ed25519 -C "your@email.com"
+# Thêm khóa công khai vào GitHub
+```
+
+### Đường dẫn di động cho dotfiles
+
+Nếu bạn chia sẻ `config.yaml` qua dotfiles, hãy bật `preserve_tilde_on_save` để giữ đường dẫn dạng `~/...` thay vì `/home/alice/...`:
+
+```yaml
+preserve_tilde_on_save: true
+```
+
+Điều này ngăn diff ồn ào khi cùng một cấu hình được dùng giữa các máy có tên người dùng khác nhau hoặc tiền tố home riêng theo hệ điều hành. Xem [Cấu hình — preserve_tilde_on_save](/docs/reference/targets/configuration#preserve_tilde_on_save).
+
+### Nhiều remote
+
+Thêm remote backup:
+```bash
+cd ~/.config/skillshare/skills
+git remote add backup git@gitlab.com:you/skills-backup.git
+git push backup main
+```
+
+### Sync khi khởi động shell
+
+Thêm vào `~/.bashrc` hoặc `~/.zshrc`:
+```bash
+# Sync skillshare khi mở terminal (nếu đã cấu hình remote)
+skillshare pull 2>/dev/null
+```
+
+---
+
+## Lựa chọn thay thế: Cài từ cấu hình {#alternative-install-from-config}
+
+Nếu bạn không muốn thiết lập một git remote, `config.yaml` kiêm vai trò manifest skill di động. Mỗi lần `install` / `uninstall` tự cập nhật phần `skills:`, và `skillshare install` (không tham số) cài lại mọi thứ được liệt kê:
+
+```bash
+# Máy A — config.yaml ghi lại nội dung bạn đã cài
+skillshare install anthropics/skills -s pdf
+# config.yaml giờ có: skills: [{name: pdf, source: "..."}]
+
+# Máy B — sao chép config.yaml, rồi:
+skillshare install      # Cài mọi skill được liệt kê
+skillshare sync
+```
+
+### Khi nào dùng cách nào
+
+| | `push` / `pull` | `install` (không tham số) |
+|---|---|---|
+| Nội dung được sync | File skill thực tế (toàn bộ nội dung) | Chỉ URL source — tải lại khi cài |
+| Skill cục bộ/viết tay | Bao gồm | Không bao gồm (không có URL source) |
+| Thiết lập cần thiết | Git remote trên thư mục source | Chỉ `config.yaml` |
+| Chế độ dự án | Chỉ toàn cục | Hoạt động với `-p` (`.skillshare/config.yaml`) |
+| Bảo trì | `push` thủ công sau thay đổi | Tự đối chiếu khi cài/gỡ cài |
+
+**Khuyến nghị**: Dùng `push`/`pull` cho sync cá nhân giữa các máy. Dùng `install` từ cấu hình cho onboarding nhóm và thiết lập dự án.
+
+---
+
+## Xem thêm
+
+- [push](/docs/reference/commands/push) — push lên remote
+- [pull](/docs/reference/commands/pull) — pull từ remote
+- [install](/docs/reference/commands/install#install-from-config-no-arguments) — cài từ cấu hình
+- [Skill toàn tổ chức](./organization-sharing.md) — chia sẻ cho nhóm
+- [Máy trong mạng riêng](/docs/how-to/sharing/private-network) — không cần Git được host, dashboard từ xa, skill qua MCP
+- [init](/docs/reference/commands/init) — khởi tạo với `--remote`
