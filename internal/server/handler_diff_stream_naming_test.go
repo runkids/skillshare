@@ -3,6 +3,7 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -49,7 +50,11 @@ func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	manifest := &ssync.Manifest{Managed: map[string]string{"prototype": "x"}, Naming: map[string]string{"prototype": "standard"}}
+	checksum, err := ssync.DirChecksum(filepath.Join(target, "prototype"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := &ssync.Manifest{Managed: map[string]string{"prototype": checksum}, Naming: map[string]string{"prototype": "standard"}}
 	if err := ssync.WriteManifest(target, manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +66,13 @@ func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}, discovered, "merge", source, nil)
 	if len(dt.Items) != 1 || dt.Items[0].Skill != "emil-design-prototype" || dt.Items[0].Action != "update" || dt.Items[0].Reason != "renamed from prototype (target naming changed)" {
 		t.Fatalf("items = %+v, want one update renaming prototype", dt.Items)
+	}
+	if err := os.WriteFile(filepath.Join(target, "prototype", "SKILL.md"), []byte("# Local edit"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	dt = (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}, discovered, "merge", source, nil)
+	if len(dt.Items) != 1 || !strings.Contains(dt.Items[0].Reason, ssync.EditedCopyReason) {
+		t.Fatalf("edited rename: %+v", dt.Items)
 	}
 }
 
@@ -118,6 +130,39 @@ func TestComputeTargetDiff_LocalFolderOnNewNameKeepsLegacyEntry(t *testing.T) {
 	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}, discovered, "merge", source, nil)
 	if len(dt.Items) != 1 || dt.Items[0].Skill != "emil-design-prototype" || dt.Items[0].Action != "kept" || dt.Items[0].Reason != ssync.KeptLegacyReason("prototype") {
 		t.Fatalf("items = %+v, want the local folder reported with the kept legacy entry", dt.Items)
+	}
+}
+
+func TestComputeTargetDiff_EditedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "alpha"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), []byte("# Alpha"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy"}}
+	if _, err := ssync.SyncTargetCopy("claude", cfg, source, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "alpha", "SKILL.md"), []byte("# Local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dt := (&Server{}).computeTargetDiff("claude", cfg, discovered, "copy", source, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Action != "skip" || dt.Items[0].Reason != ssync.EditedCopyReason {
+		t.Fatalf("unexpected diff: %+v", dt.Items)
+	}
+
+	for _, mode := range []string{"copy", "merge"} {
+		cfg.Skills.Mode = mode
+		dt = (&Server{}).computeTargetDiff("claude", cfg, nil, mode, source, nil)
+		if len(dt.Items) != 1 || dt.Items[0].Action != "skip" {
+			t.Fatalf("%s: %+v", mode, dt.Items)
+		}
 	}
 }
 
@@ -201,5 +246,53 @@ func TestComputeTargetDiff_CountsNamingSkipsButNotSharedNames(t *testing.T) {
 	// The two dev skills sync under their flat names, so only odd is skipped.
 	if dt.SkippedCount != 1 || dt.NamingSkippedCount != 1 {
 		t.Fatalf("skipped = %d, naming = %d; want 1, 1", dt.SkippedCount, dt.NamingSkippedCount)
+	}
+}
+
+// Entries whose source folder is empty are kept by sync, so the page lists the
+// folder once instead of a removal for each.
+func TestComputeTargetDiff_EmptySourceFolder(t *testing.T) {
+	// The last case is a copy left from before the target changed to merge mode.
+	for _, modes := range [][2]string{{"merge", "merge"}, {"copy", "copy"}, {"copy", "merge"}} {
+		mode := modes[0]
+		t.Run(strings.Join(modes[:], " to "), func(t *testing.T) {
+			source, target := t.TempDir(), t.TempDir()
+			skill := filepath.Join(source, "nas", "alpha")
+			if err := os.MkdirAll(skill, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			discovered, err := ssync.DiscoverSourceSkills(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}
+			res := ssync.SyncSkillTarget(ssync.SkillTarget{Name: "claude", Target: cfg, Mode: mode}, discovered, ssync.SkillRunOptions{Source: source})
+			if res.Err != nil {
+				t.Fatal(res.Err)
+			}
+			if err := os.RemoveAll(skill); err != nil {
+				t.Fatal(err)
+			}
+
+			cfg.Skills.Mode = modes[1]
+			dt := (&Server{}).computeTargetDiff("claude", cfg, nil, "merge", source, nil)
+			if len(dt.Items) != 1 || dt.Items[0].Action != "skip" || dt.Items[0].Skill != "(empty source folder)" {
+				t.Fatalf("items = %+v, want one row for the empty folder", dt.Items)
+			}
+		})
+	}
+}
+
+func TestWithoutPrunesKeepsOnlyEditsWithLiveSources(t *testing.T) {
+	items := []diffItem{
+		{Action: "skip", Reason: ssync.EditedRemovalReason},
+		{Action: "skip", Reason: ssync.EditedCopyReason},
+		{Action: "prune"},
+	}
+	if got := withoutPrunes(items); len(got) != 1 || got[0].Reason != ssync.EditedCopyReason {
+		t.Fatalf("unexpected preview with an unavailable source: %+v", got)
 	}
 }

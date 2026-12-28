@@ -145,19 +145,25 @@ export function mergeMetadata(base, ours, theirs) {
     if (have) have.skills = [...new Set([...have.skills, ...mine.skills])].sort();
     else merged.source_baselines.push(mine);
   }
-  // Accepted audit findings and target choices merge per key like entries; changed on both
-  // sides, findings are united and the remote choice stands. An empty list is a value.
-  const lists = (field, both) => {
+  // Accepted audit findings merge one by one: what either side accepted is kept, and what either
+  // side took back stays gone.
+  const [ba, oa, ta] = [b, o, th].map((x) => x.audit_accepted ?? {}), accepted = {};
+  for (const key of new Set([...Object.keys(oa), ...Object.keys(ta)])) {
+    const [was, mine, remote] = [ba, oa, ta].map((x) => x[key] ?? []);
+    const kept = [...new Set([...mine, ...remote])].filter((k) => !was.includes(k) || (mine.includes(k) && remote.includes(k)));
+    if (kept.length) accepted[key] = kept.sort();
+  }
+  if (Object.keys(accepted).length) merged.audit_accepted = accepted; else delete merged.audit_accepted;
+  // Target choices merge per key like entries; changed on both sides, the remote choice stands.
+  // An empty list is a value.
+  for (const field of ["target_overrides", "installed_targets"]) {
     const bl = b[field] ?? {}, ol = o[field] ?? {}, tl = th[field] ?? {}, out = {};
     for (const [key, remote] of Object.entries(tl)) if (key in ol || !same(remote, bl[key])) out[key] = remote;
     for (const [key, mine] of Object.entries(ol)) {
-      if (same(mine, bl[key])) continue;
-      out[key] = !(key in tl) || same(tl[key], bl[key]) ? mine : both(mine, tl[key]);
+      if (!same(mine, bl[key]) && (!(key in tl) || same(tl[key], bl[key]))) out[key] = mine;
     }
     if (Object.keys(out).length) merged[field] = out; else delete merged[field];
-  };
-  lists("audit_accepted", (mine, remote) => [...new Set([...mine, ...remote])].sort());
-  lists("target_overrides", (_mine, remote) => remote);
+  }
   return JSON.stringify(merged, null, 2) + "\n";
 }
 

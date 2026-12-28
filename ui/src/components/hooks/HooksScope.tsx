@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { hooksApi, type HookChange, type HookEntry, type HookInventory } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
+import { copyText } from '../../lib/copyText';
 import { relativeTo, shortenHome } from '../../lib/paths';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -38,6 +39,7 @@ import HooksRestoreDialog from './HooksRestoreDialog';
 import HooksSyncBox, { HooksSyncDialog } from './HooksSyncBox';
 import HooksUnmanagedNote from './HooksUnmanagedNote';
 import {
+  boundAgents,
   blockedHint,
   hookAccounts,
   hookLabel,
@@ -53,8 +55,6 @@ import {
   writes,
 } from './hooksView';
 import { invalidate } from '../../lib/queryEvents';
-
-const copy = (text: string) => void navigator.clipboard?.writeText(text);
 
 interface Props {
   data: HookInventory;
@@ -195,7 +195,21 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   };
 
   // A project lists the targets that have a file there; the rest of its targets take no hooks.
-  const shownTargets = project ? targets.filter((tg) => paths[tg.name]) : targets;
+  // Those its hooks go to come first, since a long list folds.
+  const bound = new Set(Object.values(entries).flatMap((e) => boundAgents(e, accounts)));
+  const listed = project ? targets.filter((tg) => paths[tg.name]) : targets;
+  const shownTargets = [
+    ...listed.filter((tg) => bound.has(tg.name)),
+    ...listed.filter((tg) => !bound.has(tg.name)),
+  ];
+  const openTargets = allTargets ? shownTargets : shownTargets.slice(0, TARGETS_SHOWN);
+  const moreTargets = shownTargets.length > TARGETS_SHOWN && (
+    <Button variant="link" className="self-start" onClick={() => setAllTargets(!allTargets)}>
+      {allTargets
+        ? t('mcp.projects.showFewer', { count: TARGETS_SHOWN })
+        : t('mcp.projects.showRest', { count: shownTargets.length - TARGETS_SHOWN })}
+    </Button>
+  );
   const noHooks = project ? tools.filter((x) => !targets.some((tg) => tg.name === x)) : [];
 
   const add = () => setEditing('');
@@ -279,27 +293,27 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                   action={<InfoTip hint={t('projects.hooks.targetsInfo')} />}
                 >
                   <div className="flex flex-col">
-                    {(allTargets ? shownTargets : shownTargets.slice(0, TARGETS_SHOWN)).map(
-                      (tg) => (
-                        <RailRow
-                          key={tg.name}
-                          target={tg.agent ?? tg.name}
-                          label={hookLabel(tg.name)}
-                          path={relativeTo(project, paths[tg.name])}
-                          right={
-                            <IconButton
-                              icon={<Copy size={14} />}
-                              label={t('hooks.copyPathOf', { name: hookLabel(tg.name) })}
-                              size="sm"
-                              onClick={() => {
-                                copy(paths[tg.name]);
-                                toast(t('mcp.copied'), 'success');
-                              }}
-                            />
-                          }
-                        />
-                      ),
-                    )}
+                    {openTargets.map((tg) => (
+                      <RailRow
+                        key={tg.name}
+                        target={tg.agent ?? tg.name}
+                        label={hookLabel(tg.name)}
+                        path={relativeTo(project, paths[tg.name])}
+                        right={
+                          <IconButton
+                            icon={<Copy size={14} />}
+                            label={t('hooks.copyPathOf', { name: hookLabel(tg.name) })}
+                            size="sm"
+                            onClick={() => {
+                              void copyText(paths[tg.name]).then(
+                                () => toast(t('mcp.copied'), 'success'),
+                                () => toast(t('memory.copyFailed'), 'error'),
+                              );
+                            }}
+                          />
+                        }
+                      />
+                    ))}
                     {noHooks.length > 0 && (
                       <div
                         className="flex min-h-9 items-center gap-2.5 text-[13px] text-ink-3"
@@ -319,19 +333,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                       </div>
                     )}
                   </div>
-                  {shownTargets.length > TARGETS_SHOWN && (
-                    <Button
-                      variant="link"
-                      className="self-start"
-                      onClick={() => setAllTargets(!allTargets)}
-                    >
-                      {allTargets
-                        ? t('mcp.projects.showFewer', { count: TARGETS_SHOWN })
-                        : t('mcp.projects.showRest', {
-                            count: shownTargets.length - TARGETS_SHOWN,
-                          })}
-                    </Button>
-                  )}
+                  {moreTargets}
                 </RailSection>
               )
             ) : (
@@ -345,7 +347,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                 }
               >
                 <div className="flex flex-col">
-                  {targets.map((tg) => (
+                  {openTargets.map((tg) => (
                     <RailRow
                       key={tg.name}
                       target={tg.agent ?? tg.name}
@@ -359,8 +361,10 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                               type="button"
                               className="flex items-center gap-1.5 text-xs font-semibold text-ink-2 hover:text-ink"
                               onClick={() => {
-                                copy(paths[tg.name]);
-                                toast(t('mcp.copied'), 'success');
+                                void copyText(paths[tg.name]).then(
+                                  () => toast(t('mcp.copied'), 'success'),
+                                  () => toast(t('memory.copyFailed'), 'error'),
+                                );
                               }}
                             >
                               <Copy size={13} />
@@ -372,6 +376,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                     />
                   ))}
                 </div>
+                {moreTargets}
               </RailSection>
             )}
           </>

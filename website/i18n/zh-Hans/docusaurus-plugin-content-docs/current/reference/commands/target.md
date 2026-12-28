@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+全局模式下，CLI 会将目标相对路径转换为基于当前目录的绝对路径保存。在仪表板或配置文件中，请使用绝对路径或以 `~/` 开头的路径。
+
 添加一个新的 target 用于 skill 同步。
 
 ```bash
@@ -77,6 +79,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 移除这类 target 不会因为 MCP 而失败：即使 `mcp.targets` 或某个 server 的 `targets` 仍然写着它，`skillshare target remove` 也会移除该 target，并提醒你把那里的名称也一并删掉。
 
+移除账号 `work` 时，请留意插件绑定和 MCP 目标的警告。运行 `skillshare plugin remove review --target work -g` 只会解除该绑定，原账号已安装的插件会保留。对每个受影响的 MCP 服务器，运行 `skillshare mcp edit docs --target cursor -g` 重新指定目标，或运行 `skillshare mcp remove docs -g` 移除该服务器。请将示例名称换成实际名称。如果 `mcp.targets` 包含 `work`，请先从此处移除。全部修正后再同步。
+
 ### target remove
 
 移除一个 target，并将其 skills 恢复为普通目录。
@@ -85,6 +89,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # source 文件夹已彻底不存在
 ```
 
 **会发生什么：**
@@ -94,6 +99,10 @@ skillshare target remove cursor --dry-run # Preview
    - **Merge 模式：**只移除指向 source 的 symlinks（按路径前缀判断），将每个 skill 作为真实文件复制回去。本地（非 symlink）skills 会被保留。
    - **Copy 模式：**移除 `.skillshare-manifest.json`。受管理的副本和本地 skills 会作为普通目录保留。
 3. 从配置中移除该 target
+
+如果第 2 步无法复制某个 skill，链接和该 target 都会保留，命令以错误退出。使用 `--all` 时，没有失败的 target 仍会被移除。
+
+如果 source 文件夹或其中的某个文件夹（例如用 [`link`](/docs/reference/commands/link) 加入的文件夹）无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 skill。链接到它的 target 会保留链接和设置，命令以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 skill 的情况下移除链接和该 target。在 symlink 模式下，如果是新项目（其 `config.yaml` 没有列出任何 skill），空的 source 文件夹只表示还没有 skill，因此会照常移除该 target。
 
 如果还有其他 target 写入同一个 skills 文件夹（例如 `codex` 和 `universal` 都使用 `~/.agents/skills`），会跳过第 2 步：skills 仍为那个 target 保持链接，只有被移除的 target 从配置中删除。
 
@@ -318,8 +327,9 @@ skillshare target pi --skills=false
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | Remove all targets |
+| `--all, -a` | 移除所有目标，不能同时指定目标名称。 |
 | `--dry-run, -n` | Preview without making changes |
+| `--force, -f` | 即使 source 文件夹无法使用或是空的也移除该 target；不会复制回其中的 skill |
 
 ### target list
 

@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo** 用於第二台機器。它會先檢查 repo（不寫入任何東西）並判斷結構：用 `--git-root root` 推上去的 repo 會成為整個 skillshare 資料夾；skills 放在 `skills/` 資料夾的 repo 會以該資料夾作為 source。這台機器和 repo 都有的同名 skill 使用 repo 版本；已在 source 資料夾中的 skill 會先複製到 [trash](./trash.md)。只存在於這台機器的 skills 會詢問是否保留，並在下次 `skillshare push` 時加入 repo。
 
-第一次 sync 時，工具裡與 source 逐位元組相同的 skill 資料夾會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。本身是 Git 檢出或包含 Git 檢出的資料夾也會保留，因為 source 中沒有其歷史的副本。內容不同的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
+第一次 sync 時，如果工具會接收某個 skill，且工具裡的該 skill 資料夾與 source 逐位元組相同，就會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。內容不同或任何層級含有 `.git` 的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
 
 ### 沒有終端機時
 
@@ -168,6 +168,8 @@ skillshare init -p --discover --select cursor --mode copy
 | `--git-root <scope>` | `commit`/`push`/`pull` 操作的目錄範圍（預設 `skills`，另有 `agents`、`extras`、`root`）。`root` 會把 skills、agents、extras 一起放進同一個 repo 版控，並自動忽略 `config.yaml`。綁定 remote 時預設為 `root`，否則為 `skills`；也可在摘要的 **Change settings** 修改。之後可重新執行 `skillshare init --git-root <scope>` 以非互動方式切換範圍 — 它會保存設定，並在新範圍建立 repo（除非該目錄已位於某個 repo 之內），但不會搬移既有歷史。參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用子目錄作為 source 路徑（例如 `skills`）；連接 repo 時會自動偵測 |
 | `--dry-run, -n` | 預覽而不實際變更 |
+
+新建的 `skills` 和 `root` 倉庫會在 `.gitattributes` 加入 `* -text`，讓 Git 在不同 `core.autocrlf` 設定下保留檔案原始位元組，避免安裝與稽核雜湊不符。既有倉庫、從遠端拉取的倉庫與已有的屬性檔都會保留原規則。舊倉庫請在保有原始檔的機器上檢查本機變更，確認規則相容後再加入，並將屬性檔與原始檔一起提交及推送。只加規則無法還原 Git 已轉換的內容。連接遠端時，只有全新初始化且確認遠端沒有屬性檔、無需首次拉取時，才會加入此預設規則。
 
 `init` 會設定你的初始 mode 策略。之後隨時可以針對個別 target 微調：
 

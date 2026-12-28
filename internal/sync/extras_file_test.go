@@ -154,6 +154,58 @@ func TestRestoreExtraTarget_AfterResolvingEditRestoresPreAttachState(t *testing.
 	}
 }
 
+func TestRestoreExtraTarget_AfterResolvingIdenticalCopyEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		resolve func(ExtraFile, string) error
+		want    string
+	}{
+		{"reapply", ReapplyExtraFile, "shared"},
+		{"collect", CollectBackExtraFile, "edited"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "shared")
+			f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+			writeFile(t, f.Target, "shared")
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, f.Target, "edited")
+			if err := tc.resolve(f, ""); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); got != tc.want || readFile(t, f.Source) != tc.want {
+				t.Fatalf("source and target should both contain %q after %s", tc.want, tc.name)
+			}
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); got != "shared" {
+				t.Fatalf("after detach = %q, want shared", got)
+			}
+		})
+	}
+}
+
+func TestExtraFileStatus_SourceEditAfterCollectingUnattachedCopy(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "shared")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+	writeFile(t, f.Target, "local")
+	if err := CollectBackExtraFile(f, ""); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, f.Source, "updated")
+	if got := ExtraFileStatus(f); got != "drift" {
+		t.Fatalf("status = %q, want drift", got)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.Target); got != "local" {
+		t.Fatalf("restored target = %q, want local", got)
+	}
+}
+
 func TestRestoreExtraTarget_KeepsUserFile(t *testing.T) {
 	src, tgt := setupExtraFileTest(t, "# agents")
 	target := filepath.Join(tgt, "AGENTS.md")

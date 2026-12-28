@@ -416,7 +416,9 @@ sync never changes trust or executes a hook unless you pass `--trust`.
 Codex runs a user-level hook only after it is trusted, and keeps that trust in
 the same home's `config.toml` as `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`.
 The key is the hook's position, so a hook Skillshare adds or moves starts
-untrusted, and `codex exec` skips it.
+untrusted, and `codex exec` skips it. When a change moves other hooks, for
+example because you removed or reordered one before them, Skillshare warns that
+they need trust again.
 
 ```bash
 skillshare hooks sync --trust -g
@@ -553,6 +555,8 @@ paths are rendered; native Windows hook execution is unverified.
 See the [Roborev recipe](../../how-to/recipes/git-hooks.md) for portable wrappers.
 
 ## Projects, conflicts and recovery
+
+If a folder listed in `hooks.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
 
 In a global config, `hooks.projects` maps absolute project roots to an `entries`
 mapping using the same Entry format. Manage these in **Projects → Hooks**; **Stop managing hooks here**

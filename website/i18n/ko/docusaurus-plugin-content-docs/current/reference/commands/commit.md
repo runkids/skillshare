@@ -26,12 +26,14 @@ commit**과 함께** git remote에 push까지 하고 싶다면 [`push`](./push.m
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit`은 skills source 디렉터리의 모든 변경 사항(쓰기가 중단되어 남은 폴더 제외)을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다.
+Git에서 추적하지 않는 `.skillignore.local`과 `.agentignore.local`은 로컬에 남습니다. 이미 추적하는 파일의 변경은 포함됩니다. 미리 보기 전에도 병합 충돌을 해결하세요.
+
+`commit`은 설정한 Git 저장소의 대상 변경 사항(쓰기가 중단되어 남은 폴더 제외)을 stage하고 git commit을 생성합니다. remote를 필요로 하지 않으며 절대 `git push`를 실행하지 않습니다. 병합에 해결되지 않은 충돌이 있으면 `commit`은 중단되고 해당 파일을 표시합니다. 먼저 `git add`와 `git commit`으로 병합을 완료하세요.
 
 ## 옵션
 
@@ -52,6 +54,8 @@ flowchart TD
 | `root` | Config root (`~/.config/skillshare/`) — skills + agents + extras를 하나의 repo에서 버전 관리 |
 
 `git_root`가 변경되었지만 git repo가 여전히 다른 scope의 디렉터리에 있는 경우, `commit`은 해결 방법과 함께 "Git root mismatch" 오류를 출력합니다. `git_root`를 repo가 있는 scope로 되돌리거나, 가능한 경우 설정된 scope에서 새 repo를 시작하면 됩니다. [Changing the scope after init](/docs/reference/targets/configuration#git-root)를 참고하세요.
+
+Source(skills, agents, extras 또는 `sources.mcp`가 가리키는 `mcp.yaml`)를 이 Git repo 밖으로 옮긴 경우, 커밋하면 그 파일이 repo에서 삭제될 때 `commit`는 아무것도 stage하지 않고 중단됩니다. `--dry-run`에도 적용됩니다. [해결 방법](/docs/troubleshooting/common-errors#source-moved-out-of-git)을 참고하세요.
 
 ## 사전 준비 사항
 

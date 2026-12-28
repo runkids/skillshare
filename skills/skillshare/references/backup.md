@@ -13,7 +13,7 @@ skillshare backup agents         # Agent targets
 skillshare backup --all          # Skills + agents
 skillshare backup --list [-p]    # List existing backups (-p: the project's)
 skillshare backup --cleanup [-p] # Remove old snapshots and abandoned incomplete directories
-skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (timestamp from --list)
+skillshare backup --delete <timestamp> [-p] [--dry-run]  # Delete one backup (timestamp from --list; `backup agents` in a project implies -p)
 ```
 
 **Location:** `~/.local/share/skillshare/backups/<timestamp>/` (XDG data dir, not config). Project agent backups: `.skillshare/backups/`.
@@ -24,7 +24,7 @@ Cleanup also removes incomplete `.snapshot-*` directories left by interrupted ba
 
 ## backup files
 
-Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
+Earlier versions of single files skillshare rewrote (AGENTS.md, CLAUDE.md, shared-file locations, `config.yaml` saved in the dashboard's editor, and skill or agent files changed by the dashboard editor, its target setting, or MCP `apply_skill_edit`).
 
 ```bash
 skillshare backup files [list] [-p|-g]                        # Files with saved versions
@@ -32,22 +32,28 @@ skillshare backup files show <path>                           # Versions, newest
 skillshare backup files restore <path> <id> [--unlink] [--dry-run]
 ```
 
-IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. In a project, only files inside it or its skills and agents sources. A target named `files` needs `backup -t files`.
+IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `delete`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. Project mode covers its files, skills and agents sources and its own handoff backups. Use `-g` to restore a deleted handoff when the checkout is gone. A target named `files` needs `backup -t files`.
 
 The dashboard's **Settings › Backup** has the same in three tabs: **Target folders**, **Files**, **MCP** (also in project mode, scoped to the project).
 
 ## restore
 
-Restore target from backup.
+Restore prepares a copy beside the target before moving the original aside. If replacement fails, it tries to put the original back and reports its location if that also fails.
 
 ```bash
 skillshare restore claude                            # Latest backup
 skillshare restore claude --from 2026-01-14_21-22   # Specific backup
+skillshare restore claude --force --yes             # Also when the backup was made from another folder
 ```
 
 For native agents, use `restore agents <target>` (and `-p` for project agents).
 `restore --all <target> -g` restores global skills + agents, skipping the one without a
 backup (it fails when neither has one); with `-p` it restores project agents only.
+Backups record what they hold and the folder they were made from. When the target now
+points to another folder, restore names both and asks. `--force` does not answer that and
+a run without a terminal fails, so preview with `--force --dry-run`, show the user both folders,
+and add `--yes` only after they agree. Backups are never used for the other kind; an older
+backup that could be either is refused, and the error names the folder to copy from.
 MCP recovery is separate: `mcp restore <backup-id>` restores managed native entries
 without changing source definitions; see [mcp.md](mcp.md).
 

@@ -23,6 +23,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 일부 skill과 서버만
 ```
@@ -55,9 +56,12 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
 | `unpack SOURCE` | [Agent Plugin을 unpack](#unpack)하여 plugin으로 설치하는 대신, 고른 skill과 MCP 서버를 독립 리소스로 가져옴 |
+| `prune` | 업데이트와 제거 후 남았고 아무도 쓰지 않는 [plugin 이전 사본](#prune-copies)을 휴지통으로 이동 |
 | `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
 
 인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
+
+플러그인 소스에 접근할 수 없으면 패키지 이름 없이 실행한 `plugin check`와 `plugin sync`는 실패한 플러그인을 표시하고 나머지를 처리한 뒤 0이 아닌 종료 코드를 반환합니다. 교체할 소스를 가져올 수 없으면 기존 설치를 유지합니다.
 
 `sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 그 source는 가져오지 않으므로 이 컴퓨터에 없어도 됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
 
@@ -125,7 +129,7 @@ skill과 MCP 서버는 따로 고릅니다. 각각 다음 중 최대 하나를 �
 
 두 종류 중 적어도 하나는 선택해야 하며, include에 지정한 이름이 plugin에 없으면 오류입니다. 다른 선택으로 `unpack`을 다시 실행하면 새 항목이 추가되고 더 이상 선택되지 않은 항목은 제거됩니다.
 
-`--target AGENT`(반복 지정 또는 쉼표로 구분)는 unpack한 MCP 서버를 기록할 Agent를 정합니다. `--target none`은 어느 Agent에도 기록하지 않습니다. 지정하지 않으면 서버는 MCP 기본값을 따릅니다. skill은 source에 있는 다른 skill처럼 항상 모든 target으로 전달됩니다. `--into DIR`은 skill을 skills source의 `DIR/<skill>`에 놓으므로 이미 있는 skill과 충돌하지 않습니다.
+`--target AGENT`(반복 지정 또는 쉼표로 구분)는 unpack한 MCP 서버를 기록할 Agent를 정합니다. `--target none`은 어느 Agent에도 기록하지 않습니다. 지정하지 않으면 서버는 MCP 기본값을 따릅니다. skill은 source에 있는 다른 skill처럼 항상 모든 target으로 전달됩니다. `--into DIR`은 skill을 skills source의 `DIR/<skill>`에 놓으므로 이미 있는 skill과 충돌하지 않습니다. `DIR`이 skill이나 tracked repo 자체이거나 그 안에 있으면 `--force`나 `--dry-run`을 써도 거부됩니다.
 
 ### 소유권과 로컬 편집 {#unpack-ownership}
 
@@ -149,9 +153,9 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 | 명령 | unpack한 plugin에 대한 동작 |
 |---|---|
 | `plugin list`, `plugin inspect NAME` | 추가한 skill 및 서버와 함께 **Unpacked plugins (bundles)** 아래에 나열됨. `--json`에는 `bundles` 키가 있음. `plugins:` 아래에 네이티브로도 설치된 plugin은 Agent가 중복 로드할 수 있으므로 표시됨 |
-| `plugin check [NAME]` | `up_to_date`, `update_available`, `conflict`, `modified`와 새 upstream 항목을 보고함. 아무것도 변경하지 않음 |
-| `plugin update NAME` 또는 `--all` | source를 다시 읽고 audit한 뒤 변경 사항을 기록함. `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`를 받음. `--all`은 네이티브 plugin과 함께 unpack한 plugin도 업데이트함 |
-| `plugin remove NAME` | plugin의 skill을 trash로 옮기고 서버와 `bundles:` 항목을 제거함. 편집한 skill 또는 서버는 유지됨(내 것이 됨). `--force`는 이것도 제거함. `--dry-run`으로 미리 봄 |
+| `plugin check [NAME]` | `up_to_date`, `update_available`, `conflict`, `modified`와 새 upstream 항목을 보고함. 아무것도 변경하지 않음. 같은 이름의 네이티브 plugin이 있으면 `NAME --target`은 그쪽을 확인함 |
+| `plugin update NAME` 또는 `--all` | source를 다시 읽고 audit한 뒤 변경 사항을 기록함. `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`를 받음. `--all`은 네이티브 plugin과 함께 unpack한 plugin도 업데이트함. 같은 이름의 네이티브 plugin이 있으면 `NAME --target`은 그쪽을 업데이트함 |
+| `plugin remove NAME` | plugin의 skill을 trash로 옮기고 서버와 `bundles:` 항목을 제거함. 편집한 skill 또는 서버는 유지됨(내 것이 됨. git 또는 아카이브 source에서 온 skill은 계속 그곳에서 업데이트할 수 있음). `--force`는 이것도 제거함. `--dry-run`으로 미리 봄. `--target`을 지정하면 네이티브 plugin 연결만 제거하고 이름이 같은 압축 해제된 plugin은 유지합니다. |
 | `sync`, `sync plugins` | `sync plugins`는 네이티브 plugin만 처리함. unpack한 skill과 서버를 전달하려면 `skillshare sync`(또는 `sync --all`)를 실행함 |
 
 `skillshare update`와 `skillshare check`는 unpack한 skill을 건드리지 않으며, 여기서 plugin 이름을 지정하면 `plugin update` 또는 `plugin check`를 쓰라는 힌트와 함께 실패합니다. dashboard에서는 [Plugins 페이지](./ui.md)에서 관리합니다.
@@ -422,6 +426,31 @@ Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## plugin 이전 사본 정리 {#prune-copies}
+
+Skillshare는 설치한 각 plugin의 사본을 `<StateDir>/plugins/<config-path-hash>/`에 보관하고, Agent는 그곳에서 plugin을 불러옵니다. plugin을 업데이트하거나 제거하면 이전 사본이 남을 수 있습니다. target 없이 실행한 `plugin prune`은 아무도 쓰지 않는 사본을 [휴지통](./trash.md)으로 옮깁니다.
+
+```bash
+skillshare plugin prune --dry-run -g   # 옮겨질 사본 나열
+skillshare plugin prune -g             # 휴지통으로 이동
+```
+
+대시보드에서는 **설정 → 저장 공간**을 열고 **확인**을 선택합니다.
+
+다음 경우에는 사본을 그대로 두고 이유를 표시합니다.
+
+- 이 구성의 plugin 상태가 그 사본을 가리킬 때
+- Claude Code, Codex, Pi, OpenCode 또는 OMP의 설정에 적혀 있을 때(홈 폴더에 있는 각 도구의 모든 설정 폴더, 설정된 [계정](#accounts), 프로젝트 설정 포함. project 모드에서는 현재 프로젝트, global 모드에서는 [`projects`](../targets/configuration.md#projects)에 있는 프로젝트, Pi의 `trust.json`에 있는 프로젝트, dashboard에서 Pi 확장을 변경한 프로젝트)
+- Copilot, Grok, Muse 또는 Antigravity CLI가 그 plugin을 설치된 것으로 표시할 때
+- 이 파일 중 하나를 읽을 수 없거나 도구가 응답하지 않을 때
+- 업데이트가 완료되지 않았거나 파일이 변경되었을 때
+
+OMP는 이전 사본을 따로 기록합니다. [`plugin prune --target omp`](#omp-prune)는 OMP에서 더 이상 쓰이지 않는 것을 사본과 함께 제거합니다. `omp` CLI가 필요합니다.
+
+이 구성의 사본만 확인합니다. global 모드에서는 그 밖의 프로젝트나 폴더가 지금 없는 프로젝트는 확인하지 않습니다. 그 프로젝트에 필요하면 사본을 복원하세요.
+
+터미널에서는 prune이 사본을 나열하고 먼저 확인을 받습니다. `--no-tui` 또는 `--json`을 쓰면 묻지 않고 옮깁니다. 사본은 휴지통에 최소 7일 동안 보관되며, 그 뒤 터미널에서 처음 실행한 `sync`가 삭제하고 공간을 확보합니다. dashboard에서 동기화하거나 `--json`을 쓰면 삭제하지 않습니다. 바로 공간을 확보하려면 [`trash empty`](./trash.md)를 실행하세요. [`trash restore`](./trash.md#restore)는 사본을 원래 위치로 되돌립니다. prune은 자동으로 실행되지 않습니다.
 
 ## 공유 선언과 머신별 설치 {#host-state}
 

@@ -206,7 +206,7 @@ func (s *Service) readDoc(target, path string) (*nativeDoc, bool, error) {
 // unownedEvents names the events holding elements no record locates: plain ones,
 // and ones holding elements another tool owns, by ext. An event can be in both.
 func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules) (plain, external []string, commands map[string][]string) {
-	items := unownedItems(doc, path, state)
+	items := unownedItems(doc, path, state, nil)
 	for _, event := range sortedKeys(items) {
 		var mine, theirs bool
 		for _, i := range items[event] {
@@ -234,7 +234,7 @@ func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules)
 }
 
 // unownedItems lists, per event, the indexes of the elements no record locates.
-func unownedItems(doc *nativeDoc, path string, state ledger) map[string][]int {
+func unownedItems(doc *nativeDoc, path string, state ledger, replacing func(record) bool) map[string][]int {
 	records := map[string]record{}
 	for key, r := range state.Records {
 		if r.Path == path && r.Event != "" {
@@ -243,6 +243,9 @@ func unownedItems(doc *nativeDoc, path string, state ledger) map[string][]int {
 	}
 	owned := map[string]map[int]bool{}
 	for key, i := range locate(doc, records) {
+		if replacing != nil && replacing(records[key]) {
+			continue
+		}
 		event := records[key].Event
 		if owned[event] == nil {
 			owned[event] = map[int]bool{}
@@ -386,12 +389,20 @@ func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 	// checks a name against each event's candidate.
 	shared := def.Kind == KindCommand && target != "copilot"
 	var ext externalRules
+	var replacing func(record) bool
 	if req.Content == "" && (req.Name == "" || shared) {
 		source, err := s.readSource()
 		if err != nil {
 			return nil, err
 		}
 		ext = source.External
+		// Keep unchanged siblings in their native order when replacing a named
+		// entry. Omitting them would assign an edited hook a sibling's ordinal.
+		if shared && req.Replace && req.Name != "" {
+			replacing = func(r record) bool {
+				return r.Owner == source.ConfigPath && r.Root == req.Root && r.Entry == req.Name && r.Target == target
+			}
+		}
 	}
 	found := []Candidate{}
 	switch {
@@ -400,7 +411,7 @@ func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 	case target == "copilot":
 		found, err = scope.importCopilot(req, state, ext)
 	default:
-		found, err = scope.importShared(agent, req, state, ext)
+		found, err = scope.importShared(agent, req, state, ext, replacing)
 	}
 	if err != nil {
 		return nil, err
@@ -494,7 +505,7 @@ func (s *Service) fileAdoptWarning(agent, name, path string) string {
 	return fmt.Sprintf(adoptFileWarning, path)
 }
 
-func (s *Service) importShared(target string, req ImportRequest, state ledger, ext externalRules) ([]Candidate, error) {
+func (s *Service) importShared(target string, req ImportRequest, state ledger, ext externalRules, replacing func(record) bool) ([]Candidate, error) {
 	path, err := s.nativePath(target)
 	if err != nil {
 		return nil, err
@@ -534,7 +545,7 @@ func (s *Service) importShared(target string, req ImportRequest, state ledger, e
 			return []Candidate{}, nil
 		}
 	}
-	unowned := unownedItems(doc, path, state)
+	unowned := unownedItems(doc, path, state, replacing)
 	out := []Candidate{}
 	for _, event := range sortedKeys(unowned) {
 		var items, theirs []any

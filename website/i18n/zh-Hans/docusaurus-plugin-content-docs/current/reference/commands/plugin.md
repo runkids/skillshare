@@ -24,6 +24,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 只取部分 skills 和服务器
 ```
@@ -59,11 +60,14 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
 | `unpack SOURCE` | [解包 Agent Plugin](#unpack)，把你选的 skills 和 MCP 服务器作为独立资源取出，而不是把它安装为 plugin |
+| `prune` | 把更新与移除后留下、已没有任何地方使用的 [plugin 旧副本](#prune-copies)移到回收站 |
 | `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
 
 裸命令会在终端中提示缺失的输入。非交互式的变更命令需要显式输入。
 `sync` 和 `check` 可以对所有 packages 进行操作；`update` 传入 `--all`（`-a`）时会更新所有受管理的 packages。为多个 Agent 更新单个 package 时（不带 `--target`，或指定多个），各个 Agent 也按同样的方式处理：失败的 Agent 会连同原因报告，其他 Agent 照常更新，命令以非零状态退出。没有其他 Agent 需要更新，或只指定一个 `--target` 时，更新会被阻止。`sync --all` **不**包含 plugins；请显式使用
 `sync plugins`，或加上 `--plugins`（`sync --all --plugins`），让 plugin sync 作为最后一步运行。
+
+如果某个插件来源无法访问，未指定包名的 `plugin check` 和 `plugin sync` 会列出失败的插件，继续处理其他插件，最后返回非零退出码。无法获取替换来源时，原来安装的版本会保留。
 
 `sync` 会跳过 CLI 未安装在本机的 Agent，因此共享配置可以把 package 绑定到只有部分机器才有的 Agent。每个被跳过的 Agent 输出一行，例如 `skipped: omp (not installed here)`，其余照常应用，退出码仍为 0；`--json` 会把它们列在 `skippedTargets` 中。被跳过的绑定保留其声明、回执和待处理的移除，安装 CLI 后下一次 sync 会完成它们。它的 source 不会被获取，所以本机上不需要有。在这样的机器上用 `sync --target omp` 指定它、CLI 已安装但运行失败，以及其他所有操作，仍会被阻止。
 
@@ -133,7 +137,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 
 两类中至少要选择一类，且 include 中的名称若不在 plugin 里会报错。用不同的选择再次运行 `unpack`，会添加新项目，并移除不再选中的项目。
 
-`--target AGENT`（可重复或以逗号分隔）设置解包后的 MCP 服务器写入哪些 Agent；`--target none` 表示不写入任何 Agent。不指定时，服务器遵循 MCP 默认值。Skills 与 source 中的其他 skill 一样，总是交付给所有 target。`--into DIR` 会把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不会与你已有的 skills 冲突。
+`--target AGENT`（可重复或以逗号分隔）设置解包后的 MCP 服务器写入哪些 Agent；`--target none` 表示不写入任何 Agent。不指定时，服务器遵循 MCP 默认值。Skills 与 source 中的其他 skill 一样，总是交付给所有 target。`--into DIR` 会把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不会与你已有的 skills 冲突。如果 `DIR` 本身就是 skill 或 tracked repo，或位于其中，则会被拒绝，使用 `--force` 或 `--dry-run` 时也一样。
 
 ### 所有权与本地编辑 {#unpack-ownership}
 
@@ -157,9 +161,9 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | 命令 | 对已解包 plugin 的作用 |
 |---|---|
 | `plugin list`、`plugin inspect NAME` | 列在 **Unpacked plugins (bundles)** 下，并附上它添加的 skills 和服务器；`--json` 有 `bundles` 键。若 plugin 同时以原生方式安装在 `plugins:` 下，会加上标记，因为 Agent 可能加载重复内容 |
-| `plugin check [NAME]` | 报告 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增项目；不做任何更改 |
-| `plugin update NAME` 或 `--all` | 重新读取 source、audit 并写入变更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 会连同原生 plugin 一起更新已解包的 plugin |
-| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的）；`--force` 会连它们一起移除。`--dry-run` 可预览 |
+| `plugin check [NAME]` | 报告 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增项目；不做任何更改。如有同名的原生 plugin，`NAME --target` 会检查原生 plugin |
+| `plugin update NAME` 或 `--all` | 重新读取 source、audit 并写入变更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 会连同原生 plugin 一起更新已解包的 plugin。如有同名的原生 plugin，`NAME --target` 会更新原生 plugin |
+| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的；来自 git 或归档 source 的 skill 仍可从那里更新）；`--force` 会连它们一起移除。`--dry-run` 可预览。加上 `--target` 时只会移除原生 plugin 的绑定，保留同名的解包 plugin。 |
 | `sync`、`sync plugins` | `sync plugins` 只处理原生 plugin。要交付已解包的 skills 和服务器，请运行 `skillshare sync`（或 `sync --all`） |
 
 `skillshare update` 和 `skillshare check` 不会动已解包的 skills；在其中指定该 plugin 的名称会失败，并提示改用 `plugin update` 或 `plugin check`。dashboard 在 [Plugins 页面](./ui.md)管理它们。
@@ -567,6 +571,31 @@ capabilities 和清单 schemas 会在运行时检查；不受支持的操作会�
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## 清理 plugin 旧副本 {#prune-copies}
+
+Skillshare 会为它安装的每个 plugin 在 `<StateDir>/plugins/<config-path-hash>/` 保存一份副本，Agent 就从那里加载 plugin。更新或移除 plugin 后，旧副本可能会留下来。不指定 target 的 `plugin prune` 会把没有任何地方使用的副本移到[回收站](./trash.md)：
+
+```bash
+skillshare plugin prune --dry-run -g   # 列出将被移走的副本
+skillshare plugin prune -g             # 移到回收站
+```
+
+在仪表板中，打开**设置 → 存储空间**，点击**检查**。
+
+以下情况的副本会保留，并显示原因：
+
+- 此配置的 plugin 状态仍指向它；
+- Claude Code、Codex、Pi、OpenCode 或 OMP 的设置提到它，包括主目录中它们的任何配置文件夹、已配置的[账号](#accounts)，以及项目：project 模式是当前项目，global 模式是 [`projects`](../targets/configuration.md#projects) 列出的项目、Pi 的 `trust.json` 列出的项目，以及你在 dashboard 改过 Pi 扩展的项目；
+- Copilot、Grok、Muse 或 Antigravity CLI 将该 plugin 列为已安装；
+- 上述任一文件无法读取，或任一工具没有响应；
+- 它的更新没有完成，或文件被改过。
+
+OMP 自己也会记录旧副本。[`plugin prune --target omp`](#omp-prune) 会移除在那里已没人使用的记录，连同副本一起移除；它需要 `omp` CLI。
+
+只会检查此配置自己的副本。在 global 模式下，其他项目，或文件夹当前不在的项目不会被检查；该项目需要时恢复副本即可。
+
+在终端中，prune 会列出副本并先询问；使用 `--no-tui` 或 `--json` 时不询问直接移动。副本会在回收站至少保留 7 天，之后下一次在终端运行的 `sync` 会删除它们并释放空间；从 dashboard 或用 `--json` 同步则不会。要立即释放空间，运行 [`trash empty`](./trash.md)。[`trash restore`](./trash.md#restore) 会把副本放回原位。Skillshare 不会自动运行 prune。
 
 ## 共享声明与本机安装 {#host-state}
 

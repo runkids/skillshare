@@ -83,6 +83,8 @@ only the fields Muse documents, and `UserPromptSubmit`/`Stop` take no matcher.
 Code must match the native Agent's installed API version. Check actual
 destination paths in the inventory and preview; global config-directory overrides do not apply to project paths.
 
+If a folder listed in `hooks.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 Global `hooks.projects` can manage absolute project roots with their own entries
 from one config. Roots with their own `.skillshare/config.yaml` belong in project
 scope. Dashboard destinations show Hooks beside the other managed resources;

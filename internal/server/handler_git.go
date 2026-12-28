@@ -162,13 +162,14 @@ func (s *Server) handleSetGitRoot(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 
 	dir := config.ScopeDir(s.cfg, body.Scope)
-	if _, err := git.InitScopeRepo(dir, body.Scope); err != nil {
+	remote := strings.TrimSpace(body.RemoteURL)
+	if _, err := git.InitScopeRepo(dir, body.Scope, remote != ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to initialize git at scope: "+err.Error())
 		return
 	}
 
 	// Optionally wire the remote on the just-initialized scope repo.
-	if remote := strings.TrimSpace(body.RemoteURL); remote != "" {
+	if remote != "" {
 		if err := git.SetOrAddRemote(dir, remote); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to set git remote: "+err.Error())
 			return
@@ -362,6 +363,10 @@ type pushResponse struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
 	DryRun  bool   `json:"dryRun"`
+	// Warnings are also in Message, for clients that show only that.
+	Warnings []string `json:"warnings,omitempty"`
+	// NotBackedUp are the sources outside the repo. The dashboard words them, so they are not in Message.
+	NotBackedUp []config.UnbackedSource `json:"notBackedUp,omitempty"`
 }
 
 // handleGitCommit stages and commits changes without pushing.
@@ -388,7 +393,7 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.gitScopeGuard(w, src, body.DryRun) {
+	if _, blocked := s.gitScopeGuard(w, src, body.DryRun); blocked {
 		return
 	}
 
@@ -408,6 +413,10 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 			"scope":   "ui",
 		}, "")
 		writeJSON(w, pushResponse{Success: true, Message: "nothing to commit (working tree clean)", DryRun: body.DryRun})
+		return
+	}
+	if err := git.CheckConflicts(src); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -443,7 +452,7 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		"scope":   "ui",
 	}, "")
 
-	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("committed successfully", warnings)})
+	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("committed successfully", warnings), Warnings: warnings})
 }
 
 // handlePush commits pending changes, then pushes every commit the remote
@@ -478,7 +487,8 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.gitScopeGuard(w, src, body.DryRun) {
+	unbacked, blocked := s.gitScopeGuard(w, src, body.DryRun)
+	if blocked {
 		return
 	}
 
@@ -498,8 +508,14 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 			"dry_run": body.DryRun,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun})
+		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun, NotBackedUp: unbacked})
 		return
+	}
+	if status != "" {
+		if err := git.CheckConflicts(src); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	warnings := []string{}
@@ -516,7 +532,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		if status == "" {
 			msg = fmt.Sprintf("dry run: would push %d commit(s)", ahead)
 		}
-		writeJSON(w, pushResponse{Success: true, Message: stagingMessage(msg, warnings), DryRun: true})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage(msg, warnings), DryRun: true, NotBackedUp: unbacked})
 		return
 	}
 
@@ -558,7 +574,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.writeOpsLog("push", "ok", start, args, "")
-	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings)})
+	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings), Warnings: warnings, NotBackedUp: unbacked})
 }
 
 // rootConfigHistoryGuard checks before staging and again before uploading, so
@@ -601,27 +617,34 @@ func (s *Server) sourcePathspec(src string) []string {
 
 // gitScopeGuard checks the scope's repo before staging (server-side parity with
 // the CLI push sweep). It blocks the request with a 400 when nested git repos
-// would upload as empty submodules and, at the root scope, keeps config.yaml
+// would upload as empty submodules or when the commit would delete the files of
+// a source that moved out of the repo and, at the root scope, keeps config.yaml
 // untracked. The config mutation runs only on a real request — on dry-run the
 // guard is strictly read-only so a preview never writes .gitignore or rewrites
-// the index. Returns blocked=true once it has written an error response.
-func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (blocked bool) {
+// the index. Returns the sources the repo does not back up, and
+// blocked=true once it has written an error response.
+func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (unbacked []config.UnbackedSource, blocked bool) {
 	if nested, err := git.NestedRepos(src, s.cfg.EffectiveSkillsSource()); err == nil && len(nested) > 0 {
 		writeError(w, http.StatusBadRequest,
 			"nested git repositories must be disabled before committing (they upload as empty submodules): "+strings.Join(nested, ", "))
-		return true
+		return nil, true
+	}
+	folders, unbacked := s.cfg.GitRootSources()
+	if err := git.CheckMovedSources(src, folders); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return nil, true
 	}
 	if dryRun {
-		return false
+		return unbacked, false
 	}
 	if err := git.SettleDisabledRepos(src); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to prepare disabled repositories: "+err.Error())
-		return true
+		return nil, true
 	}
 	if s.cfg.GitRoot == "root" {
 		_, _ = git.EnsureConfigUntracked(src)
 	}
-	return false
+	return unbacked, false
 }
 
 type absorbNestedRequest struct {

@@ -358,9 +358,9 @@ cp -r ~/.config/skillshare/skills/deploy-rules .skillshare/skills/
 ### ステップ 3: Global から削除する（任意）
 
 ```bash
-skillshare uninstall api-guide
-skillshare uninstall deploy-rules
-skillshare sync   # Global のシンボリックリンクをクリーンアップ
+skillshare uninstall api-guide -g
+skillshare uninstall deploy-rules -g
+skillshare sync -g   # Global のシンボリックリンクをクリーンアップ
 ```
 
 ### ステップ 4: Sync してコミットする
@@ -412,8 +412,13 @@ skillshare restore cursor
 ### 最初からやり直す
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# ターゲットのバックアップに config.yaml は含まれません。元の設定を保管し、同期前に MCP、フック、extras、フィルターを戻してください。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

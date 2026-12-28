@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 // setServerGitRoot rewrites the test server's config file with a given git_root
@@ -459,6 +461,49 @@ func TestHandlePush_CleanTreePushesUnpushedCommits(t *testing.T) {
 	branch := testutil.RunGit(t, src, "rev-parse", "--abbrev-ref", "HEAD")
 	if got, want := testutil.RunGit(t, remote, "rev-parse", branch), testutil.RunGit(t, src, "rev-parse", "HEAD"); got != want {
 		t.Fatalf("remote %s = %s, want local HEAD %s", branch, got, want)
+	}
+}
+
+// git add -A marks a conflict as resolved, so staging one would publish its markers.
+func TestGitCommitAndPush_RefuseUnresolvedConflicts(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", remote)
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+
+	name := filepath.Join(src, "筆記.md")
+	save := func(text string) {
+		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		testutil.RunGit(t, src, "add", "-A")
+		testutil.RunGit(t, src, "commit", "-m", text)
+	}
+	save("base")
+	branch := testutil.RunGit(t, src, "rev-parse", "--abbrev-ref", "HEAD")
+	testutil.RunGit(t, src, "checkout", "-b", "other")
+	save("theirs")
+	testutil.RunGit(t, src, "checkout", branch)
+	save("ours")
+	head := testutil.RunGit(t, src, "rev-parse", "HEAD")
+	merge := exec.Command("git", "merge", "other")
+	merge.Dir = src
+	if err := merge.Run(); err == nil {
+		t.Fatal("expected the merge to conflict")
+	}
+
+	for _, path := range []string{"/api/git/commit", "/api/push"} {
+		for _, body := range []string{`{}`, `{"dryRun":true}`} {
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "unresolved merge conflicts in 筆記.md") {
+				t.Errorf("%s %s: %d %s", path, body, rr.Code, rr.Body.String())
+			}
+		}
+	}
+	if got := testutil.RunGit(t, src, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD moved to %s", got)
 	}
 }
 
@@ -980,6 +1025,9 @@ func TestHandleGitCommit_SourceLinkWarning(t *testing.T) {
 				if strings.Count(response.Message, operation+" will stage source link") != 1 || !strings.Contains(response.Message, "/_dev-skills") {
 					t.Fatalf("missing or duplicate warning: %s", response.Message)
 				}
+				if !dryRun && len(response.Warnings) != 1 {
+					t.Fatalf("warnings = %v, want the source link one", response.Warnings)
+				}
 			})
 		}
 	}
@@ -1019,5 +1067,57 @@ func TestHandlePull_KeepsTheSyncResultsWhenTheListingKeyFails(t *testing.T) {
 	}
 	if rr.Code != http.StatusOK || len(resp.SyncResults) == 0 || !slices.ContainsFunc(resp.Warnings, func(w string) bool { return strings.Contains(w, "skill listing limit") }) {
 		t.Fatalf("expected the sync results and the listing failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestGitOutsideSource(t *testing.T) {
+	s, _ := newTestServer(t)
+	outside := filepath.Join(t.TempDir(), "skills")
+	setServerGitRoot(t, "root", outside)
+	base := config.BaseDir()
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	git := func(args ...string) string { return testutil.RunGit(t, base, args...) }
+	git("remote", "add", "origin", testutil.SetupBareRemoteRepo(t, t.TempDir()))
+	addSkill(t, filepath.Join(base, "skills"), "demo")
+	git("add", "skills")
+	git("commit", "-m", "track skills")
+	head := git("rev-parse", "HEAD")
+	if err := os.Rename(filepath.Join(base, "skills"), outside); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-u", "skills")
+	for _, path := range []string{"/api/git/commit", "/api/push"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"message":"x"}`)))
+		if rr.Code != 400 || !strings.Contains(rr.Body.String(), "skills/demo") || git("rev-parse", "HEAD") != head {
+			t.Fatalf("%s: %d %s", path, rr.Code, rr.Body.String())
+		}
+	}
+	git("commit", "-m", "Stop tracking skills")
+	for _, body := range []string{`{"dryRun":true}`, `{}`, `{}`} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/push", strings.NewReader(body)))
+		var resp pushResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || rr.Code != 200 || !slices.ContainsFunc(resp.NotBackedUp, func(u config.UnbackedSource) bool {
+			return u.Name == "skills" && utils.SameDir(u.Path, outside)
+		}) {
+			t.Fatalf("%d %s", rr.Code, rr.Body.String())
+		}
+	}
+}
+
+func TestHandleSetGitRootRemoteLeavesAttributesToRemote(t *testing.T) {
+	s, _ := newTestServer(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/git/root", strings.NewReader(`{"scope":"skills","remoteURL":"https://example.com/skills.git"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("set root: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(filepath.Join(s.cfg.EffectiveGitRoot(), ".gitattributes")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected attributes when connecting remote: %v", err)
 	}
 }

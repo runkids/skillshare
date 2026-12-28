@@ -52,6 +52,23 @@ func TestHandleBatchUninstall_DisabledSkill(t *testing.T) {
 	}
 }
 
+func TestHandleBatchUninstall_PruneByRelativePath(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "a/foo")
+	addSkill(t, src, "b/foo")
+
+	code, results := postBatchUninstall(t, s, true, "b/foo")
+	if code != http.StatusOK || len(results) != 1 || !results[0].Success || !results[0].MovedToTrash || results[0].Name != "b/foo" {
+		t.Fatalf("expected b/foo to move to trash, got %d: %+v", code, results)
+	}
+	if _, err := os.Stat(filepath.Join(src, "b/foo")); !os.IsNotExist(err) {
+		t.Fatalf("expected b/foo to be gone, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(src, "a/foo/SKILL.md")); err != nil {
+		t.Fatalf("expected a/foo to remain: %v", err)
+	}
+}
+
 func TestHandleBatchUninstall_ProjectMode_GitignorePath(t *testing.T) {
 	s, _ := newTestServer(t)
 
@@ -190,5 +207,37 @@ func TestUninstall_RefusesABundleSkill(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(src, "owned")); err != nil {
 		t.Fatal("the bundle skill must stay in the source")
+	}
+}
+
+// Regression for #1921: the line left behind hid the user's own skill of the
+// same name from Git.
+func TestUninstall_ProjectSkillLeavesNoIgnoreLine(t *testing.T) {
+	for _, tt := range []struct{ name, method, url, body string }{
+		{"one", http.MethodDelete, "/api/resources/review", ""},
+		{"batch", http.MethodPost, "/api/uninstall/batch", `{"names":["review"]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, root := newTestProjectServerWithExtras(t, nil)
+			source := s.skillsSource()
+			addSkill(t, source, "review")
+			s.skillsStore = install.NewMetadataStore()
+			ignore := filepath.Join(root, ".skillshare", ".gitignore")
+			if err := install.UpdateGitIgnoreBatch(filepath.Dir(ignore), []string{"skills/review", "skills/other"}); err != nil {
+				t.Fatal(err)
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(tt.method, tt.url, strings.NewReader(tt.body)))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("got %d %s", rr.Code, rr.Body.String())
+			}
+			data, err := os.ReadFile(ignore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(data); strings.Contains(got, "skills/review/") || !strings.Contains(got, "skills/other/") {
+				t.Errorf(".gitignore after the uninstall:\n%s", got)
+			}
+		})
 	}
 }

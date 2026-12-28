@@ -31,10 +31,12 @@ type Manifest struct {
 	// that converted it, so an extra sharing the target folder leaves it alone.
 	SourceDirs map[string]string `json:"source_dirs,omitempty"`
 	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
-	// Origins maps an entry name to the source path (RelPath) of the skill it
-	// was copied from, copy mode only. A name passes between skills when a
+	// Origins maps an entry name to the source path (RelPath) of the skill or
+	// agent it was copied from. A name passes between skills when a
 	// shared name appears or goes, so an unchanged stamp alone is not enough.
-	Origins   map[string]string `json:"origins,omitempty"`
+	Origins map[string]string `json:"origins,omitempty"`
+	// Rewritten stores the delivered checksum when prefixed naming rewrites SKILL.md.
+	Rewritten map[string]string `json:"rewritten,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }
 
@@ -76,6 +78,17 @@ func (m *Manifest) Remove(name string) {
 	delete(m.Mtimes, name)
 	delete(m.Naming, name)
 	delete(m.Origins, name)
+	delete(m.Rewritten, name)
+}
+
+// ForgetReplacedCopy forgets a live external link in memory, even if recorded
+// in merge mode. Broken links and links into the source remain prunable.
+func (m *Manifest) ForgetReplacedCopy(name, path, sourcePath string) bool {
+	if !utils.IsSymlinkOrJunction(path) || OrphanLink(path, sourcePath, true, false).RemoveReason != "" {
+		return false
+	}
+	m.Remove(name)
+	return true
 }
 
 // CopyUnchanged reports whether the copy at name was made from the skill at
@@ -101,6 +114,31 @@ func (m *Manifest) OwnsCopy(name, dir string, ignorePatterns []string) bool {
 	return m.copyUnedited(name, dir, ignorePatterns) && !hasGitDir(dir)
 }
 
+// EditedCopyReason explains why a managed copy cannot be refreshed safely.
+const EditedCopyReason = "edited copy or unverifiable contents (sync --force to replace)"
+
+// KeepCopy checks an existing directory against what was delivered. A source
+// stamp can only prove that the source has not changed.
+func (m *Manifest) KeepCopy(name, dir string, ignorePatterns []string) bool {
+	if !m.Records(name) || m.Managed[name] == manifestSymlink || utils.IsSymlinkOrJunction(dir) {
+		return false
+	}
+	recorded := m.Managed[name]
+	if sum := m.Rewritten[name]; sum != "" {
+		recorded = sum
+	}
+	return !matchesCopy(dir, ignorePatterns, recorded) || hasGitDir(dir)
+}
+
+// CopyRenameReason reports both the rename and any local edits kept after it.
+func (m *Manifest) CopyRenameReason(old, targetPath string, ignorePatterns []string) string {
+	reason := RenameReason(old)
+	if m.KeepCopy(old, filepath.Join(targetPath, old), ignorePatterns) {
+		reason += ", " + EditedCopyReason
+	}
+	return reason
+}
+
 // copyUnedited is OwnsCopy for the files sync copied, whatever .git holds.
 func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool {
 	if m == nil {
@@ -110,7 +148,15 @@ func (m *Manifest) copyUnedited(name, dir string, ignorePatterns []string) bool 
 	if !ok || recorded == manifestSymlink {
 		return false
 	}
+	return matchesCopy(dir, ignorePatterns, recorded)
+}
+
+func matchesCopy(dir string, ignorePatterns []string, recorded string) bool {
 	sum, err := DirChecksumWithIgnore(dir, copyHashPatterns(ignorePatterns))
+	if err == nil && sum != recorded {
+		// A former ! rule may have included files the current patterns skip.
+		sum, err = DirChecksum(dir)
+	}
 	return err == nil && sum == recorded
 }
 
@@ -188,7 +234,7 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 		return OrphanLinkVerdict{KeptWarning: "unable to resolve link target, kept"}
 	}
 	_, statErr := os.Stat(dest)
-	broken := statErr != nil
+	broken := statErr != nil && !errors.Is(statErr, os.ErrPermission)
 	absSource, absErr := filepath.Abs(sourcePath)
 
 	switch {
@@ -210,8 +256,6 @@ func OrphanLink(path, sourcePath string, inManifest, force bool) OrphanLinkVerdi
 			return OrphanLinkVerdict{RemoveReason: "broken external symlink"}
 		}
 		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("broken link to %s that skillshare did not create, kept (delete it yourself, or sync with --force)", dest)}
-	case force:
-		return OrphanLinkVerdict{RemoveReason: "external symlink (force)"}
 	case inManifest:
 		// skillshare synced this name, and something else put a link there since.
 		return OrphanLinkVerdict{KeptWarning: fmt.Sprintf("symlink to external location (%s), kept", dest)}

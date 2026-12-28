@@ -102,7 +102,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 	if r.Action == "check" {
 		return nil, fmt.Errorf("check is read-only")
 	}
-	d, err := s.load()
+	d, err := s.loadFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -250,6 +250,9 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				for target, local := range d.state.Bindings[c.Name] {
 					if c.Target == "" || c.Target == target {
 						local.Legacy = nil
+						if c.Target != "" && !s.supportsTarget(target) {
+							local = localBinding{}
+						}
 						d.putLocal(c.Name, target, local)
 					}
 				}

@@ -108,3 +108,21 @@ func TestRunAgentSync_WarnsAboutFiltersThatSelectNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectTargetAgentsOpenCodeAccount(t *testing.T) {
+	agents := []resource.DiscoveredResource{
+		{RelPath: "review.md", NonMappingTools: true},
+		{RelPath: "restricted.md", NonMappingTools: true, Targets: []string{"claude"}},
+		{RelPath: "native.md"},
+	}
+	target := config.TargetConfig{Agent: "opencode"}
+	selected, warnings := SelectTargetAgents(agents, "work", target.AgentsConfig())
+	if len(selected) != 1 || selected[0].RelPath != "native.md" || len(warnings) != 1 || !strings.Contains(warnings[0], "review.md") {
+		t.Fatalf("account selection: %v %v", selected, warnings)
+	}
+	target.Agents = &config.ResourceTargetConfig{Extension: "convert"}
+	selected, warnings = SelectTargetAgents(agents, "work", target.AgentsConfig())
+	if len(selected) != 2 || selected[0].RelPath != "review.md" || len(warnings) != 0 {
+		t.Fatalf("extension selection: %v %v", selected, warnings)
+	}
+}

@@ -229,7 +229,7 @@ target が削除された、ホームが移動した、またはアカウント�
 
 ### Codex の信頼 {#codex-trust}
 
-Codex は信頼済みのユーザーレベル hook だけを実行し、その信頼を同じホームの `config.toml` に `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash` として保存します。キーは hook の位置なので、Skillshare が追加または移動した hook は未信頼から始まり、`codex exec` はそれをスキップします。
+Codex は信頼済みのユーザーレベル hook だけを実行し、その信頼を同じホームの `config.toml` に `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash` として保存します。キーは hook の位置なので、Skillshare が追加または移動した hook は未信頼から始まり、`codex exec` はそれをスキップします。hook の削除や並べ替えなどで、ほかの hook の位置が変わる場合、Skillshare は再び信頼が必要だと警告します。
 
 ```bash
 skillshare hooks sync --trust -g
@@ -307,6 +307,8 @@ Windows 形式のパスは描画しますが、Windows での実行は未検証�
 plan は実際の `add`、`update`、`remove`、`unchanged` を維持し、実行できない理由を `inactiveReason` に分けて表示します。同期済みの inactive 出力は保留中の書き込みに数えません。
 
 ## プロジェクト、競合と復元
+
+`hooks.projects` にあるフォルダーが存在しない場合、同期時にパスを含む警告を表示し、フォルダーを作成せずにスキップします。他のプロジェクトとグローバル項目は引き続き同期します。フォルダーが元の場所に戻ると、その項目の管理を再開します。
 
 global 設定の `hooks.projects` は絶対プロジェクトパスを同じ Entry 形式の `entries` に対応づけます。**Projects → Hooks** で管理できます。そこで **ここでの hook の管理をやめる** を選ぶとルートが `hooks.projects` から外れ、次の同期で Skillshare がその下に書いた hook が削除されます。独自の `.skillshare/config.yaml` があるプロジェクトは project scope で管理します。プロジェクト同期はそのルートだけを適用します。
 

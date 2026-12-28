@@ -101,7 +101,7 @@ timestamp는 `--list`에 표시되는 폴더 이름입니다. 스냅샷 전체�
 
 ### 파일 이력 {#file-history}
 
-skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
+skillshare는 단일 파일, 즉 `AGENTS.md`나 `CLAUDE.md` 같은 지침 파일, [공유 파일](/docs/how-to/daily-tasks/sharing-instructions#backups)의 위치, 대시보드 편집기에서 저장하는 `config.yaml`, 또는 대시보드 편집기나 대시보드의 target 설정, MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp)가 변경하는 source의 skill 또는 agent 파일을 다시 쓰거나 교체하기 전에 이전 내용을 저장합니다. `backup files`는 이 버전들을 나열하고 복원합니다. `sync extras --force`가 교체하는 로컬 파일도 같은 방식으로 저장됩니다.
 
 ```bash
 skillshare backup files                                   # Files with saved versions
@@ -134,6 +134,7 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 | `history` | `edit` | 대시보드나 MCP로 편집을 저장하기 전 |
 | `history` | `collect` | target의 변경 사항을 공유 파일로 수집하기 전 |
 | `history` | `attach` | 처음 연결할 때 공유 파일이 이를 교체하기 전 |
+| `history` | `delete` | 노트 또는 완료한 인계를 삭제하기 전 |
 | `history` | `restore` | 이전 버전을 복원하기 전 |
 | `history` | `pull` | `init`이 연결한 저장소의 파일로 교체하기 전 |
 | `history` | `migrate` | 0.23.0에서 폐지된 MCP 설정을 뺀 config를 sync가 저장하기 전. [0.22에서 Pi 업그레이드하기](/docs/reference/commands/mcp#pi-migration) 참고 |
@@ -143,21 +144,21 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 
 이전 릴리스에서 저장된 버전에는 reason이 없습니다. 파일마다 kind별로 최근 10개가 보관됩니다.
 
-`restore`는 먼저 현재 내용을 reason이 `restore`인 새 버전으로 저장한 뒤, 선택한 버전을 씁니다. 경로가 symlink이면 `--unlink`를 추가하지 않는 한 거부하며, `--unlink`는 링크를 일반 파일로 교체합니다.
+`restore`는 먼저 현재 내용을 reason이 `restore`인 새 버전으로 저장한 뒤, 선택한 버전을 씁니다. 경로가 symlink이면 `--unlink`를 추가하지 않는 한 거부하며, `--unlink`는 링크를 교체하며 링크가 가리키는 파일은 변경하지 않습니다.
 
-`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일만 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
+`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일과 해당 프로젝트의 인계 백업을 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
 
 ## 대시보드 {#dashboard}
 
 [`skillshare ui`](/docs/reference/commands/ui)의 **설정 › 백업**에는 세 개의 탭이 있습니다.
 
 - **대상 폴더** — 위의 스냅샷을 날짜별로 묶어 보여 줍니다. target 또는 **agents만**으로 필터링할 수 있습니다. 스냅샷을 펼치면 폴더마다 파일 수와 크기가 표시되고, 그중 하나를 **복원**하거나(skill과 agent 항목 모두) **경로 복사**, **이 백업 삭제**를 할 수 있습니다. **지금 백업**과 **오래된 백업 정리**는 `backup` 및 `--cleanup`과 같습니다. 옆의 보관 요약에서 개수와 크기 한도를 바꿀 수 있고, **모두 삭제**는 확인 후 모든 스냅샷을 삭제합니다. 파일, MCP, Hooks 백업은 영향을 받지 않습니다.
-- **파일** — 위의 파일 이력입니다. 파일을 고르면 reason과 함께 버전이 표시되며, **미리 보고 복원**은 현재 파일과의 diff 또는 버전 전체를 보여 줍니다. 링크된 위치는 **복원하고 링크 끊기**를 확인한 뒤에만 일반 파일로 교체됩니다.
+- **파일** — 위의 파일 이력입니다. 파일을 고르면 reason과 함께 버전이 표시되며, **미리 보고 복원**은 현재 파일과의 diff 또는 버전 전체를 보여 줍니다. 링크는 **복원하고 링크 끊기**를 확인한 뒤에만 교체됩니다.
 - **MCP** — MCP 설정을 쓸 때마다 만들어진 백업으로, Agent 설정별로 묶이고 각 백업이 추가, 변경, 제거한 서버가 표시됩니다. **미리 보고 복원**은 **MCP** 페이지와 같은 복원 대화상자를 엽니다(명령줄에서는 [`mcp restore`](/docs/reference/commands/mcp)).
 
 ![설정 › 백업 › 파일: 복원 전에 이전 CLAUDE.md 버전 미리 보기](/img/backup-files-preview.png)
 
-project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshare/backups/`의 agent 스냅샷, 프로젝트 안의 파일, 프로젝트 MCP 설정의 백업입니다. 삭제된 skill과 agent는 여기에 없으며, **Skills**와 **Agents**의 **휴지통** 탭으로 이동합니다.
+project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshare/backups/`의 agent 스냅샷, 프로젝트 안의 파일, 해당 프로젝트의 인계, 프로젝트 MCP 설정의 백업입니다. 삭제된 skill과 agent는 여기에 없으며, **Skills**와 **Agents**의 **휴지통** 탭으로 이동합니다.
 
 ## 옵션
 
@@ -168,7 +169,7 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 | `--global, -g` | global mode 사용(skill의 기본값) |
 | `--list, -l` | 모든 백업 목록 조회 (`-p`는 프로젝트 백업) |
 | `--cleanup, -c` | 오래된 스냅샷과 방치된 미완성 디렉터리 제거 (`-p`는 프로젝트 백업) |
-| `--delete <timestamp>` | 백업 하나를 삭제. `-p`와 함께 사용하면 `.skillshare/backups/`에서 삭제 |
+| `--delete <timestamp>` | 백업 하나를 삭제. `-p`와 함께 사용하거나 project 안에서 `backup agents`로 실행하면 `.skillshare/backups/`에서 삭제 |
 | `--target, -t <name>` | 특정 백업 대상 지정(위치 인자의 대안) |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 
@@ -244,6 +245,8 @@ Agent는 skill 백업과 함께 실행되는 자체 백업 흐름을 가지며, 
 ├── claude-agents/   # Agents backup for claude
 └── cursor/
 ```
+
+각 폴더 옆의 작은 숨김 파일(예: `.claude-agents.origin.json`)에는 skill과 agent 중 무엇이 들어 있는지, 어느 폴더에서 만들었는지가 기록됩니다. `restore`는 이를 사용해 [다른 폴더에 복원하기 전에 확인합니다](/docs/reference/commands/restore#other-folder).
 
 **project mode는 skill과 반대입니다.** project mode(`-p`)에서 `backup`은 skill target 백업을 거부하지만 agent target은 백업**합니다**. `agents` 필터를 잊으면 다음과 같은 오류가 표시됩니다.
 

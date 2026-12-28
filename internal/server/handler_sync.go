@@ -131,8 +131,8 @@ type syncOutcome struct {
 
 // folderConflicts returns the skills folders whose targets undo each other's
 // sync, never nil.
-func folderConflicts(targets map[string]config.TargetConfig, defaultMode string) []config.SkillsFolderConflict {
-	conflicts, _ := ssync.TargetFolderConflicts(targets, defaultMode, nil)
+func folderConflicts(targets map[string]config.TargetConfig, defaultMode, sourcePath string) []config.SkillsFolderConflict {
+	conflicts, _ := ssync.TargetFolderConflicts(targets, defaultMode, sourcePath, nil)
 	return conflicts
 }
 
@@ -520,7 +520,7 @@ func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	globalMode := s.cfg.Mode
 	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cloneTargets()
-	conflicts := folderConflicts(targets, globalMode)
+	conflicts := folderConflicts(targets, globalMode, source)
 	s.mu.RUnlock()
 
 	if globalMode == "" {

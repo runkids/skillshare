@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"skillshare/internal/config"
 	"skillshare/internal/utils"
 )
 
@@ -27,7 +26,11 @@ const keepExtraBackups = 10
 // restore uses only that record, never a newer history backup.
 func extraBackupDir(path string) string {
 	sum := sha256.Sum256([]byte(filepath.Clean(path)))
-	return filepath.Join(config.StateDir(), "extras", "backups", fmt.Sprintf("%x", sum[:8]))
+	root := fileBackupsRoot()
+	if IsHandoffPath(path) {
+		root = handoffBackupsRoot()
+	}
+	return filepath.Join(root, fmt.Sprintf("%x", sum[:8]))
 }
 
 // Why a history backup was taken; stored in its file name.
@@ -89,7 +92,13 @@ func storeExtraBackupData(path string, data []byte, reason string) (string, erro
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	name := extraBackupName(reason)
-	if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+	perm := os.FileMode(0600)
+	if reason == BackupReasonDelete {
+		if info, err := os.Stat(path); err == nil {
+			perm &= info.Mode().Perm()
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), data, perm); err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	pruneExtraBackups(dir)
@@ -217,7 +226,9 @@ func recordExtraRestorePoint(f ExtraFile) error {
 	if err == nil {
 		// What this extra put there before the mode switch (an import line or
 		// a content block) is not the user's file; restoring must not bring it back.
+		managed := false
 		if stripped, changed := removeImportLine(string(data), f.importLine()); changed {
+			managed = true
 			data = []byte(stripped)
 		}
 		// A damaged block cannot be told apart from the user's lines; keeping it
@@ -226,7 +237,15 @@ func recordExtraRestorePoint(f ExtraFile) error {
 			return findErr
 		}
 		if stripped, changed := f.removeContentBlock(string(data)); changed {
+			managed = true
 			data = []byte(stripped)
+		}
+		if managed {
+			original, err := f.restoreMoved(string(data))
+			if err != nil {
+				return err
+			}
+			data = []byte(original)
 		}
 		err = recordExtraAttach(path, attachRestore, data, 0600)
 	}
@@ -337,9 +356,8 @@ func clearExtraWritten(path string) {
 	_ = os.Remove(filepath.Join(extraBackupDir(path), extraWritten))
 }
 
-// extraImportBase holds the target's own content (without this extra's
-// import line) when it left import mode, so switching back rebuilds the file
-// as it was then rather than as it was at attach time. Restore ignores it.
+// extraImportBase holds the target's own lines when leaving import, append
+// or prepend mode. Switching back uses them. Detaching uses the restore point.
 const extraImportBase = "import-base"
 
 func recordExtraImportBase(path, content string) error {
@@ -359,7 +377,7 @@ func hasExtraWritten(path string) bool {
 }
 
 // extraRestoreBase returns the file content to rebuild when switching back to
-// import: the content recorded when the target left import mode, else the one
+// import or a block: the last saved local lines, else the content
 // recorded at attach time, or "" when no file existed or a link was replaced
 // (a link's content is not the user's to rebuild).
 func extraRestoreBase(path string) string {

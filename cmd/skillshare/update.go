@@ -149,6 +149,7 @@ func cmdUpdate(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -232,6 +233,7 @@ func cmdUpdate(args []string) error {
 
 	// --- Resolve targets ---
 	var targets []updateTarget
+	var refused refusedFolders
 	seen := map[string]bool{}
 	var resolveWarnings []string
 
@@ -239,14 +241,13 @@ func cmdUpdate(args []string) error {
 		// Recursive discovery for --all
 		scanSpinner := ui.StartSpinner("Scanning skills...")
 		walkRoot := sourcePath
+		repos, _ := install.GetTrackedRepos(walkRoot, walk)
+		nested := install.NestedInstalls(walkRoot, metaStore, repos)
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil
 			}
 			if info.IsDir() && utils.IsHidden(info.Name()) {
-				return filepath.SkipDir
-			}
-			if info.IsDir() && info.Name() == ".git" {
 				return filepath.SkipDir
 			}
 
@@ -259,27 +260,14 @@ func cmdUpdate(args []string) error {
 					}
 					return filepath.SkipDir
 				}
-			}
-
-			// Tracked repo
-			if info.IsDir() && install.IsTrackedCheckout(path) {
-				rel, _ := filepath.Rel(walkRoot, path)
-				if !seen[rel] {
-					seen[rel] = true
-					targets = append(targets, updateTarget{name: rel, path: path, isRepo: true})
+				target, ok, warning := refused.updateTargetForDir(walkRoot, path, metaStore, nested, walk.Follow, parseOptsFromConfig(cfg))
+				if warning != "" {
+					resolveWarnings = append(resolveWarnings, warning)
 				}
-				return filepath.SkipDir
-			}
-
-			// Regular skill
-			if !info.IsDir() && info.Name() == "SKILL.md" {
-				skillDir := filepath.Dir(path)
-				rel, _ := filepath.Rel(walkRoot, skillDir)
-				if rel != "." && !seen[rel] {
-					if entry := metaStore.GetByPath(rel); entry != nil && entry.Source != "" && entry.Bundle == "" {
-						seen[rel] = true
-						targets = append(targets, updateTarget{name: rel, path: skillDir, isRepo: false, meta: entry})
-					}
+				if ok {
+					seen[target.name] = true
+					targets = append(targets, target)
+					return filepath.SkipDir
 				}
 			}
 			return nil
@@ -321,7 +309,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if isGroupDir(name, sourcePath, metaStore) {
+			if isGroupDir(name, sourcePath, metaStore, walk.Follow) {
 				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -376,16 +364,14 @@ func cmdUpdate(args []string) error {
 		}
 	}
 
-	for _, w := range resolveWarnings {
-		ui.Warning("%s", w)
-	}
+	printWarningLines(resolveWarnings, opts.jsonOutput)
 
 	if len(targets) == 0 {
 		if opts.all {
 			if opts.jsonOutput {
-				return jsonWriteResult(&updateResult{resolveWarnings: resolveWarnings}, nil)
+				return jsonWriteResult(&updateResult{skipped: len(refused), items: refused, resolveWarnings: resolveWarnings}, nil)
 			}
-			ui.UpdateSummary(ui.UpdateStats{})
+			ui.UpdateSummary(ui.UpdateStats{Skipped: len(refused)})
 			return nil
 		}
 		noTargetsErr := fmt.Errorf("no valid skills to update")
@@ -427,6 +413,7 @@ func cmdUpdate(args []string) error {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 
+		refused.addTo(&r, updateErr, opts)
 		var opNames []string
 		if opts.all {
 			opNames = []string{"--all"}
@@ -435,7 +422,7 @@ func cmdUpdate(args []string) error {
 		}
 		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
 		if opts.jsonOutput {
-			r.resolveWarnings = resolveWarnings
+			r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 			return jsonWriteResult(&r, updateErr)
 		}
 		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
@@ -443,7 +430,7 @@ func cmdUpdate(args []string) error {
 	}
 
 	// Multiple targets: batch path
-	batchResult, batchErr := executeBatchUpdate(uc, targets)
+	batchResult, batchErr := executeBatchUpdate(uc, targets, refused...)
 
 	// Build oplog names
 	var opNames []string
@@ -458,7 +445,7 @@ func cmdUpdate(args []string) error {
 	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
 
 	if opts.jsonOutput {
-		batchResult.resolveWarnings = resolveWarnings
+		batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 		return jsonWriteResult(&batchResult, batchErr)
 	}
 	return batchErr

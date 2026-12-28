@@ -64,13 +64,15 @@ const pickTool = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) 
 };
 
 // A data router, as the app uses: the editor guards unsaved edits with useBlocker.
+let client: QueryClient;
 const renderAt = (name: string) => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(
     [
       {
         path: '*',
         element: (
-          <QueryClientProvider client={new QueryClient()}>
+          <QueryClientProvider client={client}>
             <I18nProvider>
               <ToastProvider>
                 <TargetInstructions name={name} />
@@ -148,6 +150,47 @@ describe('Target instructions tab', () => {
     expect(await screen.findByRole('dialog', { name: 'Unsaved Changes' })).toBeInTheDocument();
   });
 
+  it('keeps an unsaved edit when the file cannot be read again', async () => {
+    vi.mocked(api.getTargetInstructions).mockResolvedValue(file('claude', '~/.claude/CLAUDE.md'));
+    renderTarget('claude');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Edit' }));
+    await userEvent.type(await screen.findByRole('textbox'), 'My draft');
+
+    vi.mocked(api.getTargetInstructions).mockRejectedValue(new Error('offline'));
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText('offline')).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('claude file\nMy draft');
+  });
+
+  it('keeps the own content of a target that gets another file as a block', async () => {
+    vi.mocked(api.assignSharedInstructions).mockClear();
+    const assigned = [{ name: 'personal', mode: 'prepend', status: 'synced' }];
+    vi.mocked(api.listSharedInstructions).mockResolvedValue({
+      files: ['personal', 'work'].map((name) => ({
+        name,
+        file: 'AGENTS.md',
+        path: `/x/${name}/AGENTS.md`,
+        exists: true,
+        size: 1,
+        chars: 1,
+        targets: 1,
+      })),
+      targets: [
+        { name: 'codex', path: '~/.codex/AGENTS.md', import: false, exists: true, assigned },
+      ],
+      file_links: true,
+    });
+    vi.mocked(api.getTargetInstructions).mockResolvedValue(
+      file('codex', '~/.codex/AGENTS.md', { shared: assigned }),
+    );
+    renderTarget('codex');
+    await userEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'work' }));
+    await waitFor(() =>
+      expect(api.assignSharedInstructions).toHaveBeenCalledWith(['codex'], ['work'], 'prepend'),
+    );
+  });
+
   it('switches a linked target to another shared AGENTS.md after asking', async () => {
     const user = userEvent.setup();
     const sf = (name: string) => ({
@@ -176,7 +219,7 @@ describe('Target instructions tab', () => {
     await user.click(await screen.findByRole('menuitemradio', { name: 'work' }));
     await user.click(await screen.findByRole('button', { name: 'Switch to work' }));
     await waitFor(() =>
-      expect(api.assignSharedInstructions).toHaveBeenCalledWith(['codex'], ['work']),
+      expect(api.assignSharedInstructions).toHaveBeenCalledWith(['codex'], ['work'], undefined),
     );
   });
 });

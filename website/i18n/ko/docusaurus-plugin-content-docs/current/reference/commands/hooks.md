@@ -225,7 +225,7 @@ target이 삭제되거나 홈이 이동하거나 계정 홈이 없으면 관리 
 
 ### Codex 신뢰 {#codex-trust}
 
-Codex는 신뢰된 사용자 수준 hook만 실행하며, 그 신뢰를 같은 홈의 `config.toml`에 `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`로 저장합니다. 키가 hook의 위치이므로 Skillshare가 추가하거나 옮긴 hook은 신뢰되지 않은 상태로 시작하고, `codex exec`는 이를 건너뜁니다.
+Codex는 신뢰된 사용자 수준 hook만 실행하며, 그 신뢰를 같은 홈의 `config.toml`에 `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`로 저장합니다. 키가 hook의 위치이므로 Skillshare가 추가하거나 옮긴 hook은 신뢰되지 않은 상태로 시작하고, `codex exec`는 이를 건너뜁니다. hook을 제거하거나 순서를 바꿔 다른 hook의 위치가 바뀌면, Skillshare가 다시 신뢰해야 한다고 경고합니다.
 
 ```bash
 skillshare hooks sync --trust -g
@@ -303,6 +303,8 @@ Windows 형식 경로는 생성하지만 Windows 실행은 검증하지 않았�
 plan은 실제 `add`, `update`, `remove`, `unchanged` 동작을 유지하고 실행할 수 없는 이유를 `inactiveReason`으로 따로 표시합니다. 동기화된 inactive 출력은 대기 중인 쓰기로 세지 않습니다.
 
 ## 프로젝트, 충돌과 복원
+
+`hooks.projects`에 나열된 폴더가 없으면 동기화 시 경로와 함께 경고를 표시하고 폴더를 만들지 않고 건너뜁니다. 다른 프로젝트와 전역 항목은 계속 동기화됩니다. 폴더가 원래 경로에 돌아오면 해당 항목의 관리를 재개합니다.
 
 global 설정의 `hooks.projects`는 절대 프로젝트 경로를 같은 Entry 형식의 `entries`에 연결합니다. **Projects → Hooks**에서 관리합니다. 거기서 **여기서 hook 관리 중지**를 누르면 루트가 `hooks.projects`에서 빠지고, 다음 동기화 때 Skillshare가 그 아래에 쓴 hook이 지워집니다. 자체 `.skillshare/config.yaml`이 있는 프로젝트는 project scope로 관리하고, 프로젝트 동기화는 해당 루트만 적용합니다.
 

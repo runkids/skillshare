@@ -80,7 +80,9 @@ func TestUpdate_LocallyModifiedSkillCountedOnceOnFetchFailure(t *testing.T) {
 	if err := os.RemoveAll(remote); err != nil {
 		t.Fatal(err)
 	}
-	if got := runUpdateAllJSON(t, sb); got.Skipped != 2 {
+	result := sb.RunCLI("update", "--all", "--skip-audit", "--json")
+	result.AssertExitCode(t, 1)
+	if got := parseMergeJSON(t, result.Stdout); got.Skipped != 2 {
 		t.Fatalf("update --all: got %+v, want 2 skipped", got)
 	}
 }
@@ -252,4 +254,91 @@ func TestUpdateAllDryRun_ShowsLocalEdits(t *testing.T) {
 	r := sb.RunCLI("update", "--all", "--dry-run", "--json")
 	r.AssertSuccess(t)
 	r.AssertOutputContains(t, "local changes since install")
+	if out := parseMergeJSON(t, r.Stdout); out.Skipped != len(out.Items) || out.item(t, "alpha").Status != "skipped" || out.item(t, "beta").Status != "skipped" {
+		t.Errorf("dry run = %+v, want one skipped item per skill", out)
+	}
+}
+
+func TestUpdate_ScopedSuggestions(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n")
+	project := sb.SetupProjectDir("claude")
+	repo := filepath.Join(sb.Root, "repo")
+	const original = "---\nname: notes\ndescription: Notes\n---\nOriginal\n"
+	sb.WriteFile(filepath.Join(repo, "notes", "SKILL.md"), original)
+	initGitRepo(t, repo)
+	run := func(args ...string) *testutil.Result {
+		return sb.RunCLIInDir(project, args...)
+	}
+	global := filepath.Join(sb.SourcePath, "notes", "SKILL.md")
+	local := filepath.Join(project, ".skillshare", "skills", "notes", "SKILL.md")
+	for _, scope := range []string{"-g", "-p"} {
+		run("install", "file://"+repo, "-s", "notes", scope).AssertSuccess(t)
+	}
+	sb.WriteFile(global, original+"Global edit")
+	sb.WriteFile(local, original+"Project edit")
+	for _, scope := range []string{"-g", "-p"} {
+		run("target", "missing", scope).AssertAnyOutputContains(t, "skillshare target list "+scope)
+		for _, name := range []string{"notes", "--all"} {
+			result := run("update", name, scope)
+			result.AssertAnyOutputContains(t, "skillshare check notes --diff "+scope)
+			result.AssertAnyOutputContains(t, "skillshare update notes --merge "+scope)
+			result.AssertAnyOutputContains(t, "skillshare update notes --force "+scope)
+		}
+		run("check", "notes", "--diff", scope).AssertAnyOutputContains(t, "skillshare update notes --force "+scope)
+		run("check", scope).AssertAnyOutputContains(t, "skillshare check <name> --diff "+scope)
+	}
+	run("update", "notes", "--force", "-g").AssertSuccess(t)
+	if sb.ReadFile(global) != original || sb.ReadFile(local) != original+"Project edit" {
+		t.Fatal("the global reinstall should leave the project edit alone")
+	}
+	run("status", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
+	run("disable", "notes", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
+	run("target", "claude", "--mode", "copy", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
+}
+
+func TestUpdate_LocalPathEditsNeedForce(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			project := sb.SetupProjectDir("claude")
+			run := func(args ...string) *testutil.Result {
+				return sb.RunCLIInDir(project, append(args, scope)...)
+			}
+			source := filepath.Join(project, "pack", "notes", "SKILL.md")
+			const original = "---\nname: notes\ndescription: Notes\n---\nOriginal\n"
+			sb.WriteFile(source, original)
+			run("install", "./pack", "-s", "notes").AssertSuccess(t)
+			dest := filepath.Join(sb.SourcePath, "notes", "SKILL.md")
+			if scope == "-p" {
+				dest = filepath.Join(project, ".skillshare", "skills", "notes", "SKILL.md")
+			}
+			sb.WriteFile(dest, original+"Draft\n")
+			run("check", "notes", "--json").AssertOutputContains(t, "modified")
+			run("check", "notes", "--diff").AssertOutputContains(t, "SKILL.md")
+			run("update", "--all", "--dry-run").AssertOutputContains(t, "local changes since install")
+			run("update", "--all").AssertSuccess(t)
+			sb.WriteFile(source, original+"New\n")
+			run("update", "notes").AssertFailure(t)
+			run("update", "notes", "--merge").AssertFailure(t)
+			run("install", "./pack", "-s", "notes", "--update", "--dry-run").AssertFailure(t)
+			run("install", "./pack", "-s", "notes", "--update").AssertFailure(t)
+			if got, err := os.ReadFile(dest); err != nil || string(got) != original+"Draft\n" {
+				t.Fatalf("lost edits: %q, %v", got, err)
+			}
+			run("update", "notes", "--force").AssertSuccess(t)
+			if got, err := os.ReadFile(dest); err != nil || string(got) != original+"New\n" {
+				t.Fatalf("force did not replace edits: %q, %v", got, err)
+			}
+			sb.WriteFile(source, original)
+			run("update", "--all").AssertSuccess(t)
+			if got, err := os.ReadFile(dest); err != nil || string(got) != original {
+				t.Fatalf("clean update failed: %q, %v", got, err)
+			}
+		})
+	}
 }

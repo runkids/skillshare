@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+전역 모드에서 CLI는 상대 경로를 현재 디렉터리 기준 절대 경로로 저장합니다. 대시보드나 설정 파일에서는 절대 경로나 `~/`로 시작하는 경로를 사용하세요.
+
 skill 동기화를 위한 새 target을 추가합니다.
 
 ```bash
@@ -77,6 +79,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 이런 target을 제거할 때 MCP 때문에 실패하는 일은 없습니다. `mcp.targets`나 어떤 서버의 `targets`가 여전히 그 이름을 가리키고 있어도, `skillshare target remove`는 target을 제거하고 그쪽에서도 이름을 빼라고 경고합니다.
 
+계정 `work`를 삭제할 때 플러그인 연결 및 MCP 대상 경고를 확인하세요. `skillshare plugin remove review --target work -g`는 해당 연결만 해제하며 이전 계정에 설치된 플러그인은 그대로 둡니다. 영향을 받는 각 MCP 서버에 대해 `skillshare mcp edit docs --target cursor -g`로 대상을 변경하거나 `skillshare mcp remove docs -g`로 서버를 삭제하세요. 예시 이름은 실제 이름으로 바꾸세요. `mcp.targets`에 `work`가 있다면 먼저 거기서 삭제하세요. 모두 수정한 뒤 동기화하세요.
+
 ### target remove
 
 target을 제거하고 해당 skill을 일반 디렉터리로 복원합니다.
@@ -85,6 +89,7 @@ target을 제거하고 해당 skill을 일반 디렉터리로 복원합니다.
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # source 폴더가 완전히 없어진 경우
 ```
 
 **진행 과정:**
@@ -94,6 +99,10 @@ skillshare target remove cursor --dry-run # Preview
    - **Merge mode:** source를 가리키는 symlink만(경로 접두사 기준) 제거하고 각 skill을 실제 파일로 다시 복사합니다. 로컬(symlink가 아닌) skill은 보존됩니다.
    - **Copy mode:** `.skillshare-manifest.json`을 제거합니다. 관리되는 복사본과 로컬 skill은 일반 디렉터리로 보존됩니다.
 3. config에서 target을 제거합니다
+
+2단계에서 skill을 복사할 수 없으면 링크와 target은 그대로 남고 명령은 오류로 종료됩니다. `--all`을 사용해도 실패하지 않은 target은 제거됩니다.
+
+드라이브가 연결되지 않은 경우처럼 source 폴더, 또는 [`link`](/docs/reference/commands/link)로 추가한 폴더처럼 그 안에 있는 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 그 폴더로 연결된 target은 링크와 설정이 그대로 남고 명령은 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 target을 제거하세요. symlink mode에서는 `config.yaml`에 나열된 skill이 없는 새 프로젝트의 빈 source 폴더는 아직 skill이 없다는 뜻일 뿐이므로 target을 제거합니다.
 
 같은 skills 폴더에 쓰는 다른 target이 있으면(예: `codex`와 `universal`은 둘 다 `~/.agents/skills`를 사용) 2단계를 건너뜁니다. skills는 그 target을 위해 링크된 채 남고, 제거한 target만 config에서 빠집니다.
 
@@ -315,8 +324,9 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | 모든 target 제거 |
+| `--all, -a` | 모든 target을 제거합니다. target 이름과 함께 사용할 수 없습니다. |
 | `--dry-run, -n` | 변경 없이 미리보기 |
+| `--force, -f` | source 폴더를 사용할 수 없거나 비어 있어도 target을 제거합니다. 해당 skill은 다시 복사되지 않습니다 |
 
 ### target list
 

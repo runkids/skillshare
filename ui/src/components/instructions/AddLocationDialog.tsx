@@ -202,7 +202,7 @@ export default function AddLocationDialog({
                   disabled={disabled}
                   className="flex gap-2.5 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span className={`ss-chk rad mt-0.5 shrink-0 ${on ? 'on' : ''}`} />
+                  <span className={`ss-chk rad ${on ? 'on' : ''}`} />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="font-mono text-[13px] font-semibold">
                       {o.mode}
@@ -225,7 +225,7 @@ export default function AddLocationDialog({
                 {o.mode === 'import' && (
                   <Checkbox
                     size="sm"
-                    className="!items-start pr-3 pb-2.5 pl-[38px] text-[12.5px] leading-[1.45] text-ink-2"
+                    className="pr-3 pb-2.5 pl-[38px] text-[12.5px] leading-[1.45] text-ink-2"
                     label={t('instructions.locations.dialog.importSupported')}
                     checked={supportsImport}
                     onChange={pickImport}

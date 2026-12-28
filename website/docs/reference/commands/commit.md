@@ -27,12 +27,14 @@ Use [`push`](./push.md) when you want to commit **and** push to a git remote.
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` stages all changes in the skills source directory, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`.
+Untracked `.skillignore.local` and `.agentignore.local` stay local. Git still includes changes to tracked copies. Resolve merge conflicts first, even for a dry run.
+
+`commit` stages eligible changes in the configured Git repository, except [leftover folders](./doctor.md#environment) from an interrupted write, and creates a git commit. It does not require a remote and never runs `git push`. While a merge has unresolved conflicts, `commit` stops and names the files; finish the merge with `git add` and `git commit` first.
 
 ## Options
 
@@ -53,6 +55,8 @@ flowchart TD
 | `root` | Config root (`~/.config/skillshare/`) — versions skills + agents + extras in one repo |
 
 If `git_root` was changed but the git repo still lives in another scope's directory, `commit` prints a "Git root mismatch" error that says how to fix it: set `git_root` back to the scope that has the repo or, where possible, start a fresh repo at the configured scope. See [Changing the scope after init](/docs/reference/targets/configuration#git-root).
+
+If you moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp` names) out of this Git repository, `commit` stops before staging anything when committing would delete the source's files from the repository. This also applies to `--dry-run`. See [how to continue](/docs/troubleshooting/common-errors#source-moved-out-of-git).
 
 ## Prerequisites
 

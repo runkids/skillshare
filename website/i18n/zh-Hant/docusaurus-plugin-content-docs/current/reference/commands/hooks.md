@@ -227,7 +227,7 @@ command 腳本寫入 `<config_dir>/hooks/skillshare/NAME/`。帳號僅用於 glo
 
 ### Codex 信任 {#codex-trust}
 
-Codex 只執行已信任的使用者層級 hook，並把信任記錄在同一目錄的 `config.toml`：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。鍵是 hook 的位置，因此 Skillshare 新增或移動的 hook 一開始都未受信任，`codex exec` 會略過它。
+Codex 只執行已信任的使用者層級 hook，並把信任記錄在同一目錄的 `config.toml`：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。鍵是 hook 的位置，因此 Skillshare 新增或移動的 hook 一開始都未受信任，`codex exec` 會略過它。移除或重新排列 hook 等變更使其他 hook 的位置改變時，Skillshare 會提醒你需要重新信任。
 
 ```bash
 skillshare hooks sync --trust -g
@@ -299,6 +299,8 @@ script mode、結構化 editor 與 doctor 留待後續 phase。產生 Windows �
 plan 保留實際的 `add`、`update`、`remove` 或 `unchanged` 動作，並透過 `inactiveReason` 另行回報無法執行的原因。已同步的 inactive 輸出不算待寫入的變更。
 
 ## 專案、衝突與復原
+
+若 `hooks.projects` 列出的資料夾不存在，同步時會顯示路徑並略過該資料夾，不會建立它。其他專案和全域項目仍會同步。資料夾回到原路徑後，同步會恢復管理其中的項目。
 
 global 設定的 `hooks.projects` 將絕對專案路徑對應到相同 Entry 格式的 `entries`，可在「專案 → Hooks」管理；在那裡按 **停止管理這裡的 hook** 會把該路徑從 `hooks.projects` 移除，下次同步時會刪掉 Skillshare 寫在其下的 hook。已有 `.skillshare/config.yaml` 的專案須使用 project scope；單一專案同步只處理該專案。
 

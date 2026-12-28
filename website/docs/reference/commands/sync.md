@@ -142,7 +142,7 @@ skillshare sync -f           # Short form
 | `--all` | | Also sync agents, extras, MCP and hooks after skills (plugins only with `--plugins`) |
 | `--plugins` | | With `--all`, also sync plugins as the last step; an error without `--all` |
 | `--dry-run` | `-n` | Preview changes without writing |
-| `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode) |
+| `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode), and remove what an [empty source folder](../targets/configuration.md#empty-source-folders) left in the targets. Agents and extras need `sync agents --force`, `sync extras --force` or `--all` |
 | `--json` | | Output as JSON |
 | `--quiet` | `-q` | Suppress token summary and budget warnings |
 
@@ -200,7 +200,7 @@ The `ignored_count` and `ignored_skills` fields show skills excluded by `.skilli
 
 When a run stops before syncing skills to any target, for example because the skills source folder is missing, the top-level `error` gives the reason. In a project, `sync --all --json` still syncs agents when that folder is missing, and lists them under `agents`.
 
-Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, or an entry that could not be pruned.
+Each `details` entry can have its own `warnings`: the lines the text output prints under that target, such as an include filter that matches no skill, an exclude filter that removes every skill the include filter selects, an entry that could not be pruned, or skills kept because [their source folder is empty](../targets/configuration.md#empty-source-folders).
 
 `sync agents --json` prints one row per agent target, in the same shape as a `details` entry, with `error` set when that target failed. A run that stops before syncing any target, for example because the agents source cannot be read, sets the top-level `error`. `sync --all --json` adds the same rows as `agents`:
 
@@ -503,6 +503,8 @@ skills/                         ~/.cursor/skills/
 
 Both merge and copy modes write `.skillshare-manifest.json` to track managed skills. In copy mode, checksums enable incremental sync (unchanged skills are skipped); `--force` overwrites all.
 
+When a skill disappears from the source, copy and merge modes keep its target copy if it has local edits or cannot be verified. Use `--force` to remove it.
+
 ### Symlink Mode
 
 ```
@@ -603,6 +605,8 @@ skillshare sync --all        # Sync skills + agents + extras + MCP + hooks
 Agent sync supports all three modes (merge, copy, symlink), matching the target's configured mode. On Windows without Developer Mode, merge mode copies agent files instead of linking them and prints `! <target>: agents file links need Windows Developer Mode; copying instead`; see [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Only targets with an `agents` path definition receive agent syncs. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
 
 Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
+
+When your own file, or a live link to a file elsewhere, already has an agent's name, sync keeps it in merge and copy mode and prints `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` lists it as `Local override`. A target with an [extension](/docs/understand/agents#extensions) overwrites what has the name of its output.
 
 ---
 
@@ -710,6 +714,8 @@ Source files live under the `extras/` subdirectory:
 
 In merge mode, only broken symlinks and symlinks into the extra's source are pruned — user-created local files and live links to other locations are preserved.
 
+For an extra that is a folder, in merge and copy mode, a file of your own under a synced name, or a link there that leads somewhere else, is kept too: sync counts it as skipped, and `--force` replaces it. Broken links and links into the extra's source are replaced without `--force`. If the source file is itself a link and yours leads to the same file, merge mode leaves your link and copy mode replaces it with a copy. When two extras in one folder have a file with the same name, the one already there stays and the other is skipped; give one of them another folder to sync both.
+
 On Windows without Developer Mode, merge mode (and a [single-file extra](./extras.md#single-file-extras) in symlink mode) copies files instead, reports the target as `(copy)`, and prints `file links need Windows Developer Mode; copying instead` under it. These copies are updated and pruned like links, and replaced with links once file links work.
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
@@ -728,7 +734,7 @@ flowchart TD
 
 1. Walks the source directory (`~/.config/skillshare/extras/<name>/`)
 2. For each target, creates symlinks or copies per configured mode
-3. Removes orphan files in the target that no longer exist in source
+3. Removes orphan files in the target that no longer exist in source, unless their [source folder is empty](../targets/configuration.md#empty-source-folders)
 
 ### Example output
 

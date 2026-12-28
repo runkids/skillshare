@@ -214,9 +214,15 @@ These come from single-file extras in `prepend` or `append` mode, which keep the
 
 ### `the managed block of <source> in <target> was edited by hand`
 
-**Cause:** The text between the block's markers no longer matches what skillshare wrote. Sync does not overwrite it.
+**Cause:** The text between the block's markers no longer matches what skillshare wrote. In `prepend` and `append` modes, sync stops instead of overwriting the edit. If the target is a symlink, sync also stops after a switch to another mode, because a backup would save only the link.
 
-**Solution:** On the dashboard's **AGENTS.md** tab, use **Collect block into** to keep the edit in the shared file, or **Rewrite block from** to drop it (it is kept as a drift backup). For other single-file extras, copy the edit back to the source file, or delete the block from the target, then sync again.
+**Solution:** Copy the edit into the source file to keep it. Then remove the block, including both markers, from the target and sync again. This works in every mode.
+
+For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Collect block into** keeps the edit in the shared file, and **Rewrite block from** drops it. If you already switched the mode with the CLI or in the config, switch it back the same way first:
+
+```bash
+skillshare extras <name> --mode append --target <path>   # or prepend
+```
 
 ### `<target> has a damaged managed block`
 
@@ -364,6 +370,12 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**Cause:** You moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp` names) from its place in the Git repository to a folder outside it. Git sees the old files as deleted, so committing would remove them from the repository, and your other machines would lose them on their next `pull`. `commit` and `push` stop before staging anything, and `init --remote` on an existing setup skips its commit.
+
+**Solution:** To keep backing it up here, move it back, replacing any link at its old location, and restore its path in `config.yaml` if you changed it. To stop backing it up here, run the last two commands shown in the error. If a link remains at the old location, `push` would upload it, so first add the path the error names to `.gitignore`, without a trailing slash, and run the `git rm -r --cached` command it shows. The `git commit -a` command also commits every other pending change to tracked files. What you moved stays as it is, but other machines lose the old files on their next `pull`. From then on, `push` succeeds and warns that it does not back up that source; a moved `mcp.yaml` gets no such warning.
+
 ### `Invalid git_root`
 
 **Cause:** `git_root` in `config.yaml` is set to an unrecognized value (e.g. a typo).
@@ -386,6 +398,8 @@ skillshare install <source> --update
 # Or force overwrite
 skillshare install <source> --force
 ```
+
+`--update` works only when the installed skill came from the same source. To keep a skill you wrote yourself, install the new one under another name with `--name`.
 
 ### `git failed (exit 128): repository not found or authentication required`
 

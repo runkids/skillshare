@@ -125,7 +125,7 @@ AI CLI가 symlink를 제대로 처리하더라도, copy mode는 다음과 같은
 `skillshare sync`를 실행할 때마다 각 source skill의 체크섬을 manifest에 저장된 값과 비교합니다:
 
 - **체크섬이 같음** → skill을 건너뜀 (빠름)
-- **체크섬이 다름** → skill을 새 버전으로 덮어씀
+- **체크섬이 다름** → 수정되지 않은 복사본을 업데이트함. 수정되었거나 확인할 수 없는 복사본은 유지하고 경고에 이름을 표시함. source가 그대로여도 `skillshare diff`로 확인할 수 있음. `--force` 사용 전에 필요한 변경 사항을 저장할 것. 이전 `prefixed` 복사본에 이름 변경 후 체크섬이 없다면 검토 후 한 번 강제 업데이트해야 할 수 있음.
 - **`--force`** → 체크섬과 관계없이 관리 중인 모든 skill을 덮어씀
 
 ### Manifest 생명주기
@@ -192,6 +192,8 @@ skillshare sync
 copy mode가 만든 복사본 중 편집하지 않은 것은 이 sync에서 `--force` 없이 링크로 교체됩니다. 나머지는 `sync --force`를 실행할 때까지 유지됩니다. 직접 만든 폴더(manifest에 기록되지 않음)와 copy mode가 만든 뒤 편집했거나 `.git` 폴더를 넣은 복사본이 해당됩니다. `prefixed` naming 때문에 copy mode가 `name:`을 다시 쓴 복사본도 편집된 것으로 간주됩니다. 같은 sync에서 `target_naming`도 바꾸면 복사본의 항목 이름이 달라지므로, 편집 여부와 관계없이 orphan으로 제거됩니다. 일반 `sync`의 백업에 남아 있습니다.
 
 symlink mode로 바꾸면 target 폴더 전체가 링크로 교체됩니다. skillshare가 만든 링크와 편집하지 않은 복사본은 제거되고, 직접 만든 파일은 source로 옮겨집니다. target의 파일이 source의 내용과 다르거나, 그 뒤에 옮기거나 제거한 skill의 편집된 복사본이 있거나, source 밖의 폴더를 가리키는 링크가 있으면, sync는 아무것도 바꾸지 않고 멈춘 뒤 그 이름을 알려 줍니다. 편집한 내용을 source에 복사하고 다시 sync하거나, `sync --force`로 source의 내용을 유지하세요. source에 대응하는 항목이 없는 링크는 직접 삭제해야 합니다. copy mode가 `prefixed` naming 때문에 다시 쓴 `name:`은 편집으로 보지 않습니다. 단, 복사본을 만든 뒤 source의 skill이 바뀐 경우는 예외입니다. 복사본 안의 `.git` 폴더는 직접 만든 파일로 보고 source로 옮깁니다. source의 같은 위치에 이미 `.git`이 있으면 sync가 멈춥니다.
+
+agents 폴더는 더 단순합니다. 그 안의 파일은 source로 옮겨지지 않습니다. 폴더가 비어 있거나 source를 가리키는 링크와 source에 아직 있는 agent의 편집하지 않은 복사본만 있으면 다음 sync에서 링크로 교체됩니다. 그 밖의 파일이 있는 폴더는 `sync agents --force`를 실행할 때까지 그대로 유지되며, `--force`는 그 안의 내용을 삭제합니다. 다른 폴더를 가리키는 링크도 그때까지 유지되며, 이 경우 `--force`는 링크만 교체합니다.
 
 symlink mode에서 다른 mode로 바꾸면, 다음 sync에서 source 폴더 전체를 가리키는 링크가 실제 폴더로 교체됩니다. skills, agents, extras 모두 같으며 `--force`가 필요 없습니다. 그 뒤 폴더에는 필터에 포함된 항목만 들어가고 source는 그대로입니다. source가 아닌 다른 곳을 가리키는 링크는 유지됩니다.
 
@@ -287,7 +289,7 @@ targets:
       target_naming: prefixed
 ```
 
-**마이그레이션**: `flat`, `standard`, `prefixed` 사이를 전환하면 기존에 관리되던 항목의 이름이 그 자리에서 변경됩니다. copy mode에서는 manifest가 각 복사본을 만든 naming을 기록하므로, source가 바뀌지 않았더라도 이름이 바뀐 복사본은 다시 복사되어 `name:`이 새 naming과 일치합니다. 로컬 skill이 이미 새 이름을 차지하고 있다면 기존 관리 항목이 보존됩니다. `prefixed`에서 다른 방식으로 전환하면 `name:`이 폴더 이름과 다른 skill은 새 이름으로 다시 복사되고 기존 복사본은 삭제됩니다.
+**마이그레이션**: `flat`, `standard`, `prefixed` 사이를 전환하면 기존에 관리되던 항목의 이름이 그 자리에서 변경됩니다. copy mode에서는 manifest가 각 복사본을 만든 naming을 기록하므로, source가 바뀌지 않았더라도 이름이 바뀐 복사본은 다시 복사되어 `name:`이 새 naming과 일치합니다. 로컬 skill이 이미 새 이름을 차지하고 있다면 기존 관리 항목이 보존됩니다. `prefixed`에서 `flat`으로 전환하면 `name:`이 폴더 이름과 다른 skill의 이름도 변경됩니다. `standard`에서는 해당 skill을 건너뛰고 그 복사본을 삭제합니다.
 
 **Symlink mode**: `flat`과 `standard`는 무시됩니다 — 디렉터리 전체가 그대로 연결됩니다. `prefixed`는 위에서 설명한 대로 검증에 실패합니다.
 
@@ -311,10 +313,11 @@ targets:
 
 merge와 copy mode 모두, `sync`는 자동으로 orphan을 정리합니다:
 
-- 삭제된 source skill을 가리키는 **symlink**는 항상 제거됨
+- 삭제된 source skill을 가리키는 **symlink**는 제거됨([source 폴더가 비어 있는](/docs/reference/targets/configuration#empty-source-folders) 경우 제외)
 - `.skillshare-manifest.json`에 등록된 (이전에 skillshare가 관리하던) **실제 디렉터리**는 제거됨
 - manifest에 없는 **알 수 없는 디렉터리**는 경고와 함께 보존됨 (사용자가 만든 것으로 간주). 이름만 skillshare의 것처럼 보이는 폴더(`_repo`, `group__skill`)도 여기에 포함되며, `sync --force`로 제거됨
-- **source 밖을 가리키는 깨진 링크**는 manifest에 기록된 경우(예: source를 옮긴 뒤)에만 제거됨. 다른 도구나 사용자가 만든 깨진 링크는 경고와 함께 보존됨
+- **source 밖을 가리키는 유효한 링크**는 보존됨. skillshare 항목을 직접 만든 링크로 바꾼 경우도 같음. merge mode와 copy mode에서 `sync --force`는 동기화할 스킬과 이름이 같은 유효한 외부 링크만 교체함
+- **source 밖을 가리키는 깨진 링크**는 manifest에 기록된 경우 제거됨. 기록이 없으면 merge mode에서는 경고와 함께 보존하고 `--force`를 쓰면 제거함. copy mode에서는 기록되지 않은 링크를 그대로 둠
 
 이는 `uninstall` + `sync` 이후, symlink가 아닌 잔여물(예: 이전 `copy` mode에서 남은 디렉터리)도 안전하게 정리된다는 뜻입니다.
 

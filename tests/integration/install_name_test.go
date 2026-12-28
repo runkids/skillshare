@@ -3,7 +3,9 @@
 package integration
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/install"
@@ -184,5 +186,80 @@ func TestUpdate_ContainerDirectoryName_PreservesInstalledName(t *testing.T) {
 				t.Fatal("update should not rename an existing install")
 			}
 		})
+	}
+}
+
+// Regression for #1789: a skill in a folder could not be updated by its name, and
+// its path was read as a GitHub repository and cloned.
+func TestInstall_UpdateByInstalledName(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		for _, name := range []string{"docx", "tools/docx"} {
+			t.Run(map[bool]string{false: "global/", true: "project/"}[project]+name, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+				cwd, destRoot, scope := sb.Root, sb.SourcePath, "-g"
+				if project {
+					cwd, scope = sb.SetupProjectDir("claude"), "-p"
+					destRoot = filepath.Join(cwd, ".skillshare", "skills")
+				}
+				repo := filepath.Join(sb.Root, "collection")
+				skill := filepath.Join(repo, "docx", "SKILL.md")
+				sb.WriteFile(skill, "---\nname: docx\n---\n# One")
+				initGitRepo(t, repo)
+				sb.RunCLIInDir(cwd, "install", "file://"+repo+"//docx", "--into", "tools", scope).AssertSuccess(t)
+
+				sb.WriteFile(skill, "---\nname: docx\n---\n# Two")
+				run(t, repo, "git", "commit", "-am", "two")
+				sb.RunCLIInDir(cwd, "install", name, "--update", scope).AssertSuccess(t)
+
+				if got := sb.ReadFile(filepath.Join(destRoot, "tools", "docx", "SKILL.md")); !strings.HasSuffix(got, "# Two") {
+					t.Errorf("the installed skill = %q", got)
+				}
+				if _, err := os.Stat(filepath.Join(destRoot, "docx")); !os.IsNotExist(err) {
+					t.Errorf("a second copy was installed at the top: %v", err)
+				}
+			})
+		}
+	}
+}
+
+func TestInstall_UpdateKeepsGitEdits(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		cwd, root, scope := sb.Root, sb.SourcePath, "-g"
+		if project {
+			cwd, scope = sb.SetupProjectDir("claude"), "-p"
+			root = filepath.Join(cwd, ".skillshare", "skills")
+		}
+		repo := filepath.Join(sb.Root, "collection")
+		const original = "---\nname: notes\n---\n# Original"
+		for _, name := range []string{"notes", "other"} {
+			sb.WriteFile(filepath.Join(repo, name, "SKILL.md"), strings.Replace(original, "notes", name, 1))
+		}
+		initGitRepo(t, repo)
+		url := "file://" + repo
+		sb.RunCLIInDir(cwd, "install", url, "-s", "notes", scope).AssertSuccess(t)
+		file := filepath.Join(root, "notes", "SKILL.md")
+		extra := filepath.Join(root, "notes", "extra.md")
+		sb.WriteFile(file, original+"\nDraft")
+		sb.WriteFile(extra, "Mine")
+		for _, args := range [][]string{{"notes"}, {url, "-s", "notes"}, {url + "//notes"}} {
+			for _, preview := range [][]string{{"--dry-run"}, nil} {
+				cmd := append([]string{"install", "--update", scope}, args...)
+				result := sb.RunCLIInDir(cwd, append(cmd, preview...)...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "local changes since install")
+				if sb.ReadFile(file) != original+"\nDraft" || sb.ReadFile(extra) != "Mine" {
+					t.Fatalf("%v replaced local files", cmd)
+				}
+			}
+		}
+		sb.RunCLIInDir(cwd, "install", "notes", "--update", "--force", scope).AssertSuccess(t)
+		if sb.ReadFile(file) != original {
+			t.Error("--force did not replace the local edit")
+		}
 	}
 }

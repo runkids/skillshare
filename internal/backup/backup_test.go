@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -176,12 +178,12 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 	const manifest = ".skillshare-manifest.json"
 	writeTestFile(t, filepath.Join(target, manifest), "{}")
 
-	if path, err := CreateInDir(backupDir, "claude", target, ""); err != nil || path != "" {
+	if path, err := CreateInDir(backupDir, SkillsEntry("claude"), target, ""); err != nil || path != "" {
 		t.Fatalf("manifest alone produced backup %q, error %v", path, err)
 	}
 
 	writeTestFile(t, filepath.Join(target, ".DS_Store"), "metadata")
-	if path, err := CreateInDir(backupDir, "claude", target, ""); err != nil || path != "" {
+	if path, err := CreateInDir(backupDir, SkillsEntry("claude"), target, ""); err != nil || path != "" {
 		t.Fatalf("manifest with Finder metadata produced backup %q, error %v", path, err)
 	}
 
@@ -191,14 +193,14 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeTestFile(t, filepath.Join(dir, ".DS_Store"), "metadata")
-		if path, err := CreateInDir(t.TempDir(), "claude", target, ""); err != nil || path != "" {
+		if path, err := CreateInDir(t.TempDir(), SkillsEntry("claude"), target, ""); err != nil || path != "" {
 			t.Fatalf("metadata-only folder produced backup %q, error %v", path, err)
 		}
 	})
 
 	writeTestFile(t, filepath.Join(target, "notes.txt"), "original")
 	t.Run("manifest alone after copy", func(t *testing.T) {
-		path, err := createInDir(t.TempDir(), "claude", target, time.Now(), func(_, dst string) error {
+		path, err := createInDir(t.TempDir(), SkillsEntry("claude"), target, time.Now(), func(_, dst string) error {
 			writeTestFile(t, filepath.Join(dst, manifest), "{}")
 			return nil
 		})
@@ -207,7 +209,7 @@ func TestCreateInDir_ManifestNeedsLocalContent(t *testing.T) {
 		}
 	})
 
-	path, err := CreateInDir(backupDir, "claude", target, "")
+	path, err := CreateInDir(backupDir, SkillsEntry("claude"), target, "")
 	if err != nil || path == "" {
 		t.Fatalf("expected backup with local content, got %q, error %v", path, err)
 	}
@@ -226,7 +228,7 @@ func TestCreateInDir_CopyFailureRemovesIncompleteSnapshot(t *testing.T) {
 	copyErr := errors.New("copy failed")
 	listedDuringCopy := false
 
-	backupPath, err := createInDir(backupDir, "claude", targetDir, time.Now(), func(_, dst string) error {
+	backupPath, err := createInDir(backupDir, SkillsEntry("claude"), targetDir, time.Now(), func(_, dst string) error {
 		if err := os.MkdirAll(filepath.Join(dst, "local-skill"), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -347,7 +349,7 @@ func TestCleanupInDir_SizeCapCountsOnlyRetainedBackups(t *testing.T) {
 func TestCleanupInDir_IgnoresActiveStagingDirectory(t *testing.T) {
 	backupDir, targetDir := t.TempDir(), t.TempDir()
 	writeTestFile(t, filepath.Join(targetDir, "SKILL.md"), "local")
-	_, err := createInDir(backupDir, "claude", targetDir, time.Now(), func(_, stagingPath string) error {
+	_, err := createInDir(backupDir, SkillsEntry("claude"), targetDir, time.Now(), func(_, stagingPath string) error {
 		removed, err := CleanupInDir(backupDir, DefaultCleanupConfig())
 		if err != nil || removed != 0 {
 			t.Fatalf("cleanup during copy = (%d, %v), want (0, nil)", removed, err)
@@ -387,7 +389,7 @@ func TestValidateRestore_SymlinkTarget_IsAllowed(t *testing.T) {
 	os.WriteFile(filepath.Join(realDir, "existing.txt"), []byte("data"), 0644)
 	os.Symlink(realDir, destPath)
 
-	err := ValidateRestore(backupPath, "claude", destPath, RestoreOptions{})
+	err := ValidateRestore(backupPath, SkillsEntry("claude"), destPath, RestoreOptions{})
 	if err != nil {
 		t.Errorf("symlink target should be allowed without force, got: %v", err)
 	}
@@ -396,7 +398,7 @@ func TestValidateRestore_SymlinkTarget_IsAllowed(t *testing.T) {
 func TestListTargetsWithBackups_Empty(t *testing.T) {
 	dir := t.TempDir()
 
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -406,7 +408,7 @@ func TestListTargetsWithBackups_Empty(t *testing.T) {
 }
 
 func TestListTargetsWithBackups_NonExistentDir(t *testing.T) {
-	summaries, err := ListTargetsWithBackups("/nonexistent/path/backups")
+	summaries, err := ListTargetsWithBackups("/nonexistent/path/backups", EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error for non-existent dir: %v", err)
 	}
@@ -437,7 +439,7 @@ func TestListTargetsWithBackups_MultiBacks(t *testing.T) {
 	// ts2: claude
 	os.MkdirAll(filepath.Join(dir, timestamps[2], "claude"), 0755)
 
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -447,14 +449,14 @@ func TestListTargetsWithBackups_MultiBacks(t *testing.T) {
 	}
 
 	// Should be sorted by target name: claude, cursor, windsurf
-	if summaries[0].TargetName != "claude" {
-		t.Errorf("summaries[0].TargetName = %q, want %q", summaries[0].TargetName, "claude")
+	if summaries[0].Entry.Name() != "claude" {
+		t.Errorf("summaries[0].Entry.Name() = %q, want %q", summaries[0].Entry.Name(), "claude")
 	}
-	if summaries[1].TargetName != "cursor" {
-		t.Errorf("summaries[1].TargetName = %q, want %q", summaries[1].TargetName, "cursor")
+	if summaries[1].Entry.Name() != "cursor" {
+		t.Errorf("summaries[1].Entry.Name() = %q, want %q", summaries[1].Entry.Name(), "cursor")
 	}
-	if summaries[2].TargetName != "windsurf" {
-		t.Errorf("summaries[2].TargetName = %q, want %q", summaries[2].TargetName, "windsurf")
+	if summaries[2].Entry.Name() != "windsurf" {
+		t.Errorf("summaries[2].Entry.Name() = %q, want %q", summaries[2].Entry.Name(), "windsurf")
 	}
 
 	// claude: 3 backups, oldest=ts0, latest=ts2
@@ -491,22 +493,22 @@ func TestListTargetsWithBackups_SkipsFiles(t *testing.T) {
 	// Create a plain file inside timestamp dir (should be skipped as target)
 	os.WriteFile(filepath.Join(dir, "2025-01-10_08-00-00", "readme.txt"), []byte("ignore"), 0644)
 
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(summaries) != 1 {
 		t.Fatalf("expected 1 target, got %d", len(summaries))
 	}
-	if summaries[0].TargetName != "claude" {
-		t.Errorf("TargetName = %q, want %q", summaries[0].TargetName, "claude")
+	if summaries[0].Entry.Name() != "claude" {
+		t.Errorf("TargetName = %q, want %q", summaries[0].Entry.Name(), "claude")
 	}
 }
 
 func TestListBackupVersions_Empty(t *testing.T) {
 	dir := t.TempDir()
 
-	result, err := ListBackupVersions(dir, "claude")
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -516,7 +518,7 @@ func TestListBackupVersions_Empty(t *testing.T) {
 }
 
 func TestListBackupVersions_NonExistentDir(t *testing.T) {
-	result, err := ListBackupVersions("/nonexistent/path/backups", "claude")
+	result, err := ListBackupVersions("/nonexistent/path/backups", SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error for non-existent dir: %v", err)
 	}
@@ -543,7 +545,7 @@ func TestListBackupVersions_ReturnsSkillInfo(t *testing.T) {
 	writeTestFile(t, filepath.Join(skillDir2a, "SKILL.md"), "# Skill A")
 	writeTestFile(t, filepath.Join(skillDir2b, "SKILL.md"), "# Skill B content here")
 
-	result, err := ListBackupVersions(dir, "claude")
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -605,7 +607,7 @@ func TestListBackupVersions_IgnoresOtherTargets(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ts, "claude", "skill-x"), 0755)
 	os.MkdirAll(filepath.Join(dir, ts, "cursor", "skill-y"), 0755)
 
-	result, err := ListBackupVersions(dir, "claude")
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -631,7 +633,7 @@ func TestListBackupVersions_SkipsInvalidTimestamps(t *testing.T) {
 	// Plain file at top level
 	writeTestFile(t, filepath.Join(dir, "notes.txt"), "ignore")
 
-	result, err := ListBackupVersions(dir, "claude")
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -677,6 +679,105 @@ func TestRetentionConfig_OverridesOnlySetLimits(t *testing.T) {
 	}
 }
 
+// A restore removed the target first and copied then: a copy that failed halfway
+// left neither the backup nor the skills that were there.
+func TestRestoreToPath_FailedCopyKeepsTheTarget(t *testing.T) {
+	backupPath, parent := t.TempDir(), t.TempDir()
+	dest := filepath.Join(parent, "skills")
+	write := func(path, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(backupPath, "claude", "a", "SKILL.md"), "backup", 0o644)
+	unreadable := filepath.Join(backupPath, "claude", "b", "SKILL.md")
+	write(unreadable, "backup", 0o000)
+	if _, err := os.ReadFile(unreadable); err == nil {
+		t.Skip("this user can read mode-000 files")
+	}
+	write(filepath.Join(dest, "mine", "SKILL.md"), "mine", 0o644)
+
+	entries := func(dir string) string {
+		t.Helper()
+		var names []string
+		list, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range list {
+			names = append(names, e.Name())
+		}
+		return strings.Join(names, " ")
+	}
+	if err := RestoreToPath(backupPath, SkillsEntry("claude"), dest, RestoreOptions{Force: true}); err == nil {
+		t.Fatal("expected the unreadable file to fail the restore")
+	}
+	if got := entries(dest); got != "mine" {
+		t.Errorf("after the failed restore the target holds %q", got)
+	}
+
+	if err := os.Chmod(unreadable, 0o644); err != nil {
+		t.Skip("cannot change the mode back:", err)
+	}
+	if err := RestoreToPath(backupPath, SkillsEntry("claude"), dest, RestoreOptions{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := entries(dest); got != "a b" {
+		t.Errorf("after the restore the target holds %q", got)
+	}
+	if got := entries(parent); got != "skills" {
+		t.Errorf("left next to the target: %q", got)
+	}
+}
+
+// A target path may end in a slash. Its parent was taken to be the target
+// itself then, which cannot be moved into a folder inside it.
+func TestRestoreToPath_TrailingSlash(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		backupPath, parent, elsewhere := t.TempDir(), t.TempDir(), t.TempDir()
+		dest := filepath.Join(parent, "skills")
+		old := dest
+		if linked {
+			old = elsewhere
+			if err := os.Symlink(elsewhere, dest); err != nil {
+				t.Skip("cannot create a link:", err)
+			}
+		}
+		for _, dir := range []string{filepath.Join(backupPath, "tool", "saved"), filepath.Join(old, "mine")} {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// A link is replaced without --force, whether or not the path has a slash.
+		slashed := dest + string(filepath.Separator)
+		opts := RestoreOptions{Force: !linked}
+		if err := ValidateRestore(backupPath, SkillsEntry("tool"), slashed, opts); err != nil {
+			t.Fatalf("linked=%v: validate: %v", linked, err)
+		}
+		if err := RestoreToPath(backupPath, SkillsEntry("tool"), slashed, opts); err != nil {
+			t.Fatalf("linked=%v: restore: %v", linked, err)
+		}
+		assertFileContent(t, filepath.Join(dest, "saved", "SKILL.md"), "x")
+		if _, err := os.Stat(filepath.Join(dest, "mine")); !os.IsNotExist(err) {
+			t.Errorf("linked=%v: the old content is still in the target: %v", linked, err)
+		}
+		if linked {
+			assertFileContent(t, filepath.Join(elsewhere, "mine", "SKILL.md"), "x")
+		}
+		if list, err := os.ReadDir(parent); err != nil || len(list) != 1 {
+			t.Errorf("linked=%v: left next to the target: %v, %v", linked, list, err)
+		}
+	}
+}
+
 // Regression for #1889: a backup left out every link, so restoring it removed
 // the links the user made, which nothing creates again.
 func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {
@@ -694,6 +795,7 @@ func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {
 	links := map[string]string{
 		filepath.Join("local", "AGENTS.md"): filepath.Join("docs", "guide.md"),
 		"mine":                              filepath.Join(dev, "mine"),
+		"near":                              filepath.Join("..", "dev", "mine"),
 	}
 	for name, to := range links {
 		if err := os.Symlink(to, filepath.Join(target, name)); err != nil {
@@ -706,14 +808,14 @@ func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {
 		}
 	}
 
-	path, err := CreateInDir(backups, "claude", target, source)
+	path, err := CreateInDir(backups, SkillsEntry("claude"), target, source)
 	if err != nil || path == "" {
 		t.Fatalf("CreateInDir = %q, %v", path, err)
 	}
 	if info, err := os.Lstat(filepath.Join(path, "mine")); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("a link must be saved as a link, not followed: %v, %v", info, err)
 	}
-	if err := RestoreToPath(filepath.Dir(path), "claude", target, RestoreOptions{Force: true}); err != nil {
+	if err := RestoreToPath(filepath.Dir(path), SkillsEntry("claude"), target, RestoreOptions{Force: true}); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range links {
@@ -723,6 +825,7 @@ func TestBackupAndRestore_KeepTheUsersLinks(t *testing.T) {
 	}
 	assertFileContent(t, filepath.Join(target, "local", "AGENTS.md"), "guide")
 	assertFileContent(t, filepath.Join(target, "mine", "SKILL.md"), "mine")
+	assertFileContent(t, filepath.Join(target, "near", "SKILL.md"), "mine")
 	for _, name := range []string{"synced", "removed"} {
 		if _, err := os.Lstat(filepath.Join(target, name)); !os.IsNotExist(err) {
 			t.Errorf("%s leads into the source, so the backup must leave it out: %v", name, err)
@@ -744,7 +847,7 @@ func TestCreateInDir_SameSecond(t *testing.T) {
 		if err := os.WriteFile(file, []byte(text), 0644); err != nil {
 			t.Fatal(err)
 		}
-		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at)
+		path, err := CreateInDirAt(backupDir, SkillsEntry("claude"), targetDir, "", at)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -776,7 +879,7 @@ func TestCreateInDir_SameSecondWithLinks(t *testing.T) {
 	at := time.Now()
 	create := func() string {
 		t.Helper()
-		path, err := CreateInDirAt(backupDir, "claude", targetDir, "", at)
+		path, err := CreateInDirAt(backupDir, SkillsEntry("claude"), targetDir, "", at)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -794,5 +897,86 @@ func TestCreateInDir_SameSecondWithLinks(t *testing.T) {
 	}
 	if changed := create(); changed == first {
 		t.Error("a link that points elsewhere now shares the old snapshot")
+	}
+}
+
+// The folder of a container image cannot be renamed (EXDEV), and a swap that
+// fails puts the target back.
+func TestRestoreToPath_RenameFails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fails func(dest, from, to string) bool
+		want  string
+	}{
+		"target cannot be moved away":  {func(dest, from, _ string) bool { return from == dest }, "saved"},
+		"backup cannot be moved there": {func(dest, from, to string) bool { return to == dest && filepath.Base(from) != "previous" }, "mine"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			backupPath, parent := t.TempDir(), t.TempDir()
+			dest := filepath.Join(parent, "skills")
+			for _, dir := range []string{filepath.Join(backupPath, "claude", "saved"), filepath.Join(dest, "mine")} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := restoreToPath(backupPath, SkillsEntry("claude"), dest, RestoreOptions{Force: true}, func(from, to string) error {
+				if tc.fails(dest, from, to) {
+					return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.EXDEV}
+				}
+				return os.Rename(from, to)
+			})
+			if (err == nil) != (tc.want == "saved") {
+				t.Errorf("restore: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(dest, tc.want, "SKILL.md")); err != nil {
+				t.Error(err)
+			}
+			for _, dir := range []string{dest, parent} {
+				if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+					t.Errorf("%s holds %v (%v), want one entry", dir, entries, err)
+				}
+			}
+		})
+	}
+}
+
+// A folder that can be neither renamed nor removed as a whole keeps everything.
+func TestRestoreToPath_PutsBackWhatItCouldNotReplace(t *testing.T) {
+	backupPath, parent := t.TempDir(), t.TempDir()
+	dest := filepath.Join(parent, "skills")
+	locked := filepath.Join(dest, "locked")
+	for _, dir := range []string{filepath.Join(backupPath, "claude", "saved"), filepath.Join(dest, "mine"), locked} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+	if os.WriteFile(filepath.Join(locked, "probe"), nil, 0o644) == nil {
+		t.Skip("this user can write to read-only folders")
+	}
+	err := restoreToPath(backupPath, SkillsEntry("claude"), dest, RestoreOptions{Force: true}, func(from, to string) error {
+		if from == dest {
+			return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.EXDEV}
+		}
+		return os.Rename(from, to)
+	})
+	if err == nil {
+		t.Fatal("expected the read-only folder to fail the restore")
+	}
+	for _, name := range []string{"mine", "locked"} {
+		if data, err := os.ReadFile(filepath.Join(dest, name, "SKILL.md")); err != nil || string(data) != "x" {
+			t.Errorf("%s = %q (%v)", name, data, err)
+		}
+	}
+	if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
+		t.Errorf("left next to the target: %v (%v)", entries, err)
 	}
 }

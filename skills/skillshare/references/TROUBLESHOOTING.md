@@ -65,7 +65,8 @@ source recovery; target backups do not replace source version control.
   read failures while traversing the target or its subdirectories, even after some
   skills have been discovered. When the linked folder itself contains `SKILL.md`,
   `uninstall <link>` is refused; use `unlink` or dashboard **Unlink** to keep the
-  checkout untouched.
+  checkout untouched. When other skills are selected too, as with `--all`, the link is
+  skipped with a warning and the rest are uninstalled.
   Dashboard file lists include
   `SKILL.md` and attachments even when the followed link itself is the skill root.
   Git worktrees and submodules with a `.git` file have the same checkout guards:

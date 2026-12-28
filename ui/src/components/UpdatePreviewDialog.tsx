@@ -37,6 +37,8 @@ export default function UpdatePreviewDialog({
 }: UpdatePreviewDialogProps) {
   const t = useT();
   const local = mode === 'local';
+  const type = unit?.items[0]?.type;
+  const canMerge = type !== 'local' && type !== 'local-subdir';
   const title = local ? t('update.check.dirty') : t('update.preview.title');
   return (
     <DialogShell open={!!unit} onClose={onClose} maxWidth="3xl" padding="none" ariaLabel={title}>
@@ -54,7 +56,7 @@ export default function UpdatePreviewDialog({
               <>
                 <p className="m-0">
                   {t('resourceDetail.modified.message', { name: unit.label })}{' '}
-                  {t('resourceDetail.modified.mergeHint')}
+                  {canMerge && t('resourceDetail.modified.mergeHint')}
                 </p>
                 <LocalChanges relPath={unit.name} />
               </>
@@ -70,9 +72,11 @@ export default function UpdatePreviewDialog({
                 <Button variant="ghost" onClick={onClose}>
                   {t('common.cancel')}
                 </Button>
-                <Button variant="secondary" onClick={() => onUpdate({ merge: true })}>
-                  {t('update.updating.merge')}
-                </Button>
+                {canMerge && (
+                  <Button variant="secondary" onClick={() => onUpdate({ merge: true })}>
+                    {t('update.updating.merge')}
+                  </Button>
+                )}
                 <Button variant="danger" onClick={() => onUpdate({ force: true })}>
                   {t('update.tab.force')}
                 </Button>

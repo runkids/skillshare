@@ -87,12 +87,15 @@ func cmdUI(args []string) error {
 	for i := 0; i < len(rest); i++ {
 		switch rest[i] {
 		case "--port":
-			if i+1 < len(rest) {
-				i++
-				port = rest[i]
-			} else {
-				return fmt.Errorf("--port requires a value")
+			value, next, err := requireUIFlagValue(rest, i, "--port")
+			if err != nil {
+				return err
 			}
+			if err := validateUIPort(value); err != nil {
+				return err
+			}
+			port = value
+			i = next
 		case "--host":
 			if i+1 < len(rest) {
 				i++
@@ -240,8 +243,8 @@ func requireUIFlagValue(args []string, index int, name string) (string, int, err
 }
 
 func validateUIPort(value string) error {
-	port, err := strconv.Atoi(value)
-	if err != nil || port <= 0 || port > 65535 {
+	port, err := strconv.ParseUint(value, 10, 16)
+	if err != nil || port == 0 {
 		return fmt.Errorf("--port must be a number between 1 and 65535")
 	}
 	return nil
@@ -283,7 +286,21 @@ func startUIInBackground(opts uiBackgroundOptions) error {
 		return err
 	}
 	opts.trustedOrigins = origins
-	if uiServerReady(opts) {
+	var root string
+	if opts.mode == modeProject {
+		root, err = os.Getwd()
+		if err != nil {
+			return err
+		}
+	}
+	scope := server.DashboardScope(root, origins)
+	if scope == "" {
+		return fmt.Errorf("cannot resolve dashboard configuration path")
+	}
+	if ready, active := uiServerHealth(opts); ready {
+		if active != scope {
+			return uiScopeConflict(opts)
+		}
 		_ = writeCurrentUIState(opts)
 		url := uiURL(opts)
 		ui.Done(ui.MarkNone, "UI already running at "+url, 0)
@@ -334,7 +351,11 @@ func startUIInBackground(opts uiBackgroundOptions) error {
 	}
 
 	url := uiURL(opts)
-	if waitForUIServer(opts, 5*time.Second) {
+	ready, err := waitForUIServer(opts, scope, 5*time.Second)
+	if err != nil {
+		return err
+	}
+	if ready {
 		if !opts.noOpen {
 			openUIWindow(url, opts.appWindow)
 		}
@@ -598,15 +619,22 @@ func uiConnectHost(host string) string {
 	return host
 }
 
-func waitForUIServer(opts uiBackgroundOptions, timeout time.Duration) bool {
+func uiScopeConflict(opts uiBackgroundOptions) error {
+	return fmt.Errorf("cannot confirm the same project, configuration and trusted origins on port %s; use a different --port or stop the existing UI first", opts.port)
+}
+
+func waitForUIServer(opts uiBackgroundOptions, scope string, timeout time.Duration) (bool, error) {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if uiServerReady(opts) {
-			return true
+		if ready, active := uiServerHealth(opts); ready {
+			if active != scope {
+				return false, uiScopeConflict(opts)
+			}
+			return true, nil
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return false
+	return false, nil
 }
 
 func waitForUIServerDown(opts uiBackgroundOptions, timeout time.Duration) bool {
@@ -621,13 +649,18 @@ func waitForUIServerDown(opts uiBackgroundOptions, timeout time.Duration) bool {
 }
 
 func uiServerReady(opts uiBackgroundOptions) bool {
+	ready, _ := uiServerHealth(opts)
+	return ready
+}
+
+func uiServerHealth(opts uiBackgroundOptions) (bool, string) {
 	client := http.Client{Timeout: 300 * time.Millisecond}
 	resp, err := client.Get(uiHealthURL(opts))
 	if err != nil {
-		return false
+		return false, ""
 	}
 	defer resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
+	return resp.StatusCode == http.StatusOK, resp.Header.Get(server.DashboardScopeHeader)
 }
 
 func prepareUIForBackground() error {

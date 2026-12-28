@@ -16,7 +16,7 @@ import (
 // checkAgentTargetInline validates the agent target for a single target,
 // printing as an indented sub-item under the target name in doctor output.
 // It applies the target's include/exclude filters to compute the expected count.
-func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
+func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, agentsSource string, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
 	agentPath := resolveAgentTargetPath(target, builtinAgents, name)
 	if agentPath == "" {
 		return
@@ -45,7 +45,11 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	if mode != "symlink" {
 		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))
 	}
-	expected := sync.FilterAgentsByTarget(filtered, name)
+	expected, warnings := sync.SelectTargetAgents(filtered, name, ac)
+	if warning := sync.AgentFolderWarning(agentsSource, name, ac); warning != "" {
+		warnings = append(warnings, warning)
+	}
+	addFilterWarnings(result, row, "agents", name, warnings)
 	agentCount := len(expected)
 
 	// Build details for JSON output
@@ -61,7 +65,9 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 
 	info, err := os.Stat(agentPath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if broken := brokenLinkBlockingSync(agentPath, mode == "symlink"); broken != nil {
+			err = broken
+		} else if os.IsNotExist(err) {
 			row(ui.MarkNone, "agents", ui.DimText("not created · "+mode))
 			result.addCheck("agent_target_"+name, checkPass,
 				fmt.Sprintf("Agent target %s: not created yet", name), details)
@@ -83,13 +89,13 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	}
 
 	preserved := 0
-	linked, broken := countAgentLinksAndBroken(agentPath, expected)
-	if ac.Extension != "" {
-		// Outputs are converted copies; a leftover link still counts as broken.
-		linked = sync.SyncedExtensionOutputs(agentPath, expected)
-	} else {
-		linked += sync.SyncedAgentCopies(agentPath, expected, &preserved)
+	linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
+	// An extension's outputs are converted copies; a leftover link still counts as broken.
+	var empty *sync.EmptySources
+	if mode == "merge" { // the only mode that prunes links
+		empty = sync.NewEmptyAgentSources(agentPath, agentsSource)
 	}
+	_, broken := countAgentLinksAndBroken(agentPath, agentsSource, expected, empty)
 	countLabel := agentCountLabel(linked, agentCount, preserved)
 	if broken > 0 {
 		msg := fmt.Sprintf("[%s] %s, %d broken", mode, countLabel, broken)
@@ -100,9 +106,22 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		return
 	}
 
-	if linked != agentCount && agentCount > 0 {
+	drift := linked != agentCount && agentCount > 0
+	if warnings := empty.Warnings(); len(warnings) > 0 {
+		if drift {
+			warnings = append([]string{fmt.Sprintf("drift (%d/%d agents linked)", linked, agentCount)}, warnings...)
+			suggestAgentSync(result, agentCount-linked, computeAgentDiff(name, agentPath, agentsSource, ac, allAgents))
+		}
+		row(ui.MarkWarn, "agents", strings.Join(warnings, "; "))
+		result.addWarning()
+		result.addCheck("agent_target_"+name, checkWarning,
+			fmt.Sprintf("Agent target %s: %s", name, strings.Join(warnings, "; ")), details)
+		return
+	}
+
+	if drift {
 		row(ui.MarkWarn, "agents", "drift"+ui.DimText(" · "+mode+" · "+countLabel))
-		result.suggest("skillshare sync agents", "sync the missing agents")
+		suggestAgentSync(result, agentCount-linked, computeAgentDiff(name, agentPath, agentsSource, ac, allAgents))
 		result.addWarning()
 		result.addCheck("agent_target_"+name, checkWarning,
 			fmt.Sprintf("Agent target %s: drift (%d/%d agents linked)", name, linked, agentCount), details)
@@ -114,17 +133,39 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		fmt.Sprintf("Agent target %s: %d agents synced", name, linked), details)
 }
 
+// suggestAgentSync suggests what helps with a target that misses some agents: a
+// plain sync adds nothing where it keeps files or links of the user's own.
+func suggestAgentSync(result *doctorResult, missing int, diff targetDiffResult) {
+	kept := 0
+	for _, item := range diff.items {
+		if item.reason != sync.LocalAgentReason && item.reason != sync.ForeignAgentLinkReason {
+			continue
+		}
+		kept++
+		if item.name == "(entire directory)" {
+			kept = missing
+		}
+	}
+	if missing > kept {
+		result.suggest("skillshare sync agents", "sync the missing agents")
+	}
+	if kept > 0 {
+		result.suggest("skillshare diff agents", "see your own agent files and links that sync keeps")
+	}
+}
+
 // countAgentLinksAndBroken counts .md symlinks and broken symlinks in a directory.
-func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource) (linked, broken int) {
+func countAgentLinksAndBroken(dir, sourceDir string, expected []resource.DiscoveredResource, empty *sync.EmptySources) (linked, broken int) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0, 0
 	}
 	// Only links for expected agents count as linked; a leftover link for an
-	// agent the target no longer syncs must not stand in for a missing one.
-	want := make(map[string]bool, len(expected))
+	// agent the target no longer syncs, or one that is the user's own, must not
+	// stand in for a missing one.
+	want := make(map[string]resource.DiscoveredResource, len(expected))
 	for _, a := range expected {
-		want[a.FlatName] = true
+		want[a.FlatName] = a
 	}
 	for _, e := range entries {
 		if e.IsDir() {
@@ -138,8 +179,10 @@ func countAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource
 		}
 		// It's a symlink — check if target exists (os.Stat follows symlinks)
 		if _, statErr := os.Stat(filepath.Join(dir, e.Name())); statErr != nil {
-			broken++
-		} else if want[e.Name()] {
+			if !empty.Keeps(e.Name()) {
+				broken++
+			}
+		} else if agent, ok := want[e.Name()]; ok && !sync.KeepsAgentLink(filepath.Join(dir, e.Name()), sourceDir, agent) {
 			linked++
 		}
 	}
