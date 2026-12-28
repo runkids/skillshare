@@ -219,7 +219,7 @@ func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string) []extraDif
 
 // renderExtrasDiffPlain prints one row per extra and target, with the
 // differing files below it, and returns how many are out of sync.
-func renderExtrasDiffPlain(results []extraDiffResult) int {
+func renderExtrasDiffPlain(results []extraDiffResult, scopeFlag string) int {
 	labels := make([]string, len(results))
 	for i, r := range results {
 		labels[i] = r.extraName
@@ -239,7 +239,7 @@ func renderExtrasDiffPlain(results []extraDiffResult) int {
 			ui.Row(ui.MarkWarn, r.extraName, dest+ui.DimText(" · "+plural(len(r.items), "difference")+" · "+r.mode), width)
 			for _, item := range r.items {
 				sign := map[string]string{"add": "+", "remove": "-", "modify": "~"}[item.action]
-				ui.Note(strings.Repeat(" ", width+2) + sign + " " + item.file + "  " + item.reason)
+				ui.Note(strings.Repeat(" ", width+2) + sign + " " + item.file + "  " + scopedDiffReason(item.reason, scopeFlag))
 			}
 		}
 	}
@@ -263,7 +263,7 @@ func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
 }
 
 // extrasDiffToJSON converts internal results to JSON-friendly structs.
-func extrasDiffToJSON(results []extraDiffResult) []extraDiffJSONEntry {
+func extrasDiffToJSON(results []extraDiffResult, scopeFlag string) []extraDiffJSONEntry {
 	var entries []extraDiffJSONEntry
 	for _, r := range results {
 		entry := extraDiffJSONEntry{
@@ -277,7 +277,7 @@ func extrasDiffToJSON(results []extraDiffResult) []extraDiffJSONEntry {
 			entry.Items = append(entry.Items, extraDiffJSONItem{
 				Action: item.action,
 				File:   item.file,
-				Reason: item.reason,
+				Reason: scopedDiffReason(item.reason, scopeFlag),
 			})
 		}
 		entries = append(entries, entry)

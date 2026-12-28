@@ -182,8 +182,9 @@ func TestDiffTUI_FolderToLinkNamesSync(t *testing.T) {
 	m := newDiffTUIModel([]targetDiffResult{{name: "claude", mode: "symlink", syncCount: 1, items: []copyDiffEntry{
 		{action: "modify", name: "(entire directory)", reason: sync.FolderToLinkReason, isSync: true},
 	}}})
+	m.scopeFlag = " -g"
 	m.refreshDetailCache()
-	if out := m.buildDiffDetail(); !strings.Contains(out, "Next") {
+	if out := m.buildDiffDetail(); !strings.Contains(out, "Next") || !strings.Contains(out, "skillshare sync -g") {
 		t.Errorf("detail names no next step:\n%s", out)
 	}
 }
