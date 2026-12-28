@@ -24,7 +24,8 @@ import FileBackups from '../components/backups/FileBackups';
 import HooksBackups from '../components/backups/HooksBackups';
 import MCPBackups from '../components/backups/MCPBackups';
 import RetentionPopover from '../components/backups/RetentionPopover';
-import { backupItem, filterItems, retentionSummary } from '../components/backups/backupView';
+import { backupItems, filterItems, retentionSummary } from '../components/backups/backupView';
+import type { BackupItem } from '../components/backups/backupView';
 import { TargetAgents } from '../components/targetAgents';
 import { useAppContext } from '../context/AppContext';
 import { formatDateTime, formatRelativeTime, formatSize, useI18n, useT, plural } from '../i18n';
@@ -182,7 +183,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deleting, setDeleting] = useState<BackupInfo | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [restore, setRestore] = useState<{ backup: BackupInfo; target: string } | null>(null);
+  const [restore, setRestore] = useState<{ backup: BackupInfo; item: BackupItem } | null>(null);
   const agentOf = useContext(TargetAgents);
 
   const backups = data?.backups ?? [];
@@ -240,12 +241,12 @@ function FolderBackups({ creating }: { creating: boolean }) {
     },
   });
 
-  const items = backups.flatMap((b) => b.targets.map(backupItem));
+  const items = backups.flatMap(backupItems);
   const targets = [...new Set(items.map((i) => i.target))].sort();
   const bothKinds =
     items.some((i) => i.kind === 'agents') && items.some((i) => i.kind === 'skills');
   const rows = backups
-    .map((b) => ({ backup: b, items: filterItems(b.targets.map(backupItem), filter) }))
+    .map((b) => ({ backup: b, items: filterItems(backupItems(b), filter) }))
     .filter((r) => r.items.length > 0);
 
   const copyPath = (b: BackupInfo) => {
@@ -419,7 +420,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
                                   <Button
                                     variant="secondary"
                                     size="sm"
-                                    onClick={() => setRestore({ backup: b, target: it.name })}
+                                    onClick={() => setRestore({ backup: b, item: it })}
                                   >
                                     {t('backup.actions.restore')}
                                   </Button>
@@ -485,7 +486,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
       {restore && (
         <RestoreDialog
           backup={restore.backup}
-          target={restore.target}
+          item={restore.item}
           onClose={() => setRestore(null)}
           onDone={() => {
             setRestore(null);
@@ -534,12 +535,12 @@ function FolderBackups({ creating }: { creating: boolean }) {
 
 function RestoreDialog({
   backup,
-  target,
+  item,
   onClose,
   onDone,
 }: {
   backup: BackupInfo;
-  target: string;
+  item: BackupItem;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -547,33 +548,39 @@ function RestoreDialog({
   const { locale } = useI18n();
   const { toast } = useToast();
   const [more, setMore] = useState(false);
+  const target = item.name;
 
   const check = useQuery<RestoreValidateResponse>({
     queryKey: queryKeys.restoreValidate(backup.timestamp, target),
     queryFn: () => api.validateRestore({ timestamp: backup.timestamp, target }),
     staleTime: 0,
   });
-  const restoreError = (message: string) => {
-    const match =
-      /^backup origin does not match the target kind or directory (.+); inspect (.+) before recovering files manually$/s.exec(
-        message,
-      );
-    return match
-      ? t('backup.restore.originMismatch', { dest: match[1], entry: match[2] })
-      : message;
-  };
-  const validationError = restoreError(
-    check.error?.message ?? (check.data?.valid === false ? check.data.error : ''),
-  );
   const conflicts = check.data?.conflicts ?? [];
+  const mayHold = check.data?.mayHold;
+  const refused =
+    check.error?.message ??
+    (mayHold
+      ? t('backup.restore.mayHold', {
+          kind: mayHold.kind,
+          target: mayHold.target,
+          path: shortenHome(`${backup.path}/${item.name}`),
+        })
+      : check.data?.valid === false
+        ? check.data.error
+        : '');
   const run = useMutation({
     mutationFn: () =>
-      api.restore({ timestamp: backup.timestamp, target, force: conflicts.length > 0 }),
+      api.restore({
+        timestamp: backup.timestamp,
+        target,
+        force: conflicts.length > 0,
+        otherFolder: !!check.data?.madeFrom,
+      }),
     onSuccess: () => {
       toast(t('backup.toast.restored', { target }), 'success');
       onDone();
     },
-    onError: (e: Error) => toast(restoreError(e.message), 'error'),
+    onError: (e: Error) => toast(e.message, 'error'),
   });
 
   const taken = formatDateTime(backup.date, locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -594,13 +601,13 @@ function RestoreDialog({
 
       <div className="db">
         <div className="ss-r !min-h-0 !px-0">
-          <ItemLabel name={target} />
+          <ItemLabel item={item} />
         </div>
         {check.isPending ? (
           <p className="text-[13px] text-ink-3">{t('backup.restore.checkingTarget')}</p>
-        ) : validationError ? (
+        ) : refused ? (
           <div className="ss-note bad">
-            <span className="flex-1">{validationError}</span>
+            <span className="min-w-0 flex-1 break-words">{refused}</span>
           </div>
         ) : conflicts.length > 0 ? (
           <div className="ss-note warn flex-col !items-stretch">
@@ -627,7 +634,17 @@ function RestoreDialog({
         ) : (
           <p className="text-[13px] text-ink-2">{t('backup.restore.emptyOrMissing')}</p>
         )}
-        {check.data?.currentIsSymlink && (
+        {!refused && check.data?.madeFrom && (
+          <div className="ss-note warn">
+            <span className="min-w-0 flex-1 break-words">
+              {t('backup.restore.otherFolder', {
+                from: shortenHome(check.data.madeFrom),
+                to: shortenHome(check.data.path),
+              })}
+            </span>
+          </div>
+        )}
+        {!refused && check.data?.currentIsSymlink && (
           <div className="ss-note inf">
             <Link2 size={15} />
             <span className="flex-1">{t('backup.restore.symlinkNote')}</span>
@@ -642,7 +659,7 @@ function RestoreDialog({
           variant="danger"
           onClick={() => run.mutate()}
           loading={run.isPending}
-          disabled={!check.data?.valid || !!check.error}
+          disabled={check.isPending || !!refused}
         >
           {conflicts.length > 0
             ? t('backup.actions.restoreOverwrite')
@@ -654,8 +671,7 @@ function RestoreDialog({
 }
 
 /** A snapshot folder as target and kind: `claude-agents` reads as claude with an agents tag. */
-function ItemLabel({ name }: { name: string }) {
-  const it = backupItem(name);
+function ItemLabel({ item: it }: { item: BackupItem }) {
   return (
     <>
       <AgentTile target={it.target} iconSize={16} />

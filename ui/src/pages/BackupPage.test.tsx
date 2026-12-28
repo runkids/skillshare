@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import type { Overview } from '../api/client';
 import { mcpApi } from '../api/mcp';
 import { ToastProvider } from '../components/Toast';
-import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n';
+import { I18nProvider } from '../i18n';
 import BackupPage from './BackupPage';
 
 vi.mock('../context/AppContext', () => ({ useAppContext: () => ({ isProjectMode: false }) }));
@@ -71,7 +71,9 @@ describe('BackupPage', () => {
           timestamp: TS,
           path: `/home/me/.local/share/skillshare/backups/${TS}`,
           targets: ['claude-agents'],
-          entries: [{ name: 'claude-agents', sizeBytes: 10, files: 2 }],
+          entries: [
+            { name: 'claude-agents', target: 'claude', kind: 'agents', sizeBytes: 10, files: 2 },
+          ],
           date: new Date().toISOString(),
           sizeBytes: 10,
         },
@@ -116,32 +118,6 @@ describe('BackupPage', () => {
     } as Awaited<ReturnType<typeof mcpApi.list>>);
   });
 
-  it('blocks restore when the backup origin no longer matches', async () => {
-    vi.mocked(api.validateRestore).mockResolvedValue({
-      valid: false,
-      error:
-        'backup origin does not match the target kind or directory /new/agents; inspect /backup/claude-agents before recovering files manually',
-      conflicts: [],
-      backupSizeBytes: 10,
-      currentIsSymlink: false,
-    });
-    const user = userEvent.setup();
-    localStorage.setItem(LOCALE_STORAGE_KEY, 'zh-TW');
-    try {
-      renderPage();
-    } finally {
-      localStorage.removeItem(LOCALE_STORAGE_KEY);
-    }
-
-    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
-    await user.click(screen.getByRole('button', { name: '還原' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      await within(dialog).findByText(/備份種類.*\/new\/agents.*\/backup\/claude-agents/),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: '還原' })).toBeDisabled();
-  });
-
   it('restores an agents snapshot under its snapshot name', async () => {
     vi.mocked(api.validateRestore).mockResolvedValue({
       valid: true,
@@ -149,6 +125,9 @@ describe('BackupPage', () => {
       conflicts: [],
       backupSizeBytes: 10,
       currentIsSymlink: false,
+      path: '/home/me/.claude/agents',
+      madeFrom: '',
+      mayHold: null,
     });
     vi.mocked(api.restore).mockResolvedValue({
       success: true,
@@ -171,8 +150,64 @@ describe('BackupPage', () => {
         timestamp: TS,
         target: 'claude-agents',
         force: false,
+        otherFolder: false,
       }),
     );
+  });
+
+  it('names both folders before it restores a backup of another folder', async () => {
+    vi.mocked(api.validateRestore).mockResolvedValue({
+      valid: true,
+      error: '',
+      conflicts: [],
+      backupSizeBytes: 10,
+      currentIsSymlink: false,
+      path: '/work/two/.claude/agents',
+      madeFrom: '/work/one/.claude/agents',
+      mayHold: null,
+    });
+    vi.mocked(api.restore).mockResolvedValue({ success: true, target: '', timestamp: TS });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(
+      await dialog.findByText(/made from \/work\/one\/.*into \/work\/two\//),
+    ).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() =>
+      expect(api.restore).toHaveBeenCalledWith({
+        timestamp: TS,
+        target: 'claude-agents',
+        force: false,
+        otherFolder: true,
+      }),
+    );
+  });
+
+  it('does not offer to restore a backup the server refuses', async () => {
+    vi.mocked(api.validateRestore).mockResolvedValue({
+      valid: false,
+      error: 'this backup does not say which of them it holds',
+      conflicts: ['writer.md'],
+      backupSizeBytes: 10,
+      currentIsSymlink: false,
+      path: '/home/me/.claude/agents',
+      madeFrom: '',
+      mayHold: { target: 'claude-agents', kind: 'skills' },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    const dialog = within(screen.getByRole('dialog'));
+
+    expect(await dialog.findByText(/may hold the skills of claude-agents/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: /^Restore/ })).toBeDisabled();
   });
 
   it('deletes a backup only after confirmation', async () => {

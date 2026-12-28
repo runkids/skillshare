@@ -43,6 +43,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # Skills backup for claude
 │   │   ├── claude-agents/   # Agents backup for claude
+│   │   ├── .claude.origin.json # claude/ の作成元（バックアップごとに 1 つ）
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/

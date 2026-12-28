@@ -246,6 +246,8 @@ Agent には、Skill のバックアップと並行して動作する独自の�
 └── cursor/
 ```
 
+各フォルダの隣にある小さな隠しファイル（`.claude-agents.origin.json` など）には、skills と agents のどちらの内容か、どのフォルダから作成されたかが記録されます。`restore` はこれを使い、[別のフォルダに復元する前に確認します](/docs/reference/commands/restore#other-folder)。
+
 **プロジェクトモードは Skill と逆になります。** プロジェクトモード（`-p`）では、`backup` は Skill ターゲットのバックアップを拒否しますが、agent ターゲットのバックアップは **行います**。`agents` フィルタを忘れると、次のエラーが表示されます。
 
 ```
