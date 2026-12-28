@@ -60,6 +60,41 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
+  it.each([false, true])('keeps edited copies comparable with force=%s', (force) => {
+    const rows = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            {
+              skill: 'one',
+              action: 'skip',
+              reason: 'edited copy or unverifiable contents (sync --force to replace)',
+            },
+            { skill: 'other', action: 'skip', reason: 'local copy (sync --force to replace)' },
+          ],
+        },
+      ],
+      [target('codex', 'copy')],
+      new Set(['skill']),
+      force,
+    ).groups[0].rows;
+    expect(rows[0]).toMatchObject({ diff: 'one', counts: force, edited: true });
+    expect(rows[1].diff).toBeUndefined();
+  });
+  it('counts the rename but keeps local edits unless force is selected', () => {
+    const reason =
+      'renamed from old (target naming changed), edited copy or unverifiable contents (sync --force to replace)';
+    const row = (force: boolean) =>
+      resourceGroups(
+        [{ target: 'codex', items: [{ skill: 'new', action: 'update', reason }] }],
+        [target('codex', 'copy')],
+        new Set(['skill']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ counts: true, edited: true, text: null, detail: reason });
+    expect(row(true)).toMatchObject({ counts: true, edited: true, text: 'sync.row.forceReplace' });
+  });
   it('offers the changes for each skill or agent copy whose content changed', () => {
     const groups = resourceGroups(
       [

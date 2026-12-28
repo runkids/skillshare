@@ -8,6 +8,10 @@
     place-items: center;
     animation: ss-fade-in 0.2s ease-out;
   }
+  /* On a page that is already near black, the light mode's scrim hardly shows. */
+  :root.dark .ss-scrim {
+    background: rgba(0, 0, 0, 0.56);
+  }
   /* The backdrop darkens first; closing, it lightens as the dialog shrinks back (dialogGhost in lib/exitGhost.ts). */
   @keyframes ss-fade-in {
     from {

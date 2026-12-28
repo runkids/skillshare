@@ -691,6 +691,7 @@ func cmdUninstall(args []string) error {
 	targetNames := targetNamesFromConfig(cfg.Targets)
 	sort.Strings(targetNames)
 	skillsMode := &uninstallMode{
+		parseOpts:      parseOptsFromConfig(cfg),
 		sourceDir:      sourceDir,
 		walk:           cfg.SkillsWalk(),
 		sourceLabel:    "source",
@@ -717,6 +718,9 @@ func cmdUninstall(args []string) error {
 		adoptMoved:     func() error { return config.AdoptMovedGlobalSkills(cfg, skillsStore) },
 		preflight:      globalUninstallPreflight,
 		bundleDeclared: bundleDeclaredForScope(""),
+	}
+	if projectConfigExists(cwd) {
+		skillsMode.reinstallFlags = " --global"
 	}
 	return runUninstallSkills(opts, skillsMode, rest, start)
 }

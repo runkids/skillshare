@@ -6,6 +6,7 @@ import { hooksApi } from '../../api/hooks';
 import { mcpApi, mcpTargets } from '../../api/mcp';
 import Button from '../Button';
 import { Select } from '../Select';
+import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
@@ -74,6 +75,14 @@ export default function AddProjectDialog({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const { requestClose, confirmation } = useDraftClose(onClose, {
+    path,
+    targets,
+    parts,
+    storage,
+    scan,
+    scanDirs,
+  });
   // Trailing separators aside, this is the key config.yaml will hold.
   const root = path.trim().replace(/(?<=.)[\\/]+$/, '');
   const absolute = /^(~($|[\\/])|\/|[A-Za-z]:[\\/])/.test(root);
@@ -197,7 +206,7 @@ export default function AddProjectDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
+      onClose={requestClose}
       padding="none"
       preventClose={saving}
       ariaLabel={t('projects.add.title')}
@@ -222,7 +231,7 @@ export default function AddProjectDialog({
           type="button"
           className="ss-ib"
           aria-label={t('common.close')}
-          onClick={onClose}
+          onClick={requestClose}
           disabled={saving}
         >
           <X size={16} />
@@ -443,7 +452,7 @@ export default function AddProjectDialog({
         <span className="ml-auto flex gap-2">
           <Button
             variant="ghost"
-            onClick={review ? () => setReview(null) : onClose}
+            onClick={review ? () => setReview(null) : requestClose}
             disabled={saving}
           >
             {t(review ? 'common.back' : 'common.cancel')}
@@ -461,6 +470,7 @@ export default function AddProjectDialog({
           </Button>
         </span>
       </div>
+      {confirmation}
     </DialogShell>
   );
 }

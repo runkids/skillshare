@@ -8,6 +8,7 @@ import { useT } from '../../i18n';
 import { segSlide } from '../../lib/segSlide';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
+import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import Switch from '../Switch';
@@ -290,6 +291,15 @@ export function AddExtraDialog({
     { ...newDraft(), path: initial?.target ?? '' },
   ]);
   const [saving, setSaving] = useState(false);
+  const { requestClose, confirmation } = useDraftClose(onClose, {
+    name,
+    single,
+    file,
+    custom,
+    source,
+    folder,
+    drafts,
+  });
   const title = project
     ? t('extras.project.addTitle', { project: project.name })
     : t('extras.addExtraTitle');
@@ -356,7 +366,7 @@ export function AddExtraDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
+      onClose={requestClose}
       padding="none"
       preventClose={saving}
       ariaLabel={title}
@@ -376,7 +386,7 @@ export function AddExtraDialog({
             t('extras.modal.subtitle')
           )
         }
-        onClose={onClose}
+        onClose={requestClose}
         closeDisabled={saving}
       />
       <div className="db">
@@ -651,13 +661,14 @@ export function AddExtraDialog({
         ) : (
           <span className="flex-1" />
         )}
-        <Button variant="ghost" onClick={onClose} disabled={saving}>
+        <Button variant="ghost" onClick={requestClose} disabled={saving}>
           {t('extras.cancel')}
         </Button>
         <Button variant="primary" loading={saving} disabled={!canCreate} onClick={create}>
           {t('extras.create')}
         </Button>
       </div>
+      {confirmation}
     </DialogShell>
   );
 }

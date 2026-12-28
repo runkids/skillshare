@@ -357,6 +357,8 @@ describe('InstallDialog', () => {
     await user.click(await screen.findByRole('option', { name: /new folder/i }));
     await user.type(screen.getByRole('textbox', { name: /^name$/i }), 'office');
 
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByText('frontend/office')).toBeInTheDocument();
     expect(screen.getByText(/frontend__office__/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /use this folder/i }));

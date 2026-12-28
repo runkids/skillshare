@@ -126,7 +126,7 @@ Even when your AI CLI handles symlinks correctly, copy mode provides value:
 On each `skillshare sync`, the checksum of each source skill is compared to the value stored in the manifest:
 
 - **Same checksum** → skill is skipped (fast)
-- **Different checksum** → skill is overwritten with the new version
+- **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An older `prefixed` copy without a checksum for the rewritten name may need a one-time forced refresh after review.
 - **`--force`** → all managed skills are overwritten regardless of checksum
 
 ### Manifest lifecycle
@@ -317,8 +317,8 @@ In both merge and copy modes, `sync` automatically prunes orphans:
 - **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
 - **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
-- **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. `sync --force` removes such a link: in merge mode always, in copy mode while the manifest still records its name
-- **Broken links pointing outside the source** are removed only when the manifest records them (for example, after the source moved); a broken link that another tool or you made is kept with a warning
+- **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. In merge and copy modes, `sync --force` only replaces a working external link when a selected skill needs that name.
+- **Broken links pointing outside the source** are removed if recorded in the manifest. For unrecorded broken links, merge mode warns and keeps them unless you use `--force`. Copy mode leaves them alone.
 
 This means that after `uninstall` + `sync`, even non-symlink residue (e.g., directories left from a previous `copy` mode) is safely cleaned up.
 

@@ -772,7 +772,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 					r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "target entry is not a directory", isSync: true, srcDir: srcDir, dstDir: dstDir})
 				}
 			} else if old, ok := renamedFrom[resolved.TargetName]; ok && os.IsNotExist(err) {
-				r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.RenameReason(old), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: manifest.CopyRenameReason(old, targetPath, ignorePatterns), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
 			} else if os.IsNotExist(err) {
 				r.items = append(r.items, copyDiffEntry{action: "add", name: resolved.TargetName, reason: "source only", isSync: true, srcDir: srcDir, dstDir: dstDir})
 			} else {
@@ -791,6 +791,10 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		}
 		if !targetInfo.IsDir() {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "target entry is not a directory", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			continue
+		}
+		if manifest.KeepCopy(resolved.TargetName, targetSkillPath, ignorePatterns) {
+			r.items = append(r.items, copyDiffEntry{action: "skip", name: resolved.TargetName, reason: sync.EditedCopyReason, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
 		// A copy made under another naming carries another name:, so sync re-copies it.
@@ -844,7 +848,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	for _, item := range r.items {
 		if item.isSync {
 			r.syncCount++
-		} else if item.keptAt == "" && !item.foreign {
+		} else if item.action != "skip" && item.keptAt == "" && !item.foreign {
 			r.localCount++
 		}
 	}
@@ -1024,6 +1028,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("folder-link", "folder-link", "Replace folder link", item.name)
 		case item.reason == sync.FolderToLinkReason:
 			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
+		case strings.HasPrefix(item.reason, "renamed from ") && strings.HasSuffix(item.reason, sync.EditedCopyReason):
+			add("rename-edited", "modified", "Rename and keep edited copy", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason, item.reason == sync.ForeignAgentLinkReason:
@@ -1114,13 +1120,15 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 
 	out := &diffOutput{}
 	var next diffNext
-	needCount, keptCount, emptyCount := 0, 0, 0
+	needCount, keptCount, emptyCount, editedCount := 0, 0, 0, 0
 	for _, fp := range groupOrder {
 		g := groups[fp]
 		sort.Strings(g.names)
 		// Kept rows need the user to move a folder first, so they are neither
 		// in sync nor something sync can apply.
 		switch {
+		case g.result.syncCount == 0 && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool { return i.reason == sync.EditedCopyReason }):
+			editedCount += len(g.names)
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)
 		case g.result.inSync() && g.result.keepsEmptySources():
@@ -1166,7 +1174,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		fmt.Println()
 	}
 	total := len(results)
-	if needCount == 0 && keptCount == 0 && emptyCount == 0 && len(errorResults) == 0 {
+	if editedCount == 0 && needCount == 0 && keptCount == 0 && emptyCount == 0 && len(errorResults) == 0 {
 		text := "No differences"
 		switch {
 		case total == 1:
@@ -1189,6 +1197,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		return
 	}
 	var parts []string
+	if editedCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d with protected copies", editedCount))
+	}
 	if needCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d to sync", needCount))
 	}
