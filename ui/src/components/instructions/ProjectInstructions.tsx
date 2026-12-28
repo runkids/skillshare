@@ -130,10 +130,12 @@ export default function ProjectInstructions({
           title="AGENTS.md"
           path={data.path}
           content={data.content}
+          contentVersion={data.contentVersion}
           note={t('instructions.project.editNote')}
-          onSave={async (content) => {
-            await api.putProjectInstructions(content);
+          onSave={async (content, version) => {
+            const saved = await api.putProjectInstructions(content, version);
             void invalidate(queryClient, 'instructionsChanged');
+            return saved;
           }}
           onClose={() => setEditing(false)}
         />

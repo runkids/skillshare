@@ -92,15 +92,26 @@ interface Props {
   resource: Skill;
   docName: string;
   initialContent: string;
+  contentVersion?: string;
   onBack: () => void;
-  onSaved: (next: string) => void;
+  onSaved: (next: string, version?: string) => void;
 }
 
-export default function SkillEditor({ resource, docName, initialContent, onBack, onSaved }: Props) {
+export default function SkillEditor({
+  resource,
+  docName,
+  initialContent: content,
+  contentVersion,
+  onBack,
+  onSaved,
+}: Props) {
   const t = useT();
   const { locale } = useI18n();
   const { toast } = useToast();
   const navigate = useNavigate();
+  // A background refetch must not advance the version of an open draft.
+  const [initialContent] = useState(content);
+  const [version] = useState(contentVersion);
   const initial = useMemo(() => parseSkillMarkdown(initialContent), [initialContent]);
   const [fm, setFm] = useState<Frontmatter>(() => migrateRootTargets({ ...initial.frontmatter }));
   const [fmDirty, setFmDirty] = useState(false);
@@ -138,11 +149,13 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
     setSaving(true);
     try {
       if (sourceChanged)
-        await api.updateSkillSource(resourceId(resource), source.trim(), resource.kind);
-      if (dirty) await api.saveSkillContent(resourceId(resource), next, resource.kind);
+        await api.updateSkillSource(resourceId(resource), source.trim(), resource.kind, version);
+      const saved = dirty
+        ? await api.saveSkillContent(resourceId(resource), next, resource.kind, version)
+        : undefined;
       setReviewing(false);
       toast(t('skillEditor.toast.saved', { name: resource.name }), 'success');
-      onSaved(next);
+      onSaved(next, saved?.contentVersion ?? version);
     } catch (err) {
       toast(
         t('skillEditor.toast.saveFailed', {

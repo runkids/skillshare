@@ -166,7 +166,7 @@ function Panel({ name }: { name: string }) {
     <>
       {/* A failed reload keeps the editor, and with it an edit that is not saved yet. */}
       {failed}
-      <Editor key={`${data.path}:${data.content}`} data={data} />
+      <Editor key={`${data.path}:${data.contentVersion ?? data.content}`} data={data} />
     </>
   );
 }
@@ -395,7 +395,7 @@ function Editor({ data }: { data: Data }) {
   const save = async () => {
     setSaving(true);
     try {
-      await api.putTargetInstructions(data.target, draft);
+      await api.putTargetInstructions(data.target, draft, data.contentVersion);
       void invalidate(queryClient, 'instructionsChanged');
       toast(t('instructions.saved', { path: shortenHome(path) }), 'success');
     } catch (err) {

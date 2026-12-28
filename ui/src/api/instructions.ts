@@ -25,9 +25,10 @@ const modePath = (name: string, on: ModeOn) =>
 export const instructionsApi = {
   getTargetInstructions: (name: string) =>
     http.get<TargetInstructions>(`/targets/${encodeURIComponent(name)}/instructions`),
-  putTargetInstructions: (name: string, content: string) =>
+  putTargetInstructions: (name: string, content: string, expectedVersion?: string) =>
     http.put<{ success: boolean }>(`/targets/${encodeURIComponent(name)}/instructions`, {
       content,
+      expectedVersion,
     }),
   convertTargetInstructions: (
     name: string,
@@ -54,13 +55,13 @@ export const instructionsApi = {
   listTargetFiles: (name: string) =>
     http.get<TargetFileList>(`/targets/${encodeURIComponent(name)}/files`),
   getTargetFile: (name: string, path: string) =>
-    http.get<TargetFile & { content: string }>(
+    http.get<TargetFile & { content: string; contentVersion?: string }>(
       `/targets/${encodeURIComponent(name)}/files/content?path=${encodeURIComponent(path)}`,
     ),
-  putTargetFile: (name: string, path: string, content: string) =>
-    http.put<TargetFile & { content: string }>(
+  putTargetFile: (name: string, path: string, content: string, expectedVersion?: string) =>
+    http.put<TargetFile & { content: string; contentVersion?: string }>(
       `/targets/${encodeURIComponent(name)}/files/content?path=${encodeURIComponent(path)}`,
-      { content },
+      { content, expectedVersion },
     ),
   addTargetFile: (name: string, path: string) =>
     http.post<TargetFileList>(`/targets/${encodeURIComponent(name)}/files`, { path }),
@@ -77,14 +78,18 @@ export const instructionsApi = {
   createSharedInstructions: (body: { name: string; content?: string; from_target?: string }) =>
     http.post<{ success: boolean; path: string }>('/instructions', body),
   getSharedInstructionsContent: (name: string) =>
-    http.get<{ name: string; path: string; exists: boolean; content: string }>(
-      `/instructions/${encodeURIComponent(name)}/content`,
-    ),
+    http.get<{
+      name: string;
+      path: string;
+      exists: boolean;
+      content: string;
+      contentVersion?: string;
+    }>(`/instructions/${encodeURIComponent(name)}/content`),
   /** Saves the shared file; its copy targets are rewritten too (copies). */
-  putSharedInstructionsContent: (name: string, content: string) =>
-    http.put<{ success: boolean; copies?: SharedCopyResult[] }>(
+  putSharedInstructionsContent: (name: string, content: string, expectedVersion?: string) =>
+    http.put<{ success: boolean; contentVersion: string; copies?: SharedCopyResult[] }>(
       `/instructions/${encodeURIComponent(name)}/content`,
-      { content },
+      { content, expectedVersion },
     ),
   /** Sets exactly which shared files each target uses; [] restores their own files. `mode` is for the ones not attached yet. */
   assignSharedInstructions: (targets: string[], extras: string[], mode?: InstructionsMode) =>
@@ -166,8 +171,11 @@ export const instructionsApi = {
       action,
     }),
   getProjectInstructions: () => http.get<ProjectInstructions>('/instructions/project'),
-  putProjectInstructions: (content: string) =>
-    http.put<{ success: boolean }>('/instructions/project', { content }),
+  putProjectInstructions: (content: string, expectedVersion?: string) =>
+    http.put<{ success: boolean; contentVersion: string }>('/instructions/project', {
+      content,
+      expectedVersion,
+    }),
   addProjectInstructionsShim: (target: string) =>
     http.post<{ success: boolean }>('/instructions/project/shim', { target }),
 };

@@ -104,6 +104,7 @@ function renderDetail(path: string, resources: Skill[], findings: AuditFinding[]
   vi.mocked(api.getResource).mockResolvedValue({
     resource: resources[0],
     skillMdContent: '',
+    contentVersion: 'loaded',
     files: [],
   });
   vi.mocked(api.listSkills).mockResolvedValue({ resources });
@@ -450,6 +451,7 @@ it('saves and disables the nested agent when two paths share a flat name', async
     'team/guide.md',
     expect.stringContaining('updated'),
     'agent',
+    'loaded',
   );
 
   await user.click(await screen.findByRole('button', { name: 'More actions' }));
