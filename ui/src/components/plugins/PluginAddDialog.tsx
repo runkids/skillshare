@@ -33,6 +33,7 @@ import Button from '../Button';
 import BundleAddDialog from './BundleAddDialog';
 import SegmentedControl from '../SegmentedControl';
 import DialogHeader from '../DialogHeader';
+import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
 import { Checkbox, Input } from '../Input';
@@ -136,6 +137,18 @@ export default function PluginAddDialog({
   // An npm: source is downloaded when it is added, by Pi itself or by Skillshare for Oh My Pi:
   // there is nothing to discover first.
   const [npmSource, setNpmSource] = useState('');
+  const { requestClose, confirmation } = useDraftClose(onClose, {
+    source,
+    sourceRef,
+    entry,
+    launcherEntry,
+    packageName,
+    bundleMode,
+    selectedMods: [...selectedMods],
+    attachPanel,
+    targets: extending && !discovery ? initialTargets : targets,
+    name: extending && !discovery ? (recorded?.plugin ?? '') : name,
+  });
   const npmTargets = definitions.filter(
     (d) => d.npm && d.operations.includes('add') && (!isProjectMode || d.project),
   );
@@ -282,16 +295,20 @@ export default function PluginAddDialog({
   };
   if (bundleMode && discovery)
     return (
-      <BundleAddDialog
-        source={source.trim()}
-        sourceRef={sourceRef.trim()}
-        plugin={name}
-        packages={packages}
-        definitions={definitions}
-        onPlugin={() => setBundleMode(false)}
-        onBack={reset}
-        onClose={onClose}
-      />
+      <>
+        <BundleAddDialog
+          source={source.trim()}
+          sourceRef={sourceRef.trim()}
+          plugin={name}
+          packages={packages}
+          definitions={definitions}
+          onPlugin={() => setBundleMode(false)}
+          onBack={reset}
+          onClose={requestClose}
+          onApplied={onClose}
+        />
+        {confirmation}
+      </>
     );
   // Only a source Skillshare can read as an Agent Plugin offers the second way.
   const canBundle =
@@ -304,7 +321,7 @@ export default function PluginAddDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
+      onClose={requestClose}
       preventClose={busy}
       ariaLabel={t(extending ? 'plugins.addAgents' : 'plugins.add')}
       maxWidth="2xl"
@@ -333,7 +350,7 @@ export default function PluginAddDialog({
               }
             : { id: sourceHelpId }
         }
-        onClose={onClose}
+        onClose={requestClose}
         closeDisabled={busy}
       />
       {canBundle && (
@@ -862,7 +879,7 @@ export default function PluginAddDialog({
         {!canBatchMods && selected && !selected.problem && !extending && !chosen.length && (
           <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
         )}
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
+        <Button variant="ghost" disabled={busy} onClick={requestClose}>
           {t('common.cancel')}
         </Button>
         {npmSource ? (
@@ -888,6 +905,7 @@ export default function PluginAddDialog({
           </Button>
         )}
       </div>
+      {confirmation}
     </DialogShell>
   );
 }

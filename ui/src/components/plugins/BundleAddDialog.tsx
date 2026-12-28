@@ -61,6 +61,7 @@ interface Props {
   onPlugin?: () => void;
   /** Back to the source step; absent when editing a bundle. */
   onBack?: () => void;
+  onApplied?: () => void;
   onClose: () => void;
 }
 
@@ -162,6 +163,7 @@ export default function BundleAddDialog({
   definitions,
   onPlugin,
   onBack,
+  onApplied,
   onClose,
 }: Props) {
   const t = useT();
@@ -296,6 +298,7 @@ export default function BundleAddDialog({
       definitions={definitions}
       onPlugin={onPlugin}
       onBack={onBack}
+      onApplied={onApplied}
       onClose={onClose}
     />
   );
@@ -314,6 +317,7 @@ interface EditorProps {
   definitions?: PluginTargetDefinition[];
   onPlugin?: () => void;
   onBack?: () => void;
+  onApplied?: () => void;
   onClose: () => void;
 }
 
@@ -341,6 +345,7 @@ function BundleEditor({
   onPlugin,
   onBack,
   onClose,
+  onApplied = onClose,
 }: EditorProps) {
   const t = useT();
   const cache = useQueryClient();
@@ -414,7 +419,7 @@ function BundleEditor({
       if (apply) void invalidate(cache, 'bundlesChanged');
       if (apply && !out.failure) {
         toast(t('bundle.add.done', { name: owner }), 'success');
-        onClose();
+        onApplied();
         return;
       }
       setReview({

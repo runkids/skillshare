@@ -44,6 +44,7 @@ import { useI18n, useT } from '../i18n';
 import Button from './Button';
 import ConfigInstallPanel from './ConfigInstallPanel';
 import { Checkbox } from './Checkbox';
+import { useDraftClose } from '../hooks/useDraftClose';
 import DialogShell from './DialogShell';
 import EmptyState from './EmptyState';
 import { useInstallAuditViews, type BlockedInstall } from './useInstallAuditViews';
@@ -304,6 +305,20 @@ export default function InstallDialog({
     },
     onBack: () => setView(null),
   });
+  const { requestClose, confirmation } = useDraftClose(onClose, {
+    folderName: view === 'folder' ? newFolder.name : '',
+    query,
+    source,
+    track,
+    into,
+    branch,
+    name,
+    force,
+    skipAudit,
+    selected: [...selected],
+    filter,
+  });
+  const folderExit = useDraftClose(newFolder.back, { name: newFolder.name });
   const canTrack = !src || isGitSource(src);
   const tracking = track && canTrack;
 
@@ -786,7 +801,7 @@ export default function InstallDialog({
     }));
   } else if (view === 'folder') {
     ({ title, sub, body, foot } = newFolder);
-    onBack = newFolder.back;
+    onBack = folderExit.requestClose;
   } else if (view === 'warnings') {
     ({ title, body, foot } = auditViews.warnings(warnings, () =>
       tab === 'url' ? onClose() : setView(null),
@@ -1232,7 +1247,7 @@ export default function InstallDialog({
     );
     foot = (
       <>
-        <Button variant="ghost" onClick={onClose} disabled={locked}>
+        <Button variant="ghost" onClick={requestClose} disabled={locked}>
           {t('common.cancel')}
         </Button>
         <Button
@@ -1252,10 +1267,12 @@ export default function InstallDialog({
   // Only the new-folder step slides; the dialog's other views swap as they did.
   const step = view === 'folder' ? 'folder' : 'main';
   const stepMotion = newFolder.motion;
+  // Warnings are shown only after installation succeeded.
+  const close = view === 'warnings' ? onClose : requestClose;
   return (
     <DialogShell
       open
-      onClose={onBack ?? onClose}
+      onClose={onBack ?? close}
       padding="none"
       preventClose={locked}
       ariaLabel={title}
@@ -1284,7 +1301,7 @@ export default function InstallDialog({
           type="button"
           className="ss-ib"
           aria-label={t('common.close')}
-          onClick={onClose}
+          onClick={close}
           disabled={locked}
         >
           <X size={18} />
@@ -1304,6 +1321,8 @@ export default function InstallDialog({
       >
         {foot}
       </div>
+      {folderExit.confirmation}
+      {confirmation}
     </DialogShell>
   );
 }
