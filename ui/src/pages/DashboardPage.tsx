@@ -247,7 +247,10 @@ export default function DashboardPage() {
 
   const subtitle = [
     isProjectMode ? t('dashboard.projectSummary') : '',
-    t(plural('dashboard.summary', targets.length), { synced, total: targets.length }),
+    // Counted once every part is compared: before that, or when one cannot be, it would read too low.
+    ready && !plan.unsure
+      ? t(plural('dashboard.summary', targets.length), { synced, total: targets.length })
+      : '',
     lastSyncTs ? t('dashboard.lastSync', { time: formatRelativeTime(lastSyncTs, locale) }) : '',
   ]
     .filter(Boolean)

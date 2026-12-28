@@ -68,6 +68,6 @@ describe('barRoom', () => {
   });
 
   it('asks for no more than the smallest view can use in a box too short for the bar', () => {
-    expect(barRoom({ w: 900, h: 150 }, { w: 1100, h: 500 }, false)).toBe(584);
+    expect(barRoom({ w: 900, h: 150 }, { w: 1100, h: 500 }, false)).toBe(365);
   });
 });

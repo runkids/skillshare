@@ -711,7 +711,7 @@ function LoadedMap({
       (first.targets.length > 0 || SYNCED.some((k) => got[k] > 0));
     const mark = syncMark(
       who.some((d) => sync.late.has(d.id)),
-      who.some((d) => sync.held.has(d.id)),
+      sync.unsure || who.some((d) => sync.held.has(d.id)),
       sync.ready,
     );
     const state = !judged || mark === 'unknown' ? '' : mark === 'late' ? 'warn' : 'ok';

@@ -60,7 +60,7 @@ import {
   type TimelineLane,
 } from './hookTimeline';
 import { agentOfKey, keyLabel } from './hooksView';
-import { FIT_LEAST, G, barRoom, colX, layoutOf } from './timelineLayout';
+import { G, barRoom, colX, layoutOf } from './timelineLayout';
 
 export interface TimelineProps {
   data: HookInventory;
@@ -174,7 +174,6 @@ function Drawing({
     h: layout.h,
     w: layout.w,
     focus: null,
-    least: FIT_LEAST,
     onMove: () => setMenu(null),
     onLift: () => {},
   });

@@ -66,6 +66,8 @@ export function useSyncPlan() {
         ...(config.mcpBlocked ? config.mcpRows : []),
         ...(config.hooksBlocked ? config.hookRows : []),
       ]),
+      /** A part could not be compared at all: where nothing else waits, nothing can be said. */
+      unsure: blocked.some((x) => x.error),
       config,
       blocked,
       count: planned.filter((i) => i.row.counts).length + config.count,
