@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { usePanZoom } from './usePanZoom';
+import { isNotched, usePanZoom } from './usePanZoom';
 
 function Host() {
   const { box, world, reveal } = usePanZoom({
@@ -54,4 +54,37 @@ it('moves the map once for two cards focused while it is still gliding', () => {
   two.focus();
 
   expect(world.style.transform).toBe('translate(324px, 0px) scale(1)');
+});
+
+const wheel = (deltaY: number, wheelDeltaY: number, ctrlKey = false) => ({
+  deltaMode: 0,
+  deltaX: 0,
+  deltaY,
+  ctrlKey,
+  wheelDeltaY,
+});
+
+it('takes a trackpad pinch for what it is, though it reports a whole notch', () => {
+  // As Chrome sends them: Ctrl set, a few pixels, and always 120.
+  expect([isNotched(wheel(0.71, -120, true)), isNotched(wheel(-25.42, 120, true))]).toEqual([
+    false,
+    false,
+  ]);
+});
+
+it('knows a mouse wheel, with Ctrl held or not', () => {
+  expect([isNotched(wheel(100, -120)), isNotched(wheel(100, -120, true))]).toEqual([true, true]);
+});
+
+it('leaves a trackpad scroll to follow the fingers', () => {
+  expect([isNotched(wheel(1, -3)), isNotched(wheel(40, -120))]).toEqual([false, false]);
+});
+
+it('knows a wheel on a dense screen, where a notch is few pixels, and a wheel that counts in lines', () => {
+  const lines = { deltaMode: 1, deltaX: 0, deltaY: 3, ctrlKey: false };
+  expect([
+    isNotched(wheel(100 / 3, -120, true), 3),
+    isNotched(lines),
+    isNotched({ ...lines, deltaX: 3, deltaY: 0 }),
+  ]).toEqual([true, true, false]);
 });

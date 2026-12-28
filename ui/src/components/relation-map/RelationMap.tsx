@@ -6,19 +6,14 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
-import { Link } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   ChevronDown,
   FileCode,
   Folder,
+  GitBranch,
   List,
-  LocateFixed,
-  Maximize,
-  Minimize,
-  Minus,
-  Pencil,
   Plus,
   Search,
   TriangleAlert,
@@ -38,7 +33,8 @@ import { describeError } from '../mcp/mcpView';
 import type { SyncItem } from '../sync/syncView';
 import { previewReason } from '../targets/targetView';
 import MapBar from './MapBar';
-import { FindMenu, GroupMenu, LineMenu, type Anchor } from './MapMenus';
+import MapFoot from './MapFoot';
+import { FindMenu, GroupMenu, LineMenu, RepoMenu } from './MapMenus';
 import {
   canToggle,
   changedAlone,
@@ -52,16 +48,26 @@ import {
   withSharers,
 } from './mapDraft';
 import { KIND_ICON, KIND_LABEL, kindColor } from './mapLabels';
-import { FEEDS, MAP, SOURCES, besideCard, mapLayout, type Edge, type Source } from './mapLayout';
+import {
+  MAP,
+  anchorIn,
+  besideCard,
+  chipSpots,
+  mapLayout,
+  type Anchor,
+  type Edge,
+} from './mapLayout';
 import {
   KINDS,
   NO_DRAFT,
+  broughtBy,
   entryOf,
   fate,
   fits,
   groupDests,
   isFiltered,
   modeOf,
+  reposOf,
   skillsOn,
   spread,
   taken,
@@ -70,7 +76,10 @@ import {
   type Fate,
   type Kind,
   type RelationMap as Model,
+  type Source,
 } from './mapModel';
+import { useMapMenu, usePressOutside } from './useMapMenu';
+import { syncMark } from '../sync/targetSync';
 import { destsOf, useMapSync } from './useMapSync';
 import { usePanZoom } from './usePanZoom';
 import { useDraftPreviews, useRelationMap } from './useRelationMap';
@@ -79,18 +88,14 @@ import { useDraftPreviews, useRelationMap } from './useRelationMap';
 type Menu =
   | { type: 'find'; kind: Kind; at: Anchor }
   | { type: 'group'; group: string; at: Anchor }
+  | { type: 'repos'; at: Anchor }
   | { type: 'line'; edge: string; at: Anchor };
 
-const FILE: Record<Source, string> = {
-  skills: 'skills/',
-  agents: 'agents/',
-  extras: 'extras/',
-  config: 'config.yaml',
-};
+const SOURCE_ICON = { repos: GitBranch, local: Folder, config: FileCode } as const;
 /** Logos a shared card shows before it counts the rest. */
 const LOGOS = 7;
-/** Room a menu needs below its card before it opens above it instead. */
-const MENU_ROOM = 340;
+/** The kinds a sync covers besides skills. */
+const SYNCED = ['agent', 'extra', 'mcp', 'hooks'] as const;
 
 const pct = (n: number): CSSProperties => ({ opacity: n });
 const at = (x: number, y: number): CSSProperties => ({ transform: `translate(${x}px, ${y}px)` });
@@ -152,7 +157,7 @@ function LoadedMap({
   const [solo, setSolo] = useState<{ group: string; dest: string } | null>(null);
   /** Targets changed that way and not saved yet. */
   const [alone, setAlone] = useState<ReadonlySet<string>>(new Set());
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const { menu, setMenu, openMenu, opener } = useMapMenu<Menu>();
   const [full, setFull] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   /** Something was saved here and not synced since, so a sync that leaves a part out has to say so. */
@@ -161,7 +166,6 @@ function LoadedMap({
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const sync = useMapSync(map);
-  const opener = useRef<HTMLElement | null>(null);
   const away = useRef(0);
   const quiet = useRef(0);
 
@@ -200,7 +204,6 @@ function LoadedMap({
   const {
     box,
     world,
-    grid,
     percent,
     onPointerDown,
     onPointerMove,
@@ -211,6 +214,7 @@ function LoadedMap({
     zoomOut,
     hold,
     toBox,
+    still,
   } = usePanZoom({
     h: layout.h,
     focus,
@@ -226,15 +230,7 @@ function LoadedMap({
     },
     [],
   );
-  // A press outside the map closes its menu; one inside is handled where it lands.
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setMenu(null);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [menu, box]);
+  usePressOutside(box, menu !== null, () => setMenu(null));
 
   /* What each card stands for, and what reaches it. */
   const cards = useMemo(
@@ -283,7 +279,7 @@ function LoadedMap({
       if (act[0] === 'd') shown.filter((x) => x.to === e.from).forEach(take);
     }
   }
-  const crowded = act?.[0] === 's' && FEEDS[act.slice(2) as Source].length > 1;
+  const crowded = act?.[0] === 's' && layout.feeds[act.slice(2) as Source].length > 1;
   // An MCP server that could be connected shows its line only while a card on it is picked.
   const offered = (e: Edge) =>
     map.items.mcp.length > 0 &&
@@ -298,22 +294,8 @@ function LoadedMap({
 
   /* Actions. */
   const locked = saving !== '' || sync.running;
-  const anchor = (x: number, y0: number, y1: number, width: number): Anchor => {
-    const below = toBox(x, y1);
-    const above = toBox(x, y0);
-    const half = width / 2 + 12;
-    const at = Math.max(half, Math.min(below.w - half, below.x));
-    const room = below.h - Math.max(0, below.y) - 20;
-    return room >= MENU_ROOM || room >= above.y
-      ? { x: at, top: Math.max(8, below.y + 8), room: Math.max(160, room) }
-      : { x: at, bottom: Math.max(8, below.h - above.y + 8), room: Math.max(160, above.y - 20) };
-  };
-  const openMenu = (next: Menu) => {
-    opener.current = document.activeElement as HTMLElement | null;
-    setMenu((was) =>
-      was && JSON.stringify({ ...was, at: 0 }) === JSON.stringify({ ...next, at: 0 }) ? null : next,
-    );
-  };
+  const anchor = (x: number, y0: number, y1: number, width: number) =>
+    anchorIn(toBox, x, y0, y1, width);
   // What was pressed is gone; keep the keyboard on the map, so Esc still goes back.
   const focusOn = (selector: string) =>
     setTimeout(
@@ -349,9 +331,13 @@ function LoadedMap({
   };
   // Passing over the gap between two cards should not flash the whole map back to full strength.
   const hovers = (id: string) => ({
+    // Zooming moves the cards under a pointer that stays put: that is not pointing at one.
     onMouseEnter: () => {
       clearTimeout(away.current);
-      if (!sel) setHover(id);
+      if (!sel && still()) setHover(id);
+    },
+    onMouseMove: () => {
+      if (!sel && hover !== id && still()) setHover(id);
     },
     onMouseLeave: () => {
       clearTimeout(away.current);
@@ -464,7 +450,9 @@ function LoadedMap({
       card && one?.kind === edge.kind ? fate(map, card.who[0], one.kind, one.key, draft) : null;
     const off = card && edge.kind === 'skill' && !skillsOn(card.who[0], draft);
     const absent = f?.why === 'none' && edge.kind !== 'mcp';
-    const dashed = offer || off || (f && !f.on);
+    // It can go there, and nothing does yet.
+    const bare = !!card && on && !f && card.got[edge.kind] === 0;
+    const dashed = offer || off || bare || (f && !f.on);
     const opacity = absent
       ? 0.1
       : offer
@@ -474,14 +462,51 @@ function LoadedMap({
           : f && !f.on
             ? 0.45
             : !act
-              ? 0.5
+              ? bare
+                ? 0.3
+                : 0.5
               : lit.has(edge.id)
-                ? 1
+                ? bare
+                  ? 0.6
+                  : 1
                 : 0.1;
     const labelled =
       card && !absent && !crowded && (offer || (on && lit.has(edge.id))) ? card : null;
-    return { edge, dashed: !!dashed, opacity, label: labelled, f, offer };
+    return { edge, dashed: !!dashed, opacity, label: labelled, f, offer, card, shown: on && !off };
   });
+  /* At rest a line that a filter holds something back from says how many get through; the cards say
+     how many each target takes. They stay in place while a card is lit, out of sight, so coming back
+     to rest does not play their entrance again. */
+  const chips = lines.flatMap(({ edge, card, shown }) => {
+    if (!card || !shown || one || !isFiltered(edge.kind)) return [];
+    const count = card.got[edge.kind];
+    const total = map.items[edge.kind].length;
+    return count < total ? [{ edge, card, count, total }] : [];
+  });
+  const spots = chipSpots(chips.map((c) => c.edge));
+  const chip = ({ edge, card, count, total }: (typeof chips)[number]) => {
+    const [x, y] = spots.get(edge.id)!;
+    // Pressing it opens what holds the rest back.
+    return (
+      <button
+        key={edge.id}
+        type="button"
+        className={`ss-map-chip ${act ? 'off' : ''}`}
+        style={{ left: x, top: y }}
+        disabled={locked || !!act}
+        aria-label={`${t('relationMap.line', {
+          what: KIND_LABEL[edge.kind],
+          where: label(card.who),
+        })}: ${t('relationMap.label.count', { count, total })}`}
+        aria-expanded={menu?.type === 'line' && menu.edge === edge.id}
+        onClick={() =>
+          openMenu({ type: 'line', edge: edge.id, at: anchor(x, y - 10, y + 10, 272) })
+        }
+      >
+        {count}/{total}
+      </button>
+    );
+  };
 
   const lineLabel = ({ edge, label: card, f, offer }: (typeof lines)[number]) => {
     if (!card) return null;
@@ -562,21 +587,36 @@ function LoadedMap({
     const mine = one?.kind === kind ? one : null;
     const to = mine && spread(map, kind, mine.key, draft);
     const y = layout.kindY[kind];
+    const h = layout.kindH[kind];
+    const none = map.items[kind].length === 0;
     const opacity = dim(id);
     return (
-      <div key={id} className="ss-map-node" style={place(MAP.kind, y)}>
+      <div
+        key={id}
+        className="ss-map-node"
+        style={{
+          ...place({ ...MAP.kind, h }, y),
+          animationDelay: `${40 + KINDS.indexOf(kind) * 25}ms`,
+        }}
+      >
         <button
           type="button"
-          className="ss-map-card"
+          className={`ss-map-card ${none ? 'low' : ''}`}
           aria-pressed={picked === id}
           style={pct(opacity)}
           onClick={() => pick(id)}
           {...hovers(id)}
         >
-          <span className={`ss-cat ${kind}`}>
-            <Icon size={17} />
+          <span className={`ss-cat ${kind} ${none ? 'sm' : ''}`}>
+            <Icon size={none ? 14 : 17} />
           </span>
-          <span className="two pe-8">
+          {none && (
+            <>
+              <b>{KIND_LABEL[kind]}</b>
+              <small>{t('projects.content.none')}</small>
+            </>
+          )}
+          <span className="two pe-8" hidden={none}>
             <b className="truncate" title={mine ? nameOf(kind, mine.key) : undefined}>
               {mine ? nameOf(kind, mine.key) : KIND_LABEL[kind]}
             </b>
@@ -613,7 +653,7 @@ function LoadedMap({
                 openMenu({
                   type: 'find',
                   kind,
-                  at: anchor(MAP.kind.x + 150, y, y + MAP.kind.h, 300),
+                  at: anchor(MAP.kind.x + 150, y, y + h, 300),
                 })
               }
             />
@@ -632,7 +672,10 @@ function LoadedMap({
       <div
         key={dest.id}
         className="ss-map-node dest"
-        style={place({ ...MAP.dest, h: layout.cardH }, y)}
+        style={{
+          ...place({ ...MAP.dest, h: layout.cardH }, y),
+          animationDelay: `${120 + groups.indexOf(group) * 25}ms`,
+        }}
       >
         {children}
       </div>
@@ -641,27 +684,47 @@ function LoadedMap({
     const { who, apart, solo: out, got } = cards.get(group.id)!;
     const id = `d:${group.id}`;
     const first = who[0];
-    const total = map.items.skill.length;
     const onlyOff =
       one && fits(map, one.kind, first) && !fate(map, first, one.kind, one.key, draft).on;
     const opacity = onlyOff ? 0.6 : dim(id);
-    const waiting = !saving && who.some((d) => sync.late.has(d.id));
     const flag =
       !saving && who.some((d) => isChanged(d, draft))
         ? t('relationMap.flag.unsaved')
         : apart.length > 0
           ? t('relationMap.flag.apart', { name: label(apart) })
-          : waiting && !dirty
-            ? t('relationMap.flag.waiting')
-            : '';
-    const skills =
-      first.targets.length === 0
-        ? ''
-        : !skillsOn(first, draft)
-          ? t('targets.skillsOff')
-          : got.skill < total
-            ? t('relationMap.skillsOf', { count: got.skill, total })
-            : '';
+          : '';
+    const gets = KINDS.flatMap((k) => {
+      if (k === 'skill' && first.targets.length > 0 && !skillsOn(first, draft))
+        return [t('targets.skillsOff')];
+      const all = map.items[k].length;
+      // A filter that stops all of a kind is worth saying; a kind that never goes there is not.
+      const held = isFiltered(k) && got[k] < all && fits(map, k, first);
+      if (got[k] === 0 && !held) return [];
+      return [`${held ? `${got[k]}/${all}` : got[k]} ${KIND_LABEL[k]}`];
+    });
+    // A sync does not cover plugins: a card with only those has no state. The rest is the rule every
+    // page that lists targets uses.
+    const judged =
+      !sync.running &&
+      !saving &&
+      !dirty &&
+      (first.targets.length > 0 || SYNCED.some((k) => got[k] > 0));
+    const mark = syncMark(
+      who.some((d) => sync.late.has(d.id)),
+      sync.unsure || who.some((d) => sync.held.has(d.id)),
+      sync.ready,
+    );
+    const state = !judged || mark === 'unknown' ? '' : mark === 'late' ? 'warn' : 'ok';
+    const status = (
+      <small className={`state ${state}`}>
+        {/* Only what waits is marked: a card with no mark is in step. */}
+        {state === 'warn' && <b>{t('relationMap.flag.waiting')}</b>}
+        <span className="truncate">
+          {[...(out ? [t('relationMap.only')] : []), ...gets].join(' · ') ||
+            t('projects.content.none')}
+        </span>
+      </small>
+    );
     return node(
       <>
         <button
@@ -673,18 +736,15 @@ function LoadedMap({
           {...hovers(id)}
         >
           {who.length > 1 ? (
-            <span className="two gap-1.5">
-              <span className="flex items-center gap-1.5">
-                <b>{label(who)}</b>
-                <small>{t('relationMap.same')}</small>
-                <small className="!text-ink-2">{skills}</small>
-              </span>
-              <span className="flex h-4 items-center gap-[7px]">
+            <span className="two pe-8">
+              <span className="flex h-[18px] items-center gap-[7px]" title={t('relationMap.same')}>
+                <b className="me-0.5 flex-none">{label(who)}</b>
                 {who.slice(0, LOGOS).map((d) => (
                   <AgentIcon key={d.id} target={d.id} size={16} />
                 ))}
                 {who.length > LOGOS && <small>+{who.length - LOGOS}</small>}
               </span>
+              {status}
             </span>
           ) : (
             <>
@@ -695,8 +755,8 @@ function LoadedMap({
                   <AgentIcon target={first.id} size={19} />
                 )}
               </span>
-              <span className="two">
-                <span className="flex items-center gap-1.5">
+              <span className={`two ${group.dests.length > 1 ? 'pe-8' : ''}`}>
+                <span className="flex items-center gap-1.5" title={first.path}>
                   <b className="truncate">{first.name}</b>
                   {first.type === 'account' && (
                     <span className="ss-tag" title={t('relationMap.account.tip')}>
@@ -705,12 +765,7 @@ function LoadedMap({
                   )}
                   {first.type === 'project' && <span className="ss-tag">{t('app.project')}</span>}
                 </span>
-                <span className="flex justify-between gap-2">
-                  <small className={`truncate ${out ? '' : 'font-mono'}`} title={first.path}>
-                    {out ? t('relationMap.only') : first.path}
-                  </small>
-                  <small className={`shrink-0 !text-ink-2 ${out ? 'me-9' : ''}`}>{skills}</small>
-                </span>
+                {status}
               </span>
             </>
           )}
@@ -742,10 +797,7 @@ function LoadedMap({
             />
           ))}
         {flag && (
-          <span
-            style={pct(opacity)}
-            className={`flag ${flag === t('relationMap.flag.waiting') ? 'warn' : ''}`}
-          >
+          <span style={pct(opacity)} className="flag">
             {flag}
           </span>
         )}
@@ -782,7 +834,7 @@ function LoadedMap({
         }}
         onPointerCancel={endDrag}
       >
-        <div ref={grid} className="ss-map-grid" />
+        <div className="ss-map-grid" />
         <div ref={world} className="ss-map-world" style={{ width: MAP.w, height: layout.h }}>
           <div className="ss-map-head" style={at(MAP.source.x, lift)}>
             {t('relationMap.sources')}
@@ -791,7 +843,7 @@ function LoadedMap({
             {t('layout.group.library')}
           </div>
           <div className="ss-map-head" style={at(MAP.dest.x, 0)}>
-            {t('layout.group.destinations')}
+            {t('layout.nav.targets')}
           </div>
           {/* A new set of cards slides into place first; its lines come in after. */}
           <svg
@@ -812,15 +864,14 @@ function LoadedMap({
               />
             ))}
           </svg>
-          {SOURCES.map((source) => {
+          {layout.sources.map((source) => {
             const id = `s:${source}`;
-            const Icon = source === 'config' ? FileCode : Folder;
+            const Icon = SOURCE_ICON[source];
+            const y = layout.sourceY[source];
+            const repos = source === 'repos' ? reposOf(map).length : 0;
+            const brought = broughtBy(map, source);
             return (
-              <div
-                key={id}
-                className="ss-map-node"
-                style={place(MAP.source, layout.sourceY[source])}
-              >
+              <div key={id} className="ss-map-node" style={place(MAP.source, y)}>
                 <button
                   type="button"
                   className="ss-map-card"
@@ -829,57 +880,60 @@ function LoadedMap({
                   onClick={() => pick(id)}
                   {...hovers(id)}
                 >
-                  <Icon size={16} className="text-ink-3" />
-                  <b className="font-mono !text-[13px]">{FILE[source]}</b>
+                  <Icon size={16} className="shrink-0 text-ink-3" />
+                  <span className={`two ${repos ? 'pe-7' : ''}`}>
+                    {source === 'config' ? (
+                      <b className="font-mono !text-[13px]">config.yaml</b>
+                    ) : (
+                      <b className="truncate" title={t(`relationMap.from.${source}.tip`)}>
+                        {t(`relationMap.from.${source}`)}
+                      </b>
+                    )}
+                    <small className="truncate">
+                      {repos
+                        ? t(plural('relationMap.repos', repos), { count: repos })
+                        : t(plural('relationMap.items', brought), { count: brought })}
+                    </small>
+                  </span>
                 </button>
+                {repos > 0 && (
+                  <IconButton
+                    className="side"
+                    style={pct(dim(id))}
+                    icon={<List size={15} />}
+                    label={t('relationMap.from.list')}
+                    aria-expanded={menu?.type === 'repos'}
+                    onClick={() =>
+                      openMenu({
+                        type: 'repos',
+                        at: anchor(MAP.source.x + 130, y, y + MAP.source.h, 272),
+                      })
+                    }
+                  />
+                )}
               </div>
             );
           })}
           {KINDS.map(kindCard)}
           {map.dests.map(destCard)}
+          {chips.map(chip)}
           {lines.map(lineLabel)}
         </div>
         <div className="ss-map-fade" />
 
-        <div className="ss-map-foot">
-          <div className="ss-map-tools" data-still>
-            <IconButton
-              icon={<Minus size={15} />}
-              label={t('relationMap.zoomOut')}
-              onClick={zoomOut}
-            />
-            <span ref={percent} />
-            <IconButton
-              icon={<Plus size={15} />}
-              label={t('relationMap.zoomIn')}
-              onClick={zoomIn}
-            />
-            <IconButton
-              icon={<LocateFixed size={15} />}
-              label={t('relationMap.fit')}
-              onClick={() => {
-                setMenu(null);
-                fit();
-              }}
-            />
-          </div>
+        <MapFoot
+          percent={percent}
+          zoomIn={zoomIn}
+          zoomOut={zoomOut}
+          fit={() => {
+            setMenu(null);
+            fit();
+          }}
+          full={full}
+          toggleFull={toggleFull}
+        >
           {!sel && !barShown && <p className="ss-map-hint">{t('relationMap.hint')}</p>}
-          <div className="ss-map-tools" data-still>
-            <Link to="/config" className="ss-btn ghost sm">
-              <Pencil size={14} />
-              {t('relationMap.editConfig')}
-            </Link>
-            <button
-              type="button"
-              className="ss-btn ghost sm"
-              aria-pressed={full}
-              onClick={toggleFull}
-            >
-              {full ? <Minimize size={14} /> : <Maximize size={14} />}
-              {t(full ? 'relationMap.exitFull' : 'relationMap.full')}
-            </button>
-          </div>
-        </div>
+        </MapFoot>
 
         {menu?.type === 'find' && (
           <FindMenu
@@ -891,6 +945,7 @@ function LoadedMap({
             onFind={(key) => find(menu.kind, key)}
           />
         )}
+        {menu?.type === 'repos' && <RepoMenu at={menu.at} repos={reposOf(map)} />}
         {menu?.type === 'group' && menuGroup && (
           <GroupMenu
             at={menu.at}
