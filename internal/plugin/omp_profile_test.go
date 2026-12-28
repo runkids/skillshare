@@ -410,13 +410,18 @@ func TestOMPOwnerConflict(t *testing.T) {
 		{"renamed", "demo@team", "omp-work", "plugins.error.ompPlainOwns"},
 		{"other", "other@team", "omp-work", ""},
 	} {
-		c := s.prepareChange(context.Background(), Request{Action: "add"}, &document{}, func(target string) Host { return Host{Target: target, Status: HostReady} }, Change{Name: tt.name, Target: tt.target, ID: tt.id, Action: "install"}, nil)
-		got := c.MessageKey
-		if got == "plugins.error.ompInstallSafety" {
-			got = "" // The empty host stops an install later on, for its own reason.
-		}
-		if got != tt.want {
-			t.Errorf("%s %s on %s: %s %q, want %q", tt.name, tt.id, tt.target, c.Action, got, tt.want)
+		for request, action := range map[string]string{"add": "install", "import": "import"} {
+			c := s.prepareChange(context.Background(), Request{Action: request}, &document{}, func(target string) Host { return Host{Target: target, Status: HostReady} }, Change{Name: tt.name, Target: tt.target, ID: tt.id, Action: action}, nil)
+			got := c.MessageKey
+			if got == "plugins.error.ompInstallSafety" {
+				got = "" // The empty host stops an install later on, for its own reason.
+			}
+			if got != tt.want {
+				t.Errorf("%s %s %s on %s: %s %q, want %q", request, tt.name, tt.id, tt.target, c.Action, got, tt.want)
+			}
+			if got == "plugins.error.ompPlainOwns" && c.MessageArgs["name"] != "demo" {
+				t.Errorf("%s %s: message names %q, not the plugin to remove", request, tt.name, c.MessageArgs["name"])
+			}
 		}
 	}
 }
@@ -466,5 +471,33 @@ func TestOMPLinkedProfilePluginRootIsNotUsed(t *testing.T) {
 	}
 	if roots, key, _, _ := s.ompRoots("omp"); key != "" || roots.cacheRoot != "" {
 		t.Fatalf("linked plugin root used: %+v key=%q", roots, key)
+	}
+}
+
+// Updating the only plugin plain omp has in an account's profile removes it before it installs
+// the new version, and must stay in that profile throughout.
+func TestOMPUpdatesItsLastPluginInAnAccountsProfile(t *testing.T) {
+	s, root, install, emulate := ompProfileFake(t, false, "work")
+	source := ompReplacementSource(t, "demo-runtime")
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"omp"}})
+	old := hostPackages(t, s)["demo"].Bindings["omp"]
+	install(old.ID, s.snapshotPath(old, "omp"), "")
+	emulate()
+	s.Accounts = map[string]Account{"omp-work": {Agent: "omp", Dir: filepath.Join(filepath.Dir(root), "agent")}}
+	writeFile(t, source, "package.json", `{"name":"demo-runtime","version":"2.0.0"}`)
+	writeFile(t, source, ".claude-plugin/plugin.json", `{"name":"demo","version":"2.0.0"}`)
+
+	applyPluginRequest(t, s, Request{Action: "update", Name: "demo"})
+
+	b := hostPackages(t, s)["demo"].Bindings["omp"]
+	if b.ID == old.ID || b.Pending != "" || b.ContextChanged {
+		t.Fatalf("update not finished: %+v", b)
+	}
+	if got := readState(t, s).state.Bindings["demo"]["omp"].Applied.Store; !strings.Contains(got, filepath.Join("profiles", "work")) {
+		t.Fatalf("receipt moved to another store: %s", got)
+	}
+	applyPluginRequest(t, s, Request{Action: "remove", Name: "demo", Targets: []string{"omp"}})
+	if h := s.host(context.Background(), "omp"); h.ErrorKey != "plugins.error.ompAccountStore" {
+		t.Fatalf("the account does not own the store after the last removal: %+v", h)
 	}
 }

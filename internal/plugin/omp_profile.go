@@ -3,10 +3,12 @@ package plugin
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -127,9 +129,24 @@ func (s *Service) ompStoreTarget(home, root string) string {
 	return "omp"
 }
 
-// ompRoots resolves the OMP plugin roots a target manages. An account runs the named profile
-// its config_dir belongs to; the plain target follows OMP_PROFILE/PI_PROFILE.
+// ompRoots resolves the OMP plugin roots a target manages. It refuses the plain target the
+// store of an account, unless plain omp still has plugins of its own there.
 func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]string) {
+	roots, key, message, args := s.ompSelectedRoots(target)
+	if _, account := s.account(target); key != "" || account {
+		return roots, key, message, args
+	}
+	if name := s.ompAccountForProfile(roots.profile); name != "" && s.ompPlainInstalled(roots, nil) == "" {
+		key, message, args := ompAccountStoreError(name)
+		return ompRoots{}, key, message, args
+	}
+	return roots, "", "", nil
+}
+
+// ompSelectedRoots resolves the roots a target's profile has, whoever manages them. An
+// account runs the named profile its config_dir belongs to; the plain target follows
+// OMP_PROFILE/PI_PROFILE.
+func (s *Service) ompSelectedRoots(target string) (ompRoots, string, string, map[string]string) {
 	if os.Getenv("PI_CONFIG_DIR") != "" {
 		return ompRoots{}, "plugins.error.ompRootEnv", "PI_CONFIG_DIR is set, so Skillshare cannot verify OMP's plugin roots; plugin writes are blocked.", nil
 	}
@@ -156,12 +173,6 @@ func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]
 	if ompSafePath(roots.pluginsRoot) != nil {
 		roots.cacheRoot = ""
 	}
-	if _, ok := s.account(target); !ok {
-		if name := s.ompAccountForProfile(profile); name != "" && !s.ompPlainInstalled(roots, nil) {
-			key, message, args := ompAccountStoreError(name)
-			return ompRoots{}, key, message, args
-		}
-	}
 	return roots, "", "", nil
 }
 
@@ -179,38 +190,38 @@ func (s *Service) ompOwnerConflict(c Change) (string, string, map[string]string)
 	}
 	mine := s.ompPlainInstalled(roots, func(name, id string) bool { return name == c.Name || id == c.ID })
 	if _, account := s.account(c.Target); account {
-		if mine {
-			return "plugins.error.ompPlainOwns", fmt.Sprintf("the omp target still manages %s in this profile; with OMP_PROFILE=%s, run skillshare plugin remove %s --target omp first", c.Name, roots.profile, c.Name), map[string]string{"name": c.Name, "profile": roots.profile}
+		if mine != "" {
+			return "plugins.error.ompPlainOwns", fmt.Sprintf("the omp target still manages %s in this profile; with OMP_PROFILE=%s, run skillshare plugin remove %s --target omp first", mine, roots.profile, mine), map[string]string{"name": mine, "profile": roots.profile}
 		}
 		return "", "", nil
 	}
-	if name := s.ompAccountForProfile(roots.profile); name != "" && !mine {
+	if name := s.ompAccountForProfile(roots.profile); name != "" && mine == "" {
 		return ompAccountStoreError(name)
 	}
 	return "", "", nil
 }
 
-// ompPlainInstalled reports whether the plain target still has plugins of its own in the store
-// at roots, installed before an account was declared for that profile; match narrows it to
-// some. It keeps managing them, or nothing could remove them. An unreadable state counts as
-// none; loading it reports why.
-func (s *Service) ompPlainInstalled(roots ompRoots, match func(name, id string) bool) bool {
+// ompPlainInstalled names a plugin the plain target still has in the store at roots, installed
+// before an account was declared for that profile, "" when none; match narrows it to some. It
+// keeps managing them, or nothing could remove them. An unreadable state counts as none;
+// loading it reports why.
+func (s *Service) ompPlainInstalled(roots ompRoots, match func(name, id string) bool) string {
 	raw, err := os.ReadFile(s.statePath())
 	if err != nil {
-		return false
+		return ""
 	}
 	var state localState
 	if json.Unmarshal(raw, &state) != nil {
-		return false
+		return ""
 	}
 	store := s.storeKey("omp", "\x00"+roots.cacheRoot, "")
-	for name, targets := range state.Bindings {
-		local := targets["omp"]
+	for _, name := range slices.Sorted(maps.Keys(state.Bindings)) {
+		local := state.Bindings[name]["omp"]
 		for _, r := range []*receipt{local.Applied, local.Pending} {
 			if r != nil && r.Store == store && (match == nil || match(name, r.Binding.ID)) {
-				return true
+				return name
 			}
 		}
 	}
-	return false
+	return ""
 }

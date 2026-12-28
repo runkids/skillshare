@@ -691,6 +691,15 @@ func codexListOf(installed []Installed, market string) ([]byte, error) {
 	return json.Marshal(map[string]any{"installed": items, "available": []any{}})
 }
 
+// fakeOMPCacheRoot is where omp caches the plugins of the profile the environment selects.
+func fakeOMPCacheRoot() string {
+	root := filepath.Join(os.Getenv("HOME"), ".omp")
+	if profile := os.Getenv("OMP_PROFILE"); profile != "" {
+		root = filepath.Join(root, "profiles", profile)
+	}
+	return filepath.Join(root, "plugins", "cache", "plugins")
+}
+
 func (f *fakeAgents) market(bin string) map[string]string {
 	if f.markets[bin] == nil {
 		f.markets[bin] = map[string]string{}
@@ -741,7 +750,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 				if scope == "" {
 					scope = "user"
 				}
-				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
+				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(fakeOMPCacheRoot(), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
 			}
 			return json.Marshal(map[string]any{"npm": npm, "marketplace": market})
 		case command == "plugin marketplace list" && bin == "omp":
@@ -801,7 +810,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 			f.installed[bin] = []Installed{{ID: args[2], PluginID: args[2], Installed: true, Enabled: enabled, Version: f.version, Scope: scope, ProjectPath: dir}}
 			// Like omp, leave the cache folder its plugin list names.
 			if bin == "omp" {
-				if err := os.MkdirAll(ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), args[2], f.version), 0755); err != nil {
+				if err := os.MkdirAll(ompCachePath(fakeOMPCacheRoot(), args[2], f.version), 0755); err != nil {
 					return nil, err
 				}
 			}
