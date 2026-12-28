@@ -244,6 +244,11 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Subdir mode handles single skill before empty check (shows "1 skill: name")
 	if source.HasSubdir() && len(discovery.Skills) == 1 {
+		if len(opts.Exclude) > 0 {
+			warning := "--exclude is ignored for a direct single-skill URL"
+			ui.Warning("%s", warning)
+			logSummary.Warnings = append(logSummary.Warnings, warning)
+		}
 		if err := resolveSkillUpdateNames(discovery.Skills, source, cfg, opts); err != nil {
 			return logSummary, err
 		}
@@ -326,9 +331,13 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Apply --exclude after --skill so excluded skills never appear in prompts
 	if len(opts.Exclude) > 0 {
-		skills = applyExclude(skills, opts.Exclude)
+		skills = logSummary.applyExclude(skills, opts.Exclude)
 		if len(skills) == 0 {
 			ui.Done(ui.MarkNone, "All skills were excluded", 0)
+			if opts.HasAgentFilter() {
+				err := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+				return logSummary, err
+			}
 			return logSummary, nil
 		}
 	}

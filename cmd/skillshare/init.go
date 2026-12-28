@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -87,6 +88,16 @@ func printInitUsage() {
 	)
 }
 
+func appendInitTargets(targets []string, value string) []string {
+	for _, name := range strings.Split(value, ",") {
+		name = strings.TrimSpace(name)
+		if name != "" && !slices.Contains(targets, name) {
+			targets = append(targets, name)
+		}
+	}
+	return targets
+}
+
 func parseInitArgs(args []string) (*initOptions, error) {
 	opts := &initOptions{}
 
@@ -120,7 +131,8 @@ func parseInitArgs(args []string) (*initOptions, error) {
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("--targets requires a comma-separated list")
 			}
-			opts.targetsArg = args[i+1]
+			targets := appendInitTargets(nil, opts.targetsArg)
+			opts.targetsArg = strings.Join(appendInitTargets(targets, args[i+1]), ",")
 			i++
 		case "--all-targets":
 			opts.allTargets = true
