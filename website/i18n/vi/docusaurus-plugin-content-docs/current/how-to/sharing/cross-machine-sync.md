@@ -339,7 +339,7 @@ git stash pop
 
 ### Xung đột merge
 
-Khi cả hai máy đã commit, `pull` merge chúng. Xung đột trong `.metadata.json` tự phân giải. Xung đột trong bất kỳ file nào khác sẽ dừng pull, hoàn tác merge và nêu tên các file:
+Ngay lần kéo đầu tiên, skillshare hợp nhất `.metadata.json` theo từng mục và gộp các quy tắc mà hai máy thêm vào khối do skillshare quản lý trong `.gitignore`. Quy tắc đã xóa trên một trong hai máy sẽ không được khôi phục. Xung đột ngoài khối vẫn cần xử lý thủ công. Các xung đột khác sẽ dừng lần kéo, hoàn tác việc hợp nhất và liệt kê các tệp liên quan.
 
 ```
 $ skillshare pull

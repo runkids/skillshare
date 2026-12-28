@@ -89,7 +89,9 @@ Nếu máy này có các commit mà remote thiếu và remote có các commit m�
 
 Cả hai máy đều viết lại `.metadata.json` mỗi khi chúng cài đặt hoặc cập nhật một skill, nên nó thường xung đột. `pull` tự giải quyết các xung đột đó: mục của mỗi skill được hợp nhất riêng, và khi cả hai máy thay đổi cùng một mục, mục có `installed_at` muộn hơn thắng. Các phát hiện audit bạn đã chấp nhận và lựa chọn target thực hiện trên máy nào cũng được giữ, và một chấp nhận bạn đã rút lại trên máy nào vẫn giữ nguyên đã rút lại, trừ khi máy kia đã di chuyển skill trong lúc đó; khi cả hai máy thay đổi targets của cùng một skill, lựa chọn của remote thắng.
 
-Một xung đột trong bất kỳ file nào khác sẽ dừng lần kéo, hoàn tác lần hợp nhất, và nêu tên các file:
+Ngay lần kéo đầu tiên, skillshare hợp nhất `.metadata.json` theo từng mục và gộp các quy tắc mà hai máy thêm vào khối do skillshare quản lý trong `.gitignore`. Quy tắc đã xóa trên một trong hai máy sẽ không được khôi phục. Xung đột ngoài khối vẫn cần xử lý thủ công.
+
+Các xung đột khác sẽ dừng lần kéo, hoàn tác việc hợp nhất và liệt kê các tệp liên quan.
 
 ```bash
 $ skillshare pull

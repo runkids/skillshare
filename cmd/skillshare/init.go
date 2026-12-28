@@ -459,7 +459,7 @@ func performFreshInit(opts *initOptions, home string) (*initResult, error) {
 			}
 		}
 	}
-	printInitNext(p, synced, interactive)
+	printInitNext(p, res, synced, interactive)
 	return res, nil
 }
 
@@ -791,8 +791,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 	}
 	if !hasRemoteSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkNone, "Pull", "remote has no skills", gitRowWidth)
-		return false
+		ui.Row(ui.MarkNone, "Pull", "remote has commits but no top-level folders", gitRowWidth)
+		ui.Next("skillshare pull", "merge the remote history before pushing")
+		return true
 	}
 
 	hasLocalSkills, err := gitops.HasLocalContent(sourcePath)
@@ -804,10 +805,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 
 	if hasLocalSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have skills", gitRowWidth)
+		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have files", gitRowWidth)
 		ui.Next(
 			"skillshare pull", "merge both",
-			"skillshare push", "keep this machine's skills",
 			"skillshare pull --force", "replace them with the remote's",
 		)
 		return true
