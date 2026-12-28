@@ -553,7 +553,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		return append(changes, c), nil
 	}
 	if r.Action != "remove" && declared && (decl.Sync == nil || *decl.Sync) && !decl.Imported {
-		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), removal.ompRemoval)
+		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesSourceErrors(), removal.ompRemoval)
 		if err != nil {
 			return nil, err
 		}

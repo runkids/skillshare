@@ -57,11 +57,8 @@ func TestPluginCLIDiscoveryAndSelection(t *testing.T) {
 	sb.RunCLI("sync", "plugins", "--help").AssertSuccess(t)
 }
 
-// Pi itself installs an npm package from pi.dev; the preview says it runs install scripts.
-func TestPluginAddNpmPackageThroughPi(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	sb.WriteConfig("targets: {}\n")
+func pluginPiEnv(t *testing.T, sb *testutil.Sandbox) map[string]string {
+	t.Helper()
 	home := sb.Home
 	bin := filepath.Join(home, "bin")
 	agentDir := filepath.Join(home, ".pi/agent")
@@ -75,8 +72,17 @@ func TestPluginAddNpmPackageThroughPi(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte(fake), 0755); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"PATH": bin + ":" + os.Getenv("PATH"), "PI_CODING_AGENT_DIR": agentDir}
+	return map[string]string{"PATH": bin + ":" + os.Getenv("PATH"), "PI_CODING_AGENT_DIR": agentDir}
 
+}
+
+// Pi itself installs an npm package from pi.dev; the preview says it runs install scripts.
+func TestPluginAddNpmPackageThroughPi(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	env := pluginPiEnv(t, sb)
+	agentDir := env["PI_CODING_AGENT_DIR"]
 	r := sb.RunCLIEnv(env, "plugin", "add", "npm:demo", "--target", "pi", "--no-tui", "-g")
 	r.AssertSuccess(t)
 	settings, _ := os.ReadFile(filepath.Join(agentDir, "settings.json"))
@@ -293,4 +299,48 @@ func TestPluginPruneInAProjectUsesItsTrash(t *testing.T) {
 	}
 	sb.RunCLIInDir(root, "plugin", "prune", "--no-tui", "-p").AssertSuccess(t)
 	sb.RunCLIInDir(root, "trash", "list", "--no-tui", "-p").AssertAnyOutputContains(t, "plugin-copies/"+filepath.Base(copies)+"/"+name)
+}
+
+func TestPluginMissingSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	env := pluginPiEnv(t, sb)
+	for _, name := range []string{"broken", "healthy"} {
+		root := filepath.Join(sb.Home, name)
+		sb.WriteFile(filepath.Join(root, "package.json"), `{"name":"`+name+`","version":"1.0.0","keywords":["pi-package"]}`)
+		sb.WriteFile(filepath.Join(root, "extensions", name+".ts"), "export default () => {}")
+		sb.RunCLIEnv(env, "plugin", "add", root, "--target", "pi", "--no-tui", "-g").AssertSuccess(t)
+	}
+	if err := os.Rename(filepath.Join(sb.Home, "broken"), filepath.Join(sb.Home, "gone")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(sb.Home, "healthy", "package.json"), `{"name":"healthy","version":"2.0.0","keywords":["pi-package"]}`)
+	for _, flag := range []string{"--no-tui", "--json"} {
+		r := sb.RunCLIEnv(env, "plugin", "check", "-g", flag)
+		r.AssertFailure(t)
+		if flag == "--no-tui" {
+			r.AssertRowContains(t, "broken", "skillshare · failed")
+			r.AssertRowContains(t, "healthy", "pi · update-available")
+			continue
+		}
+		var plan plugin.Plan
+		if err := json.Unmarshal([]byte(r.Stdout), &plan); err != nil || len(plan.Changes) != 2 || plan.Changes[0].Name != "broken" || !plan.Changes[0].Failed || plan.Changes[1].Name != "healthy" || plan.Changes[1].Action != "update-available" {
+			t.Fatal(r.Stdout)
+		}
+	}
+	fresh := testutil.NewSandbox(t)
+	defer fresh.Cleanup()
+	fresh.WriteConfig(sb.ReadFile(filepath.Join(sb.Home, ".config/skillshare/config.yaml")))
+	env = pluginPiEnv(t, fresh)
+	preview := fresh.RunCLIEnv(env, "plugin", "sync", "-g", "--dry-run", "--no-tui")
+	preview.AssertFailure(t)
+	preview.AssertRowContains(t, "broken", "pi · failed")
+	preview.AssertRowContains(t, "healthy", "pi · install")
+	r := fresh.RunCLIEnv(env, "sync", "plugins", "-g", "--json")
+	r.AssertFailure(t)
+	var result plugin.Result
+	if err := json.Unmarshal([]byte(r.Stdout), &result); err != nil || len(result.Results) != 2 || result.Results[0].Name != "broken" || result.Results[0].Status != "failed" || result.Results[1].Name != "healthy" || result.Results[1].Status != "installed" {
+		t.Fatalf("partial sync: %s %s", r.Stdout, r.Stderr)
+	}
 }
