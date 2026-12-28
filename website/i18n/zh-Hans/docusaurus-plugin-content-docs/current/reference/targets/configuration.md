@@ -1018,7 +1018,7 @@ audit:
 | `strict` | `HIGH` | `global` | 为注重安全的团队提供更严格的阻止 |
 | `permissive` | `CRITICAL` | `legacy` | 仅提示，最小化阻止 |
 
-**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **优先级：** CLI flag → 项目配置 → 全局配置 → profile 默认值。
 
