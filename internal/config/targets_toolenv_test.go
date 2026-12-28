@@ -437,3 +437,55 @@ func TestTargetScanPaths_AccountIgnoresTheVariable(t *testing.T) {
 		t.Errorf("scans %v, want %v", scans, want)
 	}
 }
+
+// Codex does not read @import lines. Whether a saved import extra blocks sync must not
+// depend on the shell, so only the tool's own folder counts then; adding or changing an
+// extra is also held against the folder the variable gives.
+func TestValidateExtras_ImportIgnoresTheVariableForSavedExtras(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	moved := filepath.Join(t.TempDir(), "codex")
+	t.Setenv("CODEX_HOME", moved)
+	config := func(dir string) *Config {
+		return &Config{Source: filepath.Join(home, "skills"), Targets: map[string]TargetConfig{"codex": {}}, Extras: []ExtraConfig{
+			{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: dir, Mode: "import"}}},
+			{Name: "other", File: "NOTES.md", Targets: []ExtraTargetConfig{{Path: filepath.Join(home, "notes")}}},
+		}}
+	}
+	own := filepath.Join(home, ".codex")
+	for _, tc := range []struct {
+		name, dir string
+		focus     []string
+		refused   bool
+	}{
+		{"saved, variable's folder", moved, nil, false},
+		{"another extra changed", moved, []string{"other"}, false},
+		{"added, variable's folder", moved, []string{"team"}, true},
+		{"saved, own folder", own, nil, true},
+		{"added, own folder", own, []string{"team"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := config(tc.dir).ValidateExtras(tc.focus...); (err != nil) != tc.refused {
+				t.Errorf("ValidateExtras(%v) = %v, want refused %v", tc.focus, err, tc.refused)
+			}
+		})
+	}
+}
+
+// A default path that skillshare wrote out stays with the plain target in an account's shell.
+func TestTargets_AccountShellLeavesWrittenDefaultPaths(t *testing.T) {
+	home, work := t.TempDir(), t.TempDir()
+	setHome(t, home)
+	t.Setenv("CLAUDE_CONFIG_DIR", work)
+	cfg, _, err := loadWithTargets(t, "  claude:\n    skills:\n      path: ~/.claude/skills\n    agents:\n      path: ~/.claude/agents\n  claude-work:\n    agent: claude\n    config_dir: "+work+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := cfg.Targets["claude"]
+	if got, want := plain.SkillsConfig().Path, filepath.Join(home, ".claude", "skills"); got != want {
+		t.Errorf("skills = %q, want %q", got, want)
+	}
+	if got, want := plain.AgentsConfig().Path, filepath.Join(home, ".claude", "agents"); got != want {
+		t.Errorf("agents = %q, want %q", got, want)
+	}
+}

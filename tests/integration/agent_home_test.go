@@ -32,3 +32,47 @@ func TestSync_ClaudeFollowsConfigDirVariable(t *testing.T) {
 		}
 	}
 }
+
+// The added line names the folder sync uses, not the default the variable moves.
+func TestTargetAdd_NamesTheVariablesFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	moved, own := filepath.Join(sb.Home, "cc"), filepath.Join(sb.Home, ".claude", "skills")
+	for _, dir := range []string{moved, own} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	result := sb.RunCLIEnv(map[string]string{"CLAUDE_CONFIG_DIR": moved}, "target", "add", "claude", own, "-g")
+
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "Added target claude -> ~/cc/skills")
+}
+
+// Before the variable was followed, a link from the folder Claude reads to the one sync
+// filled made the skills show up. In symlink mode that link still counts as in place.
+func TestSync_SymlinkModeKeepsALinkBetweenTheFolders(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("review", map[string]string{"SKILL.md": "---\nname: review\ndescription: Folder variable\n---\n# Review\n"})
+	old, moved := filepath.Join(sb.Home, ".claude", "skills"), filepath.Join(sb.Home, "cc", "skills")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nmode: symlink\ntargets:\n  claude: {}\n")
+	sb.RunCLI("sync", "-g").AssertSuccess(t)
+	if err := os.MkdirAll(filepath.Dir(moved), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(old, moved); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"CLAUDE_CONFIG_DIR": filepath.Dir(moved)}
+
+	sb.RunCLIEnv(env, "sync", "-g").AssertSuccess(t)
+
+	if dest, err := os.Readlink(moved); err != nil || dest != old {
+		t.Errorf("the link leads to %q (%v), want %q", dest, err, old)
+	}
+	sb.RunCLIEnv(env, "diff", "-g").AssertOutputNotContains(t, "different location")
+	sb.RunCLIEnv(env, "doctor", "-g").AssertOutputNotContains(t, "wrong location")
+}

@@ -296,7 +296,7 @@ Muse Code には独自の project の skills フォルダがないため、proje
 | `opencode` | `opencode` | すべて |
 | `zed` | `zed` | Linux |
 
-skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。
+skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。symlink モードでは、新しいフォルダに既にある skills をバックアップしたうえで先に source へ移すため、すべての Target に入ります。古いフォルダに書き込み済みの指示やメモリの案内も残ります。削除するには、変数を設定せずにダッシュボードを開いてください。
 
 ### 各ツール独自のフォルダ変数 {#tool-folder-variables}
 

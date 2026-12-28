@@ -624,6 +624,23 @@ func RuntimeScanPaths(name string, isProject bool) []string {
 	return paths
 }
 
+// ownInstructionsPath is the instruction file of a global target in its tool's own
+// folder, whatever the tool's folder variable says. path is the one the target has now,
+// which an account or an instructions path of the user's own keeps.
+func ownInstructionsPath(name string, tc TargetConfig, path string) string {
+	if tc.Agent != "" || tc.Instructions != nil && strings.TrimSpace(tc.Instructions.Path) != "" {
+		return path
+	}
+	spec, ok := globalSpec(name)
+	if !ok {
+		return path
+	}
+	if it, ok := specInstructions(spec.followingConfigEnv(runtime.GOOS, false), false); ok {
+		return it.Path
+	}
+	return path
+}
+
 // TargetScanPaths returns every path a target's runtime reads: for a built-in
 // target, its also_scans paths plus its built-in default skills path; for an
 // account target, config-root scan paths remapped to the account directory

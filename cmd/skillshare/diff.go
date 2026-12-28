@@ -732,11 +732,10 @@ func collectSymlinkDiff(r *targetDiffResult, targetPath, source string) {
 		r.errMsg = fmt.Sprintf("Unable to resolve symlink target: %v", err)
 		return
 	}
-	absSource, _ := filepath.Abs(source)
-	if utils.PathsEqual(absLink, absSource) {
-		r.synced = true
-	} else {
+	if sync.CheckStatus(targetPath, source) == sync.StatusConflict {
 		r.errMsg = fmt.Sprintf("Symlink points to different location: %s", absLink)
+	} else {
+		r.synced = true
 	}
 }
 

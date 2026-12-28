@@ -233,6 +233,11 @@ func targetAdd(args []string) error {
 		return err
 	}
 
+	// The tool's folder variable may move the default path: name the folder sync uses.
+	if saved, err := config.LoadWithoutProjects(); err == nil {
+		added := saved.Targets[name]
+		path = added.SkillsConfig().Path
+	}
 	reportTargetAdded(name, path, noSkills, skills.Mode != "")
 	return nil
 }

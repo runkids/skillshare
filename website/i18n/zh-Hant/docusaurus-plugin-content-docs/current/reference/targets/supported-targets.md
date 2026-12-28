@@ -288,7 +288,7 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `opencode` | `opencode` | 全部 |
 | `zed` | `zed` | Linux |
 
-請用與工具相同的 `XDG_CONFIG_HOME`，以及與工具相同的下列資料夾變數，執行 skillshare。skillshare 會保留以下 `~/.config` 路徑：尚未確認會移動 skills 資料夾的 Amp 與 Devin、不會移動的 Kimi 與 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路徑是該 target 的 `~/.config` 預設路徑，它也會一起移動；其他路徑維持你設定的位置。在設定了這些變數中的任何一個時透過 `skillshare init`、`target add` 或 dashboard 新增 target，儲存的會是預設路徑，而不是變數所指的資料夾，所以 target 會持續跟隨該變數。下一次 sync 會在新資料夾建立 skills 連結，舊資料夾保持原樣。
+請用與工具相同的 `XDG_CONFIG_HOME`，以及與工具相同的下列資料夾變數，執行 skillshare。skillshare 會保留以下 `~/.config` 路徑：尚未確認會移動 skills 資料夾的 Amp 與 Devin、不會移動的 Kimi 與 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路徑是該 target 的 `~/.config` 預設路徑，它也會一起移動；其他路徑維持你設定的位置。在設定了這些變數中的任何一個時透過 `skillshare init`、`target add` 或 dashboard 新增 target，儲存的會是預設路徑，而不是變數所指的資料夾，所以 target 會持續跟隨該變數。下一次 sync 會在新資料夾建立 skills 連結，舊資料夾保持原樣。在 symlink 模式下，sync 會先備份新資料夾中已有的 skills，再把它們移進 source，所以每個 target 都會得到這些 skills。已寫進舊資料夾的指示與記憶說明也會保留；要移除它們，請在沒有設定該變數的情況下開啟 dashboard。
 
 ### 各工具自己的資料夾變數 {#tool-folder-variables}
 

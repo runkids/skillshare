@@ -104,7 +104,7 @@ func (c *Config) ValidateExtras(focus ...string) error {
 	if err := c.validateProjectExtraSources(source, focus...); err != nil {
 		return err
 	}
-	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath); err != nil {
+	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath, focus...); err != nil {
 		return err
 	}
 	// A project's extras land in its folder, so they meet its project-relative
@@ -167,7 +167,11 @@ func (c *ProjectConfig) ValidateExtras(root string, focus ...string) error {
 	return validateExtrasImportSupport(c.Extras, targets, true, root, target)
 }
 
-func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string) error {
+// validateExtrasImportSupport refuses import mode for a file whose tool does not read
+// @import lines. A tool's folder variable must not decide whether a saved config still
+// syncs, so every extra is held against the tool's own folder, and only the extras in
+// focus, the ones being changed, also against the folder the variable gives.
+func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string, focus ...string) error {
 	// Include known tools even when their skills target is not configured.
 	known := DefaultTargets()
 	for name, tc := range targets {
@@ -182,16 +186,24 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 		if project && !filepath.IsAbs(file) {
 			file = filepath.Join(root, file)
 		}
+		own := file
+		if !project {
+			own = ownInstructionsPath(name, tc, file)
+		}
 		for _, extra := range extras {
 			if extra.File == "" {
 				continue
+			}
+			files := []string{filepath.Clean(own)}
+			if slices.Contains(focus, extra.Name) {
+				files = append(files, filepath.Clean(file))
 			}
 			for _, target := range extra.Targets {
 				as := target.As
 				if as == "" {
 					as = extra.File
 				}
-				if filepath.Clean(filepath.Join(targetDir(target.Path), as)) == filepath.Clean(file) {
+				if slices.Contains(files, filepath.Clean(filepath.Join(targetDir(target.Path), as))) {
 					if err := ValidateImportMode(target.Mode, name, it.Import); err != nil {
 						return err
 					}
