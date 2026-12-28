@@ -236,8 +236,9 @@ OMP 的启用/停用列表和原生 server 设置。对于具名 profile，请�
 只有在 skillshare 的所有权记录和文件 hash 都相符时，才会链接回 Hooks。
 
 [OMP plugin 管理](../commands/plugin.md#omp)支持在原生 user/project 作用范围中使用
-以 marketplace 为基础的本地/Git 来源。OMP 账号不会重定向 plugin 存储位置。extension 编辑
-对已验证版本、所有权和原生锁的要求，参见同一份参考文档。
+以 marketplace 为基础的本地/Git 来源。通过 `OMP_PROFILE` 或 `PI_PROFILE` 选择的命名 profile，
+以及 `config_dir` 是 profile 的 agent 目录的 OMP 账号，使用它们各自的 plugin store、marketplace
+注册表和 cache。extension 编辑对已验证版本、所有权和原生锁的要求，参见同一份参考文档。
 
 OMP 没有项目信任提示。同步 hooks 前请先审查代码：写入的 extension 可能会在下一次 OMP
 启动时执行。

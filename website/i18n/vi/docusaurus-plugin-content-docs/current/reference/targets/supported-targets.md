@@ -243,8 +243,9 @@ cài đặt. Các file thuộc Hooks chỉ liên kết ngược về Hooks khi b
 và mã băm file của Skillshare khớp nhau.
 
 [Quản lý plugin OMP](../commands/plugin.md#omp) hỗ trợ các source cục bộ/Git
-dựa trên marketplace ở phạm vi người dùng/dự án gốc. Tài khoản OMP không chuyển hướng
-nơi lưu trữ plugin. Xem cùng tài liệu tham chiếu đó để biết các yêu cầu về phiên bản đã xác minh,
+dựa trên marketplace ở phạm vi người dùng/dự án gốc. Các hồ sơ có tên được chọn bằng
+`OMP_PROFILE` hoặc `PI_PROFILE`, và các tài khoản OMP có `config_dir` là thư mục agent của một
+hồ sơ, dùng kho plugin, danh sách đăng ký marketplace và bộ nhớ đệm riêng. Xem cùng tài liệu tham chiếu đó để biết các yêu cầu về phiên bản đã xác minh,
 quyền sở hữu và khóa gốc khi chỉnh sửa tiện ích mở rộng.
 
 OMP không có lời nhắc tin cậy dự án. Hãy xem xét mã trước khi sync hook: một tiện ích mở rộng
