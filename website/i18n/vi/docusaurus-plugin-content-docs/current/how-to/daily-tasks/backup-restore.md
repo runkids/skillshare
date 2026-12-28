@@ -111,6 +111,8 @@ flowchart TD
 
 **Lưu ý:** Một lần restore đưa lại các file cục bộ và các liên kết bạn tự tạo. Liên kết tới skills đã sync không nằm trong backup; hãy chạy `skillshare sync` để tạo lại chúng.
 
+Nếu target giờ trỏ tới thư mục khác với thư mục backup được tạo từ, restore hiển thị cả hai và hỏi trước. Xem [Backup từ thư mục khác](/docs/reference/commands/restore#other-folder).
+
 ---
 
 ## Dọn dẹp backup cũ

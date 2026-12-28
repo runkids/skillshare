@@ -30,7 +30,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -259,7 +259,7 @@ Một skill (chi tiết):
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -278,8 +278,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 Các đợt lớn dùng định dạng rút gọn:
@@ -295,8 +295,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 Để restore một skill bị gỡ cài đặt nhầm:

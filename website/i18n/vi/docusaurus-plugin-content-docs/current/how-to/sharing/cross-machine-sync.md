@@ -78,7 +78,7 @@ Cách này dùng được ngay cả sau thiết lập ban đầu — nó chỉ t
 
 ---
 
-## Thiết lập máy thứ hai
+## Thiết lập máy thứ hai {#second-machine-setup}
 
 Chạy `skillshare init`, chọn **Kết nối repo skillshare có sẵn của tôi**, và dán URL repo:
 

@@ -134,7 +134,7 @@ Các bản sao được theo dõi, nên về mặt sync chúng vẫn hoạt đ�
 
 File cục bộ giống hệt được báo cáo là `local preserved`; `sync extras` không đề xuất `--force` cho chúng. Chúng vẫn là file cục bộ, không phải liên kết được quản lý.
 
-### File agent hoặc AGENTS.md hiển thị biểu tượng thư mục và không đọc được
+### File agent hoặc AGENTS.md hiển thị biểu tượng thư mục và không đọc được {#agent-files-or-agentsmd-show-a-folder-icon-and-cant-be-read}
 
 **Nguyên nhân:** Các phiên bản cũ liên kết file đơn lẻ bằng junction thư mục. Explorer hiển thị file như một thư mục, và các công cụ không đọc được.
 

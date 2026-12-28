@@ -242,7 +242,7 @@ targets:
 
 ---
 
-## Đặt tên target
+## Đặt tên target {#target-naming}
 
 Kiểm soát cách các thư mục skill được đặt tên trong target khi dùng merge mode hoặc copy mode.
 

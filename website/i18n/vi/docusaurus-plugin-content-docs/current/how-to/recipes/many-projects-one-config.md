@@ -7,7 +7,7 @@ description: Đăng ký nhiều thư mục dự án dưới projects trong cấu
 
 > Gửi skill và máy chủ MCP vào nhiều thư mục dự án từ cấu hình toàn cục, với một lần sync.
 
-## Tình huống
+## Tình huống {#scenario}
 
 Các target toàn cục như `~/.claude/skills` được đọc trong mọi dự án, nên mọi dự án thấy cùng các skill. Nếu đó là điều bạn muốn, bạn không cần công thức này.
 

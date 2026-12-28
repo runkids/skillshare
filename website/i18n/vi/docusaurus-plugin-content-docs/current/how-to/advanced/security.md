@@ -37,7 +37,7 @@ Không lớp nào bắt được mọi thứ. Hãy kết hợp rà soát thủ c
 | **Custom Rules** | `audit-rules.yaml` | Mẫu riêng của tổ chức (bí mật nội bộ, danh sách cho phép) |
 | **CI/CD** | Cổng kiểm soát pipeline | Chặn PR đưa vào skill rủi ro |
 
-### Source dùng chung và ranh giới thực thi
+### Source dùng chung và ranh giới thực thi {#shared-source-and-execution-boundaries}
 
 Ở chế độ merge, mỗi skill target được quản lý liên kết tới source của nó. Ở chế độ symlink, toàn bộ thư mục source được liên kết. Một chỉnh sửa trên file dùng chung sẽ hiện ra ở mọi target liên kết tới nó. Điều này giữ chỉ dẫn nhất quán, nhưng cũng có nghĩa một chỉnh sửa không mong muốn có thể ảnh hưởng nhiều công cụ. Copy mode tạo các file riêng; làm mới chúng bằng `sync` có thể phân phối cùng nội dung không mong muốn đó.
 

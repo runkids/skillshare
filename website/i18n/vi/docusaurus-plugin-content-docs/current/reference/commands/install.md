@@ -440,6 +440,8 @@ skillshare install anthropics/skills/skills/pdf
 
 Dùng `--update` để làm mới, hoặc `--force` để ghi đè.
 
+Đối với Git skill có hash file đã ghi, `install --update` kiểm tra các sửa đổi, bổ sung và xóa cục bộ, kể cả trong `--dry-run`. Hãy lưu các thay đổi đó ở nơi khác trước khi dùng `--force` để loại bỏ chúng.
+
 Đối với một skill, `--update` chỉ làm mới những gì đã cài đặt từ source đó. Nếu thư mục nó sẽ ghi vào, ví dụ qua `--name`, chứa skill bạn tự viết hoặc skill từ nơi khác, cài đặt sẽ thất bại; thêm `--force` để ghi đè. Thư mục gồm nhiều skill mà có thứ gì đó đã được thêm vào chỉ bị thay thế bởi `--force` không có `--update`.
 
 Chỉ skill giống hệt của repo đó mới bị bỏ qua. Nếu skill khác của cùng repo sẽ chiếm thư mục, ví dụ qua `--name`, cài đặt sẽ thất bại dưới dạng xung đột, như mô tả [bên dưới](#conflict-with-different-repo).

@@ -39,7 +39,7 @@ flowchart TD
 
 ---
 
-## Cài đặt một tracked repo
+## Cài đặt một tracked repo {#installing-a-tracked-repo}
 
 ```bash
 skillshare install github.com/team/shared-skills --track

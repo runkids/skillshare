@@ -208,7 +208,7 @@ Xem [Backups & Dung lượng đĩa](/docs/reference/commands/backup#backups--dis
 
 ---
 
-## Lỗi extras
+## Lỗi extras {#extras-errors}
 
 Các lỗi này đến từ extras một file ở chế độ `prepend` hoặc `append`, vốn giữ nội dung của source trong một khối được quản lý của file target. Xem [extras một file](/docs/reference/commands/extras#single-file-extras).
 

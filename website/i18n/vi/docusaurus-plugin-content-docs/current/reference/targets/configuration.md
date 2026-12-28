@@ -224,7 +224,7 @@ flowchart TD
     L --> M[Skill giữ đường dẫn logic như source/_dev-skills/foo]
 ```
 
-#### Skill trên ổ đĩa ngoài
+#### Skill trên ổ đĩa ngoài {#skills-on-an-external-drive}
 
 Giữ một bản checkout trên ổ đĩa ngoài và liên kết nó vào source:
 
@@ -1110,7 +1110,7 @@ git_root: skills
 
 Đặt trong lúc init bằng `skillshare init --git-root <scope>`, hoặc bằng **Thay đổi cài đặt** trong bản tóm tắt init.
 
-#### Thay đổi phạm vi sau init
+#### Thay đổi phạm vi sau init {#changing-the-scope-after-init}
 
 Chuyển phạm vi không cần giao diện trên một thiết lập đã khởi tạo:
 

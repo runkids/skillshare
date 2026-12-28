@@ -74,6 +74,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+Các lệnh được gợi ý giữ `-g` hoặc `-p` tường minh. Ví dụ, bên trong một dự án, chỉ chạy `skillshare sync --force -g` sau `skillshare diff -g` nếu bạn định thay thế các bản sao cục bộ trong target toàn cục. Bỏ qua `-g` sẽ sync dự án thay vào đó.
+
 ### Đầu ra nhiều target được nhóm {#grouped-multi-target-output}
 
 Khi nhiều target có kết quả diff giống hệt nhau, chúng được nhóm thành một khối duy nhất để giảm nhiễu:

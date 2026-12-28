@@ -171,7 +171,7 @@ Cả ba Rule ID đều hỗ trợ `enabled: false` trong `audit-rules.yaml`, dù
 
 ## Đi sâu vào các loại mối đe dọa
 
-### Chèn prompt
+### Chèn prompt {#prompt-injection}
 
 **Là gì:** Chỉ dẫn nhúng trong skill cố ghi đè hành vi của trợ lý AI, né ý định người dùng và hướng dẫn an toàn.
 

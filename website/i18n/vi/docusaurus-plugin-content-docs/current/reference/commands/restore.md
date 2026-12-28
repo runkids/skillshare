@@ -48,6 +48,7 @@ Nếu việc hoán đổi thất bại, restore cố gắng đặt bản gốc t
 | `--global, -g` | Dùng chế độ toàn cục (mặc định cho skill) |
 | `--from, -f <timestamp>` | Restore từ backup cụ thể |
 | `--force` | Ghi đè mà không xác nhận |
+| `--yes, -y` | Restore backup được tạo từ thư mục khác mà không hỏi (xem [Backup từ thư mục khác](#other-folder)) |
 | `--dry-run, -n` | Xem trước mà không thay đổi |
 | `--no-tui` | Bỏ qua TUI tương tác, hiển thị danh sách backup thay vào đó |
 
@@ -100,6 +101,17 @@ skillshare sync              # Tạo lại symlink cho các skill đã sync
 
 Các file cục bộ đã restore là file thông thường, và các liên kết bạn tự tạo trở lại dưới dạng liên kết. Nếu target chỉ từng chứa skill cục bộ, chỉ restore là đủ.
 
+## Backup từ thư mục khác {#other-folder}
+
+Mỗi backup ghi lại thư mục nó được tạo từ. Khi target giờ trỏ tới một thư mục khác, ví dụ vì đường dẫn của nó đã đổi hoặc tên của nó được dùng lại cho dự án khác, `restore` hiển thị cả hai thư mục và hỏi trước khi thay thế bất cứ thứ gì. `--force` không trả lời câu hỏi này; `--yes` thì có, và các script không có terminal cần nó.
+
+```bash
+skillshare restore claude --force --dry-run # Hiển thị cả hai thư mục mà không hỏi
+skillshare restore claude --force --yes     # Restore vào thư mục mới
+```
+
+Một dự án được di chuyển hoặc đổi tên cùng với thư mục `.skillshare/` của nó được tính là cùng một thư mục. Các backup được tạo trước khi skillshare ghi lại điều này được restore mà không hỏi.
+
 ## Trường hợp sử dụng {#use-cases}
 
 ### Xóa vô tình {#accidental-deletion}
@@ -140,7 +152,9 @@ skillshare restore --all claude -p                     # Chỉ agent của dự 
 skillshare restore --all claude                        # Skill + agent trong một lần
 ```
 
-Với `--all -g`, skill hoặc agent không có backup được báo là không có gì để restore, và cái còn lại vẫn chạy. Ví dụ, một target chỉ chứa các liên kết tới skill đã sync không có backup skill. Lệnh chỉ thất bại khi cả hai đều không có. Nếu một target skill đã cấu hình chia sẻ tên backup agent (ví dụ `claude-agents`), restore agent toàn cục từ chối mục mơ hồ và báo lỗi.
+Với `--all -g`, skill hoặc agent không có backup được báo là không có gì để restore, và cái còn lại vẫn chạy. Ví dụ, một target chỉ chứa các liên kết tới skill đã sync không có backup skill. Lệnh chỉ thất bại khi cả hai đều không có.
+
+Agent của `claude` và skill của một target tên `claude-agents` được lưu dưới cùng một tên. Mỗi backup ghi lại nó chứa loại nào trong hai loại, và `restore` không bao giờ dùng cái này cho cái kia. Các backup được tạo trước khi skillshare ghi lại điều này bị từ chối khi cả hai target đều được cấu hình; lỗi nêu tên thư mục để sao chép file từ đó.
 
 Trong chế độ dự án, restore — giống backup — chỉ hoạt động trên agent. Hãy dùng `agents` hoặc `--all`. Bỏ qua cả hai cho lỗi này:
 
@@ -148,7 +162,7 @@ Trong chế độ dự án, restore — giống backup — chỉ hoạt động 
 restore is not supported in project mode (except for agents)
 ```
 
-Khi liệt kê các backup qua `skillshare backup --list`, các backup agent hiển thị dưới dạng mục riêng với hậu tố `-agents` (ví dụ `claude-agents`).
+Khi liệt kê các backup qua `skillshare backup --list`, các backup agent hiển thị dưới dạng mục riêng với hậu tố `-agents` (ví dụ `claude-agents`). Skill của một target có tên như vậy hiển thị dưới dạng `claude-agents (skills)`.
 
 ## Xem thêm {#see-also}
 

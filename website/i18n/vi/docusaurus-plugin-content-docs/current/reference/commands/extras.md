@@ -501,7 +501,7 @@ collect` bỏ qua các file mà bộ lọc của target loại ra.
 
 ---
 
-## Chuyển đổi phần mở rộng
+## Chuyển đổi phần mở rộng {#extension-transforms}
 
 Một số công cụ không đọc markdown. Gemini CLI mong đợi các lệnh TOML; Codex CLI mong đợi các agent TOML. Trường `extension` trên một target chạy một script bên ngoài chuyển đổi từng file source thành định dạng gốc của target trong quá trình sync.
 

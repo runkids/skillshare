@@ -64,7 +64,7 @@ Next
   skillshare restore <target> --from <timestamp>  roll a target back
 ```
 
-### Dọn dẹp backup cũ
+### Dọn dẹp backup cũ {#cleanup-old-backups}
 
 ```bash
 skillshare backup --cleanup           # Xóa snapshot cũ và thư mục chưa hoàn tất bị bỏ lại
@@ -246,6 +246,8 @@ Agent có luồng backup riêng chạy song song với backup skill, với hai �
 ├── claude-agents/   # Backup agent cho claude
 └── cursor/
 ```
+
+Một file ẩn nhỏ bên cạnh mỗi thư mục, ví dụ `.claude-agents.origin.json`, ghi lại nó chứa skill hay agent và nó được tạo từ thư mục nào. `restore` dùng nó để [hỏi trước khi restore vào thư mục khác](/docs/reference/commands/restore#other-folder).
 
 **Chế độ dự án ngược với skill.** Ở chế độ dự án (`-p`), `backup` từ chối backup target skill nhưng **có** backup target agent. Lỗi bạn sẽ thấy nếu quên bộ lọc `agents`:
 
