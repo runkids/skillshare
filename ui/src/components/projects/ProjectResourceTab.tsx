@@ -13,6 +13,7 @@ import PreviewList from '../targets/PreviewList';
 import { patternName } from '../targets/targetView';
 import { useFilterFeedback } from '../targets/useFilterFeedback';
 import ProjectTools from './ProjectTools';
+import Reveal from '../Reveal';
 import { syncBoxState, writeFolders, type ProjectState } from './projectView';
 import { SwitchMark } from '../Switch';
 import { Checkbox } from '../Checkbox';
@@ -117,18 +118,18 @@ export default function ProjectResourceTab({
                     </span>
                     <ChevronRight
                       size={14}
-                      className={`shrink-0 self-center transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+                      className={`shrink-0 self-center transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
                     />
                   </button>
-                  {open && (
-                    <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pb-1">
+                  <Reveal open={open} className="-mt-1.5">
+                    <div className="mt-1.5 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pb-1">
                       {synced.map((e) => (
                         <span key={e.skill} className="ss-tag font-mono">
                           {patternName(e)}
                         </span>
                       ))}
                     </div>
-                  )}
+                  </Reveal>
                 </div>
               )}
               {dirty && <p className="text-xs text-ink-2">{t('projects.box.unsaved')}</p>}

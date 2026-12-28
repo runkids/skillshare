@@ -15,6 +15,7 @@ import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import MCPNotices from './MCPNotices';
+import Reveal from '../Reveal';
 import { RailLine, SyncBox } from '../StatusRail';
 import SyncResultList from '../SyncResultList';
 import { MCP_CHANGED, mcpGroups, runSync } from '../sync/syncView';
@@ -85,11 +86,11 @@ function ChangeGroups({ changes }: { changes: MCPChange[] }) {
               <span className="shrink-0 font-mono text-xs text-ink">{word}</span>
               <ChevronRight
                 size={14}
-                className={`shrink-0 self-center transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                className={`shrink-0 self-center transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
               />
             </button>
-            {expanded && (
-              <div className="flex flex-wrap gap-1.5 pb-1">
+            <Reveal open={expanded} className="-mt-1.5">
+              <div className="mt-1.5 flex flex-wrap gap-1.5 pb-1">
                 {g.targets.map((x) => (
                   <span key={x} className="ss-tag inline-flex items-center gap-1">
                     <AgentIcon target={x} size={12} />
@@ -97,7 +98,7 @@ function ChangeGroups({ changes }: { changes: MCPChange[] }) {
                   </span>
                 ))}
               </div>
-            )}
+            </Reveal>
           </div>
         );
       })}
