@@ -320,6 +320,16 @@
     color: var(--ink);
     box-shadow: var(--sh-float);
   }
+  /* A tip that lists things is a small card, like the box it is about. */
+  .ss-tip.card,
+  :root.dark .ss-tip.card {
+    padding: 9px 12px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-inner);
+    box-shadow: var(--sh-float);
+  }
   .ss-top {
     position: fixed;
     right: 24px;

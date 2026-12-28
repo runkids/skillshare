@@ -1,3 +1,4 @@
+import { EXTRA_STATUS } from '../extras/extraStatus';
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
 import { plural } from '../../i18n';
@@ -222,14 +223,6 @@ export function statusTone(status: string): string {
   return 'warn';
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  synced: 'extras.status.synced',
-  drift: 'extras.status.drift',
-  modified: 'extras.status.modified',
-  'not synced': 'extras.status.notSynced',
-  'no source': 'extras.status.sourceMissing',
-};
-
 /** A file's sync status in words, the same ones the Folders tab uses. */
 /** Up to three targets by name, more as a count, so a long list stays one line. */
 export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
@@ -238,7 +231,7 @@ export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
     : names.join(t('instructions.shared.listSep'));
 
 export const statusLabel = (status: string, t: ReturnType<typeof useT>) =>
-  STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : status;
+  EXTRA_STATUS[status] ? t(EXTRA_STATUS[status].labelKey) : status;
 
 /** The status that most needs attention among a target's shared files. */
 export function worstStatus(assigned: InstructionsAssignment[]): string | null {

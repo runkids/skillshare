@@ -1,11 +1,16 @@
-import type { MemoryGuidanceTarget, MemoryUpdateMode } from '../api/memory';
+import type { MemoryGuidanceTarget } from '../api/memory';
+import { lightLags, wire } from './wires';
 
 export type PathTone = 'ok' | 'warn' | 'none';
 
-/** One tool's instruction file and the shared files it reads. */
+/** One target's instruction file and the shared files it reads. */
 export interface PathSource {
   target: string;
   file: string;
+  /** Where that file is. Targets with the same path read one file. */
+  path?: string;
+  /** Its own file is not there. */
+  missing?: boolean;
   /** The shared files it reads, by key, and how. */
   reads: { hub: string; how: string; stale: boolean }[];
 }
@@ -20,210 +25,303 @@ export interface PathHub {
 export interface PathRow {
   key: string;
   targets: string[];
-  /** One target's file. Empty for a row of several. */
-  file: string;
+  y: number;
+}
+
+/** An instruction file: a shared one, or the ones the targets of one row have to themselves. */
+export interface PathFile {
+  key: string;
+  hub?: PathHub;
+  targets: string[];
+  /** The names of the own files, each once. */
+  names: string[];
+  /** Where the own files are, each once. */
+  paths: string[];
+  missing: boolean;
+  /** Whether the guidance in it leads on to the notes. */
+  says: 'ok' | 'broken' | 'none';
   y: number;
 }
 
 export interface PathLine {
   key: string;
+  from: string;
+  /** Empty for a line that stops: nothing in the file leads on to the notes. */
+  to: string;
   d: string;
+  x0: number;
+  x1: number;
   tone: PathTone;
-  /** What the line says: a mode (`joined` for a row of several), a way of saving, a stale copy,
-   *  guidance that needs a look, or none at all. Left out when the line beside it says it for both. */
-  label?: { how: string } | { way: MemoryUpdateMode } | 'joined' | 'stale' | 'broken' | 'none';
-  /** Where the label sits: percent across, pixels down. */
+  /** How far into its cycle the light starts. */
+  lag: number;
+  /** What the line says: a mode, a stale copy, or what the file says about the notes. Left out when
+   *  the line beside it says it for both. */
+  label?: { how: string } | 'stale' | 'guide' | 'broken' | 'none';
+  /** Where the label starts, and the room it has. */
   x: number;
   y: number;
+  room: number;
 }
 
 export interface PathPicture {
   height: number;
+  columns: {
+    rowWidth: number;
+    file: number;
+    fileWidth: number;
+    memory: number;
+    memoryWidth: number;
+  };
   rows: PathRow[];
-  hubs: (PathHub & { y: number })[];
+  files: PathFile[];
+  fileHeight: number;
+  memoryY: number;
   lines: PathLine[];
-  grouped: boolean;
 }
 
 // Past this many targets the ones on the same path share a row.
 const MAX_ROWS = 6;
-const ROW = { height: 44, step: 54 };
-const GROUP = { height: 52, step: 62 };
-const HUB_STEP = 72;
-const HUB_HEIGHT = 58;
-// From the middle of a shared file to a line that passes it: half its box, half a label and a gap.
-const CLEAR = 49;
-// How far off a row's middle its two lines start when it has one to the shared file and one past it.
-const PORT = 9;
-const NOTES_HEIGHT = 72;
+// Past this many files each one gets less height.
+const MAX_FILES = 4;
+// Up to this many files every order is tried for the one with the fewest crossings.
+const MAX_ORDERS = 6;
+export const ROW = 48;
+export const FILE = 58;
+export const MEMORY = 76;
+export const MEMORY_KEY = 'memory';
 
 const round = (n: number) => Math.round(n * 10) / 10;
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
-/** Which target reads which file, and how it gets to the notes, as a picture 100 units wide. */
+interface Row {
+  key: string;
+  sources: PathSource[];
+  to: { file: PathFile; how?: string; stale?: boolean }[];
+}
+
+const orders = <T>(list: T[]): T[][] =>
+  list.length < 2
+    ? [list]
+    : list.flatMap((item, i) =>
+        orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [item, ...rest]),
+      );
+
+/** The rows sorted to follow these files, and how many of their lines then cross. */
+function follow(rows: Row[], files: PathFile[]) {
+  const at = (row: Row) => mean(row.to.map(({ file }) => files.indexOf(file)));
+  const sorted = [...rows].sort((a, b) => at(a) - at(b));
+  const ends = sorted.map((row) => row.to.map(({ file }) => files.indexOf(file)));
+  let crossings = 0;
+  ends.forEach((a, i) => {
+    for (const b of ends.slice(i + 1))
+      for (const p of a) for (const q of b) if (p > q) crossings += 1;
+  });
+  return { files, rows: sorted, crossings };
+}
+
+/** The order of rows and files that lets the fewest lines cross; the given order wins a tie. */
+function untangle(rows: Row[], files: PathFile[]) {
+  let tries = [files];
+  if (files.length <= MAX_ORDERS) tries = orders(files);
+  else
+    // Too many to try every order: rows and files pull each other into place a few times.
+    for (let i = 0; i < 8; i++) {
+      const { rows: sorted } = follow(rows, tries[i]);
+      const near = (file: PathFile) =>
+        mean(sorted.flatMap((row, j) => (row.to.some((end) => end.file === file) ? [j] : [])));
+      tries.push([...tries[i]].sort((a, b) => near(a) - near(b)));
+    }
+  return tries
+    .map((list) => follow(rows, list))
+    .reduce((best, next) => (next.crossings < best.crossings ? next : best));
+}
+
+/**
+ * Every path in full: a target reads its instruction file, a shared one or its own, and only guidance
+ * in that file leads on to the notes.
+ */
 export function readingPath(
   sources: PathSource[],
   hubs: PathHub[],
   guidance: MemoryGuidanceTarget[],
+  width: number,
 ): PathPicture {
-  const used = hubs.filter((hub) => sources.some((s) => s.reads.some((r) => r.hub === hub.key)));
-  // Where the shared files a target reads are in the column, first to last.
-  const order = (source: PathSource) =>
-    source.reads
-      .map((read) => used.findIndex((hub) => hub.key === read.hub))
-      .filter((at) => at >= 0)
-      .sort((a, b) => a - b);
-  const rank = (source: PathSource) => order(source)[0] ?? used.length;
-  // A target that reads a later file too comes after the ones that read only this file, nearer to both.
-  const last = (source: PathSource) => order(source).at(-1) ?? used.length;
-  // What the guidance in a file says, if it has any. A stale copy is told on the line to its source.
-  const says = (g?: MemoryGuidanceTarget): { way: MemoryUpdateMode } | 'broken' | undefined => {
-    if (!g || g.state === 'unconfigured' || g.detail === 'not_synced') return undefined;
-    return g.state === 'broken' ? 'broken' : g.mode && { way: g.mode };
-  };
+  // A stale copy is told on the line to its source.
+  const says = (g?: MemoryGuidanceTarget): PathFile['says'] =>
+    !g || g.state === 'unconfigured' || g.detail === 'not_synced'
+      ? 'none'
+      : g.state === 'broken'
+        ? 'broken'
+        : 'ok';
   const told = (path: string) =>
     guidance
       .filter((g) => g.file === path)
       .map(says)
-      .find(Boolean);
-  const toneOf = (said: ReturnType<typeof says>): PathTone =>
-    said === 'broken' ? 'warn' : said ? 'ok' : 'none';
+      .find((said) => said !== 'none') ?? 'none';
   const own = (source: PathSource) => {
     const g = guidance.find((item) => item.name === source.target);
-    const viaHub = used.some((hub) => hub.path === g?.file);
-    return viaHub ? undefined : says(g);
+    return hubs.some((hub) => hub.path === g?.file) ? 'none' : says(g);
+  };
+
+  const found: PathFile[] = [];
+  const fileFor = (key: string, make: Pick<PathFile, 'says'> & Partial<PathFile>) => {
+    let file = found.find((item) => item.key === key);
+    if (!file) {
+      file = { key, targets: [], names: [], paths: [], missing: false, y: 0, ...make };
+      found.push(file);
+    }
+    return file;
   };
   const grouped = sources.length > MAX_ROWS;
-  const rows: { key: string; sources: PathSource[] }[] = [];
-  for (const source of [...sources].sort((a, b) => rank(a) - rank(b) || last(a) - last(b))) {
-    const stale = source.reads.some((read) => read.stale);
+  const paths: Row[] = [];
+  for (const source of sources) {
+    const mine = own(source);
     const key = grouped
-      ? [
-          ...source.reads.map((read) => read.hub),
-          stale ? 'stale' : '',
-          JSON.stringify(own(source)),
-        ].join('\0')
+      ? JSON.stringify([source.reads, mine, source.missing ?? false])
       : source.target;
-    const row = rows.find((item) => item.key === key);
-    if (row) row.sources.push(source);
-    else rows.push({ key, sources: [source] });
-  }
-  const { height, step } = grouped ? GROUP : ROW;
-  // A line to the notes runs level past the shared files, so each row and file is placed clear of the
-  // ones above it. A row with both lines goes over or under its shared file.
-  const placed: { row: (typeof rows)[number]; y: number; pass?: number }[] = [];
-  const hubY: Record<string, number> = {};
-  let lastHub = -Infinity;
-  let lastPass = -Infinity;
-  const place = (row: (typeof rows)[number], port?: number) => {
-    const next = placed.length > 0 ? placed[placed.length - 1].y + step : height / 2;
-    const y = port === undefined ? next : Math.max(next, lastHub + CLEAR - port);
-    if (port !== undefined) lastPass = y + port;
-    placed.push({ row, y, pass: port === undefined ? undefined : y + port });
-  };
-  used.forEach((hub, i) => {
-    const mine = rows.filter((row) => rank(row.sources[0]) === i);
-    const both = mine.filter((row) => own(row.sources[0]));
-    // One that reads a later file too goes under, between the two.
-    const only = both.filter((row) => last(row.sources[0]) === i).length;
-    const over = both.slice(0, Math.min(only, Math.ceil(both.length / 2)));
-    for (const row of over) place(row, -PORT);
-    for (const row of mine) if (!both.includes(row)) place(row);
-    const readers = placed.filter(
-      ({ row, pass }) =>
-        pass === undefined && row.sources[0].reads.some((read) => read.hub === hub.key),
-    );
-    const y = readers.length > 0 ? mean(readers.map((reader) => reader.y)) : 0;
-    lastHub = Math.max(y, lastPass + CLEAR, lastHub + HUB_STEP);
-    hubY[hub.key] = round(lastHub);
-    for (const row of both.slice(over.length)) place(row, PORT);
-  });
-  for (const row of rows) if (row.sources[0].reads.length === 0) place(row, 0);
-  // A shared file is taller than a row, so level with the first row it starts above it.
-  const top = Math.min(0, ...used.slice(0, 1).map((hub) => hubY[hub.key] - HUB_HEIGHT / 2));
-  const bottom = Math.max(placed[placed.length - 1].y + height / 2, lastHub + HUB_HEIGHT / 2);
-  const total = round(Math.max(bottom - top, NOTES_HEIGHT + 6));
-  // Less than the notes' own box is tall: level with its middle.
-  const down = (total - bottom - top) / 2;
-  for (const item of placed) {
-    item.y += down;
-    if (item.pass !== undefined) item.pass += down;
-  }
-  for (const hub of used) hubY[hub.key] = round(hubY[hub.key] + down);
-  const middle = round(total / 2);
-
-  const edge = grouped ? 26 : 24;
-  const hubEdge = grouped ? 42 : 40;
-  // Lines that part on the way have no room for a label each. They run level under one label, then part.
-  const fork = sources.some((source) => order(source).length > 1);
-  const lines: PathLine[] = [];
-  // The lines enter the notes in the order they come, so they do not cross on the way.
-  const arriving = [...placed.flatMap(({ pass }) => pass ?? []), ...Object.values(hubY)].sort(
-    (a, b) => a - b,
-  );
-  const gap = Math.min(16, (NOTES_HEIGHT - 28) / Math.max(1, arriving.length - 1));
-  const enter = (y: number) =>
-    round(middle + (arriving.indexOf(y) - (arriving.length - 1) / 2) * gap);
-  for (const { row, y, pass } of placed) {
-    const [source] = row.sources;
-    const target = source.target;
-    const from = round(pass === undefined ? y : 2 * y - pass);
-    const reads = source.reads.filter((read) => hubY[read.hub] !== undefined);
-    const hows = new Set(row.sources.flatMap((s) => s.reads.map((read) => read.how)));
-    const label = reads.some((read) => read.stale)
-      ? 'stale'
-      : hows.size === 1
-        ? { how: reads[0]?.how }
-        : 'joined';
-    reads.forEach((read, i) => {
-      const to = hubY[read.hub];
-      const bend = edge + (fork ? 12.5 : 11);
-      lines.push({
-        key: `${target}\0${read.hub}`,
-        d: `M${edge} ${from} ${fork ? `H${edge + 9} ` : ''}C${bend} ${from} ${bend} ${to} ${hubEdge} ${to}`,
-        tone: read.stale ? 'warn' : 'ok',
-        label: i === 0 ? label : undefined,
-        // On the curve while it is still near its own row, before the lines run together.
-        x: edge + 6.1,
-        y: fork ? from : round(from + (to - from) * 0.134),
+    const to: Row['to'] = source.reads.flatMap(({ hub: name, how, stale }) => {
+      const hub = hubs.find((item) => item.key === name);
+      return hub
+        ? [{ file: fileFor(`shared:${name}`, { hub, says: told(hub.path) }), how, stale }]
+        : [];
+    });
+    // Its own file is a stop too when it reads no shared one, or when it carries the guidance itself.
+    // Only a shared file, or one that targets have in common, takes lines from several rows.
+    if (to.length === 0 || mine !== 'none') {
+      const where = source.path ?? source.target;
+      const file = fileFor(`own:${grouped ? key : JSON.stringify([where, mine])}`, {
+        says: mine,
+        missing: source.missing ?? false,
       });
-    });
-    if (pass === undefined) continue;
-    const way = own(source);
-    const end = enter(pass);
-    lines.push({
-      key: target,
-      d: `M${edge} ${pass} H62 C74 ${pass} 74 ${end} 78 ${end}`,
-      tone: toneOf(way),
-      label: way ?? 'none',
-      x: (hubEdge + 62) / 2,
-      y: pass,
-    });
+      if (!file.names.includes(source.file)) file.names.push(source.file);
+      if (!file.paths.includes(where)) file.paths.push(where);
+      to.push({ file });
+    }
+    for (const { file } of to) file.targets.push(source.target);
+    const row = paths.find((item) => item.key === key);
+    if (row) row.sources.push(source);
+    else paths.push({ key, sources: [source], to });
   }
-  for (const hub of used) {
-    const said = told(hub.path);
-    const y = hubY[hub.key];
-    const end = enter(y);
-    lines.push({
-      key: hub.key,
-      d: `M62 ${y} C74 ${y} 74 ${end} 78 ${end}`,
-      tone: toneOf(said),
-      label: said ?? 'none',
-      // Still near the height of its file there, so two long labels stay apart.
-      x: 70,
-      y: round(y + (end - y) * 0.216),
+  // Files with guidance come first, unless another order lets fewer lines cross.
+  const rank = (file: PathFile) =>
+    ['ok', 'broken', 'none'].indexOf(file.says) * 2 + (file.hub ? 0 : 1);
+  const { rows, files } = untangle(
+    paths,
+    [...found].sort((a, b) => rank(a) - rank(b)),
+  );
+  for (const row of rows) row.to.sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file));
+
+  const tight = files.length > MAX_FILES;
+  const fileHeight = tight ? ROW : FILE;
+  // The sheets of a pile show below it.
+  const pile = files.some((file) => file.paths.length > 1) ? 8 : 0;
+  const fileStep = (tight ? 60 : 72) + pile;
+  const rowStep = rows.length <= files.length ? fileStep : 60;
+  const height = Math.max(
+    (rows.length - 1) * rowStep + ROW,
+    (files.length - 1) * fileStep + fileHeight + pile,
+    MEMORY + 2,
+  );
+  const rowY = rows.map((_, i) => height / 2 + (i - (rows.length - 1) / 2) * rowStep);
+  // Each file stands level with the targets that read it, as far as the ones above and below leave room.
+  files.forEach((file, i) => {
+    const readers = rowY.filter((_, j) => rows[j].to.some((end) => end.file === file));
+    file.y = Math.max(mean(readers), i ? files[i - 1].y + fileStep : fileHeight / 2);
+  });
+  for (let i = files.length - 1; i >= 0; i--)
+    files[i].y = round(
+      Math.min(
+        files[i].y,
+        i === files.length - 1 ? height - fileHeight / 2 - pile : files[i + 1].y - fileStep,
+      ),
+    );
+  const leading = files.filter((file) => file.says !== 'none').map((file) => file.y);
+  const memoryY = round(
+    leading.length
+      ? Math.max(MEMORY / 2 + 1, Math.min(height - MEMORY / 2 - 1, mean(leading)))
+      : height / 2,
+  );
+
+  // The columns' shares of a drawing 1038 wide. A file box fits a name of about 15 letters and its tag.
+  const share = (n: number) => Math.round((n / 1038) * width);
+  const columns = {
+    rowWidth: share(224),
+    file: share(384),
+    fileWidth: share(248),
+    memory: share(822),
+    memoryWidth: share(216),
+  };
+  const fileEnd = columns.file + columns.fileWidth;
+  const leftGap = columns.file - columns.rowWidth;
+  const rightGap = columns.memory - fileEnd;
+
+  type Unlit = Omit<PathLine, 'lag'>;
+  const left = rows.flatMap((row, i): Unlit[] => {
+    const labels = row.to.map(({ how, stale }): PathLine['label'] =>
+      stale ? 'stale' : how === undefined ? undefined : { how },
+    );
+    const same = labels.every((label) => JSON.stringify(label) === JSON.stringify(labels[0]));
+    return row.to.map(({ file, stale }, j) => {
+      // Lines that say different things leave the row one below the other, so both have room to.
+      const y = round(rowY[i] + (same ? 0 : (j - (row.to.length - 1) / 2) * 20));
+      return {
+        key: `${row.key}\0${file.key}`,
+        from: row.key,
+        to: file.key,
+        d: wire(
+          columns.rowWidth,
+          y,
+          columns.file,
+          file.y,
+          columns.rowWidth + Math.round(leftGap * 0.525),
+        ),
+        x0: columns.rowWidth,
+        x1: columns.file,
+        tone: stale ? 'warn' : 'ok',
+        label: same && j > 0 ? undefined : labels[j],
+        x: columns.rowWidth + 14,
+        y,
+        room: leftGap - 28,
+      };
     });
-  }
+  });
+  const STUB = 26;
+  const right = files.map((file): Unlit => {
+    const none = file.says === 'none';
+    const x1 = none ? fileEnd + STUB : columns.memory;
+    return {
+      key: file.key,
+      from: file.key,
+      to: none ? '' : MEMORY_KEY,
+      d: none
+        ? wire(fileEnd, file.y, x1, file.y)
+        : wire(fileEnd, file.y, x1, memoryY, fileEnd + Math.round(rightGap * 0.445)),
+      x0: fileEnd,
+      x1,
+      tone: none ? 'none' : file.says === 'broken' ? 'warn' : 'ok',
+      label: file.says === 'ok' ? 'guide' : file.says === 'broken' ? 'broken' : 'none',
+      x: fileEnd + (none ? STUB : 22),
+      y: file.y,
+      room: rightGap - STUB - 14,
+    };
+  });
+  const withLight = (lines: Unlit[]): PathLine[] => {
+    const lit = lines.filter((line) => line.tone === 'ok');
+    const lags = lightLags(lit);
+    return lines.map((line) => ({ ...line, lag: lags[lit.indexOf(line)] ?? 0 }));
+  };
+
   return {
-    height: total,
-    rows: placed.map(({ row, y }) => ({
+    height,
+    columns,
+    rows: rows.map((row, i) => ({
       key: row.key,
-      targets: row.sources.map((s) => s.target),
-      file: row.sources.length === 1 ? row.sources[0].file : '',
-      y: round(y),
+      targets: row.sources.map((source) => source.target),
+      y: round(rowY[i]),
     })),
-    hubs: used.map((hub) => ({ ...hub, y: hubY[hub.key] })),
-    lines,
-    grouped,
+    files,
+    fileHeight,
+    memoryY,
+    lines: [...withLight(left), ...withLight(right)],
   };
 }

@@ -5,13 +5,35 @@ import { ChevronDown } from 'lucide-react';
 // The height of the cue, which lies over the end of the list.
 const CUE = 34;
 
+/** The cue over the end of something that scrolls. Its parent is `relative`. */
+export function MoreBelow({ text, onClick }: { text: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      // The keyboard already scrolls the list by moving through its rows.
+      tabIndex={-1}
+      className="absolute inset-x-0 -bottom-px z-[5] flex cursor-pointer items-center justify-center gap-1.5 bg-sunken text-[12.5px] font-semibold text-ink-2 [border-top:var(--sep)] hover:text-ink"
+      // One more pixel, past the clipped edge: a list of fractional height would show a sliver of a row.
+      style={{ height: CUE + 1 }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+    >
+      {text}
+      <ChevronDown size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** A list that scrolls when its parent runs out of height, and says how many rows are still below. */
 export default function ScrollList({
   more,
+  className = 'ss-list !shadow-none',
   children,
 }: {
   /** The words for this many rows below. */
   more: (count: number) => string;
+  /** Its frame; empty for a list that has one around it already. */
+  className?: string;
   /** One element per row. */
   children: ReactNode;
 }) {
@@ -36,7 +58,7 @@ export default function ScrollList({
     return () => ro.disconnect();
   }, []);
   return (
-    <div className="ss-list relative flex min-h-0 flex-col !shadow-none">
+    <div className={`relative flex min-h-0 flex-col ${className}`}>
       <div
         ref={ref}
         className="min-h-0 overflow-y-auto"
@@ -47,19 +69,10 @@ export default function ScrollList({
         <div>{children}</div>
       </div>
       {below > 0 && (
-        <button
-          type="button"
-          // The keyboard already scrolls the list by moving through its rows.
-          tabIndex={-1}
-          className="absolute inset-x-0 -bottom-px flex cursor-pointer items-center justify-center gap-1.5 bg-sunken text-[12.5px] font-semibold text-ink-2 [border-top:var(--sep)] hover:text-ink"
-          // One more pixel, past the clipped edge: a list of fractional height would show a sliver of a row.
-          style={{ height: CUE + 1 }}
-          onMouseDown={(e) => e.preventDefault()}
+        <MoreBelow
+          text={more(below)}
           onClick={() => ref.current?.scrollTo({ top: ref.current.scrollHeight })}
-        >
-          {more(below)}
-          <ChevronDown size={14} aria-hidden="true" />
-        </button>
+        />
       )}
     </div>
   );
