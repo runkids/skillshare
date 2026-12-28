@@ -348,81 +348,47 @@ func TestRemoteTrees_HasSkillFile(t *testing.T) {
 	trees := &RemoteTrees{
 		Hashes: map[string]string{
 			"split":                     "t1",
-			"split/README.md":           "b1",
 			"split/js":                  "t2",
 			"split/js/SKILL.md":         "b2",
 			".claude/skills/c":          "t3",
 			".claude/skills/c/SKILL.md": "b3",
-			"dirskill":                  "t4",
-			"dirskill/SKILL.md":         "t5",
-			"dirskill/SKILL.md/x":       "b4",
 			"store/real":                "t6",
 			"store/real/SKILL.md":       "b5",
 			"store/empty":               "t7",
-			"store/empty/README.md":     "b6",
 			"link/real":                 "",
 			"link/empty":                "",
 			"symfile":                   "",
 			"symfile/SKILL.md":          "",
-			"dangling":                  "",
-			"dangling/SKILL.md":         "",
 			"shared/GUIDE.md":           "b7",
-		},
-		DirPaths: map[string]bool{
-			"split":             true,
-			"split/js":          true,
-			".claude/skills/c":  true,
-			"dirskill":          true,
-			"dirskill/SKILL.md": true,
-			"store/real":        true,
-			"store/empty":       true,
-			"symfile":           true,
-			"dangling":          true,
+			"lower/skill.md":            "b8",
 		},
 		Links: map[string]string{
-			"link/real":         "../store/real",
-			"link/empty":        "../store/empty",
-			"symfile/SKILL.md":  "../shared/GUIDE.md",
-			"dangling/SKILL.md": "../shared/MISSING.md",
+			"link/real":        "../store/real",
+			"link/empty":       "../store/empty",
+			"symfile/SKILL.md": "../shared/GUIDE.md",
 		},
-		EntriesKnown: true,
 	}
 
-	tests := []struct {
-		subdir string
-		want   bool
-	}{
-		{"split", false},
-		{"/split/", false},
-		{"split/js", true},
-		{".claude/skills/c", true},
-		{"dirskill", false}, // SKILL.md is a directory, not a file
-		{"link/real", true},
-		{"link/empty", false},
-		{"symfile", true},
-		{"dangling", false},
-		{".", false}, // no root SKILL.md
-		{"missing", false},
-	}
-	for _, tt := range tests {
-		if got := trees.HasSkillFile(tt.subdir); got != tt.want {
-			t.Errorf("HasSkillFile(%q) = %v, want %v", tt.subdir, got, tt.want)
+	for subdir, want := range map[string]bool{
+		"split":            false,
+		"split/js":         true,
+		".claude/skills/c": true, // a target dot-dir, which discovery skips
+		"link/real":        true,
+		"link/empty":       false,
+		"symfile":          true,
+		"Split/JS":         true, // a case-insensitive disk finds it
+		"lower":            true,
+		"":                 false,
+		"missing":          false,
+	} {
+		if got := trees.HasSkillFile(subdir); got != want {
+			t.Errorf("HasSkillFile(%q) = %v, want %v", subdir, got, want)
 		}
 	}
 
-	// Unknown file entries or unread links must not falsely report stale.
-	unknown := &RemoteTrees{Hashes: map[string]string{"split": "t1"}}
-	if !unknown.HasSkillFile("split") {
-		t.Error("EntriesKnown=false should conservatively return true")
-	}
-	unread := &RemoteTrees{
-		Hashes:       trees.Hashes,
-		DirPaths:     trees.DirPaths,
-		LinksUnread:  map[string]bool{"symfile/SKILL.md": true},
-		EntriesKnown: true,
-	}
-	if !unread.HasSkillFile("symfile") {
-		t.Error("unread link on SKILL.md should conservatively return true")
+	unread := &RemoteTrees{LinksUnread: map[string]bool{"link": true}}
+	if !unread.HasSkillFile("link") {
+		t.Error("a folder behind an unread link must not count as without SKILL.md")
 	}
 }
 
@@ -483,8 +449,10 @@ func TestFetchRemoteTreeHashes_SplitSkillFolderBecomesStale(t *testing.T) {
 		Subdir:   "split",
 		Version:  "old-commit",
 		TreeHash: oldTreeHash,
+		// Recorded with a SKILL.md, so it is a skill and not a folder of skills.
+		FileHashes: map[string]string{"SKILL.md": "sha256:old"},
 	}
-	if got := remoteStatus(entry, "new-commit", secondTrees); got != "stale" {
+	if got := remoteStatus(Skill{Entry: entry, Dir: t.TempDir()}, "new-commit", secondTrees); got != "stale" {
 		t.Errorf("remoteStatus(split) = %q, want stale", got)
 	}
 }

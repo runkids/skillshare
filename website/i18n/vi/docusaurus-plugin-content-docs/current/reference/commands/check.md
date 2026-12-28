@@ -50,7 +50,7 @@ Truyền `--exit-code` để cũng thoát với mã `1` khi mọi mục đều k
 
 1. **Tracked repos** — Lấy dữ liệu (fetch) từ origin, cho biết bạn đang tụt lại bao nhiêu commit. Một repo đang checkout ở nhánh khác với nhánh nó ghi nhận sẽ báo cáo `"status": "error"` kèm thông điệp như `checked out feature, tracking main`, vì [`update`](./update.md#handling-conflicts) bỏ qua nó. Ngược lại, một [checkout được liên kết](./link.md) báo cáo `"status": "local"` khi nó không ở nhánh đã ghi nhận, hoặc khi nó sạch và origin không có nhánh cùng tên. Thông điệp của nó khi đó cho biết lý do, chẳng hạn `not checked: checked out feature, tracking main`, và đây không phải thất bại
 2. **Skill đã cài đặt (có metadata)** — So sánh phiên bản đã cài đặt với HEAD của remote. Khi chúng khác nhau, một skill cài đặt từ thư mục con của repo vẫn được coi là cập nhật nếu thư mục con đó không thay đổi
-3. **Skill đã cũ (stale)** — Phát hiện skill mà thư mục con của chúng đã bị xóa khỏi repo thượng nguồn
+3. **Skill đã cũ (stale)** — Phát hiện skill mà thư mục con của chúng, hoặc `SKILL.md` trong đó, đã bị xóa khỏi repo thượng nguồn
 4. **Skill đã sửa cục bộ** — So sánh các file của một skill cài đặt từ repo với các file đã ghi nhận lúc cài đặt, và báo cáo `"status": "modified"` khi bạn đã sửa, thêm hoặc xóa bất kỳ file nào trong số đó
 5. **Cài đặt từ đường dẫn cục bộ** — So sánh các file tại đường dẫn bạn đã cài đặt từ đó với các file đã ghi nhận lúc cài đặt (xem [Cài đặt từ đường dẫn cục bộ](#local-path-installs))
 6. **Skill cục bộ** — Đánh dấu skill không có metadata cài đặt là "local source" (không có gì để so sánh)
@@ -205,12 +205,12 @@ Skill có `"status": "error"` bao gồm trường `message` khi lý do đã bi�
 |------|---------|
 | `✓` | Đã cập nhật |
 | `⬇` | Có bản cập nhật (tracked repo: tụt lại số commit; skill: phiên bản mới hơn) |
-| `⚠` | Đã cũ — thư mục con bị xóa hoặc đổi tên ở thượng nguồn |
+| `⚠` | Đã cũ — thư mục con hoặc `SKILL.md` trong đó bị xóa hoặc đổi tên ở thượng nguồn |
 | `!` | Có thay đổi chưa commit (tracked repo) hoặc thay đổi cục bộ kể từ khi cài đặt (skill) |
 | `•` | Source cục bộ (không có metadata cài đặt để so sánh) |
 
 :::info Skill đã cũ
-Khi thư mục con của một skill bị đổi tên hoặc xóa ở thượng nguồn, `check` báo cáo nó là **stale**. Dùng `update --prune` để dọn dẹp các skill đã cũ.
+Khi thư mục con của một skill bị đổi tên hoặc xóa ở thượng nguồn, hoặc không còn `SKILL.md` vì skill đã được tách thành các skill nhỏ hơn, `check` báo cáo nó là **stale**. Dùng `update --prune` để dọn dẹp các skill đã cũ.
 :::
 
 :::info Skill đã sửa cục bộ

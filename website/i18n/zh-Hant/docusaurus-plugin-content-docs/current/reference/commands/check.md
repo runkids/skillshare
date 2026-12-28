@@ -49,7 +49,7 @@ result=$(skillshare check --json)
 
 1. **Tracked 儲存庫** — 從 origin fetch，顯示落後多少個 commits。檢出的分支與所記錄的分支不同的儲存庫，會回報 `"status": "error"`，並附帶類似 `checked out feature, tracking main` 的訊息，因為 [`update`](./update.md#處理衝突) 會略過它。[連結的 checkout](./link.md) 如果不在所記錄的分支上，或者沒有未提交的變更且 origin 上沒有同名分支，則改為回報 `"status": "local"`。此時會附帶說明原因的訊息，例如 `not checked: checked out feature, tracking main`，這不算失敗
 2. **已安裝的 skills（含 metadata）** — 比較已安裝版本與遠端 HEAD。兩者不同時，從儲存庫子資料夾安裝的 skill 只要該子資料夾沒有變更，仍算 up to date
-3. **過期的 skills** — 偵測上游儲存庫中已刪除的子目錄
+3. **過期的 skills** — 偵測子目錄或其中的 `SKILL.md` 已從上游儲存庫刪除的 skills
 4. **本機修改過的 skills** — 將從儲存庫安裝的 skill 的檔案與安裝時記錄的檔案比對，若你編輯、新增或刪除了其中任何檔案，則回報 `"status": "modified"`
 5. **從本機路徑安裝的 skills** — 將安裝來源路徑中的檔案與安裝時記錄的檔案比對（參見[從本機路徑安裝](#local-path-installs)）
 6. **本機 skills** — 將沒有安裝 metadata 的 skill 標記為「local source」（沒有可比對的對象）
@@ -204,12 +204,12 @@ skillshare check --json
 |------|---------|
 | `✓` | 已是最新 |
 | `⬇` | 有可用更新（tracked 儲存庫：落後的 commits 數；skill：有新版本） |
-| `⚠` | 過期 — 上游子目錄已刪除或重新命名 |
+| `⚠` | 過期 — 上游子目錄或其中的 `SKILL.md` 已刪除或重新命名 |
 | `!` | 有未提交的變更（tracked 儲存庫）或安裝後有本機變更（skill） |
 | `•` | 本機來源（沒有安裝 metadata 可比對） |
 
 :::info 過期的 skills
-當某個 skill 的子目錄在上游被重新命名或刪除，`check` 會回報為 **stale（過期）**。使用 `update --prune` 清除過期的 skills。
+當某個 skill 的子目錄在上游被重新命名或刪除，或因 skill 被拆成更小的 skills 而不再有 `SKILL.md`，`check` 會回報為 **stale（過期）**。使用 `update --prune` 清除過期的 skills。
 :::
 
 :::info 本機修改過的 skills

@@ -15,13 +15,7 @@ import (
 // links, so a subdir reached through a link resolves to the folder it leads to.
 type RemoteTrees struct {
 	Hashes map[string]string
-	// DirPaths marks directory (tree) entries in Hashes so HasSkillFile can
-	// distinguish a SKILL.md file from a directory of the same name.
-	DirPaths map[string]bool
-	// EntriesKnown is true when Hashes includes file (blob) entries from ls-tree,
-	// so HasSkillFile can tell whether a recorded folder still holds a SKILL.md.
-	EntriesKnown bool
-	Links        map[string]string
+	Links  map[string]string
 	// LinksUnread holds the link paths whose text could not be read.
 	LinksUnread map[string]bool
 	// SkillPaths are the repository's skill folders by the rule install
@@ -36,97 +30,42 @@ type RemoteTrees struct {
 // through a link whose text could not be read hashes to "", so it is
 // compared by commit rather than reported as removed.
 func (t *RemoteTrees) Hash(subdir string) (string, bool) {
-	resolved, unread, ok := t.resolvePath(subdir)
-	if unread {
-		return "", true
+	for p := subdir; p != "." && p != "/"; p = path.Dir(p) {
+		if t.LinksUnread[p] {
+			return "", true
+		}
 	}
-	if !ok {
+	// A link is listed too, with "", since it cannot be compared itself.
+	if _, isLink := t.Links[subdir]; !isLink {
+		if hash, ok := t.Hashes[subdir]; ok {
+			return hash, true
+		}
+	}
+	resolved, ok := install.ResolveTreeLinks(subdir, func(p string) (string, bool, error) {
+		text, isLink := t.Links[p]
+		return text, isLink, nil
+	})
+	if !ok || resolved == subdir {
 		return "", false
 	}
 	hash, ok := t.Hashes[resolved]
 	return hash, ok
 }
 
-// HasSkillFile reports whether subdir still holds a SKILL.md file in the remote
-// tree, following git symlinks on both the folder and SKILL.md itself. Returns
-// true when file entries were not loaded or a link along the path could not be
-// read, so check falls back instead of falsely reporting stale.
+// HasSkillFile reports whether subdir ("" for the repository root) holds a
+// SKILL.md. One spelled in another case counts: a case-insensitive disk finds
+// it, so update does not call the skill deleted there.
 func (t *RemoteTrees) HasSkillFile(subdir string) bool {
-	if t == nil || !t.EntriesKnown {
+	file := path.Join(subdir, "SKILL.md")
+	if _, ok := t.Hash(file); ok {
 		return true
 	}
-	clean := path.Clean(strings.TrimPrefix(subdir, "/"))
-	if clean == "" {
-		clean = "."
-	}
-	dir := clean
-	if clean != "." {
-		resolved, unread, ok := t.resolvePath(clean)
-		if unread {
-			return true
-		}
-		if !ok {
-			return false
-		}
-		dir = resolved
-	}
-	skillPath := path.Join(dir, "SKILL.md")
-	if t.hasUnreadLinkPrefix(skillPath) {
-		return true
-	}
-	if _, isLink := t.Links[skillPath]; isLink {
-		target, ok := install.ResolveTreeLinks(skillPath, func(p string) (string, bool, error) {
-			text, isLink := t.Links[p]
-			return text, isLink, nil
-		})
-		if !ok {
-			return false
-		}
-		if t.hasUnreadLinkPrefix(target) {
-			return true
-		}
-		skillPath = target
-	}
-	_, exists := t.Hashes[skillPath]
-	return exists && !t.DirPaths[skillPath]
-}
-
-func (t *RemoteTrees) hasUnreadLinkPrefix(p string) bool {
-	for cur := p; cur != "." && cur != "/"; cur = path.Dir(cur) {
-		if t.LinksUnread[cur] {
+	for p := range t.Hashes {
+		if strings.EqualFold(p, file) {
 			return true
 		}
 	}
 	return false
-}
-
-func (t *RemoteTrees) resolvePath(subdir string) (resolved string, unread, ok bool) {
-	if t.hasUnreadLinkPrefix(subdir) {
-		return "", true, true
-	}
-	// A link is listed too, with "", since it cannot be compared itself.
-	if _, isLink := t.Links[subdir]; !isLink {
-		if _, exists := t.Hashes[subdir]; exists {
-			return subdir, false, true
-		}
-	}
-	resolved, ok = install.ResolveTreeLinks(subdir, func(p string) (string, bool, error) {
-		text, isLink := t.Links[p]
-		return text, isLink, nil
-	})
-	if !ok || resolved == subdir {
-		return "", false, false
-	}
-	if t.hasUnreadLinkPrefix(resolved) {
-		return "", true, true
-	}
-	if resolved == "." {
-		return ".", false, true
-	}
-	if _, exists := t.Hashes[resolved]; !exists {
-		return "", false, false
-	}
-	return resolved, false, true
 }
 
 // FetchRemoteTreeHashes performs a blobless fetch of the remote HEAD and
@@ -182,8 +121,7 @@ func FetchRemoteTreeHashesForRef(repoURL, ref string, opts install.ParseOptions)
 		return nil
 	}
 
-	hashes, dirPaths := parseLsTree(string(out))
-	trees := &RemoteTrees{Hashes: hashes, DirPaths: dirPaths, EntriesKnown: true}
+	trees := &RemoteTrees{Hashes: parseLsTreeOutput(string(out))}
 	trees.SkillPaths, err = install.SkillPathsInTree(out, func(oids map[string]string) (map[string]string, error) {
 		return fetchLinkTexts(tmpDir, repoURL, extraEnv, oids)
 	})
@@ -249,13 +187,7 @@ func fetchLinkTexts(dir, repoURL string, extraEnv []string, oids map[string]stri
 // link's target, whose changes the hash cannot see, so it must not count as
 // unchanged.
 func parseLsTreeOutput(output string) map[string]string {
-	hashes, _ := parseLsTree(output)
-	return hashes
-}
-
-func parseLsTree(output string) (map[string]string, map[string]bool) {
 	result := make(map[string]string)
-	dirPaths := make(map[string]bool)
 	var symlinks []string
 	for _, line := range strings.Split(output, "\x00") {
 		// Split on tab: left side has "mode type hash", right side is path
@@ -263,22 +195,19 @@ func parseLsTree(output string) (map[string]string, map[string]bool) {
 		if len(parts) != 2 {
 			continue
 		}
-		p := parts[1]
+		path := parts[1]
 		// Extract hash from "mode type hash"
 		fields := strings.Fields(parts[0])
 		if len(fields) != 3 {
 			continue
 		}
 		if fields[0] == "120000" {
-			symlinks = append(symlinks, p)
+			symlinks = append(symlinks, path)
 		}
 		if fields[1] != "tree" && fields[1] != "blob" {
 			continue
 		}
-		if fields[1] == "tree" {
-			dirPaths[p] = true
-		}
-		result[p] = fields[2]
+		result[path] = fields[2]
 	}
 	// shortcut: a link whose target stays inside the directory blanks it too, resolve link targets if skills report update_available too often.
 	for _, link := range symlinks {
@@ -287,5 +216,5 @@ func parseLsTree(output string) (map[string]string, map[string]bool) {
 			result[dir] = ""
 		}
 	}
-	return result, dirPaths
+	return result
 }

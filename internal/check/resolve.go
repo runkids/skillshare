@@ -269,7 +269,7 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 	}
 
 	for i, s := range g.skills {
-		results[i].Status = remoteStatus(s.Entry, remoteHash, trees)
+		results[i].Status = remoteStatus(s, remoteHash, trees)
 	}
 	return results, g.newSkills(store, trees)
 }
@@ -362,34 +362,29 @@ func (g remoteGroup) markModified(results []SkillResult) {
 
 // remoteStatus compares one skill with its remote. A moved commit alone does
 // not mean the skill changed: when the skill's subdir tree hash is known on
-// both sides, that decides. When the remote tree entries are known, a recorded
-// folder that no longer contains SKILL.md is stale even if the folder itself
-// remains (for example after splitting a skill into sub-skills).
-func remoteStatus(entry *install.MetadataEntry, remoteHash string, trees *RemoteTrees) string {
+// both sides, that decides. A skill whose folder lost its SKILL.md is stale
+// even if the folder remains, as when it was split into smaller skills; a
+// folder of skills never had one. trees is nil when it was not fetched.
+func remoteStatus(s Skill, remoteHash string, trees *RemoteTrees) string {
+	entry := s.Entry
 	if entry.Version == remoteHash {
 		return "up_to_date"
 	}
 	if trees == nil {
 		return "update_available"
 	}
-	subdir := strings.TrimPrefix(entry.Subdir, "/")
-	if subdir == "" {
-		if !trees.HasSkillFile(".") {
-			return "stale"
-		}
-		return "update_available"
-	}
-	if entry.TreeHash == "" {
-		if !trees.HasSkillFile(subdir) {
-			return "stale"
-		}
-		return "update_available"
-	}
 	// ls-tree paths never have a leading "/", but Subdir may.
+	subdir := strings.TrimPrefix(entry.Subdir, "/")
+	if !install.IsFolderInstall(s.Dir, entry) && !trees.HasSkillFile(subdir) {
+		return "stale"
+	}
+	if entry.TreeHash == "" || subdir == "" {
+		return "update_available"
+	}
 	tree, ok := trees.Hash(subdir)
 	switch {
-	case !ok || !trees.HasSkillFile(subdir):
-		return "stale" // removed upstream or SKILL.md removed from folder
+	case !ok:
+		return "stale" // removed upstream
 	case tree == entry.TreeHash:
 		return "up_to_date"
 	default:

@@ -146,3 +146,46 @@ func TestCheck_Stale_SingleName(t *testing.T) {
 		t.Errorf("expected stale in output, got:\nstdout: %s\nstderr: %s", result.Stdout, result.Stderr)
 	}
 }
+
+// A skill split upstream into smaller ones keeps its folder but loses its
+// SKILL.md. check calls it stale, and the command it suggests removes it, also
+// when it is the only skill, which update handles on its own path.
+func TestCheck_Stale_SplitSkillIsPruned(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+
+	remoteRepo := filepath.Join(sb.Root, "split.git")
+	workClone := filepath.Join(sb.Root, "split-work")
+	gitInit(t, remoteRepo, true)
+	gitClone(t, remoteRepo, workClone)
+	sb.WriteFile(filepath.Join(workClone, "split", "SKILL.md"), "# Split")
+	sb.WriteFile(filepath.Join(workClone, "split", "README.md"), "docs")
+	gitAddCommit(t, workClone, "add skill")
+	gitPush(t, workClone)
+	sb.RunCLI("install", "file://"+remoteRepo+"//split", "-g").AssertSuccess(t)
+
+	if err := os.Mkdir(filepath.Join(workClone, "split", "js"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, workClone, "git", "mv", "split/SKILL.md", "split/js/SKILL.md")
+	gitAddCommit(t, workClone, "split the skill")
+	gitPush(t, workClone)
+
+	check := sb.RunCLI("check", "-g")
+	check.AssertSuccess(t)
+	check.AssertAnyOutputContains(t, "update --all --prune")
+
+	installed := filepath.Join(sb.SourcePath, "split", "SKILL.md")
+	kept := sb.RunCLI("update", "--all", "-g")
+	kept.AssertSuccess(t)
+	kept.AssertAnyOutputContains(t, "stale")
+	if !sb.FileExists(installed) {
+		t.Fatal("update without --prune removed the skill")
+	}
+
+	sb.RunCLI("update", "--all", "--prune", "-g").AssertSuccess(t)
+	if sb.FileExists(installed) {
+		t.Error("update --all --prune kept the stale skill")
+	}
+}

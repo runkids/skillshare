@@ -529,15 +529,10 @@ func TestRemoteStatus_FolderWithoutSkillMDIsStale(t *testing.T) {
 			"kept":                        "t5",
 			"kept/SKILL.md":               "b4",
 		},
-		DirPaths: map[string]bool{
-			"split":              true,
-			"split/js":           true,
-			".claude/skills/dot": true,
-			"kept":               true,
-		},
-		EntriesKnown: true,
 	}
 
+	skill := map[string]string{"SKILL.md": "h"}
+	folder := map[string]string{"js/SKILL.md": "h"}
 	tests := []struct {
 		name  string
 		entry *install.MetadataEntry
@@ -545,34 +540,54 @@ func TestRemoteStatus_FolderWithoutSkillMDIsStale(t *testing.T) {
 	}{
 		{
 			name:  "subdir kept without SKILL.md is stale",
-			entry: &install.MetadataEntry{Version: "c1", Subdir: "split", TreeHash: "t1"},
+			entry: &install.MetadataEntry{Version: "c1", Subdir: "split", TreeHash: "t1", FileHashes: skill},
 			want:  "stale",
 		},
 		{
 			name:  "subdir without recorded TreeHash is still stale when SKILL.md is gone",
-			entry: &install.MetadataEntry{Version: "c1", Subdir: "split"},
+			entry: &install.MetadataEntry{Version: "c1", Subdir: "split", FileHashes: skill},
 			want:  "stale",
 		},
 		{
 			name:  "root skill is stale when root SKILL.md is gone",
-			entry: &install.MetadataEntry{Version: "c1"},
+			entry: &install.MetadataEntry{Version: "c1", FileHashes: skill},
 			want:  "stale",
 		},
 		{
 			name:  "target dot-dir skill with SKILL.md stays updatable",
-			entry: &install.MetadataEntry{Version: "c1", Subdir: ".claude/skills/dot", TreeHash: "old"},
+			entry: &install.MetadataEntry{Version: "c1", Subdir: ".claude/skills/dot", TreeHash: "old", FileHashes: skill},
 			want:  "update_available",
 		},
 		{
 			name:  "unchanged skill with SKILL.md stays up_to_date",
-			entry: &install.MetadataEntry{Version: "c1", Subdir: "kept", TreeHash: "t5"},
+			entry: &install.MetadataEntry{Version: "c1", Subdir: "kept", TreeHash: "t5", FileHashes: skill},
 			want:  "up_to_date",
+		},
+		{
+			name:  "changed folder of skills stays updatable",
+			entry: &install.MetadataEntry{Version: "c1", Subdir: "split", TreeHash: "t1", FileHashes: folder},
+			want:  "update_available",
+		},
+		{
+			name:  "unchanged folder of skills stays up_to_date",
+			entry: &install.MetadataEntry{Version: "c1", Subdir: "split", TreeHash: "t2", FileHashes: folder},
+			want:  "up_to_date",
+		},
+		{
+			name:  "whole repository of skills stays updatable",
+			entry: &install.MetadataEntry{Version: "c1", FileHashes: folder},
+			want:  "update_available",
+		},
+		{
+			name:  "folder of skills removed upstream is stale",
+			entry: &install.MetadataEntry{Version: "c1", Subdir: "gone", TreeHash: "t1", FileHashes: folder},
+			want:  "stale",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := remoteStatus(tt.entry, "c2", trees); got != tt.want {
+			if got := remoteStatus(Skill{Entry: tt.entry, Dir: t.TempDir()}, "c2", trees); got != tt.want {
 				t.Errorf("remoteStatus() = %q, want %q", got, tt.want)
 			}
 		})
