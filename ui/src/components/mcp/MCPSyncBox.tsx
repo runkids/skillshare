@@ -15,6 +15,7 @@ import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import MCPNotices from './MCPNotices';
+import Reveal from '../Reveal';
 import { RailLine, SyncBox } from '../StatusRail';
 import SyncResultList from '../SyncResultList';
 import { MCP_CHANGED, mcpGroups, projectLabels, runSync } from '../sync/syncView';
@@ -100,11 +101,11 @@ function ChangeGroups({ changes, roots }: { changes: MCPChange[]; roots?: string
               <span className="shrink-0 font-mono text-xs text-ink">{word}</span>
               <ChevronRight
                 size={14}
-                className={`shrink-0 self-center transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                className={`shrink-0 self-center transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
               />
             </button>
-            {expanded && (
-              <div className="flex max-h-60 flex-col gap-2 overflow-y-auto pb-1">
+            <Reveal open={expanded} className="-mt-1.5">
+              <div className="mt-1.5 flex max-h-60 flex-col gap-2 overflow-y-auto pb-1">
                 {g.places.map((p) => (
                   <div key={p.root ?? ''} className="flex flex-wrap gap-1.5">
                     {named.length > 0 && (
@@ -124,7 +125,7 @@ function ChangeGroups({ changes, roots }: { changes: MCPChange[]; roots?: string
                   </div>
                 ))}
               </div>
-            )}
+            </Reveal>
           </div>
         );
       })}

@@ -2074,7 +2074,6 @@
   "mcp.openFolder": "Abrir pasta",
   "mcp.viewFile": "Ver arquivo",
   "mcp.openedFolder": "Pasta aberta",
-  "mcp.moreFiles": "mais {count}",
   "mcp.format": "Formatar",
   "mcp.fileDetected": "detectado",
   "mcp.chooseAgents": "Escolha quais agents recebem {name}",

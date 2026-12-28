@@ -2074,7 +2074,6 @@
   "mcp.openFolder": "フォルダを開く",
   "mcp.viewFile": "ファイルを表示",
   "mcp.openedFolder": "フォルダを開きました",
-  "mcp.moreFiles": "ほか {count} 件",
   "mcp.format": "整形",
   "mcp.fileDetected": "検出済み",
   "mcp.chooseAgents": "{name} を書き込む agent を選びます",

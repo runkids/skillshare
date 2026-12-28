@@ -13,6 +13,7 @@ import type { PathHub, PathLine, PathSource } from '../lib/readingPath';
 import AgentStack from './AgentStack';
 import AgentTile from './AgentTile';
 import Button from './Button';
+import Reveal from './Reveal';
 import { targetNames } from './instructions/instructionsView';
 
 const CLOSED_KEY = 'skillshare:reading-path-closed';
@@ -133,7 +134,7 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
           {t(closed ? 'readingPath.open' : 'readingPath.close')}
         </Button>
       </div>
-      {!closed && (
+      <Reveal open={!closed} still>
         <div className="hidden px-5 py-5 @min-[820px]:block">
           <div className="relative" style={{ height: picture.height }}>
             <svg
@@ -225,7 +226,7 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
             ))}
           </div>
         </div>
-      )}
+      </Reveal>
     </section>
   );
 }

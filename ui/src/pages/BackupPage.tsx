@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ChevronDown, ChevronRight, Copy, Link2, Plus, Trash2 } from 'lucide-react';
+import { Archive, ChevronRight, Copy, Link2, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { ApiError } from '../api/http';
 import type { BackupInfo, RestoreValidateResponse } from '../api/client';
@@ -15,6 +15,7 @@ import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import ProgressBar from '../components/ProgressBar';
+import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
 import Skeleton from '../components/Skeleton';
 import Spinner from '../components/Spinner';
@@ -390,67 +391,68 @@ function FolderBackups({ creating }: { creating: boolean }) {
                         <span className="w-[80px] shrink-0 text-right font-mono text-[13px] text-ink-2">
                           {b.sizeBytes > 0 ? formatSize(b.sizeBytes, locale) : '—'}
                         </span>
-                        {expanded ? (
-                          <ChevronDown size={15} className="shrink-0 text-ink-3" />
-                        ) : (
-                          <ChevronRight size={15} className="shrink-0 text-ink-3" />
-                        )}
+                        <ChevronRight
+                          size={15}
+                          className={`shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                        />
                       </button>
-                      {expanded && (
-                        <div className="ss-r fold !flex-col !items-stretch !gap-0 !py-2 @2xl:!pl-[148px]">
-                          {shown.map((it) => {
-                            const e = entries.get(it.name);
-                            return (
-                              <div key={it.name} className="flex items-center gap-2.5 py-1.5">
-                                <AgentTile target={it.target} iconSize={14} />
-                                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                  <span className="font-mono text-[13px]">{it.target}</span>
-                                  <span className="ss-tag">{it.kind}</span>
-                                  {e && (
-                                    <span className="text-xs text-ink-3">
-                                      {t(plural('backup.item.files', e.files), {
-                                        count: e.files,
-                                        size: formatSize(e.sizeBytes, locale),
-                                      })}
-                                    </span>
-                                  )}
-                                </span>
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => setRestore({ backup: b, target: it.name })}
-                                >
-                                  {t('backup.actions.restore')}
-                                </Button>
-                              </div>
-                            );
-                          })}
-                          <div
-                            className="mt-1 flex items-center gap-1 pt-2"
-                            style={{ borderTop: 'var(--sep)' }}
-                          >
-                            <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
-                              {shortenHome(b.path)}
-                            </span>
-                            <button
-                              type="button"
-                              className="ss-btn sm ghost"
-                              onClick={() => copyPath(b)}
+                      <Reveal open={expanded} still className="ss-rv">
+                        {expanded && (
+                          <div className="ss-r fold !flex-col !items-stretch !gap-0 !py-2 @2xl:!pl-[148px]">
+                            {shown.map((it) => {
+                              const e = entries.get(it.name);
+                              return (
+                                <div key={it.name} className="flex items-center gap-2.5 py-1.5">
+                                  <AgentTile target={it.target} iconSize={14} />
+                                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                    <span className="font-mono text-[13px]">{it.target}</span>
+                                    <span className="ss-tag">{it.kind}</span>
+                                    {e && (
+                                      <span className="text-xs text-ink-3">
+                                        {t(plural('backup.item.files', e.files), {
+                                          count: e.files,
+                                          size: formatSize(e.sizeBytes, locale),
+                                        })}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => setRestore({ backup: b, target: it.name })}
+                                  >
+                                    {t('backup.actions.restore')}
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                            <div
+                              className="mt-1 flex items-center gap-1 pt-2"
+                              style={{ borderTop: 'var(--sep)' }}
                             >
-                              <Copy size={14} />
-                              {t('common.copyPath')}
-                            </button>
-                            <button
-                              type="button"
-                              className="ss-btn sm ghost !text-bad"
-                              onClick={() => setDeleting(b)}
-                            >
-                              <Trash2 size={14} />
-                              {t('backup.actions.delete')}
-                            </button>
+                              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
+                                {shortenHome(b.path)}
+                              </span>
+                              <button
+                                type="button"
+                                className="ss-btn sm ghost"
+                                onClick={() => copyPath(b)}
+                              >
+                                <Copy size={14} />
+                                {t('common.copyPath')}
+                              </button>
+                              <button
+                                type="button"
+                                className="ss-btn sm ghost !text-bad"
+                                onClick={() => setDeleting(b)}
+                              >
+                                <Trash2 size={14} />
+                                {t('backup.actions.delete')}
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </Reveal>
                     </div>
                   );
                 })}
