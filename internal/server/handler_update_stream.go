@@ -16,7 +16,8 @@ import (
 //   - "result" → updateResultItem                 after each item is updated
 //   - "done"   → {"results":…,"summary":…}       final payload
 //
-// Query params: names (comma-separated), kind (skill or agent), force, merge, skipAudit
+// Query params: names (comma-separated), kind (skill or agent), force, merge, skipAudit,
+// all (the names are everything that needs an update, not items someone picked)
 func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// Agents are updated by name only; nothing updates them all at once.
 	kind := r.URL.Query().Get("kind")
@@ -60,6 +61,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// Collect items to update based on "names" query param.
 	// If names is empty, update all updatable items.
 	namesParam := r.URL.Query().Get("names")
+	all := namesParam == "" || r.URL.Query().Get("all") == "true"
 
 	type updateItem struct {
 		name    string
@@ -120,6 +122,20 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if all && namesParam != "" && kind != "agent" {
+		repos, _ := install.GetTrackedRepos(source, walk)
+		s.mu.RLock()
+		_, skipped, _ := getServerUpdatableSkills(source, s.skillsStore, walk, repos, s.projectRoot)
+		s.mu.RUnlock()
+		for _, skip := range skipped {
+			for i := range items {
+				if items[i].name == skip.Name && !items[i].isRepo {
+					items[i].skip = skip.Message
+				}
+			}
+		}
+	}
+
 	var skillNames []string
 	for _, item := range items {
 		if item.skip == "" && !item.invalid && !item.agent && !item.isRepo {
@@ -127,6 +143,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	batch := s.newSkillBatch(skillNames, force, skipAudit, merge, walk.Follow)
+	batch.all = all
 
 	// As in handleUpdate. It also runs when the client left: what was updated
 	// until then keeps its pin.

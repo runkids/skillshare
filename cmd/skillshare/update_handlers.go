@@ -322,6 +322,13 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			return updateResult{skipped: 1, items: []updateJSONItem{mergeConflictItem(skillName, err)}}, fmt.Errorf("merge conflicts in %s", skillName)
 		}
 
+		var kept *install.FolderKeptError
+		if errors.As(err, &kept) {
+			item, warning := keptFolder(skillName, kept)
+			printWarningLines([]string{warning}, uc.opts.jsonOutput)
+			return updateResult{skipped: 1, items: []updateJSONItem{item}, resolveWarnings: []string{warning}}, nil
+		}
+
 		// Stale skill: subdir deleted from upstream
 		if isStaleError(err) {
 			// A merge reaches here with an edited skill, which only --force may discard.

@@ -689,6 +689,13 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 		return nil, err
 	}
 
+	if opts.unlessAt != nil {
+		if hash, err := getGitCommit(destPath); err == nil && opts.unlessAt.isAt(hash, destPath) {
+			result.Action = "up-to-date"
+			return result, nil
+		}
+	}
+
 	// Check for SKILL.md
 	checkSkillFile(destPath, result)
 	result.Warnings = append(result.Warnings, SubmoduleWarnings(destPath, source.authEnv())...)
@@ -1081,6 +1088,12 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		}
 	}
 
+	if opts.unlessAt != nil && resolved == opts.unlessAt.Subdir && opts.unlessAt.isAt(commitHash, tempRepoPath) {
+		result.upstream = listUpstream(source, tempRepoPath)
+		result.Action = "up-to-date"
+		return result, nil
+	}
+
 	// Copy subdirectory to destination
 	if err := copyDirWithin(subdirPath, destPath, tempRepoPath, nil); err != nil {
 		return nil, fmt.Errorf("failed to copy skill: %w", err)
@@ -1116,7 +1129,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 func checkSkillFile(skillPath string, result *InstallResult) {
 	skillFile := filepath.Join(skillPath, "SKILL.md")
-	if _, err := os.Stat(skillFile); os.IsNotExist(err) {
+	if _, err := os.Stat(skillFile); os.IsNotExist(err) && !holdsSkill(skillPath) {
 		result.Warnings = append(result.Warnings, "no SKILL.md found in skill directory")
 	}
 }

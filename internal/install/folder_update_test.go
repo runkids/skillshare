@@ -84,3 +84,21 @@ func TestCheckUpdate_LeavesSkillUnderLinkToTheUpdate(t *testing.T) {
 		t.Errorf("got %v, want no error", err)
 	}
 }
+
+func TestInstall_FolderOfSkillsNeedsNoSkillFile(t *testing.T) {
+	source, src := filepath.Join(t.TempDir(), "pack"), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "alpha"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), []byte("# Alpha"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := ParseSource(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Install(parsed, filepath.Join(src, "pack"), InstallOptions{SourceDir: src})
+	if err != nil || len(result.Warnings) > 0 {
+		t.Errorf("warnings = %v, error = %v; want none", result.Warnings, err)
+	}
+}

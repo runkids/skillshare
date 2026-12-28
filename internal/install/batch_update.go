@@ -246,6 +246,12 @@ func isSkillCurrentAtRepoState(meta *installedMeta, repoSubdir, commitHash, repo
 	return treeHash != "" && meta.TreeHash == treeHash
 }
 
+// isAt reports whether e was installed from the state repoPath is at: the same
+// commit, or one that left its folder alone.
+func (e *MetadataEntry) isAt(commitHash, repoPath string) bool {
+	return isSkillCurrentAtRepoState(&installedMeta{Version: e.Version, TreeHash: e.TreeHash}, e.Subdir, commitHash, repoPath, map[string]string{})
+}
+
 func emitBatchSkillProgress(onProgress ProgressCallback, done, total int, repoSubdir string) {
 	if onProgress == nil || total <= 0 {
 		return
