@@ -544,6 +544,8 @@ skillshare sync mcp
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
+`mcp.projects`에 나열된 폴더가 없으면 동기화 시 경로와 함께 경고를 표시하고 폴더를 만들지 않고 건너뜁니다. 다른 프로젝트와 전역 항목은 계속 동기화됩니다. 폴더가 원래 경로에 돌아오면 해당 항목의 관리를 재개합니다.
+
 Project mode는 각 프로젝트의 MCP 설정을 해당 프로젝트의 `.skillshare/config.yaml`에
 보관하며, 그 폴더 안에서 sync합니다. 모든 프로젝트를 한곳에서 관리하고 싶다면,
 **global** 설정의 `mcp.projects` 아래에 프로젝트 폴더를 나열하세요. 그러면 어디서든

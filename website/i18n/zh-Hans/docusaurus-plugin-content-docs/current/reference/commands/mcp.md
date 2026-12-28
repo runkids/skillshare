@@ -536,6 +536,8 @@ skillshare sync mcp
 
 ## 通过 global 配置管理多个项目 {#manage-several-projects-from-the-global-config}
 
+如果 `mcp.projects` 列出的文件夹不存在，同步时会显示路径并跳过该文件夹，不会创建它。其他项目和全局条目仍会同步。文件夹回到原路径后，同步会恢复管理其中的条目。
+
 Project mode 会把每个项目的 MCP 设置保存在该项目的
 `.skillshare/config.yaml` 中，并且需要在该文件夹内同步。如果你更希望
 把所有项目放在同一个地方，可以在 **global** 配置的 `mcp.projects` 下列出这些项目文件夹。

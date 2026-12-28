@@ -237,6 +237,9 @@ func cmdSync(args []string) error {
 			return previous
 		}
 		if len(mcpResult.Plan.Changes) == 0 && !mcpResult.Plan.Migrates {
+			if !jsonOutput && !quiet {
+				printPlanWarnings(mcpResult.Plan.Notices)
+			}
 			return nil
 		}
 		var applyErr error
@@ -267,6 +270,9 @@ func cmdSync(args []string) error {
 			return previous
 		}
 		if len(hooksResult.Plan.Changes) == 0 {
+			if !jsonOutput && !quiet {
+				printPlanWarnings(hooksResult.Plan.Warnings)
+			}
 			return nil
 		}
 		var applyErr error
@@ -1036,4 +1042,10 @@ func printSyncHelp() {
 			"run sync plugins to install selected targets or uninstall deselected targets.",
 		),
 	)
+}
+
+func printPlanWarnings(warnings []string) {
+	for _, w := range warnings {
+		ui.Warning("%s", w)
+	}
 }
