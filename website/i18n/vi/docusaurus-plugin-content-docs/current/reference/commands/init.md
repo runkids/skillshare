@@ -70,6 +70,8 @@ Khi stdin hoặc stdout không phải terminal (CI, script, một agent AI), `in
 
 Với `--remote`, một repo đã có skill sẽ được kéo về, và skill trùng tên dùng phiên bản của repo; tên của chúng được liệt kê. Một skill đã có trong thư mục source được sao chép vào trash trước khi phiên bản của repo thay thế nó, và mọi file bị thay thế khác, chẳng hạn một agent, được lưu vào [lịch sử file](./backup.md#file-history). Đầu ra không có terminal không có màu hay mã thoát.
 
+Khi thiết lập `root` lần đầu, lệnh vẫn kéo nhánh mặc định dù chỉ có agents, extras hoặc README. Quy tắc của cả hai tệp `.gitignore` được giữ lại, với quy tắc cục bộ ở cuối. `config.yaml` chỉ được lưu cục bộ. Nếu kho từ xa đang theo dõi tệp này, hãy ngừng theo dõi ở đó trước khi kéo. Kho root cục bộ hiện có giữ nguyên lịch sử. Chạy `skillshare pull` trước khi đẩy.
+
 `init` chỉ tạo thư mục source của skills. Thư mục `agents/` bên cạnh nó được tạo bởi lệnh đầu tiên thêm một agent, chẳng hạn `skillshare install`; để tự viết một agent bằng tay, hãy tạo thư mục trước. Với `--git-root agents`, init tạo nó để git có thể quản lý phiên bản. Xem [Agents](/docs/understand/agents) để biết định dạng file agent.
 
 :::info Target universal
@@ -150,7 +152,7 @@ Nếu bạn chạy `skillshare init` trên một thiết lập đã khởi tạo
 | Flag | Mô tả |
 |------|-------------|
 | `--source, -s <path>` | Thư mục source tùy chỉnh (cũng có trong **Thay đổi cài đặt** ở bản tóm tắt) |
-| `--remote <url>` | Đặt remote git (hàm ý `--git`). Một repo đã có skill sẽ được kéo về; skill trùng tên dùng phiên bản của repo |
+| `--remote <url>` | Đặt remote git (hàm ý `--git`). Một repo đã có skill sẽ được kéo về; skill trùng tên dùng phiên bản của repo. Khi thiết lập `root` lần đầu, lệnh vẫn kéo nhánh mặc định khi không có kỹ năng. |
 | `--project, -p` | Khởi tạo skill cấp dự án trong thư mục hiện tại |
 | `--copy-from, -c <name\|path>` | Sao chép skill từ một CLI hoặc đường dẫn cụ thể |
 | `--no-copy` | Bắt đầu với source trống (bỏ qua câu hỏi sao chép) |
