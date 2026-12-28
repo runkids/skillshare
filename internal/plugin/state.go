@@ -361,6 +361,9 @@ func (s *Service) checkApplyIntent() error {
 func (s *Service) captureLegacy(d *document) {
 	for name, p := range d.legacy {
 		for target, b := range p.Bindings {
+			if !s.supportsTarget(target) {
+				continue
+			}
 			local := d.state.Bindings[name][target]
 			if local.LegacySeen {
 				continue

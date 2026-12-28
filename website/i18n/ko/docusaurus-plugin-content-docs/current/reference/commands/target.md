@@ -79,6 +79,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 이런 target을 제거할 때 MCP 때문에 실패하는 일은 없습니다. `mcp.targets`나 어떤 서버의 `targets`가 여전히 그 이름을 가리키고 있어도, `skillshare target remove`는 target을 제거하고 그쪽에서도 이름을 빼라고 경고합니다.
 
+계정 `work`를 삭제할 때 플러그인 연결 및 MCP 대상 경고를 확인하세요. `skillshare plugin remove review --target work -g`는 해당 연결만 해제하며 이전 계정에 설치된 플러그인은 그대로 둡니다. 영향을 받는 각 MCP 서버에 대해 `skillshare mcp edit docs --target cursor -g`로 대상을 변경하거나 `skillshare mcp remove docs -g`로 서버를 삭제하세요. 예시 이름은 실제 이름으로 바꾸세요. `mcp.targets`에 `work`가 있다면 먼저 거기서 삭제하세요. 모두 수정한 뒤 동기화하세요.
+
 ### target remove
 
 target을 제거하고 해당 skill을 일반 디렉터리로 복원합니다.

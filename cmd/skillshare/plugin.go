@@ -535,10 +535,13 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 	case "remove":
-		if r.Name != "" {
+		if r.Name != "" && len(r.Targets) == 0 {
 			if has, _ := bundleSvc.HasBundle(r.Name); has {
-				packages, packagesErr := s.BoundPackages(ctx)
-				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
+				packages, err := s.BoundPackagesFor(ctx, r)
+				if err != nil {
+					return err
+				}
+				if packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
 					release, err := lockBundleProject(bundleSvc, o.dryRun, o.json)
 					if err != nil {
