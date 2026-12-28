@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} 件",
   "relationMap.items.other": "{count} 件",
   "relationMap.targets.other": "{count} 個のターゲット",
-  "relationMap.skillsOf": "{count} / {total} 件の skill",
   "relationMap.reach": "{to} か所へ",
   "relationMap.reachOf": "{of} か所中 {to} か所へ",
   "relationMap.find.label": "{kind} を検索",

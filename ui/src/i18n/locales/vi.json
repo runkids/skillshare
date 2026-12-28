@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} mục",
   "relationMap.items.other": "{count} mục",
   "relationMap.targets.other": "{count} target",
-  "relationMap.skillsOf": "{count} trong số {total} skill",
   "relationMap.reach": "đi tới {to}",
   "relationMap.reachOf": "đi tới {to} trong số {of}",
   "relationMap.find.label": "Tìm kiếm {kind}",

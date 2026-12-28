@@ -28,7 +28,7 @@ import {
   withSharers,
 } from './mapDraft';
 import { doorOf } from './mapLabels';
-import { MAP, besideCard, mapLayout } from './mapLayout';
+import { MAP, besideCard, chipSpots, mapLayout } from './mapLayout';
 
 const target = (name: string, more: Partial<Target> = {}): Target => ({
   name,
@@ -346,8 +346,8 @@ describe('besideCard', () => {
 
   it('puts what reaches the last card right beside it', () => {
     const { lift, middle } = besideCard(rest, 't12', ['skill'])!;
-    const { kindY } = mapLayout(map, groups, true, lift);
-    expect(Math.abs(kindY.skill + MAP.kind.h / 2 - middle)).toBeLessThanOrEqual(1);
+    const { kindY, kindH } = mapLayout(map, groups, true, lift);
+    expect(Math.abs(kindY.skill + kindH.skill / 2 - middle)).toBeLessThanOrEqual(1);
   });
 
   it('leaves the library where it is for a card at the top', () => {
@@ -356,5 +356,23 @@ describe('besideCard', () => {
 
   it('does not change how tall the whole map is', () => {
     expect(mapLayout(map, groups, true, 800).h).toBe(rest.h);
+  });
+});
+
+describe('mapLayout', () => {
+  const names = ['a', 'b', 'c', 'd'];
+  const map = build({ targets: names.map((n) => target(n)), matrix: [] });
+  const groups = map.dests.map((d) => ({ id: d.id, dests: [d] }));
+  const layout = mapLayout(map, groups, false);
+
+  it('gives a kind with nothing in it a short row', () => {
+    expect(layout.kindH.agent).toBe(MAP.kind.low);
+    expect(layout.kindY.extra - layout.kindY.agent).toBe(MAP.kind.low + MAP.kind.near);
+  });
+
+  it('moves a count along its line when another is already there', () => {
+    const [first, second] = layout.edges.filter((e) => e.out);
+    const spots = chipSpots([first, { ...second, spots: [first.spots[0], [900, 20]] }]);
+    expect(spots.get(second.id)).toEqual([900, 20]);
   });
 });

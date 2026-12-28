@@ -52,7 +52,16 @@ import {
   withSharers,
 } from './mapDraft';
 import { KIND_ICON, KIND_LABEL, kindColor } from './mapLabels';
-import { FEEDS, MAP, SOURCES, besideCard, mapLayout, type Edge, type Source } from './mapLayout';
+import {
+  FEEDS,
+  MAP,
+  SOURCES,
+  besideCard,
+  chipSpots,
+  mapLayout,
+  type Edge,
+  type Source,
+} from './mapLayout';
 import {
   KINDS,
   NO_DRAFT,
@@ -89,8 +98,12 @@ const FILE: Record<Source, string> = {
 };
 /** Logos a shared card shows before it counts the rest. */
 const LOGOS = 7;
+/** Past this many lines, only those a filter holds something back from say how many go along them. */
+const CHIPS = 14;
 /** Room a menu needs below its card before it opens above it instead. */
 const MENU_ROOM = 340;
+/** The kinds a sync covers besides skills. */
+const SYNCED = ['agent', 'extra', 'mcp', 'hooks'] as const;
 
 const pct = (n: number): CSSProperties => ({ opacity: n });
 const at = (x: number, y: number): CSSProperties => ({ transform: `translate(${x}px, ${y}px)` });
@@ -211,6 +224,7 @@ function LoadedMap({
     zoomOut,
     hold,
     toBox,
+    still,
   } = usePanZoom({
     h: layout.h,
     focus,
@@ -349,9 +363,13 @@ function LoadedMap({
   };
   // Passing over the gap between two cards should not flash the whole map back to full strength.
   const hovers = (id: string) => ({
+    // Zooming moves the cards under a pointer that stays put: that is not pointing at one.
     onMouseEnter: () => {
       clearTimeout(away.current);
-      if (!sel) setHover(id);
+      if (!sel && still()) setHover(id);
+    },
+    onMouseMove: () => {
+      if (!sel && hover !== id && still()) setHover(id);
     },
     onMouseLeave: () => {
       clearTimeout(away.current);
@@ -464,7 +482,9 @@ function LoadedMap({
       card && one?.kind === edge.kind ? fate(map, card.who[0], one.kind, one.key, draft) : null;
     const off = card && edge.kind === 'skill' && !skillsOn(card.who[0], draft);
     const absent = f?.why === 'none' && edge.kind !== 'mcp';
-    const dashed = offer || off || (f && !f.on);
+    // It can go there, and nothing does yet.
+    const bare = !!card && on && !f && card.got[edge.kind] === 0;
+    const dashed = offer || off || bare || (f && !f.on);
     const opacity = absent
       ? 0.1
       : offer
@@ -474,14 +494,64 @@ function LoadedMap({
           : f && !f.on
             ? 0.45
             : !act
-              ? 0.5
+              ? bare
+                ? 0.3
+                : 0.5
               : lit.has(edge.id)
-                ? 1
+                ? bare
+                  ? 0.6
+                  : 1
                 : 0.1;
     const labelled =
       card && !absent && !crowded && (offer || (on && lit.has(edge.id))) ? card : null;
-    return { edge, dashed: !!dashed, opacity, label: labelled, f, offer };
+    return { edge, dashed: !!dashed, opacity, label: labelled, f, offer, card, shown: on && !off };
   });
+  /* At rest a line says how many go along it. They stay in place while a card is lit, out of sight,
+     so coming back to rest does not play their entrance again. */
+  const counts = lines.flatMap(({ edge, card, shown }) => {
+    if (!card || !shown || one) return [];
+    const count = card.got[edge.kind];
+    const total = map.items[edge.kind].length;
+    const short = isFiltered(edge.kind) && count < total;
+    return count > 0 || short ? [{ edge, card, count, total, short }] : [];
+  });
+  const chips = counts.length > CHIPS ? counts.filter((c) => c.short) : counts;
+  const spots = chipSpots(chips.map((c) => c.edge));
+  const chip = ({ edge, card, count, total, short }: (typeof counts)[number]) => {
+    const [x, y] = spots.get(edge.id)!;
+    const filtered = isFiltered(edge.kind);
+    if (!short)
+      return (
+        <span
+          key={edge.id}
+          className={`ss-map-chip ${act ? 'off' : ''}`}
+          style={{ left: x, top: y, '--c': kindColor(edge.kind) } as CSSProperties}
+          aria-hidden="true"
+        >
+          {filtered ? `${count}/${total}` : count}
+        </span>
+      );
+    // The card says the same in words; this one opens what holds the rest back.
+    return (
+      <button
+        key={edge.id}
+        type="button"
+        className={`ss-map-chip short ${act ? 'off' : ''}`}
+        style={{ left: x, top: y }}
+        disabled={locked || !!act}
+        aria-label={`${t('relationMap.line', {
+          what: KIND_LABEL[edge.kind],
+          where: label(card.who),
+        })}: ${t('relationMap.label.count', { count, total })}`}
+        aria-expanded={menu?.type === 'line' && menu.edge === edge.id}
+        onClick={() =>
+          openMenu({ type: 'line', edge: edge.id, at: anchor(x, y - 10, y + 10, 272) })
+        }
+      >
+        {count}/{total}
+      </button>
+    );
+  };
 
   const lineLabel = ({ edge, label: card, f, offer }: (typeof lines)[number]) => {
     if (!card) return null;
@@ -562,21 +632,36 @@ function LoadedMap({
     const mine = one?.kind === kind ? one : null;
     const to = mine && spread(map, kind, mine.key, draft);
     const y = layout.kindY[kind];
+    const h = layout.kindH[kind];
+    const none = map.items[kind].length === 0;
     const opacity = dim(id);
     return (
-      <div key={id} className="ss-map-node" style={place(MAP.kind, y)}>
+      <div
+        key={id}
+        className="ss-map-node"
+        style={{
+          ...place({ ...MAP.kind, h }, y),
+          animationDelay: `${40 + KINDS.indexOf(kind) * 25}ms`,
+        }}
+      >
         <button
           type="button"
-          className="ss-map-card"
+          className={`ss-map-card ${none ? 'low' : ''}`}
           aria-pressed={picked === id}
           style={pct(opacity)}
           onClick={() => pick(id)}
           {...hovers(id)}
         >
-          <span className={`ss-cat ${kind}`}>
-            <Icon size={17} />
+          <span className={`ss-cat ${kind} ${none ? 'sm' : ''}`}>
+            <Icon size={none ? 14 : 17} />
           </span>
-          <span className="two pe-8">
+          {none && (
+            <>
+              <b>{KIND_LABEL[kind]}</b>
+              <small>{t('projects.content.none')}</small>
+            </>
+          )}
+          <span className="two pe-8" hidden={none}>
             <b className="truncate" title={mine ? nameOf(kind, mine.key) : undefined}>
               {mine ? nameOf(kind, mine.key) : KIND_LABEL[kind]}
             </b>
@@ -613,7 +698,7 @@ function LoadedMap({
                 openMenu({
                   type: 'find',
                   kind,
-                  at: anchor(MAP.kind.x + 150, y, y + MAP.kind.h, 300),
+                  at: anchor(MAP.kind.x + 150, y, y + h, 300),
                 })
               }
             />
@@ -632,7 +717,10 @@ function LoadedMap({
       <div
         key={dest.id}
         className="ss-map-node dest"
-        style={place({ ...MAP.dest, h: layout.cardH }, y)}
+        style={{
+          ...place({ ...MAP.dest, h: layout.cardH }, y),
+          animationDelay: `${120 + groups.indexOf(group) * 25}ms`,
+        }}
       >
         {children}
       </div>
@@ -641,27 +729,37 @@ function LoadedMap({
     const { who, apart, solo: out, got } = cards.get(group.id)!;
     const id = `d:${group.id}`;
     const first = who[0];
-    const total = map.items.skill.length;
     const onlyOff =
       one && fits(map, one.kind, first) && !fate(map, first, one.kind, one.key, draft).on;
     const opacity = onlyOff ? 0.6 : dim(id);
-    const waiting = !saving && who.some((d) => sync.late.has(d.id));
     const flag =
       !saving && who.some((d) => isChanged(d, draft))
         ? t('relationMap.flag.unsaved')
         : apart.length > 0
           ? t('relationMap.flag.apart', { name: label(apart) })
-          : waiting && !dirty
-            ? t('relationMap.flag.waiting')
-            : '';
-    const skills =
-      first.targets.length === 0
-        ? ''
-        : !skillsOn(first, draft)
-          ? t('targets.skillsOff')
-          : got.skill < total
-            ? t('relationMap.skillsOf', { count: got.skill, total })
-            : '';
+          : '';
+    const gets = KINDS.flatMap((k) => {
+      if (k === 'skill' && first.targets.length > 0 && !skillsOn(first, draft))
+        return [t('targets.skillsOff')];
+      if (got[k] === 0) return [];
+      const all = map.items[k].length;
+      return [`${isFiltered(k) && got[k] < all ? `${got[k]}/${all}` : got[k]} ${KIND_LABEL[k]}`];
+    });
+    // A sync does not cover plugins, and leaves out a part with conflicts: of those nothing is known.
+    const known =
+      sync.ready &&
+      !sync.running &&
+      !saving &&
+      !dirty &&
+      (first.targets.length > 0 || SYNCED.some((k) => got[k] > 0)) &&
+      !sync.blocked.some((b) => got[b.part] > 0);
+    const state = !known ? '' : who.some((d) => sync.late.has(d.id)) ? 'warn' : 'ok';
+    const status = (
+      <small className={`state ${state}`}>
+        {state && <b>{t(state === 'ok' ? 'targets.state.synced' : 'relationMap.flag.waiting')}</b>}
+        <span className="truncate">{gets.join(' · ') || t('projects.content.none')}</span>
+      </small>
+    );
     return node(
       <>
         <button
@@ -677,7 +775,6 @@ function LoadedMap({
               <span className="flex items-center gap-1.5">
                 <b>{label(who)}</b>
                 <small>{t('relationMap.same')}</small>
-                <small className="!text-ink-2">{skills}</small>
               </span>
               <span className="flex h-4 items-center gap-[7px]">
                 {who.slice(0, LOGOS).map((d) => (
@@ -685,6 +782,7 @@ function LoadedMap({
                 ))}
                 {who.length > LOGOS && <small>+{who.length - LOGOS}</small>}
               </span>
+              {status}
             </span>
           ) : (
             <>
@@ -695,7 +793,7 @@ function LoadedMap({
                   <AgentIcon target={first.id} size={19} />
                 )}
               </span>
-              <span className="two">
+              <span className={`two ${group.dests.length > 1 ? 'pe-8' : ''}`}>
                 <span className="flex items-center gap-1.5">
                   <b className="truncate">{first.name}</b>
                   {first.type === 'account' && (
@@ -705,12 +803,10 @@ function LoadedMap({
                   )}
                   {first.type === 'project' && <span className="ss-tag">{t('app.project')}</span>}
                 </span>
-                <span className="flex justify-between gap-2">
-                  <small className={`truncate ${out ? '' : 'font-mono'}`} title={first.path}>
-                    {out ? t('relationMap.only') : first.path}
-                  </small>
-                  <small className={`shrink-0 !text-ink-2 ${out ? 'me-9' : ''}`}>{skills}</small>
-                </span>
+                <small className={`truncate ${out ? '' : 'font-mono'}`} title={first.path}>
+                  {out ? t('relationMap.only') : first.path}
+                </small>
+                {status}
               </span>
             </>
           )}
@@ -742,10 +838,7 @@ function LoadedMap({
             />
           ))}
         {flag && (
-          <span
-            style={pct(opacity)}
-            className={`flag ${flag === t('relationMap.flag.waiting') ? 'warn' : ''}`}
-          >
+          <span style={pct(opacity)} className="flag">
             {flag}
           </span>
         )}
@@ -791,7 +884,7 @@ function LoadedMap({
             {t('layout.group.library')}
           </div>
           <div className="ss-map-head" style={at(MAP.dest.x, 0)}>
-            {t('layout.group.destinations')}
+            {t('layout.nav.targets')}
           </div>
           {/* A new set of cards slides into place first; its lines come in after. */}
           <svg
@@ -837,6 +930,7 @@ function LoadedMap({
           })}
           {KINDS.map(kindCard)}
           {map.dests.map(destCard)}
+          {chips.map(chip)}
           {lines.map(lineLabel)}
         </div>
         <div className="ss-map-fade" />

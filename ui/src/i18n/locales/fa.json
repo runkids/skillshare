@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} مورد",
   "relationMap.items.other": "{count} مورد",
   "relationMap.targets.other": "{count} هدف",
-  "relationMap.skillsOf": "{count} از {total} skill",
   "relationMap.reach": "به {to} مقصد",
   "relationMap.reachOf": "به {to} از {of} مقصد",
   "relationMap.find.label": "جستجو در {kind}",

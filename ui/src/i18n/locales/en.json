@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} item",
   "relationMap.items.other": "{count} items",
   "relationMap.targets.other": "{count} targets",
-  "relationMap.skillsOf": "{count} of {total} skills",
   "relationMap.reach": "goes to {to}",
   "relationMap.reachOf": "goes to {to} of {of}",
   "relationMap.find.label": "Search {kind}",

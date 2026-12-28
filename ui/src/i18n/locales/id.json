@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} item",
   "relationMap.items.other": "{count} item",
   "relationMap.targets.other": "{count} target",
-  "relationMap.skillsOf": "{count} dari {total} skill",
   "relationMap.reach": "ke {to} tujuan",
   "relationMap.reachOf": "ke {to} dari {of} tujuan",
   "relationMap.find.label": "Cari {kind}",

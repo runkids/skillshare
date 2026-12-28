@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} 个",
   "relationMap.items.other": "{count} 个",
   "relationMap.targets.other": "{count} 个目标",
-  "relationMap.skillsOf": "{count} / {total} 个 skill",
   "relationMap.reach": "到 {to} 个目的地",
   "relationMap.reachOf": "到 {to} / {of} 个目的地",
   "relationMap.find.label": "搜索 {kind}",

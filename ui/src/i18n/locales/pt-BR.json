@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count} item",
   "relationMap.items.other": "{count} itens",
   "relationMap.targets.other": "{count} destinos",
-  "relationMap.skillsOf": "{count} de {total} skills",
   "relationMap.reach": "vai para {to}",
   "relationMap.reachOf": "vai para {to} de {of}",
   "relationMap.find.label": "Buscar em {kind}",

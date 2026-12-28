@@ -14,11 +14,11 @@ const MAX = 2.5;
 const clamp = (k: number, max = MAX) => Math.max(MIN, Math.min(max, k));
 /** Room the buttons and the bar take at the bottom. */
 const FOOT = 60;
-/** How fast a wheel or pinch zoom catches up with the fingers, in ms: about two thirds of the way each. */
+/** How fast a wheel zoom catches up with its notches, in ms: about two thirds of the way each. */
 const EASE = 70;
 /** How much a pinch zooms, and the most one event may add: a trackpad sends many, some of them large. */
-const PINCH = 0.006;
-const PINCH_MAX = 20;
+const PINCH = 0.012;
+const PINCH_MAX = 60;
 /** Room kept around a card and what reaches it. */
 const PAD = 24;
 
@@ -59,6 +59,8 @@ export function usePanZoom({
   /** The library stands beside a card instead of at the top. */
   const lifted = useRef(false);
   const size = useRef('');
+  /** When a wheel or pinch last moved the map. */
+  const wheeled = useRef(0);
   /** Where the map was on screen before the box changed size on purpose. */
   const before = useRef<DOMRect | null>(null);
   const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(
@@ -210,9 +212,12 @@ export function usePanZoom({
   // Before the paint, so the library and the view set off together.
   useLayoutEffect(() => settle(false), [focused, h]);
 
-  /** Zooms by `f` and keeps the point under (cx, cy) where it is; the middle when none is given. */
+  /**
+   * Zooms by `f` and keeps the point under (cx, cy) where it is; the middle when none is given. A
+   * pinch is `direct`: the map stays under the fingers instead of catching up with them.
+   */
   const zoom = useCallback(
-    (f: number, at?: [number, number]) => {
+    (f: number, at?: [number, number], direct = false) => {
       const el = box.current;
       if (!el) return;
       const [cx, cy] = at ?? [el.clientWidth / 2, el.clientHeight / 2];
@@ -222,6 +227,7 @@ export function usePanZoom({
       const to = { k, x: cx - ((cx - x) * k) / was, y: cy - ((cy - y) * k) / was };
       if (!at) return go(to, true);
       goal.current = to;
+      if (direct) view.current = to;
       later();
     },
     [go, later],
@@ -253,10 +259,15 @@ export function usePanZoom({
             wheelDeltaY !== -3 * e.deltaY);
       }
       last = e.timeStamp;
+      wheeled.current = performance.now();
       moving();
       if (e.ctrlKey || e.metaKey || notched) {
         const pinched = Math.max(-PINCH_MAX, Math.min(PINCH_MAX, e.deltaY));
-        zoom(notched ? (e.deltaY > 0 ? 1 / 1.12 : 1.12) : Math.exp(-pinched * PINCH), spot(e));
+        zoom(
+          notched ? (e.deltaY > 0 ? 1 / 1.12 : 1.12) : Math.exp(-pinched * PINCH),
+          spot(e),
+          !notched,
+        );
         return;
       }
       whole.current = false;
@@ -272,8 +283,9 @@ export function usePanZoom({
     const onPinch = (e: Event) => {
       const { scale } = e as GestureEvent;
       e.preventDefault();
+      wheeled.current = performance.now();
       moving();
-      zoom((scale / pinch) ** 0.6, spot(e as GestureEvent));
+      zoom(scale / pinch, spot(e as GestureEvent), true);
       pinch = scale;
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -357,6 +369,8 @@ export function usePanZoom({
   };
 
   return {
+    /** False while a wheel or pinch moves the map: the cards then pass under a pointer that stays put. */
+    still: () => performance.now() - wheeled.current > 250,
     box,
     world,
     grid,

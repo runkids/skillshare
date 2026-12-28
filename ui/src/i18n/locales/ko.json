@@ -5107,7 +5107,6 @@
   "relationMap.items.one": "{count}개",
   "relationMap.items.other": "{count}개",
   "relationMap.targets.other": "대상 {count}개",
-  "relationMap.skillsOf": "skill {count} / {total}개",
   "relationMap.reach": "{to}곳으로",
   "relationMap.reachOf": "{of}곳 중 {to}곳으로",
   "relationMap.find.label": "{kind} 검색",

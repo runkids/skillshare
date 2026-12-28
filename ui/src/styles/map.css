@@ -127,7 +127,17 @@
     stroke-width: 1.75;
     stroke-linecap: round;
     pointer-events: none;
-    animation: fadeIn 0.18s ease-out 0.25s backwards;
+    animation: ss-map-draw 0.42s cubic-bezier(0.23, 1, 0.32, 1) 0.26s backwards;
+  }
+  /* The lines run out from the library to where they go. */
+  @keyframes ss-map-draw {
+    from {
+      opacity: 0;
+      clip-path: inset(-40px 82% -4000px 0);
+    }
+    to {
+      clip-path: inset(-40px 0 -4000px 0);
+    }
   }
   /* What moves on the map moves together, and with the map's own glide. */
   .ss-map-lines path {
@@ -144,6 +154,8 @@
     position: absolute;
     top: 0;
     left: 0;
+    /* Each column comes in after the one before it; the delay is set on the node. */
+    animation: fadeIn 0.2s ease-out backwards;
   }
   /* A faded card still covers the dots and lines behind it. */
   .ss-map-node:not(:empty)::before {
@@ -207,6 +219,49 @@
     gap: 2px;
     min-width: 0;
   }
+  /* A kind with nothing in it. */
+  .ss-map-card.low {
+    gap: 8px;
+    padding: 0 5px;
+    background: transparent;
+    border-style: dashed;
+    box-shadow: none;
+  }
+  .ss-map-card.low b {
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  /* Whether it is synced, and what it gets. */
+  .ss-map-card .state {
+    display: flex;
+    gap: 5px;
+    min-width: 0;
+    color: var(--ink-2);
+  }
+  .ss-map-card .state b {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    font-size: inherit;
+    line-height: inherit;
+    color: var(--ok);
+  }
+  .ss-map-card .state.warn b {
+    color: var(--warn);
+  }
+  .ss-map-card .state b::before {
+    width: 6px;
+    height: 6px;
+    content: '';
+    background: currentColor;
+    border-radius: 99px;
+  }
+  .ss-map-card .state b::after {
+    font-weight: 400;
+    content: '·';
+    color: var(--ink-3);
+  }
   .ss-map-card .logo {
     display: grid;
     flex: none;
@@ -242,10 +297,6 @@
     background: var(--accent-bg);
     border-radius: var(--r-tag);
     pointer-events: none;
-  }
-  .ss-map-node > .flag.warn {
-    color: var(--warn);
-    background: var(--warn-bg);
   }
 
   .ss-map-label {
@@ -286,6 +337,56 @@
   @starting-style {
     .ss-map-label {
       opacity: 0;
+    }
+  }
+
+  /* How many go along a line, where it ends. */
+  .ss-map-chip {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    /* In the colour of its line, which is set on it. */
+    color: var(--c);
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--c) 50%, var(--surface));
+    border-radius: 99px;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.12s;
+    animation: fadeIn 0.2s ease-out 0.5s backwards;
+  }
+  .ss-map-chip.off {
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* A filter holds some back: pressing it says which. */
+  .ss-map-chip.short {
+    color: var(--warn);
+    background: var(--warn-bg);
+    border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+    cursor: pointer;
+    pointer-events: auto;
+    transition:
+      opacity 0.12s,
+      border-color 0.12s,
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .ss-map-chip.short:active {
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+  .ss-map-chip.short[aria-expanded='true'] {
+    border-color: var(--warn);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-map-chip.short:hover {
+      border-color: var(--warn);
     }
   }
 
@@ -613,6 +714,9 @@
     }
     .ss-map-lines path {
       transition: opacity 0.12s;
+    }
+    .ss-map-lines {
+      animation-name: fadeIn;
     }
     .ss-map-menu,
     .ss-map-bar {
