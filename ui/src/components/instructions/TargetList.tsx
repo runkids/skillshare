@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Search, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import type {
   InstructionsMode,
   SharedInstructionsFile,
@@ -14,6 +14,7 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import { targetLabel } from '../mcp/mcpView';
+import Reveal from '../Reveal';
 import { Select } from '../Select';
 import Switch from '../Switch';
 import Tooltip from '../Tooltip';
@@ -80,6 +81,8 @@ export default function TargetList({
   const name = file.name;
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState<Partial<Record<Group, boolean>>>({});
+  // Only a click on a group moves it: groups open on arrival, or opened by a search, are just there.
+  const [moves, setMoves] = useState(false);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
   const isOn = (tg: SharedInstructionsTarget) => !tg.same_as && usesOf(tg).includes(name);
 
@@ -330,7 +333,10 @@ export default function TargetList({
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setMoves(false);
+                  setQuery(e.target.value);
+                }}
                 placeholder={t('instructions.search.targets')}
                 aria-label={t('instructions.search.targets')}
               />
@@ -340,36 +346,50 @@ export default function TargetList({
             <div className="ss-r text-[13px] text-ink-3">{t('instructions.search.none')}</div>
           )}
           {groups.map((g) => (
-            <div key={g.id} className="contents">
-              <div className="ss-gh !gap-3">
+            <Fragment key={g.id}>
+              <div
+                className={`group ss-r !min-h-11 !py-1.5 ${wanted ? '' : 'link'} ${moves ? 'transition-colors duration-200' : ''} ${g.open ? 'bg-sunken' : ''}`}
+              >
                 <button
                   type="button"
                   aria-expanded={g.open}
                   disabled={Boolean(wanted)}
-                  className="flex min-h-7 min-w-0 flex-1 items-center gap-2.5 text-start"
-                  onClick={() => setOpened((prev) => ({ ...prev, [g.id]: !g.open }))}
+                  className="flex min-h-7 min-w-0 flex-1 items-center gap-2.5 text-start text-[13px] after:absolute after:inset-0"
+                  onClick={() => {
+                    setMoves(true);
+                    setOpened((prev) => ({ ...prev, [g.id]: !g.open }));
+                  }}
                 >
-                  {g.open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  <ChevronRight
+                    size={15}
+                    className={`shrink-0 text-ink-3 ${moves ? 'transition-transform' : ''} duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${g.open ? 'rotate-90' : ''}`}
+                  />
                   <span className={`ss-st ${g.tone}`}>{g.label}</span>
                   <span className="ss-cnt">{g.rows.length}</span>
-                  {!g.open && (
-                    <AgentStack
-                      targets={g.rows.map((tg) => tg.name)}
-                      max={6}
-                      showRest
-                      size="sm"
-                      aria-hidden="true"
-                    />
-                  )}
+                  <AgentStack
+                    targets={g.rows.map((tg) => tg.name)}
+                    max={6}
+                    showRest
+                    className={`ms-auto group-hover:[&>.ss-at]:shadow-[0_0_0_2px_var(--sunken)] ${moves ? 'transition-opacity duration-200' : ''} ${g.open ? 'opacity-0' : ''}`}
+                    aria-hidden="true"
+                  />
                 </button>
                 {g.id === 'stale' && onSyncAll && (
-                  <Button variant="primary" size="sm" disabled={busy} onClick={onSyncAll}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="relative z-10"
+                    disabled={busy}
+                    onClick={onSyncAll}
+                  >
                     {t('instructions.sync.all')}
                   </Button>
                 )}
               </div>
-              {g.open && g.rows.map(row)}
-            </div>
+              <Reveal open={g.open} className={`ss-rv ${moves ? '' : '!transition-none'}`}>
+                {g.open ? g.rows.map(row) : null}
+              </Reveal>
+            </Fragment>
           ))}
         </>
       )}

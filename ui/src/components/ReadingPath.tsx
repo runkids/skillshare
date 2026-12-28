@@ -16,6 +16,7 @@ import AgentStack from './AgentStack';
 import AgentTile from './AgentTile';
 import Button from './Button';
 import Pile from './Pile';
+import Reveal from './Reveal';
 import Tooltip from './Tooltip';
 import Wire from './Wire';
 
@@ -355,13 +356,13 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
           {t(closed ? 'readingPath.open' : 'readingPath.close')}
         </Button>
       </div>
-      {!closed && (
+      <Reveal open={!closed} still>
         <div className="hidden px-5 py-6 @min-[820px]:block">
           <div ref={measure}>
             {picture && <Picture picture={picture} width={width} page={page} />}
           </div>
         </div>
-      )}
+      </Reveal>
     </section>
   );
 }

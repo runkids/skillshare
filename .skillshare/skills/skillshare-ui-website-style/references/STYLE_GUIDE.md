@@ -132,12 +132,12 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | Context | Value |
 |---------|-------|
 | Page entry | `animate-page-in`: a 120ms fade with no movement, since navigation is frequent |
-| In-page reveal (status swap, expanded group) | `animate-fade-in` |
+| In-page reveal (status swap) | `animate-fade-in` |
 | Dialog, dropdown | `animate-dialog-in`, `animate-dropdown-in` (it scales, so give the menu an `origin-*` class or `transformOrigin` at the corner touching its trigger); render the menu through `useMenuPresence(open)` (`hooks/usePresence`) so closing fades out with `animate-dropdown-out`; close a menu or popover on outside mousedown and Escape with `useDismiss(ref, open, close)` (`hooks/useDismiss`), where `ref` contains the trigger |
 | Layer its caller unmounts (dialog, floating bar) | `DialogShell` already exits through `dialogGhost`; a `.ss-bulk` takes `ref={bulkGhost}` (`lib/exitGhost`), which plays the exit on a frozen copy; a hand-made overlay takes `ref={dialogGhost}`. No copy plays when the layer's page goes with it |
 | Toast | `useToast()` already renders `.ss-toast` with `animate-toast-in` (rises 12px over 320ms) |
 | Springy control (switch knob, segment pill, settling divider) | `var(--spring)` (critically damped, duration 1.23 x response) or `var(--spring-bounce)` |
-| Block that opens and closes (disclosure, status note) | `Reveal`. Give a note for a quick operation a `delay-[400ms]` while open, so a fast run never bobs the content below |
+| Block that opens and closes (disclosure, status note) | `Reveal`, with one chevron that rotates instead of two that swap. Add `still` when the block can mount already open (a default, a search result), so only a click moves it, and `ss-rv` when its children are `.ss-r` rows. In a parent with a `gap`, cancel it with a negative margin on the `Reveal` and put it back on the content. Give a note for a quick operation a `delay-[400ms]` while open, so a fast run never bobs the content below |
 | Hover and press | Built into `.ss-btn`, `.ss-ib`, `.ss-r.link`, `.ss-counts`. Add none. In Clean, a `.ss-r.link` followed by its `.ss-r.fold` hovers a step toward the ink so it stays apart from the fold. Playful hover lifts only under `(hover: hover) and (pointer: fine)` |
 | Style or mode switch | `html.theme-transitioning`, applied by `ThemeContext` |
 

@@ -7,6 +7,7 @@ import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import OptionList from '../OptionList';
+import Reveal from '../Reveal';
 
 const MODES = ['dream', 'organize'] as const;
 
@@ -55,14 +56,14 @@ export default function OrganizeDialog({ root, onClose }: { root: string; onClos
             </li>
           ))}
         </ol>
-        {showPrompt && (
+        <Reveal open={showPrompt} className="-mt-5">
           <div
             id={promptId}
-            className="ss-code max-h-72 !overflow-y-auto whitespace-pre-wrap break-words"
+            className="ss-code mt-5 max-h-72 !overflow-y-auto whitespace-pre-wrap break-words"
           >
             {prompt}
           </div>
-        )}
+        </Reveal>
       </div>
       <div className="df justify-between">
         <Button
@@ -72,7 +73,10 @@ export default function OrganizeDialog({ root, onClose }: { root: string; onClos
           aria-controls={promptId}
           onClick={() => setShowPrompt(!showPrompt)}
         >
-          <ChevronDown size={14} className={showPrompt ? 'rotate-180' : ''} />
+          <ChevronDown
+            size={14}
+            className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${showPrompt ? 'rotate-180' : ''}`}
+          />
           {t(showPrompt ? 'memory.hidePrompt' : 'memory.showPrompt')}
         </Button>
         <CopyButton

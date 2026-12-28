@@ -2089,7 +2089,6 @@
   "mcp.openFolder": "開啟資料夾",
   "mcp.viewFile": "檢視檔案",
   "mcp.openedFolder": "已開啟資料夾",
-  "mcp.moreFiles": "還有 {count} 個",
   "mcp.format": "格式化",
   "mcp.fileDetected": "已偵測",
   "mcp.chooseAgents": "選擇哪些 agent 要接收 {name}",

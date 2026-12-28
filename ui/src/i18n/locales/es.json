@@ -2089,7 +2089,6 @@
   "mcp.openFolder": "Abrir carpeta",
   "mcp.viewFile": "Ver archivo",
   "mcp.openedFolder": "Carpeta abierta",
-  "mcp.moreFiles": "{count} más",
   "mcp.format": "Formatear",
   "mcp.fileDetected": "detectado",
   "mcp.chooseAgents": "Elige qué agents reciben {name}",
