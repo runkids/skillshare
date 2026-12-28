@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gofrs/flock"
 )
 
 func writeFileAt(t *testing.T, path, content string) {
@@ -68,7 +70,7 @@ func TestRestore_SharedNameKeepsKindsApart(t *testing.T) {
 	if err != nil || len(summaries) != 2 || summaries[0].Entry == summaries[1].Entry {
 		t.Errorf("summaries = %+v, %v; want one for each kind", summaries, err)
 	}
-	if versions, _ := ListBackupVersions(dir, AgentsEntry("claude")); len(versions) != 1 || versions[0].Dir != newer {
+	if versions, _ := ListBackupVersions(dir, AgentsEntry("claude"), EntryIn); len(versions) != 1 || versions[0].Dir != newer {
 		t.Errorf("versions of the agents = %+v, want only %s", versions, newer)
 	}
 }
@@ -419,5 +421,35 @@ func TestCreateInDirAt_SameSecondAtTheSameTime(t *testing.T) {
 	}
 	if backups, err := ListInDir(dir); err != nil || len(backups) != contents {
 		t.Errorf("%d snapshots, %v; want one for each of the %d contents", len(backups), err, contents)
+	}
+}
+
+// Only one backup at a time may publish: while another one does, it waits.
+func TestCreateInDir_WaitsToPublish(t *testing.T) {
+	root := t.TempDir()
+	dir, target := filepath.Join(root, "backups"), filepath.Join(root, "skills")
+	writeFileAt(t, filepath.Join(target, "mine", "SKILL.md"), "skill")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	other := flock.New(filepath.Join(dir, publishLockName))
+	if err := other.RLock(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := CreateInDir(dir, SkillsEntry("claude"), target, "")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("published while another backup did: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := other.Unlock(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Error(err)
 	}
 }

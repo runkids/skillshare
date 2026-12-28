@@ -68,6 +68,7 @@ internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
 internal/backup/backup.go	createInDir	os.MkdirTemp	backupDir	backup
 internal/backup/backup.go	createInDir	os.RemoveAll	stagingPath	backup
+internal/backup/backup.go	publish	os.Chmod	lockPath	backup
 internal/backup/backup.go	publish	os.MkdirAll	timestampDir	backup
 internal/backup/backup.go	publish	os.Rename	stagingPath, backupPath	backup
 internal/backup/backup.go	removeDirIfEmpty	os.Remove	path	backup

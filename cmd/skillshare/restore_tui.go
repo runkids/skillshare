@@ -471,7 +471,7 @@ func (m restoreTUIModel) activeListIndex() int {
 }
 
 func (m restoreTUIModel) enterVersionPhase() (tea.Model, tea.Cmd) {
-	versions, err := backup.ListBackupVersionsLite(m.backupDir, m.selectedTarget)
+	versions, err := backup.ListBackupVersionsLite(m.backupDir, m.selectedTarget, entryReader(m.targets))
 	if err != nil || len(versions) == 0 {
 		// No versions left — refresh target list and go back
 		m.refreshTargetList()

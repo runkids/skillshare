@@ -316,7 +316,8 @@ func TestEntryReader_BackupsWithoutARecord(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "2025-01-01_00-00-00", "work-agents", "mine"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	read := entryReader(map[string]config.TargetConfig{"work-agents": {}})
+	targets := map[string]config.TargetConfig{"work-agents": {}}
+	read := entryReader(targets)
 	summaries, err := backup.ListTargetsWithBackups(dir, read)
 	if err != nil || len(summaries) != 1 || summaries[0].Entry != backup.SkillsEntry("work-agents") {
 		t.Errorf("summaries = %+v, %v; want the skills of work-agents", summaries, err)
@@ -327,6 +328,14 @@ func TestEntryReader_BackupsWithoutARecord(t *testing.T) {
 	}
 	if got := backupLabels(backups[0], read); got[0] != "work-agents (skills)" {
 		t.Errorf("label = %q, want it marked as skills", got[0])
+	}
+
+	// The list of its backups opens from the target list.
+	model := newRestoreTUIModel(summaries, dir, targets, filepath.Join(dir, "config.yaml"))
+	next, _ := model.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	next, _ = next.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m := next.(restoreTUIModel); m.phase != phaseVersionList || len(m.versionItems) != 1 {
+		t.Errorf("phase %v with %d backups, want the list with one", m.phase, len(m.versionItems))
 	}
 }
 

@@ -221,16 +221,17 @@ type BackupVersion struct {
 }
 
 // ListBackupVersions returns all backup versions of an entry, newest first.
+// entryIn is the one ListTargetsWithBackups was called with, so both agree.
 // Returns nil, nil for a non-existent directory.
-func ListBackupVersions(backupDir string, e Entry) ([]BackupVersion, error) {
-	return listBackupVersions(backupDir, e, true)
+func ListBackupVersions(backupDir string, e Entry, entryIn func(snapshotDir, name string) Entry) ([]BackupVersion, error) {
+	return listBackupVersions(backupDir, e, entryIn, true)
 }
 
 // ListBackupVersionsLite is like ListBackupVersions but skips the expensive
 // dirSize() walk. Versions will have TotalSize = -1. Use this for TUI list
 // population where size is computed lazily on demand.
-func ListBackupVersionsLite(backupDir string, e Entry) ([]BackupVersion, error) {
-	return listBackupVersions(backupDir, e, false)
+func ListBackupVersionsLite(backupDir string, e Entry, entryIn func(snapshotDir, name string) Entry) ([]BackupVersion, error) {
+	return listBackupVersions(backupDir, e, entryIn, false)
 }
 
 // DirSize calculates the total size of a directory by walking all files.
@@ -239,7 +240,7 @@ func DirSize(path string) int64 {
 	return dirSize(path)
 }
 
-func listBackupVersions(backupDir string, e Entry, computeSize bool) ([]BackupVersion, error) {
+func listBackupVersions(backupDir string, e Entry, entryIn func(snapshotDir, name string) Entry, computeSize bool) ([]BackupVersion, error) {
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -265,8 +266,7 @@ func listBackupVersions(backupDir string, e Entry, computeSize bool) ([]BackupVe
 		if statErr != nil || !info.IsDir() {
 			continue
 		}
-		made, _ := readRecord(snapshot, e.Name())
-		if made.entry(e.Name()) != e {
+		if entryIn(snapshot, e.Name()) != e {
 			continue
 		}
 
@@ -290,7 +290,7 @@ func listBackupVersions(backupDir string, e Entry, computeSize bool) ([]BackupVe
 		}
 
 		madeFrom := ""
-		if made != nil {
+		if made, _ := readRecord(snapshot, e.Name()); made != nil {
 			madeFrom = made.Path
 		}
 

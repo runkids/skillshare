@@ -508,7 +508,7 @@ func TestListTargetsWithBackups_SkipsFiles(t *testing.T) {
 func TestListBackupVersions_Empty(t *testing.T) {
 	dir := t.TempDir()
 
-	result, err := ListBackupVersions(dir, SkillsEntry("claude"))
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -518,7 +518,7 @@ func TestListBackupVersions_Empty(t *testing.T) {
 }
 
 func TestListBackupVersions_NonExistentDir(t *testing.T) {
-	result, err := ListBackupVersions("/nonexistent/path/backups", SkillsEntry("claude"))
+	result, err := ListBackupVersions("/nonexistent/path/backups", SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error for non-existent dir: %v", err)
 	}
@@ -545,7 +545,7 @@ func TestListBackupVersions_ReturnsSkillInfo(t *testing.T) {
 	writeTestFile(t, filepath.Join(skillDir2a, "SKILL.md"), "# Skill A")
 	writeTestFile(t, filepath.Join(skillDir2b, "SKILL.md"), "# Skill B content here")
 
-	result, err := ListBackupVersions(dir, SkillsEntry("claude"))
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -607,7 +607,7 @@ func TestListBackupVersions_IgnoresOtherTargets(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ts, "claude", "skill-x"), 0755)
 	os.MkdirAll(filepath.Join(dir, ts, "cursor", "skill-y"), 0755)
 
-	result, err := ListBackupVersions(dir, SkillsEntry("claude"))
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -633,7 +633,7 @@ func TestListBackupVersions_SkipsInvalidTimestamps(t *testing.T) {
 	// Plain file at top level
 	writeTestFile(t, filepath.Join(dir, "notes.txt"), "ignore")
 
-	result, err := ListBackupVersions(dir, SkillsEntry("claude"))
+	result, err := ListBackupVersions(dir, SkillsEntry("claude"), EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

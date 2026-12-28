@@ -103,7 +103,7 @@ func (s *Server) backupRestoreDest(snapshotDir, name string, targets map[string]
 // noRestoreDest says why backupRestoreDest found no directory.
 func noRestoreDest(entry backup.Entry, targets map[string]config.TargetConfig) string {
 	if _, ok := targets[entry.Target]; ok && entry.Kind == backup.KindAgents {
-		return "target " + entry.Target + " has no agents folder"
+		return "target " + entry.Target + " has no agents folder; set one for it to restore this backup"
 	}
 	return "target not found: " + entry.Target
 }

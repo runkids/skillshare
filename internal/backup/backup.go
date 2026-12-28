@@ -138,12 +138,15 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 // from. One writer does this at a time, so two backups of one second neither
 // take the same place nor miss that the other already saved the same content.
 func publish(backupDir, stagingPath, name string, origin record, at time.Time) (string, error) {
-	// Readable for everyone: a run with sudo must not lock the user out.
-	lock := flock.New(filepath.Join(backupDir, publishLockName), flock.SetPermissions(0644))
+	lockPath := filepath.Join(backupDir, publishLockName)
+	lock := flock.New(lockPath)
 	if err := lock.Lock(); err != nil {
 		return "", fmt.Errorf("lock backup directory: %w", err)
 	}
 	defer lock.Unlock() //nolint:errcheck
+	// Readable for everyone, whatever the umask: a run with sudo must not lock the
+	// user out. Only the owner of the file can do this.
+	_ = os.Chmod(lockPath, 0644)
 
 	// Snapshot names have a precision of one second. When this folder name already
 	// has one for that second, other content, or the same from another folder or of
