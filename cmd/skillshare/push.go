@@ -94,32 +94,31 @@ func changesToCommit(sourcePath, skills string, dryRun bool, spinner *ui.Spinner
 		spinner.Stop()
 		ui.Warning("%s", warning)
 	}
-	if dryRun {
-		changes, err := gitops.PreviewStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
-		if err != nil {
-			return "", fmt.Errorf("failed to check git status: %w", err)
+	getStatus := gitops.PreviewStatus
+	if !dryRun {
+		getStatus = gitops.CommitStatus
+		if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
+			return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
 		}
-		return changes, nil
 	}
-	if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
-		return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
+	changes, err := getStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
+	if err != nil {
+		return "", fmt.Errorf("failed to check git status: %w", err)
 	}
-	return getGitChanges(sourcePath, skills)
+	return changes, nil
 }
 
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
-	cmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
-	cmd.Dir = sourcePath
-	if err := cmd.Run(); err != nil {
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
 		spinner.Fail("Failed to stage changes")
 		return fmt.Errorf("failed to stage changes: %w", err)
 	}
 
 	spinner.Update("Committing...")
-	cmd = gitenv.Command("commit", "-m", message)
+	cmd := gitenv.Command("commit", "-m", message)
 	cmd.Dir = sourcePath
 	if err := cmd.Run(); err != nil {
 		spinner.Fail("Failed to commit")

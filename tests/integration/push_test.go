@@ -556,3 +556,40 @@ func TestGitDryRunUnicodePaths(t *testing.T) {
 		preview.AssertAnyOutputContains(t, "+ 日本語　メモ/SKILL.md")
 	}
 }
+
+func TestCommitAndPushLeavePythonCachesLocal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	src := sb.SourcePath
+	cache := filepath.Join(src, "own", "__pycache__", "helpers.cpython-311.pyc")
+	sb.WriteFile(filepath.Join(src, "own", "SKILL.md"), "# Own")
+	sb.WriteFile(cache, "old")
+	initGitRepo(t, src)
+	run(t, src, "git", "remote", "add", "origin", testutil.SetupBareRemoteRepo(t, sb.Root))
+	sb.WriteFile(cache, "staged")
+	run(t, src, "git", "add", "--", cache)
+	sb.WriteFile(cache, "regenerated")
+	sb.WriteFile(filepath.Join(src, "other.pyc"), "local")
+	sb.WriteFile(filepath.Join(src, "own", "__pycache__", "temp"), "local")
+
+	index := testutil.RunGit(t, src, "write-tree")
+	preview := sb.RunCLI("commit", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "- own/__pycache__/helpers.cpython-311.pyc")
+	if testutil.RunGit(t, src, "write-tree") != index {
+		t.Fatal("preview changed the staged cache")
+	}
+	sb.RunCLI("commit").AssertSuccess(t)
+	if data, err := os.ReadFile(cache); err != nil || string(data) != "regenerated" {
+		t.Fatalf("local cache = %q, %v", data, err)
+	}
+	sb.WriteFile(filepath.Join(src, "own", "helpers.py"), "x = 1")
+	sb.RunCLI("push").AssertSuccess(t)
+	cmd := exec.Command("git", "ls-tree", "-r", "--name-only", "HEAD")
+	cmd.Dir = src
+	if out, err := cmd.Output(); err != nil || string(out) != "own/SKILL.md\nown/helpers.py\n" {
+		t.Fatalf("unexpected committed files: %q, %v", out, err)
+	}
+	sb.RunCLI("push", "--dry-run").AssertAnyOutputContains(t, "nothing to commit")
+}

@@ -34,6 +34,8 @@ flowchart TD
 
 `.skillignore.local` và `.agentignore.local` chưa được theo dõi vẫn ở cục bộ. Git vẫn bao gồm thay đổi đối với các bản sao đã được theo dõi. Hãy giải quyết xung đột hợp nhất trước, ngay cả đối với chạy thử.
 
+Skillshare bỏ qua bộ nhớ đệm Python (`__pycache__/` và `*.pyc`) mà không cảnh báo. Commit tiếp theo ngừng theo dõi các tệp thông thường khớp với các mẫu này và giữ bản sao cục bộ. Khi pull trên máy khác, các bản sao này có thể bị xóa.
+
 Nếu Git bỏ qua các tệp chưa được theo dõi trong thư mục kỹ năng, cảnh báo sẽ liệt kê tối đa 5 đường dẫn, kể cả khi chạy thử. Các tệp này chỉ có trên máy cục bộ. Nếu máy khác cần chúng, hãy kiểm tra `.gitignore` của kỹ năng và các quy tắc bỏ qua toàn cục của Git.
 
 `commit` stage các thay đổi đủ điều kiện trong repo Git đã cấu hình, ngoại trừ [thư mục còn sót lại](./doctor.md#environment) từ một lần ghi bị gián đoạn, và tạo một git commit. Nó không yêu cầu remote và không bao giờ chạy `git push`. Trong khi một lần hợp nhất có xung đột chưa giải quyết, `commit` dừng lại và nêu tên các file; hãy hoàn tất việc hợp nhất bằng `git add` và `git commit` trước.

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -444,8 +445,7 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 	return changes, nil
 }
 
-// IsDirty checks if repo has uncommitted changes. For the source repo, pass
-// SourcePathspec.
+// IsDirty checks a tracked repository. For the source use GetStatus with SourcePathspec.
 func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 	// The user's status.showUntrackedFiles=no must not hide new files.
 	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=normal"}, pathspec...)...)
@@ -461,24 +461,13 @@ func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 	return strings.TrimSpace(string(out)) != "", nil
 }
 
-// GetDirtyFiles returns list of modified files. For the source repo, pass
-// SourcePathspec.
+// GetDirtyFiles lists source changes with the same exclusions as commit.
 func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
-	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "-c", "core.quotePath=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
-	cmd.Dir = repoPath
-	out, err := cmd.Output()
-	if err != nil {
+	status, err := GetStatus(repoPath, pathspec...)
+	if err != nil || status == "" {
 		return nil, err
 	}
-
-	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	var files []string
-	for _, line := range lines {
-		if line != "" {
-			files = append(files, line)
-		}
-	}
-	return files, nil
+	return strings.Split(status, "\n"), nil
 }
 
 // LocalChange is one path that git status reports.
@@ -618,9 +607,42 @@ func StageAll(dir, skills, operation string, warn func(string)) error {
 	for _, warning := range SourceLinkWarnings(dir, skills, operation) {
 		warn(warning)
 	}
-	cmd := gitenv.Command(append([]string{"add", "-A"}, SourcePathspec(dir, skills)...)...)
+	return StageSource(dir, skills)
+}
+
+// StageSource also keeps caches local in repos without Python ignore rules.
+func StageSource(dir, skills string) error {
+	remove, err := indexedCaches(dir)
+	if err != nil {
+		return err
+	}
+	if err := untrackCaches(dir, remove, nil); err != nil {
+		return err
+	}
+	spec := SourcePathspec(dir, skills)
+	caches, err := listLocalFiles(dir, "--others", "--exclude-standard", "--", cacheFiles, bytecodeFiles)
+	if err != nil {
+		return err
+	}
+	var cmd *exec.Cmd
+	if len(caches) == 0 {
+		cmd = gitenv.Command(append([]string{"add", "-A"}, spec...)...)
+	} else {
+		// Only exclude untracked paths. Tracked symlinks still need staging.
+		if len(spec) == 0 {
+			spec = []string{"--", ":/"}
+		}
+		for _, path := range caches {
+			spec = append(spec, ":(exclude,literal)"+path)
+		}
+		cmd = gitenv.Command("add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul")
+		cmd.Stdin = strings.NewReader(strings.Join(spec[1:], "\x00") + "\x00")
+	}
 	cmd.Dir = dir
-	return cmd.Run()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git add failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // Commit creates a commit with the given message
@@ -851,7 +873,7 @@ func previewStatusArgs(pathspec []string) []string {
 	return append([]string{"-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"}, pathspec...)
 }
 
-// GetStatus returns git status --porcelain output with every untracked file on
+// GetStatus returns source status without untracked Python caches. Each file gets
 // a line of its own, whatever the user's status.showUntrackedFiles says. For the
 // source repo, pass SourcePathspec.
 func GetStatus(dir string, pathspec ...string) (string, error) {
@@ -861,7 +883,18 @@ func GetStatus(dir string, pathspec ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSuffix(string(out), "\n"), nil
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	return strings.Join(slices.DeleteFunc(lines, untrackedCache), "\n"), nil
+}
+
+// Keep tracked changes visible, including staged deletions with a local copy.
+func untrackedCache(line string) bool {
+	path, ok := strings.CutPrefix(line, "?? ")
+	if !ok {
+		return false
+	}
+	path = strings.Trim(path, "\"")
+	return strings.Contains("/"+path, "/__pycache__/") || strings.HasSuffix(path, ".pyc")
 }
 
 // HasUpstream checks if the current branch has upstream tracking configured.

@@ -20,6 +20,7 @@ func IgnoredSkillWarnings(root, skills string) []string {
 	}
 	cmd := gitenv.Command("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--",
 		":(literal)"+filepath.ToSlash(rel), ":(exclude,glob)**/.git.disabled", ":(exclude,glob)**/.git.disabled/**",
+		":(exclude,glob)**/__pycache__/**", ":(exclude,glob)**/*.pyc",
 		":(exclude,glob)**/.skillignore.local", ":(exclude,glob)**/.agentignore.local")
 	cmd.Dir = root
 	out, err := cmd.Output()
