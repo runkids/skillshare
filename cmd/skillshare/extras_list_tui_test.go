@@ -206,6 +206,14 @@ func TestExtrasDoSync_BackupWarning(t *testing.T) {
 				t.Fatal(err)
 			}
 			extra.Targets[0].Mode = "import"
+			if _, err := m.doSync(extra.Name, ""); err == nil || !strings.Contains(err.Error(), "edited by hand") {
+				t.Fatalf("switch to import should protect the edit: %v", err)
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != string(edited) {
+				t.Fatalf("refused import changed the file: %q, %v", got, err)
+			}
+			// Whole-file replacement still backs up the edited block and reports it.
+			extra.Targets[0].Mode = "copy"
 			var failingDir string
 			if scenario == "later failure" {
 				failingDir = t.TempDir()

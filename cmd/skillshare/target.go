@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
+	"skillshare/internal/plugin"
 	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/theme"
@@ -536,15 +537,8 @@ func targetRemove(args []string) error {
 				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
 			}
 		}
-		// Read the MCP config before it is saved without the target: afterwards its
-		// own name no longer resolves, so the config no longer loads.
 		if target.Agent != "" {
-			if warning := mcp.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				warnings = append(warnings, warning)
-			}
-			if warning := hooks.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				warnings = append(warnings, warning)
-			}
+			warnings = append(warnings, accountRemovalWarnings(targetName)...)
 		}
 		delete(cfg.Targets, targetName)
 		removed++
@@ -587,6 +581,16 @@ func previewUnavailable(path, sourcePath string, force bool) string {
 	}
 }
 
+func accountRemovalWarnings(name string) []string {
+	var warnings []string
+	for _, warn := range []func(string, string) string{mcp.ReferenceWarning, hooks.ReferenceWarning, plugin.ReferenceWarning} {
+		if warning := warn(config.ConfigPath(), name); warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	return warnings
+}
+
 func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	var warnings []string
@@ -596,6 +600,9 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error
 	}
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
+		if target.Agent != "" {
+			warnings = append(warnings, accountRemovalWarnings(targetName)...)
+		}
 		if !target.SkillsConfig().IsEnabled() {
 			ui.Row(ui.MarkNone, targetName, "would remove from config · skills off, folder left as is", width)
 			continue

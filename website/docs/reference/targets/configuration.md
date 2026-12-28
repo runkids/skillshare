@@ -1029,7 +1029,7 @@ audit:
 | `strict` | `HIGH` | `global` | Stricter blocking for security-conscious teams |
 | `permissive` | `CRITICAL` | `legacy` | Advisory-only, minimal blocking |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flags → project config → global config → profile defaults.
 

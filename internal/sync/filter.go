@@ -384,6 +384,22 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string, pr
 	return selection
 }
 
+// An explicit empty YAML list parses as nil (all tools). Invalid targets and
+// a lone unsupported wildcard must neither deploy nor prune a previous copy.
+func holdTarget(targets []string) bool {
+	return targets != nil && (len(targets) == 0 || (len(targets) == 1 && targets[0] == "*"))
+}
+
+func targetRestrictionWarning(targets []string) string {
+	if targets != nil && len(targets) == 0 {
+		return "invalid frontmatter targets. Check the YAML and use a target name or a list of names"
+	}
+	if slices.Contains(targets, "*") {
+		return "targets does not support the wildcard *. List target names or omit targets for all tools"
+	}
+	return ""
+}
+
 // FilterAgentsByTarget removes agents whose frontmatter targets field does not
 // include the given target name. Agents with nil Targets (no field declared)
 // pass through unconditionally. Uses the same explicit target matching as skill selection.
@@ -408,4 +424,54 @@ func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName strin
 		}
 	}
 	return filtered
+}
+
+// SelectTargetAgents applies frontmatter restrictions and native format
+// checks after include/exclude. Extensions validate their own input.
+func SelectTargetAgents(agents []resource.DiscoveredResource, name string, ac config.ResourceTargetConfig) ([]resource.DiscoveredResource, []string) {
+	selected := FilterAgentsForScope(agents, name, ac.ProjectScope)
+	var warnings []string
+	kept := selected[:0]
+	for _, agent := range selected {
+		if warning := AgentCompatibilityWarning(agent, name, ac); warning != "" {
+			warnings = append(warnings, warning)
+			continue
+		}
+		kept = append(kept, agent)
+	}
+	return kept, warnings
+}
+
+// AgentCompatibilityWarning explains why a per-file delivery is skipped.
+func AgentCompatibilityWarning(agent resource.DiscoveredResource, name string, ac config.ResourceTargetConfig) string {
+	if !agent.NonMappingTools || ac.Mode == "symlink" || !nativeOpenCode(name, ac) {
+		return ""
+	}
+	return fmt.Sprintf("%s: skipped %s because OpenCode expects a tools mapping. opencode-agents cannot convert Claude tool restrictions. Use a separate agent with permission and targets: [opencode]", name, agent.RelPath)
+}
+
+func nativeOpenCode(name string, ac config.ResourceTargetConfig) bool {
+	return ac.Extension == "" && targetAgent(name, ac) == "opencode"
+}
+
+// AgentFolderWarning checks the full source because a folder link bypasses
+// include/exclude and per-agent targets.
+func AgentFolderWarning(sourceDir, name string, ac config.ResourceTargetConfig) string {
+	if ac.Mode != "symlink" || !nativeOpenCode(name, ac) {
+		return ""
+	}
+	agents, err := (resource.AgentKind{}).DiscoverAll(sourceDir)
+	if err != nil {
+		return fmt.Sprintf("%s: left the agents folder unchanged because it could not be checked: %v", name, err)
+	}
+	var files []string
+	for _, agent := range agents {
+		if agent.NonMappingTools {
+			files = append(files, agent.RelPath)
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s: left the agents folder unchanged. OpenCode expects a tools mapping in %s. Switch to merge or copy to skip incompatible agents. opencode-agents cannot convert Claude tool restrictions", name, strings.Join(files, ", "))
 }

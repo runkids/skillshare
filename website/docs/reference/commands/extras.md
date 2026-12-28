@@ -126,9 +126,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. In **Memory tools → Check that they can read**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source uses an absolute path; regenerate guidance after relocating it.
@@ -734,8 +734,9 @@ Rules:
 - If the target is a symlink, switching out of `prepend` or `append` also removes the
   block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
   that another target of the same extra still keeps there.
-- Switching between `prepend` and `append` stops if the block was edited by hand.
-  When switching to `import`, `copy`, `merge` or `symlink` would remove an edited
+- If you edited a block by hand, preview and sync stop when you switch between
+  `prepend` and `append` or from either mode to `import`. Save the edit in the source
+  before removing the block. When a switch to `copy`, `merge` or `symlink` removes an edited
   block from a regular file, sync warns and backs up the file first. Preview only
   warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's

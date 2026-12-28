@@ -79,6 +79,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 移除这类 target 不会因为 MCP 而失败：即使 `mcp.targets` 或某个 server 的 `targets` 仍然写着它，`skillshare target remove` 也会移除该 target，并提醒你把那里的名称也一并删掉。
 
+移除账号 `work` 时，请留意插件绑定和 MCP 目标的警告。运行 `skillshare plugin remove review --target work -g` 只会解除该绑定，原账号已安装的插件会保留。对每个受影响的 MCP 服务器，运行 `skillshare mcp edit docs --target cursor -g` 重新指定目标，或运行 `skillshare mcp remove docs -g` 移除该服务器。请将示例名称换成实际名称。如果 `mcp.targets` 包含 `work`，请先从此处移除。全部修正后再同步。
+
 ### target remove
 
 移除一个 target，并将其 skills 恢复为普通目录。

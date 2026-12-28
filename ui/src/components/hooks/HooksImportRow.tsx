@@ -112,53 +112,55 @@ export default function HooksImportRow({
   return (
     <div className="[border-top:var(--sep)]">
       <div className="flex min-h-14 items-center gap-3 py-1.5 pl-4 pr-3">
-        <Checkbox
-          hideLabel
-          label={t('hooks.importPick', { name: row.candidate.name })}
-          checked={checked}
-          disabled={!importable || Boolean(change) || busy}
-          onChange={onCheck}
-        />
-        {/* A larger place to click; the button that opens the row is the chevron at the end. */}
-        <div
-          className={`flex min-w-0 flex-1 flex-col gap-0.5 ${change ? '' : 'cursor-pointer'}`}
-          onClick={change ? undefined : onToggle}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              className={`min-w-0 truncate font-mono text-[13px] font-semibold transition-colors duration-150 ${removed ? 'text-ink-3 line-through' : ''}`}
-            >
-              {title}
+        <div className="ss-first">
+          <Checkbox
+            hideLabel
+            label={t('hooks.importPick', { name: row.candidate.name })}
+            checked={checked}
+            disabled={!importable || Boolean(change) || busy}
+            onChange={onCheck}
+          />
+          {/* A larger place to click; the button that opens the row is the chevron at the end. */}
+          <div
+            className={`flex min-w-0 flex-1 flex-col gap-0.5 ${change ? '' : 'cursor-pointer'}`}
+            onClick={change ? undefined : onToggle}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className={`min-w-0 truncate font-mono text-[13px] font-semibold transition-colors duration-150 ${removed ? 'text-ink-3 line-through' : ''}`}
+              >
+                {title}
+              </span>
+              {matcher && lines.length === 1 && <span className="ss-tag shrink-0">{matcher}</span>}
+              {lines.length > 1 && (
+                <span className="shrink-0 text-xs text-ink-3">
+                  {t(plural('hooks.commandCount', lines.length), { count: String(lines.length) })}
+                </span>
+              )}
+              {change && <span className={`ss-tag inf shrink-0 ${fade}`}>pending</span>}
             </span>
-            {matcher && lines.length === 1 && <span className="ss-tag shrink-0">{matcher}</span>}
-            {lines.length > 1 && (
-              <span className="shrink-0 text-xs text-ink-3">
-                {t(plural('hooks.commandCount', lines.length), { count: String(lines.length) })}
+            {removed ? (
+              <span className={`truncate text-xs text-bad ${fade}`}>
+                {row.target === 'copilot' && row.candidate.source
+                  ? t('hooks.importWillDeleteFile', { file: row.candidate.source })
+                  : t('hooks.importWillRemove', { target: targetLabel })}
+              </span>
+            ) : edited ? (
+              <span className={`truncate text-xs text-ink-2 ${fade}`}>
+                {t(edited.key, edited.params)}
+              </span>
+            ) : nameError ? (
+              <span className="truncate text-xs text-bad">{nameError}</span>
+            ) : notes.some((n) => n.problem) ? (
+              <span className="truncate text-xs text-bad">
+                {hookMessage(t, notes.find((n) => n.problem)!.message)}
+              </span>
+            ) : (
+              <span className={`truncate text-xs text-ink-2 ${code.length > 0 ? '' : 'font-mono'}`}>
+                {summary}
               </span>
             )}
-            {change && <span className={`ss-tag inf shrink-0 ${fade}`}>pending</span>}
-          </span>
-          {removed ? (
-            <span className={`truncate text-xs text-bad ${fade}`}>
-              {row.target === 'copilot' && row.candidate.source
-                ? t('hooks.importWillDeleteFile', { file: row.candidate.source })
-                : t('hooks.importWillRemove', { target: targetLabel })}
-            </span>
-          ) : edited ? (
-            <span className={`truncate text-xs text-ink-2 ${fade}`}>
-              {t(edited.key, edited.params)}
-            </span>
-          ) : nameError ? (
-            <span className="truncate text-xs text-bad">{nameError}</span>
-          ) : notes.some((n) => n.problem) ? (
-            <span className="truncate text-xs text-bad">
-              {hookMessage(t, notes.find((n) => n.problem)!.message)}
-            </span>
-          ) : (
-            <span className={`truncate text-xs text-ink-2 ${code.length > 0 ? '' : 'font-mono'}`}>
-              {summary}
-            </span>
-          )}
+          </div>
         </div>
         {change ? (
           <span className={`flex shrink-0 items-center gap-1 ${fade}`}>

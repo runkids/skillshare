@@ -999,7 +999,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 		return nil, err
 	}
 
-	validTargetNames := resolution.ValidTargetNames()
+	validTargetNames := resolution.NamesToKeep("merge", targetPath, manifest)
 	legacyNames := resolution.LegacyNames("merge", targetPath, manifest)
 	naming := config.EffectiveTargetNaming(targetNaming)
 	empty := NewEmptySources(targetPath, sourcePath, manifest)
@@ -1046,6 +1046,11 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 				shouldRemove = true
 				reason = verdict.RemoveReason
 			case verdict.KeptWarning != "":
+				// A replacement we keep must not be claimed on the next sync.
+				if inManifest {
+					manifest.Remove(name)
+					manifestChanged = true
+				}
 				result.Warnings = append(result.Warnings, name+": "+verdict.KeptWarning)
 				continue
 			default:
@@ -1058,6 +1063,9 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			if HoldsSource(entryPath, sourcePath) {
 				result.LocalDirs = append(result.LocalDirs, name) // a source kept inside the target
 			} else if inManifest {
+				if !force && result.keepEditedCopy(manifest, name, entryPath) {
+					continue
+				}
 				shouldRemove = true
 				reason = "orphan skillshare-managed directory (manifest)"
 			} else if naming == "flat" && !opts.ManagedOnly && (utils.HasNestedSeparator(name) || utils.IsTrackedRepoDir(name)) {

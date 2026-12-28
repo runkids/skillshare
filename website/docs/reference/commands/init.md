@@ -170,6 +170,8 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--subdir <name>` | Use a subdirectory as the source path (e.g. `skills`); detected automatically when connecting a repo |
 | `--dry-run, -n` | Preview without changes |
 
+New `skills` and `root` repositories get `* -text` in `.gitattributes` so Git preserves file bytes across different `core.autocrlf` settings. This keeps installation and audit hashes valid. Existing repositories, remote checkouts and existing attributes keep their own rules. For an older repository, review local changes on the machine with the original files, add the rule if compatible, then commit and push the attributes and original files together. The rule alone cannot restore bytes Git already converted. When connecting a remote, only a fresh setup that confirmed the remote has no attributes and needs no initial pull adds this default.
+
 `init` sets your starting mode policy. You can always fine-tune per target later:
 
 ```bash

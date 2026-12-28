@@ -16,8 +16,8 @@ See [Filtering Skills](/docs/how-to/daily-tasks/filtering-skills) for a scenario
 | Layer | Scope | Where to set | Syntax | Evaluated at |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | Hides from all targets | Source dir or tracked repo root | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | Restricts skills to listed targets | Per skill frontmatter | YAML list | Sync (parsed at discovery) |
-| Agent `targets` | Restricts an agent to listed targets | Per agent frontmatter | YAML list | Sync (parsed at discovery) |
+| SKILL.md `metadata.targets` | Restricts skills to listed targets | Per skill frontmatter | Name or YAML list | Sync (parsed at discovery) |
+| Agent `targets` | Restricts an agent to listed targets | Per agent frontmatter | Name or YAML list | Sync (parsed at discovery) |
 | Target include/exclude | Per target, per resource | `config.yaml` or CLI flags | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync mode caveat
@@ -54,6 +54,8 @@ A skill must pass **all** layers to reach a target:
 📖 [File structure reference](/docs/reference/appendix/file-structure#skillignore-optional)
 
 ## SKILL.md targets field {#skillmd-targets-field}
+
+A single name such as `targets: cursor` means the same as `targets: [cursor]`. In merge and copy modes, if sync detects an unreadable `targets` field or `targets: ["*"]` on a skill or agent, it warns and keeps existing entries without adding new ones. Symlink mode links the entire directory.
 
 **Format:** Top-level or nested under `metadata`:
 
@@ -126,7 +128,7 @@ inference; it does not imply that the producer declared that field.
 
 📖 [Skill format — targets field](/docs/understand/skill-format#targets)
 
-**Agents** support the same whitelist via a top-level `targets` list in the agent's frontmatter. Agents without the field sync to every agent-capable target. See [Agents — Agent File Format](/docs/understand/agents#agent-file-format).
+**Agents** support the same whitelist via a top-level `targets` field in the agent's frontmatter. Agents without the field sync to every agent-capable target. See [Agents — Agent File Format](/docs/understand/agents#agent-file-format).
 
 ## Target include/exclude filters {#target-includeexclude-filters}
 

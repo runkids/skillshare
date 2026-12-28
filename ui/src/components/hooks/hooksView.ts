@@ -63,12 +63,23 @@ const order = (agent: string) => {
 export const writes = (change: { action: string }) =>
   ['add', 'adopt', 'update', 'remove', 'restore'].includes(change.action);
 
-/** The changes of one hook and one action together, in plan order. */
-export function groupChanges<C extends { name: string; action: string }>(changes: readonly C[]) {
-  const groups = new Map<string, { name: string; action: string; changes: C[] }>();
+/** The changes of one hook and one action together, in plan order. Two projects can each have a hook of the same name, so the project is part of which hook it is. */
+export function groupChanges<C extends { name: string; action: string; root?: string }>(
+  changes: readonly C[],
+) {
+  const groups = new Map<
+    string,
+    { key: string; name: string; action: string; root?: string; changes: C[] }
+  >();
   for (const c of changes) {
-    const key = `${c.name}\0${c.action}`;
-    const group = groups.get(key) ?? { name: c.name, action: c.action, changes: [] };
+    const key = `${c.root ?? ''}\0${c.name}\0${c.action}`;
+    const group = groups.get(key) ?? {
+      key,
+      name: c.name,
+      action: c.action,
+      root: c.root,
+      changes: [],
+    };
     group.changes.push(c);
     groups.set(key, group);
   }

@@ -517,3 +517,29 @@ func TestHandleSyncMatrix_ProjectAgentTargetMismatch(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncMatrixOpenCodeTools(t *testing.T) {
+	for _, tc := range []struct{ mode, extension, want string }{
+		{"merge", "", "skipped"}, {"copy", "", "skipped"}, {"symlink", "", "skipped"}, {"copy", "convert", "synced"},
+	} {
+		t.Run(tc.mode+tc.extension, func(t *testing.T) {
+			s, _ := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "opencode", Agents: &config.ResourceTargetConfig{Mode: tc.mode, Extension: tc.extension}}})
+			writeSkillFile(t, s.agentsSource(), "review.md", "---\ntools: Read\n---\nReview")
+			for _, req := range []*http.Request{
+				httptest.NewRequest(http.MethodGet, "/api/sync-matrix", nil),
+				httptest.NewRequest(http.MethodPost, "/api/sync-matrix/preview", strings.NewReader(`{"target":"opencode"}`)),
+			} {
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, req)
+				var resp struct{ Entries []syncMatrixEntry }
+				if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Entries) != 1 {
+					t.Fatalf("%s: %s", req.URL, rr.Body.String())
+				}
+				row := resp.Entries[0]
+				if row.Status != tc.want || tc.want == "skipped" && row.ReasonCode != "sync_matrix.opencode_tools" {
+					t.Errorf("%s: unexpected row %+v", req.URL, row)
+				}
+			}
+		})
+	}
+}

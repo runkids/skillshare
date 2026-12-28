@@ -503,6 +503,8 @@ skills/                         ~/.cursor/skills/
 
 Both merge and copy modes write `.skillshare-manifest.json` to track managed skills. In copy mode, checksums enable incremental sync (unchanged skills are skipped); `--force` overwrites all.
 
+When a skill disappears from the source, copy and merge modes keep its target copy if it has local edits or cannot be verified. Use `--force` to remove it.
+
 ### Symlink Mode
 
 ```

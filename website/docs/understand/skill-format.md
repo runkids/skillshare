@@ -126,7 +126,7 @@ If both are present, `metadata.targets` takes priority over the top-level `targe
 | Value | Behavior |
 |-------|----------|
 | *(omitted)* | Syncs to all targets (default) |
-| `[claude]` | Syncs only to targets matching "claude" |
+| `claude`, `[claude]` | Syncs only to targets matching "claude" |
 | `[claude, cursor]` | Syncs to targets matching either name |
 
 **Cross-mode matching:** A skill declaring `targets: [claude]` also matches the project target `claude`, because both refer to the same AI CLI. A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project, where both use `.agents/skills`, but not globally. Matching uses the [target registry](/docs/reference/targets/supported-targets).

@@ -227,12 +227,14 @@ func (tc *TargetConfig) SkillsConfig() ResourceTargetConfig {
 	}
 }
 
-// AgentsConfig returns the agents configuration, or an empty value if not set.
+// AgentsConfig returns the effective agents configuration and account identity.
 func (tc *TargetConfig) AgentsConfig() ResourceTargetConfig {
+	var ac ResourceTargetConfig
 	if tc.Agents != nil {
-		return tc.Agents.withExtensionMode()
+		ac = tc.Agents.withExtensionMode()
 	}
-	return ResourceTargetConfig{}
+	ac.Agent = tc.Agent
+	return ac
 }
 
 // EnsureSkills returns the Skills sub-key, creating it from legacy flat fields if nil.

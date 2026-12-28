@@ -484,6 +484,8 @@ skills/                         ~/.cursor/skills/
 
 Merge 與 copy modes 都會寫入 `.skillshare-manifest.json` 以追蹤受管理的 skills。在 copy mode 中，checksum 讓增量同步成為可能（未變更的 skills 會被跳過）；`--force` 會覆蓋全部。
 
+當來源中的技能消失時，在 copy 和 merge 模式下，除非使用 `--force`，否則會保留已編輯或無法驗證的技能副本。
+
 ### Symlink Mode
 
 ```

@@ -3,6 +3,7 @@ package utils
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -120,5 +121,28 @@ func TestParseFrontmatterList_MetadataEmptyTargets(t *testing.T) {
 	result := ParseFrontmatterList(path, "targets")
 	if result != nil {
 		t.Errorf("got %v, want nil (metadata.targets is empty, no fallback)", result)
+	}
+}
+
+func TestTargetRestrictionsFromBytes(t *testing.T) {
+	for _, tc := range []struct {
+		header string
+		want   []string
+	}{
+		{"targets: cursor", []string{"cursor"}},
+		{"targets: [claude]\nmetadata: {targets: cursor}", []string{"cursor"}},
+		{"targets: [claude]\nmetadata: {targets: []}", nil},
+		{"description: Use when: testing\nmetadata:\n  targets: [cursor]", []string{}},
+		{"description: Use when: testing", nil},
+		{"targets:", []string{}},
+		{"targets: [cursor]\nmetadata: {targets: null}", []string{}},
+		{"targets: [true]", []string{}},
+		{"targets: {claude: true}", []string{}},
+		{"targets: ['*']", []string{"*"}},
+	} {
+		data := []byte("---\n" + tc.header + "\n---\ntargets: body")
+		if got := ParseFrontmatterListFromBytes(data, "targets"); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%q: got %#v, want %#v", tc.header, got, tc.want)
+		}
 	}
 }

@@ -614,3 +614,52 @@ func TestPluginNamedTarget_NativeWithoutTargets(t *testing.T) {
 		t.Errorf("unpacked skill = %q, want the updated source", got)
 	}
 }
+
+func TestPluginRemoveMissingAccountKeepsBundle(t *testing.T) {
+	cfg, skills, _ := setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	run := func(args ...string) {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin(append(args, "-g", "--json")) })
+		if err != nil {
+			t.Fatalf("%v: %v\\n%s", args, err, out)
+		}
+	}
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	writeTestFile(t, filepath.Dir(cfg), filepath.Base(cfg), readFileString(t, cfg)+`
+plugins:
+  version: 2
+  packages:
+    demo-bundle:
+      bindings:
+        work: {imported: true}
+`)
+	run("remove", "demo-bundle", "--target", "work")
+	if strings.Contains(readFileString(t, cfg), "work:") {
+		t.Error("binding was not removed")
+	}
+	if _, err := os.Stat(filepath.Join(skills, "alpha/SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPluginCheckMissingBundleSource(t *testing.T) {
+	setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	captureStdout(t, func() {
+		if err := cmdPlugin([]string{"unpack", repo, "--all-skills", "--no-mcp", "-g", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := os.Rename(repo, filepath.Join(t.TempDir(), "gone")); err != nil {
+		t.Fatal(err)
+	}
+	for _, flag := range []string{"--no-tui", "--json"} {
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin([]string{"check", flag, "-g"}) })
+		if err == nil || !strings.Contains(out, "demo-bundle") || flag == "--json" && !json.Valid([]byte(out)) {
+			t.Fatalf("%s: %s %v", flag, out, err)
+		}
+	}
+}

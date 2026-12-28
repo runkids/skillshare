@@ -488,7 +488,7 @@ targets:
 	}
 }
 
-func TestSync_Pruning_ForceRemovesExternalSymlinks(t *testing.T) {
+func TestSync_Pruning_ForceKeepsUnrelatedExternalSymlinks(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
@@ -520,12 +520,20 @@ targets:
 		t.Error("valid external symlink should be preserved without --force")
 	}
 
-	// Sync with --force — external symlink should be removed
+	// Force replaces conflicts, but this name has no source skill.
 	result = sb.RunCLI("sync", "--force")
 	result.AssertSuccess(t)
 
-	if sb.FileExists(filepath.Join(targetPath, "ext-skill")) {
-		t.Error("external symlink should have been removed with --force")
+	if !sb.IsSymlink(filepath.Join(targetPath, "ext-skill")) {
+		t.Fatal("force removed an unrelated external link")
+	}
+	sb.CreateSkill("ext-skill", map[string]string{"SKILL.md": "# Source"})
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(targetPath, "ext-skill", "SKILL.md")); got != "# Source" {
+		t.Fatalf("same-name link not replaced: %q", got)
+	}
+	if got := sb.ReadFile(filepath.Join(externalDir, "SKILL.md")); got != "# External" {
+		t.Fatalf("external content changed: %q", got)
 	}
 	// Valid source skill should still exist
 	if !sb.IsSymlink(filepath.Join(targetPath, "skill-a")) {

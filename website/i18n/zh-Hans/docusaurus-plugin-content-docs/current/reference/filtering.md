@@ -15,8 +15,8 @@ sidebar_position: 3
 | 层级 | 范围 | 设置位置 | 语法 | 评估时机 |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | 对所有 Target 隐藏 | Source 目录或已 track 的仓库根目录 | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | 将 Skill 限制到列出的 Target | 各 Skill frontmatter | YAML 列表 | Sync（在 discovery 时解析） |
-| Agent `targets` | 将 Agent 限制到列出的 Target | 各 Agent frontmatter | YAML 列表 | Sync（在 discovery 时解析） |
+| SKILL.md `metadata.targets` | 将 Skill 限制到列出的 Target | 各 Skill frontmatter | 名称或 YAML 列表 | Sync（在 discovery 时解析） |
+| Agent `targets` | 将 Agent 限制到列出的 Target | 各 Agent frontmatter | 名称或 YAML 列表 | Sync（在 discovery 时解析） |
 | Target include/exclude | 按 Target、按资源 | `config.yaml` 或 CLI flag | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync mode 注意事项
@@ -53,6 +53,8 @@ sidebar_position: 3
 📖 [File structure 参考](/docs/reference/appendix/file-structure#skillignore-optional)
 
 ## SKILL.md targets 字段 {#skillmd-targets-field}
+
+`targets: cursor` 等同于 `targets: [cursor]`。在 merge 和 copy 模式下，如果检测到 Skill 或 Agent 的 `targets` 无法解析，或设为 `targets: ["*"]`，同步时会显示警告，保留已有条目，暂停新增。symlink 模式会链接整个目录。
 
 **格式：** 顶层或嵌套于 `metadata` 之下：
 
@@ -94,7 +96,7 @@ _team/internal/skills/codex/review/SKILL.md
 
 📖 [Skill format — targets 字段](/docs/understand/skill-format#targets)
 
-**Agent** 也通过 Agent frontmatter 中顶层的 `targets` 列表支持相同的白名单机制。没有该字段的 Agent 会 sync 到所有支持 Agent 的 Target。参见 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
+**Agent** 也通过 Agent frontmatter 中顶层的 `targets` 字段支持相同的白名单机制。没有该字段的 Agent 会 sync 到所有支持 Agent 的 Target。参见 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
 
 ## Target include/exclude 过滤器 {#target-includeexclude-filters}
 

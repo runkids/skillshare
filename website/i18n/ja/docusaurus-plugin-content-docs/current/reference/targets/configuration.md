@@ -1067,7 +1067,7 @@ audit:
 | `strict` | `HIGH` | `global` | セキュリティを重視するチーム向けのより厳格なブロック |
 | `permissive` | `CRITICAL` | `legacy` | 助言のみ、最小限のブロック |
 
-**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順位:** CLI フラグ → プロジェクト Config → グローバル Config → プロファイルのデフォルト。
 
