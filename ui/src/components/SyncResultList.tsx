@@ -64,10 +64,12 @@ export default function SyncResultList({
               title={g.path ?? g.name}
             >
               {mcp ? targetLabel(g.name) : hooks ? hookLabel(g.name) : g.name}
+              {problem && (
+                <span className="block text-[12px] font-normal break-words whitespace-normal text-ink-2">
+                  {problem}
+                </span>
+              )}
             </span>
-            {problem && (
-              <span className="min-w-0 flex-[3] text-[12px] break-words text-ink-2">{problem}</span>
-            )}
             {/* One Agent file holds many servers: name the ones that change, and the project the file is for. */}
             {listed && (
               <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink-3">
