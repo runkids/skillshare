@@ -33,25 +33,25 @@ func ProjectBackupDir(projectRoot string) string {
 }
 
 // Create creates a backup of the target directory using the global backup dir.
-func Create(targetName, targetPath, source string) (string, error) {
-	return CreateInDir(BackupDir(), targetName, targetPath, source)
+func Create(entry Entry, targetPath, source string) (string, error) {
+	return CreateInDir(BackupDir(), entry, targetPath, source)
 }
 
 // CreateInDir creates a backup of the target directory in the specified backup dir.
 // Links into source are left out, because sync creates them again.
 // Returns the backup path, or ("", nil) when there is nothing to back up.
-func CreateInDir(backupDir, targetName, targetPath, source string) (string, error) {
-	return CreateInDirAt(backupDir, targetName, targetPath, source, time.Now())
+func CreateInDir(backupDir string, entry Entry, targetPath, source string) (string, error) {
+	return CreateInDirAt(backupDir, entry, targetPath, source, time.Now())
 }
 
 // CreateInDirAt uses the run's timestamp so a batch can share one snapshot.
-func CreateInDirAt(backupDir, targetName, targetPath, source string, at time.Time) (string, error) {
-	return createInDir(backupDir, targetName, targetPath, at, func(src, dst string) error {
+func CreateInDirAt(backupDir string, entry Entry, targetPath, source string, at time.Time) (string, error) {
+	return createInDir(backupDir, entry, targetPath, at, func(src, dst string) error {
 		return copyDir(src, dst, func(link string) bool { return linksInto(link, source) })
 	})
 }
 
-func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDirectory func(string, string) error) (backupPath string, retErr error) {
+func createInDir(backupDir string, entry Entry, targetPath string, at time.Time, copyDirectory func(string, string) error) (backupPath string, retErr error) {
 	if backupDir == "" {
 		return "", fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
@@ -138,18 +138,28 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 		return "", nil
 	}
 
-	// Snapshot names have a precision of one second. When this target already has
-	// one for that second, other content takes the next free second, so neither
-	// copy is lost.
+	name := entry.Name()
+	origin, err := newRecord(backupDir, entry.Kind, targetPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve backup target: %w", err)
+	}
+
+	// Snapshot names have a precision of one second. When this folder name already
+	// has one for that second, other content, or the same from another folder or of
+	// the other kind, takes the next free second, so neither copy is lost.
 	for {
 		timestampDir = snapshotDir(backupDir, at)
-		existing := filepath.Join(timestampDir, targetName)
+		existing := filepath.Join(timestampDir, name)
 		if _, err := os.Lstat(existing); os.IsNotExist(err) {
 			break
 		} else if err != nil {
 			return "", fmt.Errorf("failed to inspect backup path: %w", err)
 		}
-		if sameTree(stagingPath, existing) {
+		made, err := readRecord(timestampDir, name)
+		if err != nil {
+			return "", err
+		}
+		if made != nil && *made == origin && sameTree(stagingPath, existing) {
 			return existing, nil
 		}
 		at = at.Add(time.Second)
@@ -157,12 +167,20 @@ func createInDir(backupDir, targetName, targetPath string, at time.Time, copyDir
 	if err := os.MkdirAll(timestampDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup timestamp directory: %w", err)
 	}
-	backupPath = filepath.Join(timestampDir, targetName)
+	backupPath = filepath.Join(timestampDir, name)
 	if err := os.Rename(stagingPath, backupPath); err != nil {
 		backupPath = ""
 		return "", fmt.Errorf("failed to finalize backup: %w", err)
 	}
 	cleanupStaging = false
+	// Written last: an interruption leaves a snapshot without a record, never a
+	// record without, or for another, snapshot.
+	if err := origin.write(timestampDir, name); err != nil {
+		err = fmt.Errorf("failed to record what the backup was made from: %w", err)
+		err = errors.Join(err, RemoveEntry(backupPath))
+		backupPath = ""
+		return "", err
+	}
 	return backupPath, nil
 }
 
@@ -289,14 +307,14 @@ type BackupInfo struct {
 
 // TargetBackupSummary holds aggregated backup info for a single target.
 type TargetBackupSummary struct {
-	TargetName  string
+	Entry       Entry
 	BackupCount int
 	Latest      time.Time
 	Oldest      time.Time
 }
 
 // ListTargetsWithBackups scans the backup directory and returns per-target
-// summaries (count, oldest, latest) sorted by target name.
+// summaries (count, oldest, latest) sorted by target name, one for each kind.
 // Returns nil, nil for a non-existent directory.
 func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 	entries, err := os.ReadDir(backupDir)
@@ -313,7 +331,7 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 		latest time.Time
 		oldest time.Time
 	}
-	targets := make(map[string]*accumulator)
+	targets := make(map[Entry]*accumulator)
 
 	for _, entry := range entries {
 		if !entry.IsDir() {
@@ -334,11 +352,11 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 			if !te.IsDir() {
 				continue
 			}
-			name := te.Name()
-			acc, ok := targets[name]
+			e := EntryIn(filepath.Join(backupDir, entry.Name()), te.Name())
+			acc, ok := targets[e]
 			if !ok {
 				acc = &accumulator{oldest: ts, latest: ts}
-				targets[name] = acc
+				targets[e] = acc
 			}
 			acc.count++
 			if ts.Before(acc.oldest) {
@@ -351,9 +369,9 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 	}
 
 	summaries := make([]TargetBackupSummary, 0, len(targets))
-	for name, acc := range targets {
+	for e, acc := range targets {
 		summaries = append(summaries, TargetBackupSummary{
-			TargetName:  name,
+			Entry:       e,
 			BackupCount: acc.count,
 			Latest:      acc.latest,
 			Oldest:      acc.oldest,
@@ -361,7 +379,11 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 	}
 
 	sort.Slice(summaries, func(i, j int) bool {
-		return summaries[i].TargetName < summaries[j].TargetName
+		a, b := summaries[i].Entry, summaries[j].Entry
+		if a.Name() != b.Name() {
+			return a.Name() < b.Name()
+		}
+		return a.Kind < b.Kind
 	})
 
 	return summaries, nil

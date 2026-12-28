@@ -267,6 +267,8 @@
   "backup.empty.title": "找不到任何備份",
   "backup.restore.checkingTarget": "檢查目標狀態中…",
   "backup.restore.emptyOrMissing": "目標為空或不存在，可以安全還原。",
+  "backup.restore.mayHold": "此備份由舊版本建立，沒有記錄內容。它可能是 {target} 的 {kind}，因此不會還原。請從 {path} 複製需要的檔案。",
+  "backup.restore.otherFolder": "此備份來自 {from}，還原後會放到 {to}。",
   "backup.restore.overwriteWarning.one": "目標資料夾中的 {count} 個項目會被刪除並覆蓋，且無法復原。",
   "backup.restore.overwriteWarning.other": "目標資料夾中的 {count} 個項目會被刪除並覆蓋，且無法復原。",
   "backup.restore.symlinkNote": "目前目標是 symlink，將被安全替換。",

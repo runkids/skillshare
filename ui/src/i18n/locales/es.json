@@ -267,6 +267,8 @@
   "backup.empty.title": "No se encontraron copias de seguridad",
   "backup.restore.checkingTarget": "Comprobando estado del destino...",
   "backup.restore.emptyOrMissing": "El destino está vacío o no existe — es seguro restaurar.",
+  "backup.restore.mayHold": "Una versión anterior hizo esta copia y no indica qué contiene. Podrían ser los {kind} de {target}, así que no se restaura. Copia los archivos que necesites desde {path}.",
+  "backup.restore.otherFolder": "Esta copia se hizo de {from}. Al restaurarla se pondrá en {to}.",
   "backup.restore.overwriteWarning.one": "Se eliminará y reemplazará {count} elemento de la carpeta de destino. Esto no se puede deshacer.",
   "backup.restore.overwriteWarning.other": "Se eliminarán y reemplazarán {count} elementos de la carpeta de destino. Esto no se puede deshacer.",
   "backup.restore.symlinkNote": "El destino actual es un enlace simbólico — será reemplazado de forma segura.",

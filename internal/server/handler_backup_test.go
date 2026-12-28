@@ -157,6 +157,93 @@ func TestHandleRestore_AgentsSnapshotRestoresAgentsDir(t *testing.T) {
 	}
 }
 
+// Regression for #1451: the dashboard put the skills of a target named claude-agents
+// into the agents folder of claude, and never said that a backup came from elsewhere.
+func TestHandleRestore_SharedNameAndOtherFolder(t *testing.T) {
+	root := t.TempDir()
+	agents, skills, moved := filepath.Join(root, "agents"), filepath.Join(root, "skills"), filepath.Join(root, "moved")
+	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude-agents": skills})
+	useSkillsPath := func(path string) {
+		raw := "source: " + sourceDir + "\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + filepath.Join(root, "claude") +
+			"\n    agents:\n      path: " + agents + "\n  claude-agents:\n    skills:\n      path: " + path + "\n"
+		if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	useSkillsPath(skills)
+	seedSnapshot(t, root, "agents", "", "writer.md", "agent")
+	seedSnapshot(t, root, "skills", "mine", "SKILL.md", "skill")
+	if rr := serveJSON(t, s, http.MethodPost, "/api/backup", `{"target":"claude-agents"}`); rr.Code != http.StatusOK {
+		t.Fatalf("backup: %d %s", rr.Code, rr.Body.String())
+	}
+	backups, err := backup.List()
+	if err != nil || len(backups) != 1 {
+		t.Fatalf("backups = %v, %v", backups, err)
+	}
+	if rr := serveJSON(t, s, http.MethodGet, "/api/backups", ""); !strings.Contains(rr.Body.String(), `"target":"claude-agents","kind":"skills"`) {
+		t.Errorf("the list does not say the backup holds skills: %s", rr.Body.String())
+	}
+	body := func(extra string) string {
+		return `{"timestamp":"` + backups[0].Timestamp + `","target":"claude-agents","force":true` + extra + `}`
+	}
+
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore/validate", body("")); !strings.Contains(rr.Body.String(), `"madeFrom":""`) || !strings.Contains(rr.Body.String(), `"conflicts":["mine"]`) {
+		t.Errorf("validate: %s", rr.Body.String())
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", body("")); rr.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(agents, "writer.md")); err != nil {
+		t.Errorf("the agents of claude were replaced: %v", err)
+	}
+
+	useSkillsPath(moved)
+	var checked struct{ MadeFrom, Path string }
+	rr := serveJSON(t, s, http.MethodPost, "/api/restore/validate", body(""))
+	if err := json.Unmarshal(rr.Body.Bytes(), &checked); err != nil || checked.MadeFrom != skills || checked.Path != moved {
+		t.Errorf("validate = %+v, %v; want both folders named", checked, err)
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", body("")); rr.Code != http.StatusConflict {
+		t.Errorf("restore into another folder without consent: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", body(`,"otherFolder":true`)); rr.Code != http.StatusOK {
+		t.Errorf("restore into another folder: %d %s", rr.Code, rr.Body.String())
+	}
+
+	// A backup of an older version does not say which of the two it holds.
+	seedSnapshot(t, backup.BackupDir(), "2024-01-15_14-30-45", "claude-agents", "helper.md", "# helper")
+	old := `{"timestamp":"2024-01-15_14-30-45","target":"claude-agents","force":true,"otherFolder":true}`
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore/validate", old); !strings.Contains(rr.Body.String(), `"valid":false`) || !strings.Contains(rr.Body.String(), `"mayHold":{"target":"claude-agents","kind":"skills"}`) {
+		t.Errorf("validate: %s", rr.Body.String())
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", old); rr.Code != http.StatusConflict {
+		t.Errorf("restore: %d %s", rr.Code, rr.Body.String())
+	}
+
+	// Without the target claude it can only be the skills of claude-agents, and the
+	// list says so. A recorded backup still holds what it says.
+	raw := "source: " + sourceDir + "\nmode: merge\ntargets:\n  claude-agents:\n    skills:\n      path: " + skills + "\n"
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if rr := serveJSON(t, s, http.MethodGet, "/api/backups", ""); strings.Contains(rr.Body.String(), `"kind":"agents"`) {
+		t.Errorf("the list reads the older backup as agents: %s", rr.Body.String())
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", old); rr.Code != http.StatusOK {
+		t.Errorf("restore of an older skills backup: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(skills, "helper.md")); err != nil {
+		t.Errorf("the older backup did not go into the skills folder: %v", err)
+	}
+	writeRecord := filepath.Join(backup.BackupDir(), "2024-01-15_14-30-45", ".claude-agents.origin.json")
+	if err := os.WriteFile(writeRecord, []byte(`{"kind":"agents"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", old); rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "target not found: claude") {
+		t.Errorf("restore of agents whose target is gone: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleDeleteBackup(t *testing.T) {
 	s, _ := newTestServer(t)
 	ts := "2024-01-15_14-30-45"
@@ -256,6 +343,17 @@ func TestHandleBackups_ProjectModeUsesProjectBackupDir(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(filepath.Join(agentPath, "helper.md")); string(data) != "# helper" {
 		t.Fatalf("restored content = %q", data)
+	}
+
+	// Project backups hold agents only, so an older one without a record is not
+	// mistaken for the skills of a target with the same name.
+	projectCfg.Targets = append(projectCfg.Targets, config.ProjectTargetEntry{Name: "claude-agents", Skills: &config.ResourceTargetConfig{Path: "acct/skills"}})
+	if err := projectCfg.Save(projectRoot); err != nil {
+		t.Fatal(err)
+	}
+	seedSnapshot(t, backup.ProjectBackupDir(projectRoot), "2024-01-15_14-30-45", "claude-agents", "helper.md", "# older")
+	if rr := serveJSON(t, s, http.MethodPost, "/api/restore", `{"timestamp":"2024-01-15_14-30-45","target":"claude-agents","force":true}`); rr.Code != http.StatusOK {
+		t.Fatalf("restore of an older project backup: %d %s", rr.Code, rr.Body.String())
 	}
 	if rr := serveJSON(t, s, http.MethodDelete, "/api/backups/"+resp.Backups[0].Timestamp, ""); rr.Code != http.StatusOK {
 		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())

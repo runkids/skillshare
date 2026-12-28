@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"syscall"
 	"time"
@@ -15,12 +16,20 @@ import (
 // RestoreOptions holds options for restore operation
 type RestoreOptions struct {
 	Force bool // Overwrite existing files
+	// OwnName says no configured target shares the entry's folder name (see
+	// NameShared). Without it, a snapshot that does not say what it holds is refused.
+	OwnName bool
+	// OtherFolder accepts a snapshot that was made from another folder.
+	OtherFolder bool
 }
 
 // ValidateRestore checks if a restore would succeed without modifying the destination.
-func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOptions) error {
+// A snapshot from another folder is reported last, as an *OtherFolderError: it is
+// the only thing left to agree to.
+func ValidateRestore(backupPath string, entry Entry, destPath string, opts RestoreOptions) error {
 	// A slash at the end makes Lstat follow a link, which is replaced as a link.
 	destPath = filepath.Clean(destPath)
+	targetName := entry.Name()
 	targetBackupPath := filepath.Join(backupPath, targetName)
 
 	// Verify backup source exists
@@ -30,8 +39,20 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 		}
 		return fmt.Errorf("cannot access backup: %w", err)
 	}
+	made, err := checkKind(backupPath, entry, opts)
+	if err != nil {
+		return err
+	}
+	if err := checkDestination(destPath, opts); err != nil {
+		return err
+	}
+	if made != nil && !opts.OtherFolder && !made.madeFrom(filepath.Dir(backupPath), destPath) {
+		return &OtherFolderError{Snapshot: filepath.Base(backupPath), From: made.Path, To: destPath}
+	}
+	return nil
+}
 
-	// Check if destination exists
+func checkDestination(destPath string, opts RestoreOptions) error {
 	info, err := os.Lstat(destPath)
 	if err == nil {
 		if utils.IsLinkMode(destPath, info.Mode()) {
@@ -58,19 +79,19 @@ func ValidateRestore(backupPath, targetName, destPath string, opts RestoreOption
 
 // RestoreToPath restores a backup to a specific path.
 // backupPath is the full path to the backup (e.g., ~/.config/skillshare/backups/2024-01-15_14-30-45)
-// targetName is the name of the target to restore (e.g., "claude")
+// entry is what to restore (e.g., the skills of "claude")
 // destPath is where to restore to (e.g., ~/.claude/skills)
 // The backup is copied next to destPath first and swapped in when complete: a
 // restore that fails leaves what is there now, of which no other copy may exist.
-func RestoreToPath(backupPath, targetName, destPath string, opts RestoreOptions) error {
-	return restoreToPath(backupPath, targetName, destPath, opts, os.Rename)
+func RestoreToPath(backupPath string, entry Entry, destPath string, opts RestoreOptions) error {
+	return restoreToPath(backupPath, entry, destPath, opts, os.Rename)
 }
 
-func restoreToPath(backupPath, targetName, destPath string, opts RestoreOptions, rename func(string, string) error) error {
+func restoreToPath(backupPath string, entry Entry, destPath string, opts RestoreOptions, rename func(string, string) error) error {
 	// Config keeps a slash at the end of a target path, and the parent of
 	// "skills/" would be "skills" itself.
 	destPath = filepath.Clean(destPath)
-	if err := ValidateRestore(backupPath, targetName, destPath, opts); err != nil {
+	if err := ValidateRestore(backupPath, entry, destPath, opts); err != nil {
 		return err
 	}
 
@@ -86,7 +107,7 @@ func restoreToPath(backupPath, targetName, destPath string, opts RestoreOptions,
 	// leads when it creates one, to make it a link to a file or to a folder.
 	restored, previous := work+"-new", filepath.Join(work, "previous")
 	cleanUp := func() error { return errors.Join(os.RemoveAll(restored), os.RemoveAll(work)) }
-	if err := copyDir(filepath.Join(backupPath, targetName), restored, nil); err != nil {
+	if err := copyDir(filepath.Join(backupPath, entry.Name()), restored, nil); err != nil {
 		cleanUp()
 		return fmt.Errorf("failed to copy backup, nothing was restored: %w", err)
 	}
@@ -125,41 +146,31 @@ func restoreToPath(backupPath, targetName, destPath string, opts RestoreOptions,
 	return nil
 }
 
-// RestoreLatest restores the most recent backup for a target from the global backup dir.
-func RestoreLatest(targetName, destPath string, opts RestoreOptions) (string, error) {
-	return RestoreLatestInDir(BackupDir(), targetName, destPath, opts)
-}
-
-// RestoreLatestInDir restores the most recent backup for a target from the specified dir.
+// RestoreLatestInDir restores the most recent backup of entry from the specified dir.
 // Returns the timestamp of the restored backup.
-func RestoreLatestInDir(backupDir, targetName, destPath string, opts RestoreOptions) (string, error) {
-	backups, err := ListInDir(backupDir)
+func RestoreLatestInDir(backupDir string, entry Entry, destPath string, opts RestoreOptions) (string, error) {
+	backups, err := FindBackupsInDir(backupDir, entry)
 	if err != nil {
 		return "", err
 	}
-
-	// Find most recent backup containing the target
-	for _, b := range backups {
-		for _, t := range b.Targets {
-			if t == targetName {
-				if err := RestoreToPath(b.Path, targetName, destPath, opts); err != nil {
-					return "", err
-				}
-				return b.Timestamp, nil
-			}
-		}
+	if len(backups) == 0 {
+		return "", NoBackupError(entry)
 	}
-
-	return "", fmt.Errorf("no backup found for target '%s'", targetName)
+	if err := RestoreToPath(backups[0].Path, entry, destPath, opts); err != nil {
+		return "", err
+	}
+	return backups[0].Timestamp, nil
 }
 
-// FindBackupsForTarget returns all backups that contain the specified target from the global dir.
-func FindBackupsForTarget(targetName string) ([]BackupInfo, error) {
-	return FindBackupsForTargetInDir(BackupDir(), targetName)
+// NoBackupError says that no snapshot holds entry.
+func NoBackupError(entry Entry) error {
+	return fmt.Errorf("no backup found for target '%s'", entry.Name())
 }
 
-// FindBackupsForTargetInDir returns all backups that contain the specified target.
-func FindBackupsForTargetInDir(backupDir, targetName string) ([]BackupInfo, error) {
+// FindBackupsInDir returns the backups that hold entry, newest first. One that
+// holds the other kind under the same folder name is left out; one that does not
+// say what it holds is kept, and ValidateRestore decides about it.
+func FindBackupsInDir(backupDir string, entry Entry) ([]BackupInfo, error) {
 	allBackups, err := ListInDir(backupDir)
 	if err != nil {
 		return nil, err
@@ -167,14 +178,13 @@ func FindBackupsForTargetInDir(backupDir, targetName string) ([]BackupInfo, erro
 
 	var result []BackupInfo
 	for _, b := range allBackups {
-		for _, t := range b.Targets {
-			if t == targetName {
-				result = append(result, b)
-				break
-			}
+		if !slices.Contains(b.Targets, entry.Name()) {
+			continue
+		}
+		if made, _ := readRecord(b.Path, entry.Name()); made == nil || made.Kind == entry.Kind {
+			result = append(result, b)
 		}
 	}
-
 	return result, nil
 }
 
@@ -207,19 +217,20 @@ type BackupVersion struct {
 	SkillCount int
 	TotalSize  int64
 	SkillNames []string
+	MadeFrom   string // the folder it was made from, "" when the backup does not say
 }
 
-// ListBackupVersions returns all backup versions for a target, newest first.
+// ListBackupVersions returns all backup versions of an entry, newest first.
 // Returns nil, nil for a non-existent directory.
-func ListBackupVersions(backupDir, targetName string) ([]BackupVersion, error) {
-	return listBackupVersions(backupDir, targetName, true)
+func ListBackupVersions(backupDir string, e Entry) ([]BackupVersion, error) {
+	return listBackupVersions(backupDir, e, true)
 }
 
 // ListBackupVersionsLite is like ListBackupVersions but skips the expensive
 // dirSize() walk. Versions will have TotalSize = -1. Use this for TUI list
 // population where size is computed lazily on demand.
-func ListBackupVersionsLite(backupDir, targetName string) ([]BackupVersion, error) {
-	return listBackupVersions(backupDir, targetName, false)
+func ListBackupVersionsLite(backupDir string, e Entry) ([]BackupVersion, error) {
+	return listBackupVersions(backupDir, e, false)
 }
 
 // DirSize calculates the total size of a directory by walking all files.
@@ -228,7 +239,7 @@ func DirSize(path string) int64 {
 	return dirSize(path)
 }
 
-func listBackupVersions(backupDir, targetName string, computeSize bool) ([]BackupVersion, error) {
+func listBackupVersions(backupDir string, e Entry, computeSize bool) ([]BackupVersion, error) {
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -248,9 +259,14 @@ func listBackupVersions(backupDir, targetName string, computeSize bool) ([]Backu
 			continue
 		}
 
-		targetDir := filepath.Join(backupDir, entry.Name(), targetName)
+		snapshot := filepath.Join(backupDir, entry.Name())
+		targetDir := filepath.Join(snapshot, e.Name())
 		info, statErr := os.Stat(targetDir)
 		if statErr != nil || !info.IsDir() {
+			continue
+		}
+		made, _ := readRecord(snapshot, e.Name())
+		if made.entry(e.Name()) != e {
 			continue
 		}
 
@@ -273,6 +289,11 @@ func listBackupVersions(backupDir, targetName string, computeSize bool) ([]Backu
 			totalSize = dirSize(targetDir)
 		}
 
+		madeFrom := ""
+		if made != nil {
+			madeFrom = made.Path
+		}
+
 		versions = append(versions, BackupVersion{
 			Timestamp:  ts,
 			Label:      ts.Format("2006-01-02 15:04:05"),
@@ -280,6 +301,7 @@ func listBackupVersions(backupDir, targetName string, computeSize bool) ([]Backu
 			SkillCount: len(skillNames),
 			TotalSize:  totalSize,
 			SkillNames: skillNames,
+			MadeFrom:   madeFrom,
 		})
 	}
 

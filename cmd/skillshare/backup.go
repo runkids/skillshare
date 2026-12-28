@@ -148,11 +148,9 @@ func backupOplogConfigPath(mode runMode, cwd string) string {
 
 // Skills and agents share a snapshot namespace, including on case-insensitive disks.
 func checkAgentBackupName(cfg *config.Config, targetName string) error {
-	entry := targetName + "-agents"
-	for name := range cfg.Targets {
-		if strings.EqualFold(name, entry) {
-			return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target", entry, name)
-		}
+	entry := backup.AgentsEntry(targetName)
+	if skillsTarget, shared := backup.NameShared(entry, cfg.Targets, hasAgentsFolder()); shared {
+		return fmt.Errorf("backup entry %q conflicts with skills target %q; rename the skills target", entry.Name(), skillsTarget)
 	}
 	return nil
 }
@@ -225,7 +223,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	for _, name := range names {
 		spinner.Update(fmt.Sprintf("Backing up %s...", name))
 		target := targets[name]
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), at)
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), backup.SkillsEntry(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), at)
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
@@ -319,13 +317,25 @@ func backupList(backupDir string) error {
 	fmt.Println(theme.Primary().Bold(true).Render("Backups") + "  " + utils.FoldHomePath(backupDir))
 	width := ui.RowWidth(backups[0].Timestamp)
 	for _, b := range backups {
-		ui.Row(ui.MarkNone, b.Timestamp, strings.Join(b.Targets, ", ")+ui.DimText(" · "+formatBytes(backup.Size(b.Path))), width)
+		ui.Row(ui.MarkNone, b.Timestamp, strings.Join(backupLabels(b), ", ")+ui.DimText(" · "+formatBytes(backup.Size(b.Path))), width)
 	}
 	totalSize, _ := backup.TotalSizeInDir(backupDir)
 	fmt.Println()
 	ui.Done(ui.MarkNone, fmt.Sprintf("%s, %s", plural(len(backups), "backup"), formatBytes(totalSize)), 0)
 	ui.Next("skillshare restore <target> --from <timestamp>", "roll a target back")
 	return nil
+}
+
+// backupLabels names the folders of a snapshot. Agent folders end in "-agents";
+// a skills folder that does too is marked.
+func backupLabels(b backup.BackupInfo) []string {
+	labels := slices.Clone(b.Targets)
+	for i, name := range labels {
+		if strings.HasSuffix(name, backup.AgentsEntrySuffix) && backup.EntryIn(b.Path, name).Kind == backup.KindSkills {
+			labels[i] += " (skills)"
+		}
+	}
+	return labels
 }
 
 // backupDelete removes one snapshot folder: the global one, or the project's
@@ -346,7 +356,7 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	size := backup.Size(info.Path)
 	if dryRun {
 		ui.Done(ui.MarkNone, "Would delete backup "+timestamp, 0)
-		ui.Note(fmt.Sprintf("%s · %s", strings.Join(info.Targets, ", "), formatBytes(size)))
+		ui.Note(fmt.Sprintf("%s · %s", strings.Join(backupLabels(*info), ", "), formatBytes(size)))
 		fmt.Println()
 		ui.DryRun()
 		return nil
@@ -451,6 +461,7 @@ func cmdRestore(args []string) error {
 	var targetName string
 	var fromTimestamp string
 	force := false
+	yes := false
 	dryRun := false
 	noTUI := false
 
@@ -467,6 +478,8 @@ func cmdRestore(args []string) error {
 			fromTimestamp = args[i]
 		case "--force":
 			force = true
+		case "--yes", "-y":
+			yes = true
 		case "--dry-run", "-n":
 			dryRun = true
 		case "--no-tui":
@@ -479,8 +492,12 @@ func cmdRestore(args []string) error {
 		}
 	}
 
+	opts := restoreOptions{from: fromTimestamp, force: force, yes: yes, dryRun: dryRun}
 	if mode == modeProject || kind == kindAgents {
-		err := restoreAgentBackup(mode, cwd, targetName, fromTimestamp, force, dryRun)
+		err := restoreAgentBackup(mode, cwd, targetName, opts)
+		if err == errRestoreDeclined {
+			return nil
+		}
 		if dryRun && err == nil {
 			fmt.Println()
 			ui.DryRun()
@@ -495,7 +512,7 @@ func cmdRestore(args []string) error {
 
 	// Original CLI path (with target name)
 	if targetName == "" {
-		return fmt.Errorf("usage: skillshare restore <target> [--from <timestamp>] [--force] [--dry-run]")
+		return fmt.Errorf("usage: skillshare restore <target> [--from <timestamp>] [--force] [--yes] [--dry-run]")
 	}
 
 	start := time.Now()
@@ -513,9 +530,9 @@ func cmdRestore(args []string) error {
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
 	var restoreErr error
 	if kind == kindAll {
-		restoreErr = restoreAllBackups(cfg, targetName, dest, fromTimestamp, force, dryRun)
+		restoreErr = restoreAllBackups(cfg, targetName, dest, opts)
 	} else {
-		restoreErr = restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun)
+		restoreErr = restoreSkillBackup(cfg, targetName, dest, opts)
 	}
 	if dryRun {
 		if restoreErr == nil {
@@ -525,6 +542,9 @@ func cmdRestore(args []string) error {
 		return restoreErr
 	}
 
+	if restoreErr == errRestoreDeclined {
+		return nil
+	}
 	e := oplog.NewEntry("restore", statusFromErr(restoreErr), time.Since(start))
 	e.Args = map[string]any{"target": targetName}
 	if fromTimestamp != "" {
@@ -541,54 +561,127 @@ func cmdRestore(args []string) error {
 // restoreAllBackups restores a global target's skills and agents. Either may have
 // no backup, because backup leaves out a folder without local files; only a
 // target with neither is an error.
-func restoreAllBackups(cfg *config.Config, targetName, dest, fromTimestamp string, force, dryRun bool) error {
+func restoreAllBackups(cfg *config.Config, targetName, dest string, o restoreOptions) error {
 	backupDir, targets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil {
 		return err
 	}
-	hasSkills, err := hasBackup(backupDir, targetName, fromTimestamp)
+	hasSkills, err := hasBackup(backupDir, backup.SkillsEntry(targetName), o.from)
 	if err != nil {
 		return err
 	}
 	hasAgents := false
 	if slices.ContainsFunc(targets, func(at agentTarget) bool { return at.name == targetName }) {
-		if hasAgents, err = hasBackup(backupDir, targetName+"-agents", fromTimestamp); err != nil {
+		if hasAgents, err = hasBackup(backupDir, backup.AgentsEntry(targetName), o.from); err != nil {
 			return err
 		}
 	}
 
 	var errs []error
 	if hasSkills || !hasAgents {
-		errs = append(errs, restoreSkillBackup(targetName, dest, fromTimestamp, force, dryRun))
+		errs = append(errs, restoreSkillBackup(cfg, targetName, dest, o))
 	} else {
 		ui.Done(ui.MarkNone, fmt.Sprintf("Skills for %s: nothing to restore", targetName), 0)
 	}
 	if hasAgents {
-		errs = append(errs, restoreAgentBackup(modeGlobal, "", targetName, fromTimestamp, force, dryRun))
+		errs = append(errs, restoreAgentBackup(modeGlobal, "", targetName, o))
 	} else {
 		ui.Done(ui.MarkNone, fmt.Sprintf("Agents for %s: nothing to restore", targetName), 0)
 	}
-	return errors.Join(errs...)
+	return joinRestoreResults(errs)
 }
 
-// hasBackup reports whether entryName is in any snapshot, or in the one at
+// joinRestoreResults leaves out declined questions, unless there is nothing else.
+func joinRestoreResults(results []error) error {
+	answered := slices.DeleteFunc(results, func(err error) bool { return err == errRestoreDeclined })
+	if len(answered) == 0 {
+		return errRestoreDeclined
+	}
+	return errors.Join(answered...)
+}
+
+// hasBackup reports whether entry is in any snapshot, or in the one at
 // timestamp when that is set.
-func hasBackup(backupDir, entryName, timestamp string) (bool, error) {
-	backups, err := backup.FindBackupsForTargetInDir(backupDir, entryName)
+func hasBackup(backupDir string, entry backup.Entry, timestamp string) (bool, error) {
+	backups, err := backup.FindBackupsInDir(backupDir, entry)
 	return slices.ContainsFunc(backups, func(b backup.BackupInfo) bool {
 		return timestamp == "" || b.Timestamp == timestamp
 	}), err
 }
 
-func restoreSkillBackup(targetName, dest, fromTimestamp string, force, dryRun bool) error {
-	opts := backup.RestoreOptions{Force: force}
-	if dryRun {
-		return previewRestoreInDir(backup.BackupDir(), targetName, dest, fromTimestamp, opts)
+func restoreSkillBackup(cfg *config.Config, targetName, dest string, o restoreOptions) error {
+	entry := backup.SkillsEntry(targetName)
+	return restoreEntry(backup.BackupDir(), entry, dest, !backupNameShared(entry, cfg.Targets), o)
+}
+
+// backupNameShared reports whether entry's folder name in a backup is also that of
+// a configured target's other kind.
+func backupNameShared(entry backup.Entry, targets map[string]config.TargetConfig) bool {
+	_, shared := backup.NameShared(entry, targets, hasAgentsFolder())
+	return shared
+}
+
+func hasAgentsFolder() func(string, config.TargetConfig) bool {
+	builtin := config.DefaultAgentTargets()
+	return func(name string, tc config.TargetConfig) bool {
+		return resolveAgentTargetPath(tc, builtin, name) != ""
 	}
-	if fromTimestamp != "" {
-		return restoreFromTimestamp(targetName, dest, fromTimestamp, opts)
+}
+
+// restoreOptions are the flags of restore.
+type restoreOptions struct {
+	from   string
+	force  bool
+	yes    bool // restore a backup of another folder without asking
+	dryRun bool
+}
+
+// errRestoreDeclined is a "no" to the question about another folder, already reported.
+var errRestoreDeclined = errors.New("restore declined")
+
+// restoreEntry restores or previews one folder. A backup made from another folder
+// is asked about: a name can be reused for other files, or its folder moved on purpose.
+func restoreEntry(backupDir string, entry backup.Entry, dest string, ownName bool, o restoreOptions) error {
+	opts := backup.RestoreOptions{Force: o.force, OwnName: ownName}
+	run := func() error {
+		if o.dryRun {
+			return previewRestoreInDir(backupDir, entry, dest, o.from, opts)
+		}
+		if o.from != "" {
+			return restoreFromTimestampInDir(backupDir, entry, dest, o.from, opts)
+		}
+		return restoreFromLatestInDir(backupDir, entry, dest, opts)
 	}
-	return restoreFromLatest(targetName, dest, opts)
+
+	err := run()
+	var other *backup.OtherFolderError
+	if !errors.As(err, &other) {
+		return err
+	}
+	ui.Warning("The backup of %s was made from another folder", entry.Name())
+	ui.Note("made from      " + utils.FoldHomePath(other.From))
+	ui.Note("restores into  " + utils.FoldHomePath(other.To))
+	switch {
+	case o.yes:
+	case o.dryRun:
+		ui.Note("restore asks before it does this; --yes answers yes")
+	default:
+		ok, err := ui.ConfirmAction("Restore it into this folder?", false)
+		if err != nil {
+			return err
+		}
+		if !ok && runningInInteractiveTTY() {
+			ui.Cancelled("restored for " + entry.Name())
+			return errRestoreDeclined
+		}
+		if !ok { // a script has to notice that nothing was restored
+			return fmt.Errorf("%s was not restored; --yes restores a backup of another folder without asking", entry.Name())
+		}
+	}
+	// The answer is for this backup, not for one made while the question was open.
+	o.from = other.Snapshot
+	opts.OtherFolder = true
+	return run()
 }
 
 // restoreTUIDispatch handles the no-args TUI flow for restore.
@@ -683,84 +776,62 @@ func restoreTUIDispatch(noTUI bool) error {
 	return nil
 }
 
-func restoreFromTimestamp(targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
-	backupInfo, err := backup.GetBackupByTimestamp(timestamp)
-	if err != nil {
-		return err
-	}
-
-	if err := backup.RestoreToPath(backupInfo.Path, targetName, targetPath, opts); err != nil {
-		return err
-	}
-	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from backup %s", targetName, timestamp), 0)
-	return nil
-}
-
-func restoreFromLatest(targetName, targetPath string, opts backup.RestoreOptions) error {
-	timestamp, err := backup.RestoreLatest(targetName, targetPath, opts)
-	if err != nil {
-		return err
-	}
-	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from the latest backup, %s", targetName, timestamp), 0)
-	return nil
-}
-
-func restoreFromTimestampInDir(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+func restoreFromTimestampInDir(backupDir string, entry backup.Entry, targetPath, timestamp string, opts backup.RestoreOptions) error {
 	backupInfo, err := backup.GetBackupByTimestampInDir(backupDir, timestamp)
 	if err != nil {
 		return err
 	}
 
-	if err := backup.RestoreToPath(backupInfo.Path, targetName, targetPath, opts); err != nil {
+	if err := backup.RestoreToPath(backupInfo.Path, entry, targetPath, opts); err != nil {
 		return err
 	}
-	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from backup %s", targetName, timestamp), 0)
+	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from backup %s", entry.Name(), timestamp), 0)
 	return nil
 }
 
-func restoreFromLatestInDir(backupDir, targetName, targetPath string, opts backup.RestoreOptions) error {
-	timestamp, err := backup.RestoreLatestInDir(backupDir, targetName, targetPath, opts)
+func restoreFromLatestInDir(backupDir string, entry backup.Entry, targetPath string, opts backup.RestoreOptions) error {
+	timestamp, err := backup.RestoreLatestInDir(backupDir, entry, targetPath, opts)
 	if err != nil {
 		return err
 	}
-	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from the latest backup, %s", targetName, timestamp), 0)
+	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s from the latest backup, %s", entry.Name(), timestamp), 0)
 	return nil
 }
 
-func previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+func previewRestoreFromTimestamp(backupDir string, entry backup.Entry, targetPath, timestamp string, opts backup.RestoreOptions) error {
 	backupInfo, err := backup.GetBackupByTimestampInDir(backupDir, timestamp)
 	if err != nil {
 		return err
 	}
 
-	if err := backup.ValidateRestore(backupInfo.Path, targetName, targetPath, opts); err != nil {
+	if err := backup.ValidateRestore(backupInfo.Path, entry, targetPath, opts); err != nil {
 		return err
 	}
 
-	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from backup %s", targetName, timestamp), 0)
+	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from backup %s", entry.Name(), timestamp), 0)
 	return nil
 }
 
-func previewRestoreInDir(backupDir, targetName, targetPath, timestamp string, opts backup.RestoreOptions) error {
+func previewRestoreInDir(backupDir string, entry backup.Entry, targetPath, timestamp string, opts backup.RestoreOptions) error {
 	if timestamp != "" {
-		return previewRestoreFromTimestamp(backupDir, targetName, targetPath, timestamp, opts)
+		return previewRestoreFromTimestamp(backupDir, entry, targetPath, timestamp, opts)
 	}
 
-	backups, err := backup.FindBackupsForTargetInDir(backupDir, targetName)
+	backups, err := backup.FindBackupsInDir(backupDir, entry)
 	if err != nil {
 		return err
 	}
 
 	if len(backups) == 0 {
-		return fmt.Errorf("no backup found for target '%s'", targetName)
+		return backup.NoBackupError(entry)
 	}
 
 	latest := backups[0]
-	if err := backup.ValidateRestore(latest.Path, targetName, targetPath, opts); err != nil {
+	if err := backup.ValidateRestore(latest.Path, entry, targetPath, opts); err != nil {
 		return err
 	}
 
-	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from the latest backup, %s", targetName, latest.Timestamp), 0)
+	ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s from the latest backup, %s", entry.Name(), latest.Timestamp), 0)
 	return nil
 }
 
@@ -806,6 +877,7 @@ func printRestoreHelp() {
 			{"-g, --global", "Use global mode (default for skills)"},
 			{"-f, --from <ts>", "Restore from specific timestamp (e.g. 2024-01-15_14-30-45)"},
 			{"--force", "Overwrite non-empty target directory"},
+			{"-y, --yes", "Restore a backup made from another folder without asking"},
 			{"-n, --dry-run", "Preview what would be restored without making changes"},
 			{"--no-tui", "Skip interactive TUI, show backup list instead"},
 		}},

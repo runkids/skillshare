@@ -409,7 +409,7 @@
   },
   {
     "file": "internal/backup/restore.go",
-    "function": "ValidateRestore",
+    "function": "checkDestination",
     "callee": "os.ReadDir",
     "root": "destPath",
     "reason": "target",

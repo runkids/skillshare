@@ -267,6 +267,8 @@
   "backup.empty.title": "Keine Backups gefunden",
   "backup.restore.checkingTarget": "Zielzustand wird geprüft...",
   "backup.restore.emptyOrMissing": "Ziel ist leer oder nicht vorhanden – Wiederherstellung sicher.",
+  "backup.restore.mayHold": "Dieses Backup stammt von einer älteren Version und gibt nicht an, was es enthält. Es könnten stattdessen die {kind} von {target} sein, daher wird es nicht wiederhergestellt. Kopiere die benötigten Dateien aus {path}.",
+  "backup.restore.otherFolder": "Dieses Backup stammt aus {from}. Beim Wiederherstellen landet es in {to}.",
   "backup.restore.overwriteWarning.one": "{count} Eintrag im Zielordner wird gelöscht und ersetzt. Das lässt sich nicht rückgängig machen.",
   "backup.restore.overwriteWarning.other": "{count} Einträge im Zielordner werden gelöscht und ersetzt. Das lässt sich nicht rückgängig machen.",
   "backup.restore.symlinkNote": "Aktuelles Ziel ist ein Symlink – wird sicher ersetzt.",
