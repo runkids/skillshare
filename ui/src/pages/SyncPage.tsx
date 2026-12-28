@@ -45,6 +45,7 @@ import {
   receivesSkill,
   tally,
   extraGroups,
+  forceFixes,
   groupByFolder,
   groupInSync,
   HOOKS_CHANGED,
@@ -451,7 +452,7 @@ export default function SyncPage() {
     (outcome?.results ?? []).map((r) => r.target).filter((name) => !failedTargets.has(name)),
   ).size;
   // Force shows where it matters: an edited copy, or a failure it would fix.
-  const showForce = edited > 0 || force || failures.some((f) => f.conflict);
+  const showForce = edited > 0 || force || failures.some(forceFixes);
   const lastFailed = !outcome && !!last && last.status !== 'ok';
   const lastFailedNames: string[] = Array.isArray(last?.args?.failed_targets)
     ? last.args.failed_targets

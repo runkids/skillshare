@@ -38,7 +38,7 @@ flowchart TD
 
 ## Git Root 作用域
 
-`pull` 作用于 `git_root` 配置字段所选定的目录（默认：`skills` source）。作用域表参见 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`pull` 会打印一条 "Git root mismatch" 错误，并给出精确的 `git init` / `mv` 命令来修复。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
+`pull` 作用于 `git_root` 配置字段所选定的目录（默认：`skills` source）。作用域表参见 [commit — Git Root Scope](./commit.md#git-root-scope)。如果 `git_root` 被更改了，但 git 仓库仍然位于另一个作用域的目录中，`pull` 会打印一条 "Git root mismatch" 错误，并说明解决方式：把 `git_root` 改回仓库所在的作用域，或在可行时，在配置的作用域建立全新仓库。参见 [Changing the scope after init](/docs/reference/targets/configuration#git-root)。
 
 拉取完成后，`pull` 会根据该作用域所包含的内容进行同步：`skills` 运行 `sync`，`agents` 运行 `sync agents`，`extras` 运行 `sync extras`，`root` 三者都运行。
 
@@ -86,7 +86,7 @@ git stash pop
 
 如果本机有 remote 没有的 commit，而 remote 也有本机没有的 commit，`pull` 会把两边的历史合并成一个 merge commit，然后执行 sync。之后再 push，把合并结果分享出去。
 
-两台机器在安装或更新 skill 时都会改写 `.metadata.json`，所以它经常发生冲突。`pull` 会自动解决这类冲突：每个 skill 的条目分别合并；如果两台机器都改了同一个条目，以 `installed_at` 较新的一方为准。
+两台机器在安装或更新 skill 时都会改写 `.metadata.json`，所以它经常发生冲突。`pull` 会自动解决这类冲突：每个 skill 的条目分别合并；如果两台机器都改了同一个条目，以 `installed_at` 较新的一方为准。任一机器上接受的审计结果和选择的目标也会保留；如果两台机器都改了同一个 skill 的目标，以远程的选择为准。
 
 其他文件发生冲突时，`pull` 会停止、撤销合并，并列出冲突的文件：
 
@@ -106,6 +106,8 @@ git add . && git commit --no-edit
 skillshare push
 skillshare sync
 ```
+
+手动合并时也必须解决 `.metadata.json` 的冲突，所以它发生冲突时也会被列出。在该文件无法读取期间（例如提交时留下了冲突标记），`install`、`update`、`check` 和 `uninstall` 会停止并指出该文件，而不会替换其中的记录。
 
 ## 首次拉取且已有 Skills
 

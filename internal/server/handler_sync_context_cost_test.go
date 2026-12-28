@@ -151,3 +151,26 @@ func TestHandleSync_ContextCostWarningNamesWorstTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleSync_ContextCostDisabledSymlink(t *testing.T) {
+	s, src := newTestServerWithTargets(t, map[string]string{
+		"linked": filepath.Join(t.TempDir(), "linked"),
+		"merged": filepath.Join(t.TempDir(), "merged"),
+	})
+	writeSizedSkill(t, src, "off", 100)
+	if err := os.WriteFile(filepath.Join(src, ".skillignore"), []byte("off\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	linked := s.cfg.Targets["linked"]
+	linked.EnsureSkills().Mode = "symlink"
+	s.cfg.Targets["linked"] = linked
+	s.cfg.ContextBudget.WarnAlwaysLoadedTokens = intPtr(10)
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	warning := contextCostWarnings(t, doSync(t, s))["always_loaded"]
+	if warning.Target != "linked" || len(warning.TopOffenders) != 1 || warning.TopOffenders[0].Name != "off" {
+		t.Fatalf("expected disabled skill on linked target, got %+v", warning)
+	}
+}

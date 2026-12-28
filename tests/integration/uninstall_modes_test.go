@@ -303,6 +303,38 @@ func TestUninstallModes_BatchDirtyRepoMessages(t *testing.T) {
 	project.AssertAnyOutputContains(t, "skillshare trash list --project")
 }
 
+// Issue 1475: selecting the folder above a dirty tracked repo, or --all, moved
+// the repo to the trash although selecting the repo itself was refused.
+func TestUninstallModes_FolderWithDirtyRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalUninstall(sb)
+	projectRoot := sb.SetupProjectDir("claude")
+	for flag, source := range map[string]string{"-g": sb.SourcePath, "-p": filepath.Join(projectRoot, ".skillshare", "skills")} {
+		repo := filepath.Join(source, "tools", "_papers")
+		makeDirtyRepo(t, repo)
+		clean := filepath.Join(source, "clean")
+		sb.WriteFile(filepath.Join(clean, "SKILL.md"), "# C")
+
+		single := sb.RunCLIInDirWithInput(projectRoot, "y\n", "uninstall", "tools", flag)
+		single.AssertFailure(t)
+		single.AssertAnyOutputContains(t, "Repository tools/_papers has uncommitted changes!")
+
+		all := sb.RunCLIInDirWithInput(projectRoot, "y\n", "uninstall", "--all", flag)
+		all.AssertSuccess(t)
+		all.AssertAnyOutputContains(t, "uncommitted changes")
+		all.AssertAnyOutputContains(t, "in tools/_papers")
+		if !sb.FileExists(filepath.Join(repo, "uncommitted.txt")) || sb.FileExists(clean) {
+			t.Fatalf("%s: --all should remove the clean skill and keep the dirty repo", flag)
+		}
+
+		sb.RunCLIInDir(projectRoot, "uninstall", "tools", "--force", flag).AssertSuccess(t)
+		if sb.FileExists(repo) {
+			t.Errorf("%s: --force should remove the folder", flag)
+		}
+	}
+}
+
 func TestUninstallModes_BatchAllDirtyError(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

@@ -1438,9 +1438,13 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                   ) : done ? (
                     <>
                       <b>{summary}.</b>{' '}
-                      {t(failed ? 'install.fromConfig.failedHint' : 'install.fromConfig.syncHint', {
-                        file: missing.file,
-                      })}
+                      {failed ? (
+                        <span className="block whitespace-pre-line break-words">
+                          {missing.reasons}
+                        </span>
+                      ) : (
+                        t('install.fromConfig.syncHint', { file: missing.file })
+                      )}
                     </>
                   ) : (
                     <>

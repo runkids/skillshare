@@ -832,6 +832,28 @@ func TestDiscoverSourceSkills_GlobNegationMatchesSyncWalk(t *testing.T) {
 	assertFlatNames(t, full, want)
 }
 
+func TestDiscoverSourceSkills_EarlierNegationDoesNotOverrideLaterFolderIgnore(t *testing.T) {
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, ".skillignore"), []byte("draft-*\n!draft-keep\narchive/\n"), 0644)
+	writeSkillMD(t, filepath.Join(src, "draft-keep"), "kept at root")
+	writeSkillMD(t, filepath.Join(src, "draft-drop"), "ignored by draft-*")
+	writeSkillMD(t, filepath.Join(src, "archive", "draft-keep"), "hidden by later archive/")
+	writeSkillMD(t, filepath.Join(src, "archive", "other"), "hidden by archive/")
+
+	want := []string{"draft-keep"}
+	skipping, err := DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, skipping, want)
+
+	full, _, err := DiscoverSourceSkillsWithStatsAndContext(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, full, want)
+}
+
 func TestDiscoverSourceSkills_RootLevelGitignoreSyntax(t *testing.T) {
 	src := t.TempDir()
 
@@ -1102,5 +1124,53 @@ func TestDiscoverSourceSkills_DirOnlyRulesMatchSkillFolder(t *testing.T) {
 				t.Errorf("disabled = %v, want %v", disabled, tt.ignored)
 			}
 		})
+	}
+}
+
+// Folders skillshare left beside a skill when a write was interrupted are not skills.
+func TestDiscoverSourceSkills_SkipsStagingDirs(t *testing.T) {
+	src, linked := t.TempDir(), t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(src, "notes"),
+		filepath.Join(src, ".system", "tool"), // other hidden folders stay visible
+		filepath.Join(src, ".skillshare-notes.old.dnrfdebdvb94"),
+		filepath.Join(src, ".skillshare-notes.dnrfdebdvb94"),
+		filepath.Join(src, ".skillshare-collect-dnrfdebdvb94"),
+		filepath.Join(src, ".skillshare-clone-dnrfdebdvb94", "skills", "inner"),
+		filepath.Join(src, "group", "guide"),
+		filepath.Join(src, "group", ".skillshare-guide.old.dnrfdebdvb94"),
+		filepath.Join(linked, "own"),
+		filepath.Join(linked, ".skillshare-own.old.dnrfdebdvb94"),
+	} {
+		writeSkillMD(t, dir, "---\nname: x\n---\n")
+	}
+	if err := os.Symlink(linked, filepath.Join(src, "linked")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+
+	skills, err := DiscoverSourceSkills(src, sourcewalk.Options{Follow: sourcewalk.NewFollow(src, nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range skills {
+		got = append(got, s.RelPath)
+	}
+	slices.Sort(got)
+	if want := []string{".system/tool", "group/guide", "linked/own", "notes"}; !slices.Equal(got, want) {
+		t.Errorf("skills = %v, want %v", got, want)
+	}
+}
+
+func TestDiscoverSourceSkills_SourceRootNamedAsStagingDir(t *testing.T) {
+	src := filepath.Join(t.TempDir(), ".skillshare-skills")
+	writeSkillMD(t, filepath.Join(src, "demo"), "---\nname: demo\n---\n")
+
+	skills, err := DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 1 {
+		t.Errorf("skills = %+v, want demo", skills)
 	}
 }

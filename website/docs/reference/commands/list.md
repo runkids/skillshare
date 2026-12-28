@@ -233,7 +233,7 @@ Skills · project
   Add -v for sources and install dates
 ```
 
-Project list uses the same visual format as global list, with `· project` label in the header. Skills are grouped by directory and categorized as `local` (no metadata) or by source URL (remote).
+Project list uses the same visual format as global list, with `· project` label in the header. Skills are grouped by directory and categorized as `local` (created locally or installed from a local path) or by source URL (remote).
 
 ## Options
 
@@ -282,6 +282,7 @@ For more details, see [Organizing Skills with Folders](/docs/how-to/daily-tasks/
 | Label | Meaning |
 |-------|---------|
 | `local` | Created locally, no metadata |
+| `./my-skill` | Installed from a local path; counts as `local` |
 | `github.com/...` | Installed from GitHub |
 | `tracked: <repo>` | Part of a tracked repository |
 | `[disabled]` | Skill is excluded via `.skillignore` (see [enable/disable](./enable.md)) |

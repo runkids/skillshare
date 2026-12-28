@@ -16,9 +16,22 @@ type sarifLog struct {
 }
 
 type sarifRun struct {
-	Tool       sarifTool      `json:"tool"`
-	Results    []sarifResult  `json:"results"`
-	Properties map[string]any `json:"properties,omitempty"`
+	Tool        sarifTool         `json:"tool"`
+	Invocations []sarifInvocation `json:"invocations,omitempty"`
+	Results     []sarifResult     `json:"results"`
+	Properties  map[string]any    `json:"properties,omitempty"`
+}
+
+// sarifInvocation tells a consumer that the scan failed, so that an empty
+// result list is not taken for a clean one.
+type sarifInvocation struct {
+	ExecutionSuccessful        bool                `json:"executionSuccessful"`
+	ToolExecutionNotifications []sarifNotification `json:"toolExecutionNotifications,omitempty"`
+}
+
+type sarifNotification struct {
+	Level   string       `json:"level"`
+	Message sarifMessage `json:"message"`
 }
 
 type sarifTool struct {
@@ -102,6 +115,8 @@ var severityToSARIF = map[string]struct {
 type SARIFOptions struct {
 	ToolVersion string
 	BaseURI     string
+	// ScanFailures are the resources that could not be scanned.
+	ScanFailures []ScanFailure
 }
 
 // ToSARIF converts audit results into a SARIF 2.1.0 log.
@@ -207,6 +222,16 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 		rules = []sarifReportingDesc{}
 	}
 
+	var invocations []sarifInvocation
+	if len(opts.ScanFailures) > 0 {
+		failed := sarifInvocation{}
+		for _, f := range opts.ScanFailures {
+			failed.ToolExecutionNotifications = append(failed.ToolExecutionNotifications,
+				sarifNotification{Level: "error", Message: sarifMessage{Text: f.Name + " was not scanned: " + f.Error}})
+		}
+		invocations = append(invocations, failed)
+	}
+
 	return &sarifLog{
 		Schema:  sarifSchema,
 		Version: sarifVersion,
@@ -220,8 +245,9 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 						Rules:          rules,
 					},
 				},
-				Results:    sarifResults,
-				Properties: map[string]any{"skillshareCoverage": coverage},
+				Invocations: invocations,
+				Results:     sarifResults,
+				Properties:  map[string]any{"skillshareCoverage": coverage},
 			},
 		},
 	}
