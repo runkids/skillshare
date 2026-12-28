@@ -169,6 +169,8 @@ skillshare init -p --discover --select cursor --mode copy
 | `--subdir <name>` | 使用子目錄作為 source 路徑（例如 `skills`）；連接 repo 時會自動偵測 |
 | `--dry-run, -n` | 預覽而不實際變更 |
 
+新建的 `skills` 和 `root` 倉庫會在 `.gitattributes` 加入 `* -text`，讓 Git 在不同 `core.autocrlf` 設定下保留檔案原始位元組，避免安裝與稽核雜湊不符。既有倉庫、從遠端拉取的倉庫與已有的屬性檔都會保留原規則。舊倉庫請在保有原始檔的機器上檢查本機變更，確認規則相容後再加入，並將屬性檔與原始檔一起提交及推送。只加規則無法還原 Git 已轉換的內容。連接遠端時，只有全新初始化且確認遠端沒有屬性檔、無需首次拉取時，才會加入此預設規則。
+
 `init` 會設定你的初始 mode 策略。之後隨時可以針對個別 target 微調：
 
 ```bash
