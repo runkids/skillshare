@@ -42,6 +42,16 @@ describe('what each target reads', () => {
     expect(words(picture)).toEqual([{ how: 'import' }, { how: 'symlink' }, 'guide']);
   });
 
+  it('keeps a target named memory apart from the notes', () => {
+    const { rows, lines } = readingPath(
+      [target('memory')],
+      [],
+      [guided('memory', '/memory.md')],
+      WIDTH,
+    );
+    expect(lines.map(({ to }) => to)).not.toContain(rows[0].key);
+  });
+
   it('gives a target without a shared file its own one', () => {
     const picture = readingPath([target('gemini')], [hub('agents')], [], WIDTH);
     expect(picture.files.map(({ hub: h, names }) => [h, names])).toEqual([

@@ -183,7 +183,7 @@ export function readingPath(
     const mine = own(source);
     const key = grouped
       ? JSON.stringify([source.reads, mine, source.missing ?? false])
-      : source.target;
+      : `target:${source.target}`;
     const to: Row['to'] = source.reads.flatMap(({ hub: name, how, stale }) => {
       const hub = hubs.find((item) => item.key === name);
       return hub
