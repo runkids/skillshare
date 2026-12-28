@@ -14,7 +14,7 @@ import { useToast } from '../components/Toast';
 import AddTargetDialog from '../components/targets/AddTargetDialog';
 import { mcpClient, serverCount } from '../components/mcp/mcpView';
 import { hookAgentOf, hookCount } from '../components/hooks/hooksView';
-import { useTargetMarks } from '../components/sync/targetSync';
+import { targetStatus, useTargetMarks } from '../components/sync/targetSync';
 import { useSyncPlan } from '../components/sync/useSyncPlan';
 import { targetHealth, type TargetState } from '../components/targets/targetView';
 import { useAppContext } from '../context/AppContext';
@@ -183,7 +183,7 @@ export default function TargetsPage() {
           </div>
           {targets.map((tg) => {
             const { state, pending } = targetHealth(tg);
-            const mark = markOf(tg.name);
+            const status = targetStatus(markOf(tg.name), pending, ready);
             return (
               // The name opens the page; each door opens the tab for that one thing, so a row can't be a single link.
               <div key={tg.name} className="ss-r !min-h-[56px] flex-wrap gap-y-1 @4xl:flex-nowrap">
@@ -240,14 +240,14 @@ export default function TargetsPage() {
                     <span className={`ss-st ${TONE[state]}`}>
                       {state === 'unknown' ? tg.status : t(`targets.state.${state}`)}
                     </span>
-                  ) : mark === 'late' || (pending > 0 && !ready) ? (
+                  ) : status === 'pending' ? (
                     <span className="ss-st warn">
-                      {pending > 0
-                        ? t('targets.state.pending', { count: pending })
-                        : t('relationMap.flag.waiting')}
+                      {t('targets.state.pending', { count: pending })}
                     </span>
+                  ) : status === 'late' ? (
+                    <span className="ss-st warn">{t('relationMap.flag.waiting')}</span>
                   ) : (
-                    mark === 'ok' && <span className="ss-st ok">{t('targets.state.synced')}</span>
+                    status === 'ok' && <span className="ss-st ok">{t('targets.state.synced')}</span>
                   )}
                 </span>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />

@@ -31,7 +31,8 @@ import {
 import { doorOf } from './mapLabels';
 import { MAP, besideCard, chipSpots, mapLayout } from './mapLayout';
 import { destsOf, lateTargets } from './useMapSync';
-import { syncMark } from '../sync/targetSync';
+import { syncMark, targetStatus } from '../sync/targetSync';
+import { reachItems } from '../sync/useSyncPlan';
 import type { SyncItem } from '../sync/syncView';
 
 const target = (name: string, more: Partial<Target> = {}): Target => ({
@@ -410,6 +411,27 @@ describe('sync state', () => {
     // A row sync would not write, a conflict, still says where a part that is held back goes.
     expect([...lateTargets(items.slice(2), targets, known, {}, true)]).toEqual(['cursor']);
     expect(marked(items)).toEqual(late(items));
+  });
+
+  it('leaves alone the targets a part that failed does not write to', () => {
+    const map = build();
+    const targets = [target('claude'), target('cursor')];
+    const failed = reachItems('hooks', ['claude']);
+    expect([
+      [...lateTargets(failed, targets, known, {}, true)],
+      failed.flatMap((i) => destsOf(map, i)),
+    ]).toEqual([['claude'], ['claude']]);
+  });
+
+  it('shows the count of skills to link when a target waits or the plan is not known yet', () => {
+    expect([
+      targetStatus('late', 2, true),
+      targetStatus('unknown', 2, false),
+      targetStatus('unknown', 2, true),
+      targetStatus('ok', 2, true),
+      targetStatus('late', 0, true),
+      targetStatus('unknown', 0, false),
+    ]).toEqual(['pending', 'pending', 'none', 'ok', 'late', 'none']);
   });
 
   it('says a target waits whatever else is unknown, and in step only when all is known', () => {

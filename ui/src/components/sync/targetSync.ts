@@ -16,6 +16,23 @@ export type SyncMark = 'late' | 'ok' | 'unknown';
 export const syncMark = (late: boolean, held: boolean, ready: boolean): SyncMark =>
   late ? 'late' : held || !ready ? 'unknown' : 'ok';
 
+/**
+ * What a list of targets shows for one that has no problem of its own. Its count of skills still to
+ * link says more than "not synced" and is known before the plan is, so it is shown in both cases.
+ */
+export const targetStatus = (
+  mark: SyncMark,
+  pending: number,
+  ready: boolean,
+): 'pending' | 'late' | 'ok' | 'none' =>
+  pending > 0 && (mark === 'late' || !ready)
+    ? 'pending'
+    : mark === 'late'
+      ? 'late'
+      : mark === 'ok'
+        ? 'ok'
+        : 'none';
+
 /** The mark of each target by name, for a page that lists targets. */
 export function useTargetMarks(targets: Target[]) {
   const { plan, ready } = useSyncPlan();

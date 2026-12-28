@@ -51,7 +51,7 @@ import {
   useSkillsQuery,
 } from '../hooks/useSharedQueries';
 import { skillLabel } from '../lib/duplicates';
-import { useTargetMarks } from '../components/sync/targetSync';
+import { targetStatus, useTargetMarks } from '../components/sync/targetSync';
 import { useSyncPlan } from '../components/sync/useSyncPlan';
 import { invalidate } from '../lib/queryEvents';
 import { formatVersion } from '../lib/format';
@@ -190,12 +190,11 @@ export default function DashboardPage() {
     const own = health(tgt);
     if (own.linked === undefined) return own;
     const detail = own.linked;
-    const mark = markOf(tgt.name);
-    // Its own count of skills still to link says more than "not synced", and is known before the plan.
-    if (own.pending > 0 && (mark === 'late' || !ready)) return own;
-    if (mark === 'late')
+    const status = targetStatus(markOf(tgt.name), own.pending, ready);
+    if (status === 'pending') return own;
+    if (status === 'late')
       return { ...own, kind: 'warn', label: t('relationMap.flag.waiting'), detail };
-    if (mark === 'unknown') return { ...own, kind: 'off', label: '', detail };
+    if (status === 'none') return { ...own, kind: 'off', label: '', detail };
     return { ...own, kind: 'ok', label: t('dashboard.targets.inSync'), detail, pending: 0 };
   });
   const synced = healths.filter((h) => h.kind === 'ok').length;

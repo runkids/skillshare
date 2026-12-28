@@ -7,7 +7,14 @@ import {
   useSyncedTargetsQuery,
 } from '../../hooks/useSharedQueries';
 import { staleTimes } from '../../lib/queryKeys';
-import { extraGroups, resourceGroups, reviewSyncConfig, syncItems, type Part } from './syncView';
+import {
+  extraGroups,
+  resourceGroups,
+  reviewSyncConfig,
+  syncItems,
+  type Part,
+  type SyncItem,
+} from './syncView';
 
 /** A part a sync leaves out: it has conflicts, or what it would write could not be worked out. */
 export interface Blocked {
@@ -16,6 +23,15 @@ export interface Blocked {
 }
 
 const ALL: Set<Part> = new Set<Part>(['skill', 'agent', 'extra', 'mcp', 'hooks']);
+
+/** A stand-in change for each place a part writes to, for a part whose real changes are unknown. */
+export const reachItems = (part: 'mcp' | 'hooks', names: string[]): SyncItem[] =>
+  names.map((name) => ({
+    key: `${part}:${name}`,
+    row: { key: name, part, name, icon: 'conflict', text: null, counts: false },
+    group: { key: name, part, name, rows: [] },
+    targets: [name],
+  }));
 
 /**
  * What a sync would do now: the same list as the Sync page with every part on. The sidebar keeps
@@ -59,15 +75,27 @@ export function useSyncPlan() {
         conflict: config.hooksBlocked,
       },
     ].filter((x) => x.error || x.conflict);
+    // A part that could not be compared: the names it writes to when those are known, or no list.
+    const reach = {
+      mcp: mcp.data && Object.keys(mcp.data.paths ?? {}),
+      hooks: hooks.data?.targets?.map((tg) => tg.name),
+    };
+    const failed = blocked.filter((x) => x.error);
     return {
       items,
-      /** What the parts left out would change: of the targets these go to, nothing can be said. */
-      held: syncItems([
-        ...(config.mcpBlocked ? config.mcpRows : []),
-        ...(config.hooksBlocked ? config.hookRows : []),
-      ]),
-      /** A part could not be compared at all: where nothing else waits, nothing can be said. */
-      unsure: blocked.some((x) => x.error),
+      /**
+       * Where a part left out could write: what it would change when it has conflicts, everywhere it
+       * goes when it could not be compared. Of these targets nothing can be said.
+       */
+      held: [
+        ...syncItems([
+          ...(config.mcpBlocked ? config.mcpRows : []),
+          ...(config.hooksBlocked ? config.hookRows : []),
+        ]),
+        ...failed.flatMap((x) => reachItems(x.part, reach[x.part] ?? [])),
+      ],
+      /** A part failed before it could even say where it goes: nothing can be said of any target. */
+      unsure: failed.some((x) => !reach[x.part]),
       config,
       blocked,
       count: planned.filter((i) => i.row.counts).length + config.count,
