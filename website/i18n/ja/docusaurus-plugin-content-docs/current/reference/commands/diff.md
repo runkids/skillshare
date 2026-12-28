@@ -73,6 +73,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+提案されるコマンドには明示した `-g` または `-p` が引き継がれます。プロジェクト内で `skillshare diff -g` を実行した後は、グローバルターゲットのローカルコピーを上書きする場合に限り `skillshare sync --force -g` を実行してください。`-g` を省くとプロジェクトが同期されます。
+
 ### グループ化された複数 Target の出力
 
 複数の Target が同一の diff 結果を持つ場合、ノイズを減らすために 1 つのブロックにまとめられます。

@@ -129,10 +129,10 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	results = mergeAgentDiffsProject(root, results, targetName)
 
 	if opts.jsonOutput {
-		return diffOutputJSONWithExtras(results, extrasResults, start)
+		return diffOutputJSON(results, extrasResults, start, opts.scopeFlag)
 	}
 	if shouldLaunchTUI(opts.noTUI, nil) && len(results) > 0 {
-		return runDiffTUI(results, extrasResults)
+		return runDiffTUI(results, extrasResults, opts.scopeFlag)
 	}
 	opts.noTargets = len(runtime.config.Targets) == 0
 	renderGroupedDiffs(results, extrasResults, opts)

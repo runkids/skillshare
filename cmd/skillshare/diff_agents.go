@@ -42,7 +42,7 @@ func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.
 	}
 
 	if opts.jsonOutput {
-		return diffOutputJSON(results, start)
+		return diffOutputJSON(results, nil, start, opts.scopeFlag)
 	}
 
 	if len(results) == 0 {
@@ -77,7 +77,7 @@ func diffGlobalAgents(cfg *config.Config, targetName string, opts diffRenderOpts
 	}
 
 	if opts.jsonOutput {
-		return diffOutputJSON(results, start)
+		return diffOutputJSON(results, nil, start, opts.scopeFlag)
 	}
 
 	if len(results) == 0 {
