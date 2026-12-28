@@ -49,7 +49,7 @@ A third style, Custom, recolours either one from a few user options (accent, bac
 | Attention | `warn` | Behind, partial, dirty |
 | Problem | `bad` | Failed, blocked, critical |
 | Link, focus | `link` (`--accent`) | Links, focus rings, info notes |
-| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-target` | Resource kind, through `.ss-cat` only |
+| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-target` | Resource kind, through `.ss-cat`, and the lines and main box of a relation picture (`.ss-rel`) |
 
 - One status signal per element: a `.ss-st` dot or a toned `.ss-tag`, not both.
 - A kind colour means the same kind on every page. Do not borrow one for decoration.
@@ -141,7 +141,7 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | Hover and press | Built into `.ss-btn`, `.ss-ib`, `.ss-r.link`, `.ss-counts`. Add none. In Clean, a `.ss-r.link` followed by its `.ss-r.fold` hovers a step toward the ink so it stays apart from the fold. Playful hover lifts only under `(hover: hover) and (pointer: fine)` |
 | Style or mode switch | `html.theme-transitioning`, applied by `ThemeContext` |
 
-Motion confirms an interaction. Nothing animates on its own except the skeleton shimmer and the spinner.
+Motion confirms an interaction. Nothing animates on its own except the skeleton shimmer, the spinner, and the light that runs along the lines of a relation picture (`Wire`) to show which way things go: twice on a page, for as long as it is open in a dialog. The boxes and lines of such a picture also come in once, in reading order. Reduced motion turns the light off and leaves only a fade.
 
 ---
 

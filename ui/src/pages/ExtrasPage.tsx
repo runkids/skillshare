@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderPlus, Info, Plus } from 'lucide-react';
+import { FolderPlus, Info, Plus, Workflow } from 'lucide-react';
 import { api } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
@@ -19,6 +19,7 @@ import SharedInstructions from '../components/instructions/SharedInstructions';
 import { isAgentsExtra } from '../components/instructions/instructionsView';
 import { AddExtraDialog, type FilePrefill } from '../components/extras/AddExtraDialog';
 import ExtrasList from '../components/extras/ExtrasList';
+import ExtrasMapDialog from '../components/extras/ExtrasMapDialog';
 import { useExtrasEnv } from '../components/extras/useExtrasEnv';
 import { shortenHome } from '../lib/paths';
 import { invalidate } from '../lib/queryEvents';
@@ -85,9 +86,13 @@ export default function ExtrasPage() {
     );
   }, [prefillInUrl, setParams]);
   const [creatingShared, setCreatingShared] = useState(false);
+  // The relation map: null is closed, and an extra's name opens it there.
+  const [map, setMap] = useState<{ start?: string } | null>(null);
 
   // Shared AGENTS.md files have their own tab.
   const extras = (data?.extras ?? []).filter((e) => e.project || !isAgentsExtra(e));
+  // A project's extras have their own map, on the project's page.
+  const mapped = extras.filter((e) => !e.project);
   const sharedCount = (data?.extras ?? []).length - extras.length;
 
   return (
@@ -97,12 +102,20 @@ export default function ExtrasPage() {
         subtitle={t(isProjectMode ? 'extras.subtitle.project' : 'extras.subtitle.global')}
         actions={
           tab === 'folders' ? (
-            <span data-tour="extras-list">
-              <Button variant="primary" onClick={() => setShowAdd(true)}>
-                <Plus size={15} />
-                {t('extras.addExtra')}
-              </Button>
-            </span>
+            <>
+              {mapped.length > 0 && (
+                <Button variant="secondary" onClick={() => setMap({})}>
+                  <Workflow size={15} />
+                  {t('extras.map.title')}
+                </Button>
+              )}
+              <span data-tour="extras-list">
+                <Button variant="primary" onClick={() => setShowAdd(true)}>
+                  <Plus size={15} />
+                  {t('extras.addExtra')}
+                </Button>
+              </span>
+            </>
           ) : tab === 'instructions' ? (
             <Button variant="primary" onClick={() => setCreatingShared(true)}>
               <Plus size={15} />
@@ -175,7 +188,11 @@ export default function ExtrasPage() {
         />
       ) : (
         <>
-          <ExtrasList extras={extras} projects={projectList?.projects} />
+          <ExtrasList
+            extras={extras}
+            projects={projectList?.projects}
+            onMap={(extra) => setMap({ start: extra.name })}
+          />
           <p className="mt-6 text-[13px] leading-relaxed text-ink-3">
             {t('extras.footnote')}{' '}
             <Link to="/config?tab=extensions" className="text-ink-2 hover:text-ink">
@@ -185,6 +202,15 @@ export default function ExtrasPage() {
         </>
       )}
 
+      {map && (
+        <ExtrasMapDialog
+          extras={mapped}
+          known={known}
+          start={map.start}
+          elsewhere={hasProjectExtras}
+          onClose={() => setMap(null)}
+        />
+      )}
       {showAdd && (
         <AddExtraDialog
           onClose={() => {

@@ -373,12 +373,14 @@ export default function AddProjectDialog({
                     onClick={() => setParts({ ...parts, [p]: !parts[p] })}
                     disabled={saving}
                   >
-                    <span className={`ss-chk ${parts[p] ? 'on' : ''}`}>
-                      {parts[p] && <Check size={12} strokeWidth={3} />}
-                    </span>
-                    <span className="flex flex-col gap-px">
-                      <span className="text-[14px] font-semibold">{PART_LABEL[p]}</span>
-                      <span className="text-[13px] text-ink-2">{partHint(p)}</span>
+                    <span className="ss-first">
+                      <span className={`ss-chk ${parts[p] ? 'on' : ''}`}>
+                        {parts[p] && <Check size={12} strokeWidth={3} />}
+                      </span>
+                      <span className="flex flex-col gap-px">
+                        <span className="text-[14px] font-semibold">{PART_LABEL[p]}</span>
+                        <span className="text-[13px] text-ink-2">{partHint(p)}</span>
+                      </span>
                     </span>
                   </button>
                 ))}
@@ -395,12 +397,16 @@ export default function AddProjectDialog({
                   onClick={() => setScan(!scan)}
                   disabled={saving}
                 >
-                  <span className={`ss-chk ${scan ? 'on' : ''}`}>
-                    {scan && <Check size={12} strokeWidth={3} />}
-                  </span>
-                  <span className="flex flex-col gap-px">
-                    <span className="text-[14px] font-semibold">{t('projects.scan.toggle')}</span>
-                    <span className="text-[13px] text-ink-2">{t('projects.scan.toggleHint')}</span>
+                  <span className="ss-first">
+                    <span className={`ss-chk ${scan ? 'on' : ''}`}>
+                      {scan && <Check size={12} strokeWidth={3} />}
+                    </span>
+                    <span className="flex flex-col gap-px">
+                      <span className="text-[14px] font-semibold">{t('projects.scan.toggle')}</span>
+                      <span className="text-[13px] text-ink-2">
+                        {t('projects.scan.toggleHint')}
+                      </span>
+                    </span>
                   </span>
                 </button>
                 {scan && (

@@ -310,6 +310,27 @@
       margin-block: 0;
     }
   }
+  /* A block that appears while typing: it fades in with a short rise, and goes at once. */
+  .ss-in {
+    transition:
+      opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+      transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @starting-style {
+    .ss-in {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  /* A text about to be replaced. The delay outlasts the pause a search waits for and a quick answer, so a
+     single edit shows no flicker. */
+  .ss-old {
+    transition: opacity 0.15s ease;
+  }
+  .ss-old[aria-busy='true'] {
+    opacity: 0.5;
+    transition-delay: 0.35s;
+  }
   /* A removed row slides out, then its .ss-collapse wrapper closes the gap */
   /* --d staggers the rows of one batch: each row and its gap start that much later. */
   .ss-collapse.out {
@@ -392,6 +413,10 @@
     .ss-collapse .ss-r,
     .ss-note.live {
       transition: none;
+    }
+    /* Opacity only. */
+    .ss-in {
+      transition-property: opacity;
     }
   }
   .ss-note {

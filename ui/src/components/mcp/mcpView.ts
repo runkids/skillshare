@@ -999,3 +999,64 @@ export function usingChanges(name: string, saved: string[], picked: string[]) {
     ...picked.filter((x) => !saved.includes(x)).map((project) => ({ project, name, using: true })),
   ];
 }
+
+/** A server and the Agents that load it in one project. */
+export interface ServerReach {
+  name: string;
+  targets: string[];
+}
+
+/**
+ * Which Agents load each server in a project, by where the server is defined. A global server
+ * loads from the Agent's global file, so it also reaches Agents outside the project's targets,
+ * and one turned off here still loads in Agents that have no per-project switch.
+ * Every account of an Agent reads the project's files.
+ */
+export function projectReach(
+  source: Parameters<typeof sharedInRoot>[0] & { accounts?: Record<string, { agent: string }> },
+  root: string,
+): Record<'global' | 'shared' | 'own', ServerReach[]> {
+  const project = source.projects?.[root] ?? {};
+  const defaults = source.targets ?? [];
+  const targets = project.targets ?? defaults;
+  const entries = project.servers ?? {};
+  const all = Object.entries(source.servers).sort(([a], [b]) => a.localeCompare(b));
+  const withAccounts = (agents: string[]) => {
+    const accounts = Object.entries(source.accounts ?? {})
+      .filter(([, { agent }]) => agents.includes(agent))
+      .map(([name]) => name);
+    return [...new Set([...agents, ...accounts])];
+  };
+  // Claude keeps its switches per account: one that names its Agents leaves its accounts alone.
+  const switchedOff = (entry: MCPServer) => {
+    const off = (entry.targets ?? targets).filter((x) => mcpOffTargets.includes(x));
+    return entry.targets
+      ? [...off, ...withAccounts(off.filter((x) => x !== 'claude'))]
+      : withAccounts(off);
+  };
+  return {
+    global: all
+      // A global server no Agent receives is active nowhere.
+      .filter(([name, s]) => !isShared(s) && (entries[name] || s.targets?.length !== 0))
+      .map(([name, server]) => {
+        const entry = entries[name];
+        const taken = !entry
+          ? []
+          : entry.disabled
+            ? switchedOff(entry)
+            : withAccounts(entry.targets ?? targets);
+        return { name, targets: (server.targets ?? defaults).filter((x) => !taken.includes(x)) };
+      }),
+    shared: all
+      .filter(([, s]) => isShared(s))
+      .map(([name]) => ({
+        name,
+        targets: project.use?.includes(name)
+          ? withAccounts(sharedInRoot(source, name, root).targets)
+          : [],
+      })),
+    own: Object.entries(entries)
+      .filter(([, s]) => !s.disabled)
+      .map(([name, s]) => ({ name, targets: withAccounts(s.targets ?? targets) })),
+  };
+}

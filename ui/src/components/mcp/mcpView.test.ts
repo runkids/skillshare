@@ -17,6 +17,7 @@ import {
   isResolvable,
   joinCommand,
   projectFileTargets,
+  projectReach,
   usingChanges,
   mcpClient,
   mcpNotice,
@@ -925,5 +926,97 @@ describe('sameTargets', () => {
 
   it('tells a missing Agent apart', () => {
     expect(sameTargets(['claude'], ['claude', 'codex'])).toBe(false);
+  });
+});
+
+describe('projectReach', () => {
+  const source = {
+    targets: ['claude', 'codex', 'cursor'],
+    servers: {
+      docs: { command: 'docs' },
+      tracker: { url: 'https://example.com', targets: ['claude', 'gemini'] },
+      idle: { command: 'idle', targets: [] },
+      figma: { command: 'figma', global: false },
+      sentry: { command: 'sentry', global: false },
+    },
+    projects: {
+      '/work/app': {
+        use: ['figma'],
+        servers: {
+          docs: { disabled: true },
+          db: { command: 'db', targets: ['cursor'] },
+          other: { disabled: true },
+        },
+      },
+    },
+  };
+  const reach = projectReach(source, '/work/app');
+
+  it('keeps a global server that is turned off loading in Agents without a switch', () => {
+    expect(reach.global).toEqual([
+      { name: 'docs', targets: ['codex', 'cursor'] },
+      { name: 'tracker', targets: ['claude', 'gemini'] },
+    ]);
+  });
+
+  it('loads a shared server only where the project uses it', () => {
+    expect(reach.shared).toEqual([
+      { name: 'figma', targets: ['claude', 'codex', 'cursor'] },
+      { name: 'sentry', targets: [] },
+    ]);
+  });
+
+  it("gives the project's own servers their own targets and leaves out its switches", () => {
+    expect(reach.own).toEqual([{ name: 'db', targets: ['cursor'] }]);
+  });
+
+  it('does not count a global server where the project defines its own of that name', () => {
+    const own = {
+      ...source,
+      projects: { '/a': { servers: { docs: { command: 'x', targets: ['claude'] } } } },
+    };
+    expect(projectReach(own, '/a').global[0]).toEqual({
+      name: 'docs',
+      targets: ['codex', 'cursor'],
+    });
+  });
+
+  describe('with a second account of an Agent', () => {
+    const accounts = {
+      targets: ['claude', 'claude-work', 'codex-work'],
+      servers: { docs: { command: 'docs' } },
+      accounts: { 'claude-work': { agent: 'claude' }, 'codex-work': { agent: 'codex' } },
+    };
+    const at = (servers: Record<string, MCPServer>) =>
+      projectReach({ ...accounts, projects: { '/a': { targets: ['claude'], servers } } }, '/a');
+
+    it('turns a global server off in every account that takes the switch', () => {
+      expect(at({ docs: { disabled: true } }).global).toEqual([
+        { name: 'docs', targets: ['codex-work'] },
+      ]);
+    });
+
+    it('leaves an account on when the switch names its Agents', () => {
+      expect(at({ docs: { disabled: true, targets: ['claude'] } }).global).toEqual([
+        { name: 'docs', targets: ['claude-work', 'codex-work'] },
+      ]);
+    });
+
+    it('names an account once when the default targets have it and its Agent', () => {
+      const shared = {
+        ...accounts,
+        servers: { figma: { command: 'figma', global: false } },
+        projects: { '/a': { use: ['figma'], servers: {} } },
+      };
+      expect(projectReach(shared, '/a').shared[0].targets).toEqual(accounts.targets);
+    });
+
+    it("loads the project's own server in the accounts too, in place of the global one", () => {
+      const reach = at({ docs: { command: 'own' } });
+      expect([reach.own, reach.global]).toEqual([
+        [{ name: 'docs', targets: ['claude', 'claude-work'] }],
+        [{ name: 'docs', targets: ['codex-work'] }],
+      ]);
+    });
   });
 });
