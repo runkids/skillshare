@@ -583,7 +583,7 @@ func doGitInitIfAbsent(gitRoot, scope string, dryRun bool) {
 		return
 	}
 
-	identitySet, err := gitops.InitScopeRepo(gitRoot, scope)
+	identitySet, err := gitops.InitScopeRepo(gitRoot, scope, false)
 	if err != nil {
 		ui.Warning("Failed to initialize git: %v", err)
 		return
@@ -637,7 +637,7 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	}
 	hasSkills := false
 	for _, e := range entries {
-		if e.Name() != ".git" && e.Name() != ".gitignore" {
+		if e.Name() != ".git" && e.Name() != ".gitignore" && e.Name() != ".gitattributes" {
 			hasSkills = true
 			break
 		}

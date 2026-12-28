@@ -16,6 +16,7 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -132,8 +133,9 @@ func gitConfigValue(dir, key string) string {
 // present: it creates dir, runs `git init`, writes a scope-aware .gitignore,
 // and ensures a local identity. If dir is already a repo it only ensures the
 // scope-aware .gitignore (so an existing root repo gains config.yaml exclusion).
+// When pulling into a fresh repo, leave line endings to the remote's attributes.
 // identitySet reports whether a fallback git identity was applied.
-func InitScopeRepo(dir, scope string) (identitySet bool, err error) {
+func InitScopeRepo(dir, scope string, pulling bool) (identitySet bool, err error) {
 	if IsRepo(dir) {
 		return false, WriteScopeGitignore(dir, scope)
 	}
@@ -148,7 +150,45 @@ func InitScopeRepo(dir, scope string) (identitySet bool, err error) {
 	if err := WriteScopeGitignore(dir, scope); err != nil {
 		return false, err
 	}
+	if !pulling && (scope == "skills" || scope == "root") {
+		if err := writeDefaultAttributes(dir); err != nil {
+			return false, err
+		}
+	}
 	return EnsureLocalIdentity(dir)
+}
+
+// Install records and audits pin exact bytes. Keep Git from changing them
+// on either add or checkout when machines disagree on core.autocrlf.
+const defaultAttributes = "# Preserve file bytes for skillshare integrity checks.\n* -text\n"
+
+func writeDefaultAttributes(dir string) error {
+	root, err := sourcefs.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	f, err := root.OpenFile(".gitattributes", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if errors.Is(err, fs.ErrExist) || errors.Is(err, sourcefs.ErrLink) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.WriteString(defaultAttributes)
+	return errors.Join(writeErr, f.Close())
+}
+
+// Only the unedited scaffold may be discarded when connecting an empty
+// local repository to a remote that already has skills.
+func hasDefaultAttributes(dir string) bool {
+	path := filepath.Join(dir, ".gitattributes")
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(defaultAttributes)) {
+		return false
+	}
+	data, err := os.ReadFile(path)
+	return err == nil && string(data) == defaultAttributes
 }
 
 // ensureGitignoreEntry appends entry as a line to dir/.gitignore when absent,

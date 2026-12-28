@@ -94,7 +94,7 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 				res.warnings = append(res.warnings, fmt.Sprintf("Failed to update .gitignore: %v", err))
 			}
 		} else {
-			identitySet, err := gitops.InitScopeRepo(res.gitRoot, p.gitScope)
+			identitySet, err := gitops.InitScopeRepo(res.gitRoot, p.gitScope, p.pull)
 			if err != nil {
 				return res, fmt.Errorf("failed to initialize git: %w", err)
 			}

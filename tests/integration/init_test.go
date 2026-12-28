@@ -1651,3 +1651,45 @@ func TestInit_SharedSourceKeepsCollidingFlatNames(t *testing.T) {
 		sb.ReadFile(filepath.Join(dir, name, "SKILL.md"))
 	}
 }
+
+func TestInitPreservesSkillLineEndingsAcrossMachines(t *testing.T) {
+	for _, tc := range []struct{ scope, from, to, eol string }{
+		{"skills", "false", "true", "\n"},
+		{"root", "true", "false", "\r\n"},
+	} {
+		t.Run(tc.scope, func(t *testing.T) {
+			first, second := testutil.NewSandbox(t), testutil.NewSandbox(t)
+			defer first.Cleanup()
+			defer second.Cleanup()
+			first.WriteFile(filepath.Join(first.Home, ".gitconfig"), "[core]\n autocrlf = "+tc.from+"\n")
+			second.WriteFile(filepath.Join(second.Home, ".gitconfig"), "[core]\n autocrlf = "+tc.to+"\n")
+			content := strings.ReplaceAll("---\nname: demo\ndescription: Example\n---\nRead me.\n", "\n", tc.eol)
+			first.WriteFile(filepath.Join(first.SourcePath, "demo", "SKILL.md"), content)
+			first.RunCLIEnv(first.MachineEnv(), "init", "--no-copy", "--no-targets", "--git-root", tc.scope, "--no-skill").AssertSuccess(t)
+			dir := first.SourcePath
+			if tc.scope == "root" {
+				dir = filepath.Dir(first.ConfigPath)
+			}
+			remote := filepath.Join(first.Root, "shared.git")
+			if out, err := exec.Command("git", "clone", "--bare", dir, remote).CombinedOutput(); err != nil {
+				t.Fatalf("clone: %v %s", err, out)
+			}
+			second.RunCLIEnv(second.MachineEnv(), "init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--no-skill").AssertSuccess(t)
+			if got := second.ReadFile(filepath.Join(second.SourcePath, "demo", "SKILL.md")); got != content {
+				t.Fatalf("autocrlf %s to %s: got %q, want %q", tc.from, tc.to, got, content)
+			}
+		})
+	}
+}
+
+func TestInitEmptyRepoThenConnectRemote(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "--no-copy", "--no-targets", "--git", "--no-skill").AssertSuccess(t)
+	remote := createSkillsRemote(t, sb.Root, map[string]string{"demo": "from remote"})
+	r := sb.RunCLI("init", "--remote", remote)
+	r.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "demo", "SKILL.md")) {
+		t.Fatal(r.Output())
+	}
+}
