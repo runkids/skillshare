@@ -206,7 +206,7 @@ func DefaultTargets() map[string]TargetConfig {
 }
 
 // DefaultTargets returns built-in defaults for this configuration. An account
-// shell must not redirect the plain OMP or OpenCode target into that account's directory.
+// shell must not redirect the plain target into that account's directory.
 func (c *Config) DefaultTargets() map[string]TargetConfig {
 	defaults := DefaultTargets()
 	for name, spec := range c.accountShellSpecs() {
@@ -249,11 +249,11 @@ func (c *Config) AgentHomeOverride(name string) string {
 	return AgentHomeOverride(name)
 }
 
-// accountShellSpecs are the specs the plain OMP and OpenCode targets keep while an
-// account's shell points the Agent's variable at that account.
+// accountShellSpecs are the specs plain targets keep while an account's shell points the
+// Agent's variable at that account.
 func (c *Config) accountShellSpecs() map[string]targetSpec {
 	specs := map[string]targetSpec{}
-	for _, name := range []string{"omp", "opencode"} {
+	for _, name := range []string{"claude", "codex", "omp", "opencode"} {
 		if spec, ok := globalSpec(name); ok && c.inAccountShell(name) {
 			specs[name] = spec.followingConfigEnv(runtime.GOOS, false)
 		}
@@ -668,14 +668,18 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			candidatePaths = append(candidatePaths, primary)
 		}
 	} else {
-		candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
 		if isAccount {
-			// Accounts remap the canonical path, independent of runtime overrides.
-			if spec, ok := globalSpec(agent); ok && spec.Skills.Global != "" {
-				candidatePaths = append(candidatePaths, normalizeTargetPath(spec.Skills.Global))
+			// Accounts remap the canonical paths, independent of runtime overrides.
+			if spec, ok := globalSpec(agent); ok {
+				for _, path := range append(slices.Clone(spec.AlsoScans.Global), spec.Skills.Global) {
+					candidatePaths = append(candidatePaths, normalizeTargetPath(path))
+				}
 			}
-		} else if primary := DefaultTargets()[name].Path; primary != "" {
-			candidatePaths = append(candidatePaths, primary)
+		} else {
+			candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
+			if primary := DefaultTargets()[name].Path; primary != "" {
+				candidatePaths = append(candidatePaths, primary)
+			}
 		}
 	}
 
@@ -1028,7 +1032,7 @@ func xdgMove(name, goos string) func(string) string {
 	}
 	return func(path string) string {
 		for _, dir := range rule.dirs {
-			if rest, ok := inConfigFolder(path, dir); ok {
+			if rest, ok := inFolder(path, "~/.config/"+dir); ok {
 				return filepath.Join(home, dir, rest)
 			}
 		}
@@ -1036,15 +1040,16 @@ func xdgMove(name, goos string) func(string) string {
 	}
 }
 
-// inConfigFolder reports whether path, as targets.yaml writes it, lies in ~/.config/folder,
-// and where in it.
-func inConfigFolder(path, folder string) (string, bool) {
-	rest, ok := strings.CutPrefix(path, "~/.config/"+folder)
+// inFolder reports whether path lies in folder, both as targets.yaml writes them, and
+// where in it.
+func inFolder(path, folder string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, folder)
 	return filepath.FromSlash(rest), ok && (rest == "" || rest[0] == '/')
 }
 
 // toolConfigDirs lists, per target, the variable its tool reads in place of its own
-// ~/.config folder, and where under it that folder's files go. Checked 2026-12-09:
+// folder, and where under it that folder's files go. A path outside the folder stays, such
+// as Codex's ~/.agents/skills. Checked 2026-12-09:
 //   - goose: GOOSE_PATH_ROOT holds config/, data/ and state/; ~/.agents/skills stays
 //     (crates/goose/src/config/paths.rs, crates/goose/src/skills/mod.rs)
 //   - kilocode: KILO_CONFIG_DIR replaces ~/.config/kilo for the global AGENTS.md, the only
@@ -1053,9 +1058,14 @@ func inConfigFolder(path, folder string) (string, bool) {
 //   - opencode: OPENCODE_CONFIG_DIR replaces ~/.config/opencode (packages/util/src/global.ts,
 //     packages/core/src/config/discovery.ts); 1.x read skills and agents from both
 var toolConfigDirs = map[string]struct{ env, folder, sub string }{
-	"goose":    {env: "GOOSE_PATH_ROOT", folder: "goose", sub: "config"},
-	"kilocode": {env: "KILO_CONFIG_DIR", folder: "kilo"},
-	"opencode": {env: "OPENCODE_CONFIG_DIR", folder: "opencode"},
+	"claude":   {env: "CLAUDE_CONFIG_DIR", folder: "~/.claude"},
+	"codex":    {env: "CODEX_HOME", folder: "~/.codex"},
+	"copilot":  {env: "COPILOT_HOME", folder: "~/.copilot"},
+	"goose":    {env: "GOOSE_PATH_ROOT", folder: "~/.config/goose", sub: "config"},
+	"grok":     {env: "GROK_HOME", folder: "~/.grok"},
+	"hermes":   {env: "HERMES_HOME", folder: "~/.hermes"},
+	"kilocode": {env: "KILO_CONFIG_DIR", folder: "~/.config/kilo"},
+	"opencode": {env: "OPENCODE_CONFIG_DIR", folder: "~/.config/opencode"},
 }
 
 // absEnv is the variable's value when it is an absolute path. Goose ignores a relative one,
@@ -1086,7 +1096,7 @@ func toolMove(name string) func(string) string {
 	}
 	dir := filepath.Join(root, rule.sub)
 	return func(path string) string {
-		if rest, ok := inConfigFolder(path, rule.folder); ok {
+		if rest, ok := inFolder(path, rule.folder); ok {
 			return filepath.Join(dir, rest)
 		}
 		return path

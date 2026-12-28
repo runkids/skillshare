@@ -52,7 +52,7 @@ func SourceFor(name string, target config.TargetConfig) (Source, bool) {
 	agent, dir := cmp.Or(config.CanonicalTargetName(target.Agent), target.Agent), target.ConfigDir
 	if agent == "" {
 		agent = config.CanonicalTargetName(name)
-		dir = configDir(agent, target.SkillsConfig().Path)
+		dir = configDir(agent, target)
 	}
 	if _, known := parsers[agent]; !known || dir == "" {
 		return Source{}, false
@@ -60,19 +60,15 @@ func SourceFor(name string, target config.TargetConfig) (Source, bool) {
 	return Source{Agent: agent, ConfigDir: dir}, true
 }
 
-// configDir is where an agent keeps its session logs. Oh My Pi follows
-// PI_CODING_AGENT_DIR, as its skills target does, unless the target keeps the
-// default folder: an account may own the directory the variable names, and the plain
-// target then stays on the default one. skills is the target's own skills folder, "" when
-// the logs are read for a folder that another target syncs to.
-func configDir(agent, skills string) string {
+// configDir is where a plain target's agent keeps its session logs: the folder its
+// variable names, as for its skills, unless an account owns that one. An omp target on the
+// default skills folder keeps the default logs too.
+func configDir(agent string, target config.TargetConfig) string {
 	dir := config.AgentConfigDir(agent)
-	if agent == "omp" && (skills == "" || !utils.PathsEqual(filepath.Clean(skills), filepath.Join(dir, "skills"))) {
-		if home := config.AgentHomeOverride(agent); home != "" {
-			return home
-		}
+	if skills := target.SkillsConfig().Path; agent == "omp" && skills != "" && utils.PathsEqual(filepath.Clean(skills), filepath.Join(dir, "skills")) {
+		return dir
 	}
-	return dir
+	return target.AgentHome(agent)
 }
 
 // sourcesFor names the logs that record a target's skill loads. A target whose agent
@@ -99,7 +95,11 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 		if !config.ToolReadsSkills(agent, folder, projectRoot) {
 			continue
 		}
-		if dir := configDir(agent, ""); dir != "" {
+		dir := config.TargetConfig{}.AgentHome(agent)
+		if slices.ContainsFunc(accounts, func(src Source) bool { return src.Agent == agent && utils.SameDir(src.ConfigDir, dir) }) {
+			dir = config.AgentConfigDir(agent) // The variable is set for that account's shell.
+		}
+		if dir != "" {
 			srcs = append(srcs, Source{Agent: agent, ConfigDir: dir})
 		}
 		for _, src := range accounts {

@@ -52,8 +52,8 @@ func TestTargets_FollowToolConfigDirs(t *testing.T) {
 func TestTargets_RelativeToolConfigDirIgnored(t *testing.T) {
 	setHome(t, t.TempDir())
 	want := DefaultTargets()
-	for _, env := range []string{"OPENCODE_CONFIG_DIR", "KILO_CONFIG_DIR", "GOOSE_PATH_ROOT"} {
-		t.Setenv(env, "relative")
+	for _, rule := range toolConfigDirs {
+		t.Setenv(rule.env, "relative")
 	}
 	if got := DefaultTargets(); !reflect.DeepEqual(got, want) {
 		t.Errorf("targets moved: %v", got)
@@ -334,5 +334,102 @@ func TestTargets_SavedPinnedPathStays(t *testing.T) {
 		if !strings.Contains(string(data), "path: "+path+"\n") {
 			t.Errorf("%s was dropped:\n%s", path, data)
 		}
+	}
+}
+
+// A tool that keeps everything in one home folder moves all of it with its variable. Codex's
+// skills are in the shared ~/.agents/skills, which stays.
+func TestTargets_FollowAgentHomes(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	for _, tt := range []struct {
+		name, env, skills, agents, instructions, rules string
+	}{
+		{"claude", "CLAUDE_CONFIG_DIR", "skills", "agents", "CLAUDE.md", "rules"},
+		{"codex", "CODEX_HOME", "", "", "AGENTS.md", ""},
+		{"copilot", "COPILOT_HOME", "skills", "agents", "copilot-instructions.md", ""},
+		{"grok", "GROK_HOME", "skills", "", "AGENTS.md", "rules"},
+		{"hermes", "HERMES_HOME", "skills", "", "", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv(tt.env, dir)
+			in := func(rel string) string {
+				if rel == "" {
+					return ""
+				}
+				return filepath.Join(dir, rel)
+			}
+			skills := in(tt.skills)
+			if skills == "" {
+				skills = filepath.Join(home, ".agents", "skills")
+			}
+			it, _ := LookupInstructions(tt.name, false)
+			spec, _ := globalSpec(tt.name)
+			for _, c := range []struct{ what, got, want string }{
+				{"skills", DefaultTargets()[tt.name].Path, skills},
+				{"agents", DefaultAgentTargets()[tt.name].Path, in(tt.agents)},
+				{"instructions", it.Path, in(tt.instructions)},
+				{"rules", normalizeTargetPath(spec.followingConfigEnv("linux", true).Instructions.Rules.Global), in(tt.rules)},
+			} {
+				if c.got != c.want {
+					t.Errorf("%s = %q, want %q", c.what, c.got, c.want)
+				}
+			}
+		})
+	}
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
+	if scans := AlsoScansGlobal("codex"); !slices.Contains(scans, filepath.Join(home, "codex", "skills")) {
+		t.Errorf("codex scans %v", scans)
+	}
+}
+
+// In the shell of a Claude or Codex account the plain target keeps its own folders, and the
+// account reads its own.
+func TestTargets_AccountShellLeavesPlainClaudeAndCodex(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	claude, codex := t.TempDir(), t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	t.Setenv("CODEX_HOME", codex)
+	cfg, _, err := loadWithTargets(t, "  claude: {}\n  codex: {}\n  claude-work:\n    agent: claude\n    config_dir: "+claude+"\n  codex-work:\n    agent: codex\n    config_dir: "+codex+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := cfg.Targets["claude"]
+	it, _ := TargetInstructions("claude", plain, false)
+	codexFile, _ := TargetInstructions("codex", cfg.Targets["codex"], false)
+	account, work := cfg.Targets["claude-work"], cfg.Targets["codex-work"]
+	for _, c := range []struct{ what, got, want string }{
+		{"claude skills", plain.SkillsConfig().Path, filepath.Join(home, ".claude", "skills")},
+		{"claude agents", plain.AgentsConfig().Path, filepath.Join(home, ".claude", "agents")},
+		{"CLAUDE.md", it.Path, filepath.Join(home, ".claude", "CLAUDE.md")},
+		{"claude home", plain.AgentHome("claude"), filepath.Join(home, ".claude")},
+		{"account skills", account.SkillsConfig().Path, filepath.Join(claude, "skills")},
+		{"codex AGENTS.md", codexFile.Path, filepath.Join(home, ".codex", "AGENTS.md")},
+		{"codex home", cfg.Targets["codex"].AgentHome("codex"), filepath.Join(home, ".codex")},
+		{"codex account skills", work.SkillsConfig().Path, filepath.Join(codex, "skills")},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %q, want %q", c.what, c.got, c.want)
+		}
+	}
+	if scans := TargetScanPaths("codex", cfg.Targets["codex"], false); slices.Contains(scans, filepath.Join(codex, "skills")) {
+		t.Errorf("plain codex scans the account's folder: %v", scans)
+	}
+}
+
+// An account reads its own folder, whatever folder the shell's variable names.
+func TestTargetScanPaths_AccountIgnoresTheVariable(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Setenv("CODEX_HOME", t.TempDir())
+	work := filepath.Join(home, ".codex-work")
+	scans := TargetScanPaths("codex-work", TargetConfig{Agent: "codex", ConfigDir: work}, false)
+	want := []string{filepath.Join(work, "skills"), filepath.Join(home, ".agents", "skills")}
+	slices.Sort(scans)
+	slices.Sort(want)
+	if !reflect.DeepEqual(scans, want) {
+		t.Errorf("scans %v, want %v", scans, want)
 	}
 }

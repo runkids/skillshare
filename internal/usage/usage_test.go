@@ -513,6 +513,31 @@ func TestReaderTarget_ReadsTheAgentsThatScanATargetsFolder(t *testing.T) {
 	}
 }
 
+// Logs move with the agent's folder. In a shell whose variable names an account's folder,
+// the plain target and a shared folder still read the agent's own.
+func TestSourcesFor_FollowsTheAgentsVariable(t *testing.T) {
+	home, alt := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CODEX_HOME", alt)
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	shared := filepath.Join(home, ".agents", "skills")
+	own, account := Source{Agent: "codex", ConfigDir: filepath.Join(home, ".codex")}, Source{Agent: "codex", ConfigDir: alt}
+
+	plain, _ := sourcesFor("codex", config.TargetConfig{Path: shared}, "", nil)
+	if !slices.Contains(plain, account) || slices.Contains(plain, own) {
+		t.Errorf("codex logs %v, want %s", plain, alt)
+	}
+	borrowed, _ := sourcesFor("universal", config.TargetConfig{Path: shared}, "", nil)
+	if !slices.Contains(borrowed, account) || slices.Contains(borrowed, own) {
+		t.Errorf("universal logs %v, want %s", borrowed, alt)
+	}
+	borrowed, _ = sourcesFor("universal", config.TargetConfig{Path: shared}, "", []Source{account})
+	if !slices.Contains(borrowed, account) || !slices.Contains(borrowed, own) {
+		t.Errorf("universal logs in the account's shell %v, want both", borrowed)
+	}
+}
+
 func TestSourcesFor_FollowsOmpsAgentDirOverride(t *testing.T) {
 	home, alt := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
