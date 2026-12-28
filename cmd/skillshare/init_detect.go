@@ -41,9 +41,9 @@ func isSharedUniversalSkillsAlias(name string, target config.TargetConfig, defau
 	return filepath.Clean(target.SkillsConfig().Path) == filepath.Clean(universal.SkillsConfig().Path)
 }
 
-// hasTargetInstall distinguishes OMP from Pi, which shares its environment variable.
+// hasTargetInstall distinguishes OMP and Pi, which share an environment variable.
 func hasTargetInstall(name string) bool {
-	if name != "omp" {
+	if name != "omp" && name != "pi" {
 		return true
 	}
 	info, err := os.Stat(config.DetectDir(name))

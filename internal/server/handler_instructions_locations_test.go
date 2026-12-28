@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	ssync "skillshare/internal/sync"
 )
 
@@ -295,5 +296,80 @@ func TestSharedInstructionsLocations_ResolveCollect(t *testing.T) {
 	rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/team/resolve", `{"path":"~/notes","action":"collect"}`)
 	if rr.Code != http.StatusOK || readFile(t, listShared(t, s)[0].Path) != "edited\n" {
 		t.Errorf("resolve: %d %s; want the edit collected into the shared file", rr.Code, rr.Body.String())
+	}
+}
+
+// PI_CODING_AGENT_DIR gives Pi and OMP one AGENTS.md. Pi does not read @import lines, so
+// connecting OMP must not write one there once both are used.
+func TestAssignSharedInstructions_FileOfPiAndOMP(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		targets []string
+		mode    string
+	}{
+		{"both", []string{"omp", "pi"}, "symlink"},
+		{"only OMP", []string{"omp"}, "import"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := newInstructionsServer(t, tc.targets...)
+			t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+			createShared(t, s, "team")
+			if rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["omp"],"extras":["team"]}`); rr.Code != http.StatusOK {
+				t.Fatalf("connect: %d %s", rr.Code, rr.Body.String())
+			}
+			if got := s.cfg.Extras[0].Targets[0].Mode; got != tc.mode {
+				t.Errorf("mode = %q, want %q", got, tc.mode)
+			}
+		})
+	}
+}
+
+func TestSharedInstructions_ImportRefusalNamesTheToolThatCannotRead(t *testing.T) {
+	for _, tc := range []struct{ name, method, path, body string }{
+		{"connect", http.MethodPost, "/api/instructions/assign", `{"targets":["omp"],"extras":["team"],"mode":"import"}`},
+		{"switch", http.MethodPut, "/api/instructions/team/targets/omp/mode", `{"mode":"import"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := newInstructionsServer(t, "omp", "pi")
+			t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+			createShared(t, s, "team")
+			instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["omp"],"extras":["team"],"mode":"copy"}`)
+			rr := instructionsRequest(t, s, tc.method, tc.path, tc.body)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), `"target":"pi"`) {
+				t.Errorf("import: %d %s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+func TestListSharedInstructions_ImportsOfPiAndOMP(t *testing.T) {
+	for _, tc := range []struct {
+		name, dir, blocked string
+	}{
+		{"one file", t.TempDir(), "pi"},
+		{"own files", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := newInstructionsServer(t, "omp", "pi")
+			t.Setenv("PI_CODING_AGENT_DIR", tc.dir)
+			got := decodeBody[struct {
+				Targets []sharedInstructionsTarget `json:"targets"`
+			}](t, instructionsRequest(t, s, http.MethodGet, "/api/instructions", "")).Targets
+			if len(got) != 2 || got[0].Name != "omp" || got[0].NoImport != tc.blocked || got[0].Import != (tc.blocked == "") {
+				t.Errorf("targets = %+v, want omp's imports blocked by %q", got, tc.blocked)
+			}
+		})
+	}
+}
+
+// A project's files are not the global ones, so what reads those does not limit a target here.
+func TestTargetInstructions_ProjectKeepsImports(t *testing.T) {
+	s, _ := newProjectSharedServer(t)
+	s.cfg.Targets = map[string]config.TargetConfig{
+		"claude": {Instructions: &config.TargetInstructionsConfig{Path: "NOTES.md", Import: true}},
+		"custom": {Instructions: &config.TargetInstructionsConfig{Path: "NOTES.md"}},
+	}
+	if it, _, ok := s.targetInstructions("claude"); !ok || !it.Import {
+		t.Errorf("claude = %+v, want its imports kept", it)
 	}
 }

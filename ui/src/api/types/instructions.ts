@@ -134,6 +134,7 @@ export interface SharedInstructionsTarget {
   name: string;
   path: string;
   import: boolean;
+  no_import?: string; // another tool that reads the same file but not its @import lines
   exists: boolean;
   same_as?: string;
   rider_of?: string; // not a target: reads this target's skills

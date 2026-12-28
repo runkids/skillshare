@@ -629,6 +629,7 @@ targets:
     also_scans:
       - {global: "~/.openhands/skills", project: ".openhands/skills"}
   - name: pi
+    detect: "~/.pi/agent"
     config_dir: "~/.pi/agent"
     skills:
       global: "~/.pi/agent/skills"

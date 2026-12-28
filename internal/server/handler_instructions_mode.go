@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -66,8 +67,9 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 		writeCodedError(w, http.StatusBadRequest, "instructions_no_file", target+" has no instruction file", map[string]string{"target": target})
 		return
 	}
-	if err := config.ValidateImportMode(body.Mode, target, it.Import); err != nil {
-		writeCodedError(w, http.StatusBadRequest, "instructions_import_unavailable", err.Error(), map[string]string{"target": target})
+	reader := cmp.Or(it.NoImport, target)
+	if err := config.ValidateImportMode(body.Mode, reader, it.Import); err != nil {
+		writeCodedError(w, http.StatusBadRequest, "instructions_import_unavailable", err.Error(), map[string]string{"target": reader})
 		return
 	}
 	res := s.instructionsResolver()

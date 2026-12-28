@@ -199,11 +199,20 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 	for name, tc := range targets {
 		known[name] = tc
 	}
+	// PI_CODING_AGENT_DIR gives Pi and OMP one file, and only OMP reads imports there. The
+	// one that is not configured must not refuse for the other.
+	readsImports := map[string]bool{}
+	for name, tc := range known {
+		if it, ok := TargetInstructions(name, tc, project); ok && it.Import && !project {
+			readsImports[filepath.Clean(it.Path)] = true
+		}
+	}
 	for name, tc := range known {
 		it, ok := TargetInstructions(name, tc, project)
 		if !ok {
 			continue
 		}
+		_, configured := targets[name]
 		file := it.Path
 		if project && !filepath.IsAbs(file) {
 			file = filepath.Join(root, file)
@@ -218,6 +227,9 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 			}
 			for _, target := range extra.Targets {
 				dest := extraTargetFile(extra, target, targetDir)
+				if !configured && readsImports[dest] {
+					continue
+				}
 				inOwn, inCurrent := dest == filepath.Clean(own), dest == filepath.Clean(file)
 				if inOwn && inCurrent || !saved[dest] && (inOwn || inCurrent) {
 					if err := ValidateImportMode(target.Mode, name, it.Import); err != nil {

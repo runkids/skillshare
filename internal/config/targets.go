@@ -92,6 +92,7 @@ type targetInstructions struct {
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
+	NoImport string // another target whose tool reads this file but not its @import lines; Import is then false
 	SameAs   string
 	MaxChars int
 	Fallback string
@@ -253,7 +254,7 @@ func (c *Config) AgentHomeOverride(name string) string {
 // Agent's variable at that account.
 func (c *Config) accountShellSpecs() map[string]targetSpec {
 	specs := map[string]targetSpec{}
-	for _, name := range []string{"claude", "codex", "omp", "opencode"} {
+	for _, name := range []string{"claude", "codex", "omp", "opencode", "pi"} {
 		if spec, ok := globalSpec(name); ok && c.inAccountShell(name) {
 			specs[name] = spec.followingConfigEnv(runtime.GOOS, false)
 		}
@@ -263,14 +264,15 @@ func (c *Config) accountShellSpecs() map[string]targetSpec {
 
 // inAccountShell reports whether the variable that points name's CLI at another config
 // directory points at one of c's accounts: the shell then belongs to that account, and
-// the plain target keeps the Agent's own directory. internal/mcp guards the same way.
+// the plain target keeps the Agent's own directory. Pi and OMP read the same variable, so
+// an account of either keeps both out.
 func (c *Config) inAccountShell(name string) bool {
 	home := absEnv(mcp.AccountEnv[name])
 	if home == "" {
 		return false
 	}
 	for _, account := range c.Targets {
-		if spec, ok := globalSpec(account.Agent); ok && spec.Name == name && account.ConfigDir != "" &&
+		if spec, ok := globalSpec(account.Agent); ok && mcp.AccountEnv[spec.Name] == mcp.AccountEnv[name] && account.ConfigDir != "" &&
 			utils.SameDir(home, expandPath(account.ConfigDir)) {
 			return true
 		}
@@ -1084,6 +1086,8 @@ func inFolder(path, folder string) (string, bool) {
 //   - kimi-code: KIMI_CODE_HOME replaces ~/.kimi-code
 //     (packages/agent-core-v2/src/app/bootstrap/bootstrap.ts)
 //   - letta: LETTA_CONFIG_DIR replaces ~/.letta (settings-path.ts)
+//   - omp, pi: PI_CODING_AGENT_DIR replaces ~/.omp/agent (packages/utils/src/dirs.ts) and
+//     ~/.pi/agent (packages/coding-agent/src/config.ts)
 //   - opencode: OPENCODE_CONFIG_DIR replaces ~/.config/opencode (packages/util/src/global.ts,
 //     packages/core/src/config/discovery.ts); 1.x read skills and agents from both
 //   - vibe: VIBE_HOME replaces ~/.vibe (utils/vibe_home.py)
@@ -1098,7 +1102,9 @@ var toolConfigDirs = map[string]struct{ env, folder, sub string }{
 	"kilocode":  {env: "KILO_CONFIG_DIR", folder: "~/.config/kilo"},
 	"kimi-code": {env: "KIMI_CODE_HOME", folder: "~/.kimi-code"},
 	"letta":     {env: "LETTA_CONFIG_DIR", folder: "~/.letta"},
+	"omp":       {env: "PI_CODING_AGENT_DIR", folder: "~/.omp/agent"},
 	"opencode":  {env: "OPENCODE_CONFIG_DIR", folder: "~/.config/opencode"},
+	"pi":        {env: "PI_CODING_AGENT_DIR", folder: "~/.pi/agent"},
 	"vibe":      {env: "VIBE_HOME", folder: "~/.vibe"},
 }
 
@@ -1243,7 +1249,12 @@ func crushConfigFiles() []string {
 // folder when listed, else the first, and the rest are the folders it scans.
 func (s targetSpec) followingConfigEnv(goos string, tool bool) targetSpec {
 	if move := toolMove(s.Name); move != nil && tool {
+		detect := s.Detect
 		s = s.movedBy(move)
+		if s.Name == "pi" {
+			// OMP reads the same variable, so its folder does not show that Pi is installed.
+			s.Detect = detect
+		}
 	}
 	if move := xdgMove(s.Name, goos); move != nil {
 		s = s.movedBy(move)
@@ -1269,7 +1280,7 @@ func followsConfigEnv(name string) bool {
 // it does not move.
 func movedDefault(name, path string, tool bool, folder func(targetSpec) string) string {
 	spec, ok := globalSpec(name)
-	if !ok || folder(spec) == "" {
+	if !ok || folder(spec) == "" || spec.Name == "omp" { // A saved OMP path stays pinned.
 		return ""
 	}
 	from, to := normalizeTargetPath(folder(spec)), normalizeTargetPath(folder(spec.followingConfigEnv(runtime.GOOS, tool)))
@@ -1336,11 +1347,6 @@ func targetConfigHome(name, goos string) string {
 			if path, err := filepath.Abs(expandPath(home)); err == nil {
 				return filepath.Clean(path)
 			}
-		}
-	case "omp":
-		// Match MCP: trim the override and never resolve it against the working directory.
-		if home := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")); filepath.IsAbs(home) {
-			return filepath.Clean(home)
 		}
 	case "deepseek-harness":
 		if home := os.Getenv("DSH_HOME"); strings.TrimSpace(home) != "" {

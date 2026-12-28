@@ -45,6 +45,9 @@ func (s *Server) targetInstructions(name string) (config.InstructionsTarget, boo
 	if !ok {
 		return config.InstructionsTarget{}, true, false
 	}
+	if !s.IsProjectMode() {
+		it = config.WithSharedReaders(it, s.cfg.Targets)
+	}
 	return instructions.Resolve(it, s.projectRoot), true, true
 }
 

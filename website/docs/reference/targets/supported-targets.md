@@ -217,13 +217,21 @@ Use `omp` for native skills, [MCP configuration](../commands/mcp.md#omp) and
 [code hooks](../commands/hooks.md#omp).
 Skills default to `~/.omp/agent/skills` globally or `.omp/skills` in a project.
 OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, and a project's `.claude/skills`, so overlap checks and the usage counts in `analyze` treat it that way. It reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default.
-Only a global OMP config entry with its skills path omitted follows
-`PI_CODING_AGENT_DIR`. Surrounding whitespace is trimmed; empty or relative values
-use the canonical default. If the override matches a declared OMP account's
-`config_dir` (including a symlink), plain `omp` keeps `~/.omp/agent/skills`, so the
-account's filters stay independent. Automatic detection requires `~/.omp` to exist,
-because Pi shares the same environment variable.
-`init` and `target add` save the chosen destination, and saved paths remain pinned.
+Global skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow `PI_CODING_AGENT_DIR`.
+Surrounding whitespace is trimmed; empty or relative values use the canonical default.
+A skills path saved in `config.yaml` stays where it is, `~/.omp/agent/skills` included.
+If the override matches the `config_dir` of a declared OMP or Pi account (including a
+symlink), plain `omp` keeps `~/.omp/agent`, so the account's filters stay independent.
+Automatic detection requires `~/.omp` to exist, because Pi shares the same environment
+variable.
+
+With `PI_CODING_AGENT_DIR` set and both `pi` and `omp` on, the two targets sync to one
+skills folder and one `AGENTS.md`, since both tools read them there. If their filters,
+mode or naming differ, each sync undoes the other and says so. Turn skills off for one
+of them, such as `skillshare target pi --skills=false`; both tools then read the skills
+the other one syncs. Pi does not read `@import` lines, so shared instructions cannot use
+import mode in that `AGENTS.md` while `pi` is on.
+
 Explicit skills paths and account `config_dir` take precedence. OMP scans
 one level of `<skill>/SKILL.md` and requires a description; Skillshare's default
 flat target naming fits that layout. `oh-my-pi` is a skill-target alias; the MCP
@@ -315,13 +323,14 @@ Many tools read a variable of their own that names their folder. For a tool abov
 | `LETTA_CONFIG_DIR` | `letta` | Skills go to the variable's folder instead of `~/.letta` |
 | `VIBE_HOME` | `vibe` | Skills and `AGENTS.md` go to the variable's folder instead of `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents and `AGENTS.md` go to the variable's folder instead of `~/.config/opencode` |
+| `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skills, `AGENTS.md` and `APPEND_SYSTEM.md` go to the variable's folder instead of `~/.pi/agent` and `~/.omp/agent`. Both tools read this variable, so with both targets on they [share that folder](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` goes to the variable's folder. Skills stay in `~/.kilo/skills`, which Kilo still reads |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` and the scanned `~/.config/goose/skills` go to `<GOOSE_PATH_ROOT>/config`, on every platform. Skills stay in `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills go to the variable's folder, which may start with `~` or a variable such as `$HOME`. Crush reads no other global skills folder |
 
 Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` setting also replaces its default skills folders. skillshare reads it from the config Crush reads wherever it starts: `/etc/crush/crush.json` outside Windows, the global `crush.json` and `crushrc` (in `CRUSH_GLOBAL_CONFIG` when it is set), the `crush.json` in Crush's data folder (`CRUSH_GLOBAL_DATA`, else `XDG_DATA_HOME/crush`, else `~/.local/share/crush`, or `%LOCALAPPDATA%\crush` on Windows), and the scripts in its global `plugins` folder. Skills go to Crush's own skills folder (`~/.config/crush/skills`, or under `XDG_CONFIG_HOME`) when the list includes it, and otherwise to the first folder listed. skillshare does not run `crushrc` or plugins. It reads only their plain top-level `option global-skill-path` lines that come before any line that may `exit` or `return`. It skips every other line, such as one in a condition, loop or function, or one whose folder needs a command or a variable the script sets, and a script it cannot parse; set an explicit `skills` path on the target when such a line sets the folder. A project's own `crush.json`, `crushrc` and plugins apply only where Crush starts, so they do not move the target. When one of them sets the list, add the target's folder to it, or Crush does not read your skills in that project.
 
-When `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [account](configuration.md#agent-config-dir) of that tool, the shell belongs to that account, so the plain `claude`, `codex` or `opencode` target keeps the tool's own folder.
+When `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [account](configuration.md#agent-config-dir) of that tool, the shell belongs to that account, so the plain `claude`, `codex` or `opencode` target keeps the tool's own folder. `PI_CODING_AGENT_DIR` works the same way: when it points at an account of Pi or OMP, both `pi` and `omp` keep their own folders.
 
 ## Aliases
 
