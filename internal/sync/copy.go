@@ -328,18 +328,18 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, true, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
 func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, dryRun)
 }
 
-// pruneOrphanCopiesWithConfig keeps a link that replaced a copy unless force is
-// set, and the copies of an empty source folder when keepEmpty is; see EmptySources.
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, force, keepEmpty, dryRun bool) (*PruneResult, error) {
+// pruneOrphanCopiesWithConfig keeps live external links that replaced copies.
+// With keepEmpty it also preserves copies of empty source folders.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -370,7 +370,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		}
 
 		entryPath := filepath.Join(targetPath, entryName)
-		if !force && manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
+		if manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
 			continue
 		}
 		if sources == nil {
