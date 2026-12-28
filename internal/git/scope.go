@@ -253,10 +253,7 @@ func IsConfigTracked(dir string) bool {
 
 // IsTracked reports whether path (relative to dir) is tracked in the repo at dir.
 func IsTracked(dir, path string) bool {
-	cmd := gitenv.Command("ls-files", "--", path)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	return err == nil && strings.TrimSpace(string(out)) != ""
+	return gitenv.IsTracked(dir, path)
 }
 
 // RemoteTracksConfig reports whether the remote ref (e.g. "origin/main")
