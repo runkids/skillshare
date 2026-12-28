@@ -227,12 +227,12 @@ func (e *MetadataEntry) Release() {
 	}
 }
 
-// LocallyModified reports whether a remote skill's files at dir differ from
-// the hashes recorded at install or update time. Tracked repos, local installs,
+// LocallyModified reports whether an installed skill's files at dir differ from
+// the hashes recorded at install or update time. Tracked repos, local folder collections,
 // entries without recorded hashes and missing directories are never reported;
 // a directory that cannot be hashed is, so update does not overwrite it.
 func (e *MetadataEntry) LocallyModified(dir string, follow ...*sourcewalk.Follow) bool {
-	if !e.hasRemoteFileHashes() {
+	if !e.hasSkillBaseline() {
 		return false
 	}
 	if _, err := os.Stat(dir); err != nil {
@@ -262,7 +262,24 @@ func (e *MetadataEntry) IsArchive() bool {
 	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
 }
 
-// hasRemoteFileHashes is shared by modification detection and inspection.
+// Local collections use the folder update checks instead. Check the recorded
+// root so deleting SKILL.md cannot turn an edited skill into a collection.
+func (e *MetadataEntry) hasSkillBaseline() bool {
+	if !e.IsLocalSource() {
+		return e.hasRemoteFileHashes()
+	}
+	if e.Tracked || e.Source == "" {
+		return false
+	}
+	// A case-insensitive disk accepts skill.md but records its actual spelling.
+	for name := range e.FileHashes {
+		if strings.EqualFold(name, "SKILL.md") {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *MetadataEntry) hasRemoteFileHashes() bool {
 	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsArchive()) && len(e.FileHashes) > 0
 }

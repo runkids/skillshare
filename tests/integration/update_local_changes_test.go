@@ -298,3 +298,47 @@ func TestUpdate_ScopedSuggestions(t *testing.T) {
 	run("disable", "notes", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
 	run("target", "claude", "--mode", "copy", "-g").AssertAnyOutputContains(t, "skillshare sync -g")
 }
+
+func TestUpdate_LocalPathEditsNeedForce(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			project := sb.SetupProjectDir("claude")
+			run := func(args ...string) *testutil.Result {
+				return sb.RunCLIInDir(project, append(args, scope)...)
+			}
+			source := filepath.Join(project, "pack", "notes", "SKILL.md")
+			const original = "---\nname: notes\ndescription: Notes\n---\nOriginal\n"
+			sb.WriteFile(source, original)
+			run("install", "./pack", "-s", "notes").AssertSuccess(t)
+			dest := filepath.Join(sb.SourcePath, "notes", "SKILL.md")
+			if scope == "-p" {
+				dest = filepath.Join(project, ".skillshare", "skills", "notes", "SKILL.md")
+			}
+			sb.WriteFile(dest, original+"Draft\n")
+			run("check", "notes", "--json").AssertOutputContains(t, "modified")
+			run("check", "notes", "--diff").AssertOutputContains(t, "SKILL.md")
+			run("update", "--all", "--dry-run").AssertOutputContains(t, "local changes since install")
+			run("update", "--all").AssertSuccess(t)
+			sb.WriteFile(source, original+"New\n")
+			run("update", "notes").AssertFailure(t)
+			run("update", "notes", "--merge").AssertFailure(t)
+			run("install", "./pack", "-s", "notes", "--update", "--dry-run").AssertFailure(t)
+			run("install", "./pack", "-s", "notes", "--update").AssertFailure(t)
+			if got, err := os.ReadFile(dest); err != nil || string(got) != original+"Draft\n" {
+				t.Fatalf("lost edits: %q, %v", got, err)
+			}
+			run("update", "notes", "--force").AssertSuccess(t)
+			if got, err := os.ReadFile(dest); err != nil || string(got) != original+"New\n" {
+				t.Fatalf("force did not replace edits: %q, %v", got, err)
+			}
+			sb.WriteFile(source, original)
+			run("update", "--all").AssertSuccess(t)
+			if got, err := os.ReadFile(dest); err != nil || string(got) != original {
+				t.Fatalf("clean update failed: %q, %v", got, err)
+			}
+		})
+	}
+}

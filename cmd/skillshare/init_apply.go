@@ -300,7 +300,7 @@ func firstSync(cfg *config.Config) (skills int, warnings []string, err error) {
 		entries = append(entries, syncTargetEntry{name: name, target: target, mode: getTargetMode(target.SkillsConfig().Mode, cfg.Mode)})
 	}
 	results, failed := runParallelSyncQuiet(entries, cfg.EffectiveSkillsSource(), discovered, ssync.EffectiveFileIgnorePatterns(cfg.Ignore), false, false, "")
-	agentStats, agentErr := syncAgentsGlobal(cfg, nil, false, false, true, start)
+	agentStats, agentErr := syncAgentsGlobal(cfg, nil, false, false, true, start, nil)
 	if agentErr != nil && err == nil {
 		err = agentErr
 	}

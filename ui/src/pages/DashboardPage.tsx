@@ -437,7 +437,7 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
         toast(t(plural('update.hero.failedChecks', failed), { count: failed }), 'warning');
       } else if (
         !res.tracked_repos.some((r) => r.status === 'behind') &&
-        !res.skills.some((s) => s.status === 'update_available' || s.status === 'modified')
+        !res.skills.some((s) => ['update_available', 'modified', 'stale'].includes(s.status))
       ) {
         toast(t('dashboard.updates.allUpToDate'), 'success');
       }
@@ -495,6 +495,18 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
         title: t('dashboard.attention.updates', { count: names.length }),
         sub: names.join(', '),
         action: t('dashboard.trackedRepos.update'),
+        to: '/skills?tab=updates',
+      });
+    }
+    const stale = check.skills.filter((s) => s.status === 'stale').map((s) => s.name);
+    if (stale.length > 0) {
+      rows.push({
+        key: 'stale',
+        kind: 'warn',
+        icon: Trash2,
+        title: t('update.stale.title', { count: stale.length }),
+        sub: stale.join(', '),
+        action: t('dashboard.attention.review'),
         to: '/skills?tab=updates',
       });
     }

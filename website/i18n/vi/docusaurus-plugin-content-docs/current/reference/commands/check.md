@@ -50,7 +50,7 @@ Truyền `--exit-code` để cũng thoát với mã `1` khi mọi mục đều k
 
 1. **Tracked repos** — Lấy dữ liệu (fetch) từ origin, cho biết bạn đang tụt lại bao nhiêu commit. Một repo đang checkout ở nhánh khác với nhánh nó ghi nhận sẽ báo cáo `"status": "error"` kèm thông điệp như `checked out feature, tracking main`, vì [`update`](./update.md#handling-conflicts) bỏ qua nó. Ngược lại, một [checkout được liên kết](./link.md) báo cáo `"status": "local"` khi nó không ở nhánh đã ghi nhận, hoặc khi nó sạch và origin không có nhánh cùng tên. Thông điệp của nó khi đó cho biết lý do, chẳng hạn `not checked: checked out feature, tracking main`, và đây không phải thất bại
 2. **Skill đã cài đặt (có metadata)** — So sánh phiên bản đã cài đặt với HEAD của remote. Khi chúng khác nhau, một skill cài đặt từ thư mục con của repo vẫn được coi là cập nhật nếu thư mục con đó không thay đổi
-3. **Skill đã cũ (stale)** — Phát hiện skill mà thư mục con của chúng đã bị xóa khỏi repo thượng nguồn
+3. **Skill đã cũ (stale)** — Phát hiện skill mà thư mục con của chúng, hoặc `SKILL.md` trong đó, đã bị xóa khỏi repo thượng nguồn
 4. **Skill đã sửa cục bộ** — So sánh các file của một skill cài đặt từ repo với các file đã ghi nhận lúc cài đặt, và báo cáo `"status": "modified"` khi bạn đã sửa, thêm hoặc xóa bất kỳ file nào trong số đó
 5. **Cài đặt từ đường dẫn cục bộ** — So sánh các file tại đường dẫn bạn đã cài đặt từ đó với các file đã ghi nhận lúc cài đặt (xem [Cài đặt từ đường dẫn cục bộ](#local-path-installs))
 6. **Skill cục bộ** — Đánh dấu skill không có metadata cài đặt là "local source" (không có gì để so sánh)
@@ -61,6 +61,8 @@ Truyền `--exit-code` để cũng thoát với mã `1` khi mọi mục đều k
 Khác với `update`, `check` không bao giờ sửa đổi bất kỳ file nào.
 
 ## Cài đặt từ đường dẫn cục bộ {#local-path-installs}
+
+Với từng skill cài từ đường dẫn cục bộ (kể cả khi chọn bằng `-s`), `check` báo **modified** nếu bản đã cài khác với hash đã ghi. Dùng `check <name> --diff` để xem danh sách file thay đổi. Vì không có commit đã ghi, lệnh cập nhật bỏ qua skill này ngay cả khi có `--merge`. Hãy lưu các chỉnh sửa ở nơi khác trước khi dùng `update <name> --force` để ghi đè bản đã cài.
 
 Một skill cài đặt từ một thư mục trên đĩa (`skillshare install /path/to/skill`) ghi nhận đường dẫn đó và hash của mọi file nó đã sao chép. `check` tính lại hash các file tại đường dẫn đó và báo cáo:
 
@@ -205,15 +207,15 @@ Skill có `"status": "error"` bao gồm trường `message` khi lý do đã bi�
 |------|---------|
 | `✓` | Đã cập nhật |
 | `⬇` | Có bản cập nhật (tracked repo: tụt lại số commit; skill: phiên bản mới hơn) |
-| `⚠` | Đã cũ — thư mục con bị xóa hoặc đổi tên ở thượng nguồn |
+| `⚠` | Đã cũ — thư mục con hoặc `SKILL.md` trong đó bị xóa hoặc đổi tên ở thượng nguồn |
 | `!` | Có thay đổi chưa commit (tracked repo) hoặc thay đổi cục bộ kể từ khi cài đặt (skill) |
 | `•` | Source cục bộ (không có metadata cài đặt để so sánh) |
 
 :::info Skill đã cũ
-Khi thư mục con của một skill bị đổi tên hoặc xóa ở thượng nguồn, `check` báo cáo nó là **stale**. Dùng `update --prune` để dọn dẹp các skill đã cũ.
+Khi thư mục con của một skill bị đổi tên hoặc xóa ở thượng nguồn, hoặc không còn `SKILL.md` vì skill đã được tách thành các skill nhỏ hơn, `check` báo cáo nó là **stale**. Dùng `update --prune` để dọn dẹp các skill đã cũ.
 :::
 
-:::info Skill đã sửa cục bộ
+:::info Skill cài từ Git đã sửa cục bộ
 Một skill bạn đã sửa sau khi cài đặt được báo cáo là **modified**, ngay cả khi thượng nguồn có phiên bản mới hơn; `message` của nó khi đó kết thúc bằng `update available upstream` và `--json` đặt `"upstream_changed": true`. `update` để yên nó cho đến khi bạn chạy `skillshare update <name> --merge`, lệnh giữ thay đổi của bạn và hợp nhất thay đổi của thượng nguồn vào chúng, hoặc `skillshare update <name> --force`, lệnh loại bỏ thay đổi của bạn và cài đặt lại nó. File metadata của hệ điều hành (`.DS_Store`, `Thumbs.db`, `desktop.ini`) không tính là thay đổi cục bộ.
 
 Để xem thay đổi trước, chạy `skillshare check <name> --diff`. Nó lấy commit mà skill đã được cài đặt tại đó, nên diff chỉ cho thấy các sửa đổi của bạn ngay cả khi thượng nguồn đã đi tiếp:

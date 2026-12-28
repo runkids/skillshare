@@ -122,7 +122,12 @@ func folderRefusal(rel string, err error) error {
 	return fmt.Errorf("cannot replace %q: %w", rel, err)
 }
 
-var errSkillFileGone = errors.New("the new version has no SKILL.md; kept the installed skill")
+var (
+	errSkillFileGone = errors.New("the new version has no SKILL.md; kept the installed skill")
+	// Update reads the text as a skill deleted upstream, like subdirMissingError.
+	// A local folder without its SKILL.md may only be unmounted, so it is not.
+	errSkillFileGoneUpstream = errors.New("the skill's SKILL.md does not exist in repository; kept the installed skill")
+)
 
 // CheckUpdate returns the error with which an update from source would refuse
 // to replace the install at destPath, for a dry run. It finds what can be told

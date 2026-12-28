@@ -994,6 +994,33 @@ func TestHandlePull_RootScopeKeepsLocalConfig(t *testing.T) {
 	}
 }
 
+func TestHandleGitIgnoredSkillWarning(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	remote := t.TempDir()
+	testutil.RunGit(t, remote, "init", "--bare")
+	testutil.RunGit(t, src, "remote", "add", "origin", remote)
+	dir := filepath.Join(src, "tool")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{"SKILL.md": "# Tool", ".gitignore": "cli.js", "cli.js": "bundle"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, endpoint := range []string{"/api/git/commit", "/api/push", "/api/git/commit", "/api/push"} {
+		req := httptest.NewRequest(http.MethodPost, endpoint, strings.NewReader("{}"))
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, req)
+		var response pushResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &response); err != nil || !response.Success ||
+			!strings.Contains(response.Message, "tool/cli.js") || !strings.Contains(strings.Join(response.Warnings, ""), "tool/cli.js") {
+			t.Errorf("%s: %s", endpoint, rr.Body.String())
+		}
+	}
+}
+
 func TestHandleGitCommit_SourceLinkWarning(t *testing.T) {
 	for _, operation := range []string{"commit", "push"} {
 		for _, dryRun := range []bool{true, false} {

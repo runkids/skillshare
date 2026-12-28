@@ -423,7 +423,7 @@ func cmdSync(args []string) error {
 		if jsonOutput && !dryRun {
 			backupWarnings, backups = backupBeforeSyncJSON(syncCfg, false, true)
 		}
-		agentStats, agentErr := syncAgentsGlobal(syncCfg, backups.Agents, dryRun, force, jsonOutput, start)
+		agentStats, agentErr := syncAgentsGlobal(syncCfg, backups.Agents, dryRun, force, jsonOutput, start, nil)
 		if agentErr == nil && len(invalidNames) > 0 {
 			agentErr = fmt.Errorf("some targets failed to sync")
 		}
@@ -483,6 +483,7 @@ func cmdSync(args []string) error {
 	// Backup targets before sync (only if not dry-run and there are skills).
 	// A --json run also covers the agents of --all here, as syncAgentsGlobal is quiet.
 	var backups sync.BackupFailures
+	var batch *backup.Run
 	if !dryRun {
 		hasSkills := len(discoveredSkills) > 0
 		if jsonOutput {
@@ -490,7 +491,8 @@ func cmdSync(args []string) error {
 			backupWarnings, backups = backupBeforeSyncJSON(syncCfg, hasSkills, hasSkills || kind == kindAll || hasAll)
 			linkWarnings = append(linkWarnings, backupWarnings...)
 		} else if hasSkills {
-			backups.Skills = backupTargetsBeforeSync(syncCfg, start)
+			batch = backup.NewRun(backup.BackupDir(), start, true)
+			backups.Skills = backupTargetsBeforeSync(syncCfg, batch)
 		}
 	}
 
@@ -543,7 +545,7 @@ func cmdSync(args []string) error {
 	// for installed skills whose files may be missing from disk.
 
 	// Compute token cost once — used by both text summary and JSON output
-	analyzeEntries, analyzeErr := buildAnalyzeEntries(costSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+	analyzeEntries, analyzeErr := buildAnalyzeEntries(costSkills, syncCfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "", cfg.Ignore)
 
 	if analyzeErr == nil {
 		attachCachedUsage(analyzeEntries, cfg.ContextBudget, syncCfg.Targets, "")
@@ -593,7 +595,7 @@ func cmdSync(args []string) error {
 	// Agents are included in --all in both human-readable and JSON output.
 	var agentRows []syncJSONTargetDetail
 	if kind == kindAll || hasAll {
-		agentStats, agentErr := syncAgentsGlobal(syncCfg, backups.Agents, dryRun, force, jsonOutput, start)
+		agentStats, agentErr := syncAgentsGlobal(syncCfg, backups.Agents, dryRun, force, jsonOutput, start, batch)
 		agentRows = agentStats.rows
 		if agentErr != nil && syncErr == nil {
 			syncErr = agentErr
@@ -868,10 +870,10 @@ func printBackupRow(names []string, dir string, width int) {
 }
 
 // backupTargetsBeforeSync snapshots every target and returns why a skills
-// folder has no snapshot, by target name. Every backup of a run is taken at
-// start, so they share one snapshot: retention always keeps the newest one, and
+// folder has no snapshot, by target name. Every backup of a run shares
+// one snapshot: retention always keeps the newest one, and
 // would otherwise remove the others before the sync replaces their files.
-func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]error {
+func backupTargetsBeforeSync(cfg *config.Config, batch *backup.Run) map[string]error {
 	failed := map[string]error{}
 	// Pre-sync backups are automatic, so retention must be too — otherwise
 	// every sync adds a snapshot that nothing ever removes.
@@ -892,7 +894,7 @@ func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]err
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), backup.SkillsEntry(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), start)
+		backupPath, err := batch.Create(backup.SkillsEntry(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Warning("Failed to backup %s: %v", name, err)
 			failed[name] = err
@@ -903,14 +905,14 @@ func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]err
 	defer func() { printBackupRow(names, dir, ui.RowWidth(slices.Collect(maps.Keys(cfg.Targets))...)) }()
 
 	// Also backup agent targets if any exist.
-	backupDir, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	_, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil {
 		ui.Warning("Failed to resolve agent backup targets: %v", err)
 		return failed
 	}
 	for _, at := range agentTargets {
 		entry := backup.AgentsEntry(at.name)
-		bp, bErr := backup.CreateInDirAt(backupDir, entry, at.agentPath, at.source, start)
+		bp, bErr := batch.Create(entry, at.agentPath, at.source)
 		if bErr != nil {
 			ui.Warning("Failed to backup %s: %v", entry.Name(), bErr)
 		} else if bp != "" {

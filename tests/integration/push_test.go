@@ -466,3 +466,34 @@ targets: {}
 		t.Errorf("remote ref.md = %q", got)
 	}
 }
+
+func TestPush_IgnoredSkillFiles(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	remote := filepath.Join(sb.Root, "remote.git")
+	run(t, sb.Root, "git", "init", "--bare", remote)
+	skill := sb.CreateNestedSkill("group/tool", map[string]string{"SKILL.md": "# Tool", "tracked.js": "tracked"})
+	initGitRepo(t, sb.SourcePath)
+	run(t, sb.SourcePath, "git", "remote", "add", "origin", remote)
+	excludes := filepath.Join(sb.Home, "ignore")
+	sb.WriteFile(excludes, "*.js\n")
+	run(t, sb.SourcePath, "git", "config", "core.excludesFile", excludes)
+	sb.WriteFile(filepath.Join(sb.SourcePath, "outside.js"), "outside")
+	sb.WriteFile(filepath.Join(skill, "helper.js"), "helper")
+	sb.WriteFile(filepath.Join(skill, ".gitignore"), "dist/\n")
+	sb.WriteFile(filepath.Join(skill, "dist", "cli file"), "bundle")
+
+	for _, args := range [][]string{{"commit", "--dry-run"}, {"push"}, {"commit"}, {"push", "--dry-run"}} {
+		result := sb.RunCLI(args...)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "group/tool/dist/cli file")
+		result.AssertOutputContains(t, "group/tool/helper.js")
+		result.AssertOutputNotContains(t, "outside.js")
+		result.AssertOutputNotContains(t, "tracked.js")
+	}
+	tree := testutil.RunGit(t, remote, "ls-tree", "-r", "--name-only", "HEAD")
+	if strings.Contains(tree, "helper.js") || strings.Contains(tree, "cli file") || !strings.Contains(tree, "group/tool/.gitignore") {
+		t.Fatalf("unexpected remote files: %s", tree)
+	}
+}

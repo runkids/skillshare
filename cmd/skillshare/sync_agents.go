@@ -52,7 +52,7 @@ func keptLocalAgentsWarning(target string, names []string) string {
 
 // syncAgentsGlobal discovers agents and syncs them to all agent-capable targets.
 // Returns total stats and any error.
-func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
+func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time, batch *backup.Run) (agentSyncStats, error) {
 	agentsSource := cfg.EffectiveAgentsSource()
 
 	// Check agent source exists
@@ -97,9 +97,12 @@ func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, f
 		}
 		var names []string
 		var dir string
+		if batch == nil {
+			batch = backup.NewRun(backupDir, start, true)
+		}
 		for _, at := range agentTargets {
 			agentsEntry := backup.AgentsEntry(at.name)
-			bp, bErr := backup.CreateInDirAt(backupDir, agentsEntry, at.agentPath, at.source, start)
+			bp, bErr := batch.Create(agentsEntry, at.agentPath, at.source)
 			if bErr != nil {
 				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
 				backupErrs[at.name] = bErr
@@ -254,6 +257,7 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 				ui.Warning("Failed to clean up old project agent backups: %v", err)
 			}
 		}()
+		batch := backup.NewRun(backupDir, start, true)
 		var names, all []string
 		var dir string
 		for _, entry := range projCfg.Targets {
@@ -263,7 +267,7 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 				continue
 			}
 			agentsEntry := backup.AgentsEntry(entry.Name)
-			bp, bErr := backup.CreateInDirAt(backupDir, agentsEntry, agentPath, projCfg.EffectiveAgentsSource(projectRoot), start)
+			bp, bErr := batch.Create(agentsEntry, agentPath, projCfg.EffectiveAgentsSource(projectRoot))
 			if bErr != nil {
 				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
 				backupErrs[entry.Name] = bErr

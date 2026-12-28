@@ -173,8 +173,8 @@ func createAllBackups(targetName string, dryRun bool) error {
 		}
 	}
 
-	at := time.Now()
-	return errors.Join(createSkillBackups(cfg, targetName, dryRun, at), createAgentBackups(backupDir, agents, targetName, dryRun, at))
+	run := backup.NewRun(backupDir, time.Now(), true)
+	return errors.Join(createSkillBackups(cfg, targetName, dryRun, run), createAgentBackups(backupDir, agents, targetName, dryRun, run))
 }
 
 func createBackup(targetName string, dryRun bool) error {
@@ -182,10 +182,11 @@ func createBackup(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	return createSkillBackups(cfg, targetName, dryRun, time.Now())
+	run := backup.NewRun(backup.BackupDir(), time.Now(), targetName == "" && len(cfg.Targets) > 1)
+	return createSkillBackups(cfg, targetName, dryRun, run)
 }
 
-func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at time.Time) error {
+func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, run *backup.Run) error {
 	targets := cfg.Targets
 	if targetName != "" {
 		if t, exists := cfg.Targets[targetName]; exists {
@@ -223,7 +224,7 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, at t
 	for _, name := range names {
 		spinner.Update(fmt.Sprintf("Backing up %s...", name))
 		target := targets[name]
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), backup.SkillsEntry(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), at)
+		backupPath, err := run.Create(backup.SkillsEntry(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			results = append(results, backupResult{name: name, errMsg: err.Error()})
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
@@ -296,8 +297,8 @@ func previewBackup(backupDir, targetName, targetPath string, width int) error {
 		return nil
 	}
 
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	backupPath := filepath.Join(backupDir, timestamp, targetName)
+	// The final timestamp depends on earlier snapshots and the staged content.
+	backupPath := filepath.Join(backupDir, "<timestamp>", targetName)
 	ui.Row(ui.MarkNone, targetName, "would back up to "+utils.FoldHomePath(backupPath), width)
 
 	return nil

@@ -33,6 +33,8 @@ Backup 会在以下操作之前**自动**创建：
 
 位置：`~/.local/share/skillshare/backups/<timestamp>/`（global）、`.skillshare/backups/`（project mode，仅 agents）
 
+同一秒内多次备份时，内容发生变化的版本会使用较晚的时间戳。单个目标的内容未变时，可以沿用最新快照。同一批目标共用一个时间戳，清理时会一起保留或移除。
+
 每次自动 Backup 之后都会自动应用 Retention 策略，使用与 `--cleanup` 相同的规则。你不需要手动清理快照。
 
 ## Commands

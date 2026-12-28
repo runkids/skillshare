@@ -32,6 +32,9 @@ func TestPluginOptions(t *testing.T) {
 	if p, err := parsePluginOptions([]string{"prune", "--target", "omp", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
 		t.Fatalf("prune: %+v %v", p, err)
 	}
+	if p, err := parsePluginOptions([]string{"prune", "--target", "omp-work", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
+		t.Fatalf("prune profile account: %+v %v", p, err)
+	}
 	for _, flag := range []string{"--all", "-a"} {
 		u, err := parsePluginOptions([]string{"update", flag, "--target", "claude"})
 		if err != nil || !u.request.All || u.request.Name != "" || len(u.request.Targets) != 1 {

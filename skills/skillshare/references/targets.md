@@ -34,7 +34,8 @@ commands with a compatible CLI, such as `omo` for Pi: a name on PATH or an absol
 arguments, shell aliases not seen. It affects plugins only. A Muse account gets plugins only
 with `--data-dir <dir>` (`data_dir:`): the folder its Muse reads as `$XDG_DATA_HOME/muse`,
 named `muse`, never `~/.local/share/muse`. OMP accounts support
-skills, instructions, files, MCP and native code hooks; plugin sync is not supported.
+skills, instructions, files, MCP and native code hooks, and are plugin targets when
+`config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`.
 
 Instruction file of a custom target (`instructions` in config.yaml; `target add` has no
 flag for it, the dashboard sets it in the Custom target dialog or the target's file tab):
@@ -342,7 +343,7 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 
 ## Safety
 
-Use `target remove` to detach a target. When another target uses the same skills folder, only the configuration entry is removed. A user-owned link to a dotfiles folder stays in place and cleanup happens in its destination.
+Use `target remove <name>` to detach one target or `target remove --all` to detach every target. Combining a name with `--all` or `-a` fails without changes, even with `--force` or `--dry-run`. When another target uses the same skills folder, only the configuration entry is removed. A user-owned link to a dotfiles folder stays in place and cleanup happens in its destination.
 If a skill can't be copied back, its target keeps its links and config entry, and the command exits
 with an error; `--all` still removes the targets without a failure. A target
 whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask

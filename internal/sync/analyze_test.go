@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -89,7 +90,11 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 	}
 	writeAnalyzeSkill(t, tgt, "mine", "手寫的 body")
 	writeAnalyzeSkill(t, tgt, "copied", "body")
-	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"copied": "sha"}}); err != nil {
+	sum, err := DirChecksum(filepath.Join(tgt, "copied"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"copied": sum}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -104,6 +109,246 @@ func TestTargetSkills_MergeAddsUnmanagedLocalSkills(t *testing.T) {
 	byName := namesOf(got)
 	if len(byName) != 2 || byName["linked"].Local || !byName["mine"].Local || byName["mine"].BodyTokens == 0 {
 		t.Errorf("want linked (source) + mine (local, measured), not copied; got %+v", got)
+	}
+}
+
+func TestLocalTargetDiscoveryPrunesManagedLinks(t *testing.T) {
+	src, dst, external := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "managed")
+	writeAnalyzeSkill(t, external, "mine", "foreign")
+	for name, path := range map[string]string{
+		"notes":   filepath.Join(src, "notes"),
+		"legacy":  filepath.Join(src, "notes"),
+		"foreign": external,
+	} {
+		if err := os.Symlink(path, filepath.Join(dst, name)); err != nil {
+			t.Skip("symlinks unavailable:", err)
+		}
+	}
+	writeAnalyzeSkill(t, dst, "local", "local")
+	manifest := &Manifest{Managed: map[string]string{"notes": manifestSymlink}}
+	// Check discovery before any result filtering. Managed skills should
+	// never reach the context parser, even without a manifest entry.
+	found, _, _, err := discoverSourceSkillsInternal(dst, localTargetOptions(targetOwnership{targetPath: dst, sourcePath: src, manifest: manifest}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := namesOf(found)
+	if len(found) != 2 || got["foreign__mine"].BodyTokens == 0 || got["local"].BodyTokens == 0 {
+		t.Fatalf("want only foreign and local skills, discovered %v", got)
+	}
+}
+
+func TestTargetSkills_EditedCopyAfterMerge(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "source")
+	if _, err := SyncTargetCopy("claude", skillTarget(dst, "copy"), src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	writeAnalyzeSkill(t, dst, "notes", "edited")
+	if _, err := SyncTargetMerge("claude", skillTarget(dst, "merge"), src, false, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	assertLocalNotes(t, src, dst, "merge")
+}
+
+// An edited copy is what the tool loads, whether or not its skill still resolves.
+func TestTargetSkills_CopyModeCountsEditedCopies(t *testing.T) {
+	setup := func(t *testing.T, naming string) (string, string, config.TargetConfig, func(ignore ...string) []DiscoveredSkill) {
+		src, dst := t.TempDir(), t.TempDir()
+		target := skillTarget(dst, "copy")
+		target.Skills.TargetNaming = naming
+		return src, dst, target, func(ignore ...string) []DiscoveredSkill {
+			t.Helper()
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := TargetSkills("claude", target, "", src, discovered, ignore...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+	}
+	syncCopy := func(t *testing.T, target config.TargetConfig, src string) {
+		t.Helper()
+		if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(t *testing.T, got []DiscoveredSkill, name string, local bool) {
+		t.Helper()
+		if len(got) != 1 || got[0].FlatName != name || got[0].Local != local {
+			t.Fatalf("want only %s local=%v, got %+v", name, local, got)
+		}
+	}
+
+	t.Run("edited", func(t *testing.T) {
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		syncCopy(t, target, src)
+		writeAnalyzeSkill(t, dst, "notes", "edited")
+		want(t, analyze(), "notes", true)
+	})
+	t.Run("source changed, copy unedited", func(t *testing.T) {
+		src, _, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		syncCopy(t, target, src)
+		writeAnalyzeSkill(t, src, "notes", "newer")
+		want(t, analyze(), "notes", false)
+	})
+	t.Run("file asked for by ignore added", func(t *testing.T) {
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		syncCopy(t, target, src)
+		if err := os.WriteFile(filepath.Join(dst, "notes", ".DS_Store"), []byte("local"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		writeAnalyzeSkill(t, src, "notes", "newer")
+		want(t, analyze(), "notes", false)
+		want(t, analyze("!.DS_Store"), "notes", true)
+	})
+	t.Run("nested skill counts once", func(t *testing.T) {
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "pack", "source")
+		writeAnalyzeSkill(t, filepath.Join(src, "pack"), "child", "source")
+		syncCopy(t, target, src)
+		writeAnalyzeSkill(t, dst, "pack", "edited")
+		got := analyze()
+		byName := namesOf(got)
+		if len(got) != 2 || !byName["pack"].Local || byName["pack__child"].SourcePath == "" || byName["pack__child"].Local {
+			t.Fatalf("want pack local and pack__child from the source, got %+v", got)
+		}
+	})
+	t.Run("copy deleted", func(t *testing.T) {
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		syncCopy(t, target, src)
+		if err := os.RemoveAll(filepath.Join(dst, "notes")); err != nil {
+			t.Fatal(err)
+		}
+		want(t, analyze(), "notes", false)
+	})
+	t.Run("prefixed name is not an edit", func(t *testing.T) {
+		src, _, target, analyze := setup(t, "prefixed")
+		writeAnalyzeSkill(t, filepath.Join(src, "group"), "notes", "source")
+		syncCopy(t, target, src)
+		want(t, analyze(), "group__notes", false)
+	})
+	for _, edited := range []bool{true, false} {
+		t.Run(fmt.Sprintf("rejected name, edited %v", edited), func(t *testing.T) {
+			src, dst, target, analyze := setup(t, "flat")
+			writeAnalyzeSkill(t, src, "ok", "source")
+			if err := os.Rename(filepath.Join(src, "ok"), filepath.Join(src, "fold")); err != nil {
+				t.Fatal(err)
+			}
+			syncCopy(t, target, src)
+			if edited {
+				writeAnalyzeSkill(t, dst, "fold", "edited")
+			}
+			target.Skills.TargetNaming = "standard"
+			got := analyze()
+			if !edited {
+				if len(got) != 0 {
+					t.Fatalf("sync removes an unedited copy, got %+v", got)
+				}
+				return
+			}
+			want(t, got, "fold", true)
+		})
+	}
+	t.Run("edited under an earlier name", func(t *testing.T) {
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, filepath.Join(src, "group"), "notes", "source")
+		syncCopy(t, target, src)
+		copied := filepath.Join(dst, "group__notes", "SKILL.md")
+		if err := os.WriteFile(copied, []byte("---\nname: notes\ndescription: mine\n---\nedited"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		target.Skills.TargetNaming = "standard"
+		want(t, analyze(), "group__notes", true)
+		syncCopy(t, target, src)
+		want(t, analyze(), "notes", true)
+	})
+}
+
+func TestTargetSkills_ForeignLinkOverCopy(t *testing.T) {
+	src, dst, external := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "source")
+	writeAnalyzeSkill(t, external, "notes", "another tool")
+	if _, err := SyncTargetCopy("claude", skillTarget(dst, "copy"), src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dst, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(external, "notes"), filepath.Join(dst, "notes")); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	assertLocalNotes(t, src, dst, "copy")
+	if _, err := SyncTargetMerge("claude", skillTarget(dst, "merge"), src, false, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	assertLocalNotes(t, src, dst, "merge")
+}
+
+// The link's folder is not the copy the record names, so all it holds counts.
+func TestTargetSkills_ForeignLinkOverCopyCountsNested(t *testing.T) {
+	src, dst, external := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "notes", "source")
+	writeAnalyzeSkill(t, external, "notes", "another tool")
+	writeAnalyzeSkill(t, filepath.Join(external, "notes"), "deep", "another tool")
+	if _, err := SyncTargetCopy("claude", skillTarget(dst, "copy"), src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dst, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(external, "notes"), filepath.Join(dst, "notes")); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		got, err := TargetSkills("claude", skillTarget(dst, mode), mode, src, discovered)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byName := namesOf(got)
+		if len(got) != 2 || !byName["notes"].Local || !byName["notes__deep"].Local {
+			t.Errorf("%s: want both linked skills as local, got %+v", mode, got)
+		}
+	}
+}
+
+// Prefixed naming rewrites name:, which must not make every copy look changed:
+// each would be hashed again on every run.
+func TestDeliversSkillFile_PrefixedName(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, filepath.Join(src, "_team"), "notes", "source")
+	target := skillTarget(dst, "copy")
+	target.Skills.TargetNaming = "prefixed"
+	if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := ResolveTargetSkillsForTarget("claude", target.SkillsConfig(), discovered)
+	if err != nil || len(resolved.Skills) != 1 || resolved.Skills[0].CopyName() == "" {
+		t.Fatalf("want one renamed skill, got %+v, %v", resolved, err)
+	}
+	copied := filepath.Join(dst, resolved.Skills[0].TargetName)
+	if !deliversSkillFile(resolved.Skills[0], copied) {
+		t.Error("an unedited renamed copy should match what sync delivers")
+	}
+	writeAnalyzeSkill(t, dst, resolved.Skills[0].TargetName, "edited")
+	if deliversSkillFile(resolved.Skills[0], copied) {
+		t.Error("an edited copy should not match")
 	}
 }
 
@@ -229,5 +474,81 @@ func TestSkillLabel_NamesClaudeAISkillsOnClaudeTargets(t *testing.T) {
 		if got := SkillLabel(tt.target, tt.tc, tt.skill); got != tt.want {
 			t.Errorf("%s: SkillLabel = %q, want %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+func TestTargetSkills_ResolvedLocalOverride(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			src, tgt := t.TempDir(), t.TempDir()
+			target := skillTarget(tgt, mode)
+			writeAnalyzeSkill(t, src, "base", "delivered")
+			writeAnalyzeSkill(t, filepath.Join(src, "group"), "legacy", "kept flat")
+			syncTarget := func() {
+				t.Helper()
+				var err error
+				if mode == "copy" {
+					_, err = SyncTargetCopy("claude", target, src, false, false)
+				} else {
+					_, err = SyncTargetMerge("claude", target, src, false, false, "")
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mode == "merge" {
+				writeAnalyzeSkill(t, src, "replaced", "old link")
+				syncTarget()
+				if err := os.Remove(filepath.Join(tgt, "replaced")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				syncTarget()
+				writeAnalyzeSkill(t, src, "replaced", "blocked")
+			}
+			writeAnalyzeSkill(t, tgt, "replaced", "local replacement")
+			writeAnalyzeSkill(t, tgt, "legacy", "local")
+			for _, name := range []string{"notes", "empty", "file", "foreign"} {
+				writeAnalyzeSkill(t, filepath.Join(src, "group"), name, "blocked")
+			}
+			writeAnalyzeSkill(t, src, "group/other", "invalid name")
+			writeAnalyzeSkill(t, tgt, "notes", "local")
+			if err := os.Mkdir(filepath.Join(tgt, "empty"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(tgt, "file"), nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+			external := t.TempDir()
+			writeAnalyzeSkill(t, external, "foreign", "another tool")
+			if err := os.Symlink(filepath.Join(external, "foreign"), filepath.Join(tgt, "foreign")); err != nil {
+				t.Fatal(err)
+			}
+			target.Skills.TargetNaming = "standard"
+			syncTarget()
+			for _, name := range []string{"base", "group__legacy"} {
+				if _, err := os.Stat(filepath.Join(tgt, name, "SKILL.md")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := TargetSkills("claude", target, mode, src, discovered)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]bool{"base": false, "group__legacy": false, "notes": true, "legacy": true, "replaced": true, "foreign": true}
+			byName := namesOf(got)
+			if len(got) != len(want) {
+				t.Errorf("want %d skills, got %+v", len(want), got)
+			}
+			for name, local := range want {
+				if skill, ok := byName[name]; !ok || skill.Local != local {
+					t.Errorf("want %s local=%v, got %+v", name, local, skill)
+				}
+			}
+		})
 	}
 }

@@ -34,6 +34,8 @@ Backup được tạo **tự động** trước:
 
 Vị trí: `~/.local/share/skillshare/backups/<timestamp>/` (toàn cục), `.skillshare/backups/` (chế độ dự án, chỉ agent)
 
+Nếu sao lưu nhiều lần trong cùng một giây, phiên bản có thay đổi sẽ có dấu thời gian muộn hơn. Khi chỉ sao lưu một target và nội dung không đổi, có thể dùng lại snapshot mới nhất. Các target trong cùng một đợt dùng chung dấu thời gian để được giữ lại cùng nhau khi dọn dẹp.
+
 Chính sách lưu giữ được áp dụng tự động sau mỗi backup tự động, dùng cùng chính sách như `--cleanup`. Bạn không cần tự tỉa bớt snapshot bằng tay.
 
 ## Các lệnh

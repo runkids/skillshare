@@ -49,7 +49,7 @@ result=$(skillshare check --json)
 
 1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示。記録されているブランチとは別のブランチをチェックアウトしているリポジトリは、[`update`](./update.md#コンフリクトの処理) がスキップするため、`checked out feature, tracking main` のようなメッセージとともに `"status": "error"` と報告されます。[リンクしたチェックアウト](./link.md)は、記録されているブランチと別のブランチにいる場合や、未コミットの変更がなく origin に同名のブランチがない場合、代わりに `"status": "local"` と報告されます。その場合は `not checked: checked out feature, tracking main` のようなメッセージで理由が示され、失敗にはなりません
 2. **メタデータ付きのインストール済み Skill** — インストール済みのバージョンをリモートの HEAD と比較。異なる場合でも、リポジトリのサブフォルダからインストールした Skill は、そのサブフォルダが変わっていなければ up to date です
-3. **Stale な Skill** — アップストリームリポジトリからサブディレクトリが削除された Skill を検出
+3. **Stale な Skill** — アップストリームリポジトリからサブディレクトリ、またはその中の `SKILL.md` が削除された Skill を検出
 4. **ローカルで変更された Skill** — リポジトリからインストールした Skill のファイルを、インストール時に記録したファイルと比較し、ファイルを編集・追加・削除していた場合は `"status": "modified"` を報告
 5. **ローカルパスからのインストール** — インストール元のパスにあるファイルを、インストール時に記録したファイルと比較（[ローカルパスからのインストール](#local-path-installs)を参照）
 6. **ローカルの Skill** — インストールメタデータのない Skill を「local source」としてマーク（比較対象がない）
@@ -60,6 +60,8 @@ result=$(skillshare check --json)
 `update` とは異なり、`check` はファイルを一切変更しません。
 
 ## ローカルパスからのインストール {#local-path-installs}
+
+ローカルパスから個別にインストールしたスキル（`-s` で選んだものを含む）のコピーが記録済みのハッシュと異なると、`check` は **modified** と表示します。`check <name> --diff` で変更ファイルを確認できます。コミットの記録がないため、`--merge` でも更新をスキップします。編集内容を別の場所に保存してから `update <name> --force` で置き換えてください。
 
 ディスク上のディレクトリからインストールした Skill（`skillshare install /path/to/skill`）は、そのパスとコピーした各ファイルのハッシュを記録します。`check` はそのパスのファイルを再度ハッシュ化し、次のように報告します。
 
@@ -204,15 +206,15 @@ skillshare check --json
 |------|---------|
 | `✓` | 最新 |
 | `⬇` | 更新あり（トラッキング対象のリポジトリ: 遅れているコミット数、Skill: 新しいバージョン） |
-| `⚠` | Stale — アップストリームでサブディレクトリが削除またはリネームされた |
+| `⚠` | Stale — アップストリームでサブディレクトリまたはその `SKILL.md` が削除またはリネームされた |
 | `!` | 未コミットの変更がある（tracked repo）、またはインストール後にローカルで変更がある（skill） |
 | `•` | ローカルソース（比較対象のインストールメタデータがない） |
 
 :::info Stale な Skill
-Skill のサブディレクトリがアップストリームでリネームまたは削除された場合、`check` はそれを **stale** として報告します。stale な Skill を掃除するには `update --prune` を使用してください。
+Skill のサブディレクトリがアップストリームでリネームまたは削除された場合や、Skill が小さな Skill に分割されてサブディレクトリに `SKILL.md` がなくなった場合、`check` はそれを **stale** として報告します。stale な Skill を掃除するには `update --prune` を使用してください。
 :::
 
-:::info ローカルで変更された Skill
+:::info Git からインストールしてローカルで変更した Skill
 インストール後に編集した Skill は、upstream に新しいバージョンがあっても **modified** と報告され、その `message` は `update available upstream` で終わり、`--json` では `"upstream_changed": true` になります。`update` は `skillshare update <name> --merge`（変更を残したまま upstream の変更をマージします）または `skillshare update <name> --force`（変更を破棄して再インストールします）を実行するまで手を付けません。OS のメタデータファイル（`.DS_Store`、`Thumbs.db`、`desktop.ini`）はローカルの変更として数えません。
 
 先に変更内容を確認するには、`skillshare check <name> --diff` を実行します。Skill がインストールされた commit を取得するため、upstream が先に進んでいても diff にはあなたの編集だけが表示されます:
