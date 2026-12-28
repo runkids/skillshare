@@ -50,7 +50,7 @@ export default function OptionList<T extends string>({
               className="ss-r link w-full !items-start !gap-3 !py-3 text-start disabled:opacity-50"
               onClick={() => onChange(option.value)}
             >
-              <span className={`ss-chk rad mt-0.5 ${on ? 'on' : ''}`} aria-hidden="true" />
+              <span className={`ss-chk rad ${on ? 'on' : ''}`} aria-hidden="true" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
                   {option.label}

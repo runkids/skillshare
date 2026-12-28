@@ -9,9 +9,10 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import CopyButton from '../CopyButton';
 import { Input } from '../Input';
+import Reveal from '../Reveal';
 import SplitDialog from '../SplitDialog';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
-import { briefNotes } from './memoryView';
+import { briefNotes, briefParts } from './memoryView';
 
 // The most the server takes. A search finds only a few passages, so they nearly always fit.
 const BUDGET = 20000;
@@ -48,8 +49,18 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
   });
   const { error, isFetching, isPlaceholderData } = result;
   const data = query ? result.data : undefined;
-  const notes = data ? briefNotes(data) : '';
-  const text = data && notes ? `${t('memory.brief.head', { task: data.task })}\n\n${notes}` : '';
+  const { notes, parts } = useMemo(() => {
+    const all = data ? briefNotes(data) : '';
+    // Each note is its own block, so one that is found, checked or unchecked moves and the others stay.
+    return { notes: all, parts: data && all ? briefParts(data, all) : [] };
+  }, [data]);
+  const head = data ? t('memory.brief.head', { task: data.task }) : '';
+  const text = notes ? `${head}\n\n${notes}` : '';
+  const shown = new Map(parts.map((part) => [part.key, part.text]));
+  // An unchecked note has no text any more; its closed block is what shrinks away.
+  const blocks = shown.has('all')
+    ? ['all']
+    : (data?.sections ?? []).filter((s) => shown.has(s.key) || s.excluded).map((s) => s.key);
   const ready = asked === query && !error && !isFetching && !isPlaceholderData && !!text;
 
   const pinned = data?.sections.some((section) => section.kind === 'pinned');
@@ -85,9 +96,14 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
               tabIndex={0}
               aria-label={t('memory.brief.pane')}
               aria-busy={!ready}
-              className="max-h-[420px] min-h-[260px] flex-1 overflow-y-auto px-[18px] pt-2 pb-4 text-[13px] leading-[1.75] whitespace-pre-wrap [overflow-wrap:anywhere]"
+              className="ss-old max-h-[420px] min-h-[260px] flex-1 overflow-y-auto px-[18px] pt-2 pb-4 text-[13px] leading-[1.75] whitespace-pre-wrap [overflow-wrap:anywhere]"
             >
-              {text}
+              <p className="mb-[1lh]">{head}</p>
+              {blocks.map((key) => (
+                <Reveal key={key} open={shown.has(key)}>
+                  {shown.get(key)}
+                </Reveal>
+              ))}
             </div>
           ) : (
             <p className="min-h-[260px] px-[18px] pt-2 text-[13px] leading-relaxed text-ink-3">
@@ -129,7 +145,7 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
         }}
       />
       {data && matches.length === 0 && (
-        <div className="flex flex-col gap-1 text-[13px] leading-relaxed" role="status">
+        <div className="ss-in flex flex-col gap-1 text-[13px] leading-relaxed" role="status">
           <p className="font-semibold [overflow-wrap:anywhere]">
             {t('memory.brief.noMatch', { task: data.task })}
           </p>
@@ -139,37 +155,44 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
       {data && matches.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="ss-in flex flex-col gap-2">
           <h3 className="text-[13px] font-semibold">{t('memory.brief.notes')}</h3>
           <ul className="ss-list max-h-[300px] !overflow-y-auto !shadow-none">
             {matches.map((section) => {
               const on = !exclude.includes(section.key);
               const name = section.heading || section.path;
               return (
-                <li key={section.key} className="ss-r">
-                  <Checkbox
-                    hideLabel
-                    size="sm"
-                    label={`${name} ${section.path}`}
-                    checked={on}
-                    onChange={(checked) => toggle(section.key, checked)}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">
-                      <bdi>{name}</bdi>
-                    </span>
-                    <span className="truncate font-mono text-[11.5px] text-ink-3">
-                      {section.path}
-                    </span>
-                  </span>
-                  {on && !section.included && !section.excluded && (
-                    <span className="ss-st warn">{t('memory.brief.noRoom')}</span>
-                  )}
+                <li key={section.key} className="[&+li]:[border-top:var(--sep)]">
+                  {/* It grows in when it is found and goes at once, so no old result stays on screen. */}
+                  <div className="ss-collapse grow">
+                    <div className="ss-r">
+                      <span className="ss-first">
+                        <Checkbox
+                          hideLabel
+                          size="sm"
+                          label={`${name} ${section.path}`}
+                          checked={on}
+                          onChange={(checked) => toggle(section.key, checked)}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">
+                            <bdi>{name}</bdi>
+                          </span>
+                          <span className="truncate font-mono text-[11.5px] text-ink-3">
+                            {section.path}
+                          </span>
+                        </span>
+                      </span>
+                      {on && !section.included && !section.excluded && (
+                        <span className="ss-st warn">{t('memory.brief.noRoom')}</span>
+                      )}
+                    </div>
+                  </div>
                 </li>
               );
             })}
             {pinned && (
-              <li className="ss-r">
+              <li className="ss-r [border-top:var(--sep)]">
                 <Pin size={14} className="mx-[2px] shrink-0 text-ink-3" />
                 <span className="min-w-0 flex-1 text-[13px] font-semibold">Pinned</span>
                 <span className="text-[12px] text-ink-3">{t('memory.brief.pinned')}</span>

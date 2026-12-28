@@ -103,7 +103,7 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
   if (!found || found.sources.length === 0) return null;
   const picture = readingPath(found.sources, found.hubs, guidance?.targets ?? []);
   const steps = t(`readingPath.${page}`).split('→');
-  const say = ({ label }: PathLine) => {
+  const say = (label: NonNullable<PathLine['label']>) => {
     if (typeof label === 'string') return t(`readingPath.${label}`);
     if ('way' in label) return t('readingPath.guide', { way: t(`memory.way.${label.way}`) });
     return label.how === DIRECT ? t('readingPath.direct') : label.how;
@@ -163,7 +163,11 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
                   <AgentStack targets={row.targets} max={3} showRest />
                 )}
                 <span className="flex min-w-0 flex-col" title={row.targets.join(', ')}>
-                  <b className="truncate text-[13px]">{targetNames(row.targets, t)}</b>
+                  <b
+                    className={`text-[13px] ${row.file ? 'truncate' : 'line-clamp-2 leading-snug'}`}
+                  >
+                    {targetNames(row.targets, t)}
+                  </b>
                   {row.file && (
                     <span className="truncate font-mono text-[11.5px] text-ink-3">{row.file}</span>
                   )}
@@ -188,7 +192,7 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
               >
                 <FileText size={15} className="shrink-0 text-ink-3" />
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="flex min-w-0 items-center gap-1.5" title={hub.name}>
                     <b className="truncate font-mono text-[13px]">{hub.name}</b>
                     <span className="ss-tag">
                       {t(isProjectMode ? 'app.project' : 'readingPath.shared')}
@@ -214,15 +218,19 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
                 </span>
               </span>
             </Link>
-            {picture.lines.map((line) => (
-              <span
-                key={line.key}
-                className={`ss-path-l ${line.tone}`}
-                style={{ left: `${line.x}%`, top: line.y }}
-              >
-                {say(line)}
-              </span>
-            ))}
+            {picture.lines.map(
+              ({ key, label, tone, x, y }) =>
+                label && (
+                  <span
+                    key={key}
+                    // Each of the three places has its own room; a label too long for it takes a second line.
+                    className={`ss-path-l w-max ${x < 40 ? 'max-w-[12%]' : x > 62 ? 'max-w-[15%]' : grouped ? 'max-w-[20%]' : 'max-w-[22%]'} ${label === 'stale' ? 'warn' : tone}`}
+                    style={{ left: `${x}%`, top: y }}
+                  >
+                    {say(label)}
+                  </span>
+                ),
+            )}
           </div>
         </div>
       )}

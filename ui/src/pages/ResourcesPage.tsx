@@ -1123,14 +1123,19 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       open: isOpen(s),
     };
 
-  const itemRow = (s: Skill, pkg?: Pkg) => {
-    const { synced, reachable, tone, label } = rowInfo(s);
+  /** What a row's second line holds. */
+  const secondLine = (s: Skill) => ({
     // Grouped by folder, the header already names the parent path.
-    const sub =
+    sub:
       group === 'folder' && !s.linkName
         ? ''
-        : parentPath(s, group === 'source' || group === 'folder');
-    const desc = showDesc ? s.description : '';
+        : parentPath(s, group === 'source' || group === 'folder'),
+    desc: showDesc ? s.description : '',
+  });
+
+  const itemRow = (s: Skill, pkg?: Pkg) => {
+    const { synced, reachable, tone, label } = rowInfo(s);
+    const { sub, desc } = secondLine(s);
     drawn.add(resourceId(s));
     return (
       <div
@@ -1138,39 +1143,44 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         className={`ss-r flex-wrap gap-y-1 @md:flex-nowrap ${selected.has(resourceId(s)) ? 'sel' : ''}`}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
-        {selectBox(s)}
-        <span className="flex flex-col min-w-0 flex-1 gap-px">
-          <span className="flex min-w-0 items-center gap-2">
-            <Link
-              to={resourceHref(s)}
-              className={`nm m truncate hover:underline ${s.disabled || context(s) ? 'text-ink-3' : ''}`}
-            >
-              {hit(s.name)}
-            </Link>
-            {s.manualOnly && (
-              <span
-                className="ss-tag shrink-0"
-                title={t('frontmatterEditor.field.disableModelInvocation.hint')}
+        <span className="ss-first">
+          {selectBox(s)}
+          <span className="flex flex-col min-w-0 flex-1 gap-px">
+            <span className="flex min-w-0 items-center gap-2">
+              <Link
+                to={resourceHref(s)}
+                className={`nm m truncate hover:underline ${s.disabled || context(s) ? 'text-ink-3' : ''}`}
               >
-                manual only
-              </span>
-            )}
-            {dupTag(s)}
-            {editedTag(s)}
-            {versionTag(s)}
-            {branchTag(s)}
-            {pkg && pill(s, pkg)}
-          </span>
-          {(sub || desc) && (
-            <span className="flex min-w-0 items-baseline gap-2 text-xs text-ink-3">
-              {sub && <span className="font-mono shrink-0 max-w-[50%] truncate">{sub}</span>}
-              {desc && (
-                <span className={`ss-desc min-w-0 ${context(s) ? '' : 'text-ink-2'}`} title={desc}>
-                  {desc}
+                {hit(s.name)}
+              </Link>
+              {s.manualOnly && (
+                <span
+                  className="ss-tag shrink-0"
+                  title={t('frontmatterEditor.field.disableModelInvocation.hint')}
+                >
+                  manual only
                 </span>
               )}
+              {dupTag(s)}
+              {editedTag(s)}
+              {versionTag(s)}
+              {branchTag(s)}
+              {pkg && pill(s, pkg)}
             </span>
-          )}
+            {(sub || desc) && (
+              <span className="flex min-w-0 items-baseline gap-2 text-xs text-ink-3">
+                {sub && <span className="font-mono shrink-0 max-w-[50%] truncate">{sub}</span>}
+                {desc && (
+                  <span
+                    className={`ss-desc min-w-0 ${context(s) ? '' : 'text-ink-2'}`}
+                    title={desc}
+                  >
+                    {desc}
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
         </span>
         {showSource && (
           <span className="w-[150px] font-mono text-xs text-ink-3 truncate">{sourceName(s)}</span>
@@ -1274,11 +1284,16 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     list.flatMap((s) => {
       const kids = nest?.children.get(s.flatName);
       const pkg = pkgOf(s, kids);
+      const { sub, desc } = secondLine(s);
       return [
         itemRow(s, pkg),
         ...(pkg
           ? [
-              <Reveal key={`nest-${s.flatName}`} open={pkg.open} className="ss-pk-top">
+              <Reveal
+                key={`nest-${s.flatName}`}
+                open={pkg.open}
+                className={`ss-pk-top ${sub || desc ? 'two' : ''}`}
+              >
                 {pkg.open ? (
                   <div id={`nest-${s.flatName}`} role="group" aria-label={s.name} className="ss-pk">
                     {nestedRows(kids!, nest!, 0)}
@@ -1301,13 +1316,15 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         onContextMenu={(e) => openItemMenu(e, s)}
       >
         <div className="hd flex items-center gap-2.5">
-          {selectBox(s)}
-          <Link
-            to={resourceHref(s)}
-            className={`nm flex-1 min-w-0 break-words hover:underline ${s.disabled ? 'text-ink-3' : ''}`}
-          >
-            {s.name}
-          </Link>
+          <span className="ss-first !gap-2.5">
+            {selectBox(s)}
+            <Link
+              to={resourceHref(s)}
+              className={`nm flex-1 min-w-0 break-words hover:underline ${s.disabled ? 'text-ink-3' : ''}`}
+            >
+              {s.name}
+            </Link>
+          </span>
           {actionsButton(s)}
         </div>
         <span className="ds text-[13px] text-ink-2">

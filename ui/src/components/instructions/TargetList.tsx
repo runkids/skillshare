@@ -141,60 +141,70 @@ export default function TargetList({
     return (
       <div key={tg.name} className={`ss-r !block !p-0 ${selected.has(tg.name) ? 'sel' : ''}`}>
         <div className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-          <Checkbox
-            label={t('instructions.shared.select', { name: tg.name })}
-            hideLabel
-            checked={selected.has(tg.name)}
-            disabled={Boolean(tg.same_as)}
-            onChange={(v) => {
-              const next = new Set(selected);
-              if (v) next.add(tg.name);
-              else next.delete(tg.name);
-              onSelect(next);
-            }}
-          />
-          <AgentTile target={tg.name} />
-          <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              {/* Not a target of its own: where it comes from is on hover, not a line on every row. */}
-              {tg.rider_of ? (
-                <Tooltip content={t('instructions.hint.riderOf', { name: tg.rider_of })}>
+          <span className="ss-first flex-[1_1_300px]">
+            <span className="ss-lead">
+              <Checkbox
+                label={t('instructions.shared.select', { name: tg.name })}
+                hideLabel
+                checked={selected.has(tg.name)}
+                disabled={Boolean(tg.same_as)}
+                onChange={(v) => {
+                  const next = new Set(selected);
+                  if (v) next.add(tg.name);
+                  else next.delete(tg.name);
+                  onSelect(next);
+                }}
+              />
+              <AgentTile target={tg.name} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                {/* Not a target of its own: where it comes from is on hover, not a line on every row. */}
+                {tg.rider_of ? (
+                  <Tooltip content={t('instructions.hint.riderOf', { name: tg.rider_of })}>
+                    <Link
+                      to={`/targets/${encodeURIComponent(tg.rider_of)}?tab=instructions&tool=${encodeURIComponent(tg.name)}`}
+                      className="text-[13px] font-semibold hover:underline"
+                    >
+                      {targetLabel(tg.name)}
+                    </Link>
+                  </Tooltip>
+                ) : (
                   <Link
-                    to={`/targets/${encodeURIComponent(tg.rider_of)}?tab=instructions&tool=${encodeURIComponent(tg.name)}`}
+                    to={`/targets/${encodeURIComponent(tg.name)}?tab=instructions`}
                     className="text-[13px] font-semibold hover:underline"
                   >
-                    {targetLabel(tg.name)}
+                    {tg.name}
                   </Link>
-                </Tooltip>
-              ) : (
-                <Link
-                  to={`/targets/${encodeURIComponent(tg.name)}?tab=instructions`}
-                  className="text-[13px] font-semibold hover:underline"
-                >
-                  {tg.name}
-                </Link>
-              )}
-              {/* A rider has no file of its own to show; its row names the target it reads. */}
-              {tg.rider_of ? (
-                <span className="min-w-0 truncate font-mono text-[12px] text-ink-3" title={tg.path}>
-                  {shortenHome(tg.path)}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="min-h-6 min-w-0 truncate text-left font-mono text-[12px] text-ink-3 hover:text-ink hover:underline"
-                  title={t('instructions.peek.label', { target: tg.name })}
-                  onClick={() => onPeek(tg)}
-                >
-                  {shortenHome(tg.path)}
-                </button>
-              )}
-            </span>
-            {sentence(tg).map((s) => (
-              <span key={s.text} className={`text-[12.5px] ${s.warn ? 'text-warn' : 'text-ink-2'}`}>
-                {s.text}
+                )}
+                {/* A rider has no file of its own to show; its row names the target it reads. */}
+                {tg.rider_of ? (
+                  <span
+                    className="min-w-0 truncate font-mono text-[12px] text-ink-3"
+                    title={tg.path}
+                  >
+                    {shortenHome(tg.path)}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="min-h-6 min-w-0 truncate text-left font-mono text-[12px] text-ink-3 hover:text-ink hover:underline"
+                    title={t('instructions.peek.label', { target: tg.name })}
+                    onClick={() => onPeek(tg)}
+                  >
+                    {shortenHome(tg.path)}
+                  </button>
+                )}
               </span>
-            ))}
+              {sentence(tg).map((s) => (
+                <span
+                  key={s.text}
+                  className={`text-[12.5px] ${s.warn ? 'text-warn' : 'text-ink-2'}`}
+                >
+                  {s.text}
+                </span>
+              ))}
+            </span>
           </span>
           <span className="ml-auto flex items-center gap-3">
             {behind && (

@@ -4589,6 +4589,8 @@
   "memory.connect.picked": "{count} de {total} archivos",
   "memory.connect.all": "Seleccionar todo",
   "memory.connect.none": "Quitar selección",
+  "memory.connect.below.one": "{count} archivo más abajo",
+  "memory.connect.below.other": "{count} archivos más abajo",
   "memory.connect.together": " · comparten un archivo, así que cambian a la vez",
   "memory.connect.step.add": "Añade la guía",
   "memory.connect.step.update": "Actualiza la guía a la última versión",

@@ -4589,6 +4589,8 @@
   "memory.connect.picked": "{count} از {total} فایل",
   "memory.connect.all": "انتخاب همه",
   "memory.connect.none": "پاک کردن",
+  "memory.connect.below.one": "{count} فایل دیگر در پایین",
+  "memory.connect.below.other": "{count} فایل دیگر در پایین",
   "memory.connect.together": " · یک فایل مشترک دارند، پس با هم تغییر می‌کنند",
   "memory.connect.step.add": "راهنما اضافه می‌شود",
   "memory.connect.step.update": "راهنما به آخرین نسخه به‌روز می‌شود",

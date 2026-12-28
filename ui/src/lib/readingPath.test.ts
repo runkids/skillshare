@@ -71,3 +71,59 @@ it('does not call a file with damaged guidance unconnected', () => {
   );
   expect(picture.lines.map(({ label, tone }) => [label, tone])).toEqual([['broken', 'warn']]);
 });
+
+it('keeps a line that goes past the shared file clear of its box', () => {
+  const configured = (name: string) => ({
+    name,
+    state: 'configured' as const,
+    mode: 'active' as const,
+    file: `/${name}.md`,
+  });
+  const hubs = [hub, { key: 'work', name: 'work', path: '/s/work.md' }];
+  const work: PathSource = {
+    ...alone('codex'),
+    reads: [{ hub: 'work', how: 'symlink', stale: false }],
+  };
+  for (const sources of [
+    [reads('claude', 'import'), reads('gemini', 'symlink'), alone('pi')],
+    [reads('claude', 'import'), alone('pi')],
+    [reads('claude', 'import'), work, reads('qwen', 'import'), alone('pi')],
+  ]) {
+    const picture = readingPath(sources, hubs, [
+      configured('claude'),
+      configured('qwen'),
+      configured('codex'),
+    ]);
+    const past = picture.lines.filter((line) => line.x > 42 && line.x < 62);
+    expect(past.length).toBeGreaterThan(1);
+    // Half the box and half the label.
+    for (const line of past)
+      for (const { y } of picture.hubs) expect(Math.abs(line.y - y)).toBeGreaterThan(41);
+  }
+});
+
+it('gives a target that reads two shared files one label, on a line that parts after it', () => {
+  const work = { key: 'work', name: 'work', path: '/s/work.md' };
+  const both: PathSource = {
+    ...alone('claude'),
+    reads: [hub, work].map(({ key }) => ({ hub: key, how: 'import', stale: false })),
+  };
+  const picture = readingPath([both, reads('gemini', 'import')], [hub, work], []);
+  // The one that reads only the first file comes first, so its line does not cross the others.
+  expect(picture.rows.map((row) => row.targets[0])).toEqual(['gemini', 'claude']);
+  const lines = picture.lines.filter(({ key }) => key.startsWith('claude\0'));
+  expect(lines.map(({ label }) => label)).toEqual([{ how: 'import' }, undefined]);
+  const y = picture.rows[1].y;
+  expect(lines[0].y).toBe(y);
+  for (const { d } of lines) expect(d).toMatch(new RegExp(`^M24 ${y} H33 `));
+});
+
+it('puts a single target level with the middle of the notes', () => {
+  const picture = readingPath([alone('claude')], [], []);
+  expect(picture.rows[0].y).toBe(picture.height / 2);
+});
+
+it('puts a single target level with the one shared file it reads', () => {
+  const picture = readingPath([reads('claude', 'import')], [hub], []);
+  expect(picture.rows[0].y).toBe(picture.hubs[0].y);
+});

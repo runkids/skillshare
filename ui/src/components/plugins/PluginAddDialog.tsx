@@ -525,7 +525,7 @@ export default function PluginAddDialog({
                         className={`ss-choice relative flex-col !gap-0 !p-0 ${on ? 'on' : ''}`}
                       >
                         <Checkbox
-                          className="min-h-11 w-full pl-3.5 pr-8 font-mono font-semibold"
+                          className="w-full py-3 pl-3.5 pr-8 font-mono font-semibold"
                           size="sm"
                           label={c.name}
                           checked={on}
@@ -619,7 +619,7 @@ export default function PluginAddDialog({
                           setTargets(defaultTargets(c));
                         }}
                       >
-                        <span className={`ss-chk rad mt-px ${on ? 'on' : ''}`} />
+                        <span className={`ss-chk rad ${on ? 'on' : ''}`} />
                         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                           <span className="flex items-center gap-2">
                             <span className="font-mono text-[13px] font-semibold tracking-[-0.015em]">

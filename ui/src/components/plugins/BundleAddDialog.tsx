@@ -257,7 +257,7 @@ export default function BundleAddDialog({
                     className="ss-choice"
                     onClick={() => setChosen(p.name)}
                   >
-                    <span className="ss-chk rad mt-px" />
+                    <span className="ss-chk rad" />
                     <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="flex items-center gap-2">
                         <span className="font-mono text-[13px] font-semibold">{p.name}</span>

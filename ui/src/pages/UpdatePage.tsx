@@ -1978,15 +1978,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                         key={unit.name}
                         className={`ss-r flex-wrap md:flex-nowrap ${selected.has(unit.name) ? 'sel' : ''} ${rowState}`}
                       >
-                        <Checkbox
-                          hideLabel
-                          label={unit.label}
-                          checked={selected.has(unit.name)}
-                          disabled={busy}
-                          onChange={() => toggle(unit.name)}
-                        />
-                        {unitIcon(unit)}
-                        {listName(unit)}
+                        <span className="ss-first">
+                          <span className="ss-lead">
+                            <Checkbox
+                              hideLabel
+                              label={unit.label}
+                              checked={selected.has(unit.name)}
+                              disabled={busy}
+                              onChange={() => toggle(unit.name)}
+                            />
+                            {unitIcon(unit)}
+                          </span>
+                          {listName(unit)}
+                        </span>
                         <div className="w-full flex flex-wrap items-center gap-2 pl-[66px] md:contents">
                           {riskTag(unit)}
                           {hasPreview && (

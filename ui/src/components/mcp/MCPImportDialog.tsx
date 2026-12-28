@@ -411,7 +411,6 @@ function ImportCandidateList({
             className={`ss-r !items-start !py-2.5 ${on ? 'sel' : ''} ${blocked ? 'opacity-55' : ''}`}
           >
             <Checkbox
-              className="mt-0.5"
               hideLabel
               label={c.name}
               checked={on}

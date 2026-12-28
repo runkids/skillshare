@@ -35,9 +35,12 @@
     background: var(--surface);
     border: 1px solid var(--line-soft);
     border-radius: 99px;
-    font: 500 11.5px/1.3 var(--fm);
+    font: 500 11.5px/1.2 var(--fm);
     color: var(--ink-2);
-    white-space: nowrap;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    hyphens: auto;
     transform: translate(-50%, -50%);
   }
   .ss-path-l.warn {
