@@ -677,3 +677,30 @@ func TestSync_CopyMode_Project(t *testing.T) {
 		t.Error("should be a real copy, not symlink")
 	}
 }
+
+func TestSync_ProjectUnchangedManifest(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			sb.WriteProjectConfig(root, "targets:\n  - name: claude\n    mode: "+mode+"\n")
+			sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+			path := filepath.Join(root, ".claude", "skills", sync.ManifestFile)
+			before := sb.ReadFile(path)
+			stamp := time.Unix(1700000000, 0)
+			if err := os.Chtimes(path, stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
+
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+			if after := sb.ReadFile(path); after != before {
+				t.Errorf("unchanged sync modified manifest:\n%s\nwas:\n%s", after, before)
+			}
+			if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(stamp) {
+				t.Errorf("unchanged sync rewrote manifest: %v, %v", info, err)
+			}
+		})
+	}
+}

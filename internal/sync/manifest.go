@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -330,6 +331,16 @@ func (m *Manifest) SkipsHidden(name string) bool {
 
 // WriteManifest writes the manifest to a target directory.
 func WriteManifest(targetPath string, m *Manifest) error {
+	// A timestamp-only change dirties targets checked into Git. Missing and
+	// corrupt manifests have no timestamp and must still be written.
+	if prev, err := ReadManifest(targetPath); err == nil && !prev.UpdatedAt.IsZero() &&
+		maps.Equal(prev.Managed, m.Managed) && maps.Equal(prev.Mtimes, m.Mtimes) &&
+		maps.Equal(prev.Sources, m.Sources) && maps.Equal(prev.SourceDirs, m.SourceDirs) &&
+		maps.Equal(prev.Naming, m.Naming) && maps.Equal(prev.Origins, m.Origins) &&
+		maps.Equal(prev.Rewritten, m.Rewritten) {
+		m.UpdatedAt = prev.UpdatedAt
+		return nil
+	}
 	m.UpdatedAt = time.Now()
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
