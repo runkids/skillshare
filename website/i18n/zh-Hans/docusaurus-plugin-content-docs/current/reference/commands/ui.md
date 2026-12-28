@@ -178,7 +178,7 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | POST | `/api/git/discard` | 放弃配置的 Git 范围内尚未提交的更改（仅限全局模式，仓库必须已有第一次提交）。支持 `dryRun`；保留被 Git 忽略的文件、嵌套 Git 仓库、残留文件夹，以及 `root` 范围的 `config.yaml` |
 | GET | `/api/git/status` | source 仓库状态，包括尚未推送的提交（`ahead`），以及截至上次 fetch 尚未拉取的 upstream 提交（`behind`）。不会执行 fetch |
 | POST | `/api/push` | 提交任何变更，然后推送。首次推送时会设置 upstream。当 remote 有本仓库没有的提交时，会以 `409` 和错误码 `push_rejected` 失败；先 pull，再重新 push |
-| POST | `/api/pull` | 拉取，然后同步该仓库 scope 所涵盖的内容。分歧的历史会被合并；`.metadata.json` 的冲突会自动解决，其他冲突会失败并撤销合并。当首次 pull 无法合并时，会以错误码 `merge_failed` 失败；用 `force: true` 重试可用 remote 分支替换本地文件。`alwaysSync: true` 时即使没有拉取到新内容也会同步 targets。remote 没有任何分支时返回 `400 remote_empty` |
+| POST | `/api/pull` | 拉取，然后同步该仓库 scope 所涵盖的内容。分歧的历史会被合并；`.gitignore` 受管区块和 `.metadata.json` 的冲突会自动解决。其他冲突会撤销合并，返回 `409 pull_conflict` 和 `error_params`，包含 `localHash`、`remoteHash` 和 `files` 的双方预览。重试时传入 `resolution: { localHash, remoteHash, choices }`，在 `choices` 中为每个冲突路径选择 `local` 或 `remote`。版本过期或选择不全时会返回新的预览。支持 `dryRun`。当首次 pull 无法合并时，会以错误码 `merge_failed` 失败；用 `force: true` 重试可用 remote 分支替换本地文件。`alwaysSync: true` 时即使没有拉取到新内容也会同步 targets。remote 没有任何分支时返回 `400 remote_empty` |
 | GET | `/api/diff` | source 与 targets 之间的差异 |
 | GET | `/api/diff/changes?kind=&name=&target=&file=` | 复制的 skill、agent 或 extra 文件（`kind`；extra 的 `target` 是它的路径，`file` 是它的其中一个文件）的逐文件差异：各目标副本与同步写入内容之间；差异相同的目标合为一组 |
 | GET | `/api/mcp/changes?path=&project=` | 同步写进 `path` 这个 Agent 文件的每个 MCP 服务器条目的差异，密钥隐藏；`project` 选 Claude Code 按项目的关闭列表 |

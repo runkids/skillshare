@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -317,38 +316,6 @@ func CheckConflicts(dir string) error {
 		dir = strings.TrimSpace(string(out))
 	}
 	return fmt.Errorf("unresolved merge conflicts in %s; resolve them in %s with git add, then git commit (or git rebase --continue), and try again", strings.Join(files, ", "), dir)
-}
-
-// resolveMetadataConflicts concludes a merge whose only conflicts are
-// .metadata.json files, merging them per entry (see install.MergeMetadata).
-// Both machines rewriting the shared file is the common case, not a real clash.
-func resolveMetadataConflicts(dir string, conflicts []string) error {
-	stage := func(n int, path string) []byte {
-		cmd := gitenv.Command("show", fmt.Sprintf(":%d:%s", n, path))
-		cmd.Dir = dir
-		out, _ := cmd.Output() // a missing stage (file absent on that side) reads as empty
-		return out
-	}
-	for _, path := range conflicts {
-		if filepath.Base(path) != install.MetadataFileName {
-			return fmt.Errorf("%s is not metadata", path)
-		}
-		merged, err := install.MergeMetadata(stage(1, path), stage(2, path), stage(3, path))
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(dir, path), merged, 0644); err != nil {
-			return err
-		}
-		add := gitenv.Command("add", "--", path)
-		add.Dir = dir
-		if err := add.Run(); err != nil {
-			return err
-		}
-	}
-	commit := gitenv.Command("commit", "--no-edit")
-	commit.Dir = dir
-	return commit.Run()
 }
 
 // PullWithEnv runs git pull and returns update info (quiet mode) with
@@ -832,10 +799,15 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
 		merge.Dir = dir
 		if out, err := merge.CombinedOutput(); err != nil {
-			abort := gitenv.Command("merge", "--abort")
-			abort.Dir = dir
-			abort.Run() // best-effort cleanup
-			return nil, fmt.Errorf("%w with %s: %s", ErrMergeFailed, remote, strings.TrimSpace(string(out)))
+			// Unrelated histories have no base for shared install records.
+			// Keep the first-pull error contract for every unresolved file.
+			conflicts, _ := conflictedFiles(dir)
+			if len(conflicts) == 0 || resolvePullConflicts(dir, conflicts, nil) != nil {
+				abort := gitenv.Command("merge", "--abort")
+				abort.Dir = dir
+				abort.Run() // best-effort cleanup
+				return nil, fmt.Errorf("%w with %s: %s", ErrMergeFailed, remote, strings.TrimSpace(string(out)))
+			}
 		}
 	} else {
 		reset := gitenv.Command("reset", "--hard", remote)

@@ -318,7 +318,7 @@ git stash pop
 
 ### Merge 冲突
 
-两台机器都有新 commit 时，`pull` 会把它们合并。`.metadata.json` 的冲突会自动解决。其他文件发生冲突时，`pull` 会停止、撤销合并，并列出冲突的文件：
+首次 pull 时也会逐条合并 `.metadata.json`，并合并两台机器在 `.gitignore` 受管区块中新增的规则。任一端删除的规则不会恢复。区块外的冲突仍需手动处理。 其他冲突会让 pull 停止、撤销合并并列出相关文件。
 
 ```
 $ skillshare pull
