@@ -57,7 +57,6 @@ type lintRule struct {
 	Threshold int      `yaml:"threshold,omitempty"`
 	Min       int      `yaml:"min,omitempty"`
 	Max       int      `yaml:"max,omitempty"`
-	Pattern   string   `yaml:"pattern,omitempty"`
 	Patterns  []string `yaml:"patterns,omitempty"`
 	Message   string   `yaml:"message"`
 }
@@ -87,14 +86,6 @@ func loadLintRules() ([]compiledLintRule, error) {
 		}
 		for _, r := range f.Rules {
 			cr := compiledLintRule{lintRule: r}
-			if r.Pattern != "" {
-				re, err := regexp.Compile(r.Pattern)
-				if err != nil {
-					lintLoadErr = fmt.Errorf("lint: invalid regex in rule %s: %w", r.ID, err)
-					return
-				}
-				cr.compiledPatterns = append(cr.compiledPatterns, re)
-			}
 			for _, p := range r.Patterns {
 				re, err := regexp.Compile(p)
 				if err != nil {

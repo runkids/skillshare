@@ -140,13 +140,19 @@ func TestLintSkill_MultilingualTriggerPhrases(t *testing.T) {
 		{"zh-hant-for", "適用於處理 PDF 檔案與表格轉換"},
 		{"ja-toki", "ユーザーがCSVデータを分析したいときに使用します"},
 		{"ja-sai", "PRのレビューを依頼された際に使用"},
+		{"ja-baai-wa", "場合は使用"},
 		{"ko", "사용자가 CSV 데이터를 분석할 때 사용하세요"},
+		{"ko-myeon", "요청하면 사용"},
 		{"de", "Verwende diesen Skill nur wenn der Benutzer nach Code-Review fragt"},
+		{"de-comma", "Verwende diesen Skill, wenn der Benutzer nach Code-Review fragt"},
 		{"fr", "Utilisez cette compétence quand l'utilisateur demande une revue de code"},
+		{"fr-lorsqu-elision", "Utilisez cette compétence lorsqu'un fichier est modifié"},
 		{"es", "Usa esta habilidad cuando el usuario necesite revisar cambios"},
+		{"es-utilice", "Utilice esta habilidad cuando el usuario necesite revisar cambios"},
 		{"pt", "Use esta habilidade quando o usuário precisar gerar relatórios"},
 		{"id", "Gunakan skill ini ketika pengguna meminta analisis data CSV"},
 		{"fa", "زمانی که کاربر درخواست تحلیل داده دارد از این مهارت استفاده کنید"},
+		{"fa-zwnj", "هنگامی‌که کاربر درخواست بررسی دارد این مهارت اجرا می‌شود"},
 	}
 	for _, tc := range variants {
 		t.Run(tc.name, func(t *testing.T) {
@@ -165,8 +171,12 @@ func TestLintSkill_NoTriggerPhraseBoundariesAndMultilingual(t *testing.T) {
 		{"ru-no-trigger", "Анализирует CSV-файлы и генерирует отчёты для пользователя"},
 		{"ru-word-boundary", "Используй приложение для создания отчётов"},
 		{"zh-no-trigger", "分析 CSV 数据并生成图表报表"},
+		{"zh-runtime", "运行时使用"},
 		{"ja-no-trigger", "CSVデータを分析してレポートを生成します"},
+		{"ja-douji", "同時に使用"},
+		{"ja-jissai", "実際に使われて"},
 		{"ko-no-trigger", "CSV 데이터를 분석하고 보고서를 생성합니다"},
+		{"ko-dongsi", "동시 사용자"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -207,7 +217,8 @@ rules:
     category: structure
     check: field-matches
     field: description
-    pattern: "["
+    patterns:
+      - "["
     message: broken regex
 `))
 
@@ -253,7 +264,8 @@ rules:
     category: structure
     check: field-matches
     field: description
-    pattern: "["
+    patterns:
+      - "["
     message: broken regex
 `))
 
