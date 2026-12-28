@@ -178,6 +178,17 @@ func TestUpdateRegularSkill_LocallyModifiedIsSkippedWithoutForce(t *testing.T) {
 	if result.Action != "skipped" || !strings.Contains(result.Message, "(try force update)") {
 		t.Fatalf("got %q: %s, want skipped with a force hint", result.Action, result.Message)
 	}
+	s.skillsStore.Set("edited", &install.MetadataEntry{
+		Type:       "local",
+		Source:     t.TempDir(),
+		FileHashes: map[string]string{"SKILL.md": "sha256:original"},
+	})
+	for _, merge := range []bool{false, true} {
+		result := s.updateRegularSkill("edited", skillPath, false, true, merge)
+		if result.Action != "skipped" || result.Message != locallyModifiedLocalSource {
+			t.Fatalf("local path with merge=%t: got %+v", merge, result)
+		}
+	}
 }
 
 // addEditedAgent installs agents/edited.md from a new local remote at version,

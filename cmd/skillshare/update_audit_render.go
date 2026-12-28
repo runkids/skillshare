@@ -260,7 +260,7 @@ func displayModifiedWarning(modified []string) {
 	for _, name := range modified {
 		ui.Row(ui.MarkWarn, name, modifiedSkillReason, width)
 	}
-	ui.Note("Run 'skillshare check <name> --diff" + hintFlag + "' to see the changes. Update with --merge to keep them and merge upstream changes, or --force to discard them and reinstall")
+	ui.Note("Run 'skillshare check <name> --diff" + hintFlag + "' to see the changes. Use --force to discard them and reinstall. For Git skills, use --merge to keep them and merge upstream changes")
 }
 
 // displayNotMergedSection lists skills an update --merge left unchanged: a

@@ -435,7 +435,7 @@ skillshare install anthropics/skills/skills/pdf
 
 用 `--update` 更新，或用 `--force` 覆蓋。
 
-對已記錄檔案雜湊值的 Git 技能，`install --update` 會檢查本機修改、新增及刪除的檔案，`--dry-run` 也會檢查。使用 `--force` 捨棄變更前，請先另存檔案。
+對從 Git 或本機路徑單獨安裝且已記錄檔案雜湊值的技能，`install --update` 會檢查本機修改、新增及刪除的檔案，`--dry-run` 也會檢查。使用 `--force` 捨棄變更前，請先另存檔案。
 
 對 skill 來說，`--update` 只會更新從該 source 安裝的內容。如果要寫入的資料夾（例如用 `--name` 指定）裡是你自己寫的 skill，或來自其他 source 的 skill，安裝會失敗；加上 `--force` 才會覆蓋。如果含有多個 skill 的資料夾裡加入過其他內容，只有不加 `--update` 的 `--force` 才會取代整個資料夾。
 

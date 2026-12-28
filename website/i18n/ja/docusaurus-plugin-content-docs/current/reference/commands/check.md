@@ -61,6 +61,8 @@ result=$(skillshare check --json)
 
 ## ローカルパスからのインストール {#local-path-installs}
 
+ローカルパスから個別にインストールしたスキル（`-s` で選んだものを含む）のコピーが記録済みのハッシュと異なると、`check` は **modified** と表示します。`check <name> --diff` で変更ファイルを確認できます。コミットの記録がないため、`--merge` でも更新をスキップします。編集内容を別の場所に保存してから `update <name> --force` で置き換えてください。
+
 ディスク上のディレクトリからインストールした Skill（`skillshare install /path/to/skill`）は、そのパスとコピーした各ファイルのハッシュを記録します。`check` はそのパスのファイルを再度ハッシュ化し、次のように報告します。
 
 - **up to date** — ファイルがインストール時と一致している
@@ -212,7 +214,7 @@ skillshare check --json
 Skill のサブディレクトリがアップストリームでリネームまたは削除された場合、`check` はそれを **stale** として報告します。stale な Skill を掃除するには `update --prune` を使用してください。
 :::
 
-:::info ローカルで変更された Skill
+:::info Git からインストールしてローカルで変更した Skill
 インストール後に編集した Skill は、upstream に新しいバージョンがあっても **modified** と報告され、その `message` は `update available upstream` で終わり、`--json` では `"upstream_changed": true` になります。`update` は `skillshare update <name> --merge`（変更を残したまま upstream の変更をマージします）または `skillshare update <name> --force`（変更を破棄して再インストールします）を実行するまで手を付けません。OS のメタデータファイル（`.DS_Store`、`Thumbs.db`、`desktop.ini`）はローカルの変更として数えません。
 
 先に変更内容を確認するには、`skillshare check <name> --diff` を実行します。Skill がインストールされた commit を取得するため、upstream が先に進んでいても diff にはあなたの編集だけが表示されます:
