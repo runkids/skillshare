@@ -49,7 +49,7 @@ result=$(skillshare check --json)
 
 1. **추적 중인 저장소** — origin에서 fetch하고, 몇 커밋 뒤처져 있는지 표시. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 저장소는 [`update`](./update.md#충돌-처리)가 건너뛰기 때문에 `checked out feature, tracking main` 같은 메시지와 함께 `"status": "error"`로 보고됩니다. [링크한 체크아웃](./link.md)은 기록된 브랜치가 아닌 다른 브랜치에 있거나, 커밋하지 않은 변경 사항이 없고 origin에 같은 이름의 브랜치가 없으면 대신 `"status": "local"`로 보고됩니다. 이때 `not checked: checked out feature, tracking main` 같은 메시지로 이유를 알려 주며, 실패로 처리되지 않습니다
 2. **메타데이터가 있는 설치된 skill** — 설치된 버전을 remote HEAD와 비교. 서로 달라도 저장소 하위 폴더에서 설치한 skill은 그 폴더가 바뀌지 않았다면 up to date입니다
-3. **오래된(stale) skill** — 업스트림 저장소에서 하위 디렉터리가 삭제된 skill 감지
+3. **오래된(stale) skill** — 업스트림 저장소에서 하위 디렉터리 또는 그 안의 `SKILL.md`가 삭제된 skill 감지
 4. **로컬에서 수정된 skill** — 저장소에서 설치한 skill의 파일을 설치 시 기록된 파일과 비교하고, 파일을 편집·추가·삭제했다면 `"status": "modified"`로 보고
 5. **로컬 경로 설치** — 설치한 경로의 파일을 설치 시 기록된 파일과 비교([로컬 경로 설치](#local-path-installs) 참고)
 6. **로컬 skill** — 설치 메타데이터가 없는 skill을 "local source"로 표시(비교할 대상 없음)
@@ -206,12 +206,12 @@ skillshare check --json
 |------|---------|
 | `✓` | 최신 상태 |
 | `⬇` | 업데이트 사용 가능(추적 저장소: 뒤처진 커밋 수; skill: 새 버전) |
-| `⚠` | Stale — 업스트림에서 하위 디렉터리가 삭제되거나 이름이 변경됨 |
+| `⚠` | Stale — 업스트림에서 하위 디렉터리 또는 그 안의 `SKILL.md`가 삭제되거나 이름이 변경됨 |
 | `!` | 커밋되지 않은 변경 사항 있음(tracked repo) 또는 설치 이후 로컬 변경 사항 있음(skill) |
 | `•` | 로컬 source(비교할 설치 메타데이터 없음) |
 
 :::info Stale skills
-skill의 하위 디렉터리가 업스트림에서 이름이 바뀌거나 삭제된 경우, `check`는 이를 **stale**로 보고합니다. stale skill을 정리하려면 `update --prune`을 사용하세요.
+skill의 하위 디렉터리가 업스트림에서 이름이 바뀌거나 삭제된 경우, 또는 skill이 더 작은 skill로 나뉘어 하위 디렉터리에 `SKILL.md`가 더 이상 없는 경우, `check`는 이를 **stale**로 보고합니다. stale skill을 정리하려면 `update --prune`을 사용하세요.
 :::
 
 :::info Git에서 설치한 뒤 로컬에서 수정한 스킬

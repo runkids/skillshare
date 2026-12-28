@@ -552,6 +552,14 @@
     "note": "Discover agents in repository"
   },
   {
+    "file": "internal/install/batch_update.go",
+    "function": "holdsRenamedSkillFile",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Look for a SKILL.md in another case at the top of the downloaded new version"
+  },
+  {
     "file": "internal/install/install_update.go",
     "function": "hasDescendantSkillFile",
     "callee": "filepath.Walk",
