@@ -1046,6 +1046,11 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 				shouldRemove = true
 				reason = verdict.RemoveReason
 			case verdict.KeptWarning != "":
+				// A replacement we keep must not be claimed on the next sync.
+				if inManifest {
+					manifest.Remove(name)
+					manifestChanged = true
+				}
 				result.Warnings = append(result.Warnings, name+": "+verdict.KeptWarning)
 				continue
 			default:
