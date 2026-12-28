@@ -171,7 +171,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "target entry is not a directory", Kind: kindSkill})
 					}
 				} else if old, ok := renamedFrom[resolved.TargetName]; ok && os.IsNotExist(statErr) {
-					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.RenameReason(old), Kind: kindSkill})
+					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: manifest.CopyRenameReason(old, sc.Path, ignorePatterns), Kind: kindSkill})
 				} else if os.IsNotExist(statErr) {
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "link", Reason: "source only", Kind: kindSkill})
 				} else {
@@ -185,6 +185,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "cannot access target entry", Kind: kindSkill})
 				} else if !targetInfo.IsDir() {
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "target entry is not a directory", Kind: kindSkill})
+				} else if manifest.KeepCopy(resolved.TargetName, targetSkillPath, ignorePatterns) {
+					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "skip", Reason: ssync.EditedCopyReason, Kind: kindSkill})
 				} else if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != resolved.Naming {
 					// A copy made under another naming carries another name:, so sync re-copies it.
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})

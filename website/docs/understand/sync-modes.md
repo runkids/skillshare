@@ -126,7 +126,7 @@ Even when your AI CLI handles symlinks correctly, copy mode provides value:
 On each `skillshare sync`, the checksum of each source skill is compared to the value stored in the manifest:
 
 - **Same checksum** → skill is skipped (fast)
-- **Different checksum** → skill is overwritten with the new version
+- **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An older `prefixed` copy without a checksum for the rewritten name may need a one-time forced refresh after review.
 - **`--force`** → all managed skills are overwritten regardless of checksum
 
 ### Manifest lifecycle

@@ -125,7 +125,7 @@ skills/                         ~/.cursor/skills/
 每次运行 `skillshare sync` 时，都会将每个 source skill 的校验和与 manifest 中存储的值进行比较：
 
 - **校验和相同** → 跳过该 skill（速度快）
-- **校验和不同** → 用新版本覆盖该 skill
+- **校验和不同** → 更新未修改的副本。对于已编辑或无法验证的副本，sync 会保留并在警告中列出名称。即使来源未变，也可用 `skillshare diff` 检查修改。使用 `--force` 前请先保存需要的修改。 旧版 `prefixed` 副本若缺少改名后的校验和，可能需要检查后强制更新一次。
 - **`--force`** → 无论校验和如何，都覆盖所有受管理的 skill
 
 ### Manifest 生命周期

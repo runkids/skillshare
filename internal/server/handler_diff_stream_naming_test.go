@@ -50,7 +50,11 @@ func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	manifest := &ssync.Manifest{Managed: map[string]string{"prototype": "x"}, Naming: map[string]string{"prototype": "standard"}}
+	checksum, err := ssync.DirChecksum(filepath.Join(target, "prototype"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := &ssync.Manifest{Managed: map[string]string{"prototype": checksum}, Naming: map[string]string{"prototype": "standard"}}
 	if err := ssync.WriteManifest(target, manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +66,13 @@ func TestComputeTargetDiff_NamingChangeReportsRename(t *testing.T) {
 	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}, discovered, "merge", source, nil)
 	if len(dt.Items) != 1 || dt.Items[0].Skill != "emil-design-prototype" || dt.Items[0].Action != "update" || dt.Items[0].Reason != "renamed from prototype (target naming changed)" {
 		t.Fatalf("items = %+v, want one update renaming prototype", dt.Items)
+	}
+	if err := os.WriteFile(filepath.Join(target, "prototype", "SKILL.md"), []byte("# Local edit"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	dt = (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}, discovered, "merge", source, nil)
+	if len(dt.Items) != 1 || !strings.Contains(dt.Items[0].Reason, ssync.EditedCopyReason) {
+		t.Fatalf("edited rename: %+v", dt.Items)
 	}
 }
 
@@ -119,6 +130,31 @@ func TestComputeTargetDiff_LocalFolderOnNewNameKeepsLegacyEntry(t *testing.T) {
 	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}, discovered, "merge", source, nil)
 	if len(dt.Items) != 1 || dt.Items[0].Skill != "emil-design-prototype" || dt.Items[0].Action != "kept" || dt.Items[0].Reason != ssync.KeptLegacyReason("prototype") {
 		t.Fatalf("items = %+v, want the local folder reported with the kept legacy entry", dt.Items)
+	}
+}
+
+func TestComputeTargetDiff_EditedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "alpha"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), []byte("# Alpha"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy"}}
+	if _, err := ssync.SyncTargetCopy("claude", cfg, source, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "alpha", "SKILL.md"), []byte("# Local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dt := (&Server{}).computeTargetDiff("claude", cfg, discovered, "copy", source, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Action != "skip" || dt.Items[0].Reason != ssync.EditedCopyReason {
+		t.Fatalf("unexpected diff: %+v", dt.Items)
 	}
 }
 

@@ -165,6 +165,29 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
 		}
 
+		deliver := func() error {
+			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+				return err
+			}
+			delete(manifest.Rewritten, activeName)
+			if rewriteName != "" {
+				sum, err := DirChecksumWithIgnore(targetSkillPath, copyHashPatterns(ignorePatterns))
+				if err != nil {
+					return err
+				}
+				if manifest.Rewritten == nil {
+					manifest.Rewritten = make(map[string]string)
+				}
+				manifest.Rewritten[activeName] = sum
+			}
+			manifest.Managed[activeName] = srcChecksum
+			recordNaming()
+			if stampErr == nil {
+				manifest.Mtimes[activeName] = currentStamp
+			}
+			return nil
+		}
+
 		// Check what exists at the target path
 		targetInfo, lstatErr := os.Lstat(targetSkillPath)
 		exists := lstatErr == nil
@@ -196,13 +219,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								fmt.Fprintf(DiagOutput, "[dry-run] Would replace non-directory entry with copy: %s\n", activeName)
 							}
 						} else {
-							if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+							if err := deliver(); err != nil {
 								return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-							}
-							manifest.Managed[activeName] = srcChecksum
-							recordNaming()
-							if stampErr == nil {
-								manifest.Mtimes[activeName] = currentStamp
 							}
 						}
 						result.Updated = append(result.Updated, activeName)
@@ -225,6 +243,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
+				if !force && manifest.KeepCopy(activeName, targetSkillPath, ignorePatterns) {
+					result.Skipped = append(result.Skipped, activeName)
+					result.KeptLocal = append(result.KeptLocal, activeName)
+					continue
+				}
 				if isManaged || force {
 					// Managed or forced — overwrite
 					if HoldsSource(targetSkillPath, skill.SourcePath) {
@@ -235,13 +258,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							fmt.Fprintf(DiagOutput, "[dry-run] Would update copy: %s\n", activeName)
 						}
 					} else {
-						if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+						if err := deliver(); err != nil {
 							return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-						}
-						manifest.Managed[activeName] = srcChecksum
-						recordNaming()
-						if stampErr == nil {
-							manifest.Mtimes[activeName] = currentStamp
 						}
 					}
 					result.Updated = append(result.Updated, activeName)
@@ -269,13 +287,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, dest)
 			}
 		} else {
-			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+			if err := deliver(); err != nil {
 				return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-			}
-			manifest.Managed[activeName] = srcChecksum
-			recordNaming()
-			if stampErr == nil {
-				manifest.Mtimes[activeName] = currentStamp
 			}
 		}
 		result.Copied = append(result.Copied, activeName)
