@@ -227,10 +227,14 @@ func gitPush(sourcePath string, spinner *ui.Spinner, opts install.ParseOptions) 
 		spinner.Fail("Push failed")
 		outStr := string(output)
 		fmt.Print(outStr)
-		hintGitRemoteError(outStr)
-		if !strings.Contains(outStr, "Could not read from remote") && !isAuthError(outStr) {
+		switch {
+		case gitops.PushNeedsPull(outStr):
 			ui.Note("Remote may have newer changes")
 			ui.Next("skillshare pull", "get them first", "skillshare push", "then push again")
+		case strings.Contains(outStr, "[remote rejected]"):
+			ui.Note("The server refused the push. Check the reason above.")
+		default:
+			hintGitRemoteError(outStr)
 		}
 		return fmt.Errorf("push failed")
 	}
@@ -426,15 +430,15 @@ func cmdPush(args []string) (err error) {
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
 // "+ path", "- path" form update uses for changed files.
 func porcelainChange(line string) string {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
+	// Porcelain v1 uses "XY path". Whitespace in the path is significant.
+	if len(line) < 4 || line[2] != ' ' {
 		return line
 	}
-	path := strings.Join(fields[1:], " ")
+	code, path := line[:2], line[3:]
 	switch {
-	case fields[0] == "??" || strings.Contains(fields[0], "A"):
+	case code == "??" || strings.Contains(code, "A"):
 		return "+ " + path
-	case strings.Contains(fields[0], "D"):
+	case strings.Contains(code, "D"):
 		return "- " + path
 	}
 	return "~ " + path

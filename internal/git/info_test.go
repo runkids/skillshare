@@ -258,12 +258,15 @@ func TestIsDirtyAndGetDirtyFiles(t *testing.T) {
 		t.Error("expected dirty repo")
 	}
 
+	if err := os.WriteFile(filepath.Join(repo, "變更.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	files, err := GetDirtyFiles(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) == 0 {
-		t.Error("expected at least one dirty file")
+	if !slices.Contains(files, "?? 變更.md") {
+		t.Errorf("expected readable file name, got %q", files)
 	}
 }
 
@@ -1317,5 +1320,18 @@ func TestPullManagedIgnore(t *testing.T) {
 				t.Fatal(status)
 			}
 		})
+	}
+}
+
+func TestPushNeedsPull(t *testing.T) {
+	for _, output := range []string{
+		"remote: ! [rejected] main -> main (fetch first)\n ! [remote rejected] HEAD -> main (pre-receive hook declined)",
+		" ! [rejected] HEAD -> non-fast-forward (stale info)",
+		" ! [rejected] HEAD -> main (stale info)\nhint: fetch first",
+		"fatal: Could not resolve host: example.invalid",
+	} {
+		if PushNeedsPull(output) {
+			t.Errorf("unexpected pull advice for %q", output)
+		}
 	}
 }

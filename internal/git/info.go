@@ -464,14 +464,14 @@ func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 // GetDirtyFiles returns list of modified files. For the source repo, pass
 // SourcePathspec.
 func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
-	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
+	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "-c", "core.quotePath=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
 
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
 	var files []string
 	for _, line := range lines {
 		if line != "" {
@@ -655,13 +655,25 @@ func PushRemoteWithEnv(dir string, extraEnv []string) error {
 	err := cmd.Run()
 	if err != nil {
 		wrapped := install.WrapGitError(outBuf.String(), err, install.UsedTokenAuth(extraEnv))
-		out := outBuf.String()
-		if strings.Contains(out, "[rejected]") && (strings.Contains(out, "fetch first") || strings.Contains(out, "non-fast-forward")) {
+		if PushNeedsPull(outBuf.String()) {
 			return fmt.Errorf("%w: %v", ErrPushRejected, wrapped)
 		}
 		return wrapped
 	}
 	return nil
+}
+
+// PushNeedsPull recognizes Git's per-ref rejection, not a hook's diagnostic
+// or a branch name that happens to contain "non-fast-forward".
+func PushNeedsPull(output string) bool {
+	for line := range strings.SplitSeq(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "! [rejected]") &&
+			(strings.HasSuffix(line, "(fetch first)") || strings.HasSuffix(line, "(non-fast-forward)")) {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrPushRejected reports that the remote has commits this repository lacks,
@@ -834,17 +846,22 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
+// Keep non-ASCII names readable while Git still escapes embedded newlines.
+func previewStatusArgs(pathspec []string) []string {
+	return append([]string{"-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"}, pathspec...)
+}
+
 // GetStatus returns git status --porcelain output with every untracked file on
 // a line of its own, whatever the user's status.showUntrackedFiles says. For the
 // source repo, pass SourcePathspec.
 func GetStatus(dir string, pathspec ...string) (string, error) {
-	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
+	cmd := gitenv.Command(previewStatusArgs(pathspec)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	return strings.TrimSuffix(string(out), "\n"), nil
 }
 
 // HasUpstream checks if the current branch has upstream tracking configured.

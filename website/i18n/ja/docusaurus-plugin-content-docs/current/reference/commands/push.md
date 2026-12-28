@@ -95,6 +95,8 @@ skillshare push --dry-run
 
 ## コンフリクトへの対応
 
+Git が `fetch first` または `non-fast-forward` を返した場合は、先にリモートの新しいコミットを取り込んでください。`[remote rejected]` の場合は、エラーの上にあるサーバーの説明を確認してください。プルしてもブランチ保護やファイルサイズの制限は解除されません。
+
 remote により新しいコミットがある場合:
 
 ```bash
