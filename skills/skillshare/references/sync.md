@@ -140,6 +140,8 @@ target, and the `name:` in its `SKILL.md` to match, to collect it.
 
 ## commit and Git scope
 
+If Git ignores untracked files inside skill folders, the warning lists up to five paths, even on a dry run. These files stay local. Check the skill’s `.gitignore` and your global Git ignore rules if another machine needs them.
+
 Resolve merge conflicts before `commit` or `push`, even for a dry run. Both leave untracked `.skillignore.local` and `.agentignore.local` files out. Git still includes changes to tracked copies.
 
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.

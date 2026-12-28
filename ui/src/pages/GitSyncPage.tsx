@@ -30,7 +30,7 @@ import PageHeader from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
-import { parseStatusLine } from '../components/git/gitView';
+import { gitWarningText, parseStatusLine } from '../components/git/gitView';
 import PullConflictDialog from '../components/git/PullConflictDialog';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
@@ -406,7 +406,7 @@ export default function GitSyncPage() {
             <AlertCircle size={16} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="whitespace-pre-wrap break-words">
-                {conflict ? t('gitSync.conflict.stopped') : runError}
+                {conflict ? t('gitSync.conflict.stopped') : gitWarningText(runError, t, note)}
               </span>
               {lockedPath && (
                 <>
@@ -615,7 +615,9 @@ export default function GitSyncPage() {
               {note && (
                 <div className="ss-note inf">
                   <Info size={16} />
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{note}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                    {gitWarningText(note, t)}
+                  </span>
                 </div>
               )}
             </div>

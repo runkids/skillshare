@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conflictMarks, parseStatusLine } from './gitView';
+import { conflictMarks, gitWarningText, parseStatusLine } from './gitView';
 
 describe('parseStatusLine', () => {
   it('reads untracked, modified, deleted and renamed lines', () => {
@@ -32,4 +32,15 @@ describe('conflictMarks', () => {
   it('skips marking when the differing lines are too many to compare', () => {
     expect(conflictMarks('a\n'.repeat(1001), 'b\n'.repeat(1001))).toBeUndefined();
   });
+});
+
+it('keeps distinct diagnostics and reports repeated ignored paths only once', () => {
+  const ignored = 'Git ignores these skill files, so they stay local: "tool/cli.js"';
+  const input = ['source link', ignored, 'push failed', 'Warning: ' + ignored].join('\n');
+  expect(gitWarningText('push failed\nWarning: ' + ignored, () => 'duplicate', ignored)).toBe(
+    'push failed',
+  );
+  expect(gitWarningText(input, (_, vars) => String(vars?.paths))).toBe(
+    'source link\n"tool/cli.js"\npush failed',
+  );
 });

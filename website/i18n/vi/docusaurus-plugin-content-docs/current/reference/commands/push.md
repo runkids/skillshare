@@ -38,6 +38,8 @@ flowchart TD
 
 `.skillignore.local` và `.agentignore.local` chưa theo dõi vẫn ở cục bộ. Git vẫn bao gồm thay đổi đối với các bản sao đã theo dõi. Hãy giải quyết xung đột hợp nhất trước, ngay cả với một lần chạy thử.
 
+Nếu Git bỏ qua các tệp chưa được theo dõi trong thư mục kỹ năng, cảnh báo sẽ liệt kê tối đa 5 đường dẫn, kể cả khi chạy thử. Các tệp này chỉ có trên máy cục bộ. Nếu máy khác cần chúng, hãy kiểm tra `.gitignore` của kỹ năng và các quy tắc bỏ qua toàn cục của Git.
+
 ## Tùy chọn {#options}
 
 | Flag | Mô tả |

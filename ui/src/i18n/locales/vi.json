@@ -538,6 +538,8 @@
   "gitSync.pull.blocked": "Pull bị chặn khi còn thay đổi chưa commit. Hãy commit trước, hoặc stash trong terminal.",
   "gitSync.pull.permission.hint": "Một số file trong thư mục này không thuộc về bạn, thường vì skillshare đã chạy bằng sudo. Chạy lệnh này trong terminal, rồi pull lại:",
   "gitSync.pull.hint": "Pull lấy các commit mới nhất, rồi sync phần thay đổi tới các target của bạn.",
+  "gitSync.push.ignoredSkills": "Git bỏ qua các tệp kỹ năng sau nên chúng chỉ có trên máy cục bộ: {paths}",
+  "gitSync.push.ignoreCheckFailed": "Không thể kiểm tra các tệp kỹ năng mà Git bỏ qua.",
   "gitSync.push.notBackedUp": "Source {name} {path} nằm ngoài repo này, nên push sẽ không backup nó.",
   "gitSync.repo.noRemote": "Chưa đặt",
   "gitSync.repo.title": "Repo",

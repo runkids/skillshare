@@ -406,13 +406,14 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to get git status: "+err.Error())
 		return
 	}
+	warnings := git.IgnoredSkillWarnings(src, s.cfg.EffectiveSkillsSource())
 	if status == "" {
 		s.writeOpsLog("commit", "ok", start, map[string]any{
 			"summary": "nothing to commit",
 			"dry_run": body.DryRun,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pushResponse{Success: true, Message: "nothing to commit (working tree clean)", DryRun: body.DryRun})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage("nothing to commit (working tree clean)", warnings), Warnings: warnings, DryRun: body.DryRun})
 		return
 	}
 	if err := git.CheckConflicts(src); err != nil {
@@ -420,15 +421,14 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	warnings := []string{}
 	if body.DryRun {
-		warnings = git.SourceLinkWarnings(src, s.cfg.EffectiveSkillsSource(), "commit")
+		warnings = append(warnings, git.SourceLinkWarnings(src, s.cfg.EffectiveSkillsSource(), "commit")...)
 		s.writeOpsLog("commit", "ok", start, map[string]any{
 			"summary": "dry run",
 			"dry_run": true,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pushResponse{Success: true, Message: stagingMessage("dry run: would stage and commit changes", warnings), DryRun: true})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage("dry run: would stage and commit changes", warnings), Warnings: warnings, DryRun: true})
 		return
 	}
 
@@ -502,13 +502,14 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ahead := git.AheadCount(src)
+	warnings := git.IgnoredSkillWarnings(src, s.cfg.EffectiveSkillsSource())
 	if status == "" && ahead == 0 {
 		s.writeOpsLog("push", "ok", start, map[string]any{
 			"summary": "nothing to push",
 			"dry_run": body.DryRun,
 			"scope":   "ui",
 		}, "")
-		writeJSON(w, pushResponse{Success: true, Message: "nothing to push (working tree clean)", DryRun: body.DryRun, NotBackedUp: unbacked})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage("nothing to push (working tree clean)", warnings), Warnings: warnings, DryRun: body.DryRun, NotBackedUp: unbacked})
 		return
 	}
 	if status != "" {
@@ -518,10 +519,9 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	warnings := []string{}
 	if body.DryRun {
 		if status != "" {
-			warnings = git.SourceLinkWarnings(src, s.cfg.EffectiveSkillsSource(), "push")
+			warnings = append(warnings, git.SourceLinkWarnings(src, s.cfg.EffectiveSkillsSource(), "push")...)
 		}
 		s.writeOpsLog("push", "ok", start, map[string]any{
 			"summary": "dry run",
@@ -532,7 +532,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		if status == "" {
 			msg = fmt.Sprintf("dry run: would push %d commit(s)", ahead)
 		}
-		writeJSON(w, pushResponse{Success: true, Message: stagingMessage(msg, warnings), DryRun: true, NotBackedUp: unbacked})
+		writeJSON(w, pushResponse{Success: true, Message: stagingMessage(msg, warnings), Warnings: warnings, DryRun: true, NotBackedUp: unbacked})
 		return
 	}
 

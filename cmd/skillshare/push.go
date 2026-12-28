@@ -89,7 +89,11 @@ func getGitChanges(sourcePath, skills string) (string, error) {
 
 // changesToCommit is getGitChanges for a command that commits them: repos the
 // user disabled by hand count with their files. A dry run changes nothing.
-func changesToCommit(sourcePath, skills string, dryRun bool) (string, error) {
+func changesToCommit(sourcePath, skills string, dryRun bool, spinner *ui.Spinner) (string, error) {
+	for _, warning := range gitops.IgnoredSkillWarnings(sourcePath, skills) {
+		spinner.Stop()
+		ui.Warning("%s", warning)
+	}
 	if dryRun {
 		changes, err := gitops.PreviewStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
 		if err != nil {
@@ -296,7 +300,7 @@ func cmdPush(args []string) (err error) {
 		spinner.Stop()
 		return err
 	}
-	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
