@@ -80,7 +80,7 @@ Diagnose configuration and environment issues. Also checks sync drift for skills
 
 In global and project mode, each first-level symlink or Windows junction in the skills source gets a line. With `follow_source_links` off (default) it is info: discovery does not follow it, so its contents are invisible to skillshare; set `follow_source_links: true` in the global or project config to follow such links one level. With it on, the line says `followed as a directory`, or warns `not followed: <reason>` (target missing, source root, or sync target overlap); target links behind an unavailable link are reported as kept, not as broken links to prune; while any link is unavailable, sync prunes nothing, so other broken links it would prune are reported as kept too. With no such links, it adds no output. In `doctor --json`, each link is an `undeclared_source_links` check with status `info` or `warning`.
 
-A first-level link to a folder, or to a missing place, in the agents source is info too: agent discovery never follows it, and `follow_source_links` does not apply to agents. Move the agent files into the agents source, or link each `.md` file instead. In `doctor --json`, each is an `agents_source_links` check.
+A first-level link to a folder, or to a missing place, in the agents source is info too: agent discovery never follows it, and `follow_source_links` does not apply to agents. Move the agent files into the agents source, or link each `.md` file instead. A link named `*.md` counts as an agent and gets no line. In `doctor --json`, each reported link is an `agents_source_links` check.
 
 In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed.
 
