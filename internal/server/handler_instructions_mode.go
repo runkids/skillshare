@@ -99,6 +99,11 @@ func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, 
 	planned[i].Targets[j].Mode = mode
 	next := instructions.ExtraFile(planned[i], j, res)
 	validationErr := config.ValidateExtraConnections(planned, res.SourceDir, res.TargetDir, extras[i].Name)
+	if validationErr == nil && mode == "import" {
+		*s.sharedExtras() = planned
+		validationErr = s.validateSharedExtras(extras[i].Name)
+		*s.sharedExtras() = extras
+	}
 	if validationErr != nil {
 		if _, location := args["path"]; location {
 			label = next.Target

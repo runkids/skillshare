@@ -952,6 +952,13 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 					writeError(w, http.StatusBadRequest, err.Error())
 					return
 				}
+				if body.Mode == "import" {
+					if err := s.validateExtra(name); err != nil {
+						extras[i].Targets[j] = t
+						writeError(w, http.StatusBadRequest, err.Error())
+						return
+					}
+				}
 
 				found = true
 				break

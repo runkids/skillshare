@@ -104,14 +104,14 @@ func (c *Config) ValidateExtras(focus ...string) error {
 	if err := c.validateProjectExtraSources(source, focus...); err != nil {
 		return err
 	}
-	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath, focus...); err != nil {
+	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath, c.savedImports, focus...); err != nil {
 		return err
 	}
 	// A project's extras land in its folder, so they meet its project-relative
 	// instruction paths, not the global ones.
 	for _, root := range slices.Sorted(maps.Keys(c.Projects)) {
 		inner, _ := c.ProjectExtras(root, c.Projects[root])
-		if err := validateExtrasImportSupport(inner, nil, true, ExpandPath(root), ExpandPath); err != nil {
+		if err := validateExtrasImportSupport(inner, nil, true, ExpandPath(root), ExpandPath, nil); err != nil {
 			return err
 		}
 	}
@@ -164,14 +164,37 @@ func (c *ProjectConfig) ValidateExtras(root string, focus ...string) error {
 	for _, t := range c.Targets {
 		targets[t.Name] = TargetConfig{Instructions: t.Instructions}
 	}
-	return validateExtrasImportSupport(c.Extras, targets, true, root, target)
+	return validateExtrasImportSupport(c.Extras, targets, true, root, target, nil)
+}
+
+// extraTargetFile is the file a single-file extra writes at a target.
+func extraTargetFile(extra ExtraConfig, target ExtraTargetConfig, targetDir func(string) string) string {
+	as := target.As
+	if as == "" {
+		as = extra.File
+	}
+	return filepath.Clean(filepath.Join(targetDir(target.Path), as))
+}
+
+// importFiles are the files that extras already fill in import mode.
+func importFiles(extras []ExtraConfig) map[string]bool {
+	files := map[string]bool{}
+	for _, extra := range extras {
+		for _, target := range extra.Targets {
+			if extra.File != "" && target.Mode == "import" {
+				files[extraTargetFile(extra, target, ExpandPath)] = true
+			}
+		}
+	}
+	return files
 }
 
 // validateExtrasImportSupport refuses import mode for a file whose tool does not read
-// @import lines. A tool's folder variable must not decide whether a saved config still
-// syncs, so every extra is held against the tool's own folder, and only the extras in
-// focus, the ones being changed, also against the folder the variable gives.
-func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string, focus ...string) error {
+// @import lines. A tool's folder variable must not stop a saved config from syncing, so
+// with the variable set neither its folder nor the tool's own one refuses an import that
+// is saved. An import being added, to an extra in focus and not in saved, is refused in
+// both folders.
+func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string, saved map[string]bool, focus ...string) error {
 	// Include known tools even when their skills target is not configured.
 	known := DefaultTargets()
 	for name, tc := range targets {
@@ -194,16 +217,11 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 			if extra.File == "" {
 				continue
 			}
-			files := []string{filepath.Clean(own)}
-			if slices.Contains(focus, extra.Name) {
-				files = append(files, filepath.Clean(file))
-			}
 			for _, target := range extra.Targets {
-				as := target.As
-				if as == "" {
-					as = extra.File
-				}
-				if slices.Contains(files, filepath.Clean(filepath.Join(targetDir(target.Path), as))) {
+				dest := extraTargetFile(extra, target, targetDir)
+				inOwn, inCurrent := dest == filepath.Clean(own), dest == filepath.Clean(file)
+				added := slices.Contains(focus, extra.Name) && !saved[dest]
+				if inOwn && inCurrent || added && (inOwn || inCurrent) {
 					if err := ValidateImportMode(target.Mode, name, it.Import); err != nil {
 						return err
 					}

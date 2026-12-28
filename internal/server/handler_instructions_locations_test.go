@@ -187,6 +187,27 @@ func TestSharedInstructionsLocations_ModeChange(t *testing.T) {
 	}
 }
 
+// Codex does not read @import lines, and a config saved with one there stops every sync.
+func TestExtraModeRoutes_RefuseImportTheToolCannotRead(t *testing.T) {
+	for _, tc := range []struct{ method, path, field string }{
+		{http.MethodPut, "/api/instructions/team/locations/mode", "path"},
+		{http.MethodPatch, "/api/extras/team/mode", "target"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			s, home := newInstructionsServer(t)
+			createShared(t, s, "team")
+			dir := filepath.Join(home, ".codex")
+			addLocation(t, s, "team", `{"path":"`+dir+`","mode":"copy"}`)
+
+			rr := instructionsRequest(t, s, tc.method, tc.path, `{"`+tc.field+`":"`+dir+`","mode":"import"}`)
+			got := s.cfg.Extras[0].Targets[0].Mode
+			if rr.Code != http.StatusBadRequest || got != "copy" {
+				t.Errorf("status %d %s, mode %q; want 400 and copy kept", rr.Code, rr.Body.String(), got)
+			}
+		})
+	}
+}
+
 func TestSharedInstructionsLocations_DeleteRestoresFile(t *testing.T) {
 	s, home := newInstructionsServer(t)
 	file := writeHome(t, home, "notes/AGENTS.md", "mine\n")

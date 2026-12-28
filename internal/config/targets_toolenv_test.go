@@ -438,50 +438,98 @@ func TestTargetScanPaths_AccountIgnoresTheVariable(t *testing.T) {
 	}
 }
 
-// Codex does not read @import lines. Whether a saved import extra blocks sync must not
-// depend on the shell, so only the tool's own folder counts then; adding or changing an
-// extra is also held against the folder the variable gives.
-func TestValidateExtras_ImportIgnoresTheVariableForSavedExtras(t *testing.T) {
+// Codex and OpenCode do not read @import lines. Whether an import extra that is already
+// saved blocks sync must not depend on the variable; one that is added is refused in both
+// the tool's own folder and the variable's.
+func TestValidateExtras_ImportAndTheToolFolderVariable(t *testing.T) {
+	for tool, env := range map[string]string{"codex": "CODEX_HOME", "opencode": "OPENCODE_CONFIG_DIR"} {
+		for _, tc := range []struct {
+			name           string
+			moved, set     bool
+			focus          []string
+			refused, saved bool
+			was            string // the saved mode, when import is new
+		}{
+			{name: "saved, own folder", saved: true, refused: true},
+			{name: "saved, own folder, variable set", set: true, saved: true},
+			{name: "saved, variable's folder", set: true, moved: true, saved: true},
+			{name: "saved, variable's folder, extra changed", set: true, moved: true, saved: true, focus: []string{"team"}},
+			{name: "added, variable's folder", set: true, moved: true, focus: []string{"team"}, refused: true},
+			{name: "added, own folder, variable set", set: true, focus: []string{"team"}, refused: true},
+			{name: "added, other folder", moved: true, focus: []string{"team"}},
+			{name: "saved as copy, changed to import", set: true, moved: true, saved: true, was: "copy", focus: []string{"team"}, refused: true},
+			{name: "another extra changed, not saved here", set: true, moved: true, focus: []string{"other"}},
+			{name: "config edited as text", set: true, moved: true},
+		} {
+			t.Run(tool+", "+tc.name, func(t *testing.T) {
+				home := t.TempDir()
+				setHome(t, home)
+				t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+				dir, moved := filepath.Join(home, ".codex"), filepath.Join(home, "moved")
+				if tool == "opencode" {
+					dir = filepath.Join(home, "xdg", "opencode")
+				}
+				if tc.moved {
+					dir = moved
+				}
+				if tc.set {
+					t.Setenv(env, moved)
+				}
+				mode := "import"
+				if tc.was != "" {
+					mode = tc.was
+				}
+				extra := "extras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: " + dir + "\n        mode: " + mode + "\n"
+				if !tc.saved {
+					extra = ""
+				}
+				path := filepath.Join(home, "config.yaml")
+				if err := os.WriteFile(path, []byte("source: "+filepath.Join(home, "skills")+"\ntargets: {}\n"+extra), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				cfg, err := LoadReadOnlyPath(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !tc.saved || tc.was != "" {
+					cfg.Extras = []ExtraConfig{{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: dir, Mode: "import"}}}}
+				}
+				if err := cfg.ValidateExtras(tc.focus...); (err != nil) != tc.refused {
+					t.Errorf("ValidateExtras(%v) = %v, want refused %v", tc.focus, err, tc.refused)
+				}
+			})
+		}
+	}
+}
+
+// An instruction file the user set, and an account's, do not follow the variable.
+func TestValidateExtras_ImportIntoCustomAndAccountFiles(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
-	moved := filepath.Join(t.TempDir(), "codex")
-	t.Setenv("CODEX_HOME", moved)
-	config := func(dir string) *Config {
-		return &Config{Source: filepath.Join(home, "skills"), Targets: map[string]TargetConfig{"codex": {}}, Extras: []ExtraConfig{
-			{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: dir, Mode: "import"}}},
-			{Name: "other", File: "NOTES.md", Targets: []ExtraTargetConfig{{Path: filepath.Join(home, "notes")}}},
-		}}
-	}
-	own := filepath.Join(home, ".codex")
-	for _, tc := range []struct {
-		name, dir string
-		focus     []string
-		refused   bool
-	}{
-		{"saved, variable's folder", moved, nil, false},
-		{"another extra changed", moved, []string{"other"}, false},
-		{"added, variable's folder", moved, []string{"team"}, true},
-		{"saved, own folder", own, nil, true},
-		{"added, own folder", own, []string{"team"}, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := config(tc.dir).ValidateExtras(tc.focus...); (err != nil) != tc.refused {
-				t.Errorf("ValidateExtras(%v) = %v, want refused %v", tc.focus, err, tc.refused)
-			}
-		})
-	}
-
-	// An instruction file the user set, and an account's, do not follow the variable.
+	t.Setenv("CODEX_HOME", filepath.Join(home, "moved"))
 	custom, work := filepath.Join(home, "custom"), filepath.Join(home, ".codex-work")
-	for dir, target := range map[string]map[string]TargetConfig{
+	for dir, targets := range map[string]map[string]TargetConfig{
 		custom: {"codex": {Instructions: &TargetInstructionsConfig{Path: filepath.Join(custom, "AGENTS.md")}}},
 		work:   {"codex-work": {Agent: "codex", ConfigDir: work}},
 	} {
-		cfg := config(dir)
-		cfg.Targets = target
+		cfg := &Config{Source: filepath.Join(home, "skills"), Targets: targets, Extras: []ExtraConfig{
+			{Name: "team", File: "AGENTS.md", Targets: []ExtraTargetConfig{{Path: dir, Mode: "import"}}},
+		}}
 		if err := cfg.ValidateExtras(); err == nil {
 			t.Errorf("import into %s was accepted", dir)
 		}
+	}
+}
+
+// A project's file is the one in the project, whatever the variable says.
+func TestProjectValidateExtras_ImportIgnoresTheVariable(t *testing.T) {
+	setHome(t, t.TempDir())
+	t.Setenv("COPILOT_HOME", t.TempDir())
+	cfg := &ProjectConfig{Extras: []ExtraConfig{
+		{Name: "team", File: "copilot-instructions.md", Targets: []ExtraTargetConfig{{Path: ".github", Mode: "import"}}},
+	}}
+	if err := cfg.ValidateExtras(t.TempDir()); err == nil {
+		t.Error("import into the project's copilot-instructions.md was accepted")
 	}
 }
 
