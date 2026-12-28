@@ -52,6 +52,7 @@ import { folderOf, formatTrackedRepoName, resourceHref, resourceId } from '../li
 import {
   byTargetOrProject,
   countLabel,
+  foldersAsItems,
   groupByFolder,
   groupBySource,
   descendantCount,
@@ -483,7 +484,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   }, [items]);
   const activeFolder = folder !== null && folderIndex.has(folder) ? folder : null;
   const updateCount = useMemo(
-    () => countUpdates(checks, updateUnits(all, kind, data?.linked_repos)),
+    () => countUpdates(checks, updateUnits(foldersAsItems(all), kind, data?.linked_repos)),
     [checks, all, kind, data?.linked_repos],
   );
   const query = search.trim();

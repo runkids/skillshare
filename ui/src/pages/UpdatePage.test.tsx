@@ -136,7 +136,7 @@ describe('UpdatePage', () => {
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
-      { names: ['tools/agent-browser'], kind: 'skill', force: false },
+      { names: ['tools/agent-browser'], kind: 'skill', force: false, all: true },
     );
   });
 
@@ -164,6 +164,7 @@ describe('UpdatePage', () => {
       names: ['_team'],
       kind: 'skill',
       force: false,
+      all: true,
     });
   });
 
@@ -219,7 +220,44 @@ describe('UpdatePage', () => {
       names: ['tools/agent-browser'],
       kind: 'skill',
       force: false,
+      all: true,
     });
+  });
+
+  it('marks Update all as such, so a folder of skills is not replaced unasked', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: ['alpha', 'beta'].map((name) => ({
+        ...nestedSkill,
+        name,
+        flatName: `pack__${name}`,
+        relPath: `pack/${name}`,
+        source: undefined,
+        folderInstall: { path: 'pack', source: 'github.com/o/r/pack' },
+      })),
+    });
+    vi.mocked(api.updateAllStream).mockImplementation((_onStart, onResult, onDone) => {
+      onResult({
+        name: 'pack',
+        action: 'skipped',
+        message: 'its source no longer has pack/alpha',
+        isRepo: false,
+      });
+      onDone(noResults);
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    const row = await findRow('pack');
+    await user.click(screen.getByRole('button', { name: /^update all$/i }));
+    await user.click(row.getByRole('button', { name: /more|actions/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^update$/i }));
+
+    const sent = vi.mocked(api.updateAllStream).mock.calls.map((call) => call[4]);
+    expect(sent).toEqual([
+      { names: ['pack'], kind: 'skill', force: false, all: true },
+      { names: ['pack'], kind: 'skill', force: false },
+    ]);
   });
 
   it('updates an agent repo as an agent, by its folder', async () => {
@@ -250,6 +288,7 @@ describe('UpdatePage', () => {
       names: ['team/_team'],
       kind: 'agent',
       force: false,
+      all: true,
     });
   });
 
@@ -316,6 +355,7 @@ describe('UpdatePage', () => {
       names: ['tools/agent-browser'],
       kind: 'skill',
       merge: true,
+      all: true,
     });
   });
 

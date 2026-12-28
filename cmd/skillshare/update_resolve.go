@@ -53,17 +53,13 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 		// skill that is gone from this folder.
 		return updateTarget{}, false, ""
 	}
-	source, sourceErr := install.RecordedSource(entry, parseOpts)
-	if isFolder && sourceErr == nil && source.Type != install.SourceTypeLocalPath {
-		return updateTarget{}, false, "" // --all replaces only local folders
-	}
 	slashRel := filepath.ToSlash(rel)
 	var reason, advice string
 	if held := nested[slashRel]; held != nil {
 		reason = held.Error()
 	} else if isFolder {
-		from := ""
-		if sourceErr == nil {
+		from := "" // a repository's folder is compared again once it is fetched
+		if source, err := install.RecordedSource(entry, parseOpts); err == nil && source.Type == install.SourceTypeLocalPath {
 			from = source.Path
 		}
 		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow)
@@ -71,12 +67,16 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""
 	}
-	*folders = append(*folders, updateJSONItem{Name: rel, Type: "skill", Status: "skipped", Error: reason})
-	warning := fmt.Sprintf("%s was not updated: %s", slashRel, reason)
-	if advice != "" {
-		warning += "; " + advice
-	}
+	item, warning := keptFolder(rel, &install.FolderKeptError{Reason: reason, Advice: advice})
+	*folders = append(*folders, item)
 	return updateTarget{}, false, warning
+}
+
+// keptFolder is the result item and the warning for a folder install that --all
+// left as it is.
+func keptFolder(name string, err *install.FolderKeptError) (updateJSONItem, string) {
+	return updateJSONItem{Name: name, Type: "skill", Status: "skipped", Error: err.Reason},
+		fmt.Sprintf("%s was not updated: %v", filepath.ToSlash(name), err)
 }
 
 // updatableItems is a source's tracked repos and updatable skills. They are

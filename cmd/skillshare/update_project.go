@@ -187,13 +187,13 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
-		r.resolveWarnings = resolveWarnings
+		r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 		return &r, updateErr
 	}
 
 	// Batch mode
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	batchResult.resolveWarnings = resolveWarnings
+	batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 	return &batchResult, batchErr
 }
 
@@ -287,11 +287,11 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 		refused.addTo(&r, updateErr, uc.opts)
-		r.resolveWarnings = resolveWarnings
+		r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets, refused...)
-	batchResult.resolveWarnings = resolveWarnings
+	batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 	return &batchResult, batchErr
 }

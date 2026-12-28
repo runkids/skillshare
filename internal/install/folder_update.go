@@ -46,6 +46,42 @@ func IsFolderInstall(dir string, entry *MetadataEntry) bool {
 	return entry != nil && entry.FileHashes["SKILL.md"] == "" && !skillFileExists(dir)
 }
 
+// FolderKeptError reports a folder install that an update of everything left as
+// it is. That is a skip, not a failure.
+type FolderKeptError struct {
+	Reason string
+	Advice string // what to do about it; may be empty
+}
+
+func (e *FolderKeptError) Error() string {
+	if e.Advice == "" {
+		return e.Reason
+	}
+	return e.Reason + "; " + e.Advice
+}
+
+// checkUpdateAll returns a FolderKeptError when opts is an update of everything
+// that should not replace the folder install at destPath with newVersion.
+func (opts InstallOptions) checkUpdateAll(destPath, newVersion string, entry *MetadataEntry) error {
+	if !opts.UpdateAll {
+		return nil
+	}
+	if entry == nil {
+		entry = recordedEntry(destPath, opts.SourceDir)
+	}
+	if !IsFolderInstall(destPath, entry) {
+		return nil
+	}
+	rel, err := filepath.Rel(opts.SourceDir, destPath)
+	if err != nil {
+		return err
+	}
+	if reason, advice := FolderInstallChanged(filepath.ToSlash(rel), destPath, newVersion, entry, opts.SourceFollow); reason != "" {
+		return &FolderKeptError{Reason: reason, Advice: advice}
+	}
+	return nil
+}
+
 // AddedToFolderError reports something in a folder install that did not come
 // from it, which replacing the folder would delete.
 type AddedToFolderError struct {
@@ -165,6 +201,8 @@ func checkFolderAdditions(rel, dir, newVersion string, entry *MetadataEntry, fol
 // folder install at dir with what source has now: it would delete something
 // added since or a skill the source lost, or bring back a skill that was taken
 // out. It returns "" when none of that is so, and otherwise advice on what to do.
+// source is empty when it takes a fetch to know what the source has; what depends
+// on that is then left out.
 func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow *sourcewalk.Follow) (reason, advice string) {
 	installed, err := checkFolderAdditions(rel, dir, source, entry, follow)
 	if added, ok := err.(*AddedToFolderError); ok {
@@ -174,7 +212,11 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 	if err != nil {
 		return err.Error(), ""
 	}
-	again := fmt.Sprintf("'skillshare update %s' replaces it with a fresh copy", rel)
+	force := ""
+	if entry.hasRemoteFileHashes() && !maps.Equal(installed, entry.FileHashes) {
+		force = " --force" // an update by name keeps local changes without it
+	}
+	again := fmt.Sprintf("'skillshare update %s%s' replaces it with a fresh copy", rel, force)
 	if len(entry.FileHashes) == 0 {
 		return "its install record does not list its files", again
 	}
@@ -189,15 +231,28 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 	if !holdsSkill(source) {
 		return "its source has no skills", ""
 	}
+	var lost, takenOut []string
 	for _, skill := range skillsIn(entry.FileHashes) {
 		_, here := installed[path.Join(skill, "SKILL.md")]
 		_, err := os.Stat(filepath.Join(source, filepath.FromSlash(skill), "SKILL.md"))
 		if here && err != nil {
-			return fmt.Sprintf("its source no longer has %s", path.Join(rel, skill)), again + ", without the skills the source no longer has"
+			lost = append(lost, path.Join(rel, skill))
+		} else if !here && err == nil {
+			takenOut = append(takenOut, path.Join(rel, skill))
 		}
-		if !here && err == nil {
-			return fmt.Sprintf("%s was taken out of it", path.Join(rel, skill)), again + ", that skill included"
+	}
+	if len(lost) > 0 {
+		names := strings.Join(lost, ", ")
+		if skillFileExists(source) {
+			return "its source is now one skill, which leaves out " + names, again + ", without the skills it leaves out"
 		}
+		return "its source no longer has " + names, again + ", without the skills the source no longer has"
+	}
+	if len(takenOut) == 1 {
+		return takenOut[0] + " was taken out of it", again + ", that skill included"
+	}
+	if len(takenOut) > 1 {
+		return strings.Join(takenOut, ", ") + " were taken out of it", again + ", those skills included"
 	}
 	return "", ""
 }

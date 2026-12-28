@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -52,6 +53,40 @@ type skillItem struct {
 	Description string `json:"description,omitempty"`
 	// MetadataVersion is the frontmatter's metadata.version as written; Version is the installed commit.
 	MetadataVersion string `json:"metadataVersion,omitempty"`
+	// FolderInstall is the install a skill without a record of its own came
+	// with: a folder of skills that is installed, checked and updated as one.
+	FolderInstall *folderInstallItem `json:"folderInstall,omitempty"`
+}
+
+type folderInstallItem struct {
+	Path    string `json:"path"` // relative to the source
+	Source  string `json:"source"`
+	Type    string `json:"type,omitempty"`
+	RepoURL string `json:"repoUrl,omitempty"`
+	Branch  string `json:"branch,omitempty"`
+	Version string `json:"version,omitempty"`
+}
+
+// folderInstallOf returns the folder install that relPath, a skill without a
+// record of its own, lies in. seen keeps the folders already looked up.
+func (s *Server) folderInstallOf(source, relPath string, seen map[string]*folderInstallItem) *folderInstallItem {
+	dir := path.Dir(filepath.ToSlash(relPath))
+	if dir == "." {
+		return nil
+	}
+	if item, ok := seen[dir]; ok {
+		return item
+	}
+	var item *folderInstallItem
+	entry := s.skillEntry(dir)
+	if entry != nil && entry.Source != "" && !entry.Tracked && entry.Bundle == "" &&
+		install.IsFolderInstall(filepath.Join(source, filepath.FromSlash(dir)), entry) {
+		item = &folderInstallItem{Path: dir, Source: entry.Source, Type: entry.Type, RepoURL: entry.RepoURL, Branch: entry.Branch, Version: entry.Version}
+	} else {
+		item = s.folderInstallOf(source, dir, seen)
+	}
+	seen[dir] = item
+	return item
 }
 
 // listMeta reads what a list row shows from a skill's SKILL.md or an agent's file, in one pass.
@@ -129,6 +164,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 		// Resolve each first-level entry once with the same policy used for discovery.
 		linkTargets := make(map[string]string)
 		branches := make(map[string]string) // branch of each tracked repo, read once
+		folders := make(map[string]*folderInstallItem)
 		for _, d := range discovered {
 			item := skillItem{
 				Name:       filepath.Base(d.SourcePath),
@@ -154,6 +190,8 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Version = entry.Version
 				item.Branch = entry.Branch
 				item.Bundle = entry.Bundle
+			} else if !d.IsInRepo {
+				item.FolderInstall = s.folderInstallOf(source, d.RelPath, folders)
 			}
 			if item.Branch == "" && item.IsInRepo {
 				branch, seen := branches[item.RepoPath]
