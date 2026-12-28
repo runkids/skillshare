@@ -35,6 +35,7 @@ import SegmentedControl from '../SegmentedControl';
 import DialogHeader from '../DialogHeader';
 import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { Checkbox, Input } from '../Input';
 import { useT, plural } from '../../i18n';
@@ -782,7 +783,7 @@ export default function PluginAddDialog({
                   >
                     <ChevronRight
                       size={15}
-                      className={`transition-transform duration-150 ease-out motion-reduce:transition-none ${blockedOpen ? 'rotate-90' : ''}`}
+                      className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${blockedOpen ? 'rotate-90' : ''}`}
                     />
                     <span className="text-[13px] font-semibold">{t('plugins.targetsBlocked')}</span>
                     <span className="rounded-full bg-sunken px-[7px] py-0.5 text-[11px] font-medium">
@@ -797,8 +798,12 @@ export default function PluginAddDialog({
                     )}
                   </button>
                 )}
-                {blocked.length > 0 && (usable.length === 0 || blockedOpen) && (
-                  <div className="ss-list !shadow-none">
+                <Reveal
+                  open={blocked.length > 0 && (usable.length === 0 || blockedOpen)}
+                  still
+                  className="-mt-2"
+                >
+                  <div className="ss-list mt-2 !shadow-none">
                     {blocked.map(({ target, definition, reason }) => (
                       <Fragment key={target}>
                         <div className="ss-r !min-h-0 !items-start !gap-2.5 !py-2.5 !pl-4 !pr-3">
@@ -824,7 +829,7 @@ export default function PluginAddDialog({
                           <PluginDocsLink target={target} label={definition.label} iconOnly />
                         </div>
                         {/* Only OpenCode needs an entry, and only when it could not work one out, so it is asked here and not of every source. */}
-                        {target === 'opencode' && entryOpen && (
+                        <Reveal open={target === 'opencode' && entryOpen} still className="ss-rv">
                           <form
                             className="ss-r fold !min-h-0 flex-col !items-stretch gap-1.5 !py-3 !pl-[42px] !pr-4"
                             onSubmit={(e) => {
@@ -853,11 +858,11 @@ export default function PluginAddDialog({
                               {t('plugins.entryHelp')}
                             </p>
                           </form>
-                        )}
+                        </Reveal>
                       </Fragment>
                     ))}
                   </div>
-                )}
+                </Reveal>
               </div>
             )}
           </>

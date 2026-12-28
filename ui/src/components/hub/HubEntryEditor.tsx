@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ChevronDown, Trash2 } from 'lucide-react';
 import { hubRefs } from '../../api/hubDrafts';
 import type { HubEntry, HubProblem } from '../../api/hubDrafts';
+import Reveal from '../Reveal';
 import { Select } from '../Select';
 import { refOptions } from './hubShared';
 import { queryKeys } from '../../lib/queryKeys';
@@ -133,7 +134,10 @@ export default function HubEntryEditor({
           title={t('hubs.edit.moreFields', { name })}
           onClick={onToggle}
         >
-          <ChevronDown size={16} className={expanded ? 'rotate-180' : ''} />
+          <ChevronDown
+            size={16}
+            className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+          />
         </button>
       </div>
       {message && (
@@ -148,8 +152,9 @@ export default function HubEntryEditor({
         </span>
       )}
 
-      {expanded && (
-        <div className="mt-3 flex flex-col gap-3.5 pl-[190px] pb-1.5">
+      {/* The right pixels keep the last field's focus ring inside the clipped area. */}
+      <Reveal open={expanded} still className="-mr-1">
+        <div className="mt-3 flex flex-col gap-3.5 pl-[190px] pr-1 pb-1.5">
           <div className="ss-fld">
             <label htmlFor={field('description')}>{t('hubBuilder.entryDescription')}</label>
             <span className="ss-inp area">
@@ -185,7 +190,7 @@ export default function HubEntryEditor({
             </div>
           </div>
         </div>
-      )}
+      </Reveal>
     </div>
   );
 }

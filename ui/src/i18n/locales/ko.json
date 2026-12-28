@@ -2073,7 +2073,6 @@
   "mcp.openFolder": "폴더 열기",
   "mcp.viewFile": "파일 보기",
   "mcp.openedFolder": "폴더를 열었습니다",
-  "mcp.moreFiles": "{count}개 더",
   "mcp.format": "정렬",
   "mcp.fileDetected": "감지됨",
   "mcp.chooseAgents": "{name}을(를) 받을 agent를 선택합니다",

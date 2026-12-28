@@ -12,7 +12,6 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   ChevronsDownUp,
   ChevronsUpDown,
   CircleCheck,
@@ -912,7 +911,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         aria-label={label}
         onClick={() => toggleCollapsed(groupKey(key))}
       >
-        {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+        <ChevronRight
+          size={15}
+          className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+        />
       </button>
     );
   };
@@ -1111,7 +1113,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         onClick={() => toggleOpen(s)}
       >
         {text}
-        {pkg.open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        <ChevronDown
+          size={13}
+          className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${pkg.open ? 'rotate-180' : ''}`}
+        />
       </button>
     );
   };

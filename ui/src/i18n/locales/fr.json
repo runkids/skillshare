@@ -2073,7 +2073,6 @@
   "mcp.openFolder": "Ouvrir le dossier",
   "mcp.viewFile": "Voir le fichier",
   "mcp.openedFolder": "Dossier ouvert",
-  "mcp.moreFiles": "{count} de plus",
   "mcp.format": "Formater",
   "mcp.fileDetected": "détecté",
   "mcp.chooseAgents": "Choisissez quels agents reçoivent {name}",
