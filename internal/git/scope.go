@@ -40,7 +40,7 @@ func WriteScopeGitignore(dir, scope string) error {
 		return nil
 	}
 
-	lines := []string{".DS_Store"}
+	lines := []string{".DS_Store", "__pycache__/", "*.pyc"}
 	if scope == "root" {
 		lines = append([]string{ConfigIgnoreRule}, lines...)
 	}
@@ -748,14 +748,41 @@ func disabledRepos(dir string) (root string, subs []string, err error) {
 	return root, subs, err
 }
 
-// PreviewStatus returns what GetStatus of the source repo would after
-// SettleDisabledRepos, without changing the repo: the gitlinks are dropped from a
-// copy of the index. Pass SourcePathspec.
+// PreviewStatus previews a source commit using a copy of the index for
+// disabled gitlinks and tracked Python caches. Pass SourcePathspec.
 func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	root, subs, err := disabledRepos(dir)
 	if err != nil || len(subs) == 0 {
-		return GetStatus(dir, pathspec...)
+		return CommitStatus(dir, pathspec...)
 	}
+	remove, err := indexedCaches(root)
+	if err != nil {
+		return "", err
+	}
+	if remove != "" {
+		// A disabled repo can remain on disk after its gitlink was settled.
+		if status, err := GetStatus(root, pathspec...); err == nil && status == "" {
+			remove = ""
+		}
+	}
+	return previewIndex(root, subs, pathspec, remove)
+}
+
+// CommitStatus is the preview after SettleDisabledRepos. Wait for the next
+// commit to remove old caches so a clean checkout can still pull.
+func CommitStatus(dir string, pathspec ...string) (string, error) {
+	status, err := GetStatus(dir, pathspec...)
+	if err != nil || status == "" {
+		return status, err
+	}
+	remove, err := indexedCaches(dir)
+	if err != nil || remove == "" {
+		return status, err
+	}
+	return previewIndex(dir, nil, pathspec, remove)
+}
+
+func previewIndex(root string, subs, pathspec []string, remove string) (string, error) {
 	env := []string{}
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
@@ -764,7 +791,7 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 		out, err := cmd.Output()
 		return strings.TrimSuffix(string(out), "\n"), err
 	}
-	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 {
+	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 || len(remove) > 0 {
 		index, err := run("rev-parse", "--git-path", "index")
 		if err != nil {
 			return "", err
@@ -786,7 +813,12 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 			return "", err
 		}
 		env = append(env, "GIT_INDEX_FILE="+copied)
-		if _, err := run(append([]string{"rm", "--cached", "-f", "-q", "--"}, links...)...); err != nil {
+		if len(links) > 0 {
+			if _, err := run(append([]string{"rm", "--cached", "-f", "-q", "--"}, links...)...); err != nil {
+				return "", err
+			}
+		}
+		if err := untrackCaches(root, remove, env); err != nil {
 			return "", err
 		}
 	}
@@ -802,12 +834,15 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 		if line == "" || untracked && slices.Contains(parts, ".git.disabled") {
 			continue
 		}
-		// pathspec was made while a disabled repo still hid its overrides.
-		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local") {
+		// The original index may have hidden these from SourcePathspec.
+		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local" || untrackedCache(line)) {
 			continue
 		}
 		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
 		kept = append(kept, line)
+	}
+	if len(subs) == 0 {
+		return strings.Join(kept, "\n"), nil
 	}
 	content, err := os.ReadFile(filepath.Join(root, ".gitignore"))
 	if !gitignoreListed && !gitignoreHasEntry(string(content), ".git.disabled") {
