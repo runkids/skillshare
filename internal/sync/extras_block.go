@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"skillshare/internal/sourcefs"
 )
 
 // Managed content block markers. prepend and append write the source file's
@@ -36,6 +38,14 @@ type contentBlock struct {
 	src, hash  string
 	start, end int
 	body       string
+}
+
+func (b contentBlock) sourcePath(target string) string {
+	name := filepath.FromSlash(b.src)
+	if !filepath.IsAbs(name) {
+		return filepath.Join(filepath.Dir(target), name)
+	}
+	return name
 }
 
 func (b contentBlock) edited() bool {
@@ -106,10 +116,7 @@ func SplitContentBlocks(target, content string) (string, map[string]string, bool
 	}
 	copies := make(map[string]string, len(blocks))
 	for _, block := range blocks {
-		name := filepath.FromSlash(block.src)
-		if !filepath.IsAbs(name) {
-			name = filepath.Join(filepath.Dir(target), name)
-		}
+		name := block.sourcePath(target)
 		if _, exists := copies[name]; exists {
 			return "", nil, false
 		}
@@ -316,16 +323,26 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 				return nil, fmt.Errorf("%s ends inside an open code fence; close it before appending %s, or the block would read as code", f.Target, f.Source)
 			}
 			if !strings.HasSuffix(content, "\n") {
+				// Keep the final newline convention on the whole file so detach
+				// can remove just the separator we add to an unterminated line.
 				content += eol
+				block = strings.TrimSuffix(block, eol)
 			}
 			updated = content + eol + block
 		}
 	case found.edited() && !overwriteEdited:
 		return nil, f.editedBlockError()
 	case found.body == body && !found.edited():
+		if !dryRun && f.previousBlockMode() == "" {
+			return result, f.rememberBlockMode()
+		}
 		return result, nil
 	default:
-		block := strings.Split(strings.TrimSuffix(renderContentBlock(f.blockSrc(), body, eol), "\n"), "\n")
+		rendered := renderContentBlock(f.blockSrc(), body, eol)
+		if found.end == len(lines)-1 {
+			rendered = strings.TrimSuffix(rendered, eol)
+		}
+		block := strings.Split(strings.TrimSuffix(rendered, "\n"), "\n")
 		next := append(append(append([]string{}, lines[:found.start]...), block...), lines[found.end+1:]...)
 		updated = strings.Join(next, "\n")
 	}
@@ -365,16 +382,60 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 			return nil, fmt.Errorf("failed to record created file: %w", err)
 		}
 	}
-	return result, nil
+	return result, f.rememberBlockMode()
+}
+
+// Sibling blocks alone cannot tell us which side a block used to occupy.
+// Keep the last placement per source and target without changing the markers.
+func (f ExtraFile) blockModeRecord() string {
+	return fmt.Sprintf("placement-%x", sha256.Sum256([]byte(filepath.Clean(f.Source))))
+}
+
+func (f ExtraFile) previousBlockMode() string {
+	data, _ := os.ReadFile(filepath.Join(extraBackupDir(f.Target), f.blockModeRecord()))
+	return string(data)
+}
+
+func (f ExtraFile) rememberBlockMode() error {
+	dir, err := sourcefs.Create(extraBackupDir(f.Target))
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.WriteFileAtomic(f.blockModeRecord(), []byte(f.Mode), 0600)
+}
+
+func (f ExtraFile) forgetBlockMode() {
+	if dir, err := sourcefs.Open(extraBackupDir(f.Target)); err == nil {
+		defer dir.Close()
+		_ = dir.Remove(f.blockModeRecord())
+	}
 }
 
 // blockInPlace reports whether b sits where f.Mode puts a block: nothing but
 // blank lines and other managed blocks before it (prepend) or after it
 // (append). Sibling blocks on the same side keep their order.
 func (f ExtraFile) blockInPlace(b *contentBlock, lines []string) bool {
+	previous := f.previousBlockMode()
+	if isContentBlockMode(previous) && previous != f.Mode {
+		return false
+	}
 	managed := make([]bool, len(lines))
+	if begin, end := findImportBlock(lines); begin >= 0 && f.Mode == "prepend" {
+		for i := begin; i <= end; i++ {
+			managed[i] = true
+		}
+	}
 	blocks, _ := parseContentBlocks(lines)
 	for _, o := range blocks {
+		// On upgrade, only a known opposite-side sibling proves a block
+		// is misplaced. Unknown siblings keep their relative order.
+		if previous == "" && (f.Mode == "prepend" && o.end < b.start || f.Mode == "append" && o.start > b.end) {
+			sibling := ExtraFile{Target: f.Target, Source: o.sourcePath(f.Target)}
+			if side := sibling.previousBlockMode(); isContentBlockMode(side) && side != f.Mode {
+				return false
+			}
+		}
 		for i := o.start; i <= o.end; i++ {
 			managed[i] = true
 		}
@@ -405,7 +466,7 @@ func extraBlockStatus(f ExtraFile) string {
 	if found.edited() {
 		return "modified"
 	}
-	if body, err := f.blockBody(); err == nil && body == found.body {
+	if body, err := f.blockBody(); err == nil && body == found.body && f.blockInPlace(found, strings.Split(string(data), "\n")) {
 		return "synced"
 	}
 	return "drift"
@@ -469,6 +530,9 @@ func (f ExtraFile) removeContentBlock(content string) (string, bool) {
 		end++ // prepend: the blank line after the block
 	case start > 0 && strings.TrimSpace(lines[start-1]) == "":
 		start-- // append: the blank line before it
+		if end == len(lines) && start > 0 {
+			return strings.TrimSuffix(strings.Join(lines[:start], "\n"), "\r"), true
+		}
 	}
 	return strings.Join(append(append([]string{}, lines[:start]...), lines[end:]...), "\n"), true
 }
