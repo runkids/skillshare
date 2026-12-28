@@ -249,11 +249,12 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		result.addFileWarning("target_directory", fmt.Sprintf("%s is a directory; not replaced", f.Target), map[string]string{"path": f.Target})
 		return result, nil
 	default:
-		// A file leaving import mode: keep its own lines for switching back.
-		leavingImport := ""
-		hadImport := false
-		if data, err := os.ReadFile(f.Target); err == nil && f.hasImport(string(data)) {
-			leavingImport, hadImport = f.removeImport(string(data))
+		// Keep the user's latest lines for a return to a block or import.
+		var base string
+		var hadImport, hadBlock bool
+		if data, err := os.ReadFile(f.Target); err == nil {
+			base, hadImport = f.removeImport(string(data))
+			base, hadBlock = f.removeContentBlock(base)
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
@@ -283,12 +284,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 			// a drift backup so the restore point stays the pre-attach state.
 			// A file a block created is the user's once they wrote lines
 			// outside the block: record those lines, not "no file".
-			if attached && extraCreated(f.Target) {
-				if data, err := os.ReadFile(f.Target); err == nil {
-					if rest, ok := f.removeContentBlock(string(data)); ok && strings.TrimSpace(rest) != "" {
-						attached = false
-					}
-				}
+			if attached && extraCreated(f.Target) && hadBlock && strings.TrimSpace(base) != "" {
+				attached = false
 			}
 			if !attached {
 				if err := recordExtraRestorePoint(f); err != nil {
@@ -305,8 +302,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 					return nil, err
 				}
 			}
-			if hadImport {
-				if err := recordExtraImportBase(f.Target, leavingImport); err != nil {
+			if hadImport || hadBlock {
+				if err := recordExtraImportBase(f.Target, base); err != nil {
 					return nil, fmt.Errorf("back up %s: %w", f.Target, err)
 				}
 			}
