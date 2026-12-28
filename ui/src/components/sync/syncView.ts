@@ -187,6 +187,14 @@ export function resourceGroups(
           // Only a copy is reported with this reason, including an agent copied where file links are unavailable.
           ...(item.reason === CONTENT_CHANGED && { diff: item.skill }),
         });
+      else if (item.reason === 'edited copy or unverifiable contents (sync --force to remove)')
+        rows.push({
+          ...row,
+          icon: force ? 'remove' : 'kept',
+          text: force ? 'sync.row.prune' : 'sync.row.kept',
+          counts: force,
+          edited: true,
+        });
       else if (item.action === 'prune')
         rows.push({
           ...row,

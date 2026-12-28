@@ -22,7 +22,7 @@ Opens `http://127.0.0.1:19420` in your default browser.
 | Mode | Behavior |
 |------|----------|
 | `skillshare ui` (default) | Runs the UI server in the foreground; `Ctrl+C` stops it |
-| `skillshare ui start` | Starts the UI server as a background process and returns control to the shell. Re-running `start` reuses the existing process if it's still healthy |
+| `skillshare ui start` | Starts a background UI. Reuses a healthy server only for the same project or global configuration and trusted origins. Otherwise use a different `--port` or stop the existing server first. |
 | `skillshare ui stop` | Stops the background UI server started by `skillshare ui start` |
 
 ## When to Use

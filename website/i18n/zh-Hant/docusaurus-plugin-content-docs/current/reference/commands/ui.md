@@ -21,7 +21,7 @@ skillshare ui stop             # 停止背景伺服器
 | 模式 | 行為 |
 |------|----------|
 | `skillshare ui`（預設） | 在前景執行 UI 伺服器；`Ctrl+C` 可停止它 |
-| `skillshare ui start` | 以背景行程啟動 UI 伺服器並將控制權交還給 shell。重新執行 `start` 時，若既有行程仍健康則會重用它 |
+| `skillshare ui start` | 在背景啟動 UI。只有專案或全域設定及信任來源都相符時，才會重用正常運作的伺服器。否則請指定其他 `--port` 或先停止現有伺服器。 |
 | `skillshare ui stop` | 停止由 `skillshare ui start` 啟動的背景 UI 伺服器 |
 
 ## 何時使用
