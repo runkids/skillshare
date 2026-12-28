@@ -244,6 +244,34 @@ func TestFilterSkillsByName_ExactTakesPriorityOverGlob(t *testing.T) {
 
 // --- applyExclude glob tests ---
 
+func TestRepeatedInstallAndInitFlags(t *testing.T) {
+	s, _, err := parseInstallArgs([]string{"owner/repo", "-s", "one,two", "--skill", "three", "--exclude", "x", "--exclude", "y,z"})
+	if err != nil || strings.Join(s.opts.Skills, ",") != "one,two,three" || strings.Join(s.opts.Exclude, ",") != "x,y,z" {
+		t.Errorf("skill filters: %+v %v", s, err)
+	}
+	a, _, err := parseInstallArgs([]string{"owner/repo", "-a", "one", "--agent", "two,three"})
+	if err != nil || strings.Join(a.opts.AgentNames, ",") != "one,two,three" {
+		t.Errorf("agents: %+v %v", a, err)
+	}
+	args := []string{"--targets", "claude,codex", "--targets", "codex,cursor"}
+	g, err := parseInitArgs(args)
+	if err != nil || g.targetsArg != "claude,codex,cursor" {
+		t.Errorf("global: %+v %v", g, err)
+	}
+	p, _, err := parseProjectInitArgs(args)
+	if err != nil || strings.Join(p.targets, ",") != "claude,codex,cursor" {
+		t.Errorf("project: %+v %v", p, err)
+	}
+}
+
+func TestOverlappingSkillSelectors(t *testing.T) {
+	skills := []install.SkillInfo{{Name: "foo", Path: "tools/foo"}}
+	got, missing := filterSkillsByName(skills, []string{"foo", "fo*", "oo"})
+	if len(missing) > 0 || len(got) != 1 || got[0] != skills[0] {
+		t.Fatalf("got %v, missing %v", got, missing)
+	}
+}
+
 func TestApplyExclude_GlobPattern(t *testing.T) {
 	skills := []install.SkillInfo{
 		{Name: "keep-a", Path: "keep-a"},
@@ -251,7 +279,7 @@ func TestApplyExclude_GlobPattern(t *testing.T) {
 		{Name: "test-two", Path: "test-two"},
 	}
 
-	filtered := applyExclude(skills, []string{"test-*"})
+	filtered := new(installLogSummary).applyExclude(skills, []string{"test-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}
@@ -268,7 +296,7 @@ func TestApplyExclude_MixedExactAndGlob(t *testing.T) {
 		{Name: "extra", Path: "extra"},
 	}
 
-	filtered := applyExclude(skills, []string{"extra", "drop-*"})
+	filtered := new(installLogSummary).applyExclude(skills, []string{"extra", "drop-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}
