@@ -641,7 +641,8 @@ skillshare が同期先とするツール側の変数です。各ツールのド
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | グローバルな [plugin](/docs/reference/commands/plugin) 同期は絶対パスの `OPENCODE_CONFIG` を尊重します。プロジェクトの plugin 同期は `OPENCODE_CONFIG` または `OPENCODE_CONFIG_DIR` が設定されていると拒否し、`OPENCODE_CONFIG_CONTENT` が設定されていると、どの plugin 同期も拒否します。[Hooks](/docs/reference/commands/hooks) は、`OPENCODE_CONFIG` または `OPENCODE_CONFIG_CONTENT` が設定されている間、OpenCode の登録管理を拒否します |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare は、OpenCode がスキップするフォルダ（`~/.claude/skills` や `.claude/skills` など）を、OpenCode が読み込むフォルダとして数えなくなります。[`doctor`](/docs/reference/commands/doctor) がこれらを報告します |
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) は、この絶対パスのフォルダにある Pi のセッションログからも Skill のロードを数えます |
-| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR` と同様に、OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします |
+| `PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR` | Oh My Pi | OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします。名前付きプロファイルは `PI_CODING_AGENT_DIR` を無視します |
+| `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | OMP [plugin 管理](/docs/reference/commands/plugin)が使う名前付きプロファイルと plugin ストアを選択します（定義されていれば `OMP_PROFILE` が優先） |
 | `PI_CONFIG_FILES` | Oh My Pi | 設定のオーバーレイで変わりうるため、有効な OMP 拡張機能を不明として報告します |
 | `XDG_DATA_HOME` | Muse Code | Muse はインストールした plugin を `$XDG_DATA_HOME/muse` の下に保存します。Skillshare は、そこにインストールした [plugin](/docs/reference/commands/plugin) をそのフォルダに紐付けるため、この変数が変わると、元に戻すまでそれらをブロックします。Muse アカウントの [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) は、そのアカウントに対してのみ `XDG_DATA_HOME` として設定されます。この変数がアカウントのストアを指している間は、通常の `muse` Target がブロックされます |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |

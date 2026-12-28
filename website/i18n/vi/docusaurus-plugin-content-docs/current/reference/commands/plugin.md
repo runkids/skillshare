@@ -77,7 +77,7 @@ lần sync hoặc thay đổi tiếp theo.
 | `remove [NAME]` | Gỡ cài đặt các binding được quản lý và gỡ định nghĩa của chúng |
 | `unpack SOURCE` | [Giải nén một Agent Plugin](#unpack) thành các skill và MCP server độc lập mà bạn chọn, thay vì cài đặt nó như một plugin |
 | `prune` | Chuyển [các bản sao plugin mà việc cập nhật và gỡ bỏ để lại](#prune-copies) và không gì dùng nữa vào trash |
-| `prune --target omp` | Gỡ [các marketplace và bộ nhớ đệm OMP mà các lần cập nhật trước để lại](#omp-prune) và không gì dùng nữa |
+| `prune --target omp` | Gỡ [các marketplace và bộ nhớ đệm OMP mà các lần cập nhật trước để lại](#omp-prune) và không gì dùng nữa (dùng tên tài khoản cho kho của một tài khoản OMP) |
 
 Các lệnh trơ (không kèm đối số) sẽ hỏi các đầu vào còn thiếu trong terminal. Các lệnh
 thay đổi không tương tác yêu cầu đầu vào rõ ràng. `sync` và `check` có thể hoạt động trên mọi gói;
@@ -229,7 +229,7 @@ Một [mod](https://code.claude.com/docs/en/plugins/mods/overview) Claude Code c
 
 ### Một tài khoản khác của một Agent {#accounts}
 
-Một target được khai báo là [một tài khoản khác của một Agent](/docs/reference/targets/configuration#agent-config-dir) cũng là một target plugin, cho `claude`, `codex`, `opencode` và `pi`, và cho `muse` với `data_dir` (xem bên dưới). Skillshare chạy CLI của chính Agent đó đối với thư mục cấu hình của tài khoản, qua `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` hoặc `PI_CODING_AGENT_DIR`:
+Một target được khai báo là [một tài khoản khác của một Agent](/docs/reference/targets/configuration#agent-config-dir) cũng là một target plugin, cho `claude`, `codex`, `opencode` và `pi`, cho `muse` với `data_dir` (xem bên dưới), và cho một tài khoản OMP tại thư mục agent của một hồ sơ có tên (xem bên dưới). Skillshare chạy CLI của chính Agent đó đối với thư mục cấu hình của tài khoản, qua `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR` hoặc `PI_CODING_AGENT_DIR` (`OMP_PROFILE` cho một tài khoản OMP):
 
 ```yaml
 targets:
@@ -258,6 +258,8 @@ targets:
 Nếu bạn khởi động Muse đó với `XDG_CONFIG_HOME=~/muse-config` và `XDG_DATA_HOME=~/muse-data`, hãy đặt `config_dir: ~/muse-config/muse` và `data_dir: ~/muse-data/muse`.
 
 Khi `XDG_DATA_HOME` trong shell chạy Skillshare trỏ tới kho của một tài khoản, target `muse` bị chặn, vì nó sẽ quản lý các plugin của tài khoản như của bạn. Hãy chạy Skillshare từ một shell không có nó để quản lý các plugin Muse của chính bạn.
+
+Một tài khoản OMP là một target plugin khi `config_dir` của nó là thư mục agent của một hồ sơ có tên, `~/.omp/profiles/<name>/agent`. Skillshare chạy `omp` (hoặc `cli` của tài khoản) với `OMP_PROFILE=<name>` và chỉ quản lý kho plugin, danh sách đăng ký marketplace và bộ nhớ đệm của hồ sơ đó. Một `config_dir` OMP khác không chuyển hướng kho plugin của OMP và không phải là một target plugin. Khi `OMP_PROFILE` hoặc `PI_PROFILE` trong shell chọn cùng hồ sơ đó, target `omp` thông thường bị chặn đối với nó.
 
 Tài khoản nhận các thao tác của Agent mà nó thuộc về và giữ các binding riêng dưới tên riêng của nó, nên một plugin có thể được cài đặt trong một tài khoản mà không trong tài khoản kia. Tài khoản chỉ tồn tại trong phạm vi toàn cục: các plugin của một dự án thuộc về dự án, không thuộc về một tài khoản. `--target` và `--from` chấp nhận tên tài khoản, và bộ chọn terminal cùng trang Plugins của dashboard liệt kê nó bên cạnh các Agent.
 
@@ -479,11 +481,27 @@ tiếp tục các target khác. Mã đã nhập
 không bao giờ được nâng cấp mà không có một source đã xem lại.
 
 Các thao tác dự án yêu cầu thư mục gốc đã chọn khớp điểm neo dự án gốc của OMP;
-chúng không bao giờ âm thầm cài đặt toàn cục hoặc trong một dự án tổ tiên. Các ghi đè hồ sơ/thư mục gốc cấu hình
-gốc (`PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR`,
-`OMP_PROFILE` hoặc `PI_PROFILE`) chặn việc quản lý plugin. Một bộ nhớ đệm gốc đã di dời
-làm mất hiệu lực một bản xem trước hiện có. Một `config_dir` tài khoản tùy tiện không chuyển hướng
-kho plugin của OMP, nên các target plugin tài khoản OMP không được hỗ trợ.
+chúng không bao giờ âm thầm cài đặt toàn cục hoặc trong một dự án tổ tiên. Các hồ sơ có tên
+được chọn bằng `OMP_PROFILE` hoặc `PI_PROFILE` (`OMP_PROFILE` thắng bất cứ khi nào nó được
+định nghĩa; `default` hoặc giá trị rỗng chọn hồ sơ mặc định). Mỗi hồ sơ có tên có kho plugin,
+danh sách đăng ký marketplace và bộ nhớ đệm riêng dưới `~/.omp/profiles/<name>/`, hoặc dưới
+thư mục gốc dữ liệu XDG của nó khi thư mục hồ sơ đó tồn tại ở đó, và Skillshare chỉ đụng tới
+hồ sơ được chọn. Một tài khoản OMP được khai báo với `agent: omp` và
+`config_dir: ~/.omp/profiles/<name>/agent` được cung cấp như một target plugin gắn với hồ sơ
+đó; một thư mục cấu hình khác không chuyển hướng kho plugin của OMP và không phải là một target
+plugin. Khi hồ sơ được chọn đã được một target tài khoản OMP quản lý, target `omp` thông thường
+bị chặn đối với hồ sơ đó để hai target không bao giờ quản lý cùng một kho; hãy dùng target
+tài khoản hoặc chọn một hồ sơ khác. Các plugin mà target thông thường đã cài đặt ở đó trước khi
+bạn khai báo tài khoản vẫn thuộc về nó: khi hồ sơ đó đang được chọn, hãy gỡ chúng bằng `--target omp`,
+rồi thêm chúng vào tài khoản. Tài khoản chỉ có ở phạm vi toàn cục, nên chế độ dự án luôn đi theo hồ sơ
+được chọn. Vì target `omp` thông thường giữ một biên nhận cục bộ cho
+mỗi plugin, việc chuyển `OMP_PROFILE`/`PI_PROFILE` sang một hồ sơ khác sẽ chặn sync, import và
+remove của plugin đó với `Native account or scope changed`; để quản lý cùng một plugin trong
+nhiều hồ sơ, hãy khai báo một target tài khoản OMP cho mỗi hồ sơ. Việc quản lý plugin đi theo
+hồ sơ được chọn, trong khi skill và MCP của target `omp` thông thường vẫn dùng
+`~/.omp/agent` mặc định trừ khi `PI_CODING_AGENT_DIR` được đặt. `PI_CONFIG_DIR`, và
+`PI_CODING_AGENT_DIR` trong hồ sơ mặc định, vẫn chặn việc quản lý plugin. Một bộ nhớ đệm gốc
+đã di dời làm mất hiệu lực một bản xem trước hiện có.
 
 Các gói npm/Git/link gốc hiển thị trong danh mục nhưng không được nhập như
 các plugin marketplace. Hãy quản lý các gói đó trong OMP, hoặc thêm gói npm bằng
@@ -500,6 +518,9 @@ không gì dùng:
 skillshare plugin prune --target omp --dry-run -g   # Liệt kê điều sẽ bị gỡ
 skillshare plugin prune --target omp -g             # Gỡ nó
 ```
+
+Mỗi lần chạy chỉ xử lý một kho plugin. Với một [tài khoản OMP](#accounts), hãy truyền tên của nó,
+chẳng hạn `--target omp-work`.
 
 Chỉ các marketplace cấu hình này đã tạo mới là ứng viên: một marketplace `skillshare-*`
 được đăng ký từ thư mục ảnh chụp của cấu hình này, hoặc một thư mục bộ nhớ đệm
