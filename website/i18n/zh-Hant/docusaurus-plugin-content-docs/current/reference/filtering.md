@@ -15,8 +15,8 @@ sidebar_position: 3
 | Layer | Scope | Where to set | Syntax | Evaluated at |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | 對所有 targets 隱藏 | Source 目錄或 tracked repo 根目錄 | [gitignore](https://git-scm.com/docs/gitignore) | Discovery（探索階段） |
-| SKILL.md `metadata.targets` | 將 skills 限制在列出的 targets | 每個 skill 的 frontmatter | YAML list | Sync（於 discovery 階段解析） |
-| Agent `targets` | 將 agent 限制在列出的 targets | 每個 agent 的 frontmatter | YAML list | Sync（於 discovery 階段解析） |
+| SKILL.md `metadata.targets` | 將 skills 限制在列出的 targets | 每個 skill 的 frontmatter | 名稱或 YAML 清單 | Sync（於 discovery 階段解析） |
+| Agent `targets` | 將 agent 限制在列出的 targets | 每個 agent 的 frontmatter | 名稱或 YAML 清單 | Sync（於 discovery 階段解析） |
 | Target include/exclude | 依 target、依資源 | `config.yaml` 或 CLI flags | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync mode 注意事項
@@ -53,6 +53,8 @@ sidebar_position: 3
 📖 [File structure reference](/docs/reference/appendix/file-structure#skillignore-optional)
 
 ## SKILL.md targets 欄位 {#skillmd-targets-field}
+
+`targets: cursor` 等同於 `targets: [cursor]`。在 merge 和 copy 模式下，若偵測到 Skill 或 Agent 的 `targets` 無法解析，或設為 `targets: ["*"]`，同步時會顯示警告，保留既有項目，暫停新增。symlink 模式會連結整個目錄。
 
 **格式：** 可放在頂層，或巢狀於 `metadata` 之下：
 
@@ -94,7 +96,7 @@ _team/internal/skills/codex/review/SKILL.md
 
 📖 [Skill format — targets field](/docs/understand/skill-format#targets)
 
-**Agents** 透過 agent frontmatter 中頂層的 `targets` 清單，支援相同的白名單機制。沒有此欄位的 agent 會 sync 到每一個支援 agent 的 target。參見 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
+**Agents** 透過 agent frontmatter 中頂層的 `targets` 欄位，支援相同的白名單機制。沒有此欄位的 agent 會 sync 到每一個支援 agent 的 target。參見 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
 
 ## Target include/exclude 篩選器 {#target-includeexclude-filters}
 

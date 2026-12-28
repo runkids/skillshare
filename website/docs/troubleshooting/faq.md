@@ -324,9 +324,7 @@ description: Works everywhere
 ---
 ```
 
-**If this warning is from a third-party skill**, the skill author used an unsupported syntax. You can:
-1. **Ignore the warning** — the skill still installs, it just won't auto-filter to specific targets
-2. **Fork and fix** — Remove or correct the `targets` field in the skill's `SKILL.md`
+For a third-party skill, replace `["*"]` with the target names you want. Merge and copy skip new deliveries until you correct the field or remove it.
 
 See [Skill Format — `targets`](/docs/understand/skill-format#targets) for the full specification.
 

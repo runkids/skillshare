@@ -382,11 +382,7 @@ description: Works everywhere
 ---
 ```
 
-**この警告がサードパーティの Skill から出ている場合**、その Skill の作者が対応していない構文を
-使用しています。以下のいずれかができます。
-1. **警告を無視する** — Skill は引き続きインストールされ、特定の Target に自動フィルタリング
-   されないだけです
-2. **フォークして修正する** — Skill の `SKILL.md` から `targets` フィールドを削除または修正する
+サードパーティの Skill では、`["*"]` を必要な Target 名に置き換えてください。フィールドを修正または削除するまで、merge と copy は新規同期を行いません。
 
 完全な仕様は [Skill フォーマット — `targets`](/docs/understand/skill-format#targets) を
 参照してください。

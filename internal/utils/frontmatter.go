@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -84,20 +85,15 @@ func isYAMLBlockIndicator(s string) bool {
 
 // resolveField looks up a field in the frontmatter map.
 // Priority: metadata.<field> > top-level <field>.
-// Returns nil when the field is absent in both locations.
-func resolveField(fm map[string]any, field string) any {
-	if md, ok := fm["metadata"]; ok {
-		if mdMap, ok := md.(map[string]any); ok {
-			if val, ok := mdMap[field]; ok {
-				return val
-			}
+// The boolean distinguishes an explicit null from an absent field.
+func resolveField(fm map[string]any, field string) (any, bool) {
+	if md, ok := fm["metadata"].(map[string]any); ok {
+		if val, ok := md[field]; ok {
+			return val, true
 		}
 	}
 	val, ok := fm[field]
-	if !ok {
-		return nil
-	}
-	return val
+	return val, ok
 }
 
 // ParseFrontmatterList reads a SKILL.md file and extracts a YAML list field from frontmatter.
@@ -108,22 +104,49 @@ func ParseFrontmatterList(filePath, field string) []string {
 	if err != nil {
 		return nil
 	}
-	return stringList(decodeFrontmatter(raw), field)
+	return stringList(raw, field)
 }
 
 // ParseFrontmatterListFromBytes parses a YAML list field from pre-read content.
 // Same as ParseFrontmatterList but avoids re-reading the file.
 func ParseFrontmatterListFromBytes(content []byte, field string) []string {
 	raw := locateFrontmatter(content, lenientBlock).withoutLastNewline()
-	return stringList(decodeFrontmatter(raw), field)
+	return stringList(raw, field)
 }
 
-// stringList returns the string items of a list field, resolved by resolveField.
-func stringList(fm map[string]any, field string) []string {
-	list, _ := resolveField(fm, field).([]any)
+// Only use this hint when YAML decoding failed. Never infer a destination
+// from a broken document.
+var targetsKey = regexp.MustCompile(`(?m)(?:^|[,{])[ \t]*(?:targets|"targets"|'targets')[ \t]*:`)
+
+// A nil targets list means unrestricted. A non-nil empty slice reserves an
+// unreadable restriction so discovery cannot silently route it to every tool.
+func stringList(raw []byte, field string) []string {
+	fm := decodeFrontmatter(raw)
+	value, present := resolveField(fm, field)
+	if field == "targets" {
+		if (fm == nil && targetsKey.Match(raw)) || (present && value == nil) {
+			return []string{}
+		}
+		switch v := value.(type) {
+		case string:
+			v = strings.TrimSpace(v)
+			if v == "" {
+				return []string{}
+			}
+			return []string{v}
+		case []any, nil:
+		default:
+			return []string{}
+		}
+	}
+	list, _ := value.([]any)
 	var result []string
 	for _, item := range list {
-		if s, ok := item.(string); ok {
+		s, ok := item.(string)
+		if field == "targets" && (!ok || strings.TrimSpace(s) == "") {
+			return []string{}
+		}
+		if ok {
 			result = append(result, s)
 		}
 	}
