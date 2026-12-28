@@ -33,13 +33,9 @@ func cmdStatusProject(root string) error {
 	sp.Stop()
 	printSkippedSourceLinkWarnings(walk, false)
 
-	agentCount := -1
-	if agents, err := (resource.AgentKind{}).Discover(runtime.agentsSourcePath); err == nil && dirExists(runtime.agentsSourcePath) {
-		agentCount = len(agents)
-	}
 	show := func(path string) string { return projectStatusPath(runtime.root, path) }
 	counts := sync.CountSkills(discovered)
-	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, agentCount, stats, counts.Variants,
+	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, countSourceAgents(runtime.agentsSourcePath), stats, counts.Variants,
 		findDuplicates(runtime.sourcePath, discovered))
 	printTrackedReposStatus(runtime.sourcePath, discovered, trackedRepos)
 	if err := printProjectTargetsStatus(runtime, discovered, discoverErr == nil && !walk.Follow.Incomplete()); err != nil {

@@ -120,7 +120,7 @@ Version
 |-------|-----------------|
 | Config | config 파일 존재 여부 및 유효성 |
 | Source | source 디렉터리 존재 여부 및 읽기 가능 여부 |
-| Agents | agents source 디렉터리 존재 여부 (구성된 경우) |
+| Agents | agents source 디렉터리 존재 여부 (구성된 경우) 및 읽기 가능 여부 |
 | Skillignore | `.skillignore` (및 `.skillignore.local`) 활성 패턴과 무시된 skill 수 |
 | Source link | skills source 바로 아래의 symlink 또는 Windows junction마다 한 줄. [`follow_source_links`](../targets/configuration.md#follow_source_links)가 꺼져 있을 때(기본값): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. 켜져 있을 때: info `followed as a directory (follow_source_links)`, 또는 warning `not followed: <reason>`(대상 없음, source 루트 또는 그 상위, sync target 겹침) |
 | Agents link | agents source 바로 아래에서 폴더나 없는 위치를 가리키는 symlink 또는 Windows junction마다 한 줄: info, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links)는 agents에 적용되지 않습니다. 이름이 `*.md`인 링크는 agent로 계산되며 줄이 표시되지 않습니다. `--json`에서 검사 이름은 `agents_source_links`입니다 |

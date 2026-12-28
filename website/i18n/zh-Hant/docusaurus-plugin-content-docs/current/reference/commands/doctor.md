@@ -120,7 +120,7 @@ Version
 |-------|-----------------|
 | Config | Config 檔案存在且有效 |
 | Source | Source 目錄存在且可讀取 |
-| Agents | Agents source 目錄存在（若有設定） |
+| Agents | Agents source 目錄存在（若有設定）且可讀取 |
 | Skillignore | `.skillignore`（及 `.skillignore.local`）目前生效的 patterns 與被忽略的 skill 數量 |
 | Source link | skills source 第一層的每個 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 關閉時（預設）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。開啟時：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目標不存在、指向 source 根目錄或其上層，或與 sync target 重疊） |
 | Agents link | agents source 第一層中，指向資料夾或不存在位置的每個 symlink 或 Windows junction 各一行：info，`not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) 不適用於 agents。名稱為 `*.md` 的連結會算成 agent，不會顯示這一行。在 `--json` 中，檢查名稱為 `agents_source_links` |
