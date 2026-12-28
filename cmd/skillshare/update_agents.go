@@ -940,6 +940,6 @@ func printAgentUpdateDone(updated, failed int, start time.Time) {
 	fmt.Println()
 	ui.Done(mark, text, time.Since(start))
 	if updated > 0 {
-		ui.Next("skillshare sync agents", "link the changes into your targets")
+		scopedNext("skillshare sync agents", "link the changes into your targets")
 	}
 }

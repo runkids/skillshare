@@ -495,6 +495,8 @@ A skill installed from a repository is protected the same way. When its files no
 skillshare update my-skill --force
 ```
 
+When you specify `-g` or `-p`, the commands suggested by `update` and `check` keep that scope. Inside a project, use `skillshare update my-skill --force -g` to discard only the global edits. Omitting `-g` would discard the project edits instead.
+
 To keep your edits and take the upstream changes as well, use `--merge` instead; see [Merging upstream changes](#merging-upstream-changes).
 
 On the dashboard's **Updates** tab, the skill shows **Modified locally** and a **View changes** button that shows its changes and offers **Merge** or **Force overwrite local edits**; you can also tick **Force overwrite local edits** before updating it, or use **Merge** or **Force Retry** on the skipped row. Updating it from the skill's own page shows the changes and offers **Merge** beside discarding them. `update --dry-run` reports the skill as one it would skip, whether you name it or use `--all`. It does not check upstream, so the preview cannot tell which of the other skills changed or were deleted there. A modified skill that was also deleted upstream is kept until you add `--force`, even with `--prune`.

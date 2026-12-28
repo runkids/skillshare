@@ -76,7 +76,7 @@ func (opts InstallOptions) checkUpdateAll(destPath, newVersion string, entry *Me
 	if err != nil {
 		return err
 	}
-	if reason, advice := FolderInstallChanged(filepath.ToSlash(rel), destPath, newVersion, entry, opts.SourceFollow); reason != "" {
+	if reason, advice := FolderInstallChanged(filepath.ToSlash(rel), destPath, newVersion, entry, opts.SourceFollow, opts.UpdateScopeFlag); reason != "" {
 		return &FolderKeptError{Reason: reason, Advice: advice}
 	}
 	return nil
@@ -203,7 +203,7 @@ func checkFolderAdditions(rel, dir, newVersion string, entry *MetadataEntry, fol
 // out. It returns "" when none of that is so, and otherwise advice on what to do.
 // source is empty when it takes a fetch to know what the source has; what depends
 // on that is then left out.
-func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow *sourcewalk.Follow) (reason, advice string) {
+func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow *sourcewalk.Follow, scopeFlag string) (reason, advice string) {
 	installed, err := checkFolderAdditions(rel, dir, source, entry, follow)
 	if added, ok := err.(*AddedToFolderError); ok {
 		return fmt.Sprintf("it contains %s, %s", added.Added, added.reason()),
@@ -216,13 +216,13 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 	if entry.hasRemoteFileHashes() && !maps.Equal(installed, entry.FileHashes) {
 		force = " --force" // an update by name keeps local changes without it
 	}
-	again := fmt.Sprintf("'skillshare update %s%s' replaces it with a fresh copy", rel, force)
+	again := fmt.Sprintf("'skillshare update %s%s%s' replaces it with a fresh copy", rel, force, scopeFlag)
 	if len(entry.FileHashes) == 0 {
 		return "its install record does not list its files", again
 	}
 	if len(skillsIn(entry.FileHashes)) == 0 {
 		// Installed by mistake before install refused such a folder.
-		return "it was installed without a skill", fmt.Sprintf("'skillshare uninstall %s' removes it", rel)
+		return "it was installed without a skill", fmt.Sprintf("'skillshare uninstall %s%s' removes it", rel, scopeFlag)
 	}
 
 	if info, err := os.Stat(source); err != nil || !info.IsDir() {

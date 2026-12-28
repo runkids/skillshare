@@ -88,7 +88,7 @@ func switchTargetSkills(name string, enabled, dryRun bool, save func() error, ta
 			ui.DryRun()
 		} else {
 			ui.Done(ui.MarkOK, "Skills on for "+name, 0)
-			ui.Next("skillshare sync", "sync skills to this target")
+			scopedNext("skillshare sync", "sync skills to this target")
 		}
 		return nil, nil
 	}

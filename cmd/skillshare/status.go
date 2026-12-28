@@ -102,6 +102,7 @@ func cmdStatus(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -527,7 +528,7 @@ func checkSkillVersion(cfg *config.Config) {
 		fmt.Println(statusLine("Version", skill))
 	case versioncheck.SkillOutdated(localVersion, remoteVersion):
 		fmt.Println(statusLine("Version", skill))
-		ui.Warning("Skill %s is available %s %s", remoteVersion, theme.Dim().Render("— run"), theme.Accent().Render("skillshare upgrade --skill && skillshare sync"))
+		ui.Warning("Skill %s is available %s %s", remoteVersion, theme.Dim().Render("— run"), theme.Accent().Render("skillshare upgrade --skill && skillshare sync"+hintFlag))
 	default:
 		fmt.Println(statusLine("Version", skill+" "+theme.Dim().Render("(up to date)")))
 	}
