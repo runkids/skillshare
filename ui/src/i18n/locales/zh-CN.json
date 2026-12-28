@@ -5088,7 +5088,7 @@
   "pluginCopies.failed": "有 {count} 份未能移走",
   "pluginCopies.reason.in-use": "使用中",
   "pluginCopies.reason.referenced": "{detail} 里还提到它",
-  "pluginCopies.reason.omp": "Oh My Pi 的 {detail} 还保留着它，可用 skillshare plugin prune --target omp 移除",
+  "pluginCopies.reason.omp": "Oh My Pi 的 {detail} 还保留着它，可用 skillshare plugin prune --target {target} 移除",
   "pluginCopies.reason.installed": "已安装在 {detail}",
   "pluginCopies.reason.unreadable": "无法确认 {detail} 是否还在用它",
   "pluginCopies.reason.unfinished": "上次更新没有完成",

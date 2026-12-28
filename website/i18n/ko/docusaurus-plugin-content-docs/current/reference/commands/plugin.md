@@ -307,6 +307,8 @@ skillshare plugin prune --target omp --dry-run -g   # 제거될 항목 나열
 skillshare plugin prune --target omp -g             # 제거
 ```
 
+한 번 실행할 때 plugin 저장소 하나만 처리합니다. [OMP 계정](#accounts)은 `--target omp-work`처럼 계정 이름을 지정하세요.
+
 이 구성이 만든 marketplace만 후보가 됩니다. 이 구성의 스냅샷 폴더에서 등록된 `skillshare-*` marketplace이거나, 스냅샷이 아직 남아 있는 cache 폴더입니다. 이 구성의 plugin 상태가 아직 해당 marketplace를 가리키거나, OMP가 설치된 것으로 나열하거나, 다음 중 하나가 레지스트리 항목 또는 `node_modules` 링크로 해당 cache를 참조하면 남겨 둡니다.
 
 - 사용자 plugin 레지스트리

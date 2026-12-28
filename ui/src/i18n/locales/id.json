@@ -5088,7 +5088,7 @@
   "pluginCopies.failed": "Tidak dapat dipindahkan: {count}",
   "pluginCopies.reason.in-use": "Sedang dipakai",
   "pluginCopies.reason.referenced": "Masih disebut di {detail}",
-  "pluginCopies.reason.omp": "Oh My Pi masih menyimpannya di {detail}. skillshare plugin prune --target omp dapat menghapusnya",
+  "pluginCopies.reason.omp": "Oh My Pi masih menyimpannya di {detail}. skillshare plugin prune --target {target} dapat menghapusnya",
   "pluginCopies.reason.installed": "Terpasang di {detail}",
   "pluginCopies.reason.unreadable": "Tidak dapat memeriksa apakah {detail} memakainya",
   "pluginCopies.reason.unfinished": "Pembaruannya belum selesai",

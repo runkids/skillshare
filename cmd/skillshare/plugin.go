@@ -124,10 +124,10 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	case "prune":
 		r := o.request
 		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
-			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
+			return o, fmt.Errorf("prune takes only --target, --dry-run, --json and --no-tui")
 		}
 		if len(r.Targets) > 1 {
-			return o, fmt.Errorf("prune takes no target but omp; without one it covers the unused plugin copies of every tool")
+			return o, fmt.Errorf("prune takes one target, omp or an OMP account; without one it covers the unused plugin copies of every tool")
 		}
 		if len(r.Targets) == 1 {
 			target := r.Targets[0]
@@ -135,7 +135,7 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 				return d.Target == target && target != "omp"
 			})
 			if target == "" || builtinOther {
-				return o, fmt.Errorf("prune takes no target but omp; without one it covers the unused plugin copies of every tool")
+				return o, fmt.Errorf("prune takes one target, omp or an OMP account; without one it covers the unused plugin copies of every tool")
 			}
 		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":

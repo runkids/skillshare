@@ -5088,7 +5088,7 @@
   "pluginCopies.failed": "Could not move: {count}",
   "pluginCopies.reason.in-use": "In use",
   "pluginCopies.reason.referenced": "{detail} still names it",
-  "pluginCopies.reason.omp": "Oh My Pi still keeps it in {detail}. skillshare plugin prune --target omp may remove it",
+  "pluginCopies.reason.omp": "Oh My Pi still keeps it in {detail}. skillshare plugin prune --target {target} may remove it",
   "pluginCopies.reason.installed": "Installed in {detail}",
   "pluginCopies.reason.unreadable": "Could not check whether {detail} uses it",
   "pluginCopies.reason.unfinished": "An update of it did not finish",

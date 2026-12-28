@@ -5088,7 +5088,7 @@
   "pluginCopies.failed": "منتقل نشد: {count}",
   "pluginCopies.reason.in-use": "در حال استفاده",
   "pluginCopies.reason.referenced": "هنوز در {detail} نام برده شده است",
-  "pluginCopies.reason.omp": "Oh My Pi هنوز آن را در {detail} نگه داشته است. skillshare plugin prune --target omp می‌تواند آن را حذف کند",
+  "pluginCopies.reason.omp": "Oh My Pi هنوز آن را در {detail} نگه داشته است. skillshare plugin prune --target {target} می‌تواند آن را حذف کند",
   "pluginCopies.reason.installed": "نصب‌شده در {detail}",
   "pluginCopies.reason.unreadable": "نمی‌توان بررسی کرد که {detail} از آن استفاده می‌کند یا نه",
   "pluginCopies.reason.unfinished": "به‌روزرسانی آن کامل نشد",

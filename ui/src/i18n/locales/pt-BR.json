@@ -5088,7 +5088,7 @@
   "pluginCopies.failed": "Não foi possível mover: {count}",
   "pluginCopies.reason.in-use": "Em uso",
   "pluginCopies.reason.referenced": "{detail} ainda a menciona",
-  "pluginCopies.reason.omp": "O Oh My Pi ainda a mantém em {detail}. skillshare plugin prune --target omp pode removê-la",
+  "pluginCopies.reason.omp": "O Oh My Pi ainda a mantém em {detail}. skillshare plugin prune --target {target} pode removê-la",
   "pluginCopies.reason.installed": "Instalado em {detail}",
   "pluginCopies.reason.unreadable": "Não foi possível verificar se {detail} a usa",
   "pluginCopies.reason.unfinished": "Uma atualização não terminou",

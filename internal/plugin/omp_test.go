@@ -379,8 +379,8 @@ func TestOMPHostBlocksWhenNativeRootOverridesAreSet(t *testing.T) {
 	}
 }
 
-// An OMP account is another config directory; plugins there are not routed (#259), so the
-// account is not offered as a plugin target.
+// An OMP account whose config directory is not a named profile's does not move OMP's plugin
+// store (#259), so the account is not offered as a plugin target.
 func TestOMPAccountsAreNotPluginTargets(t *testing.T) {
 	s := &Service{ConfigPath: filepath.Join(t.TempDir(), "config.yaml"), Accounts: map[string]Account{"omp-work": {Agent: "omp", Dir: t.TempDir()}}}
 	if slices.Contains(s.targets(), "omp-work") || slices.ContainsFunc(s.TargetDefinitions(), func(d TargetDefinition) bool { return d.Target == "omp-work" }) {

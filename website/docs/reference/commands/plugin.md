@@ -518,6 +518,9 @@ skillshare plugin prune --target omp --dry-run -g   # List what would be removed
 skillshare plugin prune --target omp -g             # Remove it
 ```
 
+Each run covers one plugin store. For an [OMP account](#accounts), pass its name, such as
+`--target omp-work`.
+
 Only marketplaces this configuration created are candidates: a `skillshare-*`
 marketplace registered from this configuration's snapshot folder, or a cache folder
 whose snapshot is still there. One stays when this configuration's plugin state

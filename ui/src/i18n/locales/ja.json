@@ -5088,7 +5088,7 @@
   "pluginCopies.failed": "移動できなかったコピー：{count} 件",
   "pluginCopies.reason.in-use": "使用中",
   "pluginCopies.reason.referenced": "{detail} にまだ記載されています",
-  "pluginCopies.reason.omp": "Oh My Pi の {detail} にまだ残っています。skillshare plugin prune --target omp で削除できる場合があります",
+  "pluginCopies.reason.omp": "Oh My Pi の {detail} にまだ残っています。skillshare plugin prune --target {target} で削除できる場合があります",
   "pluginCopies.reason.installed": "{detail} にインストール済み",
   "pluginCopies.reason.unreadable": "{detail} が使っているか確認できません",
   "pluginCopies.reason.unfinished": "前回の更新が完了していません",

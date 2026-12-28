@@ -115,6 +115,19 @@ func (s *Service) ompAccountForProfile(profile string) string {
 	return ""
 }
 
+// ompStoreTarget names the target that manages the plugin store under root: the account of
+// that profile, else the plain target.
+func (s *Service) ompStoreTarget(home, root string) string {
+	for _, name := range s.accountNames() {
+		if profile, ok := s.Accounts[name].ompProfile(); ok {
+			if roots, err := ompProfileRoots(home, profile); err == nil && (root == roots.configRoot || root == roots.dataRoot) {
+				return name
+			}
+		}
+	}
+	return "omp"
+}
+
 // ompRoots resolves the OMP plugin roots a target manages. An account runs the named profile
 // its config_dir belongs to; the plain target follows OMP_PROFILE/PI_PROFILE.
 func (s *Service) ompRoots(target string) (ompRoots, string, string, map[string]string) {

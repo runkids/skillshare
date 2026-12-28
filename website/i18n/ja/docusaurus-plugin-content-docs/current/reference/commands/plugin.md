@@ -380,6 +380,8 @@ skillshare plugin prune --target omp --dry-run -g   # 削除対象を一覧表�
 skillshare plugin prune --target omp -g             # 削除を実行
 ```
 
+1 回の実行が対象にするのは 1 つの plugin ストアです。[OMP アカウント](#accounts)の場合は、`--target omp-work` のようにその名前を指定します。
+
 候補になるのは、この設定が作成したマーケットプレイスだけです。この設定のスナップショットフォルダから登録された `skillshare-*` マーケットプレイス、またはスナップショットがまだ残っている cache フォルダが対象です。次のいずれかに該当する場合は残されます。この設定の plugin 状態がそのマーケットプレイスをまだ指している、OMP がインストール済みとして一覧表示している、または次のいずれかがレジストリエントリまたは `node_modules` リンクでその cache を参照している場合です。
 
 - ユーザー plugin レジストリ

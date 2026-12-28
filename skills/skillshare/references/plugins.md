@@ -189,7 +189,7 @@ Updates and removals can leave old plugin copies in Skillshare's state folder.
 nothing uses to the trash: not named by its plugin state or a tool's own settings, not listed as
 installed, and unchanged. The rest stay with a `reason`. Preview with `--dry-run` and show the
 user the list first: without a terminal, prune does not ask. Copies OMP still lists are left to
-`plugin prune --target omp`. `skillshare trash restore plugin-copies/<hash>/<copy>`, the name
+`plugin prune --target omp`, or `--target <account>` for the store of an OMP account. `skillshare trash restore plugin-copies/<hash>/<copy>`, the name
 `trash list` shows, puts a copy back; do not delete these folders by hand.
 
 ## Additional formats and scopes

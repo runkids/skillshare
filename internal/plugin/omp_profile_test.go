@@ -267,3 +267,36 @@ func TestOMPProfileXDGDataRoot(t *testing.T) {
 		t.Fatalf("with XDG profile root: %q", h.ompCacheRoot)
 	}
 }
+
+// The hint for a copy an OMP store still keeps names the target that manages that store: the
+// plain target cannot clean up a profile that belongs to an account.
+func TestPluginCopyKeptByOMPNamesTheTargetToPrune(t *testing.T) {
+	const name = "skillshare-demo-0123456789abcdef"
+	for store, want := range map[string]string{
+		".omp":                   "omp",
+		".omp/profiles/work":     "omp-work",
+		".omp/profiles/personal": "omp",
+		"xdg/omp/profiles/work":  "omp-work",
+	} {
+		t.Run(store, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			if strings.HasPrefix(store, "xdg") {
+				if runtime.GOOS == "windows" {
+					t.Skip("OMP uses XDG folders on Linux and macOS only")
+				}
+				t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg"))
+			}
+			s := &Service{StateDir: filepath.Join(home, "state"), Accounts: map[string]Account{"omp-work": {Agent: "omp", Dir: filepath.Join(home, ".omp", "profiles", "work", "agent")}}}
+			writeFile(t, home, store+"/plugins/marketplaces.json", name)
+			registries, unreadable := s.copyRegistries()
+			if unreadable != "" {
+				t.Fatalf("unreadable: %s", unreadable)
+			}
+			if reason, _, target := copyReference(registries, name); reason != CopyOMP || target != want {
+				t.Fatalf("reason %q target %q, want %q", reason, target, want)
+			}
+		})
+	}
+}

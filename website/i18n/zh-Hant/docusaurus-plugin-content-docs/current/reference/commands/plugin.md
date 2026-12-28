@@ -381,6 +381,8 @@ skillshare plugin prune --target omp --dry-run -g   # 列出將被移除的內�
 skillshare plugin prune --target omp -g             # 移除
 ```
 
+每次執行只處理一個 plugin store。若是 [OMP 帳號](#accounts)，請傳入它的名稱，例如 `--target omp-work`。
+
 只有此設定建立的 marketplace 才是候選：從此設定的快照資料夾註冊的 `skillshare-*` marketplace，或快照仍在的 cache 資料夾。若此設定的 plugin 狀態仍指向它、OMP 將它列為已安裝，或下列任一來源以 registry 項目或 `node_modules` 連結參照其 cache，就會保留：
 
 - user plugin registry；
