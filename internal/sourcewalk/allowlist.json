@@ -760,6 +760,14 @@
     "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
   },
   {
+    "file": "internal/plugin/omp_remove.go",
+    "function": "ompCacheLinked",
+    "callee": "os.ReadDir",
+    "root": "modules",
+    "reason": "plugin",
+    "note": "Look for an OMP runtime link into a removed plugin's cache, not the skills source"
+  },
+  {
     "file": "internal/plugin/pi_extensions_discover.go",
     "function": "(*piLayout).autoEntries",
     "callee": "(*os.File).ReadDir",
