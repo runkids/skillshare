@@ -165,6 +165,29 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
 		}
 
+		deliver := func() error {
+			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+				return err
+			}
+			delete(manifest.Rewritten, activeName)
+			if rewriteName != "" {
+				sum, err := DirChecksumWithIgnore(targetSkillPath, copyHashPatterns(ignorePatterns))
+				if err != nil {
+					return err
+				}
+				if manifest.Rewritten == nil {
+					manifest.Rewritten = make(map[string]string)
+				}
+				manifest.Rewritten[activeName] = sum
+			}
+			manifest.Managed[activeName] = srcChecksum
+			recordNaming()
+			if stampErr == nil {
+				manifest.Mtimes[activeName] = currentStamp
+			}
+			return nil
+		}
+
 		// Check what exists at the target path
 		targetInfo, lstatErr := os.Lstat(targetSkillPath)
 		exists := lstatErr == nil
@@ -196,13 +219,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								fmt.Fprintf(DiagOutput, "[dry-run] Would replace non-directory entry with copy: %s\n", activeName)
 							}
 						} else {
-							if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+							if err := deliver(); err != nil {
 								return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-							}
-							manifest.Managed[activeName] = srcChecksum
-							recordNaming()
-							if stampErr == nil {
-								manifest.Mtimes[activeName] = currentStamp
 							}
 						}
 						result.Updated = append(result.Updated, activeName)
@@ -225,6 +243,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
+				if !force && manifest.KeepCopy(activeName, targetSkillPath, ignorePatterns) {
+					result.Skipped = append(result.Skipped, activeName)
+					result.KeptLocal = append(result.KeptLocal, activeName)
+					continue
+				}
 				if isManaged || force {
 					// Managed or forced — overwrite
 					if HoldsSource(targetSkillPath, skill.SourcePath) {
@@ -235,13 +258,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 							fmt.Fprintf(DiagOutput, "[dry-run] Would update copy: %s\n", activeName)
 						}
 					} else {
-						if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+						if err := deliver(); err != nil {
 							return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-						}
-						manifest.Managed[activeName] = srcChecksum
-						recordNaming()
-						if stampErr == nil {
-							manifest.Mtimes[activeName] = currentStamp
 						}
 					}
 					result.Updated = append(result.Updated, activeName)
@@ -269,13 +287,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, dest)
 			}
 		} else {
-			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+			if err := deliver(); err != nil {
 				return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-			}
-			manifest.Managed[activeName] = srcChecksum
-			recordNaming()
-			if stampErr == nil {
-				manifest.Mtimes[activeName] = currentStamp
 			}
 		}
 		result.Copied = append(result.Copied, activeName)
@@ -321,6 +334,25 @@ func setCopiedName(skillFile, name string) error {
 	return nil
 }
 
+const EditedRemovalReason = "edited copy or unverifiable contents (sync --force to remove)"
+
+// KeepOrphanCopy allows stale manifest entries for missing copies to be cleared.
+func (m *Manifest) KeepOrphanCopy(name, path string) bool {
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return false
+	}
+	return m.KeepCopy(name, path, nil)
+}
+
+func (r *PruneResult) keepEditedCopy(m *Manifest, name, path string) bool {
+	if !m.KeepOrphanCopy(name, path) {
+		return false
+	}
+	r.Warnings = append(r.Warnings, name+": kept "+EditedRemovalReason)
+	r.LocalDirs = append(r.LocalDirs, name)
+	return true
+}
+
 // PruneOrphanCopies removes managed copies that no longer exist in source.
 func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	allSourceSkills, err := DiscoverSourceSkills(sourcePath)
@@ -328,7 +360,7 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, true, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, false, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
@@ -337,9 +369,9 @@ func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills 
 	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, dryRun)
 }
 
-// pruneOrphanCopiesWithConfig keeps a link that replaced a copy unless force is
-// set, and the copies of an empty source folder when keepEmpty is; see EmptySources.
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, force, keepEmpty, dryRun bool) (*PruneResult, error) {
+// pruneOrphanCopiesWithConfig keeps live external links that replaced copies.
+// With keepEmpty it also preserves copies of empty source folders.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, force, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -352,7 +384,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	if err != nil {
 		return nil, err
 	}
-	validTargetNames := resolution.ValidTargetNames()
+	validTargetNames := resolution.NamesToKeep("copy", targetPath, manifest)
 	legacyNames := resolution.LegacyNames("copy", targetPath, manifest)
 
 	var empty *EmptySources
@@ -370,7 +402,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		}
 
 		entryPath := filepath.Join(targetPath, entryName)
-		if !force && manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
+		if manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
 			continue
 		}
 		if sources == nil {
@@ -379,7 +411,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		if sources.holds(entryPath) {
 			continue // a source kept inside the target
 		}
-		if empty.Keeps(entryName) {
+		if empty.Keeps(entryName) || (!force && result.keepEditedCopy(manifest, entryName, entryPath)) {
 			continue
 		}
 		if dryRun {

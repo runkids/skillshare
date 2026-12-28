@@ -965,7 +965,7 @@ func HasRemoteSkillDirs(repoPath, remoteBranch string) (bool, error) {
 }
 
 // HasLocalContent reports whether the repo root has a directory besides .git,
-// or any tracked or non-ignored file besides the scaffold .gitignore. Files
+// or any tracked or non-ignored file besides the Git scaffold. Files
 // count because agents and extras repos keep their content as root-level
 // files; ignored files (.DS_Store) do not. Directories always count, so a
 // root-scope repo (skills/, agents/) keeps merging rather than resetting.
@@ -987,6 +987,9 @@ func HasLocalContent(repoPath string) (bool, error) {
 		return false, fmt.Errorf("list local files: %w", err)
 	}
 	for _, path := range strings.Split(string(out), "\x00") {
+		if path == ".gitattributes" && hasDefaultAttributes(repoPath) {
+			continue
+		}
 		if path != "" && path != ".gitignore" {
 			return true, nil
 		}

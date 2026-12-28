@@ -108,7 +108,7 @@ If the note is still unindexed after saving, choose **Add it**, check the propos
 
 Choose **N items to check** to open **Memory check**. For a broken link, review any suggested replacement or removal and choose **Fix this**. Edit the Markdown yourself if no suggestion fits.
 
-The tree lists titles in nested folders. After an external edit, choose **Memory tools → Refresh**. Open **More actions** beside **Edit** to switch between **View source** and **View preview**, copy the file path, open **History**, move or rename the note, or delete it. Relative links open other notes in the viewer.
+The tree lists titles in nested folders. After an external edit, select **Refresh** beside the search box. Open **More actions** beside **Edit** to switch between **View source** and **View preview**, copy the file path, open **History**, move or rename the note, or delete it. Relative links open other notes in the viewer.
 
 ![English two-pane Memory browser with wiki expanded](/img/memory-tree-demo.png)
 
@@ -119,7 +119,7 @@ with file paths and line numbers. The tree keeps all notes and collapses on
 narrow screens. Select a passage or a note in the tree to open it and clear
 the search. Turn on **Include superseded notes** to search older decisions.
 
-Open **Memory tools → Notes for a new conversation**. Enter a task, choose which passages to include, and check the length before copying the summary.
+At the top of the Memory tab, choose **Notes for a new conversation**. Enter a task, choose which passages to include, check the text to paste, and copy it.
 
 For unfinished work, choose **Handoffs → New handoff** in global or project mode. Check the snapshot and destination before saving. Choose **Copy for an agent** and paste the result into a new conversation. When the work is done, choose **Close handoff**. To claim a handoff, use `resume --claim` in the CLI.
 
@@ -142,7 +142,7 @@ a deleted note.
 
 ## Try and organize memory
 
-Connect at least one target, then choose **Memory tools → Check that they can read**.
+Connect at least one target, then choose **Check that they can read** at the top of the Memory tab.
 
 1. Copy the first prompt into the current conversation. It asks the agent to add a temporary `memory-check` line to this source's `INDEX.md`, preserving other content.
 2. Open a fresh conversation, in the same or another connected tool, and copy the second prompt. It contains the source path but not the verification value. Check the actual file read event, full path, and returned value against step 1.
@@ -150,15 +150,15 @@ Connect at least one target, then choose **Memory tools → Check that they can 
 
 Compare the response yourself. Skillshare copies prompts and relies on your assessment. The test checks an explicit read and cannot establish automatic loading.
 
-Choose **Memory tools → Ask an agent to tidy up → Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
+At the top of the Memory tab, choose **Ask an agent to tidy up → Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
 
 Paste the organization prompt into the conversation you want to review. It uses the current conversation, available tool results and only session logs you provide to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review.
 
 Choose **Dream** to compare saved notes and lessons across sessions, find recurring patterns, and propose duplicate, stale, contradictory, or broken-link cleanup. Saved notes with multi-session provenance are enough; raw transcripts are optional. Missing evidence limits the conclusions and must be reported. Inspired by [Agent Memory Repo](https://cognition.com/agent-memory-repo), this workflow keeps execution in your host agent.
 
-Full prompts are collapsed by default; **View full prompt** opens them. **Copy for agent** copies the complete prompt, including the source path and project/shared scope. With the updated built-in Skillshare skill installed in your host, you can instead ask it to review this session or dream over the selected notes directly. The skill checks the resolved source, proposes exact paths and edits for approval, and uses versioned writes and backups. It needs no new journal or mandatory transcript archive; host-scheduled reviews return proposals only.
+The dialog shows the full prompt. **Copy for agent** copies all of it, including the source path and project/shared scope. With the updated built-in Skillshare skill installed in your host, you can instead ask it to review this session or dream over the selected notes directly. The skill checks the resolved source, proposes exact paths and edits for approval, and uses versioned writes and backups. It needs no new journal or mandatory transcript archive; host-scheduled reviews return proposals only.
 
-Memory tools remain disabled until the source scope is confirmed; project mode also needs the project directory. Both review prompts require version-checked Skillshare CLI writes with backups and stop on a source mismatch, unavailable CLI, or conflict.
+Copying these prompts stays disabled until the source scope is confirmed; project mode also needs the project directory. Both review prompts require version-checked Skillshare CLI writes with backups and stop on a source mismatch, unavailable CLI, or conflict.
 
 Updated reading guidance suggests a useful retrospective or Dreaming opportunity once when repeated corrections or conflicting notes appear. It does not start a review. Skillshare never launches or schedules agents.
 
@@ -198,9 +198,9 @@ review guidance after moving an absolute source or changing its location.
 
 ## Advanced fallback: copy guidance yourself
 
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+In **Let targets read these notes**, open **Settings**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 
-![Memory tools menu with Copy guidance](/img/memory-guidance-demo.png)
+![Memory connection settings with Copy guidance](/img/memory-guidance-demo.png)
 
 You can instead create shared instructions in **Extras → AGENTS.md** and connect
 them through that page's existing workflow. Review its connection modes and

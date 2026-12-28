@@ -177,6 +177,10 @@ func renameManifestEntry(manifest *Manifest, oldName, newName, oldNaming string)
 		manifest.Mtimes[newName] = mtime
 		delete(manifest.Mtimes, oldName)
 	}
+	if sum, ok := manifest.Rewritten[oldName]; ok {
+		manifest.Rewritten[newName] = sum
+		delete(manifest.Rewritten, oldName)
+	}
 	delete(manifest.Naming, oldName)
 	manifest.Naming[newName] = oldNaming
 	if origin, ok := manifest.Origins[oldName]; ok {

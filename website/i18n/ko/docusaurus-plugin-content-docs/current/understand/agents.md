@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent별 targets:** 선택적인 `targets` 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 그 밖의 target은 sync하는 모드(project 또는 global)에서 기본 agents 폴더가 나열된 target과 같을 때만 일치하며, skills 폴더만 같은 경우는 해당하지 않습니다. 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: [claude]`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
+**Agent별 targets:** 선택적인 `targets` 필드에 지정한 이름 또는 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 그 밖의 target은 sync하는 모드(project 또는 global)에서 기본 agents 폴더가 나열된 target과 같을 때만 일치하며, skills 폴더만 같은 경우는 해당하지 않습니다. 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: claude`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
 
 **이름 짓기 규칙:**
 - 파일 이름이 agent 이름을 결정: `tutor.md` = "tutor"
@@ -169,6 +169,8 @@ targets:
 - 실패한 agent는 보고되고 기록되지 않으며, 다른 agent는 계속 sync됩니다. `.skillshare-manifest.json`에 기록된 이전 변환 결과와, merge mode에서 만든 agents source 링크는 삭제됩니다. 직접 작성하거나 수정한 파일, 기록을 남기지 않던 버전의 변환 결과처럼 그 밖의 파일은 그대로 남습니다.
 
 웹 대시보드에서는 target의 **Agents** 탭에서 이를 설정합니다.
+
+Agent의 `tools`가 텍스트나 목록이면(예: `tools: Read, Grep`) OpenCode가 시작되지 않을 수 있습니다. 확장 기능이 없으면 merge 및 copy 모드는 경고를 표시하고 OpenCode에서 해당 Agent를 건너뜁니다. `tools`가 매핑이거나 없는 Agent는 계속 동기화됩니다. symlink 모드는 폴더를 그대로 둡니다. 기존 링크에 호환되지 않는 파일이 있으면 merge 또는 copy로 전환한 후 다시 동기화하세요.
 
 **`opencode-agents`**는 Claude 스타일 agent를 [OpenCode](https://opencode.ai/docs/agents/)용으로 변환합니다. OpenCode가 문서화한 필드(`description`, `mode`, `model`, `temperature`, `top_p`, `steps`, `permission`, `hidden`, `color`, `prompt`)만 유지하며, `mode`가 없으면 `mode: subagent`를 추가합니다. `provider/model-id` 형식이 아닌 `model`은 제거하고, `description`이 없으면 실패합니다. Claude의 `tools:`, `disallowedTools:`, `permissionMode:` 중 하나를 설정한 agent는 추측해서 처리하는 대신 실패합니다: `permission:`과 `targets: [opencode]`를 사용하는 OpenCode 변형을 따로 작성하세요.
 

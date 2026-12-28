@@ -185,7 +185,7 @@ func summarizeBatchUninstall(results []batchUninstallItemResult) (summary batchU
 	return summary, status, firstErr
 }
 
-// resolveBatchUninstallItem resolves a flat name from the dashboard to a
+// resolveBatchUninstallItem resolves a name or relative path from the dashboard to a
 // tracked repo or a skill.
 func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, source string, walk sourcewalk.Options, name string) (uninstall.Item, error) {
 	if !validSourceName(name) {
@@ -371,7 +371,7 @@ func uninstallErrorMessage(r uninstall.Result) string {
 // ponytail: scan per requested name; index discovery if large batches become slow.
 func resolveUninstallSkill(discovered []sync.DiscoveredSkill, name string) (*sync.DiscoveredSkill, error) {
 	for i := range discovered {
-		if discovered[i].FlatName == name {
+		if discovered[i].FlatName == name || discovered[i].RelPath == name {
 			return &discovered[i], nil
 		}
 	}

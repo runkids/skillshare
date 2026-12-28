@@ -100,6 +100,8 @@ only** 之前显示预览。Remove 还提供 **Stop managing**，效果与 `--ke
 会取消待处理的草稿。Restore 会预览并确认
 对 Agent 条目所做的更改；它不会重写 source 定义。
 
+如果多个服务器指定了已删除的账号，请用 `mcp edit` 或 `mcp remove` 逐一修正。修正最后一项后才能选择 **Save and sync**。
+
 不带 server 名称的 import 支持多选。无效的候选项会被跳过；已存在的 source 名称会被跳过，
 除非指定了 `--replace`。为整批操作选择一组兼容的接收方 client。
 整批数据会先经过验证，然后 source 只被保存一次；
@@ -200,13 +202,13 @@ skillshare mcp edit docs --target claude   # 把它加回来
 
 - **不写 `targets` 则是另一回事。** 此时该 server 会继承 `mcp.targets`，如果
   那个列表也是空的，它就会被拒绝。在仪表盘中，
-  展开 server 行后的 **改回沿用默认值** 会移除它自己的列表（无论是否为空）。有默认值可沿用时才会出现；
+  展开 server 行后的 **改用默认目标** 会移除它自己的列表（无论是否为空）。有默认目标可用时才会出现；
   只在指定项目加载的 server 跟着各项目的目标走，不提供这个操作。编辑对话框会在 **目标** 旁显示
-  **沿用默认值** 或 **自定义**，并提供同一个链接。在行、对话框或 Agent 的 **MCP** 分页打开期间，
-  沿用默认值的 server 即使取消再勾回某个 Agent，也会继续沿用。
+  **使用默认目标** 或 **自定义**，并提供同一个链接。在行、对话框或 Agent 的 **MCP** 分页打开期间，
+  使用默认目标的 server 即使取消再勾回某个 Agent，也会继续使用默认目标。
 - `none` 不能与 client 一起使用。
 - 在终端的选择菜单中，不选择任何 client 直接确认。在仪表盘中，取消勾选
-  所有 client；该 server 会被标记为 **不同步到 Agent**。
+  所有 client；该 server 的名称下面会显示 **没有同步到任何 Agent**。
 - 对 project 的 server 以及 `mcp.projects` 下的 server，行为相同。
 - `disabled` 条目仍然需要至少一个 client，因为它必须在某个地方把该 server
   关闭。
@@ -260,7 +262,7 @@ JSON 条目会按照文件自身的缩进方式，逐字段单独一行写入。
 按分行格式写入。它不拥有的条目，以及由人工手动格式化的条目，会保留原有的格式。
 
 仪表盘只提供当前作用域和主机平台下可用的目标位置。每个 server 是
-一行，右侧的计数按钮显示它会写入的 client 的 logo，并会打开该 server 的完整 client 列表。沿用默认值的 server 会以 **沿用默认值** 取代计数。仅限 Global 的 client
+一行，右侧的计数按钮显示它会写入的 client 的 logo，并会打开该 server 的完整 client 列表。使用 **默认目标** 的 server 会在名称下面说明。仅限 Global 的 client
 在 project mode 中无法被选中。右侧的 **Sync** 框列出了尚未写入的
 更改：勾选某个 client 只会编辑 source。**Sync MCP** 会列出这些更改，并在你确认后
 只写入 MCP 配置文件，同时为每个文件保留一份备份。同一个框中分隔线下方，
@@ -536,6 +538,8 @@ skillshare sync mcp
 
 ## 通过 global 配置管理多个项目 {#manage-several-projects-from-the-global-config}
 
+如果 `mcp.projects` 列出的文件夹不存在，同步时会显示路径并跳过该文件夹，不会创建它。其他项目和全局条目仍会同步。文件夹回到原路径后，同步会恢复管理其中的条目。
+
 Project mode 会把每个项目的 MCP 设置保存在该项目的
 `.skillshare/config.yaml` 中，并且需要在该文件夹内同步。如果你更希望
 把所有项目放在同一个地方，可以在 **global** 配置的 `mcp.projects` 下列出这些项目文件夹。
@@ -725,9 +729,9 @@ server，请在 Skillshare 中关闭，这会移除 override。
   **Only in this project** 列出只存在于该项目中的 server。
 - 在 MCP 页面上，server 的对话框有 **Loads in**：**Every project**，或 **Chosen
   projects**。只要有共享 server，列表就会分成 **Global** 和 **Only in chosen projects** 两区，共享 server 的行会显示 **N projects**。展开该行，或在对话框中选择 **Chosen projects**，会为 `mcp.projects` 的每个根目录列出一个勾选框。**Save** 会一次性在所有勾选或取消勾选的根目录的 `use` 中加入或移除该名称。**Add folder…** 会加入尚未列出的根目录；它没有自己的 `targets`，所以使用 `mcp.targets`。若某个根目录自己定义了同名 server，会标上 **Has its own** 和该名称。每个列出的根目录上的箭头会打开该项目的 **MCP** 标签页；它会等到勾选（在对话框中还包括其他字段）已保存或放弃后才执行。
-- 使用共享 server 的项目可以 [override](#override-a-shared-server) 其中一部分设置。在 MCP 页面展开该行，每个使用该 server 的项目都会显示它的 override；若项目继承了 Pi 的 tool exposure，则显示该值，并带有 **Override** 或 **Edit override**；行标题会统计 override 的数量。server 对话框中的项目列表也显示相同内容，但没有按钮。在项目的 **MCP** 标签页上，被 override 的 server 会带 **Overridden** 标签，其下一行说明该项目改了什么，铅笔按钮会打开同一个对话框。对话框以只读方式显示连接，并提供 Agents、**Pi tool exposure**（只有 Pi 会读取，其信息图标也这样说明）和 tool policy，三者在你选择值之前都跟随 MCP 页面；**Reset to default** 可清除其中一项。保存会替换该根目录的 override，并保留对话框不显示的设置，例如其他 `piOptions` 或 `options`。当共享 server 设置了 Pi 的 `toolExposure` 时，工具会被锁定，因为 Pi 不接受与它并用的 tool policy。
+- 使用共享 server 的项目可以 [override](#override-a-shared-server) 其中一部分设置。在 MCP 页面展开该行，每个使用该 server 的项目都会显示它的 override；若项目继承了 Pi 使用工具的方式，则显示该方式，并带有 **Override** 或 **Edit override**；行标题会统计 override 的数量。server 对话框中的项目列表也显示相同内容，但没有按钮。在项目的 **MCP** 标签页上，被 override 的 server 会带 **Overridden** 标签，其下一行说明该项目改了什么，铅笔按钮会打开同一个对话框。对话框以只读方式显示连接，并提供 Agents、**Pi 怎么使用这个 MCP 的工具**（只有 Pi 会读取，其信息图标也这样说明）和 tool policy，三者在你选择值之前都跟随 MCP 页面；**Reset to default** 可清除其中一项。保存会替换该根目录的 override，并保留对话框不显示的设置，例如其他 `piOptions` 或 `options`。当共享 server 设置了 Pi 的 `toolExposure` 时，工具会被锁定，因为 Pi 不接受与它并用的 tool policy。
 - Pi 在该项目中加载的 global server，在项目的 **MCP** 标签页上也有同样的铅笔按钮，
-  用于 [override Pi 的 exposure](#override-a-global-server)。它的对话框只提供 **Pi tool exposure**。
+  用于 [override Pi 的 exposure](#override-a-global-server)。它的对话框只提供 **Pi 怎么使用这个 MCP 的工具**。
   在 MCP 页面上，该 server 的行会统计这些 override，并列出每个项目及其改动，点项目链接可打开它的 **MCP** 标签页。
 - 已关闭的 server 会显示它在哪些 Agent 中被关闭的 logo。已开启的 server 会显示加载它的 Agent；
   被同名的项目 server 取代时则不显示。如果项目的某个 Agent 没有
@@ -738,7 +742,7 @@ server，请在 Skillshare 中关闭，这会移除 override。
   以及文件已在 project 中的其他 Agent，附带文件名和 **Copy path**。**View file**、**Open folder** 和 **Open in editor** 与 MCP 页面相同。
 - 该标签页 Sync 框中的 **Sync MCP** 会写入整个 MCP 计划，并说明其中有多少更改
   位于此项目之外。项目页面顶部的 **Sync project** 只写入此项目的 skills、agents、extras 和 MCP。
-- **默认值** 位于 **MCP** 标签页底部，用于编辑 `mcp.targets`。
+- **默认目标** 位于 **MCP** 标签页底部，用于编辑 `mcp.targets`。
 - 当项目自己的 Agent 文件中有 Skillshare 未管理的 server 时，该标签页会在列表上方
   说明这一点，并提供 **Import**。参见[下文](#unmanaged-servers)。
 
@@ -1247,7 +1251,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 如果 `deny` 列表移除了 `allow` 保留的所有工具，就会报错。`disabled` 条目不能设置
 `tools`。这两个标志可用于 `mcp add`、`mcp edit` 和 `mcp import`；列表用逗号分隔，
 空值会清除对应的部分。Pi 如何提供工具不属于策略：那是 Pi 的 `exposure`，在
-[`piOptions`](#pi-options) 中设置。仪表盘的 MCP 列表会用标签显示非默认的 exposure，例如 `Pi：直接`。
+[`piOptions`](#pi-options) 中设置。exposure 不是默认时，仪表盘的 MCP 列表会在名称下面说明，例如 `direct` 显示为 **Pi 一开始就加载工具**。server 在 Pi 中关闭，或 `hidden` 搭配仍允许的工具时，不会显示这一行。
 
 ### 各 Agent 收到的内容 {#tool-policy-agents}
 
@@ -1435,12 +1439,12 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-在仪表盘中，server 对话框的 Pi 区块有 **描述**、**工具暴露模式** 和 **其他 Pi 设置**。
-当 **其他 Pi 设置** 只包含上方字段所设的内容时，**插入示例** 会向其中添加可编辑的示例字段。**Pi 设置** 和 **工具暴露模式** 旁边的信息图标会解释它们，**Pi 设置** 旁边的链接
+在仪表盘中，server 对话框的 Pi 区块有 **描述**、**Pi 怎么使用这个 MCP 的工具** 和 **其他 Pi 设置**。
+当 **其他 Pi 设置** 只包含上方字段所设的内容时，**插入示例** 会向其中添加可编辑的示例字段。**Pi 设置** 和 **Pi 怎么使用这个 MCP 的工具** 旁边的信息图标会解释它们，**Pi 设置** 旁边的链接
 会打开 Pi 的 MCP 文档。对话框会在你保存之前标出 **其他 Pi 设置** 中的
-`pi-mcp-adapter` 字段。工具区块有设置时，**工具暴露模式** 仍可编辑；此时只有
-**其他 Pi 设置** 中的 `toolExposure` 会被拒绝，因为它由 `tools` 写入。在 server 的 client 列表中，Pi 的开关
-会用简短文字显示暴露模式，例如 `codemode` 显示为 `通过代码`。
+`pi-mcp-adapter` 字段。工具区块有设置时，**Pi 怎么使用这个 MCP 的工具** 仍可编辑；此时只有
+**其他 Pi 设置** 中的 `toolExposure` 会被拒绝，因为它由 `tools` 写入。这个字段的每个选项都会说明它的作用，
+并在行尾显示对应的 `exposure` 值。
 
 ### 从 0.22 升级 Pi {#pi-migration}
 

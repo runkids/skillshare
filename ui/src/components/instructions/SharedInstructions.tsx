@@ -4,7 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronDown,
-  ChevronUp,
   Copy,
   Ellipsis,
   FilePlus,
@@ -32,6 +31,7 @@ import EmptyState from '../EmptyState';
 import { PageSkeleton } from '../Skeleton';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
+import { useCutMotion } from '../../hooks/useCutMotion';
 import { useT, plural } from '../../i18n';
 import { copyText } from '../../lib/copyText';
 import { queryKeys } from '../../lib/queryKeys';
@@ -259,6 +259,7 @@ function FilePanel({
     enabled: !deleting,
   });
   const [expanded, setExpanded] = useState(false);
+  const { box: previewBox, mark: markPreview } = useCutMotion(expanded);
   // The card is read-only: Preview renders it (the default), Source shows the text as written.
   const [view, setView] = useState<'source' | 'preview'>('preview');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -615,7 +616,11 @@ function FilePanel({
         onSyncAll={staleCount > 0 ? syncAll : undefined}
       >
         {locations.length > 0 && (
-          <div className="contents" role="group" aria-label={t('instructions.locations.title')}>
+          <div
+            className="contents [&:not(:first-child)>.ss-r:first-child]:[border-top:var(--sep)]"
+            role="group"
+            aria-label={t('instructions.locations.title')}
+          >
             <LocationRows
               name={name}
               locations={locations}
@@ -628,7 +633,7 @@ function FilePanel({
             />
           </div>
         )}
-        <div className="ss-r !min-h-12 flex-wrap !gap-3">
+        <div className="ss-r !min-h-12 flex-wrap !gap-3 not-first:[border-top:var(--sep)]">
           <FolderPlus size={15} className="shrink-0 text-ink-3" />
           <span className="min-w-0 flex-[1_1_200px] text-[12.5px] text-ink-2">
             {t('instructions.elsewhere.hint')}
@@ -654,10 +659,16 @@ function FilePanel({
               variant="ghost"
               size="sm"
               aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => {
+                markPreview();
+                setExpanded(!expanded);
+              }}
             >
               {t(expanded ? 'instructions.preview.collapse' : 'instructions.preview.expand')}
-              {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              <ChevronDown
+                size={14}
+                className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+              />
             </Button>
           )}
         </BoxHeader>
@@ -665,39 +676,49 @@ function FilePanel({
           <div className="px-[18px] py-3 text-[13px] text-bad">
             {instructionsErrorMessage(content.error, t)}
           </div>
-        ) : view === 'preview' ? (
-          // The memory card scrolls with the text and sits where its part is in the file.
-          <div className={expanded ? '' : 'ss-cut max-h-[230px] overflow-y-auto'}>
-            {(memory.before.trim() || !memory.mode) && (
-              <InstructionsPreview content={memory.before} names={[]} className="" />
-            )}
-            {memory.mode && (
-              <div className="mx-6 mb-5 flex flex-wrap items-center gap-3 rounded-[var(--r-inner)] border border-dashed first:mt-5 border-line-2 px-4 py-3">
-                <NotebookText size={16} className="shrink-0 text-ink-3" />
-                <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
-                    {t('instructions.memory.title')}
-                    <span className="ss-tag">{t(`memory.way.${memory.mode}`)}</span>
-                  </span>
-                  <span className="text-[12.5px] text-ink-2">{t('instructions.memory.hint')}</span>
-                </span>
-                <Link to="?tab=memory" className="ss-btn ghost sm">
-                  {t('instructions.memory.open')}
-                </Link>
-              </div>
-            )}
-            {memory.after.trim() && (
-              <InstructionsPreview content={memory.after} names={[]} className="!pt-0" />
-            )}
-          </div>
         ) : (
           // Collapsed, both views scroll inside the same height; expanded shows everything.
-          <pre
-            className={`px-[18px] pt-3 pb-3.5 font-mono text-[12.5px] leading-[1.7] whitespace-pre-wrap text-ink ${expanded ? '' : 'ss-cut max-h-[230px] overflow-y-auto'}`}
-            style={{ overflowWrap: 'anywhere' }}
+          <div
+            key={view}
+            ref={previewBox}
+            className={expanded ? '' : 'ss-cut max-h-[230px] overflow-y-auto'}
           >
-            {lines.join('\n') || ' '}
-          </pre>
+            {view === 'preview' ? (
+              // The memory card scrolls with the text and sits where its part is in the file.
+              <>
+                {(memory.before.trim() || !memory.mode) && (
+                  <InstructionsPreview content={memory.before} names={[]} className="" />
+                )}
+                {memory.mode && (
+                  <div className="mx-6 mb-5 flex flex-wrap items-center gap-3 rounded-[var(--r-inner)] border border-dashed first:mt-5 border-line-2 px-4 py-3">
+                    <NotebookText size={16} className="shrink-0 text-ink-3" />
+                    <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+                        {t('instructions.memory.title')}
+                        <span className="ss-tag">{t(`memory.way.${memory.mode}`)}</span>
+                      </span>
+                      <span className="text-[12.5px] text-ink-2">
+                        {t('instructions.memory.hint')}
+                      </span>
+                    </span>
+                    <Link to="?tab=memory" className="ss-btn ghost sm">
+                      {t('instructions.memory.open')}
+                    </Link>
+                  </div>
+                )}
+                {memory.after.trim() && (
+                  <InstructionsPreview content={memory.after} names={[]} className="!pt-0" />
+                )}
+              </>
+            ) : (
+              <pre
+                className="px-[18px] pt-3 pb-3.5 font-mono text-[12.5px] leading-[1.7] whitespace-pre-wrap text-ink"
+                style={{ overflowWrap: 'anywhere' }}
+              >
+                {lines.join('\n') || ' '}
+              </pre>
+            )}
+          </div>
         )}
       </div>
 

@@ -200,20 +200,20 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
 			}
 			i++
-			result.opts.AgentNames = strings.Split(args[i], ",")
+			result.opts.AgentNames = append(result.opts.AgentNames, strings.Split(args[i], ",")...)
 			result.opts.Kind = "agent"
 		case arg == "--skill" || arg == "-s":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--skill requires a value")
 			}
 			i++
-			result.opts.Skills = strings.Split(args[i], ",")
+			result.opts.Skills = append(result.opts.Skills, strings.Split(args[i], ",")...)
 		case arg == "--exclude":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--exclude requires a value")
 			}
 			i++
-			result.opts.Exclude = strings.Split(args[i], ",")
+			result.opts.Exclude = append(result.opts.Exclude, strings.Split(args[i], ",")...)
 		case arg == "--into":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--into requires a value")

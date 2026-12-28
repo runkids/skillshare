@@ -300,3 +300,44 @@ func TestOpenCodeImportedUpdateSkipsAPackageOpenCodeNoLongerLists(t *testing.T) 
 		t.Fatalf("changes = %+v %v, want plugins.skip.opencodeNotConfigured", p.Changes, err)
 	}
 }
+
+func TestRemoveDeletedAccountForgetsReceiptWithoutNativeCalls(t *testing.T) {
+	var calls []string
+	s := accountPluginService(t, &calls)
+	if err := os.WriteFile(s.ConfigPath, []byte("plugins:\n  packages:\n    demo:\n      bindings:\n        claude-work:\n          id: demo@market\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := d.state.Bindings["demo"]["claude-work"]
+	local.Applied, local.Legacy = local.Legacy, nil
+	if local.Applied == nil {
+		t.Fatal("missing legacy receipt")
+	}
+	d.putLocal("demo", "claude-work", local)
+	if err := s.saveState(d); err != nil {
+		t.Fatal(err)
+	}
+	delete(s.Accounts, "claude-work")
+	r := Request{Action: "remove", Name: "demo"}
+	packages, err := s.BoundPackagesFor(t.Context(), r)
+	if err != nil || len(packages["demo"].Bindings) != 1 {
+		t.Fatalf("picker: %v, %v", packages, err)
+	}
+	p, err := s.Preview(t.Context(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(t.Context(), r, p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	d, err = s.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.packages) != 0 || len(d.state.Bindings["demo"]) != 0 || len(calls) != 0 {
+		t.Fatalf("packages=%v bindings=%v calls=%v", d.packages, d.state.Bindings, calls)
+	}
+}

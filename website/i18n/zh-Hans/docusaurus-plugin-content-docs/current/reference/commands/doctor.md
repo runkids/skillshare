@@ -296,6 +296,8 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.cl
 
 预览 plugin sync。缺少本机安装或共享 ref 改变时，可能需要获取来源。受阻、跳过（包括需要本机导入）、未完成安装与清理都会显示警告。旧格式读取会保存本机迁移证据，但不修改共享 YAML。新版本检查请使用 `skillshare plugin check`。没有软件包时显示 `info`。
 
+如果无法获取某个 plugin 的来源，doctor 会报告该 plugin 的错误，并列出其他检查结果。
+
 ### 其他
 
 - 没有 `SKILL.md` 文件的 skills

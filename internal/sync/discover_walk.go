@@ -352,7 +352,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 			}
 
 			variantRouting := false
-			if len(targets) == 0 && (opts.parseFrontmatter || opts.collectContext) {
+			if targets == nil && (opts.parseFrontmatter || opts.collectContext) {
 				if variantAgent != "" {
 					targets = []string{variantAgent}
 					variantRouting = true

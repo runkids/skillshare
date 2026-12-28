@@ -49,7 +49,7 @@ COLOR_USAGE = {
     "warn-bg": "Tint behind warn text; warning notes.",
     "bad": "Errors, destructive actions, removed diff lines.",
     "bad-bg": "Tint behind bad text; error notes.",
-    "c-skill": "Kind tile icon for skills (.ss-cat.skill). Kind colors only appear on these small tiles.",
+    "c-skill": "Kind tile icon for skills (.ss-cat.skill). Kind colors only appear on these small tiles and in relation pictures (.ss-rel).",
     "c-skill-bg": "Kind tile background for skills.",
     "c-agent": "Kind tile icon for agents.",
     "c-agent-bg": "Kind tile background for agents.",

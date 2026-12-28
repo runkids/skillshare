@@ -1204,3 +1204,42 @@ func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
 		t.Errorf("preview = %q, %v", got, err)
 	}
 }
+
+func TestInitScopeRepoPreservesAttributes(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		existing, pulling, custom bool
+	}{
+		{"existing repo", true, false, false},
+		{"connecting remote", false, true, false},
+		{"custom rules", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.existing {
+				gitExec(t, dir, "init")
+			}
+			path := filepath.Join(dir, ".gitattributes")
+			const custom = "*.md text eol=lf\n"
+			if tc.custom {
+				if err := os.WriteFile(path, []byte(custom), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := InitScopeRepo(dir, "skills", tc.pulling); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if tc.custom {
+				if local, err := HasLocalContent(dir); err != nil || !local {
+					t.Fatalf("custom attributes must count as local content: %v, %v", local, err)
+				}
+				if err != nil || string(data) != custom {
+					t.Fatalf("existing rules changed: %q, %v", data, err)
+				}
+			} else if !os.IsNotExist(err) {
+				t.Fatalf("unexpected attributes: %q, %v", data, err)
+			}
+		})
+	}
+}

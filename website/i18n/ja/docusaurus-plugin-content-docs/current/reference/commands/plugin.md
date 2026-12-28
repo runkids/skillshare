@@ -61,6 +61,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません**。`sync plugins` を明示的に使うか、`--plugins` を付けて（`sync --all --plugins`）plugin sync を最後のステップとして実行してください。
 
+プラグインのソースにアクセスできない場合、パッケージ名を省略した `plugin check` と `plugin sync` は失敗したプラグイン名を表示し、残りの処理を続けてからゼロ以外の終了コードを返します。置き換え先のソースを取得できない場合は、既存のインストールを維持します。
+
 `sync` は、この環境に CLI がインストールされていない Agent をスキップします。共有 config が一部の環境にしかない Agent に package をバインドしていても動作します。スキップした Agent ごとに `skipped: omp (not installed here)` のような行を 1 行表示し、残りを適用して終了コードは 0 のままです。`--json` では `skippedTargets` に一覧されます。スキップした binding は宣言、レシート、保留中の削除を保持するため、CLI をインストールした後の次の sync で完了します。その source は取得しないため、この環境に存在しなくてもかまいません。そのような環境で `sync --target omp` を指定した場合、インストール済みでも失敗する CLI、ほかのすべてのアクションは、これまでどおりブロックされます。
 
 Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォルダを指定できます。`discover` はリポジトリ、フォルダ、ref を表示します。`add` はそこでマニフェストを読み、`check` と `update` 用にフォルダと ref を保存します。ブランチが消えてもインストール済みのコピーは残ります。Claude ID が変わる場合、プレビューは両方の ID を表示し、重複インストールを防ぎます。設定は自動で引き継がれません。
@@ -153,7 +155,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | `plugin list`, `plugin inspect NAME` | 追加した skill とサーバーとともに **Unpacked plugins (bundles)** の下に一覧される。`--json` には `bundles` キーがある。`plugins:` でネイティブにもインストールされている plugin には、Agent が重複して読み込む可能性があるため印が付く |
 | `plugin check [NAME]` | `up_to_date`、`update_available`、`conflict`、`modified` と、新しい upstream の項目を報告する。何も変更しない。同名のネイティブ plugin がある場合、`NAME --target` はそちらを確認する |
 | `plugin update NAME` または `--all` | ソースを読み直し、audit して、変更を書き込む。`--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold` を受け付ける。`--all` はネイティブ plugin とともに unpack 済み plugin も更新する。同名のネイティブ plugin がある場合、`NAME --target` はそちらを更新する |
-| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる。git またはアーカイブの source から来た skill は、引き続きそこから更新できる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる |
+| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる。git またはアーカイブの source から来た skill は、引き続きそこから更新できる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる。`--target` を付けるとネイティブ plugin の紐付けだけを削除し、同名の展開済み plugin は残します。 |
 | `sync`, `sync plugins` | `sync plugins` はネイティブ plugin のみを扱う。unpack した skill とサーバーを届けるには `skillshare sync`（または `sync --all`）を実行する |
 
 `skillshare update` と `skillshare check` は unpack した skill に触れません。そこで plugin 名を指定すると、`plugin update` または `plugin check` を使うよう促すヒントとともに失敗します。dashboard では [Plugins ページ](./ui.md)で管理できます。

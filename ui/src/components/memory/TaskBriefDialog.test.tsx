@@ -65,7 +65,7 @@ it('copies a brief only once it answers the task typed', async () => {
   const user = userEvent.setup();
   const write = vi.spyOn(navigator.clipboard, 'writeText');
   renderBrief();
-  expect(copyButton()).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Copy for a new conversation' })).toBeNull();
   await user.type(task(), 'release');
   await waitFor(() => expect(copyButton()).toBeEnabled());
   await user.type(task(), ' notes');

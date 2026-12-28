@@ -72,9 +72,9 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 在 **讓目標讀這些筆記** 選 **接上** 或 **設定**，選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 若同時讀到兩種模式（`mixed_modes`），請在 **Extras → AGENTS.md** 從其中一個檔案移除整段 `skillshare:memory`（含頭尾標記），只留一份。 保留其他內容與指派，修改前會備份。
 
-先接上至少一個目標，再選 **記憶工具 → 確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
+先接上至少一個目標，再選 Memory 分頁最上方的 **確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
 
-**記憶工具 → 複製指引** 會複製第一個已設定的模式，預設為 `passive`。想指定模式可在連接視窗選擇，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
+在 **讓目標讀這些筆記** 開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
 ### `extras init`
 
@@ -638,7 +638,7 @@ extras:
 
 ### `prepend` / `append`
 
-在 `prepend` 或 `append` 模式下，手動編輯的區塊會標成 `modified`，同步與兩種模式間的切換都會停止。切換到 `import`、`copy`、`merge` 或 `symlink` 若會移除手改區塊，一般檔案會先收到警告並備份，預覽只會警告。若是符號連結，預覽、同步與還原都會停止，以保留連結指向的檔案內容。
+在 `prepend` 或 `append` 模式下，手動編輯的區塊會標成 `modified`，同步與兩種模式間的切換都會停止。若區塊經過手動編輯，改用 `import` 時預覽和同步也會停止。請先將修改存到來源，再移除區塊。切換到 `copy`、`merge` 或 `symlink` 若會移除手改區塊，一般檔案會先收到警告並備份，預覽只會警告。若是符號連結，預覽、同步與還原都會停止，以保留連結指向的檔案內容。
 
 先把要保留的修改複製到來源檔，再從目標檔移除整個區塊（含首尾標記），然後重新同步。
 

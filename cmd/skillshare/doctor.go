@@ -1403,7 +1403,7 @@ func orphanNames(name string, target config.TargetConfig, defaultMode string, ma
 	if err != nil {
 		return nil
 	}
-	valid := resolution.ValidTargetNames()
+	valid := resolution.NamesToKeep(getTargetMode(sc.Mode, defaultMode), sc.Path, manifest)
 	legacy := resolution.LegacyNames(getTargetMode(sc.Mode, defaultMode), sc.Path, manifest)
 	return func(entry string) bool {
 		_, isLegacy := legacy[entry]

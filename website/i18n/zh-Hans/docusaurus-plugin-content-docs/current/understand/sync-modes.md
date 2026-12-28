@@ -125,7 +125,7 @@ skills/                         ~/.cursor/skills/
 每次运行 `skillshare sync` 时，都会将每个 source skill 的校验和与 manifest 中存储的值进行比较：
 
 - **校验和相同** → 跳过该 skill（速度快）
-- **校验和不同** → 用新版本覆盖该 skill
+- **校验和不同** → 更新未修改的副本。对于已编辑或无法验证的副本，sync 会保留并在警告中列出名称。即使来源未变，也可用 `skillshare diff` 检查修改。使用 `--force` 前请先保存需要的修改。 旧版 `prefixed` 副本若缺少改名后的校验和，可能需要检查后强制更新一次。
 - **`--force`** → 无论校验和如何，都覆盖所有受管理的 skill
 
 ### Manifest 生命周期
@@ -316,8 +316,8 @@ targets:
 - **指向已删除 source skill 的 symlink** 会被移除，除非其 [source 文件夹是空的](/docs/reference/targets/configuration#empty-source-folders)
 - **真实目录** 如果出现在 `.skillshare-manifest.json` 中（此前由 skillshare 管理），会被移除
 - **不在 manifest 中的未知目录** 会被保留，并给出警告（假定为用户自行创建）。名称只是看起来像 skillshare 条目的文件夹（`_repo`、`group__skill`）也在此列；`sync --force` 会移除它们
-- **指向 source 之外的有效链接** 会被保留，包括你用自己的链接替换 skillshare 条目的情况。`sync --force` 会移除这类链接：merge 模式一律移除，copy 模式只在 manifest 仍记录该名称时移除
-- **指向 source 之外的失效链接** 只有在 manifest 有记录时才会被移除（例如 source 搬移之后）；其他工具或你自己建立的失效链接会被保留，并给出警告
+- **指向 source 之外的有效链接** 会被保留，包括你用自己的链接替换 skillshare 条目的情况。在 merge 和 copy 模式下，只有选中的技能需要使用该名称时，`sync --force` 才会替换有效的外部链接。
+- **指向 source 之外的失效链接** 会在 manifest 有记录时移除。未记录时，merge 模式会警告并保留，使用 `--force` 才会移除。copy 模式不处理未记录的链接。
 
 这意味着在 `uninstall` + `sync` 之后，即使是非 symlink 的残留（例如之前 `copy` 模式留下的目录）也会被安全清理。
 

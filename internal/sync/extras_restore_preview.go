@@ -40,7 +40,7 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}
-	block, err := f.checkLinkedBlock()
+	block, err := f.detachingBlock()
 	if err != nil {
 		return p, err
 	}
@@ -59,8 +59,12 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 		var stripped string
 		var changed bool
 		if block {
-			if _, err := f.findContentBlock(strings.Split(content, "\n")); err != nil {
+			found, err := f.findContentBlock(strings.Split(content, "\n"))
+			if err != nil {
 				return p, err
+			}
+			if found != nil && found.edited() {
+				p.Drift = true
 			}
 			stripped, changed = f.removeContentBlock(content)
 		} else {

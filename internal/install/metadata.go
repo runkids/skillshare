@@ -66,6 +66,7 @@ type MetadataEntry struct {
 	// Meta fields
 	InstalledAt time.Time         `json:"installed_at,omitzero"`
 	RepoURL     string            `json:"repo_url,omitempty"`
+	SkillFilter string            `json:"skill_filter,omitempty"` // Discovered name of a skill with nested skills, before --name
 	Subdir      string            `json:"subdir,omitempty"`
 	Version     string            `json:"version,omitempty"`
 	TreeHash    string            `json:"tree_hash,omitempty"`
@@ -752,6 +753,7 @@ func applyMetadata(store *MetadataStore, sourceDir, destPath string, meta *Skill
 		InstalledAt: meta.InstalledAt,
 		RepoURL:     meta.RepoURL,
 		Subdir:      meta.Subdir,
+		SkillFilter: meta.SkillFilter,
 		Version:     meta.Version,
 		TreeHash:    meta.TreeHash,
 		FileHashes:  meta.FileHashes,
@@ -943,6 +945,7 @@ func (e *MetadataEntry) SetSource(src *Source) {
 		return
 	}
 	e.Source, e.Type = src.Raw, src.MetaType()
+	e.SkillFilter = ""
 	e.RepoURL = src.recordedRepoURL()
 	e.Subdir = strings.ReplaceAll(src.Subdir, "\\", "/")
 	e.Branch, e.Commit = src.Branch, src.Commit

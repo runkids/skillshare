@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**每個 agent 各自的 targets：** 選用的 `targets` 清單可將某個 agent 限制在列出的 targets 中（例如 `claude-code` 這類別名也會比對到 `claude`）。其他 target 只有在目前同步的模式（project 或 global）下，預設 agents 資料夾與列出的 target 相同時才會符合；僅 skills 資料夾相同不算。省略此欄位則會同步到所有地方。其他 frontmatter 欄位會原樣傳遞 — skillshare 不會在工具之間轉譯這些欄位，除非該 target 使用了 [extension](#extensions)，因此為某個 harness 撰寫的 agent，另一個工具未必能理解。可利用 `targets` 讓同一個 agent 針對不同 harness 各自保留一份變體並存（例如 `reviewer.md` 搭配 `targets: [claude]`，以及 `reviewer-opencode.md` 搭配 `targets: [opencode]`）。
+**每個 agent 各自的 targets：** 選用的 `targets` 名稱或清單可將某個 agent 限制在列出的 targets 中（例如 `claude-code` 這類別名也會比對到 `claude`）。其他 target 只有在目前同步的模式（project 或 global）下，預設 agents 資料夾與列出的 target 相同時才會符合；僅 skills 資料夾相同不算。省略此欄位則會同步到所有地方。其他 frontmatter 欄位會原樣傳遞 — skillshare 不會在工具之間轉譯這些欄位，除非該 target 使用了 [extension](#extensions)，因此為某個 harness 撰寫的 agent，另一個工具未必能理解。可利用 `targets` 讓同一個 agent 針對不同 harness 各自保留一份變體並存（例如 `reviewer.md` 搭配 `targets: claude`，以及 `reviewer-opencode.md` 搭配 `targets: [opencode]`）。
 
 **命名規則：**
 - 檔名決定 agent 名稱：`tutor.md` = "tutor"
@@ -169,6 +169,8 @@ targets:
 - 失敗的 agent 會被回報且不會寫入；其他 agents 仍會照常同步。記錄在 `.skillshare-manifest.json` 中的先前轉換結果，以及 merge 模式留下的指向 agents source 的連結會被移除。其他檔案會保留，例如你自己撰寫或修改過的檔案，或由不做記錄的舊版本產生的轉換結果。
 
 網頁儀表板可從該 target 的 **Agents** 分頁設定此項。
+
+若 Agent 的 `tools` 是文字或清單（例如 `tools: Read, Grep`），OpenCode 可能無法啟動。未設定擴充時，merge 和 copy 會顯示警告，並略過該 Agent 對 OpenCode 的同步。`tools` 是對應表或未設定的 Agent 仍會同步。symlink 模式會保持整個資料夾不變。若現有連結已包含不相容的檔案，請改用 merge 或 copy 後再次同步。
 
 **`opencode-agents`** 會把 Claude 風格的 agents 轉成 [OpenCode](https://opencode.ai/docs/agents/) 格式。它只保留 OpenCode 文件列出的欄位（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`），缺少 `mode` 時補上 `mode: subagent`。不是 `provider/model-id` 格式的 `model` 會被丟掉，缺少 `description` 則會失敗。設定了 Claude `tools:`、`disallowedTools:` 或 `permissionMode:` 的 agent 會直接失敗而不是用猜的：請另寫一份使用 `permission:` 並加上 `targets: [opencode]` 的 OpenCode 版本。
 

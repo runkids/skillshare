@@ -121,23 +121,24 @@ func discoverAgents(sourceDir string, includeIgnored bool) ([]DiscoveredResource
 		disabled := ignoreMatcher.HasRules() && ignoreMatcher.Match(relPath, false)
 
 		name := agentNameFromFile(path, info.Name())
-		targets := utils.ParseFrontmatterList(path, "targets")
+		targets, nonMappingTools := utils.ParseAgentRouting(path)
 
 		isNested := strings.Contains(relPath, "/")
 		repoRelPath := findTrackedRepoRelPath(walkRoot, relPath)
 
 		resources = append(resources, DiscoveredResource{
-			Name:        name,
-			Kind:        "agent",
-			RelPath:     relPath,
-			AbsPath:     path,
-			IsNested:    isNested,
-			IsInRepo:    repoRelPath != "",
-			RepoRelPath: repoRelPath,
-			Disabled:    disabled,
-			FlatName:    AgentFlatName(relPath),
-			SourcePath:  filepath.Join(sourceDir, relPath),
-			Targets:     targets,
+			Name:            name,
+			Kind:            "agent",
+			RelPath:         relPath,
+			AbsPath:         path,
+			IsNested:        isNested,
+			IsInRepo:        repoRelPath != "",
+			RepoRelPath:     repoRelPath,
+			Disabled:        disabled,
+			FlatName:        AgentFlatName(relPath),
+			SourcePath:      filepath.Join(sourceDir, relPath),
+			Targets:         targets,
+			NonMappingTools: nonMappingTools,
 		})
 
 		return nil

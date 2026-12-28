@@ -125,7 +125,7 @@ skills/                         ~/.cursor/skills/
 每次 `skillshare sync` 時，會比對每個 source skill 的 checksum 與 manifest 中儲存的值：
 
 - **Checksum 相同** → 略過該 skill（速度快）
-- **Checksum 不同** → 用新版本覆寫
+- **Checksum 不同** → 更新未修改的副本。若副本已編輯或無法驗證，sync 會保留並在警告中列出名稱。即使來源沒變，也可用 `skillshare diff` 檢查修改。使用 `--force` 前請先保存需要的修改。 舊版 `prefixed` 副本若缺少改名後的 checksum，可能需要檢查後強制更新一次。
 - **`--force`** → 無視 checksum，覆寫所有受管理的 skills
 
 ### Manifest 生命週期
@@ -316,8 +316,8 @@ targets:
 - **指向已刪除 source skills 的 symlink** 會被移除，除非其 [source 資料夾是空的](/docs/reference/targets/configuration#empty-source-folders)
 - **真實目錄** 若出現在 `.skillshare-manifest.json` 中（先前由 skillshare 管理）會被移除
 - **未知目錄**（不在 manifest 中）會被保留並顯示警告（假設為使用者自建）。名稱只是看起來像 skillshare 項目的資料夾（`_repo`、`group__skill`）也算在內；`sync --force` 會移除它們
-- **指向 source 之外的有效連結** 會被保留，包括你用自己的連結取代 skillshare 項目的情況。`sync --force` 會移除這類連結：merge mode 一律移除，copy mode 只在 manifest 仍記錄該名稱時移除
-- **指向 source 之外的失效連結** 只有在 manifest 有記錄時才會被移除（例如 source 搬移之後）；其他工具或你自己建立的失效連結會被保留並顯示警告
+- **指向 source 之外的有效連結** 會被保留，包括你用自己的連結取代 skillshare 項目的情況。在 merge 和 copy 模式下，只有選中的技能需要使用該名稱時，`sync --force` 才會取代有效的外部連結。
+- **指向 source 之外的失效連結** 會在 manifest 有記錄時移除。未記錄時，merge 模式會警告並保留，使用 `--force` 才會移除。copy 模式不處理未記錄的連結。
 
 這代表在 `uninstall` + `sync` 之後，即使是非 symlink 的殘留（例如先前 `copy` mode 留下的目錄）也會被安全清理。
 

@@ -96,6 +96,11 @@ func (s *Service) accountAgents() map[string]string {
 	return agents
 }
 
+func (s *Service) supportsTarget(target string) bool {
+	_, ok := s.account(target)
+	return ok || slices.Contains(Targets, target)
+}
+
 // targets are the plugin targets of this configuration: the built-in Agents and its accounts.
 func (s *Service) targets() []string {
 	return append(slices.Clone(Targets), s.accountNames()...)

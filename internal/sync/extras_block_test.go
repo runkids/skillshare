@@ -253,7 +253,7 @@ func TestSyncExtraFile_SwitchingImportToAppendDropsTheImportLine(t *testing.T) {
 	}
 }
 
-func TestSyncExtraFile_SwitchingBlockToImportDropsTheBlockAndKeepsAnEdit(t *testing.T) {
+func TestSyncExtraFile_SwitchingBlockToImportRefusesAnEdit(t *testing.T) {
 	for _, placement := range []string{"prepend", "append"} {
 		t.Run(placement, func(t *testing.T) {
 			src, tgt := setupExtraFileTest(t, "rule")
@@ -266,27 +266,172 @@ func TestSyncExtraFile_SwitchingBlockToImportDropsTheBlockAndKeepsAnEdit(t *test
 			os.WriteFile(target, []byte(edited), 0644)
 
 			imported := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
-			for _, code := range []string{"would_back_up", "backed_up"} {
-				preview := code == "would_back_up"
-				res, err := SyncExtraFile(imported, preview, "")
-				if err != nil {
-					t.Fatal(err)
+			for _, preview := range []bool{true, false} {
+				if _, err := SyncExtraFile(imported, preview, ""); err == nil || !strings.Contains(err.Error(), "edited by hand") {
+					t.Fatalf("preview=%v: expected edit protection, got %v", preview, err)
 				}
-				if len(res.FileWarnings) != 1 || res.FileWarnings[0].Code != code {
-					t.Fatalf("warnings = %+v, want %s", res.FileWarnings, code)
+				if readFile(t, target) != edited || len(driftBackups(t, target)) != 0 {
+					t.Fatal("refused switch changed the file or made a backup")
 				}
-				if preview && (readFile(t, target) != edited || len(driftBackups(t, target)) != 0) {
-					t.Fatal("preview changed the file or wrote a backup")
-				}
+			}
+			if err := os.WriteFile(target, []byte(strings.Replace(edited, "rule, edited", "rule", 1)), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := SyncExtraFile(imported, false, ""); err != nil {
+				t.Fatal(err)
 			}
 			got := readFile(t, target)
 			if strings.Contains(got, contentBlockEnd) || !imported.hasImport(got) || !strings.Contains(got, "# Mine\n") {
-				t.Fatalf("content =\n%s\nwant the @ line and the user's lines, no block", got)
-			}
-			if backups := driftBackups(t, target); len(backups) != 1 || backups[0] != edited {
-				t.Fatalf("drift backups = %q, want the edited file", backups)
+				t.Fatalf("clean switch: %q", got)
 			}
 		})
+	}
+}
+
+func TestRestoreExtraTarget_BlockAfterRefusedImport(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "rule")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+	if err := os.WriteFile(f.Target, []byte("personal"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(readFile(t, f.Target), "\nrule\n", "\ncustom\n", 1)
+	if err := os.WriteFile(f.Target, []byte(edited), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f.Mode = "import"
+	if _, err := SyncExtraFile(f, false, ""); err == nil {
+		t.Fatal("import replaced a local edit")
+	}
+	preview, err := PreviewDetach(f, nil)
+	if err != nil || preview.Content != "personal" || !preview.Drift {
+		t.Errorf("preview=%+v, err=%v", preview, err)
+	}
+	if changed, err := RestoreExtraTarget(f); err != nil || !changed {
+		t.Fatalf("detach=%t, err=%v", changed, err)
+	}
+	if got := readFile(t, f.Target); got != "personal" {
+		t.Fatalf("remaining file: %q", got)
+	}
+	if backups := driftBackups(t, f.Target); len(backups) != 1 || backups[0] != edited {
+		t.Fatalf("expected backup of local edit, got %q", backups)
+	}
+}
+
+func TestSyncExtraFile_SharedImport(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		src, tgt := setupExtraFileTest(t, "body")
+		a := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "prepend")
+		b := NewExtraFile(src, "other.md", tgt, "CLAUDE.md", "import")
+		for _, f := range []ExtraFile{a, b} {
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		original := readFile(t, a.Target)
+		for _, f := range []ExtraFile{a, b} {
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if readFile(t, a.Target) != original {
+			t.Error("second sync changed the order")
+		}
+		if reverse {
+			a, b = b, a
+		}
+		for _, f := range []ExtraFile{a, b} {
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := os.Stat(a.Target); !os.IsNotExist(err) {
+			t.Error("created file survived last detach")
+		}
+	}
+}
+
+func TestSyncExtraFile_BlockPlacement(t *testing.T) {
+	for _, initial := range []string{"append", "prepend"} {
+		src, tgt := setupExtraFileTest(t, "alpha")
+		a := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", initial)
+		b := NewExtraFile(src, "other.md", tgt, "CLAUDE.md", initial)
+		for _, f := range []ExtraFile{a, b} {
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if initial == "append" {
+			b.Mode = "prepend"
+		} else {
+			b.Mode = "append"
+		}
+		for _, f := range []ExtraFile{a, b, a, b} {
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := readFile(t, a.Target)
+		if (strings.Index(got, "not synced") < strings.Index(got, "alpha")) != (b.Mode == "prepend") {
+			t.Errorf("wrong placement after switch to %s: %q", b.Mode, got)
+		}
+	}
+}
+
+func TestSyncExtraFile_LegacyBlockPlacement(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "alpha")
+	a := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "prepend")
+	b := NewExtraFile(src, "other.md", tgt, "CLAUDE.md", "append")
+	// Both were prepended by a version without placement records.
+	before := renderContentBlock(b.blockSrc(), "not synced", "\n") + "\n" + renderContentBlock(a.blockSrc(), "alpha", "\n")
+	if err := os.WriteFile(a.Target, []byte(before), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// A single sync of the unchanged sibling must not guess and reorder.
+	if _, err := SyncExtraFile(a, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, a.Target); got != before {
+		t.Fatalf("reordered on upgrade: %q", got)
+	}
+	want := renderContentBlock(a.blockSrc(), "alpha", "\n") + "\n" + renderContentBlock(b.blockSrc(), "not synced", "\n")
+	preview, err := PreviewExtraFile(b, "", before, nil, false)
+	if err != nil || preview != want || readFile(t, a.Target) != before || b.previousBlockMode() != "" {
+		t.Errorf("preview=%q err=%v", preview, err)
+	}
+	for _, f := range []ExtraFile{b, a, b} {
+		if _, err := SyncExtraFile(f, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, a.Target); got != want {
+			t.Fatalf("unexpected order: %q", got)
+		}
+	}
+}
+
+func TestSyncExtraFile_AppendEnding(t *testing.T) {
+	for _, original := range []string{"local", "local\n", "one\r\ntwo", "one\r\ntwo\r\n"} {
+		src, tgt := setupExtraFileTest(t, "rule")
+		f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+		if err := os.WriteFile(f.Target, []byte(original), 0644); err != nil {
+			t.Fatal(err)
+		}
+		for _, body := range []string{"first", "second"} {
+			if err := os.WriteFile(f.Source, []byte(body), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := RestoreExtraTarget(f); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, f.Target); got != original {
+			t.Errorf("got %q, want %q", got, original)
+		}
 	}
 }
 

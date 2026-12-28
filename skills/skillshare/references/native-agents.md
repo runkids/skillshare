@@ -47,8 +47,12 @@ skillshare sync agents
 If a name is ambiguous, use the listed relative path, such as `team/reviewer.md`.
 An exact path takes precedence over a flattened name.
 Choose disable or enable as requested, then sync. Quote patterns such as `'draft-*'`.
-Native agent targets do not run extras extensions. Use extras only if the requested
-output needs flattening or transformation; see [extras.md](extras.md).
+
+OpenCode can fail to start if an agent uses text or a list for `tools`, such as `tools: Read, Grep`. Without an extension, merge and copy warn and skip that agent for OpenCode. Agents with a `tools` mapping or no `tools` field still sync. Whole-folder symlink mode leaves the folder unchanged, so switch to merge or copy and sync again if a link already exposes the incompatible file.
+
+Use `agents.extension` for agent conversion. The `opencode-agents` extension
+rejects Claude tool restrictions. Keep a separate OpenCode variant with
+`permission` and `targets: [opencode]`, and scope the original to Claude.
 
 ## Removal and recovery
 

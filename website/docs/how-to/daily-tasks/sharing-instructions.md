@@ -245,8 +245,7 @@ blocked for targets that do not follow `@` imports.
 
 When you switch between `import`, `prepend`, `append`, `symlink` and `copy` for a target or another location, compare the before and after text in the dialog. Skillshare writes only after confirmation. On the target page, **Change** keeps `prepend` or `append` when you select another shared file.
 
-Switching back to `import` restores your last content from `import` mode (or the
-pre-attach content if you have not used `import`), plus the import block.
+When you switch to a link or copy and back to `import`, `prepend` or `append`, the file keeps your latest text outside the managed block.
 A mode change also removes what the previous mode wrote: switching from `import` to
 `prepend` drops the `@` line, switching from `prepend` or `append` to `import` drops the
 block, and switching from `copy` to a block mode rebuilds your own file instead of

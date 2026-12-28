@@ -331,7 +331,12 @@ func (s *Service) Packages() (*Inventory, error) {
 // BoundPackages is Inventory's packages without what each Agent has installed. It asks an Agent
 // only to prove an installation recorded before receipts existed.
 func (s *Service) BoundPackages(ctx context.Context) (map[string]Package, error) {
-	d, err := s.load()
+	return s.BoundPackagesFor(ctx, Request{})
+}
+
+// BoundPackagesFor includes bindings of removed accounts only for removal.
+func (s *Service) BoundPackagesFor(ctx context.Context, r Request) (map[string]Package, error) {
+	d, err := s.loadFor(r)
 	if err != nil {
 		return nil, err
 	}

@@ -249,11 +249,12 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		result.addFileWarning("target_directory", fmt.Sprintf("%s is a directory; not replaced", f.Target), map[string]string{"path": f.Target})
 		return result, nil
 	default:
-		// A file leaving import mode: keep its own lines for switching back.
-		leavingImport := ""
-		hadImport := false
-		if data, err := os.ReadFile(f.Target); err == nil && f.hasImport(string(data)) {
-			leavingImport, hadImport = f.removeImport(string(data))
+		// Keep the user's latest lines for a return to a block or import.
+		var base string
+		var hadImport, hadBlock bool
+		if data, err := os.ReadFile(f.Target); err == nil {
+			base, hadImport = f.removeImport(string(data))
+			base, hadBlock = f.removeContentBlock(base)
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
@@ -283,12 +284,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 			// a drift backup so the restore point stays the pre-attach state.
 			// A file a block created is the user's once they wrote lines
 			// outside the block: record those lines, not "no file".
-			if attached && extraCreated(f.Target) {
-				if data, err := os.ReadFile(f.Target); err == nil {
-					if rest, ok := f.removeContentBlock(string(data)); ok && strings.TrimSpace(rest) != "" {
-						attached = false
-					}
-				}
+			if attached && extraCreated(f.Target) && hadBlock && strings.TrimSpace(base) != "" {
+				attached = false
 			}
 			if !attached {
 				if err := recordExtraRestorePoint(f); err != nil {
@@ -305,8 +302,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 					return nil, err
 				}
 			}
-			if hadImport {
-				if err := recordExtraImportBase(f.Target, leavingImport); err != nil {
+			if hadImport || hadBlock {
+				if err := recordExtraImportBase(f.Target, base); err != nil {
 					return nil, fmt.Errorf("back up %s: %w", f.Target, err)
 				}
 			}
@@ -457,13 +454,12 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 	}
 	exists := ourLink || err == nil
 	// This extra's content block is left over from prepend or append mode; the
-	// import line takes its place. A link backup would save only the link, losing any edit.
+	// import line takes its place only if the block still matches its marker.
 	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
 	if err != nil {
 		return nil, err // a damaged block must be repaired first, or the import line would double it
 	}
-	editedBlock := block != nil && block.edited()
-	if editedBlock && utils.IsSymlinkOrJunction(f.Target) {
+	if block != nil && block.edited() {
 		return nil, f.editedBlockError()
 	}
 	if block != nil {
@@ -499,7 +495,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 			updated, changed = addImportLine(string(data), f.importLine())
 		}
 	}
-	if editedCopy || editedBlock {
+	if editedCopy {
 		warning := replacementWarning(f.Target, dryRun)
 		result.addFileWarning(warning.Code, warning.Message, warning.Params)
 	}
@@ -514,7 +510,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		return result, nil
 	}
 
-	if editedCopy || editedBlock {
+	if editedCopy {
 		if err := backupExtraDrift(f.Target, DriftReasonMode); err != nil {
 			return nil, err
 		}
@@ -743,9 +739,10 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	defer func() {
 		if err == nil {
 			ForgetMovedImport(f)
+			f.forgetBlockMode()
 		}
 	}()
-	if block, err := f.checkLinkedBlock(); err != nil {
+	if block, err := f.detachingBlock(); err != nil {
 		return false, err
 	} else if block {
 		return restoreExtraBlock(f)
@@ -780,11 +777,12 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	return true, putBackExtraRestorePoint(f.Target)
 }
 
-// checkLinkedBlock includes blocks left behind a user's link after a mode
-// switch. Only the sibling still managing a shared block may remove it.
-func (f ExtraFile) checkLinkedBlock() (bool, error) {
+// detachingBlock also detects a block left by a refused switch to import.
+// Only the sibling still managing a shared block may remove it.
+func (f ExtraFile) detachingBlock() (bool, error) {
 	blockMode := isContentBlockMode(f.Mode)
-	if !utils.IsSymlinkOrJunction(f.Target) || f.isOurLink() {
+	linked := utils.IsSymlinkOrJunction(f.Target)
+	if !linked && f.Mode != "import" || linked && f.isOurLink() {
 		return blockMode, nil
 	}
 	info, err := os.Stat(f.Target)
@@ -802,7 +800,7 @@ func (f ExtraFile) checkLinkedBlock() (bool, error) {
 	if err != nil || block == nil || !blockMode && f.siblingKeepsBlock(*block) {
 		return blockMode, err
 	}
-	if block.edited() {
+	if linked && block.edited() {
 		return false, f.editedBlockError()
 	}
 	return true, nil
@@ -834,8 +832,10 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 		}
 	}
 	_, remaining := splitImportBlock(updated)
+	blocks, valid := parseContentBlocks(strings.Split(updated, "\n"))
+	last := len(remaining) == 0 && valid && len(blocks) == 0
 	if !changed {
-		if len(remaining) == 0 {
+		if last {
 			clearExtraAttach(f.Target)
 		}
 		return false, nil
@@ -864,7 +864,7 @@ func restoreExtraImport(f ExtraFile) (bool, error) {
 	if err := os.WriteFile(f.Target, []byte(updated), info.Mode().Perm()); err != nil {
 		return false, fmt.Errorf("failed to write target: %w", err)
 	}
-	if len(remaining) == 0 {
+	if last {
 		clearExtraAttach(f.Target)
 	}
 	return true, nil

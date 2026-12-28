@@ -232,3 +232,35 @@ func TestSharedInstructionsMode_DirectoryConflictPreservesModeAndAllowsRetry(t *
 		t.Fatalf("retry failed: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestSharedInstructionsMode_KeepsEditsOutsideBlock(t *testing.T) {
+	for _, mode := range []string{"append", "prepend"} {
+		t.Run(mode, func(t *testing.T) {
+			s, home := newInstructionsServer(t, "codex")
+			file := writeHome(t, home, ".codex/AGENTS.md", "mine\n")
+			attachShared(t, s, "codex")
+			change := func(m string) {
+				t.Helper()
+				rr := instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/codex/mode", `{"mode":"`+m+`"}`)
+				if rr.Code != http.StatusOK {
+					t.Fatalf("%s: %d %s", m, rr.Code, rr.Body.String())
+				}
+			}
+			change(mode)
+			for _, via := range []string{"copy", "symlink"} {
+				if via == "symlink" && !ssync.CanCreateFileLink() {
+					continue
+				}
+				want := strings.Replace(readFile(t, file), "mine\n", "mine\n"+via+" edit\n", 1)
+				if err := os.WriteFile(file, []byte(want), 0600); err != nil {
+					t.Fatal(err)
+				}
+				change(via)
+				change(mode)
+				if got := readFile(t, file); got != want {
+					t.Fatalf("after %s got %q, want %q", via, got, want)
+				}
+			}
+		})
+	}
+}

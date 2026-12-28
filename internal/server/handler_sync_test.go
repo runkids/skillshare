@@ -835,10 +835,15 @@ func TestHandleSync_SkillPruneFailureIsWarning(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(tgtPath, "orphan"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tgtPath, "orphan", "manifest.json"), []byte(`{"managed":{"orphan":"x"}}`), 0o644); err != nil {
+	// Use an ignored filename so writing the manifest does not change its own checksum.
+	sum, err := ssync.DirChecksum(filepath.Join(tgtPath, "orphan"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join("orphan", "manifest.json"), filepath.Join(tgtPath, ssync.ManifestFile)); err != nil {
+	if err := os.WriteFile(filepath.Join(tgtPath, "orphan", ".DS_Store"), []byte(`{"managed":{"orphan":"`+sum+`"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("orphan", ".DS_Store"), filepath.Join(tgtPath, ssync.ManifestFile)); err != nil {
 		t.Fatal(err)
 	}
 	s.cfg.Targets["copier"] = config.TargetConfig{
