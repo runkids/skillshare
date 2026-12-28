@@ -34,6 +34,7 @@ export interface TargetInstructions {
   link_to?: string;
   link_shared?: string; // the shared instruction file link_to points to
   import: boolean;
+  no_import?: string; // another tool that reads the same file but not its @import lines
   max_chars?: number;
   read_order: InstructionsEntry[];
   import_lines: number[];

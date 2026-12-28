@@ -788,3 +788,50 @@ func TestReaderTarget_CacheOnlyDoesNotWaitForAScan(t *testing.T) {
 		t.Fatal("a cache-only read waited for the scan")
 	}
 }
+
+// PI_CODING_AGENT_DIR gives Pi and OMP one sessions folder: a load in it is one load, and
+// both targets say that the other counted it.
+func TestReaderTarget_CountsTheFolderPiAndOmpShareOnce(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+	shared := filepath.Join(home, ".agents", "skills")
+	logAt(t, filepath.Join(dir, "sessions", "p", "a.jsonl"), recent(ompCall(stamp(1), "read", shared+"/review/SKILL.md")))
+	targets := map[string]config.TargetConfig{
+		"omp":       {Path: filepath.Join(dir, "skills")},
+		"pi":        {Path: filepath.Join(dir, "skills")},
+		"universal": {Path: shared},
+	}
+	reader := NewReader(false, targets)
+
+	used := reader.Target("universal", targets["universal"], "")
+
+	if used == nil {
+		t.Fatal("universal has no usage")
+	}
+	if got := used.Skill(filepath.Join("/src", "review"), "review", 10).Count; got != 1 {
+		t.Errorf("review = %d, want 1", got)
+	}
+	if got := strings.Join(used.Summary().From, " "); got != "omp pi" {
+		t.Errorf("from = %q, want omp pi", got)
+	}
+	if got := strings.Join(SharingLogs("pi", targets, ""), " "); got != "omp pi universal" {
+		t.Errorf("sharing = %q, want omp pi universal", got)
+	}
+}
+
+// The variable belongs to the account's shell, whichever of the two tools the account is of.
+func TestSourcesFor_AccountOfPiOrOmpOwnsTheSharedVariable(t *testing.T) {
+	home, work := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PI_CODING_AGENT_DIR", work)
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+
+	srcs, _ := sourcesFor("universal", config.TargetConfig{Path: filepath.Join(home, ".agents", "skills")}, "", []Source{{Agent: "omp", ConfigDir: work}})
+
+	if want := (Source{Agent: "pi", ConfigDir: filepath.Join(home, ".pi", "agent")}); !slices.Contains(srcs, want) {
+		t.Errorf("sources = %+v, want Pi's own folder", srcs)
+	}
+}

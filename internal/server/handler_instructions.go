@@ -106,6 +106,7 @@ type instructionsFileResponse struct {
 	LinkTo         string                           `json:"link_to,omitempty"`     // symlink destination of the file
 	LinkShared     string                           `json:"link_shared,omitempty"` // shared instruction file that link points to
 	Import         bool                             `json:"import"`
+	NoImport       string                           `json:"no_import,omitempty"` // another tool that reads the file but not @import lines
 	MaxChars       int                              `json:"max_chars,omitempty"`
 	ReadOrder      []instructions.Entry             `json:"read_order"`
 	ImportLines    []int                            `json:"import_lines"`
@@ -143,7 +144,7 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, resp)
 		return
 	}
-	resp.Supported, resp.Path, resp.Import, resp.MaxChars = true, it.Path, it.Import, it.MaxChars
+	resp.Supported, resp.Path, resp.Import, resp.NoImport, resp.MaxChars = true, it.Path, it.Import, it.NoImport, it.MaxChars
 	resp.Setup = tc.Instructions
 	resp.Custom = resp.Setup != nil
 	if configured {

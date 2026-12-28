@@ -227,7 +227,7 @@ OMP 也會讀取全域的 `~/.agents/skills` 與 project 中的 `.agents/skills`
 `AGENTS.md`，因為兩個工具都從那裡讀取。如果它們的篩選條件、模式或命名不同，每次同步都會復原另一方的結果，
 並顯示提示。請關閉其中一個的 skills，例如 `skillshare target pi --skills=false`；之後兩個工具都會讀取
 另一個 target 同步的 skills。Pi 不會讀取 `@import` 行，因此在 `pi` 開啟時，
-共享指令無法在該 `AGENTS.md` 中使用 import 模式。
+無法把該 `AGENTS.md` 中的共享指令切換為 import 模式。先前已儲存的會繼續同步，但 Pi 只會看到那一行本身。
 
 明確的 skill 路徑和帳號 `config_dir` 優先。OMP 只掃描
 一層 `<skill>/SKILL.md`，且要求必須有 description；Skillshare 預設的 flat target 命名

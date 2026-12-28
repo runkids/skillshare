@@ -373,3 +373,13 @@ func TestTargetInstructions_ProjectKeepsImports(t *testing.T) {
 		t.Errorf("claude = %+v, want its imports kept", it)
 	}
 }
+
+// The setup dialog offers what OMP itself reads, so it must tell that apart from Pi's limit.
+func TestGetTargetInstructions_NamesTheToolThatBlocksImports(t *testing.T) {
+	s, _ := newInstructionsServer(t, "omp", "pi")
+	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+	got := decodeBody[instructionsFileResponse](t, instructionsRequest(t, s, http.MethodGet, "/api/targets/omp/instructions", ""))
+	if got.Import || got.NoImport != "pi" {
+		t.Errorf("import = %v, blocked by %q; want false, pi", got.Import, got.NoImport)
+	}
+}

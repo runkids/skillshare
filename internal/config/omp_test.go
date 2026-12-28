@@ -288,3 +288,19 @@ func TestValidateExtras_ProjectImportNextToOMP(t *testing.T) {
 		t.Error("an import in the project's AGENTS.md was accepted")
 	}
 }
+
+// The variable set to Pi's own folder is the case where Pi's two paths are one: an import
+// saved while only OMP was on must not stop every sync once Pi is added.
+func TestValidateExtras_AddingPiKeepsOMPsSavedImport(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	dir := filepath.Join(home, ".pi", "agent")
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	cfg, _, err := loadWithTargets(t, "  omp: {}\n  pi: {}\nextras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: "+dir+"\n        mode: import\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ValidateExtras(); err != nil {
+		t.Errorf("a saved import stops sync: %v", err)
+	}
+}

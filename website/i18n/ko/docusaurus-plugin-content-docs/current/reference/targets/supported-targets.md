@@ -226,7 +226,8 @@ global skills, `AGENTS.md`, `APPEND_SYSTEM.md`는 `PI_CODING_AGENT_DIR`을 따�
 두 target은 하나의 skills 폴더와 하나의 `AGENTS.md`로 sync합니다. 필터, 모드, naming이 서로 다르면
 sync할 때마다 상대의 결과를 되돌리며, 이를 알려 줍니다. `skillshare target pi --skills=false`처럼
 둘 중 하나의 skills를 끄면, 두 도구 모두 다른 쪽이 sync하는 skills를 읽습니다. Pi는 `@import` 줄을 읽지 않으므로, `pi`가 켜져 있는 동안에는
-그 `AGENTS.md`에서 공유 지침에 import 모드를 사용할 수 없습니다.
+그 `AGENTS.md`의 공유 지침을 import 모드로 바꿀 수 없습니다. 이미 저장된 것은 계속 sync되지만,
+Pi에는 그 줄 자체만 보입니다.
 
 명시적 skill 경로와 계정의
 `config_dir`이 우선합니다. OMP는

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/mcp"
 	"skillshare/internal/utils"
 )
 
@@ -96,7 +97,10 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 			continue
 		}
 		dir := config.TargetConfig{}.AgentHome(agent)
-		if slices.ContainsFunc(accounts, func(src Source) bool { return src.Agent == agent && utils.SameDir(src.ConfigDir, dir) }) {
+		if slices.ContainsFunc(accounts, func(src Source) bool {
+			// Pi and OMP read one variable, so an account of either owns the shell.
+			return mcp.AccountEnv[src.Agent] == mcp.AccountEnv[agent] && utils.SameDir(src.ConfigDir, dir)
+		}) {
 			dir = config.AgentConfigDir(agent) // The variable is set for that account's shell.
 		}
 		if dir != "" {
@@ -109,6 +113,16 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 		}
 	}
 	return withPiSessionDirs(srcs), ""
+}
+
+// logs is the source src's logs are read as. PI_CODING_AGENT_DIR gives Pi and OMP one
+// sessions folder; reading it once, as OMP's, whose parser covers Pi's logs too, keeps a
+// load in it from counting twice.
+func (src Source) logs() Source {
+	if shared := (config.TargetConfig{}).AgentHome("omp"); !src.SessionDir && (src.Agent == "pi" || src.Agent == "omp") && utils.SameDir(src.ConfigDir, shared) {
+		return Source{Agent: "omp", ConfigDir: shared}
+	}
+	return src
 }
 
 // withPiSessionDirs adds the folder each Pi source moved its new sessions to. Sources
@@ -308,16 +322,19 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 	var from []string
 	who := true
 	for _, src := range srcs {
-		ix, done := r.indexes[src]
+		logs := src.logs()
+		ix, done := r.indexes[logs]
 		if !done {
-			report := r.scan(src)
+			report := r.scan(logs)
 			if report.Sessions > 0 {
-				ix = newIndex(src.Agent, report.Events)
+				ix = newIndex(logs.Agent, report.Events)
 			}
-			r.indexes[src] = ix
+			r.indexes[logs] = ix
 		}
 		if ix != nil {
-			ixs = append(ixs, ix)
+			if !slices.Contains(ixs, ix) {
+				ixs = append(ixs, ix)
+			}
 			who = who && ix.who
 			if agent == "" && !slices.Contains(from, src.Agent) {
 				from = append(from, src.Agent)
@@ -462,7 +479,9 @@ func SharingLogs(name string, targets map[string]config.TargetConfig, projectRoo
 	var sharing []string
 	for _, other := range slices.Sorted(maps.Keys(targets)) {
 		srcs, _ := sourcesFor(other, targets[other], projectRoot, accounts)
-		if slices.ContainsFunc(srcs, func(src Source) bool { return slices.Contains(mine, src) }) {
+		if slices.ContainsFunc(srcs, func(src Source) bool {
+			return slices.ContainsFunc(mine, func(own Source) bool { return own.logs() == src.logs() })
+		}) {
 			sharing = append(sharing, other)
 		}
 	}

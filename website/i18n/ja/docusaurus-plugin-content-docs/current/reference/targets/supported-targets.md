@@ -233,7 +233,8 @@ global の Skill、`AGENTS.md`、`APPEND_SYSTEM.md` は `PI_CODING_AGENT_DIR` �
 2 つの target は 1 つの Skill フォルダと 1 つの `AGENTS.md` に同期します。フィルター、モード、命名が異なると、
 同期するたびに互いの結果を元に戻し、そのことが表示されます。`skillshare target pi --skills=false` のように
 片方の target の Skill をオフにすると、両方のツールはもう片方が同期する Skill を読み込みます。Pi は `@import` 行を読み込まないため、
-`pi` がオンの間、その `AGENTS.md` の共有指示には import モードを使えません。
+`pi` がオンの間、その `AGENTS.md` の共有指示を import モードに切り替えることはできません。すでに保存されているものは同期され続けますが、
+Pi にはその行そのものしか見えません。
 
 明示的な Skill パスとアカウントの
 `config_dir` が優先されます。OMP は

@@ -229,8 +229,9 @@ With `PI_CODING_AGENT_DIR` set and both `pi` and `omp` on, the two targets sync 
 skills folder and one `AGENTS.md`, since both tools read them there. If their filters,
 mode or naming differ, each sync undoes the other and says so. Turn skills off for one
 of them, such as `skillshare target pi --skills=false`; both tools then read the skills
-the other one syncs. Pi does not read `@import` lines, so shared instructions cannot use
-import mode in that `AGENTS.md` while `pi` is on.
+the other one syncs. Pi does not read `@import` lines, so shared instructions cannot be
+switched to import mode in that `AGENTS.md` while `pi` is on. One already saved keeps
+syncing, but Pi sees only the line itself.
 
 Explicit skills paths and account `config_dir` take precedence. OMP scans
 one level of `<skill>/SKILL.md` and requires a description; Skillshare's default

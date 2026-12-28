@@ -200,7 +200,8 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 		known[name] = tc
 	}
 	// PI_CODING_AGENT_DIR gives Pi and OMP one file, and only OMP reads imports there. The
-	// one that is not configured must not refuse for the other.
+	// one that is not configured must not refuse for the other, and adding it later must not
+	// stop an import saved until then.
 	readsImports := map[string]bool{}
 	for name, tc := range known {
 		if it, ok := TargetInstructions(name, tc, project); ok && it.Import && !project {
@@ -227,7 +228,7 @@ func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]Target
 			}
 			for _, target := range extra.Targets {
 				dest := extraTargetFile(extra, target, targetDir)
-				if !configured && readsImports[dest] {
+				if readsImports[dest] && (!configured || saved[dest]) {
 					continue
 				}
 				inOwn, inCurrent := dest == filepath.Clean(own), dest == filepath.Clean(file)

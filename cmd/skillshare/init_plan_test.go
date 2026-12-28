@@ -222,6 +222,12 @@ func TestDetectCLIDirectories_PiRequiresOwnInstall(t *testing.T) {
 	if got, want := found(), filepath.Join(ompHome, "skills"); got != want {
 		t.Fatalf("installed Pi's skills path = %q, want %q", got, want)
 	}
+	// Pi creates the variable's folder when it first starts with it.
+	fresh := filepath.Join(home, "fresh")
+	t.Setenv("PI_CODING_AGENT_DIR", fresh)
+	if got, want := found(), filepath.Join(fresh, "skills"); got != want {
+		t.Fatalf("installed Pi's skills path before its folder exists = %q, want %q", got, want)
+	}
 }
 
 func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {

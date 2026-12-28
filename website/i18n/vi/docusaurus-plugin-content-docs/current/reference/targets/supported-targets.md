@@ -231,7 +231,8 @@ thư mục skill và một `AGENTS.md`, vì cả hai công cụ đều đọc ch
 cách đặt tên của chúng khác nhau, mỗi lần sync sẽ hoàn tác kết quả của target kia và cho bạn biết. Hãy tắt
 skill cho một trong hai, chẳng hạn `skillshare target pi --skills=false`; khi đó cả hai công cụ đọc các skill
 mà target còn lại sync. Pi không đọc các dòng `@import`, nên khi `pi` đang bật,
-hướng dẫn dùng chung không thể dùng chế độ import trong `AGENTS.md` đó.
+không thể chuyển hướng dẫn dùng chung sang chế độ import trong `AGENTS.md` đó. Mục đã lưu từ trước
+vẫn tiếp tục được sync, nhưng Pi chỉ thấy chính dòng đó.
 
 Đường dẫn skill tường minh và `config_dir` của tài khoản được ưu tiên. OMP quét
 một cấp `<skill>/SKILL.md` và yêu cầu có mô tả; cách đặt tên phẳng cho target mặc định của Skillshare
