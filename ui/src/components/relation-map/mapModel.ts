@@ -1,4 +1,11 @@
-import type { AvailableTarget, Extra, Skill, SyncMatrixEntry, Target } from '../../api/client';
+import type {
+  AvailableTarget,
+  Extra,
+  Project,
+  Skill,
+  SyncMatrixEntry,
+  Target,
+} from '../../api/client';
 import type { HookEntry, HookProject } from '../../api/hooks';
 import type { MCPServer } from '../../api/mcp';
 import type { PluginPackage } from '../../api/plugins';
@@ -73,6 +80,8 @@ export interface MapInput {
   matrix: SyncMatrixEntry[];
   skills: Skill[];
   extras: Extra[];
+  /** Extras give their project by name; this has its folder. */
+  projects?: Pick<Project, 'name' | 'path' | 'missing'>[];
   known: AvailableTarget[];
   mcp?: MCPSource;
   mcpPaths?: Record<string, string>;
@@ -145,10 +154,9 @@ export function relationMap(input: MapInput): RelationMap {
     });
   }
   for (const tg of input.targets) if (tg.project) project(tg.project).targets.push(tg);
-  const projectNames = new Map(
-    input.targets.flatMap((tg) =>
-      tg.project ? [[tg.name.slice(0, tg.name.lastIndexOf('@')), tg.project] as const] : [],
-    ),
+  // Two projects may share a name when one folder is not on this machine; the extras are the other's.
+  const projectRoots = new Map(
+    (input.projects ?? []).filter((p) => !p.missing).map((p) => [p.name, p.path]),
   );
   // MCP, hooks and plugins name Agents, which need not be targets here. Two targets can share one MCP file.
   const agents = (name: string): Dest[] => {
@@ -181,7 +189,7 @@ export function relationMap(input: MapInput): RelationMap {
       const note = tg.extension || tg.mode;
       const at = shortenHome(tg.path);
       if (extra.project) {
-        const dest = project(projectNames.get(extra.project) ?? extra.project);
+        const dest = project(projectRoots.get(extra.project) ?? extra.project);
         byPath.set(tg.path, dest.id);
         put(placed.extra, dest.id, extra.name, note);
         continue;

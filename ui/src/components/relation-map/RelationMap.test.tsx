@@ -142,3 +142,28 @@ it('still says MCP was left out after a sync did the rest', async () => {
   await waitForElementToBeRemoved(() => screen.queryByText('Sync complete'), { timeout: 4000 });
   expect(screen.getByText(/jira is set twice/)).toBeInTheDocument();
 });
+
+it('links a project that only has extras to its page', async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.listExtras).mockResolvedValueOnce({
+    extras: [
+      { name: 'app@rules', project: 'app', targets: [{ path: '/work/app/rules', mode: 'merge' }] },
+    ],
+  } as never);
+  vi.mocked(api.listProjects).mockResolvedValueOnce({
+    projects: [{ name: 'app', path: '/work/app', missing: false }],
+  } as never);
+  open();
+  await user.click(await screen.findByRole('button', { name: /^app/ }));
+  await user.click(await screen.findByRole('button', { name: /^Extras to app/ }));
+  expect(await screen.findByRole('link', { name: /Projects/ })).toHaveAttribute(
+    'href',
+    '/projects/%2Fwork%2Fapp?tab=extras',
+  );
+});
+
+it('does not ask for projects when no extra belongs to one', async () => {
+  open();
+  await screen.findByRole('button', { name: /^claude/ });
+  expect(api.listProjects).not.toHaveBeenCalled();
+});

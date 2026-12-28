@@ -27,6 +27,7 @@ import {
   toggle,
   withSharers,
 } from './mapDraft';
+import { doorOf } from './mapLabels';
 import { MAP, besideCard, mapLayout } from './mapLayout';
 
 const target = (name: string, more: Partial<Target> = {}): Target => ({
@@ -94,9 +95,31 @@ describe('relationMap', () => {
         target('web@cursor', { project: '/w/web' }),
       ],
       extras: [extra('web@rules', ['/w/web/.claude/rules'], 'web')],
+      projects: [{ name: 'web', path: '/w/web', missing: false }],
     });
     expect(map.dests.map((d) => d.id)).toEqual(['project:/w/web']);
     expect(map.byPath.get('/w/web/.claude/rules')).toBe('project:/w/web');
+  });
+
+  it('puts a project that only has extras on the card of its folder', () => {
+    const map = build({
+      targets: [],
+      extras: [extra('app@rules', ['/work/app/rules'], 'app')],
+      // A shared and a local project may share a name when one folder is not on this machine.
+      projects: [
+        { name: 'app', path: '/work/app', missing: false },
+        { name: 'app', path: '/gone/app', missing: true },
+      ],
+      mcp: {
+        targets: [],
+        servers: {},
+        projects: { '/work/app': { targets: ['claude'], servers: { db: { command: 'db' } } } },
+      },
+    });
+    expect(map.dests.map((d) => d.id)).toEqual(['project:/work/app']);
+    expect(doorOf('extra', at(map, 'project:/work/app')).to).toBe(
+      '/projects/%2Fwork%2Fapp?tab=extras',
+    );
   });
 
   it('gives an extra in no known tool folder a card of its own', () => {

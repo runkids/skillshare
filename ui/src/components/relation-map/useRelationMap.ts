@@ -26,13 +26,30 @@ export function useRelationMap(): { map: RelationMap | null; error: Error | null
     queryFn: () => api.listExtras(),
     staleTime: staleTimes.extras,
   });
+  // Only the global config has projects, so the list is not asked for without one.
+  const named = !!extras.data?.extras.some((e) => e.project);
+  const projects = useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: () => api.listProjects(),
+    staleTime: staleTimes.targets,
+    enabled: named,
+  });
   const plugins = useQuery({
     queryKey: queryKeys.pluginPackages,
     queryFn: () => pluginsApi.list(false),
   });
 
   // A list that is missing would draw a map with things left out, so there is none without all of them.
-  const lists = [targets, skills, available, mcp, hooks, extras, plugins];
+  const lists = [
+    targets,
+    skills,
+    available,
+    mcp,
+    hooks,
+    extras,
+    plugins,
+    ...(named ? [projects] : []),
+  ];
   const waiting =
     matrix.isLoading ||
     (!!matrix.error && matrix.matrix.length === 0) ||
@@ -46,6 +63,7 @@ export function useRelationMap(): { map: RelationMap | null; error: Error | null
             matrix: matrix.matrix,
             skills: skills.data.resources,
             extras: extras.data?.extras ?? [],
+            projects: projects.data?.projects,
             known: available.data?.targets ?? [],
             mcp: mcp.data?.source,
             mcpPaths: mcp.data?.paths,
@@ -58,6 +76,7 @@ export function useRelationMap(): { map: RelationMap | null; error: Error | null
       matrix.matrix,
       skills.data,
       extras.data,
+      projects.data,
       available.data,
       mcp.data,
       hooks.data,
