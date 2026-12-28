@@ -15,6 +15,7 @@ import AddTargetDialog from '../components/targets/AddTargetDialog';
 import { mcpClient, serverCount } from '../components/mcp/mcpView';
 import { hookAgentOf, hookCount } from '../components/hooks/hooksView';
 import { useTargetMarks } from '../components/sync/targetSync';
+import { useSyncPlan } from '../components/sync/useSyncPlan';
 import { targetHealth, type TargetState } from '../components/targets/targetView';
 import { useAppContext } from '../context/AppContext';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -73,6 +74,7 @@ export default function TargetsPage() {
     [data],
   );
   const markOf = useTargetMarks(targets);
+  const { ready } = useSyncPlan();
   const known = available.data?.targets ?? [];
   const found = known
     .filter((a) => a.detected && !a.installed)
@@ -238,7 +240,7 @@ export default function TargetsPage() {
                     <span className={`ss-st ${TONE[state]}`}>
                       {state === 'unknown' ? tg.status : t(`targets.state.${state}`)}
                     </span>
-                  ) : mark === 'late' ? (
+                  ) : mark === 'late' || (pending > 0 && !ready) ? (
                     <span className="ss-st warn">
                       {pending > 0
                         ? t('targets.state.pending', { count: pending })

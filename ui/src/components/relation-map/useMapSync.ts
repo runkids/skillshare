@@ -40,12 +40,14 @@ export function lateTargets(
   targets: Target[],
   known: AvailableTarget[],
   accounts: Record<string, unknown> = {},
+  /** Rows a sync would not write count too: a conflict in a part that is held back. */
+  every = false,
 ): Set<string> {
   const own = targets.filter((tg) => !tg.project);
   const client = (name: string) => (accounts[name] ? name : mcpClient(name));
   const late = new Set<string>();
   for (const { row, group, targets: names } of items) {
-    if (!row.counts) continue;
+    if (!row.counts && !every) continue;
     if (group.root) {
       for (const tg of targets) if (tg.project === group.root) late.add(tg.name);
     } else if (group.part === 'extra') {
@@ -74,7 +76,8 @@ export function useMapSync(map: RelationMap) {
     () => ({
       ...base,
       late: new Set(base.items.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i))),
-      held: new Set(base.held.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i))),
+      // Conflicts too: the part they hold back says nothing of where they are.
+      held: new Set(base.held.flatMap((i) => destsOf(map, i))),
     }),
     [map, base],
   );

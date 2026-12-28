@@ -50,12 +50,12 @@ export function useSyncPlan() {
     const blocked: Blocked[] = [
       {
         part: 'mcp' as const,
-        error: mcp.data?.previewError ?? mcp.error?.message,
+        error: mcp.data?.previewError || mcp.error?.message,
         conflict: config.mcpBlocked,
       },
       {
         part: 'hooks' as const,
-        error: hooks.data?.previewError ?? hooks.error?.message,
+        error: hooks.data?.previewError || hooks.error?.message,
         conflict: config.hooksBlocked,
       },
     ].filter((x) => x.error || x.conflict);

@@ -307,19 +307,25 @@ export function feedsOf(map: RelationMap): Record<Source, Kind[]> {
 
 /** A repository as people name it: a tracked folder without its mark, a URL as owner and name. */
 const repoName = (from: string) =>
-  from.startsWith('_') ? formatTrackedRepoName(from) : (parseRemoteURL(from)?.ownerRepo ?? from);
+  from.startsWith('_')
+    ? formatTrackedRepoName(from)
+    : ((parseRemoteURL(from) ?? parseRemoteURL(`https://${from}`))?.ownerRepo ?? from);
 
 /** The repositories things came from, with how many each brought, the largest first. */
 export function reposOf(map: RelationMap): { name: string; count: number }[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { name: string; count: number }>();
   for (const kind of KINDS)
     for (const item of cameFrom(map, kind)) {
+      // One repository whatever the case: an install's key is lowercased, a tracked folder is not.
       const name = repoName(item.from!);
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+      const key = name.toLowerCase();
+      const seen = counts.get(key);
+      counts.set(key, {
+        name: seen && seen.name !== key ? seen.name : name,
+        count: (seen?.count ?? 0) + 1,
+      });
     }
-  return [...counts]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 /** How many things a source brings. */

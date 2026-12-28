@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # hooks
 
-管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步。其中的 **時間軸** 分頁由左到右畫出一次對話，每個設有 hooks 的 Agent 各有一條線：每個點顯示該 Agent 對這個時間點的叫法（Claude Code 的 `PreToolUse` 在 Gemini CLI 中是 `BeforeTool`），以及在那裡執行的 hooks。程式碼 Agent 與 Git 的 hooks 沒有固定的時間點，因此列在線的旁邊；視窗較窄時改為依時間點列出 hooks，選取其中一個即可編輯，以下的操作則需要圖。選取一個點可查看各個 hook 的 matcher、逾時與指令並加以編輯；選取一個時間點可比較各 Agent 怎麼稱呼它；選取 **播放一次對話** 則會依序走過各個時間點，看出哪些 hooks 每次都執行、哪些要等 matcher 符合。Hooks 在「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
+管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步。其中的 **時間軸** 分頁由左到右畫出一次對話，每個設有 hooks 的 Agent 各有一條線：每個點顯示該 Agent 對這個時間點的叫法（Claude Code 的 `PreToolUse` 在 Gemini CLI 中是 `BeforeTool`），以及在那裡執行的 hooks。程式碼 Agent 與 Git 的 hooks 沒有固定的時間點，因此列在線的旁邊；視窗較窄時改為依時間點列出 hooks，選取其中一個即可編輯。在圖上選取一個點可查看各個 hook 的 matcher、逾時與指令並加以編輯；選取一個時間點可比較各 Agent 怎麼稱呼它；選取 **播放一次對話** 則會依序走過各個時間點，看出哪些 hooks 每次都執行、哪些要等 matcher 符合。Hooks 在「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
 hook 對話框在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以複製過來。如果 `matcher` 篩選條件無法沿用到接收目標，對話框會列出受影響的事件，並提供不帶這些條件的複製選項。Claude Code 的 `Interrupt` 會依中斷來源（`user`、`session` 或 `system`）篩選，而不是依工具名稱。Codex 的 `Interrupt` 不使用篩選條件。
 

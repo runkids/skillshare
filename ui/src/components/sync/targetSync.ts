@@ -24,7 +24,7 @@ export function useTargetMarks(targets: Target[]) {
   return useMemo(() => {
     const accounts = mcp?.source.accounts;
     const late = lateTargets(plan.items, targets, known?.targets ?? [], accounts);
-    const held = lateTargets(plan.held, targets, known?.targets ?? [], accounts);
+    const held = lateTargets(plan.held, targets, known?.targets ?? [], accounts, true);
     return (name: string) => syncMark(late.has(name), plan.unsure || held.has(name), ready);
   }, [plan, ready, targets, known, mcp]);
 }

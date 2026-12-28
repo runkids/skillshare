@@ -191,6 +191,8 @@ export default function DashboardPage() {
     if (own.linked === undefined) return own;
     const detail = own.linked;
     const mark = markOf(tgt.name);
+    // Its own count of skills still to link says more than "not synced", and is known before the plan.
+    if (own.pending > 0 && (mark === 'late' || !ready)) return own;
     if (mark === 'late')
       return { ...own, kind: 'warn', label: t('relationMap.flag.waiting'), detail };
     if (mark === 'unknown') return { ...own, kind: 'off', label: '', detail };

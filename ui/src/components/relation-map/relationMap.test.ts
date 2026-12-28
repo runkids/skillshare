@@ -407,6 +407,8 @@ describe('sync state', () => {
     const marked = (list: SyncItem[]) =>
       [...new Set(list.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i)))].sort();
     expect([late(items), late(items.slice(2))]).toEqual([['claude', 'cursor'], []]);
+    // A row sync would not write, a conflict, still says where a part that is held back goes.
+    expect([...lateTargets(items.slice(2), targets, known, {}, true)]).toEqual(['cursor']);
     expect(marked(items)).toEqual(late(items));
   });
 
@@ -428,11 +430,16 @@ describe('reposOf', () => {
     });
     const map = build({
       skills: [
-        from('a', { isInRepo: true, relPath: '_team__kit/a', repoPath: '_team__kit' }),
-        from('b', { source: 'https://github.com/team/kit', type: 'github' }),
+        from('a', { isInRepo: true, relPath: '_Team__kit/a', repoPath: '_Team__kit' }),
+        from('b', {
+          source: 'https://github.com/Team/kit',
+          repoKey: 'github.com/team/kit',
+          type: 'github',
+        }),
+        from('c', { source: 'https://github.com/Team/kit', type: 'github' }),
       ],
       matrix: [],
     });
-    expect(reposOf(map)).toEqual([{ name: 'team/kit', count: 2 }]);
+    expect(reposOf(map)).toEqual([{ name: 'Team/kit', count: 3 }]);
   });
 });
