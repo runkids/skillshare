@@ -79,6 +79,7 @@ import {
   type Source,
 } from './mapModel';
 import { useMapMenu, usePressOutside } from './useMapMenu';
+import { syncMark } from '../sync/targetSync';
 import { destsOf, useMapSync } from './useMapSync';
 import { usePanZoom } from './usePanZoom';
 import { useDraftPreviews, useRelationMap } from './useRelationMap';
@@ -701,15 +702,19 @@ function LoadedMap({
       if (got[k] === 0 && !held) return [];
       return [`${held ? `${got[k]}/${all}` : got[k]} ${KIND_LABEL[k]}`];
     });
-    // A sync does not cover plugins, and leaves out a part with conflicts: of those nothing is known.
-    const known =
-      sync.ready &&
+    // A sync does not cover plugins: a card with only those has no state. The rest is the rule every
+    // page that lists targets uses.
+    const judged =
       !sync.running &&
       !saving &&
       !dirty &&
-      (first.targets.length > 0 || SYNCED.some((k) => got[k] > 0)) &&
-      !sync.blocked.some((b) => got[b.part] > 0);
-    const state = !known ? '' : who.some((d) => sync.late.has(d.id)) ? 'warn' : 'ok';
+      (first.targets.length > 0 || SYNCED.some((k) => got[k] > 0));
+    const mark = syncMark(
+      who.some((d) => sync.late.has(d.id)),
+      who.some((d) => sync.held.has(d.id)),
+      sync.ready,
+    );
+    const state = !judged || mark === 'unknown' ? '' : mark === 'late' ? 'warn' : 'ok';
     const status = (
       <small className={`state ${state}`}>
         {/* Only what waits is marked: a card with no mark is in step. */}

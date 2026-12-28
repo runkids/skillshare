@@ -20,12 +20,16 @@ export default function HooksTimelineList({
 }: TimelineProps & { timeline: Timeline }) {
   const t = useT();
   const label = (key: string) => keyLabel(accounts, key);
-  const chip = (p: { name: string; off: boolean }) => (
+  const chip = (p: { name: string; off: boolean; broken: boolean }) => (
     <button
       key={p.name}
       type="button"
       className={`ss-tl-hk ${p.off ? 'off' : ''}`}
-      aria-label={p.off ? `${p.name} (${t('hooks.timeline.cell.off')})` : undefined}
+      aria-label={
+        p.off
+          ? `${p.name} (${t(p.broken ? 'hooks.fix.needed' : 'hooks.timeline.cell.off')})`
+          : undefined
+      }
       onClick={() => onEdit(p.name)}
     >
       {p.off && <Ban size={11} />}
@@ -46,7 +50,9 @@ export default function HooksTimelineList({
             <span key={e.name} className="ev">
               <code>{e.name}</code>
               <span className="hk">
-                {e.pills.map((p) => chip({ name: p.name, off: p.off || p.broken }))}
+                {e.pills.map((p) =>
+                  chip({ name: p.name, off: p.off || p.broken, broken: p.broken }),
+                )}
               </span>
             </span>
           ))}

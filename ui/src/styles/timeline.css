@@ -122,10 +122,12 @@
     background: var(--bg);
     transform: translateX(-50%);
   }
+  /* Two lines where a language needs them: a column is narrower than some of its translations. */
   .ss-tl-none {
     font-size: 11px;
     line-height: 16px;
     text-align: center;
+    white-space: normal;
     color: var(--ink-3);
   }
   .ss-tl-none > span {

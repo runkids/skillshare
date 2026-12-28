@@ -46,21 +46,37 @@ export function useSyncPlan() {
         ...(config.hooksBlocked ? [] : config.hookRows),
       ]),
     ];
+    // A comparison that failed is left out like one with conflicts: the rest is still known.
     const blocked: Blocked[] = [
-      { part: 'mcp' as const, error: mcp.data?.previewError, conflict: config.mcpBlocked },
-      { part: 'hooks' as const, error: hooks.data?.previewError, conflict: config.hooksBlocked },
+      {
+        part: 'mcp' as const,
+        error: mcp.data?.previewError ?? mcp.error?.message,
+        conflict: config.mcpBlocked,
+      },
+      {
+        part: 'hooks' as const,
+        error: hooks.data?.previewError ?? hooks.error?.message,
+        conflict: config.hooksBlocked,
+      },
     ].filter((x) => x.error || x.conflict);
     return {
       items,
+      /** What the parts left out would change: of the targets these go to, nothing can be said. */
+      held: syncItems([
+        ...(config.mcpBlocked ? config.mcpRows : []),
+        ...(config.hooksBlocked ? config.hookRows : []),
+      ]),
       config,
       blocked,
       count: planned.filter((i) => i.row.counts).length + config.count,
     };
-  }, [diff.data, targets.data, extras.data, mcp.data, hooks.data]);
+  }, [diff.data, targets.data, extras.data, mcp.data, hooks.data, mcp.error, hooks.error]);
   return {
     plan,
-    /** Not known yet, or the comparison itself failed: there is nothing to offer. */
-    ready: [diff, targets, extras, mcp, hooks].every((q) => q.data),
+    /** Not known yet, or the comparison of skills, agents or extras failed: there is nothing to offer. */
+    ready:
+      [diff, targets, extras].every((q) => q.data) &&
+      [mcp, hooks].every((q) => q.data || q.isError),
     hasExtras: !!extras.data?.extras.length,
   };
 }

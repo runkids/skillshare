@@ -11,6 +11,7 @@ import type { MCPServer } from '../../api/mcp';
 import type { PluginPackage } from '../../api/plugins';
 import { shortenHome } from '../../lib/paths';
 import { formatAgentDisplayName, formatTrackedRepoName } from '../../lib/resourceNames';
+import { parseRemoteURL } from '../../lib/parseRemoteURL';
 import { repoOf } from '../../lib/resourceGrouping';
 import { resolveSource } from '../SourceBadge';
 import { mcpClient, projectReach, reachOf } from '../mcp/mcpView';
@@ -157,7 +158,9 @@ export function relationMap(input: MapInput): RelationMap {
       ...((accounts[tg.name] || clients.has(client)) && { mcp: client }),
     });
   }
-  for (const tg of input.targets) if (tg.project) project(tg.project).targets.push(tg);
+  // The API walks a map: without an order of their own, a project's card would change between requests.
+  for (const tg of [...input.targets].sort((a, b) => a.name.localeCompare(b.name)))
+    if (tg.project) project(tg.project).targets.push(tg);
   // Two projects may share a name when one folder is not on this machine; the extras are the other's.
   const projectRoots = new Map(
     (input.projects ?? []).filter((p) => !p.missing).map((p) => [p.name, p.path]),
@@ -302,12 +305,18 @@ export function feedsOf(map: RelationMap): Record<Source, Kind[]> {
   };
 }
 
+/** A repository as people name it: a tracked folder without its mark, a URL as owner and name. */
+const repoName = (from: string) =>
+  from.startsWith('_') ? formatTrackedRepoName(from) : (parseRemoteURL(from)?.ownerRepo ?? from);
+
 /** The repositories things came from, with how many each brought, the largest first. */
 export function reposOf(map: RelationMap): { name: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const kind of KINDS)
-    for (const item of cameFrom(map, kind))
-      counts.set(item.from!, (counts.get(item.from!) ?? 0) + 1);
+    for (const item of cameFrom(map, kind)) {
+      const name = repoName(item.from!);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   return [...counts]
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));

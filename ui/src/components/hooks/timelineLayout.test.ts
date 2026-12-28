@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HookPill, Timeline, TimelineLane } from './hookTimeline';
-import { G, barRoom, colX, layoutOf, leastHeight } from './timelineLayout';
+import { G, barRoom, colX, layoutOf } from './timelineLayout';
 
 const pill = (name: string): HookPill => ({ name, off: false, broken: false, only: '', runs: [] });
 const lane = (key: string, here: string[], other: string[] = []): TimelineLane => ({
@@ -67,16 +67,7 @@ describe('barRoom', () => {
     expect(room * k).toBeLessThan(reach + 12);
   });
 
-  it('clears the bar at the smallest view in a box of the least height', () => {
-    const drawing = { w: 1300, h: 900 };
-    const box = { w: 700, h: leastHeight(drawing.h) };
-    const room = barRoom(box, drawing, false);
-    const k = Math.max(0.4, scale(box, drawing.w, drawing.h + room));
-    expect((drawing.h + room) * k).toBeLessThanOrEqual(box.h - 104 + 1);
-    expect(room * k).toBeGreaterThanOrEqual(146 - 1);
-  });
-
   it('asks for no more than the smallest view can use in a box too short for the bar', () => {
-    expect(barRoom({ w: 900, h: 150 }, { w: 1100, h: 500 }, false)).toBe(365);
+    expect(barRoom({ w: 900, h: 150 }, { w: 1100, h: 500 }, false)).toBe(584);
   });
 });

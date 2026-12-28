@@ -115,12 +115,8 @@ func (s *Server) handleSyncMatrix(w http.ResponseWriter, r *http.Request) {
 		}
 		// Agents — resolve path from user config or builtin defaults
 		ac := target.AgentsConfig()
-		agentPath := ac.Path
-		if agentPath == "" {
-			if builtin, ok := builtinAgents[name]; ok {
-				agentPath = builtin.Path
-			}
-		}
+		// The same lookup as the target list and sync, so a target named by an alias has its agents here too.
+		agentPath := resolveAgentPath(target, builtinAgents, name, s.IsProjectMode())
 		if agentPath == "" || len(agents) == 0 {
 			continue
 		}
@@ -212,9 +208,7 @@ func (s *Server) handleSyncMatrixPreview(w http.ResponseWriter, r *http.Request)
 			} else {
 				previewBuiltin = config.DefaultAgentTargets()
 			}
-			if builtin, found := previewBuiltin[body.Target]; found {
-				agentPath = builtin.Path
-			}
+			agentPath = resolveAgentPath(target, previewBuiltin, body.Target, s.IsProjectMode())
 			// A project's draft can turn agents on before the project is saved.
 			if builtin, found := config.LookupProjectAgentTarget(projectTool); isProject && found {
 				agentPath = builtin.Path

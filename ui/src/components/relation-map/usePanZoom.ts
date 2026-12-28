@@ -30,18 +30,18 @@ const NOTCH = 50;
  * small steps and reports exactly three times its pixels. Its pinch arrives with Ctrl set and a
  * notch's `wheelDeltaY` whatever the fingers did, so there the pixels decide.
  */
-export function isNotched(e: {
-  deltaMode: number;
-  deltaX: number;
-  deltaY: number;
-  ctrlKey: boolean;
-  wheelDeltaY?: number;
-}) {
-  if (e.deltaMode === 1) return true;
+export function isNotched(
+  e: { deltaMode: number; deltaX: number; deltaY: number; ctrlKey: boolean; wheelDeltaY?: number },
+  dpr = globalThis.devicePixelRatio ?? 1,
+) {
+  // In lines: a wheel, unless it only goes sideways.
+  if (e.deltaMode === 1) return e.deltaY !== 0;
   const { wheelDeltaY = 0 } = e;
   if (e.deltaX || !wheelDeltaY || wheelDeltaY % 120 !== 0 || wheelDeltaY === -3 * e.deltaY)
     return false;
-  return !e.ctrlKey || Math.abs(e.deltaY) >= NOTCH;
+  // A wheel's pixels are its notches over the screen's scale; a pinch's have nothing to do with them.
+  const scaled = Math.abs(wheelDeltaY / e.deltaY + 1.2 * dpr) < 0.01;
+  return !e.ctrlKey || scaled || Math.abs(e.deltaY) >= NOTCH;
 }
 
 /** Safari reports a trackpad pinch with its own event. */
@@ -56,6 +56,7 @@ type GestureEvent = MouseEvent & { scale: number };
 export function usePanZoom({
   h,
   w: wide = MAP.w,
+  least = MIN,
   focus,
   onMove,
   onLift,
@@ -63,6 +64,8 @@ export function usePanZoom({
   h: number;
   /** The width of what is drawn; the relation map's own when left out. */
   w?: number;
+  /** How small fitting may make it, when that is smaller than a hand may zoom. */
+  least?: number;
   focus: Focus | null;
   onMove: () => void;
   onLift: (lift: number) => void;
@@ -165,7 +168,10 @@ export function usePanZoom({
       const el = box.current;
       if (!el?.clientWidth) return;
       const { clientWidth: w, clientHeight: tall } = el;
-      const k = clamp(Math.min((w - 64) / width.current, (tall - FOOT - 44) / height.current), 1.3);
+      const k = Math.max(
+        least,
+        Math.min(1.3, (w - 64) / width.current, (tall - FOOT - 44) / height.current),
+      );
       const carried = carry(el);
       whole.current = true;
       go(
@@ -177,7 +183,7 @@ export function usePanZoom({
         glide || carried,
       );
     },
-    [carry, go],
+    [carry, go, least],
   );
   /** Brings a card and what reaches it into view, large enough to read and small enough to see whole. */
   const bring = useCallback(
@@ -247,7 +253,8 @@ export function usePanZoom({
       if (!el) return;
       const [cx, cy] = at ?? [el.clientWidth / 2, el.clientHeight / 2];
       const { x, y, k: was } = goal.current;
-      const k = clamp(was * f);
+      // A view fitted below the smallest a hand may zoom to stays as small until it is zoomed in.
+      const k = Math.max(Math.min(MIN, was), Math.min(MAX, was * f));
       whole.current = false;
       const to = { k, x: cx - ((cx - x) * k) / was, y: cy - ((cy - y) * k) / was };
       if (!at) return go(to, true);

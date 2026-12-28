@@ -74,6 +74,7 @@ export function useMapSync(map: RelationMap) {
     () => ({
       ...base,
       late: new Set(base.items.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i))),
+      held: new Set(base.held.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i))),
     }),
     [map, base],
   );

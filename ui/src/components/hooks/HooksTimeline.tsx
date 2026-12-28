@@ -60,7 +60,7 @@ import {
   type TimelineLane,
 } from './hookTimeline';
 import { agentOfKey, keyLabel } from './hooksView';
-import { G, barRoom, colX, layoutOf, leastHeight } from './timelineLayout';
+import { FIT_LEAST, G, barRoom, colX, layoutOf } from './timelineLayout';
 
 export interface TimelineProps {
   data: HookInventory;
@@ -148,9 +148,9 @@ function Drawing({
   /** The box's size, and whether the bar fits between the two groups of buttons; above them when not. */
   const [fits, setFits] = useState({ w: 1200, h: 700, beside: true });
   const { beside } = fits;
-  const [layout, least] = useMemo(() => {
+  const layout = useMemo(() => {
     const bare = layoutOf(timeline, 0);
-    return [layoutOf(timeline, barRoom(fits, bare, fits.beside)), leastHeight(bare.h)];
+    return layoutOf(timeline, barRoom(fits, bare, fits.beside));
   }, [timeline, fits]);
   const { menu, setMenu, openMenu, opener } = useMapMenu<Menu>();
   const [full, setFull] = useState(false);
@@ -174,6 +174,7 @@ function Drawing({
     h: layout.h,
     w: layout.w,
     focus: null,
+    least: FIT_LEAST,
     onMove: () => setMenu(null),
     onLift: () => {},
   });
@@ -223,6 +224,18 @@ function Drawing({
     then();
   };
   const anchor = (x: number, y0: number, y1: number) => anchorIn(toBox, x, y0, y1, MENU_W);
+  /** Under the button that was pressed, wherever its row's text put it. */
+  const under = (e: { currentTarget: Element }) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const r = box.current!.getBoundingClientRect();
+    const here = (_: number, y: number) => ({
+      x: (b.left + b.right) / 2 - r.left,
+      y: y - r.top,
+      w: r.width,
+      h: r.height,
+    });
+    return anchorIn(here, 0, b.top, b.bottom, MENU_W);
+  };
   const toggleFull = () => {
     hold();
     setFull(!full);
@@ -313,6 +326,8 @@ function Drawing({
         : menuLane.cells[menu.col]
       : null;
   const offKey = (lane: OffLane) => `${lane.kind}:${lane.key}`;
+  const offText = (h: { broken: boolean }) =>
+    t(h.broken ? 'hooks.fix.needed' : 'hooks.timeline.cell.off');
   const offLabel = (lane: OffLane) =>
     lane.kind === 'none' ? t('hooks.timeline.off.noneTitle') : label(lane.key);
   let panel: ReactNode = null;
@@ -462,7 +477,7 @@ function Drawing({
             >
               <span className="grow">
                 <b>{h.name}</b>
-                {h.off && <small>{t('hooks.timeline.cell.off')}</small>}
+                {h.off && <small>{offText(h)}</small>}
               </span>
               <Pencil size={14} className="shrink-0 text-ink-3" />
             </button>
@@ -568,8 +583,6 @@ function Drawing({
         tabIndex={-1}
         aria-label={t('hooks.tab.timeline')}
         className={`ss-map ss-tl ${full ? 'full' : ''} ${playing ? 'playing' : ''} ${beside ? '' : 'above'}`}
-        // In a window too short for it the page scrolls: the bar never hides a row.
-        style={full ? undefined : { minHeight: least }}
         onKeyDown={onEsc}
         onFocus={reveal}
         onPointerDown={onPointerDown}
@@ -796,7 +809,7 @@ function Drawing({
                       key={h.name}
                       type="button"
                       className={`ss-tl-hk ${h.off ? 'off' : ''}`}
-                      aria-label={h.off ? `${h.name} (${t('hooks.timeline.cell.off')})` : undefined}
+                      aria-label={h.off ? `${h.name} (${offText(h)})` : undefined}
                       onClick={() => {
                         setMenu(null);
                         onEdit(h.name);
@@ -815,13 +828,7 @@ function Drawing({
                         .slice(OFF_SHOWN)
                         .map((h) => h.name)
                         .join(', ')}
-                      onClick={() =>
-                        openMenu({
-                          type: 'more',
-                          row: offKey(lane),
-                          at: anchor(G.cardW + 18 + 260, y + 6, y + 32),
-                        })
-                      }
+                      onClick={(e) => openMenu({ type: 'more', row: offKey(lane), at: under(e) })}
                     >
                       <span>+{lane.hooks.length - OFF_SHOWN}</span>
                     </button>

@@ -79,3 +79,12 @@ it('knows a mouse wheel, with Ctrl held or not', () => {
 it('leaves a trackpad scroll to follow the fingers', () => {
   expect([isNotched(wheel(1, -3)), isNotched(wheel(40, -120))]).toEqual([false, false]);
 });
+
+it('knows a wheel on a dense screen, where a notch is few pixels, and a wheel that counts in lines', () => {
+  const lines = { deltaMode: 1, deltaX: 0, deltaY: 3, ctrlKey: false };
+  expect([
+    isNotched(wheel(100 / 3, -120, true), 3),
+    isNotched(lines),
+    isNotched({ ...lines, deltaX: 3, deltaY: 0 }),
+  ]).toEqual([true, true, false]);
+});

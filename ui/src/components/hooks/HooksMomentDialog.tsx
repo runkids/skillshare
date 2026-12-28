@@ -6,7 +6,7 @@ import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { catalogEvent, eventDescription, type HookCatalog } from './hookCatalog';
-import { momentEvents, momentKey, type Moment } from './hookTimeline';
+import { momentEvents, momentKey, whenKey, type Moment } from './hookTimeline';
 import { hookLabel } from './hooksView';
 
 /** What every command target calls one moment of a conversation, side by side. */
@@ -28,11 +28,7 @@ export default function HooksMomentDialog({
   const agents = hookAgents.filter((a) => known.has(a) && catalog[a]);
   return (
     <DialogShell open onClose={onClose} padding="none" ariaLabel={title} className="!max-w-[760px]">
-      <DialogHeader
-        title={title}
-        subtitle={t(`hooks.timeline.when.${moment.toLowerCase()}`)}
-        onClose={onClose}
-      />
+      <DialogHeader title={title} subtitle={t(whenKey(moment))} onClose={onClose} />
       <div className="db">
         <div className="ss-tbl ss-tl-compare">
           <table>

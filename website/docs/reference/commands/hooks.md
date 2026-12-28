@@ -11,8 +11,8 @@ then preview before syncing. Its **Timeline** tab draws one conversation from le
 right, with a line for each Agent that has hooks: every point shows the Agent's own name
 for that moment (`PreToolUse` in Claude Code is `BeforeTool` in Gemini CLI) and the
 hooks that run there. Hooks for code Agents and Git have no fixed moment, so they are
-listed beside the lines, and a narrow window shows the same as a list by moment. Select
-a point to see each hook's matcher, timeout and
+listed beside the lines. A narrow window lists the hooks by moment instead, without the
+selections and the walk described next. Select a point to see each hook's matcher, timeout and
 command and to edit it, select a moment to compare what every Agent calls it, or select
 **Play one conversation** to step through the moments and see which hooks run every
 time and which wait for their matcher. Hooks also appear in destination **Targets** and

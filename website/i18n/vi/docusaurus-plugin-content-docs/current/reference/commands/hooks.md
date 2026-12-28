@@ -11,8 +11,8 @@ rồi xem trước trước khi sync. Tab **Dòng thời gian** vẽ một cuộ
 trái sang phải, mỗi Agent có hook được một đường riêng: mỗi điểm cho biết tên mà
 Agent đó dùng cho thời điểm ấy (`PreToolUse` trong Claude Code là `BeforeTool`
 trong Gemini CLI) và các hook chạy tại đó. Hook của các Agent dạng code và của Git
-không có thời điểm cố định nên được liệt kê bên cạnh các đường, còn cửa sổ hẹp hiển
-thị cùng nội dung dưới dạng danh sách theo thời điểm. Chọn một điểm để xem matcher,
+không có thời điểm cố định nên được liệt kê bên cạnh các đường. Cửa sổ hẹp thay vào đó
+liệt kê các hook theo thời điểm, không có các thao tác chọn và phát lại nêu tiếp theo. Chọn một điểm để xem matcher,
 thời gian chờ và lệnh của từng hook rồi chỉnh sửa, chọn một thời điểm để so sánh
 tên gọi của nó ở mọi Agent, hoặc chọn **Phát một cuộc trò chuyện** để đi lần lượt
 qua các thời điểm và xem hook nào chạy mọi lần, hook nào chờ matcher của nó.

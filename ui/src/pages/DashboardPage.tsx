@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -45,14 +45,13 @@ import { useAppContext } from '../context/AppContext';
 import { useRepoUpdate } from '../hooks/useRepoUpdate';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
 import {
-  useAvailableTargetsQuery,
   useHooksQuery,
   useMcpQuery,
   useOverviewQuery,
   useSkillsQuery,
 } from '../hooks/useSharedQueries';
 import { skillLabel } from '../lib/duplicates';
-import { lateTargets } from '../components/relation-map/useMapSync';
+import { useTargetMarks } from '../components/sync/targetSync';
 import { useSyncPlan } from '../components/sync/useSyncPlan';
 import { invalidate } from '../lib/queryEvents';
 import { formatVersion } from '../lib/format';
@@ -71,6 +70,8 @@ interface Health {
   label: string;
   detail: string;
   pending: number;
+  /** What is in the target already, where the state is a count of what is missing. */
+  linked?: string;
 }
 
 function useTargetHealth() {
@@ -78,7 +79,13 @@ function useTargetHealth() {
   return (tgt: Target): Health => {
     // Skills off: nothing is synced into the folder, so there is nothing to count or fall behind.
     if (tgt.skillsEnabled === false)
-      return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: '', pending: 0 };
+      return {
+        kind: 'ok',
+        label: t('dashboard.targets.inSync'),
+        detail: '',
+        pending: 0,
+        linked: '',
+      };
     if (tgt.status === 'not exist')
       return {
         kind: 'bad',
@@ -110,9 +117,15 @@ function useTargetHealth() {
         : '';
     if (pending > 0) {
       const label = t('dashboard.pending', { count: pending });
-      return { kind: 'warn', label, detail: [linked, label].filter(Boolean).join(' · '), pending };
+      return {
+        kind: 'warn',
+        label,
+        detail: [linked, label].filter(Boolean).join(' · '),
+        pending,
+        linked,
+      };
     }
-    return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: linked, pending: 0 };
+    return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: linked, pending: 0, linked };
   };
 }
 
@@ -144,7 +157,8 @@ export default function DashboardPage() {
   });
   const health = useTargetHealth();
   const { plan, ready } = useSyncPlan();
-  const { data: knownTargets } = useAvailableTargetsQuery();
+  const targets = useMemo(() => targetsData?.targets ?? [], [targetsData]);
+  const markOf = useTargetMarks(targets);
   const [params] = useSearchParams();
   const onMap = params.get('tab') === 'map';
   // The map stays mounted behind the overview once opened, so its position and unsaved changes stay.
@@ -170,23 +184,17 @@ export default function DashboardPage() {
   }
   if (!data) return null;
 
-  const targets = targetsData?.targets ?? [];
   // A target is in step when a sync would change nothing there, agents, extras and MCP included: the
-  // relation map says the same of its cards. Until that is known, or while a part with conflicts is
-  // left out of the sync, a target without a problem says nothing.
-  const late = lateTargets(
-    plan.items,
-    targets,
-    knownTargets?.targets ?? [],
-    mcpData?.source.accounts,
-  );
+  // relation map and the Targets page say the same. A problem with the folder itself comes first.
   const healths = targets.map((tgt): Health => {
     const own = health(tgt);
-    if (own.kind !== 'ok') return own;
-    if (!ready || plan.blocked.length > 0) return { ...own, kind: 'off', label: '' };
-    return late.has(tgt.name)
-      ? { ...own, kind: 'warn', label: t('relationMap.flag.waiting') }
-      : own;
+    if (own.linked === undefined) return own;
+    const detail = own.linked;
+    const mark = markOf(tgt.name);
+    if (mark === 'late')
+      return { ...own, kind: 'warn', label: t('relationMap.flag.waiting'), detail };
+    if (mark === 'unknown') return { ...own, kind: 'off', label: '', detail };
+    return { ...own, kind: 'ok', label: t('dashboard.targets.inSync'), detail, pending: 0 };
   });
   const synced = healths.filter((h) => h.kind === 'ok').length;
   // The same count as the sidebar and the map's bar.

@@ -95,7 +95,8 @@ export interface OffLane {
   key: string;
   agent: string;
   kind: 'code' | 'git' | 'gone' | 'none';
-  hooks: { name: string; off: boolean }[];
+  /** `off`: does not run, disabled or `broken`, which waits for a fix. */
+  hooks: { name: string; off: boolean; broken: boolean }[];
 }
 
 export interface Timeline {
@@ -106,7 +107,7 @@ export interface Timeline {
 }
 
 /** Targets that read a command's own `if`; elsewhere the field is not known to narrow anything. */
-const IF_AGENTS = new Set(['muse']);
+const IF_AGENTS = new Set(['claude', 'muse']);
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -214,7 +215,11 @@ export function hookTimeline(
   const binding = (entry: HookEntry, key: string) =>
     entry.bindings[key] ?? (key === 'droid' ? entry.bindings.factory : undefined);
   const chips = (hooks: [string, HookEntry][]) =>
-    hooks.map(([name, entry]) => ({ name, off: entry.enabled === false || broken.has(name) }));
+    hooks.map(([name, entry]) => ({
+      name,
+      off: entry.enabled === false || broken.has(name),
+      broken: broken.has(name),
+    }));
 
   const order = data.targets.map((t) => t.name);
   const keys = [...bound.keys()].sort(
@@ -252,19 +257,23 @@ export function hookTimeline(
       for (const [written, list] of Object.entries(binding(entry, key)?.events ?? {})) {
         const event = named(written);
         const matched = eventHasMatcher(catalog, agent, event);
-        on.set(event, [
-          ...(on.get(event) ?? []),
-          {
+        // An event that takes no matcher ignores one that was written anyway.
+        const runs = runsOf(list, IF_AGENTS.has(agent)).map((r) =>
+          matched ? r : { ...r, matcher: '' },
+        );
+        const here = on.get(event) ?? [];
+        // Written under the event's name and under its alias: one hook there, with the runs of both.
+        const same = here.find((p) => p.name === name);
+        if (same) same.runs.push(...runs);
+        else
+          here.push({
             name,
             off: entry.enabled === false,
             broken: broken.has(name),
             only: onLine.has(event) && !general.has(event) ? event : '',
-            // An event that takes no matcher ignores one that was written anyway.
-            runs: runsOf(list, IF_AGENTS.has(agent)).map((r) =>
-              matched ? r : { ...r, matcher: '' },
-            ),
-          },
-        ]);
+            runs,
+          });
+        on.set(event, here);
       }
     const take = (name: string): TimelineEvent => ({
       name,

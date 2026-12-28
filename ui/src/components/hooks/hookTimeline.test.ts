@@ -125,8 +125,18 @@ describe('hookTimeline', () => {
       catalog,
     );
     expect(timeline.off).toEqual([
-      { key: 'omp', agent: 'omp', kind: 'code', hooks: [{ name: 'greet', off: true }] },
-      { key: 'git', agent: 'git', kind: 'git', hooks: [{ name: 'check', off: false }] },
+      {
+        key: 'omp',
+        agent: 'omp',
+        kind: 'code',
+        hooks: [{ name: 'greet', off: true, broken: false }],
+      },
+      {
+        key: 'git',
+        agent: 'git',
+        kind: 'git',
+        hooks: [{ name: 'check', off: false, broken: false }],
+      },
     ]);
     expect(timeline.unused).toEqual(['gemini', 'cursor', 'antigravity']);
   });
@@ -257,8 +267,9 @@ describe('pillFate', () => {
     };
     const muse = pill(events, 'muse');
     expect([pillFate(muse), pillOnly(muse)]).toEqual(['some', ['Bash(git *)']]);
+    expect(pillFate(pill(events, 'claude'))).toBe('some');
     // Only where the target is known to read the field.
-    expect(pillFate(pill(events, 'claude'))).toBe('always');
+    expect(pillFate(pill({ BeforeTool: events.PreToolUse }, 'gemini'))).toBe('always');
   });
 
   it("is not stopped by a project's problem with a hook of the same name", () => {
@@ -272,7 +283,9 @@ describe('pillFate', () => {
   it('shows a hook that needs a fix as off beside the line too', () => {
     const data = inventory({ a: { bindings: { omp: { events: {} } } } });
     data.source.problems = [{ name: 'a', message: '' }];
-    expect(hookTimeline(data, catalog).off[0].hooks).toEqual([{ name: 'a', off: true }]);
+    expect(hookTimeline(data, catalog).off[0].hooks).toEqual([
+      { name: 'a', off: true, broken: true },
+    ]);
   });
 });
 
@@ -292,6 +305,42 @@ describe('aliases', () => {
       lanes[0].cells[col('PreToolUse')]![0].pills.map((p) => p.name),
       lanes[0].other.map((e) => e.name),
     ]).toEqual([['a'], ['Stop']]);
+  });
+
+  it('counts a hook written under an event and under its alias once, with the runs of both', () => {
+    const { lanes } = hookTimeline(
+      inventory({
+        a: {
+          bindings: {
+            cursor: { events: { PreToolUse: group('a'), preToolUse: group('b', 'Shell') } },
+          },
+        },
+      }),
+      {
+        ...catalog,
+        cursor: {
+          timeoutUnit: 'seconds',
+          events: [{ name: 'preToolUse', description: '', matcher: true }],
+          aliases: ['PreToolUse'],
+        },
+      },
+    );
+    const pills = lanes[0].cells[col('PreToolUse')]![0].pills;
+    expect(pills.map((p) => [p.name, p.runs.length])).toEqual([['a', 2]]);
+  });
+});
+
+describe('beside the line', () => {
+  it('says which hook waits for a fix, apart from one that is turned off', () => {
+    const data = inventory({
+      a: { bindings: { omp: { events: {} } } },
+      b: { enabled: false, bindings: { omp: { events: {} } } },
+    });
+    data.source.problems = [{ name: 'a', message: '' }] as never;
+    expect(hookTimeline(data, catalog).off[0].hooks).toEqual([
+      { name: 'a', off: true, broken: true },
+      { name: 'b', off: true, broken: false },
+    ]);
   });
 });
 

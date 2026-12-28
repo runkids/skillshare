@@ -543,3 +543,30 @@ func TestSyncMatrixOpenCodeTools(t *testing.T) {
 		})
 	}
 }
+
+// A target named by an alias gets its agents folder through the same lookup as sync does.
+func TestHandleSyncMatrix_AgentsOfAliasTarget(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	os.MkdirAll(home, 0755)
+	t.Setenv("HOME", home)
+
+	s, _ := newTestServerWithTargets(t, map[string]string{"factory": filepath.Join(t.TempDir(), "factory-skills")})
+	addAgentFile(t, s.cfg.EffectiveAgentsSource(), "code-reviewer.md")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/sync-matrix?target=factory", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Entries []struct {
+			Skill string `json:"skill"`
+			Kind  string `json:"kind"`
+		} `json:"entries"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if len(resp.Entries) != 1 || resp.Entries[0].Kind != "agent" {
+		t.Fatalf("expected the agent's row for factory, got %+v", resp.Entries)
+	}
+}

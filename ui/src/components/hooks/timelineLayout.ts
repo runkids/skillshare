@@ -23,13 +23,9 @@ export const G = {
  */
 const BAR_REACH = { beside: 96, above: 146 } as const;
 /** What fitting the view keeps clear of the drawing (usePanZoom.ts): at the sides, and above and below. */
-const FIT = { sides: 64, ends: 104, least: 0.4, most: 1.3 } as const;
-
-/**
- * The least height of the box for a bare drawing `h` tall: at the smallest view the whole of it then
- * stands clear of the bar. A shorter window scrolls the page instead of hiding rows under the bar.
- */
-export const leastHeight = (h: number) => Math.ceil(h * FIT.least) + BAR_REACH.above + FIT.ends;
+const FIT = { sides: 64, ends: 104, least: 0.25, most: 1.3 } as const;
+/** How small fitting may make this drawing: smaller than a hand would zoom, so a short window still shows all of it above the bar. */
+export const FIT_LEAST = FIT.least;
 
 /**
  * The room to leave under the last row, in the drawing's pixels, so that the bar covers none of it

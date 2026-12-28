@@ -367,6 +367,12 @@
     opacity: 0;
     pointer-events: none;
   }
+  /* 24px to press, whatever the number's own size. */
+  .ss-map-chip::after {
+    position: absolute;
+    inset: -2px;
+    content: '';
+  }
   .ss-map-chip:active {
     transform: translate(-50%, -50%) scale(0.97);
   }
@@ -700,6 +706,9 @@
     .ss-map-head,
     .ss-map-node {
       transition: none;
+    }
+    .ss-map-chip:active {
+      transform: translate(-50%, -50%);
     }
     .ss-map-lines path {
       transition: opacity 0.12s;

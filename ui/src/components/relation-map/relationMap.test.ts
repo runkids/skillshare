@@ -4,6 +4,7 @@ import {
   NO_DRAFT,
   fate,
   groupDests,
+  reposOf,
   needsPreview,
   relationMap,
   spread,
@@ -29,6 +30,9 @@ import {
 } from './mapDraft';
 import { doorOf } from './mapLabels';
 import { MAP, besideCard, chipSpots, mapLayout } from './mapLayout';
+import { destsOf, lateTargets } from './useMapSync';
+import { syncMark } from '../sync/targetSync';
+import type { SyncItem } from '../sync/syncView';
 
 const target = (name: string, more: Partial<Target> = {}): Target => ({
   name,
@@ -379,5 +383,56 @@ describe('mapLayout', () => {
     const [first, second] = layout.edges.filter((e) => e.out);
     const spots = chipSpots([first, { ...second, spots: [first.spots[0], [900, 20]] }]);
     expect(spots.get(second.id)).toEqual([900, 20]);
+  });
+});
+
+describe('sync state', () => {
+  const change = (part: 'target' | 'mcp', name: string, to: string, counts = true) =>
+    ({
+      key: name,
+      row: { key: name, part: part === 'mcp' ? 'mcp' : 'skill', name, counts },
+      group: { key: to, part, name: to, rows: [] },
+      targets: [to],
+    }) as unknown as SyncItem;
+
+  it('names the targets the map marks, so a list of targets and the map agree', () => {
+    const map = build();
+    const targets = [target('claude'), target('cursor')];
+    const items = [
+      change('target', 'pdf', 'cursor'),
+      change('mcp', 'github', 'claude'),
+      change('target', 'kept', 'cursor', false),
+    ];
+    const late = (list: SyncItem[]) => [...lateTargets(list, targets, known)].sort();
+    const marked = (list: SyncItem[]) =>
+      [...new Set(list.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i)))].sort();
+    expect([late(items), late(items.slice(2))]).toEqual([['claude', 'cursor'], []]);
+    expect(marked(items)).toEqual(late(items));
+  });
+
+  it('says a target waits whatever else is unknown, and in step only when all is known', () => {
+    expect([
+      syncMark(true, true, false),
+      syncMark(false, true, true),
+      syncMark(false, false, false),
+      syncMark(false, false, true),
+    ]).toEqual(['late', 'unknown', 'unknown', 'ok']);
+  });
+});
+
+describe('reposOf', () => {
+  it('names a repository as people do, a tracked folder and a URL alike', () => {
+    const from = (flatName: string, more: Partial<Skill>): Skill => ({
+      ...skill(flatName),
+      ...more,
+    });
+    const map = build({
+      skills: [
+        from('a', { isInRepo: true, relPath: '_team__kit/a', repoPath: '_team__kit' }),
+        from('b', { source: 'https://github.com/team/kit', type: 'github' }),
+      ],
+      matrix: [],
+    });
+    expect(reposOf(map)).toEqual([{ name: 'team/kit', count: 2 }]);
   });
 });
