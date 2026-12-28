@@ -133,9 +133,9 @@ func gitConfigValue(dir, key string) string {
 // present: it creates dir, runs `git init`, writes a scope-aware .gitignore,
 // and ensures a local identity. If dir is already a repo it only ensures the
 // scope-aware .gitignore (so an existing root repo gains config.yaml exclusion).
-// When pulling into a fresh repo, leave line endings to the remote's attributes.
+// When the remote supplies or may supply attributes, leave its rules alone.
 // identitySet reports whether a fallback git identity was applied.
-func InitScopeRepo(dir, scope string, pulling bool) (identitySet bool, err error) {
+func InitScopeRepo(dir, scope string, remoteAttributes bool) (identitySet bool, err error) {
 	if IsRepo(dir) {
 		return false, WriteScopeGitignore(dir, scope)
 	}
@@ -150,7 +150,7 @@ func InitScopeRepo(dir, scope string, pulling bool) (identitySet bool, err error
 	if err := WriteScopeGitignore(dir, scope); err != nil {
 		return false, err
 	}
-	if !pulling && (scope == "skills" || scope == "root") {
+	if !remoteAttributes && (scope == "skills" || scope == "root") {
 		if err := writeDefaultAttributes(dir); err != nil {
 			return false, err
 		}

@@ -1693,3 +1693,37 @@ func TestInitEmptyRepoThenConnectRemote(t *testing.T) {
 		t.Fatal(r.Output())
 	}
 }
+
+func TestInitConnectAfterNoGitKeepsRemoteAttributes(t *testing.T) {
+	for _, scope := range []string{"default", "skills"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.RunCLI("init", "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+			sb.CreateSkill("local", map[string]string{"SKILL.md": "# Local"})
+			remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+			const rules = "*.md text eol=lf\n"
+			testutil.SeedRemoteBranch(t, sb.Home, remote, "main", map[string]string{"other/SKILL.md": "# Other", ".gitattributes": rules})
+			args := []string{"init", "--remote", "file://" + filepath.ToSlash(remote)}
+			if scope == "skills" {
+				args = append(args, "--git-root", scope)
+			}
+			sb.RunCLI(args...).AssertSuccess(t)
+			sb.RunCLI("pull").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, ".gitattributes")); got != rules {
+				t.Fatalf("remote attributes = %q", got)
+			}
+		})
+	}
+}
+
+func TestInitRemoteWithRulesButNoSkills(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "main", map[string]string{".gitattributes": "*.md text eol=lf\n"})
+	sb.RunCLI("init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--git-root", "skills", "--no-skill").AssertSuccess(t)
+	if sb.FileExists(filepath.Join(sb.SourcePath, ".gitattributes")) {
+		t.Fatal("created competing attributes before the first pull")
+	}
+}
