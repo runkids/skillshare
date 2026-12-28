@@ -171,14 +171,8 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	// The editor patches the source before saving the draft content.
-	if req.ExpectedVersion != "" {
-		path := filepath.Join(m.SourcePath, "SKILL.md")
-		if m.Kind == "agent" {
-			path = filepath.Join(agentsSource, filepath.FromSlash(m.RelPath))
-		}
-		if !checkEditorVersion(w, path, req.ExpectedVersion) {
-			return
-		}
+	if !checkEditorVersion(w, m.ContentPath, req.ExpectedVersion) {
+		return
 	}
 	entry := m.Entry
 	if entry == nil {
@@ -356,13 +350,14 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 
 // metadataLookup holds the result of findMetadataEntry.
 type metadataLookup struct {
-	Store      *install.MetadataStore
-	StoreDir   string
-	Entry      *install.MetadataEntry // nil if resource exists on disk but has no metadata
-	RelPath    string
-	SourcePath string
-	IsInRepo   bool
-	Kind       string // "skill" or "agent"
+	Store       *install.MetadataStore
+	StoreDir    string
+	Entry       *install.MetadataEntry // nil if resource exists on disk but has no metadata
+	RelPath     string
+	SourcePath  string
+	ContentPath string
+	IsInRepo    bool
+	Kind        string // "skill" or "agent"
 }
 
 // findMetadataEntry looks up a metadata entry by name across skills and agents stores.
@@ -375,7 +370,8 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 					Store: s.skillsStore, StoreDir: source,
 					Entry:   s.skillsStore.GetByPath(d.RelPath),
 					RelPath: d.RelPath, SourcePath: d.SourcePath,
-					IsInRepo: d.IsInRepo, Kind: "skill",
+					ContentPath: filepath.Join(d.SourcePath, "SKILL.md"),
+					IsInRepo:    d.IsInRepo, Kind: "skill",
 				}
 			}
 		}
@@ -388,7 +384,8 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 				Store: s.agentsStore, StoreDir: agentsSource,
 				Entry:   s.agentsStore.GetByPath(agentKey),
 				RelPath: agentKey, SourcePath: filepath.Dir(d.SourcePath),
-				IsInRepo: d.IsInRepo, Kind: "agent",
+				ContentPath: d.SourcePath,
+				IsInRepo:    d.IsInRepo, Kind: "agent",
 			}
 		}
 	}

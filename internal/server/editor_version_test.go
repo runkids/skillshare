@@ -82,3 +82,27 @@ func TestEditorVersion(t *testing.T) {
 		}
 	})
 }
+
+func TestAgentSourceChecksMarkdownVersion(t *testing.T) {
+	s, _ := newTestServer(t)
+	addAgent(t, s.agentsSource(), "team/reviewer.md")
+	const base = "/api/resources/team%2Freviewer.md"
+	get := instructionsRequest(t, s, http.MethodGet, base+"?kind=agent", "")
+	version := decodeBody[struct{ ContentVersion string }](t, get).ContentVersion
+	if version == "" {
+		t.Fatalf("missing agent version: %s", get.Body.String())
+	}
+	patch := func(want int) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"source": "https://github.com/new/repo", "expectedVersion": version})
+		r := instructionsRequest(t, s, http.MethodPatch, base+"/source?kind=agent", string(body))
+		if r.Code != want {
+			t.Fatalf("patch: got %d, want %d: %s", r.Code, want, r.Body.String())
+		}
+	}
+	patch(http.StatusOK)
+	if err := os.WriteFile(filepath.Join(s.agentsSource(), "team", "reviewer.md"), []byte("# Changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	patch(http.StatusConflict)
+}
