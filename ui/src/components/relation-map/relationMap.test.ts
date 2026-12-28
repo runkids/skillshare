@@ -413,6 +413,22 @@ describe('sync state', () => {
     expect(marked(items)).toEqual(late(items));
   });
 
+  it('marks a target that shares the hooks file of another by that name', () => {
+    const cli = [target('antigravity-cli'), target('cursor')];
+    const map = build({ targets: cli, matrix: [] });
+    const item = reachItems('hooks', ['antigravity'])[0];
+    expect([[...lateTargets([item], cli, known, {}, true)], destsOf(map, item)]).toEqual([
+      ['antigravity-cli'],
+      ['antigravity-cli'],
+    ]);
+  });
+
+  it('counts the project of a part that failed', () => {
+    const app = [target('claude', { project: '/w/app' })];
+    const [item] = reachItems('hooks', ['/w/app'], true);
+    expect([...lateTargets([item], app, known, {}, true)]).toEqual(['claude']);
+  });
+
   it('leaves alone the targets a part that failed does not write to', () => {
     const map = build();
     const targets = [target('claude'), target('cursor')];

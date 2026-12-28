@@ -25,11 +25,11 @@ export interface Blocked {
 const ALL: Set<Part> = new Set<Part>(['skill', 'agent', 'extra', 'mcp', 'hooks']);
 
 /** A stand-in change for each place a part writes to, for a part whose real changes are unknown. */
-export const reachItems = (part: 'mcp' | 'hooks', names: string[]): SyncItem[] =>
+export const reachItems = (part: 'mcp' | 'hooks', names: string[], roots = false): SyncItem[] =>
   names.map((name) => ({
     key: `${part}:${name}`,
     row: { key: name, part, name, icon: 'conflict', text: null, counts: false },
-    group: { key: name, part, name, rows: [] },
+    group: { key: name, part, name, rows: [], ...(roots && { root: name }) },
     targets: [name],
   }));
 
@@ -75,10 +75,22 @@ export function useSyncPlan() {
         conflict: config.hooksBlocked,
       },
     ].filter((x) => x.error || x.conflict);
-    // A part that could not be compared: the names it writes to when those are known, or no list.
+    // A part that could not be compared: everywhere it writes when that is known. The hooks list
+    // names every target and project root; MCP's paths leave out a file it could not settle on, which
+    // may be the very reason it failed, so there is no list for it.
     const reach = {
-      mcp: mcp.data && Object.keys(mcp.data.paths ?? {}),
-      hooks: hooks.data?.targets?.map((tg) => tg.name),
+      mcp: undefined,
+      hooks: hooks.data?.targets && [
+        ...reachItems(
+          'hooks',
+          hooks.data.targets.map((tg) => tg.name),
+        ),
+        ...reachItems(
+          'hooks',
+          Object.keys({ ...hooks.data.source?.projects, ...hooks.data.projectPaths }),
+          true,
+        ),
+      ],
     };
     const failed = blocked.filter((x) => x.error);
     return {
@@ -92,7 +104,7 @@ export function useSyncPlan() {
           ...(config.mcpBlocked ? config.mcpRows : []),
           ...(config.hooksBlocked ? config.hookRows : []),
         ]),
-        ...failed.flatMap((x) => reachItems(x.part, reach[x.part] ?? [])),
+        ...failed.flatMap((x) => reach[x.part] ?? []),
       ],
       /** A part failed before it could even say where it goes: nothing can be said of any target. */
       unsure: failed.some((x) => !reach[x.part]),

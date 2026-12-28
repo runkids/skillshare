@@ -289,6 +289,12 @@ describe('pillFate', () => {
   });
 });
 
+describe('a handler that names a program', () => {
+  it('shows a program and its arguments as the command', () => {
+    expect(runsOf([{ exec: 'node', args: ['hook.js'] }])[0].command).toBe('node hook.js');
+  });
+});
+
 describe('aliases', () => {
   it("puts a spelling the target documents as an alias on the target's own event", () => {
     const withAlias: HookCatalog = {

@@ -1,3 +1,4 @@
+import { hookAgentOf } from '../hooks/hooksView';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AvailableTarget, Target } from '../../api/client';
@@ -22,7 +23,12 @@ export function destsOf(map: RelationMap, { group, targets }: SyncItem): string[
           .filter(
             (d) =>
               d.id === name ||
-              d.targets.some((tg) => tg.name === name) ||
+              d.targets.some(
+                (tg) =>
+                  tg.name === name ||
+                  // A target that shares another's hooks file (the Antigravity CLI) is named by it.
+                  (group.part === 'hooks' && hookAgentOf(tg.name) === name),
+              ) ||
               (group.part === 'mcp' && d.mcp === mcpClient(name)),
           )
           .map((d) => d.id),
@@ -58,7 +64,11 @@ export function lateTargets(
     } else {
       for (const name of names)
         for (const tg of own)
-          if (tg.name === name || (group.part === 'mcp' && client(tg.name) === mcpClient(name)))
+          if (
+            tg.name === name ||
+            (group.part === 'mcp' && client(tg.name) === mcpClient(name)) ||
+            (group.part === 'hooks' && hookAgentOf(tg.name) === name)
+          )
             late.add(tg.name);
     }
   }

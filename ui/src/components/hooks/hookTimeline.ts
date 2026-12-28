@@ -117,6 +117,10 @@ const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? S
 const pick = (o: Record<string, unknown>, keys: string[]) =>
   text(keys.map((k) => o[k]).find((v) => v !== undefined && v !== ''));
 
+/** Copilot's other shape: a program and its arguments, shown as the line it comes to. */
+const execOf = (h: Record<string, unknown>) =>
+  [text(h.exec), ...(Array.isArray(h.args) ? h.args.map(text) : [])].filter(Boolean).join(' ');
+
 /** What one event's list runs, in any native shape; an item that is not understood still counts as one run. */
 export function runsOf(list: unknown, conditions = false): HookRun[] {
   const items = Array.isArray(list) ? list : [list];
@@ -127,7 +131,7 @@ export function runsOf(list: unknown, conditions = false): HookRun[] {
     return handlers.map((h) => ({
       matcher: matcher || text(h.matcher),
       cond: conditions ? text(h.if) : '',
-      command: pick(h, COMMAND_KEYS),
+      command: pick(h, COMMAND_KEYS) || execOf(h),
       timeout: pick(h, TIMEOUT_KEYS),
     }));
   });
