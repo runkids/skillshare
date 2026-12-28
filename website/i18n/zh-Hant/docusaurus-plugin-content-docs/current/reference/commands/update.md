@@ -494,6 +494,8 @@ skillshare update _team-skills
 skillshare update my-skill --force
 ```
 
+明確指定 `-g` 或 `-p` 時，`update` 和 `check` 建議的指令會保留該範圍。在專案中若只想捨棄全域修改，請使用 `skillshare update my-skill --force -g`。省略 `-g` 會改為捨棄專案中的修改。
+
 若想保留你的編輯並同時採用 upstream 的變更，請改用 `--merge`；見[合併 upstream 變更](#merging-upstream-changes)。
 
 在 dashboard 的 **Updates** 分頁中，該 skill 顯示為 **Modified locally**，並有 **View changes** 按鈕，可查看這些變更，並可選擇 **Merge** 或 **Force overwrite local edits**；也可在更新前勾選 **Force overwrite local edits**，或對被略過的列使用 **Merge** 或 **Force Retry**。從該 skill 自己的頁面更新時，會顯示這些變更，並在捨棄選項旁提供 **Merge**。無論指定名稱還是使用 `--all`，`update --dry-run` 都會將該 skill 回報為將被略過。它不會檢查 upstream，因此預覽無法得知其他 skill 是否已在 upstream 變更或刪除。若一個 modified 的 skill 同時已在 upstream 被刪除，即使使用 `--prune`，在你加上 `--force` 之前也會保留它。

@@ -70,13 +70,7 @@ func cmdDiff(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
-	var opts diffRenderOpts
-	switch mode {
-	case modeGlobal:
-		opts.scopeFlag = " -g"
-	case modeProject:
-		opts.scopeFlag = " -p"
-	}
+	opts := diffRenderOpts{scopeFlag: mode.hintSuffix()}
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)

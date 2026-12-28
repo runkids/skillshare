@@ -62,7 +62,7 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 		if source, err := install.RecordedSource(entry, parseOpts); err == nil && source.Type == install.SourceTypeLocalPath {
 			from = source.Path
 		}
-		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow)
+		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow, hintFlag)
 	}
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""

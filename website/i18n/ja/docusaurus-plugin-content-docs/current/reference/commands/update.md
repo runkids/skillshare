@@ -494,6 +494,8 @@ skillshare update _team-skills
 skillshare update my-skill --force
 ```
 
+`-g` または `-p` を明示すると、`update` と `check` が提案するコマンドにも引き継がれます。プロジェクト内でグローバルの変更だけを破棄するには `skillshare update my-skill --force -g` を使います。`-g` を省くとプロジェクト側の変更が破棄されます。
+
 編集を残したまま upstream の変更も取り込みたい場合は、代わりに `--merge` を使います。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。
 
 ダッシュボードの **Updates** タブでは、その skill に **Modified locally** と、変更を表示して **Merge** または **Force overwrite local edits** を選べる **View changes** ボタンが表示されます。更新する前に **Force overwrite local edits** にチェックを入れることも、スキップされた行の **Merge** または **Force Retry** を使います。skill 自身のページから更新する場合は、変更を表示したうえで、破棄する選択肢の隣に **Merge** も表示します。`update --dry-run` は、名前を指定した場合も `--all` の場合も、その skill をスキップ対象として報告します。upstream は確認しないため、ほかの skill が upstream で変更または削除されたかどうかはプレビューではわかりません。upstream で削除された modified の skill も、`--prune` を付けても `--force` を付けるまで保持されます。

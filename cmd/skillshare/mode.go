@@ -24,6 +24,35 @@ const (
 	modeGlobal
 )
 
+// Preserve explicit scope in suggestions before auto detection.
+func (mode runMode) hintSuffix() string {
+	switch mode {
+	case modeGlobal:
+		return " -g"
+	case modeProject:
+		return " -p"
+	default:
+		return ""
+	}
+}
+
+// Like ui.ModeLabel, this is presentation state for a single CLI invocation.
+var hintFlag string
+
+func useHintScope(mode runMode) func() {
+	previous := hintFlag
+	hintFlag = mode.hintSuffix()
+	return func() { hintFlag = previous }
+}
+
+// scopedNext is for commands that accept the same scope as the caller.
+func scopedNext(pairs ...string) {
+	for i := 0; i < len(pairs); i += 2 {
+		pairs[i] += hintFlag
+	}
+	ui.Next(pairs...)
+}
+
 // parseModeArgs preserves the next token of each value-taking option for the
 // command parser, even when that value looks like a mode flag.
 func parseModeArgs(args []string, valueFlags ...string) (runMode, []string, error) {
