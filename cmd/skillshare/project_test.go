@@ -183,7 +183,7 @@ func TestProjectRemoveDryRunAndNormalRendering(t *testing.T) {
 	dryRunOut := stripANSIWarnings(captureStdout(t, func() {
 		_ = renderProjectResult(projectOptions{action: "remove", dryRun: true}, r, nil, time.Now())
 	}))
-	for _, want := range []string{"Would remove", "Would copy back", "Retained", "Registration", "kept"} {
+	for _, want := range []string{"Would remove", "Would copy back", "Retained", "Registration", "would be removed"} {
 		if !strings.Contains(dryRunOut, want) {
 			t.Fatalf("dry-run output missing %q:\n%s", want, dryRunOut)
 		}
@@ -191,6 +191,26 @@ func TestProjectRemoveDryRunAndNormalRendering(t *testing.T) {
 	for _, forbidden := range []string{"✓", "Removed", "Copied back"} {
 		if strings.Contains(dryRunOut, forbidden) {
 			t.Fatalf("dry-run output should not contain %q:\n%s", forbidden, dryRunOut)
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		affected []string
+		err      error
+		want     string
+	}{
+		{"edit", r.Affected, nil, "would be updated"},
+		{"unchanged", nil, nil, "kept"},
+		{"failed", r.Affected, fmt.Errorf("boom"), "kept"},
+	} {
+		preview := r
+		preview.Affected = tc.affected
+		out := stripANSIWarnings(captureStdout(t, func() {
+			_ = renderProjectResult(projectOptions{action: "edit", dryRun: true}, preview, tc.err, time.Now())
+		}))
+		if !strings.Contains(out, "Registration  "+tc.want) {
+			t.Errorf("%s preview: want registration %q:\n%s", tc.name, tc.want, out)
 		}
 	}
 
