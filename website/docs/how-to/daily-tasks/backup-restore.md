@@ -180,6 +180,8 @@ In project mode, only agents can be backed up or restored — `skillshare backup
 
 ### Get back an earlier version of a file
 
+If a skill, agent, instruction file or tool settings file changes on disk while you edit it in the dashboard, saving stops. Copy your draft before reloading the page, then merge your edits into the latest file and save again.
+
 skillshare also keeps earlier versions of single files it rewrites, such as `AGENTS.md`, `CLAUDE.md`, the locations of shared files, `config.yaml` saved in the dashboard's editor, and skill or agent files you change from the dashboard or through MCP `apply_skill_edit`:
 
 ```bash

@@ -179,6 +179,8 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 
 ### 取回檔案的較早版本
 
+在 dashboard 編輯技能、代理、指令檔或工具設定檔時，如果磁碟上的內容已變更，系統會停止儲存。請先複製草稿，再重新整理頁面，把修改合併到最新檔案後重新儲存。
+
 skillshare 也會保留它改寫的單一檔案的較早版本，例如 `AGENTS.md`、`CLAUDE.md`、共用檔案的各個位置、在 dashboard 編輯器中儲存的 `config.yaml`，以及你從 dashboard 或透過 MCP `apply_skill_edit` 修改的 skill 或 agent 檔案：
 
 ```bash

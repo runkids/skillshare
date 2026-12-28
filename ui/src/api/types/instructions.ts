@@ -21,6 +21,7 @@ export interface InstructionsEntry {
 }
 
 export interface TargetInstructions {
+  contentVersion?: string;
   target: string;
   project: boolean;
   supported: boolean;
@@ -168,6 +169,7 @@ export interface ProjectInstructionsReach {
 }
 
 export interface ProjectInstructions {
+  contentVersion?: string;
   path: string;
   exists: boolean;
   content: string;

@@ -345,12 +345,15 @@ export default function ResourceDetailPage() {
         resource={resource}
         docName={docName}
         initialContent={skillMdContent}
+        contentVersion={data.contentVersion}
         onBack={() => setEditing(false)}
-        onSaved={async (next) => {
+        onSaved={async (next, contentVersion) => {
           queryClient.setQueryData(
             queryKeys.skills.detailOfKind(name!, requestedKind),
             (prev: unknown) =>
-              prev && typeof prev === 'object' ? { ...prev, skillMdContent: next } : prev,
+              prev && typeof prev === 'object'
+                ? { ...prev, skillMdContent: next, contentVersion }
+                : prev,
           );
           await invalidate(queryClient, 'skillEdited', name!);
           setEditing(false);
