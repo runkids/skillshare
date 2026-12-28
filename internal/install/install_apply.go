@@ -505,10 +505,22 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 		// Legacy full clones may record only the root skill. Check the
 		// checkout itself before replacing it with a plain copy.
 		if IsGitRepo(destPath) {
-			if err := checkRepoCleanForRelock(destPath); err != nil {
-				return err
+			// Swapping out the directory also removes ignored files.
+			status, err := gitOutput(destPath, "status", "--porcelain", "--untracked-files=normal", "--ignored")
+			if err != nil {
+				return fmt.Errorf("cannot check local changes in %s: %w", rel, err)
 			}
-			if !HasOwnCommits(destPath, installedCommit(entry), []string{"GIT_ALLOW_PROTOCOL=none"}) {
+			if status != "" {
+				return fmt.Errorf("%s: uncommitted changes or ignored files; use --force to replace them", rel)
+			}
+			// A tag checkout can be detached with no remote branch reflog.
+			installed := installedCommit(entry)
+			if installed != "" {
+				if head, err := getGitFullHash(destPath); err == nil && strings.HasPrefix(head, installed) {
+					return nil
+				}
+			}
+			if !HasOwnCommits(destPath, installed, []string{"GIT_ALLOW_PROTOCOL=none"}) {
 				return nil
 			}
 		} else if !entry.LocallyModified(destPath, opts.SourceFollow) {

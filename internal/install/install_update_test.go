@@ -488,3 +488,44 @@ func TestInstall_NoMetadataLeavesTheStoreAlone(t *testing.T) {
 		t.Errorf(".metadata.json changed:\n%s\nwant:\n%s", after, before)
 	}
 }
+
+func TestUpdate_LegacyTagCheckout(t *testing.T) {
+	repo := initTestRepo(t)
+	writeTree(t, repo, map[string]string{"SKILL.md": "# Notes", ".gitignore": "private.md\n"})
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "initial")
+	runGit(t, repo, "tag", "v1")
+	root := t.TempDir()
+	dest := filepath.Join(root, "notes")
+	url := "file://" + repo
+	if err := cloneRepo(url, dest, "v1", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	version, err := getGitCommit(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMetaToStore(root, dest, &SkillMeta{Source: url, RepoURL: url, Version: version, Branch: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	opts := InstallOptions{SourceDir: root, Update: true}
+	if err := opts.checkReplacement(dest); err != nil {
+		t.Errorf("clean tag checkout: %v", err)
+	}
+	writeTree(t, dest, map[string]string{"private.md": "ignored draft"})
+	if err := opts.checkReplacement(dest); err == nil {
+		t.Error("accepted an ignored file at the installed commit")
+	}
+	if err := os.Remove(filepath.Join(dest, "private.md")); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, dest, map[string]string{"draft.md": "mine"})
+	if err := opts.checkReplacement(dest); err == nil {
+		t.Error("accepted an untracked file at the installed commit")
+	}
+	runGit(t, dest, "add", "draft.md")
+	runGit(t, dest, "-c", "user.name=test", "-c", "user.email=test@test.com", "commit", "-m", "local draft")
+	if err := opts.checkReplacement(dest); err == nil {
+		t.Error("accepted a local commit on detached HEAD")
+	}
+}
