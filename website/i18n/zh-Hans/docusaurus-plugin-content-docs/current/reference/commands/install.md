@@ -435,6 +435,8 @@ skillshare install anthropics/skills/skills/pdf
 
 使用 `--update` 刷新，或使用 `--force` 覆盖。
 
+对于已记录文件哈希值的 Git 技能，`install --update` 会检查本地修改、新增和删除的文件，`--dry-run` 也会检查。使用 `--force` 丢弃更改前，请先另存文件。
+
 对于 skill，`--update` 只会刷新从该 source 安装的内容。如果要写入的文件夹（例如通过 `--name` 指定）里是你自己编写的 skill，或来自其他 source 的 skill，安装会失败；加上 `--force` 才会覆盖。如果含有多个 skill 的文件夹里添加过其他内容，只有不带 `--update` 的 `--force` 才会替换整个文件夹。
 
 只有同一个仓库中的同一个 Skill 会被跳过。如果同一个仓库的另一个 Skill（例如通过 `--name`）要使用同一个文件夹，安装会像[下文](#conflict-with-different-repo)所述那样以冲突失败。
@@ -510,6 +512,8 @@ skillshare install tools/docx --update
 # 按 source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+在项目模式下，若相对路径和绝对路径指向同一本地来源，`--update` 会保留安装时的别名。请保持 `--into` 目录不变。
 
 使用 `--update` 时，已安装 skill 的路径优先于形式相同的 GitHub 简写 `owner/repo`。要从该仓库安装，请使用完整 URL，或加上 `--skill` 或 `--track`。
 

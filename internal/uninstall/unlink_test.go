@@ -63,3 +63,27 @@ func TestUnlink_ForgetsRecordsUnderTheStoredName(t *testing.T) {
 		t.Fatal("the name as typed does not find the trashed link")
 	}
 }
+
+func TestUnlink_OptionalUnderscoreForgetsStoredMetadata(t *testing.T) {
+	f := newFixture(t)
+	if _, err := sourcelink.Create(f.source, nil, t.TempDir(), "_dev"); err != nil {
+		t.Fatal(err)
+	}
+	f.opts.Store.Set("_dev", &install.MetadataEntry{Source: "local", Tracked: true})
+	if err := f.opts.Store.Save(f.source); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Unlink(f.source, f.opts.TrashDir, "dev")
+	if err != nil || result.MetadataErr != nil || result.ReloadErr != nil {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	if result.Name != "_dev" {
+		t.Fatalf("result.Name = %q, want %q", result.Name, "_dev")
+	}
+	if result.Store == nil || result.Store.Has("_dev") {
+		t.Fatalf("metadata under _dev was not forgotten: %+v", result.Store)
+	}
+	if trash.FindByName(f.opts.TrashDir, "_dev") == nil {
+		t.Fatal("_dev link not found in trash")
+	}
+}

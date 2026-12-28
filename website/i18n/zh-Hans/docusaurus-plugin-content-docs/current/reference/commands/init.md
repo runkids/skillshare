@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo** 用于第二台机器。它会先检查 repo（不写入任何东西）并判断结构：用 `--git-root root` 推送的 repo 会成为整个 skillshare 文件夹；skills 放在 `skills/` 文件夹的 repo 会以该文件夹作为 source。这台机器和 repo 都有的同名 skill 使用 repo 版本；已在 source 文件夹中的 skill 会先复制到 [trash](./trash.md)。只存在于这台机器的 skills 会询问是否保留，并在下次 `skillshare push` 时加入 repo。
 
-第一次 sync 时，工具中与 source 逐字节相同的 skill 文件夹会替换为链接。文件夹会先移到 trash，在 trash 清理将其删除之前（7 天），`skillshare trash list` 会把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 会恢复到 source，而 source 中已有相同的 skill，所以它拒绝恢复这些条目；需要时请从 trash 文件夹手动复制回去。本身是 Git 检出或包含 Git 检出的文件夹也会保留，因为 source 中没有其历史的副本。内容不同的文件夹，以及其他工具以同名放置的链接，会保留并列出；运行 `skillshare sync --force` 可以替换它们。工具里已有与 agent 同名的文件时，也会同样保留并列出；运行 `skillshare sync agents --force` 可以替换它。
+第一次 sync 时，如果工具会接收某个 skill，且工具中的该 skill 文件夹与 source 逐字节相同，就会替换为链接。文件夹会先移到 trash，在 trash 清理将其删除之前（7 天），`skillshare trash list` 会把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 会恢复到 source，而 source 中已有相同的 skill，所以它拒绝恢复这些条目；需要时请从 trash 文件夹手动复制回去。内容不同或任意层级含有 `.git` 的文件夹，以及其他工具以同名放置的链接，会保留并列出；运行 `skillshare sync --force` 可以替换它们。工具里已有与 agent 同名的文件时，也会同样保留并列出；运行 `skillshare sync agents --force` 可以替换它。
 
 ### 没有终端时
 
@@ -168,6 +168,8 @@ skillshare init -p --discover --select cursor --mode copy
 | `--git-root <scope>` | `commit`/`push`/`pull` 操作所使用的目录（默认 `skills`，另有 `agents`、`extras`、`root`）。`root` 会将 skills + agents + extras 一并纳入同一个仓库进行版本控制，并自动忽略 `config.yaml`。绑定 remote 时默认为 `root`，否则为 `skills`；也可在摘要的 **Change settings** 中修改。之后可重新运行 `skillshare init --git-root <scope>` 无提示地切换作用域——它会保存该设置，并在新作用域下创建一个仓库（除非该目录已位于某个仓库之内），但不会迁移已有历史记录。参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用某个子目录作为 source 路径（例如 `skills`）；连接 repo 时会自动检测 |
 | `--dry-run, -n` | 预览而不做任何更改 |
+
+新建的 `skills` 和 `root` 仓库会在 `.gitattributes` 中加入 `* -text`，让 Git 在不同 `core.autocrlf` 设置下保留文件原始字节，避免安装与审计哈希不匹配。已有仓库、从远程拉取的仓库和现有属性文件保留原规则。对于旧仓库，请在保留原始文件的机器上检查本地更改，确认规则兼容后再添加，并将属性文件和原始文件一起提交并推送。仅添加规则无法还原 Git 已转换的内容。连接远程仓库时，只有全新初始化且确认远程没有属性文件、无需首次拉取时，才会添加此默认规则。
 
 `init` 会设置你的初始 mode 策略。之后你随时可以对单个 target 进行微调：
 

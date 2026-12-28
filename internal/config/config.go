@@ -103,6 +103,7 @@ type ResourceTargetConfig struct {
 	SharedTargets []SkillTargetIdentity `yaml:"-" json:"-"`
 	// Agent carries the enclosing account's identity during selection; it is not configuration.
 	Agent        string   `yaml:"-" json:"-"`
+	ProjectScope bool     `yaml:"-" json:"-"`
 	Path         string   `yaml:"path,omitempty"`
 	Mode         string   `yaml:"mode,omitempty"` // merge, symlink, or copy
 	TargetNaming string   `yaml:"target_naming,omitempty"`
@@ -226,12 +227,14 @@ func (tc *TargetConfig) SkillsConfig() ResourceTargetConfig {
 	}
 }
 
-// AgentsConfig returns the agents configuration, or an empty value if not set.
+// AgentsConfig returns the effective agents configuration and account identity.
 func (tc *TargetConfig) AgentsConfig() ResourceTargetConfig {
+	var ac ResourceTargetConfig
 	if tc.Agents != nil {
-		return tc.Agents.withExtensionMode()
+		ac = tc.Agents.withExtensionMode()
 	}
-	return ResourceTargetConfig{}
+	ac.Agent = tc.Agent
+	return ac
 }
 
 // EnsureSkills returns the Skills sub-key, creating it from legacy flat fields if nil.

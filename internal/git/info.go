@@ -893,6 +893,22 @@ func GetCurrentBranch(repoPath string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
+// ComparisonBranch returns the branch to compare with origin, or HEAD when detached.
+func ComparisonBranch(repoPath string) (string, error) {
+	// Read the full ref so an unborn branch or a tag with the same name
+	// cannot change the branch we compare with origin.
+	cmd := gitenv.Command("symbolic-ref", "--quiet", "HEAD")
+	cmd.Dir = repoPath
+	out, err := cmd.Output()
+	if e, ok := err.(*exec.ExitError); ok && e.ExitCode() == 1 {
+		return "HEAD", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/"), nil
+}
+
 // GetRemoteDefaultBranch returns the default branch name for origin.
 // Resolution order:
 //  1. refs/remotes/origin/HEAD
@@ -949,7 +965,7 @@ func HasRemoteSkillDirs(repoPath, remoteBranch string) (bool, error) {
 }
 
 // HasLocalContent reports whether the repo root has a directory besides .git,
-// or any tracked or non-ignored file besides the scaffold .gitignore. Files
+// or any tracked or non-ignored file besides the Git scaffold. Files
 // count because agents and extras repos keep their content as root-level
 // files; ignored files (.DS_Store) do not. Directories always count, so a
 // root-scope repo (skills/, agents/) keeps merging rather than resetting.
@@ -971,12 +987,18 @@ func HasLocalContent(repoPath string) (bool, error) {
 		return false, fmt.Errorf("list local files: %w", err)
 	}
 	for _, path := range strings.Split(string(out), "\x00") {
+		if path == ".gitattributes" && hasDefaultAttributes(repoPath) {
+			continue
+		}
 		if path != "" && path != ".gitignore" {
 			return true, nil
 		}
 	}
 	return false, nil
 }
+
+// ErrNoOriginBranch means fetch succeeded but there is no matching origin branch.
+var ErrNoOriginBranch = errors.New("no matching origin branch")
 
 // GetBehindCount fetches from origin and returns how many commits local is behind
 func GetBehindCount(repoPath string) (int, error) {
@@ -994,14 +1016,20 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	if err := FetchWithEnv(repoPath, extraEnv); err != nil {
 		return 0, err
 	}
-	branch, err := GetCurrentBranch(repoPath)
+	branch, err := ComparisonBranch(repoPath)
 	if err != nil {
 		return 0, err
 	}
-	cmd := gitenv.Command("rev-list", "--count", "HEAD..origin/"+branch)
+	ref := "refs/remotes/origin/" + branch
+	cmd := gitenv.Command("rev-list", "--count", "HEAD.."+ref)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
+		verify := gitenv.Command("show-ref", "--verify", "--quiet", ref)
+		verify.Dir = repoPath
+		if e, ok := verify.Run().(*exec.ExitError); ok && e.ExitCode() == 1 {
+			return 0, ErrNoOriginBranch
+		}
 		return 0, err
 	}
 	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))

@@ -267,19 +267,21 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
           title={`${name} · ${file.file}`}
           path={file.path}
           content={content.data.content}
-          onSave={async (next) => {
-            const res = await api.putSharedInstructionsContent(name, next);
+          contentVersion={content.data.contentVersion}
+          onSave={async (next, version) => {
+            const res = await api.putSharedInstructionsContent(name, next, version);
             void invalidate(queryClient, 'instructionsChanged');
             // Copies were rewritten; say which, and any problem, like the sync button.
             const copies = saveCopiesSummary(res.copies ?? []);
             copies.warnings.forEach((w) => toast(w, 'warning'));
             if (copies.errors.length) toast(copies.errors.join('; '), 'error');
-            return copies.updated.length
+            const message = copies.updated.length
               ? t('instructions.savedCopies', {
                   path: projectSourcePath(file.path),
                   targets: list(copies.updated),
                 })
               : undefined;
+            return { message, contentVersion: res.contentVersion };
           }}
           onClose={() => setEditing(false)}
         />

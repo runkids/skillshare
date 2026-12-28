@@ -40,8 +40,11 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}
-
-	if f.Mode == "import" || isContentBlockMode(f.Mode) {
+	block, err := f.detachingBlock()
+	if err != nil {
+		return p, err
+	}
+	if f.Mode == "import" || block {
 		// Only the import line or block goes, unless nothing else is left in the file.
 		var content string
 		if previous != nil {
@@ -55,9 +58,13 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 		}
 		var stripped string
 		var changed bool
-		if isContentBlockMode(f.Mode) {
-			if _, err := f.findContentBlock(strings.Split(content, "\n")); err != nil {
+		if block {
+			found, err := f.findContentBlock(strings.Split(content, "\n"))
+			if err != nil {
 				return p, err
+			}
+			if found != nil && found.edited() {
+				p.Drift = true
 			}
 			stripped, changed = f.removeContentBlock(content)
 		} else {

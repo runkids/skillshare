@@ -98,7 +98,7 @@ func cmdStatusProjectJSON(root string) error {
 		if mode == "" {
 			mode = "merge"
 		}
-		res := getTargetStatusDetail(target, runtime.sourcePath, mode)
+		res := getTargetStatusDetail(target, runtime.sourcePath, mode, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 		output.Targets = append(output.Targets, statusJSONTarget{
 			Name:        entry.Name,
 			Path:        sc.Path,
@@ -218,7 +218,7 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 		if mode == "" {
 			mode = "merge"
 		}
-		res := getTargetStatusDetail(target, runtime.sourcePath, mode)
+		res := getTargetStatusDetail(target, runtime.sourcePath, mode, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 		if warning := skillTargetWarning(target, mode, warningSkills); warning != "" {
 			warnings = append(warnings, entry.Name+": "+warning)
 		}

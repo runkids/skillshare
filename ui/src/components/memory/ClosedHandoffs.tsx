@@ -6,6 +6,7 @@ import { useAppContext } from '../../context/AppContext';
 import { formatRelativeTime, plural, useI18n, useT } from '../../i18n';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
+import Reveal from '../Reveal';
 import { useToast } from '../Toast';
 import { handoffSummary } from './handoffForm';
 import { handoffErrorMessage } from './memoryView';
@@ -83,7 +84,7 @@ export default function ClosedHandoffs({
           <ChevronRight
             size={14}
             aria-hidden
-            className={`shrink-0 text-ink-3 ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
+            className={`shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
           />
           {t('memory.handoff.closed')}
           <span className="text-[12px] text-ink-3">{handoffs.length}</span>
@@ -99,7 +100,7 @@ export default function ClosedHandoffs({
           </Button>
         )}
       </div>
-      {open && (
+      <Reveal open={open}>
         <div className="max-h-[320px] overflow-y-auto [border-top:var(--sep)]">
           {newestFirst.map((handoff) => (
             <div key={keyOf(handoff)} className="ss-r link !min-h-[48px]">
@@ -121,7 +122,7 @@ export default function ClosedHandoffs({
             </div>
           ))}
         </div>
-      )}
+      </Reveal>
       <ConfirmDialog
         open={asked.length > 0}
         focusNext={focusNext}

@@ -24,6 +24,8 @@ skillshare trash --all list              # List both skills and agents
 skillshare trash --all empty             # Empty both
 ```
 
+The CLI restores or deletes the newest entry with that name. The dashboard acts on the selected version and refuses a stale selection.
+
 `--all` also works with `restore` and `delete`: they find the name in either trash. When a skill and an agent share it, they change nothing and exit 1; use `trash skills` or `trash agents` then. Do not combine `--all` with `skills` or `agents` there; that is refused.
 
 ## Project Mode

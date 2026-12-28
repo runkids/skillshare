@@ -26,12 +26,14 @@ skillshare commit --dry-run               # プレビュー
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` は skills source ディレクトリ内のすべての変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。マージに未解決のコンフリクトがある間、`commit` は停止して該当ファイルを表示します。先に `git add` と `git commit` でマージを完了してください。
+Git 未追跡の `.skillignore.local` と `.agentignore.local` はローカルに残ります。追跡済みなら変更も含まれます。ドライランでも先にマージの競合を解消してください。
+
+`commit` は 設定した Git リポジトリ内の対象の変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。マージに未解決のコンフリクトがある間、`commit` は停止して該当ファイルを表示します。先に `git add` と `git commit` でマージを完了してください。
 
 ## オプション
 

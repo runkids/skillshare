@@ -2,9 +2,11 @@ package install
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcewalk"
@@ -31,8 +33,10 @@ type BatchUpdateResult struct {
 }
 
 // UpdateSkillsFromRepo updates multiple skills that belong to the same git repository.
-// It clones the repository once to a temporary directory and then installs/updates
-// each requested skill from that local copy.
+// It fetches the repository once to a temporary directory and then installs/updates
+// each requested skill from that local copy. It lists the repository's folders
+// first and downloads only those of the skills that changed; a skill that needs
+// more than its own folder makes it clone the whole repository.
 //
 // skillTargets maps repo-internal subdir (meta.Subdir) → local absolute destination path.
 // This avoids assuming the local path mirrors the repo structure.
@@ -54,10 +58,35 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 	}
 	source.Branch = branch
 
-	// 1. Discover skills from the repo (clones once)
-	discovery, err := DiscoverFromGitWithProgress(source, opts.OnProgress)
-	if err != nil {
-		return nil, err
+	// Read-only snapshot: each skill's own entry is read before its install
+	// rewrites the store, so later writes cannot invalidate it.
+	var store *MetadataStore
+	if opts.SourceDir != "" {
+		store, _ = loadMetadataFile(opts.SourceDir)
+	}
+	treeHashCache := make(map[string]string)
+	// Fast path for update --all on huge inventories:
+	// if installed metadata already points at this exact repo commit/tree,
+	// skip reinstall/copy entirely.
+	// Metadata outlives a deleted install, so require the skill on disk.
+	// A tree-hash match on a moved HEAD keeps the recorded version: the
+	// files did not change, and a source under version control stays clean.
+	isCurrent := func(repoSubdir, commitHash, repoPath string) bool {
+		destPath := skillTargets[repoSubdir]
+		if !opts.Update || opts.DryRun || opts.Reinstall || !skillFileExists(destPath) {
+			return false
+		}
+		return isSkillCurrentAtRepoState(installedSkillMeta(store, opts.SourceDir, destPath), repoSubdir, commitHash, repoPath, treeHashCache)
+	}
+
+	// 1. Discover skills from the repo (fetches once)
+	discovery, ok := discoverFolders(source, slices.Collect(maps.Keys(skillTargets)), isCurrent, opts.OnProgress)
+	if !ok {
+		clear(treeHashCache) // the repository may have moved since
+		discovery, err = DiscoverFromGitWithProgress(source, opts.OnProgress)
+		if err != nil {
+			return nil, err
+		}
 	}
 	defer CleanupDiscovery(discovery)
 
@@ -87,17 +116,17 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 	for _, s := range discovery.Skills {
 		discoveryMap[s.Path] = s
 	}
-	treeHashCache := make(map[string]string)
-	// Read-only snapshot: each skill's own entry is read before its install
-	// rewrites the store, so later writes cannot invalidate it.
-	var store *MetadataStore
-	if opts.SourceDir != "" {
-		store, _ = loadMetadataFile(opts.SourceDir)
-	}
 	totalSkills := len(skillTargets)
 	processedSkills := 0
 	// 2. Install/Update each requested skill from the discovered repo
 	for repoSubdir, destPath := range skillTargets {
+		// Checked before the lookup: an unchanged skill's folder was not fetched.
+		if isCurrent(repoSubdir, result.CommitHash, repoPath) {
+			result.Current[repoSubdir] = true
+			processedSkills++
+			emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
+			continue
+		}
 		lookupKey := repoSubdir
 		if lookupKey == "" {
 			lookupKey = "."
@@ -116,22 +145,6 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 			emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
 			continue
 		}
-		// Fast path for update --all on huge inventories:
-		// if installed metadata already points at this exact repo commit/tree,
-		// skip reinstall/copy entirely.
-		// Metadata outlives a deleted install, so require the skill on disk.
-		// A tree-hash match on a moved HEAD keeps the recorded version: the
-		// files did not change, and a source under version control stays clean.
-		if opts.Update && !opts.DryRun && !opts.Reinstall && skillFileExists(destPath) {
-			installed := installedSkillMeta(store, opts.SourceDir, destPath)
-			if isSkillCurrentAtRepoState(installed, repoSubdir, result.CommitHash, repoPath, treeHashCache) {
-				result.Current[repoSubdir] = true
-				processedSkills++
-				emitBatchSkillProgress(opts.OnProgress, processedSkills, totalSkills, repoSubdir)
-				continue
-			}
-		}
-
 		// Use a local copy of options to avoid side effects
 		skillOpts := opts
 		skillOpts.OnProgress = nil  // Progress handled by clone stage
@@ -150,6 +163,102 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 	}
 
 	return result, nil
+}
+
+// discoverFolders lists the repository's folders without their content, then
+// fetches only those of subdirs that isCurrent, when given, does not settle. A
+// large repository then costs what its skills weigh, and a file elsewhere in it
+// cannot stop them. A folder that is gone is left out for the caller to report.
+//
+// It reports false when a skill needs more than its folder, or the server or
+// git cannot fetch in parts; the caller then clones the whole repository.
+func discoverFolders(source *Source, subdirs []string, isCurrent func(subdir, commitHash, repoPath string) bool, onProgress ProgressCallback) (*DiscoveryResult, bool) {
+	if source.HasSubdir() || source.HasAmbiguousWebRef() || !gitSupportsSparseCheckout() {
+		return nil, false
+	}
+	tempDir, err := os.MkdirTemp("", "skillshare-discover-*")
+	if err != nil {
+		return nil, false
+	}
+	discovery, err := fetchFolders(*source, subdirs, isCurrent, tempDir, onProgress)
+	if err != nil {
+		cleanupTempRepo(tempDir)
+		return nil, false
+	}
+	return discovery, true
+}
+
+func fetchFolders(source Source, subdirs []string, isCurrent func(subdir, commitHash, repoPath string) bool, tempDir string, onProgress ProgressCallback) (*DiscoveryResult, error) {
+	repoPath := filepath.Join(tempDir, "repo")
+	env := source.authEnv()
+	if err := cloneTrees(source.CloneURL, repoPath, source.ref(), env, onProgress); err != nil {
+		return nil, err
+	}
+	commitHash, err := getGitCommit(repoPath)
+	if err != nil {
+		return nil, err
+	}
+	listing, err := gitBytesOutput(repoPath, env, "ls-tree", "-r", "-t", "-z", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	entries := parseLsTreeEntries(listing)
+
+	var folders []string
+	for _, subdir := range subdirs {
+		folder := path.Clean(strings.ReplaceAll(subdir, "\\", "/"))
+		if folder != "." {
+			exists, err := plainFolder(entries, folder)
+			if err != nil {
+				return nil, err
+			}
+			if !exists {
+				continue
+			}
+		}
+		if isCurrent != nil && isCurrent(subdir, commitHash, repoPath) {
+			continue
+		}
+		if folder == "." {
+			return nil, fmt.Errorf("the skill is the whole repository")
+		}
+		folders = append(folders, folder)
+	}
+	if len(folders) > 0 {
+		if err := checkoutFolders(repoPath, folders, env); err != nil {
+			return nil, err
+		}
+	}
+	for _, folder := range folders {
+		if info, err := os.Stat(filepath.Join(repoPath, filepath.FromSlash(folder))); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("%s is missing after the sparse checkout", folder)
+		}
+		if err := sparseLinksFetched(repoPath, folder, env); err != nil {
+			return nil, err
+		}
+	}
+
+	source.recordCommit(repoPath)
+	skills := discoverSkillsIn(repoPath, repoPath, true)
+	applySkillInstallNames(skills, repoPath, source.Name)
+	return &DiscoveryResult{RepoPath: tempDir, Skills: skills, Source: &source, CommitHash: commitHash, Warnings: SubmoduleWarnings(repoPath, env)}, nil
+}
+
+// plainFolder reports whether folder is in the listed tree. It fails for one
+// that only a whole checkout can settle: a path through a link or a submodule,
+// and one spelled in another case, which a case-insensitive disk still finds.
+func plainFolder(entries []gitTreeEntry, folder string) (bool, error) {
+	for _, e := range entries {
+		switch {
+		case e.path == folder && e.kind == "tree":
+			return true, nil
+		case strings.EqualFold(e.path, folder):
+			return false, fmt.Errorf("%s is %s in the repository, a %s", folder, e.path, e.kind)
+		case e.kind != "tree" && len(folder) > len(e.path) && folder[len(e.path)] == '/' && strings.EqualFold(folder[:len(e.path)], e.path):
+			return false, fmt.Errorf("%s is inside %s, a link or a submodule", folder, e.path)
+		}
+	}
+	return false, nil
 }
 
 // lookupSkillSubdir resolves a skill subdir that discovery filtered out by
@@ -244,6 +353,12 @@ func isSkillCurrentAtRepoState(meta *installedMeta, repoSubdir, commitHash, repo
 		treeHashCache[subdir] = treeHash
 	}
 	return treeHash != "" && meta.TreeHash == treeHash
+}
+
+// isAt reports whether e was installed from the state repoPath is at: the same
+// commit, or one that left its folder alone.
+func (e *MetadataEntry) isAt(commitHash, repoPath string) bool {
+	return isSkillCurrentAtRepoState(&installedMeta{Version: e.Version, TreeHash: e.TreeHash}, e.Subdir, commitHash, repoPath, map[string]string{})
 }
 
 func emitBatchSkillProgress(onProgress ProgressCallback, done, total int, repoSubdir string) {

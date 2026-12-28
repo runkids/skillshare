@@ -237,6 +237,9 @@ func cmdSync(args []string) error {
 			return previous
 		}
 		if len(mcpResult.Plan.Changes) == 0 && !mcpResult.Plan.Migrates {
+			if !jsonOutput && !quiet {
+				printPlanWarnings(mcpResult.Plan.Notices)
+			}
 			return nil
 		}
 		var applyErr error
@@ -267,6 +270,9 @@ func cmdSync(args []string) error {
 			return previous
 		}
 		if len(hooksResult.Plan.Changes) == 0 {
+			if !jsonOutput && !quiet {
+				printPlanWarnings(hooksResult.Plan.Warnings)
+			}
 			return nil
 		}
 		var applyErr error
@@ -886,7 +892,7 @@ func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]err
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), name, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), start)
+		backupPath, err := backup.CreateInDirAt(backup.BackupDir(), backup.SkillsEntry(name), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource(), start)
 		if err != nil {
 			ui.Warning("Failed to backup %s: %v", name, err)
 			failed[name] = err
@@ -903,12 +909,12 @@ func backupTargetsBeforeSync(cfg *config.Config, start time.Time) map[string]err
 		return failed
 	}
 	for _, at := range agentTargets {
-		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start)
+		entry := backup.AgentsEntry(at.name)
+		bp, bErr := backup.CreateInDirAt(backupDir, entry, at.agentPath, at.source, start)
 		if bErr != nil {
-			ui.Warning("Failed to backup %s: %v", entryName, bErr)
+			ui.Warning("Failed to backup %s: %v", entry.Name(), bErr)
 		} else if bp != "" {
-			backedUp(entryName, bp)
+			backedUp(entry.Name(), bp)
 		}
 	}
 	return failed
@@ -1036,4 +1042,10 @@ func printSyncHelp() {
 			"run sync plugins to install selected targets or uninstall deselected targets.",
 		),
 	)
+}
+
+func printPlanWarnings(warnings []string) {
+	for _, w := range warnings {
+		ui.Warning("%s", w)
+	}
 }

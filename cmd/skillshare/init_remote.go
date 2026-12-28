@@ -23,13 +23,14 @@ const remoteInspectTimeout = 60 * time.Second
 
 // remoteRepo is what init learned about a remote before writing anything.
 type remoteRepo struct {
-	url       string
-	reachable bool
-	reason    string   // why it could not be reached
-	names     []string // top-level skill folder names
-	skills    int      // logical skills found (agent variants count once)
-	agents    int
-	extras    int
+	url           string
+	reachable     bool
+	hasAttributes bool
+	reason        string   // why it could not be reached
+	names         []string // top-level skill folder names
+	skills        int      // logical skills found (agent variants count once)
+	agents        int
+	extras        int
 	// rootScope means the repo versions the whole skillshare folder
 	// (skills/, agents/, extras/), as git_root "root" pushes it.
 	rootScope bool
@@ -68,6 +69,9 @@ func inspectRemote(url string) *remoteRepo {
 		return r
 	}
 	r.reachable = true
+	// A remote without skills may still supply rules on the first pull.
+	_, attrErr := os.Lstat(filepath.Join(repo, ".gitattributes"))
+	r.hasAttributes = !os.IsNotExist(attrErr)
 
 	skillsDir := repo
 	switch {

@@ -379,6 +379,7 @@ _skillshare() {
                         '--from[Restore from timestamp]:timestamp:' \
                         '-f[Restore from timestamp]:timestamp:' \
                         '--force[Overwrite without confirmation]' \
+                        '(-y --yes)'{-y,--yes}'[Restore a backup of another folder without asking]' \
                         '--all[Restore skills + agents]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \

@@ -438,10 +438,11 @@ test("metadata keeps every skill either side absorbed in a source's upstream bas
 
 test("metadata keeps the findings accepted and the targets chosen on this machine", () => {
   const base = '{"version":1,"entries":{},"audit_accepted":{"both":["a"],"removed-here":["r"]},"target_overrides":{"both":["claude"],"removed-here":["claude"]}}';
-  const ours = '{"version":1,"entries":{},"audit_accepted":{"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]}}';
+  const ours = '{"version":1,"entries":{},"audit_accepted":{"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]},"installed_targets":{"notes":[]}}';
   const theirs = '{"version":1,"entries":{},"audit_accepted":{"both":["a","c"],"removed-here":["r"],"remote":["y"]},"target_overrides":{"both":["codex"],"removed-here":["claude"]}}';
   const got = JSON.parse(mergeMetadata(base, ours, theirs));
   assert.deepEqual(got.audit_accepted, { both: ["a", "b", "c"], _team: ["k"], remote: ["y"] });
+  assert.deepEqual(got.installed_targets, { notes: [] });
   assert.deepEqual(got.target_overrides, { both: ["codex"], "_team/one": [] });
 });
 

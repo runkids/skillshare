@@ -19,21 +19,17 @@ import (
 	"skillshare/internal/sync"
 )
 
-// skillContentRequest is the JSON body for PUT /api/resources/{name}/content
-type skillContentRequest struct {
-	Content string `json:"content"`
-}
-
 // skillContentResponse is the JSON response on successful save.
 type skillContentResponse struct {
-	BytesWritten int    `json:"bytesWritten"`
-	Path         string `json:"path"`
-	ContentType  string `json:"contentType"`
-	SavedAt      string `json:"savedAt"`
+	ContentVersion string `json:"contentVersion"`
+	BytesWritten   int    `json:"bytesWritten"`
+	Path           string `json:"path"`
+	ContentType    string `json:"contentType"`
+	SavedAt        string `json:"savedAt"`
 }
 
 // handlePutSkillContent saves the SKILL.md (or agent markdown) content to disk.
-// Request body: {"content": "..."}
+// Dashboard saves include the content version returned by GET.
 // Writes atomically via <file>.tmp + rename.
 func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
@@ -50,7 +46,7 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req skillContentRequest
+	var req editorContentRequest
 	if err := decodeJSON(w, r, &req, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
@@ -80,8 +76,15 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if resolvedKind == "skill" {
+		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow, req.ExpectedVersion)
 	} else {
+		if !checkEditorVersion(w, targetPath, req.ExpectedVersion) {
+			return
+		}
 		if err = sync.BackupFile(targetPath, sync.BackupReasonEdit); errors.Is(err, fs.ErrNotExist) {
 			err = nil
 		}
@@ -89,7 +92,7 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 			err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
 		}
 	}
-	if errors.Is(err, sourcefs.ErrLink) {
+	if errors.Is(err, errEditorConflict) || errors.Is(err, sourcefs.ErrLink) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -106,16 +109,18 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	}, "")
 
 	writeJSON(w, skillContentResponse{
-		BytesWritten: len(req.Content),
-		Path:         targetPath,
-		ContentType:  "text/markdown",
-		SavedAt:      time.Now().UTC().Format(time.RFC3339),
+		ContentVersion: contentVersion([]byte(req.Content)),
+		BytesWritten:   len(req.Content),
+		Path:           targetPath,
+		ContentType:    "text/markdown",
+		SavedAt:        time.Now().UTC().Format(time.RFC3339),
 	})
 }
 
 // patchSourceRequest is the JSON body for PATCH /api/resources/{name}/source.
 type patchSourceRequest struct {
-	Source string `json:"source"`
+	Source          string `json:"source"`
+	ExpectedVersion string `json:"expectedVersion,omitempty"`
 }
 
 // handlePatchSkillSource updates the source URL for a tracked skill or agent.
@@ -163,6 +168,10 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	}
 	if bErr := install.BundleSkillError(name, m.Entry); bErr != nil {
 		writeError(w, http.StatusBadRequest, bErr.Error())
+		return
+	}
+	// The editor patches the source before saving the draft content.
+	if !checkEditorVersion(w, m.ContentPath, req.ExpectedVersion) {
 		return
 	}
 	entry := m.Entry
@@ -341,13 +350,14 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 
 // metadataLookup holds the result of findMetadataEntry.
 type metadataLookup struct {
-	Store      *install.MetadataStore
-	StoreDir   string
-	Entry      *install.MetadataEntry // nil if resource exists on disk but has no metadata
-	RelPath    string
-	SourcePath string
-	IsInRepo   bool
-	Kind       string // "skill" or "agent"
+	Store       *install.MetadataStore
+	StoreDir    string
+	Entry       *install.MetadataEntry // nil if resource exists on disk but has no metadata
+	RelPath     string
+	SourcePath  string
+	ContentPath string
+	IsInRepo    bool
+	Kind        string // "skill" or "agent"
 }
 
 // findMetadataEntry looks up a metadata entry by name across skills and agents stores.
@@ -360,7 +370,8 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 					Store: s.skillsStore, StoreDir: source,
 					Entry:   s.skillsStore.GetByPath(d.RelPath),
 					RelPath: d.RelPath, SourcePath: d.SourcePath,
-					IsInRepo: d.IsInRepo, Kind: "skill",
+					ContentPath: filepath.Join(d.SourcePath, "SKILL.md"),
+					IsInRepo:    d.IsInRepo, Kind: "skill",
 				}
 			}
 		}
@@ -373,7 +384,8 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 				Store: s.agentsStore, StoreDir: agentsSource,
 				Entry:   s.agentsStore.GetByPath(agentKey),
 				RelPath: agentKey, SourcePath: filepath.Dir(d.SourcePath),
-				IsInRepo: d.IsInRepo, Kind: "agent",
+				ContentPath: d.SourcePath,
+				IsInRepo:    d.IsInRepo, Kind: "agent",
 			}
 		}
 	}
@@ -445,7 +457,7 @@ func withinDir(path, dir string) bool {
 // source-write handle, so neither the temp file nor the rename can reach
 // outside the source through a link, and a file that is a link is refused.
 // The file's current content is kept in the file history first.
-func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.Follow) error {
+func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.Follow, expected string) error {
 	src, err := sourcefs.Open(source, follow)
 	if err != nil {
 		return err
@@ -455,7 +467,7 @@ func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.
 	if err != nil {
 		return err
 	}
-	if err := backupSourceFile(src, rel, path); err != nil {
+	if err := backupSourceFile(src, rel, path, expected); err != nil {
 		return err
 	}
 	return src.WriteFileAtomic(rel, data, 0o644)
@@ -463,12 +475,15 @@ func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.
 
 // backupSourceFile keeps the current content of rel, when it exists, in the
 // file history before skillshare replaces it. A link is refused before it is read.
-func backupSourceFile(src *sourcefs.Root, rel, path string) error {
+func backupSourceFile(src *sourcefs.Root, rel, path, expected string) error {
 	if err := src.CheckNoLink(rel); err != nil {
 		return err
 	}
 	f, err := src.OpenFile(rel, os.O_RDONLY, 0)
 	if errors.Is(err, fs.ErrNotExist) {
+		if expected != "" {
+			return errEditorConflict
+		}
 		return nil
 	}
 	if err != nil {
@@ -478,6 +493,9 @@ func backupSourceFile(src *sourcefs.Root, rel, path string) error {
 	f.Close()
 	if err != nil {
 		return err
+	}
+	if expected != "" && expected != contentVersion(data) {
+		return errEditorConflict
 	}
 	return sync.BackupContent(path, data, sync.BackupReasonEdit)
 }

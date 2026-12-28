@@ -126,9 +126,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. In **Memory tools → Check that they can read**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source uses an absolute path; regenerate guidance after relocating it.
@@ -136,6 +136,8 @@ This does not enable native automatic memory, automatic learning, or Obsidian
 integration. Connection and index actions above are dashboard workflows.
 
 ### `extras init`
+
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
 
 Create a new extra resource type.
 
@@ -262,7 +264,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, updates `extras_source` in the global config.
+Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, the command updates `sources.extras` if set, or `extras_source` otherwise. In `skillshare extras source '~/shared'`, skillshare expands `~` to your home directory.
 
 The files stay where they are; move them yourself. If the old folder still exists afterwards, run `skillshare sync extras --force`: a plain sync keeps links into it, as it does any link that leads outside the source.
 
@@ -707,8 +709,8 @@ between `<!-- skillshare:extra src="<source file>" sha256=… -->` and
 `<!-- /skillshare:extra -->`, and the rest of the file is never changed. When the
 source changes, the next sync replaces the block in place. The hash records what
 skillshare wrote: a block edited by hand is not synced, and `extras list` shows the
-target as `modified` until the edit is copied back to the source or the block is
-removed. Several shared files can share one target this way, each in its own block.
+target as `modified` until the block is removed. To keep the edit, copy it to the
+source first. Several shared files can share one target this way, each in its own block.
 
 Rules:
 
@@ -722,13 +724,21 @@ Rules:
   file is kept as a drift backup, not as the restore point.
 - `extras list` shows `modified` when a linked target was replaced by a regular file with different
   content, a managed copy was edited, or a `prepend`/`append` block was edited by hand.
-- Sync never overwrites a block edited by hand: it stops with an error for that target
-  until the edit is copied back to the source or the block is removed.
+- In `prepend` and `append` modes, sync stops at a hand-edited block until the block is
+  removed. To keep the edit, copy it to the source first.
 - Switching between modes removes what the previous mode wrote, so a target never
   holds the same source twice: `import` drops a block, `prepend`/`append` drop the `@`
   line and rebuild the file instead of keeping a `copy`, and a link or `copy` records the
   file without the block as its restore point. Switching between `prepend` and
   `append` moves the block. Several blocks on the same side keep their order.
+- If the target is a symlink, switching out of `prepend` or `append` also removes the
+  block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
+  that another target of the same extra still keeps there.
+- If you edited a block by hand, preview and sync stop when you switch between
+  `prepend` and `append` or from either mode to `import`. Save the edit in the source
+  before removing the block. When a switch to `copy`, `merge` or `symlink` removes an edited
+  block from a regular file, sync warns and backs up the file first. Preview only
+  warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends
   inside an open code fence, and when the source has a line that reads as a block

@@ -135,7 +135,7 @@ func TestClearExtraTarget_TransformDropsManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, errs := ClearExtraTarget("", src, tgt, "", "copy", map[string]bool{"b.mdc": true}); len(errs) > 0 {
+	if _, _, errs := ClearExtraTarget(config.ExtraConfig{}, src, tgt, "", "copy", map[string]bool{"b.mdc": true}, nil); len(errs) > 0 {
 		t.Fatal(errs)
 	}
 

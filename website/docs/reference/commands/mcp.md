@@ -48,7 +48,7 @@ skillshare sync --all
 | `--file PATH` | Native JSON/JSONC, TOML or Goose/Hermes YAML; `.toml` defaults to Codex, other formats are detected from their MCP section; use `--from` for an explicit dialect |
 | `--sync` | Save and synchronize; noninteractive add/import/remove otherwise save only |
 | `--keep-files` | With `remove`: stop managing the server and leave its Agent entries as they are. Not with `--sync`. See [below](#stop-managing-a-server) |
-| `--replace` | Explicitly replace an existing source definition during add/import; on import, also rewrite the imported client's entry when it differs |
+| `--replace` | Replace an existing definition on add/import. Import only rewrites the original client if selected. |
 | `--dry-run`, `-n` | Preview without saving or writing native configuration |
 | `--json` | Structured output; sync/preview reports contain names, paths and actions, not server values |
 | `--no-dns` | With `check`: skip the host lookup of remote servers. See [below](#check-servers-before-an-agent-starts-them) |
@@ -64,6 +64,8 @@ skillshare sync --all
 | `--replace-entry TARGET:SERVER` | With `sync mcp`: replace that Agent's conflicting entry for the server with the source definition, after a backup, in every `mcp.projects` root where it conflicts. Repeatable. See [below](#take-over-an-entry-an-agent-already-has) |
 | `--global`, `-g` | Use global Skillshare configuration |
 | `--project`, `-p` | Use project Skillshare configuration |
+
+For a named `mcp import --replace`, an explicit `--target` wins. Otherwise the server keeps its targets, including `[]`. Without its own list it follows defaults or the selected projects. Only without either does it fall back to `--from`.
 
 With no subcommand, `mcp` opens the searchable manager in an interactive terminal,
 or prints status in noninteractive mode. Noninteractive import without a name lists
@@ -101,6 +103,8 @@ Add, edit, remove and import show a preview before **Save and sync** or **Save
 only**. Remove also offers **Stop managing**, the same as `--keep-files`. Escape
 cancels the pending draft. Restore previews and confirms changes
 to Agent entries; it does not rewrite the source definition.
+
+If several servers name a deleted account, repair them one at a time with `mcp edit` or `mcp remove`. **Save and sync** becomes available after the last reference is fixed.
 
 Import without a server name supports multiple selections. Invalid candidates are skipped; existing source names are skipped
 unless `--replace` is specified. Select one set of compatible receiving clients
@@ -219,12 +223,12 @@ skillshare mcp edit docs --target claude   # bring it back
   it is refused when that list is empty too. In the dashboard,
   **Use default targets** in a server's expanded row removes its own list, empty or not. It is
   offered when there are defaults to follow, and not on a server shared with chosen projects,
-  which follows each project's targets. The edit dialog shows **Uses defaults** or **Custom** next to
-  **Targets**, with the same link. While the row, the dialog, or an Agent's **MCP** tab stays open, a server
+  which follows each project's targets. The edit dialog shows **Uses default targets** or **Custom**
+  next to **Targets**, with the same link. While the row, the dialog, or an Agent's **MCP** tab stays open, a server
   that follows the defaults keeps following them when an Agent is unticked and ticked again.
 - `none` cannot be combined with a client.
 - In the terminal picker, confirm with no client selected. In the dashboard, untick
-  every client; the server is tagged **Not synced to Agents**.
+  every client; a line under the server's name says **Not synced to any Agent**.
 - It works the same for a project's servers and for servers under `mcp.projects`.
 - A `disabled` entry still needs at least one client, since it has to turn the server
   off somewhere.
@@ -275,7 +279,7 @@ laid out. Entries it does not own, and entries someone formatted by hand, keep t
 
 The dashboard only offers destinations available in the current scope and host
 platform. Each server is one row; the count button on the right shows the logos of the clients it
-goes to and opens the full client list for that server. A server that follows **Defaults** shows **Uses defaults** in place of the count. Global-only clients cannot be selected in project mode.
+goes to and opens the full client list for that server. A server that follows **Default targets** says so in a line under its name. Global-only clients cannot be selected in project mode.
 The **Sync** box on the right lists the changes not yet written: ticking a client
 only edits the source. **Sync MCP** lists those changes and, after you confirm, writes
 only the MCP config files, keeping a backup of each. Under a line in the same box,
@@ -630,6 +634,8 @@ sits beside the **MCPs** heading; on a project's MCP tab, beside **Add MCP**.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
+If a folder listed in `mcp.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 Project mode keeps each project's MCP settings in that project's
 `.skillshare/config.yaml`, and you sync from inside the folder. If you would rather
 keep every project in one place, list the project folders under `mcp.projects` in the
@@ -846,12 +852,12 @@ project has an **MCP** tab.
   discarded.
 - A project that uses a shared server can [override](#override-a-shared-server) some of its
   settings. In the expanded row on the MCP page, each project that uses the server shows
-  its override, or Pi's tool exposure when it inherits one, with **Override** or **Edit
+  its override, or how Pi uses its tools when it inherits that, with **Override** or **Edit
   override**; the row header counts the overrides. The project list in the server's dialog
   shows the same, without the buttons. On a project's **MCP** tab, an
   overridden server is tagged **Overridden**, a line under it names what the project
   changes, and a pencil button opens the same dialog. The dialog shows the connection as
-  read-only and offers the Agents, **Pi tool exposure** (only Pi reads it; its info icon says
+  read-only and offers the Agents, **How Pi uses this MCP's tools** (only Pi reads it; its info icon says
   so) and the tool policy, each of which
   follows the MCP page until you choose a value; **Reset to default** clears one. Saving
   replaces the root's override and keeps the settings the dialog does not show, such as
@@ -859,7 +865,7 @@ project has an **MCP** tab.
   `toolExposure`, because Pi refuses a tool policy next to it.
 - A global server that Pi loads in the project gets the same pencil button on the
   project's **MCP** tab, for an [override of Pi's exposure](#override-a-global-server).
-  Its dialog offers only **Pi tool exposure**. On the MCP page, the server's row counts these
+  Its dialog offers only **How Pi uses this MCP's tools**. On the MCP page, the server's row counts these
   overrides and lists each project with what it changes, linked to that project's **MCP** tab.
 - A server that is off shows the logos of the Agents it is off in. A server that is on shows
   the Agents it loads in, and none when a project server of the same name replaces it. When one of the
@@ -873,7 +879,7 @@ project has an **MCP** tab.
 - **Sync MCP** in the tab's Sync box writes the whole MCP plan, and says how many of
   its changes are outside this project. **Sync project**, at the top of the project
   page, writes only this project's skills, agents, extras and MCP.
-- **Defaults**, at the bottom of the MCP page, edits `mcp.targets`.
+- **Default targets**, at the bottom of the MCP page, edits `mcp.targets`.
 - When the project's own Agent files hold servers Skillshare does not manage, the tab
   says so above the lists, with **Import**. See [below](#unmanaged-servers).
 
@@ -1278,7 +1284,7 @@ for the skills you list in config:
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 
@@ -1466,8 +1472,9 @@ A `deny` list that removes every tool `allow` keeps is an error. `tools` cannot 
 on a `disabled` entry. The two flags work with `mcp add`, `mcp edit` and
 `mcp import`; lists are separated by commas, and an empty value clears that part.
 How Pi offers the tools is not part of the policy: it is Pi's `exposure`, set in
-[`piOptions`](#pi-options). The dashboard's MCP list tags a server whose exposure is not
-the default, such as `Pi: direct`.
+[`piOptions`](#pi-options). In the dashboard's MCP list, a server whose exposure is not
+the default says so under its name, such as **Pi loads its tools at the start** for `direct`. The line
+is left out when the server is turned off in Pi, or when `hidden` comes with tools that stay allowed.
 
 ### What each Agent receives {#tool-policy-agents}
 
@@ -1692,14 +1699,14 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-In the dashboard, the Pi section of the server dialog has **Description**, **Tool exposure**
-and **Other Pi settings**. While **Other Pi settings** holds only what the fields above set,
-**Insert example** adds example fields to it to edit. The info icons beside **Pi settings** and **Tool exposure** explain them, and
+In the dashboard, the Pi section of the server dialog has **Description**, **How Pi uses
+this MCP's tools** and **Other Pi settings**. While **Other Pi settings** holds only what the fields above set,
+**Insert example** adds example fields to it to edit. The info icons beside **Pi settings** and **How Pi uses this MCP's tools** explain them, and
 a link beside **Pi settings** opens Pi's MCP documentation. The dialog flags
-`pi-mcp-adapter` fields in **Other Pi settings** before you save. **Tool exposure** stays
+`pi-mcp-adapter` fields in **Other Pi settings** before you save. **How Pi uses this MCP's tools** stays
 editable while the Tools section has a setting; only `toolExposure` in **Other Pi
-settings** is refused then, because `tools` writes it. In a server's client list, the Pi
-toggle shows the exposure in a few words, such as `through code` for `codemode`.
+settings** is refused then, because `tools` writes it. The field's choices each say
+what they do, with the `exposure` value at the end of the line.
 
 ### Upgrading Pi from 0.22 {#pi-migration}
 

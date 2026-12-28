@@ -299,6 +299,9 @@ targets: {}
 		[]byte("# Agent Two"), 0644)
 	initGitRepo(t, repoDir)
 
+	preview := sb.RunCLI("install", "file://"+repoDir, "-s", "skill-one", "-a", "agent-one", "--exclude", "skill-one", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "agent-one")
 	result := sb.RunCLI("install", "file://"+repoDir, "-s", "skill-one", "-a", "agent-one")
 	result.AssertSuccess(t)
 

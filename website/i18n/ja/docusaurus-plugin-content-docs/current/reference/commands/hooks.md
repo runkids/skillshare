@@ -308,6 +308,8 @@ plan は実際の `add`、`update`、`remove`、`unchanged` を維持し、実�
 
 ## プロジェクト、競合と復元
 
+`hooks.projects` にあるフォルダーが存在しない場合、同期時にパスを含む警告を表示し、フォルダーを作成せずにスキップします。他のプロジェクトとグローバル項目は引き続き同期します。フォルダーが元の場所に戻ると、その項目の管理を再開します。
+
 global 設定の `hooks.projects` は絶対プロジェクトパスを同じ Entry 形式の `entries` に対応づけます。**Projects → Hooks** で管理できます。そこで **ここでの hook の管理をやめる** を選ぶとルートが `hooks.projects` から外れ、次の同期で Skillshare がその下に書いた hook が削除されます。独自の `.skillshare/config.yaml` があるプロジェクトは project scope で管理します。プロジェクト同期はそのルートだけを適用します。
 
 無関係な設定と所有していない hooks は保持します。内容の一致だけでは所有を判断しません。所有出力が外部編集されると、無効化、削除、復元も競合になります。あなたが追加した command を含むグループは `--replace` を付けても競合のままです。置換するとその command が消えるため、別のグループに移してください。`--replace` は、matcher が同じか元の位置にある hook のうち command が一致するものを、変更された hook とみなします。一致する command がなければ hook を追加し直し、ほかの hook はあなたのものかもしれないため残します。編集されたコピーは自分で削除してください。明示的な置換は指定した entry のみが対象で、ほかの entry に競合が残る間は同期がブロックされます。複数の hook が競合する場合は、すべての名前を指定します：`skillshare hooks sync NAME1 NAME2 --replace`。dashboard の同期プレビューでは、競合している行の **Take over native hooks** でその hook を、**Take over the conflicting native hooks** で引き継げる競合をすべて追加でき、1 回の同期でまとめて引き継ぎます。共有ファイルでは、plan の各行に entry が追加（`+`）、更新（`~`）、削除（`−`）する event を表示し、JSON plan の `events` にも含まれます。JSON plan の `commands` は各 event の背後にある command で、entry が書き込むもの、ファイルから外れる entry の場合は取り除くものです。`update` は entry がそのファイルに登録を残すこと、`remove` はファイルから完全に外れることを意味します。編集はファイルの書式（コンパクトまたはインデント）を保ち、Skillshare が追加した `hooks` キーは最後の hook が外れると削除します。Skillshare が作成したファイルは、ほかに何も残っていなければ、作成して空になったフォルダーとともに削除し、プレビューではファイルの削除として表示します。以前からあったファイルやフォルダー、あなたが追加した内容は残ります。

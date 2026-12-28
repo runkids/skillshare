@@ -47,7 +47,7 @@ result=$(skillshare check --json)
 
 `check` は Source ディレクトリを調べ、以下について更新状況を報告します。
 
-1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示。記録されているブランチとは別のブランチをチェックアウトしているリポジトリは、[`update`](./update.md#コンフリクトの処理) がスキップするため、`checked out feature, tracking main` のようなメッセージとともに `"status": "error"` と報告されます
+1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示。記録されているブランチとは別のブランチをチェックアウトしているリポジトリは、[`update`](./update.md#コンフリクトの処理) がスキップするため、`checked out feature, tracking main` のようなメッセージとともに `"status": "error"` と報告されます。[リンクしたチェックアウト](./link.md)は、記録されているブランチと別のブランチにいる場合や、未コミットの変更がなく origin に同名のブランチがない場合、代わりに `"status": "local"` と報告されます。その場合は `not checked: checked out feature, tracking main` のようなメッセージで理由が示され、失敗にはなりません
 2. **メタデータ付きのインストール済み Skill** — インストール済みのバージョンをリモートの HEAD と比較。異なる場合でも、リポジトリのサブフォルダからインストールした Skill は、そのサブフォルダが変わっていなければ up to date です
 3. **Stale な Skill** — アップストリームリポジトリからサブディレクトリが削除された Skill を検出
 4. **ローカルで変更された Skill** — リポジトリからインストールした Skill のファイルを、インストール時に記録したファイルと比較し、ファイルを編集・追加・削除していた場合は `"status": "modified"` を報告
@@ -247,10 +247,13 @@ skillshare check -p --json             # Project 向けの JSON 出力
 
 ```bash
 skillshare check agents              # すべての Agent を確認
+skillshare check agents reviewer -G team  # 1 つの Agent と team/ 内のすべての Agent を確認
 skillshare check agents --json       # Agent 向けの JSON 出力
 skillshare check agents -p           # Project の Agent を確認
 skillshare check --all               # Skill と Agent をまとめて確認
 ```
+
+名前と `--group` による Agent の選択は [`update agents`](/docs/reference/commands/update) と同じです。いずれかに一致する Agent はそれぞれ 1 回だけ確認され、どの Agent にも一致しない名前またはグループが 1 つでもあると、確認を始める前に終了コード `1` で終了します。
 
 各 Agent はインストール元のブランチまたはローカルフォルダと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
 

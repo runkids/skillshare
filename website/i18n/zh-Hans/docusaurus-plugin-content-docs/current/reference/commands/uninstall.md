@@ -29,7 +29,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -117,7 +117,7 @@ Glob 模式只匹配 source 文件夹中的**顶层目录名**。嵌套的 skill
 
 `--group` 会拒绝像 `_dev-skills` 这样[被跟随的 source link](../targets/configuration.md#follow_source_links)，因为它会把真实 checkout 中的所有 skills 都移走。移除链接条目请用 `skillshare unlink _dev-skills`，或按名称指定 skills（`skillshare uninstall _dev-skills/foo`）把它们从 checkout 移到 trash。
 
-如果链接文件夹的根目录包含 `SKILL.md`，uninstall 会拒绝移除该根级 skill，因为移动它会移除链接，让所有嵌套 skills 也从列表中消失。请用 [`unlink`](./unlink.md) 只移除链接，checkout 保持不变。
+如果链接文件夹的根目录包含 `SKILL.md`，uninstall 会拒绝移除该根级 skill，因为移动它会移除链接，让所有嵌套 skills 也从列表中消失。请用 [`unlink`](./unlink.md) 只移除链接，checkout 保持不变。用多个名称、glob、`--group` 或 `--all` 同时选中其他 skill 时，这个根级 skill 会带警告被跳过（使用 `--json` 时列入 `failed`），其余照常 uninstall。
 
 ## 移除全部
 
@@ -173,6 +173,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # Duplicates are automatically deduplicated
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
+skillshare uninstall frontend frontend/hooks --force  # 只移除一次 frontend，包含其中的 hooks
 ```
 
 ## 插件 bundle 的 Skill
@@ -263,7 +264,7 @@ skillshare uninstall my-skill -G frontend --force
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -282,8 +283,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 大批量操作会使用精简格式：
@@ -299,8 +300,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 要恢复一个不小心 uninstall 的 skill：
@@ -357,7 +358,7 @@ skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
 skillshare uninstall agents --all              # Remove all agents
 ```
 
-Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，总会选中该 agent，即使它已被禁用；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。
+Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，会选中该 agent，即使它已被禁用；两者都匹配时，路径优先；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。
 背景信息参见 [Agents](/docs/understand/agents)。
 
 ## 另请参阅

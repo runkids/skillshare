@@ -30,7 +30,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -116,7 +116,7 @@ Glob patterns match against **top-level directory names** in the source folder. 
 
 `--group` refuses a [followed source link](../targets/configuration.md#follow_source_links) such as `_dev-skills`, because it would move every skill out of the real checkout. Use `skillshare unlink _dev-skills` to remove the link entry, or name the skills (`skillshare uninstall _dev-skills/foo`) to trash them from the checkout.
 
-If the linked folder itself contains `SKILL.md`, uninstall refuses that root skill: moving it would remove the link and hide all nested skills. Use [`unlink`](./unlink.md) to remove only the link; the checkout stays untouched.
+If the linked folder itself contains `SKILL.md`, uninstall refuses that root skill: moving it would remove the link and hide all nested skills. Use [`unlink`](./unlink.md) to remove only the link; the checkout stays untouched. When several names, a glob, `--group`, or `--all` select other skills too, the linked root skill is skipped with a warning (and listed under `failed` with `--json`) and the rest are uninstalled.
 
 ## Remove All
 
@@ -168,6 +168,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # Duplicates are automatically deduplicated
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
+skillshare uninstall frontend frontend/hooks --force  # frontend removed once, hooks with it
 ```
 
 ## Plugin Bundle Skills
@@ -258,7 +259,7 @@ Single skill (verbose):
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -277,8 +278,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 Large batches use a condensed format:
@@ -294,8 +295,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 To restore an accidentally uninstalled skill:
@@ -352,7 +353,7 @@ skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
 skillshare uninstall agents --all              # Remove all agents
 ```
 
-Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name always selects that agent, even a disabled one; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.
+Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name selects that agent, even a disabled one, and the path wins if both match; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.
 
 ## See Also
 

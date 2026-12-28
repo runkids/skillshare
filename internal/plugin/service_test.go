@@ -1344,8 +1344,17 @@ func TestPluginUpdateAllValidationAndPartialFailureIsolation(t *testing.T) {
 }
 
 func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
-	for _, existing := range []bool{false, true} {
-		t.Run(map[bool]string{false: "fresh", true: "replacement"}[existing], func(t *testing.T) {
+	for _, tc := range []struct {
+		request  Request
+		existing bool
+	}{
+		{Request{Action: "update", All: true}, false},
+		{Request{Action: "update", All: true}, true},
+		{Request{Action: "sync"}, false},
+		{Request{Action: "sync"}, true},
+	} {
+		request, existing := tc.request, tc.existing
+		t.Run(request.Action+"/"+map[bool]string{false: "fresh", true: "replacement"}[existing], func(t *testing.T) {
 			var aCalls, bCalls []string
 			a := fakePiNpm(t, &aCalls)
 			broken, healthy := hostStatePiSource(t), t.TempDir()
@@ -1374,10 +1383,9 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 			}
 			same := unchanged(t, b.ConfigPath)
 			_ = b.WithDiscoveryCache(func() error {
-				request := Request{Action: "update", All: true}
 				plan, err := b.Preview(context.Background(), request)
 				if err != nil || plan.Blocked {
-					t.Fatalf("shared host --all did not isolate missing source: %+v %v", plan, err)
+					t.Fatalf("shared host did not isolate missing source: %+v %v", plan, err)
 				}
 				result, err := b.Apply(context.Background(), request, plan.Revision)
 				if err == nil || result == nil {
@@ -1385,9 +1393,13 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 				}
 				return nil
 			})
+			wantVersion := "2.0.0"
+			if existing && request.Action == "sync" {
+				wantVersion = "1.0.0"
+			}
 			d := readState(t, b)
-			if d.packages["other"].Bindings["pi"].ID == "" || d.packages["other"].Bindings["pi"].Version != "2.0.0" {
-				t.Fatalf("shared host --all skipped healthy source: %+v", d.packages)
+			if d.packages["other"].Bindings["pi"].ID == "" || d.packages["other"].Bindings["pi"].Version != wantVersion {
+				t.Fatalf("shared host skipped healthy source: %+v", d.packages)
 			}
 			local := d.state.Bindings["demo"]["pi"]
 			if existing {

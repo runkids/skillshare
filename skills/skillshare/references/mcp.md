@@ -36,7 +36,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   unsupported and cannot bypass a conflict.
 - `--target none` (YAML `targets: []`) keeps a server in Skillshare and writes it to no
   client; the next sync removes entries it had. Omitting `--target` inherits
-  `mcp.targets` instead, and fails when that is empty. Not valid with `--disabled`.
+  `mcp.targets` instead, and fails when that is empty — except for a named `mcp import`,
+  which keeps an existing entry's `targets` on `--replace` and otherwise falls back to
+  the `--from` client when `mcp.targets` is empty and the server is not shared with projects. Shared servers follow their projects. Not valid with `--disabled`.
 - `add`, `edit`, `import` and `remove` save the source only. Add `--sync` to write the
   Agent files too. `sync --all` includes MCP along with skills, agents and extras.
 - Scripted `edit` accepts `--url`, repeated `--target`, `--tools-allow`,
@@ -478,6 +480,8 @@ skillshare sync mcp -p
 - For a server Skillshare itself defines, unselect the Agent on that server instead.
 
 ## Several projects from the global config
+
+If a folder listed in `mcp.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
 
 `mcp.projects` in the global config writes project files for many folders in one sync,
 without a `.skillshare/config.yaml` in each. Keys are absolute paths or start with `~`.

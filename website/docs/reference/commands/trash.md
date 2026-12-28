@@ -78,6 +78,8 @@ Trash
 
 ### restore
 
+The CLI restores or deletes the newest entry with that name. The dashboard acts on the version you selected. If it is gone, refresh the list.
+
 Restore the most recent trashed version back to the source directory:
 
 ```bash

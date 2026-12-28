@@ -76,11 +76,22 @@ func Create(source string, targets []string, target, name string) (Result, error
 	return res, nil
 }
 
+// RemoveExact never substitutes a different link for a dashboard selection.
+func RemoveExact(source, trashDir, name string) (stored, trashPath string, err error) {
+	return remove(source, trashDir, name, false)
+}
+
 // Remove moves the link <source>/<name> to trashDir, the way uninstall
 // removes a first-level link: only the link entry moves, its target stays.
+// When name does not exist and has no leading "_", a first-level link named
+// "_"+name is matched instead; an exact entry always takes precedence.
 // It returns the link's name as the source stores it and the moved entry's
 // trash path, and refuses a non-first-level link.
 func Remove(source, trashDir, name string) (stored, trashPath string, err error) {
+	return remove(source, trashDir, name, true)
+}
+
+func remove(source, trashDir, name string, allowShortName bool) (stored, trashPath string, err error) {
 	name = strings.TrimRight(name, `/\`)
 	if err := checkName(name); err != nil {
 		return "", "", err
@@ -90,6 +101,13 @@ func Remove(source, trashDir, name string) (stored, trashPath string, err error)
 		return "", "", err
 	}
 	entry := findEntry(entries, name)
+	if entry == nil && allowShortName && !strings.HasPrefix(name, "_") {
+		if candidate := findEntry(entries, "_"+name); candidate != nil {
+			if info, infoErr := candidate.Info(); infoErr == nil && utils.IsLinkMode(filepath.Join(source, candidate.Name()), info.Mode()) {
+				entry = candidate
+			}
+		}
+	}
 	if entry == nil {
 		return "", "", fmt.Errorf("%s not found in source", name)
 	}

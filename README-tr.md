@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.9 — Bu sürüm öncelikle dosyalarınızı korur. Yedekleme başarısız olursa `sync --force` o hedefi değiştirmez; değiştireceği kuralları veya komutları önce kaydeder. `update --force` yerel commit'lerinizi korur. Komutlar artık bilmedikleri seçenekleri reddeder; yanlış yazılan `--dryrun` gerçek bir çalıştırmaya dönüşmez. Panel, genel bir MCP sunucusunu geçersiz kılan projeleri listeler. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.38.10 — Kaynak klasör boşsa eşitlenmiş dosyalar korunur. Kullanılmayan eklenti kopyalarını listeleyin (`skillshare plugin prune --dry-run`) · Paylaşılan notlarda arayın (`skillshare extras memory recall "build"`). [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 
@@ -75,7 +75,7 @@ Her şeyi yerel olarak yönetmek için masaüstü uygulamasını veya CLI'ı kul
 
 | Web Kontrol Paneli | Web Arayüzü Becerileri |
 |---|---|
-| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web kontrol paneli genel görünümü" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web arayüzü beceriler sayfası" width="480"> |
+| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web kontrol paneli ilişki haritası" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web arayüzü beceriler sayfası" width="480"> |
 
 ## Kurulum
 

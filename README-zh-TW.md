@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.9 — 這一版主要在保護你的檔案。備份失敗時，`sync --force` 不會改動那個目標；要取代的規則或指令檔也會先存一份。`update --force` 會保留你的本機 commit。指令遇到不認得的選項會直接拒絕，把 `--dry-run` 誤打成 `--dryrun` 不會再真的執行。Dashboard 會列出哪些專案覆寫了全域 MCP server。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.10 — 來源資料夾為空時，同步會保留已部署的檔案。 預覽未使用的外掛副本 (`skillshare plugin prune --dry-run`) · 搜尋共用筆記中的段落 (`skillshare extras memory recall "build"`). [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

@@ -232,6 +232,26 @@ func TestHandleRemoveSourceLink(t *testing.T) {
 	})
 }
 
+func TestHandleRemoveSourceLink_StaleSelection(t *testing.T) {
+	s, src := newTestServer(t)
+	for _, name := range []string{"dev", "_dev"} {
+		rr := postSourceLink(t, s, sourceLinkRequest{Path: t.TempDir(), Name: name})
+		if rr.Code != http.StatusOK {
+			t.Fatalf("create %s: %s", name, rr.Body.String())
+		}
+	}
+	for _, want := range []int{http.StatusOK, http.StatusBadRequest} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/source-links/dev", nil))
+		if rr.Code != want {
+			t.Fatalf("got %d, want %d: %s", rr.Code, want, rr.Body.String())
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(src, "_dev")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestHandleRemoveSourceLink_NonLink(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "plain")

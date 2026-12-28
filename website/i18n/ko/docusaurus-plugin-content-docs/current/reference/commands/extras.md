@@ -72,11 +72,13 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 **대상이 이 노트를 읽게 하기**에서 **연결** 또는 **설정**을 열어 대상과 저장 방식을 선택하세요. **저장 전에 묻기** (`passive`) / **자동 저장** (`active`). 미리 본 뒤 누를 버튼은 **파일 N개 변경**입니다. 같은 파일을 읽는 대상은 함께 바뀝니다. **설정**에서 모드를 바꾸거나 **안내 제거**를 선택하세요. 설정 상태는 파일 내용을 보여 줍니다. 공유 파일을 먼저 동기화하세요. 읽을 수 없는 파일은 건너뛰며 직접 편집했거나 형식이 잘못된 블록은 유지됩니다. 미리 본 뒤 파일이 바뀌면 다시 검토하세요. 두 모드가 감지되면(`mixed_modes`) **Extras → AGENTS.md**에서 한 파일의 `skillshare:memory` 블록을 시작과 끝 표시까지 삭제하고 한 곳에만 남기세요. 다른 내용과 할당을 유지하며 변경 전에 백업합니다.
 
-대상을 하나 이상 연결한 뒤 **메모리 도구 → 읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
+대상을 하나 이상 연결한 뒤 Memory 탭 맨 위의 **읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
 
-**메모리 도구 → 안내 복사**는 처음 설정된 모드를 사용하며 기본값은 `passive`입니다. 모드를 직접 고르려면 연결 창에서 선택하고 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
+**대상이 이 노트를 읽게 하기**에서 **설정**을 열고 노트를 저장할 시점을 고른 뒤 **안내 복사**를 눌러 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
 
 ### `extras init`
+
+전역 모드에서 CLI는 상대 경로를 현재 디렉터리 기준 절대 경로로 저장합니다. 대시보드나 설정 파일에서는 절대 경로나 `~/`로 시작하는 경로를 사용하세요.
 
 새로운 extra 리소스 유형을 생성합니다.
 
@@ -203,7 +205,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로 인수를 전달하면 전역 config의 `extras_source`를 업데이트합니다.
+인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로를 지정하면 `sources.extras`가 설정된 경우 해당 값을 업데이트하고, 아니면 `extras_source`를 업데이트합니다. `skillshare extras source '~/shared'`에서 skillshare는 `~`를 홈 디렉터리로 확장합니다.
 
 파일은 옮겨지지 않으므로 직접 옮기세요. 그 후에도 이전 폴더가 남아 있다면 `skillshare sync extras --force`를 실행하세요. 일반 sync는 source 밖을 가리키는 다른 링크와 마찬가지로 이전 폴더를 가리키는 링크를 유지합니다.
 
@@ -657,6 +659,12 @@ single-file extra는 **Folders & files**에 표시됩니다. 그곳의 **Add ext
 **Single file**을 고를 수 있고, 각 target에는 **File name**이 있으며, 단일 파일은 `merge`, `copy`,
 `import`를 사용할 수 있습니다. 단일 파일의 **Name**은 직접 입력하기 전까지 확장자를 뺀 파일 이름으로
 채워집니다(`APPEND_SYSTEM.md`는 `APPEND_SYSTEM`). 대시보드는 파일 내용을 편집하지 않으므로 source 파일을 직접 편집하세요.
+
+### `prepend` / `append`
+
+직접 편집한 블록은 `modified`로 표시되며 `prepend`와 `append` 모드에서 동기화와 두 모드 간 전환이 중단됩니다. `import`로 전환할 때도 미리보기와 동기화가 중단됩니다. 수정 내용을 원본에 저장한 후 블록을 제거하세요. `copy`, `merge`, `symlink`로 전환하면서 편집한 블록을 제거해야 하면 일반 파일은 경고 후 백업됩니다. 미리보기는 경고만 표시합니다. 심볼릭 링크라면 연결된 파일의 편집 내용을 보호하기 위해 미리보기, 동기화, 복원이 중단됩니다.
+
+보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
 
 ### 폴더 하나, 여러 파일
 

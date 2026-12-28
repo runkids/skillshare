@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -166,5 +167,76 @@ func TestHandleExtrasEdit_NewSourceRelinksSymlinkWhoseOldFolderIsGone(t *testing
 	}
 	if dest, err := os.Readlink(link); err != nil || dest != newSrc {
 		t.Errorf("target should link to the new folder, got %q, %v", dest, err)
+	}
+}
+
+func TestGlobalRelativePathsRejected(t *testing.T) {
+	target := t.TempDir()
+	s, _ := newTestServerWithExtras(t, []config.ExtraConfig{
+		{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: target}}},
+		{Name: "legacy", Source: "src", Targets: []config.ExtraTargetConfig{{Path: "rules"}}},
+	}, "")
+	old, _ := json.Marshal(target)
+	for _, tc := range []struct{ name, method, route, body string }{
+		{"skills", "POST", "/api/targets", `{"name":"my-ide","path":"skills"}`},
+		{"agents", "POST", "/api/targets", `{"name":"my-ide","path":"~/skills","agentPath":"agents"}`},
+		{"create source", "POST", "/api/extras", `{"name":"notes","source":"src","targets":[{"path":"~/notes"}]}`},
+		{"create target", "POST", "/api/extras", `{"name":"notes","targets":[{"path":"notes"}]}`},
+		{"add target", "POST", "/api/extras/docs/targets", `{"path":"notes"}`},
+		{"edit target", "PUT", "/api/extras/docs/targets", `{"path":` + string(old) + `,"target":{"path":"notes"}}`},
+		{"edit source", "PATCH", "/api/extras/docs", `{"source":"src"}`},
+		{"unchanged target", "PUT", "/api/extras/legacy/targets", `{"path":"rules","target":{"path":"rules","mode":"merge"}}`},
+		{"unchanged source", "PATCH", "/api/extras/legacy", `{"source":"src"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rr := serveExtras(s, tc.method, tc.route, tc.body)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "absolute") {
+				t.Fatalf("got %d %s, want 400 for relative path", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+func TestGlobalExtraCreatesExpandedSource(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(t.TempDir())
+	s, _ := newTestServerWithExtras(t, nil, "")
+	if rr := serveExtras(s, http.MethodPost, "/api/extras", `{"name":"notes","targets":[{"path":""}]}`); rr.Code != http.StatusBadRequest {
+		t.Fatalf("empty target: got %d %s", rr.Code, rr.Body.String())
+	}
+	rr := serveExtras(s, http.MethodPost, "/api/extras", `{"name":"notes","source":"~/prompts","targets":[{"path":"~/notes"}]}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got %d %s", rr.Code, rr.Body.String())
+	}
+	if info, err := os.Stat(filepath.Join(home, "prompts")); err != nil || !info.IsDir() {
+		t.Fatalf("missing source in home directory: %v", err)
+	}
+	if _, err := os.Stat("~"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected literal ~ directory: %v", err)
+	}
+}
+
+func TestGlobalExtraSourceThroughSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows resolves parent components with filepath.Abs")
+	}
+	root := t.TempDir()
+	dest := filepath.Join(root, "real", "work")
+	if err := os.MkdirAll(dest, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dest, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := newTestServerWithExtras(t, nil, "")
+	body, _ := json.Marshal(config.ExtraConfig{Name: "notes", Source: root + "/link/../notes", Targets: []config.ExtraTargetConfig{{Path: t.TempDir()}}})
+	rr := serveExtras(s, http.MethodPost, "/api/extras", string(body))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got %d %s", rr.Code, rr.Body.String())
+	}
+	if info, err := os.Stat(filepath.Join(root, "real", "notes")); err != nil || !info.IsDir() {
+		t.Fatalf("missing source under the physical parent: %v", err)
 	}
 }

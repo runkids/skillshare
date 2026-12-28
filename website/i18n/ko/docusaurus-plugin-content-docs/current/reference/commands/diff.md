@@ -73,6 +73,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+제안된 명령에는 명시한 `-g` 또는 `-p`가 유지됩니다. 프로젝트에서 `skillshare diff -g`를 실행한 후 전역 대상의 로컬 복사본을 덮어쓰려는 경우에만 `skillshare sync --force -g`를 실행하세요. `-g`를 생략하면 프로젝트가 동기화됩니다.
+
 ### 그룹화된 다중 Target 출력
 
 여러 target의 diff 결과가 동일할 경우, noise를 줄이기 위해 하나의 블록으로 그룹화됩니다.

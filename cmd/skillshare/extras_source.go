@@ -66,8 +66,12 @@ func cmdExtrasSource(args []string) error {
 		return nil
 	}
 
-	// Set new value
-	absPath, err := filepath.Abs(newPath)
+	var absPath string
+	if newPath == "~" || strings.HasPrefix(filepath.ToSlash(newPath), "~/") {
+		absPath, err = config.ResolveGlobalPath(newPath)
+	} else {
+		absPath, err = filepath.Abs(newPath)
+	}
 	if err != nil {
 		return fmt.Errorf("invalid path: %w", err)
 	}
@@ -133,7 +137,7 @@ func noteOldExtraLinks(dirs []string, scope string) {
 }
 
 func printExtrasSourceHelp() {
-	printHelp("skillshare extras source [path]", "Show or set the global extras_source directory.\n\nWithout arguments, shows the current extras_source path.\nWith a path argument, sets extras_source in the global config.\n\nThis setting is global-only. Project mode always uses .skillshare/extras/.",
+	printHelp("skillshare extras source [path]", "Show or set the global extras_source directory.\n\nWithout arguments, shows the current extras_source path.\nWith a path argument, updates sources.extras if set, otherwise extras_source.\n\nThis setting is global-only. Project mode always uses .skillshare/extras/.",
 		helpExamples(
 			helpRow{"skillshare extras source", "Show current extras_source"},
 			helpRow{"skillshare extras source ~/company-shared/extras", "Set extras_source"},

@@ -162,13 +162,14 @@ func (s *Server) handleSetGitRoot(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 
 	dir := config.ScopeDir(s.cfg, body.Scope)
-	if _, err := git.InitScopeRepo(dir, body.Scope); err != nil {
+	remote := strings.TrimSpace(body.RemoteURL)
+	if _, err := git.InitScopeRepo(dir, body.Scope, remote != ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to initialize git at scope: "+err.Error())
 		return
 	}
 
 	// Optionally wire the remote on the just-initialized scope repo.
-	if remote := strings.TrimSpace(body.RemoteURL); remote != "" {
+	if remote != "" {
 		if err := git.SetOrAddRemote(dir, remote); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to set git remote: "+err.Error())
 			return

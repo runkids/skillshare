@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+전역 모드에서 CLI는 상대 경로를 현재 디렉터리 기준 절대 경로로 저장합니다. 대시보드나 설정 파일에서는 절대 경로나 `~/`로 시작하는 경로를 사용하세요.
+
 skill 동기화를 위한 새 target을 추가합니다.
 
 ```bash
@@ -76,6 +78,8 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 `--agent`는 `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi`, `omp`(둘 다 `PI_CODING_AGENT_DIR` 사용), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리)를 받습니다. Codex, OpenCode, Pi, OMP, Muse 계정은 skill을 `<config_dir>/skills`로 동기화하며, Claude, OpenCode, Muse는 agents 디렉터리도 함께 가집니다. Muse 계정은 skills, agents, MCP, hooks를 지원하며, `--data-dir`이 있으면 plugin도 지원합니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin 명령은 지원하지 않습니다. 디렉터리는 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리여서는 안 되며, 두 target이 함께 사용할 수 없습니다.
 
 이런 target을 제거할 때 MCP 때문에 실패하는 일은 없습니다. `mcp.targets`나 어떤 서버의 `targets`가 여전히 그 이름을 가리키고 있어도, `skillshare target remove`는 target을 제거하고 그쪽에서도 이름을 빼라고 경고합니다.
+
+계정 `work`를 삭제할 때 플러그인 연결 및 MCP 대상 경고를 확인하세요. `skillshare plugin remove review --target work -g`는 해당 연결만 해제하며 이전 계정에 설치된 플러그인은 그대로 둡니다. 영향을 받는 각 MCP 서버에 대해 `skillshare mcp edit docs --target cursor -g`로 대상을 변경하거나 `skillshare mcp remove docs -g`로 서버를 삭제하세요. 예시 이름은 실제 이름으로 바꾸세요. `mcp.targets`에 `work`가 있다면 먼저 거기서 삭제하세요. 모두 수정한 뒤 동기화하세요.
 
 ### target remove
 

@@ -633,6 +633,9 @@ Source Skill
 
 **モード横断のマッチング:** `targets: [claude]` は、グローバルの Target `claude` とプロジェクトの
 Target `claude` の両方にマッチします。同じ AI CLI を指しているためです。
+別のツールは、同期するモードでデフォルトの skills フォルダが同じ場合にのみマッチします。
+たとえば `targets: [cursor]` は、どちらも `.agents/skills` を使うプロジェクトでは `codex` にも
+マッチしますが、グローバルではマッチしません。
 [対応する Target](/docs/reference/targets/supported-targets) を参照してください。
 
 :::tip
@@ -759,12 +762,12 @@ projects:
 
 - **共有フォルダーへの書き込みは1回だけ。** 複数のツールが同じ project フォルダーを読む場合（`cursor` と `codex` はどちらも `.agents/skills` を読む）、それらは1つの sync Target にまとまります。
 - **出力での名前表記。** `sync`、`status`、`diff`、`doctor`、`backup` は project の Target を `<name>@<target>`（例: `shop-web@claude`）の形で表示します。`name` に `@`、`/`、`\` は使えず、2つの project で同じ名前は共有できません。
-- **Agent** は project 用の Agent フォルダーを持つツールにのみ書き込まれます。`agents` があり `skills` がない project は Agent だけを sync します。
+- **Agent** は project 用の Agent フォルダーを持つツールにのみ書き込まれます。`cursor` と `muse` を両方指定すると、先に書いたツールの Agent フォルダーにのみ書き込まれます。`agents` があり `skills` がない project は Agent だけを sync します。
 - **見つからないフォルダーはスキップされます。** グローバルの Skill 同期では、見つからない project フォルダーの数を 1 件の警告にまとめ、移動または削除した project を再作成しません。`skillshare project list` で全件を確認するか、`skillshare project list --json` で各項目の `missing` フィールドを取得できます。
 - **`target` と `collect` は project に触れません。** `skillshare target` は `targets` セクションのみを一覧・編集し、`collect` は project 自身の Skill を Source に取り込みません。[`skillshare project`](/docs/reference/commands/project) でプロジェクトの追加・編集・同期・削除を行うか、ダッシュボードの **プロジェクト** ページを使用してください。
 - `targets` フロントマターフィールドを持つ Skill はツールと照合されるため、`targets: [claude]` は `shop-web@claude` に届きます。
 - **`git_exclude: true`** は、sync がフォルダーに配置したものを checkout の `.git/info/exclude` に載せ、このマシンの `git status` に表示されないようにします。[`projects_git_exclude`](#projects-git-exclude) がオンのとき、`false` で 1 つの project だけオフにできます。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
-- **`extras`** は project に属する [extras](#extras) で、フィールドはトップレベルのものと同じです。`source` のデフォルトは extras の Source 配下の `projects/<name>` で、相対 `source` は extras の Source を基準に解決されます。`targets` のデフォルトはフォルダーで、相対 `path` はフォルダーを基準に解決され、フォルダーの外には出られません。ディレクトリの extra はフォルダー自体に `symlink` モードを使えません。フォルダーがリンクに置き換わってしまうためです。ほかの extras と一緒に（`sync --all`、`sync extras`）、また project と一緒に（`project sync`、`--sync`）`<name>@<extra>`（例: `api-server@instructions`）として sync され、extras だけを宣言した project も対象です。見つからないフォルダーには配置されません。project の名前を変更すると、デフォルトの `source` も名前に合わせて移動するため、1 つのフォルダーを使い続けるには `source` を設定してください。project とともにこのマシンのレジストリへ移動し、また戻ります（`project localize`、`project share`）。`project show` で一覧でき、`project remove` でフォルダーから取り除かれます。source のフォルダーに project の extra の source が含まれるトップレベルのディレクトリ extra は、その project のファイルまで sync してしまうため、sync は拒否します。`projects` という名前のトップレベルの extra は、どちらかが `source` を設定していない限りこれに該当します。`skillshare extras` では `<project>@<extra>` という名前で、ダッシュボードでは project の **Extras** タブで編集できます。Target のパスは project フォルダーからの相対パスです。[project の Extras](/docs/reference/commands/extras#project-extras) を参照してください。
+- **`extras`** は project に属する [extras](#extras) で、フィールドはトップレベルのものと同じです。`source` のデフォルトは extras の Source 配下の `projects/<name>` で、相対 `source` は extras の Source を基準に解決されます。`targets` のデフォルトはフォルダーで、相対 `path` はフォルダーを基準に解決され、フォルダーの外には出られません。ディレクトリの extra はフォルダー自体に `symlink` モードを使えません。フォルダーがリンクに置き換わってしまうためです。ほかの extras と一緒に（`sync --all`、`sync extras`）、また project と一緒に（`project sync`、`--sync`）`<name>@<extra>`（例: `api-server@instructions`）として sync され、extras だけを宣言した project も対象です。見つからないフォルダーには配置されません。project の名前を変更すると、`source` のない各 extra に `source: projects/<old name>` が書き込まれるため、同じフォルダーを使い続けます。後から別の project に古い名前を付けると、デフォルトで同じフォルダーになるため、分けるにはどちらかに `source` を設定してください。project とともにこのマシンのレジストリへ移動し、また戻ります（`project localize`、`project share`）。`project show` で一覧でき、`project remove` でフォルダーから取り除かれます。source のフォルダーに project の extra の source が含まれるトップレベルのディレクトリ extra は、その project のファイルまで sync してしまうため、sync は拒否します。`projects` という名前のトップレベルの extra は、どちらかが `source` を設定していない限りこれに該当します。`skillshare extras` では `<project>@<extra>` という名前で、ダッシュボードでは project の **Extras** タブで編集できます。Target のパスは project フォルダーからの相対パスです。[project の Extras](/docs/reference/commands/extras#project-extras) を参照してください。
 
 同じフォルダーの MCP サーバーは、同じフォルダーをキーとして [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) に一覧されます。`global: false` のサーバーは、`use` に列挙したフォルダーにのみ読み込まれます。[選んだ project とサーバーを共有する](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)を参照してください。手順は[多数の Project を 1 つの Config で](/docs/how-to/recipes/many-projects-one-config)を参照してください。
 
@@ -1064,7 +1067,7 @@ audit:
 | `strict` | `HIGH` | `global` | セキュリティを重視するチーム向けのより厳格なブロック |
 | `permissive` | `CRITICAL` | `legacy` | 助言のみ、最小限のブロック |
 
-**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順位:** CLI フラグ → プロジェクト Config → グローバル Config → プロファイルのデフォルト。
 
@@ -1289,8 +1292,13 @@ skillshare sync
 ### Config をリセットする
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# ターゲットのバックアップに config.yaml は含まれません。元の設定を保管し、同期前に MCP、フック、extras、フィルターを戻してください。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

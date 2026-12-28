@@ -97,6 +97,8 @@ CLI that is installed but failing, and every other action still block.
 `sync --all` does **not** include plugins; use `sync plugins` explicitly, or add
 `--plugins` (`sync --all --plugins`) to run plugin sync as its last step.
 
+When a plugin source is unavailable, `plugin check` and `plugin sync` without a package name report the failed plugin, continue with the others and exit nonzero. If the replacement source cannot be fetched, the previous installation stays in place.
+
 Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically.
 
 After a successful install or update of a Codex plugin that declares hooks, Skillshare reminds you to review them in `/hooks`. If an open session still reports the old error, resume it.
@@ -189,7 +191,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 | `plugin list`, `plugin inspect NAME` | Listed under **Unpacked plugins (bundles)** with the skills and servers it added; `--json` has a `bundles` key. A plugin also installed natively under `plugins:` is flagged, since Agents may load duplicates |
 | `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing. `NAME --target` checks the native plugin if one shares the name |
 | `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones; `NAME --target` updates the native plugin if one shares the name |
-| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours; a skill from a git or archive source can still be updated from there); `--force` removes it too. `--dry-run` previews |
+| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours; a skill from a git or archive source can still be updated from there); `--force` removes it too. `--dry-run` previews. With `--target`, removal applies only to a native plugin binding, even if an unpacked plugin shares the name. |
 | `sync`, `sync plugins` | `sync plugins` handles native plugins only. Run `skillshare sync` (or `sync --all`) to deliver unpacked skills and servers |
 
 `skillshare update` and `skillshare check` leave unpacked skills alone; naming the plugin there fails with a hint to use `plugin update` or `plugin check`. The dashboard manages them on the [Plugins page](./ui.md).

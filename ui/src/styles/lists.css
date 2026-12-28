@@ -70,6 +70,27 @@
   .ss-r + .ss-r {
     border-top: var(--sep);
   }
+  /* The box and the text of a row, or its logo and text. The row centers them as one, so a single line stays
+     in the middle; text that wraps leaves the box on its first line. */
+  .ss-first {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+  /* A logo, with its box if there is one: level with the first two lines (40px), however many follow. */
+  .ss-lead {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: inherit;
+    max-height: 40px;
+    flex: none;
+  }
+  .ss-lead + * {
+    margin-block: auto;
+  }
   .ss-r.sel {
     background: var(--accent-bg);
   }
@@ -139,6 +160,11 @@
   .ss-pk-top {
     --lift: 9px;
     margin: -13px 4px 8px 16px;
+  }
+  /* With a second line of text the box sits higher, so the spine starts higher too. */
+  .ss-pk-top.two {
+    --lift: 18px;
+    margin-top: -22px;
   }
   .ss-pk-top + .ss-r {
     border-top: var(--sep);

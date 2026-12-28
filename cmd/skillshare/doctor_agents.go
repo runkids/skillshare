@@ -45,7 +45,11 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	if mode != "symlink" {
 		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))
 	}
-	expected := sync.FilterAgentsByTarget(filtered, name)
+	expected, warnings := sync.SelectTargetAgents(filtered, name, ac)
+	if warning := sync.AgentFolderWarning(agentsSource, name, ac); warning != "" {
+		warnings = append(warnings, warning)
+	}
+	addFilterWarnings(result, row, "agents", name, warnings)
 	agentCount := len(expected)
 
 	// Build details for JSON output

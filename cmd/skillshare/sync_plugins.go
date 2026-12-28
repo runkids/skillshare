@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 
 	"skillshare/internal/plugin"
 	"skillshare/internal/ui"
@@ -43,16 +42,8 @@ func runSyncPlugins(mode runMode, dryRun, jsonOutput bool) (*syncPluginsJSON, er
 			return err
 		}
 		out.Plan = p
-		if p.Blocked {
-			return fmt.Errorf("plugin changes are blocked")
-		}
-		if dryRun {
-			for _, c := range p.Changes {
-				if c.Failed {
-					return fmt.Errorf("some plugin changes failed")
-				}
-			}
-			return nil
+		if p.Blocked || dryRun {
+			return pluginPlanError(p)
 		}
 		out.Result, err = applyPluginPlan(ctx, s, r, p.Revision)
 		return err

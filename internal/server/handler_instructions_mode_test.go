@@ -85,6 +85,26 @@ func TestSharedInstructionsMode_PrependKeepsOwnFile(t *testing.T) {
 	}
 }
 
+func TestSharedInstructionsRestorePreview_DamagedBlock(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	attachShared(t, s, "codex")
+	if rr := instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/codex/mode", `{"mode":"prepend"}`); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	file := filepath.Join(home, ".codex", "AGENTS.md")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(strings.Replace(string(data), "<!-- /skillshare:extra -->", "", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rr := instructionsRequest(t, s, http.MethodGet, "/api/instructions/team/restore-preview?target=codex", "")
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "damaged") {
+		t.Fatalf("preview: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestSharedInstructionsRestorePreview_ReplacedFile(t *testing.T) {
 	s, home := newInstructionsServer(t, "codex")
 	writeHome(t, home, ".codex/AGENTS.md", "mine\n")
@@ -210,5 +230,37 @@ func TestSharedInstructionsMode_DirectoryConflictPreservesModeAndAllowsRetry(t *
 	rr = instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/claude/mode", `{"mode":"copy"}`)
 	if rr.Code != http.StatusOK || readFile(t, p) != "team\n" || s.cfg.Extras[0].Targets[0].Mode != "copy" {
 		t.Fatalf("retry failed: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestSharedInstructionsMode_KeepsEditsOutsideBlock(t *testing.T) {
+	for _, mode := range []string{"append", "prepend"} {
+		t.Run(mode, func(t *testing.T) {
+			s, home := newInstructionsServer(t, "codex")
+			file := writeHome(t, home, ".codex/AGENTS.md", "mine\n")
+			attachShared(t, s, "codex")
+			change := func(m string) {
+				t.Helper()
+				rr := instructionsRequest(t, s, http.MethodPut, "/api/instructions/team/targets/codex/mode", `{"mode":"`+m+`"}`)
+				if rr.Code != http.StatusOK {
+					t.Fatalf("%s: %d %s", m, rr.Code, rr.Body.String())
+				}
+			}
+			change(mode)
+			for _, via := range []string{"copy", "symlink"} {
+				if via == "symlink" && !ssync.CanCreateFileLink() {
+					continue
+				}
+				want := strings.Replace(readFile(t, file), "mine\n", "mine\n"+via+" edit\n", 1)
+				if err := os.WriteFile(file, []byte(want), 0600); err != nil {
+					t.Fatal(err)
+				}
+				change(via)
+				change(mode)
+				if got := readFile(t, file); got != want {
+					t.Fatalf("after %s got %q, want %q", via, got, want)
+				}
+			}
+		})
 	}
 }

@@ -76,7 +76,7 @@ flowchart TD
 | `--group, -G <name>` | グループ内の更新可能なすべての skill、または agent サブディレクトリ内のすべての agent を更新 |
 | `--force, -f` | 未コミットの変更と skill への編集を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
 | `--merge` | リポジトリからインストールした skill または agent のローカルの変更を残したまま、upstream の変更をそこにマージします。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。`--force` とは併用できません |
-| `--dry-run, -n` | 変更を加えずにプレビュー |
+| `--dry-run, -n` | 変更を加えず、上流も確認せずにプレビュー。ローカルの取得元が存在しない、または skill がなくなっている場合はエラーとして報告され、終了コードは 0 以外になります |
 | `--skip-audit` | security audit gate をスキップ |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | update の audit ブロックしきい値を上書き（`critical|high|medium|low|info`；省略形: `c|h|m|l|i`、加えて `crit`、`med`） |
 | `--diff` | skill/repo 更新後にファイルレベルの変更サマリーを表示 |
@@ -172,9 +172,12 @@ skillshare update agents --all --json
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # 1 つの agent と team/ 内のすべての agents を更新
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+名前とグループは併用でき、いずれかに一致する agent がそれぞれ 1 回だけ更新されます。一致しない agent 名またはグループが 1 つでもあるとコマンド全体が失敗しますが、一致しない skill 名は、他に一致するものがあれば警告だけです。
 
 Agent の更新は skills と同じ audit gate に従います:
 
@@ -244,9 +247,9 @@ skillshare update --all
 
 これにより以下が更新されます:
 1. すべての tracked repositories（git pull）
-2. source metadata を持つすべての skill（upstream が変わったときに再インストール）。複数の skill を含むローカルフォルダは 1 つの項目として更新されます。[`--all` がスキップするフォルダ](#folders-skipped-by---all)を参照してください。
+2. source metadata を持つすべての skill（upstream が変わったときに再インストール）。複数の skill を含むフォルダは、ローカルパスからのものもリポジトリからのものも、1 つの項目として更新されます。[`--all` がスキップするフォルダ](#folders-skipped-by---all)を参照してください。
 
-`update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリを 1 回だけ clone します。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。1 つのコマンドで複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。
+`update --all` と `update --group` はリモート skill をリポジトリごとにまとめ、各リポジトリからの取得は 1 回だけです。再インストールする skill のフォルダだけをダウンロードするため、大きなリポジトリでも更新にかかる時間はその skill の分だけです。リポジトリ全体を clone するのは、それでは足りない場合だけです。skill がリポジトリのルートにある場合、skill がリンク経由でインストールされているかフォルダ外のファイルへのリンクを含む場合、Git のバージョンやサーバーがフォルダ単位のダウンロードに対応していない場合です。フォルダが upstream で変わっていない skill には手を付けず、up to date として数えます。ただし、フォルダに symlink を含む skill は例外です。フォルダが変わらなくてもファイルが変わることがあるため、upstream の commit が進むたびに再インストールします。`.agents/skills/<name>` のようにフォルダへのリンク経由でインストールした skill は、リンク先のフォルダで比較します。1 つのコマンドで複数の skill を名前で指定した場合も同じです。すべてを再インストールするには `--force` を使います。skill が 1 つだけのときは常に再インストールします。リポジトリのサブフォルダから同じファイルを再インストールした場合は `.metadata.json` を変更しないため、Git で管理している skills source はクリーンなままです。インストール後にファイルを変更した skill は、いずれの場合も `--merge` か `--force` を付けるまでスキップされます（[コンフリクトの処理](#コンフリクトの処理)を参照）。リポジトリを取得できなかった場合、その skill は skipped として数え、リポジトリ名とエラーを示す警告を表示します。URL に含まれる認証情報は取り除かれます。
 
 skillshare は 1 つの git checkout を同時に 1 つのプロセスだけで更新します。同じ tracked repo や git でインストールした skill を別の `update` やダッシュボードが更新中の場合、その完了を待ちます。1 分経っても終わらなければ `another skillshare process is still updating <path>` で中止します。
 
@@ -294,7 +297,7 @@ global mode では、checkout のない不要な宣言を `skillshare uninstall 
 
 ### `--all` がスキップするフォルダ {#folders-skipped-by---all}
 
-複数の skill を含むローカルフォルダを更新すると、フォルダ全体が置き換えられます。そのため `update --all` は、次の場合に `--force` を付けてもフォルダをそのまま残し、理由を表示します。
+複数の skill を含むフォルダを更新すると、ローカルパスとリポジトリのどちらから入れたものでも、フォルダ全体が置き換えられます。そのため `update --all` は、次の場合に `--force` を付けてもフォルダをそのまま残し、理由を表示します。
 
 - インストール時になかった skill、Git リポジトリ、またはフォルダへのリンクを含む
 - インストール時にあった skill がアンインストール、移動、または削除されたが、ソースにはまだある
@@ -302,7 +305,11 @@ global mode では、checkout のない不要な宣言を `skillshare uninstall 
 - 非常に古いインストールなどで、インストール記録にファイルの一覧がない
 - skill のないままインストールされている（以前のバージョンでは警告だけで可能でした）。`skillshare uninstall <name>` で削除できます
 
-個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを別の場所に移してください。skill は `skillshare move` で移せます。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、取り除いた skill は元に戻り、ソースからなくなった skill は削除されます。上の最初の項目に当たるものや、個別にインストールした skill がフォルダに含まれる場合、またはソースに skill が 1 つもない場合は、`--force` を付けても更新は拒否されます。`--group` も同じです。非常に古いインストール記録にはファイルの一覧がないため、ソースからなくなった skill も追加したものとして扱われます。これも別の場所に移してください。手動で追加した skill や Git リポジトリごとフォルダを置き換える（追加したものは削除されます）には、同じ `--into` を指定して `skillshare install <source> --force` でもう一度インストールしてください。ローカルからインストールしたものを更新すると、毎回、ファイルへの編集は上書きされ、追加したその他のファイルは削除されます。
+個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを別の場所に移してください。skill は `skillshare move` で移せます。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、取り除いた skill は元に戻り、ソースからなくなった skill は削除されます。リポジトリから入れたフォルダを変更している場合は `--force` も必要です。skill を取り除くことも変更に含まれます。上の最初の項目に当たるものや、個別にインストールした skill がフォルダに含まれる場合、またはソースに skill が 1 つもない場合は、`--force` を付けても更新は拒否されます。`--group` も同じです。非常に古いインストール記録にはファイルの一覧がないため、ソースからなくなった skill も追加したものとして扱われます。これも別の場所に移してください。手動で追加した skill や Git リポジトリごとフォルダを置き換える（追加したものは削除されます）には、同じ `--into` を指定して `skillshare install <source> --force` でもう一度インストールしてください。ローカルからインストールしたものを更新すると、毎回、ファイルへの編集は上書きされ、追加したその他のファイルは削除されます。
+
+ダッシュボードの **すべて更新** と **選択した項目を更新** も同じルールに従います。フォルダの行のメニューにある **更新** は、名前を指定した場合と同じくフォルダを置き換えます。
+
+`--dry-run` は何もダウンロードしません。そのため、リポジトリから skill の 1 つがなくなっていて実際の更新ではスキップされるフォルダも、プレビューでは更新対象として表示されます。
 
 ## 展開したプラグインの Skill
 
@@ -358,6 +365,8 @@ skillshare update --all --prune
 skillshare check --all
 # ! old-skill  stale — no longer in the upstream repository
 ```
+
+複数の skill を含むフォルダが stale になるのは、フォルダ全体がリポジトリからなくなったときだけです。その場合 `--prune` はフォルダ全体をゴミ箱に移動します。変更したフォルダは `--force` を付けるまで残り、追加した skill、Git リポジトリ、フォルダへのリンクを含むフォルダは常に残ります。
 
 :::note
 tracked repositories（`_repo`）は `--prune` の影響を受けません。tracked repo が内部で skill を削除した場合、`sync` は `PruneOrphanLinks` を通じて orphan なシンボリックリンクを自動的にクリーンアップします。

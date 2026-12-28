@@ -43,6 +43,7 @@ skillshare 的目录布局与文件位置。
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude 的 skills 备份
 │   │   ├── claude-agents/   # claude 的 agents 备份
+│   │   ├── .claude.origin.json # claude/ 的来源（每个备份一个）
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -189,6 +190,7 @@ ignore:
 | `not_installed` | `skillshare install` 无法安装该 skill 时会设置此字段，让没有文件夹的条目保留下来，直到安装成功，或你将其卸载或拒绝安装 |
 | `installed_at`、`layout` | 安装时间，以及本地安装是单个文件还是目录 |
 | `audit_accepted` | 通过 `--force` 或在仪表板的 Audit 页面接受的 audit findings，条目被改写时仍会保留 |
+| `installed_targets` | 已安装技能的 dashboard target 设置，包括整个文件夹安装的子技能。空列表表示允许所有 target。 |
 | `target_overrides` | 被追踪仓库内 skill 的 targets，保存在这里以让该仓库的 `SKILL.md` 保持不变；空列表表示所有 target。早期的 dashboard 会设置它们，Skills 页面的 **Remove the targets limit** 会把覆盖设置为空列表 |
 | `source_baselines` | 每个来源仓库在你上次安装或更新时有哪些 skills，让 `check` 判断之后新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
