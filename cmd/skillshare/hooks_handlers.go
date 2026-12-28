@@ -172,7 +172,7 @@ func runHooksImport(service *hooks.Service, o hooksOptions) error {
 	if o.from == "" {
 		return fmt.Errorf("usage: skillshare hooks import --from <agent> [--file <native file>] [name] [--dry-run]")
 	}
-	request := hooks.ImportRequest{From: o.from, Name: o.name, Replace: o.replace}
+	request := hooks.ImportRequest{From: o.from, Name: o.name, Replace: o.replace, RequireCandidate: true}
 	if o.file != "" {
 		data, err := os.ReadFile(o.file)
 		if err != nil {

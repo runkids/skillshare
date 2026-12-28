@@ -98,10 +98,10 @@ func testHooksImportReplace(t *testing.T, edited string, wantConflict bool) {
 		Home:       home,
 		StateDir:   filepath.Join(dir, "state"),
 	}
-	// Initial import + sync so fmt is managed by Skillshare.
+	// Initial import + sync so claude-stop is managed by Skillshare.
 	if err := runHooksImport(service, hooksOptions{
 		from: "claude",
-		name: "fmt",
+		name: "claude-stop",
 		sync: true,
 		json: true,
 	}); err != nil {
@@ -113,7 +113,7 @@ func testHooksImportReplace(t *testing.T, edited string, wantConflict bool) {
 		if err := os.WriteFile(file, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}`), 0644); err != nil {
 			t.Fatal(err)
 		}
-		if err := runHooksImport(service, hooksOptions{from: "claude", name: "fmt", file: file, replace: true, sync: true, json: true}); err != nil {
+		if err := runHooksImport(service, hooksOptions{from: "claude", name: "claude-stop", file: file, replace: true, sync: true, json: true}); err != nil {
 			t.Fatal(err)
 		}
 		got, err := os.ReadFile(settingsPath)
@@ -131,10 +131,10 @@ func testHooksImportReplace(t *testing.T, edited string, wantConflict bool) {
 		t.Fatalf("after external edit, want blocked=%v, got blocked=%v err=%v", wantConflict, p != nil && p.Blocked, err)
 	}
 
-	// Run `hooks import fmt --from claude --replace` (without --sync).
+	// Run `hooks import claude-stop --from claude --replace` (without --sync).
 	if err := runHooksImport(service, hooksOptions{
 		from:    "claude",
-		name:    "fmt",
+		name:    "claude-stop",
 		replace: true,
 		json:    true,
 	}); err != nil {

@@ -231,8 +231,10 @@ type Inventory struct {
 // ImportRequest reads native hooks without executing them. Content, when set,
 // replaces reading the Agent's file in the current scope.
 type ImportRequest struct {
-	Replace bool   `json:"-"`
-	From    string `json:"from"`
+	// RequireCandidate prevents a native import typo from naming all events.
+	RequireCandidate bool   `json:"-"`
+	Replace          bool   `json:"-"`
+	From             string `json:"from"`
 	// Root reads a hooks.projects root's native files instead of the current scope's.
 	Root    string `json:"root,omitempty"`
 	Content string `json:"content,omitempty"`
