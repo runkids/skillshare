@@ -367,7 +367,7 @@ skillshare check --all
 # ! old-skill  stale — no longer in the upstream repository
 ```
 
-A folder installed with several skills is stale only when the whole folder is gone from its repository. `--prune` then moves all of it to the trash, unless it holds something it was not installed with.
+A folder installed with several skills is stale only when the whole folder is gone from its repository. `--prune` then moves all of it to the trash. It leaves a folder you changed alone until you add `--force`, and one that holds a skill, a Git repository or a link to a folder that you added in every case.
 
 :::note
 Tracked repositories (`_repo`) are not affected by `--prune`. When a tracked repo removes a skill internally, `sync` automatically cleans up orphan symlinks via `PruneOrphanLinks`.

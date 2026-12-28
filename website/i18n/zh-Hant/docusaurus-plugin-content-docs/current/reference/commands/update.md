@@ -366,7 +366,7 @@ skillshare check --all
 # ! old-skill  stale — no longer in the upstream repository
 ```
 
-含有多個 skill 的資料夾，只有在整個資料夾從儲存庫消失時才算 stale。這時 `--prune` 會把整個資料夾移到垃圾桶，除非裡面有安裝時沒有的內容。
+含有多個 skill 的資料夾，只有在整個資料夾從儲存庫消失時才算 stale。這時 `--prune` 會把整個資料夾移到垃圾桶。被你改過的資料夾會保留，直到你加上 `--force`；裡面有你加入的 skill、Git 儲存庫或指向資料夾的連結時，則一律保留。
 
 :::note
 Tracked 儲存庫（`_repo`）不受 `--prune` 影響。當 tracked 儲存庫內部移除某個 skill 時，`sync` 會透過 `PruneOrphanLinks` 自動清理孤立的 symlinks。

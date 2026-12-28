@@ -241,20 +241,30 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 			takenOut = append(takenOut, path.Join(rel, skill))
 		}
 	}
-	if len(lost) > 0 {
-		names := strings.Join(lost, ", ")
-		if skillFileExists(source) {
-			return "its source is now one skill, which leaves out " + names, again + ", without the skills it leaves out"
-		}
-		return "its source no longer has " + names, again + ", without the skills the source no longer has"
-	}
+	back, included := "", ", that skill included"
 	if len(takenOut) == 1 {
-		return takenOut[0] + " was taken out of it", again + ", that skill included"
+		back = takenOut[0] + " was taken out of it"
+	} else if len(takenOut) > 1 {
+		back, included = strings.Join(takenOut, ", ")+" were taken out of it", ", those skills included"
 	}
-	if len(takenOut) > 1 {
-		return strings.Join(takenOut, ", ") + " were taken out of it", again + ", those skills included"
+	if len(lost) == 0 {
+		if back == "" {
+			return "", ""
+		}
+		return back, again + included
 	}
-	return "", ""
+	reason = "its source no longer has "
+	advice = again + ", without the skills the source no longer has"
+	if skillFileExists(source) {
+		reason = "its source is now one skill, which leaves out "
+		advice = again + ", without the skills it leaves out"
+	}
+	reason += strings.Join(lost, ", ")
+	if back != "" {
+		reason += "; " + back
+		advice += " and with what was taken out of it"
+	}
+	return reason, advice
 }
 
 // checkAddedRepoOrLink returns the refusal for what addedRepoOrLink finds. A

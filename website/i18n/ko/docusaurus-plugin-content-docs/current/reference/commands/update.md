@@ -366,7 +366,7 @@ skillshare check --all
 # ⚠ stale skill 1개(upstream에서 삭제됨) — 제거하려면 'skillshare update --all --prune' 실행
 ```
 
-여러 skill이 들어 있는 폴더는 폴더 전체가 저장소에서 사라졌을 때만 stale입니다. 이때 `--prune`은 설치할 때 없던 내용이 들어 있지 않은 한 폴더 전체를 휴지통으로 옮깁니다.
+여러 skill이 들어 있는 폴더는 폴더 전체가 저장소에서 사라졌을 때만 stale입니다. 이때 `--prune`은 폴더 전체를 휴지통으로 옮깁니다. 변경한 폴더는 `--force`를 추가하기 전까지 남고, 직접 추가한 skill, Git 저장소 또는 폴더 링크가 들어 있는 폴더는 항상 남습니다.
 
 :::note
 tracked 저장소(`_repo`)는 `--prune`의 영향을 받지 않습니다. tracked 저장소가 내부적으로 skill을 제거하면, `sync`는 `PruneOrphanLinks`를 통해 orphan symlink를 자동으로 정리합니다.

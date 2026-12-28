@@ -366,7 +366,7 @@ skillshare check --all
 # ! old-skill  stale — no longer in the upstream repository
 ```
 
-含有多个 skill 的文件夹，只有在整个文件夹从仓库消失时才算 stale。这时 `--prune` 会把整个文件夹移到回收站，除非里面有安装时没有的内容。
+含有多个 skill 的文件夹，只有在整个文件夹从仓库消失时才算 stale。这时 `--prune` 会把整个文件夹移到回收站。被你改过的文件夹会保留，直到你加上 `--force`；里面有你添加的 skill、Git 仓库或指向文件夹的链接时，则一律保留。
 
 :::note
 Tracked repositories（`_repo`）不受 `--prune` 影响。当某个 tracked repo 在内部删除一个 skill 时，`sync` 会通过 `PruneOrphanLinks` 自动清理孤立的 symlinks。

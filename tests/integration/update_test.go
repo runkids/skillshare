@@ -2055,6 +2055,15 @@ func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
 			if !has("alpha") {
 				t.Error("--all deleted a skill its source lost")
 			}
+			if err := os.Rename(filepath.Join(source, "pack", "gamma"), filepath.Join(sb.Root, "gamma")); err != nil {
+				t.Fatal(err)
+			}
+			result = run("update", "--all")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "its source no longer has pack/alpha; pack/gamma was taken out of it; 'skillshare update pack' replaces it with a fresh copy, without the skills the source no longer has and with what was taken out of it")
+			if !has("alpha") || has("gamma") {
+				t.Error("--all replaced a folder with a skill taken out")
+			}
 			run("update", "pack").AssertSuccess(t)
 			if has("alpha") || !has("beta") {
 				t.Error("update by name did not follow the source")
@@ -2145,16 +2154,7 @@ func TestUpdate_RepositoryFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitAddCommit(t, repo, "remove pack and split one")
-	added := filepath.Join(root, ".skillshare", "skills", "pack", "mine")
-	sb.WriteFile(filepath.Join(added, "SKILL.md"), "# Mine")
-	sb.RunCLIInDir(root, "update", "--all", "--prune", "--force", "-p") // one fails here
-	if !sb.FileExists(alpha) || !sb.FileExists(filepath.Join(added, "SKILL.md")) {
-		t.Error("--prune removed a folder that holds an added skill")
-	}
-	if err := os.RemoveAll(added); err != nil {
-		t.Fatal(err)
-	}
-	sb.RunCLIInDir(root, "update", "--all", "--prune", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "update", "pack", "one", "--prune", "-p").AssertSuccess(t)
 	if sb.FileExists(alpha) || sb.FileExists(filepath.Join(root, ".skillshare", "skills", "one", "SKILL.md")) {
 		t.Error("--prune kept a folder or skill that is gone from its repository")
 	}
@@ -2292,6 +2292,49 @@ func TestUpdateAll_MergeKeepsTheSkillsOfARepositoryFolder(t *testing.T) {
 		if !sb.FileExists(filepath.Join(pack, "alpha", "SKILL.md")) || sb.ReadFile(filepath.Join(pack, "beta", "notes.md")) != "mine" {
 			t.Errorf("emptied=%v: the merge changed the folder", emptied)
 		}
+	}
+}
+
+// --prune removes a folder that is gone from its repository, but nothing the
+// user added to it as a skill, and no edited folder without --force.
+func TestUpdateAll_PrunesAFolderGoneFromItsRepository(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"deep/pack/alpha", "deep/pack/beta"})
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: pack\n    source: file://"+repo+"//deep/pack\n")
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+	pack := filepath.Join(root, ".skillshare", "skills", "pack")
+	if err := os.RemoveAll(filepath.Join(repo, "deep")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(repo, "README.md"), "# Empty")
+	gitAddCommit(t, repo, "remove pack")
+
+	mine := filepath.Join(pack, "mine", "SKILL.md")
+	sb.WriteFile(mine, "# Mine")
+	sb.RunCLIInDir(root, "update", "--all", "--prune", "--force", "-p").AssertSuccess(t)
+	if !sb.FileExists(mine) || !sb.FileExists(filepath.Join(pack, "alpha", "SKILL.md")) {
+		t.Fatal("--prune removed a folder that holds an added skill")
+	}
+	if err := os.RemoveAll(filepath.Dir(mine)); err != nil {
+		t.Fatal(err)
+	}
+
+	notes := filepath.Join(pack, "notes.md")
+	sb.WriteFile(notes, "mine")
+	sb.RunCLIInDir(root, "update", "--all", "--prune", "-p").AssertSuccess(t)
+	if !sb.FileExists(notes) {
+		t.Fatal("--prune removed an edited folder without --force")
+	}
+	if err := os.Remove(notes); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "update", "--all", "--prune", "-p").AssertSuccess(t)
+	if sb.FileExists(pack) {
+		t.Error("--prune kept a folder that is gone from its repository")
 	}
 }
 

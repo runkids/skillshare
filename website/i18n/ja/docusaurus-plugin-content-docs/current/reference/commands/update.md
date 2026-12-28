@@ -366,7 +366,7 @@ skillshare check --all
 # ! old-skill  stale — no longer in the upstream repository
 ```
 
-複数の skill を含むフォルダが stale になるのは、フォルダ全体がリポジトリからなくなったときだけです。その場合 `--prune` は、インストール時になかったものが含まれていない限り、フォルダ全体をゴミ箱に移動します。
+複数の skill を含むフォルダが stale になるのは、フォルダ全体がリポジトリからなくなったときだけです。その場合 `--prune` はフォルダ全体をゴミ箱に移動します。変更したフォルダは `--force` を付けるまで残り、追加した skill、Git リポジトリ、フォルダへのリンクを含むフォルダは常に残ります。
 
 :::note
 tracked repositories（`_repo`）は `--prune` の影響を受けません。tracked repo が内部で skill を削除した場合、`sync` は `PruneOrphanLinks` を通じて orphan なシンボリックリンクを自動的にクリーンアップします。

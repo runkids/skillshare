@@ -3,6 +3,8 @@ import type { useT } from '../i18n';
 /** Why an update left a folder of skills as it is, in the dashboard's language. The reasons come from
  * internal/install.FolderInstallChanged; any other one is shown as the server wrote it. */
 export function keptFolderReason(message: string, t: ReturnType<typeof useT>): string {
+  const both = message.match(/^(its source .+); (.+ taken out of it)$/);
+  if (both) return `${keptFolderReason(both[1], t)} ${keptFolderReason(both[2], t)}`;
   const found = (re: RegExp) => message.match(re)?.[1];
   const added =
     found(/^it contains (.+), which /) ??

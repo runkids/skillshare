@@ -1167,9 +1167,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       check: kind === 'skill' && !busy,
       update:
         !busy &&
-        (!run.has(unit.name) || !!keptReason(unit)) &&
-        c !== 'up-to-date' &&
-        c !== 'checking',
+        c !== 'checking' &&
+        (!!keptReason(unit) || (!run.has(unit.name) && c !== 'up-to-date')),
       page: sourcePage(unit, 'tree', branches),
     };
   };

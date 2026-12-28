@@ -15,6 +15,10 @@ it.each([
   ['its source is now one skill, which leaves out pack/a', 'update.kept.oneSkill(pack/a)'],
   ['pack/a was taken out of it', 'update.kept.takenOut(pack/a)'],
   ['pack/a, pack/b were taken out of it', 'update.kept.takenOut(pack/a, pack/b)'],
+  [
+    'its source no longer has pack/a; pack/b was taken out of it',
+    'update.kept.lost(pack/a) update.kept.takenOut(pack/b)',
+  ],
   ['its source has no skills', 'update.kept.empty'],
   ['its install record does not list its files', 'update.kept.noFiles'],
 ])('translates %s', (message, want) => {
