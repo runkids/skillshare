@@ -82,6 +82,26 @@ describe('resourceGroups', () => {
     expect(rows[0]).toMatchObject({ diff: 'one', counts: force, edited: true });
     expect(rows[1].diff).toBeUndefined();
   });
+  it.each([false, true])('only removes edited copies without a source with force=%s', (force) => {
+    const rows = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            {
+              skill: 'one',
+              action: 'skip',
+              reason: 'edited copy or unverifiable contents (sync --force to remove)',
+            },
+          ],
+        },
+      ],
+      [target('codex', 'copy')],
+      new Set(['skill']),
+      force,
+    ).groups[0].rows;
+    expect(rows[0]).toMatchObject({ icon: force ? 'remove' : 'kept', counts: force, edited: true });
+  });
   it('counts the rename but keeps local edits unless force is selected', () => {
     const reason =
       'renamed from old (target naming changed), edited copy or unverifiable contents (sync --force to replace)';
