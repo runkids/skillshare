@@ -103,6 +103,12 @@ func (r Request) isolatesTargets() bool {
 	return r.All || r.Action == "update" && len(r.Targets) != 1
 }
 
+// A sync can leave an unavailable source untouched and reconcile the others.
+// Native conflicts and approval requirements still block the entire sync.
+func (r Request) isolatesSourceErrors() bool {
+	return r.Action == "sync" && r.Name == "" || r.isolatesTargets()
+}
+
 // ProblemKey names the sentence the dashboard can translate and ProblemArgs fill its
 // {placeholders}. Problem stays the English the CLI prints, and is the fallback.
 type TargetPackage struct {
