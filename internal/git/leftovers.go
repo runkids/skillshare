@@ -79,7 +79,8 @@ func untrackCaches(dir, paths string, env []string) error {
 	if paths == "" {
 		return nil
 	}
-	cmd := gitenv.Command("rm", "--cached", "-q", "--pathspec-from-file=-", "--pathspec-file-nul")
+	// Python may have regenerated a staged cache. Only drop its index entry.
+	cmd := gitenv.Command("rm", "--cached", "-f", "-q", "--pathspec-from-file=-", "--pathspec-file-nul")
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Env, env...)
 	cmd.Stdin = strings.NewReader(paths)
