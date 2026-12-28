@@ -61,6 +61,8 @@ result=$(skillshare check --json)
 
 ## 從本機路徑安裝 {#local-path-installs}
 
+從本機路徑單獨安裝的技能（含用 `-s` 選取的技能），若已安裝副本與記錄的檔案雜湊不同，`check` 會顯示 **modified**。用 `check <name> --diff` 可列出變動的檔案。由於沒有記錄來源的 commit，即使加上 `--merge` 也會跳過更新。請先另存修改，再用 `update <name> --force` 覆寫副本。
+
 從磁碟目錄安裝的 skill（`skillshare install /path/to/skill`）會記錄該路徑，以及所複製每個檔案的 hash。`check` 會重新計算該路徑下檔案的 hash，並回報：
 
 - **up to date** — 檔案與安裝時一致
@@ -212,7 +214,7 @@ skillshare check --json
 當某個 skill 的子目錄在上游被重新命名或刪除，`check` 會回報為 **stale（過期）**。使用 `update --prune` 清除過期的 skills。
 :::
 
-:::info 本機修改過的 skills
+:::info 從 Git 安裝後在本機修改的技能
 安裝後被你編輯過的 skill 會被回報為 **modified**，即使 upstream 已有更新版本；此時其 `message` 以 `update available upstream` 結尾，`--json` 會設定 `"upstream_changed": true`。在你執行 `skillshare update <name> --merge`（保留你的變更並把 upstream 的變更合併進去）或 `skillshare update <name> --force`（捨棄你的變更並重新安裝）之前，`update` 不會動它。作業系統的 metadata 檔案（`.DS_Store`、`Thumbs.db`、`desktop.ini`）不算本機修改。
 
 如需先查看變更內容，請執行 `skillshare check <name> --diff`。它會取得該 skill 安裝時所在的 commit，因此即使 upstream 已經前進，diff 也只顯示你自己的修改：

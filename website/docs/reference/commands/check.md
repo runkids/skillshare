@@ -62,6 +62,8 @@ Unlike `update`, `check` never modifies any files.
 
 ## Local-Path Installs {#local-path-installs}
 
+For an individual skill installed from a local path (including `-s`), `check` reports **modified** if the installed copy differs from its recorded hashes. Use `check <name> --diff` to list changed files. Updates skip it even with `--merge` because there is no recorded commit. Save your edits elsewhere before using `update <name> --force` to replace the copy.
+
 A skill installed from a directory on disk (`skillshare install /path/to/skill`) records that path and the hash of every file it copied. `check` re-hashes the files at that path and reports:
 
 - **up to date** — the files match what was installed
@@ -213,7 +215,7 @@ Skills with `"status": "error"` include a `message` field when the reason is kno
 When a skill's subdirectory was renamed or deleted upstream, `check` reports it as **stale**. Use `update --prune` to clean up stale skills.
 :::
 
-:::info Locally modified skills
+:::info Locally modified Git skills
 A skill you edited after installing it is reported as **modified**, even when upstream has a newer version; its `message` then ends with `update available upstream` and `--json` sets `"upstream_changed": true`. `update` leaves it alone until you run `skillshare update <name> --merge`, which keeps your changes and merges upstream's into them, or `skillshare update <name> --force`, which discards your changes and reinstalls it. OS metadata files (`.DS_Store`, `Thumbs.db`, `desktop.ini`) do not count as local changes.
 
 To see the changes first, run `skillshare check <name> --diff`. It fetches the commit the skill was installed at, so the diff shows only your edits even when upstream has moved on:

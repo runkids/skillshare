@@ -442,7 +442,7 @@ skillshare install anthropics/skills/skills/pdf
 
 Use `--update` to refresh, or `--force` to overwrite.
 
-For Git skills with recorded file hashes, `install --update` checks for local edits, additions and deletions, including in `--dry-run`. Save those changes elsewhere before using `--force` to discard them.
+For individual Git and local-path skills with recorded file hashes, `install --update` checks for local edits, additions and deletions, including in `--dry-run`. Save those changes elsewhere before using `--force` to discard them.
 
 For a skill, `--update` refreshes only what was installed from that source. If the folder it would write to, for example through `--name`, holds a skill you wrote yourself or one from elsewhere, the install fails; add `--force` to overwrite it. A folder of several skills that something was added to is replaced only by `--force` without `--update`.
 
