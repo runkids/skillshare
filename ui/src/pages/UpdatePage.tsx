@@ -1443,7 +1443,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             active={busy}
             value={checking ? undefined : runDone}
             max={run.size}
-            waiting={shared}
+            working={Math.max(underWay.length, 1)}
             label={checking ? t('update.tab.checking') : t('update.status.updating')}
             className="[--bar-gap:16px]"
           />
