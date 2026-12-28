@@ -1,0 +1,673 @@
+@layer components {
+  /* The Hooks timeline: one conversation from left to right, a line per target, the hooks on the
+     points where they run. It stands on the relation map's surface (map.css) and adds only what
+     that has no word for. */
+
+  .ss-tl .ss-map-lines path {
+    stroke: var(--ink-3);
+  }
+  .ss-tl .ss-map-lines .spine {
+    opacity: 0.45;
+  }
+  .ss-tl .ss-map-lines .tip {
+    stroke-width: 1.5;
+    opacity: 0.7;
+  }
+  .ss-tl .ss-map-lines .guide {
+    stroke: var(--line-2);
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+  }
+  .ss-tl .ss-map-lines .rail {
+    stroke: var(--c-hooks);
+    opacity: 0.5;
+  }
+  .ss-tl .ss-map-lines .rail.none {
+    stroke: var(--line-2);
+    stroke-dasharray: 2 6;
+    opacity: 1;
+  }
+  /* Playful lines are ink: behind the names they would read as part of them. */
+  :root[data-theme='playful'] .ss-tl .ss-map-lines :is(.guide, .rail.none) {
+    opacity: 0.3;
+  }
+  .ss-tl-arc {
+    opacity: 0.55;
+    stroke-dasharray: 1 5;
+    transition:
+      opacity 0.2s,
+      stroke 0.2s;
+  }
+  .ss-tl .ss-map-lines .on :is(.ss-tl-arc, .tip) {
+    stroke: var(--c-hooks);
+    opacity: 1;
+  }
+  .ss-tl .ss-map-lines .on .ss-tl-arc {
+    stroke-dasharray: 2 4;
+    animation: ss-tl-march 1s linear infinite;
+  }
+  @keyframes ss-tl-march {
+    to {
+      stroke-dashoffset: -12;
+    }
+  }
+
+  /* A moment of the conversation. */
+  .ss-tl-m {
+    justify-content: center;
+    padding: 0 6px;
+  }
+  /* Two lines where a language needs them, so a long name is not cut. */
+  .ss-tl-m b {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .ss-tl-m.now {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .ss-tl .ss-map-node .ss-map-card {
+    transition:
+      opacity 0.12s,
+      border-color 0.12s,
+      box-shadow 0.12s,
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .ss-tl .ss-map-node button.ss-map-card:active,
+  .ss-tl-cell:active {
+    transform: scale(0.97);
+  }
+  .ss-tl .ss-map-card[aria-expanded='true'] {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .ss-tl-loop,
+  .ss-tl-note,
+  .ss-tl-none,
+  .ss-tl-side {
+    position: absolute;
+    white-space: nowrap;
+    animation: fadeIn 0.25s ease-out 0.5s backwards;
+  }
+  .ss-tl-loop {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 9px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink-2);
+    background: var(--bg);
+    border-radius: 99px;
+    transform: translate(-50%, -50%);
+    transition: color 0.2s;
+  }
+  .ss-tl-loop.on {
+    color: var(--c-hooks);
+  }
+  .ss-tl-note {
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-3);
+    background: var(--bg);
+    transform: translateX(-50%);
+  }
+  .ss-tl-none {
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--ink-3);
+  }
+  .ss-tl-none > span {
+    padding: 0 5px;
+    background: var(--bg);
+  }
+
+  /* The column a walk through the conversation stands on. */
+  .ss-tl-band {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 122px;
+    background: var(--c-hooks-bg);
+    border-radius: var(--r-box);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 0.32s cubic-bezier(0.77, 0, 0.175, 1),
+      opacity 0.16s;
+  }
+  .ss-tl.playing .ss-tl-band {
+    opacity: 1;
+  }
+
+  /* One point of a target's line: its own name for the moment, and the hooks that run there. */
+  .ss-tl-cell {
+    position: absolute;
+    text-align: center;
+    border-radius: var(--r-inner);
+    cursor: pointer;
+    transition:
+      box-shadow 0.12s,
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    animation: ss-tl-in 0.25s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  }
+  @keyframes ss-tl-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .ss-tl-cell:focus-visible,
+  button.ss-tl-side:focus-visible,
+  button.ss-tl-hk:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .ss-tl-cell[aria-expanded='true'] {
+    box-shadow: 0 0 0 1.5px var(--ink);
+  }
+  .ss-tl-cell .nm {
+    position: absolute;
+    top: 5px;
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font: 500 10.5px/16px var(--fm);
+    color: var(--ink-2);
+  }
+  .ss-tl-cell .nm > span {
+    max-width: 118px;
+    padding: 0 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--bg);
+  }
+  .ss-tl-cell .nm > svg {
+    margin-left: -5px;
+    color: var(--ink-3);
+    background: var(--bg);
+  }
+  /* On the column a walk stands on, what covers the lines takes the column's colour. */
+  .ss-tl-cell.live .nm > :is(span, svg) {
+    background: var(--c-hooks-bg);
+  }
+  .ss-tl-cell.live .dot {
+    box-shadow: 0 0 0 3px var(--c-hooks-bg);
+  }
+  .ss-tl-cell .dot {
+    position: absolute;
+    top: 29px;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    background: var(--c-hooks);
+    border-radius: 99px;
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+  .ss-tl-cell.empty .dot {
+    background: var(--bg);
+    border: 1.75px solid var(--c-hooks);
+    opacity: 0.75;
+  }
+  /* A hook that runs sends a ring out from its point. */
+  .ss-tl-cell .dot::after {
+    position: absolute;
+    inset: -1px;
+    content: '';
+    border: 1.5px solid var(--c-hooks);
+    border-radius: 99px;
+    opacity: 0;
+  }
+  .ss-tl-cell.fires .dot::after {
+    animation: ss-tl-ring 0.6s cubic-bezier(0.23, 1, 0.32, 1) 0.3s;
+  }
+  @keyframes ss-tl-ring {
+    from {
+      opacity: 0.7;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.8);
+    }
+  }
+  .ss-tl-cell .hk {
+    position: absolute;
+    top: 46px;
+    right: 4px;
+    left: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .ss-tl-hk {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 114px;
+    height: 22px;
+    padding: 0 8px;
+    font: 600 11.5px/1 var(--fm);
+    color: var(--c-hooks);
+    white-space: nowrap;
+    background: var(--c-hooks-bg);
+    border-radius: 99px;
+    transition:
+      opacity 0.16s,
+      background-color 0.16s,
+      color 0.16s,
+      box-shadow 0.16s;
+  }
+  .ss-tl-hk > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ss-tl-hk > svg {
+    flex-shrink: 0;
+  }
+  .ss-tl-hk.off {
+    color: var(--ink-3);
+    background: var(--sunken);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  /* During a walk: runs every time, runs when its matcher fits, or stays out. */
+  .ss-tl-hk.run {
+    color: var(--c-hooks-bg);
+    background: var(--c-hooks);
+  }
+  .ss-tl-hk.cond {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1.5px var(--c-hooks);
+  }
+  .ss-tl-hk.skip {
+    opacity: 0.5;
+  }
+  button.ss-tl-hk {
+    position: relative;
+    cursor: pointer;
+  }
+  /* 22px tall to the eye, 24px to the finger. */
+  button.ss-tl-hk::after {
+    position: absolute;
+    inset: -1px 0;
+    content: '';
+  }
+  button.ss-tl-hk:active {
+    transform: scale(0.97);
+  }
+  .ss-tl-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink-3);
+    border: 1px dashed var(--line-2);
+    border-radius: 99px;
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .ss-tl-cell.empty:focus-visible .ss-tl-add {
+    opacity: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-tl-cell:hover {
+      box-shadow: 0 0 0 1px var(--line-2);
+    }
+    .ss-tl-cell[aria-expanded='true']:hover {
+      box-shadow: 0 0 0 1.5px var(--ink);
+    }
+    .ss-tl-cell.empty:hover .ss-tl-add {
+      opacity: 1;
+    }
+  }
+
+  /* Targets whose hooks have no place on the line, and those with no hook yet. */
+  .ss-map-card.ss-tl-off {
+    gap: 8px;
+    background: none;
+    border-style: dashed;
+    box-shadow: none;
+    cursor: default;
+  }
+  .ss-tl-off b {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .ss-tl-side {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 22px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .ss-tl-side .ss-tl-hk {
+    max-width: none;
+  }
+  .ss-tl-side.unused {
+    gap: 6px;
+    height: 26px;
+    padding: 0 8px;
+    margin: -2px 0 0 -8px;
+    border-radius: var(--r-ctl, 8px);
+    cursor: pointer;
+  }
+  .ss-tl-side.unused[aria-expanded='true'] {
+    background: var(--sunken);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-tl-side.unused:hover {
+      color: var(--ink-2);
+      background: var(--sunken);
+    }
+  }
+  .ss-tl-side.unused > span {
+    margin-inline-start: 4px;
+  }
+
+  /* What a press on a point, a moment or a target shows. */
+  .ss-tl .ss-map-menu .ev {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ink-3);
+    border-radius: 0;
+  }
+  .ss-tl .ss-map-menu code {
+    font: 500 11.5px/1.4 var(--fm);
+    color: var(--ink-2);
+  }
+  .ss-tl .ss-map-menu .row code.ev {
+    margin-inline-start: auto;
+    padding: 0;
+  }
+  .ss-tl .ss-map-menu .row small {
+    margin-inline-start: auto;
+  }
+  .ss-tl .ss-map-menu .none {
+    padding: 2px 10px 6px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .ss-tl .ss-map-menu .hook {
+    align-items: center;
+    height: auto;
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  .ss-tl .ss-map-menu .hook .grow {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    text-align: start;
+  }
+  .ss-tl .ss-map-menu .hook b {
+    font: 600 12.5px/1.4 var(--fm);
+    color: var(--ink);
+  }
+  .ss-tl .ss-map-menu .hook small {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ss-tl .ss-map-menu .hook .cmd {
+    font-family: var(--fm);
+    font-size: 11px;
+  }
+  .ss-tl .ss-map-menu .row.rest {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    height: auto;
+    padding-block: 5px;
+  }
+  .ss-tl .ss-map-menu .row.rest small {
+    margin: 0;
+    white-space: normal;
+  }
+
+  /* The bar: starts a walk, and says what runs at the moment it stands on. */
+  .ss-tl-bar {
+    width: 600px;
+  }
+  /* Between the two groups of buttons where they leave room (measured in HooksTimeline.tsx), above
+     them where they do not; map.css decides this by the window's width, which the words outgrow. */
+  .ss-map.ss-tl .ss-tl-bar {
+    bottom: 20px;
+  }
+  .ss-map.ss-tl.above .ss-tl-bar {
+    bottom: 70px;
+  }
+  .ss-tl-bar .nowbox {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.25s cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .ss-tl.playing .ss-tl-bar .nowbox {
+    grid-template-rows: 1fr;
+  }
+  .ss-tl-bar .nowbox > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Room for three lines, whatever the step says, so the bar does not jump between steps. */
+  .ss-tl-bar .pad {
+    position: relative;
+    height: 80px;
+    border-bottom: var(--sep);
+  }
+  .ss-tl-bar .now {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 16px 8px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-2);
+    animation: ss-tl-in 0.22s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .ss-tl-bar .now > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ss-tl-bar .now b {
+    margin-inline-end: 8px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ss-tl-bar .now i {
+    margin: 0 7px;
+    font-style: normal;
+    color: var(--ink-3);
+  }
+  .ss-tl-bar .now code {
+    font: 600 12px/1.4 var(--fm);
+    color: var(--c-hooks);
+  }
+  /* How long the walk stays on this step. */
+  .ss-tl-bar .tick {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: var(--c-hooks);
+    opacity: 0.55;
+    transform-origin: left;
+    animation: ss-tl-tick linear forwards;
+  }
+  [dir='rtl'] .ss-tl-bar .tick {
+    transform-origin: right;
+  }
+  @keyframes ss-tl-tick {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .ss-tl-bar .step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: fadeIn 0.22s ease-out;
+  }
+  .ss-tl-bar .step b {
+    font-weight: 600;
+  }
+  .ss-tl-bar :is(.step span, .rest) {
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .ss-tl-bar .rest {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ss-tl-bar .ss-btn {
+    gap: 7px;
+  }
+
+  /* Every target's name for one moment, side by side. */
+  .ss-tl-compare tbody th {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .ss-tl-compare code {
+    display: block;
+    font: 500 12px/1.5 var(--fm);
+    color: var(--ink);
+  }
+  .ss-tl-compare .cell {
+    display: flex;
+    align-items: center;
+    min-height: 19.5px;
+    color: var(--ink-2);
+  }
+  .ss-tl-compare tr.none :is(th, td) {
+    color: var(--ink-3);
+  }
+
+  /* On a narrow screen the moments run from top to bottom. */
+  .ss-tl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 20px;
+  }
+  .ss-tl-list h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ss-tl-list section > p {
+    margin: 2px 0 8px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .ss-tl-list section > h3 + .ss-list {
+    margin-top: 8px;
+  }
+  .ss-tl-list .row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+  .ss-tl-list .row > :first-child:not(.who) {
+    margin-top: 2px;
+  }
+  .ss-tl-list .who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .ss-tl-list .ev {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    min-height: 26px;
+  }
+  .ss-tl-list .more {
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .ss-tl-list .who b {
+    font-weight: 500;
+  }
+  .ss-tl-list .who :is(code, small) {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .ss-tl-list .who code {
+    font-family: var(--fm);
+  }
+  .ss-tl-list .hk {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+  .ss-tl-list .ss-tl-hk {
+    height: 26px;
+    max-width: 170px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ss-tl-band {
+      transition: opacity 0.16s;
+    }
+    .ss-tl-cell,
+    .ss-tl-bar .now {
+      animation-name: fadeIn;
+    }
+    .ss-tl-cell.fires .dot::after,
+    .ss-tl .ss-map-lines .on .ss-tl-arc {
+      animation: none;
+    }
+    .ss-tl-bar .tick {
+      display: none;
+    }
+    .ss-tl-bar .nowbox {
+      transition: none;
+    }
+    .ss-tl .ss-map-node button.ss-map-card:active,
+    .ss-tl-cell:active,
+    button.ss-tl-hk:active {
+      transform: none;
+    }
+  }
+}

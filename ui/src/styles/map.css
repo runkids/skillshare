@@ -16,8 +16,9 @@
       height: calc(100vh - 16px);
     }
   }
+  /* A page that lays out its own children (Hooks) takes the panel's height itself, as .ss-map-host. */
   .ss-main:has(.ss-map-pane:not([hidden])) > div,
-  .ss-wrap:has(> .ss-map-pane:not([hidden])) {
+  :is(.ss-wrap, .ss-map-host):has(> .ss-map-pane:not([hidden])) {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -26,7 +27,7 @@
     max-width: none !important;
     min-height: 0;
   }
-  .ss-wrap:has(> .ss-map-pane:not([hidden])) > :not(.ss-map-pane) {
+  :is(.ss-wrap, .ss-map-host):has(> .ss-map-pane:not([hidden])) > :not(.ss-map-pane) {
     width: 100%;
     max-width: 1080px;
     margin-inline: auto;

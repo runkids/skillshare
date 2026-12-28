@@ -6,7 +6,6 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
-import { Link } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -15,11 +14,6 @@ import {
   Folder,
   GitBranch,
   List,
-  LocateFixed,
-  Maximize,
-  Minimize,
-  Minus,
-  Pencil,
   Plus,
   Search,
   TriangleAlert,
@@ -39,7 +33,8 @@ import { describeError } from '../mcp/mcpView';
 import type { SyncItem } from '../sync/syncView';
 import { previewReason } from '../targets/targetView';
 import MapBar from './MapBar';
-import { FindMenu, GroupMenu, LineMenu, RepoMenu, type Anchor } from './MapMenus';
+import MapFoot from './MapFoot';
+import { FindMenu, GroupMenu, LineMenu, RepoMenu } from './MapMenus';
 import {
   canToggle,
   changedAlone,
@@ -53,7 +48,15 @@ import {
   withSharers,
 } from './mapDraft';
 import { KIND_ICON, KIND_LABEL, kindColor } from './mapLabels';
-import { MAP, besideCard, chipSpots, mapLayout, type Edge } from './mapLayout';
+import {
+  MAP,
+  anchorIn,
+  besideCard,
+  chipSpots,
+  mapLayout,
+  type Anchor,
+  type Edge,
+} from './mapLayout';
 import {
   KINDS,
   NO_DRAFT,
@@ -75,6 +78,7 @@ import {
   type RelationMap as Model,
   type Source,
 } from './mapModel';
+import { useMapMenu, usePressOutside } from './useMapMenu';
 import { destsOf, useMapSync } from './useMapSync';
 import { usePanZoom } from './usePanZoom';
 import { useDraftPreviews, useRelationMap } from './useRelationMap';
@@ -89,8 +93,6 @@ type Menu =
 const SOURCE_ICON = { repos: GitBranch, local: Folder, config: FileCode } as const;
 /** Logos a shared card shows before it counts the rest. */
 const LOGOS = 7;
-/** Room a menu needs below its card before it opens above it instead. */
-const MENU_ROOM = 340;
 /** The kinds a sync covers besides skills. */
 const SYNCED = ['agent', 'extra', 'mcp', 'hooks'] as const;
 
@@ -154,7 +156,7 @@ function LoadedMap({
   const [solo, setSolo] = useState<{ group: string; dest: string } | null>(null);
   /** Targets changed that way and not saved yet. */
   const [alone, setAlone] = useState<ReadonlySet<string>>(new Set());
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const { menu, setMenu, openMenu, opener } = useMapMenu<Menu>();
   const [full, setFull] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   /** Something was saved here and not synced since, so a sync that leaves a part out has to say so. */
@@ -163,7 +165,6 @@ function LoadedMap({
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const sync = useMapSync(map);
-  const opener = useRef<HTMLElement | null>(null);
   const away = useRef(0);
   const quiet = useRef(0);
 
@@ -228,15 +229,7 @@ function LoadedMap({
     },
     [],
   );
-  // A press outside the map closes its menu; one inside is handled where it lands.
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setMenu(null);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [menu, box]);
+  usePressOutside(box, menu !== null, () => setMenu(null));
 
   /* What each card stands for, and what reaches it. */
   const cards = useMemo(
@@ -300,22 +293,8 @@ function LoadedMap({
 
   /* Actions. */
   const locked = saving !== '' || sync.running;
-  const anchor = (x: number, y0: number, y1: number, width: number): Anchor => {
-    const below = toBox(x, y1);
-    const above = toBox(x, y0);
-    const half = width / 2 + 12;
-    const at = Math.max(half, Math.min(below.w - half, below.x));
-    const room = below.h - Math.max(0, below.y) - 20;
-    return room >= MENU_ROOM || room >= above.y
-      ? { x: at, top: Math.max(8, below.y + 8), room: Math.max(160, room) }
-      : { x: at, bottom: Math.max(8, below.h - above.y + 8), room: Math.max(160, above.y - 20) };
-  };
-  const openMenu = (next: Menu) => {
-    opener.current = document.activeElement as HTMLElement | null;
-    setMenu((was) =>
-      was && JSON.stringify({ ...was, at: 0 }) === JSON.stringify({ ...next, at: 0 }) ? null : next,
-    );
-  };
+  const anchor = (x: number, y0: number, y1: number, width: number) =>
+    anchorIn(toBox, x, y0, y1, width);
   // What was pressed is gone; keep the keyboard on the map, so Esc still goes back.
   const focusOn = (selector: string) =>
     setTimeout(
@@ -937,45 +916,19 @@ function LoadedMap({
         </div>
         <div className="ss-map-fade" />
 
-        <div className="ss-map-foot">
-          <div className="ss-map-tools" data-still>
-            <IconButton
-              icon={<Minus size={15} />}
-              label={t('relationMap.zoomOut')}
-              onClick={zoomOut}
-            />
-            <span ref={percent} />
-            <IconButton
-              icon={<Plus size={15} />}
-              label={t('relationMap.zoomIn')}
-              onClick={zoomIn}
-            />
-            <IconButton
-              icon={<LocateFixed size={15} />}
-              label={t('relationMap.fit')}
-              onClick={() => {
-                setMenu(null);
-                fit();
-              }}
-            />
-          </div>
+        <MapFoot
+          percent={percent}
+          zoomIn={zoomIn}
+          zoomOut={zoomOut}
+          fit={() => {
+            setMenu(null);
+            fit();
+          }}
+          full={full}
+          toggleFull={toggleFull}
+        >
           {!sel && !barShown && <p className="ss-map-hint">{t('relationMap.hint')}</p>}
-          <div className="ss-map-tools" data-still>
-            <Link to="/config" className="ss-btn ghost sm">
-              <Pencil size={14} />
-              {t('relationMap.editConfig')}
-            </Link>
-            <button
-              type="button"
-              className="ss-btn ghost sm"
-              aria-pressed={full}
-              onClick={toggleFull}
-            >
-              {full ? <Minimize size={14} /> : <Maximize size={14} />}
-              {t(full ? 'relationMap.exitFull' : 'relationMap.full')}
-            </button>
-          </div>
-        </div>
+        </MapFoot>
 
         {menu?.type === 'find' && (
           <FindMenu

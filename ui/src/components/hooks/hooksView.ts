@@ -63,6 +63,15 @@ const order = (agent: string) => {
 export const writes = (change: { action: string }) =>
   ['add', 'adopt', 'update', 'remove', 'restore'].includes(change.action);
 
+/**
+ * How many global changes a sync still has to make: what the timeline draws and its targets lack.
+ * A project's change is not on that drawing, and a registration taken over as it stands is already
+ * in its target.
+ */
+export const unsyncedCount = (changes: readonly { action: string; root?: string }[] = []) =>
+  changes.filter((c) => !c.root && c.action !== 'adopt' && (writes(c) || c.action === 'conflict'))
+    .length;
+
 /** The changes of one hook and one action together, in plan order. Two projects can each have a hook of the same name, so the project is part of which hook it is. */
 export function groupChanges<C extends { name: string; action: string; root?: string }>(
   changes: readonly C[],

@@ -7,7 +7,15 @@ description: Reference for skillshare hooks, which manages named hooks and syncs
 
 Manage named hooks and synchronize each receiving Agent's or Git's native configuration.
 Use the dashboard's **Hooks** page to add, edit, import, enable or disable entries,
-then preview before syncing. Hooks also appear in destination **Targets** and
+then preview before syncing. Its **Timeline** tab draws one conversation from left to
+right, with a line for each Agent that has hooks: every point shows the Agent's own name
+for that moment (`PreToolUse` in Claude Code is `BeforeTool` in Gemini CLI) and the
+hooks that run there. Hooks for code Agents and Git have no fixed moment, so they are
+listed beside the lines, and a narrow window shows the same as a list by moment. Select
+a point to see each hook's matcher, timeout and
+command and to edit it, select a moment to compare what every Agent calls it, or select
+**Play one conversation** to step through the moments and see which hooks run every
+time and which wait for their matcher. Hooks also appear in destination **Targets** and
 **Projects**, **Sync**, and **Settings → Backups**. The **Hooks** page works only
 when the browser opens the dashboard by `localhost`, an IP address or a trusted
 origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).

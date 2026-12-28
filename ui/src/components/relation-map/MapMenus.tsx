@@ -6,6 +6,7 @@ import AgentIcon from '../AgentIcon';
 import { joinList, previewReason } from '../targets/targetView';
 import { canToggle, setMode, setSkills, toggle, withSharers } from './mapDraft';
 import { KIND_LABEL, doorOf } from './mapLabels';
+import type { Anchor } from './mapLayout';
 import {
   NO_DRAFT,
   entryOf,
@@ -23,15 +24,8 @@ import {
   type RelationMap,
 } from './mapModel';
 
-/** Where a menu opens in the map's box: below its card or label, or above it in the lower half. */
-export interface Anchor {
-  x: number;
-  top?: number;
-  bottom?: number;
-  room: number;
-}
-
-function Panel({
+/** The floating panel a card or label opens, anchored in the map's box. */
+export function Panel({
   at,
   label,
   width,

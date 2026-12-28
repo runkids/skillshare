@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # hooks
 
-管理具名 hooks，将各 Agent 的原生定义同步到配置文件。Dashboard 的 **Hooks** 提供新增、编辑、导入、启用／停用、预览与同步；“目标”、“项目”、“同步”及“设置 → 备份”也有对应入口。**Hooks** 页面只有在浏览器通过 `localhost`、IP 地址或 trusted origin 打开 dashboard 时才能工作，参见 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
+管理具名 hooks，将各 Agent 的原生定义同步到配置文件。Dashboard 的 **Hooks** 提供新增、编辑、导入、启用／停用、预览与同步。其中的 **时间线** 标签页从左到右画出一次对话，每个设有 hooks 的 Agent 各占一条线：每个点显示该 Agent 对这个时间点的叫法（Claude Code 的 `PreToolUse` 在 Gemini CLI 中是 `BeforeTool`），以及在那里执行的 hooks。代码 Agent 与 Git 的 hooks 没有固定的时间点，因此列在线的旁边；窗口较窄时，同样的内容会改为按时间点排列的列表。选择一个点可查看各个 hook 的 matcher、超时与命令并进行编辑；选择一个时间点可比较各 Agent 的叫法；选择 **播放一次对话** 则会逐一走过各个时间点，看出哪些 hooks 每次都执行、哪些要等 matcher 匹配。Hooks 在“目标”、“项目”、“同步”及“设置 → 备份”也有对应入口。**Hooks** 页面只有在浏览器通过 `localhost`、IP 地址或 trusted origin 打开 dashboard 时才能工作，参见 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
 hook 对话框在左侧列出各区块，每个区块显示其当前内容：**名称与描述**、**目标**，以及每个已勾选目标各一个区块，填写它要执行的内容。命令型目标还是空的、而另一个已勾选目标已有命令时，可以复制过来。如果 `matcher` 筛选条件无法沿用到接收目标，对话框会列出受影响的事件，并提供不带这些条件的复制选项。Claude Code 的 `Interrupt` 按中断来源（`user`、`session` 或 `system`）筛选，而不是按工具名称。Codex 的 `Interrupt` 不使用筛选条件。
 

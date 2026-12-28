@@ -218,3 +218,32 @@ export function chipSpots(edges: Edge[], w = 36, h = 22): Map<string, [number, n
     }),
   );
 }
+
+/** Where a menu opens in the map's box: below its card or label, or above it in the lower half. */
+export interface Anchor {
+  x: number;
+  top?: number;
+  bottom?: number;
+  room: number;
+}
+
+/** Room a menu needs below what opened it before it opens above it instead. */
+const MENU_ROOM = 340;
+
+/** Where a menu of `width` opens for something that spans `y0` to `y1` at `x` on the map. */
+export function anchorIn(
+  toBox: (x: number, y: number) => { x: number; y: number; w: number; h: number },
+  x: number,
+  y0: number,
+  y1: number,
+  width: number,
+): Anchor {
+  const below = toBox(x, y1);
+  const above = toBox(x, y0);
+  const half = width / 2 + 12;
+  const at = Math.max(half, Math.min(below.w - half, below.x));
+  const room = below.h - Math.max(0, below.y) - 20;
+  return room >= MENU_ROOM || room >= above.y
+    ? { x: at, top: Math.max(8, below.y + 8), room: Math.max(160, room) }
+    : { x: at, bottom: Math.max(8, below.h - above.y + 8), room: Math.max(160, above.y - 20) };
+}
