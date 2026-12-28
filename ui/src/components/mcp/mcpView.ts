@@ -483,6 +483,17 @@ const adapterFields = new Set([
 
 export const piExposures = ['codemode', 'codemode-deferred', 'deferred', 'direct', 'hidden'];
 
+/** Pi's exposure modes to pick from. The old alias of codemode is listed only where it is set. */
+export const piExposureOptions = (t: (key: string) => string, current: string) =>
+  piExposures
+    .filter((value) => value !== 'codemode-deferred' || value === current)
+    .map((value) => ({
+      value,
+      label: t(`mcp.piExposureShort.${value}`),
+      description: t(`mcp.piExposure.${value}`),
+      trailing: value,
+    }));
+
 /** Mirrors validatePiBuiltinOptions: Pi 1.0 trusts oauth.authServerMetadataUrl, so it must be https except on loopback. */
 const metadataURL = (value: unknown) => {
   if (typeof value !== 'string') return false;
