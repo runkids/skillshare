@@ -77,7 +77,7 @@ skillshare 知道這些指示檔案：
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 個字元） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
 
-設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分 `~/.config` 路徑（例如 OpenCode 的）會移動；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config)。
+設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分路徑會移動，例如 OpenCode 的 `~/.config/opencode/AGENTS.md`，以及設定 `CLAUDE_CONFIG_DIR` 時的 `~/.claude/CLAUDE.md`；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config) 與[各工具自己的資料夾變數](../../reference/targets/supported-targets.md#tool-folder-variables)。
 
 Claude、Codex 或 Pi 的[第二個帳號](../../reference/targets/configuration.md#agent-config-dir)
 會讀取自己 config 目錄中的同名檔案，例如 `~/.claude-work/CLAUDE.md`。至於其他 target，你可以

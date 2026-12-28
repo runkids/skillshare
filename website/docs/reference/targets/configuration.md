@@ -423,7 +423,7 @@ targets:
 ```
 
 Each entry is relative to the tool's folder: `~/.pi/agent` for pi in the global
-config, `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
+config (or the folder `PI_CODING_AGENT_DIR` names), `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
 absolute paths, `..`, and folders that link outside it are refused. The folder is the
 tool's own config folder, such as `~/.codex` for codex or an account's
 [`config_dir`](#agent-config-dir); when skillshare knows none, it is the folder above

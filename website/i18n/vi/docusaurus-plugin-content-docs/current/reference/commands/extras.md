@@ -649,7 +649,7 @@ những thứ đó không thể mang theo bằng cách sao chép file giữa cá
 Một extra có `file` sync một file từ thư mục source của nó thay vì toàn bộ
 thư mục. Mỗi target nhận `<path>/<as>`, trong đó `as` mặc định là tên `file`.
 Hãy dùng nó cho bất kỳ công cụ nào đọc một file tại một đường dẫn cố định. Ví dụ, Pi
-nối thêm `~/.pi/agent/APPEND_SYSTEM.md` vào prompt hệ thống của nó; hãy giữ văn bản đó dưới dạng
+nối thêm `~/.pi/agent/APPEND_SYSTEM.md` (hoặc tệp trong thư mục mà `PI_CODING_AGENT_DIR` chỉ định) vào prompt hệ thống của nó; hãy giữ văn bản đó dưới dạng
 `system.md` trong dotfiles của bạn và liên kết nó vào:
 
 ```yaml

@@ -418,7 +418,7 @@ targets:
       - prompts/review.md
 ```
 
-각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`,
+각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더),
 프로젝트에서는 `.pi`입니다. 항목에 하위 폴더를 쓸 수 있지만 그 폴더를 벗어날 수는 없습니다.
 절대 경로, `..`, 폴더 밖을 가리키는 링크 폴더는 거부됩니다. 이 폴더는 codex의 `~/.codex`나
 계정의 [`config_dir`](#agent-config-dir)처럼 도구 자체의 config 폴더이며, skillshare가 알지

@@ -7,13 +7,14 @@ and MCP client support are identical.
 
 The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
 
-Only a global OMP config entry with its skills path omitted follows
-`PI_CODING_AGENT_DIR`, after trimming whitespace. Empty or relative values use
-`~/.omp/agent/skills`. When the override matches a declared OMP account's
-`config_dir` (including a symlink), plain `omp` keeps the canonical default and
-the account's filters stay independent. Automatic OMP detection requires `~/.omp`. `init` and `target add` save the chosen destination;
-saved paths remain pinned. Explicit skills paths and account `config_dir` take
-precedence; project skills stay `.omp/skills`.
+Global `pi` and `omp` skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow
+`PI_CODING_AGENT_DIR`, after trimming whitespace; empty or relative values are ignored.
+With both targets on they share that folder: if their filters, mode or naming differ, each
+sync undoes the other, so run `skillshare target pi --skills=false` (or `omp`). When the
+variable matches an OMP or Pi account's `config_dir` (including a symlink), plain `pi` and
+`omp` keep their own folders. `init` offers them only when `~/.pi/agent` or `~/.omp` exists.
+A saved OMP skills path stays pinned, its default included. Explicit skills paths and
+account `config_dir` take precedence; project skills stay `.pi/skills` and `.omp/skills`.
 
 ```bash
 skillshare target list                        # List all targets
@@ -50,7 +51,7 @@ targets:
 ```
 
 Other files a tool reads (`files` in config.yaml, dashboard only): each entry is relative
-to the tool's folder (`~/.pi/agent` for pi; `.pi` in a project) and gets its own tab.
+to the tool's folder (`~/.pi/agent` or `PI_CODING_AGENT_DIR` for pi; `.pi` in a project) and gets its own tab.
 Pi and oh-my-pi already get `APPEND_SYSTEM.md`. Removing an entry never deletes the file.
 
 ```yaml
@@ -77,7 +78,7 @@ Both tools also read the default shared `~/.agents/skills` directory.
 
 With an absolute `XDG_CONFIG_HOME`, skillshare moves the `~/.config` folders of `crush` (`crush`, `agents`), `kilocode` (`kilo`), `muse` and `opencode` under it on every platform, `goose` on Linux and macOS, and `zed` on Linux. Run skillshare with the tool's value. A skills or agents path in `config.yaml` that is the `~/.config` default moves too; any other path stays as written. `init`, `target add` and the dashboard save the default, not the folder a variable gives.
 
-Each tool's own absolute folder variable wins over `XDG_CONFIG_HOME`: `OPENCODE_CONFIG_DIR` moves OpenCode's skills, agents and `AGENTS.md`; `KILO_CONFIG_DIR` moves only Kilo's `AGENTS.md`; `GOOSE_PATH_ROOT` moves `.goosehints` and the scanned `~/.config/goose/skills` to `<root>/config`; `CRUSH_SKILLS_DIR` moves Crush's skills. Give absolute values: Goose ignores relative ones and the others resolve them from where the tool starts. Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` (`~` and leading `$VAR` expanded) in its system, global or data `crush.json` (`CRUSH_GLOBAL_CONFIG`, `CRUSH_GLOBAL_DATA` honored), or in plain top-level `option global-skill-path` lines of its global `crushrc` and plugins (read, never run; reading stops at a line that may `exit` or `return`), does the same: skills go to Crush's own skills folder if listed, else the first entry. Other lines (conditions, loops, functions, commands, script-set variables) are skipped; pin an explicit skills path then. A project's own Crush config does not move the target; if it sets the list, the target's folder must be in it. An `OPENCODE_CONFIG_DIR` equal to an OpenCode account's `config_dir` leaves the plain target in OpenCode's own folder.
+Each tool's own absolute folder variable moves its files, and wins over `XDG_CONFIG_HOME`: `CLAUDE_CONFIG_DIR`, `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `CONTINUE_GLOBAL_DIR`, `LETTA_CONFIG_DIR` and `VIBE_HOME` move everything skillshare keeps in that tool's folder (skills, and agents and instructions where the target has them); `CODEX_HOME` moves `AGENTS.md` and the scanned `~/.codex/skills`, while skills stay in `~/.agents/skills`; `OPENCODE_CONFIG_DIR` moves OpenCode's skills, agents and `AGENTS.md`; `PI_CODING_AGENT_DIR` moves Pi's and OMP's files (see Global Targets); `KILO_CONFIG_DIR` moves only Kilo's `AGENTS.md`; `GOOSE_PATH_ROOT` moves `.goosehints` and the scanned `~/.config/goose/skills` to `<root>/config`; `CRUSH_SKILLS_DIR` moves Crush's skills. Give absolute values: Goose ignores relative ones, Letta Code refuses them and the others resolve them from where the tool starts. Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` (`~` and leading `$VAR` expanded) in its system, global or data `crush.json` (`CRUSH_GLOBAL_CONFIG`, `CRUSH_GLOBAL_DATA` honored), or in plain top-level `option global-skill-path` lines of its global `crushrc` and plugins (read, never run; reading stops at a line that may `exit` or `return`), does the same: skills go to Crush's own skills folder if listed, else the first entry. Other lines (conditions, loops, functions, commands, script-set variables) are skipped; pin an explicit skills path then. A project's own Crush config does not move the target; if it sets the list, the target's folder must be in it. A `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `OPENCODE_CONFIG_DIR` equal to an account's `config_dir` leaves the plain target in the tool's own folder.
 
 ## Crow
 

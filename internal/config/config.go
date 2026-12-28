@@ -470,6 +470,15 @@ type Config struct {
 	// RegistryDir is the resolved directory for registry.yaml (cached SourceRoot result).
 	// Set during Load(), not serialized to YAML.
 	RegistryDir string `yaml:"-"`
+
+	// savedImports are the files that import extras fill in the config on disk.
+	savedImports map[string]bool
+}
+
+// ReplaceFor marks c as an edited version of the config on disk, so that only the import
+// extras in current count as saved.
+func (c *Config) ReplaceFor(current *Config) {
+	c.savedImports = current.savedImports
 }
 
 // SkillsWalk returns a fresh traversal policy for one operation on the skills
@@ -943,6 +952,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		}
 	}
 
+	cfg.savedImports = importFiles(cfg.Extras)
 	return &cfg, nil
 }
 
