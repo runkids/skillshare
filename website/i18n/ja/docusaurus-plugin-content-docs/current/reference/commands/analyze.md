@@ -105,7 +105,7 @@ Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各
 | Claude Code | `~/.claude/projects/` | Claude が Skill をロードしたとき、またはユーザーが `/skill-name` と入力したとき。この 2 つは別々に数えられる |
 | Codex | `~/.codex/sessions/` | Codex が Skill の `SKILL.md` を読んだとき |
 | Pi | `~/.pi/agent/sessions/`（または `PI_CODING_AGENT_DIR` が指すフォルダ内の `sessions/`）と、`PI_CODING_AGENT_SESSION_DIR` が指すフォルダ（未設定なら Pi のグローバル `settings.json` にある絶対パスまたは `~` 始まりの `sessionDir`） | Pi が Skill の `SKILL.md` を読んだとき |
-| Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
+| Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ内の `sessions/`（target のパスとして `~/.omp/agent/skills` が保存されている場合を除く） | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
 
 `analyze` はこれらのログを読み取るだけです。hook をインストールせず、ツールのファイルを変更せず、どこにも何も送信しません。ログファイル名と、その中で見つけた Skill フォルダと時刻を skillshare のキャッシュフォルダ（`usage/`）に保持するため、次回の実行では変更のあったログだけを読み取ります。このフォルダは削除しても問題ありません。2 つ目のアカウント用の Target は、それ自身の config ディレクトリにあるログを読み取ります。
 

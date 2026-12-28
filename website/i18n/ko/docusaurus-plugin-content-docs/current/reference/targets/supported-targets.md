@@ -216,14 +216,14 @@ skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을
 Skill의 기본 경로는 global에서는 `~/.omp/agent/skills`, project에서는 `.omp/skills`입니다.
 OMP는 global의 `~/.agents/skills`와 project의 `.agents/skills`(`universal`이 동기화하는 폴더), 그리고 project의 `.claude/skills`도 읽으므로, 중복 검사와 `analyze`의 사용 횟수는 이를 전제로 처리합니다. `~/.claude/skills`는 `skills.enableClaudeUser` 설정이 켜져 있을 때만 읽으며, 기본값은 꺼져 있습니다.
 global skills, `AGENTS.md`, `APPEND_SYSTEM.md`는 `PI_CODING_AGENT_DIR`을 따릅니다.
-앞뒤 공백을 제거하며, 빈 값이나 상대 경로는 표준 기본 경로를 사용합니다.
+앞뒤 공백을 제거하며, 빈 값, 상대 경로, `~`로 시작하는 값은 표준 기본 경로를 사용합니다.
 `config.yaml`에 저장된 skill 경로는 `~/.omp/agent/skills`를 포함해 그대로 유지됩니다.
 변수 값이 선언된 OMP 또는 Pi 계정의
 `config_dir`과 일치하면(심볼릭 링크 포함) 일반 `omp`는 `~/.omp/agent`를 유지하여
 계정 필터가 독립적으로 적용됩니다. Pi도 같은 변수를 사용하므로 OMP 자동 감지에는 `~/.omp`가 필요합니다.
 
 `PI_CODING_AGENT_DIR`이 설정되어 있고 `pi`와 `omp`가 모두 켜져 있으면, 두 도구 모두 그곳에서 읽으므로
-두 target은 하나의 skills 폴더와 하나의 `AGENTS.md`로 sync합니다. 필터, 모드, naming이 서로 다르면
+두 target은 하나의 `AGENTS.md`로, 그리고 저장된 skill 경로가 없는 한 하나의 skills 폴더로 sync합니다. 필터, 모드, naming이 서로 다르면
 sync할 때마다 상대의 결과를 되돌리며, 이를 알려 줍니다. `skillshare target pi --skills=false`처럼
 둘 중 하나의 skills를 끄면, 두 도구 모두 다른 쪽이 sync하는 skills를 읽습니다. Pi는 `@import` 줄을 읽지 않으므로, `pi`가 켜져 있는 동안에는
 그 `AGENTS.md`의 공유 지침을 import 모드로 바꿀 수 없습니다. 이미 저장된 것은 계속 sync되지만,

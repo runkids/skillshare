@@ -223,14 +223,14 @@ skillshare は、共有の Universal target を含む **86 の組み込み targe
 Skill の既定の保存先は global では `~/.omp/agent/skills`、project では `.omp/skills` です。
 OMP は global の `~/.agents/skills` と project の `.agents/skills`（`universal` が同期するフォルダ）、さらに project の `.claude/skills` も読むため、重複チェックと `analyze` の使用回数はそれを前提に扱います。`~/.claude/skills` を読むのは `skills.enableClaudeUser` 設定がオンのときだけで、デフォルトはオフです。
 global の Skill、`AGENTS.md`、`APPEND_SYSTEM.md` は `PI_CODING_AGENT_DIR` に従います。
-前後の空白を除去し、空の値や相対パスでは標準の既定パスを使います。
+前後の空白を除去し、空の値、相対パス、`~` で始まる値では標準の既定パスを使います。
 `config.yaml` に保存された Skill パスは、`~/.omp/agent/skills` も含めてそのまま変わりません。
 変数の値が宣言済みの OMP または Pi アカウントの
 `config_dir` と一致する場合（シンボリックリンクを含む）、通常の `omp` は `~/.omp/agent` を使い、
 アカウントのフィルターを独立させます。Pi も同じ変数を使うため、OMP の自動検出には `~/.omp` が必要です。
 
 `PI_CODING_AGENT_DIR` を設定し、`pi` と `omp` の両方をオンにしている場合、どちらのツールもそこから読み込むため、
-2 つの target は 1 つの Skill フォルダと 1 つの `AGENTS.md` に同期します。フィルター、モード、命名が異なると、
+2 つの target は 1 つの `AGENTS.md` に同期し、保存済みの Skill パスがない限り 1 つの Skill フォルダに同期します。フィルター、モード、命名が異なると、
 同期するたびに互いの結果を元に戻し、そのことが表示されます。`skillshare target pi --skills=false` のように
 片方の target の Skill をオフにすると、両方のツールはもう片方が同期する Skill を読み込みます。Pi は `@import` 行を読み込まないため、
 `pi` がオンの間、その `AGENTS.md` の共有指示を import モードに切り替えることはできません。すでに保存されているものは同期され続けますが、

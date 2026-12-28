@@ -217,14 +217,14 @@ skillshare 提供 **86 个内置 target**，其中包括共享的 Universal targ
 Skill 默认在全局写入 `~/.omp/agent/skills`，在项目中写入 `.omp/skills`。
 OMP 还会读取全局的 `~/.agents/skills` 和项目中的 `.agents/skills`（`universal` 同步到的文件夹），以及项目中的 `.claude/skills`，因此重叠检查和 `analyze` 的使用次数都按此处理。只有在 `skills.enableClaudeUser` 设置开启时它才会读取 `~/.claude/skills`，默认是关闭的。
 全局 skills、`AGENTS.md` 和 `APPEND_SYSTEM.md` 遵循 `PI_CODING_AGENT_DIR`。
-会去除前后空白；空值或相对路径使用标准默认路径。
+会去除前后空白；空值、相对路径或以 `~` 开头的值使用标准默认路径。
 保存在 `config.yaml` 中的 skill 路径保持原位，`~/.omp/agent/skills` 也一样。
 如果变量指向已声明的 OMP 或 Pi 账号的
 `config_dir`（包括符号链接），普通 `omp` 仍使用 `~/.omp/agent`，使账号筛选条件保持独立。
 因为 Pi 也使用相同变量，自动检测 OMP 需要 `~/.omp` 存在。
 
-设置了 `PI_CODING_AGENT_DIR` 且 `pi` 和 `omp` 都开启时，这两个 target 会同步到同一个 skills 文件夹和同一个
-`AGENTS.md`，因为两个工具都从那里读取。如果它们的筛选条件、模式或命名不同，每次同步都会撤销另一方的结果，
+设置了 `PI_CODING_AGENT_DIR` 且 `pi` 和 `omp` 都开启时，这两个 target 会同步到同一个
+`AGENTS.md`；除非其中一个保存了 skill 路径，也会同步到同一个 skills 文件夹，因为两个工具都从那里读取。如果它们的筛选条件、模式或命名不同，每次同步都会撤销另一方的结果，
 并给出提示。请关闭其中一个的 skills，例如 `skillshare target pi --skills=false`；之后两个工具都会读取
 另一个 target 同步的 skills。Pi 不会读取 `@import` 行，因此在 `pi` 开启时，
 无法把该 `AGENTS.md` 中的共享指令切换为 import 模式。之前已保存的会继续同步，但 Pi 只会看到那一行本身。

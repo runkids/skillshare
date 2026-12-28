@@ -218,7 +218,7 @@ Dùng `omp` cho skill gốc, [cấu hình MCP](../commands/mcp.md#omp) và
 Skill mặc định nằm ở `~/.omp/agent/skills` ở phạm vi toàn cục hoặc `.omp/skills` trong một dự án.
 OMP cũng đọc `~/.agents/skills` ở phạm vi toàn cục và `.agents/skills` trong một dự án — các thư mục mà `universal` sync tới — cùng `.claude/skills` của dự án, nên việc kiểm tra chồng lấn và số liệu sử dụng trong `analyze` xử lý theo cách đó. OMP chỉ đọc `~/.claude/skills` khi cài đặt `skills.enableClaudeUser` của nó được bật, mặc định là tắt.
 Skill toàn cục, `AGENTS.md` và `APPEND_SYSTEM.md` tuân theo `PI_CODING_AGENT_DIR`.
-Khoảng trắng ở hai đầu bị cắt bỏ; giá trị rỗng hoặc tương đối
+Khoảng trắng ở hai đầu bị cắt bỏ; giá trị rỗng, tương đối hoặc bắt đầu bằng `~`
 dùng mặc định chuẩn.
 Đường dẫn skill đã lưu trong `config.yaml` được giữ nguyên vị trí, kể cả `~/.omp/agent/skills`.
 Nếu giá trị ghi đè khớp với `config_dir` của một tài khoản OMP hoặc Pi đã khai báo
@@ -227,7 +227,7 @@ tài khoản vẫn độc lập. Việc tự động phát hiện yêu cầu `~/
 vì Pi dùng chung biến môi trường đó.
 
 Khi `PI_CODING_AGENT_DIR` được đặt và cả `pi` lẫn `omp` đều bật, hai target sync vào cùng một
-thư mục skill và một `AGENTS.md`, vì cả hai công cụ đều đọc chúng ở đó. Nếu bộ lọc, chế độ hoặc
+`AGENTS.md` và, trừ khi một target có đường dẫn skill đã lưu, cùng một thư mục skill, vì cả hai công cụ đều đọc chúng ở đó. Nếu bộ lọc, chế độ hoặc
 cách đặt tên của chúng khác nhau, mỗi lần sync sẽ hoàn tác kết quả của target kia và cho bạn biết. Hãy tắt
 skill cho một trong hai, chẳng hạn `skillshare target pi --skills=false`; khi đó cả hai công cụ đọc các skill
 mà target còn lại sync. Pi không đọc các dòng `@import`, nên khi `pi` đang bật,

@@ -105,7 +105,7 @@ token 估算使用 `chars / 4` 作为近似值。
 | Claude Code | `~/.claude/projects/` | Claude 加载该 skill，或者你输入 `/skill-name`。两者分开统计 |
 | Codex | `~/.codex/sessions/` | Codex 读取该 skill 的 `SKILL.md` |
 | Pi | `~/.pi/agent/sessions/`（或 `PI_CODING_AGENT_DIR` 指向的文件夹中的 `sessions/`），以及 `PI_CODING_AGENT_SESSION_DIR` 指向的文件夹（未设置时为 Pi 全局 `settings.json` 中绝对路径或以 `~` 开头的 `sessionDir`） | Pi 读取该 skill 的 `SKILL.md` |
-| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的文件夹 | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
+| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 所指文件夹中的 `sessions/`（target 保存的路径为 `~/.omp/agent/skills` 时除外） | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
 
 `analyze` 只读取这些日志。它不安装任何 hook，不修改工具的任何文件，也不向任何地方发送数据：它把日志文件名以及在其中找到的 skill 文件夹和时间保存在 skillshare 的缓存文件夹（`usage/`）中，因此下次运行只读取有变化的日志。这个文件夹可以放心删除。第二个账号的 target 会读取它自己 config 目录中的日志。
 

@@ -218,7 +218,8 @@ Use `omp` for native skills, [MCP configuration](../commands/mcp.md#omp) and
 Skills default to `~/.omp/agent/skills` globally or `.omp/skills` in a project.
 OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, and a project's `.claude/skills`, so overlap checks and the usage counts in `analyze` treat it that way. It reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default.
 Global skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow `PI_CODING_AGENT_DIR`.
-Surrounding whitespace is trimmed; empty or relative values use the canonical default.
+Surrounding whitespace is trimmed; empty or relative values, and ones that start
+with `~`, use the canonical default.
 A skills path saved in `config.yaml` stays where it is, `~/.omp/agent/skills` included.
 If the override matches the `config_dir` of a declared OMP or Pi account (including a
 symlink), plain `omp` keeps `~/.omp/agent`, so the account's filters stay independent.
@@ -226,7 +227,8 @@ Automatic detection requires `~/.omp` to exist, because Pi shares the same envir
 variable.
 
 With `PI_CODING_AGENT_DIR` set and both `pi` and `omp` on, the two targets sync to one
-skills folder and one `AGENTS.md`, since both tools read them there. If their filters,
+`AGENTS.md` and, unless one has a saved skills path, one skills folder, since both tools
+read them there. If their filters,
 mode or naming differ, each sync undoes the other and says so. Turn skills off for one
 of them, such as `skillshare target pi --skills=false`; both tools then read the skills
 the other one syncs. Pi does not read `@import` lines, so shared instructions cannot be
