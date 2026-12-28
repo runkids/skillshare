@@ -246,6 +246,8 @@ Agent는 skill 백업과 함께 실행되는 자체 백업 흐름을 가지며, 
 └── cursor/
 ```
 
+각 폴더 옆의 작은 숨김 파일(예: `.claude-agents.origin.json`)에는 skill과 agent 중 무엇이 들어 있는지, 어느 폴더에서 만들었는지가 기록됩니다. `restore`는 이를 사용해 [다른 폴더에 복원하기 전에 확인합니다](/docs/reference/commands/restore#other-folder).
+
 **project mode는 skill과 반대입니다.** project mode(`-p`)에서 `backup`은 skill target 백업을 거부하지만 agent target은 백업**합니다**. `agents` 필터를 잊으면 다음과 같은 오류가 표시됩니다.
 
 ```

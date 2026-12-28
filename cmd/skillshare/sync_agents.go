@@ -98,10 +98,10 @@ func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, f
 		var names []string
 		var dir string
 		for _, at := range agentTargets {
-			entryName := at.name + "-agents"
-			bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start, backup.Agents)
+			agentsEntry := backup.AgentsEntry(at.name)
+			bp, bErr := backup.CreateInDirAt(backupDir, agentsEntry, at.agentPath, at.source, start)
 			if bErr != nil {
-				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
 				backupErrs[at.name] = bErr
 			} else if bp != "" {
 				names = append(names, at.name)
@@ -262,10 +262,10 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 			if agentPath == "" || skip[entry.Name] != nil {
 				continue
 			}
-			entryName := entry.Name + "-agents"
-			bp, bErr := backup.CreateInDirAt(backupDir, entryName, agentPath, projCfg.EffectiveAgentsSource(projectRoot), start, backup.Agents)
+			agentsEntry := backup.AgentsEntry(entry.Name)
+			bp, bErr := backup.CreateInDirAt(backupDir, agentsEntry, agentPath, projCfg.EffectiveAgentsSource(projectRoot), start)
 			if bErr != nil {
-				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
 				backupErrs[entry.Name] = bErr
 			} else if bp != "" {
 				names = append(names, entry.Name)

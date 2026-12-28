@@ -38,18 +38,22 @@ The dashboard's **Settings › Backup** has the same in three tabs: **Target fol
 
 ## restore
 
-New backups record the resource kind and a fingerprint of the target directory. Even with `--force`, restore refuses a different kind or directory. Older backups lack this check. Verify their contents before restoring, especially after reusing a target name.
-
 Restore prepares a copy beside the target before moving the original aside. If replacement fails, it tries to put the original back and reports its location if that also fails.
 
 ```bash
 skillshare restore claude                            # Latest backup
 skillshare restore claude --from 2026-01-14_21-22   # Specific backup
+skillshare restore claude --force --yes             # Also when the backup was made from another folder
 ```
 
 For native agents, use `restore agents <target>` (and `-p` for project agents).
 `restore --all <target> -g` restores global skills + agents, skipping the one without a
 backup (it fails when neither has one); with `-p` it restores project agents only.
+Backups record what they hold and the folder they were made from. When the target now
+points to another folder, restore names both and asks. `--force` does not answer that and
+a run without a terminal fails, so preview with `--force --dry-run`, show the user both folders,
+and add `--yes` only after they agree. Backups are never used for the other kind; an older
+backup that could be either is refused, and the error names the folder to copy from.
 MCP recovery is separate: `mcp restore <backup-id>` restores managed native entries
 without changing source definitions; see [mcp.md](mcp.md).
 

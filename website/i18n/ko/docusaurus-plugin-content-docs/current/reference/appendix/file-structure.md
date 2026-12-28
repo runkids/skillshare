@@ -43,6 +43,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude용 Skill 백업
 │   │   ├── claude-agents/   # claude용 Agent 백업
+│   │   ├── .claude.origin.json # claude/ 백업의 원본 정보(백업마다 하나)
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
