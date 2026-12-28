@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
 )
@@ -350,6 +351,37 @@ func TestCheckAgentsSource_ReportsLinkedFoldersAndKeepsLinkedFiles(t *testing.T)
 	}
 	if strings.Contains(output, "linked-agent.md") {
 		t.Errorf("linked .md file must not be reported as unfollowed:\n%s", output)
+	}
+}
+
+// Discovery lists a link named *.md as an agent even when its target is missing
+// or a folder, so doctor must count it and not call it invisible.
+func TestCheckAgentsSource_CountsMarkdownLinksLikeDiscovery(t *testing.T) {
+	base := t.TempDir()
+	agentsDir := filepath.Join(base, "agents")
+	team := filepath.Join(base, "team")
+	for _, dir := range []string{agentsDir, team} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, target := range map[string]string{"gone.md": filepath.Join(base, "missing.md"), "folder.md": team} {
+		if err := os.Symlink(target, filepath.Join(agentsDir, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	discovered, err := resource.AgentKind{}.Discover(agentsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	output := captureStdout(t, func() { checkAgentsSource(&config.Config{AgentsSource: agentsDir}, &doctorResult{}) })
+
+	if want := plural(len(discovered), "agent"); len(discovered) != 2 || !strings.Contains(output, want) {
+		t.Errorf("discovery finds %d agents, doctor says:\n%s", len(discovered), output)
+	}
+	if strings.Contains(output, "Agents link") {
+		t.Errorf("discovered .md links must not be reported as invisible:\n%s", output)
 	}
 }
 

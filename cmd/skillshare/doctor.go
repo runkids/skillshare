@@ -545,16 +545,17 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 	var unfollowedLinks []string
 	entries, _ := os.ReadDir(agentsSource)
 	for _, e := range entries {
+		// Discovery takes a link named *.md as an agent, whatever it points to.
+		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			agentCount++
+			continue
+		}
 		path := filepath.Join(agentsSource, e.Name())
 		if info, infoErr := e.Info(); infoErr == nil && utils.IsLinkMode(path, info.Mode()) {
 			target, statErr := os.Stat(path)
 			if statErr != nil || target.IsDir() {
 				unfollowedLinks = append(unfollowedLinks, e.Name())
-				continue
 			}
-		}
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			agentCount++
 		}
 	}
 	ui.Row(ui.MarkOK, "Agents", shortenPath(agentsSource)+ui.DimText(" · "+plural(agentCount, "agent")), doctorWidth)
