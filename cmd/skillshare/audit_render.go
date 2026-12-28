@@ -471,7 +471,7 @@ func printAuditHelp() {
 			{"--respect-accepted", "Do not fail on findings accepted with --force or\non the dashboard; they are shown as accepted"},
 			{"--profile <p>", "Audit profile preset: default, strict, permissive"},
 			{"--dedupe <mode>", "Dedup mode: legacy, global (default)"},
-			{"--analyzer <id>", "Only run specified analyzer (repeatable)\nIDs: static, dataflow, tier, integrity, structure, cross-skill"},
+			{"--analyzer <id>", "Only run specified analyzer (repeatable)\nIDs: static, dataflow, tier, integrity, metadata, structure, cross-skill"},
 			{"--format <f>", "Output format: text (default), json, sarif, markdown"},
 			{"--json", "Output JSON (deprecated: use --format json)"},
 			{"-q, --quiet", "Only show skills with findings + summary (skip clean ✓ lines)"},
