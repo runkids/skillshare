@@ -8,6 +8,7 @@ import { useAppContext } from '../context/AppContext';
 import Button from '../components/Button';
 import MemoryActions from '../components/memory/MemoryActions';
 import MemoryNotes from '../components/memory/MemoryNotes';
+import MemoryTools from '../components/memory/MemoryTools';
 import type { MemoryDialog } from '../components/memory/memoryDialog';
 import EmptyState from '../components/EmptyState';
 import ReadingPath from '../components/ReadingPath';
@@ -135,6 +136,7 @@ export default function ExtrasPage() {
               { path: shortenHome(projectRoot ?? '') },
             )}
           </p>
+          {tab === 'memory' && <MemoryTools onOpen={setMemoryDialog} />}
           <ReadingPath page={tab} />
         </div>
       )}
