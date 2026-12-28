@@ -324,7 +324,7 @@ skillshare target pi --skills=false
 
 | Flag | 說明 |
 |------|-------------|
-| `--all, -a` | 移除所有 targets |
+| `--all, -a` | 移除所有目標，不能同時指定目標名稱。 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
 | `--force, -f` | 即使 source 資料夾無法使用或是空的也移除該 target；不會複製回其中的 skill |
 

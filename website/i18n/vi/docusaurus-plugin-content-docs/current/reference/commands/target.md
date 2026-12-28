@@ -325,7 +325,7 @@ Trong dashboard web, tắt công tắc **Sync skills to** ở đầu tab Skills 
 
 | Flag | Mô tả |
 |------|-------------|
-| `--all, -a` | Loại bỏ mọi target |
+| `--all, -a` | Xóa tất cả target. Không thể dùng cùng với tên target. |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi |
 | `--force, -f` | Loại bỏ target ngay cả khi một thư mục source không khả dụng hoặc trống; skill của nó không được sao chép trở lại |
 
