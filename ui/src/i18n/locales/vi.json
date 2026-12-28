@@ -254,6 +254,8 @@
   "backup.empty.title": "Không tìm thấy backup nào",
   "backup.restore.checkingTarget": "Đang kiểm tra trạng thái target...",
   "backup.restore.emptyOrMissing": "Target đang trống hoặc không tồn tại — restore an toàn.",
+  "backup.restore.mayHold": "Một phiên bản cũ hơn đã tạo backup này và nó không ghi rõ chứa gì. Nó có thể chứa {kind} của {target} thay vào đó, nên sẽ không được restore. Hãy sao chép các file bạn cần từ {path}.",
+  "backup.restore.otherFolder": "Backup này được tạo từ {from}. Restore sẽ đưa nó vào {to}.",
   "backup.restore.overwriteWarning.one": "{count} mục trong thư mục target sẽ bị xóa và thay thế. Không thể hoàn tác.",
   "backup.restore.overwriteWarning.other": "{count} mục trong thư mục target sẽ bị xóa và thay thế. Không thể hoàn tác.",
   "backup.restore.symlinkNote": "Target hiện tại là symlink — nó sẽ được thay thế an toàn.",
