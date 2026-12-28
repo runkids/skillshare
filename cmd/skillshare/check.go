@@ -551,6 +551,8 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	case upToDate > 0:
 		mark, text = ui.MarkOK, repoSkillCounts(upToDateRepos, upToDateSkills)+" up to date"
+	case stale > 0:
+		mark, text = ui.MarkWarn, plural(stale, "skill")+" stale"
 	case modified > 0:
 		mark, text = ui.MarkWarn, plural(modified, "skill")+" modified locally"
 	case uncheckedRepos > 0:
@@ -568,10 +570,10 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if local > 0 {
 		text += fmt.Sprintf(", %d local skipped", local)
 	}
-	if stale > 0 {
+	if stale > 0 && updatableRepos+updatableSkills+upToDate > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d stale", text, stale)
 	}
-	if modified > 0 && updatableRepos+updatableSkills+upToDate > 0 {
+	if modified > 0 && updatableRepos+updatableSkills+upToDate+stale > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d modified locally", text, modified)
 	}
 	if failed > 0 {

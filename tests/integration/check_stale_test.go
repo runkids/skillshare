@@ -174,6 +174,7 @@ func TestCheck_Stale_SplitSkillIsPruned(t *testing.T) {
 
 	check := sb.RunCLI("check", "-g")
 	check.AssertSuccess(t)
+	check.AssertAnyOutputContains(t, "1 skill stale")
 	check.AssertAnyOutputContains(t, "update --all --prune")
 
 	installed := filepath.Join(sb.SourcePath, "split", "SKILL.md")
