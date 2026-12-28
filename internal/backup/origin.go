@@ -56,10 +56,25 @@ type record struct {
 	// RelPath is Path from the backup directory. It still matches when a project
 	// or the home folder moved together with its backups.
 	RelPath string `json:"rel_path,omitempty"`
+	// RealRelPath is the same with links resolved, when that differs: only one of
+	// the two folders may have been named through a link.
+	RealRelPath string `json:"real_rel_path,omitempty"`
 }
 
 func recordPath(snapshotDir, name string) string {
 	return filepath.Join(snapshotDir, "."+name+".origin.json")
+}
+
+// onlyRecords reports whether a snapshot holds records and nothing else: its
+// removal was interrupted. It must not count as a backup.
+func onlyRecords(entries []os.DirEntry) bool {
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.Type().IsRegular() || !strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".origin.json") {
+			return false
+		}
+	}
+	return len(entries) > 0
 }
 
 func newRecord(backupDir string, kind Kind, path string) (record, error) {
@@ -69,9 +84,11 @@ func newRecord(backupDir string, kind Kind, path string) (record, error) {
 	}
 	r := record{Kind: kind, Path: path}
 	if dir, err := filepath.Abs(backupDir); err == nil {
-		// Both without links: a home folder can be reached through one.
-		if rel, err := filepath.Rel(utils.ResolveSymlink(dir), utils.ResolveSymlink(path)); err == nil {
+		if rel, err := filepath.Rel(dir, path); err == nil {
 			r.RelPath = rel
+		}
+		if rel, err := filepath.Rel(utils.ResolveSymlink(dir), utils.ResolveSymlink(path)); err == nil && rel != r.RelPath {
+			r.RealRelPath = rel
 		}
 	}
 	return r, nil
@@ -107,7 +124,9 @@ func (r record) madeFrom(backupDir, path string) bool {
 	same := func(a string) bool {
 		return utils.PathsEqual(a, path) || utils.SameDir(a, path)
 	}
-	return r.Path == "" || same(filepath.Clean(r.Path)) || r.RelPath != "" && same(filepath.Join(utils.ResolveSymlink(backupDir), r.RelPath))
+	return r.Path == "" || same(filepath.Clean(r.Path)) ||
+		r.RelPath != "" && same(filepath.Join(backupDir, r.RelPath)) ||
+		r.RealRelPath != "" && same(filepath.Join(utils.ResolveSymlink(backupDir), r.RealRelPath))
 }
 
 // EntryIn reads which target and kind the folder name in a snapshot belongs to.
@@ -127,16 +146,17 @@ func (r *record) entry(name string) Entry {
 // EntryFor is EntryIn for a config: a folder "claude-agents" without a record is
 // the skills of that target when targets has no agents of "claude".
 func EntryFor[T any](snapshotDir, name string, targets map[string]T, hasAgents func(name string, t T) bool) Entry {
-	if r, err := readRecord(snapshotDir, name); err != nil || r != nil {
-		return r.entry(name)
+	r, err := readRecord(snapshotDir, name)
+	entry := r.entry(name)
+	if err != nil || r != nil || entry.Kind == KindSkills {
+		return entry
 	}
-	skills := SkillsEntry(name)
 	if _, configured := targets[name]; configured {
-		if _, shared := NameShared(skills, targets, hasAgents); !shared {
-			return skills
+		if t, ok := targets[entry.Target]; !ok || !hasAgents(entry.Target, t) {
+			return SkillsEntry(name)
 		}
 	}
-	return EntryIn(snapshotDir, name)
+	return entry
 }
 
 // NameShared returns the target whose entry of the other kind has e's folder

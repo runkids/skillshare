@@ -398,7 +398,7 @@ func TestValidateRestore_SymlinkTarget_IsAllowed(t *testing.T) {
 func TestListTargetsWithBackups_Empty(t *testing.T) {
 	dir := t.TempDir()
 
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -408,7 +408,7 @@ func TestListTargetsWithBackups_Empty(t *testing.T) {
 }
 
 func TestListTargetsWithBackups_NonExistentDir(t *testing.T) {
-	summaries, err := ListTargetsWithBackups("/nonexistent/path/backups")
+	summaries, err := ListTargetsWithBackups("/nonexistent/path/backups", EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error for non-existent dir: %v", err)
 	}
@@ -439,7 +439,7 @@ func TestListTargetsWithBackups_MultiBacks(t *testing.T) {
 	// ts2: claude
 	os.MkdirAll(filepath.Join(dir, timestamps[2], "claude"), 0755)
 
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -493,7 +493,7 @@ func TestListTargetsWithBackups_SkipsFiles(t *testing.T) {
 	// Create a plain file inside timestamp dir (should be skipped as target)
 	os.WriteFile(filepath.Join(dir, "2025-01-10_08-00-00", "readme.txt"), []byte("ignore"), 0644)
 
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

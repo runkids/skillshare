@@ -66,14 +66,15 @@ internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
 internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
 internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
-internal/backup/backup.go	createInDir	os.MkdirAll	timestampDir	backup
 internal/backup/backup.go	createInDir	os.MkdirTemp	backupDir	backup
 internal/backup/backup.go	createInDir	os.RemoveAll	stagingPath	backup
-internal/backup/backup.go	createInDir	os.Rename	stagingPath, backupPath	backup
+internal/backup/backup.go	publish	os.MkdirAll	timestampDir	backup
+internal/backup/backup.go	publish	os.Rename	stagingPath, backupPath	backup
 internal/backup/backup.go	removeDirIfEmpty	os.Remove	path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
 internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
+internal/backup/cleanup.go	cleanEmptyDirs	os.RemoveAll	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
 internal/backup/delete.go	RemoveEntry	os.Remove	recordPath(filepath.Dir(dir), filepath.Base(dir))	backup
 internal/backup/delete.go	RemoveEntry	os.RemoveAll	dir	backup

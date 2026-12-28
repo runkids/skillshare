@@ -100,6 +100,14 @@ func (s *Server) backupRestoreDest(snapshotDir, name string, targets map[string]
 	}
 }
 
+// noRestoreDest says why backupRestoreDest found no directory.
+func noRestoreDest(entry backup.Entry, targets map[string]config.TargetConfig) string {
+	if _, ok := targets[entry.Target]; ok && entry.Kind == backup.KindAgents {
+		return "target " + entry.Target + " has no agents folder"
+	}
+	return "target not found: " + entry.Target
+}
+
 // backupRestoreOptions tells the restore whether another target of the config
 // shares the entry's folder name; project snapshots hold agents only.
 func (s *Server) backupRestoreOptions(entry backup.Entry, targets map[string]config.TargetConfig, force, otherFolder bool) backup.RestoreOptions {
@@ -198,7 +206,7 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 	var created []string
 	for _, entry := range entries {
 		name := entry.Name()
-		bp, err := backup.CreateInDir(s.backupDir(), entry, targets[entry], source)
+		bp, err := backup.CreateInDirAt(s.backupDir(), entry, targets[entry], source, start)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "backup failed for "+name+": "+err.Error())
 			return
@@ -284,7 +292,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	// Resolve where the snapshot entry restores to
 	entry, targetPath, ok := s.backupRestoreDest(bk.Path, body.Target, s.cfg.Targets)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "target not found: "+entry.Target)
+		writeError(w, http.StatusBadRequest, noRestoreDest(entry, s.cfg.Targets))
 		return
 	}
 
@@ -347,7 +355,7 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 
 	entry, tPath, ok := s.backupRestoreDest(bk.Path, body.Target, targets)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "target not found: "+entry.Target)
+		writeError(w, http.StatusBadRequest, noRestoreDest(entry, targets))
 		return
 	}
 

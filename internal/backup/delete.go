@@ -66,14 +66,16 @@ func DeleteAllInDir(backupDir string) (int, error) {
 	return removed, errors.Join(errs...)
 }
 
-// RemoveEntry removes one target's folder from a snapshot, with its record. The
-// record goes first: one left alone would keep a snapshot that holds nothing.
+// RemoveEntry removes one target's folder from a snapshot, with its record.
 func RemoveEntry(dir string) error {
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
 	err := os.Remove(recordPath(filepath.Dir(dir), filepath.Base(dir)))
 	if os.IsNotExist(err) {
-		err = nil
+		return nil
 	}
-	return errors.Join(err, os.RemoveAll(dir))
+	return err
 }
 
 // TotalSizeInDir returns the total size of all backups in backupDir in bytes.
@@ -84,7 +86,7 @@ func TotalSizeInDir(backupDir string) (int64, error) {
 	}
 	var total int64
 	for _, b := range backups {
-		total += dirSize(b.Path)
+		total += b.Size()
 	}
 	return total, nil
 }

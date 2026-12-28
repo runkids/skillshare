@@ -4,6 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -60,7 +64,7 @@ func TestRestore_SharedNameKeepsKindsApart(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(skills, "mine", "SKILL.md")); err != nil {
 		t.Errorf("the refused restore changed the skills: %v", err)
 	}
-	summaries, err := ListTargetsWithBackups(dir)
+	summaries, err := ListTargetsWithBackups(dir, EntryIn)
 	if err != nil || len(summaries) != 2 || summaries[0].Entry == summaries[1].Entry {
 		t.Errorf("summaries = %+v, %v; want one for each kind", summaries, err)
 	}
@@ -128,6 +132,7 @@ func TestEntryFor(t *testing.T) {
 		{onlySkills, skills},
 		{map[string]bool{"claude-agents": false, "claude": false}, skills}, // claude has no agents folder
 		{map[string]bool{"claude-agents": false, "claude": true}, agents},
+		{map[string]bool{"claude-agents": false, "Claude": true}, skills}, // refused on restore, but by its own name
 		{map[string]bool{"claude": true}, agents},
 		{nil, agents},
 	} {
@@ -213,7 +218,10 @@ func TestRestore_SameFolderAfterAMove(t *testing.T) {
 // The folder of the backup under another path, and a home folder moved while it
 // is reached through a link, are still the same folder.
 func TestRestore_SameFolderThroughLinks(t *testing.T) {
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	home, link := filepath.Join(root, "old"), filepath.Join(root, "home")
 	writeFileAt(t, filepath.Join(home, "dot", "skills", "mine", "SKILL.md"), "skill")
 	if err := os.Symlink(home, link); err != nil {
@@ -234,6 +242,81 @@ func TestRestore_SameFolderThroughLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(filepath.Join(moved, "dot", "skills"))
+	if err := os.RemoveAll(filepath.Join(moved, "dot", "skills")); err != nil {
+		t.Fatal(err)
+	}
+	check(filepath.Join(moved, "dot", "skills"))
+}
+
+// Links in a project do not keep it from being recognized after a move.
+func TestRestore_SameFolderAfterAMoveWithLinks(t *testing.T) {
+	for name, links := range map[string]map[string]string{
+		"tool folder outside": {".claude": "OUT/claude"},
+		"tool folder inside":  {".claude": "dot/claude"},
+		"backups outside":     {".skillshare/backups": "OUT/backups"},
+		"both outside":        {".claude": "OUT/claude", ".skillshare/backups": "OUT/backups"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			project, moved := filepath.Join(root, "app"), filepath.Join(root, "deeper", "down", "app")
+			for _, dir := range []string{"app/.skillshare", "app/dot/claude", "out/claude", "out/backups", "deeper/down"} {
+				if err := os.MkdirAll(filepath.Join(root, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for link, to := range links {
+				to = strings.Replace(to, "OUT", filepath.Join(root, "out"), 1)
+				if err := os.Symlink(to, filepath.Join(project, link)); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			}
+			in := func(project string) (backups, agents string) {
+				return filepath.Join(project, ".skillshare", "backups"), filepath.Join(project, ".claude", "agents")
+			}
+			dir, agents := in(project)
+			writeFileAt(t, filepath.Join(agents, "a.md"), "a")
+			stamp := filepath.Base(filepath.Dir(mustCreate(t, dir, AgentsEntry("claude"), agents, time.Now())))
+			if err := os.Rename(project, moved); err != nil {
+				t.Fatal(err)
+			}
+			dir, agents = in(moved)
+			for _, state := range []string{"present", "missing"} {
+				if err := ValidateRestore(filepath.Join(dir, stamp), AgentsEntry("claude"), agents, RestoreOptions{Force: true}); err != nil {
+					t.Errorf("folder %s: %v", state, err)
+				}
+				if err := os.RemoveAll(agents); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// Records are not part of what a backup saved, so they do not use up the limit.
+func TestCleanup_SizeLimitLeavesRecordsOut(t *testing.T) {
+	root := t.TempDir()
+	dir, target := filepath.Join(root, "backups"), filepath.Join(root, "skills")
+	for i := range 2 {
+		writeFileAt(t, filepath.Join(target, "mine", "SKILL.md"), strings.Repeat(strconv.Itoa(i), 512<<10))
+		mustCreate(t, dir, SkillsEntry("claude"), target, time.Now().Add(time.Duration(i)*time.Minute))
+	}
+	if removed, err := CleanupInDir(dir, CleanupConfig{MaxSizeMB: 1}); err != nil || removed != 0 {
+		t.Errorf("removed %d, %v; two backups of 512 KB fit in 1 MB", removed, err)
+	}
+}
+
+// A run with sudo creates the lock file too; the user still has to open it.
+func TestCreateInDir_PublishLockIsReadableForOthers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no file modes")
+	}
+	root := t.TempDir()
+	writeFileAt(t, filepath.Join(root, "skills", "mine", "SKILL.md"), "skill")
+	mustCreate(t, filepath.Join(root, "backups"), SkillsEntry("claude"), filepath.Join(root, "skills"), time.Now())
+	info, err := os.Stat(filepath.Join(root, "backups", publishLockName))
+	if err != nil || info.Mode().Perm()&0444 != 0444 {
+		t.Errorf("lock file: %v, %v; want it readable for everyone", info, err)
+	}
 }
 
 func TestCreateInDirAt_SameSecondFromAnotherFolder(t *testing.T) {
@@ -278,5 +361,63 @@ func TestRemoveEntry_TakesItsRecord(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 0 {
 		t.Errorf("left behind: %v", left)
+	}
+}
+
+// An interrupted removal can leave the record of a snapshot whose folder is gone.
+// It is the newest one by date and must not push out the last real backup.
+func TestCleanup_SnapshotWithOnlyARecord(t *testing.T) {
+	root := t.TempDir()
+	dir, target := filepath.Join(root, "backups"), filepath.Join(root, "skills")
+	writeFileAt(t, filepath.Join(target, "mine", "SKILL.md"), "skill")
+	kept := mustCreate(t, dir, SkillsEntry("claude"), target, time.Now().Add(-time.Hour))
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Dir(kept), past, past); err != nil {
+		t.Fatal(err)
+	}
+	left := filepath.Join(dir, "2025-01-01_00-00-00")
+	writeFileAt(t, recordPath(left, "claude"), `{"kind":"skills"}`)
+
+	if backups, err := ListInDir(dir); err != nil || len(backups) != 1 || backups[0].Size() != int64(len("skill")) {
+		t.Errorf("backups = %+v, %v; want only the real one, without its record in the size", backups, err)
+	}
+	if _, err := CleanupInDir(dir, CleanupConfig{MaxCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Errorf("the only real backup is gone: %v", err)
+	}
+	if _, err := os.Stat(left); !os.IsNotExist(err) {
+		t.Errorf("the leftover record is still there: %v", err)
+	}
+}
+
+// Two commands can back up one target in the same second: each content is saved
+// once, and neither command fails.
+func TestCreateInDirAt_SameSecondAtTheSameTime(t *testing.T) {
+	root, at := t.TempDir(), time.Now()
+	dir, target := filepath.Join(root, "backups"), filepath.Join(root, "skills")
+	writeFileAt(t, filepath.Join(target, "mine", "SKILL.md"), "local")
+	const contents, writers = 4, 32
+	errs := make([]error, contents*writers)
+	var copied, done sync.WaitGroup
+	copied.Add(len(errs))
+	for i := range errs {
+		done.Go(func() {
+			_, errs[i] = createInDir(dir, SkillsEntry("claude"), target, at, func(_, dst string) error {
+				err := os.WriteFile(filepath.Join(dst, "SKILL.md"), []byte(strconv.Itoa(i%contents)), 0644)
+				// All copies are ready before the first one is published.
+				copied.Done()
+				copied.Wait()
+				return err
+			})
+		})
+	}
+	done.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Errorf("backup failed: %v", err)
+	}
+	if backups, err := ListInDir(dir); err != nil || len(backups) != contents {
+		t.Errorf("%d snapshots, %v; want one for each of the %d contents", len(backups), err, contents)
 	}
 }

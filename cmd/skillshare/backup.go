@@ -96,7 +96,7 @@ func cmdBackup(args []string) error {
 			backupDir = backup.ProjectBackupDir(cwd)
 		}
 		if doList {
-			return backupList(backupDir)
+			return backupList(backupDir, entryReaderFor(mode))
 		}
 		// Retention limits come from the global config; project snapshots keep the defaults.
 		retention := backup.DefaultCleanupConfig()
@@ -303,7 +303,7 @@ func previewBackup(backupDir, targetName, targetPath string, width int) error {
 	return nil
 }
 
-func backupList(backupDir string) error {
+func backupList(backupDir string, entryIn func(snapshotDir, name string) backup.Entry) error {
 	backups, err := backup.ListInDir(backupDir)
 	if err != nil {
 		return err
@@ -317,7 +317,7 @@ func backupList(backupDir string) error {
 	fmt.Println(theme.Primary().Bold(true).Render("Backups") + "  " + utils.FoldHomePath(backupDir))
 	width := ui.RowWidth(backups[0].Timestamp)
 	for _, b := range backups {
-		ui.Row(ui.MarkNone, b.Timestamp, strings.Join(backupLabels(b), ", ")+ui.DimText(" · "+formatBytes(backup.Size(b.Path))), width)
+		ui.Row(ui.MarkNone, b.Timestamp, strings.Join(backupLabels(b, entryIn), ", ")+ui.DimText(" · "+formatBytes(b.Size())), width)
 	}
 	totalSize, _ := backup.TotalSizeInDir(backupDir)
 	fmt.Println()
@@ -328,10 +328,10 @@ func backupList(backupDir string) error {
 
 // backupLabels names the folders of a snapshot. Agent folders end in "-agents";
 // a skills folder that does too is marked.
-func backupLabels(b backup.BackupInfo) []string {
+func backupLabels(b backup.BackupInfo, entryIn func(snapshotDir, name string) backup.Entry) []string {
 	labels := slices.Clone(b.Targets)
 	for i, name := range labels {
-		if strings.HasSuffix(name, backup.AgentsEntrySuffix) && backup.EntryIn(b.Path, name).Kind == backup.KindSkills {
+		if strings.HasSuffix(name, backup.AgentsEntrySuffix) && entryIn(b.Path, name).Kind == backup.KindSkills {
 			labels[i] += " (skills)"
 		}
 	}
@@ -353,10 +353,10 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	size := backup.Size(info.Path)
+	size := info.Size()
 	if dryRun {
 		ui.Done(ui.MarkNone, "Would delete backup "+timestamp, 0)
-		ui.Note(fmt.Sprintf("%s · %s", strings.Join(backupLabels(*info), ", "), formatBytes(size)))
+		ui.Note(fmt.Sprintf("%s · %s", strings.Join(backupLabels(*info, entryReaderFor(mode)), ", "), formatBytes(size)))
 		fmt.Println()
 		ui.DryRun()
 		return nil
@@ -529,8 +529,9 @@ func cmdRestore(args []string) error {
 	// Another tool's link keeps pointing where it did; the snapshot goes into its directory.
 	dest := sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource())
 	var restoreErr error
+	declined := "" // the part of --all that was answered with no
 	if kind == kindAll {
-		restoreErr = restoreAllBackups(cfg, targetName, dest, opts)
+		declined, restoreErr = restoreAllBackups(cfg, targetName, dest, opts)
 	} else {
 		restoreErr = restoreSkillBackup(cfg, targetName, dest, opts)
 	}
@@ -550,6 +551,9 @@ func cmdRestore(args []string) error {
 	if fromTimestamp != "" {
 		e.Args["from"] = fromTimestamp
 	}
+	if declined != "" {
+		e.Args["summary"] = declined + " not restored: declined"
+	}
 	if restoreErr != nil {
 		e.Message = restoreErr.Error()
 	}
@@ -560,44 +564,51 @@ func cmdRestore(args []string) error {
 
 // restoreAllBackups restores a global target's skills and agents. Either may have
 // no backup, because backup leaves out a folder without local files; only a
-// target with neither is an error.
-func restoreAllBackups(cfg *config.Config, targetName, dest string, o restoreOptions) error {
+// target with neither is an error. It also returns the kind the user declined, if
+// the other one was tried.
+func restoreAllBackups(cfg *config.Config, targetName, dest string, o restoreOptions) (string, error) {
 	backupDir, targets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil {
-		return err
+		return "", err
 	}
 	hasSkills, err := hasBackup(backupDir, backup.SkillsEntry(targetName), o.from)
 	if err != nil {
-		return err
+		return "", err
 	}
 	hasAgents := false
 	if slices.ContainsFunc(targets, func(at agentTarget) bool { return at.name == targetName }) {
 		if hasAgents, err = hasBackup(backupDir, backup.AgentsEntry(targetName), o.from); err != nil {
-			return err
+			return "", err
 		}
 	}
 
-	var errs []error
+	results := map[backup.Kind]error{}
 	if hasSkills || !hasAgents {
-		errs = append(errs, restoreSkillBackup(cfg, targetName, dest, o))
+		results[backup.KindSkills] = restoreSkillBackup(cfg, targetName, dest, o)
 	} else {
 		ui.Done(ui.MarkNone, fmt.Sprintf("Skills for %s: nothing to restore", targetName), 0)
 	}
 	if hasAgents {
-		errs = append(errs, restoreAgentBackup(modeGlobal, "", targetName, o))
+		results[backup.KindAgents] = restoreAgentBackup(modeGlobal, "", targetName, o)
 	} else {
 		ui.Done(ui.MarkNone, fmt.Sprintf("Agents for %s: nothing to restore", targetName), 0)
 	}
-	return joinRestoreResults(errs)
+	return joinRestoreResults(results)
 }
 
-// joinRestoreResults leaves out declined questions, unless there is nothing else.
-func joinRestoreResults(results []error) error {
-	answered := slices.DeleteFunc(results, func(err error) bool { return err == errRestoreDeclined })
-	if len(answered) == 0 {
-		return errRestoreDeclined
+// joinRestoreResults leaves out a declined question and names it, unless there is
+// nothing else.
+func joinRestoreResults(results map[backup.Kind]error) (declined string, err error) {
+	for _, kind := range []backup.Kind{backup.KindSkills, backup.KindAgents} {
+		if result, tried := results[kind]; tried && result == errRestoreDeclined {
+			declined = string(kind)
+			delete(results, kind)
+		}
 	}
-	return errors.Join(answered...)
+	if len(results) == 0 {
+		return "", errRestoreDeclined
+	}
+	return declined, errors.Join(results[backup.KindSkills], results[backup.KindAgents])
 }
 
 // hasBackup reports whether entry is in any snapshot, or in the one at
@@ -626,6 +637,25 @@ func hasAgentsFolder() func(string, config.TargetConfig) bool {
 	return func(name string, tc config.TargetConfig) bool {
 		return resolveAgentTargetPath(tc, builtin, name) != ""
 	}
+}
+
+// entryReader tells what a folder name in a global snapshot belongs to.
+func entryReader(targets map[string]config.TargetConfig) func(snapshotDir, name string) backup.Entry {
+	hasAgents := hasAgentsFolder()
+	return func(snapshotDir, name string) backup.Entry {
+		return backup.EntryFor(snapshotDir, name, targets, hasAgents)
+	}
+}
+
+// entryReaderFor is entryReader for a mode's snapshots; a project's hold agents
+// only. Without a readable config the name decides.
+func entryReaderFor(mode runMode) func(snapshotDir, name string) backup.Entry {
+	if mode != modeProject {
+		if cfg, err := config.Load(); err == nil {
+			return entryReader(cfg.Targets)
+		}
+	}
+	return backup.EntryIn
 }
 
 // restoreOptions are the flags of restore.
@@ -670,7 +700,7 @@ func restoreEntry(backupDir string, entry backup.Entry, dest string, ownName boo
 		if err != nil {
 			return err
 		}
-		if !ok && runningInInteractiveTTY() {
+		if !ok && canAsk() {
 			ui.Cancelled("restored for " + entry.Name())
 			return errRestoreDeclined
 		}
@@ -692,7 +722,7 @@ func restoreTUIDispatch(noTUI bool) error {
 	}
 
 	if !shouldLaunchTUI(noTUI, cfg) {
-		return backupList(backup.BackupDir())
+		return backupList(backup.BackupDir(), entryReader(cfg.Targets))
 	}
 
 	// Step 1: Source picker — Backup or Trash
@@ -715,7 +745,7 @@ func restoreTUIDispatch(noTUI bool) error {
 	switch selected[0] {
 	case 0: // Backup Restore
 		backupDir := backup.BackupDir()
-		summaries, err := backup.ListTargetsWithBackups(backupDir)
+		summaries, err := backup.ListTargetsWithBackups(backupDir, entryReader(cfg.Targets))
 		if err != nil {
 			return err
 		}

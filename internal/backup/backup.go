@@ -22,6 +22,10 @@ import (
 const stagingDirPrefix = ".snapshot-"
 const backupLockName = ".backup.lock"
 
+// publishLockName is held while a finished copy takes its place in a snapshot.
+// It is apart from backupLockName, which writers share while they copy.
+const publishLockName = ".backup-publish.lock"
+
 // BackupDir returns the global backup directory path.
 func BackupDir() string {
 	return filepath.Join(config.DataDir(), "backups")
@@ -80,7 +84,6 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 
 	// Copy into a hidden staging directory so a failed copy can never be
 	// discovered or restored as a valid snapshot.
-	timestampDir := snapshotDir(backupDir, at)
 	if err := os.MkdirAll(backupDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup directory: %w", err)
 	}
@@ -92,30 +95,16 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 	}
 	defer lock.Unlock() //nolint:errcheck
 
-	stagingPath := ""
-	cleanupStaging := false
-	defer func() {
-		var cleanupErrs []error
-		if cleanupStaging {
-			if err := os.RemoveAll(stagingPath); err != nil {
-				cleanupErrs = append(cleanupErrs, fmt.Errorf("remove incomplete backup: %w", err))
-			}
-		}
-		if backupPath == "" {
-			if err := removeDirIfEmpty(timestampDir); err != nil {
-				cleanupErrs = append(cleanupErrs, fmt.Errorf("remove empty backup timestamp: %w", err))
-			}
-		}
-		if cleanupErr := errors.Join(cleanupErrs...); cleanupErr != nil {
-			retErr = errors.Join(retErr, cleanupErr)
-		}
-	}()
-
-	stagingPath, err = os.MkdirTemp(backupDir, stagingDirPrefix)
+	stagingPath, err := os.MkdirTemp(backupDir, stagingDirPrefix)
 	if err != nil {
 		return "", fmt.Errorf("failed to create backup staging directory: %w", err)
 	}
-	cleanupStaging = true
+	// A published copy was moved away, so there is nothing left to remove then.
+	defer func() {
+		if err := os.RemoveAll(stagingPath); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("remove incomplete backup: %w", err))
+		}
+	}()
 	if err := os.Chmod(stagingPath, 0755); err != nil {
 		return "", fmt.Errorf("failed to set backup staging permissions: %w", err)
 	}
@@ -138,15 +127,28 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 		return "", nil
 	}
 
-	name := entry.Name()
 	origin, err := newRecord(backupDir, entry.Kind, targetPath)
 	if err != nil {
 		return "", fmt.Errorf("failed to resolve backup target: %w", err)
 	}
+	return publish(backupDir, stagingPath, entry.Name(), origin, at)
+}
+
+// publish moves a staged copy into its snapshot and records what it was made
+// from. One writer does this at a time, so two backups of one second neither
+// take the same place nor miss that the other already saved the same content.
+func publish(backupDir, stagingPath, name string, origin record, at time.Time) (string, error) {
+	// Readable for everyone: a run with sudo must not lock the user out.
+	lock := flock.New(filepath.Join(backupDir, publishLockName), flock.SetPermissions(0644))
+	if err := lock.Lock(); err != nil {
+		return "", fmt.Errorf("lock backup directory: %w", err)
+	}
+	defer lock.Unlock() //nolint:errcheck
 
 	// Snapshot names have a precision of one second. When this folder name already
 	// has one for that second, other content, or the same from another folder or of
 	// the other kind, takes the next free second, so neither copy is lost.
+	var timestampDir string
 	for {
 		timestampDir = snapshotDir(backupDir, at)
 		existing := filepath.Join(timestampDir, name)
@@ -167,19 +169,15 @@ func createInDir(backupDir string, entry Entry, targetPath string, at time.Time,
 	if err := os.MkdirAll(timestampDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create backup timestamp directory: %w", err)
 	}
-	backupPath = filepath.Join(timestampDir, name)
+	backupPath := filepath.Join(timestampDir, name)
 	if err := os.Rename(stagingPath, backupPath); err != nil {
-		backupPath = ""
-		return "", fmt.Errorf("failed to finalize backup: %w", err)
+		return "", errors.Join(fmt.Errorf("failed to finalize backup: %w", err), removeDirIfEmpty(timestampDir))
 	}
-	cleanupStaging = false
 	// Written last: an interruption leaves a snapshot without a record, never a
 	// record without, or for another, snapshot.
 	if err := origin.write(timestampDir, name); err != nil {
 		err = fmt.Errorf("failed to record what the backup was made from: %w", err)
-		err = errors.Join(err, RemoveEntry(backupPath))
-		backupPath = ""
-		return "", err
+		return "", errors.Join(err, RemoveEntry(backupPath), removeDirIfEmpty(timestampDir))
 	}
 	return backupPath, nil
 }
@@ -274,6 +272,9 @@ func ListInDir(backupDir string) ([]BackupInfo, error) {
 
 		// List targets in this backup
 		targetEntries, _ := os.ReadDir(backupPath)
+		if onlyRecords(targetEntries) {
+			continue
+		}
 		var targets []string
 		for _, t := range targetEntries {
 			if t.IsDir() {
@@ -305,6 +306,15 @@ type BackupInfo struct {
 	Date      time.Time
 }
 
+// Size is what the backup saved, in bytes; its records are left out.
+func (b BackupInfo) Size() int64 {
+	var total int64
+	for _, name := range b.Targets {
+		total += dirSize(filepath.Join(b.Path, name))
+	}
+	return total
+}
+
 // TargetBackupSummary holds aggregated backup info for a single target.
 type TargetBackupSummary struct {
 	Entry       Entry
@@ -315,8 +325,9 @@ type TargetBackupSummary struct {
 
 // ListTargetsWithBackups scans the backup directory and returns per-target
 // summaries (count, oldest, latest) sorted by target name, one for each kind.
+// entryIn tells what a folder name in a snapshot belongs to, as EntryIn does.
 // Returns nil, nil for a non-existent directory.
-func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
+func ListTargetsWithBackups(backupDir string, entryIn func(snapshotDir, name string) Entry) ([]TargetBackupSummary, error) {
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -352,7 +363,7 @@ func ListTargetsWithBackups(backupDir string) ([]TargetBackupSummary, error) {
 			if !te.IsDir() {
 				continue
 			}
-			e := EntryIn(filepath.Join(backupDir, entry.Name()), te.Name())
+			e := entryIn(filepath.Join(backupDir, entry.Name()), te.Name())
 			acc, ok := targets[e]
 			if !ok {
 				acc = &accumulator{oldest: ts, latest: ts}

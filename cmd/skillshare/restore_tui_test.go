@@ -93,7 +93,7 @@ func TestRestoreTUI_SharedNameAndOtherFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := func(skillsPath string) restoreTUIModel {
-		summaries, err := backup.ListTargetsWithBackups(dir)
+		summaries, err := backup.ListTargetsWithBackups(dir, backup.EntryIn)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,6 +165,9 @@ func TestRestoreTUI_SharedNameAndOtherFolder(t *testing.T) {
 	delete(m.targets, "claude")
 	if err := m.checkRestore(); err != nil || m.restoreDest() != skills {
 		t.Errorf("only claude-agents configured: %v into %q, want %q", err, m.restoreDest(), skills)
+	}
+	if got := xansi.Strip(m.renderVersionDetail(*m.selectedVersion)); !strings.Contains(got, "the skills of claude-agents") {
+		t.Errorf("the details do not say what the backup holds: %q", got)
 	}
 }
 
@@ -259,15 +262,71 @@ func TestRestoreEntry_AnswerIsForTheBackupShown(t *testing.T) {
 }
 
 func TestJoinRestoreResults(t *testing.T) {
+	const skills, agents = backup.KindSkills, backup.KindAgents
 	failed := errors.New("failed")
-	if err := joinRestoreResults([]error{errRestoreDeclined, errRestoreDeclined}); err != errRestoreDeclined {
-		t.Errorf("both declined: %v", err)
+	for _, tc := range []struct {
+		name     string
+		results  map[backup.Kind]error
+		declined string
+		want     error
+	}{
+		{"both declined", map[backup.Kind]error{skills: errRestoreDeclined, agents: errRestoreDeclined}, "", errRestoreDeclined},
+		{"only skills, declined", map[backup.Kind]error{skills: errRestoreDeclined}, "", errRestoreDeclined},
+		{"agents declined", map[backup.Kind]error{skills: nil, agents: errRestoreDeclined}, "agents", nil},
+		{"skills declined, agents failed", map[backup.Kind]error{skills: errRestoreDeclined, agents: failed}, "skills", failed},
+		{"both restored", map[backup.Kind]error{skills: nil, agents: nil}, "", nil},
+	} {
+		declined, err := joinRestoreResults(tc.results)
+		if declined != tc.declined || !errors.Is(err, tc.want) || tc.want == nil && err != nil {
+			t.Errorf("%s: %q, %v; want %q, %v", tc.name, declined, err, tc.declined, tc.want)
+		}
 	}
-	if err := joinRestoreResults([]error{nil, errRestoreDeclined}); err != nil {
-		t.Errorf("one restored, one declined: %v", err)
+}
+
+// A "no" in a terminal is an answer, not a failure; without one a script has to notice.
+func TestRestoreEntry_Declined(t *testing.T) {
+	root := t.TempDir()
+	dir, one, two := filepath.Join(root, "backups"), filepath.Join(root, "one"), filepath.Join(root, "two")
+	if err := errors.Join(os.MkdirAll(one, 0o755), os.WriteFile(filepath.Join(one, "a.md"), []byte("one"), 0o644)); err != nil {
+		t.Fatal(err)
 	}
-	if err := joinRestoreResults([]error{errRestoreDeclined, failed}); !errors.Is(err, failed) || errors.Is(err, errRestoreDeclined) {
-		t.Errorf("one declined, one failed: %v", err)
+	entry := backup.AgentsEntry("claude")
+	if _, err := backup.CreateInDir(dir, entry, one, ""); err != nil {
+		t.Fatal(err)
+	}
+	in, answer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer.Close() // end of input takes the default, no
+	stdin, ask := os.Stdin, canAsk
+	os.Stdin = in
+	defer func() { os.Stdin, canAsk = stdin, ask }()
+	for _, terminal := range []bool{true, false} {
+		canAsk = func() bool { return terminal }
+		if err := restoreEntry(dir, entry, two, true, restoreOptions{}); err == nil || (err == errRestoreDeclined) != terminal {
+			t.Errorf("terminal %v: %v", terminal, err)
+		}
+	}
+}
+
+// Backups of older versions do not say what they hold; the config does.
+func TestEntryReader_BackupsWithoutARecord(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "2025-01-01_00-00-00", "work-agents", "mine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	read := entryReader(map[string]config.TargetConfig{"work-agents": {}})
+	summaries, err := backup.ListTargetsWithBackups(dir, read)
+	if err != nil || len(summaries) != 1 || summaries[0].Entry != backup.SkillsEntry("work-agents") {
+		t.Errorf("summaries = %+v, %v; want the skills of work-agents", summaries, err)
+	}
+	backups, err := backup.ListInDir(dir)
+	if err != nil || len(backups) != 1 {
+		t.Fatalf("backups = %+v, %v", backups, err)
+	}
+	if got := backupLabels(backups[0], read); got[0] != "work-agents (skills)" {
+		t.Errorf("label = %q, want it marked as skills", got[0])
 	}
 }
 

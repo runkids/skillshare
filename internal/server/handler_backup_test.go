@@ -359,3 +359,62 @@ func TestHandleBackups_ProjectModeUsesProjectBackupDir(t *testing.T) {
 		t.Fatalf("delete: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+// Retention counts snapshots, so one "Back up now" must stay in one snapshot
+// also when it runs past the end of a second.
+func TestHandleCreateBackup_BatchSharesOneSnapshot(t *testing.T) {
+	targets := map[string]string{"claude": t.TempDir(), "codex": t.TempDir()}
+	s, _ := newTestServerWithTargets(t, targets)
+	for name, dir := range targets {
+		if err := os.MkdirAll(filepath.Join(dir, "mine"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "mine", "SKILL.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(s.backupDir(), 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Hold up the first target until the clock has reached the next second.
+	lock := flock.New(filepath.Join(s.backupDir(), ".backup.lock"))
+	if err := lock.Lock(); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(1100*time.Millisecond, func() { lock.Unlock() }) //nolint:errcheck
+
+	if rr := serveJSON(t, s, http.MethodPost, "/api/backup", `{}`); rr.Code != http.StatusOK {
+		t.Fatalf("backup: %d %s", rr.Code, rr.Body.String())
+	}
+	backups, err := backup.ListInDir(s.backupDir())
+	if err != nil || len(backups) != 1 || len(backups[0].Targets) != 2 {
+		t.Errorf("backups = %+v, %v; want one snapshot with both targets", backups, err)
+	}
+}
+
+// The message names what is wrong in the config, for a backup of an older
+// version whose folder name fits two targets.
+func TestHandleValidateRestore_NamesTheProblem(t *testing.T) {
+	for _, tc := range []struct{ target, agents, body, want string }{
+		{"foo", "", `{"timestamp":"2025-01-01_00-00-00","target":"foo-agents"}`, "target foo has no agents folder"},
+		{"Foo", "agents", `{"timestamp":"2025-01-01_00-00-00","target":"foo-agents"}`, `"mayHold":{"target":"foo","kind":"agents"}`},
+	} {
+		dirs := map[string]string{tc.target: t.TempDir()}
+		if tc.agents != "" {
+			dirs["foo-agents"] = t.TempDir()
+		}
+		s, _ := newTestServerWithTargets(t, dirs)
+		if tc.agents != "" {
+			target := s.cfg.Targets[tc.target]
+			target.Agents = &config.ResourceTargetConfig{Path: t.TempDir()}
+			s.cfg.Targets[tc.target] = target
+			if err := s.cfg.Save(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		seedSnapshot(t, s.backupDir(), "2025-01-01_00-00-00", "foo-agents", "a.md", "a")
+		if rr := serveJSON(t, s, http.MethodPost, "/api/restore/validate", tc.body); !strings.Contains(rr.Body.String(), tc.want) {
+			t.Errorf("%s: %d %s, want %s", tc.target, rr.Code, rr.Body.String(), tc.want)
+		}
+	}
+}

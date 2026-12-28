@@ -507,7 +507,7 @@ func (m restoreTUIModel) enterVersionPhase() (tea.Model, tea.Cmd) {
 func (m restoreTUIModel) restoreEntry() backup.Entry { return m.entryIn(m.selectedVersion.Dir) }
 
 func (m restoreTUIModel) entryIn(versionDir string) backup.Entry {
-	return backup.EntryFor(filepath.Dir(versionDir), m.selectedTarget.Name(), m.targets, hasAgentsFolder())
+	return entryReader(m.targets)(filepath.Dir(versionDir), m.selectedTarget.Name())
 }
 
 // restoreDest is the folder the chosen target restores into, "" when the config
@@ -570,7 +570,7 @@ func (m restoreTUIModel) startRestore() (tea.Model, tea.Cmd) {
 }
 
 func (m *restoreTUIModel) refreshTargetList() {
-	summaries, _ := backup.ListTargetsWithBackups(m.backupDir)
+	summaries, _ := backup.ListTargetsWithBackups(m.backupDir, entryReader(m.targets))
 	m.targetItems = summaries
 	items := make([]list.Item, len(summaries))
 	for i, s := range summaries {
@@ -957,6 +957,7 @@ func (m restoreTUIModel) renderVersionDetail(v backup.BackupVersion) string {
 	b.WriteString(theme.Primary().Bold(true).Render(v.Label))
 	b.WriteString("\n\n")
 	row("Taken", timeAgo(v.Timestamp))
+	row("Holds", m.entryIn(v.Dir).String())
 	row("Skills", fmt.Sprintf("%d", v.SkillCount))
 	if v.TotalSize >= 0 {
 		row("Size", formatBytes(v.TotalSize))
