@@ -25,11 +25,12 @@ const config: Config = {
   i18n: {
     defaultLocale: 'en',
     // Sorted by language code after the source language, so the order needs no judgement.
-    locales: ['en', 'ja', 'ko', 'zh-Hans', 'zh-Hant'],
+    locales: ['en', 'ja', 'ko', 'vi', 'zh-Hans', 'zh-Hant'],
     localeConfigs: {
       en: {label: 'English'},
       ja: {label: '日本語', htmlLang: 'ja'},
       ko: {label: '한국어', htmlLang: 'ko'},
+      vi: {label: 'Tiếng Việt', htmlLang: 'vi'},
       'zh-Hans': {label: '简体中文', htmlLang: 'zh-Hans'},
       'zh-Hant': {label: '繁體中文', htmlLang: 'zh-Hant'},
     },
