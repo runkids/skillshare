@@ -416,7 +416,7 @@ targets:
       - prompts/review.md
 ```
 
-每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`；在專案中是 `.pi`。項目可以指向子資料夾，
+每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`（或 `PI_CODING_AGENT_DIR` 指向的資料夾）；在專案中是 `.pi`。項目可以指向子資料夾，
 但不能離開該資料夾：絕對路徑、`..`，以及連結到資料夾外的資料夾都會被拒絕。這個資料夾是工具自己的設定資料夾，
 例如 codex 的 `~/.codex`，或某個帳號的 [`config_dir`](#agent-config-dir)；skillshare 不知道時，則是 skills 資料夾的上一層。
 如果 Target 的資料夾會是你的家目錄或專案根目錄，就不會有 **+** 按鈕。

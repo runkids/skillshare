@@ -421,7 +421,7 @@ targets:
       - prompts/review.md
 ```
 
-Mỗi mục tương đối so với thư mục của công cụ: `~/.pi/agent` cho pi trong cấu hình
+Mỗi mục tương đối so với thư mục của công cụ: `~/.pi/agent` (hoặc thư mục mà `PI_CODING_AGENT_DIR` chỉ định) cho pi trong cấu hình
 toàn cục, `.pi` trong một dự án. Các mục có thể nêu tên một thư mục con, nhưng không thể rời khỏi thư mục đó:
 đường dẫn tuyệt đối, `..`, và các thư mục liên kết ra ngoài đều bị từ chối. Thư mục đó là
 thư mục cấu hình của chính công cụ, chẳng hạn `~/.codex` cho codex hoặc

@@ -133,7 +133,7 @@ export default function TargetList({
 
   const modeText = (o: ModeOption, tg: SharedInstructionsTarget) =>
     o.blocked
-      ? t(`instructions.mode.blocked.${o.blocked}`, { target: tg.name })
+      ? t(`instructions.mode.blocked.${o.blocked}`, { target: tg.no_import ?? tg.name })
       : t(`instructions.mode.${o.mode}`, { name, file: fileName(tg.path) });
 
   const row = (tg: SharedInstructionsTarget) => {

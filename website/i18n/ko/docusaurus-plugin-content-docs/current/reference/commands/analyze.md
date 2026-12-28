@@ -104,8 +104,8 @@ Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude가 skill을 로드하거나 사용자가 `/skill-name`을 입력함. 두 경우는 따로 집계됩니다 |
 | Codex | `~/.codex/sessions/` | Codex가 skill의 `SKILL.md`를 읽음 |
-| Pi | `~/.pi/agent/sessions/`와, `PI_CODING_AGENT_SESSION_DIR`이 가리키는 폴더(없으면 Pi 전역 `settings.json`의 절대 경로 또는 `~`로 시작하는 `sessionDir`) | Pi가 skill의 `SKILL.md`를 읽음 |
-| Oh My Pi | `~/.omp/agent/sessions/` 또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더 | OMP가 `skill://<name>` 또는 skill의 `SKILL.md`를 읽음. 서브에이전트 세션도 집계됩니다 |
+| Pi | `~/.pi/agent/sessions/`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 `sessions/`)와, `PI_CODING_AGENT_SESSION_DIR`이 가리키는 폴더(없으면 Pi 전역 `settings.json`의 절대 경로 또는 `~`로 시작하는 `sessionDir`) | Pi가 skill의 `SKILL.md`를 읽음 |
+| Oh My Pi | `~/.omp/agent/sessions/` 또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 `sessions/`(target 경로로 `~/.omp/agent/skills`가 저장된 경우 제외) | OMP가 `skill://<name>` 또는 skill의 `SKILL.md`를 읽음. 서브에이전트 세션도 집계됩니다 |
 
 `analyze`는 이 로그를 읽기만 합니다. hook을 설치하지 않고, 도구의 파일을 변경하지 않으며, 어디로도 아무것도 보내지 않습니다. 로그 파일 이름과 그 안에서 찾아낸 skill 폴더 및 시각을 skillshare의 cache 폴더(`usage/`)에 보관하므로, 다음 실행에서는 변경된 로그만 읽습니다. 이 폴더는 삭제해도 안전합니다. 두 번째 계정용 target은 자체 config 디렉터리에 있는 로그를 읽습니다.
 

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -66,8 +67,9 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 		writeCodedError(w, http.StatusBadRequest, "instructions_no_file", target+" has no instruction file", map[string]string{"target": target})
 		return
 	}
-	if err := config.ValidateImportMode(body.Mode, target, it.Import); err != nil {
-		writeCodedError(w, http.StatusBadRequest, "instructions_import_unavailable", err.Error(), map[string]string{"target": target})
+	reader := cmp.Or(it.NoImport, target)
+	if err := config.ValidateImportMode(body.Mode, reader, it.Import); err != nil {
+		writeCodedError(w, http.StatusBadRequest, "instructions_import_unavailable", err.Error(), map[string]string{"target": reader})
 		return
 	}
 	res := s.instructionsResolver()
@@ -99,6 +101,11 @@ func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, 
 	planned[i].Targets[j].Mode = mode
 	next := instructions.ExtraFile(planned[i], j, res)
 	validationErr := config.ValidateExtraConnections(planned, res.SourceDir, res.TargetDir, extras[i].Name)
+	if validationErr == nil && mode == "import" {
+		*s.sharedExtras() = planned
+		validationErr = s.validateSharedExtras(extras[i].Name)
+		*s.sharedExtras() = extras
+	}
 	if validationErr != nil {
 		if _, location := args["path"]; location {
 			label = next.Target

@@ -649,7 +649,8 @@ those are not portable by copying files between targets.
 An extra with `file` syncs one file from its source directory instead of the whole
 directory. Each target receives `<path>/<as>`, where `as` defaults to the `file`
 name. Use it for any tool that reads one file at a fixed path. For example, Pi
-appends `~/.pi/agent/APPEND_SYSTEM.md` to its system prompt; keep that text as
+appends `~/.pi/agent/APPEND_SYSTEM.md` (or the one in the folder `PI_CODING_AGENT_DIR`
+names) to its system prompt; keep that text as
 `system.md` in your dotfiles and link it in:
 
 ```yaml

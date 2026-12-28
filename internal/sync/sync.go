@@ -248,6 +248,10 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 			}
 			return StatusLinked
 		}
+		// The user's own link to a folder that links to the source gives the same files.
+		if IsSymlinkToSource(targetPath, sourcePath) && !goesThrough(sourcePath, targetPath) {
+			return StatusLinked
+		}
 		return StatusConflict
 	}
 
@@ -366,7 +370,13 @@ func SyncTarget(target config.TargetConfig, opts SkillRunOptions) error {
 	case StatusLinked:
 		relative := shouldUseRelative(projectRoot, sourcePath, sc.Path)
 		dest, _ := os.Readlink(sc.Path)
-		if !linkNeedsReformat(dest, relative) {
+		direct, err := utils.ResolveLinkTarget(sc.Path)
+		if err != nil {
+			return err
+		}
+		absSource, _ := filepath.Abs(sourcePath)
+		// A link that reaches the source through another link is the user's own: keep it.
+		if !linkNeedsReformat(dest, relative) || !utils.PathsEqual(direct, absSource) {
 			return nil
 		}
 		// Correct target but wrong format — recreate

@@ -104,14 +104,14 @@ func (c *Config) ValidateExtras(focus ...string) error {
 	if err := c.validateProjectExtraSources(source, focus...); err != nil {
 		return err
 	}
-	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath); err != nil {
+	if err := validateExtrasImportSupport(c.Extras, c.Targets, false, "", ExpandPath, c.savedImports); err != nil {
 		return err
 	}
 	// A project's extras land in its folder, so they meet its project-relative
 	// instruction paths, not the global ones.
 	for _, root := range slices.Sorted(maps.Keys(c.Projects)) {
 		inner, _ := c.ProjectExtras(root, c.Projects[root])
-		if err := validateExtrasImportSupport(inner, nil, true, ExpandPath(root), ExpandPath); err != nil {
+		if err := validateExtrasImportSupport(inner, nil, true, ExpandPath(root), ExpandPath, nil); err != nil {
 			return err
 		}
 	}
@@ -164,34 +164,75 @@ func (c *ProjectConfig) ValidateExtras(root string, focus ...string) error {
 	for _, t := range c.Targets {
 		targets[t.Name] = TargetConfig{Instructions: t.Instructions}
 	}
-	return validateExtrasImportSupport(c.Extras, targets, true, root, target)
+	return validateExtrasImportSupport(c.Extras, targets, true, root, target, nil)
 }
 
-func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string) error {
+// extraTargetFile is the file a single-file extra writes at a target.
+func extraTargetFile(extra ExtraConfig, target ExtraTargetConfig, targetDir func(string) string) string {
+	as := target.As
+	if as == "" {
+		as = extra.File
+	}
+	return filepath.Clean(filepath.Join(targetDir(target.Path), as))
+}
+
+// importFiles are the files that extras already fill in import mode.
+func importFiles(extras []ExtraConfig) map[string]bool {
+	files := map[string]bool{}
+	for _, extra := range extras {
+		for _, target := range extra.Targets {
+			if extra.File != "" && target.Mode == "import" {
+				files[extraTargetFile(extra, target, ExpandPath)] = true
+			}
+		}
+	}
+	return files
+}
+
+// validateExtrasImportSupport refuses import mode for a file whose tool does not read
+// @import lines. A tool's folder variable must not stop a saved config from syncing, so
+// with the variable set neither its folder nor the tool's own one refuses an import that
+// is saved. An import that is not in saved, so being added, is refused in both folders.
+func validateExtrasImportSupport(extras []ExtraConfig, targets map[string]TargetConfig, project bool, root string, targetDir func(string) string, saved map[string]bool) error {
 	// Include known tools even when their skills target is not configured.
 	known := DefaultTargets()
 	for name, tc := range targets {
 		known[name] = tc
+	}
+	// PI_CODING_AGENT_DIR gives Pi and OMP one file, and only OMP reads imports there. The
+	// one that is not configured must not refuse for the other, and adding it later must not
+	// stop an import saved until then.
+	readsImports := map[string]bool{}
+	for name, tc := range known {
+		if it, ok := TargetInstructions(name, tc, project); ok && it.Import && !project {
+			readsImports[filepath.Clean(it.Path)] = true
+		}
 	}
 	for name, tc := range known {
 		it, ok := TargetInstructions(name, tc, project)
 		if !ok {
 			continue
 		}
+		_, configured := targets[name]
 		file := it.Path
 		if project && !filepath.IsAbs(file) {
 			file = filepath.Join(root, file)
+		}
+		own := file
+		if !project {
+			own = ownInstructionsPath(name, tc, file)
 		}
 		for _, extra := range extras {
 			if extra.File == "" {
 				continue
 			}
 			for _, target := range extra.Targets {
-				as := target.As
-				if as == "" {
-					as = extra.File
+				dest := extraTargetFile(extra, target, targetDir)
+				if readsImports[dest] && (!configured || saved[dest]) {
+					continue
 				}
-				if filepath.Clean(filepath.Join(targetDir(target.Path), as)) == filepath.Clean(file) {
+				inOwn, inCurrent := dest == filepath.Clean(own), dest == filepath.Clean(file)
+				if inOwn && inCurrent || !saved[dest] && (inOwn || inCurrent) {
 					if err := ValidateImportMode(target.Mode, name, it.Import); err != nil {
 						return err
 					}

@@ -105,8 +105,8 @@ The counts come from the session logs these tools already keep on this computer:
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude loads the skill, or you type `/skill-name`. The two are counted separately |
 | Codex | `~/.codex/sessions/` | Codex reads the skill's `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/`, plus the folder `PI_CODING_AGENT_SESSION_DIR` names, or else an absolute or `~` `sessionDir` in Pi's global `settings.json` | Pi reads the skill's `SKILL.md` |
-| Oh My Pi | `~/.omp/agent/sessions/`, or the folder `PI_CODING_AGENT_DIR` names | OMP reads `skill://<name>`, or the skill's `SKILL.md`. Subagent sessions count too |
+| Pi | `~/.pi/agent/sessions/`, or `sessions/` in the folder `PI_CODING_AGENT_DIR` names, plus the folder `PI_CODING_AGENT_SESSION_DIR` names, or else an absolute or `~` `sessionDir` in Pi's global `settings.json` | Pi reads the skill's `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`, or `sessions/` in the folder `PI_CODING_AGENT_DIR` names, unless the target has `~/.omp/agent/skills` saved as its path | OMP reads `skill://<name>`, or the skill's `SKILL.md`. Subagent sessions count too |
 
 `analyze` only reads these logs. It installs no hook, changes no file of the tool, and sends nothing anywhere: it keeps the log file names and the skill folders and times it found in them in skillshare's cache folder (`usage/`), so the next run reads only the logs that changed. That folder is safe to delete. A target for a second account reads the logs in its own config directory.
 
