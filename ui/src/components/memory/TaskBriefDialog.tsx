@@ -11,7 +11,7 @@ import { Input } from '../Input';
 import Reveal from '../Reveal';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import PasteDialog, { PasteText } from './PasteDialog';
-import { briefNotes } from './memoryView';
+import { briefNotes, briefParts } from './memoryView';
 
 // The most the server takes. A search finds only a few passages, so they nearly always fit.
 const BUDGET = 20000;
@@ -48,13 +48,23 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
   });
   const { error, isFetching, isPlaceholderData } = result;
   const data = query ? result.data : undefined;
-  const notes = data ? briefNotes(data) : '';
-  const text = data && notes ? `${t('memory.brief.head', { task: data.task })}\n\n${notes}` : '';
+  const { notes, parts } = useMemo(() => {
+    const all = data ? briefNotes(data) : '';
+    // Each note is its own block, so one that is found, checked or unchecked moves and the others stay.
+    return { notes: all, parts: data && all ? briefParts(data, all) : [] };
+  }, [data]);
+  const head = data ? t('memory.brief.head', { task: data.task }) : '';
+  const text = notes ? `${head}\n\n${notes}` : '';
+  const shown = new Map(parts.map((part) => [part.key, part.text]));
+  // An unchecked note has no text any more; its closed block is what shrinks away.
+  const blocks = shown.has('all')
+    ? ['all']
+    : (data?.sections ?? []).filter((s) => shown.has(s.key) || s.excluded).map((s) => s.key);
   const ready = asked === query && !error && !isFetching && !isPlaceholderData && !!text;
 
   const pinned = data?.sections.some((section) => section.kind === 'pinned');
   const matches = data?.sections.filter((section) => section.kind === 'match') ?? [];
-  const list = useHeightMotion<HTMLUListElement>(result.data);
+  const list = useHeightMotion<HTMLUListElement>(data);
   const toggle = (key: string, on: boolean) => {
     setUnchecked((prev) => {
       const keys = prev.task === query ? prev.keys.filter((k) => k !== key) : [];
@@ -150,7 +160,14 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
             copyLabel={t('memory.brief.copy')}
             value={text}
             ready={ready}
-          />
+          >
+            <p className="mb-[1lh]">{head}</p>
+            {blocks.map((key) => (
+              <Reveal key={key} open={shown.has(key)}>
+                {shown.get(key)}
+              </Reveal>
+            ))}
+          </PasteText>
         </div>
       </Reveal>
       <Reveal open={!failure && !data} className="-mt-5 delay-100">

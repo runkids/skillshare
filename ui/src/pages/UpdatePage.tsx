@@ -65,6 +65,7 @@ import Button from '../components/Button';
 import DrawnCheck from '../components/DrawnCheck';
 import BusyStatus from '../components/BusyStatus';
 import ProgressBar from '../components/ProgressBar';
+import Reveal from '../components/Reveal';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
 import InstallAuditDialog from '../components/InstallAuditDialog';
@@ -1889,11 +1890,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                               </span>
                             </div>
                           </div>
-                          {trouble && open && message && (
-                            <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
+                          <Reveal open={Boolean(trouble && open && message)} className="-mt-2">
+                            <pre className="m-0 ml-[38px] mt-2 p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words">
                               {message}
                             </pre>
-                          )}
+                          </Reveal>
                         </div>
                       );
                     })}
@@ -1978,15 +1979,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                         key={unit.name}
                         className={`ss-r flex-wrap md:flex-nowrap ${selected.has(unit.name) ? 'sel' : ''} ${rowState}`}
                       >
-                        <Checkbox
-                          hideLabel
-                          label={unit.label}
-                          checked={selected.has(unit.name)}
-                          disabled={busy}
-                          onChange={() => toggle(unit.name)}
-                        />
-                        {unitIcon(unit)}
-                        {listName(unit)}
+                        <span className="ss-first">
+                          <span className="ss-lead">
+                            <Checkbox
+                              hideLabel
+                              label={unit.label}
+                              checked={selected.has(unit.name)}
+                              disabled={busy}
+                              onChange={() => toggle(unit.name)}
+                            />
+                            {unitIcon(unit)}
+                          </span>
+                          {listName(unit)}
+                        </span>
                         <div className="w-full flex flex-wrap items-center gap-2 pl-[66px] md:contents">
                           {riskTag(unit)}
                           {hasPreview && (

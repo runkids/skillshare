@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useHeightMotion } from '../../hooks/useHeightMotion';
 import { useT } from '../../i18n';
 import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
@@ -38,15 +37,17 @@ export function PasteText({
   copyLabel,
   value,
   ready = true,
+  children,
 }: {
   title: string;
   copyLabel: string;
   value: string;
   /** Off while the text is not yet the one asked for. */
   ready?: boolean;
+  /** The same text in blocks that come and go by themselves, in a box that keeps its height. */
+  children?: ReactNode;
 }) {
   const t = useT();
-  const box = useHeightMotion<HTMLDivElement>(value);
   return (
     <div className="overflow-hidden rounded-[var(--r-inner)] border border-line">
       <div className="flex items-center gap-3 border-b border-line bg-sunken py-2 ps-4 pe-2">
@@ -64,15 +65,14 @@ export function PasteText({
         />
       </div>
       <div
-        ref={box}
         dir="auto"
         role="region"
         tabIndex={0}
         aria-label={title}
         aria-busy={!ready}
-        className="max-h-[min(300px,26dvh)] min-h-[72px] overflow-y-auto px-4 py-3 text-[13px] leading-[1.7] whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:!-outline-offset-2"
+        className={`ss-old ${children ? 'h-[min(300px,26dvh)]' : 'max-h-[min(300px,26dvh)] min-h-[72px]'} overflow-y-auto px-4 py-3 text-[13px] leading-[1.7] whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:!-outline-offset-2`}
       >
-        {value}
+        {children ?? value}
       </div>
     </div>
   );

@@ -125,7 +125,7 @@ targets: [claude, cursor]
 | 取值 | 行为 |
 |-------|----------|
 | *(省略)* | 同步到所有 Target（默认） |
-| `[claude]` | 仅同步到名称匹配 "claude" 的 Target |
+| `claude`, `[claude]` | 仅同步到名称匹配 "claude" 的 Target |
 | `[claude, cursor]` | 同步到名称匹配任一项的 Target |
 
 **跨模式匹配：** 声明 `targets: [claude]` 的 Skill 也会匹配 Project mode 下的 `claude` Target，因为两者指向同一个 AI CLI。其他工具只有在当前同步的模式下默认 skills 文件夹相同时才会匹配：例如 `targets: [cursor]` 在 Project mode 下也会匹配 `codex`（两者都使用 `.agents/skills`），在 Global mode 下则不会。匹配依据 [target registry](/docs/reference/targets/supported-targets)。

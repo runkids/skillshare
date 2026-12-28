@@ -384,6 +384,22 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string, pr
 	return selection
 }
 
+// An explicit empty YAML list parses as nil (all tools). Invalid targets and
+// a lone unsupported wildcard must neither deploy nor prune a previous copy.
+func holdTarget(targets []string) bool {
+	return targets != nil && (len(targets) == 0 || (len(targets) == 1 && targets[0] == "*"))
+}
+
+func targetRestrictionWarning(targets []string) string {
+	if targets != nil && len(targets) == 0 {
+		return "invalid frontmatter targets. Check the YAML and use a target name or a list of names"
+	}
+	if slices.Contains(targets, "*") {
+		return "targets does not support the wildcard *. List target names or omit targets for all tools"
+	}
+	return ""
+}
+
 // FilterAgentsByTarget removes agents whose frontmatter targets field does not
 // include the given target name. Agents with nil Targets (no field declared)
 // pass through unconditionally. Uses the same explicit target matching as skill selection.

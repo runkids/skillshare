@@ -384,7 +384,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	if err != nil {
 		return nil, err
 	}
-	validTargetNames := resolution.ValidTargetNames()
+	validTargetNames := resolution.NamesToKeep("copy", targetPath, manifest)
 	legacyNames := resolution.LegacyNames("copy", targetPath, manifest)
 
 	var empty *EmptySources
