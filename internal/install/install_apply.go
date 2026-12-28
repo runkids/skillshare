@@ -925,6 +925,28 @@ func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest strin
 	return nil
 }
 
+// Use the recorded source rather than a destination name supplied by an update.
+func (meta *SkillMeta) setSkillFilter(dir string, skills []SkillInfo, opts ParseOptions) {
+	if len(skills) < 2 {
+		return
+	}
+	rootName := filepath.Base(meta.Subdir)
+	if meta.Subdir == "" {
+		source, err := ParseSourceWithOptions(meta.Source, opts)
+		if err != nil {
+			return
+		}
+		rootName = source.Name
+	}
+	applySkillInstallNames(skills, dir, rootName)
+	for _, skill := range skills {
+		if skill.Path == "." {
+			meta.SkillFilter = skill.Name
+			return
+		}
+	}
+}
+
 func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, fullSource, fullSubdir string, opts InstallOptions) error {
 	source := &Source{
 		Type:     discovery.Source.Type,
@@ -943,16 +965,11 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	// name among only its descendants, before --name changes the destination.
 	if discovery.Source.IsGit() {
 		if children := descendantSkillPaths(discovery, skill); len(children) > 0 {
-			rootName := discovery.Source.Name
-			if fullSubdir != "" {
-				rootName = filepath.Base(fullSubdir)
-			}
 			scoped := []SkillInfo{{Path: "."}}
 			for rel := range children {
 				scoped = append(scoped, SkillInfo{Path: rel})
 			}
-			applySkillInstallNames(scoped, filepath.Join(sourceRoot, fullSubdir), rootName)
-			meta.SkillFilter = scoped[0].Name
+			meta.setSkillFilter(filepath.Join(sourceRoot, fullSubdir), scoped, opts.ParseOptions)
 		}
 	}
 	if discovery.CommitHash != "" {

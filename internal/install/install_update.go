@@ -219,6 +219,12 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	updatedMeta := readTempUpdateMeta(tempDir)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
+		// A direct reinstall copies the whole tree. Resolve the selector before
+		// keepInstalledShape removes children: their names can affect the root.
+		if updatedMeta.SkillFilter == "" && entry != nil && entry.SkillFilter != "" && source.IsGit() &&
+			entry.Subdir == updatedMeta.Subdir && repoURLsMatch(entry.RepoURL, updatedMeta.RepoURL) {
+			updatedMeta.setSkillFilter(tempDest, discoverSkillsIn(tempDest, tempDest, true), opts.ParseOptions)
+		}
 		if !source.IsGit() && updatedMeta.Layout == LayoutDirectory && entry.leavesOutNestedSkills() {
 			updatedMeta.Layout = LayoutOwnFiles
 		}
@@ -336,6 +342,7 @@ func readTempUpdateMeta(tempDir string) *SkillMeta {
 		InstalledAt: entry.InstalledAt,
 		RepoURL:     entry.RepoURL,
 		Subdir:      entry.Subdir,
+		SkillFilter: entry.SkillFilter,
 		Version:     entry.Version,
 		TreeHash:    entry.TreeHash,
 		FileHashes:  entry.FileHashes,

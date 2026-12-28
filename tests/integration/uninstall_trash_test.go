@@ -163,6 +163,15 @@ func TestUninstall_ReinstallPreservesSelection(t *testing.T) {
 				source += "//skills"
 			}
 			for _, opt := range []string{"--dry-run", "--force"} {
+				if opt == "--force" && strings.HasPrefix(tc.flags, "--skill ") {
+					if tc.name == "root" {
+						testutil.RunGit(t, repo, "checkout", "develop")
+						sb.WriteFile(filepath.Join(folder, "SKILL.md"), "---\nname: renamed\n---\n# Updated")
+						testutil.RunGit(t, repo, "commit", "-am", "Rename root skill")
+						tc.flags = "--skill renamed --branch develop --name root --into tools"
+					}
+					sb.RunCLI("update", "tools/"+tc.name).AssertSuccess(t)
+				}
 				result := sb.RunCLI("uninstall", "tools/"+tc.name, opt)
 				result.AssertSuccess(t)
 				result.AssertOutputContains(t, " "+tc.flags)
