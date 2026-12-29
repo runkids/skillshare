@@ -11,6 +11,7 @@ skillshare trash list                    # Interactive TUI (in TTY)
 skillshare trash list --no-tui           # Plain text output
 skillshare trash restore my-skill        # Restore from trash
 skillshare trash restore my-skill -p     # Restore in project mode
+skillshare trash restore -p -- -local    # 結束選項解析，允許名稱以 - 開頭
 skillshare trash delete my-skill         # Permanently delete from trash
 skillshare trash empty                   # Empty the trash
 skillshare trash agents list             # List trashed agents
@@ -50,6 +51,8 @@ skillshare trash agents empty            # Empty agent trash only
 skillshare trash --all empty             # Empty both
 ```
 
+只有 `list` 和 `ls` 可以把類型放在子命令後面，例如 `skillshare trash list agents`。類型只能指定一次。
+
 使用 `--all` 時，`restore` 和 `delete` 會同時在 skills 和 agents 中尋找名稱。如果 trash 裡的 skill 和 agent 同名，指令不會做任何變更，並以 exit code 1 結束；這時請用 `trash skills` 或 `trash agents` 取代 `--all` 來指定其中一個，例如 `skillshare trash agents restore tutor`。`restore`、`delete` 和 `empty` 也不接受 `--all` 與 `skills` 或 `agents` 同時使用。
 
 ## 子指令
@@ -77,6 +80,8 @@ Trash
 
 ### restore
 
+CLI 會還原或刪除同名項目中最新的版本。儀表板只處理選取的版本。如果該版本已不存在，請重新整理清單。
+
 把最近一次 trash 中的版本還原回 source 目錄：
 
 ```bash
@@ -92,6 +97,10 @@ Next
 ```
 
 對於 agents，還原提示會建議改用 `skillshare sync agents`。
+
+從已解包的外掛取消勾選某個技能後，若從垃圾桶還原該技能，它會成為獨立技能。下次更新外掛時會保留它。
+
+`plugin-copies/` 之下的項目是 [`plugin prune`](./plugin.md#prune-copies) 移過來的 plugin 舊副本。它們與 skills 列在一起，`restore` 會把副本放回 Skillshare 的 state 資料夾，而不是 source，因此不需要 sync。
 
 `replaced-by-init/<tool>/` 之下的資料夾是例外：它們是 [`init`](./init.md) 把工具裡的資料夾換成連結時移入的，而 source 已經有相同的 skill，所以 `restore` 拒絕還原。需要時請從 trash 資料夾手動複製回去。
 
@@ -147,6 +156,7 @@ skillshare trash agents empty
 
 | Flag | Description |
 |------|-------------|
+| `--` | 結束選項；允許 `restore` 或 `delete` 的名稱以 `-` 開頭 |
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
 | `--force, -f` | `empty`：略過確認 |

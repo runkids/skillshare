@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -39,6 +39,7 @@ import TargetPiExtensions from '../components/targets/TargetPiExtensions';
 import { isOmpTarget, ompExtensionsApi } from '../api/ompExtensions';
 import { isPiTarget, piExtensionsApi } from '../api/piExtensions';
 import { hookAgentOf, hookCount, scopePaths } from '../components/hooks/hooksView';
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import TargetInstructions from '../components/instructions/TargetInstructions';
 import AddFileDialog from '../components/targetFiles/AddFileDialog';
 import FileTabMenu from '../components/targetFiles/FileTabMenu';
@@ -169,6 +170,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
   const saved = draftOf(target);
   const [draft, setDraft] = useState<Draft>(saved);
   const [saving, setSaving] = useState(false);
+  const removed = useRef(false);
   const [removing, setRemoving] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const [stoppingSkills, setStoppingSkills] = useState(false);
@@ -261,7 +263,8 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
     setSaving(true);
     try {
       await api.updateTarget(target.name, payload);
-      void invalidate(queryClient, 'targetsChanged');
+      // The refreshed target is the baseline for the unsaved settings guard.
+      await invalidate(queryClient, 'targetsChanged');
       toast(t('targetDetail.saved', { name: target.name }), 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -851,11 +854,27 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         </RailLayout>
       )}
 
+      {/* Settings survive ordinary tab switches. File editors need their own router blocker. */}
+      {dirty && tab !== 'instructions' && tab !== 'file' && (
+        <UnsavedChangesGuard
+          shouldBlock={({ currentLocation, nextLocation }) => {
+            if (removed.current) return false;
+            const nextTab = new URLSearchParams(nextLocation.search).get('tab');
+            return (
+              currentLocation.pathname !== nextLocation.pathname ||
+              nextTab === 'instructions' ||
+              nextTab === 'file'
+            );
+          }}
+          onDiscard={() => setDraft(saved)}
+        />
+      )}
       {removing && (
         <RemoveTargetDialog
           target={target}
           onClose={() => setRemoving(false)}
           onRemoved={(warnings) => {
+            removed.current = true;
             void invalidate(queryClient, 'targetsChanged');
             toast(t('targets.targetRemoved', { name: target.name }), 'success');
             warnings.forEach((warning) => toast(warning, 'warning'));

@@ -1,6 +1,9 @@
 package check
 
 import (
+	"errors"
+	"io/fs"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -27,35 +30,45 @@ type AgentCheckResult struct {
 	// recorded no branch. Only the dashboard links with it, so check --json
 	// leaves it out.
 	DefaultBranch string `json:"-"`
+	// LocalSourceChanged marks a drifted agent whose local source changed too.
+	// Unlike UpstreamChanged there is no recorded version to merge from.
+	LocalSourceChanged bool `json:"-"`
+	// localHash is the recorded hash of an agent installed from a local folder.
+	localHash string
 	// treeHash is the git blob hash of the agent file it was installed from.
 	treeHash string
+}
+
+// versionUnknownNote is the message of an agent with a source and no recorded
+// version: an update could take an edit for an older version and overwrite it.
+func versionUnknownNote(name string) string {
+	into := ""
+	if group := path.Dir(name); group != "." {
+		into = " --into " + group
+	}
+	return "installed version unknown, so it is not updated; install it again from its source with --force" + into + " to follow it, which replaces local edits"
 }
 
 // CheckAgents scans the agents source directory for installed agents and
 // compares their file hashes against metadata to detect drift.
 // Uses resource.AgentKind{}.Discover() to recurse into subdirectories.
-func CheckAgents(agentsDir string) []AgentCheckResult {
+// store holds the metadata, nil to read it from agentsDir.
+func CheckAgents(agentsDir string, store *install.MetadataStore) []AgentCheckResult {
 	discovered, err := resource.AgentKind{}.Discover(agentsDir)
 	if err != nil {
 		return nil
 	}
-	return checkDiscoveredAgents(agentsDir, discovered)
+	return CheckDiscoveredAgents(agentsDir, store, discovered)
 }
 
-// CheckAllAgents is CheckAgents including agents in .agentignore'd folders.
-// Use it only to resolve agents the user names, which list shows as disabled.
-func CheckAllAgents(agentsDir string) []AgentCheckResult {
-	discovered, err := resource.AgentKind{}.DiscoverAll(agentsDir)
-	if err != nil {
-		return nil
+// CheckDiscoveredAgents checks the supplied agents against their installed metadata.
+// store is as for CheckAgents.
+func CheckDiscoveredAgents(agentsDir string, store *install.MetadataStore, discovered []resource.DiscoveredResource) []AgentCheckResult {
+	var loadErr error
+	if store == nil {
+		// Load centralized metadata store (auto-migrates any lingering sidecars).
+		store, loadErr = install.LoadMetadata(agentsDir)
 	}
-	return checkDiscoveredAgents(agentsDir, discovered)
-}
-
-func checkDiscoveredAgents(agentsDir string, discovered []resource.DiscoveredResource) []AgentCheckResult {
-
-	// Load centralized metadata store (auto-migrates any lingering sidecars).
-	store, loadErr := install.LoadMetadata(agentsDir)
 
 	repos := map[string]AgentCheckResult{} // a tracked repo is checked once for all its agents
 	var results []AgentCheckResult
@@ -157,7 +170,11 @@ func checkOneAgent(store *install.MetadataStore, sourcePath, relPath string) Age
 	// Compare file hash
 	if entry.FileHashes == nil || entry.FileHashes[fileName] == "" {
 		result.Status = "local"
+		result.Message = versionUnknownNote(filepath.ToSlash(key))
 		return result
+	}
+	if entry.IsLocalSource() {
+		result.localHash = entry.FileHashes[fileName]
 	}
 
 	currentHash, err := utils.FileHashFormatted(sourcePath)
@@ -175,6 +192,35 @@ func checkOneAgent(store *install.MetadataStore, sourcePath, relPath string) Age
 	}
 
 	return result
+}
+
+// CompareLocalAgentSources checks the agents installed from a local folder
+// against the file they were installed from. projectRoot is the base of
+// relative sources; "" in global mode.
+func CompareLocalAgentSources(results []AgentCheckResult, projectRoot string) {
+	for i := range results {
+		r := &results[i]
+		if r.localHash == "" || r.Status == "error" {
+			continue
+		}
+		path, ok := install.RecordedLocalPath(r.Source, projectRoot)
+		if !ok {
+			continue
+		}
+		hash, err := utils.FileHashFormatted(path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			r.Status, r.Message = "error", "local source not found: "+path
+		case err != nil:
+			r.Status, r.Message = "error", "cannot read local source: "+err.Error()
+		case hash == r.localHash:
+		case r.Status == "up_to_date":
+			r.Status, r.Message = "update_available", "local source changed"
+		case r.Status == "drifted":
+			r.LocalSourceChanged = true
+			r.Message += "; its source changed too (update it with --force to replace your edits)"
+		}
+	}
 }
 
 // agentRemotes groups the agents that have RepoURL + Version by the remote

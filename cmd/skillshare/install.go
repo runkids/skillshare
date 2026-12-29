@@ -58,6 +58,7 @@ type installLogSummary struct {
 	Warnings        []string
 	PlannedSkills   []installPlannedSkill
 	TrackedRepo     string   // name of the repo a --track install added or found
+	TrackedAgents   bool     // TrackedRepo is an agent repo
 	SkillsOnly      []string // the skills in the two lists above, once WithAgents
 	WithAgents      bool     // the lists above may also name agents
 	DryRun          bool
@@ -139,6 +140,7 @@ func firstError(errs ...error) error {
 // parseInstallArgs parses install command arguments
 func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	result := &installArgs{}
+	skillsOnly := false // --kind skill was given; -a sets the kind itself
 
 	i := 0
 	for i < len(args) {
@@ -193,25 +195,26 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 				return nil, false, fmt.Errorf("--kind must be 'skill' or 'agent', got %q", args[i])
 			}
 			result.opts.Kind = kind
+			skillsOnly = kind == "skill"
 		case arg == "--agent" || arg == "-a":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
 			}
 			i++
-			result.opts.AgentNames = strings.Split(args[i], ",")
+			result.opts.AgentNames = append(result.opts.AgentNames, strings.Split(args[i], ",")...)
 			result.opts.Kind = "agent"
 		case arg == "--skill" || arg == "-s":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--skill requires a value")
 			}
 			i++
-			result.opts.Skills = strings.Split(args[i], ",")
+			result.opts.Skills = append(result.opts.Skills, strings.Split(args[i], ",")...)
 		case arg == "--exclude":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--exclude requires a value")
 			}
 			i++
-			result.opts.Exclude = strings.Split(args[i], ",")
+			result.opts.Exclude = append(result.opts.Exclude, strings.Split(args[i], ",")...)
 		case arg == "--into":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--into requires a value")
@@ -289,6 +292,9 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	if result.opts.HasSkillFilter() && result.opts.Track {
 		return nil, false, fmt.Errorf("--skill cannot be used with --track")
 	}
+	if result.opts.HasAgentFilter() && skillsOnly {
+		return nil, false, fmt.Errorf("--agent cannot be used with --kind skill")
+	}
 	if result.opts.HasAgentFilter() && result.opts.Track {
 		return nil, false, fmt.Errorf("--agent cannot be used with --track")
 	}
@@ -357,7 +363,7 @@ func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
 	return agentsDir
 }
 
-// ensureIntoDirExists creates the Into subdirectory if opts.Into is set. It
+// ensureIntoDirExists validates --into and creates it only on apply. It
 // first refuses a folder an install must not land in: inside a skill or inside
 // a tracked checkout. Links are sourcefs's to follow or refuse.
 func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
@@ -366,6 +372,18 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	}
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
+	}
+	if opts.DryRun {
+		root, err := sourcefs.Open(sourceDir, opts.SourceFollow)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		// Check the group as a parent so a followed top-level link stays valid.
+		return root.CheckParent(filepath.Join(opts.Into, "SKILL.md"))
 	}
 	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
@@ -559,12 +577,13 @@ func dispatchInstall(source *install.Source, cfg *config.Config, opts install.In
 		return handleTrackedRepoInstall(source, cfg, opts)
 	}
 
-	if source.IsGit() || source.Type == install.SourceTypeArchive {
+	// A local folder is copied as one skill, unless the flags pick something out of it.
+	picks := opts.HasSkillFilter() || opts.HasAgentFilter() || opts.IsAgentMode()
+	if source.IsGit() || source.Type == install.SourceTypeArchive || source.Type == install.SourceTypeLocalPath && picks {
 		return handleGitInstall(source, cfg, opts)
 	}
 
-	// handleDirectInstall refuses an agent request, so no skill name is needed.
-	if source.Type == install.SourceTypeLocalPath && !opts.IsAgentMode() && !opts.HasAgentFilter() {
+	if source.Type == install.SourceTypeLocalPath {
 		skill := install.SkillInfo{Name: install.DefaultSkillName(source.Path, source.Name), Path: "."}
 		name, err := install.ExistingSkillInstallName(cfg.EffectiveSkillsSource(), source, skill, opts)
 		if err != nil {
@@ -677,7 +696,7 @@ func cmdInstall(args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 	if parsed.opts.AuditThreshold == "" {
-		parsed.opts.AuditThreshold = cfg.Audit.BlockThreshold
+		parsed.opts.AuditThreshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 
 	parsed.opts.SourceFollow = cfg.SkillsWalk().Follow
@@ -764,6 +783,11 @@ func cmdInstall(args []string) error {
 			ui.Warning("Failed to load metadata: %v", storeErr)
 		} else if rErr := config.ReconcileGlobalSkills(cfg, store); rErr != nil {
 			ui.Warning("Failed to reconcile global skills config: %v", rErr)
+		}
+		if summary.TrackedAgents || parsed.opts.IsAgentMode() {
+			if rErr := recordGlobalAgentRepos(cfg.EffectiveAgentsSource(), source, summary); rErr != nil {
+				ui.Warning("Failed to record tracked agent repos: %v", rErr)
+			}
 		}
 	}
 	logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)
@@ -868,7 +892,7 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 }
 
 func printInstallHelp() {
-	printHelp("skillshare install [source|skill-name] [options]", "Install skills from a local path, git repository, or global config.\nWhen run with no arguments, installs all skills listed in config.yaml.\nWhen using --update or --force with a skill name, skillshare uses stored metadata to resolve the source.",
+	printHelp("skillshare install [source|skill-name] [options]", "Install skills from a local path, git repository, or global config.\nWhen run with no arguments, installs the recorded skills and agents that are missing.\nWhen using --update or --force with a skill name, skillshare uses stored metadata to resolve the source.",
 		helpGroup{title: "Sources", rows: []helpRow{
 			{"user/repo", "GitHub shorthand (expands to github.com/user/repo)"},
 			{"user/repo/path/to/skill", "GitHub shorthand with subdirectory"},
@@ -876,7 +900,7 @@ func printInstallHelp() {
 			{"github.com/user/repo/path", "Subdirectory in GitHub repo (direct install)"},
 			{"https://github.com/...", "HTTPS git URL"},
 			{"git@github.com:...", "SSH git URL"},
-			{"~/path/to/skill", "Local directory"},
+			{"~/path/to/skill", "Local directory, copied as one skill; --skill, --agent and\n--kind agent pick from inside it"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--name <name>", "Override installed name when exactly one skill is installed"},
@@ -886,8 +910,8 @@ func printInstallHelp() {
 			{"-u, --update", "Update existing (git pull if possible, else reinstall)"},
 			{"-b, --branch <ref>", "Git branch, tag, or commit SHA to install from (default: remote default)"},
 			{"-t, --track", "Keep a Git checkout for updates; no selection prompt.\nCannot combine with --all, --yes, --skill, or --agent"},
-			{"-a, --agent <names>", "Select specific agents from a multi-agent repo (comma-separated)"},
-			{"-s, --skill <names>", "Select specific skills from multi-skill repo (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},
+			{"-a, --agent <names>", "Select specific agents from a repo or local folder (comma-separated);\ninstalls no skills unless --skill is given too"},
+			{"-s, --skill <names>", "Select specific skills from a repo or local folder (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},
 			{"--exclude <names>", "Skip specific skills during install (comma-separated;\nsupports glob patterns like \"test-*\")"},
 			{"--all", "Install all discovered skills without the selection prompt"},
 			{"-y, --yes", "Auto-accept all prompts (equivalent to --all for multi-skill repos); audit findings are still asked about"},
@@ -896,7 +920,7 @@ func printInstallHelp() {
 			{"--audit-verbose", "Show full audit finding lines (default: compact summary)"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block install by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i)"},
-			{"--frozen", "With -p and no source: fail unless every remote skill matches\n.skillshare/skills.lock.json, and never write it"},
+			{"--frozen", "With -p and no source: fail unless every remote skill and tracked agent repo\nmatches its lock in .skillshare, and never write one"},
 			{"--json", "Noninteractive JSON; selects all unless --skill/--agent is given.\nExisting items require --force to overwrite; audit blocking still applies"},
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -944,9 +968,9 @@ func printInstallHelp() {
 			"Complete native plugins use plugin discover/add/check/update, not install --track.",
 		),
 		helpGroup{title: "Install from config (no arguments)", examples: true, rows: []helpRow{
-			{"skillshare install", "Install all skills from config.yaml"},
+			{"skillshare install", "Install the skills and agents of config.yaml that are missing"},
 			{"skillshare install --dry-run", "Preview config-based install"},
-			{"skillshare install -p --frozen", "CI: fail if a skill does not match the lockfile"},
+			{"skillshare install -p --frozen", "CI: fail if something does not match its lockfile"},
 		}},
 		helpGroup{title: "Update existing skills", examples: true, rows: []helpRow{
 			{"skillshare install my-skill --update", "Update using stored source"},

@@ -12,6 +12,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	syncpkg "skillshare/internal/sync"
 )
 
 // newTestServerWithExtras creates a test server with pre-configured extras
@@ -1052,6 +1053,42 @@ func TestBuildExtrasDiffItems_SymlinkModeReportsTheFolder(t *testing.T) {
 	}
 }
 
+func TestBuildExtrasDiffItems_LinkElsewhereNeedsForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		sourceDir, targetDir, other := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "own.md")
+		for _, path := range []string{filepath.Join(sourceDir, "a.md"), other} {
+			if err := os.WriteFile(path, []byte(path), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Symlink(other, filepath.Join(targetDir, "a.md")); err != nil {
+			t.Fatal(err)
+		}
+
+		items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, mode, false, nil)
+		want := []extrasDiffItem{{Action: "update", File: "a.md", Reason: syncpkg.ForeignExtraLinkReason}}
+		if !reflect.DeepEqual(items, want) {
+			t.Errorf("%s: got %+v, want %+v", mode, items, want)
+		}
+	}
+}
+
+func TestBuildExtrasDiffItems_LinkToTheFileTheSourceLinksToIsSynced(t *testing.T) {
+	sourceDir, targetDir, other := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "own.md")
+	if err := os.WriteFile(other, []byte("own"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{sourceDir, targetDir} {
+		if err := os.Symlink(other, filepath.Join(dir, "a.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "merge", false, nil); len(items) != 0 {
+		t.Errorf("got %+v, want none", items)
+	}
+}
+
 func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 	sourceDir := t.TempDir()
 	targetDir := t.TempDir()
@@ -1068,6 +1105,47 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 	}
 	if items[0].Action != "update" || items[0].Reason != "content differs" {
 		t.Fatalf("expected content update item, got %+v", items[0])
+	}
+}
+
+func TestHandleExtrasDiff_TransformCollision(t *testing.T) {
+	for _, tc := range []struct {
+		name, second string
+		flatten      bool
+	}{
+		{"flat", "b/intro.rst", true},
+		{"nested", "a/intro.rst", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []string{"a/intro.md", tc.second}
+			extras := []config.ExtraConfig{{
+				Name:    "agents",
+				Targets: []config.ExtraTargetConfig{{Path: t.TempDir(), Mode: "copy", Extension: "to-toml", Flatten: tc.flatten}},
+			}}
+			s, source := newTestServerWithExtras(t, extras, "")
+			writeExtensionWithDescription(t, filepath.Join(filepath.Dir(config.ConfigPath()), "extensions"), "to-toml", "identity to toml")
+			for _, file := range files {
+				path := filepath.Join(config.ResolveExtrasSourceDir(extras[0], "", source), file)
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(file), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff?name=agents", nil))
+			var resp struct {
+				Extras []extrasDiffEntry `json:"extras"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Extras) != 1 {
+				t.Fatalf("unexpected diff: %s (%v)", rr.Body.String(), err)
+			}
+			items := resp.Extras[0].Items
+			if len(items) != 1 || items[0].Action != "create" || items[0].File != files[0] {
+				t.Fatalf("expected only %s to be created, got %+v", files[0], items)
+			}
+		})
 	}
 }
 
@@ -1282,5 +1360,19 @@ func TestHandleExtrasCreate_SingleFileTargetHeld(t *testing.T) {
 	}
 	if len(s.cfg.Extras) != 1 {
 		t.Errorf("extras after rejected create = %+v, want unchanged", s.cfg.Extras)
+	}
+}
+
+func TestExtrasRejectRelativeGlobalSource(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s, _ := newTestServerWithExtras(t, []config.ExtraConfig{{
+		Name: "rules", Source: "./rules", Targets: []config.ExtraTargetConfig{{Path: t.TempDir()}},
+	}}, "")
+	for method, path := range map[string]string{http.MethodGet: "/api/extras/diff", http.MethodPost: "/api/extras/sync"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, nil))
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "absolute") {
+			t.Errorf("%s: got %d %s", path, rr.Code, rr.Body.String())
+		}
 	}
 }

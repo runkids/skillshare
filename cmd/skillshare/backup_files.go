@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/theme"
@@ -92,6 +93,9 @@ func projectFileScope(root string) ([]string, error) {
 func inFileScope(scope []string, path string) bool {
 	if len(scope) == 0 {
 		return true
+	}
+	if sync.IsHandoffPath(path) {
+		return memory.OwnsHandoffPath(scope[0], path)
 	}
 	for _, dir := range scope {
 		if sync.PathInside(dir, path) {
@@ -191,7 +195,7 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 			return err
 		}
 		if st := sync.CurrentFileState(abs); st.LinkTo != "" && !unlink {
-			return fmt.Errorf("%s is a link to %s; add --unlink to replace it with a regular file", abs, st.LinkTo)
+			return fmt.Errorf("%s is a link to %s; add --unlink to replace the link", abs, st.LinkTo)
 		}
 		ui.Done(ui.MarkNone, fmt.Sprintf("Would restore %s to version %s", utils.FoldHomePath(abs), v.ID), 0)
 		ui.Note(fmt.Sprintf("%s · %s", fileVersionLabel(v), v.Time.Format("2006-01-02 15:04:05")))
@@ -203,7 +207,7 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 	saved, err := sync.RestoreFileBackup(abs, id, unlink)
 	var linkErr *sync.FileBackupLinkError
 	if errors.As(err, &linkErr) {
-		return fmt.Errorf("%s is a link to %s; add --unlink to replace it with a regular file", linkErr.Path, linkErr.LinkTo)
+		return fmt.Errorf("%s is a link to %s; add --unlink to replace the link", linkErr.Path, linkErr.LinkTo)
 	}
 	e := oplog.NewEntry("restore", statusFromErr(err), time.Since(start))
 	e.Args = map[string]any{"action": "restore-file", "path": abs, "id": id}
@@ -232,9 +236,9 @@ func printBackupFilesHelp() {
 			{"restore <path> <id>", "Put a version back; the current content is saved first"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"-p, --project", "Only files in the current project or its skills and agents sources"},
+			{"-p, --project", "Only project files, skills and agents sources, and this checkout’s handoffs"},
 			{"-g, --global", "All files (default outside a project)"},
-			{"--unlink", "Replace a symlink at <path> with a regular file"},
+			{"--unlink", "Replace a symlink at <path>"},
 			{"-n, --dry-run", "Preview the restore without changing anything"},
 		}},
 		helpGroup{title: "Version IDs", rows: []helpRow{

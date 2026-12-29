@@ -46,6 +46,7 @@ Most commands route through `parseModeArgs()` for global (`-g`) or project (`-p`
 - Structured-output stdout must remain machine-readable; progress, spinners, and diagnostics must not contaminate JSON.
 - When adding or changing a flag, inspect `--help`, completions, website command documentation, and tests.
 - Completions are five hand-written scripts (`cmd/skillshare/completion_{bash,zsh,fish,powershell,nushell}.go`) that do not read the CLI's dispatch, so they drift silently. Any new or renamed command, subcommand, or flag must be added to all five in the same change; the literal-content check in `tests/integration/completion_test.go` should name it. Installed completions are a copy, so users only see changes after rerunning `skillshare completion <shell> --install`.
+- Expand a pattern in a skill name with `exactOrGlob` (`cmd/skillshare/helpers.go`): an item called exactly that wins over what it matches.
 - Noninteractive automation should use explicit flags. Never treat `--force` as a universal prompt bypass.
 
 ## Mutating Behavior
@@ -53,6 +54,8 @@ Most commands route through `parseModeArgs()` for global (`-g`) or project (`-p`
 Operations that change configuration, sources, targets, or managed files must:
 
 - follow existing dry-run, backup, rollback, and conflict-handling patterns;
+- in project mode, take `lockProjectChange` (dashboard: `changesProject` or `lockProject`) before the first read when they change install records, so parallel commands do not overwrite each other. The lock is not reentrant: only the outermost command takes it, once, and previews skip it;
+- in project mode, open `config.OpenProjectAgents` before changing agents, then `Reconcile` or `Forget`: `config.yaml` and `agents.lock.json` follow;
 - write an oplog entry to `operations.log` with the operation, status, duration, and necessary arguments;
 - send security scan events to the audit log rather than the regular operation log;
 - preserve path validation, scope checks, and ownership checks;

@@ -477,7 +477,7 @@ func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
 	mustWrite(t, filepath.Join(tgt, "edited.md"), "my own")
 
 	defer SetFileLinksForTest(true)()
-	action := AgentCopyActions("merge", tgt)
+	action := AgentCopyActions("merge", tgt, agents)
 	if err := RemoveManifest(tgt); err != nil {
 		t.Fatal(err)
 	}

@@ -506,6 +506,13 @@ func (m *arModel) execMutation(fn func() error, successMsg string) {
 
 // togglePattern toggles all rules in the selected pattern.
 func (m *arModel) togglePattern(item arHeaderItem) {
+	if m.patternBuiltinOff(item.group.Pattern) {
+		// Its rules only look disabled, so a toggle would "enable" them
+		// and drop the disables saved for when the switch is back on.
+		m.flashMsg = theme.Warning().Render("! " + builtinOffHint)
+		m.flashTicks = 3
+		return
+	}
 	allEnabled := item.group.Disabled == 0
 	action := "Enabled"
 	logAction := "enable"
@@ -551,6 +558,17 @@ func (m *arModel) togglePattern(item arHeaderItem) {
 	)
 }
 
+// patternBuiltinOff reports whether the built-in rules switch keeps a rule
+// of the pattern off.
+func (m *arModel) patternBuiltinOff(pattern string) bool {
+	for _, r := range m.allRules {
+		if r.Pattern == pattern && r.BuiltinOff {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *arModel) rulesWithoutPattern() []string {
 	var ids []string
 	for _, r := range m.allRules {
@@ -563,6 +581,12 @@ func (m *arModel) rulesWithoutPattern() []string {
 
 // toggleRule toggles a single rule.
 func (m *arModel) toggleRule(item arRuleItem) {
+	if item.rule.BuiltinOff {
+		// Its own override would not apply while the switch is off.
+		m.flashMsg = theme.Warning().Render("! " + builtinOffHint)
+		m.flashTicks = 3
+		return
+	}
 	newEnabled := !item.rule.Enabled
 	action := "Enabled"
 	logAction := "enable"
@@ -879,6 +903,9 @@ func (m arModel) renderRuleDetail(item arRuleItem) string {
 	statusStr := theme.Success().Render("enabled")
 	if !r.Enabled {
 		statusStr = theme.Danger().Render("disabled")
+	}
+	if r.BuiltinOff {
+		statusStr = theme.Danger().Render("disabled") + " " + theme.Dim().Render("(built-in rules off)")
 	}
 	sourceLabel := r.Source
 	switch r.Source {

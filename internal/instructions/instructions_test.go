@@ -136,6 +136,22 @@ func newResolver(sourceDir string) Resolver {
 	}
 }
 
+func TestAssign_GooseDefaultsToCopy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src := t.TempDir()
+	write(t, filepath.Join(src, "personal", "AGENTS.md"), "p\n")
+	extras := []config.ExtraConfig{{Name: "personal", File: "AGENTS.md"}}
+	target := Target{Name: "goose", File: filepath.Join(t.TempDir(), ".goosehints")}
+
+	extras, err := Assign(extras, target, []string{"personal"}, newResolver(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := extras[0].Targets[0].Mode; mode != "copy" {
+		t.Errorf("saved mode = %q, want copy", mode)
+	}
+}
+
 func TestAssign_ImportTargetTakesSeveralAndRestores(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	src, home := t.TempDir(), t.TempDir()
@@ -411,5 +427,28 @@ func TestAssignments_DirectoryInTheWay(t *testing.T) {
 	got := Assignments(extras, target, r)
 	if len(got) != 1 || got[0].Reason != ReasonDirectory {
 		t.Fatalf("Assignments = %+v, want reason %q", got, ReasonDirectory)
+	}
+}
+
+func TestAssign_LinkKeepsSiblingBlock(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src, dir := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(src, "rules", AgentsFile), "rule\n")
+	r := newResolver(src)
+	extra := config.ExtraConfig{Name: "rules", File: AgentsFile, Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+	f := ExtraFile(extra, 0, r)
+	if _, err := syncpkg.SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := read(t, f.Target)
+	target := Target{Name: "claude", File: filepath.Join(t.TempDir(), "CLAUDE.md")}
+	if err := os.Symlink(f.Target, target.File); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Assign([]config.ExtraConfig{extra}, target, []string{"rules"}, r); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, f.Target); got != want {
+		t.Fatalf("sibling changed to %q", got)
 	}
 }

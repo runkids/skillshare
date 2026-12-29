@@ -69,7 +69,7 @@ token 估算使用 `chars / 4` 作为近似值。
 
 每个 target 都按照工具实际看到的内容计算：
 
-- **merge / copy 模式**：通过 target 的 include/exclude 和 `targets:` 筛选的 source skills，去掉 `.skillignore` 停用的项目，再加上原本就在 target 文件夹中、并非来自 source 的 skills（JSON 中标为 `local`）。target 中的隐藏文件夹不计入，因为 agent 加载 skills 时也会跳过它们，例如 Claude Code 放在 `.trash` 的旧副本。skillshare 管理的副本，以及 Codex 在 `~/.codex/skills` 安装内建 skills 的 `.system` 文件夹，仍然计入。在 Claude target 上，Claude Code 从 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文本输出和 dashboard 中显示为 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
+- **merge / copy 模式**：通过 target 的 include/exclude 和 `targets:` 筛选且符合其命名规则的 source skills，去掉 `.skillignore` 停用或位置已被你或其他工具放入的内容占用的项目（仍以旧名称留在 target 中的 skill 照样计入），再加上原本就在 target 文件夹中、并非来自 source 的 skills，以及你编辑过的副本（两者在 JSON 中都标为 `local`）。target 中的隐藏文件夹不计入，因为 agent 加载 skills 时也会跳过它们，例如 Claude Code 放在 `.trash` 的旧副本。skillshare 管理的副本，以及 Codex 在 `~/.codex/skills` 安装内建 skills 的 `.system` 文件夹，仍然计入。在 Claude target 上，Claude Code 从 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文本输出和 dashboard 中显示为 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
 - **symlink 模式**：整个 source 文件夹，包括被 `.skillignore` 排除的 skills（JSON 中标为 `disabled`），因为 symlink 本来就会让工具看到它们。
 
 ### Skill 质量 Lint
@@ -104,8 +104,8 @@ token 估算使用 `chars / 4` 作为近似值。
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude 加载该 skill，或者你输入 `/skill-name`。两者分开统计 |
 | Codex | `~/.codex/sessions/` | Codex 读取该 skill 的 `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/`，以及 `PI_CODING_AGENT_SESSION_DIR` 指向的文件夹（未设置时为 Pi 全局 `settings.json` 中绝对路径或以 `~` 开头的 `sessionDir`） | Pi 读取该 skill 的 `SKILL.md` |
-| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的文件夹 | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
+| Pi | `~/.pi/agent/sessions/`（或 `PI_CODING_AGENT_DIR` 指向的文件夹中的 `sessions/`），以及 `PI_CODING_AGENT_SESSION_DIR` 指向的文件夹（未设置时为 Pi 全局 `settings.json` 中绝对路径或以 `~` 开头的 `sessionDir`） | Pi 读取该 skill 的 `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 所指文件夹中的 `sessions/`（target 保存的路径为 `~/.omp/agent/skills` 时除外） | OMP 读取 `skill://<name>`，或该 skill 的 `SKILL.md`。子代理会话也会计入 |
 
 `analyze` 只读取这些日志。它不安装任何 hook，不修改工具的任何文件，也不向任何地方发送数据：它把日志文件名以及在其中找到的 skill 文件夹和时间保存在 skillshare 的缓存文件夹（`usage/`）中，因此下次运行只读取有变化的日志。这个文件夹可以放心删除。第二个账号的 target 会读取它自己 config 目录中的日志。
 

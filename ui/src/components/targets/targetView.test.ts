@@ -96,6 +96,10 @@ describe('previewReason', () => {
       'targetDetail.reason.noFilter',
     ]);
   });
+  it('explains an incompatible OpenCode agent separately from an ambiguous skill', () => {
+    const entry = { ...row('a.md', 'skipped', 'agent'), reasonCode: 'sync_matrix.opencode_tools' };
+    expect(previewReason(t, entry, false)).toBe('sync.skipped.openCodeTools');
+  });
   it('names the exclude pattern that skipped a row', () => {
     expect(previewReason(t, { ...row('a', 'excluded'), reason: 'old-*' }, true)).toBe(
       'targetDetail.reason.excluded {"pattern":"old-*"}',

@@ -146,9 +146,9 @@ func TestTogglePattern_DisableExistingUpdates(t *testing.T) {
 	path := filepath.Join(dir, "audit-rules.yaml")
 	// Pre-populate with a pattern-level entry (already disabled)
 	boolFalse := false
-	writeRulesFile(path, []yamlRule{
+	writeRulesFile(path, &rulesFile{Rules: []yamlRule{
 		{Pattern: "credential-access", Enabled: &boolFalse},
-	})
+	}})
 
 	// Disabling again should be idempotent
 	if err := TogglePattern(path, "credential-access", false); err != nil {
@@ -164,7 +164,7 @@ func TestTogglePattern_DisableExistingUpdates(t *testing.T) {
 func TestWriteRulesFile_EmptyRules(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "audit-rules.yaml")
-	if err := writeRulesFile(path, nil); err != nil {
+	if err := writeRulesFile(path, &rulesFile{}); err != nil {
 		t.Fatalf("writeRulesFile: %v", err)
 	}
 	data, _ := os.ReadFile(path)
@@ -180,7 +180,7 @@ func TestWriteRulesFile_EmptyRules(t *testing.T) {
 func TestWriteRulesFile_Header(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "audit-rules.yaml")
-	if err := writeRulesFile(path, []yamlRule{{ID: "test", Enabled: boolPtr(false)}}); err != nil {
+	if err := writeRulesFile(path, &rulesFile{Rules: []yamlRule{{ID: "test", Enabled: boolPtr(false)}}}); err != nil {
 		t.Fatalf("writeRulesFile: %v", err)
 	}
 	data, _ := os.ReadFile(path)
@@ -566,7 +566,7 @@ func TestTogglePattern_EnableClearsCustomRuleDisables(t *testing.T) {
 
 	// Write a custom rule in the same pattern as a builtin, then disable it.
 	disabled := false
-	writeRulesFile(path, []yamlRule{
+	writeRulesFile(path, &rulesFile{Rules: []yamlRule{
 		{
 			ID:       "my-custom-cred-rule",
 			Severity: "HIGH",
@@ -575,7 +575,7 @@ func TestTogglePattern_EnableClearsCustomRuleDisables(t *testing.T) {
 			Regex:    "SUPER_SECRET",
 			Enabled:  &disabled,
 		},
-	})
+	}})
 
 	// Enable the whole pattern — custom rule should also be re-enabled.
 	if err := TogglePattern(path, "credential-access", true); err != nil {
@@ -605,7 +605,7 @@ func boolPtr(b bool) *bool { return &b }
 
 func TestWriteRulesFile_TwoSpaceIndent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "audit-rules.yaml")
-	if err := writeRulesFile(path, []yamlRule{{ID: "rule-1"}}); err != nil {
+	if err := writeRulesFile(path, &rulesFile{Rules: []yamlRule{{ID: "rule-1"}}}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)

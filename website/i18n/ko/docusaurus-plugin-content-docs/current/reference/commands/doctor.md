@@ -120,11 +120,13 @@ Version
 |-------|-----------------|
 | Config | config 파일 존재 여부 및 유효성 |
 | Source | source 디렉터리 존재 여부 및 읽기 가능 여부 |
-| Agents | agents source 디렉터리 존재 여부 (구성된 경우) |
+| Agents | agents source 디렉터리 존재 여부 (구성된 경우) 및 읽기 가능 여부 |
 | Skillignore | `.skillignore` (및 `.skillignore.local`) 활성 패턴과 무시된 skill 수 |
 | Source link | skills source 바로 아래의 symlink 또는 Windows junction마다 한 줄. [`follow_source_links`](../targets/configuration.md#follow_source_links)가 꺼져 있을 때(기본값): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. 켜져 있을 때: info `followed as a directory (follow_source_links)`, 또는 warning `not followed: <reason>`(대상 없음, source 루트 또는 그 상위, sync target 겹침) |
+| Agents link | agents source 바로 아래에서 폴더나 없는 위치를 가리키는 symlink 또는 Windows junction마다 한 줄: info, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links)는 agents에 적용되지 않습니다. 이름이 `*.md`인 링크는 agent로 계산되며 줄이 표시되지 않습니다. `--json`에서 검사 이름은 `agents_source_links`입니다 |
 | Leftovers | 해당 폴더가 있을 때만 표시. install, update 또는 `collect`가 중단되어 skills source에 남은 숨김 폴더 `.skillshare-*`입니다. skill로 나열되지 않으며 `commit`, `push`, `pull`에서도 제외됩니다. Doctor는 이 폴더를 삭제하지 않고, 휴지통으로 옮기는 `skillshare uninstall <folder>`를 제안합니다. 해당 skill의 유일한 사본이면 폴더 이름을 원래대로 바꾸도록 제안합니다. `--json`에서 이 검사의 이름은 `leftover_folders`입니다 |
 | Lockfile | project 모드 전용. 병합 충돌 이후처럼 `.skillshare/skills.lock.json`을 읽을 수 없을 때만 오류로 표시됩니다. `--json`에서 이 검사의 이름은 `lockfile`입니다 |
+| Agents | project 모드 전용. 문제가 있을 때만 표시: `.skillshare/agents.lock.json`을 읽을 수 없으면 오류이고, `.skillshare/agents/.gitignore`에는 이름이 있지만 `config.yaml`에는 없는 tracked agent repo가 여기에 설치되어 있지 않으면 경고입니다. `--json`에서 이 검사의 이름은 `project_agents`입니다 |
 | Links | 시스템이 symlink를 생성할 수 있는지 여부 |
 | Git | [`git_root`](./commit.md#git-root-scope)가 가리키는 폴더의 저장소 상태 및 remote 구성. `commit`과 `push`가 거부하는 상태를 경고합니다. `git_root` 값이 유효하지 않거나, 저장소가 다른 폴더에 있거나, ignore 대상도 submodule도 아닌 하위 폴더에 자체 `.git`이 있는 경우입니다 |
 
@@ -292,6 +294,8 @@ extras가 구성된 경우 다음을 검증합니다:
 
 plugin sync를 미리 봅니다. 로컬 설치가 없거나 공유 ref가 바뀌면 소스 가져오기가 필요할 수 있습니다. 차단, 건너뜀(로컬 가져오기 필요 포함), 미완료 설치나 정리는 경고입니다. 레거시 읽기는 로컬 이관 증거를 저장하지만 공유 YAML은 바꾸지 않습니다. 새 릴리스 확인에는 `skillshare plugin check`를 사용하세요. 패키지가 없으면 `info`입니다.
 
+plugin 소스를 가져올 수 없으면 doctor는 해당 plugin의 오류와 나머지 검사 결과를 함께 표시합니다.
+
 ### 기타
 
 - `SKILL.md` 파일이 없는 skill
@@ -350,7 +354,7 @@ skillshare sync  # 고아 symlink를 정리함
 
 따라가는 source 링크를 사용할 수 없는 동안 `sync`는 아무것도 prune하지 않습니다. 그래서 원래 prune될 깨진 링크는 `broken symlink kept while a source link is unavailable`로 error 대신 warning으로 보고됩니다. 링크가 돌아오면 `sync`가 제거합니다.
 
-해당 줄이 대신 `kept N skills from <folder>, which is empty`라고 표시되면, 그 skills의 source 폴더 안에 아무것도 없는 것입니다. 드라이브를 연결하고 `skillshare sync`를 실행하세요. skill을 의도적으로 삭제했다면 빈 폴더도 삭제하거나 `skillshare sync --force`를 실행하세요. agent나 extras 파일이라면 대신 `skillshare sync agents --force` 또는 `skillshare sync extras --force`를 실행하세요.
+해당 줄이 대신 `kept N skills from <folder>, which is empty`라고 표시되면, 그 skills의 source 폴더 안에 아무것도 없는 것입니다. 드라이브를 연결하고 `skillshare sync`를 실행하세요. skill을 의도적으로 삭제했다면 빈 폴더도 삭제하거나 `skillshare sync --force`를 실행하세요. agent나 extras 파일이라면 대신 `skillshare sync agents --force` 또는 `skillshare sync extras --force`를 실행하세요. `which cannot be read`라고 표시되면 폴더의 권한과 드라이브를 확인한 뒤 `skillshare sync`를 실행하세요. `--force`를 사용해도 이 링크는 유지됩니다.
 
 해당 줄이 `broken link skillshare did not create, kept`라고 표시되면, 그 링크는 source 밖을 가리키고 manifest에 기록되어 있지 않으므로 다른 도구나 사용자가 만든 것입니다. `sync`는 이 링크를 그대로 두며, `doctor --json`의 `broken_symlinks` 검사는 `error`가 아니라 `warning`이 됩니다. 필요 없는 링크라면 직접 삭제하세요. manifest에 기록된 이름의 깨진 링크는 source의 어떤 skill도 그 이름을 쓰지 않게 되면 `sync`가 제거하므로 broken symlink로 보고됩니다.
 
@@ -413,7 +417,16 @@ Next
 
 uv, pipx 또는 pip으로 설치했다면 Next 줄에 `uv tool upgrade skillshare-cli`처럼 해당 설치 도구의 명령이 표시됩니다.
 
+## Exit Codes
+
+| 조건 | Exit Code |
+|-----------|-----------|
+| 모든 검사 통과 (또는 warning만 있음) | `0` |
+| `error` 상태인 검사가 있음 | `1` |
+
 ## JSON 출력
+
+전역 모드에서는 `config.yaml`에서 인식할 수 없는 키에 대해 경고합니다. 예를 들어 `targets.claude.skills.excludes`를 `targets.claude.skills.exclude`로 수정하세요. 잘못 입력한 키는 무시되므로 제외하려던 스킬이 동기화 중에 복사되거나 연결될 수 있습니다. JSON 검사 이름은 `config_unknown_keys`입니다.
 
 CI 파이프라인과 자동화를 위한 기계 판독 가능한 출력에는 `--json`을 사용하십시오:
 
@@ -440,13 +453,6 @@ skillshare doctor --json
 일부 warning 검사(예: `shared_target_paths`, `cross_target_discovery`)에는 실행 가능한 해결 단계를 담은 선택적 `suggestions` 배열도 포함됩니다. 제안할 내용이 없으면 이 필드는 생략됩니다.
 
 `cross_target_discovery`는 겹침을 선택적 `overlaps` 배열에도 나열합니다. 대상이 추가로 읽는 폴더마다 한 항목이며, `scanner`, 쓰는 쪽 `targets`, `path`, 거기서 불러오는 `skills`, 그것을 알 수 없을 때의 `unknown`, scanner의 Skills 동기화를 꺼도 skill이 빠지지 않을 때의 `turn_off_skills`, 환경 변수로 도구가 그 폴더를 건너뛸 때의 `skip_var`를 담습니다. `details`의 마지막 줄들은 같은 겹침을 하나씩 설명합니다.
-
-### Exit Codes
-
-| 조건 | Exit Code |
-|-----------|-----------|
-| 모든 검사 통과 (또는 warning만 있음) | `0` |
-| `error` 상태인 검사가 있음 | `1` |
 
 ### CI 예시
 

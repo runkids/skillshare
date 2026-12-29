@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/skillignore"
@@ -50,6 +51,7 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 		root: root, store: store,
 		ignore: skillignore.ReadMatcher(root.Dir()), teamIgnore: skillignore.Compile(strings.Split(string(teamIgnore), "\n")),
 		declared: map[string]SkillEntryDTO{}, moved: map[string]string{}, failed: map[string]bool{},
+		committed: CommittedBelow(root.Dir()),
 	}
 	for _, skill := range ctx.ConfigSkills() {
 		m.declared[skill.FullName()] = skill
@@ -113,8 +115,7 @@ type teamMoves struct {
 	warnings   []string
 	moved      map[string]string // new path -> old path; a dry run has not moved them
 	failed     map[string]bool   // new paths that could not be moved to
-	committed  []string          // files below the source that Git tracks, once read
-	readGit    bool
+	committed  func(name string) bool
 }
 
 // candidates lists the declared paths with nothing there, in a fixed order, and
@@ -211,20 +212,22 @@ func (m *teamMoves) canMove(from, to string) bool {
 	if m.root.CheckNoLink(filepath.FromSlash(from)) != nil || m.root.CheckNoLink(filepath.FromSlash(to)) != nil {
 		return false
 	}
-	return !m.holdsCommitted(from)
+	// Installed skills are ignored, so a pull writes over them without asking: a
+	// committed file is the team's, not part of the skill.
+	return !m.committed(from)
 }
 
-// holdsCommitted reports whether Git tracks a file below name. Installed skills
-// are ignored, so a pull writes over them without asking: such a file is the
-// team's, not part of the skill.
-func (m *teamMoves) holdsCommitted(name string) bool {
-	if !m.readGit {
-		m.readGit = true
+// CommittedBelow returns a function that reports whether Git tracks a file
+// below name, a slash path in dir. Git is asked on the first call.
+func CommittedBelow(dir string) func(name string) bool {
+	files := sync.OnceValue(func() []string {
 		// It fails outside a repository, where nothing is committed.
-		out, _ := gitenv.Command("-C", m.root.Dir(), "ls-files", "-z").Output()
-		m.committed = strings.Split(string(out), "\x00")
+		out, _ := gitenv.Command("-C", dir, "ls-files", "-z").Output()
+		return strings.Split(string(out), "\x00")
+	})
+	return func(name string) bool {
+		return slices.ContainsFunc(files(), func(file string) bool { return strings.HasPrefix(file, name+"/") })
 	}
-	return slices.ContainsFunc(m.committed, func(file string) bool { return strings.HasPrefix(file, name+"/") })
 }
 
 func (m *teamMoves) rename(from, to string) error {

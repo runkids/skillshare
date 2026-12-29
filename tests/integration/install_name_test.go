@@ -223,3 +223,43 @@ func TestInstall_UpdateByInstalledName(t *testing.T) {
 		}
 	}
 }
+
+func TestInstall_UpdateKeepsGitEdits(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+		cwd, root, scope := sb.Root, sb.SourcePath, "-g"
+		if project {
+			cwd, scope = sb.SetupProjectDir("claude"), "-p"
+			root = filepath.Join(cwd, ".skillshare", "skills")
+		}
+		repo := filepath.Join(sb.Root, "collection")
+		const original = "---\nname: notes\n---\n# Original"
+		for _, name := range []string{"notes", "other"} {
+			sb.WriteFile(filepath.Join(repo, name, "SKILL.md"), strings.Replace(original, "notes", name, 1))
+		}
+		initGitRepo(t, repo)
+		url := "file://" + repo
+		sb.RunCLIInDir(cwd, "install", url, "-s", "notes", scope).AssertSuccess(t)
+		file := filepath.Join(root, "notes", "SKILL.md")
+		extra := filepath.Join(root, "notes", "extra.md")
+		sb.WriteFile(file, original+"\nDraft")
+		sb.WriteFile(extra, "Mine")
+		for _, args := range [][]string{{"notes"}, {url, "-s", "notes"}, {url + "//notes"}} {
+			for _, preview := range [][]string{{"--dry-run"}, nil} {
+				cmd := append([]string{"install", "--update", scope}, args...)
+				result := sb.RunCLIInDir(cwd, append(cmd, preview...)...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "local changes since install")
+				if sb.ReadFile(file) != original+"\nDraft" || sb.ReadFile(extra) != "Mine" {
+					t.Fatalf("%v replaced local files", cmd)
+				}
+			}
+		}
+		sb.RunCLIInDir(cwd, "install", "notes", "--update", "--force", scope).AssertSuccess(t)
+		if sb.ReadFile(file) != original {
+			t.Error("--force did not replace the local edit")
+		}
+	}
+}

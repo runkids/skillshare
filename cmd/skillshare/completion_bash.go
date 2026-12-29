@@ -26,7 +26,7 @@ _skillshare() {
     local backup_subcmds="files agents"
     local backup_files_subcmds="list show restore"
     local audit_subcmds="rules agents"
-    local audit_rules_subcmds="disable enable severity reset init"
+    local audit_rules_subcmds="disable enable severity reset init builtin"
     local ui_subcmds="start stop"
     local completion_subcmds="bash zsh fish powershell nushell"
 
@@ -46,7 +46,7 @@ _skillshare() {
     local diff_flags="--no-tui --patch --stat --json --help -h"
     local backup_flags="--list -l --cleanup -c --delete --all --dry-run -n --target -t --help -h"
     local backup_files_restore_flags="--unlink --dry-run -n --help -h"
-    local restore_flags="--from -f --force --all --dry-run -n --no-tui --help -h"
+    local restore_flags="--from -f --force --yes -y --all --dry-run -n --no-tui --help -h"
     local collect_flags="--all -a --dry-run -n --force -f --json --help -h"
     local pull_flags="--dry-run -n --force -f --help -h"
     local push_flags="--dry-run -n --pull --message -m --help -h"
@@ -61,7 +61,7 @@ _skillshare() {
     local search_flags="--json --list -l --hub --limit -n --help -h"
     local trash_flags="--all --force -f --no-tui --help -h"
     local audit_flags="--min-severity --init-rules --json --format --quiet -q --yes -y --no-tui --respect-accepted --threshold -T --group -G --profile --dedupe --analyzer --help -h"
-    local audit_rules_flags="--pattern --severity --disabled --format --no-tui --help -h"
+    local audit_rules_flags="--pattern --severity --disabled --format --no-tui --yes -y --help -h"
     local hub_flags="--help -h"
     local hub_index_flags="--source -s --output -o --full --audit --help -h"
     local hub_add_flags="--label -l --help -h"
@@ -238,6 +238,8 @@ _skillshare() {
                     rules)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "${audit_rules_subcmds} ${audit_rules_flags} ${global_flags}" -- "${cur}"))
+                        elif [[ ${cword} -eq 4 && "${words[3]}" == builtin ]]; then
+                            COMPREPLY=($(compgen -W "on off ${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         else
                             COMPREPLY=($(compgen -W "${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         fi
@@ -247,6 +249,12 @@ _skillshare() {
                 ;;
             trash)
                 case "${subcmd}" in
+                    list|ls)
+                        if [[ ${cword} -eq 3 ]]; then
+                            COMPREPLY=($(compgen -W "skills agents --all --no-tui --help -h ${global_flags}" -- "${cur}"))
+                            return
+                        fi
+                        ;;
                     skills|agents)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "list restore delete empty --force -f --no-tui --help -h ${global_flags}" -- "${cur}"))
@@ -259,10 +267,14 @@ _skillshare() {
                 case "${subcmd}" in
                     memory)
                         if [[ ${cword} -eq 3 ]]; then
-                            COMPREPLY=($(compgen -W "init list show write delete instructions --help -h ${global_flags}" -- "${cur}"))
+                            COMPREPLY=($(compgen -W "init list show write delete instructions recall doctor brief handoff resume --help -h ${global_flags}" -- "${cur}"))
                         else
                             local memory_flags="--json --help -h"
                             case "${words[3]}" in
+                                recall) memory_flags="${memory_flags} --limit --include-superseded" ;;
+                                brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;
+                                handoff) memory_flags="${memory_flags} --from --apply --completed --delete --version" ;;
+                                resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;
                                 delete) memory_flags="${memory_flags} --version" ;;
                                 write) memory_flags="${memory_flags} --from --version" ;;

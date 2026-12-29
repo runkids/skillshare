@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
@@ -72,13 +73,97 @@ func loadCopyTracker(dir string) *copyTracker {
 	return &copyTracker{dir: dir, m: m}
 }
 
-// owns reports whether rel is a tracked copy the user has not edited.
-func (t *copyTracker) owns(rel string) bool {
-	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
-	if !ok {
+// tracks reports whether rel is recorded as a copy, edited since or not.
+func (t *copyTracker) tracks(rel string) bool {
+	_, ok := t.m.Managed[filepath.ToSlash(rel)]
+	return ok
+}
+
+func differOnlyInCase(a, b string) bool { return a != b && strings.EqualFold(a, b) }
+
+// oneFile reports whether names a and b in dir differ only in case and the disk
+// takes both for one file.
+func oneFile(dir, a, b string) bool {
+	if !differOnlyInCase(a, b) {
 		return false
 	}
-	h, err := utils.FileHash(filepath.Join(t.dir, rel))
+	infoA, errA := os.Lstat(filepath.Join(dir, a))
+	infoB, errB := os.Lstat(filepath.Join(dir, b))
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
+// AgentNameOf returns the name of the agent that the file name in targetDir is
+// for. The two differ after a rename that only changes case, on a disk that takes
+// both names for one file.
+func AgentNameOf(targetDir, name string, agents []resource.DiscoveredResource) string {
+	for _, a := range agents {
+		if a.FlatName == name {
+			return name
+		}
+	}
+	for _, a := range agents {
+		if oneFile(targetDir, name, a.FlatName) {
+			return a.FlatName
+		}
+	}
+	return name
+}
+
+// followCaseRenames gives the copy of an agent whose name only changed case its
+// new name, in the record and, unless readOnly, on the disk. Where the disk takes
+// both names for one file, the copy would otherwise look like the user's under
+// the new name and like a leftover under the old.
+func (t *copyTracker) followCaseRenames(agents []resource.DiscoveredResource, outputExt string, readOnly bool) {
+	expected := make(map[string]bool, len(agents))
+	for _, a := range agents {
+		expected[ApplyOutputExt(a.FlatName, outputExt)] = true
+	}
+	for name := range expected {
+		if _, ok := t.m.Managed[name]; ok {
+			continue
+		}
+		for key := range t.m.Managed {
+			if expected[key] || !oneFile(t.dir, key, name) {
+				continue
+			}
+			if !readOnly {
+				if err := os.Rename(filepath.Join(t.dir, key), filepath.Join(t.dir, name)); err != nil {
+					break // the sync reports a folder it cannot write to
+				}
+			}
+			for _, m := range []map[string]string{t.m.Managed, t.m.Sources, t.m.SourceDirs, t.m.Origins} {
+				if v, ok := m[key]; ok {
+					m[name] = v
+				}
+			}
+			t.forget(key)
+			break
+		}
+	}
+}
+
+// finish saves what an agent sync recorded, also when the sync failed: a copy
+// already made but not recorded would pass for the user's own from then on.
+func (t *copyTracker) finish(agents []resource.DiscoveredResource, dryRun bool, result **AgentSyncResult, err *error) {
+	if dryRun {
+		return
+	}
+	t.recordOrigins(agents, "")
+	if saveErr := t.save(); saveErr != nil {
+		*result = nil
+		*err = errors.Join(*err, fmt.Errorf("failed to update agent manifest: %w", saveErr))
+	}
+}
+
+// owns reports whether rel is a tracked copy the user has not edited. A link is
+// not a copy, even to a file with the same content.
+func (t *copyTracker) owns(rel string) bool {
+	path := filepath.Join(t.dir, rel)
+	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
+	if !ok || utils.IsSymlinkOrJunction(path) {
+		return false
+	}
+	h, err := utils.FileHash(path)
 	return err == nil && h == sum
 }
 
@@ -228,21 +313,26 @@ func (t *copyTracker) save() error {
 // copy made while file links were unavailable with a link; "skip" keeps it as a
 // local file unless sync is forced. The manifest is read once, here, so ask one
 // func about all agents of a target.
-func AgentCopyActions(mode, targetDir string) func(agent resource.DiscoveredResource) string {
+func AgentCopyActions(mode, targetDir string, agents []resource.DiscoveredResource) func(agent resource.DiscoveredResource) string {
 	mode = EffectiveMode(mode)
 	var copies *copyTracker
-	if mode == "merge" {
+	if mode == "merge" || mode == "copy" {
 		copies = loadCopyTracker(targetDir)
+		copies.followCaseRenames(agents, "", true)
 	}
 	return func(agent resource.DiscoveredResource) string {
+		same := func() bool { return contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) }
 		switch {
-		case mode == "copy": // copy mode overwrites any file that differs
+		case mode == "copy": // takes over a file that already matches
+			if !copies.tracks(agent.FlatName) && !same() {
+				return "skip"
+			}
 		case mode != "merge" || !copies.owns(agent.FlatName):
 			return "skip"
 		case canCreateFileLink():
 			return "relink"
 		}
-		if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
+		if same() {
 			return ""
 		}
 		return "update"

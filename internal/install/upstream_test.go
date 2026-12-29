@@ -62,6 +62,13 @@ func TestSkillPathsInTree_AgreesWithDiscovery(t *testing.T) {
 		{"nested and root skills", map[string]string{
 			"SKILL.md": skill, "a/SKILL.md": skill, "x/y/SKILL.md": skill, "x/README.md": "r",
 		}, []string{".", "a", "x/y"}},
+		{"nested dependencies are skipped", map[string]string{
+			"report/SKILL.md": skill, "report/tools/node_modules/pkg/SKILL.md": skill,
+			"report/summary/SKILL.md": skill, "group/node_modules/own/SKILL.md": skill,
+		}, []string{"group/node_modules/own", "report", "report/summary"}},
+		{"fallback skips nested dependencies", map[string]string{
+			".agents/skills/a/SKILL.md": skill, ".agents/skills/a/node_modules/pkg/SKILL.md": skill,
+		}, []string{".agents/skills/a"}},
 		{"target dot-dirs are skipped", map[string]string{
 			"a/SKILL.md": skill, ".claude/skills/b/SKILL.md": skill, "docs/.cursor/c/SKILL.md": skill,
 		}, []string{"a"}},

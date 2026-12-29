@@ -51,12 +51,14 @@ func TestExtrasExtension_TransformsMarkdownToToml(t *testing.T) {
 	if got := extrasListStatuses(t, sb)["commands"]; got != "synced" {
 		t.Fatalf("converted status = %q, want synced", got)
 	}
+	sb.RunCLI("doctor", "-g").AssertAnyOutputContains(t, "1/1 targets OK")
 	if err := os.WriteFile(filepath.Join(targetDir, "hello.toml"), []byte("edited"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if got := extrasListStatuses(t, sb)["commands"]; got != "drift" {
 		t.Fatalf("edited status = %q, want drift", got)
 	}
+	sb.RunCLI("doctor", "-g").AssertAnyOutputContains(t, "drift (skillshare sync extras updates it")
 }
 
 func TestExtrasExtension_RejectsMergeMode(t *testing.T) {

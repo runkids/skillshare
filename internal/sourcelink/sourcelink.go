@@ -49,12 +49,8 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if err := checkName(name); err != nil {
 		return Result{}, err
 	}
-	r, err := sourcefs.Open(source)
-	if err != nil {
-		return Result{}, err
-	}
-	defer r.Close()
-	if _, err := r.Lstat(name); err == nil {
+	link := filepath.Join(source, name)
+	if _, err := os.Lstat(link); err == nil {
 		return Result{}, fmt.Errorf("%s already exists", name)
 	} else if !os.IsNotExist(err) {
 		return Result{}, err
@@ -62,12 +58,18 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if err := sourcewalk.NewFollow(source, targets).Allow(abs); err != nil {
 		return Result{}, err
 	}
-	link := filepath.Join(source, name)
+	// A fresh checkout may have no skills directory. Create it only after
+	// the name and target checks, so a refused link leaves no directory.
+	root, err := sourcefs.Create(source)
+	if err != nil {
+		return Result{}, err
+	}
+	defer root.Close()
 	if err := sync.CreateSymlink(link, abs, ""); err != nil {
 		return Result{}, err
 	}
 	res := Result{Path: link, Target: abs, Kind: "junction"}
-	if info, err := os.Lstat(link); err == nil && info.Mode()&os.ModeSymlink != 0 {
+	if info, err := root.Lstat(name); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		res.Kind = "symlink"
 	}
 	if _, err := os.Stat(filepath.Join(abs, ".git")); err != nil {
@@ -76,11 +78,22 @@ func Create(source string, targets []string, target, name string) (Result, error
 	return res, nil
 }
 
+// RemoveExact never substitutes a different link for a dashboard selection.
+func RemoveExact(source, trashDir, name string) (stored, trashPath string, err error) {
+	return remove(source, trashDir, name, false)
+}
+
 // Remove moves the link <source>/<name> to trashDir, the way uninstall
 // removes a first-level link: only the link entry moves, its target stays.
+// When name does not exist and has no leading "_", a first-level link named
+// "_"+name is matched instead; an exact entry always takes precedence.
 // It returns the link's name as the source stores it and the moved entry's
 // trash path, and refuses a non-first-level link.
 func Remove(source, trashDir, name string) (stored, trashPath string, err error) {
+	return remove(source, trashDir, name, true)
+}
+
+func remove(source, trashDir, name string, allowShortName bool) (stored, trashPath string, err error) {
 	name = strings.TrimRight(name, `/\`)
 	if err := checkName(name); err != nil {
 		return "", "", err
@@ -90,6 +103,13 @@ func Remove(source, trashDir, name string) (stored, trashPath string, err error)
 		return "", "", err
 	}
 	entry := findEntry(entries, name)
+	if entry == nil && allowShortName && !strings.HasPrefix(name, "_") {
+		if candidate := findEntry(entries, "_"+name); candidate != nil {
+			if info, infoErr := candidate.Info(); infoErr == nil && utils.IsLinkMode(filepath.Join(source, candidate.Name()), info.Mode()) {
+				entry = candidate
+			}
+		}
+	}
 	if entry == nil {
 		return "", "", fmt.Errorf("%s not found in source", name)
 	}

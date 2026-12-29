@@ -48,12 +48,16 @@ var profilePresets = map[Profile]struct {
 	ProfilePermissive: {SeverityCritical, DedupeLegacy},
 }
 
+// ResolvePolicy applies CLI flags, then config values, then profile presets.
+// A profile named on the command line can also make the config threshold
+// stricter, never looser: init writes block_threshold: CRITICAL, which would
+// otherwise turn --profile strict off.
 func ResolvePolicy(in PolicyInputs) Policy {
 	profile := resolveProfile(in.Profile, in.ConfigProfile)
 	preset := profilePresets[profile]
 
-	threshold := coalesce(in.Threshold, in.ConfigThreshold)
-	if threshold == "" {
+	threshold := coalesce(in.Threshold, in.ConfigThreshold, preset.Threshold)
+	if in.Profile != "" && in.Threshold == "" && SeverityRank(preset.Threshold) > SeverityRank(threshold) {
 		threshold = preset.Threshold
 	}
 

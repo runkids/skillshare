@@ -88,7 +88,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Per-agent targets:** the optional `targets` list restricts an agent to the listed targets (aliases such as `claude-code` match `claude`). Omit it to sync everywhere. Other frontmatter fields are passed through verbatim — skillshare does not translate them between tools unless the target uses an [extension](#extensions), so an agent written for one harness may not be understood by another. Use `targets` to keep a per-harness variant of the same agent side by side (for example `reviewer.md` with `targets: [claude]` and `reviewer-opencode.md` with `targets: [opencode]`).
+**Per-agent targets:** the optional `targets` name or list restricts an agent to the listed targets (aliases such as `claude-code` match `claude`). Another target matches only when its default agents folder is the same as a listed target's in the mode being synced (project or global); sharing a skills folder does not count. Omit it to sync everywhere. Other frontmatter fields are passed through verbatim — skillshare does not translate them between tools unless the target uses an [extension](#extensions), so an agent written for one harness may not be understood by another. Use `targets` to keep a per-harness variant of the same agent side by side (for example `reviewer.md` with `targets: claude` and `reviewer-opencode.md` with `targets: [opencode]`).
 
 **Naming rules:**
 - Filename determines the agent name: `tutor.md` = "tutor"
@@ -131,9 +131,11 @@ Agent sync supports all three modes, same as skills:
 
 | Mode | Behavior |
 |------|----------|
-| **merge** (default) | Per-file symlinks. Local agent files in the target are preserved. On Windows without Developer Mode, agents are copied instead and kept updated and pruned like links ([details](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
+| **merge** (default) | Per-file symlinks. Your own agent files in the target, and links to files elsewhere, are preserved. On Windows without Developer Mode, agents are copied instead and kept updated and pruned like links ([details](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
 | **symlink** | Entire agents directory symlinked. |
-| **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target are preserved. |
+| **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target, and links to files elsewhere, are preserved. |
+
+When your own file, or a link that leads outside the agents source, already has an agent's name, sync keeps it and reports it as `kept local agents`. `skillshare sync agents --force` replaces it. In symlink mode, a link to another agents folder is kept the same way and reported as `kept the agents folder as it is`. A link whose file is gone is replaced. If the agents source moves to a new folder, such as through `agents_source`, and the old one stays in place, links into the old folder count as your own too, so run `sync agents --force` once. An [extension](#extensions) is different: when it converts an agent, it overwrites what has the name of its output.
 
 ```bash
 # Sync everything (skills + agents)
@@ -168,6 +170,8 @@ targets:
 - A failing agent is reported and not written; the other agents still sync. An earlier output recorded in `.skillshare-manifest.json` is removed, and so is a link to the agents source left from merge mode. Any other file stays, such as one you wrote or edited yourself, or an output from a version that kept no record.
 
 The web dashboard sets this from the target's **Agents** tab.
+
+OpenCode can fail to start if an agent uses text or a list for `tools`, such as `tools: Read, Grep`. Without an extension, merge and copy warn and skip that agent for OpenCode. Agents with a `tools` mapping or no `tools` field still sync. Whole-folder symlink mode leaves the folder unchanged, so switch to merge or copy and sync again if a link already exposes the incompatible file.
 
 **`opencode-agents`** converts Claude-style agents for [OpenCode](https://opencode.ai/docs/agents/). It keeps only the fields OpenCode documents (`description`, `mode`, `model`, `temperature`, `top_p`, `steps`, `permission`, `hidden`, `color`, `prompt`) and adds `mode: subagent` when `mode` is missing. It drops a `model` that isn't in `provider/model-id` form, and fails when `description` is missing. An agent that sets Claude's `tools:`, `disallowedTools:`, or `permissionMode:` fails instead of being guessed at: write an OpenCode variant with `permission:` and `targets: [opencode]`.
 
@@ -245,6 +249,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# The same flags pick from a local folder
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```
@@ -313,4 +320,39 @@ skillshare sync -p
 ```
 
 Project agent source: `.skillshare/agents/`
-Installed agents (tracked) are recorded in `.metadata.json` and `.gitignore` entries are created, same as tracked skills.
+
+### Share project agents with your team {#share-project-agents}
+
+Commit `.skillshare/`. Two files in it describe the installed agents; skillshare writes both:
+
+- `.skillshare/config.yaml` lists each installed agent under `agents:`, with its source.
+- `.skillshare/agents.lock.json` records the version of each one. It is separate from `skills.lock.json`, which holds only skills.
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+What a teammate gets after cloning the project:
+
+| Agent | Comes with Git | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| Your own `.md` file | Yes | Nothing to do; it is not listed |
+| Installed agent | Yes | Installs it only if its file is missing. `check agents -p` and `update agents --all -p` work |
+| Tracked agent repo | No, it has a `.gitignore` line | Clones it at the locked commit, or moves an installed clone there |
+
+`update agents --all -p` moves the locked version, and `uninstall agents -p` removes the entry and the version. An edit your team made to an installed agent is kept: `update` leaves the file alone, and `--merge` merges the upstream changes into it. In the dashboard, Force replaces the edit.
+
+An agent installed from an absolute path on your machine is not listed, because teammates do not have that folder.
+
+When a teammate removed an agent repo, your copy stays until you uninstall it. `install -p` names it and does not list it again.
+
+:::note Projects also used with v0.38.10 or earlier
+Those versions do not know `agents:` and drop the list whenever they save `config.yaml`. When the whole list is missing, `skillshare install -p` and `skillshare update agents --all -p` write it again from `agents.lock.json`, `.skillshare/agents/.gitignore` and the agent files, and say so. A repo whose source nobody recorded is named instead: install it again from its source, or remove it with `skillshare uninstall agents <name> -p`.
+:::
+
+In global mode, `skillshare install -g` installs the recorded agents and tracked agent repos that are missing: see [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments).

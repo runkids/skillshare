@@ -93,7 +93,7 @@ skillshare install github.com/your-org/org-skills --track && skillshare sync
 只需要部分 skills 的團隊成員可以使用 `--exclude`：
 
 ```bash
-skillshare install github.com/your-org/org-skills --all --exclude devops-deploy
+skillshare install github.com/your-org/org-skills --all --exclude deploy
 ```
 
 ---

@@ -153,3 +153,42 @@ func TestSync_FailedBackup(t *testing.T) {
 		}
 	}
 }
+
+func TestSync_ForcePreviewDetectsUnreadableBackup(t *testing.T) {
+	for _, kind := range []string{"skills", "agents"} {
+		t.Run(kind, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, backups, skill, agent := setupJSONBackup(t, sb, false)
+			args := []string{"sync", "-g", "--force"}
+			local := skill
+			folder := filepath.Dir(filepath.Dir(skill))
+			if kind == "agents" {
+				args = append(args, "agents")
+				local = agent
+				folder = filepath.Dir(agent)
+			}
+			blocked := filepath.Join(folder, "unreadable.txt")
+			sb.WriteFile(blocked, "local")
+			if err := os.Chmod(blocked, 0); err != nil {
+				t.Fatal(err)
+			}
+			defer os.Chmod(blocked, 0600)
+			if _, err := os.ReadFile(blocked); !os.IsPermission(err) {
+				t.Skip("requires a user without permission to read the file")
+			}
+			before := treeSnapshot(t, backups)
+			for _, flags := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, {"--json"}} {
+				result := sb.RunCLIInDir(dir, append(args, flags...)...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "backup failed and force replaces local files")
+				if flags[0] == "--dry-run" {
+					assertTreeUnchanged(t, before, backups)
+				}
+				if sb.ReadFile(local) != backupLocalText {
+					t.Fatal("sync replaced local file without a backup")
+				}
+			}
+		})
+	}
+}

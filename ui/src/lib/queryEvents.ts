@@ -128,6 +128,8 @@ const events = {
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
   auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
+  // Not the full scan: the Audit page runs that again itself and shows the old one meanwhile.
+  auditFindingAccepted: () => keys(k.audit.skills, k.logAll),
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),
@@ -139,6 +141,8 @@ const events = {
   managedFilesChanged: () => [...configReads(), ...keys(k.skills.files)],
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
+  // A brief can list the open handoffs, and deleting one backs it up. Notes stay as they are.
+  memoryHandoffsChanged: () => keys(k.memory.handoffs, k.memory.briefs, k.fileBackups.all),
 
   // MCP, hooks and plugins
   // The MCP page tags a server with the unpacked plugin that owns it.
@@ -198,6 +202,7 @@ const events = {
   sourceDiscarded: (): InvalidateQueryFilters[] => [{}],
   appUpgraded: () => keys(k.versionCheck),
 
+  hubAdded: () => keys(k.hubConfig),
   // Hub drafts: the list only, since each draft's query sits under it and is written directly.
   hubDraftsChanged: (): InvalidateQueryFilters[] => [{ queryKey: k.hub.drafts, exact: true }],
   hubDraftReverted: (id: string) => keys(k.hub.draft(id)),

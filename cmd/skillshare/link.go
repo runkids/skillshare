@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/projects"
 	"skillshare/internal/sourcelink"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
@@ -26,6 +28,7 @@ type linkScope struct {
 	follow     bool   // follow_source_links
 	enable     func() error
 	flags      string // appended to suggested commands
+	release    func() // gives the project back to other commands
 }
 
 // splitLinkArgs separates the mode flags from the command's own arguments.
@@ -52,7 +55,8 @@ func linkConfigPath(mode runMode) string {
 }
 
 // loadLinkScope loads, and in project mode initializes, the config. Callers
-// check their arguments first, so a usage error leaves a fresh folder alone.
+// check their arguments first, so a usage error leaves a fresh folder alone,
+// and call release when they are done.
 func loadLinkScope(mode runMode) (*linkScope, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -62,26 +66,17 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 	applyModeLabel(mode)
 
 	if mode == modeProject {
-		if err := ensureProjectConfig(cwd); err != nil {
+		release, err := lockProjectChange(cwd, false, false)
+		if err != nil {
 			return nil, err
 		}
-		cfg, err := config.LoadProject(cwd)
+		scope, err := loadProjectLinkScope(cwd)
 		if err != nil {
-			return nil, fmt.Errorf("failed to load project config: %w", err)
+			release()
+			return nil, err
 		}
-		resolved, _ := config.ResolveValidProjectTargets(cwd, cfg)
-		return &linkScope{
-			source:     cfg.EffectiveSkillsSource(cwd),
-			targets:    config.SkillsTargetPaths(resolved),
-			trashDir:   trash.ProjectTrashDir(cwd),
-			configPath: config.ProjectConfigPath(cwd),
-			follow:     cfg.FollowSourceLinks,
-			enable: func() error {
-				cfg.FollowSourceLinks = true
-				return cfg.Save(cwd)
-			},
-			flags: " --project",
-		}, nil
+		scope.release = release
+		return scope, nil
 	}
 
 	cfg, err := config.Load()
@@ -98,6 +93,30 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 			cfg.FollowSourceLinks = true
 			return cfg.Save()
 		},
+		release: func() {},
+	}, nil
+}
+
+func loadProjectLinkScope(cwd string) (*linkScope, error) {
+	if err := ensureProjectConfig(cwd); err != nil {
+		return nil, err
+	}
+	cfg, err := config.LoadProject(cwd)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load project config: %w", err)
+	}
+	resolved, _ := config.ResolveValidProjectTargets(cwd, cfg)
+	return &linkScope{
+		source:     cfg.EffectiveSkillsSource(cwd),
+		targets:    config.SkillsTargetPaths(resolved),
+		trashDir:   trash.ProjectTrashDir(cwd),
+		configPath: config.ProjectConfigPath(cwd),
+		follow:     cfg.FollowSourceLinks,
+		enable: func() error {
+			cfg.FollowSourceLinks = true
+			return cfg.Save(cwd)
+		},
+		flags: " --project",
 	}, nil
 }
 
@@ -148,8 +167,12 @@ func cmdLink(args []string) error {
 	}
 	scope, err := loadLinkScope(mode)
 	if err != nil {
+		if errors.Is(err, projects.ErrBusy) {
+			logLinkOp(linkConfigPath(mode), "link", map[string]any{"name": name, "target": path}, start, statusFromErr(err), err)
+		}
 		return err
 	}
+	defer scope.release()
 
 	res, err := sourcelink.Create(scope.source, scope.targets, path, name)
 	if err == nil && enable && !scope.follow {
@@ -193,31 +216,18 @@ func cmdUnlink(args []string) error {
 		return err
 	}
 
-	var name string
-	options := true
-	for _, arg := range rest {
-		switch {
-		case options && arg == "--":
-			options = false
-		case options && (arg == "--help" || arg == "-h"):
-			printUnlinkHelp()
-			return nil
-		case options && strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		case name != "":
-			return fmt.Errorf("unexpected argument: %s", arg)
-		default:
-			name = arg
-		}
-	}
-	if name == "" {
-		printUnlinkHelp()
-		return fmt.Errorf("link name is required")
-	}
-	scope, err := loadLinkScope(mode)
+	name, err := parseSingleName(rest, "link", printUnlinkHelp)
 	if err != nil {
 		return err
 	}
+	scope, err := loadLinkScope(mode)
+	if err != nil {
+		if errors.Is(err, projects.ErrBusy) {
+			logLinkOp(linkConfigPath(mode), "unlink", map[string]any{"name": name}, start, statusFromErr(err), err)
+		}
+		return err
+	}
+	defer scope.release()
 
 	opArgs := map[string]any{"name": name}
 	res, err := uninstall.Unlink(scope.source, scope.trashDir, name)
@@ -237,7 +247,7 @@ func cmdUnlink(args []string) error {
 	fmt.Printf("%s Unlinked %s %s\n", ui.StyledMark(ui.MarkOK), name, ui.DimText("→ trash, kept 7 days; its target is untouched"))
 	ui.Next(
 		"skillshare sync"+scope.flags, "remove its skills from your targets",
-		"skillshare trash restore "+name+scope.flags, "undo",
+		trashRestoreCommand(name, scope.flags), "undo",
 	)
 	return nil
 }
@@ -270,7 +280,7 @@ func printLinkHelp() {
 }
 
 func printUnlinkHelp() {
-	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIt also forgets the install records, audit acceptances and target overrides kept\nunder that name. In project mode config.yaml entries and lockfile pins stay, so\ninstall -p can install a missing skill again.",
+	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nThe leading _ prefix is optional when _<name> is a link and no exact entry\nexists. It also forgets the install records, audit acceptances and target\noverrides kept under that name. In project mode config.yaml entries and\nlockfile pins stay, so install -p can install a missing skill again.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -278,6 +288,7 @@ func printUnlinkHelp() {
 		}},
 		helpExamples(
 			helpRow{"skillshare unlink _my-skills", "Remove the link"},
+			helpRow{"skillshare unlink my-skills", "Remove _my-skills (leading _ optional)"},
 			helpRow{"skillshare unlink _team -p", "Remove a project source link"},
 			helpRow{"skillshare unlink -- -local", "Remove a link whose name starts with -"},
 		),

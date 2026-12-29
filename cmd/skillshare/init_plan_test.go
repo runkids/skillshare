@@ -196,6 +196,40 @@ func TestDetectCLIDirectories_OMPRequiresOwnInstall(t *testing.T) {
 	t.Fatal("installed OMP did not retain its environment-selected skills path")
 }
 
+func TestDetectCLIDirectories_PiRequiresOwnInstall(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	ompHome := filepath.Join(home, "omp-home")
+	if err := os.MkdirAll(filepath.Join(ompHome, "skills", "omp-skill"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PI_CODING_AGENT_DIR", ompHome)
+	found := func() string {
+		for _, d := range detectCLIDirectories() {
+			if d.name == "pi" {
+				return d.path
+			}
+		}
+		return ""
+	}
+	if got := found(); got != "" {
+		t.Fatalf("OMP-only home detected as Pi: %s", got)
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".pi", "agent"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := found(), filepath.Join(ompHome, "skills"); got != want {
+		t.Fatalf("installed Pi's skills path = %q, want %q", got, want)
+	}
+	// Pi creates the variable's folder when it first starts with it.
+	fresh := filepath.Join(home, "fresh")
+	t.Setenv("PI_CODING_AGENT_DIR", fresh)
+	if got, want := found(), filepath.Join(fresh, "skills"); got != want {
+		t.Fatalf("installed Pi's skills path before its folder exists = %q, want %q", got, want)
+	}
+}
+
 func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

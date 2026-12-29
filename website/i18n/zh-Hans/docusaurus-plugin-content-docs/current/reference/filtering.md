@@ -15,8 +15,8 @@ sidebar_position: 3
 | 层级 | 范围 | 设置位置 | 语法 | 评估时机 |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | 对所有 Target 隐藏 | Source 目录或已 track 的仓库根目录 | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | 将 Skill 限制到列出的 Target | 各 Skill frontmatter | YAML 列表 | Sync（在 discovery 时解析） |
-| Agent `targets` | 将 Agent 限制到列出的 Target | 各 Agent frontmatter | YAML 列表 | Sync（在 discovery 时解析） |
+| SKILL.md `metadata.targets` | 将 Skill 限制到列出的 Target | 各 Skill frontmatter | 名称或 YAML 列表 | Sync（在 discovery 时解析） |
+| Agent `targets` | 将 Agent 限制到列出的 Target | 各 Agent frontmatter | 名称或 YAML 列表 | Sync（在 discovery 时解析） |
 | Target include/exclude | 按 Target、按资源 | `config.yaml` 或 CLI flag | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync mode 注意事项
@@ -54,6 +54,8 @@ sidebar_position: 3
 
 ## SKILL.md targets 字段 {#skillmd-targets-field}
 
+`targets: cursor` 等同于 `targets: [cursor]`。在 merge 和 copy 模式下，如果检测到 Skill 或 Agent 的 `targets` 无法解析，或设为 `targets: ["*"]`，同步时会显示警告，保留已有条目，暂停新增。symlink 模式会链接整个目录。
+
 **格式：** 顶层或嵌套于 `metadata` 之下：
 
 ```yaml
@@ -67,9 +69,9 @@ targets: [claude, cursor]
 
 **行为：** 白名单——该 Skill 只会 sync 到列出的 Target。省略此字段表示 sync 到所有 Target。如果 `metadata.targets` 与顶层 `targets` 同时存在，`metadata.targets` 优先。
 
-**Tracked repos：** tracked repo 内的 skill 也可以把 targets 放在 source 的 `.metadata.json`（`target_overrides`，早期的 dashboard 会写入）中，而不是它的 SKILL.md，因此 clone 保持干净，`update` 也能照常运行。该设置优先于 skill 的 `metadata.targets`；其中的空列表表示所有 target。
+**已安装的技能和 tracked repo**  Dashboard 的选择优先于 `metadata.targets`，更新后仍会保留，且不会修改 `SKILL.md`。来源的 `.metadata.json` 用 `installed_targets` 保存已安装技能的设置，用 `target_overrides` 保存 tracked repo 内技能的设置。空列表表示允许所有 target。
 
-**Dashboard 编辑：** Skills 页面 [target 开关](/docs/reference/commands/ui)中的 **Remove the targets limit** 只会删除文件 frontmatter 里的 `targets` 那几行（对于 tracked repo 内的 skill，则改为把覆盖设置为空列表）；其他字段、换行格式和正文都保持原样。frontmatter 的写法无法这样安全编辑时，dashboard 会拒绝并保持文件不变，例如 frontmatter 前面有其他文字、`---` 行有缩进或缺少结尾的 `---` 行、`metadata` 是 YAML alias 或含有非字符串的 key、最外层 mapping 整体缩进，或 flow 写法的 `metadata: {...}` 中 target 列表不是 `[a, b]` 这种形式。遇到这种情况，请直接在文件中编辑 `targets`。
+**Dashboard 编辑：** Skills 页面 [target 开关](/docs/reference/commands/ui)中的 **Remove the targets limit** 只会删除文件 frontmatter 里的 `targets` 那几行（对于已安装或位于 tracked repo 内的 skill，则改为把覆盖设置为空列表）；其他字段、换行格式和正文都保持原样。frontmatter 的写法无法这样安全编辑时，dashboard 会拒绝并保持文件不变，例如 frontmatter 前面有其他文字、`---` 行有缩进或缺少结尾的 `---` 行、`metadata` 是 YAML alias 或含有非字符串的 key、最外层 mapping 整体缩进，或 flow 写法的 `metadata: {...}` 中 target 列表不是 `[a, b]` 这种形式。遇到这种情况，请直接在文件中编辑 `targets`。
 
 ### Tracked repo 中的 Agent 专用变体 {#agent-specific-variants-in-tracked-repositories}
 
@@ -94,7 +96,7 @@ _team/internal/skills/codex/review/SKILL.md
 
 📖 [Skill format — targets 字段](/docs/understand/skill-format#targets)
 
-**Agent** 也通过 Agent frontmatter 中顶层的 `targets` 列表支持相同的白名单机制。没有该字段的 Agent 会 sync 到所有支持 Agent 的 Target。参见 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
+**Agent** 也通过 Agent frontmatter 中顶层的 `targets` 字段支持相同的白名单机制。没有该字段的 Agent 会 sync 到所有支持 Agent 的 Target。参见 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
 
 ## Target include/exclude 过滤器 {#target-includeexclude-filters}
 
