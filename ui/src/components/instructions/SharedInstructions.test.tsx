@@ -13,6 +13,7 @@ import type {
 } from '../../api/client';
 import { I18nProvider } from '../../i18n';
 import { ToastProvider } from '../Toast';
+import ProjectSharedFiles from './ProjectSharedFiles';
 import SharedInstructions from './SharedInstructions';
 
 vi.mock('../CodeEditor', () => ({
@@ -123,9 +124,7 @@ describe('Other locations', () => {
     );
   });
 
-  it('marks copy as the default for a .goosehints location', async () => {
-    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
-    HTMLElement.prototype.scrollIntoView = vi.fn();
+  const serveLinkedGoose = () =>
     vi.mocked(api.listSharedInstructions).mockResolvedValue({
       files: [
         {
@@ -143,12 +142,33 @@ describe('Other locations', () => {
       targets: [],
       file_links: true,
     });
+
+  it('marks copy as the default for a .goosehints location and warns about its link', async () => {
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    serveLinkedGoose();
     renderAt('/extras?tab=instructions&file=personal');
 
     await userEvent.click(await screen.findByRole('combobox', { name: /goose/ }));
 
     expect(screen.getByRole('option', { name: /^copy\s*· default/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /^symlink/ })).not.toHaveAccessibleName(/· default/);
+    expect(screen.getByText(/^Goose ignores a link/)).toHaveClass('text-warn');
+  });
+
+  it('does not warn in a project, where Goose follows a link that stays inside', async () => {
+    serveLinkedGoose();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <ToastProvider>
+            <ProjectSharedFiles creating={false} setCreating={() => {}} />
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('combobox', { name: /goose/ })).toBeInTheDocument();
+    expect(screen.queryByText(/^Goose ignores a link/)).not.toBeInTheDocument();
   });
 });
 
@@ -240,6 +260,7 @@ describe('Turning a target on or off', () => {
     await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one.*copy/ }));
     const connect = dialog.getByRole('button', { name: 'Connect' });
     await waitFor(() => expect(connect).toBeEnabled());
+    expect(dialog.getByText(/becomes a copy of this file/)).toBeInTheDocument();
     await userEvent.click(connect);
     await waitFor(() =>
       expect(api.applySharedAssign).toHaveBeenCalledWith(
