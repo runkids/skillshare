@@ -11,7 +11,7 @@ Initialize skillshare configuration (global or project).
 | Flag | Description |
 |------|-------------|
 | `-c, --copy-from <name\|path>` | Import skills from target/path |
-| `--no-copy` | Start with empty source |
+| `--no-copy` | Skip copying skills from tools. Existing skills stay in the source. |
 | `-t, --targets "claude,cursor"` | Specific targets |
 | `--all-targets` | All detected targets |
 | `--no-targets` | Skip target setup |
