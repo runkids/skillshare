@@ -468,14 +468,22 @@ func TestEditExtras_FailedEditLeavesMemoryUntouched(t *testing.T) {
 	}
 }
 
-func TestAddTargetGooseSource(t *testing.T) {
-	extras := []config.ExtraConfig{{Name: "team", File: ".goosehints"}}
-	add := AddTarget("team", config.ExtraTargetConfig{Path: "goose"})
-	got, err := add(ExtrasContext{Folder: t.TempDir()}, extras)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mode := got[0].Targets[1].Mode; mode != "copy" {
-		t.Errorf("mode = %q, want copy", mode)
+func TestAddTargetGooseDefaultsToCopy(t *testing.T) {
+	for _, tc := range []struct{ name, file, as, want string }{
+		{"source name", ".goosehints", "", "copy"},
+		{"target name", "AGENTS.md", ".goosehints", "copy"},
+		{"source renamed", ".goosehints", "AGENTS.md", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			extras := []config.ExtraConfig{{Name: "team", File: tc.file}}
+			add := AddTarget("team", config.ExtraTargetConfig{Path: "goose", As: tc.as})
+			got, err := add(ExtrasContext{Folder: t.TempDir()}, extras)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode := got[0].Targets[1].Mode; mode != tc.want {
+				t.Errorf("mode = %q, want %q", mode, tc.want)
+			}
+		})
 	}
 }

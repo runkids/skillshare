@@ -177,7 +177,7 @@ Cách một target dùng một file dùng chung phụ thuộc vào việc nó c�
   Your own Claude-only instructions stay here.
   ```
 
-- Với các target không hỗ trợ `@import`, **Kết nối tất cả** và việc kết nối các hàng đã chọn giữ một file cá nhân đã có bằng cách chèn văn bản dùng chung vào đầu file (`prepend`). Khi không có file, Skillshare tạo một liên kết hoặc một bản sao trên Windows không có Developer Mode. Khi kết nối một target, bạn có thể chọn giữ văn bản riêng của nó hoặc thay thế file sau khi backup. Nếu một target không qua được kiểm tra hợp lệ, ví dụ vì file của nó không phải UTF-8, dashboard báo lý do và tiếp tục với các target khác.
+- Với các target không hỗ trợ `@import`, **Kết nối tất cả** và việc kết nối các hàng đã chọn giữ một file cá nhân đã có bằng cách chèn văn bản dùng chung vào đầu file (`prepend`). Khi không có file, Skillshare tạo một liên kết, hoặc một bản sao trên Windows không có Developer Mode và cho goose, vì goose bỏ qua liên kết tới một file nằm ngoài thư mục của nó. Khi kết nối một target, bạn có thể chọn giữ văn bản riêng của nó hoặc thay thế file sau khi backup. Nếu một target không qua được kiểm tra hợp lệ, ví dụ vì file của nó không phải UTF-8, dashboard báo lý do và tiếp tục với các target khác.
 
 Ở chế độ toàn cục, một file dùng chung tới mỗi target như sau:
 
@@ -240,7 +240,7 @@ target nhận file dùng chung:
 Khi liên kết file không khả dụng, một chú giải thông tin bên cạnh **Targets** giải thích Windows Developer Mode. Cảnh báo và lỗi hướng dẫn dùng ngôn ngữ của dashboard, với thông điệp tiếng Anh gốc làm phương án dự phòng cho các mã không xác định.
 
 Bộ chọn đánh dấu mặc định: `import` cho các target theo import `@`, nếu không thì
-`symlink`, hoặc `copy` trên Windows không có Developer Mode; `prepend` một khi file của target
+`symlink`, hoặc `copy` cho goose và trên Windows không có Developer Mode; `prepend` một khi file của target
 đã chứa một file dùng chung trong một khối được quản lý. Một target dùng nhiều hơn
 một file dùng chung chỉ có thể dùng `import`, `prepend` hoặc `append`; `import` được liệt kê nhưng
 bị chặn đối với các target không theo import `@`.
@@ -253,6 +253,10 @@ Việc thay đổi chế độ cũng loại bỏ những gì chế độ trướ
 khối, và chuyển từ `copy` sang một chế độ khối sẽ dựng lại file riêng của bạn thay vì
 giữ bản sao. File không bao giờ chứa cùng một file dùng chung hai lần. Chuyển đổi giữa
 `prepend` và `append` di chuyển khối.
+
+Goose bỏ qua liên kết tới một file nằm ngoài thư mục của nó, nên file goose ở chế độ `symlink`,
+kể cả liên kết do phiên bản cũ tạo ra, sẽ hiển thị cảnh báo. Hãy chuyển nó sang `copy` trong
+bộ chọn chế độ.
 
 Trên Windows, một target mà file của nó là một liên kết được tạo dưới dạng thư mục sẽ hiển thị một
 cảnh báo: các công cụ không thể đọc nó. Chuyển nó sang `copy` (hoặc chạy
@@ -329,7 +333,7 @@ lệnh đó cũng xuất hiện ở đây.
 
 - **Thư mục**: một đường dẫn đầy đủ hoặc đường dẫn bắt đầu bằng `~`. Nó được tạo nếu bị thiếu.
 - **Tên file**: để trống để dùng tên của file dùng chung, `AGENTS.md`.
-- Cách vị trí nhận file: `symlink` (mặc định), `copy`, hoặc `import`.
+- Cách vị trí nhận file: `symlink` (mặc định; `copy` cho `.goosehints`), `copy`, hoặc `import`.
   `import` chỉ khả dụng sau khi bạn đánh dấu rằng công cụ đọc file này hỗ trợ
   `@import`; các công cụ khác sẽ chỉ thấy một dòng đường dẫn. `symlink` không khả dụng trên
   Windows không có Developer Mode, nơi `copy` là mặc định.

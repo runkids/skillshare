@@ -1,7 +1,11 @@
 import { ApiError } from '../../api/client';
 import { translate } from '../../i18n';
 import { describe, expect, it } from 'vitest';
-import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
+import type {
+  InstructionLocation,
+  SharedInstructionsFile,
+  SharedInstructionsTarget,
+} from '../../api/client';
 import {
   instructionsErrorMessage,
   instructionsWarningMessage,
@@ -28,6 +32,7 @@ import {
   sharedOfImport,
   splitMemoryBlock,
   worstStatus,
+  locationHint,
 } from './instructionsView';
 
 describe('importLines', () => {
@@ -224,6 +229,18 @@ describe('connect and restore plans', () => {
     const goose = tg('goose', { path: '/h/.config/goose/.goosehints' });
     expect(connectPlan([goose], general)[0]).toMatchObject({ note: 'copy' });
     expect(modeOptions(goose, true).find((o) => o.isDefault)?.mode).toBe('copy');
+  });
+
+  it('warns about a linked Goose location, except in a project, where Goose follows the link', () => {
+    const goose: InstructionLocation = {
+      path: '/h/g',
+      file: '/h/g/.goosehints',
+      mode: 'symlink',
+      status: 'synced',
+    };
+    expect(locationHint(goose)).toBe('gooseLink');
+    expect(locationHint({ ...goose, mode: 'copy' })).toBeNull();
+    expect(locationHint(goose, true)).toBeNull();
   });
 
   it('warns about a Goose file set to a link, unless a sync is due first', () => {

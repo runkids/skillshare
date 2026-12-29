@@ -177,7 +177,7 @@ How a target uses a shared file depends on whether it follows `@` imports:
   Your own Claude-only instructions stay here.
   ```
 
-- For targets without `@import` support, **Connect all** and connecting selected rows keep an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link or a copy on Windows without Developer Mode. When connecting one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
+- For targets without `@import` support, **Connect all** and connecting selected rows keep an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link, or a copy on Windows without Developer Mode and for goose, which ignores a link to a file outside its folder. When connecting one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
 
 In global mode, one shared file reaches each target like this:
 
@@ -334,9 +334,9 @@ that command show up here too.
 
 - **Folder**: a full path or one that starts with `~`. It is created if missing.
 - **File name**: leave it empty to use the shared file's name, `AGENTS.md`.
-- How the location gets the file: `symlink` (the default; `copy` for a
-  `.goosehints`), `copy`, or `import`. `import` is available only after you tick that the tool reading this file supports
-  `@import`; other tools would only see a path line. `symlink` isn't available on
+- How the location gets the file: `symlink` (the default; `copy` for a `.goosehints`),
+  `copy`, or `import`. `import` is available only after you tick that the tool reading this
+  file supports `@import`; other tools would only see a path line. `symlink` isn't available on
   Windows without Developer Mode, where `copy` is the default.
 
 **Add and sync** writes the file right away; nothing is saved if it can't be written.

@@ -56,9 +56,25 @@ describe('Add extra dialog', () => {
       await user.click(screen.getAllByRole('combobox')[1]);
       await user.click(screen.getByRole('option', { name: /^merge/ }));
     }
+    expect(screen.getAllByRole('combobox')[1]).toHaveTextContent(mode);
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(sentTargets()).toEqual([{ path: '~/.config/goose', mode, ...(as && { as }) }]);
+  });
+
+  it('copies .goosehints again after a folder mode is dropped with the kind', async () => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    renderDialog('.goosehints');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('radio', { name: 'Folder' }));
+    const mode = screen.getAllByRole('combobox').find((c) => c.textContent?.includes('merge'));
+    await user.click(mode!);
+    await user.click(screen.getByRole('option', { name: /^symlink/ }));
+    await user.click(screen.getByRole('radio', { name: 'Single file' }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(sentTargets()).toEqual([{ path: '~/.config/goose', mode: 'copy' }]);
   });
 
   it('merges a folder even after .goosehints was typed as a single file', async () => {

@@ -348,15 +348,17 @@ export type ModeOption = {
 /** Whether the tool reading this file ignores a link that leads outside the file's folder: Goose and its .goosehints. */
 export const dropsLinks = (path: string) => fileName(path) === '.goosehints';
 
+/** How a file gets the whole shared file: a link, or a copy when its tool ignores links or file links are unavailable. */
+export const wholeFileMode = (path: string, fileLinks: boolean): 'symlink' | 'copy' =>
+  fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
+
 /** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when the tool ignores links or file links are unavailable (Windows without Developer Mode). */
 export const defaultMode = (target: SharedInstructionsTarget, fileLinks: boolean): SharedMode =>
   target.import
     ? 'import'
     : holdsManaged(target)
       ? 'prepend'
-      : fileLinks && !dropsLinks(target.path)
-        ? 'symlink'
-        : 'copy';
+      : wholeFileMode(target.path, fileLinks);
 
 /** The picker's value for an assignment's mode: a single file written with merge is linked, as symlink does. */
 export const pickedMode = (mode: string) => (mode === 'merge' ? 'symlink' : mode);
@@ -449,7 +451,7 @@ export const staleLocations = (locations: InstructionLocation[]) =>
 
 /** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work and the tool reading path follows them. */
 export function locationModeOptions(fileLinks: boolean, path = ''): ModeOption[] {
-  const def: SharedMode = fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
+  const def = wholeFileMode(path, fileLinks);
   return (['symlink', 'copy', 'import', 'prepend', 'append'] as const).map((mode) =>
     mode === 'symlink' && !fileLinks
       ? { mode, isDefault: false, blocked: 'fileLinks' as const }
@@ -494,10 +496,11 @@ export type LocationHint =
   | 'notSynced'
   | 'drift'
   | 'driftImport'
+  | 'gooseLink'
   | 'import';
 
-/** The one line under a location row: a problem first, else what import leaves in the file. */
-export function locationHint(l: InstructionLocation): LocationHint | null {
+/** The one line under a location row: a problem first, else what import leaves in the file. In a project, Goose follows a link that stays inside it. */
+export function locationHint(l: InstructionLocation, project = false): LocationHint | null {
   if (l.reason === 'folder_link') return 'folderLink';
   if (l.reason === 'directory') return 'directory';
   if (l.status === 'no source') return 'noSource';
@@ -505,6 +508,7 @@ export function locationHint(l: InstructionLocation): LocationHint | null {
   if (l.status === 'modified') return null;
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
+  if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
 }
 

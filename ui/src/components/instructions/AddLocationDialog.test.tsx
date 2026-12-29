@@ -90,4 +90,17 @@ describe('Add location dialog', () => {
       mode,
     });
   });
+
+  it('goes back to copy for .goosehints when import is turned off again', async () => {
+    renderDialog();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
+    const supports = screen.getByRole('checkbox', { name: /supports @import/ });
+    await user.click(supports);
+    await user.click(screen.getByRole('radio', { name: /^import/ }));
+    await user.click(supports);
+
+    expect(screen.getByRole('radio', { name: /^copy/ })).toBeChecked();
+  });
 });

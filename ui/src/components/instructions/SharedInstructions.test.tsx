@@ -229,6 +229,51 @@ describe('Turning a target on or off', () => {
     );
   });
 
+  it('replaces a Goose file with a copy, since it ignores a link outside its folder', async () => {
+    vi.mocked(api.previewSharedAssign).mockImplementation((_t, _e, mode) =>
+      Promise.resolve(preview(`${mode}-token`, mode!, ['goose'])),
+    );
+    serve(target('goose', { path: '/h/.config/goose/.goosehints' }));
+    renderAt('/extras?tab=instructions');
+    await press('goose');
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one.*copy/ }));
+    const connect = dialog.getByRole('button', { name: 'Connect' });
+    await waitFor(() => expect(connect).toBeEnabled());
+    await userEvent.click(connect);
+    await waitFor(() =>
+      expect(api.applySharedAssign).toHaveBeenCalledWith(
+        ['goose'],
+        ['personal'],
+        'copy',
+        'copy-token',
+      ),
+    );
+  });
+
+  it('warns on the row of a Goose file that is a link', async () => {
+    serve(
+      target('goose', {
+        path: '/h/.config/goose/.goosehints',
+        assigned: [{ name: 'personal', mode: 'symlink', status: 'synced' }],
+      }),
+    );
+    renderAt('/extras?tab=instructions');
+    expect(await screen.findByText(/^Goose ignores a link/)).toHaveClass('text-warn');
+  });
+
+  it.each([
+    ['Connect all', false],
+    ['the new file dialog', true],
+  ])('says in %s that Goose gets a copy', async (_, creating) => {
+    serve(target('goose', { path: '/h/.config/goose/.goosehints', exists: false }));
+    renderAt('/extras?tab=instructions', creating);
+    if (!creating)
+      await userEvent.click(await screen.findByRole('button', { name: 'Connect all' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText(/gets a copy of the shared file/)).not.toHaveClass('text-warn');
+  });
+
   it('adds a second file as a block when the target keeps its own content', async () => {
     vi.mocked(api.assignSharedInstructions).mockResolvedValue({ success: true, errors: [] });
     serve(target('gemini', { assigned: [{ name: 'team', mode: 'prepend', status: 'synced' }] }));
