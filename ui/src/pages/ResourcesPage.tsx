@@ -2089,7 +2089,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                       {
                         key: 'uninstall',
                         label: t(
-                          shownMenu.skill.isInRepo && !isAgent && !sourceLinkOf(shownMenu.skill)
+                          shownMenu.skill.isInRepo && !sourceLinkOf(shownMenu.skill)
                             ? 'resources.contextMenu.uninstallRepo'
                             : 'resources.contextMenu.uninstall',
                         ),

@@ -656,7 +656,6 @@ func cmdUninstall(args []string) error {
 				return loadErr
 			}
 			agentsDir := projectCfg.EffectiveAgentsSource(cwd)
-			opts.force = opts.force || opts.jsonOutput
 			return uninstallProjectAgents(cwd, agentsDir, opts, start)
 		}
 		return cmdUninstallProject(rest, cwd)
@@ -672,7 +671,6 @@ func cmdUninstall(args []string) error {
 
 	// Agent-only uninstall: move .md + sidecar to agent trash, then return.
 	if kind == kindAgents {
-		opts.force = opts.force || opts.jsonOutput
 		agentsDir := cfg.EffectiveAgentsSource()
 		err := cmdUninstallAgents(agentsDir, opts, config.ConfigPath(), trash.AgentTrashDir(), start)
 		return err
@@ -814,6 +812,7 @@ func printUninstallHelp() {
 			helpRow{"skillshare uninstall _team-repo", "Remove tracked repository"},
 			helpRow{"skillshare uninstall team-repo", "_ prefix is optional"},
 			helpRow{"skillshare uninstall agents tutor", "Uninstall an agent"},
+			helpRow{"skillshare uninstall agents _team", "Uninstall a tracked agent repo"},
 			helpRow{"skillshare uninstall agents --all", "Uninstall all agents"},
 			helpRow{"skillshare uninstall agents -G demo", "Uninstall all agents in demo/"},
 		),

@@ -1303,6 +1303,7 @@
   "resources.uninstall.title": "¿Desinstalar {what}?",
   "resources.uninstall.wholeRepo": "Repo completo · {what}",
   "resources.uninstall.repoNote": "Las skills de un repo rastreado solo se desinstalan junto con su repo. Se eliminan todas las skills de ese repo.",
+  "resources.uninstall.agentRepoNote": "Los agentes de un repo rastreado solo se desinstalan junto con su repo. Se eliminan todos los agentes de ese repo.",
   "resources.uninstall.inside": "+ {what} dentro",
   "resources.uninstall.nestedNote": "Las skills dentro de la carpeta de una skill eliminada se eliminan con ella: {what} más.",
   "resources.uninstall.trashNote": "Los elementos eliminados pasan a la Papelera y se conservan 7 días.",

@@ -68,3 +68,7 @@ Uninstall and restore are alternative operations, not a single sequence. Review 
 selection before confirming removal. Source recovery uses agent trash; target recovery
 uses `backup agents` / `restore agents <target>`. Project agent backup/restore also
 supports `-p`. See [trash.md](trash.md) and [backup.md](backup.md).
+
+A tracked agent repo is removed and restored as a whole: `uninstall agents _org`, then
+`trash agents restore _org`. One agent of it is refused; disable that agent with
+`skillshare disable <name> --kind agent` instead. A repo with uncommitted changes needs `--force`.

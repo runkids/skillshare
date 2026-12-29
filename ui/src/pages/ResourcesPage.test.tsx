@@ -432,6 +432,27 @@ describe('Uninstall a package', () => {
       }),
     );
   });
+
+  it('sends the repo of an agent that came with one', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: ['reviewer', 'tutor'].map((name) =>
+        at(`_org/${name}.md`, { name, kind: 'agent', isInRepo: true, repoPath: '_org' }),
+      ),
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    mount('agent');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'reviewer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Whole repo · 2 agents');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    await waitFor(() =>
+      expect(api.batchUninstall).toHaveBeenCalledWith({
+        names: ['_org'],
+        kind: 'agent',
+        force: false,
+      }),
+    );
+  });
 });
 
 describe('Select a group', () => {
