@@ -201,7 +201,8 @@ If you've been using git submodules:
 
 ```bash
 # In your existing skills repo
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+mkdir -p ~/temp-skills
+git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$(basename "$sm_path")'
 ```
 
 ### Step 2: Initialize skillshare
