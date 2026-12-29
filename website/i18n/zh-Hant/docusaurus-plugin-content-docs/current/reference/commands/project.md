@@ -112,7 +112,7 @@ skillshare project remove shop-web --yes --json
 
 移除時也會把該專案的 [extras](/docs/reference/targets/configuration#projects) 從資料夾中取走，效果與 `extras <project>@<extra> --remove-target <path> --prune` 相同：單一檔案 extra 的 target 會恢復成 Skillshare 取代之前的樣子，目錄 extra 會失去 sync 放入的檔案。`config.yaml` 中仍有宣告的 extras 會保留。dry run 會把它們列在 `removed` 中，但不會改動。
 
-移除時會逐一檢查 extra 的各個 target。如果只有本機覆寫設定新增了 `.cursor/rules`，移除該設定時會清理此 target，保留共用的 `.claude/rules`。試跑不會變更任何內容，並在 `removed` 中列出所有已存在且將解除連結的 target，即使其中沒有 Skillshare 放置的檔案。
+對於 extras，`removed` 只列出將解除連結的 target。例如，共用設定將 `rules` 部署到 `.claude/rules`，本機覆寫設定又新增了 `.cursor/rules`。移除本機覆寫設定時只會清理 `.cursor/rules`。共用 target 會保留，不會列入 `removed`。試跑不會變更任何內容，會列出所有已存在且將解除連結的 target，即使其中沒有 Skillshare 放置的檔案。
 
 移除不會動到該資料夾在 `mcp.projects` 和 `hooks.projects` 底下的設定，並會逐一提出警告。Dashboard 的 **Projects** 頁會繼續列出該資料夾；在那裡再移除一次即可刪除這些設定，或直接編輯 `config.yaml`。
 
