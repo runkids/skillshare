@@ -3,6 +3,7 @@ package check
 import (
 	"errors"
 	"io/fs"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -38,21 +39,36 @@ type AgentCheckResult struct {
 	treeHash string
 }
 
+// versionUnknownNote is the message of an agent with a source and no recorded
+// version: an update could take an edit for an older version and overwrite it.
+func versionUnknownNote(name string) string {
+	into := ""
+	if group := path.Dir(name); group != "." {
+		into = " --into " + group
+	}
+	return "installed version unknown, so it is not updated; install it again from its source with --force" + into + " to follow it, which replaces local edits"
+}
+
 // CheckAgents scans the agents source directory for installed agents and
 // compares their file hashes against metadata to detect drift.
 // Uses resource.AgentKind{}.Discover() to recurse into subdirectories.
-func CheckAgents(agentsDir string) []AgentCheckResult {
+// store holds the metadata, nil to read it from agentsDir.
+func CheckAgents(agentsDir string, store *install.MetadataStore) []AgentCheckResult {
 	discovered, err := resource.AgentKind{}.Discover(agentsDir)
 	if err != nil {
 		return nil
 	}
-	return CheckDiscoveredAgents(agentsDir, discovered)
+	return CheckDiscoveredAgents(agentsDir, store, discovered)
 }
 
 // CheckDiscoveredAgents checks the supplied agents against their installed metadata.
-func CheckDiscoveredAgents(agentsDir string, discovered []resource.DiscoveredResource) []AgentCheckResult {
-	// Load centralized metadata store (auto-migrates any lingering sidecars).
-	store, loadErr := install.LoadMetadata(agentsDir)
+// store is as for CheckAgents.
+func CheckDiscoveredAgents(agentsDir string, store *install.MetadataStore, discovered []resource.DiscoveredResource) []AgentCheckResult {
+	var loadErr error
+	if store == nil {
+		// Load centralized metadata store (auto-migrates any lingering sidecars).
+		store, loadErr = install.LoadMetadata(agentsDir)
+	}
 
 	repos := map[string]AgentCheckResult{} // a tracked repo is checked once for all its agents
 	var results []AgentCheckResult
@@ -154,6 +170,7 @@ func checkOneAgent(store *install.MetadataStore, sourcePath, relPath string) Age
 	// Compare file hash
 	if entry.FileHashes == nil || entry.FileHashes[fileName] == "" {
 		result.Status = "local"
+		result.Message = versionUnknownNote(filepath.ToSlash(key))
 		return result
 	}
 	if entry.IsLocalSource() {

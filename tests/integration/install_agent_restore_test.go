@@ -227,16 +227,6 @@ func TestUpdate_AgentsRecordsTrackedRepos(t *testing.T) {
 	}
 }
 
-// A project does not record tracked agent repos: its teammates would not get them.
-func TestInstall_ProjectRecordsNoTrackedAgentRepo(t *testing.T) {
-	sb, _, org, _ := recordedAgentSetup(t)
-	project := sb.SetupProjectDir("claude")
-	sb.RunCLIInDir(project, "install", "file://"+org, "-p", "--track", "--kind", "agent").AssertSuccess(t)
-	if names := install.LoadMetadataOrNew(filepath.Join(project, ".skillshare", "agents")).List(); len(names) != 0 {
-		t.Errorf("records = %v, want none", names)
-	}
-}
-
 // Unreadable agent records do not keep the skills from being installed.
 func TestInstall_GlobalInstallsSkillsDespiteUnreadableAgentRecords(t *testing.T) {
 	sb, agentsDir, _, _ := recordedAgentSetup(t)

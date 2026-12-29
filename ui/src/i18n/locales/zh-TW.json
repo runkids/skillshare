@@ -514,6 +514,7 @@
   "doctor.skillignore.patterns": "模式",
   "doctor.check.source": "來源目錄",
   "doctor.check.agents_source": "Agent 來源",
+  "doctor.check.project_agents": "專案 Agent",
   "doctor.check.symlink_support": "符號連結支援",
   "doctor.check.git_status": "Git 狀態",
   "doctor.check.skills_validity": "Skill 檔案",

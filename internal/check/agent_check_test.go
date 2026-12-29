@@ -29,7 +29,7 @@ func TestEnrichAgentResultsWithRemote_Failure(t *testing.T) {
 
 func TestCheckAgents_NoAgents(t *testing.T) {
 	dir := t.TempDir()
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 0 {
 		t.Errorf("expected 0 results, got %d", len(results))
 	}
@@ -39,7 +39,7 @@ func TestCheckAgents_LocalAgent(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "tutor.md"), []byte("# Tutor"), 0644)
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(results))
 	}
@@ -66,7 +66,7 @@ func TestCheckAgents_UpToDate(t *testing.T) {
 	metaData, _ := json.MarshalIndent(meta, "", "  ")
 	os.WriteFile(filepath.Join(dir, "tutor.skillshare-meta.json"), metaData, 0644)
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(results))
 	}
@@ -88,7 +88,7 @@ func TestCheckAgents_Drifted(t *testing.T) {
 	metaData, _ := json.MarshalIndent(meta, "", "  ")
 	os.WriteFile(filepath.Join(dir, "tutor.skillshare-meta.json"), metaData, 0644)
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(results))
 	}
@@ -102,7 +102,7 @@ func TestCheckAgents_InvalidCentralizedMetadata(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "tutor.md"), []byte("# Tutor"), 0644)
 	os.WriteFile(filepath.Join(dir, install.MetadataFileName), []byte("{invalid"), 0644)
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(results))
 	}
@@ -118,7 +118,7 @@ func TestCheckAgents_InvalidCentralizedMetadata(t *testing.T) {
 }
 
 func TestCheckAgents_NonExistentDir(t *testing.T) {
-	results := CheckAgents("/nonexistent/path")
+	results := CheckAgents("/nonexistent/path", nil)
 	if results != nil {
 		t.Errorf("expected nil for nonexistent dir, got %v", results)
 	}
@@ -141,7 +141,7 @@ func TestCheckAgents_Nested(t *testing.T) {
 	metaData, _ := json.MarshalIndent(meta, "", "  ")
 	os.WriteFile(filepath.Join(subdir, "tutor.skillshare-meta.json"), metaData, 0644)
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result, got %d", len(results))
 	}
@@ -162,7 +162,7 @@ func TestCheckAgents_SkipsNonMd(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("key: val"), 0644)
 	os.MkdirAll(filepath.Join(dir, "subdir"), 0755)
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 {
 		t.Fatalf("expected 1 result (only .md files), got %d", len(results))
 	}
@@ -289,7 +289,7 @@ func TestCheckAgents_SourceErasedByEarlierUpdate(t *testing.T) {
 		t.Fatalf("save metadata: %v", err)
 	}
 
-	results := CheckAgents(dir)
+	results := CheckAgents(dir, nil)
 	if len(results) != 1 || results[0].Status != "error" || !strings.Contains(results[0].Message, "reinstall") {
 		t.Fatalf("expected an error asking to reinstall, got %+v", results)
 	}
@@ -320,7 +320,7 @@ func TestCheckAgents_TrackedRepoComparedAtItsBranch(t *testing.T) {
 	os.MkdirAll(agentsDir, 0755)
 	git(agentsDir, "clone", "-q", "-b", "dev", origin, "_repo")
 
-	results := CheckAgents(agentsDir)
+	results := CheckAgents(agentsDir, nil)
 	EnrichAgentResultsWithRemote(results, nil, install.ParseOptions{})
 	if len(results) != 1 || results[0].Status != "up_to_date" || results[0].Branch != "dev" {
 		t.Fatalf("expected the tracked agent up to date on dev, got %+v", results)
@@ -333,7 +333,7 @@ func TestCheckAgents_TrackedRepoComparedAtItsBranch(t *testing.T) {
 	if err := store.Save(agentsDir); err != nil {
 		t.Fatal(err)
 	}
-	results = CheckAgents(agentsDir)
+	results = CheckAgents(agentsDir, nil)
 	EnrichAgentResultsWithRemote(results, nil, install.ParseOptions{})
 	if len(results) != 1 || results[0].Status != "error" || results[0].Message != "checked out dev, tracking main" {
 		t.Fatalf("expected the off-branch agent repo reported, got %+v", results)
@@ -362,7 +362,7 @@ func TestCheckAgents_ReadsTrackedRepoOnce(t *testing.T) {
 	commands := func() (int, []AgentCheckResult) {
 		trace := filepath.Join(t.TempDir(), "trace")
 		t.Setenv("GIT_TRACE", trace)
-		results := CheckAgents(dir)
+		results := CheckAgents(dir, nil)
 		t.Setenv("GIT_TRACE", "")
 		data, _ := os.ReadFile(trace)
 		return strings.Count(string(data), "\n"), results
@@ -381,6 +381,26 @@ func TestCheckAgents_ReadsTrackedRepoOnce(t *testing.T) {
 	for i, name := range []string{"_team/a", "_team/b", "_team/c"} {
 		if r := results[i]; r.Name != name || r.Status != "up_to_date" || r.RepoURL != "https://example.com/team.git" || r.Version == "" {
 			t.Errorf("result %d = %+v, want %s up to date", i, r, name)
+		}
+	}
+}
+
+// The hint installs the agent back into its folder.
+func TestCheckAgents_UnknownVersionNamesTheGroup(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	for _, name := range []string{"one", "team/two"} {
+		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte("# Agent"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		store.Set(name, &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "github.com/o/r/" + name + ".md"})
+	}
+	for _, r := range CheckAgents(dir, store) {
+		if r.Status != "local" || !strings.Contains(r.Message, "version unknown") || strings.Contains(r.Message, "--into team") != (r.Name == "team/two") {
+			t.Errorf("%s = %q: %s", r.Name, r.Status, r.Message)
 		}
 	}
 }

@@ -633,6 +633,7 @@
   "doctor.skillignore.patterns": "Mẫu",
   "doctor.check.source": "Thư mục source",
   "doctor.check.agents_source": "Source của agents",
+  "doctor.check.project_agents": "Agent của dự án",
   "doctor.check.symlink_support": "Hỗ trợ symlink",
   "doctor.check.git_status": "Trạng thái Git",
   "doctor.check.skills_validity": "File skill",

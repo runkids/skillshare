@@ -673,16 +673,7 @@ func cmdUninstall(args []string) error {
 
 	if mode == modeProject {
 		if kind == kindAgents {
-			projectCfg, loadErr := config.LoadProject(cwd)
-			if loadErr != nil {
-				loadErr = fmt.Errorf("failed to load project config: %w", loadErr)
-				if opts.jsonOutput {
-					return writeJSONError(loadErr)
-				}
-				return loadErr
-			}
-			agentsDir := projectCfg.EffectiveAgentsSource(cwd)
-			return uninstallProjectAgents(cwd, agentsDir, opts, start)
+			return uninstallProjectAgents(cwd, opts, start)
 		}
 		return cmdUninstallProject(rest, cwd)
 	}
@@ -698,7 +689,7 @@ func cmdUninstall(args []string) error {
 	// Agent-only uninstall: move .md + sidecar to agent trash, then return.
 	if kind == kindAgents {
 		agentsDir := cfg.EffectiveAgentsSource()
-		err := cmdUninstallAgents(agentsDir, opts, config.ConfigPath(), trash.AgentTrashDir(), start)
+		err := cmdUninstallAgents(agentsDir, nil, opts, config.ConfigPath(), trash.AgentTrashDir(), start)
 		return err
 	}
 

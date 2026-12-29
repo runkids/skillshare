@@ -55,7 +55,7 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 		return failJSON(fmt.Errorf("cannot access agents source: %w", err))
 	}
 
-	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
+	results, err := selectAgentCheckResults(agentsDir, nil, opts.names, opts.groups)
 	if err != nil {
 		return failJSON(err)
 	}
@@ -469,9 +469,10 @@ func mergeTrackedAgentResults(results, tracked []check.AgentCheckResult) {
 
 // selectAgentCheckResults resolves each selector independently before any remote work.
 // Only explicit names can include agents in ignored folders.
-func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentCheckResult, error) {
+// store holds the agents' records, nil to read them from dir.
+func selectAgentCheckResults(dir string, store *install.MetadataStore, names, groups []string) ([]check.AgentCheckResult, error) {
 	if len(names) == 0 && len(groups) == 0 {
-		return check.CheckAgents(dir), nil
+		return check.CheckAgents(dir, store), nil
 	}
 	normalized, err := validateAgentGroups(groups, dir)
 	if err != nil {
@@ -524,7 +525,7 @@ func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentC
 			}
 		}
 	}
-	return check.CheckDiscoveredAgents(dir, selected), nil
+	return check.CheckDiscoveredAgents(dir, store, selected), nil
 }
 
 // validateAgentGroups checks that each group name corresponds to a subdirectory
@@ -679,7 +680,11 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return failJSON(fmt.Errorf("cannot access project agents: %w", err))
 	}
 
-	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
+	agents, store, err := openProjectAgents(projectRoot, runtime.config, opts.dryRun)
+	if err != nil {
+		return failJSON(err)
+	}
+	results, err := selectAgentCheckResults(agentsDir, store, opts.names, opts.groups)
 	if err != nil {
 		return failJSON(err)
 	}
@@ -691,13 +696,17 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return nil
 	}
 
-	return runAgentUpdates(agentUpdateScope{
+	scope := agentUpdateScope{
 		agentsDir:   agentsDir,
 		projectRoot: projectRoot,
 		configPath:  config.ProjectConfigPath(projectRoot),
 		noun:        "project agents",
 		parseOpts:   parseOptsFromProjectConfig(runtime.config),
-	}, results, opts, start, jsonWriteResult)
+	}
+	if !opts.dryRun {
+		scope.finish = func() error { return reconcileProjectAgents(agents, opts.jsonOutput) }
+	}
+	return runAgentUpdates(scope, results, opts, start, jsonWriteResult)
 }
 
 // agentUpdateScope is what differs between global and project agent updates.
@@ -707,6 +716,7 @@ type agentUpdateScope struct {
 	configPath  string // where the operation log is written
 	noun        string // "agents" or "project agents", for messages
 	parseOpts   install.ParseOptions
+	finish      func() error // runs before the outcome is reported, nil for none
 }
 
 // runAgentUpdates checks the filtered agents against their remotes, updates
@@ -714,6 +724,9 @@ type agentUpdateScope struct {
 // not be checked are listed and make the command fail.
 func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, opts *updateAgentArgs, start time.Time, writeJSON func([]agentUpdateItem, error) error) error {
 	finish := func(items []agentUpdateItem, err error) error {
+		if scope.finish != nil {
+			err = errors.Join(err, scope.finish())
+		}
 		if opts.jsonOutput {
 			return writeJSON(items, err)
 		}
@@ -726,8 +739,9 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		if err := agentUpdateError(0, reportUncheckedAgents(results, !opts.jsonOutput)); err != nil || opts.jsonOutput {
 			return finish(agentUpdateItemsFromCheckResults(results), err)
 		}
+		printUnknownAgents(results)
 		ui.Done(ui.MarkNone, "No tracked "+scope.noun+" to update (all are local)", 0)
-		return nil
+		return finish(nil, nil)
 	}
 
 	if opts.jsonOutput {
@@ -764,7 +778,9 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 	}
 	items := agentUpdateItemsFromCheckResults(results)
 	unchecked := reportUncheckedAgents(results, !opts.jsonOutput)
+	unknown := 0
 	if !opts.jsonOutput {
+		unknown = printUnknownAgents(results)
 		printModifiedAgents(modified)
 		printDirtyAgentRepos(scope.agentsDir, dirty)
 	}
@@ -773,9 +789,9 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		if err := agentUpdateError(0, unchecked); err != nil || opts.jsonOutput {
 			return finish(items, err)
 		}
-		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified), len(dirty))
+		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified), len(dirty), unknown)
 		ui.Done(mark, msg, time.Since(start))
-		return nil
+		return finish(items, nil)
 	}
 
 	updated, failed := 0, 0
@@ -794,6 +810,18 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 
 	logUpdateAgentOp(scope.configPath, len(updatable), updated, failed, opts.dryRun, opts.merge, start)
 	return finish(items, agentUpdateError(failed, unchecked))
+}
+
+// printUnknownAgents lists the agents that have a source and no recorded
+// version, which an update leaves alone, and returns how many there were.
+func printUnknownAgents(results []check.AgentCheckResult) (count int) {
+	for _, r := range results {
+		if r.Status == "local" && r.Message != "" {
+			ui.Row(ui.MarkWarn, r.Name, r.Message, ui.RowWidth(r.Name))
+			count++
+		}
+	}
+	return count
 }
 
 // reportUncheckedAgents lists the agents whose update status could not be
@@ -830,15 +858,18 @@ func agentUpdateError(failed, unchecked int) error {
 }
 
 // agentUpdateNoChangesSummary returns the closing mark and message when no
-// agents can be updated, avoiding "up to date" if modified agents or dirty
-// tracked repositories were skipped.
-func agentUpdateNoChangesSummary(noun string, modifiedCount, dirtyCount int) (string, string) {
+// agents can be updated, avoiding "up to date" if modified agents, dirty
+// tracked repositories or agents of unknown version were skipped.
+func agentUpdateNoChangesSummary(noun string, modifiedCount, dirtyCount, unknownCount int) (string, string) {
 	var parts []string
 	if modifiedCount > 0 {
 		parts = append(parts, plural(modifiedCount, "agent")+" skipped due to local changes")
 	}
 	if dirtyCount > 0 {
 		parts = append(parts, plural(dirtyCount, "tracked repo")+" skipped due to uncommitted changes")
+	}
+	if unknownCount > 0 {
+		parts = append(parts, plural(unknownCount, "agent")+" of unknown version skipped")
 	}
 	if len(parts) > 0 {
 		return ui.MarkWarn, fmt.Sprintf("No %s updated (%s)", noun, strings.Join(parts, ", "))

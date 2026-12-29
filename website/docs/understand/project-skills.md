@@ -248,6 +248,8 @@ A pin only moves when you move the skill, with `update` or a forced reinstall. I
 
 Skills installed with an earlier skillshare version have no recorded commit. They are pinned the next time they are updated or reinstalled.
 
+Agents have a lockfile of their own, `.skillshare/agents.lock.json`: see [Share project agents with your team](./agents.md#share-project-agents).
+
 The lockfile is different from `--branch <sha>`: that flag pins a skill permanently, and `update` reinstalls the same revision. With the lockfile the skill keeps following its branch, and only an explicit `update` moves it.
 
 ### When a teammate moves a skill {#teammate-moves}

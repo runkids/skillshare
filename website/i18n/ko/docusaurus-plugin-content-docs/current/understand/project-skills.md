@@ -249,6 +249,8 @@ Tracked repo도 고정됩니다. 고정된 커밋으로 초기화되지만 브�
 
 이전 버전의 skillshare로 설치한 skill에는 기록된 커밋이 없습니다. 다음에 업데이트하거나 재설치할 때 고정됩니다.
 
+agent에는 별도의 lockfile인 `.skillshare/agents.lock.json`이 있습니다. [project agent를 팀과 공유하기](./agents.md#share-project-agents)를 참고하세요.
+
 Lockfile은 `--branch <sha>`와 다릅니다: 그 flag는 skill을 영구적으로 고정하며, `update`는 동일한 리비전을 다시 설치합니다. Lockfile을 사용하면 skill은 계속 브랜치를 따라가며, 명시적으로 `update`를 실행해야만 이동합니다.
 
 ### 팀원이 skill을 옮긴 경우 {#teammate-moves}
