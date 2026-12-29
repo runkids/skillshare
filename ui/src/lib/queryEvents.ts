@@ -16,6 +16,29 @@ const pluginReads = (): InvalidateQueryFilters[] => [
   { queryKey: k.plugins, exact: true },
   ...keys(k.pluginPackages, k.config, k.piExtensionsAll, k.ompExtensionsAll),
 ];
+/** What shows config.yaml or something derived from it. */
+const configReads = (): InvalidateQueryFilters[] => [
+  bundleList,
+  ...keys(
+    k.fileBackups.all,
+    k.plugins,
+    k.updatePolicy,
+    k.versionCheck,
+    k.config,
+    k.mcp,
+    k.overview,
+    k.targets.all,
+    k.projects,
+    k.skills.all,
+    k.extras,
+    k.extrasDiff(),
+    k.diff(),
+    k.syncMatrix(),
+    k.doctor,
+    k.instructions.all,
+    k.memory.all,
+  ),
+];
 
 /**
  * What each event makes stale. A mutation names what happened; the queries to refetch are listed here, once.
@@ -45,7 +68,17 @@ const events = {
     bundleList,
   ],
   skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
-  skillsToggled: () => keys(k.skills.all, k.syncMatrixAll, k.overview, k.versionCheck, k.doctor),
+  // Disabling a skill or agent writes its ignore file, which the config editor shows.
+  skillsToggled: () =>
+    keys(
+      k.skills.all,
+      k.syncMatrixAll,
+      k.overview,
+      k.versionCheck,
+      k.doctor,
+      k.skillignore,
+      k.agentignore,
+    ),
   skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),
@@ -88,32 +121,15 @@ const events = {
   ],
 
   // Config
-  configSaved: () => [
-    bundleList,
-    ...keys(
-      k.plugins,
-      k.updatePolicy,
-      k.versionCheck,
-      k.config,
-      k.mcp,
-      k.overview,
-      k.targets.all,
-      k.skills.all,
-      k.extras,
-      k.extrasDiff(),
-      k.diff(),
-      k.syncMatrix(),
-      k.doctor,
-      k.instructions.all,
-      k.memory.all,
-    ),
-  ],
+  configSaved: configReads,
   updatePolicyChanged: () => keys(k.versionCheck, k.doctor),
   settingsSaved: () => keys(k.updatePolicy, k.config, k.versionCheck, k.doctor),
   skillignoreSaved: () => keys(k.skillignore, ...ignoreFile, k.versionCheck),
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
   auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
+  // Not the full scan: the Audit page runs that again itself and shows the old one meanwhile.
+  auditFindingAccepted: () => keys(k.audit.skills, k.logAll),
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),
@@ -121,11 +137,12 @@ const events = {
   projectExtrasChanged: () => keys(k.extras, k.extrasDiff(), k.projects, k.config, k.overview),
   instructionsChanged: () =>
     keys(k.instructions.all, k.extras, k.extrasDiff(), k.config, k.memory.all),
-  // Restoring a version can rewrite a skill or agent file, too.
-  managedFilesChanged: () =>
-    keys(k.fileBackups.all, k.instructions.all, k.memory.all, k.skills.all, k.skills.files),
+  // Restoring a version can rewrite config.yaml, or a skill or agent file.
+  managedFilesChanged: () => [...configReads(), ...keys(k.skills.files)],
   memoryNotesChanged: () => keys(k.memory.all, k.extras, k.fileBackups.all),
   memoryRefreshed: () => keys(k.memory.all),
+  // A brief can list the open handoffs, and deleting one backs it up. Notes stay as they are.
+  memoryHandoffsChanged: () => keys(k.memory.handoffs, k.memory.briefs, k.fileBackups.all),
 
   // MCP, hooks and plugins
   // The MCP page tags a server with the unpacked plugin that owns it.
@@ -174,6 +191,8 @@ const events = {
       k.skills.all,
       k.overview,
       k.config,
+      k.skillignore,
+      k.agentignore,
       k.targets.all,
       k.diff(),
       k.versionCheck,
@@ -183,6 +202,7 @@ const events = {
   sourceDiscarded: (): InvalidateQueryFilters[] => [{}],
   appUpgraded: () => keys(k.versionCheck),
 
+  hubAdded: () => keys(k.hubConfig),
   // Hub drafts: the list only, since each draft's query sits under it and is written directly.
   hubDraftsChanged: (): InvalidateQueryFilters[] => [{ queryKey: k.hub.drafts, exact: true }],
   hubDraftReverted: (id: string) => keys(k.hub.draft(id)),

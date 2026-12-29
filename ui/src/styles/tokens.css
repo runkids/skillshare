@@ -36,6 +36,8 @@
   --c-extra-bg: #eef5e1;
   --c-mcp: #6d45a8;
   --c-mcp-bg: #f1ebfa;
+  --c-hooks: #0f6b6b;
+  --c-hooks-bg: #e1f2f1;
   --c-target: #1b7345;
   --c-target-bg: #e7f4ec;
   --c-plugin: #a82a74;
@@ -106,6 +108,8 @@
   --c-extra-bg: #1d2612;
   --c-mcp: #bfa0f0;
   --c-mcp-bg: #231a33;
+  --c-hooks: #6fd0cb;
+  --c-hooks-bg: #12292a;
   --c-target: #5cc98a;
   --c-target-bg: #14261c;
   --c-plugin: #f09ccb;
@@ -159,6 +163,8 @@
   --c-extra-bg: #ecf6d8;
   --c-mcp: #6d45a8;
   --c-mcp-bg: #efe6fb;
+  --c-hooks: #0f6b6b;
+  --c-hooks-bg: #d9f3f1;
   --c-target: #1b7345;
   --c-target-bg: #ddf1e3;
   --c-plugin: #b02a78;
@@ -224,6 +230,8 @@
   --c-extra-bg: #1f2813;
   --c-mcp: #c4a8f2;
   --c-mcp-bg: #261d36;
+  --c-hooks: #7ad6d1;
+  --c-hooks-bg: #142c2d;
   --c-target: #6fd39a;
   --c-target-bg: #17281e;
   --c-plugin: #f2a6d1;

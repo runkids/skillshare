@@ -1,6 +1,7 @@
+import { copyText } from '../lib/copyText';
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { Components } from 'react-markdown';
 import {
@@ -46,13 +47,14 @@ import { parseSkillMarkdown } from '../lib/frontmatter';
 import { formatVersion } from '../lib/format';
 import { isMarkdown } from '../lib/highlight';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
-import { resourceHref } from '../lib/resourceNames';
+import { resourceHref, resourceId } from '../lib/resourceNames';
 import { canUninstall, repoOf, sourceLinkOf } from '../lib/resourceGrouping';
 import { targetFilterPatch } from '../lib/targetFilter';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
 import Switch from '../components/Switch';
 import { projectUrl } from '../components/projects/projectView';
 import { receivesSkill } from '../components/sync/syncView';
+import { previewReason } from '../components/targets/targetView';
 import { formatDateTime, formatNumber, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
@@ -62,6 +64,7 @@ import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import FindingList from '../components/FindingList';
 import PageHeader from '../components/PageHeader';
+import Reveal from '../components/Reveal';
 import CodeView from '../components/CodeView';
 import { CODE_EXT, fileTree } from '../lib/fileTree';
 import MarkdownView, { ViewToggle } from '../components/MarkdownView';
@@ -103,9 +106,9 @@ const str = (v: unknown) =>
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 export default function ResourceDetailPage() {
-  const { name } = useParams<{ name: string }>();
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
+  const name = decodeURIComponent(pathname.split('/')[2]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -174,8 +177,7 @@ export default function ResourceDetailPage() {
         const flatName = movedTo.current;
         movedTo.current = null;
         setMoving(null);
-        if (flatName)
-          void navigate(resourceHref({ flatName, kind: moving.kind }), { replace: true });
+        if (flatName) void navigate(resourceHref({ flatName, kind: 'skill' }), { replace: true });
       }}
     />
   );
@@ -210,7 +212,7 @@ export default function ResourceDetailPage() {
     allSkills.data?.resources ?? [resource],
     resource.kind,
     allSkills.data?.linked_repos,
-  ).find((u) => u.items.some((i) => i.flatName === resource.flatName));
+  ).find((u) => u.items.some((i) => resourceId(i) === resourceId(resource)));
   const check = statuses.get(checkKey(resource)) ?? { status: 'unchecked' as const };
   const updateAvailable = hasUpdate(check);
   const audit = auditQuery.data?.result;
@@ -249,7 +251,7 @@ export default function ResourceDetailPage() {
   ) => {
     setUpdating(true);
     try {
-      const target = repoOf(resource) ?? (isAgent ? resource.flatName : resource.relPath);
+      const target = repoOf(resource) ?? resource.relPath;
       const res = await api.update({
         name: target,
         kind: resource.kind,
@@ -314,8 +316,8 @@ export default function ResourceDetailPage() {
   const toggleDisabled = async () => {
     setToggling(true);
     try {
-      if (resource.disabled) await api.enableResource(resource.flatName, resource.kind);
-      else await api.disableResource(resource.flatName, resource.kind);
+      if (resource.disabled) await api.enableResource(resourceId(resource), resource.kind);
+      else await api.disableResource(resourceId(resource), resource.kind);
       toast(
         t(resource.disabled ? 'resourceDetail.toast.enabled' : 'resourceDetail.toast.disabled', {
           name: resource.name,
@@ -332,7 +334,7 @@ export default function ResourceDetailPage() {
 
   const openInEditor = async () => {
     try {
-      const resp = await api.openSkillInEditor(resource.flatName, { kind: resource.kind });
+      const resp = await api.openSkillInEditor(resourceId(resource), { kind: resource.kind });
       toast(t('resourceDetail.toast.openedIn', { editor: resp.editor }), 'info');
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -345,12 +347,15 @@ export default function ResourceDetailPage() {
         resource={resource}
         docName={docName}
         initialContent={skillMdContent}
+        contentVersion={data.contentVersion}
         onBack={() => setEditing(false)}
-        onSaved={async (next) => {
+        onSaved={async (next, contentVersion) => {
           queryClient.setQueryData(
             queryKeys.skills.detailOfKind(name!, requestedKind),
             (prev: unknown) =>
-              prev && typeof prev === 'object' ? { ...prev, skillMdContent: next } : prev,
+              prev && typeof prev === 'object'
+                ? { ...prev, skillMdContent: next, contentVersion }
+                : prev,
           );
           await invalidate(queryClient, 'skillEdited', name!);
           setEditing(false);
@@ -986,7 +991,7 @@ function TargetsSection({ resource }: { resource: Skill }) {
       case 'not_included':
         return t('resourceDetail.targets.notIncluded');
       case 'skipped':
-        return t('sync.skipped.ambiguousVariant');
+        return previewReason(t, entry, false);
       case 'skill_target_mismatch':
         return t('resourceDetail.targets.mismatch');
       case 'na':
@@ -1195,8 +1200,10 @@ function FilesTab({
   const tree = fileTree(sorted);
 
   const copyPath = () => {
-    void navigator.clipboard?.writeText(`${resource.sourcePath}/${selected}`);
-    toast(t('skillEditor.toast.pathCopied'), 'info');
+    void copyText(`${resource.sourcePath}/${selected}`).then(
+      () => toast(t('skillEditor.toast.pathCopied'), 'info'),
+      () => toast(t('memory.copyFailed'), 'error'),
+    );
   };
 
   return (
@@ -1353,7 +1360,7 @@ function AuditTab({
     );
   }
 
-  // Findings accepted earlier with --force no longer block, so they wait behind their own expander.
+  // Findings accepted earlier no longer block, so they wait behind their own expander.
   const bySeverity = [...findings].sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]);
   const openCount = bySeverity.filter((f) => !f.acknowledged).length;
   const sorted = [
@@ -1371,6 +1378,68 @@ function AuditTab({
       if (!next.delete(i)) next.add(i);
       return next;
     });
+
+  const findingRow = (f: (typeof sorted)[number], i: number) => {
+    const open = defaultOpen(i) !== toggled.has(i);
+    const where = [
+      f.file && (f.line ? `${f.file}:${f.line}` : f.file),
+      f.ruleId && t('resourceDetail.audit.rule', { id: f.ruleId }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <div key={i} className={`ss-r !items-start !py-3.5 ${f.acknowledged ? 'bg-sunken/40' : ''}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          className={`flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left ${f.acknowledged ? 'opacity-75' : ''}`}
+          onClick={() => flip(i)}
+        >
+          <span className="w-[74px] shrink-0 pt-px">
+            <span
+              className={`ss-sev ${f.acknowledged ? '!bg-sunken !text-ink-3 line-through' : SEV[f.severity]}`}
+            >
+              {f.severity}
+            </span>
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <span className="font-semibold">{f.message}</span>
+            {open && f.snippet && (
+              <span className="ss-code block !overflow-x-auto !py-2.5">
+                {f.line > 0 && <span className="ln">{f.line}</span>}
+                {f.snippet}
+              </span>
+            )}
+            {f.severityContext === 'python-inert' && (
+              <span className="flex items-start gap-1.5 text-xs text-ink-2">
+                <ArrowDown size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+                {t('audit.severityContext.pythonInert')}
+              </span>
+            )}
+            {f.acknowledged && (
+              <span className="flex items-start gap-1.5 text-xs font-medium text-ok">
+                <ShieldCheck size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+                {t('audit.accepted')}
+              </span>
+            )}
+            {where && <span className="truncate font-mono text-xs text-ink-3">{where}</span>}
+            {open && !!f.relatedLocations?.length && (
+              <RelatedLocations locations={f.relatedLocations} inline />
+            )}
+          </span>
+          {!open && <ChevronDown size={16} className="mt-0.5 shrink-0 text-ink-3" />}
+        </button>
+        {open && files.includes(f.file) && (
+          <Link
+            to={tabSearch('files', { file: f.file, ...(f.line ? { line: f.line } : {}) })}
+            className="ss-btn sm"
+          >
+            {t('resourceDetail.audit.openFile')}
+          </Link>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -1393,90 +1462,29 @@ function AuditTab({
         </div>
       )}
       <div className="ss-list">
-        {sorted.map((f, i) => {
-          const open = defaultOpen(i) !== toggled.has(i);
-          const where = [
-            f.file && (f.line ? `${f.file}:${f.line}` : f.file),
-            f.ruleId && t('resourceDetail.audit.rule', { id: f.ruleId }),
-          ]
-            .filter(Boolean)
-            .join(' · ');
-          const expander = i === openCount && (
-            <button
-              key="accepted"
-              type="button"
-              className="ss-r w-full cursor-pointer gap-2 text-left text-[13px] font-semibold text-ok"
-              aria-expanded={showAccepted}
-              onClick={() => setShowAccepted((v) => !v)}
-            >
-              {showAccepted ? (
-                <ChevronDown size={14} aria-hidden="true" />
-              ) : (
-                <ChevronRight size={14} aria-hidden="true" />
-              )}
-              {showAccepted
-                ? t('resourceDetail.audit.hideAccepted')
-                : t(plural('resourceDetail.audit.showAccepted', accepted), { count: accepted })}
-            </button>
-          );
-          if (f.acknowledged && !showAccepted) return expander;
-          return [
-            expander,
-            <div
-              key={i}
-              className={`ss-r !items-start !py-3.5 ${f.acknowledged ? 'bg-sunken/40' : ''}`}
-            >
-              <button
-                type="button"
-                aria-expanded={open}
-                className={`flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left ${f.acknowledged ? 'opacity-75' : ''}`}
-                onClick={() => flip(i)}
-              >
-                <span className="w-[74px] shrink-0 pt-px">
-                  <span
-                    className={`ss-sev ${f.acknowledged ? '!bg-sunken !text-ink-3 line-through' : SEV[f.severity]}`}
-                  >
-                    {f.severity}
-                  </span>
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-2">
-                  <span className="font-semibold">{f.message}</span>
-                  {open && f.snippet && (
-                    <span className="ss-code block !overflow-x-auto !py-2.5">
-                      {f.line > 0 && <span className="ln">{f.line}</span>}
-                      {f.snippet}
-                    </span>
-                  )}
-                  {f.severityContext === 'python-inert' && (
-                    <span className="flex items-start gap-1.5 text-xs text-ink-2">
-                      <ArrowDown size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-                      {t('audit.severityContext.pythonInert')}
-                    </span>
-                  )}
-                  {f.acknowledged && (
-                    <span className="flex items-start gap-1.5 text-xs font-medium text-ok">
-                      <ShieldCheck size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-                      {t('audit.accepted')}
-                    </span>
-                  )}
-                  {where && <span className="truncate font-mono text-xs text-ink-3">{where}</span>}
-                  {open && !!f.relatedLocations?.length && (
-                    <RelatedLocations locations={f.relatedLocations} inline />
-                  )}
-                </span>
-                {!open && <ChevronDown size={16} className="mt-0.5 shrink-0 text-ink-3" />}
-              </button>
-              {open && files.includes(f.file) && (
-                <Link
-                  to={tabSearch('files', { file: f.file, ...(f.line ? { line: f.line } : {}) })}
-                  className="ss-btn sm"
-                >
-                  {t('resourceDetail.audit.openFile')}
-                </Link>
-              )}
-            </div>,
-          ];
-        })}
+        {sorted.slice(0, openCount).map(findingRow)}
+        {accepted > 0 && (
+          <button
+            type="button"
+            className="ss-r w-full cursor-pointer gap-2 text-left text-[13px] font-semibold text-ok"
+            aria-expanded={showAccepted}
+            onClick={() => setShowAccepted((v) => !v)}
+          >
+            <ChevronRight
+              size={14}
+              aria-hidden="true"
+              className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${showAccepted ? 'rotate-90' : ''}`}
+            />
+            {showAccepted
+              ? t('resourceDetail.audit.hideAccepted')
+              : t(plural('resourceDetail.audit.showAccepted', accepted), { count: accepted })}
+          </button>
+        )}
+        <Reveal open={showAccepted} className="ss-rv">
+          {showAccepted
+            ? sorted.slice(openCount).map((f, i) => findingRow(f, openCount + i))
+            : null}
+        </Reveal>
       </div>
       <div className="flex items-center gap-3">
         <p className="flex-1 text-[13px] text-ink-3">{scanned}</p>

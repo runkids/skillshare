@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"errors"
 	"net/url"
 	"path"
 	"sort"
@@ -67,19 +68,33 @@ func InspectIndex(root string, notes []Note) IndexStatus {
 
 // LinkFromIndex appends one explicit link without interpreting user-owned sections.
 func LinkFromIndex(root, rel, version string) (Note, error) {
-	note, err := Read(root, rel)
+	plan, err := PlanIndexLink(root, rel, version)
 	if err != nil {
 		return Note{}, err
+	}
+	return Write(root, "INDEX.md", plan.After, version)
+}
+
+type IndexLink struct {
+	Before string `json:"before"`
+	After  string `json:"after"`
+	Token  string `json:"token"`
+}
+
+func PlanIndexLink(root, rel, version string) (IndexLink, error) {
+	note, err := Read(root, rel)
+	if err != nil {
+		return IndexLink{}, err
 	}
 	index, err := Read(root, "INDEX.md")
 	if err != nil {
-		return Note{}, err
+		return IndexLink{}, err
 	}
 	if version == "" || index.Version != version {
-		return Note{}, ErrConflict
+		return IndexLink{}, ErrConflict
 	}
 	if indexLinks(index.Content)[rel] {
-		return index, nil
+		return IndexLink{index.Content, index.Content, bodyHash(index.Content)}, nil
 	}
 	title := strings.NewReplacer("\\", "\\\\", "[", "\\[", "]", "\\]", "\n", " ", "\r", " ").Replace(note.Title)
 	dest := (&url.URL{Path: rel}).EscapedPath()
@@ -88,5 +103,8 @@ func LinkFromIndex(root, rel, version string) (Note, error) {
 		content += "\n"
 	}
 	content += "\n- [" + title + "](<" + dest + ">)\n"
-	return Write(root, "INDEX.md", content, version)
+	if len(content) > MaxNoteBytes {
+		return IndexLink{}, errors.New("note must be UTF-8 text of at most 1 MiB")
+	}
+	return IndexLink{index.Content, content, bodyHash(content)}, nil
 }

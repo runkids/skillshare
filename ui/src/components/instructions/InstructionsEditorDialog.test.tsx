@@ -28,6 +28,7 @@ const renderDialog = (onSave = vi.fn().mockResolvedValue(undefined), onClose = (
           title="personal"
           path="/h/personal/AGENTS.md"
           content={'# Rules\n'}
+          contentVersion="loaded"
           onSave={onSave}
           onClose={onClose}
         />
@@ -72,6 +73,24 @@ describe('Instructions editor dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save my draft' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+  });
+  it('uses the last successful version and keeps the draft on conflict', async () => {
+    const user = userEvent.setup();
+    const save = renderDialog(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ contentVersion: 'saved' })
+        .mockRejectedValueOnce(new ApiError(409, 'File changed on disk')),
+    );
+    const input = screen.getByRole('textbox', { name: 'personal' });
+    await user.type(input, 'one');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenCalledWith('# Rules\none', 'loaded');
+    await user.type(input, ' two');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(save).toHaveBeenLastCalledWith('# Rules\none two', 'saved');
+    expect(await screen.findByText('File changed on disk')).toBeInTheDocument();
+    expect(input).toHaveValue('# Rules\none two');
   });
   it('asks before closing with an unsaved edit', async () => {
     renderDialog();

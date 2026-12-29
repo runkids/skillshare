@@ -97,6 +97,40 @@ func ompRemovalPackage(cache, fallback string) (string, *ompRemovalFile, error) 
 	return name, pkg, nil
 }
 
+// ompCacheLinked reports whether a runtime link in modules still points at cache.
+func ompCacheLinked(modules, cache string) (bool, error) {
+	if err := ompSafePath(modules); err != nil {
+		return false, err
+	}
+	entries, err := os.ReadDir(modules)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		path := filepath.Join(modules, e.Name())
+		if e.IsDir() && strings.HasPrefix(e.Name(), "@") {
+			if linked, err := ompCacheLinked(path, cache); linked || err != nil {
+				return linked, err
+			}
+			continue
+		}
+		target, err := os.Readlink(path)
+		if err != nil {
+			continue
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(modules, target)
+		}
+		if filepath.Clean(target) == cache {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Service) ompRemovalPlan(b Binding, cacheRoot string) (*ompRemoval, error) {
 	if b.Version == "" {
 		b.Version = "0.0.0"
@@ -187,12 +221,23 @@ func (s *Service) ompRemovalPlan(b Binding, cacheRoot string) (*ompRemoval, erro
 	if pkg.body["name"] == nil && !matched {
 		_, registered := plugins[b.ID]
 		_, selected := runtimePlugins[module]
-		_, cacheErr := os.Lstat(cache)
-		if !registered && !selected && os.IsNotExist(cacheErr) {
-			// Native uninstall already removed this installation. Forget only the
-			// Skillshare binding; another plugin's node_modules is not our state.
-			p.files = append(p.files, cfg)
-			return p, nil
+		if !registered && !selected {
+			_, err := os.Lstat(cache)
+			gone := os.IsNotExist(err)
+			if !gone {
+				linked, err := ompCacheLinked(filepath.Join(root, "node_modules"), cache)
+				if err != nil {
+					return nil, err
+				}
+				gone = !linked
+			}
+			if gone {
+				// This installation is already removed; Skillshare's own removal keeps the
+				// cache. Forget only the Skillshare binding; another plugin's node_modules
+				// is not our state.
+				p.files = append(p.files, cfg)
+				return p, nil
+			}
 		}
 		_, err := os.Lstat(filepath.Join(root, "node_modules"))
 		if registered || !os.IsNotExist(err) {

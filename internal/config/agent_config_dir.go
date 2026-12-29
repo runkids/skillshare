@@ -45,7 +45,7 @@ func AgentConfigDir(agent string) string {
 }
 
 // AgentHomeOverride is the directory an environment variable moves an Agent's files to
-// (PI_CODING_AGENT_DIR for OMP; OPENCODE_CONFIG_DIR, then XDG_CONFIG_HOME, for OpenCode),
+// (such as CLAUDE_CONFIG_DIR; OPENCODE_CONFIG_DIR, then XDG_CONFIG_HOME, for OpenCode),
 // or "" when none applies. AgentConfigDir stays the default one, which account targets are
 // measured against.
 func AgentHomeOverride(agent string) string {
@@ -60,6 +60,18 @@ func AgentHomeOverride(agent string) string {
 		return dir
 	}
 	return ""
+}
+
+// AgentHome is the config directory a plain target's Agent uses: where the environment
+// moves it, unless the variable is set for an account's shell. "" when it has none.
+func (tc TargetConfig) AgentHome(name string) string {
+	if own, ok := tc.ownSpec(name); ok {
+		return normalizeTargetPath(own.ConfigDir)
+	}
+	if home := AgentHomeOverride(name); home != "" {
+		return home
+	}
+	return AgentConfigDir(name)
 }
 
 // AgentConfigDirTargets names the targets that are another config directory of an Agent.
