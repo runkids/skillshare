@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	gosync "sync"
 	"time"
 
 	"skillshare/internal/install"
@@ -15,7 +16,8 @@ import (
 //   - "result" → updateResultItem                 after each item is updated
 //   - "done"   → {"results":…,"summary":…}       final payload
 //
-// Query params: names (comma-separated), kind (skill or agent), force, merge, skipAudit
+// Query params: names (comma-separated), kind (skill or agent), force, merge, skipAudit,
+// all (the names are everything that needs an update, not items someone picked)
 func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// Agents are updated by name only; nothing updates them all at once.
 	kind := r.URL.Query().Get("kind")
@@ -39,6 +41,12 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 
 	start := time.Now()
 	ctx := r.Context()
+	release, err := s.lockProject(ctx)
+	if err != nil {
+		safeSend("error", map[string]string{"error": err.Error()})
+		return
+	}
+	defer release()
 
 	force := r.URL.Query().Get("force") == "true"
 	merge := r.URL.Query().Get("merge") == "true"
@@ -53,12 +61,14 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// Collect items to update based on "names" query param.
 	// If names is empty, update all updatable items.
 	namesParam := r.URL.Query().Get("names")
+	all := namesParam == "" || r.URL.Query().Get("all") == "true"
 
 	type updateItem struct {
 		name    string
 		isRepo  bool
 		agent   bool
 		path    string
+		skip    string
 		invalid bool // the name would resolve outside the source; reported, never touched
 	}
 
@@ -100,22 +110,52 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		s.mu.RLock()
-		skills, err := getServerUpdatableSkills(source, s.skillsStore, walk)
+		skills, skipped, err := getServerUpdatableSkills(source, s.skillsStore, walk, repos, s.projectRoot)
 		s.mu.RUnlock()
 		if err == nil {
+			for _, item := range skipped {
+				items = append(items, updateItem{name: item.Name, skip: item.Message})
+			}
 			for _, skill := range skills {
 				items = append(items, updateItem{name: skill})
 			}
 		}
 	}
 
+	if all && namesParam != "" && kind != "agent" {
+		repos, _ := install.GetTrackedRepos(source, walk)
+		s.mu.RLock()
+		_, skipped, _ := getServerUpdatableSkills(source, s.skillsStore, walk, repos, s.projectRoot)
+		s.mu.RUnlock()
+		for _, skip := range skipped {
+			for i := range items {
+				if items[i].name == skip.Name && !items[i].isRepo {
+					items[i].skip = skip.Message
+				}
+			}
+		}
+	}
+
 	var skillNames []string
 	for _, item := range items {
-		if !item.invalid && !item.agent && !item.isRepo {
+		if item.skip == "" && !item.invalid && !item.agent && !item.isRepo {
 			skillNames = append(skillNames, item.name)
 		}
 	}
 	batch := s.newSkillBatch(skillNames, force, skipAudit, merge, walk.Follow)
+	batch.all = all
+
+	// As in handleUpdate. It also runs when the client left: what was updated
+	// until then keeps its pin.
+	s.mu.Lock()
+	done := s.trackProjectUpdate()
+	s.mu.Unlock()
+	saveProject := gosync.OnceFunc(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		done()
+	})
+	defer saveProject()
 
 	safeSend("start", map[string]int{"total": len(items)})
 
@@ -141,6 +181,8 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 		// Lock per-item for write operations
 		s.mu.Lock()
 		switch {
+		case item.skip != "":
+			result = updateResultItem{Name: item.name, Action: "skipped", Message: item.skip}
 		case item.invalid:
 			result = updateResultItem{Name: item.name, Action: "error", Message: "invalid skill name: " + item.name}
 		case item.agent:
@@ -187,6 +229,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	}, msg)
 	s.mu.Unlock()
 
+	saveProject()
 	safeSend("done", map[string]any{
 		"results": results,
 		"summary": summary,

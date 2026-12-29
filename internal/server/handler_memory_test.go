@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -287,5 +288,13 @@ func TestMemoryAPI_InitLogsPartialFailures(t *testing.T) {
 				t.Fatalf("oplog = %+v", entry)
 			}
 		})
+	}
+}
+
+func TestMemoryWriteLockTimeout(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeMemoryError(w, fmt.Errorf("memory write lock: %w", context.DeadlineExceeded))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "memory_busy") {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
 	}
 }

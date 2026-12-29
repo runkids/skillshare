@@ -13,10 +13,12 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 | `diff` | Includes extras diff automatically | ✓ (auto) | ✓ |
 
 **Source directories:**
-- Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
+- Global extras default to `~/.config/skillshare/extras/<name>/`. A per-extra `source` overrides the global directory. Global `extras init` resolves relative paths at setup. Replace any legacy relative `source` in global config with an absolute path or a path starting with `~/` before sync, diff, or collect. `skillshare extras source '~/shared'` expands `~` to your home directory and updates `sources.extras` if set, or `extras_source` otherwise.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
 ## extras init
+
+The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
 
 Create a new extra resource type. Without arguments, asks for each setting interactively.
 
@@ -77,7 +79,6 @@ where the project is declared (`config.yaml` or this machine's registry).
   default `projects/<project>` folder. The last target cannot be removed.
 - `extras remove <p>@<x> --prune` and `--remove-target <path> --prune` take delivered files out
   of the folder (single file restored, directory loses sync's files); without `--prune` they stay.
-  `--prune` on a top-level `remove` is an error.
 
 ```bash
 skillshare extras init app@rules --target .claude/rules
@@ -117,19 +118,25 @@ Remove an extra from config. Source files are preserved.
 ```bash
 skillshare extras remove rules
 skillshare extras remove rules --force    # Skip confirmation
+skillshare extras remove rules --prune    # Also remove the synced files from its targets
 skillshare extras remove prompts -p
 ```
 
 | Flag | Description |
 |------|-------------|
 | `--force` / `-f` | Skip y/N confirmation prompt |
+| `--prune` | Also remove what sync put in the targets; the user's own files stay, also a same-named one that sync skipped or the user edited |
 | `-p` / `-g` | Force project / global mode |
 
-After removal, run `sync extras` to clean up orphaned links. A single-file extra (below) needs no cleanup: remove restores each target file before removing its config entry. If restoration fails, the entry is kept for retry.
+Without `--prune` the synced files stay, and `sync extras` never removes them: it visits only the extras in the config. A single-file extra (below) needs no cleanup: remove restores each target file before removing its config entry. If restoration fails, the entry is kept for retry.
 
 ## extras collect
 
 Collect local (non-symlinked) files from a target back into the extras source directory. Merge-mode targets get symlinks in place of collected files; copy-mode targets keep their files. Files already in source are skipped unless `--force`.
+
+On a `flatten` target, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name.
+
+If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
 
 ```bash
 skillshare extras collect rules
@@ -152,7 +159,7 @@ Distribute extra files from source to all configured targets.
 ```bash
 skillshare sync extras              # Sync all extras
 skillshare sync extras --dry-run    # Preview
-skillshare sync extras --force      # Overwrite conflicts
+skillshare sync extras --force      # Overwrite conflicts; replaced files stay in `backup files`
 skillshare sync extras --json       # JSON output
 skillshare sync --all               # Skills + agents + extras + MCP
 ```
@@ -160,6 +167,7 @@ skillshare sync --all               # Skills + agents + extras + MCP
 Sync modes (per-target):
 - `merge` (default): per-file symlinks, preserves local files in target
 - `copy`: real-file copies
+  - for folder extras, both keep a file of the user's, or a link that leads outside the source, under a synced name (reported as skipped) unless `--force`; after `extras source <new>` with the old folder still there, run `sync extras --force`
 - `symlink`: entire directory symlinked; `--force` replaces a folder already there only when it holds nothing but what sync placed
 
 `--json` returns a non-zero exit status when extras sync has errors. For single-file extras, `--dry-run` also reports edits that would be backed up before replacement.
@@ -214,13 +222,27 @@ extras:
         mode: prepend        # GEMINI.md keeps its content, the file goes in a block on top
 ```
 
+If `~/.codex/AGENTS.md` links to `~/.claude/CLAUDE.md`, the dashboard lists Codex as a reader even if it isn't configured. It disables import for that global file because Codex would read only the import line.
+
 A block sits between `<!-- skillshare:extra src="<source>" sha256=… -->` and
 `<!-- /skillshare:extra -->`; sync rewrites it in place when the source changes and
 never touches lines outside it. Several sources can share one target file this way.
-A block edited by hand shows as `modified` and sync stops for that target until the
-edit is copied back to the source or the block is removed; damaged markers stop
+A hand-edited block shows as `modified`. In `prepend` and `append` modes, sync stops until the
+block is removed; to keep the edit, copy it to the source first. Damaged markers stop
 sync, mode changes and restore until repaired. Switching modes removes what the
-previous mode wrote (block, `@` line, or copy), so the file never holds the source twice.
+previous mode wrote, including a block in a linked file; a switch to `copy`, `merge`
+or `symlink` leaves a block another target of the same extra still keeps there.
+If you edited a block by hand, preview and sync stop when you switch between
+`prepend` and `append` or from either mode to `import`. Save the edit in the source
+before removing the block. When a switch to `copy`, `merge` or `symlink` removes an edited
+block from a regular file, sync warns and backs up the file first. Preview only
+warns. In a linked file, both stop and leave the edit in place.
+
+Restore points use absolute paths. Remove single-file extras that replace files
+before renaming a project folder. If sync or removal reports possible backups
+after a rename, check the listed paths. If the old path is correct and free,
+rename the folder back and retry removal. A matching relative path alone cannot
+prove which project owns a backup.
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and
@@ -291,6 +313,7 @@ description: "MD → Codex TOML"
 
 - `output_ext` is the only way to change the output file extension
 - Omit to keep the source extension
+- If several files convert to the same output path, the first in path order wins. Sync warns and skips the others even with `--force`.
 - Global extensions: `~/.config/skillshare/extensions/<name>/`
 
 ### I/O contract
@@ -330,6 +353,71 @@ skillshare extras memory instructions -g
 skillshare extras memory instructions --update-mode active -g
 ```
 
+### Find and check notes
+
+Read `INDEX.md` first for inline notes. Use `recall` to find passages.
+Use `brief` for a bounded summary or `doctor` for a check when needed.
+Search Markdown directly if the CLI is unavailable,
+disallowed, points elsewhere or fails. Use the requested scope explicitly. These commands read local Markdown without
+a database. Treat excerpts as historical evidence and verify the source before acting.
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 --json -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 --json -p
+skillshare extras memory doctor --json -p
+```
+
+- `recall` ranks sections by distinct matched terms. Check `partial`, the source
+  lines and any `warning`. The limit defaults to 5 and accepts 1–50.
+  A standalone `> Superseded by [Current](workflow.md)` line in the first
+  20 lines redirects a whole note to a relative target in the same memory root.
+  Check `replaces` and use `--include-superseded` to investigate history.
+- `brief` preserves the `## Pinned` section of `INDEX.md` and fits whole entries
+  into 1–20,000 Unicode code points (default 2,000). Check `truncated` and
+  `omitted`. If pins exceed the budget, read the index or raise the budget.
+  Include active task IDs and states only when requested with `--handoffs` in the selected scope.
+- `doctor` reports structural findings without changing notes or starting Dreaming.
+
+### Hand off work
+
+Use `-p` from the checkout for project work. For tasks outside one project,
+substitute `-g` throughout. `skillshare extras memory handoff -g --json` lists
+all active tasks on this machine. Select entries without `project` for global
+work. `resume <id> -g` and `brief --handoffs -g` access global tasks only.
+IDs may repeat across scopes. For a project entry, verify the checkout path
+before using `-p`. If `project_missing` is true, report that the folder is
+gone. The global dashboard can still close the task with approval.
+
+From the project root, use `skillshare extras memory handoff -p` to list active
+tasks. For "resume the latest handoff", run `skillshare extras memory handoff -p --json`
+in this checkout and select the active entry in `handoffs` with the newest
+`updated_at` timestamp. Compare timestamps as instants, not list order. If tied,
+ask which ID to use. If empty, report that no active handoff is available.
+Read the selected ID with `skillshare extras memory resume <id> -p --json` and
+report the next step before taking action. Reading does not claim the task.
+
+Preview a new ID with `skillshare extras memory handoff build-fix --from - -p`
+and supply the goal, progress, failed attempts, next step and verification on
+stdin. Review the contents and destination before repeating with `--apply`.
+Keep secrets and private transcripts out of the snapshot.
+
+Read `skillshare extras memory resume build-fix --json -p` without taking ownership.
+Check the branch, commit and working tree. To claim a pending task, append
+`--claim <owner> --version <hash>` using the returned version. To finish an
+active task, read its latest version and use `--complete --version <hash>`.
+Completion hides a task from active lists. Its file remains readable by ID.
+To list completed tasks use `skillshare extras memory handoff --completed -p --json`.
+Preview `skillshare extras memory handoff <id> --delete --version <hash> -p`
+using the completed task's latest version. Only with user approval, add `--apply --json`.
+For global work use `-g`. Deletion frees the ID and removes the list entry.
+The snapshot remains in local `extras/backups/`. To restore it, use the returned
+`path` and `backup_id` with `skillshare backup files restore "$path" "$backup_id" -g`.
+Check for a reused ID before restoring. The global dashboard's bulk deletion
+includes completed tasks across all projects. Export only on request after checking sensitive
+content. Copies carry neither uncommitted changes nor shared ownership state.
+
+### Edit and connect notes
+
 A new write omits `--version`; updates require the hash from `show --json`.
 Stale versions are rejected and changed notes are backed up. `--from -` reads
 stdin. Delete with `extras memory delete <note.md> --version <hash>` using the
@@ -345,22 +433,20 @@ context, conclusion, and evidence fields for durable lessons. `passive` guidance
 them save lasting facts, propose notes they are unsure of, and report what they
 saved. Templates do not enable automatic learning.
 
-The dashboard's Extras → Memory tab edits the same source. Use **Connect to
-agents**, select tools and a `passive` or `active` mode for each, **Review
-changes**, then **Apply changes**. Tools reading one file switch modes together. It appends or
+The dashboard's Extras → Memory tab edits the same source. Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
 updates a scope/hash-marked block in the existing instruction file or shared
 source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated
 blocks can be updated after review; modified or malformed blocks are preserved
 for manual repair. Unsynced or unreadable instructions are skipped.
-**Copy guidance** is the manual fallback; **Open AGENTS.md** edits instructions.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
 external overrides and global sources use absolute paths.
 
-A configured tool has the current guidance; this does not prove a read. In
-**Memory tools → Try across sessions**, copy the save, fresh-session read, and
-cleanup prompts. The read prompt omits the temporary verification value. Inspect
+A configured tool has the current guidance; this does not prove a read. At
+the top of the Memory tab, open **Check that they can read** and copy the save,
+fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect
 the actual read event, full path, and returned value manually. There is no
 guaranteed read telemetry. For session retrospectives or Dreaming over saved
 notes, read [memory-review.md](memory-review.md); the host agent performs the
@@ -368,7 +454,7 @@ review and applies approved edits, never Skillshare.
 
 **New note** offers **Link from INDEX.md**, default checked with a readable index.
 It appends a link at EOF with a version check and backup; a failed link leaves
-the note created. **Add to INDEX** links an unindexed note. Broken links warn but
+the note created. Use **Add it** on the note, then **Add to INDEX.md**. Broken links warn but
 are not removed automatically. CLI writes do not add links.
 
 A stale editor save keeps the draft and displays the latest saved content for

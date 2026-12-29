@@ -12,6 +12,7 @@ import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import AgentStack from '../AgentStack';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { joinList } from './targetView';
 
@@ -101,7 +102,7 @@ export default function SkillsOffDialog({
     return (
       <li className="flex gap-2.5">
         <Icon size={16} className="mt-[3px] shrink-0 text-ink-3" />
-        <span className="min-w-0 flex-1">{content}</span>
+        <div className="min-w-0 flex-1">{content}</div>
       </li>
     );
   };
@@ -163,7 +164,7 @@ export default function SkillsOffDialog({
                   >
                     {t(showRemoved ? 'targetDetail.skillsOff.hide' : 'targetDetail.skillsOff.show')}
                   </Button>
-                  {showRemoved && (
+                  <Reveal open={showRemoved}>
                     <span className="mt-1.5 flex max-h-40 flex-col overflow-y-auto font-mono text-[12px] text-ink-2">
                       {remove.map((name) => (
                         <span key={name} className="truncate">
@@ -171,7 +172,7 @@ export default function SkillsOffDialog({
                         </span>
                       ))}
                     </span>
-                  )}
+                  </Reveal>
                 </>
               ),
             )}

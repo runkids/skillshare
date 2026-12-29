@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"skillshare/internal/trash"
 	"skillshare/internal/utils"
@@ -90,7 +91,7 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	trashDir := t.TempDir()
-	trashPath, err := Remove(source, trashDir, "_dev/")
+	_, trashPath, err := Remove(source, trashDir, "_dev/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,16 +106,162 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 	}
 }
 
-func TestRemoveRefusesDirectory(t *testing.T) {
-	source, _ := fixture(t)
-	if err := os.Mkdir(filepath.Join(source, "local"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if path, err := Remove(source, t.TempDir(), "local"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
-		t.Fatalf("Remove = %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(source, "local")); err != nil {
-		t.Fatal(err)
+func TestRemoveResolvesOptionalUnderscorePrefix(t *testing.T) {
+	t.Run("unprefixed name matches _-prefixed link", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "_dev"); err != nil {
+			t.Fatal(err)
+		}
+		trashDir := t.TempDir()
+		stored, trashPath, err := Remove(source, trashDir, "dev/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored != "_dev" {
+			t.Fatalf("stored = %q, want %q", stored, "_dev")
+		}
+		if _, err := os.Lstat(filepath.Join(source, "_dev")); !os.IsNotExist(err) {
+			t.Fatalf("link still present: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(checkout, "foo")); err != nil {
+			t.Fatalf("target touched: %v", err)
+		}
+		if entry := trash.FindByName(trashDir, "_dev"); entry == nil || entry.Path != trashPath {
+			t.Fatalf("trash entry %+v, want _dev", entry)
+		}
+	})
+
+	t.Run("exact non-link entry takes precedence over _-prefixed link", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "_dev"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(source, "dev"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "dev"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
+			t.Fatalf("Remove = %q, %v; want is not a link", path, err)
+		}
+		if _, err := os.Lstat(filepath.Join(source, "_dev")); err != nil {
+			t.Fatalf("_dev link should stay untouched: %v", err)
+		}
+	})
+
+	t.Run("unprefixed name does not match _-prefixed regular directory", func(t *testing.T) {
+		source, _ := fixture(t)
+		if err := os.Mkdir(filepath.Join(source, "_dev"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "dev"); path != "" || err == nil || !strings.Contains(err.Error(), "dev not found in source") {
+			t.Fatalf("Remove = %q, %v; want dev not found in source", path, err)
+		}
+	})
+
+	t.Run("already prefixed name does not fall back to double underscore", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "__dev"); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "_dev"); path != "" || err == nil || !strings.Contains(err.Error(), "_dev not found in source") {
+			t.Fatalf("Remove = %q, %v; want _dev not found in source", path, err)
+		}
+		if _, err := os.Lstat(filepath.Join(source, "__dev")); err != nil {
+			t.Fatalf("__dev link should stay untouched: %v", err)
+		}
+	})
+
+	t.Run("wrong case does not match _-prefixed link", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "_dev"); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "DEV"); path != "" || err == nil || !strings.Contains(err.Error(), "DEV not found in source") {
+			t.Fatalf("Remove = %q, %v; want DEV not found in source", path, err)
+		}
+	})
+
+	t.Run("unicode normalization applies to _-prefixed fallback", func(t *testing.T) {
+		const composed, decomposed = "caf\u00e9", "_cafe\u0301"
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, decomposed); err != nil {
+			t.Fatal(err)
+		}
+		stored, _, err := Remove(source, t.TempDir(), composed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored != decomposed {
+			t.Fatalf("stored = %q, want %q", stored, decomposed)
+		}
+	})
+}
+
+func TestRemoveRefusesInvalidTarget(t *testing.T) {
+	t.Run("wrong case", func(t *testing.T) {
+		source, checkout := fixture(t)
+		link := filepath.Join(source, "box")
+		if err := os.Symlink(checkout, link); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Lstat(filepath.Join(source, "BOX")); os.IsNotExist(err) {
+			t.Skip("case-sensitive filesystem")
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "BOX"); path != "" || err == nil || !strings.Contains(err.Error(), "not found in source") {
+			t.Fatalf("Remove = %q, %v", path, err)
+		}
+		if _, err := os.Lstat(link); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("directory", func(t *testing.T) {
+		source, _ := fixture(t)
+		if err := os.Mkdir(filepath.Join(source, "local"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "local"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
+			t.Fatalf("Remove = %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(source, "local")); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// The wrong-case refusal above needs a case-insensitive filesystem; this checks
+// the same rule on any.
+func TestFindEntry(t *testing.T) {
+	const composed, decomposed = "caf\u00e9", "cafe\u0301"
+	for _, tc := range []struct {
+		name        string
+		stored      []string
+		asked, want string
+	}{
+		{"exact", []string{"box"}, "box", "box"},
+		{"wrong case", []string{"box"}, "BOX", ""},
+		{"other Unicode form", []string{decomposed}, composed, decomposed},
+		{"other Unicode form, wrong case", []string{decomposed}, "CAF\u00c9", ""},
+		{"both Unicode forms", []string{decomposed, composed}, decomposed, decomposed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Built in memory: macOS cannot hold both forms in one folder.
+			folder := fstest.MapFS{}
+			for _, name := range tc.stored {
+				folder[name] = &fstest.MapFile{Mode: os.ModeDir | 0o755}
+			}
+			entries, err := folder.ReadDir(".")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			if entry := findEntry(entries, tc.asked); entry != nil {
+				got = entry.Name()
+			}
+			if got != tc.want {
+				t.Fatalf("findEntry(%q) = %q, want %q", tc.asked, got, tc.want)
+			}
+		})
 	}
 }
 

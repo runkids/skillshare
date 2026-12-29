@@ -208,7 +208,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-ローカルパスはソースディレクトリにコピーされます。Global mode では `./my-skill` のような相対パスは絶対パスとして記録されるため、`update` と [`check`](./check.md#local-path-installs) はどのディレクトリからでもそのパスを見つけられます。Project mode では `.skillshare/config.yaml` が複数のマシンで共有されるため、入力どおりに記録されます。
+ローカルパスはソースディレクトリにコピーされます。Global mode では `./my-skill` のような相対パスは絶対パスとして記録されるため、`update` と [`check`](./check.md#local-path-installs) はどのディレクトリからでもそのパスを見つけられます。Project mode では `.skillshare/config.yaml` が複数のマシンで共有されるため、入力どおりに記録されます。Skill のないフォルダ（パスの入力ミスなど）は拒否され、何もコピーされません。`.claude` などのツール用フォルダ内の Skill は数えません。絶対パスからプロジェクトにコピーした skill は、チームメイトの手元にそのフォルダーがないため `config.yaml` に記録されません。代わりに skill のファイルをコミットしてください。`--track` を付けた場合や skills フォルダーがプロジェクトの外にある場合は記録され、チームメイトは入手できないという警告が表示されます。
 
 :::tip ファジーなサブディレクトリ解決
 `owner/repo/skill-name` のようなサブディレクトリパスを指定した際、そのパスがリポジトリ内に完全一致で存在しない場合、skillshare はすべての `SKILL.md` ファイルをスキャンし、ディレクトリのベース名でマッチさせます。同名の Skill が複数存在する場合は、フルパス付きの曖昧性エラーが表示されるので、正確なパスを指定できます。
@@ -219,7 +219,7 @@ skillshare install /absolute/path/to/skill
 ソースの引数を指定せずに実行すると、`skillshare install` は記録済みのリモート Skill メタデータ（グローバルモード）またはプロジェクトの `skills:` マニフェスト（プロジェクトモード）を読み込み、まだローカルに存在しないすべてのリモート Skill をインストールします。
 
 ```bash
-# グローバル — ~/.config/skillshare/config.yaml を読む
+# グローバル — ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json を読む
 skillshare install
 
 # プロジェクト — .skillshare/config.yaml を読む
@@ -239,13 +239,25 @@ skillshare install -p    # プロジェクト config からすべてのリモー
 skillshare sync
 ```
 
-`tracked: true` の Skill は（`--track` と同様に）完全な git 履歴付きでクローンされるため、`skillshare update` が正しく動作します。すでにディスクに存在する Skill は、プロジェクトの固定コミットが変わった場合を除きスキップされます。これは、トラック対象リポジトリのディレクトリが gitignore されていてローカルに存在しない状態で、クローン直後に実行する復旧コマンドです。 `--json` を使用すると、プロジェクトのロックファイルが別のコミットを指していても既存のコピーはスキップされます。その固定コミットに合わせるには `--force` を追加してください。
+`tracked: true` の Skill は（`--track` と同様に）完全な git 履歴付きでクローンされるため、`skillshare update` が正しく動作します。すでにディスクに存在する Skill は、プロジェクトの固定コミットが変わった場合を除きスキップされます。その場合でも、手元で編集した Skill、独自のコミットがあるリポジトリ、インストール記録のないフォルダー（自分で書いた Skill など）は `--force` を付けたときだけ置き換えられます。[ロックファイル](/docs/understand/project-skills#lockfile)を参照してください。プロジェクトでは、チームメイトが config で移動した Skill は、再インストールされずに[手元のコピーも移動します](/docs/understand/project-skills#teammate-moves)。これは、トラック対象リポジトリのディレクトリが gitignore されていてローカルに存在しない状態で、クローン直後に実行する復旧コマンドです。 `--json` を使用すると、プロジェクトのロックファイルが別のコミットを指していても既存のコピーはスキップされます。その固定コミットに合わせるには `--force` を追加してください。移動した Skill は `moved` に表示され、`skills`、`skipped`、`failed` のいずれかにも含まれます。移動によって Skill の有効・無効が変わった場合は `warnings` に表示されます。
+
+### 記録済みの agent {#recorded-agents}
+
+Global mode では、インストールした agent と tracked な agent リポジトリは、agents ソース（デフォルトは `~/.config/skillshare/agents/`）の `.metadata.json` に記録されます。`skillshare install -g` は、そのうち足りないものを、記録されたソースとブランチからインストールします。既存のファイルやフォルダーを置き換えることはありません。手動で削除した agent は戻ってきます。完全に削除するには `skillshare uninstall agents <name> -g` を実行してください。ファイルがすでに無い場合でも使えます。
+
+以前のバージョンでインストールした tracked な agent リポジトリには、まだ記録がありません。次に `skillshare update agents --all -g` または `skillshare install -g` を実行すると追加されます。ただし、サブフォルダーからインストールしたリポジトリは対象外です。もう一度インストールすると記録されます。
+
+インストールできなかった agent は一覧に表示され、`--json` では `failed` に入ります。skill の記録が無く、記録済みの agent が 1 つも揃わなかった場合、またはすべての skill が失敗した場合、コマンドは 0 以外で終了します。
+
+記録は、このファイルが別のマシンに届いたときに使えるようになります。`skillshare push` と `pull` がデフォルトで運ぶのは skills ソースなので、これも運ぶには [`git_root`](/docs/reference/targets/configuration#git-root) を `agents` または `root` に設定してください。プロジェクトでは、この方法で agent は復元されません。 個別の agent のソースは、Skill と同じく、更新に使うため入力したとおりに記録される。プライベートリポジトリでは、URL にトークンを含めず、SSH か[環境変数](#private-repositories)を使う。
+
+ソースに接続できないなどの理由でインストールできなかった Skill は、project の設定または global の記録に残るため、`skillshare install` をもう一度実行すると再試行されます。その後、別の Skill をインストールまたは移動しても、そこから削除されることはありません。global mode では、監査の確認で拒否した Skill の記録は削除されます。Esc または Ctrl-C で確認を閉じた場合は残ります。ソースがなくなった Skill のインストールをやめるには、[`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder) を実行します。
 
 :::tip push/pull と install from config の違い
 `push`/`pull` は実際の Skill **ファイル** を git 経由で sync します。`install`（config から）は **ソース URL** から再ダウンロードします。両者は補完関係にあります — どちらを使うべきかは [Cross-Machine Sync](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config) を参照してください。
 :::
 
-引数なしの install では、`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes`、`--update` はサポートされません（これらはソース引数が必要です）。`--dry-run`、`--force`、`--skip-audit`、および閾値の上書き（`--audit-threshold` / `--threshold` / `-T`）は通常どおり動作します。
+引数なしの install では、`--name`、`--into`、`--track`、`--skill`、`--exclude`、`--all`、`--yes`、`--update` はサポートされません（これらはソース引数が必要です）。`--dry-run`、`--force`、`--skip-audit`、および閾値の上書き（`--audit-threshold` / `--threshold` / `-T`）は通常どおり動作します。プロジェクトでは `--dry-run` は fetch を行いません。tracked リポジトリ、または独自の `.git` を持つ skill にローカルのコミットがある場合は、ロックされたコミットへの移動が拒否される可能性があると警告するだけです。
 
 ### CI 向け frozen インストール {#frozen-install}
 
@@ -254,9 +266,10 @@ skillshare sync
 - ロックのエントリがない、またはエントリが別のソースで作られている。
 - エントリに完全なコミット SHA がなく、検証できない。
 - 別のコミットでインストールされている。`--frozen` はインストール済みのコピーを動かさないため、`skillshare install -p` でロックされたコミットに合わせてください。
+- インストール記録のないフォルダー（自分で書いた skill など）と同じ名前である。フォルダーの名前を変更するか、`skillshare install -p --force` で置き換えてください。
 - ローカルに変更がある。ロックされた `tree_hash` やインストール時の内容と異なるファイルがある、または tracked リポジトリのチェックアウトにコミットされていない変更がある。
 
-信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。
+信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。インストールできない場合も終了コード 1 で失敗し、ロックの不一致とは別に報告されます。
 
 ```bash
 skillshare install -p --frozen
@@ -265,7 +278,7 @@ skillshare check -p --exit-code
 
 最初のコマンドは、ロックと config が食い違うとジョブを失敗させます。2 つ目は、ロックにまだ含まれていないコミットが upstream にある場合に失敗させます。`--frozen` はソース引数、`--dry-run`、`--force` と併用できず、プロジェクトに `.skillshare/config.yaml` がない場合は作成せずに失敗します。プロジェクトモードでのみ動作します（`-p` を付けるか、プロジェクト内で実行します。グローバルモードにはロックファイルがありません）。自動的に有効になることはありません。
 
-`--json` を付けると、不一致の skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
+`--json` を付けると、不一致またはインストールに失敗した skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
 
 ## プロジェクトモード
 
@@ -304,6 +317,8 @@ skillshare install ./my-skill -p
 
 別の source やブランチから同じ Skill を再インストールすると（アンインストール後、または `--force` で既存のコピーを上書き）、`.skillshare/config.yaml` のエントリと `skills.lock.json` の pin が置き換えられ、チームメンバーは新しい source からインストールします。それ以外のエントリが、このマシンのインストール記録から書き換えられることはありません。
 
+プロジェクトにインストール済みの skill や agent を変更するコマンドは、順番に実行されます。対象は `install -p`、`update`、`uninstall`、`move`、`link`、`unlink`、`trash restore`、`search` からのインストール、plugin bundle、およびダッシュボードの同じ操作です。ただし、すべての実行が同じ状態ディレクトリ（`XDG_STATE_HOME`）を使い、macOS ではプロジェクトのパスの大文字と小文字の表記も同じ場合に限ります。いずれかの実行中、別のコマンドは完了を最大 1 分（ダッシュボードでは 10 秒）待ち、それでも終わらなければ何も変更せずに `another skillshare process is still changing this project; retry when it finishes` と表示して停止します（`plugin update --all` は先にネイティブ plugin を更新し、待つのは bundle だけです）。プロンプトで入力を待っているコマンドもプロジェクトを占有するため、もう一方を進めるにはプロンプトに回答するかキャンセルしてください。`--dry-run` が待つのは、`.skillshare/config.yaml` がなく、Git の無視対象になっている場合（`init -p --config local`）だけです。その場合は新しいファイルを書き込むためです。状態ディレクトリを使えない場合（ホームディレクトリのない CI ユーザーのように書き込めない、または絶対パスでない場合）、コマンドは待たずに進み、警告を表示します（`--json` では、`install` は `warnings` に入れ、ほかのコマンドは stderr に出力します。ダッシュボードは自身のログに書き込み、ゴミ箱画面には表示されません）。その環境ではコマンドを 1 つずつ実行してください。
+
 **プロジェクトモードでのトラック対象リポジトリ** はグローバルと同様に動作します — リポジトリは `.git` を保持したままクローンされ、`.skillshare/.gitignore`（デフォルトで `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/`、`.metadata.json` ファイルも無視）に追加されます。`tracked: true` フラグは `.skillshare/config.yaml` に自動的に記録されます。
 
 ```bash
@@ -319,13 +334,13 @@ skillshare sync
 |------|-------|-------------|
 | `--name <name>` | | インストールされる Skill がちょうど 1 つの場合、インストール名を上書き |
 | `--into <dir>` | | サブディレクトリへインストール（例: `--into frontend` または `--into frontend/react`） |
-| `--force` | `-f` | 既存の Skill を上書き。監査の検出結果によるブロック（スキャン失敗は除く）とクロスパス重複チェックを無視。新しいバージョンのインストールが失敗またはブロックされた場合、インストール済みの Skill はそのまま残る |
+| `--force` | `-f` | 既存の Skill を上書き。監査の検出結果によるブロック（スキャン失敗は除く）とクロスパス重複チェックを無視。新しいバージョンのインストールが失敗またはブロックされた場合、インストール済みの Skill はそのまま残る。別途インストールした Skill がフォルダ内にある Skill は置き換えない |
 | `--update` | `-u` | 存在する場合は更新（git pull または再インストール） |
 | `--branch <ref>` | `-b` | インストール元の git ブランチ、タグ、または commit SHA（デフォルト: リモートのデフォルトブランチ） |
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
 | `--kind <skill\|agent>` | | インストールを 1 種類のリソースに限定 |
-| `--agent <names>` | `-a` | リポジトリから特定の agent を選択（カンマ区切り） |
-| `--skill` | `-s` | 複数 Skill リポジトリから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
+| `--agent <names>` | `-a` | リポジトリまたはローカルフォルダから特定の agent を選択（カンマ区切り） |
+| `--skill` | `-s` | 複数 Skill リポジトリまたはローカルフォルダから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
 | `--all` | | 選択プロンプトなしで検出されたすべての Skill をインストール |
 | `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け）。audit findings の確認はターミナルでは引き続き表示されます |
@@ -346,7 +361,7 @@ skillshare install anthropics/skills --json
 
 JSON 出力だけでは既存の skill や agent を上書きしません。上書きするには `--force` を明示してください。重複チェックでスキップされた名前は `skipped` 配列に入り、その他の競合は `error` または `failed` で報告されます。`skills` 配列にはインストールされた名前だけが入ります。プロジェクトのないフォルダーでの `install -p --dry-run` のように、プロジェクトを見つけることも作ることもできない場合は、`{"error": "..."}` だけを出力します。
 
-明示的に指定した非追跡の skill ソースでは、`--dry-run --json` を追加すると、インストールせずに `{name, path}` の `planned` 配列を取得できます。名前は CLI のインストール名です。Git のパスはリポジトリのルートからの相対パス（選択したサブディレクトリを含む）で、ローカル skill は `.` を使用します。検出、`.skillignore`、選択のルールが適用され、JSON モードではフィルターがなければ全選択になります。`skills` は引き続きインストール済みの名前のみを報告し、dry-run では空です。検出後に選択された skill がなければ `planned: []` を返します。追跡および設定ファイルからのインストールでは、このフィールドは提供されません。 既存のインストール先や別パスの重複は、この読み取り専用プレビューを妨げません。
+明示的に指定した非追跡の skill ソースでは、`--dry-run --json` を追加すると、インストールせずに `{name, path}` の `planned` 配列を取得できます。名前は CLI のインストール名です。Git のパスはリポジトリのルートからの相対パス（選択したサブディレクトリを含む）で、ローカル skill は `.` を使用します（`--skill` で選んだ場合はフォルダ内のパス）。インストールされる agent も `"kind": "agent"` 付きで含まれます。検出、`.skillignore`、選択のルールが適用され、JSON モードではフィルターがなければ全選択になります。`skills` は引き続きインストール済みの名前のみを報告し、dry-run では空です。検出後に選択された skill がなければ `planned: []` を返します。追跡および設定ファイルからのインストールでは、このフィールドは提供されません。 既存のインストール先や別パスの重複は、この読み取り専用プレビューを妨げません。
 
 ```json
 {
@@ -397,7 +412,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。 `--frozen` では、1 つでも不一致があると終了コード 1 になり、その skill は他が一致していても `failed` に列挙されます。
+tracked リポジトリ、単一の skill、またはソースや config のすべての skill がセキュリティ監査にブロックされた場合など、インストール全体が失敗すると、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 skill と理由が入ります。一部の skill だけが失敗した場合は `failed` に記録され、コマンドは 0 で終了します。選択した agent が 1 つでも失敗した場合は、skill がインストールされていても、コマンドは 0 以外で終了し、`error` フィールドに失敗した各 agent が入ります。監査の検出結果があってもインストールするには `--force` を付けます。 `--frozen` では、1 つでも不一致またはインストールの失敗があると終了コード 1 になり、その skill は他が一致していても `failed` に列挙されます。
 
 ```json
 {
@@ -430,6 +445,10 @@ skillshare install anthropics/skills/skills/pdf
 
 更新するには `--update`、上書きするには `--force` を使用します。
 
+ファイルのハッシュが記録された Git またはローカルパスの個別スキルでは、`install --update` は `--dry-run` 時もローカルでの変更、追加、削除を確認します。`--force` で変更を破棄する前に、別の場所に保存してください。
+
+skill の場合、`--update` が更新するのは、その source からインストールしたものだけです。`--name` などで指定した書き込み先に、自分で作成した skill や別の source の skill がある場合、インストールは失敗します。上書きするには `--force` を付けてください。複数の skill を含むフォルダに何かを追加した場合、フォルダを置き換えられるのは `--update` なしの `--force` だけです。
+
 スキップされるのは、同じリポジトリの同じ Skill だけです。`--name` などで同じリポジトリの別の Skill が同じフォルダを使う場合は、[下記](#conflict-with-different-repo)と同様に競合として失敗します。
 
 `--update` を使った tracked repo が、記録されたブランチとは別のブランチをチェックアウトしている場合は、[`update`](./update.md#コンフリクトの処理) と同様に pull を拒否します。
@@ -458,11 +477,12 @@ skillshare install runkids/feature-radar
 
 ```bash
 skillshare install owner/repo-b --name my-skill
-# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git).
-#   To overwrite: skillshare install owner/repo-b --name my-skill --force
+# ✗ my-skill already exists (installed from https://github.com/owner/repo-a.git). To overwrite, run the same install again with --force ("Force overwrite" in the dashboard). --force replaces everything the install selects and accepts its audit findings; to replace only one, select it with -s <name> instead of --all or --yes.
 ```
 
-`--force` のヒントには、（該当する場合）`--into` を含む正しいフラグが常に表示されます。
+`--name` や `--into` などのオプションはそのままにして、同じコマンドに `--force` を付けて再実行してください。`--force` はコマンドが選択するすべてに適用され、その監査の検出結果も承認されます。一部の skill だけを置き換えるには、`--all` や `--yes` の代わりに `--skill` を使ってください。`--json` も、名前を指定しない限りすべてを選択します。`--track` では常にリポジトリ全体が置き換えられます。
+
+その名前が他の skill をまとめるフォルダのものである場合、`--force` はフォルダを中の skill ごと削除します。別の名前（`--name`）か別のフォルダ（`--into`）にインストールしてください。
 
 ## よくある使用例
 
@@ -496,9 +516,16 @@ skillshare install ~/my-skill --force
 # Skill 名で（保存済みのソースを使用）
 skillshare install pdf --update
 
+# パスで指定（フォルダー内の skill）
+skillshare install tools/docx --update
+
 # ソース URL で
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+プロジェクトモードの `--update` は、相対パスと絶対パスが同じローカルソースを指す場合、インストール済みの別名を保持します。`--into` は同じフォルダーを指定してください。
+
+`--update` では、インストール済み skill のパスが、同じ形の GitHub 短縮表記 `owner/repo` より優先されます。そのリポジトリからインストールするには、完全な URL を使うか、`--skill` または `--track` を指定してください。
 
 **サブディレクトリへインストール:**
 ```bash
@@ -763,8 +790,10 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 Skill が除外されると、何がスキップされたかを示すメッセージが表示されます: `Excluded 2 skills: cli-sentry, delayed-command`。
 
+`b[2]` と `b2` という名前の skill がある場合、`--exclude "b[2]"` は `b[2]` だけをスキップします。完全に一致する名前はパターンより優先されます。
+
 :::note 複数 Skill のディスカバリーが必要
-`--exclude` は、複数の Skill を含む **git リポジトリ** からインストールする場合にのみ機能します。`--all`、`--yes`、`--skill`、およびインタラクティブ選択モードで動作します。直接インストール（ローカルパスや単一 Skill の git URL）には `--exclude` は適用されません — 指定した場合は警告が表示されます。
+`--exclude` は、複数の Skill を含む **git リポジトリ**、または `--skill` を付けたローカルフォルダからインストールする場合にのみ機能します。`--all`、`--yes`、`--skill`、およびインタラクティブ選択モードで動作します。直接インストール（フォルダ全体をインストールするローカルパスや、単一 Skill の git URL）には `--exclude` は適用されません — 指定した場合は警告が表示されます。
 :::
 
 ### .skillignore {#skillignore}
@@ -839,7 +868,7 @@ skillshare install runkids/my-skills --exclude seo
 | **どこに置くか** | リポジトリルートの `.skillignore` | CLI フラグ |
 | **いつ適用されるか** | ディスカバリー時（選択の前） | ディスカバリー後（プロンプトの前） |
 | **適用範囲** | このリポジトリからインストールするすべてのユーザー | このインストールのみ |
-| **要件** | 複数 Skill を含む git リポジトリ | 複数 Skill を含む git リポジトリ |
+| **要件** | 複数 Skill を含む git リポジトリ、または `-s` を付けたローカルフォルダ | 複数 Skill を含む git リポジトリ、または `-s` を付けたローカルフォルダ |
 
 ## Agent サポート
 
@@ -869,6 +898,8 @@ skillshare install github.com/user/repo --kind agent -p
 
 1 つの agent ファイルを指すパスは、その agent だけをインストールし、`-a` と同じ source を記録します。そのため、以降の更新はファイルのあるディレクトリを読み取ります。`--track` とは併用できません。
 
+ローカルフォルダも、取り出すものを指定すれば同じように検索されます。`-s <names>`、`-a <names>`、`--kind agent` のいずれかを付けると、指定したものだけがインストールされます。どれも付けない場合は、`--all` を付けてもフォルダ全体が 1 つの Skill としてインストールされます。ローカルの git リポジトリにある agent を追跡するには、agent を commit してから、リポジトリのルートフォルダを `--track --kind agent` 付きで指定してください。agent のないリポジトリは拒否されます。
+
 ### 混在リポジトリでの Skill と agent のスコープ指定
 
 Skill と agent の両方を含むリポジトリでは、フィルタによってインストール対象が正確に制御されます。
@@ -880,6 +911,7 @@ Skill と agent の両方を含むリポジトリでは、フィルタによっ�
 | `-s <names>` | 指定した Skill のみ — **agent はインストールされない** |
 | `-s <names> -a <names>` | 指定した Skill と指定した agent |
 | `-a <names>` | 指定した agent のみ |
+| `--kind agent` | agent のみ — **Skill はインストールされない** |
 
 ```bash
 # 混在リポジトリから 1 つの Skill だけをインストール — agent は取り込まれない

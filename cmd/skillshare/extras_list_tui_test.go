@@ -156,6 +156,31 @@ func TestExtrasDoRemove_ProjectExtraClearsItsFiles(t *testing.T) {
 
 // Setting a mode from the list saves a project extra's target in its project,
 // found by the absolute path the list shows.
+func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "a/guide.md", "one")
+	writeTestFile(t, src, "writing/guide.md", "original")
+	writeTestFile(t, dst, "guide.md", "revision")
+	m := extrasListTUIModel{
+		projCfg:    &config.ProjectConfig{Extras: []config.ExtraConfig{{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: dst, Mode: "copy", Flatten: true}}}}},
+		sourceFunc: func(config.ExtraConfig) string { return src },
+	}
+	if _, err := m.doCollect("docs", dst); err == nil || !strings.HasPrefix(err.Error(), "skipped guide.md: name conflicts with source") {
+		t.Fatalf("expected ambiguous guide.md error, got %v", err)
+	}
+
+	writeTestFile(t, dst, "new.md", "new")
+	missing := filepath.Join(t.TempDir(), "missing")
+	extra := &m.projCfg.Extras[0]
+	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: missing, Mode: "copy"})
+	_, err := m.doCollect("docs", "")
+	for _, want := range []string{"collected 1 file(s)", "skipped guide.md", "from " + dst, "from " + missing} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected collect error containing %q, got %v", want, err)
+		}
+	}
+}
+
 func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 	home := t.TempDir()
 	root := filepath.Join(home, "work", "app")
@@ -180,5 +205,58 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 
 	if data, _ := os.ReadFile(cfgPath); !strings.Contains(string(data), "mode: copy") {
 		t.Fatalf("mode not saved:\n%s", data)
+	}
+}
+
+func TestExtrasDoSync_BackupWarning(t *testing.T) {
+	for _, scenario := range []string{"success", "later failure"} {
+		t.Run(scenario, func(t *testing.T) {
+			src, dir := t.TempDir(), t.TempDir()
+			t.Setenv("XDG_STATE_HOME", t.TempDir())
+			extra := config.ExtraConfig{Name: "rules", File: "AGENTS.md", Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+			if err := os.WriteFile(filepath.Join(src, extra.File), []byte("rule"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			m := extrasListTUIModel{cfg: &config.Config{Extras: []config.ExtraConfig{extra}}, sourceFunc: func(config.ExtraConfig) string { return src }}
+			if _, err := m.doSync(extra.Name, ""); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, extra.File)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := []byte(strings.Replace(string(data), "\nrule\n", "\nedit\n", 1))
+			if err := os.WriteFile(path, edited, 0644); err != nil {
+				t.Fatal(err)
+			}
+			extra.Targets[0].Mode = "import"
+			if _, err := m.doSync(extra.Name, ""); err == nil || !strings.Contains(err.Error(), "edited by hand") {
+				t.Fatalf("switch to import should protect the edit: %v", err)
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != string(edited) {
+				t.Fatalf("refused import changed the file: %q, %v", got, err)
+			}
+			// Whole-file replacement still backs up the edited block and reports it.
+			extra.Targets[0].Mode = "copy"
+			var failingDir string
+			if scenario == "later failure" {
+				failingDir = t.TempDir()
+				if err := os.Mkdir(filepath.Join(failingDir, extra.File), 0755); err != nil {
+					t.Fatal(err)
+				}
+				m.cfg.Extras[0].Targets = append(extra.Targets, config.ExtraTargetConfig{Path: failingDir, Mode: "import"})
+			}
+			msg, err := m.doSync(extra.Name, "")
+			if scenario == "later failure" {
+				if err == nil || !strings.Contains(err.Error(), "backed up "+path) || !strings.Contains(err.Error(), failingDir) || strings.Contains(err.Error(), "✓ Synced") {
+					t.Fatalf("sync message = %q, err = %v", msg, err)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(msg, "backed up "+path) {
+				t.Fatalf("sync message = %q, err = %v", msg, err)
+			}
+		})
 	}
 }

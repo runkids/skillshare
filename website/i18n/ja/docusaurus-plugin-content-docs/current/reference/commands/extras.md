@@ -30,28 +30,55 @@ Extras は skillshare が管理する追加のリソースタイプです — �
 |---|---|
 | `init` | Target のない memory extra を登録し、不足する `INDEX.md` と `LEARNED.md` を作成。既存のファイルと設定は保持 |
 | `list` | ノート一覧。`--search <text>` でサブフォルダーを含むパスと内容を大文字小文字を区別せず検索 |
+| `recall <query>` | 関連度順にセクションのパス、行範囲、抜粋を返します。`--limit <n>` は 1～50（既定 5）。過去の内容も直接検索するには `--include-superseded` を付けます。 |
+| `doctor` | 読めないノート、索引のリンク切れ、未掲載ノート、無効な置き換えを読み取り専用で調べます。`INDEX.md` が Unicode コードポイントで 4,000 を超えた場合や、空白を正規化した後で 80 文字以上の段落が重複する場合も報告します。 |
+| `brief` | `INDEX.md` の `## Pinned`、任意の進行中タスク ID と状態（`--handoffs`）、`--query <text>` の検索結果、残りのリンク先パスの順に収録します。`--budget <n>` は Unicode コードポイント数（1～20,000、既定 2,000）です。固定項目だけで上限を超えるとエラーになります。JSON には `omitted` と `truncated` が含まれます。 |
+| `handoff` | 進行中のタスクを一覧表示します。`<id> --from <file>` または `<id> --from -` で新規のローカル引き継ぎをプレビューし、`--apply` を追加して保存します。 |
+| `resume <id>` | 読むだけでは担当になりません。`--claim <owner>` で未担当タスクを引き受け、`--complete` で進行中のタスクを完了します。どちらも直近の `resume <id> --json` から取得した `--version <hash>` が必要です。 |
 | `show <note.md>` | ノートを読む。`--json` は `version` hash を含む |
 | `write <note.md> --from <file\|->` | ファイルまたは stdin から書き込む。新規作成では `--version` を省略し、更新には最後に読んだ version が必要 |
 | `delete <note.md> --version <hash>` | バックアップ後に指定 version を削除。古い version や未指定の version は拒否 |
 | `instructions` | 実際の source フォルダーを指す読み込み指示を出力。どちらのモードも各タスクの開始時に `INDEX.md` を読みます。`--update-mode passive`（既定）は残す価値のある事実を指摘させ、更新は依頼時だけ行わせます。`--update-mode active` はそうした事実をツール自身のメモリではなくここに保存させ、迷うときは提案させます |
 
-各サブコマンドは `--json`、`-g` / `--global`、`-p` / `--project`、`--help` に対応します。
+各サブコマンドは `--json` と `--help` / `-h` に対応します。`--global` / `-g` または `--project` / `-p` で範囲を指定します。
+
+プロジェクトの作業にはルートで `-p` を使い、特定のプロジェクトに属さない作業には `-g` を使います。`handoff -g` はこの端末の未完了の引き継ぎを各プロジェクトのパスとともに表示します。`resume <id> -g` と `brief --handoffs -g` の対象はグローバルのみです。異なる範囲で同じ ID を使えます。
 Scope は未指定なら自動検出。既定の global パスは `~/.config/skillshare/extras/memory/`、
 Project は `.skillshare/extras/memory/` です。既存の extras source 設定が適用されます。
 
-ノートは相対 `.md` パスの UTF-8 ファイルで、最大 1 MiB。隠しファイル、隠しフォルダー、内部のシンボリックリンクは除外します。大きすぎるファイルや非 UTF-8 ファイルは未対応として一覧に残り、他の有効なノートは使えます。`wiki/architecture.md` は不足するフォルダーを自動作成します。Dashboard はツリー、**Preview** / **Source**、**Copy path**、**Edit**、**Delete note**、**History** を提供します。**Move or rename** は新しい相対 `.md` パスを指定し、不足するフォルダーを作成します。内容と権限を保持し、既存の移動先や古い version は拒否します。移動前に元のパスをバックアップします。Markdown リンクは手動で修正してください。Agent のガイダンスが参照する source 直下の `INDEX.md` はその場所に維持してください。
+Recall はデータベースを使わずローカルの Markdown をセクションごとに検索します。空白区切りで大文字と小文字を区別せず、全語一致を部分一致より優先します。同点なら見出しとパスの一致、次にパスと行番号で並べます。検索品質は開発時に合成ノートでテストするため、個別の評価コマンドはありません。
+
+ノート全体の置き換えを示すには、先頭 20 行以内のコードブロック外に次の行を単独で記入します。
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+リンクは元のノートからの相対パスで、同じメモリーフォルダー内を指定します。Recall と brief の索引リンクは有効な置き換えをたどります。リンク切れ、循環、指定の競合があると元のノートと警告が表示されます。`show` は常に指定ファイルを読みます。
+
+タスク ID は ASCII 英数字で始まり、英数字、`_`、`-` のみで最大 64 文字です。引き継ぎは端末内に保存されます。グローバルではブランチやコミットを記録しません。プロジェクトのフォルダーがなくなってもグローバル画面で完了にできます。完了後もファイルは残り、ID で読めます。完了した引き継ぎを削除すると ID を再利用できます。グローバル画面の一括削除には全プロジェクトの完了分が含まれます。一覧から消えても端末の `extras/backups/` にバックアップが残るため、ディスク容量は解放されません。「バックアップ → ファイル」から復元できます。書き出す前に機密情報を確認してください。
+
+`handoff --completed` で完了一覧を表示します。最新の `version` を読み、`handoff <id> --delete --version <hash>` でプレビューし、`--apply` を追加するとバックアップ後に削除します。削除できるのは完了分のみです。JSON には `path` と `backup_id` が含まれます。プロジェクトのフォルダーがなくても、バックアップ ID を使って復元できます。
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
+
+ノートは相対 `.md` パスの UTF-8 ファイルで、最大 1 MiB。隠しファイル、隠しフォルダー、内部のシンボリックリンクは除外します。大きすぎるファイルや非 UTF-8 ファイルは未対応として一覧に残り、他の有効なノートは使えます。`wiki/architecture.md` は不足するフォルダーを自動作成します。Dashboard はツリー、**その他の操作 → ソースを表示** / **プレビューを表示**、**ファイルパスをコピー**、**Edit**、**Delete note**、**History** を提供します。**Move or rename** は新しい相対 `.md` パスを指定し、不足するフォルダーを作成します。内容と権限を保持し、既存の移動先や古い version は拒否します。移動前に元のパスをバックアップします。Markdown リンクは手動で修正してください。Agent のガイダンスが参照する source 直下の `INDEX.md` はその場所に維持してください。
 
 保存は最後に読んだ version を確認します。競合時は下書きを保持し、最新の保存内容を比較用に表示します。**Save my draft** は確認後に更新された version を使い、保存済み内容をバックアップして置換します。削除も確認、version 検証、バックアップを行います。**History** と削除後の復元リンクは、ノートの絶対パスで絞り込んだ **Backup Files** を開きます。CLI では `backup files show <absolute-path>` と `backup files restore <absolute-path> <id>` を使います。
 
-**New note** の **Link from INDEX.md** はインデックスが読み取り可能な場合に表示され、既定でオンです。末尾にリンクを追加し、version を確認してバックアップします。失敗しても新しいノートは残ります。**Add to INDEX** で未登録のノートを追加できます。リンク切れは警告を表示しますが、自動削除はしません。CLI の書き込みはリンクを追加しません。
+**New note** の **Link from INDEX.md** はインデックスが読み取り可能な場合に表示され、既定でオンです。末尾にリンクを追加し、version を確認してバックアップします。失敗しても新しいノートは残ります。未登録のノートで **追加 → INDEX.md に追加** を選び、確定前にリンクを確認します。リンク切れは **メモリーチェック → これを修正** で提案された変更や削除を適用できます。適切な候補がなければ手動で編集します。 CLI の書き込みはリンクを追加しません。
 
-**Connect to agents** でツールとそれぞれの更新モード（`passive` または `active`）を選び、**Review changes** → **Apply changes** を実行します。同じファイルを読むツールは 1 つのブロックを共有し、モードも一緒に切り替わります。設定済みツールのモードも同じレビューで変更できます。既存の指示ファイルまたは共有 source に scope/hash マーカー付きブロックを追加・更新し、他の内容と割り当ては保持します。変更、他の読み取りツール、既知の文字数制限を確認できます。既存ファイルをバックアップし、古いプランを拒否します。変更されていない古いブロックはレビュー後に更新でき、手動変更済みや不正なブロックは保持します。未同期または読めない指示ファイルはスキップします。
+**ターゲットがこのノートを読めるようにする** で **接続** または **設定** を開き、ターゲットと保存方法を選びます。 **保存前に確認** (`passive`) / **自動で保存** (`active`). プレビューを確認して押すボタンは **N ファイルを変更** です。 同じファイルを読むターゲットは一緒に変わります。**設定** からモードを切り替えるか、**ガイダンスを削除** を選びます。 設定状態はファイルの内容を示します。未同期の共有ファイルは先に同期します。読めないファイルはスキップされ、手動編集済みのブロックや形式が不正なブロックは保持されます。プレビュー後に変更があれば再確認してください。 両方のモードが検出された場合（`mixed_modes`）、**Extras → AGENTS.md** で片方のファイルから `skillshare:memory` ブロックを開始・終了マーカーごと削除し、1 ファイルだけに残してください。 ほかの内容と割り当てを維持し、変更前にバックアップします。
 
-**Configured** は現在の指示が読み取り経路にある状態で、読み取り済みを意味しません。**Memory tools → Try across sessions** で保存、新しい会話での読み取り、削除用プロンプトをコピーします。読み取り用には一時的な検証値を含めません。実際の読み取りイベント、完全なパス、返された値を手動で確認してください。読み取り telemetry は保証しません。
+少なくとも 1 つ接続してから Memory タブの一番上にある **読めるか確認** を選びます。 読み取り用には一時的な検証値を含めません。実際の読み取りイベント、完全なパス、返された値を手動で確認してください。読み取り telemetry は保証しません。
 
-**Copy guidance** は手動貼り付けの代替手段で、モードを選んでコピーします。**Open AGENTS.md** から編集できます。Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は絶対パスです。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
+**ターゲットがこのノートを読めるようにする** の **設定** を開き、ノートを保存するタイミングを選んで **ガイドをコピー** を押し、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は絶対パスです。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
 
 ### `extras init`
+
+グローバルモードの CLI は相対パスを現在のディレクトリを基準に絶対パスで保存します。ダッシュボードや設定ファイルでは絶対パスか `~/` で始まるパスを使います。
 
 新しい Extras リソースタイプを作成します。
 
@@ -86,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | グローバル設定内に作成 |
 
 :::note
-`--source` はグローバルモードでのみサポートされています。Project mode では常に `.skillshare/extras/<name>/` が Source ディレクトリとして使われます。
+グローバルモードでは、`extras init` は `--source` の相対パスを実行時のディレクトリを基準に解決します。古いグローバル extra の `source` が `config.yaml` で相対パスのままの場合は、同期前に絶対パスか `~/` で始まるパスに変更してください。プロジェクトモードでは、プロジェクトルート内の相対パスを使います。
 :::
 
 **例:**
@@ -178,7 +205,9 @@ skillshare extras source            # 現在の値を表示
 skillshare extras source <path>     # 新しい値を設定
 ```
 
-引数なしの場合、現在の `extras_source` パスを表示します（自動検出された場合は `(default)` が付きます）。パスを引数に渡すと、グローバル設定の `extras_source` を更新します。
+引数なしの場合、現在の `extras_source` パスを表示します（自動検出された場合は `(default)` が付きます）。パスを指定すると、設定済みの `sources.extras` を更新します。未設定の場合は `extras_source` を更新します。`skillshare extras source '~/shared'` では、skillshare が `~` をホームディレクトリに展開します。
+
+ファイル自体は移動されないので、自分で移動してください。その後も古いフォルダーが残っている場合は、`skillshare sync extras --force` を実行してください。通常の sync は、Source の外を指すほかのリンクと同じように、古いフォルダーへのリンクを残します。
 
 :::note
 このコマンドはグローバル専用です。Project mode では常に `.skillshare/extras/` が使われ、`extras_source` はサポートされません。
@@ -265,13 +294,13 @@ TUI（`e` キー）と Web UI の Target メニューからも操作できます
 設定から Extras を削除します。
 
 ```bash
-skillshare extras remove <name> [--force] [-p|-g]
+skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source ファイルは残ります。ディレクトリの Extras は sync 済みの Target を残します。[単一ファイルの Extras](#single-file-extras) は Target を復元してから設定エントリを削除します。復元に失敗した場合は、再試行できるよう設定を残します。
+Source ファイルは残ります。ディレクトリの Extras は sync 済みのファイルを Target に残します。`sync` は設定にある Extras だけを処理するため、後から削除することもありません。`--prune` を付けると、Extras と一緒に削除します。対象は source へのリンク、sync が作成したコピー、source を指したままの `symlink` Target です。そのフォルダーにある自分のファイルは残ります。sync 済みのファイルと同じ名前でも、sync がスキップしたファイルや自分で編集したファイルは残ります。`copy` の Target では、コマンドがその名前を表示します。Target を片付けられない場合、設定エントリは残ります。[単一ファイルの Extras](#single-file-extras) は Target を復元してから設定エントリを削除します。復元に失敗した場合は、再試行できるよう設定を残します。
 
-`--prune` は [project の extra](#project-extras) にのみ適用されます。宣言を削除する前に、その extra が project フォルダーに配置したものを取り除きます。付けない場合は宣言だけが削除され、配置済みのファイルは残ります。
+[project の extra](#project-extras) では、`--prune` は project フォルダーを対象にします。宣言を削除する前に、その extra が project フォルダーに配置したものを取り除きます。付けない場合は宣言だけが削除され、配置済みのファイルは残ります。
 
 ### `extras collect`
 
@@ -336,15 +365,17 @@ skillshare extras remove app@rules --prune
 | モード | 動作 |
 |------|----------|
 | `merge`（デフォルト） | Target から Source へのファイルごとのシンボリックリンク |
-| `copy` | ファイルごとのコピー |
+| `copy` | ファイルごとのコピー。Source 内のフォルダーへのリンクは警告を出してスキップします |
 | `symlink` | ディレクトリ全体のシンボリックリンク |
 | `import` | [単一ファイルの Extras](#single-file-extras) のみ: Target のファイル内の `@<source file>` 行 |
+
+別のディレクトリ型 extra のソースフォルダー、`symlink` のリンク先として設定したフォルダー、およびそれぞれの配下はターゲットに指定できません。リンク作成前でも `--force` を使っても同じです。個人用ファイルが別の extra の同期先に届かないように、別のターゲットを選んでください。
 
 Developer Mode がオフの Windows では、`merge` は各ファイルをリンクする代わりにコピーし、`sync` は `file links need Windows Developer Mode; copying instead` と表示します。その場合、`extras list` と `status` では Target が `copy` と表示されます。コピーは追跡されるため、後の sync で更新・削除され、自分のファイルは残り、ファイルのリンクが使えるようになるとリンクに置き換えられます。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。
 
 内容が同じローカルファイルは `local preserved` と表示され、`sync extras` はそれらに `--force` を提案しません。管理対象のリンクにはならず、ローカルファイルのままです。
 
-モードを切り替える場合（例: `merge` から `copy` へ）、次の `sync` で既存のシンボリックリンクが自動的に新しいモードの形式に置き換えられます。`--force` は不要です — シンボリックリンクは常に安全に置き換えられます。ローカルで作成された通常のファイルを上書きするには `--force` が必要です。`symlink` に切り替えると Target フォルダー全体が 1 つのリンクに置き換わるため、すでにあるフォルダー（`merge` のリンクが入ったものも含む）にも `--force` が必要です。dashboard の Sync ページでは、**Force** を使うまで残る 1 項目として表示されます。`--force` が置き換えるのは、sync が配置したもの（source へのリンク、source のファイルと今も一致するコピー（`flatten` が付けた名前のものも含む）、そして sync がそのフォルダーの `.skillshare-manifest.json` に記録し、あなたが編集していない extension の出力と Windows のコピー）だけが入ったフォルダーです。extension の出力は、sync がそれを書き込んだとき、または最新であると確認したときに記録されるため、古い Skillshare で作られた出力も、extension を設定したまま sync を 1 回実行すれば対象になります。ユーザー自身のファイルも入っているフォルダーは残され、sync は最初の数件を報告します。それらを移動してから、もう一度 sync してください。`skillshare diff` とダッシュボードは、そのようなフォルダーを `holds files skillshare did not place` と表示します。
+モードを切り替える場合（例: `merge` から `copy` へ）、次の `sync` で既存のシンボリックリンクが自動的に新しいモードの形式に置き換えられます。Source を指すリンクと壊れたリンクには `--force` は不要です。フォルダーの Extras では、別の場所を指すリンクは、自分で作成したファイルと同じように、`--force` を使うまで残ります。ただし、Target フォルダー自体またはその上位フォルダーが、存在しない場所を指すリンクである場合は例外です。`sync` はそのリンクを残してエラーを報告するので、リンクを削除するか、リンク先のフォルダーを復元してください。ローカルで作成された通常のファイルを上書きするには `--force` が必要です。`symlink` に切り替えると Target フォルダー全体が 1 つのリンクに置き換わるため、すでにあるフォルダー（`merge` のリンクが入ったものも含む）にも `--force` が必要です。dashboard の Sync ページでは、**Force** を使うまで残る 1 項目として表示されます。`--force` が置き換えるのは、sync が配置したもの（source へのリンク、source のファイルと今も一致するコピー（`flatten` が付けた名前のものも含む）、そして sync がそのフォルダーの `.skillshare-manifest.json` に記録し、あなたが編集していない extension の出力と Windows のコピー）だけが入ったフォルダーです。extension の出力は、sync がそれを書き込んだとき、または最新であると確認したときに記録されるため、古い Skillshare で作られた出力も、extension を設定したまま sync を 1 回実行すれば対象になります。ユーザー自身のファイルも入っているフォルダーは残され、sync は最初の数件を報告します。それらを移動してから、もう一度 sync してください。`skillshare diff` とダッシュボードは、そのようなフォルダーを `holds files skillshare did not place` と表示します。
 
 ---
 
@@ -370,7 +401,8 @@ extras:
 
 **制約:**
 - `merge` モードと `copy` モードでのみ動作します — `symlink` モードとは併用できません
-- `collect` は新しく collect したファイルを Source のルートに配置します（新規ファイルにはサブディレクトリへのマッピングはありません）
+- `collect` では、Target 直下のファイルは元の Source ファイルに戻され、新しい名前のファイルは Source のルートに配置されます。同名の Source ファイルが複数あり、`sync` がサブディレクトリ内のものを使う場合、編集されたコピーは `--force` を付けても警告付きでスキップされます。Target のサブディレクトリにあるファイルも、同名の Source ファイルがすでにあれば同様です
+- Source を完全に走査できない場合、`collect` は停止します。Source 内のシンボリックリンクは `--force` を付けてもスキップされます。
 
 ---
 
@@ -420,7 +452,7 @@ extras:
 
 **一方向** — 変換は Source → Target の方向のみ実行されます。`extras collect` は extension を持つ Target をスキップします。
 
-**上書きの安全性** — 生成される出力は `copy` モードと同じ衝突ルールに従います。出力先に残っているシンボリックリンクは自動的に置き換えられますが、ローカルで作成した既存の通常ファイルやディレクトリはそのまま残り、`--force` を指定しない限りスキップされます（`--force` を指定すると、衝突するディレクトリは生成されたファイルで丸ごと置き換えられます）。
+**上書きの安全性** — 生成される出力は `copy` モードと同じ衝突ルールに従います。出力先に残っている Source へのシンボリックリンクや壊れたリンクは自動的に置き換えられますが、ローカルで作成した既存の通常ファイルやディレクトリ、別の場所を指すリンクはそのまま残り、`--force` を指定しない限りスキップされます（`--force` を指定すると、衝突するディレクトリは生成されたファイルで丸ごと置き換えられます）。
 
 ### Extension のレイアウト
 
@@ -441,7 +473,7 @@ output_ext: toml                  # .md → .toml。省略すると Source の�
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-マニフェストのない単一ファイルの実行ファイルは直接 exec され（Unix 上ではシェバンに依存）、Source の拡張子を維持します。拡張子を変更する変換にはディレクトリ形式を使う必要があります。
+マニフェストのない単一ファイルの実行ファイルは直接 exec され（Unix 上ではシェバンに依存）、Source の拡張子を維持します。拡張子を変更する変換にはディレクトリ形式を使う必要があります。`output_ext` によって 2 つの Source ファイルの出力パスが同じになる場合（例: `intro.md` と `intro.rst` がどちらも `intro.txt` になる）、パス順で最初のファイルが優先され、残りは警告付きでスキップされます。
 
 ### 実行契約
 
@@ -470,7 +502,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` は各 `<agent>.md` を `~/.codex/agents/<agent>.toml` に変換し、フロントマターの `name`、`description`、`model` をマッピングし、markdown 本文を `developer_instructions` に折り込みます（その他のフロントマターキーは破棄されます）。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) は `name`、`description`、`developer_instructions` を必須としているため、参照用の変換スクリプトは解決された name、description、または markdown 本文が空の場合に明確なエラーを報告します。agents の別コピーを用意する必要はありません。
+`skillshare sync extras` は各 `<agent>.md` を `~/.codex/agents/<agent>.toml` に変換し、フロントマターの `name`、`description`、`model` をマッピングし、markdown 本文を `developer_instructions` に折り込みます（その他のフロントマターキーは破棄されます）。Claude のモデル名（`inherit`、`opus`、`sonnet`、`haiku`、`fable`、`claude-*`）は出力されず、Codex はセッションのモデルを使います。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) は `name`、`description`、`developer_instructions` を必須としているため、参照用の変換スクリプトは解決された name、description、または markdown 本文が空の場合に明確なエラーを報告します。agents の別コピーを用意する必要はありません。
 
 Agent の Target には、extras を介さず `extension` を直接設定することもできます。詳細は [extension を使った agent の変換](/docs/understand/agents#extensions) を参照してください。
 
@@ -530,7 +562,7 @@ Target はディレクトリであるため、各 Target はそれぞれの Sour
 
 `file` を持つ Extras は、ディレクトリ全体ではなく Source ディレクトリ内の 1 つのファイルだけを sync します。
 各 Target は `<path>/<as>` を受け取ります。`as` のデフォルトは `file` の名前です。固定のパスにある
-1 つのファイルを読み込むツールならどれにでも使えます。たとえば Pi は `~/.pi/agent/APPEND_SYSTEM.md` を
+1 つのファイルを読み込むツールならどれにでも使えます。たとえば Pi は `~/.pi/agent/APPEND_SYSTEM.md`（または `PI_CODING_AGENT_DIR` が指すフォルダー内のもの）を
 システムプロンプトに追加します。その内容を dotfiles に `system.md` として置き、リンクで取り込みます。
 
 ```yaml
@@ -598,6 +630,7 @@ Claude Code のように `@` import に従うツールでのみ使ってくだ�
 - Target を `merge`、`symlink`、`copy` から `import` に切り替えると、前回の `import` モードの
   自分の内容（空の内容も含む）が戻ります。未使用なら接続前の内容を使います。import ブロックが追加され、
   編集されたコピーは先に drift バックアップとして保存されます。
+- 復元記録には絶対パスを使います。プロジェクトフォルダーの名前を変更する前に、ファイルを置き換える単一ファイルの extra を削除してください。同じ親ディレクトリで名前を変更済みで、未編集のコピーまたは管理対象リンクに対応する古い復元記録の候補がある場合、同期と削除は停止します。表示されたバックアップを確認してください。元のパスが正しく空いていれば、フォルダー名を元に戻して削除を再試行します。Skillshare は別のパスのバックアップを自動復元しません。
 - `extras remove` と `--remove-target --prune` は各 Target のファイルを元に戻します。リンク、
   コピー、または import 行が取り除かれ、最初の sync の前にあったファイルやシンボリックリンクが戻ります
   （元々なかった場合はファイルなし）。`modified` の Target は、先に drift バックアップとして保存されます。
@@ -611,6 +644,12 @@ Claude Code のように `@` import に従うツールでのみ使ってくだ�
 **Folder** または **Single file** を選べ、各 Target には **File name** があり、単一ファイルでは
 `merge`、`copy`、`import` を使えます。単一ファイルの **Name** は、自分で入力するまで
 拡張子を除いたファイル名に合わせて入力されます（`APPEND_SYSTEM.md` なら `APPEND_SYSTEM`）。ダッシュボードはファイルの内容を編集しません。Source ファイルを直接編集してください。
+
+### `prepend` / `append`
+
+手動で編集したブロックは `modified` と表示され、`prepend` と `append` での同期や両モード間の切り替えは停止します。`import` に切り替える場合も、プレビューと同期は停止します。編集内容をソースに保存してからブロックを削除してください。`copy`、`merge`、`symlink` への変更で編集済みブロックを削除する場合、通常ファイルでは警告後にバックアップを作成します。プレビューは警告のみです。シンボリックリンクの場合はリンク先の編集を守るため、プレビュー、同期、復元が停止します。
+
+残したい変更をソースファイルにコピーしてから、ターゲットのブロックを開始・終了マーカーごと削除し、再度同期してください。
 
 ### 1 つのフォルダーに複数のファイル
 

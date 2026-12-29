@@ -104,7 +104,7 @@ function NewItems({
               onClick={() => onChange(value)}
               disabled={disabled}
             >
-              <span className={`ss-chk rad mt-0.5 shrink-0 ${on ? 'on' : ''}`} />
+              <span className={`ss-chk rad ${on ? 'on' : ''}`} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[13px] font-semibold">
                   {t(value === 'include' ? 'bundle.add.leaveOut' : 'bundle.add.addThem')}

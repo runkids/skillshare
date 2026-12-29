@@ -34,10 +34,15 @@ func (s *Server) instructionsResolver() instructions.Resolver {
 // resolves too, so its file can be edited and shared without configuring it.
 // Callers must hold s.mu.
 func (s *Server) targetInstructions(name string) (config.InstructionsTarget, bool, bool) {
+	return s.resolveTargetInstructions(name, false)
+}
+
+// Mode changes replace a managed link. Convert and Move write through it.
+func (s *Server) resolveTargetInstructions(name string, changingMode bool) (config.InstructionsTarget, bool, bool) {
 	tc, found := s.cfg.Targets[name]
 	if !found {
 		if rider, ok := s.instructionRider(name); ok {
-			return rider.InstructionsTarget, true, true
+			return s.withInstructionReaders(name, rider.InstructionsTarget, changingMode), true, true
 		}
 		return config.InstructionsTarget{}, false, false
 	}
@@ -45,7 +50,21 @@ func (s *Server) targetInstructions(name string) (config.InstructionsTarget, boo
 	if !ok {
 		return config.InstructionsTarget{}, true, false
 	}
+	if !s.IsProjectMode() {
+		it = s.withInstructionReaders(name, it, changingMode)
+	}
 	return instructions.Resolve(it, s.projectRoot), true, true
+}
+
+func (s *Server) withInstructionReaders(name string, it config.InstructionsTarget, changingMode bool) config.InstructionsTarget {
+	replaceLink := false
+	if changingMode {
+		if shared := s.sharedLinkName(it.Path); shared != "" {
+			_, j := instructions.Find(s.cfg.Extras, shared, it.Path, s.instructionsResolver())
+			replaceLink = j >= 0
+		}
+	}
+	return config.WithSharedReaders(name, it, s.cfg.Targets, replaceLink)
 }
 
 // instructionRiders returns the riders of every configured target, sorted by
@@ -90,28 +109,30 @@ type instructionsRiderFile struct {
 }
 
 type instructionsFileResponse struct {
-	Target      string                           `json:"target"`
-	Project     bool                             `json:"project"`
-	Supported   bool                             `json:"supported"`
-	Custom      bool                             `json:"custom"`          // the file is the one set in the target's config
-	Setup       *config.TargetInstructionsConfig `json:"setup,omitempty"` // that setting as written
-	Path        string                           `json:"path,omitempty"`
-	Exists      bool                             `json:"exists"`
-	Content     string                           `json:"content"`
-	Size        int64                            `json:"size"`
-	LinkTo      string                           `json:"link_to,omitempty"`     // symlink destination of the file
-	LinkShared  string                           `json:"link_shared,omitempty"` // shared instruction file that link points to
-	Import      bool                             `json:"import"`
-	MaxChars    int                              `json:"max_chars,omitempty"`
-	ReadOrder   []instructions.Entry             `json:"read_order"`
-	ImportLines []int                            `json:"import_lines"`
-	Shared      []instructions.Assignment        `json:"shared"`
-	Convert     []string                         `json:"convert"` // conversion methods on offer
-	Blocked     map[string]string                `json:"convert_blocked,omitempty"`
-	RiderOf     string                           `json:"rider_of,omitempty"`     // configured target whose skills this unconfigured tool reads
-	Riders      []instructionsRiderFile          `json:"riders"`                 // tools reading this target's skills from their own file
-	ReadBy      []string                         `json:"read_by"`                // other tools that read this very file
-	DefaultPath string                           `json:"default_path,omitempty"` // built-in file, used when no location is set
+	Target         string                           `json:"target"`
+	Project        bool                             `json:"project"`
+	Supported      bool                             `json:"supported"`
+	Custom         bool                             `json:"custom"`          // the file is the one set in the target's config
+	Setup          *config.TargetInstructionsConfig `json:"setup,omitempty"` // that setting as written
+	Path           string                           `json:"path,omitempty"`
+	Exists         bool                             `json:"exists"`
+	Content        string                           `json:"content"`
+	ContentVersion string                           `json:"contentVersion"`
+	Size           int64                            `json:"size"`
+	LinkTo         string                           `json:"link_to,omitempty"`     // symlink destination of the file
+	LinkShared     string                           `json:"link_shared,omitempty"` // shared instruction file that link points to
+	Import         bool                             `json:"import"`
+	NoImport       string                           `json:"no_import,omitempty"` // another tool that reads the file but not @import lines
+	MaxChars       int                              `json:"max_chars,omitempty"`
+	ReadOrder      []instructions.Entry             `json:"read_order"`
+	ImportLines    []int                            `json:"import_lines"`
+	Shared         []instructions.Assignment        `json:"shared"`
+	Convert        []string                         `json:"convert"` // conversion methods on offer
+	Blocked        map[string]string                `json:"convert_blocked,omitempty"`
+	RiderOf        string                           `json:"rider_of,omitempty"`     // configured target whose skills this unconfigured tool reads
+	Riders         []instructionsRiderFile          `json:"riders"`                 // tools reading this target's skills from their own file
+	ReadBy         []string                         `json:"read_by"`                // other tools that read this very file
+	DefaultPath    string                           `json:"default_path,omitempty"` // built-in file, used when no location is set
 }
 
 // handleGetTargetInstructions — GET /api/targets/{name}/instructions
@@ -139,7 +160,7 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, resp)
 		return
 	}
-	resp.Supported, resp.Path, resp.Import, resp.MaxChars = true, it.Path, it.Import, it.MaxChars
+	resp.Supported, resp.Path, resp.Import, resp.NoImport, resp.MaxChars = true, it.Path, it.Import, it.NoImport, it.MaxChars
 	resp.Setup = tc.Instructions
 	resp.Custom = resp.Setup != nil
 	if configured {
@@ -149,10 +170,8 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 			resp.DefaultPath = instructions.Resolve(def, s.projectRoot).Path
 		}
 	}
-	if !s.IsProjectMode() {
-		if readers := config.InstructionReaders(name, it.Path); readers != nil {
-			resp.ReadBy = readers
-		}
+	if it.ReadBy != nil {
+		resp.ReadBy = it.ReadBy
 	}
 	resp.ReadOrder = instructions.ReadOrder(it, !s.IsProjectMode())
 	if info, err := os.Stat(it.Path); err == nil && !info.IsDir() {
@@ -169,6 +188,10 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 		resp.LinkShared = s.sharedLinkName(it.Path)
 	}
 	resp.Shared = instructions.Assignments(instructions.Shared(s.extrasConfig()), it.Path, s.instructionsResolver())
+	resp.ContentVersion = missingVersion
+	if resp.Exists {
+		resp.ContentVersion = contentVersion([]byte(resp.Content))
+	}
 	resp.Convert, resp.Blocked = convertMethods(it, resp.Exists && instructions.HasMovableContent(resp.Content), s.IsProjectMode(), s.usesShared(it.Path))
 	writeJSON(w, resp)
 }
@@ -231,9 +254,7 @@ func readLimited(path string) ([]byte, error) {
 func (s *Server) handlePutTargetInstructions(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name := r.PathValue("name")
-	var body struct {
-		Content string `json:"content"`
-	}
+	var body editorContentRequest
 	if err := decodeJSON(w, r, &body, maxInstructionsBytes+4096); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeCodedError(w, http.StatusBadRequest, "instructions_invalid_json", "invalid JSON body", map[string]string{})
@@ -256,13 +277,16 @@ func (s *Server) handlePutTargetInstructions(w http.ResponseWriter, r *http.Requ
 		writeCodedError(w, http.StatusConflict, "instructions_edit_shared", it.Path+" is a link to the shared instruction file "+shared+"; edit the shared file instead", map[string]string{"path": it.Path, "name": shared})
 		return
 	}
+	if !checkEditorVersion(w, it.Path, body.ExpectedVersion) {
+		return
+	}
 	if err := writeInstructionsFile(it.Path, body.Content); err != nil {
 		s.writeOpsLog("instructions-edit", "error", start, map[string]any{"target": name, "scope": "ui"}, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_write_failed", err.Error(), map[string]string{"detail": err.Error()})
 		return
 	}
 	s.writeOpsLog("instructions-edit", "ok", start, map[string]any{"target": name, "path": it.Path, "scope": "ui"}, "")
-	writeJSON(w, map[string]any{"success": true, "path": it.Path})
+	writeJSON(w, map[string]any{"success": true, "contentVersion": contentVersion([]byte(body.Content)), "path": it.Path})
 }
 
 // writeInstructionsFile backs up an existing file, then writes content.

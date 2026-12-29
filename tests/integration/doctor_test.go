@@ -87,8 +87,39 @@ func TestDoctor_NoConfig_ShowsError(t *testing.T) {
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t) // doctor doesn't return error, it reports issues
+	result.AssertExitCode(t, 1)
 	result.AssertOutputContains(t, "not found")
+}
+
+// The text form exits like --json, without another error line after the summary.
+func TestDoctor_Errors_ExitNonZero(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+
+	for _, mode := range []string{"-g", "-p"} {
+		config := "source: " + sb.SourcePath + "\ntargets:\n  broken:\n    path: /nonexistent/path/skills\n"
+		write := sb.WriteConfig
+		if mode == "-p" {
+			config = "targets:\n  - name: broken\n    path: /nonexistent/path/skills\n"
+			write = func(content string) { sb.WriteProjectConfig(project, content) }
+		}
+
+		write(config)
+		result := sb.RunCLIInDir(project, "doctor", mode)
+		result.AssertExitCode(t, 1)
+		result.AssertOutputContains(t, "✗ 1 error")
+		result.AssertOutputNotContains(t, "doctor found")
+
+		write("targets: [\n")
+		result = sb.RunCLIInDir(project, "doctor", mode)
+		result.AssertExitCode(t, 1)
+		result.AssertOutputContains(t, "✗ config error")
+	}
+
+	result := sb.RunCLIInDir(t.TempDir(), "doctor", "-p")
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, "project not initialized")
 }
 
 func TestDoctor_NoSource_ShowsError(t *testing.T) {
@@ -104,7 +135,7 @@ targets: {}
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertRowContains(t, "Source", "not found")
 }
 
@@ -200,7 +231,7 @@ targets:
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "parent directory not found")
 }
 
@@ -225,7 +256,7 @@ targets:
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "wrong location")
 }
 
@@ -386,6 +417,7 @@ func TestDoctor_BrokenSymlink_ShowsError(t *testing.T) {
 	defer sb.Cleanup()
 
 	targetPath := sb.CreateTarget("claude")
+	sb.CreateSkill("kept", map[string]string{"SKILL.md": "---\nname: kept\n---\n"})
 
 	// A link into the source whose skill is gone: sync prunes it, so it is an error.
 	brokenLink := filepath.Join(targetPath, "broken-skill")
@@ -399,7 +431,7 @@ targets:
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "broken symlink")
 }
 
@@ -1195,4 +1227,49 @@ func installTDDTwiceInProject(t *testing.T, sb *testutil.Sandbox) string {
 		writeListMeta(t, src, rel, &install.MetadataEntry{RepoURL: "https://github.com/mattpocock/skills.git", Subdir: "skills/tdd"})
 	}
 	return projectDir
+}
+
+func TestDoctor_ProjectReportsBrokenLockfile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(project, ".skillshare", install.LockFileName), "{\n<<<<<<< HEAD\n")
+
+	result := sb.RunCLIInDir(project, "doctor", "-p", "--json")
+
+	result.AssertFailure(t)
+	for _, c := range parseDoctorJSON(t, result.Stdout).Checks {
+		if c.Name == "lockfile" && c.Status == "error" && strings.Contains(c.Message, "invalid "+install.LockFileName) {
+			return
+		}
+	}
+	t.Fatalf("no lockfile error in:\n%s", result.Stdout)
+}
+
+func TestDoctor_UnknownGlobalKeys(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.CreateSkill("sample", map[string]string{"SKILL.md": "# Sample"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + target + "\n      excludes: [private-*]\n")
+	const key = "targets.claude.skills.excludes"
+	for _, args := range [][]string{{"doctor", "-g"}, {"doctor", "-g", "--json"}, {"sync", "-g", "--dry-run"}, {"sync", "extras", "-g", "--dry-run"}} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, key)
+	}
+	for _, kind := range []string{"", "agents", "extras", "--all"} {
+		args := []string{"sync"}
+		if kind != "" {
+			args = append(args, kind)
+		}
+		r := sb.RunCLI(append(args, "-g", "--dry-run", "--json")...)
+		r.AssertSuccess(t)
+		var out struct {
+			Warnings []string
+		}
+		if err := json.Unmarshal([]byte(r.Stdout), &out); err != nil || len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], key) {
+			t.Errorf("%v: warnings %v, error %v", args, out.Warnings, err)
+		}
+	}
 }
