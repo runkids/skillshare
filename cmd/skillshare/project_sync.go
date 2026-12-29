@@ -116,7 +116,7 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*projectSyncRun,
 		warnings = append(warnings, ssync.SourceLinkWarnings(walk, discovery.SourceIncomplete)...)
 		warnings = append(warnings, ssync.SharedNameWarnings(discovery.Skills, targets, cfg.Mode)...)
 		if len(discovery.Skills) == 0 {
-			warnings = append(warnings, "source directory is empty (0 skills)")
+			warnings = append(warnings, ssync.NoSkillsWarning(cfg.EffectiveSkillsSource()))
 		}
 	}
 	var noAgents []string

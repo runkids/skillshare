@@ -256,6 +256,7 @@ skillshare sync
 - `sync --force`는 skill만 다룹니다. agent에는 `sync agents --force`, extras에는 `sync extras --force`, 전체에는 `sync --all --force`를 사용하세요. 각 명령은 target에서 수정한 파일이나 source의 것과 같은 이름으로 target에 추가한 파일도 교체합니다.
 - source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
 - 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
+- 권한 등의 이유로 읽을 수 없는 폴더도 target 링크와 복사본, install 메타데이터를 유지합니다. skill과 복사된 agent의 경우 경고에 `which cannot be read`라고 표시됩니다. 폴더에 무엇이 있는지 알 수 없으므로 `--force`를 사용해도 제거하지 않습니다. 읽을 수 있게 한 뒤 다시 sync하거나, 더 이상 쓰지 않는 폴더라면 삭제하세요.
 - `copy` mode의 extra는 원래 prune되지 않으므로 달라지지 않습니다. 파일 링크를 사용할 수 없어 복사되는 flatten extra는 source 폴더 전체가 비어 있을 때만 파일을 유지합니다.
 
 #### 링크를 통한 쓰기 {#writes-through-the-link}

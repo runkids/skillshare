@@ -3,11 +3,14 @@
 package utils
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"golang.org/x/sys/windows"
 )
 
 // ioReparseTagMountPoint is the reparse tag of a junction (IO_REPARSE_TAG_MOUNT_POINT).
@@ -95,4 +98,9 @@ func setJunctionTarget(linkPath, target string) error {
 	}
 	var returned uint32
 	return syscall.DeviceIoControl(h, fsctlSetReparsePoint, &buf[0], uint32(len(buf)), nil, 0, &returned, nil)
+}
+
+// isLinkLoop reports a link that leads to itself.
+func isLinkLoop(err error) bool {
+	return errors.Is(err, windows.ERROR_CANT_RESOLVE_FILENAME)
 }

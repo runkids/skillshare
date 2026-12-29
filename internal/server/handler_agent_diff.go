@@ -20,6 +20,9 @@ import (
 // recorded in its manifest.
 func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
+	if err := sync.CheckAgentsSource(sourceDir); err != nil {
+		return []diffItem{{Skill: "(agents source)", Action: "kept", Reason: err.Error(), Kind: kindAgent}}
+	}
 
 	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
 		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {

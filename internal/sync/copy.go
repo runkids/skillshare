@@ -394,8 +394,9 @@ func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills 
 }
 
 // pruneOrphanCopiesWithConfig keeps live external links that replaced copies.
-// With keepEmpty it also preserves copies of empty source folders. With hold it
-// removes no copy, also under force, and lists those it would have in Held.
+// With keepEmpty it also preserves copies of empty or unreadable source folders;
+// force then removes those of empty ones. With hold it removes no copy, also
+// under force, and lists those it would have in Held.
 func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, hold, force, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
@@ -415,6 +416,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	var empty *EmptySources
 	if keepEmpty {
 		empty = NewEmptySources(targetPath, sourcePath, manifest)
+		empty.force = force
 	}
 	var sources *targetSourceIndex
 	managedBefore := len(manifest.Managed)
