@@ -1594,7 +1594,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 			result.addError()
 			ui.Row(ui.MarkFail, extra.Name, "source missing · "+shortenPath(sourceDir), width)
 			details = append(details, fmt.Sprintf("%s: source directory missing", extra.Name))
-			hasIssue = true
+			hasIssue, hasError = true, true
 			continue
 		}
 
