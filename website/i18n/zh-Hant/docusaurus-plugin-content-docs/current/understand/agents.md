@@ -137,8 +137,8 @@ Agent sync 支援全部三種模式，與 skills 相同：
 如果你自己的檔案，或指向 agents source 以外的連結，已經用了某個 agent 的名稱，sync 會保留它，並以 `kept local agents` 回報。執行 `skillshare sync agents --force` 可以取代它。在 symlink mode 下，指向另一個 agents 資料夾的連結同樣會保留，並以 `kept the agents folder as it is` 回報。所指檔案已不存在的連結會被取代。如果 agents source 移到新資料夾（例如改了 `agents_source`），而舊資料夾還留著，指向舊資料夾的連結也會視為你自己的，這時請執行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 則不同：轉換 agent 時，它會覆寫與輸出同名的內容。
 
 ```bash
-# Sync everything (skills + agents)
-skillshare sync
+# Sync skills, agents, extras, MCP, and hooks
+skillshare sync --all
 
 # Sync agents only
 skillshare sync agents
@@ -274,7 +274,7 @@ skillshare install github.com/user/repo -s my-skill
 | `install --kind agent` | `skillshare install repo --kind agent` | 只從 repo 安裝 agents |
 | `install -a` | `skillshare install repo -a tutor` | 依名稱安裝特定的 agent |
 
-若不加 kind 篩選，指令會同時作用於 skills 與 agents。
+若不加 kind 篩選，接受位置 kind 參數的指令（`list`、`check`、`audit`、`sync`、`collect`、`update`）預設僅針對 **skills** —— 對 `list`、`check`、`trash` 或 `backup` 傳入 `--all` 可同時涵蓋 skills 與 agents，而 `sync --all` 會同步 skills、agents、extras、MCP 與 hooks（plugins 還需加上 `--plugins`）。相較之下，`install` 會自動偵測 skills 與 agents，而 `enable`/`disable` 在省略 `--kind` 時會同時比對兩者。
 
 ---
 
@@ -315,7 +315,7 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync project agents
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Project agent source：`.skillshare/agents/`

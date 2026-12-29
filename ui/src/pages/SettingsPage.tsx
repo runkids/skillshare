@@ -20,6 +20,7 @@ import { formatDateTime, useI18n, useT } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useCompiledRulesQuery, useOverviewQuery } from '../hooks/useSharedQueries';
+import { clearAuditCache } from '../lib/auditCache';
 import { invalidate } from '../lib/queryEvents';
 import { segSlide } from '../lib/segSlide';
 import Tabs, { TabLink } from '../components/Tabs';
@@ -96,7 +97,8 @@ export default function SettingsPage() {
     mutationFn: (value: string) => api.setAuditThreshold(value),
     onSuccess: (res) => {
       setThreshold(res.threshold);
-      void invalidate(queryClient, 'settingsSaved');
+      void invalidate(queryClient, 'auditPolicyChanged');
+      clearAuditCache(queryClient);
       toast(t('settings.toast.saved'), 'success');
     },
     onError: (e: Error) => toast(e.message, 'error'),
@@ -344,7 +346,9 @@ export default function SettingsPage() {
                   <span>{t('settings.safety.thresholdHint')}</span>
                 </div>
                 <Select
-                  value={threshold ?? cfg.Audit?.BlockThreshold ?? 'CRITICAL'}
+                  value={
+                    threshold ?? rules.data?.threshold ?? cfg.Audit?.BlockThreshold ?? 'CRITICAL'
+                  }
                   onChange={(v) => setAuditThreshold.mutate(v)}
                   disabled={setAuditThreshold.isPending}
                   className="w-[190px] shrink-0"

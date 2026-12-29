@@ -565,7 +565,10 @@ var auditProfiles = []string{string(audit.ProfileDefault), string(audit.ProfileS
 
 // handleAuditPolicy — PATCH /api/audit/policy
 // Sets the severity at which install and update refuse a resource, and the profile
-// that presets how strict a scan is. Each field is optional; only what is sent changes.
+// that presets how strict a scan is. Each field is optional. A profile sent on
+// its own also saves its threshold when that is stricter than the one in force,
+// since init writes block_threshold: CRITICAL, which outranks the profile. It
+// never saves a looser one. The response holds the policy that now applies.
 func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
@@ -607,6 +610,13 @@ func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Profile != "" {
 		cfg.Profile = body.Profile
+		if threshold == "" {
+			current := s.auditPolicy().Threshold
+			if stricter := audit.StricterThreshold(current, audit.ProfileThreshold(audit.Profile(body.Profile))); stricter != current {
+				threshold = stricter
+				cfg.BlockThreshold = stricter
+			}
+		}
 	}
 	if err := s.saveConfig(); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save config: "+err.Error())
@@ -621,7 +631,8 @@ func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 		args["profile"] = body.Profile
 	}
 	s.writeOpsLog("audit-policy", "ok", start, args, "")
-	writeJSON(w, map[string]any{"threshold": cfg.BlockThreshold, "profile": cfg.Profile})
+	policy := s.auditPolicy()
+	writeJSON(w, map[string]any{"threshold": policy.Threshold, "profile": string(policy.Profile)})
 }
 
 func (s *Server) auditPolicy() audit.Policy {
@@ -679,6 +690,7 @@ func (s *Server) handleGetAuditRules(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePutAuditRules(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -697,12 +709,15 @@ func (s *Server) handlePutAuditRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	logArgs := map[string]any{"action": "save", "scope": "ui"}
 	path := s.auditRulesPath()
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		s.writeOpsLog("audit-rules", "error", start, logArgs, err.Error())
 		writeError(w, http.StatusInternalServerError, "create directory: "+err.Error())
 		return
 	}
 	if err := os.WriteFile(path, []byte(body.Raw), 0644); err != nil {
+		s.writeOpsLog("audit-rules", "error", start, logArgs, err.Error())
 		writeError(w, http.StatusInternalServerError, "failed to write rules: "+err.Error())
 		return
 	}
@@ -710,16 +725,20 @@ func (s *Server) handlePutAuditRules(w http.ResponseWriter, r *http.Request) {
 	// reload it.
 	audit.ResetGlobalCache()
 
+	s.writeOpsLog("audit-rules", "ok", start, logArgs, "")
 	writeJSON(w, map[string]any{"success": true})
 }
 
 func (s *Server) handleInitAuditRules(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	logArgs := map[string]any{"action": "init", "scope": "ui"}
 	path := s.auditRulesPath()
 	if err := audit.InitRulesFile(path); err != nil {
 		if os.IsNotExist(err) {
+			s.writeOpsLog("audit-rules", "error", start, logArgs, err.Error())
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -728,10 +747,12 @@ func (s *Server) handleInitAuditRules(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, "rules file already exists: "+path)
 			return
 		}
+		s.writeOpsLog("audit-rules", "error", start, logArgs, err.Error())
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
+	s.writeOpsLog("audit-rules", "ok", start, logArgs, "")
 	writeJSON(w, map[string]any{
 		"success": true,
 		"path":    path,
@@ -767,10 +788,11 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 
 	patterns := audit.PatternSummary(rules)
 	writeJSON(w, map[string]any{
-		"rules":    rules,
-		"patterns": patterns,
-		"profile":  string(policy.Profile),
-		"builtin":  builtin,
+		"rules":     rules,
+		"patterns":  patterns,
+		"profile":   string(policy.Profile),
+		"threshold": policy.Threshold,
+		"builtin":   builtin,
 	})
 }
 
@@ -818,6 +840,7 @@ func (s *Server) handleSetBuiltinRules(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -868,18 +891,35 @@ func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Severity override takes precedence when provided
+	logArgs := map[string]any{"scope": "ui"}
 	if req.Severity != "" {
+		logArgs["action"] = "severity"
+		logArgs["severity"] = req.Severity
 		if req.Pattern != "" {
+			logArgs["pattern"] = req.Pattern
 			err = audit.SetPatternSeverity(path, req.Pattern, req.Severity)
 		} else if req.ID != "" {
+			logArgs["ids"] = []string{req.ID}
 			err = audit.SetSeverity(path, req.ID, req.Severity)
 		} else {
 			writeError(w, http.StatusBadRequest, "id or pattern required")
 			return
 		}
 	} else if req.Pattern != "" {
+		if req.Enabled {
+			logArgs["action"] = "enable"
+		} else {
+			logArgs["action"] = "disable"
+		}
+		logArgs["pattern"] = req.Pattern
 		err = audit.TogglePattern(path, req.Pattern, req.Enabled)
 	} else if req.ID != "" {
+		if req.Enabled {
+			logArgs["action"] = "enable"
+		} else {
+			logArgs["action"] = "disable"
+		}
+		logArgs["ids"] = []string{req.ID}
 		err = audit.ToggleRule(path, req.ID, req.Enabled)
 	} else {
 		writeError(w, http.StatusBadRequest, "id or pattern required")
@@ -887,25 +927,31 @@ func (s *Server) handleToggleRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
+		s.writeOpsLog("audit-rules", "error", start, logArgs, err.Error())
 		writeError(w, http.StatusInternalServerError, "toggle rule: "+err.Error())
 		return
 	}
 
 	audit.ResetGlobalCache()
+	s.writeOpsLog("audit-rules", "ok", start, logArgs, "")
 	writeJSON(w, map[string]any{"success": true})
 }
 
 func (s *Server) handleResetRules(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	logArgs := map[string]any{"action": "reset", "scope": "ui"}
 	path := s.auditRulesPath()
 	if err := audit.ResetRules(path); err != nil {
+		s.writeOpsLog("audit-rules", "error", start, logArgs, err.Error())
 		writeError(w, http.StatusInternalServerError, "reset rules: "+err.Error())
 		return
 	}
 
 	audit.ResetGlobalCache()
+	s.writeOpsLog("audit-rules", "ok", start, logArgs, "")
 	writeJSON(w, map[string]any{"success": true})
 }
 

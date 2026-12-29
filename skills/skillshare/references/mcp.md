@@ -56,6 +56,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   on an error (unset `fromEnv` variable, command not on PATH, client rule, conflict);
   an unresolved host, an unpinned package or image (`pin`) or an unsynced entry is only a warning. In global mode it also checks
   servers under `mcp.projects`; `--json` marks each with its `project` root.
+  A local `command` starting with `~/` is expanded only for lookup. Sync writes it
+  literally, so `mcp check` reports an error for Claude Code and a warning for
+  other Agents. Use an absolute path or a command on `PATH`.
 - `mcp check --live [--timeout 10s]` also starts each local server (your environment plus
   its `env`) and POSTs to each remote one, skipping servers with a static error. A local server that exits before it answers
   anything is started a second time. A 401 is a
