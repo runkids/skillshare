@@ -627,6 +627,7 @@ extras:
 - 當連結被換成內容不同的一般檔案，或受管理的複本被修改時，`extras list` 會顯示 `modified`。
 - 把 target 從 `merge`、`symlink` 或 `copy` 切換為 `import` 時，會放回上次在 `import` mode
   的自有內容（包括空內容）；若未用過則使用連接前的內容，再加上 import 區塊。修改過的複本會先保存為 drift backup。
+- 還原記錄使用絕對路徑。重新命名專案資料夾前，請先移除會取代檔案的單檔 extra。若已在同一個上層目錄中改名，且未修改的副本或受管理的連結符合可能的舊還原記錄，同步和移除都會停止。請檢查列出的備份。確認舊路徑正確且未被占用後，將資料夾改回原名，再重新執行移除。Skillshare 不會自動還原其他路徑的備份。
 - `extras remove` 與 `--remove-target --prune` 會還原每個 target 檔案：移除連結、複本或 import 那一行，
   並放回第一次 sync 前原本的檔案或 symlink（若原本沒有，就不留檔案）。`modified` 的 target
   會先保存為 drift backup。不加 `--prune` 的 `--remove-target` 會保留單一檔案 target，停止管理並忘掉還原點。之後的 sync 不會清理它；重新連接才會記錄新的還原點。

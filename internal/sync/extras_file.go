@@ -147,6 +147,9 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	case "prepend", "append":
 		return syncExtraBlock(f, dryRun)
 	case "merge", "symlink", "copy":
+		if err := f.checkRenamedExtra(); err != nil {
+			return nil, err
+		}
 		result, err := syncExtraFileReplace(f, dryRun, projectRoot)
 		if err == nil && f.linkFallback {
 			result.addFileWarning("file_link_fallback", FileLinkFallbackWarning, map[string]string{})
@@ -736,6 +739,9 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	if HoldsSource(f.Target, f.Source) {
 		return false, nil // the source itself; there is nothing of sync's to take back
 	}
+	if err := f.checkRenamedExtra(); err != nil {
+		return false, err
+	}
 	defer func() {
 		if err == nil {
 			ForgetMovedImport(f)
@@ -947,10 +953,24 @@ func RestoreExtraFileTargets(extra config.ExtraConfig, sourceDir string, resolve
 	if extra.File == "" {
 		return 0, nil
 	}
+	// A renamed project may also have absolute targets that did not move.
+	// Check the entire set before detaching any of them.
+	files := make([]ExtraFile, 0, len(extra.Targets))
+	for _, t := range extra.Targets {
+		f := NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode).WithSiblings(extra, resolve)
+		files = append(files, f)
+	}
+	if len(files) > 1 {
+		for _, f := range files {
+			if err := f.checkRenamedExtra(); err != nil {
+				return 0, err
+			}
+		}
+	}
 	restored := 0
 	var errs []string
-	for _, t := range extra.Targets {
-		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode).WithSiblings(extra, resolve))
+	for _, f := range files {
+		changed, err := RestoreExtraTarget(f)
 		if err != nil {
 			errs = append(errs, err.Error())
 		}
