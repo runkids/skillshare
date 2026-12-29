@@ -71,7 +71,7 @@ type sarifResult struct {
 	Properties   map[string]any     `json:"properties,omitempty"`
 }
 
-// sarifSuppression records a finding accepted earlier with --force.
+// sarifSuppression records a finding accepted earlier.
 type sarifSuppression struct {
 	Kind          string `json:"kind"`
 	Justification string `json:"justification,omitempty"`
@@ -182,7 +182,7 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 				sr.Fingerprints = map[string]string{"skillshare/v1": f.Fingerprint}
 			}
 			if f.Acknowledged {
-				sr.Suppressions = []sarifSuppression{{Kind: "external", Justification: "accepted earlier with --force"}}
+				sr.Suppressions = []sarifSuppression{{Kind: "external", Justification: "accepted earlier"}}
 			}
 
 			props := map[string]any{}

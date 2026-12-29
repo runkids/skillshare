@@ -7,7 +7,15 @@ description: Reference for skillshare hooks, which manages named hooks and syncs
 
 Manage named hooks and synchronize each receiving Agent's or Git's native configuration.
 Use the dashboard's **Hooks** page to add, edit, import, enable or disable entries,
-then preview before syncing. Hooks also appear in destination **Targets** and
+then preview before syncing. Its **Timeline** tab draws one conversation from left to
+right, with a line for each Agent that has hooks: every point shows the Agent's own name
+for that moment (`PreToolUse` in Claude Code is `BeforeTool` in Gemini CLI) and the
+hooks that run there. Hooks for code Agents and Git have no fixed moment, so they are
+listed beside the lines. A narrow window lists the hooks by moment instead, where
+selecting a hook opens it for editing. In the drawing, select a point to see each hook's matcher, timeout and
+command and to edit it, select a moment to compare what every Agent calls it, or select
+**Play one conversation** to step through the moments and see which hooks run every
+time and which wait for their matcher. Hooks also appear in destination **Targets** and
 **Projects**, **Sync**, and **Settings → Backups**. The **Hooks** page works only
 when the browser opens the dashboard by `localhost`, an IP address or a trusted
 origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
@@ -543,6 +551,17 @@ operation while preserving unrelated later edits. Source definitions do not
 change during restore. `remove --keep-files` is refused for any Git binding:
 commands share one generated file, so detaching an entry is ambiguous.
 
+If you remove a linked worktree that set up Git hooks, those hooks can keep
+running in the repository's other checkouts, so `hooks list -p` and
+`hooks sync -p` there warn with the generated file and the missing config.
+Check that file, then delete it to stop the hooks, or keep them by declaring
+every one you want in an entry file and running
+`skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
+The same warning appears when the config exists but cannot be seen from where
+you are, such as a worktree that is not mounted in a container. Leave the file
+alone then: deleting it stops the hooks in every checkout. If you moved the worktree or the
+repository, run `skillshare hooks sync <name> -p --replace` in its new place instead.
+
 Git config hooks coexist with hooks-directory scripts. Inspect existing
 `core.hooksPath` and hooks-directory registrations before migrating a tool;
 config hooks run before the hooks-directory hook and duplicates can run twice.
@@ -555,6 +574,8 @@ paths are rendered; native Windows hook execution is unverified.
 See the [Roborev recipe](../../how-to/recipes/git-hooks.md) for portable wrappers.
 
 ## Projects, conflicts and recovery
+
+If a folder listed in `hooks.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
 
 In a global config, `hooks.projects` maps absolute project roots to an `entries`
 mapping using the same Entry format. Manage these in **Projects → Hooks**; **Stop managing hooks here**

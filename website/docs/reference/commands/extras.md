@@ -126,9 +126,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. In **Memory tools → Check that they can read**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source uses an absolute path; regenerate guidance after relocating it.
@@ -136,6 +136,8 @@ This does not enable native automatic memory, automatic learning, or Obsidian
 integration. Connection and index actions above are dashboard workflows.
 
 ### `extras init`
+
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
 
 Create a new extra resource type.
 
@@ -170,7 +172,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--global, -g` | Create in global config |
 
 :::note
-`--source` accepts a custom source in global mode. In project mode it must be a relative path inside the project root.
+In global mode, `extras init` resolves a relative `--source` from the current directory when you run it. If an older global extra still has a relative `source` in `config.yaml`, replace it with an absolute path or a path starting with `~/` before syncing. In project mode, use a relative path inside the project root.
 :::
 
 **Examples:**
@@ -262,7 +264,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, updates `extras_source` in the global config.
+Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, the command updates `sources.extras` if set, or `extras_source` otherwise. In `skillshare extras source '~/shared'`, skillshare expands `~` to your home directory.
 
 The files stay where they are; move them yourself. If the old folder still exists afterwards, run `skillshare sync extras --force`: a plain sync keeps links into it, as it does any link that leads outside the source.
 
@@ -434,6 +436,8 @@ skillshare extras remove app@rules --prune
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
 
+An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
+
 On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
@@ -464,7 +468,8 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- `collect` places newly collected files in the source root (no subdirectory mapping for new files)
+- With `collect`, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name
+- If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
 
 ---
 
@@ -539,7 +544,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form.
+A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form. If `output_ext` gives two source files the same output path (e.g., `intro.md` and `intro.rst` both become `intro.txt`), the first in path order wins and the rest are skipped with a warning.
 
 ### Execution contract
 
@@ -647,7 +652,8 @@ those are not portable by copying files between targets.
 An extra with `file` syncs one file from its source directory instead of the whole
 directory. Each target receives `<path>/<as>`, where `as` defaults to the `file`
 name. Use it for any tool that reads one file at a fixed path. For example, Pi
-appends `~/.pi/agent/APPEND_SYSTEM.md` to its system prompt; keep that text as
+appends `~/.pi/agent/APPEND_SYSTEM.md` (or the one in the folder `PI_CODING_AGENT_DIR`
+names) to its system prompt; keep that text as
 `system.md` in your dotfiles and link it in:
 
 ```yaml
@@ -707,8 +713,8 @@ between `<!-- skillshare:extra src="<source file>" sha256=… -->` and
 `<!-- /skillshare:extra -->`, and the rest of the file is never changed. When the
 source changes, the next sync replaces the block in place. The hash records what
 skillshare wrote: a block edited by hand is not synced, and `extras list` shows the
-target as `modified` until the edit is copied back to the source or the block is
-removed. Several shared files can share one target this way, each in its own block.
+target as `modified` until the block is removed. To keep the edit, copy it to the
+source first. Several shared files can share one target this way, each in its own block.
 
 Rules:
 
@@ -722,13 +728,21 @@ Rules:
   file is kept as a drift backup, not as the restore point.
 - `extras list` shows `modified` when a linked target was replaced by a regular file with different
   content, a managed copy was edited, or a `prepend`/`append` block was edited by hand.
-- Sync never overwrites a block edited by hand: it stops with an error for that target
-  until the edit is copied back to the source or the block is removed.
+- In `prepend` and `append` modes, sync stops at a hand-edited block until the block is
+  removed. To keep the edit, copy it to the source first.
 - Switching between modes removes what the previous mode wrote, so a target never
   holds the same source twice: `import` drops a block, `prepend`/`append` drop the `@`
   line and rebuild the file instead of keeping a `copy`, and a link or `copy` records the
   file without the block as its restore point. Switching between `prepend` and
   `append` moves the block. Several blocks on the same side keep their order.
+- If the target is a symlink, switching out of `prepend` or `append` also removes the
+  block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
+  that another target of the same extra still keeps there.
+- If you edited a block by hand, preview and sync stop when you switch between
+  `prepend` and `append` or from either mode to `import`. Save the edit in the source
+  before removing the block. When a switch to `copy`, `merge` or `symlink` removes an edited
+  block from a regular file, sync warns and backs up the file first. Preview only
+  warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends
   inside an open code fence, and when the source has a line that reads as a block
@@ -739,6 +753,7 @@ Rules:
   own content from `import` mode, including empty content. If it has not used `import`,
   the pre-attach content is used. The import block is added, and an edited copy is
   kept as a drift backup first.
+- Restore points use absolute paths. Before renaming a project folder, remove single-file extras that replace files. If you already renamed it in the same parent directory, sync and removal stop when an unchanged copy or managed link matches a possible old restore point. Check the listed backups. If you recognize the old path and it is free, rename the folder back and retry removal. Skillshare never restores a different path’s backup automatically.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
   sync comes back (or no file, if there was none). A `modified` target is kept as a

@@ -72,11 +72,13 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 **대상이 이 노트를 읽게 하기**에서 **연결** 또는 **설정**을 열어 대상과 저장 방식을 선택하세요. **저장 전에 묻기** (`passive`) / **자동 저장** (`active`). 미리 본 뒤 누를 버튼은 **파일 N개 변경**입니다. 같은 파일을 읽는 대상은 함께 바뀝니다. **설정**에서 모드를 바꾸거나 **안내 제거**를 선택하세요. 설정 상태는 파일 내용을 보여 줍니다. 공유 파일을 먼저 동기화하세요. 읽을 수 없는 파일은 건너뛰며 직접 편집했거나 형식이 잘못된 블록은 유지됩니다. 미리 본 뒤 파일이 바뀌면 다시 검토하세요. 두 모드가 감지되면(`mixed_modes`) **Extras → AGENTS.md**에서 한 파일의 `skillshare:memory` 블록을 시작과 끝 표시까지 삭제하고 한 곳에만 남기세요. 다른 내용과 할당을 유지하며 변경 전에 백업합니다.
 
-대상을 하나 이상 연결한 뒤 **메모리 도구 → 읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
+대상을 하나 이상 연결한 뒤 Memory 탭 맨 위의 **읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
 
-**메모리 도구 → 안내 복사**는 처음 설정된 모드를 사용하며 기본값은 `passive`입니다. 모드를 직접 고르려면 연결 창에서 선택하고 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
+**대상이 이 노트를 읽게 하기**에서 **설정**을 열고 노트를 저장할 시점을 고른 뒤 **안내 복사**를 눌러 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
 
 ### `extras init`
+
+전역 모드에서 CLI는 상대 경로를 현재 디렉터리 기준 절대 경로로 저장합니다. 대시보드나 설정 파일에서는 절대 경로나 `~/`로 시작하는 경로를 사용하세요.
 
 새로운 extra 리소스 유형을 생성합니다.
 
@@ -111,7 +113,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--global, -g` | 전역 config에 생성 |
 
 :::note
-`--source`는 전역 모드에서만 지원됩니다. 프로젝트 모드는 항상 `.skillshare/extras/<name>/`를 source 디렉터리로 사용합니다.
+전역 모드에서 `extras init`은 실행 시점의 작업 디렉터리를 기준으로 `--source`의 상대 경로를 해석합니다. 기존 전역 extra의 `source`가 `config.yaml`에 상대 경로로 남아 있다면 동기화 전에 절대 경로나 `~/`로 시작하는 경로로 변경하세요. 프로젝트 모드에서는 프로젝트 루트 안의 상대 경로를 사용하세요.
 :::
 
 **Examples:**
@@ -203,7 +205,7 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로 인수를 전달하면 전역 config의 `extras_source`를 업데이트합니다.
+인수 없이 실행하면 현재 `extras_source` 경로를 표시합니다 (자동 감지된 경우 `(default)` 표시). 경로를 지정하면 `sources.extras`가 설정된 경우 해당 값을 업데이트하고, 아니면 `extras_source`를 업데이트합니다. `skillshare extras source '~/shared'`에서 skillshare는 `~`를 홈 디렉터리로 확장합니다.
 
 파일은 옮겨지지 않으므로 직접 옮기세요. 그 후에도 이전 폴더가 남아 있다면 `skillshare sync extras --force`를 실행하세요. 일반 sync는 source 밖을 가리키는 다른 링크와 마찬가지로 이전 폴더를 가리키는 링크를 유지합니다.
 
@@ -367,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | 디렉터리 전체 symlink |
 | `import` | [single-file extra](#single-file-extras) 전용: target 파일 안의 `@<source file>` 한 줄 |
 
+다른 디렉터리형 extra의 소스 폴더, `symlink` 대상 폴더 또는 두 폴더의 하위 폴더를 대상으로 지정할 수 없습니다. 링크를 만들기 전이나 `--force`를 사용할 때도 마찬가지입니다. 개인 파일이 다른 extra의 동기화 대상에 전달되지 않도록 별도의 대상을 선택하세요.
+
 Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 대신 복사하며, `sync`는 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이때 `extras list`와 `status`는 target을 `copy`로 표시합니다. 복사본은 추적되므로 이후 sync가 업데이트하고 정리하며, 사용자 파일은 유지하고, 파일 링크를 쓸 수 있게 되면 링크로 교체합니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
@@ -397,7 +401,8 @@ extras:
 
 **Constraints:**
 - `merge`와 `copy` mode에서만 작동합니다 — `symlink` mode와는 함께 사용할 수 없습니다
-- `collect`는 새로 수집된 파일을 source 루트에 배치합니다 (신규 파일에 대한 하위 디렉터리 매핑 없음)
+- `collect`에서 target 최상위에 있는 파일은 원래의 source 파일로 되돌아가고, 새 이름의 파일은 source 루트에 배치됩니다. 이름이 같은 source 파일이 여러 개이고 `sync`가 하위 디렉터리의 파일을 사용하면, 편집된 복사본은 `--force`를 사용해도 경고와 함께 건너뜁니다. target의 하위 디렉터리에 있는 파일도 이름이 같은 source 파일이 이미 있으면 마찬가지입니다
+- source를 모두 검사할 수 없으면 `collect`가 중단됩니다. `--force`를 사용해도 source의 심볼릭 링크는 건너뜁니다.
 
 ---
 
@@ -468,7 +473,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다.
+manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다. `output_ext` 때문에 두 source 파일의 출력 경로가 같아지면 (예: `intro.md`와 `intro.rst`가 모두 `intro.txt`가 되는 경우), 경로 순서상 첫 번째 파일이 우선하며 나머지는 경고와 함께 건너뜁니다.
 
 ### Execution contract
 
@@ -576,7 +581,7 @@ source 디렉터리는 모든 곳에 배포하고 싶은 파일로만 유지하�
 
 `file`이 있는 extra는 source 디렉터리 전체가 아니라 그 안의 파일 하나만 동기화합니다.
 각 target은 `<path>/<as>`를 받으며, `as`의 기본값은 `file` 이름입니다. 고정된 경로의 파일
-하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`를
+하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 파일)를
 system prompt에 덧붙입니다. 그 내용을 dotfiles에 `system.md`로 두고 링크하세요:
 
 ```yaml
@@ -644,6 +649,7 @@ extras:
 - target을 `merge`, `symlink`, `copy`에서 `import`로 바꾸면 마지막 `import` mode의 자체 내용
   (빈 내용 포함)을 복원합니다. 사용한 적이 없다면 연결 전 내용을 사용합니다. import 블록을 추가하며
   편집된 복사본은 먼저 drift 백업으로 보관합니다.
+- 복원 기록은 절대 경로를 사용합니다. 프로젝트 폴더 이름을 바꾸기 전에 파일을 대체하는 단일 파일 extra를 제거하세요. 같은 상위 디렉터리에서 이미 이름을 바꾼 경우, 수정하지 않은 복사본이나 관리 중인 링크에 해당하는 이전 복원 기록 후보가 있으면 동기화와 제거가 중단됩니다. 표시된 백업을 확인하세요. 원래 경로가 맞고 사용 중이 아니면 폴더 이름을 원래대로 바꾸고 제거를 다시 시도하세요. Skillshare는 다른 경로의 백업을 자동으로 복원하지 않습니다.
 - `extras remove`와 `--remove-target --prune`은 각 target 파일을 복원합니다. 링크,
   복사본 또는 import 줄이 사라지고, 첫 sync 전에 있던 파일이나 symlink가 돌아옵니다
   (원래 없었다면 파일도 없습니다). `modified` target은 먼저 drift 백업으로 보관됩니다.
@@ -657,6 +663,12 @@ single-file extra는 **Folders & files**에 표시됩니다. 그곳의 **Add ext
 **Single file**을 고를 수 있고, 각 target에는 **File name**이 있으며, 단일 파일은 `merge`, `copy`,
 `import`를 사용할 수 있습니다. 단일 파일의 **Name**은 직접 입력하기 전까지 확장자를 뺀 파일 이름으로
 채워집니다(`APPEND_SYSTEM.md`는 `APPEND_SYSTEM`). 대시보드는 파일 내용을 편집하지 않으므로 source 파일을 직접 편집하세요.
+
+### `prepend` / `append`
+
+직접 편집한 블록은 `modified`로 표시되며 `prepend`와 `append` 모드에서 동기화와 두 모드 간 전환이 중단됩니다. `import`로 전환할 때도 미리보기와 동기화가 중단됩니다. 수정 내용을 원본에 저장한 후 블록을 제거하세요. `copy`, `merge`, `symlink`로 전환하면서 편집한 블록을 제거해야 하면 일반 파일은 경고 후 백업됩니다. 미리보기는 경고만 표시합니다. 심볼릭 링크라면 연결된 파일의 편집 내용을 보호하기 위해 미리보기, 동기화, 복원이 중단됩니다.
+
+보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
 
 ### 폴더 하나, 여러 파일
 

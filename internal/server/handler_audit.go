@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
@@ -32,7 +33,13 @@ type auditFindingResponse struct {
 
 	SeverityContext  string                  `json:"severityContext,omitempty"`
 	RelatedLocations []audit.RelatedLocation `json:"relatedLocations,omitempty"`
-	Acknowledged     bool                    `json:"acknowledged,omitempty"` // accepted earlier with --force; does not block
+	Acknowledged     bool                    `json:"acknowledged,omitempty"` // accepted earlier; does not block
+
+	// AcceptKey names the finding to POST /api/audit/accept; empty when it cannot
+	// be accepted. AcceptAnyChange marks one that quotes no text, so its
+	// acceptance still applies after the files change.
+	AcceptKey       string `json:"acceptKey,omitempty"`
+	AcceptAnyChange bool   `json:"acceptAnyChange,omitempty"`
 }
 
 type auditResultResponse struct {
@@ -66,7 +73,7 @@ type auditSummary struct {
 	Medium           int            `json:"medium"`
 	Low              int            `json:"low"`
 	Info             int            `json:"info"`
-	Accepted         int            `json:"accepted,omitempty"` // accepted earlier with --force; left out of the severity counts
+	Accepted         int            `json:"accepted,omitempty"` // accepted earlier; left out of the severity counts
 	Threshold        string         `json:"threshold"`
 	RiskScore        int            `json:"riskScore"`
 	RiskLabel        string         `json:"riskLabel"`
@@ -152,7 +159,7 @@ type auditAggregation struct {
 // processAuditResults aggregates scan outputs into results, summary, and log args.
 // projectRoot selects which audit-rules.yaml layers apply to cross-skill findings
 // ("" = global mode). source is the root whose .metadata.json records the
-// findings accepted earlier with --force.
+// findings accepted earlier.
 func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy audit.Policy, projectRoot, source string) auditAggregation {
 	threshold := policy.Threshold
 	var results []auditResultResponse
@@ -557,7 +564,7 @@ func boolToInt(v bool) int {
 var auditProfiles = []string{string(audit.ProfileDefault), string(audit.ProfileStrict), string(audit.ProfilePermissive)}
 
 // handleAuditPolicy — PATCH /api/audit/policy
-// Sets the severity at which install and sync refuse a resource, and the profile
+// Sets the severity at which install and update refuse a resource, and the profile
 // that presets how strict a scan is. Each field is optional; only what is sent changes.
 func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
@@ -618,26 +625,19 @@ func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) auditPolicy() audit.Policy {
-	var in audit.PolicyInputs
-	in.ConfigThreshold = s.cfg.Audit.BlockThreshold
-	in.ConfigProfile = s.cfg.Audit.Profile
-	in.ConfigDedupe = s.cfg.Audit.DedupeMode
-	in.ConfigAnalyzers = s.cfg.Audit.EnabledAnalyzers
-	if s.IsProjectMode() && s.projectCfg != nil {
-		if s.projectCfg.Audit.BlockThreshold != "" {
-			in.ConfigThreshold = s.projectCfg.Audit.BlockThreshold
-		}
-		if s.projectCfg.Audit.Profile != "" {
-			in.ConfigProfile = s.projectCfg.Audit.Profile
-		}
-		if s.projectCfg.Audit.DedupeMode != "" {
-			in.ConfigDedupe = s.projectCfg.Audit.DedupeMode
-		}
-		if len(s.projectCfg.Audit.EnabledAnalyzers) > 0 {
-			in.ConfigAnalyzers = s.projectCfg.Audit.EnabledAnalyzers
-		}
+	var ac config.AuditConfig
+	if s.cfg != nil {
+		ac = s.cfg.Audit
 	}
-	return audit.ResolvePolicy(in)
+	if s.IsProjectMode() && s.projectCfg != nil {
+		ac = s.projectCfg.Audit.WithFallback(ac)
+	}
+	return audit.ResolvePolicy(audit.PolicyInputs{
+		ConfigThreshold: ac.BlockThreshold,
+		ConfigProfile:   ac.Profile,
+		ConfigDedupe:    ac.DedupeMode,
+		ConfigAnalyzers: ac.EnabledAnalyzers,
+	})
 }
 
 func (s *Server) auditThreshold() string {
@@ -742,14 +742,10 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
 	projectRoot := s.projectRoot
-	auditCfg := s.cfg.Audit
-	if s.IsProjectMode() {
-		auditCfg = s.projectCfg.Audit
-	}
+	policy := s.auditPolicy()
 	s.mu.RUnlock()
 
 	isProjectMode := projectRoot != ""
-	policy := audit.ResolvePolicy(audit.PolicyInputs{ConfigProfile: auditCfg.Profile, ConfigThreshold: auditCfg.BlockThreshold, ConfigDedupe: auditCfg.DedupeMode})
 
 	var rules []audit.CompiledRule
 	var err error
@@ -924,7 +920,13 @@ func skillsToAuditInputs(skills []skillEntry) []audit.SkillInput {
 func toAuditResponse(result *audit.Result) auditResultResponse {
 	findings := make([]auditFindingResponse, 0, len(result.Findings))
 	for _, f := range result.Findings {
+		acceptKey := ""
+		if f.Acknowledged || audit.CanAccept(f) {
+			acceptKey = audit.AcceptKey(f)
+		}
 		findings = append(findings, auditFindingResponse{
+			AcceptKey:        acceptKey,
+			AcceptAnyChange:  acceptKey != "" && !audit.HasAcceptEvidence(f),
 			Severity:         f.Severity,
 			Pattern:          f.Pattern,
 			Message:          f.Message,

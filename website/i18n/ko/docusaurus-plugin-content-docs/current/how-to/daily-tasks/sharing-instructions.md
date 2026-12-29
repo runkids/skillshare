@@ -84,7 +84,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (처음 6,000자) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
-`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode 등 위의 일부 `~/.config` 경로가 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)을 참고하세요.
+`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode의 `~/.config/opencode/AGENTS.md`나, `CLAUDE_CONFIG_DIR`을 설정한 경우의 `~/.claude/CLAUDE.md` 등 위의 일부 경로가 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)과 [각 도구 자체의 폴더 변수](../../reference/targets/supported-targets.md#tool-folder-variables)를 참고하세요.
 
 Claude, Codex, Pi의 [두 번째 계정](../../reference/targets/configuration.md#agent-config-dir)은
 자기 config 디렉터리 안의 같은 파일을 읽습니다. 예: `~/.claude-work/CLAUDE.md`. 그 밖의
@@ -109,6 +109,8 @@ Cline, Warp Agent CLI처럼 `~/.agents/AGENTS.md` 자체를 읽는 도구도 있
 Pi는 자기 파일을 읽습니다.
 
 ## CLAUDE.md를 AGENTS.md로 변환하기 {#convert-claudemd-to-agentsmd}
+
+`~/.codex/AGENTS.md`가 `~/.claude/CLAUDE.md`에 연결되어 있으면 Codex를 설정하지 않아도 대시보드에 이 파일을 읽는 도구로 표시됩니다. Codex는 가져오기 구문만 읽게 되므로 이 전역 파일에서는 가져오기 옵션이 비활성화됩니다.
 
 target 탭에서 **변환…** 을 클릭하면 그 내용을 다른 도구도 읽을 수 있게 만듭니다.
 이 버튼은 파일에 옮길 내용이 있고 파일이 이미 `AGENTS.md`가 아닐 때 나타납니다.
@@ -225,7 +227,7 @@ flowchart LR
 
 공유 파일이 여러 개면 `prepend`, `append` 또는 지원되는 경우 `import`를 사용할 수 있습니다.
 
-대상이나 다른 위치의 모드를 바꾸면 대화 상자에서 변경 전후를 비교할 수 있습니다. 확인한 뒤에만 저장됩니다. 대상 페이지에서 **변경**으로 다른 공유 파일을 선택해도 `prepend` 또는 `append` 방식이 유지됩니다. `import`로 되돌리면 마지막 `import` mode의 자체 내용(사용한 적이 없다면 연결 전 내용)과 import 블록이 함께 돌아옵니다.
+대상이나 다른 위치의 모드를 바꾸면 대화 상자에서 변경 전후를 비교할 수 있습니다. 확인한 뒤에만 저장됩니다. 대상 페이지에서 **변경**으로 다른 공유 파일을 선택해도 `prepend` 또는 `append` 방식이 유지됩니다. 링크나 복사본으로 전환했다가 `import`, `prepend`, `append`로 돌아오면 관리 블록 밖에서 마지막으로 편집한 내용이 유지됩니다.
 
 Windows에서 파일이 폴더로 만들어진 링크인 target에는 도구가 읽을 수 없다는 경고가
 표시됩니다. `copy`로 전환하거나 `skillshare sync extras`를 실행하면 해결됩니다.

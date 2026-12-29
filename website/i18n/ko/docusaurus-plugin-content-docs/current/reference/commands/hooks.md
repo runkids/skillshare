@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # hooks
 
-이름이 있는 hooks를 관리하고 각 Agent의 네이티브 설정에 동기화합니다. Dashboard의 **Hooks**에서 추가, 편집, 가져오기, 활성화／비활성화, 미리보기와 동기화를 할 수 있습니다. **Targets**, **Projects**, **Sync**, **Settings → Backups**에도 표시됩니다. **Hooks** 페이지는 브라우저가 `localhost`, IP 주소 또는 trusted origin으로 대시보드를 열 때만 동작합니다. [리버스 프록시](/docs/reference/commands/ui#reverse-proxy)를 참고하세요.
+이름이 있는 hooks를 관리하고 각 Agent의 네이티브 설정에 동기화합니다. Dashboard의 **Hooks**에서 추가, 편집, 가져오기, 활성화／비활성화, 미리보기와 동기화를 할 수 있습니다. **타임라인** 탭은 대화 한 번을 왼쪽에서 오른쪽으로 그리며, hooks가 있는 Agent마다 선을 하나씩 표시합니다. 각 지점에는 그 시점을 부르는 Agent 고유의 이름(Claude Code의 `PreToolUse`는 Gemini CLI에서 `BeforeTool`)과 거기서 실행되는 hooks가 표시됩니다. 코드 Agent와 Git의 hooks는 정해진 시점이 없어 선 옆에 따로 나열됩니다. 좁은 창에서는 대신 hooks를 시점별 목록으로 보여 주며, hook을 선택하면 편집할 수 있습니다. 그림에서는 지점을 선택하면 각 hook의 matcher, 타임아웃, 명령을 확인하고 편집할 수 있고, 시점을 선택하면 각 Agent에서 부르는 이름을 비교할 수 있습니다. **대화 한 번 재생**을 선택하면 시점을 차례로 따라가며 어떤 hooks가 매번 실행되고 어떤 hooks가 matcher가 일치할 때만 실행되는지 볼 수 있습니다. hooks는 **Targets**, **Projects**, **Sync**, **Settings → Backups**에도 표시됩니다. **Hooks** 페이지는 브라우저가 `localhost`, IP 주소 또는 trusted origin으로 대시보드를 열 때만 동작합니다. [리버스 프록시](/docs/reference/commands/ui#reverse-proxy)를 참고하세요.
 
 hook 대화상자는 왼쪽에 섹션 목록을 보여 주며, 각 섹션에는 현재 담긴 내용이 표시됩니다. **이름과 설명**, **대상**, 그리고 선택한 대상마다 그 대상이 실행할 내용을 위한 섹션이 하나씩 있습니다. 명령형 대상이 비어 있고 선택한 다른 대상에 명령이 있으면 그 명령을 복사할 수 있습니다. `matcher` 필터를 복사할 대상에 그대로 적용할 수 없으면 대화상자에 해당 이벤트가 표시되며, 필터를 제외하고 복사할 수 있습니다. Claude Code의 `Interrupt` 필터는 도구 이름이 아니라 중단 출처(`user`, `session`, `system`)와 일치합니다. Codex의 `Interrupt`는 필터를 사용하지 않습니다.
 
@@ -294,6 +294,8 @@ system/include 파일의 충돌과 다른 config의 활성 소유권은 교체�
 restore는 이후의 관련 없는 편집을 유지하며 source를 변경하지 않습니다.
 공유 파일 때문에 Git binding의 `--keep-files`는 거부합니다.
 
+Git hook을 설정한 linked worktree를 제거해도 그 hook은 저장소의 다른 checkout에서 계속 실행될 수 있으므로, 그곳에서 `hooks list -p`와 `hooks sync -p`를 실행하면 생성 파일과 사라진 config를 경고로 알려 줍니다. 그 파일을 확인한 뒤 삭제해 hook을 멈추거나, hook을 계속 쓰려면 유지할 hook을 모두 entry 파일에 선언하고 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`를 실행하세요. config가 있지만 현재 환경에서 보이지 않을 때도(예: 컨테이너에 마운트되지 않은 worktree) 같은 경고가 나옵니다. 그럴 때는 파일을 그대로 두세요. 삭제하면 모든 checkout에서 hook이 멈춥니다. worktree나 저장소를 옮겼다면 대신 새 위치에서 `skillshare hooks sync <name> -p --replace`를 실행하세요.
+
 config hook과 hookdir script가 모두 실행될 수 있습니다. 이동 전에 중복을 직접 확인하세요.
 Git import, hookdir 인식, script mode, 구조화 editor, doctor는 후속 phase입니다.
 Windows 형식 경로는 생성하지만 Windows 실행은 검증하지 않았습니다.
@@ -303,6 +305,8 @@ Windows 형식 경로는 생성하지만 Windows 실행은 검증하지 않았�
 plan은 실제 `add`, `update`, `remove`, `unchanged` 동작을 유지하고 실행할 수 없는 이유를 `inactiveReason`으로 따로 표시합니다. 동기화된 inactive 출력은 대기 중인 쓰기로 세지 않습니다.
 
 ## 프로젝트, 충돌과 복원
+
+`hooks.projects`에 나열된 폴더가 없으면 동기화 시 경로와 함께 경고를 표시하고 폴더를 만들지 않고 건너뜁니다. 다른 프로젝트와 전역 항목은 계속 동기화됩니다. 폴더가 원래 경로에 돌아오면 해당 항목의 관리를 재개합니다.
 
 global 설정의 `hooks.projects`는 절대 프로젝트 경로를 같은 Entry 형식의 `entries`에 연결합니다. **Projects → Hooks**에서 관리합니다. 거기서 **여기서 hook 관리 중지**를 누르면 루트가 `hooks.projects`에서 빠지고, 다음 동기화 때 Skillshare가 그 아래에 쓴 hook이 지워집니다. 자체 `.skillshare/config.yaml`이 있는 프로젝트는 project scope로 관리하고, 프로젝트 동기화는 해당 루트만 적용합니다.
 

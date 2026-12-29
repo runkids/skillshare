@@ -24,6 +24,8 @@ skillshare trash --all list              # List both skills and agents
 skillshare trash --all empty             # Empty both
 ```
 
+The CLI restores or deletes the newest entry with that name. The dashboard acts on the selected version and refuses a stale selection.
+
 `--all` also works with `restore` and `delete`: they find the name in either trash. When a skill and an agent share it, they change nothing and exit 1; use `trash skills` or `trash agents` then. Do not combine `--all` with `skills` or `agents` there; that is refused.
 
 ## Project Mode
@@ -40,6 +42,7 @@ Use `-p` or `-g` to select scope explicitly when both configurations exist.
 
 - **7-day TTL**: Items auto-expire after 7 days
 - **Restore**: Copies skill/agent back to source directory with its install source (remote stays remote); run `skillshare sync` / `skillshare sync agents` afterward. Entries under `replaced-by-init/<tool>/` (tool folders `init` replaced with links) are refused: copy them back from the trash folder by hand. The same goes for a skill from a source folder named `agents`, which is trashed among the agents
+- **Unpacked plugins**: When you restore a skill you deselected from an unpacked plugin, it becomes an independent skill. The next plugin update leaves it in place.
 - **Plugin copies**: Entries under `plugin-copies/` come from `skillshare plugin prune`; restoring one puts it back in the state folder, and no sync is needed
 - **Empty**: Asks for confirmation (`y/yes`); `--force` skips it
 - **List output**: Shows name, size, and age (minutes/hours/days)

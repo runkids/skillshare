@@ -77,6 +77,8 @@ Trash
 
 ### restore
 
+CLI 恢复或删除同名条目中最新的版本。仪表板只操作选中的版本。如果该版本已不存在，请刷新列表。
+
 将最近一次放入 trash 的版本恢复回 source 目录：
 
 ```bash
@@ -92,6 +94,8 @@ Next
 ```
 
 对于 agents，恢复提示会改为建议运行 `skillshare sync agents`。
+
+从已解包的插件取消勾选某个技能后，如果从回收站还原该技能，它会成为独立技能。下次更新插件时会保留它。
 
 `plugin-copies/` 之下的条目是 [`plugin prune`](./plugin.md#prune-copies) 移过来的 plugin 旧副本。它们与 skills 列在一起，`restore` 会把副本放回 Skillshare 的 state 文件夹，而不是 source，因此不需要 sync。
 

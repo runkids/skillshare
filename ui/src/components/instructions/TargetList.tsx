@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Search, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import type {
   InstructionsMode,
   SharedInstructionsFile,
@@ -14,6 +14,7 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import { targetLabel } from '../mcp/mcpView';
+import Reveal from '../Reveal';
 import { Select } from '../Select';
 import Switch from '../Switch';
 import Tooltip from '../Tooltip';
@@ -80,6 +81,8 @@ export default function TargetList({
   const name = file.name;
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState<Partial<Record<Group, boolean>>>({});
+  // Only a click on a group moves it: groups open on arrival, or opened by a search, are just there.
+  const [moves, setMoves] = useState(false);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
   const isOn = (tg: SharedInstructionsTarget) => !tg.same_as && usesOf(tg).includes(name);
 
@@ -130,7 +133,7 @@ export default function TargetList({
 
   const modeText = (o: ModeOption, tg: SharedInstructionsTarget) =>
     o.blocked
-      ? t(`instructions.mode.blocked.${o.blocked}`, { target: tg.name })
+      ? t(`instructions.mode.blocked.${o.blocked}`, { target: tg.no_import ?? tg.name })
       : t(`instructions.mode.${o.mode}`, { name, file: fileName(tg.path) });
 
   const row = (tg: SharedInstructionsTarget) => {
@@ -141,60 +144,70 @@ export default function TargetList({
     return (
       <div key={tg.name} className={`ss-r !block !p-0 ${selected.has(tg.name) ? 'sel' : ''}`}>
         <div className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-          <Checkbox
-            label={t('instructions.shared.select', { name: tg.name })}
-            hideLabel
-            checked={selected.has(tg.name)}
-            disabled={Boolean(tg.same_as)}
-            onChange={(v) => {
-              const next = new Set(selected);
-              if (v) next.add(tg.name);
-              else next.delete(tg.name);
-              onSelect(next);
-            }}
-          />
-          <AgentTile target={tg.name} />
-          <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              {/* Not a target of its own: where it comes from is on hover, not a line on every row. */}
-              {tg.rider_of ? (
-                <Tooltip content={t('instructions.hint.riderOf', { name: tg.rider_of })}>
+          <span className="ss-first flex-[1_1_300px]">
+            <span className="ss-lead">
+              <Checkbox
+                label={t('instructions.shared.select', { name: tg.name })}
+                hideLabel
+                checked={selected.has(tg.name)}
+                disabled={Boolean(tg.same_as)}
+                onChange={(v) => {
+                  const next = new Set(selected);
+                  if (v) next.add(tg.name);
+                  else next.delete(tg.name);
+                  onSelect(next);
+                }}
+              />
+              <AgentTile target={tg.name} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                {/* Not a target of its own: where it comes from is on hover, not a line on every row. */}
+                {tg.rider_of ? (
+                  <Tooltip content={t('instructions.hint.riderOf', { name: tg.rider_of })}>
+                    <Link
+                      to={`/targets/${encodeURIComponent(tg.rider_of)}?tab=instructions&tool=${encodeURIComponent(tg.name)}`}
+                      className="text-[13px] font-semibold hover:underline"
+                    >
+                      {targetLabel(tg.name)}
+                    </Link>
+                  </Tooltip>
+                ) : (
                   <Link
-                    to={`/targets/${encodeURIComponent(tg.rider_of)}?tab=instructions&tool=${encodeURIComponent(tg.name)}`}
+                    to={`/targets/${encodeURIComponent(tg.name)}?tab=instructions`}
                     className="text-[13px] font-semibold hover:underline"
                   >
-                    {targetLabel(tg.name)}
+                    {tg.name}
                   </Link>
-                </Tooltip>
-              ) : (
-                <Link
-                  to={`/targets/${encodeURIComponent(tg.name)}?tab=instructions`}
-                  className="text-[13px] font-semibold hover:underline"
-                >
-                  {tg.name}
-                </Link>
-              )}
-              {/* A rider has no file of its own to show; its row names the target it reads. */}
-              {tg.rider_of ? (
-                <span className="min-w-0 truncate font-mono text-[12px] text-ink-3" title={tg.path}>
-                  {shortenHome(tg.path)}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="min-h-6 min-w-0 truncate text-left font-mono text-[12px] text-ink-3 hover:text-ink hover:underline"
-                  title={t('instructions.peek.label', { target: tg.name })}
-                  onClick={() => onPeek(tg)}
-                >
-                  {shortenHome(tg.path)}
-                </button>
-              )}
-            </span>
-            {sentence(tg).map((s) => (
-              <span key={s.text} className={`text-[12.5px] ${s.warn ? 'text-warn' : 'text-ink-2'}`}>
-                {s.text}
+                )}
+                {/* A rider has no file of its own to show; its row names the target it reads. */}
+                {tg.rider_of ? (
+                  <span
+                    className="min-w-0 truncate font-mono text-[12px] text-ink-3"
+                    title={tg.path}
+                  >
+                    {shortenHome(tg.path)}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="min-h-6 min-w-0 truncate text-left font-mono text-[12px] text-ink-3 hover:text-ink hover:underline"
+                    title={t('instructions.peek.label', { target: tg.name })}
+                    onClick={() => onPeek(tg)}
+                  >
+                    {shortenHome(tg.path)}
+                  </button>
+                )}
               </span>
-            ))}
+              {sentence(tg).map((s) => (
+                <span
+                  key={s.text}
+                  className={`text-[12.5px] ${s.warn ? 'text-warn' : 'text-ink-2'}`}
+                >
+                  {s.text}
+                </span>
+              ))}
+            </span>
           </span>
           <span className="ml-auto flex items-center gap-3">
             {behind && (
@@ -320,7 +333,10 @@ export default function TargetList({
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setMoves(false);
+                  setQuery(e.target.value);
+                }}
                 placeholder={t('instructions.search.targets')}
                 aria-label={t('instructions.search.targets')}
               />
@@ -330,36 +346,50 @@ export default function TargetList({
             <div className="ss-r text-[13px] text-ink-3">{t('instructions.search.none')}</div>
           )}
           {groups.map((g) => (
-            <div key={g.id} className="contents">
-              <div className="ss-gh !gap-3">
+            <Fragment key={g.id}>
+              <div
+                className={`group ss-r !min-h-11 !py-1.5 ${wanted ? '' : 'link'} ${moves ? 'transition-colors duration-200' : ''} ${g.open ? 'bg-sunken' : ''}`}
+              >
                 <button
                   type="button"
                   aria-expanded={g.open}
                   disabled={Boolean(wanted)}
-                  className="flex min-h-7 min-w-0 flex-1 items-center gap-2.5 text-start"
-                  onClick={() => setOpened((prev) => ({ ...prev, [g.id]: !g.open }))}
+                  className="flex min-h-7 min-w-0 flex-1 items-center gap-2.5 text-start text-[13px] after:absolute after:inset-0"
+                  onClick={() => {
+                    setMoves(true);
+                    setOpened((prev) => ({ ...prev, [g.id]: !g.open }));
+                  }}
                 >
-                  {g.open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  <ChevronRight
+                    size={15}
+                    className={`shrink-0 text-ink-3 ${moves ? 'transition-transform' : ''} duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${g.open ? 'rotate-90' : ''}`}
+                  />
                   <span className={`ss-st ${g.tone}`}>{g.label}</span>
                   <span className="ss-cnt">{g.rows.length}</span>
-                  {!g.open && (
-                    <AgentStack
-                      targets={g.rows.map((tg) => tg.name)}
-                      max={6}
-                      showRest
-                      size="sm"
-                      aria-hidden="true"
-                    />
-                  )}
+                  <AgentStack
+                    targets={g.rows.map((tg) => tg.name)}
+                    max={6}
+                    showRest
+                    className={`ms-auto group-hover:[&>.ss-at]:shadow-[0_0_0_2px_var(--sunken)] ${moves ? 'transition-opacity duration-200' : ''} ${g.open ? 'opacity-0' : ''}`}
+                    aria-hidden="true"
+                  />
                 </button>
                 {g.id === 'stale' && onSyncAll && (
-                  <Button variant="primary" size="sm" disabled={busy} onClick={onSyncAll}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="relative z-10"
+                    disabled={busy}
+                    onClick={onSyncAll}
+                  >
                     {t('instructions.sync.all')}
                   </Button>
                 )}
               </div>
-              {g.open && g.rows.map(row)}
-            </div>
+              <Reveal open={g.open} className={`ss-rv ${moves ? '' : '!transition-none'}`}>
+                {g.open ? g.rows.map(row) : null}
+              </Reveal>
+            </Fragment>
           ))}
         </>
       )}

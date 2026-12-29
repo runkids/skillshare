@@ -74,23 +74,7 @@ func goesThrough(path, link string) bool {
 	if err != nil {
 		return false
 	}
-	for range 40 { // links can form a loop
-		path = filepath.Clean(path) // Lstat follows a link that ends in a slash
-		info, err := os.Lstat(path)
-		if err != nil {
-			return false
-		}
-		if os.SameFile(info, linkInfo) {
-			return true
-		}
-		if !utils.IsLinkMode(path, info.Mode()) {
-			return false
-		}
-		if path, err = utils.ResolveLinkTarget(path); err != nil {
-			return false
-		}
-	}
-	return false
+	return utils.GoesThrough(path, linkInfo)
 }
 
 // HoldsSource reports whether the target entry is the source entry itself or a
@@ -124,4 +108,57 @@ func holds(dir, path string) bool {
 		}
 		path = parent
 	}
+}
+
+// Cache source ancestors once per prune. A target child can be a bind mount
+// of a source directory even when their parents have different identities.
+type targetSourceIndex struct {
+	ancestors  []os.FileInfo
+	all        []DiscoveredSkill
+	incomplete bool
+}
+
+func newTargetSourceIndex(skills []DiscoveredSkill) *targetSourceIndex {
+	idx := &targetSourceIndex{all: skills}
+	seen := make(map[string]bool)
+	for _, skill := range skills {
+		for path := sourcewalk.Canonical(skill.SourcePath); !seen[path]; path = filepath.Dir(path) {
+			seen[path] = true
+			info, err := os.Stat(path)
+			if err != nil {
+				idx.incomplete = true
+				continue
+			}
+			if info.IsDir() {
+				// Windows loads the file ID lazily. Capture it while the
+				// original path still names this directory.
+				if !os.SameFile(info, info) {
+					idx.incomplete = true
+					continue
+				}
+				idx.ancestors = append(idx.ancestors, info)
+			}
+		}
+	}
+	return idx
+}
+
+func (idx *targetSourceIndex) holds(entryPath string) bool {
+	info, err := os.Lstat(entryPath)
+	if err == nil && info.IsDir() && !utils.IsLinkMode(entryPath, info.Mode()) {
+		for _, ancestor := range idx.ancestors {
+			if os.SameFile(info, ancestor) {
+				return true
+			}
+		}
+		if !idx.incomplete {
+			return false
+		}
+	}
+	for _, skill := range idx.all {
+		if HoldsSource(entryPath, skill.SourcePath) {
+			return true
+		}
+	}
+	return false
 }

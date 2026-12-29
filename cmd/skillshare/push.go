@@ -89,33 +89,36 @@ func getGitChanges(sourcePath, skills string) (string, error) {
 
 // changesToCommit is getGitChanges for a command that commits them: repos the
 // user disabled by hand count with their files. A dry run changes nothing.
-func changesToCommit(sourcePath, skills string, dryRun bool) (string, error) {
-	if dryRun {
-		changes, err := gitops.PreviewStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
-		if err != nil {
-			return "", fmt.Errorf("failed to check git status: %w", err)
+func changesToCommit(sourcePath, skills string, dryRun bool, spinner *ui.Spinner) (string, error) {
+	for _, warning := range gitops.IgnoredSkillWarnings(sourcePath, skills) {
+		spinner.Stop()
+		ui.Warning("%s", warning)
+	}
+	getStatus := gitops.PreviewStatus
+	if !dryRun {
+		getStatus = gitops.CommitStatus
+		if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
+			return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
 		}
-		return changes, nil
 	}
-	if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
-		return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
+	changes, err := getStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
+	if err != nil {
+		return "", fmt.Errorf("failed to check git status: %w", err)
 	}
-	return getGitChanges(sourcePath, skills)
+	return changes, nil
 }
 
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
-	cmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
-	cmd.Dir = sourcePath
-	if err := cmd.Run(); err != nil {
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
 		spinner.Fail("Failed to stage changes")
 		return fmt.Errorf("failed to stage changes: %w", err)
 	}
 
 	spinner.Update("Committing...")
-	cmd = gitenv.Command("commit", "-m", message)
+	cmd := gitenv.Command("commit", "-m", message)
 	cmd.Dir = sourcePath
 	if err := cmd.Run(); err != nil {
 		spinner.Fail("Failed to commit")
@@ -223,10 +226,14 @@ func gitPush(sourcePath string, spinner *ui.Spinner, opts install.ParseOptions) 
 		spinner.Fail("Push failed")
 		outStr := string(output)
 		fmt.Print(outStr)
-		hintGitRemoteError(outStr)
-		if !strings.Contains(outStr, "Could not read from remote") && !isAuthError(outStr) {
+		switch {
+		case gitops.PushNeedsPull(outStr):
 			ui.Note("Remote may have newer changes")
 			ui.Next("skillshare pull", "get them first", "skillshare push", "then push again")
+		case strings.Contains(outStr, "[remote rejected]"):
+			ui.Note("The server refused the push. Check the reason above.")
+		default:
+			hintGitRemoteError(outStr)
 		}
 		return fmt.Errorf("push failed")
 	}
@@ -296,7 +303,7 @@ func cmdPush(args []string) (err error) {
 		spinner.Stop()
 		return err
 	}
-	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
@@ -422,15 +429,15 @@ func cmdPush(args []string) (err error) {
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
 // "+ path", "- path" form update uses for changed files.
 func porcelainChange(line string) string {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
+	// Porcelain v1 uses "XY path". Whitespace in the path is significant.
+	if len(line) < 4 || line[2] != ' ' {
 		return line
 	}
-	path := strings.Join(fields[1:], " ")
+	code, path := line[:2], line[3:]
 	switch {
-	case fields[0] == "??" || strings.Contains(fields[0], "A"):
+	case code == "??" || strings.Contains(code, "A"):
 		return "+ " + path
-	case strings.Contains(fields[0], "D"):
+	case strings.Contains(code, "D"):
 		return "- " + path
 	}
 	return "~ " + path

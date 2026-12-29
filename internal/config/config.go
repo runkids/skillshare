@@ -103,6 +103,7 @@ type ResourceTargetConfig struct {
 	SharedTargets []SkillTargetIdentity `yaml:"-" json:"-"`
 	// Agent carries the enclosing account's identity during selection; it is not configuration.
 	Agent        string   `yaml:"-" json:"-"`
+	ProjectScope bool     `yaml:"-" json:"-"`
 	Path         string   `yaml:"path,omitempty"`
 	Mode         string   `yaml:"mode,omitempty"` // merge, symlink, or copy
 	TargetNaming string   `yaml:"target_naming,omitempty"`
@@ -226,12 +227,14 @@ func (tc *TargetConfig) SkillsConfig() ResourceTargetConfig {
 	}
 }
 
-// AgentsConfig returns the agents configuration, or an empty value if not set.
+// AgentsConfig returns the effective agents configuration and account identity.
 func (tc *TargetConfig) AgentsConfig() ResourceTargetConfig {
+	var ac ResourceTargetConfig
 	if tc.Agents != nil {
-		return tc.Agents.withExtensionMode()
+		ac = tc.Agents.withExtensionMode()
 	}
-	return ResourceTargetConfig{}
+	ac.Agent = tc.Agent
+	return ac
 }
 
 // EnsureSkills returns the Skills sub-key, creating it from legacy flat fields if nil.
@@ -309,6 +312,31 @@ type AuditConfig struct {
 	Profile          string   `yaml:"profile,omitempty"`           // default/strict/permissive
 	DedupeMode       string   `yaml:"dedupe_mode,omitempty"`       // legacy/global
 	EnabledAnalyzers []string `yaml:"enabled_analyzers,omitempty"` // allowlist; empty = all
+}
+
+// GlobalAuditDefaults reads optional defaults without migrating the global config.
+func GlobalAuditDefaults() AuditConfig {
+	if cfg, err := LoadReadOnly(); err == nil {
+		return cfg.Audit
+	}
+	return AuditConfig{}
+}
+
+// WithFallback fills unset fields before applying profile defaults.
+func (ac AuditConfig) WithFallback(global AuditConfig) AuditConfig {
+	if ac.BlockThreshold == "" {
+		ac.BlockThreshold = global.BlockThreshold
+	}
+	if ac.Profile == "" {
+		ac.Profile = global.Profile
+	}
+	if ac.DedupeMode == "" {
+		ac.DedupeMode = global.DedupeMode
+	}
+	if len(ac.EnabledAnalyzers) == 0 {
+		ac.EnabledAnalyzers = global.EnabledAnalyzers
+	}
+	return ac
 }
 
 // LogConfig holds log retention settings.
@@ -472,6 +500,15 @@ type Config struct {
 	// doctor can name keys the reader does not know. Nil for a config built
 	// in memory.
 	rawData []byte
+
+	// savedImports are the files that import extras fill in the config on disk.
+	savedImports map[string]bool
+}
+
+// ReplaceFor marks c as an edited version of the config on disk, so that only the import
+// extras in current count as saved.
+func (c *Config) ReplaceFor(current *Config) {
+	c.savedImports = current.savedImports
 }
 
 // SkillsWalk returns a fresh traversal policy for one operation on the skills
@@ -946,6 +983,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		}
 	}
 
+	cfg.savedImports = importFiles(cfg.Extras)
 	return &cfg, nil
 }
 

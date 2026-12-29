@@ -26,12 +26,18 @@ skillshare commit --dry-run               # 预览
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` 会暂存 skills source 目录中的所有更改（写入中断留下的残留文件夹除外）并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。合并仍有未解决的冲突时，`commit` 会停止并列出相关文件；请先用 `git add` 和 `git commit` 完成合并。
+未跟踪的 `.skillignore.local` 和 `.agentignore.local` 只保留在本机。Git 已跟踪的文件仍会提交更改。即使是预演，也请先解决合并冲突。
+
+Skillshare 会跳过 Python 缓存（`__pycache__/` 和 `*.pyc`），不会显示忽略警告。下次提交会停止跟踪符合这些规则的普通文件，并保留本地副本。其他机器拉取时可能会删除这些副本。
+
+如果 Git 忽略了技能文件夹内未跟踪的文件，警告会列出最多五个路径，预演时也会显示。这些文件只保留在本机。如果其他机器需要这些文件，请检查技能的 `.gitignore` 和 Git 全局忽略规则。
+
+`commit` 会暂存配置的 Git 仓库中符合条件的更改（写入中断留下的残留文件夹除外）并创建一个 git commit。它不需要 remote，也绝不会执行 `git push`。合并仍有未解决的冲突时，`commit` 会停止并列出相关文件；请先用 `git add` 和 `git commit` 完成合并。
 
 ## 选项
 

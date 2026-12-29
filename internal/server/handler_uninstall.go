@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,11 +77,21 @@ func (s *Server) handleBatchUninstallAgents(w http.ResponseWriter, body batchUni
 		return
 	}
 
+	repos, err := install.GetTrackedAgentRepos(agentsSource)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to look for tracked repos: "+err.Error())
+		return
+	}
 	results := make([]batchUninstallItemResult, len(body.Names))
 	var agents []uninstall.Agent
 	var slots []int // results index of each resolved agent
 	for i, name := range body.Names {
 		results[i] = batchUninstallItemResult{Name: name, Kind: "agent"}
+		if slices.Contains(repos, name) {
+			agents = append(agents, uninstall.Agent{Name: name, File: filepath.Join(agentsSource, filepath.FromSlash(name)), Repo: true})
+			slots = append(slots, i)
+			continue
+		}
 		agent, err := resolveAgentResource(agentsSource, name)
 		if err != nil {
 			results[i].Error = "agent not found: " + name
@@ -90,10 +101,17 @@ func (s *Server) handleBatchUninstallAgents(w http.ResponseWriter, body batchUni
 		slots = append(slots, i)
 	}
 
-	for j, err := range s.uninstallAgents(agentsSource, agents) {
+	for j, err := range s.uninstallAgents(agentsSource, agents, body.Force) {
 		res := &results[slots[j]]
 		if err != nil {
-			res.Error = fmt.Sprintf("failed to trash agent: %v", err)
+			switch {
+			case agents[j].Repo:
+				res.Error = uninstallErrorMessage(uninstall.Result{Item: uninstall.Item{Repo: true}, Err: err})
+			case errors.Is(err, uninstall.ErrInsideRepo):
+				res.Error = err.Error()
+			default:
+				res.Error = fmt.Sprintf("failed to trash agent: %v", err)
+			}
 			continue
 		}
 		res.Success, res.MovedToTrash = true, true
@@ -185,7 +203,7 @@ func summarizeBatchUninstall(results []batchUninstallItemResult) (summary batchU
 	return summary, status, firstErr
 }
 
-// resolveBatchUninstallItem resolves a flat name from the dashboard to a
+// resolveBatchUninstallItem resolves a name or relative path from the dashboard to a
 // tracked repo or a skill.
 func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, source string, walk sourcewalk.Options, name string) (uninstall.Item, error) {
 	if !validSourceName(name) {
@@ -293,8 +311,8 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 }
 
 // uninstallAgents runs the shared agent uninstall; errs follows agents.
-func (s *Server) uninstallAgents(agentsSource string, agents []uninstall.Agent) []error {
-	errs, saveErr := uninstall.Agents(agents, agentsSource, s.agentTrashBase(), s.agentsStore)
+func (s *Server) uninstallAgents(agentsSource string, agents []uninstall.Agent, force bool) []error {
+	errs, saveErr := uninstall.Agents(agents, agentsSource, s.agentTrashBase(), s.agentsStore, force)
 	if saveErr != nil {
 		log.Printf("warning: failed to save agent metadata after uninstall: %v", saveErr)
 	}
@@ -371,7 +389,7 @@ func uninstallErrorMessage(r uninstall.Result) string {
 // ponytail: scan per requested name; index discovery if large batches become slow.
 func resolveUninstallSkill(discovered []sync.DiscoveredSkill, name string) (*sync.DiscoveredSkill, error) {
 	for i := range discovered {
-		if discovered[i].FlatName == name {
+		if discovered[i].FlatName == name || discovered[i].RelPath == name {
 			return &discovered[i], nil
 		}
 	}

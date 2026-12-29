@@ -13,10 +13,12 @@ Manage non-skill resources (rules, commands, prompts) that sync to arbitrary dir
 | `diff` | Includes extras diff automatically | ✓ (auto) | ✓ |
 
 **Source directories:**
-- Global: `~/.config/skillshare/extras/<name>/`; `extras_source` and per-extra `source` can override it.
+- Global extras default to `~/.config/skillshare/extras/<name>/`. A per-extra `source` overrides the global directory. Global `extras init` resolves relative paths at setup. Replace any legacy relative `source` in global config with an absolute path or a path starting with `~/` before sync, diff, or collect. `skillshare extras source '~/shared'` expands `~` to your home directory and updates `sources.extras` if set, or `extras_source` otherwise.
 - Project: `.skillshare/extras/<name>/`; per-extra `source` is relative to the project root. Top-level `sources.extras` moves the default project extras parent.
 
 ## extras init
+
+The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
 
 Create a new extra resource type. Without arguments, asks for each setting interactively.
 
@@ -132,6 +134,10 @@ Without `--prune` the synced files stay, and `sync extras` never removes them: i
 
 Collect local (non-symlinked) files from a target back into the extras source directory. Merge-mode targets get symlinks in place of collected files; copy-mode targets keep their files. Files already in source are skipped unless `--force`.
 
+On a `flatten` target, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name.
+
+If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
+
 ```bash
 skillshare extras collect rules
 skillshare extras collect rules --from ~/.claude/rules --dry-run
@@ -216,13 +222,27 @@ extras:
         mode: prepend        # GEMINI.md keeps its content, the file goes in a block on top
 ```
 
+If `~/.codex/AGENTS.md` links to `~/.claude/CLAUDE.md`, the dashboard lists Codex as a reader even if it isn't configured. It disables import for that global file because Codex would read only the import line.
+
 A block sits between `<!-- skillshare:extra src="<source>" sha256=… -->` and
 `<!-- /skillshare:extra -->`; sync rewrites it in place when the source changes and
 never touches lines outside it. Several sources can share one target file this way.
-A block edited by hand shows as `modified` and sync stops for that target until the
-edit is copied back to the source or the block is removed; damaged markers stop
+A hand-edited block shows as `modified`. In `prepend` and `append` modes, sync stops until the
+block is removed; to keep the edit, copy it to the source first. Damaged markers stop
 sync, mode changes and restore until repaired. Switching modes removes what the
-previous mode wrote (block, `@` line, or copy), so the file never holds the source twice.
+previous mode wrote, including a block in a linked file; a switch to `copy`, `merge`
+or `symlink` leaves a block another target of the same extra still keeps there.
+If you edited a block by hand, preview and sync stop when you switch between
+`prepend` and `append` or from either mode to `import`. Save the edit in the source
+before removing the block. When a switch to `copy`, `merge` or `symlink` removes an edited
+block from a regular file, sync warns and backs up the file first. Preview only
+warns. In a linked file, both stop and leave the edit in place.
+
+Restore points use absolute paths. Remove single-file extras that replace files
+before renaming a project folder. If sync or removal reports possible backups
+after a rename, check the listed paths. If the old path is correct and free,
+rename the folder back and retry removal. A matching relative path alone cannot
+prove which project owns a backup.
 
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and
@@ -293,6 +313,7 @@ description: "MD → Codex TOML"
 
 - `output_ext` is the only way to change the output file extension
 - Omit to keep the source extension
+- If several files convert to the same output path, the first in path order wins. Sync warns and skips the others even with `--force`.
 - Global extensions: `~/.config/skillshare/extensions/<name>/`
 
 ### I/O contract
@@ -418,14 +439,14 @@ source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated
 blocks can be updated after review; modified or malformed blocks are preserved
 for manual repair. Unsynced or unreadable instructions are skipped.
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
 external overrides and global sources use absolute paths.
 
-A configured tool has the current guidance; this does not prove a read. In
-**Memory tools → Check that they can read**, copy the save, fresh-session read, and
-cleanup prompts. The read prompt omits the temporary verification value. Inspect
+A configured tool has the current guidance; this does not prove a read. At
+the top of the Memory tab, open **Check that they can read** and copy the save,
+fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect
 the actual read event, full path, and returned value manually. There is no
 guaranteed read telemetry. For session retrospectives or Dreaming over saved
 notes, read [memory-review.md](memory-review.md); the host agent performs the

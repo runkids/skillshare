@@ -37,3 +37,20 @@ func TestBuildSummary_CountsTheUsersLinkAsLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildSummaryOpenCodeTools(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	for name, body := range map[string]string{"native.md": "# Native", "review.md": "---\ntools: Read\n---\nReview"} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := newBuilder(source, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := b.buildSummary("opencode", target, target, config.ResourceTargetConfig{})
+	if err != nil || summary.ExpectedCount != 1 {
+		t.Fatalf("expected only native agent, got %+v, %v", summary, err)
+	}
+}

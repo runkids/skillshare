@@ -79,7 +79,7 @@ skillshare 知道以下指示文件：
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 个字符） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
 
-设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分 `~/.config` 路径（例如 OpenCode 的）会移动；参见[位于 `~/.config` 下的 Target](../../reference/targets/supported-targets.md#targets-under-config)。
+设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分路径会移动，例如 OpenCode 的 `~/.config/opencode/AGENTS.md`，以及设置 `CLAUDE_CONFIG_DIR` 时的 `~/.claude/CLAUDE.md`；参见[位于 `~/.config` 下的 Target](../../reference/targets/supported-targets.md#targets-under-config)和[各工具自己的文件夹变量](../../reference/targets/supported-targets.md#tool-folder-variables)。
 
 Claude、Codex 或 Pi 的[第二个账号](../../reference/targets/configuration.md#agent-config-dir)
 读取的是其自身配置目录中的同一个文件，例如 `~/.claude-work/CLAUDE.md`。对于其他
@@ -103,6 +103,8 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 读取的是自己的文件。
 
 ## 将 CLAUDE.md 转换为 AGENTS.md {#convert-claudemd-to-agentsmd}
+
+如果 `~/.codex/AGENTS.md` 链接到 `~/.claude/CLAUDE.md`，即使未配置 Codex，仪表板也会将 Codex 列为读取该文件的工具。由于 Codex 只能读到导入指令，仪表板会禁用此全局文件的导入选项。
 
 在 target 的标签页上点击 **转换…**，让它的内容也能被其他工具读取。当文件有可移动的
 内容、且本身还不是 `AGENTS.md` 时，这个按钮才会出现。对话框会在写入任何内容之前预览
@@ -212,7 +214,7 @@ flowchart LR
 
 多份共享文件可用 `prepend`、`append`，支持导入时也可用 `import`。
 
-在目标或其他位置切换连接方式时，先在对话框比较修改前后的内容，确认后才写入。在目标页点击 **更换** 改用其他共享文件时，原来的 `prepend` 或 `append` 会保留。 切回 `import` 时，会放回上次在 `import` mode 的自有内容（若未用过则使用连接前的内容），再加上 import 区块。
+在目标或其他位置切换连接方式时，先在对话框比较修改前后的内容，确认后才写入。在目标页点击 **更换** 改用其他共享文件时，原来的 `prepend` 或 `append` 会保留。 切换成链接或副本，再切回 `import`、`prepend` 或 `append` 时，会保留你在托管块外最后编辑的内容。
 
 在 Windows 上，如果 target 的文件是一个被建成文件夹的链接，就会显示警告：工具读不到它。
 把它切换为 `copy`（或运行 `skillshare sync extras`）即可修复；参见

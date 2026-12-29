@@ -207,7 +207,7 @@ targets:
 
 **What to watch out for:**
 - **이름 충돌** — 두 도구가 같은 이름의 skill을 설치하면, 마지막 sync/install이 우선합니다. 두 도구로 동일한 skill을 설치하지 마세요.
-- **Copy 모드가 더 공격적** — copy 모드(`skillshare target universal --mode copy`)에서는, skillshare가 매 sync마다 관리형 디렉터리를 덮어씁니다. npx skills가 sync 사이에 동일한 이름의 skill을 수정하면, skillshare가 그것을 교체합니다. merge 모드(기본값)는 symlink만 생성하므로 공존에 더 안전합니다.
+- **copy 모드** — 다른 도구가 복사본을 수정하면 일반 업데이트 시 복사본을 유지하고 경고합니다. 덮어쓰려면 `sync --force` 전에 `skillshare diff`로 확인하세요.
 - **`npx skills list`에는 skillshare skill이 표시되지 않음** — npx skills CLI는 디렉터리를 스캔하는 대신 lock 파일(`~/.agents/.skill-lock.json`)로 설치를 추적합니다. skillshare가 동기화한 skill은 `npx skills list -g`에 나타나지 않지만, Agent CLI에는 **보입니다**.
 - **다른 agent 전용 Target도 여전히 유용함** — `universal`과 `claude`는 서로 다른 경로(`~/.agents/skills` vs `~/.claude/skills`)를 가리킵니다. 둘 다 선택하는 것은 안전하며 중복도 아닙니다.
 
@@ -323,9 +323,7 @@ description: Works everywhere
 ---
 ```
 
-**이 경고가 서드파티 skill에서 나온 것이라면**, skill 작성자가 지원되지 않는 문법을 사용한 것입니다. 다음 중 하나를 선택할 수 있습니다.
-1. **경고 무시** — skill은 여전히 설치되며, 단지 특정 Target으로 자동 필터링되지 않을 뿐입니다
-2. **Fork 후 수정** — skill의 `SKILL.md`에서 `targets` 필드를 제거하거나 수정하세요
+서드파티 Skill에서는 `["*"]`를 원하는 Target 이름으로 바꾸세요. 필드를 수정하거나 제거할 때까지 merge와 copy는 새 항목을 추가하지 않습니다.
 
 전체 명세는 [Skill Format — `targets`](/docs/understand/skill-format#targets)를 참고하세요.
 

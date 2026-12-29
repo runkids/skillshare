@@ -117,7 +117,7 @@ func (c *Config) ownFolder(dir string) bool {
 	}{
 		{filepath.Dir(ConfigPath()), []string{"extensions", "hub-drafts"}},
 		{DataDir(), []string{"backups", "trash"}}, // on Windows these three are the config folder
-		{StateDir(), []string{"bundles", "hooks", "listing", "logs", "mcp", "plugins", "projects"}},
+		{StateDir(), []string{"bundles", "hooks", "listing", "log-locks", "logs", "mcp", "plugins", "projects"}},
 		{CacheDir(), []string{"ui", "usage"}},
 	} {
 		for _, name := range own.names {

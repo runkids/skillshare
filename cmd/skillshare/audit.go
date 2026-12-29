@@ -59,12 +59,12 @@ type auditOptions struct {
 	PolicyDedupe    string   // resolved dedupe mode (for summary/TUI)
 	PolicyAnalyzers []string // resolved enabled analyzers (for summary/TUI)
 	BuiltinRulesOff bool     // audit-rules.yaml turns the built-in rules off
-	RespectAccepted bool     // --respect-accepted: findings accepted with --force do not fail the audit
+	RespectAccepted bool     // --respect-accepted: findings accepted earlier do not fail the audit
 	skillsWalk      sourcewalk.Options
 	acceptRoots     []string // skills and agents sources whose .metadata.json records acceptances
 }
 
-// markAccepted flags the findings accepted with --force when
+// markAccepted flags the findings accepted earlier when
 // --respect-accepted is set, so they show as accepted and stop failing.
 func (o auditOptions) markAccepted(r *audit.Result) {
 	if !o.RespectAccepted {
@@ -238,10 +238,7 @@ func cmdAudit(args []string) (err error) {
 		sourcePath       string
 		agentsSourcePath string
 		projectRoot      string
-		defaultThreshold string
-		configProfile    string
-		configDedupe     string
-		configAnalyzers  []string
+		ac               config.AuditConfig
 		cfgPath          string
 	)
 
@@ -252,12 +249,14 @@ func cmdAudit(args []string) (err error) {
 			projectRoot = cwd
 			cfgPath = config.ProjectConfigPath(cwd)
 			if cfg, err := config.LoadProject(cwd); err == nil {
+				ac = projectAuditConfig(cfg)
 				opts.skillsWalk = projectSkillsWalk(cwd, cfg)
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(cwd), cfg.EffectiveAgentsSource(cwd)}
 			}
 		} else {
 			cfgPath = config.ConfigPath()
-			if cfg, err := config.Load(); err == nil {
+			if cfg, err := config.LoadReadOnly(); err == nil {
+				ac = cfg.Audit
 				opts.skillsWalk = cfg.SkillsWalk()
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource()}
 			}
@@ -277,10 +276,7 @@ func cmdAudit(args []string) (err error) {
 		agentsSourcePath = rt.agentsSourcePath
 		opts.skillsWalk = rt.skillsWalk()
 		projectRoot = cwd
-		defaultThreshold = rt.config.Audit.BlockThreshold
-		configProfile = rt.config.Audit.Profile
-		configDedupe = rt.config.Audit.DedupeMode
-		configAnalyzers = rt.config.Audit.EnabledAnalyzers
+		ac = projectAuditConfig(rt.config)
 		cfgPath = config.ProjectConfigPath(cwd)
 	} else {
 		cfg, err := config.Load()
@@ -290,26 +286,14 @@ func cmdAudit(args []string) (err error) {
 		sourcePath = cfg.EffectiveSkillsSource()
 		agentsSourcePath = cfg.EffectiveAgentsSource()
 		opts.skillsWalk = cfg.SkillsWalk()
-		defaultThreshold = cfg.Audit.BlockThreshold
-		configProfile = cfg.Audit.Profile
-		configDedupe = cfg.Audit.DedupeMode
-		configAnalyzers = cfg.Audit.EnabledAnalyzers
+		ac = cfg.Audit
 		cfgPath = config.ConfigPath()
 	}
 	if !isSinglePath {
 		opts.acceptRoots = []string{sourcePath, agentsSourcePath}
 	}
 
-	policy := audit.ResolvePolicy(audit.PolicyInputs{
-		Profile:          opts.Profile,
-		Threshold:        opts.Threshold,
-		Dedupe:           opts.Dedupe,
-		EnabledAnalyzers: opts.Analyzers,
-		ConfigProfile:    configProfile,
-		ConfigThreshold:  defaultThreshold,
-		ConfigDedupe:     configDedupe,
-		ConfigAnalyzers:  configAnalyzers,
-	})
+	policy := resolveAuditPolicy(ac, opts)
 	threshold := policy.Threshold
 	registry := audit.DefaultRegistry().ForPolicy(policy)
 	opts.PolicyLine = formatPolicyLine(string(policy.Profile), string(policy.DedupeMode), policy.EnabledAnalyzers)
@@ -396,6 +380,23 @@ func cmdAudit(args []string) (err error) {
 		os.Exit(1)
 	}
 	return nil
+}
+
+func projectAuditConfig(project *config.ProjectConfig) config.AuditConfig {
+	return project.Audit.WithFallback(config.GlobalAuditDefaults())
+}
+
+func resolveAuditPolicy(ac config.AuditConfig, opts auditOptions) audit.Policy {
+	return audit.ResolvePolicy(audit.PolicyInputs{
+		Profile:          opts.Profile,
+		Threshold:        opts.Threshold,
+		Dedupe:           opts.Dedupe,
+		EnabledAnalyzers: opts.Analyzers,
+		ConfigProfile:    ac.Profile,
+		ConfigThreshold:  ac.BlockThreshold,
+		ConfigDedupe:     ac.DedupeMode,
+		ConfigAnalyzers:  ac.EnabledAnalyzers,
+	})
 }
 
 func parseAuditArgs(args []string) (auditOptions, bool, error) {

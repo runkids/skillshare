@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` 命令扮演**守門員**的角色 — 在 skill 內容抵達你的 AI assistant 之前，先掃描已知的威脅模式。它會在 `install` 期間自動執行，也可以隨時手動呼叫。
 
-用 `--force` 覆寫封鎖，或在互動詢問時回答 Yes，會將已接受的發現（規則、檔案、比對文字及偵測器專屬證據）記錄在 `.metadata.json` 中。之後的 `update` 會略過證據相同的 finding，並繼續偵測證據已改變的 finding。對 `whitespace-padding` 而言，密度 finding 會以檔案中所有符合條件的內容作為證據。詳見 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)。一般的 `skillshare audit` 仍會因這些 finding 失敗；加上 `--respect-accepted` 才會套用，儀表板則一律套用。詳見 [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)。
+用 `--force` 覆寫封鎖，或在互動詢問時回答 Yes，或在儀表板的 Audit 頁面接受發現，會將已接受的發現（規則、檔案、比對文字及偵測器專屬證據）記錄在 `.metadata.json` 中。之後的 `update` 會略過證據相同的 finding，並繼續偵測證據已改變的 finding。對 `whitespace-padding` 而言，密度 finding 會以檔案中所有符合條件的內容作為證據。詳見 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)。一般的 `skillshare audit` 仍會因這些 finding 失敗；加上 `--respect-accepted` 才會套用，儀表板則一律套用。詳見 [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)。
 
 ## 偵測範圍
 
@@ -57,7 +57,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 | 模式 | 說明 |
 |---------|------------|
 | `prompt-injection` | 「Ignore previous instructions」、`SYSTEM:` / `OVERRIDE:` / `ADMIN:`、jailbreak 指令，以及明確隱瞞行動或指令、隱藏內容、移除對話歷史（CRITICAL）；一般揭露限制與 agent 指令標籤為 HIGH |
-| `invisible-payload` | Unicode tag 字元（U+E0001–U+E007F）— 顯示上不可見（寬度 0px），但會被 LLM 完整處理。是「Rules File Backdoor」攻擊的主要向量 |
+| `invisible-payload` | Unicode tag 字元（U+E0001–U+E007F）— 顯示上不可見（寬度 0px），但會被 LLM 完整處理。是「Rules File Backdoor」攻擊的主要向量。也包括出現在正常文字不會使用之處的變體選擇符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如連續三個以上的 emoji 選擇符（U+FE0E、U+FE0F），或接在拉丁字母之後的其他選擇符；一般 emoji 與已登記的漢字異體字（葛󠄀）所用的不會回報 |
 | `data-exfiltration` | 把環境變數外送的 `curl`/`wget` 命令 |
 | `credential-access` | 以表格驅動偵測跨 5 種存取方式（讀取、複製、重新導向、dd、外洩）的 30 多個敏感路徑。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` 等。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychains 等。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：shell history、`/etc/openvpn/`。**INFO**：認證日誌，以及針對未知 home 點目錄的啟發式全面攔截。支援 `~`、`$HOME`、`${HOME}` 等路徑變體 |
 

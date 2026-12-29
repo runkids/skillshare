@@ -739,3 +739,25 @@ func testRepoRoot(t *testing.T) string {
 		dir = parent
 	}
 }
+
+func TestExtraTransformForceKeepsOtherSource(t *testing.T) {
+	src, dst, spec := transformFixture(t)
+	other := filepath.Join(dst, "a.toml", "team")
+	if err := os.MkdirAll(other, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(other, "rule.md")
+	if err := os.WriteFile(file, []byte("Team"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	mine := config.ExtraConfig{Name: "mine", Source: src}
+	check := config.NewExtraDirectoryCheck([]config.ExtraConfig{mine, {Name: "team", Source: other}},
+		func(e config.ExtraConfig) string { return e.Source }, func(p string) string { return p })
+	res, err := SyncExtraTarget(mine, config.ExtraTargetConfig{}, src, dst, "copy", spec, ExtraSyncOptions{Force: true, CheckDir: check})
+	if err != nil || len(res.Errors) == 0 || !strings.Contains(res.Errors[0], "team") {
+		t.Errorf("expected conflict with team, result=%+v err=%v", res, err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "Team" {
+		t.Fatalf("team source changed: %q, %v", data, err)
+	}
+}

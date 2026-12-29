@@ -43,7 +43,7 @@ Next
 
 Ambiguous agent variants appear as `(skill selection)` skip rows with a diagnostic. Use `include`/`exclude` or a source-local target override to select the desired variant. These rows explain skipped selection; they are not changes that sync can apply.
 
-An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills or agents `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders).
+An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills or agents `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders). An `(unreadable source folder)` row does the same for a folder that cannot be read, for example because of its permissions.
 
 ## Interactive TUI
 
@@ -74,6 +74,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+Suggested commands keep an explicit `-g` or `-p`. For example, inside a project, follow `skillshare diff -g` with `skillshare sync --force -g` only if you intend to replace local copies in global targets. Omitting `-g` would sync the project instead.
+
 ### Grouped Multi-Target Output
 
 When multiple targets have identical diff results, they are grouped into a single block to reduce noise:
@@ -100,7 +102,7 @@ Targets with different results (e.g. due to `include`/`exclude` filters) are sti
 | Renamed | Managed entry still under the name an earlier `target_naming` gave it | `sync` will rename it |
 | Local only, skill kept under old name | A local folder holds the name the current `target_naming` gives a skill, so the skill stays under its old managed entry, shown as `name (stays at old-name)` | Rename or remove the folder, then `sync` |
 | Local override | Local copy instead of symlink (including a copy-mode copy you edited) | `sync --force` to replace |
-| Orphan | In manifest but not in source. A link of your own that replaced the entry is not one. Not listed while a followed source link is unavailable, since sync then prunes nothing | `sync` will prune it |
+| Orphan | In manifest but not in source. A link of your own that replaced the entry is not one. Not listed while a followed source link is unavailable, since sync then prunes nothing | `sync` will prune it. In copy mode, it first waits until every skill left out for [a link that cannot be followed](/docs/understand/sync-modes#how-updates-work) is fixed |
 | Local only | A skill folder (with `SKILL.md`) only in the target, not in source | `collect` to import |
 | From another tool | A link to a skill outside the source that skillshare did not make, such as one another tool installed | None: sync and `collect` leave it alone |
 

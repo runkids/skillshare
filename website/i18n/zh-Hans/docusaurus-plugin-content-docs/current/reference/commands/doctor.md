@@ -120,9 +120,10 @@ Version
 |-------|-----------------|
 | Config | Config file exists and is valid |
 | Source | Source directory exists and is readable |
-| Agents | Agents source directory exists (if configured) |
+| Agents | Agents source directory exists (if configured) and is readable |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
 | Source link | skills source 第一层的每个 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 关闭时（默认）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。开启时：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目标缺失、指向 source 根目录或其上级目录、与 sync target 重叠） |
+| Agents link | agents source 第一层中，指向文件夹或不存在位置的每个 symlink 或 Windows junction 各一行：info，`not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) 不适用于 agents。名称为 `*.md` 的链接会计为 agent，不会显示这一行。在 `--json` 中，检查名称为 `agents_source_links` |
 | Leftovers | 只在有残留时显示：安装、更新或 `collect` 中断后，留在 skills source 的隐藏 `.skillshare-*` 文件夹。它们不会被列为 skill，`commit`、`push` 和 `pull` 也会略过。Doctor 不会删除它们，而是建议运行 `skillshare uninstall <folder>` 移到回收站；如果那是该 skill 仅存的一份，则建议把文件夹改回原名。在 `--json` 中，这项检查是 `leftover_folders` |
 | Lockfile | 仅 project 模式：只在无法读取 `.skillshare/skills.lock.json` 时显示，例如合并冲突之后，并视为错误。在 `--json` 中，这项检查是 `lockfile` |
 | Links | System can create symlinks |
@@ -296,6 +297,8 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.cl
 
 预览 plugin sync。缺少本机安装或共享 ref 改变时，可能需要获取来源。受阻、跳过（包括需要本机导入）、未完成安装与清理都会显示警告。旧格式读取会保存本机迁移证据，但不修改共享 YAML。新版本检查请使用 `skillshare plugin check`。没有软件包时显示 `info`。
 
+如果无法获取某个 plugin 的来源，doctor 会报告该 plugin 的错误，并列出其他检查结果。
+
 ### 其他
 
 - 没有 `SKILL.md` 文件的 skills
@@ -354,7 +357,7 @@ skillshare sync  # Will prune orphaned symlinks
 
 被跟随的 source link 不可用时，`sync` 不会清理任何内容，所以原本会被清理的损坏链接会显示为 `broken symlink kept while a source link is unavailable`，报告为警告而不是错误。链接恢复后，`sync` 就会移除它。
 
-如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。
+如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。如果显示的是 `which cannot be read`，请检查该文件夹的权限和所在硬盘，然后运行 `skillshare sync`；加上 `--force` 也会保留这些链接。
 
 如果该行显示的是 `broken link skillshare did not create, kept`，说明这个链接指向 source 之外，且 manifest 没有记录，是其他工具或你自己建立的。`sync` 会保留它，`doctor --json` 中的 `broken_symlinks` 检查为 `warning` 而不是 `error`。如果这个链接已经没用，请自行删除。如果损坏的链接所用的名称在 manifest 中有记录，而 source 中已没有 skill 使用这个名称，`sync` 会清理它，所以会报告为 broken symlink。
 

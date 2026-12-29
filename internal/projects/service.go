@@ -182,6 +182,15 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	storage := opts.Storage
 	if !opts.Create {
 		storage, _ = cfg.ProjectOrigin(root)
+		// Keep implicit extras sources pointing at the same folder after a rename.
+		if oldName := cfg.Projects[root].ProjectName(root); oldName != entry.ProjectName(root) {
+			entry.Extras = slices.Clone(entry.Extras)
+			for i := range entry.Extras {
+				if entry.Extras[i].Source == "" {
+					entry.Extras[i].Source = config.DefaultProjectExtraSource(oldName)
+				}
+			}
+		}
 	} else if storage == "" {
 		storage = cfg.NewProjectOrigin()
 	}
@@ -196,6 +205,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	result := Result{Item: &old, Affected: c.Affected, Expanded: cfg, Registration: "kept"}
 	if err := c.Save.Check(); err != nil {
 		return result, err
+	}
+	if !opts.Create && old.Name != entry.ProjectName(root) {
+		if err := checkProjectRename(cfg, root, old.Name, entry); err != nil {
+			return result, err
+		}
 	}
 	if opts.Before != nil {
 		if err := opts.Before(cfg, c.Save.Expanded); err != nil {
@@ -356,28 +370,6 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 	return targets
 }
 
-// clearDepartingExtras takes out what the extras of the project named name
-// put in its folder, for each one the remaining declaration no longer has, as
-// extras remove-target --prune does: a single file goes back to how it was, a
-// directory loses the files sync placed. It runs before the config is
-// written, so a failure leaves the project declared. What another remaining
-// extra still delivers to the same place stays. A dry run lists each target
-// that exists.
-func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
-	remaining := after.EffectiveExtras()
-	kept := map[string]bool{}
-	for _, extra := range remaining {
-		kept[extra.Name] = true
-	}
-	var departed []config.ExtraConfig
-	for _, extra := range before.EffectiveExtras() {
-		if strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) && !kept[extra.Name] {
-			departed = append(departed, extra)
-		}
-	}
-	return clearDepartingDeliveries(departed, remaining, dryRun, report)
-}
-
 // clearExtraDelivery takes out what one target of an extra put in its folder
 // and adds it to report, returning each failure. A dry run only lists the
 // targets that exist.
@@ -412,7 +404,7 @@ func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfi
 			report.Retained = append(report.Retained, filepath.Join(target.Path, rel))
 		}
 	}
-	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
+	pruned, retained, errs := ssync.ClearExtraTarget(extra, extra.Source, target.Path, target.As, mode, managed, func(p string) string { return p })
 	switch {
 	case retained:
 		report.Retained = append(report.Retained, target.Path)
@@ -470,7 +462,8 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if err := clearDepartingExtras(cfg, c.Save.Expanded, v.Name, opts.DryRun, &report); err != nil {
+	// Clear deliveries before saving so a cleanup failure leaves the project declared.
+	if err := clearDepartingDeliveries(cfg.EffectiveExtras(), c.Save.Expanded.EffectiveExtras(), opts.DryRun, &report); err != nil {
 		return result, err
 	}
 	if !opts.DryRun {

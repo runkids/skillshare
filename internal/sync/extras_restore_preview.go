@@ -37,11 +37,18 @@ func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
 // PreviewDetach uses previous when a batch already removed another managed
 // part of this file. The last removal can restore or delete the entire file.
 func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
+	if err := f.checkRenamedExtra(); err != nil {
+		return ExtraRestorePreview{}, err
+	}
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}
-
-	if f.Mode == "import" || isContentBlockMode(f.Mode) {
+	mode, err := f.detachMode()
+	if err != nil {
+		return p, err
+	}
+	block := isContentBlockMode(mode)
+	if block || mode == "import" {
 		// Only the import line or block goes, unless nothing else is left in the file.
 		var content string
 		if previous != nil {
@@ -55,9 +62,13 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 		}
 		var stripped string
 		var changed bool
-		if isContentBlockMode(f.Mode) {
-			if _, err := f.findContentBlock(strings.Split(content, "\n")); err != nil {
+		if block {
+			found, err := f.findContentBlock(strings.Split(content, "\n"))
+			if err != nil {
 				return p, err
+			}
+			if found != nil && found.edited() {
+				p.Drift = true
 			}
 			stripped, changed = f.removeContentBlock(content)
 		} else {

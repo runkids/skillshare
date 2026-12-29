@@ -32,6 +32,9 @@ func TestPluginOptions(t *testing.T) {
 	if p, err := parsePluginOptions([]string{"prune", "--target", "omp", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
 		t.Fatalf("prune: %+v %v", p, err)
 	}
+	if p, err := parsePluginOptions([]string{"prune", "--target", "omp-work", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
+		t.Fatalf("prune profile account: %+v %v", p, err)
+	}
 	for _, flag := range []string{"--all", "-a"} {
 		u, err := parsePluginOptions([]string{"update", flag, "--target", "claude"})
 		if err != nil || !u.request.All || u.request.Name != "" || len(u.request.Targets) != 1 {
@@ -315,6 +318,21 @@ func TestPluginSyncDryRunSkipsAgentWithoutCLI(t *testing.T) {
 			}
 		} else if strings.Count(output, "skipped: omp (not installed here)") != 1 || !strings.Contains(output, "claude · install") || strings.Contains(output, "blocked") {
 			t.Fatalf("bad preview: %s", output)
+		}
+	}
+}
+
+func TestPluginPickerSaysWhyTheRequestedPluginIsNotUsed(t *testing.T) {
+	candidates := []plugin.Candidate{
+		{Name: "external", Problem: "uses an external source"},
+		{Name: "for-claude", Targets: []string{"claude"}},
+	}
+	for name, want := range map[string]string{
+		"nope":     `plugin "nope" not found in source`,
+		"external": `plugin "external" cannot be added: uses an external source`,
+	} {
+		if got := pluginNotAddable(name, candidates); got != want {
+			t.Errorf("got %q, want %q", got, want)
 		}
 	}
 }

@@ -136,7 +136,7 @@ describe('UpdatePage', () => {
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
-      { names: ['tools/agent-browser'], kind: 'skill', force: false },
+      { names: ['tools/agent-browser'], kind: 'skill', force: false, all: true },
     );
   });
 
@@ -164,6 +164,7 @@ describe('UpdatePage', () => {
       names: ['_team'],
       kind: 'skill',
       force: false,
+      all: true,
     });
   });
 
@@ -219,7 +220,44 @@ describe('UpdatePage', () => {
       names: ['tools/agent-browser'],
       kind: 'skill',
       force: false,
+      all: true,
     });
+  });
+
+  it('marks Update all as such, so a folder of skills is not replaced unasked', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: ['alpha', 'beta'].map((name) => ({
+        ...nestedSkill,
+        name,
+        flatName: `pack__${name}`,
+        relPath: `pack/${name}`,
+        source: undefined,
+        folderInstall: { path: 'pack', source: 'github.com/o/r/pack' },
+      })),
+    });
+    vi.mocked(api.updateAllStream).mockImplementation((_onStart, onResult, onDone) => {
+      onResult({
+        name: 'pack',
+        action: 'skipped',
+        message: 'its source no longer has pack/alpha',
+        isRepo: false,
+      });
+      onDone(noResults);
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    const row = await findRow('pack');
+    await user.click(screen.getByRole('button', { name: /^update all$/i }));
+    await user.click(row.getByRole('button', { name: /more|actions/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^update$/i }));
+
+    const sent = vi.mocked(api.updateAllStream).mock.calls.map((call) => call[4]);
+    expect(sent).toEqual([
+      { names: ['pack'], kind: 'skill', force: false, all: true },
+      { names: ['pack'], kind: 'skill', force: false },
+    ]);
   });
 
   it('updates an agent repo as an agent, by its folder', async () => {
@@ -250,6 +288,7 @@ describe('UpdatePage', () => {
       names: ['team/_team'],
       kind: 'agent',
       force: false,
+      all: true,
     });
   });
 
@@ -316,6 +355,7 @@ describe('UpdatePage', () => {
       names: ['tools/agent-browser'],
       kind: 'skill',
       merge: true,
+      all: true,
     });
   });
 
@@ -347,6 +387,28 @@ describe('UpdatePage', () => {
     expect(localStorage.getItem('skillshare.updateCheckCache.global')).not.toContain(
       '"tools/agent-browser":{"status":"up-to-date"',
     );
+  });
+
+  it('does not offer Merge for edits to a local-path skill', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [{ ...nestedSkill, type: 'local-subdir', source: '/pack/agent-browser' }],
+    });
+    vi.mocked(api.getLocalChanges).mockResolvedValue({ files: [] });
+    cacheStatus('tools/agent-browser', 'dirty');
+
+    const user = userEvent.setup();
+    renderUpdatePage('skill');
+    await user.click(await screen.findByRole('button', { name: 'View changes' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument();
+    expect(api.updateAllStream).not.toHaveBeenCalled();
+    streamResult({ name: nestedSkill.relPath, action: 'updated', isRepo: false });
+    await user.click(dialog.getByRole('button', { name: 'Force overwrite local edits' }));
+    expect(vi.mocked(api.updateAllStream).mock.calls[0][4]).toEqual({
+      names: [nestedSkill.relPath],
+      kind: 'skill',
+      force: true,
+    });
   });
 
   it('merges from View changes without marking the skill up to date', async () => {
@@ -490,6 +552,7 @@ describe('UpdatePage', () => {
     vi.mocked(api.missingConfigEntries).mockResolvedValue({
       entries: [
         {
+          kind: 'skill',
           name: '_team-skills',
           source: 'https://github.com/example/team-skills',
           tracked: true,
@@ -519,12 +582,52 @@ describe('UpdatePage', () => {
     expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
   });
 
+  // Each page shows and installs its own kind only (#1743).
+  it('installs only the missing agents on the Agents page', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        { kind: 'skill', name: 'pdf', source: 'https://github.com/example/pdf', tracked: false },
+        { kind: 'agent', name: '_org', source: 'https://github.com/example/org', tracked: true },
+        { kind: 'agent', name: 'tutor', source: 'https://github.com/example/a', tracked: false },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 2,
+      installedRepos: 1,
+      installedRepoSkills: 3,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('agent');
+
+    expect(await screen.findByText('Not installed: 1 tracked repo, 1 agent')).toBeInTheDocument();
+    expect(screen.queryByText('pdf')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /install missing/i }));
+
+    expect(api.installFromConfig).toHaveBeenCalledWith('agent');
+    expect(await screen.findByText('Installed 1 tracked repo (3 agents), 1 agent')).toBeVisible();
+  });
+
   // An entry whose folder exists is not listed as missing, so the result names it (#1586).
   it('says why a config entry was not installed', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
     vi.mocked(api.missingConfigEntries)
       .mockResolvedValueOnce({
-        entries: [{ name: 'extra', source: 'https://github.com/example/extra', tracked: false }],
+        entries: [
+          {
+            kind: 'skill',
+            name: 'extra',
+            source: 'https://github.com/example/extra',
+            tracked: false,
+          },
+        ],
         file: '.skillshare/config.yaml',
       })
       .mockResolvedValue({ entries: [], file: '.skillshare/config.yaml' });
@@ -629,6 +732,7 @@ describe('UpdatePage', () => {
       vi.mocked(api.installBatch).mockResolvedValue({
         results: [{ name: 'fresh', action: 'installed' }],
         summary: '1 installed',
+        notes: ['commit .skillshare/skills/fresh'],
       });
       const user = await checkWith([fresh]);
 
@@ -646,6 +750,7 @@ describe('UpdatePage', () => {
         }),
       );
       expect(await row.findByText('Installed')).toBeInTheDocument();
+      expect(screen.getByText('commit .skillshare/skills/fresh')).toBeInTheDocument();
     });
 
     it('installs every listed skill of one source in a single request', async () => {

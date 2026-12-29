@@ -403,6 +403,46 @@ func demoMCPArgs(t *testing.T, cfgPath string) []string {
 	return src.Servers["demo-mcp"].Args
 }
 
+func TestPluginUpdateAllDryRunReportsBundleFailure(t *testing.T) {
+	setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	if err := cmdPlugin([]string{"unpack", repo, "--skills", "alpha", "--no-mcp", "-g", "--no-tui"}); err != nil {
+		t.Fatal(err)
+	}
+	reader := t.TempDir()
+	writeTestFile(t, reader, ".cursor-plugin/plugin.json", `{"name":"reader","version":"1.0.0","description":"Read notes"}`)
+	if err := cmdPlugin([]string{"add", reader, "--target", "cursor", "-g", "--no-tui"}); err != nil {
+		t.Fatal(err)
+	}
+	away := filepath.Join(t.TempDir(), "away")
+	if err := os.Rename(repo, away); err != nil {
+		t.Fatal(err)
+	}
+	for _, jsonOutput := range []bool{false, true} {
+		args := []string{"update", "--all", "--dry-run", "-g", "--no-tui"}
+		if jsonOutput {
+			args = append(args, "--json")
+		}
+		var runErr error
+		out := captureStdout(t, func() { runErr = cmdPlugin(args) })
+		if runErr == nil || !strings.Contains(runErr.Error(), "demo-bundle") {
+			t.Errorf("%v: expected a bundle failure, got %v", args, runErr)
+		}
+		if !strings.Contains(out, "reader") || !strings.Contains(out, "demo-bundle") || !strings.Contains(out, "failed") {
+			t.Errorf("%v: missing preview results: %s", args, out)
+		}
+		if jsonOutput && !json.Valid([]byte(out)) {
+			t.Errorf("invalid JSON preview: %s", out)
+		}
+	}
+	if err := os.Rename(away, repo); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdPlugin([]string{"update", "--all", "--dry-run", "-g", "--no-tui"}); err != nil {
+		t.Fatalf("preview after restoring source: %v", err)
+	}
+}
+
 // A stale --revision or a dry run of `plugin update --all` must not write
 // bundles; only a real run that passed the revision check updates them.
 func TestPluginUpdateAll_BundlesWaitForRevisionCheck(t *testing.T) {
@@ -612,5 +652,54 @@ func TestPluginNamedTarget_NativeWithoutTargets(t *testing.T) {
 	run("update", "demo-bundle", "--target", "cursor")
 	if got := readFileString(t, filepath.Join(skills, "alpha/SKILL.md")); got != updated {
 		t.Errorf("unpacked skill = %q, want the updated source", got)
+	}
+}
+
+func TestPluginRemoveMissingAccountKeepsBundle(t *testing.T) {
+	cfg, skills, _ := setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	run := func(args ...string) {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin(append(args, "-g", "--json")) })
+		if err != nil {
+			t.Fatalf("%v: %v\\n%s", args, err, out)
+		}
+	}
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	writeTestFile(t, filepath.Dir(cfg), filepath.Base(cfg), readFileString(t, cfg)+`
+plugins:
+  version: 2
+  packages:
+    demo-bundle:
+      bindings:
+        work: {imported: true}
+`)
+	run("remove", "demo-bundle", "--target", "work")
+	if strings.Contains(readFileString(t, cfg), "work:") {
+		t.Error("binding was not removed")
+	}
+	if _, err := os.Stat(filepath.Join(skills, "alpha/SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPluginCheckMissingBundleSource(t *testing.T) {
+	setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	captureStdout(t, func() {
+		if err := cmdPlugin([]string{"unpack", repo, "--all-skills", "--no-mcp", "-g", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := os.Rename(repo, filepath.Join(t.TempDir(), "gone")); err != nil {
+		t.Fatal(err)
+	}
+	for _, flag := range []string{"--no-tui", "--json"} {
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin([]string{"check", flag, "-g"}) })
+		if err == nil || !strings.Contains(out, "demo-bundle") || flag == "--json" && !json.Valid([]byte(out)) {
+			t.Fatalf("%s: %s %v", flag, out, err)
+		}
 	}
 }

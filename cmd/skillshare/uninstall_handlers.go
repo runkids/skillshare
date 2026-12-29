@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"skillshare/internal/install"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
@@ -19,6 +22,7 @@ import (
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
 	"skillshare/internal/utils"
+	"skillshare/internal/validate"
 )
 
 // uninstallMode holds what differs between global and project skill uninstall.
@@ -29,6 +33,7 @@ type uninstallMode struct {
 	trashDir    string
 	configPath  string // oplog location
 	store       *install.MetadataStore
+	parseOpts   install.ParseOptions
 
 	emptySourceErr string   // --all found no skills
 	project        bool     // a record without a folder also stands for its config.yaml entry
@@ -61,12 +66,18 @@ func (m *uninstallMode) items(targets []*uninstallTarget) []uninstall.Item {
 			}
 			continue
 		}
+		// Keep the spelling the user typed for output. Collapse repeated
+		// separators for records, without cleaning away invalid . or .. segments.
+		record := *t
+		for strings.Contains(record.name, "//") {
+			record.name = strings.ReplaceAll(record.name, "//", "/")
+		}
 		items[i] = uninstall.Item{
-			Name:      t.name,
+			Name:      record.name,
 			Path:      t.path,
-			TrashName: t.name,
+			TrashName: record.name,
 			Repo:      t.isTrackedRepo,
-			Gitignore: m.gitignoreEntry(t),
+			Gitignore: m.gitignoreEntry(&record),
 		}
 	}
 	return items
@@ -194,16 +205,53 @@ func uninstallTrashHint() string {
 	return theme.Dim().Render("moved to trash for 7 days")
 }
 
+// Build the hint before removal drops the record. The installed path carries
+// the actual name and folder, including a rename or move since installation.
+func (m *uninstallMode) reinstallCommand(target *uninstallTarget) string {
+	entry := m.store.GetByPath(target.name)
+	if entry == nil || entry.Source == "" {
+		return ""
+	}
+	source, err := install.RecordedSource(entry, m.parseOpts)
+	if err != nil {
+		return ""
+	}
+	args := []string{"skillshare install", shellArg(source.Raw)}
+	name := filepath.Base(target.name)
+	defaultName := source.Name
+	if target.isTrackedRepo || entry.Tracked {
+		args = append(args, "--track")
+		defaultName = "_" + strings.TrimPrefix(source.TrackName(), "_")
+	} else if entry.SkillFilter != "" {
+		args = append(args, "--skill", shellArg(entry.SkillFilter))
+	}
+	if entry.Branch != "" {
+		args = append(args, "--branch", shellArg(entry.Branch))
+	}
+	// A generic skill or skills folder can take its name from frontmatter.
+	if name != defaultName || validate.IsLikelySkillsPath(name) {
+		args = append(args, "--name", shellArg(name))
+	}
+	if folder := filepath.Dir(target.name); folder != "." {
+		args = append(args, "--into", shellArg(filepath.ToSlash(folder)))
+	}
+	cmd := strings.Join(args, " ") + m.reinstallFlags
+	if runtime.GOOS == "windows" && strings.ContainsAny(cmd, "$`%!") {
+		return "PowerShell: " + cmd
+	}
+	return cmd
+}
+
 // printUninstallNextSteps suggests syncing, undoing the uninstall and, when
 // the skill came from a remote source, reinstalling it later.
-func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, source string) {
+func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, reinstall string) {
 	cleanupUninstallTrash(mode)
 	name := target.name
 	next := append(mode.syncSteps("it", target),
 		"skillshare trash restore "+name+mode.reinstallFlags, "undo",
 	)
-	if source != "" {
-		next = append(next, "skillshare install "+source+mode.reinstallFlags, "reinstall it later")
+	if reinstall != "" {
+		next = append(next, reinstall, "reinstall it later")
 	}
 	ui.Next(next...)
 }
@@ -212,10 +260,14 @@ func printUninstallNextSteps(mode *uninstallMode, target *uninstallTarget, sourc
 // targets. Uninstall cannot remove a linked folder or a mount point that it
 // left empty, and a plain sync keeps links and copies of what was in one.
 func (m *uninstallMode) syncSteps(pronoun string, removed ...*uninstallTarget) []string {
-	steps := []string{"skillshare sync", m.syncNote(pronoun)}
+	scope := " --global"
+	if m.project {
+		scope = " --project"
+	}
+	steps := []string{"skillshare sync" + scope, m.syncNote(pronoun)}
 	for _, t := range removed {
 		if folder := utils.EmptyFolderAt(t.path); folder != "" {
-			return append(steps, "skillshare sync --force", fmt.Sprintf("only if sync keeps %s because %s is empty now; also replaces skills you edited in your targets", pronoun, shortenPath(folder)))
+			return append(steps, "skillshare sync --force"+scope, fmt.Sprintf("only if sync keeps %s because %s is empty now; also replaces skills you edited in your targets", pronoun, shortenPath(folder)))
 		}
 	}
 	return steps
@@ -237,6 +289,47 @@ func cleanupUninstallTrash(mode *uninstallMode) {
 	if n, _ := trash.Cleanup(mode.trashDir, 0); n > 0 {
 		ui.Note(fmt.Sprintf("Cleaned up %d expired trash item%s", n, pluralS(n)))
 	}
+}
+
+// Keep each source-disabled skill and every folder containing it. A repo's
+// own ignore rules do not protect it from being removed as a unit.
+func disabledSkillDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) map[string]bool {
+	matcher := skillignore.ReadMatcher(mode.sourceDir)
+	held := map[string]bool{}
+	for _, d := range discovered {
+		if d.Disabled && matcher.Match(d.RelPath, true) {
+			for dir := d.RelPath; dir != "."; dir = path.Dir(dir) {
+				held[dir] = true
+			}
+		}
+	}
+	return held
+}
+
+// uninstallAllDir picks the highest removable ancestor without splitting
+// a tracked checkout or removing part of a protected linked folder.
+func (mode *uninstallMode) uninstallAllDir(d sync.DiscoveredSkill, held map[string]bool) string {
+	if d.Disabled {
+		return ""
+	}
+	dir := d.RelPath
+	root, _, _ := strings.Cut(dir, "/")
+	if !held[root] {
+		return root
+	}
+	if _, followed := mode.walk.Follow.Resolve(filepath.Join(mode.sourceDir, root)); followed {
+		return ""
+	}
+	if repo, ok := install.TrackedAncestor(mode.sourceDir, d.RelPath, mode.walk.Follow); ok {
+		dir = repo
+	}
+	if held[dir] {
+		return ""
+	}
+	for parent := path.Dir(dir); parent != "." && !held[parent]; parent = path.Dir(dir) {
+		dir = parent
+	}
+	return dir
 }
 
 // runUninstallSkills resolves, checks, confirms and removes skills for either
@@ -266,7 +359,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		if !opts.jsonOutput {
 			sp = ui.StartSpinner("Discovering skills...")
 		}
-		discovered, _, err := sync.DiscoverSourceSkillsLite(mode.sourceDir, mode.walk)
+		discovered, err := sync.DiscoverSourceSkillsAll(mode.sourceDir, mode.walk)
 		if err != nil {
 			if sp != nil {
 				sp.Fail("Discovery failed")
@@ -287,12 +380,19 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			}
 			return noSkillsErr
 		}
-		// Collect unique top-level directories to avoid nested skill duplication
+		held := disabledSkillDirs(discovered, mode)
 		topDirs := map[string]bool{}
 		for _, d := range discovered {
-			topDirs[topLevelDir(d.RelPath)] = true
+			if dir := mode.uninstallAllDir(d, held); dir != "" {
+				topDirs[dir] = true
+			}
 		}
+		dirs := make([]string, 0, len(topDirs))
 		for dir := range topDirs {
+			dirs = append(dirs, dir)
+		}
+		slices.Sort(dirs)
+		for _, dir := range dirs {
 			skillPath := filepath.Join(mode.sourceDir, dir)
 			targets = append(targets, &uninstallTarget{
 				name:          dir,
@@ -306,17 +406,22 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	for _, name := range opts.skillNames {
 		// Glob pattern matching (e.g. "core-*", "_team-?")
 		if mode.globs && isGlobPattern(name) {
-			globMatches, globErr := resolveUninstallByGlob(name, mode.sourceDir, mode.walk)
+			globMatches, globErr := exactOrGlob(name, mode.exactly, func() ([]*uninstallTarget, error) {
+				matches, err := resolveUninstallByGlob(name, mode.sourceDir, mode.walk)
+				if err != nil {
+					return nil, err
+				}
+				if len(matches) == 0 {
+					return nil, errors.New("no skills match pattern")
+				}
+				if !opts.jsonOutput {
+					ui.Note(fmt.Sprintf("Pattern '%s' matched %s", name, plural(len(matches), "item")))
+				}
+				return matches, nil
+			})
 			if globErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, globErr))
 				continue
-			}
-			if len(globMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
-				continue
-			}
-			if !opts.jsonOutput {
-				ui.Note(fmt.Sprintf("Pattern '%s' matched %s", name, plural(len(globMatches), "item")))
 			}
 			for _, t := range globMatches {
 				if !seen[t.path] {
@@ -371,7 +476,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			return jsonError(globErr)
 		}
 		ui.Warning("It looks like '*' was expanded by your shell into file names.")
-		ui.Note("To uninstall all skills, use: skillshare uninstall --all")
+		ui.Note("To uninstall all enabled skills, use: skillshare uninstall --all")
 		return globErr
 	}
 
@@ -407,6 +512,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		var noTargetsErr error
 		if len(resolveWarnings) > 0 {
 			noTargetsErr = fmt.Errorf("no valid skills to uninstall")
+		} else if opts.all {
+			noTargetsErr = errors.New("no skills to uninstall (--all keeps disabled skills)")
 		} else {
 			noTargetsErr = fmt.Errorf("no skills found")
 		}
@@ -424,15 +531,51 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 	checks := uninstall.Preflight(checkItems, mode.options())
+	var linkedRoots []error
 	for _, err := range checks {
 		var gitErr *uninstall.StatusError
 		if err == nil || errors.Is(err, uninstall.ErrDirty) || errors.As(err, &gitErr) {
 			continue // tracked-repo state, reported in the pre-flight phase
 		}
+		if errors.Is(err, sourcefs.ErrLinkedSkillRoot) {
+			linkedRoots = append(linkedRoots, err)
+			continue
+		}
 		if opts.jsonOutput {
 			return jsonError(err)
 		}
 		return err
+	}
+	if len(linkedRoots) > 0 {
+		if len(targets) == 1 && len(resolveWarnings) == 0 {
+			err := linkedRoots[0]
+			if opts.jsonOutput {
+				return jsonError(err)
+			}
+			return err
+		}
+		keptTargets := make([]*uninstallTarget, 0, len(targets)-len(linkedRoots))
+		keptChecks := make([]error, 0, len(checks)-len(linkedRoots))
+		for i, err := range checks {
+			if errors.Is(err, sourcefs.ErrLinkedSkillRoot) {
+				resolveWarnings = append(resolveWarnings, err.Error())
+				if !opts.jsonOutput {
+					ui.Warning("Skipping %s", err.Error())
+				}
+				continue
+			}
+			keptTargets = append(keptTargets, targets[i])
+			keptChecks = append(keptChecks, err)
+		}
+		targets = keptTargets
+		checks = keptChecks
+		if len(targets) == 0 {
+			noTargetsErr := fmt.Errorf("no valid skills to uninstall")
+			if opts.jsonOutput {
+				return jsonError(noTargetsErr)
+			}
+			return noTargetsErr
+		}
 	}
 
 	// --- Phase 3: DISPLAY ---
@@ -538,7 +681,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	if opts.dryRun {
 		if opts.jsonOutput {
 			dryRunNames, records := uninstallNames(targets)
-			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, start, nil)
+			logUninstallOp(mode.configPath, uninstallOpNames(rawArgs), 0, records, true, false, start, nil)
 			return jsonResult(dryRunNames, records, resolveWarnings, preflightSkipped, true, nil)
 		}
 		names := make([]string, len(targets))
@@ -564,8 +707,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			if line := mode.dryRunGitignore(t); line != "" {
 				ui.Note(line)
 			}
-			if entry := mode.store.Get(t.name); entry != nil && entry.Source != "" {
-				ui.Note("reinstall with skillshare install " + entry.Source + mode.reinstallFlags)
+			if cmd := mode.reinstallCommand(t); cmd != "" {
+				ui.Note("reinstall with " + cmd)
 			}
 		}
 		fmt.Println()
@@ -602,9 +745,9 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 
 	// --- Phase 6: EXECUTE ---
 	batch := len(targets) > 1
-	var singleSource string // reinstall source of a single target
-	if entry := mode.store.Get(targets[0].name); !batch && entry != nil {
-		singleSource = entry.Source
+	var reinstall string
+	if !batch && !opts.jsonOutput && !targets[0].declaration {
+		reinstall = mode.reinstallCommand(targets[0])
 	}
 	var sp *ui.Spinner
 	if batch && !opts.jsonOutput {
@@ -663,7 +806,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	if !batch && !opts.jsonOutput && len(succeeded) == 1 && !succeeded[0].declaration {
-		printUninstallNextSteps(mode, succeeded[0], singleSource)
+		printUninstallNextSteps(mode, succeeded[0], reinstall)
 	}
 
 	var finalErr error
@@ -673,11 +816,12 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	// Partial failure: report but exit success (skip & continue)
 
 	removedNames, records := uninstallNames(succeeded)
+	incomplete := len(failed) > 0 || preflightSkipped > 0 || len(resolveWarnings) > 0
 	opNames, removed := uninstallOpNames(rawArgs), len(succeeded)
-	if len(failed)+preflightSkipped+len(resolveWarnings) == 0 && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
+	if !incomplete && slices.ContainsFunc(succeeded, func(t *uninstallTarget) bool { return t.wholeFolder }) {
 		removed = max(removed, len(opNames)) // one folder can cover several names
 	}
-	logUninstallOp(mode.configPath, opNames, removed, records, false, start, finalErr)
+	logUninstallOp(mode.configPath, opNames, removed, records, false, incomplete, start, finalErr)
 
 	if opts.jsonOutput {
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)

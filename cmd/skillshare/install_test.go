@@ -244,6 +244,61 @@ func TestFilterSkillsByName_ExactTakesPriorityOverGlob(t *testing.T) {
 
 // --- applyExclude glob tests ---
 
+func TestRepeatedInstallAndInitFlags(t *testing.T) {
+	s, _, err := parseInstallArgs([]string{"owner/repo", "-s", "one,two", "--skill", "three", "--exclude", "x", "--exclude", "y,z"})
+	if err != nil || strings.Join(s.opts.Skills, ",") != "one,two,three" || strings.Join(s.opts.Exclude, ",") != "x,y,z" {
+		t.Errorf("skill filters: %+v %v", s, err)
+	}
+	a, _, err := parseInstallArgs([]string{"owner/repo", "-a", "one", "--agent", "two,three"})
+	if err != nil || strings.Join(a.opts.AgentNames, ",") != "one,two,three" {
+		t.Errorf("agents: %+v %v", a, err)
+	}
+	args := []string{"--targets", "claude,codex", "--targets", "codex,cursor"}
+	g, err := parseInitArgs(args)
+	if err != nil || g.targetsArg != "claude,codex,cursor" {
+		t.Errorf("global: %+v %v", g, err)
+	}
+	p, _, err := parseProjectInitArgs(args)
+	if err != nil || strings.Join(p.targets, ",") != "claude,codex,cursor" {
+		t.Errorf("project: %+v %v", p, err)
+	}
+}
+
+func TestOverlappingSkillSelectors(t *testing.T) {
+	skills := []install.SkillInfo{{Name: "foo", Path: "tools/foo"}}
+	got, missing := filterSkillsByName(skills, []string{"foo", "fo*", "oo"})
+	if len(missing) > 0 || len(got) != 1 || got[0] != skills[0] {
+		t.Fatalf("got %v, missing %v", got, missing)
+	}
+}
+
+// A skill named like a pattern is excluded alone.
+func TestApplyExclude_ExactNameWins(t *testing.T) {
+	skills := []install.SkillInfo{{Name: "b[2]"}, {Name: "b2"}, {Name: "c3"}}
+	for _, tc := range []struct {
+		selected      []install.SkillInfo
+		exclude, left string
+		unmatched     string
+	}{
+		{skills, "b[2]", "b2, c3", ""},
+		{skills, "b[2],c?", "b2", ""},
+		{skills, "B?,c?", "b[2]", ""},
+		{skills, "B2,B2", "b[2], b2, c3", "B2"},      // a plain name is matched as written
+		{skills, "./b[2]", "b[2], b2, c3", "./b[2]"}, // like ./b2, a path is not a name
+		{skills[1:], "b[2]", "b2, c3", "b[2]"},       // --skill left b[2] out
+	} {
+		var summary installLogSummary
+		filtered := summary.applyExclude(tc.selected, skills, strings.Split(tc.exclude, ","))
+		if got := skillNames(filtered); got != tc.left {
+			t.Errorf("--exclude %s left %s, want %s", tc.exclude, got, tc.left)
+		}
+		want := "--exclude matched no selected skills: " + tc.unmatched
+		if got := strings.Join(summary.Warnings, ""); got != want && (got != "" || tc.unmatched != "") {
+			t.Errorf("--exclude %s: warnings = %q", tc.exclude, summary.Warnings)
+		}
+	}
+}
+
 func TestApplyExclude_GlobPattern(t *testing.T) {
 	skills := []install.SkillInfo{
 		{Name: "keep-a", Path: "keep-a"},
@@ -251,7 +306,7 @@ func TestApplyExclude_GlobPattern(t *testing.T) {
 		{Name: "test-two", Path: "test-two"},
 	}
 
-	filtered := applyExclude(skills, []string{"test-*"})
+	filtered := new(installLogSummary).applyExclude(skills, skills, []string{"test-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}
@@ -268,7 +323,7 @@ func TestApplyExclude_MixedExactAndGlob(t *testing.T) {
 		{Name: "extra", Path: "extra"},
 	}
 
-	filtered := applyExclude(skills, []string{"extra", "drop-*"})
+	filtered := new(installLogSummary).applyExclude(skills, skills, []string{"extra", "drop-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}

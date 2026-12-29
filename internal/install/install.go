@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcewalk"
@@ -36,6 +37,10 @@ type InstallOptions struct {
 	SourceDir        string            // Skills root dir for centralized metadata (set by caller)
 	Lock             *Lock             // Pinned commits for InstallFromConfig (project mode); nil = follow the branch
 	Moved            map[string]string // What FollowTeamMoves moved before InstallFromConfig: new path -> old path
+
+	// Committed reports the skills whose files came with the project from Git,
+	// for InstallFromConfig; nil = none.
+	Committed func(name string) bool
 
 	ParseOptions ParseOptions // Explicit credential host policy for existing checkouts
 
@@ -71,6 +76,15 @@ type InstallOptions struct {
 	// the source's own path is gone, only this folder may stand in for it: another
 	// skill of the same name is not the installed one.
 	recordedSubdir string
+	// UpdateAll marks an update of everything, which nobody aimed at one item. A
+	// folder of skills is then left alone when its source has not changed, and
+	// refused with a FolderKeptError when the update would delete one of its
+	// skills or bring one back.
+	UpdateAll       bool
+	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
+	// unlessAt stops an install whose fetch is what this entry records, before
+	// anything is copied or audited; its action is then "up-to-date".
+	unlessAt *MetadataEntry
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
 	noBaseline          bool
@@ -476,6 +490,7 @@ func InstallTrackedRepo(source *Source, sourceDir string, opts InstallOptions) (
 	if err := checkRecordable(sourceDir, opts); err != nil {
 		return nil, err
 	}
+	opts.SourceDir = sourceDir // callers may name the skills folder for an agent repository
 	return installTrackedRepoImpl(source, sourceDir, opts)
 }
 
@@ -493,6 +508,14 @@ func GetTrackedRepos(sourceDir string, walk ...sourcewalk.Options) ([]string, er
 		opts = walk[0]
 	}
 	return getTrackedReposImpl(sourceDir, opts, false)
+}
+
+// GetTrackedAgentRepos is GetTrackedRepos for an agents source.
+func GetTrackedAgentRepos(agentsDir string) ([]string, error) {
+	repos, err := GetTrackedRepos(agentsDir)
+	return slices.DeleteFunc(repos, func(repo string) bool {
+		return !IsAgentCheckout(filepath.Join(agentsDir, filepath.FromSlash(repo)))
+	}), err
 }
 
 // AllTrackedRepos is GetTrackedRepos for a caller that must not miss one: it

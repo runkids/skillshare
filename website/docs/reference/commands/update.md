@@ -77,7 +77,7 @@ flowchart TD
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
 | `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#handling-conflicts) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes or checking upstream. A skill whose local source is missing or holds no skill anymore is reported as an error, and the exit code is non-zero |
 | `--skip-audit` | Skip the security audit gate |
 | `--audit-threshold <t>`, `--threshold <t>`, `-T <t>` | Override update audit block threshold (`critical|high|medium|low|info`; shorthand: `c|h|m|l|i`, plus `crit`, `med`) |
 | `--diff` | Show file-level change summary after skill/repo update |
@@ -173,9 +173,12 @@ Use the `agents` kind selector when you only want to update standalone `.md` age
 ```bash
 skillshare update agents reviewer
 skillshare update agents --group team
+skillshare update agents reviewer -G team  # Update one agent plus all agents in team/
 skillshare update agents --all -T high
 skillshare update agents --all --json
 ```
+
+Names and groups can be combined: every agent matched by either is updated once. One unmatched agent name or group fails the whole command; an unmatched skill name only warns when others match.
 
 Agent updates follow the same audit gate as skills:
 
@@ -199,6 +202,7 @@ If a skill or tracked repo fails to update, the command reports the reason, cont
 Skill names support glob patterns (`*`, `?`, `[...]`) for batch operations:
 
 ```bash
+skillshare update "core-*" -p           # Update matching skills in a project
 skillshare update "core-*"              # Update all skills matching core-*
 skillshare update "_team-?"             # Single-character wildcard
 skillshare update "core-*" "util-*"     # Multiple patterns
@@ -207,6 +211,8 @@ skillshare update "core-*" "util-*"     # Multiple patterns
 Glob patterns match against the **basename** (last path component) of each skill or tracked repo. For example, `"react-*"` matches `frontend/react-hooks` because the basename is `react-hooks`.
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
+
+An exact name wins over a pattern. With skills named `b[2]` and `b2`, `update "b[2]"` updates only `b[2]`.
 
 :::tip Shell glob protection
 Always quote glob patterns (`"core-*"`) to prevent your shell from expanding `*` into file names in the current directory.
@@ -245,9 +251,9 @@ skillshare update --all
 
 This updates:
 1. All tracked repositories (git pull)
-2. All skills with source metadata (reinstall when upstream changed). A local folder installed with several skills is updated as one item. See [Folders Skipped by `--all`](#folders-skipped-by---all).
+2. All skills with source metadata (reinstall when upstream changed). A folder installed with several skills, from a local path or a repository, is updated as one item. See [Folders Skipped by `--all`](#folders-skipped-by---all).
 
-`update --all` and `update --group` group remote skills by repository and clone each repository once. They leave alone any skill whose folder did not change upstream and count it as up to date. A skill whose folder contains a symlink is the exception: its files can change without the folder changing, so it is reinstalled whenever the upstream commit moves. A skill installed through a link to a folder, such as `.agents/skills/<name>`, is compared by the folder the link leads to. Several skills named in one command work the same way. Use `--force` to reinstall every skill anyway. A single skill is always reinstalled. A reinstall from a repository subfolder that brings the same files leaves `.metadata.json` as it was, so a skills source under Git stays clean. A skill whose files you changed since install is skipped in every case until you add `--merge` or `--force` (see [Handling Conflicts](#handling-conflicts)). When a repository cannot be fetched, its skills count as skipped and `update` prints a warning naming the repository and the error, with any credentials in the URL removed.
+`update --all` and `update --group` group remote skills by repository and fetch from each repository once. They download only the folders of the skills to reinstall, so a large repository takes no longer than its skills need. The whole repository is cloned only when that is not enough: a skill at the repository root, a skill installed through a link or with links to files outside its folder, or a Git version or server that cannot download single folders. They leave alone any skill whose folder did not change upstream and count it as up to date. A skill whose folder contains a symlink is the exception: its files can change without the folder changing, so it is reinstalled whenever the upstream commit moves. A skill installed through a link to a folder, such as `.agents/skills/<name>`, is compared by the folder the link leads to. Several skills named in one command work the same way. Use `--force` to reinstall every skill anyway. A single skill is always reinstalled. A reinstall from a repository subfolder that brings the same files leaves `.metadata.json` as it was, so a skills source under Git stays clean. A skill whose files you changed since install is skipped in every case until you add `--merge` or `--force` (see [Handling Conflicts](#handling-conflicts)). When a repository cannot be fetched, its skills count as skipped and `update` prints a warning naming the repository and the error, with any credentials in the URL removed.
 
 Only one skillshare process updates a git checkout at a time. When another `update` or dashboard is already updating the same tracked repo or git-installed skill, the update waits for it to finish. After a minute it gives up with `another skillshare process is still updating <path>`.
 
@@ -295,14 +301,21 @@ In global mode, you can instead run `skillshare uninstall <name> -g` to remove a
 
 ### Folders Skipped by `--all`
 
-Updating a local folder that holds several skills replaces all of it. `update --all` therefore leaves it as it is, with `--force` too, and says why when:
+Updating a folder that holds several skills replaces all of it, whether it came from a local path or a repository. `update --all` therefore leaves it as it is, with `--force` too, and says why when:
 
 - it contains a skill it was not installed with, a Git repository, or a link to a folder
 - a skill it was installed with was uninstalled, moved out or deleted, and is still in its source
-- its source no longer has one of the skills, for example because a disk is not mounted
+- its source no longer has one of the skills, or any skills at all, for example because a disk is not mounted
 - its install record does not list its files, as in very old installs
+- it was installed without a skill, which older versions allowed with a warning; `skillshare uninstall <name>` removes it
 
-A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That also deletes skills and Git repositories you added to the folder by hand, and brings back the skills you removed. It is refused while the folder contains a separately installed skill, or when its source has no skills at all. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
+A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That brings back the skills you removed and deletes the ones its source no longer has. A folder from a repository also needs `--force` when you changed it, and taking a skill out counts as a change. It is refused, with `--force` too, while the folder contains anything it was not installed with from the first item above or a separately installed skill, or when its source has no skills at all. The same goes for `--group`. A very old install record does not list its files, so a skill that its source no longer has counts as added there: move it out too. To replace the folder together with the skills and Git repositories you added by hand, which deletes them, install it again with `skillshare install <source> --force` and the same `--into`. Updating an entire local collection without a root `SKILL.md` still replaces edited files and removes additions.
+
+For an individual skill installed from a local path (including `-s`), `check` reports **modified** if the installed copy differs from its recorded hashes. Use `check <name> --diff` to list changed files. Updates skip it even with `--merge` because there is no recorded commit. Save your edits elsewhere before using `update <name> --force` to replace the copy.
+
+The dashboard follows the same rules for **Update all** and **Update N selected**. **Update** in the menu of the folder's row replaces the folder, as naming it does.
+
+`--dry-run` downloads nothing. Its preview therefore lists a repository's folder as one that would be updated even when the update will skip it because the repository no longer has one of its skills.
 
 ## Unpacked Plugin Skills
 
@@ -359,6 +372,8 @@ skillshare check --all
 # ! old-skill  stale — no longer in the upstream repository
 ```
 
+A folder installed with several skills is stale only when the whole folder is gone from its repository. `--prune` then moves all of it to the trash. It leaves a folder you changed alone until you add `--force`, and one that holds a skill, a Git repository or a link to a folder that you added in every case.
+
 :::note
 Tracked repositories (`_repo`) are not affected by `--prune`. When a tracked repo removes a skill internally, `sync` automatically cleans up orphan symlinks via `PruneOrphanLinks`.
 :::
@@ -405,7 +420,7 @@ skillshare update --all --skip-audit
 
 ### Accepted Findings {#accepted-findings}
 
-When you override the gate with `--force` (or answer `y` at the prompt), the findings you accepted are recorded in `.metadata.json` under `audit_accepted`. Later updates of the same skill no longer block on those exact findings, so you do not have to repeat `--force` on every `update --all`. Force Retry on the dashboard's **Updates** tab records them the same way, and both honor findings accepted from either one. `skillshare audit --respect-accepted` and the dashboard's **Audit** page honor them too; see [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings).
+When you override the gate with `--force` (or answer `y` at the prompt), the findings you accepted are recorded in `.metadata.json` under `audit_accepted`. Later updates of the same skill no longer block on those exact findings, so you do not have to repeat `--force` on every `update --all`. Force Retry on the dashboard's **Updates** tab records them the same way, and both honor findings accepted from either one. `skillshare audit --respect-accepted` and the dashboard's **Audit** page honor them too, and the Audit page can accept a single finding or take an acceptance back; see [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings).
 
 ```
   1 previously accepted finding skipped
@@ -484,6 +499,8 @@ A skill installed from a repository is protected the same way. When its files no
 ```bash
 skillshare update my-skill --force
 ```
+
+When you specify `-g` or `-p`, the commands suggested by `update` and `check` keep that scope. Inside a project, use `skillshare update my-skill --force -g` to discard only the global edits. Omitting `-g` would discard the project edits instead.
 
 To keep your edits and take the upstream changes as well, use `--merge` instead; see [Merging upstream changes](#merging-upstream-changes).
 

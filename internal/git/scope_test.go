@@ -328,6 +328,11 @@ func TestWriteScopeGitignore_FreshNonRootOmitsConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readGitignore(t, dir)
+	for _, rule := range []string{"__pycache__/", "*.pyc"} {
+		if !gitignoreHasEntry(got, rule) {
+			t.Errorf("missing %q in %q", rule, got)
+		}
+	}
 	if strings.Contains(got, "config.yaml") {
 		t.Errorf("non-root .gitignore must not mention config.yaml, got:\n%s", got)
 	}
@@ -667,7 +672,7 @@ func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			subs := []string{"plain", "with space", filepath.Join("group", "inner")}
+			subs := []string{"plain", "日本語 with space", filepath.Join("group", "inner")}
 			for _, rel := range subs {
 				sub := filepath.Join(dir, rel)
 				if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -1198,9 +1203,49 @@ func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	writeLeftover(t, filepath.Join(sub, "__pycache__"))
 	got, err := PreviewStatus(dir, SourcePathspec(dir, dir)...)
 
-	if err != nil || strings.Contains(got, ".skillignore.local") {
+	if err != nil || strings.Contains(got, ".skillignore.local") || strings.Contains(got, "__pycache__") {
 		t.Errorf("preview = %q, %v", got, err)
+	}
+}
+
+func TestInitScopeRepoPreservesAttributes(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		existing, pulling, custom bool
+	}{
+		{"existing repo", true, false, false},
+		{"connecting remote", false, true, false},
+		{"custom rules", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.existing {
+				gitExec(t, dir, "init")
+			}
+			path := filepath.Join(dir, ".gitattributes")
+			const custom = "*.md text eol=lf\n"
+			if tc.custom {
+				if err := os.WriteFile(path, []byte(custom), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := InitScopeRepo(dir, "skills", tc.pulling); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if tc.custom {
+				if local, err := HasLocalContent(dir); err != nil || !local {
+					t.Fatalf("custom attributes must count as local content: %v, %v", local, err)
+				}
+				if err != nil || string(data) != custom {
+					t.Fatalf("existing rules changed: %q, %v", data, err)
+				}
+			} else if !os.IsNotExist(err) {
+				t.Fatalf("unexpected attributes: %q, %v", data, err)
+			}
+		})
 	}
 }

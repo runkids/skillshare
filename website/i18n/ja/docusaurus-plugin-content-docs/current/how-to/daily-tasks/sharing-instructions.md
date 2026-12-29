@@ -82,7 +82,7 @@ skillshare が把握しているファイルは次のとおりです。
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（先頭 6,000 文字） | `AGENTS.md` | いいえ |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | いいえ |
 
-`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode など上記の一部の `~/.config` パスは移動します。[`~/.config` 配下の Target](../../reference/targets/supported-targets.md#targets-under-config) を参照してください。
+`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode の `~/.config/opencode/AGENTS.md` や、`CLAUDE_CONFIG_DIR` を設定した場合の `~/.claude/CLAUDE.md` など、上記の一部のパスは移動します。[`~/.config` 配下の Target](../../reference/targets/supported-targets.md#targets-under-config) と[各ツール独自のフォルダ変数](../../reference/targets/supported-targets.md#tool-folder-variables)を参照してください。
 
 Claude、Codex、Pi の[別のアカウント](../../reference/targets/configuration.md#agent-config-dir)は、
 自身の Config ディレクトリ内の同じファイル（例: `~/.claude-work/CLAUDE.md`）を読みます。その他の
@@ -108,6 +108,8 @@ Cline や Warp Agent CLI など、`~/.agents/AGENTS.md` そのものを読むツ
 Gemini CLI、Pi は自身のファイルを読みます。
 
 ## CLAUDE.md を AGENTS.md に変換する {#convert-claudemd-to-agentsmd}
+
+`~/.codex/AGENTS.md` が `~/.claude/CLAUDE.md` へのリンクの場合、Codex が未設定でもダッシュボードにはこのファイルを読むツールとして表示されます。Codex にはインポート行しか見えないため、このグローバルファイルではインポートを選べません。
 
 Target のタブで **変換…** をクリックすると、その内容を他のツールでも読めるようにできます。このボタンは、
 ファイルに移動する内容があり、まだ `AGENTS.md` ではない場合に表示されます。ダイアログは何かを書き込む前に
@@ -219,7 +221,7 @@ URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リ�
 
 複数の共有ファイルには `prepend`、`append`、対応する場合は `import` を使えます。
 
-ターゲットやほかの場所のモードを切り替えると、ダイアログで変更前後を比較できます。確定後に書き込みます。ターゲット画面で **変更** から別の共有ファイルに切り替えても `prepend` または `append` は維持されます。 `import` に戻すと、前回の `import` モードの自分の内容（未使用なら接続前の内容）が import ブロックとともに戻ります。
+ターゲットやほかの場所のモードを切り替えると、ダイアログで変更前後を比較できます。確定後に書き込みます。ターゲット画面で **変更** から別の共有ファイルに切り替えても `prepend` または `append` は維持されます。 リンクやコピーから `import`、`prepend`、`append` に戻すと、管理ブロックの外で最後に編集した内容が残ります。
 
 Windows では、ファイルがフォルダーとして作成されたリンクになっている Target に警告が表示されます。
 ツールはこのファイルを読めません。`copy` に切り替える（または `skillshare sync extras` を実行する）と

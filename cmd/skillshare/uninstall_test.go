@@ -48,7 +48,7 @@ func TestUninstall_ResultOutput(t *testing.T) {
 		if dryRun {
 			count = 0
 		}
-		logUninstallOp(cfgPath, []string{"_record", "plain", "_restored"}, count, records, dryRun, time.Now(), nil)
+		logUninstallOp(cfgPath, []string{"_record", "plain", "_restored"}, count, records, dryRun, false, time.Now(), nil)
 		entries, err := oplog.Read(cfgPath, oplog.OpsFile, 1)
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("read uninstall log: %v %v", entries, err)
@@ -295,10 +295,11 @@ func TestResolveGroupSkills_GroupRoot(t *testing.T) {
 	}
 }
 
-func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
+func TestUninstallResolvers_SkipStagingDirsAndDependencies(t *testing.T) {
 	src := t.TempDir()
 	for _, dir := range []string{
 		"group/guide",
+		"group/guide/node_modules/pkg",
 		"group/.skillshare-guide.old.dnrfdebdvb94",
 		".skillshare-group.old.dnrfdebdvb94/guide",
 	} {
@@ -306,6 +307,9 @@ func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
 		os.WriteFile(filepath.Join(src, dir, "SKILL.md"), []byte("---\nname: guide\n---\n"), 0644)
 	}
 
+	if rel, err := resolveNestedSkillDir(src, "pkg", "source", sourcewalk.Options{}); err == nil {
+		t.Errorf("dependency matched by name: %q", rel)
+	}
 	if rel, err := resolveNestedSkillDir(src, "guide", "source", sourcewalk.Options{}); err != nil || rel != "group/guide" {
 		t.Errorf("by name: got %q, %v; want group/guide", rel, err)
 	}

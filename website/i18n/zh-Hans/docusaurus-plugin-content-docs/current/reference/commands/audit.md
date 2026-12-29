@@ -46,13 +46,13 @@ skillshare audit --respect-accepted
 skillshare audit --respect-accepted --threshold high --format json
 ```
 
-你在 `install` 或 `update` 时用 `--force` 接受的 findings 会记录在 `.metadata.json` 中（见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)）。普通的 `audit` 仍会因它们而失败。加上 `--respect-accepted` 后，audit 会像 update 的 gate 一样套用这些接受记录：findings 仍留在报告中，但不再导致失败。其余 findings 都低于阈值的资源计为警告；只要没有其他 finding 达到阈值，退出码就是 `0`。内容改变的 finding 需要重新接受。
+你在 `install` 或 `update` 时用 `--force` 接受，或在仪表板的 [Audit 页面](#web-ui)接受的 findings 会记录在 `.metadata.json` 中（见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)）。普通的 `audit` 仍会因它们而失败。加上 `--respect-accepted` 后，audit 会像 update 的 gate 一样套用这些接受记录：findings 仍留在报告中，但不再导致失败。其余 findings 都低于阈值的资源计为警告；只要没有其他 finding 达到阈值，退出码就是 `0`。内容改变的 finding 需要重新接受。
 
 已接受的 findings 在每种输出格式中都有标记：
 
 | 格式 | 标记 |
 |------|------|
-| 文本与 TUI | finding 下方显示 `accepted earlier with --force`；文本摘要会多一行 **Accepted** |
+| 文本与 TUI | finding 下方显示 `accepted earlier`；文本摘要会多一行 **Accepted** |
 | JSON | finding 带有 `"acknowledged": true`；`summary.accepted` 统计其数量，`summary.critical` 等严重程度计数不包含它们 |
 | Markdown | 消息后加上 `(accepted earlier)`；摘要表会多一行 **Accepted** |
 | SARIF | 一条 kind 为 `external` 的 `suppressions` |
@@ -227,7 +227,7 @@ skillshare install /path/to/skill --skip-audit
 
 `skillshare update` 会将 tracked 仓库拉取到隔离的候选副本中，并在发布前运行安全 audit。达到或超过当前阈值（默认为 `audit.block_threshold`，或通过 `--audit-threshold` / `--threshold` / `-T` 覆盖）的发现结果会阻止发布，除非明确接受；拒绝时实际 checkout 保持不变。详情参见 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
 
-用 `--force` 接受的 findings 会针对该 skill 被记住。接受密钥忽略行号，并包含规则、文件、匹配文本及检测器专属证据。对于 `whitespace-padding`，填充隐藏的内容变化会生成新密钥；密度 finding 使用文件中所有符合条件的内容作为证据。详情参见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
+用 `--force` 或在仪表板的 Audit 页面接受的 findings 会针对该 skill 被记住。接受密钥忽略行号，并包含规则、文件、匹配文本及检测器专属证据。对于 `whitespace-padding`，填充隐藏的内容变化会生成新密钥；密度 finding 使用文件中所有符合条件的内容作为证据。详情参见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
 
 当通过 install 更新 tracked 仓库时（`skillshare install <repo> --track --update`），会使用相同的阈值策略（`audit.block_threshold` 或 `--audit-threshold` / `--threshold` / `-T`）。
 
@@ -321,7 +321,9 @@ skillshare ui
 
 Dashboard 页面包含一个 Security Audit 区块，提供快速扫描摘要。
 
-Audit 页面始终套用[已接受的 findings](#accepted-findings)：以淡化样式显示并注明之前已用 `--force` 接受，计入 **已接受** 而非原本的严重程度，且不计为已阻止。取消勾选 **显示已接受** 即可隐藏。skill 的 Audit 标签页会把它们收合在单独的展开按钮后面，仪表板的“需要处理”卡片不把它们计入高风险数量。
+Audit 页面始终套用[已接受的 findings](#accepted-findings)：以淡化样式显示并注明之前已接受，计入 **已接受** 而非原本的严重程度，且不计为已阻止。取消勾选 **显示已接受** 即可隐藏。skill 的 Audit 标签页会把它们收合在单独的展开按钮后面，仪表板的“需要处理”卡片不把它们计入高风险数量。
+
+在 Audit 页面，**接受** 只接受该 skill 或 agent 的这一个 finding：规则仍会在所有地方运行，匹配文本一旦改变就会重新计入。**撤销接受** 会撤回接受记录，包括用 `--force` 记录的。同一文件中相同文本的多处匹配会一起接受、一起撤回（`whitespace-padding` 的每处匹配则各自独立）。没有引用文本的 finding（例如 `tier-stealth` 或 `disguised-executable`）在文件之后改变时仍维持接受，对话框会说明这一点。`content-*` 和 `low-analyzability` 不能在这里接受，因为那会隐藏之后的所有变更。针对整个 skill 的 finding（例如 `tier-stealth`）只对该 skill 接受。tracked 仓库、存放 skill 的文件夹、带有子 skill 的 skill 也会作为整体扫描，其中同样的 finding 仍会计入：更新这样的仓库需要用一次 `--force`（或 Updates 标签页的 **Force Retry**）。要对所有资源关闭某条规则，请用 **忽略规则**。
 
 ### 自定义规则编辑器
 
@@ -344,7 +346,7 @@ web dashboard 在 `/audit/rules` 提供了专门的 **Audit Rules** 页面，可
 
 扫描失败时，每种报告都会列出未扫描的对象和原因：Markdown 在 **Not Scanned** 下，JSON 在 `summary.scanFailures` 中，SARIF 则是一条 `executionSuccessful: false` 的 invocation。除非其他 findings 决定了风险，否则风险为 `unknown`，而不是 `clean`。
 
-使用 `--respect-accepted` 时，先前用 `--force` 接受的 findings 不计入 `1`。拒绝大型扫描确认会以 `0` 退出，不执行扫描。从 `list` 启动的审计使用相同的退出码。
+使用 `--respect-accepted` 时，先前已接受的 findings 不计入 `1`。拒绝大型扫描确认会以 `0` 退出，不执行扫描。从 `list` 启动的审计使用相同的退出码。
 
 扫描错误优先于发现结果；有可用结果时仍会输出部分结构化报告。
 
@@ -378,7 +380,7 @@ audit 会扫描 skill 目录中的文本类文件：
 | `--yes`, `-y` | 跳过大规模扫描确认提示（自动确认） |
 | `--quiet`, `-q` | 仅显示有发现结果的 skills 及摘要（隐藏干净的 ✓ 行） |
 | `--no-tui` | 禁用交互式 TUI，打印纯文本输出 |
-| `--respect-accepted` | 不因先前用 `--force` 接受的 findings 而失败，并将其标记为已接受。见 [已接受的 findings](#accepted-findings) |
+| `--respect-accepted` | 不因先前用 `--force` 或在仪表板接受的 findings 而失败，并将其标记为已接受。见 [已接受的 findings](#accepted-findings) |
 | `--init-rules` | 创建一个初始 `audit-rules.yaml`（遵循 `-p`/`-g`） |
 | `-h`, `--help` | 显示帮助 |
 

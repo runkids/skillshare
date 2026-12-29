@@ -117,6 +117,36 @@ targets:
 	}
 }
 
+func TestTargetRemove_RejectsNameWithAll(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			project := sb.SetupProjectDir("claude", "cursor")
+			cfg := filepath.Join(project, ".skillshare", "config.yaml")
+			if scope == "-g" {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + sb.CreateTarget("claude") +
+					"\n  cursor:\n    path: " + sb.CreateTarget("cursor") + "\n    mode: copy\n")
+				cfg = sb.ConfigPath
+			}
+			before := sb.ReadFile(cfg)
+			for _, args := range [][]string{
+				{"remove", "claude", "--all"},
+				{"remove", "--all", "claud", "--dry-run"},
+				{"rm", "-a", "cursor", "--force"},
+				{"remove", "", "--all"},
+			} {
+				result := sb.RunCLIInDir(project, append([]string{"target", scope}, args...)...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "--all cannot be used with a target name")
+				if sb.ReadFile(cfg) != before {
+					t.Fatalf("target %v changed the config", args)
+				}
+			}
+		})
+	}
+}
+
 func TestTargetRemove_All_RemovesAllTargets(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

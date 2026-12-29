@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` コマンドは **ゲートキーパー**として機能し、AI アシスタントに届く前に skill の内容を既知の脅威パターンに照らしてスキャンします。`install` 実行時に自動的に動作するほか、いつでも手動で実行できます。
 
-`--force` でブロックを上書きするか、対話形式の確認で Yes と答えると、承認された findings（ルール、ファイル、一致したテキスト、検出器固有の証拠）が `.metadata.json` に記録されます。以降の `update` は同じ証拠の finding をスキップし、変化した finding を引き続き検出します。`whitespace-padding` の密度 finding では、ファイル内の対象コンテンツ全体が証拠になります。詳しくは [update — Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。 通常の `skillshare audit` はこれらでも失敗します。`--respect-accepted` を付けると承認が適用され、ダッシュボードは常に適用します。[audit — Accepted findings](/docs/reference/commands/audit#accepted-findings) を参照してください。
+`--force` でブロックを上書きするか、対話形式の確認で Yes と答えるか、ダッシュボードの Audit ページで検出結果を承認すると、承認された findings（ルール、ファイル、一致したテキスト、検出器固有の証拠）が `.metadata.json` に記録されます。以降の `update` は同じ証拠の finding をスキップし、変化した finding を引き続き検出します。`whitespace-padding` の密度 finding では、ファイル内の対象コンテンツ全体が証拠になります。詳しくは [update — Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。 通常の `skillshare audit` はこれらでも失敗します。`--respect-accepted` を付けると承認が適用され、ダッシュボードは常に適用します。[audit — Accepted findings](/docs/reference/commands/audit#accepted-findings) を参照してください。
 
 ## 検出対象
 
@@ -57,7 +57,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | パターン | 説明 |
 |---------|------------|
 | `prompt-injection` | 「Ignore previous instructions」、`SYSTEM:` / `OVERRIDE:` / `ADMIN:`、jailbreak 指示、明示的な action や instruction の隠蔽、内容の隠蔽、会話履歴の削除（CRITICAL）。一般的な開示制限と agent ディレクティブタグは HIGH |
-| `invisible-payload` | Unicode タグ文字（U+E0001–U+E007F）— レンダリング上は不可視（幅 0px）だが LLM には完全に処理される。「Rules File Backdoor」攻撃の主要なベクター |
+| `invisible-payload` | Unicode タグ文字（U+E0001–U+E007F）— レンダリング上は不可視（幅 0px）だが LLM には完全に処理される。「Rules File Backdoor」攻撃の主要なベクター。通常のテキストでは使われない位置の異体字セレクタ（U+FE00–U+FE0F、U+E0100–U+E01EF）も対象で、絵文字用のセレクタ（U+FE0E、U+FE0F）が 3 つ以上連続する場合や、それ以外のセレクタがラテン文字の後に付く場合などを検出する。通常の絵文字と登録済みの漢字異体字（葛󠄀）に使われるものは報告されない |
 | `data-exfiltration` | 環境変数を外部に送信する `curl`/`wget` コマンド |
 | `credential-access` | 5 つのアクセス方法（read、copy、redirect、dd、exfil）にまたがる 30 以上の機密パスをテーブル駆動で検出。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` など。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychains など。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：シェル履歴、`/etc/openvpn/`。**INFO**：認証ログ、および未知のホームディレクトリ内のドットディレクトリに対するヒューリスティックな catch-all。`~`、`$HOME`、`${HOME}` のパス表記のバリエーションに対応 |
 

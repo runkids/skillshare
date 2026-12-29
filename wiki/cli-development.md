@@ -46,6 +46,7 @@ Most commands route through `parseModeArgs()` for global (`-g`) or project (`-p`
 - Structured-output stdout must remain machine-readable; progress, spinners, and diagnostics must not contaminate JSON.
 - When adding or changing a flag, inspect `--help`, completions, website command documentation, and tests.
 - Completions are five hand-written scripts (`cmd/skillshare/completion_{bash,zsh,fish,powershell,nushell}.go`) that do not read the CLI's dispatch, so they drift silently. Any new or renamed command, subcommand, or flag must be added to all five in the same change; the literal-content check in `tests/integration/completion_test.go` should name it. Installed completions are a copy, so users only see changes after rerunning `skillshare completion <shell> --install`.
+- Expand a pattern in a skill name with `exactOrGlob` (`cmd/skillshare/helpers.go`): an item called exactly that wins over what it matches.
 - Noninteractive automation should use explicit flags. Never treat `--force` as a universal prompt bypass.
 
 ## Mutating Behavior

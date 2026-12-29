@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -374,6 +375,42 @@ targets:
 		t.Errorf("expected config to contain %s, got:\n%s", newExtras, configContent)
 	}
 	result.AssertOutputNotContains(t, "plain sync keeps links")
+}
+
+func TestExtras_Source_ExpandsQuotedHome(t *testing.T) {
+	for _, tc := range []struct{ name, config, key string }{
+		{"legacy", "", "extras_source"},
+		{"sources", "sources:\n  extras: ~/old\n", "extras"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n" + tc.config)
+
+			sb.RunCLIInDir(t.TempDir(), "extras", "source", "~/shared", "-g").AssertSuccess(t)
+			want := tc.key + ": " + filepath.Join(sb.Home, "shared")
+			if got := sb.ReadFile(sb.ConfigPath); !strings.Contains(got, want) {
+				t.Fatalf("expected %q in config, got:\n%s", want, got)
+			}
+			sb.RunCLI("extras", "source", "-g").AssertAnyOutputContains(t, filepath.Join("~", "shared"))
+		})
+	}
+}
+
+func TestExtras_Source_PreservesRelativePaths(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"~team/shared", "missing/../shared"} {
+		sb.RunCLIInDir(dir, "extras", "source", path, "-g").AssertSuccess(t)
+		if got := sb.ReadFile(sb.ConfigPath); !strings.Contains(got, filepath.Join(dir, path)) {
+			t.Errorf("unexpected source for %q: %s", path, got)
+		}
+	}
 }
 
 // A plain sync skips the user's own link, so diff suggests only --force for it.
@@ -1687,6 +1724,84 @@ func TestExtrasList_SymlinkFolderWithOwnFiles(t *testing.T) {
 	r.AssertOutputContains(t, "--force does not replace them")
 }
 
+func TestGlobalRelativeTargetPaths(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.CreateTarget("my-ide")
+	other := t.TempDir()
+	home, err := filepath.EvalSymlinks(sb.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--source", "./source", "--target", "./rules", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(sb.Home, "extras", "prompts", "--add-target", "./added", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(sb.Home, "target", "add", "my-ide", ".my-ide/skills", "-g").AssertSuccess(t)
+
+	cfg := sb.ReadFile(sb.ConfigPath)
+	for _, path := range []string{"source", "rules", "added", ".my-ide/skills"} {
+		if !strings.Contains(cfg, filepath.Join(home, path)) {
+			t.Errorf("missing absolute path for %s in config:\n%s", path, cfg)
+		}
+	}
+
+	sb.WriteFile(filepath.Join(sb.Home, "source", "notes.md"), "Original")
+	sb.RunCLIInDir(sb.Home, "sync", "extras", "-g").AssertSuccess(t)
+	rules := filepath.Join(home, "rules")
+	link := filepath.Join(rules, "notes.md")
+	if !sb.IsSymlink(link) {
+		t.Fatal("first sync did not link notes.md")
+	}
+	sb.RunCLIInDir(other, "sync", "extras", "-g").AssertSuccess(t)
+	sb.RunCLIInDir(other, "extras", "prompts", "--remove-target", rules, "--prune", "-g").AssertSuccess(t)
+	for _, path := range []string{link, filepath.Join(other, "rules", "notes.md")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Errorf("expected %s to be absent after prune, got %v", path, err)
+		}
+	}
+
+	added := filepath.Join(home, "added")
+	sb.WriteConfig(strings.Replace(sb.ReadFile(sb.ConfigPath), "path: "+added, "path: "+added+"\n        extension: passthrough", 1))
+	sb.RunCLIInDir(sb.Home, "extras", "collect", "prompts", "--from", "./added", "-g").AssertOutputContains(t, "managed by extension")
+}
+
+func TestGlobalRelativeTargetPathsFromSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows resolves relative paths with filepath.Abs")
+	}
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	work := filepath.Join(sb.Home, "real", "work")
+	if err := os.MkdirAll(work, 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(sb.Home, "link")
+	if err := os.Symlink(work, link); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(sb.Home, "extras", "init", "templates", "--source", "link/../templates", "--target", "./out", "-g").AssertSuccess(t)
+	if info, err := os.Stat(filepath.Join(sb.Home, "real", "templates")); err != nil || !info.IsDir() {
+		t.Fatalf("source was not created relative to the symlink destination: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(sb.Home, "real", "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(sb.Home, "target", "add", "my-ide", "~/link/../skills", "-g").AssertSuccess(t)
+	if cfg := sb.ReadFile(sb.ConfigPath); !strings.Contains(cfg, filepath.Join(sb.Home, "real", "skills")) {
+		t.Fatalf("tilde path lost the symlink destination: %s", cfg)
+	}
+	sb.RunCLIInDir(link, "extras", "init", "prompts", "--target", "../conv", "-g").AssertSuccess(t)
+	real, err := filepath.EvalSymlinks(filepath.Dir(work))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg := sb.ReadFile(sb.ConfigPath); !strings.Contains(cfg, filepath.Join(real, "conv")) {
+		t.Fatalf("expected target beside physical working directory:\n%s", cfg)
+	}
+}
+
 // Regression for #1624: sync never visits an extra that left the config, so
 // remove --prune takes its files out of the targets, and only those.
 func TestExtrasRemove_PruneClearsTargets(t *testing.T) {
@@ -1801,6 +1916,78 @@ func TestExtrasPrune_KeepsFilesSyncWouldNotWrite(t *testing.T) {
 			}
 			if sb.FileExists(filepath.Join(root, "gen", "synced.md")) || sb.FileExists(filepath.Join(root, "gen", "own.md")) {
 				t.Error("an output sync made is still there")
+			}
+		})
+	}
+}
+
+func TestGlobalExtraRejectsEmptyTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--file", "GUIDE.md", "--target", "", "-g").AssertFailure(t)
+}
+
+func TestExtrasRefuseAnotherExtrasDirectoryLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "-g", "--no-copy", "--targets", "claude", "--no-skill", "--no-git").AssertSuccess(t)
+	target := filepath.Join(sb.Home, ".claude", "rules")
+	sb.RunCLI("extras", "init", "team", "--target", target, "--mode", "symlink", "--no-tui", "-g").AssertSuccess(t)
+	root := filepath.Join(filepath.Dir(sb.ConfigPath), "extras")
+	team := filepath.Join(root, "team", "rule.md")
+	sb.WriteFile(team, "Team rule")
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	before := sb.ReadFile(sb.ConfigPath)
+	r := sb.RunCLI("extras", "init", "mine", "--target", target, "--no-tui", "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "team")
+	if sb.ReadFile(sb.ConfigPath) != before {
+		t.Error("conflicting init changed the configuration")
+	}
+
+	// A configuration saved by an older version must also fail before writing.
+	sb.WriteFile(filepath.Join(root, "mine", "rule.md"), "Private text")
+	sb.WriteConfig(fmt.Sprintf("source: %s\nextras:\n  - name: team\n    targets:\n      - path: %s\n        mode: symlink\n  - name: mine\n    targets:\n      - path: %s\n        mode: copy\n", sb.SourcePath, target, target))
+	r = sb.RunCLI("sync", "extras", "--force", "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "team")
+	if got := sb.ReadFile(team); got != "Team rule" {
+		t.Fatalf("team source overwritten: %q", got)
+	}
+}
+
+func TestExtrasProjectSourceProtectedDuringSync(t *testing.T) {
+	for _, tc := range []struct {
+		name, target, file string
+		args               []string
+	}{
+		{"json", ".claude/rules", "rule.md", []string{"sync", "--all", "--json", "-p", "--force"}},
+		{"nested", ".claude", "rules/rule.md", []string{"sync", "extras", "-p", "--force"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			extras := filepath.Join(root, ".skillshare", "extras")
+			team := filepath.Join(extras, "team", "rule.md")
+			sb.WriteFile(team, "Team rule")
+			sb.WriteFile(filepath.Join(extras, "mine", tc.file), "Private text")
+			sb.WriteProjectConfig(root, `targets: [claude]
+extras:
+  - name: team
+    targets: [{path: .claude/rules, mode: symlink}]
+  - name: mine
+    targets: [{path: `+tc.target+`, mode: copy}]
+`)
+			r := sb.RunCLIInDir(root, tc.args...)
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, "team")
+			if tc.name == "json" && sb.FileExists(filepath.Join(root, ".claude", "rules")) {
+				t.Fatal("sync created the team target despite invalid configuration")
+			}
+			if got := sb.ReadFile(team); got != "Team rule" {
+				t.Fatalf("team source overwritten: %q", got)
 			}
 		})
 	}

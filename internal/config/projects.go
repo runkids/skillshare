@@ -2,6 +2,7 @@ package config
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -58,6 +59,11 @@ func (c *Config) ProjectExtras(root string, p ManagedProject) ([]ExtraConfig, er
 	return c.resolveProjectExtras(root, expandPath(root), p.ProjectName(root), p.Extras)
 }
 
+// DefaultProjectExtraSource returns the folder relative to the extras source.
+func DefaultProjectExtraSource(name string) string {
+	return filepath.ToSlash(filepath.Join("projects", name))
+}
+
 // resolveProjectExtras checks the extras of the project named name, whose
 // folder is abs, and returns them ready to sync.
 func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConfig) ([]ExtraConfig, error) {
@@ -76,7 +82,7 @@ func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConf
 		resolved.Name = ProjectTargetName(name, extra.Name)
 		switch source := expandPath(extra.Source); {
 		case source == "":
-			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), "projects", name)
+			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), DefaultProjectExtraSource(name))
 		case filepath.IsAbs(source):
 			resolved.Source = source
 		default:
@@ -171,8 +177,7 @@ func (p ManagedProject) ToolGroups(root string) ([]ProjectToolGroup, error) {
 			groups = append(groups, ProjectToolGroup{SkillsPath: path})
 		}
 		groups[i].Tools = append(groups[i].Tools, tool)
-		// ponytail: one agents folder per group. targets.yaml has at most one tool with
-		// project agents per shared skills folder; split the group if that changes.
+		// For tools sharing a skills folder, the first tool with a project agents folder supplies it.
 		if agents, ok := LookupProjectAgentTarget(tool); ok && groups[i].AgentsPath == "" {
 			groups[i].AgentsPath = filepath.Join(root, agents.Path)
 		}
@@ -352,6 +357,12 @@ func (c *Config) ValidateProjects(projects map[string]ManagedProject) error {
 				return fmt.Errorf("invalid sync mode %q (valid: %s)", rc.Mode, strings.Join(ValidSyncModes, ", "))
 			}
 		}
+		if sk := project.Skills; sk != nil && !IsValidTargetNaming(sk.TargetNaming) {
+			return fmt.Errorf("invalid target naming %q (valid: %s)", sk.TargetNaming, strings.Join(ValidTargetNamings, ", "))
+		}
+		if project.Agents != nil && project.Agents.Enabled != nil {
+			return errors.New(errAgentsEnabled)
+		}
 	}
 	if err := c.ProjectNamingError(projects, c.Mode); err != nil {
 		return err
@@ -362,7 +373,7 @@ func (c *Config) ValidateProjects(projects map[string]ManagedProject) error {
 	return probe.expandProjects()
 }
 
-// ProjectFilterError rejects a project whose filters keep nothing
+// ProjectFilterError rejects invalid patterns and filters that keep nothing
 // (FilterExcludesAllError). Like ProjectNamingError, it covers projects whose
 // folder is missing, which expand into no target yet.
 func ProjectFilterError(projects map[string]ManagedProject) error {
@@ -373,6 +384,25 @@ func ProjectFilterError(projects map[string]ManagedProject) error {
 		}
 		if p := projects[root].Agents; p != nil {
 			agents = *p
+		}
+		for _, filter := range []struct {
+			resource, kind string
+			patterns       []string
+		}{
+			{"skills", "include", skills.Include},
+			{"skills", "exclude", skills.Exclude},
+			{"agents", "include", agents.Include},
+			{"agents", "exclude", agents.Exclude},
+		} {
+			for _, pattern := range filter.patterns {
+				pattern = strings.TrimSpace(pattern)
+				if pattern == "" {
+					continue
+				}
+				if _, err := filepath.Match(pattern, ""); err != nil {
+					return fmt.Errorf("projects: %s: %s: invalid %s pattern: %q: %w", root, filter.resource, filter.kind, pattern, err)
+				}
+			}
 		}
 		if problems := filterProblems(skills, agents); len(problems) > 0 {
 			return fmt.Errorf("projects: %s: %s", root, strings.Join(problems, "; "))

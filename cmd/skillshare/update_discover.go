@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 
 	"skillshare/internal/check"
@@ -35,7 +36,7 @@ func updateSingleSkill(uc *updateContext, name string) (updateResult, error) {
 	if r.updated > 0 || installed > 0 {
 		next = append([]string{"skillshare sync", "link the changes into your targets"}, next...)
 	}
-	ui.Next(next...)
+	scopedNext(next...)
 	return r, errors.Join(err, upErr)
 }
 
@@ -65,7 +66,8 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		names[i] = res.name
 	}
 	width := ui.RowWidth(names...)
-	installed, blocked := 0, 0
+	blocked := 0
+	var installed []string
 	for _, res := range results {
 		ui.Row(res.mark, res.name, res.detail, width)
 		if uc.opts.auditVerbose {
@@ -75,7 +77,7 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		}
 		switch res.item.Status {
 		case "installed":
-			installed++
+			installed = append(installed, res.path)
 		case "security_blocked":
 			blocked++
 			r.newBlocked++
@@ -96,15 +98,15 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		}
 	}
 	fmt.Println()
-	if installed > 0 && uc.reconcile != nil {
-		if err := uc.reconcile(); err != nil {
+	if len(installed) > 0 && uc.reconcile != nil {
+		if err := uc.reconcile(installed...); err != nil {
 			ui.Warning("Failed to record the new skills in the config: %v", err)
 		}
 	}
 	if blocked > 0 {
-		return installed, fmt.Errorf("%s blocked by security audit", plural(blocked, "new skill"))
+		return len(installed), fmt.Errorf("%s blocked by security audit", plural(blocked, "new skill"))
 	}
-	return installed, nil
+	return len(installed), nil
 }
 
 // newSkillsLeft is the new skills an update left uninstalled. The update
@@ -169,6 +171,8 @@ type upstreamResult struct {
 	left *install.NewUpstreamSkill
 	// findings are the lines of a blocked audit, shown with --audit-verbose.
 	findings []string
+	// path is where an installed skill is, below the source.
+	path string
 	// warnings and result are an installed skill's audit below the threshold.
 	warnings []string
 	result   *install.InstallResult
@@ -280,6 +284,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 			out = append(out, upstreamResult{
 				mark: ui.MarkOK, name: skill.Name, detail: where,
 				item:     updateJSONItem{Name: skill.Name, Type: "skill", Status: "installed"},
+				path:     path.Join(filepath.ToSlash(opts.Into), skill.Name),
 				warnings: res.Warnings, result: res,
 			})
 		case isSecurityError(err):

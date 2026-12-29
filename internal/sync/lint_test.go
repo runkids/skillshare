@@ -110,10 +110,88 @@ func TestLintSkill_TriggerPhraseVariants(t *testing.T) {
 		"Use this when building APIs",
 		"Use for data transformation tasks",
 		"Activate when the user mentions CSV",
+		"Control Herdr, a terminal multiplexer for coding agents. Use only when the user explicitly mentions Herdr.",
+		"Use this skill only when migrating databases",
+		"Use this skill whenever the user asks to review code",
+		"Use if the user wants to generate a report",
+		"Use this before any creative work",
+		"Activate for questions on billing or quotas",
+		"Trigger on pull request creation",
+		"Triggers: crash, segfault, core dump",
 	}
 	for _, desc := range variants {
 		issues := lintSkillOrFail(t, "my-skill", desc, 100)
 		assertNoIssue(t, issues, "no-trigger-phrase")
+	}
+}
+
+func TestLintSkill_MultilingualTriggerPhrases(t *testing.T) {
+	variants := []struct {
+		name string
+		desc string
+	}{
+		{"ru-review", "Ревью git-ветки относительно базовой. Используй при просьбе проверить ветку, MR/PR или изменения перед мержем."},
+		{"ru-review-fix", "Используй, когда пользователь присылает замечания после код-ревью и просит их разобрать. Вызывается как /review-fix."},
+		{"ru-only-if", "Используйте этот навык только если пользователь просит проверить миграции."},
+		{"ru-triggers-colon", "Триггеры: код-ревью, проверка ветки, MR."},
+		{"uk", "Використовуй, коли користувач просить перевірити зміни у гілці."},
+		{"zh-hans", "当用户请求分析 CSV 数据时使用此技能"},
+		{"zh-hant-when", "當使用者提到部署或發布時使用"},
+		{"zh-hant-comma", "當使用者提到部署或發布時，使用本工具"},
+		{"zh-hant-please", "當使用者提到部署或發布時，請使用本工具"},
+		{"zh-hans-comma", "当用户需要分析数据时，使用该工具"},
+		{"zh-hans-ascii", "当用户请求部署时, 请启用部署助手"},
+		{"zh-hant-quoted", "當使用者輸入「你好！」時使用本工具"},
+		{"zh-hant-frontend", "當前端建置失敗時，請使用本工具"},
+		{"zh-hant-for", "適用於處理 PDF 檔案與表格轉換"},
+		{"ja-toki", "ユーザーがCSVデータを分析したいときに使用します"},
+		{"ja-sai", "PRのレビューを依頼された際に使用"},
+		{"ja-baai-wa", "場合は使用"},
+		{"ko", "사용자가 CSV 데이터를 분석할 때 사용하세요"},
+		{"ko-myeon", "요청하면 사용"},
+		{"de", "Verwende diesen Skill nur wenn der Benutzer nach Code-Review fragt"},
+		{"de-comma", "Verwende diesen Skill, wenn der Benutzer nach Code-Review fragt"},
+		{"fr", "Utilisez cette compétence quand l'utilisateur demande une revue de code"},
+		{"fr-lorsqu-elision", "Utilisez cette compétence lorsqu'un fichier est modifié"},
+		{"es", "Usa esta habilidad cuando el usuario necesite revisar cambios"},
+		{"es-utilice", "Utilice esta habilidad cuando el usuario necesite revisar cambios"},
+		{"pt", "Use esta habilidade quando o usuário precisar gerar relatórios"},
+		{"id", "Gunakan skill ini ketika pengguna meminta analisis data CSV"},
+		{"fa", "زمانی که کاربر درخواست تحلیل داده دارد از این مهارت استفاده کنید"},
+		{"fa-zwnj", "هنگامی‌که کاربر درخواست بررسی دارد این مهارت اجرا می‌شود"},
+	}
+	for _, tc := range variants {
+		t.Run(tc.name, func(t *testing.T) {
+			issues := lintSkillOrFail(t, "my-skill", tc.desc, 100)
+			assertNoIssue(t, issues, "no-trigger-phrase")
+		})
+	}
+}
+
+func TestLintSkill_NoTriggerPhraseBoundariesAndMultilingual(t *testing.T) {
+	cases := []struct {
+		name string
+		desc string
+	}{
+		{"en-word-boundary", "Because for this reason it analyzes CSV data and generates reports"},
+		{"ru-no-trigger", "Анализирует CSV-файлы и генерирует отчёты для пользователя"},
+		{"ru-word-boundary", "Используй приложение для создания отчётов"},
+		{"zh-no-trigger", "分析 CSV 数据并生成图表报表"},
+		{"zh-runtime", "运行时使用"},
+		{"zh-current-runtime", "当前版本运行时，使用缓存提高性能"},
+		{"zh-runtime-comma", "运行时，使用缓存提高性能"},
+		{"zh-separate-sentences", "檢視當前設定。執行時，使用快取。"},
+		{"ja-no-trigger", "CSVデータを分析してレポートを生成します"},
+		{"ja-douji", "同時に使用"},
+		{"ja-jissai", "実際に使われて"},
+		{"ko-no-trigger", "CSV 데이터를 분석하고 보고서를 생성합니다"},
+		{"ko-dongsi", "동시 사용자"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			issues := lintSkillOrFail(t, "my-skill", tc.desc, 100)
+			assertHasIssue(t, issues, "no-trigger-phrase", LintWarning)
+		})
 	}
 }
 
@@ -148,7 +226,8 @@ rules:
     category: structure
     check: field-matches
     field: description
-    pattern: "["
+    patterns:
+      - "["
     message: broken regex
 `))
 
@@ -163,6 +242,29 @@ rules:
 	}
 }
 
+func TestLintSkill_InvalidRegexInPatternsReturnsError(t *testing.T) {
+	withLintRulesData(t, []byte(`
+rules:
+  - id: bad-patterns
+    severity: warning
+    category: format
+    check: field-not-matches
+    field: description
+    patterns:
+      - '(?i)valid'
+      - '['
+    message: broken patterns
+`))
+
+	_, err := LintSkill(LintInput{Name: "my-skill", Description: "some description", BodyChars: 100})
+	if err == nil {
+		t.Fatal("expected lint rule load error")
+	}
+	if !strings.Contains(err.Error(), "invalid regex in rule bad-patterns") {
+		t.Fatalf("expected invalid regex error, got: %v", err)
+	}
+}
+
 func TestDiscoverSourceSkillsForAnalyze_ReturnsLintLoadError(t *testing.T) {
 	withLintRulesData(t, []byte(`
 rules:
@@ -171,7 +273,8 @@ rules:
     category: structure
     check: field-matches
     field: description
-    pattern: "["
+    patterns:
+      - "["
     message: broken regex
 `))
 

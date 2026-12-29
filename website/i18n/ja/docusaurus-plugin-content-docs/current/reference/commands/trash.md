@@ -77,6 +77,8 @@ Trash
 
 ### restore
 
+CLI は同名の最新の項目を復元または削除します。ダッシュボードは選択した版だけを操作します。すでにない場合は一覧を更新してください。
+
 trash 内の最新バージョンを source ディレクトリに復元します。
 
 ```bash
@@ -92,6 +94,8 @@ Next
 ```
 
 agent の場合、復元時のヒントには代わりに `skillshare sync agents` が提案されます。
+
+展開したプラグインで選択を解除したスキルをゴミ箱から復元すると、独立したスキルになります。次にプラグインを更新しても削除されません。
 
 `plugin-copies/` 以下の項目は、[`plugin prune`](./plugin.md#prune-copies) が移動した plugin の古いコピーです。skills と一緒に表示され、`restore` は source ではなく Skillshare の state フォルダに戻すため、sync は不要です。
 

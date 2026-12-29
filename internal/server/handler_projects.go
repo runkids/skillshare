@@ -278,7 +278,11 @@ func (s *Server) handleRemoveProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.writeProjectFailure(w, http.StatusInternalServerError, result, err, start, "remove", root)
+		status := http.StatusInternalServerError
+		if result.Detach == nil {
+			status = http.StatusBadRequest // refused before anything was removed
+		}
+		s.writeProjectFailure(w, status, result, err, start, "remove", root)
 		return
 	}
 	s.installGlobalConfig(result.Expanded)
@@ -407,7 +411,8 @@ func (s *Server) convertKeepsItems(found config.ConvertibleProject, expanded *co
 		if err != nil {
 			return err
 		}
-		for _, agent := range ssync.FilterAgentsByTarget(selected, name) {
+		selected, _ = ssync.SelectTargetAgents(selected, name, ac)
+		for _, agent := range selected {
 			f.items[agent.RelPath] = strings.TrimSuffix(agent.FlatName, ".md")
 		}
 		return nil

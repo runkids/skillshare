@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -11,6 +12,20 @@ import (
 // isGlobPattern returns true if the string contains glob metacharacters.
 func isGlobPattern(s string) bool {
 	return strings.ContainsAny(s, "*?[")
+}
+
+// exactOrGlob resolves a name that contains glob characters. An item can be
+// called exactly that, and it wins: acting on what the pattern matches instead
+// would change or remove an item the user did not name. exact returns nothing
+// when no item has the name; an error from it stops the pattern as well.
+func exactOrGlob[T any](name string, exact func(name string) ([]T, error), glob func() ([]T, error)) ([]T, error) {
+	// A cleaned path without glob characters, such as "*/..", is not a name.
+	if literal := path.Clean(filepath.ToSlash(name)); isGlobPattern(literal) {
+		if items, err := exact(literal); err != nil || len(items) > 0 {
+			return items, err
+		}
+	}
+	return glob()
 }
 
 // matchGlob performs a case-insensitive glob match of name against pattern.

@@ -78,6 +78,8 @@ Trash
 
 ### restore
 
+The CLI restores or deletes the newest entry with that name. The dashboard acts on the version you selected. If it is gone, refresh the list.
+
 Restore the most recent trashed version back to the source directory:
 
 ```bash
@@ -93,6 +95,8 @@ Next
 ```
 
 For agents, the restore hint will suggest `skillshare sync agents` instead.
+
+When you restore a skill you deselected from an unpacked plugin, it becomes an independent skill. The next plugin update leaves it in place.
 
 Entries under `plugin-copies/` are old plugin copies that [`plugin prune`](./plugin.md#prune-copies) moved here. They are listed with the skills, and `restore` puts one back in Skillshare's state folder instead of the source, so no sync is needed.
 

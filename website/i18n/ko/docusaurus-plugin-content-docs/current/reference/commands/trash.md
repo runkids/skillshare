@@ -77,6 +77,8 @@ Trash
 
 ### restore
 
+CLI는 같은 이름의 최신 항목을 복원하거나 삭제합니다. 대시보드는 선택한 버전만 처리합니다. 이미 사라졌다면 목록을 새로 고치세요.
+
 가장 최근에 trash된 버전을 source 디렉터리로 복원합니다.
 
 ```bash
@@ -92,6 +94,8 @@ Next
 ```
 
 agent의 경우, restore 힌트는 대신 `skillshare sync agents`를 제안합니다.
+
+압축을 푼 플러그인에서 선택을 해제한 스킬을 휴지통에서 복원하면 독립적인 스킬이 됩니다. 다음에 플러그인을 업데이트해도 해당 스킬은 유지됩니다.
 
 `plugin-copies/` 아래의 항목은 [`plugin prune`](./plugin.md#prune-copies)이 옮긴 plugin 이전 사본입니다. skills와 함께 나열되며, `restore`는 source가 아니라 Skillshare의 state 폴더로 되돌리므로 sync가 필요 없습니다.
 

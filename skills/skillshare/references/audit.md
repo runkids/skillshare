@@ -35,7 +35,7 @@ skillshare audit --analyzer static # Run only the static analyzer
 | `--json` | Same as `--format json` (deprecated) |
 | `--quiet, -q` | Only show skills with findings + summary |
 | `--no-tui` | Disable interactive TUI, print plain text |
-| `--respect-accepted` | Do not fail on findings accepted earlier with `--force`; JSON marks them `acknowledged`, SARIF adds `suppressions` |
+| `--respect-accepted` | Do not fail on findings accepted earlier with `--force` or on the dashboard's Audit page (**Accept**, **Undo accept**); JSON marks them `acknowledged`, SARIF adds `suppressions` |
 | `--yes, -y` | Skip large-scan confirmation prompt |
 | `--init-rules` | Create a starter `audit-rules.yaml` |
 | `-h, --help` | Show help |
@@ -54,7 +54,7 @@ Explicit flags always override profile defaults.
 
 | Level | Meaning | Default install behavior |
 |-------|---------|--------------------------|
-| **CRITICAL** | Prompt injection, data exfil, credential theft | **Blocked** (use `--force` to override) |
+| **CRITICAL** | Prompt injection, invisible payloads, data exfil, credential theft | **Blocked** (use `--force` to override) |
 | **HIGH** | Destructive commands, hidden unicode, obfuscation | Warning shown |
 | **MEDIUM** | Suspicious URLs, system path writes | Warning shown |
 | **LOW** | Minor concerns, uncommon patterns | Warning shown |
@@ -149,7 +149,7 @@ skillshare audit rules builtin on               # Turn them back on with their o
 
 Unknown ids and patterns are refused. Checks without a rule of their own (`tier-*`, `cross-skill-*`, `dataflow-taint`) have a fixed severity; most can still be disabled. Disable `content-integrity` for the `content-*` findings.
 
-Audit exits `0` when findings are below the threshold, `1` for threshold findings, and `2` for execution, usage, configuration, or scan errors. Scan errors take precedence over findings; every report then names what was not scanned (JSON `summary.scanFailures`), and the risk is `unknown` instead of `clean`. With `--respect-accepted`, findings accepted earlier with `--force` do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
+Audit exits `0` when findings are below the threshold, `1` for threshold findings, and `2` for execution, usage, configuration, or scan errors. Scan errors take precedence over findings; every report then names what was not scanned (JSON `summary.scanFailures`), and the risk is `unknown` instead of `clean`. With `--respect-accepted`, findings accepted earlier do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
 
 ## Custom Audit Rules
 

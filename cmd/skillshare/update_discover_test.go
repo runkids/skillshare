@@ -102,16 +102,17 @@ func TestUpdateDiscover_InstallsSkillsAddedUpstream(t *testing.T) {
 		for _, tc := range []struct {
 			name      string
 			installed []string
-		}{{"single", []string{"a"}}, {"batch", []string{"a", "b"}}} {
+			group     string
+		}{{"single", []string{"a"}, ""}, {"batch", []string{"a", "b"}, ""}, {"group", []string{"a"}, "team/"}} {
 			t.Run(fmt.Sprintf("project=%t/%s", project, tc.name), func(t *testing.T) {
-				f := newDiscoverFixture(t, project, tc.installed, "")
+				f := newDiscoverFixture(t, project, tc.installed, tc.group)
 				f.publish(t, "c", skillC)
 
 				output, err := f.update(t, "--all", "--discover")
 				if err != nil {
 					t.Fatalf("update --all --discover: %v\n%s", err, output)
 				}
-				if !f.installed("c") {
+				if !f.installed(tc.group + "c") {
 					t.Fatalf("c was not installed:\n%s", output)
 				}
 				for _, want := range []string{"New upstream", "c", "skillshare sync"} {
@@ -119,11 +120,14 @@ func TestUpdateDiscover_InstallsSkillsAddedUpstream(t *testing.T) {
 						t.Errorf("output missing %q:\n%s", want, output)
 					}
 				}
-				entry := install.LoadMetadataOrNew(f.source).Get("c")
+				entry := install.LoadMetadataOrNew(f.source).GetByPath(tc.group + "c")
 				if entry == nil || entry.Subdir != "skills/c" {
 					t.Errorf("metadata for c = %+v, want it installed from skills/c", entry)
 				}
 				if project {
+					if !strings.Contains(output, "lists "+tc.group+"c at a path of this machine") {
+						t.Errorf("output does not say that teammates cannot install c:\n%s", output)
+					}
 					cfg, err := config.LoadProject(f.project)
 					if err != nil {
 						t.Fatal(err)

@@ -92,6 +92,8 @@ type targetInstructions struct {
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
+	ReadBy   []string // other tools reading this global instruction file
+	NoImport string   // another target whose tool reads this file but not its @import lines; Import is then false
 	SameAs   string
 	MaxChars int
 	Fallback string
@@ -206,7 +208,7 @@ func DefaultTargets() map[string]TargetConfig {
 }
 
 // DefaultTargets returns built-in defaults for this configuration. An account
-// shell must not redirect the plain OMP or OpenCode target into that account's directory.
+// shell must not redirect the plain target into that account's directory.
 func (c *Config) DefaultTargets() map[string]TargetConfig {
 	defaults := DefaultTargets()
 	for name, spec := range c.accountShellSpecs() {
@@ -249,11 +251,11 @@ func (c *Config) AgentHomeOverride(name string) string {
 	return AgentHomeOverride(name)
 }
 
-// accountShellSpecs are the specs the plain OMP and OpenCode targets keep while an
-// account's shell points the Agent's variable at that account.
+// accountShellSpecs are the specs plain targets keep while an account's shell points the
+// Agent's variable at that account.
 func (c *Config) accountShellSpecs() map[string]targetSpec {
 	specs := map[string]targetSpec{}
-	for _, name := range []string{"omp", "opencode"} {
+	for _, name := range []string{"claude", "codex", "omp", "opencode", "pi"} {
 		if spec, ok := globalSpec(name); ok && c.inAccountShell(name) {
 			specs[name] = spec.followingConfigEnv(runtime.GOOS, false)
 		}
@@ -263,14 +265,15 @@ func (c *Config) accountShellSpecs() map[string]targetSpec {
 
 // inAccountShell reports whether the variable that points name's CLI at another config
 // directory points at one of c's accounts: the shell then belongs to that account, and
-// the plain target keeps the Agent's own directory. internal/mcp guards the same way.
+// the plain target keeps the Agent's own directory. Pi and OMP read the same variable, so
+// an account of either keeps both out.
 func (c *Config) inAccountShell(name string) bool {
 	home := absEnv(mcp.AccountEnv[name])
 	if home == "" {
 		return false
 	}
 	for _, account := range c.Targets {
-		if spec, ok := globalSpec(account.Agent); ok && spec.Name == name && account.ConfigDir != "" &&
+		if spec, ok := globalSpec(account.Agent); ok && mcp.AccountEnv[spec.Name] == mcp.AccountEnv[name] && account.ConfigDir != "" &&
 			utils.SameDir(home, expandPath(account.ConfigDir)) {
 			return true
 		}
@@ -624,6 +627,23 @@ func RuntimeScanPaths(name string, isProject bool) []string {
 	return paths
 }
 
+// ownInstructionsPath is the instruction file of a global target in its tool's own
+// folder, whatever the tool's folder variable says. path is the one the target has now,
+// which an account and an instructions path of the user's own keep.
+func ownInstructionsPath(name string, tc TargetConfig, path string) string {
+	if tc.Instructions != nil && strings.TrimSpace(tc.Instructions.Path) != "" {
+		return path
+	}
+	spec, ok := globalSpec(name)
+	if !ok {
+		return path
+	}
+	if it, ok := specInstructions(spec.followingConfigEnv(runtime.GOOS, false), false); ok {
+		return it.Path
+	}
+	return path
+}
+
 // TargetScanPaths returns every path a target's runtime reads: for a built-in
 // target, its also_scans paths plus its built-in default skills path; for an
 // account target, config-root scan paths remapped to the account directory
@@ -668,14 +688,18 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			candidatePaths = append(candidatePaths, primary)
 		}
 	} else {
-		candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
 		if isAccount {
-			// Accounts remap the canonical path, independent of runtime overrides.
-			if spec, ok := globalSpec(agent); ok && spec.Skills.Global != "" {
-				candidatePaths = append(candidatePaths, normalizeTargetPath(spec.Skills.Global))
+			// Accounts remap the canonical paths, independent of runtime overrides.
+			if spec, ok := globalSpec(agent); ok {
+				for _, path := range append(slices.Clone(spec.AlsoScans.Global), spec.Skills.Global) {
+					candidatePaths = append(candidatePaths, normalizeTargetPath(path))
+				}
 			}
-		} else if primary := DefaultTargets()[name].Path; primary != "" {
-			candidatePaths = append(candidatePaths, primary)
+		} else {
+			candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
+			if primary := DefaultTargets()[name].Path; primary != "" {
+				candidatePaths = append(candidatePaths, primary)
+			}
 		}
 	}
 
@@ -860,13 +884,14 @@ func CanonicalTargetName(name string) string {
 }
 
 // MatchesTargetName checks explicit target declarations, including aliases and
-// targets sharing a skills path for compatibility.
-func MatchesTargetName(skillTarget, configTarget string) bool {
+// targets sharing a folder for this resource and scope.
+func MatchesTargetName(skillTarget, configTarget string, agents, project bool) bool {
 	if skillTarget == configTarget {
 		return true
 	}
 	// A skill for claude also belongs in a project's claude target.
 	if _, tool, ok := SplitProjectTarget(configTarget); ok {
+		project = true
 		configTarget = tool
 		if skillTarget == tool {
 			return true
@@ -879,28 +904,13 @@ func MatchesTargetName(skillTarget, configTarget string) bool {
 	}
 
 	for _, spec := range specs {
-		allNames := make([]string, 0, 1+len(spec.Aliases))
-		allNames = append(allNames, spec.Name)
-		allNames = append(allNames, spec.Aliases...)
-		hasSkill := false
-		hasConfig := false
-		for _, n := range allNames {
-			if n == skillTarget {
-				hasSkill = true
-			}
-			if n == configTarget {
-				hasConfig = true
-			}
-		}
-		if hasSkill && hasConfig {
+		if targetSpecMatchesName(spec, skillTarget) && targetSpecMatchesName(spec, configTarget) {
 			return true
 		}
 	}
 
-	// Fallback: check whether both names resolve to the same project or global path.
-	// This handles cases like "codex" and "universal" sharing ".agents/skills".
-	skillPaths := resolveTargetPaths(specs, skillTarget)
-	configPaths := resolveTargetPaths(specs, configTarget)
+	skillPaths := resolveTargetPaths(specs, skillTarget, agents, project)
+	configPaths := resolveTargetPaths(specs, configTarget, agents, project)
 	for _, sp := range skillPaths {
 		for _, cp := range configPaths {
 			if sp == cp {
@@ -935,20 +945,23 @@ func KnownTargetNames() []string {
 	return names
 }
 
-// resolveTargetPaths collects the non-empty project and global paths for a
-// target name across all specs (including aliases).
-func resolveTargetPaths(specs []targetSpec, name string) []string {
+// resolveTargetPaths collects matching built-in folders, including aliases.
+func resolveTargetPaths(specs []targetSpec, name string, agents, project bool) []string {
 	var paths []string
-	seen := make(map[string]bool)
 	for _, spec := range specs {
 		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
-		for _, p := range []string{spec.Skills.Project, spec.Skills.Global} {
-			if p != "" && !seen[p] {
-				seen[p] = true
-				paths = append(paths, p)
-			}
+		pair := spec.Skills
+		if agents {
+			pair = spec.Agents
+		}
+		path := pair.Global
+		if project {
+			path = pair.Project
+		}
+		if path != "" {
+			paths = append(paths, normalizeTargetPath(path))
 		}
 	}
 	return paths
@@ -1039,7 +1052,7 @@ func xdgMove(name, goos string) func(string) string {
 	}
 	return func(path string) string {
 		for _, dir := range rule.dirs {
-			if rest, ok := inConfigFolder(path, dir); ok {
+			if rest, ok := inFolder(path, "~/.config/"+dir); ok {
 				return filepath.Join(home, dir, rest)
 			}
 		}
@@ -1047,26 +1060,53 @@ func xdgMove(name, goos string) func(string) string {
 	}
 }
 
-// inConfigFolder reports whether path, as targets.yaml writes it, lies in ~/.config/folder,
-// and where in it.
-func inConfigFolder(path, folder string) (string, bool) {
-	rest, ok := strings.CutPrefix(path, "~/.config/"+folder)
+// inFolder reports whether path lies in folder, both as targets.yaml writes them, and
+// where in it.
+func inFolder(path, folder string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, folder)
 	return filepath.FromSlash(rest), ok && (rest == "" || rest[0] == '/')
 }
 
 // toolConfigDirs lists, per target, the variable its tool reads in place of its own
-// ~/.config folder, and where under it that folder's files go. Checked 2026-12-09:
+// folder, and where under it that folder's files go. A path outside the folder stays, such
+// as Codex's ~/.agents/skills. Goose, Kilo and OpenCode checked 2026-12-09, the others
+// 2026-12-28; closed tools by running them with marker files in both folders:
+//   - claude: CLAUDE_CONFIG_DIR replaces ~/.claude for skills, agents, CLAUDE.md and rules
+//     (ran 2.1.358)
+//   - codex: CODEX_HOME replaces ~/.codex (codex-rs/utils/home-dir/src/lib.rs)
+//   - continue: CONTINUE_GLOBAL_DIR replaces ~/.continue (core/util/paths.ts)
+//   - copilot: COPILOT_HOME replaces ~/.copilot for skills, agents and
+//     copilot-instructions.md (ran 1.0.129)
 //   - goose: GOOSE_PATH_ROOT holds config/, data/ and state/; ~/.agents/skills stays
 //     (crates/goose/src/config/paths.rs, crates/goose/src/skills/mod.rs)
+//   - grok: GROK_HOME replaces ~/.grok for skills, AGENTS.md and rules (ran 1.0.116)
+//   - hermes: HERMES_HOME replaces ~/.hermes (hermes_constants.py)
 //   - kilocode: KILO_CONFIG_DIR replaces ~/.config/kilo for the global AGENTS.md, the only
 //     file skillshare keeps there; skills and config it reads in addition
 //     (packages/core/src/global.ts, packages/opencode/src/session/instruction.ts)
+//   - kimi-code: KIMI_CODE_HOME replaces ~/.kimi-code
+//     (packages/agent-core-v2/src/app/bootstrap/bootstrap.ts)
+//   - letta: LETTA_CONFIG_DIR replaces ~/.letta (settings-path.ts)
+//   - omp, pi: PI_CODING_AGENT_DIR replaces ~/.omp/agent (packages/utils/src/dirs.ts) and
+//     ~/.pi/agent (packages/coding-agent/src/config.ts)
 //   - opencode: OPENCODE_CONFIG_DIR replaces ~/.config/opencode (packages/util/src/global.ts,
 //     packages/core/src/config/discovery.ts); 1.x read skills and agents from both
+//   - vibe: VIBE_HOME replaces ~/.vibe (utils/vibe_home.py)
 var toolConfigDirs = map[string]struct{ env, folder, sub string }{
-	"goose":    {env: "GOOSE_PATH_ROOT", folder: "goose", sub: "config"},
-	"kilocode": {env: "KILO_CONFIG_DIR", folder: "kilo"},
-	"opencode": {env: "OPENCODE_CONFIG_DIR", folder: "opencode"},
+	"claude":    {env: "CLAUDE_CONFIG_DIR", folder: "~/.claude"},
+	"codex":     {env: "CODEX_HOME", folder: "~/.codex"},
+	"continue":  {env: "CONTINUE_GLOBAL_DIR", folder: "~/.continue"},
+	"copilot":   {env: "COPILOT_HOME", folder: "~/.copilot"},
+	"goose":     {env: "GOOSE_PATH_ROOT", folder: "~/.config/goose", sub: "config"},
+	"grok":      {env: "GROK_HOME", folder: "~/.grok"},
+	"hermes":    {env: "HERMES_HOME", folder: "~/.hermes"},
+	"kilocode":  {env: "KILO_CONFIG_DIR", folder: "~/.config/kilo"},
+	"kimi-code": {env: "KIMI_CODE_HOME", folder: "~/.kimi-code"},
+	"letta":     {env: "LETTA_CONFIG_DIR", folder: "~/.letta"},
+	"omp":       {env: "PI_CODING_AGENT_DIR", folder: "~/.omp/agent"},
+	"opencode":  {env: "OPENCODE_CONFIG_DIR", folder: "~/.config/opencode"},
+	"pi":        {env: "PI_CODING_AGENT_DIR", folder: "~/.pi/agent"},
+	"vibe":      {env: "VIBE_HOME", folder: "~/.vibe"},
 }
 
 // absEnv is the variable's value when it is an absolute path. Goose ignores a relative one,
@@ -1097,7 +1137,7 @@ func toolMove(name string) func(string) string {
 	}
 	dir := filepath.Join(root, rule.sub)
 	return func(path string) string {
-		if rest, ok := inConfigFolder(path, rule.folder); ok {
+		if rest, ok := inFolder(path, rule.folder); ok {
 			return filepath.Join(dir, rest)
 		}
 		return path
@@ -1210,7 +1250,12 @@ func crushConfigFiles() []string {
 // folder when listed, else the first, and the rest are the folders it scans.
 func (s targetSpec) followingConfigEnv(goos string, tool bool) targetSpec {
 	if move := toolMove(s.Name); move != nil && tool {
+		detect := s.Detect
 		s = s.movedBy(move)
+		if s.Name == "pi" {
+			// OMP reads the same variable, so its folder does not show that Pi is installed.
+			s.Detect = detect
+		}
 	}
 	if move := xdgMove(s.Name, goos); move != nil {
 		s = s.movedBy(move)
@@ -1236,7 +1281,7 @@ func followsConfigEnv(name string) bool {
 // it does not move.
 func movedDefault(name, path string, tool bool, folder func(targetSpec) string) string {
 	spec, ok := globalSpec(name)
-	if !ok || folder(spec) == "" {
+	if !ok || folder(spec) == "" || spec.Name == "omp" { // A saved OMP path stays pinned.
 		return ""
 	}
 	from, to := normalizeTargetPath(folder(spec)), normalizeTargetPath(folder(spec.followingConfigEnv(runtime.GOOS, tool)))
@@ -1303,11 +1348,6 @@ func targetConfigHome(name, goos string) string {
 			if path, err := filepath.Abs(expandPath(home)); err == nil {
 				return filepath.Clean(path)
 			}
-		}
-	case "omp":
-		// Match MCP: trim the override and never resolve it against the working directory.
-		if home := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")); filepath.IsAbs(home) {
-			return filepath.Clean(home)
 		}
 	case "deepseek-harness":
 		if home := os.Getenv("DSH_HOME"); strings.TrimSpace(home) != "" {

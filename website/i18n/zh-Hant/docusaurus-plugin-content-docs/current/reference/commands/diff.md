@@ -42,7 +42,7 @@ Next
 
 不明確的代理變體會顯示為附有診斷訊息的 `(skill selection)` 略過行。請使用 `include`/`exclude` 或來源目錄中的目標覆寫選擇所需變體。這些行說明略過選擇的原因，並非 sync 可以套用的變更。
 
-`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill 或 agent，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。
+`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill 或 agent，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行則針對無法讀取的資料夾（例如因為權限）提供同樣的資訊。
 
 ## 互動式 TUI
 
@@ -73,6 +73,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+建議指令會保留明確指定的 `-g` 或 `-p`。例如，在專案中執行 `skillshare diff -g` 後，只有確定要覆蓋全域目標的本機副本時，才執行 `skillshare sync --force -g`。省略 `-g` 會改為同步專案。
+
 ### 分組後的多 Target 輸出
 
 當多個 targets 有完全相同的 diff 結果時，會合併為單一區塊以減少雜訊：
@@ -99,7 +101,7 @@ cursor
 | Renamed | 受管理的項目仍使用先前 `target_naming` 給的名稱 | `sync` 會重新命名它 |
 | Local only, skill kept under old name | 本機資料夾佔用了目前 `target_naming` 給 skill 的名稱，skill 留在舊的受管理項目，顯示為 `name (stays at old-name)` | 重新命名或刪除該資料夾後 `sync` |
 | Local override | 本機複本而非 symlink（包含被編輯過的 copy mode 副本） | `sync --force` 以取代 |
-| Orphan | 存在於 manifest 但不在 source 中。被你換成自己連結的項目不算在內。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它 |
+| Orphan | 存在於 manifest 但不在 source 中。被你換成自己連結的項目不算在內。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它。在 copy mode 中，會先等所有因連結無法讀取而被略過的 skills 修好 |
 | Local only | 只存在於 target、不在 source 中的技能資料夾（含 `SKILL.md`） | 用 `collect` 匯入 |
 | From another tool | 指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的） | 無：sync 與 `collect` 不會處理它 |
 

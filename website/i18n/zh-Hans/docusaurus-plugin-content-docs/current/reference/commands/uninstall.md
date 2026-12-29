@@ -11,7 +11,7 @@ sidebar_position: 3
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
 skillshare uninstall a b c --force         # Remove multiple skills at once
-skillshare uninstall --all                 # Remove all skills
+skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # Remove tracked repository (_ prefix
 - 移除不再需要的 skills（它们会移动到 trash，保留 7 天）
 - 清理不再使用的 tracked repository
 - 一次性批量移除整个 group 的 skills
-- 使用 `--all` 一次性移除**所有** skills
+- 使用 `--all` 一次性移除**所有**已启用的 skills
 
 ```text
 $ skillshare uninstall css-review
@@ -29,7 +29,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -50,7 +50,7 @@ source 中因此变空的文件夹也会一并移除，但 source 文件夹本�
 
 | Flag | Description |
 |------|-------------|
-| `--all` | Remove **all** skills from source (requires confirmation) |
+| `--all` | Remove **all** enabled skills from source (requires confirmation) |
 | `--group, -G <name>` | Remove all skills in a group (prefix match, repeatable) |
 | `--force, -f` | Skip confirmation and ignore uncommitted changes |
 | `--dry-run, -n` | Preview without making changes |
@@ -75,7 +75,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-可选的 `record_only` 数组是 `removed` 中没有 checkout 或 Skill 文件夹、仅移除记录的名称子集。这些名称没有 trash 条目，无法通过 trash 撤销；其他成功移除的项目会移入 trash。`dry_run: true` 时，两个数组都表示计划操作，尚未移除任何内容。子集为空时会省略 `record_only`，包括 agent 的移除。 CLI uninstall 日志也使用可选的 `record_only` 子集；JSON 预览会在日志中加入 `dry_run: true`。
+可选的 `record_only` 数组是 `removed` 中没有 checkout、Skill 文件夹或 agent 文件、仅移除记录的名称子集。这些名称没有 trash 条目，无法通过 trash 撤销；其他成功移除的项目会移入 trash。`dry_run: true` 时，两个数组都表示计划操作，尚未移除任何内容。子集为空时会省略 `record_only`。 CLI uninstall 日志也使用可选的 `record_only` 子集；JSON 预览会在日志中加入 `dry_run: true`。
 
 结合 `--dry-run` 进行预览：
 
@@ -110,6 +110,8 @@ skillshare uninstall "core-*" "util-*"     # Multiple patterns
 
 Glob 匹配不区分大小写：`"Core-*"` 会匹配 `core-auth`、`CORE-DB` 等。
 
+完全相同的名称优先于模式。如果有名为 `b[2]` 和 `b2` 的 skill，`uninstall "b[2]"` 只会移除 `b[2]`。
+
 :::note Top-level matching only
 Glob 模式只匹配 source 文件夹中的**顶层目录名**。嵌套的 skills（例如 `frontend/react-hooks`）
 不会被 `"react-*"` 匹配到——请使用 `--group frontend` 来定位某个子目录中的 skills。
@@ -117,17 +119,19 @@ Glob 模式只匹配 source 文件夹中的**顶层目录名**。嵌套的 skill
 
 `--group` 会拒绝像 `_dev-skills` 这样[被跟随的 source link](../targets/configuration.md#follow_source_links)，因为它会把真实 checkout 中的所有 skills 都移走。移除链接条目请用 `skillshare unlink _dev-skills`，或按名称指定 skills（`skillshare uninstall _dev-skills/foo`）把它们从 checkout 移到 trash。
 
-如果链接文件夹的根目录包含 `SKILL.md`，uninstall 会拒绝移除该根级 skill，因为移动它会移除链接，让所有嵌套 skills 也从列表中消失。请用 [`unlink`](./unlink.md) 只移除链接，checkout 保持不变。
+如果链接文件夹的根目录包含 `SKILL.md`，uninstall 会拒绝移除该根级 skill，因为移动它会移除链接，让所有嵌套 skills 也从列表中消失。请用 [`unlink`](./unlink.md) 只移除链接，checkout 保持不变。用多个名称、glob、`--group` 或 `--all` 同时选中其他 skill 时，这个根级 skill 会带警告被跳过（使用 `--json` 时列入 `failed`），其余照常 uninstall。
 
 ## 移除全部
 
-使用 `--all` 一次性从 source 目录中移除所有 skills：
+使用 `--all` 一次性从 source 目录中移除所有已启用的 skills：
 
 ```bash
 skillshare uninstall --all                 # Interactive confirmation
 skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
+
+`--all` 会保留在 source 自己的 `.skillignore` 或 `.skillignore.local` 中禁用的 skills，以及内部嵌套了这类 skill 的 skill；包含这类 skill 的 tracked repository 或被跟随的 source link 则会整个保留。仅被 tracked repository 自己的 `.skillignore` 隐藏的 skill，在该 repository 中还有其他已启用的 skill 时，会随 repository 一起移除。要移除保留下来的 tracked repository，请指定该 repository 的名称，而不是其中 skill 的名称。
 
 `--all` 不能与 skill 名称或 `--group` 组合使用。
 
@@ -173,6 +177,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # Duplicates are automatically deduplicated
 skillshare uninstall frontend/hooks -G frontend --force  # hooks removed once
+skillshare uninstall frontend frontend/hooks --force  # 只移除一次 frontend，包含其中的 hooks
 ```
 
 ## 插件 bundle 的 Skill
@@ -219,6 +224,8 @@ skillshare uninstall devops/team-skills  # 同一个 repo（除非此路径已�
 
 手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问且目标路径空闲时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径的普通文件夹或被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样规范化。
 
+手动删除文件的 agent 或 tracked agent repo 也会保留记录，`install -g` 会把它装回来。`skillshare uninstall agents <name>`、`--group` 和 `--all` 也会移除这种记录，不会有任何内容移到 trash。只是同名的其他 agent 会保留。`--all` 会保留被 `.agentignore` 禁用的 agents 的记录。
+
 ## 示例
 
 ```bash
@@ -228,7 +235,7 @@ skillshare uninstall my-skill
 # Remove multiple skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Remove all skills
+# Remove all enabled skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Preview
@@ -263,7 +270,7 @@ skillshare uninstall my-skill -G frontend --force
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -282,8 +289,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 大批量操作会使用精简格式：
@@ -299,8 +306,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 要恢复一个不小心 uninstall 的 skill：
@@ -327,7 +334,7 @@ skillshare sync  # Remove from Claude, Pi, etc.
 ```bash
 skillshare uninstall my-skill -p                  # Remove a skill
 skillshare uninstall a b c -p -f                  # Remove multiple skills
-skillshare uninstall --all -p -f                   # Remove all project skills
+skillshare uninstall --all -p -f                   # Remove all enabled project skills
 skillshare uninstall --group frontend -p -f        # Remove a group
 skillshare uninstall team-skills -p                # Tracked repo (_ prefix optional)
 ```
@@ -354,10 +361,13 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 ```bash
 skillshare uninstall agents tutor              # Remove an agent
 skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # Remove all agents
 ```
 
-Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，总会选中该 agent，即使它已被禁用；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。
+Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，会选中该 agent，即使它已被禁用；两者都匹配时，路径优先；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。
+
+tracked agent repo 会整个删除，因此请指定 repo 名称（`_team-agents`，`_` 可省略）。不能单独删除 repo 中的某个 agent，也不能用 `--group` 指定 repo 内的子文件夹。与 skills 相同，有未提交更改的 repo 需要 `--force`；只用 `--json` 不会跳过这项检查。只要 tracked repo 中有一个已启用的 agent，`--all` 就会删除整个 repo，包括其中被禁用的 agents；没有已启用 agent 的 repo 会保留。
 背景信息参见 [Agents](/docs/understand/agents)。
 
 ## 另请参阅

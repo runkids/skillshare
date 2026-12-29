@@ -169,7 +169,8 @@ func (s *Service) Inspect(name string) (*ListItem, error) {
 	return nil, fmt.Errorf("unpacked plugin bundle %q not found", name)
 }
 
-func selectPlugin(plugins []PluginInfo, requested string) (*PluginInfo, error) {
+// SelectPlugin finds the requested plugin, or the only one that can be unpacked when none is requested.
+func SelectPlugin(plugins []PluginInfo, requested string) (*PluginInfo, error) {
 	if requested != "" {
 		for i := range plugins {
 			if plugins[i].Name == requested {
@@ -257,7 +258,7 @@ func (s *Service) Unpack(ctx context.Context, req UnpackRequest) (*UnpackResult,
 	if err != nil {
 		return nil, err
 	}
-	pi, err := selectPlugin(plugins, req.Plugin)
+	pi, err := SelectPlugin(plugins, req.Plugin)
 	if err != nil {
 		return nil, err
 	}
@@ -876,6 +877,15 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, repoURL stri
 				warnings = append(warnings, fmt.Sprintf("skill %q had audit findings at/above %s; accepted with --accept-audit", ps.relPath, threshold))
 				accepted = scanRes.AcceptKeysAtOrAbove(threshold)
 			}
+			if ps.takeover {
+				// The user's copy goes to trash with its record. Text it accepted let
+				// this copy pass, so that text has to stay accepted.
+				for _, f := range scanRes.Findings {
+					if f.Acknowledged && audit.HasAcceptEvidence(f) {
+						accepted = append(accepted, audit.AcceptKey(f))
+					}
+				}
+			}
 		}
 		staged = append(staged, stagedSkill{plan: ps, stageDir: stageDir, cleanup: cleanup, accepted: accepted})
 	}
@@ -1212,7 +1222,7 @@ func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, er
 			results = append(results, res)
 			continue
 		}
-		pi, err := selectPlugin(plugins, b.Plugin)
+		pi, err := SelectPlugin(plugins, b.Plugin)
 		if err != nil {
 			res.Status = "error"
 			res.Error = err.Error()
@@ -1355,7 +1365,7 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 			results = append(results, res)
 			continue
 		}
-		pi, err := selectPlugin(plugins, b.Plugin)
+		pi, err := SelectPlugin(plugins, b.Plugin)
 		if err != nil {
 			res.Status = "failed"
 			res.Error = err.Error()
