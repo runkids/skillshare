@@ -125,7 +125,25 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	}
 	// Record what installed even when part of the install failed, such as an
 	// agent, so another checkout can reproduce it.
-	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime, summary.namedPaths(parsed.opts.Into)...))
+	named := summary.namedPaths(parsed.opts.Into)
+	if reconcileErr := reconcileProjectInstalledSkills(runtime, named...); reconcileErr != nil {
+		return summary, errors.Join(err, reconcileErr)
+	}
+	summary.Warnings = append(summary.Warnings, noteHowSkillsAreShared(runtime, named)...)
+	return summary, err
+}
+
+// noteHowSkillsAreShared tells the user what the skills just installed still need
+// to reach teammates, and returns the warnings.
+func noteHowSkillsAreShared(runtime *projectRuntime, named []string) []string {
+	commit, warnings := config.SharingNotes(runtime.root, runtime.config, runtime.skillsStore, runtime.sourcePath, named)
+	for _, warning := range warnings {
+		ui.Warning("%s", warning)
+	}
+	if note := config.CommitNote(commit); note != "" {
+		ui.Note(note)
+	}
+	return warnings
 }
 
 // agentsFollow notes which names are skills before agents join the same lists.

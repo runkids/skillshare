@@ -101,19 +101,21 @@ func reconcileProjectFull(projectRoot string, projectCfg *ProjectConfig, before 
 
 // UndeclaredProjectSkills lists the skills in sourcePath that were installed from
 // a source and that the config does not declare, such as one a teammate moved or
-// removed. They stay on this machine until they are uninstalled.
+// removed. They stay on this machine until they are uninstalled. A skill from a
+// folder of this machine, or one whose files Git tracks, needs no entry.
 func UndeclaredProjectSkills(cfg *ProjectConfig, store *install.MetadataStore, sourcePath string) []string {
 	declared := map[string]bool{}
 	for _, s := range cfg.Skills {
 		declared[s.FullName()] = true
 	}
+	committed := install.CommittedBelow(sourcePath)
 	var names []string
 	for _, name := range recordedPaths(store) {
 		entry := store.GetExact(name)
-		if entry.Source == "" || entry.Kind == "agent" || entry.Bundle != "" || declared[name] {
+		if entry.Source == "" || entry.Kind == "agent" || entry.Bundle != "" || declared[name] || installedFromThisMachine(entry) {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(sourcePath, filepath.FromSlash(name))); err == nil {
+		if _, err := os.Stat(filepath.Join(sourcePath, filepath.FromSlash(name))); err == nil && !committed(name) {
 			names = append(names, name)
 		}
 	}
@@ -264,12 +266,8 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 
 	gitignoreDir, prefix := ProjectGitignoreTarget(projectRoot, sourcePath)
 
-	var gitignoreEntries []string
-	onFound := func(fullPath string) {
-		if gitignoreDir != "" {
-			gitignoreEntries = append(gitignoreEntries, prefix+"/"+fullPath)
-		}
-	}
+	var found []string
+	onFound := func(fullPath string) { found = append(found, fullPath) }
 
 	var walk sourcewalk.Options
 	if projectCfg != nil {
@@ -287,7 +285,10 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 	canMove := func(key string) bool {
 		entry := store.Get(key)
 		skill, ok := declared[filepath.ToSlash(install.KeyToRelPath(key, entry))]
-		return ok && entry.MatchesDeclaration(skill)
+		if !ok {
+			return installedFromThisMachine(entry)
+		}
+		return entry.MatchesDeclaration(skill)
 	}
 	result, err := reconcileSkillsWalk(sourcePath, walk, store, onFound, canMove)
 	if err != nil {
@@ -301,21 +302,21 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 			}
 			return nil
 		}
-		gitignoreEntries = nil
-		for _, dest := range result.moved {
-			onFound(dest)
-		}
+		found = slices.Collect(maps.Values(result.moved))
 	}
 
 	// Config entries go only for skills that were installed here and are now
 	// gone or moved. An entry with no record is one this machine has not
 	// installed yet (a fresh clone), and stays for `install -p`.
 	gone := map[string]bool{}
-	for old := range movedByCommand {
-		gone[old] = true
-	}
-	for old := range result.moved {
-		gone[old] = true
+	willBeDeclared := map[string]bool{} // new places of declared skills; the entry follows below
+	for _, moves := range []map[string]string{movedByCommand, result.moved} {
+		for old, dest := range moves {
+			gone[old] = true
+			if _, ok := declared[old]; ok {
+				willBeDeclared[dest] = true
+			}
+		}
 	}
 	if prune && !result.incomplete {
 		// A record the config no longer lists must not declare the skill again.
@@ -331,6 +332,19 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 		}
 	}
 
+	// Teammates get these skills from their files in Git, not from config.yaml.
+	// An entry or ignore rule that is already there stays: once such a skill is
+	// committed, a pull writes over the copy a teammate has installed.
+	committed := install.CommittedBelow(sourcePath)
+	sharedByFiles := func(name string) bool {
+		entry := store.GetByPath(name)
+		if _, ok := declared[name]; ok || willBeDeclared[name] || entry == nil || entry.Source == "" {
+			return false
+		}
+		return canBeCommitted(filepath.Join(sourcePath, filepath.FromSlash(name))) &&
+			(installedFromThisMachine(entry) || committed(name))
+	}
+
 	// A moved skill's old ignore rule would keep ignoring whatever lands there.
 	if gitignoreDir != "" && len(result.moved) > 0 {
 		var stale []string
@@ -342,9 +356,19 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 		}
 	}
 
-	if len(gitignoreEntries) > 0 {
-		if err := install.UpdateGitIgnoreBatch(gitignoreDir, gitignoreEntries); err != nil {
-			return fmt.Errorf("failed to update .gitignore: %w", err)
+	if gitignoreDir != "" {
+		configIsLocal := ProjectConfigIsLocal(projectRoot)
+		var ignore []string
+		for _, name := range found {
+			if sharedByFiles(name) || configIsLocal && canBeCommitted(filepath.Join(sourcePath, filepath.FromSlash(name))) {
+				continue
+			}
+			ignore = append(ignore, prefix+"/"+name)
+		}
+		if len(ignore) > 0 {
+			if err := install.UpdateGitIgnoreBatch(gitignoreDir, ignore); err != nil {
+				return fmt.Errorf("failed to update .gitignore: %w", err)
+			}
 		}
 	}
 
@@ -358,7 +382,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 		if prune {
 			wanted := slices.AppendSeq(slices.Clone(named), maps.Values(result.moved))
 			undeclared := func(name string) bool {
-				return known[name] && !slices.Contains(wanted, name)
+				return known[name] && !slices.Contains(wanted, name) || sharedByFiles(name)
 			}
 			configChanged = reconcileProjectConfigSkills(projectCfg, store, gone, undeclared) || configChanged
 		} else {

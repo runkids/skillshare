@@ -90,7 +90,7 @@ skillshare sync -g       # Force global mode
 │   ├── config.yaml              # Targets + settings (incl. extras)
 │   ├── skills.lock.json         # Commit each remote skill is pinned to (auto-managed, commit it)
 │   ├── skills/.metadata.json     # Runtime metadata (hashes, timestamps — auto-managed, gitignored)
-│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and cloned remote/tracked skill dirs
+│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and the skills that install -p fetches
 │   ├── extras/                  # Extras source directories
 │   │   └── rules/               # e.g. extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -200,7 +200,9 @@ skills:
     group: frontend
 ```
 
-**Skills** 清單只宣告遠端安裝的項目。本機 skills 不需要在這裡建立項目。
+**Skills** 清單宣告 `install -p` 能取得的項目：來自 repo 的 skill，以及以相對路徑（例如 `./vendor/review`）指定的本機資料夾。其他 skill 不需要項目，因為隊友會從 Git 取得檔案：你自己寫在 `.skillshare/skills/` 裡的 skill，以及從絕對路徑安裝的 skill（shell 也會把 `~/Downloads/review` 展開成絕對路徑）。保持 `~/review` 寫法的路徑（例如在 dashboard 輸入）會照原樣宣告，只有擁有同一個資料夾的隊友才能使用。安裝後，skillshare 會列出需要 commit 的資料夾。
+
+已經寫著本機路徑的項目會保留。要共用該 skill，請移除後重新安裝，並 commit 它的檔案。
 
 - `tracked: true`：以 `--track` 安裝（保留 `.git/` 的 git repo）。當有人執行 `skillshare install -p` 時，tracked skills 會連同完整 git 歷史一起 clone，讓 `skillshare update` 能正常運作。
 - `group`：子目錄路徑（對應到安裝時的 `--into`）。

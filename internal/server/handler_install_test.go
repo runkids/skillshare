@@ -353,11 +353,12 @@ func TestHandleInstall_ProjectRootRejected(t *testing.T) {
 // Issue #858: the dashboard's project config must follow a skill installed
 // again from another source.
 func TestHandleInstall_ProjectNewSourceReplacesConfigSource(t *testing.T) {
-	s, _ := newProjectTargetServer(t, nil)
+	s, project := newProjectTargetServer(t, nil)
+	t.Chdir(project)
 
 	var sources []string
 	for _, dir := range []string{"old", "new"} {
-		src := filepath.Join(t.TempDir(), dir, "demo")
+		src := "./" + dir + "/demo"
 		if err := os.MkdirAll(src, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -733,5 +734,23 @@ func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
 				t.Errorf("declared after installing it again: %+v", s.projectCfg.Skills)
 			}
 		})
+	}
+}
+
+// The dashboard says how teammates get a skill that config.yaml does not bring.
+func TestHandleInstall_ProjectSaysWhatToCommit(t *testing.T) {
+	s, _ := newProjectTargetServer(t, nil)
+	src := filepath.Join(t.TempDir(), "demo")
+	addSkill(t, filepath.Dir(src), "demo")
+	for path, body := range map[string]map[string]any{
+		"/api/install":       {"source": src},
+		"/api/install/batch": {"source": filepath.Dir(src), "name": "other", "skills": []map[string]string{{"name": "demo", "path": "demo"}}},
+	} {
+		b, _ := json.Marshal(body)
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, bytes.NewReader(b)))
+		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "commit .skillshare/skills/") {
+			t.Errorf("%s = %d %s, want the folder to commit", path, rr.Code, rr.Body)
+		}
 	}
 }

@@ -515,10 +515,10 @@ func TestHandleInstallFromConfig_LaterUninstallKeepsFailedSkill(t *testing.T) {
 // restoring a skill from the trash does.
 func TestProjectConfig_UndeclaredSkillStaysOutUntilItIsRestored(t *testing.T) {
 	s, project := newTestProjectServerWithExtras(t, nil)
-	vendor := t.TempDir()
+	t.Chdir(project)
 	for _, name := range []string{"old", "kept"} {
-		addSkill(t, vendor, name)
-		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: filepath.Join(vendor, name)})
+		addSkill(t, filepath.Join(project, "vendor"), name)
+		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: "./vendor/" + name})
 	}
 	call := func(method, url string) {
 		t.Helper()

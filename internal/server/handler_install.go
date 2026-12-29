@@ -52,15 +52,22 @@ func (s *Server) skillsStoreOnDisk() *install.MetadataStore {
 // reconcileInstalledSkills is reconcileSkillsConfig after an install. before
 // is the store as it was before the install, so a project config entry follows
 // a skill installed from another source (config.ReconcileProjectInstall). named
-// holds the source-relative paths of the skills the user asked for.
-func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceDir string, named ...string) {
+// holds the source-relative paths of the skills the user asked for. notes says
+// what they still need to reach teammates (config.SharingNotes).
+func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceDir string, named ...string) (notes []string) {
 	if !s.IsProjectMode() {
 		s.reconcileSkillsConfig(sourceDir)
-		return
+		return nil
 	}
 	if err := config.ReconcileProjectInstall(s.projectRoot, s.projectCfg, before, s.skillsStore, sourceDir, named...); err != nil {
 		log.Printf("warning: failed to reconcile skills config: %v", err)
+		return nil
 	}
+	commit, notes := config.SharingNotes(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir, named)
+	if note := config.CommitNote(commit); note != "" {
+		notes = append(notes, note)
+	}
+	return notes
 }
 
 // reconcileSkills is reconcileSkillsConfig for a caller that reports the error.
@@ -428,6 +435,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 
 	// Reconcile config after install. A skill that was there already is one the
 	// user asked for, so the project config declares it too.
+	var notes []string
 	if installed > 0 || len(skippedSkills) > 0 {
 		if isAgent {
 			if st, loadErr := install.LoadMetadataWithMigration(s.agentsSource(), install.MetadataKindAgent); loadErr == nil && st != nil {
@@ -442,12 +450,13 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				named = append(named, path.Join(filepath.ToSlash(body.Into), name))
 			}
 		}
-		s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), named...)
+		notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), named...)
 	}
 
 	writeJSON(w, map[string]any{
 		"results": results,
 		"summary": summary,
+		"notes":   notes,
 	})
 }
 
@@ -610,9 +619,10 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Reconcile config after tracked repo install
+		var notes []string
 		if trackedKind == "skill" {
 			s.reloadSkillsStore()
-			s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
+			notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
 		}
 
 		args := map[string]any{
@@ -644,6 +654,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			"agents":     result.Agents,
 			"action":     result.Action,
 			"warnings":   result.Warnings,
+			"notes":      notes,
 		})
 		return
 	}
@@ -698,7 +709,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 
 	// Reconcile config after single install
 	s.reloadSkillsStore()
-	s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), source.Name))
+	notes := s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), source.Name))
 
 	okArgs := map[string]any{
 		"source":           body.Source,
@@ -721,6 +732,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		"skillName": result.SkillName,
 		"action":    result.Action,
 		"warnings":  result.Warnings,
+		"notes":     notes,
 	})
 }
 

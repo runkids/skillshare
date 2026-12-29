@@ -37,6 +37,8 @@ export interface InstallResult {
   repoName?: string;
   action: string;
   warnings: string[];
+  /** What the skills still need to reach teammates of the project. */
+  notes?: string[] | null;
   skillCount?: number;
   skills?: string[];
 }
@@ -72,6 +74,8 @@ export interface BatchInstallResultItem {
 export interface BatchInstallResult {
   results: BatchInstallResultItem[];
   summary: string;
+  /** What the skills still need to reach teammates of the project. */
+  notes?: string[] | null;
 }
 
 // Check types

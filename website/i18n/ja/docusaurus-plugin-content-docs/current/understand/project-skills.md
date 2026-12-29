@@ -90,7 +90,7 @@ skillshare sync -g       # Force global mode
 │   ├── config.yaml              # Targets + settings (incl. extras)
 │   ├── skills.lock.json         # 各リモート skill が固定されているコミット（自動管理、コミットしてください）
 │   ├── skills/.metadata.json     # Runtime metadata (hashes, timestamps — auto-managed, gitignored)
-│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and cloned remote/tracked skill dirs
+│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and the skills that install -p fetches
 │   ├── extras/                  # Extras source directories
 │   │   └── rules/               # e.g. extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -200,7 +200,9 @@ skills:
     group: frontend
 ```
 
-**Skills** リストが宣言するのはリモートインストールのみです。ローカル skill にはここへのエントリは不要です。
+**Skills** リストが宣言するのは、`install -p` が取得できるものです。リポジトリの skill と、`./vendor/review` のような相対パスで指定したローカルフォルダーが該当します。それ以外の skill はチームメイトが Git からファイルを受け取るため、エントリは不要です。`.skillshare/skills/` に自分で書いた skill と、絶対パスからインストールした skill がこれにあたります（シェルは `~/Downloads/review` も絶対パスに展開します）。ダッシュボードのように `~/review` のまま渡されたパスはそのまま宣言され、同じフォルダーを持つチームメイトだけが使えます。インストール後、コミットすべきフォルダーが表示されます。
+
+自分のマシンのパスがすでに記載されているエントリはそのまま残ります。その skill を共有するには、アンインストールして再度インストールし、ファイルをコミットしてください。
 
 - `tracked: true`: `--track` でインストールされた（`.git/` が保持された git リポジトリ）ことを示します。誰かが `skillshare install -p` を実行すると、tracked skill は完全な git 履歴とともに clone されるため、`skillshare update` が正しく機能します。
 - `group`: サブディレクトリのパス（インストール時の `--into` に対応）。

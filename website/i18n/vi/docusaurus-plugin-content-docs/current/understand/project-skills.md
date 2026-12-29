@@ -91,7 +91,7 @@ Thêm thư mục dự án cá nhân bằng [`skillshare project add`](/docs/refe
 │   ├── config.yaml              # Targets + cài đặt (gồm extras)
 │   ├── skills.lock.json         # Commit mỗi skill từ xa được ghim (tự quản lý, hãy commit nó)
 │   ├── skills/.metadata.json    # Metadata lúc chạy (hash, dấu thời gian — tự quản lý, đã gitignore)
-│   ├── .gitignore               # Bỏ qua logs/, trash/, backups/, .metadata.json, và thư mục skill remote/tracked đã clone
+│   ├── .gitignore               # Bỏ qua logs/, trash/, backups/, .metadata.json, và các skill mà install -p lấy về
 │   ├── extras/                  # Thư mục source extras
 │   │   └── rules/               # ví dụ extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -201,7 +201,9 @@ skills:
     group: frontend
 ```
 
-Danh sách **Skills** chỉ khai báo cài đặt từ xa. Skill cục bộ không cần mục ở đây.
+Danh sách **Skills** khai báo những gì `install -p` có thể lấy về: skill từ một repo, và thư mục cục bộ bạn chỉ định bằng đường dẫn tương đối như `./vendor/review`. Các skill khác không cần mục ở đây vì đồng đội nhận file của chúng từ Git: skill bạn tự viết trong `.skillshare/skills/`, và skill cài từ đường dẫn tuyệt đối (shell cũng đổi `~/Downloads/review` thành đường dẫn tuyệt đối). Đường dẫn được giữ nguyên là `~/review`, như trong dashboard, sẽ được khai báo đúng như vậy và chỉ dùng được với đồng đội có cùng thư mục đó. Sau khi cài đặt, skillshare cho biết cần commit những thư mục nào.
+
+Mục đã ghi sẵn một đường dẫn trên máy của bạn sẽ được giữ nguyên. Để chia sẻ skill đó, hãy gỡ nó, cài lại rồi commit các file của nó.
 
 - `tracked: true`: Cài bằng `--track` (repo git với `.git/` được giữ nguyên). Khi ai đó chạy `skillshare install -p`, tracked skills được clone với lịch sử git đầy đủ để `skillshare update` hoạt động đúng.
 - `group`: Đường dẫn thư mục con (tương ứng với `--into` lúc cài đặt).

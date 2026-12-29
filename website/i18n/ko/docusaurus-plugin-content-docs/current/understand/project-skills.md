@@ -90,7 +90,7 @@ skillshare sync -g       # Force global mode
 │   ├── config.yaml              # Targets + settings (incl. extras)
 │   ├── skills.lock.json         # Commit each remote skill is pinned to (auto-managed, commit it)
 │   ├── skills/.metadata.json     # Runtime metadata (hashes, timestamps — auto-managed, gitignored)
-│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and cloned remote/tracked skill dirs
+│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and the skills that install -p fetches
 │   ├── extras/                  # Extras source directories
 │   │   └── rules/               # e.g. extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -200,7 +200,9 @@ skills:
     group: frontend
 ```
 
-**Skills** 목록은 원격 설치만 선언합니다. 로컬 skill은 여기에 항목이 필요 없습니다.
+**Skills** 목록은 `install -p`가 가져올 수 있는 것을 선언합니다. repo의 skill과 `./vendor/review`처럼 상대 경로로 지정한 로컬 폴더입니다. 그 밖의 skill은 팀원이 Git에서 파일을 받으므로 항목이 필요 없습니다. `.skillshare/skills/`에 직접 작성한 skill과 절대 경로에서 설치한 skill이 여기에 해당합니다(셸은 `~/Downloads/review`도 절대 경로로 바꿉니다). 대시보드에서처럼 `~/review` 그대로 전달된 경로는 그대로 선언되며, 같은 폴더가 있는 팀원만 사용할 수 있습니다. 설치 후 커밋할 폴더를 알려 줍니다.
+
+이미 내 머신의 경로를 가리키는 항목은 그대로 남습니다. 그 skill을 공유하려면 제거한 뒤 다시 설치하고 파일을 커밋하세요.
 
 - `tracked: true`: `--track`으로 설치됨 (`.git/`이 보존된 git repo). 누군가 `skillshare install -p`를 실행하면, tracked skill은 전체 git 히스토리와 함께 clone되어 `skillshare update`가 올바르게 동작합니다.
 - `group`: 하위 디렉터리 경로 (install 중 `--into`에 해당).

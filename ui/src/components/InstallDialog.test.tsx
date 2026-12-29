@@ -254,6 +254,28 @@ describe('InstallDialog', () => {
     expect(screen.getByText(/skipped git submodule "vendor\/up"/)).toBeInTheDocument();
   });
 
+  it('says what an installed skill still needs to reach teammates', async () => {
+    vi.mocked(api.discover).mockResolvedValue({
+      needsSelection: false,
+      skills: [{ name: 'pdf', path: '.' }],
+      agents: [],
+    } as unknown as Awaited<ReturnType<typeof api.discover>>);
+    const note = 'Teammates get the files from Git, so commit .skillshare/skills/pdf';
+    vi.mocked(api.installBatch).mockResolvedValue({
+      results: [{ name: 'pdf', action: 'installed' }],
+      summary: 'Installed 1',
+      notes: [note],
+    });
+    const user = userEvent.setup();
+    renderDialog('url');
+
+    await user.type(screen.getByLabelText(/git url/i), '/home/me/pdf');
+    await user.click(screen.getByRole('button', { name: /^(install|continue|next|find)/i }));
+    await user.click(await screen.findByRole('button', { name: /install 1 skill/i }));
+
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+
   it('shows a hub entry as installed when its skill is recorded under the source the server writes for its host', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({
       resources: [
