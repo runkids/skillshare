@@ -182,6 +182,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		return summary, err
 	}
 	opts.Lock = lock
+	opts.Committed = config.CommittedInProject(runtime.root, runtime.sourcePath)
 
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -131,7 +132,7 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 	for name, tt := range map[string]struct {
 		rootIgnore             string
-		link                   bool
+		link                   string // what of the source is a link into the project
 		wantCommit, wantInWarn string
 	}{
 		"ignored by the project's own rule": {rootIgnore: "dist/\n.skillshare/skills/\n", wantInWarn: "ROOT/.gitignore:2"},
@@ -139,7 +140,8 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 		"several files ignored":             {rootIgnore: "lib/\n*.md\n!SKILL.md\n", wantCommit: ".skillshare/skills/x", wantInWarn: " and 1 more"},
 		"files kept by a later rule":        {rootIgnore: "*.sh\n!run.sh\n", wantCommit: ".skillshare/skills/x"},
 		"file manager's own file":           {rootIgnore: ".DS_Store\n", wantCommit: ".skillshare/skills/x"},
-		"below a source link":               {link: true, wantCommit: "vendor/x"},
+		"below a source link":               {link: "team", wantCommit: "vendor/x"},
+		"the skill is a source link":        {link: "team/x", wantCommit: "vendor/x"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
@@ -148,7 +150,7 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 			}
 			sourcePath := filepath.Join(root, ".skillshare", "skills")
 			key, dir := "x", filepath.Join(sourcePath, "x")
-			if tt.link {
+			if tt.link != "" {
 				key, dir = "team/x", filepath.Join(root, "vendor", "x")
 			}
 			for _, d := range []string{sourcePath, dir} {
@@ -156,8 +158,12 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if tt.link {
-				if err := os.Symlink(filepath.Join(root, "vendor"), filepath.Join(sourcePath, "team")); err != nil {
+			if tt.link != "" {
+				at := filepath.Join(sourcePath, filepath.FromSlash(tt.link))
+				if err := os.MkdirAll(filepath.Dir(at), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Join(root, "vendor", strings.TrimPrefix(strings.TrimPrefix(tt.link, "team"), "/")), at); err != nil {
 					t.Skipf("cannot create links here: %v", err)
 				}
 			}
@@ -384,5 +390,37 @@ func TestSharingNotes_JudgesTheSkillItself(t *testing.T) {
 
 	if !slices.Equal(commit, []string{".skillshare/skills/x"}) || len(warnings) != 0 {
 		t.Errorf("commit = %v, warnings = %v, want only the folder of x", commit, warnings)
+	}
+}
+
+// A copy deleted by hand leaves this machine's config and takes its pin along.
+func TestReconcileProjectSkills_LocalConfigDropsPinOfDeletedSkill(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	skills := filepath.Join(dir, "skills")
+	if err := os.MkdirAll(filepath.Join(skills, "other"), 0755); err != nil { // an empty source may be an unmounted one
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skills, "other", "SKILL.md"), []byte("---\nname: other\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := install.UpdateGitIgnoreFiles(dir, []string{"/config.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	mine := install.LockEntry{Source: "github.com/a/b/mine", Commit: "v1"}
+	theirs := install.LockEntry{Source: "github.com/a/b/theirs", Commit: "v1"}
+	if err := (&install.Lock{Skills: map[string]install.LockEntry{"mine": mine, "theirs": theirs}}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}, Skills: []SkillEntry{{Name: "mine", Source: mine.Source}}}
+	store := install.NewMetadataStore()
+	store.Set("mine", &install.MetadataEntry{Source: mine.Source})
+
+	if err := ReconcileProjectSkills(root, cfg, store, skills); err != nil {
+		t.Fatal(err)
+	}
+
+	if lock, err := install.LoadLock(dir); err != nil || !slices.Equal(slices.Collect(maps.Keys(lock.Skills)), []string{"theirs"}) {
+		t.Errorf("pins = %v (%v), want only the teammate's", lock.Skills, err)
 	}
 }

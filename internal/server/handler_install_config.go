@@ -81,6 +81,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	ctx := serverInstallContext{s}
 	opts := install.InstallOptions{
 		Quiet:          true,
 		AuditThreshold: s.auditThreshold(),
@@ -97,9 +98,9 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		opts.Lock = lock
+		opts.Committed = config.CommittedInProject(s.projectRoot, ctx.SourcePath())
 	}
 
-	ctx := serverInstallContext{s}
 	var result install.ConfigInstallResult
 	var warnings []string
 	var err error

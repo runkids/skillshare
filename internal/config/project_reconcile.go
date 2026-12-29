@@ -114,7 +114,7 @@ func UndeclaredProjectSkills(projectRoot string, cfg *ProjectConfig, store *inst
 	for _, s := range cfg.Skills {
 		declared[s.FullName()] = true
 	}
-	committed := committedInProject(projectRoot, sourcePath)
+	committed := CommittedInProject(projectRoot, sourcePath)
 	var names []string
 	for _, name := range recordedPaths(store) {
 		entry := store.GetExact(name)
@@ -341,7 +341,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 	// Teammates get these skills from their files in Git, not from config.yaml.
 	// An entry or ignore rule that is already there stays: once such a skill is
 	// committed, a pull writes over the copy a teammate has installed.
-	committed := committedInProject(projectRoot, sourcePath)
+	committed := CommittedInProject(projectRoot, sourcePath)
 	sharedByFiles := func(name string) bool {
 		entry := store.GetByPath(name)
 		if _, ok := declared[name]; ok || willBeDeclared[name] || entry == nil || entry.Source == "" {
@@ -422,7 +422,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 			}
 		}
 		if prune {
-			if err := WriteProjectLock(projectRoot, projectCfg, store, sourcePath); err != nil {
+			if err := writeProjectLock(projectRoot, projectCfg, store, sourcePath, nil, gone); err != nil {
 				return fmt.Errorf("failed to write %s: %w", install.LockFileName, err)
 			}
 		}
@@ -437,7 +437,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 // must not drag the lockfile back. Moving a pin is TrackProjectLock's job.
 // ponytail: skills only; agents get pinned once someone needs it.
 func WriteProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
-	return writeProjectLock(projectRoot, cfg, store, sourcePath, nil)
+	return writeProjectLock(projectRoot, cfg, store, sourcePath, nil, nil)
 }
 
 // TrackProjectLock snapshots the commit of every remote skill and returns a
@@ -452,7 +452,7 @@ func TrackProjectLock(projectRoot string, cfg *ProjectConfig, sourcePath string)
 		before.pins = lock.Skills
 	}
 	return func(cfg *ProjectConfig) error {
-		return writeProjectLock(projectRoot, cfg, install.LoadMetadataOrNew(sourcePath), sourcePath, before)
+		return writeProjectLock(projectRoot, cfg, install.LoadMetadataOrNew(sourcePath), sourcePath, before, nil)
 	}
 }
 
@@ -471,7 +471,9 @@ func projectSkillCommits(cfg *ProjectConfig, store *install.MetadataStore, sourc
 	return commits
 }
 
-func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, before *lockSnapshot) error {
+// writeProjectLock needs gone, the skills that left this machine, only with a
+// local config, which cannot tell them from the skills of a teammate.
+func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, before *lockSnapshot, gone map[string]bool) error {
 	dir := projectdir.Resolve(projectRoot)
 	old, err := install.LoadLock(dir)
 	if err != nil {
@@ -483,6 +485,7 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 		// The other pins belong to skills in a teammate's config.yaml.
 		// ForgetProjectSkills drops the pin of one that is uninstalled.
 		maps.Copy(lock.Skills, old.Skills)
+		maps.DeleteFunc(lock.Skills, func(name string, _ install.LockEntry) bool { return gone[name] })
 	}
 	for _, s := range cfg.Skills {
 		name := s.FullName()

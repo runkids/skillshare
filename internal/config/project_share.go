@@ -40,9 +40,9 @@ func canBeCommitted(projectRoot, skillPath string) bool {
 	return inProject && !install.IsGitRepo(skillPath)
 }
 
-// committedInProject is install.CommittedBelow for a source folder that may lie
+// CommittedInProject is install.CommittedBelow for a source folder that may lie
 // outside the project, in a repository that teammates do not get with it.
-func committedInProject(projectRoot, sourcePath string) func(name string) bool {
+func CommittedInProject(projectRoot, sourcePath string) func(name string) bool {
 	if _, ok := pathInProject(projectRoot, sourcePath); !ok {
 		return func(string) bool { return false }
 	}

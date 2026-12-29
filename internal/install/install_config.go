@@ -239,11 +239,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	store := LoadMetadataOrNew(sourcePath)
-	committed := CommittedBelow(sourcePath)
 	// A copy that came with the project from Git is the team's: it has no record
 	// here, or one from before the last pull.
 	skipCommitted := func(name string) bool {
-		if opts.Force || !committed(name) {
+		if opts.Force || opts.Committed == nil || !opts.Committed(name) {
 			return false
 		}
 		result.Skipped++

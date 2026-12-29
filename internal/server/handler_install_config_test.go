@@ -201,6 +201,16 @@ func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {
 	if lock, err = install.LoadLock(lockDir); err != nil || lock.Skills["team/demo"] != mine {
 		t.Errorf("pin = %+v, %v, want it unchanged", lock.Skills["team/demo"], err)
 	}
+
+	// Once committed it is the team's copy, which is no failure.
+	testutil.RunGit(t, project, "init", "-q")
+	testutil.RunGit(t, project, "add", skill)
+	rr = httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	resp.Failures = nil
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Failures) != 0 {
+		t.Errorf("response with the folder committed = %s (%v), want no failure", rr.Body.String(), err)
+	}
 }
 
 // Git names the user part of the URL when a login fails, which can be a token.
