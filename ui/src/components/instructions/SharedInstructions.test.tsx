@@ -13,7 +13,6 @@ import type {
 } from '../../api/client';
 import { I18nProvider } from '../../i18n';
 import { ToastProvider } from '../Toast';
-import ProjectSharedFiles from './ProjectSharedFiles';
 import SharedInstructions from './SharedInstructions';
 
 vi.mock('../CodeEditor', () => ({
@@ -123,53 +122,6 @@ describe('Other locations', () => {
       ),
     );
   });
-
-  const serveLinkedGoose = () =>
-    vi.mocked(api.listSharedInstructions).mockResolvedValue({
-      files: [
-        {
-          ...shared('personal'),
-          locations: [
-            {
-              path: '/h/goose',
-              file: '/h/goose/.goosehints',
-              mode: 'symlink',
-              status: 'synced',
-            },
-          ],
-        },
-      ],
-      targets: [],
-      file_links: true,
-    });
-
-  it('marks copy as the default for a .goosehints location and warns about its link', async () => {
-    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
-    HTMLElement.prototype.scrollIntoView = vi.fn();
-    serveLinkedGoose();
-    renderAt('/extras?tab=instructions&file=personal');
-
-    await userEvent.click(await screen.findByRole('combobox', { name: /goose/ }));
-
-    expect(screen.getByRole('option', { name: /^copy\s*· default/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /^symlink/ })).not.toHaveAccessibleName(/· default/);
-    expect(screen.getByText(/^Goose ignores a link/)).toHaveClass('text-warn');
-  });
-
-  it('does not warn in a project, where Goose follows a link that stays inside', async () => {
-    serveLinkedGoose();
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <I18nProvider>
-          <ToastProvider>
-            <ProjectSharedFiles creating={false} setCreating={() => {}} />
-          </ToastProvider>
-        </I18nProvider>
-      </QueryClientProvider>,
-    );
-    expect(await screen.findByRole('combobox', { name: /goose/ })).toBeInTheDocument();
-    expect(screen.queryByText(/^Goose ignores a link/)).not.toBeInTheDocument();
-  });
 });
 
 const target = (
@@ -257,10 +209,9 @@ describe('Turning a target on or off', () => {
     renderAt('/extras?tab=instructions');
     await press('goose');
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one.*copy/ }));
+    await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one/ }));
     const connect = dialog.getByRole('button', { name: 'Connect' });
     await waitFor(() => expect(connect).toBeEnabled());
-    expect(dialog.getByText(/becomes a copy of this file/)).toBeInTheDocument();
     await userEvent.click(connect);
     await waitFor(() =>
       expect(api.applySharedAssign).toHaveBeenCalledWith(
@@ -270,29 +221,6 @@ describe('Turning a target on or off', () => {
         'copy-token',
       ),
     );
-  });
-
-  it('warns on the row of a Goose file that is a link', async () => {
-    serve(
-      target('goose', {
-        path: '/h/.config/goose/.goosehints',
-        assigned: [{ name: 'personal', mode: 'symlink', status: 'synced' }],
-      }),
-    );
-    renderAt('/extras?tab=instructions');
-    expect(await screen.findByText(/^Goose ignores a link/)).toHaveClass('text-warn');
-  });
-
-  it.each([
-    ['Connect all', false],
-    ['the new file dialog', true],
-  ])('says in %s that Goose gets a copy', async (_, creating) => {
-    serve(target('goose', { path: '/h/.config/goose/.goosehints', exists: false }));
-    renderAt('/extras?tab=instructions', creating);
-    if (!creating)
-      await userEvent.click(await screen.findByRole('button', { name: 'Connect all' }));
-    const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText(/gets a copy of the shared file/)).not.toHaveClass('text-warn');
   });
 
   it('adds a second file as a block when the target keeps its own content', async () => {

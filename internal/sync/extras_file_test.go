@@ -707,6 +707,20 @@ func TestRestoreExtraTarget_PreviousImportThroughUserLink(t *testing.T) {
 }
 
 func TestSyncExtraFile_GooseLinkWarning(t *testing.T) {
+	t.Run("project link to a folder outside", func(t *testing.T) {
+		src, _ := setupExtraFileTest(t, "team")
+		f := NewExtraFile(src, "AGENTS.md", t.TempDir(), ".goosehints", "merge")
+		for range 2 {
+			res, err := SyncExtraFile(f, false, filepath.Dir(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w := res.FileWarnings; len(w) != 1 || w[0].Code != "goose_link" {
+				t.Fatalf("expected Goose link warning, got %v", w)
+			}
+		}
+	})
+
 	t.Run("folder in the way", func(t *testing.T) {
 		src, tgt := setupExtraFileTest(t, "team")
 		f := NewExtraFile(src, "AGENTS.md", tgt, ".goosehints", "merge")

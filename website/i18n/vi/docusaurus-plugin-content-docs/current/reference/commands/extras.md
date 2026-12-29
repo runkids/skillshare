@@ -161,7 +161,7 @@ Trình hướng dẫn hỏi **Bạn muốn sync gì?** sau tên: **Thư mục** 
 | `--target <path>` | Đường dẫn thư mục target (có thể lặp lại) |
 | `--file <filename>` | Chỉ sync file này từ thư mục source, tạo thành một [extra một file](#single-file-extras). Một tên file thuần túy, không có `/` hoặc `\` |
 | `--as <filename>` | Tên file để ghi tại mọi target (mặc định: tên `--file`). Yêu cầu `--file` |
-| `--mode <mode>` | Chế độ sync: `merge` (mặc định; `copy` cho một file đơn tên `.goosehints`), `copy`, hoặc `symlink`; `import`, `prepend` và `append` chỉ với `--file` |
+| `--mode <mode>` | Chế độ sync: `merge` (mặc định; `copy` khi file target là `.goosehints`), `copy`, hoặc `symlink`; `import`, `prepend` và `append` chỉ với `--file` |
 | `--flatten` | Sync các file từ thư mục con trực tiếp vào thư mục gốc target (không thể dùng với chế độ `symlink` hoặc `--file`) |
 | `--include <pattern>` | Chỉ sync các file khớp ([bộ lọc file](#choosing-files)); có thể lặp lại. Không dùng với chế độ `symlink` hoặc `--file` |
 | `--exclude <pattern>` | Bỏ qua các file khớp ([bộ lọc file](#choosing-files)); có thể lặp lại. Không dùng với chế độ `symlink` hoặc `--file` |
@@ -698,7 +698,7 @@ extras:
 
 | Chế độ | File target |
 |------|-------------|
-| `merge` (mặc định) hoặc `symlink` | Một symlink tới file source (một bản sao trên Windows không có Developer Mode). Sync cảnh báo khi một `.goosehints` liên kết tới source nằm ngoài project, vì Goose bỏ qua nó |
+| `merge` (mặc định) hoặc `symlink` | Một symlink tới file source (một bản sao trên Windows không có Developer Mode). Sync cảnh báo khi `.goosehints` là một liên kết, trừ khi liên kết nằm trong một project, vì Goose bỏ qua liên kết ra ngoài thư mục của nó |
 | `copy` | Một bản sao của file source. `extras init` và `--add-target` lưu chế độ này cho `.goosehints` khi bỏ qua `--mode` |
 | `import` | File của bạn, với một dòng `@<source file>` trong một khối được quản lý ở đầu |
 | `prepend` / `append` | File của bạn, với nội dung của source trong một khối được quản lý ở đầu hoặc cuối |

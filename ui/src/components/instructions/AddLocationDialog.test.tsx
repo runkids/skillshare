@@ -95,12 +95,19 @@ describe('Add location dialog', () => {
     renderDialog();
     const user = userEvent.setup();
 
+    vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
+    await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/.config/goose');
     await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
     const supports = screen.getByRole('checkbox', { name: /supports @import/ });
     await user.click(supports);
     await user.click(screen.getByRole('radio', { name: /^import/ }));
     await user.click(supports);
 
-    expect(screen.getByRole('radio', { name: /^copy/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Add and sync' }));
+
+    expect(api.addInstructionLocation).toHaveBeenCalledWith(
+      'personal',
+      expect.objectContaining({ mode: 'copy' }),
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { EXTRA_STATUS } from '../extras/extraStatus';
+import { leavesProject } from '../extras/projectExtras';
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
 import { plural } from '../../i18n';
@@ -508,7 +509,8 @@ export function locationHint(l: InstructionLocation, project = false): LocationH
   if (l.status === 'modified') return null;
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
-  if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
+  const leaves = !project || leavesProject(l.path);
+  if (leaves && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
 }
 

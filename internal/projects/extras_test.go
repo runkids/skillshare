@@ -469,14 +469,15 @@ func TestEditExtras_FailedEditLeavesMemoryUntouched(t *testing.T) {
 }
 
 func TestAddTargetGooseDefaultsToCopy(t *testing.T) {
-	for _, tc := range []struct{ name, file, as, want string }{
-		{"source name", ".goosehints", "", "copy"},
-		{"target name", "AGENTS.md", ".goosehints", "copy"},
-		{"source renamed", ".goosehints", "AGENTS.md", ""},
+	for _, tc := range []struct{ name, file, as, mode, want string }{
+		{"source name", ".goosehints", "", "", "copy"},
+		{"target name", "AGENTS.md", ".goosehints", "", "copy"},
+		{"source renamed", ".goosehints", "AGENTS.md", "", ""},
+		{"picked mode", ".goosehints", "", "symlink", "symlink"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			extras := []config.ExtraConfig{{Name: "team", File: tc.file}}
-			add := AddTarget("team", config.ExtraTargetConfig{Path: "goose", As: tc.as})
+			add := AddTarget("team", config.ExtraTargetConfig{Path: "goose", As: tc.as, Mode: tc.mode})
 			got, err := add(ExtrasContext{Folder: t.TempDir()}, extras)
 			if err != nil {
 				t.Fatal(err)

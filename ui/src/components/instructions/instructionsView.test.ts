@@ -33,6 +33,7 @@ import {
   splitMemoryBlock,
   worstStatus,
   locationHint,
+  locationModeOptions,
 } from './instructionsView';
 
 describe('importLines', () => {
@@ -231,7 +232,13 @@ describe('connect and restore plans', () => {
     expect(modeOptions(goose, true).find((o) => o.isDefault)?.mode).toBe('copy');
   });
 
-  it('warns about a linked Goose location, except in a project, where Goose follows the link', () => {
+  it('makes copy the default for a .goosehints location', () => {
+    const def = (path: string) => locationModeOptions(true, path).find((o) => o.isDefault)?.mode;
+    expect(def('/h/goose/.goosehints')).toBe('copy');
+    expect(def('/h/goose/AGENTS.md')).toBe('symlink');
+  });
+
+  it('warns about a linked Goose location, unless the link stays in the project', () => {
     const goose: InstructionLocation = {
       path: '/h/g',
       file: '/h/g/.goosehints',
@@ -240,7 +247,8 @@ describe('connect and restore plans', () => {
     };
     expect(locationHint(goose)).toBe('gooseLink');
     expect(locationHint({ ...goose, mode: 'copy' })).toBeNull();
-    expect(locationHint(goose, true)).toBeNull();
+    expect(locationHint({ ...goose, path: './tools' }, true)).toBeNull();
+    expect(locationHint({ ...goose, path: '~/.config/goose' }, true)).toBe('gooseLink');
   });
 
   it('warns about a Goose file set to a link, unless a sync is due first', () => {

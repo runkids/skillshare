@@ -37,7 +37,7 @@ skillshare extras init rules --no-tui ... # Skip prompts
 | `--source <path>` | Custom source directory for this extra (relative to the project root in project mode) |
 | `--file <filename>` | Single-file extra: sync only this file from the source directory |
 | `--as <filename>` | File name at every target (default: `--file` name); requires `--file` |
-| `--mode <mode>` | Sync mode: `merge` (default; `copy` for a single file named `.goosehints`), `copy`, `symlink`; `import`, `prepend` or `append` only with `--file` |
+| `--mode <mode>` | Sync mode: `merge` (default; `copy` when the target file is a `.goosehints`), `copy`, `symlink`; `import`, `prepend` or `append` only with `--file` |
 | `--flatten` | Sync subdirectory files into the target root; not with `symlink` or `--file` |
 | `--include` / `--exclude <pattern>` | Sync only / skip matching files (`.gitignore` syntax on the path inside the source; repeatable); not with `symlink` or `--file` |
 | `--no-tui` | Skip interactive prompts |
@@ -54,7 +54,7 @@ skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 `--as` sets the target filename for a single-file extra; it defaults to `file`.
 Without `--mode`, a target file named `.goosehints` is saved as `copy`: Goose ignores a link
-to a source outside the project, and sync warns about one.
+that leaves its folder. Sync warns about one, unless it stays inside a project.
 Run `skillshare sync extras` after adding the target.
 
 ```bash
