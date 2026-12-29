@@ -37,10 +37,3 @@ func missingTrackedRepoResult(t updateTarget) (updateResult, bool) {
 	}
 	return updateResult{}, false
 }
-
-func updateTrackedRepoErrorMessage(target updateTarget, err error, isProject bool) string {
-	if _, statErr := os.Stat(target.path); os.IsNotExist(statErr) {
-		return missingTrackedRepoMessage(target.name, isProject)
-	}
-	return err.Error()
-}

@@ -117,6 +117,35 @@ export function repoOf(s: Skill): string | undefined {
   return s.isInRepo ? folderOf(s) : undefined;
 }
 
+/** The resources with each folder install in place of the skills that came with it, since a check or
+ * an update names the folder. */
+export function foldersAsItems(resources: Skill[]): Skill[] {
+  const folders = new Map<string, Skill>();
+  const rest: Skill[] = [];
+  for (const s of resources) {
+    const folder = s.folderInstall;
+    if (!folder) {
+      rest.push(s);
+    } else if (!folders.has(folder.path)) {
+      folders.set(folder.path, {
+        name: folder.path.split('/').pop()!,
+        kind: s.kind,
+        flatName: folder.path.replaceAll('/', '__'),
+        relPath: folder.path,
+        sourcePath: '',
+        isInRepo: false,
+        source: folder.source,
+        type: folder.type,
+        repoUrl: folder.repoUrl,
+        branch: folder.branch,
+        version: folder.version,
+        folderInstall: folder,
+      });
+    }
+  }
+  return [...rest, ...folders.values()];
+}
+
 /** An unpacked plugin owns its skills: its next update would install one again, so deselect it from the plugin instead. */
 export const canUninstall = (s: Skill) => !s.bundle;
 

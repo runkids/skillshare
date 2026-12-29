@@ -22,6 +22,7 @@ export default function InstructionsEditorDialog({
   title,
   path,
   content,
+  contentVersion,
   note,
   readers,
   warnings,
@@ -33,6 +34,7 @@ export default function InstructionsEditorDialog({
   title: string;
   path: string;
   content: string;
+  contentVersion?: string;
   /** Shown in the side panel, e.g. who else reads the file. */
   note?: string;
   /** Targets that read the saved file directly. */
@@ -40,7 +42,10 @@ export default function InstructionsEditorDialog({
   /** Problems the side panel should point out, e.g. targets that read only part of the file. */
   warnings?: string[];
   /** Resolves to the toast text when the save did more than write the file. */
-  onSave: (content: string) => Promise<string | void>;
+  onSave: (
+    content: string,
+    version?: string,
+  ) => Promise<string | void | { contentVersion: string; message?: string }>;
   onClose: () => void;
   /** Optional action provided by the memory editor; confirmation belongs to its caller. */
   onDelete?: () => void;
@@ -49,6 +54,7 @@ export default function InstructionsEditorDialog({
 }) {
   const t = useT();
   const { toast } = useToast();
+  const [version, setVersion] = useState(contentVersion);
   const [base, setBase] = useState(content);
   const [draft, setDraft] = useState(content);
   const [saving, setSaving] = useState(false);
@@ -64,7 +70,9 @@ export default function InstructionsEditorDialog({
     if (!dirty || saving) return;
     setSaving(true);
     try {
-      const message = await onSave(draft);
+      const result = await onSave(draft, version);
+      const message = typeof result === 'object' ? result.message : result;
+      if (typeof result === 'object') setVersion(result.contentVersion);
       setBase(draft);
       setLatest(null);
       toast(message || t('instructions.saved', { path: shortenHome(path) }), 'success');

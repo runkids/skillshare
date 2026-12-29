@@ -59,6 +59,14 @@ describe('sourceSuggestions', () => {
     expect(s).toMatchObject({ value: 'github.com/acme/team', tracked: true, count: 2 });
   });
 
+  it('offers the folder of agents picked from this machine, not their files', () => {
+    const agent = (name: string) =>
+      skill({ source: `/work/pack/agents/${name}.md`, type: 'local-subdir' });
+    expect(sourceSuggestions([agent('tutor'), agent('coach')])).toMatchObject([
+      { value: '/work/pack/agents', count: 2, paths: [] },
+    ]);
+  });
+
   it('marks a folder on this machine as local', () => {
     const local = skill({ source: '~/Downloads/my-skill', type: 'local' });
     expect(sourceSuggestions([local])[0].local).toBe(true);

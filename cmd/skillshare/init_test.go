@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	versionpkg "skillshare/internal/version"
 )
@@ -53,7 +54,7 @@ func TestCommitSourceFiles_CommitFailureIsReturned(t *testing.T) {
 		t.Fatalf("write SKILL.md: %v", err)
 	}
 
-	err := commitSourceFiles(repo, repo)
+	err := commitSourceFiles(repo, &config.Config{Source: repo})
 	if err == nil {
 		t.Fatal("expected commitSourceFiles to return error when git commit fails")
 	}
@@ -75,7 +76,7 @@ func TestCommitSourceFiles_NoChangesReturnsNil(t *testing.T) {
 	runGit(t, repo, "add", ".")
 	runGit(t, repo, "commit", "-m", "initial")
 
-	if err := commitSourceFiles(repo, repo); err != nil {
+	if err := commitSourceFiles(repo, &config.Config{Source: repo}); err != nil {
 		t.Fatalf("expected nil error when nothing to commit, got: %v", err)
 	}
 }
@@ -258,9 +259,10 @@ func TestDropBuiltinSkillRecord_KeepsOtherEntries(t *testing.T) {
 }
 
 func TestCommitSourceFiles_WarnsSourceLinkAtConfigRoot(t *testing.T) {
-	repo := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	repo := config.BaseDir()
 	skills := filepath.Join(repo, "skills")
-	if err := os.Mkdir(skills, 0755); err != nil {
+	if err := os.MkdirAll(skills, 0755); err != nil {
 		t.Fatal(err)
 	}
 	runGit(t, repo, "init", "-q")
@@ -270,7 +272,7 @@ func TestCommitSourceFiles_WarnsSourceLinkAtConfigRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := captureStdout(t, func() {
-		if err := commitSourceFiles(repo, skills); err != nil {
+		if err := commitSourceFiles(repo, &config.Config{GitRoot: "root", Source: skills}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -279,5 +281,40 @@ func TestCommitSourceFiles_WarnsSourceLinkAtConfigRoot(t *testing.T) {
 	}
 	if got := runGit(t, repo, "ls-tree", "--name-only", "HEAD", "skills/_dev-skills"); got != "skills/_dev-skills" {
 		t.Fatalf("link was not committed: %s", got)
+	}
+
+	moved := filepath.Join(t.TempDir(), "skills")
+	if err := os.Rename(skills, moved); err != nil {
+		t.Fatal(err)
+	}
+	head := runGit(t, repo, "rev-parse", "HEAD")
+	err := commitSourceFiles(repo, &config.Config{GitRoot: "root", Source: moved})
+	if err == nil || !strings.Contains(err.Error(), "skills/_dev-skills") {
+		t.Fatalf("expected removal guidance, got %v", err)
+	}
+	if runGit(t, repo, "rev-parse", "HEAD") != head || runGit(t, repo, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("init staged or committed the removal")
+	}
+}
+
+func TestCommitSourceFiles_LeftoverIsNothingToCommit(t *testing.T) {
+	repo := t.TempDir()
+	runGit(t, repo, "init")
+	runGit(t, repo, "config", "user.email", "test@example.com")
+	runGit(t, repo, "config", "user.name", "Test User")
+	runGit(t, repo, "commit", "--allow-empty", "-m", "initial")
+	leftover := filepath.Join(repo, ".skillshare-notes.old.dnrfdebdvb94")
+	if err := os.MkdirAll(leftover, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(leftover, "SKILL.md"), []byte("# old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := commitSourceFiles(repo, &config.Config{Source: repo}); err != nil {
+		t.Fatalf("expected nil error when only a leftover is there, got: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", repo, "ls-files").Output(); err != nil || len(out) != 0 {
+		t.Errorf("committed %q, %v, want nothing", out, err)
 	}
 }

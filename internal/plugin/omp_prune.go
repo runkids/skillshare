@@ -46,7 +46,7 @@ type OMPPruneEntry struct {
 // plugin was installed by hand with an OMP release older than 18.13.0, is not seen.
 func (s *Service) PruneOMP(ctx context.Context, target string, dryRun bool) (*OMPPrune, error) {
 	if s.agentOf(target) != "omp" {
-		return nil, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		return nil, fmt.Errorf("prune --target cleans up only omp or an OMP account of a named profile, not %q", target)
 	}
 	if !dryRun {
 		unlock, err := s.Lock()
@@ -207,7 +207,7 @@ func (s *Service) ompInUse(h Host, userRoot string) (map[string]string, error) {
 				if r == nil {
 					continue
 				}
-				_, market, _ := strings.Cut(r.Binding.ID, "@")
+				market := marketOf(r.Binding.ID)
 				use(market, "named by this configuration's plugin state")
 				use(filepath.Base(s.snapshotPath(r.Binding, target)), "named by this configuration's plugin state")
 			}
@@ -322,7 +322,7 @@ func ompRootReferences(root, cacheRoot string, use func(market, reason string)) 
 		if json.Unmarshal(raw, &entries) != nil {
 			return fmt.Errorf("cannot read %s: unrecognized entry for %s", registry, id)
 		}
-		_, market, _ := strings.Cut(id, "@")
+		market := marketOf(id)
 		use(market, "registered in "+registry)
 		for _, e := range entries {
 			use(ompCacheMarket(e.InstallPath, cacheRoot), "registered in "+registry)

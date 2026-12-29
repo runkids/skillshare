@@ -13,6 +13,10 @@ func manageFixture(t *testing.T, target, nativeID string, source string) (*fakeA
 	t.Helper()
 	native := &fakeAgents{installed: map[string][]Installed{target: {{ID: nativeID, PluginID: nativeID, Scope: "user", Installed: true, Enabled: true}}}}
 	s := native.service(t)
+	if target == "codex" {
+		// Codex lists only plugins of the marketplaces it knows.
+		native.market(target)[marketOf(nativeID)] = "/native"
+	}
 	recipe := ""
 	if source != "" {
 		recipe = "      source: " + source + "\n      plugin: demo\n"

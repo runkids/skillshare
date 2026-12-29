@@ -208,6 +208,22 @@ func RemoveFromGitIgnoreBatch(dir string, entries []string) (int, error) {
 	return removed, nil
 }
 
+// MoveGitIgnoreEntries renames managed .gitignore entries, a map of old to new
+// path: what moved away is not ignored any more, and what was ignored stays so.
+func MoveGitIgnoreEntries(dir string, moved map[string]string) error {
+	var renamed []string
+	for from, to := range moved {
+		removed, err := RemoveFromGitIgnore(dir, from)
+		if err != nil {
+			return err
+		}
+		if removed {
+			renamed = append(renamed, to)
+		}
+	}
+	return UpdateGitIgnoreBatch(dir, renamed)
+}
+
 // GitignoreContains checks if an entry exists in .gitignore (with or without trailing slash).
 func GitignoreContains(path, entry string) (bool, error) {
 	f, err := os.Open(path)
@@ -308,4 +324,73 @@ func containsGitignoreEntry(lines []string, entry string) bool {
 // "/logs/") and a trailing slash only marks a directory.
 func gitignoreKey(entry string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(entry), "/"), "/")
+}
+
+// MergeManagedGitignore combines tracked paths and lets Git merge the user's
+// rules. Missing or ambiguous markers on either side require manual review.
+func MergeManagedGitignore(base, ours, theirs []byte) ([]byte, bool) {
+	type block struct {
+		lines      []string
+		start, end int
+	}
+	var blocks [3]block
+	for i, data := range [][]byte{base, ours, theirs} {
+		text := string(data)
+		if strings.ContainsRune(text, 0) {
+			return nil, false
+		}
+		lines := strings.Split(text, "\n")
+		start, end := findMarkerBlock(lines)
+		if i == 0 && !strings.Contains(text, gitignoreMarkerStart) && !strings.Contains(text, gitignoreMarkerEnd) {
+			// Both machines appended their first block. Give Git the same
+			// insertion point so a one-sided user edit can merge cleanly.
+			for len(lines) > 0 && lines[len(lines)-1] == "" {
+				lines = lines[:len(lines)-1]
+			}
+			lines, start, end = ensureMarkerBlock(lines)
+			lines = append(lines, "")
+			text = strings.Join(lines, "\n")
+		}
+		if start < 0 || end < 0 || strings.Count(text, gitignoreMarkerStart) != 1 || strings.Count(text, gitignoreMarkerEnd) != 1 {
+			return nil, false
+		}
+		blocks[i] = block{lines, start, end}
+	}
+
+	// Retain additions from either machine, but don't resurrect a path
+	// removed from the common ancestor by an uninstall.
+	var entries []string
+	var present [3]map[string]bool
+	for i, b := range blocks {
+		present[i] = make(map[string]bool)
+		for _, line := range b.lines[b.start+1 : b.end] {
+			key := strings.TrimSuffix(line, "\r")
+			if i != 0 && !present[1][key] && !present[2][key] {
+				entries = append(entries, key)
+			}
+			present[i][key] = true
+		}
+	}
+	var merged []string
+	for _, line := range entries {
+		if !present[0][line] || (present[1][line] && present[2][line]) {
+			merged = append(merged, line)
+		}
+	}
+
+	// Give Git identical blocks so only changes outside them can conflict.
+	var versions [3][]byte
+	for i, b := range blocks {
+		lines := append([]string{}, b.lines[:b.start+1]...)
+		for _, line := range merged {
+			if strings.HasSuffix(b.lines[b.start], "\r") {
+				line += "\r"
+			}
+			lines = append(lines, line)
+		}
+		lines = append(lines, b.lines[b.end:]...)
+		versions[i] = []byte(strings.Join(lines, "\n"))
+	}
+	data, conflict, err := mergeFile(versions[0], versions[1], versions[2])
+	return data, err == nil && !conflict
 }

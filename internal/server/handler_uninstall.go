@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,11 +77,21 @@ func (s *Server) handleBatchUninstallAgents(w http.ResponseWriter, body batchUni
 		return
 	}
 
+	repos, err := install.GetTrackedAgentRepos(agentsSource)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to look for tracked repos: "+err.Error())
+		return
+	}
 	results := make([]batchUninstallItemResult, len(body.Names))
 	var agents []uninstall.Agent
 	var slots []int // results index of each resolved agent
 	for i, name := range body.Names {
 		results[i] = batchUninstallItemResult{Name: name, Kind: "agent"}
+		if slices.Contains(repos, name) {
+			agents = append(agents, uninstall.Agent{Name: name, File: filepath.Join(agentsSource, filepath.FromSlash(name)), Repo: true})
+			slots = append(slots, i)
+			continue
+		}
 		agent, err := resolveAgentResource(agentsSource, name)
 		if err != nil {
 			results[i].Error = "agent not found: " + name
@@ -90,10 +101,17 @@ func (s *Server) handleBatchUninstallAgents(w http.ResponseWriter, body batchUni
 		slots = append(slots, i)
 	}
 
-	for j, err := range s.uninstallAgents(agentsSource, agents) {
+	for j, err := range s.uninstallAgents(agentsSource, agents, body.Force) {
 		res := &results[slots[j]]
 		if err != nil {
-			res.Error = fmt.Sprintf("failed to trash agent: %v", err)
+			switch {
+			case agents[j].Repo:
+				res.Error = uninstallErrorMessage(uninstall.Result{Item: uninstall.Item{Repo: true}, Err: err})
+			case errors.Is(err, uninstall.ErrInsideRepo):
+				res.Error = err.Error()
+			default:
+				res.Error = fmt.Sprintf("failed to trash agent: %v", err)
+			}
 			continue
 		}
 		res.Success, res.MovedToTrash = true, true
@@ -185,7 +203,7 @@ func summarizeBatchUninstall(results []batchUninstallItemResult) (summary batchU
 	return summary, status, firstErr
 }
 
-// resolveBatchUninstallItem resolves a flat name from the dashboard to a
+// resolveBatchUninstallItem resolves a name or relative path from the dashboard to a
 // tracked repo or a skill.
 func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, source string, walk sourcewalk.Options, name string) (uninstall.Item, error) {
 	if !validSourceName(name) {
@@ -224,7 +242,7 @@ func (s *Server) resolveBatchUninstallItem(discovered []sync.DiscoveredSkill, so
 	if skill.IsInRepo && !followed {
 		return uninstall.Item{}, errors.New("skill is inside a tracked repo; uninstall the repo instead")
 	}
-	return skillUninstallItem(skill, followed), nil
+	return s.skillUninstallItem(skill, followed), nil
 }
 
 // repoUninstallItem describes a tracked repo by its source-relative name.
@@ -239,12 +257,16 @@ func (s *Server) repoUninstallItem(name, repoPath string) uninstall.Item {
 // skillUninstallItem describes a discovered skill. A skill below a followed
 // source link keeps its logical path in the trash so restore goes back through
 // the same link.
-func skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.Item {
+func (s *Server) skillUninstallItem(skill *sync.DiscoveredSkill, followed bool) uninstall.Item {
 	trashName := filepath.Base(skill.SourcePath)
 	if followed {
 		trashName = skill.RelPath
 	}
-	return uninstall.Item{Name: skill.RelPath, Path: skill.SourcePath, TrashName: trashName}
+	item := uninstall.Item{Name: skill.RelPath, Path: skill.SourcePath, TrashName: trashName}
+	if s.IsProjectMode() { // a project ignores every installed skill
+		item.Gitignore = s.projectGitignorePrefix() + "/" + skill.RelPath
+	}
+	return item
 }
 
 // uninstallSkills runs the shared uninstall for resolved skills and repos.
@@ -258,7 +280,16 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 		Force:        force,
 		// An unpacked plugin bundle owns its skills; force does not override it.
 		BundleDeclared: s.bundleDeclared,
+		AdoptMoved: func() error {
+			if s.IsProjectMode() {
+				return config.AdoptMovedProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, s.skillsSource())
+			}
+			return config.AdoptMovedGlobalSkills(s.cfg, s.skillsStore)
+		},
 	})
+	if out.AdoptErr != nil {
+		log.Printf("warning: failed to update the records of moved skills: %v", out.AdoptErr)
+	}
 	if out.GitignoreErr != nil {
 		log.Printf("warning: failed to clean .gitignore: %v", out.GitignoreErr)
 	}
@@ -272,7 +303,7 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 				removed = append(removed, r.Item.Name)
 			}
 		}
-		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, removed); err != nil {
+		if err := config.ForgetProjectSkills(s.projectRoot, s.projectCfg, removed, nil); err != nil {
 			log.Printf("warning: failed to update project config after uninstall: %v", err)
 		}
 	}
@@ -280,8 +311,8 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 }
 
 // uninstallAgents runs the shared agent uninstall; errs follows agents.
-func (s *Server) uninstallAgents(agentsSource string, agents []uninstall.Agent) []error {
-	errs, saveErr := uninstall.Agents(agents, agentsSource, s.agentTrashBase(), s.agentsStore)
+func (s *Server) uninstallAgents(agentsSource string, agents []uninstall.Agent, force bool) []error {
+	errs, saveErr := uninstall.Agents(agents, agentsSource, s.agentTrashBase(), s.agentsStore, force)
 	if saveErr != nil {
 		log.Printf("warning: failed to save agent metadata after uninstall: %v", saveErr)
 	}
@@ -345,7 +376,7 @@ func uninstallErrorMessage(r uninstall.Result) string {
 	var trashErr *uninstall.TrashError
 	switch {
 	case errors.Is(r.Err, uninstall.ErrDirty):
-		return "uncommitted changes (use force to override)"
+		return r.Err.Error() + " (use force to override)"
 	case errors.As(r.Err, &trashErr):
 		if r.Item.Repo {
 			return fmt.Sprintf("failed to trash repo: %v", trashErr.Err)
@@ -358,7 +389,7 @@ func uninstallErrorMessage(r uninstall.Result) string {
 // ponytail: scan per requested name; index discovery if large batches become slow.
 func resolveUninstallSkill(discovered []sync.DiscoveredSkill, name string) (*sync.DiscoveredSkill, error) {
 	for i := range discovered {
-		if discovered[i].FlatName == name {
+		if discovered[i].FlatName == name || discovered[i].RelPath == name {
 			return &discovered[i], nil
 		}
 	}

@@ -95,6 +95,8 @@ export interface HookCatalogEvent {
 export interface HookAgentCatalog {
   events: HookCatalogEvent[];
   timeoutUnit: 'seconds' | 'milliseconds' | '';
+  /** Other spellings the Agent takes for its events: the same event in another case. */
+  aliases?: string[];
 }
 /** A native file the preview would change: full text now (`""` when missing) and exactly what sync writes (`""` when removed). */
 export interface HookFileDiff {

@@ -30,6 +30,12 @@ rules:
     pattern: prompt-injection
     message: "Agent directive tag detected"
     regex: '(?i)<\/?(system|instructions|override|prompt|rules)\b[^>]*>'
+    # `<id>:<prompt>` in help text names an argument. Only a bare <prompt>
+    # after another placeholder counts, and only when a closing quote (escaped
+    # or not), punctuation, a help column (two spaces or a tab) or the line end
+    # follows: a tag that runs straight into text reads as a directive. The
+    # other placeholder is kept, since its `>` may close an unfinished <system.
+    exclude: '(?i)(?P<keep><[a-z][\w-]*>)[:=|]<prompt>(?:\\?["''`](?:[^\pL\pN_<]|$)|\\[nrt]|[|,\])]|\s{2}|\t|\s*$)'
 
   - id: prompt-injection-3
     severity: CRITICAL
@@ -85,6 +91,27 @@ rules:
     pattern: invisible-payload
     message: "Unicode tag characters detected — may contain invisible payload"
     regex: '[\x{E0001}-\x{E007F}]'
+
+  # ── CRITICAL: invisible payload (variation selectors) ──
+  # A selector picks a glyph for the character before it and renders nothing by
+  # itself, so selectors can carry hidden text. Reported, in regex order:
+  #   - selectors Unicode registers for no character (U+FE07-FE0D, U+E0120-E01EF);
+  #   - U+E0100-E011F after anything but a Han character (they pick variant
+  #     forms, as in Japanese names);
+  #   - U+FE00-FE06 after a character outside the blocks that have such variants;
+  #   - three or more emoji and text selectors (U+FE0F, U+FE0E) in a row. One or
+  #     two are left out: text pasted between apps can double them.
+  # The ideographic planes are listed beside \p{Han}, whose table in Go can be
+  # older than the registry. Registered: StandardizedVariants.txt,
+  # emoji-variation-sequences.txt and IVD_Sequences.txt (2026-08-03).
+  # The exclude is the range U+FE00-FE0F written as characters, as syntax
+  # highlighters do in a character class; the rest of its line is still checked.
+  - id: hidden-unicode-4
+    severity: CRITICAL
+    pattern: invisible-payload
+    message: "Unicode variation selectors detected where text does not use them — may contain invisible payload"
+    regex: '[\x{FE07}-\x{FE0D}\x{E0120}-\x{E01EF}]|(?:^|[^\p{Han}\x{20000}-\x{3FFFD}])[\x{E0100}-\x{E011F}]|(?:^|[^\p{Han}\x{20000}-\x{3FFFD}0\x{1000}-\x{109F}\x{2018}-\x{201D}\x{2100}-\x{214F}\x{2200}-\x{22FF}\x{2980}-\x{2AFF}\x{3001}\x{3002}\x{31C0}-\x{31EF}\x{A840}-\x{A87F}\x{AA60}-\x{AA7F}\x{FF01}-\x{FF1F}\x{10AC0}-\x{10AFF}\x{13000}-\x{143FF}\x{1D400}-\x{1D7FF}\x{1DB10}])[\x{FE00}-\x{FE06}]|[\x{FE0E}\x{FE0F}]{3}'
+    exclude: '\x{FE00}-\x{FE0F}'
 
   # ── CRITICAL: output suppression directives ──
   # Explicit concealment of actions or instructions is a strong malicious signal.

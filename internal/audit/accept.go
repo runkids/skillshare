@@ -3,7 +3,6 @@ package audit
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"path"
 	"strings"
 )
 
@@ -23,31 +22,26 @@ func AcceptKey(f Finding) string {
 	return hex.EncodeToString(h[:])
 }
 
-// MarkAcknowledged flags findings whose AcceptKey is in keys. Acknowledged
-// findings stay in the result for display but no longer count toward blocking.
-// Returns the number of findings marked.
-func (r *Result) MarkAcknowledged(keys []string) int {
-	return r.MarkAcknowledgedUnder(keys, "")
+// CanAccept reports whether f can be accepted on its own. A changed file is
+// known by its name alone, so accepting it would hide every later change, and a
+// cross-skill finding belongs to no single skill.
+func CanAccept(f Finding) bool {
+	return f.Analyzer != AnalyzerIntegrity && f.Analyzer != AnalyzerCrossSkill && f.RuleID != "low-analyzability"
 }
 
-// MarkAcknowledgedUnder is MarkAcknowledged for keys recorded by a scan of an
-// enclosing directory, such as a whole tracked repository: dir is this
-// result's path relative to that directory, as that scan named its files.
-func (r *Result) MarkAcknowledgedUnder(keys []string, dir string) int {
-	if r == nil || len(keys) == 0 {
-		return 0
-	}
-	set := make(map[string]bool, len(keys))
-	for _, k := range keys {
-		set[k] = true
-	}
+// HasAcceptEvidence reports whether f's AcceptKey covers matched text or other
+// evidence. Without it, an acceptance still applies after the files change.
+func HasAcceptEvidence(f Finding) bool {
+	return normalizeSnippet(f.Snippet) != "" || f.acceptanceContext != ""
+}
+
+// Acknowledge flags the findings accepted reports true for. They stay in the
+// result for display but no longer count toward blocking. Returns the number of
+// findings flagged.
+func (r *Result) Acknowledge(accepted func(Finding) bool) int {
 	n := 0
 	for i := range r.Findings {
-		f := r.Findings[i]
-		if dir != "" {
-			f.File = path.Join(dir, f.File)
-		}
-		if !f.Acknowledged && set[AcceptKey(f)] {
+		if !r.Findings[i].Acknowledged && accepted(r.Findings[i]) {
 			r.Findings[i].Acknowledged = true
 			n++
 		}

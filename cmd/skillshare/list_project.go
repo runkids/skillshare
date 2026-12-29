@@ -6,7 +6,6 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/sync"
-	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 )
 
@@ -80,7 +79,7 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 		case "uninstall":
 			if skillKind == "agent" {
 				uOpts := &uninstallOptions{skillNames: []string{skillName}, force: true}
-				return cmdUninstallAgents(agentsSource, uOpts, config.ProjectConfigPath(root), trash.ProjectAgentTrashDir(root), time.Now())
+				return uninstallProjectAgents(root, agentsSource, uOpts, time.Now())
 			}
 			return cmdUninstallProject([]string{"--force", skillName}, root)
 		}
