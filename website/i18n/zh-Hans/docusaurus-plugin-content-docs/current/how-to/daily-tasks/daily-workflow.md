@@ -74,7 +74,7 @@ skillshare sync --dry-run
 skillshare sync agents
 ```
 
-`skillshare sync` 会一次性同时运行 skills 和 agents 的同步。agent 文件格式与支持的 Target 参见 [Agents](/docs/understand/agents)。
+直接运行 `skillshare sync` 仅同步 skills；使用 `skillshare sync --all` 可一次同步 skills、agents、extras、MCP 和 hooks（加上 `--plugins` 可同时包含 plugins）。agent 文件格式与支持的 Target 参见 [Agents](/docs/understand/agents)。
 
 ---
 

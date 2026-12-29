@@ -138,7 +138,7 @@ Agents are a parallel resource kind to skills. They live in their own source dir
     └── auditor.md
 ```
 
-`skillshare init` creates `skills/`; `agents/` is created when you add your first agent. Agents are single `.md` files and can live in subfolders. Sync them with `skillshare sync` (or `skillshare sync agents` to scope to agents only).
+`skillshare init` creates `skills/`; `agents/` is created when you add your first agent. Agents are single `.md` files and can live in subfolders. Sync them with `skillshare sync agents` (or `skillshare sync --all` to include skills, agents, extras, MCP, and hooks).
 
 **Targets that support agents.** Not every AI CLI exposes an agents directory. [Agents — Supported Targets](/docs/understand/agents#supported-targets) lists the ones that do. Other targets are skipped during agent sync (with a `No agents folder: <targets>` warning). The same merge / copy / symlink modes that apply to skills also apply to agents.
 
