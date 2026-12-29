@@ -375,6 +375,7 @@ export default function InstallDialog({
         t('install.toast.installed', { label: res.skillName ?? res.repoName ?? opts.source }),
         'success',
       );
+      for (const note of res.notes ?? []) toast(note, 'warning');
       finish(res.warnings ?? []);
     } catch (e) {
       if (installLost(e)) return;
@@ -458,6 +459,7 @@ export default function InstallDialog({
     if (errors.length > 0)
       toast(t('common.nFailed', { count: errors.length, details: errors.join('; ') }), 'error');
     if (ok > 0) toast(res.summary, blockedItems.length > 0 ? 'warning' : 'success');
+    for (const note of res.notes ?? []) toast(note, 'warning');
     if (blockedItems.length > 0) {
       if (ok > 0) refresh();
       setBlocked({
