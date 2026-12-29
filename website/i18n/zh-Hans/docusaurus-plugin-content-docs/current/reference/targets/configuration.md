@@ -852,6 +852,8 @@ bundles:
 
 ### `ignore`
 
+发现技能时，即使未设置 `ignore`，也会跳过技能内的 `node_modules`，避免将依赖包的 `SKILL.md` 当作独立技能。如需避免复制依赖文件，请在 `ignore` 中保留 `**/node_modules/**`。通过链接仍可读取原始文件，因此 `audit` 会继续检查它们。
+
 Sync 时要跳过的文件 glob pattern。`diff` 比较 copy 模式的 target 时也会排除相同的文件。
 
 ```yaml

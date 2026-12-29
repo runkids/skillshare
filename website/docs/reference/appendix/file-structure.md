@@ -190,7 +190,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
 | `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
 | `not_installed` | Set when `skillshare install` could not install the skill, so its entry stays without a folder until an install succeeds or you uninstall or decline it |
-| `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
+| `installed_at`, `layout` | Install time and what a local or Git install copied (only `SKILL.md`, the full directory, or the directory without nested skills) |
 | `audit_accepted` | Audit findings you accepted with `--force` or on the dashboard's Audit page, kept when an entry is rewritten |
 | `installed_targets` | Dashboard target choices for installed skills, including folder members. An empty list allows all targets. |
 | `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |

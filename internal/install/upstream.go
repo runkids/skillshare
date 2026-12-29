@@ -163,10 +163,27 @@ func (s *MetadataStore) pruneBaselines() {
 // order discovery reads them.
 var skillIgnoreFiles = []string{".skillignore", ".skillignore.local"}
 
+// skillDependencyPath applies the checkout's node_modules rule to slash
+// paths in a Git tree or a local file manifest. The root is ".".
+func skillDependencyPath(dir string, hasSkill func(string) bool) bool {
+	if !strings.Contains(dir, "node_modules") {
+		return false
+	}
+	inModules := false
+	for dir != "." {
+		inModules = inModules || path.Base(dir) == "node_modules"
+		dir = path.Dir(dir)
+		if inModules && hasSkill(dir) {
+			return true
+		}
+	}
+	return false
+}
+
 // SkillPathsInTree lists the skill folders of a repository from the output of
 // `git ls-tree -r -t -z`, by the rule skill discovery applies to a checkout
 // without following links: a folder with a SKILL.md, except under .git or a
-// target dot-dir; the root counts; with none found, the skills under
+// target dot-dir or in a skill's node_modules; the root counts; with none found, the skills under
 // .agents/skills; then what .skillignore hides is dropped. check applies it to
 // a repository it has not downloaded, and install records it as the baseline,
 // so both sides agree on what the repository holds.
@@ -187,6 +204,15 @@ func SkillPathsInTree(lsTree []byte, readIgnore func(oids map[string]string) (ma
 			ignoreOids[e.path] = e.oid
 		}
 	}
+
+	// Match the checkout walk before .skillignore or the .agents fallback.
+	skills := make(map[string]bool, len(dirs))
+	for _, dir := range dirs {
+		skills[dir] = true
+	}
+	dirs = slices.DeleteFunc(dirs, func(dir string) bool {
+		return skillDependencyPath(dir, func(parent string) bool { return skills[parent] })
+	})
 
 	found := slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool { return skippedDir(dir) })
 	if len(found) == 0 && TargetDotDirs[".agents"] {

@@ -545,7 +545,7 @@
   },
   {
     "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsIn",
+    "function": "scanSkillFiles",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "clone",
