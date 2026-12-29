@@ -324,7 +324,7 @@ func TestAgents_MovesFilesAndPrunesMetadata(t *testing.T) {
 	errs, saveErr := Agents([]Agent{
 		{Name: "team/reviewer", File: file},
 		{Name: "ghost", File: filepath.Join(source, "ghost.md")},
-	}, source, trashDir, store)
+	}, source, trashDir, store, false)
 
 	if errs[0] != nil || errs[1] == nil || saveErr != nil {
 		t.Fatalf("expected [nil, error] and a clean save, got %v, %v", errs, saveErr)
@@ -432,7 +432,7 @@ func TestRestoreAgent_PutsBackItsMetadata(t *testing.T) {
 	store := install.NewMetadataStore()
 	store.Set("team/reviewer", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "github.com/acme/agents"})
 	store.AcceptFindings("team/reviewer.md", []string{"k"})
-	if errs, _ := Agents([]Agent{{Name: "team/reviewer", File: file}}, source, trashDir, store); errs[0] != nil {
+	if errs, _ := Agents([]Agent{{Name: "team/reviewer", File: file}}, source, trashDir, store, false); errs[0] != nil {
 		t.Fatal(errs[0])
 	}
 	if len(store.AuditAccepted) != 0 {
@@ -851,5 +851,141 @@ func TestRun_RemovesFoldersItEmpties(t *testing.T) {
 	}
 	if !exists(filepath.Join(f.source, "other", "kept", "SKILL.md")) || !exists(f.source) {
 		t.Error("removed more than the emptied folders")
+	}
+}
+
+// agentRepo makes a tracked agent repo with one agent in a new agents source.
+func agentRepo(t *testing.T, name string) (source, trashDir string, repo Agent) {
+	t.Helper()
+	source, trashDir = t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	dir := filepath.Join(source, filepath.FromSlash(name))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "reviewer.md"), []byte("# reviewer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "add", ".")
+	runGit(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "init")
+	if err := install.UpdateGitIgnore(source, name); err != nil {
+		t.Fatal(err)
+	}
+	return source, trashDir, Agent{Name: name, File: dir, Repo: true}
+}
+
+func TestAgents_MovesARepoAndRestoresIt(t *testing.T) {
+	source, trashDir, repo := agentRepo(t, "team/_org")
+	ignore := filepath.Join(source, ".gitignore")
+	before, err := os.ReadFile(ignore)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	errs, saveErr := Agents([]Agent{repo}, source, trashDir, nil, false)
+	if errs[0] != nil || saveErr != nil {
+		t.Fatalf("uninstall: %v, %v", errs, saveErr)
+	}
+	if exists(filepath.Join(source, "team")) {
+		t.Error("the repo or its empty folder is still there")
+	}
+	if data, _ := os.ReadFile(ignore); strings.Contains(string(data), "_org") {
+		t.Errorf(".gitignore still lists the repo: %s", data)
+	}
+
+	entry := trash.FindByName(trashDir, "team/_org")
+	if entry == nil {
+		t.Fatal("the repo is not in the trash")
+	}
+	if err := RestoreAgent(entry, source, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !install.IsGitRepo(repo.File) || !exists(filepath.Join(repo.File, "reviewer.md")) {
+		t.Error("restore did not bring the checkout back")
+	}
+	if after, _ := os.ReadFile(ignore); string(after) != string(before) {
+		t.Errorf(".gitignore after restore = %q, want %q", after, before)
+	}
+}
+
+func TestAgents_RefusesToBreakARepo(t *testing.T) {
+	source, trashDir, repo := agentRepo(t, "_org")
+	file := filepath.Join(repo.File, "reviewer.md")
+
+	errs, _ := Agents([]Agent{{Name: "_org/reviewer", File: file}}, source, trashDir, nil, true)
+	if !errors.Is(errs[0], ErrInsideRepo) || !exists(file) {
+		t.Errorf("an agent of the repo: error %v, want ErrInsideRepo and the file in place", errs[0])
+	}
+
+	if err := os.WriteFile(file, []byte("edited"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	errs, _ = Agents([]Agent{repo}, source, trashDir, nil, false)
+	if !errors.Is(errs[0], ErrDirty) || !exists(file) {
+		t.Errorf("a dirty repo: error %v, want ErrDirty and the repo in place", errs[0])
+	}
+	if errs, _ = Agents([]Agent{repo}, source, trashDir, nil, true); errs[0] != nil || exists(repo.File) {
+		t.Errorf("a forced dirty repo: error %v, want it moved", errs[0])
+	}
+}
+
+// A skill repo in a source folder named "agents" is trashed among the agents.
+func TestRestoreAgent_RefusesASkillRepo(t *testing.T) {
+	source, trashDir, repo := agentRepo(t, "_org")
+	store := install.NewMetadataStore()
+	store.Set("agents/_org", &install.MetadataEntry{Source: "https://example.com/org.git", Tracked: true})
+	item := Item{Name: "agents/_org", Path: repo.File, TrashName: "agents/_org", Repo: true}
+	if out := Run([]Item{item}, Options{SourceDir: source, TrashDir: filepath.Dir(trashDir), Store: store}); out.Results[0].Err != nil {
+		t.Fatal(out.Results[0].Err)
+	}
+
+	entry := trash.FindByName(trashDir, "_org")
+	if entry == nil {
+		t.Fatal("the repo is not among the trashed agents")
+	}
+	if err := RestoreAgent(entry, source, nil); err == nil || !exists(entry.Path) || exists(repo.File) {
+		t.Errorf("error %v, want a refusal that keeps the trash entry", err)
+	}
+}
+
+// An older or hand-made checkout there has no record that says so.
+func TestRestoreAgent_RefusesASkillRepoWithoutARecord(t *testing.T) {
+	source, trashDir, repo := agentRepo(t, "_org")
+	if err := os.Remove(filepath.Join(repo.File, "reviewer.md")); err != nil {
+		t.Fatal(err)
+	}
+	skill := filepath.Join(repo.File, "review", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skill, []byte("---\nname: review\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if errs, _ := Agents([]Agent{repo}, source, trashDir, nil, true); errs[0] != nil {
+		t.Fatal(errs[0])
+	}
+
+	entry := trash.FindByName(trashDir, "_org")
+	if err := RestoreAgent(entry, source, nil); err == nil || !exists(entry.Path) || exists(repo.File) {
+		t.Errorf("error %v, want a refusal that keeps the trash entry", err)
+	}
+}
+
+func TestAgents_RepoTakesItsAuditAcceptancesAlong(t *testing.T) {
+	source, trashDir, repo := agentRepo(t, "_org")
+	store := install.NewMetadataStore()
+	store.AcceptFindings("_org/reviewer.md", []string{"finding"})
+
+	if errs, _ := Agents([]Agent{repo}, source, trashDir, store, false); errs[0] != nil {
+		t.Fatal(errs[0])
+	}
+	if saved, err := install.LoadMetadata(source); err != nil || len(saved.AuditAccepted) > 0 {
+		t.Errorf("acceptances left after uninstall: %v, %v", saved.AuditAccepted, err)
+	}
+	if err := RestoreAgent(trash.FindByName(trashDir, "_org"), source, nil); err != nil {
+		t.Fatal(err)
+	}
+	if saved, err := install.LoadMetadata(source); err != nil || len(saved.AuditAccepted["_org/reviewer.md"]) != 1 {
+		t.Errorf("acceptances after restore: %v, %v", saved.AuditAccepted, err)
 	}
 }

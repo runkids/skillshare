@@ -346,49 +346,101 @@ func ForgetUnlinkedName(sourceDir, trashPath, name string, store *install.Metada
 	return store.Save(sourceDir)
 }
 
-// Agent is one resolved agent file.
+// Agent is one resolved agent file or tracked repo.
 type Agent struct {
 	Name string // source-relative slash path without ".md"; its metadata key
-	File string
+	File string // the agent file, or the folder of a repo
+	Repo bool   // tracked repo; refused while dirty unless forced
 }
 
-// Agents moves each agent file, with its legacy sidecar, to the agent trash
-// and removes its metadata entry and the folders it leaves empty. errs holds one entry per agent in input
-// order. store may be nil; it is saved to sourceDir when anything was removed.
-func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataStore) (errs []error, saveErr error) {
+func (a Agent) item() Item {
+	return Item{Name: a.Name, Path: a.File, TrashName: a.Name, Repo: true}
+}
+
+// CheckAgent reports why the agent cannot be uninstalled: ErrInsideRepo for a
+// file of a tracked repo's checkout, and unless force is set ErrDirty or a
+// *StatusError for a repo.
+func CheckAgent(a Agent, sourceDir string, force bool) error {
+	if a.Repo {
+		if err := checkMoveOut(a.item(), Options{SourceDir: sourceDir}); err != nil || force {
+			return err
+		}
+		return checkDirty(a.File)
+	}
+	if rel, err := filepath.Rel(sourceDir, a.File); err == nil {
+		if _, inside := install.TrackedAncestor(sourceDir, filepath.ToSlash(rel), nil); inside {
+			return ErrInsideRepo
+		}
+	}
+	return nil
+}
+
+// Agents moves each agent file, with its legacy sidecar, or tracked repo to the
+// agent trash and removes its metadata entry, a repo's .gitignore line and the
+// folders it leaves empty. errs holds one entry per agent in input order. store
+// may be nil; it is saved to sourceDir when anything was removed. saveErr is
+// what failed after items were already removed.
+func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataStore, force bool) (errs []error, saveErr error) {
 	errs = make([]error, len(agents))
 	removed := false
+	var gitignore []string
 	for i, a := range agents {
-		sidecar := filepath.Join(filepath.Dir(a.File), filepath.Base(a.Name)+install.MetaFileName)
-		saved := install.NewMetadataStore()
-		var file string // the agent's key for accepted findings, which keeps ".md"
-		if store != nil {
-			if store.Has(a.Name) {
-				saved.Set(a.Name, store.Get(a.Name))
-			}
-			if rel, err := filepath.Rel(sourceDir, a.File); err == nil {
-				file = filepath.ToSlash(rel)
-				saved.AcceptFindings(file, store.AuditAccepted[file])
-			}
-		}
-		trashPath, err := trash.MoveAgentToTrash(a.File, sidecar, a.Name, trashDir)
-		if errs[i] = err; err != nil {
+		if errs[i] = CheckAgent(a, sourceDir, force); errs[i] != nil {
 			continue
 		}
-		if errs[i] = saveMetadata(trashPath, saved); errs[i] != nil {
+		if a.Repo {
+			records := store
+			if records == nil {
+				records = install.NewMetadataStore()
+			}
+			// CheckAgent already refused or waived a dirty repo.
+			if errs[i] = moveOut(a.item(), Options{SourceDir: sourceDir, TrashDir: trashDir, Store: records, Force: true}); errs[i] != nil {
+				continue
+			}
+			records.RemoveByNames(map[string]bool{a.Name: true})
+			gitignore = append(gitignore, a.Name)
+			removed = true
 			continue
 		}
-		removed = true
-		sourcefs.RemoveEmptyParents(sourceDir, a.File)
-		if store != nil {
-			store.Remove(a.Name)
-			delete(store.AuditAccepted, file)
+		if errs[i] = trashAgentFile(a, sourceDir, trashDir, store); errs[i] == nil {
+			removed = true
 		}
+	}
+	if len(gitignore) > 0 {
+		_, saveErr = install.RemoveFromGitIgnoreBatch(sourceDir, gitignore)
 	}
 	if removed && store != nil {
-		saveErr = store.Save(sourceDir)
+		saveErr = errors.Join(saveErr, store.Save(sourceDir))
 	}
 	return errs, saveErr
+}
+
+func trashAgentFile(a Agent, sourceDir, trashDir string, store *install.MetadataStore) error {
+	sidecar := filepath.Join(filepath.Dir(a.File), filepath.Base(a.Name)+install.MetaFileName)
+	saved := install.NewMetadataStore()
+	var file string // the agent's key for accepted findings, which keeps ".md"
+	if store != nil {
+		if store.Has(a.Name) {
+			saved.Set(a.Name, store.Get(a.Name))
+		}
+		if rel, err := filepath.Rel(sourceDir, a.File); err == nil {
+			file = filepath.ToSlash(rel)
+			saved.AcceptFindings(file, store.AuditAccepted[file])
+		}
+	}
+	trashPath, err := trash.MoveAgentToTrash(a.File, sidecar, a.Name, trashDir)
+	if err != nil {
+		return err
+	}
+	if err := saveMetadata(trashPath, saved); err != nil {
+		return err
+	}
+	sourcefs.RemoveEmptyParents(sourceDir, a.File)
+	if store != nil {
+		store.Remove(a.Name)
+		delete(store.AuditAccepted, file)
+	}
+	return nil
 }
 
 // Restore moves a trashed skill, folder or tracked repo back into destDir and
@@ -434,12 +486,32 @@ func IgnoreRestoredRepos(sourceDir, name string) error {
 	return nil
 }
 
-// RestoreAgent is Restore for a trashed agent.
+// RestoreAgent is Restore for a trashed agent or tracked agent repo.
 func RestoreAgent(entry *trash.TrashEntry, destDir string, store *install.MetadataStore) error {
+	if utils.IsTrackedRepoDir(path.Base(entry.Name)) && install.IsGitRepo(entry.Path) {
+		// A skill repo from a source folder named "agents" lands among the
+		// trashed agents, with its record if it had one.
+		if savedAsSkill(entry) || install.HoldsOnlySkills(entry.Path) {
+			return fmt.Errorf("'%s' holds skills, not agents; copy it back by hand from %s", entry.Name, entry.Path)
+		}
+		if err := Restore(entry, destDir, nil, store); err != nil {
+			return err
+		}
+		return IgnoreRestoredRepos(destDir, entry.Name)
+	}
 	if err := trash.RestoreAgent(entry, destDir); err != nil {
 		return err
 	}
 	return restoreMetadata(entry.Path, destDir, store)
+}
+
+func savedAsSkill(entry *trash.TrashEntry) bool {
+	data, err := os.ReadFile(trash.MetadataFile(entry.Path))
+	if err != nil {
+		return false
+	}
+	var saved install.MetadataStore
+	return json.Unmarshal(data, &saved) == nil && saved.Has("agents/"+entry.Name)
 }
 
 func saveMetadata(trashPath string, saved *install.MetadataStore) error {

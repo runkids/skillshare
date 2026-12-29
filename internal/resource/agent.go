@@ -163,8 +163,9 @@ func findTrackedRepoRelPath(root, relPath string) string {
 			continue
 		}
 		candidate := strings.Join(parts[:i+1], "/")
+		// .git is a file in a worktree or submodule.
 		gitDir := filepath.Join(root, filepath.FromSlash(candidate), ".git")
-		if info, err := os.Stat(gitDir); err == nil && info.IsDir() {
+		if info, err := os.Stat(gitDir); err == nil && (info.IsDir() || info.Mode().IsRegular()) {
 			return candidate
 		}
 	}

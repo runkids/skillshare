@@ -544,21 +544,6 @@ func matchesAnyGroup(name string, groups []string) bool {
 	return false
 }
 
-// filterDiscoveredAgentsByGroups filters discovered agents to those in the given groups.
-func filterDiscoveredAgentsByGroups(discovered []resource.DiscoveredResource, groups []string, agentsDir string) ([]resource.DiscoveredResource, error) {
-	groups, err := validateAgentGroups(groups, agentsDir)
-	if err != nil {
-		return nil, err
-	}
-	var filtered []resource.DiscoveredResource
-	for _, d := range discovered {
-		if matchesAnyGroup(strings.TrimSuffix(d.RelPath, ".md"), groups) {
-			filtered = append(filtered, d)
-		}
-	}
-	return filtered, nil
-}
-
 func logUpdateAgentOp(cfgPath string, total, updated, failed int, dryRun, merge bool, start time.Time) {
 	status := "ok"
 	if failed > 0 && updated > 0 {

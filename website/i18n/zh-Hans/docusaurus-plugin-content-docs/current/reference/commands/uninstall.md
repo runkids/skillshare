@@ -355,10 +355,13 @@ git add .skillshare/ && git commit -m "Remove pdf skill"
 ```bash
 skillshare uninstall agents tutor              # Remove an agent
 skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall 遵循与 skills 相同的移入 trash 并保留的行为（移动到 trash，保留 7 天）。`--all` 会保留被 `.agentignore` 禁用的 agents；要删除它们，请指定名称或使用 `--group`。指定 agent 的路径（`archive/reviewer`）或 flat name 时，会选中该 agent，即使它已被禁用；两者都匹配时，路径优先；多个 agents 共用同一个 agent 名称时，只写名称会优先选中已启用的那个。
+
+tracked agent repo 会整个删除，因此请指定 repo 名称（`_team-agents`，`_` 可省略）。不能单独删除 repo 中的某个 agent，也不能用 `--group` 指定 repo 内的子文件夹。与 skills 相同，有未提交更改的 repo 需要 `--force`；只用 `--json` 不会跳过这项检查。只要 tracked repo 中有一个已启用的 agent，`--all` 就会删除整个 repo，包括其中被禁用的 agents；没有已启用 agent 的 repo 会保留。
 背景信息参见 [Agents](/docs/understand/agents)。
 
 ## 另请参阅
