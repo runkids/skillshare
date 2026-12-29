@@ -49,6 +49,15 @@ func TestUninstall_JSONBatchFailureReasons(t *testing.T) {
 		check(t, []string{"_repo/x", "_repo/y", "--dry-run"},
 			"_repo/x: inside a tracked repo", "_repo/y: inside a tracked repo")
 	})
+	t.Run("dry run ignores nested git state", func(t *testing.T) {
+		makeDirtyRepo(t, filepath.Join(sb.SourcePath, "group", "_dirty"))
+		result := sb.RunCLIEnv(sb.MachineEnv(), "uninstall", "-g", "--json", "--dry-run", "group", "_repo/x")
+		result.AssertFailure(t)
+		msg, _ := parseJSON(t, result.Stdout)["error"].(string)
+		if !strings.Contains(msg, "_repo/x: inside a tracked repo") || strings.Contains(msg, "group") {
+			t.Fatalf("unexpected dry-run error: %q", msg)
+		}
+	})
 	t.Run("mixed preflight", func(t *testing.T) {
 		check(t, []string{"_repo/x", "_a", "_broken"},
 			"_repo/x: inside a tracked repo", "_a: uncommitted changes", "_broken: failed to check git status")

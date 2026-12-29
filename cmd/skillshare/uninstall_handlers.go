@@ -835,7 +835,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 // uninstallRefusals gives "name: reason" for every target pre-flight refuses,
 // for the JSON error of a run that removes nothing; text mode gets none. dirty
 // repeats the repos skipped for uncommitted changes, which the failed list
-// leaves out. --force waives git state, never the other refusals.
+// leaves out. --force and --dry-run skip git state, never the other refusals.
 func uninstallRefusals(opts *uninstallOptions, targets []*uninstallTarget, checks []error) (all, dirty []string) {
 	if !opts.jsonOutput {
 		return nil, nil
@@ -843,7 +843,7 @@ func uninstallRefusals(opts *uninstallOptions, targets []*uninstallTarget, check
 	for i, err := range checks {
 		var gitErr *uninstall.StatusError
 		isDirty := errors.Is(err, uninstall.ErrDirty)
-		if err == nil || opts.force && (isDirty || errors.As(err, &gitErr)) {
+		if err == nil || (opts.force || opts.dryRun) && (isDirty || errors.As(err, &gitErr)) {
 			continue
 		}
 		if isDirty {
