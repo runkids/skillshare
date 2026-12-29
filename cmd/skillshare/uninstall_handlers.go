@@ -388,13 +388,13 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		}
 	}
 	checks := uninstall.Preflight(checkItems, mode.options())
-	refused, dirtySkips := uninstallRefusals(opts, targets, checks)
 	for _, err := range checks {
 		var gitErr *uninstall.StatusError
 		if err == nil || errors.Is(err, uninstall.ErrDirty) || errors.As(err, &gitErr) {
 			continue // tracked-repo state, reported in the pre-flight phase
 		}
 		if opts.jsonOutput {
+			refused, _ := uninstallRefusals(opts, targets, checks)
 			return jsonError(errors.New(strings.Join(refused, "; ")))
 		}
 		return err
@@ -413,6 +413,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	// --- Phase 4: PRE-FLIGHT ---
+	refused, dirtySkips := uninstallRefusals(opts, targets, checks)
 	var preflightSkipped int
 	var preflightFailed []string
 	if !opts.dryRun {
