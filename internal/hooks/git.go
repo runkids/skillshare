@@ -56,7 +56,7 @@ func (pl *planner) warnGitLeftover() {
 	if !generated || !ownerGone(owner) {
 		return
 	}
-	pl.p.Warnings = append(pl.p.Warnings, fmt.Sprintf("Git hooks in %s may still run, but the config that created them, %s, no longer exists. Check the file, then delete it to stop the hooks, or keep them by declaring every one you want in an entry file and running 'skillshare hooks add <name> -p --file <entry.yaml> --sync --replace'", dest.hooksFile, owner))
+	pl.p.Warnings = append(pl.p.Warnings, fmt.Sprintf("Git hooks in %s may still run, but the config that created them, %s, cannot be found here. If it was removed for good, check the file, then delete it to stop the hooks, or keep them by declaring every one you want in an entry file and running 'skillshare hooks add <name> -p --file <entry.yaml> --sync --replace'", dest.hooksFile, owner))
 }
 
 func (d *desired) skipGitRoot(root string) {

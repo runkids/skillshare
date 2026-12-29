@@ -294,7 +294,7 @@ system/include 파일의 충돌과 다른 config의 활성 소유권은 교체�
 restore는 이후의 관련 없는 편집을 유지하며 source를 변경하지 않습니다.
 공유 파일 때문에 Git binding의 `--keep-files`는 거부합니다.
 
-Git hook을 설정한 linked worktree를 제거해도 그 hook은 저장소의 다른 checkout에서 계속 실행될 수 있으므로, 그곳에서 `hooks list -p`와 `hooks sync -p`를 실행하면 생성 파일과 사라진 config를 경고로 알려 줍니다. 그 파일을 확인한 뒤 삭제해 hook을 멈추거나, hook을 계속 쓰려면 유지할 hook을 모두 entry 파일에 선언하고 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`를 실행하세요.
+Git hook을 설정한 linked worktree를 제거해도 그 hook은 저장소의 다른 checkout에서 계속 실행될 수 있으므로, 그곳에서 `hooks list -p`와 `hooks sync -p`를 실행하면 생성 파일과 사라진 config를 경고로 알려 줍니다. 그 파일을 확인한 뒤 삭제해 hook을 멈추거나, hook을 계속 쓰려면 유지할 hook을 모두 entry 파일에 선언하고 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`를 실행하세요. config가 있지만 현재 환경에서 보이지 않을 때도(예: 컨테이너에 마운트되지 않은 worktree) 같은 경고가 나옵니다. 그럴 때는 파일을 그대로 두세요. 삭제하면 모든 checkout에서 hook이 멈춥니다. worktree나 저장소를 옮겼다면 대신 새 위치에서 `skillshare hooks sync <name> -p --replace`를 실행하세요.
 
 config hook과 hookdir script가 모두 실행될 수 있습니다. 이동 전에 중복을 직접 확인하세요.
 Git import, hookdir 인식, script mode, 구조화 editor, doctor는 후속 phase입니다.

@@ -101,7 +101,7 @@ func TestGitHooksCLIReportsRemovedWorktree(t *testing.T) {
 			sb.WriteFile(owner, "targets: []\n")
 			sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets: []\n")
 			entry := filepath.Join(sb.Root, "entry.yaml")
-			sb.WriteFile(entry, "bindings:\n  git:\n    commands:\n      demo:\n        events: [post-commit]\n        command: echo demo\n")
+			sb.WriteFile(entry, "bindings:\n  git:\n    files:\n      run.sh: echo demo\n    commands:\n      demo:\n        events: [post-commit]\n        command: sh {files}/run.sh\n")
 			sb.RunCLIInDir(linked, "hooks", "add", "demo", "-p", "--file", entry, "--sync").AssertSuccess(t)
 			testutil.RunGit(t, root, "worktree", "remove", "--force", linked)
 

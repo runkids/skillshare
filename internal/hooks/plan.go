@@ -1223,11 +1223,14 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 	replace := pl.replaces(w.root, w.entry)
 	adopt := pl.adopts(w.root, w.entry)
 	if has && r.Owner != owner {
-		if !ownerGone(r.Owner) || !replace || w.content == nil {
+		// planGit blocks while a gone config's hooks file is still there. Once it is
+		// deleted, nothing runs these helpers, so they are judged as this config's own.
+		free := w.target == "git"
+		if !ownerGone(r.Owner) || !replace && !free || w.content == nil {
 			pl.note(w.target, w.path, w.root, w.entry, "conflict", "managed by another Skillshare config: "+r.Owner)
 			return f, nil
 		}
-		has = false
+		has = free && exists
 	}
 	next := record{Owner: owner, Target: w.target, Path: w.path, Root: w.root, Entry: w.entry, Hash: digest(w.content)}
 	set := func(action, message string) {
