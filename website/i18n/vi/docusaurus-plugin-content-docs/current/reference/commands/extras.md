@@ -705,7 +705,9 @@ extras:
 
 `import` giữ dòng `@` giữa `<!-- skillshare:instructions:begin -->` và
 `<!-- skillshare:instructions:end -->` và không bao giờ thay đổi phần còn lại của file. Chỉ dùng nó
-cho các công cụ tuân theo import `@`, chẳng hạn Claude Code.
+cho các công cụ tuân theo import `@`, chẳng hạn Claude Code. Dấu cách trong đường dẫn được ghi
+là `\ `, vì Claude Code kết thúc import tại một dấu cách thông thường; lần sync tiếp theo ghi lại
+dòng mà phiên bản trước đã ghi không có dấu gạch chéo ngược.
 
 `prepend` và `append` dành cho các công cụ không làm vậy: nội dung của source được ghi
 giữa `<!-- skillshare:extra src="<source file>" sha256=… -->` và
