@@ -12,6 +12,7 @@ skillshare trash list                    # TUI tương tác (trong TTY)
 skillshare trash list --no-tui           # Đầu ra văn bản thuần
 skillshare trash restore my-skill        # Restore từ trash
 skillshare trash restore my-skill -p     # Restore ở chế độ dự án
+skillshare trash restore -p -- -local    # Kết thúc các tùy chọn nếu tên bắt đầu bằng -
 skillshare trash delete my-skill         # Xóa vĩnh viễn khỏi trash
 skillshare trash empty                   # Làm trống trash
 skillshare trash agents list             # Liệt kê agent trong trash
@@ -154,6 +155,7 @@ Hai cơ chế an toàn này bảo vệ những thứ khác nhau:
 
 | Flag | Mô tả |
 |------|-------------|
+| `--` | Kết thúc các tùy chọn để `restore` hoặc `delete` nhận tên bắt đầu bằng `-` |
 | `agents` | Từ khóa vị trí — hoạt động trên agent thay vì skill |
 | `--all` | Bao gồm cả skill và agent |
 | `--force, -f` | `empty`: bỏ qua xác nhận |

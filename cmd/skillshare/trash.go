@@ -21,7 +21,8 @@ import (
 )
 
 func cmdTrash(args []string) error {
-	mode, rest, err := parseModeArgs(args)
+	options := optionArgs(args)
+	mode, rest, err := parseModeArgs(options)
 	if err != nil {
 		return err
 	}
@@ -40,6 +41,10 @@ func cmdTrash(args []string) error {
 	kindNamed := len(afterKind) < len(rest)
 	kind, rest := parseKindArgWithAll(rest)
 
+	if len(rest) == 0 && len(options) < len(args) {
+		printTrashHelp()
+		return fmt.Errorf("unknown subcommand: --")
+	}
 	if len(rest) == 0 || wantsHelp(rest) {
 		printTrashHelp()
 		return nil
@@ -59,6 +64,7 @@ func cmdTrash(args []string) error {
 		}
 	}
 
+	filteredArgs = append(filteredArgs, args[len(options):]...)
 	switch sub {
 	case "restore", "delete", "rm", "empty":
 		// "agents empty --all" can mean every agent, so do not empty the skills too.
@@ -207,28 +213,23 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 	return nil
 }
 
+// Keep the undo command in the original scope even when run inside a project.
+func trashRestoreCommand(name, flags string) string {
+	if flags == "" {
+		flags = " --global"
+	}
+	if strings.HasPrefix(name, "-") {
+		return "skillshare trash restore" + flags + " -- " + shellArg(name)
+	}
+	return "skillshare trash restore " + shellArg(name) + flags
+}
+
 func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
 	start := time.Now()
 
-	var name string
-	for _, arg := range args {
-		switch {
-		case arg == "--help" || arg == "-h":
-			printTrashHelp()
-			return nil
-		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		default:
-			if name != "" {
-				return fmt.Errorf("unexpected argument: %s", arg)
-			}
-			name = arg
-		}
-	}
-
-	if name == "" {
-		printTrashHelp()
-		return fmt.Errorf("skill name is required")
+	name, err := parseSingleName(args, "skill", printTrashHelp)
+	if err != nil {
+		return err
 	}
 
 	cfgPath := resolveTrashCfgPath(mode, cwd)
@@ -297,25 +298,9 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 }
 
 func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
-	var name string
-	for _, arg := range args {
-		switch {
-		case arg == "--help" || arg == "-h":
-			printTrashHelp()
-			return nil
-		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		default:
-			if name != "" {
-				return fmt.Errorf("unexpected argument: %s", arg)
-			}
-			name = arg
-		}
-	}
-
-	if name == "" {
-		printTrashHelp()
-		return fmt.Errorf("skill name is required")
+	name, err := parseSingleName(args, "skill", printTrashHelp)
+	if err != nil {
+		return err
 	}
 
 	entry, _, err := findTrashItem(mode, cwd, name, kind)
@@ -499,6 +484,7 @@ func printTrashHelp() {
 			{"empty", "Permanently delete all items from trash"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
+			{"--", "End options before a restore or delete name starting with -"},
 			{"-f, --force", "empty: skip the confirmation"},
 			{"--all", "Include both skills and agents"},
 			{"--no-tui", "Disable interactive TUI, use plain text output"},
