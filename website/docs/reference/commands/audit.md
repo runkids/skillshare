@@ -103,7 +103,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` counts skills with findings at or above the active threshold (`--threshold` or config `audit.block_threshold`; default `CRITICAL`).
+`Failed` counts skills with findings at or above the active threshold (`--threshold`, `--profile` or config `audit.block_threshold`; default `CRITICAL`).
 
 `Threats` shows a category breakdown of all findings using short names: `inj` (injection), `exfil` (exfiltration), `cred` (credential), `obfusc` (obfuscation), `priv` (privilege), `integ` (integrity), `struct` (structure), `risk` (risk). This line is omitted when there are no findings. In terminal output, each category is color-coded by threat type.
 
@@ -187,6 +187,8 @@ Settings resolve in this order (first non-empty wins):
 2. Project config (`.skillshare/config.yaml`)
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. Profile defaults
+
+`--profile` can only make the threshold in your config files stricter, never looser. `--profile strict` blocks on HIGH+ even with `block_threshold: CRITICAL`, which `skillshare init` writes, and a config file that already blocks on MEDIUM+ keeps doing so. A `profile` set in a config file does not change an explicit `block_threshold`; to always block on HIGH+, set `block_threshold: HIGH`.
 
 ## Automatic Scanning
 

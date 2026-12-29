@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` 統計的是發現項目達到或超過目前啟用門檻（`--threshold` 或 config 中的 `audit.block_threshold`；預設為 `CRITICAL`）的 skills。
+`Failed` 統計的是發現項目達到或超過目前啟用門檻（`--threshold`、`--profile` 或 config 中的 `audit.block_threshold`；預設為 `CRITICAL`）的 skills。
 
 `Threats` 以簡稱顯示所有發現項目的類別分佈：`inj`（injection）、`exfil`（exfiltration）、`cred`（credential）、`obfusc`（obfuscation）、`priv`（privilege）、`integ`（integrity）、`struct`（structure）、`risk`（risk）。沒有任何發現項目時會省略此行。在終端機輸出中，各類別會以顏色區分威脅類型。
 
@@ -186,6 +186,8 @@ audit:
 2. Project config（`.skillshare/config.yaml`）
 3. Global config（`~/.config/skillshare/config.yaml`）
 4. Profile 預設值
+
+`--profile` 只會讓設定檔中的門檻更嚴格，不會放寬。即使有 `skillshare init` 寫入的 `block_threshold: CRITICAL`，`--profile strict` 仍會阻擋 HIGH 以上；已經阻擋 MEDIUM 以上的設定則維持不變。寫在設定檔裡的 `profile` 不會改變寫明的 `block_threshold`；若要一律阻擋 HIGH 以上，請設定 `block_threshold: HIGH`。
 
 ## 自動掃描
 

@@ -48,7 +48,7 @@ skillshare audit --analyzer static # Run only the static analyzer
 | `strict` | `HIGH` | `global` | Security-conscious teams |
 | `permissive` | `CRITICAL` | `legacy` | Legacy deduplication; still blocks CRITICAL |
 
-Explicit flags always override profile defaults.
+Explicit flags always override profile defaults. `--profile` makes a looser `audit.block_threshold` in config stricter, never the other way round; `audit.profile` in config does not. `init` writes `block_threshold: CRITICAL`, so set it to `HIGH` to always block on HIGH+.
 
 ## Severity Levels
 

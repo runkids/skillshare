@@ -103,7 +103,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` đếm các skill có phát hiện ở ngưỡng đang áp dụng trở lên (`--threshold` hoặc cấu hình `audit.block_threshold`; mặc định `CRITICAL`).
+`Failed` đếm các skill có phát hiện ở ngưỡng đang áp dụng trở lên (`--threshold`, `--profile` hoặc cấu hình `audit.block_threshold`; mặc định `CRITICAL`).
 
 `Threats` hiển thị phân tích theo danh mục của mọi phát hiện bằng tên ngắn: `inj` (chèn), `exfil` (rò rỉ), `cred` (thông tin xác thực), `obfusc` (làm rối), `priv` (đặc quyền), `integ` (tính toàn vẹn), `struct` (cấu trúc), `risk` (rủi ro). Dòng này bị bỏ qua khi không có phát hiện nào. Trong đầu ra terminal, mỗi danh mục được mã hóa màu theo loại mối đe dọa.
 
@@ -187,6 +187,8 @@ Cài đặt được phân giải theo thứ tự này (giá trị không rỗng
 2. Cấu hình dự án (`.skillshare/config.yaml`)
 3. Cấu hình toàn cục (`~/.config/skillshare/config.yaml`)
 4. Mặc định của hồ sơ
+
+`--profile` chỉ có thể làm ngưỡng trong các tệp cấu hình chặt hơn, không bao giờ nới lỏng. `--profile strict` chặn từ HIGH trở lên ngay cả khi có `block_threshold: CRITICAL` do `skillshare init` ghi, còn cấu hình đã chặn từ MEDIUM trở lên thì giữ nguyên. `profile` đặt trong tệp cấu hình không thay đổi `block_threshold` được ghi rõ; để luôn chặn từ HIGH trở lên, hãy đặt `block_threshold: HIGH`.
 
 ## Quét tự động
 

@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed`는 활성 threshold(`--threshold` 또는 config의 `audit.block_threshold`; 기본값 `CRITICAL`) 이상의 findings가 있는 skill 수를 나타냅니다.
+`Failed`는 활성 threshold(`--threshold`, `--profile` 또는 config의 `audit.block_threshold`; 기본값 `CRITICAL`) 이상의 findings가 있는 skill 수를 나타냅니다.
 
 `Threats`는 모든 findings를 카테고리별로 짧은 이름으로 분류하여 보여줍니다: `inj`(injection), `exfil`(exfiltration), `cred`(credential), `obfusc`(obfuscation), `priv`(privilege), `integ`(integrity), `struct`(structure), `risk`(risk). findings가 없으면 이 줄은 생략됩니다. 터미널 출력에서는 각 카테고리가 위협 유형별로 색상 구분됩니다.
 
@@ -186,6 +186,8 @@ audit:
 2. Project config (`.skillshare/config.yaml`)
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. 프로파일 기본값
+
+`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요.
 
 ## 자동 스캔
 
