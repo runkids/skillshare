@@ -220,6 +220,8 @@ skillshare uninstall devops/team-skills  # 同一个 repo（除非此路径已�
 
 手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问且目标路径空闲时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径的普通文件夹或被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样规范化。
 
+手动删除文件的 agent 或 tracked agent repo 也会保留记录，`install -g` 会把它装回来。`skillshare uninstall agents <name>`、`--group` 和 `--all` 也会移除这种记录，不会有任何内容移到 trash。只是同名的其他 agent 会保留。`--all` 会保留被 `.agentignore` 禁用的 agents 的记录。
+
 ## 示例
 
 ```bash

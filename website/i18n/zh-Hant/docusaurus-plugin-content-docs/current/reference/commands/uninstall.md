@@ -214,6 +214,8 @@ skillshare uninstall devops/team-skills  # 同一個 repo（除非此路徑已�
 
 手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取且目的路徑空閒時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑的一般資料夾或有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
 
+手動刪除檔案的 agent 或 tracked agent repo 也會保留紀錄，`install -g` 會把它裝回來。`skillshare uninstall agents <name>`、`--group` 與 `--all` 也會移除這種紀錄，不會有任何內容移到垃圾桶。只是同名的其他 agent 會保留。`--all` 會保留被 `.agentignore` 停用的 agents 的紀錄。
+
 ## 範例
 
 ```bash

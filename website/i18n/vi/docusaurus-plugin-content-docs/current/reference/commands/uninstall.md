@@ -215,6 +215,8 @@ skillshare uninstall devops/team-skills  # Cùng repo, trừ khi đường dẫn
 
 Việc xóa một bản checkout bằng tay để lại khai báo toàn cục của nó. Để restore các bản checkout bị thiếu thay vì loại bỏ các khai báo của chúng, hãy chạy `skillshare install -g` với các source có thể tiếp cận và các đích trống. Nếu một lần `install` hoặc đối chiếu sau này đi qua một thư mục thuần hoặc liên kết được đi theo tới một nơi không phải bản checkout tại một đường dẫn đã khai báo, nó chuẩn hóa mục đó thành một bản ghi thông thường (`Tracked=false`); việc gỡ cài đặt thông thường sau đó chuyển vật chiếm chỗ vào trash. Các đường dẫn vắng mặt và các liên kết không được đi theo hoặc không khả dụng không được chuẩn hóa theo cách này.
 
+Agent hoặc tracked agent repo mà bạn đã xóa file bằng tay cũng giữ bản ghi, và `install -g` sẽ cài lại nó. `skillshare uninstall agents <name>`, `--group` và `--all` cũng xóa bản ghi đó; không có gì được chuyển vào trash. Agent khác chỉ trùng tên thì được giữ nguyên. `--all` giữ lại bản ghi của các agent bị `.agentignore` vô hiệu hóa.
+
 ## Ví dụ {#examples}
 
 ```bash

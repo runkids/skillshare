@@ -214,6 +214,8 @@ skillshare uninstall devops/team-skills  # 同じリポジトリ（このパス�
 
 checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
+ファイルを手動で削除した agent や tracked agent repo の記録も残り、`install -g` で元に戻ります。`skillshare uninstall agents <name>`、`--group`、`--all` はこの記録も削除し、trash には何も移動しません。名前が同じだけの別の agent はそのまま残ります。`--all` は `.agentignore` で無効化された agent の記録を残します。
+
 ## 例
 
 ```bash

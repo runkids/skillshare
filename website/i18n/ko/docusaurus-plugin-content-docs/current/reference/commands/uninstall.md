@@ -214,6 +214,8 @@ skillshare uninstall devops/team-skills  # 같은 repo (이 경로가 이미 있
 
 checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
 
+파일을 직접 삭제한 agent나 tracked agent repo의 기록도 남아 있어 `install -g`가 다시 설치합니다. `skillshare uninstall agents <name>`, `--group`, `--all`은 이 기록도 제거하며 trash로 옮기는 것은 없습니다. 이름만 같은 다른 agent는 그대로 둡니다. `--all`은 `.agentignore`로 비활성화된 agent의 기록을 남겨 둡니다.
+
 ## 예시
 
 ```bash
