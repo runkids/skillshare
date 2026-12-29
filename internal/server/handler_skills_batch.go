@@ -121,7 +121,7 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			}
 
 			s.mu.Lock()
-			agentsDone, _, err := s.trackProjectAgents(true)
+			_, projectAgents, err := s.trackProjectAgents(true)
 			if err != nil {
 				s.mu.Unlock()
 				writeTargetError(w, "agent", err)
@@ -134,7 +134,9 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 					err = s.agentsStore.Save(agentsSource)
 				}
 			}
-			agentsDone()
+			if err == nil && projectAgents != nil {
+				err = projectAgents.For(s.projectCfg).Reconcile()
+			}
 			s.mu.Unlock()
 
 			if err != nil {

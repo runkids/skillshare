@@ -306,6 +306,8 @@ func TestProjectAgents_Frozen(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.sb.RunCLIInDir(a.bob, "install", "-p", "--frozen").AssertFailure(t)
+	a.run(a.bob, "uninstall", "agents", "_org", "-p", "--force")
+	a.run(a.bob, "install", "-p", "--frozen").AssertAnyOutputContains(t, "Nothing to verify")
 }
 
 // Following a hand move writes the records, the config and the lock together,

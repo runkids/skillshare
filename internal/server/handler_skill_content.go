@@ -245,6 +245,12 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		} else {
 			m.Entry = entry
 		}
+		// Up to v0.38.10 the edited agent got a record too; it would hide the repo's.
+		for _, key := range m.Store.List() {
+			if strings.HasPrefix(key, m.RelPath+"/") {
+				m.Store.Remove(key)
+			}
+		}
 	}
 	if m.Entry == nil {
 		m.Store.Set(m.RelPath, entry)

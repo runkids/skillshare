@@ -252,23 +252,40 @@ func TestProjectAgents_PinsWhatTheCommandChanged(t *testing.T) {
 // Installing the locked version on Windows gives a file with CRLF, not a new pin.
 func TestProjectAgents_PinsANewlyInstalledVersionOnly(t *testing.T) {
 	locked, newer := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	for installed, moves := range map[string]bool{locked: false, newer: true} {
-		p := newAgentProject(t)
-		source := agentSource + "one.md"
-		p.list("one")
-		p.lock(map[string]install.AgentPin{"one": {Source: source, Commit: locked, FileHash: "sha256:lf"}})
-		agents := p.open(false)
-		want := install.AgentPin{Source: source, Commit: installed, FileHash: p.write("one.md", "# One\r\n")}
-		p.record("one", want.FileHash, install.MetadataEntry{Source: source, Commit: installed})
-		if !moves {
-			want.FileHash = "sha256:lf"
-		}
-		if err := agents.Reconcile("one"); err != nil {
-			t.Fatal(err)
-		}
-		if got := p.pins()["one"]; got != want {
-			t.Errorf("installed %.4s: pin = %+v, want %+v", installed, got, want)
-		}
+	for _, tt := range []struct {
+		name, installed, locked string // locked: content the pin has the hash of
+		moves                   bool
+	}{
+		{"the locked version", locked, "# One\n", false},
+		{"a newer version", newer, "# One\n", true},
+		{"the locked commit without the team's edit", locked, "# Edited\n", true},
+		{"a pin without a hash", locked, "", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newAgentProject(t)
+			source := agentSource + "one.md"
+			want := install.AgentPin{Source: source, Commit: locked}
+			if tt.locked != "" {
+				want.FileHash = p.write("one.md", tt.locked)
+				if err := os.Remove(filepath.Join(p.dir, "one.md")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			p.list("one")
+			p.lock(map[string]install.AgentPin{"one": want})
+			agents := p.open(false)
+			hash := p.write("one.md", "# One\r\n")
+			p.record("one", hash, install.MetadataEntry{Source: source, Commit: tt.installed})
+			if tt.moves {
+				want.Commit, want.FileHash = tt.installed, hash
+			}
+			if err := agents.Reconcile("one"); err != nil {
+				t.Fatal(err)
+			}
+			if got := p.pins()["one"]; got != want {
+				t.Errorf("pin = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 

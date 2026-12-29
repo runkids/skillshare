@@ -123,7 +123,7 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 		pin, pinned := lock.Pin(name, d.Source, d.Branch)
 		pinned = pinned && pin.FileHash != ""
 		want := pin.FileHash
-		if pinned && isTextOf(at+".md", want) {
+		if pinned && IsTextOf(at+".md", want) {
 			want = hash
 		}
 		if entry != nil && declares(d, entry) && (!pinned || entry.FileHashes[file] == want) {
@@ -145,9 +145,9 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 	return changed
 }
 
-// isTextOf reports whether file has the content of hash with other line endings
+// IsTextOf reports whether file has the content of hash with other line endings
 // at most: Git may check a file out with CRLF on one machine and LF on another.
-func isTextOf(file, hash string) bool {
+func IsTextOf(file, hash string) bool {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return false

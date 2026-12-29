@@ -83,7 +83,11 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 		agentReasons[f.Name] = f.Err.Error()
 	}
 	if len(checks) == 0 {
-		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
+		if agents.Any() {
+			ui.Done(ui.MarkOK, "Nothing to verify: the project's agent files are here, and Git has their version", 0)
+		} else {
+			ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
+		}
 		ui.Next(undeclared()...)
 		return summary, nil
 	}
