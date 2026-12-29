@@ -92,4 +92,18 @@ func TestInstallProject_SourceLoginStaysOnThisMachine(t *testing.T) {
 		t.Errorf("config.yaml does not follow the move:\n%s", text)
 	}
 	run("check", "-p").AssertAnyOutputContains(t, "up to date")
+
+	// As an older release wrote it: it stays, and doctor names it.
+	config := filepath.Join(root, ".skillshare", "config.yaml")
+	legacy := strings.ReplaceAll(sb.ReadFile(config), clean, login)
+	sb.WriteFile(config, legacy)
+	run("install", "-p")
+	if got := sb.ReadFile(config); got != legacy {
+		t.Errorf("config.yaml written by an older release changed:\n%s", got)
+	}
+	doctor := sb.RunCLIInDir(root, "doctor", "-p")
+	doctor.AssertAnyOutputContains(t, "config.yaml: tools/x")
+	if strings.Contains(doctor.Output(), "s3cret") {
+		t.Errorf("doctor repeats the login:\n%s", doctor.Output())
+	}
 }

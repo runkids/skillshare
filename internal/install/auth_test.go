@@ -635,6 +635,7 @@ func TestDeclaredSource(t *testing.T) {
 		"https://example.com/skills.tar.gz#skill=x":          "https://example.com/skills.tar.gz#skill=x",
 		"https://user:s3cret@example.com/skills.zip#skill=x": "https://example.com/skills.zip#skill=x",
 		"https://example.com/o/r.git/skills/c#/lint":         "https://example.com/o/r.git/skills/c#/lint",
+		"https://u:p@ss@example.com/o/r.git":                 "https://example.com/o/r.git",
 		"https://u:p#1@example.com/o/r.git/what?/x":          "https://example.com/o/r.git/what?/x",
 		"user:s3cret@example.com/o/r/c#/x":                   "example.com/o/r/c#/x",
 		"file:///home/me/C#/repo//x":                         "file:///home/me/C#/repo//x",
