@@ -110,6 +110,8 @@ skillshare uninstall "core-*" "util-*"     # Multiple patterns
 
 Glob 匹配不区分大小写：`"Core-*"` 会匹配 `core-auth`、`CORE-DB` 等。
 
+完全相同的名称优先于模式。如果有名为 `b[2]` 和 `b2` 的 skill，`uninstall "b[2]"` 只会移除 `b[2]`。
+
 :::note Top-level matching only
 Glob 模式只匹配 source 文件夹中的**顶层目录名**。嵌套的 skills（例如 `frontend/react-hooks`）
 不会被 `"react-*"` 匹配到——请使用 `--group frontend` 来定位某个子目录中的 skills。

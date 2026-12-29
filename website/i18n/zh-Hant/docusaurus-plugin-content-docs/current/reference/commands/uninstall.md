@@ -109,6 +109,8 @@ skillshare uninstall "core-*" "util-*"     # 多個 patterns
 
 Glob 比對不分大小寫：`"Core-*"` 會比對到 `core-auth`、`CORE-DB` 等。
 
+完全相同的名稱優先於模式。如果有名為 `b[2]` 和 `b2` 的 skill，`uninstall "b[2]"` 只會移除 `b[2]`。
+
 :::note 僅比對頂層
 Glob patterns 只會比對 source 資料夾中的**頂層目錄名稱**。巢狀 skills（例如 `frontend/react-hooks`）不會被 `"react-*"` 比對到 — 請用 `--group frontend` 來鎖定子目錄中的 skills。
 :::

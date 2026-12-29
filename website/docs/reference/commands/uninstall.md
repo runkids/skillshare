@@ -110,6 +110,8 @@ skillshare uninstall "core-*" "util-*"     # Multiple patterns
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
 
+An exact name wins over a pattern. With skills named `b[2]` and `b2`, `uninstall "b[2]"` removes only `b[2]`.
+
 :::note Top-level matching only
 Glob patterns match against **top-level directory names** in the source folder. Nested skills (e.g. `frontend/react-hooks`) are not matched by `"react-*"` — use `--group frontend` to target skills within a subdirectory.
 :::

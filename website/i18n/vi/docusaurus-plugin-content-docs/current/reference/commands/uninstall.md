@@ -110,6 +110,8 @@ skillshare uninstall "core-*" "util-*"     # Nhiều mẫu
 
 Việc khớp glob không phân biệt chữ hoa/thường: `"Core-*"` khớp `core-auth`, `CORE-DB`, v.v.
 
+Tên khớp chính xác được ưu tiên hơn mẫu. Khi có hai skill tên `b[2]` và `b2`, `uninstall "b[2]"` chỉ gỡ `b[2]`.
+
 :::note Chỉ khớp cấp cao nhất
 Các mẫu glob khớp với **tên thư mục cấp cao nhất** trong thư mục source. Các skill lồng nhau (ví dụ `frontend/react-hooks`) không được khớp bởi `"react-*"` — hãy dùng `--group frontend` để nhắm tới các skill trong một thư mục con.
 :::

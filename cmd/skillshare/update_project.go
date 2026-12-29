@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -90,6 +91,13 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
 	for _, name := range opts.names {
+		// "*/.." is a pattern that matches nothing, not the folder its cleaned
+		// path leads to.
+		if isGlobPattern(name) && !isGlobPattern(path.Clean(filepath.ToSlash(name))) {
+			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
+			continue
+		}
+
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").

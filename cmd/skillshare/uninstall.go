@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -202,7 +203,7 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 		return uninstall.Item{Name: target.name, Path: target.path, Repo: target.isTrackedRepo}, nil
 	})
 	if errors.Is(err, uninstall.ErrNotDeclared) {
-		return nil, diskErr
+		return nil, &notInSourceError{diskErr}
 	}
 	if err != nil {
 		return nil, err
@@ -211,6 +212,27 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 		item.Name = recordedUninstallName(mode, item)
 	}
 	return &uninstallTarget{name: item.Name, path: item.Path, isTrackedRepo: item.Repo, declaration: item.MetadataOnly}, nil
+}
+
+// notInSourceError is a failed lookup in the source of a name with no record.
+type notInSourceError struct{ error }
+
+func (e *notInSourceError) Unwrap() error { return e.error }
+
+// exactly returns the skill or repo called name, or nothing when there is none.
+// A failed lookup in the source counts as none unless it saw the name: Windows
+// cannot look up * or ?, and one unreadable folder must not stop every pattern.
+func (m *uninstallMode) exactly(name string) ([]*uninstallTarget, error) {
+	target, err := resolveUninstallName(name, m)
+	var missing *notInSourceError
+	var seen *nameSeenError
+	if errors.As(err, &missing) && !errors.As(err, &seen) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []*uninstallTarget{target}, nil
 }
 
 // A differently cased folder can name the same directory. Match the spelling
@@ -461,13 +483,12 @@ func deepestFirst(a, b *uninstallTarget) int {
 // when the name is ambiguous.
 func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.Options) (string, error) {
 	var matches []string
+	var walkErr error // the first one; the rest of the source is still searched
 
 	walkRoot := utils.ResolveSymlink(sourceDir)
-	if walkErr := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if path == walkRoot || !info.IsDir() {
+	if err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
+		walkErr = cmp.Or(walkErr, err)
+		if path == walkRoot || info == nil || !info.IsDir() {
 			return nil
 		}
 		if info.Name() == ".git" || sourcewalk.SkipSkillDependencies(walkRoot, path, info) {
@@ -484,8 +505,15 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 			return filepath.SkipDir
 		}
 		return nil
-	}); walkErr != nil {
-		return "", fmt.Errorf("failed to search for skill '%s': %w", name, walkErr)
+	}); err != nil {
+		walkErr = cmp.Or(walkErr, err)
+	}
+	if walkErr != nil {
+		err := fmt.Errorf("failed to search for skill '%s': %w", name, walkErr)
+		if len(matches) > 0 {
+			err = &nameSeenError{err}
+		}
+		return "", err
 	}
 
 	switch len(matches) {
@@ -498,13 +526,18 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 	}
 }
 
+// nameSeenError refuses a name that something in the source does have.
+type nameSeenError struct{ error }
+
+func (e *nameSeenError) Unwrap() error { return e.error }
+
 func ambiguousSkillError(name string, matches []string) error {
-	lines := []string{fmt.Sprintf("'%s' matches multiple skills:", name)}
+	var lines []string
 	for _, m := range matches {
 		lines = append(lines, fmt.Sprintf("  - %s", m))
 	}
 	lines = append(lines, "Please specify the full path")
-	return errors.New(strings.Join(lines, "\n"))
+	return &nameSeenError{fmt.Errorf("'%s' matches multiple skills:\n%s", name, strings.Join(lines, "\n"))}
 }
 
 // countGroupSkills counts sub-skills inside a directory (non-recursive per skill).
