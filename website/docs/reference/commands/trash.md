@@ -96,6 +96,8 @@ Next
 
 For agents, the restore hint will suggest `skillshare sync agents` instead.
 
+When you restore a skill you deselected from an unpacked plugin, it becomes an independent skill. The next plugin update leaves it in place.
+
 Entries under `plugin-copies/` are old plugin copies that [`plugin prune`](./plugin.md#prune-copies) moved here. They are listed with the skills, and `restore` puts one back in Skillshare's state folder instead of the source, so no sync is needed.
 
 Folders under `replaced-by-init/<tool>/` are the exception: [`init`](./init.md) put them there when it replaced a tool's folder with a link, and the source already holds the same skill, so `restore` refuses them. Copy one back from the trash folder by hand if you need it.

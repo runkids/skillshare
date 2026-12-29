@@ -474,6 +474,13 @@ func restoreMetadata(trashPath, sourceDir string, store *install.MetadataStore) 
 			return fmt.Errorf("restored but failed to load metadata: %w", err)
 		}
 	}
+	// Restoring files does not reselect them in the plugin. Stale ownership
+	// would let the next bundle update trash the restored skills again.
+	for _, entry := range saved.Entries {
+		if entry != nil && entry.Bundle != "" {
+			entry.Release()
+		}
+	}
 	store.Merge(&saved)
 	if err := store.Save(sourceDir); err != nil {
 		return fmt.Errorf("restored but failed to save its metadata: %w", err)
