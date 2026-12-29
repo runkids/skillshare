@@ -365,7 +365,7 @@ func TestCheckPinWarningDoesNotFailServer(t *testing.T) {
 // through the expanded path must not pass the check.
 func TestCheckHomeCommandIsReportedPerAgent(t *testing.T) {
 	work := filepath.ToSlash(t.TempDir())
-	root := filepath.ToSlash(t.TempDir())
+	root := t.TempDir()
 	s := checkService(t, "targets:\n  claude-work: {agent: claude, config_dir: '"+work+"'}\nmcp:\n  targets: [claude, cursor, claude-work]\n  servers:\n    home:\n      command: ~/bin/tool\n    full:\n      command: /opt/bin/tool\n  projects:\n    '"+root+"':\n      targets: [claude]\n      servers:\n        local:\n          command: ~/bin/tool\n")
 	report, err := s.Check(offlineCheck())
 	if err != nil {
