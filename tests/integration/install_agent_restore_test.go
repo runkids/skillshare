@@ -158,6 +158,25 @@ func TestUninstall_AgentsMovedAgentTakesItsRecordToTheTrash(t *testing.T) {
 	}
 }
 
+// The path of a gone agent or repo names its record, not another one that shares
+// the name.
+func TestUninstall_AgentsGonePathWinsOverASharedName(t *testing.T) {
+	sb, agentsDir, _, solo := recordedAgentSetup(t)
+	removeAll(t, filepath.Join(agentsDir, "_org"), filepath.Join(agentsDir, "solo.md"))
+	mine := filepath.Join(agentsDir, "mine", "solo.md")
+	sb.WriteFile(mine, "# Mine")
+	testutil.RunGit(t, sb.Home, "clone", "-q", solo, filepath.Join(agentsDir, "mine", "_org"))
+	sb.RunCLI("uninstall", "agents", "solo", "org", "-g", "--force").AssertSuccess(t)
+	for _, path := range []string{mine, filepath.Join(agentsDir, "mine", "_org", "agents", "solo.md")} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("want the other agent left alone: %v", err)
+		}
+	}
+	if got := install.LoadMetadataOrNew(agentsDir).List(); len(got) != 0 {
+		t.Errorf("records = %v, want none", got)
+	}
+}
+
 func TestUninstall_AgentsMovedRepoLeavesNoGitignoreLine(t *testing.T) {
 	sb, agentsDir, _, _ := recordedAgentSetup(t)
 	if err := os.Mkdir(filepath.Join(agentsDir, "team"), 0o755); err != nil {

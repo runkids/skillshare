@@ -311,6 +311,10 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	if err != nil {
 		return nil, err
 	}
+	store, err := install.LoadMetadata(agentsDir)
+	if err != nil {
+		return nil, err
+	}
 
 	if opts.all {
 		// Like skills, --all leaves .agentignore'd agents alone, but takes a repo
@@ -342,7 +346,20 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 			addRepo(name)
 			continue
 		}
+		// The path of a gone agent names its record. Another agent that shares
+		// the name is left alone, but the same one, moved by hand, is taken.
+		g := slices.IndexFunc(gone, func(g agentRemoval) bool {
+			return g.Name == name || g.Name == path.Join(path.Dir(name), "_"+path.Base(name))
+		})
+		other := func(at string, repo bool) bool {
+			return g >= 0 && at != name && store.MovedAgentRecord(agentsDir, at, repo) != gone[g].Name
+		}
 		if d, found := resource.FindAgent(discovered, input); found {
+			at := strings.TrimSuffix(filepath.ToSlash(d.RelPath), ".md")
+			if other(at, false) || g >= 0 && d.IsInRepo {
+				add(gone[g])
+				continue
+			}
 			if d.IsInRepo {
 				return nil, agentInRepoError(input, d.RepoRelPath, modeFlag)
 			}
@@ -353,18 +370,17 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		var matches []string
 		for _, repo := range repos {
 			if base := path.Base(repo); repo == path.Join(path.Dir(name), "_"+path.Base(name)) || base == name || base == "_"+name {
-				matches = append(matches, repo)
+				if !other(repo, true) {
+					matches = append(matches, repo)
+				}
 			}
 		}
 		switch len(matches) {
 		case 0:
-			i := slices.IndexFunc(gone, func(g agentRemoval) bool {
-				return g.Name == name || g.Name == path.Join(path.Dir(name), "_"+path.Base(name))
-			})
-			if i < 0 {
+			if g < 0 {
 				return nil, fmt.Errorf("agent %q not found in %s", input, agentsDir)
 			}
-			add(gone[i])
+			add(gone[g])
 		case 1:
 			addRepo(matches[0])
 		default:

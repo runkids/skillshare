@@ -411,11 +411,12 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 			forget(a.Name, a.Repo)
 			continue
 		}
+		// The record of an agent moved by hand stays under its old name, where it
+		// would bring the agent back. It goes to the trash with the agent.
+		var old string
 		if store != nil {
-			// The record of an agent moved by hand stays under its old name,
-			// where it would bring the agent back.
-			if old := store.ClaimMovedAgent(sourceDir, a.Name, a.Repo); old != "" && a.Repo {
-				gitignore = append(gitignore, old)
+			if old = store.MovedAgentRecord(sourceDir, a.Name, a.Repo); old != "" {
+				store.MoveAgentRecord(old, a.Name)
 			}
 		}
 		if a.Repo {
@@ -424,14 +425,20 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 				records = install.NewMetadataStore()
 			}
 			// CheckAgent already refused or waived a dirty repo.
-			if errs[i] = moveOut(a.item(), Options{SourceDir: sourceDir, TrashDir: trashDir, Store: records, Force: true, agentRepo: true}); errs[i] != nil {
-				continue
+			if errs[i] = moveOut(a.item(), Options{SourceDir: sourceDir, TrashDir: trashDir, Store: records, Force: true, agentRepo: true}); errs[i] == nil {
+				forget(a.Name, true)
+				if old != "" {
+					gitignore = append(gitignore, old)
+				}
 			}
-			forget(a.Name, true)
-		} else if errs[i] = trashAgentFile(a, sourceDir, trashDir, store); errs[i] != nil {
-			continue
+		} else {
+			errs[i] = trashAgentFile(a, sourceDir, trashDir, store)
 		}
-		removed = true
+		if errs[i] == nil {
+			removed = true
+		} else if old != "" {
+			store.MoveAgentRecord(a.Name, old)
+		}
 	}
 	if len(gitignore) > 0 {
 		_, err := install.RemoveFromGitIgnoreBatch(sourceDir, gitignore)

@@ -127,11 +127,11 @@ func movedAgentRepo(store *MetadataStore, agentsDir, rel, origin string) string 
 	return ""
 }
 
-// ClaimMovedAgent gives the agent or repo at name, which has no record, the
-// record of the one it is: a repo with the same origin or a file with the
-// recorded content that is gone from its own path. It returns that path, or "".
-// An agent that only shares the name keeps its own record.
-func (s *MetadataStore) ClaimMovedAgent(agentsDir, name string, repo bool) string {
+// MovedAgentRecord returns the recorded path of the agent or repo that now lies
+// at name without a record: a repo with the same origin, or a file with the
+// recorded content, that is gone from its own path. It returns "" for one that
+// only shares the name.
+func (s *MetadataStore) MovedAgentRecord(agentsDir, name string, repo bool) string {
 	if s.Has(name) {
 		return ""
 	}
@@ -147,15 +147,23 @@ func (s *MetadataStore) ClaimMovedAgent(agentsDir, name string, repo bool) strin
 	if key == "" {
 		return ""
 	}
-	old := filepath.ToSlash(KeyToRelPath(key, s.Get(key)))
-	accepted := s.AuditAccepted[old+".md"]
-	s.MoveEntry(key, name)
-	s.Get(name).Group = groupOf(name)
-	if len(accepted) > 0 {
-		delete(s.AuditAccepted, old+".md")
-		s.AuditAccepted[name+".md"] = accepted
+	return filepath.ToSlash(KeyToRelPath(key, s.Get(key)))
+}
+
+// MoveAgentRecord moves the record of the agent or repo at from to the path to.
+func (s *MetadataStore) MoveAgentRecord(from, to string) {
+	accepted := s.AuditAccepted[from+".md"]
+	for _, key := range s.List() {
+		if filepath.ToSlash(KeyToRelPath(key, s.Get(key))) == from {
+			s.MoveEntry(key, to)
+			s.Get(to).Group = groupOf(to)
+			break
+		}
 	}
-	return old
+	if len(accepted) > 0 {
+		delete(s.AuditAccepted, from+".md")
+		s.AuditAccepted[to+".md"] = accepted
+	}
 }
 
 func (s *MetadataStore) movedAgentFile(agentsDir, name, file string) string {

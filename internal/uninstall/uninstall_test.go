@@ -1052,3 +1052,29 @@ func TestAgents_GoneFailsWhenTheRecordCannotBeRemoved(t *testing.T) {
 		t.Errorf("errs = %v, %v, want the agent reported as failed", errs, err)
 	}
 }
+
+func TestAgents_FailedMoveLeavesTheRecordOfAMovedAgent(t *testing.T) {
+	source, _, repo := agentRepo(t, "_up")
+	store := install.NewMetadataStore()
+	store.Set("old/_up", &install.MetadataEntry{Source: "https://example.com/up", Tracked: true, Group: "old"})
+	store.Set("gone", &install.MetadataEntry{Source: "https://example.com/gone"})
+	runGit(t, repo.File, "remote", "add", "origin", "https://example.com/up")
+	if err := install.UpdateGitIgnoreBatch(source, []string{"old/_up"}); err != nil {
+		t.Fatal(err)
+	}
+	trashDir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(trashDir, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gone := Agent{Name: "gone", File: filepath.Join(source, "gone.md"), Gone: true}
+	errs, err := Agents([]Agent{repo, gone}, source, trashDir, store, true)
+	if err != nil || errs[0] == nil || errs[1] != nil {
+		t.Fatalf("errs = %v, %v, want only the repo to fail", errs, err)
+	}
+	if entry := store.Get("old/_up"); entry == nil || entry.Group != "old" || store.Has("_up") {
+		t.Errorf("records = %v, want old/_up unchanged", store.List())
+	}
+	if ignored, err := install.GitignoreContains(filepath.Join(source, ".gitignore"), "old/_up"); err != nil || !ignored {
+		t.Errorf("old/_up ignored = %v, %v, want its line kept", ignored, err)
+	}
+}

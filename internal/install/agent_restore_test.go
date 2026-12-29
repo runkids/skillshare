@@ -334,7 +334,7 @@ func TestAdoptTrackedAgentRepos_DetachedHeadRecordsNoBranch(t *testing.T) {
 
 // Only the agent that was recorded takes the record along, not one that merely
 // has its name.
-func TestClaimMovedAgent(t *testing.T) {
+func TestMovedAgentRecord(t *testing.T) {
 	remote, other := agentRemote(t), agentRemote(t)
 	dir := t.TempDir()
 	trackAgents(t, dir, remote, "", InstallOptions{Name: "up", Into: "new"})
@@ -379,8 +379,11 @@ func TestClaimMovedAgent(t *testing.T) {
 		{"new/_up", true, "_up"},
 		{"new/one", false, ""},
 	} {
-		if got := store.ClaimMovedAgent(dir, tt.name, tt.repo); got != tt.want {
-			t.Errorf("%s claimed %q, want %q", tt.name, got, tt.want)
+		got := store.MovedAgentRecord(dir, tt.name, tt.repo)
+		if got != tt.want {
+			t.Errorf("%s has the record of %q, want %q", tt.name, got, tt.want)
+		} else if got != "" {
+			store.MoveAgentRecord(got, tt.name)
 		}
 	}
 	if got := store.List(); !slices.Equal(got, []string{"new/_up", "new/one", "own/one", "still"}) {
