@@ -187,7 +187,7 @@ audit:
 3. Global 配置（`~/.config/skillshare/config.yaml`）
 4. Profile 默认值
 
-`--profile` 只会让配置文件中的阈值更严格，不会放宽。即使有 `skillshare init` 写入的 `block_threshold: CRITICAL`，`--profile strict` 仍会阻止 HIGH 及以上；已经阻止 MEDIUM 及以上的配置则保持不变。写在配置文件里的 `profile` 不会改变写明的 `block_threshold`；若要始终阻止 HIGH 及以上，请设置 `block_threshold: HIGH`。
+`--profile` 只会让配置文件中的阈值更严格，不会放宽。即使有 `skillshare init` 写入的 `block_threshold: CRITICAL`，`--profile strict` 仍会阻止 HIGH 及以上；已经阻止 MEDIUM 及以上的配置则保持不变。写在配置文件里的 `profile` 不会改变写明的 `block_threshold`；若要始终阻止 HIGH 及以上，请设置 `block_threshold: HIGH`。在 dashboard 选择 **strict** 时，如果当前生效的阈值较宽松，会自动设为 `HIGH`；选择其他 profile 会保留已保存的阈值。
 
 ## 自动扫描
 

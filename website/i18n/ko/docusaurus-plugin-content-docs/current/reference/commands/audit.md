@@ -187,7 +187,7 @@ audit:
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. 프로파일 기본값
 
-`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요.
+`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요. 대시보드에서 **strict**를 선택하면 현재 임계값이 더 느슨할 때 자동으로 `HIGH`로 설정됩니다. 다른 profile을 선택해도 저장된 임계값은 바뀌지 않습니다.
 
 ## 자동 스캔
 

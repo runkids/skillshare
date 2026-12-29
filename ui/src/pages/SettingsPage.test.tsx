@@ -27,6 +27,7 @@ function renderPage() {
     rules: [],
     patterns: [],
     profile: 'default',
+    threshold: 'CRITICAL',
     builtin: { enabled: true, source: 'default', count: 182 },
   });
   render(

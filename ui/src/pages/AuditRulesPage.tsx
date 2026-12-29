@@ -25,7 +25,7 @@ import { Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
 import { useT } from '../i18n';
-import { getCachedAuditResult } from '../lib/auditCache';
+import { clearAuditCache, getCachedAuditResult } from '../lib/auditCache';
 import AuditRulesYaml from './AuditRulesYaml';
 import { useCompiledRulesQuery, useOverviewQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
@@ -82,8 +82,14 @@ export default function AuditRulesPage() {
   const setProfile = useMutation({
     mutationFn: (profile: string) => api.setAuditProfile(profile),
     onSuccess: (res) => {
-      void invalidate(queryClient, 'auditRulesChanged');
-      toast(t('auditRules.toast.profileSaved', { profile: res.profile }), 'success');
+      const raised = compiled.data && res.threshold !== compiled.data.threshold;
+      void invalidate(queryClient, 'auditPolicyChanged');
+      clearAuditCache(queryClient);
+      const saved = t('auditRules.toast.profileSaved', { profile: res.profile });
+      toast(
+        raised ? `${saved} ${t('audit.threshold.saved', { threshold: res.threshold })}` : saved,
+        'success',
+      );
     },
     onError: (e: Error) => toast(e.message, 'error'),
   });
@@ -277,6 +283,20 @@ export default function AuditRulesPage() {
           {t('auditRules.header.editYaml')}
         </Button>
       </div>
+
+      {compiled.data && (
+        <div className="text-[13px] text-ink-3">
+          {t('audit.threshold.label')}{' '}
+          <b className="font-semibold text-ink-2">
+            {t(
+              compiled.data.threshold === 'CRITICAL'
+                ? 'audit.threshold.criticalOnly'
+                : 'audit.threshold.andAbove',
+              { severity: compiled.data.threshold },
+            )}
+          </b>
+        </div>
+      )}
 
       {builtin && (
         <div className="flex flex-wrap items-center gap-2.5">
