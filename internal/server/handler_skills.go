@@ -250,6 +250,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Source, item.RepoURL = repo.url, repo.url
 				item.Version, item.Branch = repo.version, repo.branch
 			}
+			item.RepoKey = install.CloneURLKey(item.RepoURL)
 
 			items = append(items, item)
 		}
