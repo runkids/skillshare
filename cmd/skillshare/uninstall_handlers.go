@@ -215,7 +215,9 @@ func cleanupUninstallTrash(mode *uninstallMode) {
 	}
 }
 
-func uninstallAllDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) map[string]bool {
+// Keep each source-disabled skill and every folder containing it. A repo's
+// own ignore rules do not protect it from being removed as a unit.
+func disabledSkillDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) map[string]bool {
 	matcher := skillignore.ReadMatcher(mode.sourceDir)
 	held := map[string]bool{}
 	for _, d := range discovered {
@@ -225,29 +227,33 @@ func uninstallAllDirs(discovered []sync.DiscoveredSkill, mode *uninstallMode) ma
 			}
 		}
 	}
-	dirs := map[string]bool{}
-	for _, d := range discovered {
-		if d.Disabled {
-			continue
-		}
-		dir := d.RelPath
-		if root, _, _ := strings.Cut(dir, "/"); held[root] {
-			if _, followed := mode.walk.Follow.Resolve(filepath.Join(mode.sourceDir, root)); followed {
-				continue
-			}
-		}
-		if repo, ok := install.TrackedAncestor(mode.sourceDir, d.RelPath, mode.walk.Follow); ok {
-			dir = repo
-		}
-		if held[dir] {
-			continue
-		}
-		for parent := path.Dir(dir); parent != "." && !held[parent]; parent = path.Dir(dir) {
-			dir = parent
-		}
-		dirs[dir] = true
+	return held
+}
+
+// uninstallAllDir picks the highest removable ancestor without splitting
+// a tracked checkout or removing part of a protected linked folder.
+func (mode *uninstallMode) uninstallAllDir(d sync.DiscoveredSkill, held map[string]bool) string {
+	if d.Disabled {
+		return ""
 	}
-	return dirs
+	dir := d.RelPath
+	root, _, _ := strings.Cut(dir, "/")
+	if !held[root] {
+		return root
+	}
+	if _, followed := mode.walk.Follow.Resolve(filepath.Join(mode.sourceDir, root)); followed {
+		return ""
+	}
+	if repo, ok := install.TrackedAncestor(mode.sourceDir, d.RelPath, mode.walk.Follow); ok {
+		dir = repo
+	}
+	if held[dir] {
+		return ""
+	}
+	for parent := path.Dir(dir); parent != "." && !held[parent]; parent = path.Dir(dir) {
+		dir = parent
+	}
+	return dir
 }
 
 // runUninstallSkills resolves, checks, confirms and removes skills for either
@@ -291,15 +297,21 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		if sp != nil {
 			sp.Stop()
 		}
-		dirs := uninstallAllDirs(discovered, mode)
-		if len(dirs) == 0 {
+		if len(discovered) == 0 {
 			noSkillsErr := fmt.Errorf("%s", mode.emptySourceErr)
 			if opts.jsonOutput {
 				return jsonError(noSkillsErr)
 			}
 			return noSkillsErr
 		}
-		for dir := range dirs {
+		held := disabledSkillDirs(discovered, mode)
+		topDirs := map[string]bool{}
+		for _, d := range discovered {
+			if dir := mode.uninstallAllDir(d, held); dir != "" {
+				topDirs[dir] = true
+			}
+		}
+		for dir := range topDirs {
 			skillPath := filepath.Join(mode.sourceDir, dir)
 			targets = append(targets, &uninstallTarget{
 				name:          dir,
@@ -373,7 +385,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			return jsonError(globErr)
 		}
 		ui.Warning("It looks like '*' was expanded by your shell into file names.")
-		ui.Note("To uninstall all skills, use: skillshare uninstall --all")
+		ui.Note("To uninstall all enabled skills, use: skillshare uninstall --all")
 		return globErr
 	}
 
@@ -403,6 +415,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		var noTargetsErr error
 		if len(resolveWarnings) > 0 {
 			noTargetsErr = fmt.Errorf("no valid skills to uninstall")
+		} else if opts.all {
+			noTargetsErr = errors.New("no skills to uninstall (--all keeps disabled skills)")
 		} else {
 			noTargetsErr = fmt.Errorf("no skills found")
 		}

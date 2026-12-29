@@ -259,11 +259,11 @@ func TestUninstallModes_AllWithEmptySource(t *testing.T) {
 
 	global := sb.RunCLI("uninstall", "--all", "--force", "-g")
 	global.AssertFailure(t)
-	global.AssertAnyOutputContains(t, "no skills to uninstall in source (--all keeps disabled skills)")
+	global.AssertAnyOutputContains(t, "no skills found in source")
 
 	project := sb.RunCLIInDir(projectRoot, "uninstall", "--all", "--force", "-p")
 	project.AssertFailure(t)
-	project.AssertAnyOutputContains(t, "no skills to uninstall in project source (--all keeps disabled skills)")
+	project.AssertAnyOutputContains(t, "no skills found in project source")
 }
 
 // makeDirtyRepo creates a tracked repo with an untracked file.

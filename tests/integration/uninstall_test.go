@@ -519,6 +519,8 @@ skills:
 	}
 	sb.RunCLI("disable", "one", "-g").AssertSuccess(t)
 	sb.RunCLI("disable", "gamma", "-g").AssertSuccess(t)
+	sb.CreateSkill("blue/local", map[string]string{"SKILL.md": "# Local"})
+	sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore.local"), "blue/local/\n")
 	result := sb.RunCLI("uninstall", "--all", "--force", "--json")
 	result.AssertSuccess(t)
 	result.AssertOutputNotContains(t, "blue/pkg/sub")
@@ -529,7 +531,7 @@ skills:
 		}
 	}
 
-	for _, name := range []string{"gamma", "red/one", "blue/one"} {
+	for _, name := range []string{"gamma", "red/one", "blue/one", "blue/local"} {
 		if !sb.FileExists(filepath.Join(sb.SourcePath, name, "SKILL.md")) {
 			t.Errorf("disabled %s was removed", name)
 		}
@@ -581,7 +583,7 @@ targets: []
 	}
 	repeat := sb.RunCLIInDir(projectRoot, "uninstall", "--all", "--json", "-p")
 	repeat.AssertFailure(t)
-	repeat.AssertAnyOutputContains(t, "no skills to uninstall in project source (--all keeps disabled skills)")
+	repeat.AssertAnyOutputContains(t, "no skills to uninstall (--all keeps disabled skills)")
 }
 
 func TestUninstall_AllSelection(t *testing.T) {

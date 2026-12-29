@@ -69,7 +69,7 @@ func cmdUninstallProject(args []string, root string) error {
 		trashDir:            trash.ProjectTrashDir(root),
 		configPath:          config.ProjectConfigPath(root),
 		store:               skillsStore,
-		emptySourceErr:      "no skills to uninstall in project source (--all keeps disabled skills)",
+		emptySourceErr:      "no skills found in project source",
 		confirmSuffix:       " from the project",
 		reinstallFlags:      " --project",
 		targetNames:         targetNames,

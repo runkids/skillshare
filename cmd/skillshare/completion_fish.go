@@ -221,7 +221,7 @@ complete -c skillshare -n '__fish_skillshare_using_command install' -l help -s h
 
 # uninstall
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -a agents -d 'Uninstall agents'
-complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l all -d 'Remove all skills'
+complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l all -d 'Remove all enabled skills'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l force -s f -d 'Skip confirmation'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l json -d 'JSON output'
