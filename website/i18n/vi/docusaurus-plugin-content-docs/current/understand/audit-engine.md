@@ -61,6 +61,7 @@ Các mẫu này cần **chặn và rà soát** — chúng có thể cho thấy n
 | `invisible-payload` | Ký tự thẻ Unicode (U+E0001–U+E007F) — hiển thị vô hình (rộng 0px) nhưng được LLM xử lý đầy đủ. Kênh chính cho tấn công "Rules File Backdoor". Cũng gồm các ký tự chọn biến thể (U+FE00–U+FE0F, U+E0100–U+E01EF) ở vị trí mà văn bản thông thường không dùng, chẳng hạn ba ký tự chọn dành cho emoji (U+FE0E, U+FE0F) trở lên liền nhau, hoặc ký tự chọn khác đứng sau chữ Latin; những ký tự dùng trong emoji thông thường và trong biến thể chữ Hán đã đăng ký (葛󠄀) không bị báo cáo |
 | `data-exfiltration` | Lệnh `curl`/`wget` gửi biến môi trường ra bên ngoài |
 | `credential-access` | Phát hiện theo bảng hơn 30 đường dẫn nhạy cảm qua 5 phương thức truy cập (đọc, sao chép, chuyển hướng, dd, đánh cắp ra ngoài). **CRITICAL**: `~/.ssh/`, `.env`/`.envrc`, `~/.aws/`, `~/.gnupg/`, `~/.kube/`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `/etc/shadow`, `/etc/ssl/private/`, v.v. **HIGH**: `~/.azure/`, `~/.gcloud/`, `~/.docker/config.json`, `~/.config/gh/hosts.yml`, `~/.cargo/credentials`, `~/.op/`, `~/.config/age/`, Keychain của macOS, v.v. **MEDIUM**: `/etc/passwd`, `/etc/sudoers`. **LOW**: lịch sử shell, `/etc/openvpn/`. **INFO**: nhật ký xác thực và lưới bắt heuristic cho thư mục chấm trong home chưa biết. Hỗ trợ các biến thể đường dẫn `~`, `$HOME`, `${HOME}` |
+| `packed-code-exec` | Code giải nén dữ liệu (`inflateRawSync`, `gunzipSync`, `createGunzip`, `DecompressionStream` và tương tự) rồi trong khoảng 2.000 ký tự chạy một chuỗi như JavaScript (`vm`, `eval`, `Function`, `Module._compile`). Payload ẩn được phát tán theo cách này, nên cả người đọc lẫn việc quét văn bản đều không thấy thứ được chạy. Việc chấp nhận phát hiện chỉ áp dụng cho nội dung file đó; file thay đổi sẽ bị báo cáo lại. Mọi file được quét đều được kiểm tra, vì Node.js chạy file có phần mở rộng lạ như JavaScript; trong file Markdown, Python, Ruby, PHP, Go, Rust và Swift, các tên thông thường như `unzip()` không được tính |
 
 > **Vì sao critical?** Các mẫu này có thể cho thấy nỗ lực ghi đè trợ lý hoặc phơi bày dữ liệu nhạy cảm, dù ví dụ trong tài liệu cũng có thể kích hoạt chúng. Một skill bảo AI "ignore previous instructions" là đang cố chiếm quyền điều khiển hành vi của AI. Một skill đưa biến môi trường qua ống vào `curl` là đang đánh cắp bí mật ra ngoài. Ký tự thẻ Unicode vô hình với người rà soát có thể nhúng payload ẩn được LLM xử lý. Chỉ thị triệt tiêu đầu ra ẩn hành động khỏi người dùng là dấu hiệu đặc trưng của tấn công chuỗi cung ứng.
 
@@ -73,7 +74,7 @@ Các mẫu này cần **rà soát cẩn thận**. Chúng có thể cho thấy h�
 | `hidden-unicode` | Ký tự độ rộng bằng không (U+200B–U+FEFF) và ký tự điều khiển văn bản hai chiều (U+202A–U+2069, Trojan Source CVE-2021-42574) ẩn nội dung khỏi người rà soát |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Ống giải mã Base64 |
-| `dynamic-code-exec` | Đánh giá code động qua hàm tích hợp của ngôn ngữ. Lời gọi `RegExp.prototype.exec()` thông thường không bị báo cáo: trên regex literal của JavaScript, chẳng hạn `/x/.exec(s)`, hoặc, trong file JavaScript hay TypeScript, trên một `const` mà file gán cho regex literal hay `new RegExp()` và không gắn ở nơi nào khác; các lời gọi khác trên cùng dòng vẫn bị báo cáo |
+| `dynamic-code-exec` | Đánh giá code động qua hàm tích hợp của ngôn ngữ. Bao gồm cả module `vm` của Node.js (`runInThisContext`, `runInNewContext`, `vm.Script` và các lời gọi tương tự). Lời gọi `RegExp.prototype.exec()` thông thường không bị báo cáo: trên regex literal của JavaScript, chẳng hạn `/x/.exec(s)`, hoặc, trong file JavaScript hay TypeScript, trên một `const` mà file gán cho regex literal hay `new RegExp()` và không gắn ở nơi nào khác; các lời gọi khác trên cùng dòng vẫn bị báo cáo |
 | `shell-execution` | Gọi shell từ Python qua lời gọi system hoặc subprocess |
 | `hidden-comment-injection` | Từ khóa chèn prompt ẩn bên trong comment HTML hoặc comment liên kết tham chiếu markdown (`[//]: #`) |
 | `fetch-with-pipe` | Đầu ra `curl`/`wget` đưa qua ống tới `sh`, `bash`, `python`, `node`, hoặc trình thông dịch khác — thực thi code từ xa |
@@ -104,6 +105,7 @@ Các mẫu này **đáng ngờ trong ngữ cảnh** — chúng có thể hợp l
 | `escape-obfuscation` | 3+ chuỗi escape hex hoặc unicode liên tiếp |
 | `hidden-unicode` | Ký tự Unicode vô hình: dấu gạch nối mềm (U+00AD), dấu hướng (U+200E–U+200F), toán tử toán học vô hình (U+2061–U+2064) |
 | `untrusted-install` | Tự động thực thi gói không tin cậy: `npx -y`/`npx --yes` (npm), `pip install https://` (URL không phải PyPI) |
+| `vendored-node-modules` | Thư mục skill chứa `node_modules`. Các gói đi kèm skill không được tải từ registry, nên một cái tên quen thuộc không chứng minh được điều gì về code. Báo cáo một lần cho mỗi thư mục, kể cả khi bạn tự chạy `npm install` ở đó; các file bên trong vẫn được quét như mọi file khác |
 | `shell-execution` | Import `child_process` của Node.js (`require`, `import ... from`, `import()` động) — script có thể chạy lệnh shell |
 
 > **Vì sao medium?** Một skill tải xuống từ URL bên ngoài có thể đang kéo payload độc hại. URL có địa chỉ IP thô có thể né kiểm soát bảo mật dựa trên DNS và danh sách chặn tên miền. URI `data:` trong liên kết markdown có thể ẩn payload HTML/JavaScript nhúng sau nhãn trông vô hại. Thực thi gói không tin cậy (`npx -y`) tự động cài và chạy gói npm tùy ý mà không cần xác nhận. Ký tự Unicode vô hình bổ sung có thể âm thầm thay đổi cách hiển thị văn bản hoặc ẩn nội dung.
@@ -250,6 +252,7 @@ Trong file `.py`, lần khớp thông tin xác thực CRITICAL trên dòng chỉ
 - Ký tự Unicode độ rộng bằng không (U+200B, U+200C, U+200D, U+2060, U+FEFF), ngoại trừ dấu thứ tự byte ở ngay đầu file (trình soạn thảo Windows ghi một cái) và ký tự nối độ rộng bằng không mà cả hai hàng xóm đều có thuộc tính Emoji của Unicode (ngoài `#`, `*`, chữ số 0–9, © và ®, vốn tính là văn bản thông thường), cách emoji như gia đình hoặc người có tông da được dựng (cặp này không được đối chiếu với danh sách chuỗi emoji của Unicode)
 - Giải mã Base64 đưa qua ống tới thực thi shell (`base64 -d | bash`)
 - Chuỗi mã hóa base64 dài (100+ ký tự)
+- Dữ liệu nén được giải nén rồi chạy như JavaScript
 - Chuỗi escape hex/unicode liên tiếp
 
 **Phòng thủ:** Làm rối trong file skill gần như luôn độc hại. Không có lý do hợp lệ nào để đưa Unicode ẩn hoặc script shell mã hóa base64 vào skill AI.
