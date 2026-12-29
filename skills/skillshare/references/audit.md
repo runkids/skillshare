@@ -54,7 +54,7 @@ Explicit flags always override profile defaults.
 
 | Level | Meaning | Default install behavior |
 |-------|---------|--------------------------|
-| **CRITICAL** | Prompt injection, data exfil, credential theft | **Blocked** (use `--force` to override) |
+| **CRITICAL** | Prompt injection, invisible payloads, data exfil, credential theft | **Blocked** (use `--force` to override) |
 | **HIGH** | Destructive commands, hidden unicode, obfuscation | Warning shown |
 | **MEDIUM** | Suspicious URLs, system path writes | Warning shown |
 | **LOW** | Minor concerns, uncommon patterns | Warning shown |

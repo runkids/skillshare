@@ -60,7 +60,7 @@ func batchAuditEntryFromAuditResult(name string, ar *audit.Result, skipAudit boo
 	for _, f := range ar.Findings {
 		msg := fmt.Sprintf("audit %s: %s (%s:%d)", f.Severity, f.ExplainedMessage(), f.File, f.Line)
 		if f.Snippet != "" {
-			msg += fmt.Sprintf("\n       %q", f.Snippet)
+			msg += "\n       " + audit.QuoteSnippet(f.Snippet)
 		}
 		entry.warnings = append(entry.warnings, msg)
 	}
