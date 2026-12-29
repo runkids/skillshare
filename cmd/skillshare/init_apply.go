@@ -34,6 +34,7 @@ type initResult struct {
 	pulled         int
 	pullErr        error
 	replaced       replacedLocal
+	existing       int
 	imported       int
 	skillInstalled bool
 	skillFallback  bool // download failed, the minimal skill was written
@@ -85,6 +86,10 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return res, fmt.Errorf("failed to create %s: %w", dir, err)
 		}
+	}
+
+	if discovered, err := ssync.DiscoverSourceSkills(p.source(), cfg.SkillsWalk()); err == nil {
+		res.existing = ssync.CountSkills(discovered).Skills
 	}
 
 	if p.git {
@@ -274,8 +279,17 @@ func printInitDone(p *initPlan, res *initResult) {
 	if p.connect {
 		skills = append(skills, fmt.Sprintf("%d from the repo", res.pulled))
 		skills = append(skills, fmt.Sprintf("%d kept from this machine", res.imported))
-	} else if res.imported > 0 {
-		skills = append(skills, fmt.Sprintf("%d imported", res.imported))
+	} else {
+		if res.checkedOut {
+			if res.pulled > 0 {
+				skills = append(skills, fmt.Sprintf("%d from the repo", res.pulled))
+			}
+		} else if res.existing > 0 {
+			skills = append(skills, fmt.Sprintf("%d existing", res.existing))
+		}
+		if res.imported > 0 {
+			skills = append(skills, fmt.Sprintf("%d imported", res.imported))
+		}
 	}
 	if res.skillInstalled {
 		note := "skillshare skill installed"
