@@ -12,7 +12,7 @@ A skill or tracked repository with no folder here is removed as metadata only; s
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
 skillshare uninstall a b c --force         # Remove multiple skills at once
-skillshare uninstall --all                 # Remove all skills
+skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
@@ -22,7 +22,7 @@ skillshare uninstall team-repo             # Remove tracked repository (_ prefix
 - Remove skills you no longer need (they move to trash for 7 days)
 - Clean up a tracked repository you've stopped using
 - Batch-remove an entire group of skills at once
-- Remove **all** skills at once with `--all`
+- Remove **all** enabled skills at once with `--all`
 
 ```text
 $ skillshare uninstall css-review
@@ -51,7 +51,7 @@ Folders inside the source that this leaves empty are removed too. The source fol
 
 | Flag | Description |
 |------|-------------|
-| `--all` | Remove **all** skills from source (requires confirmation) |
+| `--all` | Remove **all** enabled skills from source (requires confirmation) |
 | `--group, -G <name>` | Remove all skills in a group (prefix match, repeatable) |
 | `--force, -f` | Skip confirmation and ignore uncommitted changes |
 | `--dry-run, -n` | Preview without making changes |
@@ -76,7 +76,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-The optional `record_only` array is the subset of `removed` names whose records were removed without a checkout or skill folder. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty, including agent removals. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
+The optional `record_only` array is the subset of `removed` names whose records were removed without a checkout, skill folder or agent file. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
 
 Combine with `--dry-run` to preview:
 
@@ -110,6 +110,8 @@ skillshare uninstall "core-*" "util-*"     # Multiple patterns
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
 
+An exact name wins over a pattern. With skills named `b[2]` and `b2`, `uninstall "b[2]"` removes only `b[2]`.
+
 :::note Top-level matching only
 Glob patterns match against **top-level directory names** in the source folder. Nested skills (e.g. `frontend/react-hooks`) are not matched by `"react-*"` — use `--group frontend` to target skills within a subdirectory.
 :::
@@ -120,13 +122,15 @@ If the linked folder itself contains `SKILL.md`, uninstall refuses that root ski
 
 ## Remove All
 
-Use `--all` to remove every skill from the source directory at once:
+Use `--all` to remove every enabled skill from the source directory at once:
 
 ```bash
 skillshare uninstall --all                 # Interactive confirmation
 skillshare uninstall --all --force         # Skip confirmation
 skillshare uninstall --all -n              # Preview what would be removed
 ```
+
+`--all` keeps skills disabled in the source's own `.skillignore` or `.skillignore.local`, any skill with one nested inside it, and the whole of any tracked repository or followed source link that contains one. A skill hidden only by a tracked repository's own `.skillignore` is removed with the repository when another skill there is enabled. To remove a kept tracked repository, name the repository, not a skill inside it.
 
 `--all` cannot be combined with skill names or `--group`.
 
@@ -215,6 +219,8 @@ skillshare uninstall devops/team-skills  # Same repo, unless this path already e
 
 Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
 
+An agent or tracked agent repo whose files you deleted by hand also keeps its record, and `install -g` would bring it back. `skillshare uninstall agents <name>`, `--group` and `--all` remove such a record too; nothing goes to trash. Another agent that only shares the name stays. `--all` leaves the records of agents that `.agentignore` disables.
+
 ## Examples
 
 ```bash
@@ -224,7 +230,7 @@ skillshare uninstall my-skill
 # Remove multiple skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Remove all skills
+# Remove all enabled skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Preview
@@ -323,7 +329,7 @@ Uninstall skills or tracked repos from the project's `.skillshare/skills/`:
 ```bash
 skillshare uninstall my-skill -p                  # Remove a skill
 skillshare uninstall a b c -p -f                  # Remove multiple skills
-skillshare uninstall --all -p -f                   # Remove all project skills
+skillshare uninstall --all -p -f                   # Remove all enabled project skills
 skillshare uninstall --group frontend -p -f        # Remove a group
 skillshare uninstall team-skills -p                # Tracked repo (_ prefix optional)
 ```

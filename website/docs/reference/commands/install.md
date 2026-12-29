@@ -211,7 +211,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-A local path is copied into the source directory. In global mode, a relative path such as `./my-skill` is recorded as an absolute path, so `update` and [`check`](./check.md#local-path-installs) find it from any directory. In project mode it is recorded as written, because `.skillshare/config.yaml` is shared across machines. A folder without a skill, for example a mistyped path, is refused and nothing is copied. Skills inside tool folders such as `.claude` do not count.
+A local path is copied into the source directory. In global mode, a relative path such as `./my-skill` is recorded as an absolute path, so `update` and [`check`](./check.md#local-path-installs) find it from any directory. In project mode it is recorded as written, because `.skillshare/config.yaml` is shared across machines. A folder without a skill, for example a mistyped path, is refused and nothing is copied. Skills inside tool folders such as `.claude` do not count. A skill copied into a project from an absolute path is not recorded in `config.yaml`, since teammates do not have that folder: commit the skill's files instead. With `--track`, or when the skills folder is outside the project, it is recorded anyway, and the install warns that teammates cannot get it.
 
 :::tip Fuzzy subdirectory resolution
 When specifying a subdirectory path like `owner/repo/skill-name`, if the exact path doesn't exist in the repo, skillshare scans all `SKILL.md` files and matches by directory basename. If multiple skills share the same name, an ambiguity error is shown with full paths so you can specify the exact one.
@@ -223,10 +223,10 @@ skillshare does not fetch git submodules. Installing a path that is a submodule,
 
 ## Install from Config (No Arguments) {#install-from-config-no-arguments}
 
-When run without a source argument, `skillshare install` reads the recorded remote skill metadata (global mode) or the project `skills:` manifest (project mode) and installs all remote skills that don't already exist locally:
+When run without a source argument, `skillshare install` reads the recorded remote skill metadata (global mode) or the project `skills:` manifest (project mode) and installs all remote skills that don't already exist locally. In global mode it also installs the [recorded agents](#recorded-agents) that are missing:
 
 ```bash
-# Global — reads ~/.config/skillshare/config.yaml
+# Global — reads ~/.config/skillshare/skills/.metadata.json and agents/.metadata.json
 skillshare install
 
 # Project — reads .skillshare/config.yaml
@@ -247,6 +247,16 @@ skillshare sync
 ```
 
 Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. Even then, a skill you edited, a repo with commits of your own, and a folder without an install record, such as a skill you wrote, are only replaced with `--force`; see [Lockfile](/docs/understand/project-skills#lockfile). In a project, a skill that a teammate moved in the config [moves on your machine too](/docs/understand/project-skills#teammate-moves) instead of being installed again. This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin. Skills that moved are listed in `moved`, and each is also in `skills`, `skipped` or `failed`; `warnings` says when a move changed whether a skill is enabled.
+
+### Recorded agents {#recorded-agents}
+
+In global mode, agents and tracked agent repos that you installed are recorded in `.metadata.json` in the agents source (`~/.config/skillshare/agents/` by default), and `skillshare install -g` installs the ones that are missing, each from its recorded source and branch. It never replaces a file or folder that is there. An agent you deleted by hand comes back; to remove it for good, run `skillshare uninstall agents <name> -g`, which also works after its files are gone.
+
+A tracked agent repo installed by an earlier version has no record yet. The next `skillshare update agents --all -g` or `skillshare install -g` adds it, except for a repo installed from a subfolder: install that one again to record it.
+
+An agent that cannot be installed is listed, and in `failed` with `--json`. The command exits non-zero when none of the recorded agents is in place and no skills are recorded, or when every skill fails.
+
+The record reaches another machine when that file does. `skillshare push` and `pull` carry the skills source by default, so set [`git_root`](/docs/reference/targets/configuration#git-root) to `agents` or `root` for them to carry it. Projects do not restore agents this way. A single agent's source is recorded as you typed it, like a skill's, because updates use it: for a private repository, use SSH or [an environment variable](#private-repositories) instead of a token in the URL.
 
 A skill that could not be installed, for example because its source was unreachable, stays in the project config or the global records, so running `skillshare install` again retries it. Installing or moving another skill does not take it off that list. In global mode, a skill you decline at the audit prompt loses its record; leaving the prompt with Esc or Ctrl-C keeps it. To stop installing a skill whose source is gone, run [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 
@@ -788,6 +798,8 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 ```
 
 When skills are excluded, a message shows what was skipped: `Excluded 2 skills: cli-sentry, delayed-command`.
+
+With skills named `b[2]` and `b2`, `--exclude "b[2]"` skips only `b[2]`: an exact name wins over a pattern.
 
 :::note Requires multi-skill discovery
 `--exclude` only works when installing from a **git repo**, or a local folder with `--skill`, that contains multiple skills. It works with `--all`, `--yes`, `--skill`, and interactive selection modes. For direct installs (a local folder installed whole, or single-skill git URLs), `--exclude` is not applicable — a warning is shown if specified.

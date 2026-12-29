@@ -320,4 +320,6 @@ skillshare sync -p
 ```
 
 Project agent source: `.skillshare/agents/`
-Installed agents (tracked) are recorded in `.metadata.json` and `.gitignore` entries are created, same as tracked skills.
+Agent files in `.skillshare/agents/`, installed or your own, are committed like any other file, so teammates get them with the project. A tracked agent repo is not: it gets a `.gitignore` entry, and the project keeps no record of it that teammates receive. They install it themselves; `skillshare install -p` does not.
+
+In global mode, `skillshare install -g` does install the recorded agents and tracked agent repos that are missing: see [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments).

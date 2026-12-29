@@ -91,7 +91,7 @@ Thêm thư mục dự án cá nhân bằng [`skillshare project add`](/docs/refe
 │   ├── config.yaml              # Targets + cài đặt (gồm extras)
 │   ├── skills.lock.json         # Commit mỗi skill từ xa được ghim (tự quản lý, hãy commit nó)
 │   ├── skills/.metadata.json    # Metadata lúc chạy (hash, dấu thời gian — tự quản lý, đã gitignore)
-│   ├── .gitignore               # Bỏ qua logs/, trash/, backups/, .metadata.json, và thư mục skill remote/tracked đã clone
+│   ├── .gitignore               # Bỏ qua logs/, trash/, backups/, .metadata.json, và các skill mà install -p lấy về
 │   ├── extras/                  # Thư mục source extras
 │   │   └── rules/               # ví dụ extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -201,7 +201,9 @@ skills:
     group: frontend
 ```
 
-Danh sách **Skills** chỉ khai báo cài đặt từ xa. Skill cục bộ không cần mục ở đây.
+Danh sách **Skills** khai báo những gì `install -p` có thể lấy về: skill từ một repo, và thư mục cục bộ bạn chỉ định bằng đường dẫn tương đối như `./vendor/review`. Các skill khác không cần mục ở đây vì đồng đội nhận file của chúng từ Git: skill bạn tự viết trong `.skillshare/skills/`, và skill cài từ đường dẫn tuyệt đối (shell cũng đổi `~/Downloads/review` thành đường dẫn tuyệt đối). Đường dẫn được giữ nguyên là `~/review`, như trong dashboard, sẽ được khai báo đúng như vậy và chỉ dùng được với đồng đội có cùng thư mục đó. Sau khi cài đặt, skillshare cho biết cần commit những thư mục nào.
+
+Mục đã ghi sẵn một đường dẫn trên máy của bạn sẽ được giữ nguyên. Để chia sẻ skill đó, hãy gỡ nó, cài lại rồi commit các file của nó.
 
 - `tracked: true`: Cài bằng `--track` (repo git với `.git/` được giữ nguyên). Khi ai đó chạy `skillshare install -p`, tracked skills được clone với lịch sử git đầy đủ để `skillshare update` hoạt động đúng.
 - `group`: Đường dẫn thư mục con (tương ứng với `--into` lúc cài đặt).
@@ -242,7 +244,7 @@ File được viết hộ bạn. Bạn không bao giờ sửa nó:
 
 Tracked repos cũng được ghim. Chúng được đặt lại về commit đã ghim nhưng vẫn ở trên nhánh của chúng, để `skillshare update` vẫn pull được. Một ghim bị bỏ qua một khi `source` của skill trong `config.yaml` không còn khớp với nó. Các source đường dẫn cục bộ không có commit và không được ghim.
 
-Ghim chỉ di chuyển khi bạn di chuyển skill, bằng `update` hoặc cài lại ép buộc. Nếu ghim của đồng đội mới hơn bản sao của bạn, các lệnh khác để nguyên ghim cho tới khi `skillshare install -p` đưa bản sao của bạn lên theo nó. `install -p` không di chuyển skill bạn đã sửa hoặc tracked repo có commit riêng của bạn; nó nói rõ điều đó và để nguyên bản sao. `install -p --dry-run` không tải về, nên với repo có commit riêng của bạn nó chỉ cảnh báo việc di chuyển có thể bị từ chối. `skillshare install -p --force` thay thay đổi của bạn bằng commit đã ghim. Một bản checkout Git, tức tracked repo hoặc thư mục skill có `.git` riêng, không bị di chuyển kể cả khi đó nếu nó có thay đổi chưa commit; hãy commit hoặc loại bỏ chúng trước. Thư mục cùng tên nhưng không có bản ghi cài đặt, như skill bạn tự viết, cũng được để nguyên và báo cáo là thất bại. Đổi tên nó để giữ cả hai, hoặc chạy `skillshare install -p --force` để thay thế nó. `--force` cũng cài skill mà audit sẽ chặn; xóa thư mục và chạy `skillshare install -p` thì không.
+Ghim chỉ di chuyển khi bạn di chuyển skill, bằng `update` hoặc cài lại ép buộc. Nếu ghim của đồng đội mới hơn bản sao của bạn, các lệnh khác để nguyên ghim cho tới khi `skillshare install -p` đưa bản sao của bạn lên theo nó. `install -p` không di chuyển skill bạn đã sửa hoặc tracked repo có commit riêng của bạn; nó nói rõ điều đó và để nguyên bản sao. `install -p --dry-run` không tải về, nên với repo có commit riêng của bạn nó chỉ cảnh báo việc di chuyển có thể bị từ chối. `skillshare install -p --force` thay thay đổi của bạn bằng commit đã ghim. Một bản checkout Git, tức tracked repo hoặc thư mục skill có `.git` riêng, không bị di chuyển kể cả khi đó nếu nó có thay đổi chưa commit; hãy commit hoặc loại bỏ chúng trước. Thư mục cùng tên nhưng không có bản ghi cài đặt, như skill bạn tự viết, cũng được để nguyên và báo cáo là thất bại. Nếu các file của nó đã được commit vào dự án, nó được bỏ qua mà không báo lỗi, trừ khi dùng `--frozen`; bản sao đã commit do bạn hoặc một lần pull thay đổi cũng vậy. Đổi tên nó để giữ cả hai, hoặc chạy `skillshare install -p --force` để thay thế nó. `--force` cũng cài skill mà audit sẽ chặn; xóa thư mục và chạy `skillshare install -p` thì không.
 
 Skill cài bằng phiên bản skillshare cũ hơn không có commit đã ghi. Chúng được ghim vào lần cập nhật hoặc cài lại tiếp theo.
 

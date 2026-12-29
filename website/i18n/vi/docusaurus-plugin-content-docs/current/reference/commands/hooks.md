@@ -546,6 +546,18 @@ trong khi bảo toàn các chỉnh sửa sau này không liên quan. Định ngh
 thay đổi trong quá trình restore. `remove --keep-files` bị từ chối cho mọi binding Git:
 lệnh dùng chung một file được sinh, nên tách một mục là mơ hồ.
 
+Nếu bạn gỡ bỏ một linked worktree đã thiết lập hook Git, các hook đó có thể vẫn
+chạy trong những checkout khác của kho lưu trữ, vì vậy `hooks list -p` và
+`hooks sync -p` ở đó cảnh báo kèm file được sinh và cấu hình bị thiếu.
+Kiểm tra file đó, rồi xóa nó để dừng các hook, hoặc giữ chúng bằng cách khai báo
+mọi hook bạn muốn trong một file mục và chạy
+`skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
+Cảnh báo này cũng xuất hiện khi cấu hình vẫn tồn tại nhưng không thấy được từ nơi
+bạn đang chạy, chẳng hạn một worktree không được mount vào container. Khi đó hãy
+giữ nguyên file: xóa nó sẽ dừng các hook trong mọi checkout. Nếu bạn đã di chuyển
+worktree hoặc kho lưu trữ, thay vào đó hãy chạy `skillshare hooks sync <name> -p --replace`
+tại vị trí mới.
+
 Hook cấu hình Git cùng tồn tại với script thư mục hook. Kiểm tra `core.hooksPath` hiện có
 và đăng ký thư mục hook trước khi di chuyển một công cụ;
 hook cấu hình chạy trước hook thư mục hook và bản trùng lặp có thể chạy hai lần.

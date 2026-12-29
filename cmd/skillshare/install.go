@@ -58,6 +58,7 @@ type installLogSummary struct {
 	Warnings        []string
 	PlannedSkills   []installPlannedSkill
 	TrackedRepo     string   // name of the repo a --track install added or found
+	TrackedAgents   bool     // TrackedRepo is an agent repo
 	SkillsOnly      []string // the skills in the two lists above, once WithAgents
 	WithAgents      bool     // the lists above may also name agents
 	DryRun          bool
@@ -782,6 +783,11 @@ func cmdInstall(args []string) error {
 			ui.Warning("Failed to load metadata: %v", storeErr)
 		} else if rErr := config.ReconcileGlobalSkills(cfg, store); rErr != nil {
 			ui.Warning("Failed to reconcile global skills config: %v", rErr)
+		}
+		if summary.TrackedAgents || parsed.opts.IsAgentMode() {
+			if rErr := recordGlobalAgentRepos(cfg.EffectiveAgentsSource(), source, summary); rErr != nil {
+				ui.Warning("Failed to record tracked agent repos: %v", rErr)
+			}
 		}
 	}
 	logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)
