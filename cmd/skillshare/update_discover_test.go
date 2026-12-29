@@ -124,6 +124,9 @@ func TestUpdateDiscover_InstallsSkillsAddedUpstream(t *testing.T) {
 					t.Errorf("metadata for c = %+v, want it installed from skills/c", entry)
 				}
 				if project {
+					if !strings.Contains(output, "lists c at a path of this machine") {
+						t.Errorf("output does not say that teammates cannot install c:\n%s", output)
+					}
 					cfg, err := config.LoadProject(f.project)
 					if err != nil {
 						t.Fatal(err)

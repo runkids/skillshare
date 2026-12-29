@@ -246,7 +246,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 // and returns the command that removes them as a pair for ui.Next. They may be
 // the only copy of the user's edits, so removing them is left to the user.
 func warnUndeclaredSkills(runtime *projectRuntime) []string {
-	names := config.UndeclaredProjectSkills(runtime.config, runtime.skillsStore, runtime.sourcePath)
+	names := config.UndeclaredProjectSkills(runtime.root, runtime.config, runtime.skillsStore, runtime.sourcePath)
 	if len(names) == 0 {
 		return nil
 	}

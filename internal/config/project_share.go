@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -32,9 +33,20 @@ func installedFromThisMachine(entry *install.MetadataEntry) bool {
 }
 
 // canBeCommitted reports whether the files of the installed skill at skillPath
-// can be committed: a link and a checkout with its own .git cannot.
-func canBeCommitted(skillPath string) bool {
-	return !install.IsGitRepo(skillPath) && !utils.IsSymlinkOrJunction(skillPath)
+// can be committed to the project: a checkout with its own .git and a folder
+// that really lies outside the project cannot.
+func canBeCommitted(projectRoot, skillPath string) bool {
+	_, inProject := pathInProject(projectRoot, skillPath)
+	return inProject && !install.IsGitRepo(skillPath)
+}
+
+// committedInProject is install.CommittedBelow for a source folder that may lie
+// outside the project, in a repository that teammates do not get with it.
+func committedInProject(projectRoot, sourcePath string) func(name string) bool {
+	if _, ok := pathInProject(projectRoot, sourcePath); !ok {
+		return func(string) bool { return false }
+	}
+	return install.CommittedBelow(sourcePath)
 }
 
 // SharingNotes tells how teammates get the skills in names, just installed into
@@ -43,33 +55,41 @@ func canBeCommitted(skillPath string) bool {
 // not get as things stand.
 func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string, names []string) (commit, warnings []string) {
 	configIsLocal := ProjectConfigIsLocal(projectRoot)
-	committed := install.CommittedBelow(sourcePath)
 	for _, name := range names {
 		entry := store.GetByPath(name)
 		if entry == nil || entry.Source == "" {
 			continue
 		}
 		dir := filepath.Join(sourcePath, filepath.FromSlash(name))
-		declared := slices.ContainsFunc(cfg.Skills, func(s SkillEntry) bool {
+		path, inProject := pathInProject(projectRoot, dir)
+		declared := !configIsLocal && slices.ContainsFunc(cfg.Skills, func(s SkillEntry) bool {
 			return s.EffectiveKind() == "skill" && s.FullName() == name
 		})
 		switch {
-		case declared && !configIsLocal && !installedFromThisMachine(entry):
+		case declared && strings.HasPrefix(strings.ToLower(entry.Source), "file:///"):
+			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, install it from a URL they can reach.", name))
+		case declared && !installedFromThisMachine(entry):
 			// install -p fetches it.
 		case configIsLocal && entry.Tracked:
-			warnings = append(warnings, name+" stays on this machine: config.yaml is not shared here, and a tracked repo cannot be committed. Install it without --track to share its skills.")
-		case !canBeCommitted(dir):
+			warnings = append(warnings, name+" stays on this machine: config.yaml is not shared here, and a tracked repo cannot be committed. To share its skills, uninstall it and install it without --track.")
+		case !inProject:
+			warnings = append(warnings, name+" stays on this machine: its folder is outside the project, so its files cannot be committed. To share it, keep the skills folder inside the project.")
+		case !canBeCommitted(projectRoot, dir):
 			warnings = append(warnings, name+" stays on this machine: a folder with its own .git cannot be committed. To share it, install it from its repository URL.")
-		case declared && !configIsLocal:
+		case declared:
 			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, uninstall it, install it again and commit its files; teammates who edited their copy should save it before they pull.", name))
 		default:
-			path, ok := pathInProject(projectRoot, dir)
-			if !ok {
-				continue
-			}
-			if rule := gitIgnoreRule(dir); rule != "" && !committed(name) {
+			ignored, all, rule := ignoredByGit(dir)
+			if all {
 				warnings = append(warnings, fmt.Sprintf("Git ignores %s, so teammates do not get it. To share it, remove the rule at %s and commit its files; teammates who edited their copy should save it before they pull.", path, rule))
 				continue
+			}
+			if len(ignored) > 0 {
+				which := ignored[0]
+				if len(ignored) > 1 {
+					which = fmt.Sprintf("%s and %d more", which, len(ignored)-1)
+				}
+				warnings = append(warnings, fmt.Sprintf("Teammates do not get all of %s: Git ignores %s by the rule at %s. Remove the rule if the skill needs it.", path, which, rule))
 			}
 			commit = append(commit, path)
 		}
@@ -99,29 +119,42 @@ func pathInProject(projectRoot, dir string) (path string, ok bool) {
 	return filepath.ToSlash(rel), err == nil && filepath.IsLocal(rel)
 }
 
-// gitIgnoreRule returns "file:line" of the rule that makes Git ignore dir, or ""
-// when Git does not ignore it or cannot say, as outside a repository.
-func gitIgnoreRule(dir string) string {
+// ignoredByGit lists the files below dir, relative to it, that Git ignores.
+// all reports that none is left, and rule is the "file:line" that hides the
+// first. Nothing is ignored when Git cannot say, as outside a repository.
+func ignoredByGit(dir string) (ignored []string, all bool, rule string) {
 	dir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
-		return ""
+		return nil, false, ""
 	}
-	parent := filepath.Dir(dir)
-	check := gitenv.Command("-C", parent, "check-ignore", "-v", "-z", "--stdin") // -z needs --stdin
-	check.Stdin = strings.NewReader(filepath.Base(dir) + "\x00")
-	out, err := check.Output()
-	fields := strings.Split(string(out), "\x00") // file, line, pattern, path
-	if err != nil || len(fields) < 3 || strings.HasPrefix(fields[2], "!") {
-		return ""
+	list := func(args ...string) []string {
+		args = append([]string{"-C", dir, "ls-files", "-z", "--others", "--exclude-standard"}, args...)
+		out, _ := gitenv.Command(args...).Output()
+		return slices.DeleteFunc(strings.Split(string(out), "\x00"), func(file string) bool {
+			return file == "" || utils.IsOSMetadataFile(path.Base(file))
+		})
 	}
-	file := filepath.FromSlash(fields[0])
-	if !filepath.IsAbs(file) {
-		// Relative to the top of the repository, not to parent.
-		top, err := gitenv.Command("-C", parent, "rev-parse", "--show-toplevel").Output()
-		if err != nil {
-			return ""
+	if ignored = list("--ignored"); len(ignored) == 0 {
+		return nil, false, ""
+	}
+	check := gitenv.Command("-C", dir, "check-ignore", "-v", "-z", "--stdin") // -z needs --stdin
+	check.Stdin = strings.NewReader(ignored[0] + "\x00")
+	if out, err := check.Output(); err == nil {
+		if fields := strings.Split(string(out), "\x00"); len(fields) > 1 { // file, line, pattern, path
+			rule = ruleLocation(dir, fields[0]) + ":" + fields[1]
 		}
-		file = filepath.Join(strings.TrimSpace(string(top)), file)
 	}
-	return utils.FoldHomePath(file) + ":" + fields[1]
+	return ignored, len(list("--cached")) == 0, rule
+}
+
+// ruleLocation shows the file of an ignore rule. Git names it relative to the
+// top of the repository, not to dir.
+func ruleLocation(dir, file string) string {
+	file = filepath.FromSlash(file)
+	if !filepath.IsAbs(file) {
+		if top, err := gitenv.Command("-C", dir, "rev-parse", "--show-toplevel").Output(); err == nil {
+			file = filepath.Join(strings.TrimSpace(string(top)), file)
+		}
+	}
+	return utils.FoldHomePath(file)
 }

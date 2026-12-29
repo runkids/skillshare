@@ -200,6 +200,24 @@ func TestRemoveFromGitIgnore_NormalizesBackslashes(t *testing.T) {
 	}
 }
 
+// What a moved skill's line hid stays hidden, and nothing else becomes so.
+func TestMoveGitIgnoreEntries_RenamesOnlyWhatWasIgnored(t *testing.T) {
+	dir := t.TempDir()
+	if err := UpdateGitIgnoreBatch(dir, []string{"skills/a"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := MoveGitIgnoreEntries(dir, map[string]string{"skills/a": "skills/g/a", "skills/b": "skills/g/b"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for entry, want := range map[string]bool{"skills/a": false, "skills/g/a": true, "skills/g/b": false} {
+		if got, err := GitignoreContains(filepath.Join(dir, ".gitignore"), entry); err != nil || got != want {
+			t.Errorf("%s ignored = %v (%v), want %v", entry, got, err, want)
+		}
+	}
+}
+
 func TestMergeManagedGitignore(t *testing.T) {
 	block := func(entries string) []byte {
 		return []byte(gitignoreMarkerStart + "\n" + entries + gitignoreMarkerEnd + "\n")

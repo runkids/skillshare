@@ -714,6 +714,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             ...(force && { force: true }),
           });
           const blocked: NewUpstreamSkill[] = [];
+          for (const note of res.notes ?? []) toast(note, 'warning');
           // The batch install answers in request order; names can repeat across folders.
           for (const [i, s] of g.skills.entries()) {
             const item = res.results[i];
@@ -754,7 +755,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         setNewAudit(null);
       }
     },
-    [invalidateSkillData],
+    [invalidateSkillData, toast],
   );
 
   const installNew = (list: NewUpstreamSkill[]) => {

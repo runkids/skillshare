@@ -691,6 +691,7 @@ describe('UpdatePage', () => {
       vi.mocked(api.installBatch).mockResolvedValue({
         results: [{ name: 'fresh', action: 'installed' }],
         summary: '1 installed',
+        notes: ['commit .skillshare/skills/fresh'],
       });
       const user = await checkWith([fresh]);
 
@@ -708,6 +709,7 @@ describe('UpdatePage', () => {
         }),
       );
       expect(await row.findByText('Installed')).toBeInTheDocument();
+      expect(screen.getByText('commit .skillshare/skills/fresh')).toBeInTheDocument();
     });
 
     it('installs every listed skill of one source in a single request', async () => {

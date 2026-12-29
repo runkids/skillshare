@@ -332,9 +332,10 @@ describe('InstallDialog', () => {
     });
     // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
     HTMLElement.prototype.scrollIntoView = vi.fn();
-    vi.mocked(api.install).mockResolvedValue({ skillName: 'team' } as Awaited<
-      ReturnType<typeof api.install>
-    >);
+    vi.mocked(api.install).mockResolvedValue({
+      skillName: 'team',
+      notes: ['team stays on this machine'],
+    } as Awaited<ReturnType<typeof api.install>>);
     const user = userEvent.setup();
     renderDialog('url');
 
@@ -349,6 +350,7 @@ describe('InstallDialog', () => {
         expect.objectContaining({ source: 'acme/team-skills', into: 'frontend' }),
       ),
     );
+    expect(await screen.findByText('team stays on this machine')).toBeInTheDocument();
   });
 
   it('makes a new folder in the picked folder through the new-folder step', async () => {

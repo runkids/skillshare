@@ -239,6 +239,20 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	store := LoadMetadataOrNew(sourcePath)
+	committed := CommittedBelow(sourcePath)
+	// A copy that came with the project from Git is the team's: it has no record
+	// here, or one from before the last pull.
+	skipCommitted := func(name string) bool {
+		if opts.Force || !committed(name) {
+			return false
+		}
+		result.Skipped++
+		result.SkippedSkills = append(result.SkippedSkills, name)
+		if !opts.Quiet {
+			ui.StepDone(name, "skipped (its files are committed)")
+		}
+		return true
+	}
 	sources := map[string]string{}
 	declined := false // the answer to the last audit question
 	refused := false  // the user declined some skill
@@ -303,11 +317,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			fresh = IsUnrecordedFolder(destPath, entry, skill.Tracked)
 			if fresh && !opts.Force {
+				if skipCommitted(at) {
+					continue
+				}
 				fail(displayName, ErrUnrecordedFolder)
 				continue
 			}
 			// relockGitRepo checks a Git checkout, and tells edits from commits.
 			if !fresh && !opts.Force && !IsGitRepo(destPath) && entry.LocallyModified(destPath, opts.SourceFollow) {
+				if skipCommitted(at) {
+					continue
+				}
 				fail(displayName, errLocalChanges)
 				continue
 			}

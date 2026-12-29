@@ -58,8 +58,7 @@ func (p *projectInstallContext) Reconcile() error {
 	return reconcileProjectInstalledSkills(p.runtime)
 }
 func (p *projectInstallContext) PostInstallSkills(names []string) error {
-	gitDir, prefix := config.ProjectGitignoreTarget(p.runtime.root, p.runtime.sourcePath)
-	return config.IgnoreProjectSkills(gitDir, prefix, names)
+	return config.IgnoreProjectSkills(p.runtime.root, p.runtime.sourcePath, names)
 }
 func (p *projectInstallContext) Mode() string { return "project" }
 func (p *projectInstallContext) GitLabHosts() []string {

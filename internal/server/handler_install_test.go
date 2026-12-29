@@ -648,7 +648,7 @@ func TestHandleInstall_TrackedAgentsDoNotDeclareTheSkills(t *testing.T) {
 		}
 	}
 	initGitRepo(t, repo)
-	post := func(kind string, want int) {
+	post := func(kind string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		body := fmt.Sprintf(`{"source":"file://%s","track":true,"kind":%q,"skipAudit":true}`, repo, kind)
 		rr := httptest.NewRecorder()
@@ -656,8 +656,11 @@ func TestHandleInstall_TrackedAgentsDoNotDeclareTheSkills(t *testing.T) {
 		if rr.Code != want {
 			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
 		}
+		return rr
 	}
-	post("skill", http.StatusOK)
+	if rr := post("skill", http.StatusOK); !strings.Contains(rr.Body.String(), "at a path of this machine") {
+		t.Errorf("does not say that teammates cannot install it: %s", rr.Body.String())
+	}
 	post("agent", http.StatusOK)
 	s.projectCfg.Skills = nil // as a teammate left it
 	if err := s.projectCfg.Save(s.projectRoot); err != nil {

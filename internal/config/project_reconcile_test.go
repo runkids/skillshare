@@ -861,7 +861,7 @@ func TestUndeclaredProjectSkills_OnlyInstalledOnes(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "here"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := UndeclaredProjectSkills(&ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
+	if got := UndeclaredProjectSkills(dir, &ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
 		t.Errorf("undeclared = %v, want only the skill that is there", got)
 	}
 }

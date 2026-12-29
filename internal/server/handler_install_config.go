@@ -41,7 +41,7 @@ func (c serverInstallContext) PostInstallSkills(names []string) error {
 	if !c.s.IsProjectMode() {
 		return nil
 	}
-	return config.IgnoreProjectSkills(c.s.gitignoreDir(), c.s.projectGitignorePrefix(), names)
+	return config.IgnoreProjectSkills(c.s.projectRoot, c.SourcePath(), names)
 }
 
 func (c serverInstallContext) Mode() string          { return c.s.installLogMode() }

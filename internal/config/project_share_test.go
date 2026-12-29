@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,9 +19,11 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 	for name, tt := range map[string]struct {
 		configIsLocal bool
 		declared      string // source config.yaml lists before the install
+		byHand        bool   // the user wrote that entry, so nothing was installed yet
 		entry         install.MetadataEntry
 		checkout      bool // the installed folder has its own .git
 		committed     bool // Git tracks the skill's files
+		outside       bool // the skills folder is outside the project, in another repository
 		wantDeclared  string
 		wantIgnored   bool
 		wantCommit    bool
@@ -32,6 +35,11 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 		"folder in the project":         {entry: install.MetadataEntry{Source: "./vendor/x", Type: "local"}, wantDeclared: "./vendor/x", wantIgnored: true},
 		"folder that is a Git checkout": {entry: install.MetadataEntry{Source: local, Type: "local"}, checkout: true, wantDeclared: local, wantIgnored: true, wantWarning: "its own .git"},
 		"remote replaced by a folder":   {declared: remote, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantIgnored: true, wantWarning: "path of this machine"},
+		"folder declared by hand":       {declared: local, byHand: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantIgnored: true, wantWarning: "path of this machine"},
+		"repository on this machine":    {entry: install.MetadataEntry{Source: "file:///home/me/x", Type: "git"}, wantDeclared: "file:///home/me/x", wantIgnored: true, wantWarning: "a URL they can reach"},
+		"outside the project":           {outside: true, committed: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantDeclared: remote},
+		"folder, outside the project":   {outside: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantWarning: "outside the project"},
+		"declared, committed, replaced": {declared: "github.com/acme/skills/old", committed: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantDeclared: remote, wantIgnored: true},
 		"committed, then from a remote": {committed: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantCommit: true},
 		"local config, remote":          {configIsLocal: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantDeclared: remote, wantCommit: true},
 		"local config, folder":          {configIsLocal: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantCommit: true},
@@ -41,7 +49,11 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			dir := filepath.Join(root, ".skillshare")
-			sourcePath := filepath.Join(dir, "skills")
+			sourcePath, repo := filepath.Join(dir, "skills"), root
+			if tt.outside {
+				repo = t.TempDir()
+				sourcePath = filepath.Join(repo, "skills")
+			}
 			name := "x"
 			if tt.entry.Tracked {
 				name = "_x"
@@ -54,7 +66,7 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 				t.Fatal(err)
 			}
 			git := func(args ...string) {
-				if out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput(); err != nil {
+				if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
 					t.Fatalf("git %v: %v\n%s", args, err, out)
 				}
 			}
@@ -73,9 +85,11 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 			if tt.configIsLocal {
 				ignored = append(ignored, "/config.yaml")
 			}
-			if tt.declared != "" { // as an earlier install left it
-				ignored = append(ignored, "skills/x/")
+			if tt.declared != "" {
 				cfg.Skills = []SkillEntry{{Name: "x", Source: tt.declared}}
+			}
+			if tt.declared != "" && !tt.byHand { // as an earlier install left it
+				ignored = append(ignored, "skills/x/")
 				before.Set("x", &install.MetadataEntry{Source: tt.declared})
 			}
 			if err := install.UpdateGitIgnoreFiles(dir, ignored); err != nil {
@@ -116,10 +130,15 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 // The files a note names must be ones that Git takes.
 func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 	for name, tt := range map[string]struct {
-		rootIgnore, link       bool
+		rootIgnore             string
+		link                   bool
 		wantCommit, wantInWarn string
 	}{
-		"ignored by the project's own rule": {rootIgnore: true, wantInWarn: ".gitignore:2"},
+		"ignored by the project's own rule": {rootIgnore: "dist/\n.skillshare/skills/\n", wantInWarn: "ROOT/.gitignore:2"},
+		"one file ignored":                  {rootIgnore: "lib/\n", wantCommit: ".skillshare/skills/x", wantInWarn: "ignores lib/run.sh by the rule at ROOT/.gitignore:1"},
+		"several files ignored":             {rootIgnore: "lib/\n*.md\n!SKILL.md\n", wantCommit: ".skillshare/skills/x", wantInWarn: " and 1 more"},
+		"files kept by a later rule":        {rootIgnore: "*.sh\n!run.sh\n", wantCommit: ".skillshare/skills/x"},
+		"file manager's own file":           {rootIgnore: ".DS_Store\n", wantCommit: ".skillshare/skills/x"},
 		"below a source link":               {link: true, wantCommit: "vendor/x"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -142,8 +161,15 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 					t.Skipf("cannot create links here: %v", err)
 				}
 			}
-			if tt.rootIgnore {
-				if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("dist/\n.skillshare/skills/\n"), 0644); err != nil {
+			files := map[string]string{filepath.Join(root, ".gitignore"): tt.rootIgnore}
+			for _, file := range []string{"SKILL.md", "notes.md", "lib/run.sh", ".DS_Store"} {
+				files[filepath.Join(dir, filepath.FromSlash(file))] = "x"
+			}
+			for path, content := range files {
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -155,7 +181,12 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 			if got := strings.Join(commit, " "); got != tt.wantCommit {
 				t.Errorf("commit = %q, want %q", got, tt.wantCommit)
 			}
-			if got := strings.Join(warnings, " "); (got == "") != (tt.wantInWarn == "") || !strings.Contains(got, tt.wantInWarn) {
+			top, err := filepath.EvalSymlinks(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantInWarn := strings.ReplaceAll(tt.wantInWarn, "ROOT/.gitignore", filepath.Join(top, ".gitignore"))
+			if got := strings.Join(warnings, " "); (got == "") != (wantInWarn == "") || !strings.Contains(got, wantInWarn) {
 				t.Errorf("warnings = %q, want %q", got, tt.wantInWarn)
 			}
 		})
@@ -178,7 +209,7 @@ func TestReconcileProjectSkills_FolderOfThisMachineNeedsNoEntry(t *testing.T) {
 	if len(cfg.Skills) != 0 {
 		t.Errorf("config skills = %+v, want none", cfg.Skills)
 	}
-	if got := UndeclaredProjectSkills(cfg, store, skills); len(got) != 0 {
+	if got := UndeclaredProjectSkills(root, cfg, store, skills); len(got) != 0 {
 		t.Errorf("reported as missing from config.yaml: %v", got)
 	}
 }
@@ -220,4 +251,138 @@ func movedFolderSkill(t *testing.T) (root string, cfg *ProjectConfig, store *ins
 	store = install.NewMetadataStore()
 	store.Set("x", &install.MetadataEntry{Source: filepath.Join(t.TempDir(), "x"), Type: "local", FileHashes: hashes})
 	return root, &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}}, store
+}
+
+// `install -p` writes ignore lines as it goes, before the reconcile.
+func TestIgnoreProjectSkills_LocalConfigKeepsFilesVisible(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	skills := filepath.Join(dir, "skills")
+	for _, d := range []string{"plain", filepath.Join("_repo", ".git")} {
+		if err := os.MkdirAll(filepath.Join(skills, d), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := install.UpdateGitIgnoreFiles(dir, []string{"/config.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := IgnoreProjectSkills(root, skills, []string{"plain", "_repo"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, want := range map[string]bool{"plain": false, "_repo": true} {
+		if got, err := install.GitignoreContains(filepath.Join(dir, ".gitignore"), "skills/"+name); err != nil || got != want {
+			t.Errorf("%s ignored = %v (%v), want %v", name, got, err, want)
+		}
+	}
+}
+
+// The lockfile is committed while config.yaml is not, so this machine's config
+// does not say which pins are still in use.
+func TestWriteProjectLock_LocalConfigKeepsTeammatesPins(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	pin := install.LockEntry{Source: "github.com/a/b/theirs", Commit: "v1"}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, configIsLocal := range []bool{true, false} {
+		if err := (&install.Lock{Skills: map[string]install.LockEntry{"theirs": pin}}).Save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(dir, ".gitignore")); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if configIsLocal {
+			if err := install.UpdateGitIgnoreFiles(dir, []string{"/config.yaml"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if err := WriteProjectLock(root, &ProjectConfig{}, install.NewMetadataStore(), filepath.Join(dir, "skills")); err != nil {
+			t.Fatal(err)
+		}
+
+		lock, err := install.LoadLock(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, kept := lock.Skills["theirs"]; kept != configIsLocal {
+			t.Errorf("local config %v: pin kept = %v", configIsLocal, kept)
+		}
+	}
+}
+
+// A pin of the source it had before says nothing about the skill there now.
+func TestWriteProjectLock_LocalConfigDropsPinOfReplacedSource(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := install.UpdateGitIgnoreFiles(dir, []string{"/config.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&install.Lock{Skills: map[string]install.LockEntry{"x": {Source: "github.com/a/b/x", Commit: "v1"}}}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "x", Source: "/home/me/x"}}}
+
+	if err := WriteProjectLock(root, cfg, install.NewMetadataStore(), filepath.Join(dir, "skills")); err != nil {
+		t.Fatal(err)
+	}
+
+	if lock, err := install.LoadLock(dir); err != nil || len(lock.Skills) != 0 {
+		t.Errorf("pins = %v (%v), want none", lock.Skills, err)
+	}
+}
+
+// Committed files reach teammates only when they are in the project's repository.
+func TestUndeclaredProjectSkills_LeavesOutCommittedOnes(t *testing.T) {
+	for _, outside := range []bool{false, true} {
+		root := t.TempDir()
+		repo := root
+		if outside {
+			repo = t.TempDir()
+		}
+		skills := filepath.Join(repo, "skills")
+		if err := os.MkdirAll(filepath.Join(skills, "x"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(skills, "x", "SKILL.md"), []byte("x"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}} {
+			if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+		store := install.NewMetadataStore()
+		store.Set("x", &install.MetadataEntry{Source: "github.com/acme/x"})
+
+		if got := UndeclaredProjectSkills(root, &ProjectConfig{}, store, skills); (len(got) == 1) != outside {
+			t.Errorf("outside the project %v: undeclared = %v", outside, got)
+		}
+	}
+}
+
+func TestSharingNotes_JudgesTheSkillItself(t *testing.T) {
+	root := t.TempDir()
+	skills := filepath.Join(root, ".skillshare", "skills")
+	for _, name := range []string{"mine", "x"} {
+		if err := os.MkdirAll(filepath.Join(skills, name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := install.NewMetadataStore()
+	store.Set("mine", &install.MetadataEntry{}) // written by hand, with a record of its targets
+	store.Set("x", &install.MetadataEntry{Source: "/home/me/x", Type: "local"})
+	cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "x", Kind: "agent", Source: "github.com/acme/x"}}}
+
+	commit, warnings := SharingNotes(root, cfg, store, skills, []string{"mine", "x"})
+
+	if !slices.Equal(commit, []string{".skillshare/skills/x"}) || len(warnings) != 0 {
+		t.Errorf("commit = %v, warnings = %v, want only the folder of x", commit, warnings)
+	}
 }
