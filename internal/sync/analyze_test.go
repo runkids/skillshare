@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,6 +25,18 @@ func writeAnalyzeSkill(t *testing.T, root, name, body string) {
 
 func skillTarget(path, mode string) config.TargetConfig {
 	return config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: path, Mode: mode}}
+}
+
+// recordCopy records the skill folder name in tgt as an unedited copy.
+func recordCopy(t *testing.T, tgt, name string) {
+	t.Helper()
+	sum, err := DirChecksumWithIgnore(filepath.Join(tgt, name), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{name: sum}}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func namesOf(skills []DiscoveredSkill) map[string]DiscoveredSkill {
@@ -430,9 +443,7 @@ func TestTargetSkills_SkillsOffCountsEverythingInTheFolder(t *testing.T) {
 	}
 	writeAnalyzeSkill(t, tgt, "mine", "body")
 	writeAnalyzeSkill(t, tgt, "copied", "body")
-	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"copied": "sha"}}); err != nil {
-		t.Fatal(err)
-	}
+	recordCopy(t, tgt, "copied")
 
 	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
 	if err != nil {
@@ -505,9 +516,7 @@ func TestTargetSkills_SkillsOffSkipsUnmanagedHiddenFolders(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	writeAnalyzeSkill(t, tgt, ".system__example", "body")
 	writeAnalyzeSkill(t, tgt, ".trash/123-abc/old", "body")
-	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{".system__example": "sha"}}); err != nil {
-		t.Fatal(err)
-	}
+	recordCopy(t, tgt, ".system__example")
 
 	off := false
 	target := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: tgt, Mode: "copy", Enabled: &off}}
@@ -636,5 +645,243 @@ func TestTargetSkills_SkillsOffThroughSourceAlias(t *testing.T) {
 	dirLink(t, filepath.Join(tgt, "foo"), dest)
 	// A direct link to the same checkout belongs to the user.
 	dirLink(t, filepath.Join(tgt, "external"), sourcewalk.Canonical(dest))
-	assertFlatNames(t, folderSkills(tgt, src, discovered), []string{"_dev-skills__foo"})
+	got := folderSkills(tgt, src, discovered, nil)
+	assertFlatNames(t, got, []string{"_dev-skills__foo", "external"})
+	if byName := namesOf(got); byName["_dev-skills__foo"].Local || !byName["external"].Local {
+		t.Errorf("want only external as local, got %+v", got)
+	}
+}
+
+// A link can spell the source another way than the config does now, and a
+// skill in a followed checkout has a real path outside the source.
+func TestTargetSkills_SkillsOffMatchesOtherSpellingsOfTheSource(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		checkout bool   // team is a link to a checkout outside the source
+		via      string // the source path the link was written with
+	}{
+		{"configured alias, linked checkout", true, "alias"},
+		{"another alias", false, "other"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base, tgt := sourcewalk.Canonical(t.TempDir()), t.TempDir()
+			real, src := filepath.Join(base, "real"), filepath.Join(base, "alias")
+			links := map[string]string{src: real, filepath.Join(base, "other"): real}
+			if tc.checkout {
+				writeAnalyzeSkill(t, filepath.Join(base, "checkout"), "notes", "body")
+				if err := os.Mkdir(real, 0755); err != nil {
+					t.Fatal(err)
+				}
+				links[filepath.Join(real, "team")] = filepath.Join(base, "checkout")
+			} else {
+				writeAnalyzeSkill(t, filepath.Join(real, "team"), "notes", "body")
+			}
+			for link, dest := range links {
+				if err := os.Symlink(dest, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dirLink(t, filepath.Join(tgt, "notes"), filepath.Join(base, tc.via, "team", "notes"))
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil, sourcewalk.Options{Follow: sourcewalk.NewFollow(src, []string{tgt})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := folderSkills(tgt, src, discovered, nil)
+			if len(got) != 1 || got[0].FlatName != "team__notes" || got[0].Local {
+				t.Errorf("want only team__notes from the source, got %+v", got)
+			}
+		})
+	}
+}
+
+// Both targets load the same folder, so turning skills off for one must not
+// change what is counted or whose it is.
+func TestTargetSkills_SkillsOffAgreesWithTheTargetSharingTheFolder(t *testing.T) {
+	copyMode := func(t *testing.T, src, tgt string) config.TargetConfig {
+		t.Helper()
+		target := skillTarget(tgt, "copy")
+		if _, err := SyncTargetCopy("codex", target, src, false, false); err != nil {
+			t.Fatal(err)
+		}
+		return target
+	}
+	merge := func(t *testing.T, src, tgt, naming string) config.TargetConfig {
+		t.Helper()
+		target := skillTarget(tgt, "merge")
+		target.Skills.TargetNaming = naming
+		if _, err := SyncTargetMerge("codex", target, src, false, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		return target
+	}
+	for _, tc := range []struct {
+		name   string
+		ignore []string
+		setup  func(t *testing.T, src, tgt string) config.TargetConfig
+		want   map[string]int // "name local" → rows
+	}{
+		{"edited copy beside the new link", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, filepath.Join(src, "team"), "notes", "source")
+			copyMode(t, src, tgt)
+			writeAnalyzeSkill(t, tgt, "team__notes", "edited")
+			return merge(t, src, tgt, "standard")
+		}, map[string]int{"team__notes false": 1, "team__notes true": 1}},
+		{"copy with an added file beside the new link", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, filepath.Join(src, "team"), "notes", "source")
+			copyMode(t, src, tgt)
+			if err := os.WriteFile(filepath.Join(tgt, "team__notes", "mine.sh"), []byte("mine"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			return merge(t, src, tgt, "standard")
+		}, map[string]int{"team__notes false": 1, "team__notes true": 1}},
+		{"copy with an added file", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "notes", "source")
+			target := copyMode(t, src, tgt)
+			if err := os.WriteFile(filepath.Join(tgt, "notes", "mine.sh"), []byte("mine"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			return target
+		}, map[string]int{"notes false": 1}},
+		{"file asked for by ignore added", []string{"!.DS_Store"}, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "notes", "source")
+			target := copyMode(t, src, tgt)
+			writeAnalyzeSkill(t, src, "notes", "newer")
+			if err := os.WriteFile(filepath.Join(tgt, "notes", ".DS_Store"), []byte("local"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			return target
+		}, map[string]int{"notes true": 1}},
+		{"another tool's link", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "notes", "source")
+			external := t.TempDir()
+			writeAnalyzeSkill(t, external, "theirs", "another tool")
+			dirLink(t, filepath.Join(tgt, "theirs"), filepath.Join(external, "theirs"))
+			return merge(t, src, tgt, "flat")
+		}, map[string]int{"notes false": 1, "theirs true": 1}},
+		{"another tool's link over a copy", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "notes", "source")
+			writeAnalyzeSkill(t, src, "notes/deep", "source")
+			target := copyMode(t, src, tgt)
+			external := t.TempDir()
+			writeAnalyzeSkill(t, external, "notes", "another tool")
+			writeAnalyzeSkill(t, external, "notes/deep", "another tool")
+			if err := os.RemoveAll(filepath.Join(tgt, "notes")); err != nil {
+				t.Fatal(err)
+			}
+			dirLink(t, filepath.Join(tgt, "notes"), filepath.Join(external, "notes"))
+			return target
+		}, map[string]int{"notes true": 1, "notes__deep true": 1, "notes__deep false": 1}},
+		{"link to a group folder in the source", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "team/notes", "source")
+			dirLink(t, filepath.Join(tgt, "team"), filepath.Join(src, "team"))
+			return merge(t, src, tgt, "flat")
+		}, map[string]int{"team__notes false": 1}},
+		{"nested local skill named like a link", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "notes", "source")
+			writeAnalyzeSkill(t, tgt, "group/notes", "mine")
+			return merge(t, src, tgt, "flat")
+		}, map[string]int{"notes false": 1, "group__notes true": 1}},
+		{"folder over a link", nil, func(t *testing.T, src, tgt string) config.TargetConfig {
+			writeAnalyzeSkill(t, src, "notes", "source")
+			target := merge(t, src, tgt, "flat")
+			if err := os.Remove(filepath.Join(tgt, "notes")); err != nil {
+				t.Fatal(err)
+			}
+			writeAnalyzeSkill(t, tgt, "notes", "mine")
+			return target
+		}, map[string]int{"notes true": 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := t.TempDir(), t.TempDir()
+			on := tc.setup(t, src, tgt)
+			off := skillTarget(tgt, "merge")
+			disabled := false
+			off.Skills.Enabled = &disabled
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, target := range map[string]config.TargetConfig{"codex": on, "cursor": off} {
+				skills, err := TargetSkills(name, target, "merge", src, discovered, tc.ignore...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := map[string]int{}
+				for _, s := range skills {
+					got[fmt.Sprint(s.FlatName, " ", s.Local)]++
+				}
+				if !maps.Equal(got, tc.want) {
+					t.Errorf("%s: got %v, want %v", name, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// What a copy holds besides its own skill is in the folder too, whether it came
+// along from the source without an entry of its own or the user added it.
+func TestTargetSkills_SkillsOffCountsSkillsNestedInACopy(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		drop bool           // replace the copy with a plain folder
+		want map[string]int // "name local" → rows
+	}{
+		{"beside the copy's own", false, map[string]int{"pack false": 1, "pack__child false": 1, "pack__mine true": 1}},
+		{"in a folder that replaced it", true, map[string]int{"pack__mine true": 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := t.TempDir(), t.TempDir()
+			writeAnalyzeSkill(t, src, "pack", "source")
+			writeAnalyzeSkill(t, src, "pack/child", "source")
+			target := skillTarget(tgt, "copy")
+			target.Skills.Exclude = []string{"pack__child"}
+			if _, err := SyncTargetCopy("codex", target, src, false, false); err != nil {
+				t.Fatal(err)
+			}
+			if tc.drop {
+				if err := os.RemoveAll(filepath.Join(tgt, "pack")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeAnalyzeSkill(t, tgt, "pack/mine", "mine")
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]int{}
+			for _, s := range folderSkills(tgt, src, discovered, nil) {
+				got[fmt.Sprint(s.FlatName, " ", s.Local)]++
+			}
+			if !maps.Equal(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// Prefixed naming rewrites name:, which is no edit of the user's.
+func TestTargetSkills_SkillsOffKnowsARenamedCopy(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, filepath.Join(src, "_team"), "notes", "source")
+	writeAnalyzeSkill(t, filepath.Join(src, "_team", "notes"), "deep", "source")
+	target := skillTarget(tgt, "copy")
+	target.Skills.TargetNaming, target.Skills.Exclude = "prefixed", []string{"_team__notes__deep"}
+	if _, err := SyncTargetCopy("codex", target, src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	// Only a copy known by its SKILL.md is not hashed, so this file goes unnoticed.
+	if err := os.WriteFile(filepath.Join(tgt, "team-notes", "mine.sh"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := folderSkills(tgt, src, discovered, nil)
+	assertFlatNames(t, got, []string{"team-notes", "team-notes__deep"})
+	for _, s := range got {
+		if s.Local {
+			t.Errorf("%s: an unedited copy should not be local", s.FlatName)
+		}
+	}
 }
