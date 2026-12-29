@@ -28,7 +28,7 @@ A skill name refers to every skill in a folder of that name, so `enable inner` a
 
 A name that is also a top-level skill's path refers to that skill alone. A line without `/` matches its name at any depth, so when another skill sits in a folder of that name, such as `tdd` beside `matt-pocock/tdd`, `disable tdd` writes `/tdd`, which matches only the top level. `enable tdd` removes either line.
 
-If a skill or agent name or path contains no glob characters and matches nothing, `disable` exits with status 1 before writing any rules. This also applies to names and paths prefixed with `!`.
+If a skill or agent name or path contains no glob characters and matches nothing, `disable` exits with status 1 before writing any rules. This also applies to names and paths prefixed with `!`. `enable` does the same unless the ignore file has a line for that name, so a line left by a removed skill can still be removed. `enable` also ignores a trailing `/` in a name, unless the ignore file has a line written that way.
 
 Globs for skills and agents (`--kind agent`) are saved even when they match nothing, so they can apply to future installs. Only plain globs show a match count, with a `!` marker for zero matches. `disable --dry-run` lists the paths those globs match without writing the rules. A rule that starts with `!` re-includes matching resources.
 
@@ -152,7 +152,7 @@ document, with `error` on that result and `failed` counted in the summary:
 ```
 
 An error before anything is written, such as an unknown flag, no name, a
-`disable` name that matches no skill, or a config load error, prints only the
+name that matches nothing, or a config load error, prints only the
 error object and exits with status 1:
 
 ```bash

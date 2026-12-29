@@ -180,7 +180,8 @@ func (s *Set) MatchingPaths(rule string) []string {
 
 // Lines returns the ignore lines the CLI writes (disable) or removes (enable)
 // for arg, and the items arg names. A glob or a folder names no item and is
-// written as typed; enable also removes the "/" form of a folder. A name is written as typed when that line matches the items it names;
+// written as typed; enable also removes the "/" form of a folder, and the .md
+// forms that a removed agent leaves. A name is written as typed when that line matches the items it names;
 // an agent typed without .md gets .md appended, since a line matches the file
 // name. Items the typed line cannot match, such as those named by a flat or
 // frontmatter name, get their relPath line instead, as the dashboard writes.
@@ -191,7 +192,11 @@ func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	items := s.Named(arg)
 	if len(items) == 0 {
 		if enable && !strings.HasPrefix(arg, "/") && !strings.ContainsAny(arg, "*?[!") {
-			return []string{arg, "/" + arg}, nil
+			lines := []string{arg, "/" + arg}
+			if file := agentFilename(arg); s.src.Agent && file != arg {
+				lines = append(lines, file, "/"+file)
+			}
+			return lines, nil
 		}
 		return []string{arg}, nil
 	}

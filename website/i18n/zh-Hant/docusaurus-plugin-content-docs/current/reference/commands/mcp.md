@@ -263,7 +263,7 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
 - Claude Desktop 的檔案同步僅支援 **stdio**，僅限 macOS 與 Windows。
   其目錄在 macOS 上為 `~/Library/Application Support/Claude`，在 Windows 上為
   `%APPDATA%/Claude`。遠端連接器請在應用程式內設定。
-- Cline 只作用於預設的 VS Code Stable profile，不含 Cline CLI 或其他 IDE。
+- 當 Skillshare 寫入 Cline 的共用設定檔時，同步到 `cline` 的伺服器也能在 Cline CLI 中使用。舊版 VS Code 設定檔的處理方式請見下方的 Cline 說明。其他 IDE 中的獨立 Cline 設定檔不在同步範圍內。
 - Copilot CLI 項目會寫入 `tools`：[工具政策](#tool-policy)允許的完整工具名稱，
   否則為 `["*"]`。匯入時會把 `tools` 讀回政策中。若存在 project 層級的 `.mcp.json`，sync 會停止，因為 Copilot 會優先讀取該
   檔案而非 `.github/mcp.json`；請先整合這些檔案。
