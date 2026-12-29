@@ -125,7 +125,7 @@ Even when your AI CLI handles symlinks correctly, copy mode provides value:
 
 On each `skillshare sync`, the checksum of each source skill is compared to the value stored in the manifest:
 
-- **Same checksum** → skill is skipped (fast)
+- **Same checksum** → skill is skipped (fast). If a file in it became executable or stopped being so, sync copies the skill again, unless the skill holds symlinks or the target's manifest is tracked in Git. Run `sync --force` for those
 - **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill writes `name:` in a form sync cannot restore, such as with a comment or a YAML tag. Check that copy, then run `sync --force` once.
 - **`--force`** → all managed skills are overwritten regardless of checksum
 - **Broken link in a source skill** → sync leaves that skill out with a warning that names the link, keeps any copy the target already has, and copies the other skills. A link that cannot be followed for another reason, such as missing permission, is handled the same way. While a skill is left out, sync also prunes no copies in that target and names the ones it kept, because one of them may be the old copy of a skill you moved. `--force` does not change this; fix or remove the link.
