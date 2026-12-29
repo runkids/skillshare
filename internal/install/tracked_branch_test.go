@@ -54,7 +54,8 @@ func TestOffTrackedBranch(t *testing.T) {
 }
 
 // A replaced skills repo is recorded with its new source at once. An agent repo
-// is recorded by RecordTrackedAgentRepo, which leaves out the default branch.
+// is recorded by RecordTrackedAgentRepo, which leaves out the default branch. An
+// insteadOf alias stays on this machine.
 func TestInstallTrackedRepo_ReplacedRecord(t *testing.T) {
 	repo := initTestRepo(t)
 	writeRepoFile(t, repo, "x/SKILL.md", "---\nname: x\n---\n# x\n")
@@ -65,7 +66,12 @@ func TestInstallTrackedRepo_ReplacedRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for kind, want := range map[string]string{"skill": source.CloneURL, "agent": "old"} {
+	real := source.CloneURL
+	source.CloneURL = "https://alias.example/r.git"
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url."+real+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", source.CloneURL)
+	for kind, want := range map[string]string{"skill": real, "agent": "old"} {
 		root := t.TempDir()
 		opts := InstallOptions{Name: "team", Kind: kind, SkipAudit: true}
 		if _, err := InstallTrackedRepo(source, root, opts); err != nil {

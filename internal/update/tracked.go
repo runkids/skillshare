@@ -214,10 +214,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			if ownCommits && errors.As(err, &conflict) {
 				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
 			}
-			if origin, urlErr := git.GetRemoteURL(repoPath); urlErr == nil {
-				err = install.NameRefusedLogin(origin, err)
-			}
-			return res, &Error{Stage: StagePull, Err: err}
+			return res, &Error{Stage: StagePull, Err: install.NameRefusedOriginLogin(repoPath, err)}
 		}
 	}
 	res.Info = info

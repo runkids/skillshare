@@ -318,7 +318,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 	installed = true
 	if replacing && opts.Kind != "agent" { // RecordTrackedAgentRepo records those
-		if err := recordTrackedSource(sourceDir, destRel, source); err != nil {
+		if err := recordTrackedSource(sourceDir, destRel); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to record the new source: %v", err))
 		}
 	}
@@ -388,7 +388,7 @@ func sparseRel(subdir string) string {
 
 // recordTrackedSource updates the record of the skills repo at rel, which was
 // replaced. Reconcile only fills in what is missing.
-func recordTrackedSource(sourceDir, rel string, source *Source) error {
+func recordTrackedSource(sourceDir, rel string) error {
 	store, err := LoadMetadataWithMigration(sourceDir, "")
 	if err != nil {
 		return err
@@ -397,11 +397,14 @@ func recordTrackedSource(sourceDir, rel string, source *Source) error {
 	if entry == nil {
 		return nil
 	}
-	branch, err := currentBranch(filepath.Join(sourceDir, rel))
+	repoPath := filepath.Join(sourceDir, rel)
+	branch, err := currentBranch(repoPath)
 	if err != nil {
 		return err
 	}
-	entry.Source, entry.Branch = source.CloneURL, branch
+	// As Reconcile records a new one: the URL behind an insteadOf alias, which
+	// teammates do not have.
+	entry.Source, entry.Branch = getRemoteURL(repoPath), branch
 	return store.Save(sourceDir)
 }
 
@@ -539,9 +542,8 @@ func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, op
 		return nil, fmt.Errorf("failed to stage update: %w", err)
 	}
 	defer candidate.Close()
-	origin := getRemoteURL(repoPath)
-	if err := gitPull(candidate.Path, AuthEnvForURL(origin, opts.ParseOptions), opts.OnProgress); err != nil {
-		return nil, fmt.Errorf("failed to update: %w", NameRefusedLogin(origin, err))
+	if err := gitPull(candidate.Path, AuthEnvForURL(getRemoteURL(repoPath), opts.ParseOptions), opts.OnProgress); err != nil {
+		return nil, fmt.Errorf("failed to update: %w", NameRefusedOriginLogin(repoPath, err))
 	}
 
 	if err := auditTrackedRepoUpdate(candidate, result, opts); err != nil {
