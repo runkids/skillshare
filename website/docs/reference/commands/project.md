@@ -90,7 +90,7 @@ Each checkout becomes an ordinary project entry. No scan setting is saved, and `
 - A checkout with its own `.skillshare/` project config is skipped. If it was already registered, it is skipped rather than kept but stays registered, and `skillshare sync` still writes to it.
 - New checkouts are registered in the same run, in one write, so the command is safe to rerun from a script.
 
-A checkout is named after its folder. When another project, or another checkout found in the same run, has that name, the checkout is named from its path under the root instead: `.worktrees/app-a` becomes `worktrees-app-a`, saved as `name` so later scans keep it. A checkout directly under the root keeps its folder name. If the derived name is taken too, that checkout is skipped with the reason; add it on its own with `--name`. `--sync` syncs the root and every added or kept checkout.
+A checkout is named after its folder. When another project, or another checkout found in the same run, has that name, the checkout is named from its path under the root instead: `.worktrees/app-a` becomes `worktrees-app-a`, saved as `name` so later scans keep it. A scan saved in `config.yaml` also avoids the names used there by projects that this machine has renamed. A checkout directly under the root keeps its folder name. If the derived name is taken too, that checkout is skipped with the reason; add it on its own with `--name`. `--sync` syncs the root and every added or kept checkout.
 
 ### Replace filters or reset overrides {#edit-settings}
 
@@ -101,7 +101,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-Add and edit validate the full effective configuration before writing. An edit is saved where the project is: in `config.yaml`, or on this machine for a machine-local project. In `config.yaml`, editing a project declared through a YAML anchor also changes the aliases of that anchor. Mutation results list every affected root. A no-op add or edit returns `applied: false` and `unchanged: true`, and still honors `--sync`. Repeating add with different settings fails and points at `project edit`; with `--scan` that folder is skipped instead. Custom names must not look like roots (for example `~name`, `./name`, or `C:name`).
+Add and edit validate the full effective configuration before writing. Any project change that writes `config.yaml` also checks that file without this machine's local projects, because other machines read it that way. When that check fails, nothing is saved. Change the project you are saving, or the other one in `config.yaml` itself: for a project saved on this machine, `project edit` changes only the local copy. An edit is saved where the project is: in `config.yaml`, or on this machine for a machine-local project. In `config.yaml`, editing a project declared through a YAML anchor also changes the aliases of that anchor. Mutation results list every affected root. A no-op add or edit returns `applied: false` and `unchanged: true`, and still honors `--sync`. Repeating add with different settings fails and points at `project edit`; with `--scan` that folder is skipped instead. Custom names must not look like roots (for example `~name`, `./name`, or `C:name`).
 
 ### Remove a project {#remove}
 
@@ -163,7 +163,7 @@ A local project replaces the whole `config.yaml` entry at the same normalized ro
 
 The versioned registry is `projects/<config-identity>.yaml` under `$XDG_STATE_HOME/skillshare` when set, otherwise `~/.local/state/skillshare` on macOS/Linux or `%LOCALAPPDATA%\skillshare\state` on Windows. Keep explicit state overrides local. The identity follows the resolved absolute config destination: config symlink aliases share state, different config files do not, and moving the destination starts a new registry. Reads create no state files. Malformed or unsupported registry versions fail closed.
 
-The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML together with this machine's projects before writing it.
+The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML both with and without this machine's projects before writing it.
 
 ## Keep synced files out of git status {#git-exclude}
 

@@ -57,7 +57,7 @@ Audit engine 會把 skill 目錄中每個以文字為主的檔案，拿去比對
 | 模式 | 說明 |
 |---------|------------|
 | `prompt-injection` | 「Ignore previous instructions」、`SYSTEM:` / `OVERRIDE:` / `ADMIN:`、jailbreak 指令，以及明確隱瞞行動或指令、隱藏內容、移除對話歷史（CRITICAL）；一般揭露限制與 agent 指令標籤為 HIGH |
-| `invisible-payload` | Unicode tag 字元（U+E0001–U+E007F）— 顯示上不可見（寬度 0px），但會被 LLM 完整處理。是「Rules File Backdoor」攻擊的主要向量 |
+| `invisible-payload` | Unicode tag 字元（U+E0001–U+E007F）— 顯示上不可見（寬度 0px），但會被 LLM 完整處理。是「Rules File Backdoor」攻擊的主要向量。也包括出現在正常文字不會使用之處的變體選擇符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如連續三個以上的 emoji 選擇符（U+FE0E、U+FE0F），或接在拉丁字母之後的其他選擇符；一般 emoji 與已登記的漢字異體字（葛󠄀）所用的不會回報 |
 | `data-exfiltration` | 把環境變數外送的 `curl`/`wget` 命令 |
 | `credential-access` | 以表格驅動偵測跨 5 種存取方式（讀取、複製、重新導向、dd、外洩）的 30 多個敏感路徑。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` 等。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychains 等。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：shell history、`/etc/openvpn/`。**INFO**：認證日誌，以及針對未知 home 點目錄的啟發式全面攔截。支援 `~`、`$HOME`、`${HOME}` 等路徑變體 |
 
