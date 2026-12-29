@@ -162,21 +162,21 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
 		tgtRel := rel
-		if target.Flatten {
-			tgtRel = filepath.Base(rel)
-		}
-		tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
-		if prev, ok := seen[tgtRel]; ok {
+		if target.Flatten || spec.OutputExt != "" {
 			kind := "transform"
 			if target.Flatten {
+				tgtRel = filepath.Base(rel)
 				kind = "flatten"
 			}
-			result.Skipped++
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("%s conflict: %s skipped (%s is taken by %s)", kind, rel, tgtRel, prev))
-			continue
+			tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
+			if prev, ok := seen[tgtRel]; ok {
+				result.Skipped++
+				result.Warnings = append(result.Warnings,
+					fmt.Sprintf("%s conflict: %s skipped (%s is taken by %s)", kind, rel, tgtRel, prev))
+				continue
+			}
+			seen[tgtRel] = rel
 		}
-		seen[tgtRel] = rel
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
 		// Dry-run reports the outcome without spawning the extension and without
@@ -915,23 +915,19 @@ func EffectiveMode(mode string) string {
 	return mode
 }
 
-// FlattenRel keeps the first source for each target path after flattening
-// and applying the optional output extension.
-func FlattenRel(rel string, flatten bool, seen map[string]bool, outputExt ...string) (string, bool) {
-	if !flatten && len(outputExt) == 0 {
+// FlattenRel returns the target-relative path for a source file under flatten mode.
+// When flatten is true, it uses only the basename and tracks seen basenames to skip
+// collisions (first-wins, matching sync behavior). Returns ("", false) for collisions.
+func FlattenRel(rel string, flatten bool, seen map[string]bool) (tgtRel string, ok bool) {
+	if !flatten {
 		return rel, true
 	}
-	if flatten {
-		rel = filepath.Base(rel)
-	}
-	if len(outputExt) > 0 {
-		rel = ApplyOutputExt(rel, outputExt[0])
-	}
-	if seen[rel] {
+	base := filepath.Base(rel)
+	if seen[base] {
 		return "", false
 	}
-	seen[rel] = true
-	return rel, true
+	seen[base] = true
+	return base, true
 }
 
 // CheckSyncStatus compares source files against the target directory and
@@ -955,13 +951,17 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 	}
 	seen := make(map[string]bool)
 	for _, rel := range sourceFiles {
-		tgtRel, ok := FlattenRel(rel, flatten, seen)
-		if !ok {
-			continue
+		tgtRel := rel
+		if flatten {
+			tgtRel = filepath.Base(rel)
 		}
 		tgtRel = ApplyOutputExt(tgtRel, outputExt)
 		targetFile := filepath.Join(targetDir, tgtRel)
 		sourceFile := filepath.Join(sourceDir, rel)
+		if seen[tgtRel] {
+			continue
+		}
+		seen[tgtRel] = true
 
 		tInfo, err := os.Lstat(targetFile)
 		if err != nil {
