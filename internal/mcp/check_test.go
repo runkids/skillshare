@@ -389,3 +389,28 @@ func TestCheckHomeCommandIsReportedPerAgent(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckHomeCommandSkipsFormerTarget(t *testing.T) {
+	s := checkService(t, "mcp:\n  targets: [claude]\n  servers:\n    docs:\n      command: /opt/tool\n")
+	plan, err := s.Preview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(plan.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.Home, ".claude.json"), []byte(`{"mcpServers":{"docs":{"command":"/other/tool"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.ConfigPath, []byte("mcp:\n  targets: [cursor]\n  servers:\n    docs:\n      command: ~/bin/tool\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.Check(offlineCheck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := findings(t, report, "docs")
+	if !hasFinding(list, "error", "sync", "claude") || hasFinding(list, "error", "command", "claude") || !hasFinding(list, "warning", "command", "cursor") {
+		t.Fatalf("only Cursor receives the new command: %+v", list)
+	}
+}
