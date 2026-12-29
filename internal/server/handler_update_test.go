@@ -244,6 +244,22 @@ func TestUpdateAgent_LocallyModifiedIsSkippedWithoutForce(t *testing.T) {
 	}
 }
 
+// Without a recorded version the file may be an edit just as well as an older version.
+func TestUpdateAgent_UnknownVersionIsSkippedWithoutForce(t *testing.T) {
+	s, _ := newTestServer(t)
+	file, _ := addEditedAgent(t, s, "outdated")
+	entry := s.agentsStore.Get("edited")
+	entry.Version, entry.FileHashes = "", nil
+
+	result := s.updateAgent("edited", false, true, false)
+	if got, _ := os.ReadFile(file); result.Action != "skipped" || !strings.Contains(result.Message, "(try force update)") || string(got) != "# my edit\n" {
+		t.Fatalf("got %q: %s; file = %q, want it skipped and left alone", result.Action, result.Message, got)
+	}
+	if result = s.updateAgent("edited", true, true, false); result.Action != "updated" {
+		t.Fatalf("with force: %q: %s, want updated", result.Action, result.Message)
+	}
+}
+
 // Force has nothing to apply at the installed version, so it is not offered.
 func TestUpdateAgent_LocallyModifiedAtTheRemoteVersionIsUpToDate(t *testing.T) {
 	s, _ := newTestServer(t)

@@ -109,6 +109,7 @@ git commit -m "Add project-level skills"
 **What gets committed:**
 - `.skillshare/config.yaml` — targets and remote skill list
 - `.skillshare/skills.lock.json` — the commit each remote skill is pinned to, so everyone installs the same version
+- `.skillshare/agents.lock.json` — the same for installed agents, once the project has any
 - `.skillshare/.gitignore` — ignore patterns for project logs, trash, backups, install metadata, and cloned skills
 - `.skillshare/skills/<local-skills>/` — local skill content
 

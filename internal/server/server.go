@@ -159,6 +159,7 @@ func NewProject(cfg *config.Config, projectCfg *config.ProjectConfig, projectRoo
 		projectCfg:  projectCfg,
 		uiDistDir:   uiDistDir,
 	}
+	s.reloadAgentsStore()
 	_, s.unresolvedTargets = config.ResolveValidProjectTargets(projectRoot, projectCfg)
 	s.snapshotFollow()
 	s.registerRoutes()
@@ -395,16 +396,13 @@ func (s *Server) reloadConfig() error {
 		s.cfg.Audit = config.GlobalAuditDefaults()
 		s.cfg.Targets, s.unresolvedTargets = config.ResolveValidProjectTargets(s.projectRoot, pcfg)
 		skillsDir := pcfg.EffectiveSkillsSource(s.projectRoot)
-		agentsDir := pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Source = skillsDir
-		s.cfg.AgentsSource = agentsDir
+		s.cfg.AgentsSource = pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Ignore = pcfg.Ignore
 		if st, err := install.LoadMetadata(skillsDir); err == nil {
 			s.skillsStore = st
 		}
-		if st, err := install.LoadMetadata(agentsDir); err == nil {
-			s.agentsStore = st
-		}
+		s.reloadAgentsStore()
 		s.snapshotFollow()
 		return nil
 	}

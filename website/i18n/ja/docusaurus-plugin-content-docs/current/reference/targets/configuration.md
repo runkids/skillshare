@@ -1231,6 +1231,14 @@ skills:
     source: github.com/team/skills
     tracked: true                  # git 履歴付きで clone された
 
+# インストールした agent — install/uninstall で自動管理される
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+
 # Audit — グローバルと同じフィールド
 audit:
   block_threshold: HIGH

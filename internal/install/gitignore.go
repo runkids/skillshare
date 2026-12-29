@@ -226,6 +226,26 @@ func MoveGitIgnoreEntries(dir string, moved map[string]string) error {
 	return UpdateGitIgnoreBatch(dir, renamed)
 }
 
+// ManagedGitIgnoreEntries lists the paths in the managed block of dir's
+// .gitignore, without leading or trailing slashes.
+func ManagedGitIgnoreEntries(dir string) ([]string, error) {
+	lines, err := readGitignoreLines(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		return nil, err
+	}
+	start, end := findMarkerBlock(lines)
+	if start == -1 || end == -1 {
+		return nil, nil
+	}
+	var entries []string
+	for _, line := range lines[start+1 : end] {
+		if key := gitignoreKey(line); key != "" {
+			entries = append(entries, key)
+		}
+	}
+	return entries, nil
+}
+
 // GitignoreContains checks if an entry exists in .gitignore (with or without trailing slash).
 func GitignoreContains(path, entry string) (bool, error) {
 	f, err := os.Open(path)

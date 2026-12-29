@@ -121,12 +121,21 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			}
 
 			s.mu.Lock()
+			_, projectAgents, err := s.trackProjectAgents(true)
+			if err != nil {
+				s.mu.Unlock()
+				writeTargetError(w, "agent", err)
+				return
+			}
 			before, _ := utils.FileHashFormatted(d.SourcePath)
 			changed, err := setSourceFrontmatterList(agentsSource, d.SourcePath, "targets", values, nil)
 			if err == nil && changed {
 				if after, hashErr := utils.FileHashFormatted(d.SourcePath); hashErr == nil && s.agentsStore.CarryFileHash(agentMetaKey(d.RelPath), filepath.Base(d.RelPath), before, after) {
 					err = s.agentsStore.Save(agentsSource)
 				}
+			}
+			if err == nil && projectAgents != nil {
+				err = projectAgents.For(s.projectCfg).Reconcile()
 			}
 			s.mu.Unlock()
 

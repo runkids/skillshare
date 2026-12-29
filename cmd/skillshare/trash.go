@@ -193,7 +193,8 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 			return err
 		}
 		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) },
+			func() (func() error, error) { return trackRestoredAgents(mode, cwd) })
 	}
 
 	var totalSize int64
@@ -267,7 +268,14 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 	}
 
 	if kind == kindAgents {
-		if err := uninstall.RestoreAgent(entry, destDir, nil); err != nil {
+		agents, err := trackRestoredAgents(mode, cwd)
+		if err == nil {
+			err = uninstall.RestoreAgent(entry, destDir, nil)
+		}
+		if err == nil {
+			err = agents()
+		}
+		if err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
@@ -410,6 +418,23 @@ func reconcileRestoredSkills(mode runMode, cwd string, restored ...string) error
 		return err
 	}
 	return config.ReconcileProjectSkills(cwd, cfg, store, source, restored...)
+}
+
+// trackRestoredAgents returns a function to call after agents were restored: it
+// puts them back in a project's config and lockfile.
+func trackRestoredAgents(mode runMode, cwd string) (func() error, error) {
+	if mode != modeProject {
+		return func() error { return nil }, nil
+	}
+	cfg, err := config.LoadProject(cwd)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load project config: %w", err)
+	}
+	agents, _, err := openProjectAgents(cwd, cfg, false)
+	if err != nil {
+		return nil, err
+	}
+	return func() error { return agents.Reconcile() }, nil
 }
 
 func resolveTrashFollow(mode runMode, cwd string) (*sourcewalk.Follow, error) {

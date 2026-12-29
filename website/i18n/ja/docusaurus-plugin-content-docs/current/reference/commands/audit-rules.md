@@ -342,7 +342,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 
 :::note 構造チェック、tier チェック、Skill 間チェック
 
-`dangling-link`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing`、`content-unexpected` は**構造チェック**です（正規表現ではなく、ファイルシステムの検索とハッシュ比較）。`low-analyzability` は [Analyzability Score](/docs/understand/audit-engine#analyzability-score) から生成される**分析可能性の finding** です。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter`、`tier-interpreter-network` は、[Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) プロファイルから生成される**ティアの組み合わせの finding** です。`cross-skill-*` の findings は、[Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) から生成されます。ヘッダー検査では、[Executable and archive headers](/docs/understand/audit-engine#executable-headers) で説明されている `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact`、`uncertain-header` も生成されます。これらはすべて下記の表に記載されていますが、`rules.yaml` には定義されていません。
+`dangling-link`、`vendored-node-modules`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing`、`content-unexpected` は**構造チェック**です（正規表現ではなく、ファイルシステムの検索とハッシュ比較）。`low-analyzability` は [Analyzability Score](/docs/understand/audit-engine#analyzability-score) から生成される**分析可能性の finding** です。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter`、`tier-interpreter-network` は、[Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) プロファイルから生成される**ティアの組み合わせの finding** です。`cross-skill-*` の findings は、[Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) から生成されます。ヘッダー検査では、[Executable and archive headers](/docs/understand/audit-engine#executable-headers) で説明されている `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact`、`uncertain-header` も生成されます。これらはすべて下記の表に記載されていますが、`rules.yaml` には定義されていません。
 
 `bundled-*` は `structure` の構造化 JSON チェックです。ルール一覧、無効化、重大度の上書きに対応し、メタデータの正規表現はテキストに一致しません。 [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
@@ -364,6 +364,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `prompt-injection-5` | prompt-injection | HIGH |
 | `hidden-unicode-1` | invisible-payload | CRITICAL |
 | `hidden-unicode-4` | invisible-payload | CRITICAL |
+| `packed-code-exec-0` | packed-code-exec | CRITICAL |
 | `data-exfiltration-0` | data-exfiltration | CRITICAL |
 | `data-exfiltration-1` | data-exfiltration | CRITICAL |
 | `data-exfiltration-2` | data-exfiltration | MEDIUM |
@@ -424,6 +425,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `destructive-commands-4` | destructive-commands | HIGH |
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
+| `dynamic-code-exec-2` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
 | `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
@@ -449,6 +451,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `hidden-unicode-3` | hidden-unicode | MEDIUM |
 | `untrusted-install-0` | untrusted-install | MEDIUM |
 | `untrusted-install-1` | untrusted-install | MEDIUM |
+| `vendored-node-modules` | vendored-node-modules | MEDIUM |
 | `insecure-http-0` | insecure-http | LOW |
 | `external-link-0` | external-link | LOW |
 | `dangling-link` | dangling-link | LOW |

@@ -148,7 +148,7 @@ ignore:
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-설치되고 Tracked된 Skill에 대한 메타데이터를 저장합니다. Source 디렉터리 내부에 위치하여 여러 머신 설정을 위해 git으로 Sync할 수 있습니다. Agents Source에도 같은 형식의 `.metadata.json`이 있습니다. Project 모드에서는 `.skillshare/skills/.metadata.json`과 `.skillshare/agents/.metadata.json`이 `.gitignore`에 추가됩니다. 이 파일들은 이 머신의 설치 상태를 기록하며, 팀원 간에는 대신 `config.yaml`과 `skills.lock.json`을 공유합니다. `install`, `uninstall`, `update`에 의해 **자동 관리**되므로 수동으로 편집하지 마세요.
+설치되고 Tracked된 Skill에 대한 메타데이터를 저장합니다. Source 디렉터리 내부에 위치하여 여러 머신 설정을 위해 git으로 Sync할 수 있습니다. Agents Source에도 같은 형식의 `.metadata.json`이 있습니다. Project 모드에서는 `.skillshare/skills/.metadata.json`과 `.skillshare/agents/.metadata.json`이 `.gitignore`에 추가됩니다. 이 파일들은 이 머신의 설치 상태를 기록하며, 팀원 간에는 대신 `config.yaml`, `skills.lock.json`, `agents.lock.json`을 공유합니다. `install`, `uninstall`, `update`에 의해 **자동 관리**되므로 수동으로 편집하지 마세요.
 
 ### 내용
 

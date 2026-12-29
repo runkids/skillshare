@@ -1168,6 +1168,14 @@ skills:
     source: github.com/team/skills
     tracked: true                  # git 히스토리와 함께 클론됨
 
+# 설치한 agent — install/uninstall에 의해 자동 관리됨
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+
 # Audit — global과 동일한 필드
 audit:
   block_threshold: HIGH

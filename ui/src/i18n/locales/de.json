@@ -509,6 +509,7 @@
   "doctor.group.other": "Sonstiges",
   "doctor.filter.warning": "Warnung",
   "doctor.check.agents_source": "Agents-Quelle",
+  "doctor.check.project_agents": "Projekt-Agents",
   "doctor.check.backup": "Backups",
   "doctor.check.broken_symlinks": "Defekte Symlinks",
   "doctor.check.bundled_references": "Referenzen im Skill-Paket",

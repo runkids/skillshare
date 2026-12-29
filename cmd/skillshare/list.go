@@ -341,7 +341,8 @@ func buildSkillEntries(discovered []sync.DiscoveredSkill) []skillEntry {
 // discoverAndBuildAgentEntries discovers agents from the given source directory
 // and builds skillEntry items with Kind="agent", enriched from the centralized
 // metadata store.
-func discoverAndBuildAgentEntries(agentsSource string) []skillEntry {
+// store holds the agents' records, nil to read them from agentsSource.
+func discoverAndBuildAgentEntries(agentsSource string, store *install.MetadataStore) []skillEntry {
 	if agentsSource == "" {
 		return nil
 	}
@@ -350,7 +351,9 @@ func discoverAndBuildAgentEntries(agentsSource string) []skillEntry {
 		return nil
 	}
 
-	store := install.LoadMetadataOrNew(agentsSource)
+	if store == nil {
+		store = install.LoadMetadataOrNew(agentsSource)
+	}
 
 	repoURLs := make(map[string]string) // origin of each tracked repo, read once
 	entries := make([]skillEntry, len(discovered))
@@ -639,7 +642,7 @@ func cmdList(args []string) error {
 				return listLoadResult{err: fmt.Errorf("cannot discover skills: %w", discErr)}
 			}
 			allEntries = append(allEntries, buildSkillEntries(discovered)...)
-			allEntries = append(allEntries, discoverAndBuildAgentEntries(cfg.EffectiveAgentsSource())...)
+			allEntries = append(allEntries, discoverAndBuildAgentEntries(cfg.EffectiveAgentsSource(), nil)...)
 			total := len(allEntries)
 			// Status is NOT filtered here — the TUI needs both enabled and
 			// disabled entries loaded so the `s` key can restore them.
@@ -716,7 +719,7 @@ func cmdList(args []string) error {
 	}
 
 	if kind.IncludesAgents() {
-		agentEntries := discoverAndBuildAgentEntries(cfg.EffectiveAgentsSource())
+		agentEntries := discoverAndBuildAgentEntries(cfg.EffectiveAgentsSource(), nil)
 		allEntries = append(allEntries, agentEntries...)
 	}
 
