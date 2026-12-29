@@ -1,7 +1,11 @@
 import { ApiError } from '../../api/client';
 import { translate } from '../../i18n';
 import { describe, expect, it } from 'vitest';
-import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
+import type {
+  InstructionLocation,
+  SharedInstructionsFile,
+  SharedInstructionsTarget,
+} from '../../api/client';
 import {
   instructionsErrorMessage,
   instructionsWarningMessage,
@@ -28,6 +32,8 @@ import {
   sharedOfImport,
   splitMemoryBlock,
   worstStatus,
+  locationHint,
+  locationModeOptions,
 } from './instructionsView';
 
 describe('importLines', () => {
@@ -218,6 +224,43 @@ describe('connect and restore plans', () => {
 
   it('keeps a link as the default for a target without @import that holds nothing yet', () => {
     expect(modeOptions(tg('cursor'), true).find((o) => o.isDefault)?.mode).toBe('symlink');
+  });
+
+  it('connects Goose with a copy, since it ignores a link outside its folder', () => {
+    const goose = tg('goose', { path: '/h/.config/goose/.goosehints' });
+    expect(connectPlan([goose], general)[0]).toMatchObject({ note: 'copy' });
+    expect(modeOptions(goose, true).find((o) => o.isDefault)?.mode).toBe('copy');
+  });
+
+  it('makes copy the default for a .goosehints location', () => {
+    const def = (path: string) => locationModeOptions(true, path).find((o) => o.isDefault)?.mode;
+    expect(def('/h/goose/.goosehints')).toBe('copy');
+    expect(def('/h/goose/AGENTS.md')).toBe('symlink');
+  });
+
+  it('warns about a linked Goose location, except in a project', () => {
+    const goose: InstructionLocation = {
+      path: '/h/g',
+      file: '/h/g/.goosehints',
+      mode: 'symlink',
+      status: 'synced',
+    };
+    expect(locationHint(goose)).toBe('gooseLink');
+    expect(locationHint({ ...goose, mode: 'copy' })).toBeNull();
+    // What the CLI stores for a link; the type does not list it.
+    expect(locationHint({ ...goose, mode: 'merge' as never })).toBe('gooseLink');
+    // An absolute path can still be inside the project.
+    expect(locationHint(goose, true)).toBeNull();
+  });
+
+  it('warns about a Goose file set to a link, unless a sync is due first', () => {
+    const path = 'C:\\Users\\a\\goose\\.goosehints';
+    const goose = (mode: string, status = 'synced') =>
+      tg('goose', { path, assigned: [{ name: 'general', mode, status }] });
+    expect(rowHint(goose('symlink'), general)).toEqual({ kind: 'gooseLink' });
+    expect(rowHint(goose('merge'), general)).toEqual({ kind: 'gooseLink' });
+    expect(rowHint(goose('copy'), general)).toBeNull();
+    expect(rowHint(goose('symlink', 'drift'), general)).toEqual({ kind: 'drift', mode: 'symlink' });
   });
 
   it('skips a target another file holds by link, saying which', () => {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -40,11 +41,22 @@ func (a *extrasInitAnswers) modes() []string {
 	return syncModes
 }
 
-func (a *extrasInitAnswers) targetLabel(t extrasInitTarget) string {
-	path, modeLabel := t.path, t.mode
-	if a.singleFile {
-		path = singleFileTargetPath(config.ExtraConfig{File: a.file}, config.ExtraTargetConfig{Path: t.path, As: t.as})
+func (a *extrasInitAnswers) targetPath(t extrasInitTarget) string {
+	if !a.singleFile {
+		return t.path
 	}
+	return singleFileTargetPath(config.ExtraConfig{File: a.file}, config.ExtraTargetConfig{Path: t.path, As: t.as})
+}
+
+func (a *extrasInitAnswers) defaultMode(t extrasInitTarget) string {
+	if a.singleFile && sync.NeedsCopy(a.targetPath(t)) {
+		return "copy"
+	}
+	return "merge"
+}
+
+func (a *extrasInitAnswers) targetLabel(t extrasInitTarget) string {
+	path, modeLabel := a.targetPath(t), t.mode
 	if t.flatten {
 		modeLabel += ", flatten"
 	}
@@ -149,12 +161,8 @@ func askExtrasInitTarget(a *extrasInitAnswers) (extrasInitTarget, error) {
 		}
 	}
 
-	modes := a.modes()
-	items := make([]checklistItemData, len(modes))
-	for i, mode := range modes {
-		items[i] = checklistItemData{label: mode, desc: extrasModeDesc(mode, a.singleFile)}
-	}
-	choice, err := ui.Select("Sync mode", checklistOptions(items), "0")
+	options, selected := a.modeOptions(t)
+	choice, err := ui.Select("Sync mode", options, selected)
 	if err != nil {
 		return t, err
 	}
@@ -162,7 +170,7 @@ func askExtrasInitTarget(a *extrasInitAnswers) (extrasInitTarget, error) {
 	if err != nil {
 		return t, err
 	}
-	t.mode = modes[i]
+	t.mode = options[i].Name
 
 	// One file, or a folder linked whole, has nothing to flatten.
 	if !a.singleFile && t.mode != "symlink" {
@@ -173,11 +181,26 @@ func askExtrasInitTarget(a *extrasInitAnswers) (extrasInitTarget, error) {
 	return t, nil
 }
 
+func (a *extrasInitAnswers) modeOptions(t extrasInitTarget) ([]ui.Option, string) {
+	modes, def := a.modes(), a.defaultMode(t)
+	items := make([]checklistItemData, len(modes))
+	var selected string
+	for i, mode := range modes {
+		desc := extrasModeDesc(mode, a.singleFile)
+		if mode == def {
+			desc += ", default"
+			selected = strconv.Itoa(i)
+		}
+		items[i] = checklistItemData{label: mode, desc: desc}
+	}
+	return checklistOptions(items), selected
+}
+
 // extrasModeDesc says what a sync mode does for this kind of extra.
 func extrasModeDesc(mode string, singleFile bool) string {
 	switch {
 	case singleFile && mode == "merge":
-		return "file symlink, default"
+		return "file symlink"
 	case singleFile && mode == "copy":
 		return "file copy"
 	case mode == "import":
@@ -187,7 +210,7 @@ func extrasModeDesc(mode string, singleFile bool) string {
 	case mode == "append":
 		return "content block at the end of the target file"
 	case mode == "merge":
-		return "per-file symlinks, default"
+		return "per-file symlinks"
 	case mode == "copy":
 		return "file copies"
 	case mode == "symlink":
@@ -221,11 +244,26 @@ func cmdExtrasInitPrompt(mode runMode, cwd string) error {
 	}
 
 	start := time.Now()
+	opts := result.options()
+	if err := validateExtrasInit(opts); err != nil {
+		return err
+	}
+
+	if mode == modeProject {
+		if err := config.ValidateProjectExtraSource(opts.source); err != nil {
+			return err
+		}
+		return extrasInitProject(cwd, opts, start)
+	}
+	return extrasInitGlobal(opts, start)
+}
+
+func (result *extrasInitAnswers) options() extrasInitOptions {
 	opts := extrasInitOptions{name: result.name, source: result.source, file: result.file}
 	if result.singleFile {
-		// Each target keeps its own file name and mode; merge is the default.
+		// Omit merge only when an unset mode still means merge.
 		for _, t := range result.targets {
-			if t.mode == "merge" {
+			if t.mode == "merge" && result.defaultMode(t) == "merge" {
 				t.mode = ""
 			}
 			opts.targets = append(opts.targets, t)
@@ -246,15 +284,5 @@ func cmdExtrasInitPrompt(mode runMode, cwd string) error {
 			opts.targets = append(opts.targets, extrasInitTarget{path: t.path, mode: syncMode, flatten: flatten})
 		}
 	}
-	if err := validateExtrasInit(opts); err != nil {
-		return err
-	}
-
-	if mode == modeProject {
-		if err := config.ValidateProjectExtraSource(opts.source); err != nil {
-			return err
-		}
-		return extrasInitProject(cwd, opts, start)
-	}
-	return extrasInitGlobal(opts, start)
+	return opts
 }

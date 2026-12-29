@@ -78,6 +78,8 @@ export default function LocationRows({
         return t(blockMode(l.mode) ? 'instructions.row.driftBlock' : 'instructions.row.drift');
       case 'driftImport':
         return t('instructions.locations.hint.driftImport');
+      case 'gooseLink':
+        return t('instructions.warning.goose_link');
       // Nothing wrong: say how the file gets there. A note below says what happened to an edited one.
       default:
         return l.status === 'modified' ? '' : t(`instructions.row.how.${pickedMode(l.mode)}`);
@@ -87,7 +89,7 @@ export default function LocationRows({
   return (
     <>
       {locations.map((l) => {
-        const hint = locationHint(l);
+        const hint = locationHint(l, project);
         const path = locationLabel(l, project);
         const text = hintText(hint, l);
         const behind = !l.reason && ['not synced', 'drift'].includes(l.status);
@@ -143,7 +145,7 @@ export default function LocationRows({
                         mode: m as InstructionsMode,
                       });
                   }}
-                  options={locationModeOptions(fileLinks).map((o) => ({
+                  options={locationModeOptions(fileLinks, l.file).map((o) => ({
                     value: o.mode,
                     label: o.mode,
                     note: o.isDefault ? t('instructions.mode.default') : undefined,
