@@ -43,6 +43,13 @@ Sync runs every target. A target whose sync fails, or whose own settings are inv
 - Agents in merge and copy mode: the user's own file, or a live link that leads outside the agents source, on an agent's name is kept and reported as `kept local agents`; only `--force` on agents (`sync agents --force`, `sync --all --force`) replaces it, so ask first. A target with an `extension` overwrites what has the name of its output.
 - `symlink`: whole target directory symlinked to source. Switching a target to it stops with `local edits would be lost` when target files differ from the source. Show the user the named files before running `sync --force`, which keeps the source's version; project skill targets have no backup.
 
+**Tracked repo roots are an exception to the directory-name rule above.**
+Under `target_naming: standard`, a top-level `SKILL.md` in `_tools` with
+`name: review` syncs as `review`, including when switching from `prefixed`.
+The name must still be valid. If `team/review` shares that name, the next
+sync uses the full path names `_tools` and `team__review` for the two skills.
+Nested skills still have to match their directory names.
+
 Tracked repositories with `skills/<known-agent>/<skill-path>/SKILL.md` use exact
 agent routing in merge/copy mode only when the same complete suffix occurs beneath
 at least two distinct canonical agents under the same `skills/` parent. A lone
