@@ -207,6 +207,10 @@ skillshare backup --cleanup
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+先把要保留的修改複製到來源檔，再從目標檔移除整個區塊（含首尾標記），然後重新同步。
+
 ## Git 錯誤
 
 ### `Could not read from remote repository`
@@ -674,7 +678,7 @@ targets:
 
 ### 警告：`No agents folder: <targets>`
 
-**原因：** 你執行了 `skillshare sync`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而一個或多個 Target 沒有定義 Agent 目錄。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 有內建的 Agent 路徑；其他 Target 會被跳過。
+**原因：** 你執行了 `skillshare sync --all`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而一個或多個 Target 沒有定義 Agent 目錄。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 有內建的 Agent 路徑；其他 Target 會被跳過。
 
 **解決方法：**
 

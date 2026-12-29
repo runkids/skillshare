@@ -112,6 +112,7 @@ make devc-down       # stop devcontainer
 make devc-restart    # restart devcontainer
 make devc-reset      # full reset (remove volumes)
 make devc-status     # show devcontainer status
+make devc-disk       # report disk usage
 ```
 
 ## Questions?

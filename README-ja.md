@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.9 — 今回は主にファイルを守るための修正です。バックアップに失敗した場合、`sync --force` はそのターゲットを変更しません。置き換えるルールやコマンドも先に保存します。`update --force` はローカルのコミットを残します。各コマンドは未知のオプションを拒否するため、`--dryrun` と打ち間違えても実際に実行されることはありません。ダッシュボードには、グローバル MCP サーバーの設定を上書きしているプロジェクトが表示されます。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.38.10 — 同期元が空でも配布済みのファイルは残ります。 未使用のプラグインのコピーを確認 (`skillshare plugin prune --dry-run`) · 共有ノートの関連箇所を検索 (`skillshare extras memory recall "build"`). [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

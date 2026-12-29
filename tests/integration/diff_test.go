@@ -661,3 +661,30 @@ func TestDiff_SwitchToSymlinkWithoutAUsableSource(t *testing.T) {
 	}
 	refused("cannot read the source folder")
 }
+
+func TestDiff_ScopedSuggestions(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	global := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + global + "\n")
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Global"})
+	sb.WriteFile(filepath.Join(global, "notes", "SKILL.md"), "# Local")
+	sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "plan", "SKILL.md"), "# Project")
+	draft := filepath.Join(project, ".claude", "skills", "plan", "SKILL.md")
+	sb.WriteFile(draft, "# Draft")
+
+	for _, scope := range []string{"-g", "-p"} {
+		result := sb.RunCLIInDir(project, "diff", scope, "--no-tui")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "skillshare sync --force "+scope)
+		sb.RunCLIInDir(project, "diff", scope, "--json").AssertOutputContains(t, "sync --force "+scope+" to replace")
+	}
+	sb.RunCLIInDir(project, "sync", "--force", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(draft); got != "# Draft" {
+		t.Fatalf("project draft was replaced: %q", got)
+	}
+	removed := sb.RunCLIInDir(project, "uninstall", "notes", "-g", "--force")
+	removed.AssertSuccess(t)
+	removed.AssertAnyOutputContains(t, "skillshare sync --global")
+}

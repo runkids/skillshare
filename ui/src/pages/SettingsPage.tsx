@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
+import BuiltinRulesSwitch, { BuiltinRulesHint } from '../components/audit/BuiltinRulesSwitch';
 import Switch from '../components/Switch';
 import PageHeader from '../components/PageHeader';
-import { PageSkeleton } from '../components/Skeleton';
+import Skeleton, { PageSkeleton } from '../components/Skeleton';
 import Button from '../components/Button';
 import UpdateDialog from '../components/UpdateDialog';
+import PluginCopiesDialog from '../components/plugins/PluginCopiesDialog';
 import type { VersionCheck } from '../api/client';
 import { useUpdatePolicy } from '../hooks/useUpdatePolicy';
 import { Select } from '../components/Select';
@@ -16,7 +18,8 @@ import { Download, RotateCw } from 'lucide-react';
 import { formatDateTime, useI18n, useT } from '../i18n';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
-import { useOverviewQuery } from '../hooks/useSharedQueries';
+import { useCompiledRulesQuery, useOverviewQuery } from '../hooks/useSharedQueries';
+import { clearAuditCache } from '../lib/auditCache';
 import { invalidate } from '../lib/queryEvents';
 import { segSlide } from '../lib/segSlide';
 import Tabs, { TabLink } from '../components/Tabs';
@@ -74,7 +77,10 @@ export default function SettingsPage() {
     staleTime: staleTimes.config,
   });
   const cfg = (config.data?.config ?? {}) as ConfigShape;
+  const rules = useCompiledRulesQuery();
+  const builtin = rules.data?.builtin;
   const [threshold, setThreshold] = useState<string | null>(null);
+  const [copiesOpen, setCopiesOpen] = useState(false);
   const [manualUpgrade, setManualUpgrade] = useState<VersionCheck | null>(null);
 
   const patch = useMutation({
@@ -90,7 +96,8 @@ export default function SettingsPage() {
     mutationFn: (value: string) => api.setAuditThreshold(value),
     onSuccess: (res) => {
       setThreshold(res.threshold);
-      void invalidate(queryClient, 'settingsSaved');
+      void invalidate(queryClient, 'auditPolicyChanged');
+      clearAuditCache(queryClient);
       toast(t('settings.toast.saved'), 'success');
     },
     onError: (e: Error) => toast(e.message, 'error'),
@@ -307,11 +314,37 @@ export default function SettingsPage() {
             <div className="ss-list">
               <div className="ss-setrow">
                 <div className="l">
+                  <b id="builtin-rules-label">{t('settings.safety.builtin')}</b>
+                  {rules.error ? (
+                    <div className="ss-st bad wrap">{rules.error.message}</div>
+                  ) : !builtin ? (
+                    <Skeleton className="w-64 max-w-full" />
+                  ) : builtin.enabled ? (
+                    <span>
+                      <BuiltinRulesHint builtin={builtin} />
+                    </span>
+                  ) : (
+                    <div className="ss-st warn wrap">
+                      <div>
+                        <BuiltinRulesHint builtin={builtin} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {/* No switch until the saved state is known, so it never shows a wrong one. */}
+                {builtin && !rules.error && (
+                  <BuiltinRulesSwitch builtin={builtin} aria-labelledby="builtin-rules-label" />
+                )}
+              </div>
+              <div className="ss-setrow">
+                <div className="l">
                   <b>{t('settings.safety.threshold')}</b>
                   <span>{t('settings.safety.thresholdHint')}</span>
                 </div>
                 <Select
-                  value={threshold ?? cfg.Audit?.BlockThreshold ?? 'CRITICAL'}
+                  value={
+                    threshold ?? rules.data?.threshold ?? cfg.Audit?.BlockThreshold ?? 'CRITICAL'
+                  }
                   onChange={(v) => setAuditThreshold.mutate(v)}
                   disabled={setAuditThreshold.isPending}
                   className="w-[190px] shrink-0"
@@ -348,6 +381,28 @@ export default function SettingsPage() {
                 </div>
               )}
             </div>
+          </section>
+
+          <section>
+            <div className="ss-sec">
+              <h2 className="ss-h2">{t('settings.storage.title')}</h2>
+            </div>
+            <div className="ss-list">
+              <div className="ss-setrow">
+                <div className="l">
+                  <b>{t('settings.storage.pluginCopies')}</b>
+                  <span>{t('settings.storage.pluginCopiesHint')}</span>
+                </div>
+                <Button
+                  variant="secondary"
+                  className="shrink-0"
+                  onClick={() => setCopiesOpen(true)}
+                >
+                  {t('settings.storage.check')}
+                </Button>
+              </div>
+            </div>
+            <PluginCopiesDialog open={copiesOpen} onClose={() => setCopiesOpen(false)} />
           </section>
         </div>
       )}

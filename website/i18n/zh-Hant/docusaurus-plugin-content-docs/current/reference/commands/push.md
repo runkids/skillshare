@@ -29,11 +29,17 @@ skillshare push --dry-run        # Preview
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+未追蹤的 `.skillignore.local` 和 `.agentignore.local` 只保留在本機。Git 已追蹤的檔案仍會提交變更。即使是預演，也請先解決合併衝突。
+
+Skillshare 會略過 Python 快取（`__pycache__/` 和 `*.pyc`），不會顯示忽略警告。下次提交會停止追蹤符合這些規則的一般檔案，並保留本機副本。其他機器拉取時可能會刪除這些副本。
+
+如果 Git 忽略了技能資料夾內未追蹤的檔案，警告會列出最多五個路徑，預演時也會顯示。這些檔案只留在本機。若其他機器需要這些檔案，請檢查技能的 `.gitignore` 和 Git 全域忽略規則。
 
 ## 選項
 
@@ -91,6 +97,8 @@ skillshare push --dry-run
 
 ## 衝突處理
 
+Git 回報 `fetch first` 或 `non-fast-forward` 時，請先拉取遠端的新提交。若看到 `[remote rejected]`，請查看錯誤訊息上方的伺服器說明。拉取無法解除分支保護或檔案大小限制。
+
 如果 remote 有較新的 commits：
 
 ```bash
@@ -120,7 +128,7 @@ skillshare push    # Push your changes
 3. Push 合併結果
 4. 和 `pull` 一樣，依照 git root 範圍涵蓋的內容 sync targets
 
-如果合併時發生衝突，就不會 push 任何東西，也不會 sync targets。你的變更仍以 commit 的形式保留在本機；解決衝突後，再執行一次 `skillshare push --pull`。如果 push 成功但 sync targets 失敗，remote 已經更新了，請執行畫面上印出的 `skillshare sync ... --global` 指令重試（依 `git_root` 對應的資源，每項一行）。
+如果合併時發生衝突，合併會復原，不會 push 任何東西，也不會 sync targets。你的變更仍以 commit 的形式保留在本機；請依 [`pull`](/docs/reference/commands/pull) 的說明手動合併 remote，然後再執行一次 `skillshare push --pull`。只要手動開始的合併還有未解決的衝突，`push` 和 `commit`（包括 dry run）都會停止並列出相關檔案。如果 push 成功但 sync targets 失敗，remote 已經更新了，請執行畫面上印出的 `skillshare sync ... --global` 指令重試（依 `git_root` 對應的資源，每項一行）。
 
 在 `git_root: root` 下，如果合併帶進了 remote 追蹤的 `config.yaml`，`push --pull` 會保留這台機器的副本，並在同一次 push 中把 `config.yaml` 從 remote 移除。
 

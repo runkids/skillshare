@@ -450,7 +450,7 @@ func scanFileUnifiedMarkdown(
 		lineLower := ""
 		lineLowerReady := false
 		for _, r := range activeRules {
-			if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) || !r.matchesLine(line) {
+			if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) || !r.reportsLine(lineNum, line) {
 				continue
 			}
 			if shouldSuppressTutorialExample(r.Pattern, line, inCodeFence, tutorialPath) {
@@ -465,6 +465,7 @@ func scanFileUnifiedMarkdown(
 				Pattern:  r.Pattern, Message: r.Message, File: relPath, Line: lineNum,
 				Snippet: strings.TrimSpace(line), RuleID: r.ID, Analyzer: AnalyzerStatic,
 				Category: categoryForPattern(r.Pattern), Confidence: r.Confidence,
+				acceptanceContext: r.acceptanceContext,
 			})
 		}
 	}
@@ -520,7 +521,7 @@ func scanFileUnifiedPlain(
 				if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) {
 					continue
 				}
-				if r.matchesLine(line) {
+				if r.reportsLine(lineNum, line) {
 					sev, sevContext := r.inertSeverity(r.findingSeverity(line, relPath, scriptContext), &inert, relPath, text, lineNum)
 					staticFindings = append(staticFindings, Finding{
 						Severity:        sev,
@@ -534,6 +535,8 @@ func scanFileUnifiedPlain(
 						Analyzer:        AnalyzerStatic,
 						Category:        categoryForPattern(r.Pattern),
 						Confidence:      r.Confidence,
+
+						acceptanceContext: r.acceptanceContext,
 					})
 				}
 			}

@@ -12,8 +12,8 @@ import (
 // on one side only takes that side; changed on both, the later installed_at
 // wins (the remote on a tie), and an edit beats a delete. An empty base means
 // the file did not exist in the common ancestor. A source's upstream baseline
-// is the union of both sides. Accepted audit findings and target choices merge per
-// key like entries; changed on both, findings are united and the remote choice
+// is the union of both sides. Accepted audit findings merge one by one, and
+// target choices per key like entries; changed on both, the remote choice
 // stands. The Herdr panel mirrors this
 // rule in herdr/skillshare/mods/skillshare/model.js (mergeMetadata); keep both in step.
 func MergeMetadata(base, ours, theirs []byte) ([]byte, error) {
@@ -68,14 +68,9 @@ func MergeMetadata(base, ours, theirs []byte) ([]byte, error) {
 		merged.SetBaseline(mine.RepoURL, mine.Branch, skills)
 	}
 
-	merged.AuditAccepted = mergeLists(b.AuditAccepted, o.AuditAccepted, th.AuditAccepted, func(mine, remote []string) []string {
-		all := slices.Concat(mine, remote)
-		slices.Sort(all)
-		return slices.Compact(all)
-	})
-	merged.TargetOverrides = mergeLists(b.TargetOverrides, o.TargetOverrides, th.TargetOverrides, func(_, remote []string) []string {
-		return remote
-	})
+	merged.AuditAccepted = mergeAccepted(b.AuditAccepted, o.AuditAccepted, th.AuditAccepted)
+	merged.TargetOverrides = mergeLists(b.TargetOverrides, o.TargetOverrides, th.TargetOverrides)
+	merged.InstalledTargets = mergeLists(b.InstalledTargets, o.InstalledTargets, th.InstalledTargets)
 
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
@@ -84,10 +79,31 @@ func MergeMetadata(base, ours, theirs []byte) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
+// mergeAccepted three-way merges accepted findings one by one: what either side
+// accepted is kept, and what either side took back stays gone, or a pull would
+// accept it again.
+func mergeAccepted(base, ours, theirs map[string][]string) map[string][]string {
+	merged := make(map[string][]string)
+	for _, side := range []map[string][]string{ours, theirs} {
+		for rel, keys := range side {
+			for _, key := range keys {
+				tookBack := slices.Contains(base[rel], key) && !(slices.Contains(ours[rel], key) && slices.Contains(theirs[rel], key))
+				if !tookBack && !slices.Contains(merged[rel], key) {
+					merged[rel] = append(merged[rel], key)
+				}
+			}
+		}
+	}
+	for _, keys := range merged {
+		slices.Sort(keys)
+	}
+	return merged
+}
+
 // mergeLists three-way merges lists by key. A key changed on one side only
-// takes that side, and an edit beats a delete; both settles a key that both
-// sides changed. An empty list is a value, not a missing key.
-func mergeLists(base, ours, theirs map[string][]string, both func(mine, remote []string) []string) map[string][]string {
+// takes that side, and an edit beats a delete; the remote side stands for a key
+// that both sides changed. An empty list is a value, not a missing key.
+func mergeLists(base, ours, theirs map[string][]string) map[string][]string {
 	same := func(a, b map[string][]string, key string) bool {
 		x, inA := a[key]
 		y, inB := b[key]
@@ -100,13 +116,9 @@ func mergeLists(base, ours, theirs map[string][]string, both func(mine, remote [
 		} // else deleted here, untouched remotely
 	}
 	for key, mine := range ours {
-		remote, onRemote := theirs[key]
-		switch {
-		case same(ours, base, key): // unchanged here: the remote side stands
-		case !onRemote || same(theirs, base, key):
+		_, onRemote := theirs[key]
+		if !same(ours, base, key) && (!onRemote || same(theirs, base, key)) {
 			merged[key] = mine
-		default:
-			merged[key] = both(mine, remote)
 		}
 	}
 	return merged

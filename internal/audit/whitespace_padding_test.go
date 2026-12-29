@@ -457,7 +457,7 @@ func TestWhitespacePaddingMaintainerRegressions(t *testing.T) {
 			t.Fatalf("before=%+v after=%+v", before, after)
 		}
 		result := &Result{Findings: after}
-		result.MarkAcknowledged([]string{AcceptKey(before[0])})
+		markAccepted(result, AcceptKey(before[0]))
 		if !result.Findings[0].Acknowledged || result.Findings[1].Acknowledged {
 			t.Fatalf("acceptance: %+v", result.Findings)
 		}

@@ -33,6 +33,16 @@ export interface LinkedRepo {
   target: string;
 }
 
+export interface FolderInstall {
+  /** Relative to the source. */
+  path: string;
+  source: string;
+  type?: string;
+  repoUrl?: string;
+  branch?: string;
+  version?: string;
+}
+
 export interface Skill {
   name: string;
   kind: 'skill' | 'agent';
@@ -60,6 +70,8 @@ export interface Skill {
   description?: string;
   /** Frontmatter `metadata.version` as written; `version` is the installed commit. */
   metadataVersion?: string;
+  /** The folder of skills this one was installed with; it is checked and updated as one. */
+  folderInstall?: FolderInstall;
   branch?: string;
   /** The unpacked plugin (bundles: entry) that owns this skill; it updates and is removed with that plugin. */
   bundle?: string;
@@ -274,6 +286,8 @@ export interface CollectScanTarget {
 export interface CollectScanResult {
   targets: CollectScanTarget[];
   totalCount: number;
+  /** Targets a scan of every target could not read. */
+  failed?: { targetName: string; error: string }[];
 }
 
 export interface CollectResult {

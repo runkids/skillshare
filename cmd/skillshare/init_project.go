@@ -79,7 +79,7 @@ func parseProjectInitArgs(args []string) (projectInitOptions, bool, error) {
 				return opts, false, fmt.Errorf("--targets requires a value")
 			}
 			i++
-			opts.targets = strings.Split(args[i], ",")
+			opts.targets = appendInitTargets(opts.targets, args[i])
 		case arg == "--config":
 			if i+1 >= len(args) {
 				return opts, false, fmt.Errorf("--config requires a value (local)")

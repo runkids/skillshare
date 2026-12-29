@@ -103,6 +103,8 @@ function formatAuditRulesDetail(args: Record<string, any>): string {
   const parts: string[] = [];
   const action = asString(args.action);
   if (action) parts.push(action);
+  const state = asString(args.state);
+  if (state) parts.push(`state=${state}`);
   const pattern = asString(args.pattern);
   if (pattern) parts.push(`pattern=${pattern}`);
   const ids = asStringArray(args.ids);

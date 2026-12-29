@@ -30,6 +30,7 @@ import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AssistantPanel from '../components/config/AssistantPanel';
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import FilesDialog from '../components/FilesDialog';
 import DialogHeader from '../components/DialogHeader';
@@ -640,6 +641,7 @@ export default function ConfigPage() {
 
       <SyncPreviewModal open={showSyncPreview} onClose={() => setShowSyncPreview(false)} />
 
+      {activeDirty && <UnsavedChangesGuard onDiscard={() => activeFile?.reset()} />}
       <ConfirmDialog
         open={showDiscardDialog}
         onConfirm={handleDiscard}

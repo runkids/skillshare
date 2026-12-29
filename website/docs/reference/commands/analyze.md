@@ -70,7 +70,7 @@ Token estimates count about 4 characters per token for ASCII text and 1 token pe
 
 Each target is measured as the tool sees it:
 
-- **merge / copy mode** — source skills that pass the target's include/exclude and `targets:` filters, minus anything disabled in `.skillignore`, plus skills that already live in the target folder without coming from the source (flagged `local` in JSON). Hidden folders in the target are skipped, as agents skip them when they load skills: for example the old copies Claude Code keeps in `.trash`. Copies skillshare manages there, and the `.system` folder of built-in skills Codex installs in `~/.codex/skills`, still count. On a Claude target, a skill Claude Code syncs from claude.ai into `synced/<id>/skill-creator` reads `skill-creator (claude.ai)` in text output and the dashboard. JSON keeps the full `name`.
+- **merge / copy mode** — source skills that pass the target's include/exclude and `targets:` filters and naming rules, minus anything disabled in `.skillignore` or whose place is taken by something you or another tool put there (a skill still in the target under its earlier name counts), plus skills in the target folder that didn't come from the source and copies you edited (both flagged `local` in JSON). Hidden folders in the target are skipped, as agents skip them when they load skills: for example the old copies Claude Code keeps in `.trash`. Copies skillshare manages there, and the `.system` folder of built-in skills Codex installs in `~/.codex/skills`, still count. On a Claude target, a skill Claude Code syncs from claude.ai into `synced/<id>/skill-creator` reads `skill-creator (claude.ai)` in text output and the dashboard. JSON keeps the full `name`.
 - **symlink mode** — the whole source folder, including `.skillignore`'d skills (flagged `disabled` in JSON), because the symlink exposes them anyway.
 
 ### Skill Quality Lint
@@ -105,8 +105,8 @@ The counts come from the session logs these tools already keep on this computer:
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude loads the skill, or you type `/skill-name`. The two are counted separately |
 | Codex | `~/.codex/sessions/` | Codex reads the skill's `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/`, plus the folder `PI_CODING_AGENT_SESSION_DIR` names, or else an absolute or `~` `sessionDir` in Pi's global `settings.json` | Pi reads the skill's `SKILL.md` |
-| Oh My Pi | `~/.omp/agent/sessions/`, or the folder `PI_CODING_AGENT_DIR` names | OMP reads `skill://<name>`, or the skill's `SKILL.md`. Subagent sessions count too |
+| Pi | `~/.pi/agent/sessions/`, or `sessions/` in the folder `PI_CODING_AGENT_DIR` names, plus the folder `PI_CODING_AGENT_SESSION_DIR` names, or else an absolute or `~` `sessionDir` in Pi's global `settings.json` | Pi reads the skill's `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`, or `sessions/` in the folder `PI_CODING_AGENT_DIR` names, unless the target has `~/.omp/agent/skills` saved as its path | OMP reads `skill://<name>`, or the skill's `SKILL.md`. Subagent sessions count too |
 
 `analyze` only reads these logs. It installs no hook, changes no file of the tool, and sends nothing anywhere: it keeps the log file names and the skill folders and times it found in them in skillshare's cache folder (`usage/`), so the next run reads only the logs that changed. That folder is safe to delete. A target for a second account reads the logs in its own config directory.
 

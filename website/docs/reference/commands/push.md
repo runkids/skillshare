@@ -30,11 +30,17 @@ If you want to save a local checkpoint without sharing it yet, use [`skillshare 
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Untracked `.skillignore.local` and `.agentignore.local` stay local. Git still includes changes to tracked copies. Resolve merge conflicts first, even for a dry run.
+
+Skillshare skips Python caches (`__pycache__/` and `*.pyc`) without an ignored-file warning. The next commit stops tracking regular files matching those patterns and keeps the local copies. Other machines may lose those copies on pull.
+
+If Git ignores untracked files inside skill folders, the warning lists up to five paths, even on a dry run. These files stay local. Check the skill’s `.gitignore` and your global Git ignore rules if another machine needs them.
 
 ## Options
 
@@ -92,6 +98,8 @@ skillshare push --dry-run
 
 ## Conflict Handling
 
+Git reports `fetch first` or `non-fast-forward` when the remote has commits you need to pull. If you see `[remote rejected]`, check the server’s reason above the error. Pulling cannot fix a branch protection rule or a file size limit.
+
 If the remote has newer commits:
 
 ```bash
@@ -121,7 +129,7 @@ skillshare push    # Push your changes
 3. Pushes the result
 4. Syncs targets for what the git root scope holds, like `pull`
 
-If the merge hits a conflict, nothing is pushed and targets are not synced. Your changes stay committed locally; resolve the conflict, then run `skillshare push --pull` again. If the push succeeds but syncing targets fails, the remote is already updated, so run the `skillshare sync ... --global` command it prints to retry (one per synced resource, matching your `git_root`).
+If the merge hits a conflict, it is undone, nothing is pushed and targets are not synced. Your changes stay committed locally; merge the remote by hand as [`pull`](/docs/reference/commands/pull) describes, then run `skillshare push --pull` again. While a merge you started by hand still has unresolved conflicts, `push` and `commit` stop and name the files, dry runs included. If the push succeeds but syncing targets fails, the remote is already updated, so run the `skillshare sync ... --global` command it prints to retry (one per synced resource, matching your `git_root`).
 
 At `git_root: root`, if the merge brings in a `config.yaml` that the remote tracks, `push --pull` keeps this machine's copy and removes `config.yaml` from the remote in the same push.
 

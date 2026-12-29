@@ -34,6 +34,22 @@ func TestTrashTUIRestoreDestination_ShowsMixedDestinations(t *testing.T) {
 	}
 }
 
+func TestTrashTUIRestoreDestination_NamesThePluginCopiesFolder(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "/state")
+	m := trashTUIModel{
+		destDir:        "/skills",
+		confirmEntries: []trash.TrashEntry{{Name: trash.PluginCopyName("0123456789abcdef", "skillshare-demo-0123456789abcdef")}},
+	}
+	want := shortenPath(trash.PluginCopiesDir())
+	if got := m.restoreDestination(); got != want {
+		t.Fatalf("restoreDestination() = %q, want %q", got, want)
+	}
+	m.confirmEntries = append(m.confirmEntries, trash.TrashEntry{Name: "demo"})
+	if got := m.restoreDestination(); got != "skills to "+shortenPath("/skills")+", plugin copies to "+want {
+		t.Fatalf("restoreDestination() = %q", got)
+	}
+}
+
 // Regression for #1814: after a restore the list of skills also showed agents,
 // and emptying it deleted them for good.
 func TestTrashTUIReload_KeepsToTheListedKind(t *testing.T) {

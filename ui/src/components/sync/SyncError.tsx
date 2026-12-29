@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import CopyButton from '../CopyButton';
+import Reveal from '../Reveal';
 import { useT } from '../../i18n';
 
 /** Keep external diagnostics intact, but do not inline an entire stack trace. */
@@ -24,11 +25,14 @@ export default function SyncError({ error }: { error: string }) {
             aria-controls={id}
             onClick={() => setOpen(!open)}
           >
-            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            <ChevronRight
+              size={14}
+              className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+            />
             {t(open ? 'sync.error.hideDetails' : 'sync.error.showDetails')}
           </button>
-          {open && (
-            <div id={id} className="ss-pre min-w-0">
+          <Reveal open={open} className="-mt-1">
+            <div id={id} className="ss-pre mt-1 min-w-0">
               <div className="mb-1 flex justify-end">
                 <CopyButton
                   value={error}
@@ -48,7 +52,7 @@ export default function SyncError({ error }: { error: string }) {
                 {error}
               </pre>
             </div>
-          )}
+          </Reveal>
         </>
       )}
     </div>

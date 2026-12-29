@@ -6,6 +6,7 @@ import {
   groupBySource,
   limitGroups,
   descendantCount,
+  foldersAsItems,
   nestSkills,
   outermost,
   sortSkills,
@@ -194,5 +195,28 @@ describe('canUninstall', () => {
   it('refuses a skill an unpacked plugin owns', () => {
     expect(canUninstall({ ...skill('aws-cdk'), bundle: 'aws-core' })).toBe(false);
     expect(canUninstall(skill('plain'))).toBe(true);
+  });
+});
+
+describe('foldersAsItems', () => {
+  it('shows a folder install once, named by its path, in place of its skills', () => {
+    const folderInstall = { path: 'tools/pack', source: 'github.com/o/r/pack', repoUrl: 'u' };
+    const member = (name: string): Skill => ({
+      name,
+      kind: 'skill',
+      flatName: `tools__pack__${name}`,
+      relPath: `tools/pack/${name}`,
+      sourcePath: '',
+      isInRepo: false,
+      folderInstall,
+    });
+    const other: Skill = { ...member('other'), relPath: 'other', folderInstall: undefined };
+
+    const items = foldersAsItems([member('alpha'), other, member('beta')]);
+
+    expect(items.map((s) => [s.name, s.relPath, s.source])).toEqual([
+      ['other', 'other', undefined],
+      ['pack', 'tools/pack', 'github.com/o/r/pack'],
+    ]);
   });
 });

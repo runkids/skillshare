@@ -37,7 +37,7 @@ func printBlockingFindings(res *audit.Result, acceptedSkipped int, threshold, na
 	for _, f := range blocking {
 		fmt.Printf("  %s %s (%s:%d)\n", "["+formatSeverity(f.Severity)+"]", f.ExplainedMessage(), f.File, f.Line)
 		for _, rel := range f.RelatedLocations {
-			fmt.Printf("    related %s at %s:%d: %q\n", rel.Kind, rel.File, rel.Line, rel.Snippet)
+			fmt.Printf("    related %s at %s:%d: %s\n", rel.Kind, rel.File, rel.Line, audit.QuoteSnippet(rel.Snippet))
 		}
 	}
 	if acceptedSkipped > 0 {

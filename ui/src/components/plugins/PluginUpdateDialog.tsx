@@ -339,23 +339,23 @@ function Picking({
               const note = rows.find((c) => c.note)?.note;
               return (
                 <div key={name} className="ss-r items-start py-3">
-                  <Checkbox
-                    size="sm"
-                    hideLabel
-                    label={name}
-                    checked={on}
-                    onChange={(checked) =>
-                      setPicked((prev) => ({ ...prev, [name]: checked ? targetsOf(name) : [] }))
-                    }
-                    className="mt-2"
-                  />
-                  <AgentTile
-                    target={rows.length === 1 ? rows[0].target : undefined}
-                    fallback={<Package size={15} />}
-                    className="mt-0.5"
-                  />
+                  <span className="flex h-[34px] flex-none items-center gap-3">
+                    <Checkbox
+                      size="sm"
+                      hideLabel
+                      label={name}
+                      checked={on}
+                      onChange={(checked) =>
+                        setPicked((prev) => ({ ...prev, [name]: checked ? targetsOf(name) : [] }))
+                      }
+                    />
+                    <AgentTile
+                      target={rows.length === 1 ? rows[0].target : undefined}
+                      fallback={<Package size={15} />}
+                    />
+                  </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    {/* As tall as the icon with its margin, so the first line centers on it. */}
+                    {/* As tall as the icon's box, so the first line centers on it. */}
                     <span className="flex min-h-[34px] items-center gap-2">
                       <span className="font-mono font-semibold">{name}</span>
                       {rows.length === 1 && (

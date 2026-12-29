@@ -127,6 +127,16 @@ func TestLink_WarnsWhenTargetIsNotCheckout(t *testing.T) {
 	result.AssertOutputNotContains(t, "not a git checkout")
 }
 
+func TestUnlink_DefaultLinkByFolderName(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("link", checkout).AssertSuccess(t)
+	result := sb.RunCLI("unlink", "dev-skills")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "Unlinked _dev-skills")
+}
+
 func TestUnlink_OptionTerminator(t *testing.T) {
 	for _, name := range []string{"-local", "-g", "-p"} {
 		t.Run(name, func(t *testing.T) {
@@ -291,6 +301,72 @@ func TestUnlink_SidecarFailureLogsPartialAndKeepsMetadata(t *testing.T) {
 // Cross-package flow: reconcile each link kind, unlink, undo, then ensure bare
 // install does not recreate the removed declaration. Metadata matching is
 // owned by install; persistence and exact undo are owned by uninstall.
+func TestUnlink_TrashDashName(t *testing.T) {
+	quoted := "'-my notes'"
+	if runtime.GOOS == "windows" {
+		quoted = `"-my notes"`
+	}
+	for _, tc := range []struct{ mode, name, flag, printed string }{
+		{"-g", "-local", "--global", "-local"},
+		{"-p", "-my notes", "--project", quoted},
+		{"-g", "-my notes", "--global", quoted},
+		{"-p", "-g", "--project", "-g"},
+	} {
+		t.Run(tc.mode+"/"+tc.name, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			cwd, source := sb.Root, sb.SourcePath
+			if tc.mode == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				source = filepath.Join(cwd, ".skillshare", "skills")
+			}
+			sb.RunCLIInDir(cwd, "link", checkout, "--name", tc.name, "--enable", tc.mode).AssertSuccess(t)
+			result := sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "skillshare trash restore "+tc.flag+" -- "+tc.printed+"  undo")
+			invalid := sb.RunCLIInDir(cwd, "trash", tc.mode, "--", "restore", tc.name)
+			invalid.AssertFailure(t)
+			invalid.AssertAnyOutputContains(t, "unknown subcommand: --")
+			sb.RunCLIInDir(cwd, "trash", "restore", tc.flag, "--", tc.name).AssertSuccess(t)
+			if !utils.IsSymlinkOrJunction(filepath.Join(source, tc.name)) {
+				t.Fatal("link was not restored")
+			}
+			sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name).AssertSuccess(t)
+			sb.RunCLIInDir(cwd, "trash", "delete", tc.mode, "--", tc.name).AssertSuccess(t)
+		})
+	}
+}
+
+func TestEmptyFirstNameRejectsSecond(t *testing.T) {
+	for _, args := range [][]string{{"unlink"}, {"trash", "restore"}, {"trash", "delete"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			sb.RunCLI("link", checkout, "--name", "-local", "--enable", "-g").AssertSuccess(t)
+			if args[0] == "trash" {
+				sb.RunCLI("unlink", "-g", "--", "-local").AssertSuccess(t)
+			}
+			result := sb.RunCLI(append(args, "-g", "--", "", "-local")...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "unexpected argument: -local")
+		})
+	}
+}
+
+func TestUnlink_GlobalUndoInProject(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	cwd := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(cwd, "link", checkout, "--name", "plain", "--enable", "-g").AssertSuccess(t)
+	result := sb.RunCLIInDir(cwd, "unlink", "-g", "plain")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "skillshare trash restore plain --global")
+	sb.RunCLIInDir(cwd, "trash", "restore", "plain", "--global").AssertSuccess(t)
+}
+
 func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 	for _, kind := range []string{"normalized", "checkout", "nested"} {
 		t.Run(kind, func(t *testing.T) {
@@ -339,6 +415,132 @@ func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 			}
 			if got := sb.ReadFile(filepath.Join(target, "foo", "SKILL.md")); got != "---\nname: foo\n---\n# foo" {
 				t.Fatalf("referent changed: %q", got)
+			}
+		})
+	}
+}
+
+func linkedProject(t *testing.T, sb *testutil.Sandbox, root string) func(...string) *testutil.Result {
+	t.Helper()
+	run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, args...) }
+	if err := os.Mkdir(filepath.Join(root, "box"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	run("link", "./box", "--name", "box", "--enable", "-p").AssertSuccess(t)
+	return run
+}
+
+func TestUnlink_ProjectRelinkLeavesNewFolderUnmanaged(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := linkedProject(t, sb, root)
+	writeSkill(t, root, "notes", "notes", "Vendor")
+	run("install", filepath.Join(root, "notes"), "--into", "box", "-p").AssertSuccess(t)
+	run("unlink", "box", "-p").AssertSuccess(t)
+
+	personal := filepath.Join(root, "other", "notes", "SKILL.md")
+	writeSkill(t, root, "other/notes", "notes", "Personal")
+	personalBefore := sb.ReadFile(personal)
+	writeSkill(t, root, "notes", "notes", "Revision")
+	run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
+	run("update", "box/notes", "-p", "--json").AssertFailure(t)
+	if got := sb.ReadFile(personal); got != personalBefore {
+		t.Fatalf("replacement skill changed: %s", got)
+	}
+}
+
+func TestUnlink_ProjectRestoreBringsRecordsBack(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	run := linkedProject(t, sb, root)
+	writeSkill(t, root, "notes", "notes", "Vendor")
+	run("install", filepath.Join(root, "notes"), "--into", "box", "-p").AssertSuccess(t)
+	run("unlink", "box", "-p").AssertSuccess(t)
+	run("trash", "restore", "box", "-p").AssertSuccess(t)
+
+	writeSkill(t, root, "notes", "notes", "Revision")
+	run("update", "box/notes", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(root, "box", "notes", "SKILL.md")); !strings.Contains(got, "Revision") {
+		t.Fatalf("restored skill was not updated: %s", got)
+	}
+}
+
+func TestUnlink_ProjectPreservesDeclarationsAndPins(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		installed bool
+	}{
+		{"not installed", false},
+		{"installed and behind the pin", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			run := linkedProject(t, sb, root)
+			remote, bump := lockRemote(t, sb)
+			run("install", remote, "--into", "box", "-p").AssertSuccess(t)
+
+			other := teammate(t, sb, root)
+			if tc.installed {
+				sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+				head := bump("v2")
+				sb.RunCLIInDir(other, "update", "box/demo", "-p").AssertSuccess(t)
+				sb.WriteFile(filepath.Join(root, ".skillshare", install.LockFileName), sb.ReadFile(filepath.Join(other, ".skillshare", install.LockFileName)))
+				if got := readLock(t, root).Skills["box/demo"].Commit; got != head {
+					t.Fatalf("pin = %q, want %q", got, head)
+				}
+			} else {
+				root = other
+				run = linkedProject(t, sb, root)
+			}
+			dir := filepath.Join(root, ".skillshare")
+			configPath := filepath.Join(dir, "config.yaml")
+			lockPath := filepath.Join(dir, install.LockFileName)
+			configBefore, lockBefore := sb.ReadFile(configPath), sb.ReadFile(lockPath)
+			run("unlink", "box/", "-p").AssertSuccess(t)
+			if sb.ReadFile(configPath) != configBefore {
+				t.Error("unlink changed config.yaml")
+			}
+			if sb.ReadFile(lockPath) != lockBefore {
+				t.Error("unlink changed the lockfile")
+			}
+		})
+	}
+}
+
+func TestUnlink_ProjectRelinkInstallPreservesPersonalSkill(t *testing.T) {
+	for _, kind := range []string{"plain folder", "git clone"} {
+		t.Run(kind, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			run := linkedProject(t, sb, root)
+			remote, _ := lockRemote(t, sb)
+			run("install", remote, "--into", "box", "-p").AssertSuccess(t)
+			run("unlink", "box", "-p").AssertSuccess(t)
+			dir := filepath.Join(root, "other", "demo")
+			path := filepath.Join(dir, "SKILL.md")
+			var before string
+			if kind == "git clone" {
+				testutil.RunGit(t, root, "clone", strings.TrimSuffix(remote, "//skills/demo"), dir)
+				writeSkill(t, dir, "skills/demo", "demo", "Personal")
+				testutil.RunGit(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-am", "Personal")
+				before = testutil.RunGit(t, dir, "rev-parse", "HEAD")
+			} else {
+				writeSkill(t, root, "other/demo", "demo", "Personal")
+				before = sb.ReadFile(path)
+			}
+			run("link", "./other", "--name", "box", "-p").AssertSuccess(t)
+			run("install", "-p").AssertAnyOutputContains(t, "no install record")
+			if kind == "git clone" {
+				if got := testutil.RunGit(t, dir, "rev-parse", "HEAD"); got != before {
+					t.Fatalf("install moved personal clone HEAD from %s to %s", before, got)
+				}
+			} else if got := sb.ReadFile(path); got != before {
+				t.Fatalf("install changed replacement skill: %s", got)
 			}
 		})
 	}

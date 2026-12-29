@@ -80,7 +80,8 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 	if err != nil {
 		return nil, fmt.Errorf("target %s has invalid agent include/exclude config: %w", targetName, err)
 	}
-	return sync.FilterAgentsByTarget(filtered, targetName), nil
+	expected, _ := sync.SelectTargetAgents(filtered, targetName, ac)
+	return expected, nil
 }
 
 // countLinkedAgents counts healthy .md symlinks in the target agent directory,
@@ -97,7 +98,7 @@ func countLinkedAgents(ac config.ResourceTargetConfig, targetDir, sourceDir stri
 		}
 		return 0 // the next sync links the whole folder
 	}
-	linked, _ := countAgentLinksAndBroken(targetDir, agents)
+	linked, _ := countAgentLinksAndBroken(targetDir, sourceDir, agents, nil)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)
 }
 

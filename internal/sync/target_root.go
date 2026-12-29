@@ -52,7 +52,12 @@ const FolderToLinkReason = "still a folder of its own, not a link to the source"
 const (
 	FolderElsewhereReason = "symlink points elsewhere"
 	LocalAgentReason      = "local copy (sync agents --force to replace)"
+	// ForeignAgentLinkReason is the diff reason for a link that sync agents keeps.
+	ForeignAgentLinkReason = "link that leads elsewhere (sync agents --force to replace)"
 )
+
+// ForeignExtraLinkReason is the diff reason for a link that sync extras keeps.
+const ForeignExtraLinkReason = "link that leads elsewhere (sync extras --force to replace)"
 
 // LeftSymlinkMode reports whether an agents or extras target of another mode is
 // still symlink mode's folder link, which the next sync replaces. Its entries

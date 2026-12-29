@@ -25,7 +25,6 @@ export default function MCPDefaults({ targets, offered, onSave }: Props) {
       <div className="ss-box !p-0">
         <div className="ss-setrow">
           <div className="l">
-            <b>{t('mcp.targets')}</b>
             <span>{t('mcp.defaults.targetsHint')}</span>
           </div>
           <TargetPill

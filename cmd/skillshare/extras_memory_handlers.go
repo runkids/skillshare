@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 func runMemory(mode runMode, opts memoryOptions) error {
@@ -20,6 +24,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 	}
 	mode = resolveAutoMode(mode, cwd)
 	var root, cfgPath, projectRoot string
+	var extras []config.ExtraConfig
 	var initialize func() error
 	if mode == modeProject {
 		cfg, err := config.LoadProject(cwd)
@@ -31,6 +36,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			return err
 		}
 		cfgPath, projectRoot = config.ProjectConfigPath(cwd), cwd
+		extras = cfg.Extras
 		initialize = func() error {
 			if err := memory.Init(root); err != nil {
 				return err
@@ -52,6 +58,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			return err
 		}
 		cfgPath = config.ConfigPath()
+		extras = cfg.Extras
 		initialize = func() error {
 			if err := memory.Init(root); err != nil {
 				return err
@@ -65,10 +72,13 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		}
 	}
 	start := time.Now()
-	if opts.command == "init" || opts.command == "write" || opts.command == "delete" {
+	if opts.command == "init" || opts.command == "write" || opts.command == "delete" || opts.apply || opts.complete || opts.claim != "" {
 		defer func() {
 			entry := oplog.NewEntry("memory-"+opts.command, statusFromErr(err), time.Since(start))
 			entry.Args = map[string]any{"path": opts.path, "scope": modeString(mode)}
+			if opts.command == "handoff" || opts.command == "resume" {
+				entry.Args["action"] = opts.handoffAction()
+			}
 			oplog.WriteWithLimit(cfgPath, oplog.OpsFile, entry, logMaxEntries()) //nolint:errcheck
 		}()
 	}
@@ -77,6 +87,50 @@ func runMemory(mode runMode, opts memoryOptions) error {
 	case "init":
 		err = initialize()
 		result = map[string]any{"root": root}
+	case "recall":
+		var hits []memory.Hit
+		hits, err = memory.Recall(root, opts.path, opts.limit, opts.includeSuperseded)
+		result = map[string]any{"hits": hits}
+		if err == nil && !opts.json {
+			if len(hits) == 0 {
+				ui.Note("No matching passages.")
+			}
+			for _, hit := range hits {
+				fmt.Printf("%s:%d-%d  %s\n%s\n", hit.Path, hit.Start, hit.End, hit.Heading, hit.Excerpt)
+				label := "Matched"
+				if hit.Partial {
+					label = "Partial match"
+				}
+				fmt.Printf("%s: %s\n", label, strings.Join(hit.Matched, ", "))
+				if hit.Replaces != "" {
+					fmt.Println("Replaces:", hit.Replaces)
+				}
+				if hit.Warning != "" {
+					fmt.Println("Warning:", hit.Warning)
+				}
+			}
+		}
+	case "doctor":
+		var findings []memory.Finding
+		findings, err = memory.Doctor(root)
+		result = map[string]any{"findings": findings}
+		if err == nil && !opts.json {
+			if len(findings) == 0 {
+				ui.Note("No memory issues found.")
+			}
+			for _, finding := range findings {
+				fmt.Printf("%s\t%s\t%s\n", finding.Code, finding.Path, finding.Detail)
+			}
+		}
+	case "brief":
+		var brief memory.Briefing
+		brief, err = memory.Brief(root, projectRoot, opts.query, opts.budget, opts.handoffs)
+		result = brief
+		if err == nil && !opts.json {
+			fmt.Print(brief.Text)
+		}
+	case "handoff", "resume":
+		result, err = runMemoryHandoff(projectRoot, opts)
 	case "list":
 		var notes []memory.Note
 		notes, err = memory.List(root, opts.search)
@@ -96,20 +150,12 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			return nil
 		}
 	case "write":
-		var input io.ReadCloser = os.Stdin
-		if opts.from != "-" {
-			input, err = os.Open(opts.from)
-			if err != nil {
-				return err
-			}
-			defer input.Close()
-		}
-		var data []byte
-		data, err = io.ReadAll(io.LimitReader(input, memory.MaxNoteBytes+1))
+		var content string
+		content, err = readMemoryInput(opts.from)
 		if err != nil {
 			return err
 		}
-		result, err = memory.Write(root, opts.path, string(data), opts.version)
+		result, err = memory.Write(root, opts.path, content, opts.version)
 	case "delete":
 		err = memory.Delete(root, opts.path, opts.version)
 		result = map[string]any{"success": err == nil, "path": opts.path}
@@ -134,6 +180,32 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		ui.Done(ui.MarkOK, "Saved "+opts.path, 0)
 	case "delete":
 		ui.Done(ui.MarkOK, "Deleted "+opts.path, 0)
+		extra, _, _ := memory.Extra(extras)
+		linked := slices.ContainsFunc(extra.Targets, func(t config.ExtraTargetConfig) bool {
+			return sync.EffectiveMode(t.EffectiveMode()) == "merge"
+		})
+		if linked && utils.EmptyFolderAt(root) != "" {
+			// A plain sync keeps the links that lead into an empty source folder.
+			command := "skillshare sync extras --force"
+			if mode == modeGlobal && resolveAutoMode(modeAuto, cwd) == modeProject {
+				command += " -g"
+			}
+			ui.Next(command, "remove the last note from the targets too")
+		}
 	}
 	return nil
+}
+
+func readMemoryInput(from string) (string, error) {
+	input := os.Stdin
+	if from != "-" {
+		file, err := os.Open(from)
+		if err != nil {
+			return "", err
+		}
+		defer file.Close()
+		input = file
+	}
+	data, err := io.ReadAll(io.LimitReader(input, memory.MaxNoteBytes+1))
+	return string(data), err
 }

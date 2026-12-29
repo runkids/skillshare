@@ -269,7 +269,7 @@ func installed(store *install.MetadataStore, source, rel string) bool {
 
 // check validates the skill with the new content in a copy and audits the
 // copy the way install does: a finding at or above the threshold refuses the
-// edit unless it was accepted with --force. Findings are marked new or
+// edit unless it was accepted earlier. Findings are marked new or
 // existing against the skill as it is.
 func (s *service) check(skill ssync.DiscoveredSkill, rel string, content []byte) (marked []markedFinding, err error) {
 	start := time.Now()
