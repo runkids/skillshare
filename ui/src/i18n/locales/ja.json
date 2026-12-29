@@ -2476,6 +2476,7 @@
   "sync.row.kept": "ターゲットで編集済み。Force を使わない限り残ります",
   "sync.row.emptyFolder": "ソースで空です。ドライブが未接続の可能性があります。Force を使わない限り保持されます",
   "sync.row.forceEmptyFolder": "ソースで空です。このフォルダーにあった項目はここから削除されます (Force)",
+  "sync.row.unreadableFolder": "ソースで読み取れません。Force を使っても保持されます。権限とドライブを確認してください",
   "sync.row.forceReplace": "ターゲットで編集済み。置き換えられます（Force）",
   "sync.row.linkedElsewhere": "別の場所にリンクしています。Force を使わない限り残ります",
   "sync.row.forceRelink": "別の場所にリンクしています。置き換えられます（Force）",

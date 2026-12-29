@@ -358,7 +358,7 @@ Thay vào đó, nếu dòng ghi `behind an unavailable source link, kept until i
 
 Trong khi một followed source link không khả dụng, `sync` không dọn dẹp gì, nên một liên kết bị hỏng mà nếu không nó sẽ dọn dẹp được báo cáo là `broken symlink kept while a source link is unavailable` kèm cảnh báo thay vì lỗi. `sync` loại bỏ nó khi liên kết trở lại.
 
-Thay vào đó, nếu dòng ghi `kept N skills from <folder>, which is empty`, thư mục source của các skill không có gì trong đó. Hãy kết nối ổ đĩa của nó và chạy `skillshare sync`. Nếu bạn đã xóa các skill có chủ đích, hãy xóa cả thư mục trống, hoặc chạy `skillshare sync --force`. Đối với file agent hoặc extras, thay vào đó hãy chạy `skillshare sync agents --force` hoặc `skillshare sync extras --force`.
+Thay vào đó, nếu dòng ghi `kept N skills from <folder>, which is empty`, thư mục source của các skill không có gì trong đó. Hãy kết nối ổ đĩa của nó và chạy `skillshare sync`. Nếu bạn đã xóa các skill có chủ đích, hãy xóa cả thư mục trống, hoặc chạy `skillshare sync --force`. Đối với file agent hoặc extras, thay vào đó hãy chạy `skillshare sync agents --force` hoặc `skillshare sync extras --force`. Nếu dòng ghi `which cannot be read`, hãy kiểm tra quyền truy cập và ổ đĩa của thư mục, rồi chạy `skillshare sync`; `--force` cũng giữ lại các liên kết đó.
 
 Thay vào đó, nếu dòng ghi `broken link skillshare did not create, kept`, liên kết trỏ ra ngoài source và manifest không ghi nhận nó, nên một công cụ khác hoặc bạn đã tạo nó. `sync` giữ nó, và kiểm tra `broken_symlinks` là `warning` thay vì `error` trong `doctor --json`. Hãy tự xóa liên kết nếu nó đã cũ. Một liên kết bị hỏng dưới một tên mà manifest có ghi nhận được báo cáo là symlink bị hỏng khi không skill nào trong source dùng tên đó, vì `sync` dọn dẹp nó.
 

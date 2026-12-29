@@ -316,11 +316,11 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 }
 
 // emptySourceItems says which orphans sync keeps because their source folder is
-// empty.
+// empty or cannot be read.
 func emptySourceItems(empty *ssync.EmptySources, kind string) []diffItem {
 	var items []diffItem
-	for _, warning := range empty.Warnings() {
-		items = append(items, diffItem{Skill: "(empty source folder)", Action: "skip", Reason: warning, Kind: kind})
+	for _, kept := range empty.KeptSources() {
+		items = append(items, diffItem{Skill: kept.Row, Action: "skip", Reason: kept.Warning, Kind: kind})
 	}
 	return items
 }

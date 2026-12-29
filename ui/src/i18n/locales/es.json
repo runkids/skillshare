@@ -2476,6 +2476,7 @@
   "sync.row.kept": "Editado en el destino. Se conserva salvo con Force",
   "sync.row.emptyFolder": "Vacía en el origen, quizá una unidad sin conectar. Se conserva salvo que uses Force",
   "sync.row.forceEmptyFolder": "Vacía en el origen. Lo que contenía se eliminará aquí (Force)",
+  "sync.row.unreadableFolder": "No se puede leer en el origen. Se conserva, también con Force. Revisa sus permisos y su unidad",
   "sync.row.forceReplace": "Editado en el destino. Se reemplazará (Force)",
   "sync.row.linkedElsewhere": "Enlaza a otra ubicación. Se conserva salvo con Force",
   "sync.row.forceRelink": "Enlaza a otra ubicación. Se reemplazará (Force)",
