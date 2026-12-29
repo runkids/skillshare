@@ -52,6 +52,22 @@ func (t *RemoteTrees) Hash(subdir string) (string, bool) {
 	return hash, ok
 }
 
+// HasSkillFile reports whether subdir ("" for the repository root) holds a
+// SKILL.md. One spelled in another case counts: a case-insensitive disk finds
+// it, so update does not call the skill deleted there.
+func (t *RemoteTrees) HasSkillFile(subdir string) bool {
+	file := path.Join(subdir, "SKILL.md")
+	if _, ok := t.Hash(file); ok {
+		return true
+	}
+	for p := range t.Hashes {
+		if strings.EqualFold(p, file) {
+			return true
+		}
+	}
+	return false
+}
+
 // FetchRemoteTreeHashes performs a blobless fetch of the remote HEAD and
 // returns a map of subdir paths to their git tree hashes and file paths to
 // their blob hashes, plus the link texts. This allows per-skill and per-agent

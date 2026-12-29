@@ -38,6 +38,7 @@ const (
 	StageDiscard Stage = "discard"
 	StagePull    Stage = "pull"
 	StageLinks   Stage = "links"
+	StageFolders Stage = "folders"
 )
 
 // Error is a failure before the audit gate. A blocked audit is reported as
@@ -53,7 +54,7 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("failed to check git status: %v", e.Err)
 	case StageDiscard:
 		return fmt.Sprintf("failed to discard changes: %v", e.Err)
-	case StageLinks:
+	case StageLinks, StageFolders:
 		return fmt.Sprintf("update refused: %v", e.Err)
 	}
 	return fmt.Sprintf("git pull failed: %v", e.Err)
@@ -200,7 +201,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	} else {
 		// Asked of the checkout: the candidate has no reflog of upstream.
 		authEnv := git.AuthEnvForRepo(repoPath, opts.ParseOptions)
-		ownCommits := git.HasOwnCommits(repoPath, authEnv)
+		ownCommits := install.HasOwnCommits(repoPath, "", authEnv)
 		pull := git.PullWithProgress
 		switch {
 		case opts.Force && ownCommits:
@@ -222,8 +223,11 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	}
 
 	// Checked before the audit, whose block offers --force and --skip-audit,
-	// neither of which lets such a link through.
+	// neither of which lets such an update through.
 	if !info.UpToDate {
+		if err := candidate.HoldsTrackedFolders(info.AfterHash); err != nil {
+			return res, &Error{Stage: StageFolders, Err: err}
+		}
 		if err := candidate.LinksWithin(); err != nil {
 			return res, &Error{Stage: StageLinks, Err: err}
 		}

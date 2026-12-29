@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -77,6 +78,7 @@ func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := map[string][]Installed{"claude": {}, "codex": {}}
+	markets := []map[string]string{}
 	failCodex := true
 	mutations := 0
 	runner := func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
@@ -93,15 +95,21 @@ func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 			}
 			return json.Marshal(installed[bin])
 		}
+		if strings.HasPrefix(joined, "plugin list --marketplace ") {
+			return codexListOf(installed[bin], args[3])
+		}
 		if joined == "plugin marketplace list --json" {
 			if bin == "codex" {
-				return []byte(`{"marketplaces":[]}`), nil
+				return json.Marshal(map[string]any{"marketplaces": markets})
 			}
 			return []byte(`[]`), nil
 		}
 		mutations++
 		if bin == "codex" && failCodex {
 			return nil, fmt.Errorf("offline")
+		}
+		if bin == "codex" && args[1] == "marketplace" && args[2] == "add" {
+			markets = append(markets, map[string]string{"name": filepath.Base(args[3]), "root": args[3]})
 		}
 		if len(args) > 2 && (args[1] == "install" || args[1] == "add") {
 			installed[bin] = append(installed[bin], Installed{ID: args[2], PluginID: args[2], Installed: true, Enabled: true, Scope: "user"})
@@ -182,7 +190,7 @@ func TestSyncSelectionDoesNotToggleNativeEnabledState(t *testing.T) {
 		if strings.Contains(joined, "--help") {
 			return []byte("--json"), nil
 		}
-		if joined == "plugin list --json" {
+		if joined == "plugin list --marketplace market --json" {
 			if installed {
 				return []byte(`{"installed":[{"pluginId":"demo@market","installed":true,"enabled":false}],"available":[]}`), nil
 			}
@@ -652,6 +660,8 @@ func TestRecordedSourceDoesNotBlockAnotherDistribution(t *testing.T) {
 // fakeAgents installs plugins like Claude and Codex: installing or updating puts the
 // marketplace's current version in place, and Codex's add always enables the plugin.
 type fakeAgents struct {
+	// mu serves one command at a time: an inventory asks every Agent at once.
+	mu        sync.Mutex
 	version   string
 	installed map[string][]Installed
 	// markets maps each Agent to the root of every marketplace registered with it.
@@ -664,6 +674,30 @@ type fakeAgents struct {
 	// marketInfo adds fields to a marketplace's entry in the native list, such as
 	// where it was added from.
 	marketInfo map[string]map[string]map[string]any
+	// catalogReads counts Codex lists that read its remote catalog; failScoped fails the
+	// lists of one marketplace.
+	catalogReads int
+	failScoped   error
+}
+
+// codexListOf answers `codex plugin list --marketplace market --json`.
+func codexListOf(installed []Installed, market string) ([]byte, error) {
+	items := []Installed{}
+	for _, i := range installed {
+		if marketOf(i.ID) == market || marketOf(i.PluginID) == market {
+			items = append(items, i)
+		}
+	}
+	return json.Marshal(map[string]any{"installed": items, "available": []any{}})
+}
+
+// fakeOMPCacheRoot is where omp caches the plugins of the profile the environment selects.
+func fakeOMPCacheRoot() string {
+	root := filepath.Join(os.Getenv("HOME"), ".omp")
+	if profile := os.Getenv("OMP_PROFILE"); profile != "" {
+		root = filepath.Join(root, "profiles", profile)
+	}
+	return filepath.Join(root, "plugins", "cache", "plugins")
 }
 
 func (f *fakeAgents) market(bin string) map[string]string {
@@ -685,6 +719,8 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 	}
 	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
 	s.Run = func(_ context.Context, dir string, _ []string, bin string, args ...string) ([]byte, error) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		command := strings.Join(args, " ")
 		switch {
 		case command == "--version":
@@ -695,7 +731,13 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 		case strings.Contains(command, "--help"):
 			return []byte("--json --scope upgrade"), nil
 		case command == "plugin list --json" && bin == "codex":
-			return json.Marshal(map[string]any{"installed": f.installed[bin], "available": []any{}})
+			f.catalogReads++
+			return json.Marshal(map[string]any{"installed": append([]Installed{}, f.installed[bin]...), "available": []any{}})
+		case strings.HasPrefix(command, "plugin list --marketplace ") && bin == "codex":
+			if f.failScoped != nil {
+				return nil, f.failScoped
+			}
+			return codexListOf(f.installed[bin], args[3])
 		case command == "plugin list --json" && bin == "omp":
 			// omp plugin list --json: npm/link plugins, then marketplace summaries per scope.
 			npm, market := []map[string]any{}, []map[string]any{}
@@ -708,7 +750,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 				if scope == "" {
 					scope = "user"
 				}
-				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
+				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(fakeOMPCacheRoot(), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
 			}
 			return json.Marshal(map[string]any{"npm": npm, "marketplace": market})
 		case command == "plugin marketplace list" && bin == "omp":
@@ -768,7 +810,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 			f.installed[bin] = []Installed{{ID: args[2], PluginID: args[2], Installed: true, Enabled: enabled, Version: f.version, Scope: scope, ProjectPath: dir}}
 			// Like omp, leave the cache folder its plugin list names.
 			if bin == "omp" {
-				if err := os.MkdirAll(ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), args[2], f.version), 0755); err != nil {
+				if err := os.MkdirAll(ompCachePath(fakeOMPCacheRoot(), args[2], f.version), 0755); err != nil {
 					return nil, err
 				}
 			}
@@ -1311,8 +1353,17 @@ func TestPluginUpdateAllValidationAndPartialFailureIsolation(t *testing.T) {
 }
 
 func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
-	for _, existing := range []bool{false, true} {
-		t.Run(map[bool]string{false: "fresh", true: "replacement"}[existing], func(t *testing.T) {
+	for _, tc := range []struct {
+		request  Request
+		existing bool
+	}{
+		{Request{Action: "update", All: true}, false},
+		{Request{Action: "update", All: true}, true},
+		{Request{Action: "sync"}, false},
+		{Request{Action: "sync"}, true},
+	} {
+		request, existing := tc.request, tc.existing
+		t.Run(request.Action+"/"+map[bool]string{false: "fresh", true: "replacement"}[existing], func(t *testing.T) {
 			var aCalls, bCalls []string
 			a := fakePiNpm(t, &aCalls)
 			broken, healthy := hostStatePiSource(t), t.TempDir()
@@ -1341,10 +1392,9 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 			}
 			same := unchanged(t, b.ConfigPath)
 			_ = b.WithDiscoveryCache(func() error {
-				request := Request{Action: "update", All: true}
 				plan, err := b.Preview(context.Background(), request)
 				if err != nil || plan.Blocked {
-					t.Fatalf("shared host --all did not isolate missing source: %+v %v", plan, err)
+					t.Fatalf("shared host did not isolate missing source: %+v %v", plan, err)
 				}
 				result, err := b.Apply(context.Background(), request, plan.Revision)
 				if err == nil || result == nil {
@@ -1352,9 +1402,13 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 				}
 				return nil
 			})
+			wantVersion := "2.0.0"
+			if existing && request.Action == "sync" {
+				wantVersion = "1.0.0"
+			}
 			d := readState(t, b)
-			if d.packages["other"].Bindings["pi"].ID == "" || d.packages["other"].Bindings["pi"].Version != "2.0.0" {
-				t.Fatalf("shared host --all skipped healthy source: %+v", d.packages)
+			if d.packages["other"].Bindings["pi"].ID == "" || d.packages["other"].Bindings["pi"].Version != wantVersion {
+				t.Fatalf("shared host skipped healthy source: %+v", d.packages)
 			}
 			local := d.state.Bindings["demo"]["pi"]
 			if existing {
@@ -1572,5 +1626,147 @@ func TestSyncStillBlocksAnInstalledCLIThatFails(t *testing.T) {
 	}
 	if !p.Blocked || len(p.SkippedTargets) != 0 {
 		t.Fatalf("plan = %+v", p)
+	}
+}
+
+func TestAddSelectionErrorNamesMissingPluginAndAvailable(t *testing.T) {
+	root := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, root, path, content)
+	}
+	single := fixture(t) // single plugin named "demo"
+	agents := &fakeAgents{}
+	s := agents.service(t)
+
+	// Wrong --plugin on a multi-plugin marketplace names the requested plugin and available ones.
+	_, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deepwiki", Targets: []string{"claude"}})
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Omitted --plugin on a multi-plugin marketplace still asks for --plugin and lists available names.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: root, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: alpha, deep-wiki)"; err == nil || err.Error() != want {
+		t.Fatalf("missing --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Wrong --plugin on a single-plugin source also reports the plugin was not found with the available name.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: single, Plugin: "wrong", Targets: []string{"claude"}})
+	if want := `plugin "wrong" not found in source (available: demo)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on single source: got %v, want %q", err, want)
+	}
+
+	// Matching --plugin still succeeds.
+	p, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deep-wiki", Targets: []string{"claude"}})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Name != "deep-wiki" {
+		t.Fatalf("valid --plugin failed: plan=%+v err=%v", p, err)
+	}
+
+	// A marketplace with one local plugin and one external (blocked) entry omits the blocked entry from available.
+	mixed := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, mixed, path, content)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Plugin: "localok", Targets: []string{"claude"}})
+	if want := `plugin "localok" not found in source (available: local-ok)`; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: local-ok)"; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace missing --plugin: got %v, want %q", err, want)
+	}
+
+	// A marketplace with only blocked entries omits the available list altogether.
+	allBlocked := t.TempDir()
+	writePluginFile(t, allBlocked, ".claude-plugin/marketplace.json", `{"name":"blocked","plugins":[{"name":"ext-a","source":{"source":"github","repo":"other/a"}},{"name":"ext-b","source":{"source":"github","repo":"other/b"}}]}`)
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Plugin: "nope", Targets: []string{"claude"}})
+	if want := `plugin "nope" not found in source`; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin"; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace missing --plugin: got %v, want %q", err, want)
+	}
+}
+
+func TestAddableNeedsEveryRequestedTarget(t *testing.T) {
+	s := &Service{Accounts: map[string]Account{"claude-work": {Agent: "claude", Dir: "/work"}}}
+	candidates := []Candidate{
+		{Name: "both", Targets: []string{"claude", "codex", "grok"}},
+		{Name: "codex-only", Targets: []string{"codex"}},
+		{Name: "problem", Targets: []string{"claude", "codex"}, Problem: "blocked"},
+		{Name: "no-targets"},
+	}
+	for _, tc := range []struct {
+		targets []string
+		want    string
+	}{
+		{nil, "both,codex-only"},
+		{[]string{"codex"}, "both,codex-only"},
+		{[]string{"claude"}, "both"},
+		{[]string{"claude-work"}, "both"},
+		{[]string{"claude", "codex"}, "both"},
+		{[]string{"cursor"}, ""},
+		{[]string{"grok"}, ""}, // Skillshare imports from Grok but never adds to it.
+	} {
+		var names []string
+		for _, c := range s.Addable(candidates, tc.targets) {
+			names = append(names, c.Name)
+		}
+		if got := strings.Join(names, ","); got != tc.want {
+			t.Errorf("targets %v: got %q, want %q", tc.targets, got, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorFitsRequestedTargets(t *testing.T) {
+	market := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":      `{"name":"market","plugins":[{"name":"for-claude","source":"./plugins/c"}]}`,
+		".agents/plugins/marketplace.json":     `{"name":"market","plugins":[{"name":"for-codex","source":{"source":"local","path":"./plugins/x"}}]}`,
+		"plugins/c/.claude-plugin/plugin.json": `{"name":"for-claude","version":"1.0.0"}`,
+		"plugins/x/.codex-plugin/plugin.json":  `{"name":"for-codex","version":"1.0.0"}`,
+		"plugins/x/skills/for-codex/SKILL.md":  "---\nname: for-codex\n---\n",
+		"plugins/c/skills/for-claude/SKILL.md": "---\nname: for-claude\n---\n",
+	} {
+		writePluginFile(t, market, path, content)
+	}
+	s := (&fakeAgents{}).service(t)
+	for _, tc := range []struct {
+		plugin  string
+		targets []string
+		want    string
+	}{
+		{"nope", []string{"claude"}, `plugin "nope" not found in source (available: for-claude)`},
+		{"", []string{"claude"}, "choose a plugin from this source using --plugin (available: for-claude)"},
+		{"nope", nil, `plugin "nope" not found in source (available: for-codex, for-claude)`},
+		{"nope", []string{"cursor"}, `plugin "nope" not found in source; no plugin in this source supports cursor`},
+		{"", []string{"claude", "cursor"}, "no plugin in this source supports all of claude, cursor"},
+		{"nope", []string{"grok"}, `plugin "nope" not found in source; Skillshare cannot add plugins to grok`},
+	} {
+		_, err := s.Preview(context.Background(), Request{Action: "add", Source: market, Plugin: tc.plugin, Targets: tc.targets})
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("--plugin %q --target %v: got %v, want %q", tc.plugin, tc.targets, err, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorSkipsGlobalOnlyTargetsInProject(t *testing.T) {
+	s := &Service{ProjectRoot: t.TempDir()}
+	candidates := []Candidate{{Name: "demo", Targets: []string{"claude", "codex"}}}
+	for target, want := range map[string]string{
+		"claude": `plugin "nope" not found in source (available: demo)`,
+		"codex":  `plugin "nope" not found in source; Skillshare cannot add plugins to codex in project mode`,
+	} {
+		if err := s.pluginSelectionError("nope", candidates, []string{target}); err.Error() != want {
+			t.Errorf("%s: got %q, want %q", target, err, want)
+		}
 	}
 }

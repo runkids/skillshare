@@ -543,3 +543,38 @@ func TestNativeEdit_RestoreCanBeUndoneWhenATwinSurvives(t *testing.T) {
 		t.Fatalf("want the edit back: %s", got)
 	}
 }
+
+// A file can change after inventory but before the first removal preview.
+func TestNativeEdit_CopilotDoesNotRemoveHiddenChanges(t *testing.T) {
+	for _, key := range []string{"hooks", "Hooks"} {
+		t.Run(key, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, ".copilot", "hooks", "team.json")
+			write(t, path, copilotTeam)
+			c := importOne(t, e.service, "copilot", "team")
+			edits := []NativeEdit{{Target: "copilot", Source: c.Source, Before: c.Entry.Bindings["copilot"].Events}}
+			changed := strings.Replace(copilotTeam, `"hooks":`, `"hooks":{"sessionStart":[{"type":"command","bash":"echo local"}]},"`+key+`":`, 1)
+			write(t, path, changed)
+			p, err := e.service.PreviewNativeEdits(edits)
+			if err == nil {
+				_, err = e.service.ApplyNativeEdits(edits, p.Revision)
+			}
+			if !errors.Is(err, ErrStaleRevision) || !exists(path) || read(t, path) != changed {
+				t.Fatalf("expected stale edit and unchanged file, got err=%v exists=%v", err, exists(path))
+			}
+		})
+	}
+}
+
+func TestImport_CopilotDoesNotRetireAmbiguousSource(t *testing.T) {
+	e := newEnv(t)
+	path := filepath.Join(e.home, ".copilot", "hooks", "team.json")
+	write(t, path, copilotTeam)
+	c := importOne(t, e.service, "copilot", "team")
+	m := Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true, AdoptSource: c.Source}
+	changed := strings.Replace(copilotTeam, `"sessionStart":`, `"sessionStart":[{"type":"command","bash":"echo local"}],"sessionStart":`, 1)
+	write(t, path, changed)
+	if _, err := e.service.PreviewMutation(m); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("expected stale import, got %v", err)
+	}
+}

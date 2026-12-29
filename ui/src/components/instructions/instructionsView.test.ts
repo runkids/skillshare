@@ -1,12 +1,17 @@
 import { ApiError } from '../../api/client';
 import { translate } from '../../i18n';
 import { describe, expect, it } from 'vitest';
-import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
+import type {
+  InstructionLocation,
+  SharedInstructionsFile,
+  SharedInstructionsTarget,
+} from '../../api/client';
 import {
   instructionsErrorMessage,
   instructionsWarningMessage,
   blockOwner,
   connectPlan,
+  hasOwnContent,
   defaultShareName,
   managedBlocks,
   readChain,
@@ -20,13 +25,15 @@ import {
   modeOptions,
   needsSync,
   overLimit,
-  restorePlan,
   rowHint,
   setupPathOf,
   setupPathProblem,
   sharedNameProblem,
   sharedOfImport,
+  splitMemoryBlock,
   worstStatus,
+  locationHint,
+  locationModeOptions,
 } from './instructionsView';
 
 describe('importLines', () => {
@@ -178,6 +185,24 @@ describe('connect and restore plans', () => {
     ]);
   });
 
+  it('tells content of the target from the blocks skillshare writes', () => {
+    const block =
+      '<!-- skillshare:extra src="/a.md" sha256=0 -->\n# A\n<!-- /skillshare:extra -->\n';
+    const line =
+      '<!-- skillshare:instructions:begin -->\n@/a.md\n<!-- skillshare:instructions:end -->\n';
+    expect(hasOwnContent(`${block}\n${line}`)).toBe(false);
+    expect(hasOwnContent(`${block}\nMine\n${block}`)).toBe(true);
+  });
+
+  it("keeps a file of the target's own only when asked to", () => {
+    const own = tg('codex', { exists: true });
+    expect(connectPlan([own], general)[0]).toMatchObject({ note: 'link' });
+    expect(connectPlan([own], general, true)[0]).toMatchObject({ note: 'block', mode: 'prepend' });
+    expect(connectPlan([tg('codex', { exists: false })], general, true)[0]).toMatchObject({
+      note: 'link',
+    });
+  });
+
   it('offers prepend and append to a target without @import, with import listed as blocked', () => {
     const cursor = tg('cursor', {
       assigned: [
@@ -201,16 +226,41 @@ describe('connect and restore plans', () => {
     expect(modeOptions(tg('cursor'), true).find((o) => o.isDefault)?.mode).toBe('symlink');
   });
 
-  it('removes only the block when restoring a block target that holds another file', () => {
-    const cursor = tg('cursor', {
-      assigned: [
-        { name: 'team', mode: 'prepend', status: 'synced' },
-        { name: 'general', mode: 'append', status: 'synced' },
-      ],
-    });
-    expect(restorePlan([cursor], 'general')).toEqual([
-      { target: 'cursor', note: 'blockKeep', others: ['team'] },
-    ]);
+  it('connects Goose with a copy, since it ignores a link outside its folder', () => {
+    const goose = tg('goose', { path: '/h/.config/goose/.goosehints' });
+    expect(connectPlan([goose], general)[0]).toMatchObject({ note: 'copy' });
+    expect(modeOptions(goose, true).find((o) => o.isDefault)?.mode).toBe('copy');
+  });
+
+  it('makes copy the default for a .goosehints location', () => {
+    const def = (path: string) => locationModeOptions(true, path).find((o) => o.isDefault)?.mode;
+    expect(def('/h/goose/.goosehints')).toBe('copy');
+    expect(def('/h/goose/AGENTS.md')).toBe('symlink');
+  });
+
+  it('warns about a linked Goose location, except in a project', () => {
+    const goose: InstructionLocation = {
+      path: '/h/g',
+      file: '/h/g/.goosehints',
+      mode: 'symlink',
+      status: 'synced',
+    };
+    expect(locationHint(goose)).toBe('gooseLink');
+    expect(locationHint({ ...goose, mode: 'copy' })).toBeNull();
+    // What the CLI stores for a link; the type does not list it.
+    expect(locationHint({ ...goose, mode: 'merge' as never })).toBe('gooseLink');
+    // An absolute path can still be inside the project.
+    expect(locationHint(goose, true)).toBeNull();
+  });
+
+  it('warns about a Goose file set to a link, unless a sync is due first', () => {
+    const path = 'C:\\Users\\a\\goose\\.goosehints';
+    const goose = (mode: string, status = 'synced') =>
+      tg('goose', { path, assigned: [{ name: 'general', mode, status }] });
+    expect(rowHint(goose('symlink'), general)).toEqual({ kind: 'gooseLink' });
+    expect(rowHint(goose('merge'), general)).toEqual({ kind: 'gooseLink' });
+    expect(rowHint(goose('copy'), general)).toBeNull();
+    expect(rowHint(goose('symlink', 'drift'), general)).toEqual({ kind: 'drift', mode: 'symlink' });
   });
 
   it('skips a target another file holds by link, saying which', () => {
@@ -242,26 +292,6 @@ describe('connect and restore plans', () => {
 
   it("never includes targets that read another target's file", () => {
     expect(connectPlan([antigravity], general)).toEqual([]);
-  });
-
-  it('keeps the other import lines when restoring an import target', () => {
-    const both = tg('claude', {
-      import: true,
-      assigned: [
-        { name: 'team', mode: 'import', status: 'synced' },
-        { name: 'general', mode: 'import', status: 'synced' },
-      ],
-    });
-    expect(restorePlan([both], 'general')).toEqual([
-      { target: 'claude', note: 'importKeep', others: ['team'] },
-    ]);
-  });
-
-  it('warns that outside edits are backed up before restoring', () => {
-    const edited = tg('gemini', {
-      assigned: [{ name: 'general', mode: 'symlink', status: 'modified' }],
-    });
-    expect(restorePlan([edited], 'general')).toEqual([{ target: 'gemini', note: 'modified' }]);
   });
 
   it('counts only connected targets whose file or link is missing or off as needing sync', () => {
@@ -552,5 +582,22 @@ describe('instruction messages', () => {
         t,
       ),
     ).toBe('無法寫入檔案：open ~/AGENTS.md: denied');
+  });
+});
+
+describe('splitMemoryBlock', () => {
+  const block = (attr: string) =>
+    `<!-- skillshare:memory scope=global${attr} sha256=0123456789abcdef -->\n## Shared memory\n<!-- /skillshare:memory -->\n`;
+
+  it('keeps what is on each side of the guidance block and reads how it saves', () => {
+    expect(splitMemoryBlock(`# Mine\n${block(' mode=active')}tail\n`)).toEqual({
+      before: '# Mine\n',
+      after: 'tail\n',
+      mode: 'active',
+    });
+  });
+
+  it('reads a marker without a mode as passive', () => {
+    expect(splitMemoryBlock(block('')).mode).toBe('passive');
   });
 });

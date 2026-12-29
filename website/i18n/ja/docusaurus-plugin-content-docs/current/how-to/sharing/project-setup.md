@@ -111,6 +111,7 @@ git commit -m "Add project-level skills"
 **コミットされるもの:**
 - `.skillshare/config.yaml` — Target とリモート Skill のリスト
 - `.skillshare/skills.lock.json` — 各リモート Skill を固定する commit。全員が同じバージョンをインストールできます
+- `.skillshare/agents.lock.json` — 同様に、インストールした agent 用のファイル。プロジェクトに agent がある場合に作られます
 - `.skillshare/.gitignore` — プロジェクトのログ、trash、バックアップ、インストールメタデータ、clone された Skill の無視パターン
 - `.skillshare/skills/<local-skills>/` — ローカルの Skill の内容
 

@@ -102,6 +102,11 @@ func ScanSkillFilteredForProject(skillPath, projectRoot string, registry *Regist
 // scanSkillImpl reads what .metadata.json records for the skill, unless newSource
 // names the repository of a copy that is not recorded yet.
 func scanSkillImpl(skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
+	return scanSkillInRun(newMetaStores(), skillPath, newSource, activeRules, disabled, registry, follow...)
+}
+
+// scanSkillInRun is scanSkillImpl for one skill of a run that shares stores.
+func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
 	logicalPath := skillPath
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
@@ -329,6 +334,7 @@ func scanSkillImpl(skillPath string, newSource *string, activeRules []rule, disa
 		ReferenceRoot:      skillPath,
 		SkillPath:          logicalPath, // Central metadata belongs to the logical source.
 		NewSource:          newSource,
+		metaStores:         stores,
 		MDFiles:            mdFiles,
 		FileCache:          fileCache,
 		BundledDiagnostics: bundledDiagnostics,
@@ -444,7 +450,7 @@ func scanFileUnifiedMarkdown(
 		lineLower := ""
 		lineLowerReady := false
 		for _, r := range activeRules {
-			if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) || !r.matchesLine(line) {
+			if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) || !r.reportsLine(lineNum, line) {
 				continue
 			}
 			if shouldSuppressTutorialExample(r.Pattern, line, inCodeFence, tutorialPath) {
@@ -459,6 +465,7 @@ func scanFileUnifiedMarkdown(
 				Pattern:  r.Pattern, Message: r.Message, File: relPath, Line: lineNum,
 				Snippet: strings.TrimSpace(line), RuleID: r.ID, Analyzer: AnalyzerStatic,
 				Category: categoryForPattern(r.Pattern), Confidence: r.Confidence,
+				acceptanceContext: r.acceptanceContext,
 			})
 		}
 	}
@@ -514,7 +521,7 @@ func scanFileUnifiedPlain(
 				if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) {
 					continue
 				}
-				if r.matchesLine(line) {
+				if r.reportsLine(lineNum, line) {
 					sev, sevContext := r.inertSeverity(r.findingSeverity(line, relPath, scriptContext), &inert, relPath, text, lineNum)
 					staticFindings = append(staticFindings, Finding{
 						Severity:        sev,
@@ -528,6 +535,8 @@ func scanFileUnifiedPlain(
 						Analyzer:        AnalyzerStatic,
 						Category:        categoryForPattern(r.Pattern),
 						Confidence:      r.Confidence,
+
+						acceptanceContext: r.acceptanceContext,
 					})
 				}
 			}
@@ -729,9 +738,10 @@ func ScanSkillsFilteredForProject(paths []string, projectRoot string, registry *
 		return nil, fmt.Errorf("load project rules: %w", err)
 	}
 	disabled := disabledIDsForProject(projectRoot)
+	stores := newMetaStores()
 	outputs := make([]ScanOutput, len(paths))
 	for i, path := range paths {
-		outputs[i].Result, outputs[i].Err = scanSkillImpl(path, nil, rules, disabled, registry, follow)
+		outputs[i].Result, outputs[i].Err = scanSkillInRun(stores, path, nil, rules, disabled, registry, follow)
 	}
 	return outputs, nil
 }

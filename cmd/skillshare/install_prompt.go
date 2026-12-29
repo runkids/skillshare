@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -150,7 +151,6 @@ func promptMultiSelect(skills []install.SkillInfo) ([]install.SkillInfo, error) 
 
 // selectSkills routes to the appropriate skill selection method:
 // --skill filter, --all/--yes auto-select, or interactive prompt.
-// Callers are expected to apply --exclude filtering before calling this function.
 func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]install.SkillInfo, error) {
 	switch {
 	case opts.HasSkillFilter():
@@ -167,38 +167,46 @@ func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]in
 	}
 }
 
-// applyExclude removes skills whose names appear in the exclude list.
-// Supports glob patterns (e.g. "test-*") for pattern-based exclusion.
-func applyExclude(skills []install.SkillInfo, exclude []string) []install.SkillInfo {
-	// Split into exact names and glob patterns
-	exactSet := make(map[string]bool)
-	var globPatterns []string
-	for _, name := range exclude {
-		if isGlobPattern(name) {
-			globPatterns = append(globPatterns, name)
-		} else {
-			exactSet[name] = true
-		}
-	}
-
-	var excluded []string
-	filtered := make([]install.SkillInfo, 0, len(skills))
-	for _, s := range skills {
-		if exactSet[s.Name] {
-			excluded = append(excluded, s.Name)
-			continue
-		}
-		var matched bool
-		for _, pattern := range globPatterns {
-			if matchGlob(pattern, s.Name) {
-				excluded = append(excluded, s.Name)
-				matched = true
-				break
+// applyExclude removes the skills that exclude names from selected. It supports
+// glob patterns (e.g. "test-*"). available are the skills selected comes from:
+// one of them called exactly like a pattern is what the pattern means.
+func (summary *installLogSummary) applyExclude(selected, available []install.SkillInfo, exclude []string) []install.SkillInfo {
+	names := func(skills []install.SkillInfo, match func(name string) bool) (found []string) {
+		for _, skill := range skills {
+			if match(skill.Name) {
+				found = append(found, skill.Name)
 			}
 		}
-		if !matched {
-			filtered = append(filtered, s)
+		return found
+	}
+	dropped := make(map[string]bool)
+	var missing []string
+	for _, pattern := range exclude {
+		matched, _ := exactOrGlob(pattern, func(string) ([]string, error) {
+			return names(available, func(n string) bool { return n == pattern }), nil
+		}, func() ([]string, error) {
+			return names(selected, func(n string) bool { return n == pattern || isGlobPattern(pattern) && matchGlob(pattern, n) }), nil
+		})
+		for _, name := range matched {
+			dropped[name] = true
 		}
+		if len(names(selected, func(n string) bool { return slices.Contains(matched, n) })) == 0 && !slices.Contains(missing, pattern) {
+			missing = append(missing, pattern)
+		}
+	}
+	var excluded []string
+	filtered := make([]install.SkillInfo, 0, len(selected))
+	for _, skill := range selected {
+		if dropped[skill.Name] {
+			excluded = append(excluded, skill.Name)
+		} else {
+			filtered = append(filtered, skill)
+		}
+	}
+	if len(missing) > 0 {
+		warning := "--exclude matched no selected skills: " + strings.Join(missing, ", ")
+		ui.Warning("%s", warning)
+		summary.Warnings = append(summary.Warnings, warning)
 	}
 	if len(excluded) > 0 {
 		ui.Note("Excluded " + plural(len(excluded), "skill") + ": " + strings.Join(excluded, ", "))
@@ -259,7 +267,16 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 			notFound = append(notFound, name)
 		}
 	}
-	return
+	// Overlapping selectors still identify a single install.
+	seen := make(map[install.SkillInfo]bool)
+	unique := matched[:0]
+	for _, s := range matched {
+		if !seen[s] {
+			seen[s] = true
+			unique = append(unique, s)
+		}
+	}
+	return unique, notFound
 }
 
 // skillNames returns a comma-separated list of skill names for error messages.

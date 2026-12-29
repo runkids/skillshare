@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -352,11 +353,12 @@ func TestHandleInstall_ProjectRootRejected(t *testing.T) {
 // Issue #858: the dashboard's project config must follow a skill installed
 // again from another source.
 func TestHandleInstall_ProjectNewSourceReplacesConfigSource(t *testing.T) {
-	s, _ := newProjectTargetServer(t, nil)
+	s, project := newProjectTargetServer(t, nil)
+	t.Chdir(project)
 
 	var sources []string
 	for _, dir := range []string{"old", "new"} {
-		src := filepath.Join(t.TempDir(), dir, "demo")
+		src := "./" + dir + "/demo"
 		if err := os.MkdirAll(src, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -625,6 +627,133 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 	for _, rel := range []string{"holder/sub", "_team/sub"} {
 		if _, err := os.Stat(filepath.Join(src, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s was created by a refused install", rel)
+		}
+	}
+}
+
+// A skill that the project config no longer lists stays out of it until the user
+// installs it again.
+// The same repository can be tracked for its skills and for its agents.
+func TestHandleInstall_TrackedAgentsDoNotDeclareTheSkills(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	repo := filepath.Join(t.TempDir(), "team")
+	for _, file := range []string{"skills/demo/SKILL.md", "agents/helper.md"} {
+		path := filepath.Join(repo, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("---\nname: demo\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initGitRepo(t, repo)
+	post := func(kind string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		body := fmt.Sprintf(`{"source":"file://%s","track":true,"kind":%q,"skipAudit":true}`, repo, kind)
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+		if rr.Code != want {
+			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+		}
+		return rr
+	}
+	if rr := post("skill", http.StatusOK); !strings.Contains(rr.Body.String(), "at a path of this machine") {
+		t.Errorf("does not say that teammates cannot install it: %s", rr.Body.String())
+	}
+	post("agent", http.StatusOK)
+	s.projectCfg.Skills = nil // as a teammate left it
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		t.Fatal(err)
+	}
+
+	post("agent", http.StatusConflict)
+
+	if len(s.projectCfg.Skills) != 0 {
+		t.Errorf("declared: %+v", s.projectCfg.Skills)
+	}
+}
+
+// Tracking a repository for a kind it does not hold is the request's fault.
+func TestHandleInstall_TrackedKindMissingIsRefused(t *testing.T) {
+	s, _ := newTestServer(t)
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "helper.md"), []byte("# Helper\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	initGitRepo(t, repo)
+
+	body := fmt.Sprintf(`{"source":"file://%s","track":true,"kind":"skill"}`, repo)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "no skills to track") {
+		t.Errorf("status %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleInstall_DeclaresAgainWhatIsInstalledAgain(t *testing.T) {
+	for name, tc := range map[string]struct {
+		url, body string
+		again     int // status of the second install, 200 when 0
+	}{
+		"single, kept": {"/api/install", `{"source":"%s//demo","skipAudit":true}`, http.StatusInternalServerError},
+		"track, kept":  {"/api/install", `{"source":"%s","track":true,"into":"tools","skipAudit":true}`, http.StatusConflict},
+		"single":       {"/api/install", `{"source":"%s//demo","force":true,"skipAudit":true}`, 0},
+		"batch":        {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"into":"tools","force":true,"skipAudit":true}`, 0},
+		"kept":         {"/api/install/batch", `{"source":"%s","skills":[{"name":"demo","path":"demo"}],"skipAudit":true}`, 0},
+		"track":        {"/api/install", `{"source":"%s","track":true,"into":"tools","force":true,"skipAudit":true}`, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTestProjectServerWithExtras(t, nil)
+			s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+			repo := filepath.Join(t.TempDir(), "team")
+			if err := os.MkdirAll(filepath.Join(repo, "demo"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, "demo", "SKILL.md"), []byte("---\nname: demo\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			initGitRepo(t, repo)
+			post := func(url, body string, want int) {
+				t.Helper()
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, url, strings.NewReader(body)))
+				if rr.Code != cmp.Or(want, http.StatusOK) {
+					t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+				}
+			}
+			install := fmt.Sprintf(tc.body, "file://"+repo)
+			post(tc.url, install, 0)
+			if len(s.projectCfg.Skills) != 1 {
+				t.Fatalf("declared after the install: %+v", s.projectCfg.Skills)
+			}
+			s.projectCfg.Skills = nil // as a teammate left it
+			if err := s.projectCfg.Save(s.projectRoot); err != nil {
+				t.Fatal(err)
+			}
+			post(tc.url, install, tc.again)
+			if len(s.projectCfg.Skills) != 1 {
+				t.Errorf("declared after installing it again: %+v", s.projectCfg.Skills)
+			}
+		})
+	}
+}
+
+// The dashboard says how teammates get a skill that config.yaml does not bring.
+func TestHandleInstall_ProjectSaysWhatToCommit(t *testing.T) {
+	s, _ := newProjectTargetServer(t, nil)
+	src := filepath.Join(t.TempDir(), "demo")
+	addSkill(t, filepath.Dir(src), "demo")
+	for path, body := range map[string]map[string]any{
+		"/api/install":       {"source": src},
+		"/api/install/batch": {"source": filepath.Dir(src), "name": "other", "skills": []map[string]string{{"name": "demo", "path": "demo"}}},
+	} {
+		b, _ := json.Marshal(body)
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, bytes.NewReader(b)))
+		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "commit .skillshare/skills/") {
+			t.Errorf("%s = %d %s, want the folder to commit", path, rr.Code, rr.Body)
 		}
 	}
 }

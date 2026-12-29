@@ -307,8 +307,8 @@ func TestSharedNameWarnings_NamesEachTargetAndSkill(t *testing.T) {
 
 	got := SharedNameWarnings(skills, targets, "symlink")
 	want := []string{
-		"claude: backend/dev and frontend/dev share the name dev; all but a top-level one sync under their full path names, and a tool that loads skills by name may load only one",
-		"cursor: backend/dev and frontend/dev share the name dev; all but a top-level one sync under their full path names, and a tool that loads skills by name may load only one",
+		"claude: backend/dev and frontend/dev share the name dev; they sync under their full path names, and a tool that loads skills by name may load only one",
+		"cursor: backend/dev and frontend/dev share the name dev; they sync under their full path names, and a tool that loads skills by name may load only one",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("warnings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -325,7 +325,7 @@ func TestSharedNameWarnings_PrefixedEntryClashWithDifferentNames(t *testing.T) {
 	targets := map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{Path: "/tmp/claude", Mode: "copy", TargetNaming: "prefixed"}}}
 
 	got := SharedNameWarnings(skills, targets, "")
-	want := "claude: _repo/ui and repo-ui would both sync as repo-ui; all but a top-level one sync under their full path names instead"
+	want := "claude: _repo/ui and repo-ui would both sync as repo-ui; they sync under their full path names"
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("warnings = %q, want %q", got, want)
 	}

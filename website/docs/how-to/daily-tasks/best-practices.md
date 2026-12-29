@@ -212,7 +212,7 @@ This ensures external contributors or automation running `skillshare install <re
 !private-mine
 ```
 
-Add `.skillignore.local` to your `.gitignore` — it's meant to stay local.
+`.skillignore.local` is meant to stay local. `push` and `commit` leave a new one out of your own source; in a shared repo like this one, add it to the `.gitignore` that repo commits. If you committed it before, run `git rm --cached .skillignore.local`, commit and push. The next pull on your other machines then deletes their copy, so save it first if you need it.
 
 ### Ownership
 

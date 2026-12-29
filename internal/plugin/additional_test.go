@@ -73,11 +73,14 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			source := t.TempDir()
 			manifest := "plugin.json"
 			if target == "cursor" {
 				manifest = ".cursor-plugin/plugin.json"
 			}
+			// Keep the folder recognizable when the target's manifest is renamed.
+			writePluginFile(t, source, ".claude-plugin/plugin.json", `{"name":"demo","version":"1"}`)
 			writePluginFile(t, source, manifest, `{"name":"demo","version":"1"}`)
 			writePluginFile(t, source, "skills/demo/SKILL.md", "hello")
 			s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
@@ -105,16 +108,60 @@ func TestLocalPluginLifecycleAndOwnership(t *testing.T) {
 			if data, _ := os.ReadFile(installed); string(data) != "updated" {
 				t.Fatal("source update not applied")
 			}
-			writePluginFile(t, root, "demo/skills/demo/SKILL.md", "user edit")
-			p, err := s.Preview(context.Background(), Request{Action: "remove", Name: "demo"})
+			dest := filepath.Join(root, "demo")
+			path := filepath.Join(dest, manifest)
+			if err := os.Rename(path, path+".bak"); err != nil {
+				t.Fatal(err)
+			}
+			writePluginFile(t, source, "skills/demo/SKILL.md", "reinstalled")
+			update := Request{Action: "update", Name: "demo", Targets: []string{target}}
+			plan, err := s.Preview(context.Background(), update)
+			if err != nil || plan.Blocked || len(plan.Changes) != 1 || plan.Changes[0].Action != "install" || !plan.Changes[0].Failed || !strings.Contains(plan.Changes[0].Message, "Local plugin files were edited locally") {
+				t.Fatalf("renamed manifest preview: %+v, %v", plan, err)
+			}
+			if err := os.RemoveAll(dest); err != nil {
+				t.Fatal(err)
+			}
+			applyPluginRequest(t, s, update)
+			if data, err := os.ReadFile(installed); err != nil || string(data) != "reinstalled" {
+				t.Fatalf("missing folder was not restored: %q, %v", data, err)
+			}
+			remove := Request{Action: "remove", Name: "demo", Targets: []string{target}}
+			beforeEdit, err := s.Preview(context.Background(), remove)
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = s.Apply(context.Background(), Request{Action: "remove", Name: "demo"}, p.Revision)
-			if err == nil {
-				t.Fatal("removed locally edited files")
+			editLater(t, installed)
+			if _, err := s.Apply(context.Background(), remove, beforeEdit.Revision); err == nil || !strings.Contains(err.Error(), "Failed: demo ("+target+"): Local plugin files were edited locally") {
+				t.Fatalf("stale removal preview: %v", err)
 			}
-			if data, _ := os.ReadFile(installed); string(data) != "user edit" {
+			writePluginFile(t, source, "skills/demo/SKILL.md", "next")
+			for _, action := range []string{"update", "remove"} {
+				r := Request{Action: action, Name: "demo", Targets: []string{target}}
+				p, err := s.Preview(context.Background(), r)
+				if err != nil || p.Blocked || len(p.Changes) != 1 || !p.Changes[0].Failed || !strings.Contains(p.Changes[0].Message, "skills/demo/SKILL.md") {
+					t.Fatalf("%s preview: %+v, %v", action, p, err)
+				}
+				result, err := s.Apply(context.Background(), r, p.Revision)
+				if err == nil || result == nil || len(result.Results) != 1 || result.Results[0].Message != p.Changes[0].Message {
+					t.Fatalf("%s apply: %+v, %v", action, result, err)
+				}
+			}
+			clean := t.TempDir()
+			writePluginFile(t, clean, manifest, `{"name":"clean","version":"1"}`)
+			applyPluginRequest(t, s, Request{Action: "add", Source: clean, Targets: []string{target}})
+			r := Request{Action: "remove", Names: []string{"demo", "clean"}}
+			p, err := s.Preview(context.Background(), r)
+			if err != nil || p.Blocked {
+				t.Fatalf("bulk preview: %+v, %v", p, err)
+			}
+			if _, err := s.Apply(context.Background(), r, p.Revision); err == nil {
+				t.Fatal("bulk removal did not report local edits")
+			}
+			if _, err := os.Stat(filepath.Join(root, "clean")); !os.IsNotExist(err) {
+				t.Fatalf("clean copy was not removed: %v", err)
+			}
+			if data, _ := os.ReadFile(installed); string(data) != "edited" {
 				t.Fatal("user changes lost")
 			}
 		})
@@ -338,4 +385,37 @@ func TestOpenCodeProjectImportedUpdateNeverUsesGlobalCLI(t *testing.T) {
 	applyPluginRequest(t, s, Request{Action: "import", From: "opencode", Plugin: "demo"})
 	// Skipped, and applying it runs nothing native.
 	applyPluginRequest(t, s, Request{Action: "update", Name: "demo"})
+}
+
+func TestLocalRemovalContinuesAcrossTargets(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	source := t.TempDir()
+	for _, manifest := range []string{".cursor-plugin/plugin.json", "plugin.json"} {
+		writePluginFile(t, source, manifest, `{"name":"demo","version":"1"}`)
+	}
+	writePluginFile(t, source, "skills/demo/SKILL.md", "hello")
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"cursor", "antigravity"}})
+	cursor, _, err := s.localRoot("cursor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	antigravity, _, err := s.localRoot("antigravity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	editLater(t, filepath.Join(cursor, "demo", "skills/demo/SKILL.md"))
+	r := Request{Action: "remove", Name: "demo"}
+	p, err := s.Preview(context.Background(), r)
+	if err != nil || p.Blocked || len(p.Changes) != 2 {
+		t.Fatalf("preview: %+v, %v", p, err)
+	}
+	if _, err := s.Apply(context.Background(), r, p.Revision); err == nil {
+		t.Fatal("removal did not report local edits")
+	}
+	if _, err := os.Stat(filepath.Join(antigravity, "demo")); !os.IsNotExist(err) {
+		t.Fatalf("clean copy was not removed: %v", err)
+	}
 }

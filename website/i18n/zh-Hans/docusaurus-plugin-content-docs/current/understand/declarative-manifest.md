@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-已存在的 Skill 会被自动跳过。在 Project mode 中,如果某个 Skill 已安装的 commit 与锁定文件不一致,则会被移动到固定的 commit。
+已存在的 Skill 会被自动跳过。在 Project mode 中,如果某个 Skill 已安装的 commit 与锁定文件不一致,则会被移动到固定的 commit。你修改过的 Skill,以及没有安装记录的文件夹(例如你自己编写的 Skill),都会保持原样,参见[锁定文件](./project-skills.md#lockfile)。
 
 ### 自动协调
 
@@ -84,7 +84,7 @@ Global 的追踪声明及其审计接受记录会在 checkout 不存在时保留
 
 后续 `install` 或 reconcile 若遍历了该路径的普通文件夹或被跟随的非 checkout 链接，会将条目规范化为普通记录（`Tracked=false`）。此后适用普通卸载行为，会把占用该路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样遍历。
 
-在 project mode 中，没有本地安装记录的 config 声明会保留，以便在新克隆的仓库中运行 `skillshare install -p` 安装。
+在 project mode 中，没有本地安装记录的 config 声明会保留，以便在新克隆的仓库中运行 `skillshare install -p` 安装。运行 `skillshare uninstall <name> -p` 可以[移除它](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 ## Skill 条目字段
 

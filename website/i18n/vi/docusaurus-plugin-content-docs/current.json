@@ -1,0 +1,82 @@
+{
+  "version.label": {
+    "message": "Next",
+    "description": "The label for version current"
+  },
+  "sidebar.docsSidebar.category.Learn": {
+    "message": "Học",
+    "description": "The label for category 'Learn' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Quickstarts": {
+    "message": "Bắt đầu nhanh",
+    "description": "The label for category 'Quickstarts' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.How-To": {
+    "message": "Hướng dẫn",
+    "description": "The label for category 'How-To' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Daily Tasks": {
+    "message": "Tác vụ hằng ngày",
+    "description": "The label for category 'Daily Tasks' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Sharing & Teams": {
+    "message": "Chia sẻ & đội nhóm",
+    "description": "The label for category 'Sharing & Teams' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Advanced": {
+    "message": "Nâng cao",
+    "description": "The label for category 'Advanced' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Recipes": {
+    "message": "Công thức",
+    "description": "The label for category 'Recipes' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Understand": {
+    "message": "Tìm hiểu cách hoạt động",
+    "description": "The label for category 'Understand' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Design Philosophy": {
+    "message": "Triết lý thiết kế",
+    "description": "The label for category 'Design Philosophy' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Reference": {
+    "message": "Tham khảo",
+    "description": "The label for category 'Reference' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Commands": {
+    "message": "Lệnh",
+    "description": "The label for category 'Commands' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Core": {
+    "message": "Cốt lõi",
+    "description": "The label for category 'Core' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Skill Management": {
+    "message": "Quản lý skill",
+    "description": "The label for category 'Skill Management' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Target Management": {
+    "message": "Quản lý target",
+    "description": "The label for category 'Target Management' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Sync Operations": {
+    "message": "Thao tác sync",
+    "description": "The label for category 'Sync Operations' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Security & Utilities": {
+    "message": "Bảo mật & tiện ích",
+    "description": "The label for category 'Security & Utilities' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Targets": {
+    "message": "Targets",
+    "description": "The label for category 'Targets' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Appendix": {
+    "message": "Phụ lục",
+    "description": "The label for category 'Appendix' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.Troubleshooting": {
+    "message": "Khắc phục sự cố",
+    "description": "The label for category 'Troubleshooting' in sidebar 'docsSidebar'"
+  }
+}

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { hooksApi, type HookChange, type HookEntry, type HookInventory } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
+import { copyText } from '../../lib/copyText';
 import { relativeTo, shortenHome } from '../../lib/paths';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -22,6 +24,7 @@ import IconButton from '../IconButton';
 import EmptyState from '../EmptyState';
 import { RailLayout, RailRow, RailSection } from '../StatusRail';
 import SourcePathButton from '../SourcePathButton';
+import Tabs, { TabLink } from '../Tabs';
 import Tooltip from '../Tooltip';
 import { SkillContextMenu, type ContextMenuItem } from '../TargetMenu';
 import { useToast } from '../Toast';
@@ -38,6 +41,7 @@ import HooksRestoreDialog from './HooksRestoreDialog';
 import HooksSyncBox, { HooksSyncDialog } from './HooksSyncBox';
 import HooksUnmanagedNote from './HooksUnmanagedNote';
 import {
+  boundAgents,
   blockedHint,
   hookAccounts,
   hookLabel,
@@ -50,11 +54,10 @@ import {
   scopePlan,
   scopeProblems,
   scopeUnmanaged,
+  unsyncedCount,
   writes,
 } from './hooksView';
 import { invalidate } from '../../lib/queryEvents';
-
-const copy = (text: string) => void navigator.clipboard?.writeText(text);
 
 interface Props {
   data: HookInventory;
@@ -68,6 +71,8 @@ interface Props {
   onRemoved?: () => void;
 }
 
+const HooksTimeline = lazy(() => import('./HooksTimeline'));
+
 const TARGETS_SHOWN = 5;
 
 /** The hooks of one scope with everything you do to them, on the Hooks page and in a project's tab. */
@@ -75,6 +80,9 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const t = useT();
   const { toast } = useToast();
   const cache = useQueryClient();
+  const [params] = useSearchParams();
+  // The timeline draws the global source; a project's tab keeps its list.
+  const onTimeline = !project && params.get('tab') === 'timeline';
   const [editing, setEditing] = useState<string | null>(null); // '' adds a new hook
   const [importing, setImporting] = useState(false);
   const [removing, setRemoving] = useState('');
@@ -103,6 +111,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const plan = scopePlan(data, project);
   // Global sync writes the whole plan, projects included, so the global rail shows all of it; a project's rail stays its root.
   const railPlan = project ? plan : data.plan;
+  const unsynced = unsyncedCount(railPlan?.changes);
   const paths = scopePaths(data, project);
   const targets = data.targets;
   const accounts = project ? {} : hookAccounts(targets);
@@ -195,7 +204,21 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   };
 
   // A project lists the targets that have a file there; the rest of its targets take no hooks.
-  const shownTargets = project ? targets.filter((tg) => paths[tg.name]) : targets;
+  // Those its hooks go to come first, since a long list folds.
+  const bound = new Set(Object.values(entries).flatMap((e) => boundAgents(e, accounts)));
+  const listed = project ? targets.filter((tg) => paths[tg.name]) : targets;
+  const shownTargets = [
+    ...listed.filter((tg) => bound.has(tg.name)),
+    ...listed.filter((tg) => !bound.has(tg.name)),
+  ];
+  const openTargets = allTargets ? shownTargets : shownTargets.slice(0, TARGETS_SHOWN);
+  const moreTargets = shownTargets.length > TARGETS_SHOWN && (
+    <Button variant="link" className="self-start" onClick={() => setAllTargets(!allTargets)}>
+      {allTargets
+        ? t('mcp.projects.showFewer', { count: TARGETS_SHOWN })
+        : t('mcp.projects.showRest', { count: shownTargets.length - TARGETS_SHOWN })}
+    </Button>
+  );
   const noHooks = project ? tools.filter((x) => !targets.some((tg) => tg.name === x)) : [];
 
   const add = () => setEditing('');
@@ -243,19 +266,62 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </span>
   );
 
+  // The drawing takes back the gap under the tabs (map.css), so what stands above it leaves that much.
+  const noteGap = onTimeline ? 'mb-7' : 'mb-4';
   return (
     <>
       {header?.(actions)}
+      {!project && (
+        <Tabs aria-label={t('hooks.title')} className={onTimeline ? 'mb-7' : 'mb-6'}>
+          <TabLink to="?" replace on={!onTimeline}>
+            {t('hooks.tab.list')}
+          </TabLink>
+          <TabLink to="?tab=timeline" replace on={onTimeline}>
+            {t('hooks.tab.timeline')}
+          </TabLink>
+        </Tabs>
+      )}
       {/* A broken hook anywhere holds every sync, so the note lists them all; rows show only this scope's. */}
-      <HooksPausedNote problems={data.source.problems ?? []} className="mb-4" />
+      <HooksPausedNote problems={data.source.problems ?? []} className={noteGap} />
       {!data.source.problems?.length && data.previewError && (
-        <div className="ss-note bad mb-4">
+        <div className={`ss-note bad ${noteGap}`}>
           <AlertCircle size={16} />
           <span className="flex-1">{data.previewError}</span>
         </div>
       )}
+      {/* The list's rail says what a sync would write; the timeline has no rail, so it says so here. */}
+      {onTimeline && plan?.blocked && (
+        <div className="ss-note warn mb-7 items-center">
+          <AlertCircle size={16} />
+          <span className="flex-1">{blockedHint(t, railPlan ?? plan)}</span>
+          <Link to="?" replace className="ss-btn ghost sm">
+            {t('hooks.timeline.pending.open')}
+          </Link>
+        </div>
+      )}
+      {onTimeline && !plan?.blocked && unsynced > 0 && (
+        <div className="ss-note mb-7 items-center">
+          <span className="flex-1">
+            {t(plural('hooks.timeline.pending', unsynced), { count: unsynced })}
+          </span>
+          <Link to="?" replace className="ss-btn ghost sm">
+            {t('hooks.timeline.pending.open')}
+          </Link>
+        </div>
+      )}
+      {onTimeline && (
+        <Suspense fallback={null}>
+          <HooksTimeline
+            data={data}
+            accounts={accounts}
+            paths={paths}
+            onEdit={setEditing}
+            onAdd={() => setEditing('')}
+          />
+        </Suspense>
+      )}
       <RailLayout
-        className="[&>aside]:static"
+        className={`[&>aside]:static ${onTimeline ? 'hidden' : ''}`}
         rail={
           <>
             {/* Removing the last hook leaves native changes pending, so the box also shows without a source entry. */}
@@ -279,27 +345,27 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                   action={<InfoTip hint={t('projects.hooks.targetsInfo')} />}
                 >
                   <div className="flex flex-col">
-                    {(allTargets ? shownTargets : shownTargets.slice(0, TARGETS_SHOWN)).map(
-                      (tg) => (
-                        <RailRow
-                          key={tg.name}
-                          target={tg.agent ?? tg.name}
-                          label={hookLabel(tg.name)}
-                          path={relativeTo(project, paths[tg.name])}
-                          right={
-                            <IconButton
-                              icon={<Copy size={14} />}
-                              label={t('hooks.copyPathOf', { name: hookLabel(tg.name) })}
-                              size="sm"
-                              onClick={() => {
-                                copy(paths[tg.name]);
-                                toast(t('mcp.copied'), 'success');
-                              }}
-                            />
-                          }
-                        />
-                      ),
-                    )}
+                    {openTargets.map((tg) => (
+                      <RailRow
+                        key={tg.name}
+                        target={tg.agent ?? tg.name}
+                        label={hookLabel(tg.name)}
+                        path={relativeTo(project, paths[tg.name])}
+                        right={
+                          <IconButton
+                            icon={<Copy size={14} />}
+                            label={t('hooks.copyPathOf', { name: hookLabel(tg.name) })}
+                            size="sm"
+                            onClick={() => {
+                              void copyText(paths[tg.name]).then(
+                                () => toast(t('mcp.copied'), 'success'),
+                                () => toast(t('memory.copyFailed'), 'error'),
+                              );
+                            }}
+                          />
+                        }
+                      />
+                    ))}
                     {noHooks.length > 0 && (
                       <div
                         className="flex min-h-9 items-center gap-2.5 text-[13px] text-ink-3"
@@ -319,19 +385,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                       </div>
                     )}
                   </div>
-                  {shownTargets.length > TARGETS_SHOWN && (
-                    <Button
-                      variant="link"
-                      className="self-start"
-                      onClick={() => setAllTargets(!allTargets)}
-                    >
-                      {allTargets
-                        ? t('mcp.projects.showFewer', { count: TARGETS_SHOWN })
-                        : t('mcp.projects.showRest', {
-                            count: shownTargets.length - TARGETS_SHOWN,
-                          })}
-                    </Button>
-                  )}
+                  {moreTargets}
                 </RailSection>
               )
             ) : (
@@ -345,7 +399,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                 }
               >
                 <div className="flex flex-col">
-                  {targets.map((tg) => (
+                  {openTargets.map((tg) => (
                     <RailRow
                       key={tg.name}
                       target={tg.agent ?? tg.name}
@@ -359,8 +413,10 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                               type="button"
                               className="flex items-center gap-1.5 text-xs font-semibold text-ink-2 hover:text-ink"
                               onClick={() => {
-                                copy(paths[tg.name]);
-                                toast(t('mcp.copied'), 'success');
+                                void copyText(paths[tg.name]).then(
+                                  () => toast(t('mcp.copied'), 'success'),
+                                  () => toast(t('memory.copyFailed'), 'error'),
+                                );
                               }}
                             >
                               <Copy size={13} />
@@ -372,6 +428,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                     />
                   ))}
                 </div>
+                {moreTargets}
               </RailSection>
             )}
           </>

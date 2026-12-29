@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"skillshare/internal/audit"
 	"skillshare/internal/theme"
@@ -112,6 +113,7 @@ func (i arRuleItem) FilterValue() string {
 type arModel struct {
 	allRules  []audit.CompiledRule
 	mode      runMode
+	cwd       string // captured at TUI startup for oplog routing
 	rulesPath string // cached audit-rules.yaml path (cwd is constant during TUI)
 
 	list     list.Model
@@ -178,6 +180,7 @@ func newARModel(rules []audit.CompiledRule, mode runMode) arModel {
 	m := arModel{
 		allRules:  rules,
 		mode:      mode,
+		cwd:       cwd,
 		rulesPath: auditRulesPathForMode(mode, cwd),
 		expanded:  make(map[string]bool),
 	}
@@ -503,30 +506,109 @@ func (m *arModel) execMutation(fn func() error, successMsg string) {
 
 // togglePattern toggles all rules in the selected pattern.
 func (m *arModel) togglePattern(item arHeaderItem) {
+	if m.patternBuiltinOff(item.group.Pattern) {
+		// Its rules only look disabled, so a toggle would "enable" them
+		// and drop the disables saved for when the switch is back on.
+		m.flashMsg = theme.Warning().Render("! " + builtinOffHint)
+		m.flashTicks = 3
+		return
+	}
 	allEnabled := item.group.Disabled == 0
 	action := "Enabled"
+	logAction := "enable"
 	if allEnabled {
 		action = "Disabled"
+		logAction = "disable"
 	}
 	countStr := fmt.Sprintf("all %d rules", item.group.Total)
 	if item.group.Total == 1 {
 		countStr = "1 rule"
 	}
 	m.execMutation(
-		func() error { return audit.TogglePattern(m.rulesPath, item.group.Pattern, !allEnabled) },
+		func() error {
+			// Built-in checks that have an entry are listed without a pattern.
+			if ids := m.rulesWithoutPattern(); item.group.Pattern == "" && len(ids) > 0 {
+				if err := audit.CheckRuleIDs(m.allRules, ids, !allEnabled); err != nil {
+					return err
+				}
+				start := time.Now()
+				err := audit.ToggleRules(m.rulesPath, ids, !allEnabled)
+				writeAuditRulesLog(m.mode, m.cwd, start, map[string]any{
+					"action": logAction,
+					"ids":    ids,
+					"scope":  auditRulesScopeLabel(m.mode),
+					"via":    "tui",
+				}, err)
+				return err
+			}
+			if err := audit.CheckRulePattern(m.allRules, item.group.Pattern); err != nil {
+				return err
+			}
+			start := time.Now()
+			err := audit.TogglePattern(m.rulesPath, item.group.Pattern, !allEnabled)
+			writeAuditRulesLog(m.mode, m.cwd, start, map[string]any{
+				"action":  logAction,
+				"pattern": item.group.Pattern,
+				"scope":   auditRulesScopeLabel(m.mode),
+				"via":     "tui",
+			}, err)
+			return err
+		},
 		fmt.Sprintf("%s %s (%s)", action, item.group.Pattern, countStr),
 	)
 }
 
+// patternBuiltinOff reports whether the built-in rules switch keeps a rule
+// of the pattern off.
+func (m *arModel) patternBuiltinOff(pattern string) bool {
+	for _, r := range m.allRules {
+		if r.Pattern == pattern && r.BuiltinOff {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *arModel) rulesWithoutPattern() []string {
+	var ids []string
+	for _, r := range m.allRules {
+		if r.Pattern == "" {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids
+}
+
 // toggleRule toggles a single rule.
 func (m *arModel) toggleRule(item arRuleItem) {
+	if item.rule.BuiltinOff {
+		// Its own override would not apply while the switch is off.
+		m.flashMsg = theme.Warning().Render("! " + builtinOffHint)
+		m.flashTicks = 3
+		return
+	}
 	newEnabled := !item.rule.Enabled
 	action := "Enabled"
+	logAction := "enable"
 	if !newEnabled {
 		action = "Disabled"
+		logAction = "disable"
 	}
 	m.execMutation(
-		func() error { return audit.ToggleRule(m.rulesPath, item.rule.ID, newEnabled) },
+		func() error {
+			if err := audit.CheckRuleIDs(m.allRules, []string{item.rule.ID}, newEnabled); err != nil {
+				return err
+			}
+			start := time.Now()
+			err := audit.ToggleRule(m.rulesPath, item.rule.ID, newEnabled)
+			writeAuditRulesLog(m.mode, m.cwd, start, map[string]any{
+				"action": logAction,
+				"ids":    []string{item.rule.ID},
+				"scope":  auditRulesScopeLabel(m.mode),
+				"via":    "tui",
+			}, err)
+			return err
+		},
 		action+" "+item.rule.ID,
 	)
 }
@@ -557,7 +639,21 @@ func (m arModel) updateSeverityPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // setSeverityForRule sets the severity of a single rule.
 func (m *arModel) setSeverityForRule(item arRuleItem, sev string) {
 	m.execMutation(
-		func() error { return audit.SetSeverity(m.rulesPath, item.rule.ID, sev) },
+		func() error {
+			if err := audit.CheckRuleSeverityIDs(m.allRules, []string{item.rule.ID}); err != nil {
+				return err
+			}
+			start := time.Now()
+			err := audit.SetSeverity(m.rulesPath, item.rule.ID, sev)
+			writeAuditRulesLog(m.mode, m.cwd, start, map[string]any{
+				"action":   "severity",
+				"ids":      []string{item.rule.ID},
+				"severity": strings.ToLower(sev),
+				"scope":    auditRulesScopeLabel(m.mode),
+				"via":      "tui",
+			}, err)
+			return err
+		},
 		fmt.Sprintf("%s → %s", item.rule.ID, sev),
 	)
 }
@@ -569,7 +665,21 @@ func (m *arModel) setSeverityForPattern(item arHeaderItem, sev string) {
 		countStr = "1 rule"
 	}
 	m.execMutation(
-		func() error { return audit.SetPatternSeverity(m.rulesPath, item.group.Pattern, sev) },
+		func() error {
+			if err := audit.CheckRulePattern(m.allRules, item.group.Pattern); err != nil {
+				return err
+			}
+			start := time.Now()
+			err := audit.SetPatternSeverity(m.rulesPath, item.group.Pattern, sev)
+			writeAuditRulesLog(m.mode, m.cwd, start, map[string]any{
+				"action":   "severity",
+				"pattern":  item.group.Pattern,
+				"severity": strings.ToLower(sev),
+				"scope":    auditRulesScopeLabel(m.mode),
+				"via":      "tui",
+			}, err)
+			return err
+		},
 		fmt.Sprintf("%s → %s (%s)", item.group.Pattern, sev, countStr),
 	)
 }
@@ -577,7 +687,16 @@ func (m *arModel) setSeverityForPattern(item arHeaderItem, sev string) {
 // resetAllRules deletes audit-rules.yaml, restoring all rules to built-in defaults.
 func (m *arModel) resetAllRules() {
 	m.execMutation(
-		func() error { return audit.ResetRules(m.rulesPath) },
+		func() error {
+			start := time.Now()
+			err := audit.ResetRules(m.rulesPath)
+			writeAuditRulesLog(m.mode, m.cwd, start, map[string]any{
+				"action": "reset",
+				"scope":  auditRulesScopeLabel(m.mode),
+				"via":    "tui",
+			}, err)
+			return err
+		},
 		"Reset all rules to built-in defaults",
 	)
 }
@@ -784,6 +903,9 @@ func (m arModel) renderRuleDetail(item arRuleItem) string {
 	statusStr := theme.Success().Render("enabled")
 	if !r.Enabled {
 		statusStr = theme.Danger().Render("disabled")
+	}
+	if r.BuiltinOff {
+		statusStr = theme.Danger().Render("disabled") + " " + theme.Dim().Render("(built-in rules off)")
 	}
 	sourceLabel := r.Source
 	switch r.Source {

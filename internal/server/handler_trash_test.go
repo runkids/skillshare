@@ -158,3 +158,51 @@ func TestHandleEmptyTrash(t *testing.T) {
 		t.Errorf("expected agent trash to be empty after empty")
 	}
 }
+
+func TestTrashSelectedVersion(t *testing.T) {
+	for _, kind := range []string{"skill", "agent"} {
+		for _, method := range []string{"DELETE", "POST"} {
+			t.Run(kind+method, func(t *testing.T) {
+				s, _ := newTestServer(t)
+				base := s.trashBase()
+				for _, version := range []string{"old", "new"} {
+					if kind == "agent" {
+						base = s.agentTrashBase()
+						file := filepath.Join(t.TempDir(), "pack.md")
+						if err := os.WriteFile(file, []byte(version), 0644); err != nil {
+							t.Fatal(err)
+						}
+						if _, err := trash.MoveAgentToTrash(file, "", "pack", base); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						dir := t.TempDir()
+						addSkill(t, dir, "pack")
+						if _, err := trash.MoveToTrash(filepath.Join(dir, "pack"), "pack", base); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				items := trash.List(base)
+				if len(items) != 2 {
+					t.Fatalf("entries: %v", items)
+				}
+				url := "/api/trash/pack"
+				if method == "POST" {
+					url += "/restore"
+				}
+				url += "?kind=" + kind + "&timestamp=" + items[1].Timestamp
+				for _, want := range []int{200, 404} {
+					rr := httptest.NewRecorder()
+					s.handler.ServeHTTP(rr, httptest.NewRequest(method, url, nil))
+					if rr.Code != want {
+						t.Errorf("got %d %s, want %d", rr.Code, rr.Body, want)
+					}
+					if left := trash.List(base); len(left) != 1 || left[0].Timestamp != items[0].Timestamp {
+						t.Fatalf("newer entry not preserved: %v", left)
+					}
+				}
+			})
+		}
+	}
+}

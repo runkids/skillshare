@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +46,23 @@ func TestExistingSkillInstallName(t *testing.T) {
 				t.Fatalf("got name %q, error %v; want name %q, error %v", got, err, tt.want, tt.wantError)
 			}
 		})
+	}
+}
+
+// Updating from a source with no record here must not advise --force over a group folder.
+func TestExistingSkillInstallName_GroupFolder(t *testing.T) {
+	root := t.TempDir()
+	notes := filepath.Join(root, "tools", "notes")
+	if err := os.MkdirAll(notes, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(notes, "SKILL.md"), []byte("# Notes"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := ExistingSkillInstallName(root, &Source{Raw: "owner/repo"}, SkillInfo{Name: "tools"}, InstallOptions{Update: true})
+
+	if err == nil || !strings.Contains(err.Error(), "--into") {
+		t.Errorf("expected another place to install, got: %v", err)
 	}
 }

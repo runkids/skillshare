@@ -585,6 +585,55 @@ func TestTrackedRepo_FilesAlreadyAtUpstreamInSparseCheckout(t *testing.T) {
 	}
 }
 
+// Regression for #2003: when upstream renamed the one folder a checkout tracks,
+// the update reported success and left it without any skill.
+func TestTrackedRepo_KeepsTheOnlyTrackedFolder(t *testing.T) {
+	f := newFixture(t, cleanSkill+"v1\n")
+	seed := func(content string, rels ...string) {
+		t.Helper()
+		for _, rel := range rels {
+			path := filepath.Join(f.seed, rel)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.push(t, cleanSkill+content)
+	}
+	seed("v2\n", "skills/a.md", "extra/b.md")
+	if _, err := TrackedRepo(f.repo, f.opts()); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, f.repo, "sparse-checkout", "set", "--cone", "skills")
+	before := f.head(t)
+
+	testutil.RunGit(t, f.seed, "mv", "skills", "packs")
+	seed("v3\n", "extra/b.md")
+	for _, force := range []bool{false, true} {
+		opts := f.opts()
+		opts.Force = force
+		_, err := TrackedRepo(f.repo, opts)
+		var stage *Error
+		if !errors.As(err, &stage) || stage.Stage != StageFolders || !strings.Contains(err.Error(), "skills") {
+			t.Fatalf("force=%v: err = %v, want the missing folder named", force, err)
+		}
+		if f.head(t) != before {
+			t.Fatalf("force=%v: the checkout moved to the new version", force)
+		}
+		if _, err := os.Stat(filepath.Join(f.repo, "skills", "a.md")); err != nil {
+			t.Fatalf("force=%v: the installed skill is gone: %v", force, err)
+		}
+	}
+
+	// A checkout that still holds another tracked folder updates as before.
+	testutil.RunGit(t, f.repo, "sparse-checkout", "set", "--cone", "skills", "extra")
+	if res, err := TrackedRepo(f.repo, f.opts()); err != nil || res.Status != StatusUpdated {
+		t.Fatalf("status = %v, err %v; want an update", res.Status, err)
+	}
+}
+
 func TestTrackedRepo_FilesAlreadyAtUpstreamAreAudited(t *testing.T) {
 	f := newFixture(t, maliciousSkill)
 	f.copied(t)
