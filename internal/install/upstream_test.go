@@ -218,6 +218,33 @@ func TestRecordUpstream_ReportsWhatTheMoveAbsorbs(t *testing.T) {
 	}
 }
 
+// Installing again without a login must not leave the login behind in the record.
+func TestRecordUpstream_DropsTheReplacedLogin(t *testing.T) {
+	const clean, login = "https://example.com/r.git", "https://u:s3cret@example.com/r.git"
+	for _, stillUsed := range []bool{false, true} {
+		dir := t.TempDir()
+		store := NewMetadataStore()
+		store.Set("a", &MetadataEntry{Source: clean + "/a", RepoURL: clean, Subdir: "a"})
+		if stillUsed {
+			store.Set("b", &MetadataEntry{Source: login + "/b", RepoURL: login, Subdir: "b"})
+		}
+		store.SetBaseline(login, "", []string{"a", "b"})
+		if err := store.Save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RecordUpstream(dir, clean, "", []string{"a", "b"}); err != nil {
+			t.Fatal(err)
+		}
+		// A baseline recorded before its skills are is not a replaced one.
+		if _, err := RecordUpstream(dir, clean, "dev", []string{"a"}); err != nil || LoadMetadataOrNew(dir).Baseline(clean, "dev") == nil {
+			t.Errorf("the baseline just recorded is gone (err %v)", err)
+		}
+		if kept := baselineOf(t, dir, login) != nil; kept != stillUsed || baselineOf(t, dir, clean) == nil {
+			t.Errorf("still used %v: baseline of the login kept = %v", stillUsed, kept)
+		}
+	}
+}
+
 func TestMetadataStore_RemovingTheLastSkillDropsItsBaseline(t *testing.T) {
 	store := NewMetadataStore()
 	store.Set("a", &MetadataEntry{Source: "acme/r/a", RepoURL: "https://example.com/r.git", Subdir: "a"})

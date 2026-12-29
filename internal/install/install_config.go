@@ -279,7 +279,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		}
 
 		displayName := skill.FullName()
-		sources[displayName] = skill.Source
 		at := displayName
 		from, followed := opts.Moved[displayName]
 		if followed {
@@ -292,6 +291,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				ui.StepDone(displayName, action)
 			}
 		}
+		skill.Source = withRecordedLogin(skill.Source, store.GetExact(at))
+		sources[displayName] = skill.Source
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(at))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 

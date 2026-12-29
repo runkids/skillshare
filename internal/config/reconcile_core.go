@@ -86,7 +86,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		if existing != nil && existing.Source != "" {
 			source = existing.Source
 		} else if tracked {
-			source = gitRemoteOrigin(path)
+			source = install.OriginToRecord(path)
 		}
 		if source == "" {
 			// A skill released from a local plugin has neither source nor type; its
@@ -293,14 +293,4 @@ func gitCurrentBranch(repoPath string) string {
 		return ""
 	}
 	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
-}
-
-// gitRemoteOrigin returns the "origin" remote URL for a git repo, or "" on failure.
-func gitRemoteOrigin(repoPath string) string {
-	cmd := gitenv.Command("-C", repoPath, "remote", "get-url", "origin")
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
 }

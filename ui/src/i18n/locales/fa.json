@@ -522,6 +522,7 @@
   "doctor.check.git_status": "وضعیت Git",
   "doctor.check.skill_integrity": "یکپارچگی اسکیل",
   "doctor.check.lockfile": "فایل قفل",
+  "doctor.check.source_logins": "اطلاعات ورود در منبع‌ها",
   "doctor.check.skill_targets_field": "مرجع هدف‌ها",
   "doctor.check.skill_version": "نسخه Skill",
   "doctor.check.skillignore": "Skillignore",

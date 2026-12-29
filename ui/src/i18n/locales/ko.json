@@ -539,6 +539,7 @@
   "doctor.check.git_status": "Git 상태",
   "doctor.check.skill_integrity": "Skill 무결성",
   "doctor.check.lockfile": "잠금 파일",
+  "doctor.check.source_logins": "소스 로그인 정보",
   "doctor.check.skill_targets_field": "대상 참조",
   "doctor.check.skill_version": "Skill 버전",
   "doctor.check.skillignore": "Skillignore",

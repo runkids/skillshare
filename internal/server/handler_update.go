@@ -414,7 +414,7 @@ func (s *Server) updateTrackedRepo(name, repoPath, sourceDir string, force, skip
 		item.Action = "error"
 		item.Message = opErr.Err.Error()
 		var conflict *update.CommitsConflictError
-		if !force && !errors.Is(err, install.ErrLinkOutside) && !errors.As(err, &conflict) {
+		if !force && !errors.Is(err, install.ErrLinkOutside) && !errors.Is(err, install.ErrLoginRefused) && !errors.As(err, &conflict) {
 			item.Message += " (try force update)"
 		}
 		return item

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -625,6 +626,106 @@ func TestReconcileProjectInstall_ConfigFollowsReinstalledSource(t *testing.T) {
 	}
 }
 
+// The committed files get no login, whether the skill is new, comes from
+// another source now, or was installed again with another login. An entry that
+// an older release wrote with one stays: teammates may install with it.
+func TestReconcileProjectInstall_WritesNoLogin(t *testing.T) {
+	const clean, login, renewed = "https://example.com/o/r.git/x", "https://user:s3cret@example.com/o/r.git/x", "https://user:renewed@example.com/o/r.git/x"
+	const sha = "8f14e45fceea167a5a36dedd4bea2543ce848564"
+	for name, tt := range map[string]struct{ declared, was, now, want string }{
+		"new":                {now: login, want: clean},
+		"from elsewhere":     {declared: "https://example.com/o/old.git/x", was: "https://example.com/o/old.git/x", now: login, want: clean},
+		"another login":      {declared: login, was: login, now: renewed, want: clean},
+		"written before":     {declared: login, was: login, now: login, want: login},
+		"on a fresh clone":   {declared: login, now: login, want: login},
+		"taken out by hand":  {declared: clean, was: login, now: login, want: clean},
+		"login added to one": {declared: clean, was: clean, now: login, want: clean},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			skillsDir := filepath.Join(root, ".skillshare", "skills")
+			if err := os.MkdirAll(filepath.Join(skillsDir, "x"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}}
+			before := install.NewMetadataStore()
+			if tt.declared != "" {
+				cfg.Skills = []SkillEntry{{Name: "x", Source: tt.declared}}
+				if tt.was != "" {
+					before.Set("x", &install.MetadataEntry{Source: tt.was, Commit: sha})
+				}
+				old := install.Lock{Skills: map[string]install.LockEntry{"x": {Source: cmp.Or(tt.was, tt.declared), Commit: sha}}}
+				if err := old.Save(filepath.Join(root, ".skillshare")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := cfg.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			store := install.NewMetadataStore()
+			store.Set("x", &install.MetadataEntry{Source: tt.now, Commit: sha})
+
+			for range 2 { // the second run must not change it back
+				if err := ReconcileProjectInstall(root, cfg, before, store, skillsDir, "x"); err != nil {
+					t.Fatal(err)
+				}
+				before = store
+			}
+			loaded, err := LoadProject(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(loaded.Skills) != 1 || loaded.Skills[0].Source != tt.want {
+				t.Errorf("config skills = %+v, want one from %q", loaded.Skills, tt.want)
+			}
+			lock, err := install.LoadLock(filepath.Join(root, ".skillshare"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := lock.Skills["x"], (install.LockEntry{Source: tt.want, Commit: sha}); got != want {
+				t.Errorf("pin = %+v, want %+v", got, want)
+			}
+			if got := store.GetExact("x").Source; got != tt.now {
+				t.Errorf("recorded source = %q, want it as typed: updates need the login", got)
+			}
+		})
+	}
+}
+
+// Taking the login out of config.yaml by hand does not lose the pin of a
+// teammate who is ahead of this copy.
+func TestReconcileProjectInstall_KeepsNewerPinWithoutItsLogin(t *testing.T) {
+	const clean, login = "https://example.com/o/r.git/x", "https://user:s3cret@example.com/o/r.git/x"
+	here, ahead := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	root := t.TempDir()
+	projDir := filepath.Join(root, ".skillshare")
+	skillsDir := filepath.Join(projDir, "skills")
+	if err := os.MkdirAll(filepath.Join(skillsDir, "x"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}, Skills: []SkillEntry{{Name: "x", Source: clean}}}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	old := install.Lock{Skills: map[string]install.LockEntry{"x": {Source: login, Commit: ahead}}}
+	if err := old.Save(projDir); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("x", &install.MetadataEntry{Source: login, Commit: here})
+
+	if err := ReconcileProjectInstall(root, cfg, store, store, skillsDir); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := install.LoadLock(projDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := lock.Skills["x"], (install.LockEntry{Source: clean, Commit: ahead}); got != want {
+		t.Errorf("pin = %+v, want %+v", got, want)
+	}
+}
+
 // Regression for #862: when an update rewrites a record whose source did not
 // parse back, the config entry that declared that source follows it. A
 // declaration a teammate changed, and a record that only changed its spelling,
@@ -639,6 +740,7 @@ func TestFollowRepairedSources(t *testing.T) {
 		want     string
 	}{
 		{"declares the old record", old, install.MetadataEntry{Source: old, RepoURL: "file:///srv/skills", Subdir: "x"}, repaired, repaired},
+		{"declares it without the login", "https://gitlab.com/o/r/x", install.MetadataEntry{Source: "https://u:s3cret@gitlab.com/o/r/x", RepoURL: "https://u:s3cret@gitlab.com/o/r.git", Subdir: "x"}, "https://u:s3cret@gitlab.com/o/r.git/x", "https://gitlab.com/o/r.git/x"},
 		{"changed by a teammate", "other/repo/x", install.MetadataEntry{Source: old, RepoURL: "file:///srv/skills", Subdir: "x"}, repaired, "other/repo/x"},
 		{"record respelled by a batch update", "org/skills/x", install.MetadataEntry{Source: "org/skills/x", RepoURL: "https://github.com/org/skills.git", Subdir: "x"}, "https://github.com/org/skills.git/x", "org/skills/x"},
 	} {
