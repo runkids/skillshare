@@ -38,6 +38,15 @@ func ResolveExtrasSourceDirProject(extra ExtraConfig, extrasParent, root string)
 	return ExtrasSourceDirProject(extrasParent, extra.Name)
 }
 
+// ValidateGlobalExtraSource rejects stored paths that depend on the caller's
+// working directory. Config loading has already expanded home paths.
+func ValidateGlobalExtraSource(extra ExtraConfig) error {
+	if extra.Source != "" && !filepath.IsAbs(extra.Source) {
+		return fmt.Errorf("global extra %q: source %q must be absolute or start with ~/ in config.yaml", extra.Name, extra.Source)
+	}
+	return nil
+}
+
 // ValidateProjectExtraSource checks a project extra's source: a path relative
 // to the project root that stays inside it. Empty means the default folder.
 func ValidateProjectExtraSource(source string) error {

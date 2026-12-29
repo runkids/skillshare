@@ -283,6 +283,10 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 		if isProjectMode {
 			sourceDir = config.ResolveExtrasSourceDirProject(extra, projectExtrasParent, projectRoot)
 		} else {
+			if err := config.ValidateGlobalExtraSource(extra); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
 		}
 		if extra.File != "" {

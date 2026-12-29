@@ -113,7 +113,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--global, -g` | 전역 config에 생성 |
 
 :::note
-`--source`는 전역 모드에서만 지원됩니다. 프로젝트 모드는 항상 `.skillshare/extras/<name>/`를 source 디렉터리로 사용합니다.
+전역 모드에서 `extras init`은 실행 시점의 작업 디렉터리를 기준으로 `--source`의 상대 경로를 해석합니다. 기존 전역 extra의 `source`가 `config.yaml`에 상대 경로로 남아 있다면 동기화 전에 절대 경로나 `~/`로 시작하는 경로로 변경하세요. 프로젝트 모드에서는 프로젝트 루트 안의 상대 경로를 사용하세요.
 :::
 
 **Examples:**

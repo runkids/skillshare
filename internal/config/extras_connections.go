@@ -165,6 +165,11 @@ func ExtraSourceAt(extras []ExtraConfig, file string, sourceDir func(ExtraConfig
 // ValidateExtras checks file ownership and import support in global mode,
 // across top-level extras and those declared in projects.
 func (c *Config) ValidateExtras(focus ...string) error {
+	for _, extra := range c.Extras {
+		if err := ValidateGlobalExtraSource(extra); err != nil {
+			return err
+		}
+	}
 	source := func(e ExtraConfig) string {
 		return ResolveExtrasSourceDir(e, c.EffectiveExtrasSource(), c.EffectiveSkillsSource())
 	}
