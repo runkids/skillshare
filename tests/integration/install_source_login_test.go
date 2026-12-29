@@ -144,6 +144,9 @@ func TestInstallProject_TrackedRepoRecoversFromARevokedLogin(t *testing.T) {
 			clean := srv.URL + "/r.git"
 			login := strings.Replace(clean, "://", "://user:s3cret@", 1)
 
+			// Git saves a login that worked, and macOS's system-wide keychain helper
+			// waits for a prompt in this empty home.
+			sb.SetEnv("GIT_CONFIG_NOSYSTEM", "1")
 			root := sb.SetupProjectDir("claude")
 			projDir := filepath.Join(root, ".skillshare")
 			run := func(args ...string) *testutil.Result {
