@@ -203,6 +203,15 @@ func TestUpdateTrackedRepo_RefusedLoginDoesNotSuggestForce(t *testing.T) {
 		t.Fatalf("got %+v, want the refused login named without it or a force hint", got)
 	}
 
+	edited := filepath.Join(f.repo, "child", "SKILL.md")
+	if err := os.WriteFile(edited, []byte(trackedCleanSkill+"mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.s.updateSingle("_team", false, false); got.repoSkip != "dirty" || !strings.Contains(got.Message, "the login in the source URL did not work") {
+		t.Fatalf("with local edits: got %+v, want the refused login named", got)
+	}
+	testutil.RunGit(t, f.repo, "checkout", "-q", "--", ".")
+
 	// The same login from an insteadOf rule is not the source's.
 	testutil.RunGit(t, f.repo, "remote", "set-url", "origin", "https://alias.example/r.git")
 	testutil.RunGit(t, f.repo, "config", "url."+strings.Replace(srv.URL, "://", "://user:s3cret@", 1)+"/.insteadOf", "https://alias.example/")

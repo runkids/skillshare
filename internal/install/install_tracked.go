@@ -402,9 +402,7 @@ func recordTrackedSource(sourceDir, rel string) error {
 	if err != nil {
 		return err
 	}
-	// As Reconcile records a new one: the URL behind an insteadOf alias, which
-	// teammates do not have.
-	entry.Source, entry.Branch = getRemoteURL(repoPath), branch
+	entry.Source, entry.Branch = OriginToRecord(repoPath), branch
 	return store.Save(sourceDir)
 }
 

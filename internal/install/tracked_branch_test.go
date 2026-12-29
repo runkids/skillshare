@@ -91,3 +91,34 @@ func TestInstallTrackedRepo_ReplacedRecord(t *testing.T) {
 		}
 	}
 }
+
+// A login that an insteadOf rule adds is this machine's; the record of a global
+// source is pushed.
+func TestOriginToRecord(t *testing.T) {
+	for _, tc := range []struct{ name, origin, rule, from, want string }{
+		{"no rule", "https://user:s3cret@host.example/r.git", "", "", "https://user:s3cret@host.example/r.git"},
+		{"adds a login", "https://host.example/r.git", "https://user:s3cret@host.example/", "https://host.example/", "https://host.example/r.git"},
+		{"alias", "work:r.git", "https://user:s3cret@host.example/", "work:", "https://user:s3cret@host.example/r.git"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			repo := filepath.Join(root, "_r")
+			runGit(t, root, "init", "-q", repo)
+			runGit(t, repo, "remote", "add", "origin", tc.origin)
+			if tc.rule != "" {
+				runGit(t, repo, "config", "url."+tc.rule+".insteadOf", tc.from)
+			}
+			store := NewMetadataStore()
+			store.Set("_r", &MetadataEntry{Source: "old", Tracked: true})
+			if err := store.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			if err := recordTrackedSource(root, "_r"); err != nil {
+				t.Fatal(err)
+			}
+			if got := LoadMetadataOrNew(root).GetByPath("_r"); got == nil || got.Source != tc.want {
+				t.Errorf("record = %+v, want source %q", got, tc.want)
+			}
+		})
+	}
+}

@@ -268,7 +268,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 func adoptUpstream(candidatePath, repoPath string, res *TrackedRepoResult, opts TrackedRepoOptions) *git.UpdateInfo {
 	info, differing, err := git.AdoptUpstream(candidatePath, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
 	if err != nil && !errors.Is(err, git.ErrUnpushed) {
-		res.DirtyReason = notCompared(err)
+		res.DirtyReason = notCompared(install.NameRefusedOriginLogin(repoPath, err))
 		return nil
 	}
 	differs := make(map[string]bool, len(differing))

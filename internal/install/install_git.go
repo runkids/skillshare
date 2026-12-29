@@ -208,10 +208,25 @@ func NameRefusedLogin(repoURL string, err error) error {
 // NameRefusedOriginLogin is NameRefusedLogin for the origin of a checkout. It
 // reads the URL as configured: a login that insteadOf adds is not the source's.
 func NameRefusedOriginLogin(repoPath string, err error) error {
+	return NameRefusedLogin(configuredOrigin(repoPath), err)
+}
+
+// OriginToRecord returns the origin of a checkout for the install record, or ""
+// without one. It is the URL behind an insteadOf alias, which other machines do
+// not have, but never a login that such a rule only adds.
+func OriginToRecord(repoPath string) string {
+	origin, configured := getRemoteURL(repoPath), configuredOrigin(repoPath)
+	if SameSource(origin, configured) {
+		return configured
+	}
+	return origin
+}
+
+func configuredOrigin(repoPath string) string {
 	cmd := gitCommand(context.Background(), "config", "--get", "remote.origin.url")
 	cmd.Dir = repoPath
 	origin, _ := cmd.Output()
-	return NameRefusedLogin(strings.TrimSpace(string(origin)), err)
+	return strings.TrimSpace(string(origin))
 }
 
 // gitRemoteReadFatal is git's generic message when the transport (usually ssh)
