@@ -338,6 +338,8 @@ func TestRenderProjectSyncWordFollowsEnabledKinds(t *testing.T) {
 		{"skills link and agents copy", "merge", "claude", "skills: {}\n    agents: {mode: copy}", "3 synced"},
 		{"both copy", "merge", "claude", "skills: {mode: copy}\n    agents: {mode: copy}", "3 copied"},
 		{"both link", "merge", "claude", "skills: {}\n    agents: {}", "3 linked"},
+		{"skills folder link and agents link", "merge", "claude", "skills: {mode: symlink}\n    agents: {}", "3 linked"},
+		{"skills link and agents folder link", "merge", "claude", "skills: {}\n    agents: {mode: symlink}", "2 linked"},
 		{"agents do not inherit the global mode", "copy", "claude", "skills: {}\n    agents: {}", "3 synced"},
 		{"no skills declared", "copy", "claude", "agents: {}", "2 linked"},
 		{"skills off", "copy", "claude", "skills: {enabled: false}\n    agents: {}", "2 linked"},
