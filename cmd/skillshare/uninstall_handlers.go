@@ -342,6 +342,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	jsonError := func(err error) error {
 		jsonUI.Flush()
 		if len(resolveWarnings) > 0 {
+			err = fmt.Errorf("%w; %s", err, strings.Join(resolveWarnings, "; "))
 			return uninstallOutputJSON(nil, nil, resolveWarnings, 0, opts.dryRun, start, err)
 		}
 		return writeJSONError(err)
@@ -542,7 +543,8 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 			continue
 		}
 		if opts.jsonOutput {
-			return jsonError(err)
+			refused, _ := uninstallRefusals(opts, targets, checks)
+			return jsonError(errors.New(strings.Join(refused, "; ")))
 		}
 		return err
 	}
@@ -591,6 +593,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 
 	// --- Phase 4: PRE-FLIGHT ---
+	refused, dirtySkips := uninstallRefusals(opts, targets, checks)
 	var preflightSkipped int
 	var preflightFailed []string
 	if !opts.dryRun {
@@ -618,7 +621,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				statusErr := checks[i]
 				if single {
 					if opts.jsonOutput {
-						return jsonError(statusErr)
+						return jsonError(fmt.Errorf("%s: %w", t.name, statusErr))
 					}
 					if mode.preflight.singleStatus != nil {
 						mode.preflight.singleStatus(statusErr)
@@ -636,7 +639,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				dirtyErr := fmt.Errorf("uncommitted changes detected%s, use --force to override", in)
 				if single {
 					if opts.jsonOutput {
-						return jsonError(dirtyErr)
+						return jsonError(fmt.Errorf("%s: %w", t.name, dirtyErr))
 					}
 					if nested != nil {
 						ui.Error("Repository %s has uncommitted changes!", nested.Repo)
@@ -671,7 +674,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 				preflightErr = fmt.Errorf("%s", strings.Join(preflightFailed, "; "))
 			}
 			if opts.jsonOutput {
-				return jsonError(preflightErr)
+				return jsonError(errors.New(strings.Join(refused, "; ")))
 			}
 			return preflightErr
 		}
@@ -811,7 +814,7 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 
 	var finalErr error
 	if len(failed) > 0 && len(succeeded) == 0 {
-		finalErr = fmt.Errorf("all uninstalls failed: %s", strings.Join(failed, "; "))
+		finalErr = fmt.Errorf("all uninstalls failed: %s", strings.Join(append(dirtySkips, failed...), "; "))
 	}
 	// Partial failure: report but exit success (skip & continue)
 
@@ -827,6 +830,35 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 		return jsonResult(removedNames, records, failed, preflightSkipped, opts.dryRun, finalErr)
 	}
 	return finalErr
+}
+
+// uninstallRefusals gives "name: reason" for every target pre-flight refuses,
+// for the JSON error of a run that removes nothing; text mode gets none. dirty
+// repeats the repos skipped for uncommitted changes, which the failed list
+// leaves out. --force and --dry-run skip git state, never the other refusals.
+func uninstallRefusals(opts *uninstallOptions, targets []*uninstallTarget, checks []error) (all, dirty []string) {
+	if !opts.jsonOutput {
+		return nil, nil
+	}
+	for i, err := range checks {
+		var gitErr *uninstall.StatusError
+		isDirty := errors.Is(err, uninstall.ErrDirty)
+		if err == nil || (opts.force || opts.dryRun) && (isDirty || errors.As(err, &gitErr)) {
+			continue
+		}
+		if isDirty {
+			err = fmt.Errorf("%w detected, use --force to override", err)
+		}
+		reason := err.Error()
+		if !errors.Is(err, sourcefs.ErrLinkedSkillRoot) { // that one names itself
+			reason = targets[i].name + ": " + reason
+		}
+		all = append(all, reason)
+		if isDirty {
+			dirty = append(dirty, reason)
+		}
+	}
+	return all, dirty
 }
 
 // displayUninstallBatch lists the targets with what each holds. A long list
