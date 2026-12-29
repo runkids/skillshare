@@ -1108,6 +1108,47 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 	}
 }
 
+func TestHandleExtrasDiff_TransformCollision(t *testing.T) {
+	for _, tc := range []struct {
+		name, second string
+		flatten      bool
+	}{
+		{"flat", "b/intro.rst", true},
+		{"nested", "a/intro.rst", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []string{"a/intro.md", tc.second}
+			extras := []config.ExtraConfig{{
+				Name:    "agents",
+				Targets: []config.ExtraTargetConfig{{Path: t.TempDir(), Mode: "copy", Extension: "to-toml", Flatten: tc.flatten}},
+			}}
+			s, source := newTestServerWithExtras(t, extras, "")
+			writeExtensionWithDescription(t, filepath.Join(filepath.Dir(config.ConfigPath()), "extensions"), "to-toml", "identity to toml")
+			for _, file := range files {
+				path := filepath.Join(config.ResolveExtrasSourceDir(extras[0], "", source), file)
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(file), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff?name=agents", nil))
+			var resp struct {
+				Extras []extrasDiffEntry `json:"extras"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Extras) != 1 {
+				t.Fatalf("unexpected diff: %s (%v)", rr.Body.String(), err)
+			}
+			items := resp.Extras[0].Items
+			if len(items) != 1 || items[0].Action != "create" || items[0].File != files[0] {
+				t.Fatalf("expected only %s to be created, got %+v", files[0], items)
+			}
+		})
+	}
+}
+
 // TestHandleExtrasAddTarget adds a target to an existing extra via POST.
 func TestHandleExtrasAddTarget(t *testing.T) {
 	tgt1 := t.TempDir()

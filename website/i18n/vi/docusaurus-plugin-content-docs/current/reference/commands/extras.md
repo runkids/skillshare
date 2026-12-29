@@ -544,7 +544,7 @@ output_ext: toml                  # .md → .toml; bỏ qua để giữ phần m
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-Một file thực thi một file thuần túy (không có manifest) được thực thi trực tiếp (dựa vào shebang trên Unix) và giữ phần mở rộng của source. Các chuyển đổi đổi tên phần mở rộng phải dùng dạng thư mục.
+Một file thực thi một file thuần túy (không có manifest) được thực thi trực tiếp (dựa vào shebang trên Unix) và giữ phần mở rộng của source. Các chuyển đổi đổi tên phần mở rộng phải dùng dạng thư mục. Nếu `output_ext` khiến hai file nguồn có cùng đường dẫn đầu ra (ví dụ: `intro.md` và `intro.rst` đều trở thành `intro.txt`), file đầu tiên theo thứ tự đường dẫn được giữ lại. Các file còn lại bị bỏ qua kèm cảnh báo.
 
 ### Hợp đồng thực thi
 

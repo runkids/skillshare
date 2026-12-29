@@ -207,23 +207,21 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		}()
 	}
 
-	seen := make(map[string]string) // flatten: basename → original rel
+	seen := make(map[string]string) // final output path → first source
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
-		tgtRel := rel
-		if target.Flatten {
-			base := filepath.Base(rel)
-			if prev, ok := seen[base]; ok {
-				result.Skipped++
-				result.Explained++
-				result.Warnings = append(result.Warnings,
-					fmt.Sprintf("flatten conflict: %s skipped (%s already synced from %s)", rel, base, prev))
-				continue
+		tgtRel, prev := ExtraOutputRel(rel, target.Flatten, spec.OutputExt, seen)
+		if prev != "" {
+			kind := "transform"
+			if target.Flatten {
+				kind = "flatten"
 			}
-			seen[base] = rel
-			tgtRel = base
+			result.Skipped++
+			result.Explained++
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("%s conflict: %s skipped (%s is taken by %s)", kind, rel, tgtRel, prev))
+			continue
 		}
-		tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
 		if err := opts.checkOutput(targetPath, tgtRel); err != nil {
 			result.Errors = append(result.Errors, err.Error())
@@ -959,15 +957,14 @@ func ManagedExtraTargetFiles(target config.ExtraTargetConfig, sourceDir, targetP
 			outputExt = spec.OutputExt
 		}
 	}
-	seen := make(map[string]bool)
+	seen := make(map[string]string)
 	managed = make(map[string]bool)
 	copies := loadCopyTracker(targetPath)
 	for _, rel := range files {
-		tgtRel, ok := FlattenRel(rel, target.Flatten, seen)
-		if !ok {
+		tgtRel, prev := ExtraOutputRel(rel, target.Flatten, outputExt, seen)
+		if prev != "" {
 			continue
 		}
-		tgtRel = ApplyOutputExt(tgtRel, outputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
 		srcFile := filepath.Join(sourceDir, rel)
 		if info, err := os.Lstat(tgtFile); err == nil && !info.IsDir() && !copies.owns(tgtRel) &&
@@ -1117,6 +1114,24 @@ func EffectiveMode(mode string) string {
 	return mode
 }
 
+// ExtraOutputRel applies flattening and conversion before detecting collisions.
+// The second result names the first source that claimed this output, if any.
+func ExtraOutputRel(rel string, flatten bool, outputExt string, seen map[string]string) (string, string) {
+	if !flatten && outputExt == "" {
+		return rel, ""
+	}
+	out := rel
+	if flatten {
+		out = filepath.Base(rel)
+	}
+	out = ApplyOutputExt(out, outputExt)
+	if first := seen[out]; first != "" {
+		return out, first
+	}
+	seen[out] = rel
+	return out, ""
+}
+
 // FlattenRel returns the target-relative path for a source file under flatten mode.
 // When flatten is true, it uses only the basename and tracks seen basenames to skip
 // collisions (first-wins, matching sync behavior). Returns ("", false) for collisions.
@@ -1152,21 +1167,20 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 	if mode == "merge" && !canCreateFileLink() {
 		mode = "copy"
 	}
+	outputExt := ""
 	var copies *copyTracker
 	if spec != nil {
+		outputExt = spec.OutputExt
 		copies = loadCopyTracker(targetDir)
 	}
-	seen := make(map[string]bool)
+	seen := make(map[string]string)
 	for _, rel := range sourceFiles {
-		tgtRel, ok := FlattenRel(rel, flatten, seen)
-		if !ok {
+		tgtRel, prev := ExtraOutputRel(rel, flatten, outputExt, seen)
+		if prev != "" {
 			continue
 		}
-		if spec != nil {
-			tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
-		}
-		targetFile := filepath.Join(targetDir, tgtRel)
 		sourceFile := filepath.Join(sourceDir, rel)
+		targetFile := filepath.Join(targetDir, tgtRel)
 
 		tInfo, err := os.Lstat(targetFile)
 		if err != nil {

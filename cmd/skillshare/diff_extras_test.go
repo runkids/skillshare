@@ -182,3 +182,16 @@ func TestCollectExtrasDiff_FlattenedLink(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectExtrasDiff_TransformCollision(t *testing.T) {
+	src, ext := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "intro.md", "first")
+	writeTestFile(t, src, "intro.rst", "second")
+	writeTestFile(t, ext, "extension.yaml", "run: [cat]\noutput_ext: txt\n")
+	target := config.ExtraTargetConfig{Path: t.TempDir(), Mode: "copy", Extension: ext}
+	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{target}}}
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+	if len(got) != 1 || len(got[0].items) != 1 || got[0].items[0].file != "intro.txt" {
+		t.Fatalf("expected one converted file, got %+v", got)
+	}
+}

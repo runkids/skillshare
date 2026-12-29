@@ -313,6 +313,7 @@ description: "MD → Codex TOML"
 
 - `output_ext` is the only way to change the output file extension
 - Omit to keep the source extension
+- If several files convert to the same output path, the first in path order wins. Sync warns and skips the others even with `--force`.
 - Global extensions: `~/.config/skillshare/extensions/<name>/`
 
 ### I/O contract

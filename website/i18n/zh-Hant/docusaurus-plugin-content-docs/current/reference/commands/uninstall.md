@@ -11,7 +11,7 @@ sidebar_position: 3
 ```bash
 skillshare uninstall my-skill              # 移除單一 skill
 skillshare uninstall a b c --force         # 一次移除多個 skills
-skillshare uninstall --all                 # 移除所有 skills
+skillshare uninstall --all                 # 移除所有已啟用的 skills
 skillshare uninstall --group frontend      # 移除某個群組中的所有 skills
 skillshare uninstall team-repo             # 移除 tracked repository（_ 前綴為選填）
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # 移除 tracked repository（_ 前�
 - 移除不再需要的 skills（會移到 trash 保留 7 天）
 - 清理已停止使用的 tracked repository
 - 一次批次移除整個群組的 skills
-- 用 `--all` 一次移除**所有** skills
+- 用 `--all` 一次移除**所有**已啟用的 skills
 
 ```text
 $ skillshare uninstall css-review
@@ -50,7 +50,7 @@ source 中因此清空的資料夾也會一併移除，但 source 資料夾本�
 
 | 旗標 | 說明 |
 |------|-------------|
-| `--all` | 從 source 移除**所有** skills（需要確認） |
+| `--all` | 從 source 移除**所有**已啟用的 skills（需要確認） |
 | `--group, -G <name>` | 移除某個群組下的所有 skills（前綴比對，可重複使用） |
 | `--force, -f` | 跳過確認並忽略未提交的變更 |
 | `--dry-run, -n` | 預覽而不實際變更 |
@@ -75,7 +75,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-選填的 `record_only` 陣列是 `removed` 中沒有 checkout 或 skill 資料夾、僅移除紀錄的名稱子集。這些名稱沒有 trash 項目，無法透過 trash 復原；其他成功移除的項目會移入 trash。`dry_run: true` 時，兩個陣列皆表示預計操作，尚未移除任何內容。子集為空時會省略 `record_only`，包括 agent 的移除。 CLI uninstall 日誌也使用選填的 `record_only` 子集；JSON 預覽會在日誌中加入 `dry_run: true`。
+選填的 `record_only` 陣列是 `removed` 中沒有 checkout、skill 資料夾或 agent 檔案、僅移除紀錄的名稱子集。這些名稱沒有 trash 項目，無法透過 trash 復原；其他成功移除的項目會移入 trash。`dry_run: true` 時，兩個陣列皆表示預計操作，尚未移除任何內容。子集為空時會省略 `record_only`。 CLI uninstall 日誌也使用選填的 `record_only` 子集；JSON 預覽會在日誌中加入 `dry_run: true`。
 
 搭配 `--dry-run` 可預覽：
 
@@ -109,6 +109,8 @@ skillshare uninstall "core-*" "util-*"     # 多個 patterns
 
 Glob 比對不分大小寫：`"Core-*"` 會比對到 `core-auth`、`CORE-DB` 等。
 
+完全相同的名稱優先於模式。如果有名為 `b[2]` 和 `b2` 的 skill，`uninstall "b[2]"` 只會移除 `b[2]`。
+
 :::note 僅比對頂層
 Glob patterns 只會比對 source 資料夾中的**頂層目錄名稱**。巢狀 skills（例如 `frontend/react-hooks`）不會被 `"react-*"` 比對到 — 請用 `--group frontend` 來鎖定子目錄中的 skills。
 :::
@@ -119,13 +121,15 @@ Glob patterns 只會比對 source 資料夾中的**頂層目錄名稱**。巢狀
 
 ## 移除全部
 
-用 `--all` 一次移除 source 目錄中的每個 skill：
+用 `--all` 一次移除 source 目錄中每個已啟用的 skill：
 
 ```bash
 skillshare uninstall --all                 # 互動式確認
 skillshare uninstall --all --force         # 跳過確認
 skillshare uninstall --all -n              # 預覽將被移除的內容
 ```
+
+`--all` 會保留在 source 自己的 `.skillignore` 或 `.skillignore.local` 中停用的 skills，以及內部巢狀包含這類 skill 的 skill；包含這類 skill 的 tracked repository 或已跟進的 source 連結則會整個保留。僅被 tracked repository 自己的 `.skillignore` 隱藏的 skill，在該 repository 中還有其他已啟用的 skill 時，會隨 repository 一起移除。要移除保留下來的 tracked repository，請指定該 repository 的名稱，而不是其中 skill 的名稱。
 
 `--all` 不能與 skill 名稱或 `--group` 一起使用。
 
@@ -214,6 +218,8 @@ skillshare uninstall devops/team-skills  # 同一個 repo（除非此路徑已�
 
 手動刪除 checkout 會保留 global 宣告。若想還原而非移除宣告，請在來源可存取且目的路徑空閒時執行 `skillshare install -g`。後續 `install` 或 reconcile 若走訪宣告路徑的一般資料夾或有跟隨的非 checkout 連結，會將它正規化為一般紀錄（`Tracked=false`），此後一般解除安裝會把佔用路徑的內容移到垃圾桶。不存在的路徑、未跟隨或無法使用的連結不會被這樣正規化。
 
+手動刪除檔案的 agent 或 tracked agent repo 也會保留紀錄，`install -g` 會把它裝回來。`skillshare uninstall agents <name>`、`--group` 與 `--all` 也會移除這種紀錄，不會有任何內容移到垃圾桶。只是同名的其他 agent 會保留。`--all` 會保留被 `.agentignore` 停用的 agents 的紀錄。
+
 ## 範例
 
 ```bash
@@ -223,7 +229,7 @@ skillshare uninstall my-skill
 # 移除多個 skills
 skillshare uninstall skill-a skill-b skill-c --force
 
-# 移除所有 skills
+# 移除所有已啟用的 skills
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # 預覽
@@ -322,7 +328,7 @@ skillshare sync  # 從 Claude、Pi 等移除
 ```bash
 skillshare uninstall my-skill -p                  # 移除一個 skill
 skillshare uninstall a b c -p -f                  # 移除多個 skills
-skillshare uninstall --all -p -f                   # 移除所有專案 skills
+skillshare uninstall --all -p -f                   # 移除所有已啟用的專案 skills
 skillshare uninstall --group frontend -p -f        # 移除一個群組
 skillshare uninstall team-skills -p                # Tracked repo（_ 前綴為選填）
 ```

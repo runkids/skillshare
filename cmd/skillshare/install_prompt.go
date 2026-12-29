@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -166,31 +167,40 @@ func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]in
 	}
 }
 
-// applyExclude removes skills whose names appear in the exclude list.
-// Supports glob patterns (e.g. "test-*") for pattern-based exclusion.
-func (summary *installLogSummary) applyExclude(skills []install.SkillInfo, exclude []string) []install.SkillInfo {
-	matched := make(map[string]bool)
-	var excluded []string
-	filtered := make([]install.SkillInfo, 0, len(skills))
-	for _, skill := range skills {
-		drop := false
-		for _, pattern := range exclude {
-			if pattern == skill.Name || (isGlobPattern(pattern) && matchGlob(pattern, skill.Name)) {
-				matched[pattern] = true
-				drop = true
+// applyExclude removes the skills that exclude names from selected. It supports
+// glob patterns (e.g. "test-*"). available are the skills selected comes from:
+// one of them called exactly like a pattern is what the pattern means.
+func (summary *installLogSummary) applyExclude(selected, available []install.SkillInfo, exclude []string) []install.SkillInfo {
+	names := func(skills []install.SkillInfo, match func(name string) bool) (found []string) {
+		for _, skill := range skills {
+			if match(skill.Name) {
+				found = append(found, skill.Name)
 			}
 		}
-		if drop {
+		return found
+	}
+	dropped := make(map[string]bool)
+	var missing []string
+	for _, pattern := range exclude {
+		matched, _ := exactOrGlob(pattern, func(string) ([]string, error) {
+			return names(available, func(n string) bool { return n == pattern }), nil
+		}, func() ([]string, error) {
+			return names(selected, func(n string) bool { return n == pattern || isGlobPattern(pattern) && matchGlob(pattern, n) }), nil
+		})
+		for _, name := range matched {
+			dropped[name] = true
+		}
+		if len(names(selected, func(n string) bool { return slices.Contains(matched, n) })) == 0 && !slices.Contains(missing, pattern) {
+			missing = append(missing, pattern)
+		}
+	}
+	var excluded []string
+	filtered := make([]install.SkillInfo, 0, len(selected))
+	for _, skill := range selected {
+		if dropped[skill.Name] {
 			excluded = append(excluded, skill.Name)
 		} else {
 			filtered = append(filtered, skill)
-		}
-	}
-	var missing []string
-	for _, pattern := range exclude {
-		if !matched[pattern] {
-			missing = append(missing, pattern)
-			matched[pattern] = true
 		}
 	}
 	if len(missing) > 0 {

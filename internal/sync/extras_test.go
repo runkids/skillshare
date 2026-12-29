@@ -923,6 +923,48 @@ func TestSyncExtra_FlattenCollision(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_TransformCollision(t *testing.T) {
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "txt"}
+	for _, tc := range []struct {
+		name, first, second string
+		flatten             bool
+	}{
+		{"flat", "a/intro.md", "b/intro.rst", true},
+		{"nested", "a/intro.md", "a/intro.rst", false},
+	} {
+		for name, opts := range map[string]ExtraSyncOptions{
+			"preview": {DryRun: true}, "sync": {}, "force": {Force: true},
+		} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				src, tgt := setupExtrasTest(t, map[string]string{tc.first: "first", tc.second: "second"})
+				result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Flatten: tc.flatten}, spec, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 1 || len(result.Warnings) != 1 || len(result.Errors) != 0 {
+					t.Fatalf("expected one sync, one skip and one warning, got %+v", result)
+				}
+				out := "intro.txt"
+				if !tc.flatten {
+					out = filepath.Join("a", out)
+				}
+				want := filepath.FromSlash(tc.second) + " skipped (" + out + " is taken by " + filepath.FromSlash(tc.first) + ")"
+				if !strings.Contains(result.Warnings[0], want) {
+					t.Errorf("warning %q missing %q", result.Warnings[0], want)
+				}
+				data, err := os.ReadFile(filepath.Join(tgt, out))
+				if opts.DryRun {
+					if !os.IsNotExist(err) {
+						t.Errorf("expected no preview output, got %v", err)
+					}
+				} else if err != nil || string(data) != "FIRST" {
+					t.Errorf("expected FIRST, got %q, %v", data, err)
+				}
+			})
+		}
+	}
+}
+
 func TestSyncExtra_FlattenPrune(t *testing.T) {
 	src, tgt := setupExtrasTest(t, map[string]string{
 		"sub/keep.md": "# Keep",
@@ -1548,5 +1590,21 @@ func TestCheckSyncStatus_PlainCopyOverConvertedFile(t *testing.T) {
 	}
 	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "drift" {
 		t.Errorf("status = %s, want drift", got)
+	}
+}
+
+func TestExtraDeliveries_TransformCollision(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"intro.md": "first", "intro.rst": "second"})
+	ext := t.TempDir()
+	writeFile(t, filepath.Join(ext, "extension.yaml"), "run: [cat]\noutput_ext: txt\n")
+	out := filepath.Join(tgt, "intro.txt")
+	writeFile(t, out, "local edits")
+	target := config.ExtraTargetConfig{Path: tgt, Mode: "copy", Extension: ext}
+	_, changed, err := ManagedExtraTargetFiles(target, src, tgt, "")
+	if err != nil || len(changed) != 1 || changed[0] != "intro.txt" {
+		t.Errorf("changed outputs: %v, %v", changed, err)
+	}
+	if got := extraDeliveries(config.ExtraConfig{}, target, src, tgt, ""); len(got) != 1 || got[0] != out {
+		t.Errorf("deliveries: %v", got)
 	}
 }

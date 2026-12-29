@@ -49,7 +49,7 @@ The manifest records *what* to install. The exact commit each skill resolved to 
 
 ### Global Mode Manifest
 
-In global mode, skill records are stored in `.metadata.json` (the centralized metadata store). This file also contains runtime tracking data (hashes, timestamps) and is auto-managed.
+In global mode, skill records are stored in `.metadata.json` (the centralized metadata store). This file also contains runtime tracking data (hashes, timestamps) and is auto-managed. Agents have their own `.metadata.json` in the agents source, and `skillshare install` reads both.
 
 ## How It Works
 
