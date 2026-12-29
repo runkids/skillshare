@@ -948,26 +948,42 @@ func TestRestoreAgent_RefusesASkillRepo(t *testing.T) {
 	}
 }
 
-// An older or hand-made checkout there has no record that says so.
-func TestRestoreAgent_RefusesASkillRepoWithoutARecord(t *testing.T) {
-	source, trashDir, repo := agentRepo(t, "_org")
-	if err := os.Remove(filepath.Join(repo.File, "reviewer.md")); err != nil {
-		t.Fatal(err)
-	}
-	skill := filepath.Join(repo.File, "review", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(skill, []byte("---\nname: review\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if errs, _ := Agents([]Agent{repo}, source, trashDir, nil, true); errs[0] != nil {
-		t.Fatal(errs[0])
-	}
+// Without a record of a skill repo, only its contents tell. An agent repo whose
+// agents were deleted upstream looks the same, but its uninstall marked it.
+func TestRestoreAgent_RepoWithOnlySkills(t *testing.T) {
+	for _, asAgent := range []bool{true, false} {
+		t.Run(fmt.Sprintf("uninstalled as agent=%v", asAgent), func(t *testing.T) {
+			source, trashDir, repo := agentRepo(t, "_org")
+			if err := os.Remove(filepath.Join(repo.File, "reviewer.md")); err != nil {
+				t.Fatal(err)
+			}
+			skill := filepath.Join(repo.File, "review", "SKILL.md")
+			if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(skill, []byte("---\nname: review\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if asAgent {
+				if errs, _ := Agents([]Agent{repo}, source, trashDir, nil, true); errs[0] != nil {
+					t.Fatal(errs[0])
+				}
+			} else {
+				item := Item{Name: "agents/_org", Path: repo.File, TrashName: "agents/_org", Repo: true}
+				out := Run([]Item{item}, Options{SourceDir: source, TrashDir: filepath.Dir(trashDir), Store: install.NewMetadataStore(), Force: true})
+				if out.Results[0].Err != nil {
+					t.Fatal(out.Results[0].Err)
+				}
+			}
 
-	entry := trash.FindByName(trashDir, "_org")
-	if err := RestoreAgent(entry, source, nil); err == nil || !exists(entry.Path) || exists(repo.File) {
-		t.Errorf("error %v, want a refusal that keeps the trash entry", err)
+			entry := trash.FindByName(trashDir, "_org")
+			if err := RestoreAgent(entry, source, nil); (err == nil) != asAgent || exists(entry.Path) == asAgent || exists(repo.File) != asAgent {
+				t.Errorf("error %v, in the trash: %v, restored: %v", err, exists(entry.Path), exists(repo.File))
+			}
+			if asAgent && exists(filepath.Join(source, install.MetadataFileName)) {
+				t.Error("restore wrote a metadata file for a repo without a record")
+			}
+		})
 	}
 }
 

@@ -51,6 +51,7 @@ type Options struct {
 	// an uninstalled one takes its record along; nil skips it. It runs after the
 	// metadata-only items, whose records must not move.
 	AdoptMoved func() error
+	agentRepo  bool // the item is a tracked agent repo, which its restore has to know
 }
 
 // ErrDirty refuses a tracked repo with uncommitted changes.
@@ -325,7 +326,7 @@ func moveOut(item Item, o Options) error {
 	}
 	// On failure the item reports an error and keeps its metadata, so a
 	// restore from the trash still finds it in the store.
-	if err := saveMetadata(trashPath, saved); err != nil {
+	if err := saveMetadata(trashPath, trashedMetadata{*saved, o.agentRepo}); err != nil {
 		return &TrashError{Err: err}
 	}
 	sourcefs.RemoveEmptyParents(o.SourceDir, item.Path, o.Follow)
@@ -339,7 +340,7 @@ func ForgetUnlinkedName(sourceDir, trashPath, name string, store *install.Metada
 	if saved.IsEmpty() {
 		return nil
 	}
-	if err := saveMetadata(trashPath, saved); err != nil {
+	if err := saveMetadata(trashPath, trashedMetadata{MetadataStore: *saved}); err != nil {
 		return err
 	}
 	store.ForgetUnlinkedName(name)
@@ -395,7 +396,7 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 				records = install.NewMetadataStore()
 			}
 			// CheckAgent already refused or waived a dirty repo.
-			if errs[i] = moveOut(a.item(), Options{SourceDir: sourceDir, TrashDir: trashDir, Store: records, Force: true}); errs[i] != nil {
+			if errs[i] = moveOut(a.item(), Options{SourceDir: sourceDir, TrashDir: trashDir, Store: records, Force: true, agentRepo: true}); errs[i] != nil {
 				continue
 			}
 			records.RemoveByNames(map[string]bool{a.Name: true})
@@ -433,7 +434,7 @@ func trashAgentFile(a Agent, sourceDir, trashDir string, store *install.Metadata
 	if err != nil {
 		return err
 	}
-	if err := saveMetadata(trashPath, saved); err != nil {
+	if err := saveMetadata(trashPath, trashedMetadata{MetadataStore: *saved}); err != nil {
 		return err
 	}
 	sourcefs.RemoveEmptyParents(sourceDir, a.File)
@@ -491,8 +492,10 @@ func IgnoreRestoredRepos(sourceDir, name string) error {
 func RestoreAgent(entry *trash.TrashEntry, destDir string, store *install.MetadataStore) error {
 	if utils.IsTrackedRepoDir(path.Base(entry.Name)) && install.IsGitRepo(entry.Path) {
 		// A skill repo from a source folder named "agents" lands among the
-		// trashed agents, with its record if it had one.
-		if savedAsSkill(entry) || install.HoldsOnlySkills(entry.Path) {
+		// trashed agents, with its record if it had one. An agent repo can have
+		// lost its agents upstream, so what it holds decides only without a mark.
+		saved := readTrashedMetadata(entry)
+		if !saved.AgentRepo && (saved.Has("agents/"+entry.Name) || install.HoldsOnlySkills(entry.Path)) {
 			return fmt.Errorf("'%s' holds skills, not agents; copy it back by hand from %s", entry.Name, entry.Path)
 		}
 		if err := Restore(entry, destDir, nil, store); err != nil {
@@ -506,17 +509,23 @@ func RestoreAgent(entry *trash.TrashEntry, destDir string, store *install.Metada
 	return restoreMetadata(entry.Path, destDir, store)
 }
 
-func savedAsSkill(entry *trash.TrashEntry) bool {
-	data, err := os.ReadFile(trash.MetadataFile(entry.Path))
-	if err != nil {
-		return false
-	}
-	var saved install.MetadataStore
-	return json.Unmarshal(data, &saved) == nil && saved.Has("agents/"+entry.Name)
+// trashedMetadata is the file kept beside a trashed item for its restore.
+type trashedMetadata struct {
+	install.MetadataStore
+	AgentRepo bool `json:"agent_repo,omitempty"` // uninstalled as a tracked agent repo
 }
 
-func saveMetadata(trashPath string, saved *install.MetadataStore) error {
-	if saved.IsEmpty() {
+// readTrashedMetadata returns what is known of entry, which may be nothing;
+// restoreMetadata reports a file that it cannot read.
+func readTrashedMetadata(entry *trash.TrashEntry) (saved trashedMetadata) {
+	if data, err := os.ReadFile(trash.MetadataFile(entry.Path)); err == nil {
+		_ = json.Unmarshal(data, &saved)
+	}
+	return saved
+}
+
+func saveMetadata(trashPath string, saved trashedMetadata) error {
+	if saved.IsEmpty() && !saved.AgentRepo {
 		return nil
 	}
 	data, err := json.Marshal(saved)
@@ -542,21 +551,23 @@ func restoreMetadata(trashPath, sourceDir string, store *install.MetadataStore) 
 	if err := json.Unmarshal(data, &saved); err != nil {
 		return fmt.Errorf("restored but failed to parse its metadata: %w", err)
 	}
-	if store == nil {
-		if store, err = install.LoadMetadata(sourceDir); err != nil {
-			return fmt.Errorf("restored but failed to load metadata: %w", err)
+	if !saved.IsEmpty() { // it can be just the mark of an agent repo
+		if store == nil {
+			if store, err = install.LoadMetadata(sourceDir); err != nil {
+				return fmt.Errorf("restored but failed to load metadata: %w", err)
+			}
 		}
-	}
-	// Restoring files does not reselect them in the plugin. Stale ownership
-	// would let the next bundle update trash the restored skills again.
-	for _, entry := range saved.Entries {
-		if entry != nil && entry.Bundle != "" {
-			entry.Release()
+		// Restoring files does not reselect them in the plugin. Stale ownership
+		// would let the next bundle update trash the restored skills again.
+		for _, entry := range saved.Entries {
+			if entry != nil && entry.Bundle != "" {
+				entry.Release()
+			}
 		}
-	}
-	store.Merge(&saved)
-	if err := store.Save(sourceDir); err != nil {
-		return fmt.Errorf("restored but failed to save its metadata: %w", err)
+		store.Merge(&saved)
+		if err := store.Save(sourceDir); err != nil {
+			return fmt.Errorf("restored but failed to save its metadata: %w", err)
+		}
 	}
 	return os.Remove(file)
 }
