@@ -361,17 +361,22 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	for _, name := range opts.skillNames {
 		// Glob pattern matching (e.g. "core-*", "_team-?")
 		if mode.globs && isGlobPattern(name) {
-			globMatches, globErr := resolveUninstallByGlob(name, mode.sourceDir, mode.walk)
+			globMatches, globErr := exactOrGlob(name, mode.exactly, func() ([]*uninstallTarget, error) {
+				matches, err := resolveUninstallByGlob(name, mode.sourceDir, mode.walk)
+				if err != nil {
+					return nil, err
+				}
+				if len(matches) == 0 {
+					return nil, errors.New("no skills match pattern")
+				}
+				if !opts.jsonOutput {
+					ui.Note(fmt.Sprintf("Pattern '%s' matched %s", name, plural(len(matches), "item")))
+				}
+				return matches, nil
+			})
 			if globErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, globErr))
 				continue
-			}
-			if len(globMatches) == 0 {
-				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
-				continue
-			}
-			if !opts.jsonOutput {
-				ui.Note(fmt.Sprintf("Pattern '%s' matched %s", name, plural(len(globMatches), "item")))
 			}
 			for _, t := range globMatches {
 				if !seen[t.path] {

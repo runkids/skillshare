@@ -1,9 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -594,28 +594,43 @@ func printUpdateHelp() {
 	)
 }
 
-// expandUpdateGlob lists the items a pattern matches. A name can contain glob
-// characters too, so whatever has exactly that name wins: updating another item
-// in its place would discard that item's edits with --force.
+// expandUpdateGlob lists the item called exactly pattern, or else the items the
+// pattern matches.
 func (u *updatableItems) expandUpdateGlob(pattern string, warnings *[]string) []updateTarget {
-	exact := path.Clean(filepath.ToSlash(pattern))
-	if len(u.withName(exact)) > 0 {
-		match, err := u.byBasename(pattern)
-		if err != nil {
-			*warnings = append(*warnings, fmt.Sprintf("%s: %v", pattern, err))
-			return nil
+	targets, err := exactOrGlob(pattern, u.exactly, func() ([]updateTarget, error) {
+		matches := u.byGlob(pattern)
+		if len(matches) == 0 {
+			return nil, fmt.Errorf("%s: no skills match pattern", pattern)
 		}
-		return []updateTarget{match}
-	}
-	if info, err := os.Stat(filepath.Join(u.sourceDir, exact)); isGlobPattern(exact) && err == nil && info.IsDir() {
-		*warnings = append(*warnings, fmt.Sprintf("%s is a local skill, nothing to update", pattern))
-		return nil
-	}
-	matches := u.byGlob(pattern)
-	if len(matches) == 0 {
-		*warnings = append(*warnings, fmt.Sprintf("%s: no skills match pattern", pattern))
-	} else {
 		ui.Note(fmt.Sprintf("Pattern '%s' matched %s", pattern, plural(len(matches), "item")))
+		return matches, nil
+	})
+	if err != nil {
+		*warnings = append(*warnings, err.Error())
 	}
-	return matches
+	return targets
+}
+
+// exactly returns the item called name, or nothing when there is none.
+func (u *updatableItems) exactly(name string) ([]updateTarget, error) {
+	if len(u.withName(name)) > 0 {
+		match, err := u.byBasename(name)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		return []updateTarget{match}, nil
+	}
+	if info, err := os.Stat(filepath.Join(u.sourceDir, name)); err == nil && info.IsDir() {
+		return nil, fmt.Errorf("%s is a local skill, nothing to update", name)
+	}
+	var walk sourcewalk.Options
+	if len(u.walks) > 0 {
+		walk = u.walks[0]
+	}
+	_, err := resolveNestedSkillDir(u.sourceDir, name, "source", walk)
+	var seen *nameSeenError
+	if err == nil || errors.As(err, &seen) {
+		return nil, fmt.Errorf("%s: '%s' not found as tracked repo or skill with metadata", name, name)
+	}
+	return nil, nil
 }
