@@ -206,6 +206,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	if err := c.Save.Check(); err != nil {
 		return result, err
 	}
+	if !opts.Create && old.Name != entry.ProjectName(root) {
+		if err := checkProjectRename(cfg, root, old.Name, entry); err != nil {
+			return result, err
+		}
+	}
 	if opts.Before != nil {
 		if err := opts.Before(cfg, c.Save.Expanded); err != nil {
 			return result, err
