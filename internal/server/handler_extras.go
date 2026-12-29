@@ -379,26 +379,21 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.FolderLinkReason}}
 	}
 	var items []extrasDiffItem
-	seen := make(map[string]bool)
+	seen := make(map[string]string)
+	outputExt := ""
 	var converted func(rel, srcPath string) bool
 	if spec != nil {
+		outputExt = spec.OutputExt
 		converted = syncpkg.ConvertedFileMatches(targetDir)
 	}
 
 	for _, rel := range sourceFiles {
-		tgtRel := rel
-		if flatten {
-			tgtRel = filepath.Base(rel)
-		}
-		if spec != nil {
-			tgtRel = syncpkg.ApplyOutputExt(tgtRel, spec.OutputExt)
+		tgtRel, prev := syncpkg.ExtraOutputRel(rel, flatten, outputExt, seen)
+		if prev != "" {
+			continue
 		}
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
-		if seen[tgtRel] {
-			continue
-		}
-		seen[tgtRel] = true
 
 		info, err := os.Lstat(targetFile)
 		if err != nil {

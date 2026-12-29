@@ -1592,3 +1592,19 @@ func TestCheckSyncStatus_PlainCopyOverConvertedFile(t *testing.T) {
 		t.Errorf("status = %s, want drift", got)
 	}
 }
+
+func TestExtraDeliveries_TransformCollision(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"intro.md": "first", "intro.rst": "second"})
+	ext := t.TempDir()
+	writeFile(t, filepath.Join(ext, "extension.yaml"), "run: [cat]\noutput_ext: txt\n")
+	out := filepath.Join(tgt, "intro.txt")
+	writeFile(t, out, "local edits")
+	target := config.ExtraTargetConfig{Path: tgt, Mode: "copy", Extension: ext}
+	_, changed, err := ManagedExtraTargetFiles(target, src, tgt, "")
+	if err != nil || len(changed) != 1 || changed[0] != "intro.txt" {
+		t.Errorf("changed outputs: %v, %v", changed, err)
+	}
+	if got := extraDeliveries(config.ExtraConfig{}, target, src, tgt, ""); len(got) != 1 || got[0] != out {
+		t.Errorf("deliveries: %v", got)
+	}
+}
