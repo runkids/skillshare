@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"skillshare/internal/backup"
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -29,6 +30,10 @@ type SkillTarget struct {
 	BackupErr error
 }
 
+// CopyPreviews holds successful previews for compatible targets that share
+// a folder. Use one per sequential run, never across concurrent workers.
+type CopyPreviews map[string]SkillTargetResult
+
 // SkillRunOptions holds what differs between skill sync callers.
 type SkillRunOptions struct {
 	Source         string // skills source directory
@@ -36,6 +41,9 @@ type SkillRunOptions struct {
 	IgnorePatterns []string
 	DryRun         bool
 	Force          bool
+	CopyPreviews   CopyPreviews
+	// CheckBackup mirrors whether the caller backs up skills on apply.
+	CheckBackup bool
 	// SourceIncomplete means a followed source link could not be read, so
 	// skills are missing from the list without being removed. Nothing is
 	// pruned; linking and copying still run.
@@ -65,6 +73,17 @@ type SkillTargetResult struct {
 	// UnmatchedWarnings renders them for the CLI.
 	UnmatchedIncludes []UnmatchedInclude
 	Err               error // the target failed to sync; nothing else is set
+	// brokenLinks are the broken-link warnings without the target name, so a
+	// preview reused for a shared folder can repeat them.
+	brokenLinks []string
+}
+
+// addBrokenLinks reports the skills a copy left out for a broken link.
+func (res *SkillTargetResult) addBrokenLinks(warnings []string) {
+	res.brokenLinks = warnings
+	for _, w := range warnings {
+		res.Warnings = append(res.Warnings, res.Name+": "+w)
+	}
 }
 
 // SyncSkillTarget links, copies, or symlinks skills into one target, then
@@ -72,6 +91,9 @@ type SkillTargetResult struct {
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
 	res := SkillTargetResult{Name: t.Name, Mode: t.Mode}
 	sc := t.Target.SkillsConfig()
+	if opts.DryRun && opts.Force && opts.CheckBackup && sc.IsEnabled() && t.BackupErr == nil {
+		t.BackupErr = backup.CheckReadable(ResolveTargetRoot(sc.Path, opts.Source))
+	}
 	if opts.Force && t.BackupErr != nil {
 		res.Err = errNoBackup(t.BackupErr)
 		return res
@@ -91,6 +113,37 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 	}
 
+	// A second copy sees the first writer's manifest. Force deliberately
+	// rewrites even up-to-date copies, so it still runs for every target.
+	if opts.DryRun && !opts.Force && sc.IsEnabled() && t.Mode == "copy" && len(sc.SharedTargets) > 1 && opts.CopyPreviews != nil {
+		folder := sourcewalk.Canonical(sc.Path)
+		if ClassifyTargetRoot(sc.Path, opts.Source) == TargetRootSourceLink {
+			// Each source link is replaced by its own real directory.
+			path := filepath.Clean(sc.Path)
+			folder = filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+		}
+		if first, ok := opts.CopyPreviews[folder]; ok {
+			res.Skipped = append(res.Skipped, first.Skipped...)
+			res.Skipped = append(res.Skipped, first.Linked...)
+			res.Skipped = append(res.Skipped, first.Updated...)
+			res.KeptLocal = first.KeptLocal
+			res.UnmatchedIncludes = first.UnmatchedIncludes
+			res.addBrokenLinks(first.brokenLinks)
+			if !opts.SourceIncomplete {
+				res.warnExcludedAll(sc, skills)
+			}
+			if len(res.KeptLocal) > 0 {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", t.Name, keptLocalWarning(res.KeptLocal)))
+			}
+			return res
+		}
+		defer func() {
+			if res.Err == nil {
+				opts.CopyPreviews[folder] = res
+			}
+		}()
+	}
+
 	// Conversion replaces the source link with an empty directory. Looking
 	// through it during preview would classify and prune the source itself.
 	if opts.DryRun && (t.Mode == "copy" || t.Mode == "merge") &&
@@ -102,6 +155,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			return res
 		}
 		printResolutionSummary(resolution)
+		var brokenLinks []string
 		for i, resolved := range resolution.Skills {
 			dest := filepath.Join(sc.Path, resolved.TargetName)
 			if t.Mode == "copy" {
@@ -111,11 +165,12 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				// Copying reads the source, so a skill it cannot read fails here too.
 				_, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns)
 				if errors.Is(err, errBrokenLink) {
-					res.Warnings = append(res.Warnings, t.Name+": "+brokenLinkWarning(resolved.TargetName, err))
+					brokenLinks = append(brokenLinks, brokenLinkWarning(resolved.TargetName, err))
 					continue
 				}
 				if err != nil {
-					return SkillTargetResult{Name: t.Name, Mode: t.Mode, Err: fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)}
+					res.Err = fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)
+					return res
 				}
 				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", resolved.Skill.SourcePath, dest)
 			} else {
@@ -123,6 +178,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 			}
 			res.Linked = append(res.Linked, resolved.TargetName)
 		}
+		res.addBrokenLinks(brokenLinks)
 		if !opts.SourceIncomplete {
 			res.UnmatchedIncludes = resolution.UnmatchedIncludes
 			res.warnExcludedAll(sc, skills)
@@ -166,9 +222,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.Linked, res.Updated, res.Skipped, res.DirCreated = result.Copied, result.Updated, result.Skipped, result.DirCreated
 		res.KeptLocal = result.KeptLocal
-		for _, w := range result.Warnings {
-			res.Warnings = append(res.Warnings, t.Name+": "+w)
-		}
+		res.addBrokenLinks(result.Warnings)
 		// A partial source may hold what the filter names, so only a full one reports unmatched patterns.
 		if opts.SourceIncomplete {
 			break

@@ -24,6 +24,7 @@ var DiagOutput io.Writer = os.Stdout
 type DiscoveredSkill struct {
 	SourcePath     string      // Full path: ~/.config/skillshare/skills/_team/frontend/ui
 	RelPath        string      // Relative path from source: _team/frontend/ui
+	entryName      string      // Observed link name in a shared target folder
 	FlatName       string      // Flat name for target: _team__frontend__ui
 	IsInRepo       bool        // Whether this skill is inside a tracked repo (_-prefixed directory)
 	RepoRelPath    string      // Tracked repo root relative to source (_team, or org/_team via --into); set when IsInRepo
@@ -790,12 +791,10 @@ func SyncTargetMergeWithSkillsOptions(name string, target config.TargetConfig, a
 	taken := resolution.ValidTargetNames()
 	for _, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("merge", sc.Path, resolved, taken, manifest, opts.IgnorePatterns, dryRun)
+		activeName, targetSkillPath, err := selectActiveTargetNameForSync("merge", sc.Path, resolved, taken, manifest, opts.IgnorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}
-		targetSkillPath := filepath.Join(sc.Path, activeName)
-
 		// Check if skill exists in target
 		_, err = os.Lstat(targetSkillPath)
 		if err == nil {

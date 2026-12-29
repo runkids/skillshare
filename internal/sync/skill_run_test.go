@@ -248,6 +248,24 @@ func TestSyncSkillTarget_CopySkipsOnlySkillWithBrokenLink(t *testing.T) {
 	}
 }
 
+// Targets that share a folder reuse the first preview, which must still name
+// the broken link for each of them, as the sync does.
+func TestSyncSkillTarget_SharedCopyPreviewRepeatsBrokenLink(t *testing.T) {
+	source, skills := skillRunSource(t)
+	symlink(t, filepath.Join(source, "missing.md"), filepath.Join(source, "alpha", "notes.md"))
+	target := config.TargetConfig{Path: t.TempDir()}
+	targets := config.WithSharedSkillsTargets(map[string]config.TargetConfig{"codex": target, "universal": target}, "copy")
+	previews := CopyPreviews{}
+	for _, name := range []string{"codex", "universal"} {
+		st := SkillTarget{Name: name, Mode: "copy", Target: targets[name]}
+		preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true, CopyPreviews: previews})
+		actual := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+		if len(actual.Warnings) != 1 || !slices.Equal(preview.Warnings, actual.Warnings) {
+			t.Fatalf("%s: preview warnings = %q, sync warnings = %q", name, preview.Warnings, actual.Warnings)
+		}
+	}
+}
+
 func TestSyncSkillTarget_PreviewLeavingSymlinkIgnoresArtifacts(t *testing.T) {
 	source, skills := skillRunSource(t)
 	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "__pycache__", "loop"))

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"skillshare/internal/config"
@@ -24,7 +25,7 @@ func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePa
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
 		// Nothing is synced, but the tool still loads whatever the folder holds.
-		return folderSkills(sc.Path, sourcePath, discovered), nil
+		return folderSkills(sc.Path, sourcePath, discovered, ignorePatterns), nil
 	}
 	mode := cmp.Or(sc.Mode, defaultMode, "merge")
 	if mode == "symlink" {
@@ -82,10 +83,7 @@ func TargetEntryNames(name string, target config.TargetConfig, discovered []Disc
 // TargetEntryName is the name of a skill's folder in a target, given the target's
 // TargetEntryNames.
 func TargetEntryName(names map[string]string, s DiscoveredSkill) string {
-	if name, ok := names[s.SourcePath]; ok {
-		return name
-	}
-	return s.FlatName
+	return cmp.Or(s.entryName, names[s.SourcePath], s.FlatName)
 }
 
 // SkillLabel is the name to show for a skill a target loads. Claude Code syncs
@@ -211,9 +209,9 @@ func localTargetSkills(owned targetOwnership) []DiscoveredSkill {
 
 // folderSkills lists every skill a target folder holds with skills off: links
 // into the source that another target sharing the folder keeps, copies left
-// from copy mode, and local skills. None of it is synced for this target, but
-// the tool loads it all.
-func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) []DiscoveredSkill {
+// from copy mode, and local skills, edited copies included. None of it is
+// synced for this target, but the tool loads it all.
+func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill, ignorePatterns []string) []DiscoveredSkill {
 	if targetPath == "" || sourcePath == "" {
 		return nil
 	}
@@ -229,39 +227,91 @@ func folderSkills(targetPath, sourcePath string, discovered []DiscoveredSkill) [
 	if utils.ResolveSymlink(targetPath) == utils.ResolveSymlink(absSource) {
 		return discovered
 	}
-	byFlat := make(map[string]DiscoveredSkill, len(discovered))
-	for _, s := range discovered {
-		byFlat[s.FlatName] = s
+	m, err := ReadManifest(targetPath)
+	if err != nil {
+		m = &Manifest{} // nothing says whose an entry is
 	}
+	byPath := sourceSkillPaths(absSource, discovered)
+	fromSource := map[string]bool{} // links that are not local, by name
+	linked := map[string]bool{}     // source skills with a link, by RelPath
 	var skills []DiscoveredSkill
 	entries, _ := os.ReadDir(targetPath)
 	for _, e := range entries {
 		path := filepath.Join(targetPath, e.Name())
-		if e.Type()&os.ModeSymlink == 0 || !linksIntoSource(path, absSource) {
+		if !utils.IsLinkMode(path, e.Type()) {
 			continue
 		}
-		if s, ok := byFlat[e.Name()]; ok {
-			skills = append(skills, s)
+		dest, err := utils.ResolveLinkTarget(path)
+		if err != nil {
+			continue
 		}
+		skill, ok := byPath[skillPathKey(dest)]
+		if !ok {
+			skill, ok = byPath[skillPathKey(sourcewalk.Canonical(dest))]
+		}
+		fromSource[e.Name()] = ok || m.OwnsLink(e.Name(), path, absSource)
+		if !ok {
+			continue
+		}
+		linked[skill.RelPath] = true
+		skill.entryName = e.Name()
+		skills = append(skills, skill)
 	}
-	// Real folders: copies and local skills alike (filepath.Walk skips the links above).
-	managedSet := map[string]string{}
-	m, err := ReadManifest(targetPath)
-	if err == nil {
-		managedSet = m.Managed
-	}
-	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true, pruneDir: hiddenTargetDir(m)})
+	// The rest: copies, local skills and links to skills outside the source.
+	root := utils.ResolveSymlink(targetPath)
+	hidden := hiddenTargetDir(m)
+	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{
+		walk:           sourcewalk.Options{Follow: sourcewalk.NewFollow(targetPath, nil)},
+		collectContext: true,
+		pruneDir: func(path string) bool {
+			return hidden(path) || (filepath.Dir(path) == root && fromSource[filepath.Base(path)])
+		},
+	})
 	if err != nil {
 		return skills
 	}
 	for _, s := range found {
-		top, _, _ := strings.Cut(s.RelPath, "/")
-		_, managed := managedSet[top]
-		s.Local = !managed
+		top, inner, nested := strings.Cut(s.RelPath, "/")
+		path := filepath.Join(targetPath, top)
+		if !recordedCopy(m, top) || utils.IsSymlinkOrJunction(path) {
+			s.Local = true
+		} else {
+			made := ResolvedTargetSkill{TargetName: top, Naming: m.Naming[top]}
+			origin := m.Origins[top]
+			if nested { // came along with the copy, under its own name
+				made, origin = ResolvedTargetSkill{}, origin+"/"+inner
+			}
+			// As for a target with skills on, a copy with the SKILL.md that sync
+			// delivers is not hashed. Beside a link to the same skill it is, or
+			// the two could not be told apart.
+			var known bool
+			made.Skill, known = byPath[skillPathKey(filepath.Join(absSource, origin))]
+			delivered := known && !linked[origin] && deliversSkillFile(made, s.SourcePath)
+			s.Local = !delivered && m.KeepCopy(top, path, ignorePatterns)
+		}
 		s.Targets = nil
 		skills = append(skills, s)
 	}
 	return skills
+}
+
+// Relative links use the physical source root. Keep the logical tail so
+// two aliases of the same checkout remain distinct.
+func sourceSkillPaths(root string, skills []DiscoveredSkill) map[string]DiscoveredSkill {
+	realRoot := sourcewalk.Canonical(root)
+	paths := make(map[string]DiscoveredSkill, len(skills))
+	for _, s := range skills {
+		paths[skillPathKey(filepath.Join(root, s.RelPath))] = s
+		paths[skillPathKey(filepath.Join(realRoot, s.RelPath))] = s
+	}
+	return paths
+}
+
+func skillPathKey(path string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(path)
+	}
+	return path
 }
 
 // hiddenTargetDir prunes the hidden folders of a target folder: agents skip them

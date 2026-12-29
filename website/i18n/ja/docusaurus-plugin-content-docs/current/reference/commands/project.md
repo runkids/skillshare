@@ -49,6 +49,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | all | global スコープを明示します（このコマンドのデフォルトでもあります） |
 | `--help`, `-h` | all | ヘルプを表示します |
 
+名前の変更でプロジェクトに届くスキルやエージェントが変わる場合、CLI と API は差分を表示し、保存を中止します。`app` を `shop` に変更するときに `app@claude` 専用のスキルを残すには、先にその `targets` に `shop@claude` を追加し、変更後に古い名前を削除します。
+
 リソースの設定を指定するとそのリソースが有効になり、既存の `enabled: false` も解除されます。設定を省略した場合、無効状態は保持されます。edit は指定した設定だけを変更し、既存のリソースを有効化してもその設定は保持されます。相反するトグルや、`--no-skills --skills-mode copy` のような無効化と設定の組み合わせは拒否されます。Agent の命名方式のフラグはありません。[`target`](/docs/reference/commands/target) と異なり、これらの include/exclude フラグは個々のパターンを追加・削除するのではなく、リストを置き換えます。
 
 ## 例 {#examples}
