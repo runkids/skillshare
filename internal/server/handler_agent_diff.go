@@ -18,17 +18,52 @@ import (
 // Like sync, it applies the target's include/exclude and the agents' frontmatter
 // targets first, and a target with an extension compares the converted outputs
 // recorded in its manifest.
-func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
+func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
+	if err := sync.CheckAgentsSource(sourceDir); err != nil {
+		return []diffItem{{Skill: "(agents source)", Action: "kept", Reason: err.Error(), Kind: kindAgent}}
+	}
 
+	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {
+			return []diffItem{{Skill: "(entire directory)", Action: "skip", Reason: warning, Kind: kindAgent}}
+		}
+		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
+			action := "update"
+			switch reason {
+			case sync.FolderToLinkReason:
+				action = "link"
+			case sync.LocalAgentReason, sync.ForeignAgentLinkReason:
+				action = "skip"
+			}
+			return []diffItem{{Skill: "(entire directory)", Action: action, Reason: reason, Kind: kindAgent}}
+		}
+		if sync.AgentsFolderLinked(targetDir, sourceDir) {
+			return items
+		}
+	}
+
+	allAgents := agents
 	filtered, err := sync.FilterAgents(agents, ac.Include, ac.Exclude)
 	if err != nil {
 		filtered = agents // invalid include/exclude: sync reports it
 	}
-	agents = sync.FilterAgentsByTarget(filtered, targetName)
+	agents, _ = sync.SelectTargetAgents(filtered, targetName, ac)
 
+	if conflicts := sync.AgentTargetCollisions(agents, ac, extensionsDir); len(conflicts) > 0 {
+		for _, c := range conflicts {
+			items = append(items, diffItem{Skill: c.FlatName, Action: "kept", Reason: c.Error(), Kind: kindAgent})
+		}
+		return items
+	}
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
+	}
+
+	kept := sync.AgentsToKeep(agents, allAgents)
+	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, kept)
 		for i, a := range agents {
 			if !synced[i] {
 				items = append(items, diffItem{
@@ -40,6 +75,9 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			}
 		}
 		for _, name := range orphans {
+			if empty.Keeps(name) {
+				continue
+			}
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "prune",
@@ -47,7 +85,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				Kind:   kindAgent,
 			})
 		}
-		return items
+		return append(items, emptySourceItems(empty, kindAgent)...)
 	}
 
 	// Build expected set
@@ -66,12 +104,13 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			if resource.ConventionalExcludes[e.Name()] {
 				continue
 			}
-			existing[e.Name()] = e.Type()
+			existing[sync.AgentNameOf(targetDir, e.Name(), agents)] = e.Type()
 		}
 	}
 
 	// Copy mode, or merge where file links are unavailable, writes copies.
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
+	copyAction := sync.AgentCopyActions(ac.Mode, targetDir, agents)
 
 	// Missing agents → link
 	for flatName, agent := range expected {
@@ -89,6 +128,10 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		// Exists — check if symlink points to correct source
 		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
+			if sync.KeepsAgentLink(targetPath, sourceDir, agent) {
+				items = append(items, diffItem{Skill: flatName, Action: "skip", Reason: sync.ForeignAgentLinkReason, Kind: kindAgent})
+				continue
+			}
 			if copies {
 				// Sync replaces the link with a full copy.
 				items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
@@ -114,7 +157,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			continue
 		}
 
-		switch sync.AgentCopyAction(ac.Mode, targetDir, agent) {
+		switch copyAction(agent) {
 		case "":
 		case "update":
 			items = append(items, diffItem{Skill: flatName, Action: "update", Reason: contentChangedReason, Kind: kindAgent})
@@ -125,14 +168,18 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 			items = append(items, diffItem{
 				Skill:  flatName,
 				Action: "skip",
-				Reason: "local copy (sync --force to replace)",
+				Reason: sync.LocalAgentReason,
 				Kind:   kindAgent,
 			})
 		}
 	}
 
 	// Orphan/local detection
-	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
+	for _, a := range kept[len(agents):] {
+		expected[a.FlatName] = a
+	}
+	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, kept)
+	disabled := sync.DisabledAgentCheck(sourceDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {
 			continue
@@ -140,7 +187,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		targetPath := filepath.Join(targetDir, name)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
 			// Sync keeps a link it would not prune, so it is not a change.
-			if !sync.PrunesAgentLink(ac.Mode, targetPath, sourceDir) {
+			if !sync.PrunesAgentLink(ac.Mode, targetPath, sourceDir) || empty.Keeps(name) {
 				continue
 			}
 			items = append(items, diffItem{
@@ -150,8 +197,11 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 				Kind:   kindAgent,
 			})
 		} else if pruned[name] {
+			if empty.Keeps(name) {
+				continue
+			}
 			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
-		} else {
+		} else if !disabled(name) {
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "local",
@@ -162,10 +212,10 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	}
 	// Outputs of an extension since cleared are copies too, though not .md.
 	for _, name := range slices.Sorted(maps.Keys(pruned)) {
-		if _, ok := existing[name]; !ok {
+		if _, ok := existing[name]; !ok && !empty.Keeps(name) {
 			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
 		}
 	}
 
-	return items
+	return append(items, emptySourceItems(empty, kindAgent)...)
 }

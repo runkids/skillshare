@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.38.8 — Claude plugins can follow a release branch in the same GitHub repository. When a Codex plugin declares hooks, Skillshare reminds you to review them in `/hooks`. Audit findings show where a flagged metadata address is used in the same file. Crow is now a supported target. [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.38.10 — Sync keeps existing files in place when the source folder is empty. Use `skillshare plugin prune --dry-run` to preview unused plugin copies, or `skillshare extras memory recall "build"` to find a passage in shared notes. [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -73,7 +73,7 @@ Use the desktop app or CLI to manage everything locally, [audit skills before us
 
 | UI Dashboard | UI Skills |
 |---|---|
-| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web dashboard overview" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web UI skills page" width="480"> |
+| <img src=".github/assets/ui/web-dashboard-demo.png" alt="Web dashboard relation map" width="480"> | <img src=".github/assets/ui/web-skills-demo.png" alt="Web UI skills page" width="480"> |
 
 ## Installation
 
@@ -455,6 +455,15 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/751836594"><img src="https://github.com/751836594.png" width="50" style="border-radius:50%" alt="751836594"></a>
 <a href="https://github.com/webdevsamran"><img src="https://github.com/webdevsamran.png" width="50" style="border-radius:50%" alt="webdevsamran"></a>
 <a href="https://github.com/zhaozhan110527-commits"><img src="https://github.com/zhaozhan110527-commits.png" width="50" style="border-radius:50%" alt="zhaozhan110527-commits"></a>
+<a href="https://github.com/studysnack"><img src="https://github.com/studysnack.png" width="50" style="border-radius:50%" alt="studysnack"></a>
+<a href="https://github.com/MFTTT11"><img src="https://github.com/MFTTT11.png" width="50" style="border-radius:50%" alt="MFTTT11"></a>
+<a href="https://github.com/bellini666"><img src="https://github.com/bellini666.png" width="50" style="border-radius:50%" alt="bellini666"></a>
+<a href="https://github.com/sangcodex"><img src="https://github.com/sangcodex.png" width="50" style="border-radius:50%" alt="sangcodex"></a>
+<a href="https://github.com/tuandinh0801"><img src="https://github.com/tuandinh0801.png" width="50" style="border-radius:50%" alt="tuandinh0801"></a>
+<a href="https://github.com/TheNetherWatcher"><img src="https://github.com/TheNetherWatcher.png" width="50" style="border-radius:50%" alt="TheNetherWatcher"></a>
+<a href="https://github.com/iamtmac"><img src="https://github.com/iamtmac.png" width="50" style="border-radius:50%" alt="iamtmac"></a>
+<a href="https://github.com/jhonnycry"><img src="https://github.com/jhonnycry.png" width="50" style="border-radius:50%" alt="jhonnycry"></a>
+<a href="https://github.com/enriqueleon80"><img src="https://github.com/enriqueleon80.png" width="50" style="border-radius:50%" alt="enriqueleon80"></a>
 
 ---
 

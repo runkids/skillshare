@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -54,5 +56,62 @@ func TestGroupAnalyzeTargets_KeepsTargetsWithDifferentCountsApart(t *testing.T) 
 
 	if len(groups) != 2 || len(groups[1].names) != 2 {
 		t.Fatalf("groups = %+v, want codex alone and the two pi targets together", groups)
+	}
+}
+
+func TestGroupAnalyzeTargets_SkillsAndTokens(t *testing.T) {
+	skill := func(name string, desc, body int) analyzeSkillEntry {
+		return analyzeSkillEntry{Name: name, DescriptionTokens: desc, BodyTokens: body}
+	}
+	east, west := skill("east", 13, 1), skill("west", 4, 2)
+	for _, tc := range []struct {
+		name          string
+		first, second analyzeSkillEntry
+		wantGroups    int
+	}{
+		{"another order", west, east, 1},
+		{"different skills", skill("north", 13, 1), west, 2},
+		{"description tokens", skill("east", 4, 1), west, 2},
+		{"body tokens", skill("east", 13, 2), west, 2},
+		{"swapped sizes", skill("east", 4, 2), skill("west", 13, 1), 2},
+	} {
+		groups := groupAnalyzeTargets([]analyzeTargetEntry{
+			{Name: "claude", Skills: []analyzeSkillEntry{east, west}},
+			{Name: "codex", Skills: []analyzeSkillEntry{tc.first, tc.second}},
+		})
+		if len(groups) != tc.wantGroups {
+			t.Errorf("%s: got %d groups, want %d", tc.name, len(groups), tc.wantGroups)
+		}
+	}
+}
+
+func TestGroupAnalyzeTargets_DifferentPaths(t *testing.T) {
+	entry := func(target string) analyzeTargetEntry {
+		return analyzeTargetEntry{Name: target, Skills: []analyzeSkillEntry{
+			{Name: "mine", path: target + "/mine/SKILL.md", DescriptionTokens: 2, BodyTokens: 1},
+		}}
+	}
+	groups := groupAnalyzeTargets([]analyzeTargetEntry{entry("claude"), entry("codex")})
+	if len(groups) != 2 {
+		t.Fatalf("got %d groups, want 2", len(groups))
+	}
+}
+
+func TestGroupAnalyzeTargets_LinkedFolder(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "claude", "mine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "claude"), filepath.Join(root, "codex")); err != nil {
+		t.Fatal(err)
+	}
+	entry := func(target string) analyzeTargetEntry {
+		return analyzeTargetEntry{Name: target, Skills: []analyzeSkillEntry{
+			{Name: "mine", path: filepath.Join(root, target, "mine")},
+		}}
+	}
+	groups := groupAnalyzeTargets([]analyzeTargetEntry{entry("claude"), entry("codex")})
+	if len(groups) != 1 {
+		t.Fatalf("got %d groups, want 1", len(groups))
 	}
 }

@@ -15,7 +15,6 @@ func Lines(old, new string) string {
 	a, b, lineArray := dmp.DiffLinesToChars(old, new)
 	diffs := dmp.DiffMain(a, b, false)
 	diffs = dmp.DiffCharsToLines(diffs, lineArray)
-	diffs = dmp.DiffCleanupSemantic(diffs)
 	return format(diffs)
 }
 

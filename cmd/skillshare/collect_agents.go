@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"skillshare/internal/config"
@@ -9,14 +11,14 @@ import (
 	"skillshare/internal/ui"
 )
 
-func collectLocalAgents(targets map[string]string, source string, warn bool) []sync.LocalAgentInfo {
+func collectLocalAgents(targets map[string]string, source string) ([]sync.LocalAgentInfo, map[string]error) {
 	var allLocalAgents []sync.LocalAgentInfo
-	for name, targetPath := range targets {
+	scanErrs := make(map[string]error)
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
+		targetPath := targets[name]
 		agents, err := sync.FindLocalAgents(targetPath, source)
 		if err != nil {
-			if warn {
-				ui.Warning("%s: %v", name, err)
-			}
+			scanErrs[name] = err
 			continue
 		}
 		for i := range agents {
@@ -24,7 +26,7 @@ func collectLocalAgents(targets map[string]string, source string, warn bool) []s
 		}
 		allLocalAgents = append(allLocalAgents, agents...)
 	}
-	return allLocalAgents
+	return allLocalAgents, scanErrs
 }
 
 // errCollectTransformedAgents refuses to collect from a target whose files are
@@ -51,9 +53,9 @@ func cmdCollectAgents(cfg *config.Config, opts collectOptions, start time.Time) 
 	source := cfg.EffectiveAgentsSource()
 	return runCollectPlan(collectPlan{
 		kind: kindAgents, source: source,
-		scan: func(warn bool) collectResources {
-			agents := collectLocalAgents(targets, source, warn)
-			return toCollectResources(agents, source, agentDisplayItem, sync.PullAgents)
+		scan: func() collectResources {
+			agents, scanErrs := collectLocalAgents(targets, source)
+			return toCollectResources(agents, scanErrs, source, agentDisplayItem, sync.PullAgents)
 		},
 	}, opts, start, "global")
 }
@@ -125,9 +127,9 @@ func cmdCollectProjectAgents(projectRoot string, opts collectOptions, start time
 	source := projCfg.EffectiveAgentsSource(projectRoot)
 	return runCollectPlan(collectPlan{
 		kind: kindAgents, source: source,
-		scan: func(warn bool) collectResources {
-			agents := collectLocalAgents(targets, source, warn)
-			return toCollectResources(agents, source, agentDisplayItem, sync.PullAgents)
+		scan: func() collectResources {
+			agents, scanErrs := collectLocalAgents(targets, source)
+			return toCollectResources(agents, scanErrs, source, agentDisplayItem, sync.PullAgents)
 		},
 	}, opts, start, "project")
 }

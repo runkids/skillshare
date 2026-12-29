@@ -103,6 +103,18 @@ func TestInstall_ExcludeFlag_CommaSeparated(t *testing.T) {
 	}
 }
 
+func TestInstall_ExcludeFlag_Unmatched(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	repo := createMultiSkillGitRepo(t, sb, "exclude-warning", []string{"keep", "drop-a", "drop-b"})
+	for _, flag := range []string{"--json", "--dry-run"} {
+		r := sb.RunCLI("install", "file://"+repo, "--all", "--exclude", "drop-a,missing", "--exclude", "drop-*,other*", flag)
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, "--exclude matched no selected skills: missing, other*")
+	}
+}
+
 // --- Feature #8: License display ---
 
 func TestInstall_LicenseDisplay_ShowsInOutput(t *testing.T) {

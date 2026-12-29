@@ -1,9 +1,13 @@
 package main
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +33,7 @@ type collectLogSummary struct {
 	Pulled  int
 	Skipped int
 	Failed  int
+	Partial bool // the run finished, but a target or an item failed
 	DryRun  bool
 	Force   bool
 }
@@ -45,11 +50,13 @@ type collectJSONOutput struct {
 	Skipped  []string          `json:"skipped"`
 	Warnings map[string]string `json:"warnings,omitempty"`
 	Failed   map[string]string `json:"failed"`
-	DryRun   bool              `json:"dry_run"`
-	Duration string            `json:"duration"`
+	// ScanErrors holds the targets that could not be read, by target name.
+	ScanErrors map[string]string `json:"scan_errors,omitempty"`
+	DryRun     bool              `json:"dry_run"`
+	Duration   string            `json:"duration"`
 }
 
-func parseCollectOptions(args []string) collectOptions {
+func parseCollectOptions(args []string) (collectOptions, error) {
 	opts := collectOptions{}
 	for _, arg := range args {
 		switch arg {
@@ -62,12 +69,13 @@ func parseCollectOptions(args []string) collectOptions {
 		case "--json":
 			opts.jsonOutput = true
 		default:
-			if opts.targetName == "" && !strings.HasPrefix(arg, "-") {
-				opts.targetName = arg
+			if opts.targetName != "" || strings.HasPrefix(arg, "-") {
+				return opts, unknownArg(arg)
 			}
+			opts.targetName = arg
 		}
 	}
-	return opts
+	return opts, nil
 }
 
 func newCollectLogSummary(kind resourceKindFilter, scope string, opts collectOptions) collectLogSummary {
@@ -105,20 +113,23 @@ type collectPlan struct {
 	kind   resourceKindFilter
 	source string
 	walk   sourcewalk.Options
-	scan   func(warn bool) collectResources
+	scan   func() collectResources
 }
 
 // collectResources holds the results of scanning a target for local resources.
 type collectResources struct {
 	items []collectDisplayItem
 	names []string
-	pull  func(sync.PullOptions) (*sync.PullResult, error)
+	// scanErrs holds the error of each target that could not be read.
+	scanErrs map[string]error
+	pull     func(sync.PullOptions) (*sync.PullResult, error)
 }
 
 // toCollectResources converts a typed slice into collectResources.
 // toDisplay maps each item to a collectDisplayItem; pull is the batch pull function.
 func toCollectResources[T any](
 	items []T,
+	scanErrs map[string]error,
 	source string,
 	toDisplay func(T) collectDisplayItem,
 	pull func([]T, string, sync.PullOptions) (*sync.PullResult, error),
@@ -131,8 +142,9 @@ func toCollectResources[T any](
 		names[i] = d.Name
 	}
 	return collectResources{
-		items: display,
-		names: names,
+		items:    display,
+		names:    names,
+		scanErrs: scanErrs,
 		pull: func(opts sync.PullOptions) (*sync.PullResult, error) {
 			return pull(items, source, opts)
 		},
@@ -149,59 +161,102 @@ func runCollectPlan(plan collectPlan, opts collectOptions, start time.Time, scop
 		sp = ui.StartSpinner(fmt.Sprintf("Scanning for local %s...", label))
 	}
 
-	res := plan.scan(!opts.jsonOutput)
+	res := plan.scan()
 	if sp != nil {
 		sp.Stop()
 	}
+	if !opts.jsonOutput {
+		for _, name := range slices.Sorted(maps.Keys(res.scanErrs)) {
+			ui.Warning("%s: %v", name, res.scanErrs[name])
+		}
+	}
+
+	incomplete := collectIncompleteError(label, res.scanErrs, nil)
+	summary.Partial = incomplete != nil
 
 	if len(res.items) == 0 {
 		if opts.jsonOutput {
-			return summary, collectOutputJSON(nil, opts.dryRun, start, nil)
+			return summary, collectOutputJSON(nil, res.scanErrs, opts.dryRun, start, incomplete)
 		}
-		ui.Done(ui.MarkNone, fmt.Sprintf("No local %s found", label), time.Since(start))
-		return summary, nil
+		if incomplete == nil {
+			ui.Done(ui.MarkNone, fmt.Sprintf("No local %s found", label), time.Since(start))
+		}
+		return summary, incomplete
 	}
 
 	if !opts.jsonOutput {
 		displayLocalCollectItems(fmt.Sprintf("Local %s in targets", label), res.items)
 	}
 
-	if opts.dryRun {
-		result := &sync.PullResult{Pulled: res.names}
-		summary = updateCollectLogSummary(summary, result)
-		if opts.jsonOutput {
-			return summary, collectOutputJSON(result, true, start, nil)
-		}
-		fmt.Println()
-		ui.Done(ui.MarkNone, "Would collect "+plural(len(res.items), strings.TrimSuffix(label, "s")), 0)
-		ui.DryRun()
-		return summary, nil
-	}
-
-	if !opts.force && !opts.jsonOutput {
+	if !opts.dryRun && !opts.force && !opts.jsonOutput {
 		ok, err := confirmCollect(label)
 		if err != nil {
+			summary.Partial = false
 			return summary, err
 		}
 		if !ok {
 			ui.Cancelled("collected")
-			return summary, nil
+			return summary, incomplete
 		}
 	}
 
-	result, collectErr := res.pull(sync.PullOptions{
-		DryRun: opts.dryRun,
-		Force:  opts.force,
-		Walk:   plan.walk,
-	})
+	// A preview takes the same pull path as apply, so already-in-source and
+	// self-collect entries are reported as skipped with their reason, not
+	// predicted as pulled.
+	result, err := res.pull(sync.PullOptions{DryRun: opts.dryRun, Force: opts.force, Walk: plan.walk})
 	summary = updateCollectLogSummary(summary, result)
+	if err == nil {
+		incomplete = collectIncompleteError(label, res.scanErrs, result.Failed)
+	}
+	summary.Partial = err == nil && incomplete != nil
 	if opts.jsonOutput {
-		return summary, collectOutputJSON(result, opts.dryRun, start, collectErr)
+		return summary, collectOutputJSON(result, res.scanErrs, opts.dryRun, start, cmp.Or(err, incomplete))
 	}
-	if collectErr != nil {
-		return summary, collectErr
+	if err != nil {
+		return summary, err
 	}
-	return summary, renderCollectResult(label, result, plan.source, start)
+	if opts.dryRun {
+		renderCollectPreview(label, result)
+	} else {
+		renderCollectResult(label, result, plan.source, start)
+	}
+	return summary, incomplete
+}
+
+func renderCollectPreview(resourceLabel string, result *sync.PullResult) {
+	failed := slices.Sorted(maps.Keys(result.Failed))
+	width := ui.RowWidth(append(failed, result.Skipped...)...)
+	fmt.Println()
+	for _, name := range result.Skipped {
+		reason := result.Warnings[name]
+		if reason == "" {
+			reason = "already exists in source " + ui.DimText("· use --force to overwrite")
+		}
+		ui.Row(ui.MarkWarn, name, reason, width)
+	}
+	for _, name := range failed {
+		ui.Row(ui.MarkFail, name, result.Failed[name].Error(), width)
+	}
+	ui.Done(ui.MarkNone, "Would collect "+plural(len(result.Pulled), strings.TrimSuffix(resourceLabel, "s")), 0)
+	ui.DryRun()
+}
+
+// collectIncompleteError is the error of a run that finished without some of
+// its targets or items, or nil. The details are in the output already.
+func collectIncompleteError(resourceLabel string, scanErrs, failed map[string]error) error {
+	var parts []string
+	if len(scanErrs) > 0 {
+		names := slices.Sorted(maps.Keys(scanErrs))
+		parts = append(parts, fmt.Sprintf("could not read %s: %s", plural(len(names), "target"), strings.Join(names, ", ")))
+	}
+	if len(failed) > 0 {
+		names := slices.Sorted(maps.Keys(failed))
+		parts = append(parts, fmt.Sprintf("%s failed to collect: %s", plural(len(names), strings.TrimSuffix(resourceLabel, "s")), strings.Join(names, ", ")))
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(parts, "; "))
 }
 
 func displayLocalCollectItems(title string, items []collectDisplayItem) {
@@ -220,7 +275,7 @@ func confirmCollect(resourceLabel string) (bool, error) {
 	return ui.ConfirmAction(fmt.Sprintf("Collect these %s to source?", resourceLabel), false)
 }
 
-func renderCollectResult(resourceLabel string, result *sync.PullResult, source string, start time.Time) error {
+func renderCollectResult(resourceLabel string, result *sync.PullResult, source string, start time.Time) {
 	var names []string
 	names = append(names, result.Pulled...)
 	names = append(names, result.Skipped...)
@@ -260,12 +315,10 @@ func renderCollectResult(resourceLabel string, result *sync.PullResult, source s
 	if len(result.Pulled) > 0 {
 		showCollectNextSteps(resourceLabel, source)
 	}
-
-	return nil
 }
 
 // collectOutputJSON converts a collect result to JSON and writes to stdout.
-func collectOutputJSON(result *sync.PullResult, dryRun bool, start time.Time, collectErr error) error {
+func collectOutputJSON(result *sync.PullResult, scanErrs map[string]error, dryRun bool, start time.Time, collectErr error) error {
 	output := collectJSONOutput{
 		DryRun:   dryRun,
 		Duration: formatDuration(start),
@@ -277,6 +330,12 @@ func collectOutputJSON(result *sync.PullResult, dryRun bool, start time.Time, co
 		output.Warnings = result.Warnings
 		for k, v := range result.Failed {
 			output.Failed[k] = v.Error()
+		}
+	}
+	if len(scanErrs) > 0 {
+		output.ScanErrors = make(map[string]string, len(scanErrs))
+		for name, err := range scanErrs {
+			output.ScanErrors[name] = err.Error()
 		}
 	}
 	return writeJSONResult(&output, collectErr)
@@ -302,7 +361,7 @@ func showCollectNextSteps(resourceLabel, source string) {
 
 func logCollectOp(cfgPath string, start time.Time, cmdErr error, summary collectLogSummary) {
 	status := statusFromErr(cmdErr)
-	if cmdErr == nil && summary.Failed > 0 {
+	if summary.Partial {
 		status = "partial"
 	}
 

@@ -190,7 +190,7 @@ If `~/code/dev-skills` contains a `.git` entry, `_dev-skills` becomes a tracked-
 Git worktrees and submodules with a `.git` file are also checkouts: `update --all` skips them, and the dashboard refuses to update them.
 
 :::warning Updates change the real checkout
-`skillshare update _dev-skills` prepares and audits an isolated candidate, then publishes the approved revision into `~/code/dev-skills`. Rejection leaves that real checkout unchanged. `skillshare update _dev-skills --force` discards its local changes only when publishing the candidate. `skillshare update --all` skips followed links with a warning, including with `--force`; update them by name. `skillshare install <url> --track --update` still refuses a followed checkout with uncommitted changes; commit or stash first. The dashboard never updates followed Git checkouts, including force retries; they are managed by you.
+`skillshare update _dev-skills` prepares and audits an isolated candidate, then publishes the approved revision into `~/code/dev-skills`. Rejection leaves that real checkout unchanged. `skillshare update _dev-skills --force` discards its uncommitted changes only when publishing the candidate. `skillshare update --all` skips followed links with a warning, including with `--force`; update them by name. `skillshare install <url> --track --update` still refuses a followed checkout with uncommitted changes; commit or stash first. The dashboard never updates followed Git checkouts, including force retries; they are managed by you.
 :::
 
 #### Safety guards
@@ -242,6 +242,23 @@ While the drive is mounted, `_dev-skills` behaves like any other tracked-repo gr
 - Nothing has to be re-registered: mount the drive and run `skillshare sync` again.
 
 The mount path must stay the same between sessions. On macOS that is `/Volumes/<name>`, so keep the volume name fixed. On Windows, a drive letter that changes between plugs leaves the junction pointing at the wrong place; assign a fixed letter in Disk Management or use a mounted folder path instead.
+
+#### Empty source folders {#empty-source-folders}
+
+A drive can also be mounted on the source folder itself or on a folder inside it, such as `skills/nas/`. When it is not mounted, that folder is still there but empty. `sync` cannot tell this from skills, agents or extras files you deleted by hand, so it keeps the target links and copies that lead into an empty source folder and prints a warning with the folder's name:
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- Everything else syncs as usual, and other orphans are still pruned. For skills and agents, `diff` and the dashboard's Sync page name the folder too. `doctor` lists such links, but not copies, as a warning; for an extra, only links directly in its target folder.
+- Install metadata, and a project's `skills:` entries, also stay for the skills that were in an empty folder inside the source.
+- `skillshare uninstall`, `skillshare move` and `skillshare update --prune` remove the folders they empty, so the next `sync` prunes as usual. They cannot remove a linked folder or a real mount point that they leave empty; use `sync --force` after that, as the output of `uninstall` says. `skillshare uninstall agents`, and deleting or moving a memory note, remove the folders they empty too. After you delete the last memory note, run `sync extras --force`. After you delete the last file of a folder by hand, delete that folder too.
+- `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.
+- In symlink mode, where the whole source folder is linked, `target remove` refuses while any folder directly inside the source is empty. Delete a folder you no longer use, or add `--force`, which copies the other skills back.
+- A folder that holds any file, even a hidden one, is not empty.
+- A folder that cannot be read, for example because of its permissions, keeps its target links, copies and install metadata too. For skills and copied agents, the warning says `which cannot be read`. `--force` does not remove them, because what the folder holds is unknown. Make it readable first, then sync again, or delete it if you no longer use it.
+- An extra in `copy` mode is never pruned, so nothing changes for it. A flattened extra that is copied because file links are unavailable keeps its files only when its whole source folder is empty.
 
 #### Writes through the link
 
@@ -363,7 +380,7 @@ targets:
 
 `cli` changes only which program installs and removes plugins. Skills, agents and MCP servers are written to `config_dir` as before.
 
-`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin sync. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
+`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, and are plugin targets when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
 
 #### Instruction file {#target-instructions}
 
@@ -407,7 +424,7 @@ targets:
 ```
 
 Each entry is relative to the tool's folder: `~/.pi/agent` for pi in the global
-config, `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
+config (or the folder `PI_CODING_AGENT_DIR` names), `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
 absolute paths, `..`, and folders that link outside it are refused. The folder is the
 tool's own config folder, such as `~/.codex` for codex or an account's
 [`config_dir`](#agent-config-dir); when skillshare knows none, it is the folder above
@@ -610,7 +627,7 @@ Source Skills
 
 Both layers must pass (AND relationship). Config filters always take priority — even if a skill declares `targets: [claude]`, a config `exclude: [claude-*]` will still exclude it.
 
-**Cross-mode matching:** `targets: [claude]` matches both the global target `claude` and the project target `claude`, because they refer to the same AI CLI. See [supported targets](/docs/reference/targets/supported-targets).
+**Cross-mode matching:** `targets: [claude]` matches both the global target `claude` and the project target `claude`, because they refer to the same AI CLI. A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project, where both use `.agents/skills`, but not globally. See [supported targets](/docs/reference/targets/supported-targets).
 
 :::tip
 Use config filters (`include`/`exclude`) when the **consumer** wants to control what goes where. Use skill-level `targets` when the **author** knows the skill only works with specific AI CLIs.
@@ -725,12 +742,12 @@ Each entry in `targets` is a [supported target](./supported-targets.md) name. Sk
 
 - **Shared folders are written once.** Several tools read the same project folder (`cursor` and `codex` both read `.agents/skills`). They become one sync target.
 - **Names in output.** `sync`, `status`, `diff`, `doctor` and `backup` show a project's targets as `<name>@<target>`, for example `shop-web@claude`. `name` cannot contain `@`, `/` or `\`, and two projects cannot share one.
-- **Agents** are written only for tools that have a project agents folder. A project with `agents` and no `skills` syncs agents alone.
+- **Agents** are written only for tools that have a project agents folder. If `cursor` and `muse` are both listed, only the first one's agents folder is written. A project with `agents` and no `skills` syncs agents alone.
 - **A missing folder is skipped.** Global skill sync reports one warning with the number of missing project folders and never recreates a project you moved or deleted. Run `skillshare project list` to inspect the full list, or `skillshare project list --json` to read each entry's `missing` field.
 - **`target` and `collect` leave projects alone.** `skillshare target` lists and edits the `targets` section only, and `collect` does not pull a project's own skills into the source. Use [`skillshare project`](/docs/reference/commands/project) to add, edit, sync, or remove projects, or use the dashboard’s **Projects** page.
 - Skills with a `targets` frontmatter field are matched against the tool, so `targets: [claude]` reaches `shop-web@claude`.
 - **`git_exclude: true`** lists what sync delivers into the folder in the checkout's `.git/info/exclude`, so it stays out of `git status` on this machine. `false` turns it off for one project when [`projects_git_exclude`](#projects-git-exclude) is on. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
-- **`extras`** are [extras](#extras) that belong to the project, with the same fields as a top-level one. `source` defaults to `projects/<name>` under the extras source, and a relative `source` resolves against the extras source. `targets` default to the folder, and a relative `path` resolves against it and cannot leave it. A directory extra cannot use `symlink` mode on the folder itself, since that would replace the folder with a link. They sync with the other extras (`sync --all`, `sync extras`) and with the project (`project sync`, `--sync`) as `<name>@<extra>`, for example `api-server@instructions`, and a project that declares only extras gets them too. A missing folder gets none. Renaming the project moves the default `source` with the name, so set `source` to keep one folder. They move with the project to this machine's registry and back (`project localize`, `project share`), `project show` lists them, and `project remove` takes them out of the folder. A top-level directory extra whose source folder holds a project extra's source would sync that project's files too, so sync refuses it; a top-level extra named `projects` does this unless one of them sets `source`. `skillshare extras` edits them by the name `<project>@<extra>`, and the dashboard in the project's **Extras** tab, with target paths relative to the project folder; see [Extras of a project](/docs/reference/commands/extras#project-extras).
+- **`extras`** are [extras](#extras) that belong to the project, with the same fields as a top-level one. `source` defaults to `projects/<name>` under the extras source, and a relative `source` resolves against the extras source. `targets` default to the folder, and a relative `path` resolves against it and cannot leave it. A directory extra cannot use `symlink` mode on the folder itself, since that would replace the folder with a link. They sync with the other extras (`sync --all`, `sync extras`) and with the project (`project sync`, `--sync`) as `<name>@<extra>`, for example `api-server@instructions`, and a project that declares only extras gets them too. A missing folder gets none. Renaming the project writes `source: projects/<old name>` on each extra that has no `source`, so it keeps its folder. A project later given the old name defaults to the same folder, so set `source` on one of them to keep them apart. They move with the project to this machine's registry and back (`project localize`, `project share`), `project show` lists them, and `project remove` takes them out of the folder. A top-level directory extra whose source folder holds a project extra's source would sync that project's files too, so sync refuses it; a top-level extra named `projects` does this unless one of them sets `source`. `skillshare extras` edits them by the name `<project>@<extra>`, and the dashboard in the project's **Extras** tab, with target paths relative to the project folder; see [Extras of a project](/docs/reference/commands/extras#project-extras).
 
 MCP servers for the same folders are listed under [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config), keyed by the same folder. A server set to `global: false` loads only in the folders that list it under `use`; see [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects). For a step-by-step setup see [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config).
 
@@ -845,6 +862,8 @@ bundles:
 What each bundle wrote (ownership, commit, hashes) is kept in machine-local state, not in this file. Edit the file with `plugin unpack` rather than by hand; an invalid entry makes `plugin check` and `plugin update` fail, and `plugin list` warn, naming it.
 
 ### `ignore`
+
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
 
 Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.
 
@@ -1013,7 +1032,7 @@ audit:
 | `strict` | `HIGH` | `global` | Stricter blocking for security-conscious teams |
 | `permissive` | `CRITICAL` | `legacy` | Advisory-only, minimal blocking |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flags → project config → global config → profile defaults.
 
@@ -1103,12 +1122,21 @@ Switch the scope headlessly on an already-initialized setup:
 skillshare init --git-root <scope>   # global mode; add -g if your cwd is a project
 ```
 
-This initializes a git repo at the new scope directory (reusing one already there), persists `git_root` to config, and does not prompt or require `--remote`. It does **not** move an existing repo, though — switching scope means "start versioning a different directory", not "relocate history":
+This creates a git repo at the new scope directory (reusing one already there), persists `git_root` to config, and does not prompt or require `--remote`. It does not move an existing repo — switching scope means "start versioning a different directory", not "relocate history":
 
-- **Fresh history** — `skillshare init --git-root <scope>` initializes an empty repo at the new scope.
-- **Keep history** — first `mv <old-scope>/.git <new-scope>/.git`, then `skillshare init --git-root <scope>` to record the scope.
+- **Fresh history** — run the command above. If the scope directory is already inside another repo, as `skills` is when the existing repo is at `root`, the command creates no repo there. Run `git init` first:
 
-You can also edit `git_root` in `config.yaml` directly. If `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error that includes the exact `skillshare init` / `mv` commands to resolve it.
+  ```bash
+  git init "<scope-dir>"
+  # Only if Git has no user.name and user.email; without them, commits fail
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **Keep history** — leave `git_root` at, or set it back to, the scope that has the repo. Do not move `.git` to another scope's directory: file paths in the repo are relative to the scope's directory, so the next `push` would delete or move files on the remote.
+
+You can also edit `git_root` in `config.yaml` directly. However it was changed, if `git_root` points to a directory without a repo while another scope directory has one, `commit`/`push`/`pull` print a "Git root mismatch" error. It always offers the `git_root` value that keeps using the existing repo, and offers `skillshare init --git-root <scope>` where that command can create a new one.
 
 :::note Global mode only
 `git_root` applies to global mode only. Project mode uses the `.skillshare/` directory and does not support this field.
@@ -1208,8 +1236,13 @@ skillshare sync
 ### Reset config
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# Backups of targets do not include config.yaml. Keep the original and restore your MCP, hooks, extras and filters before syncing.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

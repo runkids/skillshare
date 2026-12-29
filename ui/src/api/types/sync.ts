@@ -68,6 +68,8 @@ export interface SyncTargetFailure {
   message: string;
   /** A symlink points elsewhere; Force replaces it */
   conflict?: boolean;
+  /** The target kept its own edits; Force discards them */
+  local_edits?: boolean;
 }
 
 export interface SyncResponse extends IgnoreSources {
@@ -114,7 +116,7 @@ export interface UnmatchedInclude {
   all: boolean;
 }
 
-/** A name skills share on a target, so all but a top-level one sync under their full path names. */
+/** A name skills share on a target, so they sync under their full path names. */
 export interface SharedName {
   target: string;
   name: string;

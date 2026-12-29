@@ -11,9 +11,6 @@ import {
   Folder,
   Gauge,
   Globe,
-  Import,
-  Minus,
-  Plus,
   RefreshCw,
   Square,
   SquareCheck,
@@ -38,21 +35,22 @@ import { useToast } from '../components/Toast';
 import { hookMessage } from '../components/hooks/hooksView';
 import MCPNotices from '../components/mcp/MCPNotices';
 import MCPBudgetWarnings from '../components/context/MCPBudgetWarnings';
-import { describeMessage, mcpClient } from '../components/mcp/mcpView';
+import { mcpClient } from '../components/mcp/mcpView';
 import {
   countEdited,
   discardable,
   receivesSkill,
   tally,
   extraGroups,
+  forceFixes,
   groupByFolder,
   groupInSync,
-  HOOKS_CHANGED,
   reviewSyncConfig,
-  MCP_CHANGED,
   otherWarnings,
   projectLabels,
   resourceGroups,
+  rowReason,
+  runErrorText,
   runSync,
   skippedHintKeys,
   sharedTopFolder,
@@ -60,12 +58,12 @@ import {
   syncItems,
   type ChangeRow,
   type Part,
-  type RowIcon,
   type SyncFailure,
   type SyncItem,
 } from '../components/sync/syncView';
 import FolderConflictNotice from '../components/sync/FolderConflictNotice';
 import SyncResult from '../components/sync/SyncResult';
+import { Glyph, Tally } from '../components/sync/SyncMarks';
 import SyncTargets from '../components/sync/SyncTargets';
 import ListingSettingsNotice from '../components/sync/ListingSettingsNotice';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
@@ -92,29 +90,6 @@ import {
 import { invalidate } from '../lib/queryEvents';
 import { useSyncMatrix } from '../hooks/useSyncMatrix';
 
-/** A row's status mark; kept and conflicting rows leave the target's copy alone. */
-const GLYPH: Record<RowIcon, typeof Plus> = {
-  add: Plus,
-  adopt: Import,
-  update: RefreshCw,
-  remove: Minus,
-  kept: Minus,
-  conflict: TriangleAlert,
-};
-const glyph = (icon: RowIcon) => {
-  const Icon = GLYPH[icon];
-  return (
-    <span className={`ss-glyph ${icon}`}>
-      <Icon size={icon === 'update' || icon === 'conflict' ? 12 : 13} strokeWidth={2.25} />
-    </span>
-  );
-};
-const TONE: Partial<Record<RowIcon, string>> = {
-  add: 'text-ok',
-  update: 'text-link',
-  remove: 'text-bad',
-  kept: 'text-ink-3',
-};
 const PART_LABEL: Record<Part, string> = {
   skill: 'Skills',
   agent: 'Agents',
@@ -138,35 +113,6 @@ const PARTS = Object.keys(PART_LABEL) as Part[];
 const ALL_PARTS = new Set(PARTS);
 /** A section shows this many entries before a Show more row; a folder with more starts closed. */
 const OPEN_ROWS = 8;
-/** Reasons the status mark already says; a row shows only the ones that add something. */
-const IMPLIED = new Set([
-  'sync.row.newLink',
-  'sync.row.newCopy',
-  'sync.row.updateLink',
-  'sync.row.updateCopy',
-  'sync.row.prune',
-  'sync.row.extraCreate',
-  'sync.row.extraUpdate',
-  'sync.row.mcp.add',
-  'sync.row.mcp.update',
-  'sync.row.mcp.remove',
-  'sync.row.hooks.add',
-  'sync.row.hooks.update',
-  'sync.row.hooks.remove',
-]);
-/** "2 new · 3 updated": the marks of a set of rows, each in its mark's color. */
-function Tally({ marks }: { marks: Partial<Record<RowIcon, number>> }) {
-  const t = useT();
-  return (['add', 'update', 'remove', 'kept'] as const)
-    .filter((icon) => marks[icon])
-    .map((icon, n) => (
-      <Fragment key={icon}>
-        {n > 0 && <span className="text-ink-3"> · </span>}
-        <span className={TONE[icon]}>{t(`sync.sum.${icon}`, { count: marks[icon]! })}</span>
-      </Fragment>
-    ));
-}
-
 /** A target in an expanded list: its logo and name. */
 function TargetChip({ target, label }: { target: string; label: string }) {
   return (
@@ -246,6 +192,8 @@ export default function SyncPage() {
   const [listingError, setListingError] = useState('');
   const [outcome, setOutcome] = useState<SyncResponse | null>(null);
   const [failures, setFailures] = useState<SyncFailure[]>([]);
+  const [extraWarnings, setExtraWarnings] = useState<string[]>([]);
+  const [hookWarnings, setHookWarnings] = useState<string[]>([]);
   // Items the last run wrote, for the summary that replaces the list once it empties.
   const [written, setWritten] = useState(0);
   const [stopping, setStopping] = useState('');
@@ -402,11 +350,15 @@ export default function SyncPage() {
     setListingError('');
     setOutcome(null);
     setFailures([]);
+    setExtraWarnings([]);
+    setHookWarnings([]);
     setWritten(0);
     try {
       const {
         resources: result,
         failures: failed,
+        extraWarnings: extrasWarned = [],
+        hookWarnings: hooksWarned = [],
         listingError: listingFailed = '',
       } = await runSync({
         resources:
@@ -423,6 +375,8 @@ export default function SyncPage() {
       });
       setOutcome(result ?? null);
       setFailures(failed);
+      setExtraWarnings(extrasWarned);
+      setHookWarnings(hooksWarned);
       setListingError(listingFailed);
       if (failed.length > 0)
         toast(t(plural('sync.toast.failed', failed.length), { count: failed.length }), 'warning');
@@ -432,14 +386,7 @@ export default function SyncPage() {
         toast(t('sync.toast.done'), 'success');
       }
     } catch (err) {
-      const message = (err as Error).message;
-      setRunError(
-        message === MCP_CHANGED
-          ? t('sync.mcpChanged')
-          : message === HOOKS_CHANGED
-            ? t('sync.hooksChanged')
-            : message,
-      );
+      setRunError(runErrorText(t, err));
     } finally {
       setRunning(false);
       void invalidate(queryClient, 'syncRan');
@@ -450,8 +397,13 @@ export default function SyncPage() {
   const syncedTargets = new Set(
     (outcome?.results ?? []).map((r) => r.target).filter((name) => !failedTargets.has(name)),
   ).size;
-  // Force shows where it matters: an edited copy, or a failure it would fix.
-  const showForce = edited > 0 || force || failures.some((f) => f.conflict);
+  // Force shows where it matters: an edited copy, a failure it would fix, or
+  // extras files kept for an empty source folder, which the preview does not list.
+  const showForce =
+    edited > 0 ||
+    force ||
+    failures.some(forceFixes) ||
+    extraWarnings.some((w) => w.includes(', which is empty'));
   const lastFailed = !outcome && !!last && last.status !== 'ok';
   const lastFailedNames: string[] = Array.isArray(last?.args?.failed_targets)
     ? last.args.failed_targets
@@ -497,23 +449,14 @@ export default function SyncPage() {
       : null;
   };
 
-  /** Why a row changes, when its status mark does not already say it. */
-  const reason = (r: ChangeRow) => {
-    if (r.text && !IMPLIED.has(r.text)) return t(r.text);
-    if (!r.detail) return '';
-    if (r.part === 'mcp') return describeMessage(t, r.detail);
-    if (r.part === 'hooks') return hookMessage(t, r.detail);
-    return r.detail;
-  };
-
   const itemRow = (i: SyncItem, name: string, nested = false) => {
     const { row: r, group: g } = i;
     const changes = changesFor(i);
-    const why = reason(r);
+    const why = rowReason(t, r);
     const tone = r.icon === 'conflict' || (r.edited && force) ? 'text-warn' : 'text-ink-2';
     const body = (
       <>
-        {glyph(r.icon)}
+        <Glyph icon={r.icon} />
         <span className="flex min-w-0 max-w-[55%] shrink-0 font-mono font-semibold">
           {g.part === 'extra' && r.name !== g.name && (
             <span className="shrink-0 whitespace-pre font-normal text-ink-3">{`${g.name} / `}</span>
@@ -1006,7 +949,7 @@ export default function SyncPage() {
       <div className="ss-calm contents">
         <SyncResult
           failures={failures}
-          warnings={otherWarnings(outcome)}
+          warnings={[...otherWarnings(outcome), ...extraWarnings, ...hookWarnings]}
           synced={syncedTargets}
           force={force}
           onForce={() => setForce(true)}

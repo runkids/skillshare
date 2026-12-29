@@ -191,7 +191,7 @@ skillshare sync
 `.git` ファイルを持つ Git worktree と submodule もチェックアウトです。`update --all` はそれらをスキップし、ダッシュボードは更新を拒否します。
 
 :::warning update は実際のチェックアウトを変更します
-`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみローカルの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
+`skillshare update _dev-skills` は隔離された候補を準備・監査し、承認されたリビジョンを `~/code/dev-skills` に公開します。拒否時は実際のチェックアウトを変更しません。`skillshare update _dev-skills --force` は候補の公開時にのみ未コミットの変更を破棄します。`skillshare update --all` は `--force` を指定しても、たどられたリンクを警告付きでスキップします。名前を指定して update してください。`skillshare install <url> --track --update` は引き続き、コミットされていない変更があるたどられたチェックアウトを拒否します。先にコミットするか stash してください。ダッシュボードは強制再試行を含め、たどられた Git チェックアウトを更新しません。ユーザーが管理してください。
 :::
 
 #### 安全ガード {#safety-guards}
@@ -243,6 +243,23 @@ skillshare sync
 - 再登録は不要です。ドライブをマウントして `skillshare sync` を再実行してください。
 
 マウントパスはセッション間で同じでなければなりません。macOS では `/Volumes/<name>` なので、ボリューム名を固定してください。Windows では、接続のたびにドライブレターが変わるとジャンクションが誤った場所を指したままになります。ディスクの管理で固定のドライブレターを割り当てるか、代わりにマウントされたフォルダーのパスを使用してください。
+
+#### 空の Source フォルダー {#empty-source-folders}
+
+ドライブは、Source フォルダーそのものや、`skills/nas/` のようなその中のフォルダーにマウントすることもできます。マウントされていないとき、そのフォルダーは残っていますが中身は空です。`sync` にはこれと、手動で削除した Skill、Agent、extras のファイルとの区別がつかないため、空の Source フォルダーを指す Target のリンクとコピーは残し、そのフォルダー名を示す警告を出力します。
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- それ以外は通常どおり sync され、他の孤立したものは引き続き prune されます。Skill と Agent については、`diff` とダッシュボードの Sync ページにもそのフォルダー名が表示されます。`doctor` はそれらのリンクを警告として一覧表示します（コピーは対象外です。extras では Target フォルダー直下のリンクだけが対象です）。
+- Source 内の空のフォルダーにあった Skill については、インストールメタデータと project の `skills:` エントリも保持されます。
+- `skillshare uninstall`、`skillshare move`、`skillshare update --prune` は、処理の結果空になったフォルダーを削除するため、次の `sync` は通常どおり prune します。リンクしたフォルダーや実際のマウントポイントは、空になっても削除できません。その場合は、`uninstall` の出力にあるとおり `sync --force` を使ってください。`skillshare uninstall agents` と、memory のノートの削除や移動でも、空になったフォルダーは削除されます。最後の memory ノートを削除した後は、`sync extras --force` を実行してください。フォルダー内の最後のファイルを手動で削除した場合は、そのフォルダーも削除してください。
+- `sync --force` の対象は Skill だけです。Agent には `sync agents --force`、extras には `sync extras --force`、すべてには `sync --all --force` を使ってください。いずれも、Target 側で編集したファイルや、Source のものと同じ名前で Target に追加したファイルを置き換えます。
+- Source フォルダー全体をリンクする symlink モードでは、Source 直下に空のフォルダーが1つでもあると、`target remove` は実行を拒否します。使わなくなったフォルダーを削除するか、`--force` を付けてください。`--force` は残りの Skill をコピーし直します。
+- ファイルが1つでもあるフォルダーは、隠しファイルであっても空ではありません。
+- 権限などの理由で読み取れないフォルダーについても、Target のリンクとコピー、インストールメタデータは保持されます。Skill とコピーされた Agent については、警告に `which cannot be read` と表示されます。フォルダーの中身がわからないため、`--force` を付けても削除されません。読み取れるようにしてからもう一度 sync するか、使わなくなったフォルダーであれば削除してください。
+- `copy` モードの extra はもともと prune されないため、変わりません。ファイルリンクを使えないためにコピーされる flatten の extra は、Source フォルダー全体が空の場合にだけファイルを残します。
 
 #### リンク経由の書き込み {#writes-through-the-link}
 
@@ -364,7 +381,7 @@ targets:
 
 `cli` が変えるのは、plugin のインストールと削除に使うプログラムだけです。Skill、Agent、MCP サーバーはこれまでどおり `config_dir` に書き込まれます。
 
-`mode`、`include`、`exclude` などの Target 設定は、他の Target と同じように機能します。自分で書いた `skills.path` や `agents.path` は、導き出されたパスより優先されます。Target 名は [MCP Target](/docs/reference/commands/mcp#accounts) としても使えます。それらのリソースが対応する Agent では、[plugin Target](/docs/reference/commands/plugin#accounts) や [hooks Target](/docs/reference/commands/hooks#accounts) にもなります。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin の sync には対応しません。その Extensions タブはネイティブモジュールを一覧表示し、ネイティブのバージョン、ファイルの識別情報、設定スコープが検証された場合にのみ[選択の編集](/docs/reference/commands/plugin#omp)を提供します。実行時の状態モニターではありません。
+`mode`、`include`、`exclude` などの Target 設定は、他の Target と同じように機能します。自分で書いた `skills.path` や `agents.path` は、導き出されたパスより優先されます。Target 名は [MCP Target](/docs/reference/commands/mcp#accounts) としても使えます。それらのリソースが対応する Agent では、[plugin Target](/docs/reference/commands/plugin#accounts) や [hooks Target](/docs/reference/commands/hooks#accounts) にもなります。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応し、`config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` である場合は plugin の target にもなります。その Extensions タブはネイティブモジュールを一覧表示し、ネイティブのバージョン、ファイルの識別情報、設定スコープが検証された場合にのみ[選択の編集](/docs/reference/commands/plugin#omp)を提供します。実行時の状態モニターではありません。
 
 #### ツールが読むファイル {#target-instructions}
 
@@ -404,7 +421,7 @@ targets:
       - prompts/review.md
 ```
 
-各エントリはツールのフォルダーからの相対パスです。pi の場合、グローバル Config では `~/.pi/agent`、
+各エントリはツールのフォルダーからの相対パスです。pi の場合、グローバル Config では `~/.pi/agent`（または `PI_CODING_AGENT_DIR` が指すフォルダー）、
 プロジェクトでは `.pi` です。サブフォルダーを指定できますが、そのフォルダーの外には出られません。
 絶対パス、`..`、フォルダーの外を指すリンクを含むフォルダーは拒否されます。このフォルダーはツール自身の
 Config フォルダーで、codex なら `~/.codex`、アカウントなら [`config_dir`](#agent-config-dir) です。
@@ -617,6 +634,9 @@ Source Skill
 
 **モード横断のマッチング:** `targets: [claude]` は、グローバルの Target `claude` とプロジェクトの
 Target `claude` の両方にマッチします。同じ AI CLI を指しているためです。
+別のツールは、同期するモードでデフォルトの skills フォルダが同じ場合にのみマッチします。
+たとえば `targets: [cursor]` は、どちらも `.agents/skills` を使うプロジェクトでは `codex` にも
+マッチしますが、グローバルではマッチしません。
 [対応する Target](/docs/reference/targets/supported-targets) を参照してください。
 
 :::tip
@@ -743,12 +763,12 @@ projects:
 
 - **共有フォルダーへの書き込みは1回だけ。** 複数のツールが同じ project フォルダーを読む場合（`cursor` と `codex` はどちらも `.agents/skills` を読む）、それらは1つの sync Target にまとまります。
 - **出力での名前表記。** `sync`、`status`、`diff`、`doctor`、`backup` は project の Target を `<name>@<target>`（例: `shop-web@claude`）の形で表示します。`name` に `@`、`/`、`\` は使えず、2つの project で同じ名前は共有できません。
-- **Agent** は project 用の Agent フォルダーを持つツールにのみ書き込まれます。`agents` があり `skills` がない project は Agent だけを sync します。
+- **Agent** は project 用の Agent フォルダーを持つツールにのみ書き込まれます。`cursor` と `muse` を両方指定すると、先に書いたツールの Agent フォルダーにのみ書き込まれます。`agents` があり `skills` がない project は Agent だけを sync します。
 - **見つからないフォルダーはスキップされます。** グローバルの Skill 同期では、見つからない project フォルダーの数を 1 件の警告にまとめ、移動または削除した project を再作成しません。`skillshare project list` で全件を確認するか、`skillshare project list --json` で各項目の `missing` フィールドを取得できます。
 - **`target` と `collect` は project に触れません。** `skillshare target` は `targets` セクションのみを一覧・編集し、`collect` は project 自身の Skill を Source に取り込みません。[`skillshare project`](/docs/reference/commands/project) でプロジェクトの追加・編集・同期・削除を行うか、ダッシュボードの **プロジェクト** ページを使用してください。
 - `targets` フロントマターフィールドを持つ Skill はツールと照合されるため、`targets: [claude]` は `shop-web@claude` に届きます。
 - **`git_exclude: true`** は、sync がフォルダーに配置したものを checkout の `.git/info/exclude` に載せ、このマシンの `git status` に表示されないようにします。[`projects_git_exclude`](#projects-git-exclude) がオンのとき、`false` で 1 つの project だけオフにできます。[sync したファイルを git status に出さない](/docs/reference/commands/project#git-exclude)を参照してください。
-- **`extras`** は project に属する [extras](#extras) で、フィールドはトップレベルのものと同じです。`source` のデフォルトは extras の Source 配下の `projects/<name>` で、相対 `source` は extras の Source を基準に解決されます。`targets` のデフォルトはフォルダーで、相対 `path` はフォルダーを基準に解決され、フォルダーの外には出られません。ディレクトリの extra はフォルダー自体に `symlink` モードを使えません。フォルダーがリンクに置き換わってしまうためです。ほかの extras と一緒に（`sync --all`、`sync extras`）、また project と一緒に（`project sync`、`--sync`）`<name>@<extra>`（例: `api-server@instructions`）として sync され、extras だけを宣言した project も対象です。見つからないフォルダーには配置されません。project の名前を変更すると、デフォルトの `source` も名前に合わせて移動するため、1 つのフォルダーを使い続けるには `source` を設定してください。project とともにこのマシンのレジストリへ移動し、また戻ります（`project localize`、`project share`）。`project show` で一覧でき、`project remove` でフォルダーから取り除かれます。source のフォルダーに project の extra の source が含まれるトップレベルのディレクトリ extra は、その project のファイルまで sync してしまうため、sync は拒否します。`projects` という名前のトップレベルの extra は、どちらかが `source` を設定していない限りこれに該当します。`skillshare extras` では `<project>@<extra>` という名前で、ダッシュボードでは project の **Extras** タブで編集できます。Target のパスは project フォルダーからの相対パスです。[project の Extras](/docs/reference/commands/extras#project-extras) を参照してください。
+- **`extras`** は project に属する [extras](#extras) で、フィールドはトップレベルのものと同じです。`source` のデフォルトは extras の Source 配下の `projects/<name>` で、相対 `source` は extras の Source を基準に解決されます。`targets` のデフォルトはフォルダーで、相対 `path` はフォルダーを基準に解決され、フォルダーの外には出られません。ディレクトリの extra はフォルダー自体に `symlink` モードを使えません。フォルダーがリンクに置き換わってしまうためです。ほかの extras と一緒に（`sync --all`、`sync extras`）、また project と一緒に（`project sync`、`--sync`）`<name>@<extra>`（例: `api-server@instructions`）として sync され、extras だけを宣言した project も対象です。見つからないフォルダーには配置されません。project の名前を変更すると、`source` のない各 extra に `source: projects/<old name>` が書き込まれるため、同じフォルダーを使い続けます。後から別の project に古い名前を付けると、デフォルトで同じフォルダーになるため、分けるにはどちらかに `source` を設定してください。project とともにこのマシンのレジストリへ移動し、また戻ります（`project localize`、`project share`）。`project show` で一覧でき、`project remove` でフォルダーから取り除かれます。source のフォルダーに project の extra の source が含まれるトップレベルのディレクトリ extra は、その project のファイルまで sync してしまうため、sync は拒否します。`projects` という名前のトップレベルの extra は、どちらかが `source` を設定していない限りこれに該当します。`skillshare extras` では `<project>@<extra>` という名前で、ダッシュボードでは project の **Extras** タブで編集できます。Target のパスは project フォルダーからの相対パスです。[project の Extras](/docs/reference/commands/extras#project-extras) を参照してください。
 
 同じフォルダーの MCP サーバーは、同じフォルダーをキーとして [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) に一覧されます。`global: false` のサーバーは、`use` に列挙したフォルダーにのみ読み込まれます。[選んだ project とサーバーを共有する](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)を参照してください。手順は[多数の Project を 1 つの Config で](/docs/how-to/recipes/many-projects-one-config)を参照してください。
 
@@ -867,6 +887,8 @@ bundles:
 各 bundle が書き込んだ内容（所有権、コミット、ハッシュ）は、このファイルではなくマシンローカルの state に保存されます。ファイルは手で編集せず `plugin unpack` で編集してください。無効なエントリがあると、`plugin check` と `plugin update` は失敗し、`plugin list` は警告し、いずれもそのエントリを名指しします。
 
 ### `ignore`
+
+スキルの検出時には、`ignore` の設定にかかわらずスキル内の `node_modules` をスキップします。依存パッケージの `SKILL.md` は独立したスキルとして扱われません。依存ファイルをコピーから除外するには、`ignore` に `**/node_modules/**` を残してください。リンクからは元のファイルを読めるため、`audit` は引き続き検査します。
 
 Sync 中にスキップするファイルの glob パターン。`diff` も copy モードのターゲットを比較するとき、同じファイルを除外します。
 
@@ -1048,7 +1070,7 @@ audit:
 | `strict` | `HIGH` | `global` | セキュリティを重視するチーム向けのより厳格なブロック |
 | `permissive` | `CRITICAL` | `legacy` | 助言のみ、最小限のブロック |
 
-**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順位:** CLI フラグ → プロジェクト Config → グローバル Config → プロファイルのデフォルト。
 
@@ -1147,19 +1169,30 @@ git_root: skills
 skillshare init --git-root <scope>   # グローバルモード。cwd がプロジェクトの場合は -g を追加
 ```
 
-これは新しいスコープディレクトリに git リポジトリを初期化し（すでにある場合はそれを再利用し）、
-`git_root` を Config に永続化し、`--remote` を要求したりプロンプトを表示したりしません。ただし、
-既存のリポジトリを**移動しません** — スコープの切り替えは「別のディレクトリのバージョン管理を
-開始する」ことであり、「履歴を再配置する」ことではありません。
+このコマンドは新しいスコープディレクトリに git リポジトリを作成し（すでにある場合は再利用し）、`git_root` を Config に永続化し、
+`--remote` を要求したりプロンプトを表示したりしません。既存のリポジトリは移動しません — スコープの切り替えは
+「別のディレクトリのバージョン管理を開始する」ことであり、「履歴を再配置する」ことではありません。
 
-- **新しい履歴** — `skillshare init --git-root <scope>` は新しいスコープディレクトリに空の
-  リポジトリを初期化します。
-- **履歴を保持** — 先に `mv <old-scope>/.git <new-scope>/.git` を実行してから、
-  `skillshare init --git-root <scope>` を実行してスコープを記録します。
+- **新しい履歴** — 上記のコマンドを実行します。既存のリポジトリが `root` にある場合の `skills` のように、
+  スコープディレクトリがすでに別のリポジトリの内側にある場合、このコマンドはそこにリポジトリを作成しません。
+  その場合は、先に `git init` を実行してください。
 
-`config.yaml` 内の `git_root` を直接編集することもできます。`git_root` がリポジトリのないディレクトリを
-指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は解決に必要な
-正確な `skillshare init` / `mv` コマンドを含む「Git root mismatch」エラーを表示します。
+  ```bash
+  git init "<scope-dir>"
+  # Git に user.name と user.email がない場合のみ。ないと commit が失敗する
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **履歴を保持** — `git_root` をリポジトリのあるスコープのままにするか、そのスコープに戻します。
+  `.git` を別のスコープのディレクトリに移動しないでください。リポジトリ内のファイルパスは
+  スコープのディレクトリからの相対パスなので、移動すると次の `push` でリモートのファイルが削除または移動されます。
+
+`config.yaml` 内の `git_root` を直接編集することもできます。変更方法にかかわらず、`git_root` がリポジトリのないディレクトリを
+指していて、別のスコープディレクトリにリポジトリがある場合、`commit`/`push`/`pull` は「Git root mismatch」
+エラーを表示します。このエラーは、既存のリポジトリを使い続けるための `git_root` の値を常に提示し、
+`skillshare init --git-root <scope>` で新しいリポジトリを作成できる場合はそのコマンドも提示します。
 
 :::note グローバルモードのみ
 `git_root` はグローバルモードにのみ適用されます。プロジェクトモードは `.skillshare/` ディレクトリを
@@ -1262,8 +1295,13 @@ skillshare sync
 ### Config をリセットする
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# ターゲットのバックアップに config.yaml は含まれません。元の設定を保管し、同期前に MCP、フック、extras、フィルターを戻してください。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

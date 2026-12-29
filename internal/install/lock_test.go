@@ -1,6 +1,12 @@
 package install
 
-import "testing"
+import (
+	"fmt"
+	"path/filepath"
+	"testing"
+
+	"skillshare/internal/testutil"
+)
 
 func TestLockCommitFor(t *testing.T) {
 	const sha = "8f14e45fceea167a5a36dedd4bea2543ce848564"
@@ -71,4 +77,45 @@ func TestMoveLockPins_SwapAndChain(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Only a locked commit fetched from origin is recorded as upstream's. One the
+// checkout already has may be the user's, which update --force must keep. A
+// partial clone, as from GitHub, fetches a missing commit without being asked.
+func TestResetTrackedToCommit_RecordsOnlyFetchedCommits(t *testing.T) {
+	for _, partial := range []bool{false, true} {
+		t.Run(fmt.Sprintf("partial=%v", partial), func(t *testing.T) {
+			base := t.TempDir()
+			testutil.SetIsolatedXDG(t, base)
+			remote := testutil.SetupBareRemoteRepo(t, base)
+			testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"SKILL.md": "# demo\n"})
+			seed, repo := filepath.Join(base, "seed-main"), filepath.Join(base, "repo")
+			testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "removed later")
+			testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+			removed := testutil.RunGit(t, seed, "rev-parse", "HEAD")
+			testutil.RunGit(t, seed, "reset", "--hard", "HEAD~1")
+			testutil.RunGit(t, seed, "push", "--force", "origin", "HEAD:main")
+			clone := []string{"clone"}
+			if partial {
+				testutil.RunGit(t, remote, "config", "uploadpack.allowFilter", "true")
+				clone = append(clone, "--filter=blob:none")
+			}
+			testutil.RunGit(t, "", append(clone, fileURL(remote), repo)...)
+			testutil.ConfigureGitUser(t, repo)
+			testutil.RunGit(t, repo, "commit", "--allow-empty", "-m", "own")
+			own := testutil.RunGit(t, repo, "rev-parse", "HEAD")
+
+			for _, sha := range []string{removed, own} {
+				if err := resetTrackedToCommit(repo, sha, nil); err != nil {
+					t.Fatal(err)
+				}
+				if head := testutil.RunGit(t, repo, "rev-parse", "HEAD"); head != sha {
+					t.Fatalf("head = %s, want %s", head, sha)
+				}
+			}
+			if got := testutil.RunGit(t, repo, "for-each-ref", "--format=%(refname)", LockedCommitRefs); got != LockedCommitRefs+removed {
+				t.Errorf("recorded %q, want only %s", got, removed)
+			}
+		})
+	}
 }

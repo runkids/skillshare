@@ -183,11 +183,11 @@ skillshare uninstall _team-skills
 2. ディレクトリをゴミ箱に移動します（7 日間保持）
 3. 次の `sync` で Target からシンボリックリンクが削除されます
 
-Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。
+Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。 project mode については[フォルダーのない Skill](../reference/commands/uninstall.md#skills-without-a-folder)を参照してください。
 
 checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
-Global mode では、`unlink` はそのリンク名に対応する tracked リポジトリの記録と監査の承認記録も削除します。リンク先の内容は変更しません。
+`unlink` はそのリンク名とその配下のインストール記録、監査の承認記録、target の上書き設定も削除します。リンク先の内容は変更しません。Project mode では `config.yaml` のエントリと `skills.lock.json` の固定は残るため、宣言済みの Skill のフォルダーがなければ、後の `install -p` で再びインストールされることがあります。同じ名前でリンクした別のフォルダーに入ることもあります。
 
 ---
 
@@ -213,7 +213,7 @@ skillshare sync
 skillshare update team-skills -p
 skillshare sync
 
-# Force update (discard local changes)
+# Force update (discard uncommitted changes)
 skillshare update team-skills -p --force
 
 # Uninstall

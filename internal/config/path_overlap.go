@@ -164,23 +164,42 @@ type SkillsFolderConflict struct {
 // folder's contents and are not a conflict. universal is kept when it is in
 // the group, otherwise the alphabetically first target. A project target that
 // syncs no skills is kept before either.
-func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode string) []SkillsFolderConflict {
+//
+// One folder can be reached through a link, so links are followed. A folder
+// that links to sourcePath is what symlink mode made, not a shared one: the
+// next sync in another mode replaces it with a folder of its own.
+func SkillsFolderConflicts(targets map[string]TargetConfig, defaultMode, sourcePath string) []SkillsFolderConflict {
+	source := sourcewalk.Canonical(sourcePath)
+	linked := make(map[string]string) // folder as configured → where it leads
+	for _, tc := range targets {
+		sc, folder := tc.SkillsConfig(), skillsFolder(tc)
+		// Symlink mode does not write through a link at its folder.
+		if folder == "" || !sc.IsEnabled() || cmp.Or(sc.Mode, defaultMode) == "symlink" {
+			continue
+		}
+		if leads := sourcewalk.Canonical(folder); !utils.PathsEqual(leads, source) {
+			linked[folder] = leads
+		}
+	}
+
 	byFolder := make(map[string][]string)
 	for name, tc := range targets {
 		if !tc.SkillsConfig().IsEnabled() {
 			continue
 		}
 		if folder := skillsFolder(tc); folder != "" {
+			folder = cmp.Or(linked[folder], folder)
 			byFolder[folder] = append(byFolder[folder], name)
 		}
 	}
 
 	var out []SkillsFolderConflict
-	for folder, names := range byFolder {
+	for _, names := range byFolder {
 		if len(names) < 2 {
 			continue
 		}
 		sort.Strings(names)
+		folder := skillsFolder(targets[names[0]])
 		first := targets[names[0]]
 		differ := false
 		for _, n := range names[1:] {

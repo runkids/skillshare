@@ -52,14 +52,14 @@ func setAsideInSource(sourceDir, destPath string, follow *sourcewalk.Follow) (re
 	return restore, discard, nil
 }
 
-// swapStagedIntoSource replaces destPath, below the skills source sourceDir,
+// SwapStagedIntoSource replaces destPath, below the skills source sourceDir,
 // with the staged directory. The rename crosses the source's edge, so the
 // in-source side is checked through the handle first. Only a cross-device
 // rename falls back to a copy, and that copy also goes through the handle;
 // every other failure, a refused link included, is returned as is. The old
 // skill is kept under a sibling name until replacement succeeds and restored
 // if copying or moving fails.
-func swapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk.Follow) error {
+func SwapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk.Follow) error {
 	src, err := sourcefs.Open(sourceDir, follow)
 	if err != nil {
 		return err

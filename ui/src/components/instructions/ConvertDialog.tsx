@@ -154,11 +154,11 @@ export default function ConvertDialog({
                     disabled={busy || !data.convert.includes(m)}
                     className={`flex gap-2.5 rounded-[var(--r-inner)] px-3 py-2.5 text-left disabled:opacity-60 ${on ? 'bg-sunken' : ''}`}
                   >
-                    <span className={`ss-chk rad mt-0.5 shrink-0 ${on ? 'on' : ''}`} />
+                    <span className={`ss-chk rad ${on ? 'on' : ''}`} />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className={`text-[13px] ${on ? 'font-semibold' : ''}`}>
                         {t(`instructions.convert.method.${m}`, { file })}
-                        {m === 'import' && (
+                        {m === 'import' && !blocked && (
                           <span className="text-[12px] font-normal text-ok">
                             {' '}
                             · {t('instructions.convert.recommended')}
@@ -174,7 +174,10 @@ export default function ConvertDialog({
                         <span className="text-[12px] text-ink-3">
                           {t(`instructions.convert.blocked.${blocked}`, {
                             file,
-                            name: data.target,
+                            name:
+                              blocked === 'no_import'
+                                ? (data.no_import ?? data.target)
+                                : data.target,
                           })}
                         </span>
                       )}

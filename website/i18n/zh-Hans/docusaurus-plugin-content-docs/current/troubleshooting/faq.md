@@ -40,11 +40,11 @@ skillshare sync
 
 Skill Source **内部**的链接则另当别论。默认情况下，发现阶段会忽略第一层的链接，`skillshare doctor` 会将它们报告为未跟随。在全局或项目配置中设置 `follow_source_links: true`，即可通过直接位于该 Source 根目录下的目录链接来发现 Skill，仅限一层。[`skillshare link <path>`](../reference/commands/link.md) 会先检查再创建这样的链接。更深层的链接在发现阶段不会被跟随。安全防护、经由链接的写入以及 Windows junction 的指引，参见 [Configuration — `follow_source_links`](../reference/targets/configuration.md#follow_source_links)。
 
-对于像 `_dev-skills` 这样被链接的 tracked repo，`skillshare update _dev-skills` 会在真实的 checkout 中运行 git，`--force` 会重置该 checkout。`skillshare unlink _dev-skills` 只移除链接，从不移除 checkout。
+对于像 `_dev-skills` 这样被链接的 tracked repo，`skillshare update _dev-skills` 会在真实的 checkout 中运行 git，`--force` 还会丢弃其中未提交的更改。`skillshare unlink _dev-skills` 只移除链接，从不移除 checkout。
 
 ### 我可以把 Skill 放在外置硬盘上吗？
 
-可以，前提是 `follow_source_links: true`：把硬盘上的 checkout 链接到 Source 中（`skillshare link /Volumes/Work/dev-skills --enable`）。硬盘未挂载时，各命令会跳过该链接并给出警告，不删除任何内容：这些 Skill 的 Target 链接、副本和安装元数据都保持原样。挂载硬盘后再执行一次 `skillshare sync` 即可恢复。请保持挂载路径稳定（macOS 上为 `/Volumes/<name>`，Windows 上为固定盘符）。参见[外置硬盘上的 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)。
+可以，前提是 `follow_source_links: true`：把硬盘上的 checkout 链接到 Source 中（`skillshare link /Volumes/Work/dev-skills --enable`）。硬盘未挂载时，各命令会跳过该链接并给出警告，不删除任何内容：这些 Skill 的 Target 链接、副本和安装元数据都保持原样。挂载硬盘后再执行一次 `skillshare sync` 即可恢复。请保持挂载路径稳定（macOS 上为 `/Volumes/<name>`，Windows 上为固定盘符）。参见[外置硬盘上的 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)。挂载在 Source 文件夹或其中某个文件夹上的硬盘也可以：未挂载时，`sync` 会[保留空文件夹的 Skill](../reference/targets/configuration.md#empty-source-folders)。
 
 如果你用 dotfiles 管理工具对 `config.yaml` 做版本控制，可以考虑启用 `preserve_tilde_on_save: true`，让路径以 `~/...` 的形式保存，而不是绝对路径——参见 [Configuration](/docs/reference/targets/configuration#preserve_tilde_on_save)。
 
@@ -144,7 +144,7 @@ skillshare sync
 | **位置** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **触发条件** | `sync`、`target remove` | `uninstall` |
 | **还原方式** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自动清理** | 手动（`backup --cleanup`） | 7 天 |
+| **自动清理** | 每次 `sync` 之后（10 个快照、30 天、500 MB） | 7 天 |
 
 两者是互补的——backup 保护 Target 免受 sync 变更影响，trash 保护 Source 中的 Skill 不被意外删除。
 
@@ -207,7 +207,7 @@ targets:
 
 **需要留意的地方：**
 - **名称冲突**——如果两个工具都安装了同名 Skill，以最后一次 sync/install 为准。避免用两个工具安装同一个 Skill。
-- **copy 模式更激进**——在 copy 模式下（`skillshare target universal --mode copy`），skillshare 每次 sync 都会覆盖受管理的目录。如果 npx skills 在两次 sync 之间修改了同名 Skill，skillshare 会将其替换掉。merge 模式（默认）只创建 symlink，对共存来说更安全。
+- **copy 模式** — 如果其他工具编辑了副本，正常更新时会保留副本并发出警告。使用 `sync --force` 覆盖前，请先用 `skillshare diff` 检查。
 - **`npx skills list` 不会显示 skillshare 的 Skill**——npx skills CLI 是通过一个锁文件（`~/.agents/.skill-lock.json`）追踪安装内容的，而不是扫描目录。由 skillshare 同步的 Skill 不会出现在 `npx skills list -g` 中，但 Agent CLI **能**看到它们。
 - **其他 Agent 专属 Target 依然有用**——`universal` 和 `claude` 指向不同的路径（`~/.agents/skills` 与 `~/.claude/skills`）。同时选用两者是安全的，也不算多余。
 
@@ -247,6 +247,8 @@ targets:
 2. **检测模式**——判断是 symlink 模式还是 merge 模式
 3. **Unlink**——移除所有由 skillshare 管理的 symlink，并把 Source 内容以真实文件的形式复制回来。在 merge 模式下，只有指向 Source 目录的 symlink 会被移除；本地（非 symlink）的 Skill 会被保留。
 4. **更新配置**——从 config.yaml 中移除该 Target
+
+如果某个 source 文件夹无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 skill，因此除非加上 `--force`，该 Target 会被保留。`project remove` 也是如此。
 
 这就是为什么 `skillshare target remove` 是安全的，而 `rm -rf ~/.claude/skills` 会删掉你的 Source 文件。
 
@@ -321,9 +323,7 @@ description: Works everywhere
 ---
 ```
 
-**如果这个警告来自第三方 Skill**，说明该 Skill 作者使用了不受支持的写法。你可以：
-1. **忽略这个警告**——该 Skill 仍然能安装，只是不会自动过滤到特定 Target
-2. **Fork 并修复**——在该 Skill 的 `SKILL.md` 中移除或修正 `targets` 字段
+第三方 Skill 如果使用 `["*"]`，请改填需要的 Target 名称。修正或移除字段前，merge 和 copy 不会新增该 Skill。
 
 完整规范参见 [Skill Format — `targets`](/docs/understand/skill-format#targets)。
 
@@ -373,7 +373,7 @@ ignore:
 
 ### backup 会保留多久？
 
-默认情况下是无限期保留。用以下方式清理：
+每次 `sync` 会保留最近 10 个快照，移除超过 30 天的快照，并将总大小限制在 500 MB。最新的快照一定会保留。若要调整限制，请参阅 [`backup` 命令](/docs/reference/commands/backup)；也可以立即清理：
 ```bash
 skillshare backup --cleanup
 ```

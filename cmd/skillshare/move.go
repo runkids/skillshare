@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"skillshare/internal/config"
 )
 
 // moveOptions holds the parsed arguments of `skillshare move`.
@@ -74,7 +76,13 @@ func cmdMove(args []string) error {
 	quiet := newJSONUISuppressor(opts.json)
 	var m *moveMode
 	if mode == modeProject {
-		m, err = projectMoveMode(cwd, opts.dryRun)
+		var release func()
+		if release, err = lockProjectChange(cwd, opts.dryRun, opts.json); err == nil {
+			defer release()
+			m, err = projectMoveMode(cwd, opts.dryRun)
+		} else if !opts.dryRun {
+			logMoveOp(config.ProjectConfigPath(cwd), opts, "project", 0, start, err)
+		}
 	} else {
 		m, err = globalMoveMode()
 	}

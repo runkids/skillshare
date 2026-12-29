@@ -88,7 +88,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Per-agent targets:** the optional `targets` list restricts an agent to the listed targets (aliases such as `claude-code` match `claude`). Omit it to sync everywhere. Other frontmatter fields are passed through verbatim — skillshare does not translate them between tools unless the target uses an [extension](#extensions), so an agent written for one harness may not be understood by another. Use `targets` to keep a per-harness variant of the same agent side by side (for example `reviewer.md` with `targets: [claude]` and `reviewer-opencode.md` with `targets: [opencode]`).
+**Per-agent targets:** the optional `targets` name or list restricts an agent to the listed targets (aliases such as `claude-code` match `claude`). Another target matches only when its default agents folder is the same as a listed target's in the mode being synced (project or global); sharing a skills folder does not count. Omit it to sync everywhere. Other frontmatter fields are passed through verbatim — skillshare does not translate them between tools unless the target uses an [extension](#extensions), so an agent written for one harness may not be understood by another. Use `targets` to keep a per-harness variant of the same agent side by side (for example `reviewer.md` with `targets: claude` and `reviewer-opencode.md` with `targets: [opencode]`).
 
 **Naming rules:**
 - Filename determines the agent name: `tutor.md` = "tutor"
@@ -131,9 +131,11 @@ Agent sync supports all three modes, same as skills:
 
 | Mode | Behavior |
 |------|----------|
-| **merge** (default) | Per-file symlinks. Local agent files in the target are preserved. On Windows without Developer Mode, agents are copied instead and kept updated and pruned like links ([details](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
+| **merge** (default) | Per-file symlinks. Your own agent files in the target, and links to files elsewhere, are preserved. On Windows without Developer Mode, agents are copied instead and kept updated and pruned like links ([details](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
 | **symlink** | Entire agents directory symlinked. |
-| **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target are preserved. |
+| **copy** | Agent files copied as real files. Copies are tracked in `.skillshare-manifest.json`, so orphan cleanup removes only copies skillshare wrote and you have not edited; your own agent files in the target, and links to files elsewhere, are preserved. |
+
+When your own file, or a link that leads outside the agents source, already has an agent's name, sync keeps it and reports it as `kept local agents`. `skillshare sync agents --force` replaces it. In symlink mode, a link to another agents folder is kept the same way and reported as `kept the agents folder as it is`. A link whose file is gone is replaced. If the agents source moves to a new folder, such as through `agents_source`, and the old one stays in place, links into the old folder count as your own too, so run `sync agents --force` once. An [extension](#extensions) is different: when it converts an agent, it overwrites what has the name of its output.
 
 ```bash
 # Sync everything (skills + agents)
@@ -143,7 +145,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-Orphan cleanup works the same way — broken symlinks or copied files that no longer have a source are pruned automatically.
+Orphan cleanup works the same way — broken symlinks or copied files that no longer have a source are pruned automatically, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders).
 
 ### Converting agents with an extension {#extensions}
 
@@ -165,9 +167,11 @@ targets:
 - `extension` implies `copy` mode. Setting `mode: merge` or `mode: symlink` alongside it is an error.
 - Extensions are the same ones extras use: a bare name resolves under `~/.config/skillshare/extensions/` (`.skillshare/extensions/` in project mode), a path is used directly. See [Extension transforms](/docs/reference/commands/extras#extension-transforms) for the script contract.
 - When an extension changes the file extension, orphan cleanup follows the new name, so a leftover `tutor.md` copy is removed once the target gets `tutor.toml`.
-- A failing agent is reported and not written; the other agents still sync.
+- A failing agent is reported and not written; the other agents still sync. An earlier output recorded in `.skillshare-manifest.json` is removed, and so is a link to the agents source left from merge mode. Any other file stays, such as one you wrote or edited yourself, or an output from a version that kept no record.
 
 The web dashboard sets this from the target's **Agents** tab.
+
+OpenCode can fail to start if an agent uses text or a list for `tools`, such as `tools: Read, Grep`. Without an extension, merge and copy warn and skip that agent for OpenCode. Agents with a `tools` mapping or no `tools` field still sync. Whole-folder symlink mode leaves the folder unchanged, so switch to merge or copy and sync again if a link already exposes the incompatible file.
 
 **`opencode-agents`** converts Claude-style agents for [OpenCode](https://opencode.ai/docs/agents/). It keeps only the fields OpenCode documents (`description`, `mode`, `model`, `temperature`, `top_p`, `steps`, `permission`, `hidden`, `color`, `prompt`) and adds `mode: subagent` when `mode` is missing. It drops a `model` that isn't in `provider/model-id` form, and fails when `description` is missing. An agent that sets Claude's `tools:`, `disallowedTools:`, or `permissionMode:` fails instead of being guessed at: write an OpenCode variant with `permission:` and `targets: [opencode]`.
 
@@ -194,7 +198,8 @@ Rules:
 
 - Existing source agents are skipped by default
 - Use `--force` to overwrite existing source agents
-- `--json` implies `--force` and skips the confirmation prompt
+- `--json` skips the confirmation prompt; existing source agents still require `--force` to overwrite
+- Agents [disabled](#agentignore) in `.agentignore` or `.agentignore.local` are not collected, even with `--force`
 - Targets with an agent [extension](#extensions) hold converted files, so they are never collected: `--all` skips them and naming one is an error
 
 ---
@@ -244,6 +249,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# The same flags pick from a local folder
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```
@@ -252,7 +260,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI Commands
 
-Most commands accept a `agents` positional argument or `--kind agent` flag to scope to agents:
+To scope to agents, most commands accept an `agents` positional argument; `install`, `enable`, and `disable` use `--kind agent`:
 
 | Command | Example | What it does |
 |---------|---------|--------------|

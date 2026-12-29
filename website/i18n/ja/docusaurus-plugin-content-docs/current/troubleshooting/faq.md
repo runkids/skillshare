@@ -51,7 +51,7 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 を参照してください。
 
 `_dev-skills` のようにリンクされた Tracked リポジトリでは、`skillshare update _dev-skills` は
-実際のチェックアウトの中で git を実行し、`--force` はそのチェックアウトをリセットします。
+実際のチェックアウトで git を実行し、`--force` はその中の未コミットの変更も破棄します。
 `skillshare unlink _dev-skills` はリンクのみを削除し、チェックアウトは決して削除しません。
 
 ### Skill を外部ドライブに置けますか？
@@ -62,7 +62,9 @@ Skill の Source の **内部** にあるリンクは別の話です。デフォ
 リンク、コピー、インストールメタデータはそのまま残ります。ドライブをマウントして `skillshare sync` を
 再実行すれば再開できます。マウントパスは固定してください（macOS では `/Volumes/<name>`、Windows では
 固定のドライブレター）。[外部ドライブ上の Skill](../reference/targets/configuration.md#skills-on-an-external-drive)
-を参照してください。
+を参照してください。Source フォルダーやその中のフォルダーにマウントしたドライブも使えます。
+マウントされていない間、`sync` は
+[空のフォルダーの Skill を保持します](../reference/targets/configuration.md#empty-source-folders)。
 
 dotfiles 経由で `config.yaml` をバージョン管理している場合は、パスを絶対パスではなく
 `~/...` のまま保つために `preserve_tilde_on_save: true` を有効にすることを検討してください —
@@ -172,7 +174,7 @@ trash コマンドには `-p` フラグを使用してください。
 | **場所** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **トリガー** | `sync`、`target remove` | `uninstall` |
 | **復元方法** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **自動クリーンアップ** | 手動（`backup --cleanup`） | 7日 |
+| **自動クリーンアップ** | 毎回の `sync` の後（10 個のスナップショット、30 日、500 MB） | 7日 |
 
 これらは補完関係にあります — backup は Sync の変更から Target を保護し、trash は誤削除から
 Source の Skill を保護します。
@@ -248,10 +250,7 @@ Skill 単位の `targets` フィールドが適用されます。
 **注意すべきこと:**
 - **名前の衝突** — 両方のツールが同じ名前の Skill をインストールした場合、最後に sync/install
   した方が勝ちます。同じ Skill を両方のツールでインストールすることは避けてください。
-- **copy モードはより積極的** — copy モード（`skillshare target universal --mode copy`）では、
-  skillshare は sync のたびに管理下のディレクトリを上書きします。npx skills が sync の間に
-  同名の Skill を変更した場合、skillshare がそれを置き換えてしまいます。merge モード
-  （デフォルト）はシンボリックリンクを作成するだけなので、共存にはより安全です。
+- **copy モード** — 他のツールがコピーを編集した場合、通常の更新ではコピーを保持して警告します。置き換える場合は `sync --force` の前に `skillshare diff` で確認してください。
 - **`npx skills list` に skillshare の Skill は表示されない** — npx skills CLI はディレクトリを
   スキャンするのではなく、ロックファイル（`~/.agents/.skill-lock.json`）でインストールを追跡
   します。skillshare が Sync した Skill は `npx skills list -g` には表示されませんが、Agent CLI
@@ -302,6 +301,8 @@ targets:
    実ファイルとしてコピーし戻す。merge モードでは、Source ディレクトリを指すシンボリックリンク
    のみが削除され、ローカルの（非シンボリックリンクの）Skill は保持される
 4. **Config を更新する** — config.yaml から Target を削除する
+
+ドライブが接続されていないなどの理由でいずれかの source フォルダーを利用できない、または空の場合は、その Skill をコピーし戻すことができないため、`--force` を付けない限り Target は残ります。`project remove` も同じです。
 
 これが、`rm -rf ~/.claude/skills` は Source ファイルを削除してしまうのに対し、
 `skillshare target remove` が安全である理由です。
@@ -381,11 +382,7 @@ description: Works everywhere
 ---
 ```
 
-**この警告がサードパーティの Skill から出ている場合**、その Skill の作者が対応していない構文を
-使用しています。以下のいずれかができます。
-1. **警告を無視する** — Skill は引き続きインストールされ、特定の Target に自動フィルタリング
-   されないだけです
-2. **フォークして修正する** — Skill の `SKILL.md` から `targets` フィールドを削除または修正する
+サードパーティの Skill では、`["*"]` を必要な Target 名に置き換えてください。フィールドを修正または削除するまで、merge と copy は新規同期を行いません。
 
 完全な仕様は [Skill フォーマット — `targets`](/docs/understand/skill-format#targets) を
 参照してください。
@@ -436,7 +433,7 @@ ignore:
 
 ### バックアップはどのくらいの期間保持されますか？
 
-デフォルトでは無期限です。以下でクリーンアップしてください。
+`sync` のたびに、直近 10 個のスナップショットを残し、30 日を過ぎたものを削除し、合計サイズを 500 MB までに抑えます。最新のスナップショットは常に保持されます。上限の変更方法は [`backup` コマンド](/docs/reference/commands/backup)を参照してください。今すぐクリーンアップするには次を実行します。
 ```bash
 skillshare backup --cleanup
 ```
