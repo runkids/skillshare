@@ -117,6 +117,8 @@ merge モードでは、ドライブが接続されていないなどの理由�
 
 削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
 
+extras の `removed` に表示されるのは解除対象の Target だけです。たとえば、共有設定で `rules` を `.claude/rules` に配置し、ローカル設定で `.cursor/rules` を追加した場合、ローカル設定を削除すると `.cursor/rules` だけが解除されます。共有の Target は残り、`removed` には表示されません。dry run では何も変更せず、解除対象のうち存在する Target を、Skillshare が配置したファイルがなくても一覧表示します。
+
 削除しても、そのフォルダーの `mcp.projects` と `hooks.projects` のエントリーは残り、それぞれについて警告が表示されます。ダッシュボードの **Projects** ページにはフォルダーが表示されたままです。そこでもう一度削除するとこれらのエントリーも消えます。`config.yaml` を直接編集してもかまいません。
 
 CLI の edit は、外された Skill のパスも同じルールで切り離します。project の Skill が無効のままなら、名前変更や Agent 設定だけの編集を含む、どの CLI edit でも残っている Skill のパスを切り離します。ダッシュボードで以前に無効化した場合も同じで、コピーバックと存続している有効な Target によるパス所有のルールは引き続き適用されます。ダッシュボードでの保存は Skill を切り離しません。Agent のファイルはそのまま残ります。プレビューと結果には、削除・コピーバック・保持されたパスが列挙されます。残った Target のツールも読むフォルダーにコピーが残る場合（たとえば `goose` を残して `claude` を外したあとの `.claude/skills`）、edit とそのプレビューはそれを読む Target を警告で示します。それらのツールは、もう source に追従しないコピーを読み込み続けます。

@@ -117,6 +117,8 @@ skillshare project remove shop-web --yes --json
 
 移除時也會把該專案的 [extras](/docs/reference/targets/configuration#projects) 從資料夾中取走，效果與 `extras <project>@<extra> --remove-target <path> --prune` 相同：單一檔案 extra 的 target 會恢復成 Skillshare 取代之前的樣子，目錄 extra 會失去 sync 放入的檔案。`config.yaml` 中仍有宣告的 extras 會保留。dry run 會把它們列在 `removed` 中，但不會改動。
 
+對於 extras，`removed` 只列出將解除連結的 target。例如，共用設定將 `rules` 部署到 `.claude/rules`，本機覆寫設定又新增了 `.cursor/rules`。移除本機覆寫設定時只會清理 `.cursor/rules`。共用 target 會保留，不會列入 `removed`。試跑不會變更任何內容，會列出所有已存在且將解除連結的 target，即使其中沒有 Skillshare 放置的檔案。
+
 移除不會動到該資料夾在 `mcp.projects` 和 `hooks.projects` 底下的設定，並會逐一提出警告。Dashboard 的 **Projects** 頁會繼續列出該資料夾；在那裡再移除一次即可刪除這些設定，或直接編輯 `config.yaml`。
 
 CLI edit 會依相同規則分離被移出的 skill 路徑。只要專案的 skills 仍停用，任何 CLI 編輯（包括改名或僅修改 Agent 設定）也會分離其殘留的 skill 路徑，即使先前是在 Dashboard 中停用也一樣。複製回本機及保留存續且啟用的 target 所擁有路徑的規則仍然適用。Dashboard 儲存不會分離 skills。Agent 檔案會原地保留。預覽與結果會列出被移除、複製回來以及被保留的路徑。如果副本留在另一個存續 target 的工具也會讀取的資料夾裡（例如保留 `goose`、移出 `claude` 後的 `.claude/skills`），編輯及其預覽會警告哪些 target 讀取它：這些工具會繼續載入那些不再跟隨你的 source 的副本。

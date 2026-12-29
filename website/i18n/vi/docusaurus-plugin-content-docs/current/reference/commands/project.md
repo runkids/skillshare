@@ -116,7 +116,9 @@ Việc xóa tách skill trước khi xóa dự án. Một liên kết toàn thư
 
 Ở chế độ merge, nếu thư mục source, hoặc một thư mục trong đó như thư mục bạn đã thêm bằng [`link`](/docs/reference/commands/link), không khả dụng hoặc rỗng, ví dụ vì ổ đĩa của nó chưa kết nối, skill của nó không thể sao chép ngược lại. Việc xóa khi đó không thay đổi gì và thoát với lỗi. Hãy làm cho source khả dụng trở lại, hoặc thêm `--force` để xóa các liên kết và dự án mà không sao chép ngược những skill đó.
 
-Việc xóa cũng lấy [extras](/docs/reference/targets/configuration#projects) của dự án ra khỏi thư mục, như `extras <project>@<extra> --remove-target <path> --prune` làm: target của một extra một file trở lại như trước khi Skillshare thay thế nó, và một extra thư mục mất các file mà sync đã đặt vào. Các extra mà một khai báo còn lại trong `config.yaml` vẫn có sẽ ở lại. Một lần chạy thử liệt kê chúng dưới `removed` và để nguyên chúng.
+Việc xóa cũng lấy [extras](/docs/reference/targets/configuration#projects) của dự án ra khỏi thư mục, như `extras <project>@<extra> --remove-target <path> --prune` làm: target của một extra một file trở lại như trước khi Skillshare thay thế nó, và một extra thư mục mất các file mà sync đã đặt vào. Các extra mà một khai báo còn lại trong `config.yaml` vẫn có sẽ ở lại.
+
+Với extras, `removed` chỉ liệt kê các target bị gỡ. Ví dụ, nếu cấu hình chung đưa `rules` vào `.claude/rules` và cấu hình cục bộ thêm `.cursor/rules`, khi gỡ cấu hình cục bộ, chỉ `.cursor/rules` được dọn dẹp. Target chung được giữ lại và không xuất hiện trong `removed`. Chạy thử không thay đổi gì và liệt kê mọi target hiện có sẽ bị gỡ, ngay cả khi Skillshare chưa đặt file nào ở đó.
 
 Việc xóa để nguyên các mục của thư mục dưới `mcp.projects` và `hooks.projects` và cảnh báo về từng mục. Trang **Projects** của dashboard vẫn liệt kê thư mục; hãy xóa lại ở đó để xóa các mục đó, hoặc chỉnh sửa `config.yaml`.
 
