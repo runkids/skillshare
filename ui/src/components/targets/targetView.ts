@@ -14,7 +14,7 @@ export function targetHealth(target: Target): { state: TargetState; pending: num
   // With skills off the skills folder is not skillshare's, so its status says nothing about this target.
   if (target.skillsEnabled === false)
     return { state: agentPending > 0 ? 'pending' : 'synced', pending: agentPending };
-  const pending = Math.max(0, target.expectedSkillCount - target.linkedCount) + agentPending;
+  const pending = target.missingSkillCount + agentPending;
   switch (target.status) {
     case 'merged':
     case 'copied':
@@ -39,7 +39,9 @@ export function targetHealth(target: Target): { state: TargetState; pending: num
 export function previewReason(t: T, entry: SyncMatrixEntry, filtered: boolean) {
   switch (entry.status) {
     case 'skipped':
-      return t('sync.skipped.ambiguousVariant');
+      return entry.reasonCode === 'sync_matrix.opencode_tools'
+        ? t('sync.skipped.openCodeTools')
+        : t('sync.skipped.ambiguousVariant');
     case 'synced':
       return t(filtered ? 'targetDetail.reason.included' : 'targetDetail.reason.noFilter');
     case 'excluded':

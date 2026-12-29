@@ -96,5 +96,11 @@ A：不需要。只有建立者需要使用 `--config local`。團隊成員只�
 **Q：團隊成員可以額外安裝 skills 嗎？**
 A：可以。`skillshare install <repo> -p` 可正常運作。安裝的 skill 會存放在受 git 追蹤的 `.skillshare/skills/` 中，因此你可以 push 讓其他人使用。
 
+**Q：誰可以更新已安裝的 skill？**
+A：安裝它的人，因為安裝紀錄只留在那台機器上。團隊成員透過 `git pull` 取得新檔案。要共用的 skill 請不要用 `--track` 安裝：tracked repo 本身就是一個 Git checkout，無法 commit。
+
+**Q：我用舊版設定了 repo，團隊成員缺少已安裝的 skill，該怎麼辦？**
+A：從 `.skillshare/.gitignore` 刪除 `skills/<name>/` 這幾行，再與 skill 的檔案一起 commit。如果有成員安裝並改過同一個 skill，請先保存修改再 pull，因為 `git pull` 會覆寫被忽略的檔案。
+
 **Q：如果某位團隊成員想要不同的 skills 怎麼辦？**
 A：`.skillshare/skills/` 中的 skills 是共用的。若要真正個人化的 skills，請使用 [global mode](/docs/understand/project-skills)（`skillshare install <repo>`，不加 `-p`）。

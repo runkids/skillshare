@@ -1,6 +1,37 @@
 package memory
 
-import "os"
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/gofrs/flock"
+	"skillshare/internal/config"
+	"skillshare/internal/sourcefs"
+)
+
+// Lock outside the synced notes because renaming a draft replaces the note inode.
+// The first write may precede any backup that would create the state directory.
+func lockWrites() (*flock.Flock, error) {
+	state := config.ProjectStateDir()
+	if err := os.MkdirAll(state, 0700); err != nil {
+		return nil, err
+	}
+	lock := flock.New(filepath.Join(state, "memory-write.lock"))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
+	if err != nil || !ok {
+		_ = lock.Close()
+		if err == nil {
+			err = ctx.Err()
+		}
+		return nil, fmt.Errorf("memory write lock: %w", err)
+	}
+	return lock, nil
+}
 
 // commitNote publishes a prepared draft after backup and temporary-file writes.
 func commitNote(root, rel, draft, version string) error {
@@ -77,5 +108,15 @@ func removeNote(root, rel, version string) error {
 	if version == "" || latest.Version != version {
 		return ErrConflict
 	}
-	return os.Remove(path)
+	return removeFile(root, path)
+}
+
+// removeFile removes a note and the folders it leaves empty. Sync would keep the
+// target links of a note whose folder is empty.
+func removeFile(root, path string) error {
+	if err := os.Remove(path); err != nil {
+		return err
+	}
+	sourcefs.RemoveEmptyParents(root, path)
+	return nil
 }

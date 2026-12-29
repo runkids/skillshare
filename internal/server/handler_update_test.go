@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 )
 
@@ -177,6 +178,17 @@ func TestUpdateRegularSkill_LocallyModifiedIsSkippedWithoutForce(t *testing.T) {
 	result := s.updateRegularSkill("edited", skillPath, false, true, false)
 	if result.Action != "skipped" || !strings.Contains(result.Message, "(try force update)") {
 		t.Fatalf("got %q: %s, want skipped with a force hint", result.Action, result.Message)
+	}
+	s.skillsStore.Set("edited", &install.MetadataEntry{
+		Type:       "local",
+		Source:     t.TempDir(),
+		FileHashes: map[string]string{"SKILL.md": "sha256:original"},
+	})
+	for _, merge := range []bool{false, true} {
+		result := s.updateRegularSkill("edited", skillPath, false, true, merge)
+		if result.Action != "skipped" || result.Message != locallyModifiedLocalSource {
+			t.Fatalf("local path with merge=%t: got %+v", merge, result)
+		}
 	}
 }
 
@@ -561,5 +573,184 @@ func TestHandleUpdate_AllSkipsBundleSkills(t *testing.T) {
 
 	if len(items) != 1 || items[0].Name != "plain" {
 		t.Fatalf("results = %+v, want only plain", items)
+	}
+}
+
+// The dashboard updates an agent where it was installed, from its own file
+// even when another folder has an agent with the same name (#1570).
+func TestUpdateAgent_InFolders(t *testing.T) {
+	s, _ := newTestServer(t)
+	remote := t.TempDir()
+	initGitRepo(t, remote)
+	write := func(version string) {
+		t.Helper()
+		for _, dir := range []string{"core", "docs"} {
+			path := filepath.Join(remote, "agents", dir, "helper.md")
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("# "+dir+" "+version+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runGit(t, remote, "add", ".")
+		runGit(t, remote, "commit", "-m", version)
+	}
+	write("v1")
+	source, err := install.ParseSource("file://" + remote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverFromGit(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer install.CleanupDiscovery(discovery)
+	agentsDir := s.agentsSource()
+	for _, agent := range discovery.Agents {
+		if _, err := install.InstallAgentFromDiscovery(discovery, agent, filepath.Join(agentsDir, "team"), install.InstallOptions{Kind: "agent", SourceDir: agentsDir, SkipAudit: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.agentsStore, err = install.LoadMetadataWithMigration(agentsDir, install.MetadataKindAgent); err != nil {
+		t.Fatal(err)
+	}
+	write("v2")
+
+	for _, dir := range []string{"core", "docs"} {
+		if got := s.updateAgent("team/"+dir+"/helper", false, true, false); got.Action != "updated" {
+			t.Fatalf("%s: got %q: %s", dir, got.Action, got.Message)
+		}
+		if got, _ := os.ReadFile(filepath.Join(agentsDir, "team", dir, "helper.md")); string(got) != "# "+dir+" v2\n" {
+			t.Errorf("%s = %q, want its own v2", dir, got)
+		}
+	}
+	if stray, _ := filepath.Glob(filepath.Join(agentsDir, "*", "helper.md")); len(stray) != 0 {
+		t.Errorf("the update added files: %v", stray)
+	}
+}
+
+// An agent installed from a local folder updates from its file there; there is
+// no repository to clone.
+func TestUpdateAgent_LocalFolder(t *testing.T) {
+	s, _ := newTestServer(t)
+	pack := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upstream := filepath.Join(pack, "agents", "tutor.md")
+	write(upstream, "# v1\n")
+	source, err := install.ParseSource(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverLocal(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install.InstallAgentFromDiscovery(discovery, discovery.Agents[0], s.agentsSource(), install.InstallOptions{SourceDir: s.agentsSource()}); err != nil {
+		t.Fatal(err)
+	}
+	s.agentsStore = install.LoadMetadataOrNew(s.agentsSource())
+	installed := filepath.Join(s.agentsSource(), "tutor.md")
+
+	if got := s.updateAgent("tutor", false, true, false); got.Action != "up-to-date" {
+		t.Fatalf("unchanged source: %+v", got)
+	}
+	write(upstream, "# v2\n")
+	rr := httptest.NewRecorder()
+	s.handleCheckStream(rr, httptest.NewRequest(http.MethodGet, "/api/check/stream", nil))
+	if !strings.Contains(rr.Body.String(), "local source changed") {
+		t.Errorf("the check does not report the changed source: %s", rr.Body.String())
+	}
+	if got := s.updateAgent("tutor", false, true, false); got.Action != "updated" {
+		t.Fatalf("changed source: %+v", got)
+	}
+	if body, _ := os.ReadFile(installed); string(body) != "# v2\n" {
+		t.Errorf("installed agent = %q, want the new version", body)
+	}
+	write(upstream, "# v3\n")
+	write(installed, "# mine\n")
+	if got := s.updateAgent("tutor", false, true, false); got.Action != "skipped" || !strings.Contains(got.Message, "cannot be merged (try force update)") {
+		t.Errorf("edited agent: %+v", got)
+	}
+}
+
+func TestUpdateAgent_MissingLocalNamesake(t *testing.T) {
+	s, _ := newTestServer(t)
+	pack := t.TempDir()
+	for _, n := range []string{"a", "b"} {
+		dir := filepath.Join(pack, "agents", n)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "helper.md"), []byte("# "+n), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := install.ParseSource(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverLocal(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range discovery.Agents {
+		if _, err := install.InstallAgentFromDiscovery(discovery, a, s.agentsSource(), install.InstallOptions{SourceDir: s.agentsSource()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.agentsStore = install.LoadMetadataOrNew(s.agentsSource())
+	if err := os.Remove(filepath.Join(pack, "agents", "b", "helper.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, force := range []bool{false, true} {
+		if got := s.updateAgent("b/helper", force, false, false); got.Action != "error" {
+			t.Errorf("force=%v: %+v", force, got)
+		}
+		if after, e := os.ReadFile(filepath.Join(s.agentsSource(), "b", "helper.md")); e != nil || string(after) != "# b" {
+			t.Errorf("agent=%q err=%v", after, e)
+		}
+	}
+}
+
+func TestUpdateAuditThresholdMatchesInstall(t *testing.T) {
+	s := &Server{cfg: &config.Config{Audit: config.AuditConfig{Profile: "strict"}}}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Errorf("global strict threshold = %s", got)
+	}
+	s.projectRoot = t.TempDir()
+	s.projectCfg = &config.ProjectConfig{}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Errorf("inherited threshold = %s", got)
+	}
+	s.projectCfg.Audit.BlockThreshold = "LOW"
+	if got := s.updateAuditThreshold(); got != "LOW" {
+		t.Errorf("project threshold = %s", got)
+	}
+}
+
+func TestProjectReloadInheritsAuditThreshold(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "global.yaml"))
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: skills\naudit:\n  profile: strict\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&config.ProjectConfig{}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{cfg: &config.Config{}, projectRoot: root}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Fatalf("threshold after reload = %q", got)
 	}
 }

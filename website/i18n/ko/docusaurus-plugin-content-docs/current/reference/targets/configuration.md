@@ -242,6 +242,23 @@ skillshare sync
 
 마운트 경로는 세션 간에 동일하게 유지되어야 합니다. macOS에서는 `/Volumes/<name>`이므로 볼륨 이름을 고정하세요. Windows에서는 연결할 때마다 드라이브 문자가 바뀌면 junction이 잘못된 위치를 가리키게 되므로, 디스크 관리에서 고정 문자를 할당하거나 마운트된 폴더 경로를 대신 사용하세요.
 
+#### 빈 source 폴더 {#empty-source-folders}
+
+드라이브는 source 폴더 자체나 `skills/nas/`처럼 그 안의 폴더에 마운트할 수도 있습니다. 마운트되어 있지 않으면 그 폴더는 그대로 있지만 비어 있습니다. `sync`는 이를 직접 손으로 삭제한 skill, agent, extras 파일과 구분할 수 없으므로, 빈 source 폴더를 가리키는 target 링크와 복사본을 유지하고 해당 폴더 이름을 담은 경고를 출력합니다:
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 나머지는 평소대로 sync되며, 다른 orphan은 계속 prune됩니다. skill과 agent의 경우 `diff`와 대시보드의 Sync 페이지에도 그 폴더 이름이 표시됩니다. `doctor`는 해당 링크를 경고로 나열합니다(복사본은 제외하며, extras는 target 폴더 바로 아래의 링크만 해당).
+- source 안의 빈 폴더에 있던 skill의 경우, install 메타데이터와 프로젝트의 `skills:` 항목도 유지됩니다.
+- `skillshare uninstall`, `skillshare move`, `skillshare update --prune`은 작업 결과 비게 된 폴더를 제거하므로, 다음 `sync`는 평소대로 prune합니다. 링크된 폴더나 실제 마운트 지점은 비어도 제거할 수 없으므로, 이때는 `uninstall` 출력의 안내대로 `sync --force`를 사용하세요. `skillshare uninstall agents`와 memory 노트의 삭제 및 이동도 비게 된 폴더를 제거합니다. 마지막 memory 노트를 삭제한 뒤에는 `sync extras --force`를 실행하세요. 폴더의 마지막 파일을 직접 삭제했다면 그 폴더도 삭제하세요.
+- `sync --force`는 skill만 다룹니다. agent에는 `sync agents --force`, extras에는 `sync extras --force`, 전체에는 `sync --all --force`를 사용하세요. 각 명령은 target에서 수정한 파일이나 source의 것과 같은 이름으로 target에 추가한 파일도 교체합니다.
+- source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
+- 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
+- 권한 등의 이유로 읽을 수 없는 폴더도 target 링크와 복사본, install 메타데이터를 유지합니다. skill과 복사된 agent의 경우 경고에 `which cannot be read`라고 표시됩니다. 폴더에 무엇이 있는지 알 수 없으므로 `--force`를 사용해도 제거하지 않습니다. 읽을 수 있게 한 뒤 다시 sync하거나, 더 이상 쓰지 않는 폴더라면 삭제하세요.
+- `copy` mode의 extra는 원래 prune되지 않으므로 달라지지 않습니다. 파일 링크를 사용할 수 없어 복사되는 flatten extra는 source 폴더 전체가 비어 있을 때만 파일을 유지합니다.
+
 #### 링크를 통한 쓰기 {#writes-through-the-link}
 
 링크 뒤에 있는 skill에 대한 쓰기는 실제 checkout에 반영됩니다. 대시보드에서 내용을 편집하거나, `skillshare install --into _dev-skills`를 실행하거나, 링크된 디렉터리 안의 일반 skill을 교체하는 것은 모두 `~/code/dev-skills`를 변경합니다. `skillshare uninstall _dev-skills/<child>`는 그 하위 항목을 실제 checkout에서 휴지통으로 이동합니다. `skillshare unlink _dev-skills`는 링크 항목만 제거하며 실제 checkout은 결코 제거하지 않습니다. 휴지통에는 링크가 나열되고 `restore`는 링크를 다시 만듭니다. `skillshare trash restore _dev-skills/<child>`는 같은 정책에 따라 하위 항목을 실제 checkout에 되돌려 놓으며, checkout 아래에 다른 곳으로 이어지는 중첩 링크가 있으면 복원은 실패하고 휴지통 항목은 유지됩니다. checkout을 벗어나는 경로(`..`, 또는 바깥으로 이어지는 중첩 링크)는 여전히 거부됩니다.
@@ -362,7 +379,7 @@ targets:
 
 `cli`는 plugin을 설치하고 제거하는 프로그램만 바꿉니다. Skill, agent, MCP 서버는 이전처럼 `config_dir`에 기록됩니다.
 
-`mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin sync는 지원하지 않습니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
+`mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하며, `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 plugin target이기도 합니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
 
 #### 지침 파일 {#target-instructions}
 
@@ -402,7 +419,7 @@ targets:
       - prompts/review.md
 ```
 
-각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`,
+각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더),
 프로젝트에서는 `.pi`입니다. 항목에 하위 폴더를 쓸 수 있지만 그 폴더를 벗어날 수는 없습니다.
 절대 경로, `..`, 폴더 밖을 가리키는 링크 폴더는 거부됩니다. 이 폴더는 codex의 `~/.codex`나
 계정의 [`config_dir`](#agent-config-dir)처럼 도구 자체의 config 폴더이며, skillshare가 알지
@@ -605,7 +622,7 @@ Source Skills
 
 두 계층 모두 통과해야 합니다 (AND 관계). Config 필터가 항상 우선합니다 — skill이 `targets: [claude]`를 선언하더라도, config의 `exclude: [claude-*]`가 여전히 그 skill을 제외시킵니다.
 
-**Cross-mode matching:** `targets: [claude]`는 global Target `claude`와 project Target `claude` 모두와 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. [supported targets](/docs/reference/targets/supported-targets)를 참고하세요.
+**Cross-mode matching:** `targets: [claude]`는 global Target `claude`와 project Target `claude` 모두와 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. 다른 도구는 sync하는 모드에서 기본 skills 폴더가 같을 때만 일치합니다. 예를 들어 `targets: [cursor]`는 둘 다 `.agents/skills`를 사용하는 project에서는 `codex`와도 일치하지만, global에서는 일치하지 않습니다. [supported targets](/docs/reference/targets/supported-targets)를 참고하세요.
 
 :::tip
 **소비자**가 무엇을 어디로 보낼지 제어하고 싶을 때는 config 필터(`include`/`exclude`)를 사용하세요. **작성자**가 특정 AI CLI에서만 동작한다는 것을 알고 있을 때는 skill 수준의 `targets`를 사용하세요.
@@ -719,12 +736,12 @@ projects:
 
 - **공유 폴더는 한 번만 기록됩니다.** 여러 tool이 같은 프로젝트 폴더를 읽는 경우(`cursor`와 `codex` 모두 `.agents/skills`를 읽음) 하나의 sync target으로 합쳐집니다.
 - **출력에 표시되는 이름.** `sync`, `status`, `diff`, `doctor`, `backup`은 프로젝트의 target을 `<name>@<target>` 형태로 표시합니다. 예: `shop-web@claude`. `name`에는 `@`, `/`, `\`를 포함할 수 없으며, 두 프로젝트가 같은 이름을 공유할 수 없습니다.
-- **Agent**는 프로젝트 agent 폴더가 있는 tool에만 기록됩니다. `agents`만 있고 `skills`가 없는 프로젝트는 agent만 동기화합니다.
+- **Agent**는 프로젝트 agent 폴더가 있는 tool에만 기록됩니다. `cursor`와 `muse`를 모두 지정하면 먼저 적은 tool의 agent 폴더에만 기록됩니다. `agents`만 있고 `skills`가 없는 프로젝트는 agent만 동기화합니다.
 - **폴더가 없으면 건너뜁니다.** 전역 Skill 동기화는 없는 프로젝트 폴더 수를 경고 한 줄로 요약하며, 이동하거나 삭제한 프로젝트를 다시 만들지 않습니다. `skillshare project list`로 전체 목록을 확인하거나 `skillshare project list --json`으로 각 항목의 `missing` 필드를 읽을 수 있습니다.
 - **`target`과 `collect`는 프로젝트를 건드리지 않습니다.** `skillshare target`은 `targets` 섹션만 나열하고 편집하며, `collect`는 프로젝트 자체 skill을 source로 가져오지 않습니다. [`skillshare project`](/docs/reference/commands/project)로 프로젝트를 추가·편집·동기화·제거하거나 대시보드의 **프로젝트** 페이지를 사용하세요.
 - `targets` frontmatter 필드가 있는 skill은 tool을 기준으로 매칭되므로, `targets: [claude]`는 `shop-web@claude`에 도달합니다.
 - **`git_exclude: true`**는 sync가 폴더에 배치한 항목을 checkout의 `.git/info/exclude`에 나열하여 이 기기의 `git status`에 나타나지 않게 합니다. [`projects_git_exclude`](#projects-git-exclude)가 켜져 있을 때 `false`는 프로젝트 하나에서만 끕니다. [sync한 파일을 git status에서 제외하기](/docs/reference/commands/project#git-exclude)를 참고하세요.
-- **`extras`**는 프로젝트에 속한 [extras](#extras)이며, 최상위 extra와 필드가 같습니다. `source`의 기본값은 extras source 아래의 `projects/<name>`이고, 상대 `source`는 extras source를 기준으로 해석됩니다. `targets`의 기본값은 폴더이며, 상대 `path`는 폴더를 기준으로 해석되고 폴더 밖으로 나갈 수 없습니다. 디렉터리 extra는 폴더 자체에 `symlink` mode를 쓸 수 없습니다. 폴더가 링크로 바뀌기 때문입니다. 다른 extras와 함께(`sync --all`, `sync extras`), 그리고 프로젝트와 함께(`project sync`, `--sync`) `<name>@<extra>`(예: `api-server@instructions`)로 sync되며, extras만 선언한 프로젝트도 해당됩니다. 폴더가 없으면 아무것도 배치되지 않습니다. 프로젝트 이름을 바꾸면 기본 `source`도 이름을 따라 옮겨지므로, 폴더 하나를 계속 쓰려면 `source`를 지정하세요. 프로젝트와 함께 이 기기의 레지스트리로 이동했다가 다시 돌아옵니다(`project localize`, `project share`). `project show`가 이를 나열하고, `project remove`는 폴더에서 이를 제거합니다. source 폴더가 프로젝트 extra의 source를 포함하는 최상위 디렉터리 extra는 그 프로젝트의 파일까지 sync하게 되므로 sync가 거부합니다. `projects`라는 이름의 최상위 extra는 둘 중 하나에 `source`를 지정하지 않으면 여기에 해당합니다. `skillshare extras`는 `<project>@<extra>`라는 이름으로, 대시보드는 프로젝트의 **Extras** 탭에서 이들을 편집하며, target 경로는 프로젝트 폴더 기준 상대 경로입니다. [프로젝트의 extra](/docs/reference/commands/extras#project-extras)를 참고하세요.
+- **`extras`**는 프로젝트에 속한 [extras](#extras)이며, 최상위 extra와 필드가 같습니다. `source`의 기본값은 extras source 아래의 `projects/<name>`이고, 상대 `source`는 extras source를 기준으로 해석됩니다. `targets`의 기본값은 폴더이며, 상대 `path`는 폴더를 기준으로 해석되고 폴더 밖으로 나갈 수 없습니다. 디렉터리 extra는 폴더 자체에 `symlink` mode를 쓸 수 없습니다. 폴더가 링크로 바뀌기 때문입니다. 다른 extras와 함께(`sync --all`, `sync extras`), 그리고 프로젝트와 함께(`project sync`, `--sync`) `<name>@<extra>`(예: `api-server@instructions`)로 sync되며, extras만 선언한 프로젝트도 해당됩니다. 폴더가 없으면 아무것도 배치되지 않습니다. 프로젝트 이름을 바꾸면 `source`가 없는 각 extra에 `source: projects/<old name>`이 기록되므로, 기존 폴더를 계속 사용합니다. 나중에 다른 프로젝트에 이전 이름을 붙이면 기본값이 같은 폴더가 되므로, 서로 분리하려면 둘 중 하나에 `source`를 지정하세요. 프로젝트와 함께 이 기기의 레지스트리로 이동했다가 다시 돌아옵니다(`project localize`, `project share`). `project show`가 이를 나열하고, `project remove`는 폴더에서 이를 제거합니다. source 폴더가 프로젝트 extra의 source를 포함하는 최상위 디렉터리 extra는 그 프로젝트의 파일까지 sync하게 되므로 sync가 거부합니다. `projects`라는 이름의 최상위 extra는 둘 중 하나에 `source`를 지정하지 않으면 여기에 해당합니다. `skillshare extras`는 `<project>@<extra>`라는 이름으로, 대시보드는 프로젝트의 **Extras** 탭에서 이들을 편집하며, target 경로는 프로젝트 폴더 기준 상대 경로입니다. [프로젝트의 extra](/docs/reference/commands/extras#project-extras)를 참고하세요.
 
 같은 폴더의 MCP 서버는 같은 폴더를 키로 하는 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 아래에 나열됩니다. `global: false`로 설정한 서버는 `use`에 나열한 폴더에서만 로드됩니다. [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)를 참고하세요. 단계별 설정은 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)를 참고하세요.
 
@@ -839,6 +856,8 @@ bundles:
 각 bundle이 기록한 내용(소유권, 커밋, 해시)은 이 파일이 아니라 머신 로컬 state에 보관됩니다. 파일을 직접 고치지 말고 `plugin unpack`으로 편집하세요. 잘못된 항목이 있으면 `plugin check`와 `plugin update`는 실패하고 `plugin list`는 경고하며, 모두 해당 항목을 지목합니다.
 
 ### `ignore`
+
+스킬을 검색할 때는 `ignore` 설정이 없어도 스킬 내부의 `node_modules`를 건너뜁니다. 따라서 의존 패키지의 `SKILL.md`가 별도 스킬로 등록되지 않습니다. 의존 파일을 복사하지 않으려면 `ignore`에 `**/node_modules/**`를 유지하세요. 링크를 통해 원본 파일을 읽을 수 있으므로 `audit`는 계속 검사합니다.
 
 Sync 중 건너뛸 파일에 대한 glob 패턴. `diff`도 copy 모드 target을 비교할 때 같은 파일을 제외합니다.
 
@@ -1007,7 +1026,7 @@ audit:
 | `strict` | `HIGH` | `global` | 보안을 중시하는 팀을 위한 더 엄격한 차단 |
 | `permissive` | `CRITICAL` | `legacy` | 권고 전용, 최소한의 차단 |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flag → project config → global config → profile 기본값.
 
@@ -1097,12 +1116,21 @@ git_root: skills
 skillshare init --git-root <scope>   # global mode; cwd가 project라면 -g 추가
 ```
 
-이 명령은 새 scope 디렉터리에 git repo를 초기화하고 (이미 있다면 재사용), config에 `git_root`를 저장하며, 프롬프트를 표시하거나 `--remote`를 요구하지 않습니다. 다만 기존 repo를 **이동시키지는 않습니다** — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "히스토리를 이전한다"는 의미가 아닙니다.
+이 명령은 새 scope 디렉터리에 git repo를 만들고(이미 있다면 재사용), config에 `git_root`를 저장하며, 프롬프트를 표시하거나 `--remote`를 요구하지 않습니다. 기존 repo를 이동시키지 않습니다 — scope 전환은 "다른 디렉터리를 버전 관리하기 시작한다"는 의미이지, "히스토리를 이전한다"는 의미가 아닙니다.
 
-- **Fresh history** — `skillshare init --git-root <scope>`는 새 scope에 빈 repo를 초기화합니다.
-- **Keep history** — 먼저 `mv <old-scope>/.git <new-scope>/.git`을 실행한 뒤, `skillshare init --git-root <scope>`로 scope를 기록하세요.
+- **Fresh history** — 위의 명령을 실행하세요. 기존 repo가 `root`에 있을 때의 `skills`처럼 scope 디렉터리가 이미 다른 repo 안에 있다면, 이 명령은 그곳에 repo를 만들지 않습니다. 이 경우 먼저 `git init`을 실행하세요.
 
-`config.yaml`에서 `git_root`를 직접 편집할 수도 있습니다. `git_root`가 repo가 없는 디렉터리를 가리키는데 다른 scope 디렉터리에는 repo가 있다면, `commit`/`push`/`pull`은 문제를 해결할 정확한 `skillshare init` / `mv` 명령을 포함한 "Git root mismatch" 오류를 출력합니다.
+  ```bash
+  git init "<scope-dir>"
+  # Git에 user.name과 user.email이 없는 경우에만 실행. 없으면 commit이 실패함
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **Keep history** — `git_root`를 repo가 있는 scope로 그대로 두거나 되돌리세요. `.git`을 다른 scope의 디렉터리로 옮기지 마세요. repo 안의 파일 경로는 scope 디렉터리를 기준으로 하므로, 옮기면 다음 `push`가 remote의 파일을 삭제하거나 이동시킵니다.
+
+`config.yaml`에서 `git_root`를 직접 편집할 수도 있습니다. 어떤 방법으로 변경했든 `git_root`가 repo가 없는 디렉터리를 가리키는데 다른 scope 디렉터리에는 repo가 있다면, `commit`/`push`/`pull`은 "Git root mismatch" 오류를 출력합니다. 이 오류는 기존 repo를 계속 사용하기 위한 `git_root` 값을 항상 제시하고, `skillshare init --git-root <scope>`로 새 repo를 만들 수 있는 경우에는 그 명령도 제시합니다.
 
 :::note Global mode only
 `git_root`는 global mode에만 적용됩니다. Project mode는 `.skillshare/` 디렉터리를 사용하며 이 필드를 지원하지 않습니다.
@@ -1201,8 +1229,13 @@ skillshare sync
 ### Reset config
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 대상 백업에는 config.yaml이 포함되지 않습니다. 원본을 보관하고 동기화 전에 MCP, 훅, extras, 필터 설정을 복원하세요.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

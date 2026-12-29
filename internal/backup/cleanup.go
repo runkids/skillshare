@@ -153,8 +153,9 @@ func cleanupInDir(backupDir string, cfg CleanupConfig, dryRun bool) (int, int64,
 	for i, backup := range backups {
 		shouldRemove := false
 
-		// Check age (skip if MaxAge is 0)
-		if cfg.MaxAge > 0 && now.Sub(backup.Date) > cfg.MaxAge {
+		// Check age (skip if MaxAge is 0). i > 0 always keeps the newest
+		// backup, so that cleanup never removes the last restore point.
+		if cfg.MaxAge > 0 && i > 0 && now.Sub(backup.Date) > cfg.MaxAge {
 			shouldRemove = true
 		}
 
@@ -164,9 +165,8 @@ func cleanupInDir(backupDir string, cfg CleanupConfig, dryRun bool) (int, int64,
 		}
 
 		// Check size - remove if total exceeds limit (skip if MaxSizeMB is 0).
-		// i > 0 always keeps the newest backup: a single snapshot larger than
-		// the cap must not leave the user with no restore point at all.
-		size := dirSize(backup.Path)
+		// i > 0 as above: a single snapshot may be larger than the cap.
+		size := backup.Size()
 		if !shouldRemove && cfg.MaxSizeMB > 0 && i > 0 &&
 			totalSize+size > cfg.MaxSizeMB*1024*1024 {
 			shouldRemove = true
@@ -257,6 +257,12 @@ func cleanEmptyDirs(path string) error {
 				cleanupErrs = append(cleanupErrs, fmt.Errorf("read backup timestamp %s: %w", entry.Name(), err))
 				continue
 			}
+			if onlyRecords(subEntries) {
+				if err := os.RemoveAll(subPath); err != nil {
+					cleanupErrs = append(cleanupErrs, fmt.Errorf("remove interrupted backup %s: %w", entry.Name(), err))
+				}
+				continue
+			}
 			if len(subEntries) == 0 {
 				if err := os.Remove(subPath); err != nil && !os.IsNotExist(err) {
 					cleanupErrs = append(cleanupErrs, fmt.Errorf("remove empty backup timestamp %s: %w", entry.Name(), err))
@@ -281,7 +287,7 @@ func TotalSize() (int64, error) {
 
 	var total int64
 	for _, b := range backups {
-		total += dirSize(b.Path)
+		total += b.Size()
 	}
 	return total, nil
 }
