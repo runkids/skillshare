@@ -28,7 +28,7 @@ Một tên skill ám chỉ mọi skill nằm trong thư mục mang tên đó, n�
 
 Một tên đồng thời là đường dẫn của một skill ở cấp cao nhất chỉ ám chỉ riêng skill đó. Một dòng không có `/` khớp với tên của nó ở mọi độ sâu, nên khi một skill khác nằm trong thư mục mang tên đó, chẳng hạn `tdd` bên cạnh `matt-pocock/tdd`, `disable tdd` ghi `/tdd`, chỉ khớp cấp cao nhất. `enable tdd` xóa một trong hai dòng đó.
 
-Nếu một tên hoặc đường dẫn skill hay agent không chứa ký tự glob và không khớp với gì cả, `disable` thoát với mã trạng thái 1 trước khi ghi bất kỳ rule nào. Điều này cũng áp dụng cho tên và đường dẫn có tiền tố `!`.
+Nếu một tên hoặc đường dẫn skill hay agent không chứa ký tự glob và không khớp với gì cả, `disable` thoát với mã trạng thái 1 trước khi ghi bất kỳ rule nào. Điều này cũng áp dụng cho tên và đường dẫn có tiền tố `!`. `enable` cũng làm như vậy, trừ khi file ignore có một dòng cho tên đó, nên vẫn có thể xóa dòng còn sót lại của một skill đã bị gỡ. `enable` cũng bỏ qua dấu `/` ở cuối tên, trừ khi file ignore có một dòng được viết như vậy.
 
 Glob cho skill và agent (`--kind agent`) vẫn được lưu ngay cả khi không khớp với gì cả, để chúng có thể áp dụng cho các lần cài đặt sau này. Chỉ glob thuần túy mới hiển thị số lượng khớp, với dấu `!` cho trường hợp không khớp nào. `disable --dry-run` liệt kê các đường dẫn mà các glob đó khớp mà không ghi rules. Một rule bắt đầu bằng `!` đưa các tài nguyên khớp trở lại.
 
@@ -152,7 +152,7 @@ tài liệu, với `error` trên kết quả đó và `failed` được đếm t
 ```
 
 Một lỗi trước khi bất cứ thứ gì được ghi, chẳng hạn cờ không xác định, không có tên, một
-tên `disable` không khớp với skill nào, hoặc lỗi tải cấu hình, chỉ in ra
+tên không khớp với gì cả, hoặc lỗi tải cấu hình, chỉ in ra
 đối tượng lỗi và thoát với mã trạng thái 1:
 
 ```bash
