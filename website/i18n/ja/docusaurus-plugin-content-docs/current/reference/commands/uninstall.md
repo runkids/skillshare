@@ -11,7 +11,7 @@ source ディレクトリから 1 つ以上の skill または tracked repositor
 ```bash
 skillshare uninstall my-skill              # 単一の skill を削除
 skillshare uninstall a b c --force         # 複数の skill を一度に削除
-skillshare uninstall --all                 # すべての skill を削除
+skillshare uninstall --all                 # すべての有効な skill を削除
 skillshare uninstall --group frontend      # グループ内のすべての skill を削除
 skillshare uninstall team-repo             # tracked repository を削除（_ prefix は省略可能）
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # tracked repository を削除（_ pr
 - 不要になった skill を削除する（7 日間 trash に移動される）
 - 使わなくなった tracked repository を整理する
 - skill のグループ全体を一度にバッチ削除する
-- `--all` で**すべて**の skill を一度に削除する
+- `--all` で**すべて**の有効な skill を一度に削除する
 
 ```text
 $ skillshare uninstall css-review
@@ -50,7 +50,7 @@ flowchart TD
 
 | フラグ | 説明 |
 |------|-------------|
-| `--all` | source から**すべての** skill を削除（確認が必要） |
+| `--all` | source から**すべての**有効な skill を削除（確認が必要） |
 | `--group, -G <name>` | グループ内のすべての skill を削除（前方一致、繰り返し指定可） |
 | `--force, -f` | 確認をスキップし、未コミットの変更を無視 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
@@ -121,13 +121,15 @@ Glob パターンは source フォルダ内の**トップレベルのディレ�
 
 ## すべて削除
 
-`--all` を使うと、source ディレクトリからすべての skill を一度に削除できます。
+`--all` を使うと、source ディレクトリからすべての有効な skill を一度に削除できます。
 
 ```bash
 skillshare uninstall --all                 # 対話式の確認
 skillshare uninstall --all --force         # 確認をスキップ
 skillshare uninstall --all -n              # 削除対象をプレビュー
 ```
+
+`--all` は、source 自身の `.skillignore` または `.skillignore.local` で無効化された skill と、それが内側にネストされている skill を残し、そのような skill を含む tracked repository やたどられた source リンクは丸ごと残します。tracked repository 自身の `.skillignore` だけで隠されている skill は、その repository に有効な skill がほかにあれば repository ごと削除されます。残った tracked repository を削除するには、内側の skill ではなく repository の名前を指定してください。
 
 `--all` は skill 名や `--group` と組み合わせることはできません。
 
@@ -227,7 +229,7 @@ skillshare uninstall my-skill
 # 複数の skill を削除
 skillshare uninstall skill-a skill-b skill-c --force
 
-# すべての skill を削除
+# すべての有効な skill を削除
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # プレビュー
@@ -326,7 +328,7 @@ project の `.skillshare/skills/` から skill または tracked repos を unins
 ```bash
 skillshare uninstall my-skill -p                  # skill を削除
 skillshare uninstall a b c -p -f                  # 複数の skill を削除
-skillshare uninstall --all -p -f                   # すべての project skill を削除
+skillshare uninstall --all -p -f                   # すべての有効な project skill を削除
 skillshare uninstall --group frontend -p -f        # グループを削除
 skillshare uninstall team-skills -p                # tracked repo（_ prefix は省略可能）
 ```

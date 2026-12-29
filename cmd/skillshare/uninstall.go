@@ -27,7 +27,7 @@ type uninstallOptions struct {
 	skillNames []string           // positional args (0+)
 	groups     []string           // --group/-G values (repeatable)
 	kind       resourceKindFilter // set by positional filter (e.g. "uninstall agents")
-	all        bool               // --all: remove ALL skills from source
+	all        bool               // --all: remove all enabled skills from source
 	force      bool
 	dryRun     bool
 	jsonOutput bool
@@ -107,13 +107,6 @@ func parseUninstallArgs(args []string) (*uninstallOptions, bool, error) {
 	}
 
 	return opts, false, nil
-}
-
-// topLevelDir returns the first path component of a relative path.
-// e.g. "frontend/react/hooks" → "frontend", "my-skill" → "my-skill"
-func topLevelDir(relPath string) string {
-	parts := strings.SplitN(relPath, "/", 2)
-	return parts[0]
 }
 
 // normalizeUninstallName converts OS-native separators to the slash-separated
@@ -824,7 +817,7 @@ func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []
 func printUninstallHelp() {
 	printHelp("skillshare uninstall <name>... [options]\n       skillshare uninstall [agents] <name|--all> [options]\n       skillshare uninstall --group <group> [options]\n       skillshare uninstall --all [options]", "Remove one or more skills or tracked repositories from the source directory.\nSkills are moved to trash and kept for 7 days before automatic cleanup.\nIf the skill was installed from a remote source, a reinstall command is shown.\n\nFor tracked repositories (_repo-name):\n  - Checks for uncommitted changes (requires --force to override)\n  - Fails if git status cannot be read (requires --force to override)\n  - Automatically removes the entry from .gitignore\n  - The _ prefix is optional (automatically detected)\n\nNaming a skill or repository that has no folder here removes only its record and, in project mode, its config.yaml entry.\n\nSkill names support glob patterns (e.g. \"core-*\", \"test-?\").",
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--all", "Remove ALL skills from source (requires confirmation)"},
+			{"--all", "Remove enabled skills, keeping disabled skills and their containing repos or linked folders (requires confirmation)"},
 			{"-G, --group <name>", "Remove all skills in a group (prefix match, repeatable)"},
 			{"-f, --force", "Skip confirmation and ignore uncommitted changes"},
 			{"-n, --dry-run", "Preview without making changes"},
@@ -836,8 +829,8 @@ func printUninstallHelp() {
 			helpRow{"skillshare uninstall my-skill", "Remove a single skill"},
 			helpRow{"skillshare uninstall a b c --force", "Remove multiple skills at once"},
 			helpRow{"skillshare uninstall \"core-*\"", "Remove all matching a glob pattern"},
-			helpRow{"skillshare uninstall --all", "Remove all skills"},
-			helpRow{"skillshare uninstall --all --force", "Remove all without confirmation"},
+			helpRow{"skillshare uninstall --all", "Remove all enabled skills"},
+			helpRow{"skillshare uninstall --all --force", "Remove enabled skills without confirmation"},
 			helpRow{"skillshare uninstall --all -n", "Preview what would be removed"},
 			helpRow{"skillshare uninstall --group frontend", "Remove all skills in frontend/"},
 			helpRow{"skillshare uninstall --group frontend -n", "Preview group removal"},

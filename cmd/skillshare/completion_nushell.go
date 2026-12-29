@@ -429,7 +429,7 @@ export extern "skillshare install" [
 export extern "skillshare uninstall" [
     scope?: string@"nu-complete skillshare kind" # agents or a skill name
     ...names: string         # Skill names to remove
-    --all                    # Remove all skills
+    --all                    # Remove all enabled skills
     --force(-f)              # Skip confirmation
     --dry-run(-n)            # Preview changes
     --json                   # JSON output

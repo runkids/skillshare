@@ -12,7 +12,7 @@ Một skill hoặc tracked repo không có thư mục tại đây sẽ chỉ b�
 ```bash
 skillshare uninstall my-skill              # Gỡ một skill
 skillshare uninstall a b c --force         # Gỡ nhiều skill cùng lúc
-skillshare uninstall --all                 # Gỡ mọi skill
+skillshare uninstall --all                 # Gỡ mọi skill đang bật
 skillshare uninstall --group frontend      # Gỡ mọi skill trong một nhóm
 skillshare uninstall team-repo             # Gỡ tracked repo (tiền tố _ là tùy chọn)
 ```
@@ -22,7 +22,7 @@ skillshare uninstall team-repo             # Gỡ tracked repo (tiền tố _ l�
 - Gỡ các skill bạn không còn cần (chúng chuyển vào trash trong 7 ngày)
 - Dọn dẹp một tracked repo bạn đã ngừng dùng
 - Gỡ hàng loạt toàn bộ một nhóm skill cùng lúc
-- Gỡ **mọi** skill cùng lúc bằng `--all`
+- Gỡ **mọi** skill đang bật cùng lúc bằng `--all`
 
 ```text
 $ skillshare uninstall css-review
@@ -51,7 +51,7 @@ Các thư mục bên trong source trở nên trống do việc này cũng bị g
 
 | Flag | Mô tả |
 |------|-------------|
-| `--all` | Gỡ **mọi** skill khỏi source (yêu cầu xác nhận) |
+| `--all` | Gỡ **mọi** skill đang bật khỏi source (yêu cầu xác nhận) |
 | `--group, -G <name>` | Gỡ mọi skill trong một nhóm (khớp tiền tố, lặp lại được) |
 | `--force, -f` | Bỏ qua xác nhận và bỏ qua các thay đổi chưa commit |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi |
@@ -122,13 +122,15 @@ Nếu chính thư mục được liên kết chứa `SKILL.md`, uninstall từ c
 
 ## Gỡ tất cả {#remove-all}
 
-Dùng `--all` để gỡ mọi skill khỏi thư mục source cùng lúc:
+Dùng `--all` để gỡ mọi skill đang bật khỏi thư mục source cùng lúc:
 
 ```bash
 skillshare uninstall --all                 # Xác nhận tương tác
 skillshare uninstall --all --force         # Bỏ qua xác nhận
 skillshare uninstall --all -n              # Xem trước những gì sẽ bị gỡ
 ```
+
+`--all` giữ lại các skill bị tắt trong `.skillignore` hoặc `.skillignore.local` của chính source, mọi skill chứa một skill bị tắt và toàn bộ tracked repo hoặc thư mục liên kết mà Skillshare đi theo nếu có chứa skill bị tắt. Nếu một skill chỉ bị ẩn bởi `.skillignore` của tracked repo, nó sẽ bị gỡ cùng repo khi có skill khác đang bật trong repo đó. Để gỡ một tracked repo được giữ lại, hãy chỉ định tên repo thay vì tên skill bên trong.
 
 `--all` không thể kết hợp với tên skill hoặc `--group`.
 
@@ -228,7 +230,7 @@ skillshare uninstall my-skill
 # Gỡ nhiều skill
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Gỡ mọi skill
+# Gỡ mọi skill đang bật
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Xem trước
@@ -327,7 +329,7 @@ Gỡ cài đặt skill hoặc tracked repo khỏi `.skillshare/skills/` của d�
 ```bash
 skillshare uninstall my-skill -p                  # Gỡ một skill
 skillshare uninstall a b c -p -f                  # Gỡ nhiều skill
-skillshare uninstall --all -p -f                   # Gỡ mọi skill của dự án
+skillshare uninstall --all -p -f                   # Gỡ mọi skill đang bật của dự án
 skillshare uninstall --group frontend -p -f        # Gỡ một nhóm
 skillshare uninstall team-skills -p                # Tracked repo (tiền tố _ là tùy chọn)
 ```
