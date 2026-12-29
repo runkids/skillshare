@@ -49,6 +49,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | all | 明確指定 global 範圍（也是這個指令的預設值） |
 | `--help`, `-h` | all | 顯示說明 |
 
+如果改名會改變專案收到的技能或代理，CLI 和 API 會列出差異並停止儲存。例如，要把 `app` 改名為 `shop`，並保留只提供給 `app@claude` 的技能，請先在該技能的 `targets` 加入 `shop@claude`，改名後再移除舊名稱。
+
 指定資源設定會啟用該資源，包括清除既有的 `enabled: false`。省略設定時會保留其停用狀態。Edit 只會變更你提供的設定；啟用既有資源時會保留它的設定。互相衝突的開關，以及停用與設定的組合（例如 `--no-skills --skills-mode copy`）都會被拒絕。沒有 agents 命名方式的旗標。和 [`target`](/docs/reference/commands/target) 不同，這些 include/exclude 旗標會取代整個清單，而不是逐一新增或移除 pattern。
 
 ## 範例 {#examples}

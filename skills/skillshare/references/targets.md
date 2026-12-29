@@ -212,6 +212,8 @@ skillshare project share scratch --dry-run --json
 skillshare project add ~/work/suite --scan . --scan .worktrees --target codex --dry-run --json
 ```
 
+If a rename would change which skills or agents reach the project, the CLI and API list the changes and stop before saving. To keep a skill limited to `app@claude` when renaming `app` to `shop`, add `shop@claude` to its `targets` first. Remove the old name after the rename.
+
 Always global (explicit `-g` accepted, `-p` rejected), even inside a project. Add requires
 an existing root and `--target` (repeat or comma list); skills default on, agents off.
 Show/edit/sync/remove accept an effective name or root; use `./path` to select a relative

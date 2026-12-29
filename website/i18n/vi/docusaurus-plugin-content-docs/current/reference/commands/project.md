@@ -50,6 +50,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | tất cả | Phạm vi toàn cục rõ ràng (cũng là mặc định của lệnh này) |
 | `--help`, `-h` | tất cả | Hiển thị trợ giúp |
 
+Nếu việc đổi tên làm thay đổi các skill hoặc agent mà dự án nhận được, CLI và API sẽ liệt kê các thay đổi và dừng trước khi lưu. Khi đổi tên `app` thành `shop`, để giữ skill chỉ dành cho `app@claude`, hãy thêm `shop@claude` vào `targets` của skill trước, rồi xóa tên cũ sau khi đổi tên.
+
 Cài đặt tài nguyên sẽ bật tài nguyên đó, kể cả việc xóa một `enabled: false` hiện có. Cài đặt bị bỏ qua sẽ giữ nguyên trạng thái tắt của nó. Việc chỉnh sửa chỉ thay đổi các cài đặt được cung cấp; bật một tài nguyên hiện có sẽ giữ nguyên cài đặt của nó. Các công tắc đối nghịch và tổ hợp tắt kèm cài đặt như `--no-skills --skills-mode copy` bị từ chối. Không có flag đặt tên cho agent. Khác với [`target`](/docs/reference/commands/target), các flag include/exclude này thay thế danh sách thay vì thêm hoặc xóa từng mẫu riêng lẻ.
 
 ## Ví dụ {#examples}

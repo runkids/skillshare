@@ -49,6 +49,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | all | global 범위를 명시합니다(이 명령어의 기본값이기도 합니다) |
 | `--help`, `-h` | all | 도움말을 표시합니다 |
 
+이름 변경으로 프로젝트가 받는 스킬이나 에이전트가 달라지면 CLI와 API에 변경 사항이 표시되고 저장이 중단됩니다. `app`을 `shop`으로 바꿀 때 `app@claude` 전용 스킬을 유지하려면 먼저 해당 스킬의 `targets`에 `shop@claude`를 추가하고 이름 변경 후 기존 이름을 삭제하세요.
+
 리소스 설정을 지정하면 해당 리소스가 켜지며, 기존의 `enabled: false`도 해제됩니다. 설정을 생략하면 꺼진 상태가 유지됩니다. edit은 지정한 설정만 변경하며, 기존 리소스를 켜도 그 설정은 유지됩니다. 서로 반대되는 토글이나 `--no-skills --skills-mode copy`처럼 끄기와 설정을 함께 쓰는 조합은 거부됩니다. agent 이름 지정 방식 플래그는 없습니다. [`target`](/docs/reference/commands/target)과 달리, 이 include/exclude 플래그는 개별 패턴을 추가하거나 제거하는 대신 목록을 교체합니다.
 
 ## 예시 {#examples}
