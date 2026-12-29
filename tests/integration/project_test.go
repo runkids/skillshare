@@ -666,7 +666,12 @@ func TestProject_MissingRootsRemainInspectableAfterSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	const warning = "2 registered projects not found on this machine, skipped; run skillshare project list to inspect"
-	for _, args := range [][]string{{"sync", "-g", "--dry-run", "--json"}, {"sync", "-g", "--json"}} {
+	for _, args := range [][]string{
+		{"sync", "-g", "--dry-run", "--json"},
+		{"sync", "-g", "--json"},
+		{"sync", "-g", "--all", "--dry-run", "--json"},
+		{"sync", "-g", "--all", "--json"},
+	} {
 		r := sb.RunCLI(args...)
 		r.AssertSuccess(t)
 		warnings, _ := projectJSON(t, r)["warnings"].([]any)
