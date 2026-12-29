@@ -1061,14 +1061,6 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if h.Error != "" && c.Action != "blocked" && c.Action != "skip" {
 		failChange(h.Error, h.ErrorKey, h.ErrorArgs)
 	}
-	reinstall := r.Action == "update" && c.Action == "install"
-	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") &&
-		(c.Action == "update" || c.Action == "remove" || reinstall) {
-		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
-			c.Failed = true
-			c.Message, c.MessageKey, c.MessageArgs = err.Error(), "", nil
-		}
-	}
 	if agent == "opencode" && openCode2(h.Version) && c.Action != "remove" && c.Action != "uninstall" && c.Action != "forget" && c.Action != "blocked" {
 		path, err := s.openCodeLocalPath(c.Target, c.ID)
 		if err != nil {
@@ -1081,6 +1073,14 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 			if err := openCodeDirectory(path); err != nil {
 				failChange(err.Error(), "", nil)
 			}
+		}
+	}
+	reinstall := r.Action == "update" && c.Action == "install"
+	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") &&
+		(c.Action == "update" || c.Action == "remove" || reinstall) {
+		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
+			c.Failed = true
+			c.Message, c.MessageKey, c.MessageArgs = err.Error(), "", nil
 		}
 	}
 	// An update that cannot reach a target skips it, so the plugin's other Agents still update.
