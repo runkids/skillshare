@@ -80,7 +80,8 @@ func parseInstalled(entry *install.MetadataEntry) (*install.Source, error) {
 // a hub is made to be shared.
 func installedSource(entry *install.MetadataEntry) string {
 	declared := *entry
-	declared.Source = install.DeclaredSource(entry.Source)
+	// Both, since a legacy source is repaired only when they name one repository.
+	declared.Source, declared.RepoURL = install.DeclaredSource(entry.Source), install.DeclaredSource(entry.RepoURL)
 	entry = &declared
 	source := install.RecordedSourceString(entry, install.ParseOptions{})
 	if entry.Branch == "" {

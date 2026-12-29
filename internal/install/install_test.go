@@ -993,7 +993,7 @@ func TestDownloadErrorNamesARefusedLogin(t *testing.T) {
 		{"https://user:s3cret@github.com/o/r", other, false},
 	} {
 		got := downloadError(&Source{Raw: tt.raw}, tt.err).Error()
-		if strings.Contains(got, "the login in the source URL was refused") != tt.want || strings.Contains(got, "s3cret") {
+		if strings.Contains(got, "the login in the source URL did not work") != tt.want || strings.Contains(got, "s3cret") {
 			t.Errorf("downloadError(%q, %v) = %q, want the login named: %v", tt.raw, tt.err, got, tt.want)
 		}
 	}

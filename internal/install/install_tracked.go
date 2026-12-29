@@ -151,7 +151,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 
 	// Check if already exists
-	replacing, otherSource := false, false
+	replacing := false
 	if _, err := os.Stat(destPath); err == nil {
 		// Tracked repos store a git remote; read it for comparison.
 		existingURL := getRemoteURL(destPath)
@@ -194,7 +194,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		if err := src.CheckNoLink(destRel); err != nil {
 			return nil, err
 		}
-		replacing, otherSource = true, !sameRepo
+		replacing = true
 	}
 
 	if opts.DryRun {
@@ -317,7 +317,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
 	installed = true
-	if otherSource && opts.Kind != "agent" {
+	if replacing && opts.Kind != "agent" { // agents record their repos themselves
 		if err := recordTrackedSource(sourceDir, destRel, source); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to record the new source: %v", err))
 		}
@@ -386,8 +386,8 @@ func sparseRel(subdir string) string {
 	return path.Clean(s)
 }
 
-// recordTrackedSource points the record of the skills repo at rel, which was
-// replaced, at its new source. Reconcile only fills in a source that is missing.
+// recordTrackedSource updates the record of the skills repo at rel, which was
+// replaced. Reconcile only fills in what is missing.
 func recordTrackedSource(sourceDir, rel string, source *Source) error {
 	store, err := LoadMetadataWithMigration(sourceDir, "")
 	if err != nil {
@@ -539,8 +539,9 @@ func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, op
 		return nil, fmt.Errorf("failed to stage update: %w", err)
 	}
 	defer candidate.Close()
-	if err := gitPull(candidate.Path, AuthEnvForURL(getRemoteURL(repoPath), opts.ParseOptions), opts.OnProgress); err != nil {
-		return nil, fmt.Errorf("failed to update: %w", err)
+	origin := getRemoteURL(repoPath)
+	if err := gitPull(candidate.Path, AuthEnvForURL(origin, opts.ParseOptions), opts.OnProgress); err != nil {
+		return nil, fmt.Errorf("failed to update: %w", NameRefusedLogin(origin, err))
 	}
 
 	if err := auditTrackedRepoUpdate(candidate, result, opts); err != nil {

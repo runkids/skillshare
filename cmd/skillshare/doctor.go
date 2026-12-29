@@ -1189,7 +1189,7 @@ func checkSourceLogins(projectRoot string, result *doctorResult) {
 		return
 	}
 	const message = "A source URL that teammates get through Git holds a login"
-	const fix = "Take the login out of the URL in each file. If you committed a password or token, revoke it too: Git keeps the old version. Everyone then needs their own access to the repository. A machine that installed with the revoked login keeps using it until you install the URL without it once, with --force."
+	const fix = "Take the login out of the URL in each file. If you committed a password or token, revoke it too: Git keeps the old version. Everyone then needs their own access to the repository. A machine that installed with the revoked login keeps using it until you install again from the URL without it, with the same options, such as --track or --into, and --force."
 	ui.Row(ui.MarkWarn, "Source logins", message, doctorWidth)
 	indent := strings.Repeat(" ", doctorWidth+4)
 	for _, line := range append(slices.Clone(found), fix) {

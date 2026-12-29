@@ -3,9 +3,12 @@
 package integration
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -108,41 +111,83 @@ func TestInstallProject_SourceLoginStaysOnThisMachine(t *testing.T) {
 	}
 }
 
-// A tracked repo replaced from another URL, such as the same one without a
-// revoked login, is recorded and shared as coming from there.
-func TestInstallProject_TrackedRepoReplacedFromAnotherSource(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	sb.SetEnv("GIT_CONFIG_COUNT", "1")
-	sb.SetEnv("GIT_CONFIG_KEY_0", "protocol.file.allow")
-	sb.SetEnv("GIT_CONFIG_VALUE_0", "always")
-	url := map[string]string{}
-	for _, name := range []string{"one", "two"} {
-		repo := filepath.Join(sb.Root, name)
-		sb.WriteFile(filepath.Join(repo, "x", "SKILL.md"), "---\nname: x\n---\n# from "+name)
-		initGitRepo(t, repo)
-		url[name] = "file://" + filepath.ToSlash(repo)
-	}
-	root := sb.SetupProjectDir("claude")
-	projDir := filepath.Join(root, ".skillshare")
-	run := func(args ...string) {
-		t.Helper()
-		sb.RunCLIInDir(root, args...).AssertSuccess(t)
-	}
-	run("install", url["one"], "--track", "--name", "team", "-p")
-	run("install", url["two"], "--track", "--name", "team", "--force", "-p")
+// Once a token is revoked, the error on this machine names the way out, and that
+// way works: the repo is recorded and shared as coming from the URL without it.
+func TestInstallProject_TrackedRepoRecoversFromARevokedLogin(t *testing.T) {
+	for _, kind := range []string{"skill", "agent"} {
+		t.Run(kind, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			work, bare := filepath.Join(sb.Root, "work"), filepath.Join(sb.Root, "srv", "r.git")
+			file := "x/SKILL.md"
+			if kind == "agent" {
+				file = "agents/x.md"
+			}
+			sb.WriteFile(filepath.Join(work, filepath.FromSlash(file)), "---\nname: x\ndescription: d\n---\n# X")
+			initGitRepo(t, work)
+			testutil.RunGit(t, work, "branch", "dev")
+			testutil.RunGit(t, sb.Root, "clone", "-q", "--bare", work, bare)
+			testutil.RunGit(t, bare, "update-server-info")
 
-	for _, file := range []string{"config.yaml", "skills.lock.json", "skills/.metadata.json"} {
-		text := sb.ReadFile(filepath.Join(projDir, filepath.FromSlash(file)))
-		if strings.Contains(text, url["one"]) || !strings.Contains(text, url["two"]) {
-			t.Errorf("%s does not name the new source:\n%s", file, text)
-		}
-	}
-	if err := os.RemoveAll(filepath.Join(projDir, "skills", "_team")); err != nil {
-		t.Fatal(err)
-	}
-	run("install", "-p")
-	if got := sb.ReadFile(filepath.Join(projDir, "skills", "_team", "x", "SKILL.md")); !strings.Contains(got, "from two") {
-		t.Errorf("installed again: %q, want the new source", got)
+			var password atomic.Value
+			password.Store("s3cret")
+			files := http.FileServer(http.Dir(filepath.Dir(bare)))
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, got, _ := r.BasicAuth(); got != password.Load() {
+					w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				files.ServeHTTP(w, r)
+			}))
+			defer srv.Close()
+			clean := srv.URL + "/r.git"
+			login := strings.Replace(clean, "://", "://user:s3cret@", 1)
+
+			root := sb.SetupProjectDir("claude")
+			projDir := filepath.Join(root, ".skillshare")
+			run := func(args ...string) *testutil.Result {
+				t.Helper()
+				return sb.RunCLIInDir(root, args...)
+			}
+			run("install", login, "--track", "--kind", kind, "-p").AssertSuccess(t)
+
+			password.Store("new")
+			sb.SetEnv("GIT_CONFIG_COUNT", "1")
+			sb.SetEnv("GIT_CONFIG_KEY_0", "credential.helper")
+			sb.SetEnv("GIT_CONFIG_VALUE_0", "!f() { echo username=user; echo password=new; }; f")
+			update := []string{"update", "--all", "-p"}
+			if kind == "agent" {
+				update = []string{"update", "agents", "--all", "-p"}
+			}
+			refused := run(update...)
+			refused.AssertFailure(t)
+			refused.AssertAnyOutputContains(t, "the login in the source URL did not work")
+			refused.AssertOutputNotContains(t, "try --force")
+
+			run("install", login, "--track", "--kind", kind, "--update", "-p").AssertAnyOutputContains(t, "the login in the source URL did not work")
+
+			run("install", clean, "--track", "--kind", kind, "--force", "-p").AssertSuccess(t)
+			lock := kind + "s.lock.json"
+			for _, name := range []string{"config.yaml", lock} {
+				if text := sb.ReadFile(filepath.Join(projDir, name)); strings.Contains(text, "s3cret") || !strings.Contains(text, clean) {
+					t.Errorf("%s does not name the new source:\n%s", name, text)
+				}
+			}
+			run(update...).AssertSuccess(t)
+
+			if err := os.RemoveAll(filepath.Join(projDir, kind+"s", "_r")); err != nil {
+				t.Fatal(err)
+			}
+			run("install", "-p").AssertSuccess(t)
+			run(update...).AssertSuccess(t)
+
+			// Another branch of the same URL is recorded as well.
+			run("install", clean, "--track", "--kind", kind, "-b", "dev", "--force", "-p").AssertSuccess(t)
+			if text := sb.ReadFile(filepath.Join(projDir, "config.yaml")); !strings.Contains(text, "branch: dev") {
+				t.Errorf("config.yaml does not name the new branch:\n%s", text)
+			}
+			run(update...).AssertSuccess(t)
+		})
 	}
 }

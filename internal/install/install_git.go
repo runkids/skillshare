@@ -187,11 +187,21 @@ func lfsHint(stderr string) string {
 // line reads plainly. The source is the user's input, with any credentials removed.
 func downloadError(source *Source, err error) error {
 	name, _ := RedactRepoURL(sanitizeTokens(source.Raw))
-	if DeclaredSource(source.Raw) != source.Raw && IsAuthError(err.Error()) {
-		// Git asks no credential helper for a URL that has its own login.
-		return fmt.Errorf("could not download %s\n       the login in the source URL was refused. To use your own access, install the URL without the login; add --force if it is already installed\n       %w", name, err)
+	return fmt.Errorf("could not download %s\n       %w", name, NameRefusedLogin(source.Raw, err))
+}
+
+// ErrLoginRefused is a download that failed with the login its own URL holds.
+// Git does not replace such a login with one from a credential helper, so its
+// usual advice cannot help.
+var ErrLoginRefused = errors.New("the login in the source URL did not work. To use your own access, install from the URL without the login; if it is already installed, repeat its options, such as --track or --into, and add --force")
+
+// NameRefusedLogin puts ErrLoginRefused before err, a failed download of
+// repoURL, when that is the reason.
+func NameRefusedLogin(repoURL string, err error) error {
+	if DeclaredSource(repoURL) == repoURL || !IsAuthError(err.Error()) {
+		return err
 	}
-	return fmt.Errorf("could not download %s\n       %w", name, err)
+	return fmt.Errorf("%w\n       %w", ErrLoginRefused, err)
 }
 
 // gitRemoteReadFatal is git's generic message when the transport (usually ssh)
