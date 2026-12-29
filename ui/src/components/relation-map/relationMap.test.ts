@@ -1,0 +1,492 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { AvailableTarget, Extra, Skill, SyncMatrixEntry, Target } from '../../api/client';
+import {
+  NO_DRAFT,
+  fate,
+  groupDests,
+  reposOf,
+  needsPreview,
+  relationMap,
+  spread,
+  withPreviews,
+  type Dest,
+  type MapInput,
+  type RelationMap,
+} from './mapModel';
+import {
+  canToggle,
+  changedAlone,
+  configLines,
+  countDraft,
+  isDirty,
+  mcpMutations,
+  saveDraft,
+  setMode,
+  setSkills,
+  splitGroup,
+  targetPatch,
+  toggle,
+  withSharers,
+} from './mapDraft';
+import { doorOf } from './mapLabels';
+import { MAP, besideCard, chipSpots, mapLayout } from './mapLayout';
+import { destsOf, lateTargets } from './useMapSync';
+import { syncMark, targetStatus } from '../sync/targetSync';
+import { reachItems } from '../sync/useSyncPlan';
+import type { SyncItem } from '../sync/syncView';
+
+const target = (name: string, more: Partial<Target> = {}): Target => ({
+  name,
+  path: `/h/.${name}/skills`,
+  mode: 'merge',
+  targetNaming: 'flat',
+  status: 'merged',
+  linkedCount: 0,
+  localCount: 0,
+  include: [],
+  exclude: [],
+  expectedSkillCount: 0,
+  missingSkillCount: 0,
+  skillsEnabled: true,
+  ...more,
+});
+const skill = (flatName: string): Skill =>
+  ({ name: flatName, kind: 'skill', flatName, relPath: flatName }) as Skill;
+const entry = (
+  name: string,
+  to: string,
+  status: SyncMatrixEntry['status'] = 'synced',
+  reason = '',
+): SyncMatrixEntry => ({ skill: name, target: to, status, reason, kind: 'skill' });
+const extra = (name: string, paths: string[], project?: string) =>
+  ({ name, project, targets: paths.map((path) => ({ path, mode: 'merge' })) }) as Extra;
+const known = [{ name: 'claude', path: '/h/.claude/skills' }] as AvailableTarget[];
+
+const build = (more: Partial<MapInput> = {}): RelationMap =>
+  relationMap({
+    targets: [target('claude'), target('cursor')],
+    matrix: [entry('pdf', 'claude'), entry('pdf', 'cursor')],
+    skills: [skill('pdf')],
+    extras: [],
+    known,
+    mcpPaths: { claude: '/h/.claude.json', cursor: '/h/.cursor/mcp.json', factory: '/h/f.json' },
+    ...more,
+  });
+const at = (map: RelationMap, id: string): Dest => map.byId.get(id)!;
+const mcp = {
+  targets: ['claude', 'cursor'],
+  servers: { db: { command: 'db' }, docs: { url: 'https://x', targets: ['claude'] } },
+};
+
+describe('relationMap', () => {
+  it('shows an Agent that only MCP goes to, though it is no target', () => {
+    const map = build({ mcp: { targets: ['vscode'], servers: { db: { command: 'db' } } } });
+    expect(at(map, 'vscode').type).toBe('other');
+  });
+
+  it('finds the MCP file of a target the client names differently', () => {
+    const map = build({
+      targets: [target('droid')],
+      mcp: { targets: ['factory'], servers: { db: { command: 'db' } } },
+    });
+    expect(map.dests.map((d) => d.id)).toEqual(['droid']);
+    expect(fate(map, at(map, 'droid'), 'mcp', 'db', NO_DRAFT).on).toBe(true);
+  });
+
+  it('puts all tools of a project on one card, with its extras', () => {
+    const map = build({
+      targets: [
+        target('web@claude', { project: '/w/web' }),
+        target('web@cursor', { project: '/w/web' }),
+      ],
+      extras: [extra('web@rules', ['/w/web/.claude/rules'], 'web')],
+      projects: [{ name: 'web', path: '/w/web', missing: false }],
+    });
+    expect(map.dests.map((d) => d.id)).toEqual(['project:/w/web']);
+    expect(map.byPath.get('/w/web/.claude/rules')).toBe('project:/w/web');
+  });
+
+  it('puts a project that only has extras on the card of its folder', () => {
+    const map = build({
+      targets: [],
+      extras: [extra('app@rules', ['/work/app/rules'], 'app')],
+      // A shared and a local project may share a name when one folder is not on this machine.
+      projects: [
+        { name: 'app', path: '/work/app', missing: false },
+        { name: 'app', path: '/gone/app', missing: true },
+      ],
+      mcp: {
+        targets: [],
+        servers: {},
+        projects: { '/work/app': { targets: ['claude'], servers: { db: { command: 'db' } } } },
+      },
+    });
+    expect(map.dests.map((d) => d.id)).toEqual(['project:/work/app']);
+    expect(doorOf('extra', at(map, 'project:/work/app')).to).toBe(
+      '/projects/%2Fwork%2Fapp?tab=extras',
+    );
+  });
+
+  it('gives an extra in no known tool folder a card of its own', () => {
+    const map = build({ extras: [extra('rules', ['/h/.claude/rules', '/h/notes'])] });
+    expect([...map.placed.extra.keys()]).toEqual(['claude', 'folder:/h/notes']);
+  });
+
+  it('counts every skill as reaching a symlink-mode target', () => {
+    const na = { ...entry('pdf', 'cursor', 'na') };
+    na.reasonCode = 'sync_matrix.symlink_filters_not_applicable';
+    const map = build({
+      targets: [target('cursor', { mode: 'symlink' })],
+      matrix: [na],
+    });
+    expect(spread(map, 'skill', 'pdf', NO_DRAFT)).toEqual({ to: 1, of: 1 });
+  });
+});
+
+describe('groupDests', () => {
+  const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+  it('lets targets with the same settings share a card once there are many', () => {
+    const map = build({ targets: names.map((n) => target(n)), matrix: [] });
+    expect(groupDests(map).map((g) => g.dests.length)).toEqual([8]);
+  });
+
+  it('keeps a target with other filters, or with a problem, on its own card', () => {
+    const map = build({
+      targets: names.map((n) =>
+        target(n, n === 'b' ? { exclude: ['x'] } : n === 'c' ? { status: 'broken' } : {}),
+      ),
+      matrix: [],
+    });
+    expect(groupDests(map).map((g) => g.dests.length)).toEqual([6, 1, 1]);
+  });
+
+  it('puts a target that also takes extras below those that take only skills', () => {
+    const map = build({ extras: [extra('rules', ['/h/.claude/rules'])] });
+    expect(groupDests(map).map((g) => g.id)).toEqual(['cursor', 'claude']);
+  });
+});
+
+describe('draft', () => {
+  it('is no change once a change is undone', () => {
+    const map = build();
+    const off = toggle(NO_DRAFT, map, [at(map, 'claude')], 'skill', 'pdf', false);
+    expect(isDirty(off)).toBe(true);
+    expect(isDirty(toggle(off, map, [at(map, 'claude')], 'skill', 'pdf', true))).toBe(false);
+  });
+
+  it('writes every skill switched off for one target in one exclude list', () => {
+    const map = build({
+      targets: [target('claude', { exclude: ['old'] })],
+      matrix: [entry('a', 'claude'), entry('b', 'claude')],
+      skills: [skill('a'), skill('b')],
+    });
+    const claude = [at(map, 'claude')];
+    const draft = toggle(
+      toggle(NO_DRAFT, map, claude, 'skill', 'a', false),
+      map,
+      claude,
+      'skill',
+      'b',
+      false,
+    );
+    expect(targetPatch(map, claude[0], draft.targets.claude)).toEqual({
+      exclude: ['old', 'a', 'b'],
+    });
+  });
+
+  it('does not switch a skill a pattern excludes', () => {
+    const map = build({
+      targets: [target('claude', { exclude: ['p*'] })],
+      matrix: [entry('pdf', 'claude', 'excluded', 'p*')],
+    });
+    expect(canToggle(map, [at(map, 'claude')], 'skill', 'pdf', NO_DRAFT)).toBe(false);
+  });
+
+  it('does not change a project from here', () => {
+    const map = build({
+      targets: [target('web@claude', { project: '/w/web' })],
+      matrix: [entry('pdf', 'web@claude')],
+    });
+    expect(canToggle(map, map.dests, 'skill', 'pdf', NO_DRAFT)).toBe(false);
+  });
+
+  it('turns Skills back on when a mode is picked', () => {
+    const map = build({ targets: [target('claude', { skillsEnabled: false })] });
+    const claude = at(map, 'claude');
+    const draft = setMode(NO_DRAFT, [claude], 'copy');
+    expect(targetPatch(map, claude, draft.targets.claude)).toEqual({
+      skills_enabled: true,
+      mode: 'copy',
+    });
+    expect(needsPreview(claude, draft)).toBe(true);
+  });
+
+  it('uses the server’s answer for filters that start to count again', () => {
+    const map = withPreviews(
+      build({
+        targets: [target('claude', { skillsEnabled: false, exclude: ['p*'] })],
+        matrix: [entry('pdf', 'claude', 'na')],
+      }),
+      [entry('pdf', 'claude', 'excluded', 'p*')],
+    );
+    const claude = at(map, 'claude');
+    expect(fate(map, claude, 'skill', 'pdf', setSkills(NO_DRAFT, [claude], true))).toEqual({
+      on: false,
+      why: 'pattern',
+      detail: 'p*',
+    });
+  });
+
+  it('drops what it said about one skill once the whole folder is linked again', () => {
+    const map = build({ targets: [target('claude', { mode: 'symlink' })] });
+    const claude = [at(map, 'claude')];
+    const merged = withPreviews(map, [entry('pdf', 'claude')]);
+    const off = toggle(setMode(NO_DRAFT, claude, 'merge'), merged, claude, 'skill', 'pdf', false);
+    expect(isDirty(setMode(off, claude, 'symlink'))).toBe(false);
+  });
+
+  it('does not switch a skill back that was changed the same way elsewhere', () => {
+    const map = build({
+      targets: [target('claude', { exclude: ['pdf'] })],
+      matrix: [entry('pdf', 'claude', 'excluded', 'pdf')],
+    });
+    expect(targetPatch(map, at(map, 'claude'), { skill: { pdf: false } })).toEqual({});
+  });
+
+  it('takes along the targets that write the same Skills folder', () => {
+    const map = build({
+      targets: [target('claude', { skillsSharedWith: ['cursor'] }), target('cursor')],
+    });
+    expect(withSharers(map, [at(map, 'claude')]).map((d) => d.id)).toEqual(['claude', 'cursor']);
+  });
+
+  it('counts one press on a shared card once', () => {
+    const map = build();
+    const group = { id: 'claude', dests: map.dests };
+    expect(countDraft([group], setSkills(NO_DRAFT, map.dests, false))).toBe(1);
+  });
+
+  it('splits off the target that shares a folder with the one changed alone', () => {
+    const map = build({
+      targets: ['codex', 'gemini', 'goose', 'windsurf'].map((n) =>
+        target(n, n === 'goose' ? { skillsSharedWith: ['codex'] } : {}),
+      ),
+    });
+    const group = { id: 'codex', dests: map.dests };
+    const draft = setMode(NO_DRAFT, withSharers(map, [at(map, 'goose')]), 'copy');
+    const alone = changedAlone([group], new Set(), NO_DRAFT, draft);
+    expect(splitGroup(group, alone, draft).apart.map((d) => d.id)).toEqual(['codex', 'goose']);
+  });
+
+  it('splits off only a target whose changes differ from the rest of its card', () => {
+    const map = build();
+    const group = { id: 'claude', dests: map.dests };
+    const alone = new Set(['cursor']);
+    const one = setSkills(NO_DRAFT, [at(map, 'cursor')], false);
+    expect(splitGroup(group, alone, one).apart.map((d) => d.id)).toEqual(['cursor']);
+    expect(splitGroup(group, alone, setSkills(one, [at(map, 'claude')], false)).apart).toEqual([]);
+  });
+});
+
+describe('MCP draft', () => {
+  it('does not count an entry that turns the server off as a connection', () => {
+    const map = build({
+      mcp: { targets: ['claude'], servers: { db: { command: 'db', disabled: true } } },
+    });
+    expect(fate(map, at(map, 'claude'), 'mcp', 'db', NO_DRAFT).on).toBe(false);
+  });
+
+  it('names the Agents once the server no longer follows the defaults', () => {
+    const map = build({ mcp });
+    const draft = toggle(NO_DRAFT, map, [at(map, 'cursor')], 'mcp', 'db', false);
+    expect(mcpMutations(map, draft)).toEqual([
+      { name: 'db', server: { command: 'db', targets: ['claude'] }, replace: true },
+    ]);
+    expect(configLines(map, draft)).toEqual([
+      { at: 'mcp › servers › db', was: '', now: 'targets: [claude]' },
+    ]);
+  });
+
+  it('does not offer a server that loads only in projects', () => {
+    const map = build({ mcp: { targets: [], servers: { db: { command: 'db', global: false } } } });
+    expect(canToggle(map, [at(map, 'claude')], 'mcp', 'db', NO_DRAFT)).toBe(false);
+  });
+});
+
+describe('saveDraft', () => {
+  const map = build({ mcp });
+  const draft = toggle(
+    setSkills(NO_DRAFT, map.dests, false),
+    map,
+    [at(map, 'cursor')],
+    'mcp',
+    'docs',
+    true,
+  );
+
+  it('sends one request per target and one for MCP', async () => {
+    const updateTarget = vi.fn().mockResolvedValue({});
+    const saveMCP = vi.fn().mockResolvedValue({});
+    const { left } = await saveDraft(map, draft, { updateTarget, saveMCP });
+    expect(updateTarget.mock.calls).toEqual([
+      ['claude', { skills_enabled: false }],
+      ['cursor', { skills_enabled: false }],
+    ]);
+    expect(saveMCP).toHaveBeenCalledTimes(1);
+    expect(isDirty(left)).toBe(false);
+  });
+
+  it('keeps what was not saved after a refusal', async () => {
+    const updateTarget = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('no'));
+    const saveMCP = vi.fn();
+    const { left, error } = await saveDraft(map, draft, { updateTarget, saveMCP });
+    expect((error as Error).message).toBe('no');
+    expect(Object.keys(left.targets)).toEqual(['cursor']);
+    expect(left.mcp).toEqual(draft.mcp);
+    expect(saveMCP).not.toHaveBeenCalled();
+  });
+});
+
+describe('besideCard', () => {
+  const names = Array.from({ length: 13 }, (_, i) => `t${i}`);
+  const map = build({ targets: names.map((n) => target(n)), matrix: [] });
+  const groups = map.dests.map((d) => ({ id: d.id, dests: [d] }));
+  const rest = mapLayout(map, groups, true);
+
+  it('puts what reaches the last card right beside it', () => {
+    const { lift, middle } = besideCard(rest, 't12', ['skill'])!;
+    const { kindY, kindH } = mapLayout(map, groups, true, lift);
+    expect(Math.abs(kindY.skill + kindH.skill / 2 - middle)).toBeLessThanOrEqual(1);
+  });
+
+  it('leaves the library where it is for a card at the top', () => {
+    expect(besideCard(rest, 't0', ['skill', 'agent', 'mcp'])!.lift).toBe(0);
+  });
+
+  it('does not change how tall the whole map is', () => {
+    expect(mapLayout(map, groups, true, 800).h).toBe(rest.h);
+  });
+});
+
+describe('mapLayout', () => {
+  const names = ['a', 'b', 'c', 'd'];
+  const map = build({ targets: names.map((n) => target(n)), matrix: [] });
+  const groups = map.dests.map((d) => ({ id: d.id, dests: [d] }));
+  const layout = mapLayout(map, groups, false);
+
+  it('gives a kind with nothing in it a short row', () => {
+    expect(layout.kindH.agent).toBe(MAP.kind.low);
+    expect(layout.kindY.extra - layout.kindY.agent).toBe(MAP.kind.low + MAP.kind.near);
+  });
+
+  it('moves a count along its line when another is already there', () => {
+    const [first, second] = layout.edges.filter((e) => e.out);
+    const spots = chipSpots([first, { ...second, spots: [first.spots[0], [900, 20]] }]);
+    expect(spots.get(second.id)).toEqual([900, 20]);
+  });
+});
+
+describe('sync state', () => {
+  const change = (part: 'target' | 'mcp', name: string, to: string, counts = true) =>
+    ({
+      key: name,
+      row: { key: name, part: part === 'mcp' ? 'mcp' : 'skill', name, counts },
+      group: { key: to, part, name: to, rows: [] },
+      targets: [to],
+    }) as unknown as SyncItem;
+
+  it('names the targets the map marks, so a list of targets and the map agree', () => {
+    const map = build();
+    const targets = [target('claude'), target('cursor')];
+    const items = [
+      change('target', 'pdf', 'cursor'),
+      change('mcp', 'github', 'claude'),
+      change('target', 'kept', 'cursor', false),
+    ];
+    const late = (list: SyncItem[]) => [...lateTargets(list, targets, known)].sort();
+    const marked = (list: SyncItem[]) =>
+      [...new Set(list.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i)))].sort();
+    expect([late(items), late(items.slice(2))]).toEqual([['claude', 'cursor'], []]);
+    // A row sync would not write, a conflict, still says where a part that is held back goes.
+    expect([...lateTargets(items.slice(2), targets, known, {}, true)]).toEqual(['cursor']);
+    expect(marked(items)).toEqual(late(items));
+  });
+
+  it('marks a target that shares the hooks file of another by that name', () => {
+    const cli = [target('antigravity-cli'), target('cursor')];
+    const map = build({ targets: cli, matrix: [] });
+    const item = reachItems('hooks', ['antigravity'])[0];
+    expect([[...lateTargets([item], cli, known, {}, true)], destsOf(map, item)]).toEqual([
+      ['antigravity-cli'],
+      ['antigravity-cli'],
+    ]);
+  });
+
+  it('counts the project of a part that failed', () => {
+    const app = [target('claude', { project: '/w/app' })];
+    const [item] = reachItems('hooks', ['/w/app'], true);
+    expect([...lateTargets([item], app, known, {}, true)]).toEqual(['claude']);
+  });
+
+  it('leaves alone the targets a part that failed does not write to', () => {
+    const map = build();
+    const targets = [target('claude'), target('cursor')];
+    const failed = reachItems('hooks', ['claude']);
+    expect([
+      [...lateTargets(failed, targets, known, {}, true)],
+      failed.flatMap((i) => destsOf(map, i)),
+    ]).toEqual([['claude'], ['claude']]);
+  });
+
+  it('shows the count of skills to link when a target waits or the plan is not known yet', () => {
+    expect([
+      targetStatus('late', 2, true),
+      targetStatus('unknown', 2, false),
+      targetStatus('late', 0, true),
+    ]).toEqual(['pending', 'pending', 'late']);
+  });
+
+  it('says so when a sync changes nothing and skills of the source are still not there', () => {
+    expect([targetStatus('ok', 2, true), targetStatus('ok', 0, true)]).toEqual(['left', 'ok']);
+  });
+
+  it('says it cannot tell once the plan is known, and nothing before that', () => {
+    expect([
+      targetStatus('unknown', 0, true),
+      targetStatus('unknown', 2, true),
+      targetStatus('unknown', 0, false),
+    ]).toEqual(['unsure', 'unsure', 'none']);
+  });
+
+  it('says a target waits whatever else is unknown, and in step only when all is known', () => {
+    expect([
+      syncMark(true, true, false),
+      syncMark(false, true, true),
+      syncMark(false, false, false),
+      syncMark(false, false, true),
+    ]).toEqual(['late', 'unknown', 'unknown', 'ok']);
+  });
+});
+
+describe('reposOf', () => {
+  it('names a repository as people do, a tracked folder and a URL alike', () => {
+    const from = (flatName: string, more: Partial<Skill>): Skill => ({
+      ...skill(flatName),
+      ...more,
+    });
+    const map = build({
+      skills: [
+        from('a', { isInRepo: true, relPath: '_Team__kit/a', repoPath: '_Team__kit' }),
+        from('b', {
+          source: 'https://github.com/Team/kit',
+          repoKey: 'github.com/team/kit',
+          type: 'github',
+        }),
+        from('c', { source: 'https://github.com/Team/kit', type: 'github' }),
+      ],
+      matrix: [],
+    });
+    expect(reposOf(map)).toEqual([{ name: 'Team/kit', count: 3 }]);
+  });
+});

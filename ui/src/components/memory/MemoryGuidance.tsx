@@ -15,11 +15,9 @@ import type { GuidanceFile } from './guidanceFiles';
 /** Which targets are told to read these notes, one row per instruction file. */
 export default function MemoryGuidance({
   onConnect,
-  onTrial,
 }: {
   /** Opens the settings with these targets' files picked. */
   onConnect: (preselect: string[]) => void;
-  onTrial: () => void;
 }) {
   const t = useT();
   // States follow files that other tabs and the CLI change, so never trust a cached copy.
@@ -77,15 +75,7 @@ export default function MemoryGuidance({
             {t('memory.reads.updateAll')}
           </Button>
         )}
-        <Button variant="ghost" size="sm" onClick={onTrial}>
-          {t('memory.trial')}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!data?.targets.length}
-          onClick={() => onConnect([])}
-        >
+        <Button variant="secondary" size="sm" disabled={!data} onClick={() => onConnect([])}>
           {t('memory.reads.settings')}
         </Button>
       </div>

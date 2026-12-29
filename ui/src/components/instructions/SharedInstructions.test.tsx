@@ -201,6 +201,28 @@ describe('Turning a target on or off', () => {
     );
   });
 
+  it('replaces a Goose file with a copy, since it ignores a link outside its folder', async () => {
+    vi.mocked(api.previewSharedAssign).mockImplementation((_t, _e, mode) =>
+      Promise.resolve(preview(`${mode}-token`, mode!, ['goose'])),
+    );
+    serve(target('goose', { path: '/h/.config/goose/.goosehints' }));
+    renderAt('/extras?tab=instructions');
+    await press('goose');
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one/ }));
+    const connect = dialog.getByRole('button', { name: 'Connect' });
+    await waitFor(() => expect(connect).toBeEnabled());
+    await userEvent.click(connect);
+    await waitFor(() =>
+      expect(api.applySharedAssign).toHaveBeenCalledWith(
+        ['goose'],
+        ['personal'],
+        'copy',
+        'copy-token',
+      ),
+    );
+  });
+
   it('adds a second file as a block when the target keeps its own content', async () => {
     vi.mocked(api.assignSharedInstructions).mockResolvedValue({ success: true, errors: [] });
     serve(target('gemini', { assigned: [{ name: 'team', mode: 'prepend', status: 'synced' }] }));

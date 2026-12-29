@@ -29,11 +29,17 @@ skillshare push --dry-run        # プレビュー
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Git 未追跡の `.skillignore.local` と `.agentignore.local` はローカルに残ります。追跡済みなら変更も含まれます。ドライランでも先にマージの競合を解消してください。
+
+Skillshare は Python キャッシュ（`__pycache__/` と `*.pyc`）を警告なしで除外します。次のコミットでこのパターンに一致する通常ファイルの追跡を解除し、ローカルのコピーは残します。他のマシンでは pull 時にコピーが削除されることがあります。
+
+スキルフォルダー内に Git が無視する未追跡ファイルがある場合、ドライランでも警告に最大 5 件のパスが表示されます。これらのファイルはローカルに残ります。別のマシンでも必要な場合は、スキルの `.gitignore` と Git のグローバルな除外設定を確認してください。
 
 ## オプション
 
@@ -90,6 +96,8 @@ skillshare push --dry-run
 ```
 
 ## コンフリクトへの対応
+
+Git が `fetch first` または `non-fast-forward` を返した場合は、先にリモートの新しいコミットを取り込んでください。`[remote rejected]` の場合は、エラーの上にあるサーバーの説明を確認してください。プルしてもブランチ保護やファイルサイズの制限は解除されません。
 
 remote により新しいコミットがある場合:
 

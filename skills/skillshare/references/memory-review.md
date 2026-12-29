@@ -83,5 +83,5 @@ it once in one short line during the conversation. Do not start a full review or
 write reviewed changes without the user's request and approval. The installed
 Skillshare skill supports natural-language requests such as “review this session's
 lessons for project memory” or “dream over my shared notes.” Native invocation
-syntax depends on the host tool. The dashboard's Memory tools can copy a complete
+syntax depends on the host tool. In the dashboard, **Extras → Memory → Ask an agent to tidy up** copies a complete
 scoped prompt when the skill is unavailable; both paths keep execution in the host.

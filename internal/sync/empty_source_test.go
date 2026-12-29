@@ -1,8 +1,11 @@
 package sync
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -326,6 +329,33 @@ func TestSyncExtra_CopiesOfAnEmptySourceFolder(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_KeepsFilesOfAnUnreadableSourceFolder(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root, and Windows, read directories regardless of mode")
+	}
+	for _, mode := range []string{"merge", "copy"} {
+		source, target := t.TempDir(), t.TempDir()
+		writeDetachFile(t, filepath.Join(source, "r.md"), "r")
+		writeDetachFile(t, filepath.Join(source, "nas", "n.md"), "n")
+		run := func(force bool) {
+			if _, err := SyncExtraTarget(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{}, source, target, mode, nil, ExtraSyncOptions{Force: force}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run(false)
+		nas := filepath.Join(source, "nas")
+		if err := os.Chmod(nas, 0); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Chmod(nas, 0755) //nolint:errcheck
+		run(false)
+		run(true)
+		if _, err := os.Lstat(filepath.Join(target, "nas", "n.md")); err != nil {
+			t.Errorf("%s: %v", mode, err)
+		}
+	}
+}
+
 func TestEmptyExtraSources_Keeps(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	for _, dir := range []string{"nas", "a__b", "c"} {
@@ -340,5 +370,139 @@ func TestEmptyExtraSources_Keeps(t *testing.T) {
 		if got := empty.Keeps(name); got != want {
 			t.Errorf("%s: kept = %v, want %v", name, got, want)
 		}
+	}
+}
+
+// A folder that cannot be read says nothing about what was deleted, so its
+// entries stay, with --force too.
+func TestSync_KeepsEntriesOfAnUnreadableSourceFolder(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root, and Windows, read directories regardless of mode")
+	}
+	for _, tt := range []struct {
+		name, folder string
+		mode         os.FileMode
+		remove       string
+		pruned       int
+	}{
+		{name: "whole source", folder: ".", mode: 0},
+		{name: "folder in the source", folder: "nas", mode: 0},
+		{name: "folder that lists but cannot be entered", folder: "nas", mode: 0444},
+		{name: "whole source that lists but cannot be entered", folder: ".", mode: 0444},
+		{name: "other entries are still pruned", folder: "nas", mode: 0, remove: "gone", pruned: 1},
+	} {
+		for _, kind := range []string{"skills merge", "skills copy", "agents copy"} {
+			for _, force := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s %s force=%v", tt.name, kind, force), func(t *testing.T) {
+					source, target := filepath.Join(t.TempDir(), "source"), filepath.Join(t.TempDir(), "target")
+					resKind, mode, _ := strings.Cut(kind, " ")
+					file := func(rel string) string {
+						if resKind == "agents" {
+							return filepath.Join(source, rel+".md")
+						}
+						return filepath.Join(source, rel, "SKILL.md")
+					}
+					for _, rel := range []string{"nas/one", "gone"} {
+						writeDetachFile(t, file(rel), "---\nname: "+filepath.Base(rel)+"\n---\n")
+					}
+					run := func(force bool) (pruned, warnings []string) {
+						t.Helper()
+						var err error
+						if resKind == "agents" {
+							agents, discoverErr := resource.AgentKind{}.Discover(source)
+							res := runAgentTarget(AgentTarget{Name: "claude", Path: target, Config: config.ResourceTargetConfig{Mode: mode}}, agents, AgentRunOptions{Source: source, Force: force,
+								ResolveExtension: func(string) (*ExtensionSpec, error) { return nil, nil }})
+							pruned, warnings, err = res.Pruned, res.Warnings, errors.Join(discoverErr, res.Err)
+						} else {
+							skills, discoverErr := DiscoverSourceSkills(source)
+							res := SyncSkillTarget(SkillTarget{Name: "claude", Target: config.TargetConfig{Path: target}, Mode: mode}, skills, SkillRunOptions{Source: source, Force: force})
+							pruned, warnings, err = res.Pruned, res.Warnings, errors.Join(discoverErr, res.Err)
+						}
+						if err != nil {
+							t.Fatal(err)
+						}
+						return pruned, warnings
+					}
+					run(false)
+					if tt.remove != "" {
+						if err := os.RemoveAll(strings.TrimSuffix(file(tt.remove), string(filepath.Separator)+"SKILL.md")); err != nil {
+							t.Fatal(err)
+						}
+					}
+					folder := filepath.Join(source, tt.folder)
+					if err := os.Chmod(folder, tt.mode); err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() { os.Chmod(folder, 0755) })
+
+					pruned, warnings := run(force)
+					if len(pruned) != tt.pruned || len(warnings) != 1 || !strings.Contains(warnings[0], "from "+folder+", which cannot be read") {
+						t.Errorf("pruned %v, warnings %q", pruned, warnings)
+					}
+				})
+			}
+		}
+	}
+}
+
+// A link that leads to itself holds nothing, so what it replaced is gone.
+func TestSyncSkillTarget_PrunesBelowALinkToItself(t *testing.T) {
+	source, target := filepath.Join(t.TempDir(), "source"), filepath.Join(t.TempDir(), "target")
+	writeDetachFile(t, filepath.Join(source, "nas", "one", "SKILL.md"), "---\nname: one\n---\n")
+	writeDetachFile(t, filepath.Join(source, "top", "SKILL.md"), "---\nname: top\n---\n")
+	run := func() SkillTargetResult {
+		skills, err := DiscoverSourceSkills(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return SyncSkillTarget(SkillTarget{Name: "claude", Target: config.TargetConfig{Path: target}, Mode: "copy"}, skills, SkillRunOptions{Source: source})
+	}
+	run()
+	if err := os.RemoveAll(filepath.Join(source, "nas")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("nas", filepath.Join(source, "nas")); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	if res := run(); len(res.Pruned) != 1 || len(res.Warnings) != 0 {
+		t.Errorf("pruned %v, warnings %q", res.Pruned, res.Warnings)
+	}
+}
+
+func TestNoSkillsWarning(t *testing.T) {
+	source := t.TempDir()
+	if got := NoSkillsWarning(source); !strings.Contains(got, "is empty") {
+		t.Errorf("empty source: %q", got)
+	}
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root, and Windows, read directories regardless of mode")
+	}
+	if err := os.Chmod(source, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(source, 0755) })
+	if got := NoSkillsWarning(source); !strings.Contains(got, "cannot be read: "+source) {
+		t.Errorf("unreadable source: %q", got)
+	}
+}
+
+// A file that took the place of a folder was put there: what the folder held is gone.
+func TestSyncSkillTarget_PrunesBelowAFileThatReplacedTheFolder(t *testing.T) {
+	source, target := filepath.Join(t.TempDir(), "source"), filepath.Join(t.TempDir(), "target")
+	writeDetachFile(t, filepath.Join(source, "nas", "one", "SKILL.md"), "---\nname: one\n---\n")
+	run := func() SkillTargetResult {
+		skills, err := DiscoverSourceSkills(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return SyncSkillTarget(SkillTarget{Name: "claude", Target: config.TargetConfig{Path: target}, Mode: "copy"}, skills, SkillRunOptions{Source: source})
+	}
+	run()
+	if err := os.RemoveAll(filepath.Join(source, "nas")); err != nil {
+		t.Fatal(err)
+	}
+	writeDetachFile(t, filepath.Join(source, "nas"), "a file")
+	if res := run(); len(res.Pruned) != 1 || len(res.Warnings) != 0 {
+		t.Errorf("pruned %v, warnings %q", res.Pruned, res.Warnings)
 	}
 }

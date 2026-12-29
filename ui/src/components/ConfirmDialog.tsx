@@ -19,6 +19,8 @@ interface ConfirmDialogProps {
   wide?: boolean;
   /** A second choice shown before the confirm button. */
   extraAction?: { label: string; onClick: () => void };
+  /** Where the focus goes on close when what opened the dialog is gone. */
+  focusNext?: () => HTMLElement | null;
 }
 
 export default function ConfirmDialog({
@@ -34,6 +36,7 @@ export default function ConfirmDialog({
   disabled = false,
   wide = false,
   extraAction,
+  focusNext,
 }: ConfirmDialogProps) {
   const t = useT();
   const resolvedCancelText = cancelText ?? t('common.cancel');
@@ -46,6 +49,7 @@ export default function ConfirmDialog({
       padding="none"
       preventClose={loading}
       ariaLabel={title}
+      focusNext={focusNext}
     >
       <DialogHeader title={title} />
       <div className="db text-ink-2 overflow-y-auto">{message}</div>

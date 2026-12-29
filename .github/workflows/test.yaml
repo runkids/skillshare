@@ -96,6 +96,9 @@ jobs:
       - name: Build dashboard
         working-directory: ui
         run: pnpm build
+      - name: Dashboard tests
+        working-directory: ui
+        run: pnpm test
 
   # Decides which slow jobs a pull request can leave to main.
   pr-changes:
@@ -110,21 +113,8 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: macos
-        # Compare the PR merge commit to its base parent. Only skip on a clean
-        # negative match, so a failed comparison still runs macOS.
-        run: |
-          if ! git diff --quiet --no-renames HEAD^1 HEAD -- \
-              .github/workflows/test.yaml Makefile go.mod go.sum \
-              ':(icase)*darwin*' ':(icase)*macos*' '*_unix*.go'; then
-            exit 0
-          fi
-          # Include unchanged platform guards around edits to shared files.
-          git diff --no-renames -U999999 HEAD^1 HEAD -- '*.go' '*.yaml' '*.sh' > "$RUNNER_TEMP/mac.diff"
-          if grep -Ei 'darwin|macos|/Applications/|Library/Application Support' "$RUNNER_TEMP/mac.diff" > /dev/null; then
-            exit 0
-          elif [[ $? == 1 ]]; then
-            echo 'skip=true' >> "$GITHUB_OUTPUT"
-          fi
+        # Missing output (including a failed comparison) keeps the native job.
+        run: python3 scripts/github/macos_integration.py >> "$GITHUB_OUTPUT"
       - id: sandbox
         # The offline sandbox repeats the unit and integration tests without a network, so a pull
         # request needs it only for the sandbox itself: its image, its scripts, the production

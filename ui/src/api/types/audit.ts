@@ -20,8 +20,12 @@ export interface AuditFinding {
     kind: 'membership-check' | 'comparison' | 'reference';
     snippet: string;
   }[];
-  /** Accepted earlier with --force; no longer blocks. */
+  /** Accepted earlier; no longer blocks. */
   acknowledged?: boolean;
+  /** Names the finding to acceptFinding; missing when it cannot be accepted. */
+  acceptKey?: string;
+  /** It quotes no text, so its acceptance still applies after the files change. */
+  acceptAnyChange?: boolean;
 }
 
 export interface AuditResult {
@@ -51,7 +55,7 @@ export interface AuditSummary {
   medium: number;
   low: number;
   info: number;
-  /** Findings accepted earlier with --force; left out of the severity counts. */
+  /** Findings accepted earlier; left out of the severity counts. */
   accepted?: number;
   threshold: string;
   riskScore: number;

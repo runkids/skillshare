@@ -74,10 +74,10 @@ func (s *Server) trashDest(kind trashKind) string {
 	}
 }
 
-func (s *Server) findTrashEntry(name string, kind trashKind) (*resolvedTrashEntry, error) {
+func (s *Server) findTrashEntry(name string, kind trashKind, timestamp string) (*resolvedTrashEntry, error) {
 	if kind == trashKindSkill || kind == trashKindAll {
 		base := s.trashBase()
-		if entry := trash.FindByName(base, name); entry != nil {
+		if entry := trash.FindVersion(base, name, timestamp); entry != nil {
 			return &resolvedTrashEntry{
 				entry: entry,
 				kind:  trashKindSkill,
@@ -88,7 +88,7 @@ func (s *Server) findTrashEntry(name string, kind trashKind) (*resolvedTrashEntr
 
 	if kind == trashKindAgent || kind == trashKindAll {
 		base := s.agentTrashBase()
-		if entry := trash.FindByName(base, name); entry != nil {
+		if entry := trash.FindVersion(base, name, timestamp); entry != nil {
 			return &resolvedTrashEntry{
 				entry: entry,
 				kind:  trashKindAgent,
@@ -165,7 +165,7 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resolved, err := s.findTrashEntry(name, kind)
+	resolved, err := s.findTrashEntry(name, kind, r.URL.Query().Get("timestamp"))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to resolve trashed item: "+err.Error())
 		return
@@ -177,7 +177,13 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 
 	switch resolved.kind {
 	case trashKindAgent:
-		err = uninstall.RestoreAgent(resolved.entry, resolved.dest, s.agentsStore)
+		done, _, openErr := s.trackProjectAgents(true)
+		if err = openErr; err == nil {
+			err = uninstall.RestoreAgent(resolved.entry, resolved.dest, s.agentsStore)
+		}
+		if err == nil {
+			done()
+		}
 	default:
 		if err = uninstall.Restore(resolved.entry, resolved.dest, s.skillsWalk().Follow, s.skillsStore); err == nil && !s.IsProjectMode() {
 			err = uninstall.IgnoreRestoredRepos(resolved.dest, resolved.entry.Name)
@@ -214,7 +220,7 @@ func (s *Server) handleDeleteTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resolved, err := s.findTrashEntry(name, kind)
+	resolved, err := s.findTrashEntry(name, kind, r.URL.Query().Get("timestamp"))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to resolve trashed item: "+err.Error())
 		return

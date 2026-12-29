@@ -9,7 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -319,38 +319,6 @@ func CheckConflicts(dir string) error {
 	return fmt.Errorf("unresolved merge conflicts in %s; resolve them in %s with git add, then git commit (or git rebase --continue), and try again", strings.Join(files, ", "), dir)
 }
 
-// resolveMetadataConflicts concludes a merge whose only conflicts are
-// .metadata.json files, merging them per entry (see install.MergeMetadata).
-// Both machines rewriting the shared file is the common case, not a real clash.
-func resolveMetadataConflicts(dir string, conflicts []string) error {
-	stage := func(n int, path string) []byte {
-		cmd := gitenv.Command("show", fmt.Sprintf(":%d:%s", n, path))
-		cmd.Dir = dir
-		out, _ := cmd.Output() // a missing stage (file absent on that side) reads as empty
-		return out
-	}
-	for _, path := range conflicts {
-		if filepath.Base(path) != install.MetadataFileName {
-			return fmt.Errorf("%s is not metadata", path)
-		}
-		merged, err := install.MergeMetadata(stage(1, path), stage(2, path), stage(3, path))
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(dir, path), merged, 0644); err != nil {
-			return err
-		}
-		add := gitenv.Command("add", "--", path)
-		add.Dir = dir
-		if err := add.Run(); err != nil {
-			return err
-		}
-	}
-	commit := gitenv.Command("commit", "--no-edit")
-	commit.Dir = dir
-	return commit.Run()
-}
-
 // PullWithEnv runs git pull and returns update info (quiet mode) with
 // additional environment variables.
 func PullWithEnv(repoPath string, extraEnv []string) (*UpdateInfo, error) {
@@ -477,8 +445,7 @@ func GetChangedFiles(repoPath, from, to string) ([]FileChange, error) {
 	return changes, nil
 }
 
-// IsDirty checks if repo has uncommitted changes. For the source repo, pass
-// SourcePathspec.
+// IsDirty checks a tracked repository. For the source use GetStatus with SourcePathspec.
 func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 	// The user's status.showUntrackedFiles=no must not hide new files.
 	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=normal"}, pathspec...)...)
@@ -494,24 +461,13 @@ func IsDirty(repoPath string, pathspec ...string) (bool, error) {
 	return strings.TrimSpace(string(out)) != "", nil
 }
 
-// GetDirtyFiles returns list of modified files. For the source repo, pass
-// SourcePathspec.
+// GetDirtyFiles lists source changes with the same exclusions as commit.
 func GetDirtyFiles(repoPath string, pathspec ...string) ([]string, error) {
-	cmd := gitenv.Command(append([]string{"-c", "color.status=false", "status", "--short", "--untracked-files=normal"}, pathspec...)...)
-	cmd.Dir = repoPath
-	out, err := cmd.Output()
-	if err != nil {
+	status, err := GetStatus(repoPath, pathspec...)
+	if err != nil || status == "" {
 		return nil, err
 	}
-
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	var files []string
-	for _, line := range lines {
-		if line != "" {
-			files = append(files, line)
-		}
-	}
-	return files, nil
+	return strings.Split(status, "\n"), nil
 }
 
 // LocalChange is one path that git status reports.
@@ -651,9 +607,42 @@ func StageAll(dir, skills, operation string, warn func(string)) error {
 	for _, warning := range SourceLinkWarnings(dir, skills, operation) {
 		warn(warning)
 	}
-	cmd := gitenv.Command(append([]string{"add", "-A"}, SourcePathspec(dir, skills)...)...)
+	return StageSource(dir, skills)
+}
+
+// StageSource also keeps caches local in repos without Python ignore rules.
+func StageSource(dir, skills string) error {
+	remove, err := indexedCaches(dir)
+	if err != nil {
+		return err
+	}
+	if err := untrackCaches(dir, remove, nil); err != nil {
+		return err
+	}
+	spec := SourcePathspec(dir, skills)
+	caches, err := listLocalFiles(dir, "--others", "--exclude-standard", "--", cacheFiles, bytecodeFiles)
+	if err != nil {
+		return err
+	}
+	var cmd *exec.Cmd
+	if len(caches) == 0 {
+		cmd = gitenv.Command(append([]string{"add", "-A"}, spec...)...)
+	} else {
+		// Only exclude untracked paths. Tracked symlinks still need staging.
+		if len(spec) == 0 {
+			spec = []string{"--", ":/"}
+		}
+		for _, path := range caches {
+			spec = append(spec, ":(exclude,literal)"+path)
+		}
+		cmd = gitenv.Command("add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul")
+		cmd.Stdin = strings.NewReader(strings.Join(spec[1:], "\x00") + "\x00")
+	}
 	cmd.Dir = dir
-	return cmd.Run()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git add failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // Commit creates a commit with the given message
@@ -688,13 +677,25 @@ func PushRemoteWithEnv(dir string, extraEnv []string) error {
 	err := cmd.Run()
 	if err != nil {
 		wrapped := install.WrapGitError(outBuf.String(), err, install.UsedTokenAuth(extraEnv))
-		out := outBuf.String()
-		if strings.Contains(out, "[rejected]") && (strings.Contains(out, "fetch first") || strings.Contains(out, "non-fast-forward")) {
+		if PushNeedsPull(outBuf.String()) {
 			return fmt.Errorf("%w: %v", ErrPushRejected, wrapped)
 		}
 		return wrapped
 	}
 	return nil
+}
+
+// PushNeedsPull recognizes Git's per-ref rejection, not a hook's diagnostic
+// or a branch name that happens to contain "non-fast-forward".
+func PushNeedsPull(output string) bool {
+	for line := range strings.SplitSeq(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "! [rejected]") &&
+			(strings.HasSuffix(line, "(fetch first)") || strings.HasSuffix(line, "(non-fast-forward)")) {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrPushRejected reports that the remote has commits this repository lacks,
@@ -832,10 +833,15 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
 		merge.Dir = dir
 		if out, err := merge.CombinedOutput(); err != nil {
-			abort := gitenv.Command("merge", "--abort")
-			abort.Dir = dir
-			abort.Run() // best-effort cleanup
-			return nil, fmt.Errorf("%w with %s: %s", ErrMergeFailed, remote, strings.TrimSpace(string(out)))
+			// Unrelated histories have no base for shared install records.
+			// Keep the first-pull error contract for every unresolved file.
+			conflicts, _ := conflictedFiles(dir)
+			if len(conflicts) == 0 || resolvePullConflicts(dir, conflicts, nil) != nil {
+				abort := gitenv.Command("merge", "--abort")
+				abort.Dir = dir
+				abort.Run() // best-effort cleanup
+				return nil, fmt.Errorf("%w with %s: %s", ErrMergeFailed, remote, strings.TrimSpace(string(out)))
+			}
 		}
 	} else {
 		reset := gitenv.Command("reset", "--hard", remote)
@@ -862,17 +868,33 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	return info, nil
 }
 
-// GetStatus returns git status --porcelain output with every untracked file on
+// Keep non-ASCII names readable while Git still escapes embedded newlines.
+func previewStatusArgs(pathspec []string) []string {
+	return append([]string{"-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"}, pathspec...)
+}
+
+// GetStatus returns source status without untracked Python caches. Each file gets
 // a line of its own, whatever the user's status.showUntrackedFiles says. For the
 // source repo, pass SourcePathspec.
 func GetStatus(dir string, pathspec ...string) (string, error) {
-	cmd := gitenv.Command(append([]string{"status", "--porcelain", "--untracked-files=all"}, pathspec...)...)
+	cmd := gitenv.Command(previewStatusArgs(pathspec)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	return strings.Join(slices.DeleteFunc(lines, untrackedCache), "\n"), nil
+}
+
+// Keep tracked changes visible, including staged deletions with a local copy.
+func untrackedCache(line string) bool {
+	path, ok := strings.CutPrefix(line, "?? ")
+	if !ok {
+		return false
+	}
+	path = strings.Trim(path, "\"")
+	return strings.Contains("/"+path, "/__pycache__/") || strings.HasSuffix(path, ".pyc")
 }
 
 // HasUpstream checks if the current branch has upstream tracking configured.
@@ -891,6 +913,22 @@ func GetCurrentBranch(repoPath string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// ComparisonBranch returns the branch to compare with origin, or HEAD when detached.
+func ComparisonBranch(repoPath string) (string, error) {
+	// Read the full ref so an unborn branch or a tag with the same name
+	// cannot change the branch we compare with origin.
+	cmd := gitenv.Command("symbolic-ref", "--quiet", "HEAD")
+	cmd.Dir = repoPath
+	out, err := cmd.Output()
+	if e, ok := err.(*exec.ExitError); ok && e.ExitCode() == 1 {
+		return "HEAD", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/"), nil
 }
 
 // GetRemoteDefaultBranch returns the default branch name for origin.
@@ -949,7 +987,7 @@ func HasRemoteSkillDirs(repoPath, remoteBranch string) (bool, error) {
 }
 
 // HasLocalContent reports whether the repo root has a directory besides .git,
-// or any tracked or non-ignored file besides the scaffold .gitignore. Files
+// or any tracked or non-ignored file besides the Git scaffold. Files
 // count because agents and extras repos keep their content as root-level
 // files; ignored files (.DS_Store) do not. Directories always count, so a
 // root-scope repo (skills/, agents/) keeps merging rather than resetting.
@@ -971,12 +1009,18 @@ func HasLocalContent(repoPath string) (bool, error) {
 		return false, fmt.Errorf("list local files: %w", err)
 	}
 	for _, path := range strings.Split(string(out), "\x00") {
+		if path == ".gitattributes" && hasDefaultAttributes(repoPath) {
+			continue
+		}
 		if path != "" && path != ".gitignore" {
 			return true, nil
 		}
 	}
 	return false, nil
 }
+
+// ErrNoOriginBranch means fetch succeeded but there is no matching origin branch.
+var ErrNoOriginBranch = errors.New("no matching origin branch")
 
 // GetBehindCount fetches from origin and returns how many commits local is behind
 func GetBehindCount(repoPath string) (int, error) {
@@ -994,14 +1038,20 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	if err := FetchWithEnv(repoPath, extraEnv); err != nil {
 		return 0, err
 	}
-	branch, err := GetCurrentBranch(repoPath)
+	branch, err := ComparisonBranch(repoPath)
 	if err != nil {
 		return 0, err
 	}
-	cmd := gitenv.Command("rev-list", "--count", "HEAD..origin/"+branch)
+	ref := "refs/remotes/origin/" + branch
+	cmd := gitenv.Command("rev-list", "--count", "HEAD.."+ref)
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
+		verify := gitenv.Command("show-ref", "--verify", "--quiet", ref)
+		verify.Dir = repoPath
+		if e, ok := verify.Run().(*exec.ExitError); ok && e.ExitCode() == 1 {
+			return 0, ErrNoOriginBranch
+		}
 		return 0, err
 	}
 	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))

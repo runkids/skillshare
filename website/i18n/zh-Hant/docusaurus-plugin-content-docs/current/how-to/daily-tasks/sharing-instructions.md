@@ -77,7 +77,7 @@ skillshare 知道這些指示檔案：
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 個字元） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
 
-設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分 `~/.config` 路徑（例如 OpenCode 的）會移動；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config)。
+設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分路徑會移動，例如 OpenCode 的 `~/.config/opencode/AGENTS.md`，以及設定 `CLAUDE_CONFIG_DIR` 時的 `~/.claude/CLAUDE.md`；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config) 與[各工具自己的資料夾變數](../../reference/targets/supported-targets.md#tool-folder-variables)。
 
 Claude、Codex 或 Pi 的[第二個帳號](../../reference/targets/configuration.md#agent-config-dir)
 會讀取自己 config 目錄中的同名檔案，例如 `~/.claude-work/CLAUDE.md`。至於其他 target，你可以
@@ -101,6 +101,8 @@ skills 資料夾，Gemini CLI、Pi、OpenCode 等工具則是除了自己的資�
 讀的是自己的檔案。
 
 ## 把 CLAUDE.md 轉換成 AGENTS.md {#convert-claudemd-to-agentsmd}
+
+如果 `~/.codex/AGENTS.md` 連到 `~/.claude/CLAUDE.md`，即使未設定 Codex，儀表板也會列出 Codex 是讀取此檔案的工具。由於 Codex 只會讀到匯入指令，儀表板會停用這個全域檔案的匯入選項。
 
 在 target 的分頁上點 **轉換…**，讓其他工具也能讀到它的內容。當檔案有內容可以搬移、且本身不是
 `AGENTS.md` 時，才會出現這個按鈕。對話框會在寫入任何東西之前預覽每一項變更，而它變更或移除的
@@ -151,7 +153,7 @@ Target 使用共用檔案的方式，取決於它是否會展開 `@` import：
   你自己只給 Claude 的指示留在這裡。
   ```
 
-- 不支援 `@import` 的目標使用 **全部接上** 或勾選多列接上時，已有自有檔案就用 `prepend` 把共用內容加在開頭，保留原文。沒有檔案才建立連結，Windows 未開開發人員模式時改用複本。單獨接上時，可選擇保留原文或備份後取代。 若某個目標的檔案不是 UTF-8 等原因導致檢查失敗，畫面會列出原因並繼續處理其他目標。
+- 不支援 `@import` 的目標使用 **全部接上** 或勾選多列接上時，已有自有檔案就用 `prepend` 把共用內容加在開頭，保留原文。沒有檔案才建立連結；Windows 未開開發人員模式時改用複本，goose 會忽略指向自身資料夾之外的連結，所以也用複本。單獨接上時，可選擇保留原文或備份後取代。 若某個目標的檔案不是 UTF-8 等原因導致檢查失敗，畫面會列出原因並繼續處理其他目標。
 
 在全域模式下，一份共用檔案會這樣送到各個 target：
 
@@ -208,7 +210,10 @@ flowchart LR
 
 多份共用檔案可用 `prepend`、`append`，支援匯入時也可用 `import`。
 
-在目標或其他位置切換接法時，先在對話框比對修改前後的內容，確認後才寫入。在目標頁按 **更換** 改接其他共用檔案時，原本的 `prepend` 或 `append` 會沿用。 切回 `import` 時，會放回上次在 `import` mode 的自有內容（若未用過則使用連接前的內容），再加上 import 區塊。
+在目標或其他位置切換接法時，先在對話框比對修改前後的內容，確認後才寫入。在目標頁按 **更換** 改接其他共用檔案時，原本的 `prepend` 或 `append` 會沿用。 切換成連結或副本，再切回 `import`、`prepend` 或 `append` 時，會保留你在管理區塊外最後編輯的內容。
+
+Goose 會忽略指向自身資料夾之外的連結，所以使用 `symlink` 的 goose 檔案（包括舊版本建立的連結）
+會顯示警告。請在模式選單中把它切換成 `copy`。
 
 在 Windows 上，如果 target 的檔案是一個被建成資料夾的連結，會顯示警告：工具讀不到它。把它切換成
 `copy`（或執行 `skillshare sync extras`）就能修正；請參閱
@@ -266,7 +271,7 @@ target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（C
 
 - **資料夾**：完整路徑，或以 `~` 開頭的路徑。不存在時會自動建立。
 - **檔名**：留空就使用共用檔案的名稱 `AGENTS.md`。
-- 這個位置取得檔案的方式：`symlink`（預設）、`copy` 或 `import`。必須先勾選讀這個檔案的工具支援
+- 這個位置取得檔案的方式：`symlink`（預設；`.goosehints` 為 `copy`）、`copy` 或 `import`。必須先勾選讀這個檔案的工具支援
   `@import`，才能選 `import`；不支援的工具只會看到一行路徑。Windows 沒開 Developer Mode 時不能用
   `symlink`，預設改為 `copy`。
 

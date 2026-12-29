@@ -314,7 +314,7 @@ func TestMigrateExtras_MovesFoldersNotInUse(t *testing.T) {
 }
 
 func TestMigrateExtras_LeavesSkillshareFolders(t *testing.T) {
-	for _, name := range []string{"extensions", "hub-drafts", "backups", "trash", "bundles", "hooks", "listing", "logs", "mcp", "plugins", "projects", "ui", "usage"} {
+	for _, name := range []string{"extensions", "hub-drafts", "backups", "trash", "bundles", "hooks", "listing", "log-locks", "logs", "mcp", "plugins", "projects", "ui", "usage"} {
 		t.Run(name, func(t *testing.T) {
 			base := t.TempDir() // one folder for all, as on Windows
 			for _, env := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {

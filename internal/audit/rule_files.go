@@ -35,6 +35,9 @@ func validateRuleFiles(files []string) error {
 // The extension decides that, never a shebang: a text file must not be able to
 // switch the check off. text is the file's content; in a JavaScript or
 // TypeScript file the built-in dynamic-code-exec-0 reads it for RegExp constants.
+// The built-in packed-code-exec-0 applies only to lines that also have data
+// unpacked close by. Its findings are accepted for that content alone: the
+// packed data can change while the line that runs it stays the same.
 func rulesForFile(rules []rule, filename, text string) []rule {
 	name := strings.ToLower(filepath.ToSlash(filename))
 	sourceFile := metadataCodeFile(filename)
@@ -43,6 +46,13 @@ func rulesForFile(rules []rule, filename, text string) []rule {
 		r.upperLabelOnly = sourceFile && r.upperLabelInSource
 		if r.regexReceivers && jsSourceFile(filename) {
 			r.fileExclude = regexReceiverExclude(text)
+		}
+		if r.packedCode {
+			r.lines = packedCodeLines(r.Regex, filename, text)
+			if len(r.lines) == 0 {
+				continue
+			}
+			r.acceptanceContext = paddingTextDigest(text)
 		}
 		if len(r.Files) == 0 {
 			filtered = append(filtered, r)

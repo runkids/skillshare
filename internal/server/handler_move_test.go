@@ -339,3 +339,16 @@ func TestHandleBatchMove_RefusesABundleSkill(t *testing.T) {
 		t.Errorf("the refused move touched the skill: %v", err)
 	}
 }
+
+func TestHandleBatchMove_ProjectDeclaredDestination(t *testing.T) {
+	s, _ := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}})
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Group: "grp", Source: "github.com/user/repo/demo"}}
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		t.Fatal(err)
+	}
+	addSkill(t, s.cfg.Source, "demo")
+	rr, resp := postMove(t, s, map[string]any{"names": []string{"demo"}, "dest": "grp", "dryRun": true})
+	if len(resp.Results) != 1 || resp.Results[0].Success || resp.Results[0].ErrorCode != "dest_declared" {
+		t.Fatal(rr.Body.String())
+	}
+}

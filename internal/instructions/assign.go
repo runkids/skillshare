@@ -57,8 +57,7 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 		if j == -1 {
 			continue
 		}
-		tc := extras[i].Targets[j]
-		f := syncpkg.NewExtraFile(r.SourceDir(extras[i]), extras[i].File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+		f := ExtraFile(extras[i], j, r)
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			errs = append(errs, err.Error())
 			continue
@@ -90,7 +89,7 @@ func Assign(extras []config.ExtraConfig, t Target, want []string, r Resolver, wa
 				return extras, err
 			}
 		}
-		result, err := syncpkg.SyncExtraFile(f, false, "")
+		result, err := syncpkg.SyncExtraFile(f.WithSiblings(extras[i], r.TargetDir), false, "")
 		if err != nil {
 			return extras, fmt.Errorf("attach %s to %s: %w", name, t.Name, err)
 		}
@@ -148,10 +147,11 @@ func holdsManaged(extras []config.ExtraConfig, t Target, r Resolver) bool {
 }
 
 // defaultAssignMode is how a newly connected target gets a shared file: one
-// @path line where the tool reads them; otherwise a link, unless the target's
-// file already holds another shared file in a managed block, in which case the
-// new one goes in a block of its own (a link would replace the file). A target
-// without @import is switched to prepend or append from the mode picker.
+// @path line where the tool reads them; otherwise a link (a copy where the tool
+// ignores links), unless the target's file already holds another shared file in
+// a managed block, in which case the new one goes in a block of its own (a link
+// would replace the file). A target without @import is switched to prepend or
+// append from the mode picker.
 func defaultAssignMode(t Target, extras []config.ExtraConfig, r Resolver) string {
 	if t.Mode != "" {
 		return t.Mode
@@ -166,6 +166,9 @@ func defaultAssignMode(t Target, extras []config.ExtraConfig, r Resolver) string
 		if j := targetIndex(e, t.File, r); j != -1 && config.ManagedExtraMode(e.Targets[j].Mode) {
 			return "prepend"
 		}
+	}
+	if syncpkg.NeedsCopy(t.File) {
+		return "copy"
 	}
 	return "symlink"
 }
@@ -183,7 +186,7 @@ func Find(extras []config.ExtraConfig, name, file string, r Resolver) (int, int)
 // ExtraFile returns the sync view of an extra's j-th target.
 func ExtraFile(extra config.ExtraConfig, j int, r Resolver) syncpkg.ExtraFile {
 	tc := extra.Targets[j]
-	return syncpkg.NewExtraFile(r.SourceDir(extra), extra.File, r.TargetDir(tc.Path), tc.As, tc.Mode)
+	return syncpkg.NewExtraFile(r.SourceDir(extra), extra.File, r.TargetDir(tc.Path), tc.As, tc.Mode).WithSiblings(extra, r.TargetDir)
 }
 
 func indexOf(extras []config.ExtraConfig, name string) int {

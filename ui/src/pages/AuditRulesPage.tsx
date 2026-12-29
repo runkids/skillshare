@@ -15,10 +15,12 @@ import {
 import { api, type CompiledRule } from '../api/client';
 import Switch from '../components/Switch';
 import Button from '../components/Button';
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import BuiltinRulesSwitch, { BuiltinRulesHint } from '../components/audit/BuiltinRulesSwitch';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
@@ -45,6 +47,7 @@ export default function AuditRulesPage() {
   const compiled = useCompiledRulesQuery();
   const overview = useOverviewQuery();
 
+  const [discardYaml, setDiscardYaml] = useState(false);
   const [yamlView, setYamlView] = useState(false);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState('ALL');
@@ -156,6 +159,11 @@ export default function AuditRulesPage() {
   );
 
   if (yamlView) {
+    const closeYaml = () => {
+      setDiscardYaml(false);
+      setYamlSave(null);
+      setYamlView(false);
+    };
     return (
       <div className="ss-wrap animate-page-in">
         {header}
@@ -167,7 +175,11 @@ export default function AuditRulesPage() {
               : t('auditRules.header.subtitleGlobal')}
           </span>
           <span className="flex-1" />
-          <Button variant="ghost" size="sm" onClick={() => setYamlView(false)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => (yamlSave?.dirty ? setDiscardYaml(true) : closeYaml())}
+          >
             <List size={14} />
             {t('auditRules.header.ruleBrowser')}
           </Button>
@@ -181,6 +193,16 @@ export default function AuditRulesPage() {
             {t(yamlSave?.saving ? 'auditRules.header.saving' : 'auditRules.header.save')}
           </Button>
         </div>
+        {yamlSave?.dirty && <UnsavedChangesGuard onDiscard={closeYaml} />}
+        <ConfirmDialog
+          open={discardYaml}
+          title={t('config.discard.title')}
+          message={t('config.discard.message')}
+          confirmText={t('config.discard.confirmText')}
+          variant="danger"
+          onCancel={() => setDiscardYaml(false)}
+          onConfirm={closeYaml}
+        />
         <AuditRulesYaml isProjectMode={isProjectMode} onSaveStateChange={onYamlSaveState} />
       </div>
     );
@@ -316,7 +338,7 @@ export default function AuditRulesPage() {
                   >
                     <ChevronRight
                       size={14}
-                      className={`transition-transform ${expanded ? 'rotate-90' : ''}`}
+                      className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
                     />
                     {patternLabel(pattern)}
                   </button>
@@ -358,20 +380,23 @@ export default function AuditRulesPage() {
                     </>
                   )}
                 </div>
-                {expanded &&
-                  groupRules.map((rule) => (
-                    <RuleRow
-                      key={rule.id}
-                      rule={rule}
-                      hits={hits.get(rule.id)}
-                      expanded={openRule === rule.id}
-                      onExpand={() => setOpenRule(openRule === rule.id ? null : rule.id)}
-                      onToggle={(enabled) => toggle.mutate({ id: rule.id, enabled })}
-                      onSeverity={(severity) =>
-                        toggle.mutate({ id: rule.id, enabled: true, severity })
-                      }
-                    />
-                  ))}
+                <Reveal open={expanded} still className="ss-rv">
+                  {expanded
+                    ? groupRules.map((rule) => (
+                        <RuleRow
+                          key={rule.id}
+                          rule={rule}
+                          hits={hits.get(rule.id)}
+                          expanded={openRule === rule.id}
+                          onExpand={() => setOpenRule(openRule === rule.id ? null : rule.id)}
+                          onToggle={(enabled) => toggle.mutate({ id: rule.id, enabled })}
+                          onSeverity={(severity) =>
+                            toggle.mutate({ id: rule.id, enabled: true, severity })
+                          }
+                        />
+                      ))
+                    : null}
+                </Reveal>
               </Fragment>
             );
           })}
@@ -453,68 +478,70 @@ function RuleRow({
           options={SEVERITIES.map((s) => ({ value: s, label: s }))}
         />
       </div>
-      {expanded && (
-        <div className="ss-r !items-start bg-sunken !py-3.5 !pl-[58px]">
-          <dl className="ss-kv flex-1 !grid-cols-[110px_minmax(0,1fr)]">
-            <dt>{t('auditRules.detail.regex')}</dt>
-            <dd className="break-all font-mono text-ink-2">{rule.regex}</dd>
-            {rule.exclude && (
-              <>
-                <dt>{t('auditRules.detail.exclude')}</dt>
-                <dd className="break-all font-mono text-ink-2">{rule.exclude}</dd>
-              </>
-            )}
-            {!!rule.files?.length && (
-              <>
-                <dt>{t('auditRules.detail.files')}</dt>
-                <dd className="break-all font-mono text-ink-2">{rule.files.join(', ')}</dd>
-              </>
-            )}
-            <dt>{t('auditRules.detail.confidence')}</dt>
-            <dd>
-              {rule.confidence}
-              {rule.confidenceOverridden && ` (${t('auditRules.detail.overridden')})`}
-            </dd>
-            <dt>{t('auditRules.detail.source')}</dt>
-            <dd>{rule.source}</dd>
-            {rule.severityContext === 'python-inert' && (
-              <>
-                <dt>{t('auditRules.detail.context')}</dt>
-                <dd className="flex flex-col gap-1">
-                  <span className="flex items-center gap-2">
-                    <span className="ss-sev h">HIGH</span>
-                    {t('auditRules.detail.pythonInert')}
-                  </span>
-                  <span className="text-ink-2">
-                    {t('auditRules.detail.pythonInertNote')}{' '}
-                    <a
-                      className="text-link underline"
-                      href="https://skillshare.runkids.cc/docs/understand/audit-engine#credential-access"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t('auditRules.detail.contextDocs')}
-                    </a>
-                  </span>
-                </dd>
-              </>
-            )}
+      <Reveal open={expanded} still className="ss-rv">
+        {expanded && (
+          <div className="ss-r !items-start bg-sunken !py-3.5 !pl-[58px]">
+            <dl className="ss-kv flex-1 !grid-cols-[110px_minmax(0,1fr)]">
+              <dt>{t('auditRules.detail.regex')}</dt>
+              <dd className="break-all font-mono text-ink-2">{rule.regex}</dd>
+              {rule.exclude && (
+                <>
+                  <dt>{t('auditRules.detail.exclude')}</dt>
+                  <dd className="break-all font-mono text-ink-2">{rule.exclude}</dd>
+                </>
+              )}
+              {!!rule.files?.length && (
+                <>
+                  <dt>{t('auditRules.detail.files')}</dt>
+                  <dd className="break-all font-mono text-ink-2">{rule.files.join(', ')}</dd>
+                </>
+              )}
+              <dt>{t('auditRules.detail.confidence')}</dt>
+              <dd>
+                {rule.confidence}
+                {rule.confidenceOverridden && ` (${t('auditRules.detail.overridden')})`}
+              </dd>
+              <dt>{t('auditRules.detail.source')}</dt>
+              <dd>{rule.source}</dd>
+              {rule.severityContext === 'python-inert' && (
+                <>
+                  <dt>{t('auditRules.detail.context')}</dt>
+                  <dd className="flex flex-col gap-1">
+                    <span className="flex items-center gap-2">
+                      <span className="ss-sev h">HIGH</span>
+                      {t('auditRules.detail.pythonInert')}
+                    </span>
+                    <span className="text-ink-2">
+                      {t('auditRules.detail.pythonInertNote')}{' '}
+                      <a
+                        className="text-link underline"
+                        href="https://skillshare.runkids.cc/docs/understand/audit-engine#credential-access"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t('auditRules.detail.contextDocs')}
+                      </a>
+                    </span>
+                  </dd>
+                </>
+              )}
+              {hits && (
+                <>
+                  <dt>{t('auditRules.detail.matches')}</dt>
+                  <dd className="truncate font-mono" title={hits.join(', ')}>
+                    {hits.join(', ')}
+                  </dd>
+                </>
+              )}
+            </dl>
             {hits && (
-              <>
-                <dt>{t('auditRules.detail.matches')}</dt>
-                <dd className="truncate font-mono" title={hits.join(', ')}>
-                  {hits.join(', ')}
-                </dd>
-              </>
+              <Link to="/audit" className="ss-btn sm shrink-0">
+                {t('auditRules.detail.viewFinding')}
+              </Link>
             )}
-          </dl>
-          {hits && (
-            <Link to="/audit" className="ss-btn sm shrink-0">
-              {t('auditRules.detail.viewFinding')}
-            </Link>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </Reveal>
     </>
   );
 }

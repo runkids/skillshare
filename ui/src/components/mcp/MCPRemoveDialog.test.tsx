@@ -73,3 +73,28 @@ it('stops managing a server without syncing, in the project it belongs to', asyn
     false,
   );
 });
+
+it('explains a save-only repair when another server names a removed account', async () => {
+  const user = userEvent.setup();
+  vi.mocked(mcpApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
+  const notice = 'Other MCP servers still name missing accounts.';
+  vi.mocked(mcpApi.preview).mockResolvedValue({
+    revision: 'repair',
+    sourcePath: '/config.yaml',
+    blocked: true,
+    saveOnly: true,
+    notices: [notice],
+    changes: [],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider>
+        <MCPRemoveDialog name="docs" onClose={vi.fn()} onSaved={vi.fn()} />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(notice)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove and sync' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Remove from source only' }));
+  expect(mcpApi.configure).toHaveBeenCalledWith({ name: 'docs', remove: true }, 'repair', false);
+});

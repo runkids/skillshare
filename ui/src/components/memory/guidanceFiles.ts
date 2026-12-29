@@ -1,4 +1,5 @@
 import type {
+  MemoryGuidancePlan,
   MemoryGuidanceRequest,
   MemoryGuidanceTarget,
   MemoryUpdateMode,
@@ -73,6 +74,24 @@ export function guidanceRequest(changes: GuidanceChange[]): MemoryGuidanceReques
     remove: changes.filter(({ step }) => step === 'remove').flatMap(({ file }) => file.targets),
   };
 }
+
+type PlanWarnings = MemoryGuidancePlan['warnings'];
+
+/** Targets that reach a file about to change another way, such as an import. They read the guidance too. */
+export const alsoRead = ({ file, step }: GuidanceChange, warnings: PlanWarnings) =>
+  step === null
+    ? []
+    : warnings.flatMap((w) =>
+        w.code === 'also_read_by' && w.path === file.file ? (w.targets ?? []) : [],
+      );
+
+/** Every target that reads something else once the changes are written, each once. */
+export const affectedTargets = (changes: GuidanceChange[], warnings: PlanWarnings) => [
+  ...new Set([
+    ...changes.flatMap(({ file }) => file.targets),
+    ...changes.flatMap((change) => alsoRead(change, warnings)),
+  ]),
+];
 
 // Past this many files the ones in the same state share a row.
 const MAX_ROWS = 6;

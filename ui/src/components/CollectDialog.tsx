@@ -252,6 +252,13 @@ export default function CollectDialog({
             </Button>
           </div>
         )}
+        {scan.data?.failed?.map((f) => (
+          <div key={`${f.targetName}/${f.error}`} className="ss-note bad">
+            <span className="min-w-0 flex-1 break-words">
+              {f.targetName}: {f.error}
+            </span>
+          </div>
+        ))}
         {scan.isPending ? (
           <div className="flex items-center gap-2 text-[13px] text-ink-2">
             <Spinner size="sm" />
@@ -262,11 +269,13 @@ export default function CollectDialog({
             <span className="flex-1">{scan.error.message}</span>
           </div>
         ) : items.length === 0 ? (
-          <div className="ss-note inf">
-            <span className="flex-1">
-              {t(target ? 'collectDialog.emptyTarget' : 'collectDialog.emptyAll')}
-            </span>
-          </div>
+          !scan.data.failed && (
+            <div className="ss-note inf">
+              <span className="flex-1">
+                {t(target ? 'collectDialog.emptyTarget' : 'collectDialog.emptyAll')}
+              </span>
+            </div>
+          )
         ) : (
           <div className="ss-list max-h-[360px] overflow-y-auto !shadow-none">
             <div className="ss-lh !px-4">

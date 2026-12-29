@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
@@ -33,13 +32,9 @@ func cmdStatusProject(root string) error {
 	sp.Stop()
 	printSkippedSourceLinkWarnings(walk, false)
 
-	agentCount := -1
-	if agents, err := (resource.AgentKind{}).Discover(runtime.agentsSourcePath); err == nil && dirExists(runtime.agentsSourcePath) {
-		agentCount = len(agents)
-	}
 	show := func(path string) string { return projectStatusPath(runtime.root, path) }
 	counts := sync.CountSkills(discovered)
-	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, agentCount, stats, counts.Variants,
+	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, countSourceAgents(runtime.agentsSourcePath), stats, counts.Variants,
 		findDuplicates(runtime.sourcePath, discovered))
 	printTrackedReposStatus(runtime.sourcePath, discovered, trackedRepos)
 	if err := printProjectTargetsStatus(runtime, discovered, discoverErr == nil && !walk.Follow.Incomplete()); err != nil {
@@ -52,7 +47,7 @@ func cmdStatusProject(root string) error {
 		})
 	}
 
-	printAuditStatus(runtime.config.Audit)
+	printAuditStatus(projectAuditConfig(runtime.config))
 
 	return nil
 }
@@ -98,7 +93,7 @@ func cmdStatusProjectJSON(root string) error {
 		if mode == "" {
 			mode = "merge"
 		}
-		res := getTargetStatusDetail(target, runtime.sourcePath, mode)
+		res := getTargetStatusDetail(target, runtime.sourcePath, mode, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 		output.Targets = append(output.Targets, statusJSONTarget{
 			Name:        entry.Name,
 			Path:        sc.Path,
@@ -114,12 +109,7 @@ func cmdStatusProjectJSON(root string) error {
 		})
 	}
 
-	policy := audit.ResolvePolicy(audit.PolicyInputs{
-		ConfigProfile:   runtime.config.Audit.Profile,
-		ConfigThreshold: runtime.config.Audit.BlockThreshold,
-		ConfigDedupe:    runtime.config.Audit.DedupeMode,
-		ConfigAnalyzers: runtime.config.Audit.EnabledAnalyzers,
-	})
+	policy := resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{})
 	output.Audit = statusJSONAudit{
 		Profile:   string(policy.Profile),
 		Threshold: policy.Threshold,
@@ -218,7 +208,7 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 		if mode == "" {
 			mode = "merge"
 		}
-		res := getTargetStatusDetail(target, runtime.sourcePath, mode)
+		res := getTargetStatusDetail(target, runtime.sourcePath, mode, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 		if warning := skillTargetWarning(target, mode, warningSkills); warning != "" {
 			warnings = append(warnings, entry.Name+": "+warning)
 		}

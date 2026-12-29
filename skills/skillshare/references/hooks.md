@@ -83,6 +83,8 @@ only the fields Muse documents, and `UserPromptSubmit`/`Stop` take no matcher.
 Code must match the native Agent's installed API version. Check actual
 destination paths in the inventory and preview; global config-directory overrides do not apply to project paths.
 
+If a folder listed in `hooks.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 Global `hooks.projects` can manage absolute project roots with their own entries
 from one config. Roots with their own `.skillshare/config.yaml` belong in project
 scope. Dashboard destinations show Hooks beside the other managed resources;
@@ -163,6 +165,16 @@ Git bindings refuse `--keep-files`. Git import, scripts bindings, hookdir
 scanning/recognizers and doctor checks are not implemented in this phase.
 Inspect old hookdir copies manually before migration; Git can execute both.
 Management never executes hooks. Native Windows execution is unverified.
+
+Git hooks set up from a removed linked worktree can keep running; `hooks list -p`
+and `hooks sync -p` warn with the generated file and the missing config
+(JSON: `plan.warnings`). Have the user check that file, then either delete it to
+stop the hooks or keep them by declaring every one they want in an entry file and
+running `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
+The config may also just be out of reach, such as a worktree not mounted in this
+container: leave the file alone then, since deleting it stops the hooks everywhere.
+After moving the worktree or repository, run
+`skillshare hooks sync <name> -p --replace` in the new place instead.
 
 OpenCode probes the installed major with `--version`. Without an account `cli`,
 the probe runs `SKILLSHARE_OPENCODE_CLI` (machine-local), else `opencode` on

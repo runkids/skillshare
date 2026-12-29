@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -149,6 +150,7 @@ func cmdUpdate(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -203,7 +205,7 @@ func cmdUpdate(args []string) error {
 		return err
 	}
 	if opts.threshold == "" {
-		opts.threshold = cfg.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 	sourcePath := utils.ResolveSymlink(cfg.EffectiveSkillsSource())
 	walk := cfg.SkillsWalk()
@@ -240,7 +242,8 @@ func cmdUpdate(args []string) error {
 		// Recursive discovery for --all
 		scanSpinner := ui.StartSpinner("Scanning skills...")
 		walkRoot := sourcePath
-		nested := nestedInstalls(walkRoot, metaStore, walk)
+		repos, _ := install.GetTrackedRepos(walkRoot, walk)
+		nested := install.NestedInstalls(walkRoot, metaStore, repos)
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil
@@ -290,15 +293,14 @@ func cmdUpdate(args []string) error {
 		items := newUpdatableItems(sourcePath, walk)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
+			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
+				resolveWarnings = append(resolveWarnings, bErr.Error())
+				continue
+			}
+
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
-				globMatches := items.byGlob(name)
-				if len(globMatches) == 0 {
-					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
-					continue
-				}
-				ui.Note(fmt.Sprintf("Pattern '%s' matched %s", name, plural(len(globMatches), "item")))
-				for _, m := range globMatches {
+				for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
 					if !seen[m.name] {
 						seen[m.name] = true
 						targets = append(targets, m)
@@ -307,7 +309,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if isGroupDir(name, sourcePath, metaStore) {
+			if isGroupDir(name, sourcePath, metaStore, walk.Follow) {
 				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -324,11 +326,6 @@ func cmdUpdate(args []string) error {
 						targets = append(targets, m)
 					}
 				}
-				continue
-			}
-
-			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
-				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
 			}
 
@@ -387,7 +384,7 @@ func cmdUpdate(args []string) error {
 
 	// --- Execute ---
 	uc := &updateContext{sourcePath: sourcePath, registryDir: cfg.RegistryDir, opts: opts, parseOpts: parseOptsFromConfig(cfg), follow: walk.Follow}
-	uc.reconcile = func() error {
+	uc.reconcile = func(...string) error {
 		store, err := install.LoadMetadataWithMigration(sourcePath, "")
 		if err != nil {
 			return err
@@ -420,7 +417,7 @@ func cmdUpdate(args []string) error {
 		}
 		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
 		if opts.jsonOutput {
-			r.resolveWarnings = resolveWarnings
+			r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 			return jsonWriteResult(&r, updateErr)
 		}
 		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
@@ -443,7 +440,7 @@ func cmdUpdate(args []string) error {
 	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
 
 	if opts.jsonOutput {
-		batchResult.resolveWarnings = resolveWarnings
+		batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 		return jsonWriteResult(&batchResult, batchErr)
 	}
 	return batchErr
@@ -595,4 +592,45 @@ func printUpdateHelp() {
 			helpRow{"skillshare update agents -G demo", "Update all agents in demo/"},
 		),
 	)
+}
+
+// expandUpdateGlob lists the item called exactly pattern, or else the items the
+// pattern matches.
+func (u *updatableItems) expandUpdateGlob(pattern string, warnings *[]string) []updateTarget {
+	targets, err := exactOrGlob(pattern, u.exactly, func() ([]updateTarget, error) {
+		matches := u.byGlob(pattern)
+		if len(matches) == 0 {
+			return nil, fmt.Errorf("%s: no skills match pattern", pattern)
+		}
+		ui.Note(fmt.Sprintf("Pattern '%s' matched %s", pattern, plural(len(matches), "item")))
+		return matches, nil
+	})
+	if err != nil {
+		*warnings = append(*warnings, err.Error())
+	}
+	return targets
+}
+
+// exactly returns the item called name, or nothing when there is none.
+func (u *updatableItems) exactly(name string) ([]updateTarget, error) {
+	if len(u.withName(name)) > 0 {
+		match, err := u.byBasename(name)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		return []updateTarget{match}, nil
+	}
+	if info, err := os.Stat(filepath.Join(u.sourceDir, name)); err == nil && info.IsDir() {
+		return nil, fmt.Errorf("%s is a local skill, nothing to update", name)
+	}
+	var walk sourcewalk.Options
+	if len(u.walks) > 0 {
+		walk = u.walks[0]
+	}
+	_, err := resolveNestedSkillDir(u.sourceDir, name, "source", walk)
+	var seen *nameSeenError
+	if err == nil || errors.As(err, &seen) {
+		return nil, fmt.Errorf("%s: '%s' not found as tracked repo or skill with metadata", name, name)
+	}
+	return nil, nil
 }

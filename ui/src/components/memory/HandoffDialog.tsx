@@ -15,7 +15,6 @@ import CopyForAgent from './CopyForAgent';
 import { handoffSections, handoffSummary } from './handoffForm';
 import { checkoutLabel, handoffErrorMessage } from './memoryView';
 import { useDialogStep } from './useDialogStep';
-import { useReturnFocus } from './useReturnFocus';
 
 /** One handoff: read it, copy it for an agent, or close it; a closed one can be deleted. The agent
  *  records by itself that it took over, so nobody has to say here who that is. */
@@ -39,7 +38,6 @@ export default function HandoffDialog({
   const { isProjectMode } = useAppContext();
   const { step, go, confirm, body } = useDialogStep<'view' | 'complete' | 'delete'>('view');
   const [busy, setBusy] = useState(false);
-  useReturnFocus(true, focusNext);
   const closed = handoff.status === 'completed';
   // What was read when closing or deleting it was asked for. The list can refetch meanwhile, and a
   // newer version sent here would act on a handoff nobody read.
@@ -96,6 +94,7 @@ export default function HandoffDialog({
   return (
     <DialogShell
       open
+      focusNext={focusNext}
       onClose={onClose}
       preventClose={busy}
       maxWidth="2xl"

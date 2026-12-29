@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../api/client';
 import type { Overview } from '../api/client';
@@ -69,18 +69,26 @@ vi.mock('../api/client', async (load) => {
 
 function renderPage(query: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <MemoryRouter initialEntries={[`/config?${query}`]}>
-      <QueryClientProvider client={client}>
-        <I18nProvider>
-          <ToastProvider>
-            <ConfigPage />
-          </ToastProvider>
-        </I18nProvider>
-      </QueryClientProvider>
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/config',
+        element: (
+          <QueryClientProvider client={client}>
+            <I18nProvider>
+              <ToastProvider>
+                <ConfigPage />
+              </ToastProvider>
+            </I18nProvider>
+          </QueryClientProvider>
+        ),
+      },
+      { path: '/sync', element: <div>Sync page</div> },
+    ],
+    { initialEntries: ['/sync', `/config?${query}`] },
   );
-  return client;
+  render(<RouterProvider router={router} />);
+  return { client, router };
 }
 
 describe('ConfigPage', () => {
@@ -106,6 +114,30 @@ describe('ConfigPage', () => {
     });
   });
 
+  it('guards an edited ignore file on reload and navigation to another settings tab', async () => {
+    const user = userEvent.setup();
+    const { router } = renderPage('tab=skillignore');
+    const editor = await screen.findByDisplayValue('draft-*');
+    fireEvent.change(editor, { target: { value: 'edited' } });
+    const reload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true);
+    await act(async () => {
+      await router.navigate('/sync');
+    });
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(editor).toHaveValue('edited');
+    await act(async () => {
+      await router.navigate('/config?tab=agentignore');
+    });
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByDisplayValue('old-*')).toBeVisible();
+    await act(async () => {
+      await router.navigate('/config?tab=skillignore');
+    });
+    expect(await screen.findByDisplayValue('draft-*')).toBeVisible();
+  });
+
   it('reverts the open ignore file, not config.yaml', async () => {
     const user = userEvent.setup();
     renderPage('tab=skillignore');
@@ -125,7 +157,7 @@ describe('ConfigPage', () => {
     vi.mocked(api.putConfig).mockRejectedValue(
       new ApiError(409, 'config changed', { code: 'config_changed' }),
     );
-    const client = renderPage('tab=config');
+    const { client } = renderPage('tab=config');
 
     const editor = await screen.findByDisplayValue('source: ~/skills');
     fireEvent.change(editor, { target: { value: 'source: ~/mine\n' } });

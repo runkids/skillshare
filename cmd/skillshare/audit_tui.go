@@ -568,7 +568,7 @@ func (m auditTUIModel) findingNote() string {
 		theme.Primary().Bold(true).Render(f.Pattern) + acceptedSuffixTUI(f) + theme.Dim().Render(" · "+f.ExplainedMessage())
 }
 
-// acceptedSuffixTUI marks a finding accepted earlier with --force.
+// acceptedSuffixTUI marks a finding accepted earlier.
 func acceptedSuffixTUI(f audit.Finding) string {
 	if !f.Acknowledged {
 		return ""
@@ -886,7 +886,7 @@ func (m auditTUIModel) renderDetailContent(item auditItem) string {
 			if f.Snippet != "" {
 				gutter := theme.Dim().Render("    │ ")
 				b.WriteString(gutter)
-				b.WriteString(theme.Warning().Render(f.Snippet))
+				b.WriteString(theme.Warning().Render(printableText(f.Snippet)))
 				b.WriteString("\n")
 			}
 			if note := audit.SeverityContextNote(f.SeverityContext); note != "" {
@@ -894,7 +894,7 @@ func (m auditTUIModel) renderDetailContent(item auditItem) string {
 				b.WriteString("\n")
 			}
 			for _, rel := range f.RelatedLocations {
-				b.WriteString(theme.Dim().Render(fmt.Sprintf("    related %s at %s:%d: %q", rel.Kind, rel.File, rel.Line, rel.Snippet)))
+				b.WriteString(theme.Dim().Render(fmt.Sprintf("    related %s at %s:%d: %s", rel.Kind, rel.File, rel.Line, audit.QuoteSnippet(rel.Snippet))))
 				b.WriteString("\n")
 			}
 

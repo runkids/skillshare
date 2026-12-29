@@ -47,13 +47,14 @@ func (s *Server) handleGetProjectInstructions(w http.ResponseWriter, r *http.Req
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	path := filepath.Join(s.projectRoot, instructions.AgentsFile)
-	resp := map[string]any{"path": path, "exists": false, "content": "", "size": 0, "targets": s.projectReaches()}
+	resp := map[string]any{"path": path, "contentVersion": missingVersion, "exists": false, "content": "", "size": 0, "targets": s.projectReaches()}
 	if info, err := os.Stat(path); err == nil && !info.IsDir() {
 		data, err := readLimited(path)
 		if err != nil {
 			writeCodedError(w, http.StatusInternalServerError, "instructions_read_failed", err.Error(), map[string]string{"detail": err.Error()})
 			return
 		}
+		resp["contentVersion"] = contentVersion(data)
 		resp["exists"], resp["content"], resp["size"] = true, string(data), info.Size()
 	}
 	writeJSON(w, resp)
@@ -62,9 +63,7 @@ func (s *Server) handleGetProjectInstructions(w http.ResponseWriter, r *http.Req
 // handlePutProjectInstructions — PUT /api/instructions/project
 func (s *Server) handlePutProjectInstructions(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	var body struct {
-		Content string `json:"content"`
-	}
+	var body editorContentRequest
 	if err := decodeJSON(w, r, &body, maxInstructionsBytes+4096); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeCodedError(w, http.StatusBadRequest, "instructions_invalid_json", "invalid JSON body", map[string]string{})
@@ -74,13 +73,16 @@ func (s *Server) handlePutProjectInstructions(w http.ResponseWriter, r *http.Req
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	path := filepath.Join(s.projectRoot, instructions.AgentsFile)
+	if !checkEditorVersion(w, path, body.ExpectedVersion) {
+		return
+	}
 	if err := writeInstructionsFile(path, body.Content); err != nil {
 		s.writeOpsLog("instructions-edit", "error", start, map[string]any{"path": path, "scope": "ui"}, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_write_failed", err.Error(), map[string]string{"detail": err.Error()})
 		return
 	}
 	s.writeOpsLog("instructions-edit", "ok", start, map[string]any{"path": path, "scope": "ui"}, "")
-	writeJSON(w, map[string]any{"success": true, "path": path})
+	writeJSON(w, map[string]any{"success": true, "contentVersion": contentVersion([]byte(body.Content)), "path": path})
 }
 
 // handleProjectInstructionsShim — POST /api/instructions/project/shim

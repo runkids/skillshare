@@ -84,7 +84,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (처음 6,000자) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
-`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode 등 위의 일부 `~/.config` 경로가 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)을 참고하세요.
+`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode의 `~/.config/opencode/AGENTS.md`나, `CLAUDE_CONFIG_DIR`을 설정한 경우의 `~/.claude/CLAUDE.md` 등 위의 일부 경로가 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)과 [각 도구 자체의 폴더 변수](../../reference/targets/supported-targets.md#tool-folder-variables)를 참고하세요.
 
 Claude, Codex, Pi의 [두 번째 계정](../../reference/targets/configuration.md#agent-config-dir)은
 자기 config 디렉터리 안의 같은 파일을 읽습니다. 예: `~/.claude-work/CLAUDE.md`. 그 밖의
@@ -109,6 +109,8 @@ Cline, Warp Agent CLI처럼 `~/.agents/AGENTS.md` 자체를 읽는 도구도 있
 Pi는 자기 파일을 읽습니다.
 
 ## CLAUDE.md를 AGENTS.md로 변환하기 {#convert-claudemd-to-agentsmd}
+
+`~/.codex/AGENTS.md`가 `~/.claude/CLAUDE.md`에 연결되어 있으면 Codex를 설정하지 않아도 대시보드에 이 파일을 읽는 도구로 표시됩니다. Codex는 가져오기 구문만 읽게 되므로 이 전역 파일에서는 가져오기 옵션이 비활성화됩니다.
 
 target 탭에서 **변환…** 을 클릭하면 그 내용을 다른 도구도 읽을 수 있게 만듭니다.
 이 버튼은 파일에 옮길 내용이 있고 파일이 이미 `AGENTS.md`가 아닐 때 나타납니다.
@@ -164,7 +166,7 @@ target이 공유 파일을 쓰는 방식은 `@` import를 따르는지에 따라
   Your own Claude-only instructions stay here.
   ```
 
-- `@import`를 지원하지 않는 대상은 **모두 연결** 또는 선택한 행 일괄 연결 시 기존 개인 파일 앞에 공유 내용을 추가합니다(`prepend`). 파일이 없으면 링크를 만들고 개발자 모드를 끈 Windows에서는 복사합니다. 개별 연결 시 원문을 유지하거나 백업 후 교체할 수 있습니다. 파일이 UTF-8이 아닌 경우 등 검증에 실패하면 이유를 표시하고 나머지 대상을 계속 처리합니다.
+- `@import`를 지원하지 않는 대상은 **모두 연결** 또는 선택한 행 일괄 연결 시 기존 개인 파일 앞에 공유 내용을 추가합니다(`prepend`). 파일이 없으면 링크를 만듭니다. 개발자 모드를 끈 Windows와 자체 폴더 밖의 링크를 무시하는 goose에서는 복사합니다. 개별 연결 시 원문을 유지하거나 백업 후 교체할 수 있습니다. 파일이 UTF-8이 아닌 경우 등 검증에 실패하면 이유를 표시하고 나머지 대상을 계속 처리합니다.
 
 전역 모드에서 공유 파일 하나는 다음과 같이 각 target에 전달됩니다.
 
@@ -225,7 +227,10 @@ flowchart LR
 
 공유 파일이 여러 개면 `prepend`, `append` 또는 지원되는 경우 `import`를 사용할 수 있습니다.
 
-대상이나 다른 위치의 모드를 바꾸면 대화 상자에서 변경 전후를 비교할 수 있습니다. 확인한 뒤에만 저장됩니다. 대상 페이지에서 **변경**으로 다른 공유 파일을 선택해도 `prepend` 또는 `append` 방식이 유지됩니다. `import`로 되돌리면 마지막 `import` mode의 자체 내용(사용한 적이 없다면 연결 전 내용)과 import 블록이 함께 돌아옵니다.
+대상이나 다른 위치의 모드를 바꾸면 대화 상자에서 변경 전후를 비교할 수 있습니다. 확인한 뒤에만 저장됩니다. 대상 페이지에서 **변경**으로 다른 공유 파일을 선택해도 `prepend` 또는 `append` 방식이 유지됩니다. 링크나 복사본으로 전환했다가 `import`, `prepend`, `append`로 돌아오면 관리 블록 밖에서 마지막으로 편집한 내용이 유지됩니다.
+
+Goose는 자체 폴더 밖의 파일을 가리키는 링크를 무시하므로, `symlink` mode인 goose 파일에는
+이전 버전에서 만든 링크를 포함해 경고가 표시됩니다. mode 선택기에서 `copy`로 전환하세요.
 
 Windows에서 파일이 폴더로 만들어진 링크인 target에는 도구가 읽을 수 없다는 경고가
 표시됩니다. `copy`로 전환하거나 `skillshare sync extras`를 실행하면 해결됩니다.
@@ -290,7 +295,7 @@ target 아래의 **다른 위치**에는 공유 파일이 쓰이는 곳 중 목�
 
 - **폴더**: 전체 경로 또는 `~`로 시작하는 경로. 없으면 만들어집니다.
 - **파일 이름**: 비워 두면 공유 파일의 이름인 `AGENTS.md`를 사용합니다.
-- 이 위치가 파일을 받는 방식: `symlink`(기본값), `copy`, `import`. `import`는 이 파일을 읽는 도구가
+- 이 위치가 파일을 받는 방식: `symlink`(기본값, `.goosehints`이면 `copy`), `copy`, `import`. `import`는 이 파일을 읽는 도구가
   `@import`를 지원한다고 체크한 뒤에만 고를 수 있습니다. 지원하지 않는 도구에는 경로 한 줄만 보이기
   때문입니다. Developer Mode가 꺼진 Windows에서는 `symlink`를 쓸 수 없고 `copy`가 기본값입니다.
 

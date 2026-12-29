@@ -17,9 +17,10 @@ const (
 	FrozenInstallFailed FrozenStatus = "install_failed" // the locked commit could not be installed
 )
 
-// FrozenCheck is the --json record of one skill.
+// FrozenCheck is the --json record of one skill or agent.
 type FrozenCheck struct {
 	Name   string       `json:"name"`
+	Kind   string       `json:"kind,omitempty"` // "agent", "" for a skill
 	Status FrozenStatus `json:"status"`
 	Commit string       `json:"commit,omitempty"` // the locked commit, when there is one
 }

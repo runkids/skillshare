@@ -35,6 +35,8 @@ type CopyEntry struct {
 	Bytes  int64  `json:"bytes"`
 	Reason string `json:"reason,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Target is the OMP target whose store keeps the copy (CopyOMP), the one to prune.
+	Target string `json:"target,omitempty"`
 	Error  string `json:"error,omitempty"`
 }
 
@@ -152,7 +154,7 @@ func (s *Service) pluginCopies(ctx context.Context) ([]CopyEntry, error) {
 		case ownerErr != nil:
 			e.Reason = CopyChanged
 		default:
-			e.Reason, e.Detail = copyReference(registries, e.Name)
+			e.Reason, e.Detail, e.Target = copyReference(registries, e.Name)
 			if e.Reason == "" && unreadable != "" {
 				e.Reason, e.Detail = CopyUnreadable, unreadable
 			}
@@ -170,18 +172,19 @@ func (s *Service) pluginCopies(ctx context.Context) ([]CopyEntry, error) {
 
 // copyRegistry is the text of a file or folder listing in which a tool names the
 // marketplaces and paths it loads plugins from.
-type copyRegistry struct{ tool, path, text string }
+// target is the OMP target that manages it, for tool omp.
+type copyRegistry struct{ tool, path, text, target string }
 
-func copyReference(registries []copyRegistry, name string) (reason, detail string) {
+func copyReference(registries []copyRegistry, name string) (reason, detail, target string) {
 	for _, r := range registries {
 		if strings.Contains(r.text, name) {
 			if r.tool == "omp" {
-				return CopyOMP, r.path
+				return CopyOMP, r.path, r.target
 			}
-			return CopyReferenced, r.path
+			return CopyReferenced, r.path, ""
 		}
 	}
-	return "", ""
+	return "", "", ""
 }
 
 // copyRegistries reads the settings of every tool that loads a plugin from its copy or lists
@@ -209,7 +212,7 @@ func (s *Service) copyRegistries() (registries []copyRegistry, unreadable string
 			path := filepath.Join(dir, filepath.FromSlash(name))
 			raw, err := os.ReadFile(path)
 			if err == nil {
-				registries = append(registries, copyRegistry{tool, path, string(raw)})
+				registries = append(registries, copyRegistry{tool: tool, path: path, text: string(raw)})
 			} else if !trulyMissing(path, err) {
 				fail(path)
 			}
@@ -275,7 +278,7 @@ func (s *Service) copyRegistries() (registries []copyRegistry, unreadable string
 	if path := os.Getenv("OPENCODE_CONFIG"); path != "" {
 		read("opencode", filepath.Dir(path), filepath.Base(path))
 	}
-	registries = append(registries, copyRegistry{"opencode", "OPENCODE_CONFIG_CONTENT", os.Getenv("OPENCODE_CONFIG_CONTENT")})
+	registries = append(registries, copyRegistry{tool: "opencode", path: "OPENCODE_CONFIG_CONTENT", text: os.Getenv("OPENCODE_CONFIG_CONTENT")})
 	for _, root := range unique("omp") {
 		roots := []string{root}
 		profiles, err := os.ReadDir(filepath.Join(root, "profiles"))
@@ -286,6 +289,7 @@ func (s *Service) copyRegistries() (registries []copyRegistry, unreadable string
 			roots = append(roots, filepath.Join(root, "profiles", p.Name()))
 		}
 		for _, dir := range roots {
+			first := len(registries)
 			read("omp", dir, "marketplaces.json", "plugins/marketplaces.json", "plugins/installed_plugins.json")
 			// PruneOMP finds a cache folder of an unregistered marketplace through its copy.
 			cache := filepath.Join(dir, "plugins", "cache", "plugins")
@@ -297,7 +301,11 @@ func (s *Service) copyRegistries() (registries []copyRegistry, unreadable string
 			for _, f := range folders {
 				names = append(names, f.Name())
 			}
-			registries = append(registries, copyRegistry{"omp", cache, strings.Join(names, "\n")})
+			registries = append(registries, copyRegistry{tool: "omp", path: cache, text: strings.Join(names, "\n")})
+			target := s.ompStoreTarget(home, dir)
+			for i := first; i < len(registries); i++ {
+				registries[i].target = target
+			}
 		}
 	}
 	projects := slices.Clone(s.ProjectRoots)

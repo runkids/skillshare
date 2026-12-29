@@ -33,6 +33,8 @@ skillshare backup files        # skillshare が書き換えた単一ファイル
 
 保存場所: `~/.local/share/skillshare/backups/<timestamp>/`（グローバル）、`.skillshare/backups/`（プロジェクトモード、agent のみ）
 
+同じ秒に複数回バックアップすると、内容が変わったバージョンには後のタイムスタンプが付きます。単一の Target に変更がなければ最新のスナップショットを再利用できます。一括バックアップでは全 Target が同じタイムスタンプを共有するため、クリーンアップ時もまとめて保持されます。
+
 保持ポリシーは、自動バックアップのたびに `--cleanup` と同じポリシーで自動的に適用されます。スナップショットを手動で整理する必要はありません。
 
 ## コマンド
@@ -245,6 +247,8 @@ Agent には、Skill のバックアップと並行して動作する独自の�
 ├── claude-agents/   # Agents backup for claude
 └── cursor/
 ```
+
+各フォルダの隣にある小さな隠しファイル（`.claude-agents.origin.json` など）には、skills と agents のどちらの内容か、どのフォルダから作成されたかが記録されます。`restore` はこれを使い、[別のフォルダに復元する前に確認します](/docs/reference/commands/restore#other-folder)。
 
 **プロジェクトモードは Skill と逆になります。** プロジェクトモード（`-p`）では、`backup` は Skill ターゲットのバックアップを拒否しますが、agent ターゲットのバックアップは **行います**。`agents` フィルタを忘れると、次のエラーが表示されます。
 

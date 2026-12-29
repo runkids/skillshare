@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -40,7 +41,7 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 
 	sourcePath := utils.ResolveSymlink(runtime.sourcePath)
 	if opts.threshold == "" {
-		opts.threshold = runtime.config.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
 	}
 
 	// An update is what moves the lockfile forward.
@@ -59,16 +60,24 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		}()
 	}
 
+	reconcile := func(installed ...string) error {
+		if err := reconcileProjectInstalledSkills(runtime); err != nil {
+			return err
+		}
+		noteHowSkillsAreShared(runtime, installed)
+		return nil
+	}
+
 	if opts.all {
 		uc := &updateContext{sourcePath: sourcePath, projectRoot: root, opts: opts, parseOpts: parseOptsFromProjectConfig(runtime.config), follow: runtime.skillsWalk().Follow}
-		uc.reconcile = func() error { return reconcileProjectInstalledSkills(runtime) }
+		uc.reconcile = reconcile
 		return updateAllProjectSkills(uc, runtime.skillsWalk())
 	}
 
-	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, func() error { return reconcileProjectInstalledSkills(runtime) })
+	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, reconcile)
 }
 
-func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func() error) (*updateResult, error) {
+func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func(installed ...string) error) (*updateResult, error) {
 	// --- Resolve targets ---
 	var targets []updateTarget
 	seen := map[string]bool{}
@@ -80,11 +89,19 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
+	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
 	for _, name := range opts.names {
+		// "*/.." is a pattern that matches nothing, not the folder its cleaned
+		// path leads to.
+		if isGlobPattern(name) && !isGlobPattern(path.Clean(filepath.ToSlash(name))) {
+			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
+			continue
+		}
+
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
-		if isGroupDir(name, sourcePath, metaStore) {
+		if isGroupDir(name, sourcePath, metaStore, follow) {
 			groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, sourcewalk.Options{Follow: follow})
 			if groupErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -100,6 +117,14 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 					seen[m.path] = true
 					targets = append(targets, m)
 				}
+			}
+			continue
+		}
+
+		if repoName, repoPath := findFollowedCheckout(sourcePath, name, follow); repoPath != "" {
+			if !seen[repoPath] {
+				seen[repoPath] = true
+				targets = append(targets, updateTarget{name: repoName, path: repoPath, isRepo: true})
 			}
 			continue
 		}
@@ -128,6 +153,16 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 				continue
 			}
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s is a local skill, nothing to update", name))
+			continue
+		}
+
+		if isGlobPattern(name) {
+			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
+				if !seen[m.path] {
+					seen[m.path] = true
+					targets = append(targets, m)
+				}
+			}
 			continue
 		}
 
@@ -179,13 +214,13 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
-		r.resolveWarnings = resolveWarnings
+		r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 		return &r, updateErr
 	}
 
 	// Batch mode
 	batchResult, batchErr := executeBatchUpdate(uc, targets)
-	batchResult.resolveWarnings = resolveWarnings
+	batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 	return &batchResult, batchErr
 }
 
@@ -201,7 +236,8 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 	var resolveWarnings []string
 	scanSpinner := ui.StartSpinner("Scanning skills...")
 	walkRoot := uc.sourcePath
-	nested := nestedInstalls(walkRoot, metaStore, walk)
+	repos, _ := install.GetTrackedRepos(walkRoot, walk)
+	nested := install.NestedInstalls(walkRoot, metaStore, repos)
 	err = sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 		if err != nil || path == walkRoot {
 			return nil
@@ -278,11 +314,11 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
 		refused.addTo(&r, updateErr, uc.opts)
-		r.resolveWarnings = resolveWarnings
+		r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 		return &r, updateErr
 	}
 
 	batchResult, batchErr := executeBatchUpdate(uc, targets, refused...)
-	batchResult.resolveWarnings = resolveWarnings
+	batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 	return &batchResult, batchErr
 }

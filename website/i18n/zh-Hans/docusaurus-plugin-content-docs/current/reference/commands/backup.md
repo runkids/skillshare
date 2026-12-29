@@ -33,6 +33,8 @@ Backup 会在以下操作之前**自动**创建：
 
 位置：`~/.local/share/skillshare/backups/<timestamp>/`（global）、`.skillshare/backups/`（project mode，仅 agents）
 
+同一秒内多次备份时，内容发生变化的版本会使用较晚的时间戳。单个目标的内容未变时，可以沿用最新快照。同一批目标共用一个时间戳，清理时会一起保留或移除。
+
 每次自动 Backup 之后都会自动应用 Retention 策略，使用与 `--cleanup` 相同的规则。你不需要手动清理快照。
 
 ## Commands
@@ -245,6 +247,8 @@ Agents 有自己的 Backup 流程，与 skill Backup 并行运行，有两点值
 ├── claude-agents/   # claude 的 agents 备份
 └── cursor/
 ```
+
+每个文件夹旁边有一个小的隐藏文件，例如 `.claude-agents.origin.json`，记录其中是 skills 还是 agents，以及它是从哪个文件夹创建的。`restore` 会用它来[在恢复到其他文件夹之前询问](/docs/reference/commands/restore#other-folder)。
 
 **Project mode 与 skills 相反。** 在 project mode（`-p`）下，`backup` 会拒绝备份 skill target，但**会**备份 agent target。如果你忘了加 `agents` 过滤条件，会看到这样的错误：
 

@@ -39,7 +39,7 @@ func cmdUninstallProject(args []string, root string) error {
 	}
 	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
 	if err != nil {
-		logUninstallOp(config.ProjectConfigPath(root), uninstallOpNames(args), 0, nil, opts.dryRun, start, err)
+		logUninstallOp(config.ProjectConfigPath(root), uninstallOpNames(args), 0, nil, opts.dryRun, true, start, err)
 		return fail(err)
 	}
 	defer release()
@@ -72,6 +72,7 @@ func cmdUninstallProject(args []string, root string) error {
 	}
 	sort.Strings(targetNames)
 	mode := &uninstallMode{
+		parseOpts:           parseOptsFromProjectConfig(projectCfg),
 		sourceDir:           sourceDir,
 		walk:                projectSkillsWalk(root, projectCfg),
 		sourceLabel:         ".skillshare/skills",
@@ -101,7 +102,7 @@ func cmdUninstallProject(args []string, root string) error {
 				if t.declaration {
 					records = append(records, t.name)
 				} else {
-					removed = append(removed, t.name)
+					removed = append(removed, filepath.ToSlash(filepath.Clean(t.name)))
 				}
 			}
 			if err := config.ForgetProjectSkills(root, projectCfg, removed, records); err != nil {

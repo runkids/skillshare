@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -69,7 +70,7 @@ func TestAgentDisplays_LinkToTheUsersOwnFile(t *testing.T) {
 			agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(src, "tutor.md")}}
 			ac := config.ResourceTargetConfig{Mode: mode}
 
-			diff := computeAgentDiff("claude", tgt, src, ac, agents)
+			diff := computeAgentDiff("claude", tgt, src, "", ac, agents)
 			if len(diff.items) != 1 || diff.items[0].reason != sync.ForeignAgentLinkReason {
 				t.Errorf("diff = %+v; want the link listed as kept", diff.items)
 			}
@@ -126,10 +127,60 @@ func TestComputeAgentDiff_RenameThatOnlyChangesCase(t *testing.T) {
 	}
 	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
 
-	if items := computeAgentDiff("claude", tgt, src, config.ResourceTargetConfig{Mode: "copy"}, agents).items; len(items) != 0 {
+	if items := computeAgentDiff("claude", tgt, src, "", config.ResourceTargetConfig{Mode: "copy"}, agents).items; len(items) != 0 {
 		t.Errorf("diff = %+v, want none", items)
 	}
 	if n := countLinkedAgents(config.ResourceTargetConfig{Mode: "copy"}, tgt, src, agents); n != 1 {
 		t.Errorf("status counts %d linked, want 1", n)
+	}
+}
+
+func TestAgentCountsMatchDiscovery(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "agents")
+	for _, rel := range []string{
+		"own.md", "group/a.md", "group/b.md", "_repo/agents/tracked.md", // agents
+		"README.md", ".hidden.md", "_repo/CLAUDE.md", // not agents
+	} {
+		path := filepath.Join(source, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("# agent"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{AgentsSource: source}
+
+	if got := buildAgentStatusJSON(cfg).Count; got != 4 {
+		t.Fatalf("status --json counts %d agents, want 4", got)
+	}
+	if got := countSourceAgents(source); got != 4 {
+		t.Errorf("status counts %d agents, want 4", got)
+	}
+	if got := countSourceAgents(filepath.Join(source, "missing")); got != -1 {
+		t.Errorf("a missing folder counts %d agents, want -1", got)
+	}
+	result := &doctorResult{}
+	out := captureStdout(t, func() { checkAgentsSource(cfg, result) })
+	if !strings.Contains(out, "4 agents") || !strings.Contains(result.checks[0].Message, "4 agents") {
+		t.Errorf("doctor does not count 4 agents: %+v\n%s", result.checks, out)
+	}
+}
+
+func TestCheckAgentsSource_UnreadableFolderIsAnError(t *testing.T) {
+	source := t.TempDir()
+	if err := os.Chmod(source, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(source, 0o755) })
+	if _, err := os.ReadDir(source); err == nil {
+		t.Skip("folder permissions are not enforced here")
+	}
+
+	result := &doctorResult{}
+	out := captureStdout(t, func() { checkAgentsSource(&config.Config{AgentsSource: source}, result) })
+
+	if result.errors != 1 || result.checks[0].Status != checkError || !strings.Contains(out, "cannot be read") {
+		t.Errorf("errors = %d, checks = %+v, output:\n%s", result.errors, result.checks, out)
 	}
 }

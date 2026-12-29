@@ -30,6 +30,20 @@ func TestNormalizeCloneURL(t *testing.T) {
 	}
 }
 
+func TestCloneURLKey(t *testing.T) {
+	tests := map[string]string{
+		"https://user:placeholder@github.com/owner/repo.git": "github.com/owner/repo",
+		"ssh://git@github.com/owner/repo.git":                "github.com/owner/repo",
+		"ssh://git@github.com:22/owner/repo.git":             "github.com/owner/repo",
+		"ssh://git@example.com:2222/owner/repo.git":          "example.com:2222/owner/repo",
+	}
+	for input, want := range tests {
+		if got := CloneURLKey(input); got != want {
+			t.Errorf("CloneURLKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestRepoURLsMatch(t *testing.T) {
 	tests := []struct {
 		a, b string

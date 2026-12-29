@@ -53,12 +53,16 @@ func (l *Lock) CommitFor(name, source string) string {
 	if l == nil {
 		return ""
 	}
-	// The file is committed, so anyone's pull request can edit it, and the value
-	// ends up as a git argument: accept a full SHA and nothing else.
-	if e, ok := l.Skills[name]; ok && e.Source == source && len(e.Commit) == 40 && IsCommitSHA(e.Commit) {
+	if e, ok := l.Skills[name]; ok && e.Source == source && isFullCommit(e.Commit) {
 		return e.Commit
 	}
 	return ""
+}
+
+// isFullCommit accepts a full SHA and nothing else: a lockfile is committed, so
+// anyone's pull request can edit it, and the value ends up as a git argument.
+func isFullCommit(commit string) bool {
+	return len(commit) == 40 && IsCommitSHA(commit)
 }
 
 // MoveLockPins re-keys the pins of the skills in moves (old path to new path)

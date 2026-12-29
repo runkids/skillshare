@@ -7,7 +7,6 @@ import { queryKeys } from '../../lib/queryKeys';
 import FileChange from '../FileChange';
 import ProblemDialog from '../ProblemDialog';
 import Spinner from '../Spinner';
-import { useReturnFocus } from '../memory/useReturnFocus';
 import { useToast } from '../Toast';
 import { blockMode, instructionsErrorMessage } from './instructionsView';
 
@@ -28,7 +27,6 @@ export default function SyncCopiesDialog({
   const t = useT();
   const { toast } = useToast();
   const client = useQueryClient();
-  useReturnFocus(true);
   const [busy, setBusy] = useState(false);
   const { data, error, isFetching } = useQuery({
     queryKey: queryKeys.instructions.syncPreview(name, targets),

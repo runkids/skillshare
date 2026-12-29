@@ -15,7 +15,6 @@ import { HANDOFF_HEADINGS, handoffMarkdown } from './handoffForm';
 import type { HandoffForm } from './handoffForm';
 import { checkoutLabel, validHandoffId } from './memoryView';
 import { useDialogStep } from './useDialogStep';
-import { useReturnFocus } from './useReturnFocus';
 
 export type HandoffDraft = HandoffForm & { id: string };
 
@@ -43,7 +42,6 @@ export default function NewHandoffDialog({
   /** The name the server refused, and completed handoffs keep theirs. */
   const [used, setUsed] = useState('');
   const [busy, setBusy] = useState(false);
-  useReturnFocus(true);
   const badId = draft.id !== '' && !validHandoffId(draft.id);
   const filled = !!draft.goal.trim() && !!draft.next.trim();
 

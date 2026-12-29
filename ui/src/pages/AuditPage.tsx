@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowDown, Bot, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { api, type AuditFinding, type AuditResult } from '../api/client';
+import { ApiError, api, type AuditFinding, type AuditResult } from '../api/client';
 import RelatedLocations from '../components/audit/RelatedLocations';
 import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
@@ -15,6 +15,8 @@ import Spinner from '../components/Spinner';
 import { useToast } from '../components/Toast';
 import { formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import { getCachedAuditResult } from '../lib/auditCache';
+import { clearAuditCache } from '../lib/auditCache';
+import { invalidate } from '../lib/queryEvents';
 import { queryKeys } from '../lib/queryKeys';
 import { useOverviewQuery } from '../hooks/useSharedQueries';
 import {
@@ -38,7 +40,7 @@ const SEV_CLASS: Record<Severity, string> = {
 };
 // Cross-skill analysis is a derived insight, not a scanned resource.
 const CROSS_SKILL = '_cross-skill';
-// Findings accepted earlier with --force sort after every open one.
+// Findings accepted earlier sort after every open one.
 const order = (f: AuditFinding) => rank(f.severity) + (f.acknowledged ? SEVERITIES.length : 0);
 
 export default function AuditPage() {
@@ -57,10 +59,26 @@ export default function AuditPage() {
   const [progress, setProgress] = useState<{ scanned: number; total: number } | null>(null);
   const [error, setError] = useState('');
   const [ignoring, setIgnoring] = useState<AuditFinding | null>(null);
+  const [accepting, setAccepting] = useState<{ result: AuditResult; finding: AuditFinding } | null>(
+    null,
+  );
+  const [saving, setSaving] = useState(false);
   const stream = useRef<EventSource | null>(null);
   const [, redraw] = useState(0);
 
-  useEffect(() => () => stream.current?.close(), []);
+  // Something was changed after the results shown were made.
+  const outdated = useRef(new Set<Kind>());
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    const kinds = outdated.current;
+    return () => {
+      left.current = true;
+      stream.current?.close();
+      // Leaving before the scan that follows a change ends: other pages must not show the old results.
+      if (kinds.size > 0) clearAuditCache(queryClient);
+    };
+  }, [queryClient]);
 
   const counts = {
     skills: overview.data?.variantCount ?? overview.data?.skillCount,
@@ -71,7 +89,8 @@ export default function AuditPage() {
   const sourceLinkNote = data && auditSourceLinkNote(data);
   const scannedAt = queryClient.getQueryState(queryKeys.audit.all(kind))?.dataUpdatedAt;
 
-  const scan = () => {
+  /** quiet: the reader has just been told what changed, so the result needs no second toast. */
+  const scan = (quiet = false) => {
     setScanning(true);
     setError('');
     setProgress(null);
@@ -79,10 +98,12 @@ export default function AuditPage() {
       (total) => setProgress({ scanned: 0, total }),
       (scanned) => setProgress((p) => (p ? { ...p, scanned } : null)),
       (res) => {
+        outdated.current.delete(kind);
         queryClient.setQueryData(queryKeys.audit.all(kind), res);
         redraw((n) => n + 1);
         setScanning(false);
         setProgress(null);
+        if (quiet) return;
         const note = auditSourceLinkNote(res);
         if (res.summary.failed > 0)
           toast(
@@ -105,11 +126,18 @@ export default function AuditPage() {
     );
   };
 
+  const rescan = (quiet = false) => {
+    // The page was left while the change was being saved.
+    if (left.current) return clearAuditCache(queryClient);
+    outdated.current.add(kind);
+    scan(quiet);
+  };
+
   const setThreshold = async (value: string) => {
     try {
       await api.setAuditThreshold(value);
       toast(t('audit.threshold.saved', { threshold: value }), 'success');
-      scan(); // what counts as blocked moves with the threshold, so the results need re-scoring
+      rescan(); // what counts as blocked moves with the threshold, so the results need re-scoring
     } catch (err) {
       toast((err as Error).message, 'error');
     }
@@ -119,9 +147,34 @@ export default function AuditPage() {
     try {
       await api.toggleRule({ id: finding.ruleId, pattern: finding.pattern, enabled: false });
       toast(t('audit.ignore.done'), 'success');
-      scan();
+      rescan();
     } catch (err) {
       toast((err as Error).message, 'error');
+    }
+  };
+
+  const accept = async (result: AuditResult, finding: AuditFinding, accepted: boolean) => {
+    setSaving(true);
+    try {
+      await api.acceptFinding({
+        kind: kind === 'agents' ? 'agent' : 'skill',
+        path: result.scanTarget ?? '',
+        key: finding.acceptKey ?? '',
+        accepted,
+      });
+      toast(
+        t(accepted ? 'audit.accept.done' : 'audit.accept.undone', { name: result.skillName }),
+        'success',
+      );
+      void invalidate(queryClient, 'auditFindingAccepted');
+      rescan(true);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'finding_changed') {
+        toast(t('audit.accept.changed'), 'warning');
+        rescan(true);
+      } else toast((err as Error).message, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -181,7 +234,7 @@ export default function AuditPage() {
           ) : null}
           <Button
             variant={data ? 'secondary' : 'primary'}
-            onClick={scan}
+            onClick={() => scan()}
             loading={scanning}
             disabled={scanning || installed === 0}
           >
@@ -215,7 +268,7 @@ export default function AuditPage() {
               role="tab"
               aria-selected={kind === k}
               className={kind === k ? 'on' : ''}
-              disabled={scanning}
+              disabled={scanning || saving}
               onClick={() => setKind(k)}
             >
               {k === 'skills' ? <Puzzle size={14} /> : <Bot size={14} />}
@@ -294,8 +347,10 @@ export default function AuditPage() {
 
       {data && (
         <>
-          <div className="flex items-stretch gap-6">
-            <div className={`ss-counts flex-1 ${accepted > 0 ? '!grid-cols-6' : '!grid-cols-5'}`}>
+          <div className="flex items-stretch gap-6 max-sm:flex-col max-sm:gap-3">
+            <div
+              className={`ss-counts flex-1 max-sm:!grid-cols-3 ${accepted > 0 ? '!grid-cols-6' : '!grid-cols-5'}`}
+            >
               {SEVERITIES.map((s) => {
                 const n =
                   data.summary[s.toLowerCase() as 'critical' | 'high' | 'medium' | 'low' | 'info'];
@@ -338,7 +393,7 @@ export default function AuditPage() {
                 </div>
               )}
             </div>
-            <div className="ss-box flex w-[300px] flex-col justify-center gap-2 !py-3.5">
+            <div className="ss-box flex w-[300px] flex-col max-sm:w-full justify-center gap-2 !py-3.5">
               <span className="text-[13px] text-ink-2">{t('audit.threshold.label')}</span>
               <Select
                 value={data.summary.threshold}
@@ -405,7 +460,10 @@ export default function AuditPage() {
                         return next;
                       })
                     }
+                    busy={scanning || saving}
                     onIgnore={setIgnoring}
+                    onAccept={(finding) => setAccepting({ result: r, finding })}
+                    onUndo={(finding) => void accept(r, finding, false)}
                   />
                 ))}
               </div>
@@ -459,7 +517,7 @@ export default function AuditPage() {
             )}
             description={t('audit.empty.notScanned.hint')}
             action={
-              <Button variant="primary" onClick={scan}>
+              <Button variant="primary" onClick={() => scan()}>
                 <ShieldCheck size={15} />
                 {t('audit.scan')}
               </Button>
@@ -480,6 +538,52 @@ export default function AuditPage() {
           if (f) void ignoreRule(f);
         }}
       />
+      <ConfirmDialog
+        open={accepting !== null}
+        title={t('audit.accept.title')}
+        message={
+          accepting && (
+            <div className="flex flex-col gap-3">
+              <span>
+                {t(
+                  accepting.finding.acceptAnyChange
+                    ? 'audit.accept.messageAnyChange'
+                    : 'audit.accept.message',
+                  {
+                    name: accepting.result.skillName,
+                    rule: accepting.finding.ruleId || accepting.finding.pattern,
+                  },
+                )}
+              </span>
+              <span className="font-semibold text-ink">{accepting.finding.message}</span>
+              {accepting.finding.snippet && (
+                <div
+                  dir="ltr"
+                  className="ss-code max-h-48 !overflow-y-auto !px-3.5 !py-2.5 !whitespace-pre-wrap [overflow-wrap:anywhere]"
+                >
+                  <span className="ln">{accepting.finding.line}</span>
+                  {accepting.finding.snippet}
+                </div>
+              )}
+              {/* A finding about the resource as a whole has "." for its file. */}
+              {accepting.finding.file === '.' ? (
+                <span>{t('audit.accept.wholeFolder', { name: accepting.result.skillName })}</span>
+              ) : (
+                <span dir="ltr" className="break-all font-mono text-[12px] text-ink-3">
+                  {accepting.finding.file}:{acceptedLines(accepting.result, accepting.finding)}
+                </span>
+              )}
+            </div>
+          )
+        }
+        confirmText={t('audit.accept.confirm')}
+        onCancel={() => setAccepting(null)}
+        onConfirm={() => {
+          const a = accepting;
+          setAccepting(null);
+          if (a) void accept(a.result, a.finding, true);
+        }}
+      />
     </div>
   );
 }
@@ -490,6 +594,12 @@ const canIgnore = (f: AuditFinding) => {
   return !!rule && !rule.startsWith('content-') && rule !== 'low-analyzability';
 };
 
+/** Where the findings are that share f's key: they are accepted together. */
+const acceptedLines = (result: AuditResult, f: AuditFinding) =>
+  [...new Set(result.findings.filter((x) => x.acceptKey === f.acceptKey).map((x) => x.line))].join(
+    ', ',
+  );
+
 /** One resource with its findings. LOW and INFO stay collapsed unless the reader asks for them. */
 function ResultGroup({
   result,
@@ -497,14 +607,21 @@ function ResultGroup({
   only,
   expanded,
   onToggle,
+  busy,
   onIgnore,
+  onAccept,
+  onUndo,
 }: {
   result: AuditResult;
   kind: Kind;
   only: Severity | null;
   expanded: boolean;
   onToggle: () => void;
+  /** A scan or a save is running, so what the rows show may be about to change. */
+  busy: boolean;
   onIgnore: (f: AuditFinding) => void;
+  onAccept: (f: AuditFinding) => void;
+  onUndo: (f: AuditFinding) => void;
 }) {
   const t = useT();
   // A severity filter shows every match; otherwise LOW and INFO wait behind the expander and grow in under the rest.
@@ -514,7 +631,7 @@ function ResultGroup({
   const row = (f: AuditFinding, i: number) => (
     <div
       key={`${f.file}:${f.line}:${i}`}
-      className={`ss-r !items-start !py-3.5 ${f.acknowledged ? 'bg-sunken/40' : ''}`}
+      className={`ss-r !items-start !py-3.5 max-sm:flex-wrap ${f.acknowledged ? 'bg-sunken/40' : ''}`}
     >
       <span className="w-[74px] shrink-0 pt-px">
         <span
@@ -549,11 +666,27 @@ function ResultGroup({
         </span>
         {!!f.relatedLocations?.length && <RelatedLocations locations={f.relatedLocations} />}
       </div>
-      {canIgnore(f) && (
-        <Button variant="ghost" size="sm" onClick={() => onIgnore(f)}>
-          {t('audit.ignore.button')}
-        </Button>
-      )}
+      <div className="flex shrink-0 justify-end gap-1 max-sm:w-full">
+        {f.acceptKey && (
+          <Button
+            variant="ghost"
+            size="sm"
+            // Not disabled: that would drop the keyboard focus on every accept and undo.
+            aria-disabled={busy}
+            className="aria-disabled:cursor-default aria-disabled:opacity-50"
+            onClick={() => {
+              if (!busy) (f.acknowledged ? onUndo : onAccept)(f);
+            }}
+          >
+            {t(f.acknowledged ? 'audit.accept.undo' : 'audit.accept.button')}
+          </Button>
+        )}
+        {canIgnore(f) && (
+          <Button variant="ghost" size="sm" onClick={() => onIgnore(f)}>
+            {t('audit.ignore.button')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 

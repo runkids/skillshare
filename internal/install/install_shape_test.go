@@ -113,6 +113,27 @@ func TestUpdate_DiscoveryInstallKeepsItsLayout(t *testing.T) {
 	}
 }
 
+func TestUpdate_DiscoveryKeepsNewDependencyFiles(t *testing.T) {
+	repo, sourceDir := installCollectionFixture(t)
+	for _, pkg := range []string{"a", "b"} {
+		dir := "node_modules/" + pkg
+		writeRepoFile(t, repo, "skills/parent/"+dir+"/SKILL.md", "# Package")
+		writeRepoFile(t, repo, "skills/parent/"+dir+"/index.js", pkg)
+		gitAdd(t, repo, ".")
+		gitCommit(t, repo, "add "+pkg)
+		if _, err := updateRecorded(t, sourceDir, "parent", false); err != nil {
+			t.Fatal(err)
+		}
+		dest := filepath.Join(sourceDir, "parent")
+		if got := readSkillFile(t, dest, dir+"/index.js"); got != pkg {
+			t.Errorf("package %s contains %q", pkg, got)
+		}
+		if _, err := os.Stat(filepath.Join(dest, "nested")); !os.IsNotExist(err) {
+			t.Errorf("independent child was copied: %v", err)
+		}
+	}
+}
+
 func TestUpdate_KeepsNestedSkillTheInstallCopied(t *testing.T) {
 	repo, sourceDir := installCollectionFixture(t)
 	// A direct install of the parent's path copies its nested skill too.
@@ -220,5 +241,33 @@ func TestDiscoverAgentSource_ParentFolder(t *testing.T) {
 	}
 	if len(discovery.Agents) != 1 || discovery.Agents[0].Name != "tutor" {
 		t.Errorf("agents = %+v, want tutor", discovery.Agents)
+	}
+}
+
+func TestUpdate_RootKeepsFileLayoutAfterLastChildRemoved(t *testing.T) {
+	repo, sourceDir := installCollectionFixture(t)
+	if err := os.RemoveAll(filepath.Join(repo, "skills")); err != nil {
+		t.Fatal(err)
+	}
+	writeRepoFile(t, repo, "node_modules/pkg/SKILL.md", "# Dependency")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "replace children with a dependency")
+	if _, err := updateRecorded(t, sourceDir, "root", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := skillFiles(t, filepath.Join(sourceDir, "root")); !slices.Equal(got, []string{"SKILL.md"}) {
+		t.Errorf("root holds %v", got)
+	}
+}
+
+func TestLocalInstallFiles_KeepsDependencyFiles(t *testing.T) {
+	entry := &MetadataEntry{Layout: LayoutOwnFiles, FileHashes: map[string]string{"SKILL.md": "old"}}
+	source := map[string]string{
+		"SKILL.md": "new", "tools/node_modules/pkg/SKILL.md": "pkg",
+		"tools/node_modules/pkg/index.js": "js", "nested/SKILL.md": "child",
+	}
+	got := entry.LocalInstallFiles(source)
+	if len(got) != 3 || got["tools/node_modules/pkg/index.js"] != "js" || got["tools/node_modules/pkg/SKILL.md"] != "pkg" {
+		t.Errorf("local update files = %v", got)
 	}
 }

@@ -2,12 +2,15 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -156,6 +159,7 @@ func NewProject(cfg *config.Config, projectCfg *config.ProjectConfig, projectRoo
 		projectCfg:  projectCfg,
 		uiDistDir:   uiDistDir,
 	}
+	s.reloadAgentsStore()
 	_, s.unresolvedTargets = config.ResolveValidProjectTargets(projectRoot, projectCfg)
 	s.snapshotFollow()
 	s.registerRoutes()
@@ -389,18 +393,16 @@ func (s *Server) reloadConfig() error {
 			return err
 		}
 		s.projectCfg = pcfg
+		s.cfg.Audit = config.GlobalAuditDefaults()
 		s.cfg.Targets, s.unresolvedTargets = config.ResolveValidProjectTargets(s.projectRoot, pcfg)
 		skillsDir := pcfg.EffectiveSkillsSource(s.projectRoot)
-		agentsDir := pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Source = skillsDir
-		s.cfg.AgentsSource = agentsDir
+		s.cfg.AgentsSource = pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Ignore = pcfg.Ignore
 		if st, err := install.LoadMetadata(skillsDir); err == nil {
 			s.skillsStore = st
 		}
-		if st, err := install.LoadMetadata(agentsDir); err == nil {
-			s.agentsStore = st
-		}
+		s.reloadAgentsStore()
 		s.snapshotFollow()
 		return nil
 	}
@@ -796,6 +798,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/audit/rules", s.handleGetAuditRules)
 	s.mux.HandleFunc("PUT /api/audit/rules", s.handlePutAuditRules)
 	s.mux.HandleFunc("POST /api/audit/rules", s.handleInitAuditRules)
+	s.mux.HandleFunc("POST /api/audit/accept", s.changesProject(s.handleAuditAccept))
 	s.mux.HandleFunc("GET /api/audit", s.handleAuditAll)
 	s.mux.HandleFunc("GET /api/audit/{name}", s.handleAuditSkill)
 
@@ -833,8 +836,28 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("/", apiJSONFallback(fallback))
 }
 
-// handleHealth responds with status, version, and uptime
+const DashboardScopeHeader = "X-Skillshare-Scope"
+
+// DashboardScope identifies compatible background servers without sending
+// filesystem paths or the trusted origin list in health responses.
+func DashboardScope(projectRoot string, origins []string) string {
+	path := projectRoot
+	mode := "project"
+	if path == "" {
+		mode = "global"
+		path = config.ConfigPath()
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	sorted := slices.Clone(origins)
+	slices.Sort(sorted)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(mode+"\x00"+abs+"\x00"+strings.Join(sorted, "\x00"))))
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set(DashboardScopeHeader, DashboardScope(s.projectRoot, s.trustedOrigins))
 	uptime := int64(0)
 	if !s.startTime.IsZero() {
 		uptime = int64(time.Since(s.startTime).Seconds())

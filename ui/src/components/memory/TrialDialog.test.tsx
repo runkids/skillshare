@@ -32,7 +32,7 @@ it('does not disclose the trial value in the fresh-session read prompt', async (
   const copy = () => user.click(screen.getByRole('button', { name: 'Copy' }));
   await copy();
   await next(user, 'Pasted, next');
-  const shown = screen.getByTestId('trial-prompt').textContent;
+  const shown = screen.getByRole('region').textContent;
   await copy();
   await next(user, 'Same, it can read them');
   await copy();

@@ -106,6 +106,96 @@ func TestRemoveMovesOnlyTheLink(t *testing.T) {
 	}
 }
 
+func TestRemoveResolvesOptionalUnderscorePrefix(t *testing.T) {
+	t.Run("unprefixed name matches _-prefixed link", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "_dev"); err != nil {
+			t.Fatal(err)
+		}
+		trashDir := t.TempDir()
+		stored, trashPath, err := Remove(source, trashDir, "dev/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored != "_dev" {
+			t.Fatalf("stored = %q, want %q", stored, "_dev")
+		}
+		if _, err := os.Lstat(filepath.Join(source, "_dev")); !os.IsNotExist(err) {
+			t.Fatalf("link still present: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(checkout, "foo")); err != nil {
+			t.Fatalf("target touched: %v", err)
+		}
+		if entry := trash.FindByName(trashDir, "_dev"); entry == nil || entry.Path != trashPath {
+			t.Fatalf("trash entry %+v, want _dev", entry)
+		}
+	})
+
+	t.Run("exact non-link entry takes precedence over _-prefixed link", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "_dev"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(source, "dev"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "dev"); path != "" || err == nil || !strings.Contains(err.Error(), "is not a link") {
+			t.Fatalf("Remove = %q, %v; want is not a link", path, err)
+		}
+		if _, err := os.Lstat(filepath.Join(source, "_dev")); err != nil {
+			t.Fatalf("_dev link should stay untouched: %v", err)
+		}
+	})
+
+	t.Run("unprefixed name does not match _-prefixed regular directory", func(t *testing.T) {
+		source, _ := fixture(t)
+		if err := os.Mkdir(filepath.Join(source, "_dev"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "dev"); path != "" || err == nil || !strings.Contains(err.Error(), "dev not found in source") {
+			t.Fatalf("Remove = %q, %v; want dev not found in source", path, err)
+		}
+	})
+
+	t.Run("already prefixed name does not fall back to double underscore", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "__dev"); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "_dev"); path != "" || err == nil || !strings.Contains(err.Error(), "_dev not found in source") {
+			t.Fatalf("Remove = %q, %v; want _dev not found in source", path, err)
+		}
+		if _, err := os.Lstat(filepath.Join(source, "__dev")); err != nil {
+			t.Fatalf("__dev link should stay untouched: %v", err)
+		}
+	})
+
+	t.Run("wrong case does not match _-prefixed link", func(t *testing.T) {
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, "_dev"); err != nil {
+			t.Fatal(err)
+		}
+		if _, path, err := Remove(source, t.TempDir(), "DEV"); path != "" || err == nil || !strings.Contains(err.Error(), "DEV not found in source") {
+			t.Fatalf("Remove = %q, %v; want DEV not found in source", path, err)
+		}
+	})
+
+	t.Run("unicode normalization applies to _-prefixed fallback", func(t *testing.T) {
+		const composed, decomposed = "caf\u00e9", "_cafe\u0301"
+		source, checkout := fixture(t)
+		if _, err := Create(source, nil, checkout, decomposed); err != nil {
+			t.Fatal(err)
+		}
+		stored, _, err := Remove(source, t.TempDir(), composed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored != decomposed {
+			t.Fatalf("stored = %q, want %q", stored, decomposed)
+		}
+	})
+}
+
 func TestRemoveRefusesInvalidTarget(t *testing.T) {
 	t.Run("wrong case", func(t *testing.T) {
 		source, checkout := fixture(t)
@@ -172,5 +262,32 @@ func TestFindEntry(t *testing.T) {
 				t.Fatalf("findEntry(%q) = %q, want %q", tc.asked, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestCreateMissingSource(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "skills")
+	checkout := t.TempDir()
+	for _, tc := range []struct {
+		link, want string
+		targets    []string
+	}{
+		{link: "library", targets: []string{checkout}, want: "target overlaps sync target"},
+		{link: "a/b", want: "not a first-level name"},
+	} {
+		_, err := Create(source, tc.targets, checkout, tc.link)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("Create = %v, want %q", err, tc.want)
+		}
+		if _, err := os.Stat(source); !os.IsNotExist(err) {
+			t.Fatalf("expected source to stay absent after refusing %q, got %v", tc.link, err)
+		}
+	}
+
+	if _, err := Create(source, nil, checkout, "library"); err != nil {
+		t.Fatal(err)
+	}
+	if !utils.IsSymlinkOrJunction(filepath.Join(source, "library")) {
+		t.Fatal("missing library link")
 	}
 }

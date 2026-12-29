@@ -26,6 +26,7 @@ const cached = {
   gitStatus: k.gitStatus,
   gitBranches: k.gitBranches,
   auditRules: k.audit.rules,
+  auditSkill: k.audit.skillOfKind('a', 'skill'),
   auditCompiled: k.audit.compiled,
   log: k.log('ops', 10),
   logStats: k.logStats('ops'),
@@ -154,6 +155,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   agentignoreSaved: ['agentignore', 'diff', 'overview', ...S, 'doctor'],
   extensionsChanged: ['extensions', 'extrasExtensions'],
   auditRulesChanged: ['auditRules', 'auditCompiled'],
+  auditFindingAccepted: ['auditSkill', 'log'],
 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', ...N],
   projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],

@@ -128,6 +128,8 @@ const events = {
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
   auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
+  // Not the full scan: the Audit page runs that again itself and shows the old one meanwhile.
+  auditFindingAccepted: () => keys(k.audit.skills, k.logAll),
 
   // Extras, instructions and memory
   extrasChanged: () => keys(k.extras, k.extrasDiff(), k.config, k.overview, k.memory.all),

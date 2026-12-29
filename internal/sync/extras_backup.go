@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
 
@@ -283,6 +284,87 @@ func extraAttached(path string) bool {
 	return false
 }
 
+// checkRenamedExtra stops a moved copy from becoming its own restore point
+// on the next sync, or a moved link from being removed on detach. A matching
+// relative path is a recovery hint, never authority to restore another file.
+func (f ExtraFile) checkRenamedExtra() error {
+	if (f.Mode != "copy" && f.Mode != "merge" && f.Mode != "symlink") || extraAttached(f.Target) {
+		return nil
+	}
+	info, err := os.Lstat(f.Target)
+	if err != nil || !info.Mode().IsRegular() && !f.isOurLink() {
+		return nil
+	}
+	root := f.projectRoot
+	if root == "" {
+		// Detach also runs outside sync, without a project root.
+		for dir := filepath.Dir(f.Source); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if _, ok := projectdir.Find(dir); ok {
+				root = dir
+				break
+			}
+		}
+	}
+	if root == "" {
+		return nil
+	}
+	rel, err := filepath.Rel(root, f.Target)
+	if err != nil || !filepath.IsLocal(rel) {
+		return nil
+	}
+	backups, err := fileBackupPaths()
+	if err != nil {
+		return fmt.Errorf("check restore points in %s: %w", fileBackupsRoot(), err)
+	}
+	var matches []string
+	var hash string
+	for _, old := range backups {
+		candidate, err := filepath.Rel(filepath.Dir(root), old)
+		if err != nil || !filepath.IsLocal(candidate) {
+			continue
+		}
+		folder, suffix, ok := strings.Cut(candidate, string(filepath.Separator))
+		if !ok || !utils.PathsEqual(suffix, rel) {
+			continue
+		}
+		oldRoot := filepath.Join(filepath.Dir(root), folder)
+		// An active sibling can have the same layout and shared content.
+		// A case-only rename on a case-insensitive volume is still this project.
+		if !utils.SameDir(oldRoot, root) {
+			if _, active := projectdir.Find(oldRoot); active {
+				continue
+			}
+			if _, err := os.Lstat(old); !os.IsNotExist(err) {
+				continue
+			}
+		}
+		record, _ := extraAttachRecord(old)
+		if record == "" || record == attachCreated {
+			continue
+		}
+		if info.Mode().IsRegular() {
+			want, err := os.ReadFile(filepath.Join(extraBackupDir(old), extraWritten))
+			if err != nil {
+				continue
+			}
+			if hash == "" {
+				hash, err = utils.FileHash(f.Target)
+				if err != nil {
+					return err
+				}
+			}
+			if hash != string(want) {
+				continue
+			}
+		}
+		matches = append(matches, fmt.Sprintf("%s (%s)", old, filepath.Join(extraBackupDir(old), record)))
+	}
+	if len(matches) == 0 {
+		return nil
+	}
+	return fmt.Errorf("no restore point for %s at its current path; kept the target. Possible backups: %s. If you renamed this project, return it to its original path and retry", f.Target, strings.Join(matches, ", "))
+}
+
 // putBackExtraRestorePoint recreates at path (which must not exist) the state
 // recorded at attach time: the replaced file, the replaced symlink, or nothing
 // when no file existed. Without a record it falls back to the latest backup.
@@ -356,9 +438,8 @@ func clearExtraWritten(path string) {
 	_ = os.Remove(filepath.Join(extraBackupDir(path), extraWritten))
 }
 
-// extraImportBase holds the target's own content (without this extra's
-// import line) when it left import mode, so switching back rebuilds the file
-// as it was then rather than as it was at attach time. Restore ignores it.
+// extraImportBase holds the target's own lines when leaving import, append
+// or prepend mode. Switching back uses them. Detaching uses the restore point.
 const extraImportBase = "import-base"
 
 func recordExtraImportBase(path, content string) error {
@@ -378,7 +459,7 @@ func hasExtraWritten(path string) bool {
 }
 
 // extraRestoreBase returns the file content to rebuild when switching back to
-// import: the content recorded when the target left import mode, else the one
+// import or a block: the last saved local lines, else the content
 // recorded at attach time, or "" when no file existed or a link was replaced
 // (a link's content is not the user's to rebuild).
 func extraRestoreBase(path string) string {

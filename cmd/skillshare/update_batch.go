@@ -36,8 +36,9 @@ type updateContext struct {
 	// newLeft is the new skills --discover could not install, because the
 	// audit blocked them or the install failed; Next names an install for each.
 	newLeft []install.NewUpstreamSkill
-	// reconcile records installed skills in the config; nil when there is none.
-	reconcile func() error
+	// reconcile records the installed skills, given by source-relative path, in
+	// the config; nil when there is none.
+	reconcile func(installed ...string) error
 }
 
 func (uc *updateContext) markDeclined(name string) {
@@ -88,16 +89,18 @@ func (uc *updateContext) isProject() bool {
 
 func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 	opts := install.InstallOptions{
-		ParseOptions:   uc.parseOpts,
-		Force:          true,
-		AuditOverride:  uc.opts.force,
-		Reinstall:      uc.opts.force,
-		Update:         true,
-		SkipAudit:      uc.opts.skipAudit,
-		AuditThreshold: uc.opts.threshold,
-		SourceDir:      uc.sourcePath,
-		SourceFollow:   uc.follow,
-		AuditConfirm:   uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
+		ParseOptions:    uc.parseOpts,
+		Force:           true,
+		AuditOverride:   uc.opts.force,
+		Reinstall:       uc.opts.force,
+		Update:          true,
+		SkipAudit:       uc.opts.skipAudit,
+		AuditThreshold:  uc.opts.threshold,
+		SourceDir:       uc.sourcePath,
+		SourceFollow:    uc.follow,
+		UpdateAll:       uc.opts.all,
+		UpdateScopeFlag: hintFlag,
+		AuditConfirm:    uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
 	}
 	if uc.isProject() {
 		opts.AuditProjectRoot = uc.projectRoot
@@ -134,6 +137,19 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "failed", Error: err.Error()})
 	}
 
+	var keptWarnings []string
+	// recordKept records a folder that --all left alone, if that is what err says.
+	recordKept := func(name string, err error) bool {
+		var kept *install.FolderKeptError
+		if !errors.As(err, &kept) {
+			return false
+		}
+		item, warning := keptFolder(name, kept)
+		result.record(item)
+		keptWarnings = append(keptWarnings, warning)
+		return true
+	}
+
 	recordFailure := func(name, kind string, err error) {
 		item := updateJSONItem{Name: name, Type: kind, Status: "failed", Error: err.Error()}
 		result.record(item)
@@ -156,7 +172,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			continue
 		}
 		// An edited checkout still merges with its group.
-		alone := t.alone && !(uc.opts.merge && t.meta.LocallyModified(t.path, uc.follow))
+		alone := (t.alone || install.IsFolderInstall(t.path, t.meta)) && !(uc.opts.merge && t.meta.LocallyModified(t.path, uc.follow))
 		if t.meta != nil && t.meta.RepoURL != "" && !alone {
 			// Group by URL+branch: skills installed from a non-default branch
 			// must be re-fetched from that branch, not the remote HEAD.
@@ -270,6 +286,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				item := updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"}
 				if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
 					if uc.opts.merge {
+						if _, _, err := updateSkillFromMeta(uc, t.path, t.meta, true); err != nil {
+							progressBar.Increment()
+							recordFailure(t.name, "skill", err)
+							continue
+						}
 						mergeNames = append(mergeNames, t.name)
 					} else {
 						modifiedNames = append(modifiedNames, t.name)
@@ -307,6 +328,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 						result.updated++
 						result.items = append(result.items, updateJSONItem{Name: t.name, Type: "skill", Status: "merged"})
 						auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, res))
+					case recordKept(t.name, err):
 					case isSecurityError(err):
 						result.securityFailed++
 						blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
@@ -433,7 +455,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		updated, installRes, err := updateSkillFromMeta(uc, t.path, t.meta, false)
 		if err != nil {
 			var nested *install.NestedSkillError
-			if errors.As(err, &nested) {
+			if uc.opts.dryRun {
+				recordFailure(t.name, "skill", err) // only reported, never pruned
+			} else if recordKept(t.name, err) {
+				// reported with the results
+			} else if errors.As(err, &nested) {
 				recordRefusal(t, err)
 			} else if isStaleError(err) {
 				if uc.opts.prune {
@@ -461,7 +487,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		} else {
 			result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped"})
 		}
-		if installRes != nil {
+		if installRes != nil && installRes.Action != "up-to-date" {
 			auditEntries = append(auditEntries, batchAuditEntryFromInstallResult(t.name, installRes))
 		}
 		progressBar.Increment()
@@ -480,6 +506,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	if !uc.opts.dryRun {
 		blocked, declined := uc.splitDeclined(blockedEntries)
 		displayUpdateBlockedSection(blocked)
+		printWarningLines(keptWarnings, uc.opts.jsonOutput)
+		result.resolveWarnings = keptWarnings
 		for _, e := range fetchFailedEntries {
 			ui.Warning("Could not fetch %s: %s", e.name, e.errMsg)
 		}
@@ -518,9 +546,16 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		for _, e := range dirtyEntries {
 			dirty[e.name] = e.errMsg
 		}
-		repos := 0
+		failed := make(map[string]string, len(failedEntries))
+		for _, e := range failedEntries {
+			failed[e.name] = e.errMsg
+		}
+		repos, kept := 0, 0
 		for _, t := range targets {
-			if reason, ok := dirty[t.name]; ok && t.isRepo {
+			if reason, ok := failed[t.name]; ok && !t.isRepo {
+				kept++
+				printUpdateRow(ui.MarkFail, t.name, reason, 0)
+			} else if reason, ok := dirty[t.name]; ok && t.isRepo {
 				printUpdateRow(ui.MarkFail, t.name, reason, 0)
 			} else if reason, ok := offBranch[t.name]; ok && t.isRepo {
 				printUpdateRow(ui.MarkFail, t.name, reason+"; would skip", 0)
@@ -536,7 +571,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		if repos > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames)
+		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames) - kept
 		if skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}
@@ -556,7 +591,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	if (result.updated > 0 || result.pruned > 0 || installedNew > 0) && !uc.opts.dryRun {
 		next = append(next, "skillshare sync", "link the changes into your targets")
 	}
-	ui.Next(append(next, uc.upstreamNext()...)...)
+	scopedNext(append(next, uc.upstreamNext()...)...)
 
 	var errs []error
 	if len(refused) > 0 {
@@ -676,7 +711,8 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 
 	changed := false
 	for _, name := range prunedNames {
-		if store.Has(name) {
+		if entry := store.Get(name); entry != nil {
+			store.RemoveTargetOverrides(install.KeyToRelPath(name, entry))
 			store.Remove(name)
 			changed = true
 		}

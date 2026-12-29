@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import type { MemoryGuidanceTarget } from '../../api/memory';
-import { guidanceChange, guidanceFiles, guidanceRequest, guidanceRows } from './guidanceFiles';
+import {
+  affectedTargets,
+  guidanceChange,
+  guidanceFiles,
+  guidanceRequest,
+  guidanceRows,
+} from './guidanceFiles';
 
 const shared: MemoryGuidanceTarget[] = [
   { name: 'claude', state: 'configured', mode: 'passive', file: '/s/AGENTS.md' },
@@ -58,5 +64,17 @@ it('shares a row between many files in one state, but not between files with a p
     [1, 1],
     [1, 1],
     [1, 1],
+  ]);
+});
+
+it('counts a target that reads a changed file another way among the affected ones, once', () => {
+  const [, gemini] = guidanceFiles(shared);
+  const warnings = [
+    { code: 'also_read_by', path: '/g/GEMINI.md', targets: ['claude', 'gemini'] },
+    { code: 'also_read_by', path: '/other.md', targets: ['codex'] },
+  ];
+  expect(affectedTargets([guidanceChange(gemini, null, true, false)], warnings)).toEqual([
+    'gemini',
+    'claude',
   ]);
 });

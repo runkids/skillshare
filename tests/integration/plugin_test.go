@@ -57,11 +57,8 @@ func TestPluginCLIDiscoveryAndSelection(t *testing.T) {
 	sb.RunCLI("sync", "plugins", "--help").AssertSuccess(t)
 }
 
-// Pi itself installs an npm package from pi.dev; the preview says it runs install scripts.
-func TestPluginAddNpmPackageThroughPi(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	sb.WriteConfig("targets: {}\n")
+func pluginPiEnv(t *testing.T, sb *testutil.Sandbox) map[string]string {
+	t.Helper()
 	home := sb.Home
 	bin := filepath.Join(home, "bin")
 	agentDir := filepath.Join(home, ".pi/agent")
@@ -75,8 +72,17 @@ func TestPluginAddNpmPackageThroughPi(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte(fake), 0755); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"PATH": bin + ":" + os.Getenv("PATH"), "PI_CODING_AGENT_DIR": agentDir}
+	return map[string]string{"PATH": bin + ":" + os.Getenv("PATH"), "PI_CODING_AGENT_DIR": agentDir}
 
+}
+
+// Pi itself installs an npm package from pi.dev; the preview says it runs install scripts.
+func TestPluginAddNpmPackageThroughPi(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	env := pluginPiEnv(t, sb)
+	agentDir := env["PI_CODING_AGENT_DIR"]
 	r := sb.RunCLIEnv(env, "plugin", "add", "npm:demo", "--target", "pi", "--no-tui", "-g")
 	r.AssertSuccess(t)
 	settings, _ := os.ReadFile(filepath.Join(agentDir, "settings.json"))
@@ -293,4 +299,112 @@ func TestPluginPruneInAProjectUsesItsTrash(t *testing.T) {
 	}
 	sb.RunCLIInDir(root, "plugin", "prune", "--no-tui", "-p").AssertSuccess(t)
 	sb.RunCLIInDir(root, "trash", "list", "--no-tui", "-p").AssertAnyOutputContains(t, "plugin-copies/"+filepath.Base(copies)+"/"+name)
+}
+
+func TestPluginMissingSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	env := pluginPiEnv(t, sb)
+	for _, name := range []string{"broken", "healthy"} {
+		root := filepath.Join(sb.Home, name)
+		sb.WriteFile(filepath.Join(root, "package.json"), `{"name":"`+name+`","version":"1.0.0","keywords":["pi-package"]}`)
+		sb.WriteFile(filepath.Join(root, "extensions", name+".ts"), "export default () => {}")
+		sb.RunCLIEnv(env, "plugin", "add", root, "--target", "pi", "--no-tui", "-g").AssertSuccess(t)
+	}
+	if err := os.Rename(filepath.Join(sb.Home, "broken"), filepath.Join(sb.Home, "gone")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(sb.Home, "healthy", "package.json"), `{"name":"healthy","version":"2.0.0","keywords":["pi-package"]}`)
+	for _, flag := range []string{"--no-tui", "--json"} {
+		r := sb.RunCLIEnv(env, "plugin", "check", "-g", flag)
+		r.AssertFailure(t)
+		if flag == "--no-tui" {
+			r.AssertRowContains(t, "broken", "skillshare · failed")
+			r.AssertRowContains(t, "healthy", "pi · update-available")
+			continue
+		}
+		var plan plugin.Plan
+		if err := json.Unmarshal([]byte(r.Stdout), &plan); err != nil || len(plan.Changes) != 2 || plan.Changes[0].Name != "broken" || !plan.Changes[0].Failed || plan.Changes[1].Name != "healthy" || plan.Changes[1].Action != "update-available" {
+			t.Fatal(r.Stdout)
+		}
+	}
+	fresh := testutil.NewSandbox(t)
+	defer fresh.Cleanup()
+	fresh.WriteConfig(sb.ReadFile(filepath.Join(sb.Home, ".config/skillshare/config.yaml")))
+	env = pluginPiEnv(t, fresh)
+	preview := fresh.RunCLIEnv(env, "plugin", "sync", "-g", "--dry-run", "--no-tui")
+	preview.AssertFailure(t)
+	preview.AssertRowContains(t, "broken", "pi · failed")
+	preview.AssertRowContains(t, "healthy", "pi · install")
+	r := fresh.RunCLIEnv(env, "sync", "plugins", "-g", "--json")
+	r.AssertFailure(t)
+	var result plugin.Result
+	if err := json.Unmarshal([]byte(r.Stdout), &result); err != nil || len(result.Results) != 2 || result.Results[0].Name != "broken" || result.Results[0].Status != "failed" || result.Results[1].Name != "healthy" || result.Results[1].Status != "installed" {
+		t.Fatalf("partial sync: %s %s", r.Stdout, r.Stderr)
+	}
+}
+
+func TestPluginAddUnknownOrMissingPluginListsAvailable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	root := filepath.Join(sb.Home, "market")
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		sb.WriteFile(filepath.Join(root, filepath.FromSlash(path)), content)
+	}
+
+	wrong := sb.RunCLI("plugin", "add", root, "--plugin", "deepwiki", "--target", "claude", "--no-tui", "-g")
+	wrong.AssertFailure(t)
+	wrong.AssertAnyOutputContains(t, `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`)
+
+	missing := sb.RunCLI("plugin", "add", root, "--target", "claude", "--no-tui", "-g")
+	missing.AssertFailure(t)
+	missing.AssertAnyOutputContains(t, "choose a plugin from this source using --plugin (available: alpha, deep-wiki)")
+
+	wrongJSON := sb.RunCLI("plugin", "add", root, "--plugin", "deepwiki", "--target", "claude", "--json", "-g")
+	wrongJSON.AssertFailure(t)
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(wrongJSON.Stdout), &payload); err != nil {
+		t.Fatalf("expected JSON error on stdout, got %q: %v", wrongJSON.Stdout, err)
+	}
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; !strings.Contains(payload.Error, want) {
+		t.Fatalf("JSON error = %q, want substring %q", payload.Error, want)
+	}
+
+	// Blocked (external) marketplace entries are omitted from the available list.
+	mixed := filepath.Join(sb.Home, "mixed-market")
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		sb.WriteFile(filepath.Join(mixed, filepath.FromSlash(path)), content)
+	}
+	mixedWrong := sb.RunCLI("plugin", "add", mixed, "--plugin", "localok", "--target", "claude", "--no-tui", "-g")
+	mixedWrong.AssertFailure(t)
+	mixedWrong.AssertAnyOutputContains(t, `plugin "localok" not found in source (available: local-ok)`)
+	if strings.Contains(mixedWrong.Stdout+mixedWrong.Stderr, "ext-only") {
+		t.Fatalf("expected blocked external entry to be omitted, got:\n%s", mixedWrong.Stdout+mixedWrong.Stderr)
+	}
+}
+
+func TestPluginUnpackUnknownPluginListsAvailable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	root := filepath.Join(sb.Home, "bundle")
+	sb.WriteFile(filepath.Join(root, "plugin.json"), `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`)
+	sb.WriteFile(filepath.Join(root, "skills", "one", "SKILL.md"), "---\nname: one\ndescription: x\n---\n")
+
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		wrong := sb.RunCLI(append([]string{"plugin", "unpack", root, "--plugin", "nope", "--no-tui", "-g"}, extra...)...)
+		wrong.AssertFailure(t)
+		wrong.AssertAnyOutputContains(t, `plugin "nope" not found in source (available: demo)`)
+	}
 }

@@ -16,12 +16,21 @@ type UnlinkResult struct {
 	ReloadErr   error
 }
 
+// UnlinkExact removes only the selected link, even if the dashboard is stale.
+func UnlinkExact(sourceDir, trashDir, name string) (UnlinkResult, error) {
+	return unlink(sourceDir, trashDir, name, sourcelink.RemoveExact)
+}
+
 // Unlink moves only the source link to trash. Cleanup loads metadata
 // after the move, saves its undo copy before pruning, and reloads on failure.
 // A returned error means the link did not move. MetadataErr is a warning
 // after a successful move.
 func Unlink(sourceDir, trashDir, name string) (UnlinkResult, error) {
-	stored, trashPath, err := sourcelink.Remove(sourceDir, trashDir, name)
+	return unlink(sourceDir, trashDir, name, sourcelink.Remove)
+}
+
+func unlink(sourceDir, trashDir, name string, remove func(string, string, string) (string, string, error)) (UnlinkResult, error) {
+	stored, trashPath, err := remove(sourceDir, trashDir, name)
 	if err != nil {
 		return UnlinkResult{}, err
 	}

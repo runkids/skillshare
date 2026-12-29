@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api, type BuiltinRulesState, type CompiledRulesResponse } from '../api/client';
 import { ToastProvider } from '../components/Toast';
@@ -12,6 +12,31 @@ vi.mock('../hooks/useSharedQueries', async (original) => ({
   ...(await original<typeof import('../hooks/useSharedQueries')>()),
   useOverviewQuery: () => ({ data: {} }),
 }));
+
+vi.mock('@uiw/react-codemirror', () => ({
+  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <textarea aria-label="yaml" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+
+it('keeps edits when cancelling a return to Rule Browser', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(api, 'getAuditRules').mockResolvedValue({
+    exists: true,
+    path: 'rules.yaml',
+    raw: 'rules: []',
+  });
+  renderPage({ enabled: true, source: 'default', count: 182 });
+  await user.click(await screen.findByRole('button', { name: 'Edit YAML' }));
+  const editor = await screen.findByDisplayValue('rules: []');
+  await user.type(editor, ' # edit');
+  await user.click(screen.getByRole('button', { name: 'Rule Browser' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(editor).toHaveValue('rules: [] # edit');
+  await user.click(screen.getByRole('button', { name: 'Rule Browser' }));
+  await user.click(await screen.findByRole('button', { name: 'Discard' }));
+  expect(await screen.findByRole('button', { name: 'Edit YAML' })).toBeVisible();
+});
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -39,17 +64,25 @@ function renderPage(builtin: BuiltinRulesState) {
   const set = vi
     .spyOn(api, 'setBuiltinRules')
     .mockImplementation(async (enabled) => ({ success: true, builtin: { ...builtin, enabled } }));
-  render(
-    <MemoryRouter>
-      <QueryClientProvider client={new QueryClient()}>
-        <I18nProvider>
-          <ToastProvider>
-            <AuditRulesPage />
-          </ToastProvider>
-        </I18nProvider>
-      </QueryClientProvider>
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/audit/rules',
+        element: (
+          <QueryClientProvider client={new QueryClient()}>
+            <I18nProvider>
+              <ToastProvider>
+                <AuditRulesPage />
+              </ToastProvider>
+            </I18nProvider>
+          </QueryClientProvider>
+        ),
+      },
+      { path: '/sync', element: <div>Sync page</div> },
+    ],
+    { initialEntries: ['/sync', '/audit/rules'] },
   );
+  render(<RouterProvider router={router} />);
   return set;
 }
 

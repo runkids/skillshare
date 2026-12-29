@@ -10,7 +10,6 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { FilePane } from '../FileChange';
 import { targetLabel } from '../mcp/mcpView';
-import { useReturnFocus } from '../memory/useReturnFocus';
 import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
 import { useToast } from '../Toast';
@@ -37,7 +36,6 @@ export default function RestoreDialog({
   const t = useT();
   const { toast } = useToast();
   const client = useQueryClient();
-  useReturnFocus(true);
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

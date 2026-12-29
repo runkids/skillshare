@@ -27,7 +27,7 @@ skill 이름은 그 이름의 폴더에 있는 모든 skill을 가리키므로, 
 
 최상위 skill의 경로와 같은 이름은 그 skill 하나만 가리킵니다. `/`가 없는 줄은 어떤 깊이에서든 이름과 일치하므로, 같은 이름의 폴더에 다른 skill이 있으면(예: `matt-pocock/tdd` 옆에 `tdd`가 있는 경우) `disable tdd`는 최상위에만 일치하는 `/tdd`를 씁니다. `enable tdd`는 두 줄 모두 제거합니다.
 
-glob 문자가 없는 skill 또는 agent 이름이나 경로에 일치하는 항목이 없으면 `disable`은 규칙을 기록하지 않고 상태 코드 1로 종료합니다. 앞에 `!`가 붙은 이름이나 경로도 같은 방식으로 검사합니다.
+glob 문자가 없는 skill 또는 agent 이름이나 경로에 일치하는 항목이 없으면 `disable`은 규칙을 기록하지 않고 상태 코드 1로 종료합니다. 앞에 `!`가 붙은 이름이나 경로도 같은 방식으로 검사합니다. `enable`도 마찬가지이지만, ignore 파일에 그 이름의 줄이 있으면 제거하므로 삭제된 skill이 남긴 줄도 지울 수 있습니다. 또한 `enable`은 ignore 파일에 `/`로 끝나는 그 줄이 있는 경우가 아니면 이름 끝의 `/`를 무시합니다.
 
 skill과 agent(`--kind agent`)의 glob은 일치하는 항목이 없어도 저장되므로 나중에 설치하는 항목에 적용할 수 있습니다. 앞에 `!`가 없는 glob에만 일치 개수가 표시되며, 일치 항목이 0개이면 `!` 표시가 붙습니다. `disable --dry-run`은 규칙을 기록하지 않고 이 glob에 일치하는 경로를 나열합니다. `!`로 시작하는 규칙은 일치하는 항목을 다시 포함합니다.
 
@@ -143,7 +143,7 @@ skillshare disable "draft-*" --dry-run --json
 }
 ```
 
-아무것도 기록하기 전에 발생한 오류(알 수 없는 플래그, 이름 없음, 일치하는 skill이 없는 `disable` 이름, config 로드 오류 등)는 오류 객체만 출력하고 종료 코드 1로 종료합니다.
+아무것도 기록하기 전에 발생한 오류(알 수 없는 플래그, 이름 없음, 일치하는 항목이 없는 이름, config 로드 오류 등)는 오류 객체만 출력하고 종료 코드 1로 종료합니다.
 
 ```bash
 $ skillshare disable missing --json
@@ -256,7 +256,7 @@ skillshare enable --kind agent draft-reviewer      # Re-enable an agent
 skillshare disable --kind agent "experimental-*"   # Disable by pattern
 ```
 
-`.agentignore`의 각 줄은 `.md`를 포함한 파일 이름과 매칭됩니다. `.md` 없는 이름이 같은 파일 이름의 agent를 가리키면 `.md`를 붙여 쓰므로, `draft-reviewer`는 `draft-reviewer.md`로 기록됩니다. agent의 frontmatter `name`을 쓰면 대신 그 경로를 쓰므로, `rev.md`에 대한 `disable --kind agent critic`은 `rev.md`를 기록합니다.
+`.agentignore`의 각 줄은 `.md`를 포함한 파일 이름과 매칭됩니다. `.md` 없는 이름이 같은 파일 이름의 agent를 가리키면 `.md`를 붙여 쓰므로, `draft-reviewer`는 `draft-reviewer.md`로 기록됩니다. agent의 frontmatter `name`을 쓰면 대신 그 경로를 쓰므로, `rev.md`에 대한 `disable --kind agent critic`은 `rev.md`를 기록합니다. 최상위에 `critic.md`가 있으면 `critic`은 그 agent를 가리킵니다. 없을 때 다른 agent도 `critic`을 선언하거나 하위 폴더의 `critic.md`이면, `enable`과 `disable`은 아무것도 변경하지 않고 각 경로를 나열한 뒤 상태 코드 1로 종료하므로, 그중 한 경로를 사용하거나 그 파일 이름을 가진 모든 agent를 대상으로 하려면 `critic.md`를 사용하세요.
 
 | Mode | `.agentignore` path |
 |------|---------------------|

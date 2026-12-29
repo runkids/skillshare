@@ -12,12 +12,19 @@ import { Checkbox } from '../Checkbox';
 import CopyButton from '../CopyButton';
 import { FilePane } from '../FileChange';
 import OptionList from '../OptionList';
+import ScrollList from '../ScrollList';
 import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
 import { instructionsErrorMessage, targetNames } from '../instructions/instructionsView';
-import { canChange, guidanceChange, guidanceFiles, guidanceRequest } from './guidanceFiles';
+import {
+  affectedTargets,
+  alsoRead,
+  canChange,
+  guidanceChange,
+  guidanceFiles,
+  guidanceRequest,
+} from './guidanceFiles';
 import type { GuidanceChange, GuidanceFile } from './guidanceFiles';
-import { useReturnFocus } from './useReturnFocus';
 
 const WAYS: MemoryUpdateMode[] = ['passive', 'active'];
 // Past this many files, picking them one by one gets long.
@@ -37,7 +44,6 @@ export default function ConnectDialog({
 }) {
   const t = useT();
   const client = useQueryClient();
-  useReturnFocus(true);
   // Other tabs and the CLI change these files, so a cached copy is never trusted.
   const guidance = useQuery({
     queryKey: queryKeys.memory.guidance,
@@ -79,7 +85,8 @@ export default function ConnectDialog({
   const changes = changing.length > 0 ? (plan.data?.changes ?? []) : [];
   const shown = files.find((file) => file.file === focus) ?? changing[0]?.file ?? files[0];
   const change = changes.find((c) => c.path === shown?.file);
-  const affected = changing.flatMap(({ file }) => file.targets);
+  const warnings = changing.length > 0 ? (plan.data?.warnings ?? []) : [];
+  const affected = affectedTargets(changing, warnings);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
 
   const pick = (file: GuidanceFile, on: boolean) => {
@@ -228,8 +235,12 @@ export default function ConnectDialog({
           {instructionsErrorMessage(guidance.error ?? plan.error, t)}
         </div>
       )}
-      <div className="flex flex-col gap-2">
-        <div className="flex min-h-7 flex-wrap items-center gap-1">
+      {/* The one part that gives up height, so its list scrolls and the rest stays in view. A narrow
+          window stacks the two sides and has no height to share, so the list is capped there. */}
+      <div
+        className={`flex flex-col gap-2 ${files.length > 3 ? 'min-h-[212px] shrink max-md:max-h-[280px]' : ''}`}
+      >
+        <div className="flex min-h-7 shrink-0 flex-wrap items-center gap-1">
           <h3 className="flex-1 text-[13px] font-semibold">
             {t(fresh ? 'memory.connect.who' : 'memory.connect.where')}
           </h3>
@@ -255,45 +266,55 @@ export default function ConnectDialog({
         ) : files.length === 0 ? (
           <p className="text-[13px] text-ink-3">{t('memory.noTargets')}</p>
         ) : (
-          <div
-            className={`ss-list !shadow-none ${files.length > MANY ? 'max-h-[236px] !overflow-y-auto' : ''}`}
-          >
+          <ScrollList more={(count) => t(plural('memory.connect.below', count), { count })}>
             {steps.map((change) => {
               const { file } = change;
               const names = targetNames(file.targets, t);
               const gone = removing.includes(file.file);
+              const others = alsoRead(change, warnings);
               return (
                 <div
                   key={file.key}
                   className={`ss-r !min-h-14 ${showFiles && file === shown ? 'sel' : ''}`}
                 >
-                  <Checkbox
-                    hideLabel
-                    label={names}
-                    checked={picked(file) && !gone}
-                    disabled={busy}
-                    onChange={(on) => pick(file, on)}
-                  />
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-3 text-start"
-                    onClick={() => setFocus(file.file)}
-                    title={file.file}
-                  >
-                    <AgentStack targets={file.targets} max={3} showRest />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">
-                        {names}
-                        <span className="ms-2 font-mono text-[12px] font-normal text-ink-3">
-                          {fileName(file.file)}
+                  <span className="ss-first">
+                    <Checkbox
+                      hideLabel
+                      label={names}
+                      className="ss-lead"
+                      checked={picked(file) && !gone}
+                      disabled={busy}
+                      onChange={(on) => pick(file, on)}
+                    />
+                    <button
+                      type="button"
+                      className="ss-first text-start"
+                      onClick={() => setFocus(file.file)}
+                      title={file.file}
+                    >
+                      <span className="ss-lead">
+                        <AgentStack targets={file.targets} max={3} showRest />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">
+                          {names}
+                          <span className="ms-2 font-mono text-[12px] font-normal text-ink-3">
+                            {fileName(file.file)}
+                          </span>
                         </span>
+                        <span className="text-[12px] text-ink-3">
+                          {what(change)}
+                          {file.targets.length > 1 && t('memory.connect.together')}
+                        </span>
+                        {others.length > 0 && (
+                          <span className="mt-1 flex items-center gap-2 text-[12px] text-ink-2">
+                            <AgentStack targets={others} max={3} size="sm" showRest />
+                            {t('memory.alsoReadBy', { targets: targetNames(others, t) })}
+                          </span>
+                        )}
                       </span>
-                      <span className="text-[12px] text-ink-3">
-                        {what(change)}
-                        {file.targets.length > 1 && t('memory.connect.together')}
-                      </span>
-                    </span>
-                  </button>
+                    </button>
+                  </span>
                   {file.state !== 'unconfigured' && (
                     <Button
                       variant="ghost"
@@ -307,7 +328,7 @@ export default function ConnectDialog({
                 </div>
               );
             })}
-          </div>
+          </ScrollList>
         )}
       </div>
       <OptionList
@@ -321,19 +342,18 @@ export default function ConnectDialog({
           description: t(`memory.wayHint.${value}`),
         }))}
       />
-      {changing.length > 0 &&
-        (plan.data?.warnings ?? []).map((warning) => (
+      {warnings
+        .filter(({ code }) => code !== 'also_read_by')
+        .map((warning) => (
           <div
             key={`${warning.code}:${warning.path}:${warning.target ?? ''}`}
             className="ss-note warn"
           >
-            {warning.code === 'also_read_by'
-              ? t('memory.alsoReadBy', { targets: list(warning.targets ?? []) })
-              : t('memory.overLimit', {
-                  target: warning.target ?? '',
-                  limit: warning.limit ?? 0,
-                  chars: warning.chars ?? 0,
-                })}
+            {t('memory.overLimit', {
+              target: warning.target ?? '',
+              limit: warning.limit ?? 0,
+              chars: warning.chars ?? 0,
+            })}
           </div>
         ))}
       {changing.length > 0 &&

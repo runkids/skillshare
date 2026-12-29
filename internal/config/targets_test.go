@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -332,14 +333,6 @@ func TestDetectDir_Codex(t *testing.T) {
 	// identifies the tool.
 	if got, want := DetectDir("codex"), normalizeTargetPath("~/.codex"); got != want {
 		t.Errorf("DetectDir(codex) = %q, want %q", got, want)
-	}
-}
-
-func TestMatchesTargetName_CodexMatchesUniversal(t *testing.T) {
-	// A skill with frontmatter `targets: [codex]` must still sync for users who
-	// only have the universal target — both resolve to the same directory.
-	if !MatchesTargetName("codex", "universal") {
-		t.Error("MatchesTargetName(codex, universal) = false, want true")
 	}
 }
 
@@ -703,7 +696,7 @@ func TestTargetInstructions_CustomProjectStaysRelative(t *testing.T) {
 func TestTargetInstructions_CustomOverridesBuiltin(t *testing.T) {
 	tc := TargetConfig{Instructions: &TargetInstructionsConfig{Path: "/elsewhere/NOTES.md"}}
 	got, ok := TargetInstructions("claude", tc, false)
-	if !ok || got != (InstructionsTarget{Path: filepath.Clean("/elsewhere/NOTES.md")}) {
+	if !ok || !reflect.DeepEqual(got, InstructionsTarget{Path: filepath.Clean("/elsewhere/NOTES.md")}) {
 		t.Errorf("override = %+v, %v", got, ok)
 	}
 }

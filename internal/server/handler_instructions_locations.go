@@ -294,5 +294,5 @@ func (s *Server) handleSharedInstructionsLocationRestorePreview(w http.ResponseW
 	if !ok {
 		return
 	}
-	writeJSON(w, restorePreview(instructions.ExtraFile((*s.sharedExtras())[i], j, s.instructionsResolver())))
+	writeRestorePreview(w, name, instructions.ExtraFile((*s.sharedExtras())[i], j, s.instructionsResolver()))
 }

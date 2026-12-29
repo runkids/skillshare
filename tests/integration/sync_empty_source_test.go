@@ -52,6 +52,7 @@ func TestSync_EmptySourceFolder_KeepsItsSkills(t *testing.T) {
 				diff := run("diff", "--no-tui")
 				diff.AssertOutputNotContains(t, "to sync")
 				diff.AssertOutputContains(t, "Empty source folder  kept 1 skill from "+warning)
+				diff.AssertOutputContains(t, "sync --force "+scope)
 				run("diff", "--json").AssertOutputContains(t, `"synced": true`)
 				var out struct {
 					Details []struct {
@@ -205,6 +206,7 @@ func TestSync_EmptySourceFolder_KeepsAgentsAndExtras(t *testing.T) {
 						diff.AssertOutputNotContains(t, "NAS__one.md")
 						diff.AssertOutputNotContains(t, "to sync")
 						diff.AssertOutputContains(t, "Empty source folder  kept 1 agent"+warning)
+						diff.AssertOutputContains(t, "sync agents --force "+scope)
 					}
 
 					if kind == "agents" && mode == "merge" {

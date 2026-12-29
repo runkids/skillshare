@@ -3,7 +3,6 @@ import { fileName } from '../../lib/paths';
 import CopyButton from '../CopyButton';
 import ProblemDialog from '../ProblemDialog';
 import type { GuidanceFile } from './guidanceFiles';
-import { useReturnFocus } from './useReturnFocus';
 
 const KNOWN = ['modified', 'malformed', 'unreadable', 'unsupported', 'mixed_modes'];
 
@@ -16,7 +15,6 @@ export default function BrokenGuidanceDialog({
   onClose: () => void;
 }) {
   const t = useT();
-  useReturnFocus(true);
   const detail = file.detail ?? '';
   const known = KNOWN.includes(detail);
   const targets = file.targets.join(t('instructions.shared.listSep'));

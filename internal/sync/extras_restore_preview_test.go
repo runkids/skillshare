@@ -70,3 +70,39 @@ func TestPreviewRestoreExtraTarget_PreservesUnmanagedFile(t *testing.T) {
 		})
 	}
 }
+
+func TestPreviewDetachDistinguishesSiblingProjectFromRename(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	base := t.TempDir()
+	project := func(name string) ExtraFile {
+		root := filepath.Join(base, name)
+		writeFile(t, filepath.Join(root, ".skillshare", "config.yaml"), "targets: []")
+		f := NewExtraFile(filepath.Join(root, "src"), "memo.md", root, "", "copy")
+		writeFile(t, f.Source, "Shared")
+		return f
+	}
+	first := project("first")
+	writeFile(t, first.Target, "Original")
+	if _, err := SyncExtraFile(first, false, filepath.Dir(first.Target)); err != nil {
+		t.Fatal(err)
+	}
+	held := filepath.Join(base, "held")
+	if err := os.Rename(first.Target, held); err != nil {
+		t.Fatal(err)
+	}
+	second := project("second")
+	writeFile(t, second.Target, "Shared")
+	if _, err := PreviewDetach(second, nil); err != nil {
+		t.Fatalf("a separate project still exists: %v", err)
+	}
+	if err := os.Rename(held, first.Target); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(base, "elsewhere")
+	if err := os.Rename(filepath.Dir(first.Target), moved); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PreviewDetach(NewExtraFile(filepath.Join(moved, "src"), "memo.md", moved, "", "copy"), nil); err == nil {
+		t.Fatal("renamed project should trigger a possible backup warning")
+	}
+}

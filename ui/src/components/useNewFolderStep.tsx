@@ -45,6 +45,7 @@ export function useNewFolderStep({
     onUse(path);
   };
   return {
+    name: draft.name,
     start: (parent: string) => {
       setDraft({ parent, name: '' });
       slide('fwd');
