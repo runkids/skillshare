@@ -2476,6 +2476,7 @@
   "sync.row.kept": "در هدف ویرایش شده است. بدون Force حفظ می‌شود",
   "sync.row.emptyFolder": "در منبع خالی است، شاید درایوی که وصل نیست. نگه داشته می‌شود مگر اینکه از Force استفاده کنید",
   "sync.row.forceEmptyFolder": "در منبع خالی است. آنچه در آن بود از اینجا حذف می‌شود (Force)",
+  "sync.row.unreadableFolder": "در منبع قابل خواندن نیست. حتی با Force هم نگه داشته می‌شود. مجوزها و درایو آن را بررسی کنید",
   "sync.row.forceReplace": "در هدف ویرایش شده است. جایگزین می‌شود (Force)",
   "sync.row.linkedElsewhere": "به جای دیگری لینک شده است. بدون Force حفظ می‌شود",
   "sync.row.forceRelink": "به جای دیگری لینک شده است. جایگزین می‌شود (Force)",

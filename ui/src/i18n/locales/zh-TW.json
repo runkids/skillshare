@@ -2476,6 +2476,7 @@
   "sync.row.kept": "已在目標中修改，除非使用 Force 否則保留",
   "sync.row.emptyFolder": "在來源中是空的，可能是磁碟未連接。除非使用 Force 否則保留",
   "sync.row.forceEmptyFolder": "在來源中是空的，其中原有的項目將從這裡移除（Force）",
+  "sync.row.unreadableFolder": "在來源中無法讀取。使用 Force 也會保留。請檢查權限和磁碟",
   "sync.row.forceReplace": "已在目標中修改，將被取代（Force）",
   "sync.row.linkedElsewhere": "連結到其他位置，除非使用 Force 否則保留",
   "sync.row.forceRelink": "連結到其他位置，將被取代（Force）",

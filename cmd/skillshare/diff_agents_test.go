@@ -154,7 +154,7 @@ func TestComputeAgentDiff_EmptySourceKeepsConvertedFiles(t *testing.T) {
 	}
 	for _, ac := range []config.ResourceTargetConfig{{Extension: "x"}, {Mode: "copy"}} {
 		r := computeAgentDiff("claude", targetDir, srcDir, "", ac, nil)
-		if r.syncCount != 0 || len(r.items) != 1 || r.items[0].name != emptySourceRow {
+		if r.syncCount != 0 || len(r.items) != 1 || r.items[0].name != sync.EmptySourceRow {
 			t.Errorf("%+v: %+v", ac, r.items)
 		}
 	}
@@ -162,8 +162,8 @@ func TestComputeAgentDiff_EmptySourceKeepsConvertedFiles(t *testing.T) {
 
 func TestCategorizeItems_ListsEachEmptySourceFolderOnItsOwn(t *testing.T) {
 	cats := categorizeItems([]copyDiffEntry{
-		{action: "skip", name: emptySourceRow, reason: "kept 1 skill from /s"},
-		{action: "skip", name: emptySourceRow, reason: "kept 1 agent from /a", kind: "agent"},
+		{action: "skip", name: sync.EmptySourceRow, reason: "kept 1 skill from /s"},
+		{action: "skip", name: sync.EmptySourceRow, reason: "kept 1 agent from /a", kind: "agent"},
 	})
 	if len(cats) != 2 || cats[0].names[0] == cats[1].names[0] {
 		t.Errorf("%+v", cats)
@@ -270,5 +270,17 @@ func TestAgentFlatNameCollisionAfterConversion(t *testing.T) {
 	checkAgentTargetInline("codex", config.TargetConfig{Agents: &ac}, nil, source, agents, result, func(_, _, _ string) {})
 	if result.errors != 1 || len(result.checks) != 1 || !strings.Contains(result.checks[0].Message, "team__guide.toml") {
 		t.Fatalf("doctor missed converted conflict: %+v", result.checks)
+	}
+}
+
+func TestRenderGroupedDiffs_CountsEmptyAndUnreadableSourceFolders(t *testing.T) {
+	out := captureStdout(t, func() {
+		renderGroupedDiffs([]targetDiffResult{{name: "claude", items: []copyDiffEntry{
+			{action: "skip", name: sync.EmptySourceRow, reason: "kept 1 skill from /s/a, which is empty"},
+			{action: "skip", name: sync.UnreadableSourceRow, reason: "kept 1 skill from /s/b, which cannot be read"},
+		}}}, nil, diffRenderOpts{})
+	})
+	if !strings.Contains(out, "1 with an empty source folder") || !strings.Contains(out, "1 with a source folder that cannot be read") {
+		t.Errorf("got:\n%s", out)
 	}
 }
