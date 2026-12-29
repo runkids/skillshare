@@ -31,6 +31,10 @@ type AgentCollision struct {
 	PathB    string // Second agent relative path
 }
 
+func (c AgentCollision) Error() string {
+	return fmt.Sprintf("agent name collision: %q and %q both map to %q; rename one source or restrict its targets", c.PathA, c.PathB, c.FlatName)
+}
+
 // LocalAgentInfo describes a local agent file in a target directory.
 type LocalAgentInfo struct {
 	Name       string
@@ -39,19 +43,20 @@ type LocalAgentInfo struct {
 }
 
 // CheckAgentCollisions detects agents that flatten to the same filename.
-func CheckAgentCollisions(agents []resource.DiscoveredResource) []AgentCollision {
+func CheckAgentCollisions(agents []resource.DiscoveredResource, outputExt string) []AgentCollision {
 	seen := make(map[string]string) // flatName → first relPath
 	var collisions []AgentCollision
 
 	for _, a := range agents {
-		if prev, ok := seen[a.FlatName]; ok {
+		name := ApplyOutputExt(a.FlatName, outputExt)
+		if prev, ok := seen[name]; ok {
 			collisions = append(collisions, AgentCollision{
-				FlatName: a.FlatName,
+				FlatName: name,
 				PathA:    prev,
 				PathB:    a.RelPath,
 			})
 		} else {
-			seen[a.FlatName] = a.RelPath
+			seen[name] = a.RelPath
 		}
 	}
 

@@ -138,7 +138,7 @@ Agent là một loại tài nguyên song song với skill. Chúng nằm trong th
     └── auditor.md
 ```
 
-`skillshare init` tạo `skills/`; `agents/` được tạo khi bạn thêm agent đầu tiên. Agent là các file `.md` đơn lẻ (không có thư mục lồng nhau) và được sync qua `skillshare sync` (hoặc `skillshare sync agents` để giới hạn chỉ agent).
+`skillshare init` tạo `skills/`; `agents/` được tạo khi bạn thêm agent đầu tiên. Agent là các file `.md` đơn lẻ có thể nằm trong thư mục con và được sync qua `skillshare sync` (hoặc `skillshare sync agents` để giới hạn chỉ agent).
 
 **Các target hỗ trợ agent.** Không phải AI CLI nào cũng phơi bày một thư mục agent. [Agent — Các target được hỗ trợ](/docs/understand/agents#supported-targets) liệt kê những target có hỗ trợ. Các target khác bị bỏ qua trong lúc sync agent (kèm cảnh báo `No agents folder: <targets>`). Cùng các merge / copy / symlink mode áp dụng cho skill cũng áp dụng cho agent.
 
