@@ -176,6 +176,13 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
 
+		if dryRun {
+			if err := previewExtraParent(tgtFile); err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("%s: create target dir: %v", rel, err))
+				continue
+			}
+		}
+
 		// Dry-run reports the outcome without spawning the extension and without
 		// touching the filesystem. The transformed output can only be produced by
 		// a subprocess, and a preview must never execute arbitrary extension code,
@@ -184,10 +191,6 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		// matching the non-dry-run skip path below — while a missing target, a
 		// leftover symlink, or --force would be (re)written and counts as synced.
 		if dryRun {
-			if err := previewExtraParent(tgtFile); err != nil {
-				result.Errors = append(result.Errors, fmt.Sprintf("%s: create target dir: %v", rel, err))
-				continue
-			}
 			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil &&
 				!utils.IsLinkMode(tgtFile, info.Mode()) && !force {
 				result.Skipped++
@@ -535,35 +538,21 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	return result, nil
 }
 
-// previewExtraParent allows missing directories that MkdirAll would create.
-func previewExtraParent(tgtFile string) error {
-	dir := filepath.Dir(tgtFile)
-	for {
-		info, err := os.Stat(dir)
-		if err == nil {
-			if !info.IsDir() {
-				return fmt.Errorf("%s: not a directory", dir)
-			}
-			return nil
-		}
-		parent := filepath.Dir(dir)
-		if !os.IsNotExist(err) || parent == dir {
-			return err
-		}
-		dir = parent
-	}
-}
-
 // syncOneExtraFile syncs a single file. Returns (synced, skipped, error).
 // copies, when set, tracks copies made in place of merge-mode links under
 // the target-relative name tgtRel.
 func syncOneExtraFile(srcFile, tgtFile, mode string, dryRun, force, relative bool, copies *copyTracker, tgtRel string) (int, int, error) {
+	// Ensure parent directory exists
+	if !dryRun {
+		if err := os.MkdirAll(filepath.Dir(tgtFile), 0755); err != nil {
+			return 0, 0, fmt.Errorf("failed to create parent dir: %w", err)
+		}
+	}
+
 	if dryRun {
 		if err := previewExtraParent(tgtFile); err != nil {
 			return 0, 0, fmt.Errorf("failed to create parent dir: %w", err)
 		}
-	} else if err := os.MkdirAll(filepath.Dir(tgtFile), 0755); err != nil {
-		return 0, 0, fmt.Errorf("failed to create parent dir: %w", err)
 	}
 
 	// Check if target already exists
