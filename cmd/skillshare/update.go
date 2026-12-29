@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -292,6 +293,11 @@ func cmdUpdate(args []string) error {
 		items := newUpdatableItems(sourcePath, walk)
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
+			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
+				resolveWarnings = append(resolveWarnings, bErr.Error())
+				continue
+			}
+
 			// Glob pattern matching (e.g. "core-*", "_team-?")
 			if isGlobPattern(name) {
 				for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
@@ -320,11 +326,6 @@ func cmdUpdate(args []string) error {
 						targets = append(targets, m)
 					}
 				}
-				continue
-			}
-
-			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
-				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue
 			}
 
@@ -593,7 +594,23 @@ func printUpdateHelp() {
 	)
 }
 
+// expandUpdateGlob lists the items a pattern matches. A name can contain glob
+// characters too, so whatever has exactly that name wins: updating another item
+// in its place would discard that item's edits with --force.
 func (u *updatableItems) expandUpdateGlob(pattern string, warnings *[]string) []updateTarget {
+	exact := path.Clean(filepath.ToSlash(pattern))
+	if len(u.withName(exact)) > 0 {
+		match, err := u.byBasename(pattern)
+		if err != nil {
+			*warnings = append(*warnings, fmt.Sprintf("%s: %v", pattern, err))
+			return nil
+		}
+		return []updateTarget{match}
+	}
+	if info, err := os.Stat(filepath.Join(u.sourceDir, exact)); isGlobPattern(exact) && err == nil && info.IsDir() {
+		*warnings = append(*warnings, fmt.Sprintf("%s is a local skill, nothing to update", pattern))
+		return nil
+	}
 	matches := u.byGlob(pattern)
 	if len(matches) == 0 {
 		*warnings = append(*warnings, fmt.Sprintf("%s: no skills match pattern", pattern))

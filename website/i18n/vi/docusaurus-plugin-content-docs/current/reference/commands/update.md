@@ -202,7 +202,7 @@ Nếu một skill hoặc tracked repo cập nhật thất bại, lệnh báo cá
 Tên skill hỗ trợ các mẫu glob (`*`, `?`, `[...]`) cho các thao tác theo đợt:
 
 ```bash
-skillshare update "core-*" -p           # Trong dự án, thử tên chính xác trước mẫu glob
+skillshare update "core-*" -p           # Cập nhật các skill khớp trong dự án
 skillshare update "core-*"              # Cập nhật mọi skill khớp core-*
 skillshare update "_team-?"             # Ký tự đại diện một ký tự
 skillshare update "core-*" "util-*"     # Nhiều mẫu
@@ -211,6 +211,8 @@ skillshare update "core-*" "util-*"     # Nhiều mẫu
 Các mẫu glob khớp với **tên cơ sở** (thành phần đường dẫn cuối cùng) của mỗi skill hoặc tracked repo. Ví dụ, `"react-*"` khớp `frontend/react-hooks` vì tên cơ sở là `react-hooks`.
 
 Việc khớp glob không phân biệt chữ hoa/thường: `"Core-*"` khớp `core-auth`, `CORE-DB`, v.v.
+
+Tên khớp chính xác được ưu tiên hơn mẫu. Khi có hai skill tên `b[2]` và `b2`, `update "b[2]"` chỉ cập nhật `b[2]`.
 
 :::tip Bảo vệ khỏi glob của shell
 Luôn đặt các mẫu glob trong dấu ngoặc kép (`"core-*"`) để ngăn shell của bạn mở rộng `*` thành các tên file trong thư mục hiện tại.

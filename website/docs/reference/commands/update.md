@@ -202,7 +202,7 @@ If a skill or tracked repo fails to update, the command reports the reason, cont
 Skill names support glob patterns (`*`, `?`, `[...]`) for batch operations:
 
 ```bash
-skillshare update "core-*" -p           # In projects, try literal names before globs
+skillshare update "core-*" -p           # Update matching skills in a project
 skillshare update "core-*"              # Update all skills matching core-*
 skillshare update "_team-?"             # Single-character wildcard
 skillshare update "core-*" "util-*"     # Multiple patterns
@@ -211,6 +211,8 @@ skillshare update "core-*" "util-*"     # Multiple patterns
 Glob patterns match against the **basename** (last path component) of each skill or tracked repo. For example, `"react-*"` matches `frontend/react-hooks` because the basename is `react-hooks`.
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
+
+An exact name wins over a pattern. With skills named `b[2]` and `b2`, `update "b[2]"` updates only `b[2]`.
 
 :::tip Shell glob protection
 Always quote glob patterns (`"core-*"`) to prevent your shell from expanding `*` into file names in the current directory.

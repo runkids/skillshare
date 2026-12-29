@@ -245,7 +245,7 @@ skillshare update --all --discover  # Also install skills added upstream since t
 
 # Project
 skillshare update my-skill -p       # Update project skill
-skillshare update "core-*" -p       # Try literal names before matching basenames
+skillshare update "core-*" -p       # Match by basename; an exact name wins
 skillshare update _team-skills -p   # Pull tracked repo in project
 skillshare update --all -p          # All project remote/tracked skills
 skillshare update _repo --force -p  # Discard uncommitted changes, keep commits

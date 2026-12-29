@@ -148,8 +148,6 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 			continue
 		}
 
-		// A literal project name can contain glob characters. Only expand
-		// unmatched selectors so --force cannot overwrite a different skill.
 		if isGlobPattern(name) {
 			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
 				if !seen[m.path] {

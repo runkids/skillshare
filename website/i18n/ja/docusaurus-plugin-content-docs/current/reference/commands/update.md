@@ -201,7 +201,7 @@ skill または tracked repo の更新に失敗した場合、コマンドは理
 skill 名は、バッチ操作のために glob パターン（`*`、`?`、`[...]`）をサポートします。
 
 ```bash
-skillshare update "core-*" -p           # プロジェクトではパターンより先に名前を照合
+skillshare update "core-*" -p           # プロジェクト内の一致する skill を更新
 skillshare update "core-*"              # core-* に一致するすべての skill を更新
 skillshare update "_team-?"             # 1 文字ワイルドカード
 skillshare update "core-*" "util-*"     # 複数のパターン
@@ -210,6 +210,8 @@ skillshare update "core-*" "util-*"     # 複数のパターン
 Glob パターンは、各 skill または tracked repo の**basename**（パスの最後の要素）に対してマッチします。例えば、`"react-*"` は basename が `react-hooks` であるため `frontend/react-hooks` にマッチします。
 
 Glob マッチングは大文字・小文字を区別しません: `"Core-*"` は `core-auth`、`CORE-DB` などに一致します。
+
+完全に一致する名前はパターンより優先されます。`b[2]` と `b2` という名前の skill がある場合、`update "b[2]"` は `b[2]` だけを更新します。
 
 :::tip シェルの Glob 保護
 シェルがカレントディレクトリのファイル名に `*` を展開してしまうのを防ぐため、glob パターンは常に引用符で囲んでください（`"core-*"`）。

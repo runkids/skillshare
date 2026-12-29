@@ -231,6 +231,52 @@ func TestUpdatableItems_GlobSortedByName(t *testing.T) {
 	}
 }
 
+// A skill named like a pattern must not send its update to the skill the pattern
+// matches: with --force that skill's edits would be lost.
+func TestExpandUpdateGlob_ExactNameWins(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"team/b[2]", "team/b2", "x/c[1]", "y/c[1]", "x/c1", "d1", "e[1]", "e1"} {
+		setupUpdatableSkill(t, src, name)
+	}
+	setupTrackedRepo(t, src, "org/_r[1]")
+	setupTrackedRepo(t, src, "_r1")
+	setupUpdatableSkill(t, src, "f1")
+	if err := os.WriteFile(filepath.Join(src, "f[1]"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(src, "d[1]"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "d[1]", "SKILL.md"), []byte("# d"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		pattern, want, warning string
+	}{
+		{"b[2]", "team/b[2]", ""},
+		{"team/b[2]/", "team/b[2]", ""}, // as shell completion writes it
+		{"e[1]", "e[1]", ""},
+		{"_r[1]", "org/_r[1]", ""},
+		{"r[1]", "org/_r[1]", ""},
+		{"c[1]", "", "matches multiple items"},
+		{"d[1]", "", "local skill, nothing to update"},
+		{"f[1]", "f1", ""}, // f[1] is a file, not a skill
+		{"[bd][12]", "d1 team/b2", ""},
+		{"*/..", "", "no skills match pattern"}, // not the whole source
+	} {
+		var warnings, got []string
+		for _, m := range newUpdatableItems(src).expandUpdateGlob(tc.pattern, &warnings) {
+			got = append(got, m.name)
+		}
+		if strings.Join(got, " ") != tc.want {
+			t.Errorf("%s matched %v, want %q", tc.pattern, got, tc.want)
+		}
+		if w := strings.Join(warnings, "; "); (w == "") != (tc.warning == "") || !strings.Contains(w, tc.warning) {
+			t.Errorf("%s: warnings = %q, want %q", tc.pattern, w, tc.warning)
+		}
+	}
+}
+
 // Issue 1449: check and update read the source again for every name.
 func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 	src := t.TempDir()

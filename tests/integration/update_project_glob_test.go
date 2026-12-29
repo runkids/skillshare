@@ -41,6 +41,74 @@ func TestUpdateProject_GlobLiteralSkill(t *testing.T) {
 	}
 }
 
+func TestUpdate_GlobLiteralSkillInFolder(t *testing.T) {
+	for _, mode := range []string{"-p", "-g"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			dir, skills := sb.Root, sb.SourcePath
+			if mode == "-p" {
+				dir = sb.SetupProjectDir("claude")
+				skills = filepath.Join(dir, ".skillshare", "skills")
+			}
+			repo := filepath.Join(sb.Root, "repo")
+			writeSkill(t, repo, "b[2]", "literal", "Original")
+			writeSkill(t, repo, "b2", "other", "Original")
+			testutil.RunGit(t, repo, "init", "-q")
+			testutil.ConfigureGitUser(t, repo)
+			testutil.RunGit(t, repo, "add", ".")
+			testutil.RunGit(t, repo, "commit", "-qm", "initial")
+			sb.RunCLIInDir(dir, "install", "file://"+repo, "--all", "--into", "team", mode).AssertSuccess(t)
+
+			sb.WriteFile(filepath.Join(repo, "b[2]", "news"), "updated")
+			testutil.RunGit(t, repo, "add", ".")
+			testutil.RunGit(t, repo, "commit", "-qm", "update")
+			other := filepath.Join(skills, "team", "b2", "SKILL.md")
+			sb.WriteFile(other, "local edit")
+
+			sb.RunCLIInDir(dir, "update", "b[2]", "--force", mode).AssertSuccess(t)
+			if got := sb.ReadFile(other); got != "local edit" {
+				t.Errorf("updating b[2] replaced the edits of b2: %q", got)
+			}
+			if !sb.FileExists(filepath.Join(skills, "team", "b[2]", "news")) {
+				t.Error("b[2] was not updated")
+			}
+		})
+	}
+}
+
+func TestUpdateGlobal_GlobLiteralPluginSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	plugin := filepath.Join(sb.Root, "plugin")
+	writeSkill(t, filepath.Join(plugin, "skills"), "core[1]", "core", "Original")
+	sb.WriteFile(filepath.Join(plugin, "plugin.json"), `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`)
+	sb.RunCLI("plugin", "unpack", plugin, "--all-skills", "-g").AssertSuccess(t)
+
+	result := sb.RunCLI("update", "core[1]", "-g")
+	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "skillshare plugin update demo")
+}
+
+// A pattern that resolves to the source folder must not update everything in it.
+func TestUpdateGlobal_GlobWithParentPathMatchesNothing(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	origin := filepath.Join(sb.Root, "origin")
+	writeSkill(t, origin, "demo", "demo", "Original")
+	sb.RunCLI("install", filepath.Join(origin, "demo"), "-g").AssertSuccess(t)
+	skill := filepath.Join(sb.SourcePath, "demo", "SKILL.md")
+	sb.WriteFile(skill, "local edit")
+
+	sb.RunCLI("update", "*/..", "--force", "-g").AssertExitCode(t, 1)
+	if got := sb.ReadFile(skill); got != "local edit" {
+		t.Errorf("update replaced the edits: %q", got)
+	}
+}
+
 func TestUpdateProject_GlobLiteralRepo(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
