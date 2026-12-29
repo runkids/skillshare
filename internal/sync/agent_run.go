@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"skillshare/internal/backup"
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
@@ -121,6 +122,9 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 		mode = "merge"
 	}
 	res.Mode = mode
+	if opts.DryRun && opts.Force && t.BackupErr == nil {
+		t.BackupErr = backup.CheckReadable(ResolveTargetRoot(t.Path, opts.Source))
+	}
 	if opts.Force && t.BackupErr != nil {
 		res.Err = errNoBackup(t.BackupErr)
 		return res

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"skillshare/internal/backup"
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -29,6 +30,10 @@ type SkillTarget struct {
 	BackupErr error
 }
 
+// CopyPreviews holds successful previews for compatible targets that share
+// a folder. Use one per sequential run, never across concurrent workers.
+type CopyPreviews map[string]SkillTargetResult
+
 // SkillRunOptions holds what differs between skill sync callers.
 type SkillRunOptions struct {
 	Source         string // skills source directory
@@ -36,6 +41,9 @@ type SkillRunOptions struct {
 	IgnorePatterns []string
 	DryRun         bool
 	Force          bool
+	CopyPreviews   CopyPreviews
+	// CheckBackup mirrors whether the caller backs up skills on apply.
+	CheckBackup bool
 	// SourceIncomplete means a followed source link could not be read, so
 	// skills are missing from the list without being removed. Nothing is
 	// pruned; linking and copying still run.
@@ -72,6 +80,9 @@ type SkillTargetResult struct {
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
 	res := SkillTargetResult{Name: t.Name, Mode: t.Mode}
 	sc := t.Target.SkillsConfig()
+	if opts.DryRun && opts.Force && opts.CheckBackup && sc.IsEnabled() && t.BackupErr == nil {
+		t.BackupErr = backup.CheckReadable(ResolveTargetRoot(sc.Path, opts.Source))
+	}
 	if opts.Force && t.BackupErr != nil {
 		res.Err = errNoBackup(t.BackupErr)
 		return res
@@ -89,6 +100,36 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		if warning := targetRestrictionWarning(skill.Targets); warning != "" {
 			res.Warnings = append(res.Warnings, skill.RelPath+"/SKILL.md: "+warning)
 		}
+	}
+
+	// A second copy sees the first writer's manifest. Force deliberately
+	// rewrites even up-to-date copies, so it still runs for every target.
+	if opts.DryRun && !opts.Force && sc.IsEnabled() && t.Mode == "copy" && len(sc.SharedTargets) > 1 && opts.CopyPreviews != nil {
+		folder := sourcewalk.Canonical(sc.Path)
+		if ClassifyTargetRoot(sc.Path, opts.Source) == TargetRootSourceLink {
+			// Each source link is replaced by its own real directory.
+			path := filepath.Clean(sc.Path)
+			folder = filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+		}
+		if first, ok := opts.CopyPreviews[folder]; ok {
+			res.Skipped = append(res.Skipped, first.Skipped...)
+			res.Skipped = append(res.Skipped, first.Linked...)
+			res.Skipped = append(res.Skipped, first.Updated...)
+			res.KeptLocal = first.KeptLocal
+			res.UnmatchedIncludes = first.UnmatchedIncludes
+			if !opts.SourceIncomplete {
+				res.warnExcludedAll(sc, skills)
+			}
+			if len(res.KeptLocal) > 0 {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", t.Name, keptLocalWarning(res.KeptLocal)))
+			}
+			return res
+		}
+		defer func() {
+			if res.Err == nil {
+				opts.CopyPreviews[folder] = res
+			}
+		}()
 	}
 
 	// Conversion replaces the source link with an empty directory. Looking
@@ -110,7 +151,8 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				}
 				// Copying reads the source, so a skill it cannot read fails here too.
 				if _, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns); err != nil {
-					return SkillTargetResult{Name: t.Name, Mode: t.Mode, Err: fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)}
+					res.Err = fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)
+					return res
 				}
 				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", resolved.Skill.SourcePath, dest)
 			} else {

@@ -129,6 +129,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict), LocalEdits: errors.Is(err, ErrLocalEdits)})
 		}
 		runOpts := SkillRunOptions{
+			CopyPreviews: make(CopyPreviews), CheckBackup: !opts.ProjectMode,
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
 			DryRun: dryRun, Force: force, SourceIncomplete: sourceIncomplete,
 		}
