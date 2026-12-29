@@ -78,8 +78,8 @@ skillshare chuyển đường dẫn thư mục thành tên phẳng dùng `__` (g
 - `list` và `sync` khám phá skill lồng nhau ở bất kỳ độ sâu nào
 - `check` và `update` cũng hoạt động với skill lồng nhau
 
-:::note Agent không lồng nhau
-Trang này nói về tổ chức **skill**. Agent luôn là file `.md` đơn lẻ đặt trực tiếp dưới `~/.config/skillshare/agents/` (hoặc `.skillshare/agents/` ở chế độ dự án) — chúng không hỗ trợ lồng thư mục hay tự động làm phẳng. Để tổ chức agent, hãy dùng quy ước đặt tên (ví dụ `frontend-reviewer.md`, `backend-auditor.md`) và mẫu `.agentignore`.
+:::note Agent trong thư mục con
+Bạn có thể đặt agent trong thư mục con. Khi sync từng file, `team/guide.md` trở thành `team__guide.md`. Nếu hai agent đã chọn có cùng file đầu ra, quá trình sync agent cho target đó sẽ dừng. Hãy đổi tên một file hoặc dùng `targets` để chọn các công cụ khác nhau. Symlink cho cả thư mục giữ nguyên đường dẫn gốc.
 :::
 
 ---

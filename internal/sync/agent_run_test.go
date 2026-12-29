@@ -126,3 +126,65 @@ func TestSelectTargetAgentsOpenCodeAccount(t *testing.T) {
 		t.Fatalf("extension selection: %v %v", selected, warnings)
 	}
 }
+
+func TestRunAgentSync_FlatNameCollision(t *testing.T) {
+	source := t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"team/guide.md", "team__guide.md"} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agents, err := (resource.AgentKind{}).Discover(source)
+	if err != nil || len(agents) != 2 {
+		t.Fatalf("discovery: %v, %v", agents, err)
+	}
+	opts := AgentRunOptions{Source: source, ResolveExtension: noExtension, Force: true}
+	for _, mode := range []string{"copy", "merge"} {
+		target := AgentTarget{Name: "claude", Path: t.TempDir(), Config: config.ResourceTargetConfig{Mode: mode}}
+		for _, dry := range []bool{true, false} {
+			opts.DryRun = dry
+			r := RunAgentSync([]AgentTarget{target}, agents, opts)[0]
+			if r.Err == nil || !strings.Contains(r.Err.Error(), "team/guide.md") || !strings.Contains(r.Err.Error(), "team__guide.md") || r.Synced {
+				t.Errorf("%s dry=%v: expected both paths in conflict, got %+v", mode, dry, r)
+			}
+			if entries, err := os.ReadDir(target.Path); err != nil || len(entries) != 0 {
+				t.Fatalf("target changed: %v %v", entries, err)
+			}
+		}
+	}
+	link := filepath.Join(t.TempDir(), "agents")
+	if err := os.Symlink(source, link); err == nil {
+		target := AgentTarget{Name: "claude", Path: link, Config: config.ResourceTargetConfig{Mode: "symlink"}}
+		if r := RunAgentSync([]AgentTarget{target}, agents, opts)[0]; !r.Synced {
+			t.Fatalf("directory link preserves both paths: %+v", r)
+		}
+		target.Config.Mode = "copy"
+		if r := RunAgentSync([]AgentTarget{target}, agents, opts)[0]; r.Err == nil || !AgentsFolderLinked(link, source) {
+			t.Fatalf("collision must not detach the existing source link: %+v", r)
+		}
+	}
+
+	// Only one source reaches this target after frontmatter filtering.
+	agents[0].Targets = []string{"codex"}
+	target := AgentTarget{Name: "claude", Path: t.TempDir(), Config: config.ResourceTargetConfig{Mode: "copy"}}
+	if r := RunAgentSync([]AgentTarget{target}, agents, opts)[0]; !r.Synced || len(r.Linked) != 1 {
+		t.Fatalf("filtered target: %+v", r)
+	}
+}
+
+func TestRunAgentSync_FlatNameCollisionAfterConversion(t *testing.T) {
+	agents := []resource.DiscoveredResource{
+		{FlatName: "team__guide.MD", RelPath: "team/guide.MD"},
+		{FlatName: "team__guide.md", RelPath: "team__guide.md"},
+	}
+	target := AgentTarget{Name: "codex", Path: t.TempDir(), Config: config.ResourceTargetConfig{Mode: "copy", Extension: "convert"}}
+	opts := AgentRunOptions{Source: t.TempDir(), DryRun: true, ResolveExtension: func(string) (*ExtensionSpec, error) {
+		return &ExtensionSpec{OutputExt: "toml"}, nil
+	}}
+	if r := RunAgentSync([]AgentTarget{target}, agents, opts)[0]; r.Err == nil || !strings.Contains(r.Err.Error(), "team__guide.toml") {
+		t.Fatalf("expected a conflict on the converted path: %+v", r)
+	}
+}

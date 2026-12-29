@@ -70,7 +70,7 @@ func TestAgentDisplays_LinkToTheUsersOwnFile(t *testing.T) {
 			agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(src, "tutor.md")}}
 			ac := config.ResourceTargetConfig{Mode: mode}
 
-			diff := computeAgentDiff("claude", tgt, src, ac, agents)
+			diff := computeAgentDiff("claude", tgt, src, "", ac, agents)
 			if len(diff.items) != 1 || diff.items[0].reason != sync.ForeignAgentLinkReason {
 				t.Errorf("diff = %+v; want the link listed as kept", diff.items)
 			}
@@ -127,7 +127,7 @@ func TestComputeAgentDiff_RenameThatOnlyChangesCase(t *testing.T) {
 	}
 	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
 
-	if items := computeAgentDiff("claude", tgt, src, config.ResourceTargetConfig{Mode: "copy"}, agents).items; len(items) != 0 {
+	if items := computeAgentDiff("claude", tgt, src, "", config.ResourceTargetConfig{Mode: "copy"}, agents).items; len(items) != 0 {
 		t.Errorf("diff = %+v, want none", items)
 	}
 	if n := countLinkedAgents(config.ResourceTargetConfig{Mode: "copy"}, tgt, src, agents); n != 1 {

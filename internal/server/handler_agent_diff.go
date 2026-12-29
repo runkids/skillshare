@@ -18,12 +18,9 @@ import (
 // Like sync, it applies the target's include/exclude and the agents' frontmatter
 // targets first, and a target with an extension compares the converted outputs
 // recorded in its manifest.
-func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
+func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) []diffItem {
 	var items []diffItem
 
-	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
-		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
-	}
 	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
 		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {
 			return []diffItem{{Skill: "(entire directory)", Action: "skip", Reason: warning, Kind: kindAgent}}
@@ -49,6 +46,16 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		filtered = agents // invalid include/exclude: sync reports it
 	}
 	agents, _ = sync.SelectTargetAgents(filtered, targetName, ac)
+
+	if conflicts := sync.AgentTargetCollisions(agents, ac, extensionsDir); len(conflicts) > 0 {
+		for _, c := range conflicts {
+			items = append(items, diffItem{Skill: c.FlatName, Action: "kept", Reason: c.Error(), Kind: kindAgent})
+		}
+		return items
+	}
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
+	}
 
 	kept := sync.AgentsToKeep(agents, allAgents)
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)

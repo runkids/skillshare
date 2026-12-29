@@ -1035,6 +1035,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("rename-edited", "modified", "Rename and keep edited copy", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
+		case item.kind == "agent" && item.action == "skip" && strings.HasPrefix(item.reason, "agent name collision:"):
+			add("warn:"+item.reason, "warn", item.reason, item.name)
 		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason, item.reason == sync.ForeignAgentLinkReason:
 			add("override", "override", "Local Override", item.name)
 		case strings.Contains(item.reason, "orphan"):

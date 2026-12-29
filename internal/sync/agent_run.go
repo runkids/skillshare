@@ -83,6 +83,21 @@ func AgentsToKeep(selected, all []resource.DiscoveredResource) []resource.Discov
 	return kept
 }
 
+// AgentTargetCollisions checks the selected agents after target filtering.
+// Whole-directory links preserve nested paths instead of flattening them.
+func AgentTargetCollisions(agents []resource.DiscoveredResource, ac config.ResourceTargetConfig, extensionsDir string) []AgentCollision {
+	if len(agents) < 2 || ac.Mode == "symlink" && ac.Extension == "" {
+		return nil
+	}
+	// A missing converter is diagnosed by sync. Diff can still detect
+	// duplicate names that collide even without changing the suffix.
+	spec, _ := ResolveExtensionSpec(ac.Extension, extensionsDir)
+	if spec != nil {
+		return CheckAgentCollisions(agents, spec.OutputExt)
+	}
+	return CheckAgentCollisions(agents, "")
+}
+
 // RunAgentSync filters agents for each target, syncs or transforms them into
 // the target's agents path, and prunes orphans left by earlier syncs.
 func RunAgentSync(targets []AgentTarget, agents []resource.DiscoveredResource, opts AgentRunOptions) []AgentTargetResult {
@@ -140,15 +155,24 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 		return res
 	}
 
+	outputExt := ""
+	if spec != nil {
+		outputExt = spec.OutputExt
+	}
+	if mode != "symlink" || spec != nil {
+		if conflicts := CheckAgentCollisions(filtered, outputExt); len(conflicts) != 0 {
+			res.Err = conflicts[0]
+			return res
+		}
+	}
+
 	if res.SyncErr = checkSourceApart(t.Path, opts.Source, mode == "symlink"); res.SyncErr != nil {
 		return res
 	}
 
 	var result *AgentSyncResult
-	outputExt := ""
 	if spec != nil {
 		result, res.SyncErr = SyncAgentsTransform(filtered, opts.Source, t.Path, mode, spec, opts.DryRun, opts.Force)
-		outputExt = spec.OutputExt
 	} else {
 		result, res.SyncErr = SyncAgents(filtered, opts.Source, t.Path, mode, opts.DryRun, opts.Force, opts.ProjectRoot)
 		res.Mode = EffectiveAgentMode(mode)
