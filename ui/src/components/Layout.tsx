@@ -156,6 +156,7 @@ export default function Layout() {
   const { modifierHeld } = useGlobalShortcuts({
     onToggleHelp: toggleShortcuts,
     onNavigate: handleNavigate,
+    paused: guide,
   });
 
   const { data: overview } = useOverviewQuery();

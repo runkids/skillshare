@@ -188,11 +188,14 @@
     cursor: pointer;
     border-radius: 4px;
   }
+  [dir='rtl'] .ss-player-f input {
+    --ahead: to left;
+  }
   .ss-player-f input::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 4px;
     background: linear-gradient(
-      to right,
+      var(--ahead, to right),
       var(--on-dark) var(--p, 0%),
       rgba(255, 255, 255, 0.22) var(--p, 0%)
     );
@@ -856,9 +859,6 @@
   .ss-paper-card .dim {
     color: var(--ink-3);
   }
-  .ss-paper-card .strong {
-    font-weight: 700;
-  }
   .ss-paper-card .struck .n {
     color: var(--ink-3);
     text-decoration: line-through;
@@ -1068,13 +1068,6 @@
     gap: 9px;
     font-size: 15px;
   }
-  .ss-film-pill {
-    padding: 6px 13px;
-    font: 600 14px var(--fm);
-    color: #141312;
-    background: #f4f2ed;
-    border-radius: 99px;
-  }
   .ss-meter {
     width: 330px;
     height: 92px;
@@ -1122,20 +1115,6 @@
   }
   .ss-meter .stack span.on {
     opacity: 1;
-  }
-  .ss-carton {
-    display: grid;
-    justify-items: center;
-    width: 200px;
-    height: 230px;
-    align-content: end;
-    gap: 12px;
-    font: 700 16px var(--fm);
-    color: var(--on-dark);
-  }
-  .ss-carton svg {
-    width: 180px;
-    height: 182px;
   }
 
   .ss-hand {
@@ -1231,6 +1210,31 @@
     }
     .ss-player-f {
       padding: 0 14px 18px;
+    }
+  }
+  /* A phone on its side: the picture needs all the height there is, so the title is only read out. */
+  @media (max-height: 480px) {
+    .ss-player-h {
+      position: absolute;
+      z-index: 1;
+      inset: 0 0 auto;
+      padding: 12px 64px 0 12px;
+    }
+    .ss-player-h h2 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .ss-film-x {
+      top: 12px;
+      right: 12px;
+    }
+    .ss-film-say {
+      min-height: 30px;
+      padding-bottom: 4px;
+      font-size: 16px;
+    }
+    .ss-player-f {
+      padding-bottom: 8px;
     }
   }
   /* The clip goes from picture to picture, without the way in between. */

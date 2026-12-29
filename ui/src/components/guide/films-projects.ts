@@ -13,7 +13,7 @@ import {
   Puzzle,
   Terminal,
 } from 'lucide-react';
-import { file, hook, leave, plug, project, skill, syncButton, thenSync } from './kit';
+import { file, hook, leave, plug, project, skill, thenSync } from './kit';
 import { button, holder, row, sheet, swap, type Story } from './story';
 
 /*
@@ -40,12 +40,10 @@ export const projectKinds: Story = {
       }),
     ],
     [
-      project(
-        'added',
-        'my-app',
-        [skill('skills', { from: 1, wait: 0.5 }), agent('agents', { from: 1, wait: 0.65 })],
-        { tools: [{ id: 'claude' }], w: 250 },
-      ),
+      project('added', 'my-app', [skill('skills', { from: 1, wait: 0.5 })], {
+        tools: [{ id: 'claude' }],
+        w: 250,
+      }),
       project('held', 'team-app', setup(2, 0.4), {
         inner: { name: '.skillshare', rows: 3, from: 2 },
         tools: [{ id: 'claude' }],
@@ -56,7 +54,7 @@ export const projectKinds: Story = {
       project(
         'added2',
         'my-app',
-        [row('guide.demo.noSetup', { words: true, tone: 'dim', from: 4 }), skill('', { from: 99 })],
+        [row('guide.demo.noSetup', { words: true, tone: 'dim', from: 4 })],
         { w: 250, from: 3 },
       ),
       project('held2', 'team-app', setup(3, 0.9), {
@@ -70,10 +68,7 @@ export const projectKinds: Story = {
     { name: 'gitSync.demo.here', icon: Monitor, around: 'src added held' },
     { name: 'guide.demo.teammate', icon: Monitor, around: 'added2 held2', from: 3 },
   ],
-  links: [
-    { from: 'src.1', to: 'added.0', on: 1 },
-    { from: 'src.2', to: 'added.1', on: 1, wait: 0.15 },
-  ],
+  links: [{ from: 'src.1', to: 'added.0', on: 1 }],
   flies: [
     { at: 3, from: 'added', to: 'added2', text: 'git clone', icon: FolderGit2 },
     { at: 3, from: 'held', to: 'held2', text: 'git clone', icon: FolderGit2, wait: 0.15 },
@@ -111,8 +106,8 @@ export const addProject: Story = {
 
 /** Every Git repo in a folder is found and becomes a project; a plain folder is passed over. */
 export const scanProjects: Story = {
-  beats: [1400, 1000, 600, 800, 800, 900, 1100, 800, 500, 2500, 1500],
-  says: [0, 3, 8],
+  beats: [1400, 800, 900, 500, 700, 700, 1300, 500, 1000, 700, 500, 2500, 1500],
+  says: [0, 4, 7, 10],
   gap: 130,
   cols: [
     [
@@ -122,32 +117,38 @@ export const scanProjects: Story = {
         [row('projects.scan.toggle', { words: true, control: { kind: 'tick', press: 2 } })],
         { icon: Folders, w: 340 },
       ),
-      button('go', 'projects.add.submit', undefined, thenSync(7, 8)),
+      button('go', 'projects.add.submit', undefined, {
+        next: [
+          { from: 2, name: 'projects.scan.review', press: 3 },
+          { from: 5, name: 'projects.scan.submit.other', count: 2, press: 7 },
+          ...thenSync(9, 10).next,
+        ],
+      }),
     ],
     [
-      project('a', 'app-a', [skill('code-review', { from: 9, wait: 0.9 })], {
-        tools: [{ id: 'claude', from: 6 }],
-        ticked: 3,
-      }),
-      project('b', 'app-b', [skill('code-review', { from: 9, wait: 1.05 })], {
-        tools: [{ id: 'claude', from: 6 }],
+      project('a', 'app-a', [skill('code-review', { from: 11, wait: 0.9 })], {
+        tools: [{ id: 'claude', from: 8 }],
         ticked: 4,
       }),
-      holder('docs', 'docs', [], { icon: Folder, end: 'projects.scan.demo.noGit', faded: 5 }),
+      project('b', 'app-b', [skill('code-review', { from: 11, wait: 1.05 })], {
+        tools: [{ id: 'claude', from: 8 }],
+        ticked: 5,
+      }),
+      holder('docs', 'docs', [], { icon: Folder, end: 'projects.scan.demo.noGit', faded: 6 }),
     ],
   ],
   frames: [{ name: '~/code', icon: Folders, around: 'a b docs' }],
   flies: [
-    { at: 9, from: 'go', to: 'a.0', text: 'code-review', icon: Puzzle },
-    { at: 9, from: 'go', to: 'b.0', text: 'code-review', icon: Puzzle, wait: 0.15 },
+    { at: 11, from: 'go', to: 'a.0', text: 'code-review', icon: Puzzle },
+    { at: 11, from: 'go', to: 'b.0', text: 'code-review', icon: Puzzle, wait: 0.15 },
   ],
   look: { 0: '' },
 };
 
 /** Two projects with the same skills; each leaves out the one it has no use for. */
 export const projectPick: Story = {
-  beats: [1600, 1000, 500, 1000, 500, 1100, 500, 1800, 1500],
-  says: [0, 5],
+  beats: [1600, 900, 500, 700, 400, 900, 500, 700, 400, 900, 500, 1800, 1500],
+  says: [0, 9],
   gap: 180,
   cols: [
     [
@@ -156,18 +157,21 @@ export const projectPick: Story = {
         skill('database'),
         skill('pdf'),
       ]),
-      syncButton(6),
+      button('go', 'common.save', 4, {
+        from: 3,
+        next: [{ from: 5, name: 'common.save', press: 8 }, ...thenSync(9, 10).next],
+      }),
     ],
     [
       project(
         'web',
         'website',
-        [skill('frontend'), leave('database', Puzzle, 2, 6), skill('pdf')],
+        [skill('frontend'), leave('database', Puzzle, 2, 11), skill('pdf')],
         {
           tools: [{ id: 'claude' }],
         },
       ),
-      project('api', 'api', [leave('frontend', Puzzle, 4, 6), skill('database'), skill('pdf')], {
+      project('api', 'api', [leave('frontend', Puzzle, 6, 11), skill('database'), skill('pdf')], {
         tools: [{ id: 'claude' }],
       }),
     ],
@@ -266,7 +270,7 @@ export const projectLocal: Story = {
 
 /** Ticked, git status lists only your own changes again. */
 export const gitExclude: Story = {
-  beats: [900, 2000, 1000, 900, 500, 2400, 1300],
+  beats: [900, 2000, 1000, 900, 500, 700, 400, 2400, 1300],
   says: [0, 3],
   gap: 110,
   cols: [
@@ -281,8 +285,8 @@ export const gitExclude: Story = {
         'git status',
         [
           row('index.ts', { from: 1 }),
-          row('.claude/skills/code-review', { from: 1, until: 5, tone: 'bad', wait: 0.15 }),
-          row('.claude/skills/pdf', { from: 1, until: 5, tone: 'bad', wait: 0.3 }),
+          row('.claude/skills/code-review', { from: 1, until: 7, tone: 'bad', wait: 0.15 }),
+          row('.claude/skills/pdf', { from: 1, until: 7, tone: 'bad', wait: 0.3 }),
         ],
         { icon: Terminal, dark: true, w: 380 },
       ),
@@ -292,6 +296,7 @@ export const gitExclude: Story = {
         [row('projects.gitExclude', { words: true, control: { kind: 'tick', press: 4 } })],
         { icon: FolderGit2, w: 380, from: 2 },
       ),
+      button('go', 'common.save', 6, { from: 2 }),
     ],
   ],
   look: { 0: 'app term', 2: '' },
@@ -319,7 +324,7 @@ export const projectMode: Story = {
         'my-app',
         [
           row('$ skillshare init -p', { from: 1, typed: true }),
-          row('$ skillshare sync', { from: 4, typed: true }),
+          row('$ skillshare sync --all', { from: 4, typed: true }),
         ],
         { icon: Terminal, dark: true, w: 300 },
       ),
@@ -349,8 +354,8 @@ export const projectMode: Story = {
 
 /** What the settings of a repo say, and what a sync makes of them. */
 export const projectConfig: Story = {
-  beats: [2200, 1200, 1700, 900, 900, 1700, 2900, 1500],
-  says: [0, 1, 3, 6, 7],
+  beats: [2200, 1200, 1700, 900, 900, 1700, 1300, 1900, 2900, 1500],
+  says: [0, 1, 3, 6, 9],
   gap: 200,
   cols: [
     [
@@ -364,7 +369,16 @@ export const projectConfig: Story = {
           row('hooks:', { from: 4, end: './lint.sh' }),
           row('plugins:', { from: 5, end: 'review-kit' }),
         ],
-        { icon: FileText, end: '.skillshare', w: 330 },
+        { icon: FileText, end: '.skillshare', w: 370 },
+      ),
+      sheet(
+        'term',
+        'my-app',
+        [
+          row('$ skillshare install -p', { from: 6, typed: true }),
+          row('$ skillshare sync --all --plugins', { from: 7, typed: true }),
+        ],
+        { icon: Terminal, dark: true, w: 370, from: 6 },
       ),
     ],
     [
@@ -372,20 +386,20 @@ export const projectConfig: Story = {
         'claude',
         'Claude',
         [
-          skill('pdf', { from: 6, wait: 0.9 }),
-          plug('postgres', { from: 6, wait: 1.05 }),
-          hook('./lint.sh', { from: 6, wait: 1.2 }),
-          row('review-kit', { icon: PackageOpen, from: 6, wait: 1.35 }),
+          skill('pdf', { from: 8, wait: 0.9 }),
+          plug('postgres', { from: 8, wait: 1.05 }),
+          hook('./lint.sh', { from: 8, wait: 1.2 }),
+          row('review-kit', { icon: PackageOpen, from: 8, wait: 1.35 }),
         ],
         { tool: 'claude', end: 'my-app', w: 290, from: 1 },
       ),
     ],
   ],
   flies: [
-    { at: 6, from: 'yaml.1', to: 'claude.0', text: 'pdf', icon: Puzzle },
-    { at: 6, from: 'yaml.2', to: 'claude.1', text: 'postgres', icon: Plug, wait: 0.15 },
-    { at: 6, from: 'yaml.3', to: 'claude.2', text: './lint.sh', icon: Anchor, wait: 0.3 },
-    { at: 6, from: 'yaml.4', to: 'claude.3', text: 'review-kit', icon: PackageOpen, wait: 0.45 },
+    { at: 8, from: 'yaml.1', to: 'claude.0', text: 'pdf', icon: Puzzle },
+    { at: 8, from: 'yaml.2', to: 'claude.1', text: 'postgres', icon: Plug, wait: 0.15 },
+    { at: 8, from: 'yaml.3', to: 'claude.2', text: './lint.sh', icon: Anchor, wait: 0.3 },
+    { at: 8, from: 'yaml.4', to: 'claude.3', text: 'review-kit', icon: PackageOpen, wait: 0.45 },
   ],
   look: { 0: 'yaml', 6: '' },
 };

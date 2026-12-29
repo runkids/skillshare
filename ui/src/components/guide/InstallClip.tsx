@@ -1,12 +1,13 @@
 import type { CSSProperties } from 'react';
-import { Check, Download, Folder, Github, RefreshCw } from 'lucide-react';
-import { useT } from '../../i18n';
+import { Check, Download, Folder, Github, RefreshCw, Search } from 'lucide-react';
 import AgentTile from '../AgentTile';
 import { BigFolder, Hand, Line, Thing, World, type Shot, type Spot } from './Stage';
+import { useWords } from './useWords';
 
 /*
- * 1 typing  2 hand to the button  3 press  4 the repo opens  5 its skills fly to the folder
- * 6 the folder closes  7 hand to Sync  8 press  9 the whole view, lines  10 every tool has them  11 end
+ * 1 typing  2 hand to the button  3 press  4 the repo opens, hand to Install  5 press
+ * 6 its skills fly to the folder  7 the folder closes  8 hand to Sync  9 press
+ * 10 the whole view, lines  11 every tool has them  12 end
  */
 const SKILLS = ['code-review', 'pdf', 'release'];
 const TOOLS = [
@@ -52,24 +53,25 @@ const TALL = {
 
 /** A repo goes into the source folder, and a sync takes it to every tool. */
 export default function InstallClip({ step, tall }: { step: number; tall: boolean }) {
-  const t = useT();
+  const t = useWords();
   const set = tall ? TALL : WIDE;
   const { shots, folder } = set;
   const shot =
     step < 4
       ? shots.ask
-      : step < 5
+      : step < 6
         ? shots.repo
-        : step < 6
+        : step < 7
           ? shots.fly
-          : step < 9
+          : step < 10
             ? shots.source
             : shots.all;
+  const get: Spot = [0, 140];
   const sync: Spot = [folder[0], folder[1] + 128];
   return (
     <World shot={shot}>
       {set.lines.map((d, i) => (
-        <Line key={d} d={d} on={step >= 9} delay={[0.5, 0.35, 0.6][i]} />
+        <Line key={d} d={d} on={step >= 10} delay={[0.5, 0.35, 0.6][i]} />
       ))}
 
       <Thing at={[0, 0]} on={step < 4} className="ss-film-ask">
@@ -78,9 +80,13 @@ export default function InstallClip({ step, tall }: { step: number; tall: boolea
           <span className={`typed ${step >= 1 ? 'on' : ''}`}>acme/skills</span>
         </span>
         <span className={`go ${step === 3 ? 'down' : ''}`}>
-          <Download size={16} />
-          {t('resources.install')}
+          <Search size={16} />
+          {t('install.url.findSkills')}
         </span>
+      </Thing>
+      <Thing at={get} on={step === 4 || step === 5} className={`ss-go ${step === 5 ? 'down' : ''}`}>
+        <Download size={16} />
+        {t('resources.install')}
       </Thing>
 
       <Thing at={[0, 0]} on={step >= 4} className="ss-repo">
@@ -96,13 +102,13 @@ export default function InstallClip({ step, tall }: { step: number; tall: boolea
         ))}
       </Thing>
 
-      <Thing at={folder} on={step >= 5}>
-        <BigFolder open={step === 5} name={t('settings.mode.demo.from')} />
+      <Thing at={folder} on={step >= 6}>
+        <BigFolder open={step === 6} name={t('settings.mode.demo.from')} />
       </Thing>
       {SKILLS.map((name, i) => (
         <span
           key={name}
-          className={`ss-flyer ${step === 5 ? 'go' : step > 5 ? 'in' : ''}`}
+          className={`ss-flyer ${step === 6 ? 'go' : step > 6 ? 'in' : ''}`}
           style={
             {
               offsetPath: `path('${set.fly(i)}')`,
@@ -115,7 +121,7 @@ export default function InstallClip({ step, tall }: { step: number; tall: boolea
         </span>
       ))}
 
-      <Thing at={sync} on={step >= 7} className={`ss-go ${step === 8 ? 'down' : ''}`}>
+      <Thing at={sync} on={step >= 8} className={`ss-go ${step === 9 ? 'down' : ''}`}>
         <RefreshCw size={16} />
         {t('layout.nav.sync')}
       </Thing>
@@ -124,13 +130,13 @@ export default function InstallClip({ step, tall }: { step: number; tall: boolea
         <Thing
           key={target}
           at={set.tools[i]}
-          on={step >= 9}
+          on={step >= 10}
           className={`ss-tool ${tall ? 'tall' : ''}`}
         >
           <AgentTile target={target} />
           <b>{name}</b>
           <span
-            className={`got ${step >= 10 ? 'on' : ''}`}
+            className={`got ${step >= 11 ? 'on' : ''}`}
             style={{ transitionDelay: `${i * 0.09}s` }}
           >
             {SKILLS.map((skill) => (
@@ -145,14 +151,16 @@ export default function InstallClip({ step, tall }: { step: number; tall: boolea
         at={
           step < 2
             ? [190, 130]
-            : step < 6
+            : step < 4
               ? [158, 14]
               : step < 7
-                ? [folder[0] + 150, folder[1] + 190]
-                : [sync[0] + 26, sync[1] + 6]
+                ? [get[0] + 26, get[1] + 6]
+                : step < 8
+                  ? [folder[0] + 150, folder[1] + 190]
+                  : [sync[0] + 26, sync[1] + 6]
         }
-        on={step < 4 || step === 7 || step === 8}
-        down={step === 3 || step === 8}
+        on={step < 6 || step === 8 || step === 9}
+        down={step === 3 || step === 5 || step === 9}
       />
     </World>
   );

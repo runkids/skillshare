@@ -2,14 +2,13 @@ import {
   Archive,
   Folder,
   Github,
-  Lightbulb,
   Monitor,
   Plug,
   Puzzle,
   ShieldAlert,
   Stethoscope,
 } from 'lucide-react';
-import { skill, turn } from './kit';
+import { skill, syncButton, turn } from './kit';
 import { button, holder, row, sheet, swap, type Meter, type Story } from './story';
 
 const SOURCE = 'settings.mode.demo.from';
@@ -57,8 +56,8 @@ export const git: Story = {
 
 /** The same file changed on both; Pull waits until one version is picked. */
 export const gitConflict: Story = {
-  beats: [2300, 2300, 900, 500, 2600, 1500],
-  says: [0, 1, 4],
+  beats: [2300, 2300, 900, 500, 1700, 500, 2400, 1500],
+  says: [0, 1, 4, 6],
   gap: 150,
   cols: [
     [
@@ -73,7 +72,11 @@ export const gitConflict: Story = {
         ],
         { icon: Folder, w: 290 },
       ),
-      button('keep', 'gitSync.conflict.choose', 3, { from: 1, until: 4 }),
+      button('keep', 'gitSync.conflict.choose', 3, {
+        from: 1,
+        until: 6,
+        next: [{ from: 4, name: 'gitSync.conflict.apply', press: 5 }],
+      }),
     ],
     [
       sheet(
@@ -82,7 +85,8 @@ export const gitConflict: Story = {
         [
           swap(
             { text: 'extras.demo.own2', words: true, until: 4, tone: 'warn' },
-            { text: 'extras.demo.own2', words: true, from: 4, tone: 'struck' },
+            { text: 'extras.demo.own2', words: true, from: 4, until: 6, tone: 'dim' },
+            { text: 'extras.demo.own2', words: true, from: 6, tone: 'struck' },
           ),
         ],
         { icon: Folder, w: 290 },
@@ -286,10 +290,10 @@ export const contextMcp: Story = {
   look: { 0: '' },
 };
 
-/** What a tool has of its own is kept before each sync, and comes back from there. */
+/** What a tool has of its own is kept before each sync. A restore puts that folder back as a whole. */
 export const backup: Story = {
-  beats: [1300, 2600, 2300, 900, 500, 2600, 1500],
-  says: [0, 2, 3],
+  beats: [1300, 2600, 2300, 900, 500, 2500, 2600, 500, 2200, 1500],
+  says: [0, 2, 3, 6, 7],
   gap: 200,
   cols: [
     [
@@ -297,10 +301,18 @@ export const backup: Story = {
         'claude',
         'Claude',
         [
-          skill('code-review'),
           swap(
             { text: 'my-notes', icon: Puzzle, until: 2 },
             { text: 'my-notes', icon: Puzzle, from: 5, wait: 0.9, tone: 'new' },
+          ),
+          swap(
+            { text: 'draft', icon: Puzzle, from: 2, until: 6, wait: 0.8 },
+            { text: 'draft', icon: Puzzle, from: 6, tone: 'struck' },
+          ),
+          swap(
+            { text: 'code-review', icon: Puzzle, until: 6, end: 'guide.demo.shared' },
+            { text: 'code-review', icon: Puzzle, from: 6, until: 9, tone: 'struck' },
+            { text: 'code-review', icon: Puzzle, from: 9, tone: 'new', end: 'guide.demo.shared' },
           ),
         ],
         { tool: 'claude', w: 270 },
@@ -319,20 +331,20 @@ export const backup: Story = {
         ],
         { icon: Archive, w: 300 },
       ),
+      { ...syncButton(8), from: 7 },
     ],
   ],
   flies: [
-    { at: 1, from: 'claude.1', to: 'kept.0', text: 'my-notes', icon: Puzzle },
-    { at: 5, from: 'kept.0', to: 'claude.1', text: 'my-notes', icon: Puzzle },
+    { at: 1, from: 'claude.0', to: 'kept.0', text: 'my-notes', icon: Puzzle },
+    { at: 5, from: 'kept.0', to: 'claude.0', text: 'my-notes', icon: Puzzle },
   ],
   look: { 0: '' },
 };
 
-/** The whole setup is looked over; what is wrong comes with what to do about it. */
+/** The whole setup is looked over; what is wrong is put right, and looked at again. */
 export const doctor: Story = {
-  beats: [900, 700, 700, 2200, 2600, 900, 500, 2400],
+  beats: [900, 700, 700, 2400, 1000, 500, 1000, 500, 2400],
   says: [0, 3, 4],
-  gap: 170,
   cols: [
     [
       sheet(
@@ -351,14 +363,14 @@ export const doctor: Story = {
               text: 'doctor.check.sync_drift',
               words: true,
               from: 3,
-              until: 7,
+              until: 8,
               end: 'guide.demo.notSynced',
               endTone: 'warn',
             },
             {
               text: 'doctor.check.sync_drift',
               words: true,
-              from: 7,
+              from: 8,
               end: 'guide.demo.fine',
               endTone: 'new',
             },
@@ -366,14 +378,7 @@ export const doctor: Story = {
         ],
         { icon: Stethoscope, w: 330 },
       ),
-      button('go', 'doctor.recheck', 6),
-    ],
-    [
-      sheet('tip', 'doctor.suggestions', [row('skillshare sync', { from: 4, wait: 0.4 })], {
-        icon: Lightbulb,
-        w: 270,
-        from: 4,
-      }),
+      { ...syncButton(5), from: 4, next: [{ from: 6, name: 'doctor.recheck', press: 7 }] },
     ],
   ],
   look: { 0: '' },

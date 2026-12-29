@@ -1,8 +1,8 @@
 import { FileText } from 'lucide-react';
-import { useT } from '../../i18n';
 import AgentTile from '../AgentTile';
 import { BigFolder, Flyer, Line, Thing, World, type Spot } from './Stage';
 import { shotAt } from './places';
+import { useWords } from './useWords';
 
 const EXTRAS = [
   { name: 'rules', files: ['style.md', 'tests.md'] },
@@ -18,7 +18,7 @@ const TOOLS = [
  * 1 rules opens, files in  2 commands, files in  3 the tools  4 rules to both  5 commands to one  6 end
  */
 export default function ExtrasClip({ step, tall }: { step: number; tall: boolean }) {
-  const t = useT();
+  const t = useWords();
   const folders: Spot[] = tall
     ? [
         [-125, 0],

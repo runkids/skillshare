@@ -1,5 +1,5 @@
-import { Bot, Brain, Check, FileCog, FileText, FolderPlus, Globe } from 'lucide-react';
-import { file, leave, project, syncButton } from './kit';
+import { Bot, Brain, Check, FileCog, FileText, FolderPlus, Globe, Pencil } from 'lucide-react';
+import { file, leave, project, saveThenSync, syncButton, thenSync } from './kit';
 import { button, holder, row, sheet, swap, type Says, type Story } from './story';
 
 const [ONE, TWO] = ['extras.demo.shared1', 'extras.demo.shared2'];
@@ -25,23 +25,23 @@ export const extraFile: Story = {
 
 /** One tool leaves a file out; the other keeps them all. */
 export const extraPick: Story = {
-  beats: [1600, 1000, 500, 1100, 500, 2500, 1400],
-  says: [0, 4],
+  beats: [1600, 900, 500, 900, 500, 800, 400, 800, 500, 2500, 1400],
+  says: [0, 7],
   gap: 200,
   cols: [
     [
       holder('src', 'rules', [file('style.md'), file('tests.md'), file('legacy.md')], {
         icon: FolderPlus,
       }),
-      syncButton(4),
     ],
     [
       sheet(
         'claude',
         'Claude',
-        [file('style.md'), file('tests.md'), leave('legacy.md', FileText, 2, 5)],
+        [file('style.md'), file('tests.md'), leave('legacy.md', FileText, 4, 9)],
         { tool: 'claude', w: 290 },
       ),
+      button('go', 'extras.editTarget', 2, saveThenSync(3, 6)),
       sheet('cursor', 'Cursor', [file('style.md'), file('tests.md'), file('legacy.md')], {
         tool: 'cursor',
         w: 290,
@@ -57,41 +57,41 @@ export const extraPick: Story = {
 
 /** The same files, but Gemini gets them rewritten on the way. */
 export const extraConvert: Story = {
-  beats: [2200, 2300, 500, 3300, 1500],
-  says: [0, 1, 3, 4],
+  beats: [2200, 900, 500, 1900, 900, 500, 3300, 1500],
+  says: [0, 1, 6, 7],
   gap: 110,
   cols: [
     [
       holder('src', 'commands', [file('review.md'), file('test.md')], { icon: FolderPlus, w: 240 }),
-      syncButton(2),
+      button('go', 'config.extensions.download', 2, { from: 1, ...thenSync(4, 5) }),
     ],
     [
       sheet(
         'claude',
         'Claude',
-        [file('review.md', { from: 3, wait: 0.5 }), file('test.md', { from: 3, wait: 0.6 })],
+        [file('review.md', { from: 6, wait: 0.5 }), file('test.md', { from: 6, wait: 0.6 })],
         { tool: 'claude', w: 300 },
       ),
       sheet('ext', 'gemini-commands', [row('.md → .toml')], {
         icon: FileCog,
-        end: 'Extension',
+        end: 'extras.modal.colExtension',
         w: 300,
-        from: 1,
+        from: 3,
       }),
     ],
     [
       sheet(
         'gemini',
         'Gemini',
-        [file('review.toml', { from: 3, wait: 1.4 }), file('test.toml', { from: 3, wait: 1.5 })],
+        [file('review.toml', { from: 6, wait: 1.4 }), file('test.toml', { from: 6, wait: 1.5 })],
         { tool: 'gemini', w: 230 },
       ),
     ],
   ],
-  links: [{ from: 'src', to: 'claude', on: 3 }],
+  links: [{ from: 'src', to: 'claude', on: 6 }],
   flies: [
-    { at: 3, from: 'src', to: 'ext', text: 'commands', icon: FileText },
-    { at: 3, from: 'ext', to: 'gemini.0', text: '.toml', icon: FileText, wait: 0.8 },
+    { at: 6, from: 'src', to: 'ext', text: 'commands', icon: FileText },
+    { at: 6, from: 'ext', to: 'gemini.0', text: '.toml', icon: FileText, wait: 0.8 },
   ],
   look: { 0: '' },
 };
@@ -193,13 +193,15 @@ export const instructionsConvert: Story = {
 const NOTES = 'guide.chapter.memory';
 /** A few lines in each tool's file tell it where the notes are. The notes stay where they are. */
 export const memoryConnect: Story = {
-  beats: [2200, 900, 500, 3000, 2300],
-  says: [0, 2, 4],
+  beats: [2200, 900, 500, 1000, 500, 3000, 2300],
+  says: [0, 2, 6],
   gap: 200,
   cols: [
     [
       holder('notes', NOTES, [file('INDEX.md'), file('release.md')], { icon: Brain }),
-      button('go', 'memory.reads.connect', 2),
+      button('go', 'memory.reads.connect', 2, {
+        next: [{ from: 3, name: 'memory.connect.apply.other', count: 2, press: 4 }],
+      }),
     ],
     ['claude', 'codex'].map((tool, i) =>
       sheet(
@@ -207,14 +209,14 @@ export const memoryConnect: Story = {
         ['CLAUDE.md', 'AGENTS.md'][i],
         [
           line(['extras.demo.own1', 'extras.demo.own2'][i]),
-          row('## Shared memory', { from: 3, wait: 0.9 + i * 0.1, tone: 'new' }),
+          row('## Shared memory', { from: 5, wait: 0.9 + i * 0.1, tone: 'new' }),
         ],
         { tool, w: 290 },
       ),
     ),
   ],
   flies: ['claude.1', 'codex.1'].map((to, i) => ({
-    at: 3,
+    at: 5,
     from: 'go',
     to,
     text: '## Shared memory',
@@ -263,23 +265,25 @@ export const memoryCheck: Story = {
   look: { 0: '' },
 };
 
-/** A chat in the browser cannot read files of this computer, so the notes it needs are pasted in. */
+/** A chat in the browser cannot read files of this computer, so what the notes say about the task is pasted in. */
 export const memoryPrompt: Story = {
-  beats: [900, 1300, 2300, 900, 900, 500, 2400, 2200, 1200],
-  says: [0, 3, 6],
+  beats: [900, 1300, 2300, 1900, 1500, 700, 500, 2400, 2200, 1200],
+  says: [0, 3, 7],
   gap: 180,
   cols: [
     [
+      sheet('brief', 'memory.brief.next', [line('memory.demo.task', { from: 3, typed: true })], {
+        icon: Pencil,
+        from: 3,
+        w: 290,
+      }),
       holder(
         'notes',
         NOTES,
-        [
-          file('release.md', { control: { kind: 'tick', press: 4 } }),
-          file('style.md', { control: { kind: 'tick' } }),
-        ],
-        { icon: Brain },
+        [file('release.md', { control: { kind: 'tick', turns: [4] } }), file('style.md')],
+        { icon: Brain, w: 290 },
       ),
-      button('go', 'memory.trial.copy', 5),
+      button('go', 'memory.brief.copy', 6, { from: 4 }),
     ],
     [
       sheet(
@@ -288,14 +292,14 @@ export const memoryPrompt: Story = {
         [
           line('memory.demo.task', { from: 1, tone: 'me' }),
           line('guide.demo.askHow', { from: 2 }),
-          file('release.md', { from: 6, wait: 0.9, tone: 'me' }),
-          line('memory.demo.does', { from: 7, tone: 'new' }),
+          file('release.md', { from: 7, wait: 0.9, tone: 'me' }),
+          line('memory.demo.does', { from: 8, tone: 'new' }),
         ],
         { icon: Globe, end: 'guide.demo.browser', w: 300 },
       ),
     ],
   ],
-  flies: [{ at: 6, from: 'notes.0', to: 'chat.2', text: 'release.md', icon: FileText }],
+  flies: [{ at: 7, from: 'notes.0', to: 'chat.2', text: 'release.md', icon: FileText }],
   look: { 0: '' },
 };
 
@@ -339,7 +343,7 @@ export const memoryTidy: Story = {
 
 /** Half-done work becomes a note, and another conversation goes on from it. */
 export const handoff: Story = {
-  beats: [900, 1700, 2600, 1300, 2400, 1700],
+  beats: [900, 1700, 2600, 1300, 500, 2400, 1700],
   says: [0, 2, 3],
   gap: 110,
   cols: [
@@ -359,14 +363,15 @@ export const handoff: Story = {
         icon: Brain,
         w: 240,
       }),
+      button('go', 'memory.handoff.copyForAgent', 4, { from: 3 }),
     ],
     [
       sheet(
         'two',
         'Codex',
         [
-          file('login.md', { from: 4, wait: 0.9 }),
-          line('guide.demo.next', { from: 5, tone: 'new' }),
+          file('login.md', { from: 5, wait: 0.9 }),
+          line('guide.demo.next', { from: 6, tone: 'new' }),
         ],
         { tool: 'codex', w: 260, end: 'guide.demo.newChat', from: 3 },
       ),
@@ -374,7 +379,7 @@ export const handoff: Story = {
   ],
   flies: [
     { at: 2, from: 'one', to: 'note.0', text: 'login.md', icon: FileText },
-    { at: 4, from: 'note.0', to: 'two.0', text: 'login.md', icon: FileText },
+    { at: 5, from: 'note.0', to: 'two.0', text: 'login.md', icon: FileText },
   ],
   look: { 0: '' },
 };

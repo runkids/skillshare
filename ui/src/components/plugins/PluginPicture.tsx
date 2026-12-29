@@ -62,7 +62,7 @@ const FLAPS = {
 };
 
 /** A carton seen from a corner: far flaps and inside, what stands in it, then near sides and flaps. */
-export function Box({ open, out }: { open: boolean; out: boolean }) {
+function Box({ open, out }: { open: boolean; out: boolean }) {
   const lid = (which: keyof typeof FLAPS, d: string, face: string, late = false) => (
     <path
       className={`flap ${face}`}

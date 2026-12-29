@@ -1,13 +1,13 @@
 import { Bot, FileCog, FilePlus, FileText, Github, Library, Puzzle, Trash2 } from 'lucide-react';
-import { file, skill, syncButton, thenSync, turn } from './kit';
+import { file, saveThenSync, skill, syncButton, thenSync, turn } from './kit';
 import { button, holder, row, sheet, swap, type Story } from './story';
 
 const SOURCE = 'settings.mode.demo.from';
 
-/** Two of a repo's skills, into a folder of their own. */
+/** A repo without the skill that was unticked, into a folder of its own. */
 export const options: Story = {
-  beats: [900, 900, 500, 800, 500, 1500, 900, 500, 2600, 1500],
-  says: [0, 5, 8],
+  beats: [900, 900, 500, 1700, 900, 500, 2600, 1500],
+  says: [0, 3, 6],
   gap: 190,
   cols: [
     [
@@ -15,27 +15,27 @@ export const options: Story = {
         'repo',
         'acme/skills',
         [
-          skill('code-review', { control: { kind: 'tick', press: 2 } }),
-          skill('pdf', { control: { kind: 'tick' } }),
-          skill('release', { control: { kind: 'tick', press: 4 } }),
+          skill('code-review', { control: { kind: 'tick', on: true } }),
+          skill('pdf', { control: { kind: 'tick', on: true, press: 2 } }),
+          skill('release', { control: { kind: 'tick', on: true } }),
         ],
         { icon: Github, w: 290 },
       ),
-      sheet('into', 'install.url.into', [row('work', { from: 5, typed: true })], { w: 290 }),
-      button('go', 'resources.install', 7),
+      sheet('into', 'install.url.into', [row('work', { from: 3, typed: true })], { w: 290 }),
+      button('go', 'resources.install', 5),
     ],
     [
       holder(
         'src',
         SOURCE,
-        [skill('code-review', { from: 8, wait: 0.9 }), skill('release', { from: 8, wait: 1.1 })],
-        { inner: { name: 'work', rows: 2, from: 8 } },
+        [skill('code-review', { from: 6, wait: 0.9 }), skill('release', { from: 6, wait: 1.1 })],
+        { inner: { name: 'work', rows: 2, from: 6 } },
       ),
     ],
   ],
   flies: [
-    { at: 8, from: 'repo.0', to: 'src.0', text: 'code-review', icon: Puzzle },
-    { at: 8, from: 'repo.2', to: 'src.1', text: 'release', icon: Puzzle, wait: 0.2 },
+    { at: 6, from: 'repo.0', to: 'src.0', text: 'code-review', icon: Puzzle },
+    { at: 6, from: 'repo.2', to: 'src.1', text: 'release', icon: Puzzle, wait: 0.2 },
   ],
   look: { 0: '' },
 };
@@ -189,9 +189,9 @@ export const update: Story = {
 
 /** A hub lists skills; one press installs one into the source. */
 export const hub: Story = {
-  beats: [2000, 1000, 1000, 500, 2600, 1500],
+  beats: [2000, 1000, 1000, 500, 1000, 500, 900, 500, 2600, 1500],
   says: [0, 1, 4],
-  gap: 190,
+  gap: 100,
   cols: [
     [
       sheet(
@@ -201,11 +201,11 @@ export const hub: Story = {
           skill('code-review'),
           {
             says: [
-              { text: 'pdf', icon: Puzzle, until: 4 },
+              { text: 'pdf', icon: Puzzle, until: 8 },
               {
                 text: 'pdf',
                 icon: Puzzle,
-                from: 4,
+                from: 8,
                 wait: 0.9,
                 end: 'hubs.browse.installed',
                 endTone: 'new',
@@ -214,15 +214,27 @@ export const hub: Story = {
             control: { kind: 'go', label: 'hubs.browse.install', from: 0, press: 3 },
           },
           skill('release'),
-          skill('changelog'),
         ],
-        { icon: Library, w: 320 },
+        { icon: Library, w: 300 },
       ),
     ],
-    [holder('src', SOURCE, [skill('pdf', { from: 4, wait: 0.9 })])],
+    [
+      sheet(
+        'pick',
+        'acme/skills',
+        [skill('pdf', { from: 6, control: { kind: 'tick', on: true } })],
+        { icon: Github, w: 250, from: 4 },
+      ),
+      button('go', 'install.url.findSkills', 5, {
+        from: 4,
+        next: [{ from: 6, name: 'resources.install', press: 7 }],
+      }),
+    ],
+    [holder('src', SOURCE, [skill('pdf', { from: 8, wait: 0.9 })], { w: 240 })],
   ],
-  flies: [{ at: 4, from: 'list.1', to: 'src.0', text: 'pdf', icon: Puzzle }],
+  flies: [{ at: 8, from: 'pick.0', to: 'src.0', text: 'pdf', icon: Puzzle }],
   look: { 0: '' },
+  lookTall: { 0: 'list pick', 4: 'pick go src' },
 };
 
 /** Saved once, a change is in every linked tool; a copy waits for the next sync. */
@@ -310,8 +322,8 @@ export const disable: Story = {
 
 /** Uninstalled, a skill goes to the trash, and comes back from there. */
 export const uninstall: Story = {
-  beats: [1100, 1000, 500, 2300, 1500, 1000, 500, 2200, 1400],
-  says: [0, 3, 4],
+  beats: [1100, 1000, 500, 900, 500, 2300, 1500, 1000, 500, 2200, 1400],
+  says: [0, 5, 6],
   gap: 190,
   cols: [
     [
@@ -322,14 +334,15 @@ export const uninstall: Story = {
           skill('code-review'),
           {
             says: [
-              { text: 'pdf', icon: Puzzle, until: 3 },
-              { text: 'pdf', icon: Puzzle, from: 7, wait: 0.9 },
+              { text: 'pdf', icon: Puzzle, until: 5 },
+              { text: 'pdf', icon: Puzzle, from: 9, wait: 0.9 },
             ],
             control: { kind: 'go', label: 'resources.contextMenu.uninstall', from: 0, press: 2 },
           },
         ],
         { w: 300 },
       ),
+      button('sure', 'resources.contextMenu.uninstall', 4, { from: 3, until: 5 }),
     ],
     [
       holder(
@@ -337,8 +350,8 @@ export const uninstall: Story = {
         'trash.title',
         [
           {
-            says: [{ text: 'pdf', icon: Puzzle, from: 3, until: 7, wait: 0.9 }],
-            control: { kind: 'go', label: 'trash.actions.restore', from: 4, press: 6 },
+            says: [{ text: 'pdf', icon: Puzzle, from: 5, until: 9, wait: 0.9 }],
+            control: { kind: 'go', label: 'trash.actions.restore', from: 6, press: 8 },
           },
         ],
         { icon: Trash2, end: 'guide.demo.days', w: 300 },
@@ -346,8 +359,8 @@ export const uninstall: Story = {
     ],
   ],
   flies: [
-    { at: 3, from: 'src.1', to: 'bin.0', text: 'pdf', icon: Puzzle },
-    { at: 7, from: 'bin.0', to: 'src.1', text: 'pdf', icon: Puzzle },
+    { at: 5, from: 'src.1', to: 'bin.0', text: 'pdf', icon: Puzzle },
+    { at: 9, from: 'bin.0', to: 'src.1', text: 'pdf', icon: Puzzle },
   ],
   look: { 0: '' },
 };
@@ -375,13 +388,13 @@ export const skillTargets: Story = {
     [
       sheet('claude', 'Claude', [skill(PROMPTS)], { tool: 'claude', w: 270 }),
       sheet('codex', 'Codex', [skill(PROMPTS, { until: 6 })], { tool: 'codex', w: 270 }),
-      sheet('cursor', 'Cursor', [skill(PROMPTS, { until: 6 })], { tool: 'cursor', w: 270 }),
+      sheet('gemini', 'Gemini', [skill(PROMPTS, { until: 6 })], { tool: 'gemini', w: 270 }),
     ],
   ],
   links: [
     { from: 'file', to: 'claude', on: 0 },
     { from: 'file', to: 'codex', on: 0, until: 6 },
-    { from: 'file', to: 'cursor', on: 0, until: 6 },
+    { from: 'file', to: 'gemini', on: 0, until: 6 },
   ],
   look: { 0: '' },
 };
@@ -462,10 +475,10 @@ export const agentSupport: Story = {
   look: { 0: '' },
 };
 
-/** Codex reads another format, so a small program rewrites each file on the way there. */
+/** Codex reads another format, so once it is set up, a small program rewrites each file on the way there. */
 export const agentConvert: Story = {
-  beats: [2200, 2300, 500, 3300, 1500],
-  says: [0, 1, 3, 4],
+  beats: [2200, 2600, 900, 500, 3300, 1500],
+  says: [0, 1, 4, 5],
   gap: 110,
   cols: [
     [
@@ -473,14 +486,24 @@ export const agentConvert: Story = {
         icon: Bot,
         w: 240,
       }),
-      syncButton(2),
+      syncButton(3),
     ],
     [
+      sheet(
+        'set',
+        'config.yaml',
+        [
+          row('agents:', { from: 1, wait: 0.3 }),
+          row('path: ~/.codex/agents', { from: 1, wait: 0.5, tone: 'new', indent: 1 }),
+          row('extension: codex-agents', { from: 1, wait: 0.8, tone: 'new', indent: 1 }),
+        ],
+        { icon: FileText, w: 280, from: 1 },
+      ),
       sheet('ext', 'codex-agents', [row('.md → .toml')], {
         icon: FileCog,
-        end: 'Extension',
-        w: 250,
-        from: 1,
+        end: 'extras.modal.colExtension',
+        w: 280,
+        from: 2,
       }),
     ],
     [
@@ -488,24 +511,24 @@ export const agentConvert: Story = {
         'codex',
         'Codex',
         [
-          file('reviewer.toml', { from: 3, wait: 1.4 }),
-          row('name = "reviewer"', { from: 3, wait: 1.5, tone: 'new' }),
-          row('description = "…"', { from: 3, wait: 1.6, tone: 'new' }),
+          file('reviewer.toml', { from: 4, wait: 1.4 }),
+          row('name = "reviewer"', { from: 4, wait: 1.5, tone: 'new' }),
+          row('description = "…"', { from: 4, wait: 1.6, tone: 'new' }),
         ],
         { tool: 'codex', w: 250 },
       ),
     ],
   ],
   flies: [
-    { at: 3, from: 'src', to: 'ext', text: 'reviewer.md', icon: FileText },
-    { at: 3, from: 'ext', to: 'codex.0', text: 'reviewer.toml', icon: FileText, wait: 0.8 },
+    { at: 4, from: 'src', to: 'ext', text: 'reviewer.md', icon: FileText },
+    { at: 4, from: 'ext', to: 'codex.0', text: 'reviewer.toml', icon: FileText, wait: 0.8 },
   ],
   look: { 0: '' },
 };
 
 /** A name and a pattern make a SKILL.md to go on from. */
 export const newSkill: Story = {
-  beats: [900, 1900, 900, 500, 2600, 2400, 900, 500, 2400, 1400],
+  beats: [900, 1900, 900, 500, 2600, 2400, 700, 400, 800, 500, 2400, 1400],
   says: [0, 4, 5, 8],
   gap: 120,
   cols: [
@@ -520,7 +543,7 @@ export const newSkill: Story = {
         ],
         { icon: FilePlus, w: 260 },
       ),
-      button('go', 'newSkill.createSkill', 3, thenSync(6, 7)),
+      button('go', 'newSkill.createSkill', 3, saveThenSync(6)),
     ],
     [
       sheet(
@@ -538,11 +561,11 @@ export const newSkill: Story = {
       sheet(
         id,
         ['Claude', 'Codex'][i],
-        [skill('weekly-report', { from: 8, wait: 0.5 + i * 0.15 })],
+        [skill('weekly-report', { from: 10, wait: 0.5 + i * 0.15 })],
         { tool: id, w: 240 },
       ),
     ),
   ],
-  links: ['claude', 'codex'].map((to, i) => ({ from: 'file', to, on: 8, wait: i * 0.15 })),
+  links: ['claude', 'codex'].map((to, i) => ({ from: 'file', to, on: 10, wait: i * 0.15 })),
   look: { 0: '' },
 };

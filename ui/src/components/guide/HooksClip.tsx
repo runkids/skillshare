@@ -1,7 +1,7 @@
 import { Ban, Check, Flag, MessageSquare, Play, Terminal, Webhook, Wrench } from 'lucide-react';
-import { useT } from '../../i18n';
 import { Line, Thing, World, type Spot } from './Stage';
 import { shotAt } from './places';
+import { useWords } from './useWords';
 
 const MOMENTS = [
   { event: 'sessionstart', icon: Play },
@@ -18,7 +18,7 @@ const DOWN = [0, 110, 250, 510, 630];
  * 5 the whole road, and on to the end  6 end
  */
 export default function HooksClip({ step, tall }: { step: number; tall: boolean }) {
-  const t = useT();
+  const t = useWords();
   const at = (i: number): Spot => (tall ? [0, DOWN[i]] : [i * 250, 0]);
   const reached = step < 5 ? Math.min(step, 2) : 4;
   const hook: Spot = tall ? [20, 372] : [500, 190];

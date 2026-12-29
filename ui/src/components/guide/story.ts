@@ -7,7 +7,7 @@ import type { Shot, Spot } from './Stage';
  * Any text can be a translation key; `t` leaves everything else as it is.
  */
 
-type Tone = 'new' | 'bad' | 'dim' | 'struck' | 'me' | 'strong' | 'warn';
+type Tone = 'new' | 'bad' | 'dim' | 'struck' | 'me' | 'warn';
 
 /** What a row says from one step on, until the next one in its place. */
 export interface Says {
@@ -41,7 +41,6 @@ export interface Row {
     /** For `go`, a small button: its words, and the steps it is there from and until */
     label?: string;
     from?: number;
-    over?: number;
   };
   /** Steps at which it is being looked at */
   lit?: number[];
@@ -65,18 +64,15 @@ export interface Sheet extends Base {
   /** Steps at which it stands out from the others */
   lit?: number[];
 }
-export interface Folder extends Base {
-  kind: 'folder';
-  name: string;
-  open: number[];
-}
 export interface Button extends Base {
   kind: 'button';
   name: string;
   icon?: LucideIcon;
   press?: number;
+  /** Goes into a name that has a number in it */
+  count?: number;
   /** Another button in its place later on */
-  next?: { from: number; name: string; icon?: LucideIcon; press?: number }[];
+  next?: (Pick<Button, 'name' | 'icon' | 'press' | 'count'> & { from: number })[];
 }
 /** A bar that fills up: `parts` of the whole, each from its step on. */
 export interface Meter extends Base {
@@ -85,11 +81,6 @@ export interface Meter extends Base {
   parts: { size: number; from: number; until?: number; tone?: Tone; text?: string }[];
   /** Where the limit is */
   marks?: { at: number; from: number }[];
-}
-export interface Box extends Base {
-  kind: 'box';
-  name: string;
-  open: number;
 }
 /** A folder one can look into: what it holds are cards. The first `inner.rows` are in a folder within. */
 export interface Holder extends Base {
@@ -106,7 +97,7 @@ export interface Holder extends Base {
   ticked?: number;
   faded?: number;
 }
-export type Item = Sheet | Folder | Button | Meter | Box | Holder;
+export type Item = Sheet | Button | Meter | Holder;
 
 /** `a` or `a.2`, the third row of a. */
 export interface Link {
@@ -116,7 +107,6 @@ export interface Link {
   until?: number;
   /** Downloaded again each time, not a link */
   dash?: boolean;
-  label?: string;
   wait?: number;
 }
 export interface Fly {
@@ -160,12 +150,6 @@ export const sheet = (id: string, name: string, rows: Row[], rest: Rest<Sheet> =
   w: 270,
   ...rest,
 });
-export const folder = (
-  id: string,
-  name: string,
-  open: number[] = [],
-  rest: Rest<Folder> = {},
-): Folder => ({ kind: 'folder', id, name, open, ...rest });
 export const button = (
   id: string,
   name: string,
@@ -214,14 +198,10 @@ function sizeOf(item: Item): [w: number, h: number] {
       return [item.w, item.rows.length ? HEAD + PAD * 2 + item.rows.length * ROW : HEAD];
     case 'holder':
       return [item.w, TOP + (item.inner ? INNER + UNDER : 0) + item.rows.length * CARD + FRONT];
-    case 'folder':
-      return [230, 176];
     case 'button':
       return [150, 44];
     case 'meter':
       return [330, 92];
-    case 'box':
-      return [200, 230];
   }
 }
 
@@ -293,12 +273,6 @@ export function layOut(story: Story, tall: boolean) {
       ? `M${a.x} ${a.y}Q${(a.x + b.x) / 2 + lift} ${(a.y + b.y) / 2} ${b.x} ${b.y}`
       : `M${a.x} ${a.y}Q${(a.x + b.x) / 2} ${Math.min(a.y, b.y) - lift} ${b.x} ${b.y}`;
   };
-  const middle = ({ from, to }: { from: string; to: string }): Spot => {
-    const [a, b] = [find(from), find(to)];
-    return tall
-      ? [0, (a.bottom + b.top) / 2]
-      : [(a.x + a.w / 2 + b.x - b.w / 2) / 2, (a.y + b.y) / 2];
-  };
 
   const shot = (step: number): Shot => {
     const look = (tall && story.lookTall) || story.look;
@@ -330,7 +304,7 @@ export function layOut(story: Story, tall: boolean) {
       const { x, y, w } = rects[item.id];
       if (item.kind === 'button')
         return [item, ...(item.next ?? [])].flatMap(({ press }) =>
-          press ? [{ step: press, at: [x + 34, y + 8] as Spot }] : [],
+          press ? [{ step: press, at: [x + 14, y + 10] as Spot }] : [],
         );
       if (item.kind !== 'sheet' && item.kind !== 'holder') return [];
       return item.rows.flatMap(({ control }, i) => {
@@ -353,7 +327,7 @@ export function layOut(story: Story, tall: boolean) {
       }
     );
   };
-  return { rects, frames, line, arc, middle, shot, hand };
+  return { rects, frames, line, arc, shot, hand };
 }
 
 export function cuesOf({ beats }: Story) {

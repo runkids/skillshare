@@ -1,8 +1,8 @@
 import { Plug, RefreshCw } from 'lucide-react';
-import { useT } from '../../i18n';
 import { Flyer, Hand, Thing, World } from './Stage';
 import { ToolFile } from './parts';
 import { fan, shotAt } from './places';
+import { useWords } from './useWords';
 
 const TOOLS = [
   { target: 'claude', name: 'Claude', file: '.claude.json', wrote: '"github": { … }' },
@@ -15,7 +15,7 @@ const TOOLS = [
  * 1 its name  2 its command  3 hand to Sync  4 press  5 the tools, lines  6 written  7 closer  8 end
  */
 export default function McpClip({ step, tall }: { step: number; tall: boolean }) {
-  const t = useT();
+  const t = useWords();
   const { tools, lines } = fan(tall, 76);
   return (
     <World

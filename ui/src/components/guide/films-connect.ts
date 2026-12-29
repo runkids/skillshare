@@ -6,6 +6,7 @@ import {
   PackageOpen,
   Plug,
   Puzzle,
+  Target,
   Terminal,
   Webhook,
 } from 'lucide-react';
@@ -16,27 +17,36 @@ const GLOBAL = 'mcp.projects.globalServers';
 
 /** An MCP that one tool has is taken over, and a sync gives it to the others. */
 export const mcpImport: Story = {
-  beats: [1700, 900, 500, 2500, 900, 500, 2500, 1500],
-  says: [0, 3, 5],
+  beats: [1700, 800, 400, 500, 400, 800, 500, 2500, 900, 500, 2500, 1500],
+  says: [0, 1, 8],
   gap: 110,
   cols: [
     [
       sheet('claude', 'Claude', [plug('github')], { tool: 'claude', w: 240 }),
-      button('go', 'mcp.importFromTarget', 2, thenSync(4, 5)),
+      sheet(
+        'to',
+        'layout.nav.targets',
+        [
+          row('Codex', { tool: 'codex', words: true, control: { kind: 'tick', press: 2 } }),
+          row('Cursor', { tool: 'cursor', words: true, control: { kind: 'tick', press: 4 } }),
+        ],
+        { icon: Target, w: 240 },
+      ),
+      button('go', 'mcp.importAction', 6, thenSync(8, 9)),
     ],
-    [holder('mine', 'MCP', [plug('github', { from: 3, wait: 0.9 })], { icon: Plug, w: 250 })],
+    [holder('mine', 'MCP', [plug('github', { from: 7, wait: 0.9 })], { icon: Plug, w: 250 })],
     [
-      sheet('codex', 'Codex', [plug('github', { from: 6, wait: 0.9 })], { tool: 'codex', w: 240 }),
-      sheet('cursor', 'Cursor', [plug('github', { from: 6, wait: 1.05 })], {
+      sheet('codex', 'Codex', [plug('github', { from: 10, wait: 0.9 })], { tool: 'codex', w: 240 }),
+      sheet('cursor', 'Cursor', [plug('github', { from: 10, wait: 1.05 })], {
         tool: 'cursor',
         w: 240,
       }),
     ],
   ],
   flies: [
-    { at: 3, from: 'claude.0', to: 'mine.0', text: 'github', icon: Plug },
-    { at: 6, from: 'mine.0', to: 'codex.0', text: 'github', icon: Plug },
-    { at: 6, from: 'mine.0', to: 'cursor.0', text: 'github', icon: Plug, wait: 0.15 },
+    { at: 7, from: 'claude.0', to: 'mine.0', text: 'github', icon: Plug },
+    { at: 10, from: 'mine.0', to: 'codex.0', text: 'github', icon: Plug },
+    { at: 10, from: 'mine.0', to: 'cursor.0', text: 'github', icon: Plug, wait: 0.15 },
   ],
   look: { 0: '' },
 };
@@ -205,7 +215,10 @@ export const hookImport: Story = {
         ],
         { tool: 'claude', w: 290 },
       ),
-      button('go', 'hooks.importApply', 4),
+      button('go', 'hooks.importSave', undefined, {
+        count: 0,
+        next: [{ from: 2, name: 'hooks.importSave', count: 1, press: 4 }],
+      }),
     ],
     [holder('mine', 'Hooks', [hook('./lint.sh', { from: 5, wait: 0.9 })], { icon: Webhook })],
   ],
@@ -350,7 +363,7 @@ export const pluginImport: Story = {
 
 /** One command that adds the plugin, for somebody else to run. */
 export const pluginShare: Story = {
-  beats: [1600, 900, 500, 2400, 2600, 1500],
+  beats: [1600, 900, 500, 2400, 1300, 900, 500, 1800, 1500],
   says: [0, 1, 4],
   gap: 170,
   cols: [
@@ -369,7 +382,28 @@ export const pluginShare: Story = {
           w: 300,
         },
       ),
-      holder('mate', 'Plugins', [kit({ from: 4, wait: 0.4 })], { icon: PackageOpen, w: 300 }),
+      holder(
+        'mate',
+        'Plugins',
+        [
+          kit({ from: 4, wait: 0.4 }),
+          {
+            says: [
+              { text: 'Claude', tool: 'claude', words: true, from: 4, until: 7, wait: 0.6 },
+              {
+                text: 'Claude',
+                tool: 'claude',
+                words: true,
+                from: 7,
+                end: 'hubs.browse.installed',
+                endTone: 'new',
+              },
+            ],
+            control: { kind: 'tick', press: 6 },
+          },
+        ],
+        { icon: PackageOpen, w: 300 },
+      ),
     ],
   ],
   frames: [
@@ -397,7 +431,7 @@ export const mcpServe: Story = {
     [
       sheet(
         'agent',
-        'Agent',
+        'context.mcp.agent',
         [
           plug('skillshare', { from: 1, end: 'MCP' }),
           skill('code-review', { from: 2, wait: 0.5 }),

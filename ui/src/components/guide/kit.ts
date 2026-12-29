@@ -22,6 +22,11 @@ export const thenSync = (from: number, press: number) => ({
   next: [{ from, name: 'layout.nav.sync', icon: RefreshCw, press }],
 });
 
+/** Another button turns into Save, and that into Sync; `press` is when Save is pressed. */
+export const saveThenSync = (from: number, press = from + 1) => ({
+  next: [{ from, name: 'common.save', press }, ...thenSync(press + 1, press + 2).next],
+});
+
 /** Left out with a button on it at `press`, and gone at `gone`. */
 export const leave = (name: string, icon: Says['icon'], press: number, gone: number): Row => ({
   says: [

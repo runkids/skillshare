@@ -1,9 +1,7 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
-import { useT } from '../../i18n';
 import AgentTile from '../AgentTile';
-import { Box } from '../plugins/PluginPicture';
-import { BigFolder, Flyer, Hand, Line, Thing, World } from './Stage';
+import { Flyer, Hand, Line, Thing, World } from './Stage';
 import {
   layOut,
   type Holder,
@@ -13,12 +11,13 @@ import {
   type Sheet,
   type Story,
 } from './story';
+import { useWords } from './useWords';
 
 const during = (step: number, from = 0, until = Infinity) => step >= from && step < until;
 const after = (on: boolean, wait = 0) => ({ '--d': `${on ? wait : 0}s` }) as CSSProperties;
 
 function Words({ says, step }: { says: Says; step: number }) {
-  const t = useT();
+  const t = useWords();
   const on = during(step, says.from, says.until);
   const Icon = says.icon;
   return (
@@ -35,13 +34,14 @@ function Words({ says, step }: { says: Says; step: number }) {
 }
 
 function SheetRow({ row, step }: { row: Row; step: number }) {
-  const t = useT();
+  const t = useWords();
   const { control, says, lit } = row;
   const turns = [control?.press, ...(control?.turns ?? [])].filter((at) => at && step >= at);
   const on = control && !!control.on !== (turns.length % 2 === 1);
+  const there = says.some(({ from, until }) => during(step, from, until));
   return (
     <div className={`row ${lit?.includes(step) ? 'lit' : ''}`}>
-      {(control?.kind === 'tick' || control?.kind === 'radio') && (
+      {there && (control?.kind === 'tick' || control?.kind === 'radio') && (
         <i className={`${control.kind} ${on ? 'on' : ''}`}>
           {control.kind === 'tick' && <Check size={13} />}
         </i>
@@ -53,8 +53,8 @@ function SheetRow({ row, step }: { row: Row; step: number }) {
       </span>
       {control?.kind === 'go' && (
         <span
-          hidden={step >= (control.over ?? control.press! + 1)}
-          className={`go ${during(step, control.from, control.over ?? control.press! + 1) ? 'on' : ''} ${step === control.press ? 'down' : ''}`}
+          hidden={step > control.press!}
+          className={`go ${during(step, control.from, control.press! + 1) ? 'on' : ''} ${step === control.press ? 'down' : ''}`}
         >
           {t(control.label!)}
         </span>
@@ -69,7 +69,7 @@ function SheetRow({ row, step }: { row: Row; step: number }) {
 }
 
 function SheetCard({ item, step }: { item: Sheet; step: number }) {
-  const t = useT();
+  const t = useWords();
   const Icon = item.icon;
   return (
     <div
@@ -95,7 +95,7 @@ function SheetCard({ item, step }: { item: Sheet; step: number }) {
 }
 
 function Cards({ item, step }: { item: Holder; step: number }) {
-  const t = useT();
+  const t = useWords();
   const cards = item.rows.map((row, i) => {
     const now = row.says.find((one) => during(step, one.from, one.until));
     return (
@@ -141,31 +141,21 @@ function Cards({ item, step }: { item: Holder; step: number }) {
 }
 
 function Drawn({ item, step }: { item: Item; step: number }): ReactNode {
-  const t = useT();
+  const t = useWords();
   switch (item.kind) {
     case 'sheet':
       return <SheetCard item={item} step={step} />;
     case 'holder':
       return <Cards item={item} step={step} />;
-    case 'folder':
-      return <BigFolder open={item.open.includes(step)} name={t(item.name)} />;
     case 'button': {
-      const now =
-        [item, ...(item.next ?? [])].filter(({ from = 0 }) => step >= from).at(-1) ?? item;
+      const now = item.next?.filter(({ from }) => step >= from).at(-1) ?? item;
       return (
         <div className={`ss-go ${step === now.press ? 'down' : ''}`}>
           {now.icon && <now.icon size={16} />}
-          {t(now.name)}
+          {t(now.name, now.count === undefined ? undefined : { count: now.count })}
         </div>
       );
     }
-    case 'box':
-      return (
-        <div className="ss-carton">
-          <Box open={step >= item.open} out={step > item.open} />
-          <b>{item.name}</b>
-        </div>
-      );
     case 'meter':
       return (
         <div className="ss-meter">
@@ -214,8 +204,8 @@ export default function StoryClip({
   step: number;
   tall: boolean;
 }) {
-  const t = useT();
-  const { rects, frames, line, arc, middle, shot, hand } = useMemo(
+  const t = useWords();
+  const { rects, frames, line, arc, shot, hand } = useMemo(
     () => layOut(story, tall),
     [story, tall],
   );
@@ -244,25 +234,12 @@ export default function StoryClip({
       {story.cols.flat().map((item) => (
         <Thing
           key={item.id}
-          at={[rects[item.id].x, rects[item.id].y + (item.kind === 'folder' ? 8 : 0)]}
+          at={[rects[item.id].x, rects[item.id].y]}
           on={during(step, item.from, item.until)}
         >
           <Drawn item={item} step={step} />
         </Thing>
       ))}
-      {story.links?.map(
-        (link) =>
-          link.label && (
-            <Thing
-              key={`${link.from}${link.to}${link.label}`}
-              at={middle(link)}
-              on={during(step, link.on, link.until)}
-              className="ss-film-pill"
-            >
-              {t(link.label)}
-            </Thing>
-          ),
-      )}
       {story.flies?.map((fly) => (
         <Flyer
           key={`${fly.at}${fly.from}${fly.to}${fly.text}`}

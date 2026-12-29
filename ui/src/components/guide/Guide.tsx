@@ -7,7 +7,7 @@ import { CHAPTERS, type Film } from './clips';
 import { Stage } from './Stage';
 import StoryClip from './StoryClip';
 import { paced } from './story';
-import { usePlayer } from './usePlayer';
+import { clock, usePlayer } from './usePlayer';
 
 const REPO = 'https://github.com/runkids/skillshare';
 /** The page that says which file is for which computer */
@@ -16,16 +16,13 @@ const APP = 'https://skillshare.runkids.cc/docs/getting-started/desktop-app/';
 type T = ReturnType<typeof useT>;
 const linesOf = (t: T, id: string, film: Film) =>
   film.says.map((_, i) => t(`guide.say.${id}.${i + 1}`));
-const length = (cues: readonly number[]) => {
-  const seconds = Math.round(cues[cues.length - 1] / 1000);
-  return `0:${String(seconds).padStart(2, '0')}`;
-};
+const length = (cues: readonly number[]) => clock(cues[cues.length - 1]);
 
 function Player({ id, film, onBack }: { id: string; film: Film; onBack: () => void }) {
   const t = useT();
   const lines = useMemo(() => linesOf(t, id, film), [t, id, film]);
   const cues = useMemo(() => paced(film.cues, film.says, lines), [film, lines]);
-  const { step, playing, over, bar, end, seek, toggle } = usePlayer(cues);
+  const { step, playing, over, bar, end, toggle } = usePlayer(cues);
   const line = film.says.filter((from) => from <= step).length;
   const act = t(over ? 'explain.replay' : playing ? 'guide.pause' : 'guide.play');
   return (
@@ -67,14 +64,13 @@ function Player({ id, film, onBack }: { id: string; film: Film; onBack: () => vo
           {over ? <RotateCcw size={18} /> : playing ? <Pause size={18} /> : <Play size={18} />}
         </button>
         <input
-          ref={bar}
           type="range"
           min={0}
           max={end}
-          step={100}
+          step="any"
           defaultValue={0}
           aria-label={t('guide.position')}
-          onInput={(e) => seek(Number(e.currentTarget.value))}
+          {...bar}
         />
         <span>{length(cues)}</span>
       </div>

@@ -1,8 +1,8 @@
 import { FileText } from 'lucide-react';
-import { useT } from '../../i18n';
 import { Thing, World } from './Stage';
 import { Lines, ToolFile } from './parts';
 import { fan, shotAt } from './places';
+import { useWords } from './useWords';
 
 const TOOLS = [
   { target: 'claude', name: 'Claude', file: 'CLAUDE.md' },
@@ -16,7 +16,7 @@ const TOOLS = [
  * 7 out again  8 every tool has it  9 end
  */
 export default function InstructionsClip({ step, tall }: { step: number; tall: boolean }) {
-  const t = useT();
+  const t = useWords();
   const { tools, lines } = fan(tall);
   const rules = [t('extras.demo.shared1'), t('extras.demo.shared2'), t('extras.demo.own2')];
   const near = { at: [0, 0], zoom: tall ? 1.05 : 1.6 } as const;

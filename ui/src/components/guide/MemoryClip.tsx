@@ -1,8 +1,8 @@
 import { FileText } from 'lucide-react';
-import { useT } from '../../i18n';
 import { BigFolder, Flyer, Line, Thing, World, type Spot } from './Stage';
 import { Talk } from './parts';
 import { shotAt } from './places';
+import { useWords } from './useWords';
 
 /*
  * One tool is told something once. Another day another tool finds it in the notes, and does it.
@@ -10,7 +10,7 @@ import { shotAt } from './places';
  * 6 the note comes to it  7 it does as it says  8 the whole view  9 end
  */
 export default function MemoryClip({ step, tall }: { step: number; tall: boolean }) {
-  const t = useT();
+  const t = useWords();
   const at = (i: number): Spot => (tall ? [0, i * 250] : [i * 470, 0]);
   const [mid, end] = [at(1), at(2)];
   const zoom = tall ? 1.05 : 1.45;
@@ -31,7 +31,7 @@ export default function MemoryClip({ step, tall }: { step: number; tall: boolean
         <p className={step >= 3 ? 'on' : ''}>{t('memory.demo.saved')}</p>
       </Talk>
       <Thing at={mid} on={step >= 2}>
-        <BigFolder open={step === 2 || step === 6} name="Memory" />
+        <BigFolder open={step === 2 || step === 6} name={t('memory.title')} />
       </Thing>
       <Talk at={end} on={step >= 4} target="codex" name="Codex" day={t('memory.demo.later')}>
         <p className={`me ${step >= 5 ? 'on' : ''}`}>{t('memory.demo.task')}</p>

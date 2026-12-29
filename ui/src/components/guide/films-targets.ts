@@ -1,5 +1,5 @@
-import { Folder, FolderGit2, Puzzle, Target, Terminal } from 'lucide-react';
-import { skill, syncButton, thenSync, turn } from './kit';
+import { Folder, FolderGit2, Puzzle, RefreshCw, Target, Terminal } from 'lucide-react';
+import { saveThenSync, skill, thenSync, turn } from './kit';
 import { button, holder, row, sheet, swap, type Meter, type Story } from './story';
 
 const SOURCE = 'settings.mode.demo.from';
@@ -101,13 +101,13 @@ export const syncMode: Story = {
 
 /** What matches the pattern is left out of this tool, and of no other. */
 export const filter: Story = {
-  beats: [1000, 2000, 1000, 500, 2300, 2300, 1300],
-  says: [0, 3, 5, 6],
+  beats: [1000, 2000, 900, 500, 700, 400, 800, 500, 2300, 2300, 1300],
+  says: [0, 4, 9, 10],
   gap: 190,
   cols: [
     [
       holder('src', SOURCE, [skill('team-review'), skill('team-ship'), skill('legacy-ftp')]),
-      syncButton(3),
+      button('go', 'targetDetail.filter.done', 3, { from: 1, ...saveThenSync(4) }),
     ],
     [
       sheet(
@@ -119,7 +119,7 @@ export const filter: Story = {
           {
             says: [
               { text: 'legacy-ftp', icon: Puzzle, until: 2 },
-              { text: 'legacy-ftp', icon: Puzzle, from: 2, until: 4, tone: 'struck' },
+              { text: 'legacy-ftp', icon: Puzzle, from: 2, until: 8, tone: 'struck' },
             ],
           },
           row('targetDetail.exclude', { words: true, tone: 'dim', from: 1 }),
@@ -142,8 +142,8 @@ export const filter: Story = {
 
 /** The same skills under the names each choice gives them; the source stays as it is. */
 export const naming: Story = {
-  beats: [1700, 2400, 900, 500, 2200, 900, 500, 2600, 1400],
-  says: [0, 1, 3, 6],
+  beats: [1700, 2400, 900, 500, 700, 400, 700, 400, 2200, 900, 500, 700, 400, 700, 400, 2600, 1400],
+  says: [0, 1, 3, 10],
   gap: 90,
   cols: [
     [
@@ -151,16 +151,27 @@ export const naming: Story = {
       holder('repo', '_acme-skills', [skill('pdf')], { icon: FolderGit2, w: 250 }),
     ],
     [
+      sheet('mode', 'targets.col.mode', [row('copy', { control: { kind: 'radio', on: true } })], {
+        w: 210,
+      }),
       sheet(
         'pick',
         'targetDetail.naming',
         [
           row('flat', { control: { kind: 'radio', on: true, turns: [3] } }),
-          row('standard', { control: { kind: 'radio', press: 3, turns: [6] } }),
-          row('prefixed', { control: { kind: 'radio', press: 6 } }),
+          row('standard', { control: { kind: 'radio', press: 3, turns: [10] } }),
+          row('prefixed', { control: { kind: 'radio', press: 10 } }),
         ],
         { w: 210 },
       ),
+      button('go', 'common.save', 5, {
+        from: 4,
+        next: [
+          { from: 6, name: 'layout.nav.sync', icon: RefreshCw, press: 7 },
+          { from: 11, name: 'common.save', press: 12 },
+          { from: 13, name: 'layout.nav.sync', icon: RefreshCw, press: 14 },
+        ],
+      }),
     ],
     [
       holder(
@@ -168,13 +179,13 @@ export const naming: Story = {
         'Claude',
         [
           swap(
-            { text: 'frontend__dev', icon: Puzzle, from: 1, until: 4 },
-            { text: 'dev', icon: Puzzle, from: 4 },
+            { text: 'frontend__dev', icon: Puzzle, from: 1, until: 8 },
+            { text: 'dev', icon: Puzzle, from: 8 },
           ),
           swap(
-            { text: '_acme-skills__pdf', icon: Puzzle, from: 1, until: 4, wait: 0.12 },
-            { text: 'pdf', icon: Puzzle, from: 4, until: 7, wait: 0.12 },
-            { text: 'acme-skills-pdf', icon: Puzzle, from: 7 },
+            { text: '_acme-skills__pdf', icon: Puzzle, from: 1, until: 8, wait: 0.12 },
+            { text: 'pdf', icon: Puzzle, from: 8, until: 15, wait: 0.12 },
+            { text: 'acme-skills-pdf', icon: Puzzle, from: 15 },
           ),
         ],
         { tools: [{ id: 'claude' }], w: 270 },
@@ -191,17 +202,17 @@ const room: Meter = {
   parts: [
     { size: 26, from: 1 },
     { size: 24, from: 2, text: 'targetDetail.listing.status.within' },
-    { size: 26, from: 3, until: 6, tone: 'bad', text: 'targetDetail.listing.status.over' },
-    { size: 26, from: 6, text: 'targetDetail.listing.status.within' },
+    { size: 26, from: 3, until: 10, tone: 'bad', text: 'targetDetail.listing.status.over' },
+    { size: 26, from: 10, text: 'targetDetail.listing.status.within' },
   ],
   marks: [
     { at: 60, from: 0 },
-    { at: 88, from: 6 },
+    { at: 88, from: 10 },
   ],
 };
 /** Every description takes room in the tool's list; past the limit it cuts them, so raise it. */
 export const limit: Story = {
-  beats: [700, 1000, 1000, 2700, 900, 500, 2700, 1400],
+  beats: [700, 1000, 1000, 2700, 900, 900, 600, 400, 800, 500, 2700, 1400],
   says: [0, 3, 5],
   gap: 150,
   cols: [
@@ -217,11 +228,11 @@ export const limit: Story = {
               text: 'release',
               icon: Puzzle,
               from: 3,
-              until: 6,
+              until: 10,
               end: 'guide.demo.cut',
               endTone: 'bad',
             },
-            { text: 'release', icon: Puzzle, from: 6 },
+            { text: 'release', icon: Puzzle, from: 10 },
           ),
         ],
         { tools: [{ id: 'claude' }], w: 300 },
@@ -242,7 +253,7 @@ export const limit: Story = {
         ],
         { w: 330, from: 4 },
       ),
-      { ...syncButton(5), from: 4 },
+      button('go', 'common.save', 7, { from: 4, ...thenSync(8, 9) }),
     ],
   ],
   look: { 0: 'list room', 4: '' },
@@ -320,8 +331,8 @@ export const account: Story = {
 
 /** Written inside one tool, copied into the source, and then there for the others. */
 export const collect: Story = {
-  beats: [2000, 900, 500, 2400, 900, 500, 2400, 1400],
-  says: [0, 1, 6],
+  beats: [2000, 900, 500, 900, 500, 2400, 900, 500, 2400, 1400],
+  says: [0, 1, 8],
   gap: 120,
   cols: [
     [
@@ -330,7 +341,7 @@ export const collect: Story = {
         'Claude',
         [
           turn(
-            3,
+            5,
             { text: 'weekly-report', icon: Puzzle, end: 'guide.demo.onlyHere' },
             { end: undefined },
           ),
@@ -340,19 +351,24 @@ export const collect: Story = {
           w: 290,
         },
       ),
-      button('go', 'targetDetail.collect', 2, thenSync(4, 5)),
+      button('go', 'targetDetail.collect', 2, {
+        next: [
+          { from: 3, name: 'collectDialog.run.skill.one', count: 1, press: 4 },
+          ...thenSync(6, 7).next,
+        ],
+      }),
     ],
-    [holder('src', SOURCE, [skill('weekly-report', { from: 3, wait: 0.9 })], { w: 250 })],
-    ['codex', 'cursor'].map((id, i) =>
+    [holder('src', SOURCE, [skill('weekly-report', { from: 5, wait: 0.9 })], { w: 250 })],
+    ['codex', 'gemini'].map((id, i) =>
       sheet(
         id,
-        ['Codex', 'Cursor'][i],
-        [skill('weekly-report', { from: 6, wait: 0.5 + i * 0.15 })],
+        ['Codex', 'Gemini'][i],
+        [skill('weekly-report', { from: 8, wait: 0.5 + i * 0.15 })],
         { tool: id, w: 240 },
       ),
     ),
   ],
-  links: ['codex', 'cursor'].map((to, i) => ({ from: 'src', to, on: 6, wait: i * 0.15 })),
-  flies: [{ at: 3, from: 'claude.0', to: 'src.0', text: 'weekly-report', icon: Puzzle }],
+  links: ['codex', 'gemini'].map((to, i) => ({ from: 'src', to, on: 8, wait: i * 0.15 })),
+  flies: [{ at: 5, from: 'claude.0', to: 'src.0', text: 'weekly-report', icon: Puzzle }],
   look: { 0: '' },
 };
