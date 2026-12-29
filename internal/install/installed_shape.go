@@ -17,11 +17,17 @@ func keepInstalledShape(entry *MetadataEntry, source *Source, dir string) (bool,
 	if entry == nil || len(entry.FileHashes) == 0 || !source.IsGit() && !entry.leavesOutNestedSkills() {
 		return false, nil
 	}
-	nested := scanSkillFiles(dir, "", false, true)
+	if source.IsGit() && entry.Layout == LayoutSkillFile {
+		return true, keepOnlySkillFile(dir)
+	}
+	// Git installs made before dependency filtering recorded no layout.
+	// Only those installs treated dependencies as separate child skills.
+	legacy := source.IsGit() && entry.Layout == ""
+	nested := scanSkillFiles(dir, "", false, legacy)
 	if len(nested) == 0 {
 		return false, nil
 	}
-	if _, ok := entry.FileHashes["SKILL.md"]; ok && len(entry.FileHashes) == 1 && source.IsGit() && !source.HasSubdir() {
+	if _, ok := entry.FileHashes["SKILL.md"]; ok && len(entry.FileHashes) == 1 && legacy && !source.HasSubdir() {
 		return true, keepOnlySkillFile(dir)
 	}
 	removed := false

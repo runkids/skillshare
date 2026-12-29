@@ -2,6 +2,7 @@ package install
 
 import (
 	"maps"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -9,7 +10,7 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
-// Layouts a local-path install records in MetadataEntry.Layout.
+// Layouts an install records in MetadataEntry.Layout.
 const (
 	// LayoutSkillFile: only SKILL.md was copied. The dashboard installs the
 	// root of a directory that also holds child skills this way.
@@ -71,10 +72,10 @@ func CopiesSkillFileOnly(entry *MetadataEntry, source map[string]string) bool {
 	return false
 }
 
-// discoveredLocalLayout returns the layout a discovery install of skill
-// records for a local-path source, or "" when the source is not local.
-func discoveredLocalLayout(discovery *DiscoveryResult, skill SkillInfo) string {
-	if discovery.Source == nil || discovery.Source.Type != SourceTypeLocalPath {
+// discoveredLayout returns the layout a discovery install of skill
+// records for local paths and Git sources.
+func discoveredLayout(discovery *DiscoveryResult, skill SkillInfo) string {
+	if discovery.Source == nil || (discovery.Source.Type != SourceTypeLocalPath && !discovery.Source.IsGit()) {
 		return ""
 	}
 	excludes := descendantSkillPaths(discovery, skill)
@@ -106,10 +107,14 @@ func (e *MetadataEntry) LocalInstallFiles(source map[string]string) map[string]s
 	if !e.leavesOutNestedSkills() {
 		return source
 	}
+	hasSkill := func(dir string) bool {
+		_, ok := source[path.Join(dir, "SKILL.md")]
+		return ok
+	}
 	files := maps.Clone(source)
 	for rel := range source {
 		dir, ok := strings.CutSuffix(rel, "/SKILL.md")
-		if ok && !recordsFilesUnder(e.FileHashes, dir) {
+		if ok && !skillDependencyPath(dir, hasSkill) && !recordsFilesUnder(e.FileHashes, dir) {
 			maps.DeleteFunc(files, func(f, _ string) bool { return strings.HasPrefix(f, dir+"/") })
 		}
 	}

@@ -163,6 +163,23 @@ func (s *MetadataStore) pruneBaselines() {
 // order discovery reads them.
 var skillIgnoreFiles = []string{".skillignore", ".skillignore.local"}
 
+// skillDependencyPath applies the checkout's node_modules rule to slash
+// paths in a Git tree or a local file manifest. The root is ".".
+func skillDependencyPath(dir string, hasSkill func(string) bool) bool {
+	if !strings.Contains(dir, "node_modules") {
+		return false
+	}
+	inModules := false
+	for dir != "." {
+		inModules = inModules || path.Base(dir) == "node_modules"
+		dir = path.Dir(dir)
+		if inModules && hasSkill(dir) {
+			return true
+		}
+	}
+	return false
+}
+
 // SkillPathsInTree lists the skill folders of a repository from the output of
 // `git ls-tree -r -t -z`, by the rule skill discovery applies to a checkout
 // without following links: a folder with a SKILL.md, except under .git or a
@@ -194,18 +211,7 @@ func SkillPathsInTree(lsTree []byte, readIgnore func(oids map[string]string) (ma
 		skills[dir] = true
 	}
 	dirs = slices.DeleteFunc(dirs, func(dir string) bool {
-		if !strings.Contains(dir, "node_modules") {
-			return false
-		}
-		inModules := false
-		for dir != "." {
-			inModules = inModules || path.Base(dir) == "node_modules"
-			dir = path.Dir(dir)
-			if inModules && skills[dir] {
-				return true
-			}
-		}
-		return false
+		return skillDependencyPath(dir, func(parent string) bool { return skills[parent] })
 	})
 
 	found := slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool { return skippedDir(dir) })
