@@ -172,7 +172,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--global, -g` | Create in global config |
 
 :::note
-`--source` accepts a custom source in global mode. In project mode it must be a relative path inside the project root.
+In global mode, `extras init` resolves a relative `--source` from the current directory when you run it. If an older global extra still has a relative `source` in `config.yaml`, replace it with an absolute path or a path starting with `~/` before syncing. In project mode, use a relative path inside the project root.
 :::
 
 **Examples:**

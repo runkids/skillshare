@@ -113,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | 在 global 配置中创建 |
 
 :::note
-`--source` 仅在 global mode 下支持。Project mode 始终使用 `.skillshare/extras/<name>/` 作为 source 目录。
+全局模式下，`extras init` 会以运行时的目录解析相对的 `--source` 路径。如果旧版全局 extra 在 `config.yaml` 中的 `source` 仍是相对路径，请先改为绝对路径或以 `~/` 开头的路径，再执行同步。项目模式请使用项目根目录内的相对路径。
 :::
 
 **Examples:**

@@ -172,7 +172,7 @@ Trình hướng dẫn hỏi **Bạn muốn sync gì?** sau tên: **Thư mục** 
 | `--global, -g` | Tạo trong cấu hình toàn cục |
 
 :::note
-`--source` chấp nhận một source tùy chỉnh trong chế độ toàn cục. Trong chế độ dự án, nó phải là một đường dẫn tương đối bên trong thư mục gốc dự án.
+Ở chế độ toàn cục, `extras init` xác định đường dẫn tương đối của `--source` dựa trên thư mục hiện tại khi chạy lệnh. Nếu `source` của một extra toàn cục cũ trong `config.yaml` vẫn là đường dẫn tương đối, hãy đổi sang đường dẫn tuyệt đối hoặc đường dẫn bắt đầu bằng `~/` trước khi đồng bộ. Ở chế độ dự án, hãy dùng đường dẫn tương đối bên trong thư mục gốc dự án.
 :::
 
 **Ví dụ:**

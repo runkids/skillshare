@@ -113,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | グローバル設定内に作成 |
 
 :::note
-`--source` はグローバルモードでのみサポートされています。Project mode では常に `.skillshare/extras/<name>/` が Source ディレクトリとして使われます。
+グローバルモードでは、`extras init` は `--source` の相対パスを実行時のディレクトリを基準に解決します。古いグローバル extra の `source` が `config.yaml` で相対パスのままの場合は、同期前に絶対パスか `~/` で始まるパスに変更してください。プロジェクトモードでは、プロジェクトルート内の相対パスを使います。
 :::
 
 **例:**
