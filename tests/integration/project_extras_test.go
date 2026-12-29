@@ -86,20 +86,6 @@ func TestProjectExtras_ShowListsThem(t *testing.T) {
 	result.AssertOutputContains(t, "AGENTS.md")
 }
 
-// project remove takes the project's extras out of its folder.
-func TestProjectExtras_RemoveRestoresTheirTargets(t *testing.T) {
-	sb, _, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")
-	defer sb.Cleanup()
-	sb.RunCLI("sync", "--all").AssertSuccess(t)
-	assertLinkInto(t, filepath.Join(root, "AGENTS.md"), filepath.Dir(sb.SourcePath))
-
-	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
-
-	if _, err := os.Lstat(filepath.Join(root, "AGENTS.md")); !os.IsNotExist(err) {
-		t.Fatalf("project remove left AGENTS.md in the project (err %v)", err)
-	}
-}
-
 func TestProjectExtras_RemoveLocalOverrideClearsOnlyAddedTarget(t *testing.T) {
 	sb, extras, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: rules\n        targets:\n          - path: .claude/rules\n")
 	defer sb.Cleanup()
@@ -125,6 +111,20 @@ func TestProjectExtras_RemoveLocalOverrideClearsOnlyAddedTarget(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(local, "guide.md")); !os.IsNotExist(err) {
 		t.Fatalf("project remove left the local rules link (err %v)", err)
+	}
+}
+
+// project remove takes the project's extras out of its folder.
+func TestProjectExtras_RemoveRestoresTheirTargets(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	sb.RunCLI("sync", "--all").AssertSuccess(t)
+	assertLinkInto(t, filepath.Join(root, "AGENTS.md"), filepath.Dir(sb.SourcePath))
+
+	sb.RunCLI("project", "remove", "app", "--yes").AssertSuccess(t)
+
+	if _, err := os.Lstat(filepath.Join(root, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatalf("project remove left AGENTS.md in the project (err %v)", err)
 	}
 }
 

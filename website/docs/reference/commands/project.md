@@ -111,7 +111,9 @@ Removal deletes the project where it is saved. Removing a project from `config.y
 
 Removal detaches skills before removing the project. A whole-folder link is removed; merge-mode links become local copies while their source content exists; copy-mode files remain and their manifest is removed. A path still owned by a surviving enabled target is retained.
 
-Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <project>@<extra> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. What a remaining `config.yaml` declaration still delivers stays; a target only this machine's copy had is cleared. A dry run changes nothing and lists under `removed` each departing target that exists, even one holding nothing Skillshare placed.
+Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <project>@<extra> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
+
+Removal checks each extra target separately. If only the local override adds `.cursor/rules`, removing it clears that target and keeps the shared `.claude/rules` target. A dry run changes nothing and lists each existing target that would be detached under `removed`, even if it contains no files placed by Skillshare.
 
 Removal leaves the folder's entries under `mcp.projects` and `hooks.projects` in place and warns about each one. The dashboard's **Projects** page keeps listing the folder; remove it there again to delete those entries, or edit `config.yaml`.
 
