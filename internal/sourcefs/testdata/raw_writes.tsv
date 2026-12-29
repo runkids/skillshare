@@ -28,7 +28,6 @@ cmd/skillshare/new.go	cmdNew	os.RemoveAll	skillDir	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.WriteFile	gitkeep	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.WriteFile	skillFile	source-unmigrated
 cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	tsDir	backup
-cmd/skillshare/restore_tui.go	(restoreTUIModel).startDelete	os.RemoveAll	version.Dir	backup
 cmd/skillshare/target_project.go	targetAddProject	os.MkdirAll	absPath	target
 cmd/skillshare/ui.go	clearCurrentUIStateIfMatches	os.Remove	currentUIStateFile()	config
 cmd/skillshare/ui.go	openUILog	os.MkdirAll	dir	config
@@ -65,17 +64,22 @@ internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
-internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
-internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
-internal/backup/backup.go	createInDir	os.MkdirAll	timestampDir	backup
-internal/backup/backup.go	createInDir	os.MkdirTemp	backupDir	backup
-internal/backup/backup.go	createInDir	os.RemoveAll	stagingPath	backup
-internal/backup/backup.go	createInDir	os.Rename	stagingPath, backupPath	backup
+internal/backup/backup.go	(*Run).createInDir	os.Chmod	stagingPath	backup
+internal/backup/backup.go	(*Run).createInDir	os.MkdirAll	backupDir	backup
+internal/backup/backup.go	(*Run).createInDir	os.MkdirTemp	backupDir	backup
+internal/backup/backup.go	(*Run).createInDir	os.RemoveAll	stagingPath	backup
+internal/backup/backup.go	(*Run).publish	os.Chmod	lockPath	backup
+internal/backup/backup.go	(*Run).publish	os.MkdirAll	timestampDir	backup
+internal/backup/backup.go	(*Run).publish	os.Rename	stagingPath, backupPath	backup
 internal/backup/backup.go	removeDirIfEmpty	os.Remove	path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
 internal/backup/cleanup.go	cleanEmptyDirs	os.Remove	subPath	backup
+internal/backup/cleanup.go	cleanEmptyDirs	os.RemoveAll	subPath	backup
 internal/backup/delete.go	DeleteInDir	os.RemoveAll	path	backup
+internal/backup/delete.go	RemoveEntry	os.Remove	recordPath(filepath.Dir(dir), filepath.Base(dir))	backup
+internal/backup/delete.go	RemoveEntry	os.RemoveAll	dir	backup
+internal/backup/origin.go	(record).write	os.WriteFile	recordPath(snapshotDir, name)	backup
 internal/backup/restore.go	RestoreToPath	os.Rename	<ref>	target
 internal/backup/restore.go	restoreToPath	os.MkdirAll	parent	target
 internal/backup/restore.go	restoreToPath	os.MkdirTemp	parent	target
@@ -131,12 +135,11 @@ internal/config/save_candidate.go	WriteFile	os.WriteFile	path	config
 internal/config/save_candidate.go	replaceFile	os.OpenFile	tmpPath	config
 internal/config/save_candidate.go	replaceFile	os.Remove	tmpPath	config
 internal/config/save_candidate.go	replaceFile	os.Rename	tmpPath, dest	config
-internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
 internal/git/scope.go	DisableNestedRepo	os.Rename	gitDir, disabled	source-unmigrated
 internal/git/scope.go	InitScopeRepo	os.MkdirAll	dir	source-unmigrated
-internal/git/scope.go	PreviewStatus	os.MkdirTemp	""	tmp
-internal/git/scope.go	PreviewStatus	os.RemoveAll	tmp	tmp
-internal/git/scope.go	PreviewStatus	os.WriteFile	copied	tmp
+internal/git/scope.go	previewIndex	os.MkdirTemp	""	tmp
+internal/git/scope.go	previewIndex	os.RemoveAll	tmp	tmp
+internal/git/scope.go	previewIndex	os.WriteFile	copied	tmp
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	appendGitignoreLine	os.WriteFile	gitignore	source-unmigrated
@@ -188,6 +191,7 @@ internal/install/archive.go	(*archiveExtractor).add	os.MkdirAll	filepath.Dir(des
 internal/install/archive.go	(*archiveExtractor).add	os.OpenFile	dest	tmp
 internal/install/archive.go	memberContentHash	os.MkdirTemp	""	tmp
 internal/install/archive.go	memberContentHash	os.RemoveAll	dir	tmp
+internal/install/batch_update.go	discoverFolders	os.MkdirTemp	""	tmp
 internal/install/copy.go	copyDirWithState	os.MkdirAll	dstPath	source-unmigrated
 internal/install/copy.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/install/git_candidate.go	(*GitUpdateCandidate).Close	os.RemoveAll	c.tempDir	tmp
@@ -217,7 +221,6 @@ internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
 internal/install/install_apply.go	installFromLocal	os.MkdirAll	destPath	source-unmigrated
 internal/install/install_audit.go	cleanEmptyInstallParents	os.Remove	dir	agents
-internal/install/install_config.go	discoverConfigGroup	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
@@ -289,8 +292,9 @@ internal/memory/store.go	Write	os.CreateTemp	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.Remove	tmp.Name()	extras
 internal/oplog/oplog.go	Clear	os.Truncate	path	config
-internal/oplog/oplog.go	Write	os.MkdirAll	dir	config
-internal/oplog/oplog.go	Write	os.OpenFile	filepath.Join(dir, filename)	config
+internal/oplog/oplog.go	WriteWithLimit	os.MkdirAll	dir	config
+internal/oplog/oplog.go	appendEntry	os.OpenFile	path	config
+internal/oplog/oplog.go	lockPath	os.MkdirAll	locks	config
 internal/oplog/oplog.go	rewriteEntries	os.Create	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config

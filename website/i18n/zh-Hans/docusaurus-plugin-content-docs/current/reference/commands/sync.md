@@ -198,7 +198,7 @@ skillshare sync --json
 
 如果运行在向任何 Target 同步 skills 之前就停止（例如 skills Source 文件夹不存在），顶层的 `error` 会说明原因。在项目中，即使该文件夹不存在，`sync --all --json` 仍会同步 agents，并列在 `agents` 下。
 
-每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，或因为 [Source 文件夹为空](../targets/configuration.md#empty-source-folders)而保留的 skill。
+每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，或因为 [Source 文件夹为空或无法读取](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 会为每个代理 Target 输出一行，形状与 `details` 条目相同；该 Target 失败时会填入 `error`。如果运行在同步任何 Target 之前就停止（例如无法读取 agents Source），会填入顶层的 `error`。`sync --all --json` 会把同样的行加为 `agents`：
 
@@ -512,6 +512,8 @@ skills/                         ~/.cursor/skills/
 
 merge 和 copy 模式都会写入 `.skillshare-manifest.json` 来追踪受管理的 skills。
 在 copy 模式下，checksum 支持增量同步（未变更的 skills 会被跳过）；`--force` 会覆盖全部。
+
+当来源中的技能消失时，在 copy 和 merge 模式下，除非使用 `--force`，否则会保留已编辑或无法验证的技能副本。
 
 ### Symlink Mode
 

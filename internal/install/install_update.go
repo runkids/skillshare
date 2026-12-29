@@ -150,6 +150,9 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		return nil, err
 	}
 	if opts.DryRun {
+		if err := opts.CheckUpdate(source, destPath, recordedEntry(destPath, opts.SourceDir)); err != nil {
+			return nil, err
+		}
 		result.Action = "would reinstall from source"
 		return result, nil
 	}
@@ -172,6 +175,13 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		recordedSubdir = entry.Subdir
 	}
 
+	// An unchanged folder of skills is left alone here; the fetch that a
+	// repository's skills share does the same for them.
+	var unlessAt *MetadataEntry
+	if opts.UpdateAll && !opts.Reinstall && opts.MergeBase == nil && IsFolderInstall(destPath, entry) {
+		unlessAt = entry
+	}
+
 	// Install to temp location first.
 	// Force is NOT set: tempDest is fresh, so no overwrite needed.
 	// AuditOverride is forwarded so --force can still override the audit gate
@@ -191,11 +201,17 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 		AuditAcceptPath:  destPath,
 		skillFileOnly:    isSkillFileOnlyLocalInstall(source, destPath, opts.SourceDir),
 		recordedSubdir:   recordedSubdir,
+		unlessAt:         unlessAt,
 		noBaseline:       true,
 	})
 	if err != nil {
 		// Installation failed - original skill is preserved
 		return nil, err
+	}
+	if unlessAt != nil && innerResult.Action == "up-to-date" {
+		result.upstream = innerResult.upstream
+		result.Action = innerResult.Action
+		return result, nil
 	}
 	// Preserve metadata generated during the temp install, then write it against
 	// the real destination after the swap. Writing the temp install directly to
@@ -203,6 +219,12 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	updatedMeta := readTempUpdateMeta(tempDir)
 	if updatedMeta != nil {
 		updatedMeta.Locked = source.Locked
+		// A direct reinstall copies the whole tree. Resolve the selector before
+		// keepInstalledShape removes children: their names can affect the root.
+		if updatedMeta.SkillFilter == "" && entry != nil && entry.SkillFilter != "" && source.IsGit() &&
+			entry.Subdir == updatedMeta.Subdir && repoURLsMatch(entry.RepoURL, updatedMeta.RepoURL) {
+			updatedMeta.setSkillFilter(tempDest, discoverSkillsIn(tempDest, tempDest, true), opts.ParseOptions)
+		}
 		if !source.IsGit() && updatedMeta.Layout == LayoutDirectory && entry.leavesOutNestedSkills() {
 			updatedMeta.Layout = LayoutOwnFiles
 		}
@@ -221,10 +243,21 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// A branch or upstream commit that dropped SKILL.md would replace a skill
 	// with a plain folder.
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
-		return nil, fmt.Errorf("the new version has no SKILL.md; kept the installed skill")
+		if source.IsGit() && !holdsRenamedSkillFile(tempDest) {
+			return nil, errSkillFileGoneUpstream
+		}
+		return nil, errSkillFileGone
+	}
+	if opts.MergeBase == nil {
+		if err := opts.checkUpdateAll(destPath, tempDest, entry); err != nil {
+			return nil, err
+		}
 	}
 	// So would a source folder that was emptied, or is not mounted.
 	if !skillFileExists(tempDest) && !holdsSkill(tempDest) && holdsSkill(destPath, opts.SourceFollow) {
+		if opts.UpdateAll {
+			return nil, &FolderKeptError{Reason: "its source has no skills"}
+		}
 		return nil, fmt.Errorf("the source has no skills; kept the installed ones")
 	}
 	rel, err := filepath.Rel(opts.SourceDir, destPath)
@@ -259,6 +292,10 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 			}
 			result.Action = "up-to-date"
 			return result, nil
+		}
+		// tempDest is the merge now: a skill taken out here stays out of it.
+		if err := opts.checkUpdateAll(destPath, tempDest, entry); err != nil {
+			return nil, err
 		}
 		if err := checkMergeAdditions(filepath.ToSlash(rel), destPath, opts.MergeBase); err != nil {
 			return nil, err
@@ -308,6 +345,7 @@ func readTempUpdateMeta(tempDir string) *SkillMeta {
 		InstalledAt: entry.InstalledAt,
 		RepoURL:     entry.RepoURL,
 		Subdir:      entry.Subdir,
+		SkillFilter: entry.SkillFilter,
 		Version:     entry.Version,
 		TreeHash:    entry.TreeHash,
 		FileHashes:  entry.FileHashes,
@@ -387,6 +425,9 @@ func updateRepoRootOrchestrator(source *Source, destPath string, result *Install
 		result.AuditSkipped = innerResult.AuditSkipped
 		result.AuditThreshold = innerResult.AuditThreshold
 		result.Warnings = append(result.Warnings, innerResult.Warnings...)
+	}
+	if err := opts.checkUpdateAll(destPath, tempDest, nil); err != nil {
+		return true, err
 	}
 
 	if err := SwapStagedIntoSource(opts.SourceDir, tempDest, destPath, opts.SourceFollow); err != nil {

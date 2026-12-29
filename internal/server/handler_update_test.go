@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 )
 
@@ -177,6 +178,17 @@ func TestUpdateRegularSkill_LocallyModifiedIsSkippedWithoutForce(t *testing.T) {
 	result := s.updateRegularSkill("edited", skillPath, false, true, false)
 	if result.Action != "skipped" || !strings.Contains(result.Message, "(try force update)") {
 		t.Fatalf("got %q: %s, want skipped with a force hint", result.Action, result.Message)
+	}
+	s.skillsStore.Set("edited", &install.MetadataEntry{
+		Type:       "local",
+		Source:     t.TempDir(),
+		FileHashes: map[string]string{"SKILL.md": "sha256:original"},
+	})
+	for _, merge := range []bool{false, true} {
+		result := s.updateRegularSkill("edited", skillPath, false, true, merge)
+		if result.Action != "skipped" || result.Message != locallyModifiedLocalSource {
+			t.Fatalf("local path with merge=%t: got %+v", merge, result)
+		}
 	}
 }
 
@@ -667,5 +679,78 @@ func TestUpdateAgent_LocalFolder(t *testing.T) {
 	write(installed, "# mine\n")
 	if got := s.updateAgent("tutor", false, true, false); got.Action != "skipped" || !strings.Contains(got.Message, "cannot be merged (try force update)") {
 		t.Errorf("edited agent: %+v", got)
+	}
+}
+
+func TestUpdateAgent_MissingLocalNamesake(t *testing.T) {
+	s, _ := newTestServer(t)
+	pack := t.TempDir()
+	for _, n := range []string{"a", "b"} {
+		dir := filepath.Join(pack, "agents", n)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "helper.md"), []byte("# "+n), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := install.ParseSource(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discovery, err := install.DiscoverLocal(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range discovery.Agents {
+		if _, err := install.InstallAgentFromDiscovery(discovery, a, s.agentsSource(), install.InstallOptions{SourceDir: s.agentsSource()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.agentsStore = install.LoadMetadataOrNew(s.agentsSource())
+	if err := os.Remove(filepath.Join(pack, "agents", "b", "helper.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, force := range []bool{false, true} {
+		if got := s.updateAgent("b/helper", force, false, false); got.Action != "error" {
+			t.Errorf("force=%v: %+v", force, got)
+		}
+		if after, e := os.ReadFile(filepath.Join(s.agentsSource(), "b", "helper.md")); e != nil || string(after) != "# b" {
+			t.Errorf("agent=%q err=%v", after, e)
+		}
+	}
+}
+
+func TestUpdateAuditThresholdMatchesInstall(t *testing.T) {
+	s := &Server{cfg: &config.Config{Audit: config.AuditConfig{Profile: "strict"}}}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Errorf("global strict threshold = %s", got)
+	}
+	s.projectRoot = t.TempDir()
+	s.projectCfg = &config.ProjectConfig{}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Errorf("inherited threshold = %s", got)
+	}
+	s.projectCfg.Audit.BlockThreshold = "LOW"
+	if got := s.updateAuditThreshold(); got != "LOW" {
+		t.Errorf("project threshold = %s", got)
+	}
+}
+
+func TestProjectReloadInheritsAuditThreshold(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "global.yaml"))
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: skills\naudit:\n  profile: strict\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&config.ProjectConfig{}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{cfg: &config.Config{}, projectRoot: root}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Fatalf("threshold after reload = %q", got)
 	}
 }

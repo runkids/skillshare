@@ -29,7 +29,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -167,6 +167,7 @@ skillshare uninstall standalone-skill -G frontend -G backend --force
 
 # 重複項目會自動去除
 skillshare uninstall frontend/hooks -G frontend --force  # hooks 只會被移除一次
+skillshare uninstall frontend frontend/hooks --force  # 只移除一次 frontend，包含其中的 hooks
 ```
 
 ## 外掛 bundle 的 skill
@@ -257,7 +258,7 @@ skillshare uninstall my-skill -G frontend --force
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -276,8 +277,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 大批次會使用精簡格式：
@@ -293,8 +294,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 若要還原不小心解除安裝的 skill：
@@ -351,7 +352,7 @@ skillshare uninstall agents tutor reviewer -f  # 移除多個 agents
 skillshare uninstall agents --all              # 移除所有 agents
 ```
 
-Agent 解除安裝遵循與 skills 相同的 trash 保留行為（移到 trash，保留 7 天）。`--all` 會保留被 `.agentignore` 停用的 agents；要移除它們，請指定名稱或使用 `--group`。指定 agent 的路徑（`archive/reviewer`）或 flat name 時，一定會選中該 agent，即使它已停用；多個 agents 共用同一個 agent 名稱時，只寫名稱會優先選中已啟用的那個。背景說明見 [Agents](/docs/understand/agents)。
+Agent 解除安裝遵循與 skills 相同的 trash 保留行為（移到 trash，保留 7 天）。`--all` 會保留被 `.agentignore` 停用的 agents；要移除它們，請指定名稱或使用 `--group`。指定 agent 的路徑（`archive/reviewer`）或 flat name 時，會選中該 agent，即使它已停用；兩者都符合時，路徑優先；多個 agents 共用同一個 agent 名稱時，只寫名稱會優先選中已啟用的那個。背景說明見 [Agents](/docs/understand/agents)。
 
 ## 另見
 

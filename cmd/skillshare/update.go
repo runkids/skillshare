@@ -149,6 +149,7 @@ func cmdUpdate(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -203,7 +204,7 @@ func cmdUpdate(args []string) error {
 		return err
 	}
 	if opts.threshold == "" {
-		opts.threshold = cfg.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 	sourcePath := utils.ResolveSymlink(cfg.EffectiveSkillsSource())
 	walk := cfg.SkillsWalk()
@@ -240,7 +241,8 @@ func cmdUpdate(args []string) error {
 		// Recursive discovery for --all
 		scanSpinner := ui.StartSpinner("Scanning skills...")
 		walkRoot := sourcePath
-		nested := nestedInstalls(walkRoot, metaStore, walk)
+		repos, _ := install.GetTrackedRepos(walkRoot, walk)
+		nested := install.NestedInstalls(walkRoot, metaStore, repos)
 		err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
 			if err != nil || path == walkRoot {
 				return nil
@@ -307,7 +309,7 @@ func cmdUpdate(args []string) error {
 				continue
 			}
 
-			if isGroupDir(name, sourcePath, metaStore) {
+			if isGroupDir(name, sourcePath, metaStore, walk.Follow) {
 				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
@@ -420,7 +422,7 @@ func cmdUpdate(args []string) error {
 		}
 		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
 		if opts.jsonOutput {
-			r.resolveWarnings = resolveWarnings
+			r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 			return jsonWriteResult(&r, updateErr)
 		}
 		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
@@ -443,7 +445,7 @@ func cmdUpdate(args []string) error {
 	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
 
 	if opts.jsonOutput {
-		batchResult.resolveWarnings = resolveWarnings
+		batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)
 		return jsonWriteResult(&batchResult, batchErr)
 	}
 	return batchErr

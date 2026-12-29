@@ -297,6 +297,8 @@ export interface PluginCopy {
   reason?: PluginCopyReason;
   /** The file or tool the reason is about. */
   detail?: string;
+  /** The OMP target whose store keeps the copy. */
+  target?: string;
   error?: string;
 }
 

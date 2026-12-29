@@ -35,6 +35,8 @@ skillshare diff -p             # Project mode
 skillshare diff -g             # Force global
 ```
 
+Suggested commands keep an explicit `-g` or `-p`. For example, inside a project, follow `skillshare diff -g` with `skillshare sync --force -g` only if you intend to replace local copies in global targets. Omitting `-g` would sync the project instead.
+
 TUI features: left panel target list with status icons (`✓`/`!`/`✗`), right panel detail with categorized diffs. Enter expands file-level diff. `--stat` and `--patch` imply `--no-tui`.
 
 ## list
@@ -79,6 +81,8 @@ skillshare search <query> -n 10     # Limit results (default: 20)
 Diagnose configuration and environment issues. Also checks sync drift for skills, agents and extras, plus MCP servers, hooks and plugins (offline; `mcp check --live` and `plugin check` go further). A skills, agents or extras target folder that is, or sits under, a link to a missing place is an error; `sync` refuses it and never deletes the link, except where symlink mode replaces the target's own link. Remove a link an older sync left; ask before removing one the user made.
 
 In global and project mode, each first-level symlink or Windows junction in the skills source gets a line. With `follow_source_links` off (default) it is info: discovery does not follow it, so its contents are invisible to skillshare; set `follow_source_links: true` in the global or project config to follow such links one level. With it on, the line says `followed as a directory`, or warns `not followed: <reason>` (target missing, source root, or sync target overlap); target links behind an unavailable link are reported as kept, not as broken links to prune; while any link is unavailable, sync prunes nothing, so other broken links it would prune are reported as kept too. With no such links, it adds no output. In `doctor --json`, each link is an `undeclared_source_links` check with status `info` or `warning`.
+
+A first-level link to a folder, or to a missing place, in the agents source is info too: agent discovery never follows it, and `follow_source_links` does not apply to agents. Move the agent files into the agents source, or link each `.md` file instead. A link named `*.md` counts as an agent and gets no line. In `doctor --json`, each reported link is an `agents_source_links` check.
 
 In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed.
 

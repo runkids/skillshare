@@ -2,11 +2,9 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -22,29 +20,6 @@ type updateTarget struct {
 	isRepo bool                   // true for tracked repos (_-prefixed git repos)
 	meta   *install.MetadataEntry // cached metadata; nil for tracked repos
 	alone  bool                   // not updated from the fetch its repository's other skills share
-}
-
-// nestedInstalls maps each folder that holds a separate install to why it
-// cannot be updated, which would replace it whole.
-func nestedInstalls(root string, store *install.MetadataStore, walk sourcewalk.Options) map[string]*install.NestedSkillError {
-	installs := make(map[string]*install.MetadataEntry)
-	repos, _ := install.GetTrackedRepos(root, walk)
-	for _, rel := range repos {
-		installs[rel] = &install.MetadataEntry{Tracked: true}
-	}
-	for _, key := range store.List() {
-		rel := install.KeyToRelPath(key, store.Get(key))
-		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil && info.IsDir() {
-			installs[rel] = store.Get(key)
-		}
-	}
-	nested := make(map[string]*install.NestedSkillError)
-	for _, rel := range slices.Sorted(maps.Keys(installs)) {
-		for dir := path.Dir(rel); dir != "." && dir != "/" && nested[dir] == nil; dir = path.Dir(dir) {
-			nested[dir] = &install.NestedSkillError{Parent: dir, Child: rel, Bundle: installs[rel].Bundle, Tracked: installs[rel].Tracked}
-		}
-	}
-	return nested
 }
 
 type refusedFolders []updateJSONItem
@@ -78,30 +53,30 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 		// skill that is gone from this folder.
 		return updateTarget{}, false, ""
 	}
-	source, sourceErr := install.RecordedSource(entry, parseOpts)
-	if isFolder && sourceErr == nil && source.Type != install.SourceTypeLocalPath {
-		return updateTarget{}, false, "" // --all replaces only local folders
-	}
 	slashRel := filepath.ToSlash(rel)
 	var reason, advice string
 	if held := nested[slashRel]; held != nil {
 		reason = held.Error()
 	} else if isFolder {
-		from := ""
-		if sourceErr == nil {
+		from := "" // a repository's folder is compared again once it is fetched
+		if source, err := install.RecordedSource(entry, parseOpts); err == nil && source.Type == install.SourceTypeLocalPath {
 			from = source.Path
 		}
-		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow)
+		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow, hintFlag)
 	}
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""
 	}
-	*folders = append(*folders, updateJSONItem{Name: rel, Type: "skill", Status: "skipped", Error: reason})
-	warning := fmt.Sprintf("%s was not updated: %s", slashRel, reason)
-	if advice != "" {
-		warning += "; " + advice
-	}
+	item, warning := keptFolder(rel, &install.FolderKeptError{Reason: reason, Advice: advice})
+	*folders = append(*folders, item)
 	return updateTarget{}, false, warning
+}
+
+// keptFolder is the result item and the warning for a folder install that --all
+// left as it is.
+func keptFolder(name string, err *install.FolderKeptError) (updateJSONItem, string) {
+	return updateJSONItem{Name: name, Type: "skill", Status: "skipped", Error: err.Reason},
+		fmt.Sprintf("%s was not updated: %v", filepath.ToSlash(name), err)
 }
 
 // updatableItems is a source's tracked repos and updatable skills. They are
@@ -125,8 +100,9 @@ func (u *updatableItems) load() {
 		return
 	}
 	u.loaded = true
-	u.repos, _ = install.GetTrackedRepos(u.sourceDir, u.walks...)
-	u.skills, _ = install.GetUpdatableSkills(u.sourceDir)
+	u.repos, _ = updatableRepos(u.sourceDir, u.walks...)
+	skills, _ := install.GetUpdatableSkills(u.sourceDir)
+	u.skills = filterOutRepos(skills, u.repos)
 	u.store, _ = install.LoadMetadata(u.sourceDir)
 	u.named = make(map[string][]string, len(u.skills))
 	for _, s := range u.skills {
@@ -155,6 +131,13 @@ func (u *updatableItems) skillTarget(rel string) updateTarget {
 // byBasename searches nested skills and tracked repos by their directory
 // basename. Returns an error when zero or multiple matches found.
 func (u *updatableItems) byBasename(name string) (updateTarget, error) {
+	// An exact followed link wins over aliases such as _dev for dev,
+	// matching the project update resolver.
+	if len(u.walks) > 0 {
+		if rel, dir := findFollowedCheckout(u.sourceDir, name, u.walks[0].Follow); dir != "" {
+			return updateTarget{name: rel, path: dir, isRepo: true}, nil
+		}
+	}
 	u.load()
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
 	var matches []updateTarget
@@ -272,17 +255,22 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 }
 
 // isGroupDir checks if a name corresponds to a group directory (a container
-// for other skills). Returns false for tracked repos, skills with metadata,
-// and directories that are themselves a skill (have SKILL.md).
-func isGroupDir(name, sourceDir string, store *install.MetadataStore) bool {
+// for other skills). Returns false for tracked repos, followed linked checkouts,
+// skills with metadata, and directories that are themselves a skill (have SKILL.md).
+func isGroupDir(name, sourceDir string, store *install.MetadataStore, follow ...*sourcewalk.Follow) bool {
 	path := filepath.Join(sourceDir, name)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
 		return false
 	}
-	// Not a tracked repo
+	// Not a tracked repo or followed linked checkout
 	if install.IsTrackedCheckout(path) {
 		return false
+	}
+	if len(follow) > 0 {
+		if _, repoPath := findFollowedCheckout(sourceDir, name, follow[0]); repoPath != "" {
+			return false
+		}
 	}
 	// Not a skill with metadata
 	if entry := store.GetByPath(name); entry != nil && entry.Source != "" {

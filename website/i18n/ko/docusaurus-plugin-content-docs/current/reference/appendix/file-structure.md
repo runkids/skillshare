@@ -43,6 +43,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude용 Skill 백업
 │   │   ├── claude-agents/   # claude용 Agent 백업
+│   │   ├── .claude.origin.json # claude/ 백업의 원본 정보(백업마다 하나)
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -70,6 +71,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
 ├── logs/                    # 작업 로그 (JSONL)
 │   ├── operations.log       # install, sync, update 등
 │   └── audit.log            # 보안 Audit 스캔
+├── log-locks/               # 로그 변경용 잠금
 ├── listing/
 │   ├── state.json           # sync가 기록한 Agent skill 목록 키 (skills.listing_budget)
 │   ├── operation.lock       # 이 키를 한 번에 하나의 sync만 쓰게 함
@@ -189,6 +191,7 @@ ignore:
 | `not_installed` | `skillshare install`이 skill을 설치하지 못했을 때 설정되며, 설치에 성공하거나, 제거하거나 거부할 때까지 폴더가 없는 항목을 유지합니다 |
 | `installed_at`, `layout` | 설치 시각과 로컬 설치가 단일 파일인지 디렉터리인지 여부 |
 | `audit_accepted` | `--force`로 또는 대시보드의 Audit 페이지에서 수락한 audit 결과. 항목이 다시 작성되어도 유지됩니다 |
+| `installed_targets` | 폴더로 설치한 하위 skill을 포함해 설치된 skill의 dashboard 대상 설정입니다. 빈 목록은 모든 target을 허용합니다. |
 | `target_overrides` | Tracked 저장소 안의 Skill의 Targets. 저장소의 `SKILL.md`가 변경되지 않도록 여기에 보관되며, 빈 목록은 모든 Target을 뜻합니다. 이전 Dashboard가 설정했으며, Skills 페이지의 **Remove the targets limit**은 재정의를 빈 목록으로 설정합니다 |
 | `source_baselines` | 각 소스 저장소가 마지막 설치 또는 업데이트 시점에 가지고 있던 skill. `check`가 그 이후 추가된 skill을 판단하는 데 씁니다([upstream에 새로 추가된 Skill](/docs/reference/commands/check#new-skills-upstream)) |
 

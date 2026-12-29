@@ -1321,3 +1321,17 @@ func TestHandleExtrasCreate_SingleFileTargetHeld(t *testing.T) {
 		t.Errorf("extras after rejected create = %+v, want unchanged", s.cfg.Extras)
 	}
 }
+
+func TestExtrasRejectRelativeGlobalSource(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s, _ := newTestServerWithExtras(t, []config.ExtraConfig{{
+		Name: "rules", Source: "./rules", Targets: []config.ExtraTargetConfig{{Path: t.TempDir()}},
+	}}, "")
+	for method, path := range map[string]string{http.MethodGet: "/api/extras/diff", http.MethodPost: "/api/extras/sync"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, nil))
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "absolute") {
+			t.Errorf("%s: got %d %s", path, rr.Code, rr.Body.String())
+		}
+	}
+}

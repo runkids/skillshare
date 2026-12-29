@@ -257,6 +257,7 @@ A drive can also be mounted on the source folder itself or on a folder inside it
 - `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.
 - In symlink mode, where the whole source folder is linked, `target remove` refuses while any folder directly inside the source is empty. Delete a folder you no longer use, or add `--force`, which copies the other skills back.
 - A folder that holds any file, even a hidden one, is not empty.
+- A folder that cannot be read, for example because of its permissions, keeps its target links, copies and install metadata too. For skills and copied agents, the warning says `which cannot be read`. `--force` does not remove them, because what the folder holds is unknown. Make it readable first, then sync again, or delete it if you no longer use it.
 - An extra in `copy` mode is never pruned, so nothing changes for it. A flattened extra that is copied because file links are unavailable keeps its files only when its whole source folder is empty.
 
 #### Writes through the link
@@ -379,7 +380,7 @@ targets:
 
 `cli` changes only which program installs and removes plugins. Skills, agents and MCP servers are written to `config_dir` as before.
 
-`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin sync. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
+`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, and are plugin targets when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
 
 #### Instruction file {#target-instructions}
 
@@ -423,7 +424,7 @@ targets:
 ```
 
 Each entry is relative to the tool's folder: `~/.pi/agent` for pi in the global
-config, `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
+config (or the folder `PI_CODING_AGENT_DIR` names), `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
 absolute paths, `..`, and folders that link outside it are refused. The folder is the
 tool's own config folder, such as `~/.codex` for codex or an account's
 [`config_dir`](#agent-config-dir); when skillshare knows none, it is the folder above
@@ -626,7 +627,7 @@ Source Skills
 
 Both layers must pass (AND relationship). Config filters always take priority — even if a skill declares `targets: [claude]`, a config `exclude: [claude-*]` will still exclude it.
 
-**Cross-mode matching:** `targets: [claude]` matches both the global target `claude` and the project target `claude`, because they refer to the same AI CLI. See [supported targets](/docs/reference/targets/supported-targets).
+**Cross-mode matching:** `targets: [claude]` matches both the global target `claude` and the project target `claude`, because they refer to the same AI CLI. A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project, where both use `.agents/skills`, but not globally. See [supported targets](/docs/reference/targets/supported-targets).
 
 :::tip
 Use config filters (`include`/`exclude`) when the **consumer** wants to control what goes where. Use skill-level `targets` when the **author** knows the skill only works with specific AI CLIs.
@@ -741,12 +742,12 @@ Each entry in `targets` is a [supported target](./supported-targets.md) name. Sk
 
 - **Shared folders are written once.** Several tools read the same project folder (`cursor` and `codex` both read `.agents/skills`). They become one sync target.
 - **Names in output.** `sync`, `status`, `diff`, `doctor` and `backup` show a project's targets as `<name>@<target>`, for example `shop-web@claude`. `name` cannot contain `@`, `/` or `\`, and two projects cannot share one.
-- **Agents** are written only for tools that have a project agents folder. A project with `agents` and no `skills` syncs agents alone.
+- **Agents** are written only for tools that have a project agents folder. If `cursor` and `muse` are both listed, only the first one's agents folder is written. A project with `agents` and no `skills` syncs agents alone.
 - **A missing folder is skipped.** Global skill sync reports one warning with the number of missing project folders and never recreates a project you moved or deleted. Run `skillshare project list` to inspect the full list, or `skillshare project list --json` to read each entry's `missing` field.
 - **`target` and `collect` leave projects alone.** `skillshare target` lists and edits the `targets` section only, and `collect` does not pull a project's own skills into the source. Use [`skillshare project`](/docs/reference/commands/project) to add, edit, sync, or remove projects, or use the dashboard’s **Projects** page.
 - Skills with a `targets` frontmatter field are matched against the tool, so `targets: [claude]` reaches `shop-web@claude`.
 - **`git_exclude: true`** lists what sync delivers into the folder in the checkout's `.git/info/exclude`, so it stays out of `git status` on this machine. `false` turns it off for one project when [`projects_git_exclude`](#projects-git-exclude) is on. See [keep synced files out of git status](/docs/reference/commands/project#git-exclude).
-- **`extras`** are [extras](#extras) that belong to the project, with the same fields as a top-level one. `source` defaults to `projects/<name>` under the extras source, and a relative `source` resolves against the extras source. `targets` default to the folder, and a relative `path` resolves against it and cannot leave it. A directory extra cannot use `symlink` mode on the folder itself, since that would replace the folder with a link. They sync with the other extras (`sync --all`, `sync extras`) and with the project (`project sync`, `--sync`) as `<name>@<extra>`, for example `api-server@instructions`, and a project that declares only extras gets them too. A missing folder gets none. Renaming the project moves the default `source` with the name, so set `source` to keep one folder. They move with the project to this machine's registry and back (`project localize`, `project share`), `project show` lists them, and `project remove` takes them out of the folder. A top-level directory extra whose source folder holds a project extra's source would sync that project's files too, so sync refuses it; a top-level extra named `projects` does this unless one of them sets `source`. `skillshare extras` edits them by the name `<project>@<extra>`, and the dashboard in the project's **Extras** tab, with target paths relative to the project folder; see [Extras of a project](/docs/reference/commands/extras#project-extras).
+- **`extras`** are [extras](#extras) that belong to the project, with the same fields as a top-level one. `source` defaults to `projects/<name>` under the extras source, and a relative `source` resolves against the extras source. `targets` default to the folder, and a relative `path` resolves against it and cannot leave it. A directory extra cannot use `symlink` mode on the folder itself, since that would replace the folder with a link. They sync with the other extras (`sync --all`, `sync extras`) and with the project (`project sync`, `--sync`) as `<name>@<extra>`, for example `api-server@instructions`, and a project that declares only extras gets them too. A missing folder gets none. Renaming the project writes `source: projects/<old name>` on each extra that has no `source`, so it keeps its folder. A project later given the old name defaults to the same folder, so set `source` on one of them to keep them apart. They move with the project to this machine's registry and back (`project localize`, `project share`), `project show` lists them, and `project remove` takes them out of the folder. A top-level directory extra whose source folder holds a project extra's source would sync that project's files too, so sync refuses it; a top-level extra named `projects` does this unless one of them sets `source`. `skillshare extras` edits them by the name `<project>@<extra>`, and the dashboard in the project's **Extras** tab, with target paths relative to the project folder; see [Extras of a project](/docs/reference/commands/extras#project-extras).
 
 MCP servers for the same folders are listed under [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config), keyed by the same folder. A server set to `global: false` loads only in the folders that list it under `use`; see [Share a server with chosen projects](/docs/reference/commands/mcp#share-a-server-with-chosen-projects). For a step-by-step setup see [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config).
 
@@ -1029,7 +1030,7 @@ audit:
 | `strict` | `HIGH` | `global` | Stricter blocking for security-conscious teams |
 | `permissive` | `CRITICAL` | `legacy` | Advisory-only, minimal blocking |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flags → project config → global config → profile defaults.
 
@@ -1233,8 +1234,13 @@ skillshare sync
 ### Reset config
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# Backups of targets do not include config.yaml. Keep the original and restore your MCP, hooks, extras and filters before syncing.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

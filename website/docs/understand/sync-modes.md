@@ -126,8 +126,9 @@ Even when your AI CLI handles symlinks correctly, copy mode provides value:
 On each `skillshare sync`, the checksum of each source skill is compared to the value stored in the manifest:
 
 - **Same checksum** → skill is skipped (fast)
-- **Different checksum** → skill is overwritten with the new version
+- **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill writes `name:` in a form sync cannot restore, such as with a comment or a YAML tag. Check that copy, then run `sync --force` once.
 - **`--force`** → all managed skills are overwritten regardless of checksum
+- **Broken link in a source skill** → sync leaves that skill out with a warning that names the link, keeps any copy the target already has, and copies the other skills. A link that cannot be followed for another reason, such as missing permission, is handled the same way. While a skill is left out, sync also prunes no copies in that target and names the ones it kept, because one of them may be the old copy of a skill you moved. `--force` does not change this; fix or remove the link.
 
 ### Manifest lifecycle
 
@@ -190,7 +191,7 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. A copy whose `name:` copy mode rewrote for `prefixed` naming also counts as edited. If the same sync also changes `target_naming`, a copy gets a new entry name and is removed as an orphan, edited or not; the backup of a plain `sync` holds it.
+Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. If the same sync also changes `target_naming`, the entry names change: an unedited copy under its old name is removed as an orphan, and one that was edited or cannot be verified is kept.
 
 Switching to symlink mode replaces the whole target folder with a link. Links and unedited copies that skillshare made are dropped, and your own files move into the source. If a file in the target differs from the source's version, belongs to an edited copy of a skill you have since moved or uninstalled, or is a link to a folder outside the source, the sync stops before changing anything and names it. Copy your edits into the source and sync again, or run `sync --force` to keep the source's version. A link the source has nothing for must be removed by hand. A `name:` that copy mode rewrote for `prefixed` naming is not an edit, unless the source skill has changed since that copy was made. A `.git` folder in a copy is your own file: it moves into the source, and the sync stops if the source has one at that place.
 
@@ -315,10 +316,10 @@ targets:
 In both merge and copy modes, `sync` automatically prunes orphans:
 
 - **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
-- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
+- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare), unless copy mode left a skill out because of [a link that cannot be followed](#how-updates-work)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
-- **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. `sync --force` removes such a link: in merge mode always, in copy mode while the manifest still records its name
-- **Broken links pointing outside the source** are removed only when the manifest records them (for example, after the source moved); a broken link that another tool or you made is kept with a warning
+- **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. In merge and copy modes, `sync --force` only replaces a working external link when a selected skill needs that name.
+- **Broken links pointing outside the source** are removed if recorded in the manifest. For unrecorded broken links, merge mode warns and keeps them unless you use `--force`. Copy mode leaves them alone.
 
 This means that after `uninstall` + `sync`, even non-symlink residue (e.g., directories left from a previous `copy` mode) is safely cleaned up.
 

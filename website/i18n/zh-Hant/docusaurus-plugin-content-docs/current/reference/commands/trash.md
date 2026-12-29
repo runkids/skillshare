@@ -77,6 +77,8 @@ Trash
 
 ### restore
 
+CLI 會還原或刪除同名項目中最新的版本。儀表板只處理選取的版本。如果該版本已不存在，請重新整理清單。
+
 把最近一次 trash 中的版本還原回 source 目錄：
 
 ```bash
@@ -92,6 +94,8 @@ Next
 ```
 
 對於 agents，還原提示會建議改用 `skillshare sync agents`。
+
+從已解包的外掛取消勾選某個技能後，若從垃圾桶還原該技能，它會成為獨立技能。下次更新外掛時會保留它。
 
 `plugin-copies/` 之下的項目是 [`plugin prune`](./plugin.md#prune-copies) 移過來的 plugin 舊副本。它們與 skills 列在一起，`restore` 會把副本放回 Skillshare 的 state 資料夾，而不是 source，因此不需要 sync。
 

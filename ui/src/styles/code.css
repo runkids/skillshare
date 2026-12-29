@@ -89,7 +89,7 @@
   }
   .ss-pick {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 12px;
     padding: 12px 14px;
     border: var(--bw) solid var(--line-2);

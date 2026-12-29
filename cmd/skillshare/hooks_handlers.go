@@ -172,7 +172,7 @@ func runHooksImport(service *hooks.Service, o hooksOptions) error {
 	if o.from == "" {
 		return fmt.Errorf("usage: skillshare hooks import --from <agent> [--file <native file>] [name] [--dry-run]")
 	}
-	request := hooks.ImportRequest{From: o.from, Name: o.name}
+	request := hooks.ImportRequest{From: o.from, Name: o.name, Replace: o.replace, RequireCandidate: true}
 	if o.file != "" {
 		data, err := os.ReadFile(o.file)
 		if err != nil {
@@ -208,7 +208,7 @@ func runHooksImport(service *hooks.Service, o hooksOptions) error {
 		if o.file == "" {
 			adoptSource = c.Source
 		}
-		return finishHooksMutation(service, "hooks import", hooks.Mutation{Name: c.Name, Entry: &c.Entry, Replace: o.replace, Adopt: true, AdoptSource: adoptSource}, o)
+		return finishHooksMutation(service, "hooks import", hooks.Mutation{Name: c.Name, Entry: &c.Entry, Replace: o.replace, Adopt: true, AdoptSource: adoptSource, NativeImport: o.file == "" && o.replace}, o)
 	}
 	return fmt.Errorf("hook %q not found in %s", o.name, o.from)
 }

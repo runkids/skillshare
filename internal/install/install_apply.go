@@ -58,8 +58,14 @@ func hasWebURLMarker(webHost, raw string) bool {
 // Installs from before #859 recorded a single-slash source, which GitLab,
 // Bitbucket and file:// hosts also use for a repository of its own, so that
 // form counts only when the recorded repository and path agree.
-func isDiscoverySkillSource(entry *MetadataEntry, source *Source, skillPath string) bool {
-	if entry.Source == buildDiscoverySkillSource(source, skillPath) {
+func isDiscoverySkillSource(entry *MetadataEntry, source *Source, skillPath, projectRoot string) bool {
+	fullSource := buildDiscoverySkillSource(source, skillPath)
+	if source.Type == SourceTypeLocalPath && isLocalPath(entry.Source) {
+		if recorded, ok := RecordedLocalPath(entry.Source, projectRoot); ok {
+			return recorded == filepath.Join(source.Path, skillPath)
+		}
+	}
+	if entry.Source == fullSource {
 		return true
 	}
 	return entry.Source == source.Raw+"/"+skillPath &&
@@ -491,6 +497,38 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 			return &NestedSkillError{Parent: filepath.ToSlash(rel), Child: filepath.ToSlash(child), Bundle: entry.Bundle, Tracked: entry.Tracked}
 		}
 	}
+	if opts.Update && !opts.Force && !opts.Reinstall && opts.MergeBase == nil {
+		entry := store.GetExact(rel)
+		if entry == nil || entry.IsArchive() || entry.Tracked || (entry.RepoURL == "" && !entry.IsLocalSource()) {
+			return nil
+		}
+		// Legacy full clones may record only the root skill. Check the
+		// checkout itself before replacing it with a plain copy.
+		if !entry.IsLocalSource() && IsGitRepo(destPath) {
+			// Swapping out the directory also removes ignored files.
+			status, err := gitOutput(destPath, "status", "--porcelain", "--untracked-files=normal", "--ignored")
+			if err != nil {
+				return fmt.Errorf("cannot check local changes in %s: %w", rel, err)
+			}
+			if status != "" {
+				return fmt.Errorf("%s: uncommitted changes or ignored files; use --force to replace them", rel)
+			}
+			// A tag checkout can be detached with no remote branch reflog.
+			installed := installedCommit(entry)
+			if installed != "" {
+				if head, err := getGitFullHash(destPath); err == nil && strings.HasPrefix(head, installed) {
+					return nil
+				}
+			}
+			if !HasOwnCommits(destPath, installed, []string{"GIT_ALLOW_PROTOCOL=none"}) {
+				return nil
+			}
+		} else if !entry.LocallyModified(destPath, opts.SourceFollow) {
+			return nil
+		}
+
+		return fmt.Errorf("%s: local changes since install; use --force to replace them", rel)
+	}
 	return nil
 }
 
@@ -587,20 +625,27 @@ func installBySourceType(source *Source, destPath string, result *InstallResult,
 	}
 }
 
-func installFromLocal(source *Source, destPath string, result *InstallResult, opts InstallOptions) (*InstallResult, error) {
-	// Verify source exists
-	srcInfo, err := os.Stat(source.Path)
+// checkLocalSource reports why nothing can be installed from the local path.
+func checkLocalSource(path string) error {
+	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("source path does not exist: %s", source.Path)
+			return fmt.Errorf("source path does not exist: %s", path)
 		}
-		return nil, fmt.Errorf("cannot access source path: %w", err)
+		return fmt.Errorf("cannot access source path: %w", err)
 	}
-	if !srcInfo.IsDir() {
-		return nil, fmt.Errorf("source path is not a directory: %s", source.Path)
+	if !info.IsDir() {
+		return fmt.Errorf("source path is not a directory: %s", path)
 	}
-	if !installsSkill(source.Path) {
-		return nil, fmt.Errorf("no skill found in %s, so nothing was installed: a skill is a folder with a SKILL.md file; check the path, or name what to take from the folder with -s or -a", source.Path)
+	if !installsSkill(path) {
+		return fmt.Errorf("no skill found in %s, so nothing was installed: a skill is a folder with a SKILL.md file; check the path, or name what to take from the folder with -s or -a", path)
+	}
+	return nil
+}
+
+func installFromLocal(source *Source, destPath string, result *InstallResult, opts InstallOptions) (*InstallResult, error) {
+	if err := checkLocalSource(source.Path); err != nil {
+		return nil, err
 	}
 
 	if opts.DryRun {
@@ -674,6 +719,13 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 			return nil, fmt.Errorf("%w; the clone is left at %s: %v", err, destPath, removeErr)
 		}
 		return nil, err
+	}
+
+	if opts.unlessAt != nil {
+		if hash, err := getGitCommit(destPath); err == nil && opts.unlessAt.isAt(hash, destPath) {
+			result.Action = "up-to-date"
+			return result, nil
+		}
 	}
 
 	// Check for SKILL.md
@@ -763,20 +815,28 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	// Check if destination exists
 	stage := false
 	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
-		if !opts.Force && !opts.DryRun {
+		checkConflict := !opts.Force && !opts.DryRun
+		if checkConflict || opts.Update && discovery.Source.Type == SourceTypeLocalPath {
 			store := LoadMetadataOrNew(opts.SourceDir)
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)
-			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
-			if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
-				return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
+			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path, opts.AuditProjectRoot) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
+			// Keep each selected skill's portable source without changing the
+			// shared discovery root used by the next skill in the batch.
+			if knownUpdate && discovery.Source.Type == SourceTypeLocalPath && !filepath.IsAbs(meta.Source) {
+				fullSource, result.Source = meta.Source, meta.Source
 			}
-			if !knownUpdate {
-				if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir); err != nil {
-					return nil, err
+			if checkConflict {
+				if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
+					return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
 				}
+				if !knownUpdate {
+					if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir); err != nil {
+						return nil, err
+					}
+				}
+				// nil means empty/invalid dir — safe to overwrite, fall through.
 			}
-			// nil means empty/invalid dir — safe to overwrite, fall through.
 		}
 		if err := opts.checkReplacement(destPath); err != nil {
 			return nil, err
@@ -897,6 +957,28 @@ func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest strin
 	return nil
 }
 
+// Use the recorded source rather than a destination name supplied by an update.
+func (meta *SkillMeta) setSkillFilter(dir string, skills []SkillInfo, opts ParseOptions) {
+	if len(skills) < 2 {
+		return
+	}
+	rootName := filepath.Base(meta.Subdir)
+	if meta.Subdir == "" {
+		source, err := ParseSourceWithOptions(meta.Source, opts)
+		if err != nil {
+			return
+		}
+		rootName = source.Name
+	}
+	applySkillInstallNames(skills, dir, rootName)
+	for _, skill := range skills {
+		if skill.Path == "." {
+			meta.SkillFilter = skill.Name
+			return
+		}
+	}
+}
+
 func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, destPath, fullSource, fullSubdir string, opts InstallOptions) error {
 	source := &Source{
 		Type:     discovery.Source.Type,
@@ -911,6 +993,17 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	meta := NewMetaFromSource(source)
 	meta.Layout = discoveredLocalLayout(discovery, skill)
 	sourceRoot := discoverySourceRoot(discovery)
+	// The recorded URL can narrow discovery to a subtree. Resolve the root
+	// name among only its descendants, before --name changes the destination.
+	if discovery.Source.IsGit() {
+		if children := descendantSkillPaths(discovery, skill); len(children) > 0 {
+			scoped := []SkillInfo{{Path: "."}}
+			for rel := range children {
+				scoped = append(scoped, SkillInfo{Path: rel})
+			}
+			meta.setSkillFilter(filepath.Join(sourceRoot, fullSubdir), scoped, opts.ParseOptions)
+		}
+	}
 	if discovery.CommitHash != "" {
 		meta.Version = discovery.CommitHash
 	} else if hash, err := getGitCommit(sourceRoot); err == nil && discovery.Source.Type != SourceTypeArchive {
@@ -1060,6 +1153,12 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		}
 	}
 
+	if opts.unlessAt != nil && resolved == opts.unlessAt.Subdir && opts.unlessAt.isAt(commitHash, tempRepoPath) {
+		result.upstream = listUpstream(source, tempRepoPath)
+		result.Action = "up-to-date"
+		return result, nil
+	}
+
 	// Copy subdirectory to destination
 	if err := copyDirWithin(subdirPath, destPath, tempRepoPath, nil); err != nil {
 		return nil, fmt.Errorf("failed to copy skill: %w", err)
@@ -1095,7 +1194,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 func checkSkillFile(skillPath string, result *InstallResult) {
 	skillFile := filepath.Join(skillPath, "SKILL.md")
-	if _, err := os.Stat(skillFile); os.IsNotExist(err) {
+	if _, err := os.Stat(skillFile); os.IsNotExist(err) && !holdsSkill(skillPath) {
 		result.Warnings = append(result.Warnings, "no SKILL.md found in skill directory")
 	}
 }
@@ -1140,6 +1239,10 @@ func (d *DiscoveryResult) InstalledAgent(store *MetadataStore, key string, opts 
 		files[discoveredAgentFile(d, d.Agents[i])] = true
 	}
 
+	// A local install names a specific file. A namesake is not evidence of a move.
+	if entry.IsLocalSource() {
+		return nil
+	}
 	name := path.Base(key)
 	taken := map[string]bool{}
 	for otherKey, file := range d.otherInstalledFiles(store, entry, opts) {

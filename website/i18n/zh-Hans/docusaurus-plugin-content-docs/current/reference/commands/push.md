@@ -29,11 +29,17 @@ skillshare push --dry-run        # 预览
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+未跟踪的 `.skillignore.local` 和 `.agentignore.local` 只保留在本机。Git 已跟踪的文件仍会提交更改。即使是预演，也请先解决合并冲突。
+
+Skillshare 会跳过 Python 缓存（`__pycache__/` 和 `*.pyc`），不会显示忽略警告。下次提交会停止跟踪符合这些规则的普通文件，并保留本地副本。其他机器拉取时可能会删除这些副本。
+
+如果 Git 忽略了技能文件夹内未跟踪的文件，警告会列出最多五个路径，预演时也会显示。这些文件只保留在本机。如果其他机器需要这些文件，请检查技能的 `.gitignore` 和 Git 全局忽略规则。
 
 ## 选项
 
@@ -90,6 +96,8 @@ skillshare push --dry-run
 ```
 
 ## 冲突处理
+
+Git 报告 `fetch first` 或 `non-fast-forward` 时，请先拉取远程的新提交。如果看到 `[remote rejected]`，请查看错误消息上方的服务器说明。拉取无法解除分支保护或文件大小限制。
 
 如果 remote 有更新的 commit：
 

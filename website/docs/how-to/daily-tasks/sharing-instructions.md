@@ -89,7 +89,7 @@ skillshare knows these instruction files:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (first 6,000 characters) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
-With `XDG_CONFIG_HOME` or a tool's own folder variable such as `OPENCODE_CONFIG_DIR` set, some `~/.config` paths above move, such as OpenCode's; see [Targets under `~/.config`](../../reference/targets/supported-targets.md#targets-under-config).
+With `XDG_CONFIG_HOME` or a tool's own folder variable such as `OPENCODE_CONFIG_DIR` set, some paths above move, such as OpenCode's `~/.config/opencode/AGENTS.md` and, with `CLAUDE_CONFIG_DIR`, `~/.claude/CLAUDE.md`; see [Targets under `~/.config`](../../reference/targets/supported-targets.md#targets-under-config) and [Each tool's own folder variable](../../reference/targets/supported-targets.md#tool-folder-variables).
 
 A [second account](../../reference/targets/configuration.md#agent-config-dir) of
 Claude, Codex or Pi reads the same file inside its own config directory, for example
@@ -118,6 +118,8 @@ Some tools, such as Cline and the Warp Agent CLI, read `~/.agents/AGENTS.md` its
 Codex, Gemini CLI and Pi read their own file.
 
 ## Convert CLAUDE.md to AGENTS.md
+
+If `~/.codex/AGENTS.md` links to `~/.claude/CLAUDE.md`, the dashboard lists Codex as a reader even if it isn't configured. It disables import for that global file because Codex would read only the import line.
 
 Click **Convert…** on the target's tab to make its content readable by other tools.
 The button appears when the file has content to move and isn't already an
@@ -245,8 +247,7 @@ blocked for targets that do not follow `@` imports.
 
 When you switch between `import`, `prepend`, `append`, `symlink` and `copy` for a target or another location, compare the before and after text in the dialog. Skillshare writes only after confirmation. On the target page, **Change** keeps `prepend` or `append` when you select another shared file.
 
-Switching back to `import` restores your last content from `import` mode (or the
-pre-attach content if you have not used `import`), plus the import block.
+When you switch to a link or copy and back to `import`, `prepend` or `append`, the file keeps your latest text outside the managed block.
 A mode change also removes what the previous mode wrote: switching from `import` to
 `prepend` drops the `@` line, switching from `prepend` or `append` to `import` drops the
 block, and switching from `copy` to a block mode rebuilds your own file instead of

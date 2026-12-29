@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -87,6 +88,16 @@ func printInitUsage() {
 	)
 }
 
+func appendInitTargets(targets []string, value string) []string {
+	for _, name := range strings.Split(value, ",") {
+		name = strings.TrimSpace(name)
+		if name != "" && !slices.Contains(targets, name) {
+			targets = append(targets, name)
+		}
+	}
+	return targets
+}
+
 func parseInitArgs(args []string) (*initOptions, error) {
 	opts := &initOptions{}
 
@@ -120,7 +131,8 @@ func parseInitArgs(args []string) (*initOptions, error) {
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("--targets requires a comma-separated list")
 			}
-			opts.targetsArg = args[i+1]
+			targets := appendInitTargets(nil, opts.targetsArg)
+			opts.targetsArg = strings.Join(appendInitTargets(targets, args[i+1]), ",")
 			i++
 		case "--all-targets":
 			opts.allTargets = true
@@ -302,7 +314,7 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 		if err != nil {
 			return true, err
 		}
-		if err := switchGitRootScope(cfg, opts.gitRootScope, opts.dryRun); err != nil {
+		if err := switchGitRootScope(cfg, opts); err != nil {
 			return true, err
 		}
 		if opts.remoteURL == "" {
@@ -326,7 +338,7 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 		if opts.noGit {
 			ui.Row(ui.MarkNone, "Git", "skipped"+ui.DimText(" · --no-git"), gitRowWidth)
 		} else {
-			doGitInitIfAbsent(gitRoot, scope, opts.dryRun)
+			doGitInitIfAbsent(gitRoot, scope, opts)
 			if opts.dryRun {
 				printSourceLinkWarnings(gitRoot, cfg.EffectiveSkillsSource(), "init", nil)
 			}
@@ -360,10 +372,11 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 // switchGitRootScope is the headless counterpart to POST /api/git/root.
 // It reuses a repo at or above the selected directory, or initializes one
 // if needed, and saves git_root without moving the existing repo.
-func switchGitRootScope(cfg *config.Config, scope string, dryRun bool) error {
+func switchGitRootScope(cfg *config.Config, opts *initOptions) error {
+	scope := opts.gitRootScope
 	dir := config.ScopeDir(cfg, scope)
-	doGitInitIfAbsent(dir, scope, dryRun)
-	if dryRun {
+	doGitInitIfAbsent(dir, scope, opts)
+	if opts.dryRun {
 		ui.Row(ui.MarkNone, "Git root", "would set to "+scope, gitRowWidth)
 		fmt.Println()
 		ui.DryRun()
@@ -446,7 +459,7 @@ func performFreshInit(opts *initOptions, home string) (*initResult, error) {
 			}
 		}
 	}
-	printInitNext(p, synced, interactive)
+	printInitNext(p, res, synced, interactive)
 	return res, nil
 }
 
@@ -555,23 +568,23 @@ func logInitOp(cfgPath string, targetsAdded int, sourceCreated bool, gitInit boo
 // prints when it changes git on an existing setup.
 var gitRowWidth = ui.RowWidth("Git root")
 
-func doGitInitIfAbsent(gitRoot, scope string, dryRun bool) {
+func doGitInitIfAbsent(gitRoot, scope string, opts *initOptions) {
 	if hasGitDir(gitRoot) {
 		ui.Row(ui.MarkNone, "Git", "already set up in "+shortenPath(gitRoot), gitRowWidth)
 		// Still ensure the scope-aware .gitignore (e.g. config.yaml at root scope).
-		if !dryRun {
+		if !opts.dryRun {
 			if err := gitops.WriteScopeGitignore(gitRoot, scope); err != nil {
 				ui.Warning("Failed to update .gitignore: %v", err)
 			}
 		}
 		return
 	}
-	if dryRun {
+	if opts.dryRun {
 		ui.Row(ui.MarkNone, "Git", "would initialize in "+shortenPath(gitRoot), gitRowWidth)
 		return
 	}
 
-	identitySet, err := gitops.InitScopeRepo(gitRoot, scope)
+	identitySet, err := gitops.InitScopeRepo(gitRoot, scope, opts.remoteURL != "")
 	if err != nil {
 		ui.Warning("Failed to initialize git: %v", err)
 		return
@@ -608,14 +621,8 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 		return err
 	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
-	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
-	addCmd.Dir = sourcePath
-	if out, err := addCmd.CombinedOutput(); err != nil {
-		trimmed := strings.TrimSpace(string(out))
-		if trimmed == "" {
-			return fmt.Errorf("git add failed")
-		}
-		return fmt.Errorf("git add failed: %s", trimmed)
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
+		return err
 	}
 
 	// Determine commit message based on content
@@ -625,7 +632,7 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	}
 	hasSkills := false
 	for _, e := range entries {
-		if e.Name() != ".git" && e.Name() != ".gitignore" {
+		if e.Name() != ".git" && e.Name() != ".gitignore" && e.Name() != ".gitattributes" {
 			hasSkills = true
 			break
 		}
@@ -778,8 +785,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 	}
 	if !hasRemoteSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkNone, "Pull", "remote has no skills", gitRowWidth)
-		return false
+		ui.Row(ui.MarkNone, "Pull", "remote has commits but no top-level folders", gitRowWidth)
+		ui.Next("skillshare pull", "merge the remote history before pushing")
+		return true
 	}
 
 	hasLocalSkills, err := gitops.HasLocalContent(sourcePath)
@@ -791,10 +799,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 
 	if hasLocalSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have skills", gitRowWidth)
+		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have files", gitRowWidth)
 		ui.Next(
 			"skillshare pull", "merge both",
-			"skillshare push", "keep this machine's skills",
 			"skillshare pull --force", "replace them with the remote's",
 		)
 		return true

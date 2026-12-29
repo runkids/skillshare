@@ -72,11 +72,13 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 在 **讓目標讀這些筆記** 選 **接上** 或 **設定**，選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 若同時讀到兩種模式（`mixed_modes`），請在 **Extras → AGENTS.md** 從其中一個檔案移除整段 `skillshare:memory`（含頭尾標記），只留一份。 保留其他內容與指派，修改前會備份。
 
-先接上至少一個目標，再選 **記憶工具 → 確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
+先接上至少一個目標，再選 Memory 分頁最上方的 **確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
 
-**記憶工具 → 複製指引** 會複製第一個已設定的模式，預設為 `passive`。想指定模式可在連接視窗選擇，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
+在 **讓目標讀這些筆記** 開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
 ### `extras init`
+
+全域模式下，CLI 會將目標相對路徑轉成以目前目錄為基準的絕對路徑儲存。在儀表板或設定檔中，請使用絕對路徑或以 `~/` 開頭的路徑。
 
 建立新的 extra 資源類型。
 
@@ -111,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | 在 global 設定中建立 |
 
 :::note
-`--source` 只在 global mode 中支援。Project mode 一律使用 `.skillshare/extras/<name>/` 作為 source 目錄。
+全域模式下，`extras init` 會以執行時的目錄解析相對的 `--source` 路徑。若舊版全域 extra 在 `config.yaml` 中的 `source` 仍是相對路徑，請先改為絕對路徑或以 `~/` 開頭的路徑，再執行同步。專案模式請使用專案根目錄內的相對路徑。
 :::
 
 **Examples:**
@@ -203,7 +205,7 @@ skillshare extras source            # 顯示目前的值
 skillshare extras source <path>     # 設定新的值
 ```
 
-不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。帶路徑參數時，會更新 global 設定中的 `extras_source`。
+不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。指定路徑時，如果已設定 `sources.extras`，就會更新該欄位，否則會更新 `extras_source`。執行 `skillshare extras source '~/shared'` 時，skillshare 會將 `~` 展開為家目錄。
 
 檔案不會被搬移，請自行搬移。如果之後舊資料夾仍然存在，請執行 `skillshare sync extras --force`：一般的 sync 會保留指向舊資料夾的連結，就像保留任何指向 source 以外的連結一樣。
 
@@ -366,6 +368,8 @@ skillshare extras remove app@rules --prune
 | `copy` | 逐檔複製；source 中指向資料夾的連結會略過並顯示警告 |
 | `symlink` | 整個目錄的 symlink |
 | `import` | 僅限[單一檔案 extra](#single-file-extras)：在 target 檔案中加入一行 `@<source file>` |
+
+extra 不能將另一個目錄型 extra 的來源資料夾、`symlink` 目標或兩者下的子資料夾設為目標。即使連結尚未建立或使用 `--force`，這項限制仍然適用。請選擇其他目標，避免私人檔案被同步到另一個 extra 的目的地。
 
 在沒有開啟開發人員模式的 Windows 上，`merge` 會改為複製每個檔案，而不是連結它，`sync` 會印出 `file links need Windows Developer Mode; copying instead`。之後 `extras list` 與 `status` 會把該 target 顯示為 `copy`。這些複本會被追蹤，所以之後的 sync 會更新並清理它們、保留你自己的檔案，並在檔案連結可用後換成連結。請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
@@ -559,7 +563,7 @@ Claude Code 讀取的是 `CLAUDE.md` 而不是 `AGENTS.md`，而匯入正是它�
 
 設定了 `file` 的 extra 只會同步 source 目錄中的一個檔案，而不是整個目錄。每個 target 會收到
 `<path>/<as>`，其中 `as` 預設為 `file` 的名稱。任何從固定路徑讀取單一檔案的工具都可以使用。例如 Pi
-會把 `~/.pi/agent/APPEND_SYSTEM.md` 附加到它的 system prompt；你可以把這段文字以
+會把 `~/.pi/agent/APPEND_SYSTEM.md`（或 `PI_CODING_AGENT_DIR` 所指資料夾中的同名檔案）附加到它的 system prompt；你可以把這段文字以
 `system.md` 放在 dotfiles 中，再連結過去：
 
 ```yaml
@@ -623,6 +627,7 @@ extras:
 - 當連結被換成內容不同的一般檔案，或受管理的複本被修改時，`extras list` 會顯示 `modified`。
 - 把 target 從 `merge`、`symlink` 或 `copy` 切換為 `import` 時，會放回上次在 `import` mode
   的自有內容（包括空內容）；若未用過則使用連接前的內容，再加上 import 區塊。修改過的複本會先保存為 drift backup。
+- 還原記錄使用絕對路徑。重新命名專案資料夾前，請先移除會取代檔案的單檔 extra。若已在同一個上層目錄中改名，且未修改的副本或受管理的連結符合可能的舊還原記錄，同步和移除都會停止。請檢查列出的備份。確認舊路徑正確且未被占用後，將資料夾改回原名，再重新執行移除。Skillshare 不會自動還原其他路徑的備份。
 - `extras remove` 與 `--remove-target --prune` 會還原每個 target 檔案：移除連結、複本或 import 那一行，
   並放回第一次 sync 前原本的檔案或 symlink（若原本沒有，就不留檔案）。`modified` 的 target
   會先保存為 drift backup。不加 `--prune` 的 `--remove-target` 會保留單一檔案 target，停止管理並忘掉還原點。之後的 sync 不會清理它；重新連接才會記錄新的還原點。
@@ -633,6 +638,12 @@ extras:
 則出現在 **資料夾與檔案**。在那裡，**新增 Extra** 可選擇 **資料夾** 或 **單一檔案**，每個 target 都有 **檔名**，
 單一檔案可以使用 `merge`、`copy` 或 `import`。單一檔案的 **名稱** 會跟著檔名去掉副檔名自動填入
 （`APPEND_SYSTEM.md` 會填成 `APPEND_SYSTEM`），直到你自己輸入名稱為止。Dashboard 不會編輯檔案內容，請直接編輯 source 檔案。
+
+### `prepend` / `append`
+
+在 `prepend` 或 `append` 模式下，手動編輯的區塊會標成 `modified`，同步與兩種模式間的切換都會停止。若區塊經過手動編輯，改用 `import` 時預覽和同步也會停止。請先將修改存到來源，再移除區塊。切換到 `copy`、`merge` 或 `symlink` 若會移除手改區塊，一般檔案會先收到警告並備份，預覽只會警告。若是符號連結，預覽、同步與還原都會停止，以保留連結指向的檔案內容。
+
+先把要保留的修改複製到來源檔，再從目標檔移除整個區塊（含首尾標記），然後重新同步。
 
 ### 一個資料夾、多個檔案
 

@@ -13,6 +13,8 @@
 
 Distribute skills from source to all targets using each target's sync mode (`merge` / `copy` / `symlink`).
 
+A single name such as `targets: cursor` means the same as `targets: [cursor]`. In merge and copy modes, if sync detects an unreadable `targets` field or `targets: ["*"]` on a skill or agent, it warns and keeps existing entries without adding new ones. Symlink mode links the entire directory.
+
 ```bash
 skillshare sync                # Execute (auto-detects mode)
 skillshare sync --all          # Sync skills + agents + extras + MCP + hooks
@@ -30,7 +32,7 @@ In project mode, adoption updates only the moved declared skill's config entry,
 ignore rule and existing lock pin. A stale record without a move leaves those
 files unchanged; unrelated remote installs are not added to the project manifest.
 
-Sync runs every target. A target whose sync fails, or whose own settings are invalid (for example a skills path that is a file), is reported as failed and skipped; the rest still sync and the command exits non-zero. Links and copies of skills, agents and extras whose source folder is empty are kept with a warning, because the folder's drive may not be connected: ask the user whether they deleted the files before you delete that folder or sync with `--force` (`sync --force` covers skills only; agents and extras need `sync agents --force` or `sync extras --force`, with the same `-g` or `-p`). Config-wide problems (source, global `mode`/`target_naming`, `git_root`, extras) still stop sync before any target runs. Under `target_naming: standard`, a skill name must equal its directory name and use at most 64 lowercase letters (any script), digits and single hyphens, with no leading or trailing `-` and no underscores; other skills are warned and skipped. Skills that share a name sync under their full path names (`_team-a__ui`, `_team-b__ui`) instead, and a skill at the top of the source keeps its name; if a full path name is itself another skill's name, that skill is warned and skipped. To give each its own name, rename one (its folder and its `name:`) or adjust filters. `target_naming: prefixed` (copy mode only; merge or symlink targets fail validation, and `status` and `doctor` flag them before sync, `target list` too for targets under `targets:`, with the fix `mode: copy`) applies the same rules except that `name:` need not match the directory (sync lists such skills), then names each skill inside a tracked repo `<repo>-<name>` (repo folder without `_`, e.g. `mattpocock-skills-prototype`) in both the folder and the copy's `name:`, so same-named skills from different repos both sync; a name already starting with the repo is kept, and prefixed names over 64 characters are skipped. Switching between namings renames managed entries in place. From `prefixed` to `flat` that includes a skill whose `name:` differs from its directory; `standard` skips such a skill and its copy is pruned.
+Sync runs every target. A target whose sync fails, or whose own settings are invalid (for example a skills path that is a file), is reported as failed and skipped; the rest still sync and the command exits non-zero. Links and copies of skills, agents and extras whose source folder is empty are kept with a warning, because the folder's drive may not be connected: ask the user whether they deleted the files before you delete that folder or sync with `--force` (`sync --force` covers skills only; agents and extras need `sync agents --force` or `sync extras --force`, with the same `-g` or `-p`). A source folder that cannot be read keeps them too, with `--force` as well (sync warns for skills and copied agents, not for extras): fix its permissions or its drive, then sync again. Config-wide problems (source, global `mode`/`target_naming`, `git_root`, extras) still stop sync before any target runs. Under `target_naming: standard`, a skill name must equal its directory name and use at most 64 lowercase letters (any script), digits and single hyphens, with no leading or trailing `-` and no underscores; other skills are warned and skipped. Skills that share a name sync under their full path names (`_team-a__ui`, `_team-b__ui`) instead, and a skill at the top of the source keeps its name; if a full path name is itself another skill's name, that skill is warned and skipped. To give each its own name, rename one (its folder and its `name:`) or adjust filters. `target_naming: prefixed` (copy mode only; merge or symlink targets fail validation, and `status` and `doctor` flag them before sync, `target list` too for targets under `targets:`, with the fix `mode: copy`) applies the same rules except that `name:` need not match the directory (sync lists such skills), then names each skill inside a tracked repo `<repo>-<name>` (repo folder without `_`, e.g. `mattpocock-skills-prototype`) in both the folder and the copy's `name:`, so same-named skills from different repos both sync; a name already starting with the repo is kept, and prefixed names over 64 characters are skipped. Switching between namings renames managed entries in place. From `prefixed` to `flat` that includes a skill whose `name:` differs from its directory; `standard` skips such a skill and its copy is pruned.
 
 ### Sync modes (quick reference)
 
@@ -145,6 +147,12 @@ target, and the `name:` in its `SKILL.md` to match, to collect it.
 
 ## commit and Git scope
 
+If Git ignores untracked files inside skill folders, the warning lists up to five paths, even on a dry run. These files stay local. Check the skill’s `.gitignore` and your global Git ignore rules if another machine needs them.
+
+Resolve merge conflicts before `commit` or `push`, even for a dry run. Both leave untracked `.skillignore.local` and `.agentignore.local` files out. Git still includes changes to tracked copies.
+
+Skillshare skips Python caches (`__pycache__/` and `*.pyc`) without an ignored-file warning. The next commit stops tracking regular files matching those patterns and keeps the local copies. Other machines may lose those copies on pull.
+
 `skillshare commit -m "Update resources"` creates a local checkpoint without pushing.
 Global `commit`, `push`, and `pull` use `git_root`: `skills` (default), `agents`,
 `extras`, or `root`. Inspect the configured repository rather than assuming it is
@@ -161,6 +169,8 @@ skillshare push -m "message"   # Custom message
 skillshare push --pull         # Merge remote changes, push, then sync targets
 skillshare push --dry-run      # Preview
 ```
+
+Git reports `fetch first` or `non-fast-forward` when the remote has commits you need to pull. If you see `[remote rejected]`, check the server’s reason above the error. Pulling cannot fix a branch protection rule or a file size limit.
 
 At `git_root: root`, unpushed commits that add or modify `config.yaml` (including
 its directory tree) block push, `--pull`, and `--dry-run`. Unpushed means on no
@@ -193,7 +203,7 @@ skillshare pull                # Pull + sync
 skillshare pull --dry-run      # Preview
 ```
 
-If both machines committed, `pull` merges them and resolves `.metadata.json` conflicts automatically. A conflict in any other file stops the pull, undoes the merge, and names the files; the user resolves it with git in the source directory.
+Even on the first pull, skillshare merges `.metadata.json` by entry and combines additions to the managed block in `.gitignore`. A rule removed on either machine stays removed. Conflicting edits outside the block still require manual resolution. Other conflicts stop the pull, undo the merge and list the affected files.
 
 **Project mode:** Use `git pull` directly, then `skillshare sync`.
 

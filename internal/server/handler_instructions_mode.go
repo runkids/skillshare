@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -57,7 +58,7 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	it, found, ok := s.targetInstructions(target)
+	it, found, ok := s.resolveTargetInstructions(target, true)
 	if !found {
 		writeCodedError(w, http.StatusNotFound, "instructions_target_not_found", "target not found: "+target, map[string]string{"target": target})
 		return
@@ -66,8 +67,9 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 		writeCodedError(w, http.StatusBadRequest, "instructions_no_file", target+" has no instruction file", map[string]string{"target": target})
 		return
 	}
-	if err := config.ValidateImportMode(body.Mode, target, it.Import); err != nil {
-		writeCodedError(w, http.StatusBadRequest, "instructions_import_unavailable", err.Error(), map[string]string{"target": target})
+	reader := cmp.Or(it.NoImport, target)
+	if err := config.ValidateImportMode(body.Mode, reader, it.Import); err != nil {
+		writeCodedError(w, http.StatusBadRequest, "instructions_import_unavailable", err.Error(), map[string]string{"target": reader})
 		return
 	}
 	res := s.instructionsResolver()
@@ -99,6 +101,11 @@ func (s *Server) setSharedTargetMode(w http.ResponseWriter, start time.Time, i, 
 	planned[i].Targets[j].Mode = mode
 	next := instructions.ExtraFile(planned[i], j, res)
 	validationErr := config.ValidateExtraConnections(planned, res.SourceDir, res.TargetDir, extras[i].Name)
+	if validationErr == nil && mode == "import" {
+		*s.sharedExtras() = planned
+		validationErr = s.validateSharedExtras(extras[i].Name)
+		*s.sharedExtras() = extras
+	}
 	if validationErr != nil {
 		if _, location := args["path"]; location {
 			label = next.Target
@@ -208,15 +215,19 @@ func (s *Server) handleSharedInstructionsRestorePreview(w http.ResponseWriter, r
 		return
 	}
 	f := instructions.ExtraFile(s.cfg.Extras[i], j, res)
-	writeJSON(w, restorePreview(f))
+	writeRestorePreview(w, name, f)
 }
 
-func restorePreview(f syncpkg.ExtraFile) sharedRestorePreview {
+func writeRestorePreview(w http.ResponseWriter, name string, f syncpkg.ExtraFile) {
+	sp, err := syncpkg.PreviewDetach(f, nil)
+	if err != nil {
+		writeCodedError(w, http.StatusBadRequest, "instructions_restore_failed", err.Error(), map[string]string{"name": name, "detail": err.Error()})
+		return
+	}
 	current, _ := readLimited(f.Target)
-	sp := syncpkg.PreviewRestoreExtraTarget(f)
 	p := sharedRestorePreview{Kind: sp.Kind, Path: f.Target, Content: sp.Content, Current: string(current), LinkTo: sp.LinkTo, Drift: sp.Drift}
 	if !sp.RecordedAt.IsZero() {
 		p.RecordedAt = &sp.RecordedAt
 	}
-	return p
+	writeJSON(w, p)
 }

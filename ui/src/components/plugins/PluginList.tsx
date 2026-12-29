@@ -181,37 +181,41 @@ function Group({ members, ...props }: Props & { members: string[] }) {
   return (
     <>
       <div className={`ss-r ${members.every((name) => ticked?.has(name)) ? 'sel' : ''}`}>
-        {onTick && (
-          <Checkbox
-            hideLabel
-            className="-m-1 p-1"
-            label={t('resources.select.group', { name: label })}
-            checked={members.every((name) => ticked?.has(name))}
-            indeterminate={
-              members.some((name) => ticked?.has(name)) &&
-              !members.every((name) => ticked?.has(name))
-            }
-            onChange={(on) => onTick(members, on)}
-          />
-        )}
-        <Tile kind={props.kind} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex flex-wrap items-center gap-x-2">
-            <span title={source} className="truncate font-mono font-semibold">
-              {label}
-            </span>
-            {pending && <span className="ss-tag warn">{t('plugins.pending')}</span>}
-          </span>
-          {/* Closed, the line says what is inside; open, the rows do, and it says where they come from. */}
-          <span
-            className="truncate text-xs text-ink-3"
-            title={expanded ? source : members.join(', ')}
-          >
-            {expanded ? (
-              <span className="font-mono">{shortenPath(source)}</span>
-            ) : (
-              members.join(', ')
+        <span className="ss-first">
+          <span className="ss-lead">
+            {onTick && (
+              <Checkbox
+                hideLabel
+                className="-m-1 p-1"
+                label={t('resources.select.group', { name: label })}
+                checked={members.every((name) => ticked?.has(name))}
+                indeterminate={
+                  members.some((name) => ticked?.has(name)) &&
+                  !members.every((name) => ticked?.has(name))
+                }
+                onChange={(on) => onTick(members, on)}
+              />
             )}
+            <Tile kind={props.kind} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-x-2">
+              <span title={source} className="truncate font-mono font-semibold">
+                {label}
+              </span>
+              {pending && <span className="ss-tag warn">{t('plugins.pending')}</span>}
+            </span>
+            {/* Closed, the line says what is inside; open, the rows do, and it says where they come from. */}
+            <span
+              className="truncate text-xs text-ink-3"
+              title={expanded ? source : members.join(', ')}
+            >
+              {expanded ? (
+                <span className="font-mono">{shortenPath(source)}</span>
+              ) : (
+                members.join(', ')
+              )}
+            </span>
           </span>
         </span>
         <button
@@ -336,87 +340,91 @@ function Row({
     <>
       {/* Inside a group the group row has the tile and the source, so the row keeps neither. */}
       <div className={`ss-r ${ticked?.has(name) ? 'sel' : ''}`}>
-        {onTick && (
-          <Checkbox
-            hideLabel
-            className="-m-1 p-1"
-            label={name}
-            checked={!!ticked?.has(name)}
-            onChange={(on) => onTick([name], on)}
-          />
-        )}
-        {/* Under its group's tile, so its name lines up with the group's. */}
-        {nested ? <span className="w-[26px] flex-none" /> : <Tile kind={kind} logo={logo} />}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex flex-wrap items-center gap-x-2">
-            <span title={name} className="truncate font-mono font-semibold">
-              {name}
-            </span>
-            {/* Agents at different versions, as after an update that skipped one, show each. */}
-            {versions.length > 1 ? (
-              <span
-                className="ss-tag shrink-0 font-mono"
-                title={bindings
-                  .filter(([target, b]) => bindingVersion(inventory, target, b))
-                  .map(
-                    ([target, b]) =>
-                      `${pluginTargets[target]?.label ?? target} ${bindingVersion(inventory, target, b)}`,
-                  )
-                  .join(' · ')}
-              >
-                {versions.join(' / ')}
-              </span>
-            ) : (
-              <VersionChange
-                from={versions[0]}
-                to={next}
-                fromCommit={commits.length === 1 ? commits[0] : undefined}
-                toCommit={nextCommit}
+        <span className="ss-first">
+          <span className="ss-lead">
+            {onTick && (
+              <Checkbox
+                hideLabel
+                className="-m-1 p-1"
+                label={name}
+                checked={!!ticked?.has(name)}
+                onChange={(on) => onTick([name], on)}
               />
             )}
-            {/* A check found another version: update it from here, through the same review as the menu. */}
-            {behind.length > 0 && (
-              <button
-                type="button"
-                className="ss-more min-h-6 shrink-0 disabled:opacity-50"
-                disabled={busy}
-                onClick={() => onAdd({ action: 'update', name, targets: behind }, name)}
-              >
-                {t('plugins.update')}
-              </button>
-            )}
-            {checkFailures?.[name] && (
-              <span className="ss-tag warn shrink-0" title={checkFailures[name]}>
-                {t('plugins.checkFailed')}
-                <span className="sr-only">: {checkFailures[name]}</span>
+            {/* Under its group's tile, so its name lines up with the group's. */}
+            {nested ? <span className="w-[26px] flex-none" /> : <Tile kind={kind} logo={logo} />}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-x-2">
+              <span title={name} className="truncate font-mono font-semibold">
+                {name}
               </span>
-            )}
-            {bindings.some(([target, b]) =>
-              syncAction(
-                b,
-                inventory.hosts.find((h) => h.target === target),
-              ),
-            ) && <span className="ss-tag warn">{t('plugins.pending')}</span>}
-            {bindings.some(
-              ([target, b]) =>
-                bindingStatus(
+              {/* Agents at different versions, as after an update that skipped one, show each. */}
+              {versions.length > 1 ? (
+                <span
+                  className="ss-tag shrink-0 font-mono"
+                  title={bindings
+                    .filter(([target, b]) => bindingVersion(inventory, target, b))
+                    .map(
+                      ([target, b]) =>
+                        `${pluginTargets[target]?.label ?? target} ${bindingVersion(inventory, target, b)}`,
+                    )
+                    .join(' · ')}
+                >
+                  {versions.join(' / ')}
+                </span>
+              ) : (
+                <VersionChange
+                  from={versions[0]}
+                  to={next}
+                  fromCommit={commits.length === 1 ? commits[0] : undefined}
+                  toCommit={nextCommit}
+                />
+              )}
+              {/* A check found another version: update it from here, through the same review as the menu. */}
+              {behind.length > 0 && (
+                <button
+                  type="button"
+                  className="ss-more min-h-6 shrink-0 disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => onAdd({ action: 'update', name, targets: behind }, name)}
+                >
+                  {t('plugins.update')}
+                </button>
+              )}
+              {checkFailures?.[name] && (
+                <span className="ss-tag warn shrink-0" title={checkFailures[name]}>
+                  {t('plugins.checkFailed')}
+                  <span className="sr-only">: {checkFailures[name]}</span>
+                </span>
+              )}
+              {bindings.some(([target, b]) =>
+                syncAction(
                   b,
                   inventory.hosts.find((h) => h.target === target),
-                ) === 'plugins.importRetained',
-            ) && <span className="ss-tag">{t('plugins.importRetained')}</span>}
-            {bindings.length === 0 && <span className="ss-tag">{t('plugins.noAgentsYet')}</span>}
-            {hasLocal && <LocalTag />}
-            {onlyTag && <span className="ss-tag">{t(onlyTag)}</span>}
-          </span>
-          {/* One quiet line instead of a tag, a label and a path each asking to be read. */}
-          {/* In a group the group row has the source, and a Herdr mod's line says only `mods`, as all its siblings do. */}
-          {(!nested || (kind !== 'herdr' && meta)) && (
-            <span className="truncate text-xs text-ink-3" title={source}>
-              {meta}
-              {meta && source && !nested && ' · '}
-              {source && !nested && <span className="font-mono">{shortenPath(source)}</span>}
+                ),
+              ) && <span className="ss-tag warn">{t('plugins.pending')}</span>}
+              {bindings.some(
+                ([target, b]) =>
+                  bindingStatus(
+                    b,
+                    inventory.hosts.find((h) => h.target === target),
+                  ) === 'plugins.importRetained',
+              ) && <span className="ss-tag">{t('plugins.importRetained')}</span>}
+              {bindings.length === 0 && <span className="ss-tag">{t('plugins.noAgentsYet')}</span>}
+              {hasLocal && <LocalTag />}
+              {onlyTag && <span className="ss-tag">{t(onlyTag)}</span>}
             </span>
-          )}
+            {/* One quiet line instead of a tag, a label and a path each asking to be read. */}
+            {/* In a group the group row has the source, and a Herdr mod's line says only `mods`, as all its siblings do. */}
+            {(!nested || (kind !== 'herdr' && meta)) && (
+              <span className="truncate text-xs text-ink-3" title={source}>
+                {meta}
+                {meta && source && !nested && ' · '}
+                {source && !nested && <span className="font-mono">{shortenPath(source)}</span>}
+              </span>
+            )}
+          </span>
         </span>
         {only && (
           // The same pill as a row with more Agents, without the fold: a click turns the one Agent off or on.

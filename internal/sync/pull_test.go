@@ -871,3 +871,16 @@ func TestFindLocalAgents_DisabledBeforeAndAfterScan(t *testing.T) {
 		t.Errorf("disabled agent = %q, %v; want original", data, err)
 	}
 }
+
+// Without the manifest nothing says which copies are skillshare's, so none may
+// be offered as the user's own.
+func TestFindLocalSkills_UnreadableManifest(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(target, ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if skills, err := FindLocalSkills(target, source, "copy"); err == nil {
+		t.Errorf("want an error, got %+v", skills)
+	}
+}

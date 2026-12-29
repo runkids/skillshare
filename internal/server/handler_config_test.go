@@ -205,6 +205,38 @@ func TestHandlePutConfig_Revision(t *testing.T) {
 }
 
 // Without a copy of the current file, a save must not replace it.
+// OpenCode does not read @import lines. A saved import must not stop an unrelated edit of
+// the config text; one that the edit adds is refused.
+func TestHandlePutConfig_ImportTheToolCannotRead(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved bool
+		want  int
+	}{{"saved before", true, http.StatusOK}, {"added", false, http.StatusBadRequest}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, home := newInstructionsServer(t)
+			moved := filepath.Join(home, "moved")
+			raw := readFile(t, s.configPath())
+			extra := "extras:\n  - name: team\n    file: AGENTS.md\n    targets:\n      - path: " + moved + "\n        mode: import\n"
+			if tc.saved {
+				raw += extra
+				if err := os.WriteFile(s.configPath(), []byte(raw), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv("OPENCODE_CONFIG_DIR", moved)
+			edited := raw + "target_naming: flat\n"
+			if !tc.saved {
+				edited += extra
+			}
+			body, _ := json.Marshal(map[string]string{"raw": edited})
+			if rr := instructionsRequest(t, s, http.MethodPut, "/api/config", string(body)); rr.Code != tc.want {
+				t.Errorf("status %d %s, want %d", rr.Code, rr.Body.String(), tc.want)
+			}
+		})
+	}
+}
+
 func TestHandlePutConfig_BackupFailureKeepsConfig(t *testing.T) {
 	s, _ := newTestServer(t)
 	original, err := os.ReadFile(s.configPath())
@@ -490,4 +522,33 @@ func TestHandlePutConfig_RefusesAMisplacedSharedServer(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})
+}
+
+func TestHandlePutConfig_RelativeGlobalTarget(t *testing.T) {
+	for _, tc := range []struct{ name, entry, yaml string }{
+		{"skills", "my-ide", "targets: {my-ide: {skills: {path: ./rules}}}"},
+		{"agents", "my-ide", "targets: {my-ide: {skills: {path: ~/skills}, agents: {path: ./rules}}}"},
+		{"extra source", "prompts", "extras: [{name: prompts, source: ./src, targets: [{path: ~/rules}]}]"},
+		{"extra", "prompts", "extras: [{name: prompts, targets: [{path: ./rules}]}]"},
+		{"empty extra target", "prompts", "extras: [{name: prompts, targets: [{path: ''}]}]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, source := newTestServer(t)
+			before, err := os.ReadFile(s.configPath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := "source: " + source + "\nmode: merge\n" + tc.yaml + "\n"
+			body, _ := json.Marshal(map[string]string{"raw": raw})
+			req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(body)))
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, req)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), tc.entry) || !strings.Contains(rr.Body.String(), "absolute") {
+				t.Errorf("expected 400 naming %s and requiring an absolute path, got %d: %s", tc.entry, rr.Code, rr.Body.String())
+			}
+			if after, err := os.ReadFile(s.configPath()); err != nil || string(after) != string(before) {
+				t.Errorf("expected unchanged config, got %s (err %v)", after, err)
+			}
+		})
+	}
 }

@@ -71,6 +71,15 @@ type InstallOptions struct {
 	// the source's own path is gone, only this folder may stand in for it: another
 	// skill of the same name is not the installed one.
 	recordedSubdir string
+	// UpdateAll marks an update of everything, which nobody aimed at one item. A
+	// folder of skills is then left alone when its source has not changed, and
+	// refused with a FolderKeptError when the update would delete one of its
+	// skills or bring one back.
+	UpdateAll       bool
+	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
+	// unlessAt stops an install whose fetch is what this entry records, before
+	// anything is copied or audited; its action is then "up-to-date".
+	unlessAt *MetadataEntry
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
 	noBaseline          bool

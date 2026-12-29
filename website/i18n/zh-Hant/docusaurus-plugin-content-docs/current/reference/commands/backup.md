@@ -33,6 +33,8 @@ skillshare backup files        # Versions of single files skillshare rewrote
 
 位置：`~/.local/share/skillshare/backups/<timestamp>/`（global），`.skillshare/backups/`（project mode，僅 agents）
 
+同一秒內多次備份時，內容變更的版本會使用較晚的時間戳記。單一目標的內容未變時，可以沿用最新快照。同一批目標共用一個時間戳記，清理時會一起保留或移除。
+
 每次自動備份後會自動套用保留策略，使用與 `--cleanup` 相同的規則。你不需要手動清理快照。
 
 ## 指令
@@ -245,6 +247,8 @@ Agents 有自己的備份流程，與 skill 備份並行執行，有兩點值得
 ├── claude-agents/   # Agents backup for claude
 └── cursor/
 ```
+
+每個資料夾旁邊有一個小的隱藏檔，例如 `.claude-agents.origin.json`，記錄其中是 skills 還是 agents，以及它是從哪個資料夾建立的。`restore` 會用它來[在還原到其他資料夾之前詢問](/docs/reference/commands/restore#other-folder)。
 
 **Project mode 與 skills 相反**。在 project mode（`-p`）下，`backup` 會拒絕備份 skill targets，但**會**備份 agent targets。如果你忘了加上 `agents` 篩選，會看到以下錯誤：
 

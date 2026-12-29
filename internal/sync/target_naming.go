@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -45,6 +46,7 @@ func (r ResolvedTargetSkill) CopyName() string {
 // and collision handling are applied.
 type TargetSkillResolution struct {
 	Skills             []ResolvedTargetSkill
+	heldSkills         []DiscoveredSkill
 	Warnings           []string
 	SelectionWarnings  []string // Ambiguity diagnostics, separate from naming validation
 	Collisions         []NameCollision
@@ -99,6 +101,11 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 		UnmatchedIncludes: FindUnmatchedIncludes(sc.Include, allSkills),
 	}
 
+	for _, skill := range allSkills {
+		if !skill.Disabled && holdTarget(skill.Targets) {
+			result.heldSkills = append(result.heldSkills, skill)
+		}
+	}
 	if naming == "flat" {
 		result.Skills = make([]ResolvedTargetSkill, 0, len(filtered))
 		for _, skill := range filtered {
@@ -210,6 +217,38 @@ func (r *TargetSkillResolution) ValidTargetNames() map[string]bool {
 	names := make(map[string]bool, len(r.Skills))
 	for _, skill := range r.Skills {
 		names[skill.TargetName] = true
+	}
+	return names
+}
+
+// NamesToKeep also protects existing entries whose targeting could not be
+// resolved. They are not candidates for new links or updates.
+func (r *TargetSkillResolution) NamesToKeep(mode, targetPath string, manifest *Manifest) map[string]bool {
+	names := r.ValidTargetNames()
+	if len(r.heldSkills) == 0 {
+		return names
+	}
+	held := make(map[string]bool, len(r.heldSkills))
+	for _, skill := range r.heldSkills {
+		held[skill.RelPath] = true
+		for _, c := range folderNameCandidates(skill) {
+			if names[c.name] || c.name == "" {
+				continue
+			}
+			entry := filepath.Join(targetPath, c.name)
+			if info, err := os.Lstat(entry); err == nil && isManagedTargetEntry(mode, entry, info, ResolvedTargetSkill{Skill: skill}, manifest, c) {
+				names[c.name] = true
+			}
+		}
+	}
+	// A previous copy can still exist after switching to merge. Its recorded
+	// origin also survives a broken header that no longer yields its name.
+	if manifest != nil {
+		for name, origin := range manifest.Origins {
+			if held[origin] {
+				names[name] = true
+			}
+		}
 	}
 	return names
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Bot, FolderInput, Puzzle, Trash2 } from 'lucide-react';
 import type { Skill } from '../../api/client';
 import { useT } from '../../i18n';
-import { formatTrackedRepoName, resourceHref } from '../../lib/resourceNames';
+import { formatTrackedRepoName, resourceHref, resourceId } from '../../lib/resourceNames';
 import { formatVersion } from '../../lib/format';
 import Button from '../Button';
 import Switch from '../Switch';
@@ -174,7 +174,7 @@ export default function TreeDetailPane({
             {t(isAgent ? 'layout.nav.agents' : 'layout.nav.skills')}
           </div>
           {skills.map((s) => (
-            <div key={s.flatName} className="ss-tree-item">
+            <div key={resourceId(s)} className="ss-tree-item">
               <ItemIcon size={14} className="shrink-0 text-ink-3" />
               <Link
                 to={resourceHref(s)}

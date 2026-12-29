@@ -386,11 +386,29 @@ func TestUninstall_Agents_RemovesToTrash(t *testing.T) {
 	result := sb.RunCLI("uninstall", "-g", "agents", "tutor", "--force")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Uninstalled 1 agent")
+	result.AssertAnyOutputContains(t, "skillshare sync agents -g")
 	result.AssertAnyOutputContains(t, "tutor")
 
 	// Verify agent file was removed from source
 	if _, err := os.Stat(filepath.Join(agentsDir, "tutor.md")); !os.IsNotExist(err) {
 		t.Error("agent file should be removed from source")
+	}
+}
+
+func TestUninstall_Agents_ExactPathBeforeFlatName(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := createAgentSource(t, sb, map[string]string{
+		"team/guide.md":  "# Nested",
+		"team__guide.md": "# Literal",
+	})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("uninstall", "-g", "agents", "team__guide.md", "--force").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(dir, "team__guide.md")); !os.IsNotExist(err) {
+		t.Fatalf("literal file not removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "team", "guide.md")); err != nil {
+		t.Fatalf("nested file not preserved: %v", err)
 	}
 }
 
@@ -498,6 +516,29 @@ func TestUninstall_Agents_NameAndGroupReachIgnoredFolders(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(agentsDir, removed)); !os.IsNotExist(err) {
 			t.Errorf("%s was named explicitly and should be removed", removed)
 		}
+	}
+}
+
+func TestUninstall_Agents_DeduplicatesAliases(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsDir := createAgentSource(t, sb, map[string]string{
+		"team/reviewer.md": "# Reviewer",
+	})
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	args := []string{"uninstall", "-g", "agents", "team/reviewer", "team__reviewer.md", "reviewer", "team/reviewer.md", "--json"}
+	for _, flags := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLI(flags...)
+		result.AssertSuccess(t)
+		removed, _ := parseJSON(t, result.Stdout)["removed"].([]any)
+		if len(removed) != 1 || removed[0] != "team/reviewer" {
+			t.Fatalf("%v: expected team/reviewer once, got %v", flags, removed)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentsDir, "team", "reviewer.md")); !os.IsNotExist(err) {
+		t.Error("team/reviewer.md should be removed")
 	}
 }
 

@@ -373,8 +373,12 @@
   :root[data-theme='playful'] .ss-tile > .hd {
     align-items: flex-start;
   }
-  :root[data-theme='playful'] .ss-tile > .hd > :is(.ss-chk, label) {
-    margin-top: 5px;
+  /* As tall as a line of the name beside it, so the box sits on the first one. */
+  .ss-tile > .hd label {
+    line-height: calc(13px * 1.3);
+  }
+  :root[data-theme='playful'] .ss-tile > .hd label {
+    line-height: calc(22px * 1.15);
   }
   .ss-code .cur {
     margin: 0 -16px;

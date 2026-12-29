@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # hooks
 
-名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。**Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
+名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。**タイムライン** タブは 1 回の会話を左から右へ描き、hooks を持つ Agent ごとに 1 本の線を表示します。各点には、その時点の Agent 独自の名前（Claude Code の `PreToolUse` は Gemini CLI では `BeforeTool`）と、そこで実行される hooks が表示されます。コード Agent と Git の hooks には決まった時点がないため、線の横に一覧で表示されます。幅の狭いウィンドウでは、代わりに hooks を時点ごとのリストで表示し、hook を選ぶと編集できます。図では、点を選ぶと各 hook の matcher、タイムアウト、コマンドを確認して編集でき、時点を選ぶと各 Agent での呼び名を比較できます。**会話を 1 回再生** を選ぶと、時点を順にたどりながら、どの hooks が毎回実行され、どれが matcher の一致を待つのかを確認できます。hooks は **Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
 
 hook ダイアログは左側にセクションを並べ、それぞれに現在の内容を表示します。**名前と説明**、**ターゲット**、そしてチェックを入れたターゲットごとに、そのターゲットが実行する内容のセクションが 1 つずつ表示されます。コマンド型のターゲットが空で、チェックを入れた別のターゲットにコマンドがあるときは、それをコピーできます。`matcher` の絞り込み条件をコピー先に引き継げない場合は、対象のイベントが表示され、その条件を除いてコピーできます。Claude Code の `Interrupt` はツール名ではなく中断の発生元（`user`、`session`、`system`）で絞り込みます。Codex の `Interrupt` では絞り込み条件は使われません。
 
@@ -307,6 +307,8 @@ Windows 形式のパスは描画しますが、Windows での実行は未検証�
 plan は実際の `add`、`update`、`remove`、`unchanged` を維持し、実行できない理由を `inactiveReason` に分けて表示します。同期済みの inactive 出力は保留中の書き込みに数えません。
 
 ## プロジェクト、競合と復元
+
+`hooks.projects` にあるフォルダーが存在しない場合、同期時にパスを含む警告を表示し、フォルダーを作成せずにスキップします。他のプロジェクトとグローバル項目は引き続き同期します。フォルダーが元の場所に戻ると、その項目の管理を再開します。
 
 global 設定の `hooks.projects` は絶対プロジェクトパスを同じ Entry 形式の `entries` に対応づけます。**Projects → Hooks** で管理できます。そこで **ここでの hook の管理をやめる** を選ぶとルートが `hooks.projects` から外れ、次の同期で Skillshare がその下に書いた hook が削除されます。独自の `.skillshare/config.yaml` があるプロジェクトは project scope で管理します。プロジェクト同期はそのルートだけを適用します。
 

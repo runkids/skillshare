@@ -182,6 +182,15 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	storage := opts.Storage
 	if !opts.Create {
 		storage, _ = cfg.ProjectOrigin(root)
+		// Keep implicit extras sources pointing at the same folder after a rename.
+		if oldName := cfg.Projects[root].ProjectName(root); oldName != entry.ProjectName(root) {
+			entry.Extras = slices.Clone(entry.Extras)
+			for i := range entry.Extras {
+				if entry.Extras[i].Source == "" {
+					entry.Extras[i].Source = config.DefaultProjectExtraSource(oldName)
+				}
+			}
+		}
 	} else if storage == "" {
 		storage = cfg.NewProjectOrigin()
 	}
@@ -196,6 +205,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	result := Result{Item: &old, Affected: c.Affected, Expanded: cfg, Registration: "kept"}
 	if err := c.Save.Check(); err != nil {
 		return result, err
+	}
+	if !opts.Create && old.Name != entry.ProjectName(root) {
+		if err := checkProjectRename(cfg, root, old.Name, entry); err != nil {
+			return result, err
+		}
 	}
 	if opts.Before != nil {
 		if err := opts.Before(cfg, c.Save.Expanded); err != nil {
@@ -412,7 +426,7 @@ func clearExtraDelivery(extra config.ExtraConfig, target config.ExtraTargetConfi
 			report.Retained = append(report.Retained, filepath.Join(target.Path, rel))
 		}
 	}
-	pruned, retained, errs := ssync.ClearExtraTarget(extra.File, extra.Source, target.Path, target.As, mode, managed)
+	pruned, retained, errs := ssync.ClearExtraTarget(extra, extra.Source, target.Path, target.As, mode, managed, func(p string) string { return p })
 	switch {
 	case retained:
 		report.Retained = append(report.Retained, target.Path)

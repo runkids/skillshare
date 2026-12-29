@@ -138,7 +138,7 @@ Targets                     skills       agents
 
 대시보드(`skillshare ui`)에서도 같은 상태를 한눈에 볼 수 있습니다.
 
-![첫 동기화 후의 Dashboard: 하나의 Source가 모든 Target에 연결되어 모두 동기화됨](/img/web-dashboard-demo.png)
+![첫 동기화 후 Dashboard의 관계도 탭: Target 7개가 모두 동기화되었고, claude가 Source에서 받는 항목이 강조 표시됨](/img/web-dashboard-demo.png)
 
 ---
 

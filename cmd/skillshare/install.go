@@ -200,20 +200,20 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 				return nil, false, fmt.Errorf("-a requires agent name(s)")
 			}
 			i++
-			result.opts.AgentNames = strings.Split(args[i], ",")
+			result.opts.AgentNames = append(result.opts.AgentNames, strings.Split(args[i], ",")...)
 			result.opts.Kind = "agent"
 		case arg == "--skill" || arg == "-s":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--skill requires a value")
 			}
 			i++
-			result.opts.Skills = strings.Split(args[i], ",")
+			result.opts.Skills = append(result.opts.Skills, strings.Split(args[i], ",")...)
 		case arg == "--exclude":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--exclude requires a value")
 			}
 			i++
-			result.opts.Exclude = strings.Split(args[i], ",")
+			result.opts.Exclude = append(result.opts.Exclude, strings.Split(args[i], ",")...)
 		case arg == "--into":
 			if i+1 >= len(args) {
 				return nil, false, fmt.Errorf("--into requires a value")
@@ -362,7 +362,7 @@ func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
 	return agentsDir
 }
 
-// ensureIntoDirExists creates the Into subdirectory if opts.Into is set. It
+// ensureIntoDirExists validates --into and creates it only on apply. It
 // first refuses a folder an install must not land in: inside a skill or inside
 // a tracked checkout. Links are sourcefs's to follow or refuse.
 func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
@@ -371,6 +371,18 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	}
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
+	}
+	if opts.DryRun {
+		root, err := sourcefs.Open(sourceDir, opts.SourceFollow)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		// Check the group as a parent so a followed top-level link stays valid.
+		return root.CheckParent(filepath.Join(opts.Into, "SKILL.md"))
 	}
 	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
@@ -683,7 +695,7 @@ func cmdInstall(args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 	if parsed.opts.AuditThreshold == "" {
-		parsed.opts.AuditThreshold = cfg.Audit.BlockThreshold
+		parsed.opts.AuditThreshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 
 	parsed.opts.SourceFollow = cfg.SkillsWalk().Follow

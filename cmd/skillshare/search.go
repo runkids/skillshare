@@ -396,6 +396,25 @@ func batchInstallFromSearch(selected []search.SearchResult, mode runMode, cwd st
 	return batchInstallFromSearchWithProgress(selected, mode, cwd)
 }
 
+// searchInstallOptions builds install options for global search installs so
+// search enforces the same audit policy as install.
+func searchInstallOptions(cfg *config.Config) install.InstallOptions {
+	return install.InstallOptions{
+		ParseOptions:   parseOptsFromConfig(cfg),
+		AuditThreshold: resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold,
+	}
+}
+
+// searchProjectInstallOptions builds install options for project search installs
+// so search enforces the same audit policy and project rules as install.
+func searchProjectInstallOptions(runtime *projectRuntime) install.InstallOptions {
+	return install.InstallOptions{
+		ParseOptions:     parseOptsFromProjectConfig(runtime.config),
+		AuditThreshold:   resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold,
+		AuditProjectRoot: runtime.root,
+	}
+}
+
 func installFromSearchResultProject(result search.SearchResult, cwd string) (err error) {
 	start := time.Now()
 	logSummary := installLogSummary{
@@ -437,7 +456,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	// Install
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
-	opts := install.InstallOptions{ParseOptions: parseOptsFromProjectConfig(runtime.config)}
+	opts := searchProjectInstallOptions(runtime)
 	if result.Skill != "" {
 		opts.Skills = []string{result.Skill}
 	}
@@ -512,7 +531,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 	// Install
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
-	opts := install.InstallOptions{ParseOptions: parseOptsFromConfig(cfg)}
+	opts := searchInstallOptions(cfg)
 	if result.Skill != "" {
 		opts.Skills = []string{result.Skill}
 	}

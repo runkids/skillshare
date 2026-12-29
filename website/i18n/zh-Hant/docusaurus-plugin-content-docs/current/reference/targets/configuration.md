@@ -256,6 +256,7 @@ skillshare sync
 - `sync --force` 只處理 Skill。agents 請用 `sync agents --force`，extras 請用 `sync extras --force`，全部一起處理則用 `sync --all --force`。它們也都會取代在 target 中修改過的檔案，以及在 target 中新增、與 source 中項目同名的檔案。
 - symlink 模式連結整個 source 資料夾，因此只要 source 第一層有任何空資料夾，`target remove` 就會拒絕執行。請刪除不再使用的資料夾，或加上 `--force`，它會把其餘 Skill 複製回去。
 - 只要資料夾裡有任何檔案，即使是隱藏檔，就不算空的。
+- 無法讀取的資料夾（例如因為權限）同樣會保留它的 target 連結、複本和安裝中繼資料。對於 Skill 和以複本同步的 agent，警告中會顯示 `which cannot be read`。因為無法得知資料夾裡有什麼，加上 `--force` 也不會移除它們。請讓該資料夾可以讀取後再同步一次；如果不再使用，請刪除該資料夾。
 - `copy` 模式的 extra 本來就不會被 prune，所以沒有變化。因為無法使用檔案連結而改為複製的 flatten extra，只有在整個 source 資料夾是空的時才會保留檔案。
 
 #### 透過連結寫入 {#writes-through-the-link}
@@ -378,7 +379,7 @@ targets:
 
 `cli` 只改變由哪個程式安裝與移除 plugin。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
 
-`mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，但不支援 plugin 同步。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
+`mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，並且當 `config_dir` 是命名 profile 的 agent 目錄 `~/.omp/profiles/<name>/agent` 時也是 plugin target。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
 
 #### 指示檔案 {#target-instructions}
 
@@ -416,7 +417,7 @@ targets:
       - prompts/review.md
 ```
 
-每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`；在專案中是 `.pi`。項目可以指向子資料夾，
+每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`（或 `PI_CODING_AGENT_DIR` 指向的資料夾）；在專案中是 `.pi`。項目可以指向子資料夾，
 但不能離開該資料夾：絕對路徑、`..`，以及連結到資料夾外的資料夾都會被拒絕。這個資料夾是工具自己的設定資料夾，
 例如 codex 的 `~/.codex`，或某個帳號的 [`config_dir`](#agent-config-dir)；skillshare 不知道時，則是 skills 資料夾的上一層。
 如果 Target 的資料夾會是你的家目錄或專案根目錄，就不會有 **+** 按鈕。
@@ -616,7 +617,7 @@ Source Skills
 
 兩層都必須通過（AND 關係）。設定層級的篩選條件永遠優先 — 即使某個 Skill 宣告了 `targets: [claude]`，設定中的 `exclude: [claude-*]` 仍然會排除它。
 
-**跨模式比對：**`targets: [claude]` 會同時比對 Global Target `claude` 與 Project Target `claude`，因為它們指的是同一個 AI CLI。詳見[支援的 Targets](/docs/reference/targets/supported-targets)。
+**跨模式比對：**`targets: [claude]` 會同時比對 Global Target `claude` 與 Project Target `claude`，因為它們指的是同一個 AI CLI。其他工具只有在目前同步的模式下預設 skills 資料夾相同時才會符合：例如 `targets: [cursor]` 在專案中也會比對到 `codex`（兩者都使用 `.agents/skills`），在全域模式下則不會。詳見[支援的 Targets](/docs/reference/targets/supported-targets)。
 
 :::tip
 當**使用端**想要控制哪些東西送去哪裡時，使用設定端的篩選條件（`include`/`exclude`）。當**作者**知道某個 Skill 只適用於特定 AI CLI 時，使用 Skill 層級的 `targets`。
@@ -730,12 +731,12 @@ projects:
 
 - **共用的資料夾只會寫入一次。** 若多個工具讀取同一個 project 資料夾（`cursor` 與 `codex` 都讀取 `.agents/skills`），它們會被合併成同一個同步目標。
 - **輸出中的名稱。** `sync`、`status`、`diff`、`doctor` 與 `backup` 會以 `<name>@<target>` 的形式顯示一個 project 的 targets，例如 `shop-web@claude`。`name` 不能包含 `@`、`/` 或 `\`，且兩個 project 不能共用同一個名稱。
-- **Agents** 只會寫入擁有 project agents 目錄的工具。只設定 `agents` 而不設定 `skills` 的 project，只會同步 agents。
+- **Agents** 只會寫入擁有 project agents 目錄的工具。同時列出 `cursor` 與 `muse` 時，只會寫入排在前面的工具的 agents 目錄。只設定 `agents` 而不設定 `skills` 的 project，只會同步 agents。
 - **找不到的資料夾會被跳過。** 全域 Skill 同步只用一則警告彙總缺失的 project 資料夾數量，不會重新建立你已經搬移或刪除的 project。執行 `skillshare project list` 查看完整清單，或用 `skillshare project list --json` 讀取各項的 `missing` 欄位。
 - **`target` 與 `collect` 不會動到 projects。** `skillshare target` 只會列出並編輯 `targets` 區塊，`collect` 也不會把 project 自己的 skills 拉回 source。使用 [`skillshare project`](/docs/reference/commands/project) 新增、編輯、同步或移除專案，也可以使用 dashboard 的 **Projects** 頁面。
 - 帶有 `targets` frontmatter 欄位的 skill 會依工具比對，因此 `targets: [claude]` 會涵蓋 `shop-web@claude`。
 - **`git_exclude: true`** 會把 sync 放進該資料夾的內容列入 checkout 的 `.git/info/exclude`，使其在本機的 `git status` 中不出現。當 [`projects_git_exclude`](#projects-git-exclude) 開啟時，`false` 可只為某一個專案關閉。請參閱[讓同步的檔案不出現在 git status 中](/docs/reference/commands/project#git-exclude)。
-- **`extras`** 是屬於該專案的 [extras](#extras)，欄位與頂層 extra 相同。`source` 預設為 extras Source 底下的 `projects/<name>`，相對的 `source` 以 extras Source 為基準解析。`targets` 預設為該資料夾，相對的 `path` 以該資料夾為基準解析，且不能超出該資料夾。目錄 extra 不能在該資料夾本身使用 `symlink` 模式，因為那會把資料夾換成連結。它們會與其他 extras 一起同步（`sync --all`、`sync extras`），也會隨專案一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式呈現，例如 `api-server@instructions`；只宣告了 extras 的專案同樣適用。資料夾不存在時不會寫入任何內容。重新命名專案時，預設的 `source` 會隨名稱一起移動，因此若要保留同一個資料夾，請設定 `source`。它們會隨專案一起移到本機的 registry，也可以移回（`project localize`、`project share`），`project show` 會列出它們，`project remove` 會把它們從資料夾中移除。如果頂層目錄 extra 的 source 資料夾包含某個專案 extra 的 source，它會把該專案的檔案一併同步，因此 sync 會拒絕它；名為 `projects` 的頂層 extra 就屬於這種情況，除非其中一個設定了 `source`。`skillshare extras` 用名稱 `<project>@<extra>` 編輯它們，dashboard 則在專案的 **Extras** 分頁中編輯，target 路徑相對於專案資料夾；請參閱[專案的 extras](/docs/reference/commands/extras#project-extras)。
+- **`extras`** 是屬於該專案的 [extras](#extras)，欄位與頂層 extra 相同。`source` 預設為 extras Source 底下的 `projects/<name>`，相對的 `source` 以 extras Source 為基準解析。`targets` 預設為該資料夾，相對的 `path` 以該資料夾為基準解析，且不能超出該資料夾。目錄 extra 不能在該資料夾本身使用 `symlink` 模式，因為那會把資料夾換成連結。它們會與其他 extras 一起同步（`sync --all`、`sync extras`），也會隨專案一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式呈現，例如 `api-server@instructions`；只宣告了 extras 的專案同樣適用。資料夾不存在時不會寫入任何內容。重新命名專案時，會為每個未設定 `source` 的 extra 寫入 `source: projects/<old name>`，因此它會繼續使用原本的資料夾。之後使用舊名稱的專案會預設指向同一個資料夾，因此若要將兩者分開，請為其中一個設定 `source`。它們會隨專案一起移到本機的 registry，也可以移回（`project localize`、`project share`），`project show` 會列出它們，`project remove` 會把它們從資料夾中移除。如果頂層目錄 extra 的 source 資料夾包含某個專案 extra 的 source，它會把該專案的檔案一併同步，因此 sync 會拒絕它；名為 `projects` 的頂層 extra 就屬於這種情況，除非其中一個設定了 `source`。`skillshare extras` 用名稱 `<project>@<extra>` 編輯它們，dashboard 則在專案的 **Extras** 分頁中編輯，target 路徑相對於專案資料夾；請參閱[專案的 extras](/docs/reference/commands/extras#project-extras)。
 
 同樣這些資料夾的 MCP servers 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 底下，以相同的資料夾為 key。設為 `global: false` 的 server 只會在以 `use` 列出它的資料夾中載入；請參閱[與指定的 projects 共用 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。逐步設定教學請參見[多個 Projects，一份 Config](/docs/how-to/recipes/many-projects-one-config)。
 
@@ -1018,7 +1019,7 @@ audit:
 | `strict` | `HIGH` | `global` | 對重視安全的團隊更嚴格的阻擋 |
 | `permissive` | `CRITICAL` | `legacy` | 僅供參考，最小程度的阻擋 |
 
-**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順序：** CLI 旗標 → Project 設定 → Global 設定 → Profile 預設值。
 
@@ -1221,8 +1222,13 @@ skillshare sync
 ### 重設設定
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目標備份不含 config.yaml。請保留原檔，同步前先還原 MCP、hooks、extras 與篩選設定。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

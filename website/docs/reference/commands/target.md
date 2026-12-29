@@ -31,6 +31,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
+
 Add a new target for skill synchronization.
 
 ```bash
@@ -74,9 +76,11 @@ A Muse account keeps its plugins apart from yours only with `--data-dir`, the fo
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
+`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, and plugins when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
 
 Removing such a target never fails because of MCP: if `mcp.targets` or a server's `targets` still names it, `skillshare target remove` removes the target and warns you to take the name out there too.
+
+If you remove the account `work`, check the warnings for plugin bindings and MCP targets. Run `skillshare plugin remove review --target work -g` to drop just that binding. This leaves the former account’s native installation alone. For each affected MCP server, run `skillshare mcp edit docs --target cursor -g` to reassign it or `skillshare mcp remove docs -g` to remove it. Replace the example names with yours. If `mcp.targets` includes `work`, remove it there first. Finish all repairs before syncing.
 
 ### target remove
 
@@ -321,7 +325,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | Remove all targets |
+| `--all, -a` | Remove all targets. Cannot be combined with a target name. |
 | `--dry-run, -n` | Preview without making changes |
 | `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back |
 

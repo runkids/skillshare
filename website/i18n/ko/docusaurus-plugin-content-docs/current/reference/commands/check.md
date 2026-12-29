@@ -47,9 +47,9 @@ result=$(skillshare check --json)
 
 `check`는 source 디렉터리를 검사하여 다음 항목의 업데이트 상태를 보고합니다.
 
-1. **추적 중인 저장소** — origin에서 fetch하고, 몇 커밋 뒤처져 있는지 표시. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 저장소는 [`update`](./update.md#충돌-처리)가 건너뛰기 때문에 `checked out feature, tracking main` 같은 메시지와 함께 `"status": "error"`로 보고됩니다
+1. **추적 중인 저장소** — origin에서 fetch하고, 몇 커밋 뒤처져 있는지 표시. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 저장소는 [`update`](./update.md#충돌-처리)가 건너뛰기 때문에 `checked out feature, tracking main` 같은 메시지와 함께 `"status": "error"`로 보고됩니다. [링크한 체크아웃](./link.md)은 기록된 브랜치가 아닌 다른 브랜치에 있거나, 커밋하지 않은 변경 사항이 없고 origin에 같은 이름의 브랜치가 없으면 대신 `"status": "local"`로 보고됩니다. 이때 `not checked: checked out feature, tracking main` 같은 메시지로 이유를 알려 주며, 실패로 처리되지 않습니다
 2. **메타데이터가 있는 설치된 skill** — 설치된 버전을 remote HEAD와 비교. 서로 달라도 저장소 하위 폴더에서 설치한 skill은 그 폴더가 바뀌지 않았다면 up to date입니다
-3. **오래된(stale) skill** — 업스트림 저장소에서 하위 디렉터리가 삭제된 skill 감지
+3. **오래된(stale) skill** — 업스트림 저장소에서 하위 디렉터리 또는 그 안의 `SKILL.md`가 삭제된 skill 감지
 4. **로컬에서 수정된 skill** — 저장소에서 설치한 skill의 파일을 설치 시 기록된 파일과 비교하고, 파일을 편집·추가·삭제했다면 `"status": "modified"`로 보고
 5. **로컬 경로 설치** — 설치한 경로의 파일을 설치 시 기록된 파일과 비교([로컬 경로 설치](#local-path-installs) 참고)
 6. **로컬 skill** — 설치 메타데이터가 없는 skill을 "local source"로 표시(비교할 대상 없음)
@@ -60,6 +60,8 @@ result=$(skillshare check --json)
 `update`와 달리 `check`는 어떤 파일도 수정하지 않습니다.
 
 ## 로컬 경로 설치 {#local-path-installs}
+
+로컬 경로에서 개별적으로 설치한 스킬(`-s`로 선택한 스킬 포함)의 사본이 기록된 해시와 다르면 `check`가 **modified**로 표시합니다. `check <name> --diff`로 변경된 파일을 확인하세요. 기록된 커밋이 없어 `--merge`로도 업데이트를 건너뜁니다. 수정 내용을 다른 곳에 저장한 뒤 `update <name> --force`로 교체하세요.
 
 디스크의 디렉터리에서 설치한 skill(`skillshare install /path/to/skill`)은 해당 경로와 복사한 모든 파일의 해시를 기록합니다. `check`는 그 경로의 파일을 다시 해시하여 다음과 같이 보고합니다.
 
@@ -204,15 +206,15 @@ skillshare check --json
 |------|---------|
 | `✓` | 최신 상태 |
 | `⬇` | 업데이트 사용 가능(추적 저장소: 뒤처진 커밋 수; skill: 새 버전) |
-| `⚠` | Stale — 업스트림에서 하위 디렉터리가 삭제되거나 이름이 변경됨 |
+| `⚠` | Stale — 업스트림에서 하위 디렉터리 또는 그 안의 `SKILL.md`가 삭제되거나 이름이 변경됨 |
 | `!` | 커밋되지 않은 변경 사항 있음(tracked repo) 또는 설치 이후 로컬 변경 사항 있음(skill) |
 | `•` | 로컬 source(비교할 설치 메타데이터 없음) |
 
 :::info Stale skills
-skill의 하위 디렉터리가 업스트림에서 이름이 바뀌거나 삭제된 경우, `check`는 이를 **stale**로 보고합니다. stale skill을 정리하려면 `update --prune`을 사용하세요.
+skill의 하위 디렉터리가 업스트림에서 이름이 바뀌거나 삭제된 경우, 또는 skill이 더 작은 skill로 나뉘어 하위 디렉터리에 `SKILL.md`가 더 이상 없는 경우, `check`는 이를 **stale**로 보고합니다. stale skill을 정리하려면 `update --prune`을 사용하세요.
 :::
 
-:::info 로컬에서 수정된 skills
+:::info Git에서 설치한 뒤 로컬에서 수정한 스킬
 설치한 뒤 편집한 skill은 upstream에 더 새로운 버전이 있어도 **modified**로 보고되며, 이때 `message`는 `update available upstream`으로 끝나고 `--json`에서는 `"upstream_changed": true`가 설정됩니다. `update`는 `skillshare update <name> --merge`(변경 사항을 유지한 채 upstream 변경 사항을 병합) 또는 `skillshare update <name> --force`(변경 사항을 버리고 다시 설치)를 실행하기 전까지 이 skill을 건드리지 않습니다. OS 메타데이터 파일(`.DS_Store`, `Thumbs.db`, `desktop.ini`)은 로컬 변경으로 보지 않습니다.
 
 먼저 변경 사항을 보려면 `skillshare check <name> --diff`를 실행하세요. skill이 설치된 commit을 가져오므로 upstream이 앞서 나가 있어도 diff에는 직접 수정한 내용만 표시됩니다:
@@ -247,10 +249,13 @@ skillshare check -p --json             # JSON output for project
 
 ```bash
 skillshare check agents              # Check all agents
+skillshare check agents reviewer -G team  # Check one agent plus all agents in team/
 skillshare check agents --json       # JSON output for agents
 skillshare check agents -p           # Check project agents
 skillshare check --all               # Check skills and agents together
 ```
+
+이름과 `--group`으로 agent를 선택하는 방식은 [`update agents`](/docs/reference/commands/update)와 같습니다. 둘 중 하나라도 일치하는 agent는 한 번씩 확인되며, 어떤 agent와도 일치하지 않는 이름이나 그룹이 하나라도 있으면 확인을 시작하기 전에 종료 코드 `1`로 종료됩니다.
 
 각 agent는 설치한 branch 또는 로컬 폴더와 비교됩니다. 그 branch가 앞으로 나아갔어도 agent 파일이 바뀌지 않았다면 up to date로 유지됩니다. 설치 후 편집한 agent는 drifted로 보고됩니다. upstream에도 더 새로운 버전이 있으면 `message`가 `update available upstream`으로 끝나고, `--json`에는 `"upstreamChanged": true`가 설정되며, `skillshare update agents <name> --merge`로 병합할 수 있습니다. 이전 `update agents`로 기록된 source를 잃은 agent는 `error`를 보고하고 다시 설치하라고 안내합니다. [문제 해결](/docs/troubleshooting/common-errors#agent-source-lost)을 참고하세요.
 

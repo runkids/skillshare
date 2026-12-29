@@ -120,6 +120,24 @@ export function briefNotes({ text, sections, truncated }: MemoryBrief): string {
   return lines.join('\n');
 }
 
+/**
+ * The same notes, one part per section, so a view can keep the parts that did not change. If the parts
+ * would not add up to `briefNotes`, there is one part with all of it.
+ */
+export function briefParts(brief: MemoryBrief, notes: string): { key: string; text: string }[] {
+  // The server counts characters, and an emoji is one of those but two units of a JavaScript string.
+  const chars = Array.from(notes);
+  let at = 0;
+  const parts = brief.sections
+    .filter((s) => s.included && s.kind !== 'index')
+    .map((s) => {
+      const text = chars.slice(at, at + s.chars).join('');
+      at += s.chars + 1;
+      return { key: s.key, text };
+    });
+  return parts.map((p) => p.text).join('\n') === notes ? parts : [{ key: 'all', text: notes }];
+}
+
 /** What a refused change to a handoff says: someone else changed it, or it is gone. */
 export function handoffErrorMessage(error: unknown, t: ReturnType<typeof useT>): string {
   const code = error instanceof ApiError ? error.code : undefined;

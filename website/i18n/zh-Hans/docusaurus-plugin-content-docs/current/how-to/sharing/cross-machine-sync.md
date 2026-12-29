@@ -276,12 +276,16 @@ skillshare pull
 
 ### Push 失败（remote 领先）
 
+Git 报告 `fetch first` 或 `non-fast-forward` 时，请先拉取远程的新提交。如果看到 `[remote rejected]`，请查看错误消息上方的服务器说明。拉取无法解除分支保护或文件大小限制。
+
 ```
 $ skillshare push
-Push failed
+✗ Push failed
   Remote may have newer changes
-  Run: skillshare pull
-  Then: skillshare push
+
+Next
+  skillshare pull  get them first
+  skillshare push  then push again
 ```
 
 **解法：**
@@ -318,7 +322,7 @@ git stash pop
 
 ### Merge 冲突
 
-两台机器都有新 commit 时，`pull` 会把它们合并。`.metadata.json` 的冲突会自动解决。其他文件发生冲突时，`pull` 会停止、撤销合并，并列出冲突的文件：
+首次 pull 时也会逐条合并 `.metadata.json`，并合并两台机器在 `.gitignore` 受管区块中新增的规则。任一端删除的规则不会恢复。区块外的冲突仍需手动处理。 其他冲突会让 pull 停止、撤销合并并列出相关文件。
 
 ```
 $ skillshare pull

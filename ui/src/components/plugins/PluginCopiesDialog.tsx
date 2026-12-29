@@ -115,6 +115,7 @@ export default function PluginCopiesDialog({
                     <li key={`${copy.reason} ${copy.detail}`} className="break-words">
                       {t(`pluginCopies.reason.${copy.reason}`, {
                         detail: shortenHome(copy.detail ?? ''),
+                        target: copy.target ?? 'omp',
                       })}
                       <span className="text-ink-3"> · {plugins.join(', ')}</span>
                     </li>

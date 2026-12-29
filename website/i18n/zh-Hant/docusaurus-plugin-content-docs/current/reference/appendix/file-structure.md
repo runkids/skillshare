@@ -43,6 +43,7 @@ skillshare 的目錄配置與檔案位置。
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude 的 skills 備份
 │   │   ├── claude-agents/   # claude 的 agents 備份
+│   │   ├── .claude.origin.json # claude/ 的來源（每個備份一個）
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -70,6 +71,7 @@ skillshare 的目錄配置與檔案位置。
 ├── logs/                    # 操作記錄（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全性 audit 掃描
+├── log-locks/               # 變更記錄時使用的鎖定
 ├── listing/
 │   ├── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
 │   ├── operation.lock       # 確保同一時間只有一個 sync 寫入這些鍵
@@ -189,6 +191,7 @@ ignore:
 | `not_installed` | `skillshare install` 無法安裝該 skill 時會設定此欄位，讓沒有資料夾的項目保留下來，直到安裝成功，或你將它解除安裝或拒絕安裝 |
 | `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
 | `audit_accepted` | 透過 `--force` 或在儀表板的 Audit 頁面接受的 audit findings，項目被改寫時仍會保留 |
+| `installed_targets` | 已安裝技能的 dashboard target 設定，包含整包安裝的子技能。空清單代表允許所有 target。 |
 | `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |
 | `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 

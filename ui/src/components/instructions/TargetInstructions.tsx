@@ -166,7 +166,7 @@ function Panel({ name }: { name: string }) {
     <>
       {/* A failed reload keeps the editor, and with it an edit that is not saved yet. */}
       {failed}
-      <Editor key={`${data.path}:${data.content}`} data={data} />
+      <Editor key={`${data.path}:${data.contentVersion ?? data.content}`} data={data} />
     </>
   );
 }
@@ -187,7 +187,10 @@ function useSetupForm(data: Data, onDone?: () => void) {
     data.setup?.path ??
       (data.supported && data.path ? setupPathOf(data.path, data.project, projectRoot) : ''),
   );
-  const [imports, setImports] = useState(data.setup?.import ?? (data.supported && data.import));
+  const [imports, setImports] = useState(
+    // What this tool reads itself, even while another one that shares the file does not.
+    data.setup?.import ?? (data.supported && (data.import || Boolean(data.no_import))),
+  );
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   // What the server said about the last save or reset, shown in the form as it came.
@@ -395,7 +398,7 @@ function Editor({ data }: { data: Data }) {
   const save = async () => {
     setSaving(true);
     try {
-      await api.putTargetInstructions(data.target, draft);
+      await api.putTargetInstructions(data.target, draft, data.contentVersion);
       void invalidate(queryClient, 'instructionsChanged');
       toast(t('instructions.saved', { path: shortenHome(path) }), 'success');
     } catch (err) {
