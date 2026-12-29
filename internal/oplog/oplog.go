@@ -5,6 +5,7 @@ package oplog
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -97,8 +98,47 @@ func configuredLimit() *int {
 	return cfg.Log.MaxEntries
 }
 
-func logLock(path string) *flock.Flock {
-	return flock.New(path+".lock", flock.SetPermissions(0644))
+// lockWait is how long a log change waits for another process.
+var lockWait = 5 * time.Second
+
+var errBusy = errors.New("another skillshare process is using the log; retry when it finishes")
+
+// lockLog makes the processes that change the logs in dir take turns. The lock
+// lives in the state dir, like the project lock, so a project that commits its
+// logs does not get a lock file beside them. Where it cannot be created, the
+// change goes ahead without it: a log must not need more than its own folder.
+// It returns errBusy when another process keeps the lock.
+func lockLog(dir string) (release func(), err error) {
+	path, err := lockPath(dir)
+	if err != nil {
+		return func() {}, nil
+	}
+	lock := flock.New(path, flock.SetPermissions(0644))
+	ctx, cancel := context.WithTimeout(context.Background(), lockWait)
+	defer cancel()
+	_, err = lock.TryLockContext(ctx, 10*time.Millisecond)
+	if errors.Is(err, context.DeadlineExceeded) {
+		_ = lock.Close()
+		return nil, errBusy
+	}
+	return func() { _ = lock.Close() }, nil
+}
+
+func lockPath(dir string) (string, error) {
+	state := config.ProjectStateDir()
+	// Without a home folder the state directory is relative to the current one.
+	if !filepath.IsAbs(state) {
+		return "", errors.New("the state directory is not an absolute path")
+	}
+	id, err := config.ProjectConfigIdentity(dir)
+	if err != nil {
+		return "", err
+	}
+	locks := filepath.Join(state, "log-locks")
+	if err := os.MkdirAll(locks, 0o700); err != nil {
+		return "", err
+	}
+	return filepath.Join(locks, id+".lock"), nil
 }
 
 // Write appends a single JSONL entry to the named log file. A source keeps no
@@ -166,17 +206,17 @@ func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error 
 	}
 
 	path := filepath.Join(dir, filename)
-	lock := logLock(path)
-	if err := lock.Lock(); err != nil {
-		return err
+	release, lockErr := lockLog(dir)
+	if lockErr == nil {
+		defer release()
 	}
-	defer lock.Unlock()
 
 	if err := appendEntry(path, e); err != nil {
 		return err
 	}
 
-	if maxEntries <= 0 {
+	// Without its turn, the entry is still recorded and a later write trims.
+	if maxEntries <= 0 || lockErr != nil {
 		return nil
 	}
 
@@ -286,15 +326,13 @@ func DeleteEntries(configPath, filename string, matches []Entry) (int, error) {
 		return 0, nil
 	}
 
-	path := filepath.Join(LogDir(configPath), filename)
-	lock := logLock(path)
-	if err := lock.Lock(); err != nil {
-		if os.IsNotExist(err) {
-			return 0, nil
-		}
+	dir := LogDir(configPath)
+	path := filepath.Join(dir, filename)
+	release, err := lockLog(dir)
+	if err != nil {
 		return 0, err
 	}
-	defer lock.Unlock()
+	defer release()
 
 	all, err := readAllEntries(path)
 	if err != nil {
@@ -338,15 +376,16 @@ func DeleteEntries(configPath, filename string, matches []Entry) (int, error) {
 
 // Clear truncates the named log file.
 func Clear(configPath, filename string) error {
-	path := filepath.Join(LogDir(configPath), filename)
+	dir := LogDir(configPath)
+	path := filepath.Join(dir, filename)
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	}
-	lock := logLock(path)
-	if err := lock.Lock(); err != nil {
+	release, err := lockLog(dir)
+	if err != nil {
 		return err
 	}
-	defer lock.Unlock()
+	defer release()
 
 	return os.Truncate(path, 0)
 }

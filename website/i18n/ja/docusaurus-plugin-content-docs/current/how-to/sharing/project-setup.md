@@ -129,7 +129,6 @@ git commit -m "Add project-level skills"
 # User override: track logs
 !logs/
 !logs/*.log
-logs/*.log.lock
 ```
 
 ルートの `.gitignore` が `.skillshare/` を無視している場合は、そちらにも対応する unignore ルールを

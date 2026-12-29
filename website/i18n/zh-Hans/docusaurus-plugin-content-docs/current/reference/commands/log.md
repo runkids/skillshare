@@ -157,7 +157,6 @@ Project 模式默认会忽略 `.skillshare/logs/`，以避免产生噪音提交�
 # User override: track logs
 !logs/
 !logs/*.log
-logs/*.log.lock
 ```
 
 如果你的仓库根目录 `.gitignore` 也忽略了 `.skillshare/`，请同样在其中添加对应的取消忽略规则。

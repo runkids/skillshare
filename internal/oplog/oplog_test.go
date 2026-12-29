@@ -2,6 +2,7 @@ package oplog
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -868,24 +869,132 @@ func TestMaxEntriesUnavailableConfig(t *testing.T) {
 	}
 }
 
+// holdLock keeps the log's lock, as another process would, and shortens the wait.
+func holdLock(t *testing.T, cfg string) {
+	t.Helper()
+	release, err := lockLog(LogDir(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := lockWait
+	lockWait = 50 * time.Millisecond
+	t.Cleanup(func() { lockWait = old; release() })
+}
+
+func TestLockedLog(t *testing.T) {
+	entry := Entry{Timestamp: "t", Command: "sync", Status: "ok"}
+	for name, tc := range map[string]struct {
+		change func(cfg string) error
+		busy   bool
+		want   int
+	}{
+		"write records without trimming": {func(cfg string) error { return WriteWithLimit(cfg, OpsFile, entry, 1) }, false, 3},
+		"clear refuses":                  {func(cfg string) error { return Clear(cfg, OpsFile) }, true, 2},
+		"delete refuses": {func(cfg string) error {
+			_, err := DeleteEntries(cfg, OpsFile, []Entry{entry})
+			return err
+		}, true, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := tempConfigPath(t)
+			for range 2 {
+				if err := Write(cfg, OpsFile, entry); err != nil {
+					t.Fatal(err)
+				}
+			}
+			holdLock(t, cfg)
+			if err := tc.change(cfg); errors.Is(err, errBusy) != tc.busy || (err != nil && !tc.busy) {
+				t.Fatalf("got error %v, want busy %v", err, tc.busy)
+			}
+			entries, err := Read(cfg, OpsFile, 0)
+			if err != nil || len(entries) != tc.want {
+				t.Fatalf("got %d entries, want %d: %v", len(entries), tc.want, err)
+			}
+		})
+	}
+}
+
+func TestWrite_ProjectLogsWithoutUsableState(t *testing.T) {
+	root := t.TempDir()
+	state := filepath.Join(root, "state")
+	// A file in place of the state directory: the lock cannot be created.
+	if err := os.WriteFile(state, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", state)
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if err := WriteWithLimit(cfg, OpsFile, Entry{Command: "sync"}, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := Read(cfg, OpsFile, 0)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("got %d entries, want 2: %v", len(entries), err)
+	}
+}
+
+func TestWrite_ProjectLogsFolderHoldsOnlyTheLog(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(LogDir(cfg))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("got %v, want only %s: %v", files, OpsFile, err)
+	}
+}
+
+func TestWrite_NoHomeLeavesCurrentFolderAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("HOME does not set the state directory")
+	}
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("HOME", "")
+	t.Chdir(root)
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".local")); !os.IsNotExist(err) {
+		t.Fatalf("the lock created .local in the current folder: %v", err)
+	}
+}
+
+// A lock that one sudo run created must stay usable for the log's own user.
 func TestWriteLockMatchesLogPermissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix permission bits")
 	}
-	path := tempConfigPath(t)
-	if err := Write(path, OpsFile, Entry{Command: "sync"}); err != nil {
+	cfg := tempConfigPath(t)
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(filepath.Join(LogDir(path), OpsFile+".lock"))
+	path, err := lockPath(LogDir(cfg))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Both files request 0644 and inherit the same umask.
-	logInfo, err := os.Stat(filepath.Join(LogDir(path), OpsFile))
+	lock, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := info.Mode().Perm(), logInfo.Mode().Perm(); got != want {
-		t.Fatalf("lock mode %o, want %o", got, want)
+	log, err := os.Stat(filepath.Join(LogDir(cfg), OpsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock.Mode().Perm() != log.Mode().Perm() {
+		t.Fatalf("lock mode %v, want %v", lock.Mode(), log.Mode())
 	}
 }
