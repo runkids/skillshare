@@ -820,7 +820,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		}
 		if srcChecksum != oldChecksum {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "content changed", isSync: true, srcDir: srcDir, dstDir: dstDir})
-		} else if sync.ExecutableChanged(srcDir, targetPath, resolved.TargetName, ignorePatterns) {
+		} else if stampErr == nil && sync.ExecutableChanged(srcDir, targetPath, resolved.TargetName, ignorePatterns) {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.ExecutableChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 		}
 	}

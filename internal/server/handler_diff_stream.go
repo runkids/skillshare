@@ -204,7 +204,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "cannot compute checksum", Kind: kindSkill})
 					} else if srcChecksum != oldChecksum {
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: contentChangedReason, Kind: kindSkill})
-					} else if ssync.ExecutableChanged(skill.SourcePath, sc.Path, resolved.TargetName, ignorePatterns) {
+					} else if stampErr == nil && ssync.ExecutableChanged(skill.SourcePath, sc.Path, resolved.TargetName, ignorePatterns) {
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.ExecutableChangedReason, Kind: kindSkill})
 					}
 				}

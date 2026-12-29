@@ -266,7 +266,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum && !ExecutableChanged(skill.SourcePath, sc.Path, activeName, ignorePatterns) {
+				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum &&
+					(stampErr != nil || !ExecutableChanged(skill.SourcePath, sc.Path, activeName, ignorePatterns)) {
 					if !dryRun {
 						recordStamp()
 					}
@@ -559,11 +560,8 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 			return nil
 		}
 		hasFile = true
-		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", relPath, info.Size(), info.ModTime().UnixNano())
-		// Only when set, so stamps recorded before this stay valid for other skills.
-		if isExecutable(info) {
-			io.WriteString(h, "x\x00")
-		}
+		// Include both states so a legacy stamp cannot hide a removed executable bit.
+		fmt.Fprintf(h, "%s\x00%d\x00%d\x00%t\x00", relPath, info.Size(), info.ModTime().UnixNano(), isExecutable(info))
 		return nil
 	})
 	if err != nil {
@@ -584,14 +582,11 @@ const ExecutableChangedReason = "executable bit changed"
 
 // ExecutableChanged reports whether sync copies the skill at src again to its
 // copy name in targetPath because a file is executable in only one of them.
-// Ask only when the source stamp has changed and the checksum, which leaves the
+// Ask only when a valid source stamp has changed and the checksum, which leaves the
 // bit out, has not. A target filesystem may not keep the bit, so it is false
 // where sync records no new stamp to end the comparison: for a skill that holds
 // links, which has none, and for a manifest tracked in Git.
 func ExecutableChanged(src, targetPath, name string, ignorePatterns []string) bool {
-	if _, err := DirStampWithIgnore(src, ignorePatterns); err != nil {
-		return false
-	}
 	files, err := CopiedFiles(src, ignorePatterns)
 	if err != nil {
 		return false
