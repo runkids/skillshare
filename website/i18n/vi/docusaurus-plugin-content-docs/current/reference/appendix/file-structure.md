@@ -71,6 +71,7 @@ Bố cục thư mục và vị trí file của skillshare.
 ├── logs/                    # Nhật ký thao tác (JSONL)
 │   ├── operations.log       # install, sync, update, v.v.
 │   └── audit.log            # Quét audit bảo mật
+├── log-locks/               # Khóa dùng khi thay đổi nhật ký
 ├── listing/
 │   ├── state.json           # Các khóa danh sách skill của agent mà sync đã ghi (skills.listing_budget)
 │   ├── operation.lock       # Chỉ cho một lần sync ghi các khóa này tại một thời điểm

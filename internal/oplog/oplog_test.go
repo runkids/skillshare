@@ -903,7 +903,7 @@ func TestLockedLog(t *testing.T) {
 				}
 			}
 			holdLock(t, cfg)
-			if err := tc.change(cfg); errors.Is(err, errBusy) != tc.busy || (err != nil && !tc.busy) {
+			if err := tc.change(cfg); errors.Is(err, ErrBusy) != tc.busy || (err != nil && !tc.busy) {
 				t.Fatalf("got error %v, want busy %v", err, tc.busy)
 			}
 			entries, err := Read(cfg, OpsFile, 0)
@@ -934,6 +934,28 @@ func TestWrite_ProjectLogsWithoutUsableState(t *testing.T) {
 	entries, err := Read(cfg, OpsFile, 0)
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("got %d entries, want 2: %v", len(entries), err)
+	}
+}
+
+func TestClear_UnusableLockFile(t *testing.T) {
+	cfg := tempConfigPath(t)
+	path, err := lockPath(LogDir(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A folder in its place cannot be opened as the lock, which is not "busy".
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Clear(cfg, OpsFile); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := Read(cfg, OpsFile, 0)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("got %d entries, want 0: %v", len(entries), err)
 	}
 }
 
@@ -973,7 +995,7 @@ func TestWrite_NoHomeLeavesCurrentFolderAlone(t *testing.T) {
 	}
 }
 
-// A lock that one sudo run created must stay usable for the log's own user.
+// A lock file that another user created stays readable, so it can still be taken.
 func TestWriteLockMatchesLogPermissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix permission bits")

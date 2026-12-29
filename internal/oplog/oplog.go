@@ -101,13 +101,14 @@ func configuredLimit() *int {
 // lockWait is how long a log change waits for another process.
 var lockWait = 5 * time.Second
 
-var errBusy = errors.New("another skillshare process is using the log; retry when it finishes")
+// ErrBusy is returned when another process kept the log.
+var ErrBusy = errors.New("another skillshare process is using the log; retry when it finishes")
 
 // lockLog makes the processes that change the logs in dir take turns. The lock
 // lives in the state dir, like the project lock, so a project that commits its
 // logs does not get a lock file beside them. Where it cannot be created, the
 // change goes ahead without it: a log must not need more than its own folder.
-// It returns errBusy when another process keeps the lock.
+// It returns ErrBusy when another process keeps the lock.
 func lockLog(dir string) (release func(), err error) {
 	path, err := lockPath(dir)
 	if err != nil {
@@ -119,7 +120,7 @@ func lockLog(dir string) (release func(), err error) {
 	_, err = lock.TryLockContext(ctx, 10*time.Millisecond)
 	if errors.Is(err, context.DeadlineExceeded) {
 		_ = lock.Close()
-		return nil, errBusy
+		return nil, ErrBusy
 	}
 	return func() { _ = lock.Close() }, nil
 }

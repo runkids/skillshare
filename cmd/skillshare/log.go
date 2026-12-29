@@ -210,8 +210,7 @@ func printLogEntriesJSON(w io.Writer, entries []oplog.Entry) error {
 	return nil
 }
 
-// logMaxEntries returns the configured max log entries, defaulting to 1000.
-// nil (not set) → 1000, 0 → unlimited (passed as 0 to WriteWithLimit), >0 → use value, <0 → default.
+// logMaxEntries returns the limit to pass to oplog.WriteWithLimit.
 func logMaxEntries() int {
 	return oplog.MaxEntries()
 }

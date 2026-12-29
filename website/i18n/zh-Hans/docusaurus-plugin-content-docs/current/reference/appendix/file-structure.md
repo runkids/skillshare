@@ -71,6 +71,7 @@ skillshare 的目录布局与文件位置。
 ├── logs/                    # 操作日志（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全审计扫描
+├── log-locks/               # 更改日志时使用的锁
 ├── listing/
 │   ├── state.json           # sync 写入的 Agent skill 列表键（skills.listing_budget）
 │   ├── operation.lock       # 保证同一时间只有一个 sync 写入这些键
