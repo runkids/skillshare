@@ -740,6 +740,7 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	// Write metadata with file hashes once the clone is kept, so a failed
 	// --force reinstall does not leave it on the restored skill.
 	meta := NewMetaFromSource(source)
+	meta.Layout = LayoutDirectory
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
 	}
@@ -991,7 +992,7 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 		Locked:   discovery.Source.Locked,
 	}
 	meta := NewMetaFromSource(source)
-	meta.Layout = discoveredLocalLayout(discovery, skill)
+	meta.Layout = discoveredLayout(discovery, skill)
 	sourceRoot := discoverySourceRoot(discovery)
 	// The recorded URL can narrow discovery to a subtree. Resolve the root
 	// name among only its descendants, before --name changes the destination.
@@ -1171,6 +1172,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Write metadata with file hashes
 	meta := NewMetaFromSource(source)
+	meta.Layout = LayoutDirectory
 	if commitHash != "" {
 		meta.Version = commitHash
 	}

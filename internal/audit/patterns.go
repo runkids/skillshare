@@ -336,7 +336,7 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 	}
 	for i := range rules {
 		switch rules[i].ID {
-		case "prompt-injection-2", "prompt-injection-5", "dynamic-code-exec-0":
+		case "prompt-injection-2", "prompt-injection-5", "dynamic-code-exec-0", "hidden-unicode-4":
 			rules[i].excludePhrase = true
 		}
 		rules[i].upperLabelInSource = rules[i].ID == "prompt-injection-1"

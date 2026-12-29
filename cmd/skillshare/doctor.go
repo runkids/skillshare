@@ -1595,6 +1595,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 	var details []string
 	hasIssue, hasError := false, false
+	sourceMissing := false // apart from hasError, which skips validate below
 
 	for _, extra := range extras {
 		if err := config.ValidateExtraConfig(extra); err != nil {
@@ -1617,7 +1618,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 			result.addError()
 			ui.Row(ui.MarkFail, extra.Name, "source missing · "+shortenPath(sourceDir), width)
 			details = append(details, fmt.Sprintf("%s: source directory missing", extra.Name))
-			hasIssue = true
+			sourceMissing = true
 			continue
 		}
 
@@ -1680,7 +1681,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 
 	switch {
-	case hasError:
+	case hasError || sourceMissing:
 		result.addCheck("extras", checkError, "Some extras have errors", details)
 	case hasIssue:
 		result.addCheck("extras", checkWarning, "Some extras have issues", details)

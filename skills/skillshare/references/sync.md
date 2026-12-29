@@ -11,6 +11,8 @@
 
 ## sync
 
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
+
 Distribute skills from source to all targets using each target's sync mode (`merge` / `copy` / `symlink`).
 
 A single name such as `targets: cursor` means the same as `targets: [cursor]`. In merge and copy modes, if sync detects an unreadable `targets` field or `targets: ["*"]` on a skill or agent, it warns and keeps existing entries without adding new ones. Symlink mode links the entire directory.
