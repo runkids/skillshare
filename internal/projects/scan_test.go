@@ -83,6 +83,28 @@ func TestPlanScanNamesClashingCheckoutsFromTheirPath(t *testing.T) {
 	}
 }
 
+// A name this machine renamed is still taken in config.yaml, but only there.
+func TestPlanScanAvoidsSharedNameHiddenByLocalRename(t *testing.T) {
+	path, cfg, root, _ := projectCandidateFixture(t, "  $ROOT/a:\n    name: app\n    targets: [claude]\n    skills: {}\n")
+	cfg = renameLocally(t, path, cfg, filepath.Join(root, "a"), "local-app")
+	suite := filepath.Join(root, "suite")
+	for _, tc := range []struct{ storage, defaultStorage, want string }{
+		{OriginShared, "", "repos-app"},
+		{"", "", "repos-app"},
+		{OriginLocal, "", "app"},
+		{"", config.ProjectsStorageMachineLocal, "app"},
+	} {
+		cfg.ProjectsStorage = tc.defaultStorage
+		rows, _, err := planScan(cfg, suite, config.ManagedProject{Targets: []string{"claude"}}, []string{"repos/app"}, tc.storage, root, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rows[1].Result != ScanAdded || rows[1].Name != tc.want {
+			t.Errorf("storage %q, default %q: %+v, want %s added", tc.storage, tc.defaultStorage, rows[1], tc.want)
+		}
+	}
+}
+
 // A shared config saved on Windows must not get ~\work\team\api.
 func TestPlanScanKeysUnderTildeUseSlashes(t *testing.T) {
 	home := t.TempDir()
