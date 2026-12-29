@@ -1565,7 +1565,7 @@
   "install.done": "پایان",
   "install.title.skills": "نصب اسکیل‌ها",
   "install.title.agents": "نصب ایجنت‌ها",
-  "install.audited": "هر اسکیل پیش از نصب ممیزی می‌شود.",
+  "install.audited": "همه‌چیز پیش از نصب ممیزی می‌شود.",
   "install.fromConfig.title.one": "{count} مورد در {file} نصب نشده است",
   "install.fromConfig.title.other": "{count} مورد در {file} نصب نشده‌اند",
   "install.fromConfig.hint": "{items}. در ترمینال، skillshare install هم همین کار را می‌کند.",

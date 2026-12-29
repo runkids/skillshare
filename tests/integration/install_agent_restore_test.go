@@ -115,10 +115,15 @@ func TestUninstall_AgentsRemovesTheRecordsOfGoneAndMovedAgents(t *testing.T) {
 		{"group", false, []string{"--group", "team"}, []string{"_org", "part/gone", "solo"}},
 		{"group with other agents", false, []string{"--group", "part"}, []string{"_org", "solo", "team/_org"}},
 		{"moved", true, []string{"solo"}, []string{"_org", "team/_org"}},
+		{"group that is a repo", false, []string{"--group", "_org"}, []string{"part/gone", "solo", "team/_org"}},
+		{"all but ignored", false, []string{"--all"}, []string{"part/gone", "team/_org"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			sb, agentsDir := setup(tt.move)
-			sb.RunCLI("uninstall", "agents", "-g", "--force", "--group", "nope").AssertFailure(t)
+			if tt.name == "all but ignored" {
+				sb.WriteFile(filepath.Join(agentsDir, ".agentignore"), "part/gone.md\nteam/_org/\n")
+			}
+			sb.RunCLI("uninstall", "agents", "-g", "--force", "--group", "team", "--group", "nope").AssertFailure(t)
 			sb.RunCLI(append([]string{"uninstall", "agents", "-g", "--force"}, tt.args...)...).AssertSuccess(t)
 			got := install.LoadMetadataOrNew(agentsDir).List()
 			if !slices.Equal(got, tt.want) {
@@ -128,6 +133,42 @@ func TestUninstall_AgentsRemovesTheRecordsOfGoneAndMovedAgents(t *testing.T) {
 				t.Error("want the group's other agents uninstalled too")
 			}
 		})
+	}
+}
+
+// Restoring an agent that was moved by hand before its uninstall brings its
+// record back too.
+func TestUninstall_AgentsMovedAgentTakesItsRecordToTheTrash(t *testing.T) {
+	sb, agentsDir, _, _ := recordedAgentSetup(t)
+	if err := os.Mkdir(filepath.Join(agentsDir, "team"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(agentsDir, "solo.md"), filepath.Join(agentsDir, "team", "solo.md")); err != nil {
+		t.Fatal(err)
+	}
+	removeAll(t, filepath.Join(agentsDir, "_org"))
+	res := sb.RunCLI("uninstall", "agents", "solo", "org", "-g", "--json")
+	res.AssertSuccess(t)
+	if got := parseJSON(t, res.Stdout)["record_only"]; !slices.Equal(got.([]any), []any{"_org"}) {
+		t.Errorf("record_only = %v, want _org", got)
+	}
+	sb.RunCLI("trash", "agents", "restore", "team/solo", "-g").AssertSuccess(t)
+	if entry := install.LoadMetadataOrNew(agentsDir).Get("team/solo"); entry == nil || entry.Source == "" {
+		t.Errorf("record = %+v, want its source back", entry)
+	}
+}
+
+func TestUninstall_AgentsMovedRepoLeavesNoGitignoreLine(t *testing.T) {
+	sb, agentsDir, _, _ := recordedAgentSetup(t)
+	if err := os.Mkdir(filepath.Join(agentsDir, "team"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(agentsDir, "_org"), filepath.Join(agentsDir, "team", "_org")); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("uninstall", "agents", "team/org", "-g", "--force").AssertSuccess(t)
+	if ignored, err := install.GitignoreContains(filepath.Join(agentsDir, ".gitignore"), "_org"); err != nil || ignored {
+		t.Errorf("_org ignored = %v, %v, want no line for the old path", ignored, err)
 	}
 }
 

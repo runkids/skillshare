@@ -1565,7 +1565,7 @@
   "install.done": "完了",
   "install.title.skills": "スキルをインストール",
   "install.title.agents": "エージェントをインストール",
-  "install.audited": "スキルはインストール前に必ず監査されます。",
+  "install.audited": "インストール前に必ず監査されます。",
   "install.fromConfig.title.one": "{file} の {count} 件の項目が未インストールです",
   "install.fromConfig.title.other": "{file} の {count} 件の項目が未インストールです",
   "install.fromConfig.hint": "{items}。ターミナルの skillshare install でもインストールできます。",

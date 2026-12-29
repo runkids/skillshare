@@ -177,8 +177,13 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if r.URL.Query().Get("kind") == "agent" {
+	switch kind := r.URL.Query().Get("kind"); kind {
+	case "agent":
 		s.installAgentsFromConfig(w, start)
+		return
+	case "", "skill":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid kind: "+kind)
 		return
 	}
 	ctx := serverInstallContext{s}

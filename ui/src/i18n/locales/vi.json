@@ -1565,7 +1565,7 @@
   "install.done": "Xong",
   "install.title.skills": "Cài đặt skill",
   "install.title.agents": "Cài đặt agent",
-  "install.audited": "Mọi skill đều được audit trước khi cài đặt.",
+  "install.audited": "Mọi thứ đều được audit trước khi cài đặt.",
   "install.fromConfig.title.one": "{count} mục trong {file} chưa được cài đặt",
   "install.fromConfig.title.other": "{count} mục trong {file} chưa được cài đặt",
   "install.fromConfig.hint": "{items}. Trong terminal, skillshare install cũng làm việc này.",

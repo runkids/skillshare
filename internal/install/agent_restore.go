@@ -30,9 +30,11 @@ func RecordTrackedAgentRepo(agentsDir, rel string, source *Source, existed bool)
 		return nil
 	}
 	raw, _ := RedactRepoURL(source.Raw)
-	branch := source.Branch
-	if existed { // the install changed nothing, so it may be on another branch
-		branch = nonDefaultBranch(filepath.Join(agentsDir, filepath.FromSlash(rel)))
+	// A repo that was there, or was updated, may be on another branch than the
+	// one asked for. A fresh clone of a tag is on none.
+	branch, dir := source.Branch, filepath.Join(agentsDir, filepath.FromSlash(rel))
+	if at, err := currentBranch(dir); err == nil && at != branch && (existed || at != "HEAD") {
+		branch = nonDefaultBranch(dir)
 	}
 	store.Set(rel, trackedAgentEntry(rel, raw, branch))
 	return store.Save(agentsDir)
@@ -125,6 +127,53 @@ func movedAgentRepo(store *MetadataStore, agentsDir, rel, origin string) string 
 	return ""
 }
 
+// ClaimMovedAgent gives the agent or repo at name, which has no record, the
+// record of the one it is: a repo with the same origin or a file with the
+// recorded content that is gone from its own path. It returns that path, or "".
+// An agent that only shares the name keeps its own record.
+func (s *MetadataStore) ClaimMovedAgent(agentsDir, name string, repo bool) string {
+	if s.Has(name) {
+		return ""
+	}
+	at := filepath.Join(agentsDir, filepath.FromSlash(name))
+	var key string
+	if repo {
+		if origin := getRemoteURL(at); origin != "" {
+			key = movedAgentRepo(s, agentsDir, name, origin)
+		}
+	} else {
+		key = s.movedAgentFile(agentsDir, name, at+".md")
+	}
+	if key == "" {
+		return ""
+	}
+	old := filepath.ToSlash(KeyToRelPath(key, s.Get(key)))
+	accepted := s.AuditAccepted[old+".md"]
+	s.MoveEntry(key, name)
+	s.Get(name).Group = groupOf(name)
+	if len(accepted) > 0 {
+		delete(s.AuditAccepted, old+".md")
+		s.AuditAccepted[name+".md"] = accepted
+	}
+	return old
+}
+
+func (s *MetadataStore) movedAgentFile(agentsDir, name, file string) string {
+	hash, err := utils.FileHashFormatted(file)
+	if err != nil {
+		return ""
+	}
+	for _, key := range s.List() {
+		entry := s.Get(key)
+		at := filepath.ToSlash(KeyToRelPath(key, entry))
+		if entry != nil && !entry.Tracked && path.Base(at) == path.Base(name) && entry.FileHashes[filepath.Base(file)] == hash &&
+			isGone(filepath.Join(agentsDir, filepath.FromSlash(at)+".md")) {
+			return key
+		}
+	}
+	return ""
+}
+
 // nonDefaultBranch returns the branch checked out in repo when it is not the
 // default branch of origin. A recorded branch also stops updates while another
 // one is checked out, so the default is left unrecorded.
@@ -158,26 +207,8 @@ func RecordedAgents(agentsDir string) ([]AgentDeclaration, error) {
 	if err != nil {
 		return nil, err
 	}
-	return store.recordedAgents(agentsDir)
-}
-
-// MovedAgentRecords maps each agent or repo below agentsDir that lies where a
-// record's MovedTo says to the name of that record.
-func (store *MetadataStore) MovedAgentRecords(agentsDir string) (map[string]string, error) {
-	declared, err := store.recordedAgents(agentsDir)
-	moved := map[string]string{}
-	for _, d := range declared {
-		if d.MovedTo != "" {
-			moved[d.MovedTo] = d.Name
-		}
-	}
-	return moved, err
-}
-
-func (store *MetadataStore) recordedAgents(agentsDir string) ([]AgentDeclaration, error) {
 	var declared []AgentDeclaration
 	var files map[string]bool // on disk, by name
-	var err error
 	for _, key := range store.List() {
 		entry := store.Get(key)
 		if entry == nil || entry.Source == "" {

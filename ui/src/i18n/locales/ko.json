@@ -1565,7 +1565,7 @@
   "install.done": "완료",
   "install.title.skills": "skill 설치",
   "install.title.agents": "agent 설치",
-  "install.audited": "모든 skill은 설치 전에 감사합니다.",
+  "install.audited": "모든 항목은 설치 전에 감사합니다.",
   "install.fromConfig.title.one": "{file}의 항목 {count}개가 설치되지 않았습니다",
   "install.fromConfig.title.other": "{file}의 항목 {count}개가 설치되지 않았습니다",
   "install.fromConfig.hint": "{items}. 터미널에서 skillshare install을 실행해도 설치됩니다.",

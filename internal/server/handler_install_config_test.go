@@ -695,6 +695,12 @@ func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 	if !install.LoadMetadataOrNew(s.agentsSource()).Has("team/_up") {
 		t.Error("want the repo recorded")
 	}
+
+	rr = httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config?kind=other", nil))
+	if rr.Code != http.StatusBadRequest {
+		t.Errorf("status %d for an unknown kind, want 400", rr.Code)
+	}
 }
 
 // A project keeps no record of a tracked agent repo, so the dashboard writes none.

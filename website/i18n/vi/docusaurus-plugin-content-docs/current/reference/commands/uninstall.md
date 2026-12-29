@@ -76,7 +76,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-Mảng tùy chọn `record_only` là tập con của các tên trong `removed` mà bản ghi của chúng bị gỡ mà không có bản checkout hoặc thư mục skill. Các tên này không có trash entry hay trash undo; các tên khác được gỡ thành công sẽ chuyển vào trash. Với `dry_run: true`, cả hai mảng mô tả các hành động dự kiến, và chưa có gì bị gỡ. `record_only` bị bỏ qua khi tập con trống, kể cả khi gỡ agent. Các mục nhật ký gỡ cài đặt của CLI cũng dùng tập con tùy chọn `record_only`; bản xem trước JSON thêm `dry_run: true` vào nhật ký.
+Mảng tùy chọn `record_only` là tập con của các tên trong `removed` mà bản ghi của chúng bị gỡ mà không có bản checkout, thư mục skill hoặc file agent. Các tên này không có trash entry hay trash undo; các tên khác được gỡ thành công sẽ chuyển vào trash. Với `dry_run: true`, cả hai mảng mô tả các hành động dự kiến, và chưa có gì bị gỡ. `record_only` bị bỏ qua khi tập con trống. Các mục nhật ký gỡ cài đặt của CLI cũng dùng tập con tùy chọn `record_only`; bản xem trước JSON thêm `dry_run: true` vào nhật ký.
 
 Kết hợp với `--dry-run` để xem trước:
 

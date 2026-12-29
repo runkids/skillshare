@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 // agentRemote returns a file URL whose main branch holds agents/one.md and
@@ -233,6 +234,22 @@ func TestRecordTrackedAgentRepo_ExistingCheckoutKeepsItsBranch(t *testing.T) {
 	if got := agentRecord(t, dir, "_up"); got == nil || got.Branch != "" {
 		t.Errorf("record = %+v, want no branch", got)
 	}
+	// --update --branch pulls the branch that is checked out.
+	if err := RecordTrackedAgentRepo(dir, "_up", source, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentRecord(t, dir, "_up"); got.Branch != "" {
+		t.Errorf("branch after --update = %q, want none", got.Branch)
+	}
+	// A fresh clone of a tag is detached; the tag has to be recorded.
+	mustRunGit(t, filepath.Join(dir, "_up"), "checkout", "-q", "--detach")
+	source.Branch = "v1"
+	if err := RecordTrackedAgentRepo(dir, "_up", source, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentRecord(t, dir, "_up"); got.Branch != "v1" {
+		t.Errorf("branch of a tag = %q, want v1", got.Branch)
+	}
 }
 
 // Only what is known to be gone may be installed again.
@@ -312,5 +329,64 @@ func TestAdoptTrackedAgentRepos_DetachedHeadRecordsNoBranch(t *testing.T) {
 	}
 	if got := agentRecord(t, dir, "_up"); got == nil || got.Branch != "" {
 		t.Errorf("record = %+v, want no branch", got)
+	}
+}
+
+// Only the agent that was recorded takes the record along, not one that merely
+// has its name.
+func TestClaimMovedAgent(t *testing.T) {
+	remote, other := agentRemote(t), agentRemote(t)
+	dir := t.TempDir()
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "up", Into: "new"})
+	trackAgents(t, dir, other, "", InstallOptions{Name: "up", Into: "other"})
+	write := func(file, body string) string {
+		file = filepath.Join(dir, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	hash, err := utils.FileHashFormatted(write("new/one.md", "# One\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("mine/one.md", "# Mine\n")
+	write("new/two.md", "# One\n")
+	write("still.md", "# One\n")
+	write("own/one.md", "# One\n")
+	write("new/still.md", "# One\n")
+	store := NewMetadataStore()
+	for _, name := range []string{"one", "still"} {
+		store.Set(name, &MetadataEntry{Kind: MetadataKindAgent, Source: "https://example.com/" + name, FileHashes: map[string]string{"one.md": hash, "still.md": hash}})
+	}
+	store.Set("own/one", &MetadataEntry{Kind: MetadataKindAgent, Source: "https://example.com/own", Group: "own"})
+	store.Set("_up", trackedAgentEntry("_up", remote, ""))
+	store.AcceptFindings("one.md", []string{"x"})
+	for _, tt := range []struct {
+		name string
+		repo bool
+		want string
+	}{
+		{"mine/one", false, ""},
+		{"new/two", false, ""},
+		{"own/one", false, ""},
+		{"new/still", false, ""},
+		{"other/_up", true, ""},
+		{"new/one", false, "one"},
+		{"new/_up", true, "_up"},
+		{"new/one", false, ""},
+	} {
+		if got := store.ClaimMovedAgent(dir, tt.name, tt.repo); got != tt.want {
+			t.Errorf("%s claimed %q, want %q", tt.name, got, tt.want)
+		}
+	}
+	if got := store.List(); !slices.Equal(got, []string{"new/_up", "new/one", "own/one", "still"}) {
+		t.Errorf("records = %v", got)
+	}
+	if store.Get("new/one").Group != "new" || len(store.AuditAccepted["new/one.md"]) != 1 || len(store.AuditAccepted) != 1 {
+		t.Errorf("group %q, accepted %v, want both to follow", store.Get("new/one").Group, store.AuditAccepted)
 	}
 }

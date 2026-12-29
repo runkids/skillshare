@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
@@ -104,6 +105,9 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		if len(display) == 1 {
 			question = "Uninstall " + display[0].Name + "?"
 		}
+		if slices.ContainsFunc(display, func(t agentRemoval) bool { return !t.Gone }) {
+			question += " " + uninstallTrashHint()
+		}
 		for i, t := range display {
 			if i == maxDisplay {
 				ui.Note(fmt.Sprintf("… and %d more", len(display)-maxDisplay))
@@ -119,7 +123,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			}
 			fmt.Printf("  %s\n", t.Name)
 		}
-		ok, err := ui.ConfirmAction(question+" "+uninstallTrashHint(), false)
+		ok, err := ui.ConfirmAction(question, false)
 		if err != nil {
 			return err
 		}
@@ -129,7 +133,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		}
 	}
 
-	var removed, trashed []string
+	var removed, trashed, recordOnly []string
 	var removedTargets []agentRemoval
 	var failed []string
 	var reasons []string
@@ -163,6 +167,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			action := "would move to trash"
 			if t.Gone {
 				action = "would remove its record"
+				recordOnly = append(recordOnly, displayName)
 			}
 			ui.Row(ui.MarkNone, displayName, action, width)
 			removed = append(removed, displayName)
@@ -177,6 +182,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		result := ui.DimText("→ trash, kept 7 days")
 		if t.Gone {
 			result = "already gone, record removed"
+			recordOnly = append(recordOnly, displayName)
 		} else {
 			trashed = append(trashed, displayName)
 		}
@@ -185,7 +191,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		removedTargets = append(removedTargets, t)
 	}
 
-	logUninstallAgentOp(cfgPath, removed, len(removed), len(failed), opts.dryRun, start)
+	logUninstallAgentOp(cfgPath, removed, recordOnly, len(removed), len(failed), opts.dryRun, start)
 
 	// JSON output
 	if opts.jsonOutput {
@@ -194,7 +200,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			jsonErr = fmt.Errorf("%d agent(s) failed to uninstall: %s", len(failed), strings.Join(reasons, "; "))
 		}
 		jsonUI.Flush()
-		return uninstallOutputJSON(removed, nil, failed, 0, opts.dryRun, start, jsonErr)
+		return uninstallOutputJSON(removed, recordOnly, failed, 0, opts.dryRun, start, jsonErr)
 	}
 
 	// Summary
@@ -320,8 +326,12 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 				addAgent(d)
 			}
 		}
+		ignored := skillignore.ReadAgentIgnoreMatcher(agentsDir)
 		for _, g := range gone {
-			add(g)
+			rel, _ := filepath.Rel(agentsDir, g.File)
+			if !ignored.Match(filepath.ToSlash(rel), g.Repo) {
+				add(g)
+			}
 		}
 		return targets, nil
 	}
@@ -370,7 +380,7 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	for _, group := range opts.groups {
 		found := false
 		for _, g := range gone {
-			if matchesAnyGroup(g.Name, []string{strings.TrimSuffix(group, "/")}) {
+			if group := path.Clean(group); g.Name == group && g.Repo || matchesAnyGroup(g.Name, []string{group}) {
 				add(g)
 				found = true
 			}
@@ -431,7 +441,7 @@ func agentInRepoError(name, repo, modeFlag string) error {
 	return fmt.Errorf("agent %q is inside a tracked repo; uninstall the repo instead: skillshare uninstall agents %s%s", name, shellArg(repo), modeFlag)
 }
 
-func logUninstallAgentOp(cfgPath string, names []string, removed, failed int, dryRun bool, start time.Time) {
+func logUninstallAgentOp(cfgPath string, names, recordOnly []string, removed, failed int, dryRun bool, start time.Time) {
 	status := "ok"
 	if failed > 0 && removed > 0 {
 		status = "partial"
@@ -445,6 +455,9 @@ func logUninstallAgentOp(cfgPath string, names []string, removed, failed int, dr
 		"removed":       removed,
 		"failed":        failed,
 		"dry_run":       dryRun,
+	}
+	if len(recordOnly) > 0 {
+		e.Args["record_only"] = recordOnly
 	}
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }

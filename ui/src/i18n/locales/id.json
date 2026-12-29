@@ -1565,7 +1565,7 @@
   "install.done": "Selesai",
   "install.title.skills": "Instal skill",
   "install.title.agents": "Instal agent",
-  "install.audited": "Setiap skill diaudit sebelum diinstal.",
+  "install.audited": "Semuanya diaudit sebelum diinstal.",
   "install.fromConfig.title.one": "{count} entri di {file} belum terpasang",
   "install.fromConfig.title.other": "{count} entri di {file} belum terpasang",
   "install.fromConfig.hint": "{items}. Di terminal, skillshare install juga melakukan ini.",

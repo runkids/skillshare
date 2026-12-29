@@ -1565,7 +1565,7 @@
   "install.done": "Concluir",
   "install.title.skills": "Instalar skills",
   "install.title.agents": "Instalar agents",
-  "install.audited": "Cada skill é auditada antes de ser instalada.",
+  "install.audited": "Tudo é auditado antes de ser instalado.",
   "install.fromConfig.title.one": "{count} entrada de {file} não está instalada",
   "install.fromConfig.title.other": "{count} entradas de {file} não estão instaladas",
   "install.fromConfig.hint": "{items}. No terminal, skillshare install também faz isso.",

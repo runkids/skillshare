@@ -1038,3 +1038,17 @@ func TestAgents_GoneRemovesOnlyTheRecord(t *testing.T) {
 		t.Errorf("_org ignored = %v, %v", ignored, err)
 	}
 }
+
+func TestAgents_GoneFailsWhenTheRecordCannotBeRemoved(t *testing.T) {
+	source := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("solo", &install.MetadataEntry{Source: "https://example.com/solo"})
+	// A folder in the way makes the save fail.
+	if err := os.MkdirAll(filepath.Join(source, install.MetadataFileName, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	errs, err := Agents([]Agent{{Name: "solo", File: filepath.Join(source, "solo.md"), Gone: true}}, source, t.TempDir(), store, false)
+	if err == nil || errs[0] == nil {
+		t.Errorf("errs = %v, %v, want the agent reported as failed", errs, err)
+	}
+}

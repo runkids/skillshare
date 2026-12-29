@@ -1565,7 +1565,7 @@
   "install.done": "完成",
   "install.title.skills": "安裝 skills",
   "install.title.agents": "安裝 agents",
-  "install.audited": "每個 skill 安裝前都會先經過審計。",
+  "install.audited": "所有項目安裝前都會先經過審計。",
   "install.fromConfig.title.one": "{file} 裡有 {count} 個項目尚未安裝",
   "install.fromConfig.title.other": "{file} 裡有 {count} 個項目尚未安裝",
   "install.fromConfig.hint": "{items}。在終端機執行 skillshare install 也會安裝。",

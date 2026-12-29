@@ -1565,7 +1565,7 @@
   "install.done": "完成",
   "install.title.skills": "安装 skill",
   "install.title.agents": "安装 agent",
-  "install.audited": "每个 skill 安装前都会先进行审计。",
+  "install.audited": "所有项目安装前都会先进行审计。",
   "install.fromConfig.title.one": "{file} 中有 {count} 个条目尚未安装",
   "install.fromConfig.title.other": "{file} 中有 {count} 个条目尚未安装",
   "install.fromConfig.hint": "{items}。在终端运行 skillshare install 也会安装。",

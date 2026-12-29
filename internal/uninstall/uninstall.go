@@ -393,15 +393,6 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 	errs = make([]error, len(agents))
 	removed := false
 	var gitignore []string
-	// The record of an agent moved by hand stays under its old name, and would
-	// bring it back.
-	moved := map[string]string{}
-	if store != nil {
-		var err error
-		if moved, err = store.MovedAgentRecords(sourceDir); err != nil {
-			saveErr = err
-		}
-	}
 	forget := func(name string, repo bool) {
 		if store != nil {
 			store.RemoveByNames(map[string]bool{name: true})
@@ -420,6 +411,13 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 			forget(a.Name, a.Repo)
 			continue
 		}
+		if store != nil {
+			// The record of an agent moved by hand stays under its old name,
+			// where it would bring the agent back.
+			if old := store.ClaimMovedAgent(sourceDir, a.Name, a.Repo); old != "" && a.Repo {
+				gitignore = append(gitignore, old)
+			}
+		}
 		if a.Repo {
 			records := store
 			if records == nil {
@@ -434,9 +432,6 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 			continue
 		}
 		removed = true
-		if old := moved[a.Name]; old != "" {
-			forget(old, a.Repo)
-		}
 	}
 	if len(gitignore) > 0 {
 		_, err := install.RemoveFromGitIgnoreBatch(sourceDir, gitignore)
@@ -444,6 +439,11 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 	}
 	if removed && store != nil {
 		saveErr = errors.Join(saveErr, store.Save(sourceDir))
+	}
+	for i, a := range agents {
+		if a.Gone && errs[i] == nil {
+			errs[i] = saveErr // its record was all there was to remove
+		}
 	}
 	return errs, saveErr
 }
