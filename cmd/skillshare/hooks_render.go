@@ -53,9 +53,7 @@ func printHooksChanges(p *hooks.Plan, replacing []string) {
 			}
 		}
 	}
-	for _, w := range p.Warnings {
-		ui.Warning("%s", w)
-	}
+	printPlanWarnings(p.Warnings)
 	// A sync stays blocked while any conflict remains, so the hint names them together.
 	if conflicts {
 		ui.Note("To take over the conflicting Agent entries: skillshare hooks sync " + strings.Join(takeover, " ") + " --replace")

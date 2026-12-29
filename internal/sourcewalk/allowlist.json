@@ -1,13 +1,5 @@
 [
   {
-    "file": "cmd/skillshare/backup.go",
-    "function": "previewBackup",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Preview installed target contents"
-  },
-  {
     "file": "cmd/skillshare/diff.go",
     "function": "collectCopyDiff",
     "callee": "os.ReadDir",
@@ -73,7 +65,7 @@
   },
   {
     "file": "cmd/skillshare/doctor.go",
-    "function": "findBrokenSymlinks",
+    "function": "linksWithStatError",
     "callee": "os.ReadDir",
     "root": "dir",
     "reason": "target",
@@ -105,14 +97,6 @@
   },
   {
     "file": "cmd/skillshare/helpers.go",
-    "function": "copyDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "target",
-    "note": "Copy imported skills or source contents into an existing target"
-  },
-  {
-    "file": "cmd/skillshare/helpers.go",
     "function": "removeEmptyDir",
     "callee": "os.ReadDir",
     "root": "dir",
@@ -134,6 +118,14 @@
     "root": "path",
     "reason": "agents",
     "note": "Detect existing agent target content"
+  },
+  {
+    "file": "cmd/skillshare/init_apply.go",
+    "function": "holdsGit",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Look for a Git checkout in one tool's skill folder"
   },
   {
     "file": "cmd/skillshare/init_apply.go",
@@ -248,22 +240,6 @@
     "note": "Count agent source entries"
   },
   {
-    "file": "cmd/skillshare/target.go",
-    "function": "copiesLeftWarning",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "target",
-    "note": "Check whether a target folder linked to the source has entries that unlink copies back"
-  },
-  {
-    "file": "cmd/skillshare/target.go",
-    "function": "unlinkMergeMode",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Unlink managed merge target entries"
-  },
-  {
     "file": "cmd/skillshare/trash_tui.go",
     "function": "(trashTUIModel).renderTrashDetailPanel",
     "callee": "os.ReadDir",
@@ -296,6 +272,14 @@
     "note": "Classify a selected uninstall candidate by contents"
   },
   {
+    "file": "internal/install/folder_update.go",
+    "function": "addedRepoOrLink",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Find repositories and links added to one folder install"
+  },
+  {
     "file": "cmd/skillshare/update_resolve.go",
     "function": "resolveGroupUpdatable",
     "callee": "filepath.Walk",
@@ -305,7 +289,7 @@
   },
   {
     "file": "internal/audit/audit_scan_skill.go",
-    "function": "scanSkillImpl",
+    "function": "scanSkillInRun",
     "callee": "filepath.Walk",
     "root": "skillPath",
     "reason": "skill-dir",
@@ -318,6 +302,22 @@
     "root": "skillPath",
     "reason": "skill-dir",
     "note": "Inspect one skill's content integrity; root remapping deferred"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "CheckReadable",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath",
+    "reason": "target",
+    "note": "Check backup input permissions during forced previews without following child links"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "HasLocalContent",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath + string(filepath.Separator)",
+    "reason": "target",
+    "note": "Inspect target before creating snapshot"
   },
   {
     "file": "internal/backup/backup.go",
@@ -334,6 +334,14 @@
     "root": "backupPath",
     "reason": "backup",
     "note": "List backed up targets"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "snapshotTime",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Find the newest manual backup slot"
   },
   {
     "file": "internal/backup/backup.go",
@@ -361,19 +369,11 @@
   },
   {
     "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "stagingPath",
+    "function": "sameTree",
+    "callee": "filepath.WalkDir",
+    "root": "root",
     "reason": "backup",
-    "note": "Inspect staged snapshot"
-  },
-  {
-    "file": "internal/backup/backup.go",
-    "function": "createInDir",
-    "callee": "os.ReadDir",
-    "root": "targetPath",
-    "reason": "target",
-    "note": "Inspect target before creating snapshot"
+    "note": "Compare two snapshots of one second"
   },
   {
     "file": "internal/backup/backup.go",
@@ -425,7 +425,7 @@
   },
   {
     "file": "internal/backup/restore.go",
-    "function": "ValidateRestore",
+    "function": "checkDestination",
     "callee": "os.ReadDir",
     "root": "destPath",
     "reason": "target",
@@ -481,7 +481,7 @@
   },
   {
     "file": "internal/git/scope.go",
-    "function": "NestedRepos",
+    "function": "subdirsHolding",
     "callee": "filepath.WalkDir",
     "root": "root",
     "reason": "git-root",
@@ -545,7 +545,7 @@
   },
   {
     "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsIn",
+    "function": "scanSkillFiles",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "clone",
@@ -566,6 +566,14 @@
     "root": "dir",
     "reason": "agents",
     "note": "Discover agents in repository"
+  },
+  {
+    "file": "internal/install/batch_update.go",
+    "function": "holdsRenamedSkillFile",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Look for a SKILL.md in another case at the top of the downloaded new version"
   },
   {
     "file": "internal/install/install_update.go",
@@ -664,6 +672,54 @@
     "note": "List a plugin package or the extensions folder for the dashboard's read-only viewer"
   },
   {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "cache",
+    "reason": "plugin",
+    "note": "List OMP's plugin cache folders to find the copies they came from, not the skills source"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"profiles\")",
+    "reason": "plugin",
+    "note": "List OMP profiles that may use a plugin copy, not the skills source"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "home",
+    "reason": "plugin",
+    "note": "Find each tool's config folders in the home folder that may use a plugin copy"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "s.piProjectsDir()",
+    "reason": "plugin",
+    "note": "List the projects whose Pi settings Skillshare changed, noted in the state folder"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).pluginCopies",
+    "callee": "os.ReadDir",
+    "root": "managed",
+    "reason": "plugin",
+    "note": "List this configuration's plugin copies in the state folder"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "copyUnchanged",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Check a plugin copy for files Skillshare did not write"
+  },
+  {
     "file": "internal/plugin/herdr_app.go",
     "function": "herdrCandidates",
     "callee": "os.ReadDir",
@@ -718,6 +774,14 @@
     "root": "root",
     "reason": "plugin",
     "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_remove.go",
+    "function": "ompCacheLinked",
+    "callee": "os.ReadDir",
+    "root": "modules",
+    "reason": "plugin",
+    "note": "Look for an OMP runtime link into a removed plugin's cache, not the skills source"
   },
   {
     "file": "internal/plugin/pi_extensions_discover.go",
@@ -841,6 +905,14 @@
   },
   {
     "file": "internal/sync/detach_target.go",
+    "function": "HasNonDotEntries",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Check whether a target folder has non-dot entries before or after restoring a source link"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
     "function": "unlinkMergeSymlinks",
     "callee": "os.ReadDir",
     "root": "targetPath",
@@ -849,11 +921,27 @@
   },
   {
     "file": "internal/sync/detach_target.go",
-    "function": "copySkillDir",
-    "callee": "filepath.Walk",
-    "root": "src",
-    "reason": "skill-dir",
-    "note": "Copy a skill to target"
+    "function": "SourceUnavailable",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Check that the source can be read and is not empty before removing links to it"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "isEmptyFolder",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Tell a folder left empty by a missing drive from a skill to copy back"
+  },
+  {
+    "file": "internal/sync/detach_target.go",
+    "function": "unavailableSourceFolders",
+    "callee": "os.ReadDir",
+    "root": "sourcePath",
+    "reason": "safety",
+    "note": "Find source links that lead nowhere and empty source folders before replacing a folder link with a copy"
   },
   {
     "file": "internal/sourcefs/sourcefs.go",
@@ -944,6 +1032,14 @@
     "note": "Prune managed agent links"
   },
   {
+    "file": "internal/sync/agent_sync.go",
+    "function": "holdsOnlySyncedAgents",
+    "callee": "os.ReadDir",
+    "root": "targetDir",
+    "reason": "agents",
+    "note": "Check that a target folder holds only synced agents"
+  },
+  {
     "file": "internal/sync/analyze.go",
     "function": "folderSkills",
     "callee": "os.ReadDir",
@@ -984,6 +1080,14 @@
     "note": "List target extension overlay directories"
   },
   {
+    "file": "internal/sync/extras_backup.go",
+    "function": "backupExtraFolder",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Save the files of a folder that force replaces"
+  },
+  {
     "file": "internal/sync/extras.go",
     "function": "CollectExtraFiles",
     "callee": "filepath.Walk",
@@ -993,7 +1097,7 @@
   },
   {
     "file": "internal/sync/extras.go",
-    "function": "DiscoverExtraFiles",
+    "function": "discoverExtraFiles",
     "callee": "filepath.Walk",
     "root": "sourcePath",
     "reason": "extras",
@@ -1038,14 +1142,6 @@
     "root": "dir",
     "reason": "backup",
     "note": "List extra backup names"
-  },
-  {
-    "file": "internal/sync/file_backups.go",
-    "function": "ListFileBackups",
-    "callee": "os.ReadDir",
-    "root": "fileBackupsRoot()",
-    "reason": "backup",
-    "note": "List file backup storage"
   },
   {
     "file": "internal/sync/leaked.go",
@@ -1200,6 +1296,14 @@
     "note": "Measure trash entry size"
   },
   {
+    "file": "internal/trash/trash.go",
+    "function": "latestTimestamp",
+    "callee": "os.ReadDir",
+    "root": "filepath.Dir(entryPath(trashBase, name, \"\"))",
+    "reason": "trash",
+    "note": "Find the newest trash entry of one name"
+  },
+  {
     "file": "internal/uidist/uidist.go",
     "function": "cleanOldVersions",
     "callee": "os.ReadDir",
@@ -1246,5 +1350,21 @@
     "root": "skillsDir",
     "reason": "clone",
     "note": "The skills/ folder of a plugin in the checkout"
+  },
+  {
+    "file": "internal/utils/empty_folder.go",
+    "function": "EmptyFolderAt",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
+  },
+  {
+    "file": "internal/utils/empty_folder.go",
+    "function": "UnreadableFolderAt",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Find the unreadable source folder a target entry or record leads into, so prune keeps it"
   }
 ]

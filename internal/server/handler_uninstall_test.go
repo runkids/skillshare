@@ -52,6 +52,23 @@ func TestHandleBatchUninstall_DisabledSkill(t *testing.T) {
 	}
 }
 
+func TestHandleBatchUninstall_PruneByRelativePath(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "a/foo")
+	addSkill(t, src, "b/foo")
+
+	code, results := postBatchUninstall(t, s, true, "b/foo")
+	if code != http.StatusOK || len(results) != 1 || !results[0].Success || !results[0].MovedToTrash || results[0].Name != "b/foo" {
+		t.Fatalf("expected b/foo to move to trash, got %d: %+v", code, results)
+	}
+	if _, err := os.Stat(filepath.Join(src, "b/foo")); !os.IsNotExist(err) {
+		t.Fatalf("expected b/foo to be gone, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(src, "a/foo/SKILL.md")); err != nil {
+		t.Fatalf("expected a/foo to remain: %v", err)
+	}
+}
+
 func TestHandleBatchUninstall_ProjectMode_GitignorePath(t *testing.T) {
 	s, _ := newTestServer(t)
 
@@ -190,5 +207,89 @@ func TestUninstall_RefusesABundleSkill(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(src, "owned")); err != nil {
 		t.Fatal("the bundle skill must stay in the source")
+	}
+}
+
+// Regression for #1921: the line left behind hid the user's own skill of the
+// same name from Git.
+func TestUninstall_ProjectSkillLeavesNoIgnoreLine(t *testing.T) {
+	for _, tt := range []struct{ name, method, url, body string }{
+		{"one", http.MethodDelete, "/api/resources/review", ""},
+		{"batch", http.MethodPost, "/api/uninstall/batch", `{"names":["review"]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, root := newTestProjectServerWithExtras(t, nil)
+			source := s.skillsSource()
+			addSkill(t, source, "review")
+			s.skillsStore = install.NewMetadataStore()
+			ignore := filepath.Join(root, ".skillshare", ".gitignore")
+			if err := install.UpdateGitIgnoreBatch(filepath.Dir(ignore), []string{"skills/review", "skills/other"}); err != nil {
+				t.Fatal(err)
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(tt.method, tt.url, strings.NewReader(tt.body)))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("got %d %s", rr.Code, rr.Body.String())
+			}
+			data, err := os.ReadFile(ignore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(data); strings.Contains(got, "skills/review/") || !strings.Contains(got, "skills/other/") {
+				t.Errorf(".gitignore after the uninstall:\n%s", got)
+			}
+		})
+	}
+}
+
+// A tracked agent repo goes and comes back as a whole; one of its agents alone
+// is refused, since that would leave the checkout with a deletion.
+func TestHandleBatchUninstall_AgentRepo(t *testing.T) {
+	s, _ := newTestServer(t)
+	repo := filepath.Join(s.cfg.EffectiveAgentsSource(), "_org")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	initGitRepo(t, repo)
+	if err := os.WriteFile(filepath.Join(repo, "reviewer.md"), []byte("# Reviewer"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	send := func(method, path string, body any) *httptest.ResponseRecorder {
+		b, _ := json.Marshal(body)
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, bytes.NewReader(b)))
+		return rr
+	}
+	uninstallAgent := func(name string, force bool) batchUninstallItemResult {
+		var resp struct {
+			Results []batchUninstallItemResult `json:"results"`
+		}
+		rr := send(http.MethodPost, "/api/uninstall/batch", batchUninstallRequest{Names: []string{name}, Kind: "agent", Force: force})
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Results) != 1 {
+			t.Fatalf("unexpected response: %v (%s)", err, rr.Body)
+		}
+		return resp.Results[0]
+	}
+
+	if res := uninstallAgent("_org/reviewer", true); res.Success || !strings.Contains(res.Error, "uninstall the repo") {
+		t.Errorf("one agent of the repo: %+v, want a refusal", res)
+	}
+	if rr := send(http.MethodDelete, "/api/resources/_org__reviewer.md?kind=agent", nil); rr.Code != http.StatusConflict {
+		t.Errorf("single uninstall of an agent of the repo = %d %s, want 409", rr.Code, rr.Body)
+	}
+	if res := uninstallAgent("_org", false); res.Success || !strings.Contains(res.Error, "force") {
+		t.Errorf("dirty repo: %+v, want a refusal that names force", res)
+	}
+	if res := uninstallAgent("_org", true); !res.Success {
+		t.Fatalf("forced uninstall failed: %+v", res)
+	}
+	if _, err := os.Stat(repo); !os.IsNotExist(err) {
+		t.Fatalf("the repo is still there: %v", err)
+	}
+	if rr := send(http.MethodPost, "/api/trash/_org/restore?kind=agent", nil); rr.Code != http.StatusOK {
+		t.Fatalf("restore = %d %s", rr.Code, rr.Body)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".git")); err != nil {
+		t.Errorf("restore did not bring the checkout back: %v", err)
 	}
 }

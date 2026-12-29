@@ -135,6 +135,78 @@ targets:
 	}
 }
 
+func TestSync_CopyMode_EditedTarget(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	src := sb.CreateSkill("one", map[string]string{"SKILL.md": "# Original"})
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    mode: copy\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+	file := filepath.Join(target, "one", "SKILL.md")
+	if err := os.WriteFile(file, []byte("# Local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	diff := sb.RunCLI("diff", "--json")
+	diff.AssertAnyOutputContains(t, "edited copy")
+	diff.AssertAnyOutputContains(t, `"action": "skip"`)
+	plain := sb.RunCLI("diff", "--no-tui")
+	plain.AssertAnyOutputContains(t, "protected copies")
+	plain.AssertOutputNotContains(t, "to sync")
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("# New source version"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"sync", "--dry-run"}, {"sync", "--json"}, {"sync"}} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, "kept local: one")
+		if got := sb.ReadFile(file); got != "# Local" {
+			t.Fatalf("lost target edit: %q", got)
+		}
+	}
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(file); got != "# New source version" {
+		t.Fatalf("force left %q", got)
+	}
+}
+
+func TestSync_CopyMode_EditedRename(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := prefixedFixture(t, sb)
+	writeNamingConfig(sb, target, "flat", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(target, "_emil-design__skills__prototype", "SKILL.md"), "# Local")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("diff", "--no-tui").AssertAnyOutputContains(t, "keep edited copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(target, "emil-design-prototype", "SKILL.md")); got != "# Local" {
+		t.Fatalf("renamed copy overwritten: %q", got)
+	}
+}
+
+func TestSync_CopyMode_PrefixedEdit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := prefixedFixture(t, sb)
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	sb.RunCLI("diff", "--json").AssertOutputNotContains(t, "edited copy")
+	src := filepath.Join(sb.SourcePath, "_emil-design/skills/prototype/SKILL.md")
+	dst := filepath.Join(target, "emil-design-prototype", "SKILL.md")
+	original := sb.ReadFile(dst)
+	sb.WriteFile(src, sb.ReadFile(src)+" updated")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := sb.ReadFile(dst); got != original+" updated" {
+		t.Fatalf("clean prefixed copy did not update: %q", got)
+	}
+	sb.WriteFile(dst, original+" local")
+	sb.WriteFile(src, sb.ReadFile(src)+" again")
+	sb.RunCLI("sync").AssertAnyOutputContains(t, "kept local: emil-design-prototype")
+	if got := sb.ReadFile(dst); got != original+" local" {
+		t.Fatalf("edited prefixed copy overwritten: %q", got)
+	}
+}
+
 func TestSync_CopyMode_ForceOverwrites(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -538,6 +610,20 @@ targets:
 	result2 := sb.RunCLI("sync")
 	result2.AssertSuccess(t)
 	result2.AssertOutputContains(t, "up to date")
+
+	// A local manifest still caches the new stamp when only file times change.
+	stamp := time.Unix(1700000000, 0)
+	if err := os.Chtimes(filepath.Join(sb.SourcePath, "skill-a", "SKILL.md"), stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("sync").AssertSuccess(t)
+	after, err := sync.ReadManifest(targetPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := after.Mtimes["skill-a"]; got == 0 || got == manifest.Mtimes["skill-a"] {
+		t.Fatal("local manifest did not refresh the cached stamp")
+	}
 }
 
 // --- project mode copy ---
@@ -603,5 +689,73 @@ func TestSync_CopyMode_Project(t *testing.T) {
 	}
 	if sb.IsSymlink(copied) {
 		t.Error("should be a real copy, not symlink")
+	}
+}
+
+func TestSync_ProjectUnchangedManifest(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			sb.WriteProjectConfig(root, "targets:\n  - name: claude\n    mode: "+mode+"\n")
+			sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+			path := filepath.Join(root, ".claude", "skills", sync.ManifestFile)
+			before := sb.ReadFile(path)
+			stamp := time.Unix(1700000000, 0)
+			if err := os.Chtimes(path, stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
+
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+			if after := sb.ReadFile(path); after != before {
+				t.Errorf("unchanged sync modified manifest:\n%s\nwas:\n%s", after, before)
+			}
+			if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(stamp) {
+				t.Errorf("unchanged sync rewrote manifest: %v, %v", info, err)
+			}
+		})
+	}
+}
+
+func TestSync_CopyTrackedManifestAcrossClones(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init")
+	sb.WriteProjectConfig(root, "targets:\n  - name: claude\n    mode: copy\n")
+	sb.CreateProjectSkill(root, "beta", map[string]string{"SKILL.md": "# Beta"})
+	source := sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+	stamp := time.Unix(1700000000, 0)
+	if err := os.Chtimes(filepath.Join(source, "SKILL.md"), stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	testutil.RunGit(t, root, "add", "-f", ".skillshare/config.yaml", ".skillshare/skills", ".claude/skills")
+	testutil.ConfigureGitUser(t, root)
+	testutil.RunGit(t, root, "commit", "-m", "Commit managed copies")
+
+	clone := filepath.Join(sb.Root, "clone")
+	testutil.RunGit(t, sb.Root, "clone", root, clone)
+	target := filepath.Join(clone, ".claude", "skills")
+	for _, args := range [][]string{{"sync", "-p"}, {"sync", "-p", "--force"}} {
+		sb.RunCLIInDir(clone, args...).AssertSuccess(t)
+		if diff := testutil.RunGit(t, clone, "diff", "--", ".claude/skills"); diff != "" {
+			t.Errorf("%v dirtied unchanged copies:\n%s", args, diff)
+		}
+	}
+
+	dir := sb.CreateProjectSkill(clone, "alpha", map[string]string{"SKILL.md": "# Updated"})
+	sb.RunCLIInDir(clone, "sync", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(target, "alpha", "SKILL.md")); got != "# Updated" {
+		t.Fatalf("copy after update: %q", got)
+	}
+	if err := os.Rename(dir, filepath.Join(clone, "retired")); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(clone, "sync", "-p").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(target, "alpha")); !os.IsNotExist(err) {
+		t.Errorf("expected retired copy to be pruned, stat: %v", err)
 	}
 }

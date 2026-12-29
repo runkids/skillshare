@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -49,12 +49,20 @@ func syncExtras(args []string, partOfAll bool) error {
 		return err
 	}
 
-	dryRun, force, jsonOutput, _ := parseSyncFlags(rest)
+	dryRun, force, jsonOutput, _, err := parseSyncFlags(rest)
+	if err != nil {
+		return err
+	}
 
 	cwd, _ := os.Getwd()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
+	if jsonOutput {
+		previous := sync.DiagOutput
+		sync.DiagOutput = io.Discard
+		defer func() { sync.DiagOutput = previous }()
+	}
 
 	if mode == modeProject {
 		if err := prepareProject(cwd, jsonOutput, !dryRun); err != nil {
@@ -100,14 +108,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		return nil
 	}
 
-	configDir := filepath.Dir(cfg.EffectiveSkillsSource())
-
-	// Auto-migrate legacy extras directories (flat → extras/<name>/)
-	if warnings := config.MigrateExtrasDir(configDir, cfg.Extras); len(warnings) > 0 {
-		for _, w := range warnings {
-			ui.Warning(w)
-		}
-	}
+	source := globalExtraSource(cfg, dryRun, jsonOutput)
 
 	// Detect overlap between extras "agents" and the agents sync system
 	var agentTargetPaths map[string]bool
@@ -135,8 +136,9 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		AgentTargetPaths: agentTargetPaths,
 	}
 
+	opts.CheckDir = config.NewExtraDirectoryCheck(extras, source, opts.ResolvePath)
 	for _, extra := range extras {
-		extraSource := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+		extraSource := source(extra)
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
@@ -197,6 +199,41 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	return nil
 }
 
+// globalExtraSource moves legacy extras folders (flat → extras/<name>/) and
+// returns where to read each extra: the legacy folder while that is still there.
+func globalExtraSource(cfg *config.Config, dryRun, jsonOutput bool) func(config.ExtraConfig) string {
+	out, verb := os.Stdout, "Migrated"
+	if jsonOutput {
+		out = os.Stderr
+	}
+	if dryRun {
+		verb = "Would migrate"
+	}
+	legacy := map[string]string{}
+	found, warnings := config.MigrateExtrasDir(cfg, dryRun)
+	for _, l := range found {
+		if !l.Kept {
+			fmt.Fprintf(out, "  %s %s/ → extras/%s/\n", verb, l.Name, l.Name)
+		}
+		if dryRun || l.Kept {
+			legacy[l.Name] = l.Dir
+		}
+	}
+	for _, w := range warnings {
+		if jsonOutput {
+			fmt.Fprintln(out, "! "+w)
+		} else {
+			ui.Warning("%s", w)
+		}
+	}
+	return func(extra config.ExtraConfig) string {
+		if dir := legacy[extra.Name]; dir != "" {
+			return dir
+		}
+		return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
+	}
+}
+
 func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool, start time.Time) error {
 	projCfg, err := config.LoadProject(cwd)
 	if err != nil {
@@ -250,8 +287,12 @@ func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool,
 		AgentTargetPaths: agentTargetPaths,
 	}
 
+	source := func(e config.ExtraConfig) string {
+		return config.ResolveExtrasSourceDirProject(e, projCfg.EffectiveExtrasSource(cwd), cwd)
+	}
+	opts.CheckDir = config.NewExtraDirectoryCheck(projCfg.Extras, source, opts.ResolvePath)
 	for _, extra := range projCfg.Extras {
-		extraSource := config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
+		extraSource := source(extra)
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
@@ -355,7 +396,7 @@ func syncVerb(mode string) string {
 // plus an error counting failures as `sync extras` does.
 // Used by sync --all --json to merge extras into the skills JSON output.
 // agentTargetPaths is used to skip extras "agents" targets that overlap with the agents sync system.
-func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool) ([]syncExtrasJSONEntry, error) {
+func runExtrasSyncEntries(extras []config.ExtraConfig, namePrefix string, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool) ([]syncExtrasJSONEntry, error) {
 	// Resolve the per-target transform extension so --all --json applies
 	// it like a normal sync instead of copying files verbatim.
 	extDir := globalExtensionsDir()
@@ -369,6 +410,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 		Force:       force,
 		ProjectRoot: projectRoot,
 		ResolvePath: resolvePath,
+		CheckDir:    config.NewExtraDirectoryCheck(extras, sourceFunc, resolvePath),
 		ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) {
 			return resolveExtension(ext, extDir)
 		},
@@ -378,6 +420,9 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 	var totals extrasSyncTotals
 	entries := make([]syncExtrasJSONEntry, 0, len(extras))
 	for _, extra := range extras {
+		if !strings.HasPrefix(extra.Name, namePrefix) {
+			continue
+		}
 		entry := syncExtrasJSONEntry{Name: extra.Name}
 		run := sync.RunExtraTargets(extra, sourceFunc(extra), opts)
 		if run.SourceMissing {
@@ -441,16 +486,16 @@ func reportExtraTarget(extraName string, tr sync.ExtraTargetRun, jsonOutput bool
 	}
 
 	verb := syncVerb(tr.Mode)
+	synced := countPart{result.Synced, "files " + verb}
+	// An explained skip has its own warning below.
+	skipped := countPart{result.Skipped - result.Preserved - result.Explained, "files skipped (use --force to override)"}
 	preserved := countPart{result.Preserved, "local preserved"}
-	switch {
-	case result.Synced > 0:
-		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("",
-			countPart{result.Synced, "files " + verb}, countPart{result.Pruned, "pruned"}, preserved), totals.width)
-	case result.Skipped > result.Preserved:
-		ui.Row(ui.MarkWarn, extraName, fmt.Sprintf("%s  %d files skipped (use --force to override)", shortTarget, result.Skipped-result.Preserved), totals.width)
-	default:
-		ui.Row(ui.MarkOK, extraName, shortTarget+"  "+syncCounts("up to date", preserved), totals.width)
+	mark := ui.MarkOK
+	if skipped.n > 0 {
+		mark = ui.MarkWarn
 	}
+	ui.Row(mark, extraName, shortTarget+"  "+syncCounts("up to date",
+		synced, skipped, countPart{result.Pruned, "pruned"}, preserved), totals.width)
 
 	for _, e := range result.Errors {
 		fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), e)

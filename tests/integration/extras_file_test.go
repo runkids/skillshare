@@ -364,3 +364,59 @@ func TestExtrasFile_ProjectSharedSourceFolder(t *testing.T) {
 		t.Errorf("b.md after removing a = %q, want %q", got, "# b")
 	}
 }
+
+func TestExtrasRemoveAfterProjectRename(t *testing.T) {
+	for _, mode := range []string{"copy", "merge"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			target := filepath.Join("docs", "NOTES.md")
+			sb.WriteFile(filepath.Join(root, target), "My original notes")
+			sb.RunCLIInDir(root, "extras", "init", "memo", "--file", "MEMO.md", "--as", "NOTES.md", "--target", "docs", "--mode", mode, "--no-tui", "-p").AssertSuccess(t)
+			external := filepath.Join(sb.Root, "external")
+			sb.WriteFile(filepath.Join(external, "MEMO.md"), "External notes")
+			sb.RunCLIInDir(root, "extras", "memo", "--add-target", external, "--mode", "copy", "-p").AssertSuccess(t)
+			sb.WriteFile(filepath.Join(root, ".skillshare", "extras", "memo", "MEMO.md"), "Shared text")
+			sb.RunCLIInDir(root, "sync", "extras", "--force", "-p").AssertSuccess(t)
+			moved := filepath.Join(sb.Root, "renamed")
+			if err := os.Rename(root, moved); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "copy" {
+				// The old name may have been reused for an empty directory.
+				if err := os.Mkdir(root, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			config := filepath.Join(moved, ".skillshare", "config.yaml")
+			before := sb.ReadFile(config)
+			// A sync after the rename must not record the shared copy as the original.
+			sb.RunCLIInDir(moved, "sync", "extras", "-p").AssertFailure(t)
+			r := sb.RunCLIInDir(moved, "extras", "remove", "memo", "--force", "-p")
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, "backups")
+			r.AssertAnyOutputContains(t, filepath.Join(root, target))
+			if sb.ReadFile(config) != before || sb.ReadFile(filepath.Join(moved, target)) != "Shared text" {
+				t.Fatal("removal changed the configuration or the target")
+			}
+
+			if sb.ReadFile(filepath.Join(external, "MEMO.md")) != "Shared text" {
+				t.Fatal("failed removal partly detached the other target")
+			}
+			if mode == "copy" {
+				if err := os.Remove(root); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Returning to the recorded path must still restore the original.
+			if err := os.Rename(moved, root); err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLIInDir(root, "extras", "remove", "memo", "--force", "-p").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(root, target)); got != "My original notes" {
+				t.Fatalf("restored %q", got)
+			}
+		})
+	}
+}

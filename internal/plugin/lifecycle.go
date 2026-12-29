@@ -32,16 +32,15 @@ func (s *Service) Apply(ctx context.Context, r Request, revision string) (*Resul
 		return nil, err
 	}
 	if p.Revision != revision {
-		// A source that answered the preview but not this second look is a likely
-		// change: name it, so a flaky network does not read as an edit (#1167).
-		var unread []string
+		// Name failures found during revalidation, including source errors and local edits.
+		var failures []string
 		for _, c := range p.Changes {
 			if c.Failed {
-				unread = append(unread, c.Name+" ("+c.Target+"): "+c.Message)
+				failures = append(failures, c.Name+" ("+c.Target+"): "+c.Message)
 			}
 		}
-		if len(unread) != 0 {
-			return nil, fmt.Errorf("plugin state changed since preview; preview again. Could not read: %s", strings.Join(unread, "; "))
+		if len(failures) != 0 {
+			return nil, fmt.Errorf("plugin state changed since preview; preview again. Failed: %s", strings.Join(failures, "; "))
 		}
 		return nil, fmt.Errorf("plugin state changed since preview; preview again")
 	}
@@ -102,17 +101,12 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 	if r.Action == "check" {
 		return nil, fmt.Errorf("check is read-only")
 	}
-	d, err := s.load()
+	d, err := s.loadFor(r)
 	if err != nil {
 		return nil, err
 	}
 	// Reuse the inventory already observed by this apply's fresh Preview.
-	s.adoptLegacy(d, func(target string) Host {
-		if h, ok := p.hosts[target]; ok {
-			return h
-		}
-		return s.host(ctx, target)
-	})
+	s.adoptLegacy(d, s.legacyHosts(ctx, d, p.hosts))
 	before, _ := yaml.Marshal(d.intent)
 	for _, c := range p.Changes {
 		if c.Action == "skip" || c.Action == "blocked" {
@@ -255,6 +249,9 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				for target, local := range d.state.Bindings[c.Name] {
 					if c.Target == "" || c.Target == target {
 						local.Legacy = nil
+						if c.Target != "" && !s.supportsTarget(target) {
+							local = localBinding{}
+						}
 						d.putLocal(c.Name, target, local)
 					}
 				}
@@ -303,7 +300,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 				d.putLocal(c.Name, c.Target, local)
 			}
 			if local.Pending != nil && local.Applied == nil && c.Binding.Selected() && !c.Binding.Cleanup && local.Pending.Intent == decl.fingerprint() {
-				h := s.host(ctx, c.Target)
+				h := s.boundHost(ctx, c.Target, c.ID)
 				if h.Error != "" || !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == c.ID }) || c.Binding.Source != "" && !s.ownedSnapshot(c.Binding, c.Target) {
 					return result, fmt.Errorf("pending installation could not be verified; preview again")
 				}

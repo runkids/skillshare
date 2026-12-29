@@ -57,14 +57,11 @@ func TestHandleDiff_WithTarget(t *testing.T) {
 	}
 }
 
-func TestHandleDiff_AgentPruneWhenSourceEmpty(t *testing.T) {
+func TestHandleDiff_AgentPruneAfterLastUninstall(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	agentSource := filepath.Join(t.TempDir(), "agents")
+	agentSource := uninstalledAgentsSource(t)
 	agentTarget := filepath.Join(t.TempDir(), "claude-agents")
-	if err := os.MkdirAll(agentSource, 0o755); err != nil {
-		t.Fatalf("mkdir agent source: %v", err)
-	}
 	if err := os.MkdirAll(agentTarget, 0o755); err != nil {
 		t.Fatalf("mkdir agent target: %v", err)
 	}
@@ -162,7 +159,7 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 // marked so the dashboard does not offer to collect it; a folder that holds
 // no skill is not listed.
 func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
-	for _, mode := range []string{"merge", "copy"} {
+	for _, mode := range []string{"merge", "copy", "replaced copy"} {
 		t.Run(mode, func(t *testing.T) {
 			source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
 			for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(other, "ext")} {
@@ -179,6 +176,12 @@ func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
 			if err := os.Symlink(filepath.Join(other, "ext"), filepath.Join(target, "ext")); err != nil {
 				t.Skipf("symlinks unavailable: %v", err)
 			}
+			if mode == "replaced copy" {
+				mode = "copy"
+				if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"ext": "checksum"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			discovered, err := sync.DiscoverSourceSkills(source)
 			if err != nil {
 				t.Fatal(err)
@@ -188,7 +191,7 @@ func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
 
 			var local []diffItem
 			for _, item := range dt.Items {
-				if item.Action == "local" {
+				if item.Action == "local" || item.Skill == "ext" {
 					local = append(local, item)
 				}
 			}
@@ -287,24 +290,52 @@ func TestComputeTargetDiff_ListsRecordedLinkThatCannotBeFollowed(t *testing.T) {
 	}
 }
 
-// A target folder left as a link to the source is symlink mode, as sync
-// sees it, so the merge diff must not list every skill as a local copy.
-func TestComputeTargetDiff_LinkToSourceIsSymlinkMode(t *testing.T) {
-	source := t.TempDir()
-	addSkill(t, source, "alpha")
-	target := filepath.Join(t.TempDir(), "skills")
-	if err := os.Symlink(source, target); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
-	}
-	discovered, err := sync.DiscoverSourceSkills(source)
-	if err != nil {
-		t.Fatal(err)
-	}
+// Sync to copy or merge replaces a link to the source with an empty folder, so
+// both diff endpoints list every selected skill as new. Symlink mode keeps the
+// link and has nothing to do.
+func TestHandleDiff_LinkToSource(t *testing.T) {
+	for mode, want := range map[string][]diffItem{
+		"symlink": {},
+		"merge":   {{Skill: "notes", Action: "link", Reason: "source only", Kind: kindSkill}, {Skill: "red__plan", Action: "link", Reason: "source only", Kind: kindSkill}},
+		"copy":    {{Skill: "notes", Action: "link", Reason: "source only", Kind: kindSkill}, {Skill: "red__plan", Action: "link", Reason: "source only", Kind: kindSkill}},
+	} {
+		t.Run(mode, func(t *testing.T) {
+			target := filepath.Join(t.TempDir(), "skills")
+			s, source := newTestServer(t)
+			for _, name := range []string{"notes", "red/plan", "diary"} {
+				addSkill(t, source, name)
+			}
+			if err := os.Symlink(source, target); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+			s.cfg.Targets = map[string]config.TargetConfig{"claude": {Skills: &config.ResourceTargetConfig{Path: target, Mode: mode, Exclude: []string{"diary"}}}}
+			if err := s.cfg.Save(); err != nil {
+				t.Fatal(err)
+			}
 
-	dt := (&Server{}).computeTargetDiff("claude", config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target}}, discovered, "merge", source, nil)
-
-	if len(dt.Items) != 0 {
-		t.Errorf("items = %+v, want none", dt.Items)
+			for _, path := range []string{"/api/diff", "/api/diff/stream"} {
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+				body := rr.Body.String()
+				if path == "/api/diff/stream" {
+					_, body, _ = strings.Cut(body, "event: done\ndata: ")
+				}
+				var resp struct {
+					Diffs []diffTarget `json:"diffs"`
+				}
+				if err := json.NewDecoder(strings.NewReader(body)).Decode(&resp); err != nil {
+					t.Fatalf("%s: %v in %s", path, err, rr.Body.String())
+				}
+				if len(resp.Diffs) != 1 {
+					t.Fatalf("%s: diffs = %+v, want one target", path, resp.Diffs)
+				}
+				got := resp.Diffs[0].Items
+				slices.SortFunc(got, func(a, b diffItem) int { return strings.Compare(a.Skill, b.Skill) })
+				if !slices.Equal(got, want) {
+					t.Errorf("%s: items = %+v, want %+v", path, got, want)
+				}
+			}
+		})
 	}
 }
 

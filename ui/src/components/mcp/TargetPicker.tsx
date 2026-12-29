@@ -39,24 +39,19 @@ export function TargetPill({
   );
 }
 
-/**
- * One tickable logo per Agent. Claude Desktop only takes stdio servers, so `http` locks it.
- * `tags` adds a note after an Agent's name, such as Pi's exposure mode.
- */
+/** One tickable logo per Agent. Claude Desktop only takes stdio servers, so `http` locks it. */
 export function TargetToggles({
   offered,
   selected,
   onToggle,
   http = false,
   disabled = false,
-  tags,
 }: {
   offered: readonly string[];
   selected: string[];
   onToggle: (target: string, on: boolean) => void;
   http?: boolean;
   disabled?: boolean;
-  tags?: Partial<Record<string, { text: string; title?: string }>>;
 }) {
   return (
     <>
@@ -80,11 +75,6 @@ export function TargetToggles({
             </span>
             {targetLabel(target)}
             {target === 'claude-desktop' && <span className="ss-tag">stdio</span>}
-            {tags?.[target] && (
-              <span className="ss-tag" title={tags[target].title}>
-                {tags[target].text}
-              </span>
-            )}
           </button>
         );
       })}

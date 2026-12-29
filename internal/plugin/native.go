@@ -87,8 +87,9 @@ func missingPath(bin string, err error) bool {
 }
 
 // CommandTimeout bounds one Agent CLI call. Codex's plugin list refreshes its remote
-// plugin catalog (over 100 MB) when the cached copy is stale, which took 90 seconds, so the
-// limit leaves room for that while staying well inside the dashboard's 10-minute reply limit.
+// plugin catalog when the cached copy is stale, which can take minutes. The limit leaves some
+// room for that while staying well inside the dashboard's 10-minute reply limit; operations that
+// can do without the catalog skip it (see boundHost).
 const CommandTimeout = 3 * time.Minute
 
 func runCommand(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
@@ -246,7 +247,24 @@ func validID(id string) bool {
 	return ok && namePattern.MatchString(name) && namePattern.MatchString(market)
 }
 
+// installed lists every plugin target has.
+func (s *Service) installed(ctx context.Context, target string) ([]Installed, error) {
+	data, err := s.run(ctx, target, "plugin", "list", "--json")
+	if err != nil {
+		return nil, err
+	}
+	return parseInventory(s.agentOf(target), data, s.ProjectRoot)
+}
+
 func (s *Service) host(ctx context.Context, target string) Host {
+	return s.hostListing(ctx, target, func(marketLookup) ([]Installed, error) { return s.installed(ctx, target) })
+}
+
+// marketLookup reads an Agent's marketplaces, once per read of the Agent.
+type marketLookup func() (map[string]string, error)
+
+// hostListing is host with the way it lists a marketplace Agent's plugins.
+func (s *Service) hostListing(ctx context.Context, target string, list func(marketLookup) ([]Installed, error)) Host {
 	agent := s.agentOf(target)
 	if !marketplaceAgent(agent) {
 		return s.additionalHost(ctx, target)
@@ -256,11 +274,15 @@ func (s *Service) host(ctx context.Context, target string) Host {
 		h.block("plugins.error.userScoped", "Codex native plugin installation is user-scoped; use global mode. Project operations never fall back to global.")
 		return h
 	}
+	var ompCacheRoot string
 	if agent == "omp" {
-		if key, message := s.ompHostProblem(); key != "" {
+		roots, key, message, args := s.ompHostProblem(target)
+		if key != "" {
 			h.block(key, message)
+			h.ErrorArgs = args
 			return h
 		}
+		ompCacheRoot = roots.cacheRoot
 		h.NoteKey, h.Note = "plugins.note.omp", "Marketplace plugins only; npm, Git and linked plugins are installed by bun and stay managed in omp. OMP loads plugin extension modules in-process when it starts."
 	}
 	version, err := s.run(ctx, target, "--version")
@@ -269,22 +291,18 @@ func (s *Service) host(ctx context.Context, target string) Host {
 		return h
 	}
 	h.Version = strings.TrimSpace(string(version))
-	data, err := s.run(ctx, target, "plugin", "list", "--json")
-	if err != nil {
-		h.fail(err)
-		return h
-	}
-	h.Installed, err = parseInventory(agent, data, s.ProjectRoot)
+	markets := sync.OnceValues(func() (map[string]string, error) { return s.marketplaces(ctx, target) })
+	h.Installed, err = list(markets)
 	if err != nil {
 		h.fail(err)
 		return h
 	}
 	if agent == "omp" {
-		h.ompCacheRoot = ompDefaultCacheRoot()
+		h.ompCacheRoot = ompCacheRoot
 	}
 	// Marketplaces stays nil when the list cannot be read: planning then keeps a removal
 	// pending instead of guessing that nothing is left to clean up.
-	if markets, err := s.marketplaces(ctx, target); err == nil {
+	if markets, err := markets(); err == nil {
 		h.Marketplaces = markets
 		// omp has one marketplace registry for every scope and project, so a Skillshare
 		// marketplace is never counted as this configuration's to remove (see removeMarketplace).
@@ -312,6 +330,22 @@ func (s *Service) Packages() (*Inventory, error) {
 	}
 	s.markMissingHerdrPanels(cfg)
 	return &Inventory{TargetDefinitions: s.TargetDefinitions(), Packages: cfg.packages, Hosts: []Host{}}, nil
+}
+
+// BoundPackages is Inventory's packages without what each Agent has installed. It asks an Agent
+// only to prove an installation recorded before receipts existed.
+func (s *Service) BoundPackages(ctx context.Context) (map[string]Package, error) {
+	return s.BoundPackagesFor(ctx, Request{})
+}
+
+// BoundPackagesFor includes bindings of removed accounts only for removal.
+func (s *Service) BoundPackagesFor(ctx context.Context, r Request) (map[string]Package, error) {
+	d, err := s.loadFor(r)
+	if err != nil {
+		return nil, err
+	}
+	s.adoptLegacy(d, s.legacyHosts(ctx, d, map[string]Host{}))
+	return d.packages, nil
 }
 
 func (s *Service) Inventory(ctx context.Context) (*Inventory, error) {

@@ -14,11 +14,10 @@ import SyncResultList, { SyncUpToDate } from '../SyncResultList';
 import {
   countChanges,
   extraGroups,
-  HOOKS_CHANGED,
   reviewSyncConfig,
-  MCP_CHANGED,
   otherWarnings,
   resourceGroups,
+  runErrorText,
   runSync,
   type SyncFailure,
 } from '../sync/syncView';
@@ -56,6 +55,8 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
   // undefined until the sync ran
   const [done, setDone] = useState<SyncResponse | null>();
   const [failures, setFailures] = useState<SyncFailure[]>([]);
+  const [extraWarnings, setExtraWarnings] = useState<string[]>([]);
+  const [hookWarnings, setHookWarnings] = useState<string[]>([]);
 
   const mine = (targets ?? []).filter((tg) => tg.project === project.path);
   const names = new Set(mine.map((tg) => tg.name));
@@ -97,13 +98,20 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
     onClose();
     setDone(undefined);
     setFailures([]);
+    setExtraWarnings([]);
+    setHookWarnings([]);
     setError('');
   };
   const sync = async () => {
     setRunning(true);
     setError('');
     try {
-      const { resources, failures: failed } = await runSync({
+      const {
+        resources,
+        failures: failed,
+        extraWarnings: extrasWarned = [],
+        hookWarnings: hooksWarned = [],
+      } = await runSync({
         resources: project.declared ? 'both' : null,
         extras: projectExtras.length > 0,
         ...config.run,
@@ -112,15 +120,10 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
       });
       setDone(resources ?? null);
       setFailures(failed);
+      setExtraWarnings(extrasWarned);
+      setHookWarnings(hooksWarned);
     } catch (err) {
-      const message = (err as Error).message;
-      setError(
-        message === MCP_CHANGED
-          ? t('sync.mcpChanged')
-          : message === HOOKS_CHANGED
-            ? t('sync.hooksChanged')
-            : message,
-      );
+      setError(runErrorText(t, err));
     } finally {
       setRunning(false);
       void invalidate(queryClient, 'projectSynced');
@@ -153,7 +156,11 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
               </div>
             )}
             {/* No Force switch here, so a symlink conflict offers Open target only. */}
-            <SyncResult failures={failures} warnings={otherWarnings(done)} synced={synced} />
+            <SyncResult
+              failures={failures}
+              warnings={[...otherWarnings(done), ...extraWarnings, ...hookWarnings]}
+              synced={synced}
+            />
             <UnmatchedNotices items={done?.unmatched} />
             <SharedNameNotices items={done?.shared_names} />
           </>

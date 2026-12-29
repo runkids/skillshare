@@ -15,11 +15,11 @@ export default function RadioOption({ checked, title, hint, onSelect, disabled }
       type="button"
       role="radio"
       aria-checked={checked}
-      className={`ss-pick items-start text-left ${checked ? 'on' : ''}`}
+      className={`ss-pick text-left ${checked ? 'on' : ''}`}
       onClick={onSelect}
       disabled={disabled}
     >
-      <span className={`ss-chk rad mt-0.5 ${checked ? 'on' : ''}`} />
+      <span className={`ss-chk rad ${checked ? 'on' : ''}`} />
       <span className="flex flex-col gap-0.5">
         <span className="font-semibold">{title}</span>
         <span className="text-[13px] text-ink-2">{hint}</span>

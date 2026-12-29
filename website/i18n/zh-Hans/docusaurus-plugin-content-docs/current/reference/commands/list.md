@@ -44,11 +44,13 @@ Skills
   …
 
 Tracked repos
-✓ _superpowers  up to date · 15 skills
+✓ _superpowers  clean · 15 skills
 
 28 skills · 15 tracked, 9 remote, 4 local
   Add -v for sources and install dates
 ```
+
+`Tracked repos` 会将各仓库与上次 fetch 的内容比较，因此 `list` 可离线使用：`clean` 表示没有未 commit 的变更，`N commits behind` 是已 fetch 的 commit 数量。要向 remote 查询，请执行 [`skillshare check`](./check.md)。
 
 ## 交互式 TUI
 
@@ -126,7 +128,7 @@ Skills
   old-draft        local · disabled
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 
 8 skills · 3 tracked, 3 remote, 2 local
   Add -v for sources and install dates
@@ -159,7 +161,7 @@ Skills
     Installed  2026-01-15
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 ! _other-repo   has changes · 5 skills
 
 12 skills · 8 tracked, 3 remote, 1 local
@@ -237,7 +239,7 @@ Skills · project
 ```
 
 Project list 使用与 global list 相同的视觉格式，标题中带有 `· project` 标签。Skills 按目录分组，
-并分类为 `local`（无 metadata）或按来源 URL（remote）分类。
+并分类为 `local`（本地创建或从本地路径安装）或按来源 URL（remote）分类。
 
 ## 选项
 
@@ -287,6 +289,7 @@ skillshare install owner/repo -s vue-patterns --into frontend
 | Label | Meaning |
 |-------|---------|
 | `local` | Created locally, no metadata |
+| `./my-skill` | Installed from a local path; counts as `local` |
 | `github.com/...` | Installed from GitHub |
 | `tracked: <repo>` | Part of a tracked repository |
 | `[disabled]` | Skill is excluded via `.skillignore` (see [enable/disable](./enable.md)) |

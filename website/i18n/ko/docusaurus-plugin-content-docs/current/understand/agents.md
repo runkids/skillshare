@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent별 targets:** 선택적인 `targets` 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: [claude]`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
+**Agent별 targets:** 선택적인 `targets` 필드에 지정한 이름 또는 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 그 밖의 target은 sync하는 모드(project 또는 global)에서 기본 agents 폴더가 나열된 target과 같을 때만 일치하며, skills 폴더만 같은 경우는 해당하지 않습니다. 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: claude`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
 
 **이름 짓기 규칙:**
 - 파일 이름이 agent 이름을 결정: `tutor.md` = "tutor"
@@ -130,9 +130,11 @@ Agent sync는 skill과 동일하게 세 가지 mode를 모두 지원합니다:
 
 | Mode | 동작 |
 |------|--------|
-| **merge** (기본값) | 파일별 symlink. target의 로컬 agent 파일이 보존됨. Developer Mode가 없는 Windows에서는 agents를 대신 복사하며, 링크처럼 업데이트되고 정리됨 ([자세히](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
+| **merge** (기본값) | 파일별 symlink. target에 있는 사용자의 agent 파일과 다른 위치의 파일을 가리키는 링크가 보존됨. Developer Mode가 없는 Windows에서는 agents를 대신 복사하며, 링크처럼 업데이트되고 정리됨 ([자세히](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)). |
 | **symlink** | 전체 agents 디렉터리가 symlink됨. |
-| **copy** | agent 파일이 실제 파일로 복사됨. |
+| **copy** | agent 파일이 실제 파일로 복사됨. target에 있는 사용자의 agent 파일과 다른 위치의 파일을 가리키는 링크가 보존됨. |
+
+사용자의 파일이나 agents source 밖을 가리키는 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 그것을 유지하고 `kept local agents`로 알립니다. `skillshare sync agents --force`로 교체할 수 있습니다. symlink mode에서는 다른 agents 폴더를 가리키는 링크도 똑같이 유지되며 `kept the agents folder as it is`로 알립니다. 가리키는 파일이 사라진 링크는 교체됩니다. `agents_source` 변경 등으로 agents source가 새 폴더로 옮겨지고 이전 폴더가 그대로 남아 있으면, 이전 폴더를 가리키는 링크도 사용자의 것으로 취급되므로 `sync agents --force`를 한 번 실행하세요. [Extension](/docs/understand/agents#extensions)은 다릅니다. agent를 변환하면 출력과 이름이 같은 항목을 덮어씁니다.
 
 ```bash
 # Sync everything (skills + agents)
@@ -142,7 +144,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-orphan 정리도 동일하게 동작합니다 — source가 더 이상 없는 깨진 symlink나 복사된 파일이 자동으로 정리됩니다.
+orphan 정리도 동일하게 동작합니다 — source가 더 이상 없는 깨진 symlink나 복사된 파일이 자동으로 정리됩니다([source 폴더가 비어 있는](/docs/reference/targets/configuration#empty-source-folders) 경우 제외).
 
 ### extension으로 Agent 변환하기 {#extensions}
 
@@ -167,6 +169,8 @@ targets:
 - 실패한 agent는 보고되고 기록되지 않으며, 다른 agent는 계속 sync됩니다. `.skillshare-manifest.json`에 기록된 이전 변환 결과와, merge mode에서 만든 agents source 링크는 삭제됩니다. 직접 작성하거나 수정한 파일, 기록을 남기지 않던 버전의 변환 결과처럼 그 밖의 파일은 그대로 남습니다.
 
 웹 대시보드에서는 target의 **Agents** 탭에서 이를 설정합니다.
+
+Agent의 `tools`가 텍스트나 목록이면(예: `tools: Read, Grep`) OpenCode가 시작되지 않을 수 있습니다. 확장 기능이 없으면 merge 및 copy 모드는 경고를 표시하고 OpenCode에서 해당 Agent를 건너뜁니다. `tools`가 매핑이거나 없는 Agent는 계속 동기화됩니다. symlink 모드는 폴더를 그대로 둡니다. 기존 링크에 호환되지 않는 파일이 있으면 merge 또는 copy로 전환한 후 다시 동기화하세요.
 
 **`opencode-agents`**는 Claude 스타일 agent를 [OpenCode](https://opencode.ai/docs/agents/)용으로 변환합니다. OpenCode가 문서화한 필드(`description`, `mode`, `model`, `temperature`, `top_p`, `steps`, `permission`, `hidden`, `color`, `prompt`)만 유지하며, `mode`가 없으면 `mode: subagent`를 추가합니다. `provider/model-id` 형식이 아닌 `model`은 제거하고, `description`이 없으면 실패합니다. Claude의 `tools:`, `disallowedTools:`, `permissionMode:` 중 하나를 설정한 agent는 추측해서 처리하는 대신 실패합니다: `permission:`과 `targets: [opencode]`를 사용하는 OpenCode 변형을 따로 작성하세요.
 
@@ -194,6 +198,7 @@ skillshare collect -p agents --json
 - 기존 source agent는 기본적으로 건너뜀
 - 기존 source agent를 덮어쓰려면 `--force` 사용
 - `--json`은 확인 프롬프트를 건너뜀; source의 기존 agent를 덮어쓰려면 여전히 `--force` 필요
+- `.agentignore` 또는 `.agentignore.local`에서 [비활성화](#agentignore)된 agent는 `--force`를 사용해도 collect되지 않습니다
 - agent [extension](#extensions)이 있는 target은 변환된 파일을 보유하므로 collect 대상이 되지 않습니다: `--all`은 이를 건너뛰며, 이름을 직접 지정하면 오류입니다
 
 ---
@@ -243,6 +248,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 같은 플래그로 로컬 폴더에서도 고를 수 있음
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```
@@ -251,7 +259,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI 명령
 
-대부분의 명령은 agent로 범위를 좁히기 위해 `agents` 위치 인자나 `--kind agent` 플래그를 받습니다:
+agent로 범위를 좁히려면 대부분의 명령에서는 `agents` 위치 인자를, `install`, `enable`, `disable`에서는 `--kind agent`를 사용합니다:
 
 | 명령 | 예시 | 하는 일 |
 |---------|---------|--------------|

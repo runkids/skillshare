@@ -20,11 +20,15 @@ Initialize skillshare configuration (global or project).
 | `-d, --discover` | Discover new AI tools (no terminal: adds every new tool) |
 | `--discover --select "a,b"` | Non-interactive discovery |
 | `-s, --source <path>` | Custom source path |
-| `--remote <url>` | Set git remote (implies --git); pulls a repo that has skills, repo version wins for same-name skills |
+| `--remote <url>` | Set git remote (implies --git); pulls a repo that has skills, repo version wins for same-name skills (local copy goes to the trash) |
 | `--git-root <scope>` | Git scope: `skills`, `agents`, `extras`, or `root` |
 | `--skill` | Install built-in skillshare skill (default) |
 | `--no-skill` | Skip built-in skill installation |
 | `-n, --dry-run` | Preview changes |
+
+A fresh `root` setup pulls the default branch even if it contains only agents, extras or a README. It keeps both sets of `.gitignore` rules, with local rules last, and keeps `config.yaml` local. If the remote tracks `config.yaml`, remove it from tracking there before pulling. An existing local root repository keeps its history. Run `skillshare pull` before pushing.
+
+New `skills` and `root` repositories get `* -text` in `.gitattributes` so Git preserves file bytes across different `core.autocrlf` settings. This keeps installation and audit hashes valid. Existing repositories, remote checkouts and existing attributes keep their own rules. For an older repository, review local changes on the machine with the original files, add the rule if compatible, then commit and push the attributes and original files together. The rule alone cannot restore bytes Git already converted. When connecting a remote, only a fresh setup that confirmed the remote has no attributes and needs no initial pull adds this default.
 
 ### AI Usage (Non-Interactive)
 

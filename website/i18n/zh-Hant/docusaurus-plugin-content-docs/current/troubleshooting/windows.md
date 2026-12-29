@@ -157,7 +157,7 @@ Antigravity 無法遍歷 junction。請參閱 [Antigravity 無法載入已同步
 ```powershell
 Set-Alias -Name ss -Value skillshare
 function sss { skillshare sync }
-function ssp { param($m) skillshare push -m $m }
+function ssp { param($m = "Update skills") skillshare push -m $m }
 function ssl { skillshare pull }
 ```
 

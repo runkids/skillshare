@@ -148,3 +148,30 @@ func TestRemoveManifest(t *testing.T) {
 		t.Errorf("removing non-existent manifest should not error: %v", err)
 	}
 }
+
+func TestWriteManifest_PreservesUnchangedFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ManifestFile)
+	const original = `{"managed":{"a":"symlink"},"updated_at":"2025-01-01T00:00:00Z"}`
+	if err := os.WriteFile(path, []byte(original), 0644); err != nil {
+		t.Fatal(err)
+	}
+	m := &Manifest{Managed: map[string]string{"a": manifestSymlink}, Mtimes: map[string]int64{}}
+	if err := WriteManifest(dir, m); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != original || m.UpdatedAt.Year() != 2025 {
+		t.Fatalf("unchanged file = %s, timestamp = %v, error = %v", got, m.UpdatedAt, err)
+	}
+
+	// A metadata-only change still affects the next copy decision.
+	previous := m.UpdatedAt
+	m.Origins = map[string]string{"a": "group/a"}
+	if err := WriteManifest(dir, m); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadManifest(dir)
+	if err != nil || got.Origins["a"] != "group/a" || got.UpdatedAt.Equal(previous) {
+		t.Fatalf("changed manifest = %+v, error = %v", got, err)
+	}
+}

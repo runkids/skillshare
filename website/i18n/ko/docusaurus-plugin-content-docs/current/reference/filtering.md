@@ -15,8 +15,8 @@ sidebar_position: 3
 | 레이어 | 범위 | 설정 위치 | 문법 | 평가 시점 |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | 모든 Target에서 숨김 | Source 디렉터리 또는 Tracked 저장소 루트 | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | 나열된 Target으로만 Skill 제한 | Skill별 frontmatter | YAML 목록 | Sync (Discovery 시 파싱) |
-| Agent `targets` | 나열된 Target으로만 Agent 제한 | Agent별 frontmatter | YAML 목록 | Sync (Discovery 시 파싱) |
+| SKILL.md `metadata.targets` | 나열된 Target으로만 Skill 제한 | Skill별 frontmatter | 이름 또는 YAML 목록 | Sync (Discovery 시 파싱) |
+| Agent `targets` | 나열된 Target으로만 Agent 제한 | Agent별 frontmatter | 이름 또는 YAML 목록 | Sync (Discovery 시 파싱) |
 | Target include/exclude | Target별, 리소스별 | `config.yaml` 또는 CLI 플래그 | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync 모드 주의사항
@@ -54,6 +54,8 @@ Skill이 Target에 도달하려면 **모든** 레이어를 통과해야 합니�
 
 ## SKILL.md targets 필드 {#skillmd-targets-field}
 
+`targets: cursor`는 `targets: [cursor]`와 같습니다. merge와 copy 모드에서 Skill이나 Agent의 `targets`를 해석할 수 없거나 `targets: ["*"]`를 감지하면 경고를 표시하고 새 항목을 추가하지 않고 기존 항목을 유지합니다. symlink 모드는 전체 디렉터리를 연결합니다.
+
 **형식:** 최상위 또는 `metadata` 아래에 중첩:
 
 ```yaml
@@ -67,9 +69,9 @@ targets: [claude, cursor]
 
 **동작:** 화이트리스트 — 해당 Skill은 나열된 Target에만 Sync됩니다. 필드를 생략하면 모든 Target에 Sync됩니다. `metadata.targets`와 최상위 `targets`가 모두 존재하는 경우 `metadata.targets`가 우선합니다.
 
-**Tracked repo:** tracked repo 안의 skill은 targets를 해당 SKILL.md 대신 source의 `.metadata.json`(`target_overrides`, 이전 dashboard가 기록한 것)에 둘 수도 있습니다. 그래서 clone은 깨끗하게 유지되고 `update`도 정상적으로 동작합니다. 이 설정은 skill의 `metadata.targets`보다 우선하며, 거기에 빈 목록이 있으면 모든 target을 뜻합니다.
+**설치된 skill과 tracked repo**  Dashboard에서 선택한 대상은 `metadata.targets`보다 우선하며 `SKILL.md`를 변경하지 않고 업데이트 후에도 유지됩니다. 소스의 `.metadata.json`에서 설치된 skill은 `installed_targets`에, 설치한 skill이나 tracked repo 안의 skill은 `target_overrides`에 저장됩니다. 빈 목록은 모든 target을 허용합니다.
 
-**Dashboard 편집:** Skills 페이지의 [target 스위치](/docs/reference/commands/ui)에 있는 **Remove the targets limit**은 파일 frontmatter의 `targets` 줄만 제거합니다(tracked repo 안의 skill은 대신 재정의를 빈 목록으로 설정합니다). 다른 필드, 줄바꿈 형식, 본문은 그대로 유지됩니다. 이 방식으로 안전하게 편집할 수 없는 형태의 frontmatter는 거부되며 파일은 바뀌지 않습니다. 예를 들어 frontmatter 앞에 다른 텍스트가 있거나, `---` 줄이 들여쓰기되어 있거나 닫는 `---` 줄이 없거나, `metadata`가 YAML 별칭이거나 문자열이 아닌 키를 포함하거나, 최상위 mapping 전체가 들여쓰기되어 있거나, flow 형식의 `metadata: {...}`에서 target 목록이 `[a, b]` 형태가 아닌 경우입니다. 이런 경우에는 파일에서 `targets`를 직접 편집하세요.
+**Dashboard 편집:** Skills 페이지의 [target 스위치](/docs/reference/commands/ui)에 있는 **Remove the targets limit**은 파일 frontmatter의 `targets` 줄만 제거합니다(설치한 skill이나 tracked repo 안의 skill은 대신 재정의를 빈 목록으로 설정합니다). 다른 필드, 줄바꿈 형식, 본문은 그대로 유지됩니다. 이 방식으로 안전하게 편집할 수 없는 형태의 frontmatter는 거부되며 파일은 바뀌지 않습니다. 예를 들어 frontmatter 앞에 다른 텍스트가 있거나, `---` 줄이 들여쓰기되어 있거나 닫는 `---` 줄이 없거나, `metadata`가 YAML 별칭이거나 문자열이 아닌 키를 포함하거나, 최상위 mapping 전체가 들여쓰기되어 있거나, flow 형식의 `metadata: {...}`에서 target 목록이 `[a, b]` 형태가 아닌 경우입니다. 이런 경우에는 파일에서 `targets`를 직접 편집하세요.
 
 ### Tracked 저장소의 Agent별 변형본 {#agent-specific-variants-in-tracked-repositories}
 
@@ -94,7 +96,7 @@ Tracked 저장소의 `skills/<알려진-agent>/<전체-스킬-경로>/SKILL.md`�
 
 📖 [Skill format — targets field](/docs/understand/skill-format#targets)
 
-**Agent**도 Agent frontmatter의 최상위 `targets` 목록을 통해 동일한 화이트리스트를 지원합니다. 필드가 없는 Agent는 Agent를 지원하는 모든 Target에 Sync됩니다. [Agents — Agent File Format](/docs/understand/agents#agent-file-format)을 참고하세요.
+**Agent**도 Agent frontmatter의 최상위 `targets` 필드를 통해 동일한 화이트리스트를 지원합니다. 필드가 없는 Agent는 Agent를 지원하는 모든 Target에 Sync됩니다. [Agents — Agent File Format](/docs/understand/agents#agent-file-format)을 참고하세요.
 
 ## Target include/exclude 필터 {#target-includeexclude-filters}
 
@@ -114,7 +116,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **저장 위치:** Skill의 경우 `config.yaml`의 `targets.<name>.include` / `targets.<name>.exclude`, Agent의 경우 `targets.<name>.agents.include` / `targets.<name>.agents.exclude`.
 
-**문법:** 평탄화된 리소스 이름에 대해 매칭되는 Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 패턴입니다. Skill은 평탄화된 Skill 이름(예: `_team__frontend__ui`)을 사용하고, Agent는 평탄화된 `.md` 파일 이름을 사용합니다.
+**문법:** 평탄화된 리소스 이름에 대해 매칭되는 Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 패턴입니다. Skill은 평탄화된 Skill 이름(예: `_team__frontend__ui`)을 사용하고, Agent는 `.md`를 뺀 평탄화된 파일 이름(예: `team/beta.md`는 `team__beta`)을 사용합니다.
 
 | 지원됨 | 지원되지 않음 |
 |-----------|--------------|
