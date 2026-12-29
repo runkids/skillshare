@@ -82,6 +82,30 @@ func TestSync_InvalidTargetConfigReportedInJSON(t *testing.T) {
 	}
 }
 
+func TestSync_AgentsOnlyCountsInvalidTargetInLog(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "tutor.md"), "# Tutor")
+	file := filepath.Join(sb.Home, "skills-file")
+	sb.WriteFile(file, "x")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude: {}
+  universal: {}
+  broken:
+    skills:
+      path: ` + file + `
+`)
+
+	sb.RunCLI("sync", "agents").AssertFailure(t)
+
+	status, args := lastSyncLogEntry(t, sb)
+	got, _ := json.Marshal(args["failed_targets"])
+	if status != "partial" || args["targets_total"] != float64(2) || string(got) != `["broken"]` {
+		t.Fatalf("expected partial sync with broken failed of 2 targets, got status %q args %v", status, args)
+	}
+}
+
 func TestSyncProject_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
