@@ -92,6 +92,50 @@ func TestClaudeInventoryFindsProjectBehindSymlink(t *testing.T) {
 	}
 }
 
+func TestSameProjectDirUsesFilesystemCaseSensitivity(t *testing.T) {
+	root := t.TempDir()
+	a := filepath.Join(root, "Project")
+	b := filepath.Join(root, "project")
+	if err := os.Mkdir(a, 0755); err != nil {
+		t.Fatal(err)
+	}
+	err := os.Mkdir(b, 0755)
+	if err != nil && !os.IsExist(err) {
+		t.Fatal(err)
+	}
+	if got, want := sameProjectDir(a, b), os.IsExist(err); got != want {
+		t.Fatalf("matched case variants: got %v, want %v", got, want)
+	}
+}
+
+func TestSameProjectDirPrefersFilesystemIdentityOverCleanedPath(t *testing.T) {
+	root := t.TempDir()
+	other := t.TempDir()
+	nested := filepath.Join(other, "nested")
+	if err := os.Mkdir(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(nested, link); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	parent := link + string(filepath.Separator) + ".."
+	parentInfo, err := os.Stat(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(parentInfo, rootInfo) {
+		t.Skip("filesystem resolves .. before following the symlink")
+	}
+	if sameProjectDir(parent, root) {
+		t.Fatal("matched distinct directories whose cleaned paths were identical")
+	}
+}
+
 func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 	root := fixture(t)
 	home := t.TempDir()

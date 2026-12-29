@@ -16,7 +16,6 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/opencode"
-	"skillshare/internal/utils"
 )
 
 // ErrCLIMissing marks the one host failure fixed by installing something rather than
@@ -250,10 +249,12 @@ func sameProjectDir(a, b string) bool {
 	if a == "" || b == "" {
 		return false
 	}
-	if filepath.Clean(a) == filepath.Clean(b) {
-		return true
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil || bErr == nil {
+		return aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo)
 	}
-	return utils.SameDir(a, b)
+	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 func validID(id string) bool {
