@@ -319,3 +319,62 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 		}
 	}
 }
+
+func TestDiffPrefixedCopy(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	skill := sync.ResolvedTargetSkill{
+		Skill: sync.DiscoveredSkill{SourcePath: src}, SkillName: "notes",
+		TargetName: "library-notes", Naming: "prefixed",
+	}
+	const raw = "---\nname: notes\n---\nbefore\n"
+	const generated = "---\nname: library-notes\n---\nbefore\n"
+	writeTestFile(t, src, "SKILL.md", raw)
+	writeTestFile(t, src, "reference.md", "after\n")
+	preview := func(dst string) targetDiffResult {
+		t.Helper()
+		resolution := &sync.TargetSkillResolution{Skills: []sync.ResolvedTargetSkill{skill}}
+		result := collectTargetDiff("test", config.TargetConfig{Path: dst, Mode: "copy"}, src, "copy", resolution, nil, false, nil)
+		if len(result.items) != 1 {
+			t.Fatalf("unexpected entries: %+v", result.items)
+		}
+		return result
+	}
+	copyDir := filepath.Join(dst, skill.TargetName)
+	writeTestFile(t, copyDir, "SKILL.md", generated)
+	writeTestFile(t, copyDir, "reference.md", "before\n")
+	result := preview(dst)
+	if got := expandDiffCmd(&result.items[0])().(diffExpandMsg); len(got.files) != 1 || got.files[0].RelPath != "reference.md" {
+		t.Fatalf("expected only reference.md: %+v", got)
+	}
+	// Switching from standard naming changes even a byte-identical source and copy.
+	writeTestFile(t, copyDir, "SKILL.md", raw)
+	result = preview(dst)
+	patch := captureStdout(t, func() {
+		renderDiffGroup(result, diffRenderOpts{showPatch: true}, &diffNext{}, 12)
+	})
+	if !strings.Contains(patch, "+ name: library-notes") {
+		t.Fatalf("missing generated name in patch: %s", patch)
+	}
+	got := expandDiffCmd(&result.items[0])().(diffExpandMsg)
+	if len(got.files) != 2 || got.files[0].SrcSize != int64(len(generated)) || !strings.Contains(got.diff, "+ name: library-notes") {
+		t.Fatalf("missing generated name or size: %+v", got)
+	}
+
+	// Sync turns a link to this skill into a copy, and --force any other link, so
+	// both show the new name:.
+	for _, dir := range []string{src, copyDir} {
+		target := t.TempDir()
+		if err := os.Symlink(dir, filepath.Join(target, skill.TargetName)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		result := preview(target)
+		got := expandDiffCmd(&result.items[0])().(diffExpandMsg)
+		if !strings.Contains(got.diff, "+ name: library-notes") {
+			t.Fatalf("link to %s: missing generated name: %+v", dir, got)
+		}
+		// Only SKILL.md is rewritten; the other file is the same through the link.
+		if dir == src && len(got.files) != 1 {
+			t.Fatalf("source link: expected only SKILL.md: %+v", got)
+		}
+	}
+}
