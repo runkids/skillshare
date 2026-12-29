@@ -241,7 +241,7 @@ _skillshare() {
                 uninstall)
                     _arguments \
                         '1:scope:(agents)' \
-                        '--all[Remove all skills]' \
+                        '--all[Remove all enabled skills]' \
                         '--force[Skip confirmation]' \
                         '-f[Skip confirmation]' \
                         '--dry-run[Preview changes]' \

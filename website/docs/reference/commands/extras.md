@@ -468,7 +468,8 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- `collect` places newly collected files in the source root (no subdirectory mapping for new files)
+- With `collect`, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name
+- If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
 
 ---
 
@@ -543,7 +544,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form.
+A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form. If `output_ext` gives two source files the same output path (e.g., `intro.md` and `intro.rst` both become `intro.txt`), the first in path order wins and the rest are skipped with a warning.
 
 ### Execution contract
 

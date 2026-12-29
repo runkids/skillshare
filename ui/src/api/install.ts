@@ -69,7 +69,8 @@ export const installApi = {
   // Entries recorded in config but not on disk (bare `skillshare install`)
   missingConfigEntries: () =>
     http.get<{ entries: ConfigEntry[]; file: string }>('/install/missing'),
-  installFromConfig: () => http.post<InstallFromConfigResult>('/install/from-config'),
+  installFromConfig: (kind: 'skill' | 'agent') =>
+    http.post<InstallFromConfigResult>(`/install/from-config?kind=${kind}`),
   installBatch: (opts: {
     source: string;
     skills: DiscoveredSkill[];

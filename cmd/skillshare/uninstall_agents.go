@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
+	"skillshare/internal/skillignore"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
@@ -104,10 +105,17 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		if len(display) == 1 {
 			question = "Uninstall " + display[0].Name + "?"
 		}
+		if slices.ContainsFunc(display, func(t agentRemoval) bool { return !t.Gone }) {
+			question += " " + uninstallTrashHint()
+		}
 		for i, t := range display {
 			if i == maxDisplay {
 				ui.Note(fmt.Sprintf("… and %d more", len(display)-maxDisplay))
 				break
+			}
+			if t.Gone {
+				fmt.Printf("  %s  %s\n", t.Name, ui.DimText("already gone, only its record"))
+				continue
 			}
 			if t.Repo {
 				fmt.Printf("  %s  %s\n", t.Name, ui.DimText("tracked repository, "+plural(t.agents, "agent")))
@@ -115,7 +123,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			}
 			fmt.Printf("  %s\n", t.Name)
 		}
-		ok, err := ui.ConfirmAction(question+" "+uninstallTrashHint(), false)
+		ok, err := ui.ConfirmAction(question, false)
 		if err != nil {
 			return err
 		}
@@ -125,7 +133,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		}
 	}
 
-	var removed []string
+	var removed, trashed, recordOnly []string
 	var removedTargets []agentRemoval
 	var failed []string
 	var reasons []string
@@ -156,7 +164,12 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 				reasons = append(reasons, displayName+": "+refused[i].Error())
 				continue
 			}
-			ui.Row(ui.MarkNone, displayName, "would move to trash", width)
+			action := "would move to trash"
+			if t.Gone {
+				action = "would remove its record"
+				recordOnly = append(recordOnly, displayName)
+			}
+			ui.Row(ui.MarkNone, displayName, action, width)
 			removed = append(removed, displayName)
 			continue
 		}
@@ -166,12 +179,19 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			reasons = append(reasons, displayName+": "+err.Error())
 			continue
 		}
-		ui.Row(ui.MarkOK, displayName, ui.DimText("→ trash, kept 7 days"), width)
+		result := ui.DimText("→ trash, kept 7 days")
+		if t.Gone {
+			result = "already gone, record removed"
+			recordOnly = append(recordOnly, displayName)
+		} else {
+			trashed = append(trashed, displayName)
+		}
+		ui.Row(ui.MarkOK, displayName, result, width)
 		removed = append(removed, displayName)
 		removedTargets = append(removedTargets, t)
 	}
 
-	logUninstallAgentOp(cfgPath, removed, len(removed), len(failed), opts.dryRun, start)
+	logUninstallAgentOp(cfgPath, removed, recordOnly, len(removed), len(failed), opts.dryRun, start)
 
 	// JSON output
 	if opts.jsonOutput {
@@ -180,7 +200,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			jsonErr = fmt.Errorf("%d agent(s) failed to uninstall: %s", len(failed), strings.Join(reasons, "; "))
 		}
 		jsonUI.Flush()
-		return uninstallOutputJSON(removed, nil, failed, 0, opts.dryRun, start, jsonErr)
+		return uninstallOutputJSON(removed, recordOnly, failed, 0, opts.dryRun, start, jsonErr)
 	}
 
 	// Summary
@@ -199,10 +219,14 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 	}
 	if !opts.dryRun && len(removed) > 0 {
 		restore := "skillshare trash agents list" + modeFlag
-		if len(removed) == 1 {
-			restore = "skillshare trash agents restore " + shellArg(removed[0]) + modeFlag
+		if len(trashed) == 1 {
+			restore = "skillshare trash agents restore " + shellArg(trashed[0]) + modeFlag
 		}
-		ui.Next("skillshare sync agents"+modeFlag, "remove them from your targets", restore, "undo")
+		next := []string{"skillshare sync agents" + modeFlag, "remove them from your targets"}
+		if len(trashed) > 0 {
+			next = append(next, restore, "undo")
+		}
+		ui.Next(next...)
 	}
 
 	if len(failed) > 0 {
@@ -283,6 +307,15 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		add(agentRemoval{Agent: uninstall.Agent{Name: repo, File: filepath.Join(agentsDir, filepath.FromSlash(repo)), Repo: true}, agents: total})
 	}
 
+	gone, err := goneAgents(agentsDir)
+	if err != nil {
+		return nil, err
+	}
+	store, err := install.LoadMetadata(agentsDir)
+	if err != nil {
+		return nil, err
+	}
+
 	if opts.all {
 		// Like skills, --all leaves .agentignore'd agents alone, but takes a repo
 		// whole when any of its agents is active. A repo without agents, or in a
@@ -297,6 +330,13 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 				addAgent(d)
 			}
 		}
+		ignored := skillignore.ReadAgentIgnoreMatcher(agentsDir)
+		for _, g := range gone {
+			rel, _ := filepath.Rel(agentsDir, g.File)
+			if !ignored.Match(filepath.ToSlash(rel), g.Repo) {
+				add(g)
+			}
+		}
 		return targets, nil
 	}
 
@@ -306,7 +346,20 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 			addRepo(name)
 			continue
 		}
+		// The path of a gone agent names its record. Another agent that shares
+		// the name is left alone, but the same one, moved by hand, is taken.
+		g := slices.IndexFunc(gone, func(g agentRemoval) bool {
+			return g.Name == name || g.Name == path.Join(path.Dir(name), "_"+path.Base(name))
+		})
+		other := func(at string, repo bool) bool {
+			return g >= 0 && at != name && store.MovedAgentRecord(agentsDir, at, repo) != gone[g].Name
+		}
 		if d, found := resource.FindAgent(discovered, input); found {
+			at := strings.TrimSuffix(filepath.ToSlash(d.RelPath), ".md")
+			if other(at, false) || g >= 0 && d.IsInRepo {
+				add(gone[g])
+				continue
+			}
 			if d.IsInRepo {
 				return nil, agentInRepoError(input, d.RepoRelPath, modeFlag)
 			}
@@ -317,12 +370,17 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		var matches []string
 		for _, repo := range repos {
 			if base := path.Base(repo); repo == path.Join(path.Dir(name), "_"+path.Base(name)) || base == name || base == "_"+name {
-				matches = append(matches, repo)
+				if !other(repo, true) {
+					matches = append(matches, repo)
+				}
 			}
 		}
 		switch len(matches) {
 		case 0:
-			return nil, fmt.Errorf("agent %q not found in %s", input, agentsDir)
+			if g < 0 {
+				return nil, fmt.Errorf("agent %q not found in %s", input, agentsDir)
+			}
+			add(gone[g])
 		case 1:
 			addRepo(matches[0])
 		default:
@@ -333,11 +391,24 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	if len(opts.groups) == 0 {
 		return targets, nil
 	}
-	groups, err := validateAgentGroups(opts.groups, agentsDir)
+	before := len(seen)
+	var onDisk []string // a group whose agents are all gone has no folder
+	for _, group := range opts.groups {
+		found := false
+		for _, g := range gone {
+			if group := path.Clean(group); g.Name == group && g.Repo || matchesAnyGroup(g.Name, []string{group}) {
+				add(g)
+				found = true
+			}
+		}
+		if _, err := os.Stat(filepath.Join(agentsDir, group)); !found || err == nil {
+			onDisk = append(onDisk, group)
+		}
+	}
+	groups, err := validateAgentGroups(onDisk, agentsDir)
 	if err != nil {
 		return nil, err
 	}
-	before := len(seen)
 	for _, repo := range repos {
 		if slices.Contains(groups, repo) || matchesAnyGroup(repo, groups) {
 			addRepo(repo)
@@ -361,11 +432,32 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	return targets, nil
 }
 
+// goneAgents lists the recorded agents and repos that are no longer on disk.
+// `install -g` installs those again, so they have to be removable.
+func goneAgents(agentsDir string) ([]agentRemoval, error) {
+	recorded, err := install.RecordedAgents(agentsDir)
+	if err != nil {
+		return nil, err
+	}
+	var gone []agentRemoval
+	for _, d := range recorded {
+		if d.Present {
+			continue
+		}
+		file := filepath.Join(agentsDir, filepath.FromSlash(d.Name))
+		if !d.Entry.Tracked {
+			file += ".md"
+		}
+		gone = append(gone, agentRemoval{Agent: uninstall.Agent{Name: d.Name, File: file, Repo: d.Entry.Tracked, Gone: true}})
+	}
+	return gone, nil
+}
+
 func agentInRepoError(name, repo, modeFlag string) error {
 	return fmt.Errorf("agent %q is inside a tracked repo; uninstall the repo instead: skillshare uninstall agents %s%s", name, shellArg(repo), modeFlag)
 }
 
-func logUninstallAgentOp(cfgPath string, names []string, removed, failed int, dryRun bool, start time.Time) {
+func logUninstallAgentOp(cfgPath string, names, recordOnly []string, removed, failed int, dryRun bool, start time.Time) {
 	status := "ok"
 	if failed > 0 && removed > 0 {
 		status = "partial"
@@ -379,6 +471,9 @@ func logUninstallAgentOp(cfgPath string, names []string, removed, failed int, dr
 		"removed":       removed,
 		"failed":        failed,
 		"dry_run":       dryRun,
+	}
+	if len(recordOnly) > 0 {
+		e.Args["record_only"] = recordOnly
 	}
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }

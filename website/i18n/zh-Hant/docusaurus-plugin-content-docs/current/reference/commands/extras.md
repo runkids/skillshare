@@ -401,7 +401,8 @@ extras:
 
 **限制：**
 - 只適用於 `merge` 與 `copy` 模式——無法與 `symlink` 模式一起使用
-- `collect` 會把新收集到的檔案放在 source 根目錄（新檔案沒有子目錄對應）
+- 使用 `collect` 時，target 最上層的檔案會回到它所來自的 source 檔案，使用新名稱的檔案則放在 source 根目錄。如果有多個同名的 source 檔案，且 `sync` 使用的是子目錄中的那個，則編輯過的副本會被略過並顯示警告，使用 `--force` 也一樣。target 子目錄中的檔案，如果 source 中已有同名檔案，也是如此
+- 如果無法完整掃描 source，`collect` 會停止。即使使用 `--force`，也會略過 source 中的符號連結。
 
 ---
 
@@ -472,7 +473,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-單純的單檔可執行檔（沒有 manifest）會直接被 exec（在 Unix 上依賴 shebang），並保留 source 的副檔名。需要重新命名副檔名的 transform 必須使用目錄形式。
+單純的單檔可執行檔（沒有 manifest）會直接被 exec（在 Unix 上依賴 shebang），並保留 source 的副檔名。需要重新命名副檔名的 transform 必須使用目錄形式。如果 `output_ext` 讓兩個 source 檔案得到相同的輸出路徑（例如 `intro.md` 與 `intro.rst` 都變成 `intro.txt`），依路徑排序的第一個檔案會生效，其餘的則會被略過並顯示警告。
 
 ### Execution contract
 

@@ -148,6 +148,8 @@ skillshare sync -f           # Short form
 
 ### JSON Output
 
+When registered project folders are missing, global `sync` and `sync --all` report the number skipped in the top-level `warnings` array, including during `--dry-run`.
+
 ```bash
 skillshare sync --json
 ```

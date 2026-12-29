@@ -468,7 +468,8 @@ extras:
 
 **Ràng buộc:**
 - Chỉ hoạt động với các chế độ `merge` và `copy` — không thể dùng với chế độ `symlink`
-- `collect` đặt các file mới được collect vào thư mục gốc của source (không có ánh xạ thư mục con cho các file mới)
+- `collect` đưa file ở thư mục gốc của target về đường dẫn ban đầu trong source và đặt file có tên mới vào thư mục gốc của source. Nếu nhiều file trong source trùng tên và `sync` chọn một file trong thư mục con, `collect` sẽ bỏ qua bản sao đã chỉnh sửa và cảnh báo, ngay cả khi dùng `--force`. Quy tắc này cũng áp dụng cho file trong thư mục con của target nếu source đã có file cùng tên.
+- Nếu không quét được toàn bộ source, `collect` sẽ dừng. Các liên kết tượng trưng trong source bị bỏ qua ngay cả khi dùng `--force`.
 
 ---
 
@@ -543,7 +544,7 @@ output_ext: toml                  # .md → .toml; bỏ qua để giữ phần m
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-Một file thực thi một file thuần túy (không có manifest) được thực thi trực tiếp (dựa vào shebang trên Unix) và giữ phần mở rộng của source. Các chuyển đổi đổi tên phần mở rộng phải dùng dạng thư mục.
+Một file thực thi một file thuần túy (không có manifest) được thực thi trực tiếp (dựa vào shebang trên Unix) và giữ phần mở rộng của source. Các chuyển đổi đổi tên phần mở rộng phải dùng dạng thư mục. Nếu `output_ext` khiến hai file nguồn có cùng đường dẫn đầu ra (ví dụ: `intro.md` và `intro.rst` đều trở thành `intro.txt`), file đầu tiên theo thứ tự đường dẫn được giữ lại. Các file còn lại bị bỏ qua kèm cảnh báo.
 
 ### Hợp đồng thực thi
 
