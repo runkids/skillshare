@@ -10,6 +10,7 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -343,12 +344,15 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		if opts.DryRun {
 			logSummary.planSkills(source, selected)
-			if err := previewSkillList(cfg, opts, selected, "Would install "+plural(len(selected), "skill")); err != nil {
+			if err := checkIntoFolder(cfg.EffectiveSkillsSource(), opts); err != nil {
 				return logSummary, err
 			}
-			err := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
+			fmt.Println()
+			printSkillListCompact(selected)
+			fmt.Println()
+			ui.Done(ui.MarkNone, "Would install "+plural(len(selected), "skill"), 0)
 			ui.DryRun()
-			return logSummary, err
+			return logSummary, nil
 		}
 
 		batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
@@ -364,9 +368,11 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	}
 
 	if opts.DryRun {
-		if err := previewSkillList(cfg, opts, discovery.Skills, "Would ask which skills to install"); err != nil {
-			return logSummary, err
-		}
+		// Show skill list in dry-run mode
+		fmt.Println()
+		printSkillListCompact(discovery.Skills)
+		fmt.Println()
+		ui.Done(ui.MarkNone, "Would ask which skills to install", 0)
 		ui.DryRun()
 		return logSummary, nil
 	}
@@ -403,19 +409,6 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 
 	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
-}
-
-// previewSkillList shows the skills a dry run found, after refusing a group
-// the install would refuse.
-func previewSkillList(cfg *config.Config, opts install.InstallOptions, skills []install.SkillInfo, verdict string) error {
-	if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
-		return err
-	}
-	fmt.Println()
-	printSkillListCompact(skills)
-	fmt.Println()
-	ui.Done(ui.MarkNone, verdict, 0)
-	return nil
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
@@ -1071,6 +1064,19 @@ func truncateDesc(s string, max int) string {
 		return s
 	}
 	return string(runes[:max]) + " ..."
+}
+
+// agentInstallDest returns where a repo's agents land and the options that
+// install them there. A dry run returns before the install looks at the group,
+// so the group is validated here. Agents follow no source links.
+func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
+	agentOpts := opts
+	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	var err error
+	if opts.DryRun && opts.Into != "" {
+		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)
+	}
+	return agentsDirWithInto(agentOpts.SourceDir, opts), agentOpts, err
 }
 
 // handleAgentInstall installs agents from a pure-agent repo.

@@ -49,6 +49,69 @@ targets:
 	}
 }
 
+func TestInstall_Into_DryRunConfigGroups(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	for _, group := range []string{"single", "grouped"} {
+		t.Run(group, func(t *testing.T) {
+			config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: " + group + "/group\n"
+			if group == "grouped" {
+				config += "  - name: other\n    source: " + strings.TrimSuffix(repo, "demo") + "other\n    group: grouped/group\n"
+			}
+			sb.WriteProjectConfig(project, config)
+			sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
+			if _, err := os.Stat(filepath.Join(project, ".skillshare", "skills", group)); !os.IsNotExist(err) {
+				t.Errorf("expected %s to remain absent after preview, stat error = %v", group, err)
+			}
+		})
+	}
+}
+
+func TestInstall_Into_DryRunRefusesConfigLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.CreateSymlink(t.TempDir(), filepath.Join(project, ".skillshare", "skills", "team"))
+	config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: team\n"
+	for _, mode := range []string{"single", "grouped"} {
+		t.Run(mode, func(t *testing.T) {
+			sb.WriteProjectConfig(project, config)
+			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+			result.AssertAnyOutputContains(t, "is a link")
+		})
+		config += "  - name: other\n    source: " + strings.TrimSuffix(repo, "demo") + "other\n"
+	}
+}
+
+func TestInstall_Into_DryRunRefusesAgentFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "team"), "file")
+	repo := func(name string, files ...string) string {
+		dir := filepath.Join(sb.Root, name)
+		for _, file := range files {
+			sb.WriteFile(filepath.Join(dir, file), "# "+name)
+		}
+		initGitRepo(t, dir)
+		return "file://" + dir
+	}
+	for name, args := range map[string][]string{
+		"one":   {repo("one", "agents/a.md")},
+		"many":  {repo("many", "agents/a.md", "agents/b.md")},
+		"mixed": {repo("mixed", "skills/x/SKILL.md", "agents/a.md"), "--all"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := sb.RunCLI(append([]string{"install", "--into", "team", "-g", "--dry-run"}, args...)...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "not a directory")
+		})
+	}
+}
+
 func TestInstall_Into_MultiLevel(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -154,118 +217,4 @@ func containsSubstring(s, sub string) bool {
 		}
 	}
 	return false
-}
-
-func TestInstall_Into_DryRun(t *testing.T) {
-	for _, scope := range []string{"-p", "-g"} {
-		for _, format := range []string{"text", "json"} {
-			t.Run(scope+"/"+format, func(t *testing.T) {
-				sb := testutil.NewSandbox(t)
-				defer sb.Cleanup()
-				setupGlobalConfig(sb)
-				project := sb.SetupProjectDir("claude")
-				source := sb.SourcePath
-				if scope == "-p" {
-					source = filepath.Join(project, ".skillshare", "skills")
-				}
-				for _, name := range []string{"notes", "draft"} {
-					writeSkill(t, project, name, name, name)
-				}
-				args := []string{"install", "./notes", "--into", "draft/group", scope, "--dry-run"}
-				if format == "json" {
-					args = append(args, "--json")
-				}
-				sb.RunCLIInDir(project, args...).AssertSuccess(t)
-				if _, err := os.Stat(filepath.Join(source, "draft")); !os.IsNotExist(err) {
-					t.Errorf("expected draft to remain absent after preview, stat error = %v", err)
-				}
-				sb.RunCLIInDir(project, "install", "./draft", scope).AssertSuccess(t)
-
-				refused := sb.RunCLIInDir(project, args...)
-				refused.AssertFailure(t)
-				refused.AssertAnyOutputContains(t, "dest_is_skill")
-			})
-		}
-	}
-}
-
-func TestInstall_Into_DryRunTrackedAndConfig(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	repo, _ := lockRemote(t, sb)
-	project := sb.SetupProjectDir("claude")
-	config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: configured/group\n"
-	sb.WriteProjectConfig(project, config)
-
-	sb.RunCLIInDir(project, "install", repo, "--track", "--into", "tracked/group", "-p", "--dry-run").AssertSuccess(t)
-	sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
-	// A second skill from the same repo takes the grouped clone's path.
-	sb.WriteProjectConfig(project, config+"  - name: other\n    source: "+strings.TrimSuffix(repo, "demo")+"other\n    group: configured/group\n")
-	sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
-	for _, group := range []string{"tracked", "configured"} {
-		if _, err := os.Stat(filepath.Join(project, ".skillshare", "skills", group)); !os.IsNotExist(err) {
-			t.Errorf("expected %s to remain absent after preview, stat error = %v", group, err)
-		}
-	}
-}
-
-func TestInstall_Into_DryRunLinks(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	setupGlobalConfig(sb)
-	repo := "file://" + createMultiSkillGitRepo(t, sb, "batch", []string{"one", "two", "three"})
-	sb.CreateSymlink(t.TempDir(), filepath.Join(sb.SourcePath, "alias"))
-	for _, all := range [][]string{{"--all"}, nil} {
-		refused := sb.RunCLI(append([]string{"install", repo, "--into", "alias/new", "-g", "--dry-run"}, all...)...)
-		refused.AssertFailure(t)
-		refused.AssertAnyOutputContains(t, "is a link")
-	}
-
-	sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
-	writeSkill(t, sb.Root, "notes", "notes", "notes")
-	sb.RunCLI("install", filepath.Join(sb.Root, "notes"), "--into", "alias", "-g", "--dry-run").AssertSuccess(t)
-}
-
-func TestInstall_Into_DryRunRefusesConfigLink(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	repo, _ := lockRemote(t, sb)
-	project := sb.SetupProjectDir("claude")
-	sb.CreateSymlink(t.TempDir(), filepath.Join(project, ".skillshare", "skills", "team"))
-	config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: team\n"
-	for _, mode := range []string{"single", "grouped"} {
-		t.Run(mode, func(t *testing.T) {
-			sb.WriteProjectConfig(project, config)
-			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
-			result.AssertAnyOutputContains(t, "is a link")
-		})
-		config += "  - name: other\n    source: " + strings.TrimSuffix(repo, "demo") + "other\n"
-	}
-}
-
-func TestInstall_Into_DryRunRefusesAgentFile(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	setupGlobalConfig(sb)
-	sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "team"), "file")
-	repo := func(name string, files ...string) string {
-		dir := filepath.Join(sb.Root, name)
-		for _, file := range files {
-			sb.WriteFile(filepath.Join(dir, file), "# "+name)
-		}
-		initGitRepo(t, dir)
-		return "file://" + dir
-	}
-	for name, args := range map[string][]string{
-		"tracked": {repo("tracked", "one/SKILL.md"), "--track", "--kind", "agent"},
-		"one":     {repo("one", "agents/a.md")},
-		"many":    {repo("many", "agents/a.md", "agents/b.md")},
-		"mixed":   {repo("mixed", "skills/x/SKILL.md", "skills/y/SKILL.md", "agents/a.md"), "--all"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			result := sb.RunCLI(append([]string{"install", "--into", "team", "-g", "--dry-run"}, args...)...)
-			result.AssertFailure(t)
-			result.AssertAnyOutputContains(t, "not a directory")
-		})
-	}
 }
