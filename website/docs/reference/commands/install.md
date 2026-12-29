@@ -256,7 +256,7 @@ A tracked agent repo installed by an earlier version has no record yet. The next
 
 An agent that cannot be installed is listed, and in `failed` with `--json`. The command exits non-zero when none of the recorded agents is in place and no skills are recorded, or when every skill fails.
 
-The record reaches another machine when that file does. `skillshare push` and `pull` carry the skills source by default, so set [`git_root`](/docs/reference/targets/configuration#git-root) to `agents` or `root` for them to carry it. Projects do not restore agents this way.
+The record reaches another machine when that file does. `skillshare push` and `pull` carry the skills source by default, so set [`git_root`](/docs/reference/targets/configuration#git-root) to `agents` or `root` for them to carry it. Projects do not restore agents this way. A single agent's source is recorded as you typed it, like a skill's, because updates use it: for a private repository, use SSH or [an environment variable](#private-repositories) instead of a token in the URL.
 
 A skill that could not be installed, for example because its source was unreachable, stays in the project config or the global records, so running `skillshare install` again retries it. Installing or moving another skill does not take it off that list. In global mode, a skill you decline at the audit prompt loses its record; leaving the prompt with Esc or Ctrl-C keeps it. To stop installing a skill whose source is gone, run [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 

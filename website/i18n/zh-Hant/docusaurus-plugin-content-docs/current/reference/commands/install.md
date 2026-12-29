@@ -249,7 +249,7 @@ skillshare sync
 
 無法安裝的 agent 會列出來，使用 `--json` 時在 `failed` 中。沒有記錄任何 skill 且記錄的 agents 一個都不在時，或所有 skills 都失敗時，指令以非零狀態結束。
 
-這個檔案到了另一台機器，記錄才能在那裡使用。`skillshare push` 與 `pull` 預設只攜帶 skills source；要一併攜帶，請把 [`git_root`](/docs/reference/targets/configuration#git-root) 設為 `agents` 或 `root`。專案不會以這種方式還原 agents。
+這個檔案到了另一台機器，記錄才能在那裡使用。`skillshare push` 與 `pull` 預設只攜帶 skills source；要一併攜帶，請把 [`git_root`](/docs/reference/targets/configuration#git-root) 設為 `agents` 或 `root`。專案不會以這種方式還原 agents。 單一 agent 的來源會照你輸入的內容原樣記錄，和 skill 一樣，因為更新時要用到：私有 repo 請使用 SSH 或[環境變數](#private-repositories)，不要把 token 寫在 URL 裡。
 
 無法安裝的 skill（例如來源連不上）會保留在 project 設定或 global 紀錄中，因此再次執行 `skillshare install` 就會重試。之後安裝或移動其他 skill 時，不會把它移除。在 global 模式下，在稽核提示中拒絕的 skill 會移除紀錄；按 Esc 或 Ctrl-C 離開提示則會保留。如果來源已不存在，不想再安裝該 skill，請執行 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)。
 

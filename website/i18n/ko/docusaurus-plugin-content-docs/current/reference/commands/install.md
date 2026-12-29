@@ -249,7 +249,7 @@ global mode에서는 설치한 agent와 tracked agent repo가 agents source(기�
 
 설치하지 못한 agent는 목록에 표시되고, `--json`에서는 `failed`에 들어갑니다. 기록된 skill이 없고 기록된 agent가 하나도 갖춰지지 않았거나 모든 skill이 실패하면 0이 아닌 코드로 종료합니다.
 
-이 파일이 다른 머신에 전달되어야 기록을 쓸 수 있습니다. `skillshare push`와 `pull`은 기본적으로 skills source만 옮기므로, 함께 옮기려면 [`git_root`](/docs/reference/targets/configuration#git-root)를 `agents` 또는 `root`로 설정하세요. project에서는 이 방식으로 agent를 복원하지 않습니다.
+이 파일이 다른 머신에 전달되어야 기록을 쓸 수 있습니다. `skillshare push`와 `pull`은 기본적으로 skills source만 옮기므로, 함께 옮기려면 [`git_root`](/docs/reference/targets/configuration#git-root)를 `agents` 또는 `root`로 설정하세요. project에서는 이 방식으로 agent를 복원하지 않습니다. 개별 agent의 소스는 skill과 마찬가지로 업데이트에 사용되므로 입력한 그대로 기록됩니다. 비공개 저장소에는 URL에 토큰을 넣지 말고 SSH나 [환경 변수](#private-repositories)를 사용하세요.
 
 소스에 연결할 수 없는 등의 이유로 설치하지 못한 skill은 project 설정이나 global 기록에 남으므로, `skillshare install`을 다시 실행하면 재시도합니다. 이후 다른 skill을 설치하거나 이동해도 여기에서 제거되지 않습니다. global mode에서는 감사 확인에서 거부한 skill의 기록이 제거되며, Esc나 Ctrl-C로 확인을 닫으면 유지됩니다. 소스가 사라진 skill을 더 이상 설치하지 않으려면 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)를 실행하세요.
 

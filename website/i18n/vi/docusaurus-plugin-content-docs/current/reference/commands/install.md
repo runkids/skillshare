@@ -254,7 +254,7 @@ Tracked agent repo được cài bằng phiên bản cũ chưa có bản ghi. L�
 
 Agent không cài được sẽ được liệt kê, và nằm trong `failed` khi dùng `--json`. Lệnh kết thúc với mã khác 0 khi không có skill nào được ghi và không agent đã ghi nào có mặt, hoặc khi mọi skill đều thất bại.
 
-Bản ghi chỉ đến được máy khác khi file này đến đó. `skillshare push` và `pull` mặc định chỉ mang nguồn skills, nên hãy đặt [`git_root`](/docs/reference/targets/configuration#git-root) là `agents` hoặc `root` để mang cả file này. Dự án không khôi phục agent theo cách này.
+Bản ghi chỉ đến được máy khác khi file này đến đó. `skillshare push` và `pull` mặc định chỉ mang nguồn skills, nên hãy đặt [`git_root`](/docs/reference/targets/configuration#git-root) là `agents` hoặc `root` để mang cả file này. Dự án không khôi phục agent theo cách này. Nguồn của một agent đơn lẻ được ghi đúng như bạn đã nhập, giống như skill, vì việc cập nhật dùng đến nó: với repository riêng tư, hãy dùng SSH hoặc [biến môi trường](#private-repositories) thay vì đặt token trong URL.
 
 Skill không thể cài đặt, ví dụ vì source của nó không tới được, vẫn ở trong cấu hình dự án hoặc bản ghi toàn cục, vì vậy chạy lại `skillshare install` sẽ thử lại. Cài đặt hoặc di chuyển skill khác không gỡ nó khỏi danh sách đó. Ở chế độ toàn cục, skill bạn từ chối tại lời nhắc audit sẽ mất bản ghi của nó; rời lời nhắc bằng Esc hoặc Ctrl-C giữ lại bản ghi. Để ngừng cài đặt skill mà source đã mất, hãy chạy [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 
