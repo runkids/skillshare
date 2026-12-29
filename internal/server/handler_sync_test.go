@@ -466,6 +466,35 @@ func TestHandleSync_AgentTargetFailureCountsInLog(t *testing.T) {
 	}
 }
 
+func TestHandleSync_AgentTargetWithNothingToDeliverCountsInLog(t *testing.T) {
+	s, _, agentSource := newAgentSyncServer(t)
+	if err := os.Remove(filepath.Join(agentSource, "tutor.md")); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
+		Agents: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-agents")},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"kind":"agent"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("read ops log: %v (%d entries)", err, len(entries))
+	}
+	if e := entries[0]; e.Status != "ok" || e.Args["targets_total"] != float64(1) {
+		t.Fatalf("expected ok sync of 1 target, got status %q args %v", e.Status, e.Args)
+	}
+}
+
 func TestHandleSync_LogCountsEachFailedTargetOnce(t *testing.T) {
 	s, src, _ := newAgentSyncServer(t)
 	addSkill(t, src, "alpha")
