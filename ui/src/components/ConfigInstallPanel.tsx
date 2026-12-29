@@ -3,7 +3,7 @@ import { Bot, Check, CircleAlert, Download, FolderDown, GitBranch, Puzzle, X } f
 import Button from './Button';
 import ProgressBar from './ProgressBar';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
-import { plural, useT } from '../i18n';
+import { useT } from '../i18n';
 import type { ConfigEntry } from '../api/client';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
 
@@ -15,6 +15,19 @@ const stagger = (i: number): CSSProperties => ({
 
 /** Install dialog section: what config records of this kind but the disk lacks, installed in one go. */
 export default function ConfigInstallPanel({ kind }: { kind: ConfigEntry['kind'] }) {
+  return <MissingEntries kind={kind} state={useInstallFromConfig(kind)} compact />;
+}
+
+/** The entries as a list under one title and button. `compact` is the dialog's: the list scrolls and a finished run waits for Done. */
+export function MissingEntries({
+  kind,
+  state,
+  compact = false,
+}: {
+  kind: ConfigEntry['kind'];
+  state: ReturnType<typeof useInstallFromConfig>;
+  compact?: boolean;
+}) {
   const t = useT();
   const {
     entries,
@@ -29,70 +42,79 @@ export default function ConfigInstallPanel({ kind }: { kind: ConfigEntry['kind']
     error,
     run,
     dismiss,
-  } = useInstallFromConfig(kind);
+  } = state;
   if (entries.length === 0) return null;
 
-  let icon = <FolderDown size={16} />;
-  let tone = '';
-  let title = t(plural('install.fromConfig.title', entries.length), {
-    count: entries.length,
-    file,
-  });
-  let sub = t('install.fromConfig.hint', { items: contents });
-  let action: ReactNode = (
-    <Button variant="primary" size="sm" onClick={run}>
-      <Download size={14} />
-      {t('install.fromConfig.installAll')}
-    </Button>
-  );
+  const bad = failed.size > 0;
+  let icon = <FolderDown size={16} className="text-ink-2" />;
+  let title = t('install.fromConfig.title', { items: contents });
+  let note = t('install.fromConfig.hint', { file });
   if (phase === 'running') {
-    icon = <Download size={16} />;
+    icon = <Download size={16} className="text-ink-2" />;
     title = t('install.fromConfig.installing', { file });
-    sub = t('install.audited');
-    action = null;
+    note = t('install.audited');
   } else if (done) {
-    icon = failed.size ? (
-      <CircleAlert size={16} className="ss-pop" />
+    icon = bad ? (
+      <CircleAlert size={16} className="ss-pop text-bad" />
     ) : (
-      <Check size={16} strokeWidth={2.6} className="ss-pop" />
+      <Check size={16} strokeWidth={2.6} className="ss-pop text-ok" />
     );
-    tone = failed.size ? 'warn' : 'ok';
     title = summary;
-    sub = [failed.size ? reasons : t('install.fromConfig.syncHint', { file }), warnings]
-      .filter(Boolean)
-      .join('\n');
-    action = failed.size ? (
-      <Button variant="secondary" size="sm" onClick={run}>
-        {t('install.preview.retry')}
+    note = bad ? '' : t('install.fromConfig.syncHint', { file });
+  }
+  const problems = [done && bad ? reasons : error, done && warnings].filter(Boolean).join('\n');
+
+  let action: ReactNode = null;
+  if (phase === 'idle' || (done && bad)) {
+    action = (
+      <Button variant={compact && !done ? 'primary' : 'secondary'} size="sm" onClick={run}>
+        <Download size={14} />
+        {t(done ? 'install.preview.retry' : 'install.fromConfig.install')}
       </Button>
-    ) : (
+    );
+  } else if (done && compact) {
+    action = (
       <Button variant="secondary" size="sm" onClick={dismiss}>
         {t('install.done')}
       </Button>
     );
-  } else if (error) {
-    tone = 'bad';
-    icon = <CircleAlert size={16} />;
-    sub = error;
   }
 
   return (
     <div className={`ss-collapse ${phase === 'closing' ? 'shut' : ''}`}>
-      <section className="flex flex-col gap-2" aria-live="polite">
-        <div className={`ss-note live items-center ${tone}`}>
-          {icon}
-          <div key={phase} className="flex flex-1 min-w-0 flex-col gap-0.5 animate-fade-in">
-            <b>{title}</b>
-            <span className="text-ink-2 whitespace-pre-line break-words">{sub}</span>
+      {/* Collapsing clips; at rest that would cut the list's shadow in Playful. */}
+      <section
+        className={`flex min-w-0 flex-col gap-2 ${phase === 'closing' ? '' : 'overflow-visible'}`}
+        aria-live="polite"
+      >
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+          <div
+            key={phase}
+            className="flex min-w-0 flex-1 basis-full items-start gap-2 animate-fade-in sm:basis-0"
+          >
+            <span className="mt-0.5 shrink-0">{icon}</span>
+            <div className="min-w-0">
+              <h2
+                className={`m-0 text-[13px] font-semibold text-ink ${phase === 'running' ? 'ss-shimmer' : ''}`}
+              >
+                {title}
+              </h2>
+              {note && <p className="m-0 text-[13px] text-ink-2">{note}</p>}
+              {problems && (
+                <p className="m-0 text-[13px] text-bad whitespace-pre-line break-words">
+                  {problems}
+                </p>
+              )}
+            </div>
           </div>
           {action}
         </div>
         <ProgressBar active={phase === 'running'} label={title} className="[--bar-gap:8px]" />
-        <div className="ss-list !shadow-none">
-          <div className="max-h-[164px] overflow-y-auto">
+        <div className={`ss-list ${compact ? '!shadow-none' : ''}`}>
+          <div className={compact ? 'max-h-[164px] overflow-y-auto' : ''}>
             {entries.map((e, i) => {
-              const bad = done && failed.has(e.name);
-              const row = phase === 'running' ? 'updating' : done && !bad ? 'flash' : '';
+              const lost = done && failed.has(e.name);
+              const row = phase === 'running' ? 'updating' : done && !lost ? 'flash' : '';
               return (
                 <div
                   key={e.name}
@@ -100,7 +122,7 @@ export default function ConfigInstallPanel({ kind }: { kind: ConfigEntry['kind']
                   style={done ? stagger(i) : undefined}
                 >
                   {e.tracked ? (
-                    <span className="w-[22px] grid place-items-center text-ink-2">
+                    <span className="w-[26px] grid place-items-center text-ink-2">
                       <GitBranch size={15} />
                     </span>
                   ) : (
@@ -115,7 +137,7 @@ export default function ConfigInstallPanel({ kind }: { kind: ConfigEntry['kind']
                   </span>
                   <span className="w-5 grid place-items-center">
                     {done &&
-                      (bad ? (
+                      (lost ? (
                         <X
                           size={15}
                           strokeWidth={2.6}

@@ -607,11 +607,12 @@ describe('UpdatePage', () => {
     const user = userEvent.setup();
     renderUpdatePage('agent');
 
-    expect(await screen.findByText('_org, tutor')).toBeInTheDocument();
+    expect(await screen.findByText('Not installed: 1 tracked repo, 1 agent')).toBeInTheDocument();
+    expect(screen.queryByText('pdf')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /install missing/i }));
 
     expect(api.installFromConfig).toHaveBeenCalledWith('agent');
-    expect(await screen.findByText('Installed 1 tracked repo (3 agents), 1 agent.')).toBeVisible();
+    expect(await screen.findByText('Installed 1 tracked repo (3 agents), 1 agent')).toBeVisible();
   });
 
   // An entry whose folder exists is not listed as missing, so the result names it (#1586).
