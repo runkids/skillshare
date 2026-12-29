@@ -33,7 +33,8 @@ export interface Says {
 export interface Row {
   says: Says[];
   control?: {
-    kind: 'tick' | 'switch' | 'radio' | 'go';
+    /** `row` is the row itself, without anything drawn on it */
+    kind: 'tick' | 'switch' | 'radio' | 'go' | 'row';
     on?: boolean;
     press?: number;
     /** Steps at which it changes without being pressed */
@@ -71,8 +72,11 @@ export interface Button extends Base {
   press?: number;
   /** Goes into a name that has a number in it */
   count?: number;
+  /** The same for one that counts skills or agents, and for one that names a tool */
+  what?: 'skill' | 'agent';
+  who?: string;
   /** Another button in its place later on */
-  next?: (Pick<Button, 'name' | 'icon' | 'press' | 'count'> & { from: number })[];
+  next?: (Pick<Button, 'name' | 'icon' | 'press' | 'count' | 'what' | 'who'> & { from: number })[];
 }
 /** A bar that fills up: `parts` of the whole, each from its step on. */
 export interface Meter extends Base {
@@ -310,7 +314,11 @@ export function layOut(story: Story, tall: boolean) {
       return item.rows.flatMap(({ control }, i) => {
         if (!control?.press) return [];
         const spot: Spot = [
-          control.kind === 'switch' || control.kind === 'go' ? x + w / 2 - 36 : x - w / 2 + 28,
+          control.kind === 'row'
+            ? x
+            : control.kind === 'switch' || control.kind === 'go'
+              ? x + w / 2 - 36
+              : x - w / 2 + 28,
           find(`${item.id}.${i}`).y + 4,
         ];
         return [{ step: control.press, at: spot }];

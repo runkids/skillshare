@@ -21,7 +21,12 @@ export const addTarget: Story = {
         ],
         { icon: Target, w: 250 },
       ),
-      button('go', 'targets.addTarget', 4, thenSync(6, 7)),
+      button('go', 'targets.addTarget', undefined, {
+        next: [
+          { from: 2, name: 'targets.add.addNamed', who: 'Cursor', press: 4 },
+          ...thenSync(6, 7).next,
+        ],
+      }),
     ],
     [holder('src', SOURCE, [skill('code-review'), skill('pdf')], { w: 250 })],
     [
@@ -310,7 +315,12 @@ export const account: Story = {
         ],
         { icon: Target, w: 260 },
       ),
-      button('go', 'targets.addTarget', 3, thenSync(5, 6)),
+      button('go', 'targets.addTarget', undefined, {
+        next: [
+          { from: 1, name: 'targets.add.addNamed', who: 'claude-work', press: 3 },
+          ...thenSync(5, 6).next,
+        ],
+      }),
     ],
     [holder('src', SOURCE, [skill('code-review')], { w: 250 })],
     [
@@ -331,8 +341,8 @@ export const account: Story = {
 
 /** Written inside one tool, copied into the source, and then there for the others. */
 export const collect: Story = {
-  beats: [2000, 900, 500, 900, 500, 2400, 900, 500, 2400, 1400],
-  says: [0, 1, 8],
+  beats: [2000, 900, 500, 2400, 900, 500, 2400, 1400],
+  says: [0, 1, 6],
   gap: 120,
   cols: [
     [
@@ -341,7 +351,7 @@ export const collect: Story = {
         'Claude',
         [
           turn(
-            5,
+            3,
             { text: 'weekly-report', icon: Puzzle, end: 'guide.demo.onlyHere' },
             { end: undefined },
           ),
@@ -351,24 +361,19 @@ export const collect: Story = {
           w: 290,
         },
       ),
-      button('go', 'targetDetail.collect', 2, {
-        next: [
-          { from: 3, name: 'collectDialog.run.skill.one', count: 1, press: 4 },
-          ...thenSync(6, 7).next,
-        ],
-      }),
+      button('go', 'collectDialog.run.skill.one', 2, { count: 1, ...thenSync(4, 5) }),
     ],
-    [holder('src', SOURCE, [skill('weekly-report', { from: 5, wait: 0.9 })], { w: 250 })],
+    [holder('src', SOURCE, [skill('weekly-report', { from: 3, wait: 0.9 })], { w: 250 })],
     ['codex', 'gemini'].map((id, i) =>
       sheet(
         id,
         ['Codex', 'Gemini'][i],
-        [skill('weekly-report', { from: 8, wait: 0.5 + i * 0.15 })],
+        [skill('weekly-report', { from: 6, wait: 0.5 + i * 0.15 })],
         { tool: id, w: 240 },
       ),
     ),
   ],
-  links: ['codex', 'gemini'].map((to, i) => ({ from: 'src', to, on: 8, wait: i * 0.15 })),
-  flies: [{ at: 5, from: 'claude.0', to: 'src.0', text: 'weekly-report', icon: Puzzle }],
+  links: ['codex', 'gemini'].map((to, i) => ({ from: 'src', to, on: 6, wait: i * 0.15 })),
+  flies: [{ at: 3, from: 'claude.0', to: 'src.0', text: 'weekly-report', icon: Puzzle }],
   look: { 0: '' },
 };

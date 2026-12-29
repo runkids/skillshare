@@ -19,7 +19,7 @@ No film for a bug fix, a renamed label nobody sees in a film, or a control whose
 - **Subtitles are short spoken sentences**, one idea each, on screen long enough to read twice. No term that this film or an earlier one of the chapter did not explain. Commands, file and product names stay as they are; name the real product ("ChatGPT in the browser"), not a vague kind ("web chat").
 - **The words name what moves.** A subtitle and the picture change together, and use the label that is on the real button.
 - **Show the difference.** Put a tool, project or computer beside it where the thing does not happen.
-- **Tell the truth.** Read the code first and try the steps. Do not promise what the feature does not do. Show every button the user has to press, a review or a confirmation included, and say when a sync is still needed, what else gets replaced, and which version it takes.
+- **Tell the truth.** Read the code first and try the steps. Do not promise what the feature does not do. Walk through the real dialog and show every button the user has to press, with its real label: a Find, a Save, a review or a confirmation included. Only opening the dialog is left out. Say when a sync is still needed, what else gets replaced, and which version it takes.
 - **Leave no old label standing.** At the last step every label is still true: "Only here" goes once a copy exists.
 - A solid line is a link that stays, a dashed one is read or downloaded again each time, a card that flies over is a copy, and nothing is drawn twice for effect.
 
@@ -32,7 +32,7 @@ All in `ui/src/components/guide/`:
 | Part | Where |
 |---|---|
 | The films, as data: columns of folders, sheets and buttons, what flies where, and when | `films-*.ts`, one `Story` each |
-| Cards of each kind, the Sync button, a row that gets left out | `kit.ts` |
+| Cards of each kind, the presses that come up often (`thenSync`, `saveThenSync`, `saveTwice` with `review`), a row that gets left out | `kit.ts` |
 | The words drawn on the stage; use it there instead of `useT`, or Persian text swaps places with English names | `useWords.ts` |
 | What a `Story` can hold, and where its things stand | `story.ts` |
 | A `Story` drawn | `StoryClip.tsx` |
@@ -50,4 +50,4 @@ A new style name must not exist in another stylesheet; they are all global, and 
 
 ## Verification
 
-Stop the film at every subtitle and look at the frame, at 1440 px and at a phone width, in English and one other language: nothing cut off, nothing outside the picture, text large enough to read. Check reduced motion, which shows the same steps without movement.
+Stop the film at every subtitle and look at the frame, at 1440 px and at a phone width, in English and one other language: nothing cut off, nothing outside the picture, no button over a card (labels are longer in German and French), text large enough to read. Check reduced motion, which shows the same steps without movement.

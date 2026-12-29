@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Check, Download, Folder, Github, RefreshCw, Search } from 'lucide-react';
 import AgentTile from '../AgentTile';
 import { BigFolder, Hand, Line, Thing, World, type Shot, type Spot } from './Stage';
+import { countLabel } from '../../lib/resourceGrouping';
 import { useWords } from './useWords';
 
 /*
@@ -86,7 +87,7 @@ export default function InstallClip({ step, tall }: { step: number; tall: boolea
       </Thing>
       <Thing at={get} on={step === 4 || step === 5} className={`ss-go ${step === 5 ? 'down' : ''}`}>
         <Download size={16} />
-        {t('resources.install')}
+        {t('install.url.install', { items: countLabel(t, 'skill', SKILLS.length) })}
       </Thing>
 
       <Thing at={[0, 0]} on={step >= 4} className="ss-repo">

@@ -10,6 +10,7 @@ import {
   Monitor,
   PackageOpen,
   Plug,
+  Plus,
   Puzzle,
   Terminal,
 } from 'lucide-react';
@@ -79,27 +80,30 @@ export const projectKinds: Story = {
 
 /** The folder that was added gets the skills; the one next to it does not. */
 export const addProject: Story = {
-  beats: [1500, 1100, 500, 2400, 900, 500, 2600, 1600],
-  says: [0, 1, 3, 5],
+  beats: [1500, 1400, 700, 500, 2400, 900, 500, 2600, 1600],
+  says: [0, 1, 4, 6],
   gap: 200,
   cols: [
     [
       holder('src', 'settings.mode.demo.from', [skill('code-review'), skill('pdf')]),
-      button('go', 'projects.add.submit', 2, thenSync(3, 5)),
+      sheet('form', 'projects.add.folder', [row('~/code/my-app', { from: 1, typed: true })], {
+        icon: FolderGit2,
+      }),
+      button('go', 'projects.add.submit', 3, thenSync(4, 6)),
     ],
     [
       project(
         'mine',
         'my-app',
-        [skill('code-review', { from: 6, wait: 0.5 }), skill('pdf', { from: 6, wait: 0.7 })],
-        { tools: [{ id: 'claude', from: 3 }], ticked: 3 },
+        [skill('code-review', { from: 7, wait: 0.5 }), skill('pdf', { from: 7, wait: 0.7 })],
+        { tools: [{ id: 'claude', from: 4 }], ticked: 4 },
       ),
-      project('blog', 'blog', [skill('', { from: 99 })], { faded: 3 }),
+      project('blog', 'blog', [skill('', { from: 99 })], { faded: 4 }),
     ],
   ],
   links: [
-    { from: 'src.0', to: 'mine.0', on: 6 },
-    { from: 'src.1', to: 'mine.1', on: 6, wait: 0.2 },
+    { from: 'src.0', to: 'mine.0', on: 7 },
+    { from: 'src.1', to: 'mine.1', on: 7, wait: 0.2 },
   ],
   look: { 0: '' },
 };
@@ -229,8 +233,8 @@ export const projectMcp: Story = {
 
 /** A project kept on this computer does not show up on the other one. */
 export const projectLocal: Story = {
-  beats: [1700, 1000, 500, 1700, 2800, 1300],
-  says: [0, 3, 4],
+  beats: [1700, 1000, 500, 900, 500, 1700, 2800, 1300],
+  says: [0, 5, 6],
   gap: 110,
   cols: [
     [
@@ -247,16 +251,17 @@ export const projectLocal: Story = {
         ],
         { icon: FolderGit2, w: 270 },
       ),
+      button('go', 'projects.add.submit', 4, { icon: Plus }),
     ],
     [
       project('h1', 'website', [file('config.yaml')], { w: 250 }),
       project('h2', 'my-app', [row('projects.origin.local', { icon: Monitor, words: true })], {
         w: 250,
-        from: 3,
+        from: 5,
       }),
     ],
     [
-      project('t1', 'website', [file('config.yaml')], { w: 250, from: 4 }),
+      project('t1', 'website', [file('config.yaml')], { w: 250, from: 6 }),
       project('t2', '', [], { w: 250, from: 99 }),
     ],
   ],
@@ -264,8 +269,8 @@ export const projectLocal: Story = {
     { name: 'gitSync.demo.here', icon: Monitor, around: 'h1 h2' },
     { name: 'gitSync.demo.there', icon: Monitor, around: 't1 t2' },
   ],
-  flies: [{ at: 4, from: 'h1', to: 't1', text: 'website', icon: FolderGit2 }],
-  look: { 0: 'save gitSync.demo.here', 4: 'gitSync.demo.here gitSync.demo.there' },
+  flies: [{ at: 6, from: 'h1', to: 't1', text: 'website', icon: FolderGit2 }],
+  look: { 0: 'save go gitSync.demo.here', 6: 'gitSync.demo.here gitSync.demo.there' },
 };
 
 /** Ticked, git status lists only your own changes again. */
@@ -304,7 +309,7 @@ export const gitExclude: Story = {
 
 /** The repo holds its whole setup, so whoever has the repo has it. */
 export const projectMode: Story = {
-  beats: [1000, 1500, 1300, 1700, 1900, 2500, 2800],
+  beats: [1000, 1500, 1300, 1700, 1900, 2500, 2300, 2200],
   says: [0, 2, 4, 5, 6],
   gap: 190,
   cols: [
@@ -336,16 +341,25 @@ export const projectMode: Story = {
         [...setup(5, 0.9), row('extras', { icon: FolderPlus, from: 5, wait: 1.35 })],
         {
           inner: { name: '.skillshare', rows: 4, from: 5 },
-          tools: [{ id: 'claude', from: 6 }],
+          tools: [{ id: 'claude', from: 7 }],
           w: 300,
           from: 5,
         },
+      ),
+      sheet(
+        'term2',
+        'my-app',
+        [
+          row('$ skillshare install -p', { from: 6, typed: true }),
+          row('$ skillshare sync --all', { from: 6, wait: 1.1, typed: true }),
+        ],
+        { icon: Terminal, dark: true, w: 300, from: 5 },
       ),
     ],
   ],
   frames: [
     { name: 'gitSync.demo.here', icon: Monitor, around: 'mine term' },
-    { name: 'guide.demo.teammate', icon: Monitor, around: 'mate', from: 5 },
+    { name: 'guide.demo.teammate', icon: Monitor, around: 'mate term2', from: 5 },
   ],
   flies: [{ at: 5, from: 'mine', to: 'mate', text: 'git clone', icon: FolderGit2 }],
   look: { 0: 'gitSync.demo.here', 5: '' },

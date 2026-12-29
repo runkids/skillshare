@@ -1,5 +1,5 @@
 import { Bot, FileCog, FilePlus, FileText, Github, Library, Puzzle, Trash2 } from 'lucide-react';
-import { file, saveThenSync, skill, syncButton, thenSync, turn } from './kit';
+import { file, review, saveTwice, skill, syncButton, thenSync, turn } from './kit';
 import { button, holder, row, sheet, swap, type Story } from './story';
 
 const SOURCE = 'settings.mode.demo.from';
@@ -22,7 +22,11 @@ export const options: Story = {
         { icon: Github, w: 290 },
       ),
       sheet('into', 'install.url.into', [row('work', { from: 3, typed: true })], { w: 290 }),
-      button('go', 'resources.install', 5),
+      button('go', 'install.url.install', undefined, {
+        what: 'skill',
+        count: 3,
+        next: [{ from: 3, name: 'install.url.install', what: 'skill', count: 2, press: 5 }],
+      }),
     ],
     [
       holder(
@@ -59,7 +63,7 @@ export const tracked: Story = {
       sheet(
         'opt',
         'acme/skills',
-        [row('install.url.track', { words: true, control: { kind: 'tick', press: 2 } })],
+        [row('install.url.track', { words: true, control: { kind: 'switch', press: 2 } })],
         { icon: Github, w: 270, until: 6 },
       ),
       button('go', 'install.url.installRepo', 4, { until: 6 }),
@@ -174,7 +178,7 @@ export const update: Story = {
       ),
       button('go', 'update.tab.checkNow', 2, {
         next: [
-          { from: 3, name: 'update.row.update', press: 5 },
+          { from: 3, name: 'update.tab.updateAll', press: 5 },
           { from: 7, name: 'update.updating.merge', press: 8 },
         ],
       }),
@@ -221,13 +225,13 @@ export const hub: Story = {
     [
       sheet(
         'pick',
-        'acme/skills',
+        'acme/skills/pdf',
         [skill('pdf', { from: 6, control: { kind: 'tick', on: true } })],
         { icon: Github, w: 250, from: 4 },
       ),
       button('go', 'install.url.findSkills', 5, {
         from: 4,
-        next: [{ from: 6, name: 'resources.install', press: 7 }],
+        next: [{ from: 6, name: 'install.url.install', what: 'skill', count: 1, press: 7 }],
       }),
     ],
     [holder('src', SOURCE, [skill('pdf', { from: 8, wait: 0.9 })], { w: 240 })],
@@ -239,8 +243,8 @@ export const hub: Story = {
 
 /** Saved once, a change is in every linked tool; a copy waits for the next sync. */
 export const edit: Story = {
-  beats: [900, 1700, 900, 500, 2600, 1600, 500, 1900, 1400],
-  says: [0, 4, 5],
+  beats: [1100, 500, 1700, 700, 500, 900, 500, 2600, 1600, 500, 1900, 1400],
+  says: [0, 7, 8],
   gap: 190,
   cols: [
     [
@@ -249,11 +253,14 @@ export const edit: Story = {
         'SKILL.md',
         [
           row('name: code-review'),
-          row('extras.demo.own1', { words: true, from: 1, typed: true, tone: 'new' }),
+          row('extras.demo.own1', { words: true, from: 2, typed: true, tone: 'new' }),
+          review(4),
         ],
         { icon: FileText, w: 300 },
       ),
-      button('go', 'common.save', 3, thenSync(5, 6)),
+      button('go', 'resourceDetail.actions.edit', 1, {
+        next: [...saveTwice(2, 4), ...thenSync(8, 9).next],
+      }),
     ],
     ['claude', 'codex', 'cursor'].map((id, i) =>
       sheet(
@@ -261,17 +268,17 @@ export const edit: Story = {
         ['Claude', 'Codex', 'Cursor'][i],
         [
           i < 2
-            ? row('extras.demo.own1', { words: true, from: 4, wait: 0.4, tone: 'new' })
+            ? row('extras.demo.own1', { words: true, from: 7, wait: 0.4, tone: 'new' })
             : swap(
                 {
                   text: 'settings.mode.demo.stale',
                   words: true,
-                  from: 4,
-                  until: 7,
+                  from: 7,
+                  until: 10,
                   wait: 0.6,
                   tone: 'dim',
                 },
-                { text: 'extras.demo.own1', words: true, from: 7, wait: 0.4, tone: 'new' },
+                { text: 'extras.demo.own1', words: true, from: 10, wait: 0.4, tone: 'new' },
               ),
         ],
         { tool: id, w: 280, end: i < 2 ? 'settings.mode.demo.link' : 'settings.mode.demo.copy' },
@@ -368,8 +375,8 @@ export const uninstall: Story = {
 const PROMPTS = 'claude-prompts';
 /** The skill says itself which tools it is for; the others lose it on the next sync. */
 export const skillTargets: Story = {
-  beats: [2300, 900, 1500, 900, 900, 500, 2600, 1700],
-  says: [0, 1, 6, 7],
+  beats: [2300, 500, 900, 1500, 700, 500, 900, 500, 900, 500, 2600, 1700],
+  says: [0, 1, 10, 11],
   gap: 190,
   cols: [
     [
@@ -378,62 +385,75 @@ export const skillTargets: Story = {
         'SKILL.md',
         [
           row(`name: ${PROMPTS}`),
-          row('metadata:', { from: 1, typed: true }),
-          row('targets: [claude]', { from: 2, typed: true, tone: 'new', indent: 1 }),
+          row('metadata:', { from: 2, typed: true }),
+          row('targets: [claude]', { from: 3, typed: true, tone: 'new', indent: 1 }),
+          review(5),
         ],
         { icon: FileText, w: 300 },
       ),
-      button('go', 'common.save', 3, thenSync(4, 5)),
+      button('go', 'resourceDetail.actions.edit', 1, {
+        next: [...saveTwice(2, 5), ...thenSync(8, 9).next],
+      }),
     ],
     [
       sheet('claude', 'Claude', [skill(PROMPTS)], { tool: 'claude', w: 270 }),
-      sheet('codex', 'Codex', [skill(PROMPTS, { until: 6 })], { tool: 'codex', w: 270 }),
-      sheet('gemini', 'Gemini', [skill(PROMPTS, { until: 6 })], { tool: 'gemini', w: 270 }),
+      sheet('codex', 'Codex', [skill(PROMPTS, { until: 10 })], { tool: 'codex', w: 270 }),
+      sheet('gemini', 'Gemini', [skill(PROMPTS, { until: 10 })], { tool: 'gemini', w: 270 }),
     ],
   ],
   links: [
     { from: 'file', to: 'claude', on: 0 },
-    { from: 'file', to: 'codex', on: 0, until: 6 },
-    { from: 'file', to: 'gemini', on: 0, until: 6 },
+    { from: 'file', to: 'codex', on: 0, until: 10 },
+    { from: 'file', to: 'gemini', on: 0, until: 10 },
   ],
   look: { 0: '' },
 };
 
 /** An agent is one file; it has a source of its own and goes to the tools that take agents. */
 export const installAgent: Story = {
-  beats: [1300, 900, 500, 2400, 900, 500, 2300, 1500],
-  says: [0, 3, 5],
+  beats: [1400, 500, 1100, 500, 2400, 900, 500, 2300, 1500],
+  says: [0, 4, 6],
   gap: 110,
   cols: [
     [
-      sheet('repo', 'acme/agents', [file('reviewer.md', { control: { kind: 'tick', on: true } })], {
-        icon: Github,
-        w: 250,
+      sheet(
+        'repo',
+        'acme/agents',
+        [file('reviewer.md', { from: 2, control: { kind: 'tick', on: true } })],
+        {
+          icon: Github,
+          w: 250,
+        },
+      ),
+      button('go', 'install.url.findAgents', 1, {
+        next: [
+          { from: 2, name: 'install.url.install', what: 'agent', count: 1, press: 3 },
+          ...thenSync(5, 6).next,
+        ],
       }),
-      button('go', 'resources.install', 2, thenSync(4, 5)),
     ],
     [
-      holder('src', 'layout.nav.agents', [file('reviewer.md', { from: 3, wait: 0.9 })], {
+      holder('src', 'layout.nav.agents', [file('reviewer.md', { from: 4, wait: 0.9 })], {
         icon: Bot,
         w: 250,
       }),
     ],
     [
-      sheet('claude', 'Claude', [file('reviewer.md', { from: 6, wait: 0.5 })], {
+      sheet('claude', 'Claude', [file('reviewer.md', { from: 7, wait: 0.5 })], {
         tool: 'claude',
         w: 240,
       }),
-      sheet('cursor', 'Cursor', [file('reviewer.md', { from: 6, wait: 0.65 })], {
+      sheet('cursor', 'Cursor', [file('reviewer.md', { from: 7, wait: 0.65 })], {
         tool: 'cursor',
         w: 240,
       }),
     ],
   ],
   links: [
-    { from: 'src.0', to: 'claude.0', on: 6 },
-    { from: 'src.0', to: 'cursor.0', on: 6, wait: 0.15 },
+    { from: 'src.0', to: 'claude.0', on: 7 },
+    { from: 'src.0', to: 'cursor.0', on: 7, wait: 0.15 },
   ],
-  flies: [{ at: 3, from: 'repo.0', to: 'src.0', text: 'reviewer.md', icon: FileText }],
+  flies: [{ at: 4, from: 'repo.0', to: 'src.0', text: 'reviewer.md', icon: FileText }],
   look: { 0: '' },
 };
 
@@ -477,8 +497,8 @@ export const agentSupport: Story = {
 
 /** Codex reads another format, so once it is set up, a small program rewrites each file on the way there. */
 export const agentConvert: Story = {
-  beats: [2200, 2600, 900, 500, 3300, 1500],
-  says: [0, 1, 4, 5],
+  beats: [2200, 900, 500, 1200, 2600, 900, 500, 3300, 1500],
+  says: [0, 1, 7, 8],
   gap: 110,
   cols: [
     [
@@ -486,24 +506,24 @@ export const agentConvert: Story = {
         icon: Bot,
         w: 240,
       }),
-      syncButton(3),
+      button('go', 'config.extensions.download', 2, { from: 1, ...thenSync(5, 6) }),
     ],
     [
       sheet(
         'set',
         'config.yaml',
         [
-          row('agents:', { from: 1, wait: 0.3 }),
-          row('path: ~/.codex/agents', { from: 1, wait: 0.5, tone: 'new', indent: 1 }),
-          row('extension: codex-agents', { from: 1, wait: 0.8, tone: 'new', indent: 1 }),
+          row('agents:', { from: 4, wait: 0.3 }),
+          row('path: ~/.codex/agents', { from: 4, wait: 0.5, tone: 'new', indent: 1 }),
+          row('extension: codex-agents', { from: 4, wait: 0.8, tone: 'new', indent: 1 }),
         ],
-        { icon: FileText, w: 280, from: 1 },
+        { icon: FileText, w: 280, from: 4 },
       ),
       sheet('ext', 'codex-agents', [row('.md → .toml')], {
         icon: FileCog,
         end: 'extras.modal.colExtension',
         w: 280,
-        from: 2,
+        from: 3,
       }),
     ],
     [
@@ -511,25 +531,25 @@ export const agentConvert: Story = {
         'codex',
         'Codex',
         [
-          file('reviewer.toml', { from: 4, wait: 1.4 }),
-          row('name = "reviewer"', { from: 4, wait: 1.5, tone: 'new' }),
-          row('description = "…"', { from: 4, wait: 1.6, tone: 'new' }),
+          file('reviewer.toml', { from: 7, wait: 1.4 }),
+          row('name = "reviewer"', { from: 7, wait: 1.5, tone: 'new' }),
+          row('description = "…"', { from: 7, wait: 1.6, tone: 'new' }),
         ],
         { tool: 'codex', w: 250 },
       ),
     ],
   ],
   flies: [
-    { at: 4, from: 'src', to: 'ext', text: 'reviewer.md', icon: FileText },
-    { at: 4, from: 'ext', to: 'codex.0', text: 'reviewer.toml', icon: FileText, wait: 0.8 },
+    { at: 7, from: 'src', to: 'ext', text: 'reviewer.md', icon: FileText },
+    { at: 7, from: 'ext', to: 'codex.0', text: 'reviewer.toml', icon: FileText, wait: 0.8 },
   ],
   look: { 0: '' },
 };
 
 /** A name and a pattern make a SKILL.md to go on from. */
 export const newSkill: Story = {
-  beats: [900, 1900, 900, 500, 2600, 2400, 700, 400, 800, 500, 2400, 1400],
-  says: [0, 4, 5, 8],
+  beats: [900, 1900, 900, 500, 2600, 500, 2400, 600, 500, 900, 500, 800, 500, 2400, 1400],
+  says: [0, 4, 5, 11],
   gap: 120,
   cols: [
     [
@@ -543,7 +563,13 @@ export const newSkill: Story = {
         ],
         { icon: FilePlus, w: 260 },
       ),
-      button('go', 'newSkill.createSkill', 3, saveThenSync(6)),
+      button('go', 'newSkill.createSkill', 3, {
+        next: [
+          { from: 4, name: 'resourceDetail.actions.edit', press: 5 },
+          ...saveTwice(6, 8),
+          ...thenSync(11, 12).next,
+        ],
+      }),
     ],
     [
       sheet(
@@ -552,7 +578,8 @@ export const newSkill: Story = {
         [
           row('name: weekly-report', { from: 4, wait: 0.4 }),
           row('description: …', { from: 4, wait: 0.55 }),
-          row('guide.demo.report', { words: true, from: 5, typed: true, tone: 'new' }),
+          row('guide.demo.report', { words: true, from: 6, typed: true, tone: 'new' }),
+          review(8),
         ],
         { icon: FileText, from: 4, w: 280 },
       ),
@@ -561,11 +588,11 @@ export const newSkill: Story = {
       sheet(
         id,
         ['Claude', 'Codex'][i],
-        [skill('weekly-report', { from: 10, wait: 0.5 + i * 0.15 })],
+        [skill('weekly-report', { from: 13, wait: 0.5 + i * 0.15 })],
         { tool: id, w: 240 },
       ),
     ),
   ],
-  links: ['claude', 'codex'].map((to, i) => ({ from: 'file', to, on: 10, wait: i * 0.15 })),
+  links: ['claude', 'codex'].map((to, i) => ({ from: 'file', to, on: 13, wait: i * 0.15 })),
   look: { 0: '' },
 };

@@ -2,32 +2,44 @@ import {
   Archive,
   Folder,
   Github,
+  Link2,
   Monitor,
   Plug,
   Puzzle,
   ShieldAlert,
   Stethoscope,
 } from 'lucide-react';
-import { skill, syncButton, turn } from './kit';
+import { skill, syncButton, thenSync, turn } from './kit';
 import { button, holder, row, sheet, swap, type Meter, type Story } from './story';
 
 const SOURCE = 'settings.mode.demo.from';
 
+const remote = (id: string, from: number) =>
+  sheet(id, 'gitSync.repo.remote', [row('github.com/me/skills', { from, typed: true })], {
+    icon: Link2,
+    w: 230,
+  });
 /** Pushed from one computer, pulled on the other, and its tools are synced too. */
 export const git: Story = {
-  beats: [1200, 900, 500, 2300, 1000, 500, 2300, 2300, 1400],
-  says: [0, 3, 6, 7],
+  beats: [1900, 500, 1500, 500, 900, 500, 2300, 900, 500, 1500, 500, 900, 500, 2300, 2300, 1400],
+  says: [0, 1, 7, 14],
   gap: 90,
   cols: [
     [
       holder('here', SOURCE, [skill('code-review'), skill('pdf')], { w: 230 }),
-      button('push', 'gitSync.actions.commitPush', 2),
+      remote('repo', 2),
+      button('push', 'gitSync.repo.addRemote', 1, {
+        next: [
+          { from: 2, name: 'common.save', press: 3 },
+          { from: 4, name: 'gitSync.actions.commitPush', press: 5 },
+        ],
+      }),
     ],
     [
       holder(
         'hub',
         'GitHub',
-        [skill('code-review', { from: 3, wait: 0.9 }), skill('pdf', { from: 3, wait: 1.05 })],
+        [skill('code-review', { from: 6, wait: 0.9 }), skill('pdf', { from: 6, wait: 1.05 })],
         { icon: Github, w: 230 },
       ),
     ],
@@ -35,21 +47,27 @@ export const git: Story = {
       holder(
         'there',
         SOURCE,
-        [skill('code-review', { from: 6, wait: 0.9 }), skill('pdf', { from: 6, wait: 1.05 })],
-        { w: 230, tools: [{ id: 'claude', from: 7 }] },
+        [skill('code-review', { from: 13, wait: 0.9 }), skill('pdf', { from: 13, wait: 1.05 })],
+        { w: 230, tools: [{ id: 'claude', from: 14 }] },
       ),
-      button('pull', 'gitSync.actions.pull', 5),
+      remote('same', 9),
+      button('pull', 'gitSync.repo.addRemote', 8, {
+        next: [
+          { from: 9, name: 'common.save', press: 10 },
+          { from: 11, name: 'gitSync.actions.pull', press: 12 },
+        ],
+      }),
     ],
   ],
   frames: [
-    { name: 'gitSync.demo.here', icon: Monitor, around: 'here push' },
-    { name: 'gitSync.demo.there', icon: Monitor, around: 'there pull' },
+    { name: 'gitSync.demo.here', icon: Monitor, around: 'here repo push' },
+    { name: 'gitSync.demo.there', icon: Monitor, around: 'there same pull' },
   ],
   flies: [
-    { at: 3, from: 'here.0', to: 'hub.0', text: 'code-review', icon: Puzzle },
-    { at: 3, from: 'here.1', to: 'hub.1', text: 'pdf', icon: Puzzle, wait: 0.15 },
-    { at: 6, from: 'hub.0', to: 'there.0', text: 'code-review', icon: Puzzle },
-    { at: 6, from: 'hub.1', to: 'there.1', text: 'pdf', icon: Puzzle, wait: 0.15 },
+    { at: 6, from: 'here.0', to: 'hub.0', text: 'code-review', icon: Puzzle },
+    { at: 6, from: 'here.1', to: 'hub.1', text: 'pdf', icon: Puzzle, wait: 0.15 },
+    { at: 13, from: 'hub.0', to: 'there.0', text: 'code-review', icon: Puzzle },
+    { at: 13, from: 'hub.1', to: 'there.1', text: 'pdf', icon: Puzzle, wait: 0.15 },
   ],
   look: { 0: '' },
 };
@@ -140,13 +158,15 @@ export const audit: Story = {
 
 /** What is found dangerous on the way in does not get in. */
 export const auditBlock: Story = {
-  beats: [1300, 900, 500, 1500, 2700, 1600],
-  says: [0, 3, 4],
+  beats: [1100, 500, 1000, 500, 1500, 2700, 1600],
+  says: [0, 4, 5],
   gap: 110,
   cols: [
     [
-      sheet('repo', 'acme/skills', [skill('free-tokens')], { icon: Github, w: 240 }),
-      button('go', 'resources.install', 2),
+      sheet('repo', 'acme/skills', [skill('free-tokens', { from: 2 })], { icon: Github, w: 240 }),
+      button('go', 'install.url.findSkills', 1, {
+        next: [{ from: 2, name: 'install.url.install', what: 'skill', count: 1, press: 3 }],
+      }),
     ],
     [
       sheet(
@@ -154,24 +174,24 @@ export const auditBlock: Story = {
         'layout.nav.audit',
         [
           swap(
-            { text: 'free-tokens', icon: Puzzle, from: 3, until: 4, wait: 0.9 },
-            { text: 'free-tokens', icon: Puzzle, from: 4, end: 'CRITICAL', endTone: 'bad' },
+            { text: 'free-tokens', icon: Puzzle, from: 4, until: 5, wait: 0.9 },
+            { text: 'free-tokens', icon: Puzzle, from: 5, end: 'CRITICAL', endTone: 'bad' },
           ),
-          row('guide.demo.notIn', { words: true, from: 4, wait: 0.5, tone: 'bad' }),
+          row('guide.demo.notIn', { words: true, from: 5, wait: 0.5, tone: 'bad' }),
         ],
         { icon: ShieldAlert, w: 270 },
       ),
     ],
     [holder('src', SOURCE, [skill('pdf')], { w: 250 })],
   ],
-  flies: [{ at: 3, from: 'repo.0', to: 'scan.0', text: 'free-tokens', icon: Puzzle }],
+  flies: [{ at: 4, from: 'repo.0', to: 'scan.0', text: 'free-tokens', icon: Puzzle }],
   look: { 0: '' },
 };
 
 /** One finding is accepted, and counts again once its text changes. */
 export const auditAccept: Story = {
-  beats: [1900, 1000, 500, 2600, 2800, 1300],
-  says: [0, 1, 3, 4],
+  beats: [1900, 1000, 500, 900, 500, 2600, 2800, 1300],
+  says: [0, 1, 5, 6],
   gap: 170,
   cols: [
     [
@@ -180,8 +200,8 @@ export const auditAccept: Story = {
         'deploy/SKILL.md',
         [
           swap(
-            { text: 'sudo rm -rf ./build', until: 4 },
-            { text: 'sudo rm -rf ./dist', from: 4, typed: true },
+            { text: 'sudo rm -rf ./build', until: 6 },
+            { text: 'sudo rm -rf ./dist', from: 6, typed: true },
           ),
         ],
         { icon: Folder, w: 300 },
@@ -195,22 +215,23 @@ export const auditAccept: Story = {
           {
             says: [
               { text: 'deploy', icon: Puzzle, until: 1, end: 'HIGH', endTone: 'warn' },
-              { text: 'deploy', icon: Puzzle, from: 1, until: 3 },
+              { text: 'deploy', icon: Puzzle, from: 1, until: 5 },
               {
                 text: 'deploy',
                 icon: Puzzle,
-                from: 3,
-                until: 5,
+                from: 5,
+                until: 7,
                 end: 'audit.acceptedCount',
                 endTone: 'new',
               },
-              { text: 'deploy', icon: Puzzle, from: 5, end: 'HIGH', endTone: 'warn' },
+              { text: 'deploy', icon: Puzzle, from: 7, end: 'HIGH', endTone: 'warn' },
             ],
             control: { kind: 'go', label: 'audit.accept.button', from: 1, press: 2 },
           },
         ],
         { icon: ShieldAlert, w: 300 },
       ),
+      button('sure', 'audit.accept.confirm', 4, { from: 3, until: 5 }),
     ],
   ],
   links: [{ from: 'md.0', to: 'found.0', on: 0 }],
@@ -292,8 +313,8 @@ export const contextMcp: Story = {
 
 /** What a tool has of its own is kept before each sync. A restore puts that folder back as a whole. */
 export const backup: Story = {
-  beats: [1300, 2600, 2300, 900, 500, 2500, 2600, 500, 2200, 1500],
-  says: [0, 2, 3, 6, 7],
+  beats: [1300, 2600, 2300, 900, 500, 900, 500, 2500, 2600, 900, 500, 2800],
+  says: [0, 2, 3, 8, 9],
   gap: 200,
   cols: [
     [
@@ -303,16 +324,16 @@ export const backup: Story = {
         [
           swap(
             { text: 'my-notes', icon: Puzzle, until: 2 },
-            { text: 'my-notes', icon: Puzzle, from: 5, wait: 0.9, tone: 'new' },
+            { text: 'my-notes', icon: Puzzle, from: 7, wait: 0.9, tone: 'new' },
           ),
           swap(
-            { text: 'draft', icon: Puzzle, from: 2, until: 6, wait: 0.8 },
-            { text: 'draft', icon: Puzzle, from: 6, tone: 'struck' },
+            { text: 'draft', icon: Puzzle, from: 2, until: 8, wait: 0.8 },
+            { text: 'draft', icon: Puzzle, from: 8, tone: 'struck' },
           ),
           swap(
-            { text: 'code-review', icon: Puzzle, until: 6, end: 'guide.demo.shared' },
-            { text: 'code-review', icon: Puzzle, from: 6, until: 9, tone: 'struck' },
-            { text: 'code-review', icon: Puzzle, from: 9, tone: 'new', end: 'guide.demo.shared' },
+            { text: 'code-review', icon: Puzzle, until: 8, end: 'guide.demo.shared' },
+            { text: 'code-review', icon: Puzzle, from: 8, until: 11, tone: 'struck' },
+            { text: 'code-review', icon: Puzzle, from: 11, tone: 'new', end: 'guide.demo.shared' },
           ),
         ],
         { tool: 'claude', w: 270 },
@@ -331,12 +352,12 @@ export const backup: Story = {
         ],
         { icon: Archive, w: 300 },
       ),
-      { ...syncButton(8), from: 7 },
+      button('go', 'backup.actions.restoreOverwrite', 6, { from: 5, ...thenSync(8, 10) }),
     ],
   ],
   flies: [
     { at: 1, from: 'claude.0', to: 'kept.0', text: 'my-notes', icon: Puzzle },
-    { at: 5, from: 'kept.0', to: 'claude.0', text: 'my-notes', icon: Puzzle },
+    { at: 7, from: 'kept.0', to: 'claude.0', text: 'my-notes', icon: Puzzle },
   ],
   look: { 0: '' },
 };

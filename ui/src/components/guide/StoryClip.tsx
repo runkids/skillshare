@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import { countLabel } from '../../lib/resourceGrouping';
 import AgentTile from '../AgentTile';
 import { Flyer, Hand, Line, Thing, World } from './Stage';
 import {
@@ -38,11 +39,16 @@ function SheetRow({ row, step }: { row: Row; step: number }) {
   const { control, says, lit } = row;
   const turns = [control?.press, ...(control?.turns ?? [])].filter((at) => at && step >= at);
   const on = control && !!control.on !== (turns.length % 2 === 1);
-  const there = says.some(({ from, until }) => during(step, from, until));
+  const shown = says.find(({ from, until }) => during(step, from, until));
   return (
-    <div className={`row ${lit?.includes(step) ? 'lit' : ''}`}>
-      {there && (control?.kind === 'tick' || control?.kind === 'radio') && (
-        <i className={`${control.kind} ${on ? 'on' : ''}`}>
+    <div
+      className={`row ${lit?.includes(step) || (control?.kind === 'row' && step === control.press) ? 'lit' : ''}`}
+    >
+      {(control?.kind === 'tick' || control?.kind === 'radio') && (
+        <i
+          className={`${control.kind} ${on ? 'on' : ''} ${shown ? '' : 'away'}`}
+          style={after(!!shown, shown?.wait)}
+        >
           {control.kind === 'tick' && <Check size={13} />}
         </i>
       )}
@@ -152,7 +158,11 @@ function Drawn({ item, step }: { item: Item; step: number }): ReactNode {
       return (
         <div className={`ss-go ${step === now.press ? 'down' : ''}`}>
           {now.icon && <now.icon size={16} />}
-          {t(now.name, now.count === undefined ? undefined : { count: now.count })}
+          {t(now.name, {
+            ...(now.count !== undefined && { count: now.count }),
+            ...(now.what && { items: countLabel(t, now.what, now.count!) }),
+            ...(now.who && { name: now.who }),
+          })}
         </div>
       );
     }

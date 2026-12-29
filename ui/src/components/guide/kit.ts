@@ -1,4 +1,4 @@
-import { Anchor, FileText, FolderGit2, Plug, Puzzle, RefreshCw } from 'lucide-react';
+import { Anchor, FileText, FolderGit2, ListChecks, Plug, Puzzle, RefreshCw } from 'lucide-react';
 import { button, holder, row, type Holder, type Row, type Says } from './story';
 
 /* What the clips have in common: the cards of each kind, a project, the Sync button. */
@@ -27,13 +27,33 @@ export const saveThenSync = (from: number, press = from + 1) => ({
   next: [{ from, name: 'common.save', press }, ...thenSync(press + 1, press + 2).next],
 });
 
-/** Left out with a button on it at `press`, and gone at `gone`. */
-export const leave = (name: string, icon: Says['icon'], press: number, gone: number): Row => ({
+/** Save shows what changed, and Save there writes it; `press` is when the first one is pressed. */
+export const saveTwice = (from: number, press: number) => [
+  { from, name: 'common.save', press },
+  { from: press + 1, name: 'common.save', press: press + 2 },
+];
+/** The line between the two: what changed is on show. */
+export const review = (press: number) =>
+  row('skillEditor.review.title', {
+    icon: ListChecks,
+    words: true,
+    from: press + 1,
+    until: press + 3,
+  });
+
+/** Left out with a button on it at `press`, or with a press on the row itself, and gone at `gone`. */
+export const leave = (
+  name: string,
+  icon: Says['icon'],
+  press: number,
+  gone: number,
+  kind: 'go' | 'row' = 'go',
+): Row => ({
   says: [
     { text: name, icon, until: press + 1 },
     { text: name, icon, from: press + 1, until: gone, tone: 'struck' },
   ],
-  control: { kind: 'go', label: 'targetDetail.action.exclude', from: press - 1, press },
+  control: { kind, label: 'targetDetail.action.exclude', from: press - 1, press },
 });
 /** What it says changes at `at`; the rest stays. */
 export const turn = (at: number, before: Says, after: Partial<Says>): Row => ({

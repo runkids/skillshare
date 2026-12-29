@@ -38,7 +38,7 @@ export const extraPick: Story = {
       sheet(
         'claude',
         'Claude',
-        [file('style.md'), file('tests.md'), leave('legacy.md', FileText, 4, 9)],
+        [file('style.md'), file('tests.md'), leave('legacy.md', FileText, 4, 9, 'row')],
         { tool: 'claude', w: 290 },
       ),
       button('go', 'extras.editTarget', 2, saveThenSync(3, 6)),
@@ -57,19 +57,19 @@ export const extraPick: Story = {
 
 /** The same files, but Gemini gets them rewritten on the way. */
 export const extraConvert: Story = {
-  beats: [2200, 900, 500, 1900, 900, 500, 3300, 1500],
-  says: [0, 1, 6, 7],
+  beats: [2200, 900, 500, 1500, 900, 500, 900, 500, 3300, 1500],
+  says: [0, 1, 8, 9],
   gap: 110,
   cols: [
     [
       holder('src', 'commands', [file('review.md'), file('test.md')], { icon: FolderPlus, w: 240 }),
-      button('go', 'config.extensions.download', 2, { from: 1, ...thenSync(4, 5) }),
+      button('go', 'config.extensions.download', 2, { from: 1, ...thenSync(6, 7) }),
     ],
     [
       sheet(
         'claude',
         'Claude',
-        [file('review.md', { from: 6, wait: 0.5 }), file('test.md', { from: 6, wait: 0.6 })],
+        [file('review.md', { from: 8, wait: 0.5 }), file('test.md', { from: 8, wait: 0.6 })],
         { tool: 'claude', w: 300 },
       ),
       sheet('ext', 'gemini-commands', [row('.md → .toml')], {
@@ -83,15 +83,19 @@ export const extraConvert: Story = {
       sheet(
         'gemini',
         'Gemini',
-        [file('review.toml', { from: 6, wait: 1.4 }), file('test.toml', { from: 6, wait: 1.5 })],
-        { tool: 'gemini', w: 230 },
+        [
+          row('gemini-commands', { from: 4, control: { kind: 'radio', press: 5 } }),
+          file('review.toml', { from: 8, wait: 1.4 }),
+          file('test.toml', { from: 8, wait: 1.5 }),
+        ],
+        { tool: 'gemini', w: 240 },
       ),
     ],
   ],
-  links: [{ from: 'src', to: 'claude', on: 6 }],
+  links: [{ from: 'src', to: 'claude', on: 8 }],
   flies: [
-    { at: 6, from: 'src', to: 'ext', text: 'commands', icon: FileText },
-    { at: 6, from: 'ext', to: 'gemini.0', text: '.toml', icon: FileText, wait: 0.8 },
+    { at: 8, from: 'src', to: 'ext', text: 'commands', icon: FileText },
+    { at: 8, from: 'ext', to: 'gemini.1', text: '.toml', icon: FileText, wait: 0.8 },
   ],
   look: { 0: '' },
 };
@@ -113,8 +117,8 @@ export const instructionsRead: Story = {
 
 /** The shared rules come in by a line that reads them, or by a copy on top; your own stay. */
 export const instructionsOwn: Story = {
-  beats: [2000, 2700, 1000, 2900, 1700],
-  says: [0, 1, 3, 4],
+  beats: [2000, 900, 500, 2700, 900, 500, 2900, 1700],
+  says: [0, 1, 4, 7],
   gap: 190,
   cols: [
     [
@@ -123,28 +127,31 @@ export const instructionsOwn: Story = {
         end: 'guide.demo.shared',
         w: 260,
       }),
+      button('go', 'instructions.own.confirm', 2, {
+        next: [{ from: 4, name: 'instructions.own.confirm', press: 5 }],
+      }),
     ],
     [
       sheet(
         'claude',
         'CLAUDE.md',
-        [row('@AGENTS.md', { from: 1, wait: 0.5, tone: 'new' }), line('extras.demo.own1')],
+        [row('@AGENTS.md', { from: 3, wait: 0.5, tone: 'new' }), line('extras.demo.own1')],
         { tool: 'claude', end: 'Claude', w: 290 },
       ),
       sheet(
         'codex',
         'AGENTS.md',
         [
-          line(ONE, { from: 3, wait: 0.9, tone: 'new' }),
-          line(TWO, { from: 3, wait: 1, tone: 'new' }),
+          line(ONE, { from: 6, wait: 0.9, tone: 'new' }),
+          line(TWO, { from: 6, wait: 1, tone: 'new' }),
           line('extras.demo.own2'),
         ],
         { tool: 'codex', end: 'Codex', w: 290 },
       ),
     ],
   ],
-  links: [{ from: 'all', to: 'claude.0', on: 1 }],
-  flies: [{ at: 3, from: 'all', to: 'codex.0', text: 'AGENTS.md', icon: FileText }],
+  links: [{ from: 'all', to: 'claude.0', on: 3 }],
+  flies: [{ at: 6, from: 'all', to: 'codex.0', text: 'AGENTS.md', icon: FileText }],
   look: { 0: '' },
 };
 
@@ -227,8 +234,8 @@ export const memoryConnect: Story = {
 
 /** A mark goes into the notes; a new conversation that knows it can read them. */
 export const memoryCheck: Story = {
-  beats: [900, 2300, 1700, 2600, 2000, 1400],
-  says: [0, 2, 3, 4],
+  beats: [1100, 500, 2100, 500, 900, 500, 1300, 2600, 500, 900, 500, 2000, 500, 1400],
+  says: [0, 4, 7, 9],
   gap: 200,
   cols: [
     [
@@ -240,28 +247,37 @@ export const memoryCheck: Story = {
           swap({
             text: 'ss-4f2a',
             icon: Check,
-            from: 1,
-            until: 4,
+            from: 2,
+            until: 11,
             wait: 0.2,
             end: 'guide.demo.mark',
           }),
         ],
         { icon: Brain },
       ),
+      button('go', 'memory.trial.copy', 1, {
+        next: [
+          { from: 2, name: 'memory.trial.pasted', press: 3 },
+          { from: 4, name: 'memory.trial.copy', press: 5 },
+          { from: 6, name: 'memory.trial.same', press: 8 },
+          { from: 9, name: 'memory.trial.copy', press: 10 },
+          { from: 11, name: 'memory.trial.cleaned', press: 12 },
+        ],
+      }),
     ],
     [
       sheet(
         'chat',
         'Codex',
         [
-          line('guide.demo.askMark', { tone: 'me', from: 2, wait: 0.3 }),
-          row('ss-4f2a', { from: 3, wait: 0.9, tone: 'new' }),
+          line('guide.demo.askMark', { tone: 'me', from: 6, wait: 0.3 }),
+          row('ss-4f2a', { from: 7, wait: 0.9, tone: 'new' }),
         ],
-        { tool: 'codex', end: 'guide.demo.newChat', w: 300, from: 2 },
+        { tool: 'codex', end: 'guide.demo.newChat', w: 300, from: 6 },
       ),
     ],
   ],
-  flies: [{ at: 3, from: 'notes.1', to: 'chat.1', text: 'ss-4f2a', icon: Check }],
+  flies: [{ at: 7, from: 'notes.1', to: 'chat.1', text: 'ss-4f2a', icon: Check }],
   look: { 0: '' },
 };
 

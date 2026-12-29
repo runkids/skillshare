@@ -879,7 +879,12 @@
     color: var(--on-pri);
     border: 1.5px solid var(--ink-3);
     border-radius: 5px;
-    transition: background-color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      opacity 0.3s var(--out) var(--d, 0s);
+  }
+  .ss-paper-card .away {
+    opacity: 0;
   }
   .ss-paper-card .radio {
     border-radius: 50%;

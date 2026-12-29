@@ -145,7 +145,11 @@ export const CHAPTERS: Chapter[] = [
     clips: [
       {
         id: 'extras',
-        film: { cues: [600, 2300, 4000, 5000, 6100, 9000], says: [0, 3, 5], Clip: ExtrasClip },
+        film: {
+          cues: [600, 2300, 4000, 5400, 6200, 6600, 7700, 10600],
+          says: [0, 3, 6],
+          Clip: ExtrasClip,
+        },
       },
       ...stories({
         extraFile: files.extraFile,
@@ -161,8 +165,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'instructions',
         film: {
-          cues: [500, 1500, 2800, 3900, 5600, 6800, 7900, 9000, 11500],
-          says: [0, 3, 5],
+          cues: [500, 1500, 2800, 3700, 4200, 5300, 7000, 8200, 9300, 10400, 12900],
+          says: [0, 3, 7],
           Clip: InstructionsClip,
         },
       },
@@ -201,8 +205,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'mcp',
         film: {
-          cues: [500, 1500, 2700, 3700, 4000, 5200, 6800, 9300],
-          says: [0, 1, 3, 7],
+          cues: [500, 1500, 2700, 3500, 3900, 4700, 5100, 6300, 7900, 10400],
+          says: [0, 1, 5, 9],
           Clip: McpClip,
         },
       },
