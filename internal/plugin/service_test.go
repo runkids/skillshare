@@ -1628,3 +1628,41 @@ func TestSyncStillBlocksAnInstalledCLIThatFails(t *testing.T) {
 		t.Fatalf("plan = %+v", p)
 	}
 }
+
+func TestAddSelectionErrorNamesMissingPluginAndAvailable(t *testing.T) {
+	root := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, root, path, content)
+	}
+	single := fixture(t) // single plugin named "demo"
+	agents := &fakeAgents{}
+	s := agents.service(t)
+
+	// Wrong --plugin on a multi-plugin marketplace names the requested plugin and available ones.
+	_, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deepwiki", Targets: []string{"claude"}})
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Omitted --plugin on a multi-plugin marketplace still asks for --plugin and lists available names.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: root, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: alpha, deep-wiki)"; err == nil || err.Error() != want {
+		t.Fatalf("missing --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Wrong --plugin on a single-plugin source also reports the plugin was not found with the available name.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: single, Plugin: "wrong", Targets: []string{"claude"}})
+	if want := `plugin "wrong" not found in source (available: demo)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on single source: got %v, want %q", err, want)
+	}
+
+	// Matching --plugin still succeeds.
+	p, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deep-wiki", Targets: []string{"claude"}})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Name != "deep-wiki" {
+		t.Fatalf("valid --plugin failed: plan=%+v err=%v", p, err)
+	}
+}

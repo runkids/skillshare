@@ -33,6 +33,27 @@ func (s *Service) discover(ctx context.Context, source, ref, entry string) (*Dis
 	})
 }
 
+// pluginSelectionError reports an unrecognized --plugin value or a missing
+// --plugin selector on a multi-plugin source, naming the available candidates.
+func pluginSelectionError(selector string, candidates []Candidate) error {
+	names := make([]string, 0, len(candidates))
+	for _, c := range candidates {
+		if c.Name != "" {
+			names = append(names, c.Name)
+		}
+	}
+	if selector != "" {
+		if len(names) > 0 {
+			return fmt.Errorf("plugin %q not found in source (available: %s)", selector, strings.Join(names, ", "))
+		}
+		return fmt.Errorf("plugin %q not found in source", selector)
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("choose a plugin from this source using --plugin (available: %s)", strings.Join(names, ", "))
+	}
+	return fmt.Errorf("choose a plugin from this source using --plugin")
+}
+
 // updateCandidate preserves the selected update's missing/unsupported distinction.
 func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 	for _, candidate := range d.Candidates {
@@ -369,7 +390,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if len(r.Plugins) != 0 {
 					return nil, fmt.Errorf("Herdr mod %q was not found in the source; find plugins again", selector)
 				}
-				return nil, fmt.Errorf("choose a plugin from this source using --plugin")
+				return nil, pluginSelectionError(selector, discovered.Candidates)
 			}
 			c := discovered.Candidates[idx]
 			if len(r.Plugins) != 0 && c.TargetInfo["herdr-app"].Entry != "" {

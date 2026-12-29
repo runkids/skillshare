@@ -344,3 +344,37 @@ func TestPluginMissingSource(t *testing.T) {
 		t.Fatalf("partial sync: %s %s", r.Stdout, r.Stderr)
 	}
 }
+
+func TestPluginAddUnknownOrMissingPluginListsAvailable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	root := filepath.Join(sb.Home, "market")
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		sb.WriteFile(filepath.Join(root, filepath.FromSlash(path)), content)
+	}
+
+	wrong := sb.RunCLI("plugin", "add", root, "--plugin", "deepwiki", "--target", "claude", "--no-tui", "-g")
+	wrong.AssertFailure(t)
+	wrong.AssertAnyOutputContains(t, `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`)
+
+	missing := sb.RunCLI("plugin", "add", root, "--target", "claude", "--no-tui", "-g")
+	missing.AssertFailure(t)
+	missing.AssertAnyOutputContains(t, "choose a plugin from this source using --plugin (available: alpha, deep-wiki)")
+
+	wrongJSON := sb.RunCLI("plugin", "add", root, "--plugin", "deepwiki", "--target", "claude", "--json", "-g")
+	wrongJSON.AssertFailure(t)
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(wrongJSON.Stdout), &payload); err != nil {
+		t.Fatalf("expected JSON error on stdout, got %q: %v", wrongJSON.Stdout, err)
+	}
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; !strings.Contains(payload.Error, want) {
+		t.Fatalf("JSON error = %q, want substring %q", payload.Error, want)
+	}
+}
