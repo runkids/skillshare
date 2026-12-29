@@ -69,6 +69,7 @@ make devc-down      # stop
 make devc-restart   # restart + re-run start-dev.sh
 make devc-reset     # full reset (remove volumes), then `make devc` to re-init
 make devc-status    # show container status
+make devc-disk      # report disk usage
 ```
 
 Works with **or without** VS Code — `make devc` handles the full lifecycle autonomously.

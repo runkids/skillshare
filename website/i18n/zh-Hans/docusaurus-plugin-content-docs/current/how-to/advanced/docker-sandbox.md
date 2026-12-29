@@ -53,6 +53,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer（重启） | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer（完全重置） | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer（状态） | `mise run devc:status` | `make devc-status` |
+| Devcontainer（磁盘用量） | `mise run devc:disk` | `make devc-disk` |
 | Dev API 服务器 | `mise run dev:docker` | `make dev-docker` |
 | Dev 停止 | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker 构建 | `mise run docker:build` | `make docker-build` |
@@ -297,6 +298,7 @@ make devc-down       # 停止容器
 make devc-restart    # 重启并重新运行 start-dev.sh
 make devc-reset      # 完全重置（移除卷），之后运行 make devc 重新初始化
 make devc-status     # 显示容器状态
+make devc-disk       # 显示磁盘用量，不删除文件
 ```
 
 **从 VS Code：**

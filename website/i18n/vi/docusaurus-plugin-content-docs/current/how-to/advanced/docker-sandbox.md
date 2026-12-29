@@ -54,6 +54,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer (khởi động lại) | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer (đặt lại toàn bộ) | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer (trạng thái) | `mise run devc:status` | `make devc-status` |
+| Devcontainer (dung lượng đĩa) | `mise run devc:disk` | `make devc-disk` |
 | Máy chủ API dev | `mise run dev:docker` | `make dev-docker` |
 | Dừng dev | `mise run dev:docker:down` | `make dev-docker-down` |
 | Build Docker | `mise run docker:build` | `make docker-build` |
@@ -298,6 +299,7 @@ make devc-down       # dừng container
 make devc-restart    # khởi động lại + chạy lại start-dev.sh
 make devc-reset      # đặt lại toàn bộ (gỡ volume), rồi make devc để khởi tạo lại
 make devc-status     # hiển thị trạng thái container
+make devc-disk       # hiển thị dung lượng đĩa đã dùng mà không xóa tệp
 ```
 
 **Từ VS Code:**
