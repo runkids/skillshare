@@ -219,17 +219,9 @@ func cmdUnlink(args []string) error {
 	}
 	logLinkOp(scope.configPath, "unlink", opArgs, start, status, err)
 	fmt.Printf("%s Unlinked %s %s\n", ui.StyledMark(ui.MarkOK), name, ui.DimText("→ trash, kept 7 days; its target is untouched"))
-	flags := scope.flags
-	if scope.global {
-		flags = " --global"
-	}
-	undo := "skillshare trash restore " + shellArg(name) + flags
-	if strings.HasPrefix(name, "-") {
-		undo = "skillshare trash restore" + flags + " -- " + shellArg(name)
-	}
 	ui.Next(
 		"skillshare sync"+scope.flags, "remove its skills from your targets",
-		undo, "undo",
+		trashRestoreCommand(name, scope.flags), "undo",
 	)
 	return nil
 }

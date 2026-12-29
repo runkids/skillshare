@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -169,6 +170,17 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 	ui.Note("Each item is removed for good 7 days after it was trashed")
 
 	return nil
+}
+
+// Keep the undo command in the original scope even when run inside a project.
+func trashRestoreCommand(name, flags string) string {
+	if flags == "" {
+		flags = " --global"
+	}
+	if strings.HasPrefix(name, "-") {
+		return "skillshare trash restore" + flags + " -- " + shellArg(name)
+	}
+	return "skillshare trash restore " + shellArg(name) + flags
 }
 
 func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
