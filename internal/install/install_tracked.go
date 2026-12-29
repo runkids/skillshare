@@ -271,7 +271,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+		result.Warnings = append(result.Warnings, agentsFoundNote(len(agents)))
 	}
 
 	// Tracking a kind the repository lacks would report success with nothing to
@@ -330,6 +330,8 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	result.Action = "cloned"
 	return result, nil
 }
+
+func agentsFoundNote(n int) string { return fmt.Sprintf("%d agent(s) found in tracked repo", n) }
 
 // sparseCheckoutPaths lists the paths a sparse checkout holds, or nil when the
 // checkout is complete.
@@ -536,7 +538,7 @@ func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, op
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+		result.Warnings = append(result.Warnings, agentsFoundNote(len(agents)))
 	}
 
 	result.Action = "updated"

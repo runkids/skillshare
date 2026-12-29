@@ -67,6 +67,13 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 		return nil
 	}
 
+	if !opts.dryRun {
+		// Repos an older release installed get the record `install -g` restores from.
+		if err := install.AdoptTrackedAgentRepos(agentsDir); err != nil {
+			ui.Warning("Failed to record tracked agent repos: %v", err)
+		}
+	}
+
 	return runAgentUpdates(agentUpdateScope{
 		agentsDir:  agentsDir,
 		configPath: config.ConfigPath(),

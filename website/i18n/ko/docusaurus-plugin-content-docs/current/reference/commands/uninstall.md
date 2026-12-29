@@ -75,7 +75,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-선택적 `record_only` 배열은 checkout이나 skill 폴더 없이 기록만 제거된 이름으로, `removed`의 부분집합입니다. 이 이름에는 trash 항목이나 trash 복원이 없으며 나머지 성공한 제거 항목은 trash로 이동합니다. `dry_run: true`이면 두 배열은 예정된 작업이며 아직 제거되지 않았습니다. agent 제거를 포함해 해당 항목이 없으면 `record_only`는 생략됩니다. CLI uninstall 로그에도 선택적 `record_only` 부분집합이 기록되며 JSON 미리보기 로그에는 `dry_run: true`가 추가됩니다.
+선택적 `record_only` 배열은 checkout, skill 폴더, agent 파일 없이 기록만 제거된 이름으로, `removed`의 부분집합입니다. 이 이름에는 trash 항목이나 trash 복원이 없으며 나머지 성공한 제거 항목은 trash로 이동합니다. `dry_run: true`이면 두 배열은 예정된 작업이며 아직 제거되지 않았습니다. 해당 항목이 없으면 `record_only`는 생략됩니다. CLI uninstall 로그에도 선택적 `record_only` 부분집합이 기록되며 JSON 미리보기 로그에는 `dry_run: true`가 추가됩니다.
 
 `--dry-run`과 조합하여 미리보기할 수 있습니다.
 
@@ -215,6 +215,8 @@ skillshare uninstall devops/team-skills  # 같은 repo (이 경로가 이미 있
 - Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴더, 비 checkout 링크)을 이름으로 명시하여 제거할 수 있습니다. 소스에 연결하지 않으므로 소스에 접근할 수 없어도 됩니다. 기록과 감사 승인 기록만 제거하고 해당 항목과 `.gitignore`는 유지합니다. Git 확인이나 휴지통 이동이 없으며 `trash restore`로 되돌릴 수 없습니다. `skillshare uninstall devops/_team-skills -g`처럼 `_`가 포함된 정식 이름이나 기록된 전체 경로를 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다. glob, `--all`, `--group`은 checkout이 없는 선언을 선택하지 않습니다. project mode는 [폴더가 없는 skill](#skills-without-a-folder)을 참고하세요.
 
 checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
+
+파일을 직접 삭제한 agent나 tracked agent repo의 기록도 남아 있어 `install -g`가 다시 설치합니다. `skillshare uninstall agents <name>`, `--group`, `--all`은 이 기록도 제거하며 trash로 옮기는 것은 없습니다. 이름만 같은 다른 agent는 그대로 둡니다. `--all`은 `.agentignore`로 비활성화된 agent의 기록을 남겨 둡니다.
 
 ## 예시
 

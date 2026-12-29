@@ -75,7 +75,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-省略可能な `record_only` 配列は、checkout または Skill のフォルダーがなく、記録だけを削除した名前を `removed` から抜き出したものです。これらには trash エントリがなく、trash から復元できません。その他の正常に削除された項目は trash に移動します。`dry_run: true` では両配列は予定を表し、まだ何も削除していません。agent の削除など、該当項目がない場合は `record_only` を省略します。 CLI の uninstall ログにも省略可能な `record_only` 部分集合が記録され、JSON プレビューではログに `dry_run: true` が付きます。
+省略可能な `record_only` 配列は、checkout または Skill のフォルダー、agent ファイルがなく、記録だけを削除した名前を `removed` から抜き出したものです。これらには trash エントリがなく、trash から復元できません。その他の正常に削除された項目は trash に移動します。`dry_run: true` では両配列は予定を表し、まだ何も削除していません。該当項目がない場合は `record_only` を省略します。 CLI の uninstall ログにも省略可能な `record_only` 部分集合が記録され、JSON プレビューではログに `dry_run: true` が付きます。
 
 `--dry-run` と組み合わせてプレビューできます。
 
@@ -215,6 +215,8 @@ skillshare uninstall devops/team-skills  # 同じリポジトリ（このパス�
 - Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。 project mode については[フォルダーのない Skill](#skills-without-a-folder)を参照してください。
 
 checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
+
+ファイルを手動で削除した agent や tracked agent repo の記録も残り、`install -g` で元に戻ります。`skillshare uninstall agents <name>`、`--group`、`--all` はこの記録も削除し、trash には何も移動しません。名前が同じだけの別の agent はそのまま残ります。`--all` は `.agentignore` で無効化された agent の記録を残します。
 
 ## 例
 

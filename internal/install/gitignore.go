@@ -3,8 +3,10 @@ package install
 import (
 	"bufio"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -212,13 +214,13 @@ func RemoveFromGitIgnoreBatch(dir string, entries []string) (int, error) {
 // path: what moved away is not ignored any more, and what was ignored stays so.
 func MoveGitIgnoreEntries(dir string, moved map[string]string) error {
 	var renamed []string
-	for from, to := range moved {
+	for _, from := range slices.Sorted(maps.Keys(moved)) {
 		removed, err := RemoveFromGitIgnore(dir, from)
 		if err != nil {
 			return err
 		}
 		if removed {
-			renamed = append(renamed, to)
+			renamed = append(renamed, moved[from])
 		}
 	}
 	return UpdateGitIgnoreBatch(dir, renamed)

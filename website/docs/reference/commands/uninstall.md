@@ -76,7 +76,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-The optional `record_only` array is the subset of `removed` names whose records were removed without a checkout or skill folder. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty, including agent removals. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
+The optional `record_only` array is the subset of `removed` names whose records were removed without a checkout, skill folder or agent file. These names have no trash entry or trash undo; other successfully removed names move to trash. With `dry_run: true`, both arrays describe planned actions, and nothing has been removed. `record_only` is omitted when the subset is empty. CLI uninstall log entries also use the optional `record_only` subset; JSON previews add `dry_run: true` to the log.
 
 Combine with `--dry-run` to preview:
 
@@ -216,6 +216,8 @@ skillshare uninstall devops/team-skills  # Same repo, unless this path already e
 - In global mode, an explicitly named tracked declaration with no checkout here (absent, a plain folder, or a link to a non-checkout) can be removed without contacting its source, even if the source is unreachable. Only its record and audit acceptances are removed: the occupant and `.gitignore` stay untouched, no Git check runs, and nothing goes to trash. `trash restore` cannot undo this removal. Use the canonical `_` name or full recorded path, such as `skillshare uninstall devops/_team-skills -g`; shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select declarations without checkouts. For project mode, see [Skills Without a Folder](#skills-without-a-folder).
 
 Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
+
+An agent or tracked agent repo whose files you deleted by hand also keeps its record, and `install -g` would bring it back. `skillshare uninstall agents <name>`, `--group` and `--all` remove such a record too; nothing goes to trash. Another agent that only shares the name stays. `--all` leaves the records of agents that `.agentignore` disables.
 
 ## Examples
 
