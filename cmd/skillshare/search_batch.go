@@ -336,21 +336,21 @@ func matchDiscoveredSkill(discovery *install.DiscoveryResult, sr search.SearchRe
 	return install.SkillInfo{}, false
 }
 
-// collectSearchInstallGlobal installs a search result in global mode without UI output.
-func collectSearchInstallGlobal(result search.SearchResult, cfg *config.Config, onProgress install.ProgressCallback) searchInstallResult {
+// collectSearchInstall uses the same policy snapshot as grouped installs.
+func collectSearchInstall(result search.SearchResult, sourceDir string, opts install.InstallOptions, onProgress install.ProgressCallback) searchInstallResult {
 	r := searchInstallResult{
 		name:   result.Name,
 		source: result.Source,
 	}
 
-	source, err := install.ParseSourceWithOptions(result.Source, parseOptsFromConfig(cfg))
+	source, err := install.ParseSourceWithOptions(result.Source, opts.ParseOptions)
 	if err != nil {
 		r.status = "failed"
 		r.detail = fmt.Sprintf("invalid source: %v", err)
 		return r
 	}
 
-	destPath := filepath.Join(cfg.EffectiveSkillsSource(), result.Name)
+	destPath := filepath.Join(sourceDir, result.Name)
 
 	// Check if already exists
 	if _, err := os.Stat(destPath); err == nil {
@@ -359,60 +359,7 @@ func collectSearchInstallGlobal(result search.SearchResult, cfg *config.Config, 
 		return r
 	}
 
-	opts := install.InstallOptions{OnProgress: onProgress, ParseOptions: parseOptsFromConfig(cfg)}
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
-	}
-
-	installResult, err := install.Install(source, destPath, opts)
-	if err != nil {
-		r.status = "failed"
-		r.detail = err.Error()
-		return r
-	}
-
-	r.status = "installed"
-	r.warnings = installResult.Warnings
-	return r
-}
-
-// collectSearchInstallProject installs a search result in project mode without UI output.
-func collectSearchInstallProject(result search.SearchResult, cwd string, onProgress install.ProgressCallback) searchInstallResult {
-	r := searchInstallResult{
-		name:   result.Name,
-		source: result.Source,
-	}
-
-	if err := ensureProjectConfig(cwd); err != nil {
-		r.status = "failed"
-		r.detail = fmt.Sprintf("project config: %v", err)
-		return r
-	}
-
-	runtime, err := loadProjectRuntime(cwd)
-	if err != nil {
-		r.status = "failed"
-		r.detail = fmt.Sprintf("load config: %v", err)
-		return r
-	}
-
-	source, err := install.ParseSourceWithOptions(result.Source, parseOptsFromProjectConfig(runtime.config))
-	if err != nil {
-		r.status = "failed"
-		r.detail = fmt.Sprintf("invalid source: %v", err)
-		return r
-	}
-
-	destPath := filepath.Join(runtime.sourcePath, result.Name)
-
-	// Check if already exists
-	if _, err := os.Stat(destPath); err == nil {
-		r.status = "skipped"
-		r.detail = "already exists"
-		return r
-	}
-
-	opts := install.InstallOptions{OnProgress: onProgress, ParseOptions: parseOptsFromProjectConfig(runtime.config)}
+	opts.OnProgress = onProgress
 	if result.Skill != "" {
 		opts.Skills = []string{result.Skill}
 	}
@@ -460,7 +407,7 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	resultMap := make(map[string]searchInstallResult, len(selected))
 
 	// Resolve source directory for the current mode.
-	sourceDir, parseOpts, err := resolveBatchSource(mode, cfg, cwd)
+	sourceDir, installOpts, err := resolveBatchSource(mode, cfg, cwd)
 	if err != nil {
 		progress.stop()
 		return err
@@ -478,12 +425,12 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 
 	// Group by repo: skills sharing the same CloneURL are cloned once.
 	var refs install.RemoteRefs
-	groups, singles := groupByRepo(selected, parseOpts, refs.Resolve)
+	groups, singles := groupByRepo(selected, installOpts.ParseOptions, refs.Resolve)
 
 	// Phase 1: grouped install — clone each repo once, install multiple skills.
 	for _, group := range groups {
 		// Build a whole-repo source (no Subdir) for cloning.
-		repoSource := repoSourceForGroupedClone(group.source, parseOpts)
+		repoSource := repoSourceForGroupedClone(group.source, installOpts.ParseOptions)
 
 		// Use the first skill's name for clone progress display.
 		cloneLabel := group.results[0].Name
@@ -517,7 +464,7 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		for _, sr := range group.results {
 			progress.updateStatus(sr.Name, "installing...")
 
-			r := installFromDiscoveryResult(discovery, sr, sourceDir, parseOpts)
+			r := installFromDiscoveryResult(discovery, sr, sourceDir, installOpts)
 			if r.status == "failed" && r.detail == "skill not found in repo" {
 				// Can't match in whole-repo discovery — fall back to per-skill install.
 				fallback = append(fallback, sr)
@@ -537,12 +484,7 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		progress.startSkill(sr.Name)
 		onProgress := progress.progressCallbackFor(sr.Name)
 
-		var r searchInstallResult
-		if mode == modeProject {
-			r = collectSearchInstallProject(sr, cwd, onProgress)
-		} else {
-			r = collectSearchInstallGlobal(sr, cfg, onProgress)
-		}
+		r := collectSearchInstall(sr, sourceDir, installOpts, onProgress)
 		resultMap[sr.Name] = r
 		logSkillInstallOp(cfgPath, sr, r, modeStr)
 		progress.doneSkill(sr.Name, r)
@@ -590,24 +532,24 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	return nil
 }
 
-// resolveBatchSource returns the skill source directory and host policy for the mode.
+// resolveBatchSource returns the skill source directory and install options for the mode.
 // For project mode, it requires an initialized project config.
-func resolveBatchSource(mode runMode, cfg *config.Config, cwd string) (string, install.ParseOptions, error) {
+func resolveBatchSource(mode runMode, cfg *config.Config, cwd string) (string, install.InstallOptions, error) {
 	if mode == modeProject {
 		if err := ensureProjectConfig(cwd); err != nil {
-			return "", install.ParseOptions{}, fmt.Errorf("project config: %w", err)
+			return "", install.InstallOptions{}, fmt.Errorf("project config: %w", err)
 		}
 		runtime, err := loadProjectRuntime(cwd)
 		if err != nil {
-			return "", install.ParseOptions{}, fmt.Errorf("load config: %w", err)
+			return "", install.InstallOptions{}, fmt.Errorf("load config: %w", err)
 		}
-		return runtime.sourcePath, parseOptsFromProjectConfig(runtime.config), nil
+		return runtime.sourcePath, searchProjectInstallOptions(runtime), nil
 	}
-	return cfg.EffectiveSkillsSource(), parseOptsFromConfig(cfg), nil
+	return cfg.EffectiveSkillsSource(), searchInstallOptions(cfg), nil
 }
 
 // installFromDiscoveryResult installs a single skill from a pre-cloned discovery result.
-func installFromDiscoveryResult(discovery *install.DiscoveryResult, sr search.SearchResult, sourceDir string, opts install.ParseOptions) searchInstallResult {
+func installFromDiscoveryResult(discovery *install.DiscoveryResult, sr search.SearchResult, sourceDir string, opts install.InstallOptions) searchInstallResult {
 	r := searchInstallResult{
 		name:   sr.Name,
 		source: sr.Source,
@@ -622,14 +564,14 @@ func installFromDiscoveryResult(discovery *install.DiscoveryResult, sr search.Se
 		return r
 	}
 
-	skill, found := matchDiscoveredSkill(discovery, sr, opts)
+	skill, found := matchDiscoveredSkill(discovery, sr, opts.ParseOptions)
 	if !found {
 		r.status = "failed"
 		r.detail = "skill not found in repo"
 		return r
 	}
 
-	installResult, err := install.InstallFromDiscovery(discovery, skill, destPath, install.InstallOptions{ParseOptions: opts})
+	installResult, err := install.InstallFromDiscovery(discovery, skill, destPath, opts)
 	if err != nil {
 		r.status = "failed"
 		r.detail = err.Error()
