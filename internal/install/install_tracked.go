@@ -6,11 +6,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
+	"skillshare/internal/utils"
 )
 
 // localFileURL builds the file:// URL for a local path. A Windows drive path
@@ -112,23 +115,39 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	if err := validateTrackedRepoDirName(trackedName); err != nil {
 		return nil, fmt.Errorf("invalid tracked repo name %q: %w", trackedName, err)
 	}
-	src, err := sourcefs.Create(sourceDir, opts.SourceFollow)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create source directory: %w", err)
-	}
-	defer src.Close()
-	destRel := trackedName
-	if opts.Into != "" {
-		if err := src.MkdirAll(opts.Into, 0755); err != nil {
-			return nil, fmt.Errorf("failed to create --into directory: %w", err)
-		}
-		destRel = filepath.Join(opts.Into, trackedName)
-	}
+	destRel := filepath.Join(opts.Into, trackedName)
 	destPath := filepath.Join(sourceDir, destRel)
-
 	result := &TrackedRepoResult{
 		RepoName: trackedName,
 		RepoPath: destPath,
+	}
+
+	openSource := sourcefs.Create
+	if opts.DryRun {
+		openSource = sourcefs.Open
+	}
+	src, err := openSource(sourceDir, opts.SourceFollow)
+	if opts.DryRun && os.IsNotExist(err) {
+		result.Action = "would clone"
+		return result, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to open source directory: %w", err)
+	}
+	defer src.Close()
+	if opts.DryRun {
+		if err := src.CheckParent(destRel); err != nil {
+			return nil, err
+		}
+		if info, err := os.Stat(filepath.Dir(destPath)); err != nil && !os.IsNotExist(err) {
+			return nil, err
+		} else if err == nil && !info.IsDir() {
+			return nil, fmt.Errorf("--into path %q is not a directory", opts.Into)
+		}
+	} else if opts.Into != "" {
+		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
+			return nil, fmt.Errorf("failed to create --into directory: %w", err)
+		}
 	}
 
 	// Check if already exists
@@ -146,7 +165,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		}
 		missing := len(held) > 0 && !sparseHolds(held, source.Subdir)
 		if missing && (opts.Update || !opts.Force) {
-			return nil, otherSubdirError(source, opts.Into, trackedName, held)
+			return nil, otherSubdirError(source, trackedName, held)
 		}
 		if missing {
 			if dropped := droppedSparsePaths(held, source.Subdir); len(dropped) > 0 {
@@ -157,14 +176,13 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
-			hint := trackForceHint(source.Raw, opts.Into)
 			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
 			}
 			if existingURL != "" {
-				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). To overwrite: %s", trackedName, existingURL, hint)
+				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). %s", trackedName, existingURL, trackedForceHint)
 			}
-			return nil, fmt.Errorf("tracked repo '%s' already exists. To overwrite: %s", trackedName, hint)
+			return nil, fmt.Errorf("tracked repo '%s' already exists. %s", trackedName, trackedForceHint)
 		}
 		// A local source that is, or lies inside, the destination would be
 		// replaced under itself; a clone cannot carry its uncommitted work.
@@ -245,12 +263,26 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 
 	// Also discover agents in the tracked repo
 	agents := discoverAgents(clonePath, len(skills) > 0)
+	if opts.Kind == "agent" && len(agents) == 0 {
+		agents = looseTrackedAgents(clonePath, skills)
+	}
 	result.AgentCount = len(agents)
 	if len(agents) > 0 {
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
 		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+	}
+
+	// Tracking a kind the repository lacks would report success with nothing to
+	// sync. An empty repository may still be tracked to follow what it adds.
+	if opts.Kind == "agent" && len(agents) == 0 || opts.Kind == "skill" && len(skills) == 0 && len(agents) > 0 {
+		return nil, &TrackedKindMissingError{
+			Kind:   opts.Kind,
+			Skills: len(skills),
+			Agents: len(agents),
+			Local:  localCloneSource(source) != "",
+		}
 	}
 
 	if len(skills) == 0 && len(agents) == 0 {
@@ -372,8 +404,6 @@ type TrackedPartMissingError struct {
 	Held    []string // the subdirectories the checkout holds
 	Want    string   // the requested subdirectory; empty for the whole repository
 	Dropped []string // the held subdirectories replacing the checkout removes
-	plain   string   // the command that installs Want without --track
-	force   string   // the command that replaces the tracked repo
 }
 
 func (e *TrackedPartMissingError) Error() string {
@@ -381,28 +411,65 @@ func (e *TrackedPartMissingError) Error() string {
 	if want == "" {
 		want = "the whole repository"
 	}
-	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run it without --track: %s. To replace the tracked repo with it: %s",
-		e.Repo, strings.Join(e.Held, ", "), want, want, e.plain, e.force)
+	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run the same install without --track and --name. To replace the tracked repo and any local changes in it, run it with --force and without --update.",
+		e.Repo, strings.Join(e.Held, ", "), want, want)
 	if len(e.Dropped) > 0 {
-		msg += fmt.Sprintf(" (it will no longer hold %s)", strings.Join(e.Dropped, ", "))
+		msg += fmt.Sprintf(" Replacing it removes %s.", strings.Join(e.Dropped, ", "))
 	}
 	return msg
 }
 
-func otherSubdirError(source *Source, into, trackedName string, held []string) error {
+// looseTrackedAgents finds the agents of a repository that holds skills and
+// keeps its agents outside an agents/ folder. Sync delivers every .md file of a
+// tracked repo without that folder; those of a skill in a folder of its own are
+// the skill's, not agents.
+func looseTrackedAgents(repoPath string, skills []SkillInfo) []AgentInfo {
+	if info, err := os.Stat(filepath.Join(repoPath, "agents")); err == nil && info.IsDir() {
+		return nil
+	}
+	var agents []AgentInfo
+	for _, agent := range scanAgentDir(repoPath, repoPath) {
+		parts := strings.Split(agent.Path, "/")
+		inSkill := slices.ContainsFunc(skills, func(s SkillInfo) bool {
+			return strings.HasPrefix(agent.Path, s.Path+"/")
+		})
+		if !inSkill && !slices.ContainsFunc(parts, utils.IsHidden) && !resource.ConventionalExcludes[agent.FileName] {
+			agents = append(agents, agent)
+		}
+	}
+	return agents
+}
+
+// TrackedKindMissingError refuses to track a repository for a kind of resource
+// it does not hold.
+type TrackedKindMissingError struct {
+	Kind   string // the requested kind, "skill" or "agent"
+	Skills int    // the skills the repository holds
+	Agents int    // the agents it holds
+	Local  bool   // the repository is on this machine
+}
+
+func (e *TrackedKindMissingError) Error() string {
+	holds := "no skills or agents"
+	if e.Skills > 0 {
+		holds = fmt.Sprintf("%d skill(s) and no agents", e.Skills)
+	} else if e.Agents > 0 {
+		holds = fmt.Sprintf("%d agent(s) and no skills", e.Agents)
+	}
+	msg := fmt.Sprintf("no %ss to track: this repository holds %s", e.Kind, holds)
+	if e.Local {
+		msg += " (only committed files count)"
+	}
+	return msg
+}
+
+func otherSubdirError(source *Source, trackedName string, held []string) error {
 	return &TrackedPartMissingError{
 		Repo:    trackedName,
 		Held:    held,
 		Want:    sparseRel(source.Subdir),
 		Dropped: droppedSparsePaths(held, source.Subdir),
-		plain:   strings.TrimSuffix(buildForceHint(source.Raw, into), " --force"),
-		force:   trackForceHint(source.Raw, into),
 	}
-}
-
-// trackForceHint is the command that replaces a tracked repo.
-func trackForceHint(rawSource, into string) string {
-	return strings.Replace(buildForceHint(rawSource, into), " --force", " --track --force", 1)
 }
 
 func errTrackedNeedsBranch(ref string) error {

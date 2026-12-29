@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,9 +12,11 @@ import (
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/listing"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
@@ -296,6 +299,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		Source:            rt.sourcePath,
 		AgentsSource:      rt.agentsSourcePath,
 		FollowSourceLinks: rt.config.FollowSourceLinks,
+		Ignore:            rt.config.Ignore,
 		Targets:           rt.targets,
 		Mode:              "merge",
 		Audit:             rt.config.Audit,
@@ -334,11 +338,12 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkAgentsSource(cfg, result)
 	checkSkillignore(result, stats)
 	checkUndeclaredSourceLinks(cfg.EffectiveSkillsSource(), walk, result)
+	checkLeftovers(cfg.EffectiveSkillsSource(), walk, isProject, result)
 	checkSymlinkSupport(result)
 	checkTheme(result)
 
 	if !isProject {
-		checkGitStatus(cfg.EffectiveSkillsSource(), result)
+		checkGitStatus(cfg, result)
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
@@ -348,6 +353,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	projectRoot := ""
 	if len(projectRoots) > 0 {
 		projectRoot = projectRoots[0]
+	}
+	if isProject && projectRoot != "" {
+		checkProjectLockfile(projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -494,6 +502,14 @@ func checkSource(cfg *config.Config, walk sourcewalk.Options, result *doctorResu
 		return
 	}
 
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	if folder := utils.UnreadableFolderAt(cfg.EffectiveSkillsSource()); folder != "" {
+		ui.Row(ui.MarkFail, "Source", "cannot be read: "+shortenPath(folder), doctorWidth)
+		result.addError()
+		result.addCheck("source", checkError, fmt.Sprintf("Source cannot be read: %s", folder), nil)
+		return
+	}
+
 	skillCount := 0
 	var variants int
 	if discoverErr == nil {
@@ -534,15 +550,39 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 		return
 	}
 
-	agentCount := 0
-	entries, _ := os.ReadDir(agentsSource)
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	entries, err := os.ReadDir(agentsSource)
+	if folder := utils.UnreadableFolderAt(agentsSource); err == nil && folder != "" {
+		err = errors.New(folder)
+	}
+	if err != nil {
+		ui.Row(ui.MarkFail, "Agents", "cannot be read: "+err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("agents_source", checkError, fmt.Sprintf("Agents source cannot be read: %v", err), nil)
+		return
+	}
+	agentCount := countSourceAgents(agentsSource)
+	var unfollowedLinks []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			agentCount++
+		// Discovery takes a link named *.md as an agent, whatever it points to.
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			continue
+		}
+		path := filepath.Join(agentsSource, e.Name())
+		if info, infoErr := e.Info(); infoErr == nil && utils.IsLinkMode(path, info.Mode()) {
+			target, statErr := os.Stat(path)
+			if statErr != nil || target.IsDir() {
+				unfollowedLinks = append(unfollowedLinks, e.Name())
+			}
 		}
 	}
 	ui.Row(ui.MarkOK, "Agents", shortenPath(agentsSource)+ui.DimText(" · "+plural(agentCount, "agent")), doctorWidth)
 	result.addCheck("agents_source", checkPass, fmt.Sprintf("Agents source: %s (%d agents)", agentsSource, agentCount), nil)
+	for _, name := range unfollowedLinks {
+		message := name + ": not followed by agent discovery; its contents are invisible to skillshare"
+		ui.Row(ui.MarkNone, "Agents link", message, doctorWidth)
+		result.addInfo("agents_source_links", message)
+	}
 }
 
 func checkSymlinkSupport(result *doctorResult) {
@@ -638,10 +678,9 @@ func envOrDefault(name, def string) string {
 // cachedTargetStatus stores CheckStatusMerge/Copy results so checkSyncDrift
 // can reuse them without a second call.
 type cachedTargetStatus struct {
-	syncedCount int
-	mode        string
-	status      sync.TargetStatus
-	needsSync   bool
+	mode      string
+	status    sync.TargetStatus
+	needsSync bool
 }
 
 // checkTargets checks each target. With sourceComplete, skills is the whole
@@ -689,7 +728,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 		if !sc.IsEnabled() {
 			row(ui.MarkNone, "skills", ui.DimText(skillsOffSummary))
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -706,7 +745,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: invalid include/exclude config: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -716,7 +755,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %v", name, err))
 			hasError = true
 			if agentsExist {
-				checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+				checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 			}
 			continue
 		}
@@ -735,7 +774,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 			details = append(details, fmt.Sprintf("%s: %s", name, strings.Join(targetIssues, ", ")))
 			hasError = true
 		} else {
-			cached := displayTargetStatus(target, cfg.EffectiveSkillsSource(), mode, row)
+			cached := displayTargetStatus(target, cfg.EffectiveSkillsSource(), mode, row, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 			cache[name] = cached
 			if cached.needsSync {
 				result.suggest("skillshare sync", "bring the targets up to date")
@@ -744,7 +783,7 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 
 		// Agent sub-check for this target
 		if agentsExist {
-			checkAgentTargetInline(name, target, builtinAgents, discoveredAgents, result, row)
+			checkAgentTargetInline(name, target, builtinAgents, agentsSource, discoveredAgents, result, row)
 		}
 	}
 
@@ -759,9 +798,22 @@ func checkTargets(cfg *config.Config, result *doctorResult, isProject bool, skil
 	return cache
 }
 
+// brokenLinkBlockingSync reports the broken link that stops sync from using path.
+// Where sync writes path itself as a link, only a link above it is in the way.
+func brokenLinkBlockingSync(path string, linkItself bool) error {
+	if linkItself {
+		path = filepath.Dir(filepath.Clean(path))
+	}
+	return sync.BrokenTargetLinkError(path)
+}
+
 func checkTargetIssues(target config.TargetConfig, source, mode string) []string {
 	sc := target.SkillsConfig()
 	var targetIssues []string
+
+	if err := brokenLinkBlockingSync(sc.Path, mode == "symlink"); err != nil {
+		return []string{err.Error()}
+	}
 
 	info, err := os.Lstat(sc.Path)
 	if err != nil {
@@ -781,9 +833,7 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 	// parent directory, not the current working directory.
 	if mode == "symlink" && utils.IsLinkMode(sc.Path, info.Mode()) {
 		link, _ := os.Readlink(sc.Path)
-		absLink, err := utils.ResolveLinkTarget(sc.Path)
-		absSource, _ := filepath.Abs(source)
-		if err != nil || !utils.PathsEqual(absLink, absSource) {
+		if status := sync.CheckStatus(sc.Path, source); status == sync.StatusConflict || status == sync.StatusUnknown {
 			targetIssues = append(targetIssues, fmt.Sprintf("symlink points to wrong location: %s", link))
 		}
 	}
@@ -799,10 +849,17 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 		}
 	}
 
+	// A switch to symlink mode still reads the manifest of the folder it replaces.
+	if mode != "symlink" || info.IsDir() {
+		if _, err := sync.ReadManifest(sc.Path); err != nil {
+			targetIssues = append(targetIssues, fmt.Sprintf("failed to read manifest: %v", err))
+		}
+	}
+
 	return targetIssues
 }
 
-func displayTargetStatus(target config.TargetConfig, source, mode string, row func(mark, kind, text string)) cachedTargetStatus {
+func displayTargetStatus(target config.TargetConfig, source, mode string, row func(mark, kind, text string), ignorePatterns []string) cachedTargetStatus {
 	sc := target.SkillsConfig()
 	var statusWord, detail string
 	var cached cachedTargetStatus
@@ -811,9 +868,8 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 
 	switch mode {
 	case "merge":
-		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source)
+		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
 		cached.status = status
-		cached.syncedCount = linkedCount
 		switch status {
 		case sync.StatusMerged:
 			statusWord = "merged"
@@ -828,7 +884,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 	case "copy":
 		status, managedCount, localCount := sync.CheckStatusCopy(sc.Path, source)
 		cached.status = status
-		cached.syncedCount = managedCount
 		switch status {
 		case sync.StatusCopied:
 			statusWord = "copied"
@@ -885,40 +940,29 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 			continue
 		}
 		sc := target.SkillsConfig()
-		expectedCount, err := sync.ExpectedSkillCount(name, sc, discovered)
+		resolution, err := sync.ResolveTargetSkillsForTarget(name, sc, discovered)
 		if err != nil {
 			ui.Row(ui.MarkFail, name, fmt.Sprintf("invalid include/exclude config: %v", err), width)
 			result.addError()
 			continue
 		}
-		if expectedCount == 0 {
-			continue
-		}
-
+		verb := "linked"
 		if cached.mode == "copy" {
 			if cached.status != sync.StatusCopied {
 				continue
 			}
-			if cached.syncedCount < expectedCount {
-				drift := expectedCount - cached.syncedCount
-				msg := fmt.Sprintf("%s: %d skill(s) not synced (%d/%d copied)", name, drift, cached.syncedCount, expectedCount)
-				ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(fmt.Sprintf(" · %d/%d copied", cached.syncedCount, expectedCount)), width)
-				result.suggest("skillshare sync", "bring the targets up to date")
-				result.addWarning()
-				driftDetails = append(driftDetails, msg)
-			}
-		} else {
-			if cached.status != sync.StatusMerged {
-				continue
-			}
-			if cached.syncedCount < expectedCount {
-				drift := expectedCount - cached.syncedCount
-				msg := fmt.Sprintf("%s: %d skill(s) not synced (%d/%d linked)", name, drift, cached.syncedCount, expectedCount)
-				ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(fmt.Sprintf(" · %d/%d linked", cached.syncedCount, expectedCount)), width)
-				result.suggest("skillshare sync", "bring the targets up to date")
-				result.addWarning()
-				driftDetails = append(driftDetails, msg)
-			}
+			verb = "copied"
+		} else if cached.status != sync.StatusMerged {
+			continue
+		}
+		expected := len(resolution.Skills)
+		synced := resolution.SyncedSkillCount(cached.mode, sc.Path, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
+		if drift := expected - synced; drift > 0 {
+			detail := fmt.Sprintf("%d/%d %s", synced, expected, verb)
+			ui.Row(ui.MarkWarn, name, plural(drift, "skill")+" not synced"+ui.DimText(" · "+detail), width)
+			result.suggest("skillshare sync", "bring the targets up to date")
+			result.addWarning()
+			driftDetails = append(driftDetails, fmt.Sprintf("%s: %d skill(s) not synced (%s)", name, drift, detail))
 		}
 	}
 
@@ -929,11 +973,11 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 	}
 }
 
-// checkGitStatus checks if source is a git repo and its status. Git can be slow
-// on a large source, so a streamed doctor runs it in the background.
-func checkGitStatus(source string, result *doctorResult) {
+// checkGitStatus checks if the configured git root is a git repo and its status.
+// Git can be slow on a large source, so a streamed doctor runs it in the background.
+func checkGitStatus(cfg *config.Config, result *doctorResult) {
 	result.later("git_status", "Checking Git...", func() func(*doctorResult) {
-		status, row, message := gitSourceStatus(source)
+		status, row, message, details, suggestions := gitSourceStatus(cfg)
 		return func(result *doctorResult) {
 			mark := ui.MarkOK
 			if status == checkWarning {
@@ -941,41 +985,71 @@ func checkGitStatus(source string, result *doctorResult) {
 				result.addWarning()
 			}
 			ui.Row(mark, "Git", row, doctorWidth)
-			result.addCheck("git_status", status, message, nil)
+			for _, s := range suggestions {
+				ui.Note(s)
+			}
+			result.addCheckWithSuggestions("git_status", status, message, details, suggestions)
 		}
 	})
 }
 
-// gitSourceStatus runs Git in source and returns the check status, the text row
-// and the JSON message.
-func gitSourceStatus(source string) (status, row, message string) {
+func formatNestedRepoList(nested []string) string {
+	const limit = 3
+	if len(nested) <= limit {
+		return strings.Join(nested, ", ")
+	}
+	return fmt.Sprintf("%s, +%d more", strings.Join(nested[:limit], ", "), len(nested)-limit)
+}
+
+// gitSourceStatus runs Git in the configured git root and returns the check
+// status, the text row, JSON message, details, and suggestions.
+func gitSourceStatus(cfg *config.Config) (status, row, message string, details, suggestions []string) {
+	gitRoot, skillsSource := cfg.EffectiveGitRoot(), cfg.EffectiveSkillsSource()
+	if !config.ValidGitRoot(cfg.GitRoot) {
+		row := fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot)
+		return checkWarning, row, "Git: " + row, nil, []string{validGitRootsHint()}
+	}
+	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
+		row := fmt.Sprintf("git_root is %s, but the repository is at %s", configuredGitRoot(cfg), utils.FoldHomePath(dir))
+		return checkWarning, row, "Git: " + row, nil, gitRootFixes(cfg, scope)
+	}
+
 	cmd := gitenv.Command("rev-parse", "--is-inside-work-tree")
-	cmd.Dir = source
+	cmd.Dir = gitRoot
 	if err := cmd.Run(); err != nil {
-		return checkWarning, "not initialized (recommended for backup)", "Git: not initialized (recommended for backup)"
+		return checkWarning, "not initialized (recommended for backup)", "Git: not initialized (recommended for backup)", nil, nil
+	}
+
+	// Check for nested git repositories that block commit/push (same check as gitSafetySweep).
+	if nested, err := gitops.NestedRepos(gitRoot, skillsSource); err == nil && len(nested) > 0 {
+		shown := formatNestedRepoList(nested)
+		hint := "Disable nested .git before commit/push: " + disableNestedCommand(gitRoot, nested)
+		return checkWarning,
+			fmt.Sprintf("%s (%s) — blocks commit and push", plural(len(nested), "nested git repo"), shown),
+			fmt.Sprintf("Git: %s (%s) — commit and push will be refused", plural(len(nested), "nested git repo"), strings.Join(nested, ", ")),
+			nested,
+			[]string{hint}
 	}
 
 	// Check for uncommitted changes
-	cmd = gitenv.Command("status", "--porcelain")
-	cmd.Dir = source
-	output, err := cmd.Output()
+	changes, err := getGitChanges(gitRoot, skillsSource)
 	if err != nil {
-		return checkWarning, "unable to check status", "Git: unable to check status"
+		return checkWarning, "unable to check status", "Git: unable to check status", nil, nil
 	}
 
-	if len(output) > 0 {
-		lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines))
+	if changes != "" {
+		lines := strings.Split(changes, "\n")
+		return checkWarning, plural(len(lines), "uncommitted change"), fmt.Sprintf("Git: %d uncommitted change(s)", len(lines)), nil, nil
 	}
 
 	// Check for remote
 	cmd = gitenv.Command("remote")
-	cmd.Dir = source
-	output, err = cmd.Output()
+	cmd.Dir = gitRoot
+	output, err := cmd.Output()
 	if err == nil && len(strings.TrimSpace(string(output))) == 0 {
-		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)"
+		return checkPass, "initialized, no remote configured", "Git: initialized (no remote configured)", nil, nil
 	}
-	return checkPass, "initialized with remote", "Git: initialized with remote"
+	return checkPass, "initialized with remote", "Git: initialized with remote", nil, nil
 }
 
 // checkSkillsValidity checks if all skills have valid SKILL.md files
@@ -1061,6 +1135,16 @@ func checkSkillsValidity(source string, walk sourcewalk.Options, result *doctorR
 	}
 }
 
+// checkProjectLockfile reports an unreadable project skills.lock.json.
+// A missing lockfile is expected and stays silent.
+func checkProjectLockfile(projectRoot string, result *doctorResult) {
+	if _, err := install.LoadLock(projectdir.Resolve(projectRoot)); err != nil {
+		ui.Row(ui.MarkFail, "Lockfile", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("lockfile", checkError, err.Error(), nil)
+	}
+}
+
 // checkSkillIntegrity verifies installed skills haven't been tampered with by
 // comparing current file hashes against the stored .skillshare-meta.json hashes.
 func checkSkillIntegrity(result *doctorResult, discovered []sync.DiscoveredSkill, follow ...*sourcewalk.Follow) {
@@ -1086,8 +1170,8 @@ func checkSkillIntegrity(result *doctorResult, discovered []sync.DiscoveredSkill
 
 	for _, skill := range discovered {
 		entry := store.GetByPath(skill.RelPath)
-		if entry == nil {
-			continue // Local skill without meta — expected, skip silently
+		if entry == nil || entry.Source == "" {
+			continue // Local skill without a source to compare with — expected, skip silently
 		}
 		if entry.FileHashes == nil {
 			skippedNames = append(skippedNames, skill.RelPath)
@@ -1214,7 +1298,7 @@ func checkSkillTargetsField(result *doctorResult, discovered []sync.DiscoveredSk
 // is an error either way, so the split follows what sync does, except while a
 // source link is unavailable: sync prunes nothing then, so it is kept too.
 func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *doctorResult, discovered []sync.DiscoveredSkill, discoveredOK bool) {
-	var allBroken, allWaiting, allForeign, allKept []string
+	var allBroken, allWaiting, allForeign, allKept, allEmpty []string
 	unavailable := follow.Unavailable()
 	names := targetNamesFromConfig(cfg.Targets)
 	sort.Strings(names)
@@ -1224,8 +1308,9 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		var broken, waiting, foreign, kept []string
+		var broken, waiting, foreign, kept, inEmpty []string
 		manifest, _ := sync.ReadManifest(target.SkillsConfig().Path)
+		empty := sync.NewEmptySources(target.SkillsConfig().Path, cfg.EffectiveSkillsSource(), manifest)
 		orphan := orphanNames(name, target, cfg.Mode, manifest, discovered, discoveredOK)
 		for _, b := range findBrokenSymlinks(target.SkillsConfig().Path) {
 			link := filepath.Join(target.SkillsConfig().Path, b)
@@ -1235,11 +1320,19 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				(orphan != nil && orphan(b) && sync.OrphanLink(link, cfg.EffectiveSkillsSource(), manifest.Records(b), false).RemoveReason != "") {
 				if len(unavailable) > 0 {
 					kept = append(kept, b)
+				} else if empty.Keeps(b) {
+					inEmpty = append(inEmpty, b)
 				} else {
 					broken = append(broken, b)
 				}
 			} else {
 				foreign = append(foreign, b)
+			}
+		}
+		// Links behind a folder that cannot be read are not known to be broken.
+		for _, b := range linksWithStatError(target.SkillsConfig().Path, func(err error) bool { return !os.IsNotExist(err) }) {
+			if empty.Keeps(b) {
+				inEmpty = append(inEmpty, b)
 			}
 		}
 		if len(broken) > 0 {
@@ -1264,6 +1357,13 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				allKept = append(allKept, fmt.Sprintf("%s/%s", name, b))
 			}
 		}
+		if len(inEmpty) > 0 {
+			ui.Row(ui.MarkWarn, name, strings.Join(empty.Warnings(), "; "), width)
+			result.addWarning()
+			for _, b := range inEmpty {
+				allEmpty = append(allEmpty, fmt.Sprintf("%s/%s", name, b))
+			}
+		}
 		if len(foreign) > 0 {
 			ui.Row(ui.MarkWarn, name, plural(len(foreign), "broken link")+" skillshare did not create, kept: "+strings.Join(foreign, ", ")+" (delete by hand if stale)", width)
 			result.addWarning()
@@ -1276,7 +1376,7 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 	case len(allBroken) > 0:
 		result.addCheck("broken_symlinks", checkError,
 			fmt.Sprintf("%d broken symlink(s) found", len(allBroken)), append(allBroken, allForeign...))
-	case len(allWaiting)+len(allKept)+len(allForeign) > 0:
+	case len(allWaiting)+len(allKept)+len(allEmpty)+len(allForeign) > 0:
 		var parts []string
 		if len(allWaiting) > 0 {
 			parts = append(parts, fmt.Sprintf("%d link(s) behind an unavailable source link", len(allWaiting)))
@@ -1284,10 +1384,13 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 		if len(allKept) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken symlink(s) kept while a source link is unavailable", len(allKept)))
 		}
+		if len(allEmpty) > 0 {
+			parts = append(parts, fmt.Sprintf("%d link(s) into an empty or unreadable source folder, kept", len(allEmpty)))
+		}
 		if len(allForeign) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken link(s) skillshare did not create", len(allForeign)))
 		}
-		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), slices.Concat(allWaiting, allKept, allForeign))
+		result.addCheck("broken_symlinks", checkWarning, strings.Join(parts, ", "), slices.Concat(allWaiting, allKept, allEmpty, allForeign))
 	default:
 		result.addCheck("broken_symlinks", checkPass, "No broken symlinks", nil)
 	}
@@ -1330,7 +1433,7 @@ func orphanNames(name string, target config.TargetConfig, defaultMode string, ma
 	if err != nil {
 		return nil
 	}
-	valid := resolution.ValidTargetNames()
+	valid := resolution.NamesToKeep(getTargetMode(sc.Mode, defaultMode), sc.Path, manifest)
 	legacy := resolution.LegacyNames(getTargetMode(sc.Mode, defaultMode), sc.Path, manifest)
 	return func(entry string) bool {
 		_, isLegacy := legacy[entry]
@@ -1339,6 +1442,11 @@ func orphanNames(name string, target config.TargetConfig, defaultMode string, ma
 }
 
 func findBrokenSymlinks(dir string) []string {
+	return linksWithStatError(dir, os.IsNotExist)
+}
+
+// linksWithStatError lists the links in dir whose target gives an error that match accepts.
+func linksWithStatError(dir string, match func(error) bool) []string {
 	var broken []string
 
 	entries, err := os.ReadDir(dir)
@@ -1355,7 +1463,7 @@ func findBrokenSymlinks(dir string) []string {
 
 		if utils.IsLinkMode(path, info.Mode()) {
 			// It's a symlink, check if target exists
-			if _, err := os.Stat(path); os.IsNotExist(err) {
+			if _, err := os.Stat(path); err != nil && match(err) {
 				broken = append(broken, entry.Name())
 			}
 		}
@@ -1405,9 +1513,11 @@ func checkDuplicateSkills(cfg *config.Config, result *doctorResult, discovered [
 
 		manifestManaged := map[string]string{}
 		if mode == "copy" {
-			if manifest, err := sync.ReadManifest(sc.Path); err == nil && manifest != nil {
-				manifestManaged = manifest.Managed
+			manifest, err := sync.ReadManifest(sc.Path)
+			if err != nil {
+				continue // reported by the target check; its copies cannot be told apart
 			}
+			manifestManaged = manifest.Managed
 		}
 
 		entries, err := os.ReadDir(sc.Path)
@@ -1479,8 +1589,13 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 	width := ui.RowWidth(names...)
 
+	extensionsDir := globalExtensionsDir()
+	if isProject {
+		extensionsDir = projectExtensionsDir(projectRoot)
+	}
 	var details []string
 	hasIssue, hasError := false, false
+	sourceMissing := false // apart from hasError, which skips validate below
 
 	for _, extra := range extras {
 		if err := config.ValidateExtraConfig(extra); err != nil {
@@ -1503,7 +1618,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 			result.addError()
 			ui.Row(ui.MarkFail, extra.Name, "source missing · "+shortenPath(sourceDir), width)
 			details = append(details, fmt.Sprintf("%s: source directory missing", extra.Name))
-			hasIssue = true
+			sourceMissing = true
 			continue
 		}
 
@@ -1512,9 +1627,12 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 		var targetErrors, targetWarnings []string
 		for _, t := range extra.Targets {
 			targetPath := resolveDoctorExtraTarget(t.Path, isProject, projectRoot)
-			if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
+			if err := brokenLinkBlockingSync(targetPath, extra.File == "" && t.Mode == "symlink"); err != nil {
+				reachable++ // the error says more than "parent dir missing"
+				targetErrors = append(targetErrors, extra.Name+" → "+shortenPath(t.Path)+": "+err.Error())
+			} else if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
 				reachable++
-				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath)
+				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath, extensionsDir)
 				targetErrors = append(targetErrors, errs...)
 				targetWarnings = append(targetWarnings, warns...)
 			} else {
@@ -1563,7 +1681,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 
 	switch {
-	case hasError:
+	case hasError || sourceMissing:
 		result.addCheck("extras", checkError, "Some extras have errors", details)
 	case hasIssue:
 		result.addCheck("extras", checkWarning, "Some extras have issues", details)

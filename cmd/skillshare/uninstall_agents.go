@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
@@ -14,6 +15,20 @@ import (
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
 )
+
+// uninstallProjectAgents is cmdUninstallAgents for a project.
+func uninstallProjectAgents(root, agentsDir string, opts *uninstallOptions, start time.Time) error {
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(root, "uninstall", start, err)
+		if opts.jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
+	}
+	defer release()
+	return cmdUninstallAgents(agentsDir, opts, config.ProjectConfigPath(root), trash.ProjectAgentTrashDir(root), start)
+}
 
 // cmdUninstallAgents removes agents from the source directory by moving them to agent trash.
 func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string, trashBase string, start time.Time) error {
@@ -57,12 +72,19 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			return nil
 		}
 	} else {
+		seen := make(map[string]bool, len(opts.skillNames))
+		addTarget := func(d resource.DiscoveredResource) {
+			if !seen[d.RelPath] {
+				seen[d.RelPath] = true
+				targets = append(targets, d)
+			}
+		}
 		for _, input := range opts.skillNames {
 			d, found := resource.FindAgent(discovered, input)
 			if !found {
 				return fail(fmt.Errorf("agent %q not found in %s", input, agentsDir))
 			}
-			targets = append(targets, d)
+			addTarget(d)
 		}
 
 		// Resolve --group targets
@@ -74,21 +96,19 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			if len(groupFiltered) == 0 {
 				return fail(fmt.Errorf("no agents found in group(s): %s", strings.Join(opts.groups, ", ")))
 			}
-			// Deduplicate against already-resolved name targets
-			seen := make(map[string]bool, len(targets))
-			for _, t := range targets {
-				seen[t.RelPath] = true
-			}
 			for _, d := range groupFiltered {
-				if !seen[d.RelPath] {
-					targets = append(targets, d)
-				}
+				addTarget(d)
 			}
 		}
 	}
 
 	if len(targets) == 0 {
 		return fail(fmt.Errorf("specify agent name(s), --group, or --all"))
+	}
+
+	store, err := install.LoadMetadata(agentsDir)
+	if err != nil {
+		return fail(err)
 	}
 
 	// Confirmation (unless --force or --json)
@@ -118,7 +138,6 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		}
 	}
 
-	store, _ := install.LoadMetadata(agentsDir)
 	var removed []string
 	var failed []string
 	var reasons []string
@@ -181,7 +200,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 	}
 	if !opts.dryRun && len(removed) > 0 {
 		// Project agents go to the project's trash.
-		flags := ""
+		flags := " -g"
 		if trashBase != trash.AgentTrashDir() {
 			flags = " -p"
 		}
@@ -189,7 +208,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		if len(removed) == 1 {
 			restore = "skillshare trash agents restore " + removed[0] + flags
 		}
-		ui.Next("skillshare sync agents", "remove them from your targets", restore, "undo")
+		ui.Next("skillshare sync agents"+flags, "remove them from your targets", restore, "undo")
 	}
 
 	if len(failed) > 0 {

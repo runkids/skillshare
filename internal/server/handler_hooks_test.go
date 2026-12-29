@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -363,13 +364,18 @@ func TestHooksAPICatalogListsCommandAgentEvents(t *testing.T) {
 			Description string `json:"description"`
 			Matcher     bool   `json:"matcher"`
 		} `json:"events"`
-		TimeoutUnit string `json:"timeoutUnit"`
+		TimeoutUnit string   `json:"timeoutUnit"`
+		Aliases     []string `json:"aliases"`
 	}
 	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &catalog) != nil {
 		t.Fatalf("catalog: %d %s", w.Code, w.Body)
 	}
 	if c := catalog["gemini"]; c.TimeoutUnit != "milliseconds" || len(c.Events) == 0 || c.Events[0].Description == "" {
 		t.Fatalf("gemini catalog: %+v", c)
+	}
+	// The dashboard puts a hook written under an alias on the event it stands for.
+	if !slices.Contains(catalog["copilot"].Aliases, "PreToolUse") || len(catalog["gemini"].Aliases) != 0 {
+		t.Fatalf("aliases: copilot %v, gemini %v", catalog["copilot"].Aliases, catalog["gemini"].Aliases)
 	}
 	if _, ok := catalog["pi"]; ok {
 		t.Fatal("code Agents have no event catalog")

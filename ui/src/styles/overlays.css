@@ -8,6 +8,10 @@
     place-items: center;
     animation: ss-fade-in 0.2s ease-out;
   }
+  /* On a page that is already near black, the light mode's scrim hardly shows. */
+  :root.dark .ss-scrim {
+    background: rgba(0, 0, 0, 0.56);
+  }
   /* The backdrop darkens first; closing, it lightens as the dialog shrinks back (dialogGhost in lib/exitGhost.ts). */
   @keyframes ss-fade-in {
     from {
@@ -68,6 +72,52 @@
   /* Children keep their height so a long body scrolls instead of squashing (and clipping) its lists */
   .ss-dlg .db > * {
     flex-shrink: 0;
+  }
+  /* Choices on the left, the file they change on the right. Each side scrolls by itself. The file takes
+     what the choices leave; in a narrow window both sides shrink together. */
+  .ss-pair {
+    display: grid;
+    grid-template-columns: min(500px, 48.8%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    margin-top: 14px;
+    min-height: 0;
+    border-top: var(--sep);
+  }
+  .ss-pair > .l {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    padding: 20px 22px;
+    overflow-y: auto;
+  }
+  .ss-pair > .r {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--sunken);
+    border-left: var(--sep);
+    overflow-y: auto;
+  }
+  .ss-pair > :is(.l, .r) > * {
+    flex-shrink: 0;
+  }
+  .ss-pair.one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (max-width: 767px) {
+    .ss-pair {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+      overflow-y: auto;
+    }
+    .ss-pair > :is(.l, .r) {
+      overflow-y: visible;
+    }
+    .ss-pair > .r {
+      border-left: 0;
+      border-top: var(--sep);
+    }
   }
   /* A dialog's section list: each entry names a section and says what it holds now, like the sidebar's .ss-nv. */
   .ss-secnav {
@@ -272,6 +322,16 @@
   :root.dark .ss-tip {
     background: var(--line-2);
     color: var(--ink);
+    box-shadow: var(--sh-float);
+  }
+  /* A tip that lists things is a small card, like the box it is about. */
+  .ss-tip.card,
+  :root.dark .ss-tip.card {
+    padding: 9px 12px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-inner);
     box-shadow: var(--sh-float);
   }
   .ss-top {

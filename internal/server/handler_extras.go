@@ -14,6 +14,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/instructions"
 	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -201,15 +202,15 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 				// A transform extension renames output (e.g. .md → .toml), so
 				// resolve its output_ext to compare against the right target
 				// filenames — otherwise status is always reported as drift.
-				outputExt := ""
+				var spec *syncpkg.ExtensionSpec
 				if t.Extension != "" {
-					if spec, serr := s.resolveExtensionSpec(t.Extension); serr == nil && spec != nil {
-						outputExt = spec.OutputExt
-					} else if serr != nil {
+					var serr error
+					spec, serr = s.resolveExtensionSpec(t.Extension)
+					if serr != nil {
 						log.Printf("warning: extension %q for extra %q could not be resolved (%v); sync status may be inaccurate", t.Extension, extra.Name, serr)
 					}
 				}
-				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, outputExt)
+				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, spec)
 			}
 
 			entry.Targets = append(entry.Targets, ti)
@@ -282,6 +283,10 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 		if isProjectMode {
 			sourceDir = config.ResolveExtrasSourceDirProject(extra, projectExtrasParent, projectRoot)
 		} else {
+			if err := config.ValidateGlobalExtraSource(extra); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
 		}
 		if extra.File != "" {
@@ -310,22 +315,22 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 			// Transform extensions use copy semantics; resolve through the shared
 			// resolver so the diff isn't computed against the merge default. On an
 			// invalid (non-copy) mode, leave m as-is — sync surfaces that error.
-			// Resolve output_ext too, so the diff compares against the transformed
+			// Resolve the extension too, so the diff compares against the transformed
 			// target filenames (e.g. .md → .toml) instead of reporting false drift.
-			outputExt := ""
+			var spec *syncpkg.ExtensionSpec
 			if t.Extension != "" {
 				if resolved, modeErr := syncpkg.ResolveExtensionMode(t.Mode); modeErr == nil {
 					m = resolved
 				}
-				if spec, serr := s.resolveExtensionSpec(t.Extension); serr == nil && spec != nil {
-					outputExt = spec.OutputExt
-				} else if serr != nil {
+				var serr error
+				spec, serr = s.resolveExtensionSpec(t.Extension)
+				if serr != nil {
 					log.Printf("warning: extension %q for extra %q could not be resolved (%v); diff may report false drift", t.Extension, extra.Name, serr)
 				}
 			}
 
 			targetPath := resolveExtrasTargetPath(projectRoot, t.Path)
-			items := buildExtrasDiffItems(files, sourceDir, targetPath, m, t.Flatten, outputExt)
+			items := buildExtrasDiffItems(files, sourceDir, targetPath, m, t.Flatten, spec)
 			synced := len(items) == 0
 
 			out = append(out, extrasDiffEntry{
@@ -363,22 +368,31 @@ func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot strin
 }
 
 // buildExtrasDiffItems returns the list of files that differ between source and
-// target. When outputExt is non-empty a transform extension is in effect, so
-// the expected target file carries the transformed extension (e.g. foo.md →
-// foo.toml) — matching sync and status, which otherwise reports false drift.
-func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, outputExt string) []extrasDiffItem {
+// target. With spec set, a transform extension is in effect: the expected target
+// file carries the transformed extension (e.g. foo.md → foo.toml) and is checked
+// against what sync recorded, as CheckSyncStatus does for the list.
+func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, spec *syncpkg.ExtensionSpec) []extrasDiffItem {
 	if mode == "symlink" {
 		return extraDirLinkItems(sourceDir, targetDir)
 	}
+	if syncpkg.LeftSymlinkMode(mode, targetDir, sourceDir) {
+		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.FolderLinkReason}}
+	}
 	var items []extrasDiffItem
 	seen := make(map[string]bool)
+	var converted func(rel, srcPath string) bool
+	if spec != nil {
+		converted = syncpkg.ConvertedFileMatches(targetDir)
+	}
 
 	for _, rel := range sourceFiles {
 		tgtRel, ok := syncpkg.FlattenRel(rel, flatten, seen)
 		if !ok {
 			continue
 		}
-		tgtRel = syncpkg.ApplyOutputExt(tgtRel, outputExt)
+		if spec != nil {
+			tgtRel = syncpkg.ApplyOutputExt(tgtRel, spec.OutputExt)
+		}
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
 
@@ -393,11 +407,17 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 			continue
 		}
 
+		isLink := utils.IsLinkMode(targetFile, info.Mode())
+		current := isLink && mode == "merge" && syncpkg.ExtraLinkCurrent(targetFile, sourceDir, sourceFile)
+		if isLink && !current && syncpkg.KeepsLink(targetFile, sourceDir, sourceFile) {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.ForeignExtraLinkReason})
+			continue
+		}
+
 		switch mode {
 		case "merge":
-			if utils.IsLinkMode(targetFile, info.Mode()) {
-				link, readErr := utils.ResolveLinkTarget(targetFile)
-				if readErr != nil || link != filepath.Clean(sourceFile) {
+			if isLink {
+				if !current {
 					items = append(items, extrasDiffItem{
 						Action: "update",
 						File:   rel,
@@ -418,7 +438,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 					File:   rel,
 					Reason: "not a regular file",
 				})
-			} else if outputExt == "" && !filesEqual(sourceFile, targetFile) {
+			} else if spec != nil && !converted(tgtRel, sourceFile) || spec == nil && !filesEqual(sourceFile, targetFile) {
 				items = append(items, extrasDiffItem{
 					Action: "update",
 					File:   rel,
@@ -553,8 +573,26 @@ func (s *Server) handleExtrasCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Build ExtraConfig
+	if !s.requireAbsoluteGlobalPath(w, body.Source) {
+		return
+	}
+	if !s.IsProjectMode() && body.Source != "" {
+		resolved, err := config.ResolveGlobalPath(body.Source)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		body.Source = resolved
+	}
 	extra := config.ExtraConfig{Name: body.Name, Source: body.Source, File: body.File}
 	for _, t := range body.Targets {
+		if t.Path == "" {
+			writeError(w, http.StatusBadRequest, "target path is required")
+			return
+		}
+		if !s.requireAbsoluteGlobalPath(w, t.Path) {
+			return
+		}
 		et := config.ExtraTargetConfig{Path: t.Path, Mode: t.Mode, Flatten: t.Flatten, Extension: t.Extension, As: t.As}
 		et.Normalize()
 		extra.Targets = append(extra.Targets, et)
@@ -655,13 +693,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.RLock()
-	var validationErr error
-	if s.IsProjectMode() {
-		validationErr = s.projectCfg.ValidateExtras(s.projectRoot)
-	} else {
-		validationErr = s.cfg.ValidateExtras()
-	}
-	if validationErr != nil {
+	if validationErr := s.validateExtra(); validationErr != nil {
 		s.mu.RUnlock()
 		if !writeExtraTargetConflict(w, validationErr, body.Name) {
 			writeError(w, http.StatusBadRequest, validationErr.Error())
@@ -747,13 +779,6 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 // syncExtrasMatching syncs the extras whose name match accepts.
 func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force bool) []extraSyncResult {
 	projectRoot := s.projectRoot
-	source := s.cfg.EffectiveSkillsSource()
-	extrasSource := s.cfg.EffectiveExtrasSource()
-	var projectExtrasParent string
-	if s.IsProjectMode() {
-		projectExtrasParent = s.projectCfg.EffectiveExtrasSource(s.projectRoot)
-	}
-
 	opts := syncpkg.ExtraRunOptions{
 		DryRun:           dryRun,
 		Force:            force,
@@ -763,6 +788,7 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 	}
 	// Global sync also covers the extras declared inside projects.
 	extras := s.syncedExtras()
+	opts.CheckDir = config.NewExtraDirectoryCheck(extras, s.extrasSourceDir, opts.ResolvePath)
 	for _, extra := range extras {
 		if extra.Name == config.AgentsExtraName {
 			opts.AgentTargetPaths = s.extrasAgentTargetPaths()
@@ -776,13 +802,7 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 		if !match(extra.Name) {
 			continue
 		}
-		var sourceDir string
-		if projectRoot != "" {
-			sourceDir = config.ResolveExtrasSourceDirProject(extra, projectExtrasParent, projectRoot)
-		} else {
-			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
-		}
-
+		sourceDir := s.extrasSourceDir(extra)
 		run := syncpkg.RunExtraTargets(extra, sourceDir, opts)
 		result := extraSyncResult{
 			Name:    extra.Name,
@@ -917,6 +937,13 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 				if err := changeExtraTarget(extra, &extras[i].Targets[j], body.Mode, body.Flatten, body.Extension); err != nil {
 					writeError(w, http.StatusBadRequest, err.Error())
 					return
+				}
+				if body.Mode == "import" {
+					if err := s.validateExtra(name); err != nil {
+						extras[i].Targets[j] = t
+						writeError(w, http.StatusBadRequest, err.Error())
+						return
+					}
 				}
 
 				found = true
@@ -1112,6 +1139,9 @@ func (s *Server) handleExtrasAddTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "extra not found: "+name)
 		return
 	}
+	if !s.requireAbsoluteGlobalPath(w, body.Path) {
+		return
+	}
 	newPath := filepath.Clean(resolveExtrasTargetPath(s.projectRoot, body.Path))
 	for _, t := range extras[idx].Targets {
 		if filepath.Clean(resolveExtrasTargetPath(s.projectRoot, t.Path)) == newPath {
@@ -1220,8 +1250,7 @@ func (s *Server) handleExtrasRemoveTarget(w http.ResponseWriter, r *http.Request
 	}
 
 	if extra := extras[idx]; extra.File != "" {
-		t := extra.Targets[tIdx]
-		f := syncpkg.NewExtraFile(s.extrasSourceDir(extra), extra.File, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, t.Mode)
+		f := instructions.ExtraFile(extra, tIdx, s.instructionsResolver())
 		if _, err := syncpkg.RestoreExtraTarget(f); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to restore target: "+err.Error())
 			return

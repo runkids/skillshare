@@ -386,6 +386,7 @@ func setupGlobalBundleHome(t *testing.T, extraConfig string) (string, string, st
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
 	t.Setenv("SKILLSHARE_CONFIG", cfgPath)
@@ -509,5 +510,156 @@ func TestCLI_CheckPointsAtAPluginUnpackedIntoItsOwnName(t *testing.T) {
 	})
 	if !strings.Contains(out, "skillshare plugin check demo-bundle") {
 		t.Fatalf("check demo-bundle did not point at plugin check:\n%s", out)
+	}
+}
+
+func TestPluginNamedTarget(t *testing.T) {
+	t.Run("global", func(t *testing.T) {
+		_, skills, _ := setupGlobalBundleHome(t, "")
+		testPluginNamedTarget(t, "-g", "cursor", skills, filepath.Join(os.Getenv("HOME"), ".cursor/plugins/local/demo-bundle"))
+	})
+	t.Run("project", func(t *testing.T) {
+		setupGlobalBundleHome(t, "")
+		root := t.TempDir()
+		t.Chdir(root)
+		writeTestFile(t, root, ".skillshare/config.yaml", "targets:\n  - antigravity\n")
+		testPluginNamedTarget(t, "-p", "antigravity", filepath.Join(root, ".skillshare/skills"), filepath.Join(root, ".agents/plugins/demo-bundle"))
+	})
+}
+
+func testPluginNamedTarget(t *testing.T, scope, target, skills, native string) {
+	t.Helper()
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	writeTestFile(t, repo, "."+target+"-plugin/plugin.json", `{"name":"demo-bundle","version":"1.0.0","description":"Demo"}`)
+	run := func(args ...string) string {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() {
+			err = cmdPlugin(append(args, scope, "--json"))
+		})
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return out
+	}
+	run("add", repo, "--target", target)
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	const skill = "skills/alpha/SKILL.md"
+	original := readFileString(t, filepath.Join(repo, skill))
+	writeTestFile(t, repo, skill, original+"Updated\n")
+
+	for _, args := range [][]string{
+		{"check", "demo-bundle"},
+		{"update", "demo-bundle", "--dry-run"},
+		{"update", "demo-bundle"},
+	} {
+		out := run(append(args, "--target", target)...)
+		if !strings.Contains(out, `"target":"`+target+`"`) {
+			t.Errorf("%v: expected native plugin, got %s", args, out)
+		}
+	}
+	if out := run("check", "demo-bundle", "--target", target); !strings.Contains(out, `"action":"noop"`) {
+		t.Errorf("expected native plugin to be current, got %s", out)
+	}
+	if out := run("check", "demo-bundle"); !strings.Contains(out, `"status":"update_available"`) {
+		t.Errorf("expected a pending bundle update, got %s", out)
+	}
+	if got := readFileString(t, filepath.Join(native, skill)); got != original+"Updated\n" {
+		t.Errorf("native plugin skill = %q", got)
+	}
+	run("remove", "demo-bundle")
+	for _, action := range []string{"check", "update"} {
+		var err error
+		captureStdout(t, func() {
+			err = cmdPlugin([]string{action, "demo-bundle", "--target", target, "--revision", "stale", scope, "--json"})
+		})
+		if err == nil {
+			t.Errorf("%s with a stale native revision succeeded after removal", action)
+		}
+	}
+	if got := readFileString(t, filepath.Join(skills, "alpha/SKILL.md")); got != original {
+		t.Errorf("unpacked skill = %q", got)
+	}
+}
+
+// Removing a native plugin from its last target keeps its plugins: entry
+// without targets, so the unpacked plugin is the only one left to update.
+func TestPluginNamedTarget_NativeWithoutTargets(t *testing.T) {
+	_, skills, _ := setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	writeTestFile(t, repo, ".cursor-plugin/plugin.json", `{"name":"demo-bundle","version":"1.0.0","description":"Demo"}`)
+	run := func(args ...string) string {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() {
+			err = cmdPlugin(append(args, "-g", "--json"))
+		})
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return out
+	}
+	run("add", repo, "--target", "cursor")
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	run("remove", "demo-bundle", "--target", "cursor")
+	const skill = "skills/alpha/SKILL.md"
+	updated := readFileString(t, filepath.Join(repo, skill)) + "Updated\n"
+	writeTestFile(t, repo, skill, updated)
+
+	if out := run("check", "demo-bundle", "--target", "cursor"); !strings.Contains(out, `"status":"update_available"`) {
+		t.Errorf("expected a pending bundle update, got %s", out)
+	}
+	run("update", "demo-bundle", "--target", "cursor")
+	if got := readFileString(t, filepath.Join(skills, "alpha/SKILL.md")); got != updated {
+		t.Errorf("unpacked skill = %q, want the updated source", got)
+	}
+}
+
+func TestPluginRemoveMissingAccountKeepsBundle(t *testing.T) {
+	cfg, skills, _ := setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	run := func(args ...string) {
+		t.Helper()
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin(append(args, "-g", "--json")) })
+		if err != nil {
+			t.Fatalf("%v: %v\\n%s", args, err, out)
+		}
+	}
+	run("unpack", repo, "--all-skills", "--no-mcp")
+	writeTestFile(t, filepath.Dir(cfg), filepath.Base(cfg), readFileString(t, cfg)+`
+plugins:
+  version: 2
+  packages:
+    demo-bundle:
+      bindings:
+        work: {imported: true}
+`)
+	run("remove", "demo-bundle", "--target", "work")
+	if strings.Contains(readFileString(t, cfg), "work:") {
+		t.Error("binding was not removed")
+	}
+	if _, err := os.Stat(filepath.Join(skills, "alpha/SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPluginCheckMissingBundleSource(t *testing.T) {
+	setupGlobalBundleHome(t, "")
+	repo := makeCLIBundleFixture(t, "1.0.0")
+	captureStdout(t, func() {
+		if err := cmdPlugin([]string{"unpack", repo, "--all-skills", "--no-mcp", "-g", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := os.Rename(repo, filepath.Join(t.TempDir(), "gone")); err != nil {
+		t.Fatal(err)
+	}
+	for _, flag := range []string{"--no-tui", "--json"} {
+		var err error
+		out := captureStdout(t, func() { err = cmdPlugin([]string{"check", flag, "-g"}) })
+		if err == nil || !strings.Contains(out, "demo-bundle") || flag == "--json" && !json.Valid([]byte(out)) {
+			t.Fatalf("%s: %s %v", flag, out, err)
+		}
 	}
 }

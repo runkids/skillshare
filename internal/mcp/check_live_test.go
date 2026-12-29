@@ -39,7 +39,19 @@ func TestMCPLiveHelperServer(t *testing.T) {
 		fmt.Fprintln(os.Stderr, "API_TOKEN was not passed")
 		os.Exit(4)
 	}
+	starts := 0
+	if path := os.Getenv("MCP_LIVE_STARTS"); path != "" {
+		seen, _ := os.ReadFile(path)
+		starts = len(seen) + 1
+		_ = os.WriteFile(path, append(seen, 'x'), 0600)
+	}
 	switch mode {
+	case "crash-then-hang":
+		if starts > 1 {
+			time.Sleep(time.Minute)
+		}
+		fmt.Fprintln(os.Stderr, "boom")
+		os.Exit(3)
 	case "crash":
 		fmt.Fprintf(os.Stderr, "starting\nfatal: token %s rejected\n", os.Getenv("API_TOKEN"))
 		os.Exit(3)
@@ -73,11 +85,25 @@ func TestMCPLiveHelperServer(t *testing.T) {
 			os.Exit(6)
 		}
 		switch {
+		case mode == "strict-slow" && msg.Method == "server/discover":
+			// A slow start: the probe has sent initialize too before this request is read.
+			scanner.Scan()
+			fallthrough
+		case mode == "strict" && msg.Method == "server/discover":
+			fmt.Fprintln(os.Stderr, "expect initialized request")
+			os.Exit(1)
+		case mode == "modern-crash" && msg.Method == "server/discover":
+			fmt.Fprintln(os.Stderr, "boom")
+			os.Exit(3)
+		case mode == "modern-crash" && msg.Method == "initialize":
+			_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]any{"code": -32601, "message": "Method not found"}})
+		case mode == "crash-on-tools" && msg.Method == "tools/list":
+			os.Exit(3)
 		case mode == "pinned" && msg.Method == "tools/list":
 			var tools []map[string]any
 			_ = json.Unmarshal([]byte(os.Getenv("MCP_LIVE_TOOLS")), &tools)
 			reply(msg.ID, map[string]any{"resultType": "complete", "tools": tools})
-		case (mode == "modern" || mode == "pinned" || mode == "paged") && msg.Method == "server/discover":
+		case (mode == "modern" || mode == "pinned" || mode == "paged" || mode == "crash-on-tools") && msg.Method == "server/discover":
 			reply(msg.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"}, "capabilities": map[string]any{"tools": map[string]any{}},
 				"_meta": map[string]any{"io.modelcontextprotocol/serverInfo": map[string]string{"name": "helper", "version": "1.2.3"}}})
 		case (mode == "paged" || mode == "paged-legacy") && msg.Method == "tools/list":
@@ -248,6 +274,50 @@ func TestLiveStdioFallsBackWhenDiscoverIsUnanswered(t *testing.T) {
 	}
 	if live, f := liveOf(t, report); live == nil || live.ProtocolVersion != "2025-11-25" {
 		t.Fatalf("live = %+v, finding = %+v", live, f)
+	}
+}
+
+func TestLiveStdioRestartsServerThatExitsOnDiscover(t *testing.T) {
+	for mode, timeout := range map[string]time.Duration{"strict": 10 * time.Second, "strict-slow": 3 * time.Second} {
+		t.Run(mode, func(t *testing.T) {
+			report, err := checkService(t, liveConfig(mode, nil)).Check(liveCheck(timeout, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			live, f := liveOf(t, report)
+			if live == nil || live.ProtocolVersion != "2025-11-25" || live.Tools != 3 || f.Level != "info" || !report.Servers[0].OK {
+				t.Fatalf("live = %+v, finding = %+v", live, f)
+			}
+		})
+	}
+}
+
+// A crash says more than a second start that runs out of time, or that has no initialize.
+func TestLiveStdioKeepsTheFirstExitWhenTheRestartSaysLess(t *testing.T) {
+	for _, mode := range []string{"crash-then-hang", "modern-crash"} {
+		t.Run(mode, func(t *testing.T) {
+			starts := filepath.Join(t.TempDir(), "starts")
+			report, err := checkService(t, liveConfig(mode, map[string]string{"MCP_LIVE_STARTS": starts})).Check(liveCheck(3*time.Second, tokenEnv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, f := liveOf(t, report)
+			if seen, _ := os.ReadFile(starts); len(seen) != 2 || f.Level != "error" || !strings.Contains(f.Message, "exit status 3") || !strings.Contains(f.Message, "boom") {
+				t.Fatalf("starts = %q, finding = %+v", seen, f)
+			}
+		})
+	}
+}
+
+func TestLiveStdioDoesNotRestartServerThatAnswered(t *testing.T) {
+	starts := filepath.Join(t.TempDir(), "starts")
+	report, err := checkService(t, liveConfig("crash-on-tools", map[string]string{"MCP_LIVE_STARTS": starts})).Check(liveCheck(10*time.Second, tokenEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, f := liveOf(t, report)
+	if seen, _ := os.ReadFile(starts); len(seen) != 1 || f.Level != "error" || !strings.Contains(f.Message, "exit status 3") {
+		t.Fatalf("starts = %q, finding = %+v", seen, f)
 	}
 }
 

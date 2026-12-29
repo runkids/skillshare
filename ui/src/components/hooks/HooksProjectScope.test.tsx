@@ -346,6 +346,28 @@ describe('project row preview', () => {
     expect(onRemoved).not.toHaveBeenCalled();
   });
 
+  it('lists pending changes a line per hook, under the project they are written to', () => {
+    wrap(
+      <HooksSyncBox
+        plan={{
+          ...plan([]),
+          blocked: false,
+          changes: [
+            change({ target: 'claude', name: 'fmt', root: APP, action: 'add' }),
+            change({ target: 'claude', name: 'fmt', action: 'add' }),
+            change({ target: 'codex', name: 'fmt', action: 'add' }),
+          ],
+        }}
+      />,
+    );
+    const lines = screen.getAllByText('fmt');
+    expect(lines).toHaveLength(2);
+    expect(lines[0].parentElement).toHaveTextContent('2 targets');
+    const project = screen.getByTitle(APP);
+    expect(lines[0].compareDocumentPosition(project)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(project.compareDocumentPosition(lines[1])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('offers no Codex trust in a project, even with a Codex hook', () => {
     wrap(
       <HooksSyncBox
