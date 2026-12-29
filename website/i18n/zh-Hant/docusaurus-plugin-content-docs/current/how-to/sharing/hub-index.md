@@ -225,6 +225,8 @@ source:     _team/frontend-skill
 
 這可以避免相對路徑被誤判為 GitHub 簡寫（`owner/repo`）。
 
+如果資料夾名稱包含點號，其中的 skill 會寫成 `./team.one/skill`，因為 `team.one/skill` 會被當成主機名稱。
+
 ### 將 Source 釘選到 Tag 或 Commit
 
 要把某個項目釘選到特定版本，請使用在路徑中帶有 ref 的網頁 URL。位於 `tree/` 或 `blob/`（GitHub）、`-/tree/` 或 `-/blob/`（GitLab），或 `src/`（Bitbucket）之後的 branch、tag 或 commit SHA 會作為安裝的 ref，效果與 `install --branch` 相同：

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type BatchToggleResult, type Skill } from '../api/client';
 import { invalidate } from '../lib/queryEvents';
 import { queryKeys } from '../lib/queryKeys';
+import { resourceId } from '../lib/resourceNames';
 
 type One = { s: Skill; disable: boolean };
 type Many = { names: string[]; enable: boolean; kind: Skill['kind'] };
@@ -35,8 +36,8 @@ export function useResourceToggle(feedback: Feedback) {
         list && {
           ...list,
           resources: list.resources.map((s) => {
-            if (s.kind !== kind || !selected.has(s.flatName)) return s;
-            previous.set(s.flatName, s.disabled);
+            if (s.kind !== kind || !selected.has(resourceId(s))) return s;
+            previous.set(resourceId(s), s.disabled);
             return { ...s, disabled };
           }),
         },
@@ -49,8 +50,8 @@ export function useResourceToggle(feedback: Feedback) {
           list && {
             ...list,
             resources: list.resources.map((s) =>
-              s.kind === kind && failed.has(s.flatName) && previous.has(s.flatName)
-                ? { ...s, disabled: previous.get(s.flatName) }
+              s.kind === kind && failed.has(resourceId(s)) && previous.has(resourceId(s))
+                ? { ...s, disabled: previous.get(resourceId(s)) }
                 : s,
             ),
           },
@@ -69,8 +70,10 @@ export function useResourceToggle(feedback: Feedback) {
   const toggleOne = useMutation({
     scope,
     mutationFn: ({ s, disable }: One) =>
-      optimistic(s.kind, [s.flatName], disable, () =>
-        disable ? api.disableResource(s.flatName, s.kind) : api.enableResource(s.flatName, s.kind),
+      optimistic(s.kind, [resourceId(s)], disable, () =>
+        disable
+          ? api.disableResource(resourceId(s), s.kind)
+          : api.enableResource(resourceId(s), s.kind),
       ),
     onSuccess: (_, input) => feedback.onOne(input),
     onError: feedback.onError,

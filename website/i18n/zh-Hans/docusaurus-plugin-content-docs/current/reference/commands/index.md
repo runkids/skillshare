@@ -23,7 +23,7 @@ skillshare 全部命令的完整参考。
 | 一次性为每个工具设置 MCP server | [`mcp`](./mcp.md) |
 | 在受支持的工具间管理完整的插件 | [`plugin`](./plugin.md) |
 | 管理非 Skill 资源（rules、commands） | [`extras`](./extras.md) |
-| 管理单文件 `.md` Agent | 大多数命令都支持 `agents` 或 `--kind agent` — 参见 [Agents](/docs/understand/agents) |
+| 管理单文件 `.md` Agent | 大多数命令支持 `agents`；`install`、`enable` 和 `disable` 使用 `--kind agent` — 参见 [Agents](/docs/understand/agents) |
 | 查看哪些 Skill 占用最多上下文 token | [`analyze`](./analyze.md) |
 | 修复问题 | [`doctor`](./doctor.md) |
 | 在我的 shell 中启用 Tab 补全 | [`completion`](./completion.md) |

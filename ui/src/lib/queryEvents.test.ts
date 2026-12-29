@@ -26,6 +26,7 @@ const cached = {
   gitStatus: k.gitStatus,
   gitBranches: k.gitBranches,
   auditRules: k.audit.rules,
+  auditSkill: k.audit.skillOfKind('a', 'skill'),
   auditCompiled: k.audit.compiled,
   log: k.log('ops', 10),
   logStats: k.logStats('ops'),
@@ -37,8 +38,12 @@ const cached = {
   extrasExtensions: k.extrasExtensions,
   extensions: k.extensions,
   extrasDiff: k.extrasDiff(),
-  memory: k.memory.list(''),
+  memory: k.memory.list,
   memoryOverview: k.memory.overview,
+  memoryRecall: k.memory.recall('docker', false),
+  memoryDoctor: k.memory.doctor,
+  memoryBrief: k.memory.brief('docker', 2000, true, []),
+  memoryHandoffs: k.memory.handoffs,
   instructions: k.instructions.shared,
   targetFiles: k.targetFiles.list('claude'),
   targetFile: k.targetFiles.content('claude', 'a.md'),
@@ -56,6 +61,7 @@ const cached = {
   pluginCheck: k.pluginCheck,
   bundles: k.bundles,
   bundleCheck: k.bundleCheck,
+  hubConfig: k.hubConfig,
   hubDrafts: k.hub.drafts,
   hubDraft1: k.hub.draft('1'),
   hubDraft2: k.hub.draft('2'),
@@ -69,11 +75,39 @@ type Label = keyof typeof cached;
 const S: Label[] = ['skills', 'skill'];
 const T: Label[] = ['targets', 'targetsAvailable'];
 const X: Label[] = ['extras', 'extrasExtensions'];
+const N: Label[] = [
+  'memory',
+  'memoryOverview',
+  'memoryRecall',
+  'memoryDoctor',
+  'memoryBrief',
+  'memoryHandoffs',
+];
 const M: Label[] = ['mcp', 'mcpRender', 'mcpCosts'];
 const H: Label[] = ['hooks', 'hooksCatalog'];
 const P: Label[] = ['plugins', 'pluginPackages', 'pluginCheck'];
 const SM: Label[] = ['syncMatrix', 'syncMatrixClaude'];
 const TARGETS: Label[] = [...T, 'projects', 'config', 'overview', 'diff', 'syncMatrix'];
+const CONFIG_READS: Label[] = [
+  'bundles',
+  ...P,
+  'policy',
+  'version',
+  'config',
+  ...M,
+  'overview',
+  ...T,
+  'projects',
+  ...S,
+  ...X,
+  'extrasDiff',
+  'diff',
+  'syncMatrix',
+  'doctor',
+  'instructions',
+  ...N,
+  'fileBackups',
+];
 
 const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = {
   skillsChanged: [...S, 'overview', 'diff', 'version', 'doctor'],
@@ -85,7 +119,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   skillsUninstalled: [...S, 'overview', 'trash', ...SM, 'diff', 'version', 'doctor', 'bundles'],
   trashChanged: ['trash', ...S, ...SM, 'version', 'doctor', 'bundles'],
   skillSyncChanged: [...S, ...SM, 'version'],
-  skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor'],
+  skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor', 'skillignore', 'agentignore'],
   skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude'],
   sourceLinked: [...S, 'overview', 'config', 'diff', 'syncMatrix', 'version'],
   sourceUnlinked: [
@@ -114,45 +148,22 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   targetFilesChanged: { args: ['claude'], stale: ['targetFiles', 'targetFile'] },
   targetFileRemoved: { args: ['claude'], stale: ['targetFiles'] },
 
-  configSaved: [
-    'bundles',
-    ...P,
-    'policy',
-    'version',
-    'config',
-    ...M,
-    'overview',
-    ...T,
-    ...S,
-    ...X,
-    'extrasDiff',
-    'diff',
-    'syncMatrix',
-    'doctor',
-    'instructions',
-    'memory',
-    'memoryOverview',
-  ],
+  configSaved: CONFIG_READS,
   updatePolicyChanged: ['version', 'doctor'],
   settingsSaved: ['policy', 'config', 'version', 'doctor'],
   skillignoreSaved: ['skillignore', 'diff', 'overview', ...S, 'doctor', 'version'],
   agentignoreSaved: ['agentignore', 'diff', 'overview', ...S, 'doctor'],
   extensionsChanged: ['extensions', 'extrasExtensions'],
   auditRulesChanged: ['auditRules', 'auditCompiled'],
+  auditFindingAccepted: ['auditSkill', 'log'],
 
-  extrasChanged: [...X, 'extrasDiff', 'config', 'overview', 'memory', 'memoryOverview'],
+  extrasChanged: [...X, 'extrasDiff', 'config', 'overview', ...N],
   projectExtrasChanged: [...X, 'extrasDiff', 'projects', 'config', 'overview'],
-  instructionsChanged: ['instructions', ...X, 'extrasDiff', 'config', 'memory', 'memoryOverview'],
-  managedFilesChanged: [
-    'fileBackups',
-    'instructions',
-    'memory',
-    'memoryOverview',
-    ...S,
-    'skillFile',
-  ],
-  memoryNotesChanged: ['memory', 'memoryOverview', ...X, 'fileBackups'],
-  memoryRefreshed: ['memory', 'memoryOverview'],
+  instructionsChanged: ['instructions', ...X, 'extrasDiff', 'config', ...N],
+  managedFilesChanged: [...CONFIG_READS, 'skillFile'],
+  memoryNotesChanged: [...N, ...X, 'fileBackups'],
+  memoryRefreshed: N,
+  memoryHandoffsChanged: ['fileBackups', 'memoryHandoffs', 'memoryBrief'],
 
   mcpChanged: [...M, 'config', 'bundles'],
   mcpSynced: [...M, 'log'],
@@ -192,6 +203,8 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
     ...S,
     'overview',
     'config',
+    'skillignore',
+    'agentignore',
     ...T,
     'diff',
     'version',
@@ -200,6 +213,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   sourceDiscarded: Object.keys(cached) as Label[],
   appUpgraded: ['version'],
 
+  hubAdded: ['hubConfig'],
   hubDraftsChanged: ['hubDrafts'],
   hubDraftReverted: { args: ['1'], stale: ['hubDraft1'] },
 };

@@ -148,3 +148,21 @@ func TestNoPolicyKeepsRefusals(t *testing.T) {
 		t.Fatalf("CheckMoveOut without policy = %v, want ErrLink", err)
 	}
 }
+
+// The link to a folder outside the source stays, also when the folder is empty.
+func TestRemoveEmptyParents_KeepsFollowedLink(t *testing.T) {
+	source, ext := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(ext, "grp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(ext, filepath.Join(source, "_f")); err != nil {
+		t.Fatal(err)
+	}
+	RemoveEmptyParents(source, filepath.Join(source, "_f", "grp", "one"), sourcewalk.NewFollow(source, nil))
+	if _, err := os.Lstat(filepath.Join(ext, "grp")); !os.IsNotExist(err) {
+		t.Errorf("the emptied group is left: %v", err)
+	}
+	if _, err := os.Readlink(filepath.Join(source, "_f")); err != nil {
+		t.Errorf("the link is gone: %v", err)
+	}
+}

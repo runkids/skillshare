@@ -53,12 +53,26 @@ func ParseMode(s string) (string, error) {
 // Each rule names example facts with %s; the examples depend on the scope so a
 // project decision has one destination when an agent reads both blocks.
 const (
-	passiveRule     = "Update these notes only when the user requests it. When you notice something worth keeping, such as %s, say so in one line so the user can ask you to save it."
-	activeRule      = "A fact that will still matter in later sessions belongs here, not in this tool's own memory: %s. Use tool-specific memory only for things that matter to this tool alone. Skip one-off task details, guesses, and anything the repository already records. When you are unsure whether something is worth keeping, propose the note to the user and save it only if they agree.\n\nA fact that fits in one or two sentences goes directly under `## Notes` in `INDEX.md` as one bullet. Only a note that needs several paragraphs gets its own kebab-case `.md` file: first line `# Title`, then the fact and why, plus a `- [Title](file.md)` line with a short hook in `INDEX.md`. A lesson from a failure goes under a new heading in `LEARNED.md` with its date, context, conclusion, and evidence. Before writing, search the existing notes and update or remove them instead of adding a duplicate. Never record secrets."
-	recordRule      = "When saving a decision or lesson, include the date, why it matters, and an available source or evidence (such as a user request, file, command result, or link). Distinguish confirmed facts from assumptions; do not invent dates or sources. Keep this in ordinary Markdown, without requiring a metadata schema. After a successful write, tell the user in one line what was saved or updated, whether it belongs to project or shared memory, and the saved file path. Never report a failed write as saved.\n\nWhen repeated corrections or conflicting notes reveal a useful review opportunity, suggest a session retrospective or Dreaming once in one short line. Use the Skillshare skill's memory-review reference when available, or ask for the scoped Memory tools prompt. Do not start the review without a request; propose concrete paths and edits for approval before changing reviewed notes."
+	passiveRule = "Update these notes only when the user requests it. When you notice something worth keeping, such as %s, say so in one line so the user can ask you to save it."
+	activeRule  = "Save facts that later sessions will need here, not in this tool's own memory: %s. Keep tool-specific memory for things only this tool needs. Skip one-off task details, guesses, and anything the repository already records. If you are unsure, propose the note to the user and save it only if they agree."
+	// saveRule applies to both modes: a passive agent follows it once asked to save.
+	saveRule        = "Before saving, look for an existing note to update instead of adding a duplicate. A fact of one or two sentences is a bullet under `## Notes` in `INDEX.md`. A longer one gets its own kebab-case `.md` file, starting with `# Title` and linked from `INDEX.md`. A lesson from a failure goes under a new heading in `LEARNED.md`. Include the date, the reason and the source (a user request, file, command result or link), and mark assumptions as such. Never invent a date or source. Never record secrets. Report in one line what you saved, its scope and the file path, and only after the write succeeded."
+	reviewRule      = "If corrections repeat or notes conflict, suggest a memory review once. Start one only when asked, and get approval before changing the reviewed notes."
 	globalExamples  = "a stated user preference, a decision that applies across your projects with its reason, or a pitfall you confirmed in a tool you use"
 	projectExamples = "a decision about this project with its reason, a convention it follows, or a pitfall you confirmed in it"
 )
+
+func toolGuidance(scope string) string {
+	flag := "-g"
+	if scope == ScopeProject {
+		flag = "-p"
+	}
+	return fmt.Sprintf("To find relevant passages, run `skillshare extras memory recall \"keywords\" %s`. If the CLI is unavailable, disallowed, fails or reads another folder, search the Markdown here directly. When a note starts with `> Superseded by [...]`, follow the link and use that note instead.", flag)
+}
+
+// handoffRule is the same in both scopes: the flag depends on the work, not on
+// which block the agent read. The CLI help holds the remaining steps.
+const handoffRule = "When the user asks about a handoff, use `skillshare extras memory handoff` to list or save and `skillshare extras memory resume <id>` to read, claim or complete, with `-p` for work in this project or `-g` for work outside a single project. The global list includes projects. Read a project's handoff with `-p` from that project's folder. Use `--help` for details. Show the preview before saving, and save, claim, complete or delete only with the user's approval."
 
 // Instructions returns the managed guidance block of the given mode for the
 // memory folder at root. projectRoot is empty in global mode; in project mode
@@ -84,7 +98,12 @@ func Instructions(root, projectRoot, mode string) string {
 	} else {
 		mode = ModePassive
 	}
-	body := fmt.Sprintf("## %s\n\n%s\n\n%s Read `INDEX.md` at the start of each task; it is one short file. Open only the notes relevant to the task, and treat them as historical evidence: verify changeable claims before relying on them.\n\n%s\n\n%s", heading, where, shared, rule, recordRule)
+	body := strings.Join([]string{
+		"## " + heading,
+		where,
+		shared + " Read `INDEX.md` at the start of each task. Open only the notes relevant to the task. Notes record what was true when they were written, so verify anything that may have changed.",
+		toolGuidance(scope), rule, saveRule, handoffRule, reviewRule,
+	}, "\n\n")
 	return renderBlock(scope, mode, body, "\n")
 }
 
@@ -265,4 +284,22 @@ func splitWant(want string) (string, string, string) {
 		return "", "", ""
 	}
 	return blocks[0].scope, blocks[0].mode, blocks[0].body
+}
+
+// Remove only the marked lines. Surrounding whitespace belongs to the user.
+func removeGuidance(content, want string) (string, error) {
+	switch state := Inspect(content, want); state {
+	case StateConfigured, StateOutdated:
+		scope, _, _ := splitWant(want)
+		lines := strings.Split(content, "\n")
+		blocks, _ := parseBlocks(lines)
+		for _, b := range blocks {
+			if b.scope == scope {
+				return strings.Join(append(lines[:b.start], lines[b.end+1:]...), "\n"), nil
+			}
+		}
+	default:
+		return "", fmt.Errorf("memory guidance block is %s", state)
+	}
+	return "", fmt.Errorf("memory guidance block not found")
 }

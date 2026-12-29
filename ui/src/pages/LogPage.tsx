@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, ScrollText, Search, Trash2 } from 'lucide-react';
+import { ChevronRight, ScrollText, Search, Trash2 } from 'lucide-react';
 import { api, type LogStatsResponse } from '../api/client';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CopyButton from '../components/CopyButton';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import Pagination from '../components/Pagination';
+import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -139,6 +140,7 @@ export default function LogPage() {
   });
 
   const loading = (wantOps && ops.isPending) || (wantAudit && audit.isPending);
+  const error = (wantOps && !ops.data && ops.error) || (wantAudit && !audit.data && audit.error);
   const filtered = !!filters || !!search.trim();
   const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
   const start = Math.min(page, totalPages - 1) * pageSize;
@@ -218,16 +220,23 @@ export default function LogPage() {
         )}
       </div>
 
+      {error && (
+        <div className="ss-note bad">
+          <span className="flex-1">{error.message}</span>
+        </div>
+      )}
       {loading && entries.length === 0 ? (
         <PageSkeleton />
       ) : entries.length === 0 ? (
-        <EmptyState
-          icon={ScrollText}
-          title={filtered ? t('log.empty.filterTitle') : t('log.empty.noEntriesTitle')}
-          description={
-            filtered ? t('log.empty.filterDescription') : t('log.empty.noEntriesDescription')
-          }
-        />
+        !error && (
+          <EmptyState
+            icon={ScrollText}
+            title={filtered ? t('log.empty.filterTitle') : t('log.empty.noEntriesTitle')}
+            description={
+              filtered ? t('log.empty.filterDescription') : t('log.empty.noEntriesDescription')
+            }
+          />
+        )
       ) : (
         <>
           <div className="ss-list @container">
@@ -251,11 +260,10 @@ export default function LogPage() {
                     aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? null : id)}
                   >
-                    {expanded ? (
-                      <ChevronDown size={15} className="shrink-0 text-ink-3" />
-                    ) : (
-                      <ChevronRight size={15} className="shrink-0 text-ink-3" />
-                    )}
+                    <ChevronRight
+                      size={15}
+                      className={`shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                    />
                     {/* Narrow: the command over its time, and the details on a line of their own. */}
                     <span className="flex min-w-0 flex-1 flex-col-reverse @2xl:contents">
                       <span className="font-mono text-[12.5px] text-ink-2 @2xl:w-[128px] @2xl:shrink-0">
@@ -282,32 +290,34 @@ export default function LogPage() {
                       {duration(entry.ms)}
                     </span>
                   </button>
-                  {expanded && (
-                    <div className="ss-r fold !items-start !py-3.5 !pl-[43px]">
-                      <div className="flex min-w-0 flex-1 flex-col gap-3">
-                        {entry.msg && (
-                          <p className="text-[13px] leading-relaxed text-ink-2">{entry.msg}</p>
-                        )}
-                        {entry.args && Object.keys(entry.args).length > 0 && (
-                          <dl className="ss-kv !grid-cols-[130px_minmax(0,1fr)]">
-                            {Object.entries(entry.args).map(([k, v]) => (
-                              <div key={k} className="contents">
-                                <dt>{argLabel(k)}</dt>
-                                <dd className="break-words font-mono text-[12.5px]">
-                                  {argValue(v)}
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                        )}
+                  <Reveal open={expanded} still className="ss-rv">
+                    {expanded && (
+                      <div className="ss-r fold !items-start !py-3.5 !pl-[43px]">
+                        <div className="flex min-w-0 flex-1 flex-col gap-3">
+                          {entry.msg && (
+                            <p className="text-[13px] leading-relaxed text-ink-2">{entry.msg}</p>
+                          )}
+                          {entry.args && Object.keys(entry.args).length > 0 && (
+                            <dl className="ss-kv !grid-cols-[130px_minmax(0,1fr)]">
+                              {Object.entries(entry.args).map(([k, v]) => (
+                                <div key={k} className="contents">
+                                  <dt>{argLabel(k)}</dt>
+                                  <dd className="break-words font-mono text-[12.5px]">
+                                    {argValue(v)}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                        </div>
+                        <CopyButton
+                          value={JSON.stringify(entry, null, 2)}
+                          size={14}
+                          title={t('common.copy')}
+                        />
                       </div>
-                      <CopyButton
-                        value={JSON.stringify(entry, null, 2)}
-                        size={14}
-                        title={t('common.copy')}
-                      />
-                    </div>
-                  )}
+                    )}
+                  </Reveal>
                 </div>
               );
             })}

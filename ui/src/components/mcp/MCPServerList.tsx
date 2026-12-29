@@ -1,7 +1,7 @@
 import { scalarText } from '../../lib/scalarText';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Ellipsis, Lock, Package, Pencil } from 'lucide-react';
+import { ArrowUpRight, Ban, Ellipsis, Link2, Lock, Package, Pencil } from 'lucide-react';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import Reveal from '../Reveal';
@@ -25,6 +25,7 @@ import MCPProjectPicker from './MCPProjectPicker';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
 import SharedStatus, { type SharedLookup } from './SharedStatus';
+import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 
 interface Props {
@@ -61,6 +62,8 @@ interface Props {
   onUnsavedChange?: (unsaved: boolean) => void;
   /** mcp.targets, which a server without its own targets follows. */
   defaults?: string[];
+  /** The rows are a project's own, which follow that project's targets instead. */
+  inProject?: boolean;
   /** Drops a server's own targets so it follows the defaults; left out, it is not offered. */
   onInherit?: (name: string) => void;
   /** The unpacked plugin that owns a server, if any; its tag opens that plugin's menu. */
@@ -89,6 +92,7 @@ export default function MCPServerList({
   locked = false,
   onUnsavedChange,
   defaults = [],
+  inProject = false,
   onInherit,
   bundleOf,
 }: Props) {
@@ -170,16 +174,20 @@ export default function MCPServerList({
         const inherit = () =>
           row.server?.targets?.length ? setInheriting(row.name) : onInherit?.(row.name);
         const exposure = scalarText(row.server?.piOptions?.exposure ?? 'codemode');
-        // Pi's exposure mode in a few words; the full wording is in the title. A value Pi adds later shows as written.
-        const pi = {
-          text: t(`mcp.piExposureShort.${exposure}`, undefined, exposure),
-          title: t(`mcp.piExposure.${exposure}`, undefined, exposure),
-        };
-        // The default, also under its old name, needs no tag on the row.
+        // Tools allowed or set one by one stay reachable, so the row cannot call them hidden.
+        const partlyHidden =
+          exposure === 'hidden' &&
+          Boolean(row.server?.tools?.allow?.length || row.server?.piOptions?.toolExposure);
+        // The default, also under its old name, needs no note on the row.
         const showsExposure =
           selected.includes('pi') &&
           !row.server?.disabled &&
+          row.server?.piOptions?.enabled !== false &&
+          !partlyHidden &&
           !['codemode', 'codemode-deferred'].includes(exposure);
+        const unsynced =
+          !row.server?.disabled && row.server?.targets?.length === 0 && selected.length === 0;
+        const count = `${selected.length}/${offered.length}`;
         // A plugin's server changes from Plugins, its targets too.
         const owner = row.server ? bundleOf?.(row.name) : undefined;
         const targetPill = owner ? (
@@ -190,13 +198,13 @@ export default function MCPServerList({
             {selected.length > 0 && (
               <AgentStack targets={selected} max={6} showRest aria-hidden="true" />
             )}
-            {inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
+            {count}
             <Lock size={13} />
           </span>
         ) : (
           <TargetPill
             selected={selected}
-            text={inherits ? t('mcp.usesDefaults') : `${selected.length}/${offered.length}`}
+            text={count}
             expanded={expanded}
             label={t('mcp.chooseAgents', { name: row.name })}
             onClick={() => {
@@ -230,10 +238,6 @@ export default function MCPServerList({
                 {row.server && Object.values(row.cells).some(writes) && (
                   <span className="ss-tag warn">{t('plugins.pending')}</span>
                 )}
-                {row.server &&
-                  !row.server.disabled &&
-                  row.server.targets?.length === 0 &&
-                  selected.length === 0 && <span className="ss-tag">{t('mcp.notSynced')}</span>}
                 {row.server && users[row.name] && (
                   <span className={`ss-tag ${users[row.name].length === 0 ? 'warn' : ''}`}>
                     {users[row.name].length === 0
@@ -254,11 +258,6 @@ export default function MCPServerList({
                     {t('mcp.tools.chip', { summary: toolSummary(t, row.server.tools) })}
                   </span>
                 )}
-                {showsExposure && (
-                  <span className="ss-tag" title={pi.title}>
-                    {t('mcp.override.partExposure', { value: pi.text })}
-                  </span>
-                )}
                 {!row.server && <span className="ss-st bad">{t('mcp.removedFromSource')}</span>}
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
                   {row.server && !row.server.disabled && describeEndpoint(row.server)}
@@ -275,6 +274,22 @@ export default function MCPServerList({
                   </button>
                 )}
               </span>
+              {showsExposure && (
+                <RowNote icon={<AgentIcon target="pi" size={13} />}>
+                  {/* A value Pi adds later shows as written. */}
+                  {t(
+                    `mcp.piNote.${exposure}`,
+                    undefined,
+                    t('mcp.override.partExposure', { value: exposure }),
+                  )}
+                </RowNote>
+              )}
+              {inherits && (
+                <RowNote icon={<Link2 size={13} />}>
+                  {t(inProject ? 'mcp.followsProject' : 'mcp.followsDefaults')}
+                </RowNote>
+              )}
+              {unsynced && <RowNote icon={<Ban size={13} />}>{t('mcp.notSynced')}</RowNote>}
               {row.server && users[row.name] && users[row.name].length > 0 && (
                 <span className="truncate font-mono text-xs text-ink-3">
                   {users[row.name].map(shortenHome).join(', ')}
@@ -326,7 +341,6 @@ export default function MCPServerList({
                   selected={selected}
                   http={http}
                   disabled={disabled}
-                  tags={selected.includes('pi') && !row.server?.disabled ? { pi } : undefined}
                   onToggle={(target, on) => {
                     if (inherits)
                       setFollowed((prev) => [...prev.filter((x) => x !== row.name), row.name]);
@@ -381,6 +395,16 @@ export default function MCPServerList({
         }}
       />
     </div>
+  );
+}
+
+/** What sets a row apart from the others, said in a sentence under its name. */
+function RowNote({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-ink-2">
+      <span className="flex shrink-0">{icon}</span>
+      {children}
+    </span>
   );
 }
 

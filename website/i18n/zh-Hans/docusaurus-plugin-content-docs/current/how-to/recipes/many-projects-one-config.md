@@ -116,7 +116,7 @@ mcp:
 ## Variations
 
 - **未被工具路径覆盖的文件夹**：Target 只是一个名称加一个路径，所以对于没有任何工具的 project 路径覆盖到的文件夹，`skillshare target add project01 ~/work/project01/some/folder` 仍然有效。当这样的 Target 恰好指向某个工具的 project 路径时，仪表盘的 **Projects** 页面会提示将它转换。
-- **提交或忽略**：在 `copy` 模式下，Skillshare 还会在 Target 文件夹中写入 `.skillshare-manifest.json`，用于跟踪它复制了哪些内容。可以将它与 Skill 一起提交，或将它加入 `.gitignore`。若只想在你自己的机器上让 sync 放入的所有内容不出现在 `git status` 中，请开启 [`git_exclude`](/docs/reference/commands/project#git-exclude)。
+- **同时提交副本和清单**：在 `copy` 模式下，请将每个目标的 `.skillshare-manifest.json` 和副本一起提交，让新克隆的仓库也能更新和清理受管理的副本。仅签出时间不同不会改变 Git 已跟踪的清单。缺少清单时，sync 会将已有文件夹视为本地内容。仅当副本也只在本地使用时，才忽略清单。 若只想在你自己的机器上让 sync 放入的所有内容不出现在 `git status` 中，请开启 [`git_exclude`](/docs/reference/commands/project#git-exclude)。
 - **路径重叠警告**：如果某个项目文件夹与另一个 Target 已在使用的文件夹相同，`sync` 会打印路径重叠警告。运行 `skillshare doctor` 查看哪些 Target 共用了该路径。
 - **多个项目使用同一个 server**：如上所述使用 `global: false` 和 `use`，而不是每个项目一份副本。参见[与选定的项目共享 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。已有的副本不会被转换；请手动迁移。
 - **某个项目需要不同设置**：在该根目录的 `overrides` 下写上共享 server（例如 Pi 的 `exposure: direct`），而不是放一份副本。连接设置仍然共享。参见[只在一个项目中修改共享 server](/docs/reference/commands/mcp#override-a-shared-server)。在每个项目中都加载的 server 只能 override Pi 的 exposure；参见[只在一个项目中修改 global server 的 Pi exposure](/docs/reference/commands/mcp#override-a-global-server)。

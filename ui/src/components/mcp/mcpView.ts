@@ -56,17 +56,39 @@ const MCP_CLIENTS: Record<string, string> = { droid: 'factory', 'antigravity-cli
 export const mcpClient = (target: string) => MCP_CLIENTS[target] ?? target;
 
 /** How many servers a scope writes to one Agent, none when it has no MCP file there. A switch-only entry turns a server off, so it does not count. */
-/** One server's changes of one kind, with the Agents they reach, in plan order. */
-export function groupByServer(changes: readonly MCPChange[]) {
-  const groups = new Map<string, { name: string; action: string; targets: string[] }>();
+/**
+ * One server's changes of one kind, with the Agents they reach, in plan order. `places` splits those
+ * Agents by project when `roots` is given; one without a root is the global files. A switch is a
+ * kind of its own: adding it turns the server off in a project, so it must not read as adding the
+ * server there.
+ */
+export function groupByServer(changes: readonly MCPChange[], roots?: string[]) {
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      name: string;
+      action: string;
+      targets: string[];
+      places: { root?: string; targets: string[] }[];
+    }
+  >();
   for (const c of changes) {
-    const key = `${c.name}:${c.action}`;
-    const group = groups.get(key) ?? { name: c.name, action: c.action, targets: [] };
+    const action = (c.switch && SWITCH_ACTIONS[c.action]) || c.action;
+    const key = `${c.name}:${action}`;
+    const group = groups.get(key) ?? { key, name: c.name, action, targets: [], places: [] };
     if (!group.targets.includes(c.target)) group.targets.push(c.target);
+    const root = roots && projectOf(roots, c);
+    let place = group.places.find((p) => p.root === root);
+    if (!place) group.places.push((place = { root, targets: [] }));
+    if (!place.targets.includes(c.target)) place.targets.push(c.target);
     groups.set(key, group);
   }
   return [...groups.values()];
 }
+
+/** What adding or removing a switch does to the global server it names, in the words of the status keys. */
+const SWITCH_ACTIONS: Record<string, string> = { add: 'off', remove: 'on' };
 
 export const serverCount = (
   data: {
@@ -482,6 +504,17 @@ const adapterFields = new Set([
 ]);
 
 export const piExposures = ['codemode', 'codemode-deferred', 'deferred', 'direct', 'hidden'];
+
+/** Pi's exposure modes to pick from. The old alias of codemode is listed only where it is set. */
+export const piExposureOptions = (t: (key: string) => string, current: string) =>
+  piExposures
+    .filter((value) => value !== 'codemode-deferred' || value === current)
+    .map((value) => ({
+      value,
+      label: t(`mcp.piExposureShort.${value}`),
+      description: t(`mcp.piExposure.${value}`),
+      trailing: value,
+    }));
 
 /** Mirrors validatePiBuiltinOptions: Pi 1.0 trusts oauth.authServerMetadataUrl, so it must be https except on loopback. */
 const metadataURL = (value: unknown) => {
@@ -965,4 +998,65 @@ export function usingChanges(name: string, saved: string[], picked: string[]) {
     ...saved.filter((x) => !picked.includes(x)).map((project) => ({ project, name, using: false })),
     ...picked.filter((x) => !saved.includes(x)).map((project) => ({ project, name, using: true })),
   ];
+}
+
+/** A server and the Agents that load it in one project. */
+export interface ServerReach {
+  name: string;
+  targets: string[];
+}
+
+/**
+ * Which Agents load each server in a project, by where the server is defined. A global server
+ * loads from the Agent's global file, so it also reaches Agents outside the project's targets,
+ * and one turned off here still loads in Agents that have no per-project switch.
+ * Every account of an Agent reads the project's files.
+ */
+export function projectReach(
+  source: Parameters<typeof sharedInRoot>[0] & { accounts?: Record<string, { agent: string }> },
+  root: string,
+): Record<'global' | 'shared' | 'own', ServerReach[]> {
+  const project = source.projects?.[root] ?? {};
+  const defaults = source.targets ?? [];
+  const targets = project.targets ?? defaults;
+  const entries = project.servers ?? {};
+  const all = Object.entries(source.servers).sort(([a], [b]) => a.localeCompare(b));
+  const withAccounts = (agents: string[]) => {
+    const accounts = Object.entries(source.accounts ?? {})
+      .filter(([, { agent }]) => agents.includes(agent))
+      .map(([name]) => name);
+    return [...new Set([...agents, ...accounts])];
+  };
+  // Claude keeps its switches per account: one that names its Agents leaves its accounts alone.
+  const switchedOff = (entry: MCPServer) => {
+    const off = (entry.targets ?? targets).filter((x) => mcpOffTargets.includes(x));
+    return entry.targets
+      ? [...off, ...withAccounts(off.filter((x) => x !== 'claude'))]
+      : withAccounts(off);
+  };
+  return {
+    global: all
+      // A global server no Agent receives is active nowhere.
+      .filter(([name, s]) => !isShared(s) && (entries[name] || s.targets?.length !== 0))
+      .map(([name, server]) => {
+        const entry = entries[name];
+        const taken = !entry
+          ? []
+          : entry.disabled
+            ? switchedOff(entry)
+            : withAccounts(entry.targets ?? targets);
+        return { name, targets: (server.targets ?? defaults).filter((x) => !taken.includes(x)) };
+      }),
+    shared: all
+      .filter(([, s]) => isShared(s))
+      .map(([name]) => ({
+        name,
+        targets: project.use?.includes(name)
+          ? withAccounts(sharedInRoot(source, name, root).targets)
+          : [],
+      })),
+    own: Object.entries(entries)
+      .filter(([, s]) => !s.disabled)
+      .map(([name, s]) => ({ name, targets: withAccounts(s.targets ?? targets) })),
+  };
 }
