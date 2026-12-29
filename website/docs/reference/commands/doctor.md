@@ -431,6 +431,8 @@ A uv, pipx or pip install gets its installer's command as its Next line, such as
 
 ## JSON Output
 
+In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The JSON check is `config_unknown_keys`.
+
 Use `--json` for machine-readable output in CI pipelines and automation:
 
 ```bash

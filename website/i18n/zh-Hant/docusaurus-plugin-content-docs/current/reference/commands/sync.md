@@ -130,6 +130,8 @@ skillshare sync -f           # 簡寫
 
 ### JSON 輸出
 
+全域模式會警告 `config.yaml` 中無法辨識的鍵。例如，請將 `targets.claude.skills.excludes` 改成 `targets.claude.skills.exclude`。拼錯的鍵不會生效，同步時仍可能複製或連結原本要排除的技能。頂層的 `warnings` 陣列會列出這些鍵，使用 `--dry-run` 時也一樣。
+
 若找不到已註冊的專案資料夾，全域模式下的 `sync` 和 `sync --all` 會在頂層 `warnings` 陣列中列出略過的專案數量，使用 `--dry-run` 時也一樣。
 
 ```bash

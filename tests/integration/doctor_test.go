@@ -1245,3 +1245,31 @@ func TestDoctor_ProjectReportsBrokenLockfile(t *testing.T) {
 	}
 	t.Fatalf("no lockfile error in:\n%s", result.Stdout)
 }
+
+func TestDoctor_UnknownGlobalKeys(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.CreateSkill("sample", map[string]string{"SKILL.md": "# Sample"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    skills:\n      path: " + target + "\n      excludes: [private-*]\n")
+	const key = "targets.claude.skills.excludes"
+	for _, args := range [][]string{{"doctor", "-g"}, {"doctor", "-g", "--json"}, {"sync", "-g", "--dry-run"}, {"sync", "extras", "-g", "--dry-run"}} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, key)
+	}
+	for _, kind := range []string{"", "agents", "extras", "--all"} {
+		args := []string{"sync"}
+		if kind != "" {
+			args = append(args, kind)
+		}
+		r := sb.RunCLI(append(args, "-g", "--dry-run", "--json")...)
+		r.AssertSuccess(t)
+		var out struct {
+			Warnings []string
+		}
+		if err := json.Unmarshal([]byte(r.Stdout), &out); err != nil || len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], key) {
+			t.Errorf("%v: warnings %v, error %v", args, out.Warnings, err)
+		}
+	}
+}

@@ -429,6 +429,8 @@ Next
 
 ## JSON 输出
 
+全局模式会警告 `config.yaml` 中无法识别的键。例如，请将 `targets.claude.skills.excludes` 改为 `targets.claude.skills.exclude`。拼错的键不会生效，同步时仍可能复制或链接原本要排除的技能。JSON 检查项为 `config_unknown_keys`。
+
 在 CI 流水线和自动化中使用 `--json` 获取机器可读的输出：
 
 ```bash

@@ -425,6 +425,8 @@ uv、pipx、pip でインストールした場合、Next 行は `uv tool upgrade
 
 ## JSON 出力
 
+グローバルモードでは、`config.yaml` 内の不明なキーに警告が表示されます。例えば `targets.claude.skills.excludes` は `targets.claude.skills.exclude` に修正してください。誤記したキーは無視され、除外したいスキルが同期時にコピーまたはリンクされることがあります。JSON のチェック名は `config_unknown_keys` です。
+
 CI パイプラインや自動化のために、機械可読な出力には `--json` を使用します。
 
 ```bash
