@@ -196,6 +196,159 @@ func TestSyncSkillTarget_PreviewLeavingSymlinkReportsUnreadableSkill(t *testing.
 	}
 }
 
+// One broken link leaves out only its own skill, also with --force and in both
+// previews, and never drops a copy the target already has.
+func TestSyncSkillTarget_CopySkipsOnlySkillWithBrokenLink(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"aaa", "broken", "zzz"} {
+		createTempSkill(t, source, name, name)
+	}
+	skills, err := DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "skills")
+	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
+	link := filepath.Join(source, "broken", "notes.md")
+	symlink(t, filepath.Join(source, "missing.md"), link)
+	// The warning names the resolved path; a temp folder can be a link or a Windows short path.
+	realSource, err := filepath.EvalSymlinks(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	realLink := filepath.Join(realSource, "broken", "notes.md")
+	check := func(step string, r SkillTargetResult, copied, updated []string) {
+		t.Helper()
+		if r.Err != nil || !slices.Equal(r.Linked, copied) || !slices.Equal(r.Updated, updated) || len(r.Pruned) != 0 {
+			t.Fatalf("%s: %+v", step, r)
+		}
+		if len(r.Warnings) != 1 || !strings.HasPrefix(r.Warnings[0], "claude: broken: ") || !strings.Contains(r.Warnings[0], realLink) {
+			t.Fatalf("%s: warnings = %q, want one naming %s", step, r.Warnings, realLink)
+		}
+	}
+
+	others := []string{"aaa", "zzz"}
+	symlink(t, source, path)
+	check("preview leaving symlink mode", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true}), others, nil)
+	check("sync", SyncSkillTarget(st, skills, SkillRunOptions{Source: source}), others, nil)
+	check("forced preview", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true, Force: true}), nil, others)
+	check("forced sync", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, Force: true}), nil, others)
+	if _, err := os.Lstat(filepath.Join(path, "broken")); !os.IsNotExist(err) {
+		t.Fatalf("broken skill was partly copied: %v", err)
+	}
+
+	os.Remove(link)
+	r := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+	if r.Err != nil || !slices.Equal(r.Linked, []string{"broken"}) || len(r.Warnings) != 0 {
+		t.Fatalf("sync after the link is fixed: %+v", r)
+	}
+
+	symlink(t, filepath.Join(source, "missing.md"), link)
+	check("link breaks again", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, Force: true}), nil, others)
+	manifest, err := ReadManifest(path)
+	if err != nil || manifest.Managed["broken"] == "" {
+		t.Fatalf("manifest forgot the kept copy: %+v, %v", manifest, err)
+	}
+	if _, err := os.Stat(filepath.Join(path, "broken", "SKILL.md")); err != nil {
+		t.Fatalf("earlier copy was not kept: %v", err)
+	}
+}
+
+// A moved skill whose link broke on the way has no copy under its new name, so
+// its old copy stays until the new one is made, also with --force.
+func TestSyncSkillTarget_CopyKeepsOldCopyOfMovedSkillWithBrokenLink(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"a", "b"} {
+		createTempSkill(t, source, name, name)
+	}
+	note := filepath.Join(source, "note.md")
+	if err := os.WriteFile(note, []byte("note"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, filepath.Join("..", "note.md"), filepath.Join(source, "b", "note.md"))
+	target := config.TargetConfig{Path: t.TempDir()}
+	targets := config.WithSharedSkillsTargets(map[string]config.TargetConfig{"codex": target, "universal": target}, "copy")
+	run := func(name string, opts SkillRunOptions) SkillTargetResult {
+		t.Helper()
+		skills, err := DiscoverSourceSkills(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.Source = source
+		r := SyncSkillTarget(SkillTarget{Name: name, Mode: "copy", Target: targets[name]}, skills, opts)
+		if r.Err != nil {
+			t.Fatal(r.Err)
+		}
+		return r
+	}
+	run("codex", SkillRunOptions{})
+
+	mustMkdir(t, filepath.Join(source, "g"))
+	if err := os.Rename(filepath.Join(source, "b"), filepath.Join(source, "g", "b")); err != nil {
+		t.Fatal(err)
+	}
+	previews := CopyPreviews{}
+	for _, force := range []bool{false, true} {
+		for _, name := range []string{"codex", "universal"} {
+			preview := run(name, SkillRunOptions{DryRun: true, Force: force, CopyPreviews: previews})
+			actual := run(name, SkillRunOptions{Force: force})
+			if len(actual.Pruned) != 0 || len(actual.Warnings) != 2 || !strings.HasSuffix(actual.Warnings[1], ": b") || !slices.Equal(preview.Warnings, actual.Warnings) {
+				t.Fatalf("%s, force %v: preview = %+v, sync = %+v", name, force, preview, actual)
+			}
+			if data, err := os.ReadFile(filepath.Join(target.Path, "b", "note.md")); err != nil || string(data) != "note" {
+				t.Fatalf("%s, force %v: old copy = %q, %v", name, force, data, err)
+			}
+		}
+	}
+
+	if err := os.Rename(note, filepath.Join(source, "g", "note.md")); err != nil {
+		t.Fatal(err)
+	}
+	r := run("codex", SkillRunOptions{})
+	if !slices.Equal(r.Linked, []string{"g__b"}) || !slices.Equal(r.Pruned, []string{"b"}) || len(r.Warnings) != 0 {
+		t.Fatalf("sync after the link is fixed: %+v", r)
+	}
+
+	// With a copy of the skill in place, a broken link holds back no prune.
+	os.Remove(filepath.Join(source, "g", "note.md"))
+	os.RemoveAll(filepath.Join(source, "a"))
+	r = run("codex", SkillRunOptions{})
+	if !slices.Equal(r.Pruned, []string{"a"}) || len(r.Warnings) != 1 {
+		t.Fatalf("sync with an earlier copy in place: %+v", r)
+	}
+}
+
+// Only a link that leads nowhere is called broken.
+func TestLinkErrorText(t *testing.T) {
+	for err, want := range map[error]string{
+		os.ErrNotExist:   "broken link: ",
+		os.ErrPermission: "cannot follow link: ",
+	} {
+		got := &linkError{&os.PathError{Op: "stat", Path: "notes.md", Err: err}}
+		if !strings.HasPrefix(got.Error(), want) {
+			t.Errorf("got %q, want prefix %q", got, want)
+		}
+	}
+}
+
+// Targets that share a folder reuse the first preview, which must still name
+// the broken link for each of them, as the sync does.
+func TestSyncSkillTarget_SharedCopyPreviewRepeatsBrokenLink(t *testing.T) {
+	source, skills := skillRunSource(t)
+	symlink(t, filepath.Join(source, "missing.md"), filepath.Join(source, "alpha", "notes.md"))
+	target := config.TargetConfig{Path: t.TempDir()}
+	targets := config.WithSharedSkillsTargets(map[string]config.TargetConfig{"codex": target, "universal": target}, "copy")
+	previews := CopyPreviews{}
+	for _, name := range []string{"codex", "universal"} {
+		st := SkillTarget{Name: name, Mode: "copy", Target: targets[name]}
+		preview := SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true, CopyPreviews: previews})
+		actual := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+		if len(actual.Warnings) != 1 || !slices.Equal(preview.Warnings, actual.Warnings) {
+			t.Fatalf("%s: preview warnings = %q, sync warnings = %q", name, preview.Warnings, actual.Warnings)
+		}
+	}
+}
+
 func TestSyncSkillTarget_PreviewLeavingSymlinkIgnoresArtifacts(t *testing.T) {
 	source, skills := skillRunSource(t)
 	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "__pycache__", "loop"))
