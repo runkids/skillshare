@@ -338,7 +338,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, fro
 			rulesForFile, &skillTierProfile,
 			hasStatic, dfEnabled, isShellFile(fi.Name()),
 		)
-		if bundled {
+		if bundled || isClaudeSettings(normalizedRel) {
 			// Existing visible hook text findings remain covered, but arbitrary
 			// JSON content must be redacted before any report receives it.
 			for i := range staticFindings {

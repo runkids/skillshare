@@ -161,6 +161,20 @@ func TestBundledTextFindingsAreRedacted(t *testing.T) {
 			t.Fatalf("%s: text coverage/redaction changed: %+v", path, fs)
 		}
 	}
+	// In a whole repository the settings sit below its skills.
+	for _, path := range []string{"skills/x/.claude/settings.json", "skills/x/sub/.claude/settings.local.json"} {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if err := os.WriteFile(filepath.Join(root, "skills", "x", "SKILL.md"), []byte("# fixture skill\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		fs, err := ScanSkillWithRules(root, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" || strings.Contains(fs.Findings[0].Snippet, "fixture-marker") {
+			t.Fatalf("%s: text finding missing or not redacted: %+v", path, fs)
+		}
+	}
 }
 
 func TestBundledSettingsAndRedaction(t *testing.T) {
