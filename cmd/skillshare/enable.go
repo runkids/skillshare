@@ -109,7 +109,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if err != nil {
 		return err
 	}
-	toggleArgs, err := collectToggleArgs(set, patterns, enable, kind.SingularNoun())
+	toggleArgs, err := collectToggleArgs(set, ignorePath, patterns, enable, kind.SingularNoun())
 	if err != nil {
 		return err
 	}

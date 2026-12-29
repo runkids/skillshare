@@ -27,7 +27,7 @@ skill 名称指向所有位于同名文件夹中的 skill，因此 `enable inner
 
 若某个名称同时是顶层 skill 的路径，则只指向该 skill。不含 `/` 的一行会在任意深度匹配该名称，因此当同名文件夹中还有另一个 skill 时（例如 `tdd` 与 `matt-pocock/tdd` 并存），`disable tdd` 会写入 `/tdd`，它只匹配顶层。`enable tdd` 会移除这两行。
 
-如果不含通配符的 skill 或 agent 名称或路径没有匹配项，`disable` 会在写入任何规则前以状态码 1 退出。以 `!` 开头的名称或路径也会做同样的检查。
+如果不含通配符的 skill 或 agent 名称或路径没有匹配项，`disable` 会在写入任何规则前以状态码 1 退出。以 `!` 开头的名称或路径也会做同样的检查。`enable` 也是如此，除非 ignore 文件中有该名称对应的行，因此仍可移除已删除的 skill 留下的行。`enable` 还会忽略名称末尾的 `/`，除非 ignore 文件中有这样写的行。
 
 skill 和 agent（`--kind agent`）的 glob 即使当前没有匹配项也会保存，方便应用到以后安装的资源。只有不以 `!` 开头的 glob 才会显示匹配数量，零匹配时用 `!` 提醒。`disable --dry-run` 会列出这些 glob 匹配的路径，不写入规则。以 `!` 开头的规则会重新纳入匹配的资源。
 
@@ -143,7 +143,7 @@ skillshare disable "draft-*" --dry-run --json
 }
 ```
 
-在写入任何内容之前发生的错误（未知标志、未提供名称、`disable` 的名称匹配不到 skill、config 加载错误等）只输出错误对象，并以退出码 1 结束。
+在写入任何内容之前发生的错误（未知标志、未提供名称、名称没有匹配项、config 加载错误等）只输出错误对象，并以退出码 1 结束。
 
 ```bash
 $ skillshare disable missing --json
