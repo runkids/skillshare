@@ -385,6 +385,25 @@ func TestSelectActiveTargetNameForSync_DryRunRenamesASharedCopyOnce(t *testing.T
 	}
 }
 
+func TestSelectActiveTargetNameForSync_DryRunRenamesAMergeLink(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	skill := createTempSkill(t, source, "frontend/dev", "dev")
+	skill.FlatName = "frontend__dev"
+	old := filepath.Join(target, "frontend__dev")
+	if err := os.Symlink(skill.SourcePath, old); err != nil {
+		t.Fatal(err)
+	}
+	manifest := &Manifest{Managed: map[string]string{"frontend__dev": manifestSymlink}}
+
+	name, path, err := selectActiveTargetNameForSync("merge", target, ResolvedTargetSkill{Skill: skill, TargetName: "dev"}, map[string]bool{"dev": true}, manifest, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "dev" || path != old {
+		t.Fatalf("name %q, inspected %q; want dev, inspected at its old link %q", name, path, old)
+	}
+}
+
 func TestSyncedSkillCount_PrefixedToFlat(t *testing.T) {
 	target := t.TempDir()
 	skill := createTempSkill(t, t.TempDir(), "red/notes", "notes")

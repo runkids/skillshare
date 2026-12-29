@@ -34,15 +34,13 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 		return "", "", fmt.Errorf("failed to inspect target entry %s: %w", desiredName, err)
 	}
 
+	manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
 	if dryRun {
 		fmt.Fprintf(DiagOutput, "[dry-run] Would rename managed target entry: %s -> %s\n", legacyName, desiredName)
-		// The entry keeps its name in a dry run, so no later skill may claim it.
-		taken[legacyName] = true
 		renameManifestEntry(manifest, legacyName, desiredName, legacyNaming)
 		return desiredName, legacyPath, nil
 	}
 
-	manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
 	if err := os.Rename(legacyPath, desiredPath); err != nil {
 		return "", "", fmt.Errorf("failed to rename managed target entry %s -> %s: %w", legacyName, desiredName, err)
 	}
