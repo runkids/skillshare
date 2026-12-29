@@ -231,6 +231,8 @@ Runtime metadata (install timestamps, file hashes, commit SHAs) is stored separa
 }
 ```
 
+Skillshare leaves the login of a source URL out of both files, so teammates need [their own access](/docs/reference/commands/install#private-repositories) to a private repository.
+
 The file is written for you. You never edit it:
 
 | Command | Effect on the lockfile |
