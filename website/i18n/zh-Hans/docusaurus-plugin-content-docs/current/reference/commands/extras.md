@@ -139,7 +139,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` 只写入配置，不会创建 source 文件，也不会执行同步。对于单文件 extra，它会打印完整的 source 与 target 文件路径：
+`extras init` 保存配置，并在需要时创建源目录。它不会创建源文件，也不会执行同步。对于文件夹，它会显示解析后的源目录。对于单个文件，它会显示源文件和目标文件的完整路径：
 
 ```
   Source    ~/dotfiles/prompts/system.md

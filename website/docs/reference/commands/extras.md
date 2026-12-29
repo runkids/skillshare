@@ -198,7 +198,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` only writes the config. It does not create the source file and does not sync. For a single-file extra it prints the full source and target file paths:
+`extras init` saves the configuration and creates the source directory if needed. It does not create the source file or run sync. For a folder extra, it shows the resolved source directory. For a single-file extra, it prints the full source and target file paths:
 
 ```
   Source    ~/dotfiles/prompts/system.md
