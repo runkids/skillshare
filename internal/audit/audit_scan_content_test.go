@@ -1993,9 +1993,27 @@ func TestScanContent_ShellChain(t *testing.T) {
 	}
 }
 
-// A terminal shows nothing for a selector, so the quoted line must name it.
+// One sequence that Unicode registers from each block the rule leaves out.
+func TestScanContent_RegisteredVariantsAreNotAPayload(t *testing.T) {
+	for _, text := range strings.Fields("\u1000\uFE00 \u2018\uFE00 \u212C\uFE00 \u2205\uFE00 \u29B7\uFE00 \u3001\uFE00 \u31C0\uFE00 \uA856\uFE00 \uAA60\uFE00 \uFF10\uFE00 \U00010AC5\uFE00 \U00013012\uFE03 \U0001D49C\uFE00 \U0001DB10\uFE00") {
+		for _, f := range ScanContent([]byte("a "+text+" b"), "SKILL.md") {
+			if f.Pattern == "invisible-payload" {
+				t.Errorf("%+q reported as %s", text, f.RuleID)
+			}
+		}
+	}
+}
+
+// A terminal shows nothing for a selector, so the quoted line must name it. The
+// first emoji selector after a character is left as it is.
 func TestQuoteSnippetNamesVariationSelectors(t *testing.T) {
-	if got, want := QuoteSnippet("a\uFE06\U000E0159 \u2764\uFE0F"), `"a\ufe06\U000e0159 `+"\u2764\uFE0F"+`"`; got != want {
-		t.Errorf("QuoteSnippet = %s, want %s", got, want)
+	for in, want := range map[string]string{
+		"a\uFE06\U000E0159":        `"a\ufe06\U000e0159"`,
+		"\u2764\uFE0F":             "\"\u2764\uFE0F\"",
+		"\u2714\uFE0F\uFE0E\uFE0F": "\"\u2714\uFE0F" + `\ufe0e\ufe0f"`,
+	} {
+		if got := QuoteSnippet(in); got != want {
+			t.Errorf("QuoteSnippet(%+q) = %+q, want %+q", in, got, want)
+		}
 	}
 }

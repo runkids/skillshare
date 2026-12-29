@@ -57,7 +57,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | 패턴 | 설명 |
 |---------|------------|
 | `prompt-injection` | "Ignore previous instructions", `SYSTEM:` / `OVERRIDE:` / `ADMIN:`, jailbreak 지시, 명시적인 action 또는 instruction 은폐, 내용 숨기기, 대화 기록 삭제(CRITICAL). 일반적인 공개 제한과 agent directive tags는 HIGH |
-| `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터. 일반 텍스트에서 쓰이지 않는 위치의 변형 선택자(U+FE00–U+FE0F, U+E0100–U+E01EF)도 포함하며, 여러 개가 연속되거나 라틴 문자 뒤에 오는 경우 등을 탐지함. 일반적인 이모지와 등록된 한자 이체자(葛󠄀)에 쓰인 것은 보고하지 않음 |
+| `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터. 일반 텍스트에서 쓰이지 않는 위치의 변형 선택자(U+FE00–U+FE0F, U+E0100–U+E01EF)도 포함하며, 이모지용 선택자(U+FE0E, U+FE0F)가 세 개 이상 연속되거나 그 밖의 선택자가 라틴 문자 뒤에 오는 경우 등을 탐지함. 일반적인 이모지와 등록된 한자 이체자(葛󠄀)에 쓰인 것은 보고하지 않음 |
 | `data-exfiltration` | 환경 변수를 외부로 보내는 `curl`/`wget` 명령 |
 | `credential-access` | 5가지 접근 방식(read, copy, redirect, dd, exfil)에 걸친 30개 이상의 민감한 경로를 테이블 기반으로 탐지. **CRITICAL**: `~/.ssh/`, `.env`/`.envrc`, `~/.aws/`, `~/.gnupg/`, `~/.kube/`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `/etc/shadow`, `/etc/ssl/private/` 등. **HIGH**: `~/.azure/`, `~/.gcloud/`, `~/.docker/config.json`, `~/.config/gh/hosts.yml`, `~/.cargo/credentials`, `~/.op/`, `~/.config/age/`, macOS Keychains 등. **MEDIUM**: `/etc/passwd`, `/etc/sudoers`. **LOW**: 셸 히스토리, `/etc/openvpn/`. **INFO**: 인증 로그와 알려지지 않은 home dotdirectory에 대한 휴리스틱 catch-all. `~`, `$HOME`, `${HOME}` 경로 변형을 지원 |
 

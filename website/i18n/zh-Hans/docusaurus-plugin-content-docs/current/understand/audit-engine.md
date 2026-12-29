@@ -57,7 +57,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | 模式 | 说明 |
 |---------|------------|
 | `prompt-injection` | “Ignore previous instructions”、`SYSTEM:` / `OVERRIDE:` / `ADMIN:`、jailbreak 指令，以及明确隐瞒行动或指令、隐藏内容、移除对话历史（CRITICAL）；一般披露限制与 agent 指令标签为 HIGH |
-| `invisible-payload` | Unicode 标签字符（U+E0001–U+E007F）——渲染时不可见（0px 宽），但会被 LLM 完整处理。是 "Rules File Backdoor" 攻击的主要向量。也包括出现在正常文本不会使用之处的变体选择符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如连续多个，或接在拉丁字母之后；一般 emoji 和已登记的汉字异体字（葛󠄀）所用的不会报告 |
+| `invisible-payload` | Unicode 标签字符（U+E0001–U+E007F）——渲染时不可见（0px 宽），但会被 LLM 完整处理。是 "Rules File Backdoor" 攻击的主要向量。也包括出现在正常文本不会使用之处的变体选择符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如连续三个以上的 emoji 选择符（U+FE0E、U+FE0F），或接在拉丁字母之后的其他选择符；一般 emoji 和已登记的汉字异体字（葛󠄀）所用的不会报告 |
 | `data-exfiltration` | 将环境变量发送到外部的 `curl`/`wget` 命令 |
 | `credential-access` | 表驱动检测，覆盖 30 多个敏感路径、5 种访问方式（read、copy、redirect、dd、exfil）。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` 等。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychain 等。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：shell 历史记录、`/etc/openvpn/`。**INFO**：认证日志以及针对未知 home 目录下点号目录的启发式兜底规则。支持 `~`、`$HOME`、`${HOME}` 等路径变体 |
 
