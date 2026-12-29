@@ -21,6 +21,7 @@ import (
 	"skillshare/internal/skillignore"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
+	"skillshare/internal/utils"
 )
 
 // Source is a skills or agents source and how to walk it.
@@ -100,19 +101,54 @@ func (src Source) Discover() (*Set, error) {
 	return s, nil
 }
 
+func agentFilename(name string) string {
+	if strings.EqualFold(path.Ext(name), ".md") {
+		return name
+	}
+	return name + ".md"
+}
+
+// ValidateName rejects ambiguous CLI agent aliases before any rules are edited.
+// Exact selectors take precedence, and a shared filename is a group only when no
+// other file declares that name.
+func (s *Set) ValidateName(name string) error {
+	if _, ok := resource.FindExactAgent(s.agents, name); ok {
+		return nil
+	}
+	base := agentFilename(name)
+	var paths []string
+	otherFile := false
+	for _, a := range s.agents {
+		file := path.Base(a.RelPath) == base
+		declared := a.Name == name && utils.ParseFrontmatterField(a.SourcePath, "name") == name
+		otherFile = otherFile || declared && !file
+		if declared || file {
+			paths = append(paths, a.RelPath)
+		}
+	}
+	if otherFile && len(paths) > 1 {
+		return fmt.Errorf("ambiguous agent name %q, specify a path: %s", name, strings.Join(paths, ", "))
+	}
+	return nil
+}
+
 // Named returns the items name refers to; the first is the one the dashboard
 // toggles. An exact relPath or flat name names that item alone. Otherwise an
-// agent resolves through resource.FindAgent, then by file name with or without
-// .md, and a skill folder name names every skill in a folder of that name.
+// agent filename (with or without .md) names the whole group before falling
+// back to a frontmatter name. A skill folder name names every matching skill.
 func (s *Set) Named(name string) []Item {
 	if s.src.Agent {
+		if d, ok := resource.FindExactAgent(s.agents, name); ok {
+			return []Item{s.byRelPath[d.RelPath]}
+		}
+		base := agentFilename(name)
+		if items := s.byBase[base]; len(items) > 0 {
+			return items
+		}
 		if d, ok := resource.FindAgent(s.agents, name); ok {
 			return []Item{s.byRelPath[d.RelPath]}
 		}
-		if items := s.byBase[name]; len(items) > 0 || strings.HasSuffix(name, ".md") {
-			return items
-		}
-		return s.byBase[name+".md"]
+		return nil
 	}
 	if it, ok := s.byRelPath[name]; ok {
 		return []Item{it}
@@ -143,22 +179,25 @@ func (s *Set) MatchingPaths(rule string) []string {
 }
 
 // Lines returns the ignore lines the CLI writes (disable) or removes (enable)
-// for arg, and the items arg names. A glob names no item and is written as
-// typed. A name is written as typed when that line matches the items it names;
+// for arg, and the items arg names. A glob or a folder names no item and is
+// written as typed; enable also removes the "/" form of a folder. A name is written as typed when that line matches the items it names;
 // an agent typed without .md gets .md appended, since a line matches the file
 // name. Items the typed line cannot match, such as those named by a flat or
 // frontmatter name, get their relPath line instead, as the dashboard writes.
 // Enable also removes each item's relPath line, which the TUI and dashboard
-// write, in both forms: `move` keeps the "/" of a line it renames, so a
-// top-level item disabled as "/tdd" and then moved is disabled as "/new/tdd".
+// write, in both forms: `move` keeps the "/" of a line it renames, and adds
+// one to a path that it moves to the top level.
 func (s *Set) Lines(arg string, enable bool) ([]string, []Item) {
 	items := s.Named(arg)
 	if len(items) == 0 {
+		if enable && !strings.HasPrefix(arg, "/") && !strings.ContainsAny(arg, "*?[!") {
+			return []string{arg, "/" + arg}, nil
+		}
 		return []string{arg}, nil
 	}
 	line := arg
-	if s.src.Agent && !strings.HasSuffix(arg, ".md") && lineNames(items[0], arg+".md") {
-		line = arg + ".md"
+	if s.src.Agent && lineNames(items[0], agentFilename(arg)) {
+		line = agentFilename(arg)
 	}
 	var lines []string
 	if enable || slices.ContainsFunc(items, func(it Item) bool { return lineNames(it, line) }) {

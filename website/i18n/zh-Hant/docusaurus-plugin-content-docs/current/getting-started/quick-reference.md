@@ -63,7 +63,7 @@ skillshare 的指令速查表。
 | `list agents` | 列出已安裝的 agents |
 | `install <source> --kind agent` | 只安裝 repo 中的 agents |
 | `install <source> -a <name>` | 依名稱安裝特定的 agent |
-| `uninstall --kind agent <name>` | 移除一個 agent |
+| `uninstall agents <name>` | 移除一個 agent |
 | `sync agents` | 只把 agents 同步到 targets |
 | `check agents` | 檢查 agents 是否有更新 |
 | `audit agents` | 對 agents 進行安全掃描 |
@@ -85,7 +85,8 @@ skillshare 的指令速查表。
 | `plugin enable [name] --target codex` | 為下次 sync 選取一個 target |
 | `plugin disable [name] --target codex` | 為下次 sync 取消選取一個 target |
 | `plugin remove [name]` | 解除安裝已管理的綁定並移除定義 |
-| `plugin prune --target omp` | 移除先前更新留下、且沒有任何地方使用的 OMP marketplace 與 cache |
+| `plugin prune` | 把更新與移除後留下的 plugin 舊副本移到垃圾桶 |
+| `plugin prune --target omp` | 移除先前更新留下、且沒有任何地方使用的 OMP marketplace 與 cache（OMP 帳號的 store 請改用帳號名稱） |
 | `sync plugins [name]` | 套用 plugin 的 sync 選取結果；`plugin sync` 的別名 |
 
 Targets：Claude Code、Codex、Cursor、Antigravity（`agy`）、Pi 與 OpenCode。

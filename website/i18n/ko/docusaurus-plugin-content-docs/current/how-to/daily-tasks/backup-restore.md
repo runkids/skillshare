@@ -108,7 +108,9 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**참고:** 복원 후 target에는 (symlink가 아닌) 실제 파일이 포함됩니다. symlink를 다시 설정하려면 `skillshare sync`를 실행하세요.
+**참고:** 복원하면 로컬 파일과 직접 만든 링크가 돌아옵니다. 동기화된 skill로 연결되는 링크는 백업에 없으므로 `skillshare sync`를 실행해 다시 만드세요.
+
+target이 백업을 만든 폴더와 다른 폴더를 가리키면, restore는 두 폴더를 보여 주고 먼저 확인합니다. [다른 폴더의 백업](/docs/reference/commands/restore#other-folder)을 참고하세요.
 
 ---
 
@@ -179,7 +181,9 @@ Project mode에서는 agent만 백업하거나 복원할 수 있습니다 — `s
 
 ### 파일의 이전 버전 되돌리기
 
-skillshare는 `AGENTS.md`, `CLAUDE.md`, 공유 파일의 위치, 대시보드나 MCP `apply_skill_edit`로 변경한 skill 또는 agent 파일처럼 자신이 다시 쓰는 단일 파일의 이전 버전도 보관합니다.
+대시보드에서 편집하는 동안 디스크의 스킬, 에이전트, 지침 파일 또는 도구 설정 파일이 변경되면 저장이 중단됩니다. 초안을 복사한 후 페이지를 새로 고치고 최신 파일에 수정 사항을 반영한 다음 다시 저장하세요.
+
+skillshare는 `AGENTS.md`, `CLAUDE.md`, 공유 파일의 위치, 대시보드 편집기에서 저장한 `config.yaml`, 대시보드나 MCP `apply_skill_edit`로 변경한 skill 또는 agent 파일처럼 자신이 다시 쓰는 단일 파일의 이전 버전도 보관합니다.
 
 ```bash
 skillshare backup files                               # Files with saved versions

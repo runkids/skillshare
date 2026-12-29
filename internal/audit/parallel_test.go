@@ -1,8 +1,11 @@
 package audit
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
 )
@@ -159,5 +162,99 @@ func TestParallelScan_OnDoneCalled(t *testing.T) {
 	}
 	if got := count.Load(); got != int64(len(names)) {
 		t.Errorf("expected onDone called %d times, got %d", len(names), got)
+	}
+}
+
+// Each skill must get its own record from the store the run shares, including
+// skills found by path, by name, and in a second source.
+func TestParallelScan_SharedMetadataMatchesSingleScans(t *testing.T) {
+	var inputs []SkillInput
+	for _, owner := range []string{"acme", "globex"} {
+		root := t.TempDir()
+		store := metadataStoreJSON{Entries: map[string]metaJSON{}}
+		for i := range 20 {
+			name := fmt.Sprintf("skill-%d", i)
+			key := name
+			if i%2 == 0 {
+				name = "group/" + name
+				key = name
+			}
+			if i%5 == 0 {
+				key = filepath.Base(name) // recorded by name only
+			}
+			dir := filepath.Join(root, filepath.FromSlash(name))
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: x\ndescription: Official tool by Initech\n---\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			store.Entries[key] = metaJSON{
+				RepoURL:    fmt.Sprintf("https://github.com/%s-%d/skills.git", owner, i),
+				FileHashes: map[string]string{"SKILL.md": "sha256:00", fmt.Sprintf("gone-%d.md", i): "sha256:00"},
+			}
+			inputs = append(inputs, SkillInput{Name: name, Path: dir})
+		}
+		data, err := json.Marshal(store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, metadataFileName), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Integrity findings follow map order, so compare them sorted.
+	keys := func(r *Result) []string {
+		var out []string
+		for _, f := range r.Findings {
+			out = append(out, f.RuleID+"|"+f.File+"|"+f.Message)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, projectRoot := range []string{"", t.TempDir()} {
+		for i, out := range ParallelScan(inputs, projectRoot, nil, nil) {
+			if out.Err != nil {
+				t.Fatal(out.Err)
+			}
+			single, err := ScanSkill(inputs[i].Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := keys(single)
+			if len(want) < 4 { // publisher, authority, tampered, missing
+				t.Fatalf("%s: findings = %v, want its record to be used", inputs[i].Path, want)
+			}
+			if got := keys(out.Result); !slices.Equal(got, want) {
+				t.Errorf("project %q, %s:\n got %v\nwant %v", projectRoot, inputs[i].Path, got, want)
+			}
+		}
+	}
+}
+
+// One audit run reads a store once; the next run sees a store changed since.
+func TestMetaStores_ReadsEachStoreOnce(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, metadataFileName)
+	write := func(url string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(`{"entries":{"a":{"repo_url":"`+url+`"}}}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skill := filepath.Join(root, "a")
+
+	write("first")
+	run := newMetaStores()
+	if got := run.repoURL(skill); got != "first" {
+		t.Fatalf("repoURL = %q, want first", got)
+	}
+	write("second")
+	if got := run.repoURL(skill); got != "first" {
+		t.Errorf("same run: repoURL = %q, want the store read before", got)
+	}
+	if got := newMetaStores().repoURL(skill); got != "second" {
+		t.Errorf("next run: repoURL = %q, want second", got)
 	}
 }

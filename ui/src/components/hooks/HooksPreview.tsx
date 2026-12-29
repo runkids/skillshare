@@ -6,6 +6,7 @@ import { useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import AgentIcon from '../AgentIcon';
 import { Checkbox } from '../Checkbox';
+import Reveal from '../Reveal';
 import Tooltip from '../Tooltip';
 import {
   actionLabel,
@@ -215,7 +216,7 @@ export default function HooksPreview({
                     {t(open ? 'hooks.preview.hideDiff' : 'hooks.preview.showDiff')}
                     <ChevronDown
                       size={14}
-                      className={`transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                      className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
                     />
                   </button>
                 )}
@@ -271,8 +272,8 @@ export default function HooksPreview({
                     )}
                   </div>
                 ))}
-              {open &&
-                diffs.map((diff, i) => (
+              <Reveal open={open && diffs.length > 0} still>
+                {diffs.map((diff, i) => (
                   <FileDiff
                     key={i}
                     file={diff}
@@ -281,6 +282,7 @@ export default function HooksPreview({
                     total={diffs.length}
                   />
                 ))}
+              </Reveal>
             </section>
           );
         })}

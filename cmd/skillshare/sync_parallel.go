@@ -162,6 +162,8 @@ type syncTargetEntry struct {
 	mode   string
 	// configErr fails the target without syncing it: its settings are invalid.
 	configErr error
+	// backupErr is why the target has no backup from before this sync.
+	backupErr error
 	// sourceIncomplete means a followed source link is unavailable: link and
 	// copy, but prune nothing.
 	sourceIncomplete bool
@@ -169,7 +171,7 @@ type syncTargetEntry struct {
 
 // collectSyncResult runs sync for one target and returns a result struct.
 // Does NOT print any UI output — all output data is captured in the result.
-func collectSyncResult(entry syncTargetEntry, source string, skills []sync.DiscoveredSkill, ignorePatterns []string, dryRun, force bool, progress *syncProgress, projectRoot string) syncTargetResult {
+func collectSyncResult(entry syncTargetEntry, previews sync.CopyPreviews, source string, skills []sync.DiscoveredSkill, ignorePatterns []string, dryRun, force bool, progress *syncProgress, projectRoot string) syncTargetResult {
 	name, target, mode := entry.name, entry.target, entry.mode
 	sc := target.SkillsConfig()
 	r := syncTargetResult{
@@ -187,6 +189,7 @@ func collectSyncResult(entry syncTargetEntry, source string, skills []sync.Disco
 
 	opts := sync.SkillRunOptions{
 		Source: source, ProjectRoot: projectRoot, IgnorePatterns: ignorePatterns,
+		CopyPreviews: previews, CheckBackup: projectRoot == "" && len(skills) > 0,
 		DryRun: dryRun, Force: force, SourceIncomplete: entry.sourceIncomplete,
 	}
 	if progress != nil {
@@ -194,7 +197,7 @@ func collectSyncResult(entry syncTargetEntry, source string, skills []sync.Disco
 			progress.updateTarget(name, fmt.Sprintf("%d/%d %s", cur, total, skill))
 		}
 	}
-	run := sync.SyncSkillTarget(sync.SkillTarget{Name: name, Target: target, Mode: mode}, skills, opts)
+	run := sync.SyncSkillTarget(sync.SkillTarget{Name: name, Target: target, Mode: mode, BackupErr: entry.backupErr}, skills, opts)
 	if run.Err != nil {
 		r.errMsg = run.Err.Error()
 		return r
@@ -382,6 +385,7 @@ func runParallelSyncCore(entries []syncTargetEntry, source string, skills []sync
 		go func(members []indexedEntry) {
 			defer wg.Done()
 			defer func() { <-sem }()
+			previews := make(sync.CopyPreviews)
 			for _, m := range members {
 				if progress != nil {
 					progress.startTarget(m.entry.name)
@@ -390,7 +394,7 @@ func runParallelSyncCore(entries []syncTargetEntry, source string, skills []sync
 				if m.entry.configErr != nil {
 					r.errMsg = invalidConfigMessage(m.entry.configErr)
 				} else {
-					r = collectSyncResult(m.entry, source, skills, ignorePatterns, dryRun, force, progress, projectRoot)
+					r = collectSyncResult(m.entry, previews, source, skills, ignorePatterns, dryRun, force, progress, projectRoot)
 				}
 				if progress != nil {
 					progress.doneTarget(m.entry.name, r)

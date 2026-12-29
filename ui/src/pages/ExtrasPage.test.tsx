@@ -194,4 +194,19 @@ describe('Extras page in a project', () => {
 
     expect(api.editExtra).toHaveBeenCalledWith('rules', { name: 'docs' });
   });
+
+  it("leaves projects' extras out of the relation map", async () => {
+    const user = userEvent.setup();
+    const { extras } = await api.listExtras();
+    vi.mocked(api.listExtras).mockResolvedValueOnce({
+      extras: [...extras, { ...extras[1], name: 'api-rules', project: 'api' }],
+    });
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Relation map' }));
+    const picks = within(screen.getByRole('dialog')).getAllByRole('button', { pressed: false });
+    const names = picks.map((pick) => pick.title);
+
+    expect(names).toContain('conventions');
+    expect(names).not.toContain('api-rules');
+  });
 });

@@ -32,6 +32,32 @@ func SkipTargetDotDir(walkRoot, path string, info os.FileInfo) bool {
 	return filepath.Dir(path) != walkRoot
 }
 
+// SkillAbove reports whether dir, or a folder above it up to top, holds
+// SKILL.md.
+func SkillAbove(dir, top string) bool {
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
+			return true
+		}
+		if dir == top || filepath.Dir(dir) == dir {
+			return false
+		}
+		dir = filepath.Dir(dir)
+	}
+}
+
+// SkipSkillDependencies keeps npm packages inside a skill from becoming
+// independent skills. An explicitly requested root is never skipped.
+func SkipSkillDependencies(root, path string, info os.FileInfo) bool {
+	return path != root && info.IsDir() && info.Name() == "node_modules" && SkillAbove(filepath.Dir(path), root)
+}
+
+// SkipSkillDir excludes temporary copies and dependencies from skill lookups.
+// Audit still inspects both because a link can expose them.
+func SkipSkillDir(root, path string, info os.FileInfo) bool {
+	return SkipStagingDir(root, path, info) || SkipSkillDependencies(root, path, info)
+}
+
 // stagingName matches the folders skillshare keeps beside a skill while it
 // replaces it: a clone, a staged copy or the previous version, each ending in
 // a base-36 nanosecond stamp.
@@ -48,6 +74,35 @@ func IsStagingName(name string) bool { return stagingName.MatchString(name) }
 // every folder.
 func SkipStagingDir(walkRoot, path string, info os.FileInfo) bool {
 	return path != walkRoot && info.IsDir() && IsStagingName(info.Name())
+}
+
+// StagingDirs lists the staging folders interrupted writes left in the source,
+// relative to root. Nothing inside a tracked repo is listed: skillshare stages
+// nothing there. Unreadable folders are skipped.
+func StagingDirs(root string, opts Options) []string {
+	base := utils.ResolveSymlink(root)
+	var found []string
+	_ = WalkDir(root, opts, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || path == base {
+			return nil
+		}
+		if IsStagingName(d.Name()) {
+			if rel, relErr := filepath.Rel(base, path); relErr == nil {
+				found = append(found, rel)
+			}
+			return filepath.SkipDir
+		}
+		if d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if utils.IsTrackedRepoDir(d.Name()) {
+			if _, statErr := os.Stat(filepath.Join(path, ".git")); statErr == nil {
+				return filepath.SkipDir
+			}
+		}
+		return nil
+	})
+	return found
 }
 
 var errSkillFound = errors.New("skill found")

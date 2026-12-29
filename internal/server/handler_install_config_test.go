@@ -3,10 +3,12 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -57,6 +59,173 @@ func TestHandleInstallFromConfig_FollowsAdvancedProjectLock(t *testing.T) {
 	}
 }
 
+// A copy that follows a teammate's move keeps its edits, so it stays behind the
+// pin, which must not go back to the commit of this copy (#1735).
+func TestHandleInstallFromConfig_MovedCopyKeepsThePin(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n", "same/SKILL.md": "# Same\n"})
+	source := "file://" + remote + "//"
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: source + "demo"}, {Name: "same", Source: source + "same"}}
+	installAll := func() string {
+		if err := s.projectCfg.Save(project); err != nil {
+			t.Fatal(err)
+		}
+		rr := httptest.NewRecorder()
+		s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+		return rr.Body.String()
+	}
+	installAll()
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), "demo", "SKILL.md"), []byte("# Mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The teammate updated demo and moved both.
+	seed := filepath.Join(base, "seed-main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "advance")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	lockDir := filepath.Join(project, ".skillshare")
+	lock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := lock.Skills["demo"]
+	pin.Commit = strings.TrimSpace(testutil.RunGit(t, seed, "rev-parse", "HEAD"))
+	lock.Skills = map[string]install.LockEntry{"web/demo": pin, "web/same": lock.Skills["same"]}
+	if err := lock.Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	for i := range s.projectCfg.Skills {
+		s.projectCfg.Skills[i].Group = "web"
+	}
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), ".skillignore.local"), []byte("/same\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body := installAll()
+
+	if !strings.Contains(body, "web/same becomes enabled") {
+		t.Errorf("response = %s, want the warning about .skillignore.local", body)
+	}
+	if !strings.Contains(body, `"moved":2`) || !strings.Contains(body, "web/demo") || !strings.Contains(body, "local changes") {
+		t.Errorf("response = %s, want both moved and demo kept for its edits", body)
+	}
+	if data, err := os.ReadFile(filepath.Join(s.skillsSource(), "web", "demo", "SKILL.md")); err != nil || string(data) != "# Mine\n" {
+		t.Errorf("web/demo = %q, %v, want the edited copy", data, err)
+	}
+	if got, err := install.LoadLock(lockDir); err != nil || !maps.Equal(got.Skills, lock.Skills) {
+		t.Errorf("pins = %+v, %v, want %+v", got.Skills, err, lock.Skills)
+	}
+}
+
+// A run that stops before it installs anything is logged as well.
+func TestHandleInstallFromConfig_LogsARunThatStopsEarly(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource()
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "https://example.com/demo.git"}}
+	if err := os.MkdirAll(s.skillsSource(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.skillsSource(), install.MetadataFileName), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	entries, _ := oplog.Read(s.configPath(), oplog.OpsFile, 10)
+	if rr.Code != http.StatusInternalServerError || len(entries) != 1 || entries[0].Status != "error" {
+		t.Errorf("status %d, log %+v, want a failed run in the log", rr.Code, entries)
+	}
+}
+
+// A folder without an install record is left alone (#1586). The response says
+// why, and its pin does not take the commit of a root skill of the same name.
+func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Original\n"})
+	source := "file://" + remote + "//demo"
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: source}}
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	seed := filepath.Join(base, "seed-main")
+	testutil.RunGit(t, seed, "commit", "--allow-empty", "-m", "advance")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	lockDir := filepath.Join(project, ".skillshare")
+	lock, err := install.LoadLock(lockDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := lock.Skills["demo"]
+	pin.Commit = strings.TrimSpace(testutil.RunGit(t, seed, "rev-parse", "HEAD"))
+	lock.Skills["demo"] = pin
+	mine := install.LockEntry{Source: "https://github.com/team/skills//demo", Commit: strings.Repeat("ab", 20)}
+	lock.Skills["team/demo"] = mine
+	if err := lock.Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: "demo", Group: "team", Source: mine.Source})
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	skill := filepath.Join(s.skillsSource(), "team", "demo", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skill, []byte("# Mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	var resp struct {
+		Installed int
+		Failures  []struct{ Name, Error string }
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Installed != 1 || len(resp.Failures) != 1 || resp.Failures[0].Name != "team/demo" || !strings.Contains(resp.Failures[0].Error, "no install record") {
+		t.Errorf("response = %s, want demo moved and team/demo refused with a reason", rr.Body.String())
+	}
+	if body, err := os.ReadFile(skill); err != nil || string(body) != "# Mine\n" {
+		t.Errorf("the hand-written skill was replaced: %q, %v", body, err)
+	}
+	if lock, err = install.LoadLock(lockDir); err != nil || lock.Skills["team/demo"] != mine {
+		t.Errorf("pin = %+v, %v, want it unchanged", lock.Skills["team/demo"], err)
+	}
+}
+
+// Git names the user part of the URL when a login fails, which can be a token.
+func TestHandleInstallFromConfig_RedactsTokenInReason(t *testing.T) {
+	refuse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer refuse.Close()
+	s, src := newTestServer(t)
+	store := install.LoadMetadataOrNew(src)
+	source := strings.Replace(refuse.URL, "http://", "http://s3cr3t-token@", 1) + "/org/repo.git"
+	store.Set("private", &install.MetadataEntry{Source: source})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	if body := rr.Body.String(); !strings.Contains(body, `"name":"private"`) || strings.Contains(body, "s3cr3t-token") {
+		t.Errorf("response = %s, want a reason without the token", body)
+	}
+}
+
 func TestHandleMissingConfigEntries_ListsAbsentEntries(t *testing.T) {
 	s, src := newTestServer(t)
 	store := install.LoadMetadataOrNew(src)
@@ -91,7 +260,7 @@ func TestHandleInstallFromConfig_NothingMissing(t *testing.T) {
 func TestHandleInstallFromConfig_AllFailedLogsError(t *testing.T) {
 	s, src := newTestServer(t)
 	store := install.LoadMetadataOrNew(src)
-	store.Set("broken", &install.MetadataEntry{Source: ""})
+	store.Set("broken", &install.MetadataEntry{Source: filepath.Join(src, "missing"), Type: "local"})
 	if err := store.Save(src); err != nil {
 		t.Fatalf("save metadata: %v", err)
 	}
@@ -150,4 +319,244 @@ func TestHandleMissingConfigEntries_ProjectModeChecksProjectSource(t *testing.T)
 	if len(resp.Entries) != 1 || resp.Entries[0].Name != "absent" {
 		t.Fatalf("entries = %+v, want only absent", resp.Entries)
 	}
+}
+
+// Regression for #1979: "Update all" on the Updates page moved the skill but not
+// its pin, so the next `install -p` put the old version back.
+func TestHandleUpdateStream_AdvancesTheProjectLock(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		t.Run(map[bool]string{false: "one", true: "stream"}[stream], func(t *testing.T) {
+			s, project := newTestProjectServerWithExtras(t, nil)
+			s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+			base := t.TempDir()
+			remote := testutil.SetupBareRemoteRepo(t, base)
+			testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Original\n"})
+			s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "file://" + remote + "//demo"}}
+			if err := s.projectCfg.Save(project); err != nil {
+				t.Fatal(err)
+			}
+			s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+			lockDir := filepath.Join(project, ".skillshare")
+			before, err := install.LoadLock(lockDir)
+			if err != nil || before.Skills["demo"].Commit == "" {
+				t.Fatalf("lock after the install = %+v, %v", before, err)
+			}
+
+			seed := filepath.Join(base, "seed-main")
+			if err := os.WriteFile(filepath.Join(seed, "demo", "SKILL.md"), []byte("# New\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			testutil.RunGit(t, seed, "commit", "-am", "new")
+			testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+			if results := runFollowUpdate(t, s, stream, "demo"); len(results) != 1 || results[0].Action != "updated" {
+				t.Fatalf("results = %+v", results)
+			}
+
+			after, err := install.LoadLock(lockDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after.Skills["demo"].Commit == before.Skills["demo"].Commit {
+				t.Errorf("the pin still names the old commit %s", before.Skills["demo"].Commit)
+			}
+		})
+	}
+}
+
+// startHook runs once, when the update stream sends its first event.
+type startHook struct {
+	*httptest.ResponseRecorder
+	run func()
+}
+
+func (h *startHook) Write(data []byte) (int, error) {
+	if run := h.run; run != nil {
+		h.run = nil
+		run()
+	}
+	return h.ResponseRecorder.Write(data)
+}
+
+// Other requests run between the updates of a stream. The lock written at its
+// end dropped the pin of a skill installed meanwhile.
+func TestHandleUpdateStream_KeepsThePinOfASkillInstalledMeanwhile(t *testing.T) {
+	for _, by := range []string{"dashboard", "cli"} {
+		t.Run(by, func(t *testing.T) { testStreamKeepsMeanwhilePin(t, by == "cli") })
+	}
+}
+
+// A CLI install changes the files but not the config the server holds.
+func testStreamKeepsMeanwhilePin(t *testing.T, cli bool) {
+	t.Helper()
+	s, project := newTestProjectServerWithExtras(t, nil)
+	s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n", "late/SKILL.md": "# Late\n"})
+	installAll := func(names ...string) {
+		t.Helper()
+		next := *s.projectCfg // a reload replaces the config too
+		next.Skills = nil
+		for _, name := range names {
+			next.Skills = append(next.Skills, config.SkillEntry{Name: name, Source: "file://" + remote + "//" + name})
+		}
+		if err := next.Save(project); err != nil {
+			t.Fatal(err)
+		}
+		s.projectCfg = &next
+		s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	}
+	installAll("demo")
+	w := &startHook{ResponseRecorder: httptest.NewRecorder(), run: func() {
+		held := s.projectCfg
+		installAll("demo", "late")
+		if cli {
+			s.projectCfg = held
+		}
+	}}
+	s.handleUpdateStream(w, httptest.NewRequest(http.MethodGet, "/api/update/stream?names=demo", nil))
+
+	lock, err := install.LoadLock(filepath.Join(project, ".skillshare"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock.Skills["demo"].Commit == "" || lock.Skills["late"].Commit == "" {
+		t.Errorf("lock = %+v, want a pin for demo and late", lock.Skills)
+	}
+}
+
+// A skill whose source fails stays in the list of skills to install.
+func TestHandleInstallFromConfig_FailedSourceKeepsRecord(t *testing.T) {
+	s, src := newTestServer(t)
+	vendor := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(vendor, "ok"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vendor, "ok", "SKILL.md"), []byte("---\nname: ok\n---\n# Skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store := install.LoadMetadataOrNew(src)
+	store.Set("ok", &install.MetadataEntry{Source: filepath.Join(vendor, "ok")})
+	store.Set("offline", &install.MetadataEntry{Source: filepath.Join(vendor, "offline")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	if got := install.LoadMetadataOrNew(src); got.Get("ok") == nil || got.Get("offline") == nil {
+		t.Errorf("records = %v, want ok and offline; response: %s", got.List(), rr.Body.String())
+	}
+}
+
+// The project config is shared, so a skill that fails here stays declared.
+func TestHandleInstallFromConfig_FailedSourceKeepsProjectEntry(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	vendor := t.TempDir()
+	for _, name := range []string{"ok", "offline"} {
+		if err := os.MkdirAll(filepath.Join(vendor, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(vendor, name, "SKILL.md"), []byte("---\nname: "+name+"\n---\n# Skill\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: filepath.Join(vendor, name)})
+	}
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	installAll := func() string {
+		rr := httptest.NewRecorder()
+		s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+		return rr.Body.String()
+	}
+	installAll()
+	for _, dir := range []string{filepath.Join(vendor, "offline"), filepath.Join(s.skillsSource(), "ok"), filepath.Join(s.skillsSource(), "offline")} {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	body := installAll()
+
+	saved, err := config.LoadProject(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Skills) != 2 {
+		t.Errorf("config skills = %+v, want ok and offline; response: %s", saved.Skills, body)
+	}
+}
+
+// The dashboard saves its own copy of the records, so it must learn which skills
+// an install could not install even when it installed nothing.
+func TestHandleInstallFromConfig_LaterUninstallKeepsFailedSkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "other")
+	store := install.LoadMetadataOrNew(src)
+	store.Set("offline", &install.MetadataEntry{Source: filepath.Join(t.TempDir(), "offline")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	s.skillsStore = store
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+	body := strings.NewReader(`{"names":["other"]}`)
+	s.handleBatchUninstall(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/uninstall/batch", body))
+
+	got := install.LoadMetadataOrNew(src)
+	if _, err := os.Stat(filepath.Join(src, "other")); !os.IsNotExist(err) || !got.Has("offline") {
+		t.Errorf("records = %v, want offline kept and other gone", got.List())
+	}
+}
+
+// Installing what the config lists does not declare what it no longer lists, and
+// restoring a skill from the trash does.
+func TestProjectConfig_UndeclaredSkillStaysOutUntilItIsRestored(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	vendor := t.TempDir()
+	for _, name := range []string{"old", "kept"} {
+		addSkill(t, vendor, name)
+		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: filepath.Join(vendor, name)})
+	}
+	call := func(method, url string) {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, url, nil))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", url, rr.Code, rr.Body.String())
+		}
+	}
+	wantDeclared := func(step string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, skill := range s.projectCfg.Skills {
+			got = append(got, skill.FullName())
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: declared %v, want %v", step, got, want)
+		}
+	}
+	save := func() {
+		t.Helper()
+		if err := s.projectCfg.Save(project); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	call(http.MethodPost, "/api/install/from-config")
+	s.projectCfg.Skills = s.projectCfg.Skills[1:] // a teammate removed old
+	save()
+	if err := os.RemoveAll(filepath.Join(s.skillsSource(), "kept")); err != nil {
+		t.Fatal(err)
+	}
+
+	call(http.MethodPost, "/api/install/from-config")
+	wantDeclared("install from the config", "kept")
+
+	call(http.MethodDelete, "/api/resources/kept")
+	wantDeclared("uninstall")
+	call(http.MethodPost, "/api/trash/kept/restore")
+	wantDeclared("restore", "kept")
 }

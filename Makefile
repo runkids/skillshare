@@ -1,4 +1,4 @@
-.PHONY: help build build-meta build-windows run test test-herdr test-unit test-int test-docker test-docker-online test-redteam test-redteam-signal test-redteam-rules-signal playground playground-down devc devc-up devc-down devc-restart devc-reset devc-status dev-docker dev-docker-down docker-build docker-build-multiarch lint fmt fmt-check docs-check check install clean ui-install ui-build ui-dev build-all verify verify-shell verify-down verify-status verify-reset
+.PHONY: help build build-meta build-windows run test test-herdr test-unit test-int test-docker test-docker-online test-redteam test-redteam-signal test-redteam-rules-signal playground playground-down devc devc-up devc-down devc-restart devc-reset devc-status devc-disk dev-docker dev-docker-down docker-build docker-build-multiarch lint fmt fmt-check docs-check check install clean ui-install ui-build ui-dev build-all verify verify-shell verify-down verify-status verify-reset
 
 help:
 	@echo "Common tasks:"
@@ -22,6 +22,7 @@ help:
 	@echo "  make devc-restart   # restart devcontainer"
 	@echo "  make devc-reset     # full reset (remove volumes)"
 	@echo "  make devc-status    # show devcontainer status"
+	@echo "  make devc-disk      # report host, worktree and Docker disk usage"
 	@echo "  make verify         # host verify env: real AI CLIs, throwaway config"
 	@echo "  make verify-shell   # enter the verify env shell"
 	@echo "  make verify-down    # stop the verify dashboard"
@@ -110,6 +111,9 @@ devc-reset:
 
 devc-status:
 	./scripts/devc.sh status
+
+devc-disk:
+	./scripts/devc.sh disk
 
 verify:
 	./scripts/verify.sh up

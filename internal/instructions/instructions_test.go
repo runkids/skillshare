@@ -413,3 +413,26 @@ func TestAssignments_DirectoryInTheWay(t *testing.T) {
 		t.Fatalf("Assignments = %+v, want reason %q", got, ReasonDirectory)
 	}
 }
+
+func TestAssign_LinkKeepsSiblingBlock(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src, dir := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(src, "rules", AgentsFile), "rule\n")
+	r := newResolver(src)
+	extra := config.ExtraConfig{Name: "rules", File: AgentsFile, Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+	f := ExtraFile(extra, 0, r)
+	if _, err := syncpkg.SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := read(t, f.Target)
+	target := Target{Name: "claude", File: filepath.Join(t.TempDir(), "CLAUDE.md")}
+	if err := os.Symlink(f.Target, target.File); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Assign([]config.ExtraConfig{extra}, target, []string{"rules"}, r); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, f.Target); got != want {
+		t.Fatalf("sibling changed to %q", got)
+	}
+}

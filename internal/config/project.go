@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
@@ -179,10 +180,12 @@ func (t *ProjectTargetEntry) SkillsConfig() ResourceTargetConfig {
 
 // AgentsConfig returns the agents configuration, or an empty value if not set.
 func (t *ProjectTargetEntry) AgentsConfig() ResourceTargetConfig {
+	var ac ResourceTargetConfig
 	if t.Agents != nil {
-		return t.Agents.withExtensionMode()
+		ac = t.Agents.withExtensionMode()
 	}
-	return ResourceTargetConfig{}
+	ac.ProjectScope = true
+	return ac
 }
 
 // EnsureSkills returns the Skills sub-key, creating it from legacy flat fields if nil.
@@ -455,9 +458,10 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 		cfg.Targets[i].defaultTargetNaming = cfg.TargetNaming
 	}
 
-	// Persist migrated format if any target had legacy flat fields.
+	// Persist migrated format if the skills were in registry.yaml, or if any
+	// target had legacy flat fields.
 	// UnmarshalYAML sets wasMigrated on each entry it migrated.
-	migrated := false
+	migrated := cfg.adoptRegistry(projectRoot)
 	for _, t := range cfg.Targets {
 		if t.wasMigrated {
 			migrated = true
@@ -490,6 +494,27 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 	}
 
 	return &cfg, nil
+}
+
+// adoptRegistry declares the skills that v0.16 to v0.18 listed in registry.yaml
+// beside the project config, because a skill that config.yaml does not declare
+// counts as removed by a teammate. The file is the list only until its entries
+// are in the install records: one that is there later, such as from an old
+// commit, must not bring back what was uninstalled.
+func (c *ProjectConfig) adoptRegistry(projectRoot string) (adopted bool) {
+	if len(c.Skills) > 0 {
+		return false
+	}
+	store, legacy, err := install.ReadMetadata(c.EffectiveSkillsSource(projectRoot))
+	if err != nil || (!legacy && !store.RegistryPending) {
+		return false
+	}
+	reg, err := LoadRegistry(ProjectDir(projectRoot))
+	if err != nil {
+		return false // may be the user's own file of that name
+	}
+	c.Skills = reg.Skills
+	return len(reg.Skills) > 0
 }
 
 // slashPaths respells the relative and ~ paths of c with /, so a config edited on
@@ -551,8 +576,8 @@ func (c *ProjectConfig) SaveIn(projectDir string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("failed to write project config: %w", err)
+	if err := WriteFile(path, data); err != nil {
+		return fmt.Errorf("failed to save project config: %w", err)
 	}
 
 	return nil
@@ -602,6 +627,7 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 		tc := TargetConfig{
 			defaultTargetNaming: cfg.TargetNaming,
 			Skills: &ResourceTargetConfig{
+				ProjectScope:  true,
 				Path:          absPath,
 				Mode:          sc.Mode,
 				TargetNaming:  sc.TargetNaming,
@@ -628,11 +654,12 @@ func ResolveValidProjectTargets(projectRoot string, cfg *ProjectConfig) (resolve
 		if agentPath != "" {
 			absAgentPath := resolveProjectTargetPath(projectRoot, agentPath, "")
 			tc.Agents = &ResourceTargetConfig{
-				Path:      absAgentPath,
-				Mode:      ac.Mode,
-				Include:   append([]string(nil), ac.Include...),
-				Exclude:   append([]string(nil), ac.Exclude...),
-				Extension: ac.Extension,
+				ProjectScope: true,
+				Path:         absAgentPath,
+				Mode:         ac.Mode,
+				Include:      append([]string(nil), ac.Include...),
+				Exclude:      append([]string(nil), ac.Exclude...),
+				Extension:    ac.Extension,
 			}
 		}
 
