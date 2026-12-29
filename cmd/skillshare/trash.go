@@ -75,6 +75,18 @@ func cmdTrash(args []string) error {
 
 	switch sub {
 	case "list", "ls":
+		if !kindNamed && len(filteredArgs) > 0 {
+			k, after := parseKindArg(filteredArgs)
+			if len(after) < len(filteredArgs) {
+				if kind != kindAll {
+					kind = k
+				}
+				filteredArgs = after
+			}
+		}
+		if len(filteredArgs) > 0 {
+			return unknownArg(filteredArgs[0])
+		}
 		return trashList(mode, cwd, noTUI, kind)
 	case "restore":
 		return trashRestore(mode, cwd, filteredArgs, kind)
