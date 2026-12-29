@@ -1012,7 +1012,9 @@ func TestAgents_GoneRemovesOnlyTheRecord(t *testing.T) {
 	store.Set("_org", &install.MetadataEntry{Source: "https://example.com/org", Tracked: true})
 	store.Set("solo", &install.MetadataEntry{Source: "https://example.com/solo"})
 	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back"})
+	store.Set("solo/inner", &install.MetadataEntry{Source: "https://example.com/inner", Group: "solo"})
 	store.AcceptFindings("solo.md", []string{"x"})
+	store.AcceptFindings("solo/inner.md", []string{"x"})
 	if err := install.UpdateGitIgnoreBatch(source, []string{"_org"}); err != nil {
 		t.Fatal(err)
 	}
@@ -1031,7 +1033,8 @@ func TestAgents_GoneRemovesOnlyTheRecord(t *testing.T) {
 	if errs[2] == nil || !store.Has("back") {
 		t.Error("an agent that is there again lost its record")
 	}
-	if store.Has("_org") || store.Has("solo") || len(store.AuditAccepted) != 0 {
+	// solo/inner is another agent, not a part of solo.
+	if store.Has("_org") || store.Has("solo") || !store.Has("solo/inner") || len(store.AuditAccepted) != 1 || store.AuditAccepted["solo/inner.md"] == nil {
 		t.Errorf("left %v, %v", store.List(), store.AuditAccepted)
 	}
 	if ignored, err := install.GitignoreContains(filepath.Join(source, ".gitignore"), "_org"); err != nil || ignored {

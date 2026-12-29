@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -177,7 +178,7 @@ func TestRestoreAgents(t *testing.T) {
 		t.Errorf("moved %v, skipped %v", result.Moved, result.Skipped)
 	}
 	for file, want := range map[string]string{"kept.md": "mine", "_mine/notes.txt": "mine", "two.md": "# Two\n", "_dev/agents/dev.md": "# Dev\n"} {
-		if got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file))); err != nil || string(got) != want {
+		if got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file))); err != nil || strings.ReplaceAll(string(got), "\r\n", "\n") != want {
 			t.Errorf("%s = %q, %v, want %q", file, got, err, want)
 		}
 	}

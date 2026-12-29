@@ -165,6 +165,7 @@ func TestUninstall_AgentsGonePathWinsOverASharedName(t *testing.T) {
 	removeAll(t, filepath.Join(agentsDir, "_org"), filepath.Join(agentsDir, "solo.md"))
 	mine := filepath.Join(agentsDir, "mine", "solo.md")
 	sb.WriteFile(mine, "# Mine")
+	sb.RunCLI("uninstall", "agents", "solo", "-g", "--force", "--dry-run").AssertOutputNotContains(t, "mine/solo")
 	testutil.RunGit(t, sb.Home, "clone", "-q", solo, filepath.Join(agentsDir, "mine", "_org"))
 	sb.RunCLI("uninstall", "agents", "solo", "org", "-g", "--force").AssertSuccess(t)
 	for _, path := range []string{mine, filepath.Join(agentsDir, "mine", "_org", "agents", "solo.md")} {

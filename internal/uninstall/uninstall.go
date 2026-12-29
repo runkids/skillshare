@@ -394,12 +394,19 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 	removed := false
 	var gitignore []string
 	forget := func(name string, repo bool) {
-		if store != nil {
-			store.RemoveByNames(map[string]bool{name: true})
-			delete(store.AuditAccepted, name+".md")
-		}
 		if repo {
+			if store != nil {
+				store.RemoveByNames(map[string]bool{name: true})
+			}
 			gitignore = append(gitignore, name)
+		} else if store != nil {
+			// An agent owns no folder: foo/bar is another agent than foo.
+			for _, key := range store.List() {
+				if filepath.ToSlash(install.KeyToRelPath(key, store.Get(key))) == name {
+					store.Remove(key)
+				}
+			}
+			delete(store.AuditAccepted, name+".md")
 		}
 		removed = true
 	}
