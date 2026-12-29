@@ -66,7 +66,7 @@ func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.Metadat
 			return s.EffectiveKind() == "skill" && s.FullName() == name
 		})
 		switch {
-		case declared && strings.HasPrefix(strings.ToLower(entry.Source), "file:///"):
+		case declared && strings.HasPrefix(entry.Source, "file:///"):
 			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, install it from a URL they can reach.", name))
 		case declared && !installedFromThisMachine(entry):
 			// install -p fetches it.

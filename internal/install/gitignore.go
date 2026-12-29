@@ -225,7 +225,7 @@ func MoveGitIgnoreEntries(dir string, moved map[string]string) error {
 	if len(old) == 0 {
 		return nil
 	}
-	if removed, err := RemoveFromGitIgnoreBatch(dir, old); err != nil || removed == 0 {
+	if _, err := RemoveFromGitIgnoreBatch(dir, old); err != nil {
 		return err
 	}
 	return UpdateGitIgnoreBatch(dir, renamed)
