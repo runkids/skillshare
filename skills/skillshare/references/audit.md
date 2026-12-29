@@ -193,7 +193,16 @@ skillshare log --audit
 
 ## File headers and coverage
 
-Before text extension/size filters, the static analyzer checks the first 512 header
+Every text file in a skill is read, whatever its extension, hidden folders included.
+A file is text unless its first 512 bytes hold a NUL byte. Left out: `.git`,
+`.skillshare`, hidden folders outside every skill in a whole-repository scan (a
+repository's `.github/`, target copies in `.claude/skills/`; a root `SKILL.md`
+makes the whole repository a skill), and a hidden folder
+with more than 200 files or 2 MB (often a local `.venv`), which `audit` reports as
+`hidden-folder-not-scanned` (MEDIUM). Install and update read such a
+folder in full when it comes with the skill.
+
+Before the size filter, the static analyzer checks the first 512 header
 bytes per regular file, with a bounded extra read at a PE header offset when needed, including hidden paths and `__pycache__`. Disguised native
 executables/WASM and shebang scripts are HIGH; ordinary executable artifacts are
 MEDIUM; recognized CPython 3.6–3.14 bytecode is HIGH, or MEDIUM when a matching regular Python source exists. ZIP/JAR signatures and uncertain
@@ -201,18 +210,17 @@ headers are INFO. This does not analyze runtime behavior or archive members.
 `.git`, `.skillshare`, internal/OS metadata, symlinks and special files are excluded
 from header reads; the existing source-link policy and six-level depth limit stay
 in effect. There is no file-count cap; directory scans count header read failures as skipped
-and continue. An unreadable direct-file target still returns an error. Hidden
-directories inside a skill receive header classification only. A whole-repository
-scan (`install --track`, tracked updates) text-scans skills found in hidden
-directories such as `.agents/skills/` or `.curated/`, but not target copies.
-Links to non-special files keep existing text scanning. Special targets are
+and continue. An unreadable direct-file target still returns an error. A
+whole-repository scan (`install --track`, tracked updates) text-scans skills found
+in hidden directories such as `.agents/skills/` or `.curated/`.
+Links to non-special files are text-scanned. Special targets are
 skipped; direct audits of them return an error. Hidden names alone do not imply disguise. HIGH requires a document,
 image or configuration extension or a `.cache`/`__pycache__` parent directory;
 other native binaries, including `.venv/bin/python`, are MEDIUM.
 JSON results and summaries expose `binaryFiles`, `skippedFiles`, `oversizedFiles`;
 CLI and dashboard summaries show the same counts; the dashboard, Markdown and SARIF also report per-resource counts. Skipped includes read failures, binary,
-unsupported, oversized and regular files below hidden directories inside a skill, so the counters
-overlap. Special files and links to special targets outside hidden directories count as skipped; other links are not counted just for skipping header reads. Header
+oversized and regular files in hidden folders that the text scan leaves out, so the counters
+overlap. Special files and links to special targets count as skipped; other links are not counted just for skipping header reads. Header
 bytes are not auditable text. The rules `disguised-executable`, `python-bytecode`,
 `executable-artifact`, `archive-artifact`, `uncertain-header` can be disabled by ID
 with `enabled: false` in `audit-rules.yaml`.

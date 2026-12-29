@@ -354,16 +354,15 @@ web dashboard 在 `/audit/rules` 提供了专门的 **Audit Rules** 页面，可
 
 ## 扫描的文件
 
-audit 会扫描 skill 目录中的文本类文件：
+audit 会读取 skill 目录中的所有文本文件，不论扩展名，最深六层。只要前 512 字节中没有 NUL 字节，文件就视为文本。`SKILL.md`、`references/*.md`、`scripts/*.sh`、`.env`、`page.html` 和 `data.dat` 都会被检查；图片、字体及其他二进制文件不会。
 
-- `.md`、`.txt`、`.yaml`、`.yml`、`.json`、`.toml`
-- `.sh`、`.bash`、`.zsh`、`.fish`
-- `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
-- 没有扩展名的文件（例如 `Makefile`、`Dockerfile`）
+skill 内的隐藏目录（例如 `.notes/` 或 `.github/`）也会读取，因为它们会随 skill 一起进入你的工具。以下三处不做文本扫描：
 
-文本扫描跳过隐藏目录，在其余 skill 目录内递归进行，因此 `SKILL.md`、嵌套的 `references/*.md` 以及 `scripts/*.sh` 只要匹配受支持的文本文件类型，都会被检查。扫描整个仓库时（`install --track` 和 tracked repo 更新时的审计），隐藏目录以仓库中的各个 skill 为基准判断，因此 `.agents/skills/` 或 `.curated/` 中的 skill 也会进行完整文本扫描，而 `.claude/skills/` 等目标副本仍只检查头部。
+- `.git` 和 `.skillshare`。
+- 扫描整个仓库时（`install --track` 和 tracked repo 更新时的审计），不属于任何 skill 的隐藏目录。仓库自身的 `.github/` 或 `.claude/skills/` 中的目标副本不属于 skill，除非仓库本身就是 skill（根目录有 `SKILL.md`）；`.agents/skills/` 或 `.curated/` 中的 skill 则属于。
+- 文件超过 200 个或总计超过 2 MB 的隐藏目录，通常是 `.venv` 之类的本地环境。`skillshare audit` 和仪表板不读取其内容，而是以 `hidden-folder-not-scanned`（MEDIUM）报告。如果该目录是随 skill 一起提供的，安装和更新时会完整读取它，因此往目录里填充内容也藏不住任何东西。超过 1 MB 的文件不会读取，也不计入这里。
 
-文本过滤前，audit 对每个普通文件读取前 512 字节头部，分类可执行格式、CPython 字节码、ZIP/JAR 和伪装的 shebang 脚本。skill 内的隐藏目录仅进行头部分类，`__pycache__` 也在范围内。指向非特殊文件的链接保留原有文本扫描；特殊目标会被跳过，直接审计会返回错误；`.git`、`.skillshare`、内部及操作系统元数据、链接和特殊文件不读取头部。二进制及超大文件不进行全文文本分析。摘要报告 `binaryFiles`、`skippedFiles`、`oversizedFiles`，计数可重叠。分类不分析运行行为或归档内容。格式、严重性及限制见[可执行文件和归档头部](../../understand/audit-engine.md#executable-headers)。 PE 头部超出窗口时，在指定偏移处额外读取有限字节。 structure 分析器还会读取 skill 内的 `.claude/settings.json` 和 `.claude/settings.local.json`，用于[随附的 hooks 与设置](../../understand/audit-engine.md#bundled-hooks-and-settings)。
+文本过滤前，audit 对每个普通文件读取前 512 字节头部，分类可执行格式、CPython 字节码、ZIP/JAR 和伪装的 shebang 脚本。隐藏目录和 `__pycache__` 也在范围内，包括文本扫描不会进入的位置。指向非特殊文件的链接无论大小都会做文本扫描；特殊目标会被跳过，直接审计会返回错误；`.git`、`.skillshare`、内部及操作系统元数据、链接和特殊文件不读取头部。二进制及超大文件不进行全文文本分析。摘要报告 `binaryFiles`、`skippedFiles`、`oversizedFiles`，计数可重叠。分类不分析运行行为或归档内容。格式、严重性及限制见[可执行文件和归档头部](../../understand/audit-engine.md#executable-headers)。 PE 头部超出窗口时，在指定偏移处额外读取有限字节。 structure 分析器还会读取 skill 内的 `.claude/settings.json` 和 `.claude/settings.local.json`，用于[随附的 hooks 与设置](../../understand/audit-engine.md#bundled-hooks-and-settings)。
 
 ## 选项
 
