@@ -248,10 +248,16 @@ func AgentRepoSource(entry *MetadataEntry, opts ParseOptions) (*Source, error) {
 // installed from. A relative folder resolves against projectRoot. The caller
 // cleans the result up with CleanupDiscovery.
 func DiscoverAgentSource(entry *MetadataEntry, projectRoot string, opts ParseOptions) (*DiscoveryResult, error) {
+	return discoverAgentSourceAt(entry, projectRoot, "", opts)
+}
+
+// discoverAgentSourceAt is DiscoverAgentSource at a commit, "" for the newest.
+func discoverAgentSourceAt(entry *MetadataEntry, projectRoot, commit string, opts ParseOptions) (*DiscoveryResult, error) {
 	source, err := AgentRepoSource(entry, opts)
 	if err != nil {
 		return nil, fmt.Errorf("invalid source: %w", err)
 	}
+	source.Commit = commit
 	switch {
 	case source.Type == SourceTypeLocalPath:
 		dir, ok := RecordedLocalPath(source.Raw, projectRoot)

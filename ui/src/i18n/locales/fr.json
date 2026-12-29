@@ -496,6 +496,7 @@
   "dashboard.projectNote": "Git sync ne s'affiche pas en mode projet. Les skills du projet sont versionnées avec le projet lui-même. Lancez skillshare ui -g pour votre configuration globale.",
   "dashboard.pending": "{count} en attente",
   "doctor.check.agents_source": "Source des agents",
+  "doctor.check.project_agents": "Agents du projet",
   "doctor.check.backup": "Sauvegardes",
   "doctor.check.broken_symlinks": "Liens symboliques cassés",
   "doctor.check.bundled_references": "Références du paquet",

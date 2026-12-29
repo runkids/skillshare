@@ -281,7 +281,7 @@ func TestCompareLocalAgentSources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	results := CheckAgents(agentsDir)
+	results := CheckAgents(agentsDir, nil)
 	CompareLocalAgentSources(results, root)
 
 	want := map[string]string{"same": "up_to_date", "newer": "update_available", "edited": "drifted", "both": "drifted", "gone": "error"}

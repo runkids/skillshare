@@ -101,6 +101,15 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 		defer trackProjectLock(runtime)()
 	}
 
+	// Unreadable agents stop only an install that brings some; their files say nothing about skills.
+	var agents *config.ProjectAgents
+	var agentsErr error
+	if !parsed.opts.DryRun {
+		if agents, _, agentsErr = openProjectAgents(root, runtime.config, false); agentsErr != nil && (parsed.opts.IsAgentMode() || parsed.opts.HasAgentFilter()) {
+			return summary, agentsErr
+		}
+	}
+
 	cfg := configFromProjectRuntime(runtime)
 	source, resolvedFromMeta, err := resolveInstallSource(parsed.sourceArg, parsed.opts, cfg)
 	if err == nil && parsed.opts.Branch != "" {
@@ -130,7 +139,14 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 		return summary, errors.Join(err, reconcileErr)
 	}
 	summary.Warnings = append(summary.Warnings, noteHowSkillsAreShared(runtime, named)...)
-	return summary, err
+	if agentsErr == nil {
+		var warnings []string
+		warnings, agentsErr = recordProjectAgents(runtime, agents, source, summary)
+		summary.Warnings = append(summary.Warnings, warnings...)
+	} else if len(summary.agentPaths()) == 0 {
+		agentsErr = nil
+	}
+	return summary, errors.Join(err, agentsErr)
 }
 
 // noteHowSkillsAreShared tells the user what the skills just installed still need
@@ -168,7 +184,31 @@ func (s installLogSummary) namedPaths(into string) []string {
 	return paths
 }
 
+// installFromProjectConfig installs what config.yaml declares: skills, then
+// agents. The agents do not depend on the skills, so each is tried.
 func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {
+	agents, store, agentsErr := openProjectAgents(runtime.root, runtime.config, opts.DryRun)
+	if agentsErr != nil {
+		agentsErr = fmt.Errorf("failed to read the project's agents: %w", agentsErr)
+	}
+	skills := len(runtime.config.Skills)
+	summary := installLogSummary{Mode: "project", Source: "project-config", DryRun: opts.DryRun}
+	var err error
+	if skills > 0 || agents == nil || !agents.Any() {
+		summary, err = installSkillsFromProjectConfig(runtime, opts)
+	} else {
+		ui.Next(warnUndeclaredSkills(runtime)...)
+	}
+	if agentsErr != nil {
+		return summary, errors.Join(err, agentsErr)
+	}
+	// The skills decide the exit code when there are some; agents that failed are listed.
+	agentsErr = restoreProjectAgents(runtime, agents, store, skills, opts, &summary)
+	ui.Next(warnUndeclaredAgents(agents, &summary)...)
+	return summary, errors.Join(err, agentsErr)
+}
+
+func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {
 	summary := installLogSummary{
 		Mode:   "project",
 		Source: "project-config",

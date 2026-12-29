@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/check"
+	"skillshare/internal/install"
 )
 
 // handleCheckStream serves an SSE endpoint that streams check progress in real time.
@@ -39,6 +40,10 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 	parseOpts := s.parseOpts()
 	// An update writes these files under the lock.
 	recordsErr := checkInstallRecords(sourceDir, projectRoot)
+	var agentsStore *install.MetadataStore // nil: read from agentsDir
+	if s.IsProjectMode() && recordsErr == nil {
+		_, agentsStore, recordsErr = s.projectAgentsStore()
+	}
 	s.mu.RUnlock()
 
 	// Immediate feedback before the potentially slow discovery walk.
@@ -58,7 +63,7 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 	// Names are tracked repos and skills, so only a full check covers agents.
 	var agents []check.AgentCheckResult
 	if only == nil {
-		agents = check.CheckAgents(agentsDir)
+		agents = check.CheckAgents(agentsDir, agentsStore)
 		check.CompareLocalAgentSources(agents, projectRoot)
 	}
 

@@ -21,21 +21,33 @@ import (
 )
 
 // uninstallProjectAgents is cmdUninstallAgents for a project.
-func uninstallProjectAgents(root, agentsDir string, opts *uninstallOptions, start time.Time) error {
-	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
-	if err != nil {
-		logBusyAgentOp(root, "uninstall", start, err)
+func uninstallProjectAgents(root string, opts *uninstallOptions, start time.Time) error {
+	fail := func(err error) error {
 		if opts.jsonOutput {
 			return writeJSONError(err)
 		}
 		return err
 	}
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(root, "uninstall", start, err)
+		return fail(err)
+	}
 	defer release()
-	return cmdUninstallAgents(agentsDir, opts, config.ProjectConfigPath(root), trash.ProjectAgentTrashDir(root), start)
+	cfg, err := config.LoadProject(root)
+	if err != nil {
+		return fail(fmt.Errorf("failed to load project config: %w", err))
+	}
+	agents, _, err := openProjectAgents(root, cfg, opts.dryRun)
+	if err != nil {
+		return fail(err)
+	}
+	return cmdUninstallAgents(cfg.EffectiveAgentsSource(root), agents, opts, config.ProjectConfigPath(root), trash.ProjectAgentTrashDir(root), start)
 }
 
-// cmdUninstallAgents removes agents from the source directory by moving them to agent trash.
-func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string, trashBase string, start time.Time) error {
+// cmdUninstallAgents removes agents from the source directory by moving them to
+// agent trash. project is nil in global mode.
+func cmdUninstallAgents(agentsDir string, project *config.ProjectAgents, opts *uninstallOptions, cfgPath string, trashBase string, start time.Time) error {
 	// In JSON mode the UI goes to /dev/null and every outcome is one JSON object.
 	jsonUI := newJSONUISuppressor(opts.jsonOutput)
 	defer jsonUI.Flush()
@@ -57,7 +69,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 	if trashBase != trash.AgentTrashDir() {
 		modeFlag = " -p"
 	}
-	targets, err := resolveAgentTargets(agentsDir, modeFlag, opts)
+	targets, err := resolveAgentTargets(agentsDir, project, modeFlag, opts)
 	if err != nil {
 		return fail(err)
 	}
@@ -152,6 +164,19 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		errs, saveErr = uninstall.Agents(agents, agentsDir, trashBase, store, opts.force)
 		if saveErr != nil {
 			ui.Warning("Failed to update the agent records after uninstall: %v", saveErr)
+		}
+		if project != nil {
+			var names []string
+			for i, a := range agents {
+				if errs[i] == nil {
+					names = append(names, a.Name)
+				}
+			}
+			if err := project.Forget(names); err != nil {
+				ui.Warning("Failed to update the project config and %s: %v", install.AgentLockFileName, err)
+			} else {
+				noteRestoredAgents(project, opts.jsonOutput)
+			}
 		}
 	}
 
@@ -269,7 +294,7 @@ func agentUninstallError(err error) error {
 // resolveAgentTargets turns the names, groups or --all into agents and tracked
 // repos. An agent inside a tracked repo is never a target of its own: taking it
 // out would leave the checkout with an uncommitted deletion.
-func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]agentRemoval, error) {
+func resolveAgentTargets(agentsDir string, project *config.ProjectAgents, modeFlag string, opts *uninstallOptions) ([]agentRemoval, error) {
 	// Names and --group can reach agents in .agentignore'd folders, which list shows.
 	discovered, err := resource.AgentKind{}.DiscoverAll(agentsDir)
 	if err != nil {
@@ -307,7 +332,7 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		add(agentRemoval{Agent: uninstall.Agent{Name: repo, File: filepath.Join(agentsDir, filepath.FromSlash(repo)), Repo: true}, agents: total})
 	}
 
-	gone, err := goneAgents(agentsDir)
+	gone, err := goneAgents(agentsDir, project)
 	if err != nil {
 		return nil, err
 	}
@@ -433,17 +458,27 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 }
 
 // goneAgents lists the recorded agents and repos that are no longer on disk.
-// `install -g` installs those again, so they have to be removable.
-func goneAgents(agentsDir string) ([]agentRemoval, error) {
+// `install` installs those again, so they have to be removable, and so do the
+// ones a project names that were never installed here.
+func goneAgents(agentsDir string, project *config.ProjectAgents) ([]agentRemoval, error) {
 	recorded, err := install.RecordedAgents(agentsDir)
 	if err != nil {
 		return nil, err
 	}
+	if project != nil {
+		absent, err := project.Absent()
+		if err != nil {
+			return nil, err
+		}
+		recorded = append(recorded, absent...)
+	}
 	var gone []agentRemoval
+	seen := map[string]bool{}
 	for _, d := range recorded {
-		if d.Present {
+		if d.Present || seen[d.Name] {
 			continue
 		}
+		seen[d.Name] = true
 		file := filepath.Join(agentsDir, filepath.FromSlash(d.Name))
 		if !d.Entry.Tracked {
 			file += ".md"

@@ -1163,6 +1163,14 @@ skills:
     source: github.com/team/skills
     tracked: true                  # 带 git 历史克隆
 
+# 已安装的 agents —— 由 install/uninstall 自动管理
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+
 # Audit —— 字段与全局配置相同
 audit:
   block_threshold: HIGH

@@ -84,7 +84,7 @@ In global and project mode, each first-level symlink or Windows junction in the 
 
 A first-level link to a folder, or to a missing place, in the agents source is info too: agent discovery never follows it, and `follow_source_links` does not apply to agents. Move the agent files into the agents source, or link each `.md` file instead. A link named `*.md` counts as an agent and gets no line. In `doctor --json`, each reported link is an `agents_source_links` check.
 
-In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed.
+In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed. The same goes for `project_agents`: an error for an unreadable `.skillshare/agents.lock.json`, a warning for a tracked agent repo that `agents/.gitignore` names but `config.yaml` does not.
 
 Hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the source are a `leftover_folders` warning. They are not skills, and `commit`, `push` and `pull` leave them out. Doctor suggests `skillshare uninstall <folder>` (moves it to trash), or renaming it back when it is the only copy of the skill; never delete one without checking that.
 

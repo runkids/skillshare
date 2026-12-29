@@ -312,9 +312,28 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 
 // uninstallAgents runs the shared agent uninstall; errs follows agents.
 func (s *Server) uninstallAgents(agentsSource string, agents []uninstall.Agent, force bool) []error {
+	_, project, err := s.trackProjectAgents(true)
+	if err != nil {
+		errs := make([]error, len(agents))
+		for i := range errs {
+			errs[i] = err
+		}
+		return errs
+	}
 	errs, saveErr := uninstall.Agents(agents, agentsSource, s.agentTrashBase(), s.agentsStore, force)
 	if saveErr != nil {
 		log.Printf("warning: failed to save agent metadata after uninstall: %v", saveErr)
+	}
+	if project != nil {
+		var removed []string
+		for i, a := range agents {
+			if errs[i] == nil {
+				removed = append(removed, a.Name)
+			}
+		}
+		if err := project.Forget(removed); err != nil {
+			log.Printf("warning: failed to update project config after uninstall: %v", err)
+		}
 	}
 	return errs
 }

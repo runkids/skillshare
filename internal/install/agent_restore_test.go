@@ -281,7 +281,7 @@ func TestRecordedAgents(t *testing.T) {
 	trackAgents(t, dir, remote, "", InstallOptions{Name: "up", Into: "a"})
 	store := LoadMetadataOrNew(dir)
 	single := func(name string) {
-		store.Set(name, &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/one.md", Group: groupOf(name)})
+		store.Set(name, &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/one.md", Group: GroupOf(name)})
 	}
 	single("upper") // on disk as upper.MD
 	single("moved") // now in x/ and y/, neither recorded

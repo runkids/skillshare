@@ -39,19 +39,32 @@ func recordedGlobalAgents(cfg *config.Config, dryRun bool) ([]install.AgentDecla
 	return install.RecordedAgents(agentsDir)
 }
 
-// restoreGlobalAgents installs the recorded agents that are missing and prints
-// each of them: a file deleted by hand comes back too, as it does for skills.
-// It fails when no recorded agent is in place afterwards. skills is how many
-// recorded skills the command handled before.
+// restoreGlobalAgents is restoreAgents for the recorded agents of `install -g`.
 func restoreGlobalAgents(cfg *config.Config, skills int, agents []install.AgentDeclaration, opts install.InstallOptions, summary *installLogSummary) error {
-	start := time.Now()
 	opts.ParseOptions = parseOptsFromConfig(cfg)
-	opts.Quiet = true
-	spinner := ui.StartTreeSpinner("Installing recorded agents...", false)
-	result := install.RestoreAgents(cfg.EffectiveAgentsSource(), agents, opts)
-	spinner.Stop()
+	opts.Update = false
+	return restoreAgents(cfg.EffectiveAgentsSource(), " -g", skills, agents, nil, opts, summary)
+}
 
-	summary.SkillsOnly, summary.WithAgents = slices.Concat(summary.InstalledSkills, summary.SkippedSkills), true
+// restoreAgents installs the recorded or declared agents that are missing and
+// prints each of them: a file deleted by hand comes back too, as it does for
+// skills. It fails when none of them is in place afterwards. skills is how many
+// skills the command handled before; failures are entries that name no agent.
+func restoreAgents(agentsDir, modeFlag string, skills int, agents []install.AgentDeclaration, failures []install.SkillFailure, opts install.InstallOptions, summary *installLogSummary) error {
+	start := time.Now()
+	opts.Quiet = true
+	what := "recorded"
+	if modeFlag == " -p" {
+		what = "declared"
+	}
+	spinner := ui.StartTreeSpinner("Installing "+what+" agents...", false)
+	result := install.RestoreAgents(agentsDir, agents, opts)
+	spinner.Stop()
+	result.Failures = append(slices.Clone(failures), result.Failures...)
+
+	if !summary.WithAgents {
+		summary.agentsFollow()
+	}
 	installed := result.Installed()
 	for _, name := range slices.Sorted(maps.Keys(result.Moved)) {
 		ui.StepSkip(name, "not installed: "+result.Moved[name]+" has the same name")
@@ -62,17 +75,25 @@ func restoreGlobalAgents(cfg *config.Config, skills int, agents []install.AgentD
 		summary.FailedSkills = append(summary.FailedSkills, f.Name)
 	}
 	summary.Warnings = append(summary.Warnings, result.Warnings...)
+	inPlace := len(installed) + len(result.Relocked) + len(result.Skipped)
 
 	if opts.DryRun {
 		for _, name := range installed {
 			ui.StepDone(name, "would install agent")
 		}
+		for _, name := range result.Relocked {
+			ui.StepDone(name, "would move to its locked commit")
+		}
+		for _, f := range result.Failures {
+			reason, _ := installFailureReason(f.Err)
+			ui.StepFail(f.Name, reason)
+		}
 		if skills == 0 { // else printed with the skills
 			ui.DryRun()
 		}
-		return agentsMissingError(len(installed)+len(result.Skipped), result.Failures)
+		return agentsMissingError(inPlace, result.Failures)
 	}
-	summary.InstalledSkills = append(summary.InstalledSkills, installed...)
+	summary.InstalledSkills = append(append(summary.InstalledSkills, installed...), result.Relocked...)
 
 	status := "success"
 	if len(result.Failures) > 0 {
@@ -82,6 +103,9 @@ func restoreGlobalAgents(cfg *config.Config, skills int, agents []install.AgentD
 	for _, name := range installed {
 		ui.StepDone(name, "installed")
 	}
+	for _, name := range result.Relocked {
+		ui.StepDone(name, "moved to its locked commit")
+	}
 	for _, f := range result.Failures {
 		reason, _ := installFailureReason(f.Err)
 		ui.StepFail(f.Name, reason)
@@ -90,10 +114,12 @@ func restoreGlobalAgents(cfg *config.Config, skills int, agents []install.AgentD
 		ui.Warning("%s", w)
 	}
 	if len(installed) > 0 {
-		ui.Next("skillshare sync agents -g", "link them into your targets",
-			"skillshare uninstall agents <name> -g", "remove one you no longer want")
+		ui.Next("skillshare sync agents"+modeFlag, "link them into your targets",
+			"skillshare uninstall agents <name>"+modeFlag, "remove one you no longer want")
+	} else if len(result.Relocked) > 0 {
+		ui.Next("skillshare sync agents"+modeFlag, "link the changes into your targets")
 	}
-	return agentsMissingError(len(installed)+len(result.Skipped), result.Failures)
+	return agentsMissingError(inPlace, result.Failures)
 }
 
 func agentRestoreSummary(r install.AgentRestoreResult) string {
@@ -105,6 +131,9 @@ func agentRestoreSummary(r install.AgentRestoreResult) string {
 		parts = append(parts, plural(len(r.Agents), "agent"))
 	}
 	text := "Installed " + strings.Join(parts, ", ")
+	if n := len(r.Relocked); n > 0 {
+		text += fmt.Sprintf(", %d moved to the locked commit", n)
+	}
 	if n := len(r.Skipped); n > 0 {
 		text += fmt.Sprintf(", %d skipped", n)
 	}
