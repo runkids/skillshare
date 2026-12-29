@@ -1,9 +1,12 @@
 package install
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -119,7 +122,11 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 		}
 		pin, pinned := lock.Pin(name, d.Source, d.Branch)
 		pinned = pinned && pin.FileHash != ""
-		if entry != nil && declares(d, entry) && (!pinned || entry.FileHashes[file] == pin.FileHash) {
+		want := pin.FileHash
+		if pinned && isTextOf(at+".md", want) {
+			want = hash
+		}
+		if entry != nil && declares(d, entry) && (!pinned || entry.FileHashes[file] == want) {
 			continue
 		}
 		record, err := declaredAgentRecord(d, opts)
@@ -127,7 +134,7 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 			continue
 		}
 		if pinned {
-			record.TreeHash, record.FileHashes = pin.TreeHash, map[string]string{file: pin.FileHash}
+			record.TreeHash, record.FileHashes = pin.TreeHash, map[string]string{file: want}
 			if isFullCommit(pin.Commit) {
 				record.Commit, record.Version = pin.Commit, shortHash(pin.Commit)
 			}
@@ -136,6 +143,22 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 		changed = true
 	}
 	return changed
+}
+
+// isTextOf reports whether file has the content of hash with other line endings
+// at most: Git may check a file out with CRLF on one machine and LF on another.
+func isTextOf(file, hash string) bool {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return false
+	}
+	lf := bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	for _, text := range [][]byte{data, lf, bytes.ReplaceAll(lf, []byte("\n"), []byte("\r\n"))} {
+		if fmt.Sprintf("sha256:%x", sha256.Sum256(text)) == hash {
+			return true
+		}
+	}
+	return false
 }
 
 // DeclaredAgents pairs what a project declares with what is on disk, for

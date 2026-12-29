@@ -121,6 +121,12 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			}
 
 			s.mu.Lock()
+			agentsDone, _, err := s.trackProjectAgents(true)
+			if err != nil {
+				s.mu.Unlock()
+				writeTargetError(w, "agent", err)
+				return
+			}
 			before, _ := utils.FileHashFormatted(d.SourcePath)
 			changed, err := setSourceFrontmatterList(agentsSource, d.SourcePath, "targets", values, nil)
 			if err == nil && changed {
@@ -128,6 +134,7 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 					err = s.agentsStore.Save(agentsSource)
 				}
 			}
+			agentsDone()
 			s.mu.Unlock()
 
 			if err != nil {

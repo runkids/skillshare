@@ -138,6 +138,35 @@ func TestFollowDeclaredAgents(t *testing.T) {
 	}
 }
 
+// Git checks a teammate's agent out with other line endings than the pin has.
+func TestFollowDeclaredAgents_OtherLineEndings(t *testing.T) {
+	const source = "https://example.com/o/r.git/agents/one.md"
+	for _, tt := range []struct {
+		name, pinned, file string
+		recorded, modified bool // recorded: installed here as pinned, before the checkout
+	}{
+		{"LF locked, CRLF here", "# One\nText\n", "# One\r\nText\r\n", false, false},
+		{"CRLF locked, LF here", "# One\r\nText\r\n", "# One\nText\n", false, false},
+		{"installed with LF, CRLF here", "# One\nText\n", "# One\r\nText\r\n", true, false},
+		{"edited here with CRLF", "# One\nText\n", "# One\r\nMine\r\n", false, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			hash := writeAgent(t, dir, "one", tt.pinned)
+			lock := &AgentLock{Agents: map[string]AgentPin{"one": {Source: source, FileHash: hash}}}
+			writeAgent(t, dir, "one", tt.file)
+			store := NewMetadataStore()
+			if tt.recorded {
+				store.Set("one", &MetadataEntry{Kind: MetadataKindAgent, Source: source, FileHashes: map[string]string{"one.md": hash}})
+			}
+			FollowDeclaredAgents(store, dir, []SkillEntryDTO{{Name: "one", Source: source}}, lock, nil, ParseOptions{})
+			if got := store.GetExact("one").AgentLocallyModified(filepath.Join(dir, "one.md")); got != tt.modified {
+				t.Errorf("modified = %v, want %v", got, tt.modified)
+			}
+		})
+	}
+}
+
 // A repo of another origin at the declared place is not the declared one.
 func TestFollowDeclaredAgents_RepoOfAnotherOrigin(t *testing.T) {
 	remote, dir := agentRemote(t), t.TempDir()
@@ -249,7 +278,7 @@ func TestRestoreAgents_InstallsEachAgentAtItsCommit(t *testing.T) {
 		t.Fatalf("result = %+v, want both installed", r)
 	}
 	for name, want := range map[string]string{"one": "# Old\n", "two": "# New\n"} {
-		if got, err := os.ReadFile(filepath.Join(dir, name+".md")); err != nil || string(got) != want {
+		if got, err := os.ReadFile(filepath.Join(dir, name+".md")); err != nil || strings.ReplaceAll(string(got), "\r\n", "\n") != want { // git may check out CRLF on Windows
 			t.Errorf("%s = %q, %v, want %q", name, got, err, want)
 		}
 	}

@@ -287,7 +287,10 @@ func (p *ProjectAgents) writeLock(now map[string]install.AgentState) error {
 			here = false // another copy than the config asks for
 		}
 		was, known := p.before[name]
-		moved := !known || was.Commit != state.Commit || was.Hash != state.Hash
+		moved := was.Commit != state.Commit || was.Hash != state.Hash
+		if !known { // the locked version, just installed, needs no other pin
+			moved = prev.Commit == "" || prev.Commit != state.Commit
+		}
 		if a.Tracked && prev.Commit == "" { // a pin that nothing can verify
 			pinned = false
 		}
