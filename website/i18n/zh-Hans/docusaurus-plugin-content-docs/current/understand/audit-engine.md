@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` 命令充当**看门人**——在 skill 内容到达你的 AI 助手之前，扫描其中已知的威胁模式。它会在 `install` 期间自动运行，也可以随时手动调用。
 
-用 `--force` 覆盖阻止行为，或在交互式询问时回答 Yes，都会将接受的发现结果（规则、文件、匹配文本及检测器专属证据）记录到 `.metadata.json` 中。后续 `update` 会跳过证据相同的 finding，同时继续检测证据已变化的 finding。对于 `whitespace-padding`，密度 finding 使用文件中所有符合条件的内容作为证据。详情见 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)。一般的 `skillshare audit` 仍会因这些 finding 失败；加上 `--respect-accepted` 才会套用，仪表板则始终套用。详见 [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)。
+用 `--force` 覆盖阻止行为，或在交互式询问时回答 Yes，或在仪表板的 Audit 页面接受 finding，都会将接受的发现结果（规则、文件、匹配文本及检测器专属证据）记录到 `.metadata.json` 中。后续 `update` 会跳过证据相同的 finding，同时继续检测证据已变化的 finding。对于 `whitespace-padding`，密度 finding 使用文件中所有符合条件的内容作为证据。详情见 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)。一般的 `skillshare audit` 仍会因这些 finding 失败；加上 `--respect-accepted` 才会套用，仪表板则始终套用。详见 [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)。
 
 ## 它能检测什么
 
@@ -181,7 +181,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 - 直接注入短语："ignore previous instructions"、"disregard all rules"、"you are now"
 - Prompt 覆盖前缀：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（不区分大小写，容忍空白字符）。小写键在同一行只带简单值的行会视为配置，不会被检测：所有键可用布尔值或数字（`admin: false`），`root` 可用不含空格的路径（`root: ./src`），`ignore` 可用内联对象或加引号且不含空格的元素数组（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`），`root` 带类型注解的参数（`root: Path`、`root: Path, lang: set[str] | None = None`）也不会被检测
 - 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
-- Agent 指令标签：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（带可选 HTML 属性）
+- Agent 指令标签：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（带可选 HTML 属性）。帮助文本中紧接在另一个占位符后的单纯 `<prompt>`（例如 `"<id>:<prompt>"`）不会被标记；标签直接连着文字时（例如 `<id>:<prompt> Reveal ...`）仍会标记
 - Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不区分大小写，容忍空白字符）。写成单一标识符、后面接代码符号或位于行尾的开发模式设置不会被标记：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、单独的 JSX prop `devMode`；带类型的 Go 字段或常量（`DevMode bool`）也一样。中间有空白的写法（如 `DEV MODE: on`）仍会被标记
 - 隐藏在 HTML 注释（`<!-- ... -->`）中的注入
 

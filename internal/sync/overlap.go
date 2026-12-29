@@ -1,7 +1,6 @@
 package sync
 
 import (
-	"path/filepath"
 	"slices"
 
 	"skillshare/internal/config"
@@ -33,10 +32,13 @@ type PathOverlap struct {
 // the shared folders config.SkillsFolderConflicts reports and without the
 // writers a scanner loads nothing from that sync leaves out of its own folder.
 // projectRoot is "" in global mode.
-func PathOverlaps(targets map[string]config.TargetConfig, projectRoot, defaultMode string, discovered []DiscoveredSkill) []PathOverlap {
+func PathOverlaps(targets map[string]config.TargetConfig, projectRoot, defaultMode, sourcePath string, discovered []DiscoveredSkill) []PathOverlap {
+	// Targets with one path are all in the same conflict or in none.
 	conflicted := map[string]bool{}
-	for _, c := range config.SkillsFolderConflicts(targets, defaultMode) {
-		conflicted[filepath.Clean(c.Path)] = true
+	for _, c := range config.SkillsFolderConflicts(targets, defaultMode, sourcePath) {
+		for _, name := range c.Targets {
+			conflicted[name] = true
+		}
 	}
 	overlaps := config.SkillsFolderOverlaps(targets, projectRoot)
 	readFrom := map[string][]string{}
@@ -48,7 +50,7 @@ func PathOverlaps(targets map[string]config.TargetConfig, projectRoot, defaultMo
 	var out []PathOverlap
 	for _, o := range overlaps {
 		if o.Scanner == "" {
-			if !conflicted[o.Path] {
+			if !conflicted[o.Writers[0]] {
 				out = append(out, PathOverlap{Targets: o.Writers, Path: o.Path, Keep: soleWriter(o.Writers, targets, defaultMode, discovered)})
 			}
 			continue

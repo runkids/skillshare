@@ -2,14 +2,20 @@ package sync
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitenv"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/utils"
 )
@@ -57,7 +63,7 @@ func SyncTargetCopyWithSkills(name string, target config.TargetConfig, allSkills
 }
 
 // SyncTargetCopyWithSkillsOptions is SyncTargetCopyWithSkills with explicit copy behavior options.
-func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, allSkills []DiscoveredSkill, sourcePath string, dryRun, force bool, onProgress func(current, total int, skill string), opts CopyOptions) (*CopyResult, error) {
+func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, allSkills []DiscoveredSkill, sourcePath string, dryRun, force bool, onProgress func(current, total int, skill string), opts CopyOptions) (_ *CopyResult, err error) {
 	sc := target.SkillsConfig()
 	result := &CopyResult{}
 	if !sc.IsEnabled() {
@@ -92,10 +98,23 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	if err != nil {
 		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
+	// Written on failure too: a copy the manifest does not name would pass for
+	// the user's own skill, and no later sync would update it.
+	defer func() {
+		if dryRun {
+			return
+		}
+		if saveErr := WriteManifest(sc.Path, manifest); saveErr != nil {
+			err = errors.Join(err, fmt.Errorf("failed to write manifest: %w", saveErr))
+		}
+	}()
+	// A clone gets new source mtimes. Keep tracked stamps for unchanged
+	// content, even on --force. Local manifests still refresh their cache.
+	tracked := sync.OnceValue(func() bool { return gitenv.IsTracked(sc.Path, ManifestFile) })
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, targetSkillPath, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}
@@ -103,14 +122,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			onProgress(i+1, len(resolution.Skills), activeName)
 		}
 
-		targetSkillPath := filepath.Join(sc.Path, activeName)
+		// Compute the source stamp for the fast-path skip
+		currentStamp, stampErr := DirStampWithIgnore(skill.SourcePath, ignorePatterns)
 
-		// Compute source mtime for fast-path skip
-		currentMtime, mtimeErr := DirMaxMtimeWithIgnore(skill.SourcePath, ignorePatterns)
-
-		// mtime fast-path: if source mtime is unchanged AND target is still a valid dir, skip checksum
+		// Fast path: if the source stamp is unchanged AND target is still a valid dir, skip checksum
 		oldChecksum, isManaged := manifest.Managed[activeName]
-		oldMtime := manifest.Mtimes[activeName] // 0 if missing
+		oldStamp := manifest.Mtimes[activeName] // 0 if missing
 		// A copy made under another naming carries another name:, so it is
 		// refreshed even when the source is unchanged. A legacy entry kept
 		// under its old name keeps its old naming.
@@ -136,7 +153,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				manifest.Naming[activeName] = naming
 			}
 		}
-		if mtimeErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentMtime) {
+		if stampErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentStamp) {
 			// Verify target still exists as a directory (user may have replaced it)
 			if ti, err := os.Lstat(targetSkillPath); err == nil && ti.IsDir() {
 				recordNaming()
@@ -145,10 +162,36 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			}
 		}
 
-		// mtime changed or no record — compute full checksum
+		// Stamp changed or no record — compute full checksum
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
 		if err != nil {
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
+		}
+
+		recordStamp := func() {
+			if stampErr == nil && currentStamp != oldStamp && (oldChecksum != srcChecksum || !tracked()) {
+				manifest.Mtimes[activeName] = currentStamp
+			}
+		}
+		deliver := func() error {
+			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+				return err
+			}
+			delete(manifest.Rewritten, activeName)
+			if rewriteName != "" {
+				sum, err := DirChecksumWithIgnore(targetSkillPath, copyHashPatterns(ignorePatterns))
+				if err != nil {
+					return err
+				}
+				if manifest.Rewritten == nil {
+					manifest.Rewritten = make(map[string]string)
+				}
+				manifest.Rewritten[activeName] = sum
+			}
+			manifest.Managed[activeName] = srcChecksum
+			recordNaming()
+			recordStamp()
+			return nil
 		}
 
 		// Check what exists at the target path
@@ -182,16 +225,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 								fmt.Fprintf(DiagOutput, "[dry-run] Would replace non-directory entry with copy: %s\n", activeName)
 							}
 						} else {
-							if err := os.RemoveAll(targetSkillPath); err != nil {
-								return nil, fmt.Errorf("failed to remove invalid entry %s: %w", activeName, err)
-							}
-							if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+							if err := deliver(); err != nil {
 								return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-							}
-							manifest.Managed[activeName] = srcChecksum
-							recordNaming()
-							if mtimeErr == nil {
-								manifest.Mtimes[activeName] = currentMtime
 							}
 						}
 						result.Updated = append(result.Updated, activeName)
@@ -205,34 +240,31 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				}
 
 				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
-					// Unchanged — skip (but update mtime record if it changed)
-					if mtimeErr == nil && currentMtime != oldMtime && !dryRun {
-						manifest.Mtimes[activeName] = currentMtime
+					if !dryRun {
+						recordStamp()
 					}
 					recordNaming()
 					result.Skipped = append(result.Skipped, activeName)
 					continue
 				}
 
+				if !force && manifest.KeepCopy(activeName, targetSkillPath, ignorePatterns) {
+					result.Skipped = append(result.Skipped, activeName)
+					result.KeptLocal = append(result.KeptLocal, activeName)
+					continue
+				}
 				if isManaged || force {
 					// Managed or forced — overwrite
+					if HoldsSource(targetSkillPath, skill.SourcePath) {
+						return nil, fmt.Errorf("target entry %s holds the source of that skill: %s", targetSkillPath, apartAdvice)
+					}
 					if dryRun {
 						if !quietDryRun {
 							fmt.Fprintf(DiagOutput, "[dry-run] Would update copy: %s\n", activeName)
 						}
 					} else {
-						if err := os.RemoveAll(targetSkillPath); err != nil {
-							return nil, fmt.Errorf("failed to remove old copy %s: %w", activeName, err)
-						}
-					}
-					if !dryRun {
-						if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+						if err := deliver(); err != nil {
 							return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-						}
-						manifest.Managed[activeName] = srcChecksum
-						recordNaming()
-						if mtimeErr == nil {
-							manifest.Mtimes[activeName] = currentMtime
 						}
 					}
 					result.Updated = append(result.Updated, activeName)
@@ -249,61 +281,73 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		// Copy skill to target
 		if dryRun {
 			if !quietDryRun {
-				dest := targetSkillPath
-				// A dry run leaves an entry it would rename at its old name.
-				if !onDesiredName {
-					newPath := filepath.Join(sc.Path, resolved.TargetName)
-					if _, err := os.Lstat(newPath); os.IsNotExist(err) {
-						dest = newPath
-					}
-				}
-				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, dest)
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, filepath.Join(sc.Path, activeName))
 			}
 		} else {
-			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
+			if err := deliver(); err != nil {
 				return nil, fmt.Errorf("failed to copy skill %s: %w", activeName, err)
-			}
-			manifest.Managed[activeName] = srcChecksum
-			recordNaming()
-			if mtimeErr == nil {
-				manifest.Mtimes[activeName] = currentMtime
 			}
 		}
 		result.Copied = append(result.Copied, activeName)
 	}
 
-	// Write updated manifest
-	if !dryRun {
-		if err := WriteManifest(sc.Path, manifest); err != nil {
-			return nil, fmt.Errorf("failed to write manifest: %w", err)
-		}
-	}
-
 	return result, nil
 }
 
-// copySkillToTarget copies a skill into dst and, when newName is set, rewrites
-// name: in the copied SKILL.md to it. The source is never touched.
-func copySkillToTarget(src, dst, newName string, ignorePatterns []string) error {
-	if err := copyDirectoryWithIgnore(src, dst, ignorePatterns); err != nil {
+// copySkillToTarget copies a skill into dst, replacing what is there, and, when
+// newName is set, rewrites name: in the copied SKILL.md to it. The copy is made
+// under a hidden sibling and moved in once complete, so a failed one leaves dst
+// as it was. The source is never touched.
+func copySkillToTarget(src, dst, newName string, ignorePatterns []string) (err error) {
+	staged := filepath.Join(filepath.Dir(dst), ".skillshare-copy-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	defer func() {
+		if err != nil {
+			os.RemoveAll(staged)
+		}
+	}()
+	if err := copyDirectoryWithIgnore(src, staged, ignorePatterns); err != nil {
 		return err
 	}
-	if newName == "" {
-		return nil
+	if newName != "" {
+		if err := setCopiedName(filepath.Join(staged, "SKILL.md"), newName); err != nil {
+			return err
+		}
 	}
-	skillFile := filepath.Join(dst, "SKILL.md")
+	if err := os.RemoveAll(dst); err != nil {
+		return fmt.Errorf("failed to remove the previous entry: %w", err)
+	}
+	return os.Rename(staged, dst)
+}
+
+func setCopiedName(skillFile, name string) error {
 	// The copy keeps the source's mode; lift a read-only one for the rewrite only.
 	if info, err := os.Stat(skillFile); err == nil && info.Mode().Perm()&0o200 == 0 {
 		os.Chmod(skillFile, info.Mode().Perm()|0o200)
 		defer os.Chmod(skillFile, info.Mode().Perm())
 	}
-	if err := utils.SetFrontmatterValue(skillFile, "name", newName); err != nil {
-		// dst was just created by this copy; left behind without a manifest
-		// entry, it would pass for a user's folder and never be refreshed.
-		os.RemoveAll(dst)
+	if err := utils.SetFrontmatterValue(skillFile, "name", name); err != nil {
 		return fmt.Errorf("failed to set prefixed name: %w", err)
 	}
 	return nil
+}
+
+const EditedRemovalReason = "edited copy or unverifiable contents (sync --force to remove)"
+
+// KeepOrphanCopy allows stale manifest entries for missing copies to be cleared.
+func (m *Manifest) KeepOrphanCopy(name, path string) bool {
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return false
+	}
+	return m.KeepCopy(name, path, nil)
+}
+
+func (r *PruneResult) keepEditedCopy(m *Manifest, name, path string) bool {
+	if !m.KeepOrphanCopy(name, path) {
+		return false
+	}
+	r.Warnings = append(r.Warnings, name+": kept "+EditedRemovalReason)
+	r.LocalDirs = append(r.LocalDirs, name)
+	return true
 }
 
 // PruneOrphanCopies removes managed copies that no longer exist in source.
@@ -312,16 +356,19 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
-	return PruneOrphanCopiesWithSkills(targetPath, allSourceSkills, include, exclude, targetName, targetNaming, dryRun)
+	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, false, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
-func PruneOrphanCopiesWithSkills(targetPath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
+func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, dryRun)
 }
 
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, dryRun bool) (*PruneResult, error) {
+// pruneOrphanCopiesWithConfig keeps live external links that replaced copies.
+// With keepEmpty it also preserves copies of empty source folders.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, force, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -334,10 +381,15 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	if err != nil {
 		return nil, err
 	}
-	validTargetNames := resolution.ValidTargetNames()
+	validTargetNames := resolution.NamesToKeep("copy", targetPath, manifest)
 	legacyNames := resolution.LegacyNames("copy", targetPath, manifest)
 
-	// Remove manifest entries that are no longer in source
+	var empty *EmptySources
+	if keepEmpty {
+		empty = NewEmptySources(targetPath, sourcePath, manifest)
+	}
+	var sources *targetSourceIndex
+	managedBefore := len(manifest.Managed)
 	for entryName := range manifest.Managed {
 		if validTargetNames[entryName] {
 			continue
@@ -347,6 +399,18 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		}
 
 		entryPath := filepath.Join(targetPath, entryName)
+		if manifest.ForgetReplacedCopy(entryName, entryPath, sourcePath) {
+			continue
+		}
+		if sources == nil {
+			sources = newTargetSourceIndex(allSourceSkills)
+		}
+		if sources.holds(entryPath) {
+			continue // a source kept inside the target
+		}
+		if empty.Keeps(entryName) || (!force && result.keepEditedCopy(manifest, entryName, entryPath)) {
+			continue
+		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)
 		} else {
@@ -360,8 +424,11 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		result.Removed = append(result.Removed, entryName)
 	}
 
-	// Write updated manifest (only if we actually removed something)
-	if !dryRun && len(result.Removed) > 0 {
+	for _, w := range empty.Warnings() {
+		result.Warnings = append(result.Warnings, targetName+": "+w)
+	}
+
+	if !dryRun && len(manifest.Managed) != managedBefore {
 		if err := WriteManifest(targetPath, manifest); err != nil {
 			return result, fmt.Errorf("failed to write manifest: %w", err)
 		}
@@ -401,8 +468,9 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	// Count local (non-managed) entries
 	localCount := 0
 	entries, _ := os.ReadDir(targetPath)
+	var scan localClassifier
 	for _, entry := range entries {
-		if ClassifyLocal(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
+		if scan.classify(targetPath, entry.Name(), sourcePath, "copy", manifest) == LocalSkill {
 			localCount++
 		}
 	}
@@ -414,16 +482,13 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 	return StatusHasFiles, 0, localCount
 }
 
-// DirMaxMtime returns the latest ModTime (UnixNano) among all files in dir.
-// Skips .git directories. Only uses os.Stat (via filepath.Walk), never reads file content.
-func DirMaxMtime(dir string) (int64, error) {
-	return DirMaxMtimeWithIgnore(dir, nil)
-}
-
-// DirMaxMtimeWithIgnore returns the latest ModTime among non-ignored files in dir.
-func DirMaxMtimeWithIgnore(dir string, ignorePatterns []string) (int64, error) {
-	var maxMtime int64
-	hasSymlink := false
+// DirStampWithIgnore returns a number that changes when a non-ignored file in
+// dir is added, removed, renamed or written: a hash of every path, size and
+// ModTime. It never reads file content and skips .git directories. An empty
+// dir has stamp 0.
+func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
+	h := sha256.New()
+	hasFile, hasSymlink := false, false
 	ignore := compileFileIgnore(ignorePatterns)
 	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -447,23 +512,25 @@ func DirMaxMtimeWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 			return nil
 		}
 		// Symlink targets can change without updating the link mtime.
-		// Disable mtime fast-path for symlink-containing skills.
+		// Disable the fast path for symlink-containing skills.
 		if utils.IsLinkMode(path, info.Mode()) {
 			hasSymlink = true
 			return nil
 		}
-		if mt := info.ModTime().UnixNano(); mt > maxMtime {
-			maxMtime = mt
-		}
+		hasFile = true
+		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", relPath, info.Size(), info.ModTime().UnixNano())
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
 	if hasSymlink {
-		return 0, fmt.Errorf("mtime fast-path not supported for directories containing symlinks")
+		return 0, fmt.Errorf("fast path not supported for directories containing symlinks")
 	}
-	return maxMtime, nil
+	if !hasFile {
+		return 0, nil
+	}
+	return int64(binary.BigEndian.Uint64(h.Sum(nil))>>1) | 1, nil // positive: 0 means no record
 }
 
 // DirChecksum computes a deterministic SHA256 checksum of a directory.
@@ -474,6 +541,12 @@ func DirChecksum(dir string) (string, error) {
 
 // DirChecksumWithIgnore computes a deterministic checksum of non-ignored files in dir.
 func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) {
+	return dirChecksum(dir, nil, ignorePatterns)
+}
+
+// dirChecksum is DirChecksumWithIgnore with skillFile, unless nil, hashed in
+// place of the SKILL.md in dir.
+func dirChecksum(dir string, skillFile []byte, ignorePatterns []string) (string, error) {
 	var entries []checksumEntry
 	err := collectChecksumEntries(dir, "", &entries, map[string]bool{}, compileFileIgnore(ignorePatterns))
 	if err != nil {
@@ -485,16 +558,22 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 		return entries[i].relPath < entries[j].relPath
 	})
 
-	return hashSortedChecksumEntries(entries)
+	return hashSortedChecksumEntries(entries, skillFile)
 }
 
-func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
+func hashSortedChecksumEntries(entries []checksumEntry, skillFile []byte) (string, error) {
 	h := sha256.New()
 	separator := []byte{0}
 	var buf [32 << 10]byte
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
 		h.Write(separator)
+
+		if skillFile != nil && e.relPath == "SKILL.md" {
+			h.Write(skillFile)
+			h.Write(separator)
+			continue
+		}
 
 		f, err := os.Open(e.path)
 		if err != nil {

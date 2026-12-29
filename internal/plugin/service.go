@@ -33,6 +33,28 @@ func (s *Service) discover(ctx context.Context, source, ref, entry string) (*Dis
 	})
 }
 
+// pluginSelectionError reports an unrecognized --plugin value or a missing
+// --plugin selector on a multi-plugin source, naming the available candidates
+// that can be added from this source.
+func pluginSelectionError(selector string, candidates []Candidate) error {
+	names := make([]string, 0, len(candidates))
+	for _, c := range candidates {
+		if c.Name != "" && c.Problem == "" && len(c.Targets) > 0 {
+			names = append(names, c.Name)
+		}
+	}
+	if selector != "" {
+		if len(names) > 0 {
+			return fmt.Errorf("plugin %q not found in source (available: %s)", selector, strings.Join(names, ", "))
+		}
+		return fmt.Errorf("plugin %q not found in source", selector)
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("choose a plugin from this source using --plugin (available: %s)", strings.Join(names, ", "))
+	}
+	return fmt.Errorf("choose a plugin from this source using --plugin")
+}
+
 // updateCandidate preserves the selected update's missing/unsupported distinction.
 func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 	for _, candidate := range d.Candidates {
@@ -101,9 +123,12 @@ func (s *Service) validate(r Request) error {
 	seen := map[string]bool{}
 	targets := s.targets()
 	for _, t := range r.Targets {
-		if !slices.Contains(targets, t) {
+		if !slices.Contains(targets, t) && r.Action != "remove" {
 			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
 				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
+			}
+			if a := s.Accounts[t]; a.Agent == "omp" && !a.plugins() && s.ProjectRoot == "" {
+				return fmt.Errorf("the OMP account %q gets no plugins, because its config_dir is not a named profile's agent folder; use ~/.omp/profiles/<name>/agent", t)
 			}
 			return fmt.Errorf("unsupported plugin target %q", t)
 		}
@@ -205,7 +230,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		preview.reads = &reads{}
 		s = &preview
 	}
-	d, err := s.load()
+	d, err := s.loadFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +240,20 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 		if h, ok := hosts[target]; ok {
 			return h
 		}
-		h := s.sharedHost(ctx, target)
+		// The plugins of a check share one read, so it covers every package. Any other request
+		// looks up only the packages it names.
+		var names []string
+		if s.reads.hosts == nil {
+			names = slices.Clone(r.Names)
+			if r.Name != "" {
+				names = append(names, r.Name)
+			}
+		}
+		ids := d.boundIDs(target, names...)
+		if r.Action == "import" && r.From == target {
+			ids = append(ids, r.Plugin)
+		}
+		h := s.sharedHost(ctx, target, ids)
 		hosts[target] = h
 		return h
 	}
@@ -236,7 +274,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 	}
 	// ownMarket reports whether the marketplace Skillshare registered for b is still in place.
 	ownMarket := func(target string, b Binding) bool {
-		_, market, _ := strings.Cut(b.ID, "@")
+		market := marketOf(b.ID)
 		return marketplaceAgent(s.agentOf(target)) && b.Source != "" && slices.Contains(host(target).ManagedMarketplaces, market)
 	}
 	// mayOwnMarket also covers an Agent whose marketplace list could not be read, so a removal
@@ -353,7 +391,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if len(r.Plugins) != 0 {
 					return nil, fmt.Errorf("Herdr mod %q was not found in the source; find plugins again", selector)
 				}
-				return nil, fmt.Errorf("choose a plugin from this source using --plugin")
+				return nil, pluginSelectionError(selector, discovered.Candidates)
 			}
 			c := discovered.Candidates[idx]
 			if len(r.Plugins) != 0 && c.TargetInfo["herdr-app"].Entry != "" {
@@ -414,8 +452,16 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						return nil, err
 					}
 				}
-				// Name the plugin so native marketplace lists show what Skillshare added.
-				digest := hash([]byte(s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target))[:16]
+				// Name the plugin so native marketplace lists show what Skillshare added. OMP
+				// named profiles have separate stores, so their marketplace and snapshot stay
+				// their own; the default profile keeps its existing name.
+				digestInput := s.ConfigPath + "\x00" + discovered.Source + "\x00" + c.Name + "\x00" + target
+				if agent == "omp" {
+					if roots, key, _, _ := s.ompRoots(target); key == "" && roots.profile != "" {
+						digestInput += "\x00" + roots.profile + "\x00" + roots.cacheRoot
+					}
+				}
+				digest := hash([]byte(digestInput))[:16]
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
 				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
@@ -558,7 +604,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			if !nativeShareAgent(s.agentOf(r.From)) {
 				return nil, fmt.Errorf("--share is only supported for Claude and Codex plugins")
 			}
-			_, market, _ := strings.Cut(installed.ID, "@")
+			market := marketOf(installed.ID)
 			var err error
 			if share, err = s.sharedMarketplace(ctx, r.From, market); err != nil {
 				return nil, err
@@ -612,6 +658,16 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				return nil, fmt.Errorf("plugin package %q not found", name)
 			}
 		}
+		if r.Action == "remove" {
+			for _, target := range r.Targets {
+				if s.supportsTarget(target) {
+					continue
+				}
+				if !slices.ContainsFunc(picked, func(name string) bool { _, ok := d.intent[name].Bindings[target]; return ok }) {
+					return nil, fmt.Errorf("unsupported plugin target %q", target)
+				}
+			}
+		}
 		names := make([]string, 0, len(d.packages))
 		for name := range d.packages {
 			names = append(names, name)
@@ -654,6 +710,11 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			for _, target := range slices.Sorted(maps.Keys(d.packages[name].Bindings)) {
 				b, ok := d.packages[name].Bindings[target]
 				if !ok || (len(r.Targets) > 0 && !slices.Contains(r.Targets, target)) {
+					continue
+				}
+				// A deleted account has no native store we can safely address.
+				if r.Action == "remove" && !s.supportsTarget(target) {
+					p.Changes = append(p.Changes, Change{Name: name, Target: target, Action: "forget", Message: "Remove the binding only; the account is no longer configured."})
 					continue
 				}
 				agent := s.agentOf(target)
@@ -705,7 +766,8 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					return nil, agentError{key: "plugins.error.unimportReceiptRequired", message: fmt.Sprintf("%s/%s has no local import backed by a shared source recipe", name, target), args: map[string]string{"name": name, "target": target}}
 				}
 				if b.ContextChanged {
-					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
+					key, message, args := s.contextChanged(target)
+					appendChange(Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: message, MessageKey: key, MessageArgs: args})
 					continue
 				}
 				// A native install that failed after its receipt was saved is planned again from
@@ -762,7 +824,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						appendPrepared(skipped)
 						continue
 					}
-					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), nil)
+					c, err := s.sourceChange(ctx, name, target, decl, r.isolatesSourceErrors(), nil)
 					if err != nil {
 						return nil, err
 					}
@@ -1026,8 +1088,8 @@ func skipsMissingCLI(r Request, h Host, c Change) (Change, bool) {
 
 func (s *Service) prepareChange(ctx context.Context, r Request, d *document, host func(string) Host, c Change, cleanup *ompRemoval) Change {
 	if (r.Action == "add" || r.Action == "import") && d.packages[c.Name].Bindings[c.Target].ContextChanged {
-		c.Action, c.Message = "blocked", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding."
-		c.MessageKey = "plugins.note.accountChanged"
+		c.Action = "blocked"
+		c.MessageKey, c.Message, c.MessageArgs = s.contextChanged(c.Target)
 		return c
 	}
 	h := host(c.Target)
@@ -1061,6 +1123,11 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if h.Error != "" && c.Action != "blocked" && c.Action != "skip" {
 		failChange(h.Error, h.ErrorKey, h.ErrorArgs)
 	}
+	if agent == "omp" && (c.Action == "install" || c.Action == "import") {
+		if key, message, args := s.ompOwnerConflict(c); key != "" {
+			failChange(message, key, args)
+		}
+	}
 	if agent == "opencode" && openCode2(h.Version) && c.Action != "remove" && c.Action != "uninstall" && c.Action != "forget" && c.Action != "blocked" {
 		path, err := s.openCodeLocalPath(c.Target, c.ID)
 		if err != nil {
@@ -1083,7 +1150,7 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	// An import receipt is not a reviewed reinstall source. Report a missing
 	// marketplace before directing the user to repair it in the native client.
 	if c.Binding.Source == "" && marketplaceAgent(agent) && (c.Action == "install" || c.Action == "update") && h.Marketplaces != nil {
-		_, market, _ := strings.Cut(c.ID, "@")
+		market := marketOf(c.ID)
 		if _, ok := h.Marketplaces[market]; !ok && c.Binding.Native != "" && c.Action == "install" {
 			// A declared native ID adds its marketplace first, when it names one.
 			if c.nativeMarket == "" {
@@ -1170,7 +1237,7 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 	if c.Action == "update" && agent == "codex" && c.Binding.Source == "" {
 		// An imported plugin comes from a Codex marketplace, which Codex upgrades together
 		// with every plugin installed from it, as it also does when it starts.
-		_, market, _ := strings.Cut(c.ID, "@")
+		market := marketOf(c.ID)
 		help, err := s.run(ctx, c.Target, "plugin", "marketplace", "--help")
 		if err != nil || !strings.Contains(string(help), "upgrade") {
 			skip("plugins.skip.codexNoUpgrade", "Installed Codex cannot upgrade marketplaces; update the plugin in Codex.", nil)
@@ -1269,7 +1336,7 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 	}
 	disc, err := s.discover(ctx, source, ref, entry)
 	if err != nil {
-		if !r.isolatesTargets() {
+		if !r.isolatesSourceErrors() {
 			return c, err
 		}
 		key, args := ErrorKey(err)
@@ -1280,11 +1347,11 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 
 	candidate, candidateErr := updateCandidate(disc, plugin, agent)
 	if candidateErr != nil {
-		if candidate == nil && !r.isolatesTargets() {
+		if candidate == nil && !r.isolatesSourceErrors() {
 			return c, candidateErr
 		}
 		c.Action = "blocked"
-		if r.isolatesTargets() {
+		if r.isolatesTargets() || candidate == nil {
 			c.Action, c.Failed = "skip", true
 		}
 		c.Message = candidateErr.Error()

@@ -126,3 +126,24 @@ func TestInstructionReaders_Universal(t *testing.T) {
 		t.Errorf("readers = %s, want cline,crow,jazz,warp", got)
 	}
 }
+
+// With PI_CODING_AGENT_DIR set, Pi and OMP read one AGENTS.md, listed once under OMP.
+// Pi does not read @import lines, so the entry must not offer them.
+func TestInstructionRiders_FileOfPiAndOMP(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	os.MkdirAll(filepath.Join(home, ".omp", "agent"), 0755)
+	os.MkdirAll(filepath.Join(home, ".pi", "agent"), 0755)
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "agent"))
+	os.MkdirAll(filepath.Join(home, "agent"), 0755)
+
+	for _, r := range InstructionRiders("universal", map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}}) {
+		if r.Name == "omp" {
+			if r.Import || r.NoImport != "pi" {
+				t.Errorf("import = %v, blocked by %q; want false, pi", r.Import, r.NoImport)
+			}
+			return
+		}
+	}
+	t.Error("omp is not listed")
+}

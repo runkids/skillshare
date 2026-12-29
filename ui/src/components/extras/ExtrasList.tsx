@@ -14,6 +14,7 @@ import {
   Puzzle,
   RefreshCw,
   Trash2,
+  Workflow,
   Zap,
 } from 'lucide-react';
 import { api } from '../../api/client';
@@ -26,9 +27,9 @@ import { useT, plural } from '../../i18n';
 import ConfirmDialog from '../ConfirmDialog';
 import { SkillContextMenu, type ContextMenuItem } from '../TargetMenu';
 import { useToast } from '../Toast';
-import { HOLDS_OWN_FILES } from '../sync/syncView';
 import { projectUrl } from '../projects/projectView';
 import { AddTargetRow, type Draft, type TargetProject } from './AddExtraDialog';
+import { EXTRA_STATUS } from './extraStatus';
 import RemoveProjectExtraDialog from './RemoveProjectExtraDialog';
 import {
   bareExtraName,
@@ -41,15 +42,6 @@ import {
 import { EditExtraDialog, EditTargetDialog, FILE_MODES, MODES } from './ExtraEditDialogs';
 import { TargetMark } from './TargetMark';
 import { useExtrasEnv } from './useExtrasEnv';
-
-const STATUS: Record<string, { tone: string; labelKey: string }> = {
-  synced: { tone: 'ok', labelKey: 'extras.status.synced' },
-  drift: { tone: 'warn', labelKey: 'extras.status.drift' },
-  modified: { tone: 'warn', labelKey: 'extras.status.modified' },
-  'not synced': { tone: 'warn', labelKey: 'extras.status.notSynced' },
-  'no source': { tone: 'bad', labelKey: 'extras.status.sourceMissing' },
-  [HOLDS_OWN_FILES]: { tone: 'warn', labelKey: 'extras.status.holdsOwnFiles' },
-};
 
 /** Which project declares a read-only extra, linking to the project's page when it is known. */
 function ProjectTag({ name, projects }: { name: string; projects?: Project[] }) {
@@ -96,11 +88,14 @@ export default function ExtrasList({
   extras,
   projects,
   project,
+  onMap,
 }: {
   extras: Extra[];
   projects?: Project[];
   /** Shown on this project's page, where its extras are edited. Without it, project extras are read-only. */
   project?: TargetProject;
+  /** Opens the relation map at this extra. */
+  onMap: (extra: Extra) => void;
 }) {
   const { toast } = useToast();
   const t = useT();
@@ -216,6 +211,12 @@ export default function ExtrasList({
   const extraMenu = (extra: Extra): ContextMenuItem[] => {
     const owner = extra.project ? projects?.find((p) => p.name === extra.project) : undefined;
     const items: Record<GroupAction, ContextMenuItem> = {
+      map: {
+        key: 'map',
+        label: t('extras.map.show'),
+        icon: <Workflow size={14} />,
+        onSelect: () => onMap(extra),
+      },
       sync: {
         key: 'sync',
         label: t('extras.sync'),
@@ -450,7 +451,7 @@ export default function ExtrasList({
               </button>
             </div>
             {extra.targets.map((tg) => {
-              const status = STATUS[tg.status];
+              const status = EXTRA_STATUS[tg.status];
               const dest = extra.file ? joinFile(tg.path, tg.as || extra.file) : tg.path;
               return (
                 <div key={tg.path} className="ss-r !min-h-[46px]">

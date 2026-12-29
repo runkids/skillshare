@@ -58,6 +58,11 @@ func (c *Config) ProjectExtras(root string, p ManagedProject) ([]ExtraConfig, er
 	return c.resolveProjectExtras(root, expandPath(root), p.ProjectName(root), p.Extras)
 }
 
+// DefaultProjectExtraSource returns the folder relative to the extras source.
+func DefaultProjectExtraSource(name string) string {
+	return filepath.ToSlash(filepath.Join("projects", name))
+}
+
 // resolveProjectExtras checks the extras of the project named name, whose
 // folder is abs, and returns them ready to sync.
 func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConfig) ([]ExtraConfig, error) {
@@ -76,7 +81,7 @@ func (c *Config) resolveProjectExtras(root, abs, name string, extras []ExtraConf
 		resolved.Name = ProjectTargetName(name, extra.Name)
 		switch source := expandPath(extra.Source); {
 		case source == "":
-			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), "projects", name)
+			resolved.Source = filepath.Join(c.EffectiveExtrasSource(), DefaultProjectExtraSource(name))
 		case filepath.IsAbs(source):
 			resolved.Source = source
 		default:
@@ -171,8 +176,7 @@ func (p ManagedProject) ToolGroups(root string) ([]ProjectToolGroup, error) {
 			groups = append(groups, ProjectToolGroup{SkillsPath: path})
 		}
 		groups[i].Tools = append(groups[i].Tools, tool)
-		// ponytail: one agents folder per group. targets.yaml has at most one tool with
-		// project agents per shared skills folder; split the group if that changes.
+		// For tools sharing a skills folder, the first tool with a project agents folder supplies it.
 		if agents, ok := LookupProjectAgentTarget(tool); ok && groups[i].AgentsPath == "" {
 			groups[i].AgentsPath = filepath.Join(root, agents.Path)
 		}
@@ -206,6 +210,16 @@ func (c *Config) MissingProjects() []string {
 	}
 	sort.Strings(missing)
 	return missing
+}
+
+// ProjectRoots lists the absolute folders of the projects this config names.
+func (c *Config) ProjectRoots() []string {
+	roots := make([]string, 0, len(c.Projects))
+	for root := range c.Projects {
+		roots = append(roots, expandPath(root))
+	}
+	slices.Sort(roots)
+	return roots
 }
 
 // expandProjects adds each project's targets to c.Targets, where sync, status, diff and

@@ -68,6 +68,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 	applyModeLabel(mode)
 
@@ -191,11 +192,13 @@ func cmdToggleSkill(args []string, enable bool) error {
 	for i := range toggleArgs {
 		a := &toggleArgs[i]
 		if len(a.items) == 0 {
-			switch {
-			case !a.changed:
+			if !a.changed {
 				report(resultRow(a, ui.MarkWarn, a.lines[0], unchanged))
-			case owners[a.lines[0]] == i:
-				wrote(a, a.lines[0])
+			}
+			for _, line := range a.lines {
+				if a.wrote[line] {
+					wrote(a, line)
+				}
 			}
 			continue
 		}
@@ -267,7 +270,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 	printRows()
 
 	if applied > 0 {
-		ui.Next("skillshare sync", "apply the change")
+		scopedNext("skillshare sync", "apply the change")
 	}
 	return cmdErr
 }

@@ -5,6 +5,7 @@ export function riskColor(risk: string): string {
     case 'critical':
       return palette.danger;
     case 'high':
+    case 'unknown':
       return palette.warning;
     case 'medium':
       return palette.info;
@@ -20,6 +21,7 @@ export function riskBgColor(risk: string): string {
     case 'critical':
       return 'rgba(192, 57, 43, 0.06)';
     case 'high':
+    case 'unknown':
       return 'rgba(212, 135, 14, 0.06)';
     case 'medium':
       return 'rgba(45, 93, 161, 0.06)';

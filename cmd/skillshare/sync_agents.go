@@ -52,7 +52,7 @@ func keptLocalAgentsWarning(target string, names []string) string {
 
 // syncAgentsGlobal discovers agents and syncs them to all agent-capable targets.
 // Returns total stats and any error.
-func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
+func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time, batch *backup.Run) (agentSyncStats, error) {
 	agentsSource := cfg.EffectiveAgentsSource()
 
 	// Check agent source exists
@@ -76,13 +76,14 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 	if !jsonOutput {
 		ui.Section("Agents")
 		if len(agents) == 0 {
-			ui.Note("No agents in " + utils.FoldHomePath(agentsSource) + "; only removing ones synced before")
+			ui.Note("No agents in " + utils.FoldHomePath(agentsSource) + noAgentsEffect(agentsSource, force))
 		}
 	}
 
 	// Backup agent targets before sync (non-dry-run only). A --json run leaves
 	// this to its caller; init's first sync, quiet too, makes no backup.
 	if !dryRun && !jsonOutput {
+		backupErrs = map[string]error{}
 		backupDir, agentTargets, backupErr := resolveGlobalAgentBackupContextFromCfg(cfg)
 		if backupErr != nil {
 			ui.Warning("Failed to resolve agent backup targets: %v", backupErr)
@@ -96,11 +97,15 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 		}
 		var names []string
 		var dir string
+		if batch == nil {
+			batch = backup.NewRun(backupDir, start, true)
+		}
 		for _, at := range agentTargets {
-			entryName := at.name + "-agents"
-			bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+			agentsEntry := backup.AgentsEntry(at.name)
+			bp, bErr := batch.Create(agentsEntry, at.agentPath, at.source)
 			if bErr != nil {
-				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
+				backupErrs[at.name] = bErr
 			} else if bp != "" {
 				names = append(names, at.name)
 				dir = filepath.Dir(bp)
@@ -115,9 +120,10 @@ func syncAgentsGlobal(cfg *config.Config, dryRun, force, jsonOutput bool, start 
 	for _, name := range slices.Sorted(maps.Keys(cfg.Targets)) {
 		tc := cfg.Targets[name]
 		targets = append(targets, sync.AgentTarget{
-			Name:   name,
-			Path:   resolveAgentTargetPath(tc, builtinAgents, name),
-			Config: tc.AgentsConfig(),
+			Name:      name,
+			Path:      resolveAgentTargetPath(tc, builtinAgents, name),
+			Config:    tc.AgentsConfig(),
+			BackupErr: backupErrs[name],
 		})
 	}
 	results := sync.RunAgentSync(targets, agents, sync.AgentRunOptions{
@@ -174,10 +180,11 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		}
 	}
 	var backupWarnings []string
+	var backups sync.BackupFailures
 	if jsonOutput && !dryRun {
-		backupWarnings = backupProjectAgentsJSON(projectRoot, invalid)
+		backupWarnings, backups = backupProjectAgentsJSON(projectRoot, invalid)
 	}
-	agentStats, agentErr := syncAgentsProject(projectRoot, invalid, dryRun, force, jsonOutput, start)
+	agentStats, agentErr := syncAgentsProject(projectRoot, invalid, backups.Agents, dryRun, force, jsonOutput, start)
 	if agentErr == nil && len(invalidNames) > 0 {
 		agentErr = fmt.Errorf("some targets failed to sync")
 	}
@@ -194,10 +201,19 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 	return agentErr
 }
 
+// noAgentsEffect says what a sync without any agents still does. Without
+// force it removes nothing for an empty folder and warns per target instead.
+func noAgentsEffect(source string, force bool) string {
+	if !force && utils.EmptyFolderAt(source) != "" {
+		return ""
+	}
+	return "; only removing ones synced before"
+}
+
 // syncAgentsProject syncs agents for project mode using .skillshare/agents/ as source
 // and project-level target agent paths.
 // Targets in skip are left out. Returns the totals and any error.
-func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
+func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
 	// Load project config first to resolve agents source path.
 	projCfg, loadErr := config.LoadProject(projectRoot)
 	if loadErr != nil {
@@ -225,7 +241,7 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 	if !jsonOutput {
 		ui.Section("Agents")
 		if len(agents) == 0 {
-			ui.Note("No project agents; only removing ones synced before")
+			ui.Note("No project agents" + noAgentsEffect(agentsSource, force))
 		}
 	}
 
@@ -234,12 +250,14 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 	// Backup agent targets before sync (non-dry-run only). A --json run leaves
 	// this to its caller.
 	if !dryRun && !jsonOutput {
+		backupErrs = map[string]error{}
 		backupDir := backup.ProjectBackupDir(projectRoot)
 		defer func() {
 			if _, err := backup.CleanupInDir(backupDir, backup.DefaultCleanupConfig()); err != nil {
 				ui.Warning("Failed to clean up old project agent backups: %v", err)
 			}
 		}()
+		batch := backup.NewRun(backupDir, start, true)
 		var names, all []string
 		var dir string
 		for _, entry := range projCfg.Targets {
@@ -248,10 +266,11 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 			if agentPath == "" || skip[entry.Name] != nil {
 				continue
 			}
-			entryName := entry.Name + "-agents"
-			bp, bErr := backup.CreateInDir(backupDir, entryName, agentPath)
+			agentsEntry := backup.AgentsEntry(entry.Name)
+			bp, bErr := batch.Create(agentsEntry, agentPath, projCfg.EffectiveAgentsSource(projectRoot))
 			if bErr != nil {
-				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
+				backupErrs[entry.Name] = bErr
 			} else if bp != "" {
 				names = append(names, entry.Name)
 				dir = filepath.Dir(bp)
@@ -266,9 +285,10 @@ func syncAgentsProject(projectRoot string, skip map[string]error, dryRun, force,
 			continue
 		}
 		targets = append(targets, sync.AgentTarget{
-			Name:   entry.Name,
-			Path:   resolveProjectAgentTargetPath(entry, builtinAgents, projectRoot),
-			Config: entry.AgentsConfig(),
+			Name:      entry.Name,
+			Path:      resolveProjectAgentTargetPath(entry, builtinAgents, projectRoot),
+			Config:    entry.AgentsConfig(),
+			BackupErr: backupErrs[entry.Name],
 		})
 	}
 	results := sync.RunAgentSync(targets, agents, sync.AgentRunOptions{
@@ -325,6 +345,10 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			row.Error = "agent sync failed: " + r.SyncErr.Error()
 		}
 		if !r.Synced {
+			if !jsonOutput {
+				printPlanWarnings(r.Warnings)
+			}
+			totals.warnings = append(totals.warnings, r.Warnings...)
 			totals.rows = append(totals.rows, row)
 			continue
 		}
@@ -348,16 +372,17 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			}
 		}
 		totals.warnings = append(totals.warnings, r.Warnings...)
-		switch {
-		case r.Mode == "symlink" && len(r.Skipped) > 0:
-			// Symlink mode links the whole folder, so what it kept is the folder.
-			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
-			row.Warnings = append(row.Warnings, kept)
-			totals.warnings = append(totals.warnings, kept)
-		case len(r.Skipped) > 0:
+		if len(r.Skipped) > 0 {
 			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
+			if r.Mode == "symlink" {
+				// Symlink mode links the whole folder, so what it kept is the folder.
+				kept = r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
+			}
 			row.Warnings = append(row.Warnings, kept)
 			totals.warnings = append(totals.warnings, kept)
+			if !jsonOutput {
+				fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), kept)
+			}
 		}
 		row.Linked, row.Local, row.Updated, row.Pruned = stats.linked, stats.local, stats.updated, stats.pruned
 		totals.rows = append(totals.rows, row)

@@ -2,7 +2,7 @@ import { scalarText } from '../lib/scalarText';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Library, Pencil, Share, Star, Trash2 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { HubSavedEntry } from '../api/client';
 import { hubDrafts } from '../api/hubDrafts';
 import type { DraftResponse, HubDraft } from '../api/hubDrafts';
@@ -116,15 +116,26 @@ export default function HubPage() {
   const addHub = async (raw: string) => {
     const url = raw.trim();
     if (!url) throw new Error(t('install.hubs.urlRequired'));
-    if ((config?.hubs ?? []).some((h) => sameURL(h.url, url)) || sameURL(url, COMMUNITY.url))
+    // The terminal or another tab may have added hubs since this page loaded.
+    const { hubs } = await queryClient.fetchQuery({
+      queryKey: queryKeys.hubConfig,
+      queryFn: () => api.getHubConfig(),
+      staleTime: 0,
+    });
+    if ([COMMUNITY, ...hubs].some((h) => sameURL(h.url, url)))
       throw new Error(t('install.hubs.urlExists'));
     // The default hub is kept by label, so two hubs must never share one.
     const base = url.split('/').filter(Boolean).pop() || url;
-    const taken = new Set([COMMUNITY, ...(config?.hubs ?? [])].map((h) => h.label.toLowerCase()));
+    const taken = new Set([COMMUNITY, ...hubs].map((h) => h.label.toLowerCase()));
     let label = base;
     for (let n = 2; taken.has(label.toLowerCase()); n++) label = `${base} (${n})`;
-    await saveConfig([...(config?.hubs ?? []), { label, url }], config?.default ?? '');
-    pick(url);
+    // The server saves a relative path as an absolute one, so show the hub it returns.
+    const { hub: added } = await api.addHub({ label, url }).catch((e) => {
+      const known = e instanceof ApiError && e.code === 'hub_url_exists';
+      throw known ? new Error(t('install.hubs.urlExists')) : e;
+    });
+    await invalidate(queryClient, 'hubAdded');
+    pick(added.url);
   };
 
   const opened = (res: DraftResponse, edit: boolean) => {

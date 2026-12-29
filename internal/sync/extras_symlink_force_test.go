@@ -121,7 +121,7 @@ func TestCheckSyncStatus_SymlinkFolderWithOwnFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := CheckSyncStatus([]string{"a.md"}, src, tgt, "symlink", false, ""); got != ExtraFolderHoldsOwnFiles {
+	if got := CheckSyncStatus([]string{"a.md"}, src, tgt, "symlink", false, nil); got != ExtraFolderHoldsOwnFiles {
 		t.Fatalf("status = %q, want %q", got, ExtraFolderHoldsOwnFiles)
 	}
 }
@@ -135,7 +135,7 @@ func TestClearExtraTarget_TransformDropsManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, errs := ClearExtraTarget("", src, tgt, "", "copy", map[string]bool{"b.mdc": true}); len(errs) > 0 {
+	if _, _, errs := ClearExtraTarget(config.ExtraConfig{}, src, tgt, "", "copy", map[string]bool{"b.mdc": true}, nil); len(errs) > 0 {
 		t.Fatal(errs)
 	}
 

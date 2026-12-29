@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderPlus, Plus } from 'lucide-react';
+import { FolderPlus, Plus, Workflow } from 'lucide-react';
 import { api } from '../../api/client';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { invalidate } from '../../lib/queryEvents';
@@ -11,6 +11,7 @@ import EmptyState from '../EmptyState';
 import { PageSkeleton } from '../Skeleton';
 import { AddExtraDialog } from '../extras/AddExtraDialog';
 import ExtrasList from '../extras/ExtrasList';
+import ExtrasMapDialog from '../extras/ExtrasMapDialog';
 import MonoText, { marked } from '../extras/MonoText';
 import { useExtrasEnv } from '../extras/useExtrasEnv';
 import type { ProjectRow } from './projectView';
@@ -21,6 +22,7 @@ export default function ProjectExtrasTab({ project }: { project: ProjectRow }) {
   const queryClient = useQueryClient();
   const { extensions, known, sharedDir } = useExtrasEnv();
   const [adding, setAdding] = useState(false);
+  const [map, setMap] = useState<{ start?: string } | null>(null);
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.extras,
     queryFn: () => api.listExtras(),
@@ -72,10 +74,27 @@ export default function ProjectExtrasTab({ project }: { project: ProjectRow }) {
                 )}
               />
             </p>
+            <Button variant="secondary" size="sm" onClick={() => setMap({})}>
+              <Workflow size={14} />
+              {t('extras.map.title')}
+            </Button>
             {add}
           </div>
-          <ExtrasList extras={mine} project={{ name: project.name, path: project.path }} />
+          <ExtrasList
+            extras={mine}
+            project={{ name: project.name, path: project.path }}
+            onMap={(extra) => setMap({ start: extra.name })}
+          />
         </div>
+      )}
+      {map && (
+        <ExtrasMapDialog
+          extras={mine}
+          known={known}
+          project={{ name: project.name, path: project.path }}
+          start={map.start}
+          onClose={() => setMap(null)}
+        />
       )}
       {adding && (
         <AddExtraDialog

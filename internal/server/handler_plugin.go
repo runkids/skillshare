@@ -28,6 +28,7 @@ func (s *Server) pluginService() *plugin.Service {
 		service.GlobalConfigPath = config.ConfigPath()
 	} else {
 		service.Accounts = pluginAccounts(s.cfg)
+		service.ProjectRoots = s.cfg.ProjectRoots()
 	}
 	return service
 }
@@ -190,6 +191,51 @@ func (s *Server) handlePluginApply(w http.ResponseWriter, r *http.Request) {
 	}
 	// Preserve all per-target outcomes even when only some targets succeed.
 	writeJSON(w, map[string]any{"result": result, "failure": message})
+}
+
+// handlePluginCopies previews which plugin copies nothing uses. It hashes and asks Agent CLIs,
+// so the page asks for it only when the user opens the clean-up.
+func (s *Server) handlePluginCopies(w http.ResponseWriter, r *http.Request) {
+	result, err := s.pluginServiceSnapshot().PruneCopies(r.Context(), s.pluginCopiesTrash(), true, nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, result)
+}
+
+// handlePluginCopiesPrune moves the previewed copies that still nothing uses to the trash.
+func (s *Server) handlePluginCopiesPrune(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Names []string `json:"names"`
+	}
+	if !decodePluginRequest(w, r, &body) {
+		return
+	}
+	if len(body.Names) == 0 {
+		writeError(w, http.StatusBadRequest, "preview the plugin copies before moving them")
+		return
+	}
+	start := time.Now()
+	result, err := s.pluginServiceSnapshot().PruneCopies(r.Context(), s.pluginCopiesTrash(), false, body.Names)
+	if result == nil {
+		s.writeOpsLog("plugin prune", "error", start, map[string]any{"scope": "ui"}, err.Error())
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	status, failure := "ok", ""
+	if err != nil {
+		status, failure = "error", err.Error()
+	}
+	s.writeOpsLog("plugin prune", status, start, map[string]any{"scope": "ui", "copies": result.Moved(), "bytes": result.Bytes}, failure)
+	writeJSON(w, map[string]any{"result": result, "failure": failure})
+}
+
+// pluginCopiesTrash is the trash the dashboard lists in the current mode.
+func (s *Server) pluginCopiesTrash() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.trashBase()
 }
 
 // handlePluginUpdateStream updates plugins one after another under one plugin lock and streams each:

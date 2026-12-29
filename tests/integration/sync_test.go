@@ -488,7 +488,7 @@ targets:
 	}
 }
 
-func TestSync_Pruning_ForceRemovesExternalSymlinks(t *testing.T) {
+func TestSync_Pruning_ForceKeepsUnrelatedExternalSymlinks(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
@@ -520,12 +520,20 @@ targets:
 		t.Error("valid external symlink should be preserved without --force")
 	}
 
-	// Sync with --force — external symlink should be removed
+	// Force replaces conflicts, but this name has no source skill.
 	result = sb.RunCLI("sync", "--force")
 	result.AssertSuccess(t)
 
-	if sb.FileExists(filepath.Join(targetPath, "ext-skill")) {
-		t.Error("external symlink should have been removed with --force")
+	if !sb.IsSymlink(filepath.Join(targetPath, "ext-skill")) {
+		t.Fatal("force removed an unrelated external link")
+	}
+	sb.CreateSkill("ext-skill", map[string]string{"SKILL.md": "# Source"})
+	sb.RunCLI("sync", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(filepath.Join(targetPath, "ext-skill", "SKILL.md")); got != "# Source" {
+		t.Fatalf("same-name link not replaced: %q", got)
+	}
+	if got := sb.ReadFile(filepath.Join(externalDir, "SKILL.md")); got != "# External" {
+		t.Fatalf("external content changed: %q", got)
 	}
 	// Valid source skill should still exist
 	if !sb.IsSymlink(filepath.Join(targetPath, "skill-a")) {
@@ -711,5 +719,29 @@ targets:
 
 	if !sb.IsSymlink(filepath.Join(targetPath, "my-skill")) {
 		t.Errorf("symlink not created at %s", filepath.Join(targetPath, "my-skill"))
+	}
+}
+
+func TestSync_ProjectJSONMissingSkillsSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	dir := sb.SetupProjectDir("claude")
+	source := filepath.Join(dir, ".skillshare", "skills")
+	if err := os.Remove(source); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(dir, ".skillshare", "agents", "review.md"), backupSharedText)
+
+	for _, args := range [][]string{{"sync", "-p", "--json"}, {"sync", "--all", "-p", "--json"}} {
+		result := sb.RunCLIInDir(dir, args...)
+		result.AssertExitCode(t, 1)
+		got := parseJSON(t, result.Stdout)["error"]
+		if want := "source directory does not exist: " + source; got != want {
+			t.Errorf("%v: error = %q, want %q", args, got, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".claude", "agents", "review.md")); err != nil {
+		t.Fatal(err)
 	}
 }

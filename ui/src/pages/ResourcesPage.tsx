@@ -12,7 +12,6 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   ChevronsDownUp,
   ChevronsUpDown,
   CircleCheck,
@@ -48,10 +47,11 @@ import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { globToRegex } from '../lib/glob';
 import { formatVersion } from '../lib/format';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
-import { folderOf, formatTrackedRepoName, resourceHref } from '../lib/resourceNames';
+import { folderOf, formatTrackedRepoName, resourceHref, resourceId } from '../lib/resourceNames';
 import {
   byTargetOrProject,
   countLabel,
+  foldersAsItems,
   groupByFolder,
   groupBySource,
   descendantCount,
@@ -483,7 +483,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   }, [items]);
   const activeFolder = folder !== null && folderIndex.has(folder) ? folder : null;
   const updateCount = useMemo(
-    () => countUpdates(checks, updateUnits(all, kind, data?.linked_repos)),
+    () => countUpdates(checks, updateUnits(foldersAsItems(all), kind, data?.linked_repos)),
     [checks, all, kind, data?.linked_repos],
   );
   const query = search.trim();
@@ -591,8 +591,8 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const shutNames = shut.filter === filterKey ? shut.names : new Set<string>();
   const isOpen = (s: Skill) =>
     filtering ? !shutNames.has(s.flatName) : collapsed.has(openKey(s.flatName));
-  const byName = useMemo(() => new Map(items.map((s) => [s.flatName, s])), [items]);
-  const treeSkills = useMemo(() => selectedSkills(tree, treeSel, byName), [tree, treeSel, byName]);
+  const byId = useMemo(() => new Map(items.map((s) => [resourceId(s), s])), [items]);
+  const treeSkills = useMemo(() => selectedSkills(tree, treeSel, byId), [tree, treeSel, byId]);
   const paneSubject = useMemo((): PaneSubject => {
     const [only] = treeSel.size === 1 ? treeSel : [];
     const node = only?.startsWith('f:') ? findFolder(tree, only.slice(2)) : undefined;
@@ -603,11 +603,11 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   }, [tree, treeSel, treeSkills]);
 
   const selectedItems = useMemo(
-    () => items.filter((s) => selected.has(s.flatName)),
+    () => items.filter((s) => selected.has(resourceId(s))),
     [items, selected],
   );
-  const allSelected = filtered.length > 0 && filtered.every((s) => selected.has(s.flatName));
-  const someSelected = !allSelected && filtered.some((s) => selected.has(s.flatName));
+  const allSelected = filtered.length > 0 && filtered.every((s) => selected.has(resourceId(s)));
+  const someSelected = !allSelected && filtered.some((s) => selected.has(resourceId(s)));
   const trashCount = (trashData?.items ?? []).filter((i) => (i.kind ?? 'skill') === kind).length;
 
   // Which targets can receive agents at all: the matrix has agent entries only for those.
@@ -691,14 +691,14 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       return next;
     });
   const selectAll = (on: boolean) =>
-    setSelected(on ? new Set(filtered.map((s) => s.flatName)) : new Set());
+    setSelected(on ? new Set(filtered.map(resourceId)) : new Set());
   /** Ticks or unticks one group's skills and keeps the rest of the selection. */
   const selectGroup = (list: Skill[], on: boolean) =>
     setSelected((prev) => {
       const next = new Set(prev);
       for (const s of list) {
-        if (on) next.add(s.flatName);
-        else next.delete(s.flatName);
+        if (on) next.add(resourceId(s));
+        else next.delete(resourceId(s));
       }
       return next;
     });
@@ -825,14 +825,14 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     <Checkbox
       hideLabel
       label={s.name}
-      checked={selected.has(s.flatName)}
-      onChange={() => toggle(s.flatName)}
+      checked={selected.has(resourceId(s))}
+      onChange={() => toggle(resourceId(s))}
     />
   );
   // A group head's box selects the skills the group shows; a linked folder with none has no box.
   const groupBox = (list: Skill[], name: string) => {
     if (list.length === 0) return null;
-    const n = list.filter((s) => selected.has(s.flatName)).length;
+    const n = list.filter((s) => selected.has(resourceId(s))).length;
     return (
       <Checkbox
         hideLabel
@@ -911,7 +911,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         aria-label={label}
         onClick={() => toggleCollapsed(groupKey(key))}
       >
-        {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+        <ChevronRight
+          size={15}
+          className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+        />
       </button>
     );
   };
@@ -1110,7 +1113,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         onClick={() => toggleOpen(s)}
       >
         {text}
-        {pkg.open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        <ChevronDown
+          size={13}
+          className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${pkg.open ? 'rotate-180' : ''}`}
+        />
       </button>
     );
   };
@@ -1122,54 +1128,64 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       open: isOpen(s),
     };
 
-  const itemRow = (s: Skill, pkg?: Pkg) => {
-    const { synced, reachable, tone, label } = rowInfo(s);
+  /** What a row's second line holds. */
+  const secondLine = (s: Skill) => ({
     // Grouped by folder, the header already names the parent path.
-    const sub =
+    sub:
       group === 'folder' && !s.linkName
         ? ''
-        : parentPath(s, group === 'source' || group === 'folder');
-    const desc = showDesc ? s.description : '';
-    drawn.add(s.flatName);
+        : parentPath(s, group === 'source' || group === 'folder'),
+    desc: showDesc ? s.description : '',
+  });
+
+  const itemRow = (s: Skill, pkg?: Pkg) => {
+    const { synced, reachable, tone, label } = rowInfo(s);
+    const { sub, desc } = secondLine(s);
+    drawn.add(resourceId(s));
     return (
       <div
-        key={s.flatName}
-        className={`ss-r flex-wrap gap-y-1 @md:flex-nowrap ${selected.has(s.flatName) ? 'sel' : ''}`}
+        key={resourceId(s)}
+        className={`ss-r flex-wrap gap-y-1 @md:flex-nowrap ${selected.has(resourceId(s)) ? 'sel' : ''}`}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
-        {selectBox(s)}
-        <span className="flex flex-col min-w-0 flex-1 gap-px">
-          <span className="flex min-w-0 items-center gap-2">
-            <Link
-              to={resourceHref(s)}
-              className={`nm m truncate hover:underline ${s.disabled || context(s) ? 'text-ink-3' : ''}`}
-            >
-              {hit(s.name)}
-            </Link>
-            {s.manualOnly && (
-              <span
-                className="ss-tag shrink-0"
-                title={t('frontmatterEditor.field.disableModelInvocation.hint')}
+        <span className="ss-first">
+          {selectBox(s)}
+          <span className="flex flex-col min-w-0 flex-1 gap-px">
+            <span className="flex min-w-0 items-center gap-2">
+              <Link
+                to={resourceHref(s)}
+                className={`nm m truncate hover:underline ${s.disabled || context(s) ? 'text-ink-3' : ''}`}
               >
-                manual only
-              </span>
-            )}
-            {dupTag(s)}
-            {editedTag(s)}
-            {versionTag(s)}
-            {branchTag(s)}
-            {pkg && pill(s, pkg)}
-          </span>
-          {(sub || desc) && (
-            <span className="flex min-w-0 items-baseline gap-2 text-xs text-ink-3">
-              {sub && <span className="font-mono shrink-0 max-w-[50%] truncate">{sub}</span>}
-              {desc && (
-                <span className={`ss-desc min-w-0 ${context(s) ? '' : 'text-ink-2'}`} title={desc}>
-                  {desc}
+                {hit(s.name)}
+              </Link>
+              {s.manualOnly && (
+                <span
+                  className="ss-tag shrink-0"
+                  title={t('frontmatterEditor.field.disableModelInvocation.hint')}
+                >
+                  manual only
                 </span>
               )}
+              {dupTag(s)}
+              {editedTag(s)}
+              {versionTag(s)}
+              {branchTag(s)}
+              {pkg && pill(s, pkg)}
             </span>
-          )}
+            {(sub || desc) && (
+              <span className="flex min-w-0 items-baseline gap-2 text-xs text-ink-3">
+                {sub && <span className="font-mono shrink-0 max-w-[50%] truncate">{sub}</span>}
+                {desc && (
+                  <span
+                    className={`ss-desc min-w-0 ${context(s) ? '' : 'text-ink-2'}`}
+                    title={desc}
+                  >
+                    {desc}
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
         </span>
         {showSource && (
           <span className="w-[150px] font-mono text-xs text-ink-3 truncate">{sourceName(s)}</span>
@@ -1190,11 +1206,11 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const nestedRow = (s: Skill, depth: number, pkg?: Pkg) => {
     const { tone, label } = rowInfo(s);
     const desc = showDesc ? s.description : '';
-    drawn.add(s.flatName);
+    drawn.add(resourceId(s));
     return (
       <div
-        key={s.flatName}
-        className={`ss-nr ${selected.has(s.flatName) ? 'sel' : ''}`}
+        key={resourceId(s)}
+        className={`ss-nr ${selected.has(resourceId(s)) ? 'sel' : ''}`}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
         {depth > 0 && (
@@ -1273,11 +1289,16 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     list.flatMap((s) => {
       const kids = nest?.children.get(s.flatName);
       const pkg = pkgOf(s, kids);
+      const { sub, desc } = secondLine(s);
       return [
         itemRow(s, pkg),
         ...(pkg
           ? [
-              <Reveal key={`nest-${s.flatName}`} open={pkg.open} className="ss-pk-top">
+              <Reveal
+                key={`nest-${s.flatName}`}
+                open={pkg.open}
+                className={`ss-pk-top ${sub || desc ? 'two' : ''}`}
+              >
                 {pkg.open ? (
                   <div id={`nest-${s.flatName}`} role="group" aria-label={s.name} className="ss-pk">
                     {nestedRows(kids!, nest!, 0)}
@@ -1291,22 +1312,24 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   const card = (s: Skill) => {
     const { synced, reachable, tone, label } = rowInfo(s);
-    drawn.add(s.flatName);
+    drawn.add(resourceId(s));
     return (
       <div
-        key={s.flatName}
-        className={`ss-tile cursor-pointer ${selected.has(s.flatName) ? 'sel' : ''}`}
+        key={resourceId(s)}
+        className={`ss-tile cursor-pointer ${selected.has(resourceId(s)) ? 'sel' : ''}`}
         onClick={(e) => openRow(e, s)}
         onContextMenu={(e) => openItemMenu(e, s)}
       >
         <div className="hd flex items-center gap-2.5">
-          {selectBox(s)}
-          <Link
-            to={resourceHref(s)}
-            className={`nm flex-1 min-w-0 break-words hover:underline ${s.disabled ? 'text-ink-3' : ''}`}
-          >
-            {s.name}
-          </Link>
+          <span className="ss-first !gap-2.5">
+            {selectBox(s)}
+            <Link
+              to={resourceHref(s)}
+              className={`nm flex-1 min-w-0 break-words hover:underline ${s.disabled ? 'text-ink-3' : ''}`}
+            >
+              {s.name}
+            </Link>
+          </span>
           {actionsButton(s)}
         </div>
         <span className="ds text-[13px] text-ink-2">
@@ -1465,7 +1488,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             subject={subject}
             busy={toggleMany.isPending || toggleOne.isPending}
             onToggleAll={(list, enable) =>
-              toggleMany.mutate({ kind, names: list.map((s) => s.flatName), enable })
+              toggleMany.mutate({ kind, names: list.map(resourceId), enable })
             }
             onToggleOne={(s) => toggleOne.mutate({ s, disable: !s.disabled })}
             onUninstall={() => setUninstalling(treeSkills.filter(canUninstall))}
@@ -1583,7 +1606,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   // The tree view acts on its own selection through the detail pane, not the bulk toolbar.
   const count = view === 'tree' ? 0 : selectedItems.length;
-  const hiddenCount = selectedItems.filter((s) => !drawn.has(s.flatName)).length;
+  const hiddenCount = selectedItems.filter((s) => !drawn.has(resourceId(s))).length;
 
   return (
     <div className={`ss-wrap animate-page-in ${tab === 'installed' && count > 0 ? 'pb-16' : ''}`}>
@@ -1951,7 +1974,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 onClick={() =>
                   toggleMany.mutate({
                     kind,
-                    names: selectedItems.map((s) => s.flatName),
+                    names: selectedItems.map(resourceId),
                     enable: true,
                   })
                 }
@@ -1963,7 +1986,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 variant="secondary"
                 size="sm"
                 disabled={toggleMany.isPending}
-                onClick={() => setConfirmDisable(selectedItems.map((s) => s.flatName))}
+                onClick={() => setConfirmDisable(selectedItems.map(resourceId))}
               >
                 <Power size={15} />
                 {t('resources.batchToggle.disable')}
