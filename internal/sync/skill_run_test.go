@@ -309,12 +309,29 @@ func TestSyncSkillTarget_CopyKeepsOldCopyOfMovedSkillWithBrokenLink(t *testing.T
 		t.Fatalf("sync after the link is fixed: %+v", r)
 	}
 
-	// With a copy of the skill in place, a broken link holds back no prune.
+	// The copy already in place may be of another skill that this one replaced.
 	os.Remove(filepath.Join(source, "g", "note.md"))
 	os.RemoveAll(filepath.Join(source, "a"))
-	r = run("codex", SkillRunOptions{})
-	if !slices.Equal(r.Pruned, []string{"a"}) || len(r.Warnings) != 1 {
-		t.Fatalf("sync with an earlier copy in place: %+v", r)
+	if err := os.Rename(filepath.Join(source, "g", "b"), filepath.Join(source, "a")); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(source, "g")) // an empty folder would keep the copy by itself
+	// An edited copy is held too: --force, which its own warning suggests, would not remove it.
+	if err := os.WriteFile(filepath.Join(target.Path, "g__b", "SKILL.md"), []byte("edited"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	previews = CopyPreviews{}
+	for _, force := range []bool{false, true} {
+		for _, name := range []string{"codex", "universal"} {
+			preview := run(name, SkillRunOptions{DryRun: true, Force: force, CopyPreviews: previews})
+			r = run(name, SkillRunOptions{Force: force})
+			if len(r.Pruned) != 0 || len(r.Warnings) != 2 || !strings.HasSuffix(r.Warnings[1], ": g__b") || !slices.Equal(preview.Warnings, r.Warnings) {
+				t.Fatalf("replaced skill, %s, force %v: preview = %+v, sync = %+v", name, force, preview, r)
+			}
+			if data, err := os.ReadFile(filepath.Join(target.Path, "g__b", "note.md")); err != nil || string(data) != "note" {
+				t.Fatalf("replaced skill, %s, force %v: old copy = %q, %v", name, force, data, err)
+			}
+		}
 	}
 }
 

@@ -127,6 +127,7 @@ AI CLI가 symlink를 제대로 처리하더라도, copy mode는 다음과 같은
 - **체크섬이 같음** → skill을 건너뜀 (빠름)
 - **체크섬이 다름** → 수정되지 않은 복사본을 업데이트함. 수정되었거나 확인할 수 없는 복사본은 유지하고 경고에 이름을 표시함. source가 그대로여도 `skillshare diff`로 확인할 수 있음. `--force` 사용 전에 필요한 변경 사항을 저장할 것. v0.38.10 이하에서 만든 수정되지 않은 `prefixed` 복사본도 업데이트함. 단, 스킬의 `name:`이 주석이나 YAML 태그가 붙는 등 sync가 되돌릴 수 없는 형식이면 복사본을 확인한 뒤 `sync --force`를 한 번 실행할 것.
 - **`--force`** → 체크섬과 관계없이 관리 중인 모든 skill을 덮어씀
+- **source skill의 링크가 깨짐** → 해당 skill을 제외하고 경고에 링크를 표시함. target에 이미 있는 복사본은 유지하고 다른 skill은 복사함. 권한 부족 등 다른 이유로 따라갈 수 없는 링크도 똑같이 처리함. 제외된 skill이 있는 동안 sync는 그 target의 복사본을 하나도 제거하지 않고 남긴 복사본의 이름을 표시함. 옮긴 skill의 이전 복사본일 수 있기 때문임. `--force`로도 바뀌지 않으므로 링크를 고치거나 제거할 것.
 
 ### Manifest 생명주기
 
@@ -314,7 +315,7 @@ targets:
 merge와 copy mode 모두, `sync`는 자동으로 orphan을 정리합니다:
 
 - 삭제된 source skill을 가리키는 **symlink**는 제거됨([source 폴더가 비어 있는](/docs/reference/targets/configuration#empty-source-folders) 경우 제외)
-- `.skillshare-manifest.json`에 등록된 (이전에 skillshare가 관리하던) **실제 디렉터리**는 제거됨
+- `.skillshare-manifest.json`에 등록된 (이전에 skillshare가 관리하던) **실제 디렉터리**는 제거됨. 단, copy mode에서 따라갈 수 없는 링크 때문에 제외된 skill이 있는 동안에는 유지됨
 - manifest에 없는 **알 수 없는 디렉터리**는 경고와 함께 보존됨 (사용자가 만든 것으로 간주). 이름만 skillshare의 것처럼 보이는 폴더(`_repo`, `group__skill`)도 여기에 포함되며, `sync --force`로 제거됨
 - **source 밖을 가리키는 유효한 링크**는 보존됨. skillshare 항목을 직접 만든 링크로 바꾼 경우도 같음. merge mode와 copy mode에서 `sync --force`는 동기화할 스킬과 이름이 같은 유효한 외부 링크만 교체함
 - **source 밖을 가리키는 깨진 링크**는 manifest에 기록된 경우 제거됨. 기록이 없으면 merge mode에서는 경고와 함께 보존하고 `--force`를 쓰면 제거함. copy mode에서는 기록되지 않은 링크를 그대로 둠
