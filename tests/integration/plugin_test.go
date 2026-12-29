@@ -344,3 +344,67 @@ func TestPluginMissingSource(t *testing.T) {
 		t.Fatalf("partial sync: %s %s", r.Stdout, r.Stderr)
 	}
 }
+
+func TestPluginAddUnknownOrMissingPluginListsAvailable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	root := filepath.Join(sb.Home, "market")
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		sb.WriteFile(filepath.Join(root, filepath.FromSlash(path)), content)
+	}
+
+	wrong := sb.RunCLI("plugin", "add", root, "--plugin", "deepwiki", "--target", "claude", "--no-tui", "-g")
+	wrong.AssertFailure(t)
+	wrong.AssertAnyOutputContains(t, `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`)
+
+	missing := sb.RunCLI("plugin", "add", root, "--target", "claude", "--no-tui", "-g")
+	missing.AssertFailure(t)
+	missing.AssertAnyOutputContains(t, "choose a plugin from this source using --plugin (available: alpha, deep-wiki)")
+
+	wrongJSON := sb.RunCLI("plugin", "add", root, "--plugin", "deepwiki", "--target", "claude", "--json", "-g")
+	wrongJSON.AssertFailure(t)
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(wrongJSON.Stdout), &payload); err != nil {
+		t.Fatalf("expected JSON error on stdout, got %q: %v", wrongJSON.Stdout, err)
+	}
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; !strings.Contains(payload.Error, want) {
+		t.Fatalf("JSON error = %q, want substring %q", payload.Error, want)
+	}
+
+	// Blocked (external) marketplace entries are omitted from the available list.
+	mixed := filepath.Join(sb.Home, "mixed-market")
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		sb.WriteFile(filepath.Join(mixed, filepath.FromSlash(path)), content)
+	}
+	mixedWrong := sb.RunCLI("plugin", "add", mixed, "--plugin", "localok", "--target", "claude", "--no-tui", "-g")
+	mixedWrong.AssertFailure(t)
+	mixedWrong.AssertAnyOutputContains(t, `plugin "localok" not found in source (available: local-ok)`)
+	if strings.Contains(mixedWrong.Stdout+mixedWrong.Stderr, "ext-only") {
+		t.Fatalf("expected blocked external entry to be omitted, got:\n%s", mixedWrong.Stdout+mixedWrong.Stderr)
+	}
+}
+
+func TestPluginUnpackUnknownPluginListsAvailable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	root := filepath.Join(sb.Home, "bundle")
+	sb.WriteFile(filepath.Join(root, "plugin.json"), `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`)
+	sb.WriteFile(filepath.Join(root, "skills", "one", "SKILL.md"), "---\nname: one\ndescription: x\n---\n")
+
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		wrong := sb.RunCLI(append([]string{"plugin", "unpack", root, "--plugin", "nope", "--no-tui", "-g"}, extra...)...)
+		wrong.AssertFailure(t)
+		wrong.AssertAnyOutputContains(t, `plugin "nope" not found in source (available: demo)`)
+	}
+}

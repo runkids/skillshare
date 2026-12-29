@@ -358,7 +358,7 @@ Thay vào đó, nếu dòng ghi `behind an unavailable source link, kept until i
 
 Trong khi một followed source link không khả dụng, `sync` không dọn dẹp gì, nên một liên kết bị hỏng mà nếu không nó sẽ dọn dẹp được báo cáo là `broken symlink kept while a source link is unavailable` kèm cảnh báo thay vì lỗi. `sync` loại bỏ nó khi liên kết trở lại.
 
-Thay vào đó, nếu dòng ghi `kept N skills from <folder>, which is empty`, thư mục source của các skill không có gì trong đó. Hãy kết nối ổ đĩa của nó và chạy `skillshare sync`. Nếu bạn đã xóa các skill có chủ đích, hãy xóa cả thư mục trống, hoặc chạy `skillshare sync --force`. Đối với file agent hoặc extras, thay vào đó hãy chạy `skillshare sync agents --force` hoặc `skillshare sync extras --force`.
+Thay vào đó, nếu dòng ghi `kept N skills from <folder>, which is empty`, thư mục source của các skill không có gì trong đó. Hãy kết nối ổ đĩa của nó và chạy `skillshare sync`. Nếu bạn đã xóa các skill có chủ đích, hãy xóa cả thư mục trống, hoặc chạy `skillshare sync --force`. Đối với file agent hoặc extras, thay vào đó hãy chạy `skillshare sync agents --force` hoặc `skillshare sync extras --force`. Nếu dòng ghi `which cannot be read`, hãy kiểm tra quyền truy cập và ổ đĩa của thư mục, rồi chạy `skillshare sync`; `--force` cũng giữ lại các liên kết đó.
 
 Thay vào đó, nếu dòng ghi `broken link skillshare did not create, kept`, liên kết trỏ ra ngoài source và manifest không ghi nhận nó, nên một công cụ khác hoặc bạn đã tạo nó. `sync` giữ nó, và kiểm tra `broken_symlinks` là `warning` thay vì `error` trong `doctor --json`. Hãy tự xóa liên kết nếu nó đã cũ. Một liên kết bị hỏng dưới một tên mà manifest có ghi nhận được báo cáo là symlink bị hỏng khi không skill nào trong source dùng tên đó, vì `sync` dọn dẹp nó.
 
@@ -421,7 +421,16 @@ Một bản cài đặt `nix profile` nhận `nix profile upgrade skillshare` l�
 
 Một bản cài đặt uv, pipx hoặc pip nhận lệnh của trình cài đặt của nó làm dòng Next, chẳng hạn `uv tool upgrade skillshare-cli`.
 
+## Mã thoát {#exit-codes}
+
+| Điều kiện | Mã thoát |
+|-----------|-----------|
+| Mọi kiểm tra đều đạt (hoặc chỉ có cảnh báo) | `0` |
+| Bất kỳ kiểm tra nào có trạng thái `error` | `1` |
+
 ## Đầu ra JSON {#json-output}
+
+Ở chế độ toàn cục, Skillshare cảnh báo về các khóa không nhận diện được trong `config.yaml`. Ví dụ, hãy sửa `targets.claude.skills.excludes` thành `targets.claude.skills.exclude`. Khóa viết sai bị bỏ qua nên quá trình đồng bộ vẫn có thể sao chép hoặc liên kết các skill bạn muốn loại trừ. Tên phép kiểm tra trong JSON là `config_unknown_keys`.
 
 Dùng `--json` cho đầu ra đọc được bằng máy trong pipeline CI và tự động hóa:
 
@@ -448,13 +457,6 @@ Trạng thái kiểm tra: `pass`, `warning`, `error`, `info`. Trạng thái `inf
 Một số kiểm tra cảnh báo (ví dụ `shared_target_paths`, `cross_target_discovery`) cũng bao gồm mảng `suggestions` tùy chọn với các bước khắc phục có thể hành động. Trường này bị bỏ qua khi không có gì để gợi ý.
 
 `cross_target_discovery` cũng liệt kê các chồng chéo của nó trong mảng `overlaps` tùy chọn, một mục cho mỗi thư mục một target cũng đọc: `scanner`, các bên ghi trong `targets`, `path`, các `skills` nó tải từ đó, `unknown` khi không thể cho biết những điều đó, `turn_off_skills` khi tắt sync skill của bên quét không làm mất skill nào của nó, và `skip_var` khi một biến môi trường khiến công cụ của nó bỏ qua thư mục. Các dòng `details` cuối cùng của nó mô tả cùng các chồng chéo, mỗi dòng một chồng chéo.
-
-### Mã thoát {#exit-codes}
-
-| Điều kiện | Mã thoát |
-|-----------|-----------|
-| Mọi kiểm tra đều đạt (hoặc chỉ có cảnh báo) | `0` |
-| Bất kỳ kiểm tra nào có trạng thái `error` | `1` |
 
 ### Ví dụ CI {#ci-example}
 

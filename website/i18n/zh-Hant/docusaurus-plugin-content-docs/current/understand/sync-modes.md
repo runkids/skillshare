@@ -124,9 +124,10 @@ skills/                         ~/.cursor/skills/
 
 每次 `skillshare sync` 時，會比對每個 source skill 的 checksum 與 manifest 中儲存的值：
 
-- **Checksum 相同** → 略過該 skill（速度快）
+- **Checksum 相同** → 略過該 skill（速度快）。若其中有檔案取得或失去可執行權限，sync 會重新複製該 skill；但包含 symlink 的 skill，以及 manifest 由 Git 追蹤的 target 除外，請對它們執行 `sync --force`
 - **Checksum 不同** → 更新未修改的副本。若副本已編輯或無法驗證，sync 會保留並在警告中列出名稱。即使來源沒變，也可用 `skillshare diff` 檢查修改。使用 `--force` 前請先保存需要的修改。v0.38.10 及更早版本建立的 `prefixed` 副本，只要未修改也會更新；但如果 skill 的 `name:` 寫法是 sync 無法還原的，例如帶有註解或 YAML 標籤，請先檢查副本，再執行一次 `sync --force`。
 - **`--force`** → 無視 checksum，覆寫所有受管理的 skills
+- **source skill 裡的連結已損壞** → sync 會略過該 skill，並在警告中列出該連結；target 中已有的副本會保留，其他 skills 照常複製。因其他原因（例如權限不足）無法讀取的連結也以相同方式處理。只要還有 skill 被略過，sync 就不會清除該 target 中的任何副本，並會列出保留的名稱，因為其中可能有你搬移過的 skill 的舊副本。`--force` 也不會改變這一點；請修好或移除該連結。
 
 ### Manifest 生命週期
 
@@ -268,7 +269,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** 遵循 [Agent Skills specification](https://agentskills.io/specification)，該規範要求 SKILL.md 的 `name` 欄位須與父層目錄名稱相符。合法的名稱最多 64 個字元，只能包含小寫字母（任何文字系統皆可）、數字與單一連字號，且不能以 `-` 開頭或結尾；不允許底線。名稱不合法的 skills 會顯示警告並被略過。同名的 skills 會改用完整路徑名稱同步，與 `flat` 相同（`_team-a__ui`、`_team-b__ui`），所以不會有任何一個被丟掉；位於 source 最上層的 skill 會保留原名，因為那就是它的完整路徑。少數情況下完整路徑名稱剛好是另一個 skill 的名稱，sync 會發出警告並略過那個 skill。依 `name:` 載入 skills 的工具仍會看到兩個 `ui`，因此請為其中一個改名（資料夾和 `SKILL.md` 中的名稱一起改），或調整 filters，讓每個都有自己的名稱。
+**Standard mode** 遵循 [Agent Skills specification](https://agentskills.io/specification)，該規範要求 SKILL.md 的 `name` 欄位須與父層目錄名稱相符。追蹤中儲存庫的根目錄是例外，若 `_tools/SKILL.md` 中寫有 `name: review`，則連結名稱為 `review`。合法的名稱最多 64 個字元，只能包含小寫字母（任何文字系統皆可）、數字與單一連字號，且不能以 `-` 開頭或結尾；不允許底線。名稱不合法的 skills 會顯示警告並被略過。同名的 skills 會改用完整路徑名稱同步，與 `flat` 相同（`_team-a__ui`、`_team-b__ui`），所以不會有任何一個被丟掉。少數情況下完整路徑名稱剛好是另一個 skill 的名稱，sync 會發出警告並略過那個 skill。依 `name:` 載入 skills 的工具仍會看到兩個 `ui`，因此請為其中一個改名（資料夾和 `SKILL.md` 中的名稱一起改），或調整 filters，讓每個都有自己的名稱。
 
 **Prefixed mode** 適用於含有同名 skill 的 tracked repo。在 `standard` 下，來自不同 repo 的兩個 `prototype` skill 名稱相同，因此兩者都會改用完整路徑名稱；在 `prefixed` 下，tracked repo 內的每個 skill 都會變成 `<repo>-<name>`，因此兩者都能送達工具。`<repo>` 是 tracked repo 資料夾名稱去掉開頭的 `_`、轉為小寫，並把字母與數字（任何文字系統）以外的字元替換為 `-` 的結果。加上前綴的名稱既用作資料夾名稱，也會寫入複製出的 `SKILL.md` 的 `name:`；source 不會被修改。
 
@@ -289,7 +290,7 @@ targets:
       target_naming: prefixed
 ```
 
-**Migration（遷移）**：在 `flat`、`standard` 與 `prefixed` 之間切換時，會就地重新命名既有的受管理項目。在 copy mode 下，manifest 會記錄每個複本是由哪種命名方式產生的，因此即使 source 沒有變動，被重新命名的複本也會重新複製，使其 `name:` 與新的命名方式一致。如果某個本機 skill 已佔用新名稱，原本的受管理項目會被保留。從 `prefixed` 切換到 `flat` 時，`name:` 與資料夾名稱不同的 skill 也會重新命名；切換到 `standard` 時，這類 skill 會被略過，其複本會被刪除。
+**Migration（遷移）**：在 `flat`、`standard` 與 `prefixed` 之間切換時，會就地重新命名既有的受管理項目。在 copy mode 下，manifest 會記錄每個複本是由哪種命名方式產生的，因此即使 source 沒有變動，被重新命名的複本也會重新複製，使其 `name:` 與新的命名方式一致。如果某個本機 skill 已佔用新名稱，原本的受管理項目會被保留。從 `prefixed` 切換到 `flat` 時，`name:` 與資料夾名稱不同的 skill 也會重新命名；切換到 `standard` 時，除了追蹤中儲存庫的根目錄，這類 skill 會被略過，其複本會被刪除。
 
 **Symlink mode**：`flat` 和 `standard` 會被忽略 — 整個目錄會原封不動地被連結。`prefixed` 則如上所述會驗證失敗。
 
@@ -314,7 +315,7 @@ targets:
 在 merge 與 copy 兩種模式下，`sync` 都會自動清理孤兒：
 
 - **指向已刪除 source skills 的 symlink** 會被移除，除非其 [source 資料夾是空的](/docs/reference/targets/configuration#empty-source-folders)
-- **真實目錄** 若出現在 `.skillshare-manifest.json` 中（先前由 skillshare 管理）會被移除
+- **真實目錄** 若出現在 `.skillshare-manifest.json` 中（先前由 skillshare 管理）會被移除；但 copy mode 因連結無法讀取而略過某個 skill 時會保留
 - **未知目錄**（不在 manifest 中）會被保留並顯示警告（假設為使用者自建）。名稱只是看起來像 skillshare 項目的資料夾（`_repo`、`group__skill`）也算在內；`sync --force` 會移除它們
 - **指向 source 之外的有效連結** 會被保留，包括你用自己的連結取代 skillshare 項目的情況。在 merge 和 copy 模式下，只有選中的技能需要使用該名稱時，`sync --force` 才會取代有效的外部連結。
 - **指向 source 之外的失效連結** 會在 manifest 有記錄時移除。未記錄時，merge 模式會警告並保留，使用 `--force` 才會移除。copy 模式不處理未記錄的連結。

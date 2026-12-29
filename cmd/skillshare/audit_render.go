@@ -230,12 +230,12 @@ func printSkillResult(result *audit.Result, kind resourceKindFilter, elapsed tim
 		if meta := findingMetaCLI(f); meta != "" {
 			ui.Note(meta)
 		}
-		ui.Note(fmt.Sprintf("%q", f.Snippet))
+		ui.Note(audit.QuoteSnippet(f.Snippet))
 		if note := audit.SeverityContextNote(f.SeverityContext); note != "" {
 			ui.Note(note)
 		}
 		for _, rel := range f.RelatedLocations {
-			ui.Note(fmt.Sprintf("related %s at %s:%d: %q", rel.Kind, rel.File, rel.Line, rel.Snippet))
+			ui.Note(fmt.Sprintf("related %s at %s:%d: %s", rel.Kind, rel.File, rel.Line, audit.QuoteSnippet(rel.Snippet)))
 		}
 		if f.Acknowledged {
 			ui.Note(acceptedFindingNote)

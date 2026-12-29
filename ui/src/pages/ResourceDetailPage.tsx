@@ -404,7 +404,7 @@ export default function ResourceDetailPage() {
           {
             key: 'uninstall',
             label: t(
-              resource.isInRepo && !isAgent && !sourceLinkOf(resource)
+              resource.isInRepo && !sourceLinkOf(resource)
                 ? 'resourceDetail.actions.uninstallRepo'
                 : 'resourceDetail.actions.uninstall',
             ),

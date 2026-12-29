@@ -115,23 +115,39 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	if err := validateTrackedRepoDirName(trackedName); err != nil {
 		return nil, fmt.Errorf("invalid tracked repo name %q: %w", trackedName, err)
 	}
-	src, err := sourcefs.Create(sourceDir, opts.SourceFollow)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create source directory: %w", err)
-	}
-	defer src.Close()
-	destRel := trackedName
-	if opts.Into != "" {
-		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
-			return nil, fmt.Errorf("failed to create --into directory: %w", err)
-		}
-		destRel = filepath.Join(opts.Into, trackedName)
-	}
+	destRel := filepath.Join(opts.Into, trackedName)
 	destPath := filepath.Join(sourceDir, destRel)
-
 	result := &TrackedRepoResult{
 		RepoName: trackedName,
 		RepoPath: destPath,
+	}
+
+	openSource := sourcefs.Create
+	if opts.DryRun {
+		openSource = sourcefs.Open
+	}
+	src, err := openSource(sourceDir, opts.SourceFollow)
+	if opts.DryRun && os.IsNotExist(err) {
+		result.Action = "would clone"
+		return result, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to open source directory: %w", err)
+	}
+	defer src.Close()
+	if opts.DryRun {
+		if err := src.CheckParent(destRel); err != nil {
+			return nil, err
+		}
+		if info, err := os.Stat(filepath.Dir(destPath)); err != nil && !os.IsNotExist(err) {
+			return nil, err
+		} else if err == nil && !info.IsDir() {
+			return nil, fmt.Errorf("--into path %q is not a directory", opts.Into)
+		}
+	} else if opts.Into != "" {
+		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
+			return nil, fmt.Errorf("failed to create --into directory: %w", err)
+		}
 	}
 
 	// Check if already exists
@@ -255,7 +271,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+		result.Warnings = append(result.Warnings, agentsFoundNote(len(agents)))
 	}
 
 	// Tracking a kind the repository lacks would report success with nothing to
@@ -314,6 +330,8 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	result.Action = "cloned"
 	return result, nil
 }
+
+func agentsFoundNote(n int) string { return fmt.Sprintf("%d agent(s) found in tracked repo", n) }
 
 // sparseCheckoutPaths lists the paths a sparse checkout holds, or nil when the
 // checkout is complete.
@@ -424,6 +442,13 @@ func looseTrackedAgents(repoPath string, skills []SkillInfo) []AgentInfo {
 	return agents
 }
 
+// HoldsOnlySkills reports whether the repository at repoPath has skills and no
+// agents.
+func HoldsOnlySkills(repoPath string) bool {
+	skills := discoverSkillsByDirectory(repoPath, true)
+	return len(skills) > 0 && len(discoverAgents(repoPath, true)) == 0 && len(looseTrackedAgents(repoPath, skills)) == 0
+}
+
 // TrackedKindMissingError refuses to track a repository for a kind of resource
 // it does not hold.
 type TrackedKindMissingError struct {
@@ -513,7 +538,7 @@ func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, op
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+		result.Warnings = append(result.Warnings, agentsFoundNote(len(agents)))
 	}
 
 	result.Action = "updated"

@@ -12,7 +12,7 @@ Một skill hoặc tracked repo không có thư mục tại đây sẽ chỉ b�
 ```bash
 skillshare uninstall my-skill              # Gỡ một skill
 skillshare uninstall a b c --force         # Gỡ nhiều skill cùng lúc
-skillshare uninstall --all                 # Gỡ mọi skill
+skillshare uninstall --all                 # Gỡ mọi skill đang bật
 skillshare uninstall --group frontend      # Gỡ mọi skill trong một nhóm
 skillshare uninstall team-repo             # Gỡ tracked repo (tiền tố _ là tùy chọn)
 ```
@@ -22,7 +22,7 @@ skillshare uninstall team-repo             # Gỡ tracked repo (tiền tố _ l�
 - Gỡ các skill bạn không còn cần (chúng chuyển vào trash trong 7 ngày)
 - Dọn dẹp một tracked repo bạn đã ngừng dùng
 - Gỡ hàng loạt toàn bộ một nhóm skill cùng lúc
-- Gỡ **mọi** skill cùng lúc bằng `--all`
+- Gỡ **mọi** skill đang bật cùng lúc bằng `--all`
 
 ```text
 $ skillshare uninstall css-review
@@ -51,7 +51,7 @@ Các thư mục bên trong source trở nên trống do việc này cũng bị g
 
 | Flag | Mô tả |
 |------|-------------|
-| `--all` | Gỡ **mọi** skill khỏi source (yêu cầu xác nhận) |
+| `--all` | Gỡ **mọi** skill đang bật khỏi source (yêu cầu xác nhận) |
 | `--group, -G <name>` | Gỡ mọi skill trong một nhóm (khớp tiền tố, lặp lại được) |
 | `--force, -f` | Bỏ qua xác nhận và bỏ qua các thay đổi chưa commit |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi |
@@ -76,7 +76,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-Mảng tùy chọn `record_only` là tập con của các tên trong `removed` mà bản ghi của chúng bị gỡ mà không có bản checkout hoặc thư mục skill. Các tên này không có trash entry hay trash undo; các tên khác được gỡ thành công sẽ chuyển vào trash. Với `dry_run: true`, cả hai mảng mô tả các hành động dự kiến, và chưa có gì bị gỡ. `record_only` bị bỏ qua khi tập con trống, kể cả khi gỡ agent. Các mục nhật ký gỡ cài đặt của CLI cũng dùng tập con tùy chọn `record_only`; bản xem trước JSON thêm `dry_run: true` vào nhật ký.
+Mảng tùy chọn `record_only` là tập con của các tên trong `removed` mà bản ghi của chúng bị gỡ mà không có bản checkout, thư mục skill hoặc file agent. Các tên này không có trash entry hay trash undo; các tên khác được gỡ thành công sẽ chuyển vào trash. Với `dry_run: true`, cả hai mảng mô tả các hành động dự kiến, và chưa có gì bị gỡ. `record_only` bị bỏ qua khi tập con trống. Các mục nhật ký gỡ cài đặt của CLI cũng dùng tập con tùy chọn `record_only`; bản xem trước JSON thêm `dry_run: true` vào nhật ký.
 
 Kết hợp với `--dry-run` để xem trước:
 
@@ -110,6 +110,8 @@ skillshare uninstall "core-*" "util-*"     # Nhiều mẫu
 
 Việc khớp glob không phân biệt chữ hoa/thường: `"Core-*"` khớp `core-auth`, `CORE-DB`, v.v.
 
+Tên khớp chính xác được ưu tiên hơn mẫu. Khi có hai skill tên `b[2]` và `b2`, `uninstall "b[2]"` chỉ gỡ `b[2]`.
+
 :::note Chỉ khớp cấp cao nhất
 Các mẫu glob khớp với **tên thư mục cấp cao nhất** trong thư mục source. Các skill lồng nhau (ví dụ `frontend/react-hooks`) không được khớp bởi `"react-*"` — hãy dùng `--group frontend` để nhắm tới các skill trong một thư mục con.
 :::
@@ -120,13 +122,15 @@ Nếu chính thư mục được liên kết chứa `SKILL.md`, uninstall từ c
 
 ## Gỡ tất cả {#remove-all}
 
-Dùng `--all` để gỡ mọi skill khỏi thư mục source cùng lúc:
+Dùng `--all` để gỡ mọi skill đang bật khỏi thư mục source cùng lúc:
 
 ```bash
 skillshare uninstall --all                 # Xác nhận tương tác
 skillshare uninstall --all --force         # Bỏ qua xác nhận
 skillshare uninstall --all -n              # Xem trước những gì sẽ bị gỡ
 ```
+
+`--all` giữ lại các skill bị tắt trong `.skillignore` hoặc `.skillignore.local` của chính source, mọi skill chứa một skill bị tắt và toàn bộ tracked repo hoặc thư mục liên kết mà Skillshare đi theo nếu có chứa skill bị tắt. Nếu một skill chỉ bị ẩn bởi `.skillignore` của tracked repo, nó sẽ bị gỡ cùng repo khi có skill khác đang bật trong repo đó. Để gỡ một tracked repo được giữ lại, hãy chỉ định tên repo thay vì tên skill bên trong.
 
 `--all` không thể kết hợp với tên skill hoặc `--group`.
 
@@ -215,6 +219,8 @@ skillshare uninstall devops/team-skills  # Cùng repo, trừ khi đường dẫn
 
 Việc xóa một bản checkout bằng tay để lại khai báo toàn cục của nó. Để restore các bản checkout bị thiếu thay vì loại bỏ các khai báo của chúng, hãy chạy `skillshare install -g` với các source có thể tiếp cận và các đích trống. Nếu một lần `install` hoặc đối chiếu sau này đi qua một thư mục thuần hoặc liên kết được đi theo tới một nơi không phải bản checkout tại một đường dẫn đã khai báo, nó chuẩn hóa mục đó thành một bản ghi thông thường (`Tracked=false`); việc gỡ cài đặt thông thường sau đó chuyển vật chiếm chỗ vào trash. Các đường dẫn vắng mặt và các liên kết không được đi theo hoặc không khả dụng không được chuẩn hóa theo cách này.
 
+Agent hoặc tracked agent repo mà bạn đã xóa file bằng tay cũng giữ bản ghi, và `install -g` sẽ cài lại nó. `skillshare uninstall agents <name>`, `--group` và `--all` cũng xóa bản ghi đó; không có gì được chuyển vào trash. Agent khác chỉ trùng tên thì được giữ nguyên. `--all` giữ lại bản ghi của các agent bị `.agentignore` vô hiệu hóa.
+
 ## Ví dụ {#examples}
 
 ```bash
@@ -224,7 +230,7 @@ skillshare uninstall my-skill
 # Gỡ nhiều skill
 skillshare uninstall skill-a skill-b skill-c --force
 
-# Gỡ mọi skill
+# Gỡ mọi skill đang bật
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # Xem trước
@@ -323,7 +329,7 @@ Gỡ cài đặt skill hoặc tracked repo khỏi `.skillshare/skills/` của d�
 ```bash
 skillshare uninstall my-skill -p                  # Gỡ một skill
 skillshare uninstall a b c -p -f                  # Gỡ nhiều skill
-skillshare uninstall --all -p -f                   # Gỡ mọi skill của dự án
+skillshare uninstall --all -p -f                   # Gỡ mọi skill đang bật của dự án
 skillshare uninstall --group frontend -p -f        # Gỡ một nhóm
 skillshare uninstall team-skills -p                # Tracked repo (tiền tố _ là tùy chọn)
 ```
@@ -350,10 +356,13 @@ Dùng `uninstall agents` để gỡ cài đặt agent thay vì skill:
 ```bash
 skillshare uninstall agents tutor              # Gỡ một agent
 skillshare uninstall agents tutor reviewer -f  # Gỡ nhiều agent
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # Gỡ mọi agent
 ```
 
 Việc gỡ cài đặt agent tuân theo cùng hành vi trash-and-retain như skill (chuyển vào trash, giữ 7 ngày). `--all` để nguyên các agent bị vô hiệu hóa bởi `.agentignore`; hãy nêu tên một agent hoặc dùng `--group` để gỡ nó. Một tên là đường dẫn của agent (`archive/reviewer`) hoặc tên phẳng sẽ chọn agent đó, kể cả agent đã vô hiệu hóa, và đường dẫn thắng nếu cả hai cùng khớp; một tên agent thuần được nhiều agent dùng chung sẽ chọn agent đã bật trước. Xem [Agent](/docs/understand/agents) để biết bối cảnh.
+
+Một tracked agent repo được gỡ nguyên cả repo, vì vậy hãy nêu tên repo (`_team-agents`; có thể bỏ `_`). Không thể gỡ riêng một agent bên trong repo, cũng không thể dùng `--group` với một thư mục con của nó. Giống như skill, repo có thay đổi chưa commit cần `--force`; chỉ `--json` thì không bỏ qua bước kiểm tra đó. `--all` gỡ mọi tracked repo có ít nhất một agent đang bật, kể cả các agent bị vô hiệu hóa trong đó. Repo không có agent nào đang bật được giữ lại.
 
 ## Xem thêm {#see-also}
 

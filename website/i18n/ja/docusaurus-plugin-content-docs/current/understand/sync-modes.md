@@ -125,9 +125,10 @@ skills/                         ~/.cursor/skills/
 
 `skillshare sync` を実行するたびに、各 source Skill のチェックサムがマニフェストに保存された値と比較されます。
 
-- **チェックサムが同じ** → Skill はスキップされる(高速)
+- **チェックサムが同じ** → Skill はスキップされる(高速)。ファイルに実行権限が付いた場合や外れた場合は、sync がその Skill をコピーし直す。ただし、symlink を含む Skill と、マニフェストが Git で追跡されている target は対象外なので、`sync --force` を実行する
 - **チェックサムが異なる** → 未編集のコピーを更新する。編集されたコピーや検証できないコピーは保持され、警告に名前が表示される。source が変わっていなくても `skillshare diff` で確認できる。`--force` の前に必要な変更を保存する。 v0.38.10 以前に作られた未編集の `prefixed` コピーも更新される。ただし、スキルの `name:` がコメントや YAML タグ付きなど、sync が元に戻せない書き方の場合は、コピーを確認してから `sync --force` を一度実行する。
 - **`--force`** → チェックサムに関係なく、管理対象のすべての Skill が上書きされる
+- **source Skill のリンクが壊れている** → その Skill は同期されず、リンク名が警告に表示される。target にあるコピーは残り、ほかの Skill はコピーされる。権限不足など、別の理由でたどれないリンクも同じ扱いになる。そのような Skill がある間、sync はその target のコピーを一つも削除せず、残したコピーの名前を表示する。移動した Skill の古いコピーが含まれるかもしれないためである。`--force` でも変わらないので、リンクを直すか削除する。
 
 ### マニフェストのライフサイクル
 
@@ -271,7 +272,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** は [Agent Skills specification](https://agentskills.io/specification) に従い、SKILL.md の `name` フィールドが親ディレクトリ名と一致することを要求します。有効な名前は最大 64 文字の小文字（どの文字体系でも可）、数字、単独のハイフンで構成され、`-` で始まったり終わったりしません。アンダースコアは使えません。名前が無効な Skill は警告され、スキップされます。同じ名前の Skill は `flat` と同じくフルパス名（`_team-a__ui`、`_team-b__ui`）で sync されるため、どれも落とされません。source の最上位にある Skill は、それがフルパスなので名前を保ちます。まれにフルパス名が別の Skill の名前と同じになる場合、sync は警告してその Skill をスキップします。`name:` で Skill を読み込むツールには `ui` が 2 つ見えるため、どれかの名前（フォルダ名と `SKILL.md` の名前）を変えるか、フィルターを調整して、それぞれに固有の名前を付けてください。
+**Standard mode** は [Agent Skills specification](https://agentskills.io/specification) に従い、SKILL.md の `name` フィールドが親ディレクトリ名と一致することを要求します。ただし、追跡対象リポジトリのルートでは、`_tools/SKILL.md` に `name: review` とあれば `review` としてリンクされます。有効な名前は最大 64 文字の小文字（どの文字体系でも可）、数字、単独のハイフンで構成され、`-` で始まったり終わったりしません。アンダースコアは使えません。名前が無効な Skill は警告され、スキップされます。同じ名前の Skill は `flat` と同じくフルパス名（`_team-a__ui`、`_team-b__ui`）で sync されるため、どれも落とされません。まれにフルパス名が別の Skill の名前と同じになる場合、sync は警告してその Skill をスキップします。`name:` で Skill を読み込むツールには `ui` が 2 つ見えるため、どれかの名前（フォルダ名と `SKILL.md` の名前）を変えるか、フィルターを調整して、それぞれに固有の名前を付けてください。
 
 **Prefixed mode** は、同じ名前の Skill を提供する tracked repo のためのものです。`standard` では、別々の repo にある 2 つの `prototype` Skill が同じ名前になるため両方ともフルパス名になりますが、`prefixed` では tracked repo 内の各 Skill が `<repo>-<name>` になるため、両方がツールに届きます。`<repo>` は tracked repo フォルダー名から先頭の `_` を除き、小文字にし、文字と数字（任意の文字体系）以外をすべて `-` に置き換えたものです。prefixed 名はフォルダー名として使われ、コピーされた `SKILL.md` の `name:` にも書き込まれます。source は変更されません。
 
@@ -292,7 +293,7 @@ targets:
       target_naming: prefixed
 ```
 
-**移行**: `flat`、`standard`、`prefixed` の間で切り替えると、既存の管理対象エントリはその場でリネームされます。copy mode では manifest が各コピーを作成した naming を記録しているため、source が変更されていなくても、リネームされたコピーは再度コピーされ、その `name:` は新しい naming に一致します。ローカル Skill が既に新しい名前を占有している場合、古い管理対象エントリは保持されます。`prefixed` から `flat` に切り替えると、`name:` がフォルダー名と異なる Skill もリネームされます。`standard` ではその Skill はスキップされ、コピーは削除されます。
+**移行**: `flat`、`standard`、`prefixed` の間で切り替えると、既存の管理対象エントリはその場でリネームされます。copy mode では manifest が各コピーを作成した naming を記録しているため、source が変更されていなくても、リネームされたコピーは再度コピーされ、その `name:` は新しい naming に一致します。ローカル Skill が既に新しい名前を占有している場合、古い管理対象エントリは保持されます。`prefixed` から `flat` に切り替えると、`name:` がフォルダー名と異なる Skill もリネームされます。`standard` では追跡対象リポジトリのルートを除き、その Skill はスキップされ、コピーは削除されます。
 
 **Symlink mode**: `flat` と `standard` は無視されます — ディレクトリ全体がそのままリンクされます。`prefixed` は上記のとおり検証エラーになります。
 
@@ -317,7 +318,7 @@ targets:
 merge mode と copy mode の両方で、`sync` は自動的に孤立ファイルを削除します。
 
 - 削除された source Skill を指す **symlink** は削除される（[source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）
-- `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
+- `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される。ただし copy mode で、たどれないリンクのために同期されない Skill がある間は残る
 - マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
 - **source の外を指す有効なリンク** は保持される。skillshare のエントリを自分のリンクに置き換えた場合も同じ。merge mode と copy mode では、同期対象のスキルと同名の場合にのみ `sync --force` が有効な外部リンクを置き換える。
 - **source の外を指す壊れたリンク** はマニフェストに記録されていれば削除される。未記録なら merge mode では警告して保持し、`--force` で削除する。copy mode では未記録のリンクはそのまま残す。

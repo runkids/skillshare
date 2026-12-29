@@ -87,6 +87,9 @@ func extrasCollectGlobal(name, fromPath string, dryRun, force bool, start time.T
 		return nil
 	}
 
+	if err := config.ValidateGlobalExtraSource(*extra); err != nil {
+		return err
+	}
 	sourceDir := config.ResolveExtrasSourceDir(*extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 	return runCollect(sourceDir, targetPath, extra.Name, target, dryRun, force, "global", config.ConfigPath(), start, "")
 }

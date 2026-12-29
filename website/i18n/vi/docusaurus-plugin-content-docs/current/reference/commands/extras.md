@@ -161,7 +161,7 @@ Trình hướng dẫn hỏi **Bạn muốn sync gì?** sau tên: **Thư mục** 
 | `--target <path>` | Đường dẫn thư mục target (có thể lặp lại) |
 | `--file <filename>` | Chỉ sync file này từ thư mục source, tạo thành một [extra một file](#single-file-extras). Một tên file thuần túy, không có `/` hoặc `\` |
 | `--as <filename>` | Tên file để ghi tại mọi target (mặc định: tên `--file`). Yêu cầu `--file` |
-| `--mode <mode>` | Chế độ sync: `merge` (mặc định), `copy`, hoặc `symlink`; `import`, `prepend` và `append` chỉ với `--file` |
+| `--mode <mode>` | Chế độ sync: `merge` (mặc định; `copy` khi file target là `.goosehints`), `copy`, hoặc `symlink`; `import`, `prepend` và `append` chỉ với `--file` |
 | `--flatten` | Sync các file từ thư mục con trực tiếp vào thư mục gốc target (không thể dùng với chế độ `symlink` hoặc `--file`) |
 | `--include <pattern>` | Chỉ sync các file khớp ([bộ lọc file](#choosing-files)); có thể lặp lại. Không dùng với chế độ `symlink` hoặc `--file` |
 | `--exclude <pattern>` | Bỏ qua các file khớp ([bộ lọc file](#choosing-files)); có thể lặp lại. Không dùng với chế độ `symlink` hoặc `--file` |
@@ -172,7 +172,7 @@ Trình hướng dẫn hỏi **Bạn muốn sync gì?** sau tên: **Thư mục** 
 | `--global, -g` | Tạo trong cấu hình toàn cục |
 
 :::note
-`--source` chấp nhận một source tùy chỉnh trong chế độ toàn cục. Trong chế độ dự án, nó phải là một đường dẫn tương đối bên trong thư mục gốc dự án.
+Ở chế độ toàn cục, `extras init` xác định đường dẫn tương đối của `--source` dựa trên thư mục hiện tại khi chạy lệnh. Nếu `source` của một extra toàn cục cũ trong `config.yaml` vẫn là đường dẫn tương đối, hãy đổi sang đường dẫn tuyệt đối hoặc đường dẫn bắt đầu bằng `~/` trước khi đồng bộ. Ở chế độ dự án, hãy dùng đường dẫn tương đối bên trong thư mục gốc dự án.
 :::
 
 **Ví dụ:**
@@ -468,7 +468,8 @@ extras:
 
 **Ràng buộc:**
 - Chỉ hoạt động với các chế độ `merge` và `copy` — không thể dùng với chế độ `symlink`
-- `collect` đặt các file mới được collect vào thư mục gốc của source (không có ánh xạ thư mục con cho các file mới)
+- `collect` đưa file ở thư mục gốc của target về đường dẫn ban đầu trong source và đặt file có tên mới vào thư mục gốc của source. Nếu nhiều file trong source trùng tên và `sync` chọn một file trong thư mục con, `collect` sẽ bỏ qua bản sao đã chỉnh sửa và cảnh báo, ngay cả khi dùng `--force`. Quy tắc này cũng áp dụng cho file trong thư mục con của target nếu source đã có file cùng tên.
+- Nếu không quét được toàn bộ source, `collect` sẽ dừng. Các liên kết tượng trưng trong source bị bỏ qua ngay cả khi dùng `--force`.
 
 ---
 
@@ -543,7 +544,7 @@ output_ext: toml                  # .md → .toml; bỏ qua để giữ phần m
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-Một file thực thi một file thuần túy (không có manifest) được thực thi trực tiếp (dựa vào shebang trên Unix) và giữ phần mở rộng của source. Các chuyển đổi đổi tên phần mở rộng phải dùng dạng thư mục.
+Một file thực thi một file thuần túy (không có manifest) được thực thi trực tiếp (dựa vào shebang trên Unix) và giữ phần mở rộng của source. Các chuyển đổi đổi tên phần mở rộng phải dùng dạng thư mục. Nếu `output_ext` khiến hai file nguồn có cùng đường dẫn đầu ra (ví dụ: `intro.md` và `intro.rst` đều trở thành `intro.txt`), file đầu tiên theo thứ tự đường dẫn được giữ lại. Các file còn lại bị bỏ qua kèm cảnh báo.
 
 ### Hợp đồng thực thi
 
@@ -697,8 +698,8 @@ extras:
 
 | Chế độ | File target |
 |------|-------------|
-| `merge` (mặc định) hoặc `symlink` | Một symlink tới file source (một bản sao trên Windows không có Developer Mode) |
-| `copy` | Một bản sao của file source |
+| `merge` (mặc định) hoặc `symlink` | Một symlink tới file source (một bản sao trên Windows không có Developer Mode). Sync cảnh báo khi `.goosehints` là một liên kết, trừ khi liên kết nằm trong một project, vì Goose bỏ qua liên kết ra ngoài thư mục của nó |
+| `copy` | Một bản sao của file source. `extras init` và `--add-target` lưu chế độ này cho `.goosehints` khi bỏ qua `--mode` |
 | `import` | File của bạn, với một dòng `@<source file>` trong một khối được quản lý ở đầu |
 | `prepend` / `append` | File của bạn, với nội dung của source trong một khối được quản lý ở đầu hoặc cuối |
 

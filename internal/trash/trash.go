@@ -558,7 +558,7 @@ func restore(entry *TrashEntry, destDir string, rename func(string, string) erro
 		if copied != nil {
 			return fmt.Errorf("the plugin copy is already in place: %s", destPath)
 		}
-		return fmt.Errorf("'%s' already exists in %s (use --force on uninstall to replace)", entry.Name, destDir)
+		return fmt.Errorf("'%s' already exists in %s; move it out of the folder first, then restore", entry.Name, destDir)
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("cannot access destination: %w", err)
 	}

@@ -353,7 +353,7 @@ skillshare sync  # Will prune orphaned symlinks
 
 已跟進的 source 連結無法存取時，`sync` 不會 prune 任何東西，所以原本會被 prune 的損壞連結會顯示為 `broken symlink kept while a source link is unavailable`，回報為警告而非錯誤。連結恢復後，`sync` 就會移除它。
 
-如果該行顯示的是 `kept N skills from <folder>, which is empty`，代表這些 skill 的 source 資料夾裡什麼都沒有。請連接它所在的硬碟，再執行 `skillshare sync`。如果你是刻意刪除這些 skill，請把空資料夾也刪除，或執行 `skillshare sync --force`。若是 agent 或 extras 檔案，則改為執行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。
+如果該行顯示的是 `kept N skills from <folder>, which is empty`，代表這些 skill 的 source 資料夾裡什麼都沒有。請連接它所在的硬碟，再執行 `skillshare sync`。如果你是刻意刪除這些 skill，請把空資料夾也刪除，或執行 `skillshare sync --force`。若是 agent 或 extras 檔案，則改為執行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。如果顯示的是 `which cannot be read`，請檢查該資料夾的權限和所在硬碟，再執行 `skillshare sync`；加上 `--force` 也會保留這些連結。
 
 如果該行顯示的是 `broken link skillshare did not create, kept`，代表這個連結指向 source 之外，且 manifest 沒有記錄，是其他工具或你自己建立的。`sync` 會保留它，`doctor --json` 中的 `broken_symlinks` 檢查會是 `warning` 而不是 `error`。如果這個連結已經沒用，請自行刪除。如果損壞的連結所用的名稱在 manifest 中有記錄，而 source 中已沒有 skill 使用這個名稱，`sync` 會清除它，所以會回報為 broken symlink。
 
@@ -416,7 +416,16 @@ Next
 
 透過 uv、pipx 或 pip 安裝時，Next 行顯示對應安裝工具的指令，例如 `uv tool upgrade skillshare-cli`。
 
+## 結束代碼
+
+| 條件 | 結束代碼 |
+|-----------|-----------|
+| 所有檢查通過（或只有警告） | `0` |
+| 任一檢查為 `error` 狀態 | `1` |
+
 ## JSON 輸出
+
+全域模式會警告 `config.yaml` 中無法辨識的鍵。例如，請將 `targets.claude.skills.excludes` 改成 `targets.claude.skills.exclude`。拼錯的鍵不會生效，同步時仍可能複製或連結原本要排除的技能。JSON 檢查項目為 `config_unknown_keys`。
 
 在 CI pipelines 與自動化中使用 `--json` 取得機器可讀輸出：
 
@@ -443,13 +452,6 @@ skillshare doctor --json
 部分警告類檢查（例如 `shared_target_paths`、`cross_target_discovery`）還會包含一個可選的 `suggestions` 陣列，提供可執行的補救步驟。若無建議可提供，此欄位會省略。
 
 `cross_target_discovery` 還會在可選的 `overlaps` 陣列列出重疊，每個目標額外讀取的資料夾一項：`scanner`、寫入方 `targets`、`path`、從那裡載入的 `skills`、無法判斷時的 `unknown`、關掉 scanner 的 Skills 同步也不會少 skill 時的 `turn_off_skills`，以及能用環境變數讓工具略過該資料夾時的 `skip_var`。`details` 的最後幾行逐項描述同樣的重疊。
-
-### 結束代碼
-
-| 條件 | 結束代碼 |
-|-----------|-----------|
-| 所有檢查通過（或只有警告） | `0` |
-| 任一檢查為 `error` 狀態 | `1` |
 
 ### CI 範例
 

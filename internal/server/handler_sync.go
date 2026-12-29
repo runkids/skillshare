@@ -217,7 +217,7 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 		sharedNames = ssync.SharedNames(allSkills, runTargets, s.cfg.Mode)
 
 		if len(allSkills) == 0 {
-			warnings = append(warnings, "source directory is empty (0 skills)")
+			warnings = append(warnings, ssync.NoSkillsWarning(s.cfg.EffectiveSkillsSource()))
 		}
 	}
 	discovery := ssync.TargetDiscovery{Skills: allSkills, IgnoreStats: ignoreStats, SourceIncomplete: sourceIncomplete}
@@ -236,6 +236,9 @@ func (s *Server) syncResources(start time.Time, dryRun, force bool, kind, projec
 	})
 	if err != nil {
 		return nil, http.StatusInternalServerError, err
+	}
+	if kind == kindAgent {
+		total = executed.AgentTargets + len(failed) // Configuration failures precede execution.
 	}
 	results = executed.Results
 	failed = append(failed, executed.Failed...)

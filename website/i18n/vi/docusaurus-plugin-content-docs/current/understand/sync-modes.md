@@ -125,9 +125,10 @@ Ngay cả khi AI CLI của bạn xử lý symlink đúng cách, copy mode vẫn 
 
 Ở mỗi lần `skillshare sync`, tổng kiểm tra của mỗi skill trong source được so sánh với giá trị lưu trong manifest:
 
-- **Cùng tổng kiểm tra** → skill bị bỏ qua (nhanh)
+- **Cùng tổng kiểm tra** → skill bị bỏ qua (nhanh). Nếu một tệp trong đó được thêm hoặc bị bỏ quyền thực thi, sync sao chép lại skill, trừ khi skill có chứa symlink hoặc manifest của target được Git theo dõi. Hãy chạy `sync --force` cho các trường hợp đó
 - **Tổng kiểm tra khác** → sync cập nhật một bản sao chưa chỉnh sửa. Nếu bản sao ở target đã bị chỉnh sửa hoặc không thể xác minh, sync giữ lại nó và nêu tên nó trong một cảnh báo. Dùng `skillshare diff` để kiểm tra các chỉnh sửa ngay cả khi source chưa thay đổi. Lưu mọi chỉnh sửa bạn cần trước khi dùng `--force`. Bản sao `prefixed` chưa chỉnh sửa từ v0.38.10 trở về trước cũng được cập nhật, trừ khi skill viết `name:` ở dạng mà sync không thể khôi phục, chẳng hạn kèm chú thích hoặc thẻ YAML. Hãy kiểm tra bản sao đó rồi chạy `sync --force` một lần.
 - **`--force`** → tất cả các skill được quản lý bị ghi đè bất kể tổng kiểm tra
+- **Liên kết hỏng trong một skill ở source** → sync bỏ qua skill đó kèm một cảnh báo nêu tên liên kết, giữ lại bản sao mà target đã có và sao chép các skill khác. Liên kết không thể đi theo vì lý do khác, chẳng hạn thiếu quyền, được xử lý tương tự. Trong khi có skill bị bỏ qua, sync cũng không dọn dẹp bản sao nào trong target đó và nêu tên những bản sao được giữ lại, vì một trong số đó có thể là bản sao cũ của skill bạn đã di chuyển. `--force` không thay đổi điều này; hãy sửa hoặc xóa liên kết.
 
 ### Vòng đời manifest
 
@@ -315,7 +316,7 @@ targets:
 Trong cả merge mode và copy mode, `sync` tự động cắt tỉa các mục mồ côi:
 
 - **Symlink** trỏ tới các skill trong source đã xóa bị gỡ, trừ khi [thư mục source của chúng trống](/docs/reference/targets/configuration#empty-source-folders)
-- **Thư mục thật** bị gỡ nếu chúng xuất hiện trong `.skillshare-manifest.json` (trước đây được skillshare quản lý)
+- **Thư mục thật** bị gỡ nếu chúng xuất hiện trong `.skillshare-manifest.json` (trước đây được skillshare quản lý), trừ khi copy mode đang bỏ qua một skill vì một liên kết không thể đi theo
 - **Thư mục không xác định** không có trong manifest được giữ lại kèm cảnh báo (giả định do người dùng tạo). Điều này bao gồm các thư mục mà tên của chúng chỉ trông giống của skillshare (`_repo`, `group__skill`); `sync --force` gỡ những thư mục đó
 - **Liên kết hoạt động trỏ ra ngoài source** được giữ lại, kể cả khi bạn đã thay thế một mục của skillshare bằng một liên kết như vậy. Trong merge mode và copy mode, `sync --force` chỉ thay thế một liên kết ngoài đang hoạt động khi một skill được chọn cần tên đó.
 - **Liên kết hỏng trỏ ra ngoài source** bị gỡ nếu được ghi trong manifest. Đối với các liên kết hỏng không được ghi, merge mode cảnh báo và giữ chúng trừ khi bạn dùng `--force`. Copy mode để yên chúng.

@@ -11,6 +11,7 @@ skillshare trash list                    # Interactive TUI (in TTY)
 skillshare trash list --no-tui           # Plain text output
 skillshare trash restore my-skill        # Restore from trash
 skillshare trash restore my-skill -p     # Restore in project mode
+skillshare trash restore -p -- -local    # 結束選項解析，允許名稱以 - 開頭
 skillshare trash delete my-skill         # Permanently delete from trash
 skillshare trash empty                   # Empty the trash
 skillshare trash agents list             # List trashed agents
@@ -95,6 +96,8 @@ Next
 
 對於 agents，還原提示會建議改用 `skillshare sync agents`。
 
+從已解包的外掛取消勾選某個技能後，若從垃圾桶還原該技能，它會成為獨立技能。下次更新外掛時會保留它。
+
 `plugin-copies/` 之下的項目是 [`plugin prune`](./plugin.md#prune-copies) 移過來的 plugin 舊副本。它們與 skills 列在一起，`restore` 會把副本放回 Skillshare 的 state 資料夾，而不是 source，因此不需要 sync。
 
 `replaced-by-init/<tool>/` 之下的資料夾是例外：它們是 [`init`](./init.md) 把工具裡的資料夾換成連結時移入的，而 source 已經有相同的 skill，所以 `restore` 拒絕還原。需要時請從 trash 資料夾手動複製回去。
@@ -151,6 +154,7 @@ skillshare trash agents empty
 
 | Flag | Description |
 |------|-------------|
+| `--` | 結束選項；允許 `restore` 或 `delete` 的名稱以 `-` 開頭 |
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
 | `--force, -f` | `empty`：略過確認 |

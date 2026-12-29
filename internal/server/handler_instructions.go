@@ -34,10 +34,15 @@ func (s *Server) instructionsResolver() instructions.Resolver {
 // resolves too, so its file can be edited and shared without configuring it.
 // Callers must hold s.mu.
 func (s *Server) targetInstructions(name string) (config.InstructionsTarget, bool, bool) {
+	return s.resolveTargetInstructions(name, false)
+}
+
+// Mode changes replace a managed link. Convert and Move write through it.
+func (s *Server) resolveTargetInstructions(name string, changingMode bool) (config.InstructionsTarget, bool, bool) {
 	tc, found := s.cfg.Targets[name]
 	if !found {
 		if rider, ok := s.instructionRider(name); ok {
-			return rider.InstructionsTarget, true, true
+			return s.withInstructionReaders(name, rider.InstructionsTarget, changingMode), true, true
 		}
 		return config.InstructionsTarget{}, false, false
 	}
@@ -46,9 +51,20 @@ func (s *Server) targetInstructions(name string) (config.InstructionsTarget, boo
 		return config.InstructionsTarget{}, true, false
 	}
 	if !s.IsProjectMode() {
-		it = config.WithSharedReaders(it, s.cfg.Targets)
+		it = s.withInstructionReaders(name, it, changingMode)
 	}
 	return instructions.Resolve(it, s.projectRoot), true, true
+}
+
+func (s *Server) withInstructionReaders(name string, it config.InstructionsTarget, changingMode bool) config.InstructionsTarget {
+	replaceLink := false
+	if changingMode {
+		if shared := s.sharedLinkName(it.Path); shared != "" {
+			_, j := instructions.Find(s.cfg.Extras, shared, it.Path, s.instructionsResolver())
+			replaceLink = j >= 0
+		}
+	}
+	return config.WithSharedReaders(name, it, s.cfg.Targets, replaceLink)
 }
 
 // instructionRiders returns the riders of every configured target, sorted by
@@ -154,10 +170,8 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 			resp.DefaultPath = instructions.Resolve(def, s.projectRoot).Path
 		}
 	}
-	if !s.IsProjectMode() {
-		if readers := config.InstructionReaders(name, it.Path); readers != nil {
-			resp.ReadBy = readers
-		}
+	if it.ReadBy != nil {
+		resp.ReadBy = it.ReadBy
 	}
 	resp.ReadOrder = instructions.ReadOrder(it, !s.IsProjectMode())
 	if info, err := os.Stat(it.Path); err == nil && !info.IsDir() {

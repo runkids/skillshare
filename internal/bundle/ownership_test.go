@@ -13,6 +13,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/mcp"
 	"skillshare/internal/trash"
+	"skillshare/internal/uninstall"
 )
 
 // itemAction returns the action recorded for the named item, or "".
@@ -139,6 +140,44 @@ func TestRemove_KeepsSkillNoLongerOwned(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "SKILL.md")); err != nil || !strings.Contains(string(b), "ANOTHER INSTALL") {
 		t.Fatalf("remove deleted a skill the bundle no longer owns: %v %s", err, b)
+	}
+}
+
+func TestUnpack_RestoredDeselectedSkillSurvivesUpdate(t *testing.T) {
+	svc, _ := newTestService(t)
+	ctx := context.Background()
+	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}
+	if _, err := svc.Unpack(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	const rel = "tools/aws-investigation"
+	acceptSkillFinding(t, svc, rel)
+	req.Skills = &SkillSelection{Include: StringList{"aws-cdk"}}
+	if _, err := svc.Unpack(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	entry := trash.FindByName(svc.TrashDir, rel)
+	if entry == nil {
+		t.Fatal("deselected skill missing from trash")
+	}
+	if err := uninstall.Restore(entry, svc.SkillsSource, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := store.GetByPath(rel); e == nil || e.Bundle != "" || e.Source != "" {
+		t.Errorf("restored skill should be independent: %+v", e)
+	}
+	if got := store.AuditAccepted[rel]; !slices.Equal(got, []string{"accepted"}) {
+		t.Errorf("restored audit decisions = %v", got)
+	}
+	if _, err := svc.Update(ctx, UpdateOptions{All: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(svc.SkillsSource, rel, "SKILL.md")); err != nil {
+		t.Fatal(err)
 	}
 }
 

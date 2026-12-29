@@ -3,8 +3,18 @@ package sync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func diffSkillFiles(t *testing.T, src, dst string) []FileDiff {
+	t.Helper()
+	files, err := DiffFiles(src, dst, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
 
 func TestDiffSkillFiles_IdenticalDirs(t *testing.T) {
 	src := t.TempDir()
@@ -13,7 +23,7 @@ func TestDiffSkillFiles_IdenticalDirs(t *testing.T) {
 	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello")
 	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
 
-	diffs := DiffFiles(src, dst, nil)
+	diffs := diffSkillFiles(t, src, dst)
 	if len(diffs) != 0 {
 		t.Fatalf("expected 0 diffs for identical dirs, got %d: %+v", len(diffs), diffs)
 	}
@@ -27,7 +37,7 @@ func TestDiffSkillFiles_NewFile(t *testing.T) {
 	mustWrite(t, filepath.Join(src, "extra.md"), "extra content")
 	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
 
-	diffs := DiffFiles(src, dst, nil)
+	diffs := diffSkillFiles(t, src, dst)
 	if len(diffs) != 1 {
 		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
 	}
@@ -47,7 +57,7 @@ func TestDiffSkillFiles_DeletedFile(t *testing.T) {
 	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello")
 	mustWrite(t, filepath.Join(dst, "old.md"), "old content")
 
-	diffs := DiffFiles(src, dst, nil)
+	diffs := diffSkillFiles(t, src, dst)
 	if len(diffs) != 1 {
 		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
 	}
@@ -66,7 +76,7 @@ func TestDiffSkillFiles_ModifiedFile(t *testing.T) {
 	mustWrite(t, filepath.Join(src, "SKILL.md"), "# Hello v2")
 	mustWrite(t, filepath.Join(dst, "SKILL.md"), "# Hello v1")
 
-	diffs := DiffFiles(src, dst, nil)
+	diffs := diffSkillFiles(t, src, dst)
 	if len(diffs) != 1 {
 		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
 	}
@@ -80,7 +90,7 @@ func TestDiffSkillFiles_SrcOnly(t *testing.T) {
 	mustWrite(t, filepath.Join(src, "a.md"), "aaa")
 	mustWrite(t, filepath.Join(src, "b.md"), "bbb")
 
-	diffs := DiffFiles(src, "/nonexistent_dir_that_does_not_exist", nil)
+	diffs := diffSkillFiles(t, src, "/nonexistent_dir_that_does_not_exist")
 	if len(diffs) != 2 {
 		t.Fatalf("expected 2 diffs, got %d: %+v", len(diffs), diffs)
 	}
@@ -105,7 +115,7 @@ func TestDiffSkillFiles_NestedDir(t *testing.T) {
 	}
 	mustWrite(t, filepath.Join(src, "sub", "extra.md"), "nested content")
 
-	diffs := DiffFiles(src, dst, nil)
+	diffs := diffSkillFiles(t, src, dst)
 	if len(diffs) != 1 {
 		t.Fatalf("expected 1 diff, got %d: %+v", len(diffs), diffs)
 	}
@@ -114,6 +124,21 @@ func TestDiffSkillFiles_NestedDir(t *testing.T) {
 	}
 	if diffs[0].Action != "add" {
 		t.Errorf("expected action 'add', got %q", diffs[0].Action)
+	}
+}
+
+func TestCopyChanges_PrefixedNameOnly(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	for _, dir := range []string{src, dst} {
+		mustWrite(t, filepath.Join(dir, "SKILL.md"), "---\nname: notes\n---\nbefore\n")
+	}
+	changes, err := CopyChanges(src, dst, "library-notes", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Path != "SKILL.md" || changes[0].Status != "modified" ||
+		!strings.Contains(changes[0].Diff, "+ name: library-notes") {
+		t.Fatalf("expected prefixed name change, got %+v", changes)
 	}
 }
 

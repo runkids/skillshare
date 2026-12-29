@@ -71,6 +71,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── log-locks/               # ログ変更用のロック
 ├── listing/
 │   ├── state.json           # sync が書き込んだ Agent の skill 一覧キー（skills.listing_budget）
 │   ├── operation.lock       # これらのキーを一度に 1 つの sync だけが書き込むようにする
@@ -193,7 +194,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
 | `content_hash` | HTTPS アーカイブの Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
 | `not_installed` | `skillshare install` が Skill をインストールできなかったときに設定され、インストールが成功するか、アンインストールまたは拒否するまで、フォルダーのないエントリを残します |
-| `installed_at`、`layout` | インストール日時と、ローカルインストールが単一ファイルかディレクトリか |
+| `installed_at`、`layout` | インストール日時と、ローカルまたは Git からコピーした範囲（`SKILL.md` のみ、ディレクトリ全体、または入れ子のスキルを除いたディレクトリ） |
 | `audit_accepted` | `--force` またはダッシュボードの Audit ページで受け入れた audit の検出結果。エントリが書き換えられても保持されます |
 | `installed_targets` | フォルダーごとインストールしたスキルを含む、インストール済みスキルの dashboard の設定。空のリストはすべての target を許可します。 |
 | `target_overrides` | Tracked repo 内の Skill の Targets。repo の `SKILL.md` は変更されないよう、ここに保持されます。空のリストは全 Target を意味します。以前の Dashboard が設定したもので、Skills ページの **Remove the targets limit** は上書きを空のリストにします |

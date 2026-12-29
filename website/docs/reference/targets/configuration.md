@@ -257,6 +257,7 @@ A drive can also be mounted on the source folder itself or on a folder inside it
 - `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.
 - In symlink mode, where the whole source folder is linked, `target remove` refuses while any folder directly inside the source is empty. Delete a folder you no longer use, or add `--force`, which copies the other skills back.
 - A folder that holds any file, even a hidden one, is not empty.
+- A folder that cannot be read, for example because of its permissions, keeps its target links, copies and install metadata too. For skills and copied agents, the warning says `which cannot be read`. `--force` does not remove them, because what the folder holds is unknown. Make it readable first, then sync again, or delete it if you no longer use it.
 - An extra in `copy` mode is never pruned, so nothing changes for it. A flattened extra that is copied because file links are unavailable keeps its files only when its whole source folder is empty.
 
 #### Writes through the link
@@ -861,6 +862,8 @@ bundles:
 What each bundle wrote (ownership, commit, hashes) is kept in machine-local state, not in this file. Edit the file with `plugin unpack` rather than by hand; an invalid entry makes `plugin check` and `plugin update` fail, and `plugin list` warn, naming it.
 
 ### `ignore`
+
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
 
 Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.
 

@@ -201,6 +201,7 @@ skillshare update skill-a skill-b skill-c
 Skill 名稱支援 glob 模式（`*`、`?`、`[...]`）用於批次操作：
 
 ```bash
+skillshare update "core-*" -p           # 更新專案中符合的 skill
 skillshare update "core-*"              # 更新所有符合 core-* 的 skills
 skillshare update "_team-?"             # 單字元萬用字元
 skillshare update "core-*" "util-*"     # 多個模式
@@ -209,6 +210,8 @@ skillshare update "core-*" "util-*"     # 多個模式
 Glob 模式比對的是每個 skill 或 tracked 儲存庫的**基底名稱**（路徑最後一段）。例如，`"react-*"` 會比對到 `frontend/react-hooks`，因為其基底名稱是 `react-hooks`。
 
 Glob 比對不分大小寫：`"Core-*"` 會比對到 `core-auth`、`CORE-DB` 等。
+
+完全相同的名稱優先於模式。如果有名為 `b[2]` 和 `b2` 的 skill，`update "b[2]"` 只會更新 `b[2]`。
 
 :::tip Shell Glob 保護
 務必以引號包住 glob 模式（`"core-*"`），以避免你的 shell 將 `*` 展開成目前目錄中的檔案名稱。

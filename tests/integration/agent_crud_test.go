@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -516,6 +518,284 @@ func TestUninstall_Agents_NameAndGroupReachIgnoredFolders(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(agentsDir, removed)); !os.IsNotExist(err) {
 			t.Errorf("%s was named explicitly and should be removed", removed)
 		}
+	}
+}
+
+// A tracked agent repo is removed and restored as a whole, whichever way it is selected.
+func TestUninstall_Agents_TrackedRepo(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args []string
+		kept []string // agent files left in the source
+	}{
+		{"folder name", []string{"_org"}, []string{"solo.md", "team/_two/two.md", "team/mate.md"}},
+		{"without the underscore", []string{"org"}, []string{"solo.md", "team/_two/two.md", "team/mate.md"}},
+		{"nested path", []string{"team/_two"}, []string{"_org/reviewer.md", "solo.md", "team/mate.md"}},
+		{"group that is a repo", []string{"-G", "_org"}, []string{"solo.md", "team/_two/two.md", "team/mate.md"}},
+		{"group with a repo", []string{"-G", "team"}, []string{"_org/reviewer.md", "solo.md"}},
+		{"all", []string{"--all"}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			agentsDir := trackedAgentRepos(t, sb)
+
+			sb.RunCLI(append([]string{"uninstall", "agents", "-g", "--force"}, tt.args...)...).AssertSuccess(t)
+
+			for _, file := range []string{"_org/reviewer.md", "solo.md", "team/_two/two.md", "team/mate.md"} {
+				if got, want := sb.FileExists(filepath.Join(agentsDir, filepath.FromSlash(file))), slices.Contains(tt.kept, file); got != want {
+					t.Errorf("%s exists = %v, want %v", file, got, want)
+				}
+			}
+			for _, repo := range []string{"_org", "team/_two"} {
+				if dir := filepath.Join(agentsDir, filepath.FromSlash(repo)); sb.FileExists(dir) {
+					if out, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output(); err != nil || len(out) > 0 {
+						t.Errorf("%s was left with changes: %s %v", repo, out, err)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestUninstall_Agents_LeavesDisabledTrackedRepoWithAll(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	sb.WriteFile(filepath.Join(agentsDir, ".agentignore"), "_org\n")
+
+	sb.RunCLI("uninstall", "agents", "-g", "--all", "--force").AssertSuccess(t)
+
+	if !sb.FileExists(filepath.Join(agentsDir, "_org", "reviewer.md")) {
+		t.Error("--all removed a repo whose agents are all disabled")
+	}
+}
+
+func TestUninstall_Agents_RefusesPartOfTrackedRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	file := filepath.Join(agentsDir, "_org", "reviewer.md")
+
+	res := sb.RunCLI("uninstall", "agents", "-g", "--force", "reviewer")
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "skillshare uninstall agents _org -g")
+
+	// --json skips the confirmation, not the check for uncommitted changes.
+	sb.WriteFile(file, "# edited")
+	res = sb.RunCLI("uninstall", "agents", "-g", "--json", "_org")
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "uncommitted changes; use --force")
+
+	if !sb.FileExists(file) {
+		t.Error("a refused uninstall moved files")
+	}
+}
+
+// --all follows what list shows: a repo with an active agent goes whole, one
+// without stays.
+func TestUninstall_Agents_AllTakesReposWithAnActiveAgent(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	sb.WriteFile(filepath.Join(agentsDir, "_org", "off.md"), "# Off")
+	sb.WriteFile(filepath.Join(agentsDir, ".agentignore"), "_org/off.md\n")
+	for _, repo := range []string{".keep/_old", "_empty"} {
+		dir := filepath.Join(agentsDir, filepath.FromSlash(repo))
+		sb.WriteFile(filepath.Join(dir, "README.md"), "# Read me")
+		initGitRepo(t, dir)
+	}
+
+	sb.RunCLI("uninstall", "agents", "-g", "--all", "--force").AssertSuccess(t)
+
+	for repo, want := range map[string]bool{"_org": false, "team/_two": false, ".keep/_old": true, "_empty": true} {
+		if got := sb.FileExists(filepath.Join(agentsDir, filepath.FromSlash(repo))); got != want {
+			t.Errorf("%s exists = %v, want %v", repo, got, want)
+		}
+	}
+}
+
+// A worktree, submodule or --separate-git-dir checkout keeps .git as a file.
+// list calls its agents local, so they are removed one at a time.
+func TestUninstall_Agents_CheckoutWithGitFileIsLocal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	repo := filepath.Join(agentsDir, "_org")
+	if out, err := exec.Command("git", "-C", repo, "init", "--separate-git-dir", filepath.Join(sb.Home, "org.git")).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+
+	sb.RunCLI("uninstall", "agents", "-g", "--force", "_org").AssertFailure(t)
+	sb.RunCLI("uninstall", "agents", "-g", "--force", "reviewer").AssertSuccess(t)
+
+	if !sb.FileExists(filepath.Join(repo, ".git")) || sb.FileExists(filepath.Join(repo, "reviewer.md")) {
+		t.Error("want only the agent file gone")
+	}
+}
+
+func TestUninstall_Agents_IgnoresUnreadableFolder(t *testing.T) {
+	if os.Getuid() <= 0 {
+		t.Skip("needs a user that permissions apply to")
+	}
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	locked := filepath.Join(agentsDir, "locked")
+	if err := os.Mkdir(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+
+	sb.RunCLI("uninstall", "agents", "-g", "--force", "solo").AssertSuccess(t)
+	sb.RunCLI("uninstall", "agents", "-g", "--force", "_org").AssertSuccess(t)
+}
+
+func TestUninstall_Agents_RefusalNamesAWorkingCommand(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	if err := os.Rename(filepath.Join(agentsDir, "team"), filepath.Join(agentsDir, "my team")); err != nil {
+		t.Fatal(err)
+	}
+
+	res := sb.RunCLI("uninstall", "agents", "-g", "--force", "two")
+
+	res.AssertFailure(t)
+	quoted := "'my team/_two'"
+	if runtime.GOOS == "windows" {
+		quoted = `"my team/_two"`
+	}
+	res.AssertAnyOutputContains(t, "skillshare uninstall agents "+quoted+" -g")
+}
+
+func TestUninstall_Agents_RefusesASubfolderGroupOfARepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	file := filepath.Join(agentsDir, "_org", "sub", "deep.md")
+	sb.WriteFile(file, "# Deep")
+
+	res := sb.RunCLI("uninstall", "agents", "-g", "--force", "-G", "_org/sub")
+
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "inside a tracked repo")
+	if !sb.FileExists(file) {
+		t.Error("a refused uninstall moved the agent")
+	}
+}
+
+// --json skips the confirmation in a project too, not the dirty check.
+func TestUninstall_Agents_ProjectJSONRefusesADirtyRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := filepath.Join(sb.Root, "project")
+	sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets:\n  - claude\n")
+	repo := filepath.Join(project, ".skillshare", "agents", "_org")
+	sb.WriteFile(filepath.Join(repo, "reviewer.md"), "# Agent")
+	initGitRepo(t, repo)
+	sb.WriteFile(filepath.Join(repo, "reviewer.md"), "# edited")
+
+	res := sb.RunCLIInDir(project, "uninstall", "agents", "-p", "--json", "_org")
+
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "uncommitted changes")
+	if !sb.FileExists(repo) {
+		t.Error("a refused uninstall moved the repo")
+	}
+
+	res = sb.RunCLIInDir(project, "uninstall", "agents", "-p", "reviewer")
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "skillshare uninstall agents _org -p")
+}
+
+// A refused item is named and left out of what the prompt asks about.
+func TestUninstall_Agents_AsksOnlyAboutWhatItCanRemove(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	sb.WriteFile(filepath.Join(agentsDir, "_org", "reviewer.md"), "# edited")
+
+	res := sb.RunCLIWithInput("y\n", "uninstall", "agents", "-g", "_org", "solo")
+	res.AssertAnyOutputContains(t, "Skipping _org")
+	res.AssertAnyOutputContains(t, "Uninstall solo?")
+
+	sb.WriteFile(filepath.Join(agentsDir, "team", "_two", "two.md"), "# edited")
+	res = sb.RunCLIWithInput("y\n", "uninstall", "agents", "-g", "_org", "team/_two")
+	res.AssertFailure(t)
+	res.AssertOutputNotContains(t, "Uninstall ")
+}
+
+func TestUninstall_Agents_AmbiguousRepoName(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+	other := filepath.Join(agentsDir, "other", "_two")
+	sb.WriteFile(filepath.Join(other, "README.md"), "# Read me")
+	initGitRepo(t, other)
+
+	res := sb.RunCLI("uninstall", "agents", "-g", "--force", "_two")
+
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "matches several tracked repos: other/_two, team/_two")
+}
+
+func TestUninstall_Agents_DryRunDoesNotAsk(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	agentsDir := trackedAgentRepos(t, sb)
+
+	// Like skills, a dry run reports no git state.
+	sb.WriteFile(filepath.Join(agentsDir, "_org", "reviewer.md"), "# edited")
+
+	res := sb.RunCLI("uninstall", "agents", "-g", "--dry-run", "_org")
+
+	res.AssertSuccess(t)
+	res.AssertAnyOutputContains(t, "would move to trash")
+	if !sb.FileExists(filepath.Join(agentsDir, "_org", ".git")) {
+		t.Error("a dry run moved the repo")
+	}
+}
+
+// trackedAgentRepos installs the agent repos _org and team/_two beside two local agents.
+func trackedAgentRepos(t *testing.T, sb *testutil.Sandbox) string {
+	t.Helper()
+	agentsDir := createAgentSource(t, sb, map[string]string{"solo.md": "# Solo", "team/mate.md": "# Mate"})
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+	for _, repo := range []struct{ file, name, into string }{{"reviewer.md", "org", ""}, {"two.md", "two", "team"}} {
+		dir := filepath.Join(sb.Home, repo.name)
+		sb.WriteFile(filepath.Join(dir, repo.file), "# Agent")
+		initGitRepo(t, dir)
+		args := []string{"install", "file://" + dir, "-g", "--track", "--kind", "agent", "--name", repo.name}
+		if repo.into != "" {
+			args = append(args, "--into", repo.into)
+		}
+		sb.RunCLI(args...).AssertSuccess(t)
+	}
+	return agentsDir
+}
+
+func TestUninstall_Agents_DeduplicatesAliases(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsDir := createAgentSource(t, sb, map[string]string{
+		"team/reviewer.md": "# Reviewer",
+	})
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	args := []string{"uninstall", "-g", "agents", "team/reviewer", "team__reviewer.md", "reviewer", "team/reviewer.md", "--json"}
+	for _, flags := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLI(flags...)
+		result.AssertSuccess(t)
+		removed, _ := parseJSON(t, result.Stdout)["removed"].([]any)
+		if len(removed) != 1 || removed[0] != "team/reviewer" {
+			t.Fatalf("%v: expected team/reviewer once, got %v", flags, removed)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentsDir, "team", "reviewer.md")); !os.IsNotExist(err) {
+		t.Error("team/reviewer.md should be removed")
 	}
 }
 

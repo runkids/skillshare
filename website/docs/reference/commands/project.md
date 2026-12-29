@@ -50,6 +50,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | all | Explicit global scope (also the default for this command) |
 | `--help`, `-h` | all | Show help |
 
+If a rename would change which skills or agents reach the project, the CLI and API list the changes and stop before saving. To keep a skill limited to `app@claude` when renaming `app` to `shop`, add `shop@claude` to its `targets` first. Remove the old name after the rename.
+
 Resource settings turn on that resource, including clearing an existing `enabled: false`. Omitted settings preserve its disabled state. Editing changes only supplied settings; enabling an existing resource keeps its settings. Opposing toggles and disable-plus-setting combinations such as `--no-skills --skills-mode copy` are rejected. There is no agents naming flag. Unlike [`target`](/docs/reference/commands/target), these include/exclude flags replace lists rather than add or remove individual patterns.
 
 ## Examples {#examples}
@@ -88,7 +90,7 @@ Each checkout becomes an ordinary project entry. No scan setting is saved, and `
 - A checkout with its own `.skillshare/` project config is skipped. If it was already registered, it is skipped rather than kept but stays registered, and `skillshare sync` still writes to it.
 - New checkouts are registered in the same run, in one write, so the command is safe to rerun from a script.
 
-A checkout is named after its folder. When another project, or another checkout found in the same run, has that name, the checkout is named from its path under the root instead: `.worktrees/app-a` becomes `worktrees-app-a`, saved as `name` so later scans keep it. A checkout directly under the root keeps its folder name. If the derived name is taken too, that checkout is skipped with the reason; add it on its own with `--name`. `--sync` syncs the root and every added or kept checkout.
+A checkout is named after its folder. When another project, or another checkout found in the same run, has that name, the checkout is named from its path under the root instead: `.worktrees/app-a` becomes `worktrees-app-a`, saved as `name` so later scans keep it. A scan saved in `config.yaml` also avoids the names used there by projects that this machine has renamed. A checkout directly under the root keeps its folder name. If the derived name is taken too, that checkout is skipped with the reason; add it on its own with `--name`. `--sync` syncs the root and every added or kept checkout.
 
 ### Replace filters or reset overrides {#edit-settings}
 
@@ -99,7 +101,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-Add and edit validate the full effective configuration before writing. An edit is saved where the project is: in `config.yaml`, or on this machine for a machine-local project. In `config.yaml`, editing a project declared through a YAML anchor also changes the aliases of that anchor. Mutation results list every affected root. A no-op add or edit returns `applied: false` and `unchanged: true`, and still honors `--sync`. Repeating add with different settings fails and points at `project edit`; with `--scan` that folder is skipped instead. Custom names must not look like roots (for example `~name`, `./name`, or `C:name`).
+Add and edit validate the full effective configuration before writing. Any project change that writes `config.yaml` also checks that file without this machine's local projects, because other machines read it that way. When that check fails, nothing is saved. Change the project you are saving, or the other one in `config.yaml` itself: for a project saved on this machine, `project edit` changes only the local copy. An edit is saved where the project is: in `config.yaml`, or on this machine for a machine-local project. In `config.yaml`, editing a project declared through a YAML anchor also changes the aliases of that anchor. Mutation results list every affected root. A no-op add or edit returns `applied: false` and `unchanged: true`, and still honors `--sync`. Repeating add with different settings fails and points at `project edit`; with `--scan` that folder is skipped instead. Custom names must not look like roots (for example `~name`, `./name`, or `C:name`).
 
 ### Remove a project {#remove}
 
@@ -115,6 +117,8 @@ Removal detaches skills before removing the project. A whole-folder link is remo
 In merge mode, if the source folder, or a folder in it such as one you added with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. The removal then changes nothing and exits with an error. Make the source available again, or add `--force` to remove the links and the project without copying those skills back.
 
 Removal also takes the project's [extras](/docs/reference/targets/configuration#projects) out of the folder, as `extras <project>@<extra> --remove-target <path> --prune` does: a single-file extra's target goes back to how it was before Skillshare replaced it, and a directory extra loses the files sync placed. Extras that a remaining `config.yaml` declaration still has stay. A dry run lists them under `removed` and leaves them.
+
+For extras, `removed` lists only the targets being detached. For example, if the shared configuration delivers `rules` to `.claude/rules` and a local override adds `.cursor/rules`, removing the override clears only `.cursor/rules`. The shared target stays and is omitted from `removed`. A dry run changes nothing and lists every existing target to be detached, even if Skillshare placed no files there.
 
 Removal leaves the folder's entries under `mcp.projects` and `hooks.projects` in place and warns about each one. The dashboard's **Projects** page keeps listing the folder; remove it there again to delete those entries, or edit `config.yaml`.
 
@@ -161,7 +165,7 @@ A local project replaces the whole `config.yaml` entry at the same normalized ro
 
 The versioned registry is `projects/<config-identity>.yaml` under `$XDG_STATE_HOME/skillshare` when set, otherwise `~/.local/state/skillshare` on macOS/Linux or `%LOCALAPPDATA%\skillshare\state` on Windows. Keep explicit state overrides local. The identity follows the resolved absolute config destination: config symlink aliases share state, different config files do not, and moving the destination starts a new registry. Reads create no state files. Malformed or unsupported registry versions fail closed.
 
-The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML together with this machine's projects before writing it.
+The dashboard's **Convert** action replaces ordinary targets with a `config.yaml` `projects` declaration in one write. Roots already declared, locally overridden, or hidden on this machine cannot be converted. Neither can targets when the next sync would then change which skills or agents a folder gets, for example because of the new name, `<project>@<tool>`; the message names them. The raw config editor validates submitted YAML both with and without this machine's projects before writing it.
 
 ## Keep synced files out of git status {#git-exclude}
 

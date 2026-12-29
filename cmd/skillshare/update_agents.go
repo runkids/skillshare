@@ -67,6 +67,13 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 		return nil
 	}
 
+	if !opts.dryRun {
+		// Repos an older release installed get the record `install -g` restores from.
+		if err := install.AdoptTrackedAgentRepos(agentsDir); err != nil {
+			ui.Warning("Failed to record tracked agent repos: %v", err)
+		}
+	}
+
 	return runAgentUpdates(agentUpdateScope{
 		agentsDir:  agentsDir,
 		configPath: config.ConfigPath(),
@@ -542,21 +549,6 @@ func matchesAnyGroup(name string, groups []string) bool {
 		}
 	}
 	return false
-}
-
-// filterDiscoveredAgentsByGroups filters discovered agents to those in the given groups.
-func filterDiscoveredAgentsByGroups(discovered []resource.DiscoveredResource, groups []string, agentsDir string) ([]resource.DiscoveredResource, error) {
-	groups, err := validateAgentGroups(groups, agentsDir)
-	if err != nil {
-		return nil, err
-	}
-	var filtered []resource.DiscoveredResource
-	for _, d := range discovered {
-		if matchesAnyGroup(strings.TrimSuffix(d.RelPath, ".md"), groups) {
-			filtered = append(filtered, d)
-		}
-	}
-	return filtered, nil
 }
 
 func logUpdateAgentOp(cfgPath string, total, updated, failed int, dryRun, merge bool, start time.Time) {

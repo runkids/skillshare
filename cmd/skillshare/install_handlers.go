@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -35,6 +36,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		Source:         source.Raw,
 		DryRun:         opts.DryRun,
 		Tracked:        true,
+		TrackedAgents:  trackedKind == "agent",
 		Into:           opts.Into,
 		SkipAudit:      opts.SkipAudit,
 		AuditVerbose:   opts.AuditVerbose,
@@ -302,10 +304,10 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	// Pure agent repo — no skills, only agents
 	if len(discovery.Skills) == 0 && len(discovery.Agents) > 0 {
 		ui.StepEnd("Found", plural(len(discovery.Agents), "agent"))
-		agentsRoot := cfg.EffectiveAgentsSource()
-		agentsDir := agentsDirWithInto(agentsRoot, opts)
-		agentOpts := opts
-		agentOpts.SourceDir = agentsRoot
+		agentsDir, agentOpts, err := agentInstallDest(cfg, opts)
+		if err != nil {
+			return logSummary, err
+		}
 		return handleAgentInstall(discovery, agentsDir, agentOpts, logSummary)
 	}
 
@@ -331,7 +333,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Apply --exclude after --skill so excluded skills never appear in prompts
 	if len(opts.Exclude) > 0 {
-		skills = logSummary.applyExclude(skills, opts.Exclude)
+		skills = logSummary.applyExclude(skills, discovery.Skills, opts.Exclude)
 		if len(skills) == 0 {
 			ui.Done(ui.MarkNone, "All skills were excluded", 0)
 			if opts.HasAgentFilter() {
@@ -407,7 +409,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 		if opts.DryRun {
 			logSummary.planSkills(source, selected)
-			if err := checkIntoFolder(cfg.EffectiveSkillsSource(), opts); err != nil {
+			if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
 				return logSummary, err
 			}
 			if opts.Update && (source.IsGit() || source.Type == install.SourceTypeLocalPath) {
@@ -440,6 +442,9 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	}
 
 	if opts.DryRun {
+		if err := ensureIntoDirExists(cfg.EffectiveSkillsSource(), opts); err != nil {
+			return logSummary, err
+		}
 		// Show skill list in dry-run mode
 		fmt.Println()
 		printSkillListCompact(skills)
@@ -1025,12 +1030,38 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	}
 	ctx := &globalInstallContext{cfg: cfg, store: store}
 
-	if len(ctx.ConfigSkills()) == 0 {
+	agents, agentsErr := recordedGlobalAgents(cfg, opts.DryRun)
+	if agentsErr != nil {
+		agentsErr = fmt.Errorf("failed to load agent metadata: %w", agentsErr)
+	}
+	if agentsErr == nil && len(ctx.ConfigSkills()) == 0 && len(agents) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in metadata", 0)
 		ui.Next("skillshare install <source>", "install a skill first")
 		return summary, nil
 	}
+	if len(ctx.ConfigSkills()) == 0 {
+		if agentsErr == nil {
+			agentsErr = restoreGlobalAgents(cfg, 0, agents, opts, &summary)
+		}
+		return summary, agentsErr
+	}
+	err := installSkillsFromGlobalConfig(ctx, opts, &summary)
+	if agentsErr != nil {
+		// Their records cannot be read, so nobody knows what is missing.
+		return summary, errors.Join(err, agentsErr)
+	}
+	if !slices.ContainsFunc(agents, func(a install.AgentDeclaration) bool { return !a.Present }) {
+		return summary, err
+	}
+	// The skills decide the exit code; agents that failed are listed.
+	agentsErr = restoreGlobalAgents(cfg, len(ctx.ConfigSkills()), agents, opts, &summary)
+	if err != nil && agentsErr != nil {
+		err = fmt.Errorf("%w; %w", err, agentsErr)
+	}
+	return summary, err
+}
 
+func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.InstallOptions, summary *installLogSummary) error {
 	total := len(ctx.ConfigSkills())
 	installStart := time.Now()
 
@@ -1061,13 +1092,13 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 			parts = append(parts, fmt.Sprintf("%d failed", len(result.FailedSkills)))
 		}
 		ui.StepResult("error", strings.Join(parts, ", "), elapsed)
-		return summary, err
+		return err
 	}
 
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return summary, allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
+		return allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
@@ -1089,7 +1120,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
-	return summary, allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+	return allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // renderSkillMeta prints the skill's description and license; the Install
@@ -1155,6 +1186,19 @@ func truncateDesc(s string, max int) string {
 		return s
 	}
 	return string(runes[:max]) + " ..."
+}
+
+// agentInstallDest returns where a repo's agents land and the options that
+// install them there. A dry run returns before the install looks at the group,
+// so the group is validated here. Agents follow no source links.
+func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
+	agentOpts := opts
+	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	var err error
+	if opts.DryRun && opts.Into != "" {
+		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)
+	}
+	return agentsDirWithInto(agentOpts.SourceDir, opts), agentOpts, err
 }
 
 // handleAgentInstall installs agents from a pure-agent repo.
@@ -1278,10 +1322,10 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	}
 	summary.agentsFollow()
 
-	agentsRoot := cfg.EffectiveAgentsSource()
-	agentsDir := agentsDirWithInto(agentsRoot, opts)
-	agentOpts := opts
-	agentOpts.SourceDir = agentsRoot
+	agentsDir, agentOpts, err := agentInstallDest(cfg, opts)
+	if err != nil {
+		return err
+	}
 	ui.Section("Agents")
 	var failures []install.SkillFailure
 	for _, agent := range selected {

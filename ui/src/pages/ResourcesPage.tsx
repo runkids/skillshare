@@ -310,6 +310,32 @@ function menuPoint(e: ReactMouseEvent, align: 'start' | 'end' = 'start'): Point 
   return { x: align === 'end' ? r.right : r.left, y: r.bottom + 4 };
 }
 
+function GitHubOwnerIcon({ owner, fallback }: { owner: string; fallback: ReactNode }) {
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const loaded = status === 'loaded';
+  const fade =
+    'motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)]';
+  return (
+    <>
+      <span className={`${fade} ${loaded ? 'opacity-0' : 'opacity-100'}`}>{fallback}</span>
+      {status !== 'failed' && (
+        <img
+          src={`https://avatars.githubusercontent.com/${encodeURIComponent(owner)}?s=40`}
+          alt=""
+          width={20}
+          height={20}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className={`absolute inset-0 rounded-full object-cover ${fade} ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          onLoad={() => setStatus('loaded')}
+          onError={() => setStatus('failed')}
+        />
+      )}
+    </>
+  );
+}
+
 /* -- Page ----------------------------------------- */
 
 export default function ResourcesPage({ kind }: { kind: Kind }) {
@@ -875,12 +901,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   );
 
   // Many repos share a basename such as "skills"; the owner/repo tells them apart.
-  const repoOrigin = (repo: string, items: Skill[]) => {
-    const origin = parseRemoteURL(items[0]?.repoUrl ?? items[0]?.source ?? '')?.ownerRepo;
-    return origin && origin !== formatTrackedRepoName(repo) ? (
+  const repoOrigin = (repo: string, origin?: string) =>
+    origin && origin !== formatTrackedRepoName(repo) ? (
       <span className="min-w-0 truncate font-mono text-xs text-ink-3">{origin}</span>
     ) : null;
-  };
 
   /**
    * A group head's origin or link target and its counts. It takes only the room the name leaves:
@@ -921,6 +945,10 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
 
   const groupHead = (g: Group, asLabel: boolean) => {
     const Icon = g.bundle ? Package : g.link ? Link2 : SOURCE_ICON[g.source];
+    const remote =
+      g.upstream || g.repo ? parseRemoteURL(g.items[0]?.repoUrl ?? g.items[0]?.source) : null;
+    const owner = remote?.platform === 'github' ? remote.owner.toLowerCase() : null;
+    const icon = <Icon size={15} className="shrink-0 text-ink-2" />;
     const name =
       g.bundle ??
       g.link?.name ??
@@ -946,7 +974,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       >
         {groupBox(g.items, name)}
         {!asLabel && groupToggle(g.key, name, g.items)}
-        <Icon size={15} className="shrink-0 text-ink-2" />
+        <span aria-hidden className="relative grid size-5 shrink-0 place-items-center">
+          {owner ? <GitHubOwnerIcon key={owner} owner={owner} fallback={icon} /> : icon}
+        </span>
         {g.bundle ? (
           <b className="min-w-0 truncate">{g.bundle}</b>
         ) : g.link ? (
@@ -964,7 +994,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}
         {dupSets(g.items)}
         {headDetail(
-          g.repo && !g.link ? repoOrigin(g.repo, g.items) : null,
+          g.repo && !g.link ? repoOrigin(g.repo, remote?.ownerRepo) : null,
           g.link?.target,
           meta.filter(Boolean).join(' · '),
         )}
@@ -1017,7 +1047,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       {g.repo && !g.link && <span className="ss-tag">tracked</span>}
       {dupSets(g.items)}
       {headDetail(
-        g.repo && !g.link ? repoOrigin(g.key, g.items) : null,
+        g.repo && !g.link
+          ? repoOrigin(g.key, parseRemoteURL(g.items[0]?.repoUrl ?? g.items[0]?.source)?.ownerRepo)
+          : null,
         g.link?.target,
         g.link?.warning ?? groupCount(`f:${g.key}`, g.items.length),
       )}
@@ -2089,7 +2121,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                       {
                         key: 'uninstall',
                         label: t(
-                          shownMenu.skill.isInRepo && !isAgent && !sourceLinkOf(shownMenu.skill)
+                          shownMenu.skill.isInRepo && !sourceLinkOf(shownMenu.skill)
                             ? 'resources.contextMenu.uninstallRepo'
                             : 'resources.contextMenu.uninstall',
                         ),

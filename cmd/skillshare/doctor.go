@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -220,8 +221,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(fmt.Errorf("config not found: run 'skillshare init' first"))
 		}
-		ui.Error("Config not found: run 'skillshare init' first")
-		return nil
+		return fmt.Errorf("config not found: run 'skillshare init' first")
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(config.ConfigPath()), doctorWidth)
 	ui.Row(ui.MarkNone, "Config dir", shortenPath(config.BaseDir()), doctorWidth)
@@ -234,8 +234,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(fmt.Errorf("config error: %w", err))
 		}
-		ui.Error("Config error: %v", err)
-		return nil
+		return fmt.Errorf("config error: %w", err)
 	}
 
 	runDoctorChecks(cfg, result, false)
@@ -252,10 +251,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
 	}
 
-	printUpdateAvailable(<-updateCh, result)
-	printDoctorSummary(result)
-
-	return nil
+	return finalizeDoctorText(result, updateCh)
 }
 
 func cmdDoctorProject(root string, jsonMode bool) error {
@@ -279,8 +275,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(errProjectNotInitialized)
 		}
-		ui.Error("Project not initialized: run 'skillshare init -p' first")
-		return nil
+		return errProjectNotInitialized
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(cfgPath), doctorWidth)
 
@@ -290,8 +285,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(fmt.Errorf("config error: %w", err))
 		}
-		ui.Error("Config error: %v", err)
-		return nil
+		return fmt.Errorf("config error: %w", err)
 	}
 
 	cfg := &config.Config{
@@ -316,10 +310,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
 	}
 
-	printUpdateAvailable(<-updateCh, result)
-	printDoctorSummary(result)
-
-	return nil
+	return finalizeDoctorText(result, updateCh)
 }
 
 func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, projectRoots ...string) {
@@ -343,6 +334,13 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 
 	if !isProject {
 		checkGitStatus(cfg, result)
+		if warnings := cfg.UnknownKeyWarnings(); len(warnings) > 0 {
+			for _, warning := range warnings {
+				ui.Warning("%s", warning)
+			}
+			result.addWarning()
+			result.addCheck("config_unknown_keys", checkWarning, "Config has keys this version does not read", warnings)
+		}
 	}
 	checkMissingTrackedRepos(cfg.EffectiveSkillsSource(), result, isProject, walk)
 
@@ -369,6 +367,18 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkDuplicateSkills(cfg, result, discovered)
 	checkSharedSkillNames(cfg, result, discovered, discoverErr == nil)
 	checkCrossScopeSkillNames(cfg, result, isProject, projectRoot, discovered, discoverErr == nil)
+}
+
+// finalizeDoctorText prints the closing summary and returns an appropriate error.
+// Shared by cmdDoctorGlobal and cmdDoctorProject.
+func finalizeDoctorText(result *doctorResult, updateCh <-chan *versioncheck.CheckResult) error {
+	printUpdateAvailable(<-updateCh, result)
+	printDoctorSummary(result)
+	if result.errors > 0 {
+		// The summary line already says so.
+		return &jsonSilentError{cause: fmt.Errorf("doctor found %d error(s)", result.errors)}
+	}
+	return nil
 }
 
 func printDoctorSummary(result *doctorResult) {
@@ -501,6 +511,14 @@ func checkSource(cfg *config.Config, walk sourcewalk.Options, result *doctorResu
 		return
 	}
 
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	if folder := utils.UnreadableFolderAt(cfg.EffectiveSkillsSource()); folder != "" {
+		ui.Row(ui.MarkFail, "Source", "cannot be read: "+shortenPath(folder), doctorWidth)
+		result.addError()
+		result.addCheck("source", checkError, fmt.Sprintf("Source cannot be read: %s", folder), nil)
+		return
+	}
+
 	skillCount := 0
 	var variants int
 	if discoverErr == nil {
@@ -543,6 +561,9 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 
 	// Discovery skips what it cannot read, so an unreadable folder would look empty.
 	entries, err := os.ReadDir(agentsSource)
+	if folder := utils.UnreadableFolderAt(agentsSource); err == nil && folder != "" {
+		err = errors.New(folder)
+	}
 	if err != nil {
 		ui.Row(ui.MarkFail, "Agents", "cannot be read: "+err.Error(), doctorWidth)
 		result.addError()
@@ -1317,6 +1338,12 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				foreign = append(foreign, b)
 			}
 		}
+		// Links behind a folder that cannot be read are not known to be broken.
+		for _, b := range linksWithStatError(target.SkillsConfig().Path, func(err error) bool { return !os.IsNotExist(err) }) {
+			if empty.Keeps(b) {
+				inEmpty = append(inEmpty, b)
+			}
+		}
 		if len(broken) > 0 {
 			ui.Row(ui.MarkFail, name, plural(len(broken), "broken symlink")+": "+strings.Join(broken, ", "), width)
 			result.suggest("skillshare sync", "prune the broken links")
@@ -1367,7 +1394,7 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 			parts = append(parts, fmt.Sprintf("%d broken symlink(s) kept while a source link is unavailable", len(allKept)))
 		}
 		if len(allEmpty) > 0 {
-			parts = append(parts, fmt.Sprintf("%d link(s) into an empty source folder, kept", len(allEmpty)))
+			parts = append(parts, fmt.Sprintf("%d link(s) into an empty or unreadable source folder, kept", len(allEmpty)))
 		}
 		if len(allForeign) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken link(s) skillshare did not create", len(allForeign)))
@@ -1424,6 +1451,11 @@ func orphanNames(name string, target config.TargetConfig, defaultMode string, ma
 }
 
 func findBrokenSymlinks(dir string) []string {
+	return linksWithStatError(dir, os.IsNotExist)
+}
+
+// linksWithStatError lists the links in dir whose target gives an error that match accepts.
+func linksWithStatError(dir string, match func(error) bool) []string {
 	var broken []string
 
 	entries, err := os.ReadDir(dir)
@@ -1440,7 +1472,7 @@ func findBrokenSymlinks(dir string) []string {
 
 		if utils.IsLinkMode(path, info.Mode()) {
 			// It's a symlink, check if target exists
-			if _, err := os.Stat(path); os.IsNotExist(err) {
+			if _, err := os.Stat(path); err != nil && match(err) {
 				broken = append(broken, entry.Name())
 			}
 		}
@@ -1572,6 +1604,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 	var details []string
 	hasIssue, hasError := false, false
+	sourceMissing := false // apart from hasError, which skips validate below
 
 	for _, extra := range extras {
 		if err := config.ValidateExtraConfig(extra); err != nil {
@@ -1594,7 +1627,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 			result.addError()
 			ui.Row(ui.MarkFail, extra.Name, "source missing · "+shortenPath(sourceDir), width)
 			details = append(details, fmt.Sprintf("%s: source directory missing", extra.Name))
-			hasIssue = true
+			sourceMissing = true
 			continue
 		}
 
@@ -1657,7 +1690,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	}
 
 	switch {
-	case hasError:
+	case hasError || sourceMissing:
 		result.addCheck("extras", checkError, "Some extras have errors", details)
 	case hasIssue:
 		result.addCheck("extras", checkWarning, "Some extras have issues", details)

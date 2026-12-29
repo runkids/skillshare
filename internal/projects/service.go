@@ -206,6 +206,11 @@ func (s *Service) Put(root string, entry config.ManagedProject, opts PutOptions)
 	if err := c.Save.Check(); err != nil {
 		return result, err
 	}
+	if !opts.Create && old.Name != entry.ProjectName(root) {
+		if err := checkProjectRename(cfg, root, old.Name, entry); err != nil {
+			return result, err
+		}
+	}
 	if opts.Before != nil {
 		if err := opts.Before(cfg, c.Save.Expanded); err != nil {
 			return result, err
@@ -365,28 +370,6 @@ func enabledSkillTargets(cfg *config.Config) map[string]config.TargetConfig {
 	return targets
 }
 
-// clearDepartingExtras takes out what the extras of the project named name
-// put in its folder, for each one the remaining declaration no longer has, as
-// extras remove-target --prune does: a single file goes back to how it was, a
-// directory loses the files sync placed. It runs before the config is
-// written, so a failure leaves the project declared. What another remaining
-// extra still delivers to the same place stays. A dry run lists each target
-// that exists.
-func clearDepartingExtras(before, after *config.Config, name string, dryRun bool, report *DetachReport) error {
-	remaining := after.EffectiveExtras()
-	kept := map[string]bool{}
-	for _, extra := range remaining {
-		kept[extra.Name] = true
-	}
-	var departed []config.ExtraConfig
-	for _, extra := range before.EffectiveExtras() {
-		if strings.HasPrefix(extra.Name, config.ProjectTargetName(name, "")) && !kept[extra.Name] {
-			departed = append(departed, extra)
-		}
-	}
-	return clearDepartingDeliveries(departed, remaining, dryRun, report)
-}
-
 // clearExtraDelivery takes out what one target of an extra put in its folder
 // and adds it to report, returning each failure. A dry run only lists the
 // targets that exist.
@@ -479,7 +462,8 @@ func (s *Service) Remove(key string, opts RemoveOptions) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if err := clearDepartingExtras(cfg, c.Save.Expanded, v.Name, opts.DryRun, &report); err != nil {
+	// Clear deliveries before saving so a cleanup failure leaves the project declared.
+	if err := clearDepartingDeliveries(cfg.EffectiveExtras(), c.Save.Expanded.EffectiveExtras(), opts.DryRun, &report); err != nil {
 		return result, err
 	}
 	if !opts.DryRun {

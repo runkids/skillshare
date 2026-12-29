@@ -131,6 +131,10 @@ skillshare sync -f           # 축약형
 
 ### JSON 출력
 
+전역 모드에서는 `config.yaml`에서 인식할 수 없는 키에 대해 경고합니다. 예를 들어 `targets.claude.skills.excludes`를 `targets.claude.skills.exclude`로 수정하세요. 잘못 입력한 키는 무시되므로 제외하려던 스킬이 동기화 중에 복사되거나 연결될 수 있습니다. `--dry-run`에서도 최상위 `warnings` 배열에 해당 키가 표시됩니다.
+
+등록된 프로젝트 폴더를 찾을 수 없으면 전역 모드의 `sync`와 `sync --all`은 `--dry-run` 실행 시에도 건너뛴 프로젝트 수를 최상위 `warnings` 배열에 표시합니다.
+
 ```bash
 skillshare sync --json
 ```
@@ -179,11 +183,11 @@ skillshare sync --json
 
 `ignored_count`와 `ignored_skills` 필드는 `.skillignore`(및 존재하는 경우 `.skillignore.local`)에 의해 제외된 skill을 보여줍니다. 이 항목들은 discovery 시점에 필터링되어 symlink mode target에만 도달하며, 해당 target의 `context_cost`에는 계속 포함됩니다. `.skillignore.local`이 적용 중일 때는 text 출력에 `.local` source 힌트가 포함됩니다. 패턴 문법은 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)를 참고하세요.
 
-`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. source 최상위에 있는 skill을 제외하고 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시됩니다. 일반 sync는 계속 진행되지만, `--force`를 사용하면 backup하지 못한 target은 변경되지 않고 실패로 보고됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
+`warnings`는 첫 번째 수준의 source 링크를 따라가지 않은 경우([`follow_source_links`](../targets/configuration.md#follow_source_links) 참고)와 `standard` 또는 `prefixed` target이 sync하는 두 skill의 이름이 같은 경우에 나타납니다. 이름이 같은 skill은 전체 경로 이름으로 sync되며, 경고에 모두 표시됩니다. 링크의 대상을 사용할 수 없어 target 항목을 유지한 실행은 거기에 그 사실을 표시하며, 이 경우 `pruned`는 의도적으로 `0`입니다. sync 전에 backup하지 못한 target도 `backup failed for <target>`로, 오래된 backup을 정리하지 못한 경우도 `backup cleanup failed`로 여기에 표시됩니다. 일반 sync는 계속 진행되지만, `--force`를 사용하면 backup하지 못한 target은 변경되지 않고 실패로 보고됩니다. `sync agents --json`도 이를 최상위 `warnings`에 표시합니다.
 
 skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync하기 전에 멈춘 실행은 최상위 `error`에 이유를 표시합니다. 프로젝트에서는 그 폴더가 없어도 `sync --all --json`이 agents를 sync하고 `agents`에 표시합니다.
 
-각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, [source 폴더가 비어 있어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, [source 폴더가 비어 있거나 읽을 수 없어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
 
 `sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
 

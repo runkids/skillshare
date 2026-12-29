@@ -56,7 +56,8 @@ type syncJSONOutput struct {
 	// Warnings lists source links the run did not follow; a run that kept
 	// target entries because a link was unavailable says so here. A project
 	// whose Git info/exclude could not be updated is listed too, and so is a
-	// target that could not be backed up before the run.
+	// target that could not be backed up before the run. Global sync also
+	// reports how many registered project folders were missing.
 	Warnings []string `json:"warnings,omitempty"`
 }
 
@@ -435,14 +436,14 @@ func cmdSync(args []string) error {
 			agentErr = fmt.Errorf("some targets failed to sync")
 		}
 		logSyncOp(config.ConfigPath(), syncLogStats{
-			Targets:       len(cfg.Targets),
+			Targets:       len(agentStats.rows) + len(invalidNames),
 			FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 			DryRun:        dryRun,
 			Force:         force,
 		}, start, agentErr)
 		syncGitExclude(cfg, dryRun, jsonOutput)
 		if jsonOutput {
-			return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
+			return writeAgentsJSON(agentStats.rows, invalid, append(cfg.UnknownKeyWarnings(), backupWarnings...), start, agentErr)
 		}
 		return agentErr
 	}
@@ -475,6 +476,7 @@ func cmdSync(args []string) error {
 	sourceIncomplete := walk.Follow.Incomplete()
 	linkWarnings := append(metaWarnings, sync.SourceLinkWarnings(walk, sourceIncomplete)...)
 	if jsonOutput {
+		linkWarnings = append(linkWarnings, cfg.UnknownKeyWarnings()...)
 		// Text output reports shared names above, with how to fix them.
 		linkWarnings = append(linkWarnings, sync.SharedNameWarnings(discoveredSkills, syncCfg.Targets, cfg.Mode)...)
 	} else {
@@ -504,9 +506,12 @@ func cmdSync(args []string) error {
 	}
 
 	// Phase 2: Per-target sync (parallel)
-	if !jsonOutput {
-		if missing := len(cfg.MissingProjects()); missing > 0 {
-			ui.Warning("%s not found on this machine, skipped; run skillshare project list to inspect", plural(missing, "registered project"))
+	if missing := len(cfg.MissingProjects()); missing > 0 {
+		warning := fmt.Sprintf("%s not found on this machine, skipped; run skillshare project list to inspect", plural(missing, "registered project"))
+		if jsonOutput {
+			linkWarnings = append(linkWarnings, warning)
+		} else {
+			ui.Warning("%s", warning)
 		}
 	}
 
@@ -953,6 +958,7 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 	var orderedNames []string
 	var targetNames []string
 	seenTargets := make(map[string]bool)
+	var sharedTracked bool
 
 	for _, tc := range perTarget {
 		if !seenTargets[tc.TargetName] {
@@ -973,6 +979,10 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 				if tracked[p] {
 					trackedPaths++
 				}
+			}
+			if !targetPrefixed && trackedPaths == len(c.Paths) {
+				sharedTracked = true
+				continue
 			}
 			trackedClash := targetPrefixed && trackedPaths > 0
 			// Re-tracking fixes the tracked skill only: ordinary skills still clash if two remain.
@@ -1003,6 +1013,9 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 		}
 		ui.Note(fmt.Sprintf("%-30s  %s", name, strings.Join(dirs, " vs ")))
 		anyPrefixed, anyOther = anyPrefixed || info.Prefixed, anyOther || info.Other
+	}
+	if sharedTracked {
+		ui.Note("Use include/exclude filters to select one tracked skill, or use prefixed naming in copy mode for skills from different repos")
 	}
 	if anyPrefixed {
 		ui.Note("A tracked skill cannot be renamed in SKILL.md: rename the other skill, re-track the repo with --name (prefixed naming puts the repo name in front), or adjust include/exclude filters")

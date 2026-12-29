@@ -71,6 +71,7 @@ skillshare 的目錄配置與檔案位置。
 ├── logs/                    # 操作記錄（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全性 audit 掃描
+├── log-locks/               # 變更記錄時使用的鎖定
 ├── listing/
 │   ├── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
 │   ├── operation.lock       # 確保同一時間只有一個 sync 寫入這些鍵
@@ -188,7 +189,7 @@ ignore:
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
 | `content_hash` | HTTPS 封存檔 skills：從封存檔安裝的檔案整體的 hash，`check` 和 `update` 用它與封存檔現在的檔案比對 |
 | `not_installed` | `skillshare install` 無法安裝該 skill 時會設定此欄位，讓沒有資料夾的項目保留下來，直到安裝成功，或你將它解除安裝或拒絕安裝 |
-| `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
+| `installed_at`、`layout` | 安裝時間，以及本機或 Git 安裝時複製的範圍（僅 `SKILL.md`、整個目錄，或排除巢狀技能的目錄） |
 | `audit_accepted` | 透過 `--force` 或在儀表板的 Audit 頁面接受的 audit findings，項目被改寫時仍會保留 |
 | `installed_targets` | 已安裝技能的 dashboard target 設定，包含整包安裝的子技能。空清單代表允許所有 target。 |
 | `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |

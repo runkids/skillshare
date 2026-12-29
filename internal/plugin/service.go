@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -33,6 +34,76 @@ func (s *Service) discover(ctx context.Context, source, ref, entry string) (*Dis
 	})
 }
 
+// Addable returns the candidates every requested target can install in this scope, or any target
+// when none is requested.
+func (s *Service) Addable(candidates []Candidate, targets []string) []Candidate {
+	var out []Candidate
+	for _, c := range candidates {
+		if c.Problem != "" || len(c.Targets) == 0 {
+			continue
+		}
+		if !slices.ContainsFunc(targets, func(target string) bool {
+			return s.addRefusal(target) != "" || !slices.Contains(c.Targets, s.agentOf(target))
+		}) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// addRefusal says why Skillshare cannot add any plugin to target in this scope, or "" when it can.
+func (s *Service) addRefusal(target string) string {
+	refusal := "Skillshare cannot add plugins to " + target
+	for _, d := range s.TargetDefinitions() {
+		if d.Target != target || !slices.Contains(d.Operations, "add") {
+			continue
+		}
+		if s.ProjectRoot != "" && !d.Project {
+			return refusal + " in project mode"
+		}
+		return ""
+	}
+	return refusal
+}
+
+// NoneAddable says why no plugin in the source fits every requested target.
+func (s *Service) NoneAddable(targets []string) string {
+	for _, target := range targets {
+		if refusal := s.addRefusal(target); refusal != "" {
+			return refusal
+		}
+	}
+	if len(targets) > 1 {
+		return "no plugin in this source supports all of " + strings.Join(targets, ", ")
+	}
+	return "no plugin in this source supports " + strings.Join(targets, ", ")
+}
+
+// pluginSelectionError reports an unrecognized --plugin value or a missing
+// --plugin selector on a multi-plugin source, naming the candidates that the
+// requested targets can add from this source.
+func (s *Service) pluginSelectionError(selector string, candidates []Candidate, targets []string) error {
+	message := "choose a plugin from this source using --plugin"
+	if selector != "" {
+		message = fmt.Sprintf("plugin %q not found in source", selector)
+	}
+	addable := s.Addable(candidates, targets)
+	if len(addable) == 0 && len(s.Addable(candidates, nil)) > 0 {
+		if selector == "" {
+			return errors.New(s.NoneAddable(targets))
+		}
+		return fmt.Errorf("%s; %s", message, s.NoneAddable(targets))
+	}
+	var names []string
+	for _, c := range addable {
+		names = append(names, c.Name)
+	}
+	if len(names) > 0 {
+		message += fmt.Sprintf(" (available: %s)", strings.Join(names, ", "))
+	}
+	return errors.New(message)
+}
+
 // updateCandidate preserves the selected update's missing/unsupported distinction.
 func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 	for _, candidate := range d.Candidates {
@@ -51,6 +122,28 @@ func updateCandidate(d *Discovery, name, agent string) (*Candidate, error) {
 		return &candidate, nil
 	}
 	return nil, fmt.Errorf("plugin %s no longer exists in source", name)
+}
+
+// ValidateTargets refuses unknown and repeated targets. It judges nothing a picker fills in later.
+func (s *Service) ValidateTargets(r Request) error {
+	seen := map[string]bool{}
+	targets := s.targets()
+	for _, t := range r.Targets {
+		if !slices.Contains(targets, t) && r.Action != "remove" {
+			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
+				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
+			}
+			if a := s.Accounts[t]; a.Agent == "omp" && !a.plugins() && s.ProjectRoot == "" {
+				return fmt.Errorf("the OMP account %q gets no plugins, because its config_dir is not a named profile's agent folder; use ~/.omp/profiles/<name>/agent", t)
+			}
+			return fmt.Errorf("unsupported plugin target %q", t)
+		}
+		if seen[t] {
+			return fmt.Errorf("duplicate plugin target %q", t)
+		}
+		seen[t] = true
+	}
+	return nil
 }
 
 func (s *Service) validate(r Request) error {
@@ -98,22 +191,8 @@ func (s *Service) validate(r Request) error {
 	if r.AcceptNative && r.Action != "sync" && r.Action != "update" {
 		return fmt.Errorf("accept-native is only valid for sync or update")
 	}
-	seen := map[string]bool{}
-	targets := s.targets()
-	for _, t := range r.Targets {
-		if !slices.Contains(targets, t) && r.Action != "remove" {
-			if a := s.Accounts[t]; a.Agent == "muse" && !a.plugins() && s.ProjectRoot == "" {
-				return fmt.Errorf("the Muse account %q has no data_dir, so it gets no plugins; set data_dir to the folder its Muse reads as $XDG_DATA_HOME/muse", t)
-			}
-			if a := s.Accounts[t]; a.Agent == "omp" && !a.plugins() && s.ProjectRoot == "" {
-				return fmt.Errorf("the OMP account %q gets no plugins, because its config_dir is not a named profile's agent folder; use ~/.omp/profiles/<name>/agent", t)
-			}
-			return fmt.Errorf("unsupported plugin target %q", t)
-		}
-		if seen[t] {
-			return fmt.Errorf("duplicate plugin target %q", t)
-		}
-		seen[t] = true
+	if err := s.ValidateTargets(r); err != nil {
+		return err
 	}
 	if len(r.Plugins) != 0 {
 		if r.Action != "add" || r.Plugin != "" || r.Name != "" || r.Entry != "" || r.HerdrPanel || isNpmSource(r.Source) || !slices.Equal(r.Targets, []string{"herdr-app"}) {
@@ -155,7 +234,7 @@ func (s *Service) validate(r Request) error {
 	if r.Action == "import" && s.agentOf(r.From) == "omp" && !validID(r.Plugin) && ompPackageName.MatchString(r.Plugin) {
 		return agentError{key: "plugins.error.ompPackageImport", message: "This OMP plugin was installed by bun from npm, Git or a local link, which runs its install scripts; Skillshare manages OMP marketplace plugins only. Keep managing it in omp."}
 	}
-	if r.Action == "import" && (!slices.Contains(targets, r.From) || !validTargetID(s.agentOf(r.From), r.Plugin)) {
+	if r.Action == "import" && (!slices.Contains(s.targets(), r.From) || !validTargetID(s.agentOf(r.From), r.Plugin)) {
 		return fmt.Errorf("import requires --from <target> and a native plugin identifier")
 	}
 	if r.All {
@@ -369,7 +448,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				if len(r.Plugins) != 0 {
 					return nil, fmt.Errorf("Herdr mod %q was not found in the source; find plugins again", selector)
 				}
-				return nil, fmt.Errorf("choose a plugin from this source using --plugin")
+				return nil, s.pluginSelectionError(selector, discovered.Candidates, addTargets)
 			}
 			c := discovered.Candidates[idx]
 			if len(r.Plugins) != 0 && c.TargetInfo["herdr-app"].Entry != "" {
@@ -1118,6 +1197,14 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 			if err := openCodeDirectory(path); err != nil {
 				failChange(err.Error(), "", nil)
 			}
+		}
+	}
+	reinstall := r.Action == "update" && c.Action == "install"
+	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") &&
+		(c.Action == "update" || c.Action == "remove" || reinstall) {
+		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
+			c.Failed = true
+			c.Message, c.MessageKey, c.MessageArgs = err.Error(), "", nil
 		}
 	}
 	// An update that cannot reach a target skips it, so the plugin's other Agents still update.

@@ -250,6 +250,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Source, item.RepoURL = repo.url, repo.url
 				item.Version, item.Branch = repo.version, repo.branch
 			}
+			item.RepoKey = install.CloneURLKey(item.RepoURL)
 
 			items = append(items, item)
 		}
@@ -583,7 +584,11 @@ func (s *Server) handleUninstallSkill(w http.ResponseWriter, r *http.Request) {
 		}
 
 		displayName := agentMetaKey(agent.RelPath)
-		if err := s.uninstallAgents(agentsSource, []uninstall.Agent{{Name: displayName, File: agent.SourcePath}})[0]; err != nil {
+		if err := s.uninstallAgents(agentsSource, []uninstall.Agent{{Name: displayName, File: agent.SourcePath}}, false)[0]; err != nil {
+			if errors.Is(err, uninstall.ErrInsideRepo) {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "failed to trash agent: "+err.Error())
 			return
 		}

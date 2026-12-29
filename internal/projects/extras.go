@@ -263,14 +263,22 @@ func AddTarget(name string, target config.ExtraTargetConfig) ExtrasEdit {
 		if targetIndex(c.Folder, extras[i].Targets, path) >= 0 {
 			return nil, &kindError{fmt.Sprintf("target already exists: %s", path), ErrTargetExists}
 		}
-		target.Path = path
-		target.Normalize()
+		target := normalizedExtraTarget(target, path, extras[i].File)
 		if err := config.ValidateExtraConfig(config.ExtraConfig{Name: name, File: extras[i].File, Targets: []config.ExtraTargetConfig{target}}); err != nil {
 			return nil, err
 		}
 		extras[i].Targets = append(extras[i].Targets, target)
 		return extras, nil
 	}
+}
+
+func normalizedExtraTarget(target config.ExtraTargetConfig, path, file string) config.ExtraTargetConfig {
+	target.Path = path
+	if file != "" && target.Mode == "" && ssync.NeedsCopy(cmp.Or(target.As, file)) {
+		target.Mode = "copy"
+	}
+	target.Normalize()
+	return target
 }
 
 // RemoveTarget drops one target, given as a path relative to the folder or an
@@ -474,6 +482,8 @@ func departing(before, after []config.ExtraConfig) []delivery {
 
 // clearDepartingDeliveries takes out what the extras in before delivered and
 // no extra in after delivers, as extras remove-target --prune does.
+// It restores single files and removes the files sync placed in directories.
+// A dry run lists only targets that exist.
 func clearDepartingDeliveries(before, after []config.ExtraConfig, dryRun bool, report *DetachReport) error {
 	var errs []string
 	for _, d := range departing(before, after) {

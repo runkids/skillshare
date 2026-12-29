@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -59,16 +60,24 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		}()
 	}
 
+	reconcile := func(installed ...string) error {
+		if err := reconcileProjectInstalledSkills(runtime); err != nil {
+			return err
+		}
+		noteHowSkillsAreShared(runtime, installed)
+		return nil
+	}
+
 	if opts.all {
 		uc := &updateContext{sourcePath: sourcePath, projectRoot: root, opts: opts, parseOpts: parseOptsFromProjectConfig(runtime.config), follow: runtime.skillsWalk().Follow}
-		uc.reconcile = func() error { return reconcileProjectInstalledSkills(runtime) }
+		uc.reconcile = reconcile
 		return updateAllProjectSkills(uc, runtime.skillsWalk())
 	}
 
-	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, func() error { return reconcileProjectInstalledSkills(runtime) })
+	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, reconcile)
 }
 
-func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func() error) (*updateResult, error) {
+func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func(installed ...string) error) (*updateResult, error) {
 	// --- Resolve targets ---
 	var targets []updateTarget
 	seen := map[string]bool{}
@@ -80,7 +89,15 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
+	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
 	for _, name := range opts.names {
+		// "*/.." is a pattern that matches nothing, not the folder its cleaned
+		// path leads to.
+		if isGlobPattern(name) && !isGlobPattern(path.Clean(filepath.ToSlash(name))) {
+			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
+			continue
+		}
+
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
@@ -136,6 +153,16 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 				continue
 			}
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s is a local skill, nothing to update", name))
+			continue
+		}
+
+		if isGlobPattern(name) {
+			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
+				if !seen[m.path] {
+					seen[m.path] = true
+					targets = append(targets, m)
+				}
+			}
 			continue
 		}
 

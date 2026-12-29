@@ -476,6 +476,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	type checkRow struct{ mark, name, value string }
 	var rows []checkRow
 	uncheckedRepos := 0
+	dirtyRepos := 0
 	upToDateRepos, upToDateSkills, updatableRepos, updatableSkills, local, stale, modified, failed := 0, 0, 0, 0, 0, 0, 0, 0
 	mergeable := 0 // modified skills whose upstream also changed
 
@@ -490,6 +491,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 			uncheckedRepos++
 			rows = append(rows, checkRow{ui.MarkNone, r.Name, r.Message})
 		case "dirty":
+			dirtyRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
@@ -555,6 +557,8 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		mark, text = ui.MarkWarn, plural(stale, "skill")+" stale"
 	case modified > 0:
 		mark, text = ui.MarkWarn, plural(modified, "skill")+" modified locally"
+	case dirtyRepos > 0:
+		mark, text = ui.MarkWarn, plural(dirtyRepos, "repo")+" with uncommitted changes"
 	case uncheckedRepos > 0:
 		mark, text = ui.MarkNone, plural(uncheckedRepos, "repo")+" not checked"
 		uncheckedRepos = 0
@@ -575,6 +579,9 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	}
 	if modified > 0 && updatableRepos+updatableSkills+upToDate+stale > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d modified locally", text, modified)
+	}
+	if dirtyRepos > 0 && updatableRepos+updatableSkills+upToDate+stale+modified > 0 {
+		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %s with uncommitted changes", text, plural(dirtyRepos, "repo"))
 	}
 	if failed > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d failed to check", text, failed)

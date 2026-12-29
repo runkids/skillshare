@@ -257,6 +257,7 @@ Một ổ đĩa cũng có thể được gắn trên chính thư mục source ho
 - `sync --force` chỉ bao phủ skill. Dùng `sync agents --force` cho agent, `sync extras --force` cho extras, hoặc `sync --all --force` cho mọi thứ. Mỗi lệnh cũng thay thế các file ở target đã bị chỉnh sửa hoặc thêm vào ở đó dưới tên của một file trong source.
 - Ở chế độ symlink, nơi toàn bộ thư mục source được liên kết, `target remove` từ chối khi bất kỳ thư mục nào nằm trực tiếp trong source đang trống. Hãy xóa thư mục bạn không còn dùng, hoặc thêm `--force`, lệnh này sẽ sao chép các skill còn lại trở lại.
 - Một thư mục chứa bất kỳ file nào, kể cả file ẩn, thì không trống.
+- Một thư mục không đọc được, chẳng hạn do quyền truy cập, cũng giữ lại các liên kết, bản sao ở target và siêu dữ liệu cài đặt của nó. Với skill và agent được sao chép, cảnh báo ghi `which cannot be read`. `--force` không gỡ chúng, vì không biết thư mục chứa gì. Hãy làm cho nó đọc được rồi sync lại, hoặc xóa nó nếu bạn không còn dùng.
 - Một extra ở chế độ `copy` không bao giờ bị cắt tỉa, nên không có gì thay đổi với nó. Một extra đã làm phẳng được sao chép vì liên kết file không khả dụng chỉ giữ các file của nó khi toàn bộ thư mục source của nó trống.
 
 #### Ghi qua liên kết
@@ -860,6 +861,8 @@ bundles:
 Những gì mỗi bundle đã ghi (quyền sở hữu, commit, hash) được giữ trong trạng thái cục bộ trên máy, không phải trong file này. Hãy chỉnh sửa file bằng `plugin unpack` thay vì bằng tay; một mục không hợp lệ khiến `plugin check` và `plugin update` thất bại, và `plugin list` cảnh báo, nêu tên nó.
 
 ### `ignore`
+
+Khi tìm kỹ năng, Skillshare bỏ qua `node_modules` bên trong mỗi kỹ năng ngay cả khi bạn chưa đặt `ignore`. Tệp `SKILL.md` của gói phụ thuộc sẽ không trở thành một kỹ năng riêng. Giữ `**/node_modules/**` trong `ignore` để loại các tệp phụ thuộc khỏi bản sao. Liên kết vẫn cho phép đọc tệp gốc nên `audit` vẫn kiểm tra các tệp này.
 
 Các mẫu glob cho file cần bỏ qua khi sync. `diff` cũng bỏ các file tương tự ra khi so sánh một target ở chế độ copy.
 

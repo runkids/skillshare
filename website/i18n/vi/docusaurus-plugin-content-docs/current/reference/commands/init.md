@@ -166,7 +166,7 @@ Nếu bạn chạy `skillshare init` trên một thiết lập đã khởi tạo
 | `--no-skill` | Bỏ qua cài đặt skill tích hợp sẵn |
 | `--discover, -d` | Phát hiện và thêm các target AI CLI mới vào cấu hình hiện có |
 | `--select <list>` | Các target phân tách bằng dấu phẩy cần thêm (yêu cầu `--discover`) |
-| `--config local` | Gitignore `config.yaml` để mỗi nhà phát triển quản lý target riêng (chỉ chế độ dự án). Xem công thức [Repo skill tập trung](/docs/how-to/recipes/centralized-skills-repo). |
+| `--config local` | Gitignore `config.yaml` để mỗi nhà phát triển quản lý target riêng (chỉ chế độ dự án). Xem công thức [Repo skill tập trung](/docs/how-to/recipes/centralized-skills-repo). Hãy commit file của các skill bạn cài đặt. |
 | `--visible` | Tạo thư mục dự án `skillshare/` hiển thị được thay vì `.skillshare/` (chỉ chế độ dự án). Xem [Skill dự án](/docs/understand/project-skills#visible-project-directory). |
 | `--git-root <scope>` | Thư mục cho các thao tác `commit`/`push`/`pull` (`skills` mặc định, `agents`, `extras`, `root`). `root` quản lý phiên bản skill + agent + extras cùng nhau trong một repo với `config.yaml` tự động bị bỏ qua. Mặc định là `root` khi có remote được liên kết, ngược lại là `skills`; cũng có trong **Thay đổi cài đặt** ở bản tóm tắt. Chạy lại `skillshare init --git-root <scope>` sau này để chuyển phạm vi mà không cần giao diện — nó lưu cài đặt và tạo một repo ở phạm vi mới trừ khi thư mục đó đã nằm trong một repo, nhưng không di chuyển lịch sử hiện có. Xem [Thay đổi phạm vi sau init](/docs/reference/targets/configuration#changing-the-scope-after-init). |
 | `--subdir <name>` | Dùng một thư mục con làm đường dẫn source (ví dụ: `skills`); được phát hiện tự động khi kết nối một repo |

@@ -50,6 +50,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | tất cả | Phạm vi toàn cục rõ ràng (cũng là mặc định của lệnh này) |
 | `--help`, `-h` | tất cả | Hiển thị trợ giúp |
 
+Nếu việc đổi tên làm thay đổi các skill hoặc agent mà dự án nhận được, CLI và API sẽ liệt kê các thay đổi và dừng trước khi lưu. Khi đổi tên `app` thành `shop`, để giữ skill chỉ dành cho `app@claude`, hãy thêm `shop@claude` vào `targets` của skill trước, rồi xóa tên cũ sau khi đổi tên.
+
 Cài đặt tài nguyên sẽ bật tài nguyên đó, kể cả việc xóa một `enabled: false` hiện có. Cài đặt bị bỏ qua sẽ giữ nguyên trạng thái tắt của nó. Việc chỉnh sửa chỉ thay đổi các cài đặt được cung cấp; bật một tài nguyên hiện có sẽ giữ nguyên cài đặt của nó. Các công tắc đối nghịch và tổ hợp tắt kèm cài đặt như `--no-skills --skills-mode copy` bị từ chối. Không có flag đặt tên cho agent. Khác với [`target`](/docs/reference/commands/target), các flag include/exclude này thay thế danh sách thay vì thêm hoặc xóa từng mẫu riêng lẻ.
 
 ## Ví dụ {#examples}
@@ -88,7 +90,7 @@ Mỗi checkout trở thành một mục dự án thông thường. Không có c�
 - Một checkout có cấu hình dự án `.skillshare/` riêng bị bỏ qua. Nếu nó đã được đăng ký, nó bị bỏ qua thay vì được giữ nhưng vẫn còn đăng ký, và `skillshare sync` vẫn ghi vào nó.
 - Các checkout mới được đăng ký trong cùng một lần chạy, trong một lần ghi, nên lệnh an toàn để chạy lại từ script.
 
-Một checkout được đặt tên theo thư mục của nó. Khi một dự án khác, hoặc một checkout khác tìm thấy trong cùng lần chạy, có tên đó, checkout được đặt tên theo đường dẫn của nó bên dưới thư mục gốc thay vào đó: `.worktrees/app-a` trở thành `worktrees-app-a`, được lưu thành `name` để các lần quét sau giữ nguyên. Một checkout ngay bên dưới thư mục gốc giữ tên thư mục của nó. Nếu tên suy ra cũng đã bị chiếm, checkout đó bị bỏ qua kèm lý do; hãy thêm riêng nó bằng `--name`. `--sync` sync thư mục gốc và mọi checkout được thêm hoặc giữ lại.
+Một checkout được đặt tên theo thư mục của nó. Khi một dự án khác, hoặc một checkout khác tìm thấy trong cùng lần chạy, có tên đó, checkout được đặt tên theo đường dẫn của nó bên dưới thư mục gốc thay vào đó: `.worktrees/app-a` trở thành `worktrees-app-a`, được lưu thành `name` để các lần quét sau giữ nguyên. Một lần quét được lưu vào `config.yaml` cũng tránh các tên mà những dự án đã được đổi tên trên máy này đang dùng trong file đó. Một checkout ngay bên dưới thư mục gốc giữ tên thư mục của nó. Nếu tên suy ra cũng đã bị chiếm, checkout đó bị bỏ qua kèm lý do; hãy thêm riêng nó bằng `--name`. `--sync` sync thư mục gốc và mọi checkout được thêm hoặc giữ lại.
 
 ### Thay thế bộ lọc hoặc đặt lại ghi đè {#edit-settings}
 
@@ -99,7 +101,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-Add và edit kiểm tra toàn bộ cấu hình hiệu lực trước khi ghi. Một chỉnh sửa được lưu tại nơi dự án nằm: trong `config.yaml`, hoặc trên máy này đối với dự án chỉ thuộc máy này. Trong `config.yaml`, việc chỉnh sửa một dự án khai báo qua một anchor YAML cũng thay đổi các bí danh của anchor đó. Kết quả thay đổi liệt kê mọi thư mục gốc bị ảnh hưởng. Một add hoặc edit không làm gì trả về `applied: false` và `unchanged: true`, và vẫn tôn trọng `--sync`. Lặp lại add với cài đặt khác sẽ thất bại và chỉ tới `project edit`; với `--scan`, thư mục đó bị bỏ qua thay vào đó. Tên tùy chỉnh không được trông giống thư mục gốc (ví dụ `~name`, `./name` hoặc `C:name`).
+Add và edit kiểm tra toàn bộ cấu hình hiệu lực trước khi ghi. Mọi thay đổi dự án có ghi vào `config.yaml` còn kiểm tra file đó khi không có các dự án cục bộ của máy này, vì các máy khác đọc file theo cách đó. Khi bước kiểm tra này thất bại, không có gì được lưu. Hãy thay đổi dự án bạn đang lưu, hoặc dự án còn lại ngay trong `config.yaml`: với dự án lưu trên máy này, `project edit` chỉ thay đổi bản sao cục bộ. Một chỉnh sửa được lưu tại nơi dự án nằm: trong `config.yaml`, hoặc trên máy này đối với dự án chỉ thuộc máy này. Trong `config.yaml`, việc chỉnh sửa một dự án khai báo qua một anchor YAML cũng thay đổi các bí danh của anchor đó. Kết quả thay đổi liệt kê mọi thư mục gốc bị ảnh hưởng. Một add hoặc edit không làm gì trả về `applied: false` và `unchanged: true`, và vẫn tôn trọng `--sync`. Lặp lại add với cài đặt khác sẽ thất bại và chỉ tới `project edit`; với `--scan`, thư mục đó bị bỏ qua thay vào đó. Tên tùy chỉnh không được trông giống thư mục gốc (ví dụ `~name`, `./name` hoặc `C:name`).
 
 ### Xóa một dự án {#remove}
 
@@ -114,7 +116,9 @@ Việc xóa tách skill trước khi xóa dự án. Một liên kết toàn thư
 
 Ở chế độ merge, nếu thư mục source, hoặc một thư mục trong đó như thư mục bạn đã thêm bằng [`link`](/docs/reference/commands/link), không khả dụng hoặc rỗng, ví dụ vì ổ đĩa của nó chưa kết nối, skill của nó không thể sao chép ngược lại. Việc xóa khi đó không thay đổi gì và thoát với lỗi. Hãy làm cho source khả dụng trở lại, hoặc thêm `--force` để xóa các liên kết và dự án mà không sao chép ngược những skill đó.
 
-Việc xóa cũng lấy [extras](/docs/reference/targets/configuration#projects) của dự án ra khỏi thư mục, như `extras <project>@<extra> --remove-target <path> --prune` làm: target của một extra một file trở lại như trước khi Skillshare thay thế nó, và một extra thư mục mất các file mà sync đã đặt vào. Các extra mà một khai báo còn lại trong `config.yaml` vẫn có sẽ ở lại. Một lần chạy thử liệt kê chúng dưới `removed` và để nguyên chúng.
+Việc xóa cũng lấy [extras](/docs/reference/targets/configuration#projects) của dự án ra khỏi thư mục, như `extras <project>@<extra> --remove-target <path> --prune` làm: target của một extra một file trở lại như trước khi Skillshare thay thế nó, và một extra thư mục mất các file mà sync đã đặt vào. Các extra mà một khai báo còn lại trong `config.yaml` vẫn có sẽ ở lại.
+
+Với extras, `removed` chỉ liệt kê các target bị gỡ. Ví dụ, nếu cấu hình chung đưa `rules` vào `.claude/rules` và cấu hình cục bộ thêm `.cursor/rules`, khi gỡ cấu hình cục bộ, chỉ `.cursor/rules` được dọn dẹp. Target chung được giữ lại và không xuất hiện trong `removed`. Chạy thử không thay đổi gì và liệt kê mọi target hiện có sẽ bị gỡ, ngay cả khi Skillshare chưa đặt file nào ở đó.
 
 Việc xóa để nguyên các mục của thư mục dưới `mcp.projects` và `hooks.projects` và cảnh báo về từng mục. Trang **Projects** của dashboard vẫn liệt kê thư mục; hãy xóa lại ở đó để xóa các mục đó, hoặc chỉnh sửa `config.yaml`.
 
@@ -161,7 +165,7 @@ Một dự án cục bộ thay thế toàn bộ mục trong `config.yaml` tại 
 
 Registry có phiên bản là `projects/<config-identity>.yaml` dưới `$XDG_STATE_HOME/skillshare` khi được đặt, nếu không là `~/.local/state/skillshare` trên macOS/Linux hoặc `%LOCALAPPDATA%\skillshare\state` trên Windows. Hãy giữ các ghi đè trạng thái rõ ràng ở cục bộ. Danh tính theo đích cấu hình tuyệt đối đã phân giải: các bí danh symlink cấu hình chia sẻ trạng thái, các file cấu hình khác nhau thì không, và việc di chuyển đích bắt đầu một registry mới. Việc đọc không tạo file trạng thái nào. Các phiên bản registry sai định dạng hoặc không được hỗ trợ sẽ đóng kín khi thất bại (fail closed).
 
-Hành động **Convert** của dashboard thay thế các target thông thường bằng một khai báo `projects` trong `config.yaml` trong một lần ghi. Các thư mục gốc đã khai báo, bị ghi đè cục bộ, hoặc bị ẩn trên máy này không thể chuyển đổi. Các target cũng vậy khi lần sync tiếp theo khi đó sẽ thay đổi skill hoặc agent nào một thư mục nhận được, ví dụ vì tên mới, `<project>@<tool>`; thông báo nêu tên chúng. Trình chỉnh sửa cấu hình thô kiểm tra YAML đã gửi cùng với các dự án của máy này trước khi ghi nó.
+Hành động **Convert** của dashboard thay thế các target thông thường bằng một khai báo `projects` trong `config.yaml` trong một lần ghi. Các thư mục gốc đã khai báo, bị ghi đè cục bộ, hoặc bị ẩn trên máy này không thể chuyển đổi. Các target cũng vậy khi lần sync tiếp theo khi đó sẽ thay đổi skill hoặc agent nào một thư mục nhận được, ví dụ vì tên mới, `<project>@<tool>`; thông báo nêu tên chúng. Trình chỉnh sửa cấu hình thô kiểm tra YAML đã gửi cả khi có và khi không có các dự án của máy này trước khi ghi nó.
 
 ## Giữ file đã sync khỏi git status {#git-exclude}
 

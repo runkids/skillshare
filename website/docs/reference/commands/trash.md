@@ -12,6 +12,7 @@ skillshare trash list                    # Interactive TUI (in TTY)
 skillshare trash list --no-tui           # Plain text output
 skillshare trash restore my-skill        # Restore from trash
 skillshare trash restore my-skill -p     # Restore in project mode
+skillshare trash restore -p -- -local    # End options for a name starting with -
 skillshare trash delete my-skill         # Permanently delete from trash
 skillshare trash empty                   # Empty the trash
 skillshare trash agents list             # List trashed agents
@@ -96,6 +97,8 @@ Next
 
 For agents, the restore hint will suggest `skillshare sync agents` instead.
 
+When you restore a skill you deselected from an unpacked plugin, it becomes an independent skill. The next plugin update leaves it in place.
+
 Entries under `plugin-copies/` are old plugin copies that [`plugin prune`](./plugin.md#prune-copies) moved here. They are listed with the skills, and `restore` puts one back in Skillshare's state folder instead of the source, so no sync is needed.
 
 Folders under `replaced-by-init/<tool>/` are the exception: [`init`](./init.md) put them there when it replaced a tool's folder with a link, and the source already holds the same skill, so `restore` refuses them. Copy one back from the trash folder by hand if you need it.
@@ -152,6 +155,7 @@ These two safety mechanisms protect different things:
 
 | Flag | Description |
 |------|-------------|
+| `--` | End options; allow a `restore` or `delete` name starting with `-` |
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
 | `--force, -f` | `empty`: skip the confirmation |

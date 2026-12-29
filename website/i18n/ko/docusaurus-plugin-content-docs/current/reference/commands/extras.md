@@ -102,7 +102,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--target <path>` | target 디렉터리 경로 (반복 가능) |
 | `--file <filename>` | source 디렉터리에서 이 파일만 동기화하여 [single-file extra](#single-file-extras)를 만듭니다. `/`나 `\` 없는 단순한 파일 이름 |
 | `--as <filename>` | 모든 target에 쓸 파일 이름 (기본값: `--file` 이름). `--file` 필요 |
-| `--mode <mode>` | 동기화 mode: `merge` (기본값), `copy`, 또는 `symlink`. `import`는 `--file`과 함께만 사용 가능 |
+| `--mode <mode>` | 동기화 mode: `merge` (기본값, target 파일 이름이 `.goosehints`이면 `copy`), `copy`, 또는 `symlink`. `import`는 `--file`과 함께만 사용 가능 |
 | `--flatten` | 하위 디렉터리의 파일을 target 루트에 바로 동기화 (`symlink` mode 또는 `--file`과 함께 사용 불가) |
 | `--include <pattern>` | 일치하는 파일만 동기화 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
 | `--exclude <pattern>` | 일치하는 파일 건너뛰기 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
@@ -113,7 +113,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--global, -g` | 전역 config에 생성 |
 
 :::note
-`--source`는 전역 모드에서만 지원됩니다. 프로젝트 모드는 항상 `.skillshare/extras/<name>/`를 source 디렉터리로 사용합니다.
+전역 모드에서 `extras init`은 실행 시점의 작업 디렉터리를 기준으로 `--source`의 상대 경로를 해석합니다. 기존 전역 extra의 `source`가 `config.yaml`에 상대 경로로 남아 있다면 동기화 전에 절대 경로나 `~/`로 시작하는 경로로 변경하세요. 프로젝트 모드에서는 프로젝트 루트 안의 상대 경로를 사용하세요.
 :::
 
 **Examples:**
@@ -401,7 +401,8 @@ extras:
 
 **Constraints:**
 - `merge`와 `copy` mode에서만 작동합니다 — `symlink` mode와는 함께 사용할 수 없습니다
-- `collect`는 새로 수집된 파일을 source 루트에 배치합니다 (신규 파일에 대한 하위 디렉터리 매핑 없음)
+- `collect`에서 target 최상위에 있는 파일은 원래의 source 파일로 되돌아가고, 새 이름의 파일은 source 루트에 배치됩니다. 이름이 같은 source 파일이 여러 개이고 `sync`가 하위 디렉터리의 파일을 사용하면, 편집된 복사본은 `--force`를 사용해도 경고와 함께 건너뜁니다. target의 하위 디렉터리에 있는 파일도 이름이 같은 source 파일이 이미 있으면 마찬가지입니다
+- source를 모두 검사할 수 없으면 `collect`가 중단됩니다. `--force`를 사용해도 source의 심볼릭 링크는 건너뜁니다.
 
 ---
 
@@ -472,7 +473,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다.
+manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다. `output_ext` 때문에 두 source 파일의 출력 경로가 같아지면 (예: `intro.md`와 `intro.rst`가 모두 `intro.txt`가 되는 경우), 경로 순서상 첫 번째 파일이 우선하며 나머지는 경고와 함께 건너뜁니다.
 
 ### Execution contract
 
@@ -626,8 +627,8 @@ extras:
 
 | Mode | Target 파일 |
 |------|-------------|
-| `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본) |
-| `copy` | source 파일의 복사본 |
+| `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본). Goose는 자체 폴더 밖을 가리키는 링크를 무시하므로, `.goosehints`가 링크이면 sync가 경고함(프로젝트 안에 머무는 링크는 제외) |
+| `copy` | source 파일의 복사본. `--mode`를 생략하면 `extras init`과 `--add-target`은 `.goosehints`에 이 mode를 저장함 |
 | `import` | 사용자의 파일 그대로, 맨 위 관리 블록에 `@<source file>` 한 줄 추가 |
 
 `import`는 `@` 줄을 `<!-- skillshare:instructions:begin -->`과

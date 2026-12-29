@@ -359,7 +359,7 @@ If the line says `behind an unavailable source link, kept until it is back` inst
 
 While a followed source link is unavailable, `sync` prunes nothing, so a broken link it would otherwise prune is reported as `broken symlink kept while a source link is unavailable` with a warning instead of an error. `sync` removes it once the link is back.
 
-If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`. For agents or extras files, run `skillshare sync agents --force` or `skillshare sync extras --force` instead.
+If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`. For agents or extras files, run `skillshare sync agents --force` or `skillshare sync extras --force` instead. If it says `which cannot be read`, check the folder's permissions and its drive, then run `skillshare sync`; `--force` keeps those links too.
 
 If the line says `broken link skillshare did not create, kept` instead, the link points outside the source and the manifest does not record it, so another tool or you made it. `sync` keeps it, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Delete the link yourself if it is stale. A broken link under a name the manifest does record is reported as a broken symlink once no skill in the source uses that name, because `sync` prunes it.
 
@@ -422,7 +422,16 @@ A `nix profile` install gets `nix profile upgrade skillshare` as its Next line. 
 
 A uv, pipx or pip install gets its installer's command as its Next line, such as `uv tool upgrade skillshare-cli`.
 
+## Exit Codes
+
+| Condition | Exit Code |
+|-----------|-----------|
+| All checks pass (or warnings only) | `0` |
+| Any check has `error` status | `1` |
+
 ## JSON Output
+
+In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The JSON check is `config_unknown_keys`.
 
 Use `--json` for machine-readable output in CI pipelines and automation:
 
@@ -449,13 +458,6 @@ Check statuses: `pass`, `warning`, `error`, `info`. The `info` status is used fo
 Some warning checks (e.g. `shared_target_paths`, `cross_target_discovery`) also include an optional `suggestions` array with actionable remediation steps. The field is omitted when there is nothing to suggest.
 
 `cross_target_discovery` also lists its overlaps in an optional `overlaps` array, one entry per folder a target also reads: `scanner`, the writers in `targets`, `path`, the `skills` it loads from there, `unknown` when those cannot be told, `turn_off_skills` when turning the scanner's skill sync off loses none of its skills, and `skip_var` when an environment variable makes its tool skip the folder. Its last `details` lines describe the same overlaps, one each.
-
-### Exit Codes
-
-| Condition | Exit Code |
-|-----------|-----------|
-| All checks pass (or warnings only) | `0` |
-| Any check has `error` status | `1` |
 
 ### CI Example
 

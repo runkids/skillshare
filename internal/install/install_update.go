@@ -225,6 +225,11 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 			entry.Subdir == updatedMeta.Subdir && repoURLsMatch(entry.RepoURL, updatedMeta.RepoURL) {
 			updatedMeta.setSkillFilter(tempDest, discoverSkillsIn(tempDest, tempDest, true), opts.ParseOptions)
 		}
+		// Keep the discovery layout across direct Git reinstalls, including
+		// an empty legacy layout that excluded dependency skills.
+		if source.IsGit() && entry != nil {
+			updatedMeta.Layout = entry.Layout
+		}
 		if !source.IsGit() && updatedMeta.Layout == LayoutDirectory && entry.leavesOutNestedSkills() {
 			updatedMeta.Layout = LayoutOwnFiles
 		}

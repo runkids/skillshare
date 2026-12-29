@@ -119,6 +119,8 @@ Codex, Gemini CLI and Pi read their own file.
 
 ## Convert CLAUDE.md to AGENTS.md
 
+If `~/.codex/AGENTS.md` links to `~/.claude/CLAUDE.md`, the dashboard lists Codex as a reader even if it isn't configured. It disables import for that global file because Codex would read only the import line.
+
 Click **Convert…** on the target's tab to make its content readable by other tools.
 The button appears when the file has content to move and isn't already an
 `AGENTS.md`. The dialog previews every change before anything is written, and each
@@ -175,7 +177,7 @@ How a target uses a shared file depends on whether it follows `@` imports:
   Your own Claude-only instructions stay here.
   ```
 
-- For targets without `@import` support, **Connect all** and connecting selected rows keep an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link or a copy on Windows without Developer Mode. When connecting one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
+- For targets without `@import` support, **Connect all** and connecting selected rows keep an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link, or a copy on Windows without Developer Mode and for goose, which ignores a link to a file outside its folder. When connecting one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
 
 In global mode, one shared file reaches each target like this:
 
@@ -238,7 +240,7 @@ the target gets the shared file:
 When file links are unavailable, an info tooltip beside **Targets** explains Windows Developer Mode. Instruction warnings and errors use the dashboard language, with the original English message as a fallback for unknown codes.
 
 The picker marks the default: `import` for targets that follow `@` imports, otherwise
-`symlink`, or `copy` on Windows without Developer Mode; `prepend` once the target's file
+`symlink`, or `copy` for goose and on Windows without Developer Mode; `prepend` once the target's file
 already holds a shared file in a managed block. A target that uses more than
 one shared file can only use `import`, `prepend` or `append`; `import` is listed but
 blocked for targets that do not follow `@` imports.
@@ -251,6 +253,10 @@ A mode change also removes what the previous mode wrote: switching from `import`
 block, and switching from `copy` to a block mode rebuilds your own file instead of
 keeping the copy. The file never holds the same shared file twice. Switching between
 `prepend` and `append` moves the block.
+
+Goose ignores a link to a file outside its folder, so a goose file in `symlink` mode,
+including one linked by an earlier version, shows a warning. Switch it to `copy` in the
+mode picker.
 
 On Windows, a target whose file is a link that was created as a folder shows a
 warning: tools can't read it. Switching it to `copy` (or running
@@ -328,9 +334,9 @@ that command show up here too.
 
 - **Folder**: a full path or one that starts with `~`. It is created if missing.
 - **File name**: leave it empty to use the shared file's name, `AGENTS.md`.
-- How the location gets the file: `symlink` (the default), `copy`, or `import`.
-  `import` is available only after you tick that the tool reading this file supports
-  `@import`; other tools would only see a path line. `symlink` isn't available on
+- How the location gets the file: `symlink` (the default; `copy` for a `.goosehints`),
+  `copy`, or `import`. `import` is available only after you tick that the tool reading this
+  file supports `@import`; other tools would only see a path line. `symlink` isn't available on
   Windows without Developer Mode, where `copy` is the default.
 
 **Add and sync** writes the file right away; nothing is saved if it can't be written.

@@ -2,8 +2,10 @@ package sync
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 
+	"skillshare/internal/backup"
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
@@ -108,6 +110,15 @@ func RunAgentSync(targets []AgentTarget, agents []resource.DiscoveredResource, o
 	return results
 }
 
+// CheckAgentsSource refuses a file in place of the agents folder. It would look
+// like a folder without agents, and prune would clear the target.
+func CheckAgentsSource(source string) error {
+	if info, err := os.Stat(source); err == nil && !info.IsDir() {
+		return fmt.Errorf("agents source is not a directory: %s", source)
+	}
+	return nil
+}
+
 func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts AgentRunOptions) AgentTargetResult {
 	res := AgentTargetResult{Name: t.Name, Path: t.Path}
 	if t.Path == "" {
@@ -121,6 +132,9 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 		mode = "merge"
 	}
 	res.Mode = mode
+	if opts.DryRun && opts.Force && t.BackupErr == nil {
+		t.BackupErr = backup.CheckReadable(ResolveTargetRoot(t.Path, opts.Source))
+	}
 	if opts.Force && t.BackupErr != nil {
 		res.Err = errNoBackup(t.BackupErr)
 		return res
@@ -144,6 +158,9 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	}
 	if warning := AgentFolderWarning(opts.Source, t.Name, t.Config); warning != "" {
 		res.Warnings = append(res.Warnings, warning)
+		return res
+	}
+	if res.Err = CheckAgentsSource(opts.Source); res.Err != nil {
 		return res
 	}
 	filtered, warnings := SelectTargetAgents(filtered, t.Name, t.Config)
@@ -197,10 +214,8 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	// Prune without any agents too, so uninstall-all clears previously synced
 	// target entries, matching skills. Its metadata stays in the source, so the
 	// source is not an empty folder then.
-	var empty *EmptySources
-	if !opts.Force {
-		empty = NewEmptyAgentSources(t.Path, opts.Source)
-	}
+	empty := NewEmptyAgentSources(t.Path, opts.Source)
+	empty.force = opts.Force
 	filtered = AgentsToKeep(filtered, agents)
 	switch mode {
 	case "copy":

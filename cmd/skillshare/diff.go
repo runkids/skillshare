@@ -17,7 +17,6 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
-	"skillshare/internal/textdiff"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 )
@@ -159,10 +158,10 @@ type targetDiffResult struct {
 }
 
 // inSync reports no pending work or selection diagnostics. Folders only the
-// target holds, and the empty source folders whose skills sync keeps, stay
-// listed, but sync never touches them.
+// target holds, and the empty or unreadable source folders whose skills sync
+// keeps, stay listed, but sync never touches them.
 func (r targetDiffResult) inSync() bool {
-	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && item.name != emptySourceRow })
+	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && !isKeptSourceRow(item.name) })
 }
 
 type copyDiffEntry struct {
@@ -180,6 +179,7 @@ type copyDiffEntry struct {
 	// copyIgnore holds a copy-mode target's ignore patterns, so the file
 	// diff leaves out source files sync does not copy.
 	copyIgnore []string
+	copyName   string
 }
 
 // ensureFiles lazily populates file-level diffs on first access.
@@ -191,7 +191,7 @@ func (e *copyDiffEntry) ensureFiles() {
 	if e.srcDir == "" && e.dstDir == "" {
 		return
 	}
-	e.files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
+	e.files, _ = sync.DiffFiles(e.srcDir, e.dstDir, e.copyName, e.copyIgnore)
 }
 
 // label is the item's name, plus the old name a kept skill stays at.
@@ -224,9 +224,9 @@ func (r targetDiffResult) keptCount() int {
 	return n
 }
 
-// keepsEmptySources reports that sync keeps skills whose source folder is empty.
-func (r targetDiffResult) keepsEmptySources() bool {
-	return slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.name == emptySourceRow })
+// keepsSourceRow reports that sync keeps skills whose source folder is as row says.
+func (r targetDiffResult) keepsSourceRow(row string) bool {
+	return slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.name == row })
 }
 
 // latestMtime returns the newest file mtime under dir.
@@ -544,6 +544,11 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
+		for _, extra := range extras {
+			if err := config.ValidateGlobalExtraSource(extra); err != nil {
+				return err
+			}
+		}
 		extrasResults = collectExtrasDiff(extras, globalExtensionsDir(), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
@@ -701,8 +706,13 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		}
 	}
 	if mode == "copy" {
+		copyNames := make(map[string]string, len(resolution.Skills))
+		for _, resolved := range resolution.Skills {
+			copyNames[resolved.TargetName] = resolved.CopyName()
+		}
 		for i := range r.items {
 			r.items[i].copyIgnore = ignorePatterns
+			r.items[i].copyName = copyNames[r.items[i].name]
 		}
 	}
 
@@ -810,6 +820,8 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		}
 		if srcChecksum != oldChecksum {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "content changed", isSync: true, srcDir: srcDir, dstDir: dstDir})
+		} else if stampErr == nil && sync.ExecutableChanged(srcDir, targetPath, resolved.TargetName, ignorePatterns) {
+			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.ExecutableChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 		}
 	}
 
@@ -856,15 +868,17 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	r.synced = len(r.items) == 0
 }
 
-// emptySourceRow names the row for skills or agents that sync keeps because
-// their source folder is empty.
-const emptySourceRow = "(empty source folder)"
+// isKeptSourceRow reports a row for skills or agents that sync keeps because
+// their source folder is empty or cannot be read.
+func isKeptSourceRow(name string) bool {
+	return name == sync.EmptySourceRow || name == sync.UnreadableSourceRow
+}
 
 // addEmptySources says which orphans sync keeps because their source folder is
-// empty, after the counts: they are neither changes nor local files.
+// empty or cannot be read, after the counts: they are neither changes nor local files.
 func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources, kind string) {
-	for _, warning := range empty.Warnings() {
-		r.items = append(r.items, copyDiffEntry{action: "skip", name: emptySourceRow, kind: kind, reason: warning})
+	for _, kept := range empty.KeptSources() {
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: kept.Row, kind: kind, reason: kept.Warning})
 		r.synced = false // so the text output shows the row
 	}
 }
@@ -1027,6 +1041,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("restore", "new", "Restore", item.name)
 		case item.reason == "content changed" || item.reason == sync.NamingChangedReason || item.reason == sync.CopyToLinkReason:
 			add("modified", "modified", "Modified", item.name)
+		case item.reason == sync.ExecutableChangedReason:
+			add("executable", "modified", "Executable bit changed", item.name)
 		case item.reason == sync.FolderLinkReason:
 			add("folder-link", "folder-link", "Replace folder link", item.name)
 		case item.reason == sync.FolderToLinkReason:
@@ -1047,8 +1063,10 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("local", "local", "Local Only", item.name)
 		case item.foreign:
 			add("foreign", "foreign", "From Another Tool", item.name)
-		case item.name == emptySourceRow:
+		case item.name == sync.EmptySourceRow:
 			add("empty:"+item.reason, "empty", "Empty source folder", item.reason)
+		case item.name == sync.UnreadableSourceRow:
+			add("unreadable:"+item.reason, "empty", "Unreadable source folder", item.reason)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}
@@ -1125,7 +1143,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 
 	out := &diffOutput{}
 	var next diffNext
-	needCount, keptCount, emptyCount, editedCount := 0, 0, 0, 0
+	needCount, keptCount, emptyCount, unreadableCount, editedCount := 0, 0, 0, 0, 0
 	for _, fp := range groupOrder {
 		g := groups[fp]
 		sort.Strings(g.names)
@@ -1138,8 +1156,13 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 			editedCount += len(g.names)
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)
-		case g.result.inSync() && g.result.keepsEmptySources():
-			emptyCount += len(g.names)
+		case g.result.inSync() && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool { return isKeptSourceRow(i.name) }):
+			if g.result.keepsSourceRow(sync.EmptySourceRow) {
+				emptyCount += len(g.names)
+			}
+			if g.result.keepsSourceRow(sync.UnreadableSourceRow) {
+				unreadableCount += len(g.names)
+			}
 		case g.result.inSync():
 			localOnly += len(g.names)
 		default:
@@ -1181,7 +1204,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		fmt.Println()
 	}
 	total := len(results)
-	if editedCount == 0 && needCount == 0 && keptCount == 0 && emptyCount == 0 && len(errorResults) == 0 {
+	if editedCount == 0 && needCount == 0 && keptCount == 0 && emptyCount == 0 && unreadableCount == 0 && len(errorResults) == 0 {
 		text := "No differences"
 		switch {
 		case total == 1:
@@ -1215,6 +1238,9 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	}
 	if emptyCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d with an empty source folder", emptyCount))
+	}
+	if unreadableCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d with a source folder that cannot be read", unreadableCount))
 	}
 	if len(errorResults) > 0 {
 		parts = append(parts, fmt.Sprintf("%d unreadable", len(errorResults)))
@@ -1392,7 +1418,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				if f.Action != "modify" || item.srcDir == "" {
 					continue
 				}
-				diffText := textdiff.Files(filepath.Join(item.dstDir, f.RelPath), filepath.Join(item.srcDir, f.RelPath))
+				diffText := f.Patch(item.srcDir, item.dstDir)
 				if diffText == "" {
 					continue
 				}

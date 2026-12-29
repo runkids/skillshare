@@ -11,6 +11,7 @@ skillshare trash list                    # インタラクティブ TUI（TTY �
 skillshare trash list --no-tui           # プレーンテキスト出力
 skillshare trash restore my-skill        # trash から復元
 skillshare trash restore my-skill -p     # project モードで復元
+skillshare trash restore -p -- -local    # - で始まる名前の前でオプション解析を終了
 skillshare trash delete my-skill         # trash から完全に削除
 skillshare trash empty                   # trash を空にする
 skillshare trash agents list             # trash 内の agent を一覧表示
@@ -95,6 +96,8 @@ Next
 
 agent の場合、復元時のヒントには代わりに `skillshare sync agents` が提案されます。
 
+展開したプラグインで選択を解除したスキルをゴミ箱から復元すると、独立したスキルになります。次にプラグインを更新しても削除されません。
+
 `plugin-copies/` 以下の項目は、[`plugin prune`](./plugin.md#prune-copies) が移動した plugin の古いコピーです。skills と一緒に表示され、`restore` は source ではなく Skillshare の state フォルダに戻すため、sync は不要です。
 
 `replaced-by-init/<tool>/` 以下のフォルダは例外です。[`init`](./init.md) がツール側のフォルダをリンクに置き換えたときに移したもので、source には同じ Skill がすでにあるため、`restore` では復元できません。必要な場合は trash のフォルダから手動でコピーしてください。
@@ -151,6 +154,7 @@ skillshare trash agents empty
 
 | フラグ | 説明 |
 |------|-------------|
+| `--` | オプションの終わり。`restore` と `delete` で `-` で始まる名前を指定できる |
 | `agents` | 位置引数キーワード — Skill の代わりに agent を対象にする |
 | `--all` | Skill と agent の両方を含める |
 | `--force, -f` | `empty`：確認を省略する |

@@ -71,6 +71,7 @@ Bố cục thư mục và vị trí file của skillshare.
 ├── logs/                    # Nhật ký thao tác (JSONL)
 │   ├── operations.log       # install, sync, update, v.v.
 │   └── audit.log            # Quét audit bảo mật
+├── log-locks/               # Khóa dùng khi thay đổi nhật ký
 ├── listing/
 │   ├── state.json           # Các khóa danh sách skill của agent mà sync đã ghi (skills.listing_budget)
 │   ├── operation.lock       # Chỉ cho một lần sync ghi các khóa này tại một thời điểm
@@ -188,7 +189,7 @@ Mỗi khóa dưới `entries` là đường dẫn của skill tương đối v�
 | `file_hashes` | Mã băm theo từng file mà `audit` dùng để phát hiện file đã thay đổi |
 | `content_hash` | Skill từ kho lưu trữ HTTPS: mã băm của các file đã cài đặt từ kho lưu trữ, mà `check` và `update` so sánh với các file hiện tại của kho lưu trữ |
 | `not_installed` | Được đặt khi `skillshare install` không thể cài đặt skill, để mục của nó vẫn còn mà không có thư mục cho tới khi một lần cài đặt thành công hoặc bạn gỡ cài đặt hay từ chối nó |
-| `installed_at`, `layout` | Thời gian cài đặt, và việc cài đặt cục bộ là một file đơn lẻ hay một thư mục |
+| `installed_at`, `layout` | Thời điểm cài đặt và nội dung đã sao chép khi cài từ máy cục bộ hoặc Git (chỉ `SKILL.md`, toàn bộ thư mục hoặc thư mục không gồm các kỹ năng lồng nhau) |
 | `audit_accepted` | Các phát hiện audit mà bạn đã chấp nhận bằng `--force` hoặc trên trang Audit của dashboard, được giữ lại khi một mục được ghi lại |
 | `installed_targets` | Lựa chọn target trên dashboard cho các skill đã cài đặt, gồm cả thành viên thư mục. Danh sách trống cho phép mọi target. |
 | `target_overrides` | Các target cho skill bên trong tracked repo, được giữ ở đây để `SKILL.md` của repo không bị chạm vào; danh sách trống nghĩa là mọi target. Các dashboard trước đây đã đặt chúng, và nút **Remove the targets limit** trên trang Skills đặt một mục thành danh sách trống |

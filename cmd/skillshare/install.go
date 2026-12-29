@@ -58,6 +58,7 @@ type installLogSummary struct {
 	Warnings        []string
 	PlannedSkills   []installPlannedSkill
 	TrackedRepo     string   // name of the repo a --track install added or found
+	TrackedAgents   bool     // TrackedRepo is an agent repo
 	SkillsOnly      []string // the skills in the two lists above, once WithAgents
 	WithAgents      bool     // the lists above may also name agents
 	DryRun          bool
@@ -362,7 +363,7 @@ func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
 	return agentsDir
 }
 
-// ensureIntoDirExists creates the Into subdirectory if opts.Into is set. It
+// ensureIntoDirExists validates --into and creates it only on apply. It
 // first refuses a folder an install must not land in: inside a skill or inside
 // a tracked checkout. Links are sourcefs's to follow or refuse.
 func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
@@ -371,6 +372,18 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	}
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
+	}
+	if opts.DryRun {
+		root, err := sourcefs.Open(sourceDir, opts.SourceFollow)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		// Check the group as a parent so a followed top-level link stays valid.
+		return root.CheckParent(filepath.Join(opts.Into, "SKILL.md"))
 	}
 	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
@@ -770,6 +783,11 @@ func cmdInstall(args []string) error {
 			ui.Warning("Failed to load metadata: %v", storeErr)
 		} else if rErr := config.ReconcileGlobalSkills(cfg, store); rErr != nil {
 			ui.Warning("Failed to reconcile global skills config: %v", rErr)
+		}
+		if summary.TrackedAgents || parsed.opts.IsAgentMode() {
+			if rErr := recordGlobalAgentRepos(cfg.EffectiveAgentsSource(), source, summary); rErr != nil {
+				ui.Warning("Failed to record tracked agent repos: %v", rErr)
+			}
 		}
 	}
 	logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)

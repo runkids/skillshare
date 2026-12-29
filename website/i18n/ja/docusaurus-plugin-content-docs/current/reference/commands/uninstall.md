@@ -11,7 +11,7 @@ source ディレクトリから 1 つ以上の skill または tracked repositor
 ```bash
 skillshare uninstall my-skill              # 単一の skill を削除
 skillshare uninstall a b c --force         # 複数の skill を一度に削除
-skillshare uninstall --all                 # すべての skill を削除
+skillshare uninstall --all                 # すべての有効な skill を削除
 skillshare uninstall --group frontend      # グループ内のすべての skill を削除
 skillshare uninstall team-repo             # tracked repository を削除（_ prefix は省略可能）
 ```
@@ -21,7 +21,7 @@ skillshare uninstall team-repo             # tracked repository を削除（_ pr
 - 不要になった skill を削除する（7 日間 trash に移動される）
 - 使わなくなった tracked repository を整理する
 - skill のグループ全体を一度にバッチ削除する
-- `--all` で**すべて**の skill を一度に削除する
+- `--all` で**すべて**の有効な skill を一度に削除する
 
 ```text
 $ skillshare uninstall css-review
@@ -50,7 +50,7 @@ flowchart TD
 
 | フラグ | 説明 |
 |------|-------------|
-| `--all` | source から**すべての** skill を削除（確認が必要） |
+| `--all` | source から**すべての**有効な skill を削除（確認が必要） |
 | `--group, -G <name>` | グループ内のすべての skill を削除（前方一致、繰り返し指定可） |
 | `--force, -f` | 確認をスキップし、未コミットの変更を無視 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
@@ -75,7 +75,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-省略可能な `record_only` 配列は、checkout または Skill のフォルダーがなく、記録だけを削除した名前を `removed` から抜き出したものです。これらには trash エントリがなく、trash から復元できません。その他の正常に削除された項目は trash に移動します。`dry_run: true` では両配列は予定を表し、まだ何も削除していません。agent の削除など、該当項目がない場合は `record_only` を省略します。 CLI の uninstall ログにも省略可能な `record_only` 部分集合が記録され、JSON プレビューではログに `dry_run: true` が付きます。
+省略可能な `record_only` 配列は、checkout または Skill のフォルダー、agent ファイルがなく、記録だけを削除した名前を `removed` から抜き出したものです。これらには trash エントリがなく、trash から復元できません。その他の正常に削除された項目は trash に移動します。`dry_run: true` では両配列は予定を表し、まだ何も削除していません。該当項目がない場合は `record_only` を省略します。 CLI の uninstall ログにも省略可能な `record_only` 部分集合が記録され、JSON プレビューではログに `dry_run: true` が付きます。
 
 `--dry-run` と組み合わせてプレビューできます。
 
@@ -109,6 +109,8 @@ skillshare uninstall "core-*" "util-*"     # 複数のパターン
 
 Glob マッチングは大文字・小文字を区別しません: `"Core-*"` は `core-auth`、`CORE-DB` などに一致します。
 
+完全に一致する名前はパターンより優先されます。`b[2]` と `b2` という名前の skill がある場合、`uninstall "b[2]"` は `b[2]` だけを削除します。
+
 :::note トップレベルのマッチングのみ
 Glob パターンは source フォルダ内の**トップレベルのディレクトリ名**に対してマッチします。ネストされた skill（例: `frontend/react-hooks`）は `"react-*"` にマッチしません — サブディレクトリ内の skill を対象にするには `--group frontend` を使ってください。
 :::
@@ -119,13 +121,15 @@ Glob パターンは source フォルダ内の**トップレベルのディレ�
 
 ## すべて削除
 
-`--all` を使うと、source ディレクトリからすべての skill を一度に削除できます。
+`--all` を使うと、source ディレクトリからすべての有効な skill を一度に削除できます。
 
 ```bash
 skillshare uninstall --all                 # 対話式の確認
 skillshare uninstall --all --force         # 確認をスキップ
 skillshare uninstall --all -n              # 削除対象をプレビュー
 ```
+
+`--all` は、source 自身の `.skillignore` または `.skillignore.local` で無効化された skill と、それが内側にネストされている skill を残し、そのような skill を含む tracked repository やたどられた source リンクは丸ごと残します。tracked repository 自身の `.skillignore` だけで隠されている skill は、その repository に有効な skill がほかにあれば repository ごと削除されます。残った tracked repository を削除するには、内側の skill ではなく repository の名前を指定してください。
 
 `--all` は skill 名や `--group` と組み合わせることはできません。
 
@@ -214,6 +218,8 @@ skillshare uninstall devops/team-skills  # 同じリポジトリ（このパス�
 
 checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
+ファイルを手動で削除した agent や tracked agent repo の記録も残り、`install -g` で元に戻ります。`skillshare uninstall agents <name>`、`--group`、`--all` はこの記録も削除し、trash には何も移動しません。名前が同じだけの別の agent はそのまま残ります。`--all` は `.agentignore` で無効化された agent の記録を残します。
+
 ## 例
 
 ```bash
@@ -223,7 +229,7 @@ skillshare uninstall my-skill
 # 複数の skill を削除
 skillshare uninstall skill-a skill-b skill-c --force
 
-# すべての skill を削除
+# すべての有効な skill を削除
 skillshare uninstall --all
 skillshare uninstall --all --force
 skillshare uninstall --all -n              # プレビュー
@@ -322,7 +328,7 @@ project の `.skillshare/skills/` から skill または tracked repos を unins
 ```bash
 skillshare uninstall my-skill -p                  # skill を削除
 skillshare uninstall a b c -p -f                  # 複数の skill を削除
-skillshare uninstall --all -p -f                   # すべての project skill を削除
+skillshare uninstall --all -p -f                   # すべての有効な project skill を削除
 skillshare uninstall --group frontend -p -f        # グループを削除
 skillshare uninstall team-skills -p                # tracked repo（_ prefix は省略可能）
 ```
@@ -349,10 +355,13 @@ skill の代わりに agents を uninstall するには `uninstall agents` を�
 ```bash
 skillshare uninstall agents tutor              # agent を削除
 skillshare uninstall agents tutor reviewer -f  # 複数の agent を削除
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # すべての agent を削除
 ```
 
 Agent の uninstall は skill と同じ trash-and-retain の挙動に従います（trash に移動され、7 日間保持）。`--all` は `.agentignore` で無効化された agent をそのまま残します。削除するには名前を指定するか `--group` を使います。agent のパス（`archive/reviewer`）または flat name を指定すると、無効化されていてもその agent が選ばれ、両方が一致する場合はパスが優先されます。複数の agent が共有する agent 名だけを指定した場合は、有効な agent が優先されます。背景情報は [Agents](/docs/understand/agents) を参照してください。
+
+tracked agent repo は repo 単位で削除されるため、repo 名を指定します（`_team-agents`。`_` は省略可能）。repo 内の agent を 1 つだけ削除することはできず、`--group` で repo 内のサブフォルダーを指定することもできません。skill と同様に、コミットされていない変更がある repo には `--force` が必要です。`--json` だけではこの確認は省略されません。`--all` は、有効な agent が 1 つでもある tracked repo を、その中の無効化された agent も含めて削除します。有効な agent がない repo は残ります。
 
 ## 関連項目
 

@@ -165,6 +165,8 @@ func (o extrasInitOptions) extra() config.ExtraConfig {
 		et := config.ExtraTargetConfig{Path: t.path, Flatten: t.flatten, As: t.as, Include: t.include, Exclude: t.exclude}
 		if t.mode != "" {
 			et.Mode = t.mode
+		} else if o.file != "" && sync.NeedsCopy(singleFileTargetPath(extra, et)) {
+			et.Mode = "copy"
 		}
 		extra.Targets = append(extra.Targets, et)
 	}
@@ -389,7 +391,7 @@ func printExtrasInitHelp() {
 			{"--source <path>", "Custom source directory (overrides extras_source and default;\nrelative to the project root in project mode, to the extras source for a project extra)"},
 			{"--file <filename>", "Sync only this file from the source directory (single-file extra)"},
 			{"--as <filename>", "Target filename for every --target (requires --file; default: the --file name)"},
-			{"--mode <mode>", "Sync mode: merge (default), copy, symlink; import, prepend or append for single-file extras"},
+			{"--mode <mode>", "Sync mode: merge (default; copy for a .goosehints target file), copy, symlink;\nimport, prepend or append for single-file extras"},
 			{"--flatten", "Flatten files from subdirectories into target root (folder extras only)"},
 			{"--include <pattern>", "Sync only files matching this .gitignore pattern (repeatable; folder extras only)"},
 			{"--exclude <pattern>", "Skip files matching this .gitignore pattern (repeatable; folder extras only)"},

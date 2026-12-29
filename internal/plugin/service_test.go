@@ -1628,3 +1628,145 @@ func TestSyncStillBlocksAnInstalledCLIThatFails(t *testing.T) {
 		t.Fatalf("plan = %+v", p)
 	}
 }
+
+func TestAddSelectionErrorNamesMissingPluginAndAvailable(t *testing.T) {
+	root := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, root, path, content)
+	}
+	single := fixture(t) // single plugin named "demo"
+	agents := &fakeAgents{}
+	s := agents.service(t)
+
+	// Wrong --plugin on a multi-plugin marketplace names the requested plugin and available ones.
+	_, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deepwiki", Targets: []string{"claude"}})
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Omitted --plugin on a multi-plugin marketplace still asks for --plugin and lists available names.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: root, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: alpha, deep-wiki)"; err == nil || err.Error() != want {
+		t.Fatalf("missing --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Wrong --plugin on a single-plugin source also reports the plugin was not found with the available name.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: single, Plugin: "wrong", Targets: []string{"claude"}})
+	if want := `plugin "wrong" not found in source (available: demo)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on single source: got %v, want %q", err, want)
+	}
+
+	// Matching --plugin still succeeds.
+	p, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deep-wiki", Targets: []string{"claude"}})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Name != "deep-wiki" {
+		t.Fatalf("valid --plugin failed: plan=%+v err=%v", p, err)
+	}
+
+	// A marketplace with one local plugin and one external (blocked) entry omits the blocked entry from available.
+	mixed := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, mixed, path, content)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Plugin: "localok", Targets: []string{"claude"}})
+	if want := `plugin "localok" not found in source (available: local-ok)`; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: local-ok)"; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace missing --plugin: got %v, want %q", err, want)
+	}
+
+	// A marketplace with only blocked entries omits the available list altogether.
+	allBlocked := t.TempDir()
+	writePluginFile(t, allBlocked, ".claude-plugin/marketplace.json", `{"name":"blocked","plugins":[{"name":"ext-a","source":{"source":"github","repo":"other/a"}},{"name":"ext-b","source":{"source":"github","repo":"other/b"}}]}`)
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Plugin: "nope", Targets: []string{"claude"}})
+	if want := `plugin "nope" not found in source`; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin"; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace missing --plugin: got %v, want %q", err, want)
+	}
+}
+
+func TestAddableNeedsEveryRequestedTarget(t *testing.T) {
+	s := &Service{Accounts: map[string]Account{"claude-work": {Agent: "claude", Dir: "/work"}}}
+	candidates := []Candidate{
+		{Name: "both", Targets: []string{"claude", "codex", "grok"}},
+		{Name: "codex-only", Targets: []string{"codex"}},
+		{Name: "problem", Targets: []string{"claude", "codex"}, Problem: "blocked"},
+		{Name: "no-targets"},
+	}
+	for _, tc := range []struct {
+		targets []string
+		want    string
+	}{
+		{nil, "both,codex-only"},
+		{[]string{"codex"}, "both,codex-only"},
+		{[]string{"claude"}, "both"},
+		{[]string{"claude-work"}, "both"},
+		{[]string{"claude", "codex"}, "both"},
+		{[]string{"cursor"}, ""},
+		{[]string{"grok"}, ""}, // Skillshare imports from Grok but never adds to it.
+	} {
+		var names []string
+		for _, c := range s.Addable(candidates, tc.targets) {
+			names = append(names, c.Name)
+		}
+		if got := strings.Join(names, ","); got != tc.want {
+			t.Errorf("targets %v: got %q, want %q", tc.targets, got, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorFitsRequestedTargets(t *testing.T) {
+	market := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":      `{"name":"market","plugins":[{"name":"for-claude","source":"./plugins/c"}]}`,
+		".agents/plugins/marketplace.json":     `{"name":"market","plugins":[{"name":"for-codex","source":{"source":"local","path":"./plugins/x"}}]}`,
+		"plugins/c/.claude-plugin/plugin.json": `{"name":"for-claude","version":"1.0.0"}`,
+		"plugins/x/.codex-plugin/plugin.json":  `{"name":"for-codex","version":"1.0.0"}`,
+		"plugins/x/skills/for-codex/SKILL.md":  "---\nname: for-codex\n---\n",
+		"plugins/c/skills/for-claude/SKILL.md": "---\nname: for-claude\n---\n",
+	} {
+		writePluginFile(t, market, path, content)
+	}
+	s := (&fakeAgents{}).service(t)
+	for _, tc := range []struct {
+		plugin  string
+		targets []string
+		want    string
+	}{
+		{"nope", []string{"claude"}, `plugin "nope" not found in source (available: for-claude)`},
+		{"", []string{"claude"}, "choose a plugin from this source using --plugin (available: for-claude)"},
+		{"nope", nil, `plugin "nope" not found in source (available: for-codex, for-claude)`},
+		{"nope", []string{"cursor"}, `plugin "nope" not found in source; no plugin in this source supports cursor`},
+		{"", []string{"claude", "cursor"}, "no plugin in this source supports all of claude, cursor"},
+		{"nope", []string{"grok"}, `plugin "nope" not found in source; Skillshare cannot add plugins to grok`},
+	} {
+		_, err := s.Preview(context.Background(), Request{Action: "add", Source: market, Plugin: tc.plugin, Targets: tc.targets})
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("--plugin %q --target %v: got %v, want %q", tc.plugin, tc.targets, err, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorSkipsGlobalOnlyTargetsInProject(t *testing.T) {
+	s := &Service{ProjectRoot: t.TempDir()}
+	candidates := []Candidate{{Name: "demo", Targets: []string{"claude", "codex"}}}
+	for target, want := range map[string]string{
+		"claude": `plugin "nope" not found in source (available: demo)`,
+		"codex":  `plugin "nope" not found in source; Skillshare cannot add plugins to codex in project mode`,
+	} {
+		if err := s.pluginSelectionError("nope", candidates, []string{target}); err.Error() != want {
+			t.Errorf("%s: got %q, want %q", target, err, want)
+		}
+	}
+}
