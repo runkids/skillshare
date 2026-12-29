@@ -115,23 +115,39 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	if err := validateTrackedRepoDirName(trackedName); err != nil {
 		return nil, fmt.Errorf("invalid tracked repo name %q: %w", trackedName, err)
 	}
-	src, err := sourcefs.Create(sourceDir, opts.SourceFollow)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create source directory: %w", err)
-	}
-	defer src.Close()
-	destRel := trackedName
-	if opts.Into != "" {
-		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
-			return nil, fmt.Errorf("failed to create --into directory: %w", err)
-		}
-		destRel = filepath.Join(opts.Into, trackedName)
-	}
+	destRel := filepath.Join(opts.Into, trackedName)
 	destPath := filepath.Join(sourceDir, destRel)
-
 	result := &TrackedRepoResult{
 		RepoName: trackedName,
 		RepoPath: destPath,
+	}
+
+	openSource := sourcefs.Create
+	if opts.DryRun {
+		openSource = sourcefs.Open
+	}
+	src, err := openSource(sourceDir, opts.SourceFollow)
+	if opts.DryRun && os.IsNotExist(err) {
+		result.Action = "would clone"
+		return result, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to open source directory: %w", err)
+	}
+	defer src.Close()
+	if opts.DryRun {
+		if err := src.CheckParent(destRel); err != nil {
+			return nil, err
+		}
+		if info, err := os.Stat(filepath.Dir(destPath)); err != nil && !os.IsNotExist(err) {
+			return nil, err
+		} else if err == nil && !info.IsDir() {
+			return nil, fmt.Errorf("--into path %q is not a directory", opts.Into)
+		}
+	} else if opts.Into != "" {
+		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
+			return nil, fmt.Errorf("failed to create --into directory: %w", err)
+		}
 	}
 
 	// Check if already exists
