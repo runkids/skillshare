@@ -125,6 +125,7 @@ type wantFile struct {
 }
 
 type desired struct {
+	missing    map[string]bool
 	git        map[string]gitWant
 	gitSkipped map[string]bool
 	elements   map[string][]wantElement // by path
@@ -170,7 +171,7 @@ func ownConfig(root string) bool {
 // render builds every native output the source asks for. A global source's projects
 // land in the same plan, so one revision and one owner cover every root.
 func (s *Service) render(source *Source) (*desired, error) {
-	d := &desired{elements: map[string][]wantElement{}, targets: map[string]string{}, roots: map[string]string{}, files: map[string]wantFile{}}
+	d := &desired{missing: map[string]bool{}, elements: map[string][]wantElement{}, targets: map[string]string{}, roots: map[string]string{}, files: map[string]wantFile{}}
 	if s.ProjectRoot != "" && len(source.Projects) > 0 {
 		return nil, fmt.Errorf("hooks.projects belongs in the global config")
 	}
@@ -178,6 +179,11 @@ func (s *Service) render(source *Source) (*desired, error) {
 		return nil, err
 	}
 	for _, root := range sortedKeys(source.Projects) {
+		if _, err := os.Stat(root); os.IsNotExist(err) {
+			d.missing[root] = true
+			d.warnings = append(d.warnings, fmt.Sprintf("hooks.projects: skipping missing project folder %s", root))
+			continue
+		}
 		if ownConfig(root) {
 			d.notes = append(d.notes, Change{Path: root, Root: root, Action: "conflict", Message: "project has its own Skillshare config; manage its hooks there with -p"})
 			continue
@@ -583,6 +589,10 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		if r.Owner != owner {
 			continue
 		}
+		if d.missing[r.Root] {
+			pl.parked[key] = true
+			continue
+		}
 		if r.Target == "git" {
 			if d.gitSkipped[r.Root] || r.Event != "" || r.Entry == "" {
 				continue
@@ -627,7 +637,8 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		Replace      []string
 		Adopt        []string
 		AdoptSources map[string]string
-	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources})
+		NativeImport bool
+	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, source.nativeImport})
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	owned, _ := json.Marshal(state)
 	fingerprint := digest(proposal) + digest(owned)
@@ -699,6 +710,11 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 			p.Blocked = true
 		}
 		p.Changes = append(p.Changes, *c)
+	}
+	if !p.Blocked { // a blocked plan writes nothing, so nothing moves
+		for _, root := range sortedKeys(p.moved) {
+			p.Warnings = append(p.Warnings, p.moved[root]...)
+		}
 	}
 	p.Revision = digest([]byte(revision))
 	changes, _ := json.Marshal(p.Changes)
@@ -909,6 +925,21 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		}
 		pl.event(target, path, root, entry, event, kind)
 	}
+	docCounts := map[string]int{}
+	for event, items := range doc.events {
+		for _, item := range items {
+			docCounts[event+"\x00"+elementHash(item)]++
+		}
+	}
+	recordAdopt := func(key string, rec record, idx int) {
+		rec.Index = idx
+		rec.Peers = docCounts[rec.Event+"\x00"+rec.Hash]
+		rec.Adopted = true
+		if p.adopted == nil {
+			p.adopted = map[string]record{}
+		}
+		p.adopted[key] = rec
+	}
 	wanted := map[string]bool{}
 	for _, w := range want {
 		key := elementKey(owner, w.root, path, w.event, w.entry, w.ordinal)
@@ -920,6 +951,39 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		if pl.parked[key] {
 			pl.note(target, path, w.root, w.entry, "conflict", "still managed by parked target "+state.Records[key].Target+"; explicitly replace its owning entry to stop managing it")
 			continue
+		}
+		// An import uses the native order, so an insertion or removal can
+		// change every ordinal. Match by content before applying the old key.
+		_, stillLocated := located[key]
+		if pl.adopts(w.root, w.entry) && (pl.source.nativeImport || !stillLocated) {
+			for i, item := range items {
+				if elementHash(item) != wantHash {
+					continue
+				}
+				if holder, held := taken[w.event][i]; held {
+					r := all[holder]
+					if !pl.source.nativeImport || pl.parked[holder] || track[w.event][i] != "" {
+						continue
+					}
+					if r.Owner != owner || r.Root != w.root || r.Entry != w.entry || r.Target != target {
+						continue
+					}
+					delete(located, holder)
+				}
+				recordAdopt(key, next, i)
+				if taken[w.event] == nil {
+					taken[w.event] = map[int]string{}
+				}
+				taken[w.event][i] = key
+				next.Index = i
+				p.state.Records[key] = next
+				keep(w.event, i, key)
+				pl.note(target, path, w.root, w.entry, "adopt", "")
+				break
+			}
+			if _, adopted := p.adopted[key]; adopted {
+				continue
+			}
 		}
 		if r, has := state.Records[key]; has {
 			if i, ok := located[key]; ok {
@@ -940,12 +1004,28 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 				}
 				continue
 			}
+			i, foreign := r.Index, []string(nil)
+			if agent != "antigravity" {
+				i, foreign = editedRegistration(items, w.value, r.Index, func(i int) bool { return taken[w.event][i] == "" })
+			}
+			if len(foreign) > 0 {
+				pl.note(target, path, w.root, w.entry, "conflict", "the group of this hook also holds a command Skillshare did not write ("+strings.Join(foreign, "; ")+"); move it into a group of its own")
+				continue
+			}
 			if !pl.replaces(w.root, w.entry) {
 				pl.note(target, path, w.root, w.entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it")
 				continue
 			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}
-			if i := r.Index; i < len(items) && taken[w.event][i] == "" {
+			message := "adding a registration removed outside Skillshare"
+			if agent != "antigravity" && i < 0 && r.Index < len(items) && taken[w.event][r.Index] == "" {
+				message += "; the hook now in its place runs something else and stays, so remove it if it is an edited copy"
+			}
+			if i >= 0 && i < len(items) && taken[w.event][i] == "" {
+				message = "replacing a registration changed outside Skillshare"
+				if gone := handlersMissing(items[i], w.value); len(gone) > 0 {
+					message += "; removes " + strings.Join(gone, "; ")
+				}
 				// The edited registration sits where Skillshare last wrote it and no one
 				// owns it: replace it in place rather than adding a second one. For
 				// Antigravity that place is the block's name.
@@ -961,7 +1041,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			f.ops = append(f.ops, op)
 			p.state.Records[key] = next
 			touch(w.root, w.entry, w.event, op.Before, w.value)
-			pl.note(target, path, w.root, w.entry, "update", "replacing a registration changed outside Skillshare")
+			pl.note(target, path, w.root, w.entry, "update", message)
 			continue
 		}
 		identical, other := -1, ""
@@ -983,7 +1063,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			pl.note(target, path, w.root, w.entry, "conflict", "an identical hook exists that Skillshare does not manage; import it or explicitly replace it")
 		case identical >= 0:
 			if pl.adopts(w.root, w.entry) {
-				p.adopted = append(p.adopted, key)
+				recordAdopt(key, next, identical)
 			}
 			if taken[w.event] == nil {
 				taken[w.event] = map[int]string{}
@@ -1046,6 +1126,9 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			continue
 		}
 		if pl.replaces(r.Root, r.Entry) {
+			if pl.adopts(r.Root, r.Entry) {
+				p.released = append(p.released, key)
+			}
 			delete(p.state.Records, key)
 			pl.note(target, path, r.Root, r.Entry, "release", "left in place; Skillshare no longer manages it")
 			continue
@@ -1094,6 +1177,12 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		for _, item := range items {
 			counts[event+"\x00"+elementHash(item)]++
 		}
+	}
+	if agent == "codex" && len(f.ops) > 0 {
+		if p.moved == nil {
+			p.moved = map[string][]string{}
+		}
+		p.moved[root] = append(p.moved[root], movedCodexHooks(path, root, owner, s.ProjectRoot != "", doc, written, p.state.Records)...)
 	}
 	for key, r := range p.state.Records {
 		if r.Owner == owner && r.Path == path && r.Event != "" {
@@ -1158,6 +1247,9 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		}
 		pl.note(w.target, w.path, w.root, w.entry, "remove", msg)
 	case w.content == nil && replace:
+		if adopt {
+			p.released = append(p.released, key)
+		}
 		delete(p.state.Records, key)
 		pl.note(w.target, w.path, w.root, w.entry, "release", "left in place; Skillshare no longer manages it")
 	case w.content == nil:
@@ -1174,6 +1266,14 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 	case has && exists && current == r.Hash:
 		f.write = w.content
 		set("update", "")
+	case has && exists && current == next.Hash && adopt:
+		adopted := next
+		adopted.Adopted = true
+		if p.adopted == nil {
+			p.adopted = map[string]record{}
+		}
+		p.adopted[key] = adopted
+		set("adopt", "")
 	case has && !replace:
 		pl.note(w.target, w.path, w.root, w.entry, "conflict", "file changed or removed outside Skillshare; import it or explicitly replace it")
 	case !has && !exists:
@@ -1181,7 +1281,12 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		set("add", "")
 	case !has && current == next.Hash && (replace || adopt):
 		if adopt {
-			p.adopted = append(p.adopted, key)
+			adopted := next
+			adopted.Adopted = true
+			if p.adopted == nil {
+				p.adopted = map[string]record{}
+			}
+			p.adopted[key] = adopted
 		}
 		set("adopt", "")
 	case !has && !replace:
@@ -1285,4 +1390,136 @@ func droidInlineHooks(path string) (map[string]any, error) {
 		out[event] = items
 	}
 	return out, nil
+}
+
+// movedCodexHooks warns, per event, about hooks that a write leaves as they are
+// but puts at another position. Codex keeps trust by position, so it stops
+// running them until they are trusted again.
+func movedCodexHooks(path, root, owner string, project bool, before, after *nativeDoc, records map[string]record) []string {
+	inFile := map[string]record{}
+	for key, r := range records {
+		if r.Path == path && r.Event != "" {
+			inFile[key] = r
+		}
+	}
+	ours := map[string]bool{} // event and group that --trust can trust
+	for key, i := range locate(after, inFile) {
+		if r := inFile[key]; r.Owner == owner && root == "" {
+			ours[fmt.Sprint(r.Event, "\x00", i)] = true
+		}
+	}
+	var warnings []string
+	for _, event := range sortedKeys(after.events) {
+		was, now := codexHandlers(before.events[event]), codexHandlers(after.events[event])
+		left := map[string]int{} // unchanged hooks that are no longer where they were
+		for at, hook := range was {
+			if now[at] != hook {
+				left[hook]++
+			}
+		}
+		moved, trustable := 0, 0
+		for at, hook := range now {
+			if was[at] == hook || left[hook] == 0 {
+				continue
+			}
+			left[hook]--
+			moved++
+			if ours[fmt.Sprint(event, "\x00", at[0])] {
+				trustable++
+			}
+		}
+		if moved == 0 {
+			continue
+		}
+		command := "'skillshare hooks sync --trust -g'"
+		if project {
+			command = "'skillshare hooks sync --trust -p'"
+		}
+		how := "run " + command + ", or review them in Codex /hooks"
+		if trustable == 0 {
+			how = "review them in Codex /hooks"
+		} else if trustable < moved {
+			how = "run " + command + " for the ones Skillshare manages, and review the others in Codex /hooks"
+		}
+		what := fmt.Sprintf("%d %s hooks", moved, event)
+		if moved == 1 {
+			what = fmt.Sprintf("1 %s hook", event)
+			how = strings.Replace(how, "review them", "review it", 1)
+		}
+		warnings = append(warnings, fmt.Sprintf("Codex trusts a hook by its position. This moves %s in %s, so Codex may skip %s until trusted again: %s", what, path, map[bool]string{true: "it", false: "them"}[moved == 1], how))
+	}
+	return warnings
+}
+
+// codexHandlers lists what each group and handler position of an event runs, with
+// the group's matcher, which Codex's trust covers too.
+func codexHandlers(groups []any) map[[2]int]string {
+	out := map[[2]int]string{}
+	for i, item := range groups {
+		group, _ := item.(map[string]any)
+		handlers, _ := group["hooks"].([]any)
+		for j, handler := range handlers {
+			out[[2]int{i, j}] = elementHash([]any{group["matcher"], handler})
+		}
+	}
+	return out
+}
+
+// editedRegistration finds the element that is value as someone edited it: one
+// that still runs a handler of value, and has its matcher or stands at index,
+// where Skillshare last wrote it. The matcher counts for more, because a hook
+// added or removed above moves the rest. Anything else may be the user's own
+// hook, so it returns -1 and value is added. foreign names the handlers in the
+// element that value lacks; replacing the element would delete them.
+func editedRegistration(items []any, value any, index int, free func(int) bool) (found int, foreign []string) {
+	want, best := handlerNames(value), 0
+	found = -1
+	for i, item := range items {
+		if !free(i) || !slices.ContainsFunc(handlerNames(item), func(n string) bool { return slices.Contains(want, n) }) {
+			continue
+		}
+		rank := 0
+		if matcherOf(item) == matcherOf(value) {
+			rank += 2
+		}
+		if i == index {
+			rank++
+		}
+		if rank > best {
+			found, best = i, rank
+		}
+	}
+	if found < 0 {
+		return -1, nil
+	}
+	return found, handlersMissing(items[found], value)
+}
+
+func matcherOf(item any) string {
+	obj, _ := item.(map[string]any)
+	matcher, _ := obj["matcher"].(string)
+	return matcher
+}
+
+// handlersMissing names the handlers of item that value does not have.
+func handlersMissing(item, value any) []string {
+	want := handlerNames(value)
+	return slices.DeleteFunc(handlerNames(item), func(n string) bool { return slices.Contains(want, n) })
+}
+
+// handlerNames names each handler of an element by what it runs.
+func handlerNames(item any) []string {
+	var names []string
+	for _, h := range hookHandlers(item) {
+		commands := handlerCommands(h)
+		for _, key := range []string{"prompt", "url"} {
+			if s, ok := h[key].(string); ok && len(commands) == 0 {
+				commands = append(commands, s)
+			}
+		}
+		if len(commands) > 0 {
+			names = append(names, strings.Join(commands, " / "))
+		}
+	}
+	return names
 }

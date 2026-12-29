@@ -69,10 +69,13 @@ type ExecuteOptions struct {
 	// subset runs. Nil uses the selected targets.
 	DiagnosticsTargets map[string]config.TargetConfig
 	MovedTargets       []MovedTarget
+	// Backups are the failures of the snapshots taken before this run.
+	Backups BackupFailures
 }
 
 // ExecuteResult retains completed rows even when one or every target fails.
 type ExecuteResult struct {
+	AgentTargets    int // Runs with an agent path, including failures and no-op deliveries.
 	Results         []TargetResult
 	Warnings        []string
 	Unmatched       []TargetUnmatchedInclude
@@ -127,6 +130,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict), LocalEdits: errors.Is(err, ErrLocalEdits)})
 		}
 		runOpts := SkillRunOptions{
+			CopyPreviews: make(CopyPreviews), CheckBackup: !opts.ProjectMode,
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
 			DryRun: dryRun, Force: force, SourceIncomplete: sourceIncomplete,
 		}
@@ -152,7 +156,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				Pruned:  make([]string, 0),
 			}
 
-			run := SyncSkillTarget(SkillTarget{Name: name, Target: target, Mode: mode}, allSkills, runOpts)
+			run := SyncSkillTarget(SkillTarget{Name: name, Target: target, Mode: mode, BackupErr: opts.Backups.Skills[name]}, allSkills, runOpts)
 			if run.Err != nil {
 				failTarget(name, run.Err)
 				continue
@@ -188,6 +192,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 		}
 	}
 
+	var agentTargetCount int
 	// Agent sync (skip when kind == "skill")
 	if runsKind(opts.Kinds, "agent") {
 		agentsSource := opts.AgentsSource
@@ -202,9 +207,10 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				}
 				target := runTargets[name]
 				agentTargets = append(agentTargets, AgentTarget{
-					Name:   name,
-					Path:   ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode),
-					Config: target.AgentsConfig(),
+					Name:      name,
+					Path:      ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode),
+					Config:    target.AgentsConfig(),
+					BackupErr: opts.Backups.Agents[name],
 				})
 			}
 			runs := RunAgentSync(agentTargets, agents, AgentRunOptions{
@@ -220,6 +226,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 				if run.Path == "" {
 					continue
 				}
+				agentTargetCount++
 				failAgent := func(err error) {
 					msg := "agent sync failed for " + name + ": " + err.Error()
 					warnings = append(warnings, msg)
@@ -274,10 +281,10 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 	if opts.ProjectMode {
 		overlapRoot = opts.ProjectRoot
 	}
-	overlaps := PathOverlaps(diagnostics, overlapRoot, globalMode, allSkills)
-	conflicts, overlap := TargetFolderConflicts(diagnostics, globalMode, overlaps)
+	overlaps := PathOverlaps(diagnostics, overlapRoot, globalMode, cfg.EffectiveSkillsSource(), allSkills)
+	conflicts, overlap := TargetFolderConflicts(diagnostics, globalMode, cfg.EffectiveSkillsSource(), overlaps)
 	slices.SortFunc(unmatched, func(a, b TargetUnmatchedInclude) int { return strings.Compare(a.Target, b.Target) })
-	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, PathOverlaps: overlaps, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
+	return ExecuteResult{AgentTargets: agentTargetCount, Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, PathOverlaps: overlaps, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
 }
 
 func runsKind(kinds []string, kind string) bool {
@@ -286,8 +293,8 @@ func runsKind(kinds []string, kind string) bool {
 
 // TargetFolderConflicts reports conflicting skill folders and how many targets
 // in overlaps no conflict explains.
-func TargetFolderConflicts(targets map[string]config.TargetConfig, defaultMode string, overlaps []PathOverlap) ([]config.SkillsFolderConflict, int) {
-	conflicts := config.SkillsFolderConflicts(targets, defaultMode)
+func TargetFolderConflicts(targets map[string]config.TargetConfig, defaultMode, sourcePath string, overlaps []PathOverlap) ([]config.SkillsFolderConflict, int) {
+	conflicts := config.SkillsFolderConflicts(targets, defaultMode, sourcePath)
 	explained := map[string]bool{}
 	for _, c := range conflicts {
 		for _, name := range c.Targets {

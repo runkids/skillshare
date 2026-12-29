@@ -25,18 +25,21 @@ type backupInfoJSON struct {
 
 // backupEntryJSON is one snapshot folder inside a backup.
 type backupEntryJSON struct {
-	Name      string `json:"name"`
-	SizeBytes int64  `json:"sizeBytes"`
-	Files     int    `json:"files"`
+	Name      string      `json:"name"`
+	Target    string      `json:"target"`
+	Kind      backup.Kind `json:"kind"`
+	SizeBytes int64       `json:"sizeBytes"`
+	Files     int         `json:"files"`
 }
 
 // toBackupJSON walks each snapshot folder once; the backup's size is their sum.
-func toBackupJSON(b backup.BackupInfo) backupInfoJSON {
+func toBackupJSON(b backup.BackupInfo, entryIn func(snapshotDir, name string) backup.Entry) backupInfoJSON {
 	entries := make([]backupEntryJSON, 0, len(b.Targets))
 	var total int64
 	for _, name := range b.Targets {
 		size, files := backup.Stats(filepath.Join(b.Path, name))
-		entries = append(entries, backupEntryJSON{Name: name, SizeBytes: size, Files: files})
+		e := entryIn(b.Path, name)
+		entries = append(entries, backupEntryJSON{Name: name, Target: e.Target, Kind: e.Kind, SizeBytes: size, Files: files})
 		total += size
 	}
 	return backupInfoJSON{
@@ -67,24 +70,53 @@ func (s *Server) backupRetention() backup.CleanupConfig {
 	return backup.RetentionConfig(s.cfg)
 }
 
-// backupRestoreDest maps a snapshot entry to the directory it restores into:
-// "<target>-agents" is that target's agents directory, a bare target name its
-// skills directory (global mode only; project snapshots hold agents only).
-func (s *Server) backupRestoreDest(entry string, targets map[string]config.TargetConfig) (string, bool) {
-	if name, ok := backup.AgentsEntryTarget(entry); ok {
-		if t, found := targets[name]; found {
-			if p := resolveAgentPath(t, s.builtinAgentTargets(), name, s.IsProjectMode()); p != "" {
-				return ssync.ResolveTargetRoot(p, s.agentsSource()), true
-			}
-		}
-	}
+// backupEntry reads what a folder name in a snapshot holds; project snapshots
+// hold agents only.
+func (s *Server) backupEntry(snapshotDir, name string, targets map[string]config.TargetConfig) backup.Entry {
 	if s.IsProjectMode() {
-		return "", false
+		return backup.EntryIn(snapshotDir, name)
 	}
-	if t, ok := targets[entry]; ok {
-		return ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource()), true
+	return backup.EntryFor(snapshotDir, name, targets, s.hasAgentsFolder)
+}
+
+func (s *Server) hasAgentsFolder(name string, t config.TargetConfig) bool {
+	return resolveAgentPath(t, s.builtinAgentTargets(), name, s.IsProjectMode()) != ""
+}
+
+// backupRestoreDest maps a folder name in a snapshot to what it holds and the
+// directory it restores into: a target's agents directory, or its skills
+// directory (global mode only).
+func (s *Server) backupRestoreDest(snapshotDir, name string, targets map[string]config.TargetConfig) (backup.Entry, string, bool) {
+	entry := s.backupEntry(snapshotDir, name, targets)
+	t, ok := targets[entry.Target]
+	switch {
+	case !ok:
+		return entry, "", false
+	case entry.Kind == backup.KindAgents:
+		p := resolveAgentPath(t, s.builtinAgentTargets(), entry.Target, s.IsProjectMode())
+		return entry, ssync.ResolveTargetRoot(p, s.agentsSource()), p != ""
+	default:
+		return entry, ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource()), !s.IsProjectMode()
 	}
-	return "", false
+}
+
+// noRestoreDest says why backupRestoreDest found no directory.
+func noRestoreDest(entry backup.Entry, targets map[string]config.TargetConfig) string {
+	if _, ok := targets[entry.Target]; ok && entry.Kind == backup.KindAgents {
+		return "target " + entry.Target + " has no agents folder; set one for it to restore this backup"
+	}
+	return "target not found: " + entry.Target
+}
+
+// backupRestoreOptions tells the restore whether another target of the config
+// shares the entry's folder name; project snapshots hold agents only.
+func (s *Server) backupRestoreOptions(entry backup.Entry, targets map[string]config.TargetConfig, force, otherFolder bool) backup.RestoreOptions {
+	_, shared := backup.NameShared(entry, targets, s.hasAgentsFolder)
+	return backup.RestoreOptions{
+		Force:       force,
+		OwnName:     s.IsProjectMode() || !shared,
+		OtherFolder: otherFolder,
+	}
 }
 
 // handleListBackups returns all backups
@@ -95,11 +127,16 @@ func (s *Server) handleListBackups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.mu.RLock()
+	targets := s.cloneTargets()
+	s.mu.RUnlock()
+	entryIn := func(snapshotDir, name string) backup.Entry { return s.backupEntry(snapshotDir, name, targets) }
+
 	// Sum the per-backup sizes instead of walking every snapshot a second time.
 	items := make([]backupInfoJSON, 0, len(backups))
 	var total int64
 	for _, b := range backups {
-		item := toBackupJSON(b)
+		item := toBackupJSON(b, entryIn)
 		total += item.SizeBytes
 		items = append(items, item)
 	}
@@ -129,13 +166,15 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targets := make(map[string]string)
+	targets := make(map[backup.Entry]string)
+	source := s.skillsSource()
 	if s.IsProjectMode() {
+		source = s.agentsSource()
 		// Project snapshots hold agents only, as with `skillshare backup agents -p`.
 		builtin := s.builtinAgentTargets()
 		for name, t := range s.cfg.Targets {
-			entry := name + backup.AgentsEntrySuffix
-			if body.Target != "" && body.Target != name && body.Target != entry {
+			entry := backup.AgentsEntry(name)
+			if body.Target != "" && body.Target != name && body.Target != entry.Name() {
 				continue
 			}
 			if p := resolveAgentPath(t, builtin, name, true); p != "" {
@@ -152,21 +191,23 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "target not found: "+body.Target)
 			return
 		}
-		targets[body.Target] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
+		targets[backup.SkillsEntry(body.Target)] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
 	} else {
 		for name, t := range s.cfg.Targets {
-			targets[name] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
+			targets[backup.SkillsEntry(name)] = ssync.ResolveTargetRoot(t.SkillsConfig().Path, s.skillsSource())
 		}
 	}
 
-	names := make([]string, 0, len(targets))
-	for name := range targets {
-		names = append(names, name)
+	entries := make([]backup.Entry, 0, len(targets))
+	for entry := range targets {
+		entries = append(entries, entry)
 	}
-	sort.Strings(names)
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	run := backup.NewRun(s.backupDir(), start, len(entries) > 1)
 	var created []string
-	for _, name := range names {
-		bp, err := backup.CreateInDir(s.backupDir(), name, targets[name])
+	for _, entry := range entries {
+		name := entry.Name()
+		bp, err := run.Create(entry, targets[entry], source)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "backup failed for "+name+": "+err.Error())
 			return
@@ -227,6 +268,8 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		Timestamp string `json:"timestamp"`
 		Target    string `json:"target"`
 		Force     bool   `json:"force"`
+		// OtherFolder restores a backup that was made from another folder.
+		OtherFolder bool `json:"otherFolder"`
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -240,13 +283,6 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Resolve where the snapshot entry restores to
-	targetPath, ok := s.backupRestoreDest(body.Target, s.cfg.Targets)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "target not found: "+body.Target)
-		return
-	}
-
 	// Find backup
 	bk, err := backup.GetBackupByTimestampInDir(s.backupDir(), body.Timestamp)
 	if err != nil {
@@ -254,16 +290,23 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	opts := backup.RestoreOptions{Force: body.Force}
+	// Resolve where the snapshot entry restores to
+	entry, targetPath, ok := s.backupRestoreDest(bk.Path, body.Target, s.cfg.Targets)
+	if !ok {
+		writeError(w, http.StatusBadRequest, noRestoreDest(entry, s.cfg.Targets))
+		return
+	}
+
+	opts := s.backupRestoreOptions(entry, s.cfg.Targets, body.Force, body.OtherFolder)
 
 	// Validate first
-	if err := backup.ValidateRestore(bk.Path, body.Target, targetPath, opts); err != nil {
+	if err := backup.ValidateRestore(bk.Path, entry, targetPath, opts); err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 
 	// Restore
-	if err := backup.RestoreToPath(bk.Path, body.Target, targetPath, opts); err != nil {
+	if err := backup.RestoreToPath(bk.Path, entry, targetPath, opts); err != nil {
 		writeError(w, http.StatusInternalServerError, "restore failed: "+err.Error())
 		return
 	}
@@ -305,15 +348,15 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tPath, ok := s.backupRestoreDest(body.Target, targets)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "target not found: "+body.Target)
-		return
-	}
-
 	bk, err := backup.GetBackupByTimestampInDir(s.backupDir(), body.Timestamp)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "backup not found: "+err.Error())
+		return
+	}
+
+	entry, tPath, ok := s.backupRestoreDest(bk.Path, body.Target, targets)
+	if !ok {
+		writeError(w, http.StatusBadRequest, noRestoreDest(entry, targets))
 		return
 	}
 
@@ -335,8 +378,21 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate backup source exists for target
-	opts := backup.RestoreOptions{Force: true}
-	validErr := backup.ValidateRestore(bk.Path, body.Target, tPath, opts)
+	validErr := backup.ValidateRestore(bk.Path, entry, tPath, s.backupRestoreOptions(entry, targets, true, false))
+	// A backup of another folder can be restored once the user has seen both paths.
+	madeFrom := ""
+	var other *backup.OtherFolderError
+	if errors.As(validErr, &other) {
+		validErr, madeFrom = nil, other.From
+	}
+
+	// Set when the backup does not say what it holds; the dashboard words this itself.
+	var mayHold *backup.Entry
+	var unknown *backup.UnknownKindError
+	if errors.As(validErr, &unknown) {
+		other := unknown.Other()
+		mayHold = &other
+	}
 
 	errMsg := ""
 	if validErr != nil {
@@ -349,6 +405,9 @@ func (s *Server) handleValidateRestore(w http.ResponseWriter, r *http.Request) {
 		"conflicts":        conflicts,
 		"backupSizeBytes":  backupSize,
 		"currentIsSymlink": isSymlink,
+		"path":             tPath,
+		"madeFrom":         madeFrom,
+		"mayHold":          mayHold,
 	})
 }
 

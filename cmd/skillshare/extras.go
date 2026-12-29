@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 
 	"skillshare/internal/config"
 )
@@ -15,16 +16,22 @@ func cmdExtras(args []string) error {
 	sub := args[0]
 	rest := args[1:]
 
+	flags := args
+	if sub == config.MemoryExtraName {
+		if i := slices.Index(args, "--"); i >= 0 {
+			flags = args[:i]
+		}
+	}
 	// Shorthand operations on `extras <name>` must win over subcommand names so
 	// valid extras named "list", "source", or "remove" remain operable.
-	if hasFlag(args, "--add-target") {
+	if hasFlag(flags, "--add-target") {
 		return cmdExtrasAddTarget(args)
 	}
-	if hasFlag(args, "--remove-target") {
+	if hasFlag(flags, "--remove-target") {
 		return cmdExtrasRemoveTarget(args)
 	}
-	if sub != "init" && (hasFlag(args, "--mode") || hasFlag(args, "--flatten") || hasFlag(args, "--no-flatten") ||
-		hasFlag(args, "--add-include") || hasFlag(args, "--add-exclude") || hasFlag(args, "--remove-include") || hasFlag(args, "--remove-exclude")) {
+	if sub != "init" && (hasFlag(flags, "--mode") || hasFlag(flags, "--flatten") || hasFlag(flags, "--no-flatten") ||
+		hasFlag(flags, "--add-include") || hasFlag(flags, "--add-exclude") || hasFlag(flags, "--remove-include") || hasFlag(flags, "--remove-exclude")) {
 		return cmdExtrasMode(args)
 	}
 

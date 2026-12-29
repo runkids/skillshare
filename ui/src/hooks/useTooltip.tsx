@@ -9,12 +9,20 @@ export interface TipOptions {
   side?: 'top' | 'bottom';
   followCursor?: boolean;
   delay?: number;
+  /** A small card for a list, in place of the dark label for a few words. */
+  card?: boolean;
 }
 
 /** Tooltip's hover and focus handlers and the tip they show, for an anchor that must stay a direct
  *  child of its parent (a segmented control's option), where Tooltip's wrapper would come between.
  *  Tooltip itself is this hook on a wrapper span. */
-export function useTooltip({ content, side = 'bottom', followCursor, delay = 200 }: TipOptions) {
+export function useTooltip({
+  content,
+  side = 'bottom',
+  followCursor,
+  delay = 200,
+  card,
+}: TipOptions) {
   // `above` is where the tip's bottom edge goes above its anchor: always for side top while it fits,
   // otherwise when the tip does not fit below.
   const [pos, setPos] = useState<{ x: number; y: number; above?: number; top?: boolean } | null>(
@@ -120,7 +128,7 @@ export function useTooltip({ content, side = 'bottom', followCursor, delay = 200
       <div
         ref={tooltipRef}
         role="tooltip"
-        className="ss-tip fixed z-[9999] max-w-sm whitespace-pre-line pointer-events-none animate-fade-in"
+        className={`ss-tip fixed z-[9999] whitespace-pre-line pointer-events-none animate-fade-in ${card ? 'card max-w-4xl' : 'max-w-sm'}`}
         style={{ left: 0, top: 0, visibility: 'hidden' }}
       >
         {content}

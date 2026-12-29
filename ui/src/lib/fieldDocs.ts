@@ -382,7 +382,7 @@ export const fieldDocs: Record<string, FieldDoc> = {
   },
   git_root: {
     description:
-      'Directory that "skillshare commit/push/pull" version-controls. "skills" (default) tracks only the skills source; "agents" and "extras" track those sources; "root" tracks the whole skillshare base directory (skills, agents, and extras together, excluding config.yaml). Changing this does NOT move an existing repository — re-run "skillshare init" or move .git yourself.',
+      'Directory that "skillshare commit/push/pull" version-controls. "skills" (default) tracks only the skills source; "agents" and "extras" track those sources; "root" tracks the whole skillshare base directory (skills, agents, and extras together, excluding config.yaml). Changing this does NOT move an existing repository — to start a new one, run "skillshare init --git-root <scope>" (from "root", see "Changing the scope after init" in config docs). To keep history, leave git_root where it is.',
     type: 'string',
     allowedValues: ['skills', 'agents', 'extras', 'root'],
     example: 'git_root: root',
@@ -621,7 +621,7 @@ export const fieldDocs: Record<string, FieldDoc> = {
   // --- Backup ---
   backup: {
     description:
-      'Retention limits for target folder backups. Backups older than 30 days are always removed.',
+      'Retention limits for target folder backups. Backups older than 30 days are always removed, except the newest one.',
     type: 'object',
     example: 'backup:\n  max_count: 20\n  max_size_mb: 1000',
   },

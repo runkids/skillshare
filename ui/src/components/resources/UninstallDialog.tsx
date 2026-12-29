@@ -13,7 +13,7 @@ import {
 import { api } from '../../api/client';
 import type { BatchUninstallItemResult, Skill } from '../../api/client';
 import { clearAuditCache } from '../../lib/auditCache';
-import { formatTrackedRepoName } from '../../lib/resourceNames';
+import { formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
 import {
   countLabel,
   descendantCount,
@@ -50,12 +50,12 @@ export function UninstallDialog({
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<BatchUninstallItemResult[] | null>(null);
 
-  // Followed folders and agents are removed one skill at a time.
+  // Followed folders are removed one skill at a time.
   const repos = new Map<string, number>();
   const singles: Skill[] = [];
   for (const s of selection) {
-    const repo = kind === 'skill' && !sourceLinkOf(s) ? repoOf(s) : undefined;
-    if (repo) repos.set(repo, all.filter((x) => repoOf(x) === repo).length);
+    const repo = sourceLinkOf(s) ? undefined : repoOf(s);
+    if (repo) repos.set(repo, all.filter((x) => x.kind === kind && repoOf(x) === repo).length);
     else singles.push(s);
   }
   // A skill's folder holds its nested skills, so they go to the trash with it. Callers may pass agents in `all` too.
@@ -63,9 +63,11 @@ export function UninstallDialog({
   // A linked folder's root is only ever unlinked, never trashed, so its nested skills are removed one by one.
   const holds = (s: Skill) => sourceLinkOf(s)?.name !== s.relPath;
   const tops = kind === 'skill' ? outermost(singles, singles.filter(holds)) : singles;
-  const inside = new Map(tops.map((s) => [s.flatName, holds(s) ? descendantCount(s, skills) : 0]));
+  const inside = new Map(
+    tops.map((s) => [resourceId(s), holds(s) ? descendantCount(s, skills) : 0]),
+  );
   const nestedCount = [...inside.values()].reduce((a, b) => a + b, 0);
-  const names = [...repos.keys(), ...tops.map((s) => s.flatName)];
+  const names = [...repos.keys(), ...tops.map(resourceId)];
   const removedCount = tops.length + nestedCount + [...repos.values()].reduce((a, b) => a + b, 0);
 
   const run = async (targets: string[], withForce: boolean) => {
@@ -185,20 +187,20 @@ export function UninstallDialog({
               <GitBranch size={15} className="shrink-0 text-ink-2" />
               <span className="nm m flex-1 truncate">{formatTrackedRepoName(repo)}</span>
               <span className="text-xs text-ink-3">
-                {t('resources.uninstall.wholeRepo', { what: countLabel(t, 'skill', n) })}
+                {t('resources.uninstall.wholeRepo', { what: countLabel(t, kind, n) })}
               </span>
             </div>
           ))}
           {tops.map((s) => (
-            <div key={s.flatName} className="ss-r !min-h-[42px]">
+            <div key={resourceId(s)} className="ss-r !min-h-[42px]">
               <span className={`ss-cat sm ${kind}`}>
                 {kind === 'agent' ? <Bot size={14} /> : <Puzzle size={14} />}
               </span>
               <span className="nm m flex-1 truncate">{s.name}</span>
-              {inside.get(s.flatName)! > 0 && (
+              {inside.get(resourceId(s))! > 0 && (
                 <span className="shrink-0 text-xs text-ink-3">
                   {t('resources.uninstall.inside', {
-                    what: countLabel(t, kind, inside.get(s.flatName)!),
+                    what: countLabel(t, kind, inside.get(resourceId(s))!),
                   })}
                 </span>
               )}
@@ -209,7 +211,13 @@ export function UninstallDialog({
         {repos.size > 0 && (
           <div className="ss-note warn">
             <TriangleAlert size={16} />
-            <div className="flex-1">{t('resources.uninstall.repoNote')}</div>
+            <div className="flex-1">
+              {t(
+                kind === 'agent'
+                  ? 'resources.uninstall.agentRepoNote'
+                  : 'resources.uninstall.repoNote',
+              )}
+            </div>
           </div>
         )}
         {nestedCount > 0 && (

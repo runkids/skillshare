@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -21,13 +22,14 @@ func (s *Server) memoryRoot() (string, error) {
 
 func writeMemoryError(w http.ResponseWriter, err error) {
 	status, code := http.StatusBadRequest, "memory_invalid"
-	if errors.Is(err, memory.ErrConflict) {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		status, code = http.StatusServiceUnavailable, "memory_busy"
+	case errors.Is(err, memory.ErrConflict):
 		status, code = http.StatusConflict, "memory_conflict"
-	}
-	if errors.Is(err, os.ErrExist) {
+	case errors.Is(err, os.ErrExist):
 		status, code = http.StatusConflict, "memory_destination_exists"
-	}
-	if os.IsNotExist(err) {
+	case os.IsNotExist(err):
 		status, code = http.StatusNotFound, "memory_not_found"
 	}
 	writeCodedError(w, status, code, err.Error(), map[string]string{})
@@ -41,20 +43,12 @@ func (s *Server) handleMemoryNotes(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	notes, err := memory.List(root, r.URL.Query().Get("search"))
+	notes, all, err := memory.ListWithReplacements(root, r.URL.Query().Get("search"))
 	if err != nil {
 		writeMemoryError(w, err)
 		return
 	}
 	_, initialized, _ := memory.Extra(s.extrasConfig())
-	all := notes
-	if r.URL.Query().Get("search") != "" {
-		all, err = memory.List(root, "")
-		if err != nil {
-			writeMemoryError(w, err)
-			return
-		}
-	}
 	for _, path := range []string{"INDEX.md", "LEARNED.md"} {
 		initialized = initialized && slices.ContainsFunc(all, func(note memory.Note) bool {
 			return note.Path == path && note.Invalid == ""
@@ -84,6 +78,8 @@ func (s *Server) handleMemoryRecent(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleMemoryIndex(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	var body struct {
+		DryRun  bool   `json:"dry_run"`
+		Token   string `json:"token"`
 		Path    string `json:"path"`
 		Version string `json:"version"`
 	}
@@ -100,7 +96,22 @@ func (s *Server) handleMemoryIndex(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	note, err := memory.LinkFromIndex(root, body.Path, body.Version)
+	plan, err := memory.PlanIndexLink(root, body.Path, body.Version)
+	if err == nil && body.Token != "" && body.Token != plan.Token {
+		err = memory.ErrConflict
+	}
+	if body.DryRun {
+		if err != nil {
+			writeMemoryError(w, err)
+			return
+		}
+		writeJSON(w, plan)
+		return
+	}
+	var note memory.Note
+	if err == nil {
+		note, err = memory.Write(root, "INDEX.md", plan.After, body.Version)
+	}
 	if err != nil {
 		s.writeOpsLog("memory-index", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
 		writeMemoryError(w, err)

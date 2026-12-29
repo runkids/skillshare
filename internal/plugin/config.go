@@ -25,11 +25,15 @@ type document struct {
 }
 
 func (s *Service) load() (*document, error) {
+	return s.loadFor(Request{})
+}
+
+func (s *Service) loadFor(r Request) (*document, error) {
 	raw, err := os.ReadFile(s.ConfigPath)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	d, err := decodeDocument(raw, s.accountAgents())
+	d, err := decodeBindings(raw, s.accountAgents(), r.Action == "remove")
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +82,10 @@ func Validate(raw []byte, accounts map[string]string) error {
 // decodeDocument reads the plugin section. accounts maps each account to its Agent, or to
 // "" where only the names are known.
 func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
+	return decodeBindings(raw, accounts, false)
+}
+
+func decodeBindings(raw []byte, accounts map[string]string, removing bool) (*document, error) {
 	d := &document{raw: raw, packages: map[string]Package{}}
 	content := raw
 	if len(content) == 0 {
@@ -153,6 +161,9 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 			p.Bindings[target] = b
 			agent, account := accounts[target]
 			if !account && !slices.Contains(Targets, target) {
+				if removing {
+					continue
+				}
 				return nil, fmt.Errorf("invalid plugin binding for %s", name)
 			}
 			if !account {
@@ -194,6 +205,9 @@ func decodeDocument(raw []byte, accounts map[string]string) (*document, error) {
 			if !account {
 				agent = target
 				if !slices.Contains(Targets, target) {
+					if removing {
+						continue
+					}
 					return nil, fmt.Errorf("invalid plugin binding for %s", name)
 				}
 			}
@@ -338,4 +352,29 @@ func (s *Service) save(d *document) error {
 		d.raw = data
 	}
 	return err
+}
+
+// ReferenceWarning finds account bindings in both versions of the shared config,
+// even if another account has already been removed.
+func ReferenceWarning(configPath, target string) string {
+	raw, err := os.ReadFile(configPath)
+	var cfg struct {
+		Plugins struct {
+			Packages map[string]struct{ Bindings map[string]yaml.Node }
+		}
+	}
+	if err != nil || yaml.Unmarshal(raw, &cfg) != nil {
+		return ""
+	}
+	var refs []string
+	for name, p := range cfg.Plugins.Packages {
+		if _, ok := p.Bindings[target]; ok {
+			refs = append(refs, fmt.Sprintf("config.yaml plugins.packages.%s.bindings", name))
+		}
+	}
+	if len(refs) == 0 {
+		return ""
+	}
+	slices.Sort(refs)
+	return fmt.Sprintf("Plugin bindings still reference %s: %s. Run skillshare plugin remove <package> --target %s -g for each binding.", target, strings.Join(refs, ", "), target)
 }

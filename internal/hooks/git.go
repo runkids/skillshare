@@ -16,7 +16,7 @@ func (pl *planner) collectGitRetired(d *desired, state ledger) {
 	seen := map[string]bool{}
 	for _, key := range sortedKeys(state.Records) {
 		r := state.Records[key]
-		if r.Target != "git" || r.Owner != pl.source.ConfigPath || seen[r.Root] {
+		if r.Target != "git" || r.Owner != pl.source.ConfigPath || seen[r.Root] || d.missing[r.Root] {
 			continue
 		}
 		seen[r.Root] = true

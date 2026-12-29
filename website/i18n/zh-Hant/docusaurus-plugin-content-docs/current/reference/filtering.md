@@ -15,8 +15,8 @@ sidebar_position: 3
 | Layer | Scope | Where to set | Syntax | Evaluated at |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | 對所有 targets 隱藏 | Source 目錄或 tracked repo 根目錄 | [gitignore](https://git-scm.com/docs/gitignore) | Discovery（探索階段） |
-| SKILL.md `metadata.targets` | 將 skills 限制在列出的 targets | 每個 skill 的 frontmatter | YAML list | Sync（於 discovery 階段解析） |
-| Agent `targets` | 將 agent 限制在列出的 targets | 每個 agent 的 frontmatter | YAML list | Sync（於 discovery 階段解析） |
+| SKILL.md `metadata.targets` | 將 skills 限制在列出的 targets | 每個 skill 的 frontmatter | 名稱或 YAML 清單 | Sync（於 discovery 階段解析） |
+| Agent `targets` | 將 agent 限制在列出的 targets | 每個 agent 的 frontmatter | 名稱或 YAML 清單 | Sync（於 discovery 階段解析） |
 | Target include/exclude | 依 target、依資源 | `config.yaml` 或 CLI flags | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob | Sync |
 
 :::note Sync mode 注意事項
@@ -54,6 +54,8 @@ sidebar_position: 3
 
 ## SKILL.md targets 欄位 {#skillmd-targets-field}
 
+`targets: cursor` 等同於 `targets: [cursor]`。在 merge 和 copy 模式下，若偵測到 Skill 或 Agent 的 `targets` 無法解析，或設為 `targets: ["*"]`，同步時會顯示警告，保留既有項目，暫停新增。symlink 模式會連結整個目錄。
+
 **格式：** 可放在頂層，或巢狀於 `metadata` 之下：
 
 ```yaml
@@ -67,9 +69,9 @@ targets: [claude, cursor]
 
 **行為：** 白名單機制 — 該 skill 只會 sync 到列出的 targets。省略此欄位表示 sync 到所有 targets。若 `metadata.targets` 與頂層的 `targets` 同時存在，以 `metadata.targets` 為準。
 
-**Tracked repos：** tracked repo 內的 skill 也可以把 targets 放在 source 的 `.metadata.json`（`target_overrides`，早期的 dashboard 會寫入），而不是它的 SKILL.md，因此 clone 保持乾淨，`update` 也能照常運作。這個設定優先於 skill 的 `metadata.targets`；其中的空清單表示所有 target。
+**已安裝的技能與 tracked repo**  Dashboard 的選擇優先於 `metadata.targets`，更新後仍會保留，且不修改 `SKILL.md`。來源的 `.metadata.json` 用 `installed_targets` 儲存已安裝技能的設定，並用 `target_overrides` 儲存 tracked repo 內技能的設定。空清單代表允許所有 target。
 
-**Dashboard 編輯：** Skills 頁面 [target 開關](/docs/reference/commands/ui)中的 **Remove the targets limit** 只會移除檔案 frontmatter 裡的 `targets` 那幾行（對於 tracked repo 內的 skill，則改為把覆寫設為空清單）；其他欄位、換行格式與內文都維持原樣。frontmatter 的寫法無法這樣安全編輯時，dashboard 會拒絕並保持檔案不變，例如 frontmatter 前面有其他文字、`---` 行有縮排或缺少結尾的 `---` 行、`metadata` 是 YAML alias 或含有非字串的 key、最外層 mapping 整個縮排，或 flow 寫法的 `metadata: {...}` 裡 target 清單不是 `[a, b]` 這種形式。遇到這種情況，請直接在檔案中編輯 `targets`。
+**Dashboard 編輯：** Skills 頁面 [target 開關](/docs/reference/commands/ui)中的 **Remove the targets limit** 只會移除檔案 frontmatter 裡的 `targets` 那幾行（對於已安裝或位於 tracked repo 內的 skill，則改為把覆寫設為空清單）；其他欄位、換行格式與內文都維持原樣。frontmatter 的寫法無法這樣安全編輯時，dashboard 會拒絕並保持檔案不變，例如 frontmatter 前面有其他文字、`---` 行有縮排或缺少結尾的 `---` 行、`metadata` 是 YAML alias 或含有非字串的 key、最外層 mapping 整個縮排，或 flow 寫法的 `metadata: {...}` 裡 target 清單不是 `[a, b]` 這種形式。遇到這種情況，請直接在檔案中編輯 `targets`。
 
 ### Tracked repo 中的 Agent 專用變體 {#agent-specific-variants-in-tracked-repositories}
 
@@ -94,7 +96,7 @@ _team/internal/skills/codex/review/SKILL.md
 
 📖 [Skill format — targets field](/docs/understand/skill-format#targets)
 
-**Agents** 透過 agent frontmatter 中頂層的 `targets` 清單，支援相同的白名單機制。沒有此欄位的 agent 會 sync 到每一個支援 agent 的 target。參見 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
+**Agents** 透過 agent frontmatter 中頂層的 `targets` 欄位，支援相同的白名單機制。沒有此欄位的 agent 會 sync 到每一個支援 agent 的 target。參見 [Agents — Agent File Format](/docs/understand/agents#agent-file-format)。
 
 ## Target include/exclude 篩選器 {#target-includeexclude-filters}
 
@@ -114,7 +116,7 @@ skillshare target claude --remove-agent-include "team-*"
 
 **儲存位置：** `config.yaml` 中的 `targets.<name>.include` / `targets.<name>.exclude`（skills 用），以及 `targets.<name>.agents.include` / `targets.<name>.agents.exclude`（agents 用）。
 
-**語法：** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 模式，比對的是扁平化後的資源名稱。Skills 使用扁平化的 skill 名稱（例如 `_team__frontend__ui`）；agents 使用扁平化的 `.md` 檔名。
+**語法：** Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) glob 模式，比對的是扁平化後的資源名稱。Skills 使用扁平化的 skill 名稱（例如 `_team__frontend__ui`）；agents 使用去掉 `.md` 的扁平化檔名（例如 `team/beta.md` 對應 `team__beta`）。
 
 | Supported | Not supported |
 |-----------|--------------|

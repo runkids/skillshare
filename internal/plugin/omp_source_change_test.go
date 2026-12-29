@@ -31,18 +31,28 @@ func ompSourceChangeFixture(t *testing.T, project bool, module string, cachedCat
 // the scope's plugin folder.
 func ompFake(t *testing.T, project bool, cachedCatalog ...string) (*Service, string, func(id, snapshot, catalogPath string), func()) {
 	t.Helper()
+	return ompProfileFake(t, project, "", cachedCatalog...)
+}
+
+// ompProfileFake is ompFake with a named profile selected, "" for the default one.
+func ompProfileFake(t *testing.T, project bool, profile string, cachedCatalog ...string) (*Service, string, func(id, snapshot, catalogPath string), func()) {
+	t.Helper()
 	agents := &fakeAgents{version: "1.0.0"}
 	s := agents.service(t)
 	for _, key := range []string{"XDG_DATA_HOME", "PI_CONFIG_DIR", "PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE"} {
 		t.Setenv(key, "")
 	}
 	root := filepath.Join(os.Getenv("HOME"), ".omp", "plugins")
+	if profile != "" {
+		t.Setenv("OMP_PROFILE", profile)
+		root = filepath.Join(os.Getenv("HOME"), ".omp", "profiles", profile, "plugins")
+	}
+	cacheRoot := filepath.Join(root, "cache", "plugins")
 	if project {
 		s.ProjectRoot = filepath.Join(os.Getenv("HOME"), "project")
 		s.ConfigPath = filepath.Join(s.ProjectRoot, ".skillshare", "config.yaml")
 		root = filepath.Join(s.ProjectRoot, ".omp", "plugins")
 	}
-	cacheRoot := filepath.Join(os.Getenv("HOME"), ".omp", "plugins", "cache", "plugins")
 	install := func(id, snapshot, catalogPath string) {
 		t.Helper()
 		content := filepath.Join(snapshot, "content")

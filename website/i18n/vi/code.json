@@ -1,0 +1,98 @@
+{
+  "home.desktop.get": {
+    "message": "Tải ứng dụng desktop",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.cliGuide": {
+    "message": "Bắt đầu nhanh với CLI",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.platforms": {
+    "message": "macOS (Apple Silicon) · Windows · Linux",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.title": {
+    "message": "Bắt đầu với ứng dụng desktop.",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.summary": {
+    "message": "Quản lý skills, agents, MCP và hooks trong một cửa sổ desktop. Lần đầu mở, ứng dụng sẽ hướng dẫn bạn thiết lập CLI, chọn công cụ AI và chạy lần sync đầu tiên.",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.homebrew": {
+    "message": "Cài trên macOS bằng Homebrew:",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.download": {
+    "message": "Tải bộ cài đặt",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.installGuide": {
+    "message": "Hướng dẫn cài đặt",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.desktop.cliAlternative": {
+    "message": "Thích dùng terminal hơn? Hãy cài CLI.",
+    "description": "Desktop app promotion on the homepage"
+  },
+  "home.hero.title": {
+    "message": "Môi trường lập trình AI của bạn,",
+    "description": "Homepage product positioning"
+  },
+  "home.hero.everywhere": {
+    "message": "ở mọi nơi.",
+    "description": "Homepage product positioning"
+  },
+  "home.hero.summary": {
+    "message": "Quản lý skills, agents, rules, MCP connections và hooks tại một nơi duy nhất.",
+    "description": "Homepage product positioning"
+  },
+  "home.hero.tools": {
+    "message": "Dành cho Claude Code, Codex, Pi, OpenCode và nhiều công cụ khác.",
+    "description": "Homepage product positioning"
+  },
+  "home.board.preview": {
+    "message": "xem trước sync skill",
+    "description": "Homepage product positioning"
+  },
+  "home.features.title": {
+    "message": "Không chỉ là skills.",
+    "description": "Homepage product positioning"
+  },
+  "home.features.subtitle": {
+    "message": "Phần còn lại của môi trường lập trình AI của bạn.",
+    "description": "Homepage product positioning"
+  },
+  "home.features.summary": {
+    "message": "Quản lý agents, rules, MCP connections, hooks và plugins cùng với skills của bạn. Tìm đúng lệnh cho việc cần làm.",
+    "description": "Homepage product positioning"
+  },
+  "home.features.open": {
+    "message": "Khám phá tính năng",
+    "description": "Homepage product positioning"
+  },
+  "home.cta.title": {
+    "message": "Đổi công cụ. Giữ nguyên môi trường.",
+    "description": "Homepage product positioning"
+  },
+  "home.cta.summary": {
+    "message": "Miễn phí và mã nguồn mở. Quản lý môi trường của bạn ngay trên máy, bằng ứng dụng desktop hoặc CLI.",
+    "description": "Homepage product positioning"
+  },
+  "home.meta.title": {
+    "message": "Trình quản lý môi trường lập trình AI — Skills, Agents, MCP & Hooks",
+    "description": "Homepage product positioning"
+  },
+  "home.meta.description": {
+    "message": "Môi trường lập trình AI của bạn, ở mọi nơi. Quản lý skills, agents, rules, MCP connections và hooks tại một nơi duy nhất, bằng ứng dụng desktop hoặc CLI.",
+    "description": "Homepage product positioning"
+  },
+  "home.demo.label": {
+    "message": "Demo Skillshare: chỉnh sửa một lần, sync giữa các công cụ lập trình AI",
+    "description": "Homepage product demo"
+  },
+  "home.demo.download": {
+    "message": "Tải video demo",
+    "description": "Homepage product demo"
+  }
+}

@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-이미 존재하는 skill은 자동으로 건너뜁니다. project mode에서는 설치된 커밋이 lockfile과 다른 skill은 건너뛰는 대신 고정된 커밋으로 이동됩니다.
+이미 존재하는 skill은 자동으로 건너뜁니다. project mode에서는 설치된 커밋이 lockfile과 다른 skill은 건너뛰는 대신 고정된 커밋으로 이동됩니다. 직접 변경한 skill과 설치 기록이 없는 폴더(예: 직접 작성한 skill)는 그대로 둡니다. [Lockfile](./project-skills.md#lockfile)을 참고하세요.
 
 ### 자동 조정(Reconciliation)
 
@@ -84,7 +84,7 @@ Global tracked 선언과 감사 승인 기록은 checkout이 없어도 유지되
 
 이후 `install`이나 reconcile이 해당 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화됩니다. 그 뒤에는 일반 uninstall이 적용되어 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크는 이 탐색 대상이 아닙니다.
 
-Project mode에서는 로컬 설치 기록이 없는 config 선언이 유지되어 새로 clone한 곳에서 `skillshare install -p`로 설치할 수 있습니다.
+Project mode에서는 로컬 설치 기록이 없는 config 선언이 유지되어 새로 clone한 곳에서 `skillshare install -p`로 설치할 수 있습니다. `skillshare uninstall <name> -p`로 [제거할 수 있습니다](../reference/commands/uninstall.md#skills-without-a-folder).
 
 ## Skill 항목 필드
 
