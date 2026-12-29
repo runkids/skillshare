@@ -238,7 +238,7 @@ JSON エントリは、そのファイル自体のインデントに合わせて
 - Claude Desktop のファイル sync は macOS と Windows で **stdio のみ**に対応します。
   ディレクトリは macOS では `~/Library/Application Support/Claude`、
   Windows では `%APPDATA%/Claude` です。リモートコネクタはアプリケーション内で設定してください。
-- Cline の同期は、VS Code 拡張機能、CLI、SDK が共有する設定ファイルに書き込みます（下の Cline の注記を参照）。そのため、Skillshare がその共有設定ファイルに書き込む場合、`cline` に同期したサーバーは Cline CLI にも届きます。他の IDE の個別の Cline プロファイルは対象外です。
+- Skillshare が Cline の共有設定ファイルに書き込む場合、`cline` に同期したサーバーは Cline CLI でも利用できます。旧 VS Code 設定ファイルについては、下の Cline の注記を参照してください。他の IDE の個別の Cline プロファイルは対象外です。
 - Copilot CLI のエントリには `tools` が書き込まれます。[ツールポリシー](#tool-policy)が許可する完全一致のツール名で、それがなければ `["*"]` です。インポートでは `tools` をポリシーに読み戻します。project の `.mcp.json` が存在する場合、Copilot はその ファイルを `.github/mcp.json` より先に読み込むため sync は停止します。先にファイルを統合してください。
   project mode で Claude Code と Copilot CLI を同時に選択することも、いずれかのファイルを書き込む前にブロックされます。これらのクライアントの一方には global mode を使ってください。
 - Gemini は Streamable HTTP に `httpUrl` を使用します。その `url` フィールドはレガシーな SSE を意味し、インポート時に拒否されます。Cline は `type: streamableHttp` を、Goose は
