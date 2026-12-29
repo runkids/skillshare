@@ -130,6 +130,8 @@ skillshare sync -f           # 短縮形
 
 ### JSON 出力
 
+登録済みのプロジェクトフォルダーが見つからない場合、グローバルモードの `sync` と `sync --all` は `--dry-run` 時も含め、スキップした件数をトップレベルの `warnings` 配列に記録します。
+
 ```bash
 skillshare sync --json
 ```

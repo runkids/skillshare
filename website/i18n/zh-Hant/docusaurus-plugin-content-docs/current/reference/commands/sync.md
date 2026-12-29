@@ -130,6 +130,8 @@ skillshare sync -f           # 簡寫
 
 ### JSON 輸出
 
+若找不到已註冊的專案資料夾，全域模式下的 `sync` 和 `sync --all` 會在頂層 `warnings` 陣列中列出略過的專案數量，使用 `--dry-run` 時也一樣。
+
 ```bash
 skillshare sync --json
 ```

@@ -143,6 +143,8 @@ skillshare sync -f           # 简写形式
 
 ### JSON 输出
 
+如果找不到已注册的项目文件夹，全局模式下的 `sync` 和 `sync --all` 会在顶层 `warnings` 数组中列出跳过的项目数量，使用 `--dry-run` 时也一样。
+
 ```bash
 skillshare sync --json
 ```
