@@ -481,6 +481,77 @@ func TestSyncExtra_DryRun(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_DryRunDanglingParent(t *testing.T) {
+	for _, earlier := range []bool{false, true} {
+		files := map[string]string{"docs/api/guide.md": "guide"}
+		if earlier {
+			files["assets/index.md"] = "index"
+		}
+		src, tgt := setupExtrasTest(t, files)
+		link := filepath.Join(tgt, "docs")
+		dest := filepath.Join(tgt, "assets")
+		// Windows needs an existing directory to create a directory link.
+		if err := os.Mkdir(dest, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(dest, link); err != nil {
+			t.Skipf("cannot create directory link: %v", err)
+		}
+		if err := os.Remove(dest); err != nil {
+			t.Fatal(err)
+		}
+		preview, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: true})
+		if err != nil || len(preview.Errors) != 0 || len(preview.Warnings) != 1 || !strings.Contains(preview.Warnings[0], "docs") {
+			t.Errorf("earlier=%v: preview %+v, %v", earlier, preview, err)
+		}
+		if _, err := os.Stat(dest); !os.IsNotExist(err) {
+			t.Fatalf("preview created the link destination: %v", err)
+		}
+		applied, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || (len(applied.Errors) == 0) != earlier {
+			t.Errorf("earlier=%v: apply %+v, %v", earlier, applied, err)
+		}
+	}
+}
+
+func TestSyncExtra_DryRunBlockedParent(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, dir string
+		spec            *ExtensionSpec
+	}{
+		{"copy", "copy", "docs", nil},
+		{"nested", "copy", "docs/api", nil},
+		{"merge", "merge", "docs", nil},
+		{"extension", "copy", "docs", &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rel := filepath.Join(tc.dir, "guide.md")
+			src, tgt := setupExtrasTest(t, map[string]string{rel: "guide", "other.md": "other"})
+			blocker := filepath.Join(tgt, "docs")
+			if err := os.WriteFile(blocker, []byte("local"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			for _, dryRun := range []bool{true, false} {
+				result, err := syncExtraDir(src, tgt, tc.mode, config.ExtraTargetConfig{}, tc.spec, ExtraSyncOptions{DryRun: dryRun})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 0 || len(result.Errors) != 1 || !strings.HasPrefix(result.Errors[0], rel+":") {
+					t.Errorf("dryRun=%v: unexpected result %+v", dryRun, result)
+				}
+				if data, err := os.ReadFile(blocker); err != nil || string(data) != "local" {
+					t.Fatalf("dryRun=%v: blocker changed: %q, %v", dryRun, data, err)
+				}
+				if dryRun {
+					if entries, err := os.ReadDir(tgt); err != nil || len(entries) != 1 {
+						t.Fatalf("preview changed target: %v, %v", entries, err)
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestSyncExtraTransform_DryRunConflict verifies that a transform-mode dry-run
 // reports an existing target (under the transformed name agent.md → agent.toml)
 // as a skip that needs --force, instead of claiming it would sync. The dry-run

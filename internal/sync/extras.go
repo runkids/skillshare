@@ -234,6 +234,13 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			continue
 		}
 
+		if dryRun && !left {
+			if err := result.previewExtraParent(tgtFile); err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("%s: create target dir: %v", rel, err))
+				continue
+			}
+		}
+
 		// Dry-run reports the outcome without spawning the extension and without
 		// touching the filesystem. The transformed output can only be produced by
 		// a subprocess, and a preview must never execute arbitrary extension code,
@@ -577,6 +584,12 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			continue
 		}
 
+		if dryRun {
+			if err := result.previewExtraParent(tgtFile); err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("%s: failed to create parent dir: %v", rel, err))
+				continue
+			}
+		}
 		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, sourcePath, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, syncErr))
