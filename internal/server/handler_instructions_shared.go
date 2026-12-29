@@ -96,7 +96,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		if !ok {
 			continue
 		}
-		it = config.WithSharedReaders(name, it, s.cfg.Targets)
+		it = s.withInstructionReaders(name, it, true)
 		t := sharedInstructionsTarget{Name: name, Path: it.Path, Import: it.Import, NoImport: it.NoImport, MaxChars: it.MaxChars}
 		if _, found := s.cfg.Targets[it.SameAs]; found {
 			t.SameAs = it.SameAs
@@ -108,7 +108,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		out = append(out, t)
 	}
 	for _, r := range s.instructionRiders() {
-		r.InstructionsTarget = config.WithSharedReaders(r.Name, r.InstructionsTarget, s.cfg.Targets)
+		r.InstructionsTarget = s.withInstructionReaders(r.Name, r.InstructionsTarget, true)
 		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, NoImport: r.NoImport, MaxChars: r.MaxChars, RiderOf: r.Via}
 		_, err := os.Stat(r.Path)
 		t.Exists = err == nil
@@ -371,7 +371,7 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 // assignTarget attaches exactly want to the named target. Callers must hold
 // s.mu and save the config afterwards.
 func (s *Server) assignTarget(name string, want []string, mode string, warnings ...*[]syncpkg.FileWarning) error {
-	it, found, ok := s.targetInstructions(name)
+	it, found, ok := s.resolveTargetInstructions(name, true)
 	if !found {
 		return fmt.Errorf("target not found: %s", name)
 	}
@@ -421,7 +421,7 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	planned := s.cfg.Extras
 	changes := []instructionChange{}
 	for _, name := range body.Targets {
-		it, found, ok := s.targetInstructions(name)
+		it, found, ok := s.resolveTargetInstructions(name, true)
 		if !found || !ok {
 			writeCodedError(w, http.StatusBadRequest, "instructions_no_file", "target has no instruction file: "+name, map[string]string{"target": name})
 			return

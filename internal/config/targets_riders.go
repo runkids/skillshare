@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+
+	"skillshare/internal/utils"
 )
 
 // InstructionsRider is a built-in target that is not configured but reads
@@ -21,8 +23,12 @@ type InstructionsRider struct {
 
 // WithSharedReaders lists other readers of a global instruction file and
 // disables imports if any reader would see only the import line.
-func WithSharedReaders(target string, it InstructionsTarget, targets map[string]TargetConfig) InstructionsTarget {
-	info, _ := os.Stat(it.Path)
+func WithSharedReaders(target string, it InstructionsTarget, targets map[string]TargetConfig, replaceLink bool) InstructionsTarget {
+	stat := os.Stat
+	if replaceLink {
+		stat = os.Lstat
+	}
+	info, _ := stat(it.Path)
 	it.ReadBy = nil
 	add := func(name string, other InstructionsTarget) {
 		if name == target {
@@ -32,8 +38,7 @@ func WithSharedReaders(target string, it InstructionsTarget, targets map[string]
 			if info == nil {
 				return
 			}
-			fi, err := os.Stat(other.Path)
-			if err != nil || !os.SameFile(info, fi) {
+			if !readsInstructionFile(other.Path, info) {
 				return
 			}
 		}
@@ -60,6 +65,16 @@ func WithSharedReaders(target string, it InstructionsTarget, targets map[string]
 	}
 	sort.Strings(it.ReadBy)
 	return it
+}
+
+// When sync replaces a managed link, only paths that pass through that
+// link change. A sibling link to the same shared source stays intact.
+func readsInstructionFile(path string, file os.FileInfo) bool {
+	if file.Mode()&os.ModeSymlink == 0 {
+		info, err := os.Stat(path)
+		return err == nil && os.SameFile(file, info)
+	}
+	return utils.GoesThrough(path, file)
 }
 
 // InstructionRiders returns the riders of a configured target in global mode,
