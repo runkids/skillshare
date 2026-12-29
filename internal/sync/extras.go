@@ -234,8 +234,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			continue
 		}
 
-		if dryRun {
-			if err := previewExtraParent(tgtFile); err != nil {
+		if dryRun && !left {
+			if err := result.previewExtraParent(tgtFile); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("%s: create target dir: %v", rel, err))
 				continue
 			}
@@ -584,6 +584,12 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			continue
 		}
 
+		if dryRun {
+			if err := result.previewExtraParent(tgtFile); err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("%s: failed to create parent dir: %v", rel, err))
+				continue
+			}
+		}
 		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, sourcePath, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, syncErr))
@@ -672,12 +678,6 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 	// Ensure parent directory exists
 	if !dryRun {
 		if err := os.MkdirAll(filepath.Dir(tgtFile), 0755); err != nil {
-			return 0, 0, fmt.Errorf("failed to create parent dir: %w", err)
-		}
-	}
-
-	if dryRun {
-		if err := previewExtraParent(tgtFile); err != nil {
 			return 0, 0, fmt.Errorf("failed to create parent dir: %w", err)
 		}
 	}

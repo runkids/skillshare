@@ -481,6 +481,39 @@ func TestSyncExtra_DryRun(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_DryRunDanglingParent(t *testing.T) {
+	for _, earlier := range []bool{false, true} {
+		files := map[string]string{"docs/api/guide.md": "guide"}
+		if earlier {
+			files["assets/index.md"] = "index"
+		}
+		src, tgt := setupExtrasTest(t, files)
+		link := filepath.Join(tgt, "docs")
+		dest := filepath.Join(tgt, "assets")
+		// Windows needs an existing directory to create a directory link.
+		if err := os.Mkdir(dest, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(dest, link); err != nil {
+			t.Skipf("cannot create directory link: %v", err)
+		}
+		if err := os.Remove(dest); err != nil {
+			t.Fatal(err)
+		}
+		preview, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: true})
+		if err != nil || len(preview.Errors) != 0 || len(preview.Warnings) != 1 || !strings.Contains(preview.Warnings[0], "docs") {
+			t.Errorf("earlier=%v: preview %+v, %v", earlier, preview, err)
+		}
+		if _, err := os.Stat(dest); !os.IsNotExist(err) {
+			t.Fatalf("preview created the link destination: %v", err)
+		}
+		applied, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || (len(applied.Errors) == 0) != earlier {
+			t.Errorf("earlier=%v: apply %+v, %v", earlier, applied, err)
+		}
+	}
+}
+
 func TestSyncExtra_DryRunBlockedParent(t *testing.T) {
 	for _, tc := range []struct {
 		name, mode, dir string
