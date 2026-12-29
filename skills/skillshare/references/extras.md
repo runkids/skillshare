@@ -136,6 +136,8 @@ Collect local (non-symlinked) files from a target back into the extras source di
 
 On a `flatten` target, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name.
 
+If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
+
 ```bash
 skillshare extras collect rules
 skillshare extras collect rules --from ~/.claude/rules --dry-run

@@ -402,6 +402,7 @@ extras:
 **Constraints:**
 - 仅适用于 `merge` 和 `copy` mode —— 不能与 `symlink` mode 一起使用
 - 使用 `collect` 时，target 顶层的文件会回到它所来自的 source 文件，使用新名称的文件会放在 source 根目录。如果有多个同名的 source 文件，且 `sync` 使用的是子目录中的那个，则编辑过的副本会被跳过并给出警告，使用 `--force` 也一样。target 子目录中的文件，如果 source 中已有同名文件，也是如此
+- 如果无法完整扫描 source，`collect` 会停止。即使使用 `--force`，也会跳过 source 中的符号链接。
 
 ---
 

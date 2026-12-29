@@ -402,6 +402,7 @@ extras:
 **限制：**
 - 只適用於 `merge` 與 `copy` 模式——無法與 `symlink` 模式一起使用
 - 使用 `collect` 時，target 最上層的檔案會回到它所來自的 source 檔案，使用新名稱的檔案則放在 source 根目錄。如果有多個同名的 source 檔案，且 `sync` 使用的是子目錄中的那個，則編輯過的副本會被略過並顯示警告，使用 `--force` 也一樣。target 子目錄中的檔案，如果 source 中已有同名檔案，也是如此
+- 如果無法完整掃描 source，`collect` 會停止。即使使用 `--force`，也會略過 source 中的符號連結。
 
 ---
 

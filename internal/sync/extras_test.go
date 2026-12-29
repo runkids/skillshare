@@ -1001,6 +1001,49 @@ func TestCollectExtraFiles_FlattenSkipsExisting(t *testing.T) {
 	}
 }
 
+func TestCollectExtraFiles_FlattenSourceLink(t *testing.T) {
+	for _, dangling := range []bool{false, true} {
+		src, dst := setupExtrasTest(t, map[string]string{"writing/other.md": "other"})
+		outside := filepath.Join(t.TempDir(), "outside")
+		if !dangling {
+			writeFile(t, outside, "original")
+		}
+		if err := os.Symlink(outside, filepath.Join(src, "writing", "guide.md")); err != nil {
+			t.Skipf("cannot create symlink: %v", err)
+		}
+		writeFile(t, filepath.Join(dst, "guide.md"), "revision")
+		for _, dry := range []bool{true, false} {
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: !dangling, DryRun: dry})
+			if err != nil || result.Collected != 0 || len(result.Errors) != 1 {
+				t.Errorf("dangling=%t dry=%t: %+v, %v", dangling, dry, result, err)
+			}
+		}
+		data, err := os.ReadFile(outside)
+		if (dangling && !os.IsNotExist(err)) || (!dangling && (err != nil || string(data) != "original")) {
+			t.Errorf("outside file changed: %q, %v", data, err)
+		}
+	}
+}
+
+func TestCollectExtraFiles_FlattenIncompleteSource(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"a/guide.md": "first", "b/guide.md": "second"})
+	writeFile(t, filepath.Join(dst, "guide.md"), "revision")
+	dir := filepath.Join(src, "a")
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0755)
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("cannot simulate unreadable directory")
+	}
+	if _, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true}); err == nil {
+		t.Error("expected incomplete source scan to fail")
+	}
+	if data, err := os.ReadFile(filepath.Join(src, "b", "guide.md")); err != nil || string(data) != "second" {
+		t.Fatalf("wrong source changed: %q, %v", data, err)
+	}
+}
+
 func TestCollectExtraFiles_FlattenResolvesSource(t *testing.T) {
 	for _, tc := range []struct {
 		name, content, want string
