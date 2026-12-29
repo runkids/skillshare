@@ -202,6 +202,7 @@ Nếu một skill hoặc tracked repo cập nhật thất bại, lệnh báo cá
 Tên skill hỗ trợ các mẫu glob (`*`, `?`, `[...]`) cho các thao tác theo đợt:
 
 ```bash
+skillshare update "core-*" -p           # Trong dự án, thử tên chính xác trước mẫu glob
 skillshare update "core-*"              # Cập nhật mọi skill khớp core-*
 skillshare update "_team-?"             # Ký tự đại diện một ký tự
 skillshare update "core-*" "util-*"     # Nhiều mẫu
