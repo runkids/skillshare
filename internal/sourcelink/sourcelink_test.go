@@ -264,3 +264,30 @@ func TestFindEntry(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateMissingSource(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "skills")
+	checkout := t.TempDir()
+	for _, tc := range []struct {
+		link, want string
+		targets    []string
+	}{
+		{link: "library", targets: []string{checkout}, want: "target overlaps sync target"},
+		{link: "a/b", want: "not a first-level name"},
+	} {
+		_, err := Create(source, tc.targets, checkout, tc.link)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("Create = %v, want %q", err, tc.want)
+		}
+		if _, err := os.Stat(source); !os.IsNotExist(err) {
+			t.Fatalf("expected source to stay absent after refusing %q, got %v", tc.link, err)
+		}
+	}
+
+	if _, err := Create(source, nil, checkout, "library"); err != nil {
+		t.Fatal(err)
+	}
+	if !utils.IsSymlinkOrJunction(filepath.Join(source, "library")) {
+		t.Fatal("missing library link")
+	}
+}
