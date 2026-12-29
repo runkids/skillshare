@@ -191,14 +191,15 @@ func downloadError(source *Source, err error) error {
 }
 
 // ErrLoginRefused is a download that failed with the login its own URL holds.
-// Git does not replace such a login with one from a credential helper, so its
+// Git does not replace its password with one from a credential helper, so the
 // usual advice cannot help.
 var ErrLoginRefused = errors.New("the login in the source URL did not work. To use your own access, install from the URL without the login; if it is already installed, repeat its options, such as --track or --into, and add --force")
 
 // NameRefusedLogin puts ErrLoginRefused before err, a failed download of
-// repoURL, when that is the reason.
+// repoURL, when that is the reason. With only a user name in the URL, git asks
+// a credential helper as usual.
 func NameRefusedLogin(repoURL string, err error) error {
-	if DeclaredSource(repoURL) == repoURL || !IsAuthError(err.Error()) {
+	if _, login := cutLogin(repoURL); !strings.Contains(login, ":") || !IsAuthError(err.Error()) {
 		return err
 	}
 	return fmt.Errorf("%w\n       %w", ErrLoginRefused, err)

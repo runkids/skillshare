@@ -990,6 +990,7 @@ func TestDownloadErrorNamesARefusedLogin(t *testing.T) {
 	}{
 		{"https://user:s3cret@github.com/o/r", refused, true},
 		{"https://github.com/o/r", refused, false},
+		{"https://org@dev.azure.com/org/p/_git/r", refused, false},
 		{"https://user:s3cret@github.com/o/r", other, false},
 	} {
 		got := downloadError(&Source{Raw: tt.raw}, tt.err).Error()

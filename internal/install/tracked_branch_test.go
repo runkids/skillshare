@@ -52,3 +52,36 @@ func TestOffTrackedBranch(t *testing.T) {
 		t.Errorf("detached reason = %q", got)
 	}
 }
+
+// A replaced skills repo is recorded with its new source at once. An agent repo
+// is recorded by RecordTrackedAgentRepo, which leaves out the default branch.
+func TestInstallTrackedRepo_ReplacedRecord(t *testing.T) {
+	repo := initTestRepo(t)
+	writeRepoFile(t, repo, "x/SKILL.md", "---\nname: x\n---\n# x\n")
+	writeRepoFile(t, repo, "agents/a.md", "---\nname: a\n---\n# a\n")
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "seed")
+	source, err := ParseSource(localFileURL(repo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[string]string{"skill": source.CloneURL, "agent": "old"} {
+		root := t.TempDir()
+		opts := InstallOptions{Name: "team", Kind: kind, SkipAudit: true}
+		if _, err := InstallTrackedRepo(source, root, opts); err != nil {
+			t.Fatal(err)
+		}
+		store := NewMetadataStore()
+		store.Set("_team", &MetadataEntry{Source: "old", Tracked: true, Kind: kind})
+		if err := store.Save(root); err != nil {
+			t.Fatal(err)
+		}
+		opts.Force = true
+		if _, err := InstallTrackedRepo(source, root, opts); err != nil {
+			t.Fatal(err)
+		}
+		if got := LoadMetadataOrNew(root).GetByPath("_team"); got == nil || got.Source != want {
+			t.Errorf("%s: record = %+v, want source %q", kind, got, want)
+		}
+	}
+}

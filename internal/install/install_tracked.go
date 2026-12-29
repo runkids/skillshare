@@ -317,7 +317,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
 	installed = true
-	if replacing && opts.Kind != "agent" { // agents record their repos themselves
+	if replacing && opts.Kind != "agent" { // RecordTrackedAgentRepo records those
 		if err := recordTrackedSource(sourceDir, destRel, source); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to record the new source: %v", err))
 		}
