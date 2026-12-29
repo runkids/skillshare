@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` 统计的是发现结果达到或超过当前阈值（`--threshold` 或配置项 `audit.block_threshold`；默认 `CRITICAL`）的 skills 数量。
+`Failed` 统计的是发现结果达到或超过当前阈值（`--threshold`、`--profile` 或配置项 `audit.block_threshold`；默认 `CRITICAL`）的 skills 数量。
 
 `Threats` 用简称展示所有发现结果的类别分布：`inj`（注入）、`exfil`（外泄）、`cred`（凭证）、`obfusc`（混淆）、`priv`（权限提升）、`integ`（完整性）、`struct`（结构）、`risk`（风险）。当没有任何发现结果时，此行会被省略。在终端输出中，每个类别都有对应的颜色编码。
 
@@ -186,6 +186,8 @@ audit:
 2. Project 配置（`.skillshare/config.yaml`）
 3. Global 配置（`~/.config/skillshare/config.yaml`）
 4. Profile 默认值
+
+`--profile` 只会让配置文件中的阈值更严格，不会放宽。即使有 `skillshare init` 写入的 `block_threshold: CRITICAL`，`--profile strict` 仍会阻止 HIGH 及以上；已经阻止 MEDIUM 及以上的配置则保持不变。写在配置文件里的 `profile` 不会改变写明的 `block_threshold`；若要始终阻止 HIGH 及以上，请设置 `block_threshold: HIGH`。
 
 ## 自动扫描
 

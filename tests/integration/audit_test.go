@@ -1751,6 +1751,10 @@ func TestAudit_ProfileStrict(t *testing.T) {
 	if payload.Summary.PolicyDedupe != "global" {
 		t.Fatalf("expected policyDedupe=global (strict default), got %s", payload.Summary.PolicyDedupe)
 	}
+
+	// init writes block_threshold: CRITICAL; the flag still blocks on HIGH.
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\naudit:\n  block_threshold: CRITICAL\n")
+	sb.RunCLI("audit", "high-only", "--profile", "strict").AssertExitCode(t, 1)
 }
 
 func TestAudit_ProfileDefault_NoChange(t *testing.T) {
