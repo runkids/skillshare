@@ -68,7 +68,7 @@ NO_COLOR=1 ss audit evil -g --respect-accepted --no-tui
 
 Expected:
 - exit_code: 0
-- regex: accepted earlier with --force
+- regex: accepted earlier
 
 ### 5. Markdown output marks accepted findings
 

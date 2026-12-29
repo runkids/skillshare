@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # hooks
 
-管理具名 hooks，将各 Agent 的原生定义同步到配置文件。Dashboard 的 **Hooks** 提供新增、编辑、导入、启用／停用、预览与同步；“目标”、“项目”、“同步”及“设置 → 备份”也有对应入口。**Hooks** 页面只有在浏览器通过 `localhost`、IP 地址或 trusted origin 打开 dashboard 时才能工作，参见 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
+管理具名 hooks，将各 Agent 的原生定义同步到配置文件。Dashboard 的 **Hooks** 提供新增、编辑、导入、启用／停用、预览与同步。其中的 **时间线** 标签页从左到右画出一次对话，每个设有 hooks 的 Agent 各占一条线：每个点显示该 Agent 对这个时间点的叫法（Claude Code 的 `PreToolUse` 在 Gemini CLI 中是 `BeforeTool`），以及在那里执行的 hooks。代码 Agent 与 Git 的 hooks 没有固定的时间点，因此列在线的旁边；窗口较窄时改为按时间点列出 hooks，选择其中一个即可编辑。在图上选择一个点可查看各个 hook 的 matcher、超时与命令并进行编辑；选择一个时间点可比较各 Agent 的叫法；选择 **播放一次对话** 则会逐一走过各个时间点，看出哪些 hooks 每次都执行、哪些要等 matcher 匹配。Hooks 在“目标”、“项目”、“同步”及“设置 → 备份”也有对应入口。**Hooks** 页面只有在浏览器通过 `localhost`、IP 地址或 trusted origin 打开 dashboard 时才能工作，参见 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
 hook 对话框在左侧列出各区块，每个区块显示其当前内容：**名称与描述**、**目标**，以及每个已勾选目标各一个区块，填写它要执行的内容。命令型目标还是空的、而另一个已勾选目标已有命令时，可以复制过来。如果 `matcher` 筛选条件无法沿用到接收目标，对话框会列出受影响的事件，并提供不带这些条件的复制选项。Claude Code 的 `Interrupt` 按中断来源（`user`、`session` 或 `system`）筛选，而不是按工具名称。Codex 的 `Interrupt` 不使用筛选条件。
 
@@ -227,7 +227,7 @@ command 脚本写入 `<config_dir>/hooks/skillshare/NAME/`。账号仅用于 glo
 
 ### Codex 信任 {#codex-trust}
 
-Codex 只运行已信任的用户级 hook，并把信任记录在同一目录的 `config.toml` 中：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。键是 hook 的位置，因此 Skillshare 新增或移动的 hook 一开始都未被信任，`codex exec` 会跳过它。
+Codex 只运行已信任的用户级 hook，并把信任记录在同一目录的 `config.toml` 中：`hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`。键是 hook 的位置，因此 Skillshare 新增或移动的 hook 一开始都未被信任，`codex exec` 会跳过它。移除或重新排列 hook 等改动使其他 hook 的位置变化时，Skillshare 会提醒你需要重新信任。
 
 ```bash
 skillshare hooks sync --trust -g
@@ -291,6 +291,8 @@ linked worktree 共享目标，每个 common directory 只声明一个非 bare �
 删除或禁用后的同步移除拥有的输出和 include，保留手动 include 与无关设置。
 restore 保留后来无关的编辑，不更改 source。Git binding 因共享文件而拒绝 `--keep-files`。
 
+移除设置过 Git hook 的 linked worktree 后，这些 hook 仍可能在仓库的其他 checkout 中运行，因此在这些 checkout 中，`hooks list -p` 和 `hooks sync -p` 会发出警告，指出生成文件和已不存在的 config。请先检查该文件，然后删除它以停止这些 hook；如需保留，请在 entry 文件中声明所有要保留的 hook，再运行 `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`。如果 config 仍然存在，只是在当前环境看不到（例如没有挂载进容器的 worktree），也会出现同样的警告。这时请保留该文件：删除它会让所有 checkout 的 hook 都停止。如果是移动了 worktree 或仓库，请改在新位置运行 `skillshare hooks sync <name> -p --replace`。
+
 config hook 与 hookdir script 可能都执行；迁移前手动检查重复。Git import、hookdir 识别、
 script mode、结构化 editor 和 doctor 留待后续 phase。生成 Windows 格式路径，但 Windows 执行未验证。
 
@@ -299,6 +301,8 @@ script mode、结构化 editor 和 doctor 留待后续 phase。生成 Windows �
 plan 保留实际的 `add`、`update`、`remove` 或 `unchanged` 操作，并通过 `inactiveReason` 单独报告无法执行的原因。已同步的 inactive 输出不计为待写入的更改。
 
 ## 项目、冲突与恢复
+
+如果 `hooks.projects` 列出的文件夹不存在，同步时会显示路径并跳过该文件夹，不会创建它。其他项目和全局条目仍会同步。文件夹回到原路径后，同步会恢复管理其中的条目。
 
 global 配置的 `hooks.projects` 将绝对项目路径映射到相同 Entry 格式的 `entries`，可在“项目 → Hooks”管理；在那里按 **停止管理这里的 hook** 会把该路径从 `hooks.projects` 移除，下次同步时会删除 Skillshare 写在其下的 hook。已有 `.skillshare/config.yaml` 的项目须使用 project scope；单个项目同步只处理该项目。
 

@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Trash2 } from 'lucide-react';
-import { hooksApi } from '../../api/hooks';
 import { useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
-import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import IconButton from '../IconButton';
 import HookBindingEditor from './HookBindingEditor';
+import { catalogQuery } from './hookCatalog';
 import { sameEvents } from './hooksImport';
 import type { HookEvents } from './hooksImport';
 import { bindingInvalid, bindingToDraft, checkBinding, draftToBinding } from './hooksView';
@@ -44,11 +43,7 @@ export default function HooksImportEditor({
   onRemove,
 }: Props) {
   const t = useT();
-  const { data: catalog } = useQuery({
-    queryKey: queryKeys.hooksCatalog,
-    queryFn: () => hooksApi.catalog(),
-    staleTime: Infinity,
-  });
+  const { data: catalog } = useQuery(catalogQuery);
   const [draft, setDraft] = useState(() => bindingToDraft(agent, { events }));
   const [tabsHost, setTabsHost] = useState<HTMLElement | null>(null);
   const check = checkBinding(agent, draft);

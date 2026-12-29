@@ -1128,6 +1128,29 @@ func TestDiscoverSourceSkills_DirOnlyRulesMatchSkillFolder(t *testing.T) {
 }
 
 // Folders skillshare left beside a skill when a write was interrupted are not skills.
+func TestDiscoverSourceSkills_SkillDependenciesRemainAuditable(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"report", "report/tools/node_modules/pkg", "report/node_modules-extra/own"} {
+		writeSkillMD(t, filepath.Join(src, name), "# Skill")
+	}
+	skills, err := DiscoverSourceSkillsAll(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, skill := range skills {
+		names = append(names, skill.RelPath)
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"report", "report/node_modules-extra/own"}) {
+		t.Errorf("discovered %v", names)
+	}
+	audited, err := DiscoverSourceSkillsForAudit(src)
+	if err != nil || len(audited) != 3 {
+		t.Errorf("audit found %d skills, want 3: %v", len(audited), err)
+	}
+}
+
 func TestDiscoverSourceSkills_SkipsStagingDirs(t *testing.T) {
 	src, linked := t.TempDir(), t.TempDir()
 	for _, dir := range []string{

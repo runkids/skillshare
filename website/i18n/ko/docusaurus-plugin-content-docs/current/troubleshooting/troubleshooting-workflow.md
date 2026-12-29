@@ -73,11 +73,15 @@ skillshare sync
 
 ```bash
 # 현재 config 보기
-cat ~/.config/skillshare/config.yaml
+cat "${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
 
-# config 초기화
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 대상 백업에는 config.yaml이 포함되지 않습니다. 원본을 보관하고 동기화 전에 MCP, 훅, extras, 필터 설정을 복원하세요.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ### Git issues
@@ -147,14 +151,13 @@ skillshare sync
 # 현재 상태 백업
 skillshare backup
 
-# config 제거 (skill은 보존됨)
-rm ~/.config/skillshare/config.yaml
-
-# 재초기화
-skillshare init
-
-# 동기화
-skillshare sync
+# 대상 백업에는 config.yaml이 포함되지 않습니다. 원본을 보관하고 동기화 전에 MCP, 훅, extras, 필터 설정을 복원하세요.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

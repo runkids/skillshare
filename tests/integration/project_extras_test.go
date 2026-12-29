@@ -86,6 +86,34 @@ func TestProjectExtras_ShowListsThem(t *testing.T) {
 	result.AssertOutputContains(t, "AGENTS.md")
 }
 
+func TestProjectExtras_RemoveLocalOverrideClearsOnlyAddedTarget(t *testing.T) {
+	sb, extras, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: rules\n        targets:\n          - path: .claude/rules\n")
+	defer sb.Cleanup()
+	source := filepath.Join(extras, "projects", "app")
+	sb.WriteFile(filepath.Join(source, "guide.md"), "guide")
+	sb.RunCLI("project", "localize", "app").AssertSuccess(t)
+	sb.RunCLI("extras", "app@rules", "--add-target", ".cursor/rules", "-g").AssertSuccess(t)
+	sb.RunCLI("project", "sync", "app").AssertSuccess(t)
+
+	shared := filepath.Join(root, ".claude", "rules")
+	local := filepath.Join(root, ".cursor", "rules")
+	for _, flag := range []string{"--dry-run", "--yes"} {
+		r := sb.RunCLI("project", "remove", "app", flag, "--json")
+		r.AssertSuccess(t)
+		removed, _ := projectJSON(t, r)["detach"].(map[string]any)["removed"].([]any)
+		if !slices.Contains(removed, any(local)) || slices.Contains(removed, any(shared)) {
+			t.Fatalf("%s removed = %v, want only the local rules target removed", flag, removed)
+		}
+		assertLinkInto(t, filepath.Join(shared, "guide.md"), source)
+		if flag == "--dry-run" {
+			assertLinkInto(t, filepath.Join(local, "guide.md"), source)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(local, "guide.md")); !os.IsNotExist(err) {
+		t.Fatalf("project remove left the local rules link (err %v)", err)
+	}
+}
+
 // project remove takes the project's extras out of its folder.
 func TestProjectExtras_RemoveRestoresTheirTargets(t *testing.T) {
 	sb, _, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")
@@ -97,6 +125,29 @@ func TestProjectExtras_RemoveRestoresTheirTargets(t *testing.T) {
 
 	if _, err := os.Lstat(filepath.Join(root, "AGENTS.md")); !os.IsNotExist(err) {
 		t.Fatalf("project remove left AGENTS.md in the project (err %v)", err)
+	}
+}
+
+func TestProjectExtras_RemoveAfterRenameRestoresTheirTargets(t *testing.T) {
+	sb, _, root := projectExtrasSandbox(t, "    targets: [claude]\n    skills: {}\n    extras:\n      - name: instructions\n        file: AGENTS.md\n")
+	defer sb.Cleanup()
+	path := filepath.Join(root, "AGENTS.md")
+	sb.WriteFile(path, "personal")
+	sb.RunCLI("sync", "extras", "--force").AssertSuccess(t)
+	assertLinkInto(t, path, filepath.Dir(sb.SourcePath))
+
+	sb.RunCLI("project", "edit", "app", "--name", "journal").AssertSuccess(t)
+	sb.RunCLI("project", "remove", "journal", "--yes").AssertSuccess(t)
+
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Mode().IsRegular() {
+		t.Fatalf("expected a restored regular file, got %v", info.Mode())
+	}
+	if data := sb.ReadFile(path); data != "personal" {
+		t.Fatalf("restored AGENTS.md = %q, want personal", data)
 	}
 }
 

@@ -76,8 +76,10 @@ func writeProjectMeta(t *testing.T, skillDir string) {
 	if err != nil {
 		t.Fatalf("writeProjectMeta: load: %v", err)
 	}
+	source := t.TempDir()
+	writeSkill(t, source, "", "source", "Source.\n")
 	store.Set(rel, &install.MetadataEntry{
-		Source: "/tmp/fake-source",
+		Source: source,
 		Type:   "local",
 	})
 	if err := store.Save(sourceDir); err != nil {
@@ -479,6 +481,7 @@ func TestUpdateProject_NamedCheckoutUsesTrackedRule(t *testing.T) {
 		os.MkdirAll(dir, 0755)
 		run(t, dir, "git", "init")
 	}
+	writeSkill(t, skills, "solo", "solo", "Solo.\n")
 	writeProjectMeta(t, filepath.Join(skills, "solo"))
 
 	for name, want := range map[string]string{

@@ -162,3 +162,75 @@ func TestMCPImportDoesNotRewriteSourceClientWithoutReplace(t *testing.T) {
 		t.Fatal("import rewrote the working client entry without --replace")
 	}
 }
+
+func TestMCPImportReplaceKeepsTargetsAndUnblocksSync(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nmcp:\n  servers:\n    docs:\n      url: https://skillshare.example/mcp\n      targets: [cursor]\n")
+	cursorDir := filepath.Join(sb.Home, ".cursor")
+	if err := os.MkdirAll(cursorDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cursorDir, "mcp.json"), []byte(`{"mcpServers":{"docs":{"url":"https://cursor.example/mcp"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("sync", "mcp", "-g").AssertFailure(t)
+	sb.RunCLI("mcp", "import", "docs", "--from", "cursor", "-g").AssertFailure(t)
+	sb.RunCLI("mcp", "import", "docs", "--from", "cursor", "--replace", "-g").AssertSuccess(t)
+	sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
+
+	cfg := sb.ReadFile(sb.ConfigPath)
+	if !strings.Contains(cfg, "https://cursor.example/mcp") || !strings.Contains(cfg, "cursor") {
+		t.Fatalf("expected replaced URL and preserved cursor target in config:\n%s", cfg)
+	}
+}
+
+func TestMCPImportReplacePreservesNonSourceTargets(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\nmcp:\n  servers:\n    docs:\n      url: https://skillshare.example/mcp\n      targets: [claude]\n")
+	cursorDir := filepath.Join(sb.Home, ".cursor")
+	if err := os.MkdirAll(cursorDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cursorPath := filepath.Join(cursorDir, "mcp.json")
+	cursorBefore := `{"mcpServers":{"docs":{"url":"https://cursor.example/mcp"}}}`
+	if err := os.WriteFile(cursorPath, []byte(cursorBefore), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("mcp", "import", "docs", "--from", "cursor", "--replace", "--sync", "-g").AssertSuccess(t)
+
+	cfg := sb.ReadFile(sb.ConfigPath)
+	if !strings.Contains(cfg, "https://cursor.example/mcp") || !strings.Contains(cfg, "claude") || strings.Contains(cfg, "- cursor") || strings.Contains(cfg, "[cursor]") {
+		t.Fatalf("expected preserved [claude] target without adding cursor:\n%s", cfg)
+	}
+	if sb.ReadFile(cursorPath) != cursorBefore {
+		t.Fatal("import modified unselected cursor file")
+	}
+	claudeData := sb.ReadFile(filepath.Join(sb.Home, ".claude.json"))
+	if !strings.Contains(claudeData, "https://cursor.example/mcp") {
+		t.Fatalf("expected claude to receive replaced server, got:\n%s", claudeData)
+	}
+}
+
+func TestMCPImportWithoutTargetDefaultsToFromClient(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	cursorDir := filepath.Join(sb.Home, ".cursor")
+	if err := os.MkdirAll(cursorDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cursorDir, "mcp.json"), []byte(`{"mcpServers":{"docs":{"url":"https://cursor.example/mcp"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("mcp", "import", "docs", "--from", "cursor", "-g").AssertSuccess(t)
+	cfg := sb.ReadFile(sb.ConfigPath)
+	if !strings.Contains(cfg, "https://cursor.example/mcp") || !strings.Contains(cfg, "- cursor") && !strings.Contains(cfg, "[cursor]") {
+		t.Fatalf("expected persisted cursor target in config:\n%s", cfg)
+	}
+	sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
+}

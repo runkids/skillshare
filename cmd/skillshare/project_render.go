@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -112,16 +113,29 @@ func renderProjectResult(o projectOptions, r projectResult, err error, start tim
 		ui.Row(ui.MarkNone, "Affected", root, ui.RowWidth("Affected"))
 	}
 	if r.Detach != nil {
+		removeMark, removeLabel, copyBackLabel := ui.MarkOK, "Removed", "Copied back"
+		if o.dryRun {
+			removeMark, removeLabel, copyBackLabel = ui.MarkNone, "Would remove", "Would copy back"
+		}
+		width := ui.RowWidth(copyBackLabel)
 		for _, path := range r.Detach.Removed {
-			ui.Row(ui.MarkOK, "Removed", path, ui.RowWidth("Copied back"))
+			ui.Row(removeMark, removeLabel, path, width)
 		}
 		for _, path := range r.Detach.CopiedBack {
-			ui.Row(ui.MarkOK, "Copied back", path, ui.RowWidth("Copied back"))
+			ui.Row(removeMark, copyBackLabel, path, width)
 		}
 		for _, path := range r.Detach.Retained {
-			ui.Row(ui.MarkNone, "Retained", path, ui.RowWidth("Copied back"))
+			ui.Row(ui.MarkNone, "Retained", path, width)
 		}
-		ui.Row(ui.MarkNone, "Registration", r.Registration, ui.RowWidth("Registration"))
+		// A preview leaves the registration alone, so its result says kept.
+		registration := r.Registration
+		if o.dryRun && err == nil && len(r.Affected) > 0 {
+			registration = "would be updated"
+			if o.action == "remove" {
+				registration = "would be removed"
+			}
+		}
+		ui.Row(ui.MarkNone, "Registration", registration, ui.RowWidth("Registration"))
 	}
 	if r.Sync != nil {
 		renderProjectSync(r.Sync, r.Expanded)
@@ -160,7 +174,7 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 	}
 	printSyncFolderConflicts(synced.FolderConflicts, synced.PathOverlap, false, targets, managed)
 	for _, row := range synced.Results {
-		ui.Row(ui.MarkOK, row.Target, fmt.Sprintf("%d linked, %d updated, %d skipped, %d pruned", len(row.Linked), len(row.Updated), len(row.Skipped), len(row.Pruned)), ui.RowWidth(row.Target))
+		ui.Row(ui.MarkOK, row.Target, fmt.Sprintf("%d %s, %d updated, %d skipped, %d pruned", len(row.Linked), projectSyncVerb(expanded, row.Target), len(row.Updated), len(row.Skipped), len(row.Pruned)), ui.RowWidth(row.Target))
 	}
 	for _, failure := range synced.Failed {
 		ui.Row(ui.MarkFail, failure.Target, failure.Error, ui.RowWidth(failure.Target))
@@ -176,6 +190,32 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 			}
 			ui.Row(ui.MarkOK, extra.Name, fmt.Sprintf("%s %d synced, %d skipped, %d pruned", shortenPath(t.Path), t.Synced, t.Skipped, t.Pruned), ui.RowWidth(extra.Name))
 		}
+	}
+}
+
+// projectSyncVerb is the word for what a target got in the project sync summary.
+// The row counts skills and agents together, so only the kinds synced there
+// decide it: "copied" when they all copy, "linked" when none does, and "synced"
+// when they differ.
+func projectSyncVerb(expanded *config.Config, target string) string {
+	if expanded == nil {
+		return "linked"
+	}
+	tc := expanded.Targets[target]
+	var copies []bool
+	if tc.WritesSkills() {
+		copies = append(copies, getTargetMode(tc.SkillsConfig().Mode, expanded.Mode) == "copy")
+	}
+	if ac := tc.AgentsConfig(); ac.Path != "" {
+		copies = append(copies, ssync.EffectiveAgentMode(ac.Mode) == "copy")
+	}
+	switch {
+	case !slices.Contains(copies, true):
+		return "linked"
+	case !slices.Contains(copies, false):
+		return "copied"
+	default:
+		return "synced"
 	}
 }
 

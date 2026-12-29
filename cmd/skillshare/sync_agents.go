@@ -52,7 +52,7 @@ func keptLocalAgentsWarning(target string, names []string) string {
 
 // syncAgentsGlobal discovers agents and syncs them to all agent-capable targets.
 // Returns total stats and any error.
-func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time) (agentSyncStats, error) {
+func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, force, jsonOutput bool, start time.Time, batch *backup.Run) (agentSyncStats, error) {
 	agentsSource := cfg.EffectiveAgentsSource()
 
 	// Check agent source exists
@@ -76,7 +76,7 @@ func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, f
 	if !jsonOutput {
 		ui.Section("Agents")
 		if len(agents) == 0 {
-			ui.Note("No agents in " + utils.FoldHomePath(agentsSource) + "; only removing ones synced before")
+			ui.Note("No agents in " + utils.FoldHomePath(agentsSource) + noAgentsEffect(agentsSource, force))
 		}
 	}
 
@@ -97,11 +97,14 @@ func syncAgentsGlobal(cfg *config.Config, backupErrs map[string]error, dryRun, f
 		}
 		var names []string
 		var dir string
+		if batch == nil {
+			batch = backup.NewRun(backupDir, start, true)
+		}
 		for _, at := range agentTargets {
-			entryName := at.name + "-agents"
-			bp, bErr := backup.CreateInDirAt(backupDir, entryName, at.agentPath, at.source, start)
+			agentsEntry := backup.AgentsEntry(at.name)
+			bp, bErr := batch.Create(agentsEntry, at.agentPath, at.source)
 			if bErr != nil {
-				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
 				backupErrs[at.name] = bErr
 			} else if bp != "" {
 				names = append(names, at.name)
@@ -186,7 +189,7 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		agentErr = fmt.Errorf("some targets failed to sync")
 	}
 	logSyncOp(config.ProjectConfigPath(projectRoot), syncLogStats{
-		Targets:       len(projCfg.Targets),
+		Targets:       len(agentStats.rows) + len(invalidNames),
 		FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 		DryRun:        dryRun,
 		Force:         force,
@@ -196,6 +199,21 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
 	}
 	return agentErr
+}
+
+// noAgentsEffect says what a sync without any agents still does. Without
+// force it removes nothing for an empty folder and warns per target instead.
+func noAgentsEffect(source string, force bool) string {
+	if info, err := os.Stat(source); err == nil && !info.IsDir() {
+		return ": it is not a folder"
+	}
+	if utils.UnreadableFolderAt(source) != "" {
+		return ": the folder cannot be read, so the ones synced before are kept"
+	}
+	if !force && utils.EmptyFolderAt(source) != "" {
+		return ""
+	}
+	return "; only removing ones synced before"
 }
 
 // syncAgentsProject syncs agents for project mode using .skillshare/agents/ as source
@@ -229,7 +247,7 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 	if !jsonOutput {
 		ui.Section("Agents")
 		if len(agents) == 0 {
-			ui.Note("No project agents; only removing ones synced before")
+			ui.Note("No project agents" + noAgentsEffect(agentsSource, force))
 		}
 	}
 
@@ -245,6 +263,7 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 				ui.Warning("Failed to clean up old project agent backups: %v", err)
 			}
 		}()
+		batch := backup.NewRun(backupDir, start, true)
 		var names, all []string
 		var dir string
 		for _, entry := range projCfg.Targets {
@@ -253,10 +272,10 @@ func syncAgentsProject(projectRoot string, skip, backupErrs map[string]error, dr
 			if agentPath == "" || skip[entry.Name] != nil {
 				continue
 			}
-			entryName := entry.Name + "-agents"
-			bp, bErr := backup.CreateInDirAt(backupDir, entryName, agentPath, projCfg.EffectiveAgentsSource(projectRoot), start)
+			agentsEntry := backup.AgentsEntry(entry.Name)
+			bp, bErr := batch.Create(agentsEntry, agentPath, projCfg.EffectiveAgentsSource(projectRoot))
 			if bErr != nil {
-				ui.Warning("Failed to backup %s: %v", entryName, bErr)
+				ui.Warning("Failed to backup %s: %v", agentsEntry.Name(), bErr)
 				backupErrs[entry.Name] = bErr
 			} else if bp != "" {
 				names = append(names, entry.Name)
@@ -332,6 +351,10 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			row.Error = "agent sync failed: " + r.SyncErr.Error()
 		}
 		if !r.Synced {
+			if !jsonOutput {
+				printPlanWarnings(r.Warnings)
+			}
+			totals.warnings = append(totals.warnings, r.Warnings...)
 			totals.rows = append(totals.rows, row)
 			continue
 		}
@@ -355,16 +378,17 @@ func renderAgentRun(results []sync.AgentTargetResult, agentCount int, dryRun, js
 			}
 		}
 		totals.warnings = append(totals.warnings, r.Warnings...)
-		switch {
-		case r.Mode == "symlink" && len(r.Skipped) > 0:
-			// Symlink mode links the whole folder, so what it kept is the folder.
-			kept := r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
-			row.Warnings = append(row.Warnings, kept)
-			totals.warnings = append(totals.warnings, kept)
-		case len(r.Skipped) > 0:
+		if len(r.Skipped) > 0 {
 			kept := keptLocalAgentsWarning(r.Name, r.Skipped)
+			if r.Mode == "symlink" {
+				// Symlink mode links the whole folder, so what it kept is the folder.
+				kept = r.Name + ": kept the agents folder as it is (sync agents --force replaces it with a link to the source)"
+			}
 			row.Warnings = append(row.Warnings, kept)
 			totals.warnings = append(totals.warnings, kept)
+			if !jsonOutput {
+				fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), kept)
+			}
 		}
 		row.Linked, row.Local, row.Updated, row.Pruned = stats.linked, stats.local, stats.updated, stats.pruned
 		totals.rows = append(totals.rows, row)
