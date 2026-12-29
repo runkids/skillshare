@@ -118,6 +118,33 @@ func TestPrefixedUpgrade_SwitchToFlat(t *testing.T) {
 	}
 }
 
+// The dry run renames only its in-memory record, so it must prove the copy
+// unedited under the old name, as the sync that follows does.
+func TestPrefixedUpgrade_DryRunMatchesSwitchToFlat(t *testing.T) {
+	for _, edited := range []bool{false, true} {
+		source, target := upgradedFixture(t, "review")
+		if edited {
+			writeSwitchFile(t, filepath.Join(target, "repo-review", "old.md"), "mine")
+		}
+		skills, err := DiscoverSourceSkills(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tc := switchTarget(target, "copy")
+		tc.Skills.TargetNaming = "flat"
+
+		preview := SyncSkillTarget(SkillTarget{Name: "claude", Target: tc, Mode: "copy"}, skills, SkillRunOptions{Source: source, DryRun: true})
+		if preview.Err != nil {
+			t.Fatal(preview.Err)
+		}
+		applied := syncNaming(t, source, target, "flat")
+
+		if !slices.Equal(preview.Updated, applied.Updated) || !slices.Equal(preview.KeptLocal, applied.KeptLocal) {
+			t.Errorf("edited %v: dry run updated %v kept %v, sync updated %v kept %v", edited, preview.Updated, preview.KeptLocal, applied.Updated, applied.KeptLocal)
+		}
+	}
+}
+
 // Only prefixed naming writes name:. Under flat naming a name: that became the
 // entry name is the user's edit.
 func TestPrefixedUpgrade_FlatNameEditIsKept(t *testing.T) {

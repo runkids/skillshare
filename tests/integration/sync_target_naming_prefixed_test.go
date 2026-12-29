@@ -637,7 +637,8 @@ func TestDiff_RenamedMergeLinkShowsNoFileChanges(t *testing.T) {
 
 	dryRun := sb.RunCLI("sync", "--dry-run")
 	dryRun.AssertSuccess(t)
-	dryRun.AssertAnyOutputContains(t, "-> "+filepath.Join(targetPath, "emil-design-prototype"))
+	source := filepath.Join(sb.SourcePath, "_emil-design", "skills", "prototype")
+	dryRun.AssertAnyOutputContains(t, "Would copy: "+source+" -> "+filepath.Join(targetPath, "emil-design-prototype")+"\n")
 	if out := dryRun.Stdout + dryRun.Stderr; strings.Contains(out, "-> "+filepath.Join(targetPath, "_emil-design__skills__prototype")+"\n") {
 		t.Errorf("dry run copies to the old name:\n%s", out)
 	}
