@@ -568,6 +568,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	if o.dryRun || r.Action == "check" {
 		if o.dryRun {
 			updateBundles()
+			if bundleUpdateErr == nil {
+				bundleUpdateErr = bundleUpdateFailure(bundleUpdateAll)
+			}
 		}
 		if o.json {
 			if len(bundleUpdateAll) > 0 {
@@ -604,7 +607,6 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 					return pluginJSONWritten(o, fmt.Errorf("some plugin changes failed"))
 				}
 			}
-			return pluginJSONWritten(o, bundleUpdateFailure(bundleUpdateAll))
 		}
 		return nil
 	}
