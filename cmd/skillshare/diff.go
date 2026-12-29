@@ -820,6 +820,8 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		}
 		if srcChecksum != oldChecksum {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "content changed", isSync: true, srcDir: srcDir, dstDir: dstDir})
+		} else if stampErr == nil && sync.ExecutableChanged(srcDir, targetPath, resolved.TargetName, ignorePatterns) {
+			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.ExecutableChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 		}
 	}
 
@@ -1039,6 +1041,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("restore", "new", "Restore", item.name)
 		case item.reason == "content changed" || item.reason == sync.NamingChangedReason || item.reason == sync.CopyToLinkReason:
 			add("modified", "modified", "Modified", item.name)
+		case item.reason == sync.ExecutableChangedReason:
+			add("executable", "modified", "Executable bit changed", item.name)
 		case item.reason == sync.FolderLinkReason:
 			add("folder-link", "folder-link", "Replace folder link", item.name)
 		case item.reason == sync.FolderToLinkReason:

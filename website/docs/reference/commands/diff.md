@@ -99,6 +99,7 @@ Targets with different results (e.g. due to `include`/`exclude` filters) are sti
 | New | In source, missing in target | `sync` will add it |
 | Restore | Was in target, deleted | `sync` will restore it |
 | Modified | Content or target naming changed (copy mode), or an unedited copy-mode copy that merge sync replaces with a link | `sync` will update it |
+| Executable bit changed | Same content, but a file became executable in the source or stopped being so (copy mode). Not listed for a skill that holds symlinks or a target whose manifest is tracked in Git | `sync` will update it |
 | Renamed | Managed entry still under the name an earlier `target_naming` gave it | `sync` will rename it |
 | Local only, skill kept under old name | A local folder holds the name the current `target_naming` gives a skill, so the skill stays under its old managed entry, shown as `name (stays at old-name)` | Rename or remove the folder, then `sync` |
 | Local override | Local copy instead of symlink (including a copy-mode copy you edited) | `sync --force` to replace |

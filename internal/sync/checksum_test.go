@@ -1,6 +1,9 @@
 package sync
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -297,5 +300,30 @@ func TestDirStamp_ChangesWithTheFiles(t *testing.T) {
 func TestDirStamp_EmptyDirHasNone(t *testing.T) {
 	if stamp, err := DirStampWithIgnore(t.TempDir(), nil); err != nil || stamp != 0 {
 		t.Errorf("stamp = %d, %v; want 0", stamp, err)
+	}
+}
+
+// A pre-upgrade stamp has no mode information. It must not hide a chmod -x
+// made before the first sync with the new binary.
+func TestDirStamp_LegacyExecutableRemoved(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no executable bit")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "run.sh")
+	if err := os.WriteFile(path, []byte("run"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte(fmt.Sprintf("run.sh\x00%d\x00%d\x00", info.Size(), info.ModTime().UnixNano())))
+	old := int64(binary.BigEndian.Uint64(sum[:])>>1) | 1
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if stamp, err := DirStampWithIgnore(dir, nil); err != nil || stamp == old {
+		t.Fatalf("stamp %d still matches legacy stamp %d or failed: %v", stamp, old, err)
 	}
 }
