@@ -108,18 +108,11 @@ func updatedMessage(result *install.InstallResult) string {
 }
 
 func (s *Server) updateAuditThreshold() string {
-	if s.IsProjectMode() && s.projectCfg != nil {
-		if threshold, err := audit.NormalizeThreshold(s.projectCfg.Audit.BlockThreshold); err == nil {
-			return threshold
-		}
+	threshold, err := audit.NormalizeThreshold(s.auditThreshold())
+	if err != nil {
 		return audit.DefaultThreshold()
 	}
-	if s.cfg != nil {
-		if threshold, err := audit.NormalizeThreshold(s.cfg.Audit.BlockThreshold); err == nil {
-			return threshold
-		}
-	}
-	return audit.DefaultThreshold()
+	return threshold
 }
 
 func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {

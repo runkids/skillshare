@@ -32,7 +32,7 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 		return parseErr
 	}
 	if opts.threshold == "" {
-		opts.threshold = cfg.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 
 	jsonUI := newJSONUISuppressor(opts.jsonOutput)
@@ -679,7 +679,7 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return failJSON(err)
 	}
 	if opts.threshold == "" {
-		opts.threshold = runtime.config.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
 	}
 
 	agentsDir := runtime.agentsSourcePath
