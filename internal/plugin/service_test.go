@@ -1695,3 +1695,78 @@ func TestAddSelectionErrorNamesMissingPluginAndAvailable(t *testing.T) {
 		t.Fatalf("all-blocked marketplace missing --plugin: got %v, want %q", err, want)
 	}
 }
+
+func TestAddableNeedsEveryRequestedTarget(t *testing.T) {
+	s := &Service{Accounts: map[string]Account{"claude-work": {Agent: "claude", Dir: "/work"}}}
+	candidates := []Candidate{
+		{Name: "both", Targets: []string{"claude", "codex", "grok"}},
+		{Name: "codex-only", Targets: []string{"codex"}},
+		{Name: "problem", Targets: []string{"claude", "codex"}, Problem: "blocked"},
+		{Name: "no-targets"},
+	}
+	for _, tc := range []struct {
+		targets []string
+		want    string
+	}{
+		{nil, "both,codex-only"},
+		{[]string{"codex"}, "both,codex-only"},
+		{[]string{"claude"}, "both"},
+		{[]string{"claude-work"}, "both"},
+		{[]string{"claude", "codex"}, "both"},
+		{[]string{"cursor"}, ""},
+		{[]string{"grok"}, ""}, // Skillshare imports from Grok but never adds to it.
+	} {
+		var names []string
+		for _, c := range s.Addable(candidates, tc.targets) {
+			names = append(names, c.Name)
+		}
+		if got := strings.Join(names, ","); got != tc.want {
+			t.Errorf("targets %v: got %q, want %q", tc.targets, got, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorFitsRequestedTargets(t *testing.T) {
+	market := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":      `{"name":"market","plugins":[{"name":"for-claude","source":"./plugins/c"}]}`,
+		".agents/plugins/marketplace.json":     `{"name":"market","plugins":[{"name":"for-codex","source":{"source":"local","path":"./plugins/x"}}]}`,
+		"plugins/c/.claude-plugin/plugin.json": `{"name":"for-claude","version":"1.0.0"}`,
+		"plugins/x/.codex-plugin/plugin.json":  `{"name":"for-codex","version":"1.0.0"}`,
+		"plugins/x/skills/for-codex/SKILL.md":  "---\nname: for-codex\n---\n",
+		"plugins/c/skills/for-claude/SKILL.md": "---\nname: for-claude\n---\n",
+	} {
+		writePluginFile(t, market, path, content)
+	}
+	s := (&fakeAgents{}).service(t)
+	for _, tc := range []struct {
+		plugin  string
+		targets []string
+		want    string
+	}{
+		{"nope", []string{"claude"}, `plugin "nope" not found in source (available: for-claude)`},
+		{"", []string{"claude"}, "choose a plugin from this source using --plugin (available: for-claude)"},
+		{"nope", nil, `plugin "nope" not found in source (available: for-codex, for-claude)`},
+		{"nope", []string{"cursor"}, `plugin "nope" not found in source; no plugin in this source supports cursor`},
+		{"", []string{"claude", "cursor"}, "no plugin in this source supports all of claude, cursor"},
+		{"nope", []string{"grok"}, `plugin "nope" not found in source; Skillshare cannot add plugins to grok`},
+	} {
+		_, err := s.Preview(context.Background(), Request{Action: "add", Source: market, Plugin: tc.plugin, Targets: tc.targets})
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("--plugin %q --target %v: got %v, want %q", tc.plugin, tc.targets, err, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorSkipsGlobalOnlyTargetsInProject(t *testing.T) {
+	s := &Service{ProjectRoot: t.TempDir()}
+	candidates := []Candidate{{Name: "demo", Targets: []string{"claude", "codex"}}}
+	for target, want := range map[string]string{
+		"claude": `plugin "nope" not found in source (available: demo)`,
+		"codex":  `plugin "nope" not found in source; Skillshare cannot add plugins to codex in project mode`,
+	} {
+		if err := s.pluginSelectionError("nope", candidates, []string{target}); err.Error() != want {
+			t.Errorf("%s: got %q, want %q", target, err, want)
+		}
+	}
+}

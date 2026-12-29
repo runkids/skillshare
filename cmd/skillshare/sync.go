@@ -435,7 +435,7 @@ func cmdSync(args []string) error {
 			agentErr = fmt.Errorf("some targets failed to sync")
 		}
 		logSyncOp(config.ConfigPath(), syncLogStats{
-			Targets:       len(cfg.Targets),
+			Targets:       len(agentStats.rows) + len(invalidNames),
 			FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 			DryRun:        dryRun,
 			Force:         force,
@@ -953,6 +953,7 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 	var orderedNames []string
 	var targetNames []string
 	seenTargets := make(map[string]bool)
+	var sharedTracked bool
 
 	for _, tc := range perTarget {
 		if !seenTargets[tc.TargetName] {
@@ -973,6 +974,10 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 				if tracked[p] {
 					trackedPaths++
 				}
+			}
+			if !targetPrefixed && trackedPaths == len(c.Paths) {
+				sharedTracked = true
+				continue
 			}
 			trackedClash := targetPrefixed && trackedPaths > 0
 			// Re-tracking fixes the tracked skill only: ordinary skills still clash if two remain.
@@ -1003,6 +1008,9 @@ func reportCollisions(skills []sync.DiscoveredSkill, targets map[string]config.T
 		}
 		ui.Note(fmt.Sprintf("%-30s  %s", name, strings.Join(dirs, " vs ")))
 		anyPrefixed, anyOther = anyPrefixed || info.Prefixed, anyOther || info.Other
+	}
+	if sharedTracked {
+		ui.Note("Use include/exclude filters to select one tracked skill, or use prefixed naming in copy mode for skills from different repos")
 	}
 	if anyPrefixed {
 		ui.Note("A tracked skill cannot be renamed in SKILL.md: rename the other skill, re-track the repo with --name (prefixed naming puts the repo name in front), or adjust include/exclude filters")

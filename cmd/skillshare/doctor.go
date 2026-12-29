@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -501,6 +502,14 @@ func checkSource(cfg *config.Config, walk sourcewalk.Options, result *doctorResu
 		return
 	}
 
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	if folder := utils.UnreadableFolderAt(cfg.EffectiveSkillsSource()); folder != "" {
+		ui.Row(ui.MarkFail, "Source", "cannot be read: "+shortenPath(folder), doctorWidth)
+		result.addError()
+		result.addCheck("source", checkError, fmt.Sprintf("Source cannot be read: %s", folder), nil)
+		return
+	}
+
 	skillCount := 0
 	var variants int
 	if discoverErr == nil {
@@ -543,6 +552,9 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 
 	// Discovery skips what it cannot read, so an unreadable folder would look empty.
 	entries, err := os.ReadDir(agentsSource)
+	if folder := utils.UnreadableFolderAt(agentsSource); err == nil && folder != "" {
+		err = errors.New(folder)
+	}
 	if err != nil {
 		ui.Row(ui.MarkFail, "Agents", "cannot be read: "+err.Error(), doctorWidth)
 		result.addError()
@@ -1317,6 +1329,12 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 				foreign = append(foreign, b)
 			}
 		}
+		// Links behind a folder that cannot be read are not known to be broken.
+		for _, b := range linksWithStatError(target.SkillsConfig().Path, func(err error) bool { return !os.IsNotExist(err) }) {
+			if empty.Keeps(b) {
+				inEmpty = append(inEmpty, b)
+			}
+		}
 		if len(broken) > 0 {
 			ui.Row(ui.MarkFail, name, plural(len(broken), "broken symlink")+": "+strings.Join(broken, ", "), width)
 			result.suggest("skillshare sync", "prune the broken links")
@@ -1367,7 +1385,7 @@ func checkBrokenSymlinks(cfg *config.Config, follow *sourcewalk.Follow, result *
 			parts = append(parts, fmt.Sprintf("%d broken symlink(s) kept while a source link is unavailable", len(allKept)))
 		}
 		if len(allEmpty) > 0 {
-			parts = append(parts, fmt.Sprintf("%d link(s) into an empty source folder, kept", len(allEmpty)))
+			parts = append(parts, fmt.Sprintf("%d link(s) into an empty or unreadable source folder, kept", len(allEmpty)))
 		}
 		if len(allForeign) > 0 {
 			parts = append(parts, fmt.Sprintf("%d broken link(s) skillshare did not create", len(allForeign)))
@@ -1424,6 +1442,11 @@ func orphanNames(name string, target config.TargetConfig, defaultMode string, ma
 }
 
 func findBrokenSymlinks(dir string) []string {
+	return linksWithStatError(dir, os.IsNotExist)
+}
+
+// linksWithStatError lists the links in dir whose target gives an error that match accepts.
+func linksWithStatError(dir string, match func(error) bool) []string {
 	var broken []string
 
 	entries, err := os.ReadDir(dir)
@@ -1440,7 +1463,7 @@ func findBrokenSymlinks(dir string) []string {
 
 		if utils.IsLinkMode(path, info.Mode()) {
 			// It's a symlink, check if target exists
-			if _, err := os.Stat(path); os.IsNotExist(err) {
+			if _, err := os.Stat(path); err != nil && match(err) {
 				broken = append(broken, entry.Name())
 			}
 		}

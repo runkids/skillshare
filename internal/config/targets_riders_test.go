@@ -122,7 +122,8 @@ func TestInstructionRiders_OnlyUniversal(t *testing.T) {
 
 func TestInstructionReaders_Universal(t *testing.T) {
 	home, _ := os.UserHomeDir()
-	if got := strings.Join(InstructionReaders("universal", filepath.Join(home, ".agents", "AGENTS.md")), ","); got != "cline,crow,jazz,warp" {
+	it := InstructionsTarget{Path: filepath.Join(home, ".agents", "AGENTS.md")}
+	if got := strings.Join(WithSharedReaders("universal", it, nil, false).ReadBy, ","); got != "cline,crow,jazz,warp" {
 		t.Errorf("readers = %s, want cline,crow,jazz,warp", got)
 	}
 }
@@ -146,4 +147,29 @@ func TestInstructionRiders_FileOfPiAndOMP(t *testing.T) {
 		}
 	}
 	t.Error("omp is not listed")
+}
+
+func TestInstructionReaders_ReplacingLinkKeepsDownstreamReaders(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	if err := os.WriteFile(filepath.Join(home, "shared"), []byte("rules"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, dest := range map[string]string{"claude": "shared", "middle": "claude", "codex": "middle", "other": "shared"} {
+		if err := os.Symlink(dest, filepath.Join(home, name)); err != nil {
+			t.Skip(err)
+		}
+	}
+	targets := map[string]TargetConfig{}
+	for _, name := range []string{"codex", "other"} {
+		targets[name] = TargetConfig{Instructions: &TargetInstructionsConfig{Path: filepath.Join(home, name)}}
+	}
+	it := InstructionsTarget{Path: filepath.Join(home, "claude"), Import: true}
+	got := WithSharedReaders("claude", it, targets, true)
+	if got.Import || got.NoImport != "codex" || strings.Join(got.ReadBy, ",") != "codex" {
+		t.Errorf("replacing link: %+v", got)
+	}
+	if readers := WithSharedReaders("claude", it, targets, false).ReadBy; strings.Join(readers, ",") != "codex,other" {
+		t.Errorf("writing through link: %v", readers)
+	}
 }

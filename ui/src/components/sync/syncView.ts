@@ -109,11 +109,13 @@ export function resourceGroups(
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
       const emptyFolder = item.skill === '(empty source folder)';
+      const unreadableFolder = item.skill === '(unreadable source folder)';
       const warning =
         item.skill === '(target naming)' ||
         item.skill === '(sync manifest)' ||
         item.skill === '(skill selection)' ||
-        emptyFolder;
+        emptyFolder ||
+        unreadableFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
@@ -137,6 +139,16 @@ export function resourceGroups(
           detail: item.reason,
           counts: force,
           edited: true,
+        });
+      // Force removes nothing here either: what the folder holds is unknown.
+      else if (unreadableFolder)
+        rows.push({
+          ...row,
+          name: /([^\\/]+), which cannot be read/.exec(item.reason ?? '')?.[1] ?? item.skill,
+          icon: 'kept',
+          text: 'sync.row.unreadableFolder',
+          detail: item.reason,
+          counts: false,
         });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
@@ -688,6 +700,8 @@ export function failureExplanation(f: SyncFailure): string | null {
   if (f.part === 'config') return 'sync.result.why.config';
   if (f.conflict) return 'sync.result.why.conflict';
   const error = f.error.toLowerCase();
+  // The explanations are about the target's folder.
+  if (error.includes('source is not a directory')) return null;
   return KNOWN_ERRORS.find(([text]) => error.includes(text))?.[1] ?? null;
 }
 

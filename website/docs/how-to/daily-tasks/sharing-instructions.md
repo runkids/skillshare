@@ -119,6 +119,8 @@ Codex, Gemini CLI and Pi read their own file.
 
 ## Convert CLAUDE.md to AGENTS.md
 
+If `~/.codex/AGENTS.md` links to `~/.claude/CLAUDE.md`, the dashboard lists Codex as a reader even if it isn't configured. It disables import for that global file because Codex would read only the import line.
+
 Click **Convert…** on the target's tab to make its content readable by other tools.
 The button appears when the file has content to move and isn't already an
 `AGENTS.md`. The dialog previews every change before anything is written, and each

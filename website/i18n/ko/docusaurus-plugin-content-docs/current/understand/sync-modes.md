@@ -127,6 +127,7 @@ AI CLI가 symlink를 제대로 처리하더라도, copy mode는 다음과 같은
 - **체크섬이 같음** → skill을 건너뜀 (빠름)
 - **체크섬이 다름** → 수정되지 않은 복사본을 업데이트함. 수정되었거나 확인할 수 없는 복사본은 유지하고 경고에 이름을 표시함. source가 그대로여도 `skillshare diff`로 확인할 수 있음. `--force` 사용 전에 필요한 변경 사항을 저장할 것. v0.38.10 이하에서 만든 수정되지 않은 `prefixed` 복사본도 업데이트함. 단, 스킬의 `name:`이 주석이나 YAML 태그가 붙는 등 sync가 되돌릴 수 없는 형식이면 복사본을 확인한 뒤 `sync --force`를 한 번 실행할 것.
 - **`--force`** → 체크섬과 관계없이 관리 중인 모든 skill을 덮어씀
+- **source skill의 링크가 깨짐** → 해당 skill을 제외하고 경고에 링크를 표시함. target에 이미 있는 복사본은 유지하고 다른 skill은 복사함. 권한 부족 등 다른 이유로 따라갈 수 없는 링크도 똑같이 처리함. 제외된 skill이 있는 동안 sync는 그 target의 복사본을 하나도 제거하지 않고 남긴 복사본의 이름을 표시함. 옮긴 skill의 이전 복사본일 수 있기 때문임. `--force`로도 바뀌지 않으므로 링크를 고치거나 제거할 것.
 
 ### Manifest 생명주기
 
@@ -268,7 +269,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode**는 [Agent Skills specification](https://agentskills.io/specification)을 따르며, SKILL.md의 `name` 필드가 부모 디렉터리 이름과 일치해야 합니다. 유효한 이름은 최대 64자의 소문자(문자 체계 무관), 숫자, 단일 하이픈으로 이루어지며 `-`로 시작하거나 끝나지 않습니다. 밑줄은 허용되지 않습니다. 이름이 유효하지 않은 skill은 경고와 함께 건너뛰어집니다. 이름이 같은 skill은 `flat`처럼 전체 경로 이름(`_team-a__ui`, `_team-b__ui`)으로 sync되므로 어느 것도 빠지지 않습니다. source 최상위에 있는 skill은 그것이 전체 경로이므로 이름을 유지합니다. 드물게 전체 경로 이름이 다른 skill의 이름과 같으면 sync는 경고하고 그 skill을 건너뜁니다. `name:`으로 skill을 읽는 도구에는 `ui`가 두 개 보이므로, 그중 하나의 이름(폴더와 `SKILL.md`의 이름)을 바꾸거나 필터를 조정해 각각 고유한 이름을 주세요.
+**Standard mode**는 [Agent Skills specification](https://agentskills.io/specification)을 따르며, SKILL.md의 `name` 필드가 부모 디렉터리 이름과 일치해야 합니다. 단, 추적 중인 저장소 루트의 `_tools/SKILL.md`에 `name: review`가 있으면 `review`로 링크됩니다. 유효한 이름은 최대 64자의 소문자(문자 체계 무관), 숫자, 단일 하이픈으로 이루어지며 `-`로 시작하거나 끝나지 않습니다. 밑줄은 허용되지 않습니다. 이름이 유효하지 않은 skill은 경고와 함께 건너뛰어집니다. 이름이 같은 skill은 `flat`처럼 전체 경로 이름(`_team-a__ui`, `_team-b__ui`)으로 sync되므로 어느 것도 빠지지 않습니다. 드물게 전체 경로 이름이 다른 skill의 이름과 같으면 sync는 경고하고 그 skill을 건너뜁니다. `name:`으로 skill을 읽는 도구에는 `ui`가 두 개 보이므로, 그중 하나의 이름(폴더와 `SKILL.md`의 이름)을 바꾸거나 필터를 조정해 각각 고유한 이름을 주세요.
 
 **Prefixed mode**는 같은 이름의 skill을 제공하는 tracked repo를 위한 것입니다. `standard`에서는 서로 다른 repo의 `prototype` skill 두 개가 이름이 같아 둘 다 전체 경로 이름을 사용하지만, `prefixed`에서는 tracked repo 안의 각 skill이 `<repo>-<name>`이 되므로 둘 다 도구에 전달됩니다. `<repo>`는 tracked repo 폴더 이름에서 앞의 `_`를 제거하고 소문자로 바꾼 뒤, 문자와 숫자(모든 문자 체계) 이외의 문자는 모두 `-`로 바꾼 것입니다. 접두사가 붙은 이름은 폴더 이름으로 사용되고 복사된 `SKILL.md`의 `name:`에도 기록되며, source는 변경되지 않습니다.
 
@@ -289,7 +290,7 @@ targets:
       target_naming: prefixed
 ```
 
-**마이그레이션**: `flat`, `standard`, `prefixed` 사이를 전환하면 기존에 관리되던 항목의 이름이 그 자리에서 변경됩니다. copy mode에서는 manifest가 각 복사본을 만든 naming을 기록하므로, source가 바뀌지 않았더라도 이름이 바뀐 복사본은 다시 복사되어 `name:`이 새 naming과 일치합니다. 로컬 skill이 이미 새 이름을 차지하고 있다면 기존 관리 항목이 보존됩니다. `prefixed`에서 `flat`으로 전환하면 `name:`이 폴더 이름과 다른 skill의 이름도 변경됩니다. `standard`에서는 해당 skill을 건너뛰고 그 복사본을 삭제합니다.
+**마이그레이션**: `flat`, `standard`, `prefixed` 사이를 전환하면 기존에 관리되던 항목의 이름이 그 자리에서 변경됩니다. copy mode에서는 manifest가 각 복사본을 만든 naming을 기록하므로, source가 바뀌지 않았더라도 이름이 바뀐 복사본은 다시 복사되어 `name:`이 새 naming과 일치합니다. 로컬 skill이 이미 새 이름을 차지하고 있다면 기존 관리 항목이 보존됩니다. `prefixed`에서 `flat`으로 전환하면 `name:`이 폴더 이름과 다른 skill의 이름도 변경됩니다. `standard`에서는 추적 중인 저장소 루트를 제외하고 해당 skill을 건너뛰고 그 복사본을 삭제합니다.
 
 **Symlink mode**: `flat`과 `standard`는 무시됩니다 — 디렉터리 전체가 그대로 연결됩니다. `prefixed`는 위에서 설명한 대로 검증에 실패합니다.
 
@@ -314,7 +315,7 @@ targets:
 merge와 copy mode 모두, `sync`는 자동으로 orphan을 정리합니다:
 
 - 삭제된 source skill을 가리키는 **symlink**는 제거됨([source 폴더가 비어 있는](/docs/reference/targets/configuration#empty-source-folders) 경우 제외)
-- `.skillshare-manifest.json`에 등록된 (이전에 skillshare가 관리하던) **실제 디렉터리**는 제거됨
+- `.skillshare-manifest.json`에 등록된 (이전에 skillshare가 관리하던) **실제 디렉터리**는 제거됨. 단, copy mode에서 따라갈 수 없는 링크 때문에 제외된 skill이 있는 동안에는 유지됨
 - manifest에 없는 **알 수 없는 디렉터리**는 경고와 함께 보존됨 (사용자가 만든 것으로 간주). 이름만 skillshare의 것처럼 보이는 폴더(`_repo`, `group__skill`)도 여기에 포함되며, `sync --force`로 제거됨
 - **source 밖을 가리키는 유효한 링크**는 보존됨. skillshare 항목을 직접 만든 링크로 바꾼 경우도 같음. merge mode와 copy mode에서 `sync --force`는 동기화할 스킬과 이름이 같은 유효한 외부 링크만 교체함
 - **source 밖을 가리키는 깨진 링크**는 manifest에 기록된 경우 제거됨. 기록이 없으면 merge mode에서는 경고와 함께 보존하고 `--force`를 쓰면 제거함. copy mode에서는 기록되지 않은 링크를 그대로 둠

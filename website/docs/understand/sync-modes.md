@@ -128,6 +128,7 @@ On each `skillshare sync`, the checksum of each source skill is compared to the 
 - **Same checksum** → skill is skipped (fast)
 - **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill writes `name:` in a form sync cannot restore, such as with a comment or a YAML tag. Check that copy, then run `sync --force` once.
 - **`--force`** → all managed skills are overwritten regardless of checksum
+- **Broken link in a source skill** → sync leaves that skill out with a warning that names the link, keeps any copy the target already has, and copies the other skills. A link that cannot be followed for another reason, such as missing permission, is handled the same way. While a skill is left out, sync also prunes no copies in that target and names the ones it kept, because one of them may be the old copy of a skill you moved. `--force` does not change this; fix or remove the link.
 
 ### Manifest lifecycle
 
@@ -269,7 +270,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** follows the [Agent Skills specification](https://agentskills.io/specification), which requires the SKILL.md `name` field to match the parent directory name. A valid name has at most 64 lowercase letters (in any script), digits and single hyphens, and does not start or end with `-`; underscores are not allowed. Skills with invalid names are warned and skipped. Skills that share a name sync under their full path name, as under `flat` (`_team-a__ui`, `_team-b__ui`), so none of them is dropped; a skill at the top of the source keeps its name, since that is its full path. In the rare case that a full path name is itself another skill's name, sync warns and skips that skill. A tool that loads skills by their `name:` still sees two `ui` skills, so rename one (its folder and the name in its `SKILL.md`) or adjust filters to give each its own name.
+**Standard mode** follows the [Agent Skills specification](https://agentskills.io/specification), which requires the SKILL.md `name` field to match the parent directory name. At a tracked repo root, sync uses the skill name for the target folder even when the checkout has a different name. For example, `_tools/SKILL.md` with `name: review` links as `review`. A valid name has at most 64 lowercase letters (in any script), digits and single hyphens, and does not start or end with `-`; underscores are not allowed. Skills with invalid names are warned and skipped. Skills that share a name sync under their full path name, as under `flat` (`_team-a__ui`, `_team-b__ui`), so none of them is dropped. In the rare case that a full path name is itself another skill's name, sync warns and skips that skill. A tool that loads skills by their `name:` still sees two `ui` skills, so rename one (its folder and the name in its `SKILL.md`) or adjust filters to give each its own name.
 
 **Prefixed mode** is for tracked repos that ship skills with the same name. Under `standard` two `prototype` skills from different repos share a name, so both keep their full path name; under `prefixed` each skill inside a tracked repo becomes `<repo>-<name>`, so both reach the tool. `<repo>` is the tracked repo folder without its leading `_`, lowercased, with every character other than a letter or digit (in any script) turned into `-`. The prefixed name is used for the folder and written to `name:` in the copied `SKILL.md`; the source is never changed.
 
@@ -290,7 +291,7 @@ targets:
       target_naming: prefixed
 ```
 
-**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. Switching from `prefixed` to `flat` also renames a skill whose `name:` differs from its folder; `standard` skips that skill and removes its copy.
+**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. Switching from `prefixed` to `flat` also renames a skill whose `name:` differs from its folder; `standard` skips that skill and removes its copy unless it is a tracked repo root.
 
 **Symlink mode**: `flat` and `standard` are ignored — the entire directory is linked as-is. `prefixed` fails validation, as above.
 
@@ -315,7 +316,7 @@ targets:
 In both merge and copy modes, `sync` automatically prunes orphans:
 
 - **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
-- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
+- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare), unless copy mode left a skill out because of [a link that cannot be followed](#how-updates-work)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
 - **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. In merge and copy modes, `sync --force` only replaces a working external link when a selected skill needs that name.
 - **Broken links pointing outside the source** are removed if recorded in the manifest. For unrecorded broken links, merge mode warns and keeps them unless you use `--force`. Copy mode leaves them alone.

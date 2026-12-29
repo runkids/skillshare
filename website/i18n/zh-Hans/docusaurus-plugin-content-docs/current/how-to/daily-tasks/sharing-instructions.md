@@ -104,6 +104,8 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 
 ## 将 CLAUDE.md 转换为 AGENTS.md {#convert-claudemd-to-agentsmd}
 
+如果 `~/.codex/AGENTS.md` 链接到 `~/.claude/CLAUDE.md`，即使未配置 Codex，仪表板也会将 Codex 列为读取该文件的工具。由于 Codex 只能读到导入指令，仪表板会禁用此全局文件的导入选项。
+
 在 target 的标签页上点击 **转换…**，让它的内容也能被其他工具读取。当文件有可移动的
 内容、且本身还不是 `AGENTS.md` 时，这个按钮才会出现。对话框会在写入任何内容之前预览
 所有变更，被它修改或移除的每个文件都会先备份。

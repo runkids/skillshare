@@ -42,7 +42,7 @@ Next
 
 エージェントのバリアントが曖昧な場合、診断付きの `(skill selection)` スキップ行が表示されます。`include`/`exclude` またはソース側のターゲット上書きで必要なバリアントを選択してください。この行は選択がスキップされた理由を示し、sync で適用できる変更ではありません。
 
-`(empty source folder)` のスキップ行は、中身が何もない Source フォルダーと、そのフォルダーの Skill または Agent のうち `sync` が Target に残す数を示します。たとえば、そのフォルダーのドライブが接続されていない場合です。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)を参照してください。
+`(empty source folder)` のスキップ行は、中身が何もない Source フォルダーと、そのフォルダーの Skill または Agent のうち `sync` が Target に残す数を示します。たとえば、そのフォルダーのドライブが接続されていない場合です。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)を参照してください。`(unreadable source folder)` の行は、権限などの理由で読み取れないフォルダーについて同じ内容を示します。
 
 ## インタラクティブ TUI
 
@@ -101,7 +101,7 @@ cursor
 | Renamed | 管理対象のエントリが以前の `target_naming` による名前のまま | `sync` が名前を変更する |
 | Local only, skill kept under old name | 現在の `target_naming` が付ける名前をローカルフォルダーが使っているため、Skill は以前の管理対象エントリのまま（`name (stays at old-name)` と表示） | フォルダーの名前を変えるか削除してから `sync` |
 | Local override | symlink ではなくローカルコピー（編集済みの copy mode コピーを含む） | `sync --force` で置き換え |
-| Orphan | マニフェストにあるが Source にない。エントリを自分のリンクに置き換えたものは含まない。たどる Source リンクが利用できない間は、sync が何も刈り取らないため表示されない | `sync` が刈り取る |
+| Orphan | マニフェストにあるが Source にない。エントリを自分のリンクに置き換えたものは含まない。たどる Source リンクが利用できない間は、sync が何も刈り取らないため表示されない | `sync` が刈り取る。copy mode では、たどれないリンクのために同期されない Skill がすべて直るまで待つ |
 | Local only | Target のみに存在し、Source にない Skill フォルダ（`SKILL.md` あり） | `collect` でインポート |
 | From another tool | skillshare が作成していない、Source 外の Skill へのリンク（別のツールがインストールしたものなど） | なし: sync と `collect` は触れない |
 

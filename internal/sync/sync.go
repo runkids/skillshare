@@ -929,6 +929,7 @@ type PruneResult struct {
 	Removed   []string // Items that were removed
 	Warnings  []string // Items that were kept with warnings
 	LocalDirs []string // User-created entries (directories or links) not managed by skillshare
+	Held      []string // Orphan copies kept because sync left a skill out for its link
 }
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
@@ -1012,6 +1013,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 	legacyNames := resolution.LegacyNames("merge", targetPath, manifest)
 	naming := config.EffectiveTargetNaming(targetNaming)
 	empty := NewEmptySources(targetPath, sourcePath, manifest)
+	empty.force = force
 	// Scan target directory
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -1095,7 +1097,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		}
 
-		if shouldRemove && (force || !empty.Keeps(name)) {
+		if shouldRemove && !empty.Keeps(name) {
 			if dryRun {
 				fmt.Fprintf(DiagOutput, "[dry-run] Would remove %s: %s\n", reason, entryPath)
 			} else {
@@ -1243,9 +1245,9 @@ type SharedName struct {
 func (s SharedName) Warning() string {
 	paths := strings.Join(s.Paths[:len(s.Paths)-1], ", ") + " and " + s.Paths[len(s.Paths)-1]
 	if s.SameName {
-		return fmt.Sprintf("%s: %s share the name %s; all but a top-level one sync under their full path names, and a tool that loads skills by name may load only one", s.Target, paths, s.Name)
+		return fmt.Sprintf("%s: %s share the name %s; they sync under their full path names, and a tool that loads skills by name may load only one", s.Target, paths, s.Name)
 	}
-	return fmt.Sprintf("%s: %s would both sync as %s; all but a top-level one sync under their full path names instead", s.Target, paths, s.Name)
+	return fmt.Sprintf("%s: %s would both sync as %s; they sync under their full path names", s.Target, paths, s.Name)
 }
 
 // SharedNames returns the names skills share on each target that syncs skills

@@ -256,6 +256,7 @@ skillshare sync
 - `sync --force` 只处理 Skill。Agent 请使用 `sync agents --force`，extras 请使用 `sync extras --force`，全部处理请使用 `sync --all --force`。它们也都会替换在 Target 中修改过的文件，以及在 Target 中添加、与 Source 中项目同名的文件。
 - symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
 - 只要文件夹里有任何文件，即使是隐藏文件，就不算空。
+- 无法读取的文件夹（例如因为权限）同样会保留其 Target 链接、副本和安装元数据。对于 Skill 和以副本同步的 Agent，警告中会显示 `which cannot be read`。由于无法得知文件夹里有什么，加上 `--force` 也不会移除它们。请让该文件夹可以读取后再次同步；如果不再使用，请删除该文件夹。
 - `copy` 模式的 extra 本来就不会被清理，因此没有变化。因无法使用文件链接而改为复制的 flatten extra，只有在整个 Source 文件夹为空时才会保留文件。
 
 #### 经由链接的写入 {#writes-through-the-link}

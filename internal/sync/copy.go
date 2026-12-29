@@ -29,6 +29,29 @@ type CopyResult struct {
 	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
+	Warnings          []string // one per skill left out because a link in it cannot be followed
+}
+
+// linkError marks a skill that cannot be copied because a link in it cannot be
+// followed. Sync leaves that skill out and copies the others.
+type linkError struct{ err error }
+
+func (e *linkError) Error() string {
+	if errors.Is(e.err, os.ErrNotExist) {
+		return "broken link: " + e.err.Error()
+	}
+	return "cannot follow link: " + e.err.Error()
+}
+
+func (e *linkError) Unwrap() error { return e.err }
+
+func isLinkError(err error) bool {
+	var link *linkError
+	return errors.As(err, &link)
+}
+
+func linkWarning(name string, err error) string {
+	return fmt.Sprintf("%s: not copied: %v", name, err)
 }
 
 // CopyOptions controls copy-mode sync behavior.
@@ -164,6 +187,10 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 		// Stamp changed or no record — compute full checksum
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
+		if isLinkError(err) {
+			result.Warnings = append(result.Warnings, linkWarning(activeName, err))
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
 		}
@@ -357,18 +384,20 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, false, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, false, false, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
 func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, false, dryRun)
 }
 
 // pruneOrphanCopiesWithConfig keeps live external links that replaced copies.
-// With keepEmpty it also preserves copies of empty source folders.
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, force, dryRun bool) (*PruneResult, error) {
+// With keepEmpty it also preserves copies of empty or unreadable source folders;
+// force then removes those of empty ones. With hold it removes no copy, also
+// under force, and lists those it would have in Held.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, hold, force, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -387,6 +416,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	var empty *EmptySources
 	if keepEmpty {
 		empty = NewEmptySources(targetPath, sourcePath, manifest)
+		empty.force = force
 	}
 	var sources *targetSourceIndex
 	managedBefore := len(manifest.Managed)
@@ -408,7 +438,17 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		if sources.holds(entryPath) {
 			continue // a source kept inside the target
 		}
-		if empty.Keeps(entryName) || (!force && result.keepEditedCopy(manifest, entryName, entryPath)) {
+		if empty.Keeps(entryName) {
+			continue
+		}
+		// Before the edited-copy check, whose advice to use force would not remove it.
+		if hold {
+			if info, err := os.Lstat(entryPath); err == nil && info.IsDir() {
+				result.Held = append(result.Held, entryName)
+				continue
+			}
+		}
+		if !force && result.keepEditedCopy(manifest, entryName, entryPath) {
 			continue
 		}
 		if dryRun {
@@ -424,6 +464,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		result.Removed = append(result.Removed, entryName)
 	}
 
+	sort.Strings(result.Held)
 	for _, w := range empty.Warnings() {
 		result.Warnings = append(result.Warnings, targetName+": "+w)
 	}
@@ -684,7 +725,7 @@ func walkCopiedFiles(root, relPrefix string, active map[string]bool, ignore *ski
 		if utils.IsLinkMode(path, info.Mode()) {
 			targetInfo, statErr := os.Stat(path)
 			if statErr != nil {
-				return fmt.Errorf("failed to stat symlink target %s: %w", path, statErr)
+				return &linkError{statErr}
 			}
 			if targetInfo.IsDir() {
 				resolvedDir, resolveErr := filepath.EvalSymlinks(path)
