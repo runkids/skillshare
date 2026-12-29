@@ -204,7 +204,7 @@ func cmdUpdate(args []string) error {
 		return err
 	}
 	if opts.threshold == "" {
-		opts.threshold = cfg.Audit.BlockThreshold
+		opts.threshold = resolveGlobalAuditPolicy(cfg, "").Threshold
 	}
 	sourcePath := utils.ResolveSymlink(cfg.EffectiveSkillsSource())
 	walk := cfg.SkillsWalk()

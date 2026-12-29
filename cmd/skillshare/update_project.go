@@ -40,7 +40,7 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 
 	sourcePath := utils.ResolveSymlink(runtime.sourcePath)
 	if opts.threshold == "" {
-		opts.threshold = runtime.config.Audit.BlockThreshold
+		opts.threshold = resolveProjectAuditThreshold(runtime.config, "")
 	}
 
 	// An update is what moves the lockfile forward.
