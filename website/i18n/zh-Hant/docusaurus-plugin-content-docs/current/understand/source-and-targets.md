@@ -137,7 +137,7 @@ Agents 是與 skills 平行的一種資源類型。它們有自己獨立的 sour
     └── auditor.md
 ```
 
-`skillshare init` 會建立 `skills/`；`agents/` 會在你新增第一個 agent 時建立。Agents 是單一 `.md` 檔案，可放在子目錄，透過 `skillshare sync`（或 `skillshare sync agents` 只針對 agents）同步。
+`skillshare init` 會建立 `skills/`；`agents/` 會在你新增第一個 agent 時建立。Agents 是單一 `.md` 檔案，可放在子目錄，透過 `skillshare sync agents`（或 `skillshare sync --all` 一併同步 skills、agents、extras、MCP 與 hooks）同步。
 
 **支援 agents 的 targets。** 並非每個 AI CLI 都提供 agents 目錄。支援的 targets 請見 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。其他 targets 在 agent sync 時會被略過（並顯示 `No agents folder: <targets>` 警告）。適用於 skills 的 merge / copy / symlink 三種模式，同樣適用於 agents。
 
