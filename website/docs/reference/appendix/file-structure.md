@@ -72,6 +72,7 @@ Directory layout and file locations for skillshare.
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── log-locks/               # Locks for changes to the logs
 ├── listing/
 │   ├── state.json           # Agent skill listing keys that sync wrote (skills.listing_budget)
 │   ├── operation.lock       # Lets one sync write these keys at a time
