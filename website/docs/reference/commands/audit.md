@@ -188,7 +188,7 @@ Settings resolve in this order (first non-empty wins):
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. Profile defaults
 
-`--profile` can only make the threshold in your config files stricter, never looser. `--profile strict` blocks on HIGH+ even with `block_threshold: CRITICAL`, which `skillshare init` writes, and a config file that already blocks on MEDIUM+ keeps doing so. A `profile` set in a config file does not change an explicit `block_threshold`; to always block on HIGH+, set `block_threshold: HIGH`.
+`--profile` can only make the threshold in your config files stricter, never looser. `--profile strict` blocks on HIGH+ even with `block_threshold: CRITICAL`, which `skillshare init` writes, and a config file that already blocks on MEDIUM+ keeps doing so. A `profile` set in a config file does not change an explicit `block_threshold`; to always block on HIGH+, set `block_threshold: HIGH`. Choosing **strict** in the dashboard does that for you when the threshold in force is looser; choosing another profile there keeps the threshold that is saved.
 
 ## Automatic Scanning
 

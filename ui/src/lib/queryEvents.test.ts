@@ -94,6 +94,7 @@ const CONFIG_READS: Label[] = [
   'policy',
   'version',
   'config',
+  'auditCompiled',
   ...M,
   'overview',
   ...T,
@@ -155,6 +156,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   agentignoreSaved: ['agentignore', 'diff', 'overview', ...S, 'doctor'],
   extensionsChanged: ['extensions', 'extrasExtensions'],
   auditRulesChanged: ['auditRules', 'auditCompiled'],
+  auditPolicyChanged: ['auditCompiled', 'auditSkill', 'config', 'doctor', 'log'],
   auditFindingAccepted: ['auditSkill', 'log'],
 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', ...N],

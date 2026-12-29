@@ -136,6 +136,9 @@ export default function AuditPage() {
   const setThreshold = async (value: string) => {
     try {
       await api.setAuditThreshold(value);
+      void invalidate(queryClient, 'auditPolicyChanged');
+      const other = kind === 'skills' ? 'agents' : 'skills'; // scored against the old threshold
+      queryClient.removeQueries({ queryKey: queryKeys.audit.all(other), exact: true });
       toast(t('audit.threshold.saved', { threshold: value }), 'success');
       rescan(); // what counts as blocked moves with the threshold, so the results need re-scoring
     } catch (err) {
