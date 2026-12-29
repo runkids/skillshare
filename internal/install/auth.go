@@ -328,19 +328,25 @@ func RedactRepoURL(repoURL string) (string, *strings.Replacer) {
 			pairs = append(pairs, password, "[REDACTED]")
 		}
 	}
-	if i := strings.IndexByte(clean, '#'); i >= 0 {
-		if len(clean)-i > 1 {
-			pairs = append(pairs, clean[i:], "")
-		}
-		clean = clean[:i]
+	scheme, rest, ok := strings.Cut(clean, "://")
+	if ok {
+		scheme += "://"
+	} else {
+		scheme, rest = "", clean
 	}
-	if i := strings.IndexByte(clean, '?'); i >= 0 {
-		if query := clean[i+1:]; query != "" {
-			pairs = append(pairs, clean[i:], "", query, "[REDACTED]")
+	if i := strings.IndexByte(rest, '#'); i >= 0 {
+		if len(rest)-i > 1 {
+			pairs = append(pairs, rest[i:], "")
 		}
-		clean = clean[:i]
+		rest = rest[:i]
 	}
-	return clean, strings.NewReplacer(pairs...)
+	if i := strings.IndexByte(rest, '?'); i >= 0 {
+		if query := rest[i+1:]; query != "" {
+			pairs = append(pairs, rest[i:], "", query, "[REDACTED]")
+		}
+		rest = rest[:i]
+	}
+	return scheme + rest, strings.NewReplacer(pairs...)
 }
 
 // DeclaredSource is what a file that others read, such as a project's

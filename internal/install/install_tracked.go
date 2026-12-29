@@ -151,7 +151,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	}
 
 	// Check if already exists
-	replacing := false
+	replacing, otherSource := false, false
 	if _, err := os.Stat(destPath); err == nil {
 		// Tracked repos store a git remote; read it for comparison.
 		existingURL := getRemoteURL(destPath)
@@ -194,7 +194,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		if err := src.CheckNoLink(destRel); err != nil {
 			return nil, err
 		}
-		replacing = true
+		replacing, otherSource = true, !sameRepo
 	}
 
 	if opts.DryRun {
@@ -317,6 +317,11 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
 	installed = true
+	if otherSource && opts.Kind != "agent" {
+		if err := recordTrackedSource(sourceDir, destRel, source); err != nil {
+			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to record the new source: %v", err))
+		}
+	}
 
 	// Auto-add to .gitignore to prevent committing tracked repo contents
 	gitignoreEntry := trackedName
@@ -379,6 +384,25 @@ func sparseRel(subdir string) string {
 		return ""
 	}
 	return path.Clean(s)
+}
+
+// recordTrackedSource points the record of the skills repo at rel, which was
+// replaced, at its new source. Reconcile only fills in a source that is missing.
+func recordTrackedSource(sourceDir, rel string, source *Source) error {
+	store, err := LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		return err
+	}
+	entry := store.GetByPath(filepath.ToSlash(rel))
+	if entry == nil {
+		return nil
+	}
+	branch, err := currentBranch(filepath.Join(sourceDir, rel))
+	if err != nil {
+		return err
+	}
+	entry.Source, entry.Branch = source.CloneURL, branch
+	return store.Save(sourceDir)
 }
 
 // droppedSparsePaths lists the held paths a checkout of subdir would not hold;

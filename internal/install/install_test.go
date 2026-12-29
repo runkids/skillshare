@@ -981,6 +981,24 @@ func TestDownloadErrorNamesSourceWithoutCredentials(t *testing.T) {
 	}
 }
 
+func TestDownloadErrorNamesARefusedLogin(t *testing.T) {
+	refused, other := errors.New("fatal: Authentication failed for 'https://github.com/o/r/'"), errors.New("git said: x")
+	for _, tt := range []struct {
+		raw  string
+		err  error
+		want bool
+	}{
+		{"https://user:s3cret@github.com/o/r", refused, true},
+		{"https://github.com/o/r", refused, false},
+		{"https://user:s3cret@github.com/o/r", other, false},
+	} {
+		got := downloadError(&Source{Raw: tt.raw}, tt.err).Error()
+		if strings.Contains(got, "the login in the source URL was refused") != tt.want || strings.Contains(got, "s3cret") {
+			t.Errorf("downloadError(%q, %v) = %q, want the login named: %v", tt.raw, tt.err, got, tt.want)
+		}
+	}
+}
+
 func TestKeepInstalledShape_LegacyRootWithDependency(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{

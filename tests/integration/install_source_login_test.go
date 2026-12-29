@@ -107,3 +107,42 @@ func TestInstallProject_SourceLoginStaysOnThisMachine(t *testing.T) {
 		t.Errorf("doctor repeats the login:\n%s", doctor.Output())
 	}
 }
+
+// A tracked repo replaced from another URL, such as the same one without a
+// revoked login, is recorded and shared as coming from there.
+func TestInstallProject_TrackedRepoReplacedFromAnotherSource(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.SetEnv("GIT_CONFIG_COUNT", "1")
+	sb.SetEnv("GIT_CONFIG_KEY_0", "protocol.file.allow")
+	sb.SetEnv("GIT_CONFIG_VALUE_0", "always")
+	url := map[string]string{}
+	for _, name := range []string{"one", "two"} {
+		repo := filepath.Join(sb.Root, name)
+		sb.WriteFile(filepath.Join(repo, "x", "SKILL.md"), "---\nname: x\n---\n# from "+name)
+		initGitRepo(t, repo)
+		url[name] = "file://" + filepath.ToSlash(repo)
+	}
+	root := sb.SetupProjectDir("claude")
+	projDir := filepath.Join(root, ".skillshare")
+	run := func(args ...string) {
+		t.Helper()
+		sb.RunCLIInDir(root, args...).AssertSuccess(t)
+	}
+	run("install", url["one"], "--track", "--name", "team", "-p")
+	run("install", url["two"], "--track", "--name", "team", "--force", "-p")
+
+	for _, file := range []string{"config.yaml", "skills.lock.json", "skills/.metadata.json"} {
+		text := sb.ReadFile(filepath.Join(projDir, filepath.FromSlash(file)))
+		if strings.Contains(text, url["one"]) || !strings.Contains(text, url["two"]) {
+			t.Errorf("%s does not name the new source:\n%s", file, text)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(projDir, "skills", "_team")); err != nil {
+		t.Fatal(err)
+	}
+	run("install", "-p")
+	if got := sb.ReadFile(filepath.Join(projDir, "skills", "_team", "x", "SKILL.md")); !strings.Contains(got, "from two") {
+		t.Errorf("installed again: %q, want the new source", got)
+	}
+}

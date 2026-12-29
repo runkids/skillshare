@@ -187,6 +187,10 @@ func lfsHint(stderr string) string {
 // line reads plainly. The source is the user's input, with any credentials removed.
 func downloadError(source *Source, err error) error {
 	name, _ := RedactRepoURL(sanitizeTokens(source.Raw))
+	if DeclaredSource(source.Raw) != source.Raw && IsAuthError(err.Error()) {
+		// Git asks no credential helper for a URL that has its own login.
+		return fmt.Errorf("could not download %s\n       the login in the source URL was refused. To use your own access, install the URL without the login; add --force if it is already installed\n       %w", name, err)
+	}
 	return fmt.Errorf("could not download %s\n       %w", name, err)
 }
 

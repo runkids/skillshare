@@ -127,7 +127,7 @@ func movedAgentRepo(store *MetadataStore, agentsDir, rel, origin string) string 
 		if path.Base(at) != path.Base(rel) || !isGone(filepath.Join(agentsDir, filepath.FromSlash(at))) {
 			continue
 		}
-		if source, err := ParseSource(store.Get(key).Source); err == nil && repoURLsMatch(source.CloneURL, origin) {
+		if source, err := ParseSource(store.Get(key).Source); err == nil && sameCloneURL(source.CloneURL, origin) {
 			return key
 		}
 	}

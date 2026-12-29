@@ -95,7 +95,7 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 				continue
 			}
 			source, err := ParseSourceWithOptions(d.Source, opts)
-			if err != nil || !repoURLsMatch(source.CloneURL, getRemoteURL(at)) {
+			if err != nil || !sameCloneURL(source.CloneURL, getRemoteURL(at)) {
 				continue // another repository; install -p says so
 			}
 			store.Set(name, trackedAgentEntry(name, d.Source, d.Branch))
@@ -203,7 +203,7 @@ func checkRepoOrigin(dir, name string, entry *MetadataEntry, opts ParseOptions) 
 		return nil
 	}
 	origin := getRemoteURL(dir)
-	if origin == "" || CloneURLKey(source.CloneURL) == CloneURLKey(origin) {
+	if origin == "" || sameCloneURL(source.CloneURL, origin) {
 		return nil
 	}
 	at := "--name " + path.Base(name)
