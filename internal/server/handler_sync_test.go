@@ -495,6 +495,45 @@ func TestHandleSync_AgentTargetWithNothingToDeliverCountsInLog(t *testing.T) {
 	}
 }
 
+// A file in place of the agents folder is no reason to clear the target, and
+// the preview must not promise it.
+func TestHandleSync_AgentsSourceIsAFile(t *testing.T) {
+	s, _, agentSource := newAgentSyncServer(t)
+	agentTarget := filepath.Join(t.TempDir(), "claude-agents")
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
+		Agents: &config.ResourceTargetConfig{Path: agentTarget, Mode: "copy"},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	send := func(method, path, body string) string {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s %s: %d %s", method, path, rr.Code, rr.Body.String())
+		}
+		return rr.Body.String()
+	}
+	send(http.MethodPost, "/api/sync", `{"kind":"agent"}`)
+	if err := os.RemoveAll(agentSource); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(agentSource, []byte("not a folder\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if diff := send(http.MethodGet, "/api/diff", ""); strings.Contains(diff, `"prune"`) || !strings.Contains(diff, "agents source is not a directory") {
+		t.Errorf("diff: %s", diff)
+	}
+	if res := send(http.MethodPost, "/api/sync", `{"kind":"agent"}`); !strings.Contains(res, "agents source is not a directory") {
+		t.Errorf("sync: %s", res)
+	}
+	if _, err := os.Stat(filepath.Join(agentTarget, "tutor.md")); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestHandleSync_LogCountsEachFailedTargetOnce(t *testing.T) {
 	s, src, _ := newAgentSyncServer(t)
 	addSkill(t, src, "alpha")

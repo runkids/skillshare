@@ -258,6 +258,7 @@ skillshare sync
 - `sync --force` の対象は Skill だけです。Agent には `sync agents --force`、extras には `sync extras --force`、すべてには `sync --all --force` を使ってください。いずれも、Target 側で編集したファイルや、Source のものと同じ名前で Target に追加したファイルを置き換えます。
 - Source フォルダー全体をリンクする symlink モードでは、Source 直下に空のフォルダーが1つでもあると、`target remove` は実行を拒否します。使わなくなったフォルダーを削除するか、`--force` を付けてください。`--force` は残りの Skill をコピーし直します。
 - ファイルが1つでもあるフォルダーは、隠しファイルであっても空ではありません。
+- 権限などの理由で読み取れないフォルダーについても、Target のリンクとコピー、インストールメタデータは保持されます。Skill とコピーされた Agent については、警告に `which cannot be read` と表示されます。フォルダーの中身がわからないため、`--force` を付けても削除されません。読み取れるようにしてからもう一度 sync するか、使わなくなったフォルダーであれば削除してください。
 - `copy` モードの extra はもともと prune されないため、変わりません。ファイルリンクを使えないためにコピーされる flatten の extra は、Source フォルダー全体が空の場合にだけファイルを残します。
 
 #### リンク経由の書き込み {#writes-through-the-link}

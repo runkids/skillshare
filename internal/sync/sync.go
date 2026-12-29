@@ -1012,6 +1012,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 	legacyNames := resolution.LegacyNames("merge", targetPath, manifest)
 	naming := config.EffectiveTargetNaming(targetNaming)
 	empty := NewEmptySources(targetPath, sourcePath, manifest)
+	empty.force = force
 	// Scan target directory
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
@@ -1095,7 +1096,7 @@ func PruneOrphanLinksWithSkills(opts PruneOptions) (*PruneResult, error) {
 			}
 		}
 
-		if shouldRemove && (force || !empty.Keeps(name)) {
+		if shouldRemove && !empty.Keeps(name) {
 			if dryRun {
 				fmt.Fprintf(DiagOutput, "[dry-run] Would remove %s: %s\n", reason, entryPath)
 			} else {

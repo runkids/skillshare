@@ -590,10 +590,8 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	// absent from the current source set. Never prune a target that leads to the
 	// source: that deletes source files.
 	if !utils.SameDir(targetPath, sourcePath) {
-		var empty *EmptySources
-		if !force {
-			empty = NewEmptyExtraSources(targetPath, sourcePath)
-		}
+		empty := NewEmptyExtraSources(targetPath, sourcePath)
+		empty.force = force
 		sourceSet := make(map[string]bool, len(files))
 		if target.Flatten {
 			for base := range seen {

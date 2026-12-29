@@ -189,7 +189,7 @@ Các trường `ignored_count` và `ignored_skills` hiển thị skill bị lo�
 
 Khi một lần chạy dừng trước khi sync skill tới bất kỳ target nào, ví dụ vì thư mục source skill bị thiếu, `error` ở cấp cao nhất cho biết lý do. Trong một dự án, `sync --all --json` vẫn sync agent khi thư mục đó bị thiếu, và liệt kê chúng dưới `agents`.
 
-Mỗi mục `details` có thể có `warnings` riêng: các dòng đầu ra văn bản in dưới target đó, chẳng hạn bộ lọc include không khớp skill nào, bộ lọc exclude loại bỏ mọi skill mà bộ lọc include chọn, một mục không cắt tỉa (prune) được, hoặc skill được giữ lại vì [thư mục source của chúng trống](../targets/configuration.md#empty-source-folders).
+Mỗi mục `details` có thể có `warnings` riêng: các dòng đầu ra văn bản in dưới target đó, chẳng hạn bộ lọc include không khớp skill nào, bộ lọc exclude loại bỏ mọi skill mà bộ lọc include chọn, một mục không cắt tỉa (prune) được, hoặc skill được giữ lại vì [thư mục source của chúng trống hoặc không đọc được](../targets/configuration.md#empty-source-folders).
 
 `sync agents --json` in một hàng cho mỗi target agent, cùng hình dạng như một mục `details`, với `error` được đặt khi target đó thất bại. Một lần chạy dừng trước khi sync bất kỳ target nào, ví dụ vì không đọc được source của agent, sẽ đặt `error` ở cấp cao nhất. `sync --all --json` thêm các hàng tương tự dưới dạng `agents`:
 

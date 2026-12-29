@@ -43,7 +43,7 @@ Next
 
 Các biến thể agent mơ hồ xuất hiện dưới dạng hàng bỏ qua `(skill selection)` kèm một chẩn đoán. Dùng `include`/`exclude` hoặc ghi đè target cục bộ trong source để chọn biến thể mong muốn. Các hàng này giải thích việc lựa chọn bị bỏ qua; chúng không phải thay đổi mà sync có thể áp dụng.
 
-Một hàng bỏ qua `(empty source folder)` nêu tên một thư mục source không có gì trong đó và số skill hoặc agent của nó mà `sync` giữ lại trong target, ví dụ vì ổ đĩa của thư mục không được kết nối. Xem [Thư mục source trống](../targets/configuration.md#empty-source-folders).
+Một hàng bỏ qua `(empty source folder)` nêu tên một thư mục source không có gì trong đó và số skill hoặc agent của nó mà `sync` giữ lại trong target, ví dụ vì ổ đĩa của thư mục không được kết nối. Xem [Thư mục source trống](../targets/configuration.md#empty-source-folders). Hàng `(unreadable source folder)` cho biết điều tương tự với một thư mục không đọc được, chẳng hạn do quyền truy cập.
 
 ## TUI tương tác {#interactive-tui}
 
