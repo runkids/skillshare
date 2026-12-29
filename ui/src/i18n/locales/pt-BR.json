@@ -5470,7 +5470,7 @@
   "guide.say.teammate.3": "Um clique instala o que falta",
   "guide.say.teammate.4": "Sincronize, e vocês dois têm o mesmo",
   "guide.say.extras.1": "Extras são arquivos além das skills, como regras e comandos",
-  "guide.say.extras.2": "Escolha quais ferramentas recebem cada pasta",
+  "guide.say.extras.2": "Cada pasta vai para as ferramentas que você escolher",
   "guide.say.extras.3": "Após sincronizar, só o Claude tem commands",
   "guide.say.extraFile.1": "Um único arquivo também serve, como instruções para o Pi",
   "guide.say.extraFile.2": "O Pi o recebe com o nome que ele procura",

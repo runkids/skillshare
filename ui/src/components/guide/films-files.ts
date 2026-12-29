@@ -1,5 +1,15 @@
-import { Bot, Brain, Check, FileCog, FileText, FolderPlus, Globe, Pencil } from 'lucide-react';
-import { file, leave, project, saveThenSync, syncButton, thenSync } from './kit';
+import {
+  Bot,
+  Brain,
+  Check,
+  FileCog,
+  FileText,
+  FolderPlus,
+  Globe,
+  Pencil,
+  Target,
+} from 'lucide-react';
+import { file, leave, project, saveThenSync, syncButton } from './kit';
 import { button, holder, row, sheet, swap, type Says, type Story } from './story';
 
 const [ONE, TWO] = ['extras.demo.shared1', 'extras.demo.shared2'];
@@ -57,19 +67,19 @@ export const extraPick: Story = {
 
 /** The same files, but Gemini gets them rewritten on the way. */
 export const extraConvert: Story = {
-  beats: [2200, 900, 500, 1500, 900, 500, 900, 500, 3300, 1500],
-  says: [0, 1, 8, 9],
+  beats: [2200, 900, 500, 1500, 900, 500, 900, 500, 900, 500, 3300, 1500],
+  says: [0, 1, 10, 11],
   gap: 110,
   cols: [
     [
       holder('src', 'commands', [file('review.md'), file('test.md')], { icon: FolderPlus, w: 240 }),
-      button('go', 'config.extensions.download', 2, { from: 1, ...thenSync(6, 7) }),
+      button('go', 'config.extensions.download', 2, { from: 1, ...saveThenSync(6) }),
     ],
     [
       sheet(
         'claude',
         'Claude',
-        [file('review.md', { from: 8, wait: 0.5 }), file('test.md', { from: 8, wait: 0.6 })],
+        [file('review.md', { from: 10, wait: 0.5 }), file('test.md', { from: 10, wait: 0.6 })],
         { tool: 'claude', w: 300 },
       ),
       sheet('ext', 'gemini-commands', [row('.md → .toml')], {
@@ -85,17 +95,17 @@ export const extraConvert: Story = {
         'Gemini',
         [
           row('gemini-commands', { from: 4, control: { kind: 'radio', press: 5 } }),
-          file('review.toml', { from: 8, wait: 1.4 }),
-          file('test.toml', { from: 8, wait: 1.5 }),
+          file('review.toml', { from: 10, wait: 1.4 }),
+          file('test.toml', { from: 10, wait: 1.5 }),
         ],
         { tool: 'gemini', w: 240 },
       ),
     ],
   ],
-  links: [{ from: 'src', to: 'claude', on: 8 }],
+  links: [{ from: 'src', to: 'claude', on: 10 }],
   flies: [
-    { at: 8, from: 'src', to: 'ext', text: 'commands', icon: FileText },
-    { at: 8, from: 'ext', to: 'gemini.1', text: '.toml', icon: FileText, wait: 0.8 },
+    { at: 10, from: 'src', to: 'ext', text: 'commands', icon: FileText },
+    { at: 10, from: 'ext', to: 'gemini.1', text: '.toml', icon: FileText, wait: 0.8 },
   ],
   look: { 0: '' },
 };
@@ -117,8 +127,8 @@ export const instructionsRead: Story = {
 
 /** The shared rules come in by a line that reads them, or by a copy on top; your own stay. */
 export const instructionsOwn: Story = {
-  beats: [2000, 900, 500, 2700, 900, 500, 2900, 1700],
-  says: [0, 1, 4, 7],
+  beats: [2000, 900, 500, 2700, 900, 500, 900, 500, 2900, 1700],
+  says: [0, 1, 4, 9],
   gap: 190,
   cols: [
     [
@@ -127,9 +137,16 @@ export const instructionsOwn: Story = {
         end: 'guide.demo.shared',
         w: 260,
       }),
-      button('go', 'instructions.own.confirm', 2, {
-        next: [{ from: 4, name: 'instructions.own.confirm', press: 5 }],
-      }),
+      sheet(
+        'list',
+        'layout.nav.targets',
+        [
+          row('Claude', { tool: 'claude', words: true, control: { kind: 'switch', press: 2 } }),
+          row('Codex', { tool: 'codex', words: true, control: { kind: 'switch', press: 5 } }),
+        ],
+        { icon: Target, w: 260 },
+      ),
+      button('go', 'instructions.own.confirm', 7, { from: 6 }),
     ],
     [
       sheet(
@@ -142,8 +159,8 @@ export const instructionsOwn: Story = {
         'codex',
         'AGENTS.md',
         [
-          line(ONE, { from: 6, wait: 0.9, tone: 'new' }),
-          line(TWO, { from: 6, wait: 1, tone: 'new' }),
+          line(ONE, { from: 8, wait: 0.9, tone: 'new' }),
+          line(TWO, { from: 8, wait: 1, tone: 'new' }),
           line('extras.demo.own2'),
         ],
         { tool: 'codex', end: 'Codex', w: 290 },
@@ -151,7 +168,7 @@ export const instructionsOwn: Story = {
     ],
   ],
   links: [{ from: 'all', to: 'claude.0', on: 3 }],
-  flies: [{ at: 6, from: 'all', to: 'codex.0', text: 'AGENTS.md', icon: FileText }],
+  flies: [{ at: 8, from: 'all', to: 'codex.0', text: 'AGENTS.md', icon: FileText }],
   look: { 0: '' },
 };
 

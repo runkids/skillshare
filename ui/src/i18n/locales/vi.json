@@ -5470,7 +5470,7 @@
   "guide.say.teammate.3": "Nhấn một lần để cài phần còn thiếu",
   "guide.say.teammate.4": "Sync, và hai người giống nhau",
   "guide.say.extras.1": "Extras là file ngoài skill, như rules và commands",
-  "guide.say.extras.2": "Chọn công cụ nào nhận từng thư mục",
+  "guide.say.extras.2": "Mỗi thư mục đến các công cụ bạn chọn",
   "guide.say.extras.3": "Sync xong, chỉ Claude có commands",
   "guide.say.extraFile.1": "Một file cũng được, như chỉ dẫn cho Pi",
   "guide.say.extraFile.2": "Pi nhận nó với đúng tên nó cần",

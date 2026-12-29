@@ -5470,7 +5470,7 @@
   "guide.say.teammate.3": "1 回押すと、足りないものがインストールされます",
   "guide.say.teammate.4": "同期すれば、二人とも同じになります",
   "guide.say.extras.1": "Extras は、ルールやコマンドなどスキル以外のファイル",
-  "guide.say.extras.2": "フォルダーごとに、渡すツールを選びます",
+  "guide.say.extras.2": "フォルダーは、選んだツールに入ります",
   "guide.say.extras.3": "同期すると、commands は Claude だけに入ります",
   "guide.say.extraFile.1": "Pi 向けの指示など、ファイル 1 つでも使えます",
   "guide.say.extraFile.2": "Pi には、Pi が探す名前で届きます",

@@ -5470,7 +5470,7 @@
   "guide.say.teammate.3": "按一下，補上缺少的",
   "guide.say.teammate.4": "再同步，兩邊就一樣了",
   "guide.say.extras.1": "Extras 是 skill 以外的檔案，像是規則和指令",
-  "guide.say.extras.2": "每個資料夾，選要給哪些工具",
+  "guide.say.extras.2": "每個資料夾會放進你選的工具",
   "guide.say.extras.3": "同步後，只有 Claude 有 commands",
   "guide.say.extraFile.1": "只有一個檔案也行，像是給 Pi 的指示",
   "guide.say.extraFile.2": "到了 Pi 那邊，就用它要的檔名",

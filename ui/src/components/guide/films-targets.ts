@@ -23,7 +23,7 @@ export const addTarget: Story = {
       ),
       button('go', 'targets.addTarget', undefined, {
         next: [
-          { from: 2, name: 'targets.add.addNamed', who: 'Cursor', press: 4 },
+          { from: 2, name: 'targets.add.addNamed', who: 'cursor', press: 4 },
           ...thenSync(6, 7).next,
         ],
       }),

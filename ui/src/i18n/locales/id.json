@@ -5470,7 +5470,7 @@
   "guide.say.teammate.3": "Sekali tekan, yang kurang langsung dipasang",
   "guide.say.teammate.4": "Sinkronkan, dan keduanya sama",
   "guide.say.extras.1": "Extras adalah file selain skill, seperti aturan dan perintah",
-  "guide.say.extras.2": "Pilih alat yang menerima tiap folder",
+  "guide.say.extras.2": "Tiap folder masuk ke alat yang Anda pilih",
   "guide.say.extras.3": "Setelah sinkronisasi, hanya Claude yang punya commands",
   "guide.say.extraFile.1": "Satu file juga bisa, misalnya instruksi untuk Pi",
   "guide.say.extraFile.2": "Pi menerimanya dengan nama yang ia cari",

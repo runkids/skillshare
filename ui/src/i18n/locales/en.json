@@ -5470,7 +5470,7 @@
   "guide.say.teammate.3": "One press installs what is missing",
   "guide.say.teammate.4": "Sync, and both of you have the same",
   "guide.say.extras.1": "Extras are files other than skills, such as rules and commands",
-  "guide.say.extras.2": "Pick which tools get each folder",
+  "guide.say.extras.2": "Each folder goes to the tools you pick",
   "guide.say.extras.3": "After a sync, only Claude has commands",
   "guide.say.extraFile.1": "A single file works too, such as instructions for Pi",
   "guide.say.extraFile.2": "Pi gets it under the name it looks for",

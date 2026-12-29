@@ -425,7 +425,7 @@ export const pluginShare: Story = {
         ],
         { icon: PackageOpen, w: 300 },
       ),
-      button('apply', 'plugins.apply', 8, { from: 7 }),
+      button('apply', 'Apply', 8, { from: 7 }),
     ],
   ],
   frames: [
