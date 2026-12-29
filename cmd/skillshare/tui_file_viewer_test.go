@@ -103,8 +103,8 @@ func TestFileBrowser_WrapsTextToANarrowPane(t *testing.T) {
 }
 
 func TestPrintableText_NamesHiddenUnicodeTheAuditFlags(t *testing.T) {
-	got := printableText("if admin \u202E{ }\u2066 zero\u200Bwidth\uFEFF")
-	if want := "if admin <U+202E>{ }<U+2066> zero<U+200B>width<U+FEFF>"; got != want {
+	got := printableText("if admin \u202E{ }\u2066 zero\u200Bwidth\uFEFF a\uFE06\U000E0159 \u2764\uFE0F")
+	if want := "if admin <U+202E>{ }<U+2066> zero<U+200B>width<U+FEFF> a<U+FE06><U+E0159> \u2764\uFE0F"; got != want {
 		t.Fatalf("printableText() = %q, want %q", got, want)
 	}
 }

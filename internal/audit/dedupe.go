@@ -3,6 +3,7 @@ package audit
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +18,24 @@ func normalizeSnippet(s string) string {
 	s = strings.TrimSpace(s)
 	s = whitespaceRun.ReplaceAllString(s, " ")
 	return s
+}
+
+// QuoteSnippet quotes a snippet for the terminal. strconv.Quote escapes the
+// characters that render nothing except variation selectors, which it treats as
+// printable; the ones emoji use stay as they are.
+func QuoteSnippet(s string) string {
+	var b strings.Builder
+	for _, r := range strconv.Quote(s) {
+		switch {
+		case r >= 0xFE00 && r <= 0xFE0D:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		case r >= 0xE0100 && r <= 0xE01EF:
+			fmt.Fprintf(&b, `\U%08x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // ComputeFingerprint returns a stable sha256 hex hash for a finding.
