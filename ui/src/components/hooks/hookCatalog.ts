@@ -1,4 +1,10 @@
-import type { HookAgentCatalog, HookBinding, HookChange } from '../../api/hooks';
+import {
+  hooksApi,
+  type HookAgentCatalog,
+  type HookBinding,
+  type HookChange,
+} from '../../api/hooks';
+import { queryKeys } from '../../lib/queryKeys';
 import {
   emptyBinding,
   eventsToRows,
@@ -11,6 +17,13 @@ import type { BindingDraft, HookRow } from './hooksView';
 
 /** GET /api/hooks/catalog: each command target's documented events. Code targets are not listed. */
 export type HookCatalog = Record<string, HookAgentCatalog>;
+
+/** Each command target's documented events; they change only with the build. */
+export const catalogQuery = {
+  queryKey: queryKeys.hooksCatalog,
+  queryFn: () => hooksApi.catalog(),
+  staleTime: Infinity,
+};
 
 const lower = (s: string) => s.toLowerCase();
 

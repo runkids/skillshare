@@ -242,6 +242,22 @@ skillshare sync
 
 挂载路径在各次会话之间必须保持不变。在 macOS 上是 `/Volumes/<name>`，因此请固定卷名。在 Windows 上，每次插拔后变化的盘符会让 junction 指向错误的位置；请在磁盘管理中分配固定盘符，或改用挂载文件夹路径。
 
+#### 空的 Source 文件夹 {#empty-source-folders}
+
+硬盘也可以挂载在 Source 文件夹本身或其中的某个文件夹上，例如 `skills/nas/`。未挂载时，该文件夹仍然存在，但是空的。`sync` 无法区分这种情况和你手动删除了 Skill、Agent 或 extras 文件，所以会保留指向空 Source 文件夹的 Target 链接和副本，并打印一条带有该文件夹名称的警告：
+
+```text
+! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
+```
+
+- 其他内容照常同步，其他孤立项仍会被清理。对于 Skill 和 Agent，`diff` 和 dashboard 的 Sync 页面也会列出该文件夹。`doctor` 会把这些链接列为警告（不包括副本；对于 extras，只包括直接位于 Target 文件夹中的链接）。
+- 原本在 Source 内某个空文件夹里的 Skill，其安装元数据和项目的 `skills:` 条目也会保留。
+- `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 会移除因它们而变空的文件夹，因此下一次 `sync` 会照常清理。链接的文件夹或真正的挂载点变空后无法移除，此时请按 `uninstall` 输出的提示使用 `sync --force`。`skillshare uninstall agents`，以及删除或移动 memory 笔记，也会移除因此变空的文件夹。删除最后一条 memory 笔记后，请运行 `sync extras --force`。如果你手动删除了某个文件夹里的最后一个文件，请把该文件夹也删除。
+- `sync --force` 只处理 Skill。Agent 请使用 `sync agents --force`，extras 请使用 `sync extras --force`，全部处理请使用 `sync --all --force`。它们也都会替换在 Target 中修改过的文件，以及在 Target 中添加、与 Source 中项目同名的文件。
+- symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
+- 只要文件夹里有任何文件，即使是隐藏文件，就不算空。
+- `copy` 模式的 extra 本来就不会被清理，因此没有变化。因无法使用文件链接而改为复制的 flatten extra，只有在整个 Source 文件夹为空时才会保留文件。
+
 #### 经由链接的写入 {#writes-through-the-link}
 
 对链接背后的 Skill 的写入会落到真实的 checkout 中：在 dashboard 中编辑内容、`skillshare install --into _dev-skills`，以及替换链接目录内的普通 Skill，都会修改 `~/code/dev-skills`。`skillshare uninstall _dev-skills/<child>` 会把该子目录从真实 checkout 移到 trash。`skillshare unlink _dev-skills` 只移除链接条目，从不移除真实的 checkout；trash 会列出该链接，`restore` 会重新创建它。`skillshare trash restore _dev-skills/<child>` 会按同样的策略把子目录放回真实 checkout；如果 checkout 下存在指向别处的嵌套链接，restore 会失败并保留 trash 条目。会逃出 checkout 的路径（`..`，或指向其外部的嵌套链接）仍会被拒绝。
@@ -362,7 +378,7 @@ targets:
 
 `cli` 只改变由哪个程序安装和移除 plugin。Skills、agents 和 MCP server 仍照常写入 `config_dir`。
 
-`mode`、`include`、`exclude` 以及其他 Target 设置的用法与任何 Target 相同。你自己写的 `skills.path` 或 `agents.path` 优先于推导出的路径。Target 名称也可以用作 [MCP target](/docs/reference/commands/mcp#accounts)。对于支持这些资源的 Agent，它也可以作为 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 账号支持 skills、指示文件、files、MCP 和原生 code hooks，但不支持 plugin sync。它的 Extensions 标签页会盘点原生模块，只有在原生版本、文件身份和设置作用域都经过验证时才提供[选择编辑](/docs/reference/commands/plugin#omp)；它不是运行时状态监视器。
+`mode`、`include`、`exclude` 以及其他 Target 设置的用法与任何 Target 相同。你自己写的 `skills.path` 或 `agents.path` 优先于推导出的路径。Target 名称也可以用作 [MCP target](/docs/reference/commands/mcp#accounts)。对于支持这些资源的 Agent，它也可以作为 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 账号支持 skills、指示文件、files、MCP 和原生 code hooks，并且当 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时也是 plugin target。它的 Extensions 标签页会盘点原生模块，只有在原生版本、文件身份和设置作用域都经过验证时才提供[选择编辑](/docs/reference/commands/plugin#omp)；它不是运行时状态监视器。
 
 #### 指示文件 {#target-instructions}
 
@@ -400,7 +416,7 @@ targets:
       - prompts/review.md
 ```
 
-每个条目都相对于该工具的文件夹：在全局配置中，pi 是 `~/.pi/agent`；在项目中是 `.pi`。条目可以指定子文件夹，
+每个条目都相对于该工具的文件夹：在全局配置中，pi 是 `~/.pi/agent`（或 `PI_CODING_AGENT_DIR` 指向的文件夹）；在项目中是 `.pi`。条目可以指定子文件夹，
 但不能离开该文件夹：绝对路径、`..` 以及链接到外部的文件夹都会被拒绝。这个文件夹是该工具自己的配置文件夹，
 例如 codex 的 `~/.codex`，或某个账号的 [`config_dir`](#agent-config-dir)；当 skillshare 不知道时，
 则是 skills 文件夹的上一层。如果 target 的文件夹会是你的主目录或项目根目录，就不会有 **+** 按钮。
@@ -600,7 +616,7 @@ Source Skills
 
 两层都必须通过（AND 关系）。配置过滤器始终优先——即使某个 Skill 声明了 `targets: [claude]`，配置中的 `exclude: [claude-*]` 仍会将其排除。
 
-**跨模式匹配：** `targets: [claude]` 会同时匹配全局 Target `claude` 和项目 Target `claude`，因为它们指的是同一个 AI CLI。参见 [supported targets](/docs/reference/targets/supported-targets)。
+**跨模式匹配：** `targets: [claude]` 会同时匹配全局 Target `claude` 和项目 Target `claude`，因为它们指的是同一个 AI CLI。其他工具只有在当前同步的模式下默认 skills 文件夹相同时才会匹配：例如 `targets: [cursor]` 在项目中也会匹配 `codex`（两者都使用 `.agents/skills`），在全局模式下则不会。参见 [supported targets](/docs/reference/targets/supported-targets)。
 
 :::tip
 当**使用者**想要控制什么内容去到哪里时，使用配置过滤器（`include`/`exclude`）。当**作者**知道某个 Skill 只适用于特定 AI CLI 时，使用 Skill 级别的 `targets`。
@@ -714,12 +730,12 @@ projects:
 
 - **共享的文件夹只会被写入一次。** 多个工具会读取同一个 project 文件夹（`cursor` 和 `codex` 都读取 `.agents/skills`），它们会合并成同一个 Sync Target。
 - **输出中的名称。** `sync`、`status`、`diff`、`doctor` 和 `backup` 会把一个项目的 targets 显示为 `<name>@<target>`，例如 `shop-web@claude`。`name` 不能包含 `@`、`/` 或 `\`，且两个项目不能共用同一个名称。
-- **Agent** 只会写入拥有 project Agent 目录的工具。只设置了 `agents`、没有设置 `skills` 的项目只会 sync Agent。
+- **Agent** 只会写入拥有 project Agent 目录的工具。同时列出 `cursor` 和 `muse` 时，只会写入排在前面的工具的 Agent 目录。只设置了 `agents`、没有设置 `skills` 的项目只会 sync Agent。
 - **缺失的文件夹会被跳过。** 全局 Skill 同步只用一条警告汇总缺失的项目文件夹数量，不会重新创建你已经移动或删除的项目。运行 `skillshare project list` 查看完整列表，或用 `skillshare project list --json` 读取各项的 `missing` 字段。
 - **`target` 和 `collect` 不会改动 projects。** `skillshare target` 只列出并编辑 `targets` 部分，`collect` 也不会把项目自己的 Skill 拉回 Source。使用 [`skillshare project`](/docs/reference/commands/project) 添加、编辑、同步或移除项目，也可以使用仪表盘的 **Projects** 页面。
 - 带有 `targets` frontmatter 字段的 Skill 会与工具进行匹配，因此 `targets: [claude]` 能到达 `shop-web@claude`。
 - **`git_exclude: true`** 会把 sync 放进该文件夹的内容列入 checkout 的 `.git/info/exclude`，使其在本机的 `git status` 中不出现。当 [`projects_git_exclude`](#projects-git-exclude) 开启时，`false` 可只为某一个项目关闭。参见[让同步的文件不出现在 git status 中](/docs/reference/commands/project#git-exclude)。
-- **`extras`** 是属于该项目的 [extras](#extras)，字段与顶层 extra 相同。`source` 默认为 extras Source 下的 `projects/<name>`，相对的 `source` 以 extras Source 为基准解析。`targets` 默认为该文件夹，相对的 `path` 以该文件夹为基准解析，且不能超出该文件夹。目录 extra 不能在该文件夹本身使用 `symlink` 模式，因为那会把文件夹替换成链接。它们与其他 extras 一起同步（`sync --all`、`sync extras`），也随项目一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式出现，例如 `api-server@instructions`；只声明了 extras 的项目同样适用。文件夹缺失时不会写入任何内容。重命名项目时，默认的 `source` 会随名称一起移动，因此要保留同一个文件夹，请设置 `source`。它们会随项目一起移到本机注册表，也可以移回（`project localize`、`project share`），`project show` 会列出它们，`project remove` 会把它们从文件夹中移除。如果顶层目录 extra 的 source 文件夹包含某个项目 extra 的 source，它会把该项目的文件一并同步，因此 sync 会拒绝它；名为 `projects` 的顶层 extra 就属于这种情况，除非其中一个设置了 `source`。`skillshare extras` 用名称 `<project>@<extra>` 编辑它们，dashboard 则在项目的 **Extras** 标签页中编辑，target 路径相对于项目文件夹；参见[项目的 extras](/docs/reference/commands/extras#project-extras)。
+- **`extras`** 是属于该项目的 [extras](#extras)，字段与顶层 extra 相同。`source` 默认为 extras Source 下的 `projects/<name>`，相对的 `source` 以 extras Source 为基准解析。`targets` 默认为该文件夹，相对的 `path` 以该文件夹为基准解析，且不能超出该文件夹。目录 extra 不能在该文件夹本身使用 `symlink` 模式，因为那会把文件夹替换成链接。它们与其他 extras 一起同步（`sync --all`、`sync extras`），也随项目一起同步（`project sync`、`--sync`），以 `<name>@<extra>` 的形式出现，例如 `api-server@instructions`；只声明了 extras 的项目同样适用。文件夹缺失时不会写入任何内容。重命名项目时，会为每个未设置 `source` 的 extra 写入 `source: projects/<old name>`，因此它会继续使用原来的文件夹。之后使用旧名称的项目会默认指向同一个文件夹，因此要将两者分开，请为其中一个设置 `source`。它们会随项目一起移到本机注册表，也可以移回（`project localize`、`project share`），`project show` 会列出它们，`project remove` 会把它们从文件夹中移除。如果顶层目录 extra 的 source 文件夹包含某个项目 extra 的 source，它会把该项目的文件一并同步，因此 sync 会拒绝它；名为 `projects` 的顶层 extra 就属于这种情况，除非其中一个设置了 `source`。`skillshare extras` 用名称 `<project>@<extra>` 编辑它们，dashboard 则在项目的 **Extras** 标签页中编辑，target 路径相对于项目文件夹；参见[项目的 extras](/docs/reference/commands/extras#project-extras)。
 
 同样，这些文件夹下的 MCP server 列在 [`mcp.projects`](/docs/reference/commands/mcp#manage-several-projects-from-the-global-config) 中，以相同的文件夹作为 key。设为 `global: false` 的 server 只会在 `use` 中列出它的文件夹里加载；参见[与选定的项目共享 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。完整的分步设置参见 [Many Projects, One Config](/docs/how-to/recipes/many-projects-one-config)。
 
@@ -1002,7 +1018,7 @@ audit:
 | `strict` | `HIGH` | `global` | 为注重安全的团队提供更严格的阻止 |
 | `permissive` | `CRITICAL` | `legacy` | 仅提示，最小化阻止 |
 
-**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **优先级：** CLI flag → 项目配置 → 全局配置 → profile 默认值。
 
@@ -1092,12 +1108,21 @@ git_root: skills
 skillshare init --git-root <scope>   # global mode；如果你的 cwd 是一个项目，加上 -g
 ```
 
-这会在新的 scope 目录下初始化一个 git 仓库（如果那里已经有一个则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。不过它**不会**移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
+这条命令会在新 scope 目录下创建 git 仓库（如果那里已有仓库则复用），将 `git_root` 持久化到配置中，且不会提示或要求 `--remote`。它不会移动现有仓库——切换 scope 意味着"开始对一个不同的目录进行版本控制"，而不是"迁移历史记录"：
 
-- **全新历史** —— `skillshare init --git-root <scope>` 会在新 scope 处初始化一个空仓库。
-- **保留历史** —— 先执行 `mv <old-scope>/.git <new-scope>/.git`，然后运行 `skillshare init --git-root <scope>` 以记录该 scope。
+- **全新历史** —— 运行上面的命令。如果该 scope 目录已经位于另一个仓库之内（例如现有仓库在 `root` 时的 `skills`），这条命令不会在其中创建仓库。请先运行 `git init`：
 
-你也可以直接在 `config.yaml` 中编辑 `git_root`。如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误，其中包含用于解决问题的确切 `skillshare init` / `mv` 命令。
+  ```bash
+  git init "<scope-dir>"
+  # 仅当 Git 没有 user.name 和 user.email 时才需要；缺少它们，commit 会失败
+  git -C "<scope-dir>" config user.name "Your Name"
+  git -C "<scope-dir>" config user.email "you@example.com"
+  skillshare init --git-root <scope>
+  ```
+
+- **保留历史** —— 让 `git_root` 保持为（或改回）仓库所在的 scope。不要把 `.git` 移到另一个 scope 的目录：仓库中的文件路径是相对于 scope 目录的，移动后下一次 `push` 会在 remote 上删除或移动文件。
+
+你也可以直接在 `config.yaml` 中编辑 `git_root`。无论以何种方式修改，如果 `git_root` 指向一个没有仓库的目录，而另一个 scope 目录有仓库，`commit`/`push`/`pull` 会打印一条 "Git root mismatch" 错误。它始终会给出可继续使用既有仓库的 `git_root` 值，并在 `skillshare init --git-root <scope>` 能够创建新仓库时给出该命令。
 
 :::note 仅限 Global mode
 `git_root` 仅适用于 Global mode。Project mode 使用 `.skillshare/` 目录，不支持此字段。
@@ -1196,8 +1221,13 @@ skillshare sync
 ### 重置配置
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目标备份不包含 config.yaml。保留原文件，同步前恢复 MCP、钩子、extras 和过滤器设置。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

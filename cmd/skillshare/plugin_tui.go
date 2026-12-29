@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -221,12 +222,12 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		r.Name = choices[idx[0]].name
 	default:
 		if r.Name == "" && !r.All && r.Action != "sync" && r.Action != "check" {
-			inventory, err := s.Inventory(ctx)
+			packages, err := s.BoundPackagesFor(ctx, r)
 			if err != nil {
 				return err
 			}
 			names := []string{}
-			for name := range inventory.Packages {
+			for name := range packages {
 				names = append(names, name)
 			}
 			slices.Sort(names)
@@ -254,13 +255,21 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 				return err
 			}
 		}
-		inventory, err := s.Inventory(ctx)
+		packages, err := s.BoundPackagesFor(ctx, r)
 		if err != nil {
 			return err
 		}
 		targets := []string{}
 		items := []checklistItemData{}
-		for _, definition := range inventory.TargetDefinitions {
+		definitions := s.TargetDefinitions()
+		if r.Action == "remove" {
+			for _, target := range slices.Sorted(maps.Keys(packages[r.Name].Bindings)) {
+				if !slices.ContainsFunc(definitions, func(d plugin.TargetDefinition) bool { return d.Target == target }) {
+					definitions = append(definitions, plugin.TargetDefinition{Target: target, Label: target + " (account removed)", Operations: []string{"remove"}})
+				}
+			}
+		}
+		for _, definition := range definitions {
 			target := definition.Target
 			action := r.Action
 			if action == "unimport" {
@@ -269,7 +278,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			if !slices.Contains(definition.Operations, action) {
 				continue
 			}
-			if b, ok := inventory.Packages[r.Name].Bindings[target]; ok {
+			if b, ok := packages[r.Name].Bindings[target]; ok {
 				if r.Action == "unimport" && !slices.Contains(importedTargets, target) {
 					continue
 				}

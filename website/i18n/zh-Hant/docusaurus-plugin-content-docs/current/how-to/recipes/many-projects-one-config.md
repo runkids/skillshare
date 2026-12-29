@@ -116,7 +116,7 @@ mcp:
 ## 變化
 
 - **工具路徑之外的資料夾**：一個 target 就只是一個名稱加一個路徑，所以對於任何工具的 project 路徑都涵蓋不到的資料夾，`skillshare target add project01 ~/work/project01/some/folder` 仍然可用。當這樣的 target 剛好指向某個工具的 project 路徑時，dashboard 的 **Projects** 頁面會提供轉換選項。
-- **Commit 或忽略**：在 `copy` mode 下，Skillshare 也會在 target 資料夾中寫入 `.skillshare-manifest.json`，用來追蹤它複製了哪些內容。可以把它和 skills 一起 commit，或加入 `.gitignore`。若只想在你自己的機器上讓 sync 放入的所有內容不出現在 `git status` 中，請開啟 [`git_exclude`](/docs/reference/commands/project#git-exclude)。
+- **副本和 manifest 一起提交**：在 `copy` 模式下，請將每個目標的 `.skillshare-manifest.json` 和副本一起提交，讓新 clone 也能更新和清理受管理的副本。只要內容相同，簽出時間不同不會讓 Git 已追蹤的 manifest 改變。缺少 manifest 時，sync 會把既有資料夾視為本機資料。只有副本也僅供本機使用時，才忽略 manifest。 若只想在你自己的機器上讓 sync 放入的所有內容不出現在 `git status` 中，請開啟 [`git_exclude`](/docs/reference/commands/project#git-exclude)。
 - **路徑重疊警告**：若 project 資料夾是另一個 target 已在使用的資料夾，`sync` 會印出路徑重疊警告。執行 `skillshare doctor` 可查看哪些 targets 共用該路徑。
 - **多個 projects 使用同一個 server**：如上所示使用 `global: false` 與 `use`，而不是每個 project 各放一份副本。請參閱[與指定的 projects 共用 server](/docs/reference/commands/mcp#share-a-server-with-chosen-projects)。既有的副本不會被轉換；請手動搬移。
 - **某個 project 需要不同設定**：在該 root 的 `overrides` 下寫上共用 server（例如 Pi 的 `exposure: direct`），而不是放一份副本。連線設定仍然共用。請參閱[只在一個 project 修改共用 server](/docs/reference/commands/mcp#override-a-shared-server)。在每個 project 都會載入的 server 只能 override Pi 的 exposure；請參閱[只在一個 project 修改 global server 的 Pi exposure](/docs/reference/commands/mcp#override-a-global-server)。

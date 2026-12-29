@@ -18,28 +18,47 @@ import (
 // A symlink-mode target exposes the whole source folder, so every discovered
 // skill counts, .skillignore'd ones included (pass a discovery that keeps them,
 // such as DiscoverSourceSkillsForAnalyze). Any other mode gets the enabled
-// skills its include/exclude and `targets:` filters let through, plus the
-// skills that already live in the target folder without coming from the
-// source (Local), which the tool loads just the same.
-func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill) ([]DiscoveredSkill, error) {
+// skills its filters and naming policy accept, except one that a local entry
+// blocks and no earlier name still delivers. It adds the target folder's local
+// skills (Local), edited copies included, which the tool loads just the same.
+func TargetSkills(name string, target config.TargetConfig, defaultMode, sourcePath string, discovered []DiscoveredSkill, ignorePatterns ...string) ([]DiscoveredSkill, error) {
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
 		// Nothing is synced, but the tool still loads whatever the folder holds.
 		return folderSkills(sc.Path, sourcePath, discovered), nil
 	}
-	mode := sc.Mode
-	if mode == "" {
-		mode = defaultMode
-	}
+	mode := cmp.Or(sc.Mode, defaultMode, "merge")
 	if mode == "symlink" {
 		return discovered, nil
 	}
 
-	skills, err := SelectTargetSkills(discovered, name, sc)
+	resolved, err := ResolveTargetSkillsForTarget(name, sc, discovered)
 	if err != nil {
 		return nil, err
 	}
-	return append(skills, localTargetSkills(sc.Path, sourcePath)...), nil
+	var held map[string]string
+	var owned targetOwnership
+	var local []DiscoveredSkill
+	if sc.Path != "" && sourcePath != "" && utils.ResolveSymlink(sc.Path) != utils.ResolveSymlink(sourcePath) {
+		// With an unreadable manifest nothing says whose an entry is.
+		if manifest, err := ReadManifest(sc.Path); err == nil {
+			held = RenamedFrom(resolved.LegacyNames(mode, sc.Path, manifest))
+			owned = targetOwnership{
+				targetPath: sc.Path, sourcePath: sourcePath, manifest: manifest,
+				kept: keptCopies(sc.Path, mode, resolved.Skills, manifest, ignorePatterns),
+			}
+			local = localTargetSkills(owned)
+		}
+	}
+	skills := make([]DiscoveredSkill, 0, len(resolved.Skills)+len(local))
+	for _, entry := range resolved.Skills {
+		// A blocked rename can leave the skill delivered under its old name.
+		if owned.manifest != nil && owned.isLocal(cmp.Or(held[entry.TargetName], entry.TargetName)) {
+			continue
+		}
+		skills = append(skills, entry.Skill)
+	}
+	return append(skills, local...), nil
 }
 
 // TargetEntryNames maps each skill's source folder to the name of its folder in
@@ -83,39 +102,106 @@ func SkillLabel(targetName string, target config.TargetConfig, s DiscoveredSkill
 	return s.FlatName
 }
 
-// localTargetSkills finds skills that sit in targetPath as real folders but are
-// not managed by skillshare: merge mode links source skills, so a real folder
-// is local; copy mode records its copies in the manifest, so anything missing
-// from it is local. Errors mean "nothing to report" — the target folder may
-// not exist yet.
-func localTargetSkills(targetPath, sourcePath string) []DiscoveredSkill {
-	if targetPath == "" || sourcePath == "" {
-		return nil
-	}
-	info, err := os.Stat(targetPath)
-	if err != nil || !info.IsDir() || utils.ResolveSymlink(targetPath) == utils.ResolveSymlink(sourcePath) {
-		return nil
-	}
-	manifest, err := ReadManifest(targetPath)
+// targetOwnership tells the entries skillshare delivered to a target folder
+// from the ones it leaves to the user or another tool.
+type targetOwnership struct {
+	targetPath, sourcePath string
+	manifest               *Manifest
+	kept                   map[string]bool // recorded copies sync keeps because the user edited them
+}
+
+// isLocal reports whether the top-level entry name is not skillshare's. A real
+// folder replacing a merge link, or a foreign link replacing a copy, is local
+// even while the old record remains.
+func (o targetOwnership) isLocal(name string) bool {
+	path := filepath.Join(o.targetPath, name)
+	info, err := os.Lstat(path)
 	if err != nil {
-		return nil
+		return false
 	}
-	// filepath.Walk does not follow symlinks, so merge-mode links never yield a SKILL.md.
-	found, _, _, err := discoverSourceSkillsInternal(targetPath, discoverOptions{collectContext: true, pruneDir: hiddenTargetDir(manifest)})
-	if err != nil {
-		return nil
+	if utils.IsLinkMode(path, info.Mode()) {
+		return !o.manifest.OwnsLink(name, path, o.sourcePath)
 	}
-	var local []DiscoveredSkill
-	for _, s := range found {
-		top, _, _ := strings.Cut(s.RelPath, "/")
-		if _, managed := manifest.Managed[s.RelPath]; managed {
+	return !info.IsDir() || !recordedCopy(o.manifest, name) || o.kept[name]
+}
+
+func recordedCopy(manifest *Manifest, name string) bool {
+	record, ok := manifest.Managed[name]
+	return ok && record != manifestSymlink
+}
+
+// keptCopies names the recorded copies that sync keeps as the user's: edited
+// ones, also of a skill the target no longer takes. The tool loads those files,
+// not the source.
+func keptCopies(targetPath, mode string, skills []ResolvedTargetSkill, manifest *Manifest, ignorePatterns []string) map[string]bool {
+	delivered := make(map[string]ResolvedTargetSkill, len(skills))
+	for _, skill := range skills {
+		delivered[skill.TargetName] = skill
+	}
+	kept := map[string]bool{}
+	for name := range manifest.Managed {
+		path := filepath.Join(targetPath, name)
+		// A link that replaced the copy is no copy.
+		if !recordedCopy(manifest, name) || utils.IsSymlinkOrJunction(path) {
 			continue
 		}
-		if _, managed := manifest.Managed[top]; managed {
+		skill, ok := delivered[name]
+		switch {
+		case !ok:
+			kept[name] = manifest.KeepOrphanCopy(name, path)
+		case mode == "merge":
+			kept[name] = !manifest.OwnsCopy(name, path, ignorePatterns)
+		default:
+			// Hashing every copy on each run is slow, and one with the SKILL.md
+			// that sync delivers measures the same.
+			kept[name] = !deliversSkillFile(skill, path) && manifest.KeepCopy(name, path, ignorePatterns)
+		}
+	}
+	return kept
+}
+
+// deliversSkillFile reports whether the copy at path has the SKILL.md that sync
+// would write for skill now, with the name prefixed naming gives it.
+func deliversSkillFile(skill ResolvedTargetSkill, path string) bool {
+	source, err := os.ReadFile(filepath.Join(skill.Skill.SourcePath, "SKILL.md"))
+	if err != nil {
+		return false
+	}
+	want := string(source)
+	if name := skill.CopyName(); name != "" {
+		if want, err = utils.WithFrontmatterValue(want, "name", name); err != nil {
+			return false
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(path, "SKILL.md"))
+	return err == nil && string(got) == want
+}
+
+func localTargetOptions(owned targetOwnership) discoverOptions {
+	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(owned.targetPath, nil)}
+	root := utils.ResolveSymlink(owned.targetPath)
+	hidden := hiddenTargetDir(owned.manifest)
+	// Only top-level entries have ownership records. Skip managed trees
+	// before discovery reads and lints the same skills for every target.
+	prune := func(path string) bool {
+		return hidden(path) || (filepath.Dir(path) == root && !owned.isLocal(filepath.Base(path)))
+	}
+	return discoverOptions{walk: walk, collectContext: true, pruneDir: prune}
+}
+
+func localTargetSkills(owned targetOwnership) []DiscoveredSkill {
+	found, _, _, err := discoverSourceSkillsInternal(owned.targetPath, localTargetOptions(owned))
+	if err != nil {
+		return nil
+	}
+	local := found[:0]
+	for _, s := range found {
+		// Skills nested in a copy came along with it and have entries of their own.
+		if top, _, nested := strings.Cut(s.RelPath, "/"); nested && owned.kept[top] {
 			continue
 		}
 		s.Local = true
-		s.Targets = nil // a folder the tool already reads is loaded whatever its path implies
+		s.Targets = nil // the tool already reads the folder regardless of routing
 		local = append(local, s)
 	}
 	return local

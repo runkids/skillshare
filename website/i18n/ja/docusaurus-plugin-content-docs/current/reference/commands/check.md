@@ -39,7 +39,7 @@ result=$(skillshare check --json)
 
 ## 終了ステータス
 
-確認した項目のいずれかが `error` の場合（リモートに接続できない、ローカルのソースが存在しないなど）、`check` はコード `1` で終了します。更新あり、Stale、ローカルの変更だけでは失敗になりません。`--json` 使用時も stdout にすべての結果を出力します。各項目の `status` と `message` を確認してください。指定した名前やグループに確認対象がひとつもない場合、`check` はコード `1` で終了し、`--json` では結果の代わりに `{"error": "..."}` を出力します。`--json` 使用時、一部の名前だけがスキップされた場合、その名前は結果の `warnings` 配列に含まれます。`--json` 使用時のその他の失敗（無効なフラグの組み合わせや設定ファイルがない場合など）も、同じ `error` オブジェクトで報告されます。
+確認した項目のいずれかが `error` の場合（リモートに接続できない、ローカルのソースが存在しないなど）、`check` はコード `1` で終了します。更新あり、Stale、ローカルの変更だけでは失敗になりません。`--json` 使用時も stdout にすべての結果を出力します。各項目の `status` と `message` を確認してください。指定した名前やグループに確認対象がひとつもない場合、`check` はコード `1` で終了し、`--json` では結果の代わりに `{"error": "..."}` を出力します。`--json` 使用時、一部の名前だけがスキップされた場合、その名前は結果の `warnings` 配列に含まれます。`--json` 使用時のその他の失敗（無効なフラグの組み合わせや設定ファイルがない場合など）も、同じ `error` オブジェクトで報告されます。プロジェクトモードで skill を確認する場合は、`.skillshare/skills.lock.json` を読み取れない場合も、何も確認せずにコード `1` で終了します。
 
 `--exit-code` を指定すると、すべての項目を確認できた場合でも、最新でないものがあれば終了コード `1` で終了します。対象は、利用可能な更新、stale またはローカルで変更された Skill、遅れている・未コミットの変更がある・存在しない追跡リポジトリです。除外されるのは状態が `local`（比較対象なし）の項目だけです。ローカルパスからインストールした Skill のソースが変更された場合は利用可能な更新として数えます。`check agents` と `check --all` でも同様で、インストール後にファイルが変更された agent も対象です。`--json` と併用でき、`--diff` とは併用できません。
 
@@ -47,9 +47,9 @@ result=$(skillshare check --json)
 
 `check` は Source ディレクトリを調べ、以下について更新状況を報告します。
 
-1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示。記録されているブランチとは別のブランチをチェックアウトしているリポジトリは、[`update`](./update.md#コンフリクトの処理) がスキップするため、`checked out feature, tracking main` のようなメッセージとともに `"status": "error"` と報告されます
+1. **トラッキング対象のリポジトリ** — origin から fetch し、何コミット遅れているかを表示。記録されているブランチとは別のブランチをチェックアウトしているリポジトリは、[`update`](./update.md#コンフリクトの処理) がスキップするため、`checked out feature, tracking main` のようなメッセージとともに `"status": "error"` と報告されます。[リンクしたチェックアウト](./link.md)は、記録されているブランチと別のブランチにいる場合や、未コミットの変更がなく origin に同名のブランチがない場合、代わりに `"status": "local"` と報告されます。その場合は `not checked: checked out feature, tracking main` のようなメッセージで理由が示され、失敗にはなりません
 2. **メタデータ付きのインストール済み Skill** — インストール済みのバージョンをリモートの HEAD と比較。異なる場合でも、リポジトリのサブフォルダからインストールした Skill は、そのサブフォルダが変わっていなければ up to date です
-3. **Stale な Skill** — アップストリームリポジトリからサブディレクトリが削除された Skill を検出
+3. **Stale な Skill** — アップストリームリポジトリからサブディレクトリ、またはその中の `SKILL.md` が削除された Skill を検出
 4. **ローカルで変更された Skill** — リポジトリからインストールした Skill のファイルを、インストール時に記録したファイルと比較し、ファイルを編集・追加・削除していた場合は `"status": "modified"` を報告
 5. **ローカルパスからのインストール** — インストール元のパスにあるファイルを、インストール時に記録したファイルと比較（[ローカルパスからのインストール](#local-path-installs)を参照）
 6. **ローカルの Skill** — インストールメタデータのない Skill を「local source」としてマーク（比較対象がない）
@@ -60,6 +60,8 @@ result=$(skillshare check --json)
 `update` とは異なり、`check` はファイルを一切変更しません。
 
 ## ローカルパスからのインストール {#local-path-installs}
+
+ローカルパスから個別にインストールしたスキル（`-s` で選んだものを含む）のコピーが記録済みのハッシュと異なると、`check` は **modified** と表示します。`check <name> --diff` で変更ファイルを確認できます。コミットの記録がないため、`--merge` でも更新をスキップします。編集内容を別の場所に保存してから `update <name> --force` で置き換えてください。
 
 ディスク上のディレクトリからインストールした Skill（`skillshare install /path/to/skill`）は、そのパスとコピーした各ファイルのハッシュを記録します。`check` はそのパスのファイルを再度ハッシュ化し、次のように報告します。
 
@@ -80,7 +82,9 @@ skillshare sync
 
 ファイルハッシュが記録される前にインストールされた Skill は、update または再インストールするまで「local source」のままです。 Project mode では、相対パス（`./vendor/my-skill` など）は project root を基準に解決されます。
 
-ダッシュボードで、子 Skill を含むディレクトリのルートをインストールすると、そのルートの `SKILL.md` だけがコピーされます。その場合 `check` は `SKILL.md` だけを比較し、`update` も `SKILL.md` だけを再コピーします。
+ダッシュボードまたは `install -s` で、子 Skill を含むディレクトリのルートを選ぶと、そのルートの `SKILL.md` だけがコピーされます。その場合 `check` は `SKILL.md` だけを比較し、`update` も `SKILL.md` だけを再コピーします。
+
+ローカルフォルダから選んだ Skill と agent（`skillshare install ./pack -s pdf -a tutor`、またはダッシュボードでの選択）は、そのフォルダ内の元のファイルと比較されます。選んだ Skill の内側にある別の Skill は対象外です。`check` は無視し、`update` もコピーしません。
 
 ## upstream で追加された Skill {#new-skills-upstream}
 
@@ -202,15 +206,15 @@ skillshare check --json
 |------|---------|
 | `✓` | 最新 |
 | `⬇` | 更新あり（トラッキング対象のリポジトリ: 遅れているコミット数、Skill: 新しいバージョン） |
-| `⚠` | Stale — アップストリームでサブディレクトリが削除またはリネームされた |
+| `⚠` | Stale — アップストリームでサブディレクトリまたはその `SKILL.md` が削除またはリネームされた |
 | `!` | 未コミットの変更がある（tracked repo）、またはインストール後にローカルで変更がある（skill） |
 | `•` | ローカルソース（比較対象のインストールメタデータがない） |
 
 :::info Stale な Skill
-Skill のサブディレクトリがアップストリームでリネームまたは削除された場合、`check` はそれを **stale** として報告します。stale な Skill を掃除するには `update --prune` を使用してください。
+Skill のサブディレクトリがアップストリームでリネームまたは削除された場合や、Skill が小さな Skill に分割されてサブディレクトリに `SKILL.md` がなくなった場合、`check` はそれを **stale** として報告します。stale な Skill を掃除するには `update --prune` を使用してください。
 :::
 
-:::info ローカルで変更された Skill
+:::info Git からインストールしてローカルで変更した Skill
 インストール後に編集した Skill は、upstream に新しいバージョンがあっても **modified** と報告され、その `message` は `update available upstream` で終わり、`--json` では `"upstream_changed": true` になります。`update` は `skillshare update <name> --merge`（変更を残したまま upstream の変更をマージします）または `skillshare update <name> --force`（変更を破棄して再インストールします）を実行するまで手を付けません。OS のメタデータファイル（`.DS_Store`、`Thumbs.db`、`desktop.ini`）はローカルの変更として数えません。
 
 先に変更内容を確認するには、`skillshare check <name> --diff` を実行します。Skill がインストールされた commit を取得するため、upstream が先に進んでいても diff にはあなたの編集だけが表示されます:
@@ -245,12 +249,15 @@ skillshare check -p --json             # Project 向けの JSON 出力
 
 ```bash
 skillshare check agents              # すべての Agent を確認
+skillshare check agents reviewer -G team  # 1 つの Agent と team/ 内のすべての Agent を確認
 skillshare check agents --json       # Agent 向けの JSON 出力
 skillshare check agents -p           # Project の Agent を確認
 skillshare check --all               # Skill と Agent をまとめて確認
 ```
 
-各 Agent はインストール元のブランチと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
+名前と `--group` による Agent の選択は [`update agents`](/docs/reference/commands/update) と同じです。いずれかに一致する Agent はそれぞれ 1 回だけ確認され、どの Agent にも一致しない名前またはグループが 1 つでもあると、確認を始める前に終了コード `1` で終了します。
+
+各 Agent はインストール元のブランチまたはローカルフォルダと比較されます。そのブランチが進んでいても Agent のファイルが変わっていなければ、up to date のままです。インストール後に編集した Agent は drifted として報告されます。upstream にも新しいバージョンがある場合、その `message` は `update available upstream` で終わり、`--json` では `"upstreamChanged": true` が設定され、`skillshare update agents <name> --merge` でマージできます。以前の `update agents` によって記録された source が失われた Agent は `error` を報告し、再インストールを求めます。[トラブルシューティング](/docs/troubleshooting/common-errors#agent-source-lost)を参照してください。
 
 `agents` 引数も `--all` も指定しない場合、`check` は Skill のみを対象にします（デフォルトの挙動）。背景については [Agents](/docs/understand/agents) を参照してください。
 

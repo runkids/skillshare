@@ -37,6 +37,22 @@ func TestSkillKind_Discover_SkipsTargetDotDirs(t *testing.T) {
 	}
 }
 
+func TestSkillKind_Discover_SkipsStagingDirs(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"notes", ".skillshare-notes.old.dnrfdebdvb94"} {
+		os.MkdirAll(filepath.Join(dir, name), 0o755)
+		os.WriteFile(filepath.Join(dir, name, "SKILL.md"), []byte("---\nname: notes\n---\n"), 0o644)
+	}
+
+	resources, err := SkillKind{}.Discover(dir)
+	if err != nil {
+		t.Fatalf("Discover error: %v", err)
+	}
+	if len(resources) != 1 || resources[0].RelPath != "notes" {
+		t.Errorf("expected only notes, got %+v", resources)
+	}
+}
+
 func TestSkillKind_Discover(t *testing.T) {
 	dir := t.TempDir()
 
@@ -366,7 +382,11 @@ func TestFindAgent(t *testing.T) {
 		agent("team/reviewer.md", "reviewer", false),
 		agent("lead.md", "lead", true),
 		agent("team/lead.md", "lead", false),
+		agent("team__lead.md.md", "literal", true),
 		agent("old/solo.md", "solo", true),
+		agent("docs/guide.MD", "guide", false),
+		agent("team/guide.md", "guide", false),
+		agent("team__guide.md", "literal-guide", true),
 	}
 	tests := []struct {
 		name string
@@ -376,8 +396,11 @@ func TestFindAgent(t *testing.T) {
 		{"archive/reviewer", "archive/reviewer.md"},    // an exact path reaches a disabled agent
 		{"archive/reviewer.md", "archive/reviewer.md"}, // with .md too
 		{"lead", "lead.md"},                            // an exact path beats an active name match
-		{"team__lead.md", "team/lead.md"},              // flat name
 		{"solo", "old/solo.md"},                        // a disabled name match is still found
+		{"team__reviewer.md", "team/reviewer.md"},      // flat name
+		{"docs/guide", "docs/guide.MD"},
+		{"team__guide.md", "team__guide.md"},  // exact path beats an earlier flat name
+		{"team__lead.md", "team__lead.md.md"}, // a stem beats an earlier flat name
 		{"missing", ""},
 	}
 	for _, tt := range tests {

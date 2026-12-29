@@ -594,6 +594,35 @@ extras:
 	}
 }
 
+func TestSyncExtras_DryRunJSONAfterSymlinkMode(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+	rulesSource := filepath.Join(projectRoot, ".skillshare", "extras", "rules")
+	os.MkdirAll(rulesSource, 0755)
+	os.WriteFile(filepath.Join(rulesSource, "coding.md"), []byte("# Coding"), 0644)
+	writeMode := func(mode string) {
+		sb.WriteProjectConfig(projectRoot, `targets:
+  - claude
+extras:
+  - name: rules
+    targets:
+      - path: .claude/rules
+        mode: `+mode+`
+`)
+	}
+	writeMode("symlink")
+	sb.RunCLIInDir(projectRoot, "sync", "extras", "-p").AssertSuccess(t)
+	writeMode("merge")
+
+	result := sb.RunCLIInDir(projectRoot, "sync", "extras", "-p", "--dry-run", "--json")
+	result.AssertSuccess(t)
+	if targets := syncExtrasJSONTargets(t, result.Stdout); targets[0]["synced"] != float64(1) {
+		t.Errorf("synced = %v, want 1", targets[0]["synced"])
+	}
+}
+
 // Project sync skips an extra whose source directory is missing instead of
 // creating it.
 func TestSyncExtras_ProjectSkipsMissingSource(t *testing.T) {

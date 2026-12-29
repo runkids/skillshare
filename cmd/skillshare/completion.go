@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"skillshare/internal/ui"
 )
@@ -71,13 +72,15 @@ func cmdCompletion(args []string) error {
 		switch a {
 		case "--install":
 			install = true
+		case "--global", "-g": // the only scope there is
 		case "--help", "-h":
 			printCompletionUsage()
 			return nil
 		default:
-			if shell == "" {
-				shell = a
+			if shell != "" || strings.HasPrefix(a, "-") {
+				return unknownArg(a)
 			}
+			shell = a
 		}
 	}
 

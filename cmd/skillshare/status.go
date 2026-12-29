@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 	gosync "sync"
 
 	"skillshare/internal/audit"
@@ -102,6 +101,7 @@ func cmdStatus(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -180,7 +180,7 @@ func cmdStatus(args []string) error {
 	for name, target := range cfg.Targets {
 		sc := target.SkillsConfig()
 		tMode := getTargetMode(sc.Mode, cfg.Mode)
-		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), tMode)
+		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), tMode, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 		output.Targets = append(output.Targets, statusJSONTarget{
 			Name:        name,
 			Path:        sc.Path,
@@ -219,20 +219,17 @@ func dirExists(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// countSourceAgents counts the agent files at the top of agentsSource, or
-// returns -1 when the folder does not exist.
+// countSourceAgents counts the agents discovery finds in agentsSource, as
+// status --json does, or returns -1 when the folder cannot be read.
 func countSourceAgents(agentsSource string) int {
-	entries, err := os.ReadDir(agentsSource)
+	if _, err := os.ReadDir(agentsSource); err != nil {
+		return -1
+	}
+	agents, err := resource.AgentKind{}.Discover(agentsSource)
 	if err != nil {
 		return -1
 	}
-	count := 0
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			count++
-		}
-	}
-	return count
+	return len(agents)
 }
 
 func buildSkillignoreJSON(stats *skillignore.IgnoreStats) *statusJSONSourceIgnore {
@@ -322,6 +319,18 @@ type targetStatusResult struct {
 	localCount  int
 }
 
+// countInPlace takes how many of the expected skills are in place and returns
+// how many are missing. With none missing, syncedCount stays the number of
+// entries on disk, which doctor and --json show too.
+func (r *targetStatusResult) countInPlace(synced, expected int) int {
+	if synced < expected {
+		r.syncedCount = synced
+		return expected - synced
+	}
+	r.syncedCount = max(r.syncedCount, synced)
+	return 0
+}
+
 // printTargetsStatus prints each target. With sourceComplete, discovered is
 // the whole source, and include/exclude filters that select nothing are reported.
 func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, sourceComplete bool) error {
@@ -344,7 +353,7 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 		target := cfg.Targets[name]
 		sc := target.SkillsConfig()
 		mode := getTargetMode(sc.Mode, cfg.Mode)
-		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), mode)
+		res := getTargetStatusDetail(target, cfg.EffectiveSkillsSource(), mode, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 		if warning := skillTargetWarning(target, mode, warningSkills); warning != "" {
 			warnings = append(warnings, name+": "+warning)
 		}
@@ -352,12 +361,13 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 		// A target with skills off expects nothing, so it has no drift.
 		expected := 0
 		if sc.IsEnabled() && (mode == "merge" || mode == "copy") {
-			var err error
-			expected, err = sync.ExpectedSkillCount(name, sc, discovered)
+			resolution, err := sync.ResolveTargetSkillsForTarget(name, sc, discovered)
 			if err != nil {
 				return fmt.Errorf("target %s has invalid include/exclude config: %w", name, err)
 			}
-			notSynced = max(notSynced, expected-res.syncedCount)
+			expected = len(resolution.Skills)
+			synced := resolution.SyncedSkillCount(mode, sc.Path, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
+			notSynced = max(notSynced, res.countInPlace(synced, expected))
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, name+": include/exclude ignored in symlink mode")
 		}
@@ -377,7 +387,7 @@ func printTargetsStatus(cfg *config.Config, discovered []sync.DiscoveredSkill, s
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
+				linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, name+": agents "+w)
@@ -440,13 +450,13 @@ func getTargetMode(targetMode, globalMode string) string {
 	return "merge"
 }
 
-func getTargetStatusDetail(target config.TargetConfig, source, mode string) targetStatusResult {
+func getTargetStatusDetail(target config.TargetConfig, source, mode string, ignorePatterns []string) targetStatusResult {
 	if !target.SkillsConfig().IsEnabled() {
 		return targetStatusResult{statusStr: "skills off"}
 	}
 	switch mode {
 	case "merge":
-		return getMergeStatusDetail(target, source, mode)
+		return getMergeStatusDetail(target, source, mode, ignorePatterns)
 	case "copy":
 		return getCopyStatusDetail(target, source, mode)
 	default:
@@ -454,8 +464,8 @@ func getTargetStatusDetail(target config.TargetConfig, source, mode string) targ
 	}
 }
 
-func getMergeStatusDetail(target config.TargetConfig, source, mode string) targetStatusResult {
-	status, linkedCount, localCount := sync.CheckStatusMerge(target.SkillsConfig().Path, source)
+func getMergeStatusDetail(target config.TargetConfig, source, mode string, ignorePatterns []string) targetStatusResult {
+	status, linkedCount, localCount := sync.CheckStatusMerge(target.SkillsConfig().Path, source, ignorePatterns...)
 
 	switch status {
 	case sync.StatusMerged, sync.StatusLinked:
@@ -514,7 +524,7 @@ func checkSkillVersion(cfg *config.Config) {
 		fmt.Println(statusLine("Version", skill))
 	case versioncheck.SkillOutdated(localVersion, remoteVersion):
 		fmt.Println(statusLine("Version", skill))
-		ui.Warning("Skill %s is available %s %s", remoteVersion, theme.Dim().Render("— run"), theme.Accent().Render("skillshare upgrade --skill && skillshare sync"))
+		ui.Warning("Skill %s is available %s %s", remoteVersion, theme.Dim().Render("— run"), theme.Accent().Render("skillshare upgrade --skill && skillshare sync"+hintFlag))
 	default:
 		fmt.Println(statusLine("Version", skill+" "+theme.Dim().Render("(up to date)")))
 	}

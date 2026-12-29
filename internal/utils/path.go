@@ -8,6 +8,9 @@ import (
 	"strings"
 )
 
+// SyncManifestFile is the sync metadata file at the root of a target.
+const SyncManifestFile = ".skillshare-manifest.json"
+
 // PathsEqual compares two paths for equality.
 // On Windows, paths are compared case-insensitively since NTFS is case-insensitive.
 // On Unix systems, paths are compared exactly.

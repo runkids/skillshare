@@ -124,7 +124,7 @@ func TestUnimportPreservesOtherHostsSourceInstall(t *testing.T) {
 func TestUnimportTargetsRequiresTargetRecipeAndLocalImport(t *testing.T) {
 	native := &fakeAgents{installed: map[string][]Installed{
 		"codex": {{PluginID: "demo@team", Installed: true}},
-	}}
+	}, markets: map[string]map[string]string{"codex": {"team": "/team"}}}
 	s := native.service(t)
 	applyPluginRequest(t, s, Request{Action: "import", From: "codex", Plugin: "demo@team", Name: "review"})
 	applyPluginRequest(t, s, Request{Action: "add", Source: fixture(t), Name: "review", Targets: []string{"claude"}})

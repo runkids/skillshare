@@ -104,3 +104,17 @@ func TestHandleCheck_ProjectRelativeLocalSourceIsCompared(t *testing.T) {
 		t.Errorf("expected update_available for the relative source, got %s", rr.Body.String())
 	}
 }
+
+func TestHandleCheck_ReportsBrokenProjectLockfile(t *testing.T) {
+	s, projectRoot := newTestProjectServerWithExtras(t, nil)
+	if err := os.WriteFile(filepath.Join(projectRoot, ".skillshare", install.LockFileName), []byte("<<<<<<< HEAD\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/check", "/api/check/stream"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+		if body := rr.Body.String(); !strings.Contains(body, "invalid "+install.LockFileName) || strings.Contains(body, "tracked_repos") {
+			t.Errorf("%s = %s", path, body)
+		}
+	}
+}

@@ -71,8 +71,17 @@ func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, e
 	if len(uniq) == 0 {
 		return fmt.Errorf("sparse checkout requires non-empty subdir")
 	}
-	subdirs = uniq
 
+	if err := cloneTrees(url, destPath, branch, extraEnv, onProgress); err != nil {
+		return err
+	}
+	return checkoutFolders(destPath, uniq, extraEnv)
+}
+
+// cloneTrees clones the commit at branch without any file content: enough to
+// list its folders and compare their tree hashes. HEAD is the commit, and
+// nothing is checked out.
+func cloneTrees(url, destPath, branch string, extraEnv []string, onProgress ProgressCallback) error {
 	cloneArgs := []string{"clone", "--filter=blob:none", "--no-checkout", "--depth", "1"}
 	// clone --branch rejects a commit SHA: clone the default branch and fetch
 	// the commit below instead.
@@ -90,19 +99,23 @@ func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, e
 		return err
 	}
 
-	if err := runGitCommandWithProgress(append([]string{"sparse-checkout", "set", "--"}, subdirs...), destPath, extraEnv, nil); err != nil {
+	if !sha {
+		return nil
+	}
+	// Servers only resolve a full SHA here; an abbreviated one fails and the
+	// caller falls back to a full clone.
+	if err := runGitCommandWithProgress([]string{"fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", branch}, destPath, extraEnv, nil); err != nil {
 		return err
 	}
+	return runGitCommandWithProgress([]string{"update-ref", "--no-deref", "HEAD", "FETCH_HEAD"}, destPath, extraEnv, nil)
+}
 
-	if sha {
-		// Servers only resolve a full SHA here; an abbreviated one fails and the
-		// caller falls back to a full clone.
-		if err := runGitCommandWithProgress([]string{"fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", branch}, destPath, extraEnv, nil); err != nil {
-			return err
-		}
-		return runGitCommandWithProgress([]string{"checkout", "--quiet", "--detach", "FETCH_HEAD"}, destPath, extraEnv, nil)
+// checkoutFolders fetches and checks out only subdirs of a cloneTrees clone.
+func checkoutFolders(repoPath string, subdirs, extraEnv []string) error {
+	if err := runGitCommandWithProgress(append([]string{"sparse-checkout", "set", "--"}, subdirs...), repoPath, extraEnv, nil); err != nil {
+		return err
 	}
-	return runGitCommandWithProgress([]string{"checkout"}, destPath, extraEnv, nil)
+	return runGitCommandWithProgress([]string{"checkout", "--quiet"}, repoPath, extraEnv, nil)
 }
 
 // sparseLinksFetched fails when a link under subdir points to something the

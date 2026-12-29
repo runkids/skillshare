@@ -41,17 +41,12 @@ func (s *Service) snapshotPackage(ctx context.Context, name string) (Package, er
 	if len(targets) == 0 {
 		return pack, nil
 	}
-	hosts := map[string]Host{}
+	read := s.legacyHosts(ctx, d, map[string]Host{})
 	s.adoptLegacy(d, func(target string) Host {
 		if !targets[target] {
 			return Host{Error: "outside requested plugin snapshot"}
 		}
-		if h, ok := hosts[target]; ok {
-			return h
-		}
-		h := s.host(ctx, target)
-		hosts[target] = h
-		return h
+		return read(target)
 	}, name)
 	return d.packages[name], nil
 }

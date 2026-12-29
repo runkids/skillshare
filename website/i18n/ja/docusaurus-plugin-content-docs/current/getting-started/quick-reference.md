@@ -63,7 +63,7 @@ skillshare のコマンド早見表です。
 | `list agents` | インストール済みの Agent を一覧表示 |
 | `install <source> --kind agent` | リポジトリから Agent のみをインストール |
 | `install <source> -a <name>` | 指定した Agent のみをインストール |
-| `uninstall --kind agent <name>` | Agent を削除 |
+| `uninstall agents <name>` | Agent を削除 |
 | `sync agents` | Agent のみを Target へ同期 |
 | `check agents` | Agent の更新を確認 |
 | `audit agents` | Agent をセキュリティスキャン |
@@ -85,7 +85,8 @@ skillshare のコマンド早見表です。
 | `plugin enable [name] --target codex` | 次回の Sync 対象として Target を選択 |
 | `plugin disable [name] --target codex` | 次回の Sync 対象から Target を除外 |
 | `plugin remove [name]` | 管理下のバインディングをアンインストールし、定義を削除 |
-| `plugin prune --target omp` | 以前の更新で残り、どこからも使われていない OMP のマーケットプレイスとキャッシュを削除 |
+| `plugin prune` | 更新や削除のあとに残った plugin の古いコピーをゴミ箱に移動 |
+| `plugin prune --target omp` | 以前の更新で残り、どこからも使われていない OMP のマーケットプレイスとキャッシュを削除（OMP アカウントのストアはアカウント名を指定） |
 | `sync plugins [name]` | plugin の Sync 選択を適用。`plugin sync` のエイリアス |
 
 対応 Target: Claude Code、Codex、Cursor、Antigravity（`agy`）、Pi、OpenCode。

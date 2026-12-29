@@ -12,7 +12,7 @@ import (
 // the skill still has a managed entry under the name an earlier target naming
 // gave it, that entry is renamed in place, unless the new name is taken.
 // taken holds the names other skills sync to in this run.
-func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTargetSkill, taken map[string]bool, manifest *Manifest, dryRun bool) (string, error) {
+func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTargetSkill, taken map[string]bool, manifest *Manifest, ignorePatterns []string, dryRun bool) (string, error) {
 	desiredName := skill.TargetName
 	legacy, err := findLegacyTargetEntry(mode, targetPath, skill, taken, manifest)
 	if err != nil || legacy.name == "" {
@@ -40,6 +40,7 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 		return legacyName, nil
 	}
 
+	manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
 	if err := os.Rename(legacyPath, desiredPath); err != nil {
 		return "", fmt.Errorf("failed to rename managed target entry %s -> %s: %w", legacyName, desiredName, err)
 	}
@@ -61,12 +62,21 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 // when the skill already has its current name, or the old name is one another
 // skill syncs to (taken), there is nothing to migrate.
 func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, taken map[string]bool, manifest *Manifest) (namedTarget, error) {
-	prev := ""
-	for _, c := range targetNameCandidates(skill.Skill) {
-		if c.name == "" || c.name == prev || c.name == skill.TargetName || taken[c.name] {
+	if managedAtTargetName(mode, targetPath, skill, manifest) {
+		return namedTarget{}, nil
+	}
+	candidates := folderNameCandidates(skill.Skill)
+	// Prefixed naming is copy mode only and has always recorded itself, so other
+	// entries cannot match and their SKILL.md is not read.
+	if mode == "copy" && manifest != nil && len(manifest.Naming) > 0 {
+		if c := skillFileCandidate(skill.Skill); c.name != "" && manifest.Naming[c.name] == c.naming {
+			candidates = append(candidates, c)
+		}
+	}
+	for _, c := range candidates {
+		if c.name == "" || c.name == skill.TargetName || taken[c.name] {
 			continue
 		}
-		prev = c.name
 		legacyPath := filepath.Join(targetPath, c.name)
 		info, err := os.Lstat(legacyPath)
 		if os.IsNotExist(err) {
@@ -79,8 +89,7 @@ func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, t
 			continue
 		}
 		desiredPath := filepath.Join(targetPath, skill.TargetName)
-		if info, err := os.Lstat(desiredPath); err == nil && (isManagedTargetEntry(mode, desiredPath, info, skill, manifest, namedTarget{name: skill.TargetName}) ||
-			heldByAnotherSkill(mode, desiredPath, info, skill, manifest)) {
+		if info, err := os.Lstat(desiredPath); err == nil && heldByAnotherSkill(mode, desiredPath, info, skill, manifest) {
 			return namedTarget{}, nil
 		}
 		return c, nil
@@ -168,6 +177,10 @@ func renameManifestEntry(manifest *Manifest, oldName, newName, oldNaming string)
 	if mtime, ok := manifest.Mtimes[oldName]; ok {
 		manifest.Mtimes[newName] = mtime
 		delete(manifest.Mtimes, oldName)
+	}
+	if sum, ok := manifest.Rewritten[oldName]; ok {
+		manifest.Rewritten[newName] = sum
+		delete(manifest.Rewritten, oldName)
 	}
 	delete(manifest.Naming, oldName)
 	manifest.Naming[newName] = oldNaming
