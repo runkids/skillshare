@@ -45,6 +45,20 @@ func TestBatchInstallFromSearch_DeclaresAPickedSkillAgain(t *testing.T) {
 			t.Errorf("%s: declared %+v, want demo", step, cfg.Skills)
 		}
 	}
+
+	gitignore := filepath.Join(project, ".skillshare", ".gitignore")
+	if err := os.Remove(gitignore); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(gitignore, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	output := captureStdoutStderr(t, func() {
+		_ = batchInstallFromSearchWithProgress(picked, modeProject, project)
+	})
+	if !strings.Contains(output, "Failed to update the project config") {
+		t.Errorf("output does not say that the config was not updated:\n%s", output)
+	}
 }
 
 // So does the search that installs a single result.

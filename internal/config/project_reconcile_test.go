@@ -377,6 +377,7 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 
 // TestReconcileProjectSkills_MovesGitignoreRule verifies that a moved skill's
 // managed ignore rule moves with it, so the old path is not ignored forever.
+// With a config.yaml that is not shared, nothing else would ignore the new path.
 func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 	root := t.TempDir()
 	skillsDir := filepath.Join(root, ".skillshare", "skills")
@@ -388,7 +389,7 @@ func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitignore := filepath.Join(root, ".skillshare", ".gitignore")
-	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\nskills/old/demo/\n# END SKILLSHARE MANAGED\n"), 0644); err != nil {
+	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n/config.yaml\nskills/old/demo/\n# END SKILLSHARE MANAGED\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	hashes, err := install.ComputeFileHashes(moved)
