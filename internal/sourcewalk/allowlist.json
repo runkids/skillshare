@@ -1097,7 +1097,7 @@
   },
   {
     "file": "internal/sync/extras.go",
-    "function": "DiscoverExtraFiles",
+    "function": "discoverExtraFiles",
     "callee": "filepath.Walk",
     "root": "sourcePath",
     "reason": "extras",
