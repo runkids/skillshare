@@ -112,32 +112,54 @@ func CreateInDirAt(backupDir string, entry Entry, targetPath, source string, at 
 	return run.Create(entry, targetPath, source)
 }
 
+func needsBackup(targetPath string) (bool, error) {
+	// Check if target exists and has content
+	info, err := os.Lstat(targetPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil // Nothing to backup
+		}
+		return false, err
+	}
+
+	// Skip if it's already a symlink (no local data to backup)
+	if utils.IsLinkMode(targetPath, info.Mode()) {
+		return false, nil
+	}
+
+	hasContent, err := HasLocalContent(targetPath)
+	if err != nil {
+		return false, fmt.Errorf("failed to inspect backup target: %w", err)
+	}
+	return hasContent, nil
+}
+
+// CheckReadable checks the files a forced sync would need to back up.
+// It does not stage a snapshot, follow links or predict write failures.
+func CheckReadable(targetPath string) error {
+	if needed, err := needsBackup(targetPath); err != nil || !needed {
+		return err
+	}
+	return filepath.WalkDir(targetPath, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		return f.Close()
+	})
+}
+
 func (b *Run) createInDir(entry Entry, targetPath string, copyDirectory func(string, string) error) (backupPath string, retErr error) {
 	backupDir := b.dir
 	if backupDir == "" {
 		return "", fmt.Errorf("cannot determine backup directory: home directory not found")
 	}
 
-	// Check if target exists and has content
-	info, err := os.Lstat(targetPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", nil // Nothing to backup
-		}
+	if needed, err := needsBackup(targetPath); err != nil || !needed {
 		return "", err
-	}
-
-	// Skip if it's already a symlink (no local data to backup)
-	if utils.IsLinkMode(targetPath, info.Mode()) {
-		return "", nil
-	}
-
-	hasContent, err := HasLocalContent(targetPath)
-	if err != nil {
-		return "", fmt.Errorf("failed to inspect backup target: %w", err)
-	}
-	if !hasContent {
-		return "", nil
 	}
 
 	// Single-target copies that overlap can share identical versions published
@@ -187,7 +209,7 @@ func (b *Run) createInDir(entry Entry, targetPath string, copyDirectory func(str
 	}
 
 	// The last local file may have disappeared since the initial check.
-	hasContent, err = HasLocalContent(stagingPath)
+	hasContent, err := HasLocalContent(stagingPath)
 	if err != nil {
 		return "", fmt.Errorf("failed to inspect staged backup: %w", err)
 	}
