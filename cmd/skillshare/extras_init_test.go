@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"skillshare/internal/config"
 )
 
 func TestValidateExtrasInit(t *testing.T) {
@@ -35,5 +37,69 @@ func TestValidateExtrasInit(t *testing.T) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestExtrasGooseTargetModes(t *testing.T) {
+	root := writeProjectTargetConfig(t, nil)
+	t.Chdir(root)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if err := cmdExtrasInit([]string{"-p", "team", "--file", ".goosehints", "--target", "first"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdExtrasAddTarget([]string{"-p", "team", "--add-target", "second"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdExtrasInit([]string{"-p", "personal", "--file", "AGENTS.md", "--target", "third", "--as", ".goosehints"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdExtrasAddTarget([]string{"-p", "personal", "--add-target", "goose", "--as", ".goosehints"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Extras) != 2 || len(cfg.Extras[0].Targets) != 2 || len(cfg.Extras[1].Targets) != 2 {
+		t.Fatalf("want two targets per extra, got %+v", cfg.Extras)
+	}
+	for _, extra := range cfg.Extras {
+		for _, target := range extra.Targets {
+			if target.Mode != "copy" {
+				t.Errorf("%s mode = %q, want copy", target.Path, target.Mode)
+			}
+		}
+	}
+}
+
+func TestExtrasInitPromptPickedMerge(t *testing.T) {
+	a := extrasInitAnswers{singleFile: true, file: "AGENTS.md", targets: []extrasInitTarget{
+		{path: "/tmp/t", as: ".goosehints", mode: "merge"},
+	}}
+	if got := a.options().extra().Targets[0].Mode; got != "merge" {
+		t.Fatalf("picked merge for .goosehints, saved %q", got)
+	}
+}
+
+func TestExtrasInitPromptModeDefaults(t *testing.T) {
+	for _, tc := range []struct{ file, as, def, saved string }{
+		{".goosehints", "", "copy", "merge"},
+		{"AGENTS.md", ".goosehints", "copy", "merge"},
+		{".goosehints", "AGENTS.md", "merge", ""},
+		{"", "", "merge", ""},
+	} {
+		target := extrasInitTarget{path: "/tmp/t", as: tc.as, mode: "merge"}
+		a := extrasInitAnswers{singleFile: tc.file != "", file: tc.file, targets: []extrasInitTarget{target}}
+		options, selected := a.modeOptions(target)
+		for _, option := range options {
+			want := option.Name == tc.def
+			if (option.Value == selected) != want || strings.Contains(option.Label, "default") != want {
+				t.Errorf("%+v: unexpected option %+v with selection %q", tc, option, selected)
+			}
+		}
+		if got := a.options().extra().Targets[0].Mode; got != tc.saved {
+			t.Errorf("%+v: saved %q", tc, got)
+		}
 	}
 }

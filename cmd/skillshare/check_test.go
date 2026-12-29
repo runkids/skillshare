@@ -386,3 +386,27 @@ func TestRenderCheckResults_StaleSummary(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderCheckResults_DirtyRepoSummary(t *testing.T) {
+	dirty := checkRepoResult{Name: "_team", Status: "dirty", Behind: 1}
+	for _, tt := range []struct {
+		name   string
+		repos  []checkRepoResult
+		skills []checkSkillResult
+		want   string
+	}{
+		{"alone", []checkRepoResult{dirty}, nil, "! 1 repo with uncommitted changes\n"},
+		{"with a linked repo", []checkRepoResult{dirty, {Name: "_dev", Status: "local"}}, nil, "! 1 repo with uncommitted changes, 1 repo not checked\n"},
+		{"with a current skill", []checkRepoResult{dirty}, []checkSkillResult{{Name: "ok", Status: "up_to_date"}}, "! 1 skill up to date, 1 repo with uncommitted changes\n"},
+		{"with an edited skill", []checkRepoResult{dirty}, []checkSkillResult{{Name: "mine", Status: "modified"}}, "! 1 skill modified locally, 1 repo with uncommitted changes\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			output := captureStdoutStderr(t, func() {
+				renderCheckResults(tt.repos, tt.skills, nil, false, nil, time.Now())
+			})
+			if !strings.Contains(output, tt.want) {
+				t.Errorf("summary misses %q:\n%s", tt.want, output)
+			}
+		})
+	}
+}

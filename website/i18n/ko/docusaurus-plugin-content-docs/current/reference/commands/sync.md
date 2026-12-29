@@ -131,6 +131,10 @@ skillshare sync -f           # 축약형
 
 ### JSON 출력
 
+전역 모드에서는 `config.yaml`에서 인식할 수 없는 키에 대해 경고합니다. 예를 들어 `targets.claude.skills.excludes`를 `targets.claude.skills.exclude`로 수정하세요. 잘못 입력한 키는 무시되므로 제외하려던 스킬이 동기화 중에 복사되거나 연결될 수 있습니다. `--dry-run`에서도 최상위 `warnings` 배열에 해당 키가 표시됩니다.
+
+등록된 프로젝트 폴더를 찾을 수 없으면 전역 모드의 `sync`와 `sync --all`은 `--dry-run` 실행 시에도 건너뛴 프로젝트 수를 최상위 `warnings` 배열에 표시합니다.
+
 ```bash
 skillshare sync --json
 ```

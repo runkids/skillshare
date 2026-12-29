@@ -231,3 +231,26 @@ func projectDirHasContent(dir string) bool {
 	}
 	return false
 }
+
+func parseSingleName(args []string, noun string, printHelp func()) (string, error) {
+	var names []string
+	options := true
+	for _, arg := range args {
+		switch {
+		case options && arg == "--":
+			options = false
+		case options && strings.HasPrefix(arg, "-"):
+			return "", fmt.Errorf("unknown option: %s", arg)
+		default:
+			names = append(names, arg)
+		}
+	}
+	if len(names) > 1 {
+		return "", fmt.Errorf("unexpected argument: %s", names[1])
+	}
+	if len(names) == 0 || names[0] == "" {
+		printHelp()
+		return "", fmt.Errorf("%s name is required", noun)
+	}
+	return names[0], nil
+}

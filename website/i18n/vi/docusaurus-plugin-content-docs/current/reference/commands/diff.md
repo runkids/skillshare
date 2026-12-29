@@ -99,6 +99,7 @@ Các target có kết quả khác nhau (ví dụ do bộ lọc `include`/`exclud
 | New | Trong source, thiếu trong target | `sync` sẽ thêm nó |
 | Restore | Đã có trong target, bị xóa | `sync` sẽ restore nó |
 | Modified | Nội dung hoặc đặt tên target đã thay đổi (copy mode), hoặc một bản sao ở copy mode chưa sửa mà merge sync thay thế bằng một liên kết | `sync` sẽ cập nhật nó |
+| Executable bit changed | Cùng nội dung, nhưng một tệp trong source được thêm hoặc bị bỏ quyền thực thi (copy mode). Không được liệt kê với skill có chứa symlink hoặc target có manifest được Git theo dõi | `sync` sẽ cập nhật nó |
 | Renamed | Mục được quản lý vẫn dưới tên mà một `target_naming` trước đó đã đặt cho nó | `sync` sẽ đổi tên nó |
 | Local only, skill kept under old name | Một thư mục cục bộ giữ tên mà `target_naming` hiện tại đặt cho một skill, nên skill vẫn ở dưới mục được quản lý cũ của nó, hiển thị dưới dạng `name (stays at old-name)` | Đổi tên hoặc loại bỏ thư mục, sau đó `sync` |
 | Local override | Bản sao cục bộ thay vì symlink (bao gồm bản sao ở copy mode bạn đã sửa) | `sync --force` để thay thế |

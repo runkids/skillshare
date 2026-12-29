@@ -130,6 +130,10 @@ skillshare sync -f           # 短縮形
 
 ### JSON 出力
 
+グローバルモードでは、`config.yaml` 内の不明なキーに警告が表示されます。例えば `targets.claude.skills.excludes` は `targets.claude.skills.exclude` に修正してください。誤記したキーは無視され、除外したいスキルが同期時にコピーまたはリンクされることがあります。これらのキーは `--dry-run` でも最上位の `warnings` 配列に表示されます。
+
+登録済みのプロジェクトフォルダーが見つからない場合、グローバルモードの `sync` と `sync --all` は `--dry-run` 時も含め、スキップした件数をトップレベルの `warnings` 配列に記録します。
+
 ```bash
 skillshare sync --json
 ```

@@ -26,15 +26,8 @@ export function parseRemoteURL(url: string | undefined | null): ParsedRemoteURL 
   let hostname = '';
   let path = '';
 
-  // ssh://git@host/owner/repo.git
-  const sshSchemeMatch = url.match(/^ssh:\/\/[^@]+@([^/]+)\/(.+)$/);
-  if (sshSchemeMatch) {
-    hostname = sshSchemeMatch[1];
-    path = sshSchemeMatch[2];
-  }
-
-  // git@host:owner/repo.git
-  if (!hostname) {
+  // git@host:owner/repo.git (URLs with a scheme are parsed below.)
+  if (!url.includes('://')) {
     const sshMatch = url.match(/^[^@]+@([^:]+):(.+)$/);
     if (sshMatch) {
       hostname = sshMatch[1];
@@ -42,7 +35,7 @@ export function parseRemoteURL(url: string | undefined | null): ParsedRemoteURL 
     }
   }
 
-  // https://host/owner/repo.git
+  // https://host/owner/repo.git or ssh://git@host:22/owner/repo.git
   if (!hostname) {
     try {
       const parsed = new URL(url);
@@ -54,6 +47,7 @@ export function parseRemoteURL(url: string | undefined | null): ParsedRemoteURL 
   }
 
   if (!hostname || !path) return null;
+  hostname = hostname.toLowerCase();
 
   // Strip .git suffix
   path = path.replace(/\.git$/, '');

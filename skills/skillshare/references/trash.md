@@ -9,6 +9,7 @@ When moving a skill to trash across filesystems, nested file and directory links
 ```bash
 skillshare trash list                    # List trashed skills (alias: ls)
 skillshare trash restore <name>          # Restore to source
+skillshare trash restore -p -- -local    # -- ends options for a restore/delete name starting with -
 skillshare trash delete <name>           # Permanently delete one (alias: rm)
 skillshare trash empty                   # Permanently delete all (asks first; --force skips the question)
 ```

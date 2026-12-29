@@ -137,6 +137,10 @@ skillshare sync -f           # Dạng ngắn
 
 ### Đầu ra JSON {#json-output}
 
+Ở chế độ toàn cục, Skillshare cảnh báo về các khóa không nhận diện được trong `config.yaml`. Ví dụ, hãy sửa `targets.claude.skills.excludes` thành `targets.claude.skills.exclude`. Khóa viết sai bị bỏ qua nên quá trình đồng bộ vẫn có thể sao chép hoặc liên kết các skill bạn muốn loại trừ. Mảng `warnings` ở cấp cao nhất liệt kê các khóa này ngay cả khi dùng `--dry-run`.
+
+Khi không tìm thấy thư mục của các dự án đã đăng ký, `sync` ở chế độ toàn cục và `sync --all` báo số dự án bị bỏ qua trong mảng `warnings` ở cấp cao nhất, kể cả khi dùng `--dry-run`.
+
 ```bash
 skillshare sync --json
 ```

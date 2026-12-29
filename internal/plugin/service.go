@@ -1199,6 +1199,14 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 			}
 		}
 	}
+	reinstall := r.Action == "update" && c.Action == "install"
+	if (agent == "cursor" || agent == "antigravity") && (r.Action == "update" || r.Action == "remove") &&
+		(c.Action == "update" || c.Action == "remove" || reinstall) {
+		if err := s.previewLocalCopy(c.Target, c.ID); err != nil {
+			c.Failed = true
+			c.Message, c.MessageKey, c.MessageArgs = err.Error(), "", nil
+		}
+	}
 	// An update that cannot reach a target skips it, so the plugin's other Agents still update.
 	skip := func(key, message string, args map[string]string) {
 		c.Action = "skip"

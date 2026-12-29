@@ -15,6 +15,7 @@ import (
 )
 
 type syncExtrasJSONOutput struct {
+	Warnings []string              `json:"warnings,omitempty"`
 	Extras   []syncExtrasJSONEntry `json:"extras"`
 	Duration string                `json:"duration"`
 }
@@ -83,6 +84,12 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if _, _, err := config.ValidateConfigForSync(cfg); err != nil {
 		return err
 	}
+	warnings := cfg.UnknownKeyWarnings()
+	if !partOfAll && !jsonOutput {
+		for _, warning := range warnings {
+			ui.Warning("%s", warning)
+		}
+	}
 	// Top-level extras, then those declared inside projects.
 	extras := cfg.EffectiveExtras()
 	if len(extras) == 0 {
@@ -90,7 +97,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		removeEmptyDir(config.ExtrasParentDir(cfg.EffectiveSkillsSource()))
 
 		if jsonOutput {
-			return writeJSON(&syncExtrasJSONOutput{Extras: []syncExtrasJSONEntry{}, Duration: formatDuration(start)})
+			return writeJSON(&syncExtrasJSONOutput{Extras: []syncExtrasJSONEntry{}, Warnings: warnings, Duration: formatDuration(start)})
 		}
 		if partOfAll {
 			return nil
@@ -180,6 +187,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if jsonOutput {
 		output := syncExtrasJSONOutput{
 			Extras:   jsonEntries,
+			Warnings: warnings,
 			Duration: formatDuration(start),
 		}
 		if err := writeJSON(&output); err != nil {

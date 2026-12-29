@@ -90,7 +90,7 @@ skillshare sync -g       # Force global mode
 │   ├── config.yaml              # Targets + settings (incl. extras)
 │   ├── skills.lock.json         # 各リモート skill が固定されているコミット（自動管理、コミットしてください）
 │   ├── skills/.metadata.json     # Runtime metadata (hashes, timestamps — auto-managed, gitignored)
-│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and cloned remote/tracked skill dirs
+│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and the skills that install -p fetches
 │   ├── extras/                  # Extras source directories
 │   │   └── rules/               # e.g. extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -200,7 +200,9 @@ skills:
     group: frontend
 ```
 
-**Skills** リストが宣言するのはリモートインストールのみです。ローカル skill にはここへのエントリは不要です。
+**Skills** リストが宣言するのは、`install -p` が取得できるものです。リポジトリの skill と、`./vendor/review` のような相対パスで指定したローカルフォルダーが該当します。それ以外の skill はチームメイトが Git からファイルを受け取るため、エントリは不要です。`.skillshare/skills/` に自分で書いた skill と、絶対パスからインストールした skill がこれにあたります（シェルは `~/Downloads/review` も絶対パスに展開します）。ダッシュボードのように `~/review` のまま渡されたパスはそのまま宣言され、同じフォルダーを持つチームメイトだけが使えます。インストール後、コミットすべきフォルダーが表示されます。
+
+自分のマシンのパスがすでに記載されているエントリはそのまま残ります。その skill を共有するには、アンインストールして再度インストールし、ファイルをコミットしてください。
 
 - `tracked: true`: `--track` でインストールされた（`.git/` が保持された git リポジトリ）ことを示します。誰かが `skillshare install -p` を実行すると、tracked skill は完全な git 履歴とともに clone されるため、`skillshare update` が正しく機能します。
 - `group`: サブディレクトリのパス（インストール時の `--into` に対応）。
@@ -241,7 +243,7 @@ skills:
 
 Tracked リポジトリも固定されます。固定されたコミットにリセットされますが、ブランチ上には留まるため、`skillshare update` は引き続き pull できます。`config.yaml` 内の skill の `source` が一致しなくなると、固定は無視されます。ローカルパスの source にはコミットがなく、固定されません。
 
-固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`install -p --dry-run` は fetch を行わないため、独自のコミットがあるリポジトリについては、移動が拒否される可能性があると警告するだけです。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、または独自の `.git` を持つ skill フォルダー）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。インストール記録のない同名のフォルダー（自分で書いた skill など）もそのまま残り、失敗として報告されます。両方を残すには名前を変更し、置き換えるには `skillshare install -p --force` を実行してください。`--force` は audit がブロックする skill もインストールします。フォルダーを削除して `skillshare install -p` を実行する場合は、ブロックされたままです。
+固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`install -p --dry-run` は fetch を行わないため、独自のコミットがあるリポジトリについては、移動が拒否される可能性があると警告するだけです。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、または独自の `.git` を持つ skill フォルダー）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。インストール記録のない同名のフォルダー（自分で書いた skill など）もそのまま残り、失敗として報告されます。ファイルがプロジェクトにコミットされている場合は、`--frozen` を除きエラーにせずスキップします。自分や pull が変更したコミット済みのコピーも同様です。両方を残すには名前を変更し、置き換えるには `skillshare install -p --force` を実行してください。`--force` は audit がブロックする skill もインストールします。フォルダーを削除して `skillshare install -p` を実行する場合は、ブロックされたままです。
 
 以前のバージョンの skillshare でインストールした skill にはコミットが記録されていません。次に更新または再インストールしたときに固定されます。
 

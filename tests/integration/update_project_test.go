@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -447,6 +448,25 @@ func TestUpdateProject_BatchAll_SubdirSkills_NoDuplication(t *testing.T) {
 			t.Errorf("skill %s should still exist at %s", name, skillPath)
 		}
 	}
+
+	// Two installations of the same upstream skill must both receive a glob update.
+	store, _ = install.LoadMetadata(skillsDir)
+	for _, name := range []string{"one/alpha", "two/alpha"} {
+		sb.WriteFile(filepath.Join(skillsDir, name, "SKILL.md"), "# old")
+		store.Set(name, &install.MetadataEntry{
+			Source: repoURL + "//skills/alpha", Type: "git", RepoURL: repoURL, Subdir: "skills/alpha",
+		})
+	}
+	if err := store.Save(skillsDir); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(projectRoot, "update", "a*", "-p").AssertSuccess(t)
+	for _, name := range []string{"one/alpha", "two/alpha"} {
+		body, err := os.ReadFile(filepath.Join(skillsDir, name, "SKILL.md"))
+		if err != nil || !strings.Contains(string(body), "alpha v1") {
+			t.Errorf("%s after glob update = %q, error = %v", name, body, err)
+		}
+	}
 }
 
 // An unprefixed git checkout updates as a regular skill; only _-prefixed ones
@@ -591,5 +611,27 @@ func TestUpdateProject_RepairedSourceKeepsPrunedSkillOut(t *testing.T) {
 	}
 	if len(cfg.Skills) != 1 || cfg.Skills[0].Name != "x" || cfg.Skills[0].Source != repoURL+"//x" {
 		t.Errorf("config skills = %+v, want only x from %s", cfg.Skills, repoURL+"//x")
+	}
+}
+
+func TestUpdateProject_Glob(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	names := []string{"core-one", "core-two", "helper"}
+	for _, name := range names {
+		src := filepath.Join(sb.Root, name)
+		writeSkill(t, sb.Root, name, name, "Notes")
+		sb.RunCLIInDir(project, "install", src, "--into", "team", "-p").AssertSuccess(t)
+		sb.WriteFile(filepath.Join(src, "news"), "changed")
+	}
+
+	result := sb.RunCLIInDir(project, "update", "Core-???", "-p", "--json")
+	result.AssertSuccess(t)
+	for _, name := range names {
+		path := filepath.Join(project, ".skillshare", "skills", "team", name, "news")
+		if got, want := sb.FileExists(path), name != "helper"; got != want {
+			t.Errorf("%s updated = %v, want %v", name, got, want)
+		}
 	}
 }

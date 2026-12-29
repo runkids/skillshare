@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -26,7 +27,7 @@ type uninstallOptions struct {
 	skillNames []string           // positional args (0+)
 	groups     []string           // --group/-G values (repeatable)
 	kind       resourceKindFilter // set by positional filter (e.g. "uninstall agents")
-	all        bool               // --all: remove ALL skills from source
+	all        bool               // --all: remove all enabled skills from source
 	force      bool
 	dryRun     bool
 	jsonOutput bool
@@ -106,13 +107,6 @@ func parseUninstallArgs(args []string) (*uninstallOptions, bool, error) {
 	}
 
 	return opts, false, nil
-}
-
-// topLevelDir returns the first path component of a relative path.
-// e.g. "frontend/react/hooks" → "frontend", "my-skill" → "my-skill"
-func topLevelDir(relPath string) string {
-	parts := strings.SplitN(relPath, "/", 2)
-	return parts[0]
 }
 
 // normalizeUninstallName converts OS-native separators to the slash-separated
@@ -209,7 +203,7 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 		return uninstall.Item{Name: target.name, Path: target.path, Repo: target.isTrackedRepo}, nil
 	})
 	if errors.Is(err, uninstall.ErrNotDeclared) {
-		return nil, diskErr
+		return nil, &notInSourceError{diskErr}
 	}
 	if err != nil {
 		return nil, err
@@ -218,6 +212,27 @@ func resolveUninstallName(name string, mode *uninstallMode) (*uninstallTarget, e
 		item.Name = recordedUninstallName(mode, item)
 	}
 	return &uninstallTarget{name: item.Name, path: item.Path, isTrackedRepo: item.Repo, declaration: item.MetadataOnly}, nil
+}
+
+// notInSourceError is a failed lookup in the source of a name with no record.
+type notInSourceError struct{ error }
+
+func (e *notInSourceError) Unwrap() error { return e.error }
+
+// exactly returns the skill or repo called name, or nothing when there is none.
+// A failed lookup in the source counts as none unless it saw the name: Windows
+// cannot look up * or ?, and one unreadable folder must not stop every pattern.
+func (m *uninstallMode) exactly(name string) ([]*uninstallTarget, error) {
+	target, err := resolveUninstallName(name, m)
+	var missing *notInSourceError
+	var seen *nameSeenError
+	if errors.As(err, &missing) && !errors.As(err, &seen) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []*uninstallTarget{target}, nil
 }
 
 // A differently cased folder can name the same directory. Match the spelling
@@ -468,13 +483,12 @@ func deepestFirst(a, b *uninstallTarget) int {
 // when the name is ambiguous.
 func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.Options) (string, error) {
 	var matches []string
+	var walkErr error // the first one; the rest of the source is still searched
 
 	walkRoot := utils.ResolveSymlink(sourceDir)
-	if walkErr := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if path == walkRoot || !info.IsDir() {
+	if err := sourcewalk.Walk(walkRoot, walk, func(path string, info os.FileInfo, err error) error {
+		walkErr = cmp.Or(walkErr, err)
+		if path == walkRoot || info == nil || !info.IsDir() {
 			return nil
 		}
 		if info.Name() == ".git" || sourcewalk.SkipSkillDependencies(walkRoot, path, info) {
@@ -491,8 +505,15 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 			return filepath.SkipDir
 		}
 		return nil
-	}); walkErr != nil {
-		return "", fmt.Errorf("failed to search for skill '%s': %w", name, walkErr)
+	}); err != nil {
+		walkErr = cmp.Or(walkErr, err)
+	}
+	if walkErr != nil {
+		err := fmt.Errorf("failed to search for skill '%s': %w", name, walkErr)
+		if len(matches) > 0 {
+			err = &nameSeenError{err}
+		}
+		return "", err
 	}
 
 	switch len(matches) {
@@ -505,13 +526,18 @@ func resolveNestedSkillDir(sourceDir, name, sourceLabel string, walk sourcewalk.
 	}
 }
 
+// nameSeenError refuses a name that something in the source does have.
+type nameSeenError struct{ error }
+
+func (e *nameSeenError) Unwrap() error { return e.error }
+
 func ambiguousSkillError(name string, matches []string) error {
-	lines := []string{fmt.Sprintf("'%s' matches multiple skills:", name)}
+	var lines []string
 	for _, m := range matches {
 		lines = append(lines, fmt.Sprintf("  - %s", m))
 	}
 	lines = append(lines, "Please specify the full path")
-	return errors.New(strings.Join(lines, "\n"))
+	return &nameSeenError{fmt.Errorf("'%s' matches multiple skills:\n%s", name, strings.Join(lines, "\n"))}
 }
 
 // countGroupSkills counts sub-skills inside a directory (non-recursive per skill).
@@ -791,7 +817,7 @@ func logUninstallOp(cfgPath string, names []string, succeeded int, recordOnly []
 func printUninstallHelp() {
 	printHelp("skillshare uninstall <name>... [options]\n       skillshare uninstall [agents] <name|--all> [options]\n       skillshare uninstall --group <group> [options]\n       skillshare uninstall --all [options]", "Remove one or more skills or tracked repositories from the source directory.\nSkills are moved to trash and kept for 7 days before automatic cleanup.\nIf the skill was installed from a remote source, a reinstall command is shown.\n\nFor tracked repositories (_repo-name):\n  - Checks for uncommitted changes (requires --force to override)\n  - Fails if git status cannot be read (requires --force to override)\n  - Automatically removes the entry from .gitignore\n  - The _ prefix is optional (automatically detected)\n\nNaming a skill or repository that has no folder here removes only its record and, in project mode, its config.yaml entry.\n\nSkill names support glob patterns (e.g. \"core-*\", \"test-?\").",
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--all", "Remove ALL skills from source (requires confirmation)"},
+			{"--all", "Remove enabled skills, keeping disabled skills and their containing repos or linked folders (requires confirmation)"},
 			{"-G, --group <name>", "Remove all skills in a group (prefix match, repeatable)"},
 			{"-f, --force", "Skip confirmation and ignore uncommitted changes"},
 			{"-n, --dry-run", "Preview without making changes"},
@@ -803,8 +829,8 @@ func printUninstallHelp() {
 			helpRow{"skillshare uninstall my-skill", "Remove a single skill"},
 			helpRow{"skillshare uninstall a b c --force", "Remove multiple skills at once"},
 			helpRow{"skillshare uninstall \"core-*\"", "Remove all matching a glob pattern"},
-			helpRow{"skillshare uninstall --all", "Remove all skills"},
-			helpRow{"skillshare uninstall --all --force", "Remove all without confirmation"},
+			helpRow{"skillshare uninstall --all", "Remove all enabled skills"},
+			helpRow{"skillshare uninstall --all --force", "Remove enabled skills without confirmation"},
 			helpRow{"skillshare uninstall --all -n", "Preview what would be removed"},
 			helpRow{"skillshare uninstall --group frontend", "Remove all skills in frontend/"},
 			helpRow{"skillshare uninstall --group frontend -n", "Preview group removal"},

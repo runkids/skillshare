@@ -102,7 +102,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--target <path>` | Target 目錄路徑（可重複指定） |
 | `--file <filename>` | 只同步 source 目錄中的這個檔案，建立[單一檔案 extra](#single-file-extras)。必須是單純的檔名，不能含有 `/` 或 `\` |
 | `--as <filename>` | 寫入每個 target 時使用的檔名（預設為 `--file` 的名稱）。需要搭配 `--file` |
-| `--mode <mode>` | Sync 模式：`merge`（預設）、`copy`，或 `symlink`；`import` 僅限搭配 `--file` |
+| `--mode <mode>` | Sync 模式：`merge`（預設；target 檔名為 `.goosehints` 時為 `copy`）、`copy`，或 `symlink`；`import` 僅限搭配 `--file` |
 | `--flatten` | 將子目錄中的檔案直接同步到 target 根目錄（無法與 `symlink` 模式或 `--file` 一起使用） |
 | `--include <pattern>` | 只同步符合的檔案（[檔案篩選](#choosing-files)），可重複指定。不能與 `symlink` 模式或 `--file` 一起使用 |
 | `--exclude <pattern>` | 略過符合的檔案（[檔案篩選](#choosing-files)），可重複指定。不能與 `symlink` 模式或 `--file` 一起使用 |
@@ -401,7 +401,8 @@ extras:
 
 **限制：**
 - 只適用於 `merge` 與 `copy` 模式——無法與 `symlink` 模式一起使用
-- `collect` 會把新收集到的檔案放在 source 根目錄（新檔案沒有子目錄對應）
+- 使用 `collect` 時，target 最上層的檔案會回到它所來自的 source 檔案，使用新名稱的檔案則放在 source 根目錄。如果有多個同名的 source 檔案，且 `sync` 使用的是子目錄中的那個，則編輯過的副本會被略過並顯示警告，使用 `--force` 也一樣。target 子目錄中的檔案，如果 source 中已有同名檔案，也是如此
+- 如果無法完整掃描 source，`collect` 會停止。即使使用 `--force`，也會略過 source 中的符號連結。
 
 ---
 
@@ -472,7 +473,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-單純的單檔可執行檔（沒有 manifest）會直接被 exec（在 Unix 上依賴 shebang），並保留 source 的副檔名。需要重新命名副檔名的 transform 必須使用目錄形式。
+單純的單檔可執行檔（沒有 manifest）會直接被 exec（在 Unix 上依賴 shebang），並保留 source 的副檔名。需要重新命名副檔名的 transform 必須使用目錄形式。如果 `output_ext` 讓兩個 source 檔案得到相同的輸出路徑（例如 `intro.md` 與 `intro.rst` 都變成 `intro.txt`），依路徑排序的第一個檔案會生效，其餘的則會被略過並顯示警告。
 
 ### Execution contract
 
@@ -608,8 +609,8 @@ extras:
 
 | Mode | Target 檔案 |
 |------|-------------|
-| `merge`（預設）或 `symlink` | 指向 source 檔案的 symlink（在沒有開啟開發人員模式的 Windows 上為複本） |
-| `copy` | source 檔案的複本 |
+| `merge`（預設）或 `symlink` | 指向 source 檔案的 symlink（在沒有開啟開發人員模式的 Windows 上為複本）。Goose 會忽略指向自身資料夾之外的連結，所以 `.goosehints` 是連結時 sync 會顯示警告，留在專案內的連結除外 |
+| `copy` | source 檔案的複本。省略 `--mode` 時，`extras init` 和 `--add-target` 會為 `.goosehints` 儲存此模式 |
 | `import` | 你自己的檔案，頂端的受管理區塊中有一行 `@<source file>` |
 
 `import` 會把 `@` 那一行放在 `<!-- skillshare:instructions:begin -->` 與

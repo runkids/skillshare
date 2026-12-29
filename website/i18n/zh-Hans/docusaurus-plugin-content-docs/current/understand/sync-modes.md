@@ -124,7 +124,7 @@ skills/                         ~/.cursor/skills/
 
 每次运行 `skillshare sync` 时，都会将每个 source skill 的校验和与 manifest 中存储的值进行比较：
 
-- **校验和相同** → 跳过该 skill（速度快）
+- **校验和相同** → 跳过该 skill（速度快）。如果其中有文件获得或失去了可执行权限，sync 会重新复制该 skill；但包含 symlink 的 skill，以及 manifest 由 Git 跟踪的 target 除外，请对它们运行 `sync --force`
 - **校验和不同** → 更新未修改的副本。对于已编辑或无法验证的副本，sync 会保留并在警告中列出名称。即使来源未变，也可用 `skillshare diff` 检查修改。使用 `--force` 前请先保存需要的修改。v0.38.10 及更早版本建立的 `prefixed` 副本，只要未修改也会更新；但如果 skill 的 `name:` 写法是 sync 无法还原的，例如带有注释或 YAML 标签，请先检查副本，再执行一次 `sync --force`。
 - **`--force`** → 无论校验和如何，都覆盖所有受管理的 skill
 - **source skill 中的链接已损坏** → sync 会跳过该 skill，并在警告中列出该链接；target 中已有的副本会保留，其他 skill 照常复制。因其他原因（例如权限不足）无法跟随的链接也按同样方式处理。只要还有 skill 被跳过，sync 就不会清理该 target 中的任何副本，并会列出保留的名称，因为其中可能有你移动过的 skill 的旧副本。`--force` 也不会改变这一点；请修复或移除该链接。

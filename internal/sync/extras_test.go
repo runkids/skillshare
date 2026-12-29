@@ -481,6 +481,77 @@ func TestSyncExtra_DryRun(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_DryRunDanglingParent(t *testing.T) {
+	for _, earlier := range []bool{false, true} {
+		files := map[string]string{"docs/api/guide.md": "guide"}
+		if earlier {
+			files["assets/index.md"] = "index"
+		}
+		src, tgt := setupExtrasTest(t, files)
+		link := filepath.Join(tgt, "docs")
+		dest := filepath.Join(tgt, "assets")
+		// Windows needs an existing directory to create a directory link.
+		if err := os.Mkdir(dest, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(dest, link); err != nil {
+			t.Skipf("cannot create directory link: %v", err)
+		}
+		if err := os.Remove(dest); err != nil {
+			t.Fatal(err)
+		}
+		preview, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{DryRun: true})
+		if err != nil || len(preview.Errors) != 0 || len(preview.Warnings) != 1 || !strings.Contains(preview.Warnings[0], "docs") {
+			t.Errorf("earlier=%v: preview %+v, %v", earlier, preview, err)
+		}
+		if _, err := os.Stat(dest); !os.IsNotExist(err) {
+			t.Fatalf("preview created the link destination: %v", err)
+		}
+		applied, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil || (len(applied.Errors) == 0) != earlier {
+			t.Errorf("earlier=%v: apply %+v, %v", earlier, applied, err)
+		}
+	}
+}
+
+func TestSyncExtra_DryRunBlockedParent(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, dir string
+		spec            *ExtensionSpec
+	}{
+		{"copy", "copy", "docs", nil},
+		{"nested", "copy", "docs/api", nil},
+		{"merge", "merge", "docs", nil},
+		{"extension", "copy", "docs", &ExtensionSpec{Run: []string{"cat"}, OutputExt: "toml"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rel := filepath.Join(tc.dir, "guide.md")
+			src, tgt := setupExtrasTest(t, map[string]string{rel: "guide", "other.md": "other"})
+			blocker := filepath.Join(tgt, "docs")
+			if err := os.WriteFile(blocker, []byte("local"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			for _, dryRun := range []bool{true, false} {
+				result, err := syncExtraDir(src, tgt, tc.mode, config.ExtraTargetConfig{}, tc.spec, ExtraSyncOptions{DryRun: dryRun})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 0 || len(result.Errors) != 1 || !strings.HasPrefix(result.Errors[0], rel+":") {
+					t.Errorf("dryRun=%v: unexpected result %+v", dryRun, result)
+				}
+				if data, err := os.ReadFile(blocker); err != nil || string(data) != "local" {
+					t.Fatalf("dryRun=%v: blocker changed: %q, %v", dryRun, data, err)
+				}
+				if dryRun {
+					if entries, err := os.ReadDir(tgt); err != nil || len(entries) != 1 {
+						t.Fatalf("preview changed target: %v, %v", entries, err)
+					}
+				}
+			}
+		})
+	}
+}
+
 // TestSyncExtraTransform_DryRunConflict verifies that a transform-mode dry-run
 // reports an existing target (under the transformed name agent.md → agent.toml)
 // as a skip that needs --force, instead of claiming it would sync. The dry-run
@@ -852,6 +923,48 @@ func TestSyncExtra_FlattenCollision(t *testing.T) {
 	}
 }
 
+func TestSyncExtra_TransformCollision(t *testing.T) {
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "txt"}
+	for _, tc := range []struct {
+		name, first, second string
+		flatten             bool
+	}{
+		{"flat", "a/intro.md", "b/intro.rst", true},
+		{"nested", "a/intro.md", "a/intro.rst", false},
+	} {
+		for name, opts := range map[string]ExtraSyncOptions{
+			"preview": {DryRun: true}, "sync": {}, "force": {Force: true},
+		} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				src, tgt := setupExtrasTest(t, map[string]string{tc.first: "first", tc.second: "second"})
+				result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Flatten: tc.flatten}, spec, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 1 || len(result.Warnings) != 1 || len(result.Errors) != 0 {
+					t.Fatalf("expected one sync, one skip and one warning, got %+v", result)
+				}
+				out := "intro.txt"
+				if !tc.flatten {
+					out = filepath.Join("a", out)
+				}
+				want := filepath.FromSlash(tc.second) + " skipped (" + out + " is taken by " + filepath.FromSlash(tc.first) + ")"
+				if !strings.Contains(result.Warnings[0], want) {
+					t.Errorf("warning %q missing %q", result.Warnings[0], want)
+				}
+				data, err := os.ReadFile(filepath.Join(tgt, out))
+				if opts.DryRun {
+					if !os.IsNotExist(err) {
+						t.Errorf("expected no preview output, got %v", err)
+					}
+				} else if err != nil || string(data) != "FIRST" {
+					t.Errorf("expected FIRST, got %q, %v", data, err)
+				}
+			})
+		}
+	}
+}
+
 func TestSyncExtra_FlattenPrune(t *testing.T) {
 	src, tgt := setupExtrasTest(t, map[string]string{
 		"sub/keep.md": "# Keep",
@@ -998,6 +1111,192 @@ func TestCollectExtraFiles_FlattenSkipsExisting(t *testing.T) {
 	}
 	if result.Collected != 0 {
 		t.Errorf("Collected = %d, want 0", result.Collected)
+	}
+}
+
+func TestCollectExtraFiles_FlattenSourceLink(t *testing.T) {
+	for _, dangling := range []bool{false, true} {
+		src, dst := setupExtrasTest(t, map[string]string{"writing/other.md": "other"})
+		outside := filepath.Join(t.TempDir(), "outside")
+		if !dangling {
+			writeFile(t, outside, "original")
+		}
+		if err := os.Symlink(outside, filepath.Join(src, "writing", "guide.md")); err != nil {
+			t.Skipf("cannot create symlink: %v", err)
+		}
+		writeFile(t, filepath.Join(dst, "guide.md"), "revision")
+		for _, dry := range []bool{true, false} {
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: !dangling, DryRun: dry})
+			if err != nil || result.Collected != 0 || len(result.Errors) != 1 {
+				t.Errorf("dangling=%t dry=%t: %+v, %v", dangling, dry, result, err)
+			}
+		}
+		data, err := os.ReadFile(outside)
+		if (dangling && !os.IsNotExist(err)) || (!dangling && (err != nil || string(data) != "original")) {
+			t.Errorf("outside file changed: %q, %v", data, err)
+		}
+	}
+}
+
+func TestCollectExtraFiles_FlattenIncompleteSource(t *testing.T) {
+	src, dst := setupExtrasTest(t, map[string]string{"a/guide.md": "first", "b/guide.md": "second"})
+	writeFile(t, filepath.Join(dst, "guide.md"), "revision")
+	dir := filepath.Join(src, "a")
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0755)
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("cannot simulate unreadable directory")
+	}
+	if _, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true}); err == nil {
+		t.Error("expected incomplete source scan to fail")
+	}
+	if data, err := os.ReadFile(filepath.Join(src, "b", "guide.md")); err != nil || string(data) != "second" {
+		t.Fatalf("wrong source changed: %q, %v", data, err)
+	}
+}
+
+func TestCollectExtraFiles_FlattenResolvesSource(t *testing.T) {
+	for _, tc := range []struct {
+		name, content, want string
+		force, dryRun       bool
+		collected           int
+	}{
+		{"unchanged", "original", "original", false, false, 0},
+		{"protected", "revision", "original", false, false, 0},
+		{"preview", "revision", "original", true, true, 1},
+		{"overwrite", "revision", "revision", true, false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, dst := setupExtrasTest(t, map[string]string{"writing/guide.md": "original"})
+			writeFile(t, filepath.Join(dst, "guide.md"), tc.content)
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: tc.force, DryRun: tc.dryRun})
+			if err != nil || result.Collected != tc.collected || result.Skipped != 1-tc.collected || len(result.Errors) != 0 {
+				t.Fatalf("collect = %+v, %v", result, err)
+			}
+			if _, err := os.Stat(filepath.Join(src, "guide.md")); !os.IsNotExist(err) {
+				t.Fatalf("unexpected root copy: %v", err)
+			}
+			if data, err := os.ReadFile(filepath.Join(src, "writing", "guide.md")); err != nil || string(data) != tc.want {
+				t.Fatalf("source = %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestCollectExtraFiles_FlattenRootSource(t *testing.T) {
+	for _, tc := range []struct {
+		name, content, wantRoot, wantNested string
+		noForce, filtered, leftover         bool
+		collected, skipped                  int
+	}{
+		{"unchanged", "root", "root", "original", false, false, false, 0, 1},
+		{"matches nested", "original", "original", "original", false, false, false, 1, 0},
+		{"edited", "revision", "revision", "original", false, false, false, 1, 0},
+		{"without force", "revision", "root", "original", true, false, false, 0, 1},
+		{"filtered", "revision", "root", "revision", false, true, false, 1, 0},
+		{"leftover", "root", "root", "original", false, false, true, 0, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, dst := setupExtrasTest(t, map[string]string{"guide.md": "root", "writing/guide.md": "original"})
+			writeFile(t, filepath.Join(dst, "guide.md"), tc.content)
+			if tc.leftover {
+				writeFile(t, filepath.Join(dst, "writing", "guide.md"), "original")
+			}
+			target := config.ExtraTargetConfig{Mode: "copy", Flatten: true}
+			if tc.filtered {
+				target.Include = []string{"writing/**"}
+			}
+			result, err := CollectExtraFiles(src, dst, target, ExtraSyncOptions{Force: !tc.noForce})
+			if err != nil || result.Collected != tc.collected || result.Skipped != tc.skipped || len(result.Errors) != 0 {
+				t.Fatalf("collect = %+v, %v", result, err)
+			}
+			for rel, want := range map[string]string{"guide.md": tc.wantRoot, "writing/guide.md": tc.wantNested} {
+				if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != want {
+					t.Errorf("%s = %q, %v", rel, data, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCollectExtraFiles_FlattenAmbiguousSource(t *testing.T) {
+	for _, tc := range []struct {
+		content         string
+		skipped, errors int
+	}{{"one", 1, 0}, {"original", 0, 1}, {"revision", 0, 1}} {
+		t.Run(tc.content, func(t *testing.T) {
+			files := map[string]string{"a/guide.md": "one", "writing/guide.md": "original"}
+			src, dst := setupExtrasTest(t, files)
+			writeFile(t, filepath.Join(dst, "guide.md"), tc.content)
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true})
+			if err != nil || result.Collected != 0 || result.Skipped != tc.skipped || len(result.Errors) != tc.errors {
+				t.Fatalf("collect = %+v, %v", result, err)
+			}
+			if _, err := os.Stat(filepath.Join(src, "guide.md")); !os.IsNotExist(err) {
+				t.Errorf("unexpected root guide.md: %v", err)
+			}
+			for rel, want := range files {
+				if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != want {
+					t.Errorf("%s = %q, %v", rel, data, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCollectExtraFiles_FlattenNestedTarget(t *testing.T) {
+	t.Run("unchanged nested copy after flattened edit", func(t *testing.T) {
+		rel := filepath.Join("writing", "guide.md")
+		src, dst := setupExtrasTest(t, map[string]string{rel: "original"})
+		writeFile(t, filepath.Join(dst, "guide.md"), "revision")
+		writeFile(t, filepath.Join(dst, rel), "original")
+		want := "skipped " + rel + ": name conflicts with source: " + rel
+		for _, dryRun := range []bool{true, false} {
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true, DryRun: dryRun})
+			if err != nil || result.Collected != 1 || len(result.Errors) != 1 || result.Errors[0] != want {
+				t.Errorf("dryRun=%t: collect = %+v, %v", dryRun, result, err)
+			}
+		}
+	})
+
+	for _, tc := range []struct {
+		name, source, nested       string
+		collected, skipped, errors int
+	}{
+		{"nested source", "writing/guide.md", "guide.md", 0, 1, 1},
+		{"root source", "guide.md", "guide.md", 0, 0, 1},
+		{"new file", "writing/guide.md", "new.md", 1, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := map[string]string{tc.source: "original"}
+			if tc.source == "guide.md" {
+				want[tc.source] = "root"
+			}
+			src, dst := setupExtrasTest(t, want)
+			if tc.skipped > 0 {
+				writeFile(t, filepath.Join(dst, "guide.md"), "original")
+			}
+			writeFile(t, filepath.Join(dst, "z", tc.nested), "unrelated")
+			result, err := CollectExtraFiles(src, dst, config.ExtraTargetConfig{Mode: "copy", Flatten: true}, ExtraSyncOptions{Force: true})
+			if err != nil || result.Collected != tc.collected || result.Skipped != tc.skipped || len(result.Errors) != tc.errors {
+				t.Errorf("collect = %+v, %v", result, err)
+			}
+			if tc.collected > 0 {
+				want["new.md"] = "unrelated"
+			}
+			if tc.source != "guide.md" {
+				if _, err := os.Stat(filepath.Join(src, "guide.md")); !os.IsNotExist(err) {
+					t.Errorf("unexpected root guide.md: %v", err)
+				}
+			}
+			for rel, content := range want {
+				if data, err := os.ReadFile(filepath.Join(src, rel)); err != nil || string(data) != content {
+					t.Errorf("%s = %q, %v", rel, data, err)
+				}
+			}
+		})
 	}
 }
 
@@ -1291,5 +1590,21 @@ func TestCheckSyncStatus_PlainCopyOverConvertedFile(t *testing.T) {
 	}
 	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "drift" {
 		t.Errorf("status = %s, want drift", got)
+	}
+}
+
+func TestExtraDeliveries_TransformCollision(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"intro.md": "first", "intro.rst": "second"})
+	ext := t.TempDir()
+	writeFile(t, filepath.Join(ext, "extension.yaml"), "run: [cat]\noutput_ext: txt\n")
+	out := filepath.Join(tgt, "intro.txt")
+	writeFile(t, out, "local edits")
+	target := config.ExtraTargetConfig{Path: tgt, Mode: "copy", Extension: ext}
+	_, changed, err := ManagedExtraTargetFiles(target, src, tgt, "")
+	if err != nil || len(changed) != 1 || changed[0] != "intro.txt" {
+		t.Errorf("changed outputs: %v, %v", changed, err)
+	}
+	if got := extraDeliveries(config.ExtraConfig{}, target, src, tgt, ""); len(got) != 1 || got[0] != out {
+		t.Errorf("deliveries: %v", got)
 	}
 }

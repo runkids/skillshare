@@ -104,8 +104,8 @@ func TestHandleListSkills_AgentDisabled(t *testing.T) {
 	}
 }
 
-// The install dialog offers each agent's source with its branch, so the list carries the branch.
-func TestHandleListSkills_AgentBranch(t *testing.T) {
+// The dashboard uses the branch for installs and the repository key for source groups.
+func TestHandleListSkills_AgentSource(t *testing.T) {
 	s, _ := newTestServer(t)
 	agentsDir := s.agentsSource()
 	if err := os.MkdirAll(agentsDir, 0o755); err != nil {
@@ -134,7 +134,8 @@ func TestHandleListSkills_AgentBranch(t *testing.T) {
 	}
 	var resp struct {
 		Resources []struct {
-			Branch string `json:"branch"`
+			Branch  string `json:"branch"`
+			RepoKey string `json:"repoKey"`
 		} `json:"resources"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
@@ -142,6 +143,9 @@ func TestHandleListSkills_AgentBranch(t *testing.T) {
 	}
 	if len(resp.Resources) != 1 || resp.Resources[0].Branch != "dev" {
 		t.Fatalf("expected one agent on branch dev, got %+v", resp.Resources)
+	}
+	if got := resp.Resources[0].RepoKey; got != "github.com/acme/agents" {
+		t.Fatalf("expected agent repository key github.com/acme/agents, got %q", got)
 	}
 	if got := agentDetailBranch(t, s, "demo__reviewer.md"); got != "dev" {
 		t.Fatalf("expected agent detail on branch dev, got %q", got)

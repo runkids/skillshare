@@ -49,12 +49,8 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if err := checkName(name); err != nil {
 		return Result{}, err
 	}
-	r, err := sourcefs.Open(source)
-	if err != nil {
-		return Result{}, err
-	}
-	defer r.Close()
-	if _, err := r.Lstat(name); err == nil {
+	link := filepath.Join(source, name)
+	if _, err := os.Lstat(link); err == nil {
 		return Result{}, fmt.Errorf("%s already exists", name)
 	} else if !os.IsNotExist(err) {
 		return Result{}, err
@@ -62,12 +58,18 @@ func Create(source string, targets []string, target, name string) (Result, error
 	if err := sourcewalk.NewFollow(source, targets).Allow(abs); err != nil {
 		return Result{}, err
 	}
-	link := filepath.Join(source, name)
+	// A fresh checkout may have no skills directory. Create it only after
+	// the name and target checks, so a refused link leaves no directory.
+	root, err := sourcefs.Create(source)
+	if err != nil {
+		return Result{}, err
+	}
+	defer root.Close()
 	if err := sync.CreateSymlink(link, abs, ""); err != nil {
 		return Result{}, err
 	}
 	res := Result{Path: link, Target: abs, Kind: "junction"}
-	if info, err := os.Lstat(link); err == nil && info.Mode()&os.ModeSymlink != 0 {
+	if info, err := root.Lstat(name); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		res.Kind = "symlink"
 	}
 	if _, err := os.Stat(filepath.Join(abs, ".git")); err != nil {

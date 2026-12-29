@@ -114,7 +114,7 @@ New upstream
   pptx  anthropics/skills · skills/pptx
   xlsx  anthropics/skills · skills/xlsx
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 1 repo with uncommitted changes, 2 new upstream · 3.4s
 
 Next
   skillshare update --all            pull the updates

@@ -375,6 +375,7 @@ export default function InstallDialog({
         t('install.toast.installed', { label: res.skillName ?? res.repoName ?? opts.source }),
         'success',
       );
+      for (const note of res.notes ?? []) toast(note, 'warning');
       finish(res.warnings ?? []);
     } catch (e) {
       if (installLost(e)) return;
@@ -458,6 +459,7 @@ export default function InstallDialog({
     if (errors.length > 0)
       toast(t('common.nFailed', { count: errors.length, details: errors.join('; ') }), 'error');
     if (ok > 0) toast(res.summary, blockedItems.length > 0 ? 'warning' : 'success');
+    for (const note of res.notes ?? []) toast(note, 'warning');
     if (blockedItems.length > 0) {
       if (ok > 0) refresh();
       setBlocked({
@@ -972,7 +974,7 @@ export default function InstallDialog({
     }
     body = (
       <>
-        {!isAgent && <ConfigInstallPanel />}
+        <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="flex items-center gap-2">
           <label className="ss-inp flex-1">
@@ -1042,7 +1044,7 @@ export default function InstallDialog({
         : t(isAgent ? 'install.url.findAgents' : 'install.url.findSkills');
     body = (
       <>
-        {!isAgent && <ConfigInstallPanel />}
+        <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="ss-fld">
           <label htmlFor={`${ids}src`}>{t('install.url.sourceLabel')}</label>

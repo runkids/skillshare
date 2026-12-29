@@ -161,7 +161,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--target <path>` | Target directory path (repeatable) |
 | `--file <filename>` | Sync only this file from the source directory, making a [single-file extra](#single-file-extras). A plain file name, without `/` or `\` |
 | `--as <filename>` | File name to write at every target (default: the `--file` name). Requires `--file` |
-| `--mode <mode>` | Sync mode: `merge` (default), `copy`, or `symlink`; `import`, `prepend` and `append` only with `--file` |
+| `--mode <mode>` | Sync mode: `merge` (default; `copy` when the target file is a `.goosehints`), `copy`, or `symlink`; `import`, `prepend` and `append` only with `--file` |
 | `--flatten` | Sync files from subdirectories directly into the target root (cannot be used with `symlink` mode or `--file`) |
 | `--include <pattern>` | Sync only files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
 | `--exclude <pattern>` | Skip files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
@@ -468,7 +468,8 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- `collect` places newly collected files in the source root (no subdirectory mapping for new files)
+- With `collect`, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name
+- If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
 
 ---
 
@@ -543,7 +544,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form.
+A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form. If `output_ext` gives two source files the same output path (e.g., `intro.md` and `intro.rst` both become `intro.txt`), the first in path order wins and the rest are skipped with a warning.
 
 ### Execution contract
 
@@ -698,8 +699,8 @@ extras:
 
 | Mode | Target file |
 |------|-------------|
-| `merge` (default) or `symlink` | A symlink to the source file (a copy on Windows without Developer Mode) |
-| `copy` | A copy of the source file |
+| `merge` (default) or `symlink` | A symlink to the source file (a copy on Windows without Developer Mode). Sync warns about a linked `.goosehints` unless the link stays inside a project, because Goose ignores a link that leaves its folder |
+| `copy` | A copy of the source file. `extras init` and `--add-target` save this mode for a `.goosehints` when `--mode` is omitted |
 | `import` | Your file, with an `@<source file>` line in a managed block at the top |
 | `prepend` / `append` | Your file, with the source's content in a managed block at the top or end |
 

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"maps"
 	"net/http"
 	"slices"
@@ -41,7 +42,7 @@ func (c serverInstallContext) PostInstallSkills(names []string) error {
 	if !c.s.IsProjectMode() {
 		return nil
 	}
-	return config.IgnoreProjectSkills(c.s.gitignoreDir(), c.s.projectGitignorePrefix(), names)
+	return config.IgnoreProjectSkills(c.s.projectRoot, c.SourcePath(), names)
 }
 
 func (c serverInstallContext) Mode() string          { return c.s.installLogMode() }
@@ -51,6 +52,7 @@ func (c serverInstallContext) CNBHosts() []string    { return c.s.parseOpts().CN
 func (c serverInstallContext) GiteaHosts() []string  { return c.s.parseOpts().GiteaHosts }
 
 type configEntryInfo struct {
+	Kind    string `json:"kind"` // "skill" or "agent"
 	Name    string `json:"name"`
 	Source  string `json:"source"`
 	Tracked bool   `json:"tracked"`
@@ -58,14 +60,24 @@ type configEntryInfo struct {
 }
 
 // handleMissingConfigEntries lists config entries that are not on disk, so the
-// dashboard can offer to install them (bare `skillshare install`).
+// dashboard can offer to install them (bare `skillshare install`). The Skills and
+// Agents pages each show their own kind.
 func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	missing := install.MissingFromConfig(serverInstallContext{s})
+	agents, err := s.recordedAgents()
 	s.mu.RUnlock()
+	if err != nil {
+		log.Printf("warning: failed to read recorded agents: %v", err)
+	}
 	entries := make([]configEntryInfo, 0, len(missing))
 	for _, m := range missing {
-		entries = append(entries, configEntryInfo{Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch})
+		entries = append(entries, configEntryInfo{Kind: "skill", Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch})
+	}
+	for _, a := range agents {
+		if !a.Present && a.MovedTo == "" {
+			entries = append(entries, configEntryInfo{Kind: "agent", Name: a.Name, Source: a.Entry.Source, Tracked: a.Entry.Tracked, Branch: a.Entry.Branch})
+		}
 	}
 	file := ".metadata.json"
 	if s.IsProjectMode() {
@@ -74,13 +86,107 @@ func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, map[string]any{"entries": entries, "file": file})
 }
 
-// handleInstallFromConfig installs every config entry missing on disk, like
-// bare `skillshare install`.
+// recordedAgents lists the agents a bare global install keeps installed. A
+// project records no agents that way.
+func (s *Server) recordedAgents() ([]install.AgentDeclaration, error) {
+	if s.IsProjectMode() {
+		return nil, nil
+	}
+	return install.RecordedAgents(s.agentsSource())
+}
+
+// installAgentsFromConfig is handleInstallFromConfig for recorded agents.
+func (s *Server) installAgentsFromConfig(w http.ResponseWriter, start time.Time) {
+	var result install.AgentRestoreResult
+	var declared []install.AgentDeclaration
+	var err error
+	if !s.IsProjectMode() {
+		err = install.AdoptTrackedAgentRepos(s.agentsSource())
+	}
+	if err == nil {
+		declared, err = s.recordedAgents()
+	}
+	if err == nil {
+		result = install.RestoreAgents(s.agentsSource(), declared, install.InstallOptions{
+			Quiet:          true,
+			AuditThreshold: s.auditThreshold(),
+			ParseOptions:   s.parseOpts(),
+		})
+		if st, loadErr := install.LoadMetadata(s.agentsSource()); loadErr == nil {
+			s.agentsStore = st
+		}
+	}
+	failures, failed := describeFailures(result.Failures)
+	status, msg := "ok", ""
+	if err != nil {
+		status, msg = "error", err.Error()
+	} else if len(failed) > 0 {
+		status = "partial"
+		if len(failed) == len(declared) {
+			status, msg = "error", joinFailures(failures)
+		}
+	}
+	s.writeOpsLog("install", status, start, map[string]any{
+		"source":           "config",
+		"mode":             s.installLogMode(),
+		"threshold":        s.auditThreshold(),
+		"scope":            "ui",
+		"resource_kind":    "agent",
+		"installed_agents": result.Installed(),
+		"failed_agents":    failed,
+		"skipped_agents":   result.Skipped,
+	}, msg)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{
+		"installed":           len(result.Installed()),
+		"installedRepos":      len(result.Repos),
+		"installedRepoSkills": result.RepoAgents,
+		"skipped":             len(result.Skipped),
+		"moved":               0,
+		"warnings":            result.Warnings,
+		"failed":              failed,
+		"failures":            failures,
+	})
+}
+
+func describeFailures(list []install.SkillFailure) (failures []map[string]string, names []string) {
+	failures, names = make([]map[string]string, len(list)), []string{}
+	for i, f := range list {
+		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
+		names = append(names, f.Name)
+	}
+	return failures, names
+}
+
+func joinFailures(failures []map[string]string) string {
+	reasons := make([]string, len(failures))
+	for i, f := range failures {
+		reasons[i] = f["name"] + ": " + f["error"]
+	}
+	return strings.Join(reasons, "; ")
+}
+
+// handleInstallFromConfig installs every skill recorded in config that is
+// missing on disk, or with ?kind=agent every recorded agent. Bare `skillshare
+// install` does both.
 func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	switch kind := r.URL.Query().Get("kind"); kind {
+	case "agent":
+		s.installAgentsFromConfig(w, start)
+		return
+	case "", "skill":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid kind: "+kind)
+		return
+	}
+	ctx := serverInstallContext{s}
 	opts := install.InstallOptions{
 		Quiet:          true,
 		AuditThreshold: s.auditThreshold(),
@@ -97,9 +203,9 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		opts.Lock = lock
+		opts.Committed = config.CommittedInProject(s.projectRoot, ctx.SourcePath())
 	}
 
-	ctx := serverInstallContext{s}
 	var result install.ConfigInstallResult
 	var warnings []string
 	var err error
@@ -116,10 +222,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
 		s.skillsStore = st
 	}
-	failures := make([]map[string]string, len(result.Failures))
-	for i, f := range result.Failures {
-		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
-	}
+	failures, _ := describeFailures(result.Failures)
 	status, msg := "ok", ""
 	if err != nil {
 		status, msg = "error", err.Error()
@@ -127,11 +230,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		// Match the CLI: nothing installed is an error, with each skill's reason.
 		status = "partial"
 		if len(result.InstalledSkills)+result.Skipped == 0 {
-			reasons := make([]string, len(failures))
-			for i, f := range failures {
-				reasons[i] = f["name"] + ": " + f["error"]
-			}
-			status, msg = "error", strings.Join(reasons, "; ")
+			status, msg = "error", joinFailures(failures)
 		}
 	}
 	s.writeOpsLog("install", status, start, map[string]any{

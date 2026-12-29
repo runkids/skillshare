@@ -38,11 +38,50 @@ func (pl *planner) collectGitRetired(d *desired, state ledger) {
 	}
 }
 
+func (pl *planner) warnGitLeftover() {
+	if pl.s.ProjectRoot == "" {
+		return
+	}
+	dest, err := pl.s.gitDestination("")
+	if err != nil || slices.ContainsFunc(pl.p.files, func(f *filePlan) bool { return f.path == dest.hooksFile && f.changed() }) {
+		return
+	}
+	data, exists, _, err := safeRead(dest.hooksFile)
+	if err != nil || !exists {
+		return
+	}
+	header, _, _ := strings.Cut(string(data), "\n")
+	source, generated := strings.CutPrefix(header, gitHeaderPrefix)
+	owner := strings.TrimSuffix(source, ".")
+	if !generated || !ownerGone(owner) {
+		return
+	}
+	pl.p.Warnings = append(pl.p.Warnings, fmt.Sprintf("Git hooks in %s may still run, but the config that created them, %s, cannot be found here. If it was removed for good, check the file, then delete it to stop the hooks, or keep them by declaring every one you want in an entry file and running 'skillshare hooks add <name> -p --file <entry.yaml> --sync --replace'", dest.hooksFile, owner))
+}
+
 func (d *desired) skipGitRoot(root string) {
 	if d.gitSkipped == nil {
 		d.gitSkipped = map[string]bool{}
 	}
 	d.gitSkipped[root] = true
+}
+
+// takeOverGit drops a gone config's command records here and passes on its include record.
+func (pl *planner) takeOverGit(d gitDestination, state ledger) (keys []string) {
+	for key, r := range state.Records {
+		include := r.Path == d.includeTarget && r.Hash == digest([]byte(d.includeValue))
+		if r.Target != "git" || !ownerGone(r.Owner) || !include && (r.Path != d.hooksFile || r.Event == "") {
+			continue
+		}
+		delete(pl.p.state.Records, key)
+		keys = append(keys, key)
+		if include {
+			r.Owner, r.Root = pl.source.ConfigPath, d.root
+			key = elementKey(r.Owner, d.identity, r.Path, r.Event, "", 0)
+			pl.p.state.Records[key], keys = r, append(keys, key)
+		}
+	}
+	return keys
 }
 
 func (pl *planner) planGit(w gitWant, state ledger) ([]*filePlan, string, error) {
@@ -86,6 +125,7 @@ func (pl *planner) planGit(w gitWant, state ledger) ([]*filePlan, string, error)
 	f := &filePlan{path: d.hooksFile, target: "git", root: d.root, base: d.base, kind: kindFile, before: data, after: data, exists: exists, mode: 0644, section: current}
 	filekey := fileKey(d.hooksFile)
 	r, owned := state.Records[filekey]
+	owned = owned && (exists || !ownerGone(r.Owner))
 	blocked, message := false, ""
 	switch {
 	case owned && r.Owner != owner && (!ownerGone(r.Owner) || !replace):
@@ -111,7 +151,7 @@ func (pl *planner) planGit(w gitWant, state ledger) ([]*filePlan, string, error)
 			}
 			pl.p.state.Records[filekey] = record{Owner: owner, Target: "git", Path: d.hooksFile, Root: d.root, Hash: digest(w.content)}
 		}
-		f.keys = append(f.keys, filekey)
+		f.keys = append(pl.takeOverGit(d, state), filekey)
 		for _, key := range sortedKeys(wanted) {
 			next := wanted[key]
 			prior, had := state.Records[key]

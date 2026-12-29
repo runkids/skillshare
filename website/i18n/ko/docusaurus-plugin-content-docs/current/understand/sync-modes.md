@@ -124,7 +124,7 @@ AI CLI가 symlink를 제대로 처리하더라도, copy mode는 다음과 같은
 
 `skillshare sync`를 실행할 때마다 각 source skill의 체크섬을 manifest에 저장된 값과 비교합니다:
 
-- **체크섬이 같음** → skill을 건너뜀 (빠름)
+- **체크섬이 같음** → skill을 건너뜀 (빠름). 파일에 실행 권한이 생기거나 없어졌으면 sync가 그 skill을 다시 복사함. 단, symlink가 있는 skill과 manifest를 Git으로 추적하는 target은 제외되므로 `sync --force`를 실행할 것
 - **체크섬이 다름** → 수정되지 않은 복사본을 업데이트함. 수정되었거나 확인할 수 없는 복사본은 유지하고 경고에 이름을 표시함. source가 그대로여도 `skillshare diff`로 확인할 수 있음. `--force` 사용 전에 필요한 변경 사항을 저장할 것. v0.38.10 이하에서 만든 수정되지 않은 `prefixed` 복사본도 업데이트함. 단, 스킬의 `name:`이 주석이나 YAML 태그가 붙는 등 sync가 되돌릴 수 없는 형식이면 복사본을 확인한 뒤 `sync --force`를 한 번 실행할 것.
 - **`--force`** → 체크섬과 관계없이 관리 중인 모든 skill을 덮어씀
 - **source skill의 링크가 깨짐** → 해당 skill을 제외하고 경고에 링크를 표시함. target에 이미 있는 복사본은 유지하고 다른 skill은 복사함. 권한 부족 등 다른 이유로 따라갈 수 없는 링크도 똑같이 처리함. 제외된 skill이 있는 동안 sync는 그 target의 복사본을 하나도 제거하지 않고 남긴 복사본의 이름을 표시함. 옮긴 skill의 이전 복사본일 수 있기 때문임. `--force`로도 바뀌지 않으므로 링크를 고치거나 제거할 것.

@@ -665,6 +665,88 @@ func TestSync_CopyMode_FollowsDeletedAndRenamedFiles(t *testing.T) {
 	sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": true`)
 }
 
+// Issue 1783: chmod changes neither the contents nor the file times, so a script
+// made executable in the source stayed as it was in the copy.
+func TestSync_CopyMode_FollowsExecutableBit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no executable bit")
+	}
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	src := sb.CreateSkill("one", map[string]string{"SKILL.md": "# One", "run.sh": "#!/bin/sh\n"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\nmode: copy\ntargets:\n  claude:\n    path: " + target + "\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	copied := filepath.Join(target, "one", "run.sh")
+	for _, mode := range []os.FileMode{0o755, 0o644} {
+		if err := os.Chmod(filepath.Join(src, "run.sh"), mode); err != nil {
+			t.Fatal(err)
+		}
+		sb.RunCLI("diff", "--json").AssertOutputContains(t, sync.ExecutableChangedReason)
+		sb.RunCLI("sync").AssertSuccess(t)
+		if info, err := os.Stat(copied); err != nil || info.Mode().Perm()&0o111 != mode&0o111 {
+			t.Fatalf("source is %v, copy is %v, %v", mode, info, err)
+		}
+		sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": true`)
+	}
+
+	// A filesystem that shows every file as executable: the recorded source
+	// stamp keeps this copy up to date.
+	if err := os.Chmod(copied, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": true`)
+}
+
+// Where sync cannot record a new source stamp, a copy on a filesystem that shows
+// every file as executable must not be updated on every sync.
+func TestSync_CopyMode_ExecutableBitNotKeptByTarget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no executable bit")
+	}
+	for name, prepare := range map[string]func(t *testing.T, src, target string){
+		"link in the skill": func(t *testing.T, src, _ string) {
+			if err := os.Symlink("SKILL.md", filepath.Join(src, "AGENTS.md")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"manifest tracked in Git": func(t *testing.T, src, target string) {
+			testutil.RunGit(t, target, "init")
+			testutil.RunGit(t, target, "add", "-f", sync.ManifestFile)
+			stamp := time.Unix(1700000000, 0)
+			if err := os.Chtimes(filepath.Join(src, "SKILL.md"), stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			target := sb.CreateTarget("claude")
+			src := sb.CreateSkill("one", map[string]string{"SKILL.md": "# One", "run.sh": "#!/bin/sh\n"})
+			sb.WriteConfig("source: " + sb.SourcePath + "\nmode: copy\ntargets:\n  claude:\n    path: " + target + "\n")
+			sb.RunCLI("sync").AssertSuccess(t)
+			prepare(t, src, target)
+			sb.RunCLI("sync").AssertSuccess(t)
+
+			for round := 1; round <= 3; round++ {
+				files, err := filepath.Glob(filepath.Join(target, "one", "*"))
+				if err != nil || len(files) < 2 {
+					t.Fatalf("copied files: %v, %v", files, err)
+				}
+				for _, file := range files {
+					if err := os.Chmod(file, 0o777); err != nil {
+						t.Fatal(err)
+					}
+				}
+				sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": true`)
+				sb.RunCLI("sync").AssertOutputContains(t, "1 up to date")
+			}
+		})
+	}
+}
+
 func TestSync_CopyMode_Project(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

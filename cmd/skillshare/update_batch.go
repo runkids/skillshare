@@ -36,8 +36,9 @@ type updateContext struct {
 	// newLeft is the new skills --discover could not install, because the
 	// audit blocked them or the install failed; Next names an install for each.
 	newLeft []install.NewUpstreamSkill
-	// reconcile records installed skills in the config; nil when there is none.
-	reconcile func() error
+	// reconcile records the installed skills, given by source-relative path, in
+	// the config; nil when there is none.
+	reconcile func(installed ...string) error
 }
 
 func (uc *updateContext) markDeclined(name string) {

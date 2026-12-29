@@ -37,7 +37,7 @@ skillshare extras init rules --no-tui ... # Skip prompts
 | `--source <path>` | Custom source directory for this extra (relative to the project root in project mode) |
 | `--file <filename>` | Single-file extra: sync only this file from the source directory |
 | `--as <filename>` | File name at every target (default: `--file` name); requires `--file` |
-| `--mode <mode>` | Sync mode: `merge` (default), `copy`, `symlink`; `import`, `prepend` or `append` only with `--file` |
+| `--mode <mode>` | Sync mode: `merge` (default; `copy` when the target file is a `.goosehints`), `copy`, `symlink`; `import`, `prepend` or `append` only with `--file` |
 | `--flatten` | Sync subdirectory files into the target root; not with `symlink` or `--file` |
 | `--include` / `--exclude <pattern>` | Sync only / skip matching files (`.gitignore` syntax on the path inside the source; repeatable); not with `symlink` or `--file` |
 | `--no-tui` | Skip interactive prompts |
@@ -53,6 +53,8 @@ skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 ```
 
 `--as` sets the target filename for a single-file extra; it defaults to `file`.
+Without `--mode`, a target file named `.goosehints` is saved as `copy`: Goose ignores a link
+that leaves its folder. Sync warns about one, unless it stays inside a project.
 Run `skillshare sync extras` after adding the target.
 
 ```bash
@@ -133,6 +135,10 @@ Without `--prune` the synced files stay, and `sync extras` never removes them: i
 ## extras collect
 
 Collect local (non-symlinked) files from a target back into the extras source directory. Merge-mode targets get symlinks in place of collected files; copy-mode targets keep their files. Files already in source are skipped unless `--force`.
+
+On a `flatten` target, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name.
+
+If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
 
 ```bash
 skillshare extras collect rules
@@ -309,6 +315,7 @@ description: "MD → Codex TOML"
 
 - `output_ext` is the only way to change the output file extension
 - Omit to keep the source extension
+- If several files convert to the same output path, the first in path order wins. Sync warns and skips the others even with `--force`.
 - Global extensions: `~/.config/skillshare/extensions/<name>/`
 
 ### I/O contract
