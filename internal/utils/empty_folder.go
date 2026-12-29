@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 )
 
 // EmptyFolderAt returns path, or the nearest folder above it that exists, when
@@ -47,7 +46,7 @@ func UnreadableFolderAt(path string) string {
 			return unreadable
 		}
 		// A link that leads to itself holds nothing.
-		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ELOOP) {
+		if !errors.Is(err, fs.ErrNotExist) && !isLinkLoop(err) {
 			unreadable = path
 		}
 		parent := filepath.Dir(path)
