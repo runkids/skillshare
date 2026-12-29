@@ -51,3 +51,12 @@ func TestSPARouteStillServesShell(t *testing.T) {
 		t.Errorf("GET /skills/my-skill: expected HTML Content-Type, got %q", ct)
 	}
 }
+
+func TestUnknownAPIPathWithBasePath(t *testing.T) {
+	s := newTestServerWithBasePath(t, "/app")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/app/api/missing", nil))
+	if rr.Code != http.StatusNotFound || !strings.Contains(rr.Body.String(), `"error_code":"not_found"`) {
+		t.Fatalf("expected a JSON 404 under /app, got %d %s", rr.Code, rr.Body.String())
+	}
+}

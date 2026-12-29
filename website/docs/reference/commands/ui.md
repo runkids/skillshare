@@ -164,7 +164,7 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/overview` | Skill/target counts, mode, version, config folder (`configDir`) |
-| GET | `/api/resources` | List all skills with metadata |
+| GET | `/api/resources?kind=skill` | List all skills with metadata |
 | GET | `/api/resources/{name}` | Skill detail + SKILL.md content |
 | GET | `/api/resources/templates` | Get available patterns and categories for skill creation |
 | POST | `/api/resources` | Create a new skill (name, pattern, category, scaffoldDirs) |
