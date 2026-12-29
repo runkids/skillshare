@@ -360,7 +360,8 @@ func TestDiffPrefixedCopy(t *testing.T) {
 		t.Fatalf("missing generated name or size: %+v", got)
 	}
 
-	// Only a link to this skill bypasses the generated name.
+	// Sync turns a link to this skill into a copy, and --force any other link, so
+	// both show the new name:.
 	for _, dir := range []string{src, copyDir} {
 		target := t.TempDir()
 		if err := os.Symlink(dir, filepath.Join(target, skill.TargetName)); err != nil {
@@ -368,11 +369,12 @@ func TestDiffPrefixedCopy(t *testing.T) {
 		}
 		result := preview(target)
 		got := expandDiffCmd(&result.items[0])().(diffExpandMsg)
-		if dir == src && len(got.files) != 0 {
-			t.Fatalf("source link showed changes: %+v", got)
+		if !strings.Contains(got.diff, "+ name: library-notes") {
+			t.Fatalf("link to %s: missing generated name: %+v", dir, got)
 		}
-		if dir == copyDir && !strings.Contains(got.diff, "+ name: library-notes") {
-			t.Fatalf("foreign link missing generated name: %+v", got)
+		// Only SKILL.md is rewritten; the other file is the same through the link.
+		if dir == src && len(got.files) != 1 {
+			t.Fatalf("source link: expected only SKILL.md: %+v", got)
 		}
 	}
 }

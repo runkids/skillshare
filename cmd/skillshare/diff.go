@@ -711,15 +711,8 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 			copyNames[resolved.TargetName] = resolved.CopyName()
 		}
 		for i := range r.items {
-			item := &r.items[i]
-			item.copyIgnore = ignorePatterns
-			if item.srcDir == "" {
-				continue
-			}
-			// A merge link still exposes the source verbatim, even under its old name.
-			if name := copyNames[item.name]; name != "" && !utils.SameDir(item.srcDir, item.dstDir) {
-				item.copyName = name
-			}
+			r.items[i].copyIgnore = ignorePatterns
+			r.items[i].copyName = copyNames[r.items[i].name]
 		}
 	}
 
