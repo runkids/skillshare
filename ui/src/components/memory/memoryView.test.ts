@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { MemoryBrief, MemoryFinding } from '../../api/memory';
 import {
   briefNotes,
+  briefParts,
   bundleUnlisted,
   checkoutLabel,
   groupFindings,
@@ -118,4 +119,41 @@ it('leaves out the list of other files a brief ends with, and nothing a note say
     'a.md:1-3 Deploy\n- b.md',
   );
   expect(brief('- b.md\n…', ['b.md'], true)).toBe('');
+});
+
+const part = (key: string, text: string, kind: 'match' | 'index' = 'match') => ({
+  key,
+  kind,
+  path: `${key}.md`,
+  start: 1,
+  end: 2,
+  heading: key,
+  // Characters as the server counts them: an emoji is one.
+  chars: Array.from(text).length,
+  included: true,
+  excluded: false,
+});
+
+it('splits a brief into its notes, past an emoji and without the files listed at the end', () => {
+  const [a, b, index] = ['a.md:1-2 Ship 🚀🚀\n- first', 'b.md:1-2 Next\n- second', '- c.md'];
+  const brief: MemoryBrief = {
+    text: [a, b, index].join('\n'),
+    truncated: false,
+    omitted: 0,
+    sections: [part('a', a), part('b', b), part('c', index, 'index')],
+  };
+  expect(briefParts(brief, briefNotes(brief))).toEqual([
+    { key: 'a', text: a },
+    { key: 'b', text: b },
+  ]);
+});
+
+it('keeps a brief whole when its notes do not add up to the text', () => {
+  const brief: MemoryBrief = {
+    text: 'something else',
+    truncated: false,
+    omitted: 0,
+    sections: [part('a', 'a note')],
+  };
+  expect(briefParts(brief, briefNotes(brief))).toEqual([{ key: 'all', text: 'something else' }]);
 });

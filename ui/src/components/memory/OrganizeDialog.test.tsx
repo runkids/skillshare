@@ -73,10 +73,7 @@ it.each(['Review this session', 'Dream'])(
     expect(prompt).toContain('partial failures');
     expect(prompt).toContain('approval');
     expect(prompt).not.toContain('{root}');
-    expect(screen.getByRole('button', { name: 'View full prompt' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    expect(screen.getByRole('region').textContent).toBe(prompt);
   },
 );
 

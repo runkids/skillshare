@@ -1,0 +1,306 @@
+---
+sidebar_position: 12
+description: Cách giữ các quyết định và ngữ cảnh dự án trong một thư mục ghi chú bộ nhớ Markdown, kết nối Claude, Codex và các công cụ khác tới chúng, và lập chỉ mục, chỉnh sửa, di chuyển hoặc xóa ghi chú.
+---
+
+# Dùng chung bộ nhớ giữa các công cụ AI của bạn {#share-memory-across-your-ai-tools}
+
+Giữ các quyết định, bài học và ngữ cảnh dự án trong một thư mục ghi chú Markdown.
+Kết nối các công cụ của bạn tới hướng dẫn đọc, rồi xác minh rằng mỗi agent đọc các
+ghi chú liên quan trong một phiên mới.
+
+Hướng dẫn từng bước này dùng chế độ toàn cục với Claude và Codex được cấu hình làm target:
+
+```bash
+skillshare ui -g
+```
+
+Mọi ảnh chụp màn hình dùng nhãn giao diện, ghi chú và hộp thoại tiếng Anh trong một thư mục home demo
+cô lập dưới `/tmp/skillshare-memory-docs`; các ảnh chụp màn hình thiết lập mới dùng
+`/tmp/skillshare-memory-redesign-onboarding`. Các đường dẫn của bạn sẽ khác.
+
+## 1. Tạo bộ nhớ {#1-create-memory}
+
+**Dashboard → Bộ nhớ** hiển thị trạng thái thiết lập và tối đa bốn ghi chú có thể đọc được cập nhật gần đây. Chọn một ghi chú để mở nó trong **Extras → Bộ nhớ**. Thời gian phản ánh các lần chỉnh sửa file, bao gồm cả các thay đổi bên ngoài. Nếu các file khởi đầu bị thiếu, **Tạo bộ nhớ** restore chúng mà không thay thế các ghi chú hiện có.
+
+Mở **Extras → Bộ nhớ → Tạo bộ nhớ**. Để bắt đầu chỉ với các ghi chú, chọn **Chỉ tạo thư mục**. Để kết nối các target ngay bây giờ, chọn chúng, chọn thời điểm lưu ghi chú, mở **Hiển thị các file nó thay đổi**, rồi xác nhận bằng **Tạo và thay đổi N file**.
+
+![Tab Bộ nhớ tiếng Anh trước khi khởi tạo](/img/memory-empty-demo.png)
+
+Điều này đăng ký một extra chỉ có source mang tên `memory` và tạo các ghi chú khởi đầu bị thiếu: `INDEX.md` là điểm vào ngắn; `LEARNED.md` ghi lại ngày, ngữ cảnh, kết luận và bằng chứng của một bài học. Các ghi chú và cấu hình hiện có được giữ nguyên.
+
+![Bộ nhớ với INDEX.md và LEARNED.md](/img/memory-starters-demo.png)
+
+Thư mục toàn cục mặc định là `~/.config/skillshare/extras/memory/`. Nó cũng xuất hiện
+trong **Extras → Thư mục & file**, ban đầu không có target. Các agent trên máy này
+đọc trực tiếp source này; bạn không cần sync các bản sao của ghi chú tới chúng.
+
+## 2. Kết nối các công cụ của bạn {#2-connect-your-tools}
+
+Dưới **Để các target đọc các ghi chú này**, chọn **Kết nối** hoặc **Cài đặt**. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`).
+
+- `passive` (mặc định): agent đọc các ghi chú và chỉ cập nhật chúng khi
+  bạn yêu cầu.
+- `active`: agent cũng lưu các sự thật sẽ quan trọng trong các phiên sau, chẳng hạn
+  một sở thích đã nêu, một quyết định kèm lý do của nó, hoặc một cạm bẫy đã được xác nhận. Nó
+  bỏ qua các chi tiết một lần và các phỏng đoán, đề xuất một ghi chú và chờ sự đồng ý của bạn khi
+  không chắc chắn, cập nhật một ghi chú hiện có thay vì thêm một bản trùng lặp, và cho bạn biết
+  nó đã lưu gì.
+
+Các công cụ đọc cùng một file dùng chung một khối, vì vậy chuyển đổi một công cụ sẽ chuyển đổi tất cả chúng.
+Dùng **Cài đặt** để thay đổi chế độ hoặc **Loại bỏ hướng dẫn** để ngắt kết nối một nhóm dùng chung.
+
+![Hộp thoại kết nối tiếng Anh hiển thị các thay đổi file hướng dẫn để xem lại](/img/memory-connect-demo.png)
+
+Xem lại các thay đổi của từng file và nhấp **Thay đổi N file**. Skillshare thêm một khối hướng dẫn đọc được quản lý vào một file hướng dẫn hiện có hoặc source dùng chung mà công cụ đã đọc. Nếu chưa có
+file, nó có thể tạo một file. Khối có các dấu mốc phạm vi và hash nội dung; mọi
+nội dung khác, các gán hiện có và các chế độ kết nối đều được giữ nguyên. Các file hiện có
+được backup trước khi thay đổi. Một file dùng chung cũng có thể được các công cụ khác đọc;
+bản xem lại cảnh báo bạn về các công cụ này và mọi giới hạn ký tự đã biết.
+
+![Tab Bộ nhớ tiếng Anh hiển thị các công cụ đã cấu hình](/img/memory-connected-demo.png)
+
+Làm theo **Đường dẫn đọc** từ file hướng dẫn của target qua bất kỳ file dùng chung nào tới `INDEX.md`. Agent mở các ghi chú được liên kết khi cần.
+
+Trạng thái kết nối mô tả các file hướng dẫn. Để xác minh một lần đọc, chạy kiểm tra bên dưới. Sync các hướng dẫn dùng chung đã cũ trước. Skillshare bỏ qua các file không thể đọc và giữ nguyên các khối đã sửa đổi hoặc không đúng định dạng để sửa thủ công. Nếu một file thay đổi sau khi xem trước, hãy xem lại nó.
+
+Nếu một target đọc cả hai chế độ (`mixed_modes`), mở **Extras → AGENTS.md** và loại bỏ toàn bộ khối `skillshare:memory`, bao gồm cả các dấu mốc của nó, khỏi một file. Chỉ giữ hướng dẫn trong một file.
+
+## 3. Thêm và lập chỉ mục một ghi chú {#3-add-and-index-a-note}
+
+Nhấp **Ghi chú mới** và nhập `wiki/architecture.md` vào **Tên file**. Để **Liên kết
+từ INDEX.md** được đánh dấu, rồi nhấp **Tạo**. Hộp kiểm này được hiển thị khi
+`INDEX.md` có thể đọc được và được đánh dấu theo mặc định.
+
+![Hộp thoại Ghi chú mới tiếng Anh với một tên file lồng nhau và hộp kiểm liên kết chỉ mục](/img/memory-folder-demo.png)
+
+Skillshare tạo các thư mục con bị thiếu và thêm một liên kết Markdown tương đối vào
+cuối `INDEX.md`. Việc cập nhật chỉ mục kiểm tra phiên bản của nó và backup các thay đổi. Nếu
+việc liên kết thất bại, ghi chú vẫn được tạo và một cảnh báo giải thích kết quả một phần.
+
+Ghi chú phải là các file `.md` UTF-8 không lớn hơn 1 MiB. Các ghi chú không được hỗ trợ vẫn được liệt kê
+với nhãn **File không được hỗ trợ**; các ghi chú hợp lệ khác vẫn dùng được. Các file ẩn,
+thư mục ẩn và symlink bên trong source bị loại trừ.
+
+Ghi chú mới mở để chỉnh sửa. Nhập văn bản sau và chọn **Lưu**.
+
+```markdown
+# Architecture decisions
+
+## Shared memory
+
+Claude and Codex read the same Markdown notes from Skillshare.
+Keep durable decisions here and verify facts that may have changed.
+
+## Retrieval
+
+Read INDEX.md first, then only the notes relevant to the current task.
+Update notes when the user asks you to remember a decision.
+```
+
+![Ghi chú đã lưu tiếng Anh trong bản xem trước Markdown](/img/memory-note-demo.png)
+
+Nếu ghi chú vẫn chưa được lập chỉ mục sau khi lưu, chọn **Thêm nó**, kiểm tra liên kết được đề xuất, rồi xác nhận bằng **Thêm vào INDEX.md**. Giữ chỉ mục ngắn gọn.
+
+Chọn **N mục cần kiểm tra** để mở **Kiểm tra bộ nhớ**. Với một liên kết hỏng, xem lại bất kỳ đề xuất thay thế hoặc loại bỏ nào và chọn **Sửa mục này**. Tự chỉnh sửa Markdown nếu không đề xuất nào phù hợp.
+
+Cây liệt kê các tiêu đề trong các thư mục lồng nhau. Sau một lần chỉnh sửa bên ngoài, chọn **Làm mới** bên cạnh hộp tìm kiếm. Mở **Hành động khác** bên cạnh **Chỉnh sửa** để chuyển đổi giữa **Xem nguồn** và **Xem bản xem trước**, sao chép đường dẫn file, mở **Lịch sử**, di chuyển hoặc đổi tên ghi chú, hoặc xóa nó. Các liên kết tương đối mở các ghi chú khác trong trình xem.
+
+![Trình duyệt Bộ nhớ hai ngăn tiếng Anh với wiki đã mở rộng](/img/memory-tree-demo.png)
+
+## 4. Tìm, chỉnh sửa và restore {#4-find-edit-and-recover}
+
+Gõ `Retrieval` vào hộp tìm kiếm. Ngăn đọc hiển thị các đoạn văn đã xếp hạng
+kèm đường dẫn file và số dòng. Cây giữ mọi ghi chú và thu gọn trên
+màn hình hẹp. Chọn một đoạn văn hoặc một ghi chú trong cây để mở nó và xóa
+tìm kiếm. Bật **Bao gồm các ghi chú đã bị thay thế** để tìm kiếm các quyết định cũ hơn.
+
+Ở đầu tab Bộ nhớ, chọn **Ghi chú cho một cuộc trò chuyện mới**. Nhập một tác vụ, chọn những đoạn văn nào để bao gồm, kiểm tra văn bản để dán, và sao chép nó.
+
+Với công việc chưa hoàn thành, chọn **Bàn giao → Bàn giao mới** ở chế độ toàn cục hoặc dự án. Kiểm tra ảnh chụp nhanh và đích trước khi lưu. Chọn **Sao chép cho một agent** và dán kết quả vào một cuộc trò chuyện mới. Khi công việc hoàn thành, chọn **Đóng bàn giao**. Để nhận một bàn giao, dùng `resume --claim` trong CLI.
+
+![Tìm kiếm tiếng Anh trả về một ghi chú lồng nhau](/img/memory-search-demo.png)
+
+Bạn cũng có thể dùng một trình chỉnh sửa văn bản. Nạp lại dashboard để xem các thay đổi bên ngoài. Nếu
+một ghi chú thay đổi trong khi bạn đang chỉnh sửa, một lần lưu cũ bị từ chối và bản nháp của bạn
+được giữ nguyên. Trình chỉnh sửa hiển thị **Phiên bản đã lưu mới nhất** để so sánh và đề xuất
+**Sao chép bản nháp**. Sau khi tự so sánh hoặc hợp nhất nội dung, chọn **Lưu bản nháp của
+tôi** và xác nhận thay thế. Việc lưu dùng phiên bản đã làm mới và backup nội dung đã lưu; một thay đổi xen vào khác gây ra một xung đột khác.
+
+![Trình chỉnh sửa tiếng Anh giữ bản nháp bên cạnh phiên bản đã lưu mới nhất](/img/memory-conflict-demo.png)
+
+**Lịch sử** mở **Backup Files** được lọc theo đường dẫn tuyệt đối của ghi chú. Xem trước
+và restore một phiên bản đã lưu ở đó, rồi nạp lại Bộ nhớ. Cùng trang đó có thể restore
+một ghi chú đã xóa.
+
+![Hộp thoại restore backup so sánh wiki/workflow-check.md với phiên bản hiện tại](/img/memory-restore-demo.png)
+
+## Thử và tổ chức bộ nhớ {#try-and-organize-memory}
+
+Kết nối ít nhất một target, rồi chọn **Kiểm tra rằng chúng có thể đọc** ở đầu tab Bộ nhớ.
+
+1. Sao chép lời nhắc đầu tiên vào cuộc trò chuyện hiện tại. Nó yêu cầu agent thêm một dòng `memory-check` tạm thời vào `INDEX.md` của source này, giữ nguyên nội dung khác.
+2. Mở một cuộc trò chuyện mới, trong cùng công cụ hoặc một công cụ đã kết nối khác, và sao chép lời nhắc thứ hai. Nó chứa đường dẫn source nhưng không chứa giá trị xác minh. Kiểm tra sự kiện đọc file thực tế, đường dẫn đầy đủ và giá trị trả về so với bước 1.
+3. Sao chép lời nhắc dọn dẹp để chỉ loại bỏ dòng kiểm tra đó. Hộp thoại giữ giá trị kiểm tra qua việc mở lại và nạp lại trang trong tab trình duyệt này. Nếu bộ nhớ trình duyệt không khả dụng, hãy giữ trang mở cho tới khi việc dọn dẹp hoàn thành.
+
+Tự so sánh phản hồi. Skillshare sao chép các lời nhắc và dựa vào đánh giá của bạn. Kiểm tra này kiểm tra một lần đọc tường minh và không thể thiết lập việc nạp tự động.
+
+Ở đầu tab Bộ nhớ, chọn **Yêu cầu một agent dọn dẹp → Xem lại phiên này** để sao chép một lời nhắc xem lại cho các ghi chú trùng lặp hoặc mâu thuẫn, các khẳng định lỗi thời, các liên kết chỉ mục hỏng, và các ngày, lý do hoặc nguồn bị thiếu. Agent đề xuất các đường dẫn file, bằng chứng và văn bản trước/sau. Phê duyệt các thay đổi cụ thể trong cuộc trò chuyện trước khi nó viết, di chuyển hoặc xóa ghi chú. Các ngày không xác định và bằng chứng không khả dụng vẫn được đánh dấu là không xác định.
+
+Dán lời nhắc tổ chức vào cuộc trò chuyện bạn muốn xem lại. Nó dùng cuộc trò chuyện hiện tại, các kết quả công cụ khả dụng và chỉ các nhật ký phiên bạn cung cấp để đề xuất các bài học có thể tái sử dụng từ các sửa chữa hoặc lỗi lặp lại. Theo [quy trình retro](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), nó kiểm tra các tài liệu và kiểm tra dự án hiện có trước khi khuyến nghị các rules mới, ưu tiên các kiểm tra tự động cho các lỗi cơ học, và xếp hạng các đề xuất theo tác động. Các thay đổi bộ nhớ đã phê duyệt ở lại trong source bộ nhớ đang hiển thị; các kiểm tra hoặc hướng dẫn dự án cần phê duyệt riêng. Skillshare không lấy lịch sử trò chuyện riêng tư hay chạy bản xem lại này.
+
+Chọn **Dream** để so sánh các ghi chú và bài học đã lưu giữa các phiên, tìm các mẫu lặp lại, và đề xuất dọn dẹp trùng lặp, cũ, mâu thuẫn hoặc liên kết hỏng. Các ghi chú đã lưu với nguồn gốc nhiều phiên là đủ; bản ghi thô là tùy chọn. Bằng chứng bị thiếu giới hạn các kết luận và phải được báo cáo. Lấy cảm hứng từ [Agent Memory Repo](https://cognition.com/agent-memory-repo), quy trình này giữ việc thực thi trong agent máy chủ của bạn.
+
+Hộp thoại hiển thị toàn bộ lời nhắc. **Sao chép cho agent** sao chép tất cả, bao gồm đường dẫn source và phạm vi dự án/dùng chung. Với skill Skillshare tích hợp sẵn đã cập nhật được cài đặt trong máy chủ của bạn, bạn có thể thay vào đó yêu cầu nó xem lại phiên này hoặc dream trên các ghi chú đã chọn trực tiếp. Skill kiểm tra source đã phân giải, đề xuất các đường dẫn và chỉnh sửa chính xác để phê duyệt, và dùng các lần ghi có phiên bản và backup. Nó không cần nhật ký mới hay kho lưu trữ bản ghi bắt buộc; các bản xem lại do máy chủ lên lịch chỉ trả về các đề xuất.
+
+Việc sao chép các lời nhắc này vẫn bị vô hiệu hóa cho tới khi phạm vi source được xác nhận; chế độ dự án cũng cần thư mục dự án. Cả hai lời nhắc xem lại đều yêu cầu các lần ghi qua CLI Skillshare đã kiểm tra phiên bản kèm backup và dừng khi source không khớp, CLI không khả dụng hoặc xung đột.
+
+Hướng dẫn đọc đã cập nhật gợi ý một cơ hội hồi tưởng hoặc Dreaming hữu ích một lần khi các sửa chữa lặp lại hoặc ghi chú xung đột xuất hiện. Nó không bắt đầu một bản xem lại. Skillshare không bao giờ khởi chạy hay lên lịch agent.
+
+Cả hai chế độ cập nhật giờ yêu cầu ngày, lý do và nguồn hoặc bằng chứng khả dụng cho các quyết định và bài học, cùng một báo cáo một dòng về nội dung đã lưu, phạm vi dự án/dùng chung và đường dẫn file sau một lần ghi thành công. Ví dụ: “Đã lưu: chạy các kiểm tra của dự án này trong devcontainer. Bộ nhớ dự án: testing.md.” Dùng Markdown thông thường; không yêu cầu lược đồ siêu dữ liệu. Trình chỉnh sửa hiển thị cùng gợi ý nguồn gốc.
+
+Chọn **Cập nhật** cho một nhóm lỗi thời hoặc **Cập nhật tất cả** cho mọi hướng dẫn lỗi thời. Xem lại các thay đổi trước khi xác nhận. Skillshare giữ nguyên các khối được chỉnh sửa thủ công và các ghi chú hiện có.
+
+Đọc `INDEX.md` trước. Hướng dẫn gợi ý `recall` cho các đoạn văn liên quan và một tìm kiếm Markdown trực tiếp nếu CLI không khả dụng hoặc thất bại. Dùng `brief` cho một bản tóm tắt có giới hạn và `doctor` cho các kiểm tra khi cần. Cả hai đều không chạy tự động.
+
+Để lưu một bài học, yêu cầu agent cập nhật `LEARNED.md` với ngữ cảnh,
+kết luận và bằng chứng của nó. Cả hai chế độ đọc `INDEX.md` vào đầu mỗi tác vụ. Ghi chú thuộc sở hữu của người dùng:
+hướng dẫn `passive` yêu cầu các agent chỉ ra các sự thật đáng giữ và chỉ cập nhật ghi chú
+theo yêu cầu của bạn, và hướng dẫn `active` yêu cầu chúng lưu các sự thật như vậy ở đây thay vì
+trong bộ nhớ riêng của công cụ, như đã mô tả ở trên: một sự thật vừa trong một hoặc hai câu đi
+dưới dạng một gạch đầu dòng dưới `## Notes` trong `INDEX.md`, và chỉ một ghi chú dài hơn mới có file riêng của nó. Tính năng này không bật bộ nhớ tự động gốc,
+học tự động, hay một tích hợp Obsidian.
+
+## Chế độ dự án {#project-mode}
+
+Khởi tạo cấu hình Skillshare của dự án trước, rồi chạy:
+
+```bash
+skillshare extras memory init -p
+skillshare ui -p
+```
+
+Source mặc định là `.skillshare/extras/memory/`, hoặc
+`skillshare/extras/memory/` với cấu hình hiển thị. Các ghi đè source của extras hiện có
+áp dụng. Cùng quy trình kết nối, lập chỉ mục, chỉnh sửa và restore
+khả dụng ở chế độ dự án. Hướng dẫn cho một source bên trong repo dùng một
+đường dẫn tương đối so với **gốc dự án**, ngay cả khi file hướng dẫn nằm trong một
+thư mục con. Hướng dẫn dự án cho các agent biết giữ các ghi chú về dự án ở đó
+và rằng các ghi chú về bạn, các công cụ của bạn hoặc các dự án khác không thuộc về nó,
+vì vậy một agent cũng đọc hướng dẫn bộ nhớ dùng chung biết mỗi sự thật đi đâu. Một ghi đè
+bên ngoài dự án dùng một đường dẫn tuyệt đối. Tạo lại và
+xem lại hướng dẫn sau khi di chuyển một source có đường dẫn tuyệt đối hoặc thay đổi vị trí của nó.
+
+## Phương án dự phòng nâng cao: tự sao chép hướng dẫn {#advanced-fallback-copy-guidance-yourself}
+
+Trong **Để các target đọc các ghi chú này**, mở **Cài đặt**, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn agent đọc trong **Extras → AGENTS.md**.
+
+![Cài đặt kết nối bộ nhớ với Sao chép hướng dẫn](/img/memory-guidance-demo.png)
+
+Bạn có thể thay vào đó tạo hướng dẫn dùng chung trong **Extras → AGENTS.md** và kết nối
+chúng qua quy trình hiện có của trang đó. Xem lại các chế độ kết nối và
+cảnh báo thay thế của nó trong [Dùng chung một AGENTS.md cho các công cụ của bạn](./sharing-instructions.md).
+
+![Trang hướng dẫn dùng chung tiếng Anh với các công cụ đã kết nối](/img/memory-agents-demo.png)
+
+Giữ nguyên các dấu mốc phạm vi và hash. Thay đổi thủ công phần thân của khối đã tạo
+đánh dấu nó là đã sửa đổi; một lần xem lại kết nối sau sẽ giữ nguyên nó.
+
+## Tìm một bài học và chuyển giao công việc chưa hoàn thành {#find-a-lesson-and-pass-on-unfinished-work}
+
+Từ một dự án đã khởi tạo bộ nhớ, đặt hướng dẫn phải đọc dưới `## Pinned` trong `INDEX.md`. Tìm kiếm hai manh mối ngay cả khi chúng xuất hiện trên các dòng khác nhau.
+
+```bash
+skillshare extras memory recall "pnpm Docker" --limit 5 -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 -p
+skillshare extras memory doctor -p
+```
+
+Kiểm tra các dòng đã báo trước khi hành động. Bản tóm tắt giữ nguyên các mục đã ghim. Doctor báo các vấn đề để xem lại và để các file không thay đổi.
+
+Trước khi chuyển đổi agent, chuẩn bị một `task.md` riêng tư bên ngoài các thư mục đã sync. Bao gồm mục tiêu, công việc đã hoàn thành, các lần thử thất bại, bước tiếp theo và các kiểm tra vẫn cần. Xem trước văn bản và đích trước khi lưu.
+
+Dùng `-p` ở gốc dự án cho công việc dự án. Với công việc bên ngoài một dự án, dùng `-g` thay vào đó. `handoff -g` liệt kê mọi tác vụ đang hoạt động trên máy này, bao gồm đường dẫn checkout của từng dự án. `resume <id> -g` và `brief --handoffs -g` chỉ dùng các tác vụ toàn cục. ID có thể lặp lại giữa các phạm vi.
+
+```bash
+skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
+skillshare extras memory handoff build-fix --from "$HOME/task.md" --apply -p
+skillshare extras memory handoff -p
+skillshare extras memory resume build-fix -p
+```
+
+Đọc ảnh chụp nhanh và kiểm tra cây làm việc, đặc biệt nếu nhánh hoặc commit khác. Để nhận quyền sở hữu, dùng phiên bản hiện tại. Đọc lại nó trước khi đánh dấu tác vụ hoàn thành. Các ví dụ này dùng `jq`.
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --claim alex --version "$version" -p
+```
+
+Khi bạn đã hoàn thành công việc, đánh dấu tác vụ hoàn thành.
+
+```bash
+version=$(skillshare extras memory resume build-fix --json -p | jq -r '.version')
+skillshare extras memory resume build-fix --complete --version "$version" -p
+```
+
+Bàn giao ở lại trên máy này. Các tác vụ toàn cục không có nhánh hay commit. Nếu một checkout biến mất, bạn vẫn có thể đóng các tác vụ của nó trong dashboard toàn cục. Các file đã hoàn thành vẫn có thể đọc theo ID. Dưới **Đã đóng**, xóa một bàn giao đã hoàn thành để giải phóng ID của nó. **Xóa tất cả** trong chế độ xem toàn cục bao gồm các bàn giao đã đóng từ mọi dự án. Việc xóa loại bỏ mục khỏi danh sách và giữ một backup cục bộ trong `extras/backups/`. Nó không thu hồi dung lượng lưu trữ ảnh chụp nhanh dùng. Restore nó từ **Backup → Files**. Để xuất phần thân, chuyển hướng tường minh `skillshare extras memory resume build-fix -p` tới một file riêng tư. Loại bỏ bí mật và các đường dẫn nhạy cảm trước khi dùng chung. Các bản sao có trạng thái độc lập và không mang theo các thay đổi chưa commit.
+
+Dùng `handoff --completed` để liệt kê các tác vụ đã đóng. Đọc `version` hiện tại, xem trước bằng `handoff <id> --delete --version <hash>` và thêm `--apply` để backup và xóa nó. Chỉ các tác vụ đã hoàn thành mới có thể bị xóa. JSON trả về `path` và `backup_id`. Dùng ID backup để restore, ngay cả khi thư mục dự án đã biến mất.
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
+
+## Lựa chọn thay thế bằng CLI {#cli-alternative}
+
+```bash
+skillshare extras memory init -g
+printf '# Architecture decisions\n\nRead relevant notes on demand.\n' |
+  skillshare extras memory write wiki/architecture.md --from - -g
+skillshare extras memory list --search architecture -g
+skillshare extras memory show wiki/architecture.md -g
+skillshare extras memory instructions -g
+skillshare extras memory instructions --update-mode active -g
+```
+
+CLI in hướng dẫn đọc, `passive` trừ khi `--update-mode active` được đưa ra;
+tự dán nó. Nó không kết nối các công cụ hay
+thêm các liên kết chỉ mục. Cập nhật một ghi chú yêu cầu `--version` hiện tại của nó; xem
+[tham chiếu `extras memory`](../../reference/commands/extras.md#extras-memory).
+
+## Di chuyển hoặc đổi tên một ghi chú {#move-or-rename-a-note}
+
+Chọn một ghi chú, mở **Hành động khác**, và nhấp **Di chuyển hoặc đổi tên**. Nhập một đường dẫn `.md` tương đối mới:
+`wiki/architecture.md` → `wiki/design.md` đổi tên nó, trong khi
+`wiki/architecture.md` → `projects/design.md` di chuyển nó tới một thư mục khác.
+Các thư mục bị thiếu được tạo tự động. Nhấp **Di chuyển** để áp dụng.
+
+![Hộp thoại Di chuyển hoặc đổi tên tiếng Anh với một đường dẫn thư mục mới](/img/memory-move-demo.png)
+
+Nội dung và quyền được giữ nguyên. Một đích đã tồn tại hoặc một phiên bản ghi chú
+cũ bị từ chối. Source được backup trước khi di chuyển; dùng **Restore trong
+Backup Files** để xem lịch sử tại đường dẫn cũ. Restore ở đó tạo lại ghi chú
+cũ và để ghi chú đã di chuyển ở nguyên vị trí.
+
+Các liên kết Markdown không được cập nhật tự động, bao gồm các liên kết bên trong ghi chú đã di chuyển. Kiểm tra các sửa chữa được gợi ý trong **Kiểm tra bộ nhớ** và tự chỉnh sửa bất kỳ liên kết còn lại nào.
+Giữ `INDEX.md` ở thư mục gốc của source vì
+hướng dẫn đọc của agent trỏ tới nó.
+
+## Xóa một ghi chú {#delete-a-note}
+
+Chọn **Hành động khác → Xóa ghi chú** và xác nhận tên file. Các chỉnh sửa chưa lưu
+bị loại bỏ. Skillshare kiểm tra phiên bản đã lưu và backup nó trước khi
+chỉ xóa ghi chú đó. Thư mục của nó và các ghi chú khác vẫn ở lại. Kiểm tra các liên kết cũ trong **Kiểm tra bộ nhớ**. Sau khi xóa, **Restore trong Backup Files** mở lịch sử đã lọc.
+
+![Xác nhận Xóa ghi chú tiếng Anh](/img/memory-delete-demo.png)
+
+CLI cũng yêu cầu phiên bản bạn vừa đọc:
+
+```bash
+version=$(skillshare extras memory show wiki/architecture.md --json -g | jq -r '.version')
+skillshare extras memory delete wiki/architecture.md --version "$version" -g
+```
+
+Restore bằng [`backup files`](../../reference/commands/backup.md):
+`skillshare backup files show <absolute-note-path>`, rồi
+`skillshare backup files restore <absolute-note-path> <id>`.

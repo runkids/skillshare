@@ -207,6 +207,10 @@ Backup 범위가 `.gitignore` 및 `ignore:`와 어떻게 다른지는 [Backups &
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
+
 ## Git Errors
 
 ### `Could not read from remote repository`

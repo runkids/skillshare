@@ -8,6 +8,10 @@
     place-items: center;
     animation: ss-fade-in 0.2s ease-out;
   }
+  /* On a page that is already near black, the light mode's scrim hardly shows. */
+  :root.dark .ss-scrim {
+    background: rgba(0, 0, 0, 0.56);
+  }
   /* The backdrop darkens first; closing, it lightens as the dialog shrinks back (dialogGhost in lib/exitGhost.ts). */
   @keyframes ss-fade-in {
     from {
@@ -69,10 +73,11 @@
   .ss-dlg .db > * {
     flex-shrink: 0;
   }
-  /* Choices on the left, the file they change on the right. Each side scrolls by itself. */
+  /* Choices on the left, the file they change on the right. Each side scrolls by itself. The file takes
+     what the choices leave; in a narrow window both sides shrink together. */
   .ss-pair {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-columns: min(500px, 48.8%) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     margin-top: 14px;
     min-height: 0;
@@ -317,6 +322,16 @@
   :root.dark .ss-tip {
     background: var(--line-2);
     color: var(--ink);
+    box-shadow: var(--sh-float);
+  }
+  /* A tip that lists things is a small card, like the box it is about. */
+  .ss-tip.card,
+  :root.dark .ss-tip.card {
+    padding: 9px 12px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-inner);
     box-shadow: var(--sh-float);
   }
   .ss-top {

@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` は、有効な閾値（`--threshold` または config の `audit.block_threshold`、デフォルトは `CRITICAL`）以上の findings を持つ Skill の数を数えます。
+`Failed` は、有効な閾値（`--threshold`、`--profile` または config の `audit.block_threshold`、デフォルトは `CRITICAL`）以上の findings を持つ Skill の数を数えます。
 
 `Threats` は、短縮名を使ってすべての findings をカテゴリ別に内訳表示します: `inj`（injection）、`exfil`（exfiltration）、`cred`（credential）、`obfusc`（obfuscation）、`priv`（privilege）、`integ`（integrity）、`struct`（structure）、`risk`（risk）。findings がない場合、この行は省略されます。ターミナル出力では、各カテゴリは脅威タイプごとに色分けされます。
 
@@ -168,7 +168,7 @@ skillshare audit --analyzer static --analyzer dataflow # 複数の analyzer
 | `tier` | Skill 単位 | Capability tier の組み合わせリスク分析 |
 | `integrity` | Skill 単位 | コンテンツハッシュ検証（SKILL.md の `file_hashes`） |
 | `metadata` | Skill 単位 | サプライチェーンの信頼性検証（publisher の不一致、権威の主張） |
-| `structure` | Skill 単位 | ローカル Markdown リンク/画像と明示されたバンドル内パスの欠落、ルート外参照を検出; [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Skill 単位 | ローカル Markdown リンク/画像と明示されたバンドル内パスの欠落、ルート外参照を検出; [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings); skill 内の `node_modules` フォルダー |
 | `cross-skill` | バンドル単位 | Skill 間のデータ流出・権限昇格分析 |
 
 config で設定することもできます。
@@ -186,6 +186,8 @@ audit:
 2. Project config（`.skillshare/config.yaml`）
 3. グローバル config（`~/.config/skillshare/config.yaml`）
 4. プロファイルのデフォルト
+
+`--profile` は config ファイルのしきい値を厳しくするだけで、緩めることはありません。`skillshare init` が書き込む `block_threshold: CRITICAL` があっても、`--profile strict` は HIGH 以上をブロックします。すでに MEDIUM 以上をブロックする設定はそのまま維持されます。config ファイルに書いた `profile` は、明示した `block_threshold` を変更しません。常に HIGH 以上をブロックするには、`block_threshold: HIGH` を設定してください。
 
 ## 自動スキャン
 

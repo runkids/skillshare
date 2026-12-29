@@ -110,6 +110,8 @@ flowchart TD
 
 **注意：** 還原會帶回你的本機檔案和你自己建立的連結。指向已同步 skills 的連結不在備份裡，請執行 `skillshare sync` 重新建立。
 
+如果 target 現在指向的資料夾和建立備份時不同，restore 會顯示兩者並先詢問。見[其他資料夾的備份](/docs/reference/commands/restore#other-folder)。
+
 ---
 
 ## 清理舊備份
@@ -178,6 +180,8 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 在 Project mode 中，只有 agents 可以備份或還原 — `skillshare backup -p agents` 可以正常執行，但單純的 `skillshare backup -p` 會回傳錯誤。Project mode 的規則請參閱 [backup](/docs/reference/commands/backup#agent-backup)。
 
 ### 取回檔案的較早版本
+
+在 dashboard 編輯技能、代理、指令檔或工具設定檔時，如果磁碟上的內容已變更，系統會停止儲存。請先複製草稿，再重新整理頁面，把修改合併到最新檔案後重新儲存。
 
 skillshare 也會保留它改寫的單一檔案的較早版本，例如 `AGENTS.md`、`CLAUDE.md`、共用檔案的各個位置、在 dashboard 編輯器中儲存的 `config.yaml`，以及你從 dashboard 或透過 MCP `apply_skill_edit` 修改的 skill 或 agent 檔案：
 

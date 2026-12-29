@@ -358,6 +358,7 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 	}
 	store := install.NewMetadataStore()
 	store.Set("old/demo", &install.MetadataEntry{Source: "github.com/user/repo/demo", Group: "old", FileHashes: hashes})
+	store.SetInstalledTargets("old/demo", []string{"claude"})
 
 	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
 		t.Fatal(err)
@@ -366,10 +367,17 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 	if got := store.Get("new/demo"); got == nil || got.Source != "github.com/user/repo/demo" {
 		t.Errorf("moved skill entry = %+v, want the record under new/demo", got)
 	}
+	if got := store.InstalledTargets["new/demo"]; len(got) != 1 || got[0] != "claude" {
+		t.Errorf("moved target override = %v, want [claude]", got)
+	}
+	if _, ok := store.InstalledTargets["old/demo"]; ok {
+		t.Error("target override left at the old path")
+	}
 }
 
 // TestReconcileProjectSkills_MovesGitignoreRule verifies that a moved skill's
 // managed ignore rule moves with it, so the old path is not ignored forever.
+// With a config.yaml that is not shared, nothing else would ignore the new path.
 func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 	root := t.TempDir()
 	skillsDir := filepath.Join(root, ".skillshare", "skills")
@@ -381,7 +389,7 @@ func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitignore := filepath.Join(root, ".skillshare", ".gitignore")
-	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\nskills/old/demo/\n# END SKILLSHARE MANAGED\n"), 0644); err != nil {
+	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n/config.yaml\nskills/old/demo/\n# END SKILLSHARE MANAGED\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	hashes, err := install.ComputeFileHashes(moved)
@@ -854,7 +862,7 @@ func TestUndeclaredProjectSkills_OnlyInstalledOnes(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "here"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := UndeclaredProjectSkills(&ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
+	if got := UndeclaredProjectSkills(dir, &ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
 		t.Errorf("undeclared = %v, want only the skill that is there", got)
 	}
 }

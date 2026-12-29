@@ -1,3 +1,4 @@
+import { EXTRA_STATUS } from '../extras/extraStatus';
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
 import { plural } from '../../i18n';
@@ -222,14 +223,6 @@ export function statusTone(status: string): string {
   return 'warn';
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  synced: 'extras.status.synced',
-  drift: 'extras.status.drift',
-  modified: 'extras.status.modified',
-  'not synced': 'extras.status.notSynced',
-  'no source': 'extras.status.sourceMissing',
-};
-
 /** A file's sync status in words, the same ones the Folders tab uses. */
 /** Up to three targets by name, more as a count, so a long list stays one line. */
 export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
@@ -238,7 +231,7 @@ export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
     : names.join(t('instructions.shared.listSep'));
 
 export const statusLabel = (status: string, t: ReturnType<typeof useT>) =>
-  STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : status;
+  EXTRA_STATUS[status] ? t(EXTRA_STATUS[status].labelKey) : status;
 
 /** The status that most needs attention among a target's shared files. */
 export function worstStatus(assigned: InstructionsAssignment[]): string | null {
@@ -304,7 +297,7 @@ export const hasOwnContent = (content: string) =>
 export type ConnectStep = {
   target: string;
   extras: string[];
-  note: 'import' | 'block' | 'link' | 'tooLong' | 'held';
+  note: 'import' | 'block' | 'link' | 'copy' | 'tooLong' | 'held';
   /** Left out when the server's default is right. */
   mode?: 'prepend';
   other?: string;
@@ -340,7 +333,8 @@ export function connectPlan(
       if (keeps) step.mode = 'prepend';
       if (tg.max_chars && file.chars > tg.max_chars)
         return { ...step, note: 'tooLong', max: tg.max_chars };
-      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) || keeps ? 'block' : 'link' };
+      const own = dropsLinks(tg.path) ? 'copy' : 'link';
+      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) || keeps ? 'block' : own };
     });
 }
 
@@ -351,9 +345,20 @@ export type ModeOption = {
   blocked?: 'fileLinks' | 'several' | 'noImport';
 };
 
-/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when file links are unavailable (Windows without Developer Mode). */
+/** Whether the tool reading this file ignores a link that leads outside the file's folder: Goose and its .goosehints. */
+export const dropsLinks = (path: string) => fileName(path) === '.goosehints';
+
+/** How a file gets the whole shared file: a link, or a copy when its tool ignores links or file links are unavailable. */
+export const wholeFileMode = (path: string, fileLinks: boolean): 'symlink' | 'copy' =>
+  fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
+
+/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when the tool ignores links or file links are unavailable (Windows without Developer Mode). */
 export const defaultMode = (target: SharedInstructionsTarget, fileLinks: boolean): SharedMode =>
-  target.import ? 'import' : holdsManaged(target) ? 'prepend' : fileLinks ? 'symlink' : 'copy';
+  target.import
+    ? 'import'
+    : holdsManaged(target)
+      ? 'prepend'
+      : wholeFileMode(target.path, fileLinks);
 
 /** The picker's value for an assignment's mode: a single file written with merge is linked, as symlink does. */
 export const pickedMode = (mode: string) => (mode === 'merge' ? 'symlink' : mode);
@@ -381,6 +386,7 @@ export type RowHint =
   | { kind: 'directory' }
   | { kind: 'notSynced' | 'drift'; mode: string }
   | { kind: 'noSource' }
+  | { kind: 'gooseLink' }
   | { kind: 'tooLong'; max: number }
   | { kind: 'usesOther'; name: string }
   | { kind: 'alsoUses'; names: string[] };
@@ -397,6 +403,8 @@ export function rowHint(
   if (a?.status === 'not synced' || a?.status === 'drift')
     return { kind: a.status === 'drift' ? 'drift' : 'notSynced', mode: a.mode };
   if (a?.status === 'no source') return { kind: 'noSource' };
+  if (a && pickedMode(a.mode) === 'symlink' && dropsLinks(target.path))
+    return { kind: 'gooseLink' };
   if (target.max_chars && file.chars > target.max_chars)
     return { kind: 'tooLong', max: target.max_chars };
   const others = usesOf(target).filter((n) => n !== file.name);
@@ -441,9 +449,9 @@ export const blockOwner = (block: ManagedBlock, names: string[]) =>
 export const staleLocations = (locations: InstructionLocation[]) =>
   locations.filter((l) => ['not synced', 'drift'].includes(l.status));
 
-/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work. */
-export function locationModeOptions(fileLinks: boolean): ModeOption[] {
-  const def: SharedMode = fileLinks ? 'symlink' : 'copy';
+/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work and the tool reading path follows them. */
+export function locationModeOptions(fileLinks: boolean, path = ''): ModeOption[] {
+  const def = wholeFileMode(path, fileLinks);
   return (['symlink', 'copy', 'import', 'prepend', 'append'] as const).map((mode) =>
     mode === 'symlink' && !fileLinks
       ? { mode, isDefault: false, blocked: 'fileLinks' as const }
@@ -488,10 +496,11 @@ export type LocationHint =
   | 'notSynced'
   | 'drift'
   | 'driftImport'
+  | 'gooseLink'
   | 'import';
 
-/** The one line under a location row: a problem first, else what import leaves in the file. */
-export function locationHint(l: InstructionLocation): LocationHint | null {
+/** The one line under a location row: a problem first, else what import leaves in the file. In a project, Goose follows a link that stays inside it, and sync warns about one that does not. */
+export function locationHint(l: InstructionLocation, project = false): LocationHint | null {
   if (l.reason === 'folder_link') return 'folderLink';
   if (l.reason === 'directory') return 'directory';
   if (l.status === 'no source') return 'noSource';
@@ -499,6 +508,7 @@ export function locationHint(l: InstructionLocation): LocationHint | null {
   if (l.status === 'modified') return null;
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
+  if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
 }
 

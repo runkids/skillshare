@@ -193,9 +193,13 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 		addResourceCheck(result, "plugins", "Plugins", "", []string{err.Error()}, nil)
 		return
 	}
-	var warnings []string
+	var failures, warnings []string
 	for _, c := range plan.Changes {
 		line := c.Name + " → " + c.Target
+		if c.Failed {
+			failures = append(failures, line+": "+c.Message)
+			continue
+		}
 		switch c.Action {
 		case "noop":
 			if c.Guidance {
@@ -208,13 +212,13 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 		}
 	}
 	ok := fmt.Sprintf("All %d plugin package(s) in sync", count)
-	if len(warnings) == 0 {
+	if len(failures) == 0 && len(warnings) == 0 {
 		ui.Row(ui.MarkOK, "Plugins", "all "+plural(count, "package")+" in sync", doctorWidth)
 	} else {
 		result.suggest("skillshare sync plugins --dry-run", "see what plugin sync would change")
 	}
-	printResourceFindings("Plugins", doctorWidth, nil, warnings)
-	addResourceCheck(result, "plugins", "Plugins", ok, nil, warnings)
+	printResourceFindings("Plugins", doctorWidth, failures, warnings)
+	addResourceCheck(result, "plugins", "Plugins", ok, failures, warnings)
 }
 
 // extraTargetFindings checks one resolved extra target beyond reachability: links
@@ -240,7 +244,7 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 	}
 	resolved := target
 	resolved.Path = targetPath
-	// diff does not model flattened or transformed targets, so ask the list.
+	// Use the list summary for flattened or transformed targets.
 	if target.Flatten || target.Extension != "" {
 		// Without files sync has nothing to do and leaves a missing folder missing.
 		if files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", resolved); err != nil || len(files) == 0 {
@@ -254,7 +258,7 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 		}
 		return errors, warnings
 	}
-	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, func(config.ExtraConfig) string { return sourceDir }) {
+	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, extensionsDir, func(config.ExtraConfig) string { return sourceDir }) {
 		if !d.synced && d.errMsg == "" && len(d.items) > 0 {
 			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync (%s %s)", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
 		}

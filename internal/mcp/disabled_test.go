@@ -188,7 +188,7 @@ func TestClaudeDisabledUsesProjectOffList(t *testing.T) {
 // root under mcp.projects that turns one of them off. Both live in that one file.
 func TestClaudeProjectsOffListSharesTheGlobalFile(t *testing.T) {
 	s := testService(t)
-	root := filepath.Join(s.Home, "project")
+	root := t.TempDir()
 	file := filepath.Join(s.Home, ".claude.json")
 	write := func(project string) {
 		t.Helper()

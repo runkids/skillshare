@@ -180,7 +180,7 @@ complete -c skillshare -n 'not __fish_seen_subcommand_from pull push commit' -l 
 complete -c skillshare -n '__fish_skillshare_using_command init' -l source -s s -r -d 'Set source directory'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l remote -r -d 'Set git remote'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l copy-from -s c -r -d 'Copy skills from CLI directory'
-complete -c skillshare -n '__fish_skillshare_using_command init' -l no-copy -d 'Start with empty source'
+complete -c skillshare -n '__fish_skillshare_using_command init' -l no-copy -d 'Skip copying skills from tools'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l targets -s t -r -d 'Comma-separated target names'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l all-targets -d 'Add all detected targets'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l no-targets -d 'Skip target setup'
@@ -222,7 +222,7 @@ complete -c skillshare -n '__fish_skillshare_using_command install' -l help -s h
 
 # uninstall
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -a agents -d 'Uninstall agents'
-complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l all -d 'Remove all skills'
+complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l all -d 'Remove all enabled skills'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l force -s f -d 'Skip confirmation'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l json -d 'JSON output'
@@ -295,6 +295,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -l u
 complete -c skillshare -n '__fish_skillshare_using_command restore' -a agents -d 'Restore agents'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l from -s f -r -d 'Restore from timestamp'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l force -d 'Overwrite without confirmation'
+complete -c skillshare -n '__fish_skillshare_using_command restore' -l yes -s y -d 'Restore a backup of another folder without asking'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l all -d 'Restore skills + agents'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l no-tui -d 'Skip interactive TUI'

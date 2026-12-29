@@ -3,6 +3,7 @@ package mcp
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -138,10 +139,11 @@ func (s *Source) draftProject(m Mutation) error {
 }
 
 func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
-	source, err := LoadSource(s.ConfigPath)
+	source, err := LoadSourceForEdit(s.ConfigPath)
 	if err != nil {
 		return nil, err
 	}
+	repairing := false
 	seen := map[string]bool{}
 	for _, m := range mutations {
 		key := m.Project + "\x00" + m.Name
@@ -175,6 +177,9 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 				return nil, err
 			}
 			source.Targets, source.settingsChanged = m.Settings.Targets, true
+		}
+		if len(mutations) == 1 && m.Settings == nil && (m.Remove || m.Replace && m.Server != nil) && len(m.Resolutions) == 0 {
+			repairing = slices.ContainsFunc(source.Servers[m.Name].Targets, source.missingAccount)
 		}
 		source.serversChanged = source.serversChanged || m.Remove || m.Server != nil
 		if m.Remove {
@@ -223,7 +228,36 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 			source.dropGlobalOverrides(m.Name)
 		}
 	}
+	if repairing && source.checkTargets() != nil {
+		// Validate the repaired server normally. Ignore only missing accounts on
+		// untouched servers in this temporary view, never in the saved source.
+		view := *source
+		view.Servers = maps.Clone(source.Servers)
+		for name, server := range view.Servers {
+			if name != mutations[0].Name && slices.ContainsFunc(server.Targets, source.missingAccount) {
+				server.Targets = slices.DeleteFunc(slices.Clone(server.Targets), source.missingAccount)
+				view.Servers[name] = server
+			}
+		}
+		if _, err := s.render(&view); err != nil {
+			return nil, err
+		}
+		proposal, err := yaml.Marshal(source.Servers)
+		if err != nil {
+			return nil, err
+		}
+		source.repair = &Plan{
+			SourcePath: source.Path, Blocked: true, SaveOnly: true, Changes: []Change{},
+			Notices:  []string{"Other MCP servers still name missing accounts. Save only, then repair those servers before syncing."},
+			Revision: digest([]byte(digest(source.configBytes) + digest(source.bytes) + digest(proposal))),
+		}
+	}
 	return source, nil
+}
+
+func (s *Source) missingAccount(target string) bool {
+	_, ok := s.Accounts[target]
+	return !ok && !validTarget(target)
 }
 
 // dropGlobalOverrides takes name's overrides out of the roots that do not use it once it is
@@ -267,6 +301,9 @@ func (s *Service) PreviewMutations(mutations []Mutation) (*Plan, error) {
 	source, err := s.draftMutations(mutations)
 	if err != nil {
 		return nil, err
+	}
+	if source.repair != nil {
+		return source.repair, nil
 	}
 	return s.previewResolved(source, batchResolutions(mutations))
 }
@@ -530,7 +567,14 @@ func (s *Service) MutateBatch(mutations []Mutation, revision string, sync bool) 
 	}
 	var preview *Plan
 	resolutions := batchResolutions(mutations)
-	if !sync && revision == "" && len(resolutions) == 0 {
+	if source.repair != nil {
+		if sync {
+			return nil, source.checkTargets()
+		}
+		if revision != "" && revision != source.repair.Revision {
+			return nil, fmt.Errorf("MCP configuration changed since preview; preview again")
+		}
+	} else if !sync && revision == "" && len(resolutions) == 0 {
 		// Save only still refuses definitions that could never synchronize.
 		if _, err := s.render(source); err != nil {
 			return nil, err

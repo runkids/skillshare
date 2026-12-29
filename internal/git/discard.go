@@ -15,7 +15,7 @@ import (
 // change list shows.
 func DiscardChanges(dir, skills string, preserveConfig bool) error {
 	paths := []string{"."}
-	cleanArgs := []string{"clean", "-fd"}
+	cleanArgs := []string{"clean", "-fd", "-e", "__pycache__/", "-e", "*.pyc"}
 	if preserveConfig {
 		paths = append(paths, ":(top,exclude)config.yaml")
 		cleanArgs = append(cleanArgs, "-e", "/config.yaml")

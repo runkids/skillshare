@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.38.9 — Diese Version schützt vor allem deine Dateien. Schlägt eine Sicherung fehl, lässt `sync --force` das Ziel unverändert. Regeln oder Befehle werden gesichert, bevor sie ersetzt werden. `update --force` behält deine lokalen Commits. Befehle lehnen unbekannte Optionen jetzt ab, sodass ein vertipptes `--dryrun` nicht mehr wirklich ausgeführt wird. Das Dashboard zeigt, welche Projekte einen globalen MCP-Server überschreiben. [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.38.10 — Bei leerem Quellordner bleiben synchronisierte Dateien erhalten. Ungenutzte Plugin-Kopien anzeigen (`skillshare plugin prune --dry-run`) · Gemeinsame Notizen durchsuchen (`skillshare extras memory recall "build"`). [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

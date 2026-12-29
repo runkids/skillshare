@@ -1,4 +1,13 @@
-import { Fragment, useState, useRef, useEffect, useCallback, useId, type ReactNode } from 'react';
+import {
+  Fragment,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useId,
+  type MouseEventHandler,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { useMenuPresence } from '../hooks/usePresence';
@@ -306,6 +315,10 @@ export function Select({
       setFocusIdx(options.findIndex((o) => isOn(o.value)));
     }
   };
+  // A press beside the options keeps the focus where it is; only the search box takes it.
+  const keepFocus: MouseEventHandler = (e) => {
+    if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+  };
   const maxHeight = columns ? '20rem' : '16rem';
   const menuClass = `ss-menu fixed z-[9999] !w-auto ${menu.motion} ${size === 'sm' ? 'text-xs' : 'text-[13px]'}`;
   // At least as wide as the trigger; wider for description options so they
@@ -334,6 +347,7 @@ export function Select({
       aria-label={search ? (ariaLabel ?? label) : undefined}
       aria-multiselectable={values ? true : undefined}
       {...(search ? {} : menu.exitProps)}
+      onMouseDown={keepFocus}
       className={search ? 'flex min-h-0 flex-col overflow-auto' : `${menuClass} overflow-auto`}
       style={search ? { maxHeight } : { ...menuStyle, maxHeight }}
     >
@@ -524,6 +538,7 @@ export function Select({
               key={open ? 'open' : 'closing'}
               ref={menuRef}
               {...menu.exitProps}
+              onMouseDown={keepFocus}
               className={menuClass}
               style={menuStyle}
             >
@@ -546,8 +561,6 @@ export function Select({
                 {query && (
                   <button
                     type="button"
-                    // Keep focus in the search box.
-                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       setQuery('');
                       setFocusIdx(0);

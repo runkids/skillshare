@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
@@ -33,12 +33,13 @@ import { auditSourceLinkNote } from '../lib/auditDisplay';
 import { formatLogDetail } from '../lib/logFormat';
 import { describeOffBranch } from '../lib/offBranch';
 import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
-import AgentIcon from '../components/AgentIcon';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
+import Spinner from '../components/Spinner';
+import Tabs, { TabLink } from '../components/Tabs';
 import { useToast } from '../components/Toast';
 import { useAppContext } from '../context/AppContext';
 import { useRepoUpdate } from '../hooks/useRepoUpdate';
@@ -50,12 +51,16 @@ import {
   useSkillsQuery,
 } from '../hooks/useSharedQueries';
 import { skillLabel } from '../lib/duplicates';
+import { targetStatus, useTargetMarks } from '../components/sync/targetSync';
+import { useSyncPlan } from '../components/sync/useSyncPlan';
 import { invalidate } from '../lib/queryEvents';
 import { formatVersion } from '../lib/format';
 import MemoryOverview from '../components/memory/MemoryOverview';
 import { useHeldWhileClosing, useMenuPresence } from '../hooks/usePresence';
 import { useDismiss } from '../hooks/useDismiss';
 import EmptyState from '../components/EmptyState';
+
+const RelationMap = lazy(() => import('../components/relation-map/RelationMap'));
 
 const STAR_CTA_DISMISSED_KEY = 'skillshare.dashboard.starCta.dismissed';
 
@@ -65,6 +70,10 @@ interface Health {
   label: string;
   detail: string;
   pending: number;
+  /** What is in the target already, where the state is a count of what is missing. */
+  linked?: string;
+  /** Why the state is what it is, where its few words do not say. */
+  tip?: string;
 }
 
 function useTargetHealth() {
@@ -72,7 +81,13 @@ function useTargetHealth() {
   return (tgt: Target): Health => {
     // Skills off: nothing is synced into the folder, so there is nothing to count or fall behind.
     if (tgt.skillsEnabled === false)
-      return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: '', pending: 0 };
+      return {
+        kind: 'ok',
+        label: t('dashboard.targets.inSync'),
+        detail: '',
+        pending: 0,
+        linked: '',
+      };
     if (tgt.status === 'not exist')
       return {
         kind: 'bad',
@@ -104,9 +119,15 @@ function useTargetHealth() {
         : '';
     if (pending > 0) {
       const label = t('dashboard.pending', { count: pending });
-      return { kind: 'warn', label, detail: [linked, label].filter(Boolean).join(' · '), pending };
+      return {
+        kind: 'warn',
+        label,
+        detail: [linked, label].filter(Boolean).join(' · '),
+        pending,
+        linked,
+      };
     }
-    return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: linked, pending: 0 };
+    return { kind: 'ok', label: t('dashboard.targets.inSync'), detail: linked, pending: 0, linked };
   };
 }
 
@@ -137,9 +158,23 @@ export default function DashboardPage() {
     staleTime: staleTimes.log,
   });
   const health = useTargetHealth();
+  const { plan, ready } = useSyncPlan();
+  const targets = useMemo(() => targetsData?.targets ?? [], [targetsData]);
+  const markOf = useTargetMarks(targets);
+  const [params] = useSearchParams();
+  const onMap = params.get('tab') === 'map';
+  // The map stays mounted behind the overview once opened, so its position and unsaved changes stay.
+  const [mapOpened, setMapOpened] = useState(onMap);
+  if (onMap && !mapOpened) setMapOpened(true);
+  const [mapDirty, setMapDirty] = useState(false);
+  // A pane slides in when the tab changes, not when the page opens.
+  const [firstOnMap] = useState(onMap);
+  const [switched, setSwitched] = useState(false);
+  if (onMap !== firstOnMap && !switched) setSwitched(true);
 
   if (isPending) return <PageSkeleton />;
-  if (error) {
+  // A failed refetch keeps the page, and the changes on the map that are not saved.
+  if (error && !data) {
     return (
       <EmptyState
         tone="bad"
@@ -151,10 +186,30 @@ export default function DashboardPage() {
   }
   if (!data) return null;
 
-  const targets = targetsData?.targets ?? [];
-  const healths = targets.map(health);
+  // A target is in step when a sync would change nothing there, agents, extras and MCP included: the
+  // relation map and the Targets page say the same. A problem with the folder itself comes first.
+  const healths = targets.map((tgt): Health => {
+    const own = health(tgt);
+    if (own.linked === undefined) return own;
+    const detail = own.linked;
+    const status = targetStatus(markOf(tgt.name), own.pending, ready);
+    if (status === 'pending') return own;
+    if (status === 'late')
+      return { ...own, kind: 'warn', label: t('relationMap.flag.waiting'), detail };
+    if (status === 'none') return { ...own, kind: 'off', label: '', detail };
+    if (status === 'left' || status === 'unsure')
+      return {
+        ...own,
+        kind: 'off',
+        label: t(`targets.state.${status}`, { count: own.pending }),
+        tip: t(`targets.state.${status}.tip`),
+        detail,
+      };
+    return { ...own, kind: 'ok', label: t('dashboard.targets.inSync'), detail, pending: 0 };
+  });
   const synced = healths.filter((h) => h.kind === 'ok').length;
-  const pending = healths.reduce((max, h) => Math.max(max, h.pending), 0);
+  // The same count as the sidebar and the map's bar.
+  const pending = ready ? plan.count : healths.reduce((max, h) => Math.max(max, h.pending), 0);
   const lastSyncTs = lastSync?.entries[0]?.ts;
   const counts = [
     {
@@ -203,14 +258,15 @@ export default function DashboardPage() {
 
   const subtitle = [
     isProjectMode ? t('dashboard.projectSummary') : '',
-    t(plural('dashboard.summary', targets.length), { synced, total: targets.length }),
+    // Counted once the plan is known: before that it would read too low.
+    ready ? t(plural('dashboard.summary', targets.length), { synced, total: targets.length }) : '',
     lastSyncTs ? t('dashboard.lastSync', { time: formatRelativeTime(lastSyncTs, locale) }) : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <div className="ss-wrap @container animate-page-in">
+    <div className="ss-wrap animate-page-in">
       <PageHeader
         className="!mb-0"
         title={t('dashboard.title')}
@@ -235,214 +291,125 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div data-tour="stats-grid" className="flex flex-col gap-7">
-        <div className="ss-counts fold ss-only-clean grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6">
-          {counts.map(({ kind, icon: Icon, value, label, to }) => (
-            <Link key={kind} to={to}>
-              <span className={`ss-cat ${kind}`}>
-                <Icon size={17} />
-              </span>
-              <span className="flex flex-col gap-[3px]">
-                <b>{value}</b>
-                <span className="lbl">{label}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+      <Tabs aria-label={t('dashboard.title')} className="!mb-0">
+        <TabLink to="/" replace on={!onMap}>
+          {t('dashboard.tab.overview')}
+        </TabLink>
+        <TabLink to="?tab=map" replace on={onMap}>
+          {t('dashboard.tab.map')}
+          {mapDirty && (
+            <span
+              className="ss-tabdot"
+              role="img"
+              aria-label={t('dashboard.tab.unsaved')}
+              title={t('dashboard.tab.unsaved')}
+            />
+          )}
+        </TabLink>
+      </Tabs>
 
-        <div>
-          <div className="ss-sec ss-only-clean">
-            <h2>{t('dashboard.stats.targets')}</h2>
-            <span className="ss-cnt">{targets.length}</span>
-            <Link to="/targets" className="more">
-              {t('dashboard.targets.manage')}
-            </Link>
-          </div>
-          <div className="ss-list ss-only-clean">
-            {targets.length === 0 && (
-              <div className="ss-r text-[13px] text-ink-2">{t('dashboard.targets.noTargets')}</div>
-            )}
-            {targets.map((tgt, i) => (
-              <Link
-                key={tgt.name}
-                to={`/targets/${encodeURIComponent(tgt.name)}`}
-                className="ss-r link flex-wrap gap-y-1 @3xl:flex-nowrap"
-              >
-                <AgentTile target={tgt.name} />
-                <span className="flex flex-col min-w-0 flex-1 gap-px">
-                  <span className="font-semibold">{tgt.name}</span>
-                  <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
+      <div
+        hidden={onMap}
+        className={`ss-over-pane @container ${onMap ? '' : 'flex flex-col gap-7'} ${switched ? 'slide' : ''}`}
+      >
+        <div data-tour="stats-grid" className="flex flex-col gap-7">
+          <div className="ss-counts fold grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6">
+            {counts.map(({ kind, icon: Icon, value, label, to }) => (
+              <Link key={kind} to={to}>
+                <span className={`ss-cat ${kind}`}>
+                  <Icon size={17} />
                 </span>
-                {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
-                <span className="order-last flex w-full items-center gap-3 pl-[42px] @3xl:order-none @3xl:w-auto @3xl:pl-0">
-                  <span className="@3xl:w-[100px]">
-                    {tgt.skillsEnabled === false ? (
-                      <span className="ss-tag !text-ink-3 whitespace-nowrap">
-                        {t('targets.skillsOff')}
-                      </span>
-                    ) : (
-                      <span className="ss-tag">{tgt.mode}</span>
-                    )}
-                  </span>
-                  <span className="w-[190px] text-[13px] text-ink-2 truncate">
-                    {healths[i].detail}
-                  </span>
+                <span className="flex flex-col gap-[3px]">
+                  <b>{value}</b>
+                  <span className="lbl">{label}</span>
                 </span>
-                <span className="w-[96px]">
-                  <span className={`ss-st ${healths[i].kind}`}>{healths[i].label}</span>
-                </span>
-                <ChevronRight size={15} className="text-ink-3" />
               </Link>
             ))}
           </div>
-          <TargetBoard data={data} targets={targets} healths={healths} counts={counts} />
+
+          <div>
+            <div className="ss-sec">
+              <h2>{t('dashboard.stats.targets')}</h2>
+              <span className="ss-cnt">{targets.length}</span>
+              <Link to="/targets" className="more">
+                {t('dashboard.targets.manage')}
+              </Link>
+            </div>
+            <div className="ss-list">
+              {targets.length === 0 && (
+                <div className="ss-r text-[13px] text-ink-2">
+                  {t('dashboard.targets.noTargets')}
+                </div>
+              )}
+              {targets.map((tgt, i) => (
+                <Link
+                  key={tgt.name}
+                  to={`/targets/${encodeURIComponent(tgt.name)}`}
+                  className="ss-r link flex-wrap gap-y-1 @3xl:flex-nowrap"
+                >
+                  <AgentTile target={tgt.name} />
+                  <span className="flex flex-col min-w-0 flex-1 gap-px">
+                    <span className="font-semibold">{tgt.name}</span>
+                    <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
+                  </span>
+                  {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
+                  <span className="order-last flex w-full items-center gap-3 pl-[42px] @3xl:order-none @3xl:w-auto @3xl:pl-0">
+                    <span className="@3xl:w-[100px]">
+                      {tgt.skillsEnabled === false ? (
+                        <span className="ss-tag !text-ink-3 whitespace-nowrap">
+                          {t('targets.skillsOff')}
+                        </span>
+                      ) : (
+                        <span className="ss-tag">{tgt.mode}</span>
+                      )}
+                    </span>
+                    <span className="w-[190px] text-[13px] text-ink-2 truncate">
+                      {healths[i].detail}
+                    </span>
+                  </span>
+                  <span className="w-[96px]">
+                    {healths[i].label && (
+                      <span className={`ss-st ${healths[i].kind}`} title={healths[i].tip}>
+                        {healths[i].label}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight size={15} className="text-ink-3" />
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
 
-      {extrasData?.extras.some((extra) => extra.name.toLowerCase() === 'memory' && !extra.file) && (
-        <MemoryOverview />
+        {extrasData?.extras.some(
+          (extra) => extra.name.toLowerCase() === 'memory' && !extra.file,
+        ) && <MemoryOverview />}
+
+        <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+          <NeedsAttention targets={targets} healths={healths} />
+          <RecentLog />
+        </div>
+
+        <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+          {(data.trackedRepos?.length ?? 0) > 0 && <TrackedRepos repos={data.trackedRepos} />}
+          <Versions data={data} />
+        </div>
+
+        <StarReminder />
+      </div>
+      {mapOpened && (
+        <div hidden={!onMap} className={`ss-map-pane ${switched ? 'slide' : ''}`}>
+          <Suspense
+            fallback={
+              <div className="grid h-full place-items-center">
+                <Spinner />
+              </div>
+            }
+          >
+            <RelationMap active={onMap} onDirty={setMapDirty} />
+          </Suspense>
+        </div>
       )}
-
-      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <NeedsAttention targets={targets} healths={healths} />
-        <RecentLog />
-      </div>
-
-      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        {(data.trackedRepos?.length ?? 0) > 0 && <TrackedRepos repos={data.trackedRepos} />}
-        <Versions data={data} />
-      </div>
-
-      <StarReminder />
-    </div>
-  );
-}
-
-/* ── Playful: source note strung to every target ── */
-
-const STRING_STYLE: Record<Kind, { stroke: string; width: number; dash?: string }> = {
-  ok: { stroke: '#2D5DA1', width: 2.2 },
-  warn: { stroke: '#B26A00', width: 2.2, dash: '7 6' },
-  bad: { stroke: '#C8372D', width: 2.2, dash: '2 7' },
-  off: { stroke: '#B9AF9A', width: 1.8, dash: '3 6' },
-};
-
-function TargetBoard({
-  data,
-  targets,
-  healths,
-  counts,
-}: {
-  data: Overview;
-  targets: Target[];
-  healths: Health[];
-  counts: { kind: string; icon: typeof Puzzle; value: number; label: string; to: string }[];
-}) {
-  const t = useT();
-  // ponytail: fixed 1080px canvas like the design; desktop widths only.
-  const height = Math.max(374, 24 + targets.length * 66 + 20);
-  const sx = 340;
-  const sy = height / 2;
-  const dashed = healths.some((h) => h.kind !== 'ok');
-  return (
-    <div className="ss-board ss-only-playful" style={{ height }}>
-      <svg
-        className="strings"
-        width="1080"
-        height={height}
-        viewBox={`0 0 1080 ${height}`}
-        aria-hidden="true"
-      >
-        {targets.map((tgt, i) => {
-          const ty = 24 + i * 66 + 27;
-          const s = STRING_STYLE[healths[i].kind];
-          return (
-            <path
-              key={tgt.name}
-              d={`M${sx} ${sy} C ${sx + 190} ${sy}, 516 ${ty}, 716 ${ty}`}
-              fill="none"
-              strokeLinecap="round"
-              stroke={s.stroke}
-              strokeWidth={s.width}
-              strokeDasharray={s.dash}
-            />
-          );
-        })}
-        {dashed && (
-          <>
-            <path
-              d="M468 86 q 26 10 34 40"
-              fill="none"
-              stroke="#5A5A5A"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            <path
-              d="M494 118 l 8 8 l 3 -11"
-              fill="none"
-              stroke="#5A5A5A"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
-      </svg>
-      <div
-        className="ss-pinnote src flex-col !items-stretch justify-center gap-2.5 !px-5 !py-4"
-        style={{ left: 40, top: sy - 142, width: 300, height: 284 }}
-      >
-        <span className="flex flex-col gap-0.5">
-          <span className="ss-hand !text-[22px] !font-bold !text-ink">
-            {t('dashboard.board.source')}
-          </span>
-          <span className="font-mono text-[11.5px] text-ink-3 truncate">{data.source}</span>
-        </span>
-        <span className="flex flex-col gap-[7px]">
-          {counts.map(({ kind, icon: Icon, value, label, to }) => (
-            <Link key={kind} to={to} className="flex items-center gap-[9px]">
-              <span className={`ss-cat sm ${kind}`}>
-                <Icon size={14} />
-              </span>
-              <b className="w-[26px]">{value}</b>
-              <span className="text-[13px] text-ink-2">{label}</span>
-            </Link>
-          ))}
-        </span>
-      </div>
-      <span className="ss-pin blue" style={{ left: sx - 7, top: sy - 7 }} />
-      {targets.map((tgt, i) => {
-        const y = 24 + i * 66;
-        const h = healths[i];
-        return (
-          <span key={tgt.name}>
-            <Link
-              to={`/targets/${encodeURIComponent(tgt.name)}`}
-              className={`ss-pinnote ${h.kind === 'off' ? 'off' : ''}`}
-              style={{ left: 716, top: y, width: 324, height: 54 }}
-            >
-              <AgentIcon target={tgt.name} size={20} />
-              <span className="flex flex-col min-w-0 flex-1 gap-px">
-                <span className="font-semibold">{tgt.name}</span>
-                <span className="font-mono text-[11.5px] text-ink-3 truncate">{tgt.path}</span>
-              </span>
-              <span className={`ss-st ${h.kind}`}>{h.label}</span>
-            </Link>
-            <span
-              className={`ss-pin ${h.kind === 'off' ? 'off' : ''}`}
-              style={{ left: 709, top: y + 20 }}
-            />
-          </span>
-        );
-      })}
-      {dashed && (
-        <span className="ss-hand absolute -rotate-3" style={{ left: 372, top: 44 }}>
-          {t('dashboard.board.dashed')}
-        </span>
-      )}
-      <span className="ss-hand absolute -rotate-[1.5deg]" style={{ left: 60, top: sy + 149 }}>
-        {t('dashboard.board.caption')}
-      </span>
     </div>
   );
 }
@@ -492,7 +459,7 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
         toast(t(plural('update.hero.failedChecks', failed), { count: failed }), 'warning');
       } else if (
         !res.tracked_repos.some((r) => r.status === 'behind') &&
-        !res.skills.some((s) => s.status === 'update_available' || s.status === 'modified')
+        !res.skills.some((s) => ['update_available', 'modified', 'stale'].includes(s.status))
       ) {
         toast(t('dashboard.updates.allUpToDate'), 'success');
       }
@@ -550,6 +517,18 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
         title: t('dashboard.attention.updates', { count: names.length }),
         sub: names.join(', '),
         action: t('dashboard.trackedRepos.update'),
+        to: '/skills?tab=updates',
+      });
+    }
+    const stale = check.skills.filter((s) => s.status === 'stale').map((s) => s.name);
+    if (stale.length > 0) {
+      rows.push({
+        key: 'stale',
+        kind: 'warn',
+        icon: Trash2,
+        title: t('update.stale.title', { count: stale.length }),
+        sub: stale.join(', '),
+        action: t('dashboard.attention.review'),
         to: '/skills?tab=updates',
       });
     }

@@ -121,7 +121,7 @@ func reviewMCPMutations(service *mcp.Service, mutations []mcp.Mutation, o mcpOpt
 		return err
 	}
 	if o.dryRun {
-		if p.Blocked {
+		if p.Blocked && !p.SaveOnly {
 			return fmt.Errorf("MCP conflicts found; no files changed")
 		}
 		return nil
@@ -172,7 +172,7 @@ func reviewMCPMutations(service *mcp.Service, mutations []mcp.Mutation, o mcpOpt
 const mcpStopManaging = "Stop managing"
 
 func mcpRemoveWizard(service *mcp.Service, o mcpOptions, prompts mcpPrompts) error {
-	source, err := mcp.LoadSource(service.ConfigPath)
+	source, err := mcp.LoadSourceForEdit(service.ConfigPath)
 	if err != nil {
 		return err
 	}

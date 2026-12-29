@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**逐 Agent 的 targets:** 可选的 `targets` 列表将某个 agent 限定同步到列出的 Targets(别名如 `claude-code` 会匹配 `claude`)。省略它则会同步到所有地方。其他 frontmatter 字段会被原样传递——skillshare 不会在工具之间转换它们,除非该 target 使用了 [extension](#extensions),因此为某个 harness 编写的 agent 可能无法被另一个 harness 理解。使用 `targets` 可以让同一个 agent 的多个逐 harness 变体并存(例如带有 `targets: [claude]` 的 `reviewer.md` 和带有 `targets: [opencode]` 的 `reviewer-opencode.md`)。
+**逐 Agent 的 targets:** 可选的 `targets` 名称或列表将某个 agent 限定同步到列出的 Targets(别名如 `claude-code` 会匹配 `claude`)。其他 target 只有在当前同步的模式(project 或 global)下,默认 agents 文件夹与列出的 target 相同时才会匹配;仅 skills 文件夹相同不算。省略它则会同步到所有地方。其他 frontmatter 字段会被原样传递——skillshare 不会在工具之间转换它们,除非该 target 使用了 [extension](#extensions),因此为某个 harness 编写的 agent 可能无法被另一个 harness 理解。使用 `targets` 可以让同一个 agent 的多个逐 harness 变体并存(例如带有 `targets: claude` 的 `reviewer.md` 和带有 `targets: [opencode]` 的 `reviewer-opencode.md`)。
 
 **命名规则:**
 - 文件名决定 agent 名称:`tutor.md` = "tutor"
@@ -169,6 +169,8 @@ targets:
 - 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。记录在 `.skillshare-manifest.json` 中的先前转换结果，以及 merge 模式留下的指向 agents source 的链接会被删除。其他文件会保留，例如你自己编写或修改过的文件，或由不做记录的旧版本生成的转换结果。
 
 Web dashboard 会从 target 的 **Agents** 标签页设置这项。
+
+如果 Agent 的 `tools` 是文本或列表（例如 `tools: Read, Grep`），OpenCode 可能无法启动。未配置扩展时，merge 和 copy 会发出警告，跳过该 Agent 到 OpenCode 的同步。`tools` 是映射或未设置的 Agent 仍会同步。symlink 模式会保持整个文件夹不变。如果现有链接已包含不兼容的文件，请改用 merge 或 copy 后重新同步。
 
 **`opencode-agents`** 会把 Claude 风格的 agents 转换成 [OpenCode](https://opencode.ai/docs/agents/) 格式。它只保留 OpenCode 文档列出的字段（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`），缺少 `mode` 时补上 `mode: subagent`。不是 `provider/model-id` 格式的 `model` 会被丢弃，缺少 `description` 则会失败。设置了 Claude `tools:`、`disallowedTools:` 或 `permissionMode:` 的 agent 会直接失败而不是靠猜：请另写一份使用 `permission:` 并加上 `targets: [opencode]` 的 OpenCode 版本。
 
@@ -317,4 +319,39 @@ skillshare sync -p
 ```
 
 Project agent source:`.skillshare/agents/`
-已安装的 agents(tracked)会被记录在 `.metadata.json` 中,并创建 `.gitignore` 条目,与 tracked skills 相同。
+
+### 与团队共享 project agents {#share-project-agents}
+
+提交 `.skillshare/`。其中有两个文件描述已安装的 agents，两者都由 skillshare 写入：
+
+- `.skillshare/config.yaml` 在 `agents:` 下列出每个已安装的 agent 及其来源。
+- `.skillshare/agents.lock.json` 记录每个 agent 的版本。它与只存放 Skill 的 `skills.lock.json` 分开。
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+队友 clone project 之后得到的内容：
+
+| Agent | 随 Git 取得 | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| 你自己的 `.md` 文件 | 是 | 无事可做；它不在列表中 |
+| 已安装的 agent | 是 | 仅当文件缺失时安装。`check agents -p` 和 `update agents --all -p` 可用 |
+| Tracked agent repo | 否，它有一行 `.gitignore` | 按锁定的 commit clone，或把已安装的 clone 移到该 commit |
+
+`update agents --all -p` 移动锁定的版本，`uninstall agents -p` 移除条目和版本。团队对已安装 agent 所做的编辑会保留：`update` 不会动该文件，加上 `--merge` 会把 upstream 的变更合并进去。仪表板的 Force 则会覆盖编辑。
+
+从你机器上的绝对路径安装的 agent 不会列出，因为队友没有那个文件夹。
+
+队友移除某个 agent repo 后，你的副本会一直保留到你卸载它。`install -p` 会指出它的名称，并且不会再把它列回去。
+
+:::note 同时与 v0.38.10 或更早版本一起使用的 project
+那些版本不认识 `agents:`，每次保存 `config.yaml` 时都会丢掉这个列表。当整个列表缺失时，`skillshare install -p` 和 `skillshare update agents --all -p` 会根据 `agents.lock.json`、`.skillshare/agents/.gitignore` 和 agent 文件重新写入，并告知你。没有任何地方记录来源的 repo 则只会指出名称：请从它的来源重新安装，或用 `skillshare uninstall agents <name> -p` 移除。
+:::
+
+在 Global mode 中,`skillshare install -g` 会安装已记录但缺少的 agents 和 tracked agent repo:参见 [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)。

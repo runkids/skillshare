@@ -190,6 +190,11 @@ func TestDiscover_AgentPluginsSpecOnly(t *testing.T) {
 		t.Fatalf("expected root mcp.json args (not vendor .mcp.json), got %v", awsCore.MCPServers[0].Server.Args)
 	}
 
+	if !slices.ContainsFunc(awsCore.Skipped, func(sk SkippedItem) bool {
+		return sk.Kind == "file" && sk.Name == ".mcp.json" && strings.Contains(sk.Reason, "root mcp.json")
+	}) {
+		t.Fatalf("missing skipped vendor manifest: %+v", awsCore.Skipped)
+	}
 	var skippedLocalHelper, skippedExt bool
 	for _, sk := range awsCore.Skipped {
 		if sk.Kind == "mcp" && sk.Name == "local-helper" && strings.Contains(sk.Reason, "PLUGIN_ROOT") {

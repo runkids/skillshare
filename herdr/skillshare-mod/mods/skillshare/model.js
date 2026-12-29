@@ -156,12 +156,14 @@ export function mergeMetadata(base, ours, theirs) {
   if (Object.keys(accepted).length) merged.audit_accepted = accepted; else delete merged.audit_accepted;
   // Target choices merge per key like entries; changed on both sides, the remote choice stands.
   // An empty list is a value.
-  const bl = b.target_overrides ?? {}, ol = o.target_overrides ?? {}, tl = th.target_overrides ?? {}, out = {};
-  for (const [key, remote] of Object.entries(tl)) if (key in ol || !same(remote, bl[key])) out[key] = remote;
-  for (const [key, mine] of Object.entries(ol)) {
-    if (!same(mine, bl[key]) && (!(key in tl) || same(tl[key], bl[key]))) out[key] = mine;
+  for (const field of ["target_overrides", "installed_targets"]) {
+    const bl = b[field] ?? {}, ol = o[field] ?? {}, tl = th[field] ?? {}, out = {};
+    for (const [key, remote] of Object.entries(tl)) if (key in ol || !same(remote, bl[key])) out[key] = remote;
+    for (const [key, mine] of Object.entries(ol)) {
+      if (!same(mine, bl[key]) && (!(key in tl) || same(tl[key], bl[key]))) out[key] = mine;
+    }
+    if (Object.keys(out).length) merged[field] = out; else delete merged[field];
   }
-  if (Object.keys(out).length) merged.target_overrides = out; else delete merged.target_overrides;
   return JSON.stringify(merged, null, 2) + "\n";
 }
 

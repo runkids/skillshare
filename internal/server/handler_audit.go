@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
@@ -624,26 +625,19 @@ func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) auditPolicy() audit.Policy {
-	var in audit.PolicyInputs
-	in.ConfigThreshold = s.cfg.Audit.BlockThreshold
-	in.ConfigProfile = s.cfg.Audit.Profile
-	in.ConfigDedupe = s.cfg.Audit.DedupeMode
-	in.ConfigAnalyzers = s.cfg.Audit.EnabledAnalyzers
-	if s.IsProjectMode() && s.projectCfg != nil {
-		if s.projectCfg.Audit.BlockThreshold != "" {
-			in.ConfigThreshold = s.projectCfg.Audit.BlockThreshold
-		}
-		if s.projectCfg.Audit.Profile != "" {
-			in.ConfigProfile = s.projectCfg.Audit.Profile
-		}
-		if s.projectCfg.Audit.DedupeMode != "" {
-			in.ConfigDedupe = s.projectCfg.Audit.DedupeMode
-		}
-		if len(s.projectCfg.Audit.EnabledAnalyzers) > 0 {
-			in.ConfigAnalyzers = s.projectCfg.Audit.EnabledAnalyzers
-		}
+	var ac config.AuditConfig
+	if s.cfg != nil {
+		ac = s.cfg.Audit
 	}
-	return audit.ResolvePolicy(in)
+	if s.IsProjectMode() && s.projectCfg != nil {
+		ac = s.projectCfg.Audit.WithFallback(ac)
+	}
+	return audit.ResolvePolicy(audit.PolicyInputs{
+		ConfigThreshold: ac.BlockThreshold,
+		ConfigProfile:   ac.Profile,
+		ConfigDedupe:    ac.DedupeMode,
+		ConfigAnalyzers: ac.EnabledAnalyzers,
+	})
 }
 
 func (s *Server) auditThreshold() string {
@@ -748,14 +742,10 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
 	projectRoot := s.projectRoot
-	auditCfg := s.cfg.Audit
-	if s.IsProjectMode() {
-		auditCfg = s.projectCfg.Audit
-	}
+	policy := s.auditPolicy()
 	s.mu.RUnlock()
 
 	isProjectMode := projectRoot != ""
-	policy := audit.ResolvePolicy(audit.PolicyInputs{ConfigProfile: auditCfg.Profile, ConfigThreshold: auditCfg.BlockThreshold, ConfigDedupe: auditCfg.DedupeMode})
 
 	var rules []audit.CompiledRule
 	var err error

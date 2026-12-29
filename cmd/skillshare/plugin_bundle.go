@@ -335,9 +335,11 @@ func runPluginUnpack(args []string) error {
 						filtered = append(filtered, p)
 					}
 				}
-				if len(filtered) > 0 {
-					disc.Plugins = filtered
+				if len(filtered) == 0 {
+					_, err := bundle.SelectPlugin(disc.Plugins, o.plugin)
+					return err
 				}
+				disc.Plugins = filtered
 			}
 			if o.json {
 				return json.NewEncoder(os.Stdout).Encode(disc)
@@ -346,6 +348,11 @@ func runPluginUnpack(args []string) error {
 			return nil
 		}
 		if !interactive {
+			if o.plugin != "" {
+				if _, err := bundle.SelectPlugin(disc.Plugins, o.plugin); err != nil {
+					return err
+				}
+			}
 			return formatSelectionRequiredError(disc, o.plugin)
 		}
 		pluginName, sSel, mSel, cancelled, pickErr := interactiveUnpackSelection(disc, o.plugin, o.mcpTargets)
@@ -431,17 +438,11 @@ func interactiveUnpackSelection(disc *bundle.Discovery, requestedPlugin string, 
 
 	var chosen bundle.PluginInfo
 	if requestedPlugin != "" {
-		found := false
-		for _, p := range candidates {
-			if p.Name == requestedPlugin {
-				chosen = p
-				found = true
-				break
-			}
+		p, err := bundle.SelectPlugin(disc.Plugins, requestedPlugin)
+		if err != nil {
+			return "", nil, nil, false, err
 		}
-		if !found {
-			return "", nil, nil, false, fmt.Errorf("plugin %q not found in source", requestedPlugin)
-		}
+		chosen = *p
 	} else if len(candidates) == 1 {
 		chosen = candidates[0]
 	} else {

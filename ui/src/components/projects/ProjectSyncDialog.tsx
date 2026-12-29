@@ -14,11 +14,10 @@ import SyncResultList, { SyncUpToDate } from '../SyncResultList';
 import {
   countChanges,
   extraGroups,
-  HOOKS_CHANGED,
   reviewSyncConfig,
-  MCP_CHANGED,
   otherWarnings,
   resourceGroups,
+  runErrorText,
   runSync,
   type SyncFailure,
 } from '../sync/syncView';
@@ -124,14 +123,7 @@ export default function ProjectSyncDialog({ open, onClose, project, targets }: P
       setExtraWarnings(extrasWarned);
       setHookWarnings(hooksWarned);
     } catch (err) {
-      const message = (err as Error).message;
-      setError(
-        message === MCP_CHANGED
-          ? t('sync.mcpChanged')
-          : message === HOOKS_CHANGED
-            ? t('sync.hooksChanged')
-            : message,
-      );
+      setError(runErrorText(t, err));
     } finally {
       setRunning(false);
       void invalidate(queryClient, 'projectSynced');

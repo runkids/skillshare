@@ -29,11 +29,17 @@ skillshare push --dry-run        # 미리보기
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Git에서 추적하지 않는 `.skillignore.local`과 `.agentignore.local`은 로컬에 남습니다. 이미 추적하는 파일의 변경은 포함됩니다. 미리 보기 전에도 병합 충돌을 해결하세요.
+
+Skillshare는 Python 캐시(`__pycache__/`, `*.pyc`)를 경고 없이 제외합니다. 다음 커밋에서 이 패턴에 해당하는 일반 파일의 추적을 중단하고 로컬 사본은 유지합니다. 다른 컴퓨터에서 pull할 때 사본이 삭제될 수 있습니다.
+
+Git이 스킬 폴더에서 추적하지 않는 파일을 무시하면 미리 보기에서도 경고에 경로가 최대 5개까지 표시됩니다. 이 파일은 로컬에만 남습니다. 다른 컴퓨터에서도 필요하다면 스킬의 `.gitignore`와 Git 전역 무시 규칙을 확인하세요.
 
 ## 옵션
 
@@ -90,6 +96,8 @@ skillshare push --dry-run
 ```
 
 ## 충돌 처리
+
+Git이 `fetch first` 또는 `non-fast-forward`를 표시하면 원격의 새 커밋을 먼저 가져오세요. `[remote rejected]`가 표시되면 오류 위에 있는 서버의 설명을 확인하세요. 풀을 실행해도 브랜치 보호 규칙이나 파일 크기 제한은 해제되지 않습니다.
 
 remote에 더 새로운 커밋이 있는 경우:
 

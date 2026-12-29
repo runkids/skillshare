@@ -116,7 +116,8 @@ export default function NewSharedDialog({
     if (step.note === 'block') return t('instructions.plan.block');
     if (step.note === 'import')
       return t(tg.exists ? 'instructions.new.how.import' : 'instructions.new.how.newImport');
-    if (!tg.exists) return t(`instructions.new.how.${fileLinks ? 'link' : 'copy'}`);
+    if (!tg.exists)
+      return t(`instructions.new.how.${fileLinks && step.note === 'link' ? 'link' : 'copy'}`);
     const lines = count(tg.name);
     return lines === undefined
       ? t('instructions.new.how.replaceOwn')
@@ -346,28 +347,33 @@ export default function NewSharedDialog({
                     key={tg.name}
                     className={`ss-r !min-h-14 !gap-3 ${focus === tg.name ? 'sel' : ''}`}
                   >
-                    <Checkbox
-                      hideLabel
-                      label={tg.name}
-                      checked={picked(tg)}
-                      disabled={saving || held(tg) || tg.name === from}
-                      onChange={(on) => {
-                        setPicks((prev) => ({ ...prev, [tg.name]: on }));
-                        setFocus(tg.name);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-3 text-start"
-                      title={fileName(tg.path)}
-                      onClick={() => setFocus(tg.name)}
-                    >
-                      <AgentTile target={tg.name} />
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate text-[13px] font-semibold">{tg.name}</span>
-                        <span className="text-[12px] text-ink-3">{how(tg)}</span>
-                      </span>
-                    </button>
+                    <span className="ss-first">
+                      <Checkbox
+                        hideLabel
+                        label={tg.name}
+                        className="ss-lead"
+                        checked={picked(tg)}
+                        disabled={saving || held(tg) || tg.name === from}
+                        onChange={(on) => {
+                          setPicks((prev) => ({ ...prev, [tg.name]: on }));
+                          setFocus(tg.name);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="ss-first text-start"
+                        title={fileName(tg.path)}
+                        onClick={() => setFocus(tg.name)}
+                      >
+                        <span className="ss-lead">
+                          <AgentTile target={tg.name} />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate text-[13px] font-semibold">{tg.name}</span>
+                          <span className="text-[12px] text-ink-3">{how(tg)}</span>
+                        </span>
+                      </button>
+                    </span>
                   </div>
                 ))}
               </div>

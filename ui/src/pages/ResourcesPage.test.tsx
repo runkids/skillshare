@@ -432,6 +432,27 @@ describe('Uninstall a package', () => {
       }),
     );
   });
+
+  it('sends the repo of an agent that came with one', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: ['reviewer', 'tutor'].map((name) =>
+        at(`_org/${name}.md`, { name, kind: 'agent', isInRepo: true, repoPath: '_org' }),
+      ),
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    mount('agent');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'reviewer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Whole repo · 2 agents');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    await waitFor(() =>
+      expect(api.batchUninstall).toHaveBeenCalledWith({
+        names: ['_org'],
+        kind: 'agent',
+        force: false,
+      }),
+    );
+  });
 });
 
 describe('Select a group', () => {
@@ -487,6 +508,45 @@ describe('Select a group', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all in Local' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all in Local' }));
     expect(await uninstallSelected()).toEqual(['gamma']);
+  });
+});
+
+describe('Agents that share a flat name', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    const agent = (name: string, relPath: string) =>
+      at(relPath, { name, kind: 'agent', flatName: 'team__guide.md' });
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [agent('nested', 'team/guide.md'), agent('literal', 'team__guide.md')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 0 });
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as unknown as Awaited<
+      ReturnType<typeof api.getSyncMatrix>
+    >);
+    vi.mocked(api.batchUninstall).mockResolvedValue({
+      results: [],
+      summary: { succeeded: 1, failed: 0 },
+    });
+  });
+
+  it('uninstalls only the one whose box is ticked', async () => {
+    mount('agent');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'nested' }));
+    expect(screen.getByRole('checkbox', { name: 'literal' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    await waitFor(() =>
+      expect(api.batchUninstall).toHaveBeenCalledWith({
+        names: ['team/guide.md'],
+        kind: 'agent',
+        force: false,
+      }),
+    );
   });
 });
 

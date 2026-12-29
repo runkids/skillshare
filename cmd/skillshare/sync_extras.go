@@ -15,6 +15,7 @@ import (
 )
 
 type syncExtrasJSONOutput struct {
+	Warnings []string              `json:"warnings,omitempty"`
 	Extras   []syncExtrasJSONEntry `json:"extras"`
 	Duration string                `json:"duration"`
 }
@@ -83,6 +84,12 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if _, _, err := config.ValidateConfigForSync(cfg); err != nil {
 		return err
 	}
+	warnings := cfg.UnknownKeyWarnings()
+	if !partOfAll && !jsonOutput {
+		for _, warning := range warnings {
+			ui.Warning("%s", warning)
+		}
+	}
 	// Top-level extras, then those declared inside projects.
 	extras := cfg.EffectiveExtras()
 	if len(extras) == 0 {
@@ -90,7 +97,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		removeEmptyDir(config.ExtrasParentDir(cfg.EffectiveSkillsSource()))
 
 		if jsonOutput {
-			return writeJSON(&syncExtrasJSONOutput{Extras: []syncExtrasJSONEntry{}, Duration: formatDuration(start)})
+			return writeJSON(&syncExtrasJSONOutput{Extras: []syncExtrasJSONEntry{}, Warnings: warnings, Duration: formatDuration(start)})
 		}
 		if partOfAll {
 			return nil
@@ -136,6 +143,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 		AgentTargetPaths: agentTargetPaths,
 	}
 
+	opts.CheckDir = config.NewExtraDirectoryCheck(extras, source, opts.ResolvePath)
 	for _, extra := range extras {
 		extraSource := source(extra)
 
@@ -179,6 +187,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 	if jsonOutput {
 		output := syncExtrasJSONOutput{
 			Extras:   jsonEntries,
+			Warnings: warnings,
 			Duration: formatDuration(start),
 		}
 		if err := writeJSON(&output); err != nil {
@@ -286,8 +295,12 @@ func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool,
 		AgentTargetPaths: agentTargetPaths,
 	}
 
+	source := func(e config.ExtraConfig) string {
+		return config.ResolveExtrasSourceDirProject(e, projCfg.EffectiveExtrasSource(cwd), cwd)
+	}
+	opts.CheckDir = config.NewExtraDirectoryCheck(projCfg.Extras, source, opts.ResolvePath)
 	for _, extra := range projCfg.Extras {
-		extraSource := config.ResolveExtrasSourceDirProject(extra, projCfg.EffectiveExtrasSource(cwd), cwd)
+		extraSource := source(extra)
 
 		run := sync.RunExtraTargets(extra, extraSource, opts)
 		if run.SourceMissing {
@@ -391,7 +404,7 @@ func syncVerb(mode string) string {
 // plus an error counting failures as `sync extras` does.
 // Used by sync --all --json to merge extras into the skills JSON output.
 // agentTargetPaths is used to skip extras "agents" targets that overlap with the agents sync system.
-func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool) ([]syncExtrasJSONEntry, error) {
+func runExtrasSyncEntries(extras []config.ExtraConfig, namePrefix string, sourceFunc func(config.ExtraConfig) string, dryRun, force bool, projectRoot string, agentTargetPaths map[string]bool) ([]syncExtrasJSONEntry, error) {
 	// Resolve the per-target transform extension so --all --json applies
 	// it like a normal sync instead of copying files verbatim.
 	extDir := globalExtensionsDir()
@@ -405,6 +418,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 		Force:       force,
 		ProjectRoot: projectRoot,
 		ResolvePath: resolvePath,
+		CheckDir:    config.NewExtraDirectoryCheck(extras, sourceFunc, resolvePath),
 		ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) {
 			return resolveExtension(ext, extDir)
 		},
@@ -414,6 +428,9 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, sourceFunc func(config.Ex
 	var totals extrasSyncTotals
 	entries := make([]syncExtrasJSONEntry, 0, len(extras))
 	for _, extra := range extras {
+		if !strings.HasPrefix(extra.Name, namePrefix) {
+			continue
+		}
 		entry := syncExtrasJSONEntry{Name: extra.Name}
 		run := sync.RunExtraTargets(extra, sourceFunc(extra), opts)
 		if run.SourceMissing {

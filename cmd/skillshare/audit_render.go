@@ -230,12 +230,12 @@ func printSkillResult(result *audit.Result, kind resourceKindFilter, elapsed tim
 		if meta := findingMetaCLI(f); meta != "" {
 			ui.Note(meta)
 		}
-		ui.Note(fmt.Sprintf("%q", f.Snippet))
+		ui.Note(audit.QuoteSnippet(f.Snippet))
 		if note := audit.SeverityContextNote(f.SeverityContext); note != "" {
 			ui.Note(note)
 		}
 		for _, rel := range f.RelatedLocations {
-			ui.Note(fmt.Sprintf("related %s at %s:%d: %q", rel.Kind, rel.File, rel.Line, rel.Snippet))
+			ui.Note(fmt.Sprintf("related %s at %s:%d: %s", rel.Kind, rel.File, rel.Line, audit.QuoteSnippet(rel.Snippet)))
 		}
 		if f.Acknowledged {
 			ui.Note(acceptedFindingNote)
@@ -471,7 +471,7 @@ func printAuditHelp() {
 			{"--respect-accepted", "Do not fail on findings accepted with --force or\non the dashboard; they are shown as accepted"},
 			{"--profile <p>", "Audit profile preset: default, strict, permissive"},
 			{"--dedupe <mode>", "Dedup mode: legacy, global (default)"},
-			{"--analyzer <id>", "Only run specified analyzer (repeatable)\nIDs: static, dataflow, tier, integrity, structure, cross-skill"},
+			{"--analyzer <id>", "Only run specified analyzer (repeatable)\nIDs: static, dataflow, tier, integrity, metadata, structure, cross-skill"},
 			{"--format <f>", "Output format: text (default), json, sarif, markdown"},
 			{"--json", "Output JSON (deprecated: use --format json)"},
 			{"-q, --quiet", "Only show skills with findings + summary (skip clean ✓ lines)"},

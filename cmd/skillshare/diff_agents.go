@@ -37,12 +37,12 @@ func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.
 			continue
 		}
 
-		r := computeAgentDiff(entry.Name, agentPath, agentsSource, entry.AgentsConfig(), agents)
+		r := computeAgentDiff(entry.Name, agentPath, agentsSource, projectExtensionsDir(root), entry.AgentsConfig(), agents)
 		results = append(results, r)
 	}
 
 	if opts.jsonOutput {
-		return diffOutputJSON(results, start)
+		return diffOutputJSON(results, nil, start, opts.scopeFlag)
 	}
 
 	if len(results) == 0 {
@@ -72,12 +72,12 @@ func diffGlobalAgents(cfg *config.Config, targetName string, opts diffRenderOpts
 			continue
 		}
 
-		r := computeAgentDiff(name, agentPath, agentsSource, tc.AgentsConfig(), agents)
+		r := computeAgentDiff(name, agentPath, agentsSource, globalExtensionsDir(), tc.AgentsConfig(), agents)
 		results = append(results, r)
 	}
 
 	if opts.jsonOutput {
-		return diffOutputJSON(results, start)
+		return diffOutputJSON(results, nil, start, opts.scopeFlag)
 	}
 
 	if len(results) == 0 {
@@ -107,7 +107,7 @@ func mergeAgentDiffsGlobal(cfg *config.Config, results []targetDiffResult, targe
 		if agentPath == "" {
 			continue
 		}
-		agentResults = append(agentResults, computeAgentDiff(name, agentPath, agentsSource, tc.AgentsConfig(), agents))
+		agentResults = append(agentResults, computeAgentDiff(name, agentPath, agentsSource, globalExtensionsDir(), tc.AgentsConfig(), agents))
 	}
 
 	return mergeAgentResults(results, agentResults)
@@ -137,7 +137,7 @@ func mergeAgentDiffsProject(root string, results []targetDiffResult, targetName 
 		if agentPath == "" {
 			continue
 		}
-		agentResults = append(agentResults, computeAgentDiff(entry.Name, agentPath, agentsSource, entry.AgentsConfig(), agents))
+		agentResults = append(agentResults, computeAgentDiff(entry.Name, agentPath, agentsSource, projectExtensionsDir(root), entry.AgentsConfig(), agents))
 	}
 
 	return mergeAgentResults(results, agentResults)
@@ -177,19 +177,23 @@ func mergeAgentResults(skillResults, agentResults []targetDiffResult) []targetDi
 // agents' frontmatter targets first, and a target with an extension compares
 // the converted outputs recorded in its manifest. sourceDir is the agents
 // source, which decides whether sync would prune an orphan link.
-func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) targetDiffResult {
+func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac config.ResourceTargetConfig, agents []resource.DiscoveredResource) targetDiffResult {
 	r := targetDiffResult{
 		name:   targetName,
-		mode:   "merge",
+		mode:   sync.EffectiveAgentMode(ac.Mode),
 		synced: true,
 	}
-
-	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
-		r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: sync.FolderLinkReason, isSync: true}}
-		r.syncCount, r.synced = 1, false
+	if err := sync.CheckAgentsSource(sourceDir); err != nil {
+		r.items = []copyDiffEntry{{action: "skip", name: "(agents source)", kind: "agent", reason: err.Error()}}
+		r.synced = false
 		return r
 	}
+
 	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {
+			r.items = []copyDiffEntry{{action: "skip", name: "(entire directory)", kind: "agent", reason: warning}}
+			return r
+		}
 		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
 			r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: reason, isSync: true}}
 			r.syncCount, r.synced = 1, false
@@ -200,14 +204,29 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		}
 	}
 
+	allAgents := agents
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {
-		agents = sync.FilterAgentsByTarget(resource.ActiveAgents(agents), targetName) // invalid include/exclude: sync reports it
+		agents, _ = sync.SelectTargetAgents(resource.ActiveAgents(agents), targetName, ac) // invalid include/exclude: sync reports it
 	}
 
+	if conflicts := sync.AgentTargetCollisions(agents, ac, extensionsDir); len(conflicts) > 0 {
+		for _, c := range conflicts {
+			r.items = append(r.items, copyDiffEntry{action: "skip", name: c.FlatName, kind: "agent", reason: c.Error()})
+		}
+		r.synced = false
+		return r
+	}
+	if sync.LeftSymlinkMode(ac.Mode, targetDir, sourceDir) {
+		r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: sync.FolderLinkReason, isSync: true}}
+		r.syncCount, r.synced = 1, false
+		return r
+	}
+
+	kept := sync.AgentsToKeep(agents, allAgents)
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, agents)
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, kept)
 		for i, a := range agents {
 			if !synced[i] {
 				r.items = append(r.items, copyDiffEntry{
@@ -337,7 +356,10 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 	}
 
 	// Extra in target (orphans)
-	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, agents)
+	for _, a := range kept[len(agents):] {
+		expected[a.FlatName] = a
+	}
+	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, kept)
 	disabled := sync.DisabledAgentCheck(sourceDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; !ok {

@@ -60,6 +60,61 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
+  it.each([false, true])('keeps edited copies comparable with force=%s', (force) => {
+    const rows = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            {
+              skill: 'one',
+              action: 'skip',
+              reason: 'edited copy or unverifiable contents (sync --force to replace)',
+            },
+            { skill: 'other', action: 'skip', reason: 'local copy (sync --force to replace)' },
+          ],
+        },
+      ],
+      [target('codex', 'copy')],
+      new Set(['skill']),
+      force,
+    ).groups[0].rows;
+    expect(rows[0]).toMatchObject({ diff: 'one', counts: force, edited: true });
+    expect(rows[1].diff).toBeUndefined();
+  });
+  it.each([false, true])('only removes edited copies without a source with force=%s', (force) => {
+    const rows = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            {
+              skill: 'one',
+              action: 'skip',
+              reason: 'edited copy or unverifiable contents (sync --force to remove)',
+            },
+          ],
+        },
+      ],
+      [target('codex', 'copy')],
+      new Set(['skill']),
+      force,
+    ).groups[0].rows;
+    expect(rows[0]).toMatchObject({ icon: force ? 'remove' : 'kept', counts: force, edited: true });
+  });
+  it('counts the rename but keeps local edits unless force is selected', () => {
+    const reason =
+      'renamed from old (target naming changed), edited copy or unverifiable contents (sync --force to replace)';
+    const row = (force: boolean) =>
+      resourceGroups(
+        [{ target: 'codex', items: [{ skill: 'new', action: 'update', reason }] }],
+        [target('codex', 'copy')],
+        new Set(['skill']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ counts: true, edited: true, text: null, detail: reason });
+    expect(row(true)).toMatchObject({ counts: true, edited: true, text: 'sync.row.forceReplace' });
+  });
   it('offers the changes for each skill or agent copy whose content changed', () => {
     const groups = resourceGroups(
       [
@@ -100,6 +155,15 @@ describe('resourceGroups', () => {
       groups[0].rows[0].detail,
     ]).toEqual([0, '_repo/skills/claude/fix', 'sync.skipped.ambiguousVariant', undefined]);
   });
+  it('shows an unreadable manifest as a problem force cannot fix', () => {
+    const reason = 'failed to read manifest: permission denied';
+    const diffs: DiffTarget[] = [
+      { target: 'claude', items: [{ skill: '(sync manifest)', action: 'skip', reason }] },
+    ];
+    const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), true);
+    const { text, detail, counts } = groups[0].rows[0];
+    expect([text, detail, counts, countEdited(groups)]).toEqual([null, reason, false, 0]);
+  });
   it('counts the skills of an empty source folder only when force removes them', () => {
     const reason = 'kept 2 skills from /src/nas, which is empty';
     const diffs: DiffTarget[] = [
@@ -113,6 +177,25 @@ describe('resourceGroups', () => {
     expect([row(false), row(true)]).toEqual([
       ['nas', 'kept', 'sync.row.emptyFolder', false, 1],
       ['nas', 'remove', 'sync.row.forceEmptyFolder', true, 1],
+    ]);
+  });
+  it('keeps the skills of an unreadable source folder with force too', () => {
+    const reason = 'kept 2 skills from /src/nas, which cannot be read';
+    const diffs: DiffTarget[] = [
+      {
+        target: 'claude',
+        items: [{ skill: '(unreadable source folder)', action: 'skip', reason }],
+      },
+    ];
+    const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), true);
+    const { name, icon, text, detail, counts } = groups[0].rows[0];
+    expect([name, icon, text, detail, counts, countEdited(groups)]).toEqual([
+      'nas',
+      'kept',
+      'sync.row.unreadableFolder',
+      reason,
+      false,
+      0,
     ]);
   });
   it('names the empty source folder of agents too', () => {
@@ -987,6 +1070,10 @@ describe('failureExplanation', () => {
 
   it('leaves an unknown error unexplained', () => {
     expect(failureExplanation(failure('disk quota exceeded'))).toBeNull();
+  });
+
+  it('does not blame the target for a file in place of the source folder', () => {
+    expect(failureExplanation(failure('agents source is not a directory: /s/agents'))).toBeNull();
   });
 
   describe('hooks', () => {

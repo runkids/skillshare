@@ -18,12 +18,15 @@ export default function OptionList<T extends string>({
   options,
   onChange,
   disabled = false,
+  row = false,
 }: {
   label?: string;
   value: T;
   options: Option<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Two short options, side by side. */
+  row?: boolean;
 }) {
   const id = useId();
   return (
@@ -36,7 +39,7 @@ export default function OptionList<T extends string>({
       <div
         role="radiogroup"
         aria-labelledby={label ? id : undefined}
-        className="ss-list !shadow-none"
+        className={`ss-list !shadow-none ${row ? 'grid grid-cols-2' : ''}`}
       >
         {options.map((option) => {
           const on = option.value === value;
@@ -47,10 +50,10 @@ export default function OptionList<T extends string>({
               role="radio"
               aria-checked={on}
               disabled={disabled || option.disabled}
-              className="ss-r link w-full !items-start !gap-3 !py-3 text-start disabled:opacity-50"
+              className={`ss-r link w-full !items-start !gap-3 !py-3 text-start disabled:opacity-50 ${row ? '!bg-transparent ![border-top:0] [&+button]:![border-inline-start:var(--sep)] focus-visible:!-outline-offset-2' : ''}`}
               onClick={() => onChange(option.value)}
             >
-              <span className={`ss-chk rad mt-0.5 ${on ? 'on' : ''}`} aria-hidden="true" />
+              <span className={`ss-chk rad ${on ? 'on' : ''}`} aria-hidden="true" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
                   {option.label}

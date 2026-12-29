@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, Plus, Search } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryFinding, MemoryNote } from '../../api/memory';
 import { useT } from '../../i18n';
@@ -10,7 +10,7 @@ import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import EmptyState from '../EmptyState';
+import IconButton from '../IconButton';
 import { Input } from '../Input';
 import { PageSkeleton } from '../Skeleton';
 import { useToast } from '../Toast';
@@ -22,6 +22,7 @@ import MemoryBrowser from './MemoryBrowser';
 import MemoryGuidance from './MemoryGuidance';
 import MemoryHandoffs from './MemoryHandoffs';
 import MemoryRecall from './MemoryRecall';
+import { FirstMemory } from './MemoryTools';
 import NoteFixDialog from './NoteFixDialog';
 import OrganizeDialog from './OrganizeDialog';
 import TaskBriefDialog from './TaskBriefDialog';
@@ -48,6 +49,7 @@ export default function MemoryNotes({
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const [refreshes, setRefreshes] = useState(0);
   const [fixing, setFixing] = useState<MemoryFinding | { superseded: MemoryNote } | null>(null);
   const [deleting, setDeleting] = useState<MemoryNote | null>(null);
   const [moving, setMoving] = useState<MemoryNote | null>(null);
@@ -199,10 +201,7 @@ export default function MemoryNotes({
       {/* The notes read before stay: one of them may have a draft in its editor. */}
       {failed}
       {data.initialized && (
-        <MemoryGuidance
-          onConnect={(preselect) => setDialog({ kind: 'connect', preselect })}
-          onTrial={() => setDialog({ kind: 'trial' })}
-        />
+        <MemoryGuidance onConnect={(preselect) => setDialog({ kind: 'connect', preselect })} />
       )}
       {!data.initialized && data.notes.length > 0 && (
         <div className="ss-note inf items-center">
@@ -232,19 +231,7 @@ export default function MemoryNotes({
         </Link>
       )}
       {data.notes.length === 0 && !held ? (
-        <EmptyState
-          icon={BookOpen}
-          title={t('memory.empty')}
-          description={t('memory.emptyHint')}
-          action={
-            !data.initialized && (
-              <Button variant="primary" onClick={() => setDialog({ kind: 'connect' })}>
-                <Plus size={15} />
-                {t('memory.init')}
-              </Button>
-            )
-          }
-        />
+        <FirstMemory onInit={() => setDialog({ kind: 'connect' })} />
       ) : (
         <MemoryBrowser
           notes={data.notes}
@@ -265,16 +252,34 @@ export default function MemoryNotes({
           }}
           onFix={setFixing}
           search={
-            <label className="ss-inp shrink-0 h-[34px] w-full">
-              <Search size={15} className="shrink-0 text-ink-3" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('memory.searchShort')}
-                aria-label={t('memory.search')}
+            <div className="flex shrink-0 items-center gap-1.5">
+              <label className="ss-inp h-[34px] min-w-0 flex-1">
+                <Search size={15} className="shrink-0 text-ink-3" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t('memory.searchShort')}
+                  aria-label={t('memory.search')}
+                />
+              </label>
+              <IconButton
+                icon={
+                  // Half a turn per click: reading the disk is too quick for a spinner to be seen.
+                  <RefreshCw
+                    size={15}
+                    className="transition-[rotate] duration-[430ms] ease-[var(--spring)] motion-reduce:transition-none"
+                    style={{ rotate: `${refreshes * 180}deg` }}
+                  />
+                }
+                label={t('memory.refresh')}
+                title={t('memory.tool.refresh')}
+                onClick={() => {
+                  setRefreshes((n) => n + 1);
+                  void invalidate(queryClient, 'memoryRefreshed');
+                }}
               />
-            </label>
+            </div>
           }
           results={
             query ? <MemoryRecall query={query} notes={data.notes} onOpen={openNote} /> : undefined

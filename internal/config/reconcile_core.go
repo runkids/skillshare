@@ -255,14 +255,14 @@ func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declar
 	}
 }
 
-// keepBelowEmptyFolders retains the records of skills whose nearest folder that
-// still exists is empty: the drive mounted there may not be connected. Uninstall
-// removes both the record and the folders it empties.
-func keepBelowEmptyFolders(walkRoot string, store *install.MetadataStore, live map[string]bool) {
+// keepBelowUnavailableFolders retains the records of skills whose nearest folder
+// that still exists is empty, since the drive mounted there may not be connected,
+// or cannot be read. Uninstall removes both the record and the folders it empties.
+func keepBelowUnavailableFolders(walkRoot string, store *install.MetadataStore, live map[string]bool) {
 	for _, key := range store.List() {
 		entry := store.Get(key)
-		rel := filepath.FromSlash(install.KeyToRelPath(key, entry))
-		if !entry.NotInstalled && utils.EmptyFolderAt(filepath.Join(walkRoot, rel)) != "" {
+		dir := filepath.Join(walkRoot, filepath.FromSlash(install.KeyToRelPath(key, entry)))
+		if !entry.NotInstalled && (utils.EmptyFolderAt(dir) != "" || utils.UnreadableFolderAt(dir) != "") {
 			live[key] = true
 		}
 	}

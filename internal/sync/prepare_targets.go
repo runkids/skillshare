@@ -15,7 +15,7 @@ import (
 // all also holds .agentignore'd agents, including those in ignored folders as
 // the skills ignore stats do, so NewIgnoreReport needs no second scan.
 func DiscoverTargetAgents(source string) (active, all []resource.DiscoveredResource, available bool) {
-	if info, err := os.Stat(source); err == nil && info.IsDir() {
+	if _, err := os.Stat(source); err == nil {
 		all, _ = (resource.AgentKind{}).DiscoverAll(source)
 		if all == nil {
 			// NewIgnoreReport treats nil as a rescan request; preserve an empty snapshot.
@@ -65,19 +65,20 @@ func backupTargetsAt(at time.Time, targets map[string]config.TargetConfig, skill
 	if opts.ProjectMode {
 		skills = false
 	}
-	snapshot := func(failures map[string]error, name, entry, path, source string) {
-		if _, err := backup.CreateInDirAt(dir, entry, path, source, at); err != nil {
-			failures[name] = err
-			warnings = append(warnings, "backup failed for "+entry+": "+err.Error())
+	batch := backup.NewRun(dir, at, true)
+	snapshot := func(failures map[string]error, entry backup.Entry, path, source string) {
+		if _, err := batch.Create(entry, path, source); err != nil {
+			failures[entry.Target] = err
+			warnings = append(warnings, "backup failed for "+entry.Name()+": "+err.Error())
 		}
 	}
 	builtinAgents := opts.BuiltinAgentTargets
 	for name, target := range targets {
 		if skills && target.SkillsConfig().IsEnabled() {
-			snapshot(failed.Skills, name, name, ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource), opts.SkillsSource)
+			snapshot(failed.Skills, backup.SkillsEntry(name), ResolveTargetRoot(target.SkillsConfig().Path, opts.SkillsSource), opts.SkillsSource)
 		}
 		if p := ResolveAgentTargetPath(target, builtinAgents, name, opts.ProjectMode); agents && p != "" {
-			snapshot(failed.Agents, name, name+"-agents", ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource), opts.AgentsSource)
+			snapshot(failed.Agents, backup.AgentsEntry(name), ResolveTargetRoot(resolveTargetPath(opts.ProjectRoot, p), opts.AgentsSource), opts.AgentsSource)
 		}
 	}
 	if _, err := backup.CleanupInDir(dir, opts.Retention); err != nil {

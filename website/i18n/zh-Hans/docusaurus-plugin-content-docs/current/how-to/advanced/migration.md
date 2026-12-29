@@ -358,9 +358,9 @@ cp -r ~/.config/skillshare/skills/deploy-rules .skillshare/skills/
 ### 第 3 步：从 Global 中移除（可选）
 
 ```bash
-skillshare uninstall api-guide
-skillshare uninstall deploy-rules
-skillshare sync   # 清理 Global 符号链接
+skillshare uninstall api-guide -g
+skillshare uninstall deploy-rules -g
+skillshare sync -g   # 清理 Global 符号链接
 ```
 
 ### 第 4 步：Sync 并提交
@@ -412,8 +412,13 @@ skillshare restore cursor
 ### 重新开始
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目标备份不包含 config.yaml。保留原文件，同步前恢复 MCP、钩子、extras 和过滤器设置。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

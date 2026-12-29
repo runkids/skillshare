@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,8 +28,10 @@ func writeMeta(t *testing.T, skillDir string) {
 	if err != nil {
 		t.Fatalf("failed to load metadata: %v", err)
 	}
+	source := t.TempDir()
+	writeSkill(t, source, "", "source", "Source.\n")
 	store.Set(rel, &install.MetadataEntry{
-		Source: "/tmp/fake-source",
+		Source: source,
 		Type:   "local",
 	})
 	if err := store.Save(sourceDir); err != nil {
@@ -1602,7 +1605,7 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 	}{
 		"skill uninstalled": {func(t *testing.T, _ *testutil.Sandbox, _ string, run func(...string) *testutil.Result) {
 			run("uninstall", "team/pack/alpha", "-f").AssertSuccess(t)
-		}, "team/pack/alpha was taken out of it; 'skillshare update team/pack' replaces it with a fresh copy, that skill included", ""},
+		}, "team/pack/alpha was taken out of it; 'skillshare update team/pack %s' replaces it with a fresh copy, that skill included", ""},
 		"skill moved out": {func(t *testing.T, _ *testutil.Sandbox, _ string, run func(...string) *testutil.Result) {
 			run("move", "team/pack/alpha", "other").AssertSuccess(t)
 		}, "team/pack/alpha was taken out of it", ""},
@@ -1668,7 +1671,7 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 					result := run(append([]string{"update", "--all"}, flags...)...)
 					result.AssertSuccess(t)
 					result.AssertAnyOutputContains(t, "team/pack was not updated: ")
-					result.AssertAnyOutputContains(t, tc.warning)
+					result.AssertAnyOutputContains(t, strings.Replace(tc.warning, "%s", mode, 1))
 					result.AssertAnyOutputContains(t, "Updated 1, 1 skipped")
 				}
 				if preview := run("update", "--all", "--dry-run"); strings.Contains(preview.Stdout, "Nothing updated") {
@@ -1816,12 +1819,98 @@ func TestUpdateByName_LocalFolderDryRunMatches(t *testing.T) {
 			}
 			run("install", "./pack").AssertSuccess(t)
 			tc.change(t, filepath.Join(sb.SourcePath, "pack"), run)
-			for _, args := range [][]string{{"update", "pack", "--dry-run"}, {"update", "pack"}} {
+			run("install", "./solo").AssertSuccess(t)
+			for _, args := range [][]string{{"update", "pack", "--dry-run"}, {"update", "pack", "solo", "--dry-run"}, {"update", "pack"}} {
 				result := run(args...)
 				result.AssertFailure(t)
 				result.AssertAnyOutputContains(t, tc.reason)
 			}
 		})
+	}
+}
+
+// A dry run fails like the update when the local source cannot be used, which it
+// can tell without a fetch, and changes nothing.
+func TestUpdate_DryRunReportsUnusableLocalSource(t *testing.T) {
+	remove := func(t *testing.T, path string) {
+		if err := os.RemoveAll(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		change func(t *testing.T, sb *testutil.Sandbox, source string)
+		reason string
+	}{
+		"missing": {func(t *testing.T, _ *testutil.Sandbox, source string) { remove(t, source) }, "source path does not exist: "},
+		"a file": {func(t *testing.T, sb *testutil.Sandbox, source string) {
+			remove(t, source)
+			sb.WriteFile(source, "text")
+		}, "source path is not a directory: "},
+		"no skill": {func(t *testing.T, sb *testutil.Sandbox, source string) {
+			remove(t, source)
+			sb.WriteFile(filepath.Join(source, "notes.md"), "text")
+		}, "no skill found in "},
+		"only skills inside": {func(t *testing.T, sb *testutil.Sandbox, source string) {
+			remove(t, filepath.Join(source, "SKILL.md"))
+			sb.WriteFile(filepath.Join(source, "inner", "SKILL.md"), "# Inner")
+		}, "the new version has no SKILL.md; kept the installed skill"},
+	} {
+		for _, mode := range []string{"-g", "-p"} {
+			t.Run(name+" "+mode, func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				setupGlobalConfig(sb)
+				root, installed := t.TempDir(), sb.SourcePath
+				if mode == "-p" {
+					root = sb.SetupProjectDir("claude")
+					installed = filepath.Join(root, ".skillshare", "skills")
+				}
+				run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, mode)...) }
+				for _, name := range []string{"solo", "other"} {
+					writeSkill(t, root, name, name, "Original.\n")
+					run("install", "./"+name).AssertSuccess(t)
+				}
+				writeSkill(t, root, "other", "other", "Changed.\n")
+				tc.change(t, sb, filepath.Join(root, "solo"))
+				for _, args := range [][]string{{"update", "solo"}, {"update", "solo", "other"}, {"update", "--all", "--prune"}, {"install", "./solo", "--update"}} {
+					dry := run(append(args, "--dry-run")...)
+					dry.AssertFailure(t)
+					dry.AssertAnyOutputContains(t, tc.reason)
+					if strings.Contains(sb.ReadFile(filepath.Join(installed, "other", "SKILL.md")), "Changed.") {
+						t.Fatalf("%v --dry-run updated a skill", args)
+					}
+				}
+				run("update", "solo", "other", "--dry-run").AssertAnyOutputContains(t, "Would update 1 skill")
+				report := run("update", "solo", "--dry-run", "--json")
+				report.AssertFailure(t)
+				report.AssertAnyOutputContains(t, tc.reason)
+
+				all := run("update", "--all")
+				all.AssertFailure(t)
+				all.AssertAnyOutputContains(t, tc.reason)
+				if !sb.FileExists(filepath.Join(installed, "solo", "SKILL.md")) {
+					t.Error("the installed skill is gone")
+				}
+
+				if mode == "-p" {
+					return // a skill whose folder is gone is not found in a project
+				}
+				// Named alone it is installed again; an update of several leaves it out.
+				remove(t, filepath.Join(installed, "solo"))
+				if name != "only skills inside" {
+					for _, args := range [][]string{{"update", "solo", "--dry-run"}, {"update", "solo"}} {
+						result := run(args...)
+						result.AssertFailure(t)
+						result.AssertAnyOutputContains(t, tc.reason)
+					}
+				}
+				run("update", "solo", "other", "--dry-run").AssertSuccess(t)
+				run("update", "solo", "other").AssertSuccess(t)
+				remove(t, filepath.Join(root, "solo"))
+				writeSkill(t, root, "solo", "solo", "Back.\n")
+				run("update", "solo", "--dry-run").AssertSuccess(t)
+			})
+		}
 	}
 }
 
@@ -1922,7 +2011,7 @@ func TestUpdateAll_SkipsFolderInstalledWithoutSkill(t *testing.T) {
 
 	result := sb.RunCLI("update", "--all", "-g")
 	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "notes was not updated: it was installed without a skill; 'skillshare uninstall notes' removes it")
+	result.AssertAnyOutputContains(t, "notes was not updated: it was installed without a skill; 'skillshare uninstall notes -g' removes it")
 	if sb.FileExists(filepath.Join(installed, "new.md")) || !sb.FileExists(filepath.Join(installed, "diary.md")) {
 		t.Error("--all changed the folder")
 	}
@@ -1962,9 +2051,18 @@ func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
 			remove("alpha")
 			result := run("update", "--all", "--force")
 			result.AssertSuccess(t)
-			result.AssertAnyOutputContains(t, "pack was not updated: its source no longer has pack/alpha; 'skillshare update pack' replaces it")
+			result.AssertAnyOutputContains(t, "pack was not updated: its source no longer has pack/alpha; 'skillshare update pack "+mode+"' replaces it")
 			if !has("alpha") {
 				t.Error("--all deleted a skill its source lost")
+			}
+			if err := os.Rename(filepath.Join(source, "pack", "gamma"), filepath.Join(sb.Root, "gamma")); err != nil {
+				t.Fatal(err)
+			}
+			result = run("update", "--all")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "its source no longer has pack/alpha; pack/gamma was taken out of it; 'skillshare update pack "+mode+"' replaces it with a fresh copy, without the skills the source no longer has and with what was taken out of it")
+			if !has("alpha") || has("gamma") {
+				t.Error("--all replaced a folder with a skill taken out")
 			}
 			run("update", "pack").AssertSuccess(t)
 			if has("alpha") || !has("beta") {
@@ -2059,6 +2157,221 @@ func TestUpdate_RepositoryFolder(t *testing.T) {
 	sb.RunCLIInDir(root, "update", "pack", "one", "--prune", "-p").AssertSuccess(t)
 	if sb.FileExists(alpha) || sb.FileExists(filepath.Join(root, ".skillshare", "skills", "one", "SKILL.md")) {
 		t.Error("--prune kept a folder or skill that is gone from its repository")
+	}
+}
+
+// --all updates a repository's folder of skills too, alone and beside other
+// skills, unless that would delete a skill or bring one back.
+func TestUpdateAll_RepositoryFolder(t *testing.T) {
+	for change, want := range map[string]string{
+		"content": "",
+		"lost":    "its source no longer has pack/alpha",
+		"taken":   "pack/alpha was taken out of it",
+		"added":   "it contains pack/mine, which it was not installed with",
+		"emptied": "its source has no skills",
+	} {
+		for _, beside := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/beside=%v", change, beside), func(t *testing.T) {
+				sb := testutil.NewSandbox(t)
+				defer sb.Cleanup()
+				setupGlobalConfig(sb)
+				repo := createMultiSkillGitRepo(t, sb, "repo", []string{"one", "deep/pack/alpha", "deep/pack/beta"})
+				root := sb.SetupProjectDir("claude")
+				config := "targets:\n  - claude\nskills:\n  - name: pack\n    source: file://" + repo + "//deep/pack\n"
+				if beside {
+					config += "  - name: one\n    source: file://" + repo + "//one\n"
+				}
+				sb.WriteProjectConfig(root, config)
+				sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+				pack := filepath.Join(root, ".skillshare", "skills", "pack")
+				skills := func() string {
+					found, _ := filepath.Glob(filepath.Join(pack, "*", "SKILL.md"))
+					return strings.Join(found, " ")
+				}
+
+				upstream := filepath.Join(repo, "deep", "pack")
+				sb.WriteFile(filepath.Join(upstream, "beta", "SKILL.md"), "# Second")
+				sb.WriteFile(filepath.Join(repo, "one", "SKILL.md"), "# Second")
+				var gone []string
+				switch change {
+				case "lost":
+					gone = []string{filepath.Join(upstream, "alpha")}
+				case "taken":
+					gone = []string{filepath.Join(pack, "alpha")}
+				case "added":
+					sb.WriteFile(filepath.Join(pack, "mine", "SKILL.md"), "# Mine")
+				case "emptied":
+					gone = []string{filepath.Join(upstream, "alpha"), filepath.Join(upstream, "beta", "SKILL.md")}
+					sb.WriteFile(filepath.Join(upstream, "beta", "notes.md"), "notes")
+				}
+				for _, path := range gone {
+					if err := os.RemoveAll(path); err != nil {
+						t.Fatal(err)
+					}
+				}
+				gitAddCommit(t, repo, "second")
+				before := skills()
+
+				if want != "" {
+					forced := sb.RunCLIInDir(root, "update", "--all", "-p", "--force")
+					forced.AssertSuccess(t)
+					forced.AssertAnyOutputContains(t, "pack was not updated: "+want)
+				}
+				args := []string{"update", "--all", "-p", "--json"}
+				if change == "taken" {
+					args = append(args, "--force") // else it is skipped as edited, like any skill
+				}
+				result := sb.RunCLIInDir(root, args...)
+				result.AssertSuccess(t)
+				var report struct {
+					Skipped  int
+					Warnings []string
+					Items    []struct{ Name, Status, Error string }
+				}
+				if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
+					t.Fatalf("%v: %s", err, result.Stdout)
+				}
+				if want != "" {
+					if report.Skipped != 1 || len(report.Warnings) != 1 || !strings.Contains(report.Warnings[0], want) ||
+						!slices.ContainsFunc(report.Items, func(i struct{ Name, Status, Error string }) bool {
+							return i.Name == "pack" && i.Status == "skipped" && i.Error == want
+						}) {
+						t.Errorf("want pack skipped once because %q: %s", want, result.Stdout)
+					}
+				} else if got := sb.ReadFile(filepath.Join(pack, "beta", "SKILL.md")); got != "# Second" {
+					t.Errorf("beta = %q, want the new version", got)
+				}
+				if after := skills(); after != before {
+					t.Errorf("skills = %s, want %s", after, before)
+				}
+				if beside {
+					if got := sb.ReadFile(filepath.Join(root, ".skillshare", "skills", "one", "SKILL.md")); got != "# Second" {
+						t.Errorf("one = %q, want the new version", got)
+					}
+				}
+				if want == "" {
+					again := sb.RunCLIInDir(root, "update", "--all", "-p", "--json")
+					again.AssertSuccess(t)
+					if !strings.Contains(again.Stdout, `"updated": 0`) || !strings.Contains(again.Stdout, `"skipped": 0`) {
+						t.Errorf("an unchanged folder was updated again: %s", again.Stdout)
+					}
+				}
+			})
+		}
+	}
+}
+
+// --merge keeps local edits, so it reaches a folder that --all would otherwise
+// skip as edited; the folder's skills are kept there too.
+func TestUpdateAll_MergeKeepsTheSkillsOfARepositoryFolder(t *testing.T) {
+	for _, emptied := range []bool{false, true} {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		setupGlobalConfig(sb)
+		repo := createMultiSkillGitRepo(t, sb, "repo", []string{"deep/pack/alpha", "deep/pack/beta"})
+		root := sb.SetupProjectDir("claude")
+		sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: pack\n    source: file://"+repo+"//deep/pack\n")
+		sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+		pack := filepath.Join(root, ".skillshare", "skills", "pack")
+		sb.WriteFile(filepath.Join(pack, "beta", "notes.md"), "mine")
+		gone, want := []string{"alpha"}, "its source no longer has pack/alpha; 'skillshare update pack --force -p' replaces it"
+		if emptied {
+			gone, want = []string{"alpha", "beta"}, "its source has no skills"
+			sb.WriteFile(filepath.Join(repo, "deep", "pack", "README.md"), "# Empty")
+		}
+		for _, name := range gone {
+			if err := os.RemoveAll(filepath.Join(repo, "deep", "pack", name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gitAddCommit(t, repo, "second")
+
+		result := sb.RunCLIInDir(root, "update", "--all", "--merge", "-p")
+		result.AssertSuccess(t)
+		result.AssertAnyOutputContains(t, "pack was not updated: "+want)
+		if !sb.FileExists(filepath.Join(pack, "alpha", "SKILL.md")) || sb.ReadFile(filepath.Join(pack, "beta", "notes.md")) != "mine" {
+			t.Errorf("emptied=%v: the merge changed the folder", emptied)
+		}
+	}
+}
+
+// --prune removes a folder that is gone from its repository, but nothing the
+// user added to it as a skill, and no edited folder without --force.
+func TestUpdateAll_PrunesAFolderGoneFromItsRepository(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"deep/pack/alpha", "deep/pack/beta"})
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: pack\n    source: file://"+repo+"//deep/pack\n")
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+	pack := filepath.Join(root, ".skillshare", "skills", "pack")
+	if err := os.RemoveAll(filepath.Join(repo, "deep")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(repo, "README.md"), "# Empty")
+	gitAddCommit(t, repo, "remove pack")
+
+	mine := filepath.Join(pack, "mine", "SKILL.md")
+	sb.WriteFile(mine, "# Mine")
+	sb.RunCLIInDir(root, "update", "--all", "--prune", "--force", "-p").AssertSuccess(t)
+	if !sb.FileExists(mine) || !sb.FileExists(filepath.Join(pack, "alpha", "SKILL.md")) {
+		t.Fatal("--prune removed a folder that holds an added skill")
+	}
+	if err := os.RemoveAll(filepath.Dir(mine)); err != nil {
+		t.Fatal(err)
+	}
+
+	notes := filepath.Join(pack, "notes.md")
+	sb.WriteFile(notes, "mine")
+	sb.RunCLIInDir(root, "update", "--all", "--prune", "-p").AssertSuccess(t)
+	if !sb.FileExists(notes) {
+		t.Fatal("--prune removed an edited folder without --force")
+	}
+	if err := os.Remove(notes); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "update", "--all", "--prune", "-p").AssertSuccess(t)
+	if sb.FileExists(pack) {
+		t.Error("--prune kept a folder that is gone from its repository")
+	}
+}
+
+// Folders that are up to date are not scanned, so there is no audit to report.
+func TestUpdateAll_UnchangedFoldersReportNoAudit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"x/a/one", "x/a/two", "x/b/one", "x/b/two"})
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: a\n    source: file://"+repo+"//x/a\n  - name: b\n    source: file://"+repo+"//x/b\n")
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "update", "--all", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "up to date")
+	result.AssertOutputNotContains(t, "no findings")
+}
+
+// A whole repository of skills that gains a SKILL.md at its root installs as
+// that one skill, which would take the others with it.
+func TestUpdateAll_KeepsARepositoryOfSkillsThatBecameOne(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"alpha", "beta"})
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: pack\n    source: file://"+repo+"\n")
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(repo, "SKILL.md"), "---\nname: root\ndescription: d\n---\n# Root")
+	gitAddCommit(t, repo, "add a root skill")
+
+	result := sb.RunCLIInDir(root, "update", "--all", "--force", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "its source is now one skill, which leaves out pack/alpha, pack/beta; 'skillshare update pack -p' replaces it")
+	if !sb.FileExists(filepath.Join(root, ".skillshare", "skills", "pack", "alpha", "SKILL.md")) {
+		t.Error("the update deleted alpha")
 	}
 }
 

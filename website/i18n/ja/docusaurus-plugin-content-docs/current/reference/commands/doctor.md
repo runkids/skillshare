@@ -120,11 +120,13 @@ Version
 |-------|-----------------|
 | Config | 設定ファイルが存在し、有効であること |
 | Source | Source ディレクトリが存在し、読み取り可能であること |
-| Agents | Agents source ディレクトリが存在すること（設定されている場合） |
+| Agents | Agents source ディレクトリが存在し（設定されている場合）、読み取り可能であること |
 | Skillignore | `.skillignore`（および `.skillignore.local`）の有効なパターンと、無視されている Skill 数 |
 | Source link | skills source 直下にあるシンボリックリンクまたは Windows ジャンクションごとに 1 行。[`follow_source_links`](../targets/configuration.md#follow_source_links) がオフ（デフォルト）の場合: info として `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。オンの場合: info として `followed as a directory (follow_source_links)`、または警告として `not followed: <reason>`（リンク先がない、source のルートまたはその親、sync target との重なり） |
+| Agents link | agents source 直下にあり、フォルダーまたは存在しない場所を指すシンボリックリンクまたは Windows ジャンクションごとに 1 行。info として `not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) は agents には適用されません。名前が `*.md` のリンクは agent として数えられ、行は表示されません。`--json` でのチェック名は `agents_source_links` |
 | Leftovers | 該当するものがある場合のみ表示。install、update、`collect` が中断したときに skills source に残った、隠しフォルダー `.skillshare-*` です。skill としては一覧に出ず、`commit`、`push`、`pull` でも対象外になります。Doctor は削除せず、ゴミ箱へ移す `skillshare uninstall <folder>` を提案します。その skill の唯一のコピーである場合は、フォルダー名を元に戻すよう提案します。`--json` でのチェック名は `leftover_folders` |
 | Lockfile | プロジェクトモードのみ。マージコンフリクトの後など、`.skillshare/skills.lock.json` を読み取れない場合にだけエラーとして表示します。`--json` でのチェック名は `lockfile` |
+| Agents | プロジェクトモードのみ。問題がある場合にだけ表示します。`.skillshare/agents.lock.json` を読み取れない場合はエラー、`.skillshare/agents/.gitignore` に名前があるのに `config.yaml` にはない tracked agent repo がここにインストールされていない場合は警告です。`--json` でのチェック名は `project_agents` |
 | Links | システムがシンボリックリンクを作成できること |
 | Git | [`git_root`](./commit.md#git-root-scope) が選ぶフォルダーのリポジトリの状態と remote の設定。`commit` と `push` が拒否する状態を警告します。`git_root` の値が無効な場合、リポジトリが別のフォルダーにある場合、ignore 対象でも submodule でもないサブフォルダーが独自の `.git` を持つ場合です |
 
@@ -292,6 +294,8 @@ Extras が設定されている場合、以下を検証します。
 
 plugin sync をプレビューします。ローカルインストールがない場合や共有 ref が変わった場合は、ソース取得が必要になることがあります。ブロック、スキップ（ローカルでのインポートが必要な場合を含む）、未完了のインストールや削除は警告になります。旧形式の読み取りはローカルの移行証拠を保存しますが共有 YAML は変更しません。新しいリリースの確認には `skillshare plugin check` を使います。パッケージがなければ `info` です。
 
+plugin のソースを取得できない場合、doctor はその plugin のエラーと他の確認結果を表示します。
+
 ### その他
 
 - `SKILL.md` ファイルがない Skill
@@ -350,7 +354,7 @@ skillshare sync  # 孤立したシンボリックリンクを削除します
 
 たどる source リンクが利用できない間、`sync` は何も prune しません。そのため、本来 prune される壊れたリンクは `broken symlink kept while a source link is unavailable` としてエラーではなく警告で報告されます。リンクが戻ると `sync` が削除します。
 
-行に `kept N skills from <folder>, which is empty` と表示される場合は、それらの Skill の source フォルダーが空になっています。そのドライブを接続して `skillshare sync` を実行してください。意図的に Skill を削除した場合は、空のフォルダーも削除するか、`skillshare sync --force` を実行してください。Agent や extras のファイルの場合は、代わりに `skillshare sync agents --force` または `skillshare sync extras --force` を実行してください。
+行に `kept N skills from <folder>, which is empty` と表示される場合は、それらの Skill の source フォルダーが空になっています。そのドライブを接続して `skillshare sync` を実行してください。意図的に Skill を削除した場合は、空のフォルダーも削除するか、`skillshare sync --force` を実行してください。Agent や extras のファイルの場合は、代わりに `skillshare sync agents --force` または `skillshare sync extras --force` を実行してください。`which cannot be read` と表示される場合は、フォルダーの権限とドライブを確認してから `skillshare sync` を実行してください。`--force` を付けてもそれらのリンクは残ります。
 
 行に `broken link skillshare did not create, kept` と表示される場合、そのリンクは source の外を指していてマニフェストに記録がないため、他のツールかユーザー自身が作ったものです。`sync` はこれを残し、`doctor --json` の `broken_symlinks` チェックは `error` ではなく `warning` になります。不要なリンクであれば自分で削除してください。マニフェストに記録がある名前の壊れたリンクは、source のどの Skill もその名前を使わなくなると、`sync` が刈り取るため broken symlink として報告されます。
 
@@ -413,7 +417,16 @@ Next
 
 uv、pipx、pip でインストールした場合、Next 行は `uv tool upgrade skillshare-cli` のようなインストーラーのコマンドになります。
 
+## 終了コード
+
+| 状態 | 終了コード |
+|-----------|-----------|
+| すべてのチェックが合格（または警告のみ） | `0` |
+| いずれかのチェックが `error` ステータス | `1` |
+
 ## JSON 出力
+
+グローバルモードでは、`config.yaml` 内の不明なキーに警告が表示されます。例えば `targets.claude.skills.excludes` は `targets.claude.skills.exclude` に修正してください。誤記したキーは無視され、除外したいスキルが同期時にコピーまたはリンクされることがあります。JSON のチェック名は `config_unknown_keys` です。
 
 CI パイプラインや自動化のために、機械可読な出力には `--json` を使用します。
 
@@ -440,13 +453,6 @@ skillshare doctor --json
 一部の warning チェック（例: `shared_target_paths`、`cross_target_discovery`）には、実行可能な改善手順を示す任意の `suggestions` 配列も含まれます。提案することがない場合、このフィールドは省略されます。
 
 `cross_target_discovery` は、重なりを任意の `overlaps` 配列にも並べます。ターゲットが追加で読むフォルダーごとに 1 件で、`scanner`、書き込む側の `targets`、`path`、そこから読み込む `skills`、それが判別できないときの `unknown`、scanner の Skills の同期をオフにしても skill が欠けないときの `turn_off_skills`、環境変数でツールがそのフォルダーを読まなくなるときの `skip_var` を持ちます。`details` の末尾の行は、同じ重なりを 1 件ずつ説明します。
-
-### 終了コード
-
-| 状態 | 終了コード |
-|-----------|-----------|
-| すべてのチェックが合格（または警告のみ） | `0` |
-| いずれかのチェックが `error` ステータス | `1` |
 
 ### CI での例
 

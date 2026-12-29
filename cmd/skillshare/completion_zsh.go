@@ -76,7 +76,7 @@ _skillshare() {
                         '--remote[Set git remote]:url:' \
                         '--copy-from[Copy skills from existing CLI directory]:name:' \
                         '-c[Copy skills from existing CLI directory]:name:' \
-                        '--no-copy[Start with empty source]' \
+                        '--no-copy[Skip copying skills from tools]' \
                         '--targets[Comma-separated target names]:targets:' \
                         '-t[Comma-separated target names]:targets:' \
                         '--all-targets[Add all detected targets]' \
@@ -241,7 +241,7 @@ _skillshare() {
                 uninstall)
                     _arguments \
                         '1:scope:(agents)' \
-                        '--all[Remove all skills]' \
+                        '--all[Remove all enabled skills]' \
                         '--force[Skip confirmation]' \
                         '-f[Skip confirmation]' \
                         '--dry-run[Preview changes]' \
@@ -379,6 +379,7 @@ _skillshare() {
                         '--from[Restore from timestamp]:timestamp:' \
                         '-f[Restore from timestamp]:timestamp:' \
                         '--force[Overwrite without confirmation]' \
+                        '(-y --yes)'{-y,--yes}'[Restore a backup of another folder without asking]' \
                         '--all[Restore skills + agents]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \

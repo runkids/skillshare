@@ -30,7 +30,7 @@ skillshare init
 ## 3단계: 첫 번째 Skill 설치
 
 ```bash
-skillshare install anthropics/courses/prompt-eng
+skillshare install anthropics/skills/skills/pdf
 ```
 
 Skill이 다운로드되고, 보안 검사를 거친 후, Source 디렉터리에 추가됩니다.

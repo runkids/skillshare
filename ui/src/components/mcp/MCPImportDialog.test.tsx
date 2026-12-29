@@ -206,10 +206,10 @@ describe('MCP import dialog', () => {
     renderDialog({ source: 'paste', servers: {}, defaultTargets: ['pi'] });
     await user.click(screen.getByLabelText('MCP snippet'));
     await user.paste('{"mcpServers":{"docs":{"command":"docs"}}}');
-    const exposure = await screen.findByRole('combobox', { name: 'Tool exposure' });
-    expect(exposure).toHaveTextContent('hidden');
+    const exposure = await screen.findByRole('combobox', { name: "How Pi uses this MCP's tools" });
+    expect(exposure).toHaveTextContent('Hide tools from Pi');
     await user.click(exposure);
-    await user.click(screen.getByRole('option', { name: /^direct\b/ }));
+    await user.click(screen.getByRole('option', { name: /^Load tools at the start/ }));
     const saved = {
       ...server,
       piOptions: { exposure: 'direct', toolExposure: { 'get_*': 'direct' } },

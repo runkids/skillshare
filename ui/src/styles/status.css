@@ -117,8 +117,8 @@
     --cb: var(--c-mcp-bg);
   }
   .ss-cat.hooks {
-    --c: var(--c-extra);
-    --cb: var(--c-extra-bg);
+    --c: var(--c-hooks);
+    --cb: var(--c-hooks-bg);
   }
   .ss-cat.target {
     --c: var(--c-target);

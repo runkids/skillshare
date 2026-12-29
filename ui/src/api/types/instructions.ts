@@ -21,6 +21,7 @@ export interface InstructionsEntry {
 }
 
 export interface TargetInstructions {
+  contentVersion?: string;
   target: string;
   project: boolean;
   supported: boolean;
@@ -33,6 +34,7 @@ export interface TargetInstructions {
   link_to?: string;
   link_shared?: string; // the shared instruction file link_to points to
   import: boolean;
+  no_import?: string; // another tool that reads the same file but not its @import lines
   max_chars?: number;
   read_order: InstructionsEntry[];
   import_lines: number[];
@@ -133,6 +135,7 @@ export interface SharedInstructionsTarget {
   name: string;
   path: string;
   import: boolean;
+  no_import?: string; // another tool that reads the same file but not its @import lines
   exists: boolean;
   same_as?: string;
   rider_of?: string; // not a target: reads this target's skills
@@ -168,6 +171,7 @@ export interface ProjectInstructionsReach {
 }
 
 export interface ProjectInstructions {
+  contentVersion?: string;
   path: string;
   exists: boolean;
   content: string;

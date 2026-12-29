@@ -70,6 +70,7 @@ func MergeMetadata(base, ours, theirs []byte) ([]byte, error) {
 
 	merged.AuditAccepted = mergeAccepted(b.AuditAccepted, o.AuditAccepted, th.AuditAccepted)
 	merged.TargetOverrides = mergeLists(b.TargetOverrides, o.TargetOverrides, th.TargetOverrides)
+	merged.InstalledTargets = mergeLists(b.InstalledTargets, o.InstalledTargets, th.InstalledTargets)
 
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {

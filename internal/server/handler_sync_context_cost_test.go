@@ -174,3 +174,44 @@ func TestHandleSync_ContextCostDisabledSymlink(t *testing.T) {
 		t.Fatalf("expected disabled skill on linked target, got %+v", warning)
 	}
 }
+
+// Sync keeps a copy holding a file that ignore: asks for. Its cost and the
+// analyze page are the copy's, not those of the longer source.
+func TestHandleSync_ContextCostOfKeptCopyWithConfiguredIgnore(t *testing.T) {
+	dst := filepath.Join(t.TempDir(), "claude")
+	s, src := newTestServerWithTargets(t, map[string]string{"claude": dst})
+	setMode := func(mode string) {
+		t.Helper()
+		target := s.cfg.Targets["claude"]
+		target.EnsureSkills().Mode = mode
+		s.cfg.Targets["claude"] = target
+		s.cfg.Ignore = []string{"!.DS_Store"}
+		s.cfg.ContextBudget.WarnAlwaysLoadedTokens = intPtr(50)
+		if err := s.cfg.Save(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSizedSkill(t, src, "notes", 5)
+	setMode("copy")
+	doSync(t, s)
+	if err := os.WriteFile(filepath.Join(dst, "notes", ".DS_Store"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	writeSizedSkill(t, src, "notes", 100)
+	setMode("merge")
+
+	if warns := contextCostWarnings(t, doSync(t, s)); len(warns) != 0 {
+		t.Errorf("the kept copy is within the budget, got %+v", warns)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/analyze", nil))
+	var resp struct {
+		Targets []analyzeTargetResponse `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Targets) != 1 || len(resp.Targets[0].Skills) != 1 || !resp.Targets[0].Skills[0].Local {
+		t.Errorf("want only the kept copy, got %+v", resp.Targets)
+	}
+}

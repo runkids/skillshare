@@ -45,7 +45,11 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	if mode != "symlink" {
 		addFilterWarnings(result, row, "agents", name, sync.AgentFilterWarnings(allAgents, ac.Include, ac.Exclude))
 	}
-	expected := sync.FilterAgentsByTarget(filtered, name)
+	expected, warnings := sync.SelectTargetAgents(filtered, name, ac)
+	if warning := sync.AgentFolderWarning(agentsSource, name, ac); warning != "" {
+		warnings = append(warnings, warning)
+	}
+	addFilterWarnings(result, row, "agents", name, warnings)
 	agentCount := len(expected)
 
 	// Build details for JSON output
@@ -57,6 +61,18 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	}
 	if len(ac.Exclude) > 0 {
 		details = append(details, fmt.Sprintf("exclude: %s", strings.Join(ac.Exclude, ", ")))
+	}
+
+	extensionsDir := globalExtensionsDir()
+	if root := target.ProjectRoot(); root != "" {
+		extensionsDir = projectExtensionsDir(root)
+	}
+	if conflicts := sync.AgentTargetCollisions(expected, ac, extensionsDir); len(conflicts) > 0 {
+		row(ui.MarkFail, "agents", conflicts[0].Error())
+		result.addError()
+		result.addCheck("agent_target_"+name, checkError,
+			fmt.Sprintf("Agent target %s: %s", name, conflicts[0]), details)
+		return
 	}
 
 	info, err := os.Stat(agentPath)
@@ -106,7 +122,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	if warnings := empty.Warnings(); len(warnings) > 0 {
 		if drift {
 			warnings = append([]string{fmt.Sprintf("drift (%d/%d agents linked)", linked, agentCount)}, warnings...)
-			suggestAgentSync(result, agentCount-linked, computeAgentDiff(name, agentPath, agentsSource, ac, allAgents))
+			suggestAgentSync(result, agentCount-linked, computeAgentDiff(name, agentPath, agentsSource, extensionsDir, ac, allAgents))
 		}
 		row(ui.MarkWarn, "agents", strings.Join(warnings, "; "))
 		result.addWarning()
@@ -117,7 +133,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 
 	if drift {
 		row(ui.MarkWarn, "agents", "drift"+ui.DimText(" · "+mode+" · "+countLabel))
-		suggestAgentSync(result, agentCount-linked, computeAgentDiff(name, agentPath, agentsSource, ac, allAgents))
+		suggestAgentSync(result, agentCount-linked, computeAgentDiff(name, agentPath, agentsSource, extensionsDir, ac, allAgents))
 		result.addWarning()
 		result.addCheck("agent_target_"+name, checkWarning,
 			fmt.Sprintf("Agent target %s: drift (%d/%d agents linked)", name, linked, agentCount), details)

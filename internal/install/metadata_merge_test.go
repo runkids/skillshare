@@ -53,7 +53,7 @@ func TestMergeMetadata_BaselinesKeepEverySkillEitherSideAbsorbed(t *testing.T) {
 // audit findings accepted and the targets chosen on this machine.
 func TestMergeMetadata_KeepsAcceptedFindingsAndTargetChoices(t *testing.T) {
 	base := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a"],"removed-here":["r"]},"target_overrides":{"both":["claude"],"removed-here":["claude"]}}`)
-	ours := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]}}`)
+	ours := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]},"installed_targets":{"notes":[]}}`)
 	theirs := []byte(`{"version":1,"entries":{},"audit_accepted":{"same":["x"],"both":["a","c"],"removed-here":["r"],"remote":["y"]},"target_overrides":{"both":["codex"],"removed-here":["claude"],"remote":["claude"]}}`)
 
 	out, err := MergeMetadata(base, ours, theirs)
@@ -67,6 +67,9 @@ func TestMergeMetadata_KeepsAcceptedFindingsAndTargetChoices(t *testing.T) {
 	wantAccepted := map[string][]string{"same": {"x"}, "both": {"a", "b", "c"}, "_team": {"k"}, "remote": {"y"}}
 	if !reflect.DeepEqual(got.AuditAccepted, wantAccepted) {
 		t.Errorf("audit_accepted = %v, want %v", got.AuditAccepted, wantAccepted)
+	}
+	if got, ok := got.InstalledTargets["notes"]; !ok || len(got) != 0 {
+		t.Errorf("expected explicit all-targets choice, got %v (present=%v)", got, ok)
 	}
 	wantTargets := map[string][]string{"both": {"codex"}, "_team/one": {}, "remote": {"claude"}}
 	if !reflect.DeepEqual(got.TargetOverrides, wantTargets) {
