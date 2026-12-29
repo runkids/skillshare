@@ -401,7 +401,7 @@ func batchInstallFromSearch(selected []search.SearchResult, mode runMode, cwd st
 func searchInstallOptions(cfg *config.Config) install.InstallOptions {
 	return install.InstallOptions{
 		ParseOptions:   parseOptsFromConfig(cfg),
-		AuditThreshold: cfg.Audit.BlockThreshold,
+		AuditThreshold: resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold,
 	}
 }
 
@@ -410,7 +410,7 @@ func searchInstallOptions(cfg *config.Config) install.InstallOptions {
 func searchProjectInstallOptions(runtime *projectRuntime) install.InstallOptions {
 	return install.InstallOptions{
 		ParseOptions:     parseOptsFromProjectConfig(runtime.config),
-		AuditThreshold:   runtime.config.Audit.BlockThreshold,
+		AuditThreshold:   resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold,
 		AuditProjectRoot: runtime.root,
 	}
 }

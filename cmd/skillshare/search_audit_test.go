@@ -42,6 +42,7 @@ func TestSearchInstall_AuditsLikeInstall(t *testing.T) {
 		name      string
 		mode      runMode
 		threshold string
+		inherit   bool
 		rulesYAML string
 		wantErr   bool
 	}{
@@ -56,6 +57,12 @@ func TestSearchInstall_AuditsLikeInstall(t *testing.T) {
 			mode:      modeProject,
 			threshold: "LOW",
 			wantErr:   true,
+		},
+		{
+			name:    "project_inherits_global_low",
+			mode:    modeProject,
+			inherit: true,
+			wantErr: true,
 		},
 		{
 			name:      "project_custom_rules",
@@ -97,6 +104,11 @@ func TestSearchInstall_AuditsLikeInstall(t *testing.T) {
 					var sourceDir string
 					var err error
 
+					if tc.inherit {
+						if err := os.WriteFile(cfgPath, []byte("source: skills\naudit:\n  block_threshold: LOW\n"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+					}
 					if tc.mode == modeGlobal {
 						sourceDir = filepath.Join(root, "skills")
 						if err := os.MkdirAll(sourceDir, 0o755); err != nil {
@@ -165,5 +177,12 @@ func TestSearchInstall_AuditsLikeInstall(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestSearchInstallStrictProfile(t *testing.T) {
+	cfg := &config.Config{Audit: config.AuditConfig{Profile: "strict"}}
+	if got := searchInstallOptions(cfg).AuditThreshold; got != "HIGH" {
+		t.Fatalf("global strict threshold = %q", got)
 	}
 }
