@@ -75,7 +75,7 @@ If you only changed agents (or only want to push agents to agent-capable targets
 skillshare sync agents
 ```
 
-`skillshare sync` runs both skills and agents in one shot. See [Agents](/docs/understand/agents) for the agent file format and supported targets.
+Plain `skillshare sync` syncs skills only; use `skillshare sync --all` to sync skills, agents, extras, MCP, and hooks together (add `--plugins` to include plugins). See [Agents](/docs/understand/agents) for the agent file format and supported targets.
 
 ---
 
