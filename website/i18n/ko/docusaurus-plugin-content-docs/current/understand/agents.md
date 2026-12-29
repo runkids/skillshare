@@ -319,6 +319,6 @@ skillshare sync -p
 ```
 
 Project agent source: `.skillshare/agents/`
-설치한 agent는 `.skillshare/agents/.metadata.json`에 기록되고 각각 `.gitignore` 항목이 생성되므로, agent도 기록도 커밋되지 않습니다. 팀원이 `skillshare install -p`를 실행하면 project의 skill은 설치되지만 설치한 agent는 설치되지 않으므로 각자 설치해야 합니다. `.skillshare/agents/`에 직접 작성한 agent는 다른 파일처럼 커밋됩니다.
+`.skillshare/agents/`의 agent 파일은 설치한 것이든 직접 작성한 것이든 다른 파일처럼 커밋되므로 팀원은 project와 함께 받습니다. tracked agent repo는 다릅니다. `.gitignore` 항목이 생성되고, 팀원에게 전달되는 기록은 project에 남지 않습니다. 팀원이 각자 설치해야 하며, `skillshare install -p`로는 설치되지 않습니다.
 
 global mode에서는 `skillshare install -g`가 기록된 agent와 tracked agent repo 중 없는 것을 설치합니다. [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)를 참고하세요.

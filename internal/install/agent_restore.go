@@ -30,7 +30,11 @@ func RecordTrackedAgentRepo(agentsDir, rel string, source *Source, existed bool)
 		return nil
 	}
 	raw, _ := RedactRepoURL(source.Raw)
-	store.Set(rel, trackedAgentEntry(rel, raw, source.Branch))
+	branch := source.Branch
+	if existed { // the install changed nothing, so it may be on another branch
+		branch = nonDefaultBranch(filepath.Join(agentsDir, filepath.FromSlash(rel)))
+	}
+	store.Set(rel, trackedAgentEntry(rel, raw, branch))
 	return store.Save(agentsDir)
 }
 
@@ -142,8 +146,8 @@ type AgentDeclaration struct {
 	Name    string // slash path below the agents source, without ".md"
 	Entry   *MetadataEntry
 	Present bool
-	// MovedTo is where an unrecorded file or repo of the same name lies when
-	// the recorded one is gone: most likely the same agent, moved by hand.
+	// MovedTo is where an unrecorded agent or repo of the same name lies when
+	// the recorded one is gone: most likely the same one, moved by hand.
 	MovedTo string
 }
 
@@ -154,8 +158,26 @@ func RecordedAgents(agentsDir string) ([]AgentDeclaration, error) {
 	if err != nil {
 		return nil, err
 	}
+	return store.recordedAgents(agentsDir)
+}
+
+// MovedAgentRecords maps each agent or repo below agentsDir that lies where a
+// record's MovedTo says to the name of that record.
+func (store *MetadataStore) MovedAgentRecords(agentsDir string) (map[string]string, error) {
+	declared, err := store.recordedAgents(agentsDir)
+	moved := map[string]string{}
+	for _, d := range declared {
+		if d.MovedTo != "" {
+			moved[d.MovedTo] = d.Name
+		}
+	}
+	return moved, err
+}
+
+func (store *MetadataStore) recordedAgents(agentsDir string) ([]AgentDeclaration, error) {
 	var declared []AgentDeclaration
 	var files map[string]bool // on disk, by name
+	var err error
 	for _, key := range store.List() {
 		entry := store.Get(key)
 		if entry == nil || entry.Source == "" {
@@ -212,7 +234,7 @@ type AgentRestoreResult struct {
 	RepoAgents int               // the agents in Repos
 	Agents     []string          // single agents installed
 	Skipped    []string          // already there
-	Moved      map[string]string // recorded name → where it lies now
+	Moved      map[string]string // not installed: recorded name → MovedTo
 	Failures   []SkillFailure
 	Warnings   []string
 }

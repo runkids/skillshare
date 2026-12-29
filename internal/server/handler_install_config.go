@@ -153,7 +153,7 @@ func (s *Server) installAgentsFromConfig(w http.ResponseWriter, start time.Time)
 }
 
 func describeFailures(list []install.SkillFailure) (failures []map[string]string, names []string) {
-	failures = make([]map[string]string, len(list))
+	failures, names = make([]map[string]string, len(list)), []string{}
 	for i, f := range list {
 		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
 		names = append(names, f.Name)

@@ -75,5 +75,6 @@ A tracked agent repo is removed and restored as a whole: `uninstall agents _org`
 
 In global mode, `install -g` without a source also installs the recorded agents and tracked
 agent repos that are missing, and never replaces what is there. To stop one from coming
-back, use `uninstall agents <name> -g`; it also works after the files are gone. Projects do
-not restore agents: teammates install them themselves.
+back, use `uninstall agents <name> -g`; it also works after the files are gone. In a
+project, agent files are committed, but a tracked agent repo is not: teammates install it
+themselves.

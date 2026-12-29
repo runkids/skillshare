@@ -301,6 +301,11 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		add(agentRemoval{Agent: uninstall.Agent{Name: repo, File: filepath.Join(agentsDir, filepath.FromSlash(repo)), Repo: true}, agents: total})
 	}
 
+	gone, err := goneAgents(agentsDir)
+	if err != nil {
+		return nil, err
+	}
+
 	if opts.all {
 		// Like skills, --all leaves .agentignore'd agents alone, but takes a repo
 		// whole when any of its agents is active. A repo without agents, or in a
@@ -314,6 +319,9 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 			if !d.IsInRepo {
 				addAgent(d)
 			}
+		}
+		for _, g := range gone {
+			add(g)
 		}
 		return targets, nil
 	}
@@ -340,14 +348,13 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		}
 		switch len(matches) {
 		case 0:
-			gone, err := goneAgent(agentsDir, name)
-			if err != nil {
-				return nil, err
-			}
-			if gone == nil {
+			i := slices.IndexFunc(gone, func(g agentRemoval) bool {
+				return g.Name == name || g.Name == path.Join(path.Dir(name), "_"+path.Base(name))
+			})
+			if i < 0 {
 				return nil, fmt.Errorf("agent %q not found in %s", input, agentsDir)
 			}
-			add(*gone)
+			add(gone[i])
 		case 1:
 			addRepo(matches[0])
 		default:
@@ -358,11 +365,24 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	if len(opts.groups) == 0 {
 		return targets, nil
 	}
-	groups, err := validateAgentGroups(opts.groups, agentsDir)
+	before := len(seen)
+	var onDisk []string // a group whose agents are all gone has no folder
+	for _, group := range opts.groups {
+		found := false
+		for _, g := range gone {
+			if matchesAnyGroup(g.Name, []string{strings.TrimSuffix(group, "/")}) {
+				add(g)
+				found = true
+			}
+		}
+		if _, err := os.Stat(filepath.Join(agentsDir, group)); !found || err == nil {
+			onDisk = append(onDisk, group)
+		}
+	}
+	groups, err := validateAgentGroups(onDisk, agentsDir)
 	if err != nil {
 		return nil, err
 	}
-	before := len(seen)
 	for _, repo := range repos {
 		if slices.Contains(groups, repo) || matchesAnyGroup(repo, groups) {
 			addRepo(repo)
@@ -386,24 +406,25 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	return targets, nil
 }
 
-// goneAgent finds name among the recorded agents and repos that are no longer on
-// disk. `install -g` installs those again, so they have to be removable.
-func goneAgent(agentsDir, name string) (*agentRemoval, error) {
+// goneAgents lists the recorded agents and repos that are no longer on disk.
+// `install -g` installs those again, so they have to be removable.
+func goneAgents(agentsDir string) ([]agentRemoval, error) {
 	recorded, err := install.RecordedAgents(agentsDir)
 	if err != nil {
-		return nil, fmt.Errorf("failed to load agent metadata: %w", err)
+		return nil, err
 	}
+	var gone []agentRemoval
 	for _, d := range recorded {
-		if d.Present || d.Name != name && d.Name != path.Join(path.Dir(name), "_"+path.Base(name)) {
+		if d.Present {
 			continue
 		}
 		file := filepath.Join(agentsDir, filepath.FromSlash(d.Name))
 		if !d.Entry.Tracked {
 			file += ".md"
 		}
-		return &agentRemoval{Agent: uninstall.Agent{Name: d.Name, File: file, Repo: d.Entry.Tracked, Gone: true}}, nil
+		gone = append(gone, agentRemoval{Agent: uninstall.Agent{Name: d.Name, File: file, Repo: d.Entry.Tracked, Gone: true}})
 	}
-	return nil, nil
+	return gone, nil
 }
 
 func agentInRepoError(name, repo, modeFlag string) error {

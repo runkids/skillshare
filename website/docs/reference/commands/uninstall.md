@@ -215,7 +215,7 @@ skillshare uninstall devops/team-skills  # Same repo, unless this path already e
 
 Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
 
-An agent or tracked agent repo whose files you deleted by hand also keeps its record, and `install -g` would bring it back. `skillshare uninstall agents <name>` removes such a record, by its exact name; nothing goes to trash.
+An agent or tracked agent repo whose files you deleted by hand also keeps its record, and `install -g` would bring it back. `skillshare uninstall agents <name>`, `--group` and `--all` remove such a record too; nothing goes to trash.
 
 ## Examples
 

@@ -54,7 +54,7 @@ func restoreGlobalAgents(cfg *config.Config, skills int, agents []install.AgentD
 	summary.SkillsOnly, summary.WithAgents = slices.Concat(summary.InstalledSkills, summary.SkippedSkills), true
 	installed := result.Installed()
 	for _, name := range slices.Sorted(maps.Keys(result.Moved)) {
-		ui.StepSkip(name, "now at "+result.Moved[name]+", left as it is")
+		ui.StepSkip(name, "not installed: "+result.Moved[name]+" has the same name")
 		result.Skipped = append(result.Skipped, name)
 	}
 	summary.SkippedSkills = append(summary.SkippedSkills, result.Skipped...)

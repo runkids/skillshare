@@ -393,19 +393,31 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 	errs = make([]error, len(agents))
 	removed := false
 	var gitignore []string
+	// The record of an agent moved by hand stays under its old name, and would
+	// bring it back.
+	moved := map[string]string{}
+	if store != nil {
+		var err error
+		if moved, err = store.MovedAgentRecords(sourceDir); err != nil {
+			saveErr = err
+		}
+	}
+	forget := func(name string, repo bool) {
+		if store != nil {
+			store.RemoveByNames(map[string]bool{name: true})
+			delete(store.AuditAccepted, name+".md")
+		}
+		if repo {
+			gitignore = append(gitignore, name)
+		}
+		removed = true
+	}
 	for i, a := range agents {
 		if errs[i] = CheckAgent(a, sourceDir, force); errs[i] != nil {
 			continue
 		}
 		if a.Gone {
-			if store != nil {
-				store.RemoveByNames(map[string]bool{a.Name: true})
-				delete(store.AuditAccepted, a.Name+".md")
-			}
-			if a.Repo {
-				gitignore = append(gitignore, a.Name)
-			}
-			removed = true
+			forget(a.Name, a.Repo)
 			continue
 		}
 		if a.Repo {
@@ -417,17 +429,18 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 			if errs[i] = moveOut(a.item(), Options{SourceDir: sourceDir, TrashDir: trashDir, Store: records, Force: true, agentRepo: true}); errs[i] != nil {
 				continue
 			}
-			records.RemoveByNames(map[string]bool{a.Name: true})
-			gitignore = append(gitignore, a.Name)
-			removed = true
+			forget(a.Name, true)
+		} else if errs[i] = trashAgentFile(a, sourceDir, trashDir, store); errs[i] != nil {
 			continue
 		}
-		if errs[i] = trashAgentFile(a, sourceDir, trashDir, store); errs[i] == nil {
-			removed = true
+		removed = true
+		if old := moved[a.Name]; old != "" {
+			forget(old, a.Repo)
 		}
 	}
 	if len(gitignore) > 0 {
-		_, saveErr = install.RemoveFromGitIgnoreBatch(sourceDir, gitignore)
+		_, err := install.RemoveFromGitIgnoreBatch(sourceDir, gitignore)
+		saveErr = errors.Join(saveErr, err)
 	}
 	if removed && store != nil {
 		saveErr = errors.Join(saveErr, store.Save(sourceDir))

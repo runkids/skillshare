@@ -1005,3 +1005,36 @@ func TestAgents_RepoTakesItsAuditAcceptancesAlong(t *testing.T) {
 		t.Errorf("acceptances after restore: %v, %v", saved.AuditAccepted, err)
 	}
 }
+
+func TestAgents_GoneRemovesOnlyTheRecord(t *testing.T) {
+	source := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("_org", &install.MetadataEntry{Source: "https://example.com/org", Tracked: true})
+	store.Set("solo", &install.MetadataEntry{Source: "https://example.com/solo"})
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back"})
+	store.AcceptFindings("solo.md", []string{"x"})
+	if err := install.UpdateGitIgnoreBatch(source, []string{"_org"}); err != nil {
+		t.Fatal(err)
+	}
+	back := filepath.Join(source, "back.md")
+	if err := os.WriteFile(back, []byte("# Back"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	errs, err := Agents([]Agent{
+		{Name: "_org", File: filepath.Join(source, "_org"), Repo: true, Gone: true},
+		{Name: "solo", File: filepath.Join(source, "solo.md"), Gone: true},
+		{Name: "back", File: back, Gone: true},
+	}, source, t.TempDir(), store, false)
+	if err != nil || errs[0] != nil || errs[1] != nil {
+		t.Fatalf("errs = %v, %v", errs, err)
+	}
+	if errs[2] == nil || !store.Has("back") {
+		t.Error("an agent that is there again lost its record")
+	}
+	if store.Has("_org") || store.Has("solo") || len(store.AuditAccepted) != 0 {
+		t.Errorf("left %v, %v", store.List(), store.AuditAccepted)
+	}
+	if ignored, err := install.GitignoreContains(filepath.Join(source, ".gitignore"), "_org"); err != nil || ignored {
+		t.Errorf("_org ignored = %v, %v", ignored, err)
+	}
+}

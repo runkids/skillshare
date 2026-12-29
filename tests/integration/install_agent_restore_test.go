@@ -68,6 +68,8 @@ func TestInstall_GlobalLeavesUninstalledAgents(t *testing.T) {
 		sb, agentsDir, _, _ := recordedAgentSetup(t)
 		if gone {
 			removeAll(t, filepath.Join(agentsDir, "_org"), filepath.Join(agentsDir, "solo.md"))
+			// A folder of the same name is not the agent.
+			sb.WriteFile(filepath.Join(agentsDir, "solo", "own.md"), "# Own")
 		}
 		res := sb.RunCLI("uninstall", "agents", "org", "solo", "-g", "--force")
 		res.AssertSuccess(t)
@@ -79,6 +81,53 @@ func TestInstall_GlobalLeavesUninstalledAgents(t *testing.T) {
 		if store := install.LoadMetadataOrNew(agentsDir); len(store.List()) != 0 {
 			t.Errorf("gone=%v: records = %v, want none", gone, store.List())
 		}
+	}
+}
+
+// --all and --group reach agents whose files are gone, and an agent moved by hand
+// takes the record under its old name with it.
+func TestUninstall_AgentsRemovesTheRecordsOfGoneAndMovedAgents(t *testing.T) {
+	setup := func(move bool) (*testutil.Sandbox, string) {
+		sb, agentsDir, org, _ := recordedAgentSetup(t)
+		sb.RunCLI("install", "file://"+org, "-g", "--track", "--kind", "agent", "--into", "team").AssertSuccess(t)
+		if move {
+			if err := os.Rename(filepath.Join(agentsDir, "solo.md"), filepath.Join(agentsDir, "team", "solo.md")); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			removeAll(t, filepath.Join(agentsDir, "_org"), filepath.Join(agentsDir, "team"), filepath.Join(agentsDir, "solo.md"))
+			sb.WriteFile(filepath.Join(agentsDir, "part", "own.md"), "# Own")
+			store := install.LoadMetadataOrNew(agentsDir)
+			store.Set("part/gone", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "https://example.com/org/up/gone.md", Group: "part"})
+			if err := store.Save(agentsDir); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return sb, agentsDir
+	}
+	for _, tt := range []struct {
+		name string
+		move bool
+		args []string
+		want []string
+	}{
+		{"all", false, []string{"--all"}, nil},
+		{"group", false, []string{"--group", "team"}, []string{"_org", "part/gone", "solo"}},
+		{"group with other agents", false, []string{"--group", "part"}, []string{"_org", "solo", "team/_org"}},
+		{"moved", true, []string{"solo"}, []string{"_org", "team/_org"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sb, agentsDir := setup(tt.move)
+			sb.RunCLI("uninstall", "agents", "-g", "--force", "--group", "nope").AssertFailure(t)
+			sb.RunCLI(append([]string{"uninstall", "agents", "-g", "--force"}, tt.args...)...).AssertSuccess(t)
+			got := install.LoadMetadataOrNew(agentsDir).List()
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("records = %v, want %v", got, tt.want)
+			}
+			if _, err := os.Stat(filepath.Join(agentsDir, "part", "own.md")); err == nil && slices.Contains(tt.args, "part") {
+				t.Error("want the group's other agents uninstalled too")
+			}
+		})
 	}
 }
 

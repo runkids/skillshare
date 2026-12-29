@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -127,7 +128,7 @@ func TestRestoreAgents(t *testing.T) {
 	dir := t.TempDir()
 	store := LoadMetadataOrNew(dir)
 	single := func(file string) *MetadataEntry {
-		return &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/" + file}
+		return &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/" + file, Subdir: "agents/" + file}
 	}
 	repo := func(branch string) *MetadataEntry {
 		return &MetadataEntry{Kind: MetadataKindAgent, Tracked: true, Source: remote, Branch: branch}
@@ -165,6 +166,11 @@ func TestRestoreAgents(t *testing.T) {
 	}
 	if len(result.Failures) != 1 || result.Failures[0].Name != "gone" {
 		t.Errorf("failures = %+v, want gone only", result.Failures)
+	} else if got := result.Failures[0].Err.Error(); got != "its repository no longer has it" {
+		t.Errorf("failure = %q", got)
+	}
+	if want := []string{"_dev: audit skipped (--skip-audit)", "two: audit skipped (--skip-audit)"}; !slices.Equal(result.Warnings, want) {
+		t.Errorf("warnings = %q, want %q: the number of agents is not a warning", result.Warnings, want)
 	}
 	if result.Moved["one"] != "team/one" || !slices.Equal(result.Skipped, []string{"_mine", "kept"}) {
 		t.Errorf("moved %v, skipped %v", result.Moved, result.Skipped)
@@ -176,5 +182,135 @@ func TestRestoreAgents(t *testing.T) {
 	}
 	if branch, err := currentBranch(filepath.Join(dir, "_dev")); err != nil || branch != "dev" {
 		t.Errorf("_dev is on %q, %v, want dev", branch, err)
+	}
+}
+
+func TestAdoptTrackedAgentRepos_LeavesOtherRepos(t *testing.T) {
+	remote := agentRemote(t)
+	dir := t.TempDir()
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "kept"})
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "private"})
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "local"})
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "plain"})
+	mustRunGit(t, filepath.Join(dir, "_private"), "remote", "set-url", "origin", "https://user:s3cr3t@example.com/org/private.git")
+	mustRunGit(t, filepath.Join(dir, "_local"), "remote", "remove", "origin")
+	store := LoadMetadataOrNew(dir)
+	store.Set("_kept", trackedAgentEntry("_kept", "https://example.com/recorded", ""))
+	// Gone from their paths: one has another name than _plain, one another source than _private.
+	store.Set("old/_other", trackedAgentEntry("old/_other", remote, ""))
+	store.Set("old/_private", trackedAgentEntry("old/_private", "https://example.com/another", ""))
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := AdoptTrackedAgentRepos(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentRecord(t, dir, "_kept"); got == nil || got.Source != "https://example.com/recorded" {
+		t.Errorf("_kept = %+v, want its record unchanged", got)
+	}
+	if got := agentRecord(t, dir, "_private"); got == nil || got.Source != "https://example.com/org/private.git" {
+		t.Errorf("_private = %+v, want its origin without the password", got)
+	}
+	if got := agentRecord(t, dir, "_local"); got != nil {
+		t.Errorf("_local = %+v, want no record without an origin", got)
+	}
+	if agentRecord(t, dir, "old/_other") == nil || agentRecord(t, dir, "old/_private") == nil {
+		t.Error("the record of another repo was moved")
+	}
+}
+
+// An install that finds the repo already there leaves its branch, so it must not
+// record the branch that was asked for: updates would then refuse the checkout.
+func TestRecordTrackedAgentRepo_ExistingCheckoutKeepsItsBranch(t *testing.T) {
+	remote := agentRemote(t)
+	dir := t.TempDir()
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "up"})
+	source, _ := ParseSource(remote)
+	source.Branch = "dev"
+	if err := RecordTrackedAgentRepo(dir, "_up", source, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentRecord(t, dir, "_up"); got == nil || got.Branch != "" {
+		t.Errorf("record = %+v, want no branch", got)
+	}
+}
+
+// Only what is known to be gone may be installed again.
+func TestRecordedAgents_UnreadableFolderIsNotGone(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("needs a folder it cannot read")
+	}
+	dir := t.TempDir()
+	store := LoadMetadataOrNew(dir)
+	store.Set("team/one", &MetadataEntry{Kind: MetadataKindAgent, Source: "https://example.com/org/up/agents/one.md", Group: "team"})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	team := filepath.Join(dir, "team")
+	if err := os.Mkdir(team, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(team, 0o755) }) //nolint:errcheck
+	declared, err := RecordedAgents(dir)
+	if err == nil && (len(declared) != 1 || !declared[0].Present) {
+		t.Errorf("declared = %+v, want team/one not reported as gone", declared)
+	}
+}
+
+func TestRecordedAgents(t *testing.T) {
+	remote := agentRemote(t)
+	dir := t.TempDir()
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "up", Into: "a"})
+	store := LoadMetadataOrNew(dir)
+	single := func(name string) {
+		store.Set(name, &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/one.md", Group: groupOf(name)})
+	}
+	single("upper") // on disk as upper.MD
+	single("moved") // now in x/ and y/, neither recorded
+	single("twin")  // a recorded agent of the same name is another agent
+	single("z/twin")
+	store.Set("no-underscore", trackedAgentEntry("no-underscore", remote, ""))
+	store.Set("own", &MetadataEntry{Kind: MetadataKindAgent})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"upper.MD", "y/moved.md", "x/moved.md", "z/twin.md"} {
+		file = filepath.Join(dir, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("# A\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	declared, err := RecordedAgents(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range declared {
+		state := "gone"
+		if d.Present {
+			state = "present"
+		}
+		got = append(got, d.Name+" "+state+" "+d.MovedTo)
+	}
+	slices.Sort(got)
+	want := []string{"moved gone x/moved", "twin gone ", "upper present ", "z/twin present "}
+	if !slices.Equal(got, want) {
+		t.Errorf("declared = %q, want %q", got, want)
+	}
+}
+
+// A detached checkout is on no branch that an update could follow.
+func TestAdoptTrackedAgentRepos_DetachedHeadRecordsNoBranch(t *testing.T) {
+	dir := t.TempDir()
+	trackAgents(t, dir, agentRemote(t), "", InstallOptions{Name: "up"})
+	mustRunGit(t, filepath.Join(dir, "_up"), "checkout", "-q", "--detach")
+	if err := AdoptTrackedAgentRepos(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentRecord(t, dir, "_up"); got == nil || got.Branch != "" {
+		t.Errorf("record = %+v, want no branch", got)
 	}
 }

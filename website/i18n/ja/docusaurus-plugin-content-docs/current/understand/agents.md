@@ -319,6 +319,6 @@ skillshare sync -p
 ```
 
 Project の agent Source：`.skillshare/agents/`
-インストールした agent は `.skillshare/agents/.metadata.json` に記録され、それぞれに `.gitignore` のエントリが作成されます。そのため agent も記録もコミットされません。チームメイトが `skillshare install -p` を実行すると、プロジェクトの skill は入りますが、インストールした agent は入りません。各自でインストールする必要があります。`.skillshare/agents/` に自分で書いた agent は、ほかのファイルと同じようにコミットされます。
+`.skillshare/agents/` の agent ファイルは、インストールしたものも自分で書いたものも、ほかのファイルと同じようにコミットされるため、チームメイトにはプロジェクトと一緒に届きます。tracked な agent リポジトリは違います。`.gitignore` のエントリが作成され、チームメイトに届く記録はプロジェクトに残りません。各自でインストールする必要があり、`skillshare install -p` ではインストールされません。
 
 Global mode では、`skillshare install -g` が記録済みの agent と tracked な agent リポジトリのうち、足りないものをインストールします。詳しくは [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments) を参照してください。

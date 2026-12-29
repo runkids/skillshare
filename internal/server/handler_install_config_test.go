@@ -632,10 +632,25 @@ func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 		t.Errorf("missing = %s, want nothing while the repo is there", got)
 	}
 
+	// Installing it again finds it there and records it if nothing had.
+	store := install.LoadMetadataOrNew(s.agentsSource())
+	store.Remove("team/_up")
+	if err := store.Save(s.agentsSource()); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up","into":"team"}`, "file://"+remote))))
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("status %d, want 409: %s", rr.Code, rr.Body.String())
+	}
+	if !install.LoadMetadataOrNew(s.agentsSource()).Has("team/_up") {
+		t.Error("installing a repo that is already there recorded nothing")
+	}
+
 	if err := os.RemoveAll(repo); err != nil {
 		t.Fatal(err)
 	}
-	store := install.LoadMetadataOrNew(s.agentsSource())
+	store = install.LoadMetadataOrNew(s.agentsSource())
 	store.Set("lost", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "file://" + remote + "//agents/lost.md"})
 	if err := store.Save(s.agentsSource()); err != nil {
 		t.Fatal(err)
@@ -654,5 +669,64 @@ func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(repo, "agents", "one.md")); err != nil {
 		t.Errorf("the repo is not back: %v", err)
+	}
+
+	// "lost" turns up in another folder, and the repo has no record, as an older
+	// release leaves it.
+	moved := filepath.Join(s.agentsSource(), "x", "lost.md")
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(moved, []byte("# Lost\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store = install.LoadMetadataOrNew(s.agentsSource())
+	store.Remove("team/_up")
+	if err := store.Save(s.agentsSource()); err != nil {
+		t.Fatal(err)
+	}
+	if got := missing(); strings.Contains(got, "lost") {
+		t.Errorf("missing = %s, want nothing: the agent was moved", got)
+	}
+	body = post(s.handleInstallFromConfig, "/api/install/from-config?kind=agent", "").Body.String()
+	if !strings.Contains(body, `"failed":[]`) || !strings.Contains(body, `"installed":0`) {
+		t.Errorf("response = %s, want nothing installed or failed", body)
+	}
+	if !install.LoadMetadataOrNew(s.agentsSource()).Has("team/_up") {
+		t.Error("want the repo recorded")
+	}
+}
+
+// A project keeps no record of a tracked agent repo, so the dashboard writes none.
+func TestHandleInstall_ProjectRecordsNoAgentRepo(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"agents/one.md": "# One\n"})
+	rr := httptest.NewRecorder()
+	body := fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up"}`, "file://"+remote)
+	s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+	agents := filepath.Join(project, ".skillshare", "agents")
+	if _, err := os.Stat(filepath.Join(agents, "_up")); err != nil {
+		t.Fatalf("not installed: %v; %s", err, rr.Body.String())
+	}
+	if install.LoadMetadataOrNew(agents).Has("_up") {
+		t.Error("want no record")
+	}
+
+	// Nor does it offer to install the single agents it has records of.
+	store := install.LoadMetadataOrNew(agents)
+	store.Set("one", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "file://" + remote + "//agents/one.md", Subdir: "agents/one.md"})
+	if err := store.Save(agents); err != nil {
+		t.Fatal(err)
+	}
+	rr = httptest.NewRecorder()
+	s.handleMissingConfigEntries(rr, httptest.NewRequest(http.MethodGet, "/api/install/missing", nil))
+	if strings.Contains(rr.Body.String(), `"kind":"agent"`) {
+		t.Errorf("missing = %s, want no agent", rr.Body.String())
+	}
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config?kind=agent", nil))
+	if _, err := os.Stat(filepath.Join(agents, "one.md")); !os.IsNotExist(err) {
+		t.Errorf("one.md: %v, want it left alone", err)
 	}
 }
