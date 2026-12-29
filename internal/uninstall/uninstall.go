@@ -368,7 +368,8 @@ func CheckAgent(a Agent, sourceDir string, force bool) error {
 		return checkDirty(a.File)
 	}
 	if rel, err := filepath.Rel(sourceDir, a.File); err == nil {
-		if _, inside := install.TrackedAncestor(sourceDir, filepath.ToSlash(rel), nil); inside {
+		repo, inside := install.TrackedAncestor(sourceDir, filepath.ToSlash(rel), nil)
+		if inside && install.IsAgentCheckout(filepath.Join(sourceDir, filepath.FromSlash(repo))) {
 			return ErrInsideRepo
 		}
 	}

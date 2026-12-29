@@ -251,7 +251,7 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover agents: %w", err)
 	}
-	repos, err := install.GetTrackedRepos(agentsDir)
+	repos, err := install.GetTrackedAgentRepos(agentsDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to look for tracked repos: %w", err)
 	}

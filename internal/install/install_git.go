@@ -54,6 +54,13 @@ func IsTrackedCheckout(path string) bool {
 	return utils.IsTrackedRepoDir(filepath.Base(path)) && IsGitRepo(path)
 }
 
+// IsAgentCheckout is IsTrackedCheckout as agent discovery sees it: the agents of
+// a worktree or submodule, whose .git is a file, count as local files.
+func IsAgentCheckout(path string) bool {
+	info, err := os.Stat(filepath.Join(path, ".git"))
+	return err == nil && info.IsDir() && IsTrackedCheckout(path)
+}
+
 // TrackedAncestor returns the slash path of the first tracked checkout above
 // the last element of rel, a slash path below sourceDir. A checkout behind a
 // link the policy follows is the user's own and does not count.

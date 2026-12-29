@@ -77,7 +77,7 @@ func (s *Server) handleBatchUninstallAgents(w http.ResponseWriter, body batchUni
 		return
 	}
 
-	repos, err := install.GetTrackedRepos(agentsSource)
+	repos, err := install.GetTrackedAgentRepos(agentsSource)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to look for tracked repos: "+err.Error())
 		return

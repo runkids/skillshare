@@ -616,20 +616,21 @@ func TestUninstall_Agents_AllTakesReposWithAnActiveAgent(t *testing.T) {
 }
 
 // A worktree, submodule or --separate-git-dir checkout keeps .git as a file.
-func TestUninstall_Agents_RepoWithGitFile(t *testing.T) {
+// list calls its agents local, so they are removed one at a time.
+func TestUninstall_Agents_CheckoutWithGitFileIsLocal(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	agentsDir := trackedAgentRepos(t, sb)
-	if out, err := exec.Command("git", "-C", filepath.Join(agentsDir, "_org"), "init", "--separate-git-dir", filepath.Join(sb.Home, "org.git")).CombinedOutput(); err != nil {
+	repo := filepath.Join(agentsDir, "_org")
+	if out, err := exec.Command("git", "-C", repo, "init", "--separate-git-dir", filepath.Join(sb.Home, "org.git")).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
 
-	res := sb.RunCLI("uninstall", "agents", "-g", "--all", "--force")
+	sb.RunCLI("uninstall", "agents", "-g", "--force", "_org").AssertFailure(t)
+	sb.RunCLI("uninstall", "agents", "-g", "--force", "reviewer").AssertSuccess(t)
 
-	res.AssertSuccess(t)
-	res.AssertOutputNotContains(t, "_org/reviewer")
-	if sb.FileExists(filepath.Join(agentsDir, "_org")) {
-		t.Error("the repo is still there")
+	if !sb.FileExists(filepath.Join(repo, ".git")) || sb.FileExists(filepath.Join(repo, "reviewer.md")) {
+		t.Error("want only the agent file gone")
 	}
 }
 
