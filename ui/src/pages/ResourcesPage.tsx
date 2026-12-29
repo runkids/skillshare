@@ -946,9 +946,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   const groupHead = (g: Group, asLabel: boolean) => {
     const Icon = g.bundle ? Package : g.link ? Link2 : SOURCE_ICON[g.source];
     const remote =
-      g.upstream || (g.repo && !g.link)
-        ? parseRemoteURL(g.items[0]?.repoUrl ?? g.items[0]?.source)
-        : null;
+      g.upstream || g.repo ? parseRemoteURL(g.items[0]?.repoUrl ?? g.items[0]?.source) : null;
     const owner = remote?.platform === 'github' ? remote.owner.toLowerCase() : null;
     const icon = <Icon size={15} className="shrink-0 text-ink-2" />;
     const name =
