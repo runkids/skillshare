@@ -99,6 +99,7 @@ export interface SkillCheckResult {
 }
 
 export interface ConfigEntry {
+  kind: 'skill' | 'agent';
   name: string;
   source: string;
   tracked: boolean;
@@ -115,8 +116,16 @@ export interface InstallFromConfigResult {
   /** What to know about the moves, such as a skill that `.skillignore` now enables. */
   warnings: string[] | null;
   failed: string[];
-  /** Why each entry in `failed` was not installed. */
+  /** Why each entry in `failed` and `agents.failed` was not installed. */
   failures: { name: string; error: string }[];
+  /** Agents, which the counts above leave out. */
+  agents: {
+    /** Single agents. */
+    installed: number;
+    installedRepos: number;
+    installedRepoAgents: number;
+    failed: string[];
+  };
 }
 
 /** A skill added to its source repo after the last install or update from it, and not installed. */

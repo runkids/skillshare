@@ -352,6 +352,7 @@ type Agent struct {
 	Name string // source-relative slash path without ".md"; its metadata key
 	File string // the agent file, or the folder of a repo
 	Repo bool   // tracked repo; refused while dirty unless forced
+	Gone bool   // nothing is left at File; only its record is removed
 }
 
 func (a Agent) item() Item {
@@ -362,6 +363,12 @@ func (a Agent) item() Item {
 // file of a tracked repo's checkout, and unless force is set ErrDirty or a
 // *StatusError for a repo.
 func CheckAgent(a Agent, sourceDir string, force bool) error {
+	if a.Gone {
+		if _, err := os.Lstat(a.File); !os.IsNotExist(err) {
+			return fmt.Errorf("%s is back; run the command again", a.Name)
+		}
+		return nil
+	}
 	if a.Repo {
 		if err := checkMoveOut(a.item(), Options{SourceDir: sourceDir}); err != nil || force {
 			return err
@@ -388,6 +395,17 @@ func Agents(agents []Agent, sourceDir, trashDir string, store *install.MetadataS
 	var gitignore []string
 	for i, a := range agents {
 		if errs[i] = CheckAgent(a, sourceDir, force); errs[i] != nil {
+			continue
+		}
+		if a.Gone {
+			if store != nil {
+				store.RemoveByNames(map[string]bool{a.Name: true})
+				delete(store.AuditAccepted, a.Name+".md")
+			}
+			if a.Repo {
+				gitignore = append(gitignore, a.Name)
+			}
+			removed = true
 			continue
 		}
 		if a.Repo {

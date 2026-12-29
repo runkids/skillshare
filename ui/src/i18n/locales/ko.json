@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "tracked 저장소 {count}개",
   "install.fromConfig.skills.one": "skill {count}개",
   "install.fromConfig.skills.other": "skill {count}개",
+  "install.fromConfig.agents.one": "agent {count}개",
+  "install.fromConfig.agents.other": "agent {count}개",
   "install.findings": "발견 항목 {count}개",
   "install.warnings.title": "경고와 함께 설치됨",
   "install.warnings.message": "설치는 끝났지만 감사에서 다음 항목이 보고되었습니다.",

@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} tracked repo",
   "install.fromConfig.skills.one": "{count} skill",
   "install.fromConfig.skills.other": "{count} skill",
+  "install.fromConfig.agents.one": "{count} agent",
+  "install.fromConfig.agents.other": "{count} agent",
   "install.findings": "{count} phát hiện",
   "install.warnings.title": "Đã cài đặt kèm cảnh báo",
   "install.warnings.message": "Việc cài đặt đã xong, nhưng audit báo cáo các phát hiện này.",

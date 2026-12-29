@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} dépôts suivis",
   "install.fromConfig.skills.one": "{count} skill",
   "install.fromConfig.skills.other": "{count} skills",
+  "install.fromConfig.agents.one": "{count} agent",
+  "install.fromConfig.agents.other": "{count} agents",
   "install.findings": "{count} constats",
   "install.warnings.title": "Installé avec des avertissements",
   "install.warnings.message": "L’installation est terminée, mais l’audit a signalé ces constats.",

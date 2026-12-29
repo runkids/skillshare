@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} 个 tracked repo",
   "install.fromConfig.skills.one": "{count} 个 skill",
   "install.fromConfig.skills.other": "{count} 个 skills",
+  "install.fromConfig.agents.one": "{count} 个 agent",
+  "install.fromConfig.agents.other": "{count} 个 agent",
   "install.findings": "{count} 项发现",
   "install.warnings.title": "已安装，但有警告",
   "install.warnings.message": "安装已完成，但审计报告了以下问题。",

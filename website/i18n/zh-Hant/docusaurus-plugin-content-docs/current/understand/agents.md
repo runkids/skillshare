@@ -319,4 +319,6 @@ skillshare sync -p
 ```
 
 Project agent source：`.skillshare/agents/`
-已安裝的 agents（tracked）會記錄在 `.metadata.json` 中，並建立 `.gitignore` 項目，與 tracked skills 相同。
+已安裝的 agents 會記錄在 `.skillshare/agents/.metadata.json` 中，並各自建立 `.gitignore` 項目，所以 agents 和這份記錄都不會提交。隊友執行 `skillshare install -p` 時會取得專案的 skills，但不會取得已安裝的 agents，需要自行安裝。你自己寫在 `.skillshare/agents/` 裡的 agents 會像其他檔案一樣提交。
+
+在 global mode 中，`skillshare install -g` 會安裝已記錄但缺少的 agents 與 tracked agent repo：請見 [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)。

@@ -109,6 +109,10 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 				ui.Note(fmt.Sprintf("… and %d more", len(display)-maxDisplay))
 				break
 			}
+			if t.Gone {
+				fmt.Printf("  %s  %s\n", t.Name, ui.DimText("already gone, only its record"))
+				continue
+			}
 			if t.Repo {
 				fmt.Printf("  %s  %s\n", t.Name, ui.DimText("tracked repository, "+plural(t.agents, "agent")))
 				continue
@@ -125,7 +129,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		}
 	}
 
-	var removed []string
+	var removed, trashed []string
 	var removedTargets []agentRemoval
 	var failed []string
 	var reasons []string
@@ -156,7 +160,11 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 				reasons = append(reasons, displayName+": "+refused[i].Error())
 				continue
 			}
-			ui.Row(ui.MarkNone, displayName, "would move to trash", width)
+			action := "would move to trash"
+			if t.Gone {
+				action = "would remove its record"
+			}
+			ui.Row(ui.MarkNone, displayName, action, width)
 			removed = append(removed, displayName)
 			continue
 		}
@@ -166,7 +174,13 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 			reasons = append(reasons, displayName+": "+err.Error())
 			continue
 		}
-		ui.Row(ui.MarkOK, displayName, ui.DimText("→ trash, kept 7 days"), width)
+		result := ui.DimText("→ trash, kept 7 days")
+		if t.Gone {
+			result = "already gone, record removed"
+		} else {
+			trashed = append(trashed, displayName)
+		}
+		ui.Row(ui.MarkOK, displayName, result, width)
 		removed = append(removed, displayName)
 		removedTargets = append(removedTargets, t)
 	}
@@ -199,10 +213,14 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 	}
 	if !opts.dryRun && len(removed) > 0 {
 		restore := "skillshare trash agents list" + modeFlag
-		if len(removed) == 1 {
-			restore = "skillshare trash agents restore " + shellArg(removed[0]) + modeFlag
+		if len(trashed) == 1 {
+			restore = "skillshare trash agents restore " + shellArg(trashed[0]) + modeFlag
 		}
-		ui.Next("skillshare sync agents"+modeFlag, "remove them from your targets", restore, "undo")
+		next := []string{"skillshare sync agents" + modeFlag, "remove them from your targets"}
+		if len(trashed) > 0 {
+			next = append(next, restore, "undo")
+		}
+		ui.Next(next...)
 	}
 
 	if len(failed) > 0 {
@@ -322,7 +340,14 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		}
 		switch len(matches) {
 		case 0:
-			return nil, fmt.Errorf("agent %q not found in %s", input, agentsDir)
+			gone, err := goneAgent(agentsDir, name)
+			if err != nil {
+				return nil, err
+			}
+			if gone == nil {
+				return nil, fmt.Errorf("agent %q not found in %s", input, agentsDir)
+			}
+			add(*gone)
 		case 1:
 			addRepo(matches[0])
 		default:
@@ -359,6 +384,26 @@ func resolveAgentTargets(agentsDir, modeFlag string, opts *uninstallOptions) ([]
 		return nil, fmt.Errorf("no agents found in group(s): %s", strings.Join(opts.groups, ", "))
 	}
 	return targets, nil
+}
+
+// goneAgent finds name among the recorded agents and repos that are no longer on
+// disk. `install -g` installs those again, so they have to be removable.
+func goneAgent(agentsDir, name string) (*agentRemoval, error) {
+	recorded, err := install.RecordedAgents(agentsDir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load agent metadata: %w", err)
+	}
+	for _, d := range recorded {
+		if d.Present || d.Name != name && d.Name != path.Join(path.Dir(name), "_"+path.Base(name)) {
+			continue
+		}
+		file := filepath.Join(agentsDir, filepath.FromSlash(d.Name))
+		if !d.Entry.Tracked {
+			file += ".md"
+		}
+		return &agentRemoval{Agent: uninstall.Agent{Name: d.Name, File: file, Repo: d.Entry.Tracked, Gone: true}}, nil
+	}
+	return nil, nil
 }
 
 func agentInRepoError(name, repo, modeFlag string) error {

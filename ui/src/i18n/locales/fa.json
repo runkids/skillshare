@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} مخزن ردیابی‌شده",
   "install.fromConfig.skills.one": "{count} skill",
   "install.fromConfig.skills.other": "{count} skill",
+  "install.fromConfig.agents.one": "{count} agent",
+  "install.fromConfig.agents.other": "{count} agent",
   "install.findings": "{count} یافته",
   "install.warnings.title": "با هشدار نصب شد",
   "install.warnings.message": "نصب تمام شد، اما ممیزی این یافته‌ها را گزارش کرد.",

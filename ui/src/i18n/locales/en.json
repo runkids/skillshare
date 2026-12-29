@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} tracked repos",
   "install.fromConfig.skills.one": "{count} skill",
   "install.fromConfig.skills.other": "{count} skills",
+  "install.fromConfig.agents.one": "{count} agent",
+  "install.fromConfig.agents.other": "{count} agents",
   "install.findings": "{count} findings",
   "install.warnings.title": "Installed with warnings",
   "install.warnings.message": "The install finished, but the audit reported these findings.",

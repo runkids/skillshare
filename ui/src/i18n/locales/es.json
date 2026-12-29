@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} repos rastreados",
   "install.fromConfig.skills.one": "{count} skill",
   "install.fromConfig.skills.other": "{count} skills",
+  "install.fromConfig.agents.one": "{count} agent",
+  "install.fromConfig.agents.other": "{count} agents",
   "install.findings": "{count} hallazgos",
   "install.warnings.title": "Instalado con advertencias",
   "install.warnings.message": "La instalación terminó, pero la auditoría informó estos hallazgos.",

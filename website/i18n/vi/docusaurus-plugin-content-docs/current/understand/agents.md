@@ -320,4 +320,6 @@ skillshare sync -p
 ```
 
 Source agent dự án: `.skillshare/agents/`
-Agent đã cài đặt (tracked) được ghi trong `.metadata.json` và các mục `.gitignore` được tạo, giống như các tracked skill.
+Agent đã cài đặt được ghi trong `.skillshare/agents/.metadata.json` và mỗi agent có một mục `.gitignore`, nên cả agent lẫn bản ghi đều không được commit. Đồng đội chạy `skillshare install -p` sẽ nhận được skill của dự án nhưng không nhận được các agent đã cài đặt: họ phải tự cài. Agent do bạn tự viết trong `.skillshare/agents/` được commit như mọi file khác.
+
+Ở chế độ toàn cục, `skillshare install -g` có cài các agent và tracked agent repo đã ghi nhưng đang thiếu: xem [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments).

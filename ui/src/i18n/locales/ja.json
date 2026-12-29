@@ -1579,6 +1579,8 @@
   "install.fromConfig.repos.other": "{count} 件の tracked リポジトリ",
   "install.fromConfig.skills.one": "{count} 件の skill",
   "install.fromConfig.skills.other": "{count} 件の skill",
+  "install.fromConfig.agents.one": "{count} 件の agent",
+  "install.fromConfig.agents.other": "{count} 件の agent",
   "install.findings": "{count} 件の検出",
   "install.warnings.title": "警告付きでインストールしました",
   "install.warnings.message": "インストールは完了しましたが、監査で次の項目が検出されました。",

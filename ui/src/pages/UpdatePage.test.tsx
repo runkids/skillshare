@@ -552,6 +552,7 @@ describe('UpdatePage', () => {
     vi.mocked(api.missingConfigEntries).mockResolvedValue({
       entries: [
         {
+          kind: 'skill',
           name: '_team-skills',
           source: 'https://github.com/example/team-skills',
           tracked: true,
@@ -569,6 +570,7 @@ describe('UpdatePage', () => {
       warnings: null,
       failed: [],
       failures: [],
+      agents: { installed: 1, installedRepos: 1, installedRepoAgents: 2, failed: [] },
     });
 
     const user = userEvent.setup();
@@ -577,7 +579,9 @@ describe('UpdatePage', () => {
     expect(await screen.findByText('_team-skills')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /install missing/i }));
 
-    expect(await screen.findByText(/^Installed 1 tracked repo/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Installed 2 tracked repos (3 skills, 2 agents), 1 agent.'),
+    ).toBeInTheDocument();
     expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
   });
 
@@ -586,7 +590,14 @@ describe('UpdatePage', () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
     vi.mocked(api.missingConfigEntries)
       .mockResolvedValueOnce({
-        entries: [{ name: 'extra', source: 'https://github.com/example/extra', tracked: false }],
+        entries: [
+          {
+            kind: 'skill',
+            name: 'extra',
+            source: 'https://github.com/example/extra',
+            tracked: false,
+          },
+        ],
         file: '.skillshare/config.yaml',
       })
       .mockResolvedValue({ entries: [], file: '.skillshare/config.yaml' });
@@ -599,6 +610,7 @@ describe('UpdatePage', () => {
       warnings: null,
       failed: ['notes'],
       failures: [{ name: 'notes', error: 'no install record for this folder' }],
+      agents: { installed: 0, installedRepos: 0, installedRepoAgents: 0, failed: [] },
     });
 
     const user = userEvent.setup();

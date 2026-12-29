@@ -223,10 +223,10 @@ skillshare does not fetch git submodules. Installing a path that is a submodule,
 
 ## Install from Config (No Arguments) {#install-from-config-no-arguments}
 
-When run without a source argument, `skillshare install` reads the recorded remote skill metadata (global mode) or the project `skills:` manifest (project mode) and installs all remote skills that don't already exist locally:
+When run without a source argument, `skillshare install` reads the recorded remote skill metadata (global mode) or the project `skills:` manifest (project mode) and installs all remote skills that don't already exist locally. In global mode it also installs the [recorded agents](#recorded-agents) that are missing:
 
 ```bash
-# Global — reads ~/.config/skillshare/config.yaml
+# Global — reads ~/.config/skillshare/skills/.metadata.json and agents/.metadata.json
 skillshare install
 
 # Project — reads .skillshare/config.yaml
@@ -247,6 +247,16 @@ skillshare sync
 ```
 
 Skills with `tracked: true` are cloned with full git history (same as `--track`), so `skillshare update` works correctly. Skills already present on disk are skipped unless a project lock pin has changed. Even then, a skill you edited, a repo with commits of your own, and a folder without an install record, such as a skill you wrote, are only replaced with `--force`; see [Lockfile](/docs/understand/project-skills#lockfile). In a project, a skill that a teammate moved in the config [moves on your machine too](/docs/understand/project-skills#teammate-moves) instead of being installed again. This is the recovery command to run after a fresh clone when tracked repo directories were gitignored and are missing locally. With `--json`, existing copies are skipped even when the project lock points to a different commit; add `--force` to follow that pin. Skills that moved are listed in `moved`, and each is also in `skills`, `skipped` or `failed`; `warnings` says when a move changed whether a skill is enabled.
+
+### Recorded agents {#recorded-agents}
+
+In global mode, agents and tracked agent repos that you installed are recorded in `.metadata.json` in the agents source (`~/.config/skillshare/agents/` by default), and `skillshare install -g` installs the ones that are missing, each from its recorded source and branch. It never replaces a file or folder that is there. An agent you deleted by hand comes back; to remove it for good, run `skillshare uninstall agents <name> -g`, which also works after its files are gone.
+
+A tracked agent repo installed by an earlier version has no record yet. The next `skillshare update agents --all -g` or `skillshare install -g` adds it, except for a repo installed from a subfolder: install that one again to record it.
+
+An agent that cannot be installed is listed, and in `failed` with `--json`. The command exits non-zero when none of the recorded agents is in place and no skills are recorded, or when every skill fails.
+
+The record reaches another machine when that file does. `skillshare push` and `pull` carry the skills source by default, so set [`git_root`](/docs/reference/targets/configuration#git-root) to `agents` or `root` for them to carry it. Projects do not restore agents this way.
 
 A skill that could not be installed, for example because its source was unreachable, stays in the project config or the global records, so running `skillshare install` again retries it. Installing or moving another skill does not take it off that list. In global mode, a skill you decline at the audit prompt loses its record; leaving the prompt with Esc or Ctrl-C keeps it. To stop installing a skill whose source is gone, run [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 

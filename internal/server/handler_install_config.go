@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log"
 	"maps"
 	"net/http"
 	"slices"
@@ -51,6 +52,7 @@ func (c serverInstallContext) CNBHosts() []string    { return c.s.parseOpts().CN
 func (c serverInstallContext) GiteaHosts() []string  { return c.s.parseOpts().GiteaHosts }
 
 type configEntryInfo struct {
+	Kind    string `json:"kind"` // "skill" or "agent"
 	Name    string `json:"name"`
 	Source  string `json:"source"`
 	Tracked bool   `json:"tracked"`
@@ -62,16 +64,56 @@ type configEntryInfo struct {
 func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	missing := install.MissingFromConfig(serverInstallContext{s})
+	agents, err := s.recordedAgents()
 	s.mu.RUnlock()
+	if err != nil {
+		log.Printf("warning: failed to read recorded agents: %v", err)
+	}
 	entries := make([]configEntryInfo, 0, len(missing))
 	for _, m := range missing {
-		entries = append(entries, configEntryInfo{Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch})
+		entries = append(entries, configEntryInfo{Kind: "skill", Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch})
+	}
+	for _, a := range agents {
+		if !a.Present && a.MovedTo == "" {
+			entries = append(entries, configEntryInfo{Kind: "agent", Name: a.Name, Source: a.Entry.Source, Tracked: a.Entry.Tracked, Branch: a.Entry.Branch})
+		}
 	}
 	file := ".metadata.json"
 	if s.IsProjectMode() {
 		file = ".skillshare/config.yaml"
 	}
 	writeJSON(w, map[string]any{"entries": entries, "file": file})
+}
+
+// recordedAgents lists the agents a bare global install keeps installed. A
+// project records no agents that way.
+func (s *Server) recordedAgents() ([]install.AgentDeclaration, error) {
+	if s.IsProjectMode() {
+		return nil, nil
+	}
+	return install.RecordedAgents(s.agentsSource())
+}
+
+// restoreRecordedAgents installs the recorded agents that are missing, as a bare
+// global install does after the skills.
+func (s *Server) restoreRecordedAgents(opts install.InstallOptions) (install.AgentRestoreResult, error) {
+	if s.IsProjectMode() {
+		return install.AgentRestoreResult{}, nil
+	}
+	dir := s.agentsSource()
+	if err := install.AdoptTrackedAgentRepos(dir); err != nil {
+		return install.AgentRestoreResult{}, err
+	}
+	declared, err := install.RecordedAgents(dir)
+	if err != nil {
+		return install.AgentRestoreResult{}, err
+	}
+	opts.ParseOptions = s.parseOpts()
+	result := install.RestoreAgents(dir, declared, opts)
+	if st, err := install.LoadMetadata(dir); err == nil {
+		s.agentsStore = st
+	}
+	return result, nil
 }
 
 // handleInstallFromConfig installs every config entry missing on disk, like
@@ -117,17 +159,30 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	if st, loadErr := install.LoadMetadata(s.skillsSource()); loadErr == nil {
 		s.skillsStore = st
 	}
-	failures := make([]map[string]string, len(result.Failures))
-	for i, f := range result.Failures {
-		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
+	var agents install.AgentRestoreResult
+	if err == nil {
+		var agentsErr error
+		if agents, agentsErr = s.restoreRecordedAgents(opts); agentsErr != nil {
+			agents.Failures = []install.SkillFailure{{Name: "agents/" + install.MetadataFileName, Err: agentsErr}}
+		}
+	}
+	warnings = append(warnings, agents.Warnings...)
+	failures := make([]map[string]string, 0, len(result.Failures)+len(agents.Failures))
+	failedAgents := []string{}
+	for _, f := range result.Failures {
+		failures = append(failures, map[string]string{"name": f.Name, "error": f.Err.Error()})
+	}
+	for _, f := range agents.Failures {
+		failures = append(failures, map[string]string{"name": f.Name, "error": f.Err.Error()})
+		failedAgents = append(failedAgents, f.Name)
 	}
 	status, msg := "ok", ""
 	if err != nil {
 		status, msg = "error", err.Error()
-	} else if len(result.FailedSkills) > 0 {
+	} else if len(failures) > 0 {
 		// Match the CLI: nothing installed is an error, with each skill's reason.
 		status = "partial"
-		if len(result.InstalledSkills)+result.Skipped == 0 {
+		if len(result.InstalledSkills)+result.Skipped+len(agents.Installed())+len(agents.Skipped)+len(agents.Moved) == 0 {
 			reasons := make([]string, len(failures))
 			for i, f := range failures {
 				reasons[i] = f["name"] + ": " + f["error"]
@@ -144,6 +199,8 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"failed_skills":    result.FailedSkills,
 		"skipped_skills":   result.SkippedSkills,
 		"moved_skills":     result.MovedSkills,
+		"installed_agents": agents.Installed(),
+		"failed_agents":    failedAgents,
 	}, msg)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -159,5 +216,11 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		"warnings":            warnings,
 		"failed":              result.FailedSkills,
 		"failures":            failures,
+		"agents": map[string]any{
+			"installed":           len(agents.Agents),
+			"installedRepos":      len(agents.Repos),
+			"installedRepoAgents": agents.RepoAgents,
+			"failed":              failedAgents,
+		},
 	})
 }

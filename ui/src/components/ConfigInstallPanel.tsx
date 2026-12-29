@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Check, CircleAlert, Download, FolderDown, GitBranch, Puzzle, X } from 'lucide-react';
+import { Bot, Check, CircleAlert, Download, FolderDown, GitBranch, Puzzle, X } from 'lucide-react';
 import Button from './Button';
 import ProgressBar from './ProgressBar';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { plural, useT } from '../i18n';
-import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
+import { configEntryKey, useInstallFromConfig } from '../hooks/useInstallFromConfig';
 
 /** Rows finish one after another, so results read top to bottom. */
 const stagger = (i: number): CSSProperties => ({
@@ -90,11 +90,11 @@ export default function ConfigInstallPanel() {
         <div className="ss-list !shadow-none">
           <div className="max-h-[164px] overflow-y-auto">
             {entries.map((e, i) => {
-              const bad = done && failed.has(e.name);
+              const bad = done && failed.has(configEntryKey(e));
               const row = phase === 'running' ? 'updating' : done && !bad ? 'flash' : '';
               return (
                 <div
-                  key={e.name}
+                  key={configEntryKey(e)}
                   className={`ss-r relative !min-h-10 ${row}`}
                   style={done ? stagger(i) : undefined}
                 >
@@ -103,8 +103,8 @@ export default function ConfigInstallPanel() {
                       <GitBranch size={15} />
                     </span>
                   ) : (
-                    <span className="ss-cat sm skill">
-                      <Puzzle size={13} />
+                    <span className={`ss-cat sm ${e.kind}`}>
+                      {e.kind === 'agent' ? <Bot size={13} /> : <Puzzle size={13} />}
                     </span>
                   )}
                   <span className="nm m truncate shrink-0 max-w-[55%]">{e.name}</span>
