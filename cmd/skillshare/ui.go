@@ -742,6 +742,7 @@ func startProjectUI(addr, url, basePath string, trustedOrigins []string, noOpen 
 	// Build synthetic global config from project runtime
 	cfg := &config.Config{
 		Source:  rt.sourcePath,
+		Audit:   config.GlobalAuditDefaults(),
 		Targets: rt.targets,
 		Mode:    "merge",
 	}

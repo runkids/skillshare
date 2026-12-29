@@ -314,6 +314,31 @@ type AuditConfig struct {
 	EnabledAnalyzers []string `yaml:"enabled_analyzers,omitempty"` // allowlist; empty = all
 }
 
+// GlobalAuditDefaults reads optional defaults without migrating the global config.
+func GlobalAuditDefaults() AuditConfig {
+	if cfg, err := LoadReadOnly(); err == nil {
+		return cfg.Audit
+	}
+	return AuditConfig{}
+}
+
+// WithFallback fills unset fields before applying profile defaults.
+func (ac AuditConfig) WithFallback(global AuditConfig) AuditConfig {
+	if ac.BlockThreshold == "" {
+		ac.BlockThreshold = global.BlockThreshold
+	}
+	if ac.Profile == "" {
+		ac.Profile = global.Profile
+	}
+	if ac.DedupeMode == "" {
+		ac.DedupeMode = global.DedupeMode
+	}
+	if len(ac.EnabledAnalyzers) == 0 {
+		ac.EnabledAnalyzers = global.EnabledAnalyzers
+	}
+	return ac
+}
+
 // LogConfig holds log retention settings.
 type LogConfig struct {
 	MaxEntries *int `yaml:"max_entries,omitempty"` // nil = use default (1000), 0 = unlimited, >0 = limit

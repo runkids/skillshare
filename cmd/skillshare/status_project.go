@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
@@ -48,7 +47,7 @@ func cmdStatusProject(root string) error {
 		})
 	}
 
-	printAuditStatus(runtime.config.Audit)
+	printAuditStatus(projectAuditConfig(runtime.config))
 
 	return nil
 }
@@ -110,12 +109,7 @@ func cmdStatusProjectJSON(root string) error {
 		})
 	}
 
-	policy := audit.ResolvePolicy(audit.PolicyInputs{
-		ConfigProfile:   runtime.config.Audit.Profile,
-		ConfigThreshold: runtime.config.Audit.BlockThreshold,
-		ConfigDedupe:    runtime.config.Audit.DedupeMode,
-		ConfigAnalyzers: runtime.config.Audit.EnabledAnalyzers,
-	})
+	policy := resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{})
 	output.Audit = statusJSONAudit{
 		Profile:   string(policy.Profile),
 		Threshold: policy.Threshold,
