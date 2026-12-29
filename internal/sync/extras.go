@@ -82,11 +82,33 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 
 // ExtraSyncOptions holds the run flags of one extras sync or collect.
 type ExtraSyncOptions struct {
+	CheckDir    config.ExtraDirectoryCheck
+	extraName   string
 	ResolvePath func(string) string // resolves sibling target directories
 	DryRun      bool
 	Force       bool
 	// ProjectRoot decides relative links; empty in global mode.
 	ProjectRoot string
+}
+
+// A nested output can pass through a directory link below the checked target.
+func (o ExtraSyncOptions) checkOutput(target, rel string) error {
+	if o.CheckDir == nil {
+		return nil
+	}
+	if filepath.Dir(rel) != "." {
+		if err := o.CheckDir(o.extraName, filepath.Join(target, filepath.Dir(rel)), false); err != nil {
+			return err
+		}
+	}
+	// A forced transform can replace a whole directory with one output file.
+	if o.Force {
+		path := filepath.Join(target, rel)
+		if info, err := os.Lstat(path); err == nil && info.IsDir() && !utils.IsLinkMode(path, info.Mode()) {
+			return o.CheckDir(o.extraName, path, true)
+		}
+	}
+	return nil
 }
 
 // syncExtraDir synchronises the files of a directory extra from sourcePath
@@ -114,7 +136,7 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 		if mode != "" && mode != "copy" {
 			return nil, fmt.Errorf("extension %q requires copy mode, got %q", spec.Name, mode)
 		}
-		return syncExtraTransform(sourcePath, targetPath, target, spec, opts.DryRun, opts.Force)
+		return syncExtraTransform(sourcePath, targetPath, target, spec, opts)
 	}
 	if mode == "" {
 		mode = "merge"
@@ -130,7 +152,7 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 	case "symlink":
 		return syncExtraSymlinkMode(sourcePath, targetPath, opts.DryRun, opts.Force, opts.ProjectRoot)
 	case "merge", "copy":
-		return syncExtraPerFile(sourcePath, targetPath, mode, target, opts.DryRun, opts.Force, opts.ProjectRoot)
+		return syncExtraPerFile(sourcePath, targetPath, mode, target, opts)
 	default:
 		return nil, fmt.Errorf("unsupported extras sync mode: %q", mode)
 	}
@@ -140,7 +162,8 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 // transformed output into targetPath using copy semantics. Output files are
 // renamed per spec.OutputExt. It does not prune output-looking orphans because
 // copy targets do not carry ownership metadata.
-func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTargetConfig, spec *ExtensionSpec, dryRun, force bool) (*ExtraResult, error) {
+func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTargetConfig, spec *ExtensionSpec, opts ExtraSyncOptions) (*ExtraResult, error) {
+	dryRun, force := opts.DryRun, opts.Force
 	result := &ExtraResult{}
 
 	files, warnings, err := DiscoverExtraTargetFiles(sourcePath, "", target)
@@ -192,6 +215,10 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		}
 		tgtRel = ApplyOutputExt(tgtRel, spec.OutputExt)
 		tgtFile := filepath.Join(targetPath, tgtRel)
+		if err := opts.checkOutput(targetPath, tgtRel); err != nil {
+			result.Errors = append(result.Errors, err.Error())
+			continue
+		}
 		if force && !left && HoldsSource(tgtFile, srcFile) {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %s is the source file itself, which the converted file would overwrite", rel, tgtFile))
 			continue
@@ -473,7 +500,8 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 // syncExtraPerFile handles merge (symlink) and copy modes on a per-file basis.
 // Merge copies instead when file links are unavailable; those copies are
 // tracked so later syncs keep them updated and pruned like links.
-func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, dryRun, force bool, projectRoot string) (*ExtraResult, error) {
+func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, opts ExtraSyncOptions) (*ExtraResult, error) {
+	dryRun, force, projectRoot := opts.DryRun, opts.Force, opts.ProjectRoot
 	result := &ExtraResult{}
 
 	files, warnings, err := DiscoverExtraTargetFiles(sourcePath, "", target)
@@ -525,6 +553,10 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			tgtRel = base
 		}
 		tgtFile := filepath.Join(targetPath, tgtRel)
+		if err := opts.checkOutput(targetPath, tgtRel); err != nil {
+			result.Errors = append(result.Errors, err.Error())
+			continue
+		}
 		// A link to the folder at the target itself is up to date.
 		if info, err := os.Stat(srcFile); mode == "copy" && err == nil && info.IsDir() && !HoldsSource(tgtFile, srcFile) {
 			result.Skipped++

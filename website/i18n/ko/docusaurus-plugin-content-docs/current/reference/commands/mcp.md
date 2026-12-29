@@ -99,6 +99,8 @@ Add, edit, remove, import는 **Save and sync** 또는 **Save only** 전에 미�
 표시합니다. Remove는 `--keep-files`와 같은 **Stop managing**도 제공합니다. Escape를 누르면 대기 중인 초안이 취소됩니다. Restore는 Agent 항목에 대한
 변경 사항을 미리보고 확인하지만, source 정의는 다시 작성하지 않습니다.
 
+여러 서버가 삭제된 계정을 참조하면 `mcp edit` 또는 `mcp remove`로 하나씩 수정하세요. 마지막 참조를 수정하면 **Save and sync**를 선택할 수 있습니다.
+
 서버 이름 없이 import하면 여러 항목을 선택할 수 있습니다. 유효하지 않은 후보는 건너뛰며, `--replace`를 지정하지 않는 한 기존 source 이름은
 건너뜁니다. 배치 전체에 대해 호환되는 하나의 수신 client 집합을 선택하세요. 전체 배치는
 source가 한 번 저장되기 전에 검증되며, 이후의 네이티브 파일 I/O 실패는 기존 복구 동작을
@@ -543,6 +545,8 @@ skillshare sync mcp
 프로젝트의 MCP 탭에서는 **MCP 추가** 옆에 있습니다.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
+
+`mcp.projects`에 나열된 폴더가 없으면 동기화 시 경로와 함께 경고를 표시하고 폴더를 만들지 않고 건너뜁니다. 다른 프로젝트와 전역 항목은 계속 동기화됩니다. 폴더가 원래 경로에 돌아오면 해당 항목의 관리를 재개합니다.
 
 Project mode는 각 프로젝트의 MCP 설정을 해당 프로젝트의 `.skillshare/config.yaml`에
 보관하며, 그 폴더 안에서 sync합니다. 모든 프로젝트를 한곳에서 관리하고 싶다면,
@@ -1123,7 +1127,7 @@ npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/l
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 

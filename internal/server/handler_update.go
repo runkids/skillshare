@@ -79,9 +79,9 @@ func updateAllLogOutcome(results []updateResultItem) (status, msg string, failed
 // the dashboard offers Force Retry on its "(try force update)" hint.
 const locallyModifiedMessage = "has local changes since install (try force update)"
 
-// locallyModifiedLocalAgent is the reason for an agent from a local folder. It
+// locallyModifiedLocalSource is the reason for a skill or agent from a local folder. It
 // has no recorded commit to merge from, so the dashboard must not offer Merge.
-const locallyModifiedLocalAgent = "was edited since install, and its source is a local folder, so the edits cannot be merged (try force update)"
+const locallyModifiedLocalSource = "was edited since install, and its source is a local folder, so the edits cannot be merged (try force update)"
 
 // updateFailure reports a failed skill or agent update, or a folder of skills
 // that Update all left as it is. A merge conflict keeps
@@ -334,7 +334,7 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 	if modified && !merge {
 		message := locallyModifiedMessage
 		if entry.IsLocalSource() {
-			message = locallyModifiedLocalAgent
+			message = locallyModifiedLocalSource
 		}
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: message}
 	}
@@ -532,6 +532,9 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, merge boo
 		return updateResultItem{Name: name, Action: "error", Message: bErr.Error()}
 	}
 	modified := !opts.Reinstall && entry.LocallyModified(skillPath, opts.SourceFollow)
+	if modified && entry.IsLocalSource() {
+		return updateResultItem{Name: name, Action: "skipped", Message: locallyModifiedLocalSource}
+	}
 	if modified && !merge {
 		return updateResultItem{Name: name, Action: "skipped", Message: locallyModifiedMessage}
 	}
@@ -811,7 +814,7 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 			if !ok {
 				reason = "cannot resolve local source"
 			} else {
-				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow)
+				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow, "")
 			}
 		}
 		if reason != "" {

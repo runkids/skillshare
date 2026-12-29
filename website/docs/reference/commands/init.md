@@ -70,6 +70,8 @@ When stdin or stdout is not a terminal (CI, scripts, an AI agent), `init` asks n
 
 With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. A skill already in the source folder is copied to the trash before the repo version replaces it, and any other replaced file, such as an agent, is saved to the [file history](./backup.md#file-history). Output without a terminal has no colors or escape codes.
 
+A fresh `root` setup pulls the default branch even if it contains only agents, extras or a README. It keeps both sets of `.gitignore` rules, with local rules last, and keeps `config.yaml` local. If the remote tracks `config.yaml`, remove it from tracking there before pulling. An existing local root repository keeps its history. Run `skillshare pull` before pushing.
+
 `init` creates the skills source directory only. The `agents/` directory beside it is created by the first command that adds an agent, such as `skillshare install`; to write an agent by hand, create the folder first. With `--git-root agents`, init creates it so git can version it. See [Agents](/docs/understand/agents) for the agent file format.
 
 :::info Universal target
@@ -150,7 +152,7 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | Flag | Description |
 |------|-------------|
 | `--source, -s <path>` | Custom source directory (also under **Change settings** in the summary) |
-| `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version |
+| `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version. A fresh `root` setup also pulls a default branch with no skills. |
 | `--project, -p` | Initialize project-level skills in current directory |
 | `--copy-from, -c <name\|path>` | Copy skills from a specific CLI or path |
 | `--no-copy` | Start with empty source (skip copy prompt) |
@@ -169,6 +171,8 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--git-root <scope>` | Directory for `commit`/`push`/`pull` operations (`skills` default, `agents`, `extras`, `root`). `root` versions skills + agents + extras together in one repo with `config.yaml` auto-ignored. Defaults to `root` when a remote is linked, otherwise `skills`; also under **Change settings** in the summary. Re-run `skillshare init --git-root <scope>` later to switch scope headlessly — it persists the setting and creates a repo at the new scope unless that directory is already in one, but does not move existing history. See [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init). |
 | `--subdir <name>` | Use a subdirectory as the source path (e.g. `skills`); detected automatically when connecting a repo |
 | `--dry-run, -n` | Preview without changes |
+
+New `skills` and `root` repositories get `* -text` in `.gitattributes` so Git preserves file bytes across different `core.autocrlf` settings. This keeps installation and audit hashes valid. Existing repositories, remote checkouts and existing attributes keep their own rules. For an older repository, review local changes on the machine with the original files, add the rule if compatible, then commit and push the attributes and original files together. The rule alone cannot restore bytes Git already converted. When connecting a remote, only a fresh setup that confirmed the remote has no attributes and needs no initial pull adds this default.
 
 `init` sets your starting mode policy. You can always fine-tune per target later:
 

@@ -226,6 +226,7 @@ func runCheckCommand(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -371,7 +372,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		}
 		if !jsonOutput {
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
-			ui.Next("skillshare install <repo> --track", "add a tracked repository")
+			scopedNext("skillshare install <repo> --track", "add a tracked repository")
 		}
 		return finishCheck(nil, nil, nil, agentsDir, projectRoot, opts)
 	}
@@ -550,6 +551,8 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	case upToDate > 0:
 		mark, text = ui.MarkOK, repoSkillCounts(upToDateRepos, upToDateSkills)+" up to date"
+	case stale > 0:
+		mark, text = ui.MarkWarn, plural(stale, "skill")+" stale"
 	case modified > 0:
 		mark, text = ui.MarkWarn, plural(modified, "skill")+" modified locally"
 	case uncheckedRepos > 0:
@@ -567,10 +570,10 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if local > 0 {
 		text += fmt.Sprintf(", %d local skipped", local)
 	}
-	if stale > 0 {
+	if stale > 0 && updatableRepos+updatableSkills+upToDate > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d stale", text, stale)
 	}
-	if modified > 0 && updatableRepos+updatableSkills+upToDate > 0 {
+	if modified > 0 && updatableRepos+updatableSkills+upToDate+stale > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d modified locally", text, modified)
 	}
 	if failed > 0 {
@@ -601,7 +604,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	}
 	if len(next) > 0 {
-		ui.Next(next...)
+		scopedNext(next...)
 	}
 }
 
@@ -845,7 +848,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		r := singleCheckStatus(repoResults, skillResults)
 		ui.Row(r.mark, targets[0].name, r.text+ui.Took(time.Since(start)), ui.RowWidth(targets[0].name))
 		if r.next != "" {
-			ui.Next(r.next, r.why)
+			scopedNext(r.next, r.why)
 		}
 		return checkResultsError(repoResults, skillResults, opts.exitCode)
 	}
@@ -1108,7 +1111,7 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 	if mergeable > 0 {
 		next = append(next, "skillshare update agents <name> --merge", "keep local changes and merge upstream changes")
 	}
-	ui.Next(next...)
+	scopedNext(next...)
 }
 
 func printCheckHelp() {

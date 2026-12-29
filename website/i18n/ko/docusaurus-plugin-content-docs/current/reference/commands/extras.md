@@ -72,9 +72,9 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 **대상이 이 노트를 읽게 하기**에서 **연결** 또는 **설정**을 열어 대상과 저장 방식을 선택하세요. **저장 전에 묻기** (`passive`) / **자동 저장** (`active`). 미리 본 뒤 누를 버튼은 **파일 N개 변경**입니다. 같은 파일을 읽는 대상은 함께 바뀝니다. **설정**에서 모드를 바꾸거나 **안내 제거**를 선택하세요. 설정 상태는 파일 내용을 보여 줍니다. 공유 파일을 먼저 동기화하세요. 읽을 수 없는 파일은 건너뛰며 직접 편집했거나 형식이 잘못된 블록은 유지됩니다. 미리 본 뒤 파일이 바뀌면 다시 검토하세요. 두 모드가 감지되면(`mixed_modes`) **Extras → AGENTS.md**에서 한 파일의 `skillshare:memory` 블록을 시작과 끝 표시까지 삭제하고 한 곳에만 남기세요. 다른 내용과 할당을 유지하며 변경 전에 백업합니다.
 
-대상을 하나 이상 연결한 뒤 **메모리 도구 → 읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
+대상을 하나 이상 연결한 뒤 Memory 탭 맨 위의 **읽을 수 있는지 확인**을 선택하세요. 읽기 프롬프트에는 임시 검증 값이 없습니다. 실제 읽기 이벤트, 전체 경로, 반환 값을 수동으로 확인하세요. 읽기 telemetry는 보장하지 않습니다.
 
-**메모리 도구 → 안내 복사**는 처음 설정된 모드를 사용하며 기본값은 `passive`입니다. 모드를 직접 고르려면 연결 창에서 선택하고 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
+**대상이 이 노트를 읽게 하기**에서 **설정**을 열고 노트를 저장할 시점을 고른 뒤 **안내 복사**를 눌러 **Extras → AGENTS.md**에서 Agent가 읽는 파일에 붙여 넣으세요. 프로젝트 내부 소스는 지침 파일의 위치와 관계없이 **project root** 기준 상대 경로이고 외부 또는 global 소스는 절대 경로입니다. 이동 후 안내를 다시 생성하세요. CLI `instructions`도 같은 scope/hash 블록을 출력합니다. Native automatic memory, 자동 학습, Obsidian 통합을 활성화하지 않습니다.
 
 ### `extras init`
 
@@ -369,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | 디렉터리 전체 symlink |
 | `import` | [single-file extra](#single-file-extras) 전용: target 파일 안의 `@<source file>` 한 줄 |
 
+다른 디렉터리형 extra의 소스 폴더, `symlink` 대상 폴더 또는 두 폴더의 하위 폴더를 대상으로 지정할 수 없습니다. 링크를 만들기 전이나 `--force`를 사용할 때도 마찬가지입니다. 개인 파일이 다른 extra의 동기화 대상에 전달되지 않도록 별도의 대상을 선택하세요.
+
 Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 대신 복사하며, `sync`는 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이때 `extras list`와 `status`는 target을 `copy`로 표시합니다. 복사본은 추적되므로 이후 sync가 업데이트하고 정리하며, 사용자 파일은 유지하고, 파일 링크를 쓸 수 있게 되면 링크로 교체합니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
@@ -578,7 +580,7 @@ source 디렉터리는 모든 곳에 배포하고 싶은 파일로만 유지하�
 
 `file`이 있는 extra는 source 디렉터리 전체가 아니라 그 안의 파일 하나만 동기화합니다.
 각 target은 `<path>/<as>`를 받으며, `as`의 기본값은 `file` 이름입니다. 고정된 경로의 파일
-하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`를
+하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 파일)를
 system prompt에 덧붙입니다. 그 내용을 dotfiles에 `system.md`로 두고 링크하세요:
 
 ```yaml
@@ -646,6 +648,7 @@ extras:
 - target을 `merge`, `symlink`, `copy`에서 `import`로 바꾸면 마지막 `import` mode의 자체 내용
   (빈 내용 포함)을 복원합니다. 사용한 적이 없다면 연결 전 내용을 사용합니다. import 블록을 추가하며
   편집된 복사본은 먼저 drift 백업으로 보관합니다.
+- 복원 기록은 절대 경로를 사용합니다. 프로젝트 폴더 이름을 바꾸기 전에 파일을 대체하는 단일 파일 extra를 제거하세요. 같은 상위 디렉터리에서 이미 이름을 바꾼 경우, 수정하지 않은 복사본이나 관리 중인 링크에 해당하는 이전 복원 기록 후보가 있으면 동기화와 제거가 중단됩니다. 표시된 백업을 확인하세요. 원래 경로가 맞고 사용 중이 아니면 폴더 이름을 원래대로 바꾸고 제거를 다시 시도하세요. Skillshare는 다른 경로의 백업을 자동으로 복원하지 않습니다.
 - `extras remove`와 `--remove-target --prune`은 각 target 파일을 복원합니다. 링크,
   복사본 또는 import 줄이 사라지고, 첫 sync 전에 있던 파일이나 symlink가 돌아옵니다
   (원래 없었다면 파일도 없습니다). `modified` target은 먼저 drift 백업으로 보관됩니다.

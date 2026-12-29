@@ -947,7 +947,11 @@ func FindLocalAgents(targetDir, sourcePath string) ([]LocalAgentInfo, error) {
 		return nil, fmt.Errorf("failed to read agent target directory: %w", err)
 	}
 
-	copies := loadCopyTracker(targetDir)
+	manifest, err := ReadManifest(targetDir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read manifest: %w", err)
+	}
+	copies := &copyTracker{dir: targetDir, m: manifest}
 	disabled := DisabledAgentCheck(sourcePath)
 	for _, entry := range entries {
 		name := entry.Name()

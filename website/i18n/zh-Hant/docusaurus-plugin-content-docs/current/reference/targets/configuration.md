@@ -378,7 +378,7 @@ targets:
 
 `cli` 只改變由哪個程式安裝與移除 plugin。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
 
-`mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，但不支援 plugin 同步。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
+`mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，並且當 `config_dir` 是命名 profile 的 agent 目錄 `~/.omp/profiles/<name>/agent` 時也是 plugin target。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
 
 #### 指示檔案 {#target-instructions}
 
@@ -416,7 +416,7 @@ targets:
       - prompts/review.md
 ```
 
-每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`；在專案中是 `.pi`。項目可以指向子資料夾，
+每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`（或 `PI_CODING_AGENT_DIR` 指向的資料夾）；在專案中是 `.pi`。項目可以指向子資料夾，
 但不能離開該資料夾：絕對路徑、`..`，以及連結到資料夾外的資料夾都會被拒絕。這個資料夾是工具自己的設定資料夾，
 例如 codex 的 `~/.codex`，或某個帳號的 [`config_dir`](#agent-config-dir)；skillshare 不知道時，則是 skills 資料夾的上一層。
 如果 Target 的資料夾會是你的家目錄或專案根目錄，就不會有 **+** 按鈕。
@@ -1018,7 +1018,7 @@ audit:
 | `strict` | `HIGH` | `global` | 對重視安全的團隊更嚴格的阻擋 |
 | `permissive` | `CRITICAL` | `legacy` | 僅供參考，最小程度的阻擋 |
 
-**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**Analyzer ID：** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順序：** CLI 旗標 → Project 設定 → Global 設定 → Profile 預設值。
 

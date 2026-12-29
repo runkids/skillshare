@@ -378,7 +378,7 @@ targets:
 
 `cli`는 plugin을 설치하고 제거하는 프로그램만 바꿉니다. Skill, agent, MCP 서버는 이전처럼 `config_dir`에 기록됩니다.
 
-`mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin sync는 지원하지 않습니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
+`mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하며, `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 plugin target이기도 합니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
 
 #### 지침 파일 {#target-instructions}
 
@@ -418,7 +418,7 @@ targets:
       - prompts/review.md
 ```
 
-각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`,
+각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더),
 프로젝트에서는 `.pi`입니다. 항목에 하위 폴더를 쓸 수 있지만 그 폴더를 벗어날 수는 없습니다.
 절대 경로, `..`, 폴더 밖을 가리키는 링크 폴더는 거부됩니다. 이 폴더는 codex의 `~/.codex`나
 계정의 [`config_dir`](#agent-config-dir)처럼 도구 자체의 config 폴더이며, skillshare가 알지
@@ -1023,7 +1023,7 @@ audit:
 | `strict` | `HIGH` | `global` | 보안을 중시하는 팀을 위한 더 엄격한 차단 |
 | `permissive` | `CRITICAL` | `legacy` | 권고 전용, 최소한의 차단 |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flag → project config → global config → profile 기본값.
 

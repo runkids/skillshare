@@ -435,6 +435,8 @@ skillshare install anthropics/skills/skills/pdf
 
 새로고침하려면 `--update`를, 덮어쓰려면 `--force`를 사용하세요.
 
+파일 해시가 기록된 Git 또는 로컬 경로의 개별 스킬의 경우 `install --update`는 `--dry-run`에서도 로컬 파일 수정, 추가 및 삭제를 확인합니다. `--force`로 변경 사항을 버리기 전에 다른 곳에 저장하세요.
+
 skill의 경우 `--update`는 해당 source에서 설치한 항목만 새로고침합니다. `--name` 등으로 지정한 폴더에 직접 만든 skill이나 다른 source의 skill이 있으면 설치가 실패합니다. 덮어쓰려면 `--force`를 추가하세요. 여러 skill이 든 폴더에 무언가를 추가했다면 `--update` 없이 `--force`를 사용해야만 폴더를 교체합니다.
 
 건너뛰는 것은 같은 repo의 같은 skill뿐입니다. `--name` 등으로 같은 repo의 다른 skill이 같은 폴더를 쓰게 되면, [아래](#conflict-with-different-repo)와 같이 충돌로 실패합니다.

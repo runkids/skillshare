@@ -74,6 +74,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+Suggested commands keep an explicit `-g` or `-p`. For example, inside a project, follow `skillshare diff -g` with `skillshare sync --force -g` only if you intend to replace local copies in global targets. Omitting `-g` would sync the project instead.
+
 ### Grouped Multi-Target Output
 
 When multiple targets have identical diff results, they are grouped into a single block to reduce noise:

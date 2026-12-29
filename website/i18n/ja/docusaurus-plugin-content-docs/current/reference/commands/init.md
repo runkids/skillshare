@@ -69,6 +69,8 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 
 `--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。source フォルダにすでにある Skill は、リポジトリ版で置き換える前に trash へコピーされ、Agent など置き換えられるその他のファイルは[ファイル履歴](./backup.md#file-history)に保存されます。ターミナルがないときの出力には色やエスケープコードが含まれません。
 
+`root` の新規設定では、デフォルトブランチに agents、extras、README しかなくても取得します。両方の `.gitignore` のルールを保持し、ローカルのルールを最後に置きます。`config.yaml` はローカル専用です。リモートで追跡している場合は、先に追跡を解除してください。既存のローカル root リポジトリの履歴は保持されます。プッシュ前に `skillshare pull` を実行してください。
+
 `init` が作成するのは Skill の source ディレクトリのみです。その隣の `agents/` ディレクトリは、`skillshare install` など agent を追加する最初のコマンドによって作成されます。agent を手動で書く場合は、先にフォルダを作成してください。`--git-root agents` を指定した場合は、git で管理するために init が作成します。agent ファイルの形式については [Agents](/docs/understand/agents) を参照してください。
 
 :::info universal Target
@@ -149,7 +151,7 @@ skillshare init -p --discover --select cursor --mode copy
 | フラグ | 説明 |
 |------|-------------|
 | `--source, -s <path>` | カスタム source ディレクトリ（サマリーの **Change settings** でも変更可能） |
-| `--remote <url>` | git remote を設定（`--git` を暗黙指定）。Skill があるリポジトリは pull し、同名の Skill はリポジトリ版を使用 |
+| `--remote <url>` | git remote を設定（`--git` を暗黙指定）。Skill があるリポジトリは pull し、同名の Skill はリポジトリ版を使用。`root` の新規設定では Skill がないデフォルトブランチも取得します。 |
 | `--project, -p` | 現在のディレクトリに project レベルの Skill を初期化 |
 | `--copy-from, -c <name\|path>` | 特定の CLI またはパスから Skill をコピー |
 | `--no-copy` | 空の source から開始（コピーのプロンプトをスキップ） |
@@ -168,6 +170,8 @@ skillshare init -p --discover --select cursor --mode copy
 | `--git-root <scope>` | `commit`/`push`/`pull` 操作用のディレクトリ（デフォルト `skills`、他に `agents`、`extras`、`root`）。`root` は skills + agents + extras をまとめて 1 つのリポジトリでバージョン管理し、`config.yaml` は自動的に無視される。remote を設定した場合のデフォルトは `root`、それ以外は `skills`。サマリーの **Change settings** でも変更可能。後から `skillshare init --git-root <scope>` を再実行するとヘッドレスにスコープを切り替えられる — 設定を保持し、新しいスコープのディレクトリがすでにリポジトリの内側にある場合を除いてそこにリポジトリを作成するが、既存の履歴は移動しない。[init 後にスコープを変更する](/docs/reference/targets/configuration#git-root) を参照。 |
 | `--subdir <name>` | source path としてサブディレクトリを使用（例: `skills`）。リポジトリ接続時は自動検出 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
+
+新しい `skills` と `root` のリポジトリでは `.gitattributes` に `* -text` を設定します。`core.autocrlf` が異なる環境でも Git がファイルのバイト列を保持し、インストール時と監査時のハッシュが一致します。既存のリポジトリ、リモートから取得したリポジトリ、既存の属性ファイルのルールは維持します。古いリポジトリでは元のファイルが残る端末でローカルの変更を確認し、互換性があればルールを追加して属性ファイルと元のファイルを一緒にコミットし、プッシュしてください。ルールだけでは変換済みの内容を復元できません。リモートに接続する場合は、新規セットアップでリモートに属性ファイルがなく初回のプルも不要だと確認できたときだけ、この既定のルールを追加します。
 
 `init` は最初の mode ポリシーを設定します。後からいつでも Target ごとに細かく調整できます。
 

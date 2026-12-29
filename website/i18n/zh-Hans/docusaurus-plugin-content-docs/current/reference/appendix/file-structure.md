@@ -43,6 +43,7 @@ skillshare 的目录布局与文件位置。
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude 的 skills 备份
 │   │   ├── claude-agents/   # claude 的 agents 备份
+│   │   ├── .claude.origin.json # claude/ 的来源（每个备份一个）
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/

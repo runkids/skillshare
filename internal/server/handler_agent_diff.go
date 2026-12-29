@@ -25,6 +25,9 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 		return []diffItem{{Skill: "(entire directory)", Action: "update", Reason: sync.FolderLinkReason, Kind: kindAgent}}
 	}
 	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {
+			return []diffItem{{Skill: "(entire directory)", Action: "skip", Reason: warning, Kind: kindAgent}}
+		}
 		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
 			action := "update"
 			switch reason {
@@ -45,7 +48,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir string, ac config.R
 	if err != nil {
 		filtered = agents // invalid include/exclude: sync reports it
 	}
-	agents = sync.FilterAgentsForScope(filtered, targetName, ac.ProjectScope)
+	agents, _ = sync.SelectTargetAgents(filtered, targetName, ac)
 
 	kept := sync.AgentsToKeep(agents, allAgents)
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)

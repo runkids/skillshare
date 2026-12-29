@@ -72,9 +72,9 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 在 **让目标读取这些笔记** 选择 **连接** 或 **设置**，选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。预览后若文件变动，需重新确认。 如果同时读到两种模式（`mixed_modes`），请在 **Extras → AGENTS.md** 从其中一个文件移除整段 `skillshare:memory`（含首尾标记），只保留一份。 保留其他内容与指派，修改前会备份。
 
-先连接至少一个目标，再选择 **记忆工具 → 检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
+先连接至少一个目标，再选择 Memory 标签页最上方的 **检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
 
-**记忆工具 → 复制指引** 会复制第一个已设置的模式，默认为 `passive`。要指定模式可在连接窗口选择，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
+在 **让目标读取这些笔记** 打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
 
 ### `extras init`
 
@@ -369,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
 
+extra 不能将另一个目录型 extra 的源文件夹、`symlink` 目标或两者下的子文件夹设为目标。即使链接尚未创建或使用 `--force`，此限制仍然适用。请选择其他目标，避免私人文件被同步到另一个 extra 的目的地。
+
 在未开启 Developer Mode 的 Windows 上，`merge` 会复制每个文件而不是链接它，`sync` 会打印 `file links need Windows Developer Mode; copying instead`。之后 `extras list` 和 `status` 会把该 target 显示为 `copy`。这些副本会被追踪，因此之后的 sync 会更新和清理它们、保留你自己的文件，并在文件链接可用后把它们替换为链接。参见 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
@@ -562,7 +564,7 @@ Claude Code 读取的是 `CLAUDE.md` 而不是 `AGENTS.md`，而 import 正是�
 
 设置了 `file` 的 extra 只同步其 source 目录中的一个文件，而不是整个目录。每个
 target 会得到 `<path>/<as>`，其中 `as` 默认为 `file` 的名称。任何从固定路径读取单个文件的工具都可以使用它。例如，Pi
-会把 `~/.pi/agent/APPEND_SYSTEM.md` 附加到它的 system prompt；你可以把这段文字以
+会把 `~/.pi/agent/APPEND_SYSTEM.md`（或 `PI_CODING_AGENT_DIR` 所指文件夹中的同名文件）附加到它的 system prompt；你可以把这段文字以
 `system.md` 保存在 dotfiles 中，再链接过去：
 
 ```yaml
@@ -628,6 +630,7 @@ extras:
 - 当链接被替换为内容不同的普通文件，或受管理的副本被修改时，`extras list` 会显示 `modified`。
 - 把 target 从 `merge`、`symlink` 或 `copy` 切换为 `import` 时，会放回上次在 `import` mode
   的自有内容（包括空内容）；若未用过则使用连接前的内容，再加上 import 区块。编辑过的副本会先作为 drift 备份保留。
+- 还原记录使用绝对路径。重命名项目文件夹前，请先移除会替换文件的单文件 extra。若已在同一父目录中改名，且未修改的副本或受管理的链接匹配可能的旧还原记录，同步和移除都会停止。请检查列出的备份。确认旧路径正确且未被占用后，将文件夹改回原名，再重新执行移除。Skillshare 不会自动还原其他路径的备份。
 - `extras remove` 和 `--remove-target --prune` 会还原每个 target 文件：移除链接、副本或
   import 行，并放回第一次 sync 之前的文件或 symlink（原本没有文件则不留文件）。
   `modified` 的 target 会先作为 drift 备份保留。不带 `--prune` 的 `--remove-target` 会保留单文件 target，停止管理并忘记还原点。之后的 sync 不会清理它；重新连接才会记录新的还原点。

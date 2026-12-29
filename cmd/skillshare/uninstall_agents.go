@@ -200,7 +200,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 	}
 	if !opts.dryRun && len(removed) > 0 {
 		// Project agents go to the project's trash.
-		flags := ""
+		flags := " -g"
 		if trashBase != trash.AgentTrashDir() {
 			flags = " -p"
 		}
@@ -208,7 +208,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		if len(removed) == 1 {
 			restore = "skillshare trash agents restore " + removed[0] + flags
 		}
-		ui.Next("skillshare sync agents", "remove them from your targets", restore, "undo")
+		ui.Next("skillshare sync agents"+flags, "remove them from your targets", restore, "undo")
 	}
 
 	if len(failed) > 0 {

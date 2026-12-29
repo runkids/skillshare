@@ -100,6 +100,8 @@ only** 之前显示预览。Remove 还提供 **Stop managing**，效果与 `--ke
 会取消待处理的草稿。Restore 会预览并确认
 对 Agent 条目所做的更改；它不会重写 source 定义。
 
+如果多个服务器指定了已删除的账号，请用 `mcp edit` 或 `mcp remove` 逐一修正。修正最后一项后才能选择 **Save and sync**。
+
 不带 server 名称的 import 支持多选。无效的候选项会被跳过；已存在的 source 名称会被跳过，
 除非指定了 `--replace`。为整批操作选择一组兼容的接收方 client。
 整批数据会先经过验证，然后 source 只被保存一次；
@@ -535,6 +537,8 @@ skillshare sync mcp
 在项目的 MCP 标签页中，则位于 **添加 MCP** 旁边。
 
 ## 通过 global 配置管理多个项目 {#manage-several-projects-from-the-global-config}
+
+如果 `mcp.projects` 列出的文件夹不存在，同步时会显示路径并跳过该文件夹，不会创建它。其他项目和全局条目仍会同步。文件夹回到原路径后，同步会恢复管理其中的条目。
 
 Project mode 会把每个项目的 MCP 设置保存在该项目的
 `.skillshare/config.yaml` 中，并且需要在该文件夹内同步。如果你更希望
@@ -1085,7 +1089,7 @@ npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/l
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 

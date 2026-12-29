@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
+	"skillshare/internal/plugin"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 )
@@ -409,6 +410,9 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	// name no longer resolves, so the config no longer loads.
 	if target.Agent != "" {
 		if warning := mcp.ReferenceWarning(s.configPath(), name); warning != "" {
+			warnings = append(warnings, warning)
+		}
+		if warning := plugin.ReferenceWarning(s.configPath(), name); warning != "" {
 			warnings = append(warnings, warning)
 		}
 		if warning := hooks.ReferenceWarning(s.configPath(), name); warning != "" {

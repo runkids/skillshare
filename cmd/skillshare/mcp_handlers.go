@@ -45,7 +45,7 @@ func finishMCPMutation(service *mcp.Service, mutation mcp.Mutation, o mcpOptions
 		if err := printMCPPlan(p, o.json); err != nil {
 			return err
 		}
-		if p.Blocked {
+		if p.Blocked && !p.SaveOnly {
 			conflictErr := fmt.Errorf("MCP conflicts found; no files changed")
 			if o.json {
 				return &jsonSilentError{cause: conflictErr}

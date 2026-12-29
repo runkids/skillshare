@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	ssync "skillshare/internal/sync"
@@ -28,6 +30,11 @@ type scanTarget struct {
 	Skills     []localSkillItem `json:"skills"`
 }
 
+type scanFailure struct {
+	TargetName string `json:"targetName"`
+	Error      string `json:"error"`
+}
+
 // --- Collect types ---
 
 type collectSkillRef struct {
@@ -38,7 +45,8 @@ type collectSkillRef struct {
 
 // handleCollectScan scans targets for local (non-symlinked) skills and/or agents.
 // GET /api/collect/scan?target=<name>&kind=skill|agent  (both optional)
-// When kind is omitted, scans for both skills and agents.
+// When kind is omitted, scans for both skills and agents. A scan of every target
+// lists the ones it could not read in "failed" and still returns the rest.
 func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
@@ -59,6 +67,7 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 	// Collect items per target, merging skills and agents.
 	targetItems := make(map[string][]localSkillItem)
 	totalCount := 0
+	var failed []scanFailure
 
 	// --- Skill scan ---
 	if kind != kindAgent {
@@ -74,8 +83,12 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 			}
 			locals, err := ssync.FindLocalSkills(sc.Path, source, mode, ignorePatterns...)
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "scan failed for "+name+": "+err.Error())
-				return
+				if filterTarget != "" {
+					writeError(w, http.StatusInternalServerError, "scan failed for "+name+": "+err.Error())
+					return
+				}
+				failed = append(failed, scanFailure{TargetName: name, Error: err.Error()})
+				continue
 			}
 
 			for _, sk := range locals {
@@ -105,8 +118,12 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 			}
 			localAgents, err := ssync.FindLocalAgents(agentPath, agentsSource)
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "agent scan failed for "+name+": "+err.Error())
-				return
+				if filterTarget != "" {
+					writeError(w, http.StatusInternalServerError, "agent scan failed for "+name+": "+err.Error())
+					return
+				}
+				failed = append(failed, scanFailure{TargetName: name, Error: err.Error()})
+				continue
 			}
 			for _, ag := range localAgents {
 				var size int64
@@ -149,10 +166,15 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 		scanTargets = []scanTarget{}
 	}
 
-	writeJSON(w, map[string]any{
+	resp := map[string]any{
 		"targets":    scanTargets,
 		"totalCount": totalCount,
-	})
+	}
+	if len(failed) > 0 {
+		slices.SortStableFunc(failed, func(a, b scanFailure) int { return strings.Compare(a.TargetName, b.TargetName) })
+		resp["failed"] = failed
+	}
+	writeJSON(w, resp)
 }
 
 // handleCollect pulls selected local skills and/or agents from targets to source.

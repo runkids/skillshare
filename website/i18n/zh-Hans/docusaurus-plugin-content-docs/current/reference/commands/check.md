@@ -49,7 +49,7 @@ result=$(skillshare check --json)
 
 1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它。[链接的 checkout](./link.md) 如果不在所记录的分支上，或者没有未提交的更改且 origin 上没有同名分支，则改为报告 `"status": "local"`。此时会附带说明原因的消息，例如 `not checked: checked out feature, tracking main`，这不算失败
 2. **已安装 skills（带 metadata）**——将已安装版本与 remote HEAD 进行比较。两者不同时，从仓库子文件夹安装的 skill 只要该子文件夹没有变化，仍算 up to date
-3. **过时的 skills**——检测哪些 skill 的子目录已在 upstream 仓库中被删除
+3. **过时的 skills**——检测哪些 skill 的子目录或其中的 `SKILL.md` 已在 upstream 仓库中被删除
 4. **本地修改过的 skills**——将从仓库安装的 skill 的文件与安装时记录的文件进行比较，如果你编辑、添加或删除了其中任何文件，则报告 `"status": "modified"`
 5. **从本地路径安装的 skills**——将安装来源路径中的文件与安装时记录的文件进行比较（参见[从本地路径安装](#local-path-installs)）
 6. **本地 skills**——将没有安装 metadata 的 skill 标记为 "local source"（没有可比较的对象）
@@ -60,6 +60,8 @@ result=$(skillshare check --json)
 与 `update` 不同，`check` 绝不会修改任何文件。
 
 ## 从本地路径安装 {#local-path-installs}
+
+从本地路径单独安装的技能（含用 `-s` 选取的技能），若已安装副本与记录的文件哈希不同，`check` 会显示 **modified**。用 `check <name> --diff` 可列出变动的文件。由于没有记录来源的 commit，即使加上 `--merge` 也会跳过更新。请先另存修改，再用 `update <name> --force` 覆盖副本。
 
 从磁盘目录安装的 skill（`skillshare install /path/to/skill`）会记录该路径以及所复制每个文件的哈希值。`check` 会重新计算该路径下文件的哈希值，并报告：
 
@@ -204,15 +206,15 @@ skillshare check --json
 |------|---------|
 | `✓` | 已是最新 |
 | `⬇` | 有可用更新（已跟踪仓库：落后的 commit 数；skill：有更新版本） |
-| `⚠` | 过时——子目录已在 upstream 被删除或重命名 |
+| `⚠` | 过时——子目录或其中的 `SKILL.md` 已在 upstream 被删除或重命名 |
 | `!` | 有未提交的更改（tracked repo）或安装后有本地更改（skill） |
 | `•` | 本地 source（没有安装 metadata 可比较） |
 
 :::info 过时的 skills
-当某个 skill 的子目录在 upstream 被重命名或删除时，`check` 会将其报告为**过时（stale）**。使用 `update --prune` 清理过时的 skills。
+当某个 skill 的子目录在 upstream 被重命名或删除，或因 skill 被拆分成更小的 skills 而不再有 `SKILL.md` 时，`check` 会将其报告为**过时（stale）**。使用 `update --prune` 清理过时的 skills。
 :::
 
-:::info 本地修改过的 skills
+:::info 从 Git 安装后在本地修改的技能
 安装后被你编辑过的 skill 会被报告为 **modified**，即使 upstream 已有更新版本；此时其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstream_changed": true`。在你运行 `skillshare update <name> --merge`（保留你的更改并把 upstream 的更改合并进去）或 `skillshare update <name> --force`（丢弃你的更改并重新安装）之前，`update` 不会处理它。操作系统的元数据文件（`.DS_Store`、`Thumbs.db`、`desktop.ini`）不算作本地修改。
 
 如需先查看更改内容，请运行 `skillshare check <name> --diff`。它会获取该 skill 安装时所在的 commit，因此即使 upstream 已经前进，diff 也只显示你自己的修改：

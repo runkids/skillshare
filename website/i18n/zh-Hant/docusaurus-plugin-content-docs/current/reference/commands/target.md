@@ -75,9 +75,11 @@ Muse 帳號只有使用 `--data-dir`（該帳號的 Muse 讀取為 `$XDG_DATA_HO
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 與 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`），以及 `muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄）。Codex、OpenCode、Pi、OMP 或 Muse 帳號會把 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 另外有 agents 目錄。Muse 帳號支援 skills、agents、MCP 與 hooks，有 `--data-dir` 時還支援 plugins。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，但不支援 plugin 指令。該目錄必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，也不能由兩個 targets 共用。
+`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 與 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`），以及 `muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄）。Codex、OpenCode、Pi、OMP 或 Muse 帳號會把 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 另外有 agents 目錄。Muse 帳號支援 skills、agents、MCP 與 hooks，有 `--data-dir` 時還支援 plugins。OMP 帳號支援 skills、instructions、files、MCP、原生程式碼 hooks，並且當 `config_dir` 是命名 profile 的 agent 目錄 `~/.omp/profiles/<name>/agent` 時也支援 plugins。該目錄必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，也不能由兩個 targets 共用。
 
 移除這類 target 不會因為 MCP 而失敗：即使 `mcp.targets` 或某個 server 的 `targets` 仍然指名它，`skillshare target remove` 還是會移除該 target，並提醒你把那邊的名稱也一併移除。
+
+移除帳號 `work` 時，請留意 Plugin 綁定與 MCP 目標的警告。執行 `skillshare plugin remove review --target work -g` 只會解除該綁定，原帳號已安裝的 Plugin 會保留。針對每個受影響的 MCP server，執行 `skillshare mcp edit docs --target cursor -g` 重新指定目標，或執行 `skillshare mcp remove docs -g` 移除該 server。請將範例名稱換成實際名稱。若 `mcp.targets` 包含 `work`，請先從該處移除。全部修正後再同步。
 
 ### target remove
 
@@ -322,7 +324,7 @@ skillshare target pi --skills=false
 
 | Flag | 說明 |
 |------|-------------|
-| `--all, -a` | 移除所有 targets |
+| `--all, -a` | 移除所有目標，不能同時指定目標名稱。 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
 | `--force, -f` | 即使 source 資料夾無法使用或是空的也移除該 target；不會複製回其中的 skill |
 

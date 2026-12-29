@@ -104,6 +104,8 @@ only**. Remove also offers **Stop managing**, the same as `--keep-files`. Escape
 cancels the pending draft. Restore previews and confirms changes
 to Agent entries; it does not rewrite the source definition.
 
+If several servers name a deleted account, repair them one at a time with `mcp edit` or `mcp remove`. **Save and sync** becomes available after the last reference is fixed.
+
 Import without a server name supports multiple selections. Invalid candidates are skipped; existing source names are skipped
 unless `--replace` is specified. Select one set of compatible receiving clients
 for the batch. The entire batch is validated before the source is saved once;
@@ -631,6 +633,8 @@ In the dashboard, this is the **Turn off by name** button. In project mode it
 sits beside the **MCPs** heading; on a project's MCP tab, beside **Add MCP**.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
+
+If a folder listed in `mcp.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
 
 Project mode keeps each project's MCP settings in that project's
 `.skillshare/config.yaml`, and you sync from inside the folder. If you would rather
@@ -1280,7 +1284,7 @@ for the skills you list in config:
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 

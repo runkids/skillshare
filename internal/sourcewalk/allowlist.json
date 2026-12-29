@@ -329,6 +329,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "snapshotTime",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Find the newest manual backup slot"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "ListTargetsWithBackups",
     "callee": "os.ReadDir",
     "root": "backupDir",
@@ -409,7 +417,7 @@
   },
   {
     "file": "internal/backup/restore.go",
-    "function": "ValidateRestore",
+    "function": "checkDestination",
     "callee": "os.ReadDir",
     "root": "destPath",
     "reason": "target",
@@ -550,6 +558,14 @@
     "root": "dir",
     "reason": "agents",
     "note": "Discover agents in repository"
+  },
+  {
+    "file": "internal/install/batch_update.go",
+    "function": "holdsRenamedSkillFile",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Look for a SKILL.md in another case at the top of the downloaded new version"
   },
   {
     "file": "internal/install/install_update.go",
@@ -750,6 +766,14 @@
     "root": "root",
     "reason": "plugin",
     "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
+  },
+  {
+    "file": "internal/plugin/omp_remove.go",
+    "function": "ompCacheLinked",
+    "callee": "os.ReadDir",
+    "root": "modules",
+    "reason": "plugin",
+    "note": "Look for an OMP runtime link into a removed plugin's cache, not the skills source"
   },
   {
     "file": "internal/plugin/pi_extensions_discover.go",

@@ -6,6 +6,7 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
+import MCPNotices from './MCPNotices';
 import Spinner from '../Spinner';
 import { useI18n, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
@@ -95,7 +96,7 @@ export default function MCPRemoveDialog({
         )}
         {isPending ? (
           <Spinner size="sm" />
-        ) : changes.length > 0 ? (
+        ) : plan?.saveOnly ? null : changes.length > 0 ? (
           <div className="ss-list !shadow-none">
             {changes.map((c) => (
               <div key={c.path} className="ss-r !min-h-10">
@@ -127,7 +128,9 @@ export default function MCPRemoveDialog({
             <span className="flex-1">{error?.message ?? saveError}</span>
           </div>
         )}
-        {plan?.blocked ? (
+        {plan?.saveOnly ? (
+          <MCPNotices notices={plan.notices} />
+        ) : plan?.blocked ? (
           <div className="ss-note warn">
             <Info size={16} />
             <span className="flex-1">{t('mcp.removeBlocked')}</span>

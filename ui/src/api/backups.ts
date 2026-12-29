@@ -12,7 +12,7 @@ export const backupsApi = {
   createBackup: (target?: string) =>
     http.post<{ success: boolean; backedUpTargets: string[] }>('/backup', { target: target ?? '' }),
   cleanupBackups: () => http.post<{ success: boolean; removed: number }>('/backup/cleanup'),
-  restore: (opts: { timestamp: string; target: string; force?: boolean }) =>
+  restore: (opts: { timestamp: string; target: string; force?: boolean; otherFolder?: boolean }) =>
     http.post<{ success: boolean; target: string; timestamp: string }>('/restore', opts),
   validateRestore: (opts: { timestamp: string; target: string }) =>
     http.post<RestoreValidateResponse>('/restore/validate', opts),

@@ -171,6 +171,8 @@ targets:
 
 The web dashboard sets this from the target's **Agents** tab.
 
+OpenCode can fail to start if an agent uses text or a list for `tools`, such as `tools: Read, Grep`. Without an extension, merge and copy warn and skip that agent for OpenCode. Agents with a `tools` mapping or no `tools` field still sync. Whole-folder symlink mode leaves the folder unchanged, so switch to merge or copy and sync again if a link already exposes the incompatible file.
+
 **`opencode-agents`** converts Claude-style agents for [OpenCode](https://opencode.ai/docs/agents/). It keeps only the fields OpenCode documents (`description`, `mode`, `model`, `temperature`, `top_p`, `steps`, `permission`, `hidden`, `color`, `prompt`) and adds `mode: subagent` when `mode` is missing. It drops a `model` that isn't in `provider/model-id` form, and fails when `description` is missing. An agent that sets Claude's `tools:`, `disallowedTools:`, or `permissionMode:` fails instead of being guessed at: write an OpenCode variant with `permission:` and `targets: [opencode]`.
 
 ---

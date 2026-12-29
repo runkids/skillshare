@@ -379,7 +379,7 @@ targets:
 
 `cli` changes only which program installs and removes plugins. Skills, agents and MCP servers are written to `config_dir` as before.
 
-`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin sync. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
+`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, and are plugin targets when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
 
 #### Instruction file {#target-instructions}
 
@@ -423,7 +423,7 @@ targets:
 ```
 
 Each entry is relative to the tool's folder: `~/.pi/agent` for pi in the global
-config, `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
+config (or the folder `PI_CODING_AGENT_DIR` names), `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
 absolute paths, `..`, and folders that link outside it are refused. The folder is the
 tool's own config folder, such as `~/.codex` for codex or an account's
 [`config_dir`](#agent-config-dir); when skillshare knows none, it is the folder above
@@ -1029,7 +1029,7 @@ audit:
 | `strict` | `HIGH` | `global` | Stricter blocking for security-conscious teams |
 | `permissive` | `CRITICAL` | `legacy` | Advisory-only, minimal blocking |
 
-**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `structure`, `cross-skill`
+**Analyzer IDs:** `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill`
 
 **Precedence:** CLI flags → project config → global config → profile defaults.
 

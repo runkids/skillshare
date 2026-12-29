@@ -517,3 +517,83 @@ func TestHandleSyncMatrix_ProjectAgentTargetMismatch(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncMatrixOpenCodeTools(t *testing.T) {
+	for _, tc := range []struct{ mode, extension, want string }{
+		{"merge", "", "skipped"}, {"copy", "", "skipped"}, {"symlink", "", "skipped"}, {"copy", "convert", "synced"},
+	} {
+		t.Run(tc.mode+tc.extension, func(t *testing.T) {
+			s, _ := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "opencode", Agents: &config.ResourceTargetConfig{Mode: tc.mode, Extension: tc.extension}}})
+			writeSkillFile(t, s.agentsSource(), "review.md", "---\ntools: Read\n---\nReview")
+			for _, req := range []*http.Request{
+				httptest.NewRequest(http.MethodGet, "/api/sync-matrix", nil),
+				httptest.NewRequest(http.MethodPost, "/api/sync-matrix/preview", strings.NewReader(`{"target":"opencode"}`)),
+			} {
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, req)
+				var resp struct{ Entries []syncMatrixEntry }
+				if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Entries) != 1 {
+					t.Fatalf("%s: %s", req.URL, rr.Body.String())
+				}
+				row := resp.Entries[0]
+				if row.Status != tc.want || tc.want == "skipped" && row.ReasonCode != "sync_matrix.opencode_tools" {
+					t.Errorf("%s: unexpected row %+v", req.URL, row)
+				}
+			}
+		})
+	}
+}
+
+// A target named by an alias gets its agents folder through the same lookup as sync does.
+func TestHandleSyncMatrix_AgentsOfAliasTarget(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	os.MkdirAll(home, 0755)
+	t.Setenv("HOME", home)
+
+	s, _ := newTestServerWithTargets(t, map[string]string{"factory": filepath.Join(t.TempDir(), "factory-skills")})
+	addAgentFile(t, s.cfg.EffectiveAgentsSource(), "code-reviewer.md")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/sync-matrix?target=factory", nil)
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Entries []struct {
+			Skill string `json:"skill"`
+			Kind  string `json:"kind"`
+		} `json:"entries"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if len(resp.Entries) != 1 || resp.Entries[0].Kind != "agent" {
+		t.Fatalf("expected the agent's row for factory, got %+v", resp.Entries)
+	}
+}
+
+// The preview of a target named by an alias finds the same agents folder.
+func TestHandleSyncMatrixPreview_AgentsOfAliasTarget(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	os.MkdirAll(home, 0755)
+	t.Setenv("HOME", home)
+
+	s, _ := newTestServerWithTargets(t, map[string]string{"factory": filepath.Join(t.TempDir(), "factory-skills")})
+	addAgentFile(t, s.cfg.EffectiveAgentsSource(), "code-reviewer.md")
+
+	body := `{"target":"factory","include":[],"exclude":[],"agent_include":[],"agent_exclude":[]}`
+	req := httptest.NewRequest(http.MethodPost, "/api/sync-matrix/preview", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		Entries []struct {
+			Kind string `json:"kind"`
+		} `json:"entries"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	if len(resp.Entries) != 1 || resp.Entries[0].Kind != "agent" {
+		t.Fatalf("expected the agent's row for factory, got %+v", resp.Entries)
+	}
+}

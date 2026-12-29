@@ -126,9 +126,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. In **Memory tools → Check that they can read**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source uses an absolute path; regenerate guidance after relocating it.
@@ -436,6 +436,8 @@ skillshare extras remove app@rules --prune
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
 
+An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
+
 On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
@@ -649,7 +651,8 @@ those are not portable by copying files between targets.
 An extra with `file` syncs one file from its source directory instead of the whole
 directory. Each target receives `<path>/<as>`, where `as` defaults to the `file`
 name. Use it for any tool that reads one file at a fixed path. For example, Pi
-appends `~/.pi/agent/APPEND_SYSTEM.md` to its system prompt; keep that text as
+appends `~/.pi/agent/APPEND_SYSTEM.md` (or the one in the folder `PI_CODING_AGENT_DIR`
+names) to its system prompt; keep that text as
 `system.md` in your dotfiles and link it in:
 
 ```yaml
@@ -749,6 +752,7 @@ Rules:
   own content from `import` mode, including empty content. If it has not used `import`,
   the pre-attach content is used. The import block is added, and an edited copy is
   kept as a drift backup first.
+- Restore points use absolute paths. Before renaming a project folder, remove single-file extras that replace files. If you already renamed it in the same parent directory, sync and removal stop when an unchanged copy or managed link matches a possible old restore point. Check the listed backups. If you recognize the old path and it is free, rename the folder back and retry removal. Skillshare never restores a different path’s backup automatically.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
   sync comes back (or no file, if there was none). A `modified` target is kept as a

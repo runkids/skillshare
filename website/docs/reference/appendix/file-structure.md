@@ -44,6 +44,7 @@ Directory layout and file locations for skillshare.
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # Skills backup for claude
 │   │   ├── claude-agents/   # Agents backup for claude
+│   │   ├── .claude.origin.json # What claude/ was made from (one per backup)
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/

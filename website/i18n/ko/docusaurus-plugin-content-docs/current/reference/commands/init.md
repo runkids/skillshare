@@ -69,6 +69,8 @@ stdin 또는 stdout이 터미널이 아니면(CI, 스크립트, AI agent) `init`
 
 `--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. source 폴더에 이미 있는 skill은 저장소 버전으로 바뀌기 전에 trash로 복사되고, agent 등 교체되는 다른 파일은 [파일 기록](./backup.md#file-history)에 저장됩니다. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
 
+`root`를 처음 설정할 때 기본 브랜치에 agents, extras 또는 README만 있어도 가져옵니다. 두 `.gitignore`의 규칙을 모두 유지하며 로컬 규칙을 마지막에 둡니다. `config.yaml`은 로컬에만 남습니다. 원격에서 추적 중이라면 먼저 추적을 해제하세요. 기존 로컬 root 저장소의 기록은 유지됩니다. 푸시하기 전에 `skillshare pull`을 실행하세요.
+
 `init`은 skill source 디렉터리만 생성합니다. 그 옆의 `agents/` 디렉터리는 `skillshare install`처럼 agent를 추가하는 첫 명령이 생성합니다. agent를 직접 작성하려면 먼저 폴더를 만드세요. `--git-root agents`를 지정하면 git으로 관리하기 위해 init이 만듭니다. agent 파일 형식은 [Agents](/docs/understand/agents)를 참고하세요.
 
 :::info Universal target
@@ -149,7 +151,7 @@ skillshare init -p --discover --select cursor --mode copy
 | Flag | 설명 |
 |------|-------------|
 | `--source, -s <path>` | 사용자 지정 source 디렉터리 (요약의 **Change settings**에서도 변경 가능) |
-| `--remote <url>` | git remote 설정 (`--git`을 암시). skill이 있는 저장소는 pull하며, 같은 이름의 skill은 저장소 버전 사용 |
+| `--remote <url>` | git remote 설정 (`--git`을 암시). skill이 있는 저장소는 pull하며, 같은 이름의 skill은 저장소 버전 사용. `root`를 처음 설정할 때 기본 브랜치에 스킬이 없어도 가져옵니다. |
 | `--project, -p` | 현재 디렉터리에 프로젝트 레벨 skill 초기화 |
 | `--copy-from, -c <name\|path>` | 특정 CLI 또는 경로에서 skill 복사 |
 | `--no-copy` | 빈 source로 시작 (copy 프롬프트 생략) |
@@ -168,6 +170,8 @@ skillshare init -p --discover --select cursor --mode copy
 | `--git-root <scope>` | `commit`/`push`/`pull` 작업을 위한 디렉터리 (기본값 `skills`, `agents`, `extras`, `root`). `root`는 skill + agent + extras를 하나의 저장소로 함께 버전 관리하며 `config.yaml`이 자동으로 무시됨. remote를 연결하면 기본값은 `root`, 아니면 `skills`. 요약의 **Change settings**에서도 변경 가능. `skillshare init --git-root <scope>`를 나중에 다시 실행하면 headless로 scope를 전환할 수 있음 — 설정을 유지하고, 새 scope의 디렉터리가 이미 저장소 안에 있지 않다면 그곳에 저장소를 만들지만, 기존 히스토리는 이동하지 않음. [Changing the scope after init](/docs/reference/targets/configuration#git-root) 참고 |
 | `--subdir <name>` | source 경로로 하위 디렉터리 사용 (예: `skills`); 저장소 연결 시 자동 감지 |
 | `--dry-run, -n` | 변경 없이 미리보기 |
+
+새 `skills` 및 `root` 저장소의 `.gitattributes`에 `* -text`를 추가합니다. `core.autocrlf` 설정이 달라도 Git이 원본 바이트를 유지하므로 설치 및 감사 해시가 일치합니다. 기존 저장소와 원격에서 가져온 저장소, 기존 속성 파일은 원래 규칙을 유지합니다. 이전 저장소는 원본 파일이 있는 기기에서 로컬 변경 사항을 검토하고 호환되는 경우 규칙을 추가한 뒤 속성 파일과 원본 파일을 함께 커밋하고 푸시하세요. 규칙만으로는 이미 변환된 내용을 복원할 수 없습니다. 원격 저장소에 연결할 때는 새로 설정하는 경우에만 원격에 속성 파일이 없고 처음에 가져올 필요가 없음을 확인한 뒤 이 기본 규칙을 추가합니다.
 
 `init`은 시작 mode 정책을 설정합니다. 나중에 언제든 target별로 세부 조정할 수 있습니다:
 

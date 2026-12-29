@@ -29,7 +29,7 @@ $ skillshare uninstall css-review
 ✓ Uninstall frontend/css-review → trash, kept 7 days
 
 Next
-  skillshare sync                               remove it from claude, cursor
+  skillshare sync --global                      remove it from claude, cursor
   skillshare trash restore frontend/css-review  undo
 ```
 
@@ -258,7 +258,7 @@ skillshare uninstall my-skill -G frontend --force
 ✓ Uninstall my-skill → trash, kept 7 days
 
 Next
-  skillshare sync                                   remove it from claude, cursor
+  skillshare sync --global                          remove it from claude, cursor
   skillshare trash restore my-skill                 undo
   skillshare install github.com/user/repo/my-skill  reinstall it later
 ```
@@ -277,8 +277,8 @@ Removed
 ! Uninstalled 3, 1 failed · 0.1s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 대량 배치는 축약된 형식을 사용합니다.
@@ -294,8 +294,8 @@ Removed
 ! Uninstalled 920, 2 failed · 1.2s
 
 Next
-  skillshare sync        remove them from claude, cursor
-  skillshare trash list  restore any of them within 7 days
+  skillshare sync --global  remove them from claude, cursor
+  skillshare trash list     restore any of them within 7 days
 ```
 
 실수로 제거한 skill을 복원하려면:

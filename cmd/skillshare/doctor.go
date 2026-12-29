@@ -541,15 +541,36 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 		return
 	}
 
-	agentCount := 0
-	entries, _ := os.ReadDir(agentsSource)
+	// Discovery skips what it cannot read, so an unreadable folder would look empty.
+	entries, err := os.ReadDir(agentsSource)
+	if err != nil {
+		ui.Row(ui.MarkFail, "Agents", "cannot be read: "+err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("agents_source", checkError, fmt.Sprintf("Agents source cannot be read: %v", err), nil)
+		return
+	}
+	agentCount := countSourceAgents(agentsSource)
+	var unfollowedLinks []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			agentCount++
+		// Discovery takes a link named *.md as an agent, whatever it points to.
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			continue
+		}
+		path := filepath.Join(agentsSource, e.Name())
+		if info, infoErr := e.Info(); infoErr == nil && utils.IsLinkMode(path, info.Mode()) {
+			target, statErr := os.Stat(path)
+			if statErr != nil || target.IsDir() {
+				unfollowedLinks = append(unfollowedLinks, e.Name())
+			}
 		}
 	}
 	ui.Row(ui.MarkOK, "Agents", shortenPath(agentsSource)+ui.DimText(" · "+plural(agentCount, "agent")), doctorWidth)
 	result.addCheck("agents_source", checkPass, fmt.Sprintf("Agents source: %s (%d agents)", agentsSource, agentCount), nil)
+	for _, name := range unfollowedLinks {
+		message := name + ": not followed by agent discovery; its contents are invisible to skillshare"
+		ui.Row(ui.MarkNone, "Agents link", message, doctorWidth)
+		result.addInfo("agents_source_links", message)
+	}
 }
 
 func checkSymlinkSupport(result *doctorResult) {
@@ -800,9 +821,7 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 	// parent directory, not the current working directory.
 	if mode == "symlink" && utils.IsLinkMode(sc.Path, info.Mode()) {
 		link, _ := os.Readlink(sc.Path)
-		absLink, err := utils.ResolveLinkTarget(sc.Path)
-		absSource, _ := filepath.Abs(source)
-		if err != nil || !utils.PathsEqual(absLink, absSource) {
+		if status := sync.CheckStatus(sc.Path, source); status == sync.StatusConflict || status == sync.StatusUnknown {
 			targetIssues = append(targetIssues, fmt.Sprintf("symlink points to wrong location: %s", link))
 		}
 	}
@@ -815,6 +834,13 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 		} else {
 			f.Close()
 			os.Remove(testFile)
+		}
+	}
+
+	// A switch to symlink mode still reads the manifest of the folder it replaces.
+	if mode != "symlink" || info.IsDir() {
+		if _, err := sync.ReadManifest(sc.Path); err != nil {
+			targetIssues = append(targetIssues, fmt.Sprintf("failed to read manifest: %v", err))
 		}
 	}
 
@@ -1464,9 +1490,11 @@ func checkDuplicateSkills(cfg *config.Config, result *doctorResult, discovered [
 
 		manifestManaged := map[string]string{}
 		if mode == "copy" {
-			if manifest, err := sync.ReadManifest(sc.Path); err == nil && manifest != nil {
-				manifestManaged = manifest.Managed
+			manifest, err := sync.ReadManifest(sc.Path)
+			if err != nil {
+				continue // reported by the target check; its copies cannot be told apart
 			}
+			manifestManaged = manifest.Managed
 		}
 
 		entries, err := os.ReadDir(sc.Path)

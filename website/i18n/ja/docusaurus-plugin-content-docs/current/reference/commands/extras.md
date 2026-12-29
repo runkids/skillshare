@@ -72,9 +72,9 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 **ターゲットがこのノートを読めるようにする** で **接続** または **設定** を開き、ターゲットと保存方法を選びます。 **保存前に確認** (`passive`) / **自動で保存** (`active`). プレビューを確認して押すボタンは **N ファイルを変更** です。 同じファイルを読むターゲットは一緒に変わります。**設定** からモードを切り替えるか、**ガイダンスを削除** を選びます。 設定状態はファイルの内容を示します。未同期の共有ファイルは先に同期します。読めないファイルはスキップされ、手動編集済みのブロックや形式が不正なブロックは保持されます。プレビュー後に変更があれば再確認してください。 両方のモードが検出された場合（`mixed_modes`）、**Extras → AGENTS.md** で片方のファイルから `skillshare:memory` ブロックを開始・終了マーカーごと削除し、1 ファイルだけに残してください。 ほかの内容と割り当てを維持し、変更前にバックアップします。
 
-少なくとも 1 つ接続してから **メモリーツール → 読めるか確認** を選びます。 読み取り用には一時的な検証値を含めません。実際の読み取りイベント、完全なパス、返された値を手動で確認してください。読み取り telemetry は保証しません。
+少なくとも 1 つ接続してから Memory タブの一番上にある **読めるか確認** を選びます。 読み取り用には一時的な検証値を含めません。実際の読み取りイベント、完全なパス、返された値を手動で確認してください。読み取り telemetry は保証しません。
 
-**メモリーツール → ガイドをコピー** は最初の設定済みモード（既定は `passive`）を使います。モードを指定するには接続画面で選び、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は絶対パスです。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
+**ターゲットがこのノートを読めるようにする** の **設定** を開き、ノートを保存するタイミングを選んで **ガイドをコピー** を押し、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は絶対パスです。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
 
 ### `extras init`
 
@@ -369,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | ディレクトリ全体のシンボリックリンク |
 | `import` | [単一ファイルの Extras](#single-file-extras) のみ: Target のファイル内の `@<source file>` 行 |
 
+別のディレクトリ型 extra のソースフォルダー、`symlink` のリンク先として設定したフォルダー、およびそれぞれの配下はターゲットに指定できません。リンク作成前でも `--force` を使っても同じです。個人用ファイルが別の extra の同期先に届かないように、別のターゲットを選んでください。
+
 Developer Mode がオフの Windows では、`merge` は各ファイルをリンクする代わりにコピーし、`sync` は `file links need Windows Developer Mode; copying instead` と表示します。その場合、`extras list` と `status` では Target が `copy` と表示されます。コピーは追跡されるため、後の sync で更新・削除され、自分のファイルは残り、ファイルのリンクが使えるようになるとリンクに置き換えられます。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。
 
 内容が同じローカルファイルは `local preserved` と表示され、`sync extras` はそれらに `--force` を提案しません。管理対象のリンクにはならず、ローカルファイルのままです。
@@ -559,7 +561,7 @@ Target はディレクトリであるため、各 Target はそれぞれの Sour
 
 `file` を持つ Extras は、ディレクトリ全体ではなく Source ディレクトリ内の 1 つのファイルだけを sync します。
 各 Target は `<path>/<as>` を受け取ります。`as` のデフォルトは `file` の名前です。固定のパスにある
-1 つのファイルを読み込むツールならどれにでも使えます。たとえば Pi は `~/.pi/agent/APPEND_SYSTEM.md` を
+1 つのファイルを読み込むツールならどれにでも使えます。たとえば Pi は `~/.pi/agent/APPEND_SYSTEM.md`（または `PI_CODING_AGENT_DIR` が指すフォルダー内のもの）を
 システムプロンプトに追加します。その内容を dotfiles に `system.md` として置き、リンクで取り込みます。
 
 ```yaml
@@ -627,6 +629,7 @@ Claude Code のように `@` import に従うツールでのみ使ってくだ�
 - Target を `merge`、`symlink`、`copy` から `import` に切り替えると、前回の `import` モードの
   自分の内容（空の内容も含む）が戻ります。未使用なら接続前の内容を使います。import ブロックが追加され、
   編集されたコピーは先に drift バックアップとして保存されます。
+- 復元記録には絶対パスを使います。プロジェクトフォルダーの名前を変更する前に、ファイルを置き換える単一ファイルの extra を削除してください。同じ親ディレクトリで名前を変更済みで、未編集のコピーまたは管理対象リンクに対応する古い復元記録の候補がある場合、同期と削除は停止します。表示されたバックアップを確認してください。元のパスが正しく空いていれば、フォルダー名を元に戻して削除を再試行します。Skillshare は別のパスのバックアップを自動復元しません。
 - `extras remove` と `--remove-target --prune` は各 Target のファイルを元に戻します。リンク、
   コピー、または import 行が取り除かれ、最初の sync の前にあったファイルやシンボリックリンクが戻ります
   （元々なかった場合はファイルなし）。`modified` の Target は、先に drift バックアップとして保存されます。

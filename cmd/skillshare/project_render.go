@@ -112,16 +112,29 @@ func renderProjectResult(o projectOptions, r projectResult, err error, start tim
 		ui.Row(ui.MarkNone, "Affected", root, ui.RowWidth("Affected"))
 	}
 	if r.Detach != nil {
+		removeMark, removeLabel, copyBackLabel := ui.MarkOK, "Removed", "Copied back"
+		if o.dryRun {
+			removeMark, removeLabel, copyBackLabel = ui.MarkNone, "Would remove", "Would copy back"
+		}
+		width := ui.RowWidth(copyBackLabel)
 		for _, path := range r.Detach.Removed {
-			ui.Row(ui.MarkOK, "Removed", path, ui.RowWidth("Copied back"))
+			ui.Row(removeMark, removeLabel, path, width)
 		}
 		for _, path := range r.Detach.CopiedBack {
-			ui.Row(ui.MarkOK, "Copied back", path, ui.RowWidth("Copied back"))
+			ui.Row(removeMark, copyBackLabel, path, width)
 		}
 		for _, path := range r.Detach.Retained {
-			ui.Row(ui.MarkNone, "Retained", path, ui.RowWidth("Copied back"))
+			ui.Row(ui.MarkNone, "Retained", path, width)
 		}
-		ui.Row(ui.MarkNone, "Registration", r.Registration, ui.RowWidth("Registration"))
+		// A preview leaves the registration alone, so its result says kept.
+		registration := r.Registration
+		if o.dryRun && err == nil && len(r.Affected) > 0 {
+			registration = "would be updated"
+			if o.action == "remove" {
+				registration = "would be removed"
+			}
+		}
+		ui.Row(ui.MarkNone, "Registration", registration, ui.RowWidth("Registration"))
 	}
 	if r.Sync != nil {
 		renderProjectSync(r.Sync, r.Expanded)

@@ -115,29 +115,12 @@ func (s *Server) handleSyncMatrix(w http.ResponseWriter, r *http.Request) {
 		}
 		// Agents — resolve path from user config or builtin defaults
 		ac := target.AgentsConfig()
-		agentPath := ac.Path
-		if agentPath == "" {
-			if builtin, ok := builtinAgents[name]; ok {
-				agentPath = builtin.Path
-			}
-		}
+		// The same lookup as the target list and sync, so a target named by an alias has its agents here too.
+		agentPath := resolveAgentPath(target, builtinAgents, name, s.IsProjectMode())
 		if agentPath == "" || len(agents) == 0 {
 			continue
 		}
-		agentMode := ac.Mode
-		if agentMode == "" {
-			agentMode = "merge"
-		}
-		if agentMode == "symlink" {
-			for _, agent := range agents {
-				entries = append(entries, newSyncMatrixEntry(agent.FlatName, name, "na", "symlink mode — filters not applicable", "agent"))
-			}
-		} else {
-			for _, agent := range agents {
-				status, reason := ssync.ClassifySkillForTarget(agentFilterName(agent.FlatName), agent.Targets, name, ac.Include, ac.Exclude, true, ac.ProjectScope)
-				entries = append(entries, newSyncMatrixEntry(agent.FlatName, name, status, reason, "agent"))
-			}
-		}
+		entries = appendAgentRows(entries, agents, agentsSource, name, ac)
 	}
 
 	writeJSON(w, map[string]any{"entries": entries})
@@ -225,9 +208,7 @@ func (s *Server) handleSyncMatrixPreview(w http.ResponseWriter, r *http.Request)
 			} else {
 				previewBuiltin = config.DefaultAgentTargets()
 			}
-			if builtin, found := previewBuiltin[body.Target]; found {
-				agentPath = builtin.Path
-			}
+			agentPath = resolveAgentPath(target, previewBuiltin, body.Target, s.IsProjectMode())
 			// A project's draft can turn agents on before the project is saved.
 			if builtin, found := config.LookupProjectAgentTarget(projectTool); isProject && found {
 				agentPath = builtin.Path
@@ -236,22 +217,30 @@ func (s *Server) handleSyncMatrixPreview(w http.ResponseWriter, r *http.Request)
 		if agentPath != "" {
 			discovered, _ := resource.AgentKind{}.Discover(agentsSource)
 			agents := resource.ActiveAgents(discovered)
-			agentMode := ac.Mode
-			if agentMode == "" {
-				agentMode = "merge"
-			}
-			if agentMode == "symlink" {
-				for _, agent := range agents {
-					entries = append(entries, newSyncMatrixEntry(agent.FlatName, body.Target, "na", "symlink mode — filters not applicable", "agent"))
-				}
-			} else {
-				for _, agent := range agents {
-					status, reason := ssync.ClassifySkillForTarget(agentFilterName(agent.FlatName), agent.Targets, body.Target, body.AgentInclude, body.AgentExclude, true, ac.ProjectScope)
-					entries = append(entries, newSyncMatrixEntry(agent.FlatName, body.Target, status, reason, "agent"))
-				}
-			}
+			ac.Include, ac.Exclude = body.AgentInclude, body.AgentExclude
+			entries = appendAgentRows(entries, agents, agentsSource, body.Target, ac)
 		}
 	}
 
 	writeJSON(w, map[string]any{"entries": entries})
+}
+
+func appendAgentRows(entries []syncMatrixEntry, agents []resource.DiscoveredResource, source, name string, ac config.ResourceTargetConfig) []syncMatrixEntry {
+	folderWarning := ssync.AgentFolderWarning(source, name, ac)
+	for _, agent := range agents {
+		status, reason := "na", "symlink mode — filters not applicable"
+		warning := folderWarning
+		if ac.Mode != "symlink" {
+			status, reason = ssync.ClassifySkillForTarget(agentFilterName(agent.FlatName), agent.Targets, name, ac.Include, ac.Exclude, true, ac.ProjectScope)
+			if status == "synced" {
+				warning = ssync.AgentCompatibilityWarning(agent, name, ac)
+			}
+		}
+		if warning != "" {
+			entries = append(entries, syncMatrixEntry{Skill: agent.FlatName, Target: name, Kind: "agent", Status: "skipped", Reason: warning, ReasonCode: "sync_matrix.opencode_tools"})
+		} else {
+			entries = append(entries, newSyncMatrixEntry(agent.FlatName, name, status, reason, "agent"))
+		}
+	}
+	return entries
 }

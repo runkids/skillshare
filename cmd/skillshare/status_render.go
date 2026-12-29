@@ -154,7 +154,7 @@ func printStatusTargets(targets []statusTarget, withAgents bool, warnings []stri
 		ui.Warning("%s", w)
 	}
 	if notSynced > 0 {
-		ui.Warning("%s not synced %s %s", plural(notSynced, "skill"), theme.Dim().Render("— run"), theme.Accent().Render("skillshare sync"))
+		ui.Warning("%s not synced %s %s", plural(notSynced, "skill"), theme.Dim().Render("— run"), theme.Accent().Render("skillshare sync"+hintFlag))
 	}
 }
 

@@ -120,9 +120,10 @@ Version
 |-------|-----------------|
 | Config | 設定ファイルが存在し、有効であること |
 | Source | Source ディレクトリが存在し、読み取り可能であること |
-| Agents | Agents source ディレクトリが存在すること（設定されている場合） |
+| Agents | Agents source ディレクトリが存在し（設定されている場合）、読み取り可能であること |
 | Skillignore | `.skillignore`（および `.skillignore.local`）の有効なパターンと、無視されている Skill 数 |
 | Source link | skills source 直下にあるシンボリックリンクまたは Windows ジャンクションごとに 1 行。[`follow_source_links`](../targets/configuration.md#follow_source_links) がオフ（デフォルト）の場合: info として `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。オンの場合: info として `followed as a directory (follow_source_links)`、または警告として `not followed: <reason>`（リンク先がない、source のルートまたはその親、sync target との重なり） |
+| Agents link | agents source 直下にあり、フォルダーまたは存在しない場所を指すシンボリックリンクまたは Windows ジャンクションごとに 1 行。info として `not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) は agents には適用されません。名前が `*.md` のリンクは agent として数えられ、行は表示されません。`--json` でのチェック名は `agents_source_links` |
 | Leftovers | 該当するものがある場合のみ表示。install、update、`collect` が中断したときに skills source に残った、隠しフォルダー `.skillshare-*` です。skill としては一覧に出ず、`commit`、`push`、`pull` でも対象外になります。Doctor は削除せず、ゴミ箱へ移す `skillshare uninstall <folder>` を提案します。その skill の唯一のコピーである場合は、フォルダー名を元に戻すよう提案します。`--json` でのチェック名は `leftover_folders` |
 | Lockfile | プロジェクトモードのみ。マージコンフリクトの後など、`.skillshare/skills.lock.json` を読み取れない場合にだけエラーとして表示します。`--json` でのチェック名は `lockfile` |
 | Links | システムがシンボリックリンクを作成できること |
@@ -291,6 +292,8 @@ Extras が設定されている場合、以下を検証します。
 ### Plugins
 
 plugin sync をプレビューします。ローカルインストールがない場合や共有 ref が変わった場合は、ソース取得が必要になることがあります。ブロック、スキップ（ローカルでのインポートが必要な場合を含む）、未完了のインストールや削除は警告になります。旧形式の読み取りはローカルの移行証拠を保存しますが共有 YAML は変更しません。新しいリリースの確認には `skillshare plugin check` を使います。パッケージがなければ `info` です。
+
+plugin のソースを取得できない場合、doctor はその plugin のエラーと他の確認結果を表示します。
 
 ### その他
 

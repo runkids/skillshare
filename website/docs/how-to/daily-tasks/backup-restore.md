@@ -111,6 +111,8 @@ flowchart TD
 
 **Note:** A restore brings back your local files and the links you made yourself. Links to synced skills are not in the backup; run `skillshare sync` to create them again.
 
+If the target now points to another folder than the one the backup was made from, restore shows both and asks first. See [Backups From Another Folder](/docs/reference/commands/restore#other-folder).
+
 ---
 
 ## Cleanup Old Backups

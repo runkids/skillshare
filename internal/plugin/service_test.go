@@ -691,6 +691,15 @@ func codexListOf(installed []Installed, market string) ([]byte, error) {
 	return json.Marshal(map[string]any{"installed": items, "available": []any{}})
 }
 
+// fakeOMPCacheRoot is where omp caches the plugins of the profile the environment selects.
+func fakeOMPCacheRoot() string {
+	root := filepath.Join(os.Getenv("HOME"), ".omp")
+	if profile := os.Getenv("OMP_PROFILE"); profile != "" {
+		root = filepath.Join(root, "profiles", profile)
+	}
+	return filepath.Join(root, "plugins", "cache", "plugins")
+}
+
 func (f *fakeAgents) market(bin string) map[string]string {
 	if f.markets[bin] == nil {
 		f.markets[bin] = map[string]string{}
@@ -741,7 +750,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 				if scope == "" {
 					scope = "user"
 				}
-				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
+				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(fakeOMPCacheRoot(), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
 			}
 			return json.Marshal(map[string]any{"npm": npm, "marketplace": market})
 		case command == "plugin marketplace list" && bin == "omp":
@@ -801,7 +810,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 			f.installed[bin] = []Installed{{ID: args[2], PluginID: args[2], Installed: true, Enabled: enabled, Version: f.version, Scope: scope, ProjectPath: dir}}
 			// Like omp, leave the cache folder its plugin list names.
 			if bin == "omp" {
-				if err := os.MkdirAll(ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), args[2], f.version), 0755); err != nil {
+				if err := os.MkdirAll(ompCachePath(fakeOMPCacheRoot(), args[2], f.version), 0755); err != nil {
 					return nil, err
 				}
 			}
@@ -1344,8 +1353,17 @@ func TestPluginUpdateAllValidationAndPartialFailureIsolation(t *testing.T) {
 }
 
 func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
-	for _, existing := range []bool{false, true} {
-		t.Run(map[bool]string{false: "fresh", true: "replacement"}[existing], func(t *testing.T) {
+	for _, tc := range []struct {
+		request  Request
+		existing bool
+	}{
+		{Request{Action: "update", All: true}, false},
+		{Request{Action: "update", All: true}, true},
+		{Request{Action: "sync"}, false},
+		{Request{Action: "sync"}, true},
+	} {
+		request, existing := tc.request, tc.existing
+		t.Run(request.Action+"/"+map[bool]string{false: "fresh", true: "replacement"}[existing], func(t *testing.T) {
 			var aCalls, bCalls []string
 			a := fakePiNpm(t, &aCalls)
 			broken, healthy := hostStatePiSource(t), t.TempDir()
@@ -1374,10 +1392,9 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 			}
 			same := unchanged(t, b.ConfigPath)
 			_ = b.WithDiscoveryCache(func() error {
-				request := Request{Action: "update", All: true}
 				plan, err := b.Preview(context.Background(), request)
 				if err != nil || plan.Blocked {
-					t.Fatalf("shared host --all did not isolate missing source: %+v %v", plan, err)
+					t.Fatalf("shared host did not isolate missing source: %+v %v", plan, err)
 				}
 				result, err := b.Apply(context.Background(), request, plan.Revision)
 				if err == nil || result == nil {
@@ -1385,9 +1402,13 @@ func TestPluginUpdateAllOnSharedHostIsolatesMissingSource(t *testing.T) {
 				}
 				return nil
 			})
+			wantVersion := "2.0.0"
+			if existing && request.Action == "sync" {
+				wantVersion = "1.0.0"
+			}
 			d := readState(t, b)
-			if d.packages["other"].Bindings["pi"].ID == "" || d.packages["other"].Bindings["pi"].Version != "2.0.0" {
-				t.Fatalf("shared host --all skipped healthy source: %+v", d.packages)
+			if d.packages["other"].Bindings["pi"].ID == "" || d.packages["other"].Bindings["pi"].Version != wantVersion {
+				t.Fatalf("shared host skipped healthy source: %+v", d.packages)
 			}
 			local := d.state.Bindings["demo"]["pi"]
 			if existing {

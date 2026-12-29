@@ -48,6 +48,7 @@ If the swap fails, restore tries to put the original back. If that fails too, th
 | `--global, -g` | Use global mode (default for skills) |
 | `--from, -f <timestamp>` | Restore from specific backup |
 | `--force` | Overwrite without confirmation |
+| `--yes, -y` | Restore a backup made from another folder without asking (see [Backups From Another Folder](#other-folder)) |
 | `--dry-run, -n` | Preview without making changes |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
 
@@ -100,6 +101,17 @@ skillshare sync              # Recreate symlinks for synced skills
 
 Restored local files are regular files, and links you made yourself come back as links. If the target only ever held local skills, the restore alone is enough.
 
+## Backups From Another Folder {#other-folder}
+
+Each backup records the folder it was made from. When the target now points to a different folder, for example because its path changed or its name was reused for another project, `restore` shows both folders and asks before it replaces anything. `--force` does not answer this question; `--yes` does, and scripts without a terminal need it.
+
+```bash
+skillshare restore claude --force --dry-run # Shows both folders without asking
+skillshare restore claude --force --yes     # Restore into the new folder
+```
+
+A project that was moved or renamed together with its `.skillshare/` folder counts as the same folder. Backups made before skillshare recorded this are restored without the question.
+
 ## Use Cases
 
 ### Accidental Deletion
@@ -140,7 +152,9 @@ skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-With `--all -g`, skills or agents without a backup are reported as nothing to restore, and the other still runs. For example, a target that holds only links to synced skills has no skills backup. The command fails only when neither has one. If a configured skills target shares the agent backup name (for example, `claude-agents`), global agent restore refuses the ambiguous entry and reports an error.
+With `--all -g`, skills or agents without a backup are reported as nothing to restore, and the other still runs. For example, a target that holds only links to synced skills has no skills backup. The command fails only when neither has one.
+
+The agents of `claude` and the skills of a target named `claude-agents` are stored under the same name. Each backup records which of the two it holds, and `restore` never uses one for the other. Backups made before skillshare recorded this are refused while both targets are configured; the error names the folder to copy files from.
 
 In project mode, restore — like backup — only operates on agents. Use `agents` or `--all`. Omitting both gives this error:
 
@@ -148,7 +162,7 @@ In project mode, restore — like backup — only operates on agents. Use `agent
 restore is not supported in project mode (except for agents)
 ```
 
-When listing backups via `skillshare backup --list`, agent backups show as separate entries with the `-agents` suffix (e.g. `claude-agents`).
+When listing backups via `skillshare backup --list`, agent backups show as separate entries with the `-agents` suffix (e.g. `claude-agents`). The skills of a target with such a name show as `claude-agents (skills)`.
 
 ## See Also
 

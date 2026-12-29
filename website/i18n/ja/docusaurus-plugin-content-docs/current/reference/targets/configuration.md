@@ -380,7 +380,7 @@ targets:
 
 `cli` が変えるのは、plugin のインストールと削除に使うプログラムだけです。Skill、Agent、MCP サーバーはこれまでどおり `config_dir` に書き込まれます。
 
-`mode`、`include`、`exclude` などの Target 設定は、他の Target と同じように機能します。自分で書いた `skills.path` や `agents.path` は、導き出されたパスより優先されます。Target 名は [MCP Target](/docs/reference/commands/mcp#accounts) としても使えます。それらのリソースが対応する Agent では、[plugin Target](/docs/reference/commands/plugin#accounts) や [hooks Target](/docs/reference/commands/hooks#accounts) にもなります。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin の sync には対応しません。その Extensions タブはネイティブモジュールを一覧表示し、ネイティブのバージョン、ファイルの識別情報、設定スコープが検証された場合にのみ[選択の編集](/docs/reference/commands/plugin#omp)を提供します。実行時の状態モニターではありません。
+`mode`、`include`、`exclude` などの Target 設定は、他の Target と同じように機能します。自分で書いた `skills.path` や `agents.path` は、導き出されたパスより優先されます。Target 名は [MCP Target](/docs/reference/commands/mcp#accounts) としても使えます。それらのリソースが対応する Agent では、[plugin Target](/docs/reference/commands/plugin#accounts) や [hooks Target](/docs/reference/commands/hooks#accounts) にもなります。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応し、`config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` である場合は plugin の target にもなります。その Extensions タブはネイティブモジュールを一覧表示し、ネイティブのバージョン、ファイルの識別情報、設定スコープが検証された場合にのみ[選択の編集](/docs/reference/commands/plugin#omp)を提供します。実行時の状態モニターではありません。
 
 #### ツールが読むファイル {#target-instructions}
 
@@ -420,7 +420,7 @@ targets:
       - prompts/review.md
 ```
 
-各エントリはツールのフォルダーからの相対パスです。pi の場合、グローバル Config では `~/.pi/agent`、
+各エントリはツールのフォルダーからの相対パスです。pi の場合、グローバル Config では `~/.pi/agent`（または `PI_CODING_AGENT_DIR` が指すフォルダー）、
 プロジェクトでは `.pi` です。サブフォルダーを指定できますが、そのフォルダーの外には出られません。
 絶対パス、`..`、フォルダーの外を指すリンクを含むフォルダーは拒否されます。このフォルダーはツール自身の
 Config フォルダーで、codex なら `~/.codex`、アカウントなら [`config_dir`](#agent-config-dir) です。
@@ -1067,7 +1067,7 @@ audit:
 | `strict` | `HIGH` | `global` | セキュリティを重視するチーム向けのより厳格なブロック |
 | `permissive` | `CRITICAL` | `legacy` | 助言のみ、最小限のブロック |
 
-**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`structure`、`cross-skill`
+**アナライザー ID:** `static`、`dataflow`、`tier`、`integrity`、`metadata`、`structure`、`cross-skill`
 
 **優先順位:** CLI フラグ → プロジェクト Config → グローバル Config → プロファイルのデフォルト。
 

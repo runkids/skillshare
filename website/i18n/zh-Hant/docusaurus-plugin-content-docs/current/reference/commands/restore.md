@@ -47,6 +47,7 @@ flowchart TD
 | `--global, -g` | Use global mode (default for skills) |
 | `--from, -f <timestamp>` | Restore from specific backup |
 | `--force` | Overwrite without confirmation |
+| `--yes, -y` | 不詢問，直接還原從其他資料夾建立的備份（見[其他資料夾的備份](#other-folder)） |
 | `--dry-run, -n` | Preview without making changes |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
 
@@ -99,6 +100,17 @@ skillshare sync              # Recreate symlinks for synced skills
 
 還原後的本機檔案是一般檔案，你自己建立的連結則會還原成連結。如果 target 一直以來只存放本機的 skills，單獨執行 restore 就已經足夠。
 
+## 其他資料夾的備份 {#other-folder}
+
+每個備份都會記錄它是從哪個資料夾建立的。如果 target 現在指向另一個資料夾，例如路徑改了，或同一個名稱被用在另一個專案，`restore` 會顯示兩個資料夾，並在取代之前詢問。`--force` 不會回答這個問題，`--yes` 才會；沒有終端機的腳本需要加上它。
+
+```bash
+skillshare restore claude --force --dry-run # 顯示兩個資料夾，不詢問
+skillshare restore claude --force --yes     # 還原到新資料夾
+```
+
+連同 `.skillshare/` 資料夾一起移動或改名的專案，視為同一個資料夾。在 skillshare 開始記錄之前建立的備份，還原時不會詢問。
+
 ## 使用情境
 
 ### 意外刪除
@@ -139,7 +151,9 @@ skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-使用 `--all -g` 時，如果 skills 或 agents 其中一方沒有備份，會顯示該方沒有可還原的內容，另一方仍會照常還原。例如，只包含已同步 skills 連結的 target 沒有 skills 備份。只有兩者都沒有備份時，指令才會失敗。如果某個已設定的 skills target 與 agent 備份同名（例如 `claude-agents`），global agent 還原會拒絕這個有歧義的條目並報錯。
+使用 `--all -g` 時，如果 skills 或 agents 其中一方沒有備份，會顯示該方沒有可還原的內容，另一方仍會照常還原。例如，只包含已同步 skills 連結的 target 沒有 skills 備份。只有兩者都沒有備份時，指令才會失敗。
+
+`claude` 的 agents 和名為 `claude-agents` 的 target 的 skills 會以相同名稱存放。每個備份都會記錄它保存的是哪一種，`restore` 不會把其中一種當成另一種使用。在 skillshare 開始記錄之前建立的備份，只要兩個 target 都已設定就會被拒絕，錯誤訊息會指出可以複製檔案的資料夾。
 
 在 project mode 下，restore 和 backup 一樣，只能操作 agents。請使用 `agents` 或 `--all`。兩者都省略時會報錯：
 
@@ -147,7 +161,7 @@ skillshare restore --all claude                        # Skills + agents in one 
 restore is not supported in project mode (except for agents)
 ```
 
-透過 `skillshare backup --list` 列出備份時，agent 備份會以帶有 `-agents` 後綴的獨立條目顯示（例如 `claude-agents`）。
+透過 `skillshare backup --list` 列出備份時，agent 備份會以帶有 `-agents` 後綴的獨立條目顯示（例如 `claude-agents`）。名稱如此的 target，其 skills 會顯示為 `claude-agents (skills)`。
 
 ## 另請參閱
 

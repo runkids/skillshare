@@ -69,6 +69,8 @@ stdin 或 stdout 不是终端时（CI、脚本、AI agent），`init` 不会提�
 
 使用 `--remote` 时，已有 skills 的 repo 会被 pull 下来，同名 skill 使用 repo 版本，并列出名称。已在 source 文件夹中的 skill 会在被 repo 版本替换之前复制到 trash，其他被替换的文件（例如 agent）会保存到[文件历史](./backup.md#file-history)。没有终端时的输出不含颜色或控制码。
 
+首次设置 `root` 时，即使默认分支只有 agents、extras 或 README，也会拉取。两边的 `.gitignore` 规则都会保留，本地规则放在最后。`config.yaml` 只保留在本机，如果远程仓库已跟踪此文件，请先在远程仓库取消跟踪再拉取。已有的本地 root 仓库会保留历史，请先运行 `skillshare pull` 再推送。
+
 `init` 只创建 skills source 目录。与之并列的 `agents/` 目录由第一个添加 agent 的命令（例如 `skillshare install`）创建；如需手动编写 agent，请先创建该文件夹。使用 `--git-root agents` 时，init 会创建它以便 git 管理。agent 文件格式参见 [Agents](/docs/understand/agents)。
 
 :::info Universal target
@@ -149,7 +151,7 @@ skillshare init -p --discover --select cursor --mode copy
 | 标志 | 说明 |
 |------|-------------|
 | `--source, -s <path>` | 自定义 source 目录（也可在摘要的 **Change settings** 中修改） |
-| `--remote <url>` | 设置 git remote（隐含 `--git`）。已有 skills 的 repo 会被 pull 下来；同名 skill 使用 repo 版本 |
+| `--remote <url>` | 设置 git remote（隐含 `--git`）。已有 skills 的 repo 会被 pull 下来；同名 skill 使用 repo 版本。首次设置 `root` 时，默认分支没有技能也会拉取。 |
 | `--project, -p` | 在当前目录初始化 project 级别的 skills |
 | `--copy-from, -c <name\|path>` | 从指定 CLI 或路径复制 skills |
 | `--no-copy` | 从空的 source 开始（跳过复制提示） |
@@ -168,6 +170,8 @@ skillshare init -p --discover --select cursor --mode copy
 | `--git-root <scope>` | `commit`/`push`/`pull` 操作所使用的目录（默认 `skills`，另有 `agents`、`extras`、`root`）。`root` 会将 skills + agents + extras 一并纳入同一个仓库进行版本控制，并自动忽略 `config.yaml`。绑定 remote 时默认为 `root`，否则为 `skills`；也可在摘要的 **Change settings** 中修改。之后可重新运行 `skillshare init --git-root <scope>` 无提示地切换作用域——它会保存该设置，并在新作用域下创建一个仓库（除非该目录已位于某个仓库之内），但不会迁移已有历史记录。参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用某个子目录作为 source 路径（例如 `skills`）；连接 repo 时会自动检测 |
 | `--dry-run, -n` | 预览而不做任何更改 |
+
+新建的 `skills` 和 `root` 仓库会在 `.gitattributes` 中加入 `* -text`，让 Git 在不同 `core.autocrlf` 设置下保留文件原始字节，避免安装与审计哈希不匹配。已有仓库、从远程拉取的仓库和现有属性文件保留原规则。对于旧仓库，请在保留原始文件的机器上检查本地更改，确认规则兼容后再添加，并将属性文件和原始文件一起提交并推送。仅添加规则无法还原 Git 已转换的内容。连接远程仓库时，只有全新初始化且确认远程没有属性文件、无需首次拉取时，才会添加此默认规则。
 
 `init` 会设置你的初始 mode 策略。之后你随时可以对单个 target 进行微调：
 

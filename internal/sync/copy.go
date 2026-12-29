@@ -11,9 +11,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitenv"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/utils"
 )
@@ -106,10 +108,13 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			err = errors.Join(err, fmt.Errorf("failed to write manifest: %w", saveErr))
 		}
 	}()
+	// A clone gets new source mtimes. Keep tracked stamps for unchanged
+	// content, even on --force. Local manifests still refresh their cache.
+	tracked := sync.OnceValue(func() bool { return gitenv.IsTracked(sc.Path, ManifestFile) })
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}
@@ -165,6 +170,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
 		}
 
+		recordStamp := func() {
+			if stampErr == nil && currentStamp != oldStamp && (oldChecksum != srcChecksum || !tracked()) {
+				manifest.Mtimes[activeName] = currentStamp
+			}
+		}
 		deliver := func() error {
 			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 				return err
@@ -182,9 +192,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			}
 			manifest.Managed[activeName] = srcChecksum
 			recordNaming()
-			if stampErr == nil {
-				manifest.Mtimes[activeName] = currentStamp
-			}
+			recordStamp()
 			return nil
 		}
 
@@ -234,9 +242,8 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				}
 
 				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
-					// Unchanged — skip (but update the stamp if it changed)
-					if stampErr == nil && currentStamp != oldStamp && !dryRun {
-						manifest.Mtimes[activeName] = currentStamp
+					if !dryRun {
+						recordStamp()
 					}
 					recordNaming()
 					result.Skipped = append(result.Skipped, activeName)
@@ -544,6 +551,12 @@ func DirChecksum(dir string) (string, error) {
 
 // DirChecksumWithIgnore computes a deterministic checksum of non-ignored files in dir.
 func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) {
+	return dirChecksum(dir, nil, ignorePatterns)
+}
+
+// dirChecksum is DirChecksumWithIgnore with skillFile, unless nil, hashed in
+// place of the SKILL.md in dir.
+func dirChecksum(dir string, skillFile []byte, ignorePatterns []string) (string, error) {
 	var entries []checksumEntry
 	err := collectChecksumEntries(dir, "", &entries, map[string]bool{}, compileFileIgnore(ignorePatterns))
 	if err != nil {
@@ -555,16 +568,22 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 		return entries[i].relPath < entries[j].relPath
 	})
 
-	return hashSortedChecksumEntries(entries)
+	return hashSortedChecksumEntries(entries, skillFile)
 }
 
-func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
+func hashSortedChecksumEntries(entries []checksumEntry, skillFile []byte) (string, error) {
 	h := sha256.New()
 	separator := []byte{0}
 	var buf [32 << 10]byte
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
 		h.Write(separator)
+
+		if skillFile != nil && e.relPath == "SKILL.md" {
+			h.Write(skillFile)
+			h.Write(separator)
+			continue
+		}
 
 		f, err := os.Open(e.path)
 		if err != nil {

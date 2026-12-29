@@ -689,13 +689,7 @@ func (s *Server) handleExtrasSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.RLock()
-	var validationErr error
-	if s.IsProjectMode() {
-		validationErr = s.projectCfg.ValidateExtras(s.projectRoot)
-	} else {
-		validationErr = s.cfg.ValidateExtras()
-	}
-	if validationErr != nil {
+	if validationErr := s.validateExtra(); validationErr != nil {
 		s.mu.RUnlock()
 		if !writeExtraTargetConflict(w, validationErr, body.Name) {
 			writeError(w, http.StatusBadRequest, validationErr.Error())
@@ -781,13 +775,6 @@ func (s *Server) syncExtras(name string, dryRun, force bool) []extraSyncResult {
 // syncExtrasMatching syncs the extras whose name match accepts.
 func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force bool) []extraSyncResult {
 	projectRoot := s.projectRoot
-	source := s.cfg.EffectiveSkillsSource()
-	extrasSource := s.cfg.EffectiveExtrasSource()
-	var projectExtrasParent string
-	if s.IsProjectMode() {
-		projectExtrasParent = s.projectCfg.EffectiveExtrasSource(s.projectRoot)
-	}
-
 	opts := syncpkg.ExtraRunOptions{
 		DryRun:           dryRun,
 		Force:            force,
@@ -797,6 +784,7 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 	}
 	// Global sync also covers the extras declared inside projects.
 	extras := s.syncedExtras()
+	opts.CheckDir = config.NewExtraDirectoryCheck(extras, s.extrasSourceDir, opts.ResolvePath)
 	for _, extra := range extras {
 		if extra.Name == config.AgentsExtraName {
 			opts.AgentTargetPaths = s.extrasAgentTargetPaths()
@@ -810,13 +798,7 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 		if !match(extra.Name) {
 			continue
 		}
-		var sourceDir string
-		if projectRoot != "" {
-			sourceDir = config.ResolveExtrasSourceDirProject(extra, projectExtrasParent, projectRoot)
-		} else {
-			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
-		}
-
+		sourceDir := s.extrasSourceDir(extra)
 		run := syncpkg.RunExtraTargets(extra, sourceDir, opts)
 		result := extraSyncResult{
 			Name:    extra.Name,
@@ -951,6 +933,13 @@ func (s *Server) handleExtrasMode(w http.ResponseWriter, r *http.Request) {
 				if err := changeExtraTarget(extra, &extras[i].Targets[j], body.Mode, body.Flatten, body.Extension); err != nil {
 					writeError(w, http.StatusBadRequest, err.Error())
 					return
+				}
+				if body.Mode == "import" {
+					if err := s.validateExtra(name); err != nil {
+						extras[i].Targets[j] = t
+						writeError(w, http.StatusBadRequest, err.Error())
+						return
+					}
 				}
 
 				found = true

@@ -249,7 +249,7 @@ skillshare update --all
 1. 所有 tracked 儲存庫（git pull）
 2. 所有帶有來源 metadata 的 skills（upstream 有變更時重新安裝）。含有多個 skill 的資料夾，不論來自本機路徑或儲存庫，都視為一個項目更新。請參閱[`--all` 會略過的資料夾](#folders-skipped-by---all)。
 
-`update --all` 與 `update --group` 會依儲存庫將遠端 skill 分組，每個儲存庫只 clone 一次。資料夾在 upstream 沒有變更的 skill 維持不動，並計為 up to date。資料夾中含有 symlink 的 skill 例外：資料夾不變時檔案也可能改變，因此只要 upstream commit 有變動就會重新安裝。透過指向資料夾的 link 安裝的 skill（例如 `.agents/skills/<name>`）會依 link 指向的資料夾比對。在同一個指令中依名稱指定多個 skill 時也相同。使用 `--force` 可重新安裝所有 skill。只更新一個 skill 時一律重新安裝。從儲存庫子資料夾重新安裝的檔案沒有變化時，`.metadata.json` 維持不變，因此用 Git 管理的 skills source 不會出現變更。安裝後你修改過檔案的 skill，在任何情況下都會被略過，直到你加上 `--merge` 或 `--force`（參見[處理衝突](#處理衝突)）。無法取得某個儲存庫時，其 skill 計為 skipped，`update` 會顯示一則警告，寫明該儲存庫與錯誤，並移除 URL 中的憑證。
+`update --all` 與 `update --group` 會依儲存庫將遠端 skill 分組，每個儲存庫只擷取一次，並且只下載需要重新安裝的 skill 資料夾，因此大型儲存庫的更新時間只取決於這些 skill。只有在這樣不夠時才會 clone 整個儲存庫：skill 位於儲存庫根目錄、skill 透過 link 安裝或含有指向資料夾外檔案的 link，或是 Git 版本或伺服器不支援只下載個別資料夾。資料夾在 upstream 沒有變更的 skill 維持不動，並計為 up to date。資料夾中含有 symlink 的 skill 例外：資料夾不變時檔案也可能改變，因此只要 upstream commit 有變動就會重新安裝。透過指向資料夾的 link 安裝的 skill（例如 `.agents/skills/<name>`）會依 link 指向的資料夾比對。在同一個指令中依名稱指定多個 skill 時也相同。使用 `--force` 可重新安裝所有 skill。只更新一個 skill 時一律重新安裝。從儲存庫子資料夾重新安裝的檔案沒有變化時，`.metadata.json` 維持不變，因此用 Git 管理的 skills source 不會出現變更。安裝後你修改過檔案的 skill，在任何情況下都會被略過，直到你加上 `--merge` 或 `--force`（參見[處理衝突](#處理衝突)）。無法取得某個儲存庫時，其 skill 計為 skipped，`update` 會顯示一則警告，寫明該儲存庫與錯誤，並移除 URL 中的憑證。
 
 同一個 git checkout 一次只由一個 skillshare 程序更新。若另一個 `update` 或 dashboard 正在更新同一個 tracked repo 或透過 git 安裝的 skill，這次更新會等它完成。等待一分鐘後仍未完成，就以 `another skillshare process is still updating <path>` 放棄。
 
@@ -305,7 +305,9 @@ Next
 - 安裝紀錄沒有列出檔案，例如很舊的安裝
 - 安裝時就沒有 skill（舊版本只會警告，仍會安裝）；可以用 `skillshare uninstall <name>` 移除
 
-如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處；skill 可以用 `skillshare move` 移動。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這會還原你移除的 skill，並刪除來源已經沒有的 skill。來自儲存庫的資料夾如果被你改過，還需要加上 `--force`；取出其中的 skill 也算修改。如果資料夾中含有上面第一項所列的內容或個別安裝的 skill，或來源完全沒有 skill，則會拒絕更新，加上 `--force` 也一樣；`--group` 也是如此。很舊的安裝記錄沒有列出檔案，因此來源已經沒有的 skill 也會被視為後來加入的內容，同樣請先移走。若要連同手動加入的 skill 和 Git 儲存庫一起取代整個資料夾（加入的內容會被刪除），請用相同的 `--into` 重新安裝：`skillshare install <source> --force`。每次更新本機安裝時，都會覆寫你對其檔案所做的修改，並刪除你加入的其他檔案。
+如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處；skill 可以用 `skillshare move` 移動。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這會還原你移除的 skill，並刪除來源已經沒有的 skill。來自儲存庫的資料夾如果被你改過，還需要加上 `--force`；取出其中的 skill 也算修改。如果資料夾中含有上面第一項所列的內容或個別安裝的 skill，或來源完全沒有 skill，則會拒絕更新，加上 `--force` 也一樣；`--group` 也是如此。很舊的安裝記錄沒有列出檔案，因此來源已經沒有的 skill 也會被視為後來加入的內容，同樣請先移走。若要連同手動加入的 skill 和 Git 儲存庫一起取代整個資料夾（加入的內容會被刪除），請用相同的 `--into` 重新安裝：`skillshare install <source> --force`。若本機集合的根目錄沒有 `SKILL.md`，更新整個集合仍會覆寫修改並刪除新增的檔案。
+
+從本機路徑單獨安裝的技能（含用 `-s` 選取的技能），若已安裝副本與記錄的檔案雜湊不同，`check` 會顯示 **modified**。用 `check <name> --diff` 可列出變動的檔案。由於沒有記錄來源的 commit，即使加上 `--merge` 也會跳過更新。請先另存修改，再用 `update <name> --force` 覆寫副本。
 
 dashboard 的 **全部更新** 與 **更新已選取** 依照同樣的規則。資料夾那一列選單中的 **更新** 會取代整個資料夾，和指定名稱一樣。
 
@@ -493,6 +495,8 @@ skillshare update _team-skills
 ```bash
 skillshare update my-skill --force
 ```
+
+明確指定 `-g` 或 `-p` 時，`update` 和 `check` 建議的指令會保留該範圍。在專案中若只想捨棄全域修改，請使用 `skillshare update my-skill --force -g`。省略 `-g` 會改為捨棄專案中的修改。
 
 若想保留你的編輯並同時採用 upstream 的變更，請改用 `--merge`；見[合併 upstream 變更](#merging-upstream-changes)。
 

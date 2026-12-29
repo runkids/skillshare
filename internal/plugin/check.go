@@ -127,7 +127,7 @@ func (s *Service) Check(ctx context.Context, r Request, each func(name string, p
 	return nil
 }
 
-// checkAll is Check as one plan in name order, failing as the first plugin that failed does.
+// checkAll is Check as one plan in name order, retaining each failure alongside the other results.
 func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 	plans, errs := map[string]*Plan{}, map[string]error{}
 	if err := s.Check(ctx, r, func(name string, p *Plan, err error) { plans[name], errs[name] = p, err }, nil); err != nil {
@@ -136,8 +136,11 @@ func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 	all := &Plan{Changes: []Change{}}
 	var revisions strings.Builder
 	for _, name := range slices.Sorted(maps.Keys(plans)) {
-		if errs[name] != nil {
-			return nil, errs[name]
+		if err := errs[name]; err != nil {
+			key, args := ErrorKey(err)
+			all.Changes = append(all.Changes, Change{Name: name, Action: "skip", Failed: true, Message: err.Error(), MessageKey: key, MessageArgs: args})
+			revisions.WriteString(hash([]byte(name + "\x00" + err.Error())))
+			continue
 		}
 		all.Changes = append(all.Changes, plans[name].Changes...)
 		all.Blocked = all.Blocked || plans[name].Blocked

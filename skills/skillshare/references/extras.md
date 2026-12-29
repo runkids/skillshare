@@ -232,6 +232,12 @@ before removing the block. When a switch to `copy`, `merge` or `symlink` removes
 block from a regular file, sync warns and backs up the file first. Preview only
 warns. In a linked file, both stop and leave the edit in place.
 
+Restore points use absolute paths. Remove single-file extras that replace files
+before renaming a project folder. If sync or removal reports possible backups
+after a rename, check the listed paths. If the old path is correct and free,
+rename the folder back and retry removal. A matching relative path alone cannot
+prove which project owns a backup.
+
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and
 `extras <name> --remove-target <path> --prune` put that state back; in `import`
@@ -426,14 +432,14 @@ source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated
 blocks can be updated after review; modified or malformed blocks are preserved
 for manual repair. Unsynced or unreadable instructions are skipped.
-**Memory tools → Copy guidance** copies the first configured mode, defaulting to `passive`. To choose a mode, use the connection dialog. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
 external overrides and global sources use absolute paths.
 
-A configured tool has the current guidance; this does not prove a read. In
-**Memory tools → Check that they can read**, copy the save, fresh-session read, and
-cleanup prompts. The read prompt omits the temporary verification value. Inspect
+A configured tool has the current guidance; this does not prove a read. At
+the top of the Memory tab, open **Check that they can read** and copy the save,
+fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect
 the actual read event, full path, and returned value manually. There is no
 guaranteed read telemetry. For session retrospectives or Dreaming over saved
 notes, read [memory-review.md](memory-review.md); the host agent performs the

@@ -42,7 +42,7 @@ func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.
 	}
 
 	if opts.jsonOutput {
-		return diffOutputJSON(results, start)
+		return diffOutputJSON(results, nil, start, opts.scopeFlag)
 	}
 
 	if len(results) == 0 {
@@ -77,7 +77,7 @@ func diffGlobalAgents(cfg *config.Config, targetName string, opts diffRenderOpts
 	}
 
 	if opts.jsonOutput {
-		return diffOutputJSON(results, start)
+		return diffOutputJSON(results, nil, start, opts.scopeFlag)
 	}
 
 	if len(results) == 0 {
@@ -190,6 +190,10 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 		return r
 	}
 	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
+		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {
+			r.items = []copyDiffEntry{{action: "skip", name: "(entire directory)", kind: "agent", reason: warning}}
+			return r
+		}
 		if reason := sync.AgentsFolderChange(targetDir, sourceDir); reason != "" {
 			r.items = []copyDiffEntry{{action: "modify", name: "(entire directory)", kind: "agent", reason: reason, isSync: true}}
 			r.syncCount, r.synced = 1, false
@@ -203,7 +207,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir string, ac config.Resourc
 	allAgents := agents
 	agents, err := expectedAgentsForTarget(ac, targetName, agents)
 	if err != nil {
-		agents = sync.FilterAgentsForScope(resource.ActiveAgents(agents), targetName, ac.ProjectScope) // invalid include/exclude: sync reports it
+		agents, _ = sync.SelectTargetAgents(resource.ActiveAgents(agents), targetName, ac) // invalid include/exclude: sync reports it
 	}
 
 	kept := sync.AgentsToKeep(agents, allAgents)
