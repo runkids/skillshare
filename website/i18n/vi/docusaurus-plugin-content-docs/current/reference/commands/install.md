@@ -209,7 +209,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-Đường dẫn cục bộ được sao chép vào thư mục source. Ở chế độ toàn cục, đường dẫn tương đối như `./my-skill` được ghi lại dưới dạng đường dẫn tuyệt đối, để `update` và [`check`](./check.md#local-path-installs) tìm thấy nó từ bất kỳ thư mục nào. Ở chế độ dự án, nó được ghi lại đúng như đã viết, vì `.skillshare/config.yaml` được chia sẻ giữa các máy. Thư mục không có skill, ví dụ đường dẫn gõ sai, sẽ bị từ chối và không có gì được sao chép. Skill bên trong các thư mục công cụ như `.claude` không được tính.
+Đường dẫn cục bộ được sao chép vào thư mục source. Ở chế độ toàn cục, đường dẫn tương đối như `./my-skill` được ghi lại dưới dạng đường dẫn tuyệt đối, để `update` và [`check`](./check.md#local-path-installs) tìm thấy nó từ bất kỳ thư mục nào. Ở chế độ dự án, nó được ghi lại đúng như đã viết, vì `.skillshare/config.yaml` được chia sẻ giữa các máy. Thư mục không có skill, ví dụ đường dẫn gõ sai, sẽ bị từ chối và không có gì được sao chép. Skill bên trong các thư mục công cụ như `.claude` không được tính. Skill được sao chép vào dự án từ đường dẫn tuyệt đối không được ghi vào `config.yaml`, vì đồng đội không có thư mục đó: hãy commit các file của skill. Với `--track`, hoặc khi thư mục skills nằm ngoài dự án, skill vẫn được ghi lại và lệnh cài đặt cảnh báo rằng đồng đội không thể nhận được.
 
 :::tip Phân giải thư mục con mờ
 Khi chỉ định đường dẫn thư mục con như `owner/repo/skill-name`, nếu đường dẫn chính xác không tồn tại trong repo, skillshare quét mọi file `SKILL.md` và khớp theo tên cơ sở của thư mục. Nếu nhiều skill cùng tên, lỗi mơ hồ sẽ được hiển thị kèm đường dẫn đầy đủ để bạn có thể chỉ định đường dẫn chính xác.

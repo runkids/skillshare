@@ -97,5 +97,11 @@ skillshare status -p   # Hiển thị các target cá nhân của bạn
 **H: Các đồng đội có thể cài đặt thêm skill không?**
 Đ: Có. `skillshare install <repo> -p` hoạt động bình thường. Skill đã cài đặt nằm trong `.skillshare/skills/` được git theo dõi, nên bạn có thể push nó để người khác dùng.
 
+**H: Ai có thể cập nhật một skill đã cài đặt?**
+Đ: Người đã cài đặt nó, vì bản ghi cài đặt chỉ nằm trên máy của họ. Các đồng đội nhận file mới bằng `git pull`. Hãy cài skill dùng chung mà không có `--track`: một tracked repo là một Git checkout riêng và không thể commit.
+
+**H: Tôi đã thiết lập repo bằng một bản phát hành cũ và đồng đội thiếu các skill đã cài đặt. Phải làm gì?**
+Đ: Xóa các dòng `skills/<name>/` khỏi `.skillshare/.gitignore`, rồi commit nó cùng các file của skill. Đồng đội nào đã cài và chỉnh sửa cùng skill đó nên lưu lại chỉnh sửa trước khi pull, vì `git pull` ghi đè lên các file bị ignore.
+
 **H: Nếu một đồng đội muốn các skill khác thì sao?**
 Đ: Các skill trong `.skillshare/skills/` được chia sẻ. Với skill thực sự cá nhân, hãy dùng [chế độ toàn cục](/docs/understand/project-skills) (`skillshare install <repo>` không có `-p`).

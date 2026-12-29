@@ -483,20 +483,13 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 		ui.Warning("%s", warning)
 	}
 
-	// Update .gitignore for the installed skill (skip for external sources)
-	gitDir, gitPrefix := config.ProjectGitignoreTarget(runtime.root, runtime.sourcePath)
-	if gitDir != "" {
-		if err := install.UpdateGitIgnore(gitDir, gitPrefix+"/"+result.Name); err != nil {
-			ui.Warning("Failed to update .gitignore: %v", err)
-		}
-	}
-
 	// Reconcile project config with installed skills
 	if err := reconcileProjectInstalledSkills(runtime, result.Name); err != nil {
 		return err
 	}
 
 	printInstallRow(result.Name, destPath, false, start)
+	noteHowSkillsAreShared(runtime, []string{result.Name})
 	ui.Next("skillshare sync -p", "link it into your targets")
 
 	return nil

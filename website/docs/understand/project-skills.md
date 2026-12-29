@@ -91,7 +91,7 @@ Add personal project folders with [`skillshare project add`](/docs/reference/com
 │   ├── config.yaml              # Targets + settings (incl. extras)
 │   ├── skills.lock.json         # Commit each remote skill is pinned to (auto-managed, commit it)
 │   ├── skills/.metadata.json     # Runtime metadata (hashes, timestamps — auto-managed, gitignored)
-│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and cloned remote/tracked skill dirs
+│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and the skills that install -p fetches
 │   ├── extras/                  # Extras source directories
 │   │   └── rules/               # e.g. extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -201,7 +201,9 @@ skills:
     group: frontend
 ```
 
-**Skills** list declares remote installations only. Local skills don't need entries here.
+**Skills** list declares what `install -p` can fetch: skills from a repository, and local folders you gave as a relative path, such as `./vendor/review`. Other skills need no entry, because teammates get their files from Git: skills you write in `.skillshare/skills/`, and skills installed from an absolute path, which is also what a shell makes of `~/Downloads/review`. A path kept as `~/review`, as in the dashboard, is declared as written and works only for teammates who have that folder. After an install, skillshare says which folders to commit.
+
+An entry that already lists a path of your machine stays. To share that skill, uninstall it, install it again and commit its files.
 
 - `tracked: true`: Installed with `--track` (git repo with `.git/` preserved). When someone runs `skillshare install -p`, tracked skills are cloned with full git history so `skillshare update` works correctly.
 - `group`: Subdirectory path (corresponds to `--into` during install).
@@ -242,7 +244,7 @@ The file is written for you. You never edit it:
 
 Tracked repos are pinned too. They are reset to the pinned commit but stay on their branch, so `skillshare update` can still pull. A pin is ignored once the skill's `source` in `config.yaml` no longer matches it. Local-path sources have no commit and are not pinned.
 
-A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a skill you edited or a tracked repo with commits of your own; it says so and leaves the copy alone. `install -p --dry-run` does not fetch, so for a repo with commits of your own it only warns that the move may be refused. `skillshare install -p --force` replaces your changes with the pinned commit. A Git checkout, which is a tracked repo or a skill folder that has its own `.git`, is not moved even then while it has uncommitted changes; commit or discard them first. A folder with the same name but no install record, such as a skill you wrote, is also left alone and reported as failed. Rename it to keep both, or run `skillshare install -p --force` to replace it. `--force` also installs skills the audit would block; deleting the folder and running `skillshare install -p` does not.
+A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a skill you edited or a tracked repo with commits of your own; it says so and leaves the copy alone. `install -p --dry-run` does not fetch, so for a repo with commits of your own it only warns that the move may be refused. `skillshare install -p --force` replaces your changes with the pinned commit. A Git checkout, which is a tracked repo or a skill folder that has its own `.git`, is not moved even then while it has uncommitted changes; commit or discard them first. A folder with the same name but no install record, such as a skill you wrote, is also left alone and reported as failed. If its files are committed to the project, it is skipped without an error, except with `--frozen`; so is a committed copy that you or a pull changed. Rename it to keep both, or run `skillshare install -p --force` to replace it. `--force` also installs skills the audit would block; deleting the folder and running `skillshare install -p` does not.
 
 Skills installed with an earlier skillshare version have no recorded commit. They are pinned the next time they are updated or reinstalled.
 

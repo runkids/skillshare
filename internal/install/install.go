@@ -38,6 +38,10 @@ type InstallOptions struct {
 	Lock             *Lock             // Pinned commits for InstallFromConfig (project mode); nil = follow the branch
 	Moved            map[string]string // What FollowTeamMoves moved before InstallFromConfig: new path -> old path
 
+	// Committed reports the skills whose files came with the project from Git,
+	// for InstallFromConfig; nil = none.
+	Committed func(name string) bool
+
 	ParseOptions ParseOptions // Explicit credential host policy for existing checkouts
 
 	// AuditOverride lets an install proceed despite audit findings at/above the

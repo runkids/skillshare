@@ -201,6 +201,47 @@ func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {
 	if lock, err = install.LoadLock(lockDir); err != nil || lock.Skills["team/demo"] != mine {
 		t.Errorf("pin = %+v, %v, want it unchanged", lock.Skills["team/demo"], err)
 	}
+
+	// Once committed it is the team's copy, which is no failure.
+	testutil.RunGit(t, project, "init", "-q")
+	testutil.RunGit(t, project, "add", skill)
+	rr = httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	resp.Failures = nil
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Failures) != 0 {
+		t.Errorf("response with the folder committed = %s (%v), want no failure", rr.Body.String(), err)
+	}
+}
+
+// A config.yaml that is not shared leaves teammates only the files.
+func TestHandleInstallFromConfig_IgnoresFilesOnlyUnderSharedConfig(t *testing.T) {
+	for _, local := range []bool{false, true} {
+		s, project := newTestProjectServerWithExtras(t, nil)
+		s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+		base := t.TempDir()
+		remote := testutil.SetupBareRemoteRepo(t, base)
+		testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n"})
+		s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "file://" + remote + "//demo"}}
+		if err := s.projectCfg.Save(project); err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(project, ".skillshare")
+		if local {
+			if err := install.UpdateGitIgnoreFiles(dir, []string{"/config.yaml"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		rr := httptest.NewRecorder()
+		s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+		if _, err := os.Stat(filepath.Join(s.skillsSource(), "demo", "SKILL.md")); err != nil {
+			t.Fatalf("not installed: %s", rr.Body.String())
+		}
+		if got, err := install.GitignoreContains(filepath.Join(dir, ".gitignore"), "skills/demo"); err != nil || got == local {
+			t.Errorf("config not shared %v: ignored = %v (%v)", local, got, err)
+		}
+	}
 }
 
 // Git names the user part of the URL when a login fails, which can be a token.
@@ -515,10 +556,10 @@ func TestHandleInstallFromConfig_LaterUninstallKeepsFailedSkill(t *testing.T) {
 // restoring a skill from the trash does.
 func TestProjectConfig_UndeclaredSkillStaysOutUntilItIsRestored(t *testing.T) {
 	s, project := newTestProjectServerWithExtras(t, nil)
-	vendor := t.TempDir()
+	t.Chdir(project)
 	for _, name := range []string{"old", "kept"} {
-		addSkill(t, vendor, name)
-		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: filepath.Join(vendor, name)})
+		addSkill(t, filepath.Join(project, "vendor"), name)
+		s.projectCfg.Skills = append(s.projectCfg.Skills, config.SkillEntry{Name: name, Source: "./vendor/" + name})
 	}
 	call := func(method, url string) {
 		t.Helper()
