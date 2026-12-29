@@ -43,11 +43,12 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}
-	block, err := f.detachingBlock()
+	mode, err := f.detachMode()
 	if err != nil {
 		return p, err
 	}
-	if f.Mode == "import" || block {
+	block := isContentBlockMode(mode)
+	if block || mode == "import" {
 		// Only the import line or block goes, unless nothing else is left in the file.
 		var content string
 		if previous != nil {

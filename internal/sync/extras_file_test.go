@@ -619,3 +619,89 @@ func TestSyncExtraFile_ModeSwitchPreservesEmptyImportBase(t *testing.T) {
 		t.Fatalf("deleted import content resurrected: %q", got)
 	}
 }
+
+func TestRestoreExtraTarget_ModeChangedBeforeSyncRemovesEarlierBlockOrImport(t *testing.T) {
+	cases := [][2]string{
+		{"import", "copy"},
+		{"import", "merge"},
+		{"import", "append"},
+		{"append", "copy"},
+		{"append", "merge"},
+		{"prepend", "merge"},
+		{"prepend", "copy"},
+	}
+	for _, tc := range cases {
+		t.Run(tc[0]+"->"+tc[1], func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "Shared text\n")
+			target := filepath.Join(tgt, "CLAUDE.md")
+			os.WriteFile(target, []byte("My own rules\n"), 0644)
+
+			synced := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", tc[0])
+			if _, err := SyncExtraFile(synced, false, ""); err != nil {
+				t.Fatal(err)
+			}
+
+			removed := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", tc[1])
+			preview := PreviewRestoreExtraTarget(removed)
+			if preview.Kind != RestoreKindContent || strings.TrimSpace(preview.Content) != "My own rules" {
+				t.Fatalf("preview = %+v, want user content only", preview)
+			}
+
+			changed, err := RestoreExtraTarget(removed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !changed {
+				t.Fatalf("RestoreExtraTarget reported changed=false")
+			}
+			if got := readFile(t, target); strings.TrimSpace(got) != "My own rules" {
+				t.Fatalf("after remove = %q, want %q", got, "My own rules")
+			}
+		})
+	}
+}
+
+func TestRestoreExtraTarget_UnsyncedBlockPreservesSibling(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "Shared text\n")
+	first := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+	if _, err := SyncExtraFile(first, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := readFile(t, first.Target)
+	second := NewExtraFile(src, "other.md", tgt, "CLAUDE.md", "append")
+	if p := PreviewRestoreExtraTarget(second); p.Kind != RestoreKindContent || p.Content != want {
+		t.Errorf("removing an unsynced sibling should preserve the target, got %q", p.Kind)
+	}
+	if changed, err := RestoreExtraTarget(second); err != nil || changed {
+		t.Errorf("unexpected removal: changed=%v err=%v", changed, err)
+	}
+	if got := readFile(t, first.Target); got != want {
+		t.Fatalf("sibling content changed: %q", got)
+	}
+}
+
+func TestRestoreExtraTarget_PreviousImportThroughUserLink(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "Shared text\n")
+	dot := filepath.Join(t.TempDir(), "dotfile")
+	const original = "User rules\n"
+	if err := os.WriteFile(dot, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
+	if err := os.Symlink(dot, f.Target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.Mode = "copy"
+	if p := PreviewRestoreExtraTarget(f); p.Kind != RestoreKindContent || p.Content != original {
+		t.Errorf("unexpected preview: %+v", p)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if link, err := os.Readlink(f.Target); err != nil || link != dot || readFile(t, dot) != original {
+		t.Fatalf("expected original linked dotfile: %q, %v", link, err)
+	}
+}
