@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -192,18 +193,30 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 	}
 }
 
-// projectSyncVerb is the word for a target's delivered skills in the project
-// sync summary: "copied" when the target copies skills, "linked" otherwise,
-// as sync says. Results carry the same Linked list in both modes.
+// projectSyncVerb is the word for what a target got in the project sync summary.
+// The row counts skills and agents together, so only the kinds synced there
+// decide it: "copied" when they all copy, "linked" when none does, and "synced"
+// when they differ.
 func projectSyncVerb(expanded *config.Config, target string) string {
 	if expanded == nil {
 		return "linked"
 	}
 	tc := expanded.Targets[target]
-	if getTargetMode(tc.SkillsConfig().Mode, expanded.Mode) == "copy" {
-		return "copied"
+	var copies []bool
+	if tc.WritesSkills() {
+		copies = append(copies, getTargetMode(tc.SkillsConfig().Mode, expanded.Mode) == "copy")
 	}
-	return "linked"
+	if ac := tc.AgentsConfig(); ac.Path != "" {
+		copies = append(copies, ssync.EffectiveAgentMode(ac.Mode) == "copy")
+	}
+	switch {
+	case !slices.Contains(copies, true):
+		return "linked"
+	case !slices.Contains(copies, false):
+		return "copied"
+	default:
+		return "synced"
+	}
 }
 
 func renderProjectItem(item projects.Item) {
