@@ -1665,4 +1665,33 @@ func TestAddSelectionErrorNamesMissingPluginAndAvailable(t *testing.T) {
 	if err != nil || len(p.Changes) != 1 || p.Changes[0].Name != "deep-wiki" {
 		t.Fatalf("valid --plugin failed: plan=%+v err=%v", p, err)
 	}
+
+	// A marketplace with one local plugin and one external (blocked) entry omits the blocked entry from available.
+	mixed := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, mixed, path, content)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Plugin: "localok", Targets: []string{"claude"}})
+	if want := `plugin "localok" not found in source (available: local-ok)`; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: local-ok)"; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace missing --plugin: got %v, want %q", err, want)
+	}
+
+	// A marketplace with only blocked entries omits the available list altogether.
+	allBlocked := t.TempDir()
+	writePluginFile(t, allBlocked, ".claude-plugin/marketplace.json", `{"name":"blocked","plugins":[{"name":"ext-a","source":{"source":"github","repo":"other/a"}},{"name":"ext-b","source":{"source":"github","repo":"other/b"}}]}`)
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Plugin: "nope", Targets: []string{"claude"}})
+	if want := `plugin "nope" not found in source`; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin"; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace missing --plugin: got %v, want %q", err, want)
+	}
 }

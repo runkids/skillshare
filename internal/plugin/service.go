@@ -34,11 +34,12 @@ func (s *Service) discover(ctx context.Context, source, ref, entry string) (*Dis
 }
 
 // pluginSelectionError reports an unrecognized --plugin value or a missing
-// --plugin selector on a multi-plugin source, naming the available candidates.
+// --plugin selector on a multi-plugin source, naming the available candidates
+// that can be added from this source.
 func pluginSelectionError(selector string, candidates []Candidate) error {
 	names := make([]string, 0, len(candidates))
 	for _, c := range candidates {
-		if c.Name != "" {
+		if c.Name != "" && c.Problem == "" && len(c.Targets) > 0 {
 			names = append(names, c.Name)
 		}
 	}

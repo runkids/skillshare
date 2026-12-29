@@ -377,4 +377,19 @@ func TestPluginAddUnknownOrMissingPluginListsAvailable(t *testing.T) {
 	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; !strings.Contains(payload.Error, want) {
 		t.Fatalf("JSON error = %q, want substring %q", payload.Error, want)
 	}
+
+	// Blocked (external) marketplace entries are omitted from the available list.
+	mixed := filepath.Join(sb.Home, "mixed-market")
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		sb.WriteFile(filepath.Join(mixed, filepath.FromSlash(path)), content)
+	}
+	mixedWrong := sb.RunCLI("plugin", "add", mixed, "--plugin", "localok", "--target", "claude", "--no-tui", "-g")
+	mixedWrong.AssertFailure(t)
+	mixedWrong.AssertAnyOutputContains(t, `plugin "localok" not found in source (available: local-ok)`)
+	if strings.Contains(mixedWrong.Stdout+mixedWrong.Stderr, "ext-only") {
+		t.Fatalf("expected blocked external entry to be omitted, got:\n%s", mixedWrong.Stdout+mixedWrong.Stderr)
+	}
 }
