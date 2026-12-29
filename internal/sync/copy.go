@@ -114,15 +114,13 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
+		activeName, targetSkillPath, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}
 		if onProgress != nil {
 			onProgress(i+1, len(resolution.Skills), activeName)
 		}
-
-		targetSkillPath := filepath.Join(sc.Path, activeName)
 
 		// Compute the source stamp for the fast-path skip
 		currentStamp, stampErr := DirStampWithIgnore(skill.SourcePath, ignorePatterns)
@@ -283,15 +281,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		// Copy skill to target
 		if dryRun {
 			if !quietDryRun {
-				dest := targetSkillPath
-				// A dry run leaves an entry it would rename at its old name.
-				if !onDesiredName {
-					newPath := filepath.Join(sc.Path, resolved.TargetName)
-					if _, err := os.Lstat(newPath); os.IsNotExist(err) {
-						dest = newPath
-					}
-				}
-				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, dest)
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, filepath.Join(sc.Path, activeName))
 			}
 		} else {
 			if err := deliver(); err != nil {
