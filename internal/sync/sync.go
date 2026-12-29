@@ -929,6 +929,7 @@ type PruneResult struct {
 	Removed   []string // Items that were removed
 	Warnings  []string // Items that were kept with warnings
 	LocalDirs []string // User-created entries (directories or links) not managed by skillshare
+	Held      []string // Orphan copies kept because a skill left out has no copy yet
 }
 
 // PruneOptions holds parameters for PruneOrphanLinks / PruneOrphanCopies.
