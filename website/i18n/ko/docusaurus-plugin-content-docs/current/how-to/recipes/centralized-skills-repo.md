@@ -103,6 +103,12 @@ A: 네. `skillshare install <repo> -p`는 정상적으로 작동합니다. 설�
 git으로 추적되는 `.skillshare/skills/`에 위치하므로, 다른 사람이 사용할 수 있도록
 push할 수 있습니다.
 
+**Q: 설치된 Skill은 누가 업데이트할 수 있나요?**
+A: 설치한 사람입니다. 설치 기록은 그 사람의 머신에만 남습니다. 팀원은 `git pull`로 새 파일을 받습니다. 공유할 Skill은 `--track` 없이 설치하세요. Tracked repo는 자체 Git checkout이므로 커밋할 수 없습니다.
+
+**Q: 이전 릴리스로 repo를 설정했는데 팀원에게 설치된 Skill이 없습니다. 어떻게 하나요?**
+A: `.skillshare/.gitignore`에서 `skills/<name>/` 줄을 지우고 Skill 파일과 함께 커밋하세요. 같은 Skill을 설치해 수정한 팀원은 pull하기 전에 수정 내용을 저장해야 합니다. `git pull`은 ignore된 파일을 덮어씁니다.
+
 **Q: 팀원이 다른 Skill을 원한다면 어떻게 하나요?**
 A: `.skillshare/skills/`에 있는 Skill은 공유됩니다. 순수하게 개인적인 Skill을
 원한다면 [global mode](/docs/understand/project-skills)를 사용하세요

@@ -8,7 +8,7 @@ Reference pages: `ui/src/pages/TargetsPage.tsx`, `ui/src/pages/ResourcesPage.tsx
 
 ## 1. Philosophy
 
-- **One layout, two skins.** Clean and Playful share the same markup, spacing and information hierarchy. A style changes how things are drawn, never what is on the page or where. The Dashboard pin board is the single exception, and it is marked with `.ss-only-playful`.
+- **One layout, two skins.** Clean and Playful share the same markup, spacing and information hierarchy. A style changes how things are drawn, never what is on the page or where.
 - **Flat.** One framed container per group of things (`.ss-list`, `.ss-box`). No card inside a card, no page made of stacked cards.
 - **Typography before colour.** Hierarchy comes from size, weight and the three ink levels. Colour is for status and for resource kind, nothing else.
 - **It should look made by a person.** Real tool logos (`AgentIcon`), one deliberate icon per concept, no gradient fills, no decorative icon above every heading, no emoji, no rows of identical stat cards.
@@ -49,7 +49,7 @@ A third style, Custom, recolours either one from a few user options (accent, bac
 | Attention | `warn` | Behind, partial, dirty |
 | Problem | `bad` | Failed, blocked, critical |
 | Link, focus | `link` (`--accent`) | Links, focus rings, info notes |
-| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-target` | Resource kind, through `.ss-cat` only |
+| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-hooks` `--c-target` | Resource kind, through `.ss-cat`, and the lines and main box of a relation picture (`.ss-rel`) |
 
 - One status signal per element: a `.ss-st` dot or a toned `.ss-tag`, not both.
 - A kind colour means the same kind on every page. Do not borrow one for decoration.
@@ -132,16 +132,16 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | Context | Value |
 |---------|-------|
 | Page entry | `animate-page-in`: a 120ms fade with no movement, since navigation is frequent |
-| In-page reveal (status swap, expanded group) | `animate-fade-in` |
+| In-page reveal (status swap) | `animate-fade-in` |
 | Dialog, dropdown | `animate-dialog-in`, `animate-dropdown-in` (it scales, so give the menu an `origin-*` class or `transformOrigin` at the corner touching its trigger); render the menu through `useMenuPresence(open)` (`hooks/usePresence`) so closing fades out with `animate-dropdown-out`; close a menu or popover on outside mousedown and Escape with `useDismiss(ref, open, close)` (`hooks/useDismiss`), where `ref` contains the trigger |
 | Layer its caller unmounts (dialog, floating bar) | `DialogShell` already exits through `dialogGhost`; a `.ss-bulk` takes `ref={bulkGhost}` (`lib/exitGhost`), which plays the exit on a frozen copy; a hand-made overlay takes `ref={dialogGhost}`. No copy plays when the layer's page goes with it |
 | Toast | `useToast()` already renders `.ss-toast` with `animate-toast-in` (rises 12px over 320ms) |
 | Springy control (switch knob, segment pill, settling divider) | `var(--spring)` (critically damped, duration 1.23 x response) or `var(--spring-bounce)` |
-| Block that opens and closes (disclosure, status note) | `Reveal`. Give a note for a quick operation a `delay-[400ms]` while open, so a fast run never bobs the content below |
+| Block that opens and closes (disclosure, status note) | `Reveal`, with one chevron that rotates instead of two that swap. Add `still` when the block can mount already open (a default, a search result), so only a click moves it, and `ss-rv` when its children are `.ss-r` rows. In a parent with a `gap`, cancel it with a negative margin on the `Reveal` and put it back on the content. Give a note for a quick operation a `delay-[400ms]` while open, so a fast run never bobs the content below |
 | Hover and press | Built into `.ss-btn`, `.ss-ib`, `.ss-r.link`, `.ss-counts`. Add none. In Clean, a `.ss-r.link` followed by its `.ss-r.fold` hovers a step toward the ink so it stays apart from the fold. Playful hover lifts only under `(hover: hover) and (pointer: fine)` |
 | Style or mode switch | `html.theme-transitioning`, applied by `ThemeContext` |
 
-Motion confirms an interaction. Nothing animates on its own except the skeleton shimmer and the spinner.
+Motion confirms an interaction. Nothing animates on its own except the skeleton shimmer, the spinner, and the light that runs along the lines of a relation picture (`Wire`) to show which way things go: twice on a page, for as long as it is open in a dialog. The boxes and lines of such a picture also come in once, in reading order. Reduced motion turns the light off and leaves only a fade.
 
 ---
 
@@ -153,7 +153,7 @@ Motion confirms an interaction. Nothing animates on its own except the skeleton 
 | Target size | 24px minimum (WCAG 2.2 SC 2.5.8). Grow the hit area with `::after` rather than the visual box |
 | Contrast | 4.5:1 for text, in all four looks |
 | Icon-only buttons | `IconButton` with `label`, or `aria-label` |
-| Dialogs | `DialogShell` supplies `role="dialog"`, `aria-modal`, focus trap, Escape and scroll lock. Pass `ariaLabel` |
+| Dialogs | `DialogShell` supplies `role="dialog"`, `aria-modal`, focus trap, focus return on close, Escape and scroll lock. Pass `ariaLabel` |
 | Tabs, segments | `aria-current` on the active `.ss-tabs` item; `SegmentedControl` sets `aria-pressed` |
 | Form fields | `Input`, `Textarea` and `Select` tie the label to the control. A bare `.ss-inp` needs its own `label` or `aria-label` |
 | Hidden checkbox | `sr-only ss-chk-input` directly before `.ss-chk`, so the focus ring lands on the visible box |

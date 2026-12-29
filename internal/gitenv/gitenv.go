@@ -59,3 +59,11 @@ func CommandContext(ctx context.Context, args ...string) *exec.Cmd {
 	cmd.Env = Environ()
 	return cmd
 }
+
+// IsTracked reports whether path (relative to dir) is tracked in the repo at dir.
+func IsTracked(dir, path string) bool {
+	cmd := Command("ls-files", "--", path)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) != ""
+}

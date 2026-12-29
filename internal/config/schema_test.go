@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"skillshare/internal/audit"
 )
 
 func TestSave_IncludesSchemaComment(t *testing.T) {
@@ -211,6 +213,46 @@ func TestSchema_PropertiesCoverConfigStructs(t *testing.T) {
 			if _, ok := schema.Properties[key]; !ok {
 				t.Errorf("%s: missing property %q for %s.%s", file, key, typ.Name(), typ.Field(i).Name)
 			}
+		}
+	}
+}
+
+// The enum is written by hand, so an analyzer missing there makes editors flag
+// a config that works.
+func TestSchema_AuditMatchesPolicy(t *testing.T) {
+	root := findRepoRoot(t)
+	wantIDs := slices.Sorted(slices.Values(audit.DefaultRegistry().IDs()))
+	wantDedupe := string(audit.ResolvePolicy(audit.PolicyInputs{}).DedupeMode)
+	for _, file := range []string{"schemas/config.schema.json", "schemas/project-config.schema.json"} {
+		data, err := os.ReadFile(filepath.Join(root, file))
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		var schema struct {
+			Defs struct {
+				Audit struct {
+					Properties struct {
+						DedupeMode struct {
+							Default string `json:"default"`
+						} `json:"dedupe_mode"`
+						EnabledAnalyzers struct {
+							Items struct {
+								Enum []string `json:"enum"`
+							} `json:"items"`
+						} `json:"enabled_analyzers"`
+					} `json:"properties"`
+				} `json:"auditConfig"`
+			} `json:"$defs"`
+		}
+		if err := json.Unmarshal(data, &schema); err != nil {
+			t.Fatalf("%s: invalid JSON: %v", file, err)
+		}
+		props := schema.Defs.Audit.Properties
+		if got := slices.Sorted(slices.Values(props.EnabledAnalyzers.Items.Enum)); !slices.Equal(got, wantIDs) {
+			t.Errorf("%s: enabled_analyzers enum = %v, want %v", file, got, wantIDs)
+		}
+		if props.DedupeMode.Default != wantDedupe {
+			t.Errorf("%s: dedupe_mode default = %q, want %q", file, props.DedupeMode.Default, wantDedupe)
 		}
 	}
 }

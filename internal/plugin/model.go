@@ -103,6 +103,12 @@ func (r Request) isolatesTargets() bool {
 	return r.All || r.Action == "update" && len(r.Targets) != 1
 }
 
+// A sync can leave an unavailable source untouched and reconcile the others.
+// Native conflicts and approval requirements still block the entire sync.
+func (r Request) isolatesSourceErrors() bool {
+	return r.Action == "sync" && r.Name == "" || r.isolatesTargets()
+}
+
 // ProblemKey names the sentence the dashboard can translate and ProblemArgs fill its
 // {placeholders}. Problem stays the English the CLI prints, and is the fallback.
 type TargetPackage struct {
@@ -363,6 +369,9 @@ type Service struct {
 	// Accounts are the targets that are another config directory of a built-in Agent,
 	// keyed by the name the config gives them.
 	Accounts map[string]Account
+	// ProjectRoots are the projects a global configuration lists. Their own settings can
+	// name a plugin copy of the global scope.
+	ProjectRoots []string
 	// ExtrasSources maps each extra to its source folder, so a Pi extension that an
 	// extra links into Pi's folder is shown as that extra's file.
 	ExtrasSources map[string]string

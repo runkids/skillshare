@@ -110,6 +110,8 @@ flowchart TD
 
 **注意:** 復元すると、ローカルファイルと自分で作成したリンクが戻ります。sync された Skill へのリンクはバックアップに含まれないため、`skillshare sync` を実行して作り直してください。
 
+target がバックアップの作成元とは別のフォルダを指している場合、restore は両方を表示して先に確認します。[別のフォルダのバックアップ](/docs/reference/commands/restore#other-folder)を参照してください。
+
 ---
 
 ## 古いバックアップのクリーンアップ
@@ -178,6 +180,8 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 Project mode では Agent のみバックアップ・復元が可能です — `skillshare backup -p agents` は動作しますが、単純な `skillshare backup -p` はエラーになります。Project mode のルールについては [backup](/docs/reference/commands/backup#agent-backup) を参照してください。
 
 ### ファイルの以前のバージョンを取り戻す
+
+ダッシュボードで編集中にスキル、エージェント、指示ファイル、ツールの設定ファイルがディスク上で変更されると、保存は中止されます。下書きをコピーしてからページを再読み込みし、最新の内容に編集を反映して保存し直してください。
 
 skillshare は、`AGENTS.md`、`CLAUDE.md`、共有ファイルの配置先、ダッシュボードのエディターで保存した `config.yaml`、ダッシュボードや MCP の `apply_skill_edit` で変更した Skill や Agent のファイルなど、書き換える単一ファイルの以前のバージョンも保存しています。
 

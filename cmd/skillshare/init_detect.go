@@ -41,9 +41,12 @@ func isSharedUniversalSkillsAlias(name string, target config.TargetConfig, defau
 	return filepath.Clean(target.SkillsConfig().Path) == filepath.Clean(universal.SkillsConfig().Path)
 }
 
-// hasTargetInstall distinguishes OMP from Pi, which shares its environment variable.
+// detectedByOwnFolder reports whether only the tool's own folder shows that it is
+// installed: PI_CODING_AGENT_DIR names one skills folder for both OMP and Pi.
+func detectedByOwnFolder(name string) bool { return name == "omp" || name == "pi" }
+
 func hasTargetInstall(name string) bool {
-	if name != "omp" {
+	if !detectedByOwnFolder(name) {
 		return true
 	}
 	info, err := os.Stat(config.DetectDir(name))
@@ -77,7 +80,7 @@ func detectCLIDirectories() []detectedDir {
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
 			count := countSkillDirs(path)
 			detected = append(detected, detectedDir{name: name, path: path, skillCount: count, hasSkills: count > 0, exists: true})
-		} else if _, err := os.Stat(filepath.Dir(path)); err == nil {
+		} else if _, err := os.Stat(filepath.Dir(path)); err == nil || detectedByOwnFolder(name) {
 			// The tool is installed but has no skills directory yet; sync creates it.
 			detected = append(detected, detectedDir{name: name, path: path})
 		}

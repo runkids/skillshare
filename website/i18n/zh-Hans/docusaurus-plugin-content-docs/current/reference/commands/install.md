@@ -208,7 +208,7 @@ skillshare install ~/Downloads/my-skill
 skillshare install /absolute/path/to/skill
 ```
 
-本地路径会复制到 source 目录。在 global mode 中，`./my-skill` 这类相对路径会记录为绝对路径，因此 `update` 和 [`check`](./check.md#local-path-installs) 在任何目录下都能找到它。在 project mode 中，由于 `.skillshare/config.yaml` 会在多台机器之间共享，路径会按输入原样记录。
+本地路径会复制到 source 目录。在 global mode 中，`./my-skill` 这类相对路径会记录为绝对路径，因此 `update` 和 [`check`](./check.md#local-path-installs) 在任何目录下都能找到它。在 project mode 中，由于 `.skillshare/config.yaml` 会在多台机器之间共享，路径会按输入原样记录。没有 Skill 的文件夹（例如路径输错时）会被拒绝，不会复制任何内容。`.claude` 等工具文件夹中的 Skill 不算在内。从绝对路径复制到 project 的 Skill 不会记录在 `config.yaml` 中，因为队友没有那个文件夹：请改为 commit 该 Skill 的文件。使用 `--track`，或 skills 文件夹在 project 之外时，仍会记录，安装时会警告队友无法获取。
 
 :::tip 模糊子目录解析
 当指定像 `owner/repo/skill-name` 这样的子目录路径时，如果该精确路径在仓库中不存在，skillshare 会扫描所有 `SKILL.md` 文件并按目录 basename 进行匹配。如果多个 Skill 共享同一个名称，会显示带完整路径的歧义错误，方便你指定具体的那一个。
@@ -216,10 +216,10 @@ skillshare install /absolute/path/to/skill
 
 ## Install from Config（不带参数）{#install-from-config-no-arguments}
 
-不带 source 参数运行时，`skillshare install` 会读取已记录的远程 Skill 元数据（global mode）或 project 的 `skills:` manifest（project mode），并安装所有本地尚不存在的远程 Skill：
+不带 source 参数运行时，`skillshare install` 会读取已记录的远程 Skill 元数据（global mode）或 project 的 `skills:` manifest（project mode），并安装所有本地尚不存在的远程 Skill。它也会安装缺少的 agents：global mode 中安装[已记录的 agents](#recorded-agents)，project 中安装 [`agents:` 列表](/docs/understand/agents#share-project-agents)：
 
 ```bash
-# Global — 读取 ~/.config/skillshare/config.yaml
+# Global — 读取 ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json
 skillshare install
 
 # Project — 读取 .skillshare/config.yaml
@@ -235,11 +235,21 @@ skillshare sync          # 同步到 target
 
 # 新团队成员入职
 git clone github.com/team/project && cd project
-skillshare install -p    # 从 project 配置安装所有远程 Skill
+skillshare install -p    # 安装 project 配置中的远程 Skill 和 agents
 skillshare sync
 ```
 
 标记为 `tracked: true` 的 Skill 会以完整 git 历史克隆（与 `--track` 相同），因此 `skillshare update` 能正常工作。磁盘上已存在的 Skill 会被跳过，除非项目的固定版本已更改。即使如此，你编辑过的 Skill、含有你自己 commit 的仓库，以及没有安装记录的文件夹（例如你自己编写的 Skill）也只有加上 `--force` 才会被替换，参见[锁定文件](/docs/understand/project-skills#lockfile)。在项目中，队友在 config 里移动过的 Skill 不会重新安装，[你本机的副本会跟着移动](/docs/understand/project-skills#teammate-moves)。当 tracked repo 目录被 gitignore 掉、克隆后本地缺失时，这就是恢复用的命令。 使用 `--json` 时，即使项目锁定文件指向不同的 commit，也会跳过现有副本；加上 `--force` 才会更新到该固定版本。移动过的 Skill 列在 `moved` 中，同时也会出现在 `skills`、`skipped` 或 `failed` 之一；如果移动改变了 Skill 的启用状态，会在 `warnings` 中说明。
+
+### 已记录的 agents {#recorded-agents}
+
+在 global mode 中，你安装的 agents 和 tracked agent repo 会记录在 agents source（默认为 `~/.config/skillshare/agents/`）的 `.metadata.json` 中，`skillshare install -g` 会从记录的来源和分支安装其中缺少的项目。它不会替换已有的文件或文件夹。手动删除的 agent 会被装回来；要彻底移除，请执行 `skillshare uninstall agents <name> -g`，文件已经不在时也可以使用。
+
+用旧版本安装的 tracked agent repo 还没有记录。下次执行 `skillshare update agents --all -g` 或 `skillshare install -g` 时会补上，但从子文件夹安装的 repo 除外：重新安装一次即可记录。
+
+无法安装的 agent 会列出来，使用 `--json` 时在 `failed` 中。没有记录任何 Skill 且记录的 agents 一个都不在时，或所有 Skill 都失败时，命令以非零状态退出。
+
+这个文件到了另一台机器，记录才能在那里使用。`skillshare push` 和 `pull` 默认只携带 skills source；要一并携带，请把 [`git_root`](/docs/reference/targets/configuration#git-root) 设为 `agents` 或 `root`。Project 则在 `config.yaml` 中列出它的 agents：参见[与团队共享 project agents](/docs/understand/agents#share-project-agents)。单个 agent 的来源会按你输入的内容原样记录，和 skill 一样，因为更新时要用到：私有仓库请使用 SSH 或[环境变量](#private-repositories)，不要把 token 写在 URL 里。
 
 无法安装的 Skill（例如来源无法连接）会保留在项目配置或全局记录中，因此再次运行 `skillshare install` 会重试。之后安装或移动其他 Skill 时，不会将它移除。在全局模式下，在审计提示中拒绝的 Skill 会失去记录；按 Esc 或 Ctrl-C 离开提示则会保留。如果来源已不存在，不想再安装该 Skill，请运行 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)。
 
@@ -261,6 +271,8 @@ skillshare sync
 
 不可信的锁定文件会在安装任何内容之前失败。只有缺失的 Skill 会按锁定的 commit 安装（照常执行 audit），因此全新的 CI checkout 也能通过。使用本地路径 source 的 Skill 不会被锁定，输出中会如实标明；如果无法安装，命令同样以退出码 1 失败，并与锁定不一致分开报告。
 
+Tracked agent repo 以同样的方式对照 `.skillshare/agents.lock.json` 检查：每个都必须位于锁定的 commit，且没有未提交的改动。已经存在的 agent 文件不做检查，因为 project 自己的 commit 已经说明了它是哪个版本。缺少的 agents 会按锁定的 commit 安装。
+
 ```bash
 skillshare install -p --frozen
 skillshare check -p --exit-code
@@ -268,7 +280,7 @@ skillshare check -p --exit-code
 
 第一条命令在锁定文件与 config 不一致时让任务失败；第二条命令在 upstream 已有锁定文件中尚未包含的 commit 时让任务失败。`--frozen` 不能与 source 参数、`--dry-run` 或 `--force` 同时使用；项目没有 `.skillshare/config.yaml` 时它会失败，而不会创建。它仅适用于 project 模式（使用 `-p`，或在项目内运行；global 模式没有锁定文件）。它不会自动开启。
 
-使用 `--json` 时，不一致或安装失败的 Skill 也会列在 `failed` 中，且 `frozen` 数组会为每个 Skill 列出 `{name, status, commit}`。`status` 取值为 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
+使用 `--json` 时，不一致或安装失败的 Skill 也会列在 `failed` 中，且 `frozen` 数组会为每个 Skill 列出 `{name, status, commit}`，也会为每个 agent 列出（带 `"kind": "agent"`）。`status` 取值为 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
 
 ## Project Mode
 
@@ -307,7 +319,7 @@ skillshare install ./my-skill -p
 
 从另一个 source 或分支重新安装同一个 Skill 时（卸载之后，或用 `--force` 覆盖现有副本），它在 `.skillshare/config.yaml` 中的条目和 `skills.lock.json` 中的 pin 会被替换，队友因此会从新的 source 安装。其他条目不会被这台机器的安装记录改写。
 
-只要每次运行都使用同一个状态目录（`XDG_STATE_HOME`），并且在 macOS 上 project 路径的大小写写法一致，同一时间就只有一个 `install -p` 能更改同一个 project。如果另一个 install 已经在向同一个 project 安装，后一个最多等待一分钟；若对方仍未完成，它会停止，不安装任何内容，并显示 `another skillshare process is still installing into this project; retry when it finishes`。停在选择提示或设置提示处的 install 也会占用该 project，因此请回答或取消提示，让另一个继续。只有当 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）时，`--dry-run` 才会等待，因为此时它会写入新的文件。如果无法使用状态目录（无法写入，例如没有主目录的 CI 用户；或不是绝对路径），安装会直接进行、不会等待，并显示警告（使用 `--json` 时在 `warnings` 中）：在这种环境中请一次只运行一个安装。
+会更改 project 中已安装 skill 或 agent 的命令会轮流执行：`install -p`、`update`、`uninstall`、`move`、`link`、`unlink`、`trash restore`、从 `search` 安装、plugin bundle，以及 dashboard 中的相同操作。前提是每次运行都使用同一个状态目录（`XDG_STATE_HOME`），并且在 macOS 上 project 路径的大小写写法一致。其中一个正在运行时，另一个最多等待一分钟（dashboard 为 10 秒）；若对方仍未完成，它会停止，不做任何更改，并显示 `another skillshare process is still changing this project; retry when it finishes`。（`plugin update --all` 会先更新原生 plugin，只有 bundle 需要等待。）停在提示处的命令也会占用该 project，因此请回答或取消提示，让另一个继续。只有当 `.skillshare/config.yaml` 不存在且被 Git 忽略（`init -p --config local`）时，`--dry-run` 才会等待，因为此时它会写入新的文件。如果无法使用状态目录（无法写入，例如没有主目录的 CI 用户；或不是绝对路径），命令会直接进行、不会等待，并显示警告（使用 `--json` 时，`install` 放在 `warnings` 中，其他命令输出到 stderr；dashboard 写入自己的日志，回收站界面则不显示）：在这种环境中请一次只运行一个命令。
 
 **Project mode 下的 tracked repo** 与 global 模式工作方式相同 —— 仓库会保留 `.git` 克隆下来，并添加到 `.skillshare/.gitignore` 中（该文件默认还会忽略 `.skillshare/logs/`、`.skillshare/trash/`、`.skillshare/backups/` 和 `.metadata.json` 文件）。`tracked: true` 标记会自动记录到 `.skillshare/config.yaml` 中：
 
@@ -329,8 +341,8 @@ skillshare sync
 | `--branch <ref>` | `-b` | 要安装的 git branch、tag 或 commit SHA（默认：远程默认分支） |
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
 | `--kind <skill\|agent>` | | 限制只安装某一种资源类型 |
-| `--agent <names>` | `-a` | 从仓库中选择指定的 agent（逗号分隔） |
-| `--skill` | `-s` | 从多 Skill 仓库中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
+| `--agent <names>` | `-a` | 从仓库或本地文件夹中选择指定的 agent（逗号分隔） |
+| `--skill` | `-s` | 从多 Skill 仓库或本地文件夹中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
 | `--all` | | 不经选择提示安装所有发现的 Skill |
 | `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好）。在终端中仍会询问 audit findings |
@@ -340,7 +352,7 @@ skillshare sync
 | `--project` | `-p` | 安装到 project 的 `.skillshare/skills/` |
 | `--global` | `-g` | 安装到 global 的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 仅预览 |
-| `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致时失败，且不会写入锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
+| `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致，或任一 tracked agent repo 与 `.skillshare/agents.lock.json` 不一致时失败，且不会写入这两个锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
 | `--json` | | 以非交互式 JSON 输出；未指定 `--skill`/`--agent` 过滤条件时全选。覆盖已有 skill 或 agent 需要 `--force`；安全审计拦截仍然生效 |
 
 ## JSON 输出
@@ -351,7 +363,7 @@ skillshare install anthropics/skills --json
 
 仅使用 JSON 输出会保留已有的 skill 和 agent。覆盖时请显式添加 `--force`。`skipped` 数组报告因重复检查而跳过的名称；其他冲突会返回 `error` 或列在 `failed` 中。`skills` 数组仅包含已安装的名称。找不到也无法创建项目时（例如在没有项目的文件夹中运行 `install -p --dry-run`），只输出 `{"error": "..."}`。
 
-对明确指定、非跟踪的 skill 来源，加上 `--dry-run --json` 可取得 `planned` 数组，包含 `{name, path}`，不会安装。名称是 CLI 的安装名称；Git 路径相对于仓库根目录（包含选取的子目录），本地 skill 使用 `.`。列表遵循发现、`.skillignore` 和选择规则；JSON 模式未指定筛选条件时会全选。`skills` 仍只报告已安装名称，在 dry-run 中保持空数组。发现后没有选中的 skill 时返回 `planned: []`；跟踪与配置文件安装不提供此字段。 现有目标和跨路径的重复安装不会阻止此只读预览。
+对明确指定、非跟踪的 skill 来源，加上 `--dry-run --json` 可取得 `planned` 数组，包含 `{name, path}`，不会安装。名称是 CLI 的安装名称；Git 路径相对于仓库根目录（包含选取的子目录），本地 skill 使用 `.`，用 `--skill` 选取时则是它在文件夹中的路径。会安装的 agent 也会列出，并带有 `"kind": "agent"`。列表遵循发现、`.skillignore` 和选择规则；JSON 模式未指定筛选条件时会全选。`skills` 仍只报告已安装名称，在 dry-run 中保持空数组。发现后没有选中的 skill 时返回 `planned: []`；跟踪与配置文件安装不提供此字段。 现有目标和跨路径的重复安装不会阻止此只读预览。
 
 ```json
 {
@@ -435,7 +447,9 @@ skillshare install anthropics/skills/skills/pdf
 
 使用 `--update` 刷新，或使用 `--force` 覆盖。
 
-对于 skill，`--update` 只会刷新从该 source 安装的内容。如果要写入的文件夹（例如通过 `--name` 指定）里是你自己编写的 skill，或来自其他 source 的 skill，安装会失败；加上 `--force` 才会覆盖。
+对于从 Git 或本地路径单独安装且已记录文件哈希值的技能，`install --update` 会检查本地修改、新增和删除的文件，`--dry-run` 也会检查。使用 `--force` 丢弃更改前，请先另存文件。
+
+对于 skill，`--update` 只会刷新从该 source 安装的内容。如果要写入的文件夹（例如通过 `--name` 指定）里是你自己编写的 skill，或来自其他 source 的 skill，安装会失败；加上 `--force` 才会覆盖。如果含有多个 skill 的文件夹里添加过其他内容，只有不带 `--update` 的 `--force` 才会替换整个文件夹。
 
 只有同一个仓库中的同一个 Skill 会被跳过。如果同一个仓库的另一个 Skill（例如通过 `--name`）要使用同一个文件夹，安装会像[下文](#conflict-with-different-repo)所述那样以冲突失败。
 
@@ -510,6 +524,8 @@ skillshare install tools/docx --update
 # 按 source URL
 skillshare install anthropics/skills/skills/pdf --update
 ```
+
+在项目模式下，若相对路径和绝对路径指向同一本地来源，`--update` 会保留安装时的别名。请保持 `--into` 目录不变。
 
 使用 `--update` 时，已安装 skill 的路径优先于形式相同的 GitHub 简写 `owner/repo`。要从该仓库安装，请使用完整 URL，或加上 `--skill` 或 `--track`。
 
@@ -776,8 +792,10 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 当有 Skill 被排除时，会显示一条消息说明跳过了哪些内容：`Excluded 2 skills: cli-sentry, delayed-command`。
 
+如果有名为 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只会跳过 `b[2]`：完全相同的名称优先于模式。
+
 :::note 需要多 Skill Discovery
-`--exclude` 仅在从包含多个 Skill 的**git 仓库**安装时生效。它可以与 `--all`、`--yes`、`--skill` 以及交互式选择模式配合使用。对于直接安装（本地路径或单 Skill 的 git URL），`--exclude` 不适用 —— 如果指定了它，会显示一条警告。
+`--exclude` 仅在从包含多个 Skill 的**git 仓库**，或加了 `--skill` 的本地文件夹安装时生效。它可以与 `--all`、`--yes`、`--skill` 以及交互式选择模式配合使用。对于直接安装（整个安装的本地文件夹，或单 Skill 的 git URL），`--exclude` 不适用 —— 如果指定了它，会显示一条警告。
 :::
 
 ### .skillignore {#skillignore}
@@ -852,7 +870,7 @@ skillshare install runkids/my-skills --exclude seo
 | **存放位置** | 仓库根目录下的 `.skillignore` | CLI flag |
 | **生效时机** | Discovery 期间（选择之前） | Discovery 之后（提示之前） |
 | **作用范围** | 所有从该仓库安装的用户 | 仅本次安装 |
-| **要求** | 包含多个 Skill 的 git 仓库 | 包含多个 Skill 的 git 仓库 |
+| **要求** | 包含多个 Skill 的 git 仓库，或使用 `-s` 的本地文件夹 | 包含多个 Skill 的 git 仓库，或使用 `-s` 的本地文件夹 |
 
 ## Agent 支持
 
@@ -882,6 +900,8 @@ skillshare install github.com/user/repo --kind agent -p
 
 指向单个 agent 文件的路径只会安装该 agent，记录的 source 与 `-a` 相同，之后的更新会读取文件所在的目录。这种写法不能与 `--track` 一起使用。
 
+对本地文件夹，只要说明要取什么，也会用同样的方式搜索：加上 `-s <names>`、`-a <names>` 或 `--kind agent`，就只安装这些内容。都不加时，整个文件夹会作为一个 Skill 安装，加 `--all` 也一样。若要跟踪本地 git 仓库中的 agent，请先 commit，再对仓库的根目录使用 `--track --kind agent`；没有 agent 的仓库会被拒绝。
+
 ### 在混合仓库中区分 Skill 与 Agent 的范围
 
 当一个仓库同时包含 Skill 和 Agent 时，过滤条件会精确控制安装哪些内容：
@@ -893,6 +913,7 @@ skillshare install github.com/user/repo --kind agent -p
 | `-s <names>` | 仅指定的 Skill —— **不含 Agent** |
 | `-s <names> -a <names>` | 指定的 Skill 和指定的 Agent |
 | `-a <names>` | 仅指定的 Agent |
+| `--kind agent` | 仅 Agent —— **不含 Skill** |
 
 ```bash
 # 从混合仓库中只安装一个 Skill —— 不会带入 Agent

@@ -435,8 +435,7 @@
       .ss-inp,
       .ss-preset,
       .ss-tint,
-      .ss-pick,
-      .ss-pinnote
+      .ss-pick
     ) {
     background: var(--gs-ctl);
   }

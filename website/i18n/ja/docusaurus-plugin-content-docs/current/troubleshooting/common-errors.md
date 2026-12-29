@@ -236,6 +236,10 @@ skillshare backup --cleanup
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+残したい変更をソースファイルにコピーしてから、ターゲットのブロックを開始・終了マーカーごと削除し、再度同期してください。
+
 ## Git エラー
 
 ### `Could not read from remote repository`
@@ -751,7 +755,7 @@ targets:
 
 ### 警告: `No agents folder: <targets>`
 
-**原因:** `skillshare sync`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
+**原因:** `skillshare sync --all`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
 [Agents — Supported Targets](/docs/understand/agents#supported-targets) に載っている Target のみで、他の Target はスキップされます。
 
 **解決策:**

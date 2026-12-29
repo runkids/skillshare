@@ -7,6 +7,7 @@ export type SyncTotals = {
   targets: number;
   errors: number;
   errorDetails: string[];
+  warnings: string[];
 };
 
 export type TFunc = (key: string, params?: TranslationParams, fallback?: string) => string;
@@ -17,6 +18,7 @@ const emptyTotals = (): SyncTotals => ({
   targets: 0,
   errors: 0,
   errorDetails: [],
+  warnings: [],
 });
 
 export function sumEntry(entry: ExtrasSyncResult | undefined): SyncTotals {
@@ -34,6 +36,7 @@ export function sumEntry(entry: ExtrasSyncResult | undefined): SyncTotals {
     totals.skipped += target.skipped;
     totals.errors += target.errors?.length ?? 0;
     totals.errorDetails.push(...(target.errors ?? []));
+    totals.warnings.push(...(target.warnings ?? []));
   }
 
   totals.targets = entry.targets.length;
@@ -50,6 +53,7 @@ export function sumAll(extras: ExtrasSyncResult[]): SyncTotals {
     totals.targets += entryTotals.targets;
     totals.errors += entryTotals.errors;
     totals.errorDetails.push(...entryTotals.errorDetails);
+    totals.warnings.push(...entryTotals.warnings);
   }
 
   return totals;
@@ -59,6 +63,7 @@ export function syncToastType(totals: SyncTotals): 'success' | 'warning' | 'erro
   if (totals.errors > 0 && totals.synced === 0) return 'error';
   if (totals.errors > 0) return 'warning';
   if (totals.skipped > 0 && totals.synced === 0) return 'warning';
+  if (totals.warnings.length > 0) return 'warning';
   return 'success';
 }
 
@@ -93,7 +98,10 @@ export function buildSyncToast(
     return [`${failLabel} · ${count}`, ...detail].join('\n');
   }
   if (totals.synced === 0 && totals.skipped === 0 && totals.errors === 0)
-    return `${label} — ${t('extras.toast.noFilesInSource', {}, 'no files in source')}`;
+    return [
+      `${label} — ${t('extras.toast.noFilesInSource', {}, 'no files in source')}`,
+      ...new Set(totals.warnings),
+    ].join('\n');
 
   // Partial success: one summary line, then any errors on following lines.
   const parts: string[] = [];
@@ -117,5 +125,6 @@ export function buildSyncToast(
 
   let msg = `${label} — ${parts.join(', ')}`;
   if (totals.errors > 0) msg += `\n${buildErrorLines(totals, t).join('\n')}`;
+  for (const warning of new Set(totals.warnings)) msg += `\n${warning}`;
   return msg;
 }

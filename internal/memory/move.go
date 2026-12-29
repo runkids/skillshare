@@ -79,7 +79,7 @@ func Move(root, rel, newRel, version string) (Note, error) {
 	if latest.Version != version {
 		return Note{}, ErrConflict
 	}
-	if err := os.Remove(source); err != nil {
+	if err := removeFile(root, source); err != nil {
 		return Note{}, err
 	}
 	committed = true

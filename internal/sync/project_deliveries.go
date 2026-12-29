@@ -117,13 +117,13 @@ func extraDeliveries(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 	// unedited fallback copies belong to sync.
 	copies := loadCopyTracker(path)
 	var out []string
-	seen := map[string]bool{}
+	seen := map[string]string{}
 	for _, rel := range files {
-		tgtRel, ok := FlattenRel(rel, target.Flatten, seen)
-		if !ok {
+		tgtRel, prev := ExtraOutputRel(rel, target.Flatten, outputExt, seen)
+		if prev != "" {
 			continue
 		}
-		p := filepath.Join(path, ApplyOutputExt(tgtRel, outputExt))
+		p := filepath.Join(path, tgtRel)
 		src := filepath.Join(source, rel)
 		switch {
 		case !lexists(p):

@@ -77,8 +77,8 @@ skillshare はフォルダのパスを `__`（アンダースコア2つ）を区
 - `list` と `sync` はどんな深さのネストされた Skill も発見する
 - `check` と `update` もネストされた Skill に対応する
 
-:::note Agent はネストされない
-このページは**Skill**の整理についてのものです。Agent は常に `~/.config/skillshare/agents/`（Project mode では `.skillshare/agents/`）直下に配置される単一の `.md` ファイルです — フォルダのネストや自動フラット化には対応していません。Agent を整理するには、命名規則（例: `frontend-reviewer.md`、`backend-auditor.md`）と `.agentignore` のパターンを使ってください。
+:::note サブディレクトリ内の Agent
+Agent はサブディレクトリに配置できます。ファイル単位の同期では `team/guide.md` が `team__guide.md` になります。選択した Agent の出力先が重複すると、そのターゲットの Agent 同期は停止します。片方のファイル名を変更するか、`targets` で別のツールを指定してください。フォルダ全体のシンボリックリンクでは元のパスが保持されます。
 :::
 
 ---

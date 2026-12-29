@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -178,11 +179,16 @@ func TestUpdatableItems_GlobMatchesUpdatableSkills(t *testing.T) {
 	setupUpdatableSkill(t, src, "core-db")
 	setupUpdatableSkill(t, src, "utils")
 
-	matches := newUpdatableItems(src).byGlob("core-*")
+	items := newUpdatableItems(src)
+	matches := items.byGlob("core-*")
 	if len(matches) != 2 {
 		t.Fatalf("expected 2 matches, got %d", len(matches))
 	}
 	for _, m := range matches {
+		named, err := items.byBasename(m.name)
+		if err != nil || named.meta == nil || m.meta == nil || named.meta.Source != m.meta.Source {
+			t.Errorf("expected matching metadata for %s by name and glob, err = %v", m.name, err)
+		}
 		if m.isRepo {
 			t.Errorf("%s should not be marked as repo", m.name)
 		}
@@ -225,6 +231,60 @@ func TestUpdatableItems_GlobSortedByName(t *testing.T) {
 	}
 }
 
+// A skill named like a pattern must not send its update to the skill the pattern
+// matches: with --force that skill's edits would be lost.
+func TestExpandUpdateGlob_ExactNameWins(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"team/b[2]", "team/b2", "x/c[1]", "y/c[1]", "x/c1", "d1", "e[1]", "e1"} {
+		setupUpdatableSkill(t, src, name)
+	}
+	setupTrackedRepo(t, src, "org/_r[1]")
+	setupTrackedRepo(t, src, "_r1")
+	setupUpdatableSkill(t, src, "f1")
+	setupUpdatableSkill(t, src, "h1")
+	if err := os.MkdirAll(filepath.Join(src, "team", "h[1]"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "team", "h[1]", "SKILL.md"), []byte("# h"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "f[1]"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(src, "d[1]"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "d[1]", "SKILL.md"), []byte("# d"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		pattern, want, warning string
+	}{
+		{"b[2]", "team/b[2]", ""},
+		{"team/b[2]/", "team/b[2]", ""}, // as shell completion writes it
+		{"e[1]", "e[1]", ""},
+		{"_r[1]", "org/_r[1]", ""},
+		{"r[1]", "org/_r[1]", ""},
+		{"c[1]", "", "matches multiple items"},
+		{"d[1]", "", "local skill, nothing to update"},
+		{"h[1]", "", "not found as tracked repo or skill with metadata"}, // team/h[1] has no record
+		{"f[1]", "f1", ""},                                               // f[1] is a file, not a skill
+		{"[bd][12]", "d1 team/b2", ""},
+		{"*/..", "", "no skills match pattern"}, // not the whole source
+	} {
+		var warnings, got []string
+		for _, m := range newUpdatableItems(src).expandUpdateGlob(tc.pattern, &warnings) {
+			got = append(got, m.name)
+		}
+		if strings.Join(got, " ") != tc.want {
+			t.Errorf("%s matched %v, want %q", tc.pattern, got, tc.want)
+		}
+		if w := strings.Join(warnings, "; "); (w == "") != (tc.warning == "") || !strings.Contains(w, tc.warning) {
+			t.Errorf("%s: warnings = %q, want %q", tc.pattern, w, tc.warning)
+		}
+	}
+}
+
 // Issue 1449: check and update read the source again for every name.
 func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 	src := t.TempDir()
@@ -255,8 +315,8 @@ func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 	if _, err := items.byBasename("missing"); err == nil {
 		t.Error("missing: want an error")
 	}
-	if got := items.byGlob("u*"); len(got) != 2 {
-		t.Errorf("u* = %+v, want both ui skills", got)
+	if got := items.byGlob("u*"); len(got) != 2 || got[0].meta == nil || got[1].meta == nil {
+		t.Errorf("u* = %+v, want both ui skills with cached metadata", got)
 	}
 }
 
@@ -354,6 +414,55 @@ func TestResolveGroupUpdatable_SkipsBundleSkills(t *testing.T) {
 	}
 	if len(matches) != 1 || filepath.ToSlash(matches[0].name) != "org/solo" {
 		t.Fatalf("matches = %+v, want only org/solo", matches)
+	}
+}
+
+func TestUpdateTargetForDir_FolderInstall(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change  func(t *testing.T, dir string, entry *install.MetadataEntry)
+		want    bool
+		warning string
+	}{
+		"unchanged": {func(*testing.T, string, *install.MetadataEntry) {}, true, ""},
+		"installed with a .git file": {func(t *testing.T, dir string, entry *install.MetadataEntry) {
+			if err := os.WriteFile(filepath.Join(dir, "alpha", ".git"), []byte("gitdir: /elsewhere"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			entry.FileHashes["alpha/.git"] = "sha256:x"
+		}, true, ""},
+		"bundle":              {func(_ *testing.T, _ string, entry *install.MetadataEntry) { entry.Bundle = "demo" }, false, ""},
+		"missing tracked one": {func(_ *testing.T, _ string, entry *install.MetadataEntry) { entry.Tracked = true }, false, ""},
+		"unreadable": {func(t *testing.T, dir string, _ *install.MetadataEntry) {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("needs a folder that cannot be read")
+			}
+			locked := filepath.Join(dir, "alpha")
+			if err := os.Chmod(locked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+		}, false, "pack was not updated: it cannot be read: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "pack")
+			if err := os.MkdirAll(filepath.Join(dir, "alpha"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "alpha", "SKILL.md"), []byte("# Alpha"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			store := install.NewMetadataStore()
+			entry := &install.MetadataEntry{Source: "/src/pack", FileHashes: map[string]string{"alpha/SKILL.md": "sha256:x"}}
+			store.Set("pack", entry)
+			tc.change(t, dir, entry)
+
+			var refused refusedFolders
+			_, ok, warning := refused.updateTargetForDir(root, dir, store, nil, nil, install.ParseOptions{})
+			if ok != tc.want || !strings.HasPrefix(warning, tc.warning) || (warning == "") != (tc.warning == "") {
+				t.Errorf("updateTargetForDir = %v, %q; want %v, %q", ok, warning, tc.want, tc.warning)
+			}
+		})
 	}
 }
 

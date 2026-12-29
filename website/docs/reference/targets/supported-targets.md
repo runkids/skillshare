@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 85 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 86 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **85 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **86 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -98,6 +98,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -195,6 +196,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -215,13 +217,24 @@ Use `omp` for native skills, [MCP configuration](../commands/mcp.md#omp) and
 [code hooks](../commands/hooks.md#omp).
 Skills default to `~/.omp/agent/skills` globally or `.omp/skills` in a project.
 OMP also reads `~/.agents/skills` globally and `.agents/skills` in a project, the folders `universal` syncs to, and a project's `.claude/skills`, so overlap checks and the usage counts in `analyze` treat it that way. It reads `~/.claude/skills` only when its `skills.enableClaudeUser` setting is on, which it is not by default.
-Only a global OMP config entry with its skills path omitted follows
-`PI_CODING_AGENT_DIR`. Surrounding whitespace is trimmed; empty or relative values
-use the canonical default. If the override matches a declared OMP account's
-`config_dir` (including a symlink), plain `omp` keeps `~/.omp/agent/skills`, so the
-account's filters stay independent. Automatic detection requires `~/.omp` to exist,
-because Pi shares the same environment variable.
-`init` and `target add` save the chosen destination, and saved paths remain pinned.
+Global skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow `PI_CODING_AGENT_DIR`.
+Surrounding whitespace is trimmed; empty or relative values, and ones that start
+with `~`, use the canonical default.
+A skills path saved in `config.yaml` stays where it is, `~/.omp/agent/skills` included.
+If the override matches the `config_dir` of a declared OMP or Pi account (including a
+symlink), plain `omp` keeps `~/.omp/agent`, so the account's filters stay independent.
+Automatic detection requires `~/.omp` to exist, because Pi shares the same environment
+variable.
+
+With `PI_CODING_AGENT_DIR` set and both `pi` and `omp` on, the two targets sync to one
+`AGENTS.md` and, unless one has a saved skills path, one skills folder, since both tools
+read them there. If their filters,
+mode or naming differ, each sync undoes the other and says so. Turn skills off for one
+of them, such as `skillshare target pi --skills=false`; both tools then read the skills
+the other one syncs. Pi does not read `@import` lines, so shared instructions cannot be
+switched to import mode in that `AGENTS.md` while `pi` is on. One already saved keeps
+syncing, but Pi sees only the line itself.
+
 Explicit skills paths and account `config_dir` take precedence. OMP scans
 one level of `<skill>/SKILL.md` and requires a description; Skillshare's default
 flat target naming fits that layout. `oh-my-pi` is a skill-target alias; the MCP
@@ -241,9 +254,11 @@ settings. Hooks-owned files link back to Hooks only when Skillshare's ownership
 record and file hash match.
 
 [OMP plugin management](../commands/plugin.md#omp) supports marketplace-backed
-local/Git sources in native user/project scopes. OMP accounts do not redirect
-plugin storage. See the same reference for extension editing's verified-version,
-ownership and native-lock requirements.
+local/Git sources in native user/project scopes. Named profiles selected by
+`OMP_PROFILE` or `PI_PROFILE`, and OMP accounts whose `config_dir` is a profile's
+agent directory, use their own plugin store, marketplace registry and cache. See the
+same reference for extension editing's verified-version, ownership and native-lock
+requirements.
 
 OMP has no project trust prompt. Review code before syncing hooks: a written
 extension may execute at the next OMP startup.
@@ -293,22 +308,32 @@ Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set 
 | `opencode` | `opencode` | All |
 | `zed` | `zed` | Linux |
 
-Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's `~/.config` default moves too; any other path stays where you set it. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is.
+Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's `~/.config` default moves too; any other path stays where you set it. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is. In symlink mode it first moves skills already in the new folder into the source, with a backup, so every target gets them. Instructions and memory guidance already written in the old folder stay there too; to remove them, open the dashboard without the variable set.
 
 ### Each tool's own folder variable {#tool-folder-variables}
 
-Some of these tools also read a variable of their own, which takes the folder's place ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
+Many tools read a variable of their own that names their folder. For a tool above, it goes ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, Letta Code refuses one, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
 
 | Variable | Target | What moves |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skills, agents, `CLAUDE.md` and rules go to the variable's folder instead of `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` and the scanned `~/.codex/skills` go to the variable's folder. Skills stay in `~/.agents/skills`, which Codex still reads |
+| `COPILOT_HOME` | `copilot` | Skills, agents and `copilot-instructions.md` go to the variable's folder instead of `~/.copilot` |
+| `GROK_HOME` | `grok` | Skills, `AGENTS.md` and rules go to the variable's folder instead of `~/.grok` |
+| `HERMES_HOME` | `hermes` | Skills go to the variable's folder instead of `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | Skills and `AGENTS.md` go to the variable's folder instead of `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skills go to the variable's folder instead of `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | Skills go to the variable's folder instead of `~/.letta` |
+| `VIBE_HOME` | `vibe` | Skills and `AGENTS.md` go to the variable's folder instead of `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents and `AGENTS.md` go to the variable's folder instead of `~/.config/opencode` |
+| `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skills, `AGENTS.md` and `APPEND_SYSTEM.md` go to the variable's folder instead of `~/.pi/agent` and `~/.omp/agent`. Both tools read this variable, so with both targets on they [share that folder](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` goes to the variable's folder. Skills stay in `~/.kilo/skills`, which Kilo still reads |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` and the scanned `~/.config/goose/skills` go to `<GOOSE_PATH_ROOT>/config`, on every platform. Skills stay in `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills go to the variable's folder, which may start with `~` or a variable such as `$HOME`. Crush reads no other global skills folder |
 
 Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` setting also replaces its default skills folders. skillshare reads it from the config Crush reads wherever it starts: `/etc/crush/crush.json` outside Windows, the global `crush.json` and `crushrc` (in `CRUSH_GLOBAL_CONFIG` when it is set), the `crush.json` in Crush's data folder (`CRUSH_GLOBAL_DATA`, else `XDG_DATA_HOME/crush`, else `~/.local/share/crush`, or `%LOCALAPPDATA%\crush` on Windows), and the scripts in its global `plugins` folder. Skills go to Crush's own skills folder (`~/.config/crush/skills`, or under `XDG_CONFIG_HOME`) when the list includes it, and otherwise to the first folder listed. skillshare does not run `crushrc` or plugins. It reads only their plain top-level `option global-skill-path` lines that come before any line that may `exit` or `return`. It skips every other line, such as one in a condition, loop or function, or one whose folder needs a command or a variable the script sets, and a script it cannot parse; set an explicit `skills` path on the target when such a line sets the folder. A project's own `crush.json`, `crushrc` and plugins apply only where Crush starts, so they do not move the target. When one of them sets the list, add the target's folder to it, or Crush does not read your skills in that project.
 
-When `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [OpenCode account](configuration.md#agent-config-dir), the shell belongs to that account, so the plain `opencode` target keeps OpenCode's own folder.
+When `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `OPENCODE_CONFIG_DIR` points at the `config_dir` of an [account](configuration.md#agent-config-dir) of that tool, the shell belongs to that account, so the plain `claude`, `codex` or `opencode` target keeps the tool's own folder. `PI_CODING_AGENT_DIR` works the same way: when it points at an account of Pi or OMP, both `pi` and `omp` keep their own folders.
 
 ## Aliases
 

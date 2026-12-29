@@ -341,7 +341,7 @@ func runAnalyze(opts *analyzeOptions) error {
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
-			entries, err := buildAnalyzeEntries(discovered, cfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "")
+			entries, err := buildAnalyzeEntries(discovered, cfg.Targets, cfg.Mode, cfg.EffectiveSkillsSource(), "", cfg.Ignore)
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -382,7 +382,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 	}
 	// A target folder can hold skills of its own, so an empty source does not
 	// mean there is nothing to report or lint.
-	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName)
+	entries, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, opts.targetName, ignorePatterns)
 	if sp != nil {
 		sp.Stop()
 	}
@@ -415,7 +415,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 			if other == opts.targetName {
 				continue
 			}
-			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other); err == nil {
+			if more, err := buildAnalyzeEntries(discovered, targets, defaultMode, sourcePath, other, ignorePatterns); err == nil && len(more[0].Skills) > 0 {
 				counted = append(counted, more...)
 			}
 		}
@@ -513,8 +513,8 @@ func buildAnalyzeEntries(
 	discovered []ssync.DiscoveredSkill,
 	targets map[string]config.TargetConfig,
 	defaultMode string,
-	sourcePath string,
-	filterTarget string,
+	sourcePath, filterTarget string,
+	ignorePatterns []string,
 ) ([]analyzeTargetEntry, error) {
 	var entries []analyzeTargetEntry
 
@@ -523,12 +523,12 @@ func buildAnalyzeEntries(
 			continue
 		}
 
-		filtered, err := ssync.TargetSkills(name, target, getTargetMode("", defaultMode), sourcePath, discovered)
+		filtered, err := ssync.TargetSkills(name, target, getTargetMode("", defaultMode), sourcePath, discovered, ignorePatterns...)
 		if err != nil {
 			return nil, fmt.Errorf("target %s: %w", name, err)
 		}
 
-		if len(filtered) == 0 {
+		if filterTarget == "" && len(filtered) == 0 {
 			continue
 		}
 
@@ -584,7 +584,7 @@ func buildAnalyzeEntries(
 	}
 
 	slices.SortFunc(entries, func(a, b analyzeTargetEntry) int {
-		return cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars)
+		return cmp.Or(cmp.Compare(b.AlwaysLoaded.Chars, a.AlwaysLoaded.Chars), cmp.Compare(a.Name, b.Name))
 	})
 
 	return entries, nil
@@ -603,25 +603,22 @@ func truncateName(name string, maxLen int) string {
 	return string(runes[:maxLen-1]) + "…"
 }
 
-func allTargetsIdentical(entries []analyzeTargetEntry) bool {
-	if len(entries) <= 1 {
-		return false
-	}
-	first := entries[0]
-	for _, e := range entries[1:] {
-		if e.SkillCount != first.SkillCount ||
-			e.AlwaysLoaded.Chars != first.AlwaysLoaded.Chars ||
-			e.OnDemandMax.Chars != first.OnDemandMax.Chars ||
-			usageKey(e) != usageKey(first) {
-			return false
-		}
-	}
-	return true
+type analyzeGroupKey struct {
+	skills, usage string
 }
 
-// printAnalyzeSection prints one target, or several with identical
-// numbers, as a section: token rows and, when showTopN is set, the
-// largest descriptions.
+func (e analyzeTargetEntry) groupKey() analyzeGroupKey {
+	lines := make([]string, len(e.Skills))
+	for i, skill := range e.Skills {
+		// Targets can reach one folder through a link.
+		path := sourcewalk.Canonical(skill.path)
+		lines[i] = fmt.Sprintf("%q:%q:%d:%d", skill.Name, path, skill.DescriptionTokens, skill.BodyTokens)
+	}
+	slices.Sort(lines)
+	return analyzeGroupKey{skills: strings.Join(lines, "\n"), usage: usageKey(e)}
+}
+
+// printAnalyzeSection prints a group's token rows and optional largest descriptions.
 func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first bool) {
 	if !first {
 		fmt.Println()
@@ -667,19 +664,10 @@ func printAnalyzeSection(names []string, e analyzeTargetEntry, showTopN, first b
 	}
 }
 
-// printAnalyze prints every target, folding targets with identical numbers
-// into one section.
+// printAnalyze prints one section per target group.
 func printAnalyze(entries []analyzeTargetEntry, verbose bool) {
-	if allTargetsIdentical(entries) {
-		names := make([]string, len(entries))
-		for i, e := range entries {
-			names[i] = e.Name
-		}
-		printAnalyzeSection(names, entries[0], verbose, true)
-	} else {
-		for i, e := range entries {
-			printAnalyzeSection([]string{e.Name}, e, verbose, i == 0)
-		}
+	for i, group := range groupAnalyzeTargets(entries) {
+		printAnalyzeSection(group.names, group.entry, verbose, i == 0)
 	}
 	if !verbose {
 		fmt.Println()

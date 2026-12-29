@@ -833,3 +833,18 @@ func TestMetadataStore_ForgetSkillWithoutFolder_LegacyKey(t *testing.T) {
 		t.Errorf("entries = %v, accepted = %v; want none and only web/other", store.List(), store.AuditAccepted)
 	}
 }
+
+func TestLocalSkillBaselineUsesRecordedRoot(t *testing.T) {
+	dir := t.TempDir()
+	entry := &MetadataEntry{Type: "local", Source: "./notes"}
+	for _, name := range []string{"SKILL.md", "skill.md"} {
+		entry.FileHashes = map[string]string{name: "sha256:original"}
+		if !entry.LocallyModified(dir) {
+			t.Errorf("deleting %s should count as a local edit", name)
+		}
+	}
+	entry.FileHashes = map[string]string{"child/SKILL.md": "sha256:original"}
+	if entry.LocallyModified(dir) {
+		t.Error("a collection should keep its folder update rules")
+	}
+}

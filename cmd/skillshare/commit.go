@@ -69,7 +69,7 @@ func cmdCommit(args []string) error {
 		spinner.Stop()
 		return err
 	}
-	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
@@ -79,6 +79,10 @@ func cmdCommit(args []string) error {
 		spinner.Stop()
 		ui.Done(ui.MarkNone, "Nothing to commit", 0)
 		return nil
+	}
+	if err := gitops.CheckConflicts(source); err != nil {
+		spinner.Stop()
+		return err
 	}
 
 	if opts.dryRun {

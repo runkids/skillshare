@@ -260,7 +260,7 @@ func TestGroupByRepo_ConfiguredHosts(t *testing.T) {
 			defer install.CleanupDiscovery(discovery)
 			dest := t.TempDir()
 			for _, result := range selected {
-				got := installFromDiscoveryResult(discovery, result, dest, tt.opts)
+				got := installFromDiscoveryResult(discovery, result, dest, install.InstallOptions{ParseOptions: tt.opts})
 				if got.status != "installed" {
 					t.Fatalf("grouped install %s: %+v", result.Name, got)
 				}

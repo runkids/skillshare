@@ -20,7 +20,7 @@ func TestHandlePutSkillContent_WritesFile(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "my-skill")
 
-	body := skillContentRequest{Content: "---\nname: my-skill\ndescription: edited\n---\n# Updated"}
+	body := editorContentRequest{Content: "---\nname: my-skill\ndescription: edited\n---\n# Updated"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
@@ -62,7 +62,7 @@ func TestHandlePutSkillContent_KeepsTheReplacedVersion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, _ := json.Marshal(skillContentRequest{Content: tc.content})
+		raw, _ := json.Marshal(editorContentRequest{Content: tc.content})
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, tc.url, bytes.NewReader(raw)))
 		if rr.Code != http.StatusOK {
@@ -83,7 +83,7 @@ func TestHandlePutSkillContent_RefusesABundleSkill(t *testing.T) {
 	}
 	before, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
 
-	raw, _ := json.Marshal(skillContentRequest{Content: "# edited"})
+	raw, _ := json.Marshal(editorContentRequest{Content: "# edited"})
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/owned/content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
@@ -107,7 +107,7 @@ func TestHandlePutSkillContent_EditsANestedSkillNamedLikeABundleSkill(t *testing
 		t.Fatal(err)
 	}
 
-	raw, _ := json.Marshal(skillContentRequest{Content: "# edited"})
+	raw, _ := json.Marshal(editorContentRequest{Content: "# edited"})
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/mygroup__pdf/content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
@@ -121,7 +121,7 @@ func TestHandlePutSkillContent_EditsANestedSkillNamedLikeABundleSkill(t *testing
 func TestHandlePutSkillContent_NotFound(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	body := skillContentRequest{Content: "foo"}
+	body := editorContentRequest{Content: "foo"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/nope/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -154,7 +154,7 @@ func TestHandlePutSkillContent_TooLarge(t *testing.T) {
 	for i := range huge {
 		huge[i] = 'x'
 	}
-	body := skillContentRequest{Content: string(huge)}
+	body := editorContentRequest{Content: string(huge)}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -169,7 +169,7 @@ func TestHandlePutSkillContent_AtomicTempCleanup(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "my-skill")
 
-	body := skillContentRequest{Content: "new content"}
+	body := editorContentRequest{Content: "new content"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -204,7 +204,7 @@ func TestHandlePutSkillContent_RefusesLinkedSkillFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	raw, _ := json.Marshal(skillContentRequest{Content: "replaced"})
+	raw, _ := json.Marshal(editorContentRequest{Content: "replaced"})
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
@@ -230,7 +230,7 @@ func TestHandlePutSkillContent_RejectsTraversal(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "victim")
 
-	body := skillContentRequest{Content: "boom"}
+	body := editorContentRequest{Content: "boom"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/..%2Fescape/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -334,6 +334,17 @@ func TestHandlePatchSkillSource_UpdatesRemoteAndMetadata(t *testing.T) {
 		t.Fatalf("save metadata: %v", err)
 	}
 
+	// A mixed source and content edit must reject a stale draft before changing origin.
+	stale := instructionsRequest(t, s, http.MethodPatch, "/api/resources/_team-repo__skill-a/source", `{"source":"https://github.com/new/repo/skill-a","expectedVersion":"older"}`)
+	if stale.Code != http.StatusConflict {
+		t.Fatalf("stale patch: %d %s", stale.Code, stale.Body.String())
+	}
+	remote := exec.Command("git", "remote", "get-url", "origin")
+	remote.Dir = repoDir
+	if out, err := remote.Output(); err != nil || strings.TrimSpace(string(out)) != "https://github.com/old/repo.git" {
+		t.Fatalf("origin after stale save: %s (%v)", out, err)
+	}
+
 	body := patchSourceRequest{Source: "https://github.com/new/repo/skill-a"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPatch, "/api/resources/_team-repo__skill-a/source", bytes.NewReader(raw))
@@ -435,7 +446,7 @@ func TestHandlePutSkillContent_FollowedSourceLink(t *testing.T) {
 		}
 
 		edited := "---\nname: foo\ndescription: edited\n---\n# Foo"
-		raw, _ := json.Marshal(skillContentRequest{Content: edited})
+		raw, _ := json.Marshal(editorContentRequest{Content: edited})
 		req := httptest.NewRequest(http.MethodPut, "/api/resources/_dev-skills__foo/content", bytes.NewReader(raw))
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, req)

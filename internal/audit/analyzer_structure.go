@@ -1,6 +1,7 @@
 package audit
 
-// structureAnalyzer inspects bundled declarations and dangling Markdown links.
+// structureAnalyzer inspects bundled declarations, vendored packages and
+// dangling Markdown links.
 // Runs at skill scope after file collection.
 type structureAnalyzer struct{}
 
@@ -9,6 +10,9 @@ func (a *structureAnalyzer) Scope() AnalyzerScope { return ScopeSkill }
 
 func (a *structureAnalyzer) Analyze(ctx *AnalyzeContext) ([]Finding, error) {
 	findings, err := (&bundledAnalyzer{}).Analyze(ctx)
+	if !ctx.DisabledIDs[ruleVendoredNodeModules] {
+		findings = append(findings, checkVendoredNodeModules(ctx.AllFiles)...)
+	}
 	if ctx.DisabledIDs["dangling-link"] && ctx.DisabledIDs["reference-escapes-root"] && ctx.DisabledIDs["reference-check-incomplete"] {
 		return findings, err
 	}

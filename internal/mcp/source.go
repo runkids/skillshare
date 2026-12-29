@@ -19,6 +19,8 @@ import (
 
 // Source is a single resolved declaration plus the files used to obtain it.
 type Source struct {
+	// repair is a save-only preview when other servers still name missing accounts.
+	repair     *Plan
 	ConfigPath string            `json:"configPath"`
 	Path       string            `json:"path"`
 	Targets    []string          `json:"targets"`
@@ -135,6 +137,16 @@ func parseYAML(data []byte, node *yaml.Node) error {
 // LoadSource resolves exactly one inline or external MCP source. Missing external
 // files are errors, never empty manifests eligible for pruning.
 func LoadSource(configPath string) (*Source, error) {
+	s, err := LoadSourceForEdit(configPath)
+	if err != nil {
+		return s, err
+	}
+	return s, s.checkTargets()
+}
+
+// LoadSourceForEdit lets a user replace or remove a server that names a deleted
+// account. Rendering the proposed configuration still checks its targets.
+func LoadSourceForEdit(configPath string) (*Source, error) {
 	path, err := filepath.Abs(configPath)
 	if err != nil {
 		return nil, err
@@ -294,7 +306,7 @@ func LoadSource(configPath string) (*Source, error) {
 			s.piExtensionSettings = true
 		}
 	}
-	return s, s.check()
+	return s, s.checkUse()
 }
 
 // ExternalPath is where sources.mcp points: from home, or beside config.yaml.
@@ -463,6 +475,10 @@ func (s *Source) check() error {
 	if err := s.checkTargets(); err != nil {
 		return err
 	}
+	return s.checkUse()
+}
+
+func (s *Source) checkUse() error {
 	if err := CheckUse(s.Servers, s.Projects); err != nil {
 		return err
 	}
@@ -616,7 +632,7 @@ func (s *Source) References(target string) []string {
 // ReferenceWarning is what to tell someone removing a target the MCP config still names,
 // or "" when nothing does. A config that cannot be read says nothing: the removal stands.
 func ReferenceWarning(configPath, target string) string {
-	source, err := LoadSource(configPath)
+	source, err := LoadSourceForEdit(configPath)
 	if err != nil {
 		return ""
 	}

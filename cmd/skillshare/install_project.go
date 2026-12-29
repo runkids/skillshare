@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,7 +14,6 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
-	"skillshare/internal/projects"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -32,35 +30,6 @@ func cmdInstallProject(args []string, root string) (installLogSummary, error) {
 	}
 	applyInstallJSONDefaults(parsed)
 	return cmdInstallProjectParsed(parsed, root)
-}
-
-// projectInstallWait is long enough for another install to finish a slow clone.
-var projectInstallWait = time.Minute
-
-// lockProjectInstall makes installs into one project take turns, from their
-// first read to the last record they save. Where the lock cannot be created, as
-// for a CI user without a writable home folder, the install goes on without it
-// and the returned warning says so.
-func lockProjectInstall(root string) (release func(), warning string, err error) {
-	lock := func(wait time.Duration) (func(), error) {
-		ctx, cancel := context.WithTimeout(context.Background(), wait)
-		defer cancel()
-		return projects.LockConfig(ctx, config.ProjectConfigPath(root))
-	}
-	// Without a home folder the state directory is relative, inside the project.
-	if !filepath.IsAbs(config.ProjectStateDir()) {
-		err = errors.New("the state directory is not an absolute path (is HOME set?)")
-	} else if release, err = lock(min(time.Second, projectInstallWait)); errors.Is(err, context.DeadlineExceeded) {
-		ui.Note("Waiting for another install into this project to finish")
-		release, err = lock(projectInstallWait)
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return nil, "", fmt.Errorf("another skillshare process is still installing into this project; retry when it finishes: %w", err)
-	}
-	if err != nil {
-		return func() {}, fmt.Sprintf("This install is not protected from another install into the same project at the same time: %v", err), nil
-	}
-	return release, "", nil
 }
 
 func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installLogSummary, err error) {
@@ -80,7 +49,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	}
 	// A preview writes only when it regenerates a missing gitignored config.
 	if !parsed.opts.DryRun || regeneratesProjectConfig(root) {
-		release, warning, err := lockProjectInstall(root)
+		release, warning, err := lockProject(root)
 		if err != nil {
 			return summary, err
 		}
@@ -100,7 +69,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 		return summary, err
 	}
 	if parsed.opts.AuditThreshold == "" {
-		parsed.opts.AuditThreshold = runtime.config.Audit.BlockThreshold
+		parsed.opts.AuditThreshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
 	}
 	parsed.opts.AuditProjectRoot = root
 	parsed.opts.SourceFollow = runtime.skillsWalk().Follow
@@ -132,6 +101,15 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 		defer trackProjectLock(runtime)()
 	}
 
+	// Unreadable agents stop only an install that brings some; their files say nothing about skills.
+	var agents *config.ProjectAgents
+	var agentsErr error
+	if !parsed.opts.DryRun {
+		if agents, _, agentsErr = openProjectAgents(root, runtime.config, false); agentsErr != nil && (parsed.opts.IsAgentMode() || parsed.opts.HasAgentFilter()) {
+			return summary, agentsErr
+		}
+	}
+
 	cfg := configFromProjectRuntime(runtime)
 	source, resolvedFromMeta, err := resolveInstallSource(parsed.sourceArg, parsed.opts, cfg)
 	if err == nil && parsed.opts.Branch != "" {
@@ -156,7 +134,32 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	}
 	// Record what installed even when part of the install failed, such as an
 	// agent, so another checkout can reproduce it.
-	return summary, errors.Join(err, reconcileProjectInstalledSkills(runtime, summary.namedPaths(parsed.opts.Into)...))
+	named := summary.namedPaths(parsed.opts.Into)
+	if reconcileErr := reconcileProjectInstalledSkills(runtime, named...); reconcileErr != nil {
+		return summary, errors.Join(err, reconcileErr)
+	}
+	summary.Warnings = append(summary.Warnings, noteHowSkillsAreShared(runtime, named)...)
+	if agentsErr == nil {
+		var warnings []string
+		warnings, agentsErr = recordProjectAgents(runtime, agents, source, summary)
+		summary.Warnings = append(summary.Warnings, warnings...)
+	} else if len(summary.agentPaths()) == 0 {
+		agentsErr = nil
+	}
+	return summary, errors.Join(err, agentsErr)
+}
+
+// noteHowSkillsAreShared tells the user what the skills just installed still need
+// to reach teammates, and returns the warnings.
+func noteHowSkillsAreShared(runtime *projectRuntime, named []string) []string {
+	commit, warnings := config.SharingNotes(runtime.root, runtime.config, runtime.skillsStore, runtime.sourcePath, named)
+	for _, warning := range warnings {
+		ui.Warning("%s", warning)
+	}
+	if note := config.CommitNote(commit); note != "" {
+		ui.Note(note)
+	}
+	return warnings
 }
 
 // agentsFollow notes which names are skills before agents join the same lists.
@@ -181,7 +184,31 @@ func (s installLogSummary) namedPaths(into string) []string {
 	return paths
 }
 
+// installFromProjectConfig installs what config.yaml declares: skills, then
+// agents. The agents do not depend on the skills, so each is tried.
 func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {
+	agents, store, agentsErr := openProjectAgents(runtime.root, runtime.config, opts.DryRun)
+	if agentsErr != nil {
+		agentsErr = fmt.Errorf("failed to read the project's agents: %w", agentsErr)
+	}
+	skills := len(runtime.config.Skills)
+	summary := installLogSummary{Mode: "project", Source: "project-config", DryRun: opts.DryRun}
+	var err error
+	if skills > 0 || agents == nil || !agents.Any() {
+		summary, err = installSkillsFromProjectConfig(runtime, opts)
+	} else {
+		ui.Next(warnUndeclaredSkills(runtime)...)
+	}
+	if agentsErr != nil {
+		return summary, errors.Join(err, agentsErr)
+	}
+	// The skills decide the exit code when there are some; agents that failed are listed.
+	agentsErr = restoreProjectAgents(runtime, agents, store, skills, opts, &summary)
+	ui.Next(warnUndeclaredAgents(agents, &summary)...)
+	return summary, errors.Join(err, agentsErr)
+}
+
+func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.InstallOptions) (installLogSummary, error) {
 	summary := installLogSummary{
 		Mode:   "project",
 		Source: "project-config",
@@ -195,6 +222,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 		return summary, err
 	}
 	opts.Lock = lock
+	opts.Committed = config.CommittedInProject(runtime.root, runtime.sourcePath)
 
 	if len(ctx.ConfigSkills()) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
@@ -259,7 +287,7 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 // and returns the command that removes them as a pair for ui.Next. They may be
 // the only copy of the user's edits, so removing them is left to the user.
 func warnUndeclaredSkills(runtime *projectRuntime) []string {
-	names := config.UndeclaredProjectSkills(runtime.config, runtime.skillsStore, runtime.sourcePath)
+	names := config.UndeclaredProjectSkills(runtime.root, runtime.config, runtime.skillsStore, runtime.sourcePath)
 	if len(names) == 0 {
 		return nil
 	}

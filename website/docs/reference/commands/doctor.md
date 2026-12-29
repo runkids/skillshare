@@ -121,11 +121,13 @@ Version
 |-------|-----------------|
 | Config | Config file exists and is valid |
 | Source | Source directory exists and is readable |
-| Agents | Agents source directory exists (if configured) |
+| Agents | Agents source directory exists (if configured) and is readable |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
 | Source link | One line per first-level symlink or Windows junction in the skills source. With [`follow_source_links`](../targets/configuration.md#follow_source_links) off (the default): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. With it on: info `followed as a directory (follow_source_links)`, or a warning `not followed: <reason>` (target missing, the source root or a parent, or a sync target overlap) |
+| Agents link | One line per first-level symlink or Windows junction in the agents source that points to a folder or a missing place: info, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links) does not apply to agents. A link named `*.md` counts as an agent and gets no line. In `--json` the check is `agents_source_links` |
 | Leftovers | Shown only when there are any: hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the skills source. They are not listed as skills, and `commit`, `push` and `pull` leave them out. Doctor never deletes them. It suggests `skillshare uninstall <folder>`, which moves them to trash, or renaming the folder back when it is the only copy of the skill. In `--json` the check is `leftover_folders` |
 | Lockfile | Project mode, shown only when `.skillshare/skills.lock.json` cannot be read, such as after a merge conflict. This is an error. In `--json` the check is `lockfile` |
+| Agents | Project mode, shown only on a problem: an error when `.skillshare/agents.lock.json` cannot be read, and a warning for a tracked agent repo that `.skillshare/agents/.gitignore` names but `config.yaml` does not, when it is not installed here. In `--json` the check is `project_agents` |
 | Links | System can create symlinks |
 | Git | Repository status and remote configuration of the folder [`git_root`](./commit.md#git-root-scope) selects. Warns about what `commit` and `push` refuse: a `git_root` that is not a valid scope, a repository in another folder, and a subfolder with its own `.git` that is neither ignored nor a submodule |
 
@@ -298,6 +300,8 @@ installation or cleanup are warnings. Legacy reads save local migration hints
 without changing shared YAML. Checking an unchanged source for new releases stays
 in `skillshare plugin check`. Shows `info` when no package is configured.
 
+If a plugin source cannot be fetched, doctor reports an error for that plugin and still lists the other results.
+
 ### Other
 
 - Skills without `SKILL.md` files
@@ -328,7 +332,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target has fewer linked skills than source (e.g. after installing new skills):
+A skill the target should have is not in place yet (e.g. after installing new skills):
 
 ```bash
 skillshare sync
@@ -356,7 +360,7 @@ If the line says `behind an unavailable source link, kept until it is back` inst
 
 While a followed source link is unavailable, `sync` prunes nothing, so a broken link it would otherwise prune is reported as `broken symlink kept while a source link is unavailable` with a warning instead of an error. `sync` removes it once the link is back.
 
-If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`.
+If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`. For agents or extras files, run `skillshare sync agents --force` or `skillshare sync extras --force` instead. If it says `which cannot be read`, check the folder's permissions and its drive, then run `skillshare sync`; `--force` keeps those links too.
 
 If the line says `broken link skillshare did not create, kept` instead, the link points outside the source and the manifest does not record it, so another tool or you made it. `sync` keeps it, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Delete the link yourself if it is stale. A broken link under a name the manifest does record is reported as a broken symlink once no skill in the source uses that name, because `sync` prunes it.
 
@@ -419,7 +423,16 @@ A `nix profile` install gets `nix profile upgrade skillshare` as its Next line. 
 
 A uv, pipx or pip install gets its installer's command as its Next line, such as `uv tool upgrade skillshare-cli`.
 
+## Exit Codes
+
+| Condition | Exit Code |
+|-----------|-----------|
+| All checks pass (or warnings only) | `0` |
+| Any check has `error` status | `1` |
+
 ## JSON Output
+
+In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The JSON check is `config_unknown_keys`.
 
 Use `--json` for machine-readable output in CI pipelines and automation:
 
@@ -446,13 +459,6 @@ Check statuses: `pass`, `warning`, `error`, `info`. The `info` status is used fo
 Some warning checks (e.g. `shared_target_paths`, `cross_target_discovery`) also include an optional `suggestions` array with actionable remediation steps. The field is omitted when there is nothing to suggest.
 
 `cross_target_discovery` also lists its overlaps in an optional `overlaps` array, one entry per folder a target also reads: `scanner`, the writers in `targets`, `path`, the `skills` it loads from there, `unknown` when those cannot be told, `turn_off_skills` when turning the scanner's skill sync off loses none of its skills, and `skip_var` when an environment variable makes its tool skip the folder. Its last `details` lines describe the same overlaps, one each.
-
-### Exit Codes
-
-| Condition | Exit Code |
-|-----------|-----------|
-| All checks pass (or warnings only) | `0` |
-| Any check has `error` status | `1` |
 
 ### CI Example
 
