@@ -180,3 +180,19 @@ func TestProjectValidateExtras_DirectoryOwnership(t *testing.T) {
 		t.Fatalf("ordinary shared directory: %v", err)
 	}
 }
+
+func TestGlobalExtraSourceRequiresAbsolutePath(t *testing.T) {
+	root := t.TempDir()
+	cfg := Config{Source: root, Extras: []ExtraConfig{{
+		Name: "rules", Source: "./rules", Targets: []ExtraTargetConfig{{Path: filepath.Join(root, "target")}},
+	}}}
+	if _, _, err := ValidateConfigForSync(&cfg); err == nil || !strings.Contains(err.Error(), "rules") || !strings.Contains(err.Error(), "absolute") {
+		t.Fatalf("sync should reject a cwd-dependent source, got %v", err)
+	}
+	for _, source := range []string{"", filepath.Join(root, "rules")} {
+		cfg.Extras[0].Source = source
+		if err := cfg.ValidateExtras(); err != nil {
+			t.Fatalf("valid global source %q: %v", source, err)
+		}
+	}
+}
