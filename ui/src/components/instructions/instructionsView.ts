@@ -1,5 +1,4 @@
 import { EXTRA_STATUS } from '../extras/extraStatus';
-import { leavesProject } from '../extras/projectExtras';
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
 import { plural } from '../../i18n';
@@ -500,7 +499,7 @@ export type LocationHint =
   | 'gooseLink'
   | 'import';
 
-/** The one line under a location row: a problem first, else what import leaves in the file. In a project, Goose follows a link that stays inside it. */
+/** The one line under a location row: a problem first, else what import leaves in the file. In a project, Goose follows a link that stays inside it, and sync warns about one that does not. */
 export function locationHint(l: InstructionLocation, project = false): LocationHint | null {
   if (l.reason === 'folder_link') return 'folderLink';
   if (l.reason === 'directory') return 'directory';
@@ -509,8 +508,7 @@ export function locationHint(l: InstructionLocation, project = false): LocationH
   if (l.status === 'modified') return null;
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
-  const leaves = !project || leavesProject(l.path);
-  if (leaves && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
+  if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
 }
 

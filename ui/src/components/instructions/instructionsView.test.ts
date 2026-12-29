@@ -238,7 +238,7 @@ describe('connect and restore plans', () => {
     expect(def('/h/goose/AGENTS.md')).toBe('symlink');
   });
 
-  it('warns about a linked Goose location, unless the link stays in the project', () => {
+  it('warns about a linked Goose location, except in a project', () => {
     const goose: InstructionLocation = {
       path: '/h/g',
       file: '/h/g/.goosehints',
@@ -247,8 +247,10 @@ describe('connect and restore plans', () => {
     };
     expect(locationHint(goose)).toBe('gooseLink');
     expect(locationHint({ ...goose, mode: 'copy' })).toBeNull();
-    expect(locationHint({ ...goose, path: './tools' }, true)).toBeNull();
-    expect(locationHint({ ...goose, path: '~/.config/goose' }, true)).toBe('gooseLink');
+    // What the CLI stores for a link; the type does not list it.
+    expect(locationHint({ ...goose, mode: 'merge' as never })).toBe('gooseLink');
+    // An absolute path can still be inside the project.
+    expect(locationHint(goose, true)).toBeNull();
   });
 
   it('warns about a Goose file set to a link, unless a sync is due first', () => {
