@@ -629,6 +629,8 @@ skillshare install https://github.com/org/private-skills.git --track
 
 token 會透過限定於該主機的 credential helper 傳給 git，因此不會出現在 `ps` 輸出等行程參數中。token 套用於某個主機期間，git 不會向你自己的 credential helper 或鑰匙圈查詢該主機，也不會在其中儲存任何內容。
 
+不要把 token 寫在 URL 裡。專案的 `config.yaml` 與 `skills.lock.json`，以及 [`hub index`](./hub.md) 產生的索引，都不會寫入來源 URL 的登入資料，因此隊友需要自己有該 repo 的存取權限。用登入資料安裝的那台機器會保留它供更新使用：存在安裝記錄（`.metadata.json`），以及 tracked repo 的 clone 裡；`skillshare push` 會攜帶 global 的記錄。v0.38.10 及更早的版本也會把登入資料寫進專案檔案和索引。重新執行 `hub index` 即可得到乾淨的索引。專案中既有的項目會保留登入資料，直到你移除為止，因為隊友可能靠它安裝：[`skillshare doctor -p`](./doctor.md) 會列出這些項目。請從兩個檔案的 URL 中移除；已經 commit 的 token 請一併撤銷。
+
 官方 token 文件：
 - GitHub：[Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab：[Token overview](https://docs.gitlab.com/security/tokens/)

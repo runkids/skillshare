@@ -144,7 +144,7 @@ func (p *ProjectAgents) rebuild(store *install.MetadataStore) error {
 		entry := states[name].Entry
 		ours := entry.Tracked && slices.Contains(ignored, name) || !entry.Tracked && !states[name].Edited
 		if ours && !p.lists(name) && canDeclare(entry) {
-			p.declare(name, install.DeclaredAgentSource(entry), entry.Tracked, entry.Branch)
+			p.declare(name, install.DeclaredSource(entry.Source), entry.Tracked, entry.Branch)
 			p.Restored = append(p.Restored, name)
 		}
 	}
@@ -212,7 +212,7 @@ func (p *ProjectAgents) Reconcile(named ...string) error {
 	changed := len(p.Restored) > 0
 	for _, name := range slices.Sorted(maps.Keys(now)) {
 		entry, was := now[name].Entry, p.before[name].Entry
-		source := install.DeclaredAgentSource(entry)
+		source := install.DeclaredSource(entry.Source)
 		i := slices.IndexFunc(p.cfg.Agents, func(a ResourceEntry) bool { return a.FullName() == name })
 		switch {
 		case i < 0:
@@ -283,7 +283,7 @@ func (p *ProjectAgents) writeLock(now map[string]install.AgentState) error {
 		name := a.FullName()
 		prev, pinned := p.lock.Pin(name, a.Source, a.Branch)
 		state, here := now[name]
-		if here && (install.DeclaredAgentSource(state.Entry) != a.Source || state.Entry.Branch != a.Branch) {
+		if here && (install.DeclaredSource(state.Entry.Source) != a.Source || state.Entry.Branch != a.Branch) {
 			here = false // another copy than the config asks for
 		}
 		was, known := p.before[name]

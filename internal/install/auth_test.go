@@ -624,3 +624,43 @@ func TestRedactRepoURL(t *testing.T) {
 		})
 	}
 }
+
+func TestDeclaredSource(t *testing.T) {
+	for source, want := range map[string]string{
+		"https://user:s3cret@example.com/o/r.git/skills/x": "https://example.com/o/r.git/skills/x",
+		"https://ghp_token@github.com/o/r/tree/main/x":     "https://github.com/o/r/tree/main/x",
+		"github.com/o/r/x":                                   "github.com/o/r/x",
+		"git@github.com:o/r.git//x":                          "git@github.com:o/r.git//x",
+		"ssh://git@example.com/o/r.git//x":                   "ssh://git@example.com/o/r.git//x",
+		"https://example.com/skills.tar.gz#skill=x":          "https://example.com/skills.tar.gz#skill=x",
+		"https://user:s3cret@example.com/skills.zip#skill=x": "https://example.com/skills.zip#skill=x",
+		"https://example.com/o/r.git/skills/c#/lint":         "https://example.com/o/r.git/skills/c#/lint",
+		"https://u:p#1@example.com/o/r.git/what?/x":          "https://example.com/o/r.git/what?/x",
+		"user:s3cret@example.com/o/r/c#/x":                   "example.com/o/r/c#/x",
+		"file:///home/me/C#/repo//x":                         "file:///home/me/C#/repo//x",
+		"~/notes#1/x":                                        "~/notes#1/x",
+	} {
+		if got := DeclaredSource(source); got != want {
+			t.Errorf("DeclaredSource(%q) = %q, want %q", source, got, want)
+		}
+	}
+}
+
+func TestWithRecordedLogin(t *testing.T) {
+	const clean, login = "https://example.com/o/r.git", "https://user:s3cret@example.com/o/r.git"
+	entry := &MetadataEntry{Source: login}
+	for name, tt := range map[string]struct {
+		declared string
+		entry    *MetadataEntry
+		want     string
+	}{
+		"left out by the config": {clean, entry, login},
+		"another source":         {"https://example.com/o/other.git", entry, "https://example.com/o/other.git"},
+		"the config has its own": {"https://ci:token@example.com/o/r.git", entry, "https://ci:token@example.com/o/r.git"},
+		"no record":              {clean, nil, clean},
+	} {
+		if got := withRecordedLogin(tt.declared, tt.entry); got != tt.want {
+			t.Errorf("%s: got %q, want %q", name, got, tt.want)
+		}
+	}
+}

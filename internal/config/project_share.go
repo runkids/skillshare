@@ -67,14 +67,18 @@ func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.Metadat
 		}
 		dir := filepath.Join(sourcePath, filepath.FromSlash(name))
 		path, inProject := pathInProject(projectRoot, dir)
-		declared := !configIsLocal && slices.ContainsFunc(cfg.Skills, func(s SkillEntry) bool {
+		at := slices.IndexFunc(cfg.Skills, func(s SkillEntry) bool {
 			return s.EffectiveKind() == "skill" && s.FullName() == name
 		})
+		declared := !configIsLocal && at >= 0
 		switch {
 		case declared && localRepoURL.MatchString(entry.Source):
 			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, uninstall it and install it from a URL they can reach.", name))
 		case declared && !installedFromThisMachine(entry):
 			// install -p fetches it.
+			if cfg.Skills[at].Source != entry.Source && cfg.Skills[at].Source == install.DeclaredSource(entry.Source) {
+				warnings = append(warnings, fmt.Sprintf("config.yaml leaves out the login in the URL of %s, so teammates need their own access to that repository.", name))
+			}
 		case configIsLocal && entry.Tracked:
 			warnings = append(warnings, name+" stays on this machine: config.yaml is not shared here, and a tracked repo cannot be committed. To share its skills, uninstall it and install it without --track.")
 		case !inProject:

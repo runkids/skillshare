@@ -629,6 +629,8 @@ skillshare install https://github.com/org/private-skills.git --track
 
 token はホスト単位の credential helper を通じて git に渡されるため、`ps` の出力などのプロセス引数には現れません。token がホストに適用されている間、git はそのホストについて自分の credential helper やキーチェーンに問い合わせず、何も保存しません。
 
+トークンを URL に含めないでください。プロジェクトの `config.yaml` と `skills.lock.json`、および [`hub index`](./hub.md) が書き出すインデックスには、ソース URL のログイン情報は書き込まれません。そのため、チームメイトは自分自身のアクセス権が必要です。ログイン情報付きでインストールしたマシンは、更新のためにそれをインストール記録（`.metadata.json`）と tracked repo のクローンに保持し、グローバルの記録は `skillshare push` で運ばれます。v0.38.10 までのバージョンは、プロジェクトのファイルとインデックスにもログイン情報を書き込んでいました。インデックスは `hub index` を再実行すればログイン情報なしで作り直されます。プロジェクトの既存の項目は、チームメイトがそれでインストールしている可能性があるため、取り除くまでログイン情報を保持します。該当する項目は [`skillshare doctor -p`](./doctor.md) が一覧表示します。両方のファイルの URL から取り除き、コミット済みのトークンは失効させてください。
+
 公式のトークンドキュメント:
 - GitHub: [Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Token overview](https://docs.gitlab.com/security/tokens/)

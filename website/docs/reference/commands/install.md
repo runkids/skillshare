@@ -638,6 +638,8 @@ Platform-specific variables take priority over `SKILLSHARE_GIT_TOKEN`.
 
 The token reaches git through a credential helper scoped to the host, so it never appears in process arguments such as `ps` output. While a token applies to a host, git does not ask your own credential helper or keychain for that host and stores nothing there.
 
+Keep the token out of the URL itself. A project's `config.yaml` and `skills.lock.json`, and the index that [`hub index`](./hub.md) writes, leave out the login of a source URL, so teammates need their own access to the repository. The machine that installed with the login keeps it for updates, in the install record (`.metadata.json`) and in the clone of a tracked repo; `skillshare push` carries the global record. Up to v0.38.10 the project files and the index held the login too. Run `hub index` again for a clean index. Entries already in a project keep the login until you take it out, since teammates may install with it: [`skillshare doctor -p`](./doctor.md) lists them. Take it out of the URL in both files, and revoke a token that was committed.
+
 Official token documentation:
 - GitHub: [Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Token overview](https://docs.gitlab.com/security/tokens/)

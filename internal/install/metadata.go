@@ -287,7 +287,7 @@ func (e *MetadataEntry) hasRemoteFileHashes() bool {
 // MatchesDeclaration reports whether this plain-skill record still installs
 // what skill declares, so a moved copy of it can stand in for skill.
 func (e *MetadataEntry) MatchesDeclaration(skill SkillEntryDTO) bool {
-	return !e.Tracked && !skill.Tracked && e.Source == skill.Source && e.Branch == skill.Branch
+	return !e.Tracked && !skill.Tracked && SameSource(e.Source, skill.Source) && e.Branch == skill.Branch
 }
 
 // MoveEntry re-keys the entry at oldKey to newKey, with its accepted audit

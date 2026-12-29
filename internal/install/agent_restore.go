@@ -29,14 +29,13 @@ func RecordTrackedAgentRepo(agentsDir, rel string, source *Source, existed bool)
 	if existed && store.Has(rel) {
 		return nil
 	}
-	raw, _ := RedactRepoURL(source.Raw)
 	// A repo that was there, or was updated, may be on another branch than the
 	// one asked for. A fresh clone of a tag is on none.
 	branch, dir := source.Branch, filepath.Join(agentsDir, filepath.FromSlash(rel))
 	if at, err := currentBranch(dir); err == nil && at != branch && (existed || at != "HEAD") {
 		branch = nonDefaultBranch(dir)
 	}
-	store.Set(rel, trackedAgentEntry(rel, raw, branch))
+	store.Set(rel, trackedAgentEntry(rel, DeclaredSource(source.Raw), branch))
 	return store.Save(agentsDir)
 }
 
@@ -95,8 +94,7 @@ func AdoptTrackedAgentReposIn(store *MetadataStore, agentsDir string, readOnly b
 		if len(sparseCheckoutPaths(dir)) > 0 {
 			continue
 		}
-		clean, _ := RedactRepoURL(origin)
-		store.Set(rel, trackedAgentEntry(rel, clean, nonDefaultBranch(dir)))
+		store.Set(rel, trackedAgentEntry(rel, DeclaredSource(origin), nonDefaultBranch(dir)))
 		changed = true
 	}
 	if !changed || readOnly {

@@ -14,6 +14,7 @@ func TestLockFrozen(t *testing.T) {
 		"moved":    {Source: "src/old", Commit: sha},
 		"nocommit": {Source: "src/nc"},
 		"short":    {Source: "src/short", Commit: "abc123"},
+		"login":    {Source: "https://user:s3cret@example.com/o/r.git", Commit: sha},
 	}}
 	tests := []struct {
 		name, source string
@@ -24,6 +25,7 @@ func TestLockFrozen(t *testing.T) {
 		{"moved", "src/new", FrozenSourceDiffers},
 		{"nocommit", "src/nc", FrozenNoCommit},
 		{"short", "src/short", FrozenNoCommit},
+		{"login", "https://example.com/o/r.git", FrozenMatch},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

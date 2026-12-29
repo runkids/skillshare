@@ -20,19 +20,9 @@ import (
 // versions. .metadata.json stays on each machine, so on a teammate's machine the
 // records below come from those two files.
 
-// DeclaredAgentSource is what a project config writes for entry: its source
-// without a login. The config is committed; the record keeps what was typed.
-func DeclaredAgentSource(entry *MetadataEntry) string {
-	if entry.IsArchive() {
-		return entry.Source
-	}
-	clean, _ := RedactRepoURL(entry.Source)
-	return clean
-}
-
 // declares reports whether entry is a record of what d asks for.
 func declares(d SkillEntryDTO, entry *MetadataEntry) bool {
-	return entry.Tracked == d.Tracked && DeclaredAgentSource(entry) == d.Source && entry.Branch == d.Branch
+	return entry.Tracked == d.Tracked && DeclaredSource(entry.Source) == d.Source && entry.Branch == d.Branch
 }
 
 // checkDeclaredAgent refuses a name that no install writes: a config comes from
@@ -213,15 +203,14 @@ func checkRepoOrigin(dir, name string, entry *MetadataEntry, opts ParseOptions) 
 		return nil
 	}
 	origin := getRemoteURL(dir)
-	if origin == "" || repoURLsMatch(source.CloneURL, origin) {
+	if origin == "" || CloneURLKey(source.CloneURL) == CloneURLKey(origin) {
 		return nil
 	}
-	from, _ := RedactRepoURL(origin)
 	at := "--name " + path.Base(name)
 	if group := GroupOf(name); group != "" {
 		at += " --into " + group
 	}
-	return fmt.Errorf("this copy comes from %s, not from %s as config.yaml says; to replace it, install that source with --track --kind agent %s --force", from, DeclaredAgentSource(entry), at)
+	return fmt.Errorf("this copy comes from %s, not from %s as config.yaml says; to replace it, install that source with --track --kind agent %s --force", DeclaredSource(origin), DeclaredSource(entry.Source), at)
 }
 
 // sameNamed returns the first of files with the base name of name that taken

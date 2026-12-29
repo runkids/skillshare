@@ -231,6 +231,8 @@ Metadata lúc chạy (dấu thời gian cài đặt, hash file, SHA commit) đư
 }
 ```
 
+Skillshare không ghi thông tin đăng nhập của URL nguồn vào cả hai tệp, nên đồng đội cần có [quyền truy cập riêng](/docs/reference/commands/install#private-repositories) vào repo riêng tư.
+
 File được viết hộ bạn. Bạn không bao giờ sửa nó:
 
 | Lệnh | Ảnh hưởng tới lockfile |

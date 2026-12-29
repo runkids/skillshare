@@ -535,6 +535,7 @@
   "doctor.check.git_status": "Git-Status",
   "doctor.check.skill_integrity": "Skill-Integrität",
   "doctor.check.lockfile": "Lockfile",
+  "doctor.check.source_logins": "Anmeldedaten in Quellen",
   "doctor.check.skill_targets_field": "Ziel-Referenzen",
   "doctor.check.skill_version": "Skill-Version",
   "doctor.check.skillignore": "Skillignore",

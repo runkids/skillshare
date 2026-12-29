@@ -33,7 +33,7 @@ func (l *Lock) Frozen(name, source string) (LockEntry, FrozenStatus) {
 	switch {
 	case !found:
 		return pin, FrozenNotLocked
-	case pin.Source != source:
+	case !SameSource(pin.Source, source):
 		return pin, FrozenSourceDiffers
 	case l.CommitFor(name, source) == "":
 		return pin, FrozenNoCommit

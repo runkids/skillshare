@@ -238,7 +238,7 @@ func TestDraftCandidatesKeepInstalledRef(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, "_team", ".git"), 0755)
 	os.WriteFile(filepath.Join(root, ".metadata.json"), []byte(`{"version":1,"entries":{
 		"review":{"source":"acme/repo","subdir":"skills/review","branch":"v1.2.0"},
-		"_team":{"source":"github.com/acme/team/tree/release/2","tracked":true,"branch":"release/2"}}}`), 0644)
+		"_team":{"source":"https://user:s3cret@github.com/acme/team","tracked":true,"branch":"release/2"}}}`), 0644)
 	entries, err := DraftCandidates(root)
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("candidates: %v %#v", err, entries)

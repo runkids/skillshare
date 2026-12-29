@@ -629,6 +629,8 @@ skillshare install https://github.com/org/private-skills.git --track
 
 token은 호스트 범위의 credential helper를 통해 git에 전달되므로 `ps` 출력 같은 프로세스 인자에 나타나지 않습니다. 호스트에 token이 적용되는 동안 git은 해당 호스트에 대해 사용자의 credential helper나 키체인에 묻지 않으며 아무것도 저장하지 않습니다.
 
+URL 자체에 token을 넣지 마세요. project의 `config.yaml`과 `skills.lock.json`, 그리고 [`hub index`](./hub.md)가 만드는 인덱스에는 소스 URL의 로그인 정보가 기록되지 않으므로, 팀원에게는 해당 저장소에 대한 자신의 접근 권한이 필요합니다. 로그인 정보로 설치한 머신은 업데이트를 위해 이를 설치 기록(`.metadata.json`)과 tracked repo의 clone에 보관하며, global 기록은 `skillshare push`로 함께 옮겨집니다. v0.38.10까지의 버전은 project 파일과 인덱스에도 로그인 정보를 기록했습니다. 인덱스는 `hub index`를 다시 실행하면 로그인 정보 없이 만들어집니다. project에 이미 있는 항목은 팀원이 그 정보로 설치할 수 있으므로 직접 지울 때까지 로그인 정보를 유지합니다. 해당 항목은 [`skillshare doctor -p`](./doctor.md)가 나열합니다. 두 파일의 URL에서 지우고, 이미 커밋한 token은 폐기하세요.
+
 공식 토큰 문서:
 - GitHub: [Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Token overview](https://docs.gitlab.com/security/tokens/)

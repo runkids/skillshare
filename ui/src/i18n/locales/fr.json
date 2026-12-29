@@ -522,6 +522,7 @@
   "doctor.check.git_status": "Statut Git",
   "doctor.check.skill_integrity": "Intégrité des skills",
   "doctor.check.lockfile": "Fichier de verrouillage",
+  "doctor.check.source_logins": "Identifiants dans les sources",
   "doctor.check.skill_targets_field": "Références de cibles",
   "doctor.check.skill_version": "Version des skills",
   "doctor.check.skillignore": "Skillignore",

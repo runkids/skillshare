@@ -2,6 +2,7 @@ package install
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -294,5 +295,22 @@ func TestDeclaredAgents_NamesAFileElsewhere(t *testing.T) {
 	agents, _, err := DeclaredAgents(NewMetadataStore(), dir, []SkillEntryDTO{{Name: "one", Source: "github.com/o/r/one.md"}}, &AgentLock{}, ParseOptions{})
 	if err != nil || len(agents) != 1 || agents[0].MovedTo != "team/one" {
 		t.Errorf("agents = %+v, %v, want team/one named", agents, err)
+	}
+}
+
+// The clone keeps the login that config.yaml leaves out.
+func TestCheckRepoOrigin_IgnoresLogin(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://user:s3cret@example.com/o/r.git"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	if err := checkRepoOrigin(dir, "_r", &MetadataEntry{Source: "https://example.com/o/r.git"}, ParseOptions{}); err != nil {
+		t.Errorf("the same repository is refused: %v", err)
+	}
+	err := checkRepoOrigin(dir, "_r", &MetadataEntry{Source: "https://example.com/o/other.git"}, ParseOptions{})
+	if err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("another repository: got %v, want an error without the login", err)
 	}
 }

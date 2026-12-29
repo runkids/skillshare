@@ -230,6 +230,8 @@ skills:
 }
 ```
 
+Skillshare 不會把來源 URL 的登入資料寫進這兩個檔案，因此隊友需要[自己有權限](/docs/reference/commands/install#private-repositories)存取私有 repo。
+
 這個檔案是自動幫你寫入的，你永遠不需要自己編輯它：
 
 | 指令 | 對 lockfile 的影響 |

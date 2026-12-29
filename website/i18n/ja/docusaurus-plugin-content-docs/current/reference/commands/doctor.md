@@ -126,6 +126,7 @@ Version
 | Agents link | agents source 直下にあり、フォルダーまたは存在しない場所を指すシンボリックリンクまたは Windows ジャンクションごとに 1 行。info として `not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) は agents には適用されません。名前が `*.md` のリンクは agent として数えられ、行は表示されません。`--json` でのチェック名は `agents_source_links` |
 | Leftovers | 該当するものがある場合のみ表示。install、update、`collect` が中断したときに skills source に残った、隠しフォルダー `.skillshare-*` です。skill としては一覧に出ず、`commit`、`push`、`pull` でも対象外になります。Doctor は削除せず、ゴミ箱へ移す `skillshare uninstall <folder>` を提案します。その skill の唯一のコピーである場合は、フォルダー名を元に戻すよう提案します。`--json` でのチェック名は `leftover_folders` |
 | Lockfile | プロジェクトモードのみ。マージコンフリクトの後など、`.skillshare/skills.lock.json` を読み取れない場合にだけエラーとして表示します。`--json` でのチェック名は `lockfile` |
+| Source logins | プロジェクトモードのみ。`config.yaml` または `.skillshare/skills.lock.json` のソース URL にログイン情報が含まれる場合にだけ表示します（v0.38.10 までのバージョンが書き込んだもの）。該当する項目を示す警告です。各ファイルの URL からログイン情報を取り除き、パスワードやトークンをコミット済みの場合は失効させてください。`--json` でのチェック名は `source_logins` |
 | Agents | プロジェクトモードのみ。問題がある場合にだけ表示します。`.skillshare/agents.lock.json` を読み取れない場合はエラー、`.skillshare/agents/.gitignore` に名前があるのに `config.yaml` にはない tracked agent repo がここにインストールされていない場合は警告です。`--json` でのチェック名は `project_agents` |
 | Links | システムがシンボリックリンクを作成できること |
 | Git | [`git_root`](./commit.md#git-root-scope) が選ぶフォルダーのリポジトリの状態と remote の設定。`commit` と `push` が拒否する状態を警告します。`git_root` の値が無効な場合、リポジトリが別のフォルダーにある場合、ignore 対象でも submodule でもないサブフォルダーが独自の `.git` を持つ場合です |

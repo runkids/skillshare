@@ -76,7 +76,7 @@ func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Reque
 	}
 	for _, a := range agents {
 		if !a.Present && a.MovedTo == "" {
-			entries = append(entries, configEntryInfo{Kind: "agent", Name: a.Name, Source: install.DeclaredAgentSource(a.Entry), Tracked: a.Entry.Tracked, Branch: a.Entry.Branch})
+			entries = append(entries, configEntryInfo{Kind: "agent", Name: a.Name, Source: install.DeclaredSource(a.Entry.Source), Tracked: a.Entry.Tracked, Branch: a.Entry.Branch})
 		}
 	}
 	file := ".metadata.json"

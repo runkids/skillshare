@@ -126,6 +126,7 @@ Version
 | Agents link | agents source 第一層中，指向資料夾或不存在位置的每個 symlink 或 Windows junction 各一行：info，`not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) 不適用於 agents。名稱為 `*.md` 的連結會算成 agent，不會顯示這一行。在 `--json` 中，檢查名稱為 `agents_source_links` |
 | Leftovers | 只在有殘留時顯示：安裝、更新或 `collect` 中斷後，留在 skills source 的隱藏 `.skillshare-*` 資料夾。它們不會被列為 skill，`commit`、`push` 和 `pull` 也會略過。Doctor 不會刪除它們，而是建議執行 `skillshare uninstall <folder>` 移到垃圾桶；如果那是該 skill 僅存的一份，則建議把資料夾改回原名。在 `--json` 中，這項檢查是 `leftover_folders` |
 | Lockfile | 僅限 project 模式：只在無法讀取 `.skillshare/skills.lock.json` 時顯示，例如合併衝突之後，並視為錯誤。在 `--json` 中，這項檢查是 `lockfile` |
+| Source logins | 僅限 project 模式：只在 `config.yaml` 或 `.skillshare/skills.lock.json` 的來源 URL 含有登入資料時顯示，v0.38.10 及更早的版本會這樣寫入。這是警告，會列出相關項目：請從各檔案的 URL 中移除登入資料；若密碼或 token 已經 commit，請一併撤銷。在 `--json` 中，這項檢查是 `source_logins` |
 | Agents | 僅限 project 模式，只在有問題時顯示：無法讀取 `.skillshare/agents.lock.json` 時為錯誤；`.skillshare/agents/.gitignore` 中有列出但 `config.yaml` 中沒有的 tracked agent repo，如果本機未安裝則為警告。在 `--json` 中，這項檢查是 `project_agents` |
 | Links | 系統可以建立 symlinks |
 | Git | [`git_root`](./commit.md#git-root-scope) 所選資料夾的 repository 狀態與 remote 設定。遇到 `commit` 與 `push` 會拒絕的情況時會警告：`git_root` 的值無效、repository 在其他資料夾，或有自己的 `.git` 的子資料夾既未被 ignore 也不是 submodule |

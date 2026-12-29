@@ -232,6 +232,8 @@ skills:
 }
 ```
 
+Skillshare는 소스 URL의 로그인 정보를 두 파일에 기록하지 않으므로, 비공개 저장소에는 팀원이 [자신의 접근 권한](/docs/reference/commands/install#private-repositories)을 갖고 있어야 합니다.
+
 이 파일은 자동으로 작성됩니다. 직접 편집할 일은 없습니다:
 
 | Command | Lockfile에 대한 효과 |

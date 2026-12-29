@@ -636,6 +636,8 @@ Biến riêng theo nền tảng được ưu tiên hơn `SKILLSHARE_GIT_TOKEN`.
 
 Token tới git qua trình trợ giúp thông tin xác thực theo phạm vi máy chủ, vì vậy nó không bao giờ xuất hiện trong đối số tiến trình như đầu ra `ps`. Trong khi token áp dụng cho một máy chủ, git không hỏi trình trợ giúp thông tin xác thực hoặc keychain của riêng bạn cho máy chủ đó và không lưu gì ở đó.
 
+Đừng đặt token ngay trong URL. `config.yaml` và `skills.lock.json` của dự án, cũng như chỉ mục mà [`hub index`](./hub.md) ghi ra, không chứa thông tin đăng nhập của URL nguồn, nên đồng đội cần có quyền truy cập riêng vào repo. Máy đã cài bằng thông tin đăng nhập giữ lại nó để cập nhật, trong bản ghi cài đặt (`.metadata.json`) và trong bản clone của tracked repo; `skillshare push` mang theo bản ghi global. Đến v0.38.10, các tệp dự án và chỉ mục cũng chứa thông tin đăng nhập. Chạy lại `hub index` để có chỉ mục sạch. Các mục đã có trong dự án giữ thông tin đăng nhập cho đến khi bạn xóa, vì đồng đội có thể đang cài bằng nó: [`skillshare doctor -p`](./doctor.md) liệt kê các mục đó. Hãy xóa nó khỏi URL trong cả hai tệp và thu hồi token đã được commit.
+
 Tài liệu token chính thức:
 - GitHub: [Quản lý token truy cập cá nhân của bạn](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Tổng quan token](https://docs.gitlab.com/security/tokens/)

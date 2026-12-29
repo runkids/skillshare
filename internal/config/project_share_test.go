@@ -41,6 +41,8 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 		"folder declared by hand":       {declared: local, byHand: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantIgnored: true, wantWarning: "path of this machine"},
 		"repository on this machine":    {entry: install.MetadataEntry{Source: "file:///home/me/x", Type: "git"}, wantDeclared: "file:///home/me/x", wantIgnored: true, wantWarning: "a URL they can reach"},
 		"repository on this drive":      {entry: install.MetadataEntry{Source: "file://C:/me/x", Type: "git"}, wantDeclared: "file://C:/me/x", wantIgnored: true, wantWarning: "a URL they can reach"},
+		"remote with a login":           {entry: install.MetadataEntry{Source: "https://user:s3cret@example.com/x.git", Type: "git"}, wantDeclared: "https://example.com/x.git", wantIgnored: true, wantWarning: "their own access"},
+		"login written before":          {declared: "https://user:s3cret@example.com/x.git", entry: install.MetadataEntry{Source: "https://user:s3cret@example.com/x.git", Type: "git"}, wantDeclared: "https://user:s3cret@example.com/x.git", wantIgnored: true},
 		"repository on a server":        {entry: install.MetadataEntry{Source: "file://server/team/x", Type: "git"}, wantDeclared: "file://server/team/x", wantIgnored: true},
 		"outside the project":           {outside: true, committed: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantDeclared: remote},
 		"folder, outside the project":   {outside: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantWarning: "outside the project"},
