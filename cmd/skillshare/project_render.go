@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -173,7 +174,7 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 	}
 	printSyncFolderConflicts(synced.FolderConflicts, synced.PathOverlap, false, targets, managed)
 	for _, row := range synced.Results {
-		ui.Row(ui.MarkOK, row.Target, fmt.Sprintf("%d linked, %d updated, %d skipped, %d pruned", len(row.Linked), len(row.Updated), len(row.Skipped), len(row.Pruned)), ui.RowWidth(row.Target))
+		ui.Row(ui.MarkOK, row.Target, fmt.Sprintf("%d %s, %d updated, %d skipped, %d pruned", len(row.Linked), projectSyncVerb(expanded, row.Target), len(row.Updated), len(row.Skipped), len(row.Pruned)), ui.RowWidth(row.Target))
 	}
 	for _, failure := range synced.Failed {
 		ui.Row(ui.MarkFail, failure.Target, failure.Error, ui.RowWidth(failure.Target))
@@ -189,6 +190,32 @@ func renderProjectSync(synced *projectSyncRun, expanded *config.Config) {
 			}
 			ui.Row(ui.MarkOK, extra.Name, fmt.Sprintf("%s %d synced, %d skipped, %d pruned", shortenPath(t.Path), t.Synced, t.Skipped, t.Pruned), ui.RowWidth(extra.Name))
 		}
+	}
+}
+
+// projectSyncVerb is the word for what a target got in the project sync summary.
+// The row counts skills and agents together, so only the kinds synced there
+// decide it: "copied" when they all copy, "linked" when none does, and "synced"
+// when they differ.
+func projectSyncVerb(expanded *config.Config, target string) string {
+	if expanded == nil {
+		return "linked"
+	}
+	tc := expanded.Targets[target]
+	var copies []bool
+	if tc.WritesSkills() {
+		copies = append(copies, getTargetMode(tc.SkillsConfig().Mode, expanded.Mode) == "copy")
+	}
+	if ac := tc.AgentsConfig(); ac.Path != "" {
+		copies = append(copies, ssync.EffectiveAgentMode(ac.Mode) == "copy")
+	}
+	switch {
+	case !slices.Contains(copies, true):
+		return "linked"
+	case !slices.Contains(copies, false):
+		return "copied"
+	default:
+		return "synced"
 	}
 }
 
