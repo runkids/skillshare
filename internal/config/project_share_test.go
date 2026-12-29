@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/utils"
 )
 
 // Teammates get an installed skill from config.yaml or from its committed
@@ -39,6 +40,8 @@ func TestReconcileProjectInstall_SharesSkillWithTeammates(t *testing.T) {
 		"remote replaced by a folder":   {declared: remote, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantIgnored: true, wantWarning: "path of this machine"},
 		"folder declared by hand":       {declared: local, byHand: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantIgnored: true, wantWarning: "path of this machine"},
 		"repository on this machine":    {entry: install.MetadataEntry{Source: "file:///home/me/x", Type: "git"}, wantDeclared: "file:///home/me/x", wantIgnored: true, wantWarning: "a URL they can reach"},
+		"repository on this drive":      {entry: install.MetadataEntry{Source: "file://C:/me/x", Type: "git"}, wantDeclared: "file://C:/me/x", wantIgnored: true, wantWarning: "a URL they can reach"},
+		"repository on a server":        {entry: install.MetadataEntry{Source: "file://server/team/x", Type: "git"}, wantDeclared: "file://server/team/x", wantIgnored: true},
 		"outside the project":           {outside: true, committed: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantDeclared: remote},
 		"folder, outside the project":   {outside: true, entry: install.MetadataEntry{Source: local, Type: "local"}, wantDeclared: local, wantWarning: "outside the project"},
 		"declared, committed, replaced": {declared: "github.com/acme/skills/old", committed: true, entry: install.MetadataEntry{Source: remote, Type: "github"}, wantDeclared: remote, wantIgnored: true},
@@ -200,7 +203,7 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantInWarn := strings.ReplaceAll(tt.wantInWarn, "ROOT/.gitignore", filepath.Join(top, ".gitignore"))
+			wantInWarn := strings.ReplaceAll(tt.wantInWarn, "ROOT/.gitignore", utils.FoldHomePath(filepath.Join(top, ".gitignore")))
 			if got := strings.Join(warnings, " "); (got == "") != (wantInWarn == "") || !strings.Contains(got, wantInWarn) {
 				t.Errorf("warnings = %q, want %q", got, tt.wantInWarn)
 			}

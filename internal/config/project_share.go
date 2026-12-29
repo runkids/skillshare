@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -24,6 +25,10 @@ func ProjectConfigIsLocal(projectRoot string) bool {
 	local, err := install.GitignoreContains(filepath.Join(projectdir.Resolve(projectRoot), ".gitignore"), projectdir.ConfigFileName)
 	return err == nil && local
 }
+
+// localRepoURL matches a file:// URL of this machine, which on Windows may also
+// be written with two slashes (file://C:/repo). file://server/share is not one.
+var localRepoURL = regexp.MustCompile(`^file://(/|[A-Za-z]:)`)
 
 // installedFromThisMachine reports whether entry's source is an absolute path,
 // which teammates are not known to have. A path written relative to the project
@@ -66,7 +71,7 @@ func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.Metadat
 			return s.EffectiveKind() == "skill" && s.FullName() == name
 		})
 		switch {
-		case declared && strings.HasPrefix(entry.Source, "file:///"):
+		case declared && localRepoURL.MatchString(entry.Source):
 			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, uninstall it and install it from a URL they can reach.", name))
 		case declared && !installedFromThisMachine(entry):
 			// install -p fetches it.
