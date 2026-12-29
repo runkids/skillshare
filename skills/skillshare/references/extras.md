@@ -232,6 +232,12 @@ before removing the block. When a switch to `copy`, `merge` or `symlink` removes
 block from a regular file, sync warns and backs up the file first. Preview only
 warns. In a linked file, both stop and leave the edit in place.
 
+Restore points use absolute paths. Remove single-file extras that replace files
+before renaming a project folder. If sync or removal reports possible backups
+after a rename, check the listed paths. If the old path is correct and free,
+rename the folder back and retry removal. A matching relative path alone cannot
+prove which project owns a backup.
+
 The first sync records the target's attach-time state as its restore point
 (a file, a symlink, or no file), then replaces it. `extras remove` and
 `extras <name> --remove-target <path> --prune` put that state back; in `import`

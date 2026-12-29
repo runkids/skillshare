@@ -749,6 +749,7 @@ Rules:
   cuối cùng của nó từ chế độ `import`, bao gồm nội dung trống. Nếu nó chưa dùng `import`,
   nội dung trước khi đính kèm được dùng. Khối import được thêm vào, và một bản sao đã chỉnh sửa được
   giữ dưới dạng drift backup trước.
+- Điểm khôi phục dùng đường dẫn tuyệt đối. Trước khi đổi tên thư mục dự án, hãy gỡ các extra một tệp có tác dụng thay thế tệp. Nếu đã đổi tên trong cùng thư mục cha, quá trình đồng bộ và gỡ sẽ dừng khi bản sao chưa chỉnh sửa hoặc liên kết được quản lý có thể khớp với điểm khôi phục cũ. Hãy kiểm tra các bản sao lưu được liệt kê. Nếu đường dẫn cũ chính xác và chưa được dùng, hãy đổi lại tên thư mục rồi thử gỡ lần nữa. Skillshare không tự động khôi phục bản sao lưu của đường dẫn khác.
 - `extras remove` và `--remove-target --prune` restore từng file target: liên kết,
   bản sao, dòng import hoặc khối biến mất, và file hoặc symlink đã ở đó trước lần sync
   đầu tiên trở lại (hoặc không có file nào, nếu trước đó không có). Một target `modified` được giữ dưới dạng

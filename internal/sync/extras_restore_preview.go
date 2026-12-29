@@ -37,6 +37,9 @@ func PreviewRestoreExtraTarget(f ExtraFile) ExtraRestorePreview {
 // PreviewDetach uses previous when a batch already removed another managed
 // part of this file. The last removal can restore or delete the entire file.
 func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
+	if err := f.checkRenamedExtra(); err != nil {
+		return ExtraRestorePreview{}, err
+	}
 	dir := extraBackupDir(f.Target)
 	record, at := extraAttachRecord(f.Target)
 	p := ExtraRestorePreview{RecordedAt: at, Drift: hasExtraDriftSince(dir, at)}

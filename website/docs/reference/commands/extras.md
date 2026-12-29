@@ -752,6 +752,7 @@ Rules:
   own content from `import` mode, including empty content. If it has not used `import`,
   the pre-attach content is used. The import block is added, and an edited copy is
   kept as a drift backup first.
+- Restore points use absolute paths. Before renaming a project folder, remove single-file extras that replace files. If you already renamed it in the same parent directory, sync and removal stop when an unchanged copy or managed link matches a possible old restore point. Check the listed backups. If you recognize the old path and it is free, rename the folder back and retry removal. Skillshare never restores a different path’s backup automatically.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
   sync comes back (or no file, if there was none). A `modified` target is kept as a
