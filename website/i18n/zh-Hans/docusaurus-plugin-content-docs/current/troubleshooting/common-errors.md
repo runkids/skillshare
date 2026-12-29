@@ -678,7 +678,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**原因：** 你执行了 `skillshare sync`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而某些 Target 没有定义 agents 目录。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 内置了 agents 路径；其他 Target 会被跳过。
+**原因：** 你执行了 `skillshare sync --all`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而某些 Target 没有定义 agents 目录。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 内置了 agents 路径；其他 Target 会被跳过。
 
 **解决方式：**
 

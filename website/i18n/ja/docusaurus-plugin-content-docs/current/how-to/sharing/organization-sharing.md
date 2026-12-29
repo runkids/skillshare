@@ -318,8 +318,8 @@ your-org/org-shared/
 ```
 
 チームメンバーが `skillshare install github.com/your-org/org-shared --track` を実行すると、両方の
-ディレクトリが自動的に取り込まれます。`skillshare update --all` は両方を同期させ続け、
-`skillshare sync`（または `skillshare sync agents`）は [Agent に対応する Target](/docs/understand/agents#supported-targets)に Agent を反映します。
+ディレクトリが自動的に取り込まれます。`skillshare update --all` は Skill を、`skillshare update agents --all` は Agent を更新し、
+`skillshare sync agents`（または `skillshare sync --all`）は [Agent に対応する Target](/docs/understand/agents#supported-targets)に Agent を反映します。
 
 組織のリポジトリ内の `.agentignore` ファイルはディスク上で尊重されますが、通常は利用側の Source
 ルート（または `.agentignore.local`）に置くべきです。そうすれば、個々のマシンが上流のリポジトリを

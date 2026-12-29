@@ -75,7 +75,7 @@ git add .skillshare/agents/
 git commit -m "Add my-agent"
 ```
 
-`skillshare sync`(`agents` 없이)는 Skill과 Agent를 한 번에 동기화합니다. 파일을 삭제하지 않고 `.skillshare/agents/.agentignore`에 항목을 추가하려면 `skillshare disable my-agent --kind agent -p`를 사용하세요.
+기본 `skillshare sync`는 Skill만 동기화합니다. Skill, Agent, extras, MCP, hooks를 함께 동기화하려면 `skillshare sync --all`을 사용하세요(plugin을 포함하려면 `--plugins` 추가). 파일을 삭제하지 않고 `.skillshare/agents/.agentignore`에 항목을 추가하려면 `skillshare disable my-agent --kind agent -p`를 사용하세요.
 
 ### 원격 Skill 설치
 

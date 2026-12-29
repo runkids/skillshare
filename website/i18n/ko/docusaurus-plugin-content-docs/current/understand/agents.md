@@ -137,8 +137,8 @@ Agent sync는 skill과 동일하게 세 가지 mode를 모두 지원합니다:
 사용자의 파일이나 agents source 밖을 가리키는 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 그것을 유지하고 `kept local agents`로 알립니다. `skillshare sync agents --force`로 교체할 수 있습니다. symlink mode에서는 다른 agents 폴더를 가리키는 링크도 똑같이 유지되며 `kept the agents folder as it is`로 알립니다. 가리키는 파일이 사라진 링크는 교체됩니다. `agents_source` 변경 등으로 agents source가 새 폴더로 옮겨지고 이전 폴더가 그대로 남아 있으면, 이전 폴더를 가리키는 링크도 사용자의 것으로 취급되므로 `sync agents --force`를 한 번 실행하세요. [Extension](/docs/understand/agents#extensions)은 다릅니다. agent를 변환하면 출력과 이름이 같은 항목을 덮어씁니다.
 
 ```bash
-# Sync everything (skills + agents)
-skillshare sync
+# Sync skills, agents, extras, MCP, and hooks
+skillshare sync --all
 
 # Sync agents only
 skillshare sync agents
@@ -274,7 +274,7 @@ agent로 범위를 좁히려면 대부분의 명령에서는 `agents` 위치 인
 | `install --kind agent` | `skillshare install repo --kind agent` | repo에서 agent만 설치 |
 | `install -a` | `skillshare install repo -a tutor` | 이름으로 특정 agent(들) 설치 |
 
-kind 필터가 없으면 명령은 skill과 agent **둘 다**에 대해 동작합니다.
+kind 필터가 없으면 위치 인자로 종류를 받는 명령(`list`, `check`, `audit`, `sync`, `collect`, `update`)은 기본적으로 **skill만** 대상으로 합니다 — skill과 agent 모두를 대상으로 하려면 `list`, `check`, `trash`, `backup`에 `--all`을 전달하고, skill, agent, extras, MCP, hooks를 함께 동기화하려면 `sync --all`을 사용하세요(plugin은 `--plugins`도 필요합니다). 반면에 `install`은 skill과 agent를 모두 자동 감지하고, `enable`/`disable`은 `--kind`를 생략하면 둘 다에 일치합니다.
 
 ---
 
@@ -315,7 +315,7 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync project agents
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Project agent source: `.skillshare/agents/`

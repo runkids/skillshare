@@ -74,7 +74,7 @@ agent만 변경했거나(또는 agent 지원 target에만 agent를 push하고 �
 skillshare sync agents
 ```
 
-`skillshare sync`는 skill과 agent를 한 번에 모두 실행합니다. agent 파일 형식 및 지원 target은 [Agent](/docs/understand/agents)를 참고하세요.
+기본 `skillshare sync`는 skill만 동기화합니다. skill, agent, extras, MCP, hooks를 함께 동기화하려면 `skillshare sync --all`을 사용하세요(plugin을 포함하려면 `--plugins` 추가). agent 파일 형식 및 지원 target은 [Agent](/docs/understand/agents)를 참고하세요.
 
 ---
 

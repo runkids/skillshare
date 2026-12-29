@@ -75,7 +75,7 @@ git add .skillshare/agents/
 git commit -m "Add my-agent"
 ```
 
-`skillshare sync`（不加 `agents`）會一次同步 skills 與 agents。使用 `skillshare disable my-agent --kind agent -p` 可以在 `.skillshare/agents/.agentignore` 中加入一筆項目，而不刪除檔案。
+直接執行 `skillshare sync` 僅會同步 skills；使用 `skillshare sync --all` 可一次同步 skills、agents、extras、MCP 與 hooks（加上 `--plugins` 可同時包含 plugins）。使用 `skillshare disable my-agent --kind agent -p` 可以在 `.skillshare/agents/.agentignore` 中加入一筆項目，而不刪除檔案。
 
 ### 安裝遠端 Skill
 

@@ -79,7 +79,7 @@ Khi bất kỳ AI CLI nào được phát hiện, `init` tự động đề xu�
 :::
 
 :::tip Đường dẫn source của agents
-Source của agents mặc định là `<source parent>/agents` (tức `~/.config/skillshare/agents/` với bản cài đặt mặc định). Đặt `agents_source:` trong `config.yaml` để ghi đè vị trí. Chế độ dự án luôn dùng `agents/` bên trong thư mục dự án và không tuân theo `agents_source`. [Các target nhận agent](/docs/understand/agents#supported-targets) tự động lấy agent khi bạn chạy `skillshare sync`.
+Source của agents mặc định là `<source parent>/agents` (tức `~/.config/skillshare/agents/` với bản cài đặt mặc định). Đặt `agents_source:` trong `config.yaml` để ghi đè vị trí. Chế độ dự án luôn dùng `agents/` bên trong thư mục dự án và không tuân theo `agents_source`. [Các target nhận agent](/docs/understand/agents#supported-targets) tự động lấy agent khi bạn chạy `skillshare sync agents` (hoặc `skillshare sync --all`).
 :::
 
 ## Chế độ dự án

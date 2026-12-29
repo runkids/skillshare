@@ -311,7 +311,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-Khi đồng đội chạy `skillshare install github.com/your-org/org-shared --track`, cả hai thư mục đều tự được nhận. `skillshare update --all` giữ cả hai được sync, và `skillshare sync` (hoặc `skillshare sync agents`) lan truyền agent tới [các target nhận agent](/docs/understand/agents#supported-targets).
+Khi đồng đội chạy `skillshare install github.com/your-org/org-shared --track`, cả hai thư mục đều tự được nhận. `skillshare update --all` cập nhật skill và `skillshare update agents --all` cập nhật agent, sau đó `skillshare sync agents` (hoặc `skillshare sync --all`) lan truyền agent tới [các target nhận agent](/docs/understand/agents#supported-targets).
 
 File `.agentignore` trong repo tổ chức được tôn trọng trên đĩa nhưng nhìn chung nên nằm ở thư mục gốc source của người dùng (hoặc `.agentignore.local`) để từng máy có thể từ chối mà không sửa repo thượng nguồn. Xem [Agent](/docs/understand/agents) để biết đầy đủ quy tắc phát hiện.
 
