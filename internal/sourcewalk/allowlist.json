@@ -304,6 +304,14 @@
     "note": "Inspect one skill's content integrity; root remapping deferred"
   },
   {
+    "file": "internal/audit/skill_roots.go",
+    "function": "(*skillRoots).hiddenSize",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Measure one hidden folder inside a skill"
+  },
+  {
     "file": "internal/backup/backup.go",
     "function": "CheckReadable",
     "callee": "filepath.WalkDir",

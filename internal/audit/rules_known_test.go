@@ -39,6 +39,7 @@ func TestCheckRules_RefuseWhatHasNoEffect(t *testing.T) {
 		{"archive-artifact", false, true, true},
 		{"uncertain-header", false, true, true},
 		{ruleVendoredNodeModules, false, true, true},
+		{ruleLargeHiddenFolder, false, true, true},
 		{"low-analyzability", false, false, false},
 		{"content-tampered", false, false, false},
 		{"stale-typo", false, false, true},

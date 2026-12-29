@@ -44,6 +44,12 @@ func bundledYAMLRules() []yamlRule {
 
 func isBundledConfig(path string) bool { return slices.Contains(bundledPaths, path) }
 
+// isClaudeSettings reports a settings file at any depth: the scan of a whole
+// repository meets the ones inside its skills.
+func isClaudeSettings(path string) bool {
+	return strings.HasSuffix("/"+path, "/.claude/settings.json") || strings.HasSuffix("/"+path, "/.claude/settings.local.json")
+}
+
 // OpenRoot confines symlinks as well as directory traversal to the resolved
 // skill root. Check type before opening so FIFOs/devices cannot block the scan.
 func collectBundled(root string, cache map[string][]byte) (gaps []Finding) {
