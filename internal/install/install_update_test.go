@@ -57,6 +57,30 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseSource failed: %v", err)
 	}
+	// Another skill installed inside the folder stops the migration, which would delete it.
+	const child = "OfficeCLI/mine"
+	writeTree(t, sourceDir, map[string]string{child + "/SKILL.md": "mine"})
+	store, err := LoadMetadata(sourceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set(child, &MetadataEntry{Source: "mine", Type: "local"})
+	if err := store.Save(sourceDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err == nil || !strings.Contains(err.Error(), child) {
+		t.Fatalf("update = %v, want a refusal naming %s", err, child)
+	}
+	if err := os.RemoveAll(filepath.Join(sourceDir, child)); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, dest, map[string]string{"draft.md": "mine"})
+	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err == nil || !strings.Contains(err.Error(), "uncommitted changes") {
+		t.Fatalf("update = %v, want a refusal for the untracked draft", err)
+	}
+	if err := os.Remove(filepath.Join(dest, "draft.md")); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Install(source, dest, InstallOptions{Update: true, SourceDir: sourceDir, SkipAudit: true}); err != nil {
 		t.Fatalf("update failed: %v", err)
 	}
@@ -72,7 +96,7 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 		}
 	}
 
-	store, err := LoadMetadata(sourceDir)
+	store, err = LoadMetadata(sourceDir)
 	if err != nil {
 		t.Fatalf("LoadMetadata failed: %v", err)
 	}
@@ -92,17 +116,20 @@ func TestUpdate_LegacyRepoRootOrchestratorMigratesToSkillOnly(t *testing.T) {
 }
 
 func TestUpdate_LocalCollectionRoot_KeepsSkillFileOnly(t *testing.T) {
-	testUpdateLocalCollectionRoot(t, false)
+	testUpdateLocalCollectionRoot(t, false, false)
 }
 
 func TestUpdate_LegacyLocalCollectionRoot_KeepsSkillFileOnly(t *testing.T) {
-	testUpdateLocalCollectionRoot(t, true)
+	testUpdateLocalCollectionRoot(t, true, false)
+	t.Run("symlink", func(t *testing.T) {
+		testUpdateLocalCollectionRoot(t, true, true)
+	})
 }
 
 // testUpdateLocalCollectionRoot updates the root of a local collection that
 // was installed as its SKILL.md alone. legacy drops the recorded layout, as in
 // metadata written before the layout was recorded.
-func testUpdateLocalCollectionRoot(t *testing.T, legacy bool) {
+func testUpdateLocalCollectionRoot(t *testing.T, legacy, linked bool) {
 	t.Helper()
 	tmp := t.TempDir()
 	repo := filepath.Join(tmp, "repo")
@@ -114,6 +141,14 @@ func testUpdateLocalCollectionRoot(t *testing.T, legacy bool) {
 	write("SKILL.md", "---\nname: root\n---\n# v1")
 	write("README.md", "readme")
 	write("skills/child/SKILL.md", "---\nname: child\n---\n# Child")
+
+	if linked {
+		alias := filepath.Join(tmp, "alias")
+		if err := os.Symlink(repo, alias); err != nil {
+			t.Skipf("cannot create directory symlink: %v", err)
+		}
+		repo = alias
+	}
 
 	// The dashboard installs the root of a collection as its SKILL.md alone.
 	discovery, err := DiscoverLocal(&Source{Type: SourceTypeLocalPath, Raw: repo, Path: repo, Name: "repo"})
@@ -451,5 +486,46 @@ func TestInstall_NoMetadataLeavesTheStoreAlone(t *testing.T) {
 	}
 	if after, _ := os.ReadFile(metaPath); string(after) != string(before) {
 		t.Errorf(".metadata.json changed:\n%s\nwant:\n%s", after, before)
+	}
+}
+
+func TestUpdate_LegacyTagCheckout(t *testing.T) {
+	repo := initTestRepo(t)
+	writeTree(t, repo, map[string]string{"SKILL.md": "# Notes", ".gitignore": "private.md\n"})
+	gitAdd(t, repo, ".")
+	gitCommit(t, repo, "initial")
+	runGit(t, repo, "tag", "v1")
+	root := t.TempDir()
+	dest := filepath.Join(root, "notes")
+	url := "file://" + repo
+	if err := cloneRepo(url, dest, "v1", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	version, err := getGitCommit(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMetaToStore(root, dest, &SkillMeta{Source: url, RepoURL: url, Version: version, Branch: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	opts := InstallOptions{SourceDir: root, Update: true}
+	if err := opts.checkReplacement(dest); err != nil {
+		t.Errorf("clean tag checkout: %v", err)
+	}
+	writeTree(t, dest, map[string]string{"private.md": "ignored draft"})
+	if err := opts.checkReplacement(dest); err == nil {
+		t.Error("accepted an ignored file at the installed commit")
+	}
+	if err := os.Remove(filepath.Join(dest, "private.md")); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, dest, map[string]string{"draft.md": "mine"})
+	if err := opts.checkReplacement(dest); err == nil {
+		t.Error("accepted an untracked file at the installed commit")
+	}
+	runGit(t, dest, "add", "draft.md")
+	runGit(t, dest, "-c", "user.name=test", "-c", "user.email=test@test.com", "commit", "-m", "local draft")
+	if err := opts.checkReplacement(dest); err == nil {
+		t.Error("accepted a local commit on detached HEAD")
 	}
 }

@@ -18,18 +18,17 @@ import (
 type FileChange struct {
 	Path   string `json:"path"`
 	Status string `json:"status"` // "modified", "added" or "deleted"
-	Diff   string `json:"diff"`   // textdiff.Files; empty for archives without historical contents
+	Diff   string `json:"diff"`   // textdiff.Files; empty for archives and local paths
 }
 
-// ErrNoInstallRecord means the skill has no remote source with recorded file
-// hashes, so there is nothing to compare it with.
+// ErrNoInstallRecord means the skill has no usable file hashes from installation, so there is nothing to compare it with.
 var ErrNoInstallRecord = errors.New("no install record to compare with")
 
 // LocalChanges lists the files of the skill at dir whose hashes differ from
 // the ones entry recorded. Git sources include text diffs at the recorded
-// commit, fetched only when a recorded file changed; archive diffs stay empty.
+// commit, fetched only when a recorded file changed; archive and local-path diffs stay empty.
 func LocalChanges(entry *MetadataEntry, parseOpts ParseOptions, dir string, follow ...*sourcewalk.Follow) ([]FileChange, error) {
-	if !entry.hasRemoteFileHashes() {
+	if !entry.hasSkillBaseline() {
 		return nil, ErrNoInstallRecord
 	}
 	local, err := ComputeFileHashes(dir, follow...)
@@ -56,7 +55,7 @@ func LocalChanges(entry *MetadataEntry, parseOpts ParseOptions, dir string, foll
 	// Archives and edited sources without an installed commit have file hashes only.
 	commit := installedCommit(entry)
 	needsInstalled := slices.ContainsFunc(changes, func(c FileChange) bool { return c.Status != "added" })
-	if entry.IsArchive() || needsInstalled && commit == "" {
+	if entry.IsArchive() || entry.IsLocalSource() || needsInstalled && commit == "" {
 		return changes, nil
 	}
 

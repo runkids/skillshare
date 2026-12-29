@@ -23,8 +23,8 @@ type pushOptions struct {
 	message string
 }
 
-// parsePushArgs parses push command arguments
-func parsePushArgs(args []string) *pushOptions {
+// parsePushArgs parses the arguments of push and commit
+func parsePushArgs(args []string) (*pushOptions, error) {
 	opts := &pushOptions{message: "Update skills"}
 
 	for i := 0; i < len(args); i++ {
@@ -35,20 +35,24 @@ func parsePushArgs(args []string) *pushOptions {
 		case "--pull":
 			opts.pull = true
 		case "-m", "--message":
-			if i+1 < len(args) {
-				i++
-				opts.message = args[i]
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			opts.message = args[i]
+		case "--global", "-g": // the only scope there is
 		default:
 			if strings.HasPrefix(arg, "-m=") {
 				opts.message = strings.TrimPrefix(arg, "-m=")
 			} else if strings.HasPrefix(arg, "--message=") {
 				opts.message = strings.TrimPrefix(arg, "--message=")
+			} else {
+				return nil, unknownArg(arg)
 			}
 		}
 	}
 
-	return opts
+	return opts, nil
 }
 
 // checkGitRepo verifies source is a git repo with remote
@@ -74,30 +78,47 @@ func checkGitRepo(sourcePath string, spinner *ui.Spinner) error {
 	return nil
 }
 
-// getGitChanges returns uncommitted changes
-func getGitChanges(sourcePath string) (string, error) {
-	cmd := gitenv.Command("status", "--porcelain")
-	cmd.Dir = sourcePath
-	output, err := cmd.Output()
+// getGitChanges returns the uncommitted changes that stageAndCommit would stage.
+func getGitChanges(sourcePath, skills string) (string, error) {
+	changes, err := gitops.GetStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
 	if err != nil {
 		return "", fmt.Errorf("failed to check git status: %w", err)
 	}
-	return strings.TrimSpace(string(output)), nil
+	return changes, nil
+}
+
+// changesToCommit is getGitChanges for a command that commits them: repos the
+// user disabled by hand count with their files. A dry run changes nothing.
+func changesToCommit(sourcePath, skills string, dryRun bool, spinner *ui.Spinner) (string, error) {
+	for _, warning := range gitops.IgnoredSkillWarnings(sourcePath, skills) {
+		spinner.Stop()
+		ui.Warning("%s", warning)
+	}
+	getStatus := gitops.PreviewStatus
+	if !dryRun {
+		getStatus = gitops.CommitStatus
+		if err := gitops.SettleDisabledRepos(sourcePath); err != nil {
+			return "", fmt.Errorf("failed to prepare disabled repositories: %w", err)
+		}
+	}
+	changes, err := getStatus(sourcePath, gitops.SourcePathspec(sourcePath, skills)...)
+	if err != nil {
+		return "", fmt.Errorf("failed to check git status: %w", err)
+	}
+	return changes, nil
 }
 
 // stageAndCommit stages all changes and commits
 func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
-	cmd := gitenv.Command("add", "-A")
-	cmd.Dir = sourcePath
-	if err := cmd.Run(); err != nil {
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
 		spinner.Fail("Failed to stage changes")
 		return fmt.Errorf("failed to stage changes: %w", err)
 	}
 
 	spinner.Update("Committing...")
-	cmd = gitenv.Command("commit", "-m", message)
+	cmd := gitenv.Command("commit", "-m", message)
 	cmd.Dir = sourcePath
 	if err := cmd.Run(); err != nil {
 		spinner.Fail("Failed to commit")
@@ -205,10 +226,14 @@ func gitPush(sourcePath string, spinner *ui.Spinner, opts install.ParseOptions) 
 		spinner.Fail("Push failed")
 		outStr := string(output)
 		fmt.Print(outStr)
-		hintGitRemoteError(outStr)
-		if !strings.Contains(outStr, "Could not read from remote") && !isAuthError(outStr) {
+		switch {
+		case gitops.PushNeedsPull(outStr):
 			ui.Note("Remote may have newer changes")
 			ui.Next("skillshare pull", "get them first", "skillshare push", "then push again")
+		case strings.Contains(outStr, "[remote rejected]"):
+			ui.Note("The server refused the push. Check the reason above.")
+		default:
+			hintGitRemoteError(outStr)
 		}
 		return fmt.Errorf("push failed")
 	}
@@ -222,7 +247,10 @@ func cmdPush(args []string) (err error) {
 	}
 
 	start := time.Now()
-	opts := parsePushArgs(args)
+	opts, err := parsePushArgs(args)
+	if err != nil {
+		return err
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -257,17 +285,25 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
-	if sweep.hasNotice() {
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
+	folders, unbacked := cfg.GitRootSources()
+	if sweep.hasNotice() || len(unbacked) > 0 {
 		spinner.Stop()
 		sweep.printNotices(source)
+		for _, source := range unbacked {
+			ui.Warning("%s", source)
+		}
 		if len(sweep.nested) > 0 {
 			return errNestedRepos // would push empty submodules — abort
 		}
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source)
+	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
@@ -279,6 +315,10 @@ func cmdPush(args []string) (err error) {
 	var files []string
 	if hasChanges {
 		files = strings.Split(changes, "\n")
+		if err := gitops.CheckConflicts(source); err != nil {
+			spinner.Stop()
+			return err
+		}
 	}
 
 	if opts.dryRun {
@@ -318,6 +358,12 @@ func cmdPush(args []string) (err error) {
 	if opts.pull {
 		pullStart := time.Now()
 		spinner = ui.StartSpinner("Pulling from remote...")
+		unlock, err := install.LockCheckout(source)
+		if err != nil {
+			spinner.Fail("Pull failed")
+			return err
+		}
+		defer unlock()
 		info, _, err := integrateRemote(source, false, cfg.GitRoot == "root", spinner, parseOptsFromConfig(cfg))
 		if err != nil {
 			if hasChanges {
@@ -383,15 +429,15 @@ func cmdPush(args []string) (err error) {
 // porcelainChange turns a `git status --porcelain` line into the "~ path",
 // "+ path", "- path" form update uses for changed files.
 func porcelainChange(line string) string {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
+	// Porcelain v1 uses "XY path". Whitespace in the path is significant.
+	if len(line) < 4 || line[2] != ' ' {
 		return line
 	}
-	path := strings.Join(fields[1:], " ")
+	code, path := line[:2], line[3:]
 	switch {
-	case fields[0] == "??" || strings.Contains(fields[0], "A"):
+	case code == "??" || strings.Contains(code, "A"):
 		return "+ " + path
-	case strings.Contains(fields[0], "D"):
+	case strings.Contains(code, "D"):
 		return "- " + path
 	}
 	return "~ " + path

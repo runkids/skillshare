@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.8 — Claude 外掛現在能追蹤同一個 GitHub 儲存庫裡的發佈分支。若 Codex 外掛宣告 hooks，Skillshare 會提醒你到 `/hooks` 檢查。稽核結果會列出標記的中繼資料位址在同一檔案中的使用位置。新增 Crow 支援。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.10 — 來源資料夾為空時，同步會保留已部署的檔案。 預覽未使用的外掛副本 (`skillshare plugin prune --dry-run`) · 搜尋共用筆記中的段落 (`skillshare extras memory recall "build"`). [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

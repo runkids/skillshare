@@ -1,0 +1,724 @@
+@layer components {
+  /* The dashboard's relation map: what goes from the source to which target, on a surface that pans
+     and zooms. */
+
+  /* The map takes the whole panel under the header and tabs, which keep the page's column. */
+  .ss-main:has(.ss-map-pane:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 560px;
+    overflow: hidden;
+  }
+  @media (min-width: 768px) {
+    :root:not([data-theme='playful']):not([data-layout='full'])
+      .ss-main:has(.ss-map-pane:not([hidden])) {
+      height: calc(100vh - 16px);
+    }
+  }
+  /* A page that lays out its own children (Hooks) takes the panel's height itself, as .ss-map-host. */
+  .ss-main:has(.ss-map-pane:not([hidden])) > div,
+  :is(.ss-wrap, .ss-map-host):has(> .ss-map-pane:not([hidden])) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    width: 100%;
+    /* The column's width is a utility class in Layout.tsx, which a component rule does not beat. */
+    max-width: none !important;
+    min-height: 0;
+  }
+  :is(.ss-wrap, .ss-map-host):has(> .ss-map-pane:not([hidden])) > :not(.ss-map-pane) {
+    width: 100%;
+    max-width: 1080px;
+    margin-inline: auto;
+  }
+  /* Undoes the panel's padding (Layout.tsx) and the gap after the tabs. */
+  .ss-map-pane:not([hidden]) {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: -28px -16px -24px;
+  }
+  @media (min-width: 768px) {
+    .ss-map-pane:not([hidden]) {
+      margin: -28px -48px -40px;
+    }
+  }
+  /* Playful tabs stand on a shadow. */
+  [data-theme='playful'] .ss-map-pane:not([hidden]) {
+    margin-top: -20px;
+  }
+  /* A pane that takes the other's place comes from its side. */
+  .ss-map-pane.slide {
+    animation: ss-pane-in 0.18s ease-out;
+    --from: 16px;
+  }
+  .ss-over-pane.slide {
+    animation: ss-pane-in 0.18s ease-out;
+    --from: -16px;
+  }
+  @keyframes ss-pane-in {
+    from {
+      opacity: 0;
+      transform: translateX(var(--from));
+    }
+  }
+
+  .ss-map {
+    position: relative;
+    height: 100%;
+    /* Not hidden: that can still be scrolled, and going to a card by keyboard would. */
+    overflow: clip;
+    cursor: grab;
+    outline: none;
+    touch-action: none;
+    user-select: none;
+  }
+  /* The page can have dots of its own, which would show between the map's. */
+  :root:is([data-theme='playful'], [data-custom]:not([data-glass='surfaces'])) .ss-map {
+    background: var(--bg);
+  }
+  .ss-map.dragging {
+    cursor: grabbing;
+  }
+  .ss-map.full {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    height: auto;
+    background: var(--bg);
+  }
+  /* The dots are the table the map lies on: they stay put while it moves and grows. */
+  .ss-map-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(var(--line-2) 1px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: 0.55;
+  }
+  .ss-map-world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+  .ss-map-world.glide {
+    transition: transform 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  .ss-map-fade {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 24px;
+    background: linear-gradient(var(--bg), transparent);
+    pointer-events: none;
+  }
+  .ss-map-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    color: var(--ink-3);
+  }
+
+  .ss-map-lines {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    pointer-events: none;
+    animation: ss-map-draw 0.42s cubic-bezier(0.23, 1, 0.32, 1) 0.26s backwards;
+  }
+  /* The lines run out from the library to where they go. */
+  @keyframes ss-map-draw {
+    from {
+      opacity: 0;
+      clip-path: inset(-40px 82% -4000px 0);
+    }
+    to {
+      clip-path: inset(-40px 0 -4000px 0);
+    }
+  }
+  /* What moves on the map moves together, and with the map's own glide. */
+  .ss-map-lines path {
+    transition:
+      opacity 0.12s,
+      d 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  .ss-map-head,
+  .ss-map-node {
+    transition: transform 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  .ss-map-node {
+    position: absolute;
+    top: 0;
+    left: 0;
+    /* Each column comes in after the one before it; the delay is set on the node. */
+    animation: fadeIn 0.2s ease-out backwards;
+  }
+  /* A faded card still covers the dots and lines behind it. */
+  .ss-map-node:not(:empty)::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: var(--bg);
+    border-radius: var(--r-inner);
+  }
+  .ss-map-node.dest {
+    pointer-events: none;
+  }
+  .ss-map-node.dest > button {
+    pointer-events: auto;
+  }
+  .ss-map-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0 12px;
+    text-align: start;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-inner);
+    box-shadow: var(--sh-box);
+    cursor: pointer;
+    transition:
+      opacity 0.12s,
+      border-color 0.12s;
+  }
+  /* One reached by keyboard is read at full strength, whatever else is picked. */
+  .ss-map-card:focus-visible {
+    opacity: 1 !important;
+  }
+  .ss-map-card:hover {
+    border-color: var(--ink-3);
+  }
+  .ss-map-card[aria-pressed='true'] {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .ss-map-card b {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .ss-map-card small {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .ss-map-card .two {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  /* A kind with nothing in it. */
+  .ss-map-card.low {
+    gap: 8px;
+    padding: 0 5px;
+    background: transparent;
+    border-style: dashed;
+    box-shadow: none;
+  }
+  .ss-map-card.low b {
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  /* Whether it is synced, and what it gets. */
+  .ss-map-card .state {
+    display: flex;
+    gap: 5px;
+    min-width: 0;
+    color: var(--ink-2);
+  }
+  .ss-map-card .state b {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    font-size: inherit;
+    line-height: inherit;
+    color: var(--warn);
+  }
+  .ss-map-card .state b::before {
+    width: 6px;
+    height: 6px;
+    content: '';
+    background: currentColor;
+    border-radius: 99px;
+  }
+  .ss-map-card .state b::after {
+    font-weight: 400;
+    content: '·';
+    color: var(--ink-3);
+  }
+  .ss-map-card .logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-inner);
+  }
+  .ss-map-card .logo:is(.project, .folder) {
+    color: var(--ink-2);
+    background: var(--sunken);
+  }
+  .ss-map-node > .side {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: 10px;
+    margin-top: -15px;
+  }
+  .ss-map-node > .flag {
+    position: absolute;
+    top: -10px;
+    inset-inline-end: 10px;
+    max-width: 200px;
+    padding: 3px 7px;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-radius: var(--r-tag);
+    pointer-events: none;
+  }
+
+  .ss-map-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 260px;
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: 99px;
+    transform: translate(-50%, -50%);
+    transition:
+      opacity 0.12s,
+      border-color 0.12s;
+  }
+  .ss-map-label > span {
+    overflow: hidden;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+  }
+  .ss-map-label:disabled {
+    color: var(--ink-2);
+    pointer-events: none;
+  }
+  .ss-map-label:hover {
+    border-color: var(--ink-3);
+  }
+  .ss-map-label[aria-expanded='true'] {
+    border-color: var(--ink);
+  }
+  @starting-style {
+    .ss-map-label {
+      opacity: 0;
+    }
+  }
+
+  /* How many get through a line a filter holds some back from; pressing it says which. */
+  .ss-map-chip {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--warn);
+    background: var(--warn-bg);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+    border-radius: 99px;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+    transition:
+      opacity 0.12s,
+      border-color 0.12s,
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    animation: fadeIn 0.2s ease-out 0.5s backwards;
+  }
+  .ss-map-chip.off {
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* 24px to press, whatever the number's own size. */
+  .ss-map-chip::after {
+    position: absolute;
+    inset: -2px;
+    content: '';
+  }
+  .ss-map-chip:active {
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+  .ss-map-chip[aria-expanded='true'] {
+    border-color: var(--warn);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-map-chip:hover {
+      border-color: var(--warn);
+    }
+  }
+
+  /* The two groups of buttons, with the hint in what they leave. */
+  .ss-map-foot {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    left: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .ss-map-tools {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-inner);
+    box-shadow: var(--sh-box);
+    cursor: default;
+    pointer-events: auto;
+  }
+  .ss-map-tools > span {
+    width: 42px;
+    font-size: 12px;
+    font-weight: 500;
+    text-align: center;
+    color: var(--ink-2);
+  }
+  .ss-map-hint {
+    padding: 2px 10px;
+    background: var(--bg);
+    border-radius: 99px;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--ink-3);
+  }
+
+  .ss-map-menu {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    overflow-y: auto;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-float);
+    box-shadow: var(--sh-float);
+    cursor: default;
+    transform: translateX(-50%);
+    transform-origin: top center;
+    transition:
+      opacity 0.2s cubic-bezier(0.22, 0.9, 0.24, 1),
+      transform 0.2s cubic-bezier(0.22, 0.9, 0.24, 1);
+  }
+  .ss-map-menu.up {
+    transform-origin: bottom center;
+  }
+  @starting-style {
+    .ss-map-menu {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-4px) scale(0.96);
+    }
+    .ss-map-menu.up {
+      transform: translateX(-50%) translateY(4px) scale(0.96);
+    }
+  }
+  .ss-map-menu .head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 10px 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .ss-map-menu .head b {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ss-map-menu p {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .ss-map-menu hr {
+    flex: none;
+    margin: 5px 4px;
+    border: 0;
+    border-top: var(--sep);
+  }
+  .ss-map-menu .find {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 10px;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    border-bottom: var(--sep);
+  }
+  .ss-map-menu .find input {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    outline: none;
+    user-select: text;
+  }
+  .ss-map-menu .scroll {
+    max-height: 288px;
+    overflow-y: auto;
+  }
+  .ss-map-menu .scroll.short {
+    max-height: 124px;
+  }
+  .ss-map-menu .scroll.two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ss-map-menu :is(button, a, .row) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: start;
+    border-radius: var(--r-in);
+  }
+  .ss-map-menu button.mode {
+    padding-block: 7px;
+  }
+  .ss-map-menu button.mode b {
+    display: block;
+    font: 600 12.5px/1.35 var(--fm);
+  }
+  .ss-map-menu button.mode span span {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+  .ss-map-menu :is(.grow, .truncate) {
+    min-width: 0;
+  }
+  .ss-map-menu .grow {
+    flex: 1 1 0;
+  }
+  .ss-map-menu small {
+    flex: none;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .ss-map-menu :is(button:not(:disabled), a):hover {
+    background: var(--sunken);
+  }
+  .ss-map-menu button:disabled {
+    color: var(--ink-3);
+    cursor: not-allowed;
+  }
+  .ss-map-menu :is(button, a):focus-visible,
+  .ss-map-bar .rows :is(button, a):focus-visible {
+    outline-offset: -2px;
+  }
+
+  .ss-map-bar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    z-index: 3;
+    width: 580px;
+    max-width: calc(100% - 40px);
+    overflow: hidden;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-float);
+    box-shadow: var(--sh-float);
+    cursor: default;
+    transform: translateX(-50%);
+    transition:
+      opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+      transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @starting-style {
+    .ss-map-bar {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+  }
+  /* The two groups of buttons leave less than the bar needs. */
+  @media (max-width: 1420px) {
+    .ss-map:not(.full) .ss-map-bar {
+      bottom: 70px;
+    }
+  }
+  .ss-map-bar .line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 5px 5px 5px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .ss-map-bar .say {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--warn);
+    background: var(--warn-bg);
+    overflow-wrap: anywhere;
+  }
+  .ss-map-bar .say.bad {
+    color: var(--bad);
+    background: var(--bad-bg);
+  }
+  .ss-map-bar .list {
+    max-height: 240px;
+    overflow-y: auto;
+    border-bottom: var(--sep);
+  }
+  .ss-map-bar .lines {
+    font: 400 12px/20px var(--fm);
+    user-select: text;
+  }
+  .ss-map-bar .lines > div {
+    padding: 4px 18px;
+    overflow-wrap: anywhere;
+  }
+  .ss-map-bar .lines > div > * {
+    display: block;
+    color: var(--ink-3);
+  }
+  .ss-map-bar .lines ins {
+    font-weight: 600;
+    color: var(--ok);
+    text-decoration: none;
+  }
+  .ss-map-bar .rows {
+    padding: 3px 6px;
+  }
+  .ss-map-bar .rows :is(button, a) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+    text-align: start;
+    color: var(--ink-2);
+    border-radius: var(--r-in);
+  }
+  .ss-map-bar .rows a {
+    gap: 6px;
+  }
+  .ss-map-bar .rows b {
+    flex: none;
+    max-width: 45%;
+    font: 600 12.5px/1.4 var(--fm);
+    color: var(--ink);
+  }
+  .ss-map-bar .rows .grow {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ss-map-bar .rows :is(button, a):hover {
+    background: var(--sunken);
+  }
+  .ss-map-bar .rows button[aria-pressed='true'] {
+    background: var(--sel);
+    color: var(--sel-ink);
+  }
+  .ss-map-bar .rows button[aria-pressed='true'] b {
+    color: inherit;
+  }
+
+  /* Beside a tab whose page holds changes that are not saved. */
+  .ss-tabdot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    flex: none;
+    background: var(--accent);
+    border-radius: 99px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ss-map-pane.slide,
+    .ss-over-pane.slide {
+      --from: 0;
+    }
+    .ss-map-world.glide,
+    .ss-map-head,
+    .ss-map-node {
+      transition: none;
+    }
+    .ss-map-chip:active {
+      transform: translate(-50%, -50%);
+    }
+    .ss-map-lines path {
+      transition: opacity 0.12s;
+    }
+    .ss-map-lines {
+      animation-name: fadeIn;
+    }
+    .ss-map-menu,
+    .ss-map-bar {
+      transition: opacity 0.2s;
+    }
+  }
+}

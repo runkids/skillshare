@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/skillpkg"
 	"skillshare/internal/utils"
 )
@@ -25,7 +27,7 @@ type ResolvedTargetSkill struct {
 	// or flat for a skill that shares its name with another.
 	Naming string
 	// NameNotFolder is set under prefixed naming when SkillName differs from
-	// the source folder, which only standard naming forbids.
+	// the source folder.
 	NameNotFolder bool
 }
 
@@ -44,6 +46,7 @@ func (r ResolvedTargetSkill) CopyName() string {
 // and collision handling are applied.
 type TargetSkillResolution struct {
 	Skills             []ResolvedTargetSkill
+	heldSkills         []DiscoveredSkill
 	Warnings           []string
 	SelectionWarnings  []string // Ambiguity diagnostics, separate from naming validation
 	Collisions         []NameCollision
@@ -98,6 +101,11 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 		UnmatchedIncludes: FindUnmatchedIncludes(sc.Include, allSkills),
 	}
 
+	for _, skill := range allSkills {
+		if !skill.Disabled && holdTarget(skill.Targets) {
+			result.heldSkills = append(result.heldSkills, skill)
+		}
+	}
 	if naming == "flat" {
 		result.Skills = make([]ResolvedTargetSkill, 0, len(filtered))
 		for _, skill := range filtered {
@@ -121,12 +129,12 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 			continue
 		}
 
-		// A prefixed copy gets name: rewritten to its entry name, so only
-		// standard needs name: to match the source folder.
+		// A tracked root uses a checkout folder (_repo) that cannot be a
+		// skill name. Prefixed copies also allow a different source folder.
 		prefixed := naming == "prefixed"
 		folder := filepath.Base(filepath.Clean(skill.SourcePath))
 		nameNotFolder := prefixed && skillName != folder
-		if nameNotFolder {
+		if nameNotFolder || skill.isTrackedRoot() {
 			folder = skillName
 		}
 		if reason := skillpkg.ValidateName(skillName, folder); reason != "" {
@@ -174,7 +182,7 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 
 	// Skills that share a name move to their flat name, which comes from their
 	// source path, so the rule does not depend on which arrived first. A
-	// top-level skill's flat name is its name, so it keeps it.
+	// top-level skill whose flat name already matches keeps it.
 	moved := make([]bool, len(candidates))
 	uses := make(map[string]int, len(candidates))
 	for i := range candidates {
@@ -213,15 +221,36 @@ func (r *TargetSkillResolution) ValidTargetNames() map[string]bool {
 	return names
 }
 
-// ExpectedSkillCount is how many skills sync places in a target: the ones its
-// filters select, less those naming validation skips. Running sync again cannot
-// add the rest, so status and doctor must not count them as missing.
-func ExpectedSkillCount(targetName string, sc config.ResourceTargetConfig, allSkills []DiscoveredSkill) (int, error) {
-	resolution, err := ResolveTargetSkillsForTarget(targetName, sc, allSkills)
-	if err != nil {
-		return 0, err
+// NamesToKeep also protects existing entries whose targeting could not be
+// resolved. They are not candidates for new links or updates.
+func (r *TargetSkillResolution) NamesToKeep(mode, targetPath string, manifest *Manifest) map[string]bool {
+	names := r.ValidTargetNames()
+	if len(r.heldSkills) == 0 {
+		return names
 	}
-	return len(resolution.Skills), nil
+	held := make(map[string]bool, len(r.heldSkills))
+	for _, skill := range r.heldSkills {
+		held[skill.RelPath] = true
+		for _, c := range folderNameCandidates(skill) {
+			if names[c.name] || c.name == "" {
+				continue
+			}
+			entry := filepath.Join(targetPath, c.name)
+			if info, err := os.Lstat(entry); err == nil && isManagedTargetEntry(mode, entry, info, ResolvedTargetSkill{Skill: skill}, manifest, c) {
+				names[c.name] = true
+			}
+		}
+	}
+	// A previous copy can still exist after switching to merge. Its recorded
+	// origin also survives a broken header that no longer yields its name.
+	if manifest != nil {
+		for name, origin := range manifest.Origins {
+			if held[origin] {
+				names[name] = true
+			}
+		}
+	}
+	return names
 }
 
 // LegacyNames returns the entries in targetPath that a skill still holds under
@@ -326,19 +355,57 @@ func RenameReason(old string) string {
 // namedTarget is the entry name a skill gets under one target naming.
 type namedTarget struct{ naming, name string }
 
+func (s DiscoveredSkill) isTrackedRoot() bool {
+	return s.IsInRepo && s.RelPath == s.RepoRelPath && install.IsTrackedCheckout(s.SourcePath)
+}
+
 // targetNameCandidates returns the entry name a skill gets under each target
-// naming, in the order a manifest without naming records is checked. The
-// standard and prefixed names come from the folder name, which standard naming
-// requires name: to match, so no SKILL.md has to be read. A prefixed skill whose
-// name: differs from its folder is missed here; prune removes its old copy and
-// sync copies it again under the new name.
+// naming, in the order a manifest without naming records is checked.
 func targetNameCandidates(skill DiscoveredSkill) []namedTarget {
+	return append(pathNameCandidates(skill), ResolvedTargetSkill{Skill: skill}.skillFileCandidates(true)...)
+}
+
+// folderNameCandidates includes the standard link name even when target
+// restrictions cannot be resolved. Only tracked roots need a SKILL.md read.
+func folderNameCandidates(skill DiscoveredSkill) []namedTarget {
+	return append(pathNameCandidates(skill), ResolvedTargetSkill{Skill: skill}.skillFileCandidates(false)...)
+}
+
+func pathNameCandidates(skill DiscoveredSkill) []namedTarget {
 	base := filepath.Base(filepath.Clean(skill.SourcePath))
 	return []namedTarget{
 		{"flat", skill.FlatName},
 		{"standard", base},
 		{"prefixed", PrefixedTargetName(skill, base)},
 	}
+}
+
+// skillFileCandidates covers names that differ from the source folder.
+func (r ResolvedTargetSkill) skillFileCandidates(prefixed bool) []namedTarget {
+	standard := r.Skill.isTrackedRoot()
+	if !standard && !prefixed {
+		return nil
+	}
+	name := r.SkillName
+	if name == "" {
+		// Flat naming and unresolved variants have no validated name yet.
+		var err error
+		name, err = utils.ParseSkillName(r.Skill.SourcePath)
+		if err != nil || skillpkg.ValidateName(name, name) != "" {
+			return nil
+		}
+	}
+	if name == filepath.Base(filepath.Clean(r.Skill.SourcePath)) {
+		return nil
+	}
+	var candidates []namedTarget
+	if standard {
+		candidates = append(candidates, namedTarget{"standard", name})
+	}
+	if prefixed {
+		candidates = append(candidates, namedTarget{"prefixed", PrefixedTargetName(r.Skill, name)})
+	}
+	return candidates
 }
 
 // PrefixedTargetName returns "<repo>-<name>" for a skill inside a tracked repo,

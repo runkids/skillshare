@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ChevronRight, CircleCheck, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,15 +17,16 @@ import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
-import { SyncBox } from '../StatusRail';
+import { RailLine, SyncBox } from '../StatusRail';
+import { projectLabels } from '../sync/syncView';
 import { useAppContext } from '../../context/AppContext';
 import CodexTrustDialog from './CodexTrustDialog';
 import HooksPreview from './HooksPreview';
 import {
   actionLabel,
   agentOfKey,
-  blockedHint,
   fileName,
   groupChanges,
   hookLabel,
@@ -182,73 +184,108 @@ export function HooksSyncDialog({
   );
 }
 
-/** One pending change: the hook, what happens to it, and the target file. `root`: also name the project it writes to. */
-function PendingLine({ change: c, root }: { change: HookChange; root?: boolean }) {
+/** Lines shown before the rest fold away, so the button stays in view. */
+const OPEN_LINES = 8;
+
+/** The first lines of a long list, with a button for the rest. */
+function Folded<T>({
+  items,
+  children,
+}: {
+  items: T[];
+  children: (item: T, i: number) => ReactNode;
+}) {
   const t = useT();
+  const [all, setAll] = useState(false);
+  // One folded line would take as much room as its button.
+  const shown = all || items.length <= OPEN_LINES + 1 ? items : items.slice(0, OPEN_LINES);
+  const rest = items.length - shown.length;
   return (
-    <div className="flex flex-col text-[13px] text-ink-2">
-      <span className="flex items-baseline gap-1.5">
-        <span className="min-w-0 flex-1 break-all font-mono text-[12.5px] font-semibold text-ink">
-          {c.name}
-        </span>
-        <span className="shrink-0 font-mono text-xs text-ink">{actionLabel(t, c.action)}</span>
-      </span>
-      <span className="break-all text-xs">
-        {[hookLabel(c.target), root && c.root && shortenHome(c.root), fileName(c.path)]
-          .filter(Boolean)
-          .join(' · ')}
-      </span>
-    </div>
+    <>
+      {shown.map(children)}
+      {rest > 0 && (
+        <button type="button" className="ss-more self-start" onClick={() => setAll(true)}>
+          {t(plural('sync.more', rest), { count: rest })}
+        </button>
+      )}
+    </>
   );
 }
 
-/** Pending changes grouped by hook and action; a group with several targets opens to their files. */
-function PendingGroups({ changes }: { changes: HookChange[] }) {
+/** Pending changes, a line per hook and action; one with several targets opens to their files. `named`: put a project's lines under its name. */
+function PendingGroups({ changes, named }: { changes: HookChange[]; named: boolean }) {
   const t = useT();
   const [open, setOpen] = useState('');
+  const all = groupChanges(changes);
+  // A project's lines together, after the global ones.
+  const roots = [...new Set(all.map((g) => g.root ?? ''))].sort();
+  const groups = roots.flatMap((root) => all.filter((g) => (g.root ?? '') === root));
+  const labels = projectLabels(roots.filter(Boolean), []);
+  const opens = groups.some((g) => g.changes.length > 1);
   return (
     <div className="flex flex-col gap-1.5">
-      {groupChanges(changes).map((g) => {
-        const key = `${g.name}\0${g.action}`;
-        if (g.changes.length === 1) return <PendingLine key={key} change={g.changes[0]} />;
-        const expanded = open === key;
-        return (
-          <div key={key} className="flex flex-col gap-1.5">
-            <button
-              type="button"
-              aria-expanded={expanded}
-              className="flex items-baseline gap-1.5 text-left text-[13px] text-ink-2"
-              onClick={() => setOpen(expanded ? '' : key)}
+      <Folded items={groups}>
+        {(g, i) => {
+          const heading = named && g.root && g.root !== groups[i - 1]?.root && (
+            <span
+              className="truncate pt-1 text-xs font-semibold text-ink-2"
+              title={shortenHome(g.root)}
             >
-              <span
-                className="max-w-[45%] shrink-0 truncate font-mono text-[12.5px] font-semibold text-ink"
-                title={g.name}
+              {labels.get(g.root) ?? shortenHome(g.root)}
+            </span>
+          );
+          const word = actionLabel(t, g.action);
+          if (g.changes.length === 1) {
+            return (
+              <Fragment key={g.key}>
+                {heading}
+                {/* Clear of the arrow column, so the words line up. */}
+                <div className={opens ? 'pe-5' : ''}>
+                  <RailLine name={g.name} agent={hookLabel(g.changes[0].target)} word={word} />
+                </div>
+              </Fragment>
+            );
+          }
+          const expanded = open === g.key;
+          const targets = new Set(g.changes.map((c) => c.target)).size;
+          return (
+            <div key={g.key} className="flex flex-col gap-1.5">
+              {heading}
+              <button
+                type="button"
+                aria-expanded={expanded}
+                className="flex items-baseline gap-1.5 text-left text-[13px] text-ink-2"
+                onClick={() => setOpen(expanded ? '' : g.key)}
               >
-                {g.name}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                → {t(plural('hooks.targetCount', g.changes.length), { count: g.changes.length })}
-              </span>
-              <span className="shrink-0 font-mono text-xs text-ink">
-                {actionLabel(t, g.action)}
-              </span>
-              <ChevronRight
-                size={14}
-                className={`shrink-0 self-center transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
-              />
-            </button>
-            {expanded && (
-              <div className="flex flex-col gap-0.5 pb-1 text-xs text-ink-2">
-                {g.changes.map((c) => (
-                  <span key={`${c.path}:${c.target}`} className="break-all">
-                    {hookLabel(c.target)} · {c.root ? relativeTo(c.root, c.path) : fileName(c.path)}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
+                <span
+                  className="max-w-[45%] shrink-0 truncate font-mono text-[12.5px] font-semibold text-ink"
+                  title={g.name}
+                >
+                  {g.name}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  → {t(plural('hooks.targetCount', targets), { count: targets })}
+                </span>
+                <span className="shrink-0 font-mono text-xs text-ink">{word}</span>
+                <ChevronRight
+                  size={14}
+                  className={`shrink-0 self-center transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                />
+              </button>
+              <Reveal open={expanded} className="-mt-1.5">
+                <div className="mt-1.5 flex flex-col gap-0.5 pb-1 text-xs text-ink-2">
+                  {g.changes.map((c) => (
+                    <span key={`${c.path}:${c.target}`} className="break-all">
+                      {hookLabel(c.target)} ·{' '}
+                      {c.root ? relativeTo(c.root, c.path) : fileName(c.path)}
+                    </span>
+                  ))}
+                </div>
+              </Reveal>
+            </div>
+          );
+        }}
+      </Folded>
     </div>
   );
 }
@@ -314,69 +351,65 @@ export default function HooksSyncBox({
       }
       state={state}
     >
-      {pending.length > 0 &&
-        (project ? (
-          // One project: a hook going to several targets is one line that opens to its files.
-          <PendingGroups changes={pending} />
-        ) : (
-          <div className="flex flex-col gap-1.5">
-            {/* The target file gets its own line, so it wraps instead of being cut short at rail width. */}
-            {pending.map((c) => (
-              <PendingLine key={`${c.path}:${c.target}:${c.name}`} change={c} root />
-            ))}
-          </div>
-        ))}
+      {pending.length > 0 && <PendingGroups changes={pending} named={!project && !isProjectMode} />}
       {conflicts.length > 0 && (
         <div className="flex flex-col gap-2">
-          {conflicts.map((c) => (
-            <div key={`${c.path}:${c.target}:${c.name}`} className="flex flex-col gap-0.5 text-xs">
-              <span className="flex items-center gap-1.5">
-                <AlertCircle size={13} className="shrink-0 text-warn" />
-                <span className="truncate font-mono font-semibold" title={c.name}>
-                  {c.name}
-                </span>
-                <span className="text-ink-2">{hookLabel(c.target)}</span>
-              </span>
-              <span className="truncate font-mono text-ink-3" title={c.path}>
-                {shortenHome(c.path)}
-              </span>
-              {c.root && !project && (
-                <Link
-                  to={`/projects/${encodeURIComponent(c.root)}?tab=hooks`}
-                  className="w-fit font-semibold text-ink-2 hover:text-ink"
-                >
-                  {shortenHome(c.root)}
-                </Link>
-              )}
-              {onTakeover && canTakeOver?.(c) && (
-                <button
-                  type="button"
-                  className="w-fit font-semibold text-ink-2 hover:text-ink"
-                  aria-label={`${t('hooks.takeoverMenu')} · ${c.name}`}
-                  onClick={() => onTakeover(c.name)}
-                >
-                  {t('hooks.takeoverMenu')}
-                </button>
-              )}
-            </div>
-          ))}
+          <Folded items={groupChanges(conflicts)}>
+            {({ key, name, root, changes }) => {
+              const targets = [...new Set(changes.map((c) => hookLabel(c.target)))].join(', ');
+              return (
+                <div key={key} className="flex flex-col gap-0.5 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <AlertCircle size={13} className="shrink-0 text-warn" />
+                    <span
+                      className="max-w-[45%] shrink-0 truncate font-mono font-semibold"
+                      title={name}
+                    >
+                      {name}
+                    </span>
+                    <span className="min-w-0 truncate text-ink-2" title={targets}>
+                      {targets}
+                    </span>
+                  </span>
+                  {changes.length === 1 && (
+                    <span className="truncate font-mono text-ink-3" title={changes[0].path}>
+                      {shortenHome(changes[0].path)}
+                    </span>
+                  )}
+                  {root && !project && (
+                    <Link
+                      to={`/projects/${encodeURIComponent(root)}?tab=hooks`}
+                      className="w-fit font-semibold text-ink-2 hover:text-ink"
+                    >
+                      {shortenHome(root)}
+                    </Link>
+                  )}
+                  {onTakeover && canTakeOver?.(changes[0]) && (
+                    <button
+                      type="button"
+                      className="w-fit font-semibold text-ink-2 hover:text-ink"
+                      aria-label={`${t('hooks.takeoverMenu')} · ${name}`}
+                      onClick={() => onTakeover(name)}
+                    >
+                      {t('hooks.takeoverMenu')}
+                    </button>
+                  )}
+                </div>
+              );
+            }}
+          </Folded>
         </div>
       )}
       {(pending.length > 0 || conflicts.length > 0) && (
-        <>
-          {/* A blocked plan stays reviewable; the dialog is what refuses to write it. */}
-          <Button
-            className="w-full justify-center"
-            variant={plan.blocked ? 'secondary' : undefined}
-            onClick={() => setReviewing(true)}
-          >
-            {plan.blocked ? <AlertCircle size={15} /> : <RefreshCw size={15} />}
-            {t(plan.blocked ? 'hooks.viewConflicts' : 'hooks.syncButton')}
-          </Button>
-          {plan.blocked && (
-            <p className="text-xs leading-normal text-warn">{blockedHint(t, plan)}</p>
-          )}
-        </>
+        // A blocked plan stays reviewable; the dialog is what refuses to write it.
+        <Button
+          className="w-full justify-center"
+          variant={plan.blocked ? 'secondary' : undefined}
+          onClick={() => setReviewing(true)}
+        >
+          {plan.blocked ? <AlertCircle size={15} /> : <RefreshCw size={15} />}
+          {t(plan.blocked ? 'hooks.viewConflicts' : 'hooks.syncButton')}
+        </Button>
       )}
       {hasCodex && (
         <Button
@@ -393,7 +426,10 @@ export default function HooksSyncBox({
           {reason}
         </p>
       ))}
-      <p className="text-xs leading-normal text-ink-2">{t('hooks.syncHint')}</p>
+      {/* With changes pending, the state and the button already say what is left to write. */}
+      {pending.length === 0 && conflicts.length === 0 && (
+        <p className="text-xs leading-normal text-ink-2">{t('hooks.syncHint')}</p>
+      )}
       {trusting && <CodexTrustDialog onClose={() => setTrusting(false)} />}
       {reviewing && (
         <HooksSyncDialog

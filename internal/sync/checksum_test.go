@@ -227,147 +227,75 @@ func TestDirChecksum_SymlinkDirectory(t *testing.T) {
 	}
 }
 
-// --- DirMaxMtime tests ---
+// --- DirStampWithIgnore tests ---
 
-func TestDirMaxMtime_Basic(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hello"), 0644)
-
-	// Set a known mtime
-	known := time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)
-	os.Chtimes(filepath.Join(dir, "a.txt"), known, known)
-
-	mt, err := DirMaxMtime(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != known.UnixNano() {
-		t.Errorf("expected mtime %d, got %d", known.UnixNano(), mt)
-	}
-}
-
-func TestDirMaxMtime_ReturnsLatest(t *testing.T) {
-	dir := t.TempDir()
-
+// Every change that alters the copy must alter the stamp, also when SKILL.md
+// stays the newest file (issue 1431).
+func TestDirStamp_ChangesWithTheFiles(t *testing.T) {
 	older := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	newer := time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC)
-
-	os.WriteFile(filepath.Join(dir, "old.txt"), []byte("old"), 0644)
-	os.Chtimes(filepath.Join(dir, "old.txt"), older, older)
-
-	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("new"), 0644)
-	os.Chtimes(filepath.Join(dir, "new.txt"), newer, newer)
-
-	mt, err := DirMaxMtime(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != newer.UnixNano() {
-		t.Errorf("expected latest mtime %d, got %d", newer.UnixNano(), mt)
-	}
-}
-
-func TestDirMaxMtime_SkipsGit(t *testing.T) {
-	dir := t.TempDir()
-
-	fileTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	gitTime := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
-
-	os.WriteFile(filepath.Join(dir, "file.txt"), []byte("main"), 0644)
-	os.Chtimes(filepath.Join(dir, "file.txt"), fileTime, fileTime)
-
-	os.MkdirAll(filepath.Join(dir, ".git"), 0755)
-	os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref"), 0644)
-	os.Chtimes(filepath.Join(dir, ".git", "HEAD"), gitTime, gitTime)
-
-	mt, err := DirMaxMtime(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != fileTime.UnixNano() {
-		t.Errorf("should ignore .git; expected %d, got %d", fileTime.UnixNano(), mt)
-	}
-}
-
-func TestDirMaxMtimeWithIgnore_SkipsIgnoredArtifacts(t *testing.T) {
-	dir := t.TempDir()
-
-	fileTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	cacheTime := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
-
-	os.WriteFile(filepath.Join(dir, "file.txt"), []byte("main"), 0644)
-	os.Chtimes(filepath.Join(dir, "file.txt"), fileTime, fileTime)
-
-	os.MkdirAll(filepath.Join(dir, "scripts", "__pycache__"), 0755)
-	cacheFile := filepath.Join(dir, "scripts", "__pycache__", "tool.pyc")
-	os.WriteFile(cacheFile, []byte("cache"), 0644)
-	os.Chtimes(cacheFile, cacheTime, cacheTime)
-
-	mt, err := DirMaxMtimeWithIgnore(dir, DefaultFileIgnorePatterns())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != fileTime.UnixNano() {
-		t.Errorf("ignored artifact mtime should not win; expected %d, got %d", fileTime.UnixNano(), mt)
-	}
-}
-
-func TestDirMaxMtimeWithIgnore_NegationReincludesFileUnderIgnoredDir(t *testing.T) {
-	dir := t.TempDir()
-	writeIgnoreTestFiles(t, dir, map[string]string{"SKILL.md": "# A", "docs/keep.md": "keep", "docs/drop.md": "drop"})
-	older := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	newer := time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)
-	newest := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
-	for path, mt := range map[string]time.Time{
-		filepath.Join(dir, "SKILL.md"):        older,
-		filepath.Join(dir, "docs", "keep.md"): newer,
-		filepath.Join(dir, "docs", "drop.md"): newest,
-	} {
-		if err := os.Chtimes(path, mt, mt); err != nil {
+	write := func(t *testing.T, path, body string, mtime time.Time) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mtime, mtime); err != nil {
 			t.Fatal(err)
 		}
 	}
-
-	mt, err := DirMaxMtimeWithIgnore(dir, EffectiveFileIgnorePatterns([]string{"docs/", "!docs/keep.md"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != newer.UnixNano() {
-		t.Errorf("re-included file mtime should win over the ignored one; expected %d, got %d", newer.UnixNano(), mt)
+	patterns := EffectiveFileIgnorePatterns([]string{"docs/", "!docs/keep.md"})
+	for name, tc := range map[string]struct {
+		change  func(t *testing.T, dir string)
+		changed bool
+	}{
+		"nothing": {func(*testing.T, string) {}, false},
+		"deleted file": {func(t *testing.T, dir string) {
+			if err := os.Remove(filepath.Join(dir, "references", "guide.md")); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		"renamed file": {func(t *testing.T, dir string) {
+			if err := os.Rename(filepath.Join(dir, "references", "guide.md"), filepath.Join(dir, "references", "new.md")); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		"added older file": {func(t *testing.T, dir string) { write(t, filepath.Join(dir, "extra.md"), "x", older) }, true},
+		"replaced by older": {func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, "references", "guide.md"), "guide", older.Add(-time.Hour))
+		}, true},
+		"other size": {func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, "references", "guide.md"), "longer guide", older)
+		}, true},
+		"re-included file":   {func(t *testing.T, dir string) { write(t, filepath.Join(dir, "docs", "keep.md"), "keep", newer) }, true},
+		"ignored file":       {func(t *testing.T, dir string) { write(t, filepath.Join(dir, "docs", "drop.md"), "drop", newer) }, false},
+		"ignored by default": {func(t *testing.T, dir string) { write(t, filepath.Join(dir, "__pycache__", "a.pyc"), "x", newer) }, false},
+		"git internals":      {func(t *testing.T, dir string) { write(t, filepath.Join(dir, ".git", "HEAD"), "ref", newer) }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, filepath.Join(dir, "SKILL.md"), "# A", newer)
+			write(t, filepath.Join(dir, "references", "guide.md"), "guide", older)
+			before, err := DirStampWithIgnore(dir, patterns)
+			if err != nil || before <= 0 {
+				t.Fatalf("stamp = %d, %v; want a positive one", before, err)
+			}
+			tc.change(t, dir)
+			after, err := DirStampWithIgnore(dir, patterns)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (after != before) != tc.changed {
+				t.Errorf("stamp %d → %d, want changed = %v", before, after, tc.changed)
+			}
+		})
 	}
 }
 
-func TestDirMaxMtime_EmptyDir(t *testing.T) {
-	dir := t.TempDir()
-
-	mt, err := DirMaxMtime(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != 0 {
-		t.Errorf("expected 0 for empty dir, got %d", mt)
-	}
-}
-
-func TestDirMaxMtime_NestedFiles(t *testing.T) {
-	dir := t.TempDir()
-	sub := filepath.Join(dir, "sub")
-	os.MkdirAll(sub, 0755)
-
-	rootTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	nestedTime := time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC)
-
-	os.WriteFile(filepath.Join(dir, "root.txt"), []byte("root"), 0644)
-	os.Chtimes(filepath.Join(dir, "root.txt"), rootTime, rootTime)
-
-	os.WriteFile(filepath.Join(sub, "nested.txt"), []byte("nested"), 0644)
-	os.Chtimes(filepath.Join(sub, "nested.txt"), nestedTime, nestedTime)
-
-	mt, err := DirMaxMtime(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mt != nestedTime.UnixNano() {
-		t.Errorf("should pick nested file mtime; expected %d, got %d", nestedTime.UnixNano(), mt)
+func TestDirStamp_EmptyDirHasNone(t *testing.T) {
+	if stamp, err := DirStampWithIgnore(t.TempDir(), nil); err != nil || stamp != 0 {
+		t.Errorf("stamp = %d, %v; want 0", stamp, err)
 	}
 }

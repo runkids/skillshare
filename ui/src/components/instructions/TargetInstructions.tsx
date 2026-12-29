@@ -14,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import type { TargetInstructions as Data } from '../../api/client';
+import type { InstructionsMode, TargetInstructions as Data } from '../../api/client';
 import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import Button from '../Button';
@@ -43,6 +43,7 @@ import {
   setupPathOf,
   setupPathProblem,
   sharedOfImport,
+  blockMode,
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 import { useMenuPresence } from '../../hooks/usePresence';
@@ -138,12 +139,12 @@ function Panel({ name }: { name: string }) {
     queryFn: () => api.getTargetInstructions(name),
   });
   if (isPending) return <PageSkeleton />;
-  if (error)
-    return (
-      <div className="ss-note bad">
-        <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
-      </div>
-    );
+  const failed = error && (
+    <div className="ss-note bad mb-3">
+      <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
+    </div>
+  );
+  if (!data) return failed;
   // skillshare does not know the file: let the user say which one the tool reads.
   if (!data.supported && name !== 'cursor') return <SetupFormInline data={data} />;
   if (!data.supported) {
@@ -161,7 +162,13 @@ function Panel({ name }: { name: string }) {
     );
   }
   // Remount on a new file version so the draft starts from it.
-  return <Editor key={`${data.path}:${data.content}`} data={data} />;
+  return (
+    <>
+      {/* A failed reload keeps the editor, and with it an edit that is not saved yet. */}
+      {failed}
+      <Editor key={`${data.path}:${data.contentVersion ?? data.content}`} data={data} />
+    </>
+  );
 }
 
 /**
@@ -180,7 +187,10 @@ function useSetupForm(data: Data, onDone?: () => void) {
     data.setup?.path ??
       (data.supported && data.path ? setupPathOf(data.path, data.project, projectRoot) : ''),
   );
-  const [imports, setImports] = useState(data.setup?.import ?? (data.supported && data.import));
+  const [imports, setImports] = useState(
+    // What this tool reads itself, even while another one that shares the file does not.
+    data.setup?.import ?? (data.supported && (data.import || Boolean(data.no_import))),
+  );
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   // What the server said about the last save or reset, shown in the form as it came.
@@ -388,7 +398,7 @@ function Editor({ data }: { data: Data }) {
   const save = async () => {
     setSaving(true);
     try {
-      await api.putTargetInstructions(data.target, draft);
+      await api.putTargetInstructions(data.target, draft, data.contentVersion);
       void invalidate(queryClient, 'instructionsChanged');
       toast(t('instructions.saved', { path: shortenHome(path) }), 'success');
     } catch (err) {
@@ -539,6 +549,9 @@ function SourceCard({
   // Everyone on the source except this target; one name for a link, the first import otherwise.
   const users = source ? connectedTo(list.data?.targets ?? [], source).map((tg) => tg.name) : [];
   const others = users.filter((n) => n !== data.target);
+  const held = list.data?.targets
+    .find((tg) => tg.name === data.target)
+    ?.assigned.find((a) => a.name === source)?.mode;
   const extras = `/extras?tab=instructions${source ? `&file=${encodeURIComponent(source)}` : ''}`;
   const readBy = data.read_by.map(targetLabel).join(t('instructions.shared.listSep'));
   const unread = data.read_order.some((e) => e.kind === 'unread');
@@ -622,6 +635,7 @@ function SourceCard({
                   target={data.target}
                   current={source}
                   linked={!!linked}
+                  keepAs={held && blockMode(held) ? (held as InstructionsMode) : undefined}
                   files={list.data?.files.map((f) => f.name) ?? []}
                 />
               ) : (
@@ -659,11 +673,14 @@ function ChangeMenu({
   target,
   current,
   linked,
+  keepAs,
   files,
 }: {
   target: string;
   current: string;
   linked: boolean;
+  /** The mode of the block it reads current through. The next file takes its place, and the target's own content stays. */
+  keepAs?: InstructionsMode;
   files: string[];
 }) {
   const t = useT();
@@ -674,13 +691,14 @@ function ChangeMenu({
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useDismiss(ref, open, () => setOpen(false));
 
   const switchTo = async (name: string) => {
     setBusy(true);
     try {
-      const res = await api.assignSharedInstructions([target], [name]);
+      const res = await api.assignSharedInstructions([target], [name], keepAs);
       if (!res.success) throw new Error(res.errors.join('; '));
       toast(t('instructions.shared.assigned', { targets: target, files: name }), 'success');
     } catch (err) {
@@ -692,6 +710,8 @@ function ChangeMenu({
     }
   };
   const pick = (name: string) => {
+    // The dialog gives the focus back here: the menu item is gone by then.
+    trigger.current?.focus();
     setOpen(false);
     if (name === current) return;
     if (linked) setPicked(name);
@@ -701,6 +721,7 @@ function ChangeMenu({
   return (
     <div ref={ref} className="relative shrink-0">
       <button
+        ref={trigger}
         type="button"
         className="ss-btn ghost sm"
         aria-haspopup="menu"

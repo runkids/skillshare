@@ -176,6 +176,13 @@
     gap: 16px;
     border-radius: 0;
   }
+  /* Each count is a card of its own here, so nothing is clipped and none overlaps the next. */
+  :root[data-theme='playful'] .ss-counts.fold {
+    overflow: visible;
+  }
+  :root[data-theme='playful'] .ss-counts.fold > a {
+    margin: 0;
+  }
   :root[data-theme='playful'] .ss-counts > a {
     border: 2px solid var(--line);
     border-radius: 14px;
@@ -194,10 +201,6 @@
   }
   :root[data-theme='playful'] .ss-counts > a:nth-child(4n + 4) {
     background: var(--pd);
-  }
-  :root[data-theme='playful'] .ss-counts > a:nth-child(5) {
-    background: var(--surface);
-    color: var(--ink);
   }
   :root[data-theme='playful'] .ss-counts > a .lbl {
     color: inherit;
@@ -265,21 +268,6 @@
     background: var(--pa);
     color: var(--on-pa);
     outline: 2px solid var(--line);
-  }
-  :root[data-theme='playful'] .ss-pinnote {
-    border-radius: 12px;
-  }
-  :root[data-theme='playful'] .ss-pinnote.src {
-    background: var(--pa);
-    color: var(--sel-ink);
-    --ink: var(--sel-ink);
-    --ink-2: color-mix(in srgb, var(--sel-ink) 80%, transparent);
-    /* 72%, not less: the path under the title stays above 4.5:1. */
-    --ink-3: color-mix(in srgb, var(--sel-ink) 72%, transparent);
-  }
-  /* Dark mode keeps the pastels mid-tone, so only the source note turns dark and takes light ink. */
-  :root[data-theme='playful'].dark .ss-pinnote.src {
-    background: #3a3226;
   }
   :root[data-theme='playful'] .ss-sev {
     border-radius: 6px;

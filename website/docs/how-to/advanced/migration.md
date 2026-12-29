@@ -127,7 +127,7 @@ skillshare backup -g
 skillshare backup -g --list
 ```
 
-Check the output for failures and confirm that the real skill files are covered. Target backups **skip symlinks**, do not back up their referents, and do not include the npx lock outside the target directory. They supplement, not replace, the snapshot from Step 1.
+Check the output for failures and confirm that the real skill files are covered. Target backups save a link that leads outside the Skillshare source only as a link, **not the files it leads to**. A target that holds nothing but links gets no backup at all, and the npx lock outside the target directory is never included. They supplement, not replace, the snapshot from Step 1.
 
 ### Step 3: Choose local copies or upstream tracking
 
@@ -183,7 +183,7 @@ Check the resulting files/links and confirm the intended skills load in each AI 
 
 Skillshare does not remove the old npx lock entries. After handover, do not use `npx skills update`, `remove`, `install`, or `sync` on the migrated skills. For partial migrations, avoid unqualified bulk commands that include them.
 
-To roll back, pause both managers and restore the saved original files, link layout, and lock together. Skillshare target backups can help recover local files, but cannot recreate the original npx symlinks or lock by themselves.
+To roll back, pause both managers and restore the saved original files, link layout, and lock together. Skillshare target backups can help recover local files and some links, but do not rely on them for the original npx link layout, and they never include the lock.
 
 ### Project installs and npm synchronization
 
@@ -359,9 +359,9 @@ cp -r ~/.config/skillshare/skills/deploy-rules .skillshare/skills/
 ### Step 3: Remove from global (optional)
 
 ```bash
-skillshare uninstall api-guide
-skillshare uninstall deploy-rules
-skillshare sync   # Clean up global symlinks
+skillshare uninstall api-guide -g
+skillshare uninstall deploy-rules -g
+skillshare sync -g   # Clean up global symlinks
 ```
 
 ### Step 4: Sync and commit
@@ -413,8 +413,13 @@ skillshare restore cursor
 ### Start fresh
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# Backups of targets do not include config.yaml. Keep the original and restore your MCP, hooks, extras and filters before syncing.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

@@ -223,7 +223,7 @@ func TestCompiledListConfidenceOverrides(t *testing.T) {
 		{"replacement confidence", nil, []yamlRule{{ID: "sample-0", Regex: "x", Confidence: &value}}, value, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			list, err := buildCompiledList(base, tc.global, tc.project)
+			list, err := buildCompiledList(base, layerFile(tc.global), layerFile(tc.project))
 			if err != nil {
 				t.Fatal(err)
 			}

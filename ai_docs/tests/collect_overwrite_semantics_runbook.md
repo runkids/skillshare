@@ -1,28 +1,28 @@
 # CLI E2E Runbook: Collect Overwrite Semantics
 
 Validates source-conflict behavior for `ss collect`: default collect skips
-existing source content, `--force` overwrites, and `--json` implies force.
+existing source content, `--force` overwrites, and `--json` alone does not.
 Covers skills and agents in global and project modes.
 
 ## Scope
 
 - Global skills skip without force
-- Global skills `--json` overwrites existing source
+- Global skills `--json` skips without force
 - Global agents skip without force
 - Global agents `--force --json` overwrites existing source
 - Project skills skip without force
 - Project skills `--force --json` overwrites existing source
 - Project agents skip without force
-- Project agents `--json` overwrites existing source
+- Project agents `--json` skips without force
 
 ## Environment
 
 - Run inside devcontainer via mdproof
 - Global steps use a fresh mdproof HOME
 - Project steps create fresh projects under `/tmp`
-- Skip steps use `printf 'y\n'` to confirm the collect action, then assert the
-  source content remains unchanged
-- Overwrite steps keep stdout as pure JSON and verify file content silently
+- Text-mode skip steps use `printf 'y\n'` to confirm the collect action, then
+  assert the source content remains unchanged
+- `--json` steps keep stdout as pure JSON and verify file content silently
 
 ## Steps
 
@@ -50,7 +50,7 @@ Expected:
 - already exists in source
 - 1 skipped
 
-### Step 2: Global collect skills --json overwrites the existing source skill
+### Step 2: Global collect skills --json skips the existing source skill
 
 ```bash
 set -e
@@ -61,18 +61,18 @@ Old source version.
 EOF
 cat > ~/.claude/skills/dupe-skill/SKILL.md <<'EOF'
 # Target Skill
-Target version wins via json.
+Target version should not overwrite via json.
 EOF
 
 OUTPUT=$(ss collect claude --json -g)
-grep -q "Target version wins via json." ~/.config/skillshare/skills/dupe-skill/SKILL.md
+grep -q "Old source version." ~/.config/skillshare/skills/dupe-skill/SKILL.md
 printf '%s\n' "$OUTPUT"
 ```
 
 Expected:
 - exit_code: 0
-- jq: .pulled == ["dupe-skill"]
-- jq: (.skipped | length) == 0
+- jq: (.pulled | length) == 0
+- jq: .skipped == ["dupe-skill"]
 - jq: (.failed | length) == 0
 
 ### Step 3: Global collect agents skips an existing source agent by default
@@ -212,7 +212,7 @@ Expected:
 - already exists in source
 - 1 skipped
 
-### Step 8: Project collect agents --json overwrites the existing source agent
+### Step 8: Project collect agents --json skips the existing source agent
 
 ```bash
 set -e
@@ -228,22 +228,22 @@ Old project source agent.
 EOF
 cat > .claude/agents/dupe-agent.md <<'EOF'
 # Target Agent
-Project json overwrite wins.
+Project json should not overwrite.
 EOF
 
 OUTPUT=$(ss collect agents claude --json -p)
-grep -q "Project json overwrite wins." .skillshare/agents/dupe-agent.md
+grep -q "Old project source agent." .skillshare/agents/dupe-agent.md
 printf '%s\n' "$OUTPUT"
 ```
 
 Expected:
 - exit_code: 0
-- jq: .pulled == ["dupe-agent.md"]
-- jq: (.skipped | length) == 0
+- jq: (.pulled | length) == 0
+- jq: .skipped == ["dupe-agent.md"]
 - jq: (.failed | length) == 0
 
 ## Pass Criteria
 
 - All 8 steps pass
 - Default collect preserves existing source content for both skills and agents
-- Explicit `--force` and implicit force via `--json` overwrite existing source content
+- `--json` alone preserves existing source content; `--force` overwrites it

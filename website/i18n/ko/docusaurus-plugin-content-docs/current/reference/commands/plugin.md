@@ -23,6 +23,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 일부 skill과 서버만
 ```
@@ -55,9 +56,12 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | 다음 sync에 target을 포함/제외 |
 | `remove [NAME]` | 관리되는 바인딩을 제거하고 정의를 삭제 |
 | `unpack SOURCE` | [Agent Plugin을 unpack](#unpack)하여 plugin으로 설치하는 대신, 고른 skill과 MCP 서버를 독립 리소스로 가져옴 |
-| `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 |
+| `prune` | 업데이트와 제거 후 남았고 아무도 쓰지 않는 [plugin 이전 사본](#prune-copies)을 휴지통으로 이동 |
+| `prune --target omp` | 이전 업데이트가 남기고 아무도 쓰지 않는 [OMP marketplace와 cache](#omp-prune)를 제거 (OMP 계정의 store는 계정 이름을 지정) |
 
 인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
+
+플러그인 소스에 접근할 수 없으면 패키지 이름 없이 실행한 `plugin check`와 `plugin sync`는 실패한 플러그인을 표시하고 나머지를 처리한 뒤 0이 아닌 종료 코드를 반환합니다. 교체할 소스를 가져올 수 없으면 기존 설치를 유지합니다.
 
 `sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 그 source는 가져오지 않으므로 이 컴퓨터에 없어도 됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
 
@@ -125,7 +129,7 @@ skill과 MCP 서버는 따로 고릅니다. 각각 다음 중 최대 하나를 �
 
 두 종류 중 적어도 하나는 선택해야 하며, include에 지정한 이름이 plugin에 없으면 오류입니다. 다른 선택으로 `unpack`을 다시 실행하면 새 항목이 추가되고 더 이상 선택되지 않은 항목은 제거됩니다.
 
-`--target AGENT`(반복 지정 또는 쉼표로 구분)는 unpack한 MCP 서버를 기록할 Agent를 정합니다. `--target none`은 어느 Agent에도 기록하지 않습니다. 지정하지 않으면 서버는 MCP 기본값을 따릅니다. skill은 source에 있는 다른 skill처럼 항상 모든 target으로 전달됩니다. `--into DIR`은 skill을 skills source의 `DIR/<skill>`에 놓으므로 이미 있는 skill과 충돌하지 않습니다.
+`--target AGENT`(반복 지정 또는 쉼표로 구분)는 unpack한 MCP 서버를 기록할 Agent를 정합니다. `--target none`은 어느 Agent에도 기록하지 않습니다. 지정하지 않으면 서버는 MCP 기본값을 따릅니다. skill은 source에 있는 다른 skill처럼 항상 모든 target으로 전달됩니다. `--into DIR`은 skill을 skills source의 `DIR/<skill>`에 놓으므로 이미 있는 skill과 충돌하지 않습니다. `DIR`이 skill이나 tracked repo 자체이거나 그 안에 있으면 `--force`나 `--dry-run`을 써도 거부됩니다.
 
 ### 소유권과 로컬 편집 {#unpack-ownership}
 
@@ -149,9 +153,9 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 | 명령 | unpack한 plugin에 대한 동작 |
 |---|---|
 | `plugin list`, `plugin inspect NAME` | 추가한 skill 및 서버와 함께 **Unpacked plugins (bundles)** 아래에 나열됨. `--json`에는 `bundles` 키가 있음. `plugins:` 아래에 네이티브로도 설치된 plugin은 Agent가 중복 로드할 수 있으므로 표시됨 |
-| `plugin check [NAME]` | `up_to_date`, `update_available`, `conflict`, `modified`와 새 upstream 항목을 보고함. 아무것도 변경하지 않음 |
-| `plugin update NAME` 또는 `--all` | source를 다시 읽고 audit한 뒤 변경 사항을 기록함. `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`를 받음. `--all`은 네이티브 plugin과 함께 unpack한 plugin도 업데이트함 |
-| `plugin remove NAME` | plugin의 skill을 trash로 옮기고 서버와 `bundles:` 항목을 제거함. 편집한 skill 또는 서버는 유지됨(내 것이 됨). `--force`는 이것도 제거함. `--dry-run`으로 미리 봄 |
+| `plugin check [NAME]` | `up_to_date`, `update_available`, `conflict`, `modified`와 새 upstream 항목을 보고함. 아무것도 변경하지 않음. 같은 이름의 네이티브 plugin이 있으면 `NAME --target`은 그쪽을 확인함 |
+| `plugin update NAME` 또는 `--all` | source를 다시 읽고 audit한 뒤 변경 사항을 기록함. `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`를 받음. `--all`은 네이티브 plugin과 함께 unpack한 plugin도 업데이트함. 같은 이름의 네이티브 plugin이 있으면 `NAME --target`은 그쪽을 업데이트함 |
+| `plugin remove NAME` | plugin의 skill을 trash로 옮기고 서버와 `bundles:` 항목을 제거함. 편집한 skill 또는 서버는 유지됨(내 것이 됨. git 또는 아카이브 source에서 온 skill은 계속 그곳에서 업데이트할 수 있음). `--force`는 이것도 제거함. `--dry-run`으로 미리 봄. `--target`을 지정하면 네이티브 plugin 연결만 제거하고 이름이 같은 압축 해제된 plugin은 유지합니다. |
 | `sync`, `sync plugins` | `sync plugins`는 네이티브 plugin만 처리함. unpack한 skill과 서버를 전달하려면 `skillshare sync`(또는 `sync --all`)를 실행함 |
 
 `skillshare update`와 `skillshare check`는 unpack한 skill을 건드리지 않으며, 여기서 plugin 이름을 지정하면 `plugin update` 또는 `plugin check`를 쓰라는 힌트와 함께 실패합니다. dashboard에서는 [Plugins 페이지](./ui.md)에서 관리합니다.
@@ -183,7 +187,7 @@ Claude Code의 [mod](https://code.claude.com/docs/en/plugins/mods/overview)는 C
 
 ### Another account of an Agent {#accounts}
 
-[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, 그리고 `data_dir`가 있는 `muse`(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)으로 선언된 target은 `claude`, `codex`, `opencode`, `pi`, `data_dir`가 있는 `muse`(아래 참고), 그리고 `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`인 OMP 계정(아래 참고)에 대해 plugin target이기도 합니다. Skillshare는 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`(OMP profile 계정은 `OMP_PROFILE=<name>`)을 통해 해당 Agent 자체의 CLI를 그 계정의 config 디렉터리에 대해 실행합니다:
 
 ```yaml
 targets:
@@ -212,6 +216,8 @@ targets:
 그 Muse를 `XDG_CONFIG_HOME=~/muse-config`와 `XDG_DATA_HOME=~/muse-data`로 실행한다면 `config_dir: ~/muse-config/muse`와 `data_dir: ~/muse-data/muse`로 설정하세요.
 
 Skillshare를 실행하는 셸의 `XDG_DATA_HOME`이 계정의 저장소를 가리키면 `muse` target은 차단됩니다. 계정의 plugin을 사용자 자신의 것으로 관리하게 되기 때문입니다. 사용자 자신의 Muse plugin을 관리하려면 이 변수가 없는 셸에서 Skillshare를 실행하세요.
+
+OMP 계정의 `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 그 계정도 plugin target이 됩니다. Skillshare는 `OMP_PROFILE=<name>`(또는 계정의 `cli`)으로 `omp`를 실행하고 해당 profile의 plugin store, marketplace registry, cache만 관리합니다. 다른 OMP `config_dir`은 OMP의 plugin store를 바꾸지 않으며 plugin target이 되지 않습니다. 셸의 `OMP_PROFILE` 또는 `PI_PROFILE`이 같은 profile을 선택하면 일반 `omp` target은 그 profile에서 차단됩니다.
 
 계정은 자신이 속한 Agent의 작업을 그대로 수행하면서 바인딩은 자기 이름으로 따로 관리하므로, 한 계정에는 plugin을 설치하고 다른 계정에는 설치하지 않을 수 있습니다. 계정은 global scope에만 존재합니다. 프로젝트의 plugin은 특정 계정이 아니라 프로젝트에 속합니다. `--target`과 `--from`은 계정 이름을 받으며, 터미널 선택기와 대시보드의 Plugins 페이지는 이를 Agent 옆에 나열합니다.
 
@@ -283,7 +289,12 @@ skillshare plugin import demo@my-market --from omp --dry-run --json -g
 
 adapter는 Skillshare의 제거 작업을 직렬화하고 네이티브 파일 revision을 확인하지만, OMP의 plugin 명령은 그 lock에 참여하지 않습니다. 네이티브 plugin 변경을 동시에 실행하지 마세요. 이것은 여러 파일에 걸친 atomic 네이티브 트랜잭션이 아닙니다. 업데이트는 OMP의 네이티브 upgrade를 실행하지 않습니다. 같은 adapter로 이 scope의 등록을 제거한 뒤 검토한 commit을 새 cache identity에 설치하므로, 유지된 cache는 다른 프로젝트를 위해 남습니다. 제거하기 전에 그 commit을 다운로드하고 확인합니다. source를 읽을 수 없으면 기존 설치는 그대로 남고 업데이트는 실패로 보고됩니다. 제거 후 설치가 실패하면 바인딩은 `pending: install`로 남고 다음 `update`가 이를 마무리합니다. 제거를 검증할 수 없으면 업데이트는 차단되고, `update --all`은 이유와 함께 실패를 보고하고 다른 대상을 계속 처리합니다. import된 코드는 검토한 source 없이 업그레이드되지 않습니다.
 
-project 작업은 선택한 루트가 OMP의 네이티브 project anchor와 일치해야 합니다. 조용히 global이나 상위 프로젝트에 설치하지 않습니다. 네이티브 profile/config-root override(`PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `OMP_PROFILE` 또는 `PI_PROFILE`)가 있으면 plugin 관리가 차단됩니다. 네이티브 cache 위치가 바뀌면 기존 미리보기는 무효가 됩니다. 임의의 계정 `config_dir`은 OMP의 plugin store를 바꾸지 않으므로 OMP 계정 plugin target은 지원되지 않습니다.
+project 작업은 선택한 루트가 OMP의 네이티브 project anchor와 일치해야 합니다. 조용히 global이나 상위 프로젝트에 설치하지 않습니다. 이름 있는 profile은 `OMP_PROFILE` 또는 `PI_PROFILE`로 선택합니다(`OMP_PROFILE`이 정의되어 있으면 항상 우선하며, `default` 또는 빈 값은 기본 profile을 선택합니다). 각 이름 있는 profile은 `~/.omp/profiles/<name>/` 아래에 자체 plugin store, marketplace registry, cache를 가지며(해당 profile 디렉터리가 XDG 데이터 루트에 있으면 그곳에 위치), Skillshare는 선택한 profile만 다룹니다. `agent: omp`와 `config_dir: ~/.omp/profiles/<name>/agent`로 선언한 OMP 계정은 해당 profile에 고정된 plugin target으로 제공됩니다. 다른 config 디렉터리는 OMP의 plugin store를 바꾸지 않으며 plugin target이 되지 않습니다. 선택한 profile을 OMP 계정 target이 이미 관리하고 있으면 일반 `omp` target은 그 profile에서 차단되어 같은 store를 중복 관리하지 않습니다. 계정 target을 사용하거나 다른 profile을 선택하세요. 계정을 선언하기 전에 일반 target이 그곳에 설치한 plugin은 계속 일반 target의 것입니다. 그 profile을 선택한 상태에서 `--target omp`로 제거한 뒤 계정에 추가하세요. 계정은 global에만 있으므로 project 모드는 항상 선택한 profile을 따릅니다. 일반 `omp` target은 plugin마다 로컬 receipt를
+하나만 보관하므로 `OMP_PROFILE`/`PI_PROFILE`을 다른 profile로 바꾸면 그 plugin의 sync, import,
+remove가 `Native account or scope changed`로 차단됩니다. 같은 plugin을 여러 profile에서 관리하려면
+profile마다 OMP 계정 target을 하나씩 선언하세요. plugin 관리는 선택한 profile을 따르지만, 일반
+`omp` target의 skills와 MCP는 `PI_CODING_AGENT_DIR`을 설정하지 않는 한 기본 `~/.omp/agent`를
+사용합니다. `PI_CONFIG_DIR`와 기본 profile의 `PI_CODING_AGENT_DIR`은 계속 plugin 관리를 차단합니다. 네이티브 cache 위치가 바뀌면 기존 미리보기는 무효가 됩니다.
 
 네이티브 npm/Git/link 패키지는 inventory에 표시되지만 marketplace plugin으로 import되지 않습니다. 이런 패키지는 OMP에서 관리하거나, 아래 설명처럼 Skillshare로 npm 패키지를 추가하세요. plugin의 extension, hooks, skills, MCP 항목을 Skillshare의 다른 리소스로 따로 복사하지 마세요.
 
@@ -295,6 +306,8 @@ OMP는 업데이트할 때마다 새로운 marketplace와 cache identity에 설�
 skillshare plugin prune --target omp --dry-run -g   # 제거될 항목 나열
 skillshare plugin prune --target omp -g             # 제거
 ```
+
+한 번 실행할 때 plugin 저장소 하나만 처리합니다. [OMP 계정](#accounts)은 `--target omp-work`처럼 계정 이름을 지정하세요.
 
 이 구성이 만든 marketplace만 후보가 됩니다. 이 구성의 스냅샷 폴더에서 등록된 `skillshare-*` marketplace이거나, 스냅샷이 아직 남아 있는 cache 폴더입니다. 이 구성의 plugin 상태가 아직 해당 marketplace를 가리키거나, OMP가 설치된 것으로 나열하거나, 다음 중 하나가 레지스트리 항목 또는 `node_modules` 링크로 해당 cache를 참조하면 남겨 둡니다.
 
@@ -422,6 +435,31 @@ Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## plugin 이전 사본 정리 {#prune-copies}
+
+Skillshare는 설치한 각 plugin의 사본을 `<StateDir>/plugins/<config-path-hash>/`에 보관하고, Agent는 그곳에서 plugin을 불러옵니다. plugin을 업데이트하거나 제거하면 이전 사본이 남을 수 있습니다. target 없이 실행한 `plugin prune`은 아무도 쓰지 않는 사본을 [휴지통](./trash.md)으로 옮깁니다.
+
+```bash
+skillshare plugin prune --dry-run -g   # 옮겨질 사본 나열
+skillshare plugin prune -g             # 휴지통으로 이동
+```
+
+대시보드에서는 **설정 → 저장 공간**을 열고 **확인**을 선택합니다.
+
+다음 경우에는 사본을 그대로 두고 이유를 표시합니다.
+
+- 이 구성의 plugin 상태가 그 사본을 가리킬 때
+- Claude Code, Codex, Pi, OpenCode 또는 OMP의 설정에 적혀 있을 때(홈 폴더에 있는 각 도구의 모든 설정 폴더, 설정된 [계정](#accounts), 프로젝트 설정 포함. project 모드에서는 현재 프로젝트, global 모드에서는 [`projects`](../targets/configuration.md#projects)에 있는 프로젝트, Pi의 `trust.json`에 있는 프로젝트, dashboard에서 Pi 확장을 변경한 프로젝트)
+- Copilot, Grok, Muse 또는 Antigravity CLI가 그 plugin을 설치된 것으로 표시할 때
+- 이 파일 중 하나를 읽을 수 없거나 도구가 응답하지 않을 때
+- 업데이트가 완료되지 않았거나 파일이 변경되었을 때
+
+OMP는 이전 사본을 따로 기록합니다. [`plugin prune --target omp`](#omp-prune)는 OMP에서 더 이상 쓰이지 않는 것을 사본과 함께 제거합니다. `omp` CLI가 필요합니다.
+
+이 구성의 사본만 확인합니다. global 모드에서는 그 밖의 프로젝트나 폴더가 지금 없는 프로젝트는 확인하지 않습니다. 그 프로젝트에 필요하면 사본을 복원하세요.
+
+터미널에서는 prune이 사본을 나열하고 먼저 확인을 받습니다. `--no-tui` 또는 `--json`을 쓰면 묻지 않고 옮깁니다. 사본은 휴지통에 최소 7일 동안 보관되며, 그 뒤 터미널에서 처음 실행한 `sync`가 삭제하고 공간을 확보합니다. dashboard에서 동기화하거나 `--json`을 쓰면 삭제하지 않습니다. 바로 공간을 확보하려면 [`trash empty`](./trash.md)를 실행하세요. [`trash restore`](./trash.md#restore)는 사본을 원래 위치로 되돌립니다. prune은 자동으로 실행되지 않습니다.
 
 ## 공유 선언과 머신별 설치 {#host-state}
 
