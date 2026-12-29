@@ -1,4 +1,5 @@
 import { Plug } from 'lucide-react';
+import { useAppContext } from '../../context/AppContext';
 import { useT } from '../../i18n';
 import AgentTile from '../AgentTile';
 import { PlaceCard, Wires } from '../explain/Fan';
@@ -7,7 +8,13 @@ import { useSteps } from '../explain/useSteps';
 
 const WAITS = [0];
 const FILES = [
-  { target: 'claude', name: 'Claude', file: '.claude.json', wrote: '"github": { … }' },
+  {
+    target: 'claude',
+    name: 'Claude',
+    file: '.claude.json',
+    project: '.mcp.json',
+    wrote: '"github": { … }',
+  },
   { target: 'codex', name: 'Codex', file: 'config.toml', wrote: '[mcp_servers.github]' },
   { target: 'cursor', name: 'Cursor', file: 'mcp.json', wrote: '"github": { … }' },
 ];
@@ -15,6 +22,7 @@ const FILES = [
 /** One MCP, filled in once, goes into every tool's own config file. */
 export default function McpPicture() {
   const t = useT();
+  const { isProjectMode } = useAppContext();
   const { box, step, replay } = useSteps(WAITS);
   const on = step >= 1;
   return (
@@ -33,12 +41,13 @@ export default function McpPicture() {
           runs={FILES.map((_, i) => ({ from: 85, to: 25 + i * 60, delay: i * 0.22 }))}
         />
         <div className="files">
-          {FILES.map(({ target, wrote, ...file }, i) => (
+          {FILES.map(({ target, name, file, project, wrote }, i) => (
             <PlaceCard
               key={target}
               on={on}
               icon={<AgentTile target={target} />}
-              {...file}
+              name={name}
+              file={(isProjectMode && project) || file}
               before={t('mcp.demo.before')}
               wrote={[{ text: wrote, delay: i * 0.22 }]}
             />

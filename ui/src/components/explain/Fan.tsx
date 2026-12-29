@@ -37,7 +37,6 @@ export function PlaceCard({
   file,
   before,
   wrote,
-  sign = '+',
 }: {
   on: boolean;
   icon: ReactNode;
@@ -47,8 +46,6 @@ export function PlaceCard({
   before?: string;
   /** Each with the seconds its line waits */
   wrote: { text: string; delay: number }[];
-  /** A plus for what is written there, a check for what is read */
-  sign?: '+' | '✓';
 }) {
   return (
     <div className="relative">
@@ -73,7 +70,7 @@ export function PlaceCard({
               {wrote.map(({ text, delay }) => (
                 <Bit key={text} on={on} delay={delay + 0.6} className="min-w-0">
                   <span className="block truncate font-mono font-medium text-ok">
-                    {sign} {text}
+                    + {text}
                   </span>
                 </Bit>
               ))}

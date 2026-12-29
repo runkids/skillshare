@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Bot, FileText, Folder, Folders, Plug } from 'lucide-react';
+import { useAppContext } from '../context/AppContext';
 import { useT } from '../i18n';
 import AgentTile from './AgentTile';
 import { Card, FolderMark, Row } from './explain/Explain';
@@ -65,6 +66,7 @@ const KINDS: Record<
 /** One source, or one shared AGENTS.md, and a line to every tool or project that gets it. */
 export default function SourcePicture({ kind }: { kind: keyof typeof KINDS }) {
   const t = useT();
+  const { isProjectMode } = useAppContext();
   const { box, step, replay } = useSteps(WAITS);
   const on = step >= 1;
   const { from, has, places, wrote } = KINDS[kind];
@@ -101,6 +103,7 @@ export default function SourcePicture({ kind }: { kind: keyof typeof KINDS }) {
               key={place.name}
               on={on}
               {...place}
+              file={isProjectMode ? place.file?.replace('~/', '') : place.file}
               wrote={wrote.map((text, n) => ({ text, delay: i * 0.22 + n * 0.08 }))}
             />
           ))}

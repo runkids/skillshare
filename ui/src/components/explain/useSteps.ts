@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const first = () => 0;
+const CALM = '(prefers-reduced-motion: reduce)';
+const isCalm = () => window.matchMedia?.(CALM).matches ?? false;
+const watchCalm = (changed: () => void) => {
+  const media = window.matchMedia?.(CALM);
+  media?.addEventListener?.('change', changed);
+  return () => media?.removeEventListener?.('change', changed);
+};
 /** Half of a picture, or this much of one that a short window can never show half of */
 const ENOUGH = 120;
 const LOOKS = Array.from({ length: 11 }, (_, i) => i / 20);
@@ -20,9 +27,7 @@ export function useSteps(
   still = false,
 ) {
   const box = useRef<HTMLDivElement>(null);
-  const [calm] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  );
+  const calm = useSyncExternalStore(watchCalm, isCalm);
   const [seen, setSeen] = useState(() => typeof IntersectionObserver !== 'function');
   const [play, setPlay] = useState({ scene, run: 0, start: 0, step: still ? waits.length : 0 });
   if (play.scene !== scene) {
@@ -53,9 +58,10 @@ export function useSteps(
     return () => timers.forEach(clearTimeout);
   }, [waits, play.run, play.start, seen, calm, still]);
 
-  const replay = useCallback(
-    () => setPlay((now) => ({ ...now, run: now.run + 1, start: 0, step: 0 })),
-    [],
-  );
+  const replay = useCallback(() => {
+    // Asked for, so it plays even in a window too short to show enough of it.
+    setSeen(true);
+    setPlay((now) => ({ ...now, run: now.run + 1, start: 0, step: 0 }));
+  }, []);
   return { box, step: calm ? waits.length : play.step, replay };
 }

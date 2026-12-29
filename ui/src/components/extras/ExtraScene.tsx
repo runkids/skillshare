@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Archive, FileText, Folder } from 'lucide-react';
+import { useAppContext } from '../../context/AppContext';
 import { useT } from '../../i18n';
 import { Bit, Card, FolderMark, Gap, OnLine, Rail, Row, Scene, Token } from '../explain/Explain';
 import { useSteps } from '../explain/useSteps';
@@ -17,6 +18,7 @@ const line = (n: number) => ({ '--n': n }) as CSSProperties;
 /** What one mode does to a file a tool already has. */
 export function FileScene({ mode }: { mode: string }) {
   const t = useT();
+  const { isProjectMode } = useAppContext();
   const { box, step, replay } = useSteps(WAITS, mode);
   const here = step >= 2;
   const whole = mode === 'merge' || mode === 'copy';
@@ -66,7 +68,7 @@ export function FileScene({ mode }: { mode: string }) {
         </Gap>
         <Card
           icon={<FileText size={14} />}
-          name="~/.claude/CLAUDE.md"
+          name={isProjectMode ? 'CLAUDE.md' : '~/.claude/CLAUDE.md'}
           end={
             <>
               <Bit on={here && mode === 'merge'} from="below" delay={0.12}>
@@ -83,7 +85,9 @@ export function FileScene({ mode }: { mode: string }) {
             {written(2, here && mode === 'append')}
             <span style={line(0)}>
               <Bit on={here && mode === 'import'}>
-                <span className="line font-mono">@~/.config/…/CONVENTIONS.md</span>
+                <span className="line font-mono">
+                  {isProjectMode ? '@.skillshare/…/CONVENTIONS.md' : '@~/.config/…/CONVENTIONS.md'}
+                </span>
               </Bit>
             </span>
             {own.map((text, i) => (
@@ -113,6 +117,7 @@ export function FolderScene({
   extension: boolean;
 }) {
   const t = useT();
+  const { isProjectMode } = useAppContext();
   const whole = mode === 'symlink';
   const flat = flatten && !whole;
   const { box, step, replay } = useSteps(flat ? FLAT : WAITS, `${mode} ${flat}`, goOn);
@@ -174,7 +179,7 @@ export function FolderScene({
         </Gap>
         <Card
           icon={<FolderMark open={here} />}
-          name="~/.claude/rules"
+          name={isProjectMode ? '.claude/rules' : '~/.claude/rules'}
           end={
             <Bit on={whole && here} from="below" delay={0.12}>
               <span className="ss-tag inf">{t('settings.mode.demo.link')}</span>

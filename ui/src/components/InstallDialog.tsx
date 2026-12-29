@@ -90,8 +90,8 @@ const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
   preview: '!max-w-[640px]',
-  blocked: '!max-w-[600px]',
-  warnings: '!max-w-[600px]',
+  blocked: '!max-w-[860px]',
+  warnings: '!max-w-[860px]',
   kind: '!max-w-[460px]',
   folder: '!max-w-[560px]',
 };
