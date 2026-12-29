@@ -25,6 +25,7 @@ const configReads = (): InvalidateQueryFilters[] => [
     k.updatePolicy,
     k.versionCheck,
     k.config,
+    k.audit.compiled,
     k.mcp,
     k.overview,
     k.targets.all,
@@ -128,6 +129,9 @@ const events = {
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
   auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
+  // The full scans are scored against the policy too. The Audit page runs the one it shows
+  // again itself; other pages call clearAuditCache.
+  auditPolicyChanged: () => keys(k.audit.compiled, k.audit.skills, k.config, k.doctor, k.logAll),
   // Not the full scan: the Audit page runs that again itself and shows the old one meanwhile.
   auditFindingAccepted: () => keys(k.audit.skills, k.logAll),
 

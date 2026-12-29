@@ -565,7 +565,10 @@ var auditProfiles = []string{string(audit.ProfileDefault), string(audit.ProfileS
 
 // handleAuditPolicy — PATCH /api/audit/policy
 // Sets the severity at which install and update refuse a resource, and the profile
-// that presets how strict a scan is. Each field is optional; only what is sent changes.
+// that presets how strict a scan is. Each field is optional. A profile sent on
+// its own also saves its threshold when that is stricter than the one in force,
+// since init writes block_threshold: CRITICAL, which outranks the profile. It
+// never saves a looser one. The response holds the policy that now applies.
 func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 
@@ -607,6 +610,13 @@ func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Profile != "" {
 		cfg.Profile = body.Profile
+		if threshold == "" {
+			current := s.auditPolicy().Threshold
+			if stricter := audit.StricterThreshold(current, audit.ProfileThreshold(audit.Profile(body.Profile))); stricter != current {
+				threshold = stricter
+				cfg.BlockThreshold = stricter
+			}
+		}
 	}
 	if err := s.saveConfig(); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save config: "+err.Error())
@@ -621,7 +631,8 @@ func (s *Server) handleAuditPolicy(w http.ResponseWriter, r *http.Request) {
 		args["profile"] = body.Profile
 	}
 	s.writeOpsLog("audit-policy", "ok", start, args, "")
-	writeJSON(w, map[string]any{"threshold": cfg.BlockThreshold, "profile": cfg.Profile})
+	policy := s.auditPolicy()
+	writeJSON(w, map[string]any{"threshold": policy.Threshold, "profile": string(policy.Profile)})
 }
 
 func (s *Server) auditPolicy() audit.Policy {
@@ -767,10 +778,11 @@ func (s *Server) handleGetCompiledRules(w http.ResponseWriter, r *http.Request) 
 
 	patterns := audit.PatternSummary(rules)
 	writeJSON(w, map[string]any{
-		"rules":    rules,
-		"patterns": patterns,
-		"profile":  string(policy.Profile),
-		"builtin":  builtin,
+		"rules":     rules,
+		"patterns":  patterns,
+		"profile":   string(policy.Profile),
+		"threshold": policy.Threshold,
+		"builtin":   builtin,
 	})
 }
 
