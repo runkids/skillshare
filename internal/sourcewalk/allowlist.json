@@ -448,14 +448,6 @@
     "note": "List saved skills inside backup version"
   },
   {
-    "file": "internal/config/project_reconcile.go",
-    "function": "ReconcileProjectAgents",
-    "callee": "os.ReadDir",
-    "root": "agentsSourcePath",
-    "reason": "agents",
-    "note": "Reconcile project agent metadata"
-  },
-  {
     "file": "internal/config/crush_scripts.go",
     "function": "crushPlugins",
     "callee": "os.ReadDir",

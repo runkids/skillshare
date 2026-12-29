@@ -41,10 +41,11 @@ func RecordTrackedAgentRepo(agentsDir, rel string, source *Source, existed bool)
 }
 
 func trackedAgentEntry(rel, source, branch string) *MetadataEntry {
-	return &MetadataEntry{Source: source, Kind: MetadataKindAgent, Tracked: true, Group: groupOf(rel), Branch: branch}
+	return &MetadataEntry{Source: source, Kind: MetadataKindAgent, Tracked: true, Group: GroupOf(rel), Branch: branch}
 }
 
-func groupOf(rel string) string {
+// GroupOf is the folder of an agent or repo below the agents folder, "" at its top.
+func GroupOf(rel string) string {
 	if group := path.Dir(rel); group != "." {
 		return group
 	}
@@ -55,16 +56,24 @@ func groupOf(rel string) string {
 // record, such as those an older release installed. The record of a repo moved
 // by hand follows it.
 func AdoptTrackedAgentRepos(agentsDir string) error {
-	repos, err := GetTrackedAgentRepos(agentsDir)
-	if err != nil || len(repos) == 0 {
-		return ignoreNotExist(err)
-	}
 	store, err := LoadMetadata(agentsDir)
 	if err != nil {
 		return err
 	}
+	_, err = AdoptTrackedAgentReposIn(store, agentsDir, false)
+	return err
+}
+
+// AdoptTrackedAgentReposIn is AdoptTrackedAgentRepos for a loaded store, which
+// it saves unless readOnly. moved maps the old path of each repo moved by hand
+// to the new one.
+func AdoptTrackedAgentReposIn(store *MetadataStore, agentsDir string, readOnly bool) (moved map[string]string, err error) {
+	repos, err := GetTrackedAgentRepos(agentsDir)
+	if err != nil {
+		return nil, ignoreNotExist(err)
+	}
 	changed := false
-	moved := map[string]string{}
+	moved = map[string]string{}
 	for _, repo := range repos {
 		rel, dir := filepath.ToSlash(repo), filepath.Join(agentsDir, repo)
 		if store.Has(rel) {
@@ -77,7 +86,7 @@ func AdoptTrackedAgentRepos(agentsDir string) error {
 		if key := movedAgentRepo(store, agentsDir, rel, origin); key != "" {
 			moved[filepath.ToSlash(KeyToRelPath(key, store.Get(key)))] = rel
 			store.MoveEntry(key, rel)
-			store.Get(rel).Group = groupOf(rel)
+			store.Get(rel).Group = GroupOf(rel)
 			changed = true
 			continue
 		}
@@ -90,13 +99,13 @@ func AdoptTrackedAgentRepos(agentsDir string) error {
 		store.Set(rel, trackedAgentEntry(rel, clean, nonDefaultBranch(dir)))
 		changed = true
 	}
-	if !changed {
-		return nil
+	if !changed || readOnly {
+		return moved, nil
 	}
 	if err := store.Save(agentsDir); err != nil {
-		return err
+		return nil, err
 	}
-	return MoveGitIgnoreEntries(agentsDir, moved)
+	return moved, MoveGitIgnoreEntries(agentsDir, moved)
 }
 
 func ignoreNotExist(err error) error {
@@ -156,7 +165,7 @@ func (s *MetadataStore) MoveAgentRecord(from, to string) {
 	for _, key := range s.List() {
 		if filepath.ToSlash(KeyToRelPath(key, s.Get(key))) == from {
 			s.MoveEntry(key, to)
-			s.Get(to).Group = groupOf(to)
+			s.Get(to).Group = GroupOf(to)
 			break
 		}
 	}
@@ -206,6 +215,8 @@ type AgentDeclaration struct {
 	// MovedTo is where an unrecorded agent or repo of the same name lies when
 	// the recorded one is gone: most likely the same one, moved by hand.
 	MovedTo string
+	// Commit is the locked commit a project installs it at, "" for the newest.
+	Commit string
 }
 
 // RecordedAgents lists what agents/.metadata.json records with a source, in the
@@ -237,11 +248,7 @@ func RecordedAgents(agentsDir string) ([]AgentDeclaration, error) {
 		}
 		d := AgentDeclaration{Name: name, Entry: entry, Present: files[name] || !isGone(file)}
 		if !d.Present {
-			for at := range files {
-				if path.Base(at) == path.Base(name) && !store.Has(at) && (d.MovedTo == "" || at < d.MovedTo) {
-					d.MovedTo = at
-				}
-			}
+			d.MovedTo = sameNamed(files, name, store.Has)
 		}
 		declared = append(declared, d)
 	}
@@ -273,6 +280,7 @@ type AgentRestoreResult struct {
 	RepoAgents int               // the agents in Repos
 	Agents     []string          // single agents installed
 	Skipped    []string          // already there
+	Relocked   []string          // tracked repos moved to their locked commit
 	Moved      map[string]string // not installed: recorded name → MovedTo
 	Failures   []SkillFailure
 	Warnings   []string
@@ -284,21 +292,35 @@ func (r AgentRestoreResult) Installed() []string {
 }
 
 // RestoreAgents installs the declared agents that are missing from agentsDir
-// from their recorded sources. It never replaces a file or a repo. With
-// opts.DryRun the result names what it would install.
+// from their recorded sources. It never replaces a file. With opts.Update or
+// opts.Force a repo that is there moves to its locked commit, with opts.Force
+// also one with commits of its own. With opts.DryRun the result names what it
+// would do.
 func RestoreAgents(agentsDir string, declared []AgentDeclaration, opts InstallOptions) AgentRestoreResult {
-	opts.Kind, opts.Force, opts.Update = MetadataKindAgent, false, false
-	opts.SourceDir, opts.SourceFollow = agentsDir, nil
+	relock := opts.Update || opts.Force
+	opts.Kind, opts.Update, opts.SourceDir, opts.SourceFollow = MetadataKindAgent, false, agentsDir, nil
+	relockOpts := opts
+	opts.Force = false
 
 	var result AgentRestoreResult
 	fail := func(name string, err error) {
 		result.Failures = append(result.Failures, SkillFailure{Name: name, Err: err})
 	}
-	type repoKey struct{ url, branch, subdir string }
+	type repoKey struct{ url, branch, subdir, commit string }
 	groups := map[repoKey][]AgentDeclaration{}
 	var order []repoKey
 	for _, d := range declared {
 		switch {
+		case d.Present && relock && d.Entry.Tracked && d.Commit != "":
+			moved, err := relockAgentRepo(agentsDir, d, relockOpts)
+			switch {
+			case err != nil:
+				fail(d.Name, err)
+			case moved:
+				result.Relocked = append(result.Relocked, d.Name)
+			default:
+				result.Skipped = append(result.Skipped, d.Name)
+			}
 		case d.Present:
 			result.Skipped = append(result.Skipped, d.Name)
 		case d.MovedTo != "":
@@ -323,7 +345,7 @@ func RestoreAgents(agentsDir string, declared []AgentDeclaration, opts InstallOp
 				fail(d.Name, err)
 				continue
 			}
-			key := repoKey{source.CloneURL, source.Branch, source.Subdir}
+			key := repoKey{source.CloneURL, source.Branch, source.Subdir, d.Commit}
 			if source.CloneURL == "" {
 				key.url = source.Raw
 			}
@@ -345,12 +367,28 @@ func restoreAgentRepo(agentsDir string, d AgentDeclaration, opts InstallOptions)
 		return 0, nil, fmt.Errorf("invalid source: %w", err)
 	}
 	source.ApplyRecordedBranch(d.Entry.Branch)
-	opts.Name, opts.Into = path.Base(d.Name), groupOf(d.Name)
+	source.Commit = d.Commit
+	opts.Name, opts.Into = path.Base(d.Name), GroupOf(d.Name)
 	res, err := InstallTrackedRepo(source, agentsDir, opts)
 	if err != nil {
 		return 0, nil, err
 	}
 	return res.AgentCount, slices.DeleteFunc(res.Warnings, func(w string) bool { return w == agentsFoundNote(res.AgentCount) }), nil
+}
+
+// relockAgentRepo moves a repo that is there to its locked commit, as
+// InstallFromConfig does for skills. It reports false for one that is there
+// already.
+func relockAgentRepo(agentsDir string, d AgentDeclaration, opts InstallOptions) (bool, error) {
+	dir := filepath.Join(agentsDir, filepath.FromSlash(d.Name))
+	if InstalledCommit(dir, nil) == d.Commit {
+		return false, nil
+	}
+	if opts.DryRun {
+		_, err := checkRelockGitRepo(dir, d.Commit, "", opts)
+		return err == nil, err
+	}
+	return true, relockGitRepo(dir, d.Commit, "", opts)
 }
 
 // restoreAgentGroup installs agents of one repository or folder from a single
@@ -362,7 +400,7 @@ func restoreAgentGroup(agentsDir string, group []AgentDeclaration, opts InstallO
 		}
 		return
 	}
-	discovery, err := DiscoverAgentSource(group[0].Entry, "", opts.ParseOptions)
+	discovery, err := discoverAgentSourceAt(group[0].Entry, opts.AuditProjectRoot, group[0].Commit, opts.ParseOptions)
 	if err != nil {
 		for _, d := range group {
 			fail(d.Name, err)
@@ -375,6 +413,9 @@ func restoreAgentGroup(agentsDir string, group []AgentDeclaration, opts InstallO
 		if err != nil {
 			fail(d.Name, err)
 			continue
+		}
+		if store.GetByPath(d.Name) == nil { // declared by a project, not installed here before
+			store.Set(d.Name, d.Entry)
 		}
 		res, err := UpdateInstalledAgent(discovery, store, agentsDir, d.Name, opts)
 		if errors.Is(err, ErrAgentNotInRepository) {

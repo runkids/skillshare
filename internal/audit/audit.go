@@ -83,14 +83,14 @@ func categoryForPattern(pattern string) string {
 		return CategoryCredential
 	case strings.Contains(pattern, "obfuscation") || strings.Contains(pattern, "escape-obfuscation") ||
 		strings.Contains(pattern, "invisible-payload") || strings.Contains(pattern, "hidden-unicode") ||
-		strings.Contains(pattern, "data-uri") || pattern == ruleWhitespacePadding:
+		strings.Contains(pattern, "data-uri") || pattern == "packed-code-exec" || pattern == ruleWhitespacePadding:
 		return CategoryObfuscation
 	case strings.Contains(pattern, "destructive") || strings.Contains(pattern, "shell-execution") ||
 		strings.Contains(pattern, "dynamic-code-exec") || strings.Contains(pattern, "shell-chain"):
 		return CategoryPrivilege
 	case strings.Contains(pattern, "content-"):
 		return CategoryIntegrity
-	case strings.Contains(pattern, "dangling-link"):
+	case strings.Contains(pattern, "dangling-link") || pattern == ruleVendoredNodeModules:
 		return CategoryStructure
 	case strings.Contains(pattern, "tier-") || strings.Contains(pattern, "low-analyzability"):
 		return CategoryRisk

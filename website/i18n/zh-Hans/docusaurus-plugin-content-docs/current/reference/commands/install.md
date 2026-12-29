@@ -216,7 +216,7 @@ skillshare install /absolute/path/to/skill
 
 ## Install from Config（不带参数）{#install-from-config-no-arguments}
 
-不带 source 参数运行时，`skillshare install` 会读取已记录的远程 Skill 元数据（global mode）或 project 的 `skills:` manifest（project mode），并安装所有本地尚不存在的远程 Skill：
+不带 source 参数运行时，`skillshare install` 会读取已记录的远程 Skill 元数据（global mode）或 project 的 `skills:` manifest（project mode），并安装所有本地尚不存在的远程 Skill。它也会安装缺少的 agents：global mode 中安装[已记录的 agents](#recorded-agents)，project 中安装 [`agents:` 列表](/docs/understand/agents#share-project-agents)：
 
 ```bash
 # Global — 读取 ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json
@@ -235,7 +235,7 @@ skillshare sync          # 同步到 target
 
 # 新团队成员入职
 git clone github.com/team/project && cd project
-skillshare install -p    # 从 project 配置安装所有远程 Skill
+skillshare install -p    # 安装 project 配置中的远程 Skill 和 agents
 skillshare sync
 ```
 
@@ -249,7 +249,7 @@ skillshare sync
 
 无法安装的 agent 会列出来，使用 `--json` 时在 `failed` 中。没有记录任何 Skill 且记录的 agents 一个都不在时，或所有 Skill 都失败时，命令以非零状态退出。
 
-这个文件到了另一台机器，记录才能在那里使用。`skillshare push` 和 `pull` 默认只携带 skills source；要一并携带，请把 [`git_root`](/docs/reference/targets/configuration#git-root) 设为 `agents` 或 `root`。Project 不会以这种方式恢复 agents。 单个 agent 的来源会按你输入的内容原样记录，和 skill 一样，因为更新时要用到：私有仓库请使用 SSH 或[环境变量](#private-repositories)，不要把 token 写在 URL 里。
+这个文件到了另一台机器，记录才能在那里使用。`skillshare push` 和 `pull` 默认只携带 skills source；要一并携带，请把 [`git_root`](/docs/reference/targets/configuration#git-root) 设为 `agents` 或 `root`。Project 则在 `config.yaml` 中列出它的 agents：参见[与团队共享 project agents](/docs/understand/agents#share-project-agents)。单个 agent 的来源会按你输入的内容原样记录，和 skill 一样，因为更新时要用到：私有仓库请使用 SSH 或[环境变量](#private-repositories)，不要把 token 写在 URL 里。
 
 无法安装的 Skill（例如来源无法连接）会保留在项目配置或全局记录中，因此再次运行 `skillshare install` 会重试。之后安装或移动其他 Skill 时，不会将它移除。在全局模式下，在审计提示中拒绝的 Skill 会失去记录；按 Esc 或 Ctrl-C 离开提示则会保留。如果来源已不存在，不想再安装该 Skill，请运行 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)。
 
@@ -271,6 +271,8 @@ skillshare sync
 
 不可信的锁定文件会在安装任何内容之前失败。只有缺失的 Skill 会按锁定的 commit 安装（照常执行 audit），因此全新的 CI checkout 也能通过。使用本地路径 source 的 Skill 不会被锁定，输出中会如实标明；如果无法安装，命令同样以退出码 1 失败，并与锁定不一致分开报告。
 
+Tracked agent repo 以同样的方式对照 `.skillshare/agents.lock.json` 检查：每个都必须位于锁定的 commit，且没有未提交的改动。已经存在的 agent 文件不做检查，因为 project 自己的 commit 已经说明了它是哪个版本。缺少的 agents 会按锁定的 commit 安装。
+
 ```bash
 skillshare install -p --frozen
 skillshare check -p --exit-code
@@ -278,7 +280,7 @@ skillshare check -p --exit-code
 
 第一条命令在锁定文件与 config 不一致时让任务失败；第二条命令在 upstream 已有锁定文件中尚未包含的 commit 时让任务失败。`--frozen` 不能与 source 参数、`--dry-run` 或 `--force` 同时使用；项目没有 `.skillshare/config.yaml` 时它会失败，而不会创建。它仅适用于 project 模式（使用 `-p`，或在项目内运行；global 模式没有锁定文件）。它不会自动开启。
 
-使用 `--json` 时，不一致或安装失败的 Skill 也会列在 `failed` 中，且 `frozen` 数组会为每个 Skill 列出 `{name, status, commit}`。`status` 取值为 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
+使用 `--json` 时，不一致或安装失败的 Skill 也会列在 `failed` 中，且 `frozen` 数组会为每个 Skill 列出 `{name, status, commit}`，也会为每个 agent 列出（带 `"kind": "agent"`）。`status` 取值为 `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs` 或 `install_failed`。
 
 ## Project Mode
 
@@ -350,7 +352,7 @@ skillshare sync
 | `--project` | `-p` | 安装到 project 的 `.skillshare/skills/` |
 | `--global` | `-g` | 安装到 global 的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 仅预览 |
-| `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致时失败，且不会写入锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
+| `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致，或任一 tracked agent repo 与 `.skillshare/agents.lock.json` 不一致时失败，且不会写入这两个锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
 | `--json` | | 以非交互式 JSON 输出；未指定 `--skill`/`--agent` 过滤条件时全选。覆盖已有 skill 或 agent 需要 `--force`；安全审计拦截仍然生效 |
 
 ## JSON 输出

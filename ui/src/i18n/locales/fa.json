@@ -496,6 +496,7 @@
   "dashboard.projectNote": "همگام‌سازی Git در حالت پروژه نمایش داده نمی‌شود. Skillهای پروژه همراه خود پروژه نسخه‌بندی می‌شوند. برای تنظیمات سراسری skillshare ui -g را اجرا کنید.",
   "dashboard.pending": "{count} در انتظار",
   "doctor.check.agents_source": "منبع عامل‌ها",
+  "doctor.check.project_agents": "عامل‌های پروژه",
   "doctor.check.backup": "پشتیبان‌گیری",
   "doctor.check.broken_symlinks": "Symlink‌های شکسته",
   "doctor.check.bundled_references": "ارجاع‌های بستهٔ مهارت",

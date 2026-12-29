@@ -264,6 +264,11 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	if !s.checkInstallInto(w, body.Into, body.Kind) {
 		return
 	}
+	agentsDone, _, err := s.trackProjectAgents(body.Kind == "agent")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	type batchResultItem struct {
 		Name     string   `json:"name"`
@@ -445,12 +450,14 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 			s.reloadSkillsStore()
 		}
 		var named []string
-		if !isAgent {
-			for _, name := range slices.Concat(installedSkills, skippedSkills) {
-				named = append(named, path.Join(filepath.ToSlash(body.Into), name))
-			}
+		for _, name := range slices.Concat(installedSkills, skippedSkills) {
+			named = append(named, path.Join(filepath.ToSlash(body.Into), name))
 		}
-		notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), named...)
+		if isAgent {
+			notes = agentsDone(named...)
+		} else {
+			notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), named...)
+		}
 	}
 
 	writeJSON(w, map[string]any{
@@ -460,12 +467,8 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// recordAgentRepo records a tracked agent repo for `install -g`. A project keeps
-// no such record yet (#1743).
+// recordAgentRepo records a tracked agent repo for a bare install.
 func (s *Server) recordAgentRepo(rel string, source *install.Source, existed bool) error {
-	if s.IsProjectMode() {
-		return nil
-	}
 	if err := install.RecordTrackedAgentRepo(s.agentsSource(), rel, source, existed); err != nil {
 		return err
 	}
@@ -558,6 +561,11 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			trackSourceDir, trackFollow = s.agentsSource(), nil
 		}
 
+		agentsDone, _, err := s.trackProjectAgents(trackedKind == "agent")
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		installOpts := install.InstallOptions{
 			Name:           body.Name,
 			Kind:           trackedKind,
@@ -593,6 +601,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 				s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
 			} else if err := s.recordAgentRepo(path.Join(filepath.ToSlash(body.Into), result.RepoName), source, true); err != nil {
 				log.Printf("warning: failed to record tracked agent repo %s: %v", result.RepoName, err)
+			} else {
+				agentsDone(path.Join(filepath.ToSlash(body.Into), result.RepoName))
 			}
 			s.writeOpsLog("install", "ok", start, map[string]any{
 				"source":         body.Source,
@@ -643,6 +653,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
 		} else if err := s.recordAgentRepo(path.Join(filepath.ToSlash(body.Into), result.RepoName), source, false); err != nil {
 			result.Warnings = append(result.Warnings, "failed to record the tracked agent repo: "+err.Error())
+		} else {
+			notes = agentsDone(path.Join(filepath.ToSlash(body.Into), result.RepoName))
 		}
 
 		args := map[string]any{

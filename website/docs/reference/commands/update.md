@@ -567,6 +567,8 @@ The `_` prefix is optional, on the last path segment too — `skillshare update 
 
 `update -p` is how a pinned commit moves forward. Each skill or tracked repo that lands on a new commit gets its entry in `.skillshare/skills.lock.json` rewritten; skills that did not change keep their pin. Commit the lockfile so teammates get the same commit on their next `skillshare install -p`. See [Lockfile](/docs/understand/project-skills#lockfile).
 
+`update agents --all -p` does the same for agents in `.skillshare/agents.lock.json`: see [Share project agents with your team](/docs/understand/agents#share-project-agents).
+
 ### Handling Conflicts
 
 Tracked repos with uncommitted changes are blocked by default, unless every file already matches upstream, as in global mode:

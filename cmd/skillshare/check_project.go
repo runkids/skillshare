@@ -41,6 +41,9 @@ func cmdCheckProject(root string, opts *checkOptions) error {
 		agentsDir := ""
 		if opts.allKinds {
 			agentsDir = projectCfg.EffectiveAgentsSource(root)
+			if _, opts.agentsStore, err = openProjectAgents(root, projectCfg, true); err != nil {
+				return checkFailure(opts, err)
+			}
 		}
 		return runCheck(sourcePath, agentsDir, root, opts, extraNames, projectSkillsWalk(root, projectCfg))
 	}

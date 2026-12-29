@@ -674,6 +674,35 @@ describe('UpdatePage', () => {
     expect(await row.findByText('invalid skills.lock.json')).toBeInTheDocument();
   });
 
+  it('does not call an agent of unknown version up to date', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedAgent] });
+    vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, onDone) => {
+      queueMicrotask(() =>
+        onDone({
+          tracked_repos: [],
+          skills: [],
+          agents: [
+            {
+              name: 'sub/helper',
+              source: nestedAgent.source,
+              version: '',
+              status: 'local',
+              message: 'installed version unknown',
+            },
+          ],
+        }),
+      );
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('agent');
+    await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+
+    const row = await findRow('code-helper');
+    expect(await row.findByTitle('installed version unknown')).toHaveTextContent('Not checked');
+  });
+
   it('lists skills deleted upstream and prunes them', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
     vi.mocked(api.batchUninstall).mockResolvedValue({ results: [] } as never);

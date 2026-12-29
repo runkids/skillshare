@@ -76,7 +76,7 @@ func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Reque
 	}
 	for _, a := range agents {
 		if !a.Present && a.MovedTo == "" {
-			entries = append(entries, configEntryInfo{Kind: "agent", Name: a.Name, Source: a.Entry.Source, Tracked: a.Entry.Tracked, Branch: a.Entry.Branch})
+			entries = append(entries, configEntryInfo{Kind: "agent", Name: a.Name, Source: install.DeclaredAgentSource(a.Entry), Tracked: a.Entry.Tracked, Branch: a.Entry.Branch})
 		}
 	}
 	file := ".metadata.json"
@@ -86,11 +86,16 @@ func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, map[string]any{"entries": entries, "file": file})
 }
 
-// recordedAgents lists the agents a bare global install keeps installed. A
-// project records no agents that way.
+// recordedAgents lists the agents a bare install keeps installed: in a project
+// those its config declares.
 func (s *Server) recordedAgents() ([]install.AgentDeclaration, error) {
 	if s.IsProjectMode() {
-		return nil, nil
+		agents, store, err := s.projectAgentsStore()
+		if err != nil {
+			return nil, err
+		}
+		declared, _, err := agents.Declarations(store)
+		return declared, err
 	}
 	return install.RecordedAgents(s.agentsSource())
 }
@@ -99,19 +104,27 @@ func (s *Server) recordedAgents() ([]install.AgentDeclaration, error) {
 func (s *Server) installAgentsFromConfig(w http.ResponseWriter, start time.Time) {
 	var result install.AgentRestoreResult
 	var declared []install.AgentDeclaration
-	var err error
-	if !s.IsProjectMode() {
-		err = install.AdoptTrackedAgentRepos(s.agentsSource())
-	}
-	if err == nil {
-		declared, err = s.recordedAgents()
+	var invalid []install.SkillFailure
+	done, project, err := s.trackProjectAgents(true)
+	switch {
+	case err != nil:
+	case project != nil:
+		declared, invalid, err = project.Declarations(s.agentsStore)
+	default:
+		if err = install.AdoptTrackedAgentRepos(s.agentsSource()); err == nil {
+			declared, err = s.recordedAgents()
+		}
 	}
 	if err == nil {
 		result = install.RestoreAgents(s.agentsSource(), declared, install.InstallOptions{
-			Quiet:          true,
-			AuditThreshold: s.auditThreshold(),
-			ParseOptions:   s.parseOpts(),
+			Quiet:            true,
+			Update:           project != nil, // moves repos to the lock, as for skills
+			AuditThreshold:   s.auditThreshold(),
+			AuditProjectRoot: s.projectRoot,
+			ParseOptions:     s.parseOpts(),
 		})
+		result.Failures = append(result.Failures, invalid...)
+		result.Warnings = append(result.Warnings, done()...)
 		if st, loadErr := install.LoadMetadata(s.agentsSource()); loadErr == nil {
 			s.agentsStore = st
 		}
@@ -122,7 +135,7 @@ func (s *Server) installAgentsFromConfig(w http.ResponseWriter, start time.Time)
 		status, msg = "error", err.Error()
 	} else if len(failed) > 0 {
 		status = "partial"
-		if len(failed) == len(declared) {
+		if len(failed) == len(declared)+len(invalid) {
 			status, msg = "error", joinFailures(failures)
 		}
 	}
@@ -132,7 +145,7 @@ func (s *Server) installAgentsFromConfig(w http.ResponseWriter, start time.Time)
 		"threshold":        s.auditThreshold(),
 		"scope":            "ui",
 		"resource_kind":    "agent",
-		"installed_agents": result.Installed(),
+		"installed_agents": append(result.Installed(), result.Relocked...),
 		"failed_agents":    failed,
 		"skipped_agents":   result.Skipped,
 	}, msg)
@@ -141,7 +154,7 @@ func (s *Server) installAgentsFromConfig(w http.ResponseWriter, start time.Time)
 		return
 	}
 	writeJSON(w, map[string]any{
-		"installed":           len(result.Installed()),
+		"installed":           len(result.Installed()) + len(result.Relocked),
 		"installedRepos":      len(result.Repos),
 		"installedRepoSkills": result.RepoAgents,
 		"skipped":             len(result.Skipped),

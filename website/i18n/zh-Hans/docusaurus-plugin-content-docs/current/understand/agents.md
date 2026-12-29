@@ -319,6 +319,39 @@ skillshare sync -p
 ```
 
 Project agent source:`.skillshare/agents/`
-`.skillshare/agents/` 里的 agent 文件,不论是安装的还是你自己写的,都会像其他文件一样提交,所以队友会随 project 一起得到。tracked agent repo 则不会:它会得到一个 `.gitignore` 条目,project 也没有队友能收到的记录。队友需要自己安装;`skillshare install -p` 不会安装它。
+
+### 与团队共享 project agents {#share-project-agents}
+
+提交 `.skillshare/`。其中有两个文件描述已安装的 agents，两者都由 skillshare 写入：
+
+- `.skillshare/config.yaml` 在 `agents:` 下列出每个已安装的 agent 及其来源。
+- `.skillshare/agents.lock.json` 记录每个 agent 的版本。它与只存放 Skill 的 `skills.lock.json` 分开。
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+队友 clone project 之后得到的内容：
+
+| Agent | 随 Git 取得 | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| 你自己的 `.md` 文件 | 是 | 无事可做；它不在列表中 |
+| 已安装的 agent | 是 | 仅当文件缺失时安装。`check agents -p` 和 `update agents --all -p` 可用 |
+| Tracked agent repo | 否，它有一行 `.gitignore` | 按锁定的 commit clone，或把已安装的 clone 移到该 commit |
+
+`update agents --all -p` 移动锁定的版本，`uninstall agents -p` 移除条目和版本。团队对已安装 agent 所做的编辑会保留：`update` 不会动该文件，加上 `--merge` 会把 upstream 的变更合并进去。仪表板的 Force 则会覆盖编辑。
+
+从你机器上的绝对路径安装的 agent 不会列出，因为队友没有那个文件夹。
+
+队友移除某个 agent repo 后，你的副本会一直保留到你卸载它。`install -p` 会指出它的名称，并且不会再把它列回去。
+
+:::note 同时与 v0.38.10 或更早版本一起使用的 project
+那些版本不认识 `agents:`，每次保存 `config.yaml` 时都会丢掉这个列表。当整个列表缺失时，`skillshare install -p` 和 `skillshare update agents --all -p` 会根据 `agents.lock.json`、`.skillshare/agents/.gitignore` 和 agent 文件重新写入，并告知你。没有任何地方记录来源的 repo 则只会指出名称：请从它的来源重新安装，或用 `skillshare uninstall agents <name> -p` 移除。
+:::
 
 在 Global mode 中,`skillshare install -g` 会安装已记录但缺少的 agents 和 tracked agent repo:参见 [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)。

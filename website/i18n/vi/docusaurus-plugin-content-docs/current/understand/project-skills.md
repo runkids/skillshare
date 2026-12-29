@@ -248,6 +248,8 @@ Ghim chỉ di chuyển khi bạn di chuyển skill, bằng `update` hoặc cài 
 
 Skill cài bằng phiên bản skillshare cũ hơn không có commit đã ghi. Chúng được ghim vào lần cập nhật hoặc cài lại tiếp theo.
 
+Agent có lockfile riêng, `.skillshare/agents.lock.json`: xem [Chia sẻ agent của dự án với đội nhóm](./agents.md#share-project-agents).
+
 Lockfile khác với `--branch <sha>`: flag đó ghim skill vĩnh viễn, và `update` cài lại cùng bản sửa đổi. Với lockfile, skill vẫn tiếp tục đi theo nhánh của nó, và chỉ `update` tường minh mới di chuyển nó.
 
 ### Khi đồng đội di chuyển một skill {#teammate-moves}

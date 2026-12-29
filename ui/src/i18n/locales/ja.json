@@ -509,6 +509,7 @@
   "doctor.group.other": "その他",
   "doctor.filter.warning": "警告",
   "doctor.check.agents_source": "エージェントソース",
+  "doctor.check.project_agents": "プロジェクトのエージェント",
   "doctor.check.backup": "バックアップ",
   "doctor.check.broken_symlinks": "壊れたシンボリックリンク",
   "doctor.check.bundled_references": "バンドル内の参照",

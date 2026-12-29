@@ -320,6 +320,39 @@ skillshare sync -p
 ```
 
 Project agent source: `.skillshare/agents/`
-Agent files in `.skillshare/agents/`, installed or your own, are committed like any other file, so teammates get them with the project. A tracked agent repo is not: it gets a `.gitignore` entry, and the project keeps no record of it that teammates receive. They install it themselves; `skillshare install -p` does not.
 
-In global mode, `skillshare install -g` does install the recorded agents and tracked agent repos that are missing: see [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments).
+### Share project agents with your team {#share-project-agents}
+
+Commit `.skillshare/`. Two files in it describe the installed agents; skillshare writes both:
+
+- `.skillshare/config.yaml` lists each installed agent under `agents:`, with its source.
+- `.skillshare/agents.lock.json` records the version of each one. It is separate from `skills.lock.json`, which holds only skills.
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+What a teammate gets after cloning the project:
+
+| Agent | Comes with Git | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| Your own `.md` file | Yes | Nothing to do; it is not listed |
+| Installed agent | Yes | Installs it only if its file is missing. `check agents -p` and `update agents --all -p` work |
+| Tracked agent repo | No, it has a `.gitignore` line | Clones it at the locked commit, or moves an installed clone there |
+
+`update agents --all -p` moves the locked version, and `uninstall agents -p` removes the entry and the version. An edit your team made to an installed agent is kept: `update` leaves the file alone, and `--merge` merges the upstream changes into it. In the dashboard, Force replaces the edit.
+
+An agent installed from an absolute path on your machine is not listed, because teammates do not have that folder.
+
+When a teammate removed an agent repo, your copy stays until you uninstall it. `install -p` names it and does not list it again.
+
+:::note Projects also used with v0.38.10 or earlier
+Those versions do not know `agents:` and drop the list whenever they save `config.yaml`. When the whole list is missing, `skillshare install -p` and `skillshare update agents --all -p` write it again from `agents.lock.json`, `.skillshare/agents/.gitignore` and the agent files, and say so. A repo whose source nobody recorded is named instead: install it again from its source, or remove it with `skillshare uninstall agents <name> -p`.
+:::
+
+In global mode, `skillshare install -g` installs the recorded agents and tracked agent repos that are missing: see [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments).

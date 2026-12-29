@@ -892,7 +892,7 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 }
 
 func printInstallHelp() {
-	printHelp("skillshare install [source|skill-name] [options]", "Install skills from a local path, git repository, or global config.\nWhen run with no arguments, installs all skills listed in config.yaml.\nWhen using --update or --force with a skill name, skillshare uses stored metadata to resolve the source.",
+	printHelp("skillshare install [source|skill-name] [options]", "Install skills from a local path, git repository, or global config.\nWhen run with no arguments, installs the recorded skills and agents that are missing.\nWhen using --update or --force with a skill name, skillshare uses stored metadata to resolve the source.",
 		helpGroup{title: "Sources", rows: []helpRow{
 			{"user/repo", "GitHub shorthand (expands to github.com/user/repo)"},
 			{"user/repo/path/to/skill", "GitHub shorthand with subdirectory"},
@@ -920,7 +920,7 @@ func printInstallHelp() {
 			{"--audit-verbose", "Show full audit finding lines (default: compact summary)"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block install by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i)"},
-			{"--frozen", "With -p and no source: fail unless every remote skill matches\n.skillshare/skills.lock.json, and never write it"},
+			{"--frozen", "With -p and no source: fail unless every remote skill and tracked agent repo\nmatches its lock in .skillshare, and never write one"},
 			{"--json", "Noninteractive JSON; selects all unless --skill/--agent is given.\nExisting items require --force to overwrite; audit blocking still applies"},
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -968,9 +968,9 @@ func printInstallHelp() {
 			"Complete native plugins use plugin discover/add/check/update, not install --track.",
 		),
 		helpGroup{title: "Install from config (no arguments)", examples: true, rows: []helpRow{
-			{"skillshare install", "Install all skills from config.yaml"},
+			{"skillshare install", "Install the skills and agents of config.yaml that are missing"},
 			{"skillshare install --dry-run", "Preview config-based install"},
-			{"skillshare install -p --frozen", "CI: fail if a skill does not match the lockfile"},
+			{"skillshare install -p --frozen", "CI: fail if something does not match its lockfile"},
 		}},
 		helpGroup{title: "Update existing skills", examples: true, rows: []helpRow{
 			{"skillshare install my-skill --update", "Update using stored source"},

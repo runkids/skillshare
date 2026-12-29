@@ -85,9 +85,7 @@ func (s *Server) handleAuditAccept(w http.ResponseWriter, r *http.Request) {
 	if st, err := install.LoadMetadata(s.cfg.EffectiveSkillsSource()); err == nil {
 		s.skillsStore = st
 	}
-	if st, err := install.LoadMetadata(s.agentsSource()); err == nil {
-		s.agentsStore = st
-	}
+	s.reloadAgentsStore()
 	s.writeOpsLog(command, "ok", start, args, "")
 	writeJSON(w, map[string]any{"success": true})
 }
