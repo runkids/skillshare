@@ -408,6 +408,11 @@ func TestTrash_All_ProjectMode(t *testing.T) {
 	sb.WriteFile(agent, "# Agent")
 	sb.RunCLIInDir(project, "uninstall", "-p", "agents", "tutor", "--force").AssertSuccess(t)
 
+	list := sb.RunCLIInDir(project, "trash", "list", "agents", "-p", "--no-tui")
+	list.AssertSuccess(t)
+	list.AssertAnyOutputContains(t, "tutor")
+	list.AssertOutputNotContains(t, "global-tutor")
+
 	sb.RunCLIInDir(project, "trash", "-p", "--all", "restore", "tutor").AssertSuccess(t)
 	if !sb.FileExists(agent) {
 		t.Error("the agent should be back in the project")

@@ -490,7 +490,7 @@ func trashKindName(entry trash.TrashEntry) string {
 func printTrashHelp() {
 	printHelp("skillshare trash [skills|agents] <command> [options]", "Manage uninstalled skills and agents, and pruned plugin copies, in the trash. Without a kind or --all, only skills and plugin copies.",
 		helpGroup{title: "Commands", rows: []helpRow{
-			{"list, ls", "List trashed items (interactive TUI in TTY)"},
+			{"list, ls", "List trashed items (interactive TUI in TTY); skills or agents can also follow list or ls"},
 			{"restore <name>", "Restore most recent trashed version to where it was"},
 			{"delete, rm <name>", "Permanently delete a single item from trash"},
 			{"empty", "Permanently delete all items from trash"},
