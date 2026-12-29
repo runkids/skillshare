@@ -54,9 +54,9 @@ Explicit flags always override profile defaults. `--profile` makes a looser `aud
 
 | Level | Meaning | Default install behavior |
 |-------|---------|--------------------------|
-| **CRITICAL** | Prompt injection, invisible payloads, data exfil, credential theft | **Blocked** (use `--force` to override) |
+| **CRITICAL** | Prompt injection, invisible payloads, data exfil, credential theft, code that is decompressed and then run | **Blocked** (use `--force` to override) |
 | **HIGH** | Destructive commands, hidden unicode, obfuscation | Warning shown |
-| **MEDIUM** | Suspicious URLs, system path writes | Warning shown |
+| **MEDIUM** | Suspicious URLs, system path writes, a `node_modules` folder | Warning shown |
 | **LOW** | Minor concerns, uncommon patterns | Warning shown |
 | **INFO** | Informational observations | Warning shown |
 
