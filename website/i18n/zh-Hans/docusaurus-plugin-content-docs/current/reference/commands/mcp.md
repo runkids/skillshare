@@ -296,7 +296,7 @@ client 还没写入文件时，打开最近一个已存在的文件夹。这样�
 - Claude Desktop 的文件同步**仅支持 stdio**，仅限 macOS 和 Windows。
   其目录在 macOS 上为 `~/Library/Application Support/Claude`，
   在 Windows 上为 `%APPDATA%/Claude`。远程连接器需要在应用内配置。
-- Cline 面向默认的 VS Code Stable profile，而不是 Cline CLI 或其他 IDE。
+- 当 Skillshare 写入 Cline 的共享设置文件时，同步到 `cline` 的服务器也可以在 Cline CLI 中使用。旧版 VS Code 设置文件的处理方式见下方的 Cline 说明。其他 IDE 中的独立 Cline 配置文件不在同步范围内。
 - Copilot CLI 条目会得到 `tools`：即[工具策略](#tool-policy)允许的精确工具名称，
   否则为 `["*"]`。导入时会把 `tools` 读回策略中。如果存在 project 级的 `.mcp.json`，同步会中止，因为 Copilot 优先读取该
   文件而不是 `.github/mcp.json`；请先合并这些文件。

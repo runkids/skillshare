@@ -178,6 +178,13 @@ Names such as `company-docs` (letters, digits, hyphens) work across all clients.
 Read the matching note before writing for one of these Agents. They are where MCP
 setups usually go wrong.
 
+### Cline
+
+When Skillshare writes to Cline's shared settings file, the CLI also sees the
+servers synced to `cline`. With default paths, if `~/.cline/data` is missing
+and the older VS Code settings file exists, Skillshare writes to that file
+instead. Check the destination before configuring the CLI separately.
+
 ### Oh My Pi (OMP)
 
 - Target `omp`: global `~/.omp/agent/mcp.json`, project `.omp/mcp.json`; independent
