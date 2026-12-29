@@ -94,7 +94,7 @@ skillshare install github.com/your-org/org-skills --track && skillshare sync
 Team members who only need a subset can use `--exclude`:
 
 ```bash
-skillshare install github.com/your-org/org-skills --all --exclude devops-deploy
+skillshare install github.com/your-org/org-skills --all --exclude deploy
 ```
 
 ---

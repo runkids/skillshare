@@ -24,13 +24,16 @@ func TestPluginOptions(t *testing.T) {
 	if o, err := parsePluginOptions([]string{"add", "owner/repo", "--no-place"}); err != nil || o.request.HerdrAuto || o.request.HerdrPanel {
 		t.Fatalf("add --no-place: %+v %v", o.request, err)
 	}
-	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"add", "source", "--place", "--no-place"}, {"update", "demo", "--no-place"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}, {"prune"}, {"prune", "--target", "claude"}, {"prune", "demo", "--target", "omp"}, {"prune", "--target", "omp", "--all"}, {"add", "source", "--accept-audit"}, {"check", "--yes"}, {"remove", "demo", "-y"}, {"remove", "demo", "--machine-local"}, {"update", "--all", "--machine-local"}} {
+	for _, args := range [][]string{{"unknown"}, {"add", "source", "--target"}, {"add", "source", "--place", "--no-place"}, {"update", "demo", "--no-place"}, {"remove", "a", "b"}, {"list", "--oops"}, {"update", "demo", "--all"}, {"update", "--name", "demo", "-a"}, {"update", "--all", "--source-ref", "main"}, {"sync", "--all"}, {"prune", "--target", "claude"}, {"prune", "--target", "omp", "--target", "claude"}, {"prune", "demo", "--target", "omp"}, {"prune", "--target", "omp", "--all"}, {"add", "source", "--accept-audit"}, {"check", "--yes"}, {"remove", "demo", "-y"}, {"remove", "demo", "--machine-local"}, {"update", "--all", "--machine-local"}} {
 		if _, err := parsePluginOptions(args); err == nil {
 			t.Fatalf("accepted %v", args)
 		}
 	}
 	if p, err := parsePluginOptions([]string{"prune", "--target", "omp", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
 		t.Fatalf("prune: %+v %v", p, err)
+	}
+	if p, err := parsePluginOptions([]string{"prune", "--target", "omp-work", "--dry-run"}); err != nil || p.request.Action != "prune" || !p.dryRun {
+		t.Fatalf("prune profile account: %+v %v", p, err)
 	}
 	for _, flag := range []string{"--all", "-a"} {
 		u, err := parsePluginOptions([]string{"update", flag, "--target", "claude"})

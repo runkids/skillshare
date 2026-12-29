@@ -802,11 +802,11 @@ describe('MCP server dialog', () => {
     const user = userEvent.setup();
     renderDialog({ initial: { name: 'docs', server: { command: 'docs', targets: ['pi'] } } });
     await openSection(user, 'Pi');
-    const exposure = screen.getByRole('combobox', { name: 'Tool exposure' });
+    const exposure = screen.getByRole('combobox', { name: "How Pi uses this MCP's tools" });
     await user.click(exposure);
-    await user.click(screen.getByRole('option', { name: /^direct\b/ }));
+    await user.click(screen.getByRole('option', { name: /^Load tools at the start/ }));
     await user.click(exposure);
-    await user.click(screen.getByRole('option', { name: /^Not set\b/ }));
+    await user.click(screen.getByRole('option', { name: /^Not set/ }));
     expect(screen.getByLabelText('Other Pi settings')).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mcpApi.save).toHaveBeenCalled());

@@ -60,6 +60,61 @@ const diff: DiffTarget[] = [
 ];
 
 describe('resourceGroups', () => {
+  it.each([false, true])('keeps edited copies comparable with force=%s', (force) => {
+    const rows = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            {
+              skill: 'one',
+              action: 'skip',
+              reason: 'edited copy or unverifiable contents (sync --force to replace)',
+            },
+            { skill: 'other', action: 'skip', reason: 'local copy (sync --force to replace)' },
+          ],
+        },
+      ],
+      [target('codex', 'copy')],
+      new Set(['skill']),
+      force,
+    ).groups[0].rows;
+    expect(rows[0]).toMatchObject({ diff: 'one', counts: force, edited: true });
+    expect(rows[1].diff).toBeUndefined();
+  });
+  it.each([false, true])('only removes edited copies without a source with force=%s', (force) => {
+    const rows = resourceGroups(
+      [
+        {
+          target: 'codex',
+          items: [
+            {
+              skill: 'one',
+              action: 'skip',
+              reason: 'edited copy or unverifiable contents (sync --force to remove)',
+            },
+          ],
+        },
+      ],
+      [target('codex', 'copy')],
+      new Set(['skill']),
+      force,
+    ).groups[0].rows;
+    expect(rows[0]).toMatchObject({ icon: force ? 'remove' : 'kept', counts: force, edited: true });
+  });
+  it('counts the rename but keeps local edits unless force is selected', () => {
+    const reason =
+      'renamed from old (target naming changed), edited copy or unverifiable contents (sync --force to replace)';
+    const row = (force: boolean) =>
+      resourceGroups(
+        [{ target: 'codex', items: [{ skill: 'new', action: 'update', reason }] }],
+        [target('codex', 'copy')],
+        new Set(['skill']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ counts: true, edited: true, text: null, detail: reason });
+    expect(row(true)).toMatchObject({ counts: true, edited: true, text: 'sync.row.forceReplace' });
+  });
   it('offers the changes for each skill or agent copy whose content changed', () => {
     const groups = resourceGroups(
       [
@@ -99,6 +154,42 @@ describe('resourceGroups', () => {
       groups[0].rows[0].text,
       groups[0].rows[0].detail,
     ]).toEqual([0, '_repo/skills/claude/fix', 'sync.skipped.ambiguousVariant', undefined]);
+  });
+  it('shows an unreadable manifest as a problem force cannot fix', () => {
+    const reason = 'failed to read manifest: permission denied';
+    const diffs: DiffTarget[] = [
+      { target: 'claude', items: [{ skill: '(sync manifest)', action: 'skip', reason }] },
+    ];
+    const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), true);
+    const { text, detail, counts } = groups[0].rows[0];
+    expect([text, detail, counts, countEdited(groups)]).toEqual([null, reason, false, 0]);
+  });
+  it('counts the skills of an empty source folder only when force removes them', () => {
+    const reason = 'kept 2 skills from /src/nas, which is empty';
+    const diffs: DiffTarget[] = [
+      { target: 'claude', items: [{ skill: '(empty source folder)', action: 'skip', reason }] },
+    ];
+    const row = (force: boolean) => {
+      const { groups } = resourceGroups(diffs, [target('claude')], new Set(['skill']), force);
+      const { name, icon, text, counts } = groups[0].rows[0];
+      return [name, icon, text, counts, countEdited(groups)];
+    };
+    expect([row(false), row(true)]).toEqual([
+      ['nas', 'kept', 'sync.row.emptyFolder', false, 1],
+      ['nas', 'remove', 'sync.row.forceEmptyFolder', true, 1],
+    ]);
+  });
+  it('names the empty source folder of agents too', () => {
+    const reason = 'kept 1 agent from /src/agents/nas, which is empty';
+    const diffs: DiffTarget[] = [
+      {
+        target: 'claude',
+        items: [{ skill: '(empty source folder)', action: 'skip', reason, kind: 'agent' }],
+      },
+    ];
+    const { groups } = resourceGroups(diffs, [target('claude')], new Set(['agent']), true);
+    const { part, name, text } = groups[0].rows[0];
+    expect([part, name, text]).toEqual(['agent', 'nas', 'sync.row.forceEmptyFolder']);
   });
   it('counts kept local copies only when force is on', () => {
     const targets = [target('claude'), target('codex')];
@@ -200,6 +291,62 @@ describe('resourceGroups', () => {
       'update',
       'sync.row.folderUnlink',
     ]);
+  });
+
+  it('says an agents folder waits for its link, or is kept because it holds local files', () => {
+    const row = (action: string, reason: string) =>
+      resourceGroups(
+        [
+          {
+            target: 'claude',
+            items: [{ skill: '(entire directory)', action, reason, kind: 'agent' }],
+          },
+        ],
+        [{ ...target('claude'), agentPath: '/home/claude/agents' }],
+        new Set(['agent']),
+        false,
+      ).groups[0].rows[0];
+    expect(row('link', 'still a folder of its own, not a link to the source')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.folder',
+      counts: true,
+    });
+    expect(row('skip', 'local copy (sync --force to replace)')).toMatchObject({
+      name: '/home/claude/agents',
+      text: 'sync.row.kept',
+      counts: false,
+    });
+    expect(row('skip', 'link that leads elsewhere (sync agents --force to replace)')).toMatchObject(
+      {
+        name: '/home/claude/agents',
+        text: 'sync.row.linkedElsewhere',
+        counts: false,
+      },
+    );
+  });
+
+  it('says a kept link leads elsewhere, not that it was edited', () => {
+    const row = (force: boolean) =>
+      resourceGroups(
+        [
+          {
+            target: 'claude',
+            items: [
+              {
+                skill: 'tutor.md',
+                action: 'skip',
+                reason: 'link that leads elsewhere (sync agents --force to replace)',
+                kind: 'agent',
+              },
+            ],
+          },
+        ],
+        [target('claude')],
+        new Set(['agent']),
+        force,
+      ).groups[0].rows[0];
+    expect(row(false)).toMatchObject({ text: 'sync.row.linkedElsewhere', counts: false });
+    expect(row(true)).toMatchObject({ text: 'sync.row.forceRelink', counts: true });
   });
 
   it('treats a target with only local items as in sync', () => {
@@ -409,6 +556,32 @@ describe('extraGroups', () => {
     expect(rows.map((r) => [r.text, r.edited, r.diff])).toEqual([
       ['sync.row.linkedElsewhere', true, undefined],
       ['sync.row.kept', true, undefined],
+    ]);
+  });
+
+  it.each([
+    [false, 'sync.row.linkedElsewhere', 0],
+    [true, 'sync.row.forceRelink', 1],
+  ])("keeps a file's link that leads elsewhere unless force (%s) is on", (force, text, changes) => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'merge',
+        items: [
+          {
+            action: 'update',
+            file: 'a.md',
+            reason: 'link that leads elsewhere (sync extras --force to replace)',
+          },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    const groups = extraGroups(extras, force);
+    expect([groups[0].rows[0].text, groups[0].rows[0].diff, countChanges(groups)]).toEqual([
+      text,
+      undefined,
+      changes,
     ]);
   });
 
@@ -630,6 +803,26 @@ describe('runSync', () => {
       { target: 'claude', part: 'extra', extra: 'rules', error: 'permission denied' },
     ]);
     expect(mcpApi.configure).toHaveBeenCalled();
+  });
+
+  it('returns the warnings of extras with their target', async () => {
+    const warnings = ['kept 1 file from /src/rules, which is empty'];
+    const result = { mode: 'merge', synced: 0, skipped: 0, pruned: 0, warnings };
+    vi.mocked(api.syncExtras).mockResolvedValueOnce({
+      extras: [
+        {
+          name: 'rules',
+          targets: [
+            { target: 'claude', ...result },
+            { target: 'codex', ...result },
+          ],
+        },
+      ],
+    });
+    expect((await runSync({ ...run, mcp: null })).extraWarnings).toEqual([
+      'rules → claude: kept 1 file from /src/rules, which is empty',
+      'rules → codex: kept 1 file from /src/rules, which is empty',
+    ]);
   });
 
   it('reports the targets the server failed to sync', async () => {
@@ -905,6 +1098,17 @@ describe('failureExplanation', () => {
       vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
       await runSync({ resources: null, extras: false, mcp: null, hooks, force: false });
       expect(hooksApi.configure).toHaveBeenCalledWith({}, 'h2', true);
+    });
+
+    it('returns what the hooks sync warned about', async () => {
+      vi.mocked(hooksApi.preview).mockResolvedValue(hooks);
+      vi.mocked(hooksApi.configure).mockResolvedValue({
+        plan: { ...hooks, warnings: ['trust again'] },
+        applied: [],
+        backupIds: [],
+      });
+      const run = { resources: null, extras: false, mcp: null, hooks, force: false } as const;
+      expect((await runSync(run)).hookWarnings).toEqual(['trust again']);
     });
 
     it('applies nothing when the hooks plan moved since it was reviewed', async () => {

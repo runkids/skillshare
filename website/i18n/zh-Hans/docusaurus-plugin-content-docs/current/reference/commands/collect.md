@@ -26,7 +26,7 @@ skillshare collect agents claude    # 收集 agents 而不是 skills
 - Skills：`~/.claude/skills/my-skill/`
 - Agents：`~/.claude/agents/tutor.md`
 
-技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的）会留给该工具，同样不会被 collect。`diff` 和仪表板会将其列为 **From another tool**。文件夹名称在 Source 根目录的 `.skillignore` 或 `.skillignore.local` 中[已禁用](/docs/reference/commands/enable)的技能不会被 collect，即使使用 `--force`。[Target 命名](/docs/understand/sync-modes#target-naming)为 `standard` 或 `prefixed` 时，无法从目标文件夹的名称识别出按路径禁用的嵌套技能（如 `frontend/foo`），因此本地的 `foo` 仍会作为单独的技能被 collect。在 agents source 的 `.agentignore` 或 `.agentignore.local` 中禁用的 agent 同样不会被 collect。
+技能文件夹必须包含 `SKILL.md`；目标中的其他文件夹（如临时目录）不会被 collect。指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的）会留给该工具，同样不会被 collect。`diff` 和仪表板会将其列为 **From another tool**。将目标从 copy 模式切换到 merge 模式后，即使尚未执行下一次 `sync`，或对应的技能已不在 Source 中，skillshare 创建的未编辑副本也不会被 collect。因 `target_naming: prefixed` 而被改写 `name:` 的副本视为已编辑：先运行 `sync` 会移除它及其修改，除非 Source 有同名技能或链接不可用。文件夹名称在 Source 根目录的 `.skillignore` 或 `.skillignore.local` 中[已禁用](/docs/reference/commands/enable)的技能不会被 collect，即使使用 `--force`。[Target 命名](/docs/understand/sync-modes#target-naming)为 `standard` 或 `prefixed` 时，无法从目标文件夹的名称识别出按路径禁用的嵌套技能（如 `frontend/foo`），因此本地的 `foo` 仍会作为单独的技能被 collect。在 agents source 的 `.agentignore` 或 `.agentignore.local` 中禁用的 agent 同样不会被 collect。
 
 ## 会发生什么
 
@@ -103,7 +103,7 @@ Next
 
 复制失败时，source 保持原样：新项目不会留下任何内容，使用 `--force` 时也会保留现有项目。解决问题后重新运行 `collect` 即可。
 
-## 处理冲突
+## 处理冲突 {#handling-conflicts}
 
 如果某个项目已经存在于 source 中，默认情况下收集会跳过它：
 
@@ -129,6 +129,8 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+如果 source 中的文件夹是分组（自身没有 `SKILL.md`、用来存放 skills 的文件夹），或是内含 target 副本所没有的 skills 的 skill，替换该文件夹可能会删除其中的 skills，因此即使使用 `--force`，`collect` 也会跳过。如仍要收集，请在 target 中重命名该 skill 的文件夹，并把其 `SKILL.md` 中的 `name:` 改成相同的名称。
 
 ## 工作流
 

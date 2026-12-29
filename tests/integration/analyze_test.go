@@ -198,6 +198,26 @@ func TestAnalyze_NoSkillReachesTarget_DoesNotSuggestTargetAdd(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "No skills reach any target")
 	result.AssertOutputNotContains(t, "target add")
+
+	result = sb.RunCLI("analyze", "claude")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "claude")
+
+	result = sb.RunCLI("analyze", "claude", "--json")
+	result.AssertSuccess(t)
+	output := parseJSON(t, result.Stdout)
+	targets, ok := output["targets"].([]any)
+	if !ok || len(targets) != 1 {
+		t.Fatalf("expected one target, got %v", output["targets"])
+	}
+	entry, ok := targets[0].(map[string]any)
+	if !ok || entry["name"] != "claude" {
+		t.Fatalf("expected claude entry, got %v", targets[0])
+	}
+	assertJSONFloat(t, entry, "skill_count", 0)
+	if skills, ok := entry["skills"].([]any); !ok || len(skills) != 0 {
+		t.Errorf("expected empty skills array, got %v", entry["skills"])
+	}
 }
 
 func TestAnalyze_UnknownTarget(t *testing.T) {
@@ -905,4 +925,81 @@ targets:
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, `"unused_skills": 0`)
 	result.AssertOutputContains(t, `"count": 1`)
+}
+
+func TestAnalyze_KeptCopyWithConfiguredIgnore(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "---\nname: notes\ndescription: Write notes\n---\n"})
+	target := sb.CreateTarget("claude")
+	for _, mode := range []string{"copy", "merge"} {
+		sb.WriteConfig(fmt.Sprintf("source: %s\nignore: ['!.DS_Store']\ntargets:\n  claude:\n    path: %s\n    mode: %s\n", sb.SourcePath, target, mode))
+		sb.RunCLI("sync").AssertSuccess(t)
+		if mode == "copy" {
+			if err := os.WriteFile(filepath.Join(target, "notes", ".DS_Store"), []byte("local"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	result := sb.RunCLI("analyze", "claude", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"local": true`)
+}
+
+// Sync keeps a copy holding a file that ignore: asks for, so the reported cost
+// is the copy's and not that of the longer source.
+func TestSync_ContextCostOfKeptCopyWithConfiguredIgnore(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			var dir, source, target string
+			var configure func(mode string)
+			if scope == "-g" {
+				dir, source, target = sb.Home, sb.SourcePath, sb.CreateTarget("claude")
+				configure = func(mode string) {
+					sb.WriteConfig(fmt.Sprintf("source: %s\nignore: ['!.DS_Store']\ntargets:\n  claude:\n    path: %s\n    mode: %s\n", source, target, mode))
+				}
+			} else {
+				dir = sb.SetupProjectDir("claude")
+				source, target = filepath.Join(dir, ".skillshare", "skills"), filepath.Join(dir, ".claude", "skills")
+				configure = func(mode string) {
+					sb.WriteProjectConfig(dir, fmt.Sprintf("ignore: ['!.DS_Store']\ntargets:\n  - name: claude\n    skills:\n      mode: %s\n", mode))
+				}
+			}
+			write := func(path, content string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			skill := filepath.Join(source, "notes", "SKILL.md")
+			write(skill, "---\nname: notes\ndescription: Notes\n---\n")
+			configure("copy")
+			sb.RunCLIInDir(dir, "sync", scope).AssertSuccess(t)
+			write(filepath.Join(target, "notes", ".DS_Store"), "local")
+			write(skill, "---\nname: notes\ndescription: "+strings.Repeat("long ", 100)+"\n---\n")
+			configure("merge")
+
+			result := sb.RunCLIInDir(dir, "sync", scope, "--json")
+			result.AssertSuccess(t)
+			var out struct {
+				ContextCost struct {
+					Groups []struct {
+						Tokens int `json:"always_loaded_tokens"`
+					} `json:"groups"`
+				} `json:"context_cost"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+				t.Fatalf("%v: %s", err, result.Stdout)
+			}
+			if g := out.ContextCost.Groups; len(g) != 1 || g[0].Tokens > 10 {
+				t.Errorf("want the short copy's cost, got %+v", g)
+			}
+			sb.RunCLIInDir(dir, "analyze", "claude", scope, "--json").AssertOutputContains(t, `"local": true`)
+		})
+	}
 }

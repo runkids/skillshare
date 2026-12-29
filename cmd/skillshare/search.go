@@ -396,6 +396,25 @@ func batchInstallFromSearch(selected []search.SearchResult, mode runMode, cwd st
 	return batchInstallFromSearchWithProgress(selected, mode, cwd)
 }
 
+// searchInstallOptions builds install options for global search installs so
+// search enforces the same audit policy as install.
+func searchInstallOptions(cfg *config.Config) install.InstallOptions {
+	return install.InstallOptions{
+		ParseOptions:   parseOptsFromConfig(cfg),
+		AuditThreshold: resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold,
+	}
+}
+
+// searchProjectInstallOptions builds install options for project search installs
+// so search enforces the same audit policy and project rules as install.
+func searchProjectInstallOptions(runtime *projectRuntime) install.InstallOptions {
+	return install.InstallOptions{
+		ParseOptions:     parseOptsFromProjectConfig(runtime.config),
+		AuditThreshold:   resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold,
+		AuditProjectRoot: runtime.root,
+	}
+}
+
 func installFromSearchResultProject(result search.SearchResult, cwd string) (err error) {
 	start := time.Now()
 	logSummary := installLogSummary{
@@ -406,6 +425,11 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 		logInstallOp(config.ProjectConfigPath(cwd), result.Source, start, err, logSummary)
 	}()
 
+	release, err := lockProjectChange(cwd, false, false)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := ensureProjectConfig(cwd); err != nil {
 		return err
 	}
@@ -424,8 +448,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 
 	// Check if already exists
 	if _, err := os.Stat(destPath); err == nil {
-		ui.StepSkip("Install", result.Name+" "+ui.DimText("already installed"))
-		ui.Next("skillshare install "+result.Source+" -p --force", "replace it")
+		skipOccupiedDest(result, destPath, "-p")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
 	}
@@ -433,7 +456,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	// Install
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
-	opts := install.InstallOptions{ParseOptions: parseOptsFromProjectConfig(runtime.config)}
+	opts := searchProjectInstallOptions(runtime)
 	if result.Skill != "" {
 		opts.Skills = []string{result.Skill}
 	}
@@ -469,7 +492,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	}
 
 	// Reconcile project config with installed skills
-	if err := reconcileProjectInstalledSkills(runtime); err != nil {
+	if err := reconcileProjectInstalledSkills(runtime, result.Name); err != nil {
 		return err
 	}
 
@@ -500,8 +523,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 
 	// Check if already exists
 	if _, err := os.Stat(destPath); err == nil {
-		ui.StepSkip("Install", result.Name+" "+ui.DimText("already installed"))
-		ui.Next("skillshare install "+result.Source+" --force", "replace it")
+		skipOccupiedDest(result, destPath, "-g")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
 	}
@@ -509,7 +531,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 	// Install
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
-	opts := install.InstallOptions{ParseOptions: parseOptsFromConfig(cfg)}
+	opts := searchInstallOptions(cfg)
 	if result.Skill != "" {
 		opts.Skills = []string{result.Skill}
 	}
@@ -678,4 +700,20 @@ func loadHubConfig(mode runMode, cwd string) config.HubConfig {
 		return config.HubConfig{}
 	}
 	return cfg.Hub
+}
+
+// skipOccupiedDest says why a result is skipped. A folder that is not a skill may
+// group others, so uninstalling it is not offered.
+func skipOccupiedDest(result search.SearchResult, destPath, modeFlag string) {
+	if _, err := os.Stat(filepath.Join(destPath, "SKILL.md")); err != nil {
+		ui.StepSkip("Install", result.Name+" "+ui.DimText("a folder with this name already exists"))
+		selected := ""
+		if result.Skill != "" {
+			selected = " -s " + result.Skill
+		}
+		ui.Next("skillshare install "+result.Source+selected+" --into <folder> "+modeFlag, "install it in another folder")
+		return
+	}
+	ui.StepSkip("Install", result.Name+" "+ui.DimText("already installed"))
+	ui.Next("skillshare uninstall "+result.Name+" "+modeFlag, "remove it first to install "+result.Source)
 }

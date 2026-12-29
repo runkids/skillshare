@@ -11,6 +11,7 @@ import {
   Ellipsis,
   ExternalLink,
   FolderX,
+  Folders,
   GitBranch,
   Link,
   Loader2,
@@ -35,10 +36,12 @@ import type {
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
+import { itemsNamed } from '../lib/itemsNamed';
 import { describeOffBranch, offBranch } from '../lib/offBranch';
+import { keptFolderReason } from '../lib/keptFolder';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
-import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
+import { countLabel, foldersAsItems, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
 import {
   failedRowShows,
   foldsAway,
@@ -62,6 +65,7 @@ import Button from '../components/Button';
 import DrawnCheck from '../components/DrawnCheck';
 import BusyStatus from '../components/BusyStatus';
 import ProgressBar from '../components/ProgressBar';
+import Reveal from '../components/Reveal';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
 import InstallAuditDialog from '../components/InstallAuditDialog';
@@ -281,6 +285,9 @@ export function updateUnits(
   return units.sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** A folder of skills installed as one. It has no Prune: uninstall knows its skills, not the folder. */
+const isFolderUnit = (unit: UpdateUnit) => !!unit.items[0]?.folderInstall;
+
 /** Repo status is copied to every item in the repo, so the first item speaks for the unit. */
 /** A skill's key in the check statuses: its relative path, since names repeat across folders. */
 export const checkKey = (item: Pick<Skill, 'relPath'>) => item.relPath;
@@ -312,7 +319,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   // A bundle's skills update with their bundle, from its own menu; skill check skips them.
   const resources = useMemo(
-    () => (skillsData?.resources ?? []).filter((s) => !s.bundle),
+    () => foldersAsItems((skillsData?.resources ?? []).filter((s) => !s.bundle)),
     [skillsData],
   );
   // A full check covers both kinds, so results are applied to every updatable item.
@@ -428,12 +435,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           }
         }
 
-        // Nested installs are reported by metadata relative path while the list shows the
-        // basename; match every stable identifier so nested items don't stay checking.
+        const skills = updatable.filter((i) => i.kind === 'skill' && !i.isInRepo);
         for (const skill of result.skills) {
-          const item = updatable.find(
-            (i) => i.kind === 'skill' && !i.isInRepo && matchesCheckSkill(i, skill.name),
-          );
+          const item = itemsNamed(skills, skill.name)[0];
           if (!item) continue;
           reports.push({ repoUrl: item.repoUrl, defaultBranch: skill.default_branch });
           next.set(checkKey(item), {
@@ -514,7 +518,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setStatuses((prev) => {
             const next = new Map(prev);
             const checkedAt = new Date().toISOString();
-            for (const item of items) next.set(checkKey(item), { status: 'error', checkedAt });
+            for (const item of items)
+              next.set(checkKey(item), { status: 'error', message: err.message, checkedAt });
             return next;
           });
           setChecking(false);
@@ -543,14 +548,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         };
         for (const result of results) {
           if (!isSuccessfulUpdateAction(result.action)) continue;
-          for (const item of updatable) {
-            if (item.kind !== (result.kind ?? 'skill')) continue;
-            const hit = result.isRepo
-              ? repoOf(item) === result.name
-              : !item.isInRepo &&
-                (matchesCheckSkill(item, result.name) || agentKey(item) === result.name);
-            if (hit) next.set(checkKey(item), { ...status, message: result.message });
-          }
+          const items = updatable.filter((i) => i.kind === (result.kind ?? 'skill'));
+          const own = items.filter((i) => !i.isInRepo);
+          const hits = result.isRepo
+            ? items.filter((i) => repoOf(i) === result.name)
+            : [...itemsNamed(own, result.name), ...own.filter((i) => agentKey(i) === result.name)];
+          for (const item of hits) next.set(checkKey(item), { ...status, message: result.message });
         }
         return next;
       });
@@ -562,8 +565,13 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     setRun((prev) => new Map(prev).set(name, patch));
   }, []);
 
+  const bulkRun = useRef(false); // whether the last run updated everything
   const startUpdate = useCallback(
-    (requested: string[], forceUpdate: boolean, merge = false) => {
+    (
+      requested: string[],
+      forceUpdate: boolean,
+      { merge = false, bulk = false }: { merge?: boolean; bulk?: boolean } = {},
+    ) => {
       if (requested.length === 0) return;
       // Skills sharing a download finish together, so they are sent side by side and shown under way
       // together; results still arrive one per name, in the order sent.
@@ -576,6 +584,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           patchRun(name, { status: 'in-progress' });
       };
       esRef.current?.close();
+      bulkRun.current = bulk;
       setRun(new Map(names.map((n) => [n, { status: 'pending' }])));
       setRetried(new Set());
       setOpenDetails(new Set());
@@ -619,7 +628,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setRunning(false);
           setFinished(true);
         },
-        merge ? { names, kind, merge } : { names, kind, force: forceUpdate },
+        {
+          names,
+          kind,
+          ...(merge ? { merge } : { force: forceUpdate }),
+          ...(bulk && { all: true }),
+        },
       );
     },
     [kind, fetchKeys, patchRun, applyUpdateResults, invalidateSkillData, toast],
@@ -644,7 +658,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           invalidateSkillData();
         },
         (err) => patchRun(name, { status: 'error', message: err.message }),
-        { names: [name], kind, [mode]: true },
+        // After an update of everything, a folder that would lose a skill still says so first.
+        { names: [name], kind, [mode]: true, ...(bulkRun.current && { all: true }) },
       );
     },
     [kind, patchRun, applyUpdateResults, invalidateSkillData],
@@ -856,13 +871,22 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     diff.isSuccess &&
     !diff.isFetching &&
     countChanges(resourceGroups(diff.data.diffs, [], new Set([kind]), false).groups) > 0;
-  const isTrouble = (name: string) => {
-    const s = run.get(name)?.status;
-    return s === 'blocked' || s === 'error' || retried.has(name);
+  // Why the last update left a folder of skills as it is. Local changes have their own buttons.
+  const keptReason = (unit: UpdateUnit) => {
+    const r = run.get(unit.name);
+    if (r?.status !== 'skipped' || !r.message || !unit.items[0].folderInstall) return undefined;
+    return isForceRetryable(r.message) ? undefined : keptFolderReason(r.message, t);
   };
-  const failedUnits = showDone ? units.filter((u) => isTrouble(u.name)) : [];
+
+  // A folder kept by a retry goes back to the list, where its reason and its menu are.
+  const isTrouble = (u: UpdateUnit) => {
+    const s = run.get(u.name)?.status;
+    return s === 'blocked' || s === 'error' || (retried.has(u.name) && !keptReason(u));
+  };
+  const failedUnits = showDone ? units.filter(isTrouble) : [];
   const staleUnits = units.filter(
-    (u) => unitCheck(statuses, u).status === 'stale' && !failedUnits.includes(u),
+    (u) =>
+      unitCheck(statuses, u).status === 'stale' && !isFolderUnit(u) && !failedUnits.includes(u),
   );
   const listUnits = units.filter((u) => !failedUnits.includes(u) && !staleUnits.includes(u));
 
@@ -1055,7 +1079,13 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       </span>
     ) : (
       <span className={`ss-cat sm ${kind}`}>
-        {kind === 'agent' ? <Bot size={14} /> : <Puzzle size={14} />}
+        {kind === 'agent' ? (
+          <Bot size={14} />
+        ) : isFolderUnit(unit) ? (
+          <Folders size={14} />
+        ) : (
+          <Puzzle size={14} />
+        )}
       </span>
     );
 
@@ -1095,6 +1125,15 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   // A failed check says why under the name, where it can be read without hovering.
   const listName = (unit: UpdateUnit) => {
     const c = unitCheck(statuses, unit);
+    const kept = keptReason(unit);
+    if (kept) {
+      return (
+        <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+          {unitName(unit)}
+          <span className="text-[12.5px] text-warn">{kept}</span>
+        </span>
+      );
+    }
     const offReason = c.status === 'off-branch' ? offBranchReason(c.message, t) : undefined;
     if (offReason && !run.has(unit.name)) {
       return (
@@ -1127,7 +1166,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const c = unitCheck(statuses, unit).status;
     return {
       check: kind === 'skill' && !busy,
-      update: !busy && !run.has(unit.name) && c !== 'up-to-date' && c !== 'checking',
+      update:
+        !busy &&
+        c !== 'checking' &&
+        (!!keptReason(unit) || (!run.has(unit.name) && c !== 'up-to-date')),
       page: sourcePage(unit, 'tree', branches),
     };
   };
@@ -1173,7 +1215,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   };
   const canPurge = (unit: UpdateUnit) => {
     const r = run.get(unit.name);
-    return r?.status === 'error' && isStaleError(r.message);
+    return !isFolderUnit(unit) && r?.status === 'error' && isStaleError(r.message);
   };
 
   // The failed section explains only the buttons its rows show.
@@ -1358,6 +1400,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     startUpdate(
                       shown.map((u) => u.name),
                       force,
+                      { bulk: true },
                     )
                   }
                 >
@@ -1377,6 +1420,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     startUpdate(
                       needsUpdate.map((u) => u.name),
                       force,
+                      { bulk: true },
                     )
                   }
                 >
@@ -1399,7 +1443,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             active={busy}
             value={checking ? undefined : runDone}
             max={run.size}
-            waiting={shared}
+            working={Math.max(underWay.length, 1)}
             label={checking ? t('update.tab.checking') : t('update.status.updating')}
             className="[--bar-gap:16px]"
           />
@@ -1444,6 +1488,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                         </span>
                       ) : (
                         t('install.fromConfig.syncHint', { file: missing.file })
+                      )}
+                      {missing.warnings && (
+                        <span className="block whitespace-pre-line break-words">
+                          {missing.warnings}
+                        </span>
                       )}
                     </>
                   ) : (
@@ -1841,11 +1890,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                               </span>
                             </div>
                           </div>
-                          {trouble && open && message && (
-                            <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
+                          <Reveal open={Boolean(trouble && open && message)} className="-mt-2">
+                            <pre className="m-0 ml-[38px] mt-2 p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words">
                               {message}
                             </pre>
-                          )}
+                          </Reveal>
                         </div>
                       );
                     })}
@@ -1930,15 +1979,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                         key={unit.name}
                         className={`ss-r flex-wrap md:flex-nowrap ${selected.has(unit.name) ? 'sel' : ''} ${rowState}`}
                       >
-                        <Checkbox
-                          hideLabel
-                          label={unit.label}
-                          checked={selected.has(unit.name)}
-                          disabled={busy}
-                          onChange={() => toggle(unit.name)}
-                        />
-                        {unitIcon(unit)}
-                        {listName(unit)}
+                        <span className="ss-first">
+                          <span className="ss-lead">
+                            <Checkbox
+                              hideLabel
+                              label={unit.label}
+                              checked={selected.has(unit.name)}
+                              disabled={busy}
+                              onChange={() => toggle(unit.name)}
+                            />
+                            {unitIcon(unit)}
+                          </span>
+                          {listName(unit)}
+                        </span>
                         <div className="w-full flex flex-wrap items-center gap-2 pl-[66px] md:contents">
                           {riskTag(unit)}
                           {hasPreview && (
@@ -2019,7 +2072,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         onUpdate={({ force: forced, merge }) => {
           const unit = preview!.unit;
           setPreview(null);
-          startUpdate([unit.name], forced ?? force, merge);
+          startUpdate([unit.name], forced ?? force, { merge });
         }}
       />
       <SyncPreviewModal open={syncOpen} onClose={() => setSyncOpen(false)} kind={kind} />
@@ -2130,10 +2183,6 @@ function failureSummary(message: string): string {
     .map((l) => l.trim())
     .filter(Boolean);
   return lines.find((l) => /^(CRITICAL|HIGH|MEDIUM|LOW|INFO):/.test(l)) ?? lines[0] ?? '';
-}
-
-function matchesCheckSkill(item: Skill, resultName: string): boolean {
-  return item.name === resultName || item.flatName === resultName || item.relPath === resultName;
 }
 
 /** An agent's update result names it by its path without `.md`. */

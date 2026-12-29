@@ -126,7 +126,7 @@ skills/                         ~/.cursor/skills/
 `skillshare sync` を実行するたびに、各 source Skill のチェックサムがマニフェストに保存された値と比較されます。
 
 - **チェックサムが同じ** → Skill はスキップされる(高速)
-- **チェックサムが異なる** → Skill は新しいバージョンで上書きされる
+- **チェックサムが異なる** → 未編集のコピーを更新する。編集されたコピーや検証できないコピーは保持され、警告に名前が表示される。source が変わっていなくても `skillshare diff` で確認できる。`--force` の前に必要な変更を保存する。 v0.38.10 以前に作られた未編集の `prefixed` コピーも更新される。ただし、スキルの `name:` がコメントや YAML タグ付きなど、sync が元に戻せない書き方の場合は、コピーを確認してから `sync --force` を一度実行する。
 - **`--force`** → チェックサムに関係なく、管理対象のすべての Skill が上書きされる
 
 ### マニフェストのライフサイクル
@@ -192,9 +192,11 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-copy mode が作ったコピーのうち、編集されていないものは、この sync で `--force` なしにリンクへ置き換えられます。それ以外は `sync --force` を実行するまで残ります。自作のフォルダー（manifest に記録なし）と、copy mode が作成した後に編集したコピー、または `.git` フォルダーを置いたコピーです。`prefixed` naming のために copy mode が `name:` を書き換えたコピーも、編集済みとして扱われます。同じ sync で `target_naming` も変えると、コピーのエントリ名が変わるため、編集済みかどうかに関係なく孤立エントリとして削除されます。通常の `sync` のバックアップに残ります。
+copy mode が作ったコピーのうち、編集されていないものは、この sync で `--force` なしにリンクへ置き換えられます。それ以外は `sync --force` を実行するまで残ります。自作のフォルダー（manifest に記録なし）と、copy mode が作成した後に編集したコピー、または `.git` フォルダーを置いたコピーです。同じ sync で `target_naming` も変えると、エントリ名が変わります。古い名前のコピーのうち、編集されていないものは孤立エントリとして削除され、編集したものや検証できないものは残ります。
 
 symlink mode に切り替えると、target フォルダー全体がリンクに置き換わります。skillshare が作ったリンクと編集されていないコピーは取り除かれ、自分で作ったファイルは source へ移動します。target のファイルが source の内容と異なる場合、その後に移動またはアンインストールした skill の編集済みコピーがある場合、source の外のフォルダーを指すリンクがある場合、sync は何も変更せずに停止し、その名前を表示します。編集内容を source にコピーしてもう一度 sync するか、`sync --force` で source の内容を優先してください。source に対応するものがないリンクは、手動で削除する必要があります。copy mode が `prefixed` naming のために書き換えた `name:` は編集とみなされません。ただし、コピーの作成後に source の skill が変わった場合は除きます。コピー内の `.git` フォルダーは自分で作ったファイルとして source へ移動します。source の同じ場所にすでに `.git` がある場合、sync は停止します。
+
+agents フォルダーはもっと単純で、中のファイルが source へ移動することはありません。フォルダーが空の場合、または source へのリンクと、source に今もある agent の編集されていないコピーだけの場合、次の sync でリンクに置き換わります。それ以外のものが入っているフォルダーは、`sync agents --force` を実行するまでそのまま残ります。`--force` はその中身を削除します。別のフォルダーへのリンクも、それまでそのまま残ります。その場合 `--force` が置き換えるのはリンクだけです。
 
 symlink mode から別の mode に切り替えると、次の sync で source フォルダー全体へのリンクが実際のフォルダーに置き換わります。skills、agents、extras のいずれも同じで、`--force` は不要です。その後のフォルダーには、フィルターに一致する項目だけが入り、source は変わりません。source 以外の場所を指すリンクは、そのまま残ります。
 
@@ -290,7 +292,7 @@ targets:
       target_naming: prefixed
 ```
 
-**移行**: `flat`、`standard`、`prefixed` の間で切り替えると、既存の管理対象エントリはその場でリネームされます。copy mode では manifest が各コピーを作成した naming を記録しているため、source が変更されていなくても、リネームされたコピーは再度コピーされ、その `name:` は新しい naming に一致します。ローカル Skill が既に新しい名前を占有している場合、古い管理対象エントリは保持されます。`prefixed` から切り替える場合、`name:` がフォルダー名と異なる Skill は新しい名前で再コピーされ、古いコピーは削除されます。
+**移行**: `flat`、`standard`、`prefixed` の間で切り替えると、既存の管理対象エントリはその場でリネームされます。copy mode では manifest が各コピーを作成した naming を記録しているため、source が変更されていなくても、リネームされたコピーは再度コピーされ、その `name:` は新しい naming に一致します。ローカル Skill が既に新しい名前を占有している場合、古い管理対象エントリは保持されます。`prefixed` から `flat` に切り替えると、`name:` がフォルダー名と異なる Skill もリネームされます。`standard` ではその Skill はスキップされ、コピーは削除されます。
 
 **Symlink mode**: `flat` と `standard` は無視されます — ディレクトリ全体がそのままリンクされます。`prefixed` は上記のとおり検証エラーになります。
 
@@ -314,10 +316,11 @@ targets:
 
 merge mode と copy mode の両方で、`sync` は自動的に孤立ファイルを削除します。
 
-- 削除された source Skill を指す **symlink** は常に削除される
+- 削除された source Skill を指す **symlink** は削除される（[source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）
 - `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
 - マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
-- **source の外を指す壊れたリンク** は、マニフェストに記録がある場合（source を移動した後など）だけ削除される。他のツールやユーザーが作った壊れたリンクは、警告とともに保持される
+- **source の外を指す有効なリンク** は保持される。skillshare のエントリを自分のリンクに置き換えた場合も同じ。merge mode と copy mode では、同期対象のスキルと同名の場合にのみ `sync --force` が有効な外部リンクを置き換える。
+- **source の外を指す壊れたリンク** はマニフェストに記録されていれば削除される。未記録なら merge mode では警告して保持し、`--force` で削除する。copy mode では未記録のリンクはそのまま残す。
 
 つまり `uninstall` + `sync` の後は、symlink 以外の残骸(例: 以前の `copy` mode から残ったディレクトリ)も安全にクリーンアップされます。
 

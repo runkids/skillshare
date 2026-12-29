@@ -260,7 +260,11 @@ export function RailRow({
         <span className={`truncate text-[13.5px] font-medium ${dim ? 'text-ink-2' : ''}`}>
           {label}
         </span>
-        {sub && !open && <span className="truncate text-xs text-ink-3">{sub}</span>}
+        {sub && (
+          <Reveal open={!open} still>
+            <span className="block truncate text-xs text-ink-3">{sub}</span>
+          </Reveal>
+        )}
         {path && <span className="break-all font-mono text-xs text-ink-3">{path}</span>}
       </span>
       {right}
@@ -279,14 +283,14 @@ export function RailRow({
         {head}
         <ChevronDown
           size={14}
-          className={`shrink-0 text-ink-3 ${open ? 'rotate-180' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}
+          className={`shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}
         />
       </button>
-      {open && (
+      <Reveal open={open}>
         <div className="mb-2 ml-8 mt-0.5 flex flex-col items-start gap-1.5 rounded-md bg-sunken px-3 py-2.5 text-[12.5px] leading-relaxed text-ink-2">
           {detail}
         </div>
-      )}
+      </Reveal>
     </>
   );
 }

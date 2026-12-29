@@ -3,9 +3,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/sync"
 )
 
 func TestCollectExtrasDiff_SymlinkModeChecksTheFolderLink(t *testing.T) {
@@ -19,7 +21,7 @@ func TestCollectExtrasDiff_SymlinkModeChecksTheFolderLink(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "symlink"}}}}
 
-	got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
 	if len(got) != 1 || !got[0].synced || len(got[0].items) != 0 {
 		t.Errorf("a folder linked to the source: expected in sync, got %+v", got)
 	}
@@ -51,7 +53,7 @@ func TestCollectExtrasDiff_MergeRelativeLinkInSync(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}}
 
-	got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
 	if len(got) != 1 || !got[0].synced || len(got[0].items) != 0 {
 		t.Errorf("a synced relative link: expected in sync, got %+v", got)
 	}
@@ -65,8 +67,118 @@ func TestCollectExtrasDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}}
 
-	got := collectExtrasDiff(extras, func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
 	if len(got) != 1 || got[0].synced || len(got[0].items) != 1 || got[0].items[0].file != "rules" {
 		t.Errorf("want one change for the folder, got %+v", got)
+	}
+}
+
+func TestCollectExtrasDiff_SaysALinkElsewhereNeedsForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		src, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+		writeTestFile(t, src, "a.md", "# A")
+		writeTestFile(t, other, "own.md", "# Own")
+		if err := os.Symlink(filepath.Join(other, "own.md"), filepath.Join(target, "a.md")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: mode}}}}
+
+		got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+		if len(got) != 1 || len(got[0].items) != 1 || got[0].items[0].reason != sync.ForeignExtraLinkReason {
+			t.Errorf("%s: want one kept link, got %+v", mode, got)
+		}
+		if plain, force := extrasDiffNext(got); plain || !force {
+			t.Errorf("%s: plain sync suggested %v, --force %v; only --force replaces the link", mode, plain, force)
+		}
+	}
+}
+
+func TestCollectExtrasDiff_ALinkToTheFileTheSourceLinksToIsInSync(t *testing.T) {
+	src, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, other, "own.md", "# Own")
+	for _, dir := range []string{src, target} {
+		if err := os.Symlink(filepath.Join(other, "own.md"), filepath.Join(dir, "a.md")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}}
+
+	if got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }); len(got) != 1 || !got[0].synced {
+		t.Errorf("want in sync, got %+v", got)
+	}
+}
+
+func TestOldExtraLinkDirs_OnlyWhenSyncKeepsTheLinks(t *testing.T) {
+	oldDir, newDir := t.TempDir(), t.TempDir()
+	folder := func(mode string) config.ExtraConfig {
+		return config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: "t", Mode: mode}}}
+	}
+	file := folder("symlink")
+	file.File = "AGENTS.md"
+	for name, tt := range map[string]struct {
+		extra    config.ExtraConfig
+		old, new string
+		want     bool
+	}{
+		"merge":             {folder(""), oldDir, newDir, true},
+		"symlink":           {folder("symlink"), oldDir, newDir, true},
+		"copy has no links": {folder("copy"), oldDir, newDir, false},
+		"single file":       {file, oldDir, newDir, false},
+		"same folder":       {folder(""), oldDir, oldDir, false},
+		"old folder gone":   {folder(""), filepath.Join(oldDir, "gone"), newDir, false},
+	} {
+		if got := oldExtraLinkDirs(tt.extra, tt.old, tt.new); (len(got) > 0) != tt.want {
+			t.Errorf("%s: got %q, want a folder: %v", name, got, tt.want)
+		}
+	}
+}
+
+func TestExtrasListTUISync_SaysAFileWasSkipped(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "src"), "a.md", "# A")
+	writeTestFile(t, filepath.Join(dir, "rules"), "a.md", "# Mine")
+	m := extrasListTUIModel{
+		projCfg:    &config.ProjectConfig{Extras: []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: filepath.Join(dir, "rules")}}}}},
+		cwd:        dir,
+		sourceFunc: func(config.ExtraConfig) string { return filepath.Join(dir, "src") },
+	}
+
+	got, err := m.doSync("rules", "")
+	if err != nil || !strings.Contains(got, "1 file skipped") {
+		t.Errorf("message = %q, %v; want the skipped file named", got, err)
+	}
+
+	// A file that already holds the source's content needs nothing.
+	writeTestFile(t, filepath.Join(dir, "rules"), "a.md", "# A")
+	if got, err := m.doSync("rules", ""); err != nil || strings.Contains(got, "skipped") {
+		t.Errorf("message = %q, %v; want no skipped file", got, err)
+	}
+}
+
+func TestCollectExtrasDiff_FlattenedLink(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(src, "folder"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(src, "folder", "note.md")
+	outside := filepath.Join(t.TempDir(), "other.md")
+	for _, p := range []string{file, outside} {
+		if err := os.WriteFile(p, []byte("test"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge", Flatten: true}}}}
+	for _, dest := range []string{file, outside} {
+		link := filepath.Join(target, "note.md")
+		if err := os.Symlink(dest, link); err != nil {
+			t.Fatal(err)
+		}
+		got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })[0]
+		if dest == file && !got.synced || dest == outside && (len(got.items) != 1 || got.items[0].reason != sync.ForeignExtraLinkReason) {
+			t.Errorf("dest=%s: %+v", dest, got)
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

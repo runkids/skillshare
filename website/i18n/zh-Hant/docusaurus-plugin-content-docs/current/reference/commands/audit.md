@@ -46,13 +46,13 @@ skillshare audit --respect-accepted
 skillshare audit --respect-accepted --threshold high --format json
 ```
 
-你在 `install` 或 `update` 時用 `--force` 接受的發現會記錄在 `.metadata.json` 中（見 [Accepted Findings](/docs/reference/commands/update#accepted-findings)）。一般的 `audit` 仍會因它們而失敗。加上 `--respect-accepted` 後，audit 會像 update 的關卡一樣套用這些接受紀錄：發現仍留在報告中，但不再導致失敗。其餘發現都低於門檻的資源計為警告；只要沒有其他發現達到門檻，結束碼就是 `0`。內容改變的發現需要重新接受。
+你在 `install` 或 `update` 時用 `--force` 接受，或在儀表板的 [Audit 頁面](#web-ui)接受的發現會記錄在 `.metadata.json` 中（見 [Accepted Findings](/docs/reference/commands/update#accepted-findings)）。一般的 `audit` 仍會因它們而失敗。加上 `--respect-accepted` 後，audit 會像 update 的關卡一樣套用這些接受紀錄：發現仍留在報告中，但不再導致失敗。其餘發現都低於門檻的資源計為警告；只要沒有其他發現達到門檻，結束碼就是 `0`。內容改變的發現需要重新接受。
 
 已接受的發現在每種輸出格式中都有標記：
 
 | 格式 | 標記 |
 |------|------|
-| 文字與 TUI | 發現下方顯示 `accepted earlier with --force`；文字摘要會多一列 **Accepted** |
+| 文字與 TUI | 發現下方顯示 `accepted earlier`；文字摘要會多一列 **Accepted** |
 | JSON | 發現帶有 `"acknowledged": true`；`summary.accepted` 計算其數量，`summary.critical` 等嚴重程度計數不包含它們 |
 | Markdown | 訊息後加上 `(accepted earlier)`；摘要表會多一列 **Accepted** |
 | SARIF | 一筆 kind 為 `external` 的 `suppressions` |
@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # strict profile but block
 | `global` | 依複合 key 對所有發現項目做完整去重（預設） |
 | `legacy` | 僅在單一 analyzer 內去重（v0.16.9 之前的行為） |
 
-### Analyzer 選擇
+### Analyzer 選擇 {#analyzer-selection}
 
 預設情況下所有 analyzer 都會執行。使用 `--analyzer` 可只執行特定的 analyzer：
 
@@ -227,7 +227,7 @@ skillshare install /path/to/skill --skip-audit
 
 `skillshare update` 會將 tracked repos 拉取到隔離的候選副本中，並在發布前執行安全 audit。達到或超過目前啟用門檻（預設為 `audit.block_threshold`，或以 `--audit-threshold` / `--threshold` / `-T` 覆蓋）的發現項目會阻止發布，除非明確接受；拒絕時實際 checkout 保持不變。詳情參見 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
 
-以 `--force` 接受的 findings 會針對該 skill 記錄。接受金鑰會忽略行號，並包含規則、檔案、比對文字及偵測器專屬證據。對 `whitespace-padding` 而言，填充隱藏的內容改變時會產生新金鑰；密度 finding 會以檔案中所有符合條件的內容作為證據。詳情請參閱 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
+以 `--force` 或在儀表板的 Audit 頁面接受的 findings 會針對該 skill 記錄。接受金鑰會忽略行號，並包含規則、檔案、比對文字及偵測器專屬證據。對 `whitespace-padding` 而言，填充隱藏的內容改變時會產生新金鑰；密度 finding 會以檔案中所有符合條件的內容作為證據。詳情請參閱 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
 
 透過 install 更新 tracked repos 時（`skillshare install <repo> --track --update`），該關卡使用相同的門檻政策（`audit.block_threshold` 或 `--audit-threshold` / `--threshold` / `-T`）。
 
@@ -321,7 +321,9 @@ skillshare ui
 
 Dashboard 頁面也包含一個 Security Audit 區塊，提供快速掃描摘要。
 
-Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣式顯示並註明先前已用 `--force` 接受，計入 **已接受** 而非原本的嚴重程度，且不計為已阻擋。取消勾選 **顯示已接受** 即可隱藏。skill 的 Audit 分頁會把它們收合在獨立的展開按鈕後面，儀表板的「需要處理」卡片不把它們算進高風險數量。
+Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣式顯示並註明先前已接受，計入 **已接受** 而非原本的嚴重程度，且不計為已阻擋。取消勾選 **顯示已接受** 即可隱藏。skill 的 Audit 分頁會把它們收合在獨立的展開按鈕後面，儀表板的「需要處理」卡片不把它們算進高風險數量。
+
+在 Audit 頁面，**接受** 只接受該 skill 或 agent 的這一個發現：規則仍會在所有地方執行，比對到的文字一旦改變就會重新計入。**撤銷接受** 會收回接受紀錄，包括用 `--force` 記錄的。同一個檔案中相同文字的多處比對會一起接受、一起收回（`whitespace-padding` 的每處比對則各自獨立）。沒有引用文字的發現（例如 `tier-stealth` 或 `disguised-executable`）在檔案之後改變時仍維持接受，對話框會說明這一點。`content-*` 和 `low-analyzability` 不能在這裡接受，因為那會隱藏之後的所有變更。針對整個 skill 的發現（例如 `tier-stealth`）只對該 skill 接受。tracked repo、存放 skill 的資料夾、帶有子 skill 的 skill 也會整體掃描，其中同樣的發現仍會計入：更新這樣的 repo 需要用一次 `--force`（或 Updates 分頁的 **Force Retry**）。要對所有資源關閉某條規則，請用 **忽略規則**。
 
 ### 自訂規則編輯器
 
@@ -330,6 +332,7 @@ Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣�
 - **Create**：如果尚未存在 `audit-rules.yaml`，點擊「Create Rules File」即可建立一份
 - **Edit**：具語法標示與驗證功能的 YAML 編輯器
 - **Save**：儲存前會驗證 YAML 格式與 regex 模式
+- **內建規則**：規則清單上方的開關在你確認警告後關閉所有[內建規則](/docs/reference/commands/audit-rules#builtin-rules)，重新開啟時不再詢問；**Settings → General** 中也有同一個開關
 
 可從 Audit 頁面透過「Custom Rules」按鈕進入。
 
@@ -343,7 +346,7 @@ Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣�
 
 掃描失敗時，每種報告都會列出未掃描的對象和原因：Markdown 在 **Not Scanned** 下，JSON 在 `summary.scanFailures` 中，SARIF 則是一筆 `executionSuccessful: false` 的 invocation。除非其他發現決定了風險，否則風險為 `unknown`，而不是 `clean`。
 
-使用 `--respect-accepted` 時，先前用 `--force` 接受的發現不計入 `1`。拒絕大型掃描確認會以 `0` 結束，不執行掃描。從 `list` 啟動的稽核使用相同的結束碼。
+使用 `--respect-accepted` 時，先前已接受的發現不計入 `1`。拒絕大型掃描確認會以 `0` 結束，不執行掃描。從 `list` 啟動的稽核使用相同的結束碼。
 
 掃描錯誤優先於發現項目；有可用結果時仍會輸出部分結構化報告。
 
@@ -377,7 +380,7 @@ audit 會掃描 skill 目錄中的文字型檔案：
 | `--yes`, `-y` | Skip large-scan confirmation prompt (auto-confirms) |
 | `--quiet`, `-q` | Only show skills with findings + summary (suppress clean ✓ lines) |
 | `--no-tui` | Disable interactive TUI, print plain text output |
-| `--respect-accepted` | 不因先前用 `--force` 接受的發現而失敗，並將其標示為已接受。見 [已接受的發現](#accepted-findings) |
+| `--respect-accepted` | 不因先前用 `--force` 或在儀表板接受的發現而失敗，並將其標示為已接受。見 [已接受的發現](#accepted-findings) |
 | `--init-rules` | Create a starter `audit-rules.yaml` (respects `-p`/`-g`) |
 | `-h`, `--help` | Show help |
 

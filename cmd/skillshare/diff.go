@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,6 +24,7 @@ import (
 
 // diffRenderOpts controls diff output behavior.
 type diffRenderOpts struct {
+	scopeFlag  string
 	noTUI      bool
 	showPatch  bool
 	showStat   bool
@@ -32,8 +34,9 @@ type diffRenderOpts struct {
 
 // diffJSONOutput is the JSON representation for diff --json output.
 type diffJSONOutput struct {
-	Targets  []diffJSONTarget `json:"targets"`
-	Duration string           `json:"duration"`
+	Targets  []diffJSONTarget     `json:"targets"`
+	Extras   []extraDiffJSONEntry `json:"extras,omitempty"`
+	Duration string               `json:"duration"`
 }
 
 type diffJSONTarget struct {
@@ -67,6 +70,7 @@ func cmdDiff(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	opts := diffRenderOpts{scopeFlag: mode.hintSuffix()}
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -86,7 +90,6 @@ func cmdDiff(args []string) error {
 	}
 
 	var targetName string
-	var opts diffRenderOpts
 	for i := 0; i < len(rest); i++ {
 		switch rest[i] {
 		case "--help", "-h":
@@ -156,9 +159,10 @@ type targetDiffResult struct {
 }
 
 // inSync reports no pending work or selection diagnostics. Folders only the
-// target holds stay listed, but sync never touches them.
+// target holds, and the empty source folders whose skills sync keeps, stay
+// listed, but sync never touches them.
 func (r targetDiffResult) inSync() bool {
-	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" })
+	return r.errMsg == "" && r.syncCount == 0 && !slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.action == "skip" && item.name != emptySourceRow })
 }
 
 type copyDiffEntry struct {
@@ -218,6 +222,11 @@ func (r targetDiffResult) keptCount() int {
 		}
 	}
 	return n
+}
+
+// keepsEmptySources reports that sync keeps skills whose source folder is empty.
+func (r targetDiffResult) keepsEmptySources() bool {
+	return slices.ContainsFunc(r.items, func(item copyDiffEntry) bool { return item.name == emptySourceRow })
 }
 
 // latestMtime returns the newest file mtime under dir.
@@ -535,7 +544,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if extras := cfg.EffectiveExtras(); len(extras) > 0 {
-		extrasResults = collectExtrasDiff(extras, func(extra config.ExtraConfig) string {
+		extrasResults = collectExtrasDiff(extras, globalExtensionsDir(), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 		})
 	}
@@ -544,17 +553,33 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 	results = mergeAgentDiffsGlobal(cfg, results, targetName)
 
 	if opts.jsonOutput {
-		return diffOutputJSONWithExtras(results, extrasResults, start)
+		return diffOutputJSON(results, extrasResults, start, opts.scopeFlag)
 	}
 	if shouldLaunchTUI(opts.noTUI, cfg) && len(results) > 0 {
-		return runDiffTUI(results, extrasResults)
+		return runDiffTUI(results, extrasResults, opts.scopeFlag)
 	}
 	opts.noTargets = len(cfg.Targets) == 0
 	renderGroupedDiffs(results, extrasResults, opts)
 	return nil
 }
 
-func diffItemToJSON(item copyDiffEntry) diffJSONItem {
+func scopedDiffReason(reason, scopeFlag string) string {
+	// Keep the original reasons for grouping and sync decisions.
+	if scopeFlag == "" {
+		return reason
+	}
+	if strings.HasSuffix(reason, "--force to replace)") || strings.HasSuffix(reason, "--force to remove)") {
+		i := strings.LastIndex(reason, "--force") + len("--force")
+		return reason[:i] + scopeFlag + reason[i:]
+	}
+	// Empty-source warnings include the original folder name before the hint.
+	if i := strings.LastIndex(reason, " with --force"); i >= 0 && strings.HasPrefix(reason, "kept ") {
+		return reason[:i] + " --force" + scopeFlag + reason[i+len(" with --force"):]
+	}
+	return reason
+}
+
+func diffItemToJSON(item copyDiffEntry, scopeFlag string) diffJSONItem {
 	k := item.kind
 	if k == "" {
 		k = "skill"
@@ -567,14 +592,15 @@ func diffItemToJSON(item copyDiffEntry) diffJSONItem {
 		Action: action,
 		Name:   item.name,
 		Kind:   k,
-		Reason: item.reason,
+		Reason: scopedDiffReason(item.reason, scopeFlag),
 		IsSync: item.isSync,
 	}
 }
 
-func diffOutputJSON(results []targetDiffResult, start time.Time) error {
-	output := diffJSONOutput{
+func diffOutputJSON(results []targetDiffResult, extrasResults []extraDiffResult, start time.Time, scopeFlag string) error {
+	o := diffJSONOutput{
 		Duration: formatDuration(start),
+		Extras:   extrasDiffToJSON(extrasResults, scopeFlag),
 	}
 	for _, r := range results {
 		jt := diffJSONTarget{
@@ -586,34 +612,7 @@ func diffOutputJSON(results []targetDiffResult, start time.Time) error {
 			Exclude: r.exclude,
 		}
 		for _, item := range r.items {
-			jt.Items = append(jt.Items, diffItemToJSON(item))
-		}
-		output.Targets = append(output.Targets, jt)
-	}
-	return writeJSON(&output)
-}
-
-func diffOutputJSONWithExtras(results []targetDiffResult, extrasResults []extraDiffResult, start time.Time) error {
-	type outputWithExtras struct {
-		Targets  []diffJSONTarget     `json:"targets"`
-		Extras   []extraDiffJSONEntry `json:"extras,omitempty"`
-		Duration string               `json:"duration"`
-	}
-	o := outputWithExtras{
-		Duration: formatDuration(start),
-		Extras:   extrasDiffToJSON(extrasResults),
-	}
-	for _, r := range results {
-		jt := diffJSONTarget{
-			Name:    r.name,
-			Mode:    r.mode,
-			Synced:  r.inSync(),
-			Error:   r.errMsg,
-			Include: r.include,
-			Exclude: r.exclude,
-		}
-		for _, item := range r.items {
-			jt.Items = append(jt.Items, diffItemToJSON(item))
+			jt.Items = append(jt.Items, diffItemToJSON(item, scopeFlag))
 		}
 		o.Targets = append(o.Targets, jt)
 	}
@@ -637,7 +636,6 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		return r
 	}
 
-	sourceSkills := resolution.ValidTargetNames()
 	sourceMap := make(map[string]string, len(resolution.Skills))
 	for _, resolved := range resolution.Skills {
 		sourceMap[resolved.TargetName] = resolved.Skill.SourcePath
@@ -658,6 +656,20 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		r.errMsg = fmt.Sprintf("Target link does not lead to a directory: %s", sc.Path)
 		dp.add(len(resolution.Skills))
 		return r
+	case mode == "symlink":
+		// A folder left from another mode: sync moves the user's files into the
+		// source, then links the folder. The dry run stops where sync would.
+		dp.add(len(resolution.Skills))
+		reason := sync.FolderToLinkReason
+		if err := sync.CheckFolderSwitch(sc.Path, source, ignorePatterns); errors.Is(err, sync.ErrLocalEdits) {
+			reason = "local copy (sync --force to replace)"
+		} else if err != nil {
+			r.errMsg = fmt.Sprintf("Cannot switch to symlink mode: %v", err)
+			return r
+		}
+		r.items = append(r.items, copyDiffEntry{action: "modify", name: "(entire directory)", reason: reason, isSync: true})
+		r.syncCount++
+		return r
 	}
 
 	r.keepOrphans = sourceIncomplete
@@ -672,7 +684,13 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 	} else {
 		// Legacy lookups read the manifest in both modes: a merge link the manifest
 		// records may be another skill's, which this skill takes over.
-		manifest, _ := sync.ReadManifest(sc.Path)
+		manifest, err := sync.ReadManifest(sc.Path)
+		if err != nil {
+			r.errMsg = fmt.Sprintf("failed to read manifest: %v", err)
+			dp.add(len(resolution.Skills))
+			return r
+		}
+		sourceSkills := resolution.NamesToKeep(mode, sc.Path, manifest)
 		legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 		if mode == "copy" {
 			collectCopyDiff(&r, name, sc.Path, source, resolution.Skills, sourceSkills, legacyNames, manifest, ignorePatterns, dp)
@@ -719,11 +737,10 @@ func collectSymlinkDiff(r *targetDiffResult, targetPath, source string) {
 		r.errMsg = fmt.Sprintf("Unable to resolve symlink target: %v", err)
 		return
 	}
-	absSource, _ := filepath.Abs(source)
-	if utils.PathsEqual(absLink, absSource) {
-		r.synced = true
-	} else {
+	if sync.CheckStatus(targetPath, source) == sync.StatusConflict {
 		r.errMsg = fmt.Sprintf("Symlink points to different location: %s", absLink)
+	} else {
+		r.synced = true
 	}
 }
 
@@ -751,7 +768,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 					r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "target entry is not a directory", isSync: true, srcDir: srcDir, dstDir: dstDir})
 				}
 			} else if old, ok := renamedFrom[resolved.TargetName]; ok && os.IsNotExist(err) {
-				r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.RenameReason(old), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: manifest.CopyRenameReason(old, targetPath, ignorePatterns), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
 			} else if os.IsNotExist(err) {
 				r.items = append(r.items, copyDiffEntry{action: "add", name: resolved.TargetName, reason: "source only", isSync: true, srcDir: srcDir, dstDir: dstDir})
 			} else {
@@ -770,6 +787,10 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		}
 		if !targetInfo.IsDir() {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: "target entry is not a directory", isSync: true, srcDir: srcDir, dstDir: dstDir})
+			continue
+		}
+		if manifest.KeepCopy(resolved.TargetName, targetSkillPath, ignorePatterns) {
+			r.items = append(r.items, copyDiffEntry{action: "skip", name: resolved.TargetName, reason: sync.EditedCopyReason, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
 		// A copy made under another naming carries another name:, so sync re-copies it.
@@ -793,11 +814,16 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	}
 
 	// Orphan managed copies
+	empty := sync.NewEmptySources(targetPath, source, manifest)
 	for name := range manifest.Managed {
 		if _, keepLegacy := legacyNames[name]; keepLegacy {
 			continue
 		}
-		if !sourceSkills[name] && !r.keepOrphans {
+		if !sourceSkills[name] && !manifest.ForgetReplacedCopy(name, filepath.Join(targetPath, name), source) && !r.keepOrphans && !empty.Keeps(name) {
+			if manifest.KeepOrphanCopy(name, filepath.Join(targetPath, name)) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: name, reason: sync.EditedRemovalReason})
+				continue
+			}
 			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, reason: "orphan (will be pruned)", isSync: true, dstDir: filepath.Join(targetPath, name)})
 		}
 	}
@@ -811,7 +837,7 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 		if _, keepLegacy := legacyNames[e.Name()]; keepLegacy {
 			continue
 		}
-		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest); ok {
+		if item, ok := localDiffEntry(targetPath, e.Name(), source, "copy", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 		}
 	}
@@ -822,11 +848,25 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 	for _, item := range r.items {
 		if item.isSync {
 			r.syncCount++
-		} else if item.keptAt == "" && !item.foreign {
+		} else if item.action != "skip" && item.keptAt == "" && !item.foreign {
 			r.localCount++
 		}
 	}
+	r.addEmptySources(empty, "")
 	r.synced = len(r.items) == 0
+}
+
+// emptySourceRow names the row for skills or agents that sync keeps because
+// their source folder is empty.
+const emptySourceRow = "(empty source folder)"
+
+// addEmptySources says which orphans sync keeps because their source folder is
+// empty, after the counts: they are neither changes nor local files.
+func (r *targetDiffResult) addEmptySources(empty *sync.EmptySources, kind string) {
+	for _, warning := range empty.Warnings() {
+		r.items = append(r.items, copyDiffEntry{action: "skip", name: emptySourceRow, kind: kind, reason: warning})
+		r.synced = false // so the text output shows the row
+	}
 }
 
 func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkills map[string]bool, sourceMap map[string]string, legacyNames map[string]sync.ResolvedTargetSkill, ignorePatterns []string) {
@@ -852,8 +892,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 
 	// Skills only in source (not synced)
 	renamedFrom := sync.RenamedFrom(legacyNames)
-	for skill := range sourceSkills {
-		srcDir := sourceMap[skill]
+	for skill, srcDir := range sourceMap {
 		dstDir := filepath.Join(targetPath, skill)
 		if old, ok := renamedFrom[skill]; ok && !targetSkills[skill] {
 			r.items = append(r.items, copyDiffEntry{action: "modify", name: skill, reason: sync.RenameReason(old), isSync: true, srcDir: srcDir, dstDir: filepath.Join(targetPath, old)})
@@ -884,6 +923,7 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 	}
 
 	// Skills only in target (local only)
+	empty := sync.NewEmptySources(targetPath, source, manifest)
 	for skill := range targetSkills {
 		if _, keepLegacy := legacyNames[skill]; keepLegacy {
 			continue
@@ -892,17 +932,22 @@ func collectMergeDiff(r *targetDiffResult, targetPath, source string, sourceSkil
 			continue
 		}
 		dstDir := filepath.Join(targetPath, skill)
-		if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest); ok {
+		if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) && !empty.Keeps(skill) {
+			if manifest.KeepOrphanCopy(skill, dstDir) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: skill, reason: sync.EditedRemovalReason})
+				continue
+			}
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
+			r.syncCount++
+		} else if item, ok := localDiffEntry(targetPath, skill, source, "merge", manifest, ignorePatterns); ok {
 			r.items = append(r.items, item)
 			if !item.foreign {
 				r.localCount++
 			}
-		} else if !r.keepOrphans && mergeSyncPrunes(dstDir, source, manifest.Records(skill)) {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: skill, reason: "orphan (will be pruned)", isSync: true, dstDir: dstDir})
-			r.syncCount++
 		}
 	}
 
+	r.addEmptySources(empty, "")
 	r.synced = len(r.items) == 0
 }
 
@@ -918,9 +963,9 @@ func mergeSyncPrunes(path, source string, recorded bool) bool {
 
 // localDiffEntry lists a target entry no source skill maps to: a skill collect
 // can take, or another tool's skill, which sync and collect leave alone.
-func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest) (copyDiffEntry, bool) {
+func localDiffEntry(targetPath, name, source, mode string, manifest *sync.Manifest, ignorePatterns []string) (copyDiffEntry, bool) {
 	dstDir := filepath.Join(targetPath, name)
-	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest) {
+	switch sync.ClassifyLocal(targetPath, name, source, mode, manifest, ignorePatterns...) {
 	case sync.LocalSkill:
 		return copyDiffEntry{action: "remove", name: name, reason: "local only", dstDir: dstDir}, true
 	case sync.ForeignSkill:
@@ -949,7 +994,7 @@ func diffFingerprint(items []copyDiffEntry) string {
 
 // actionCategory groups diff items by the user action needed.
 type actionCategory struct {
-	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "warn"
+	kind   string // "new", "modified", "restore", "override", "kept", "orphan", "local", "foreign", "empty", "warn"
 	label  string // e.g. "New", "Modified", "Local Override"
 	names  []string
 	expand bool // true = list skill names
@@ -984,9 +1029,15 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("modified", "modified", "Modified", item.name)
 		case item.reason == sync.FolderLinkReason:
 			add("folder-link", "folder-link", "Replace folder link", item.name)
+		case item.reason == sync.FolderToLinkReason:
+			add("folder-to-link", "folder-link", "Replace folder with link", item.name)
+		case strings.HasPrefix(item.reason, "renamed from ") && strings.HasSuffix(item.reason, sync.EditedCopyReason):
+			add("rename-edited", "modified", "Rename and keep edited copy", item.name)
 		case strings.HasPrefix(item.reason, "renamed from "):
 			add("renamed", "modified", "Renamed", item.name)
-		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason:
+		case item.kind == "agent" && item.action == "skip" && strings.HasPrefix(item.reason, "agent name collision:"):
+			add("warn:"+item.reason, "warn", item.reason, item.name)
+		case strings.Contains(item.reason, "local copy"), item.reason == sync.ForeignLinkReason, item.reason == sync.ForeignAgentLinkReason:
 			add("override", "override", "Local Override", item.name)
 		case strings.Contains(item.reason, "orphan"):
 			add("orphan", "orphan", "Orphan", item.name)
@@ -996,6 +1047,8 @@ func categorizeItems(items []copyDiffEntry) []actionCategory {
 			add("local", "local", "Local Only", item.name)
 		case item.foreign:
 			add("foreign", "foreign", "From Another Tool", item.name)
+		case item.name == emptySourceRow:
+			add("empty:"+item.reason, "empty", "Empty source folder", item.reason)
 		default:
 			add("warn:"+item.reason, "warn", item.reason, item.name)
 		}
@@ -1023,7 +1076,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	if len(results) == 0 && len(extras) == 0 {
 		if opts.noTargets {
 			ui.Done(ui.MarkNone, "No targets configured", 0)
-			ui.Next("skillshare target add <name> <path>", "add one")
+			ui.Next("skillshare target add <name> <path>"+opts.scopeFlag, "add one")
 		} else {
 			ui.Done(ui.MarkNone, "Nothing to compare: no target takes skills", 0)
 		}
@@ -1072,15 +1125,21 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 
 	out := &diffOutput{}
 	var next diffNext
-	needCount, keptCount := 0, 0
+	needCount, keptCount, emptyCount, editedCount := 0, 0, 0, 0
 	for _, fp := range groupOrder {
 		g := groups[fp]
 		sort.Strings(g.names)
 		// Kept rows need the user to move a folder first, so they are neither
 		// in sync nor something sync can apply.
 		switch {
+		case g.result.syncCount == 0 && slices.ContainsFunc(g.result.items, func(i copyDiffEntry) bool {
+			return i.reason == sync.EditedCopyReason || i.reason == sync.EditedRemovalReason
+		}):
+			editedCount += len(g.names)
 		case g.result.syncCount == 0 && g.result.keptCount() > 0:
 			keptCount += len(g.names)
+		case g.result.inSync() && g.result.keepsEmptySources():
+			emptyCount += len(g.names)
 		case g.result.inSync():
 			localOnly += len(g.names)
 		default:
@@ -1113,17 +1172,16 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 	extrasNeed := 0
 	if len(extras) > 0 {
 		out.section("Extras")
-		extrasNeed = renderExtrasDiffPlain(extras)
-		if extrasNeed > 0 {
-			next.extras = true
-		}
+		extrasNeed = renderExtrasDiffPlain(extras, opts.scopeFlag)
+		plain, force := extrasDiffNext(extras)
+		next.extras, next.forceExtras = plain, force
 	}
 
 	if out.printed {
 		fmt.Println()
 	}
 	total := len(results)
-	if needCount == 0 && keptCount == 0 && len(errorResults) == 0 {
+	if editedCount == 0 && needCount == 0 && keptCount == 0 && emptyCount == 0 && len(errorResults) == 0 {
 		text := "No differences"
 		switch {
 		case total == 1:
@@ -1133,7 +1191,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		}
 		if extrasNeed == 0 {
 			ui.Done(ui.MarkOK, text, 0)
-			ui.Next(next.pairs()...)
+			ui.Next(next.pairs(opts.scopeFlag)...)
 			return
 		}
 		if total == 0 {
@@ -1142,15 +1200,21 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 			text += " · "
 		}
 		ui.Done(ui.MarkWarn, text+plural(extrasNeed, "extra")+" to sync", 0)
-		ui.Next(next.pairs()...)
+		ui.Next(next.pairs(opts.scopeFlag)...)
 		return
 	}
 	var parts []string
+	if editedCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d with protected copies", editedCount))
+	}
 	if needCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d to sync", needCount))
 	}
 	if keptCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d kept under old name", keptCount))
+	}
+	if emptyCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d with an empty source folder", emptyCount))
 	}
 	if len(errorResults) > 0 {
 		parts = append(parts, fmt.Sprintf("%d unreadable", len(errorResults)))
@@ -1170,7 +1234,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		mark = ui.MarkFail
 	}
 	ui.Done(mark, text, 0)
-	ui.Next(next.pairs()...)
+	ui.Next(next.pairs(opts.scopeFlag)...)
 }
 
 // diffOutput tracks whether anything was printed, so the first section
@@ -1195,13 +1259,14 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 // diffNext collects which commands would resolve the differences shown.
 type diffNext struct {
 	skills, agents, extras bool // something to sync
-	force                  bool // local copies sync would only replace with --force
+	force, forceAgents     bool // local copies sync would only replace with --force
+	forceExtras            bool // the same for the user's own links and folders in extras targets
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
 }
 
-func (n diffNext) pairs() []string {
+func (n diffNext) pairs(scopeFlag string) []string {
 	var pairs []string
 	switch {
 	case n.skills && n.agents:
@@ -1217,6 +1282,12 @@ func (n diffNext) pairs() []string {
 	if n.force {
 		pairs = append(pairs, "skillshare sync --force", "also replace local copies")
 	}
+	if n.forceAgents {
+		pairs = append(pairs, "skillshare sync agents --force", "replace your own agent files and links too")
+	}
+	if n.forceExtras {
+		pairs = append(pairs, "skillshare sync extras --force", "replace your own links and folders in extras targets too")
+	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)
 	}
@@ -1228,6 +1299,9 @@ func (n diffNext) pairs() []string {
 	}
 	if len(pairs) > 6 {
 		pairs = pairs[:6]
+	}
+	for i := 0; i < len(pairs); i += 2 {
+		pairs[i] += scopeFlag
 	}
 	return pairs
 }
@@ -1245,7 +1319,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 	cats := categorizeItems(items)
 	labels := make([]string, len(cats))
 	for i, cat := range cats {
-		labels[i] = sentenceCase(cat.label)
+		labels[i] = sentenceCase(scopedDiffReason(cat.label, opts.scopeFlag))
 	}
 	fileIndent := strings.Repeat(" ", width+4)
 
@@ -1256,8 +1330,10 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				agent = true
 			}
 			switch {
-			case cat.kind == "warn":
-				// Selection diagnostics describe skipped files, not sync work.
+			case cat.kind == "warn", cat.kind == "empty":
+				// These describe what sync skips or keeps, not sync work.
+			case cat.kind == "override" && agent:
+				next.forceAgents = true
 			case cat.kind == "override":
 				next.force = true
 			case cat.kind == "kept":
@@ -1280,6 +1356,9 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 			continue
 		}
 		shown := cat.names
+		if cat.kind == "empty" {
+			shown = []string{scopedDiffReason(cat.names[0], opts.scopeFlag)}
+		}
 		if cat.kind == "kept" {
 			shown = make([]string, len(cat.names))
 			for j, name := range cat.names {

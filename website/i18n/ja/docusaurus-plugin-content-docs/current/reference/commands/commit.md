@@ -26,12 +26,18 @@ skillshare commit --dry-run               # プレビュー
 flowchart TD
     CMD["skillshare commit"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     CMD --> CHECK --> STAGE --> COMMIT
 ```
 
-`commit` は skills source ディレクトリ内のすべての変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。
+Git 未追跡の `.skillignore.local` と `.agentignore.local` はローカルに残ります。追跡済みなら変更も含まれます。ドライランでも先にマージの競合を解消してください。
+
+Skillshare は Python キャッシュ（`__pycache__/` と `*.pyc`）を警告なしで除外します。次のコミットでこのパターンに一致する通常ファイルの追跡を解除し、ローカルのコピーは残します。他のマシンでは pull 時にコピーが削除されることがあります。
+
+スキルフォルダー内に Git が無視する未追跡ファイルがある場合、ドライランでも警告に最大 5 件のパスが表示されます。これらのファイルはローカルに残ります。別のマシンでも必要な場合は、スキルの `.gitignore` と Git のグローバルな除外設定を確認してください。
+
+`commit` は 設定した Git リポジトリ内の対象の変更（書き込みの中断で残ったフォルダーを除く）を stage し、git commit を作成します。remote は不要で、`git push` は一切実行されません。マージに未解決のコンフリクトがある間、`commit` は停止して該当ファイルを表示します。先に `git add` と `git commit` でマージを完了してください。
 
 ## オプション
 
@@ -52,6 +58,8 @@ flowchart TD
 | `root` | 設定ルート（`~/.config/skillshare/`）— skills + agents + extras を 1 つのリポジトリでバージョン管理 |
 
 `git_root` を変更したのに git リポジトリが別のスコープのディレクトリに残っている場合、`commit` は "Git root mismatch" エラーを表示し、修正方法を示します。`git_root` をリポジトリのあるスコープに戻すか、可能な場合は、設定されているスコープで新しいリポジトリを開始します。詳細は [Changing the scope after init](/docs/reference/targets/configuration#git-root) を参照してください。
+
+Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）をこの Git リポジトリの外へ移動した場合、コミットするとそのファイルがリポジトリから削除されるときは、`commit` は何もステージせずに中止します。`--dry-run` にも適用されます。[対処方法](/docs/troubleshooting/common-errors#source-moved-out-of-git)を参照してください。
 
 ## 前提条件
 

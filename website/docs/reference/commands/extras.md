@@ -42,16 +42,41 @@ skillshare extras memory instructions --update-mode active -g
 |---|---|
 | `init` | Register a folder extra without targets and create missing `INDEX.md` and `LEARNED.md` templates; preserve existing files and configuration |
 | `list` | List notes; `--search <text>` searches filenames and content, case-insensitively |
+| `recall <query>` | Return ranked passages with paths, line ranges and excerpts. `--limit <n>` accepts 1–50 (default 5). Use `--include-superseded` to search historical text directly. |
+| `doctor` | Check unreadable notes, broken index links, unlisted notes and invalid replacements without editing. Flag `INDEX.md` over 4,000 Unicode code points and duplicate paragraphs of at least 80 code points after whitespace normalization. |
+| `brief` | Pack `## Pinned` from `INDEX.md` first, then optional active task IDs and states (`--handoffs`), matches for `--query <text>` and remaining linked paths. `--budget <n>` counts Unicode code points (1–20,000, default 2,000). If pins alone exceed it, the command fails. JSON includes `omitted` and `truncated`. |
+| `handoff` | List active tasks. Add `<id> --from <file>` or `<id> --from -` to preview a new local snapshot. Add `--apply` to save it. |
+| `resume <id>` | Read without claiming. Use `--claim <owner>` for a pending task or `--complete` for any active task. Both changes require `--version <hash>` from the latest `resume <id> --json`. |
 | `show <note.md>` | Print a note; `--json` includes its `version` hash |
 | `write <note.md>` | Read UTF-8 content from `--from <file>` or `--from -` (stdin) |
 | `instructions` | Print a scope/hash-marked guidance block; project sources inside the repo use paths relative to the project root. Both modes read `INDEX.md` at the start of each task. `--update-mode passive` (default) asks agents to point out facts worth keeping and update notes only on request; `--update-mode active` has them save such facts here instead of in the tool's own memory and propose notes they are unsure of |
 | `delete <note.md> --version <hash>` | Back up and delete the last read version; reject stale or missing versions |
 
-All subcommands accept `--json`, `--global` / `-g`, `--project` / `-p`, and
-`--help` / `-h`. Scope is auto-detected when omitted. The default source is
+All subcommands accept `--json` and `--help` / `-h`. Use `--global` / `-g` or `--project` / `-p`.
+
+Use `-p` in the project root for project work. For work outside one project, use `-g` instead. `handoff -g` lists all active tasks on this machine, including each project’s checkout path. `resume <id> -g` and `brief --handoffs -g` use global tasks only. IDs can repeat across scopes.
+Scope is auto-detected when omitted. The default source is
 `~/.config/skillshare/extras/memory/` globally and `.skillshare/extras/memory/`
 in a project. Existing `sources.extras`, global `extras_source`, and per-extra
 `source` overrides follow the same resolution as other extras.
+
+Recall scans local Markdown sections without a database. It splits the query on whitespace, ignores case and ranks full matches above partial ones. Heading and path matches break ties before path and line order. The retrieval quality checks use synthetic test notes and run during development. There is no separate evaluation command.
+
+To retire a whole note, place this standalone line in its first 20 lines, outside code blocks.
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+Resolve the link relative to the old note in the same memory folder. Recall and briefing links follow valid chains. Missing targets, cycles and conflicting markers keep the original visible with a warning. `show` always reads the requested file.
+
+Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay on this machine. Global tasks have no branch or commit. If a checkout disappears, you can still close its tasks in the global dashboard. Completed files remain readable by ID. Under **Closed**, delete a completed handoff to free its ID. **Delete all** in the global view includes closed handoffs from every project. Deletion removes the entry from the list and keeps a local backup in `extras/backups/`. It does not reclaim the storage used by the snapshot. Restore it from **Backup → Files**. Review content for sensitive data before exporting it.
+
+Use `handoff --completed` to list closed tasks. Read the current `version`, preview with `handoff <id> --delete --version <hash>` and add `--apply` to back up and delete it. Only completed tasks can be deleted. JSON returns `path` and `backup_id`. Use the backup ID for restore, even when the project folder is gone.
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
 
 For a new note, omit `--version`. To update one, pass the `version` returned by
 `show --json`:
@@ -72,7 +97,7 @@ re-running `init` only creates missing files and never regenerates existing ones
 automatic learning or native memory integration.
 
 In the dashboard, **Extras → Memory** offers nested creation, search, a collapsible
-folder tree, and **Preview** / **Source**, **Copy path**, **Edit**, **Move or rename**, **Delete note**, and
+folder tree, and **More actions → View source** or **View preview**, **Copy file path**, **Edit**, **Move or rename**, **Delete note**, and
 **History**. Files over 1 MiB or containing non-UTF-8 data remain listed as
 unsupported; valid notes still work. **Move or rename** accepts a new relative
 `.md` path, creates missing folders, preserves content and permissions, and rejects
@@ -89,14 +114,11 @@ to the note's absolute path.
 
 **New note** offers **Link from INDEX.md**, checked by default when the index is
 readable. It appends a link at EOF with a version check and backup. A failed index
-update leaves the new note intact. **Add to INDEX** links an unindexed note.
-Broken links show a warning; deleted-note links must be removed manually. CLI
+update leaves the new note intact. Choose **Add it**, review the link, and select **Add to INDEX.md**.
+Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 
-Use **Connect to agents**, select tools and an update mode (`passive` or `active`)
-for each, **Review changes**, then **Apply changes**. Tools reading the same file
-share one block and switch modes together; a configured tool's mode can be
-changed through the same review.
+Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
 The dashboard appends or updates a managed reading-guidance block in the existing
 instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.
@@ -104,10 +126,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-**Configured** reports current guidance in a tool’s reading chain; it does not report a read. In **Memory tools → Try across sessions**, copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-**Copy guidance** is the manual fallback. Choose a mode and paste the block into an
-instruction file the agent reads; **Open AGENTS.md** provides the existing editor.
+To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source uses an absolute path; regenerate guidance after relocating it.
@@ -115,6 +136,8 @@ This does not enable native automatic memory, automatic learning, or Obsidian
 integration. Connection and index actions above are dashboard workflows.
 
 ### `extras init`
+
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
 
 Create a new extra resource type.
 
@@ -241,7 +264,9 @@ skillshare extras source            # show current value
 skillshare extras source <path>     # set new value
 ```
 
-Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, updates `extras_source` in the global config.
+Without arguments, displays the current `extras_source` path (with `(default)` if auto-detected). With a path argument, the command updates `sources.extras` if set, or `extras_source` otherwise. In `skillshare extras source '~/shared'`, skillshare expands `~` to your home directory.
+
+The files stay where they are; move them yourself. If the old folder still exists afterwards, run `skillshare sync extras --force`: a plain sync keeps links into it, as it does any link that leads outside the source.
 
 :::note
 This command is global-only. Project mode always uses `.skillshare/extras/` and does not support `extras_source`.
@@ -339,7 +364,7 @@ skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
+Source files are kept. Directory extras leave synced files in their targets, and `sync` does not remove them later, because it visits only the extras in the config. Add `--prune` to remove them with the extra: links to the source, copies made by sync, or a `symlink` target that still links to the source. Your own files in those folders stay, and so does a file with the name of a synced one that sync skipped or you edited; for a `copy` target the command names it. If a target cannot be cleared, the config entry is kept. For a [single-file extra](#single-file-extras), targets are restored before the config entry is removed; if restoration fails, the entry is kept so you can retry.
 
 For an [extra of a project](#project-extras), `--prune` works on the project folder: before the declaration is dropped, what the extra delivered into the project folder is taken out. Without it, the declaration goes and the delivered files stay.
 
@@ -406,16 +431,18 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (default) | Per-file symlinks from target to source |
-| `copy` | Per-file copies |
+| `copy` | Per-file copies; a link to a folder in the source is skipped with a warning |
 | `symlink` | Entire directory symlink |
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
+
+An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
 
 On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
-When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed — symlinks are always safe to replace. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
+When switching modes (e.g., from `merge` to `copy`), the next `sync` automatically replaces existing symlinks with the new mode's format. No `--force` is needed for links into the source and broken links. For a folder extra, a link that leads somewhere else is kept, like a file of your own, until you use `--force`. The exception is a target folder that is, or sits under, a link to a place that does not exist: `sync` keeps that link and reports an error, so remove the link or restore the folder it leads to. Regular files created locally require `--force` to overwrite. Switching to `symlink` replaces the whole target folder with one link, so a folder already there, including one that holds `merge` links, also needs `--force`; the dashboard's Sync page shows it as one entry kept until you use **Force**. `--force` replaces only a folder of what sync placed: links into the source, copies that still match a source file (also under the name `flatten` gave it), and extension outputs and Windows copies that sync recorded in the folder's `.skillshare-manifest.json` and you have not edited. An extension output is recorded when a sync writes it or finds it current, so outputs from an older Skillshare count once one sync has run with the extension still set. A folder that also holds files of your own is kept, and sync reports the first few of them; move them out, then sync again. `skillshare diff` and the dashboard show such a folder as `holds files skillshare did not place`.
 
 ---
 
@@ -495,7 +522,7 @@ extras:
 
 **One-way** — transforms run source → target only. `extras collect` skips extension targets.
 
-**Overwrite safety** — generated output follows the same conflict rules as `copy` mode. A leftover symlink at an output path is replaced automatically; an existing regular file or directory you created locally is left untouched and skipped unless you pass `--force` (with `--force`, a conflicting directory is replaced wholesale by the generated file).
+**Overwrite safety** — generated output follows the same conflict rules as `copy` mode. A leftover symlink into the source, or a broken one, at an output path is replaced automatically; an existing regular file or directory you created locally, or a link that leads somewhere else, is left untouched and skipped unless you pass `--force` (with `--force`, a conflicting directory is replaced wholesale by the generated file).
 
 ### Extension layout
 
@@ -624,7 +651,8 @@ those are not portable by copying files between targets.
 An extra with `file` syncs one file from its source directory instead of the whole
 directory. Each target receives `<path>/<as>`, where `as` defaults to the `file`
 name. Use it for any tool that reads one file at a fixed path. For example, Pi
-appends `~/.pi/agent/APPEND_SYSTEM.md` to its system prompt; keep that text as
+appends `~/.pi/agent/APPEND_SYSTEM.md` (or the one in the folder `PI_CODING_AGENT_DIR`
+names) to its system prompt; keep that text as
 `system.md` in your dotfiles and link it in:
 
 ```yaml
@@ -684,8 +712,8 @@ between `<!-- skillshare:extra src="<source file>" sha256=… -->` and
 `<!-- /skillshare:extra -->`, and the rest of the file is never changed. When the
 source changes, the next sync replaces the block in place. The hash records what
 skillshare wrote: a block edited by hand is not synced, and `extras list` shows the
-target as `modified` until the edit is copied back to the source or the block is
-removed. Several shared files can share one target this way, each in its own block.
+target as `modified` until the block is removed. To keep the edit, copy it to the
+source first. Several shared files can share one target this way, each in its own block.
 
 Rules:
 
@@ -699,13 +727,21 @@ Rules:
   file is kept as a drift backup, not as the restore point.
 - `extras list` shows `modified` when a linked target was replaced by a regular file with different
   content, a managed copy was edited, or a `prepend`/`append` block was edited by hand.
-- Sync never overwrites a block edited by hand: it stops with an error for that target
-  until the edit is copied back to the source or the block is removed.
+- In `prepend` and `append` modes, sync stops at a hand-edited block until the block is
+  removed. To keep the edit, copy it to the source first.
 - Switching between modes removes what the previous mode wrote, so a target never
   holds the same source twice: `import` drops a block, `prepend`/`append` drop the `@`
   line and rebuild the file instead of keeping a `copy`, and a link or `copy` records the
   file without the block as its restore point. Switching between `prepend` and
   `append` moves the block. Several blocks on the same side keep their order.
+- If the target is a symlink, switching out of `prepend` or `append` also removes the
+  block from the linked file. A switch to `copy`, `merge` or `symlink` leaves a block
+  that another target of the same extra still keeps there.
+- If you edited a block by hand, preview and sync stop when you switch between
+  `prepend` and `append` or from either mode to `import`. Save the edit in the source
+  before removing the block. When a switch to `copy`, `merge` or `symlink` removes an edited
+  block from a regular file, sync warns and backs up the file first. Preview only
+  warns. In a linked file, both stop and leave the edit in place.
 - A `prepend`/`append` target is refused when its file links to another extra's
   source (the block would be written into that source), when an `append` target ends
   inside an open code fence, and when the source has a line that reads as a block
@@ -716,6 +752,7 @@ Rules:
   own content from `import` mode, including empty content. If it has not used `import`,
   the pre-attach content is used. The import block is added, and an edited copy is
   kept as a drift backup first.
+- Restore points use absolute paths. Before renaming a project folder, remove single-file extras that replace files. If you already renamed it in the same parent directory, sync and removal stop when an unchanged copy or managed link matches a possible old restore point. Check the listed backups. If you recognize the old path and it is free, rename the folder back and retry removal. Skillshare never restores a different path’s backup automatically.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
   sync comes back (or no file, if there was none). A `modified` target is kept as a
