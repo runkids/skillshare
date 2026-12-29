@@ -266,7 +266,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
+				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum && !ExecutableChanged(skill.SourcePath, sc.Path, activeName, ignorePatterns) {
 					if !dryRun {
 						recordStamp()
 					}
@@ -524,9 +524,9 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 }
 
 // DirStampWithIgnore returns a number that changes when a non-ignored file in
-// dir is added, removed, renamed or written: a hash of every path, size and
-// ModTime. It never reads file content and skips .git directories. An empty
-// dir has stamp 0.
+// dir is added, removed, renamed or written, or becomes executable or stops
+// being so: a hash of every path, size, ModTime and executable bit. It never
+// reads file content and skips .git directories. An empty dir has stamp 0.
 func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 	h := sha256.New()
 	hasFile, hasSymlink := false, false
@@ -560,6 +560,10 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 		}
 		hasFile = true
 		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", relPath, info.Size(), info.ModTime().UnixNano())
+		// Only when set, so stamps recorded before this stay valid for other skills.
+		if isExecutable(info) {
+			io.WriteString(h, "x\x00")
+		}
 		return nil
 	})
 	if err != nil {
@@ -573,6 +577,35 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 	}
 	return int64(binary.BigEndian.Uint64(h.Sum(nil))>>1) | 1, nil // positive: 0 means no record
 }
+
+// ExecutableChangedReason is the diff reason for a copy whose contents match
+// the source but where a file became executable or stopped being so.
+const ExecutableChangedReason = "executable bit changed"
+
+// ExecutableChanged reports whether sync copies the skill at src again to its
+// copy name in targetPath because a file is executable in only one of them.
+// Ask only when the source stamp has changed and the checksum, which leaves the
+// bit out, has not. A target filesystem may not keep the bit, so it is false
+// where sync records no new stamp to end the comparison: for a skill that holds
+// links, which has none, and for a manifest tracked in Git.
+func ExecutableChanged(src, targetPath, name string, ignorePatterns []string) bool {
+	if _, err := DirStampWithIgnore(src, ignorePatterns); err != nil {
+		return false
+	}
+	files, err := CopiedFiles(src, ignorePatterns)
+	if err != nil {
+		return false
+	}
+	for rel, info := range files {
+		copied, err := os.Stat(filepath.Join(targetPath, name, filepath.FromSlash(rel)))
+		if err == nil && isExecutable(info) != isExecutable(copied) {
+			return !gitenv.IsTracked(targetPath, ManifestFile)
+		}
+	}
+	return false
+}
+
+func isExecutable(info os.FileInfo) bool { return info.Mode()&0o111 != 0 }
 
 // DirChecksum computes a deterministic SHA256 checksum of a directory.
 // It hashes sorted relative paths and file contents.
