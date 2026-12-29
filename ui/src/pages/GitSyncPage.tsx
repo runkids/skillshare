@@ -31,6 +31,7 @@ import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { gitWarningText, parseStatusLine } from '../components/git/gitView';
+import GitPicture from '../components/git/GitPicture';
 import PullConflictDialog from '../components/git/PullConflictDialog';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
@@ -503,9 +504,9 @@ export default function GitSyncPage() {
       {!status.isRepo ? (
         !status.scopeMismatch && (
           <EmptyState
-            icon={GitBranch}
+            picture={<GitPicture />}
             title={t('gitSync.setup.title')}
-            description={t('gitSync.setup.description')}
+            pictureText={t('gitSync.setup.description')}
             action={
               <Button variant="primary" onClick={() => setSetup({ kind: 'init', scope })}>
                 {t('gitSync.setup.button')}

@@ -7,8 +7,9 @@ Use when changing React components, pages, CSS, responsive layouts, interactions
 1. Decide whether the target is the dashboard or public website; they use different visual languages.
 2. Search neighboring pages/components and existing tokens/classes before creating anything new.
 3. Preserve data, loading, error, empty, keyboard, and accessibility states.
-4. Build and test inside the devcontainer, then capture and inspect screenshots for visual changes.
-5. Check Clean/Playful/Custom × light/dark for the dashboard, and light/dark plus affected breakpoints for the website.
+4. For motion that explains, load `motion`.
+5. Build and test inside the devcontainer, then capture and inspect screenshots for visual changes.
+6. Check Clean/Playful/Custom × light/dark for the dashboard, and light/dark plus affected breakpoints for the website.
 
 ## Dashboard Sources of Truth
 
@@ -44,7 +45,7 @@ Operation hooks such as `useResourceToggle` and `useResourceMove` own requests a
 
 Below 768 px, the dashboard shell replaces the fixed sidebar with a navigation button and a `DialogShell` menu, and reduces page padding. The menu shares the desktop navigation and closes before link or keyboard navigation attempts (including blocked unsaved edits), on Escape or backdrop click, or when switching to desktop width. Update rows put their actions and status below the resource name on mobile; row actions never wait for hover. Skills and Agents tabs scroll horizontally when needed. The language picker stays within the viewport and scrolls in short windows; the mobile tour omits the hidden sidebar shortcut step.
 
-Do not run an unconfigured Prettier in `ui/` because it creates broad unrelated diffs. When Tailwind utilities conflict with the `ss-*` component layer, inspect the cascade before adding more complex selectors.
+Do not run an unconfigured Prettier in `ui/`; it rewrites unrelated files. When Tailwind utilities conflict with the `ss-*` component layer, inspect the cascade before adding more complex selectors.
 
 The skill/agent editor uses `yaml` to read and write frontmatter, including escaped strings, block scalars and nested flow metadata. Description prose uses folded block style when needed; repeated edits preserve its value and nested metadata. Unedited frontmatter stays verbatim, and a file with no header the editor can parse is saved as its text alone, with no header added, until the form is edited. The legacy parser remains a fallback for non-YAML headers. Custom root and metadata mappings and lists containing mappings or nested lists are shown as read-only JSON; scalar lists remain editable.
 
@@ -84,4 +85,4 @@ Run all package commands inside the devcontainer. Select checks according to sco
 - Website: `pnpm run typecheck` and `pnpm run build`; the build validates broken links.
 - API-connected UI: compare `internal/server/server.go` routes, handler tests, and client types.
 
-Report the themes, modes, and viewport sizes inspected, plus any visual verification that could not be performed.
+Report the themes, modes and viewport sizes inspected, and what was not checked.

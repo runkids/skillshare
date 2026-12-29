@@ -52,6 +52,14 @@
         }
       ]
     },
+    "motion": {
+      "description": "Design or build an animation that explains what a dashboard feature does.",
+      "sources": [
+        {
+          "path": "wiki/motion.md"
+        }
+      ]
+    },
     "herdr": {
       "description": "Change the native Herdr panel, its gallery packages, or layout integration.",
       "sources": [

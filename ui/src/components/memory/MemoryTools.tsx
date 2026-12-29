@@ -5,7 +5,9 @@ import { api } from '../../api/client';
 import { useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
+import EmptyState from '../EmptyState';
 import type { MemoryDialog } from './memoryDialog';
+import MemoryPicture from './MemoryPicture';
 
 const TOOLS = [
   { kind: 'trial', icon: FlaskConical, label: 'memory.trial', hint: 'memory.tool.trial' },
@@ -24,7 +26,7 @@ export default function MemoryTools({ onOpen }: { onOpen: (dialog: MemoryDialog)
   // Set up while this tab was open: the tools then arrive one by one. On a later visit they are just there.
   const [arriving, setArriving] = useState(false);
   if (data && !data.initialized && !arriving) setArriving(true);
-  // Until memory is set up, FirstMemory lists the same tools.
+  // Until memory is set up there is nothing to use them on.
   if (!data?.initialized) return null;
   return (
     <section className="@container" aria-label={t('memory.tools')}>
@@ -64,33 +66,20 @@ export default function MemoryTools({ onOpen }: { onOpen: (dialog: MemoryDialog)
   );
 }
 
-/** The Memory tab before there is any memory: what it is for, and the tools that come with it. */
+/** The Memory tab before there is any memory. */
 export function FirstMemory({ onInit }: { onInit: () => void }) {
   const t = useT();
   return (
-    <div className="ss-empty !items-stretch !gap-x-14 !gap-y-8 !p-9 !text-start @min-[700px]:!flex-row">
-      <div className="flex flex-1 flex-col items-start gap-2">
-        <h3 className="font-semibold text-ink">{t('memory.empty')}</h3>
-        <p className="max-w-sm text-[13px]">{t('memory.startHint')}</p>
-        <Button variant="primary" className="mt-2" onClick={onInit}>
+    <EmptyState
+      picture={<MemoryPicture />}
+      title={t('memory.empty')}
+      pictureText={t('memory.startHint')}
+      action={
+        <Button variant="primary" onClick={onInit}>
           <Plus size={15} />
           {t('memory.init')}
         </Button>
-      </div>
-      <div className="flex flex-1 flex-col gap-2.5">
-        <h4 className="text-[13px] font-semibold">{t('memory.toolsAfter')}</h4>
-        <ul className="[border-bottom:var(--sep)]">
-          {TOOLS.map(({ kind, icon: Icon, label, hint }) => (
-            <li key={kind} className="flex items-start gap-3 py-3 [border-top:var(--sep)]">
-              <Icon size={16} aria-hidden className="mt-0.5 shrink-0 text-ink-3" />
-              <span className="flex min-w-0 flex-col gap-0.5 text-[13px]">
-                <span className="font-semibold text-ink">{t(label)}</span>
-                <span>{t(hint)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+      }
+    />
   );
 }

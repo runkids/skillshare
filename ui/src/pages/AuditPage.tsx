@@ -8,6 +8,7 @@ import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
+import AuditPicture from '../components/audit/AuditPicture';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
@@ -503,19 +504,19 @@ export default function AuditPage() {
         !error &&
         (installed === 0 ? (
           <EmptyState
-            icon={ShieldCheck}
+            picture={<AuditPicture />}
             title={t(kind === 'agents' ? 'audit.empty.none.agents' : 'audit.empty.none.skills')}
-            description={t(
+            pictureText={t(
               kind === 'agents' ? 'audit.empty.none.hintAgents' : 'audit.empty.none.hintSkills',
             )}
           />
         ) : (
           <EmptyState
-            icon={ShieldCheck}
+            picture={<AuditPicture />}
             title={t(
               kind === 'agents' ? 'audit.empty.notScanned.agents' : 'audit.empty.notScanned.skills',
             )}
-            description={t('audit.empty.notScanned.hint')}
+            pictureText={t('audit.empty.notScanned.hint')}
             action={
               <Button variant="primary" onClick={() => scan()}>
                 <ShieldCheck size={15} />

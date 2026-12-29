@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderPlus, Info, Plus, Workflow } from 'lucide-react';
+import { Info, Plus, Workflow } from 'lucide-react';
 import { api } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
@@ -11,6 +11,7 @@ import MemoryNotes from '../components/memory/MemoryNotes';
 import MemoryTools from '../components/memory/MemoryTools';
 import type { MemoryDialog } from '../components/memory/memoryDialog';
 import EmptyState from '../components/EmptyState';
+import ExtrasPicture from '../components/extras/ExtrasPicture';
 import ReadingPath from '../components/ReadingPath';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
@@ -169,8 +170,9 @@ export default function ExtrasPage() {
         </div>
       ) : extras.length === 0 ? (
         <EmptyState
-          icon={FolderPlus}
+          picture={<ExtrasPicture />}
           title={t(sharedCount > 0 ? 'extras.empty.foldersTitle' : 'extras.empty.title')}
+          pictureText={t('extras.empty.description')}
           description={
             sharedCount > 0
               ? t(
@@ -179,7 +181,7 @@ export default function ExtrasPage() {
                     : 'extras.empty.sharedElsewhere',
                   { count: sharedCount },
                 )
-              : t('extras.empty.description')
+              : undefined
           }
           action={
             <Button variant="primary" onClick={() => setShowAdd(true)}>

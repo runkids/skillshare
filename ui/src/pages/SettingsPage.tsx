@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import BuiltinRulesSwitch, { BuiltinRulesHint } from '../components/audit/BuiltinRulesSwitch';
 import Switch from '../components/Switch';
+import ModeScene from '../components/ModeScene';
 import PageHeader from '../components/PageHeader';
 import Skeleton, { PageSkeleton } from '../components/Skeleton';
 import Button from '../components/Button';
@@ -164,7 +165,7 @@ export default function SettingsPage() {
                 </Link>
               </div>
               {!isProjectMode && (
-                <div className="ss-setrow">
+                <div className="ss-setrow flex-wrap">
                   <div className="l">
                     <b>{t('settings.source.mode')}</b>
                     <span>{t('settings.source.modeHint')}</span>
@@ -191,6 +192,9 @@ export default function SettingsPage() {
                         </button>
                       );
                     })}
+                  </div>
+                  <div className="basis-full">
+                    <ModeScene mode={cfg.Mode || 'merge'} />
                   </div>
                 </div>
               )}

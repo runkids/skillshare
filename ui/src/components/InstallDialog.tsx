@@ -35,6 +35,7 @@ import { parseSkillMarkdown } from '../lib/frontmatter';
 import { parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
 import type { SkillsAddCommand } from '../lib/skillsAddCommand';
 import Switch from './Switch';
+import TrackScene from './TrackScene';
 import CodeView from './CodeView';
 import MarkdownView, { ViewToggle } from './MarkdownView';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -1182,6 +1183,9 @@ export default function InstallDialog({
                 {t('install.url.track')}
               </span>
               <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+              <div className="mt-2.5">
+                <TrackScene track={track} agents={isAgent} />
+              </div>
             </div>
           </div>
         )}
