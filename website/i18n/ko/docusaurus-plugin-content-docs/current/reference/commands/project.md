@@ -89,7 +89,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 - 자체 `.skillshare/` 프로젝트 설정이 있는 checkout은 건너뜁니다. 이미 등록된 checkout도 유지로 처리하지 않고 건너뛰지만 등록은 남아 있으며, `skillshare sync`가 계속 그곳에 씁니다.
 - 새 checkout은 같은 실행에서 한 번의 쓰기로 등록되므로, 스크립트에서 안전하게 다시 실행할 수 있습니다.
 
-checkout의 이름은 폴더 이름입니다. 다른 프로젝트나 같은 실행에서 찾은 다른 checkout이 그 이름을 쓰고 있으면, 루트 아래 경로로 이름을 짓습니다: `.worktrees/app-a`는 `worktrees-app-a`가 되고 `name`으로 저장되므로 이후 스캔에서도 유지됩니다. 루트 바로 아래의 checkout은 폴더 이름을 유지합니다. 만든 이름도 이미 쓰이고 있으면 그 checkout은 이유와 함께 건너뜁니다. `--name`으로 따로 추가하세요. `--sync`는 루트와 추가되거나 유지된 모든 checkout을 sync합니다.
+checkout의 이름은 폴더 이름입니다. 다른 프로젝트나 같은 실행에서 찾은 다른 checkout이 그 이름을 쓰고 있으면, 루트 아래 경로로 이름을 짓습니다: `.worktrees/app-a`는 `worktrees-app-a`가 되고 `name`으로 저장되므로 이후 스캔에서도 유지됩니다. `config.yaml`에 저장하는 스캔은 이 기기에서 이름을 바꾼 프로젝트가 `config.yaml`에서 쓰는 이름도 피합니다. 루트 바로 아래의 checkout은 폴더 이름을 유지합니다. 만든 이름도 이미 쓰이고 있으면 그 checkout은 이유와 함께 건너뜁니다. `--name`으로 따로 추가하세요. `--sync`는 루트와 추가되거나 유지된 모든 checkout을 sync합니다.
 
 ### 필터 교체 또는 override 초기화 {#edit-settings}
 
@@ -100,7 +100,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-add와 edit은 쓰기 전에 유효한 전체 설정을 검증합니다. 편집은 프로젝트가 저장된 곳, 즉 `config.yaml` 또는 이 기기에 저장됩니다. `config.yaml`에서 YAML 앵커로 선언된 프로젝트를 편집하면 그 앵커의 별칭도 함께 바뀝니다. 변경 결과에는 영향을 받은 루트가 나열됩니다. 아무것도 바뀌지 않는 add나 edit은 `applied: false`와 `unchanged: true`를 반환하며, `--sync`는 그대로 수행합니다. 다른 설정으로 add를 반복하면 실패하고 `project edit`을 안내합니다. `--scan`을 쓰면 그 폴더를 건너뜁니다. 사용자 지정 이름은 루트처럼 보이면 안 됩니다(예: `~name`, `./name`, `C:name`).
+add와 edit은 쓰기 전에 유효한 전체 설정을 검증합니다. `config.yaml`에 쓰는 프로젝트 변경은 이 기기에만 저장된 프로젝트를 제외한 내용도 검증합니다. 다른 기기는 그 내용을 읽기 때문입니다. 이 검증에 실패하면 아무것도 저장되지 않습니다. 저장하려는 프로젝트를 바꾸거나, `config.yaml`에서 다른 쪽 프로젝트를 직접 바꾸세요. 이 기기에 저장된 프로젝트의 경우 `project edit`은 로컬 사본만 바꿉니다. 편집은 프로젝트가 저장된 곳, 즉 `config.yaml` 또는 이 기기에 저장됩니다. `config.yaml`에서 YAML 앵커로 선언된 프로젝트를 편집하면 그 앵커의 별칭도 함께 바뀝니다. 변경 결과에는 영향을 받은 루트가 나열됩니다. 아무것도 바뀌지 않는 add나 edit은 `applied: false`와 `unchanged: true`를 반환하며, `--sync`는 그대로 수행합니다. 다른 설정으로 add를 반복하면 실패하고 `project edit`을 안내합니다. `--scan`을 쓰면 그 폴더를 건너뜁니다. 사용자 지정 이름은 루트처럼 보이면 안 됩니다(예: `~name`, `./name`, `C:name`).
 
 ### 프로젝트 제거 {#remove}
 
@@ -116,6 +116,8 @@ skillshare project remove shop-web --yes --json
 merge mode에서 드라이브가 연결되지 않은 경우처럼 source 폴더, 또는 [`link`](/docs/reference/commands/link)로 추가한 폴더처럼 그 안에 있는 폴더를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없습니다. 이때 제거는 아무것도 바꾸지 않고 오류로 종료됩니다. source를 다시 사용할 수 있게 하거나, `--force`를 추가해 해당 skill을 복사하지 않고 링크와 프로젝트를 제거하세요.
 
 제거는 프로젝트의 [extras](/docs/reference/targets/configuration#projects)도 폴더에서 꺼냅니다. `extras <project>@<extra> --remove-target <path> --prune`과 같은 동작으로, 단일 파일 extra의 target은 Skillshare가 교체하기 전 상태로 돌아가고, 디렉터리 extra는 sync가 배치한 파일을 잃습니다. `config.yaml`에 남아 있는 선언이 여전히 가진 extras는 유지됩니다. dry run은 이 항목을 `removed`에 나열하고 그대로 둡니다.
+
+extras의 `removed`에는 분리할 target만 표시됩니다. 예를 들어 공유 설정에서 `rules`를 `.claude/rules`에 배치하고 로컬 설정에서 `.cursor/rules`를 추가한 경우, 로컬 설정을 제거하면 `.cursor/rules`만 정리됩니다. 공유 target은 유지되며 `removed`에 표시되지 않습니다. dry run은 아무것도 변경하지 않고 분리할 target 중 존재하는 항목을 Skillshare가 배치한 파일이 없어도 표시합니다.
 
 제거해도 그 폴더의 `mcp.projects`와 `hooks.projects` 항목은 남으며, 각 항목에 대해 경고가 표시됩니다. 대시보드의 **Projects** 페이지에는 폴더가 계속 표시됩니다. 거기서 한 번 더 제거하면 이 항목들도 삭제되며, `config.yaml`을 직접 편집해도 됩니다.
 
@@ -162,7 +164,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 저장 위치는 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`입니다. 지정하지 않으면 Unix는 `~/.local/state/skillshare/projects`, Windows는 `%LOCALAPPDATA%\skillshare\state\projects`를 사용합니다. 상태 디렉터리는 로컬에 두세요. 식별자는 해석된 설정 파일 대상에 따르므로 설정 심볼릭 링크 별칭은 상태를 공유합니다. 대상을 이동하면 새 등록 영역을 사용합니다. 읽기는 파일을 만들지 않으며 잘못된 내용이나 버전은 거부합니다.
 
-대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 새 이름 `<project>@<tool>` 등으로 인해 다음 sync에서 폴더에 들어갈 skill이나 agent가 달라지는 경우에도 변환할 수 없으며, 메시지에 해당 항목이 표시됩니다. 원시 설정 편집기는 저장 전에 제출한 YAML과 이 기기의 프로젝트를 합친 결과를 검증합니다.
+대시보드 Convert는 일반 target을 `config.yaml`의 `projects` 선언으로 한 번의 쓰기에서 교체합니다. 이미 선언되었거나, 로컬에서 재정의되었거나, 이 기기에서 숨겨진 루트는 변환할 수 없습니다. 새 이름 `<project>@<tool>` 등으로 인해 다음 sync에서 폴더에 들어갈 skill이나 agent가 달라지는 경우에도 변환할 수 없으며, 메시지에 해당 항목이 표시됩니다. 원시 설정 편집기는 저장 전에 제출한 YAML을 이 기기의 프로젝트와 합친 결과와 제외한 내용 모두로 검증합니다.
 
 ## sync한 파일을 git status에서 제외하기 {#git-exclude}
 

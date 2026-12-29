@@ -89,7 +89,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 - 有自己 `.skillshare/` 项目配置的 checkout 会跳过。如果它已经注册，也会跳过而不是按保留处理，但注册仍然存在，`skillshare sync` 仍会写入它。
 - 新的 checkout 会在同一次执行中一次写入注册，因此可以放心从脚本重复执行。
 
-checkout 以文件夹名称命名。如果其他项目或同一次找到的另一个 checkout 已使用该名称，就改用它在根路径下的路径命名：`.worktrees/app-a` 会变成 `worktrees-app-a`，并保存为 `name`，之后的扫描会沿用。直接位于根路径下的 checkout 保留文件夹名称。如果推导出的名称也已被使用，该 checkout 会跳过并说明原因；请用 `--name` 单独添加。`--sync` 会同步根路径以及每个添加或保留的 checkout。
+checkout 以文件夹名称命名。如果其他项目或同一次找到的另一个 checkout 已使用该名称，就改用它在根路径下的路径命名：`.worktrees/app-a` 会变成 `worktrees-app-a`，并保存为 `name`，之后的扫描会沿用。保存到 `config.yaml` 的扫描，也会避开被本机改名的项目在该文件中使用的名称。直接位于根路径下的 checkout 保留文件夹名称。如果推导出的名称也已被使用，该 checkout 会跳过并说明原因；请用 `--name` 单独添加。`--sync` 会同步根路径以及每个添加或保留的 checkout。
 
 ### 替换过滤器或重置覆盖设置 {#edit-settings}
 
@@ -100,7 +100,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-add 和 edit 会在写入前校验完整的有效配置。编辑会保存在项目所在的位置：`config.yaml`，或仅本机项目所在的本机。在 `config.yaml` 中，编辑通过 YAML 锚点声明的项目，也会改变该锚点的别名。变更结果会列出受影响的根路径。没有任何变化的 add 或 edit 会返回 `applied: false` 和 `unchanged: true`，但仍会执行 `--sync`。用不同的设置重复执行 add 会失败，并提示改用 `project edit`；加上 `--scan` 时则会跳过该文件夹。自定义名称不能看起来像根路径（例如 `~name`、`./name` 或 `C:name`）。
+add 和 edit 会在写入前校验完整的有效配置。任何会写入 `config.yaml` 的项目变更，还会校验该文件不含仅本机项目时的内容，因为其他机器读到的就是这样。校验失败时不会保存任何内容。请修改正要保存的项目，或直接在 `config.yaml` 中修改另一个项目：对保存在本机的项目，`project edit` 只会改到本机副本。编辑会保存在项目所在的位置：`config.yaml`，或仅本机项目所在的本机。在 `config.yaml` 中，编辑通过 YAML 锚点声明的项目，也会改变该锚点的别名。变更结果会列出受影响的根路径。没有任何变化的 add 或 edit 会返回 `applied: false` 和 `unchanged: true`，但仍会执行 `--sync`。用不同的设置重复执行 add 会失败，并提示改用 `project edit`；加上 `--scan` 时则会跳过该文件夹。自定义名称不能看起来像根路径（例如 `~name`、`./name` 或 `C:name`）。
 
 ### 移除项目 {#remove}
 
@@ -116,6 +116,8 @@ skillshare project remove shop-web --yes --json
 在 merge 模式下，如果 source 文件夹或其中的某个文件夹（例如用 [`link`](/docs/reference/commands/link) 加入的文件夹）无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 Skill。此时移除不会做任何更改，并以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 Skill 的情况下移除链接和该项目。
 
 移除时也会把该项目的 [extras](/docs/reference/targets/configuration#projects) 从文件夹中取走，效果与 `extras <project>@<extra> --remove-target <path> --prune` 相同：单文件 extra 的 target 会恢复到 Skillshare 替换之前的样子，目录 extra 会失去 sync 放入的文件。`config.yaml` 中仍有声明的 extras 会保留。dry run 会把它们列在 `removed` 中，但不会改动。
+
+对于 extras，`removed` 只列出将被分离的 target。例如，共享配置将 `rules` 部署到 `.claude/rules`，本地覆盖配置又添加了 `.cursor/rules`。移除本地覆盖配置时只会清理 `.cursor/rules`。共享 target 会保留，不会列入 `removed`。试运行不会更改任何内容，会列出所有已存在且将被分离的 target，即使其中没有 Skillshare 放置的文件。
 
 移除不会改动该文件夹在 `mcp.projects` 和 `hooks.projects` 下的设置，并会逐一给出警告。Dashboard 的 **Projects** 页会继续列出该文件夹；在那里再移除一次即可删除这些设置，或直接编辑 `config.yaml`。
 
@@ -162,7 +164,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 存储位置为 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定时，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。请保持状态目录为本机位置。标识由解析后的配置文件目标决定；配置符号链接别名共享状态，移动目标会使用新注册。读取不创建文件，无效版本或内容会拒绝加载。
 
-仪表板的 **Convert** 操作会在一次写入中，把普通 target 替换为 `config.yaml` 中的 `projects` 声明。已经声明、被本机覆盖或在本机被隐藏的根目录无法转换。如果转换后（例如因为新名称 `<project>@<tool>`）下次 sync 会改变某个文件夹收到的 skill 或 agent，也无法转换；提示信息会列出这些项目。原始配置编辑器会在写入前，把提交的 YAML 与本机项目合并后再验证。
+仪表板的 **Convert** 操作会在一次写入中，把普通 target 替换为 `config.yaml` 中的 `projects` 声明。已经声明、被本机覆盖或在本机被隐藏的根目录无法转换。如果转换后（例如因为新名称 `<project>@<tool>`）下次 sync 会改变某个文件夹收到的 skill 或 agent，也无法转换；提示信息会列出这些项目。原始配置编辑器会在写入前，分别验证提交的 YAML 与本机项目合并后的结果，以及不含本机项目时的内容。
 
 ## 让同步的文件不出现在 git status 中 {#git-exclude}
 

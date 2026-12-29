@@ -350,10 +350,13 @@ Dùng `uninstall agents` để gỡ cài đặt agent thay vì skill:
 ```bash
 skillshare uninstall agents tutor              # Gỡ một agent
 skillshare uninstall agents tutor reviewer -f  # Gỡ nhiều agent
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # Gỡ mọi agent
 ```
 
 Việc gỡ cài đặt agent tuân theo cùng hành vi trash-and-retain như skill (chuyển vào trash, giữ 7 ngày). `--all` để nguyên các agent bị vô hiệu hóa bởi `.agentignore`; hãy nêu tên một agent hoặc dùng `--group` để gỡ nó. Một tên là đường dẫn của agent (`archive/reviewer`) hoặc tên phẳng sẽ chọn agent đó, kể cả agent đã vô hiệu hóa, và đường dẫn thắng nếu cả hai cùng khớp; một tên agent thuần được nhiều agent dùng chung sẽ chọn agent đã bật trước. Xem [Agent](/docs/understand/agents) để biết bối cảnh.
+
+Một tracked agent repo được gỡ nguyên cả repo, vì vậy hãy nêu tên repo (`_team-agents`; có thể bỏ `_`). Không thể gỡ riêng một agent bên trong repo, cũng không thể dùng `--group` với một thư mục con của nó. Giống như skill, repo có thay đổi chưa commit cần `--force`; chỉ `--json` thì không bỏ qua bước kiểm tra đó. `--all` gỡ mọi tracked repo có ít nhất một agent đang bật, kể cả các agent bị vô hiệu hóa trong đó. Repo không có agent nào đang bật được giữ lại.
 
 ## Xem thêm {#see-also}
 

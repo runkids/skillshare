@@ -349,10 +349,13 @@ skill の代わりに agents を uninstall するには `uninstall agents` を�
 ```bash
 skillshare uninstall agents tutor              # agent を削除
 skillshare uninstall agents tutor reviewer -f  # 複数の agent を削除
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # すべての agent を削除
 ```
 
 Agent の uninstall は skill と同じ trash-and-retain の挙動に従います（trash に移動され、7 日間保持）。`--all` は `.agentignore` で無効化された agent をそのまま残します。削除するには名前を指定するか `--group` を使います。agent のパス（`archive/reviewer`）または flat name を指定すると、無効化されていてもその agent が選ばれ、両方が一致する場合はパスが優先されます。複数の agent が共有する agent 名だけを指定した場合は、有効な agent が優先されます。背景情報は [Agents](/docs/understand/agents) を参照してください。
+
+tracked agent repo は repo 単位で削除されるため、repo 名を指定します（`_team-agents`。`_` は省略可能）。repo 内の agent を 1 つだけ削除することはできず、`--group` で repo 内のサブフォルダーを指定することもできません。skill と同様に、コミットされていない変更がある repo には `--force` が必要です。`--json` だけではこの確認は省略されません。`--all` は、有効な agent が 1 つでもある tracked repo を、その中の無効化された agent も含めて削除します。有効な agent がない repo は残ります。
 
 ## 関連項目
 

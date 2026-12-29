@@ -40,6 +40,10 @@ const reservedMetadataFile = ".metadata.json"
 // .metadata.json bookkeeping file are skipped. Results are sorted for
 // deterministic output.
 func DiscoverExtraFiles(sourcePath string) ([]string, error) {
+	return discoverExtraFiles(sourcePath, false)
+}
+
+func discoverExtraFiles(sourcePath string, strict bool) ([]string, error) {
 	info, err := os.Stat(sourcePath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -54,6 +58,9 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 	var files []string
 	err = filepath.Walk(sourcePath, func(path string, fi os.FileInfo, walkErr error) error {
 		if walkErr != nil {
+			if strict {
+				return walkErr
+			}
 			return nil // skip inaccessible paths
 		}
 		if fi.IsDir() {
@@ -67,6 +74,9 @@ func DiscoverExtraFiles(sourcePath string) ([]string, error) {
 		}
 		rel, relErr := filepath.Rel(sourcePath, path)
 		if relErr != nil {
+			if strict {
+				return relErr
+			}
 			return nil
 		}
 		files = append(files, rel)
@@ -381,11 +391,8 @@ func OwnExtraFiles(dir, sourceDir string, limit int) ([]string, error) {
 			return true
 		}
 		if byName == nil {
-			byName = map[string][]string{}
 			files, _ := DiscoverExtraFiles(sourceDir)
-			for _, f := range files {
-				byName[filepath.Base(f)] = append(byName[filepath.Base(f)], f)
-			}
+			byName = extraFilesByName(files)
 		}
 		for _, f := range byName[filepath.Base(rel)] {
 			if contentEqual(filepath.Join(sourceDir, f), path) {
@@ -1194,14 +1201,23 @@ type ExtraCollectResult struct {
 	Errors    []string
 }
 
+func extraFilesByName(files []string) map[string][]string {
+	byName := make(map[string][]string)
+	for _, rel := range files {
+		base := filepath.Base(rel)
+		byName[base] = append(byName[base], rel)
+	}
+	return byName
+}
+
 // CollectExtraFiles scans targetDir for non-symlink local files,
 // copies them to sourceDir, and replaces originals with symlinks.
 // In copy mode the target files are left in place, since copy-mode
 // targets hold real files rather than symlinks.
 // When force is true, files that already exist in source are overwritten
 // (identical content is still skipped).
-// When flatten is true, collected files are placed in the source root
-// (basename only) rather than preserving the target subdirectory structure.
+// Flatten resolves top-level copies by name, flags ambiguous edits,
+// and places new files in the source root.
 // Files that include and exclude leave out of the target are skipped.
 // targetDir is the resolved path of target.
 func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetConfig, opts ExtraSyncOptions) (*ExtraCollectResult, error) {
@@ -1220,6 +1236,18 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	if !opts.DryRun {
 		if err := os.MkdirAll(sourceDir, 0755); err != nil {
 			return nil, fmt.Errorf("failed to create source directory: %w", err)
+		}
+	}
+
+	var byName map[string][]string
+	if target.Flatten {
+		// A partial scan can make a duplicate basename look unique.
+		if _, err := os.Stat(sourceDir); !opts.DryRun || !os.IsNotExist(err) {
+			files, err := discoverExtraFiles(sourceDir, true)
+			if err != nil {
+				return nil, err
+			}
+			byName = extraFilesByName(FilterExtraFiles(files, target.Include, target.Exclude))
 		}
 	}
 
@@ -1260,14 +1288,35 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 			return nil
 		}
 
-		destRel := rel
+		destRel, syncedRel := rel, rel
 		if target.Flatten {
 			destRel = filepath.Base(rel)
 		}
-		// A file the target's filters leave out would be pruned again by the
-		// next sync, so it stays where it is.
-		if !filter.keeps(destRel) {
+		matches := byName[destRel]
+		if rel == destRel && len(matches) > 0 {
+			syncedRel = matches[0] // Flatten keeps the first path in source order.
+		}
+		if target.Flatten {
+			source := filepath.Join(sourceDir, syncedRel)
+			fi, err := os.Lstat(source)
+			if err != nil && (!os.IsNotExist(err) || len(matches) > 0) {
+				result.Errors = append(result.Errors, fmt.Sprintf("cannot inspect source %s: %v", syncedRel, err))
+				return nil
+			}
+			if err == nil && (!fi.Mode().IsRegular() || utils.IsLinkMode(source, fi.Mode())) {
+				result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: expected a regular source file at %s", rel, syncedRel))
+				return nil
+			}
+		}
+		switch {
+		case target.Flatten && !claimed[filepath.Join(sourceDir, syncedRel)] && contentEqual(filepath.Join(sourceDir, syncedRel), path),
+			len(matches) == 0 && !filter.keeps(destRel):
 			result.Skipped++
+			return nil
+		case len(matches) > 0 && rel == destRel && (len(matches) == 1 || matches[0] == rel):
+			destRel = matches[0]
+		case len(matches) > 0:
+			result.Errors = append(result.Errors, fmt.Sprintf("skipped %s: name conflicts with source: %s", rel, strings.Join(matches, ", ")))
 			return nil
 		}
 		destPath := filepath.Join(sourceDir, destRel)

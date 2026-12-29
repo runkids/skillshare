@@ -102,7 +102,7 @@ func (s *Server) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if err := s.cfg.ProjectNamingError(s.cfg.Projects, *body.Mode); err != nil {
+		if err := cmp.Or(s.cfg.ProjectNamingError(s.cfg.Projects, *body.Mode), s.cfg.SharedProjectsNamingError(*body.Mode)); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -204,7 +204,7 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		w2, validErr := config.ValidateConfig(testCfg)
 		if validErr == nil {
-			validErr = testCfg.ValidateProjects(testCfg.Projects)
+			validErr = testCfg.ValidateProjectsForSave(true)
 		}
 		if validErr == nil {
 			validErr = config.ValidateMCP(testCfg.MCP, config.MCPValidation{ConfigPath: s.configPath(), External: testCfg.Sources.MCP, Accounts: testCfg.AgentConfigDirTargets()})

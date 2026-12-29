@@ -1303,6 +1303,7 @@
   "resources.uninstall.title": "Gỡ cài đặt {what}?",
   "resources.uninstall.wholeRepo": "Toàn bộ repo · {what}",
   "resources.uninstall.repoNote": "Skill trong tracked repo chỉ gỡ được cùng repo của chúng. Mọi skill trong repo đó sẽ bị gỡ.",
+  "resources.uninstall.agentRepoNote": "Agent trong tracked repo chỉ gỡ được cùng repo của chúng. Mọi agent trong repo đó sẽ bị gỡ.",
   "resources.uninstall.inside": "+ {what} bên trong",
   "resources.uninstall.nestedNote": "Skill nằm trong thư mục của skill bị gỡ cũng bị gỡ theo: thêm {what}.",
   "resources.uninstall.trashNote": "Mục đã gỡ chuyển vào Trash và ở đó 7 ngày.",

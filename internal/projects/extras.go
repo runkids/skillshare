@@ -474,6 +474,8 @@ func departing(before, after []config.ExtraConfig) []delivery {
 
 // clearDepartingDeliveries takes out what the extras in before delivered and
 // no extra in after delivers, as extras remove-target --prune does.
+// It restores single files and removes the files sync placed in directories.
+// A dry run lists only targets that exist.
 func clearDepartingDeliveries(before, after []config.ExtraConfig, dryRun bool, report *DetachReport) error {
 	var errs []string
 	for _, d := range departing(before, after) {

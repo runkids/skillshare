@@ -430,16 +430,57 @@ func TestHandlePatchConfig_ModeKeepsUnexpandedProjectPrefixedNamingValid(t *test
 	}
 }
 
+// Removing an unrelated project is refused, not failed, while a duplicate hides in config.yaml.
+func TestHandleDeleteProject_HiddenSharedDuplicate(t *testing.T) {
+	s, src := newTestServer(t)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	root := filepath.Join(filepath.Dir(src), "app")
+	addProjectIn(t, s, root, "local")
+	const entry = "    name: %s\n    targets: [claude]\n    skills: {}\n"
+	raw := "source: " + src + "\nmode: merge\ntargets: {}\nprojects:\n  " + root + ":\n" + fmt.Sprintf(entry, "same") + "  " + root + "-two:\n" + fmt.Sprintf(entry, "same") + "  " + root + "-three:\n" + fmt.Sprintf(entry, "three")
+	if err := os.WriteFile(s.configPath(), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reloadProjectsReadOnly(); err != nil {
+		t.Fatal(err)
+	}
+	rr := projectRequest(t, s, http.MethodDelete, "/api/projects?root="+root+"-three", "")
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "both named") {
+		t.Fatalf("got %d %s, want 400 naming the duplicate", rr.Code, rr.Body)
+	}
+}
+
+// A local override must not hide that the new mode breaks config.yaml elsewhere.
+func TestHandlePatchConfig_ModeChecksProjectHiddenByLocalOverride(t *testing.T) {
+	s, src := newTestServer(t)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	root := filepath.Join(filepath.Dir(src), "app")
+	addProjectIn(t, s, root, "local")
+	raw := "source: " + src + "\nmode: copy\ntargets: {}\nprojects:\n  " + root + ":\n    targets: [claude]\n    skills:\n      target_naming: prefixed\n"
+	if err := os.WriteFile(s.configPath(), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := projectRequest(t, s, http.MethodPatch, "/api/config", `{"mode":"merge"}`)
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "without this machine's local projects") {
+		t.Fatalf("got %d %s, want 400 about config.yaml", rr.Code, rr.Body)
+	}
+	if got, _ := os.ReadFile(s.configPath()); string(got) != raw {
+		t.Fatalf("a refused mode changed config.yaml:\n%s", got)
+	}
+}
+
 // Raw shared edits must be valid together with registrations on this machine.
 func TestHandlePutConfig_LocalProjectConflicts(t *testing.T) {
-	for _, kind := range []string{"name", "mode"} {
+	for _, kind := range []string{"name", "hidden shared name", "mode"} {
 		t.Run(kind, func(t *testing.T) {
 			s, src := newTestServer(t)
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			root := filepath.Join(filepath.Dir(src), "app")
 			addProjectIn(t, s, root, "local")
 			raw := "source: " + src + "\nmode: merge\ntargets: {}\n"
-			if kind == "name" {
+			if kind == "hidden shared name" {
+				raw += "projects:\n  " + root + ": &shared\n    name: shared-app\n    targets: [claude]\n    skills: {}\n  " + root + "-other: *shared\n"
+			} else if kind == "name" {
 				if err := os.MkdirAll(root+"-other", 0755); err != nil {
 					t.Fatal(err)
 				}
