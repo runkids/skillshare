@@ -323,12 +323,16 @@ func (s DiscoveredSkill) isTrackedRoot() bool {
 // targetNameCandidates returns the entry name a skill gets under each target
 // naming, in the order a manifest without naming records is checked.
 func targetNameCandidates(skill DiscoveredSkill) []namedTarget {
-	return append(folderNameCandidates(skill), ResolvedTargetSkill{Skill: skill}.skillFileCandidates(true)...)
+	return append(pathNameCandidates(skill), ResolvedTargetSkill{Skill: skill}.skillFileCandidates(true)...)
 }
 
-// folderNameCandidates are the candidates that come from the folder name, so
-// no SKILL.md has to be read.
+// folderNameCandidates includes the standard link name even when target
+// restrictions cannot be resolved. Only tracked roots need a SKILL.md read.
 func folderNameCandidates(skill DiscoveredSkill) []namedTarget {
+	return append(pathNameCandidates(skill), ResolvedTargetSkill{Skill: skill}.skillFileCandidates(false)...)
+}
+
+func pathNameCandidates(skill DiscoveredSkill) []namedTarget {
 	base := filepath.Base(filepath.Clean(skill.SourcePath))
 	return []namedTarget{
 		{"flat", skill.FlatName},

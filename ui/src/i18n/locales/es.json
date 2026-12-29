@@ -2495,7 +2495,7 @@
   "sync.skipped.hintSelection": "las variantes de agente necesitan una selección explícita. Usa include/exclude o una configuración de destino para seleccionar una.",
   "sync.skipped.hintSharedName": "porque otros skills ya ocupan tanto su nombre como su nombre de ruta completa. Cambia el nombre de uno (su carpeta y el nombre en su SKILL.md) para conservarlos.",
   "sync.sourceLinkUnavailable": "El enlace de source {name} no está disponible, así que sync conserva las entradas existentes de los targets y no elimina nada hasta que vuelva.",
-  "sync.sharedName.same": "{target}: {paths} comparten el nombre {name}. Se sincronizan con su nombre de ruta completa, y una herramienta que carga skills por nombre puede cargar solo uno.",
+  "sync.sharedName.same": "{target}: {paths} comparten el nombre {name}. Se sincronizan con su nombre de ruta completa, y una herramienta que carga skills por nombre puede cargar solo uno. Usa los filtros include/exclude para seleccionar una sola skill.",
   "sync.sharedName.differ": "{target}: {paths} se sincronizarían ambos como {name}, así que se sincronizan con su nombre de ruta completa.",
   "sync.skipped.open": "Abrir destino",
   "sync.local.collect": "Recopilar en el origen",

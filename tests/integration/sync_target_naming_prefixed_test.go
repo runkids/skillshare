@@ -683,3 +683,18 @@ func TestSync_TargetNamingPrefixedToFlatOutsideRepo(t *testing.T) {
 		t.Fatalf("after flat: entries = %v, want only red__notes", got)
 	}
 }
+
+func TestSync_TrackedRootsSharedNameAdvice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, repo := range []string{"_tools", "_extras"} {
+		dir := sb.CreateSkill(repo, map[string]string{"SKILL.md": "---\nname: pr\n---\n# PR"})
+		sb.WriteFile(filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/main\n")
+	}
+	writeNamingConfig(sb, sb.CreateTarget("claude"), "standard", "merge")
+	result := sb.RunCLI("sync")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "include/exclude filters")
+	result.AssertOutputContains(t, "prefixed naming in copy mode")
+	result.AssertOutputNotContains(t, "Rename one of them")
+}

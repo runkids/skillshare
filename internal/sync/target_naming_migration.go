@@ -64,17 +64,27 @@ func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, t
 	if managedAtTargetName(mode, targetPath, skill, manifest) {
 		return namedTarget{}, nil
 	}
-	candidates := folderNameCandidates(skill.Skill)
-	// A tracked root can have a standard link or copy under its SKILL.md
-	// name. Prefixed copies always have a naming record.
+	var candidates []namedTarget
 	prefixed := mode == "copy" && skill.Naming != "prefixed" && manifest != nil && len(manifest.Naming) > 0
-	for _, c := range skill.skillFileCandidates(prefixed) {
-		if c.naming == "standard" || manifest.Naming[c.name] == c.naming {
-			candidates = append(candidates, c)
+	if prefixed || skill.SkillName != "" {
+		// Prefixed copies always have a naming record.
+		candidates = pathNameCandidates(skill.Skill)
+		for _, c := range skill.skillFileCandidates(prefixed) {
+			if c.naming == "standard" || manifest.Naming[c.name] == c.naming {
+				candidates = append(candidates, c)
+			}
 		}
+	} else {
+		candidates = folderNameCandidates(skill.Skill)
 	}
 	for _, c := range candidates {
 		if c.name == "" || c.name == skill.TargetName || taken[c.name] {
+			continue
+		}
+		// A user may already have linked the checkout under its declared name.
+		// The destination alone does not establish ownership of that alias.
+		if mode == "merge" && c.naming == "standard" && c.name != filepath.Base(skill.Skill.SourcePath) &&
+			(manifest == nil || manifest.Managed[c.name] != manifestSymlink) {
 			continue
 		}
 		legacyPath := filepath.Join(targetPath, c.name)

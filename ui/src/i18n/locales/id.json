@@ -2495,7 +2495,7 @@
   "sync.skipped.hintSelection": "varian agen memerlukan pilihan eksplisit. Gunakan include/exclude atau pengaturan tujuan untuk memilih satu.",
   "sync.skipped.hintSharedName": "karena skill lain sudah memakai nama dan nama path lengkapnya. Ganti nama salah satunya (foldernya dan nama di SKILL.md-nya) agar tetap ada.",
   "sync.sourceLinkUnavailable": "Link source {name} tidak tersedia, jadi sync mempertahankan entri target yang ada dan tidak menghapus apa pun sampai link itu kembali.",
-  "sync.sharedName.same": "{target}: {paths} memakai nama yang sama, {name}. Semuanya disinkronkan dengan nama path lengkapnya, dan tool yang memuat skill berdasarkan nama mungkin hanya memuat satu.",
+  "sync.sharedName.same": "{target}: {paths} memakai nama yang sama, {name}. Semuanya disinkronkan dengan nama path lengkapnya, dan tool yang memuat skill berdasarkan nama mungkin hanya memuat satu. Gunakan filter include/exclude untuk memilih satu skill.",
   "sync.sharedName.differ": "{target}: {paths} akan sama-sama disinkronkan sebagai {name}, jadi semuanya disinkronkan dengan nama path lengkapnya.",
   "sync.skipped.open": "Buka target",
   "sync.local.collect": "Kumpulkan ke sumber",

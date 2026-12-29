@@ -2495,7 +2495,7 @@
   "sync.skipped.hintSelection": "agent variants need an explicit selection. Use include/exclude or a target override to select one.",
   "sync.skipped.hintSharedName": "because other skills already take both their name and their full path name. Rename one of them (its folder and the name in its SKILL.md) to keep them.",
   "sync.sourceLinkUnavailable": "Source link {name} is unavailable, so sync keeps existing target entries and removes nothing until it is back.",
-  "sync.sharedName.same": "{target}: {paths} share the name {name}. They sync under their full path names, and a tool that loads skills by name may load only one.",
+  "sync.sharedName.same": "{target}: {paths} share the name {name}. They sync under their full path names, and a tool that loads skills by name may load only one. Use include/exclude filters to select one skill.",
   "sync.sharedName.differ": "{target}: {paths} would both sync as {name}, so they sync under their full path names.",
   "sync.skipped.open": "Open target",
   "sync.local.collect": "Collect into source",
