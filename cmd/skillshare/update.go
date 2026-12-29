@@ -383,7 +383,7 @@ func cmdUpdate(args []string) error {
 
 	// --- Execute ---
 	uc := &updateContext{sourcePath: sourcePath, registryDir: cfg.RegistryDir, opts: opts, parseOpts: parseOptsFromConfig(cfg), follow: walk.Follow}
-	uc.reconcile = func() error {
+	uc.reconcile = func(...string) error {
 		store, err := install.LoadMetadataWithMigration(sourcePath, "")
 		if err != nil {
 			return err

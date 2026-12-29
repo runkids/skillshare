@@ -59,16 +59,24 @@ func cmdUpdateProject(args []string, root string) (*updateResult, error) {
 		}()
 	}
 
+	reconcile := func(installed ...string) error {
+		if err := reconcileProjectInstalledSkills(runtime); err != nil {
+			return err
+		}
+		noteHowSkillsAreShared(runtime, installed)
+		return nil
+	}
+
 	if opts.all {
 		uc := &updateContext{sourcePath: sourcePath, projectRoot: root, opts: opts, parseOpts: parseOptsFromProjectConfig(runtime.config), follow: runtime.skillsWalk().Follow}
-		uc.reconcile = func() error { return reconcileProjectInstalledSkills(runtime) }
+		uc.reconcile = reconcile
 		return updateAllProjectSkills(uc, runtime.skillsWalk())
 	}
 
-	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, func() error { return reconcileProjectInstalledSkills(runtime) })
+	return cmdUpdateProjectBatch(sourcePath, opts, root, parseOptsFromProjectConfig(runtime.config), runtime.skillsWalk().Follow, reconcile)
 }
 
-func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func() error) (*updateResult, error) {
+func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot string, pOpts install.ParseOptions, follow *sourcewalk.Follow, reconcile func(installed ...string) error) (*updateResult, error) {
 	// --- Resolve targets ---
 	var targets []updateTarget
 	seen := map[string]bool{}

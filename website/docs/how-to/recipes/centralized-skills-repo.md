@@ -97,5 +97,11 @@ A: No. Only the creator uses `--config local`. Teammates just run `skillshare in
 **Q: Can teammates install additional skills?**
 A: Yes. `skillshare install <repo> -p` works normally. The installed skill lands in `.skillshare/skills/` which is tracked by git, so you can push it for others to use.
 
+**Q: Who can update an installed skill?**
+A: The person who installed it, since the install record stays on their machine. Teammates get the new files with `git pull`. Install shared skills without `--track`: a tracked repo is a Git checkout of its own and cannot be committed.
+
+**Q: I set the repo up with an earlier release and teammates miss installed skills. What now?**
+A: Remove the `skills/<name>/` lines from `.skillshare/.gitignore`, then commit it with the skills' files. A teammate who installed and edited the same skill should save the edits before pulling, because `git pull` writes over ignored files.
+
 **Q: What if a teammate wants different skills?**
 A: Skills in `.skillshare/skills/` are shared. For truly personal skills, use [global mode](/docs/understand/project-skills) (`skillshare install <repo>` without `-p`).

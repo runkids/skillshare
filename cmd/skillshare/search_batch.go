@@ -507,7 +507,11 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 					named = append(named, r.name)
 				}
 			}
-			_ = reconcileProjectInstalledSkills(projectRT, named...)
+			if err := reconcileProjectInstalledSkills(projectRT, named...); err != nil {
+				ui.Warning("Failed to update the project config: %v", err)
+			} else {
+				noteHowSkillsAreShared(projectRT, named)
+			}
 		}
 	} else {
 		store, _ := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
