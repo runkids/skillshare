@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -601,23 +600,38 @@ func (inv *ompInventory) hooksOwners(s *Service, target string) {
 	}
 }
 
-// ompPluginRoot is intentionally separate from agent/config_dir. An arbitrary
-// account directory does not prove that the default user's plugins belong to it.
+// ompUnsupportedRootEnv reports config-root/profile overrides that make the static
+// default-profile extension inventory uncertain. Explicit profile accounts stay pinned.
 func ompUnsupportedRootEnv() bool {
 	return os.Getenv("PI_CONFIG_DIR") != "" || os.Getenv("OMP_PROFILE") != "" || os.Getenv("PI_PROFILE") != ""
 }
 
-func ompPluginRoot(base, agent string) string {
-	if ompUnsupportedRootEnv() || agent != filepath.Join(base, "agent") {
+// ompPluginRoot resolves the user plugin root for the default profile and, for account
+// targets only, an agent directory that is a named profile's agent directory. A plain target
+// with PI_CODING_AGENT_DIR moves only its agent directory, so its plugin root stays unresolved;
+// an arbitrary account config_dir does not prove that the default user's plugins belong to it.
+func ompPluginRoot(base, agent string, account bool) string {
+	home := filepath.Dir(base)
+	if agent != filepath.Join(base, "agent") {
+		if !account {
+			return ""
+		}
+		profile, ok := ompAccountProfile(home, agent)
+		if !ok {
+			return ""
+		}
+		roots, err := ompProfileRoots(home, profile)
+		if err != nil {
+			return ""
+		}
+		return roots.pluginsRoot
+	}
+	if ompUnsupportedRootEnv() {
 		return ""
 	}
-	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
-		if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
-			root := filepath.Join(xdg, "omp")
-			if st, err := os.Stat(root); err == nil && st.IsDir() {
-				return filepath.Join(root, "plugins")
-			}
-		}
+	roots, err := ompProfileRoots(home, "")
+	if err != nil {
+		return ""
 	}
-	return filepath.Join(base, "plugins")
+	return roots.pluginsRoot
 }

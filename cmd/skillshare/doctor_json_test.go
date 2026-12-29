@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"skillshare/internal/plugin"
 )
 
 func TestCheckBackupStatus_LockOnly(t *testing.T) {
@@ -181,5 +183,17 @@ func TestAddFilterWarnings_CountsOneWarningPerCheck(t *testing.T) {
 
 	if result.warnings != 1 || len(result.checks) != 1 || result.checks[0].Status != checkWarning {
 		t.Fatalf("warnings = %d, checks = %+v; want one warning and one warning check", result.warnings, result.checks)
+	}
+}
+
+func TestDoctorPluginSourceFailure(t *testing.T) {
+	result := &doctorResult{}
+	plan := &plugin.Plan{Changes: []plugin.Change{
+		{Name: "broken", Target: "pi", Action: "skip", Failed: true, Message: "source missing"},
+		{Name: "other", Target: "pi", Action: "skip", Message: "not installed"},
+	}}
+	output := captureStdout(t, func() { reportPluginPlan(result, 2, plan, nil) })
+	if result.errors != 1 || result.warnings != 1 || !strings.Contains(output, "broken") {
+		t.Fatalf("doctor: %+v %s", result, output)
 	}
 }

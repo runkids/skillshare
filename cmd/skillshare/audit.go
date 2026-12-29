@@ -58,12 +58,13 @@ type auditOptions struct {
 	PolicyProfile   string   // resolved profile name (for summary/TUI)
 	PolicyDedupe    string   // resolved dedupe mode (for summary/TUI)
 	PolicyAnalyzers []string // resolved enabled analyzers (for summary/TUI)
-	RespectAccepted bool     // --respect-accepted: findings accepted with --force do not fail the audit
+	BuiltinRulesOff bool     // audit-rules.yaml turns the built-in rules off
+	RespectAccepted bool     // --respect-accepted: findings accepted earlier do not fail the audit
 	skillsWalk      sourcewalk.Options
 	acceptRoots     []string // skills and agents sources whose .metadata.json records acceptances
 }
 
-// markAccepted flags the findings accepted with --force when
+// markAccepted flags the findings accepted earlier when
 // --respect-accepted is set, so they show as accepted and stop failing.
 func (o auditOptions) markAccepted(r *audit.Result) {
 	if !o.RespectAccepted {
@@ -82,42 +83,54 @@ func (o auditOptions) isStructured() bool {
 }
 
 type auditRunSummary struct {
-	Scope            string         `json:"scope,omitempty"`
-	Skill            string         `json:"skill,omitempty"`
-	Path             string         `json:"path,omitempty"`
-	Scanned          int            `json:"scanned"`
-	Passed           int            `json:"passed"`
-	Warning          int            `json:"warning"`
-	Failed           int            `json:"failed"`
-	Critical         int            `json:"critical"`
-	High             int            `json:"high"`
-	Medium           int            `json:"medium"`
-	Low              int            `json:"low"`
-	Info             int            `json:"info"`
-	Accepted         int            `json:"accepted,omitempty"` // findings --respect-accepted no longer fails
-	WarnSkills       []string       `json:"warningSkills,omitempty"`
-	FailSkills       []string       `json:"failedSkills,omitempty"`
-	LowSkills        []string       `json:"lowSkills,omitempty"`
-	InfoSkills       []string       `json:"infoSkills,omitempty"`
-	ScanErrors       int            `json:"scanErrors"`
-	Mode             string         `json:"mode,omitempty"`
-	Threshold        string         `json:"threshold,omitempty"`
-	MaxSeverity      string         `json:"maxSeverity,omitempty"`
-	RiskScore        int            `json:"riskScore"`
-	RiskLabel        string         `json:"riskLabel,omitempty"`
-	AvgAnalyzability float64        `json:"avgAnalyzability"`
-	BinaryFiles      int            `json:"binaryFiles"`
-	SkippedFiles     int            `json:"skippedFiles"`
-	OversizedFiles   int            `json:"oversizedFiles"`
-	ByCategory       map[string]int `json:"byCategory,omitempty"`
-	PolicyProfile    string         `json:"policyProfile,omitempty"`
-	PolicyDedupe     string         `json:"policyDedupe,omitempty"`
-	PolicyAnalyzers  []string       `json:"policyAnalyzers,omitempty"`
+	Scope      string   `json:"scope,omitempty"`
+	Skill      string   `json:"skill,omitempty"`
+	Path       string   `json:"path,omitempty"`
+	Scanned    int      `json:"scanned"`
+	Passed     int      `json:"passed"`
+	Warning    int      `json:"warning"`
+	Failed     int      `json:"failed"`
+	Critical   int      `json:"critical"`
+	High       int      `json:"high"`
+	Medium     int      `json:"medium"`
+	Low        int      `json:"low"`
+	Info       int      `json:"info"`
+	Accepted   int      `json:"accepted,omitempty"` // findings --respect-accepted no longer fails
+	WarnSkills []string `json:"warningSkills,omitempty"`
+	FailSkills []string `json:"failedSkills,omitempty"`
+	LowSkills  []string `json:"lowSkills,omitempty"`
+	InfoSkills []string `json:"infoSkills,omitempty"`
+	ScanErrors int      `json:"scanErrors"`
+	// ScanFailures names each resource behind ScanErrors and why it was not scanned.
+	ScanFailures     []audit.ScanFailure `json:"scanFailures,omitempty"`
+	Mode             string              `json:"mode,omitempty"`
+	Threshold        string              `json:"threshold,omitempty"`
+	MaxSeverity      string              `json:"maxSeverity,omitempty"`
+	RiskScore        int                 `json:"riskScore"`
+	RiskLabel        string              `json:"riskLabel,omitempty"`
+	AvgAnalyzability float64             `json:"avgAnalyzability"`
+	BinaryFiles      int                 `json:"binaryFiles"`
+	SkippedFiles     int                 `json:"skippedFiles"`
+	OversizedFiles   int                 `json:"oversizedFiles"`
+	ByCategory       map[string]int      `json:"byCategory,omitempty"`
+	PolicyProfile    string              `json:"policyProfile,omitempty"`
+	PolicyDedupe     string              `json:"policyDedupe,omitempty"`
+	PolicyAnalyzers  []string            `json:"policyAnalyzers,omitempty"`
+	BuiltinRulesOff  bool                `json:"builtinRulesOff,omitempty"`
 
 	// SourceWarnings and Incomplete feed reports that show source-link
 	// warnings beside the results; JSON carries them at the top level.
 	SourceWarnings []string `json:"-"`
 	Incomplete     bool     `json:"-"`
+}
+
+// setScanFailures records what could not be scanned. Without a finding the risk
+// is then unknown, not clean.
+func (s *auditRunSummary) setScanFailures(failures []audit.ScanFailure) {
+	s.ScanErrors, s.ScanFailures = len(failures), failures
+	if len(failures) > 0 && s.RiskLabel == "clean" {
+		s.RiskLabel = "unknown"
+	}
 }
 
 // addSourceLinkWarnings records the source links walk did not follow.
@@ -139,6 +152,7 @@ func (s auditRunSummary) toMarkdownOptions() audit.MarkdownOptions {
 		Info:             s.Info,
 		Accepted:         s.Accepted,
 		ScanErrors:       s.ScanErrors,
+		ScanFailures:     s.ScanFailures,
 		RiskScore:        s.RiskScore,
 		RiskLabel:        s.RiskLabel,
 		Threshold:        s.Threshold,
@@ -148,6 +162,7 @@ func (s auditRunSummary) toMarkdownOptions() audit.MarkdownOptions {
 		SkippedFiles:     s.SkippedFiles,
 		OversizedFiles:   s.OversizedFiles,
 		Profile:          s.PolicyProfile,
+		BuiltinRulesOff:  s.BuiltinRulesOff,
 		ByCategory:       s.ByCategory,
 		SourceWarnings:   s.SourceWarnings,
 		Incomplete:       s.Incomplete,
@@ -210,20 +225,20 @@ func cmdAudit(args []string) (err error) {
 		opts.Format = formatText
 	}
 	if opts.InitRules {
-		if mode == modeProject {
-			return initAuditRules(audit.ProjectAuditRulesPath(cwd))
-		}
-		return initAuditRules(audit.GlobalAuditRulesPath())
+		path := auditRulesPathForMode(mode, cwd)
+		err := initAuditRules(path)
+		writeAuditRulesLog(mode, cwd, start, map[string]any{
+			"action": "init",
+			"scope":  auditRulesScopeLabel(mode),
+		}, err)
+		return err
 	}
 
 	var (
 		sourcePath       string
 		agentsSourcePath string
 		projectRoot      string
-		defaultThreshold string
-		configProfile    string
-		configDedupe     string
-		configAnalyzers  []string
+		ac               config.AuditConfig
 		cfgPath          string
 	)
 
@@ -234,12 +249,14 @@ func cmdAudit(args []string) (err error) {
 			projectRoot = cwd
 			cfgPath = config.ProjectConfigPath(cwd)
 			if cfg, err := config.LoadProject(cwd); err == nil {
+				ac = projectAuditConfig(cfg)
 				opts.skillsWalk = projectSkillsWalk(cwd, cfg)
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(cwd), cfg.EffectiveAgentsSource(cwd)}
 			}
 		} else {
 			cfgPath = config.ConfigPath()
-			if cfg, err := config.Load(); err == nil {
+			if cfg, err := config.LoadReadOnly(); err == nil {
+				ac = cfg.Audit
 				opts.skillsWalk = cfg.SkillsWalk()
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource()}
 			}
@@ -259,10 +276,7 @@ func cmdAudit(args []string) (err error) {
 		agentsSourcePath = rt.agentsSourcePath
 		opts.skillsWalk = rt.skillsWalk()
 		projectRoot = cwd
-		defaultThreshold = rt.config.Audit.BlockThreshold
-		configProfile = rt.config.Audit.Profile
-		configDedupe = rt.config.Audit.DedupeMode
-		configAnalyzers = rt.config.Audit.EnabledAnalyzers
+		ac = projectAuditConfig(rt.config)
 		cfgPath = config.ProjectConfigPath(cwd)
 	} else {
 		cfg, err := config.Load()
@@ -272,32 +286,28 @@ func cmdAudit(args []string) (err error) {
 		sourcePath = cfg.EffectiveSkillsSource()
 		agentsSourcePath = cfg.EffectiveAgentsSource()
 		opts.skillsWalk = cfg.SkillsWalk()
-		defaultThreshold = cfg.Audit.BlockThreshold
-		configProfile = cfg.Audit.Profile
-		configDedupe = cfg.Audit.DedupeMode
-		configAnalyzers = cfg.Audit.EnabledAnalyzers
+		ac = cfg.Audit
 		cfgPath = config.ConfigPath()
 	}
 	if !isSinglePath {
 		opts.acceptRoots = []string{sourcePath, agentsSourcePath}
 	}
 
-	policy := audit.ResolvePolicy(audit.PolicyInputs{
-		Profile:          opts.Profile,
-		Threshold:        opts.Threshold,
-		Dedupe:           opts.Dedupe,
-		EnabledAnalyzers: opts.Analyzers,
-		ConfigProfile:    configProfile,
-		ConfigThreshold:  defaultThreshold,
-		ConfigDedupe:     configDedupe,
-		ConfigAnalyzers:  configAnalyzers,
-	})
+	policy := resolveAuditPolicy(ac, opts)
 	threshold := policy.Threshold
 	registry := audit.DefaultRegistry().ForPolicy(policy)
 	opts.PolicyLine = formatPolicyLine(string(policy.Profile), string(policy.DedupeMode), policy.EnabledAnalyzers)
 	opts.PolicyProfile = string(policy.Profile)
 	opts.PolicyDedupe = string(policy.DedupeMode)
 	opts.PolicyAnalyzers = policy.EnabledAnalyzers
+	// A rules file that cannot be read makes the scan itself fail.
+	if builtin, err := audit.BuiltinRulesFor(projectRoot); err == nil && !builtin.Enabled {
+		opts.BuiltinRulesOff = true
+		if !opts.isStructured() {
+			ui.Warning(builtinOffNotice)
+			ui.Note("Turn them on with 'skillshare audit rules builtin on'")
+		}
+	}
 
 	var (
 		results []*audit.Result
@@ -344,7 +354,7 @@ func cmdAudit(args []string) (err error) {
 
 	switch opts.Format {
 	case formatSARIF:
-		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version})
+		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff})
 		out, _ := json.MarshalIndent(log, "", "  ")
 		fmt.Println(string(out))
 	case formatJSON:
@@ -370,6 +380,23 @@ func cmdAudit(args []string) (err error) {
 		os.Exit(1)
 	}
 	return nil
+}
+
+func projectAuditConfig(project *config.ProjectConfig) config.AuditConfig {
+	return project.Audit.WithFallback(config.GlobalAuditDefaults())
+}
+
+func resolveAuditPolicy(ac config.AuditConfig, opts auditOptions) audit.Policy {
+	return audit.ResolvePolicy(audit.PolicyInputs{
+		Profile:          opts.Profile,
+		Threshold:        opts.Threshold,
+		Dedupe:           opts.Dedupe,
+		EnabledAnalyzers: opts.Analyzers,
+		ConfigProfile:    ac.Profile,
+		ConfigThreshold:  ac.BlockThreshold,
+		ConfigDedupe:     ac.DedupeMode,
+		ConfigAnalyzers:  ac.EnabledAnalyzers,
+	})
 }
 
 func parseAuditArgs(args []string) (auditOptions, bool, error) {
@@ -476,12 +503,13 @@ func parseAuditArgs(args []string) (auditOptions, bool, error) {
 type auditSkillRef struct {
 	name string
 	path string
+	rel  string
 }
 
 func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]auditSkillRef, error) {
-	// Use Lite variant: audit does not need Targets (frontmatter parsing),
-	// saving ~2-5s on large source directories (skips 100k SKILL.md reads).
-	discovered, _, err := sync.DiscoverSourceSkillsLite(sourcePath, walk)
+	// Audit does not need Targets (frontmatter parsing), saving ~2-5s on large
+	// source directories (skips 100k SKILL.md reads).
+	discovered, err := sync.DiscoverSourceSkillsForAudit(sourcePath, walk)
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover skills: %w", err)
 	}
@@ -493,19 +521,19 @@ func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]a
 			continue
 		}
 		seen[d.SourcePath] = true
-		skillPaths = append(skillPaths, auditSkillRef{d.FlatName, d.SourcePath})
+		skillPaths = append(skillPaths, auditSkillRef{d.FlatName, d.SourcePath, filepath.ToSlash(d.RelPath)})
 	}
 
 	entries, _ := sourcewalk.ReadDir(sourcePath, walk)
 	for _, e := range entries {
 		if !e.IsDir() || utils.IsHidden(e.Name()) || utils.IsTrackedRepoDir(e.Name()) {
-			// Tracked hub repos are already handled by DiscoverSourceSkillsLite.
+			// Tracked hub repos are already handled by DiscoverSourceSkillsForAudit.
 			continue
 		}
 		p := filepath.Join(sourcePath, e.Name())
 		if !seen[p] {
 			seen[p] = true
-			skillPaths = append(skillPaths, auditSkillRef{e.Name(), p})
+			skillPaths = append(skillPaths, auditSkillRef{e.Name(), p, e.Name()})
 		}
 	}
 
@@ -574,7 +602,7 @@ func collectInstalledAgentPaths(agentsSourcePath string) ([]auditSkillRef, error
 	var agentPaths []auditSkillRef
 	// Audit scans ALL agents including disabled ones — security risks don't respect .agentignore.
 	for _, d := range discovered {
-		agentPaths = append(agentPaths, auditSkillRef{name: d.FlatName, path: d.AbsPath})
+		agentPaths = append(agentPaths, auditSkillRef{name: d.FlatName, path: d.AbsPath, rel: filepath.ToSlash(d.RelPath)})
 	}
 	return agentPaths, nil
 }
@@ -693,11 +721,11 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 	// Collect results and their elapsed times together.
 	results := make([]*audit.Result, 0, len(skillPaths))
 	elapsed := make([]time.Duration, 0, len(skillPaths))
-	scanErrors := 0
+	var failures []audit.ScanFailure
 	for i, sp := range skillPaths {
 		sr := scanResults[i]
 		if sr.Err != nil {
-			scanErrors++
+			failures = append(failures, audit.ScanFailure{Name: sp.name, Error: sr.Err.Error()})
 			if !jsonOutput {
 				ui.Row(ui.MarkFail, sp.name, fmt.Sprintf("scan error: %v", sr.Err), ui.RowWidth(sp.name))
 			}
@@ -718,7 +746,7 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 	summary := summarizeAuditResults(len(skillPaths), results, threshold)
 	summary.Scope = "all"
 	summary.Mode = mode
-	summary.ScanErrors = scanErrors
+	summary.setScanFailures(failures)
 
 	// Cross-skill analysis (after summary so counts are unaffected).
 	if xr := audit.CrossSkillAnalysis(results, crossSkillDisabledIDs(projectRoot)); xr != nil {
@@ -745,6 +773,35 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 	return results, summary, nil
 }
 
+type auditGroupFilter struct {
+	prefix string // normalized group path without trailing separators
+	exact  bool   // true when the caller typed a path separator (/ or \)
+}
+
+// normalizeAuditGroup parses a --group filter, stripping trailing path
+// separators while keeping leading and interior separators intact so invalid
+// paths do not match real folders.
+func normalizeAuditGroup(group string) auditGroupFilter {
+	hasSep := strings.ContainsAny(group, `/\`)
+	group = strings.ReplaceAll(group, `\`, "/")
+	group = strings.TrimRight(group, "/")
+	return auditGroupFilter{prefix: group, exact: hasSep}
+}
+
+func (f auditGroupFilter) matches(sp auditSkillRef) bool {
+	if f.prefix == "" {
+		return false
+	}
+	if strings.HasPrefix(sp.rel, f.prefix+"/") {
+		return true
+	}
+	// Preserve legacy flat-prefix matching when no path separator was typed.
+	if !f.exact {
+		return strings.HasPrefix(sp.name, f.prefix+utils.NestedSeparator)
+	}
+	return false
+}
+
 func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, mode, projectRoot, threshold string, kind resourceKindFilter, opts auditOptions, reg *audit.Registry) ([]*audit.Result, auditRunSummary, error) {
 	jsonOutput := opts.isStructured()
 	base := auditRunSummary{
@@ -767,6 +824,12 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	for _, n := range names {
 		nameSet[n] = true
 	}
+	normGroups := make([]auditGroupFilter, 0, len(groups))
+	for _, g := range groups {
+		if ng := normalizeAuditGroup(g); ng.prefix != "" {
+			normGroups = append(normGroups, ng)
+		}
+	}
 
 	// Filter skills by names and groups.
 	seen := make(map[string]bool)
@@ -785,9 +848,9 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 			continue
 		}
 
-		// Group match: flat name starts with group+"__".
-		for _, g := range groups {
-			if strings.HasPrefix(sp.name, g+"__") {
+		// Group match: source-relative path prefix (or legacy flat nested name).
+		for _, g := range normGroups {
+			if g.matches(sp) {
 				if !seen[sp.path] {
 					seen[sp.path] = true
 					matched = append(matched, sp)
@@ -839,11 +902,11 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	// Collect results and their elapsed times together.
 	results := make([]*audit.Result, 0, len(matched))
 	elapsed := make([]time.Duration, 0, len(matched))
-	scanErrors := 0
+	var failures []audit.ScanFailure
 	for i, sp := range matched {
 		sr := scanResults[i]
 		if sr.Err != nil {
-			scanErrors++
+			failures = append(failures, audit.ScanFailure{Name: sp.name, Error: sr.Err.Error()})
 			if !jsonOutput {
 				ui.Row(ui.MarkFail, sp.name, fmt.Sprintf("scan error: %v", sr.Err), ui.RowWidth(sp.name))
 			}
@@ -863,7 +926,7 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	summary := summarizeAuditResults(len(matched), results, threshold)
 	summary.Scope = "filtered"
 	summary.Mode = mode
-	summary.ScanErrors = scanErrors
+	summary.setScanFailures(failures)
 
 	// Cross-skill analysis (after summary so counts are unaffected).
 	if xr := audit.CrossSkillAnalysis(results, crossSkillDisabledIDs(projectRoot)); xr != nil {
@@ -1107,7 +1170,7 @@ func summarizeAuditResults(total int, results []*audit.Result, threshold string)
 }
 
 // recountSummary recalculates finding counts after deduplication.
-// It preserves fields not affected by dedupe (Scope, Mode, Path, Skill, ScanErrors, AvgAnalyzability).
+// It preserves fields not affected by dedupe (Scope, Mode, Path, Skill, ScanFailures, AvgAnalyzability).
 func recountSummary(results []*audit.Result, threshold string, prev auditRunSummary) auditRunSummary {
 	s := auditRunSummary{
 		Scanned:          prev.Scanned,
@@ -1115,7 +1178,6 @@ func recountSummary(results []*audit.Result, threshold string, prev auditRunSumm
 		Skill:            prev.Skill,
 		Path:             prev.Path,
 		Mode:             prev.Mode,
-		ScanErrors:       prev.ScanErrors,
 		Threshold:        threshold,
 		AvgAnalyzability: prev.AvgAnalyzability,
 		BinaryFiles:      prev.BinaryFiles,
@@ -1155,6 +1217,7 @@ func recountSummary(results []*audit.Result, threshold string, prev auditRunSumm
 	s.RiskScore = maxRisk
 	s.MaxSeverity = maxSev
 	s.RiskLabel = audit.RiskLabelFromScoreAndMaxSeverity(maxRisk, maxSev)
+	s.setScanFailures(prev.ScanFailures)
 
 	catCounts := make(map[string]int)
 	for _, r := range results {

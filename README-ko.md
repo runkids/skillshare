@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.8 — Claude 플러그인이 같은 GitHub 저장소의 릴리스 브랜치를 추적할 수 있습니다. Codex 플러그인이 훅을 선언하면 `/hooks`에서 검토하도록 안내합니다. 감사 결과에는 감지된 메타데이터 주소가 같은 파일의 어디에서 쓰이는지 표시됩니다. Crow도 지원합니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.38.10 — 원본 폴더가 비어 있어도 동기화한 파일은 유지됩니다. 사용하지 않는 플러그인 복사본 확인 (`skillshare plugin prune --dry-run`) · 공유 노트의 관련 구절 검색 (`skillshare extras memory recall "build"`). [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

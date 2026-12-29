@@ -83,14 +83,14 @@ func categoryForPattern(pattern string) string {
 		return CategoryCredential
 	case strings.Contains(pattern, "obfuscation") || strings.Contains(pattern, "escape-obfuscation") ||
 		strings.Contains(pattern, "invisible-payload") || strings.Contains(pattern, "hidden-unicode") ||
-		strings.Contains(pattern, "data-uri") || pattern == ruleWhitespacePadding:
+		strings.Contains(pattern, "data-uri") || pattern == "packed-code-exec" || pattern == ruleWhitespacePadding:
 		return CategoryObfuscation
 	case strings.Contains(pattern, "destructive") || strings.Contains(pattern, "shell-execution") ||
 		strings.Contains(pattern, "dynamic-code-exec") || strings.Contains(pattern, "shell-chain"):
 		return CategoryPrivilege
 	case strings.Contains(pattern, "content-"):
 		return CategoryIntegrity
-	case strings.Contains(pattern, "dangling-link"):
+	case strings.Contains(pattern, "dangling-link") || pattern == ruleVendoredNodeModules:
 		return CategoryStructure
 	case strings.Contains(pattern, "tier-") || strings.Contains(pattern, "low-analyzability"):
 		return CategoryRisk
@@ -110,11 +110,11 @@ type Finding struct {
 
 	// Phase 2 fields — analyzer traceability and deduplication.
 	RuleID       string  `json:"ruleId,omitempty"`       // stable rule identifier
-	Analyzer     string  `json:"analyzer,omitempty"`     // static|dataflow|tier|integrity|structure|cross-skill
+	Analyzer     string  `json:"analyzer,omitempty"`     // static|dataflow|tier|integrity|metadata|structure|cross-skill
 	Category     string  `json:"category,omitempty"`     // injection|exfiltration|credential|obfuscation|...
 	Confidence   float64 `json:"confidence,omitempty"`   // 0~1
 	Fingerprint  string  `json:"fingerprint,omitempty"`  // sha256 stable hash for deduplication
-	Acknowledged bool    `json:"acknowledged,omitempty"` // previously accepted via --force; excluded from blocking
+	Acknowledged bool    `json:"acknowledged,omitempty"` // accepted earlier; excluded from blocking
 
 	// SeverityContext names why Severity is lower than the rule's configured
 	// severity; empty when it is not. See SeverityContextPythonInert.

@@ -234,7 +234,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 		// Codex reads a local marketplace in place; its marketplace upgrade is for Git ones.
 		// omp installs from the catalog it cached when the marketplace was added.
 		if c.Action == "update" && (agent == "claude" || agent == "omp") || c.Action == "install" && agent == "omp" && registered {
-			_, market, _ := strings.Cut(b.ID, "@")
+			market := marketOf(b.ID)
 			if err := s.checkApplyIntent(); err != nil {
 				return err
 			}
@@ -245,7 +245,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	}
 	if (c.Action == "remove" || c.Action == "uninstall") && b.Source != "" {
 		// Removed natively already: only the marketplace Skillshare registered is left.
-		if h := s.host(ctx, c.Target); h.Error == "" && !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == b.ID }) {
+		if h := s.boundHost(ctx, c.Target, b.ID); h.Error == "" && !slices.ContainsFunc(h.Installed, func(i Installed) bool { return i.ID == b.ID }) {
 			return s.removeMarketplace(ctx, c.Target, *b)
 		}
 	}
@@ -257,7 +257,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	args, err := s.nativeArgs(c.Target, c.Action, b.ID)
 	upgrade := agent == "codex" && c.Action == "update" && b.Source == ""
 	if upgrade {
-		_, market, _ := strings.Cut(b.ID, "@")
+		market := marketOf(b.ID)
 		args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
 	}
 	if err != nil {
@@ -274,7 +274,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 	if _, err := s.run(ctx, c.Target, args...); err != nil {
 		return err
 	}
-	h := s.host(ctx, c.Target)
+	h := s.boundHost(ctx, c.Target, b.ID)
 	if h.Error != "" {
 		return fmt.Errorf("native operation completed but verification failed: %s", h.Error)
 	}
@@ -351,7 +351,7 @@ func (s *Service) registered(ctx context.Context, target, id, path string) (bool
 	if err != nil {
 		return false, err
 	}
-	_, market, _ := strings.Cut(id, "@")
+	market := marketOf(id)
 	root, ok := markets[market]
 	if !ok {
 		return false, nil

@@ -24,15 +24,17 @@ export function settingsLeft(
 /**
  * Shared-only rows use explicit shared removal; registrations leave the layer that owns them.
  * `alsoShared` also removes config.yaml's copy of a project this machine overrides.
+ * `force` removes skill links even when nothing can be copied back.
  * Returns true when config.yaml's version still applies afterwards.
  */
 export async function removeProject(
   project: Pick<ProjectRow, 'declared' | 'root' | 'path'>,
   shared: { mcp: boolean; hooks: boolean },
   alsoShared = false,
+  force = false,
 ) {
   if (project.declared) {
-    const res = await api.removeProject(project.root, alsoShared);
+    const res = await api.removeProject(project.root, alsoShared, force);
     return Boolean(res.remaining);
   }
   if (shared.mcp) await mcpApi.save({ project: project.path, remove: true });

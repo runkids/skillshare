@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Dernière version** : v0.38.8 — Les plugins Claude peuvent suivre une branche de publication du même dépôt GitHub. Si un plugin Codex déclare des hooks, Skillshare vous rappelle de les examiner dans `/hooks`. L’audit montre où une adresse de métadonnées signalée est utilisée dans le même fichier. Crow est désormais pris en charge. [Toutes les versions →](https://github.com/runkids/skillshare/releases)
+> **Dernière version** : v0.38.10 — La synchronisation conserve les fichiers déjà déployés si le dossier source est vide. Voir les copies de plugins inutilisées (`skillshare plugin prune --dry-run`) · Rechercher dans les notes partagées (`skillshare extras memory recall "build"`). [Toutes les versions →](https://github.com/runkids/skillshare/releases)
 
 ## Pourquoi skillshare
 

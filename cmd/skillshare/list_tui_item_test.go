@@ -276,3 +276,19 @@ func TestSkillItem_Description_Local(t *testing.T) {
 		t.Errorf("Description() = %q, want %q", got, "")
 	}
 }
+
+func TestSkillItem_LocalInstall(t *testing.T) {
+	for _, entry := range []skillEntry{
+		{Name: "notes", Kind: "skill", Source: "./notes", Type: "local"},
+		{Name: "notes", Kind: "skill", Source: "./tools", Type: "local-subdir"},
+		{Name: "reviewer", Kind: "agent", Source: "./tools", Type: "local-subdir"},
+	} {
+		item := skillItem{entry: entry}
+		if !matchSkillItem(item, parseFilterQuery("t:local")) || matchSkillItem(item, parseFilterQuery("t:github")) {
+			t.Errorf("%s %s should match only the local type", entry.Type, entry.Kind)
+		}
+		if row := skillRowLine(entry, false, 40); !strings.Contains(row, "local") {
+			t.Errorf("missing local label in %q", row)
+		}
+	}
+}

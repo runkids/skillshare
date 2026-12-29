@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,51 @@ func TestDiffListsLinkFromAnotherToolAsOverride(t *testing.T) {
 	}
 }
 
+func TestDiffMergePrunesUnselectedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(source, "other"), "SKILL.md", "# other")
+	copyDir := filepath.Join(target, "alpha")
+	writeTestFile(t, copyDir, "SKILL.md", "# alpha")
+	checksum, err := sync.DirChecksum(copyDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, target, "beta", "regular file")
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"alpha": checksum, "beta": checksum}}); err != nil {
+		t.Fatal(err)
+	}
+
+	var r targetDiffResult
+	collectMergeDiff(&r, target, source, nil, nil, nil, nil)
+	if len(r.items) != 1 || r.items[0].name != "alpha" || r.items[0].reason != "orphan (will be pruned)" || r.syncCount != 1 {
+		t.Fatalf("items = %+v syncCount = %d, want one prune", r.items, r.syncCount)
+	}
+}
+
+func TestDiffEditedOrphanCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, filepath.Join(source, "other"), "SKILL.md", "# other")
+	dir := filepath.Join(target, "alpha")
+	writeTestFile(t, dir, "SKILL.md", "# alpha")
+	sum, err := sync.DirChecksum(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, dir, "SKILL.md", "# local")
+	manifest := &sync.Manifest{Managed: map[string]string{"alpha": sum}}
+	if err := sync.WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+	var copyMode, merge targetDiffResult
+	collectCopyDiff(&copyMode, "claude", target, source, nil, nil, nil, manifest, nil, nil)
+	collectMergeDiff(&merge, target, source, nil, nil, nil, nil)
+	for mode, r := range map[string]targetDiffResult{"copy": copyMode, "merge": merge} {
+		if len(r.items) != 1 || r.items[0].action != "skip" || r.items[0].reason != sync.EditedRemovalReason || r.syncCount != 0 {
+			t.Fatalf("%s: unexpected diff: %+v", mode, r)
+		}
+	}
+}
+
 // A copy made under ignore: ["!.DS_Store"] holds .DS_Store; merge sync still
 // recognizes it as copy mode's copy and replaces it, so diff says so.
 func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) {
@@ -140,6 +186,45 @@ func TestDiffMergeModeCopyWithReincludedDefaultIsReplacedWithLink(t *testing.T) 
 	}
 }
 
+// Sync to copy or merge replaces a link to the source with an empty folder, so
+// diff lists every selected skill as new and does not compare the source with
+// itself through the link. Symlink mode keeps the link and is in sync.
+func TestDiffTargetLinkedToSource(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"notes", "red/plan", "diary"} {
+		writeTestFile(t, filepath.Join(source, name), "SKILL.md", "---\nname: "+filepath.Base(name)+"\n---\n")
+	}
+	target := filepath.Join(t.TempDir(), "skills")
+	if err := os.Symlink(source, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	discovered, err := sync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Exclude: []string{"diary"}}}
+	resolution, err := sync.ResolveTargetSkillsForTarget("claude", tc.SkillsConfig(), discovered)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for mode, want := range map[string][]string{"symlink": nil, "merge": {"notes", "red__plan"}, "copy": {"notes", "red__plan"}} {
+		r := collectTargetDiff("claude", tc, source, mode, resolution, sync.DefaultFileIgnorePatterns(), false, nil)
+		var got []string
+		for _, item := range r.items {
+			got = append(got, item.name)
+			item.ensureFiles()
+			if item.action != "add" || item.reason != "source only" || len(item.files) != 1 || item.files[0].Action != "add" {
+				t.Errorf("%s: item = %+v, want a new skill with its file added", mode, item)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) || r.mode != mode || r.syncCount != len(want) || r.inSync() != (len(want) == 0) || !r.dstMtime.IsZero() {
+			t.Errorf("%s: result = %+v, want %v to sync", mode, r, want)
+		}
+	}
+}
+
 // A file ignore: keeps out of the copy does not move "source changed".
 func TestCopiedMtimeLeavesOutIgnoredFiles(t *testing.T) {
 	dir := t.TempDir()
@@ -159,6 +244,7 @@ func TestCopiedMtimeLeavesOutIgnoredFiles(t *testing.T) {
 // it. A live link to another location is kept, so diff says nothing about it.
 func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, source, "README.md", "not a skill")
 	if err := os.Symlink(filepath.Join(source, "removed"), filepath.Join(target, "removed")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
@@ -177,6 +263,17 @@ func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 	}
 	if cats := categorizeItems(r.items); len(cats) != 1 || cats[0].kind != "orphan" {
 		t.Errorf("want one orphan category, got %+v", cats)
+	}
+
+	writeTestFile(t, target, "notes/SKILL.md", "edited")
+	writeTestFile(t, source, ".skillignore", "notes\n")
+	if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"notes": "symlink"}}); err != nil {
+		t.Fatal(err)
+	}
+	var edited targetDiffResult
+	collectMergeDiff(&edited, target, source, map[string]bool{}, map[string]string{}, nil, nil)
+	if edited.syncCount != 2 || len(edited.items) != 2 {
+		t.Errorf("items = %+v, want both the removed link and disabled folder pruned", edited.items)
 	}
 }
 
@@ -208,13 +305,76 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 	collectMergeDiff(&merge, target, source, map[string]bool{}, map[string]string{}, nil, nil)
 	collectCopyDiff(&copyMode, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
 
-	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode} {
+	manifest.Managed["ext"] = "checksum"
+	var replaced targetDiffResult
+	collectCopyDiff(&replaced, "claude", target, source, nil, map[string]bool{}, nil, manifest, nil, nil)
+
+	for mode, r := range map[string]targetDiffResult{"merge": merge, "copy": copyMode, "replaced copy": replaced} {
 		got := map[string][]string{}
 		for _, cat := range categorizeItems(r.items) {
 			got[cat.kind] = cat.names
 		}
-		if len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
+		if r.syncCount != 0 || len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
 			t.Errorf("%s: categories %v, local count %d; want local [mine], foreign [ext], count 1", mode, got, r.localCount)
+		}
+	}
+}
+
+func TestDiffPrefixedCopy(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	skill := sync.ResolvedTargetSkill{
+		Skill: sync.DiscoveredSkill{SourcePath: src}, SkillName: "notes",
+		TargetName: "library-notes", Naming: "prefixed",
+	}
+	const raw = "---\nname: notes\n---\nbefore\n"
+	const generated = "---\nname: library-notes\n---\nbefore\n"
+	writeTestFile(t, src, "SKILL.md", raw)
+	writeTestFile(t, src, "reference.md", "after\n")
+	preview := func(dst string) targetDiffResult {
+		t.Helper()
+		resolution := &sync.TargetSkillResolution{Skills: []sync.ResolvedTargetSkill{skill}}
+		result := collectTargetDiff("test", config.TargetConfig{Path: dst, Mode: "copy"}, src, "copy", resolution, nil, false, nil)
+		if len(result.items) != 1 {
+			t.Fatalf("unexpected entries: %+v", result.items)
+		}
+		return result
+	}
+	copyDir := filepath.Join(dst, skill.TargetName)
+	writeTestFile(t, copyDir, "SKILL.md", generated)
+	writeTestFile(t, copyDir, "reference.md", "before\n")
+	result := preview(dst)
+	if got := expandDiffCmd(&result.items[0])().(diffExpandMsg); len(got.files) != 1 || got.files[0].RelPath != "reference.md" {
+		t.Fatalf("expected only reference.md: %+v", got)
+	}
+	// Switching from standard naming changes even a byte-identical source and copy.
+	writeTestFile(t, copyDir, "SKILL.md", raw)
+	result = preview(dst)
+	patch := captureStdout(t, func() {
+		renderDiffGroup(result, diffRenderOpts{showPatch: true}, &diffNext{}, 12)
+	})
+	if !strings.Contains(patch, "+ name: library-notes") {
+		t.Fatalf("missing generated name in patch: %s", patch)
+	}
+	got := expandDiffCmd(&result.items[0])().(diffExpandMsg)
+	if len(got.files) != 2 || got.files[0].SrcSize != int64(len(generated)) || !strings.Contains(got.diff, "+ name: library-notes") {
+		t.Fatalf("missing generated name or size: %+v", got)
+	}
+
+	// Sync turns a link to this skill into a copy, and --force any other link, so
+	// both show the new name:.
+	for _, dir := range []string{src, copyDir} {
+		target := t.TempDir()
+		if err := os.Symlink(dir, filepath.Join(target, skill.TargetName)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		result := preview(target)
+		got := expandDiffCmd(&result.items[0])().(diffExpandMsg)
+		if !strings.Contains(got.diff, "+ name: library-notes") {
+			t.Fatalf("link to %s: missing generated name: %+v", dir, got)
+		}
+		// Only SKILL.md is rewritten; the other file is the same through the link.
+		if dir == src && len(got.files) != 1 {
+			t.Fatalf("source link: expected only SKILL.md: %+v", got)
 		}
 	}
 }

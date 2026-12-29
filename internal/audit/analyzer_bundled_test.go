@@ -536,7 +536,7 @@ func TestBundledAcceptanceEvidenceTracksDeclarations(t *testing.T) {
 	if len(keys) != 3 {
 		t.Fatalf("coverage gaps share acceptance evidence: %+v", result.Findings)
 	}
-	if got := result.MarkAcknowledged([]string{AcceptKey(result.Findings[0])}); got != 1 {
+	if got := markAccepted(result, AcceptKey(result.Findings[0])); got != 1 {
 		t.Fatalf("acknowledged %d findings, want exactly one", got)
 	}
 	var originalGapKey string
@@ -655,7 +655,7 @@ func TestBundledAcceptanceSeparatesHookEvents(t *testing.T) {
 		t.Error("global dedupe collapsed different hook events")
 	}
 	r := Result{Findings: fs}
-	if n := r.MarkAcknowledged([]string{AcceptKey(fs[0])}); n != 1 {
+	if n := markAccepted(&r, AcceptKey(fs[0])); n != 1 {
 		t.Errorf("accepted %d events, want one", n)
 	}
 }

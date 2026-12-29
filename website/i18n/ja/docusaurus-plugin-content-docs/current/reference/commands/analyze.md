@@ -69,7 +69,7 @@ skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 
 各 target は、ツールが実際に見る内容で計測します。
 
-- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みを通る source の skills から `.skillignore` で無効にしたものを除き、source から来たものではなく最初から target フォルダにある skills を加えたもの（JSON では `local` が付きます）。target 内の隠しフォルダは数えません。agent も skills を読み込むときに飛ばすためで、たとえば Claude Code が `.trash` に置く古いコピーがこれに当たります。skillshare が管理するコピーと、Codex が `~/.codex/skills` に組み込み skills を入れる `.system` フォルダは数えます。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
+- **merge / copy モード** — target の include/exclude と `targets:` の絞り込みと命名規則を通る source の skills から、`.skillignore` で無効にしたものと、ユーザーや他のツールが置いたものに場所を占められているものを除き（以前の名前で target に残っている skill は数えます）、source から来たものではなく最初から target フォルダにある skills と、ユーザーが編集したコピーを加えたもの（どちらも JSON では `local` が付きます）。target 内の隠しフォルダは数えません。agent も skills を読み込むときに飛ばすためで、たとえば Claude Code が `.trash` に置く古いコピーがこれに当たります。skillshare が管理するコピーと、Codex が `~/.codex/skills` に組み込み skills を入れる `.system` フォルダは数えます。Claude の target では、Claude Code が claude.ai から `synced/<id>/skill-creator` に同期した skill は、テキスト出力と dashboard で `skill-creator (claude.ai)` と表示されます。JSON は完全な `name` を保持します。
 - **symlink モード** — `.skillignore` で除外した skills を含む source フォルダ全体（JSON では `disabled` が付きます）。symlink によってツールからはそれらも見えるためです。
 
 ### Skill 品質 Lint
@@ -104,8 +104,8 @@ Claude Code、Codex、Pi、Oh My Pi（OMP）の Target では、`analyze` は各
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude が Skill をロードしたとき、またはユーザーが `/skill-name` と入力したとき。この 2 つは別々に数えられる |
 | Codex | `~/.codex/sessions/` | Codex が Skill の `SKILL.md` を読んだとき |
-| Pi | `~/.pi/agent/sessions/` と、`PI_CODING_AGENT_SESSION_DIR` が指すフォルダ（未設定なら Pi のグローバル `settings.json` にある絶対パスまたは `~` 始まりの `sessionDir`） | Pi が Skill の `SKILL.md` を読んだとき |
-| Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
+| Pi | `~/.pi/agent/sessions/`（または `PI_CODING_AGENT_DIR` が指すフォルダ内の `sessions/`）と、`PI_CODING_AGENT_SESSION_DIR` が指すフォルダ（未設定なら Pi のグローバル `settings.json` にある絶対パスまたは `~` 始まりの `sessionDir`） | Pi が Skill の `SKILL.md` を読んだとき |
+| Oh My Pi | `~/.omp/agent/sessions/`、または `PI_CODING_AGENT_DIR` が指すフォルダ内の `sessions/`（target のパスとして `~/.omp/agent/skills` が保存されている場合を除く） | OMP が `skill://<name>` または Skill の `SKILL.md` を読んだとき。サブエージェントのセッションも数えられる |
 
 `analyze` はこれらのログを読み取るだけです。hook をインストールせず、ツールのファイルを変更せず、どこにも何も送信しません。ログファイル名と、その中で見つけた Skill フォルダと時刻を skillshare のキャッシュフォルダ（`usage/`）に保持するため、次回の実行では変更のあったログだけを読み取ります。このフォルダは削除しても問題ありません。2 つ目のアカウント用の Target は、それ自身の config ディレクトリにあるログを読み取ります。
 

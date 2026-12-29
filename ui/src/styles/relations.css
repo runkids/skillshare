@@ -1,0 +1,410 @@
+@layer components {
+  /* Pictures of what leads where: the reading path, an extra's targets, a project's MCPs. Everything
+     in one takes its color from the kind it is about. */
+  .ss-rel {
+    --acc: var(--c-extra);
+    --acc-bg: var(--c-extra-bg);
+    --wire: color-mix(in srgb, var(--acc) 22%, var(--surface));
+    --wire-end: color-mix(in srgb, var(--acc) 58%, var(--surface));
+    --rim: color-mix(in srgb, var(--acc) 48%, var(--surface));
+    --glow: 0 10px 28px color-mix(in srgb, var(--acc) 14%, transparent);
+    --warn-wire: color-mix(in srgb, var(--warn) 60%, var(--surface));
+    --stage: color-mix(in srgb, var(--sunken) 50%, var(--surface));
+    /* A spring of 0.5s with a bounce of 0.1, settled after 0.65s. */
+    --rel-spring: linear(
+      0,
+      0.065,
+      0.206,
+      0.365,
+      0.516,
+      0.644,
+      0.748,
+      0.826,
+      0.884,
+      0.926,
+      0.954,
+      0.973,
+      0.985,
+      0.993,
+      0.997,
+      1,
+      1.001,
+      1.001,
+      1.002,
+      1.001,
+      1
+    );
+    --settle: 0.65s;
+  }
+  .ss-rel.mcp {
+    --acc: var(--c-mcp);
+    --acc-bg: var(--c-mcp-bg);
+  }
+  :root[data-theme='playful'] .ss-rel {
+    --glow: var(--sh-box);
+  }
+  .ss-stage {
+    background: radial-gradient(circle at center, var(--line-soft) 1px, transparent 1.3px) 0 0 /
+      20px 20px var(--stage);
+  }
+
+  /* One line. It is uncovered from the end it starts at, --hide-l or --hide-r away from the edges. */
+  .ss-wire {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    pointer-events: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    clip-path: inset(-20px);
+    transition:
+      opacity 0.16s ease-out,
+      clip-path 0.34s cubic-bezier(0.23, 1, 0.32, 1) var(--at, 0s);
+  }
+  @starting-style {
+    .ss-wire {
+      clip-path: inset(-20px var(--hide-r, -20px) -20px var(--hide-l, -20px));
+    }
+  }
+  .ss-wire.warn,
+  .ss-wire.none {
+    stroke: var(--warn-wire);
+    stroke-dasharray: 5 6;
+  }
+  .ss-wire.none {
+    stroke: var(--line-2);
+  }
+  .ss-wire.lit {
+    stroke: var(--acc);
+  }
+  .ss-wire.warn.lit {
+    stroke: var(--warn);
+  }
+  .ss-wire.none.lit {
+    stroke: var(--ink-3);
+  }
+  .ss-wire.faint {
+    opacity: 0.35;
+  }
+  .ss-wire.back {
+    opacity: 0.45;
+  }
+  /* The light that runs along a line, to say which way it goes. Three dashes with one front, so it
+     fades towards its tail. */
+  .ss-light {
+    stroke: var(--acc);
+    animation: ss-light-in 0.4s ease-out var(--light-at, 0s) both;
+  }
+  /* Runs twice and rests: on a page it would only distract. */
+  .ss-light.twice {
+    animation: ss-light-twice 5.6s linear var(--light-at, 0s) both;
+  }
+  .ss-light path {
+    animation: ss-light-run 2.6s linear infinite;
+  }
+  .ss-light path:nth-child(1) {
+    --lead: 56px;
+    stroke-dasharray: 56 184;
+    opacity: 0.22;
+  }
+  .ss-light path:nth-child(2) {
+    --lead: 36px;
+    stroke-dasharray: 36 204;
+    opacity: 0.35;
+  }
+  .ss-light path:nth-child(3) {
+    --lead: 16px;
+    stroke-dasharray: 16 224;
+    opacity: 0.9;
+  }
+  @keyframes ss-light-run {
+    from {
+      stroke-dashoffset: calc(var(--lead) + var(--lag, 0px));
+    }
+    to {
+      stroke-dashoffset: calc(var(--lead) + var(--lag, 0px) - 240px);
+    }
+  }
+  @keyframes ss-light-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes ss-light-twice {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    8%,
+    92% {
+      opacity: 1;
+    }
+  }
+
+  /* One box. */
+  .ss-node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 0 12px;
+    color: var(--ink);
+    text-align: left;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-box);
+    box-shadow: var(--sh-box);
+    transition:
+      opacity 0.3s ease-out var(--at, 0s),
+      translate var(--settle) var(--rel-spring) var(--at, 0s),
+      border-color 0.15s ease,
+      box-shadow 0.25s ease;
+  }
+  @starting-style {
+    .ss-node {
+      opacity: 0;
+      translate: var(--dx, -12px) var(--dy, 0);
+    }
+  }
+  .ss-node.main {
+    border-color: var(--rim);
+    box-shadow:
+      0 0 0 0.5px var(--rim),
+      var(--glow);
+  }
+  .ss-node.lit {
+    border-color: var(--ink-3);
+  }
+  /* A box with a tip. */
+  .ss-node.tip:is(:hover, :focus-visible) {
+    border-color: var(--ink-3);
+  }
+  .ss-node.back {
+    color: var(--ink-2);
+    background: var(--stage);
+    box-shadow: none;
+  }
+  .ss-node.off {
+    background: var(--stage);
+    border-style: dashed;
+    box-shadow: none;
+  }
+  /* A box that stands for several files. Its face is a sheet too, so the ones behind it stay behind. */
+  .ss-node.pile {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    isolation: isolate;
+  }
+  .ss-sheet {
+    position: absolute;
+    z-index: -1;
+    inset: 40% 9px -6px;
+    background: color-mix(in srgb, var(--sunken) 45%, var(--surface));
+    border: var(--bw) solid color-mix(in srgb, var(--line-2) 80%, var(--surface));
+    border-radius: var(--r-box);
+  }
+  .ss-sheet.far {
+    inset: 40% 20px -11px;
+    background: var(--sunken);
+    border-color: color-mix(in srgb, var(--line-2) 55%, var(--surface));
+  }
+  .ss-sheet.face {
+    inset: calc(-1 * var(--bw));
+    background: var(--surface);
+    border-color: var(--line-2);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent);
+    transition: border-color 0.15s ease;
+  }
+  :root[data-theme='playful'] .ss-sheet.face {
+    box-shadow: none;
+  }
+  .ss-node.pile.lit .ss-sheet.face {
+    border-color: var(--ink-3);
+  }
+  .ss-node-i {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    color: var(--acc);
+    background: var(--acc-bg);
+    border-radius: var(--r-ctl);
+  }
+  .ss-node-i.big {
+    width: 50px;
+    height: 50px;
+    border-radius: var(--r-box);
+  }
+  .ss-node-i.plain {
+    color: var(--ink-3);
+    background: var(--sunken);
+    border: var(--sep);
+  }
+
+  /* A box that can be picked: it moves and grows into its new place, and its parts with it. The lines
+     move along the same curve, so they stay on their boxes. Only a pick moves them (.moving): a scroll
+     or a resize puts everything in place at once. */
+  .ss-mapbox {
+    top: 0;
+    left: 0;
+    z-index: 2;
+    display: block;
+    padding: 0;
+    cursor: pointer;
+  }
+  .ss-mapbox.on {
+    z-index: 3;
+    cursor: default;
+  }
+  .ss-mapbox.on:not(.quiet) {
+    border-color: var(--rim);
+    box-shadow: var(--glow);
+  }
+  .ss-mapbox.on.quiet {
+    border-color: var(--ink-3);
+  }
+  .ss-mapbox.on.pile {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .ss-mapbox.on.pile .ss-sheet.face {
+    border-color: var(--rim);
+    box-shadow: var(--glow);
+  }
+  .ss-mapbox.gone.on.pile .ss-sheet.face {
+    border-color: var(--line-2);
+    box-shadow: none;
+  }
+  .ss-mapbox:not(.on):is(:hover, :focus-visible) {
+    border-color: var(--ink-3);
+  }
+  .ss-mapbox.out {
+    opacity: 0;
+    translate: var(--dx) var(--dy);
+    pointer-events: none;
+    transition-duration: 0.16s;
+    transition-delay: 0s;
+  }
+  .ss-mapbox > :is(.i, .n, .s, .b, .ss-tag) {
+    position: absolute;
+  }
+  .ss-mapbox > .i {
+    transform-origin: 0 0;
+  }
+  .ss-mapbox > .n {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    transform-origin: 0 0;
+  }
+  .ss-mapbox > :is(.s, .b, .ss-tag) {
+    transition: opacity 0.22s ease-out 0.34s;
+  }
+  /* The small lines wait until the name has settled. */
+  @starting-style {
+    .ss-mapbox > :is(.s, .b, .ss-tag) {
+      opacity: 0;
+    }
+  }
+  .moving .ss-mapbox {
+    transition:
+      opacity 0.26s ease-out var(--at, 0s),
+      translate var(--settle) var(--rel-spring) var(--at, 0s),
+      transform var(--settle) var(--rel-spring),
+      width var(--settle) var(--rel-spring),
+      height var(--settle) var(--rel-spring),
+      border-color 0.15s ease,
+      box-shadow 0.25s ease;
+  }
+  .moving .ss-mapbox.out {
+    transition:
+      opacity 0.16s ease-out,
+      translate 0.3s ease-out;
+  }
+  /* The icon and the name part along one axis before the other, so they never cross. */
+  .moving .ss-mapbox > :is(.i, .n) {
+    transition:
+      left var(--settle) var(--rel-spring),
+      top 0.26s ease-out,
+      scale var(--settle) var(--rel-spring),
+      translate var(--settle) var(--rel-spring);
+  }
+  .moving .ss-mapbox:not(.on) > :is(.i, .n) {
+    transition:
+      left 0.26s ease-out,
+      top var(--settle) var(--rel-spring),
+      scale var(--settle) var(--rel-spring),
+      translate var(--settle) var(--rel-spring);
+  }
+  .moving .ss-wire path {
+    transition: d var(--settle) var(--rel-spring);
+  }
+
+  /* What a line says, starting where it leaves its box. */
+  .ss-say {
+    position: absolute;
+    width: max-content;
+    padding: 3px 9px;
+    font: 500 11.5px/1.2 var(--f);
+    color: var(--ink-2);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: 99px;
+    transform: translateY(-50%);
+    transition:
+      opacity 0.26s ease-out var(--at, 0s),
+      color 0.16s ease-out;
+  }
+  @starting-style {
+    .ss-say {
+      opacity: 0;
+    }
+  }
+  .ss-say.mode {
+    font-family: var(--fm);
+  }
+  .ss-say.none {
+    color: var(--ink-3);
+  }
+  .ss-say.warn {
+    color: var(--warn);
+    background: var(--warn-bg);
+    border-color: color-mix(in srgb, var(--warn) 28%, var(--warn-bg));
+  }
+  .ss-say.back {
+    color: var(--ink-3);
+  }
+  /* Paler rather than see-through: its line runs right behind it. */
+  .ss-say.faint {
+    color: color-mix(in srgb, var(--ink-3) 60%, var(--surface));
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--line-2) 60%, var(--surface));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ss-wire,
+    .ss-node,
+    .ss-say {
+      transition: opacity 0.2s ease-out;
+    }
+    .ss-light {
+      display: none;
+    }
+    .moving .ss-mapbox,
+    .moving .ss-mapbox.out {
+      transition: opacity 0.2s ease-out;
+    }
+    .moving .ss-mapbox > :is(.i, .n),
+    .moving .ss-mapbox:not(.on) > :is(.i, .n),
+    .moving .ss-wire path {
+      transition: none;
+    }
+  }
+}

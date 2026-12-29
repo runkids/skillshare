@@ -31,6 +31,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
+
 Add a new target for skill synchronization.
 
 ```bash
@@ -74,9 +76,11 @@ A Muse account keeps its plugins apart from yours only with `--data-dir`, the fo
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
+`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, and plugins when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
 
 Removing such a target never fails because of MCP: if `mcp.targets` or a server's `targets` still names it, `skillshare target remove` removes the target and warns you to take the name out there too.
+
+If you remove the account `work`, check the warnings for plugin bindings and MCP targets. Run `skillshare plugin remove review --target work -g` to drop just that binding. This leaves the former account’s native installation alone. For each affected MCP server, run `skillshare mcp edit docs --target cursor -g` to reassign it or `skillshare mcp remove docs -g` to remove it. Replace the example names with yours. If `mcp.targets` includes `work`, remove it there first. Finish all repairs before syncing.
 
 ### target remove
 
@@ -86,15 +90,20 @@ Remove a target and restore its skills to regular directories.
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # The source folder is gone for good
 ```
 
 **What happens:**
 1. Creates backup of target
 2. Detects sync mode:
-   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory
+   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory.
    - **Merge mode:** Removes only symlinks pointing to source (by path prefix), copies each skill back as real files. Local (non-symlink) skills are preserved.
    - **Copy mode:** Removes `.skillshare-manifest.json`. Managed copies and local skills are preserved as regular directories.
 3. Removes target from config
+
+If a skill can't be copied in step 2, the links and the target stay, and the command exits with an error. `--all` still removes the targets without a failure.
+
+If the source folder, or a folder in it such as one you added with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. A target that links to it keeps its links and its settings, and the command exits with an error. Make the source available again, or add `--force` to remove the links and the target without copying those skills. In symlink mode, the empty source folder of a new project, whose `config.yaml` lists no skills, only means that it has no skills yet, so the target is removed.
 
 If another target writes to the same skills folder, such as `codex` and `universal` in `~/.agents/skills`, step 2 is skipped: the skills stay linked for that target, and only the removed one leaves the config.
 
@@ -316,8 +325,9 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | Remove all targets |
+| `--all, -a` | Remove all targets. Cannot be combined with a target name. |
 | `--dry-run, -n` | Preview without making changes |
+| `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back |
 
 ### target list
 

@@ -219,7 +219,8 @@ func TestHooksUIContract_EditAndToggle(t *testing.T) {
 }
 
 // HooksSyncDialog with a takeover (and HookDialog with its takeover box): the source entry
-// with replace:true, previewed and applied with sync, overwrites an outside edit.
+// with replace:true, previewed and applied with sync, writes the source hook again. An
+// edited command may be the user's own hook, so it stays.
 func TestHooksUIContract_TakeOverOutsideEdit(t *testing.T) {
 	for i, newScope := range hooksUIScopes {
 		t.Run(hooksUIScopeNames[i], func(t *testing.T) {
@@ -236,7 +237,7 @@ func TestHooksUIContract_TakeOverOutsideEdit(t *testing.T) {
 			if w := hooksUIConfigure(sc.s, takeover, hooksPreviewRevision(t, sc.s, takeover), true); w.Code != http.StatusOK {
 				t.Fatalf("takeover: %d %s", w.Code, w.Body)
 			}
-			if got := readOrEmpty(sc.settings); strings.Contains(got, "edited-outside") || !strings.Contains(got, "contract-guard") {
+			if got := readOrEmpty(sc.settings); !strings.Contains(got, "edited-outside") || strings.Count(got, "contract-guard") != 1 {
 				t.Fatalf("takeover did not restore the source hook:\n%s", got)
 			}
 			if view := hooksUIList(t, sc.s); view.Plan == nil || view.Plan.Blocked {

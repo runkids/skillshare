@@ -470,6 +470,68 @@ func TestBundledCodexAgentExtension_TransformsRequiredFields(t *testing.T) {
 	}
 }
 
+func TestBundledCodexAgentExtension_DropsClaudeModels(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		model string
+	}{
+		{name: "inherit", model: "inherit"},
+		{name: "opus", model: "opus"},
+		{name: "sonnet", model: "sonnet"},
+		{name: "haiku", model: "haiku"},
+		{name: "fable", model: "fable"},
+		{name: "case-insensitive-alias", model: "Opus"},
+		{name: "claude-sonnet", model: "claude-sonnet-4-5"},
+		{name: "claude-opus-date", model: "claude-opus-4-6-20260205"},
+		{name: "case-insensitive-claude-prefix", model: "Claude-3-5-Haiku"},
+		{name: "quoted-with-spaces", model: `"  sonnet  "`},
+		{name: "whitespace-only", model: `"   "`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := "---\nname: reviewer\ndescription: Review PRs\nmodel: " + tc.model + "\n---\nReview code like an owner.\n"
+			out, err := runBundledCodexAgentExtension(t, input)
+			if err != nil {
+				t.Fatalf("codex-agents convert failed: %v\n%s", err, out)
+			}
+			if strings.Contains(out, "model =") {
+				t.Errorf("expected Claude/blank model %s to be omitted, got:\n%s", tc.model, out)
+			}
+			for _, want := range []string{
+				`name = "reviewer"`,
+				`description = "Review PRs"`,
+				`developer_instructions = """`,
+			} {
+				if !strings.Contains(out, want) {
+					t.Errorf("converted output missing %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+func TestBundledCodexAgentExtension_KeepsNonClaudeModels(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{name: "gpt-5.4", raw: "gpt-5.4", want: `model = "gpt-5.4"`},
+		{name: "o3", raw: "o3", want: `model = "o3"`},
+		{name: "codex-model-trimmed", raw: `"  gpt-5.3-codex  "`, want: `model = "gpt-5.3-codex"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := "---\nname: reviewer\ndescription: Review PRs\nmodel: " + tc.raw + "\n---\nReview code like an owner.\n"
+			out, err := runBundledCodexAgentExtension(t, input)
+			if err != nil {
+				t.Fatalf("codex-agents convert failed: %v\n%s", err, out)
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("converted output missing %q:\n%s", tc.want, out)
+			}
+		})
+	}
+}
+
 func TestBundledCodexAgentExtension_UsesStemWhenNameIsMissing(t *testing.T) {
 	out, err := runBundledCodexAgentExtension(t, "---\ndescription: Review PRs\n---\nReview code like an owner.\n")
 	if err != nil {
@@ -675,5 +737,27 @@ func testRepoRoot(t *testing.T) string {
 			t.Fatal("could not find repo root")
 		}
 		dir = parent
+	}
+}
+
+func TestExtraTransformForceKeepsOtherSource(t *testing.T) {
+	src, dst, spec := transformFixture(t)
+	other := filepath.Join(dst, "a.toml", "team")
+	if err := os.MkdirAll(other, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(other, "rule.md")
+	if err := os.WriteFile(file, []byte("Team"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	mine := config.ExtraConfig{Name: "mine", Source: src}
+	check := config.NewExtraDirectoryCheck([]config.ExtraConfig{mine, {Name: "team", Source: other}},
+		func(e config.ExtraConfig) string { return e.Source }, func(p string) string { return p })
+	res, err := SyncExtraTarget(mine, config.ExtraTargetConfig{}, src, dst, "copy", spec, ExtraSyncOptions{Force: true, CheckDir: check})
+	if err != nil || len(res.Errors) == 0 || !strings.Contains(res.Errors[0], "team") {
+		t.Errorf("expected conflict with team, result=%+v err=%v", res, err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "Team" {
+		t.Fatalf("team source changed: %q, %v", data, err)
 	}
 }

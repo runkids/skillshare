@@ -121,6 +121,14 @@ func TestDiscoverSkills_RootAndChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	dep := filepath.Join(repoPath, "node_modules", "pkg")
+	if err := os.MkdirAll(dep, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dep, "SKILL.md"), []byte("# Dependency"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
 	skills := discoverSkills(repoPath, true)
 	if len(skills) != 2 {
 		t.Fatalf("expected 2 skills, got %d", len(skills))
@@ -733,22 +741,32 @@ func TestExtractGitFatal(t *testing.T) {
 }
 
 func TestGitCommand_SetsEnv(t *testing.T) {
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
+	t.Setenv("LANG", "de_DE.UTF-8")
+
 	ctx := context.Background()
 	cmd := gitCommand(ctx, "version")
 
-	want := map[string]bool{
-		"GIT_TERMINAL_PROMPT=0": false,
-		"GIT_ASKPASS=":          false,
-		"SSH_ASKPASS=":          false,
+	want := map[string]string{
+		"LC_ALL":              "C",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GIT_ASKPASS":         "",
+		"SSH_ASKPASS":         "",
 	}
+	got := make(map[string]string, len(want))
 	for _, env := range cmd.Env {
-		if _, ok := want[env]; ok {
-			want[env] = true
+		k, v, ok := strings.Cut(env, "=")
+		if !ok {
+			continue
+		}
+		if _, tracked := want[k]; tracked {
+			got[k] = v
 		}
 	}
-	for k, found := range want {
-		if !found {
-			t.Errorf("gitCommand() missing env %q", k)
+	for k, wantVal := range want {
+		gotVal, found := got[k]
+		if !found || gotVal != wantVal {
+			t.Errorf("gitCommand() env %s = %q (found=%v), want %q", k, gotVal, found, wantVal)
 		}
 	}
 }
@@ -960,5 +978,20 @@ func TestDownloadErrorNamesSourceWithoutCredentials(t *testing.T) {
 		if !strings.HasPrefix(got, "could not download ") || !strings.Contains(got, "heygen-com/hyperframes") || strings.Contains(got, "s3cret") {
 			t.Errorf("downloadError(%q) = %q", raw, got)
 		}
+	}
+}
+
+func TestKeepInstalledShape_LegacyRootWithDependency(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"SKILL.md": "# Report", "node_modules/pkg/SKILL.md": "# Dependency", "README.md": "Other files",
+	})
+	entry := &MetadataEntry{FileHashes: map[string]string{"SKILL.md": "old"}}
+	if _, err := keepInstalledShape(entry, &Source{Type: SourceTypeGitHTTPS}, dir); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "SKILL.md" {
+		t.Fatalf("updated root contains %v, want only SKILL.md: %v", entries, err)
 	}
 }

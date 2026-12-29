@@ -69,7 +69,7 @@ skillshare analyze --fail-on error      # exit 1 when a skill has a lint error
 
 각 target은 도구가 실제로 보는 내용으로 측정합니다.
 
-- **merge / copy 모드** — target의 include/exclude와 `targets:` 필터를 통과한 source skills에서 `.skillignore`로 비활성화한 항목을 빼고, source에서 온 것이 아니라 원래 target 폴더에 있던 skills를 더한 것입니다(JSON에서 `local`로 표시). target 안의 숨김 폴더는 세지 않습니다. agent도 skills를 불러올 때 건너뛰기 때문이며, 예를 들어 Claude Code가 `.trash`에 두는 예전 복사본이 그렇습니다. skillshare가 관리하는 복사본과, Codex가 `~/.codex/skills`에 기본 skills를 설치하는 `.system` 폴더는 계속 셉니다. Claude target에서는 Claude Code가 claude.ai에서 `synced/<id>/skill-creator`로 동기화한 skill이 텍스트 출력과 dashboard에서 `skill-creator (claude.ai)`로 표시됩니다. JSON은 전체 `name`을 유지합니다.
+- **merge / copy 모드** — target의 include/exclude와 `targets:` 필터 및 이름 규칙을 통과한 source skills에서 `.skillignore`로 비활성화한 항목과 사용자나 다른 도구가 둔 것이 자리를 차지한 항목을 빼고(이전 이름으로 target에 남아 있는 skill은 셉니다), source에서 온 것이 아니라 원래 target 폴더에 있던 skills와, 사용자가 편집한 복사본을 더한 것입니다(둘 다 JSON에서 `local`로 표시). target 안의 숨김 폴더는 세지 않습니다. agent도 skills를 불러올 때 건너뛰기 때문이며, 예를 들어 Claude Code가 `.trash`에 두는 예전 복사본이 그렇습니다. skillshare가 관리하는 복사본과, Codex가 `~/.codex/skills`에 기본 skills를 설치하는 `.system` 폴더는 계속 셉니다. Claude target에서는 Claude Code가 claude.ai에서 `synced/<id>/skill-creator`로 동기화한 skill이 텍스트 출력과 dashboard에서 `skill-creator (claude.ai)`로 표시됩니다. JSON은 전체 `name`을 유지합니다.
 - **symlink 모드** — `.skillignore`로 제외한 skills를 포함한 source 폴더 전체(JSON에서 `disabled`로 표시). symlink 때문에 도구가 어차피 그 skills를 보기 때문입니다.
 
 ### Skill 품질 Lint
@@ -104,8 +104,8 @@ Claude Code, Codex, Pi, Oh My Pi(OMP) target의 경우 `analyze`는 지난 30일
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude가 skill을 로드하거나 사용자가 `/skill-name`을 입력함. 두 경우는 따로 집계됩니다 |
 | Codex | `~/.codex/sessions/` | Codex가 skill의 `SKILL.md`를 읽음 |
-| Pi | `~/.pi/agent/sessions/`와, `PI_CODING_AGENT_SESSION_DIR`이 가리키는 폴더(없으면 Pi 전역 `settings.json`의 절대 경로 또는 `~`로 시작하는 `sessionDir`) | Pi가 skill의 `SKILL.md`를 읽음 |
-| Oh My Pi | `~/.omp/agent/sessions/` 또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더 | OMP가 `skill://<name>` 또는 skill의 `SKILL.md`를 읽음. 서브에이전트 세션도 집계됩니다 |
+| Pi | `~/.pi/agent/sessions/`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 `sessions/`)와, `PI_CODING_AGENT_SESSION_DIR`이 가리키는 폴더(없으면 Pi 전역 `settings.json`의 절대 경로 또는 `~`로 시작하는 `sessionDir`) | Pi가 skill의 `SKILL.md`를 읽음 |
+| Oh My Pi | `~/.omp/agent/sessions/` 또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 `sessions/`(target 경로로 `~/.omp/agent/skills`가 저장된 경우 제외) | OMP가 `skill://<name>` 또는 skill의 `SKILL.md`를 읽음. 서브에이전트 세션도 집계됩니다 |
 
 `analyze`는 이 로그를 읽기만 합니다. hook을 설치하지 않고, 도구의 파일을 변경하지 않으며, 어디로도 아무것도 보내지 않습니다. 로그 파일 이름과 그 안에서 찾아낸 skill 폴더 및 시각을 skillshare의 cache 폴더(`usage/`)에 보관하므로, 다음 실행에서는 변경된 로그만 읽습니다. 이 폴더는 삭제해도 안전합니다. 두 번째 계정용 target은 자체 config 디렉터리에 있는 로그를 읽습니다.
 

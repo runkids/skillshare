@@ -152,7 +152,7 @@ func runProject(o projectOptions) error {
 			storage = projects.OriginShared
 		}
 		if _, scan := o.values["--scan"]; scan {
-			return runProjectScan(o, cfg, service, root, entry, storage, release, start)
+			return runProjectScan(o, service, root, entry, storage, release, start)
 		}
 		if _, exists := cfg.Projects[root]; create && exists {
 			// Adding the same project again is a no-op, so scripts can rerun it.
@@ -175,7 +175,7 @@ func runProject(o projectOptions) error {
 			}
 			result.Result = projects.Result{Item: &item, Expanded: cfg, Registration: "kept", Detach: &projects.DetachReport{}}
 		} else {
-			result.Result, opErr = service.Put(root, entry, projects.PutOptions{Create: create, DryRun: o.dryRun, Detach: true, Storage: storage})
+			result.Result, opErr = service.Put(root, entry, projects.PutOptions{Create: create, DryRun: o.dryRun, Detach: true, Force: o.force, Storage: storage})
 		}
 		if release != nil {
 			release()
@@ -183,15 +183,15 @@ func runProject(o projectOptions) error {
 		if opErr != nil {
 			changed := result.Detach != nil && (len(result.Detach.Removed) > 0 || len(result.Detach.CopiedBack) > 0)
 			if !changed {
-				return opErr
+				return projectSourceHint(opErr)
 			}
 			if !o.dryRun {
-				logProject(cfg, "project", o.action, root, "partial", opErr, start, nil)
+				logProject("project", o.action, root, "partial", opErr, start, nil)
 			}
 			return renderProjectResult(o, result, opErr, start)
 		}
 		if !o.dryRun && len(result.Affected) > 0 {
-			logProject(cfg, "project", o.action, root, "ok", nil, start, nil)
+			logProject("project", o.action, root, "ok", nil, start, nil)
 		}
 		if !o.sync {
 			// A sync adds the same warning.
@@ -212,7 +212,7 @@ func runProject(o projectOptions) error {
 			}
 			opErr = projectSyncError(synced, syncErr, o.dryRun)
 			if !o.dryRun {
-				logProject(cfg, "sync", "sync", root, projectSyncStatus(result, opErr), opErr, start, nil)
+				logProject("sync", "sync", root, projectSyncStatus(result, opErr), opErr, start, nil)
 			}
 		}
 	case "localize", "share":
@@ -228,7 +228,7 @@ func runProject(o projectOptions) error {
 			return opErr
 		}
 		if result.Registration == "updated" {
-			logProject(cfg, "project", o.action, root, "ok", nil, start, nil)
+			logProject("project", o.action, root, "ok", nil, start, nil)
 		}
 	case "sync":
 		item, err := service.Show(root)
@@ -242,26 +242,34 @@ func runProject(o projectOptions) error {
 		}
 		opErr = projectSyncError(result.Sync, opErr, o.dryRun)
 		if !o.dryRun {
-			logProject(cfg, "sync", "sync", root, projectSyncStatus(result, opErr), opErr, start, nil)
+			logProject("sync", "sync", root, projectSyncStatus(result, opErr), opErr, start, nil)
 		}
 		if opErr != nil && result.Sync == nil {
 			return opErr
 		}
 	case "remove":
-		result.Result, opErr = service.Remove(root, projects.RemoveOptions{DryRun: o.dryRun, Shared: o.shared})
+		result.Result, opErr = service.Remove(root, projects.RemoveOptions{DryRun: o.dryRun, Shared: o.shared, Force: o.force})
 		changed := result.Detach != nil && (len(result.Detach.Removed) > 0 || len(result.Detach.CopiedBack) > 0)
 		if opErr != nil && !changed {
-			return opErr
+			return projectSourceHint(opErr)
 		}
 		if !o.dryRun && (opErr == nil || changed) {
 			status := "ok"
 			if opErr != nil {
 				status = "partial"
 			}
-			logProject(cfg, "project", "remove", root, status, opErr, start, map[string]any{"shared": o.shared})
+			logProject("project", "remove", root, status, opErr, start, map[string]any{"shared": o.shared})
 		}
 	}
 	return renderProjectResult(o, result, opErr, start)
+}
+
+// projectSourceHint adds what to do about links whose source is not available.
+func projectSourceHint(err error) error {
+	if errors.Is(err, ssync.ErrSourceUnavailable) {
+		return fmt.Errorf("%w. Make the skills there available again (or delete an empty folder in the source that you no longer use), or use --force to remove the links anyway", err)
+	}
+	return err
 }
 
 func patchProject(entry config.ManagedProject, o projectOptions) (config.ManagedProject, error) {
@@ -400,7 +408,7 @@ func projectSyncStatus(result projectResult, err error) string {
 }
 
 // extra adds action-specific args, such as whether a remove also dropped config.yaml's copy.
-func logProject(cfg *config.Config, command, action, root, status string, err error, start time.Time, extra map[string]any) {
+func logProject(command, action, root, status string, err error, start time.Time, extra map[string]any) {
 	if action == "edit" {
 		action = "update"
 	}
@@ -410,9 +418,5 @@ func logProject(cfg *config.Config, command, action, root, status string, err er
 	if err != nil {
 		e.Message = err.Error()
 	}
-	limit := config.DefaultLogMaxEntries
-	if cfg.Log.MaxEntries != nil && *cfg.Log.MaxEntries >= 0 {
-		limit = *cfg.Log.MaxEntries
-	}
-	_ = oplog.WriteWithLimit(config.ReadOnlyConfigPath(), oplog.OpsFile, e, limit)
+	_ = oplog.Write(config.ReadOnlyConfigPath(), oplog.OpsFile, e)
 }

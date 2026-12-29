@@ -77,8 +77,8 @@ skillshare 會使用 `__`（雙底線）作為分隔符，將資料夾路徑轉�
 - `list` 與 `sync` 會探索任意深度的巢狀 Skills
 - `check` 與 `update` 也能處理巢狀 Skills
 
-:::note Agents 不支援巢狀結構
-本頁討論的是如何組織 **Skills**。Agents 一律是直接放在 `~/.config/skillshare/agents/`（Project mode 中則是 `.skillshare/agents/`）底下的單一 `.md` 檔案 — 它們不支援資料夾巢狀化或自動攤平。若要組織 Agents，請使用命名慣例（例如 `frontend-reviewer.md`、`backend-auditor.md`）以及 `.agentignore` pattern。
+:::note 巢狀 Agent
+Agent 可放在子目錄。逐檔同步會將 `team/guide.md` 對應到 `team__guide.md`。若兩個選取的 Agent 對應到同一個輸出檔案，該目標的 Agent 同步會停止。請將其中一個檔案改名，或用 `targets` 分別指定不同工具。整個目錄的符號連結會保留原始路徑。
 :::
 
 ---

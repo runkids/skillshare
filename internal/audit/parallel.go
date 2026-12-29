@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"fmt"
 	"runtime"
 	"sync"
 	"time"
@@ -45,6 +46,7 @@ func ParallelScan(skills []SkillInput, projectRoot string, onDone func(), regist
 		return outputs
 	}
 
+	stores := newMetaStores()
 	sem := make(chan struct{}, workerCount())
 	var wg sync.WaitGroup
 
@@ -64,18 +66,15 @@ func ParallelScan(skills []SkillInput, projectRoot string, onDone func(), regist
 				} else {
 					res, err = ScanFile(input.Path)
 				}
-			} else if registry != nil {
-				if projectRoot != "" {
-					res, err = ScanSkillFilteredForProject(input.Path, projectRoot, registry, follow...)
+			} else if projectRoot != "" {
+				var rules []rule
+				if rules, err = RulesWithProject(projectRoot); err != nil {
+					err = fmt.Errorf("load project rules: %w", err)
 				} else {
-					res, err = ScanSkillFiltered(input.Path, registry, follow...)
+					res, err = scanSkillInRun(stores, input.Path, nil, rules, disabledIDsForProject(projectRoot), registry, follow...)
 				}
 			} else {
-				if projectRoot != "" {
-					res, err = ScanSkillForProject(input.Path, projectRoot, follow...)
-				} else {
-					res, err = scanSkillImpl(input.Path, nil, nil, disabledIDsGlobal(), nil, follow...)
-				}
+				res, err = scanSkillInRun(stores, input.Path, nil, nil, disabledIDsGlobal(), registry, follow...)
 			}
 			outputs[idx] = ScanOutput{
 				Result:  res,

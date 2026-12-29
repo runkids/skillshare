@@ -74,6 +74,28 @@ func TestResolvePolicy_CLIOverridesConfig(t *testing.T) {
 	}
 }
 
+// init writes block_threshold: CRITICAL, which must not turn --profile strict
+// off. A profile never loosens what the config file asks for.
+func TestResolvePolicy_CLIProfileTightensConfigThreshold(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		in   PolicyInputs
+		want string
+	}{
+		{"strict over init's threshold", PolicyInputs{Profile: "strict", ConfigThreshold: SeverityCritical}, SeverityHigh},
+		{"strict keeps a stricter config", PolicyInputs{Profile: "strict", ConfigThreshold: SeverityMedium}, SeverityMedium},
+		{"permissive keeps a stricter config", PolicyInputs{Profile: "permissive", ConfigThreshold: SeverityHigh}, SeverityHigh},
+		{"explicit threshold wins", PolicyInputs{Profile: "strict", Threshold: SeverityCritical, ConfigThreshold: SeverityMedium}, SeverityCritical},
+		{"config profile keeps config threshold", PolicyInputs{ConfigProfile: "strict", ConfigThreshold: SeverityCritical}, SeverityCritical},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ResolvePolicy(tt.in).Threshold; got != tt.want {
+				t.Errorf("threshold = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestResolvePolicy_InvalidProfileFallsBack(t *testing.T) {
 	p := ResolvePolicy(PolicyInputs{Profile: "bogus"})
 	if p.Profile != ProfileDefault {
