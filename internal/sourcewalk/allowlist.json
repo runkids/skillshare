@@ -305,6 +305,14 @@
   },
   {
     "file": "internal/backup/backup.go",
+    "function": "CheckReadable",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath",
+    "reason": "target",
+    "note": "Check backup input permissions during forced previews without following child links"
+  },
+  {
+    "file": "internal/backup/backup.go",
     "function": "HasLocalContent",
     "callee": "filepath.WalkDir",
     "root": "targetPath + string(filepath.Separator)",

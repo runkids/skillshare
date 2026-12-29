@@ -516,3 +516,17 @@ func TestSync_TargetNamingStandardCopy_KeptOldNameStaysWithItsSkill(t *testing.T
 		t.Fatalf("b__dev holds %q, want b/dev", got)
 	}
 }
+
+func TestSync_SharedCopyPreviewCountsChangesOnce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	cfg := "source: " + sb.SourcePath + "\nmode: copy\ntargets:\n  claude:\n    path: " + target + "\n  codex:\n    path: " + target + "\n"
+	sb.WriteConfig(cfg)
+	sb.CreateNestedSkill("frontend/dev", map[string]string{"SKILL.md": "---\nname: dev\n---\n# Dev"})
+	checkNamingPreview(t, sb, target)
+	sb.WriteConfig(cfg + "target_naming: standard\n")
+	checkNamingPreview(t, sb, target)
+	sb.WriteFile(filepath.Join(sb.SourcePath, "frontend", "dev", "extra.md"), "updated")
+	checkNamingPreview(t, sb, target)
+}
