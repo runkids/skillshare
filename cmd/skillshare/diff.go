@@ -17,7 +17,6 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
-	"skillshare/internal/textdiff"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
 )
@@ -180,6 +179,7 @@ type copyDiffEntry struct {
 	// copyIgnore holds a copy-mode target's ignore patterns, so the file
 	// diff leaves out source files sync does not copy.
 	copyIgnore []string
+	copyName   string
 }
 
 // ensureFiles lazily populates file-level diffs on first access.
@@ -191,7 +191,7 @@ func (e *copyDiffEntry) ensureFiles() {
 	if e.srcDir == "" && e.dstDir == "" {
 		return
 	}
-	e.files = sync.DiffFiles(e.srcDir, e.dstDir, e.copyIgnore)
+	e.files, _ = sync.DiffFiles(e.srcDir, e.dstDir, e.copyName, e.copyIgnore)
 }
 
 // label is the item's name, plus the old name a kept skill stays at.
@@ -706,8 +706,13 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		}
 	}
 	if mode == "copy" {
+		copyNames := make(map[string]string, len(resolution.Skills))
+		for _, resolved := range resolution.Skills {
+			copyNames[resolved.TargetName] = resolved.CopyName()
+		}
 		for i := range r.items {
 			r.items[i].copyIgnore = ignorePatterns
+			r.items[i].copyName = copyNames[r.items[i].name]
 		}
 	}
 
@@ -1397,7 +1402,7 @@ func renderDiffGroup(r targetDiffResult, opts diffRenderOpts, next *diffNext, wi
 				if f.Action != "modify" || item.srcDir == "" {
 					continue
 				}
-				diffText := textdiff.Files(filepath.Join(item.dstDir, f.RelPath), filepath.Join(item.srcDir, f.RelPath))
+				diffText := f.Patch(item.srcDir, item.dstDir)
 				if diffText == "" {
 					continue
 				}
