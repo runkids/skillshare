@@ -748,12 +748,14 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 			f.forgetBlockMode()
 		}
 	}()
-	if block, err := f.detachingBlock(); err != nil {
+	mode, err := f.detachMode()
+	if err != nil {
 		return false, err
-	} else if block {
+	}
+	if isContentBlockMode(mode) {
 		return restoreExtraBlock(f)
 	}
-	if f.Mode == "import" {
+	if mode == "import" {
 		return restoreExtraImport(f)
 	}
 
@@ -783,33 +785,39 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	return true, putBackExtraRestorePoint(f.Target)
 }
 
-// detachingBlock also detects a block left by a refused switch to import.
-// Only the sibling still managing a shared block may remove it.
-func (f ExtraFile) detachingBlock() (bool, error) {
-	blockMode := isContentBlockMode(f.Mode)
+// detachMode recognizes content left by a mode change before sync. Preserve
+// block mode when nothing matches: a sibling may own the file's restore point.
+func (f ExtraFile) detachMode() (string, error) {
 	linked := utils.IsSymlinkOrJunction(f.Target)
-	if !linked && f.Mode != "import" || linked && f.isOurLink() {
-		return blockMode, nil
+	if linked && f.isOurLink() {
+		return f.Mode, nil
 	}
 	info, err := os.Stat(f.Target)
 	if os.IsNotExist(err) || err == nil && !info.Mode().IsRegular() {
-		return blockMode, nil
+		return f.Mode, nil
 	}
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	data, err := os.ReadFile(f.Target)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
-	if err != nil || block == nil || !blockMode && f.siblingKeepsBlock(*block) {
-		return blockMode, err
+	content := string(data)
+	block, err := f.findContentBlock(strings.Split(content, "\n"))
+	if err != nil {
+		return "", err
 	}
-	if linked && block.edited() {
-		return false, f.editedBlockError()
+	if block != nil && (isContentBlockMode(f.Mode) || !f.siblingKeepsBlock(*block)) {
+		if linked && block.edited() {
+			return "", f.editedBlockError()
+		}
+		return "append", nil
 	}
-	return true, nil
+	if _, found := f.removeUnsharedImports(content); found {
+		return "import", nil
+	}
+	return f.Mode, nil
 }
 
 // extraRestoreOwnership shares restore's removal and drift decisions with preview.
