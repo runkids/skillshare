@@ -416,6 +416,13 @@ Next
 
 透過 uv、pipx 或 pip 安裝時，Next 行顯示對應安裝工具的指令，例如 `uv tool upgrade skillshare-cli`。
 
+## 結束代碼
+
+| 條件 | 結束代碼 |
+|-----------|-----------|
+| 所有檢查通過（或只有警告） | `0` |
+| 任一檢查為 `error` 狀態 | `1` |
+
 ## JSON 輸出
 
 全域模式會警告 `config.yaml` 中無法辨識的鍵。例如，請將 `targets.claude.skills.excludes` 改成 `targets.claude.skills.exclude`。拼錯的鍵不會生效，同步時仍可能複製或連結原本要排除的技能。JSON 檢查項目為 `config_unknown_keys`。
@@ -445,13 +452,6 @@ skillshare doctor --json
 部分警告類檢查（例如 `shared_target_paths`、`cross_target_discovery`）還會包含一個可選的 `suggestions` 陣列，提供可執行的補救步驟。若無建議可提供，此欄位會省略。
 
 `cross_target_discovery` 還會在可選的 `overlaps` 陣列列出重疊，每個目標額外讀取的資料夾一項：`scanner`、寫入方 `targets`、`path`、從那裡載入的 `skills`、無法判斷時的 `unknown`、關掉 scanner 的 Skills 同步也不會少 skill 時的 `turn_off_skills`，以及能用環境變數讓工具略過該資料夾時的 `skip_var`。`details` 的最後幾行逐項描述同樣的重疊。
-
-### 結束代碼
-
-| 條件 | 結束代碼 |
-|-----------|-----------|
-| 所有檢查通過（或只有警告） | `0` |
-| 任一檢查為 `error` 狀態 | `1` |
 
 ### CI 範例
 

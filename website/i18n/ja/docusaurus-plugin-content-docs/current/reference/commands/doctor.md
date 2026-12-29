@@ -416,6 +416,13 @@ Next
 
 uv、pipx、pip でインストールした場合、Next 行は `uv tool upgrade skillshare-cli` のようなインストーラーのコマンドになります。
 
+## 終了コード
+
+| 状態 | 終了コード |
+|-----------|-----------|
+| すべてのチェックが合格（または警告のみ） | `0` |
+| いずれかのチェックが `error` ステータス | `1` |
+
 ## JSON 出力
 
 グローバルモードでは、`config.yaml` 内の不明なキーに警告が表示されます。例えば `targets.claude.skills.excludes` は `targets.claude.skills.exclude` に修正してください。誤記したキーは無視され、除外したいスキルが同期時にコピーまたはリンクされることがあります。JSON のチェック名は `config_unknown_keys` です。
@@ -445,13 +452,6 @@ skillshare doctor --json
 一部の warning チェック（例: `shared_target_paths`、`cross_target_discovery`）には、実行可能な改善手順を示す任意の `suggestions` 配列も含まれます。提案することがない場合、このフィールドは省略されます。
 
 `cross_target_discovery` は、重なりを任意の `overlaps` 配列にも並べます。ターゲットが追加で読むフォルダーごとに 1 件で、`scanner`、書き込む側の `targets`、`path`、そこから読み込む `skills`、それが判別できないときの `unknown`、scanner の Skills の同期をオフにしても skill が欠けないときの `turn_off_skills`、環境変数でツールがそのフォルダーを読まなくなるときの `skip_var` を持ちます。`details` の末尾の行は、同じ重なりを 1 件ずつ説明します。
-
-### 終了コード
-
-| 状態 | 終了コード |
-|-----------|-----------|
-| すべてのチェックが合格（または警告のみ） | `0` |
-| いずれかのチェックが `error` ステータス | `1` |
 
 ### CI での例
 
