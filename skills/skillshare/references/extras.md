@@ -43,7 +43,7 @@ skillshare extras init rules --no-tui ... # Skip prompts
 | `--no-tui` | Skip interactive prompts |
 | `-p` / `-g` | Force project / global mode |
 
-`extras init` writes config only: it does not create the source file or sync. The interactive prompts ask Folder or Single file after the name.
+`extras init` saves the configuration and creates the source directory if needed. It does not create the source file or run sync. For a folder extra, it shows the resolved source directory. The interactive prompts ask Folder or Single file after the name.
 
 ## Existing extras
 

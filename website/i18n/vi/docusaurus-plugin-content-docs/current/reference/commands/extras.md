@@ -198,7 +198,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` chỉ ghi cấu hình. Nó không tạo file source và không sync. Đối với một extra một file, nó in các đường dẫn file source và target đầy đủ:
+`extras init` lưu cấu hình và tạo thư mục nguồn nếu cần. Lệnh này không tạo file nguồn hay chạy sync. Với thư mục, lệnh hiển thị đường dẫn nguồn thực tế. Với một file, lệnh in đường dẫn đầy đủ của file nguồn và file đích.
 
 ```
   Source    ~/dotfiles/prompts/system.md

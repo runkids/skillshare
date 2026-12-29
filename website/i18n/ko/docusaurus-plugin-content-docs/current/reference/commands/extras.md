@@ -139,7 +139,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init`는 config만 작성합니다. source 파일을 만들지 않으며 동기화하지도 않습니다. single-file extra의 경우 source와 target 파일의 전체 경로를 출력합니다:
+`extras init`는 설정을 저장하고 필요한 경우 소스 디렉터리를 만듭니다. 소스 파일을 만들거나 동기화하지는 않습니다. 폴더의 경우 실제 소스 디렉터리를 표시하고, 단일 파일의 경우 소스 및 대상 파일의 전체 경로를 표시합니다.
 
 ```
   Source    ~/dotfiles/prompts/system.md
