@@ -416,6 +416,13 @@ Next
 
 uv, pipx 또는 pip으로 설치했다면 Next 줄에 `uv tool upgrade skillshare-cli`처럼 해당 설치 도구의 명령이 표시됩니다.
 
+## Exit Codes
+
+| 조건 | Exit Code |
+|-----------|-----------|
+| 모든 검사 통과 (또는 warning만 있음) | `0` |
+| `error` 상태인 검사가 있음 | `1` |
+
 ## JSON 출력
 
 CI 파이프라인과 자동화를 위한 기계 판독 가능한 출력에는 `--json`을 사용하십시오:
@@ -443,13 +450,6 @@ skillshare doctor --json
 일부 warning 검사(예: `shared_target_paths`, `cross_target_discovery`)에는 실행 가능한 해결 단계를 담은 선택적 `suggestions` 배열도 포함됩니다. 제안할 내용이 없으면 이 필드는 생략됩니다.
 
 `cross_target_discovery`는 겹침을 선택적 `overlaps` 배열에도 나열합니다. 대상이 추가로 읽는 폴더마다 한 항목이며, `scanner`, 쓰는 쪽 `targets`, `path`, 거기서 불러오는 `skills`, 그것을 알 수 없을 때의 `unknown`, scanner의 Skills 동기화를 꺼도 skill이 빠지지 않을 때의 `turn_off_skills`, 환경 변수로 도구가 그 폴더를 건너뛸 때의 `skip_var`를 담습니다. `details`의 마지막 줄들은 같은 겹침을 하나씩 설명합니다.
-
-### Exit Codes
-
-| 조건 | Exit Code |
-|-----------|-----------|
-| 모든 검사 통과 (또는 warning만 있음) | `0` |
-| `error` 상태인 검사가 있음 | `1` |
 
 ### CI 예시
 

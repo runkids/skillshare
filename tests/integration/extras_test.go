@@ -818,7 +818,7 @@ extras:
 
 	result := sb.RunCLI("doctor", "-g")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	// Doctor should report the missing extras source.
 	result.AssertAnyOutputContains(t, "rules")
 	result.AssertAnyOutputContains(t, "missing")
@@ -1512,7 +1512,7 @@ func TestExtrasDoctor_WithCustomSource(t *testing.T) {
 
 	result := sb.RunCLI("doctor", "-g")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	// Doctor should mention the custom path in its extras check.
 	result.AssertAnyOutputContains(t, "rules")
 	result.AssertAnyOutputContains(t, "missing")

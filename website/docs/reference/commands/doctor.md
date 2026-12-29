@@ -422,6 +422,13 @@ A `nix profile` install gets `nix profile upgrade skillshare` as its Next line. 
 
 A uv, pipx or pip install gets its installer's command as its Next line, such as `uv tool upgrade skillshare-cli`.
 
+## Exit Codes
+
+| Condition | Exit Code |
+|-----------|-----------|
+| All checks pass (or warnings only) | `0` |
+| Any check has `error` status | `1` |
+
 ## JSON Output
 
 Use `--json` for machine-readable output in CI pipelines and automation:
@@ -449,13 +456,6 @@ Check statuses: `pass`, `warning`, `error`, `info`. The `info` status is used fo
 Some warning checks (e.g. `shared_target_paths`, `cross_target_discovery`) also include an optional `suggestions` array with actionable remediation steps. The field is omitted when there is nothing to suggest.
 
 `cross_target_discovery` also lists its overlaps in an optional `overlaps` array, one entry per folder a target also reads: `scanner`, the writers in `targets`, `path`, the `skills` it loads from there, `unknown` when those cannot be told, `turn_off_skills` when turning the scanner's skill sync off loses none of its skills, and `skip_var` when an environment variable makes its tool skip the folder. Its last `details` lines describe the same overlaps, one each.
-
-### Exit Codes
-
-| Condition | Exit Code |
-|-----------|-----------|
-| All checks pass (or warnings only) | `0` |
-| Any check has `error` status | `1` |
 
 ### CI Example
 
