@@ -75,11 +75,16 @@ func BuildIndex(sourcePath string, full bool, auditSkills bool, walk ...sourcewa
 			Name: filepath.Base(d.SourcePath),
 		}
 
-		// Determine source: prefer entry.Source (remote origin), fallback to relPath.
-		source := d.RelPath
+		// Determine source: prefer entry.Source (remote origin or absolute local
+		// path), fallback to the skill's own path, which readers resolve against
+		// sourcePath.
+		source := localSource(d.RelPath)
 		if entry := store.GetByPath(d.RelPath); entry != nil {
 			if entry.Source != "" {
-				source = install.RecordedSourceString(entry, install.ParseOptions{})
+				recorded := install.RecordedSourceString(entry, install.ParseOptions{})
+				if !isRelativeLocalSource(recorded) {
+					source = recorded
+				}
 			}
 			if full {
 				item.Type = entry.Type
@@ -153,6 +158,26 @@ func BuildIndex(sourcePath string, full bool, auditSkills bool, walk ...sourcewa
 	}, nil
 }
 
+// localSource names a skill by its path in the source folder. In team.one/skill
+// the first folder reads as a host unless the path starts with "./".
+func localSource(relPath string) string {
+	if first, _, nested := strings.Cut(relPath, "/"); nested && strings.Contains(first, ".") {
+		return "./" + relPath
+	}
+	return relPath
+}
+
+// isRelativeLocalSource reports whether an install recorded a path relative to
+// the folder it ran in, such as ./vendor/guide. Only that folder can resolve it.
+func isRelativeLocalSource(recorded string) bool {
+	for _, prefix := range []string{"./", "../", `.\`, `..\`} {
+		if strings.HasPrefix(recorded, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // WriteIndex writes the index JSON to a file with stable pretty formatting.
 func WriteIndex(path string, idx *Index) error {
 	if idx == nil {
@@ -169,6 +194,34 @@ func WriteIndex(path string, idx *Index) error {
 	return os.WriteFile(path, data, 0644)
 }
 
+func frontmatterFieldFold(fm map[string]any, key string) (any, bool) {
+	if val, ok := fm[key]; ok {
+		return val, true
+	}
+	for k, v := range fm {
+		if strings.EqualFold(k, key) {
+			return v, true
+		}
+	}
+	return nil, false
+}
+
+func splitCommaTags(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	tags := make([]string, 0, len(parts))
+	for _, p := range parts {
+		t := strings.Trim(strings.TrimSpace(p), `"'`)
+		if t != "" {
+			tags = append(tags, t)
+		}
+	}
+	return tags
+}
+
 // readSkillTags extracts the root tags from SKILL.md frontmatter, for the index
 // and for drafts. It accepts comma-separated values (tags: git, workflow) and a
 // YAML list. Tags under metadata are custom data and are not read.
@@ -177,18 +230,27 @@ func readSkillTags(skillPath string) []string {
 	if err != nil {
 		return nil
 	}
-	// A list needs the decoded block. Every other form, and frontmatter YAML
-	// rejects, goes through the line scan below.
+	// Decode valid YAML frontmatter first so inline comments, quotes, and YAML
+	// lists are parsed accurately. Malformed frontmatter falls back to the line
+	// scan below.
 	if fm, err := utils.ParseFrontmatterMap(data); err == nil {
-		if list, ok := fm["tags"].([]any); ok {
+		raw, ok := frontmatterFieldFold(fm, "tags")
+		if !ok || raw == nil {
+			return nil
+		}
+		switch v := raw.(type) {
+		case []any:
 			var tags []string
-			for _, item := range list {
+			for _, item := range v {
 				if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
 					tags = append(tags, strings.TrimSpace(s))
 				}
 			}
 			return tags
+		case string:
+			return splitCommaTags(v)
 		}
+		// Anything else, such as the number 1.10, is read as written below.
 	}
 	lines := strings.Split(utils.TrimBOM(string(data)), "\n")
 	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
@@ -210,18 +272,7 @@ func readSkillTags(skillPath string) []string {
 			if strings.HasPrefix(raw, "[") && strings.HasSuffix(raw, "]") {
 				raw = raw[1 : len(raw)-1]
 			}
-			if raw == "" {
-				return nil
-			}
-			parts := strings.Split(raw, ",")
-			tags := make([]string, 0, len(parts))
-			for _, p := range parts {
-				t := strings.Trim(strings.TrimSpace(p), `"'`)
-				if t != "" {
-					tags = append(tags, t)
-				}
-			}
-			return tags
+			return splitCommaTags(raw)
 		}
 	}
 	return nil
@@ -232,6 +283,19 @@ func readSkillDescription(skillPath string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(skillPath, "SKILL.md"))
 	if err != nil {
 		return "", err
+	}
+	// Decode valid YAML frontmatter first so block scalars (|, |-, >, >-) and
+	// inline comments are handled according to YAML rules.
+	if fm, err := utils.ParseFrontmatterMap(data); err == nil {
+		raw, ok := frontmatterFieldFold(fm, "description")
+		if !ok || raw == nil {
+			return "", nil
+		}
+		if s, ok := raw.(string); ok {
+			// One line, as the search results show it.
+			return strings.Join(strings.Fields(s), " "), nil
+		}
+		// Anything else, such as the number 1.10, is read as written below.
 	}
 	lines := strings.Split(utils.TrimBOM(string(data)), "\n")
 	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
@@ -249,9 +313,8 @@ func readSkillDescription(skillPath string) (string, error) {
 		if strings.HasPrefix(strings.ToLower(line), "description:") {
 			desc := strings.TrimSpace(line[len("description:"):])
 			desc = strings.Trim(desc, `"'`)
-			// Skip YAML block scalar indicators (| or >).
 			if desc == "|" || desc == ">" || desc == "|+" || desc == "|-" || desc == ">+" || desc == ">-" {
-				return "", nil
+				return utils.ParseFrontmatterField(filepath.Join(skillPath, "SKILL.md"), "description"), nil
 			}
 			return desc, nil
 		}

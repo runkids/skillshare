@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, Package } from 'lucide-react';
 import AgentTile from '../AgentTile';
+import Reveal from '../Reveal';
 import Tooltip from '../Tooltip';
 import { byPlugin, type PluginRun } from '../../api/plugins';
 import { useT } from '../../i18n';
@@ -109,10 +110,13 @@ export function UnchangedRuns({
         <span>
           {t('plugins.outcome.unchanged')} · {runs.length}
         </span>
-        <ChevronDown size={14} className={`ml-auto shrink-0 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown
+          size={14}
+          className={`ml-auto shrink-0 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+        />
       </button>
-      {open &&
-        parts.map((part) => (
+      <Reveal open={open}>
+        {parts.map((part) => (
           <div key={part.key} className="flex flex-col pt-2">
             <div className="pb-1 text-[11px] font-semibold text-ink-3">{part.title}</div>
             {part.rows.map((g) => (
@@ -133,6 +137,7 @@ export function UnchangedRuns({
             ))}
           </div>
         ))}
+      </Reveal>
     </div>
   );
 }

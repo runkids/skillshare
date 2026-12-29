@@ -123,54 +123,20 @@ func repoSourceForConfigGroup(src *Source) Source {
 // single sparse clone naming every folder of the group, as the single-skill
 // path does for one folder. Cloning the whole repository instead made two
 // skills of a large repo far slower than installing each alone (#1386).
-// Any sparse failure (unsupported git, missing folder, links or submodules
-// reaching outside the fetched folders) falls back to the whole-repo clone,
-// so grouping never installs less than it did before.
+// Any sparse failure (unsupported git, links or submodules reaching outside
+// the fetched folders) falls back to the whole-repo clone, so grouping never
+// installs less than it did before. A missing folder is left to the
+// single-skill install, which words the error.
 func discoverConfigGroup(group configSkillGroup, onProgress ProgressCallback) (*DiscoveryResult, error) {
 	repoSource := repoSourceForConfigGroup(group.skills[0].source)
-	if !gitSupportsSparseCheckout() {
-		return DiscoverFromGitWithProgress(&repoSource, onProgress)
-	}
 	subdirs := make([]string, 0, len(group.skills))
 	for _, e := range group.skills {
 		subdirs = append(subdirs, e.source.Subdir)
 	}
-	tempDir, err := os.MkdirTemp("", "skillshare-discover-*")
-	if err != nil {
-		return DiscoverFromGitWithProgress(&repoSource, onProgress)
+	if discovery, ok := discoverFolders(&repoSource, subdirs, nil, onProgress); ok {
+		return discovery, nil
 	}
-	repoPath := filepath.Join(tempDir, "repo")
-	src := group.skills[0].source
-	sparseErr := sparseCloneSubdirs(src.CloneURL, subdirs, repoPath, src.ref(), src.authEnv(), onProgress)
-	if sparseErr == nil {
-		for _, subdir := range subdirs {
-			if sparseErr = sparseLinksFetched(repoPath, subdir, src.authEnv()); sparseErr != nil {
-				break
-			}
-			if sparseErr = submoduleError(repoPath, subdir, src.authEnv()); sparseErr != nil {
-				break
-			}
-			if info, statErr := os.Stat(filepath.Join(repoPath, filepath.FromSlash(subdir))); statErr != nil || !info.IsDir() {
-				sparseErr = fmt.Errorf("subdirectory %s missing after sparse checkout", subdir)
-				break
-			}
-		}
-	}
-	if sparseErr != nil {
-		cleanupTempRepo(tempDir)
-		return DiscoverFromGitWithProgress(&repoSource, onProgress)
-	}
-	repoSource.recordCommit(repoPath)
-	skills := discoverSkillsIn(repoPath, repoPath, true)
-	applySkillInstallNames(skills, repoPath, repoSource.Name)
-	commitHash, _ := getGitCommit(repoPath)
-	return &DiscoveryResult{
-		RepoPath:   tempDir,
-		Skills:     skills,
-		Source:     &repoSource,
-		CommitHash: commitHash,
-		Warnings:   SubmoduleWarnings(repoPath, src.authEnv()),
-	}, nil
+	return DiscoverFromGitWithProgress(&repoSource, onProgress)
 }
 
 // matchDiscoveredSkillBySubdir finds a SkillInfo in the discovery result that
@@ -273,6 +239,19 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	store := LoadMetadataOrNew(sourcePath)
+	// A copy that came with the project from Git is the team's: it has no record
+	// here, or one from before the last pull.
+	skipCommitted := func(name string) bool {
+		if opts.Committed == nil || !opts.Committed(name) {
+			return false
+		}
+		result.Skipped++
+		result.SkippedSkills = append(result.SkippedSkills, name)
+		if !opts.Quiet {
+			ui.StepDone(name, "skipped (its files are committed)")
+		}
+		return true
+	}
 	sources := map[string]string{}
 	declined := false // the answer to the last audit question
 	refused := false  // the user declined some skill
@@ -337,11 +316,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			fresh = IsUnrecordedFolder(destPath, entry, skill.Tracked)
 			if fresh && !opts.Force {
+				if skipCommitted(at) {
+					continue
+				}
 				fail(displayName, ErrUnrecordedFolder)
 				continue
 			}
 			// relockGitRepo checks a Git checkout, and tells edits from commits.
 			if !fresh && !opts.Force && !IsGitRepo(destPath) && entry.LocallyModified(destPath, opts.SourceFollow) {
+				if skipCommitted(at) {
+					continue
+				}
 				fail(displayName, errLocalChanges)
 				continue
 			}
@@ -532,7 +517,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 
 			if groupDir != "" {
-				if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
+				if err := sourcefs.EnsureDirIn(sourcePath, groupDir, opts.DryRun, opts.SourceFollow); err != nil {
 					fail(displayName, fmt.Errorf("failed to create group directory: %w", err))
 					continue
 				}
@@ -728,7 +713,7 @@ func installPlainFromConfig(
 
 	// Ensure group directory exists.
 	if groupDir != "" {
-		if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
+		if err := sourcefs.EnsureDirIn(sourcePath, groupDir, opts.DryRun, opts.SourceFollow); err != nil {
 			return fmt.Errorf("failed to create group directory: %w", err)
 		}
 	}

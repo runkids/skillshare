@@ -207,6 +207,10 @@ Backup 범위가 `.gitignore` 및 `ignore:`와 어떻게 다른지는 [Backups &
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
+
 ## Git Errors
 
 ### `Could not read from remote repository`
@@ -674,7 +678,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** `skillshare sync`, `skillshare sync agents` 또는 `skillshare project add`, `edit`, `sync`를 실행했는데, 하나 이상의 Target이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 나열된 Target뿐이며, 다른 Target은 건너뜁니다.
+**Cause:** `skillshare sync --all`, `skillshare sync agents` 또는 `skillshare project add`, `edit`, `sync`를 실행했는데, 하나 이상의 Target이 agents 디렉터리를 정의하지 않았습니다. 내장 agent 경로를 가진 것은 [Agents — Supported Targets](/docs/understand/agents#supported-targets)에 나열된 Target뿐이며, 다른 Target은 건너뜁니다.
 
 **Solutions:**
 

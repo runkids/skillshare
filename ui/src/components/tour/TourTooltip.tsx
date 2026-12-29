@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useT } from '../../i18n';
 import Button from '../Button';
+import FocusTrap from '../FocusTrap';
 import { useTour } from './TourProvider';
 
 const MAX_WIDTH = 320;
@@ -12,7 +12,6 @@ export default function TourTooltip() {
   const t = useT();
   const { isActive, currentStep, steps, targetRect, isWaiting, nextStep, prevStep, skipTour } =
     useTour();
-  const focusRef = useFocusTrap(isActive && !isWaiting && !!targetRect);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [isMobile, setIsMobile] = useState(false);
@@ -109,7 +108,7 @@ export default function TourTooltip() {
   })();
 
   const content = (
-    <div ref={focusRef}>
+    <div>
       <p className="mb-1 text-[15px] font-semibold text-ink">{title}</p>
       <p className="mb-3 text-[13px] leading-relaxed text-ink-2">
         {t(`tour.steps.${step.id}.${step.empty ? 'emptyDescription' : 'description'}`)}
@@ -142,31 +141,33 @@ export default function TourTooltip() {
 
   if (isMobile) {
     return (
-      <div
-        key={currentStep}
-        ref={tooltipRef}
-        className="ss-box fixed bottom-0 left-0 right-0 z-[70] !rounded-none !p-4 animate-fade-in"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Tour step ${currentStep + 1} of ${steps.length}: ${title}`}
-      >
-        {content}
-      </div>
+      <FocusTrap key={currentStep} inside={tooltipRef}>
+        <div
+          ref={tooltipRef}
+          className="ss-box fixed bottom-0 left-0 right-0 z-[70] !rounded-none !p-4 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Tour step ${currentStep + 1} of ${steps.length}: ${title}`}
+        >
+          {content}
+        </div>
+      </FocusTrap>
     );
   }
 
   return (
-    <div
-      key={currentStep}
-      ref={tooltipRef}
-      className="ss-box fixed z-[70] !p-4 animate-fade-in"
-      style={{ top: pos.top, left: pos.left, maxWidth: MAX_WIDTH }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Tour step ${currentStep + 1} of ${steps.length}: ${title}`}
-    >
-      <div style={arrowStyle} />
-      {content}
-    </div>
+    <FocusTrap key={currentStep} inside={tooltipRef}>
+      <div
+        ref={tooltipRef}
+        className="ss-box fixed z-[70] !p-4 animate-fade-in"
+        style={{ top: pos.top, left: pos.left, maxWidth: MAX_WIDTH }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Tour step ${currentStep + 1} of ${steps.length}: ${title}`}
+      >
+        <div style={arrowStyle} />
+        {content}
+      </div>
+    </FocusTrap>
   );
 }

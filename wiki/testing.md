@@ -77,7 +77,7 @@ services:
     image: skillshare_devcontainer-skillshare-devcontainer:latest
     working_dir: /workspace
     command: sleep infinity
-    environment: { HOME: /home/developer, GOCACHE: /go/build-cache }
+    environment: { HOME: /home/developer, GOCACHE: /go/build-cache, DOCUSAURUS_NO_PERSISTENT_CACHE: "1" }
     volumes:
       - <abs-path>/skillshare-<topic>:/workspace
       # The worktree's .git file references this absolute host path.
@@ -95,6 +95,12 @@ volumes:
 Verify the image and external volumes exist before starting with `docker compose -f <file> up -d`. Use `bash -c`, not `bash -lc`: an empty home can make a login shell lose Go from PATH. Configure Git safe-directory and credential isolation only in the task's own HOME. Publish ports only when needed, choosing unused host ports.
 
 At completion, identify the exact task-owned environment, container, volumes, and clean worktree. Obtain authorization for deletion unless task cleanup was already explicitly authorized; preserve requested debugging evidence. Remove temporary containers with `docker compose -f <file> down -v` so their anonymous dependency volumes do not accumulate. External shared caches must remain. Do not use broad system or volume pruning as task cleanup, and do not remove another task's running container.
+
+At PR handoff, record the exact worktree path, final head SHA, integration branch, task Compose project and volumes. Before removal, require the current worktree HEAD, saved SHA and merged PR head to match. For a squash merge, also verify the merge commit is on the updated integration branch. An ancestry check on the original head alone cannot establish this. If the helper refuses removal, retain the checkout for manual review. Never substitute a different SHA or force removal. Follow the ignored-file checks in AGENTS.md.
+
+Run `make devc-disk` on the host for a read-only report. Compare host `df` before and after authorized cleanup. Nested worktrees and shared blocks can inflate directory estimates. Docker totals cover all projects. Keep local paths private.
+
+The devcontainer disables Docusaurus persistent caching to prevent Rspack growth. This takes effect on container creation, leaves existing caches intact and may slow cold builds. Do not recreate an active shared container for this change.
 
 Check for leftovers on the host when the disk runs low, since the host Docker volumes are not the only source. Use `/usr/bin/du`, because `du` may be aliased to `dust`.
 

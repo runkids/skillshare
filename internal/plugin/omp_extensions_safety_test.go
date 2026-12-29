@@ -255,6 +255,95 @@ func TestOMPExtensionsEnablingLastIDPreservesItsComments(t *testing.T) {
 	}
 }
 
+func TestOMPExtensionsProfileAccountUsesProfilePluginRoot(t *testing.T) {
+	s, home, _ := ompWritableFixture(t)
+	account := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	native := ompFile(t, account, "extensions/profile.ts", "x")
+	ompFile(t, account, "config.yml", "disabledExtensions: []\n")
+	// The default plugin root exists; an unresolved profile root would make the tab read-only.
+	ompFile(t, filepath.Join(home, ".omp/plugins"), "package.json", `{"dependencies":{"other":"1"}}`)
+	plugins := filepath.Join(home, ".omp", "profiles", "work", "plugins")
+	ompFile(t, plugins, "package.json", `{"dependencies":{"demo":"1.0.0"}}`)
+	ompFile(t, plugins, "omp-plugins.lock.json", `{"plugins":{"demo":{"enabled":true}}}`)
+	dir := filepath.Join(plugins, "node_modules/demo")
+	pluginExt := ompFile(t, dir, "index.ts", "x")
+	ompFile(t, dir, "package.json", `{"name":"demo","version":"1.0.0","omp":{"extensions":["index.ts"]}}`)
+	s.Accounts = map[string]Account{"work": {Agent: "omp", Dir: account}}
+	v, err := s.OMPExtensions(context.Background(), "work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Root != account || v.ReadOnly {
+		t.Fatalf("profile account view: %+v", v)
+	}
+	if row := ompRow(t, v, pluginExt, "plugin"); row.PluginName != "demo" || row.PluginRoot != dir {
+		t.Fatalf("profile plugin row: %+v", row)
+	}
+	if row := ompRow(t, v, native, "native"); !row.Selectable || row.ReadOnlyReason != "" {
+		t.Fatalf("profile native row blocked: %+v", row)
+	}
+	for _, warning := range v.Warnings {
+		if strings.Contains(warning, "does not establish a user plugin root") {
+			t.Fatalf("profile account warned about plugin root: %v", v.Warnings)
+		}
+	}
+}
+
+func TestOMPExtensionsProfileAccountPluginCollisionIsReadOnly(t *testing.T) {
+	s, home, _ := ompWritableFixture(t)
+	account := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	native := ompFile(t, account, "extensions/same.ts", "x")
+	ompFile(t, account, "config.yml", "disabledExtensions: []\n")
+	plugins := filepath.Join(home, ".omp", "profiles", "work", "plugins")
+	ompFile(t, plugins, "package.json", `{"dependencies":{"demo":"1.0.0"}}`)
+	ompFile(t, plugins, "omp-plugins.lock.json", `{"plugins":{"demo":{"enabled":true}}}`)
+	dir := filepath.Join(plugins, "node_modules/demo")
+	pluginExt := ompFile(t, dir, "same.ts", "x")
+	ompFile(t, dir, "package.json", `{"name":"demo","version":"1.0.0","omp":{"extensions":["same.ts"]}}`)
+	s.Accounts = map[string]Account{"work": {Agent: "omp", Dir: account}}
+	v, err := s.OMPExtensions(context.Background(), "work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row := ompRow(t, v, pluginExt, "plugin"); row.PluginName != "demo" {
+		t.Fatalf("profile plugin row: %+v", row)
+	}
+	row := ompRow(t, v, native, "native")
+	if row.Selectable || !strings.Contains(row.ReadOnlyReason, "Duplicate derived-name group") {
+		t.Fatalf("profile plugin collision not detected: %+v", row)
+	}
+}
+
+func TestOMPExtensionsAgentOverrideStaysOnDefaultPluginRoot(t *testing.T) {
+	s, home, _ := ompWritableFixture(t)
+	override := filepath.Join(home, ".omp", "profiles", "work", "agent")
+	native := ompFile(t, override, "extensions/profile.ts", "x")
+	ompFile(t, override, "config.yml", "disabledExtensions: []\n")
+	ompFile(t, filepath.Join(home, ".omp/plugins"), "package.json", `{"dependencies":{"other":"1"}}`)
+	workPlugins := filepath.Join(home, ".omp", "profiles", "work", "plugins")
+	ompFile(t, workPlugins, "package.json", `{"dependencies":{"work":"1.0.0"}}`)
+	ompFile(t, workPlugins, "omp-plugins.lock.json", `{"plugins":{"work":{"enabled":true}}}`)
+	workDir := filepath.Join(workPlugins, "node_modules/work")
+	workExt := ompFile(t, workDir, "index.ts", "x")
+	ompFile(t, workDir, "package.json", `{"name":"work","version":"1.0.0","omp":{"extensions":["index.ts"]}}`)
+	t.Setenv("PI_CODING_AGENT_DIR", override)
+	v, err := s.OMPExtensions(context.Background(), "omp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Root != override {
+		t.Fatalf("settings root: %+v", v)
+	}
+	for _, row := range v.Rows {
+		if row.Path == workExt {
+			t.Fatalf("agent override read profile plugins: %+v", row)
+		}
+	}
+	if row := ompRow(t, v, native, "native"); row.Selectable || !strings.Contains(row.ReadOnlyReason, "plugin root") {
+		t.Fatalf("override collision guard missing: %+v", row)
+	}
+}
+
 func TestOMPExtensionsAccountWithUnestablishedPluginRootIsReadOnly(t *testing.T) {
 	s, home, _ := ompWritableFixture(t)
 	account := filepath.Join(home, "accounts/work")

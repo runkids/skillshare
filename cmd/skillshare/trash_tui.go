@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +17,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/theme"
 	"skillshare/internal/trash"
@@ -84,6 +87,7 @@ type trashTUIModel struct {
 	cfgPath        string
 	follow         *sourcewalk.Follow
 	reconcile      func(restored []string) error // runs after skills are restored
+	trackAgents    func() (func() error, error)  // runs before agents are restored; what it returns, after
 	quitting       bool
 	termWidth      int
 	termHeight     int
@@ -524,7 +528,7 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 	destDir := m.destDir
 	agentDestDir := m.agentDestDir
 	follow := m.follow
-	reconcile := m.reconcile
+	reconcile, trackAgents := m.reconcile, m.trackAgents
 	global := m.modeLabel != "project"
 	cfgPath := m.cfgPath
 	skillTrashBase := m.skillTrashBase
@@ -538,7 +542,24 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 
 		switch action {
 		case "restore":
+			if !global {
+				// The screen has no place for the notices of lockProject.
+				release, _, err := lockProjectPath(cfgPath, nil)
+				if err != nil {
+					errMsgs = append(errMsgs, err.Error())
+					break
+				}
+				defer release()
+			}
 			var skills []string
+			var agentsRestored func() error
+			if trackAgents != nil && slices.ContainsFunc(entries, func(e trash.TrashEntry) bool { return e.Kind == "agent" }) {
+				var err error
+				if agentsRestored, err = trackAgents(); err != nil {
+					errMsgs = append(errMsgs, err.Error())
+					break
+				}
+			}
 			for _, entry := range entries {
 				e := entry // copy for closure
 				var restoreErr error
@@ -554,13 +575,18 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 					errMsgs = append(errMsgs, fmt.Sprintf("%s: %s", entry.Name, restoreErr))
 					continue // don't stop — process remaining items
 				}
-				if e.Kind != "agent" {
+				if e.Kind != "agent" && !trash.IsPluginCopy(e.Name) {
 					skills = append(skills, e.Name)
 				}
 				count++
 			}
 			if len(skills) > 0 && reconcile != nil {
 				if err := reconcile(skills); err != nil {
+					errMsgs = append(errMsgs, err.Error())
+				}
+			}
+			if agentsRestored != nil {
+				if err := agentsRestored(); err != nil {
 					errMsgs = append(errMsgs, err.Error())
 				}
 			}
@@ -751,22 +777,26 @@ func (m trashTUIModel) confirmNote() string {
 
 // restoreDestination says where the pending restore puts things.
 func (m trashTUIModel) restoreDestination() string {
-	var hasSkills, hasAgents bool
+	dests := map[string]string{}
 	for _, e := range m.confirmEntries {
-		if e.Kind == "agent" {
-			hasAgents = true
-		} else {
-			hasSkills = true
+		switch {
+		case e.Kind == "agent":
+			dests["agents"] = m.agentDestDir
+		case trash.IsPluginCopy(e.Name):
+			dests["plugin copies"] = trash.PluginCopiesDir()
+		default:
+			dests["skills"] = m.destDir
 		}
 	}
-	switch {
-	case hasSkills && hasAgents:
-		return "skills to " + shortenPath(m.destDir) + ", agents to " + shortenPath(m.agentDestDir)
-	case hasAgents:
-		return shortenPath(m.agentDestDir)
-	default:
-		return shortenPath(m.destDir)
+	parts := []string{}
+	for _, kind := range []string{"skills", "agents", "plugin copies"} {
+		if dir, ok := dests[kind]; ok && len(dests) == 1 {
+			return shortenPath(dir)
+		} else if ok {
+			parts = append(parts, kind+" to "+shortenPath(dir))
+		}
 	}
+	return strings.Join(parts, ", ")
 }
 
 // trashKeyGroups lists every key for the ? panel.
@@ -803,11 +833,10 @@ func (m trashTUIModel) renderTrashDetailPanel(entry trash.TrashEntry, width int)
 	row := func(label, value string) {
 		b.WriteString(theme.Dim().Render(fmt.Sprintf("%-9s ", label)) + value + "\n")
 	}
-	kind := "skill"
-	if entry.Kind == "agent" {
-		kind = "agent"
+	row("Kind", trashKindName(entry))
+	if trash.IsPluginCopy(entry.Name) {
+		row("Plugin", cmp.Or(plugin.CopyPlugin(entry.Path), "unknown"))
 	}
-	row("Kind", kind)
 	row("Trashed", entry.Date.Format("2006-01-02 15:04")+theme.Dim().Render(" · "+timeAgo(entry.Date)))
 	row("Size", formatBytes(entry.Size))
 	row("Path", shortenPath(entry.Path))
@@ -854,11 +883,11 @@ func (m trashTUIModel) renderTrashDetailPanel(entry trash.TrashEntry, width int)
 // ---------------------------------------------------------------------------
 
 // runTrashTUI starts the bubbletea TUI for the trash viewer.
-func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func(restored []string) error) error {
+func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func(restored []string) error, trackAgents func() (func() error, error)) error {
 	model := newTrashTUIModel(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel)
 	model.kind = kind
 	model.follow = follow
-	model.reconcile = reconcile
+	model.reconcile, model.trackAgents = reconcile, trackAgents
 	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	_, err := p.Run()
 	return err

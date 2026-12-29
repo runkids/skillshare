@@ -29,11 +29,17 @@ skillshare push --dry-run        # プレビュー
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Git 未追跡の `.skillignore.local` と `.agentignore.local` はローカルに残ります。追跡済みなら変更も含まれます。ドライランでも先にマージの競合を解消してください。
+
+Skillshare は Python キャッシュ（`__pycache__/` と `*.pyc`）を警告なしで除外します。次のコミットでこのパターンに一致する通常ファイルの追跡を解除し、ローカルのコピーは残します。他のマシンでは pull 時にコピーが削除されることがあります。
+
+スキルフォルダー内に Git が無視する未追跡ファイルがある場合、ドライランでも警告に最大 5 件のパスが表示されます。これらのファイルはローカルに残ります。別のマシンでも必要な場合は、スキルの `.gitignore` と Git のグローバルな除外設定を確認してください。
 
 ## オプション
 
@@ -91,6 +97,8 @@ skillshare push --dry-run
 
 ## コンフリクトへの対応
 
+Git が `fetch first` または `non-fast-forward` を返した場合は、先にリモートの新しいコミットを取り込んでください。`[remote rejected]` の場合は、エラーの上にあるサーバーの説明を確認してください。プルしてもブランチ保護やファイルサイズの制限は解除されません。
+
 remote により新しいコミットがある場合:
 
 ```bash
@@ -120,7 +128,7 @@ skillshare push    # 自分の変更をプッシュ
 3. 結果をプッシュ
 4. `pull` と同様に、git root スコープに含まれるものについて target を sync
 
-マージでコンフリクトが発生した場合、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。コンフリクトを解決してから、もう一度 `skillshare push --pull` を実行してください。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。
+マージでコンフリクトが発生した場合、マージは取り消され、何もプッシュされず、target も sync されません。変更はローカルにコミットされたまま残ります。[`pull`](/docs/reference/commands/pull) の説明に従って remote を手動でマージしてから、もう一度 `skillshare push --pull` を実行してください。手動で始めたマージに未解決のコンフリクトが残っている間は、dry run も含めて `push` と `commit` は停止し、該当ファイルを表示します。プッシュは成功したものの target の sync に失敗した場合は、remote はすでに更新されているので、表示された `skillshare sync ... --global` コマンド（`git_root` に対応するリソースごとに 1 行）を実行して再試行してください。
 
 `git_root: root` では、マージによって remote が追跡している `config.yaml` が取り込まれた場合、`push --pull` はこのマシンのコピーを保持し、同じプッシュで remote から `config.yaml` を取り除きます。
 

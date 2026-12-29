@@ -102,3 +102,25 @@ func ResolveLinkTarget(path string) (string, error) {
 	}
 	return filepath.Abs(resolved)
 }
+
+// GoesThrough reports whether path reaches the entry identified by linkInfo
+// (from Lstat), either directly or through a chain of links.
+func GoesThrough(path string, linkInfo os.FileInfo) bool {
+	for range 40 { // links can form a loop
+		path = filepath.Clean(path) // Lstat follows a link that ends in a slash
+		info, err := os.Lstat(path)
+		if err != nil {
+			return false
+		}
+		if os.SameFile(info, linkInfo) {
+			return true
+		}
+		if !IsLinkMode(path, info.Mode()) {
+			return false
+		}
+		if path, err = ResolveLinkTarget(path); err != nil {
+			return false
+		}
+	}
+	return false
+}

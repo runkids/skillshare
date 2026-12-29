@@ -37,6 +37,10 @@ export function useTour() {
 const POLL_INTERVAL = 50;
 const POLL_TIMEOUT = 3000;
 
+/** The dashboard's steps are on its overview, not on the relation map in its other tab. */
+const onPage = ({ pathname, search }: { pathname: string; search: string }, page: string) =>
+  pathname === page && new URLSearchParams(search).get('tab') !== 'map';
+
 export function TourProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -112,12 +116,12 @@ export function TourProvider({ children }: { children: ReactNode }) {
     if (!isActive || steps.length === 0) return;
     const step = steps[currentStep];
     if (!step) return;
-    if (location.pathname !== step.page) {
+    if (!onPage(location, step.page)) {
       void navigate(step.page);
     } else {
       findTarget(step);
     }
-  }, [isActive, currentStep, location.pathname, steps, navigate, findTarget]);
+  }, [isActive, currentStep, location, steps, navigate, findTarget]);
 
   // Update targetRect on resize/scroll
   useEffect(() => {
@@ -160,8 +164,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setCurrentStep(0);
     setIsActive(true);
     const first = builtSteps[0];
-    if (first && location.pathname !== first.page) void navigate(first.page);
-  }, [isProjectMode, location.pathname, navigate, queryClient]);
+    if (first && !onPage(location, first.page)) void navigate(first.page);
+  }, [isProjectMode, location, navigate, queryClient]);
 
   const nextStepFn = useCallback(() => {
     const next = currentStep + 1;

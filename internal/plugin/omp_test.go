@@ -364,19 +364,23 @@ func TestOMPProjectHostRequiresTheNativeAnchor(t *testing.T) {
 	}
 }
 
-// A profile or config-dir override moves OMP's roots; Skillshare cannot prove where its commands
-// would write, so the host is blocked instead of guessing.
+// A config-dir override moves OMP's roots; Skillshare cannot prove where its commands
+// would write, so the host is blocked instead of guessing. Named profiles are resolved.
 func TestOMPHostBlocksWhenNativeRootOverridesAreSet(t *testing.T) {
-	agents := &fakeAgents{}
-	s := agents.service(t)
-	t.Setenv("OMP_PROFILE", "work")
-	if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
-		t.Fatalf("profile override: %+v", h)
+	for _, key := range []string{"PI_CONFIG_DIR", "PI_CODING_AGENT_DIR"} {
+		t.Run(key, func(t *testing.T) {
+			agents := &fakeAgents{}
+			s := agents.service(t)
+			t.Setenv(key, filepath.Join(t.TempDir(), "override"))
+			if h := s.host(context.Background(), "omp"); h.Status != HostBlocked || h.ErrorKey != "plugins.error.ompRootEnv" {
+				t.Fatalf("override: %+v", h)
+			}
+		})
 	}
 }
 
-// An OMP account is another config directory; plugins there are not routed (#259), so the
-// account is not offered as a plugin target.
+// An OMP account whose config directory is not a named profile's does not move OMP's plugin
+// store (#259), so the account is not offered as a plugin target.
 func TestOMPAccountsAreNotPluginTargets(t *testing.T) {
 	s := &Service{ConfigPath: filepath.Join(t.TempDir(), "config.yaml"), Accounts: map[string]Account{"omp-work": {Agent: "omp", Dir: t.TempDir()}}}
 	if slices.Contains(s.targets(), "omp-work") || slices.ContainsFunc(s.TargetDefinitions(), func(d TargetDefinition) bool { return d.Target == "omp-work" }) {

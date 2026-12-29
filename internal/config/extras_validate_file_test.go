@@ -116,3 +116,19 @@ func TestValidateExtraConnections_RejectsBadFilterOnFolderExtra(t *testing.T) {
 		t.Fatal("expected an error for the malformed include pattern")
 	}
 }
+
+func TestValidateExtraConnections_DirectoryAlias(t *testing.T) {
+	root := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Skip(err)
+	}
+	extras := []ExtraConfig{
+		{Name: "team", Source: filepath.Join(alias, "shared")},
+		{Name: "mine", Source: filepath.Join(root, "mine"), Targets: []ExtraTargetConfig{{Path: filepath.Join(root, "shared", "new")}}},
+	}
+	err := ValidateExtraConnections(extras, func(e ExtraConfig) string { return e.Source }, func(p string) string { return p })
+	if err == nil || !strings.Contains(err.Error(), "team") {
+		t.Fatalf("expected missing subfolder under aliased source to conflict, got %v", err)
+	}
+}

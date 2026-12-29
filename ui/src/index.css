@@ -12,6 +12,9 @@
 @import './styles/content.css';
 @import './styles/board.css';
 @import './styles/overlays.css';
+@import './styles/relations.css';
+@import './styles/map.css';
+@import './styles/timeline.css';
 @import './styles/misc.css';
 @import './styles/theme-editor.css';
 @import './styles/code.css';

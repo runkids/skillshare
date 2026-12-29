@@ -116,7 +116,7 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*projectSyncRun,
 		warnings = append(warnings, ssync.SourceLinkWarnings(walk, discovery.SourceIncomplete)...)
 		warnings = append(warnings, ssync.SharedNameWarnings(discovery.Skills, targets, cfg.Mode)...)
 		if len(discovery.Skills) == 0 {
-			warnings = append(warnings, "source directory is empty (0 skills)")
+			warnings = append(warnings, ssync.NoSkillsWarning(cfg.EffectiveSkillsSource()))
 		}
 	}
 	var noAgents []string
@@ -163,7 +163,7 @@ func syncProjectExtras(cfg *config.Config, name string, dryRun bool) ([]syncExtr
 			warnings = append(warnings, fmt.Sprintf("%s: source %s does not exist", extra.Name, source(extra)))
 		}
 	}
-	entries, err := runExtrasSyncEntries(extras, source, dryRun, false, "", nil)
+	entries, err := runExtrasSyncEntries(cfg.EffectiveExtras(), prefix, source, dryRun, false, "", nil)
 	return entries, warnings, err
 }
 

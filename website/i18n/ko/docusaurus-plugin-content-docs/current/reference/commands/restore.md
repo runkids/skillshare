@@ -31,10 +31,12 @@ TUI를 건너뛰고 일반 백업 목록을 보려면 `--no-tui`를 사용하세
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+교체에 실패하면 원본을 다시 옮깁니다. 이 작업도 실패하면 오류에 원본 위치가 표시됩니다.
 
 ## 옵션
 
@@ -45,6 +47,7 @@ flowchart TD
 | `--global, -g` | global mode 사용(skill의 기본값) |
 | `--from, -f <timestamp>` | 특정 백업에서 복원 |
 | `--force` | 확인 없이 덮어쓰기 |
+| `--yes, -y` | 다른 폴더에서 만든 백업을 확인 없이 복원([다른 폴더의 백업](#other-folder) 참고) |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 | `--no-tui` | 대화형 TUI 건너뛰고 백업 목록 표시 |
 
@@ -97,6 +100,17 @@ skillshare sync              # Recreate symlinks for synced skills
 
 복원된 로컬 파일은 일반 파일이며, 직접 만든 링크는 링크로 복원됩니다. target이 로컬 skill만 보유했던 경우 restore만으로 충분합니다.
 
+## 다른 폴더의 백업 {#other-folder}
+
+각 백업에는 원본 폴더가 기록됩니다. target의 경로가 바뀌었거나 같은 이름을 다른 프로젝트에 다시 쓰는 등의 이유로 target이 이제 다른 폴더를 가리키면, `restore`는 두 폴더를 모두 보여 주고 교체하기 전에 확인합니다. `--force`는 이 질문에 대한 답이 아니며, `--yes`가 답입니다. 터미널이 없는 스크립트에서는 `--yes`가 필요합니다.
+
+```bash
+skillshare restore claude --force --dry-run # 묻지 않고 두 폴더를 표시
+skillshare restore claude --force --yes     # 새 폴더에 복원
+```
+
+`.skillshare/` 폴더와 함께 이동하거나 이름을 바꾼 프로젝트는 같은 폴더로 취급합니다. 이 기록이 도입되기 전의 백업은 질문 없이 복원됩니다.
+
 ## 사용 사례
 
 ### 실수로 삭제한 경우
@@ -137,7 +151,9 @@ skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-`--all -g`에서 skill과 agent 중 한쪽에 백업이 없으면 그쪽은 복원할 항목이 없다고 표시되고, 다른 쪽 복원은 그대로 실행됩니다. 예를 들어 동기화된 skill로 연결되는 링크만 있는 target에는 skill 백업이 없습니다. 둘 다 백업이 없을 때만 명령이 실패합니다. 설정된 skill target이 agent 백업과 같은 이름(예: `claude-agents`)을 쓰면, global agent 복원은 이 모호한 항목을 거부하고 오류를 보고합니다.
+`--all -g`에서 skill과 agent 중 한쪽에 백업이 없으면 그쪽은 복원할 항목이 없다고 표시되고, 다른 쪽 복원은 그대로 실행됩니다. 예를 들어 동기화된 skill로 연결되는 링크만 있는 target에는 skill 백업이 없습니다. 둘 다 백업이 없을 때만 명령이 실패합니다.
+
+`claude`의 agent와 이름이 `claude-agents`인 target의 skill은 같은 이름으로 저장됩니다. 각 백업에는 둘 중 무엇이 들어 있는지 기록되며, `restore`는 하나를 다른 하나로 사용하지 않습니다. 이 기록이 도입되기 전의 백업은 두 target이 모두 설정되어 있는 동안 거부되며, 오류에 파일을 복사해 올 폴더가 표시됩니다.
 
 project mode에서는 restore가 — backup과 마찬가지로 — agent에 대해서만 동작합니다. `agents` 또는 `--all`을 사용하세요. 둘 다 생략하면 다음 오류가 발생합니다.
 
@@ -145,7 +161,7 @@ project mode에서는 restore가 — backup과 마찬가지로 — agent에 대�
 restore is not supported in project mode (except for agents)
 ```
 
-`skillshare backup --list`로 백업을 나열할 때, agent 백업은 `-agents` 접미사가 붙은 별도 항목으로 표시됩니다(예: `claude-agents`).
+`skillshare backup --list`로 백업을 나열할 때, agent 백업은 `-agents` 접미사가 붙은 별도 항목으로 표시됩니다(예: `claude-agents`). 그런 이름을 가진 target의 skill은 `claude-agents (skills)`로 표시됩니다.
 
 ## 참고 항목
 

@@ -4,6 +4,7 @@ import type {
   AuditPolicy,
   AuditRulesResponse,
   AuditSkillResponse,
+  BuiltinRulesState,
   CompiledRulesResponse,
 } from './types/audit';
 
@@ -34,7 +35,10 @@ export const auditApi = {
   putAuditRules: (raw: string) => http.put<{ success: boolean }>('/audit/rules', { raw }),
   initAuditRules: () => http.post<{ success: boolean; path: string }>('/audit/rules'),
   getCompiledRules: () => http.get<CompiledRulesResponse>('/audit/rules/compiled'),
-  /** Severity at which install and sync refuse a resource. */
+  /** Accepts one finding of one resource, or takes that back. path and key are the scan's scanTarget and acceptKey. */
+  acceptFinding: (req: { kind: 'skill' | 'agent'; path: string; key: string; accepted: boolean }) =>
+    http.post<{ success: boolean }>('/audit/accept', req),
+  /** Severity at which install and update refuse a resource. */
   setAuditThreshold: (blockThreshold: string) =>
     http.patch<AuditPolicy>('/audit/policy', { blockThreshold }),
   /** Preset for how strict a scan is: default, strict, or permissive. */
@@ -42,4 +46,9 @@ export const auditApi = {
   toggleRule: (req: { id?: string; pattern?: string; enabled: boolean; severity?: string }) =>
     http.post<{ success: boolean }>('/audit/rules/toggle', req),
   resetRules: () => http.post<{ success: boolean }>('/audit/rules/reset'),
+  /** Turns every built-in rule off or back on; the caller confirms turning them off. */
+  setBuiltinRules: (enabled: boolean) =>
+    http.post<{ success: boolean; builtin: BuiltinRulesState }>('/audit/rules/builtin', {
+      enabled,
+    }),
 };
