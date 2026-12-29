@@ -77,16 +77,6 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
 	for _, name := range opts.names {
-		if isGlobPattern(name) {
-			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
-				if !seen[m.path] {
-					seen[m.path] = true
-					targets = append(targets, m)
-				}
-			}
-			continue
-		}
-
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
@@ -134,6 +124,18 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 				continue
 			}
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s is a local skill, nothing to update", name))
+			continue
+		}
+
+		// A literal project name can contain glob characters. Only expand
+		// unmatched selectors so --force cannot overwrite a different skill.
+		if isGlobPattern(name) {
+			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
+				if !seen[m.path] {
+					seen[m.path] = true
+					targets = append(targets, m)
+				}
+			}
 			continue
 		}
 

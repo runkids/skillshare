@@ -194,7 +194,7 @@ skillshare update skill-a skill-b skill-c
 Skill 名稱支援 glob 模式（`*`、`?`、`[...]`）用於批次操作：
 
 ```bash
-skillshare update "core-*" -p
+skillshare update "core-*" -p           # 專案模式下先依名稱查找，再比對模式
 skillshare update "core-*"              # 更新所有符合 core-* 的 skills
 skillshare update "_team-?"             # 單字元萬用字元
 skillshare update "core-*" "util-*"     # 多個模式

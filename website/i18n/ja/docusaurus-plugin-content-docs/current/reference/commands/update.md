@@ -194,7 +194,7 @@ skillshare update skill-a skill-b skill-c
 skill 名は、バッチ操作のために glob パターン（`*`、`?`、`[...]`）をサポートします。
 
 ```bash
-skillshare update "core-*" -p
+skillshare update "core-*" -p           # プロジェクトではパターンより先に名前を照合
 skillshare update "core-*"              # core-* に一致するすべての skill を更新
 skillshare update "_team-?"             # 1 文字ワイルドカード
 skillshare update "core-*" "util-*"     # 複数のパターン

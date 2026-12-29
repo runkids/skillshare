@@ -194,7 +194,7 @@ skillshare update skill-a skill-b skill-c
 skill 이름은 batch 작업을 위해 glob 패턴(`*`, `?`, `[...]`)을 지원합니다:
 
 ```bash
-skillshare update "core-*" -p
+skillshare update "core-*" -p           # 프로젝트에서는 패턴보다 이름을 먼저 확인
 skillshare update "core-*"              # core-*와 일치하는 모든 skill 업데이트
 skillshare update "_team-?"             # 단일 문자 와일드카드
 skillshare update "core-*" "util-*"     # 여러 패턴

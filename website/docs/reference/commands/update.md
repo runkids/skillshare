@@ -195,7 +195,7 @@ Only updatable skills (tracked repos or skills with metadata) are processed. Ski
 Skill names support glob patterns (`*`, `?`, `[...]`) for batch operations:
 
 ```bash
-skillshare update "core-*" -p
+skillshare update "core-*" -p           # In projects, try literal names before globs
 skillshare update "core-*"              # Update all skills matching core-*
 skillshare update "_team-?"             # Single-character wildcard
 skillshare update "core-*" "util-*"     # Multiple patterns

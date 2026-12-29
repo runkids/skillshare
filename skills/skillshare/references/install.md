@@ -220,7 +220,6 @@ Update installed skills or tracked repositories.
 ```bash
 # Global
 skillshare update my-skill       # Update from stored source
-skillshare update "core-*" -p    # Match project skills by basename
 skillshare update a b c          # Update multiple at once
 skillshare update _team-skills   # Git pull tracked repo
 skillshare update --group front  # Update all in a group
@@ -232,6 +231,7 @@ skillshare update --all --discover  # Also install skills added upstream since t
 
 # Project
 skillshare update my-skill -p       # Update project skill
+skillshare update "core-*" -p       # Try literal names before matching basenames
 skillshare update _team-skills -p   # Pull tracked repo in project
 skillshare update --all -p          # All project remote/tracked skills
 skillshare update _repo --force -p  # Discard uncommitted changes, keep commits

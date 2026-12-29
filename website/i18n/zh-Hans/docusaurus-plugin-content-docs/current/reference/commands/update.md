@@ -194,7 +194,7 @@ skillshare update skill-a skill-b skill-c
 Skill 名称支持 glob 模式（`*`、`?`、`[...]`）用于批量操作：
 
 ```bash
-skillshare update "core-*" -p
+skillshare update "core-*" -p           # 项目模式下先按名称查找，再匹配模式
 skillshare update "core-*"              # Update all skills matching core-*
 skillshare update "_team-?"             # Single-character wildcard
 skillshare update "core-*" "util-*"     # Multiple patterns
