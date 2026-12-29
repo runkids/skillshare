@@ -20,7 +20,7 @@ const KINDS: Record<
   {
     from: string;
     has: { icon: ReactNode; name: string }[];
-    places: { icon: ReactNode; name: string; file?: string }[];
+    places: { icon: ReactNode; name: string; file?: string; inProject?: string }[];
     wrote: string[];
   }
 > = {
@@ -31,9 +31,19 @@ const KINDS: Record<
       { icon: <Folder size={14} />, name: 'pdf' },
     ],
     places: [
-      { icon: tile('claude'), name: 'Claude', file: '~/.claude/skills' },
-      { icon: tile('codex'), name: 'Codex', file: '~/.agents/skills' },
-      { icon: tile('cursor'), name: 'Cursor', file: '~/.cursor/skills' },
+      {
+        icon: tile('claude'),
+        name: 'Claude',
+        file: '~/.claude/skills',
+        inProject: '.claude/skills',
+      },
+      { icon: tile('codex'), name: 'Codex', file: '~/.agents/skills', inProject: '.agents/skills' },
+      {
+        icon: tile('cursor'),
+        name: 'Cursor',
+        file: '~/.cursor/skills',
+        inProject: '.agents/skills',
+      },
     ],
     wrote: ['code-review', 'pdf'],
   },
@@ -98,12 +108,12 @@ export default function SourcePicture({ kind }: { kind: keyof typeof KINDS }) {
           runs={places.map((_, i) => ({ from: 85, to: 25 + i * 60, delay: i * 0.22 }))}
         />
         <div className="files">
-          {places.map((place, i) => (
+          {places.map(({ inProject, ...place }, i) => (
             <PlaceCard
               key={place.name}
               on={on}
               {...place}
-              file={isProjectMode ? place.file?.replace('~/', '') : place.file}
+              file={(isProjectMode && inProject) || place.file}
               wrote={wrote.map((text, n) => ({ text, delay: i * 0.22 + n * 0.08 }))}
             />
           ))}

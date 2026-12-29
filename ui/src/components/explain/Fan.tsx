@@ -69,9 +69,7 @@ export function PlaceCard({
             <span className="flex min-w-0 gap-2.5">
               {wrote.map(({ text, delay }) => (
                 <Bit key={text} on={on} delay={delay + 0.6} className="min-w-0">
-                  <span className="block truncate font-mono font-medium text-ok">
-                    + {text}
-                  </span>
+                  <span className="block truncate font-mono font-medium text-ok">+ {text}</span>
                 </Bit>
               ))}
             </span>

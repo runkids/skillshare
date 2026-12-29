@@ -965,7 +965,7 @@ export default function SyncPage() {
         <EmptyState
           picture={<SourcePicture kind="targets" />}
           title={t('targets.emptyTitle')}
-          pictureText={t('targets.emptyDescription')}
+          pictureText={t('targets.picture')}
           action={
             <Link to="/targets" className="ss-btn pri">
               <Plus size={15} />

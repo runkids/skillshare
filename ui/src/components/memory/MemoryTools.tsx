@@ -73,7 +73,7 @@ export function FirstMemory({ onInit }: { onInit: () => void }) {
     <EmptyState
       picture={<MemoryPicture />}
       title={t('memory.empty')}
-      pictureText={t('memory.startHint')}
+      pictureText={t('memory.picture')}
       action={
         <Button variant="primary" onClick={onInit}>
           <Plus size={15} />

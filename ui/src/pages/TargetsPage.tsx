@@ -169,7 +169,7 @@ export default function TargetsPage() {
         <EmptyState
           picture={<SourcePicture kind="targets" />}
           title={t('targets.emptyTitle')}
-          pictureText={t('targets.emptyDescription')}
+          pictureText={t('targets.picture')}
           action={addButton}
         />
       ) : (

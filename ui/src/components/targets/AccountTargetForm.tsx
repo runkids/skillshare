@@ -25,7 +25,9 @@ const exampleFolder = (agent?: AvailableTarget) =>
       : agent
         ? `${shortenHome(agent.configDir!)}-work`
         : '';
-const OMP_PROFILE = /[\\/]\.omp[\\/]profiles[\\/][^\\/]+[\\/]agent[\\/]?$/;
+// Its names are lower case, as in `internal/plugin/omp_profile.go`; /root is a home in a container.
+const OMP_PROFILE =
+  /^(~|\/root)[\\/]\.omp[\\/]profiles[\\/](?!(con|prn|aux|nul|com\d|lpt\d)[\\/.])[a-z0-9][a-z0-9._-]{0,63}(?<!\.)[\\/]agent[\\/]?$/;
 
 /** A second config folder of a tool: its rows are joined as soon as the folder is filled in. */
 export default function AccountTargetForm({
@@ -71,7 +73,7 @@ export default function AccountTargetForm({
     !cliInvalid &&
     (isMuse
       ? account.dataDir.trim() !== '' && !dataDirInvalid
-      : account.agent !== 'omp' || OMP_PROFILE.test(dir));
+      : account.agent !== 'omp' || OMP_PROFILE.test(shortenHome(dir)));
   // Until there is a folder, a row says only what it will be called inside it.
   const inside = (path: string, folder: string) => (
     <span className={`path ${path ? '' : 'text-ink-3'}`} title={path}>

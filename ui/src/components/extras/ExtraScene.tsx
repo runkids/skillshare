@@ -125,6 +125,8 @@ export function FolderScene({
   const out = flat && step >= 3;
   // A link stays joined to its source; a copy does not.
   const linked = !whole && mode !== 'copy' && here;
+  // An extension writes its own kind of file, .toml for one, and the dialog does not know which.
+  const ending = extension ? '' : '.md';
   const file = <FileText size={14} />;
   const moved = <FileText size={14} className="text-accent" />;
   const how = whole ? undefined : (
@@ -136,15 +138,14 @@ export function FolderScene({
     <Scene
       from={t('extras.demo.source')}
       to={t('extras.demo.after')}
-      caption={t(
+      caption={
         whole
-          ? 'extras.demo.folder.symlink'
-          : extension
-            ? 'extras.hint.extension'
-            : flat
-              ? 'extras.demo.folder.flat'
-              : 'extras.demo.folder.nested',
-      )}
+          ? t('extras.demo.folder.symlink')
+          : [extension && 'extras.hint.extension', flat && 'extras.demo.folder.flat']
+              .filter((key) => key !== false)
+              .map((key) => t(key))
+              .join(' ') || t('extras.demo.folder.nested')
+      }
       box={box}
       onReplay={replay}
     >
@@ -187,7 +188,7 @@ export function FolderScene({
           }
         >
           <Bit on={here}>
-            <Row icon={file} name="style.md" end={how} />
+            <Row icon={file} name={`style${ending}`} end={how} />
           </Bit>
           <Bit on={here && !out} delay={flat ? 0 : 0.08}>
             <Row icon={<FolderMark open />} name="team" />
@@ -195,7 +196,7 @@ export function FolderScene({
           <Bit on={here} delay={0.08}>
             <div className={`ss-ex-row lift ${out ? 'out' : ''}`}>
               <span className="mark">{moved}</span>
-              <span className="n">naming.md</span>
+              <span className="n">naming{ending}</span>
               <Bit on={out} from="still" delay={0.25} className="was">
                 team/
               </Bit>
