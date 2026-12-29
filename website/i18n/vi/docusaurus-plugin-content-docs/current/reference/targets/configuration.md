@@ -861,6 +861,8 @@ Những gì mỗi bundle đã ghi (quyền sở hữu, commit, hash) được gi
 
 ### `ignore`
 
+Khi tìm kỹ năng, Skillshare bỏ qua `node_modules` bên trong mỗi kỹ năng ngay cả khi bạn chưa đặt `ignore`. Tệp `SKILL.md` của gói phụ thuộc sẽ không trở thành một kỹ năng riêng. Giữ `**/node_modules/**` trong `ignore` để loại các tệp phụ thuộc khỏi bản sao. Liên kết vẫn cho phép đọc tệp gốc nên `audit` vẫn kiểm tra các tệp này.
+
 Các mẫu glob cho file cần bỏ qua khi sync. `diff` cũng bỏ các file tương tự ra khi so sánh một target ở chế độ copy.
 
 ```yaml

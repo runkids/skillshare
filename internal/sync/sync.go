@@ -85,12 +85,12 @@ func DiscoverSourceSkillsLite(sourcePath string, walk ...sourcewalk.Options) ([]
 }
 
 // DiscoverSourceSkillsForAudit is DiscoverSourceSkillsLite for audit: it also
-// returns the staging folders an interrupted write left behind, since a target
+// returns leftover staging folders and skills in node_modules, since a target
 // linked to the whole source reads them.
 func DiscoverSourceSkillsForAudit(sourcePath string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
 	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
-		walk:           walkOptions(walk),
-		includeStaging: true,
+		walk:     walkOptions(walk),
+		forAudit: true,
 	})
 	return skills, err
 }

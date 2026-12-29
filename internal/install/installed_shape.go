@@ -17,7 +17,7 @@ func keepInstalledShape(entry *MetadataEntry, source *Source, dir string) (bool,
 	if entry == nil || len(entry.FileHashes) == 0 || !source.IsGit() && !entry.leavesOutNestedSkills() {
 		return false, nil
 	}
-	nested := discoverSkillsByDirectory(dir, false)
+	nested := scanSkillFiles(dir, "", false, true)
 	if len(nested) == 0 {
 		return false, nil
 	}

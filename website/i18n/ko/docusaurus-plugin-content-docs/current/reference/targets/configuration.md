@@ -856,6 +856,8 @@ bundles:
 
 ### `ignore`
 
+스킬을 검색할 때는 `ignore` 설정이 없어도 스킬 내부의 `node_modules`를 건너뜁니다. 따라서 의존 패키지의 `SKILL.md`가 별도 스킬로 등록되지 않습니다. 의존 파일을 복사하지 않으려면 `ignore`에 `**/node_modules/**`를 유지하세요. 링크를 통해 원본 파일을 읽을 수 있으므로 `audit`는 계속 검사합니다.
+
 Sync 중 건너뛸 파일에 대한 glob 패턴. `diff`도 copy 모드 target을 비교할 때 같은 파일을 제외합니다.
 
 ```yaml

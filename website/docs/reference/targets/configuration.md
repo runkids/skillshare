@@ -862,6 +862,8 @@ What each bundle wrote (ownership, commit, hashes) is kept in machine-local stat
 
 ### `ignore`
 
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
+
 Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.
 
 ```yaml

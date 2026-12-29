@@ -166,7 +166,7 @@ var skillIgnoreFiles = []string{".skillignore", ".skillignore.local"}
 // SkillPathsInTree lists the skill folders of a repository from the output of
 // `git ls-tree -r -t -z`, by the rule skill discovery applies to a checkout
 // without following links: a folder with a SKILL.md, except under .git or a
-// target dot-dir; the root counts; with none found, the skills under
+// target dot-dir or in a skill's node_modules; the root counts; with none found, the skills under
 // .agents/skills; then what .skillignore hides is dropped. check applies it to
 // a repository it has not downloaded, and install records it as the baseline,
 // so both sides agree on what the repository holds.
@@ -187,6 +187,26 @@ func SkillPathsInTree(lsTree []byte, readIgnore func(oids map[string]string) (ma
 			ignoreOids[e.path] = e.oid
 		}
 	}
+
+	// Match the checkout walk before .skillignore or the .agents fallback.
+	skills := make(map[string]bool, len(dirs))
+	for _, dir := range dirs {
+		skills[dir] = true
+	}
+	dirs = slices.DeleteFunc(dirs, func(dir string) bool {
+		if !strings.Contains(dir, "node_modules") {
+			return false
+		}
+		inModules := false
+		for dir != "." {
+			inModules = inModules || path.Base(dir) == "node_modules"
+			dir = path.Dir(dir)
+			if inModules && skills[dir] {
+				return true
+			}
+		}
+		return false
+	})
 
 	found := slices.DeleteFunc(slices.Clone(dirs), func(dir string) bool { return skippedDir(dir) })
 	if len(found) == 0 && TargetDotDirs[".agents"] {
