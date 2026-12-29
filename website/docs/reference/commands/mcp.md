@@ -321,7 +321,7 @@ Additional client details:
   `%APPDATA%/Claude` on Windows. Configure remote connectors in the application.
 - Cline sync writes the settings file shared by its VS Code extension, CLI
   and SDK (see the Cline note below), so servers synced to `cline` also reach
-  the Cline CLI. Separate Cline profiles in other IDEs are not targeted.
+  the Cline CLI when Skillshare writes to that shared settings file. Separate Cline profiles in other IDEs are not targeted.
 - Copilot CLI entries get `tools`: the exact tool names the
   [tool policy](#tool-policy) allows, otherwise `["*"]`. Import reads `tools` back into
   the policy. If a project `.mcp.json` exists, sync stops because Copilot reads that
