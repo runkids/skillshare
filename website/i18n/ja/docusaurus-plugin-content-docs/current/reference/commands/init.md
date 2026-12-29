@@ -154,7 +154,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--remote <url>` | git remote を設定（`--git` を暗黙指定）。Skill があるリポジトリは pull し、同名の Skill はリポジトリ版を使用。`root` の新規設定では Skill がないデフォルトブランチも取得します。 |
 | `--project, -p` | 現在のディレクトリに project レベルの Skill を初期化 |
 | `--copy-from, -c <name\|path>` | 特定の CLI またはパスから Skill をコピー |
-| `--no-copy` | 空の source から開始（コピーのプロンプトをスキップ） |
+| `--no-copy` | ツールからのスキルのコピーをスキップします。ソース内の既存のスキルは残ります。 |
 | `--targets, -t <list>` | カンマ区切りの Target 名 |
 | `--all-targets` | 検出されたすべての Target を追加 |
 | `--no-targets` | Target 選択をスキップ |

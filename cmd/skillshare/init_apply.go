@@ -31,7 +31,7 @@ type initResult struct {
 	identitySet    bool // git had no identity, a local default was set
 	linked         bool
 	checkedOut     bool
-	pulled         int
+	ignored        int
 	pullErr        error
 	replaced       replacedLocal
 	existing       int
@@ -88,10 +88,6 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 		}
 	}
 
-	if discovered, err := ssync.DiscoverSourceSkills(p.source(), cfg.SkillsWalk()); err == nil {
-		res.existing = ssync.CountSkills(discovered).Skills
-	}
-
 	if p.git {
 		res.gitRoot = gitRootFor(p, cfg)
 		if p.gitScope == "root" && p.remoteURL != "" && utils.IsSymlinkOrJunction(filepath.Join(res.gitRoot, ".gitignore")) {
@@ -114,6 +110,19 @@ func applyInitPlan(p *initPlan) (*initResult, error) {
 			if err := applyRemote(p, res, hadRepo); err != nil {
 				return res, err
 			}
+		}
+	}
+
+	// A checkout keeps local-only skills. Count the resulting source before
+	// imports, separately from the inventory of the remote itself.
+	if !p.connect || !res.checkedOut {
+		discovered, stats, err := ssync.DiscoverSourceSkillsWithStats(p.source(), cfg.SkillsWalk())
+		if err != nil {
+			res.existing = -1
+			res.warnings = append(res.warnings, fmt.Sprintf("Could not count existing skills: %v", err))
+		} else {
+			res.existing = ssync.CountSkills(discovered).Skills
+			res.ignored = stats.IgnoredCount()
 		}
 	}
 
@@ -196,9 +205,6 @@ func applyRemote(p *initPlan, res *initResult, hadRepo bool) error {
 		}
 	}
 	res.checkedOut = true
-	if discovered, err := ssync.DiscoverSourceSkills(p.source()); err == nil {
-		res.pulled = ssync.CountSkills(discovered).Skills
-	}
 	return nil
 }
 
@@ -276,16 +282,20 @@ func printInitDone(p *initPlan, res *initResult) {
 	ui.Answered("Config", utils.FoldHomePath(config.ConfigPath()))
 
 	var skills []string
-	if p.connect {
-		skills = append(skills, fmt.Sprintf("%d from the repo", res.pulled))
+	if p.connect && res.checkedOut {
+		skills = append(skills, fmt.Sprintf("%d from the repo", p.remote.skills))
 		skills = append(skills, fmt.Sprintf("%d kept from this machine", res.imported))
 	} else {
-		if res.checkedOut {
-			if res.pulled > 0 {
-				skills = append(skills, fmt.Sprintf("%d from the repo", res.pulled))
-			}
-		} else if res.existing > 0 {
+		switch {
+		case res.existing < 0:
+			skills = append(skills, "count unavailable")
+		case res.existing > 0 && res.checkedOut:
+			skills = append(skills, fmt.Sprintf("%d in source", res.existing))
+		case res.existing > 0:
 			skills = append(skills, fmt.Sprintf("%d existing", res.existing))
+		}
+		if res.ignored > 0 {
+			skills = append(skills, fmt.Sprintf("%d ignored", res.ignored))
 		}
 		if res.imported > 0 {
 			skills = append(skills, fmt.Sprintf("%d imported", res.imported))
@@ -311,8 +321,8 @@ func printInitDone(p *initPlan, res *initResult) {
 	}
 	if res.checkedOut && p.remote.skills == 0 {
 		ui.Answered("Pulled", describeRemote(p.remote)+" from the repo")
-	} else if p.pull && !p.connect && res.pulled > 0 {
-		pulled := plural(res.pulled, "skill") + " from the repo"
+	} else if res.checkedOut && !p.connect {
+		pulled := plural(p.remote.skills, "skill") + " from the repo"
 		if same := p.sameNameAsRemote(); len(same) > 0 {
 			pulled += " " + dim.Render(fmt.Sprintf("(repo version used for %s)", strings.Join(same, ", ")))
 		}
