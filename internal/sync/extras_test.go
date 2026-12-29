@@ -325,48 +325,6 @@ func TestSyncExtra_DryRun(t *testing.T) {
 	}
 }
 
-func TestSyncExtra_TransformCollision(t *testing.T) {
-	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "txt"}
-	for _, tc := range []struct {
-		name, first, second string
-		flatten             bool
-	}{
-		{"flat", "a/intro.md", "b/intro.rst", true},
-		{"nested", "a/intro.md", "a/intro.rst", false},
-	} {
-		for name, opts := range map[string]ExtraSyncOptions{
-			"preview": {DryRun: true}, "sync": {}, "force": {Force: true},
-		} {
-			t.Run(tc.name+"/"+name, func(t *testing.T) {
-				src, tgt := setupExtrasTest(t, map[string]string{tc.first: "first", tc.second: "second"})
-				result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Flatten: tc.flatten}, spec, opts)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if result.Synced != 1 || result.Skipped != 1 || len(result.Warnings) != 1 || len(result.Errors) != 0 {
-					t.Fatalf("expected one sync, one skip and one warning, got %+v", result)
-				}
-				out := "intro.txt"
-				if !tc.flatten {
-					out = filepath.Join("a", out)
-				}
-				want := filepath.FromSlash(tc.second) + " skipped (" + out + " is taken by " + filepath.FromSlash(tc.first) + ")"
-				if !strings.Contains(result.Warnings[0], want) {
-					t.Errorf("warning %q missing %q", result.Warnings[0], want)
-				}
-				data, err := os.ReadFile(filepath.Join(tgt, out))
-				if opts.DryRun {
-					if !os.IsNotExist(err) {
-						t.Errorf("expected no preview output, got %v", err)
-					}
-				} else if err != nil || string(data) != "FIRST" {
-					t.Errorf("expected FIRST, got %q, %v", data, err)
-				}
-			})
-		}
-	}
-}
-
 // TestSyncExtraTransform_DryRunConflict verifies that a transform-mode dry-run
 // reports an existing target (under the transformed name agent.md → agent.toml)
 // as a skip that needs --force, instead of claiming it would sync. The dry-run
@@ -735,6 +693,48 @@ func TestSyncExtra_FlattenCollision(t *testing.T) {
 	absSrc, _ := filepath.Abs(filepath.Join(src, "sub1", "conflict.md"))
 	if absDest != absSrc {
 		t.Errorf("symlink points to %s, expected %s (first file should win)", absDest, absSrc)
+	}
+}
+
+func TestSyncExtra_TransformCollision(t *testing.T) {
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}, OutputExt: "txt"}
+	for _, tc := range []struct {
+		name, first, second string
+		flatten             bool
+	}{
+		{"flat", "a/intro.md", "b/intro.rst", true},
+		{"nested", "a/intro.md", "a/intro.rst", false},
+	} {
+		for name, opts := range map[string]ExtraSyncOptions{
+			"preview": {DryRun: true}, "sync": {}, "force": {Force: true},
+		} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				src, tgt := setupExtrasTest(t, map[string]string{tc.first: "first", tc.second: "second"})
+				result, err := syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{Flatten: tc.flatten}, spec, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Synced != 1 || result.Skipped != 1 || len(result.Warnings) != 1 || len(result.Errors) != 0 {
+					t.Fatalf("expected one sync, one skip and one warning, got %+v", result)
+				}
+				out := "intro.txt"
+				if !tc.flatten {
+					out = filepath.Join("a", out)
+				}
+				want := filepath.FromSlash(tc.second) + " skipped (" + out + " is taken by " + filepath.FromSlash(tc.first) + ")"
+				if !strings.Contains(result.Warnings[0], want) {
+					t.Errorf("warning %q missing %q", result.Warnings[0], want)
+				}
+				data, err := os.ReadFile(filepath.Join(tgt, out))
+				if opts.DryRun {
+					if !os.IsNotExist(err) {
+						t.Errorf("expected no preview output, got %v", err)
+					}
+				} else if err != nil || string(data) != "FIRST" {
+					t.Errorf("expected FIRST, got %q, %v", data, err)
+				}
+			})
+		}
 	}
 }
 
