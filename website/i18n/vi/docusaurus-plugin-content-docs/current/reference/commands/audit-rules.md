@@ -343,7 +343,7 @@ Bộ phát hiện `whitespace-padding` cấp file cũng được đăng ký tron
 
 :::note Kiểm tra cấu trúc, tầng và giữa các skill
 
-`dangling-link`, `reference-escapes-root`, `reference-check-incomplete`, `content-tampered`, `content-oversize`, `content-missing` và `content-unexpected` là **kiểm tra cấu trúc** (tra cứu hệ thống file và so sánh băm, không phải regex). `low-analyzability` là một **phát hiện khả năng phân tích** được tạo từ [Điểm khả năng phân tích](/docs/understand/audit-engine#analyzability-score). `tier-stealth`, `tier-destructive-network`, `tier-network-heavy`, `tier-interpreter` và `tier-interpreter-network` là **phát hiện kết hợp tầng** được tạo từ hồ sơ [Phân tầng an toàn lệnh](/docs/understand/audit-engine#command-safety-tiering). Phát hiện `cross-skill-*` được tạo từ [Phát hiện tương tác giữa các skill](/docs/understand/audit-engine#cross-skill-interaction-detection). Kiểm tra phần đầu file cũng tạo các phát hiện `disguised-executable`, `python-bytecode`, `executable-artifact`, `archive-artifact` và `uncertain-header` được mô tả trong [Phần đầu file thực thi và kho lưu trữ](/docs/understand/audit-engine#executable-headers). Tất cả những thứ này xuất hiện trong bảng bên dưới nhưng không được định nghĩa trong `rules.yaml`.
+`dangling-link`, `vendored-node-modules`, `reference-escapes-root`, `reference-check-incomplete`, `content-tampered`, `content-oversize`, `content-missing` và `content-unexpected` là **kiểm tra cấu trúc** (tra cứu hệ thống file và so sánh băm, không phải regex). `low-analyzability` là một **phát hiện khả năng phân tích** được tạo từ [Điểm khả năng phân tích](/docs/understand/audit-engine#analyzability-score). `tier-stealth`, `tier-destructive-network`, `tier-network-heavy`, `tier-interpreter` và `tier-interpreter-network` là **phát hiện kết hợp tầng** được tạo từ hồ sơ [Phân tầng an toàn lệnh](/docs/understand/audit-engine#command-safety-tiering). Phát hiện `cross-skill-*` được tạo từ [Phát hiện tương tác giữa các skill](/docs/understand/audit-engine#cross-skill-interaction-detection). Kiểm tra phần đầu file cũng tạo các phát hiện `disguised-executable`, `python-bytecode`, `executable-artifact`, `archive-artifact` và `uncertain-header` được mô tả trong [Phần đầu file thực thi và kho lưu trữ](/docs/understand/audit-engine#executable-headers). Tất cả những thứ này xuất hiện trong bảng bên dưới nhưng không được định nghĩa trong `rules.yaml`.
 
 Rules `bundled-*` là kiểm tra JSON có cấu trúc dưới `structure`, được đăng ký để liệt kê, tắt và ghi đè mức độ nghiêm trọng. Regex siêu dữ liệu của chúng không bao giờ khớp văn bản; xem [hook và cài đặt đi kèm](/docs/understand/audit-engine#bundled-hooks-and-settings).
 
@@ -365,6 +365,7 @@ Rules `bundled-*` là kiểm tra JSON có cấu trúc dưới `structure`, đư�
 | `prompt-injection-5` | prompt-injection | HIGH |
 | `hidden-unicode-1` | invisible-payload | CRITICAL |
 | `hidden-unicode-4` | invisible-payload | CRITICAL |
+| `packed-code-exec-0` | packed-code-exec | CRITICAL |
 | `data-exfiltration-0` | data-exfiltration | CRITICAL |
 | `data-exfiltration-1` | data-exfiltration | CRITICAL |
 | `data-exfiltration-2` | data-exfiltration | MEDIUM |
@@ -425,6 +426,7 @@ Rules `bundled-*` là kiểm tra JSON có cấu trúc dưới `structure`, đư�
 | `destructive-commands-4` | destructive-commands | HIGH |
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
+| `dynamic-code-exec-2` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
 | `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
@@ -450,6 +452,7 @@ Rules `bundled-*` là kiểm tra JSON có cấu trúc dưới `structure`, đư�
 | `hidden-unicode-3` | hidden-unicode | MEDIUM |
 | `untrusted-install-0` | untrusted-install | MEDIUM |
 | `untrusted-install-1` | untrusted-install | MEDIUM |
+| `vendored-node-modules` | vendored-node-modules | MEDIUM |
 | `insecure-http-0` | insecure-http | LOW |
 | `external-link-0` | external-link | LOW |
 | `dangling-link` | dangling-link | LOW |

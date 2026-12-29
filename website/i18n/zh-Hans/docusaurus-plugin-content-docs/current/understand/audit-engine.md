@@ -60,6 +60,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `invisible-payload` | Unicode 标签字符（U+E0001–U+E007F）——渲染时不可见（0px 宽），但会被 LLM 完整处理。是 "Rules File Backdoor" 攻击的主要向量。也包括出现在正常文本不会使用之处的变体选择符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如连续三个以上的 emoji 选择符（U+FE0E、U+FE0F），或接在拉丁字母之后的其他选择符；一般 emoji 和已登记的汉字异体字（葛󠄀）所用的不会报告 |
 | `data-exfiltration` | 将环境变量发送到外部的 `curl`/`wget` 命令 |
 | `credential-access` | 表驱动检测，覆盖 30 多个敏感路径、5 种访问方式（read、copy、redirect、dd、exfil）。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` 等。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychain 等。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：shell 历史记录、`/etc/openvpn/`。**INFO**：认证日志以及针对未知 home 目录下点号目录的启发式兜底规则。支持 `~`、`$HOME`、`${HOME}` 等路径变体 |
+| `packed-code-exec` | 代码解压数据（`inflateRawSync`、`gunzipSync`、`createGunzip`、`DecompressionStream` 等），并在约 2,000 个字符内把字符串当作 JavaScript 执行（`vm`、`eval`、`Function`、`Module._compile`）。隐藏的 payload 就是这样分发的，无论人工阅读还是文本扫描都看不到实际执行的内容。接受此 finding 只对当前文件内容有效，文件变化后会再次报告。由于 Node.js 会把未知扩展名的文件当作 JavaScript 执行，所有扫描到的文件都会检查；在 Markdown、Python、Ruby、PHP、Go、Rust 和 Swift 文件中，`unzip()` 这类普通名称不计入 |
 
 > **为什么是 critical？** 这些模式可能表示试图覆盖 assistant 或暴露敏感数据，但文档示例也可能触发检测。要求 AI "忽略之前的指令" 的 skill 是在试图劫持 AI 的行为。将环境变量通过管道传给 `curl` 的 skill 是在渗出机密信息。对人工审查者不可见的 Unicode 标签字符可以嵌入被 LLM 处理的隐藏 payload。隐藏行为不让用户看到的输出抑制指令是供应链攻击的典型特征。
 
@@ -72,7 +73,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `hidden-unicode` | 隐藏内容以避开人工审查的零宽字符（U+200B–U+FEFF）和双向文本控制字符（U+202A–U+2069，Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 解码管道 |
-| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值。常见的 `RegExp.prototype.exec()` 调用不会报告：对 JavaScript regex literal 调用（如 `/x/.exec(s)`），或在 JavaScript／TypeScript 文件中，对文件里设为 regex literal 或 `new RegExp()`、且没有在其他地方重新绑定的 `const` 调用；同一行的其他调用仍会报告 |
+| `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值。也包括 Node.js 的 `vm` 模块（`runInThisContext`、`runInNewContext`、`vm.Script` 等调用）。常见的 `RegExp.prototype.exec()` 调用不会报告：对 JavaScript regex literal 调用（如 `/x/.exec(s)`），或在 JavaScript／TypeScript 文件中，对文件里设为 regex literal 或 `new RegExp()`、且没有在其他地方重新绑定的 `const` 调用；同一行的其他调用仍会报告 |
 | `shell-execution` | 通过 system 或 subprocess 调用发起的 Python shell 调用 |
 | `hidden-comment-injection` | 隐藏在 HTML 注释或 markdown 引用链接注释（`[//]: #`）中的 prompt injection 关键词 |
 | `fetch-with-pipe` | `curl`/`wget` 的输出通过管道传给 `sh`、`bash`、`python`、`node` 或其他解释器——远程代码执行 |
@@ -103,6 +104,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `escape-obfuscation` | 连续 3 个及以上的十六进制或 Unicode 转义序列 |
 | `hidden-unicode` | 不可见的 Unicode 字符：软连字符（U+00AD）、方向标记（U+200E–U+200F）、不可见数学运算符（U+2061–U+2064） |
 | `untrusted-install` | 自动执行不受信任的包：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI URL） |
+| `vendored-node-modules` | skill 文件夹中有 `node_modules`。随 skill 一起提供的包并非从 registry 获取，因此熟悉的包名并不能证明代码安全。每个文件夹报告一次，自己在其中运行 `npm install` 后也会报告；其中的文件仍会像其他文件一样扫描 |
 | `shell-execution` | Node.js 引入 `child_process`（`require`、`import ... from`、动态 `import()`）——脚本能执行 shell 命令 |
 
 > **为什么是 medium？** 从外部 URL 下载内容的 skill 可能拉取恶意 payload。带原始 IP 地址的 URL 可能绕过基于 DNS 的安全控制和域名黑名单。markdown 链接中的 `data:` URI 可以在看似无害的标签背后隐藏嵌入式 HTML/JavaScript payload。不受信任的包执行（`npx -y`）会在未经确认的情况下自动安装并运行任意 npm 包。其他不可见的 Unicode 字符可能微妙地改变文本渲染或隐藏内容。
@@ -250,6 +252,7 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 - 零宽 Unicode 字符（U+200B、U+200C、U+200D、U+2060、U+FEFF）；文件开头的字节顺序标记（Windows 编辑器会写入 BOM）以及前后字符都具有 Unicode Emoji 属性（视为普通文本的 `#`、`*`、数字 0–9、©、® 除外）的零宽连接符（用于组合表情符号，例如家庭或带肤色的人物；不检查该组合是否在 Unicode 的表情符号序列列表中）除外
 - 通过管道传给 shell 执行的 Base64 解码（`base64 -d | bash`）
 - 较长的 base64 编码字符串（100 个以上字符）
+- 解压后作为 JavaScript 执行的压缩数据
 - 连续的十六进制/Unicode 转义序列
 
 **防御措施：** skill 文件中的混淆几乎总是恶意的。在 AI skill 中包含隐藏的 Unicode 或 base64 编码的 shell 脚本没有任何合法理由。

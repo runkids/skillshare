@@ -216,7 +216,7 @@ skillshare install /absolute/path/to/skill
 
 ## Config에서 설치 (인자 없음) {#install-from-config-no-arguments}
 
-source 인자 없이 실행하면, `skillshare install`은 기록된 remote skill 메타데이터(global 모드) 또는 project `skills:` manifest(project 모드)를 읽어 로컬에 아직 없는 모든 remote skill을 설치합니다.
+source 인자 없이 실행하면, `skillshare install`은 기록된 remote skill 메타데이터(global 모드) 또는 project `skills:` manifest(project 모드)를 읽어 로컬에 아직 없는 모든 remote skill을 설치합니다. 없는 agent도 설치합니다. global 모드에서는 [기록된 agent](#recorded-agents)를, project에서는 [`agents:` 목록](/docs/understand/agents#share-project-agents)을 설치합니다.
 
 ```bash
 # Global — ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json을 읽음
@@ -235,7 +235,7 @@ skillshare sync          # target에 동기화
 
 # 새 팀원 온보딩
 git clone github.com/team/project && cd project
-skillshare install -p    # project config의 모든 remote skill 설치
+skillshare install -p    # project config의 remote skill과 agent 설치
 skillshare sync
 ```
 
@@ -249,7 +249,7 @@ global mode에서는 설치한 agent와 tracked agent repo가 agents source(기�
 
 설치하지 못한 agent는 목록에 표시되고, `--json`에서는 `failed`에 들어갑니다. 기록된 skill이 없고 기록된 agent가 하나도 갖춰지지 않았거나 모든 skill이 실패하면 0이 아닌 코드로 종료합니다.
 
-이 파일이 다른 머신에 전달되어야 기록을 쓸 수 있습니다. `skillshare push`와 `pull`은 기본적으로 skills source만 옮기므로, 함께 옮기려면 [`git_root`](/docs/reference/targets/configuration#git-root)를 `agents` 또는 `root`로 설정하세요. project에서는 이 방식으로 agent를 복원하지 않습니다. 개별 agent의 소스는 skill과 마찬가지로 업데이트에 사용되므로 입력한 그대로 기록됩니다. 비공개 저장소에는 URL에 토큰을 넣지 말고 SSH나 [환경 변수](#private-repositories)를 사용하세요.
+이 파일이 다른 머신에 전달되어야 기록을 쓸 수 있습니다. `skillshare push`와 `pull`은 기본적으로 skills source만 옮기므로, 함께 옮기려면 [`git_root`](/docs/reference/targets/configuration#git-root)를 `agents` 또는 `root`로 설정하세요. project는 대신 `config.yaml`에 agent를 나열합니다. [project agent를 팀과 공유하기](/docs/understand/agents#share-project-agents)를 참고하세요. 개별 agent의 소스는 skill과 마찬가지로 업데이트에 사용되므로 입력한 그대로 기록됩니다. 비공개 저장소에는 URL에 토큰을 넣지 말고 SSH나 [환경 변수](#private-repositories)를 사용하세요.
 
 소스에 연결할 수 없는 등의 이유로 설치하지 못한 skill은 project 설정이나 global 기록에 남으므로, `skillshare install`을 다시 실행하면 재시도합니다. 이후 다른 skill을 설치하거나 이동해도 여기에서 제거되지 않습니다. global mode에서는 감사 확인에서 거부한 skill의 기록이 제거되며, Esc나 Ctrl-C로 확인을 닫으면 유지됩니다. 소스가 사라진 skill을 더 이상 설치하지 않으려면 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)를 실행하세요.
 
@@ -271,6 +271,8 @@ global mode에서는 설치한 agent와 tracked agent repo가 agents source(기�
 
 신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill만 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다. 설치할 수 없으면 역시 종료 코드 1로 실패하고, 잠금 불일치와 별도로 보고됩니다.
 
+tracked agent repo도 같은 방식으로 `.skillshare/agents.lock.json`과 대조합니다. 각 repo는 커밋되지 않은 변경 없이 잠긴 커밋에 있어야 합니다. 이미 있는 agent 파일은 검사하지 않습니다. 어떤 버전인지는 project 자체의 커밋이 이미 말해 주기 때문입니다. 없는 agent는 잠긴 커밋으로 설치됩니다.
+
 ```bash
 skillshare install -p --frozen
 skillshare check -p --exit-code
@@ -278,7 +280,7 @@ skillshare check -p --exit-code
 
 첫 번째 명령은 잠금과 config가 어긋나면 작업을 실패시킵니다. 두 번째 명령은 upstream에 잠금에 아직 없는 커밋이 있으면 실패시킵니다. `--frozen`은 source 인자, `--dry-run`, `--force`와 함께 쓸 수 없고, 프로젝트에 `.skillshare/config.yaml`이 없으면 만들지 않고 실패합니다. project 모드에서만 동작합니다(`-p`를 쓰거나 프로젝트 안에서 실행하세요. 글로벌 모드에는 잠금 파일이 없습니다). 자동으로 켜지지 않습니다.
 
-`--json`을 쓰면 불일치하거나 설치에 실패한 skill이 `failed`에도 담기고 `frozen` 배열에 skill마다 `{name, status, commit}`이 담깁니다. `status`는 `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, `install_failed` 중 하나입니다.
+`--json`을 쓰면 불일치하거나 설치에 실패한 skill이 `failed`에도 담기고 `frozen` 배열에 skill마다, 그리고 agent마다(`"kind": "agent"` 포함) `{name, status, commit}`이 담깁니다. `status`는 `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, `install_failed` 중 하나입니다.
 
 ## Project 모드
 
@@ -350,7 +352,7 @@ skillshare sync
 | `--project` | `-p` | 프로젝트 `.skillshare/skills/`에 설치 |
 | `--global` | `-g` | global `~/.config/skillshare/skills/`에 설치 |
 | `--dry-run` | `-n` | 미리보기만 |
-| `--frozen` | | `-p`와 함께, source 인자 없이 사용합니다. 원격 skill이 `.skillshare/skills.lock.json`과 일치하지 않으면 실패하며 잠금 파일은 쓰지 않습니다([CI용 frozen 설치](#frozen-install)) |
+| `--frozen` | | `-p`와 함께, source 인자 없이 사용합니다. 원격 skill이 `.skillshare/skills.lock.json`과, 또는 tracked agent repo가 `.skillshare/agents.lock.json`과 일치하지 않으면 실패하며 두 잠금 파일 모두 쓰지 않습니다([CI용 frozen 설치](#frozen-install)) |
 | `--json` | | 비인터랙티브 JSON 출력. `--skill`/`--agent` 필터가 없으면 모두 선택. 기존 skill과 agent를 덮어쓰려면 `--force`가 필요하며 감사 차단은 계속 적용됨 |
 
 ## JSON 출력

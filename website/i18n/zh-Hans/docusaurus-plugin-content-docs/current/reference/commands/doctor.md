@@ -126,6 +126,7 @@ Version
 | Agents link | agents source 第一层中，指向文件夹或不存在位置的每个 symlink 或 Windows junction 各一行：info，`not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) 不适用于 agents。名称为 `*.md` 的链接会计为 agent，不会显示这一行。在 `--json` 中，检查名称为 `agents_source_links` |
 | Leftovers | 只在有残留时显示：安装、更新或 `collect` 中断后，留在 skills source 的隐藏 `.skillshare-*` 文件夹。它们不会被列为 skill，`commit`、`push` 和 `pull` 也会略过。Doctor 不会删除它们，而是建议运行 `skillshare uninstall <folder>` 移到回收站；如果那是该 skill 仅存的一份，则建议把文件夹改回原名。在 `--json` 中，这项检查是 `leftover_folders` |
 | Lockfile | 仅 project 模式：只在无法读取 `.skillshare/skills.lock.json` 时显示，例如合并冲突之后，并视为错误。在 `--json` 中，这项检查是 `lockfile` |
+| Agents | 仅 project 模式，只在有问题时显示：无法读取 `.skillshare/agents.lock.json` 时为错误；`.skillshare/agents/.gitignore` 中列出但 `config.yaml` 中没有的 tracked agent repo，如果本机未安装则为警告。在 `--json` 中，这项检查是 `project_agents` |
 | Links | System can create symlinks |
 | Git | [`git_root`](./commit.md#git-root-scope) 所选文件夹的仓库状态与 remote 配置。遇到 `commit` 和 `push` 会拒绝的情况时会警告：`git_root` 的值无效、仓库在其他文件夹，或有自己的 `.git` 的子文件夹既未被 ignore 也不是 submodule |
 

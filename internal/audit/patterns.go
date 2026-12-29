@@ -110,9 +110,14 @@ type rule struct {
 	pythonInertContext bool // built-in credential rule; see inertSeverity
 	upperLabelInSource bool // built-in prompt-injection-1; see rulesForFile
 	regexReceivers     bool // built-in dynamic-code-exec-0; see rulesForFile
+	packedCode         bool // built-in packed-code-exec-0; see rulesForFile
 	// fileExclude is set per file by rulesForFile: exec on the file's RegExp constants.
 	fileExclude    *regexp.Regexp
 	upperLabelOnly bool // set per file by rulesForFile
+	// lines is set per file by rulesForFile and replaces the per-line match.
+	lines map[int]bool
+	// acceptanceContext is set per file by rulesForFile and copied to findings.
+	acceptanceContext string
 	// prefilter is a conservative literal that must appear in a candidate line
 	// before running the full regex. Empty means no fast prefilter is available.
 	prefilter     string
@@ -139,6 +144,7 @@ type yamlRule struct {
 	excludePhrase        bool      `yaml:"-"`
 	upperLabelInSource   bool      `yaml:"-"`
 	regexReceivers       bool      `yaml:"-"`
+	packedCode           bool      `yaml:"-"`
 	pythonInertContext   bool      `yaml:"-"`
 }
 
@@ -147,6 +153,14 @@ type rulesFile struct {
 	// nil leaves the choice to the outer layer; see builtinState.
 	Builtin *bool      `yaml:"builtin,omitempty"`
 	Rules   []yamlRule `yaml:"rules"`
+}
+
+// reportsLine reports whether the rule applies to a line, counted from 1.
+func (r rule) reportsLine(number int, line string) bool {
+	if r.lines != nil {
+		return r.lines[number]
+	}
+	return r.matchesLine(line)
 }
 
 func (r rule) matchesLine(line string) bool {
@@ -341,6 +355,7 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 		}
 		rules[i].upperLabelInSource = rules[i].ID == "prompt-injection-1"
 		rules[i].regexReceivers = rules[i].ID == "dynamic-code-exec-0"
+		rules[i].packedCode = rules[i].ID == rulePackedCode
 		rules[i].pythonInertContext = rules[i].Pattern == "credential-access"
 		switch rules[i].ID {
 		case "ssrf-metadata-0":
@@ -424,6 +439,7 @@ func compileRules(yr []yamlRule) ([]rule, error) {
 			excludePhrase:      y.excludePhrase,
 			upperLabelInSource: y.upperLabelInSource,
 			regexReceivers:     y.regexReceivers,
+			packedCode:         y.packedCode,
 			pythonInertContext: y.pythonInertContext,
 		}
 		r.prefilter, r.prefilterFold = deriveRulePrefilter(y.Regex, re)

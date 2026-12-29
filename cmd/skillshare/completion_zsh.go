@@ -76,7 +76,7 @@ _skillshare() {
                         '--remote[Set git remote]:url:' \
                         '--copy-from[Copy skills from existing CLI directory]:name:' \
                         '-c[Copy skills from existing CLI directory]:name:' \
-                        '--no-copy[Start with empty source]' \
+                        '--no-copy[Skip copying skills from tools]' \
                         '--targets[Comma-separated target names]:targets:' \
                         '-t[Comma-separated target names]:targets:' \
                         '--all-targets[Add all detected targets]' \

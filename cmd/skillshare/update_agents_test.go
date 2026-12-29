@@ -21,6 +21,7 @@ func TestAgentUpdateNoChangesSummary(t *testing.T) {
 		noun          string
 		modifiedCount int
 		dirtyCount    int
+		unknownCount  int
 		wantMark      string
 		wantMsg       string
 	}{
@@ -60,11 +61,18 @@ func TestAgentUpdateNoChangesSummary(t *testing.T) {
 			wantMark:      ui.MarkWarn,
 			wantMsg:       "No agents updated (1 agent skipped due to local changes, 2 tracked repos skipped due to uncommitted changes)",
 		},
+		{
+			name:         "one agent of unknown version warns",
+			noun:         "project agents",
+			unknownCount: 1,
+			wantMark:     ui.MarkWarn,
+			wantMsg:      "No project agents updated (1 agent of unknown version skipped)",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotMark, gotMsg := agentUpdateNoChangesSummary(tt.noun, tt.modifiedCount, tt.dirtyCount)
+			gotMark, gotMsg := agentUpdateNoChangesSummary(tt.noun, tt.modifiedCount, tt.dirtyCount, tt.unknownCount)
 			if gotMark != tt.wantMark {
 				t.Errorf("mark = %q, want %q", gotMark, tt.wantMark)
 			}
@@ -127,7 +135,7 @@ func TestRunAgentUpdates_DirtyTrackedRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	results := check.CheckAgents(agentsDir)
+	results := check.CheckAgents(agentsDir, nil)
 	if len(results) != 2 {
 		t.Fatalf("expected 2 discovered agents, got %d: %+v", len(results), results)
 	}
@@ -202,7 +210,7 @@ func TestSelectAgentCheckResults(t *testing.T) {
 	for _, groups := range [][]string{nil, {"_team"}} {
 		trace := filepath.Join(t.TempDir(), "git.log")
 		t.Setenv("GIT_TRACE", trace)
-		results, err := selectAgentCheckResults(dir, []string{"_team/editor"}, groups)
+		results, err := selectAgentCheckResults(dir, nil, []string{"_team/editor"}, groups)
 		if err != nil {
 			t.Fatal(err)
 		}

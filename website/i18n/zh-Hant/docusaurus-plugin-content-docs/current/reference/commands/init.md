@@ -154,7 +154,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--remote <url>` | 設定 git remote（隱含 `--git`）。已有 skills 的 repo 會被 pull 下來；同名 skill 使用 repo 版本。全新設定 `root` 時，預設分支沒有技能也會拉取。 |
 | `--project, -p` | 在目前目錄初始化專案層級的 skills |
 | `--copy-from, -c <name\|path>` | 從特定 CLI 或路徑複製 skills |
-| `--no-copy` | 以空的 source 開始（跳過複製提示） |
+| `--no-copy` | 略過從工具複製技能的步驟，保留來源目錄中已有的技能。 |
 | `--targets, -t <list>` | 以逗號分隔的 target 名稱 |
 | `--all-targets` | 新增所有偵測到的 targets |
 | `--no-targets` | 跳過 target 選擇 |

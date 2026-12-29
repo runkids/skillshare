@@ -1173,6 +1173,14 @@ skills:
     source: github.com/team/skills
     tracked: true                  # Được clone kèm lịch sử git
 
+# Agent đã cài — tự động quản lý bởi install/uninstall
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+
 # Audit — cùng các trường như toàn cục
 audit:
   block_threshold: HIGH

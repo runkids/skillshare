@@ -169,7 +169,7 @@ skillshare audit --analyzer static --analyzer dataflow # Nhiều bộ phân tíc
 | `tier` | Theo skill | Phân tích rủi ro kết hợp tầng năng lực |
 | `integrity` | Theo skill | Xác minh băm nội dung (`file_hashes` trong SKILL.md) |
 | `metadata` | Theo skill | Xác minh độ tin cậy chuỗi cung ứng (không khớp nhà xuất bản, tuyên bố thẩm quyền) |
-| `structure` | Theo skill | Kiểm tra liên kết/ảnh Markdown bị thiếu và ngoài gốc cùng các đường dẫn đi kèm đã khai báo; [hook/cài đặt đi kèm](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Theo skill | Kiểm tra liên kết/ảnh Markdown bị thiếu và ngoài gốc cùng các đường dẫn đi kèm đã khai báo; [hook/cài đặt đi kèm](/docs/understand/audit-engine#bundled-hooks-and-settings); thư mục `node_modules` bên trong skill |
 | `cross-skill` | Bundle | Phân tích rò rỉ và leo thang đặc quyền giữa các skill |
 
 Bạn cũng có thể đặt điều này trong cấu hình:

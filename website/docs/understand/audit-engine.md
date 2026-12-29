@@ -61,6 +61,7 @@ These patterns warrant **blocking and review** — they can indicate exploitatio
 | `invisible-payload` | Unicode tag characters (U+E0001–U+E007F) — render invisible (0px wide) but are fully processed by LLMs. Primary vector for "Rules File Backdoor" attacks. Also variation selectors (U+FE00–U+FE0F, U+E0100–U+E01EF) where text does not use them, such as three or more emoji selectors (U+FE0E, U+FE0F) in a row, or any other selector after a Latin letter; the ones in ordinary emoji and in registered Han variants (葛󠄀) are not reported |
 | `data-exfiltration` | `curl`/`wget` commands sending environment variables externally |
 | `credential-access` | Table-driven detection of 30+ sensitive paths across 5 access methods (read, copy, redirect, dd, exfil). **CRITICAL**: `~/.ssh/`, `.env`/`.envrc`, `~/.aws/`, `~/.gnupg/`, `~/.kube/`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `/etc/shadow`, `/etc/ssl/private/`, etc. **HIGH**: `~/.azure/`, `~/.gcloud/`, `~/.docker/config.json`, `~/.config/gh/hosts.yml`, `~/.cargo/credentials`, `~/.op/`, `~/.config/age/`, macOS Keychains, etc. **MEDIUM**: `/etc/passwd`, `/etc/sudoers`. **LOW**: shell history, `/etc/openvpn/`. **INFO**: auth logs and heuristic catch-all for unknown home dotdirs. Supports `~`, `$HOME`, `${HOME}` path variants |
+| `packed-code-exec` | Code that decompresses data (`inflateRawSync`, `gunzipSync`, `createGunzip`, `DecompressionStream` and similar) and, within about 2,000 characters, runs a string as JavaScript (`vm`, `eval`, `Function`, `Module._compile`). Hidden payloads are shipped this way, so neither a reader nor a text scan sees what runs. Accepting the finding covers that file content only; a changed file is reported again. Every scanned file is checked, because Node.js runs a file with an unknown extension as JavaScript; in Markdown, Python, Ruby, PHP, Go, Rust and Swift files, ordinary names such as `unzip()` do not count |
 
 > **Why critical?** These patterns can indicate attempts to override the assistant or expose sensitive data, though documentation examples can also trigger them. A skill that tells an AI to "ignore previous instructions" is attempting to hijack the AI's behavior. A skill that pipes environment variables to `curl` is exfiltrating secrets. Unicode tag characters that are invisible to human reviewers can embed hidden payloads processed by LLMs. Output suppression directives that hide actions from the user are a hallmark of supply-chain attacks.
 
@@ -73,7 +74,7 @@ These patterns warrant **careful review**. They can indicate dangerous behavior 
 | `hidden-unicode` | Zero-width characters (U+200B–U+FEFF) and bidirectional text control characters (U+202A–U+2069, Trojan Source CVE-2021-42574) that hide content from human review |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Base64 decode pipes |
-| `dynamic-code-exec` | Dynamic code evaluation via language built-ins. Common `RegExp.prototype.exec()` calls are not reported: on a JavaScript regex literal, such as `/x/.exec(s)`, or, in a JavaScript or TypeScript file, on a `const` the file sets to a regex literal or `new RegExp()` and binds nowhere else; other calls on the same line still are |
+| `dynamic-code-exec` | Dynamic code evaluation via language built-ins. This includes the Node.js `vm` module (`runInThisContext`, `runInNewContext`, `vm.Script` and similar calls). Common `RegExp.prototype.exec()` calls are not reported: on a JavaScript regex literal, such as `/x/.exec(s)`, or, in a JavaScript or TypeScript file, on a `const` the file sets to a regex literal or `new RegExp()` and binds nowhere else; other calls on the same line still are |
 | `shell-execution` | Python shell invocation via system or subprocess calls |
 | `hidden-comment-injection` | Prompt injection keywords hidden inside HTML comments or markdown reference-link comments (`[//]: #`) |
 | `fetch-with-pipe` | `curl`/`wget` output piped to `sh`, `bash`, `python`, `node`, or other interpreters — remote code execution |
@@ -104,6 +105,7 @@ These patterns are **suspicious in context** — they may be legitimate but dese
 | `escape-obfuscation` | 3+ consecutive hex or unicode escape sequences |
 | `hidden-unicode` | Invisible Unicode characters: soft hyphens (U+00AD), directional marks (U+200E–U+200F), invisible math operators (U+2061–U+2064) |
 | `untrusted-install` | Auto-execute untrusted packages: `npx -y`/`npx --yes` (npm), `pip install https://` (non-PyPI URL) |
+| `vendored-node-modules` | The skill folder contains `node_modules`. Packages that came with the skill were not fetched from a registry, so a familiar name proves nothing about the code. Reported once per folder, also after you run `npm install` there yourself; the files inside are scanned like any other |
 | `shell-execution` | Node.js `child_process` imports (`require`, `import ... from`, dynamic `import()`) — the script can run shell commands |
 
 > **Why medium?** A skill that downloads from external URLs could be pulling malicious payloads. URLs with raw IP addresses may bypass DNS-based security controls and domain blocklists. `data:` URIs in markdown links can hide embedded HTML/JavaScript payloads behind innocent-looking labels. Untrusted package execution (`npx -y`) auto-installs and runs arbitrary npm packages without confirmation. Additional invisible Unicode characters can subtly alter text rendering or hide content.
@@ -250,6 +252,7 @@ In `.py` files, a CRITICAL credential match on a line that holds only a comment,
 - Zero-width Unicode characters (U+200B, U+200C, U+200D, U+2060, U+FEFF), except a byte order mark at the very start of a file (Windows editors write one) and a zero-width joiner whose neighbours both have the Unicode Emoji property (other than `#`, `*`, the digits 0–9, © and ®, which count as ordinary text), which is how emoji such as a family or a person with a skin tone are built (the pair is not checked against Unicode's list of emoji sequences)
 - Base64 decode piped to shell execution (`base64 -d | bash`)
 - Long base64-encoded strings (100+ characters)
+- Compressed data that is unpacked and run as JavaScript
 - Consecutive hex/unicode escape sequences
 
 **Defense:** Obfuscation in skill files is almost always malicious. There is no legitimate reason to include hidden Unicode or base64-encoded shell scripts in an AI skill.

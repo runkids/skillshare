@@ -155,7 +155,7 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version. A fresh `root` setup also pulls a default branch with no skills. |
 | `--project, -p` | Initialize project-level skills in current directory |
 | `--copy-from, -c <name\|path>` | Copy skills from a specific CLI or path |
-| `--no-copy` | Start with empty source (skip copy prompt) |
+| `--no-copy` | Skip copying skills from tools. Existing skills stay in the source. |
 | `--targets, -t <list>` | Comma-separated target names |
 | `--all-targets` | Add all detected targets |
 | `--no-targets` | Skip target selection |

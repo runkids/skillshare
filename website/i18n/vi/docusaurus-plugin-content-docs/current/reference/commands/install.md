@@ -221,7 +221,7 @@ skillshare không lấy submodule git. Cài đặt đường dẫn là một sub
 
 ## Cài đặt từ cấu hình (Không có đối số) {#install-from-config-no-arguments}
 
-Khi chạy mà không có đối số source, `skillshare install` đọc siêu dữ liệu skill từ xa đã ghi (chế độ toàn cục) hoặc bản kê khai `skills:` của dự án (chế độ dự án) và cài đặt mọi skill từ xa chưa tồn tại cục bộ:
+Khi chạy mà không có đối số source, `skillshare install` đọc siêu dữ liệu skill từ xa đã ghi (chế độ toàn cục) hoặc bản kê khai `skills:` của dự án (chế độ dự án) và cài đặt mọi skill từ xa chưa tồn tại cục bộ. Lệnh cũng cài các agent còn thiếu: [agent đã ghi](#recorded-agents) ở chế độ toàn cục, và [danh sách `agents:`](/docs/understand/agents#share-project-agents) trong dự án:
 
 ```bash
 # Toàn cục — đọc ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json
@@ -240,7 +240,7 @@ skillshare sync          # Sync tới các target
 
 # Thành viên mới gia nhập nhóm
 git clone github.com/team/project && cd project
-skillshare install -p    # Cài đặt mọi skill từ xa từ cấu hình dự án
+skillshare install -p    # Cài đặt skill từ xa và agent trong cấu hình dự án
 skillshare sync
 ```
 
@@ -254,7 +254,7 @@ Tracked agent repo được cài bằng phiên bản cũ chưa có bản ghi. L�
 
 Agent không cài được sẽ được liệt kê, và nằm trong `failed` khi dùng `--json`. Lệnh kết thúc với mã khác 0 khi không có skill nào được ghi và không agent đã ghi nào có mặt, hoặc khi mọi skill đều thất bại.
 
-Bản ghi chỉ đến được máy khác khi file này đến đó. `skillshare push` và `pull` mặc định chỉ mang nguồn skills, nên hãy đặt [`git_root`](/docs/reference/targets/configuration#git-root) là `agents` hoặc `root` để mang cả file này. Dự án không khôi phục agent theo cách này. Nguồn của một agent đơn lẻ được ghi đúng như bạn đã nhập, giống như skill, vì việc cập nhật dùng đến nó: với repository riêng tư, hãy dùng SSH hoặc [biến môi trường](#private-repositories) thay vì đặt token trong URL.
+Bản ghi chỉ đến được máy khác khi file này đến đó. `skillshare push` và `pull` mặc định chỉ mang nguồn skills, nên hãy đặt [`git_root`](/docs/reference/targets/configuration#git-root) là `agents` hoặc `root` để mang cả file này. Dự án thì liệt kê agent trong `config.yaml`: xem [Chia sẻ agent của dự án với đội nhóm](/docs/understand/agents#share-project-agents). Nguồn của một agent đơn lẻ được ghi đúng như bạn đã nhập, giống như skill, vì việc cập nhật dùng đến nó: với repository riêng tư, hãy dùng SSH hoặc [biến môi trường](#private-repositories) thay vì đặt token trong URL.
 
 Skill không thể cài đặt, ví dụ vì source của nó không tới được, vẫn ở trong cấu hình dự án hoặc bản ghi toàn cục, vì vậy chạy lại `skillshare install` sẽ thử lại. Cài đặt hoặc di chuyển skill khác không gỡ nó khỏi danh sách đó. Ở chế độ toàn cục, skill bạn từ chối tại lời nhắc audit sẽ mất bản ghi của nó; rời lời nhắc bằng Esc hoặc Ctrl-C giữ lại bản ghi. Để ngừng cài đặt skill mà source đã mất, hãy chạy [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 
@@ -276,6 +276,8 @@ Với `-p`, `--frozen` biến cài đặt không đối số thành kiểm tra �
 
 Lock không đáng tin cậy sẽ thất bại trước khi bất cứ thứ gì được cài đặt. Chỉ các skill còn thiếu mới được cài đặt tại commit đã khóa của chúng, với audit như thường lệ, vì vậy bản sao CI mới sẽ đạt. Skill có source đường dẫn cục bộ không bị khóa và được hiển thị như vậy. Nếu một skill không thể cài đặt, lệnh cũng thoát 1 và báo cáo nó riêng khỏi các không khớp lock.
 
+Tracked agent repo được kiểm tra theo cách tương tự với `.skillshare/agents.lock.json`: mỗi repo phải ở đúng commit đã khóa và không có thay đổi chưa commit. File agent đã có mặt thì không được kiểm tra, vì commit của chính dự án đã cho biết đó là phiên bản nào. Agent còn thiếu được cài tại commit đã khóa.
+
 ```bash
 skillshare install -p --frozen
 skillshare check -p --exit-code
@@ -283,7 +285,7 @@ skillshare check -p --exit-code
 
 Lệnh đầu tiên làm job thất bại khi lock và cấu hình không đồng ý. Lệnh thứ hai làm job thất bại khi upstream có commit mà lock chưa có. `--frozen` không thể kết hợp với đối số source, `--dry-run` hoặc `--force`, và nó thất bại thay vì tạo `.skillshare/config.yaml` khi dự án không có file này. Nó chỉ hoạt động ở chế độ dự án (`-p`, hoặc chạy bên trong dự án, vì chế độ toàn cục không có lockfile). Nó không bao giờ tự động bật.
 
-Với `--json`, `failed` cũng liệt kê skill không khớp hoặc cài đặt thất bại, và mảng `frozen` liệt kê `{name, status, commit}` cho từng skill. `status` là `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs` hoặc `install_failed`.
+Với `--json`, `failed` cũng liệt kê skill không khớp hoặc cài đặt thất bại, và mảng `frozen` liệt kê `{name, status, commit}` cho từng skill, và cho từng agent kèm `"kind": "agent"`. `status` là `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs` hoặc `install_failed`.
 
 ## Chế độ dự án {#project-mode}
 
@@ -355,7 +357,7 @@ Xem [Thiết lập dự án](/docs/how-to/sharing/project-setup) để biết h�
 | `--project` | `-p` | Cài đặt vào `.skillshare/skills/` của dự án |
 | `--global` | `-g` | Cài đặt vào `~/.config/skillshare/skills/` toàn cục |
 | `--dry-run` | `-n` | Chỉ xem trước |
-| `--frozen` | | Với `-p` và không có đối số source: thất bại trừ khi mọi skill từ xa khớp `.skillshare/skills.lock.json`, và không bao giờ ghi file đó ([Cài đặt đóng băng cho CI](#frozen-install)) |
+| `--frozen` | | Với `-p` và không có đối số source: thất bại trừ khi mọi skill từ xa khớp `.skillshare/skills.lock.json` và mọi tracked agent repo khớp `.skillshare/agents.lock.json`, và không bao giờ ghi hai file đó ([Cài đặt đóng băng cho CI](#frozen-install)) |
 | `--json` | | Xuất dưới dạng JSON không tương tác; chọn tất cả khi không có bộ lọc `--skill`/`--agent`. Skill và agent hiện có yêu cầu `--force` để ghi đè; chặn audit vẫn áp dụng |
 
 ## Đầu ra JSON {#json-output}

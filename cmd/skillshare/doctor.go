@@ -353,6 +353,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	if isProject && projectRoot != "" {
 		checkProjectLockfile(projectRoot, result)
+		checkProjectAgents(projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -1151,6 +1152,32 @@ func checkProjectLockfile(projectRoot string, result *doctorResult) {
 		ui.Row(ui.MarkFail, "Lockfile", err.Error(), doctorWidth)
 		result.addError()
 		result.addCheck("lockfile", checkError, err.Error(), nil)
+	}
+}
+
+// checkProjectAgents reports an unreadable agents.lock.json, and the tracked
+// agent repos that config.yaml lost.
+func checkProjectAgents(projectRoot string, result *doctorResult) {
+	cfg, err := config.LoadProject(projectRoot)
+	if err != nil {
+		return // reported with the config
+	}
+	agents, _, err := openProjectAgents(projectRoot, cfg, true)
+	var lost []string
+	if err == nil {
+		lost, err = agents.LostRepos()
+	}
+	if err != nil {
+		ui.Row(ui.MarkFail, "Agents", err.Error(), doctorWidth)
+		result.addError()
+		result.addCheck("project_agents", checkError, err.Error(), nil)
+		return
+	}
+	if len(lost) > 0 {
+		text := lostAgentReposText(lost)
+		ui.Row(ui.MarkWarn, "Agents", text, doctorWidth)
+		result.addWarning()
+		result.addCheck("project_agents", checkWarning, text, lost)
 	}
 }
 

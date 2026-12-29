@@ -247,6 +247,8 @@ Tracked 仓库同样会被固定。它们会被重置到固定的 commit,但仍�
 
 用较旧版本 skillshare 安装的 Skill 没有记录 commit,会在下次更新或重新安装时被固定。
 
+Agents 有自己的锁定文件 `.skillshare/agents.lock.json`：参见[与团队共享 project agents](./agents.md#share-project-agents)。
+
 锁定文件不同于 `--branch <sha>`:该 flag 会永久固定一个 Skill,`update` 只会重新安装同一版本。使用锁定文件时,Skill 会继续跟随其分支,只有显式的 `update` 才会移动它。
 
 ### 队友移动 Skill 时 {#teammate-moves}

@@ -109,6 +109,7 @@ git commit -m "Add project-level skills"
 **Nội dung được commit:**
 - `.skillshare/config.yaml` — target và danh sách skill từ xa
 - `.skillshare/skills.lock.json` — commit mỗi skill từ xa được ghim, để mọi người cài cùng một phiên bản
+- `.skillshare/agents.lock.json` — tương tự cho các agent đã cài, khi dự án đã có agent
 - `.skillshare/.gitignore` — mẫu bỏ qua cho log dự án, trash, backup, metadata cài đặt và skill đã clone
 - `.skillshare/skills/<local-skills>/` — nội dung skill cục bộ
 

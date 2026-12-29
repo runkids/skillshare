@@ -216,7 +216,7 @@ skillshare install /absolute/path/to/skill
 
 ## Config からのインストール（引数なし） {#install-from-config-no-arguments}
 
-ソースの引数を指定せずに実行すると、`skillshare install` は記録済みのリモート Skill メタデータ（グローバルモード）またはプロジェクトの `skills:` マニフェスト（プロジェクトモード）を読み込み、まだローカルに存在しないすべてのリモート Skill をインストールします。
+ソースの引数を指定せずに実行すると、`skillshare install` は記録済みのリモート Skill メタデータ（グローバルモード）またはプロジェクトの `skills:` マニフェスト（プロジェクトモード）を読み込み、まだローカルに存在しないすべてのリモート Skill をインストールします。足りない agent もインストールします。global mode では[記録済みの agent](#recorded-agents)、プロジェクトでは [`agents:` リスト](/docs/understand/agents#share-project-agents)が対象です。
 
 ```bash
 # グローバル — ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json を読む
@@ -235,7 +235,7 @@ skillshare sync          # ターゲットへ sync
 
 # 新しいチームメンバーのオンボーディング
 git clone github.com/team/project && cd project
-skillshare install -p    # プロジェクト config からすべてのリモート Skill をインストール
+skillshare install -p    # プロジェクト config のリモート Skill と agent をインストール
 skillshare sync
 ```
 
@@ -249,7 +249,7 @@ Global mode では、インストールした agent と tracked な agent リポ
 
 インストールできなかった agent は一覧に表示され、`--json` では `failed` に入ります。skill の記録が無く、記録済みの agent が 1 つも揃わなかった場合、またはすべての skill が失敗した場合、コマンドは 0 以外で終了します。
 
-記録は、このファイルが別のマシンに届いたときに使えるようになります。`skillshare push` と `pull` がデフォルトで運ぶのは skills ソースなので、これも運ぶには [`git_root`](/docs/reference/targets/configuration#git-root) を `agents` または `root` に設定してください。プロジェクトでは、この方法で agent は復元されません。 個別の agent のソースは、Skill と同じく、更新に使うため入力したとおりに記録される。プライベートリポジトリでは、URL にトークンを含めず、SSH か[環境変数](#private-repositories)を使う。
+記録は、このファイルが別のマシンに届いたときに使えるようになります。`skillshare push` と `pull` がデフォルトで運ぶのは skills ソースなので、これも運ぶには [`git_root`](/docs/reference/targets/configuration#git-root) を `agents` または `root` に設定してください。プロジェクトでは、代わりに agent を `config.yaml` に一覧します。[プロジェクトの agent をチームで共有する](/docs/understand/agents#share-project-agents)を参照してください。個別の agent のソースは、Skill と同じく、更新に使うため入力したとおりに記録される。プライベートリポジトリでは、URL にトークンを含めず、SSH か[環境変数](#private-repositories)を使う。
 
 ソースに接続できないなどの理由でインストールできなかった Skill は、project の設定または global の記録に残るため、`skillshare install` をもう一度実行すると再試行されます。その後、別の Skill をインストールまたは移動しても、そこから削除されることはありません。global mode では、監査の確認で拒否した Skill の記録は削除されます。Esc または Ctrl-C で確認を閉じた場合は残ります。ソースがなくなった Skill のインストールをやめるには、[`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder) を実行します。
 
@@ -271,6 +271,8 @@ Global mode では、インストールした agent と tracked な agent リポ
 
 信頼できないロックは、何もインストールする前に失敗します。存在しない skill だけが、通常どおり audit を実行したうえで、ロックされたコミットでインストールされるため、新しい CI チェックアウトでも成功します。ローカルパスのソースを持つ skill はロックされないため、その旨が表示されます。インストールできない場合も終了コード 1 で失敗し、ロックの不一致とは別に報告されます。
 
+tracked な agent リポジトリも、同じように `.skillshare/agents.lock.json` と照合します。それぞれがロックされたコミットにあり、コミットされていない変更がないことが必要です。すでにある agent ファイルは確認しません。どのバージョンかは、プロジェクト自体のコミットで決まるためです。足りない agent は、ロックされたコミットでインストールされます。
+
 ```bash
 skillshare install -p --frozen
 skillshare check -p --exit-code
@@ -278,7 +280,7 @@ skillshare check -p --exit-code
 
 最初のコマンドは、ロックと config が食い違うとジョブを失敗させます。2 つ目は、ロックにまだ含まれていないコミットが upstream にある場合に失敗させます。`--frozen` はソース引数、`--dry-run`、`--force` と併用できず、プロジェクトに `.skillshare/config.yaml` がない場合は作成せずに失敗します。プロジェクトモードでのみ動作します（`-p` を付けるか、プロジェクト内で実行します。グローバルモードにはロックファイルがありません）。自動的に有効になることはありません。
 
-`--json` を付けると、不一致またはインストールに失敗した skill は `failed` にも入り、`frozen` 配列に skill ごとの `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
+`--json` を付けると、不一致またはインストールに失敗した skill は `failed` にも入り、`frozen` 配列に skill ごと、および agent ごと（`"kind": "agent"` 付き）の `{name, status, commit}` が入ります。`status` は `match`、`local`、`not_locked`、`source_differs`、`no_commit`、`commit_differs`、`tree_differs`、`install_failed` のいずれかです。
 
 ## プロジェクトモード
 
@@ -350,7 +352,7 @@ skillshare sync
 | `--project` | `-p` | プロジェクトの `.skillshare/skills/` へインストール |
 | `--global` | `-g` | グローバルの `~/.config/skillshare/skills/` へインストール |
 | `--dry-run` | `-n` | プレビューのみ |
-| `--frozen` | | `-p` と併用し、ソース引数なしで実行します。リモート skill が `.skillshare/skills.lock.json` と一致しない場合は失敗し、ロックファイルは書き込みません（[CI 向け frozen インストール](#frozen-install)） |
+| `--frozen` | | `-p` と併用し、ソース引数なしで実行します。リモート skill が `.skillshare/skills.lock.json` と、または tracked agent リポジトリが `.skillshare/agents.lock.json` と一致しない場合は失敗し、どちらのロックファイルも書き込みません（[CI 向け frozen インストール](#frozen-install)） |
 | `--json` | | 非インタラクティブな JSON 出力。`--skill`/`--agent` フィルターがなければ全選択。既存の skill や agent の上書きには `--force` が必要。監査によるブロックは引き続き適用 |
 
 ## JSON 出力

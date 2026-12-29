@@ -473,7 +473,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     ? offBranch(agent.message)
                       ? 'off-branch'
                       : 'error'
-                    : 'up-to-date',
+                    : agent.status === 'local' && agent.message
+                      ? 'unchecked' // no recorded version to compare
+                      : 'up-to-date',
             // As for a modified skill, the translated label says it.
             message: edited ? undefined : agent.message,
             checkedAt,
@@ -999,7 +1001,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           </span>
         );
       default:
-        return <span className="ss-st off">{t('update.check.unchecked')}</span>;
+        return (
+          <span className="ss-st off" title={c.message}>
+            {t('update.check.unchecked')}
+          </span>
+        );
     }
   };
 

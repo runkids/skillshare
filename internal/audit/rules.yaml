@@ -253,6 +253,12 @@ rules:
     message: "Dynamic Function constructor detected"
     regex: '(?i)\bnew\s+Function\s*\('
 
+  - id: dynamic-code-exec-2
+    severity: HIGH
+    pattern: dynamic-code-exec
+    message: "Node.js vm runs a string as code"
+    regex: '\brunIn(?:This|New)Context["'']?\]?\s*(?:\?\.\s*)?\(|(?:\bvm|\(\s*["''](?:node:)?vm["'']\s*\))\s*(?:\?\.|\.)\s*(?:runInContext|compileFunction|Script|SourceTextModule)\s*\('
+
   # ── HIGH: Python shell execution ──
   - id: shell-execution-0
     severity: HIGH
@@ -285,6 +291,16 @@ rules:
     pattern: obfuscation
     message: "Base64 decode pipe may hide malicious content"
     regex: '(?i)(base64(?:\s+-\S+)*?\s+(?:-[a-z]*d|--decode)|\bbase64\b[^`|]*\|\s*(?:sh|bash|zsh|eval)(?:\s*$|\s+[^|\s]|[;&)"\''`]))'
+
+  # ── CRITICAL: code that is decompressed and then run ──
+  # The regex names the calls that run a string. Only lines close to a
+  # decompression call are reported; see packedCodeLines. A method such as
+  # model.eval() is not JavaScript's eval.
+  - id: packed-code-exec-0
+    severity: CRITICAL
+    pattern: packed-code-exec
+    message: "Decompresses hidden data and runs it as code"
+    regex: '\brunIn(?:This|New)Context["'']?\]?\s*(?:\?\.\s*)?\(|(?:\bvm|\(\s*["''](?:node:)?vm["'']\s*\))\s*(?:\?\.|\.)\s*(?:runInContext|compileFunction|Script|SourceTextModule)\s*\(|[.\["'']_compile["'']?\]?\s*(?:\?\.\s*)?\(|(?:^|[^.$\w]|\b(?:globalThis|global|window|self)\s*\)?\s*\??\.\s*)eval["'']?\]?\s*\)?\s*(?:\?\.\s*)?\(|\bFunction\s*(?:\?\.\s*)?\('
 
   # ── MEDIUM: escape sequence obfuscation ──
   - id: escape-obfuscation-0

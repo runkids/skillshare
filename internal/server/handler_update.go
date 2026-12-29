@@ -119,8 +119,6 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectUpdate()()
-
 	var body updateRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -141,6 +139,8 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "branch applies to a single skill only")
 		return
 	}
+
+	defer s.trackProjectUpdate(body.Kind == "agent")()
 
 	if body.All {
 		results := s.updateAll(body.Force, body.SkipAudit, body.Merge)
@@ -320,6 +320,11 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		if err == nil && hash == entry.FileHashes[filepath.Base(localAgent.SourcePath)] {
 			return updateResultItem{Name: metaKey, Kind: "agent", Action: "up-to-date"}
 		}
+	}
+
+	// The record comes from a project config that has no pin.
+	if !force && entry.Version == "" && len(entry.FileHashes) == 0 {
+		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: "installed version unknown, so it may hold edits (try force update)"}
 	}
 
 	// Checked only once there is a new version to write over the local edits.
@@ -823,14 +828,20 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 // trackProjectUpdate returns a function to call after the update, holding s.mu:
 // the project config follows the records the update rewrote because their source
 // did not parse (config.FollowRepairedSources), then the lockfile pins of the
-// skills it changed move. Global mode has neither.
-func (s *Server) trackProjectUpdate() func() {
+// skills it changed move. With agents the same goes for its agents. Global mode
+// has neither.
+func (s *Server) trackProjectUpdate(agents bool) func() {
 	if !s.IsProjectMode() {
 		return func() {}
 	}
 	sourceDir := s.cfg.EffectiveSkillsSource()
 	before := install.LoadMetadataOrNew(sourceDir)
 	trackLock := s.trackProjectLock()
+	agentsDone, _, err := s.trackProjectAgents(agents)
+	if err != nil {
+		log.Printf("warning: failed to read the project's agents: %v", err)
+		agentsDone = func(...string) []string { return nil }
+	}
 	return func() {
 		// Another request or a CLI command can have changed the config meanwhile.
 		if err := s.reloadConfig(); err != nil {
@@ -840,6 +851,7 @@ func (s *Server) trackProjectUpdate() func() {
 			log.Printf("warning: failed to update project config: %v", err)
 		}
 		trackLock()
+		agentsDone()
 	}
 }
 

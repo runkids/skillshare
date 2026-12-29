@@ -435,7 +435,7 @@ func reconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, befor
 // skills that left the config. It never moves an existing pin: a copy that is
 // merely behind (a teammate updated, this machine has not run `install -p`)
 // must not drag the lockfile back. Moving a pin is TrackProjectLock's job.
-// ponytail: skills only; agents get pinned once someone needs it.
+// Agents have their own lockfile: see ProjectAgents.
 func WriteProjectLock(projectRoot string, cfg *ProjectConfig, store *install.MetadataStore, sourcePath string) error {
 	return writeProjectLock(projectRoot, cfg, store, sourcePath, nil, nil)
 }
@@ -567,58 +567,6 @@ func skillBaseName(fullPath string) string {
 func storeHasSource(store *install.MetadataStore, name string) bool {
 	e := store.Get(name)
 	return e != nil && e.Source != ""
-}
-
-// ReconcileProjectAgents scans the project agents source directory for
-// installed agents and ensures they are present in the MetadataStore.
-// Also updates .skillshare/.gitignore for each agent.
-func ReconcileProjectAgents(projectRoot string, store *install.MetadataStore, agentsSourcePath string) error {
-	if _, err := os.Stat(agentsSourcePath); os.IsNotExist(err) {
-		return nil
-	}
-
-	entries, err := os.ReadDir(agentsSourcePath)
-	if err != nil {
-		return nil
-	}
-
-	changed := false
-	var gitignoreEntries []string
-
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(name), ".md") {
-			continue
-		}
-
-		agentName := strings.TrimSuffix(name, ".md")
-
-		existing := store.Get(agentName)
-		if existing == nil || existing.Source == "" {
-			continue
-		}
-
-		if existing.Kind != "agent" {
-			existing.Kind = "agent"
-			changed = true
-		}
-
-		gitignoreEntries = append(gitignoreEntries, filepath.Join("agents", name))
-	}
-
-	if len(gitignoreEntries) > 0 {
-		if err := install.UpdateGitIgnoreBatch(projectdir.Resolve(projectRoot), gitignoreEntries); err != nil {
-			return fmt.Errorf("failed to update .skillshare/.gitignore for agents: %w", err)
-		}
-	}
-
-	if changed {
-		if err := store.Save(agentsSourcePath); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 // ProjectSkillEntries lists a project's config skills as install entries, the

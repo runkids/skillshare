@@ -247,6 +247,8 @@ Tracked repos 也會被釘選。它們會被重設到釘選的 commit，但仍�
 
 用較舊版本 skillshare 安裝的 skill 沒有記錄 commit，會在下次更新或重新安裝時被釘選。
 
+Agents 有自己的 lockfile `.skillshare/agents.lock.json`：請見[與團隊共享專案 agents](./agents.md#share-project-agents)。
+
 Lockfile 與 `--branch <sha>` 不同：該旗標會把 skill 永久釘選，`update` 只會重新安裝同一個版本。使用 lockfile 時，skill 仍會持續跟隨它的分支，只有明確執行 `update` 才會移動它。
 
 ### 隊友移動 skill 時 {#teammate-moves}

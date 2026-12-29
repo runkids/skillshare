@@ -165,11 +165,11 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | Method | Path | 설명 |
 |--------|------|-------------|
 | GET | `/api/overview` | Skill/target 개수, mode, 버전, config 폴더(`configDir`) |
-| GET | `/api/skills` | 메타데이터와 함께 모든 skill 목록 조회 |
-| GET | `/api/skills/{name}` | Skill 상세 정보 + SKILL.md 내용 |
-| GET | `/api/skills/templates` | skill 생성에 사용 가능한 패턴과 카테고리 조회 |
-| POST | `/api/skills` | 새 skill 생성(name, pattern, category, scaffoldDirs) |
-| DELETE | `/api/skills/{name}` | skill 제거 |
+| GET | `/api/resources?kind=skill` | 메타데이터와 함께 모든 skill 목록 조회 |
+| GET | `/api/resources/{name}` | Skill 상세 정보 + SKILL.md 내용 |
+| GET | `/api/resources/templates` | skill 생성에 사용 가능한 패턴과 카테고리 조회 |
+| POST | `/api/resources` | 새 skill 생성(name, pattern, category, scaffoldDirs) |
+| DELETE | `/api/resources/{name}` | skill 제거 |
 | GET | `/api/targets` | 상태, include/exclude 필터, target별 예상 개수, `skillListing`(각 target의 Agent가 적용하는 skill 목록 한도, 그 출처, target의 `listing_budget` 상태)과 함께 target 목록 조회 |
 | POST | `/api/targets` | target 추가 |
 | DELETE | `/api/targets/{name}` | target 제거. `warnings`에는 그 target을 여전히 지정하는 MCP와 hooks 설정, 그리고 동기화한 skill의 복사본이 폴더에 남을 때 그 폴더를 계속 읽는 target이 들어갑니다 |

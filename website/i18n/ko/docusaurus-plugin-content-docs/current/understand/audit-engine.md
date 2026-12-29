@@ -60,6 +60,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터. 일반 텍스트에서 쓰이지 않는 위치의 변형 선택자(U+FE00–U+FE0F, U+E0100–U+E01EF)도 포함하며, 이모지용 선택자(U+FE0E, U+FE0F)가 세 개 이상 연속되거나 그 밖의 선택자가 라틴 문자 뒤에 오는 경우 등을 탐지함. 일반적인 이모지와 등록된 한자 이체자(葛󠄀)에 쓰인 것은 보고하지 않음 |
 | `data-exfiltration` | 환경 변수를 외부로 보내는 `curl`/`wget` 명령 |
 | `credential-access` | 5가지 접근 방식(read, copy, redirect, dd, exfil)에 걸친 30개 이상의 민감한 경로를 테이블 기반으로 탐지. **CRITICAL**: `~/.ssh/`, `.env`/`.envrc`, `~/.aws/`, `~/.gnupg/`, `~/.kube/`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `/etc/shadow`, `/etc/ssl/private/` 등. **HIGH**: `~/.azure/`, `~/.gcloud/`, `~/.docker/config.json`, `~/.config/gh/hosts.yml`, `~/.cargo/credentials`, `~/.op/`, `~/.config/age/`, macOS Keychains 등. **MEDIUM**: `/etc/passwd`, `/etc/sudoers`. **LOW**: 셸 히스토리, `/etc/openvpn/`. **INFO**: 인증 로그와 알려지지 않은 home dotdirectory에 대한 휴리스틱 catch-all. `~`, `$HOME`, `${HOME}` 경로 변형을 지원 |
+| `packed-code-exec` | 데이터의 압축을 풀고(`inflateRawSync`, `gunzipSync`, `createGunzip`, `DecompressionStream` 등) 약 2,000자 이내에서 문자열을 JavaScript로 실행하는(`vm`, `eval`, `Function`, `Module._compile`) 코드. 숨겨진 페이로드가 이 방식으로 배포되며, 사람이 읽거나 텍스트로 스캔해도 무엇이 실행되는지 알 수 없습니다. 승인은 해당 파일 내용에만 적용되고 파일이 바뀌면 다시 보고합니다. Node.js는 알 수 없는 확장자의 파일도 JavaScript로 실행하므로 스캔 대상 파일을 모두 검사합니다. Markdown, Python, Ruby, PHP, Go, Rust, Swift 파일에서는 `unzip()` 같은 일반적인 이름은 해당하지 않습니다 |
 
 > **왜 critical인가?** 이 패턴들은 assistant의 동작을 재정의하거나 민감한 데이터를 노출하려는 시도를 나타낼 수 있지만, 문서 예제에서도 탐지될 수 있습니다. "ignore previous instructions"라고 지시하는 skill은 AI의 행동을 탈취하려는 시도입니다. 환경 변수를 `curl`로 파이프하는 skill은 비밀 정보를 유출하는 것입니다. 사람의 검토자에게는 보이지 않는 유니코드 태그 문자는 LLM이 처리하는 숨겨진 페이로드를 임베드할 수 있습니다. 사용자에게 행동을 숨기는 출력 억제 지시문은 공급망 공격의 특징입니다.
 
@@ -72,7 +73,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `hidden-unicode` | 사람의 검토에서 콘텐츠를 숨기는 zero-width 문자 (U+200B–U+FEFF)와 양방향 텍스트 제어 문자 (U+202A–U+2069, Trojan Source CVE-2021-42574) |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Base64 decode 파이프 |
-| `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가. 일반적인 `RegExp.prototype.exec()` 호출은 보고하지 않습니다. 대상은 JavaScript 정규식 리터럴(예: `/x/.exec(s)`)과, JavaScript/TypeScript 파일에서 정규식 리터럴이나 `new RegExp()`로 설정하고 다른 곳에서 다시 바인딩하지 않는 `const`입니다. 같은 줄의 다른 호출은 계속 보고합니다 |
+| `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가. Node.js `vm` 모듈(`runInThisContext`, `runInNewContext`, `vm.Script` 등)도 포함합니다. 일반적인 `RegExp.prototype.exec()` 호출은 보고하지 않습니다. 대상은 JavaScript 정규식 리터럴(예: `/x/.exec(s)`)과, JavaScript/TypeScript 파일에서 정규식 리터럴이나 `new RegExp()`로 설정하고 다른 곳에서 다시 바인딩하지 않는 `const`입니다. 같은 줄의 다른 호출은 계속 보고합니다 |
 | `shell-execution` | system 또는 subprocess 호출을 통한 Python 셸 실행 |
 | `hidden-comment-injection` | HTML 주석이나 markdown reference-link 주석(`[//]: #`) 안에 숨겨진 프롬프트 인젝션 키워드 |
 | `fetch-with-pipe` | `sh`, `bash`, `python`, `node` 또는 그 외 인터프리터로 파이프되는 `curl`/`wget` 출력 — 원격 코드 실행 |
@@ -103,6 +104,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `escape-obfuscation` | 연속 3개 이상의 hex 또는 유니코드 이스케이프 시퀀스 |
 | `hidden-unicode` | 보이지 않는 유니코드 문자: soft hyphen (U+00AD), 방향 마크 (U+200E–U+200F), 보이지 않는 수학 연산자 (U+2061–U+2064) |
 | `untrusted-install` | 신뢰할 수 없는 패키지 자동 실행: `npx -y`/`npx --yes` (npm), `pip install https://` (비-PyPI URL) |
+| `vendored-node-modules` | skill 폴더에 `node_modules`가 있습니다. skill과 함께 온 패키지는 레지스트리에서 받은 것이 아니므로 익숙한 이름이라도 코드의 안전을 보장하지 않습니다. 폴더마다 한 번 보고하며, 직접 `npm install`을 실행한 경우에도 보고합니다. 안의 파일은 다른 파일과 똑같이 스캔합니다 |
 | `shell-execution` | Node.js `child_process` 가져오기 (`require`, `import ... from`, 동적 `import()`) — 스크립트가 셸 명령을 실행할 수 있음 |
 
 > **왜 medium인가?** 외부 URL에서 다운로드하는 skill은 악성 페이로드를 가져오는 것일 수 있습니다. 원시 IP 주소가 있는 URL은 DNS 기반 보안 통제와 도메인 차단 목록을 우회할 수 있습니다. markdown 링크 안의 `data:` URI는 무해해 보이는 라벨 뒤에 임베드된 HTML/JavaScript 페이로드를 숨길 수 있습니다. 신뢰할 수 없는 패키지 실행(`npx -y`)은 확인 없이 임의의 npm 패키지를 자동으로 설치하고 실행합니다. 그 외 보이지 않는 유니코드 문자는 텍스트 렌더링을 미묘하게 바꾸거나 콘텐츠를 숨길 수 있습니다.
@@ -250,6 +252,7 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 - Zero-width 유니코드 문자 (U+200B, U+200C, U+200D, U+2060, U+FEFF). 파일 맨 앞의 바이트 순서 표시(BOM, Windows 편집기가 기록)와 앞뒤 문자가 모두 Unicode Emoji 속성을 가진(일반 문자로 취급하는 `#`, `*`, 숫자 0–9, ©, ®는 제외) zero-width joiner(가족이나 피부색을 지정한 사람 같은 이모지를 조합할 때 쓰임. 그 조합이 Unicode 이모지 시퀀스 목록에 있는지는 확인하지 않음)는 제외
 - 셸 실행으로 파이프되는 Base64 decode (`base64 -d | bash`)
 - 긴 base64 인코딩 문자열 (100자 이상)
+- 압축을 풀어 JavaScript로 실행하는 압축 데이터
 - 연속된 hex/유니코드 이스케이프 시퀀스
 
 **방어:** skill 파일 안의 난독화는 거의 항상 악성입니다. AI skill에 숨겨진 유니코드나 base64 인코딩된 셸 스크립트를 포함할 정당한 이유는 없습니다.

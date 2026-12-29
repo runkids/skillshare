@@ -377,7 +377,7 @@ export extern "skillshare init" [
     --source(-s): path       # Set source directory
     --remote: string         # Set git remote
     --copy-from(-c): string  # Copy skills from CLI directory
-    --no-copy                # Start with empty source
+    --no-copy                # Skip copying skills from tools
     --targets(-t): string    # Comma-separated target names
     --all-targets            # Add all detected targets
     --no-targets             # Skip target setup

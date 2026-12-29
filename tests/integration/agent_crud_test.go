@@ -333,6 +333,10 @@ func TestUpdate_Agents_LostSourceDoesNotBlockOthers(t *testing.T) {
 			if err := store.Save(agentsDir); err != nil {
 				t.Fatalf("save metadata: %v", err)
 			}
+			if tc.project { // from a release that wrote neither; they would know the source
+				sb.WriteProjectConfig(dir, "targets:\n  - claude\n")
+				removeAll(t, filepath.Join(dir, ".skillshare", install.AgentLockFileName))
+			}
 			sb.WriteFile(filepath.Join(repoDir, "agents", "good.md"), "# Good v2\n")
 			run(t, repoDir, "git", "commit", "-am", "good v2")
 

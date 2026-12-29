@@ -165,11 +165,11 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | メソッド | パス | 説明 |
 |--------|------|-------------|
 | GET | `/api/overview` | Skill/Target の件数、モード、バージョン、設定フォルダ（`configDir`） |
-| GET | `/api/skills` | メタデータ付きですべての Skill を一覧 |
-| GET | `/api/skills/{name}` | Skill の詳細 + SKILL.md の内容 |
-| GET | `/api/skills/templates` | Skill 作成に利用可能なパターンとカテゴリを取得 |
-| POST | `/api/skills` | 新しい Skill を作成（name、pattern、category、scaffoldDirs） |
-| DELETE | `/api/skills/{name}` | Skill をアンインストール |
+| GET | `/api/resources?kind=skill` | メタデータ付きですべての Skill を一覧 |
+| GET | `/api/resources/{name}` | Skill の詳細 + SKILL.md の内容 |
+| GET | `/api/resources/templates` | Skill 作成に利用可能なパターンとカテゴリを取得 |
+| POST | `/api/resources` | 新しい Skill を作成（name、pattern、category、scaffoldDirs） |
+| DELETE | `/api/resources/{name}` | Skill をアンインストール |
 | GET | `/api/targets` | ステータス、include/exclude フィルタ、Target ごとの想定件数、`skillListing`（各 Target の Agent が適用する Skill 一覧の上限、その出どころ、Target の `listing_budget` の状態）付きで Target を一覧 |
 | POST | `/api/targets` | Target を追加 |
 | DELETE | `/api/targets/{name}` | Target を削除。`warnings` には、その Target を名指ししたままの MCP と hooks の設定と、同期した Skill のコピーがフォルダーに残る場合にそのフォルダーを読み続ける Target が入ります |

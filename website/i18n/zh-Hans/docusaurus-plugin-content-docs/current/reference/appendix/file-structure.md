@@ -148,7 +148,7 @@ ignore:
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-存储已安装及被追踪 skill 的元数据。它位于来源目录内，方便通过 git 同步以支持多机使用。Agents 来源目录也有一份同格式的 `.metadata.json`。在 project 模式下，`.skillshare/skills/.metadata.json` 与 `.skillshare/agents/.metadata.json` 会被加入 `.gitignore`：它们记录的是本机的安装状态，团队成员之间改以 `config.yaml` 与 `skills.lock.json` 共享。由 `install`、`uninstall`、`update` **自动管理** — 请勿手动编辑。
+存储已安装及被追踪 skill 的元数据。它位于来源目录内，方便通过 git 同步以支持多机使用。Agents 来源目录也有一份同格式的 `.metadata.json`。在 project 模式下，`.skillshare/skills/.metadata.json` 与 `.skillshare/agents/.metadata.json` 会被加入 `.gitignore`：它们记录的是本机的安装状态，团队成员之间改以 `config.yaml`、`skills.lock.json` 与 `agents.lock.json` 共享。由 `install`、`uninstall`、`update` **自动管理** — 请勿手动编辑。
 
 ### Contents
 

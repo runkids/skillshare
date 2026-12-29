@@ -16,6 +16,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
+	"skillshare/internal/utils"
 )
 
 func TestHandleInstallFromConfig_FollowsAdvancedProjectLock(t *testing.T) {
@@ -703,8 +704,8 @@ func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 	}
 }
 
-// A project keeps no record of a tracked agent repo, so the dashboard writes none.
-func TestHandleInstall_ProjectRecordsNoAgentRepo(t *testing.T) {
+// The dashboard records a project's agents where the CLI does.
+func TestHandleInstall_ProjectRecordsAgents(t *testing.T) {
 	s, project := newTestProjectServerWithExtras(t, nil)
 	base := t.TempDir()
 	remote := testutil.SetupBareRemoteRepo(t, base)
@@ -716,23 +717,137 @@ func TestHandleInstall_ProjectRecordsNoAgentRepo(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(agents, "_up")); err != nil {
 		t.Fatalf("not installed: %v; %s", err, rr.Body.String())
 	}
-	if install.LoadMetadataOrNew(agents).Has("_up") {
-		t.Error("want no record")
+	config := func() string {
+		data, err := os.ReadFile(filepath.Join(project, ".skillshare", "config.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if !strings.Contains(config(), "name: _up") {
+		t.Errorf("config = %s, want _up", config())
+	}
+	lock := filepath.Join(project, ".skillshare", install.AgentLockFileName)
+	if _, err := os.Stat(lock); err != nil {
+		t.Errorf("no lock: %v", err)
 	}
 
-	// Nor does it offer to install the single agents it has records of.
-	store := install.LoadMetadataOrNew(agents)
-	store.Set("one", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "file://" + remote + "//agents/one.md", Subdir: "agents/one.md"})
-	if err := store.Save(agents); err != nil {
+	// A teammate's clone has neither the repo nor the records.
+	if err := os.RemoveAll(filepath.Join(agents, "_up")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(agents, install.MetadataFileName)); err != nil {
 		t.Fatal(err)
 	}
 	rr = httptest.NewRecorder()
 	s.handleMissingConfigEntries(rr, httptest.NewRequest(http.MethodGet, "/api/install/missing", nil))
-	if strings.Contains(rr.Body.String(), `"kind":"agent"`) {
-		t.Errorf("missing = %s, want no agent", rr.Body.String())
+	if !strings.Contains(rr.Body.String(), `"kind":"agent","name":"_up"`) {
+		t.Errorf("missing = %s, want _up", rr.Body.String())
 	}
 	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config?kind=agent", nil))
-	if _, err := os.Stat(filepath.Join(agents, "one.md")); !os.IsNotExist(err) {
-		t.Errorf("one.md: %v, want it left alone", err)
+	if _, err := os.Stat(filepath.Join(agents, "_up", "agents", "one.md")); err != nil {
+		t.Errorf("the repo is not back: %v", err)
+	}
+
+	// Uninstalling it takes it off the list.
+	rr = httptest.NewRecorder()
+	s.handleBatchUninstall(rr, httptest.NewRequest(http.MethodPost, "/api/uninstall/batch", strings.NewReader(`{"names":["_up"],"kind":"agent","force":true}`)))
+	if rr.Code != http.StatusOK || strings.Contains(config(), "_up") {
+		t.Fatalf("status %d: %s; config = %s, want _up gone", rr.Code, rr.Body.String(), config())
+	}
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Errorf("the lock still pins _up: %v", err)
+	}
+
+	// Restoring it from the trash lists and pins it again.
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/trash/_up/restore?kind=agent", nil))
+	if rr.Code != http.StatusOK || !strings.Contains(config(), "name: _up") {
+		t.Fatalf("status %d: %s; config = %s, want _up again", rr.Code, rr.Body.String(), config())
+	}
+	first, err := os.ReadFile(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// An update moves its pin.
+	seed := filepath.Join(base, "seed-main")
+	if err := os.WriteFile(filepath.Join(seed, "agents", "one.md"), []byte("# Two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, seed, "commit", "-qam", "next")
+	testutil.RunGit(t, seed, "push", "-q", "origin", "HEAD:main")
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/update", strings.NewReader(`{"name":"_up","kind":"agent"}`)))
+	if second, err := os.ReadFile(lock); err != nil || string(second) == string(first) {
+		t.Errorf("update: %s; lock = %s, %v, want the new commit", rr.Body.String(), second, err)
+	}
+}
+
+// Unreadable agents do not stop the install of a skill.
+func TestHandleInstallBatch_BrokenAgentsLockDoesNotStopSkills(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"skills/tdd/SKILL.md": "---\nname: tdd\n---\n# TDD\n", "agents/one.md": "# One\n"})
+	if err := os.WriteFile(filepath.Join(project, ".skillshare", install.AgentLockFileName), []byte("<<<<<<< HEAD\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[string]int{"skill": http.StatusOK, "agent": http.StatusInternalServerError} {
+		item := map[string]string{"skill": `{"name":"tdd","path":"skills/tdd"}`, "agent": `{"name":"one","path":"agents/one.md"}`}[kind]
+		rr := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"source":%q,"kind":%q,"skills":[%s]}`, "file://"+remote, kind, item)
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install/batch", strings.NewReader(body)))
+		if rr.Code != want {
+			t.Errorf("%s: status %d, want %d: %s", kind, rr.Code, want, rr.Body.String())
+		}
+	}
+}
+
+// A login somebody typed into config.yaml is not shown.
+func TestHandleMissingConfigEntries_HidesAnAgentsLogin(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Agents = []config.ResourceEntry{{Name: "_org", Source: "https://user:s3cret@example.com/o/r.git", Tracked: true}}
+	rr := httptest.NewRecorder()
+	s.handleMissingConfigEntries(rr, httptest.NewRequest(http.MethodGet, "/api/install/missing", nil))
+	if body := rr.Body.String(); !strings.Contains(body, `"_org"`) || strings.Contains(body, "s3cret") {
+		t.Errorf("missing = %s", body)
+	}
+}
+
+// Updating a skill leaves an agent moved by hand to the next agent command.
+func TestHandleUpdate_ASkillLeavesTheProjectsAgentsAlone(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	dir := filepath.Join(project, ".skillshare", "agents")
+	if err := os.MkdirAll(filepath.Join(dir, "grp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "grp", "one.md"), []byte("# One\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := utils.FileHashFormatted(filepath.Join(dir, "grp", "one.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("one", &install.MetadataEntry{Source: "https://example.com/o/r.git//one.md", Kind: "agent", FileHashes: map[string]string{"one.md": hash}})
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	s.projectCfg.Agents = []config.ResourceEntry{{Name: "one", Source: "https://example.com/o/r.git//one.md"}}
+	if err := s.projectCfg.Save(project); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"skill", "agent"} {
+		body := fmt.Sprintf(`{"name":"nosuch","kind":%q}`, kind)
+		s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/update", strings.NewReader(body)))
+		s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/update/stream?names=nosuch&kind="+kind, nil))
+		saved, err := os.ReadFile(config.ProjectConfigPath(project))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(saved), "group: grp"); got != (kind == "agent") {
+			t.Errorf("%s update: config follows the move = %v", kind, got)
+		}
 	}
 }

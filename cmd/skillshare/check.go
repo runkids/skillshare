@@ -75,7 +75,8 @@ type checkOptions struct {
 	// allKinds (--all) checks agents as well as skills.
 	allKinds bool
 
-	parseOpts install.ParseOptions // source parsing and remote credential authorization
+	parseOpts   install.ParseOptions   // source parsing and remote credential authorization
+	agentsStore *install.MetadataStore // a project's agent records, nil to read them from disk
 }
 
 // collectCheckItems reads metadata and partitions items for parallel checking.
@@ -266,7 +267,12 @@ func runCheckCommand(args []string) error {
 				logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, err)
 				return err
 			}
-			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), cwd, opts, parseOptsFromProjectConfig(projectCfg))
+			_, store, cmdErr := openProjectAgents(cwd, projectCfg, true)
+			if cmdErr != nil {
+				cmdErr = checkFailure(opts, cmdErr)
+			} else {
+				cmdErr = renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), store, cwd, opts, parseOptsFromProjectConfig(projectCfg))
+			}
 			logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 			return cmdErr
 		}
@@ -283,7 +289,7 @@ func runCheckCommand(args []string) error {
 	// Agent-only check: scan agents source directory and skip repo checks.
 	if kind == kindAgents {
 		agentsDir := cfg.EffectiveAgentsSource()
-		cmdErr := renderAgentCheck(agentsDir, "", opts, parseOptsFromConfig(cfg))
+		cmdErr := renderAgentCheck(agentsDir, nil, "", opts, parseOptsFromConfig(cfg))
 		logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 		return cmdErr
 	}
@@ -445,7 +451,7 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 		if !opts.json {
 			ui.Section("Agents")
 		}
-		agents, err := collectAgentCheck(agentsDir, projectRoot, nil, nil, opts.json, opts.parseOpts)
+		agents, err := collectAgentCheck(agentsDir, opts.agentsStore, projectRoot, nil, nil, opts.json, opts.parseOpts)
 		if err != nil {
 			return err
 		}
@@ -1013,8 +1019,8 @@ func formatSourceShort(source string) string {
 
 // renderAgentCheck checks the agents in agentsDir and displays the results
 // (text or JSON).
-func renderAgentCheck(agentsDir, projectRoot string, opts *checkOptions, parseOpts install.ParseOptions) error {
-	agentResults, err := collectAgentCheck(agentsDir, projectRoot, opts.names, opts.groups, opts.json, parseOpts)
+func renderAgentCheck(agentsDir string, store *install.MetadataStore, projectRoot string, opts *checkOptions, parseOpts install.ParseOptions) error {
+	agentResults, err := collectAgentCheck(agentsDir, store, projectRoot, opts.names, opts.groups, opts.json, parseOpts)
 	if err != nil {
 		if opts.json {
 			return writeJSONError(err)
@@ -1035,8 +1041,8 @@ func renderAgentCheck(agentsDir, projectRoot string, opts *checkOptions, parseOp
 
 // collectAgentCheck checks the agents in agentsDir against their recorded
 // sources.
-func collectAgentCheck(agentsDir, projectRoot string, names, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
-	agentResults, err := selectAgentCheckResults(agentsDir, names, groups)
+func collectAgentCheck(agentsDir string, store *install.MetadataStore, projectRoot string, names, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
+	agentResults, err := selectAgentCheckResults(agentsDir, store, names, groups)
 	if err != nil {
 		return nil, err
 	}
@@ -1094,7 +1100,11 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 			attention++
 			ui.Row(ui.MarkWarn, r.Name, r.Message, width)
 		case "local":
-			ui.Row(ui.MarkNone, r.Name, "local agent", width)
+			text := "local agent"
+			if r.Message != "" {
+				text = r.Message
+			}
+			ui.Row(ui.MarkNone, r.Name, text, width)
 		case "error":
 			attention++
 			ui.Row(ui.MarkFail, r.Name, r.Message, width)

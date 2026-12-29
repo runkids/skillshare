@@ -166,11 +166,11 @@ Dashboard web cung cấp REST API tại `/api/`. Mọi endpoint trả về JSON.
 | Phương thức | Đường dẫn | Mô tả |
 |--------|------|-------------|
 | GET | `/api/overview` | Số skill/target, chế độ, phiên bản, thư mục cấu hình (`configDir`) |
-| GET | `/api/skills` | Liệt kê mọi skill kèm metadata |
-| GET | `/api/skills/{name}` | Chi tiết skill + nội dung SKILL.md |
-| GET | `/api/skills/templates` | Lấy mẫu và danh mục khả dụng cho việc tạo skill |
-| POST | `/api/skills` | Tạo skill mới (name, pattern, category, scaffoldDirs) |
-| DELETE | `/api/skills/{name}` | Gỡ cài đặt skill |
+| GET | `/api/resources?kind=skill` | Liệt kê mọi skill kèm metadata |
+| GET | `/api/resources/{name}` | Chi tiết skill + nội dung SKILL.md |
+| GET | `/api/resources/templates` | Lấy mẫu và danh mục khả dụng cho việc tạo skill |
+| POST | `/api/resources` | Tạo skill mới (name, pattern, category, scaffoldDirs) |
+| DELETE | `/api/resources/{name}` | Gỡ cài đặt skill |
 | GET | `/api/targets` | Liệt kê target kèm trạng thái, bộ lọc include/exclude, số đếm kỳ vọng theo từng target, và `skillListing`: giới hạn liệt kê skill mà Agent của mỗi target áp dụng, nó đến từ đâu và `listing_budget` của target ở trạng thái nào |
 | POST | `/api/targets` | Thêm target |
 | PATCH | `/api/targets/{name}` | Cập nhật cài đặt và bộ lọc của target; `listing_budget` đặt `skills.listing_budget` và `0` xóa nó |

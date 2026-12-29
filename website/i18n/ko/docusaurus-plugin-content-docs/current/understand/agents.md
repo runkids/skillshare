@@ -319,6 +319,39 @@ skillshare sync -p
 ```
 
 Project agent source: `.skillshare/agents/`
-`.skillshare/agents/`의 agent 파일은 설치한 것이든 직접 작성한 것이든 다른 파일처럼 커밋되므로 팀원은 project와 함께 받습니다. tracked agent repo는 다릅니다. `.gitignore` 항목이 생성되고, 팀원에게 전달되는 기록은 project에 남지 않습니다. 팀원이 각자 설치해야 하며, `skillshare install -p`로는 설치되지 않습니다.
+
+### project agent를 팀과 공유하기 {#share-project-agents}
+
+`.skillshare/`를 커밋하세요. 그 안의 두 파일이 설치한 agent를 설명하며, 둘 다 skillshare가 씁니다.
+
+- `.skillshare/config.yaml`은 설치한 각 agent를 source와 함께 `agents:` 아래에 나열합니다.
+- `.skillshare/agents.lock.json`은 각 agent의 버전을 기록합니다. skill만 담는 `skills.lock.json`과는 별개의 파일입니다.
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+project를 clone한 팀원이 받는 것:
+
+| Agent | Git으로 함께 옴 | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| 직접 작성한 `.md` 파일 | 예 | 할 일이 없습니다. 목록에 없습니다 |
+| 설치한 agent | 예 | 파일이 없을 때만 설치합니다. `check agents -p`와 `update agents --all -p`가 동작합니다 |
+| tracked agent repo | 아니요, `.gitignore` 줄이 있습니다 | 잠긴 커밋으로 clone하거나, 설치된 clone을 그 커밋으로 옮깁니다 |
+
+`update agents --all -p`는 잠긴 버전을 이동하고, `uninstall agents -p`는 항목과 버전을 제거합니다. 팀이 설치한 agent를 편집한 내용은 유지됩니다. `update`는 그 파일을 그대로 두고, `--merge`는 upstream 변경을 병합합니다. 대시보드의 Force는 편집 내용을 덮어씁니다.
+
+내 머신의 절대 경로에서 설치한 agent는 팀원에게 그 폴더가 없으므로 목록에 넣지 않습니다.
+
+팀원이 agent repo를 제거해도 내 복사본은 uninstall할 때까지 남습니다. `install -p`는 그 이름을 알려 주며 다시 목록에 넣지 않습니다.
+
+:::note v0.38.10 이하 버전도 함께 쓰는 project
+해당 버전은 `agents:`를 알지 못해 `config.yaml`을 저장할 때마다 목록을 지웁니다. 목록 전체가 없으면 `skillshare install -p`와 `skillshare update agents --all -p`가 `agents.lock.json`, `.skillshare/agents/.gitignore`, agent 파일을 바탕으로 다시 쓰고 그 사실을 알려 줍니다. source가 어디에도 기록되지 않은 repo는 대신 이름을 알려 줍니다. source에서 다시 설치하거나 `skillshare uninstall agents <name> -p`로 제거하세요.
+:::
 
 global mode에서는 `skillshare install -g`가 기록된 agent와 tracked agent repo 중 없는 것을 설치합니다. [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)를 참고하세요.

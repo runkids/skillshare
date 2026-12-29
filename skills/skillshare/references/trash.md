@@ -16,6 +16,8 @@ skillshare trash empty                   # Permanently delete all (asks first; -
 
 ### Agent Trash
 
+Only `list` and `ls` accept the kind after the command, as in `skillshare trash list agents`. Specify the kind only once.
+
 ```bash
 skillshare trash agents list             # List trashed agents
 skillshare trash agents restore <name>   # Restore agent to source

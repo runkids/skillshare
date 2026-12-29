@@ -180,7 +180,7 @@ complete -c skillshare -n 'not __fish_seen_subcommand_from pull push commit' -l 
 complete -c skillshare -n '__fish_skillshare_using_command init' -l source -s s -r -d 'Set source directory'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l remote -r -d 'Set git remote'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l copy-from -s c -r -d 'Copy skills from CLI directory'
-complete -c skillshare -n '__fish_skillshare_using_command init' -l no-copy -d 'Start with empty source'
+complete -c skillshare -n '__fish_skillshare_using_command init' -l no-copy -d 'Skip copying skills from tools'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l targets -s t -r -d 'Comma-separated target names'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l all-targets -d 'Add all detected targets'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l no-targets -d 'Skip target setup'

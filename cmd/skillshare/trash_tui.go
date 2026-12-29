@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -86,6 +87,7 @@ type trashTUIModel struct {
 	cfgPath        string
 	follow         *sourcewalk.Follow
 	reconcile      func(restored []string) error // runs after skills are restored
+	trackAgents    func() (func() error, error)  // runs before agents are restored; what it returns, after
 	quitting       bool
 	termWidth      int
 	termHeight     int
@@ -526,7 +528,7 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 	destDir := m.destDir
 	agentDestDir := m.agentDestDir
 	follow := m.follow
-	reconcile := m.reconcile
+	reconcile, trackAgents := m.reconcile, m.trackAgents
 	global := m.modeLabel != "project"
 	cfgPath := m.cfgPath
 	skillTrashBase := m.skillTrashBase
@@ -550,6 +552,14 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 				defer release()
 			}
 			var skills []string
+			var agentsRestored func() error
+			if trackAgents != nil && slices.ContainsFunc(entries, func(e trash.TrashEntry) bool { return e.Kind == "agent" }) {
+				var err error
+				if agentsRestored, err = trackAgents(); err != nil {
+					errMsgs = append(errMsgs, err.Error())
+					break
+				}
+			}
 			for _, entry := range entries {
 				e := entry // copy for closure
 				var restoreErr error
@@ -572,6 +582,11 @@ func (m trashTUIModel) startOperation() (tea.Model, tea.Cmd) {
 			}
 			if len(skills) > 0 && reconcile != nil {
 				if err := reconcile(skills); err != nil {
+					errMsgs = append(errMsgs, err.Error())
+				}
+			}
+			if agentsRestored != nil {
+				if err := agentsRestored(); err != nil {
 					errMsgs = append(errMsgs, err.Error())
 				}
 			}
@@ -868,11 +883,11 @@ func (m trashTUIModel) renderTrashDetailPanel(entry trash.TrashEntry, width int)
 // ---------------------------------------------------------------------------
 
 // runTrashTUI starts the bubbletea TUI for the trash viewer.
-func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func(restored []string) error) error {
+func runTrashTUI(items []trash.TrashEntry, kind resourceKindFilter, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel string, follow *sourcewalk.Follow, reconcile func(restored []string) error, trackAgents func() (func() error, error)) error {
 	model := newTrashTUIModel(items, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel)
 	model.kind = kind
 	model.follow = follow
-	model.reconcile = reconcile
+	model.reconcile, model.trackAgents = reconcile, trackAgents
 	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	_, err := p.Run()
 	return err

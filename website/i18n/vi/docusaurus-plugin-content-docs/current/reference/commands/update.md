@@ -565,6 +565,8 @@ Tiền tố `_` là tùy chọn, kể cả trên đoạn đường dẫn cuối 
 
 `update -p` là cách một commit đã pin tiến lên phía trước. Mỗi skill hoặc tracked repo đáp xuống một commit mới có mục của nó trong `.skillshare/skills.lock.json` được viết lại; các skill không thay đổi giữ pin của chúng. Hãy commit lockfile để đồng đội nhận cùng commit trong lần `skillshare install -p` tiếp theo của họ. Xem [Lockfile](/docs/understand/project-skills#lockfile).
 
+`update agents --all -p` làm điều tương tự cho agent trong `.skillshare/agents.lock.json`: xem [Chia sẻ agent của dự án với đội nhóm](/docs/understand/agents#share-project-agents).
+
 ### Xử lý xung đột {#handling-conflicts-1}
 
 Các tracked repo với các thay đổi chưa commit bị chặn theo mặc định, trừ khi mọi file đã khớp với upstream, như trong chế độ toàn cục:

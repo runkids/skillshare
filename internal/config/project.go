@@ -301,6 +301,7 @@ type ProjectConfig struct {
 	Sources       ProjectSources       `yaml:"sources,omitempty"`
 	Targets       []ProjectTargetEntry `yaml:"targets"`
 	Skills        []SkillEntry         `yaml:"skills,omitempty"`
+	Agents        []ResourceEntry      `yaml:"agents,omitempty"`
 	TargetNaming  string               `yaml:"target_naming,omitempty"`
 	Extras        []ExtraConfig        `yaml:"extras,omitempty"`
 	Ignore        []string             `yaml:"ignore,omitempty"`

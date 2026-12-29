@@ -247,6 +247,8 @@ Tracked リポジトリも固定されます。固定されたコミットにリ
 
 以前のバージョンの skillshare でインストールした skill にはコミットが記録されていません。次に更新または再インストールしたときに固定されます。
 
+agent には専用のロックファイル `.skillshare/agents.lock.json` があります。[プロジェクトの agent をチームで共有する](./agents.md#share-project-agents)を参照してください。
+
 ロックファイルは `--branch <sha>` とは異なります。そのフラグは skill を恒久的に固定し、`update` は同じリビジョンを再インストールします。ロックファイルを使う場合、skill はブランチに追従し続け、明示的な `update` だけが移動させます。
 
 ### チームメイトが skill を移動した場合 {#teammate-moves}

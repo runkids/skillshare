@@ -361,6 +361,8 @@ skillshare uninstall agents --all              # Remove all agents
 
 Agent uninstall은 skill과 동일한 trash-and-retain 동작을 따릅니다(trash로 이동, 7일간 보관). `--all`은 `.agentignore`로 비활성화된 agent를 그대로 둡니다. 제거하려면 이름을 지정하거나 `--group`을 사용하세요. agent의 경로(`archive/reviewer`)나 flat name을 지정하면 비활성화된 agent라도 해당 agent가 선택되며, 둘 다 일치하면 경로가 우선합니다. 여러 agent가 같은 agent 이름을 쓰는 경우 이름만 지정하면 활성화된 agent가 먼저 선택됩니다. 배경 지식은 [Agents](/docs/understand/agents)를 참조하세요.
 
+project에서는 agent 파일이 내 머신에 없어도 `config.yaml`의 `agents:`와 `agents.lock.json`에서도 해당 agent를 제거합니다. 두 파일을 커밋하면 팀원이 더 이상 받지 않습니다.
+
 tracked agent repo는 전체가 함께 제거되므로 repo 이름을 지정하세요(`_team-agents`, `_`는 생략 가능). repo 안의 agent 하나만 제거할 수 없으며, `--group`으로 repo 안의 하위 폴더를 지정할 수도 없습니다. skill과 마찬가지로 커밋되지 않은 변경이 있는 repo에는 `--force`가 필요하며, `--json`만으로는 이 확인을 건너뛰지 않습니다. `--all`은 활성화된 agent가 하나라도 있는 tracked repo를 그 안의 비활성화된 agent까지 함께 제거합니다. 활성화된 agent가 없는 repo는 남겨 둡니다.
 
 ## 참고

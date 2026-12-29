@@ -154,7 +154,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--remote <url>` | git remote 설정 (`--git`을 암시). skill이 있는 저장소는 pull하며, 같은 이름의 skill은 저장소 버전 사용. `root`를 처음 설정할 때 기본 브랜치에 스킬이 없어도 가져옵니다. |
 | `--project, -p` | 현재 디렉터리에 프로젝트 레벨 skill 초기화 |
 | `--copy-from, -c <name\|path>` | 특정 CLI 또는 경로에서 skill 복사 |
-| `--no-copy` | 빈 source로 시작 (copy 프롬프트 생략) |
+| `--no-copy` | 도구에서 스킬을 복사하지 않습니다. 소스에 있는 기존 스킬은 유지됩니다. |
 | `--targets, -t <list>` | 쉼표로 구분된 target 이름 |
 | `--all-targets` | 감지된 모든 target 추가 |
 | `--no-targets` | target 선택 생략 |

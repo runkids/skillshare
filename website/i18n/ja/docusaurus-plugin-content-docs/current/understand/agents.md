@@ -319,6 +319,39 @@ skillshare sync -p
 ```
 
 Project の agent Source：`.skillshare/agents/`
-`.skillshare/agents/` の agent ファイルは、インストールしたものも自分で書いたものも、ほかのファイルと同じようにコミットされるため、チームメイトにはプロジェクトと一緒に届きます。tracked な agent リポジトリは違います。`.gitignore` のエントリが作成され、チームメイトに届く記録はプロジェクトに残りません。各自でインストールする必要があり、`skillshare install -p` ではインストールされません。
+
+### プロジェクトの agent をチームで共有する {#share-project-agents}
+
+`.skillshare/` をコミットします。その中の 2 つのファイルがインストールした agent を表し、どちらも skillshare が書き込みます。
+
+- `.skillshare/config.yaml` は、インストールした各 agent とそのソースを `agents:` に一覧します。
+- `.skillshare/agents.lock.json` は、それぞれのバージョンを記録します。skill だけを保持する `skills.lock.json` とは別のファイルです。
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+プロジェクトを clone したチームメイトが受け取るもの:
+
+| Agent | Git に含まれる | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| 自分で書いた `.md` ファイル | はい | 何もしません。一覧には入りません |
+| インストールした agent | はい | ファイルがない場合にだけインストールします。`check agents -p` と `update agents --all -p` が使えます |
+| tracked な agent リポジトリ | いいえ。`.gitignore` に行があります | ロックされたコミットで clone するか、インストール済みの clone をそのコミットに移動します |
+
+`update agents --all -p` はロックされたバージョンを進め、`uninstall agents -p` はエントリとバージョンを削除します。インストールした agent にチームが加えた編集は保持されます。`update` はそのファイルを変更せず、`--merge` を付けると upstream の変更をマージします。ダッシュボードの Force は編集を置き換えます。
+
+このマシンの絶対パスからインストールした agent は、チームメイトの手元にそのフォルダーがないため、一覧に入りません。
+
+チームメイトが agent リポジトリを削除しても、手元のコピーは uninstall するまで残ります。`install -p` はその名前を表示し、一覧に再び追加することはありません。
+
+:::note v0.38.10 以前でも使うプロジェクト
+これらのバージョンは `agents:` を認識せず、`config.yaml` を保存するたびにリストを削除します。リスト全体がなくなっている場合、`skillshare install -p` と `skillshare update agents --all -p` は `agents.lock.json`、`.skillshare/agents/.gitignore`、agent ファイルから書き直し、そのことを表示します。ソースがどこにも記録されていないリポジトリは、代わりに名前が表示されます。ソースからもう一度インストールするか、`skillshare uninstall agents <name> -p` で削除してください。
+:::
 
 Global mode では、`skillshare install -g` が記録済みの agent と tracked な agent リポジトリのうち、足りないものをインストールします。詳しくは [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments) を参照してください。
