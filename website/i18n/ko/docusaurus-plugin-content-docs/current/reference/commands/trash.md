@@ -51,6 +51,8 @@ skillshare trash agents empty            # agent trash만 비우기
 skillshare trash --all empty             # 둘 다 비우기
 ```
 
+`list`와 `ls`에서만 `skillshare trash list agents`처럼 명령 뒤에 종류를 지정할 수 있습니다. 종류는 한 번만 지정하세요.
+
 `--all`을 사용하면 `restore`와 `delete`는 skill과 agent 모두에서 이름을 찾습니다. trash에 있는 skill과 agent의 이름이 같으면 아무것도 변경하지 않고 종료 코드 1로 끝납니다. 이때는 `--all` 대신 `trash skills` 또는 `trash agents`로 하나를 지정하세요(예: `skillshare trash agents restore tutor`). `restore`, `delete`, `empty`에서는 `--all`을 `skills` 또는 `agents`와 함께 사용할 수 없습니다.
 
 ## 하위 명령어
