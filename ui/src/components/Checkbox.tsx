@@ -24,11 +24,13 @@ export function Checkbox({
   hideLabel = false,
 }: CheckboxProps) {
   const id = useId();
+  // On the box too, so its line is as tall as the label's.
+  const text = hideLabel ? '' : size === 'sm' ? 'text-[13px]' : 'text-sm';
   // Keep the absolute, hidden input inside its label when the browser scrolls focus into view.
   return (
     <label
       htmlFor={id}
-      className={`relative inline-flex items-center gap-2 select-none ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className}`}
+      className={`relative inline-flex ${hideLabel ? 'items-center' : 'items-start'} gap-2 select-none ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className}`}
     >
       <input
         id={id}
@@ -38,18 +40,14 @@ export function Checkbox({
         disabled={disabled}
         className="sr-only ss-chk-input"
       />
-      <span className={`ss-chk ${checked || indeterminate ? 'on' : ''}`}>
+      <span className={`ss-chk ${text} ${checked || indeterminate ? 'on' : ''}`}>
         {indeterminate ? (
           <Minus size={12} strokeWidth={3} />
         ) : checked ? (
           <Check size={12} strokeWidth={3} />
         ) : null}
       </span>
-      <span
-        className={hideLabel ? 'sr-only' : `${size === 'sm' ? 'text-[13px]' : 'text-sm'} text-ink`}
-      >
-        {label}
-      </span>
+      <span className={hideLabel ? 'sr-only' : `${text} text-ink`}>{label}</span>
     </label>
   );
 }

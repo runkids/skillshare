@@ -244,6 +244,34 @@ func TestFilterSkillsByName_ExactTakesPriorityOverGlob(t *testing.T) {
 
 // --- applyExclude glob tests ---
 
+func TestRepeatedInstallAndInitFlags(t *testing.T) {
+	s, _, err := parseInstallArgs([]string{"owner/repo", "-s", "one,two", "--skill", "three", "--exclude", "x", "--exclude", "y,z"})
+	if err != nil || strings.Join(s.opts.Skills, ",") != "one,two,three" || strings.Join(s.opts.Exclude, ",") != "x,y,z" {
+		t.Errorf("skill filters: %+v %v", s, err)
+	}
+	a, _, err := parseInstallArgs([]string{"owner/repo", "-a", "one", "--agent", "two,three"})
+	if err != nil || strings.Join(a.opts.AgentNames, ",") != "one,two,three" {
+		t.Errorf("agents: %+v %v", a, err)
+	}
+	args := []string{"--targets", "claude,codex", "--targets", "codex,cursor"}
+	g, err := parseInitArgs(args)
+	if err != nil || g.targetsArg != "claude,codex,cursor" {
+		t.Errorf("global: %+v %v", g, err)
+	}
+	p, _, err := parseProjectInitArgs(args)
+	if err != nil || strings.Join(p.targets, ",") != "claude,codex,cursor" {
+		t.Errorf("project: %+v %v", p, err)
+	}
+}
+
+func TestOverlappingSkillSelectors(t *testing.T) {
+	skills := []install.SkillInfo{{Name: "foo", Path: "tools/foo"}}
+	got, missing := filterSkillsByName(skills, []string{"foo", "fo*", "oo"})
+	if len(missing) > 0 || len(got) != 1 || got[0] != skills[0] {
+		t.Fatalf("got %v, missing %v", got, missing)
+	}
+}
+
 func TestApplyExclude_GlobPattern(t *testing.T) {
 	skills := []install.SkillInfo{
 		{Name: "keep-a", Path: "keep-a"},
@@ -251,7 +279,7 @@ func TestApplyExclude_GlobPattern(t *testing.T) {
 		{Name: "test-two", Path: "test-two"},
 	}
 
-	filtered := applyExclude(skills, []string{"test-*"})
+	filtered := new(installLogSummary).applyExclude(skills, []string{"test-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}
@@ -268,7 +296,7 @@ func TestApplyExclude_MixedExactAndGlob(t *testing.T) {
 		{Name: "extra", Path: "extra"},
 	}
 
-	filtered := applyExclude(skills, []string{"extra", "drop-*"})
+	filtered := new(installLogSummary).applyExclude(skills, []string{"extra", "drop-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}
@@ -367,5 +395,117 @@ func TestParseInstallArgs_FrozenRefusals(t *testing.T) {
 		if _, _, err := parseInstallArgs(args); err == nil || !strings.Contains(err.Error(), "--frozen") {
 			t.Errorf("parseInstallArgs(%v) error = %v, want a --frozen usage error", args, err)
 		}
+	}
+}
+
+func TestParseInstallArgs_AgentWithKindSkillRefused(t *testing.T) {
+	for _, args := range [][]string{
+		{"owner/repo", "--kind", "skill", "-a", "tutor"},
+		{"owner/repo", "-a", "tutor", "--kind", "skill"},
+	} {
+		if _, _, err := parseInstallArgs(args); err == nil || !strings.Contains(err.Error(), "--kind skill") {
+			t.Errorf("parseInstallArgs(%v) error = %v, want a refusal", args, err)
+		}
+	}
+}
+
+func TestParseInstallArgs_IntoTrailingSlash(t *testing.T) {
+	valid := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"single trailing slash", []string{"./a", "--into", "fe/"}, "fe"},
+		{"equals form trailing slash", []string{"./a", "--into=fe/"}, "fe"},
+		{"nested trailing slash", []string{"./a", "--into", "fe/ui/"}, "fe/ui"},
+		{"multiple trailing slashes", []string{"./a", "--into", "fe///"}, "fe"},
+		{"no trailing slash unchanged", []string{"./a", "--into", "fe/ui"}, "fe/ui"},
+	}
+	for _, tt := range valid {
+		t.Run(tt.name, func(t *testing.T) {
+			parsed, showHelp, err := parseInstallArgs(tt.args)
+			if err != nil {
+				t.Fatalf("parseInstallArgs(%v) unexpected error: %v", tt.args, err)
+			}
+			if showHelp {
+				t.Fatalf("parseInstallArgs(%v) unexpectedly requested help", tt.args)
+			}
+			if parsed.opts.Into != tt.want {
+				t.Errorf("Into = %q, want %q", parsed.opts.Into, tt.want)
+			}
+		})
+	}
+
+	invalid := []struct {
+		name        string
+		into        string
+		errContains string
+	}{
+		{"root slash", "/", "must be relative"},
+		{"double root slash", "//", "must be relative"},
+		{"leading slash with trailing", "/fe/", "must be relative"},
+		{"leading backslash", `\fe`, "must be relative"},
+		{"interior empty segment", "fe//ui/", "invalid segment"},
+		{"dot with trailing slash", "./", "invalid segment"},
+		{"parent traversal with trailing slash", "../fe/", "invalid segment"},
+	}
+	for _, tt := range invalid {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := parseInstallArgs([]string{"./a", "--into", tt.into})
+			if err == nil {
+				t.Fatalf("parseInstallArgs(--into %q) expected error", tt.into)
+			}
+			if !strings.Contains(err.Error(), tt.errContains) {
+				t.Errorf("parseInstallArgs(--into %q) error = %v, want containing %q", tt.into, err, tt.errContains)
+			}
+		})
+	}
+}
+
+func TestNormalizeAuditGroup(t *testing.T) {
+	tests := []struct {
+		in        string
+		want      string
+		wantExact bool
+	}{
+		{"fe", "fe", false},
+		{"fe/", "fe", true},
+		{"fe///", "fe", true},
+		{`fe\`, "fe", true},
+		{"fe/ui", "fe/ui", true},
+		{"fe/ui/", "fe/ui", true},
+		{`fe\ui\`, "fe/ui", true},
+		{"fe__ui", "fe__ui", false},
+		{"fe__ui/", "fe__ui", true},
+		{"_team/", "_team", true},
+		{"/", "", true},
+		{"///", "", true},
+		{"", "", false},
+		{"/fe/", "/fe", true},
+		{"fe//ui/", "fe//ui", true},
+	}
+	for _, tt := range tests {
+		got := normalizeAuditGroup(tt.in)
+		if got.prefix != tt.want || got.exact != tt.wantExact {
+			t.Errorf("normalizeAuditGroup(%q) = %+v, want {prefix:%q exact:%v}", tt.in, got, tt.want, tt.wantExact)
+		}
+	}
+
+	nested := auditSkillRef{name: "fe__ui__button", rel: "fe/ui/button"}
+	decoy := auditSkillRef{name: "fe__ui__decoy", rel: "fe__ui/decoy"}
+	if !normalizeAuditGroup("fe").matches(nested) || !normalizeAuditGroup("fe").matches(decoy) {
+		t.Error("bare selector fe should preserve legacy flat-prefix matching")
+	}
+	if !normalizeAuditGroup("fe/").matches(nested) || normalizeAuditGroup("fe/").matches(decoy) {
+		t.Error("explicit directory selector fe/ should match only skills under fe/")
+	}
+	if !normalizeAuditGroup("fe__ui").matches(nested) {
+		t.Error("legacy flat selector fe__ui should match fe/ui/button")
+	}
+	if !normalizeAuditGroup("fe__ui/").matches(decoy) || normalizeAuditGroup("fe__ui/").matches(nested) {
+		t.Error("explicit directory selector fe__ui/ should match only fe__ui/decoy")
+	}
+	if !normalizeAuditGroup("fe/ui/").matches(nested) || normalizeAuditGroup("fe/ui/").matches(decoy) {
+		t.Error("explicit directory selector fe/ui/ should match only fe/ui/button")
 	}
 }

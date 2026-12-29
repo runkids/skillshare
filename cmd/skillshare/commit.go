@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
@@ -54,6 +55,7 @@ func cmdCommit(args []string) error {
 	}
 
 	sweep := gitSafetySweep(cfg, source, opts.dryRun)
+	folders, _ := cfg.GitRootSources()
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)
@@ -63,7 +65,11 @@ func cmdCommit(args []string) error {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun)
+	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
@@ -73,6 +79,10 @@ func cmdCommit(args []string) error {
 		spinner.Stop()
 		ui.Done(ui.MarkNone, "Nothing to commit", 0)
 		return nil
+	}
+	if err := gitops.CheckConflicts(source); err != nil {
+		spinner.Stop()
+		return err
 	}
 
 	if opts.dryRun {

@@ -30,28 +30,55 @@ Extras 是 skillshare 管理的額外資源類型——可以把它想成「給�
 |---|---|
 | `init` | 建立沒有 targets 的 memory extra，補上缺少的 `INDEX.md`、`LEARNED.md`，保留既有檔案與設定 |
 | `list` | 列出筆記；`--search <text>` 不分大小寫搜尋路徑與內容，包含子資料夾 |
+| `recall <query>` | 依相關性列出段落、路徑、行號範圍和摘要。`--limit <n>` 可設 1–50（預設 5）。加上 `--include-superseded` 可直接搜尋舊版內容。 |
+| `doctor` | 唯讀檢查無法讀取的筆記、失效的索引連結、未列入索引的筆記及無效的取代關係。另標出超過 4,000 個 Unicode 碼位的 `INDEX.md`，以及統一空白後達 80 個碼位的重複段落內文。 |
+| `brief` | 依序放入 `INDEX.md` 的 `## Pinned`、選用的進行中任務 ID 與狀態（`--handoffs`）、`--query <text>` 的命中段落和其餘連結路徑。`--budget <n>` 以 Unicode 碼位計算（1–20,000，預設 2,000）。置頂內容超量時會報錯。JSON 包含 `omitted` 和 `truncated`。 |
+| `handoff` | 列出進行中的任務。加上 `<id> --from <file>` 或 `<id> --from -` 預覽新的本機交接紀錄，再加 `--apply` 儲存。 |
+| `resume <id>` | 單純讀取不會接手。用 `--claim <owner>` 接手待處理任務，或用 `--complete` 完成任何進行中的任務。兩者都要使用最近一次 `resume <id> --json` 取得的 `--version <hash>`。 |
 | `show <note.md>` | 讀取筆記；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 從檔案或 stdin 讀取內容；新增時不指定 `--version`，更新須使用最近讀取的 version |
 | `delete <note.md> --version <hash>` | 備份後刪除指定版本，拒絕過期或缺少的 version |
 | `instructions` | 輸出指向實際 source 資料夾的讀取指引；兩種模式都會在每個 task 開始時讀 `INDEX.md`；`--update-mode passive`（預設）讓 Agent 提出值得記的事實、只在使用者要求時更新筆記，`--update-mode active` 讓 Agent 把這類事實存在這裡而不是工具自己的記憶、拿不準時先提議 |
 
-各子命令支援 `--json`、`-g` / `--global`、`-p` / `--project` 及 `--help`。
+各子命令支援 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 選擇範圍。
+
+專案工作請在專案根目錄使用 `-p`。不屬於單一專案的工作用 `-g`。`handoff -g` 列出本機所有未結案的交接，並標示各專案的工作目錄。`resume <id> -g` 和 `brief --handoffs -g` 只讀全域交接。不同範圍可以使用相同 ID。
 未指定時自動判斷 scope。預設 global 路徑為 `~/.config/skillshare/extras/memory/`，
 project 為 `.skillshare/extras/memory/`；沿用既有 extras source 覆寫設定。
 
-筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**Preview** / **Source**、**Copy path**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請保留來源根目錄的 `INDEX.md`，供 agent 指引讀取。
+Recall 直接掃描本機 Markdown 段落，不需要資料庫。查詢依空白分詞、不分大小寫，完整命中優先於部分命中。同分時先看標題和路徑是否命中，再依路徑和行號排序。檢索品質評測使用開發測試的模擬筆記，沒有獨立的評測指令。
+
+要標示整篇筆記已被取代，請在前 20 行內、程式碼區塊之外單獨寫一行。
+
+```md
+> Superseded by [Current workflow](workflow.md)
+```
+
+連結以舊筆記所在目錄為基準，須留在同一記憶資料夾內。Recall 和 brief 的索引連結會沿有效的取代關係找到最新筆記。目標缺失、循環或標記衝突時會保留舊筆記並警告。`show` 一律讀取指定檔案。
+
+任務 ID 以 ASCII 英文字母或數字開頭，僅可使用英文字母、數字、`_` 和 `-`，最長 64 字元。交接只存於本機。全域交接不記錄分支或 commit。專案資料夾消失後，仍可在全域儀表板結案。結案後檔案會保留，仍可依 ID 讀取。從「已結案」刪除交接後即可重用 ID。全域頁的「全部刪除」包含所有專案的已結案交接。刪除會移除清單項目，備份仍留在本機的 `extras/backups/`，不會釋放交接內容占用的磁碟空間。可從「備份 → 檔案」還原。匯出前請檢查敏感內容。
+
+用 `handoff --completed` 列出已結案交接。讀取最新的 `version`，以 `handoff <id> --delete --version <hash>` 預覽，加上 `--apply` 才會先備份再刪除。只能刪除已結案交接。JSON 會回傳 `path` 和 `backup_id`。還原時請用備份 ID，即使專案資料夾已不存在也能還原。
+
+```bash
+skillshare backup files restore "$path" "$backup_id" -g
+```
+
+筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**更多操作 → 看原始碼** / **看預覽**、**複製檔案路徑**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請保留來源根目錄的 `INDEX.md`，供 agent 指引讀取。
 
 儲存檢查最近讀取的 version。衝突會保留草稿，顯示最新儲存內容供比較。**Save my draft** 須確認，使用更新後的 version，備份已儲存內容後再取代。刪除也須確認、檢查版本並備份。**History** 與刪除後的還原連結會開啟 **Backup Files**，以筆記的絕對路徑篩選。CLI 可用 `backup files show <absolute-path>` 與 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。**Add to INDEX** 可加入未索引的筆記。失效連結會顯示警告，不會自動移除。CLI 寫入不會新增索引連結。
+**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。在未索引的筆記上選 **加進去 → 加進 INDEX.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 CLI 寫入不會新增索引連結。
 
-使用 **Connect to agents** 選取工具並為每個工具選擇更新模式（`passive` 或 `active`），再 **Review changes** → **Apply changes**。讀取同一個檔案的工具共用一個區塊，會一起切換模式；已設定工具的模式也能透過同一個預覽變更。此流程將 scope/hash 標記區塊加入或更新至既有 instructions 或共用來源，保留其他內容與指派。可檢查變更、其他讀取工具與已知字元上限。既有檔案會備份，過期預覽會被拒絕。完整但過期的區塊可經檢查後更新；手動修改或格式有誤的區塊會保留。未同步或無法讀取的 instructions 檔案會略過。
+在 **讓目標讀這些筆記** 選 **接上** 或 **設定**，選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 若同時讀到兩種模式（`mixed_modes`），請在 **Extras → AGENTS.md** 從其中一個檔案移除整段 `skillshare:memory`（含頭尾標記），只留一份。 保留其他內容與指派，修改前會備份。
 
-**Configured** 僅表示讀取鏈已有目前的指引，不代表已讀取。在 **Memory tools → Try across sessions** 複製保存、新對話讀取與清理提示。讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
+先接上至少一個目標，再選 Memory 分頁最上方的 **確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
 
-**Copy guidance** 是手動貼上的替代方式，選擇模式後貼上即可；**Open AGENTS.md** 可編輯 instructions。Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
+在 **讓目標讀這些筆記** 開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
 ### `extras init`
+
+全域模式下，CLI 會將目標相對路徑轉成以目前目錄為基準的絕對路徑儲存。在儀表板或設定檔中，請使用絕對路徑或以 `~/` 開頭的路徑。
 
 建立新的 extra 資源類型。
 
@@ -86,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | 在 global 設定中建立 |
 
 :::note
-`--source` 只在 global mode 中支援。Project mode 一律使用 `.skillshare/extras/<name>/` 作為 source 目錄。
+全域模式下，`extras init` 會以執行時的目錄解析相對的 `--source` 路徑。若舊版全域 extra 在 `config.yaml` 中的 `source` 仍是相對路徑，請先改為絕對路徑或以 `~/` 開頭的路徑，再執行同步。專案模式請使用專案根目錄內的相對路徑。
 :::
 
 **Examples:**
@@ -178,7 +205,9 @@ skillshare extras source            # 顯示目前的值
 skillshare extras source <path>     # 設定新的值
 ```
 
-不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。帶路徑參數時，會更新 global 設定中的 `extras_source`。
+不帶參數時，會顯示目前的 `extras_source` 路徑（若為自動偵測則附上 `(default)`）。指定路徑時，如果已設定 `sources.extras`，就會更新該欄位，否則會更新 `extras_source`。執行 `skillshare extras source '~/shared'` 時，skillshare 會將 `~` 展開為家目錄。
+
+檔案不會被搬移，請自行搬移。如果之後舊資料夾仍然存在，請執行 `skillshare sync extras --force`：一般的 sync 會保留指向舊資料夾的連結，就像保留任何指向 source 以外的連結一樣。
 
 :::note
 此指令僅限 global。Project mode 一律使用 `.skillshare/extras/`，不支援 `extras_source`。
@@ -269,7 +298,7 @@ skillshare extras remove <name> [--prune] [--force] [-p|-g]
 skillshare extras remove <project>@<extra> [--prune] [--force]
 ```
 
-source 檔案會保留。目錄 extra 會把已同步的檔案留在 target 中；`sync` 只處理設定中的 extra，之後也不會刪除它們。加上 `--prune` 可隨 extra 一起刪除：指向 source 的連結、sync 建立的複本，或仍指向 source 的 `symlink` target。這些資料夾中你自己的檔案會保留；與已同步檔案同名、但被 sync 略過或被你修改過的檔案也會保留，命令會列出它們。如果某個 target 無法清理，則保留設定項目。[單一檔案 extra](#single-file-extras) 會先還原 target，再移除設定項目；還原失敗時會保留設定，讓你重試。
+source 檔案會保留。目錄 extra 會把已同步的檔案留在 target 中；`sync` 只處理設定中的 extra，之後也不會刪除它們。加上 `--prune` 可隨 extra 一起刪除：指向 source 的連結、sync 建立的複本，或仍指向 source 的 `symlink` target。這些資料夾中你自己的檔案會保留；與已同步檔案同名、但被 sync 略過或被你修改過的檔案也會保留；對於 `copy` target，命令會列出它們。如果某個 target 無法清理，則保留設定項目。[單一檔案 extra](#single-file-extras) 會先還原 target，再移除設定項目；還原失敗時會保留設定，讓你重試。
 
 對於[專案的 extra](#project-extras)，`--prune` 作用於專案資料夾：在刪除宣告之前，先把該 extra 投放到專案資料夾中的內容取走。不加時只刪除宣告，已投放的檔案會保留。
 
@@ -336,15 +365,17 @@ skillshare extras remove app@rules --prune
 | Mode | Behavior |
 |------|----------|
 | `merge` (default) | 從 target 到 source 的逐檔 symlink |
-| `copy` | 逐檔複製 |
+| `copy` | 逐檔複製；source 中指向資料夾的連結會略過並顯示警告 |
 | `symlink` | 整個目錄的 symlink |
 | `import` | 僅限[單一檔案 extra](#single-file-extras)：在 target 檔案中加入一行 `@<source file>` |
+
+extra 不能將另一個目錄型 extra 的來源資料夾、`symlink` 目標或兩者下的子資料夾設為目標。即使連結尚未建立或使用 `--force`，這項限制仍然適用。請選擇其他目標，避免私人檔案被同步到另一個 extra 的目的地。
 
 在沒有開啟開發人員模式的 Windows 上，`merge` 會改為複製每個檔案，而不是連結它，`sync` 會印出 `file links need Windows Developer Mode; copying instead`。之後 `extras list` 與 `status` 會把該 target 顯示為 `copy`。這些複本會被追蹤，所以之後的 sync 會更新並清理它們、保留你自己的檔案，並在檔案連結可用後換成連結。請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
 內容相同的本機檔案會顯示為 `local preserved`；`sync extras` 不會為它們建議使用 `--force`。它們仍是本機檔案，不是受管理的連結。
 
-切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。不需要 `--force`——symlink 一律可以安全地取代。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
+切換模式時（例如從 `merge` 切換到 `copy`），下一次 `sync` 會自動用新模式的格式取代既有的 symlink。指向 source 的連結和失效的連結不需要 `--force`。對於資料夾形式的 extra，指向其他位置的連結會像你自己的檔案一樣保留，直到你使用 `--force`。例外是 target 資料夾本身或其上層資料夾是指向不存在位置的連結：`sync` 會保留該連結並回報錯誤，請移除連結，或還原它指向的資料夾。本機建立的一般檔案則需要 `--force` 才能覆寫。切換到 `symlink` 會把整個 target 資料夾換成一個連結，所以已經存在的資料夾（包括存放 `merge` 連結的資料夾）也需要 `--force`；dashboard 的 Sync 頁面會把它顯示成一項，在使用 **Force** 前維持原狀。`--force` 只會取代僅包含 sync 所放置內容的資料夾：指向 source 的連結、仍與某個 source 檔案一致的副本（包含 `flatten` 改過名稱的），以及 sync 記錄在該資料夾 `.skillshare-manifest.json` 中、且你沒有編輯過的 extension 輸出與 Windows 副本。extension 輸出會在 sync 寫入或發現它已是最新時被記錄，因此舊版 Skillshare 產生的輸出，只要在仍設定該 extension 的情況下執行過一次 sync，就會被計入。如果資料夾中還有你自己的檔案，就會保留，sync 會回報其中前幾個；請先把它們移走，再重新 sync。`skillshare diff` 與 dashboard 會把這樣的資料夾顯示為 `holds files skillshare did not place`。
 
 ---
 
@@ -420,7 +451,7 @@ extras:
 
 **單向** — transform 只會由 source 執行到 target。`extras collect` 會略過有 extension 的 target。
 
-**覆寫安全性** — 產生的輸出遵循與 `copy` 模式相同的衝突規則。輸出路徑上殘留的 symlink 會自動被取代；本機建立的既有一般檔案或目錄則會維持原狀並被略過，除非你加上 `--force`（加上 `--force` 時，衝突的目錄會被產生的檔案整個取代）。
+**覆寫安全性** — 產生的輸出遵循與 `copy` 模式相同的衝突規則。輸出路徑上殘留的、指向 source 或已失效的 symlink 會自動被取代；本機建立的既有一般檔案或目錄，以及指向其他位置的連結，則會維持原狀並被略過，除非你加上 `--force`（加上 `--force` 時，衝突的目錄會被產生的檔案整個取代）。
 
 ### Extension layout
 
@@ -470,7 +501,7 @@ extras:
         extension: codex-agents
 ```
 
-`skillshare sync extras` 會把每個 `<agent>.md` 轉換成 `~/.codex/agents/<agent>.toml`，對應 frontmatter 的 `name`、`description`、`model`，並把 markdown 內文摺進 `developer_instructions`（其他 frontmatter 欄位則會被捨棄）。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description`、`developer_instructions`，因此當解析出的 name、description 或 Markdown 內文為空白時，這個參考 transform 會回報清楚的錯誤。不需要另外複製一份 agents。
+`skillshare sync extras` 會把每個 `<agent>.md` 轉換成 `~/.codex/agents/<agent>.toml`，對應 frontmatter 的 `name`、`description`、`model`，並把 markdown 內文摺進 `developer_instructions`（其他 frontmatter 欄位則會被捨棄）。Claude 的模型名稱（`inherit`、`opus`、`sonnet`、`haiku`、`fable` 和 `claude-*`）不會寫入，Codex 會改用該 session 的模型。[Codex custom agent schema](https://developers.openai.com/codex/subagents#custom-agent-file-schema) 要求 `name`、`description`、`developer_instructions`，因此當解析出的 name、description 或 Markdown 內文為空白時，這個參考 transform 會回報清楚的錯誤。不需要另外複製一份 agents。
 
 Agent targets 也可以直接使用 `extension`，不需要透過 extra。詳見 [使用 extension 轉換 agents](/docs/understand/agents#extensions)。
 
@@ -532,7 +563,7 @@ Claude Code 讀取的是 `CLAUDE.md` 而不是 `AGENTS.md`，而匯入正是它�
 
 設定了 `file` 的 extra 只會同步 source 目錄中的一個檔案，而不是整個目錄。每個 target 會收到
 `<path>/<as>`，其中 `as` 預設為 `file` 的名稱。任何從固定路徑讀取單一檔案的工具都可以使用。例如 Pi
-會把 `~/.pi/agent/APPEND_SYSTEM.md` 附加到它的 system prompt；你可以把這段文字以
+會把 `~/.pi/agent/APPEND_SYSTEM.md`（或 `PI_CODING_AGENT_DIR` 所指資料夾中的同名檔案）附加到它的 system prompt；你可以把這段文字以
 `system.md` 放在 dotfiles 中，再連結過去：
 
 ```yaml
@@ -596,6 +627,7 @@ extras:
 - 當連結被換成內容不同的一般檔案，或受管理的複本被修改時，`extras list` 會顯示 `modified`。
 - 把 target 從 `merge`、`symlink` 或 `copy` 切換為 `import` 時，會放回上次在 `import` mode
   的自有內容（包括空內容）；若未用過則使用連接前的內容，再加上 import 區塊。修改過的複本會先保存為 drift backup。
+- 還原記錄使用絕對路徑。重新命名專案資料夾前，請先移除會取代檔案的單檔 extra。若已在同一個上層目錄中改名，且未修改的副本或受管理的連結符合可能的舊還原記錄，同步和移除都會停止。請檢查列出的備份。確認舊路徑正確且未被占用後，將資料夾改回原名，再重新執行移除。Skillshare 不會自動還原其他路徑的備份。
 - `extras remove` 與 `--remove-target --prune` 會還原每個 target 檔案：移除連結、複本或 import 那一行，
   並放回第一次 sync 前原本的檔案或 symlink（若原本沒有，就不留檔案）。`modified` 的 target
   會先保存為 drift backup。不加 `--prune` 的 `--remove-target` 會保留單一檔案 target，停止管理並忘掉還原點。之後的 sync 不會清理它；重新連接才會記錄新的還原點。
@@ -606,6 +638,12 @@ extras:
 則出現在 **資料夾與檔案**。在那裡，**新增 Extra** 可選擇 **資料夾** 或 **單一檔案**，每個 target 都有 **檔名**，
 單一檔案可以使用 `merge`、`copy` 或 `import`。單一檔案的 **名稱** 會跟著檔名去掉副檔名自動填入
 （`APPEND_SYSTEM.md` 會填成 `APPEND_SYSTEM`），直到你自己輸入名稱為止。Dashboard 不會編輯檔案內容，請直接編輯 source 檔案。
+
+### `prepend` / `append`
+
+在 `prepend` 或 `append` 模式下，手動編輯的區塊會標成 `modified`，同步與兩種模式間的切換都會停止。若區塊經過手動編輯，改用 `import` 時預覽和同步也會停止。請先將修改存到來源，再移除區塊。切換到 `copy`、`merge` 或 `symlink` 若會移除手改區塊，一般檔案會先收到警告並備份，預覽只會警告。若是符號連結，預覽、同步與還原都會停止，以保留連結指向的檔案內容。
+
+先把要保留的修改複製到來源檔，再從目標檔移除整個區塊（含首尾標記），然後重新同步。
 
 ### 一個資料夾、多個檔案
 

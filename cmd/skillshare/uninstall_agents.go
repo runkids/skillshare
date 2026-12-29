@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
@@ -14,6 +15,20 @@ import (
 	"skillshare/internal/ui"
 	"skillshare/internal/uninstall"
 )
+
+// uninstallProjectAgents is cmdUninstallAgents for a project.
+func uninstallProjectAgents(root, agentsDir string, opts *uninstallOptions, start time.Time) error {
+	release, err := lockProjectChange(root, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(root, "uninstall", start, err)
+		if opts.jsonOutput {
+			return writeJSONError(err)
+		}
+		return err
+	}
+	defer release()
+	return cmdUninstallAgents(agentsDir, opts, config.ProjectConfigPath(root), trash.ProjectAgentTrashDir(root), start)
+}
 
 // cmdUninstallAgents removes agents from the source directory by moving them to agent trash.
 func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string, trashBase string, start time.Time) error {
@@ -185,7 +200,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 	}
 	if !opts.dryRun && len(removed) > 0 {
 		// Project agents go to the project's trash.
-		flags := ""
+		flags := " -g"
 		if trashBase != trash.AgentTrashDir() {
 			flags = " -p"
 		}
@@ -193,7 +208,7 @@ func cmdUninstallAgents(agentsDir string, opts *uninstallOptions, cfgPath string
 		if len(removed) == 1 {
 			restore = "skillshare trash agents restore " + removed[0] + flags
 		}
-		ui.Next("skillshare sync agents", "remove them from your targets", restore, "undo")
+		ui.Next("skillshare sync agents"+flags, "remove them from your targets", restore, "undo")
 	}
 
 	if len(failed) > 0 {

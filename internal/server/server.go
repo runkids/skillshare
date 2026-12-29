@@ -2,12 +2,15 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,6 +39,7 @@ type Server struct {
 	mux          *http.ServeMux
 	handler      http.Handler
 	mu           sync.RWMutex // protects config: Lock for writes/reloads, RLock for reads
+	projectHold  projectHold  // the project lock, shared by this dashboard's requests
 
 	startTime time.Time // for uptime reporting in health check
 
@@ -388,6 +392,7 @@ func (s *Server) reloadConfig() error {
 			return err
 		}
 		s.projectCfg = pcfg
+		s.cfg.Audit = config.GlobalAuditDefaults()
 		s.cfg.Targets, s.unresolvedTargets = config.ResolveValidProjectTargets(s.projectRoot, pcfg)
 		skillsDir := pcfg.EffectiveSkillsSource(s.projectRoot)
 		agentsDir := pcfg.EffectiveAgentsSource(s.projectRoot)
@@ -461,9 +466,13 @@ func (s *Server) withConfigAutoReload(next http.Handler) http.Handler {
 	})
 }
 
-// Start starts the HTTP server with graceful shutdown on SIGTERM/SIGINT.
+// Start starts the HTTP server with graceful shutdown on SIGTERM/SIGINT/SIGHUP.
 func (s *Server) Start() error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) { // nohup
+		signals = append(signals, syscall.SIGHUP)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), signals...)
 	defer stop()
 	return s.StartWithContext(ctx)
 }
@@ -545,14 +554,14 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/resources/{name}/local-changes", s.handleSkillLocalChanges)
 	s.mux.HandleFunc("GET /api/resources/{name}/upstream-changes", withLongWriteDeadline(s.handleSkillUpstreamChanges))
 	s.mux.HandleFunc("PUT /api/resources/{name}/content", s.handlePutSkillContent)
-	s.mux.HandleFunc("PATCH /api/resources/{name}/source", s.handlePatchSkillSource)
+	s.mux.HandleFunc("PATCH /api/resources/{name}/source", s.changesProject(s.handlePatchSkillSource))
 	s.mux.HandleFunc("POST /api/resources/{name}/open-in-editor", s.handleOpenSkillInEditor)
 	s.mux.HandleFunc("POST /api/resources/{name}/disable", s.handleDisableSkill)
 	s.mux.HandleFunc("POST /api/resources/{name}/enable", s.handleEnableSkill)
-	s.mux.HandleFunc("DELETE /api/resources/{name}", s.handleUninstallSkill)
+	s.mux.HandleFunc("DELETE /api/resources/{name}", s.changesProject(s.handleUninstallSkill))
 	s.mux.HandleFunc("POST /api/resources/batch/toggle", s.handleBatchToggleSkills)
 	s.mux.HandleFunc("POST /api/resources/batch/move", s.handleBatchMove)
-	s.mux.HandleFunc("PATCH /api/resources/{name}/targets", s.handleSetSkillTargets)
+	s.mux.HandleFunc("PATCH /api/resources/{name}/targets", s.changesProject(s.handleSetSkillTargets))
 
 	// Targets
 	s.mux.HandleFunc("GET /api/targets", s.handleListTargets)
@@ -582,6 +591,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/instructions", s.handleListSharedInstructions)
 	s.mux.HandleFunc("POST /api/instructions", s.handleCreateSharedInstructions)
 	s.mux.HandleFunc("POST /api/instructions/assign", s.requireGlobalInstructions(s.handleAssignSharedInstructions))
+	s.mux.HandleFunc("GET /api/instructions/{name}/sync-preview", s.handleSharedSync)
+	s.mux.HandleFunc("POST /api/instructions/{name}/sync", s.handleSharedSync)
 	s.mux.HandleFunc("GET /api/instructions/{name}/content", s.handleGetSharedInstructionsContent)
 	s.mux.HandleFunc("PUT /api/instructions/{name}/content", s.handlePutSharedInstructionsContent)
 	s.mux.HandleFunc("POST /api/instructions/{name}/restore", s.requireGlobalInstructions(s.handleRestoreSharedInstructions))
@@ -637,23 +648,23 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/search", withLongWriteDeadline(requireSameOrigin(s.handleSearch)))
 	s.mux.HandleFunc("GET /api/preview", withLongWriteDeadline(requireSameOrigin(s.handlePreview)))
 	s.mux.HandleFunc("POST /api/discover", withLongWriteDeadline(s.handleDiscover))
-	s.mux.HandleFunc("POST /api/install", withLongWriteDeadline(s.handleInstall))
-	s.mux.HandleFunc("POST /api/install/batch", withLongWriteDeadline(s.handleInstallBatch))
+	s.mux.HandleFunc("POST /api/install", withLongWriteDeadline(s.changesProject(s.handleInstall)))
+	s.mux.HandleFunc("POST /api/install/batch", withLongWriteDeadline(s.changesProject(s.handleInstallBatch)))
 	s.mux.HandleFunc("GET /api/install/missing", s.handleMissingConfigEntries)
-	s.mux.HandleFunc("POST /api/install/from-config", withLongWriteDeadline(s.handleInstallFromConfig))
-	s.mux.HandleFunc("POST /api/uninstall/batch", s.handleBatchUninstall)
-	s.mux.HandleFunc("POST /api/source-links", s.handleCreateSourceLink)
-	s.mux.HandleFunc("DELETE /api/source-links/{name}", s.handleRemoveSourceLink)
+	s.mux.HandleFunc("POST /api/install/from-config", withLongWriteDeadline(s.changesProject(s.handleInstallFromConfig)))
+	s.mux.HandleFunc("POST /api/uninstall/batch", s.changesProject(s.handleBatchUninstall))
+	s.mux.HandleFunc("POST /api/source-links", s.changesProject(s.handleCreateSourceLink))
+	s.mux.HandleFunc("DELETE /api/source-links/{name}", s.changesProject(s.handleRemoveSourceLink))
 
 	// Update & Check
-	s.mux.HandleFunc("POST /api/update", withLongWriteDeadline(s.handleUpdate))
+	s.mux.HandleFunc("POST /api/update", withLongWriteDeadline(s.changesProject(s.handleUpdate)))
 	s.mux.HandleFunc("GET /api/update/stream", requireSameOrigin(s.handleUpdateStream))
 	s.mux.HandleFunc("GET /api/check/stream", s.handleCheckStream)
 	s.mux.HandleFunc("GET /api/check", withLongWriteDeadline(s.handleCheck))
 
 	// Tracked repos: update preview and uninstall
 	s.mux.HandleFunc("GET /api/repos/{name}/upstream-changes", s.handleRepoUpstreamChanges)
-	s.mux.HandleFunc("DELETE /api/repos/{name}", s.handleUninstallRepo)
+	s.mux.HandleFunc("DELETE /api/repos/{name}", s.changesProject(s.handleUninstallRepo))
 
 	// Version check / app lifecycle
 	s.mux.HandleFunc("GET /api/version", withLongWriteDeadline(s.handleVersionCheck))
@@ -681,7 +692,7 @@ func (s *Server) registerRoutes() {
 
 	// Trash
 	s.mux.HandleFunc("GET /api/trash", s.handleListTrash)
-	s.mux.HandleFunc("POST /api/trash/{name}/restore", s.handleRestoreTrash)
+	s.mux.HandleFunc("POST /api/trash/{name}/restore", s.changesProject(s.handleRestoreTrash))
 	s.mux.HandleFunc("DELETE /api/trash/{name}", s.handleDeleteTrash)
 	s.mux.HandleFunc("POST /api/trash/empty", s.handleEmptyTrash)
 
@@ -692,6 +703,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/plugins/discover", s.requireLocalPlugin(s.handlePluginDiscover))
 	s.mux.HandleFunc("POST /api/plugins/preview", s.requireLocalPlugin(s.handlePluginPreview))
 	s.mux.HandleFunc("POST /api/plugins/apply", s.requireLocalPlugin(s.handlePluginApply))
+	s.mux.HandleFunc("GET /api/plugins/copies", s.requireLocalPlugin(s.handlePluginCopies))
+	s.mux.HandleFunc("POST /api/plugins/copies/prune", s.requireLocalPlugin(s.handlePluginCopiesPrune))
 	s.mux.HandleFunc("GET /api/plugins/hosts/stream", s.requireLocalPlugin(s.handlePluginHostsStream))
 	s.mux.HandleFunc("GET /api/plugins/check/stream", s.requireLocalPlugin(s.handlePluginCheckStream))
 	s.mux.HandleFunc("POST /api/plugins/update/stream", s.requireLocalPlugin(s.handlePluginUpdateStream))
@@ -700,8 +713,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/bundles/check", s.requireLocalPlugin(s.handleBundleCheck))
 	s.mux.HandleFunc("POST /api/bundles/discover", s.requireLocalPlugin(s.handleBundleDiscover))
 	s.mux.HandleFunc("POST /api/bundles/preview", s.requireLocalPlugin(s.handleBundlePreview))
-	s.mux.HandleFunc("POST /api/bundles/apply", s.requireLocalPlugin(s.handleBundleApply))
-	s.mux.HandleFunc("POST /api/bundles/{name}/update", s.requireLocalPlugin(s.handleBundleUpdate))
+	s.mux.HandleFunc("POST /api/bundles/apply", s.requireLocalPlugin(s.changesProject(s.handleBundleApply)))
+	s.mux.HandleFunc("POST /api/bundles/{name}/update", s.requireLocalPlugin(s.changesProject(s.handleBundleUpdate)))
 	s.mux.HandleFunc("POST /api/bundles/{name}/remove", s.requireLocalPlugin(s.handleBundleRemove))
 	s.mux.HandleFunc("GET /api/mcp", s.requireLocalMCP(s.handleMCPList))
 	s.mux.HandleFunc("POST /api/mcp", s.requireLocalMCP(s.handleMCPConfigure))
@@ -731,6 +744,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/hooks/catalog", s.requireLocalHooks(s.handleHooksCatalog))
 	s.mux.HandleFunc("GET /api/extras", s.handleExtras)
 	s.mux.HandleFunc("GET /api/extras/memory/notes", s.handleMemoryNotes)
+	s.mux.HandleFunc("GET /api/extras/memory/recall", s.handleMemoryRecall)
+	s.mux.HandleFunc("GET /api/extras/memory/doctor", s.handleMemoryDoctor)
+	s.mux.HandleFunc("GET /api/extras/memory/brief", s.handleMemoryBrief)
+	s.mux.HandleFunc("GET /api/extras/memory/handoffs", s.handleMemoryHandoffs)
+	s.mux.HandleFunc("POST /api/extras/memory/handoffs", s.handleMemoryHandoffWrite)
 	s.mux.HandleFunc("GET /api/extras/memory/recent", s.handleMemoryRecent)
 	s.mux.HandleFunc("POST /api/extras/memory/init", s.handleMemoryInit)
 	s.mux.HandleFunc("PUT /api/extras/memory/index", s.handleMemoryIndex)
@@ -778,9 +796,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/audit/rules/compiled", s.handleGetCompiledRules)
 	s.mux.HandleFunc("POST /api/audit/rules/toggle", s.handleToggleRule)
 	s.mux.HandleFunc("POST /api/audit/rules/reset", s.handleResetRules)
+	s.mux.HandleFunc("POST /api/audit/rules/builtin", s.handleSetBuiltinRules)
 	s.mux.HandleFunc("GET /api/audit/rules", s.handleGetAuditRules)
 	s.mux.HandleFunc("PUT /api/audit/rules", s.handlePutAuditRules)
 	s.mux.HandleFunc("POST /api/audit/rules", s.handleInitAuditRules)
+	s.mux.HandleFunc("POST /api/audit/accept", s.changesProject(s.handleAuditAccept))
 	s.mux.HandleFunc("GET /api/audit", s.handleAuditAll)
 	s.mux.HandleFunc("GET /api/audit/{name}", s.handleAuditSkill)
 
@@ -814,8 +834,28 @@ func (s *Server) registerRoutes() {
 	}
 }
 
-// handleHealth responds with status, version, and uptime
+const DashboardScopeHeader = "X-Skillshare-Scope"
+
+// DashboardScope identifies compatible background servers without sending
+// filesystem paths or the trusted origin list in health responses.
+func DashboardScope(projectRoot string, origins []string) string {
+	path := projectRoot
+	mode := "project"
+	if path == "" {
+		mode = "global"
+		path = config.ConfigPath()
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	sorted := slices.Clone(origins)
+	slices.Sort(sorted)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(mode+"\x00"+abs+"\x00"+strings.Join(sorted, "\x00"))))
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set(DashboardScopeHeader, DashboardScope(s.projectRoot, s.trustedOrigins))
 	uptime := int64(0)
 	if !s.startTime.IsZero() {
 		uptime = int64(time.Since(s.startTime).Seconds())

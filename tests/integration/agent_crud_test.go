@@ -386,11 +386,29 @@ func TestUninstall_Agents_RemovesToTrash(t *testing.T) {
 	result := sb.RunCLI("uninstall", "-g", "agents", "tutor", "--force")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Uninstalled 1 agent")
+	result.AssertAnyOutputContains(t, "skillshare sync agents -g")
 	result.AssertAnyOutputContains(t, "tutor")
 
 	// Verify agent file was removed from source
 	if _, err := os.Stat(filepath.Join(agentsDir, "tutor.md")); !os.IsNotExist(err) {
 		t.Error("agent file should be removed from source")
+	}
+}
+
+func TestUninstall_Agents_ExactPathBeforeFlatName(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := createAgentSource(t, sb, map[string]string{
+		"team/guide.md":  "# Nested",
+		"team__guide.md": "# Literal",
+	})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("uninstall", "-g", "agents", "team__guide.md", "--force").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(dir, "team__guide.md")); !os.IsNotExist(err) {
+		t.Fatalf("literal file not removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "team", "guide.md")); err != nil {
+		t.Fatalf("nested file not preserved: %v", err)
 	}
 }
 

@@ -129,6 +129,7 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 			failed = append(failed, TargetFailure{Target: name, Part: "skill", Error: err.Error(), Message: msg, Conflict: errors.Is(err, ErrSymlinkConflict), LocalEdits: errors.Is(err, ErrLocalEdits)})
 		}
 		runOpts := SkillRunOptions{
+			CopyPreviews: make(CopyPreviews), CheckBackup: !opts.ProjectMode,
 			Source: cfg.EffectiveSkillsSource(), ProjectRoot: opts.ProjectRoot, IgnorePatterns: ignorePatterns,
 			DryRun: dryRun, Force: force, SourceIncomplete: sourceIncomplete,
 		}
@@ -277,8 +278,8 @@ func ExecuteTargets(ctx context.Context, cfg *config.Config, targets map[string]
 	if opts.ProjectMode {
 		overlapRoot = opts.ProjectRoot
 	}
-	overlaps := PathOverlaps(diagnostics, overlapRoot, globalMode, allSkills)
-	conflicts, overlap := TargetFolderConflicts(diagnostics, globalMode, overlaps)
+	overlaps := PathOverlaps(diagnostics, overlapRoot, globalMode, cfg.EffectiveSkillsSource(), allSkills)
+	conflicts, overlap := TargetFolderConflicts(diagnostics, globalMode, cfg.EffectiveSkillsSource(), overlaps)
 	slices.SortFunc(unmatched, func(a, b TargetUnmatchedInclude) int { return strings.Compare(a.Target, b.Target) })
 	return ExecuteResult{Results: results, Warnings: warnings, Failed: failed, Unmatched: unmatched, FolderConflicts: conflicts, PathOverlap: overlap, PathOverlaps: overlaps, Skills: allSkills, IgnoreStats: opts.Discovery.IgnoreStats, AllAgents: opts.Discovery.AllAgents}, nil
 }
@@ -289,8 +290,8 @@ func runsKind(kinds []string, kind string) bool {
 
 // TargetFolderConflicts reports conflicting skill folders and how many targets
 // in overlaps no conflict explains.
-func TargetFolderConflicts(targets map[string]config.TargetConfig, defaultMode string, overlaps []PathOverlap) ([]config.SkillsFolderConflict, int) {
-	conflicts := config.SkillsFolderConflicts(targets, defaultMode)
+func TargetFolderConflicts(targets map[string]config.TargetConfig, defaultMode, sourcePath string, overlaps []PathOverlap) ([]config.SkillsFolderConflict, int) {
+	conflicts := config.SkillsFolderConflicts(targets, defaultMode, sourcePath)
 	explained := map[string]bool{}
 	for _, c := range conflicts {
 		for _, name := range c.Targets {
