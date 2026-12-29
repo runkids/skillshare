@@ -291,59 +291,6 @@ func TestUnlink_SidecarFailureLogsPartialAndKeepsMetadata(t *testing.T) {
 // Cross-package flow: reconcile each link kind, unlink, undo, then ensure bare
 // install does not recreate the removed declaration. Metadata matching is
 // owned by install; persistence and exact undo are owned by uninstall.
-func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
-	for _, kind := range []string{"normalized", "checkout", "nested"} {
-		t.Run(kind, func(t *testing.T) {
-			sb, target := linkSandbox(t)
-			defer sb.Cleanup()
-			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
-			for key, value := range sb.MachineEnv() {
-				t.Setenv(key, value)
-			}
-			run := func(args ...string) *testutil.Result { return sb.RunCLIEnv(sb.MachineEnv(), args...) }
-			rel := "_dev-skills"
-			store := install.NewMetadataStore()
-			checkout := target
-			if kind == "nested" {
-				rel += "/_team"
-				checkout = filepath.Join(target, "_team")
-				sb.WriteFile(filepath.Join(checkout, "SKILL.md"), "# nested")
-			}
-			if kind == "normalized" {
-				store.Set(rel, &install.MetadataEntry{Source: "file:///nonexistent/team.git", Tracked: true})
-			} else {
-				testutil.RunGit(t, checkout, "init")
-				testutil.RunGit(t, checkout, "remote", "add", "origin", "file:///nonexistent/team.git")
-			}
-			if err := store.Save(sb.SourcePath); err != nil {
-				t.Fatal(err)
-			}
-			run("link", target, "--enable", "-g").AssertSuccess(t)
-			other := filepath.Join(sb.Root, "other")
-			sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\n---\n# other\n")
-			run("install", other, "-g").AssertSuccess(t)
-			store, err := install.LoadMetadata(sb.SourcePath)
-			if err != nil || store.Get(rel) == nil || store.Get(rel).Tracked != (kind != "normalized") {
-				t.Fatalf("reconcile record: %+v %v", store, err)
-			}
-			run("unlink", "_dev-skills", "-g").AssertSuccess(t)
-			run("trash", "restore", "_dev-skills", "-g").AssertSuccess(t)
-			restored, err := install.LoadMetadata(sb.SourcePath)
-			if err != nil || !reflect.DeepEqual(restored.Get(rel), store.Get(rel)) {
-				t.Fatalf("record round trip: %+v %v", restored, err)
-			}
-			run("unlink", "_dev-skills", "-g").AssertSuccess(t)
-			run("install", "-g").AssertSuccess(t)
-			if _, err := os.Lstat(filepath.Join(sb.SourcePath, "_dev-skills")); !os.IsNotExist(err) {
-				t.Fatalf("bare install resurrected link: %v", err)
-			}
-			if got := sb.ReadFile(filepath.Join(target, "foo", "SKILL.md")); got != "---\nname: foo\n---\n# foo" {
-				t.Fatalf("referent changed: %q", got)
-			}
-		})
-	}
-}
-
 func TestUnlink_TrashDashName(t *testing.T) {
 	quoted := "'-my notes'"
 	if runtime.GOOS == "windows" {
@@ -408,4 +355,57 @@ func TestUnlink_GlobalUndoInProject(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "skillshare trash restore plain --global")
 	sb.RunCLIInDir(cwd, "trash", "restore", "plain", "--global").AssertSuccess(t)
+}
+
+func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
+	for _, kind := range []string{"normalized", "checkout", "nested"} {
+		t.Run(kind, func(t *testing.T) {
+			sb, target := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			for key, value := range sb.MachineEnv() {
+				t.Setenv(key, value)
+			}
+			run := func(args ...string) *testutil.Result { return sb.RunCLIEnv(sb.MachineEnv(), args...) }
+			rel := "_dev-skills"
+			store := install.NewMetadataStore()
+			checkout := target
+			if kind == "nested" {
+				rel += "/_team"
+				checkout = filepath.Join(target, "_team")
+				sb.WriteFile(filepath.Join(checkout, "SKILL.md"), "# nested")
+			}
+			if kind == "normalized" {
+				store.Set(rel, &install.MetadataEntry{Source: "file:///nonexistent/team.git", Tracked: true})
+			} else {
+				testutil.RunGit(t, checkout, "init")
+				testutil.RunGit(t, checkout, "remote", "add", "origin", "file:///nonexistent/team.git")
+			}
+			if err := store.Save(sb.SourcePath); err != nil {
+				t.Fatal(err)
+			}
+			run("link", target, "--enable", "-g").AssertSuccess(t)
+			other := filepath.Join(sb.Root, "other")
+			sb.WriteFile(filepath.Join(other, "SKILL.md"), "---\nname: other\n---\n# other\n")
+			run("install", other, "-g").AssertSuccess(t)
+			store, err := install.LoadMetadata(sb.SourcePath)
+			if err != nil || store.Get(rel) == nil || store.Get(rel).Tracked != (kind != "normalized") {
+				t.Fatalf("reconcile record: %+v %v", store, err)
+			}
+			run("unlink", "_dev-skills", "-g").AssertSuccess(t)
+			run("trash", "restore", "_dev-skills", "-g").AssertSuccess(t)
+			restored, err := install.LoadMetadata(sb.SourcePath)
+			if err != nil || !reflect.DeepEqual(restored.Get(rel), store.Get(rel)) {
+				t.Fatalf("record round trip: %+v %v", restored, err)
+			}
+			run("unlink", "_dev-skills", "-g").AssertSuccess(t)
+			run("install", "-g").AssertSuccess(t)
+			if _, err := os.Lstat(filepath.Join(sb.SourcePath, "_dev-skills")); !os.IsNotExist(err) {
+				t.Fatalf("bare install resurrected link: %v", err)
+			}
+			if got := sb.ReadFile(filepath.Join(target, "foo", "SKILL.md")); got != "---\nname: foo\n---\n# foo" {
+				t.Fatalf("referent changed: %q", got)
+			}
+		})
+	}
 }
