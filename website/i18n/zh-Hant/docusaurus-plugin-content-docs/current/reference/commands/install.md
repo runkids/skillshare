@@ -780,6 +780,8 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 排除 skills 時，會顯示訊息說明跳過了哪些：`Excluded 2 skills: cli-sentry, delayed-command`。
 
+如果有名為 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只會跳過 `b[2]`：完全相同的名稱優先於模式。
+
 :::note 需要多 skill discovery
 `--exclude` 只在從包含多個 skills 的 **git repo**，或加了 `--skill` 的本機資料夾安裝時才有效。它可以搭配 `--all`、`--yes`、`--skill` 以及互動式選擇模式使用。對於直接安裝（整個安裝的本機資料夾，或單一 skill 的 git URL），`--exclude` 不適用 — 若指定了會顯示警告。
 :::

@@ -789,6 +789,8 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 When skills are excluded, a message shows what was skipped: `Excluded 2 skills: cli-sentry, delayed-command`.
 
+With skills named `b[2]` and `b2`, `--exclude "b[2]"` skips only `b[2]`: an exact name wins over a pattern.
+
 :::note Requires multi-skill discovery
 `--exclude` only works when installing from a **git repo**, or a local folder with `--skill`, that contains multiple skills. It works with `--all`, `--yes`, `--skill`, and interactive selection modes. For direct installs (a local folder installed whole, or single-skill git URLs), `--exclude` is not applicable — a warning is shown if specified.
 :::

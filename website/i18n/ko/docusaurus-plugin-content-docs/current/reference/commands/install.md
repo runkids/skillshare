@@ -780,6 +780,8 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 skill이 제외되면, 무엇이 건너뛰어졌는지 메시지로 표시됩니다: `Excluded 2 skills: cli-sentry, delayed-command`.
 
+`b[2]`와 `b2`라는 skill이 있으면 `--exclude "b[2]"`는 `b[2]`만 건너뜁니다. 정확히 일치하는 이름이 패턴보다 우선합니다.
+
 :::note Multi-skill discovery 필요
 `--exclude`는 여러 skill을 포함하는 **git repo** 또는 `--skill`을 쓴 로컬 폴더에서 설치할 때만 동작합니다. `--all`, `--yes`, `--skill`, 그리고 인터랙티브 선택 모드와 함께 동작합니다. 직접 설치(폴더 전체를 설치하는 로컬 경로 또는 단일 skill git URL)에는 `--exclude`가 적용되지 않으며, 지정하면 경고가 표시됩니다.
 :::

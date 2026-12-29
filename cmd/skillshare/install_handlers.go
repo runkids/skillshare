@@ -331,7 +331,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Apply --exclude after --skill so excluded skills never appear in prompts
 	if len(opts.Exclude) > 0 {
-		skills = logSummary.applyExclude(skills, opts.Exclude)
+		skills = logSummary.applyExclude(skills, discovery.Skills, opts.Exclude)
 		if len(skills) == 0 {
 			ui.Done(ui.MarkNone, "All skills were excluded", 0)
 			if opts.HasAgentFilter() {

@@ -109,6 +109,8 @@ skillshare uninstall "core-*" "util-*"     # Multiple patterns
 
 Glob 매칭은 대소문자를 구분하지 않습니다: `"Core-*"`는 `core-auth`, `CORE-DB` 등과 매칭됩니다.
 
+정확히 일치하는 이름이 패턴보다 우선합니다. `b[2]`와 `b2`라는 skill이 있으면 `uninstall "b[2]"`는 `b[2]`만 제거합니다.
+
 :::note 최상위 레벨 매칭만 지원
 Glob 패턴은 source 폴더 내의 **최상위 디렉터리 이름**에만 매칭됩니다. 중첩된 skill(예: `frontend/react-hooks`)은 `"react-*"`로 매칭되지 않습니다 — 하위 디렉터리 내의 skill을 대상으로 하려면 `--group frontend`를 사용하세요.
 :::

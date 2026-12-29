@@ -787,6 +787,8 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 Khi skill bị loại trừ, thông báo hiển thị những gì đã bị bỏ qua: `Excluded 2 skills: cli-sentry, delayed-command`.
 
+Khi có hai skill tên `b[2]` và `b2`, `--exclude "b[2]"` chỉ bỏ qua `b[2]`: tên khớp chính xác được ưu tiên hơn mẫu.
+
 :::note Yêu cầu khám phá nhiều skill
 `--exclude` chỉ hoạt động khi cài đặt từ **repo git**, hoặc thư mục cục bộ với `--skill`, chứa nhiều skill. Nó hoạt động với chế độ `--all`, `--yes`, `--skill` và chọn tương tác. Đối với cài đặt trực tiếp (thư mục cục bộ cài đặt toàn bộ, hoặc URL git một skill), `--exclude` không áp dụng — cảnh báo sẽ được hiển thị nếu được chỉ định.
 :::
