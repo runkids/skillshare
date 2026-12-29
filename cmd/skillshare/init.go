@@ -63,7 +63,7 @@ func printInitUsage() {
 			{"--remote <url>", "Set git remote for cross-machine sync (implies --git)"},
 			{"-p, --project", "Initialize project-level config in current directory"},
 			{"-c, --copy-from <name>", "Copy existing skills from a detected CLI directory"},
-			{"--no-copy", "Start with empty source (skip copy prompt)"},
+			{"--no-copy", "Skip copying skills from tools (keep existing skills)"},
 			{"-t, --targets <list>", "Comma-separated target names to add"},
 			{"--all-targets", "Add all detected targets"},
 			{"--no-targets", "Skip target setup"},
