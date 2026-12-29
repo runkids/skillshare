@@ -98,6 +98,7 @@ cursor
 | New | 存在于 Source，但 Target 中缺失 | `sync` 会添加它 |
 | Restore | 曾存在于 Target 中，已被删除 | `sync` 会恢复它 |
 | Modified | 内容或 target naming 已更改（copy mode），或 merge sync 会替换为链接且未被编辑的 copy mode 副本 | `sync` 会更新它 |
+| Executable bit changed | 内容相同，但 source 中有文件获得或失去了可执行权限（copy mode）。包含 symlink 的 skill，以及 manifest 由 Git 跟踪的 target 不会列出 | `sync` 会更新它 |
 | Renamed | 受管理的条目仍使用之前 `target_naming` 给出的名称 | `sync` 会重命名它 |
 | Local only, skill kept under old name | 本地文件夹占用了当前 `target_naming` 给 skill 的名称，skill 保留在旧的受管理条目，显示为 `name (stays at old-name)` | 重命名或删除该文件夹后 `sync` |
 | Local override | 本地副本而非 symlink（包含被编辑过的 copy mode 副本） | 使用 `sync --force` 替换 |

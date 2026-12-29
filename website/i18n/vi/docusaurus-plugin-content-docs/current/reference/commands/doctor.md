@@ -421,7 +421,16 @@ Một bản cài đặt `nix profile` nhận `nix profile upgrade skillshare` l�
 
 Một bản cài đặt uv, pipx hoặc pip nhận lệnh của trình cài đặt của nó làm dòng Next, chẳng hạn `uv tool upgrade skillshare-cli`.
 
+## Mã thoát {#exit-codes}
+
+| Điều kiện | Mã thoát |
+|-----------|-----------|
+| Mọi kiểm tra đều đạt (hoặc chỉ có cảnh báo) | `0` |
+| Bất kỳ kiểm tra nào có trạng thái `error` | `1` |
+
 ## Đầu ra JSON {#json-output}
+
+Ở chế độ toàn cục, Skillshare cảnh báo về các khóa không nhận diện được trong `config.yaml`. Ví dụ, hãy sửa `targets.claude.skills.excludes` thành `targets.claude.skills.exclude`. Khóa viết sai bị bỏ qua nên quá trình đồng bộ vẫn có thể sao chép hoặc liên kết các skill bạn muốn loại trừ. Tên phép kiểm tra trong JSON là `config_unknown_keys`.
 
 Dùng `--json` cho đầu ra đọc được bằng máy trong pipeline CI và tự động hóa:
 
@@ -448,13 +457,6 @@ Trạng thái kiểm tra: `pass`, `warning`, `error`, `info`. Trạng thái `inf
 Một số kiểm tra cảnh báo (ví dụ `shared_target_paths`, `cross_target_discovery`) cũng bao gồm mảng `suggestions` tùy chọn với các bước khắc phục có thể hành động. Trường này bị bỏ qua khi không có gì để gợi ý.
 
 `cross_target_discovery` cũng liệt kê các chồng chéo của nó trong mảng `overlaps` tùy chọn, một mục cho mỗi thư mục một target cũng đọc: `scanner`, các bên ghi trong `targets`, `path`, các `skills` nó tải từ đó, `unknown` khi không thể cho biết những điều đó, `turn_off_skills` khi tắt sync skill của bên quét không làm mất skill nào của nó, và `skip_var` khi một biến môi trường khiến công cụ của nó bỏ qua thư mục. Các dòng `details` cuối cùng của nó mô tả cùng các chồng chéo, mỗi dòng một chồng chéo.
-
-### Mã thoát {#exit-codes}
-
-| Điều kiện | Mã thoát |
-|-----------|-----------|
-| Mọi kiểm tra đều đạt (hoặc chỉ có cảnh báo) | `0` |
-| Bất kỳ kiểm tra nào có trạng thái `error` | `1` |
 
 ### Ví dụ CI {#ci-example}
 

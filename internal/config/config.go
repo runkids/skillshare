@@ -496,6 +496,9 @@ type Config struct {
 	// Set during Load(), not serialized to YAML.
 	RegistryDir string `yaml:"-"`
 
+	// Keep only unrecognized key paths, not the original configuration values.
+	unknownKeys []string
+
 	// savedImports are the files that import extras fill in the config on disk.
 	savedImports map[string]bool
 }
@@ -844,6 +847,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
+	cfg.unknownKeys = unknownKeyPaths(data)
 	slashProjectKeys(cfg.Projects)
 
 	// Retain legacy metadata until an ordinary Load migrates it to the registry.

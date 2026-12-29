@@ -12,6 +12,7 @@ skillshare trash list                    # Interactive TUI (in TTY)
 skillshare trash list --no-tui           # Plain text output
 skillshare trash restore my-skill        # Restore from trash
 skillshare trash restore my-skill -p     # Restore in project mode
+skillshare trash restore -p -- -local    # End options for a name starting with -
 skillshare trash delete my-skill         # Permanently delete from trash
 skillshare trash empty                   # Empty the trash
 skillshare trash agents list             # List trashed agents
@@ -154,6 +155,7 @@ These two safety mechanisms protect different things:
 
 | Flag | Description |
 |------|-------------|
+| `--` | End options; allow a `restore` or `delete` name starting with `-` |
 | `agents` | Positional keyword — operate on agents instead of skills |
 | `--all` | Include both skills and agents |
 | `--force, -f` | `empty`: skip the confirmation |

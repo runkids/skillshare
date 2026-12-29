@@ -167,6 +167,36 @@ func TestComputeTargetDiff_EditedCopy(t *testing.T) {
 	}
 }
 
+func TestComputeTargetDiff_ExecutableBit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no executable bit")
+	}
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "alpha"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"SKILL.md", "run.sh"} {
+		if err := os.WriteFile(filepath.Join(source, "alpha", name), []byte("# Alpha"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy"}}
+	if _, err := ssync.SyncTargetCopy("claude", cfg, source, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(source, "alpha", "run.sh"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dt := (&Server{}).computeTargetDiff("claude", cfg, discovered, "copy", source, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Action != "update" || dt.Items[0].Reason != ssync.ExecutableChangedReason {
+		t.Fatalf("unexpected diff: %+v", dt.Items)
+	}
+}
+
 func TestComputeTargetDiff_MergeModeCopyModeCopyIsReplacedWithLink(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(target, "alpha")} {

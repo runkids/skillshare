@@ -143,6 +143,8 @@ skillshare sync -f           # 简写形式
 
 ### JSON 输出
 
+全局模式会警告 `config.yaml` 中无法识别的键。例如，请将 `targets.claude.skills.excludes` 改为 `targets.claude.skills.exclude`。拼错的键不会生效，同步时仍可能复制或链接原本要排除的技能。顶层的 `warnings` 数组会列出这些键，使用 `--dry-run` 时也一样。
+
 如果找不到已注册的项目文件夹，全局模式下的 `sync` 和 `sync --all` 会在顶层 `warnings` 数组中列出跳过的项目数量，使用 `--dry-run` 时也一样。
 
 ```bash
