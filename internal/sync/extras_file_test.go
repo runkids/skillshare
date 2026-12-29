@@ -619,3 +619,44 @@ func TestSyncExtraFile_ModeSwitchPreservesEmptyImportBase(t *testing.T) {
 		t.Fatalf("deleted import content resurrected: %q", got)
 	}
 }
+
+func TestRestoreExtraTarget_ModeChangedBeforeSyncRemovesEarlierBlockOrImport(t *testing.T) {
+	cases := [][2]string{
+		{"import", "copy"},
+		{"import", "merge"},
+		{"import", "append"},
+		{"append", "copy"},
+		{"append", "merge"},
+		{"prepend", "merge"},
+		{"prepend", "copy"},
+	}
+	for _, tc := range cases {
+		t.Run(tc[0]+"->"+tc[1], func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "Shared text\n")
+			target := filepath.Join(tgt, "CLAUDE.md")
+			os.WriteFile(target, []byte("My own rules\n"), 0644)
+
+			synced := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", tc[0])
+			if _, err := SyncExtraFile(synced, false, ""); err != nil {
+				t.Fatal(err)
+			}
+
+			removed := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", tc[1])
+			preview := PreviewRestoreExtraTarget(removed)
+			if preview.Kind != RestoreKindContent || strings.TrimSpace(preview.Content) != "My own rules" {
+				t.Fatalf("preview = %+v, want user content only", preview)
+			}
+
+			changed, err := RestoreExtraTarget(removed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !changed {
+				t.Fatalf("RestoreExtraTarget reported changed=false")
+			}
+			if got := readFile(t, target); strings.TrimSpace(got) != "My own rules" {
+				t.Fatalf("after remove = %q, want %q", got, "My own rules")
+			}
+		})
+	}
+}

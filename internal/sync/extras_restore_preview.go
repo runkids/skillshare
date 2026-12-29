@@ -47,7 +47,7 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 	if err != nil {
 		return p, err
 	}
-	if f.Mode == "import" || block {
+	if block || f.detachingImport() {
 		// Only the import line or block goes, unless nothing else is left in the file.
 		var content string
 		if previous != nil {

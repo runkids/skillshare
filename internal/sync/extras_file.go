@@ -753,7 +753,7 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	} else if block {
 		return restoreExtraBlock(f)
 	}
-	if f.Mode == "import" {
+	if f.detachingImport() {
 		return restoreExtraImport(f)
 	}
 
@@ -783,12 +783,12 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	return true, putBackExtraRestorePoint(f.Target)
 }
 
-// detachingBlock also detects a block left by a refused switch to import.
+// detachingBlock also detects a block left by a mode change before sync.
 // Only the sibling still managing a shared block may remove it.
 func (f ExtraFile) detachingBlock() (bool, error) {
 	blockMode := isContentBlockMode(f.Mode)
 	linked := utils.IsSymlinkOrJunction(f.Target)
-	if !linked && f.Mode != "import" || linked && f.isOurLink() {
+	if linked && f.isOurLink() {
 		return blockMode, nil
 	}
 	info, err := os.Stat(f.Target)
@@ -804,12 +804,25 @@ func (f ExtraFile) detachingBlock() (bool, error) {
 	}
 	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
 	if err != nil || block == nil || !blockMode && f.siblingKeepsBlock(*block) {
-		return blockMode, err
+		return false, err
 	}
 	if linked && block.edited() {
 		return false, f.editedBlockError()
 	}
 	return true, nil
+}
+
+// detachingImport reports whether f is in import mode or its target regular file
+// still carries an import line written by an earlier import-mode sync.
+func (f ExtraFile) detachingImport() bool {
+	if f.Mode == "import" {
+		return true
+	}
+	if utils.IsSymlinkOrJunction(f.Target) {
+		return false
+	}
+	data, err := os.ReadFile(f.Target)
+	return err == nil && f.hasImport(string(data))
 }
 
 // extraRestoreOwnership shares restore's removal and drift decisions with preview.
