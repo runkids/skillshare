@@ -35,6 +35,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 		Source:         source.Raw,
 		DryRun:         opts.DryRun,
 		Tracked:        true,
+		TrackedAgents:  trackedKind == "agent",
 		Into:           opts.Into,
 		SkipAudit:      opts.SkipAudit,
 		AuditVerbose:   opts.AuditVerbose,
@@ -331,7 +332,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 
 	// Apply --exclude after --skill so excluded skills never appear in prompts
 	if len(opts.Exclude) > 0 {
-		skills = logSummary.applyExclude(skills, opts.Exclude)
+		skills = logSummary.applyExclude(skills, discovery.Skills, opts.Exclude)
 		if len(skills) == 0 {
 			ui.Done(ui.MarkNone, "All skills were excluded", 0)
 			if opts.HasAgentFilter() {
@@ -1028,12 +1029,38 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	}
 	ctx := &globalInstallContext{cfg: cfg, store: store}
 
-	if len(ctx.ConfigSkills()) == 0 {
+	agents, agentsErr := recordedGlobalAgents(cfg, opts.DryRun)
+	if agentsErr != nil {
+		agentsErr = fmt.Errorf("failed to load agent metadata: %w", agentsErr)
+	}
+	if agentsErr == nil && len(ctx.ConfigSkills()) == 0 && len(agents) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in metadata", 0)
 		ui.Next("skillshare install <source>", "install a skill first")
 		return summary, nil
 	}
+	if len(ctx.ConfigSkills()) == 0 {
+		if agentsErr == nil {
+			agentsErr = restoreGlobalAgents(cfg, 0, agents, opts, &summary)
+		}
+		return summary, agentsErr
+	}
+	err := installSkillsFromGlobalConfig(ctx, opts, &summary)
+	if agentsErr != nil {
+		// Their records cannot be read, so nobody knows what is missing.
+		return summary, errors.Join(err, agentsErr)
+	}
+	if !slices.ContainsFunc(agents, func(a install.AgentDeclaration) bool { return !a.Present }) {
+		return summary, err
+	}
+	// The skills decide the exit code; agents that failed are listed.
+	agentsErr = restoreGlobalAgents(cfg, len(ctx.ConfigSkills()), agents, opts, &summary)
+	if err != nil && agentsErr != nil {
+		err = fmt.Errorf("%w; %w", err, agentsErr)
+	}
+	return summary, err
+}
 
+func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.InstallOptions, summary *installLogSummary) error {
 	total := len(ctx.ConfigSkills())
 	installStart := time.Now()
 
@@ -1064,13 +1091,13 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 			parts = append(parts, fmt.Sprintf("%d failed", len(result.FailedSkills)))
 		}
 		ui.StepResult("error", strings.Join(parts, ", "), elapsed)
-		return summary, err
+		return err
 	}
 
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return summary, allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
+		return allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
@@ -1092,7 +1119,7 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
-	return summary, allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+	return allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // renderSkillMeta prints the skill's description and license; the Install
