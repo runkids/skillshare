@@ -163,11 +163,11 @@ web dashboard 在 `/api/` 下暴露一个 REST API。所有端点都返回 JSON�
 | Method | Path | 说明 |
 |--------|------|-------------|
 | GET | `/api/overview` | skill/target 计数、模式、版本、config 目录（`configDir`） |
-| GET | `/api/skills` | 列出所有 skills 及其元数据 |
-| GET | `/api/skills/{name}` | skill 详情 + SKILL.md 内容 |
-| GET | `/api/skills/templates` | 获取用于创建 skill 的可用 pattern 和分类 |
-| POST | `/api/skills` | 创建一个新 skill（name、pattern、category、scaffoldDirs） |
-| DELETE | `/api/skills/{name}` | 卸载一个 skill |
+| GET | `/api/resources?kind=skill` | 列出所有 skills 及其元数据 |
+| GET | `/api/resources/{name}` | skill 详情 + SKILL.md 内容 |
+| GET | `/api/resources/templates` | 获取用于创建 skill 的可用 pattern 和分类 |
+| POST | `/api/resources` | 创建一个新 skill（name、pattern、category、scaffoldDirs） |
+| DELETE | `/api/resources/{name}` | 卸载一个 skill |
 | GET | `/api/targets` | 列出 targets 及其状态、include/exclude filter，每个 target 的预期计数，以及 `skillListing`：每个 target 的 Agent 所采用的 skill 列表上限、它的来源，以及该 target 的 `listing_budget` 的状态 |
 | POST | `/api/targets` | 添加一个 target |
 | DELETE | `/api/targets/{name}` | 移除一个 target。`warnings` 会列出仍指名它的 MCP 与 hooks 设置；同步过的 skill 副本留在其文件夹时，也会列出仍读取该文件夹的 target |
