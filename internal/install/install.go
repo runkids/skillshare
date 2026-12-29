@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcewalk"
@@ -503,6 +504,14 @@ func GetTrackedRepos(sourceDir string, walk ...sourcewalk.Options) ([]string, er
 		opts = walk[0]
 	}
 	return getTrackedReposImpl(sourceDir, opts, false)
+}
+
+// GetTrackedAgentRepos is GetTrackedRepos for an agents source.
+func GetTrackedAgentRepos(agentsDir string) ([]string, error) {
+	repos, err := GetTrackedRepos(agentsDir)
+	return slices.DeleteFunc(repos, func(repo string) bool {
+		return !IsAgentCheckout(filepath.Join(agentsDir, filepath.FromSlash(repo)))
+	}), err
 }
 
 // AllTrackedRepos is GetTrackedRepos for a caller that must not miss one: it

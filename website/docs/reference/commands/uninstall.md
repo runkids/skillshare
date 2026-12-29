@@ -350,10 +350,13 @@ Use `uninstall agents` to uninstall agents instead of skills:
 ```bash
 skillshare uninstall agents tutor              # Remove an agent
 skillshare uninstall agents tutor reviewer -f  # Remove multiple agents
+skillshare uninstall agents _team-agents       # Remove a tracked agent repo
 skillshare uninstall agents --all              # Remove all agents
 ```
 
 Agent uninstall follows the same trash-and-retain behavior as skills (moved to trash, kept 7 days). `--all` leaves agents disabled by `.agentignore` in place; name one or use `--group` to remove it. A name that is an agent's path (`archive/reviewer`) or flat name selects that agent, even a disabled one, and the path wins if both match; a plain agent name shared by several agents selects an enabled one first. See [Agents](/docs/understand/agents) for background.
+
+A [tracked agent repo](/docs/understand/tracked-repositories) is removed as a whole, so name the repo (`_team-agents`; the `_` is optional). An agent inside one cannot be removed on its own, and neither can a subfolder with `--group`. As for skills, a repo with uncommitted changes needs `--force`; `--json` alone does not override that check. `--all` removes every tracked repo with at least one enabled agent, along with the disabled agents in it. A repo with no enabled agent stays.
 
 ## See Also
 

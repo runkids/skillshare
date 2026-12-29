@@ -440,6 +440,13 @@ func looseTrackedAgents(repoPath string, skills []SkillInfo) []AgentInfo {
 	return agents
 }
 
+// HoldsOnlySkills reports whether the repository at repoPath has skills and no
+// agents.
+func HoldsOnlySkills(repoPath string) bool {
+	skills := discoverSkillsByDirectory(repoPath, true)
+	return len(skills) > 0 && len(discoverAgents(repoPath, true)) == 0 && len(looseTrackedAgents(repoPath, skills)) == 0
+}
+
 // TrackedKindMissingError refuses to track a repository for a kind of resource
 // it does not hold.
 type TrackedKindMissingError struct {
