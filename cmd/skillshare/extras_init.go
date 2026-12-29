@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -206,6 +207,17 @@ func checkExtraSourceFile(sourceDir, file string) error {
 	return nil
 }
 
+// extrasSourceDisplayPath names the folder extras init created or will
+// sync from: relative to base (the config dir in global mode, the project
+// root in project mode) when it sits inside it, otherwise the fuller
+// home-folded path. The result ends in a slash, like the messages it feeds.
+func extrasSourceDisplayPath(sourceDir, base string) string {
+	if rel, err := filepath.Rel(base, sourceDir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return filepath.ToSlash(rel) + "/"
+	}
+	return filepath.ToSlash(shortenPath(sourceDir)) + "/"
+}
+
 func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -255,8 +267,9 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	if o.file != "" {
 		printSingleFileExtraCreated(extra, sourceDir, "")
 	} else {
-		ui.Done(ui.MarkOK, fmt.Sprintf("Created extras/%s/ with %s", o.name, plural(len(o.targets), "target")), 0)
-		ui.Next("skillshare sync extras", fmt.Sprintf("after adding files to extras/%s/", o.name))
+		shown := extrasSourceDisplayPath(sourceDir, config.BaseDir())
+		ui.Done(ui.MarkOK, fmt.Sprintf("Created %s with %s", shown, plural(len(o.targets), "target")), 0)
+		ui.Next("skillshare sync extras", fmt.Sprintf("after adding files to %s", shown))
 		for _, old := range replaced {
 			if old.Name == o.name {
 				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDir(old, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()), sourceDir), "-g")
@@ -311,8 +324,9 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 	if o.file != "" {
 		printSingleFileExtraCreated(extra, sourceDir, " -p")
 	} else {
-		ui.Done(ui.MarkOK, fmt.Sprintf("Created .skillshare/extras/%s/ with %s", o.name, plural(len(o.targets), "target")), 0)
-		ui.Next("skillshare sync extras -p", fmt.Sprintf("after adding files to .skillshare/extras/%s/", o.name))
+		shown := extrasSourceDisplayPath(sourceDir, cwd)
+		ui.Done(ui.MarkOK, fmt.Sprintf("Created %s with %s", shown, plural(len(o.targets), "target")), 0)
+		ui.Next("skillshare sync extras -p", fmt.Sprintf("after adding files to %s", shown))
 		for _, old := range replaced {
 			if old.Name == o.name {
 				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDirProject(old, projCfg.EffectiveExtrasSource(cwd), cwd), sourceDir), "-p")

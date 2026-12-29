@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -35,5 +36,40 @@ func TestValidateExtrasInit(t *testing.T) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// The folder named by extras init must be the resolved source folder:
+// relative to the base when inside it (the default layouts keep their
+// short spelling), home-folded otherwise.
+func TestExtrasSourceDisplayPath(t *testing.T) {
+	join := func(parts ...string) string { return filepath.Join(parts...) }
+	cases := []struct {
+		name      string
+		sourceDir string
+		base      string
+		want      string
+	}{
+		{"project default", join("/proj", ".skillshare", "extras", "rules"), "/proj", ".skillshare/extras/rules/"},
+		{"project visible", join("/proj", "skillshare", "extras", "rules"), "/proj", "skillshare/extras/rules/"},
+		{"project custom source", join("/proj", "team-rules"), "/proj", "team-rules/"},
+		{"project sources extras", join("/proj", "docs", "extras", "rules"), "/proj", "docs/extras/rules/"},
+		{"global default", join("/home/u/.config/skillshare", "extras", "rules"), join("/home/u/.config/skillshare"), "extras/rules/"},
+		{"outside base", "/elsewhere/rules", "/proj", "/elsewhere/rules/"},
+		{"source is the base", "/proj", "/proj", "./"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := extrasSourceDisplayPath(tc.sourceDir, tc.base); got != tc.want {
+				t.Errorf("extrasSourceDisplayPath(%q, %q) = %q, want %q", tc.sourceDir, tc.base, got, tc.want)
+			}
+		})
+	}
+	if cachedHome != "" {
+		sourceDir := join(cachedHome, "company", "rules")
+		want := "~/company/rules/"
+		if got := extrasSourceDisplayPath(sourceDir, join(cachedHome, ".config", "skillshare")); got != want {
+			t.Errorf("home source outside base = %q, want %q", got, want)
+		}
 	}
 }

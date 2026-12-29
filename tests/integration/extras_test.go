@@ -1239,6 +1239,8 @@ func TestExtrasInit_WithExtrasSource(t *testing.T) {
 	result := sb.RunCLI("extras", "init", "rules", "--target", rulesTarget, "-g")
 
 	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created ~/custom-extras/rules/")
+	result.AssertAnyOutputContains(t, "after adding files to ~/custom-extras/rules/")
 
 	// Source directory should be created under extras_source, not the default location.
 	rulesDir := filepath.Join(customExtras, "rules")
@@ -1273,11 +1275,76 @@ func TestExtrasInit_WithPerExtraSource(t *testing.T) {
 		"-g")
 
 	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created ~/my-rules/")
+	result.AssertAnyOutputContains(t, "after adding files to ~/my-rules/")
 
 	// Config should contain the per-extra source path.
 	configContent := sb.ReadFile(sb.ConfigPath)
 	if !strings.Contains(configContent, customSource) {
 		t.Errorf("expected config to contain source %s, got:\n%s", customSource, configContent)
+	}
+}
+
+// The init message must name the folder it created, not the default one:
+// with --source in project mode, files added to the named folder are the
+// files sync reads.
+func TestExtrasInit_ProjectSourceNamesRealFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+
+	result := sb.RunCLIInDir(projectRoot, "extras", "init", "rules",
+		"--target", ".claude/rules",
+		"--source", "./team-rules",
+		"-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created team-rules/")
+	result.AssertAnyOutputContains(t, "after adding files to team-rules/")
+	result.AssertOutputNotContains(t, "Created .skillshare/extras/rules/")
+
+	if _, err := os.Stat(filepath.Join(projectRoot, "team-rules")); err != nil {
+		t.Errorf("expected source dir team-rules to exist: %v", err)
+	}
+}
+
+// A visible project keeps its files under skillshare/, so the default
+// folder named by extras init is skillshare/extras/<name>/.
+func TestExtrasInit_VisibleProjectNamesRealFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project-visible")
+	sb.WriteFile(filepath.Join(projectRoot, "skillshare", "config.yaml"), "targets:\n  - claude\n")
+	os.MkdirAll(filepath.Join(projectRoot, "skillshare", "skills"), 0o755)
+
+	result := sb.RunCLIInDir(projectRoot, "extras", "init", "rules", "--target", ".claude/rules", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created skillshare/extras/rules/")
+	result.AssertAnyOutputContains(t, "after adding files to skillshare/extras/rules/")
+	result.AssertOutputNotContains(t, "Created .skillshare/extras/rules/")
+}
+
+// sources.extras moves the project extras parent, and init names the
+// folder under that parent.
+func TestExtrasInit_ProjectSourcesExtrasNamesRealFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(projectRoot, "sources:\n  extras: docs/extras\ntargets:\n  - claude\n")
+
+	result := sb.RunCLIInDir(projectRoot, "extras", "init", "rules", "--target", ".claude/rules", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created docs/extras/rules/")
+	result.AssertAnyOutputContains(t, "after adding files to docs/extras/rules/")
+	result.AssertOutputNotContains(t, "Created .skillshare/extras/rules/")
+
+	if _, err := os.Stat(filepath.Join(projectRoot, "docs", "extras", "rules")); err != nil {
+		t.Errorf("expected source dir docs/extras/rules to exist: %v", err)
 	}
 }
 
