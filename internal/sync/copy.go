@@ -29,6 +29,15 @@ type CopyResult struct {
 	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
+	Warnings          []string // one per skill left out because a link in it is broken
+}
+
+// errBrokenLink marks a skill that cannot be copied because a link in it leads
+// nowhere. Sync leaves that skill out and copies the others.
+var errBrokenLink = errors.New("broken link")
+
+func brokenLinkWarning(name string, err error) string {
+	return fmt.Sprintf("%s: not copied: %v", name, err)
 }
 
 // CopyOptions controls copy-mode sync behavior.
@@ -166,6 +175,10 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 		// Stamp changed or no record — compute full checksum
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
+		if errors.Is(err, errBrokenLink) {
+			result.Warnings = append(result.Warnings, brokenLinkWarning(activeName, err))
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
 		}
@@ -694,7 +707,7 @@ func walkCopiedFiles(root, relPrefix string, active map[string]bool, ignore *ski
 		if utils.IsLinkMode(path, info.Mode()) {
 			targetInfo, statErr := os.Stat(path)
 			if statErr != nil {
-				return fmt.Errorf("failed to stat symlink target %s: %w", path, statErr)
+				return fmt.Errorf("%w: %w", errBrokenLink, statErr)
 			}
 			if targetInfo.IsDir() {
 				resolvedDir, resolveErr := filepath.EvalSymlinks(path)

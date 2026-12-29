@@ -196,6 +196,58 @@ func TestSyncSkillTarget_PreviewLeavingSymlinkReportsUnreadableSkill(t *testing.
 	}
 }
 
+// One broken link leaves out only its own skill, also with --force and in both
+// previews, and never drops a copy the target already has.
+func TestSyncSkillTarget_CopySkipsOnlySkillWithBrokenLink(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"aaa", "broken", "zzz"} {
+		createTempSkill(t, source, name, name)
+	}
+	skills, err := DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "skills")
+	st := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Path: path}}
+	link := filepath.Join(source, "broken", "notes.md")
+	symlink(t, filepath.Join(source, "missing.md"), link)
+	check := func(step string, r SkillTargetResult, copied, updated []string) {
+		t.Helper()
+		if r.Err != nil || !slices.Equal(r.Linked, copied) || !slices.Equal(r.Updated, updated) || len(r.Pruned) != 0 {
+			t.Fatalf("%s: %+v", step, r)
+		}
+		if len(r.Warnings) != 1 || !strings.HasPrefix(r.Warnings[0], "claude: broken: ") || !strings.Contains(r.Warnings[0], link) {
+			t.Fatalf("%s: warnings = %q, want one naming %s", step, r.Warnings, link)
+		}
+	}
+
+	others := []string{"aaa", "zzz"}
+	symlink(t, source, path)
+	check("preview leaving symlink mode", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true}), others, nil)
+	check("sync", SyncSkillTarget(st, skills, SkillRunOptions{Source: source}), others, nil)
+	check("forced preview", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, DryRun: true, Force: true}), nil, others)
+	check("forced sync", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, Force: true}), nil, others)
+	if _, err := os.Lstat(filepath.Join(path, "broken")); !os.IsNotExist(err) {
+		t.Fatalf("broken skill was partly copied: %v", err)
+	}
+
+	os.Remove(link)
+	r := SyncSkillTarget(st, skills, SkillRunOptions{Source: source})
+	if r.Err != nil || !slices.Equal(r.Linked, []string{"broken"}) || len(r.Warnings) != 0 {
+		t.Fatalf("sync after the link is fixed: %+v", r)
+	}
+
+	symlink(t, filepath.Join(source, "missing.md"), link)
+	check("link breaks again", SyncSkillTarget(st, skills, SkillRunOptions{Source: source, Force: true}), nil, others)
+	manifest, err := ReadManifest(path)
+	if err != nil || manifest.Managed["broken"] == "" {
+		t.Fatalf("manifest forgot the kept copy: %+v, %v", manifest, err)
+	}
+	if _, err := os.Stat(filepath.Join(path, "broken", "SKILL.md")); err != nil {
+		t.Fatalf("earlier copy was not kept: %v", err)
+	}
+}
+
 func TestSyncSkillTarget_PreviewLeavingSymlinkIgnoresArtifacts(t *testing.T) {
 	source, skills := skillRunSource(t)
 	symlink(t, filepath.Join(source, "alpha"), filepath.Join(source, "alpha", "__pycache__", "loop"))

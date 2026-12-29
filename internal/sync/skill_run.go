@@ -60,7 +60,7 @@ type SkillTargetResult struct {
 	DirCreated string
 	// SymlinkStatus is the target path's status before a symlink-mode sync.
 	SymlinkStatus TargetStatus
-	Warnings      []string // an exclude that removes every included skill, prune failure, the prune's own warnings, then the kept user folders
+	Warnings      []string // skills left out for a broken link, an exclude that removes every included skill, prune failure, the prune's own warnings, then the kept user folders
 	// UnmatchedIncludes are the include patterns that select no skill;
 	// UnmatchedWarnings renders them for the CLI.
 	UnmatchedIncludes []UnmatchedInclude
@@ -109,7 +109,12 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 					opts.OnProgress(i+1, len(resolution.Skills), resolved.TargetName)
 				}
 				// Copying reads the source, so a skill it cannot read fails here too.
-				if _, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns); err != nil {
+				_, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns)
+				if errors.Is(err, errBrokenLink) {
+					res.Warnings = append(res.Warnings, t.Name+": "+brokenLinkWarning(resolved.TargetName, err))
+					continue
+				}
+				if err != nil {
 					return SkillTargetResult{Name: t.Name, Mode: t.Mode, Err: fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)}
 				}
 				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", resolved.Skill.SourcePath, dest)
@@ -161,6 +166,9 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.Linked, res.Updated, res.Skipped, res.DirCreated = result.Copied, result.Updated, result.Skipped, result.DirCreated
 		res.KeptLocal = result.KeptLocal
+		for _, w := range result.Warnings {
+			res.Warnings = append(res.Warnings, t.Name+": "+w)
+		}
 		// A partial source may hold what the filter names, so only a full one reports unmatched patterns.
 		if opts.SourceIncomplete {
 			break
