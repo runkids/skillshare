@@ -19,7 +19,7 @@ var legacyTopLevelKeys = map[string]bool{"skills": true}
 // nothing.
 func (c *Config) UnknownKeyWarnings() []string {
 	var warnings []string
-	for _, key := range unknownKeyPaths(c.rawData) {
+	for _, key := range c.unknownKeys {
 		warnings = append(warnings, fmt.Sprintf("unknown config key %q is ignored; check the spelling against schemas/config.schema.json", key))
 	}
 	return warnings
@@ -69,7 +69,7 @@ func walkConfigKeys(node *yaml.Node, typ reflect.Type, prefix string, paths *[]s
 		case reflect.Struct:
 			for i := 0; i+1 < len(node.Content); i += 2 {
 				key := node.Content[i]
-				if key.Kind != yaml.ScalarNode {
+				if key.Kind != yaml.ScalarNode || key.ShortTag() == "!!merge" {
 					continue
 				}
 				field, ok := configField(typ, key.Value)

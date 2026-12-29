@@ -148,6 +148,8 @@ skillshare sync -f           # Short form
 
 ### JSON Output
 
+In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The top-level `warnings` array lists these keys, including during `--dry-run`.
+
 When registered project folders are missing, global `sync` and `sync --all` report the number skipped in the top-level `warnings` array, including during `--dry-run`.
 
 ```bash

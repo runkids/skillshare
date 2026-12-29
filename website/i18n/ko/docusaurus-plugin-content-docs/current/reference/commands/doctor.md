@@ -418,6 +418,8 @@ uv, pipx 또는 pip으로 설치했다면 Next 줄에 `uv tool upgrade skillshar
 
 ## JSON 출력
 
+전역 모드에서는 `config.yaml`에서 인식할 수 없는 키에 대해 경고합니다. 예를 들어 `targets.claude.skills.excludes`를 `targets.claude.skills.exclude`로 수정하세요. 잘못 입력한 키는 무시되므로 제외하려던 스킬이 동기화 중에 복사되거나 연결될 수 있습니다. JSON 검사 이름은 `config_unknown_keys`입니다.
+
 CI 파이프라인과 자동화를 위한 기계 판독 가능한 출력에는 `--json`을 사용하십시오:
 
 ```bash

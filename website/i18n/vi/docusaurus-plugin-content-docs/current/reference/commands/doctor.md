@@ -423,6 +423,8 @@ Một bản cài đặt uv, pipx hoặc pip nhận lệnh của trình cài đ�
 
 ## Đầu ra JSON {#json-output}
 
+Ở chế độ toàn cục, Skillshare cảnh báo về các khóa không nhận diện được trong `config.yaml`. Ví dụ, hãy sửa `targets.claude.skills.excludes` thành `targets.claude.skills.exclude`. Khóa viết sai bị bỏ qua nên quá trình đồng bộ vẫn có thể sao chép hoặc liên kết các skill bạn muốn loại trừ. Tên phép kiểm tra trong JSON là `config_unknown_keys`.
+
 Dùng `--json` cho đầu ra đọc được bằng máy trong pipeline CI và tự động hóa:
 
 ```bash

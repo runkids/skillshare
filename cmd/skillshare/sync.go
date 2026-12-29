@@ -443,7 +443,7 @@ func cmdSync(args []string) error {
 		}, start, agentErr)
 		syncGitExclude(cfg, dryRun, jsonOutput)
 		if jsonOutput {
-			return writeAgentsJSON(agentStats.rows, invalid, backupWarnings, start, agentErr)
+			return writeAgentsJSON(agentStats.rows, invalid, append(cfg.UnknownKeyWarnings(), backupWarnings...), start, agentErr)
 		}
 		return agentErr
 	}
@@ -476,6 +476,7 @@ func cmdSync(args []string) error {
 	sourceIncomplete := walk.Follow.Incomplete()
 	linkWarnings := append(metaWarnings, sync.SourceLinkWarnings(walk, sourceIncomplete)...)
 	if jsonOutput {
+		linkWarnings = append(linkWarnings, cfg.UnknownKeyWarnings()...)
 		// Text output reports shared names above, with how to fix them.
 		linkWarnings = append(linkWarnings, sync.SharedNameWarnings(discoveredSkills, syncCfg.Targets, cfg.Mode)...)
 	} else {

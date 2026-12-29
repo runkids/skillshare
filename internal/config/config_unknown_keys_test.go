@@ -194,3 +194,11 @@ func TestUnknownKeyWarningsNilForBuiltConfig(t *testing.T) {
 		t.Errorf("UnknownKeyWarnings = %v, want none for a config not read from a file", got)
 	}
 }
+
+func TestUnknownKeyPathsAcceptsMergeKeys(t *testing.T) {
+	for _, data := range []string{mergeConfig, mergeListConfig} {
+		if paths := unknownKeyPaths([]byte(data)); len(paths) != 0 {
+			t.Errorf("unexpected warnings for YAML merge: %v", paths)
+		}
+	}
+}

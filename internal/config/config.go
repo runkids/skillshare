@@ -496,10 +496,8 @@ type Config struct {
 	// Set during Load(), not serialized to YAML.
 	RegistryDir string `yaml:"-"`
 
-	// rawData is the document this config was read from, kept so sync and
-	// doctor can name keys the reader does not know. Nil for a config built
-	// in memory.
-	rawData []byte
+	// Keep only unrecognized key paths, not the original configuration values.
+	unknownKeys []string
 
 	// savedImports are the files that import extras fill in the config on disk.
 	savedImports map[string]bool
@@ -849,7 +847,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
-	cfg.rawData = data
+	cfg.unknownKeys = unknownKeyPaths(data)
 	slashProjectKeys(cfg.Projects)
 
 	// Retain legacy metadata until an ordinary Load migrates it to the registry.
