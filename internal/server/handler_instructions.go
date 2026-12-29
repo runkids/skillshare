@@ -37,7 +37,7 @@ func (s *Server) targetInstructions(name string) (config.InstructionsTarget, boo
 	tc, found := s.cfg.Targets[name]
 	if !found {
 		if rider, ok := s.instructionRider(name); ok {
-			return rider.InstructionsTarget, true, true
+			return config.WithSharedReaders(name, rider.InstructionsTarget, s.cfg.Targets), true, true
 		}
 		return config.InstructionsTarget{}, false, false
 	}
@@ -46,7 +46,7 @@ func (s *Server) targetInstructions(name string) (config.InstructionsTarget, boo
 		return config.InstructionsTarget{}, true, false
 	}
 	if !s.IsProjectMode() {
-		it = config.WithSharedReaders(it, s.cfg.Targets)
+		it = config.WithSharedReaders(name, it, s.cfg.Targets)
 	}
 	return instructions.Resolve(it, s.projectRoot), true, true
 }
@@ -154,10 +154,8 @@ func (s *Server) handleGetTargetInstructions(w http.ResponseWriter, r *http.Requ
 			resp.DefaultPath = instructions.Resolve(def, s.projectRoot).Path
 		}
 	}
-	if !s.IsProjectMode() {
-		if readers := config.InstructionReaders(name, it.Path); readers != nil {
-			resp.ReadBy = readers
-		}
+	if it.ReadBy != nil {
+		resp.ReadBy = it.ReadBy
 	}
 	resp.ReadOrder = instructions.ReadOrder(it, !s.IsProjectMode())
 	if info, err := os.Stat(it.Path); err == nil && !info.IsDir() {

@@ -96,7 +96,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		if !ok {
 			continue
 		}
-		it = config.WithSharedReaders(it, s.cfg.Targets)
+		it = config.WithSharedReaders(name, it, s.cfg.Targets)
 		t := sharedInstructionsTarget{Name: name, Path: it.Path, Import: it.Import, NoImport: it.NoImport, MaxChars: it.MaxChars}
 		if _, found := s.cfg.Targets[it.SameAs]; found {
 			t.SameAs = it.SameAs
@@ -108,6 +108,7 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		out = append(out, t)
 	}
 	for _, r := range s.instructionRiders() {
+		r.InstructionsTarget = config.WithSharedReaders(r.Name, r.InstructionsTarget, s.cfg.Targets)
 		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, NoImport: r.NoImport, MaxChars: r.MaxChars, RiderOf: r.Via}
 		_, err := os.Stat(r.Path)
 		t.Exists = err == nil

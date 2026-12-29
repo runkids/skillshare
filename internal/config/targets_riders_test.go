@@ -122,7 +122,8 @@ func TestInstructionRiders_OnlyUniversal(t *testing.T) {
 
 func TestInstructionReaders_Universal(t *testing.T) {
 	home, _ := os.UserHomeDir()
-	if got := strings.Join(InstructionReaders("universal", filepath.Join(home, ".agents", "AGENTS.md")), ","); got != "cline,crow,jazz,warp" {
+	it := InstructionsTarget{Path: filepath.Join(home, ".agents", "AGENTS.md")}
+	if got := strings.Join(WithSharedReaders("universal", it, nil).ReadBy, ","); got != "cline,crow,jazz,warp" {
 		t.Errorf("readers = %s, want cline,crow,jazz,warp", got)
 	}
 }
