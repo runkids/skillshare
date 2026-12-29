@@ -70,6 +70,28 @@ func TestClaudeInventoryIgnoresOtherScopesBeforeValidating(t *testing.T) {
 	}
 }
 
+func TestClaudeInventoryFindsProjectBehindSymlink(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	// Claude lists a project-scoped plugin under the project's real path, while
+	// skillshare was started from the linked one.
+	data := []byte(`[{"id":"demo@market","scope":"project","projectPath":"` + filepath.ToSlash(real) + `"}]`)
+	items, err := parseInventory("claude", data, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].ID != "demo@market" {
+		t.Fatalf("project plugin at %s not found from %s: %+v", real, link, items)
+	}
+	other := t.TempDir()
+	if items, err := parseInventory("claude", data, other); err != nil || len(items) != 0 {
+		t.Fatalf("project plugin matched another project %s: %+v %v", other, items, err)
+	}
+}
+
 func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 	root := fixture(t)
 	home := t.TempDir()

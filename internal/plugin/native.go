@@ -16,6 +16,7 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/opencode"
+	"skillshare/internal/utils"
 )
 
 // ErrCLIMissing marks the one host failure fixed by installing something rather than
@@ -230,7 +231,7 @@ func parseInventory(target string, data []byte, project string) ([]Installed, er
 			if project == "" && item.Scope != "user" {
 				continue
 			}
-			if project != "" && (item.Scope != "project" || filepath.Clean(item.ProjectPath) != filepath.Clean(project)) {
+			if project != "" && (item.Scope != "project" || !sameProjectDir(item.ProjectPath, project)) {
 				continue
 			}
 		}
@@ -240,6 +241,19 @@ func parseInventory(target string, data []byte, project string) ([]Installed, er
 		filtered = append(filtered, item)
 	}
 	return filtered, nil
+}
+
+// sameProjectDir reports whether two project paths name the same directory. Claude
+// lists a project-scoped plugin under the project's real path, which differs from the
+// path skillshare was started with when that path goes through a symlink.
+func sameProjectDir(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	return utils.SameDir(a, b)
 }
 
 func validID(id string) bool {
