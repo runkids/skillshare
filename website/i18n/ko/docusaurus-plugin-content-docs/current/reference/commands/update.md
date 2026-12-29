@@ -201,6 +201,7 @@ skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유�
 skill 이름은 batch 작업을 위해 glob 패턴(`*`, `?`, `[...]`)을 지원합니다:
 
 ```bash
+skillshare update "core-*" -p           # 프로젝트에서 일치하는 skill 업데이트
 skillshare update "core-*"              # core-*와 일치하는 모든 skill 업데이트
 skillshare update "_team-?"             # 단일 문자 와일드카드
 skillshare update "core-*" "util-*"     # 여러 패턴
@@ -209,6 +210,8 @@ skillshare update "core-*" "util-*"     # 여러 패턴
 glob 패턴은 각 skill 또는 tracked 저장소의 **basename**(경로의 마지막 구성 요소)과 일치합니다. 예를 들어 `"react-*"`는 basename이 `react-hooks`이기 때문에 `frontend/react-hooks`와 일치합니다.
 
 glob 매칭은 대소문자를 구분하지 않습니다: `"Core-*"`는 `core-auth`, `CORE-DB` 등과 일치합니다.
+
+정확히 일치하는 이름이 패턴보다 우선합니다. `b[2]`와 `b2`라는 skill이 있으면 `update "b[2]"`는 `b[2]`만 업데이트합니다.
 
 :::tip Shell glob 보호
 셸이 현재 디렉터리의 파일 이름으로 `*`를 확장하지 않도록 glob 패턴(`"core-*"`)은 항상 따옴표로 감싸세요.

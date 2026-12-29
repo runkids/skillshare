@@ -128,6 +128,20 @@ func (u *updatableItems) skillTarget(rel string) updateTarget {
 	}
 }
 
+// withName lists the tracked repos and skills called exactly name, by path or
+// by folder name.
+func (u *updatableItems) withName(name string) []updateTarget {
+	u.load()
+	var matches []updateTarget
+	for _, r := range install.MatchTrackedRepos(u.repos, name) {
+		matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
+	}
+	for _, s := range u.named[name] {
+		matches = append(matches, u.skillTarget(s))
+	}
+	return matches
+}
+
 // byBasename searches nested skills and tracked repos by their directory
 // basename. Returns an error when zero or multiple matches found.
 func (u *updatableItems) byBasename(name string) (updateTarget, error) {
@@ -138,17 +152,8 @@ func (u *updatableItems) byBasename(name string) (updateTarget, error) {
 			return updateTarget{name: rel, path: dir, isRepo: true}, nil
 		}
 	}
-	u.load()
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
-	var matches []updateTarget
-
-	for _, r := range install.MatchTrackedRepos(u.repos, name) {
-		matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
-	}
-	for _, s := range u.named[name] {
-		matches = append(matches, u.skillTarget(s))
-	}
-
+	matches := u.withName(name)
 	if len(matches) == 0 {
 		return updateTarget{}, fmt.Errorf("'%s' not found as tracked repo or skill with metadata", name)
 	}

@@ -610,6 +610,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	if o.dryRun || r.Action == "check" {
 		if o.dryRun {
 			updateBundles()
+			if bundleUpdateErr == nil {
+				bundleUpdateErr = bundleUpdateFailure(bundleUpdateAll)
+			}
 		}
 		if o.json {
 			if len(bundleUpdateAll) > 0 {

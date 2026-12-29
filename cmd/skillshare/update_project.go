@@ -88,6 +88,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
+	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
 	for _, name := range opts.names {
 		// Check group directory first (before repo/skill lookup,
 		// so "feature-radar" expands to all skills rather than
@@ -144,6 +145,16 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 				continue
 			}
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s is a local skill, nothing to update", name))
+			continue
+		}
+
+		if isGlobPattern(name) {
+			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
+				if !seen[m.path] {
+					seen[m.path] = true
+					targets = append(targets, m)
+				}
+			}
 			continue
 		}
 
