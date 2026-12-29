@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
@@ -303,10 +304,10 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 	// Pure agent repo — no skills, only agents
 	if len(discovery.Skills) == 0 && len(discovery.Agents) > 0 {
 		ui.StepEnd("Found", plural(len(discovery.Agents), "agent"))
-		agentsRoot := cfg.EffectiveAgentsSource()
-		agentsDir := agentsDirWithInto(agentsRoot, opts)
-		agentOpts := opts
-		agentOpts.SourceDir = agentsRoot
+		agentsDir, agentOpts, err := agentInstallDest(cfg, opts)
+		if err != nil {
+			return logSummary, err
+		}
 		return handleAgentInstall(discovery, agentsDir, agentOpts, logSummary)
 	}
 
@@ -1187,6 +1188,19 @@ func truncateDesc(s string, max int) string {
 	return string(runes[:max]) + " ..."
 }
 
+// agentInstallDest returns where a repo's agents land and the options that
+// install them there. A dry run returns before the install looks at the group,
+// so the group is validated here. Agents follow no source links.
+func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
+	agentOpts := opts
+	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	var err error
+	if opts.DryRun && opts.Into != "" {
+		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)
+	}
+	return agentsDirWithInto(agentOpts.SourceDir, opts), agentOpts, err
+}
+
 // handleAgentInstall installs agents from a pure-agent repo.
 // Matches the skill install flow: single→direct, multi→TUI/flags, batch progress.
 func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, opts install.InstallOptions, logSummary installLogSummary) (installLogSummary, error) {
@@ -1308,10 +1322,10 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	}
 	summary.agentsFollow()
 
-	agentsRoot := cfg.EffectiveAgentsSource()
-	agentsDir := agentsDirWithInto(agentsRoot, opts)
-	agentOpts := opts
-	agentOpts.SourceDir = agentsRoot
+	agentsDir, agentOpts, err := agentInstallDest(cfg, opts)
+	if err != nil {
+		return err
+	}
 	ui.Section("Agents")
 	var failures []install.SkillFailure
 	for _, agent := range selected {
