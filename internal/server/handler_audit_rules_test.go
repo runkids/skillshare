@@ -151,6 +151,93 @@ func TestHandleAuditPolicy_SavesProfile(t *testing.T) {
 	}
 }
 
+// init writes block_threshold: CRITICAL, which outranks a profile, so choosing
+// Strict must also save its threshold. Choosing a profile never loosens one.
+func TestHandleAuditPolicy_ProfileOnlyTightensThreshold(t *testing.T) {
+	const unset = ""
+	tests := []struct {
+		name            string
+		project         bool
+		global, own     string // thresholds saved before the request
+		body            string
+		saved, response string // threshold in the edited config, and the one that applies
+	}{
+		{"strict raises what init wrote", false, "CRITICAL", unset, `{"profile":"strict"}`, "HIGH", "HIGH"},
+		{"strict keeps HIGH", false, "HIGH", unset, `{"profile":"strict"}`, "HIGH", "HIGH"},
+		{"strict keeps a stricter one", false, "MEDIUM", unset, `{"profile":"strict"}`, "MEDIUM", "MEDIUM"},
+		{"strict needs no saved threshold", false, unset, unset, `{"profile":"strict"}`, unset, "HIGH"},
+		{"default does not loosen", false, "HIGH", unset, `{"profile":"default"}`, "HIGH", "HIGH"},
+		{"permissive does not loosen", false, "MEDIUM", unset, `{"profile":"permissive"}`, "MEDIUM", "MEDIUM"},
+		{"a threshold sent along wins", false, "CRITICAL", unset, `{"profile":"strict","blockThreshold":"critical"}`, "CRITICAL", "CRITICAL"},
+		{"project raises its own", true, unset, "CRITICAL", `{"profile":"strict"}`, "HIGH", "HIGH"},
+		{"project raises an inherited one", true, "CRITICAL", unset, `{"profile":"strict"}`, "HIGH", "HIGH"},
+		{"project keeps inheriting a stricter one", true, "MEDIUM", unset, `{"profile":"strict"}`, unset, "MEDIUM"},
+		{"project default keeps inheriting", true, "HIGH", unset, `{"profile":"default"}`, unset, "HIGH"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _ := newTestServer(t)
+			s.cfg.Audit.BlockThreshold = tt.global
+			if tt.project {
+				s.projectRoot = t.TempDir()
+				s.projectCfg = &config.ProjectConfig{Audit: config.AuditConfig{BlockThreshold: tt.own}}
+			}
+			// Called directly: the router reloads the config from disk first.
+			rr := httptest.NewRecorder()
+			s.handleAuditPolicy(rr, httptest.NewRequest(http.MethodPatch, "/api/audit/policy", strings.NewReader(tt.body)))
+			var resp struct{ Threshold, Profile string }
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || rr.Code != http.StatusOK {
+				t.Fatalf("%d %s: %v", rr.Code, rr.Body.String(), err)
+			}
+
+			var saved config.AuditConfig
+			if tt.project {
+				cfg, err := config.LoadProject(s.projectRoot)
+				if err != nil {
+					t.Fatal(err)
+				}
+				saved = cfg.Audit
+				if s.cfg.Audit.BlockThreshold != tt.global {
+					t.Errorf("the global threshold changed to %q", s.cfg.Audit.BlockThreshold)
+				}
+			} else {
+				cfg, err := config.Load()
+				if err != nil {
+					t.Fatal(err)
+				}
+				saved = cfg.Audit
+			}
+			compiled := httptest.NewRecorder()
+			s.handleGetCompiledRules(compiled, httptest.NewRequest(http.MethodGet, "/api/audit/rules/compiled", nil))
+			var shown struct{ Threshold string }
+			if err := json.Unmarshal(compiled.Body.Bytes(), &shown); err != nil || shown.Threshold != tt.response {
+				t.Errorf("rules page shows threshold %q, want %q: %v", shown.Threshold, tt.response, err)
+			}
+			if saved.BlockThreshold != tt.saved || resp.Threshold != tt.response || !strings.Contains(tt.body, `"`+saved.Profile+`"`) || resp.Profile != saved.Profile {
+				t.Fatalf("saved %+v, response %+v; want threshold %q saved and %q in force", saved, resp, tt.saved, tt.response)
+			}
+		})
+	}
+}
+
+// The log names the threshold a profile raised, and the response the profile in
+// force, also when the request sent neither.
+func TestHandleAuditPolicy_ReportsWhatTheRequestLeftOut(t *testing.T) {
+	s, _ := newTestServer(t)
+	patch := func(body string) string {
+		rr := httptest.NewRecorder()
+		s.handleAuditPolicy(rr, httptest.NewRequest(http.MethodPatch, "/api/audit/policy", strings.NewReader(body)))
+		return strings.TrimSpace(rr.Body.String())
+	}
+	if got := patch(`{"blockThreshold":"CRITICAL"}`); got != `{"profile":"default","threshold":"CRITICAL"}` {
+		t.Fatalf("threshold only: %s", got)
+	}
+	patch(`{"profile":"strict"}`)
+	if args := latestOpsEntry(t, s).Args; args["block_threshold"] != "HIGH" || args["profile"] != "strict" {
+		t.Fatalf("log entry: %v", args)
+	}
+}
+
 // postBuiltinRules posts to the switch handler and decodes the state it
 // returns. It calls the handler directly, as other project-mode tests do,
 // because the router reloads a project config the temporary root lacks.

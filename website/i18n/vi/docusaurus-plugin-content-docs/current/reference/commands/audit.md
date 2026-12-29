@@ -188,7 +188,7 @@ Cài đặt được phân giải theo thứ tự này (giá trị không rỗng
 3. Cấu hình toàn cục (`~/.config/skillshare/config.yaml`)
 4. Mặc định của hồ sơ
 
-`--profile` chỉ có thể làm ngưỡng trong các tệp cấu hình chặt hơn, không bao giờ nới lỏng. `--profile strict` chặn từ HIGH trở lên ngay cả khi có `block_threshold: CRITICAL` do `skillshare init` ghi, còn cấu hình đã chặn từ MEDIUM trở lên thì giữ nguyên. `profile` đặt trong tệp cấu hình không thay đổi `block_threshold` được ghi rõ; để luôn chặn từ HIGH trở lên, hãy đặt `block_threshold: HIGH`.
+`--profile` chỉ có thể làm ngưỡng trong các tệp cấu hình chặt hơn, không bao giờ nới lỏng. `--profile strict` chặn từ HIGH trở lên ngay cả khi có `block_threshold: CRITICAL` do `skillshare init` ghi, còn cấu hình đã chặn từ MEDIUM trở lên thì giữ nguyên. `profile` đặt trong tệp cấu hình không thay đổi `block_threshold` được ghi rõ; để luôn chặn từ HIGH trở lên, hãy đặt `block_threshold: HIGH`. Khi bạn chọn **strict** trong dashboard và ngưỡng đang áp dụng lỏng hơn, dashboard tự đặt `HIGH`; chọn hồ sơ khác vẫn giữ nguyên ngưỡng đã lưu.
 
 ## Quét tự động
 
