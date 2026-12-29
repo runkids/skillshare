@@ -126,3 +126,22 @@ func TestInstall_ProjectRecordsNoTrackedAgentRepo(t *testing.T) {
 		t.Errorf("records = %v, want none", names)
 	}
 }
+
+// Unreadable agent records do not keep the skills from being installed.
+func TestInstall_GlobalInstallsSkillsDespiteUnreadableAgentRecords(t *testing.T) {
+	sb, agentsDir, _, _ := recordedAgentSetup(t)
+	repo := filepath.Join(sb.Home, "skills-repo")
+	sb.WriteFile(filepath.Join(repo, "pdf", "SKILL.md"), "---\nname: pdf\ndescription: d\n---\n")
+	initGitRepo(t, repo)
+	sb.RunCLI("install", "file://"+repo, "-g", "--all").AssertSuccess(t)
+	skill := filepath.Join(sb.SourcePath, "pdf")
+	removeAll(t, skill)
+	sb.WriteFile(filepath.Join(agentsDir, ".metadata.json"), "{")
+
+	res := sb.RunCLI("install", "-g")
+	res.AssertFailure(t)
+	res.AssertAnyOutputContains(t, "failed to load agent metadata")
+	if !sb.FileExists(skill) {
+		t.Error("the skill was not installed")
+	}
+}

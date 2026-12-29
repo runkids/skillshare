@@ -1568,7 +1568,7 @@
   "install.audited": "スキルはインストール前に必ず監査されます。",
   "install.fromConfig.title.one": "{file} の {count} 件の項目が未インストールです",
   "install.fromConfig.title.other": "{file} の {count} 件の項目が未インストールです",
-  "install.fromConfig.hint": "{items}。skillshare install の実行と同じです。",
+  "install.fromConfig.hint": "{items}。ターミナルの skillshare install でもインストールできます。",
   "install.fromConfig.installAll": "すべてインストール",
   "install.fromConfig.installing": "{file} からインストール中…",
   "install.fromConfig.installed": "{items} をインストールしました",

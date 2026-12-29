@@ -109,6 +109,7 @@ export interface ConfigEntry {
 export interface InstallFromConfigResult {
   installed: number;
   installedRepos: number;
+  /** The skills in those repos, or the agents when agents were installed. */
   installedRepoSkills: number;
   skipped: number;
   /** Already installed at another path and moved. Each also counts as installed, skipped or failed. */
@@ -116,16 +117,8 @@ export interface InstallFromConfigResult {
   /** What to know about the moves, such as a skill that `.skillignore` now enables. */
   warnings: string[] | null;
   failed: string[];
-  /** Why each entry in `failed` and `agents.failed` was not installed. */
+  /** Why each entry in `failed` was not installed. */
   failures: { name: string; error: string }[];
-  /** Agents, which the counts above leave out. */
-  agents: {
-    /** Single agents. */
-    installed: number;
-    installedRepos: number;
-    installedRepoAgents: number;
-    failed: string[];
-  };
 }
 
 /** A skill added to its source repo after the last install or update from it, and not installed. */

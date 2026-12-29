@@ -1568,7 +1568,7 @@
   "install.audited": "모든 skill은 설치 전에 감사합니다.",
   "install.fromConfig.title.one": "{file}의 항목 {count}개가 설치되지 않았습니다",
   "install.fromConfig.title.other": "{file}의 항목 {count}개가 설치되지 않았습니다",
-  "install.fromConfig.hint": "{items}. skillshare install 실행과 같습니다.",
+  "install.fromConfig.hint": "{items}. 터미널에서 skillshare install을 실행해도 설치됩니다.",
   "install.fromConfig.installAll": "모두 설치",
   "install.fromConfig.installing": "{file}에서 설치 중…",
   "install.fromConfig.installed": "{items} 설치됨",

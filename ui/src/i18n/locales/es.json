@@ -1568,7 +1568,7 @@
   "install.audited": "Cada skill se audita antes de instalarse.",
   "install.fromConfig.title.one": "{count} entrada de {file} no está instalada",
   "install.fromConfig.title.other": "{count} entradas de {file} no están instaladas",
-  "install.fromConfig.hint": "{items}. Igual que ejecutar skillshare install.",
+  "install.fromConfig.hint": "{items}. En la terminal, skillshare install también lo hace.",
   "install.fromConfig.installAll": "Instalar todo",
   "install.fromConfig.installing": "Instalando desde {file}…",
   "install.fromConfig.installed": "Instalado: {items}",

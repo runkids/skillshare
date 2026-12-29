@@ -570,7 +570,6 @@ describe('UpdatePage', () => {
       warnings: null,
       failed: [],
       failures: [],
-      agents: { installed: 1, installedRepos: 1, installedRepoAgents: 2, failed: [] },
     });
 
     const user = userEvent.setup();
@@ -579,10 +578,40 @@ describe('UpdatePage', () => {
     expect(await screen.findByText('_team-skills')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /install missing/i }));
 
-    expect(
-      await screen.findByText('Installed 2 tracked repos (3 skills, 2 agents), 1 agent.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Installed 1 tracked repo/)).toBeInTheDocument();
     expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
+  });
+
+  // Each page shows and installs its own kind only (#1743).
+  it('installs only the missing agents on the Agents page', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        { kind: 'skill', name: 'pdf', source: 'https://github.com/example/pdf', tracked: false },
+        { kind: 'agent', name: '_org', source: 'https://github.com/example/org', tracked: true },
+        { kind: 'agent', name: 'tutor', source: 'https://github.com/example/a', tracked: false },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 2,
+      installedRepos: 1,
+      installedRepoSkills: 3,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('agent');
+
+    expect(await screen.findByText('_org, tutor')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /install missing/i }));
+
+    expect(api.installFromConfig).toHaveBeenCalledWith('agent');
+    expect(await screen.findByText('Installed 1 tracked repo (3 agents), 1 agent.')).toBeVisible();
   });
 
   // An entry whose folder exists is not listed as missing, so the result names it (#1586).
@@ -610,7 +639,6 @@ describe('UpdatePage', () => {
       warnings: null,
       failed: ['notes'],
       failures: [{ name: 'notes', error: 'no install record for this folder' }],
-      agents: { installed: 0, installedRepos: 0, installedRepoAgents: 0, failed: [] },
     });
 
     const user = userEvent.setup();

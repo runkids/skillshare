@@ -602,16 +602,16 @@ func TestProjectConfig_UndeclaredSkillStaysOutUntilItIsRestored(t *testing.T) {
 	wantDeclared("restore", "kept")
 }
 
-// The dashboard's install of missing entries covers recorded agents too, and a
-// tracked agent repo it installs is recorded (#1743).
+// The Agents page installs the recorded agents that are missing, the Skills page
+// only skills, and a tracked agent repo installed from the dashboard is recorded (#1743).
 func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 	s, _ := newTestServer(t)
 	base := t.TempDir()
 	remote := testutil.SetupBareRemoteRepo(t, base)
 	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"agents/one.md": "# One\n"})
-	post := func(h http.HandlerFunc, body string) *httptest.ResponseRecorder {
+	post := func(h http.HandlerFunc, target, body string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
-		h(rr, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+		h(rr, httptest.NewRequest(http.MethodPost, target, strings.NewReader(body)))
 		if rr.Code != http.StatusOK {
 			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
 		}
@@ -623,7 +623,7 @@ func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 		return rr.Body.String()
 	}
 
-	post(s.handleInstall, fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up","into":"team"}`, "file://"+remote))
+	post(s.handleInstall, "/api/install", fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up","into":"team"}`, "file://"+remote))
 	repo := filepath.Join(s.agentsSource(), "team", "_up")
 	if !s.agentsStore.Has("team/_up") {
 		t.Error("the server's own copy of the records lacks team/_up, so its next save would drop it")
@@ -644,8 +644,12 @@ func TestInstallFromConfig_RestoresAgents(t *testing.T) {
 		t.Errorf("missing = %s, want team/_up and lost", got)
 	}
 
-	body := post(s.handleInstallFromConfig, "").Body.String()
-	if !strings.Contains(body, `"agents":{"failed":["lost"],"installed":0,"installedRepoAgents":1,"installedRepos":1}`) {
+	post(s.handleInstallFromConfig, "/api/install/from-config", "")
+	if _, err := os.Stat(repo); !os.IsNotExist(err) {
+		t.Fatalf("installing skills brought the agent repo back: %v", err)
+	}
+	body := post(s.handleInstallFromConfig, "/api/install/from-config?kind=agent", "").Body.String()
+	if !strings.Contains(body, `"failed":["lost"]`) || !strings.Contains(body, `"installed":1,"installedRepoSkills":1,"installedRepos":1`) {
 		t.Errorf("response = %s, want one repo installed and lost failed", body)
 	}
 	if _, err := os.Stat(filepath.Join(repo, "agents", "one.md")); err != nil {

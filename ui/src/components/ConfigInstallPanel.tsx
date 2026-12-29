@@ -4,7 +4,8 @@ import Button from './Button';
 import ProgressBar from './ProgressBar';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { plural, useT } from '../i18n';
-import { configEntryKey, useInstallFromConfig } from '../hooks/useInstallFromConfig';
+import type { ConfigEntry } from '../api/client';
+import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
 
 /** Rows finish one after another, so results read top to bottom. */
 const stagger = (i: number): CSSProperties => ({
@@ -12,8 +13,8 @@ const stagger = (i: number): CSSProperties => ({
   animationFillMode: 'both',
 });
 
-/** Install dialog section: what config records but the disk lacks, installed in one go. */
-export default function ConfigInstallPanel() {
+/** Install dialog section: what config records of this kind but the disk lacks, installed in one go. */
+export default function ConfigInstallPanel({ kind }: { kind: ConfigEntry['kind'] }) {
   const t = useT();
   const {
     entries,
@@ -28,7 +29,7 @@ export default function ConfigInstallPanel() {
     error,
     run,
     dismiss,
-  } = useInstallFromConfig();
+  } = useInstallFromConfig(kind);
   if (entries.length === 0) return null;
 
   let icon = <FolderDown size={16} />;
@@ -90,11 +91,11 @@ export default function ConfigInstallPanel() {
         <div className="ss-list !shadow-none">
           <div className="max-h-[164px] overflow-y-auto">
             {entries.map((e, i) => {
-              const bad = done && failed.has(configEntryKey(e));
+              const bad = done && failed.has(e.name);
               const row = phase === 'running' ? 'updating' : done && !bad ? 'flash' : '';
               return (
                 <div
-                  key={configEntryKey(e)}
+                  key={e.name}
                   className={`ss-r relative !min-h-10 ${row}`}
                   style={done ? stagger(i) : undefined}
                 >
@@ -103,8 +104,8 @@ export default function ConfigInstallPanel() {
                       <GitBranch size={15} />
                     </span>
                   ) : (
-                    <span className={`ss-cat sm ${e.kind}`}>
-                      {e.kind === 'agent' ? <Bot size={13} /> : <Puzzle size={13} />}
+                    <span className={`ss-cat sm ${kind}`}>
+                      {kind === 'agent' ? <Bot size={13} /> : <Puzzle size={13} />}
                     </span>
                   )}
                   <span className="nm m truncate shrink-0 max-w-[55%]">{e.name}</span>

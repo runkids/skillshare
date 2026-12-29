@@ -1568,7 +1568,7 @@
   "install.audited": "Mọi skill đều được audit trước khi cài đặt.",
   "install.fromConfig.title.one": "{count} mục trong {file} chưa được cài đặt",
   "install.fromConfig.title.other": "{count} mục trong {file} chưa được cài đặt",
-  "install.fromConfig.hint": "{items}. Giống như chạy skillshare install.",
+  "install.fromConfig.hint": "{items}. Trong terminal, skillshare install cũng làm việc này.",
   "install.fromConfig.installAll": "Cài đặt tất cả",
   "install.fromConfig.installing": "Đang cài đặt từ {file}…",
   "install.fromConfig.installed": "Đã cài đặt {items}",

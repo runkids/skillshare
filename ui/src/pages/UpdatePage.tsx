@@ -314,8 +314,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   const { data: skillsData } = useSkillsQuery();
   // Entries recorded in config but missing on disk (issue #212)
-  const missing = useInstallFromConfig();
-  const showMissing = kind === 'skill' && missing.entries.length > 0;
+  const missing = useInstallFromConfig(kind);
+  const showMissing = missing.entries.length > 0;
 
   // A bundle's skills update with their bundle, from its own menu; skill check skips them.
   const resources = useMemo(

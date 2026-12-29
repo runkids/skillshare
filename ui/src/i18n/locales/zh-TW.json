@@ -1568,7 +1568,7 @@
   "install.audited": "每個 skill 安裝前都會先經過審計。",
   "install.fromConfig.title.one": "{file} 裡有 {count} 個項目尚未安裝",
   "install.fromConfig.title.other": "{file} 裡有 {count} 個項目尚未安裝",
-  "install.fromConfig.hint": "{items}。等同執行 skillshare install。",
+  "install.fromConfig.hint": "{items}。在終端機執行 skillshare install 也會安裝。",
   "install.fromConfig.installAll": "全部安裝",
   "install.fromConfig.installing": "正在從 {file} 安裝…",
   "install.fromConfig.installed": "已安裝 {items}",

@@ -1568,7 +1568,7 @@
   "install.audited": "هر اسکیل پیش از نصب ممیزی می‌شود.",
   "install.fromConfig.title.one": "{count} مورد در {file} نصب نشده است",
   "install.fromConfig.title.other": "{count} مورد در {file} نصب نشده‌اند",
-  "install.fromConfig.hint": "{items}. مانند اجرای skillshare install.",
+  "install.fromConfig.hint": "{items}. در ترمینال، skillshare install هم همین کار را می‌کند.",
   "install.fromConfig.installAll": "نصب همه",
   "install.fromConfig.installing": "در حال نصب از {file}…",
   "install.fromConfig.installed": "نصب شد: {items}",

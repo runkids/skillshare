@@ -10,14 +10,11 @@ export type ConfigInstallPhase = 'idle' | 'running' | 'done' | 'closing';
 
 const COLLAPSE_MS = 450;
 
-/** A skill and an agent may share a name. */
-export const configEntryKey = (e: Pick<ConfigEntry, 'kind' | 'name'>) => `${e.kind}/${e.name}`;
-
 /**
- * Installs what config records but the disk lacks, like bare `skillshare install`.
+ * Installs what config records but the disk lacks, like bare `skillshare install`, for one kind.
  * While a run is shown, `entries` stays the list it started from so rows can show their results.
  */
-export function useInstallFromConfig() {
+export function useInstallFromConfig(kind: ConfigEntry['kind']) {
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: queryKeys.missingConfigEntries,
@@ -31,38 +28,29 @@ export function useInstallFromConfig() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const live = data?.entries ?? [];
+  const live = (data?.entries ?? []).filter((e) => e.kind === kind);
   const entries = phase === 'idle' ? live : snapshot;
   const t = useT();
-  const counts = useEntryCounts();
+  const counts = useEntryCounts(kind);
   const done = phase === 'done' || phase === 'closing';
   const repoSkills = useCountUp(result?.installedRepoSkills ?? 0, done);
-  const repoAgents = useCountUp(result?.agents.installedRepoAgents ?? 0, done);
-  /** Keys of `configEntryKey`. */
-  const failed = new Set([
-    ...(result?.failed ?? []).map((name) => configEntryKey({ kind: 'skill', name })),
-    ...(result?.agents.failed ?? []).map((name) => configEntryKey({ kind: 'agent', name })),
-  ]);
+  const failed = new Set(result?.failed ?? []);
   /** Why the run failed, or one line per failed entry. An entry may be missing from `entries`, which lists absent ones only. */
   const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
   const warnings = (result?.warnings ?? []).join('\n');
-  const skillRepos = result?.installedRepos ?? 0;
-  const agentRepos = result?.agents.installedRepos ?? 0;
-  const skills = (result?.installed ?? 0) - skillRepos;
-  const agents = result?.agents.installed ?? 0;
+  const installedRepos = result?.installedRepos ?? 0;
+  const installed = result?.installed ?? 0;
   const moved = result?.moved ?? 0;
-  const single = (kind: ConfigEntry['kind']) =>
-    entries.filter((e) => !e.tracked && e.kind === kind).length;
+  const repos = entries.filter((e) => e.tracked).length;
   /** What a finished run did: "Installed 1 tracked repo (12 skills), 1 failed". */
   const summary = [
-    skillRepos + agentRepos + skills + agents > 0 &&
+    installed > 0 &&
       t('install.fromConfig.installed', {
-        items: counts(skillRepos + agentRepos, skills, agents, [
-          skillRepos > 0 &&
-            t(plural('install.fromConfig.skills', repoSkills), { count: repoSkills }),
-          agentRepos > 0 &&
-            t(plural('install.fromConfig.agents', repoAgents), { count: repoAgents }),
-        ]),
+        items: counts(
+          installedRepos,
+          installed - installedRepos,
+          installedRepos > 0 ? repoSkills : undefined,
+        ),
       }),
     moved > 0 && t('install.fromConfig.moved', { count: moved }),
     failed.size > 0 && t('install.fromConfig.failed', { count: failed.size }),
@@ -70,18 +58,14 @@ export function useInstallFromConfig() {
     .filter(Boolean)
     .join(', ');
   /** What the entries hold: "1 tracked repo, 2 skills". */
-  const contents = counts(
-    entries.filter((e) => e.tracked).length,
-    single('skill'),
-    single('agent'),
-  );
+  const contents = counts(repos, entries.length - repos);
 
   const run = useCallback(async () => {
     setSnapshot(entries); // a retry keeps its rows: what did install is no longer missing
     setPhase('running');
     setError(null);
     try {
-      const r = await api.installFromConfig();
+      const r = await api.installFromConfig(kind);
       setResult(r);
       setPhase('done');
       void invalidate(queryClient, 'configInstalled');
@@ -94,7 +78,7 @@ export function useInstallFromConfig() {
       }
       setPhase(done ? 'done' : 'idle'); // idle hides the panel when nothing is missing
     }
-  }, [entries, done, queryClient, t]);
+  }, [kind, entries, done, queryClient, t]);
 
   /** Collapses the finished panel, then hands the list back to the query. */
   const dismiss = useCallback(() => {
@@ -148,18 +132,17 @@ function useCountUp(target: number, active: boolean) {
   return value;
 }
 
-/** "1 tracked repo, 2 skills, 1 agent": what a list of config entries holds. */
-function useEntryCounts() {
+/** "1 tracked repo, 2 skills": what a list of config entries of one kind holds. */
+function useEntryCounts(kind: ConfigEntry['kind']) {
   const t = useT();
-  return (repos: number, skills: number, agents: number, inRepos: (string | false)[] = []) => {
+  const items = (n: number) => t(plural(`install.fromConfig.${kind}s`, n), { count: n });
+  return (repos: number, single: number, inRepos?: number) => {
     const parts: string[] = [];
     if (repos > 0) {
       const label = t(plural('install.fromConfig.repos', repos), { count: repos });
-      const held = inRepos.filter(Boolean).join(', ');
-      parts.push(held ? `${label} (${held})` : label);
+      parts.push(inRepos === undefined ? label : `${label} (${items(inRepos)})`);
     }
-    if (skills > 0) parts.push(t(plural('install.fromConfig.skills', skills), { count: skills }));
-    if (agents > 0) parts.push(t(plural('install.fromConfig.agents', agents), { count: agents }));
+    if (single > 0) parts.push(items(single));
     return parts.join(', ');
   };
 }

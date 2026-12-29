@@ -1029,25 +1029,31 @@ func installFromGlobalConfig(cfg *config.Config, opts install.InstallOptions) (i
 	}
 	ctx := &globalInstallContext{cfg: cfg, store: store}
 
-	agents, err := recordedGlobalAgents(cfg, opts.DryRun)
-	if err != nil {
-		return summary, fmt.Errorf("failed to load agent metadata: %w", err)
+	agents, agentsErr := recordedGlobalAgents(cfg, opts.DryRun)
+	if agentsErr != nil {
+		agentsErr = fmt.Errorf("failed to load agent metadata: %w", agentsErr)
 	}
-	if len(ctx.ConfigSkills()) == 0 && len(agents) == 0 {
+	if agentsErr == nil && len(ctx.ConfigSkills()) == 0 && len(agents) == 0 {
 		ui.Done(ui.MarkNone, "No remote skills defined in metadata", 0)
 		ui.Next("skillshare install <source>", "install a skill first")
 		return summary, nil
 	}
 	if len(ctx.ConfigSkills()) == 0 {
-		err = restoreGlobalAgents(cfg, 0, agents, opts, &summary)
-		return summary, err
+		if agentsErr == nil {
+			agentsErr = restoreGlobalAgents(cfg, 0, agents, opts, &summary)
+		}
+		return summary, agentsErr
 	}
-	err = installSkillsFromGlobalConfig(ctx, opts, &summary)
+	err := installSkillsFromGlobalConfig(ctx, opts, &summary)
+	if agentsErr != nil {
+		// Their records cannot be read, so nobody knows what is missing.
+		return summary, errors.Join(err, agentsErr)
+	}
 	if !slices.ContainsFunc(agents, func(a install.AgentDeclaration) bool { return !a.Present }) {
 		return summary, err
 	}
 	// The skills decide the exit code; agents that failed are listed.
-	agentsErr := restoreGlobalAgents(cfg, len(ctx.ConfigSkills()), agents, opts, &summary)
+	agentsErr = restoreGlobalAgents(cfg, len(ctx.ConfigSkills()), agents, opts, &summary)
 	if err != nil && agentsErr != nil {
 		err = fmt.Errorf("%w; %w", err, agentsErr)
 	}

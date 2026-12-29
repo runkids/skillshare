@@ -90,7 +90,7 @@ func restoreGlobalAgents(cfg *config.Config, skills int, agents []install.AgentD
 		ui.Warning("%s", w)
 	}
 	if len(installed) > 0 {
-		ui.Next("skillshare sync agents", "link them into your targets",
+		ui.Next("skillshare sync agents -g", "link them into your targets",
 			"skillshare uninstall agents <name> -g", "remove one you no longer want")
 	}
 	return agentsMissingError(len(installed)+len(result.Skipped), result.Failures)

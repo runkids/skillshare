@@ -1568,7 +1568,7 @@
   "install.audited": "Setiap skill diaudit sebelum diinstal.",
   "install.fromConfig.title.one": "{count} entri di {file} belum terpasang",
   "install.fromConfig.title.other": "{count} entri di {file} belum terpasang",
-  "install.fromConfig.hint": "{items}. Sama seperti menjalankan skillshare install.",
+  "install.fromConfig.hint": "{items}. Di terminal, skillshare install juga melakukan ini.",
   "install.fromConfig.installAll": "Pasang semua",
   "install.fromConfig.installing": "Memasang dari {file}…",
   "install.fromConfig.installed": "Terpasang: {items}",
