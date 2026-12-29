@@ -283,7 +283,7 @@ func TestHandleMissingConfigEntries_ListsAbsentEntries(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	want := configEntryInfo{Name: "_team-skills", Source: "https://github.com/team/skills.git", Tracked: true, Branch: "main"}
+	want := configEntryInfo{Kind: "skill", Name: "_team-skills", Source: "https://github.com/team/skills.git", Tracked: true, Branch: "main"}
 	if len(resp.Entries) != 1 || resp.Entries[0] != want {
 		t.Fatalf("entries = %+v, want [%+v]", resp.Entries, want)
 	}
@@ -600,4 +600,139 @@ func TestProjectConfig_UndeclaredSkillStaysOutUntilItIsRestored(t *testing.T) {
 	wantDeclared("uninstall")
 	call(http.MethodPost, "/api/trash/kept/restore")
 	wantDeclared("restore", "kept")
+}
+
+// The Agents page installs the recorded agents that are missing, the Skills page
+// only skills, and a tracked agent repo installed from the dashboard is recorded (#1743).
+func TestInstallFromConfig_RestoresAgents(t *testing.T) {
+	s, _ := newTestServer(t)
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"agents/one.md": "# One\n"})
+	post := func(h http.HandlerFunc, target, body string) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		h(rr, httptest.NewRequest(http.MethodPost, target, strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", rr.Code, rr.Body.String())
+		}
+		return rr
+	}
+	missing := func() string {
+		rr := httptest.NewRecorder()
+		s.handleMissingConfigEntries(rr, httptest.NewRequest(http.MethodGet, "/api/install/missing", nil))
+		return rr.Body.String()
+	}
+
+	post(s.handleInstall, "/api/install", fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up","into":"team"}`, "file://"+remote))
+	repo := filepath.Join(s.agentsSource(), "team", "_up")
+	if !s.agentsStore.Has("team/_up") {
+		t.Error("the server's own copy of the records lacks team/_up, so its next save would drop it")
+	}
+	if got := missing(); strings.Contains(got, "_up") {
+		t.Errorf("missing = %s, want nothing while the repo is there", got)
+	}
+
+	// Installing it again finds it there and records it if nothing had.
+	store := install.LoadMetadataOrNew(s.agentsSource())
+	store.Remove("team/_up")
+	if err := store.Save(s.agentsSource()); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up","into":"team"}`, "file://"+remote))))
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("status %d, want 409: %s", rr.Code, rr.Body.String())
+	}
+	if !install.LoadMetadataOrNew(s.agentsSource()).Has("team/_up") {
+		t.Error("installing a repo that is already there recorded nothing")
+	}
+
+	if err := os.RemoveAll(repo); err != nil {
+		t.Fatal(err)
+	}
+	store = install.LoadMetadataOrNew(s.agentsSource())
+	store.Set("lost", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "file://" + remote + "//agents/lost.md"})
+	if err := store.Save(s.agentsSource()); err != nil {
+		t.Fatal(err)
+	}
+	if got := missing(); !strings.Contains(got, `"kind":"agent","name":"team/_up"`) || !strings.Contains(got, `"name":"lost"`) {
+		t.Errorf("missing = %s, want team/_up and lost", got)
+	}
+
+	post(s.handleInstallFromConfig, "/api/install/from-config", "")
+	if _, err := os.Stat(repo); !os.IsNotExist(err) {
+		t.Fatalf("installing skills brought the agent repo back: %v", err)
+	}
+	body := post(s.handleInstallFromConfig, "/api/install/from-config?kind=agent", "").Body.String()
+	if !strings.Contains(body, `"failed":["lost"]`) || !strings.Contains(body, `"installed":1,"installedRepoSkills":1,"installedRepos":1`) {
+		t.Errorf("response = %s, want one repo installed and lost failed", body)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "agents", "one.md")); err != nil {
+		t.Errorf("the repo is not back: %v", err)
+	}
+
+	// "lost" turns up in another folder, and the repo has no record, as an older
+	// release leaves it.
+	moved := filepath.Join(s.agentsSource(), "x", "lost.md")
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(moved, []byte("# Lost\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store = install.LoadMetadataOrNew(s.agentsSource())
+	store.Remove("team/_up")
+	if err := store.Save(s.agentsSource()); err != nil {
+		t.Fatal(err)
+	}
+	if got := missing(); strings.Contains(got, "lost") {
+		t.Errorf("missing = %s, want nothing: the agent was moved", got)
+	}
+	body = post(s.handleInstallFromConfig, "/api/install/from-config?kind=agent", "").Body.String()
+	if !strings.Contains(body, `"failed":[]`) || !strings.Contains(body, `"installed":0`) {
+		t.Errorf("response = %s, want nothing installed or failed", body)
+	}
+	if !install.LoadMetadataOrNew(s.agentsSource()).Has("team/_up") {
+		t.Error("want the repo recorded")
+	}
+
+	rr = httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config?kind=other", nil))
+	if rr.Code != http.StatusBadRequest {
+		t.Errorf("status %d for an unknown kind, want 400", rr.Code)
+	}
+}
+
+// A project keeps no record of a tracked agent repo, so the dashboard writes none.
+func TestHandleInstall_ProjectRecordsNoAgentRepo(t *testing.T) {
+	s, project := newTestProjectServerWithExtras(t, nil)
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"agents/one.md": "# One\n"})
+	rr := httptest.NewRecorder()
+	body := fmt.Sprintf(`{"source":%q,"track":true,"kind":"agent","name":"up"}`, "file://"+remote)
+	s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", strings.NewReader(body)))
+	agents := filepath.Join(project, ".skillshare", "agents")
+	if _, err := os.Stat(filepath.Join(agents, "_up")); err != nil {
+		t.Fatalf("not installed: %v; %s", err, rr.Body.String())
+	}
+	if install.LoadMetadataOrNew(agents).Has("_up") {
+		t.Error("want no record")
+	}
+
+	// Nor does it offer to install the single agents it has records of.
+	store := install.LoadMetadataOrNew(agents)
+	store.Set("one", &install.MetadataEntry{Kind: install.MetadataKindAgent, Source: "file://" + remote + "//agents/one.md", Subdir: "agents/one.md"})
+	if err := store.Save(agents); err != nil {
+		t.Fatal(err)
+	}
+	rr = httptest.NewRecorder()
+	s.handleMissingConfigEntries(rr, httptest.NewRequest(http.MethodGet, "/api/install/missing", nil))
+	if strings.Contains(rr.Body.String(), `"kind":"agent"`) {
+		t.Errorf("missing = %s, want no agent", rr.Body.String())
+	}
+	s.handleInstallFromConfig(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/install/from-config?kind=agent", nil))
+	if _, err := os.Stat(filepath.Join(agents, "one.md")); !os.IsNotExist(err) {
+		t.Errorf("one.md: %v, want it left alone", err)
+	}
 }

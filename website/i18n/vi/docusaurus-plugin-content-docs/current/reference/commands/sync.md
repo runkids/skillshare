@@ -137,6 +137,8 @@ skillshare sync -f           # Dạng ngắn
 
 ### Đầu ra JSON {#json-output}
 
+Khi không tìm thấy thư mục của các dự án đã đăng ký, `sync` ở chế độ toàn cục và `sync --all` báo số dự án bị bỏ qua trong mảng `warnings` ở cấp cao nhất, kể cả khi dùng `--dry-run`.
+
 ```bash
 skillshare sync --json
 ```

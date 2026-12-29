@@ -460,6 +460,22 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// recordAgentRepo records a tracked agent repo for `install -g`. A project keeps
+// no such record yet (#1743).
+func (s *Server) recordAgentRepo(rel string, source *install.Source, existed bool) error {
+	if s.IsProjectMode() {
+		return nil
+	}
+	if err := install.RecordTrackedAgentRepo(s.agentsSource(), rel, source, existed); err != nil {
+		return err
+	}
+	st, err := install.LoadMetadata(s.agentsSource())
+	if err == nil {
+		s.agentsStore = st
+	}
+	return err
+}
+
 func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
@@ -575,6 +591,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			// it, as after the same install in the CLI.
 			if trackedKind == "skill" {
 				s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
+			} else if err := s.recordAgentRepo(path.Join(filepath.ToSlash(body.Into), result.RepoName), source, true); err != nil {
+				log.Printf("warning: failed to record tracked agent repo %s: %v", result.RepoName, err)
 			}
 			s.writeOpsLog("install", "ok", start, map[string]any{
 				"source":         body.Source,
@@ -623,6 +641,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		if trackedKind == "skill" {
 			s.reloadSkillsStore()
 			notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
+		} else if err := s.recordAgentRepo(path.Join(filepath.ToSlash(body.Into), result.RepoName), source, false); err != nil {
+			result.Warnings = append(result.Warnings, "failed to record the tracked agent repo: "+err.Error())
 		}
 
 		args := map[string]any{

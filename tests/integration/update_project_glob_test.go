@@ -109,6 +109,44 @@ func TestUpdateGlobal_GlobWithParentPathMatchesNothing(t *testing.T) {
 	}
 }
 
+func TestUpdateProject_GlobWithParentPathMatchesNothing(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	origin := filepath.Join(sb.Root, "origin")
+	writeSkill(t, origin, "demo", "demo", "Original")
+	sb.RunCLIInDir(project, "install", filepath.Join(origin, "demo"), "-p").AssertSuccess(t)
+	skill := filepath.Join(project, ".skillshare", "skills", "demo", "SKILL.md")
+	sb.WriteFile(skill, "local edit")
+
+	result := sb.RunCLIInDir(project, "update", "*/..", "--force", "-p")
+	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "no skills match pattern")
+	if got := sb.ReadFile(skill); got != "local edit" {
+		t.Errorf("update replaced the edits: %q", got)
+	}
+}
+
+// A disabled skill still has its name.
+func TestUpdateProject_GlobLiteralDisabledSkill(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+	origin := filepath.Join(sb.Root, "origin")
+	writeSkill(t, origin, "b2", "b2", "Original")
+	sb.RunCLIInDir(project, "install", filepath.Join(origin, "b2"), "-p").AssertSuccess(t)
+	source := filepath.Join(project, ".skillshare", "skills")
+	writeSkill(t, source, "x/b[2]", "b", "Local")
+	sb.RunCLIInDir(project, "disable", "x", "-p").AssertSuccess(t)
+	skill := filepath.Join(source, "b2", "SKILL.md")
+	sb.WriteFile(skill, "local edit")
+
+	sb.RunCLIInDir(project, "update", "b[2]", "--force", "-p").AssertExitCode(t, 1)
+	if got := sb.ReadFile(skill); got != "local edit" {
+		t.Errorf("update replaced the edits: %q", got)
+	}
+}
+
 func TestUpdateProject_GlobLiteralRepo(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

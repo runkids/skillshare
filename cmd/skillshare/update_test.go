@@ -241,6 +241,13 @@ func TestExpandUpdateGlob_ExactNameWins(t *testing.T) {
 	setupTrackedRepo(t, src, "org/_r[1]")
 	setupTrackedRepo(t, src, "_r1")
 	setupUpdatableSkill(t, src, "f1")
+	setupUpdatableSkill(t, src, "h1")
+	if err := os.MkdirAll(filepath.Join(src, "team", "h[1]"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "team", "h[1]", "SKILL.md"), []byte("# h"), 0644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(src, "f[1]"), nil, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +267,8 @@ func TestExpandUpdateGlob_ExactNameWins(t *testing.T) {
 		{"r[1]", "org/_r[1]", ""},
 		{"c[1]", "", "matches multiple items"},
 		{"d[1]", "", "local skill, nothing to update"},
-		{"f[1]", "f1", ""}, // f[1] is a file, not a skill
+		{"h[1]", "", "not found as tracked repo or skill with metadata"}, // team/h[1] has no record
+		{"f[1]", "f1", ""},                                               // f[1] is a file, not a skill
 		{"[bd][12]", "d1 team/b2", ""},
 		{"*/..", "", "no skills match pattern"}, // not the whole source
 	} {

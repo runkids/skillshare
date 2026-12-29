@@ -131,6 +131,8 @@ skillshare sync -f           # 축약형
 
 ### JSON 출력
 
+등록된 프로젝트 폴더를 찾을 수 없으면 전역 모드의 `sync`와 `sync --all`은 `--dry-run` 실행 시에도 건너뛴 프로젝트 수를 최상위 `warnings` 배열에 표시합니다.
+
 ```bash
 skillshare sync --json
 ```

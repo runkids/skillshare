@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -45,6 +46,69 @@ targets:
 	expectedLink := filepath.Join(targetPath, "frontend__pdf-skill")
 	if !sb.IsSymlink(expectedLink) {
 		t.Errorf("expected symlink %s to exist", expectedLink)
+	}
+}
+
+func TestInstall_Into_DryRunConfigGroups(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	for _, group := range []string{"single", "grouped"} {
+		t.Run(group, func(t *testing.T) {
+			config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: " + group + "/group\n"
+			if group == "grouped" {
+				config += "  - name: other\n    source: " + strings.TrimSuffix(repo, "demo") + "other\n    group: grouped/group\n"
+			}
+			sb.WriteProjectConfig(project, config)
+			sb.RunCLIInDir(project, "install", "-p", "--dry-run").AssertSuccess(t)
+			if _, err := os.Stat(filepath.Join(project, ".skillshare", "skills", group)); !os.IsNotExist(err) {
+				t.Errorf("expected %s to remain absent after preview, stat error = %v", group, err)
+			}
+		})
+	}
+}
+
+func TestInstall_Into_DryRunRefusesConfigLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.CreateSymlink(t.TempDir(), filepath.Join(project, ".skillshare", "skills", "team"))
+	config := "targets:\n  - claude\nskills:\n  - name: demo\n    source: " + repo + "\n    group: team\n"
+	for _, mode := range []string{"single", "grouped"} {
+		t.Run(mode, func(t *testing.T) {
+			sb.WriteProjectConfig(project, config)
+			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+			result.AssertAnyOutputContains(t, "is a link")
+		})
+		config += "  - name: other\n    source: " + strings.TrimSuffix(repo, "demo") + "other\n"
+	}
+}
+
+func TestInstall_Into_DryRunRefusesAgentFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	sb.WriteFile(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "team"), "file")
+	repo := func(name string, files ...string) string {
+		dir := filepath.Join(sb.Root, name)
+		for _, file := range files {
+			sb.WriteFile(filepath.Join(dir, file), "# "+name)
+		}
+		initGitRepo(t, dir)
+		return "file://" + dir
+	}
+	for name, args := range map[string][]string{
+		"one":   {repo("one", "agents/a.md")},
+		"many":  {repo("many", "agents/a.md", "agents/b.md")},
+		"mixed": {repo("mixed", "skills/x/SKILL.md", "agents/a.md"), "--all"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result := sb.RunCLI(append([]string{"install", "--into", "team", "-g", "--dry-run"}, args...)...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "not a directory")
+		})
 	}
 }
 
