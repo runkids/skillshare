@@ -92,7 +92,8 @@ type targetInstructions struct {
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
-	NoImport string // another target whose tool reads this file but not its @import lines; Import is then false
+	ReadBy   []string // other tools reading this global instruction file
+	NoImport string   // another target whose tool reads this file but not its @import lines; Import is then false
 	SameAs   string
 	MaxChars int
 	Fallback string

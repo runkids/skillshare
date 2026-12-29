@@ -119,6 +119,8 @@ Codex, Gemini CLI và Pi đọc file riêng của chúng.
 
 ## Chuyển CLAUDE.md thành AGENTS.md {#convert-claudemd-to-agentsmd}
 
+Nếu `~/.codex/AGENTS.md` trỏ đến `~/.claude/CLAUDE.md`, bảng điều khiển liệt kê Codex là công cụ đọc tệp này ngay cả khi bạn chưa cấu hình Codex. Vì Codex sẽ chỉ đọc được dòng nhập, bảng điều khiển vô hiệu hóa tùy chọn nhập cho tệp toàn cục này.
+
 Nhấp **Chuyển đổi…** trên tab của target để nội dung của nó có thể được các công cụ khác đọc.
 Nút xuất hiện khi file có nội dung để di chuyển và chưa phải là một
 `AGENTS.md`. Hộp thoại xem trước mọi thay đổi trước khi bất cứ thứ gì được ghi, và mỗi
