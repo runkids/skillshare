@@ -156,6 +156,31 @@ func TestExtrasDoRemove_ProjectExtraClearsItsFiles(t *testing.T) {
 
 // Setting a mode from the list saves a project extra's target in its project,
 // found by the absolute path the list shows.
+func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "a/guide.md", "one")
+	writeTestFile(t, src, "writing/guide.md", "original")
+	writeTestFile(t, dst, "guide.md", "revision")
+	m := extrasListTUIModel{
+		projCfg:    &config.ProjectConfig{Extras: []config.ExtraConfig{{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: dst, Mode: "copy", Flatten: true}}}}},
+		sourceFunc: func(config.ExtraConfig) string { return src },
+	}
+	if _, err := m.doCollect("docs", dst); err == nil || !strings.HasPrefix(err.Error(), "skipped guide.md: name conflicts with source") {
+		t.Fatalf("expected ambiguous guide.md error, got %v", err)
+	}
+
+	writeTestFile(t, dst, "new.md", "new")
+	missing := filepath.Join(t.TempDir(), "missing")
+	extra := &m.projCfg.Extras[0]
+	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: missing, Mode: "copy"})
+	_, err := m.doCollect("docs", "")
+	for _, want := range []string{"collected 1 file(s)", "skipped guide.md", "from " + dst, "from " + missing} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected collect error containing %q, got %v", want, err)
+		}
+	}
+}
+
 func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 	home := t.TempDir()
 	root := filepath.Join(home, "work", "app")
@@ -180,30 +205,5 @@ func TestExtrasDoSetMode_ProjectExtra(t *testing.T) {
 
 	if data, _ := os.ReadFile(cfgPath); !strings.Contains(string(data), "mode: copy") {
 		t.Fatalf("mode not saved:\n%s", data)
-	}
-}
-
-func TestExtrasListTUI_CollectFlattenAmbiguous(t *testing.T) {
-	src, dst := t.TempDir(), t.TempDir()
-	writeTestFile(t, src, "a/guide.md", "one")
-	writeTestFile(t, src, "writing/guide.md", "original")
-	writeTestFile(t, dst, "guide.md", "revision")
-	m := extrasListTUIModel{
-		projCfg:    &config.ProjectConfig{Extras: []config.ExtraConfig{{Name: "docs", Targets: []config.ExtraTargetConfig{{Path: dst, Mode: "copy", Flatten: true}}}}},
-		sourceFunc: func(config.ExtraConfig) string { return src },
-	}
-	if _, err := m.doCollect("docs", dst); err == nil || !strings.HasPrefix(err.Error(), "skipped guide.md: name conflicts with source") {
-		t.Fatalf("expected ambiguous guide.md error, got %v", err)
-	}
-
-	writeTestFile(t, dst, "new.md", "new")
-	missing := filepath.Join(t.TempDir(), "missing")
-	extra := &m.projCfg.Extras[0]
-	extra.Targets = append(extra.Targets, config.ExtraTargetConfig{Path: missing, Mode: "copy"})
-	_, err := m.doCollect("docs", "")
-	for _, want := range []string{"collected 1 file(s)", "skipped guide.md", "from " + dst, "from " + missing} {
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Fatalf("expected collect error containing %q, got %v", want, err)
-		}
 	}
 }
