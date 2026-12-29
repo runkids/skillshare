@@ -392,6 +392,7 @@ func (s *Server) reloadConfig() error {
 			return err
 		}
 		s.projectCfg = pcfg
+		s.cfg.Audit = config.GlobalAuditDefaults()
 		s.cfg.Targets, s.unresolvedTargets = config.ResolveValidProjectTargets(s.projectRoot, pcfg)
 		skillsDir := pcfg.EffectiveSkillsSource(s.projectRoot)
 		agentsDir := pcfg.EffectiveAgentsSource(s.projectRoot)

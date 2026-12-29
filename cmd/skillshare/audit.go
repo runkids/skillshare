@@ -238,10 +238,7 @@ func cmdAudit(args []string) (err error) {
 		sourcePath       string
 		agentsSourcePath string
 		projectRoot      string
-		defaultThreshold string
-		configProfile    string
-		configDedupe     string
-		configAnalyzers  []string
+		ac               config.AuditConfig
 		cfgPath          string
 	)
 
@@ -252,12 +249,14 @@ func cmdAudit(args []string) (err error) {
 			projectRoot = cwd
 			cfgPath = config.ProjectConfigPath(cwd)
 			if cfg, err := config.LoadProject(cwd); err == nil {
+				ac = projectAuditConfig(cfg)
 				opts.skillsWalk = projectSkillsWalk(cwd, cfg)
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(cwd), cfg.EffectiveAgentsSource(cwd)}
 			}
 		} else {
 			cfgPath = config.ConfigPath()
-			if cfg, err := config.Load(); err == nil {
+			if cfg, err := config.LoadReadOnly(); err == nil {
+				ac = cfg.Audit
 				opts.skillsWalk = cfg.SkillsWalk()
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource()}
 			}
@@ -277,24 +276,7 @@ func cmdAudit(args []string) (err error) {
 		agentsSourcePath = rt.agentsSourcePath
 		opts.skillsWalk = rt.skillsWalk()
 		projectRoot = cwd
-		globalCfg, _ := config.Load()
-		policy := resolveProjectAuditPolicy(rt.config, globalCfg, "")
-		defaultThreshold = policy.Threshold
-		configProfile = string(policy.Profile)
-		configDedupe = string(policy.DedupeMode)
-		configAnalyzers = policy.EnabledAnalyzers
-		if rt.config.Audit.BlockThreshold == "" && (globalCfg == nil || globalCfg.Audit.BlockThreshold == "") {
-			defaultThreshold = ""
-		}
-		if rt.config.Audit.Profile == "" && globalCfg != nil {
-			configProfile = globalCfg.Audit.Profile
-		}
-		if rt.config.Audit.DedupeMode == "" && globalCfg != nil {
-			configDedupe = globalCfg.Audit.DedupeMode
-		}
-		if len(rt.config.Audit.EnabledAnalyzers) == 0 && globalCfg != nil {
-			configAnalyzers = globalCfg.Audit.EnabledAnalyzers
-		}
+		ac = projectAuditConfig(rt.config)
 		cfgPath = config.ProjectConfigPath(cwd)
 	} else {
 		cfg, err := config.Load()
@@ -304,26 +286,14 @@ func cmdAudit(args []string) (err error) {
 		sourcePath = cfg.EffectiveSkillsSource()
 		agentsSourcePath = cfg.EffectiveAgentsSource()
 		opts.skillsWalk = cfg.SkillsWalk()
-		defaultThreshold = cfg.Audit.BlockThreshold
-		configProfile = cfg.Audit.Profile
-		configDedupe = cfg.Audit.DedupeMode
-		configAnalyzers = cfg.Audit.EnabledAnalyzers
+		ac = cfg.Audit
 		cfgPath = config.ConfigPath()
 	}
 	if !isSinglePath {
 		opts.acceptRoots = []string{sourcePath, agentsSourcePath}
 	}
 
-	policy := audit.ResolvePolicy(audit.PolicyInputs{
-		Profile:          opts.Profile,
-		Threshold:        opts.Threshold,
-		Dedupe:           opts.Dedupe,
-		EnabledAnalyzers: opts.Analyzers,
-		ConfigProfile:    configProfile,
-		ConfigThreshold:  defaultThreshold,
-		ConfigDedupe:     configDedupe,
-		ConfigAnalyzers:  configAnalyzers,
-	})
+	policy := resolveAuditPolicy(ac, opts)
 	threshold := policy.Threshold
 	registry := audit.DefaultRegistry().ForPolicy(policy)
 	opts.PolicyLine = formatPolicyLine(string(policy.Profile), string(policy.DedupeMode), policy.EnabledAnalyzers)
@@ -412,47 +382,21 @@ func cmdAudit(args []string) (err error) {
 	return nil
 }
 
-func resolveGlobalAuditPolicy(cfg *config.Config, cliThreshold string) audit.Policy {
-	var in audit.PolicyInputs
-	in.Threshold = cliThreshold
-	if cfg != nil {
-		in.ConfigThreshold = cfg.Audit.BlockThreshold
-		in.ConfigProfile = cfg.Audit.Profile
-		in.ConfigDedupe = cfg.Audit.DedupeMode
-		in.ConfigAnalyzers = cfg.Audit.EnabledAnalyzers
-	}
-	return audit.ResolvePolicy(in)
+func projectAuditConfig(project *config.ProjectConfig) config.AuditConfig {
+	return project.Audit.WithFallback(config.GlobalAuditDefaults())
 }
 
-func resolveProjectAuditPolicy(projectCfg *config.ProjectConfig, globalCfg *config.Config, cliThreshold string) audit.Policy {
-	var in audit.PolicyInputs
-	in.Threshold = cliThreshold
-	if globalCfg != nil {
-		in.ConfigThreshold = globalCfg.Audit.BlockThreshold
-		in.ConfigProfile = globalCfg.Audit.Profile
-		in.ConfigDedupe = globalCfg.Audit.DedupeMode
-		in.ConfigAnalyzers = globalCfg.Audit.EnabledAnalyzers
-	}
-	if projectCfg != nil {
-		if projectCfg.Audit.BlockThreshold != "" {
-			in.ConfigThreshold = projectCfg.Audit.BlockThreshold
-		}
-		if projectCfg.Audit.Profile != "" {
-			in.ConfigProfile = projectCfg.Audit.Profile
-		}
-		if projectCfg.Audit.DedupeMode != "" {
-			in.ConfigDedupe = projectCfg.Audit.DedupeMode
-		}
-		if len(projectCfg.Audit.EnabledAnalyzers) > 0 {
-			in.ConfigAnalyzers = projectCfg.Audit.EnabledAnalyzers
-		}
-	}
-	return audit.ResolvePolicy(in)
-}
-
-func resolveProjectAuditThreshold(projectCfg *config.ProjectConfig, cliThreshold string) string {
-	globalCfg, _ := config.Load()
-	return resolveProjectAuditPolicy(projectCfg, globalCfg, cliThreshold).Threshold
+func resolveAuditPolicy(ac config.AuditConfig, opts auditOptions) audit.Policy {
+	return audit.ResolvePolicy(audit.PolicyInputs{
+		Profile:          opts.Profile,
+		Threshold:        opts.Threshold,
+		Dedupe:           opts.Dedupe,
+		EnabledAnalyzers: opts.Analyzers,
+		ConfigProfile:    ac.Profile,
+		ConfigThreshold:  ac.BlockThreshold,
+		ConfigDedupe:     ac.DedupeMode,
+		ConfigAnalyzers:  ac.EnabledAnalyzers,
+	})
 }
 
 func parseAuditArgs(args []string) (auditOptions, bool, error) {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 )
 
@@ -717,5 +718,39 @@ func TestUpdateAgent_MissingLocalNamesake(t *testing.T) {
 		if after, e := os.ReadFile(filepath.Join(s.agentsSource(), "b", "helper.md")); e != nil || string(after) != "# b" {
 			t.Errorf("agent=%q err=%v", after, e)
 		}
+	}
+}
+
+func TestUpdateAuditThresholdMatchesInstall(t *testing.T) {
+	s := &Server{cfg: &config.Config{Audit: config.AuditConfig{Profile: "strict"}}}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Errorf("global strict threshold = %s", got)
+	}
+	s.projectRoot = t.TempDir()
+	s.projectCfg = &config.ProjectConfig{}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Errorf("inherited threshold = %s", got)
+	}
+	s.projectCfg.Audit.BlockThreshold = "LOW"
+	if got := s.updateAuditThreshold(); got != "LOW" {
+		t.Errorf("project threshold = %s", got)
+	}
+}
+
+func TestProjectReloadInheritsAuditThreshold(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "global.yaml"))
+	if err := os.WriteFile(config.ConfigPath(), []byte("source: skills\naudit:\n  profile: strict\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&config.ProjectConfig{}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{cfg: &config.Config{}, projectRoot: root}
+	if err := s.reloadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.updateAuditThreshold(); got != "HIGH" {
+		t.Fatalf("threshold after reload = %q", got)
 	}
 }

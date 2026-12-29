@@ -69,7 +69,7 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 		return summary, err
 	}
 	if parsed.opts.AuditThreshold == "" {
-		parsed.opts.AuditThreshold = resolveProjectAuditThreshold(runtime.config, "")
+		parsed.opts.AuditThreshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
 	}
 	parsed.opts.AuditProjectRoot = root
 	parsed.opts.SourceFollow = runtime.skillsWalk().Follow

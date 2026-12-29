@@ -683,7 +683,7 @@ func cmdInstall(args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 	if parsed.opts.AuditThreshold == "" {
-		parsed.opts.AuditThreshold = resolveGlobalAuditPolicy(cfg, "").Threshold
+		parsed.opts.AuditThreshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 
 	parsed.opts.SourceFollow = cfg.SkillsWalk().Follow
