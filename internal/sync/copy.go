@@ -30,9 +30,6 @@ type CopyResult struct {
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
 	Warnings          []string // one per skill left out because a link in it cannot be followed
-	// holdPrune is set when a skill left out has no copy in the target. It may
-	// have been moved or renamed, and an orphan may be its only copy.
-	holdPrune bool
 }
 
 // linkError marks a skill that cannot be copied because a link in it cannot be
@@ -192,9 +189,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
 		if isLinkError(err) {
 			result.Warnings = append(result.Warnings, linkWarning(activeName, err))
-			if _, statErr := os.Stat(targetSkillPath); !isManaged || statErr != nil {
-				result.holdPrune = true
-			}
 			continue
 		}
 		if err != nil {
@@ -442,14 +436,18 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		if sources.holds(entryPath) {
 			continue // a source kept inside the target
 		}
-		if empty.Keeps(entryName) || (!force && result.keepEditedCopy(manifest, entryName, entryPath)) {
+		if empty.Keeps(entryName) {
 			continue
 		}
+		// Before the edited-copy check, whose advice to use force would not remove it.
 		if hold {
 			if info, err := os.Lstat(entryPath); err == nil && info.IsDir() {
 				result.Held = append(result.Held, entryName)
 				continue
 			}
+		}
+		if !force && result.keepEditedCopy(manifest, entryName, entryPath) {
+			continue
 		}
 		if dryRun {
 			fmt.Fprintf(DiagOutput, "[dry-run] Would remove orphan copy: %s\n", entryPath)
