@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -92,5 +94,24 @@ func TestGroupAnalyzeTargets_DifferentPaths(t *testing.T) {
 	groups := groupAnalyzeTargets([]analyzeTargetEntry{entry("claude"), entry("codex")})
 	if len(groups) != 2 {
 		t.Fatalf("got %d groups, want 2", len(groups))
+	}
+}
+
+func TestGroupAnalyzeTargets_LinkedFolder(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "claude", "mine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "claude"), filepath.Join(root, "codex")); err != nil {
+		t.Fatal(err)
+	}
+	entry := func(target string) analyzeTargetEntry {
+		return analyzeTargetEntry{Name: target, Skills: []analyzeSkillEntry{
+			{Name: "mine", path: filepath.Join(root, target, "mine")},
+		}}
+	}
+	groups := groupAnalyzeTargets([]analyzeTargetEntry{entry("claude"), entry("codex")})
+	if len(groups) != 1 {
+		t.Fatalf("got %d groups, want 1", len(groups))
 	}
 }
