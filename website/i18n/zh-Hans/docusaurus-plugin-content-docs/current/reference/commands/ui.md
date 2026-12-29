@@ -103,6 +103,8 @@ skillshare ui start --clear-cache
 | **Audit** | 对 skills 和 agents 的安全扫描，按严重程度列出 findings。[跟随的 source 链接](/docs/reference/targets/configuration#follow_source_links)无法读取时，Skills / Agents 标签页旁会标出 **扫描不完整**，以免把部分扫描误认为完整扫描；此时扫描完成后会显示警告而不是全部正常，dashboard 的 **Needs attention** 中也会列出。**Rules** 标签页按类别浏览每一条规则：可以关闭某一条、更改其严重程度、把某个严重程度应用到整个类别、选择扫描 profile（`default`、`strict`、`permissive`；选择 `strict` 会把较宽松的阻止阈值一并提高到 `HIGH`），或打开自定义 `audit-rules.yaml` 的编辑器 |
 | **Settings** | 带标签页：**General**（source 路径、sync 模式、更新检查、[内置审计规则](./audit-rules.md#builtin-rules)、审计阈值、日志保留条数，以及清理 [plugin 旧副本](./plugin.md#prune-copies)）、**Appearance**（风格、模式、语言和自定义主题编辑器）、**Backup**（target 文件夹快照、`AGENTS.md` 等文件的早期版本，以及 MCP 配置备份；参见 [`backup`](./backup.md#dashboard)）、**Log**（操作历史）、**Health**（与 [`doctor`](/docs/reference/commands/doctor) 相同的检查）、**Extensions**（同步时的文件转换；**View files** 在页面中以只读方式显示 extensions 文件夹，**Open directory** 在文件管理器中打开它）、**Files**（`config.yaml`、`.skillignore` 和 `.agentignore` 的直接编辑器；存在 `.skillignore.local` 或 `.agentignore.local` 时，因为它在该文件之后套用、可以覆盖它，编辑器会在上方显示它的规则） |
 
+点侧边栏底部的指南针按钮，会打开 **功能导览**：按页面分组的短片，说明 Skillshare 每个部分做什么。选一部就会播放；下方的进度条可以暂停或跳到其他时间点，箭头回到列表。开启减少动态效果时，短片只切换画面，不会移动。
+
 还没有内容的页面，以及不容易想象的选项（例如跟踪 repo 或添加项目），会播放一次简短的示范，点 **重播** 可以再看一次。设置页的示范要等你换了同步模式才播放。开启减少动态效果时，只显示示范的最后画面。
 
 更改列表旁的 **放弃更改** 会在确认后，将所选 Git 范围内所有已跟踪的文件和暂存区恢复至最后一次提交，并删除未跟踪的文件和文件夹。被 Git 忽略的文件、嵌套 Git 仓库、残留文件夹，以及 `root` 范围的 `config.yaml` 都会保留。此操作不会更改提交记录，也不会推送到远程仓库，且无法撤销。**试运行** 只会预览，不会更改文件。仓库必须已有第一次提交，才能放弃更改。

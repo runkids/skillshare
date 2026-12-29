@@ -53,6 +53,8 @@ The drawing is left to right in every language and hidden from screen readers, s
 
 For a list, put source and result on the same row: a highlight goes down the rows, each match opens its folder, and the result appears on its side. A row without a result says why in a few words.
 
+The films of the feature guide have their own player and rules: load `feature-guide`.
+
 ## Verification
 
 - Play it at a fifth of the speed and capture the frames; each one should make sense as a still.

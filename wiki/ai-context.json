@@ -60,6 +60,14 @@
         }
       ]
     },
+    "feature-guide": {
+      "description": "Add or change a film in the dashboard's feature guide; due with every new feature or harder screen.",
+      "sources": [
+        {
+          "path": "wiki/feature-guide.md"
+        }
+      ]
+    },
     "herdr": {
       "description": "Change the native Herdr panel, its gallery packages, or layout integration.",
       "sources": [

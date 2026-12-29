@@ -153,11 +153,7 @@ export default function TargetsPage() {
 
   return (
     <div className="animate-page-in">
-      <PageHeader
-        title={t('targets.title')}
-        subtitle={t('targets.subtitle')}
-        actions={<span data-tour="targets-grid">{addButton}</span>}
-      />
+      <PageHeader title={t('targets.title')} subtitle={t('targets.subtitle')} actions={addButton} />
 
       {isPending ? (
         <PageSkeleton />

@@ -1,5 +1,5 @@
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   LayoutDashboard,
@@ -35,7 +35,6 @@ import { TargetAgents } from './targetAgents';
 import CopyButton from './CopyButton';
 import ThemePopover from './ThemePopover';
 import LanguagePopover from './LanguagePopover';
-import { useTour } from './tour';
 import UpdateDialog from './UpdateDialog';
 import { useT } from '../i18n';
 import { shortenHome } from '../lib/paths';
@@ -105,6 +104,10 @@ function isActive(item: NavItem, pathname: string): boolean {
   );
 }
 
+// All its clips are only needed by who opens it.
+const Guide = lazy(() => import('./guide/Guide'));
+const GUIDE_SEEN = 'skillshare.guides.opened';
+
 export default function Layout() {
   const t = useT();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -130,7 +133,14 @@ export default function Layout() {
     return () => desktop.removeEventListener('change', onResize);
   }, []);
   const { isProjectMode, projectRoot } = useAppContext();
-  const { startTour } = useTour();
+  const [guide, setGuide] = useState(false);
+  const [guideNew, setGuideNew] = useState(() => !localStorage.getItem(GUIDE_SEEN));
+  const openGuide = () => {
+    // The compass moves only until it has been opened once.
+    setGuide(true);
+    localStorage.setItem(GUIDE_SEEN, '1');
+    setGuideNew(false);
+  };
   const nav = useNavigate();
   const toggleShortcuts = useCallback(() => {
     if (navigationOpen) closeNavigation();
@@ -242,7 +252,6 @@ export default function Layout() {
           <button
             type="button"
             className="ss-ib"
-            data-tour="shortcuts-btn"
             onClick={toggleShortcuts}
             aria-label={t('shortcuts.title')}
             title={t('shortcuts.title')}
@@ -252,13 +261,13 @@ export default function Layout() {
           </button>
           <button
             type="button"
-            className="ss-ib"
+            className={`ss-ib ${guideNew ? 'ss-compass-new' : ''}`}
             onClick={() => {
               if (navigationOpen) closeNavigation();
-              startTour();
+              openGuide();
             }}
-            aria-label={t('layout.tools.quickTour')}
-            title={t('layout.tools.quickTour')}
+            aria-label={t('guide.title')}
+            title={t('guide.title')}
           >
             <Compass size={16} />
           </button>
@@ -322,6 +331,11 @@ export default function Layout() {
       <ScrollToTop />
       <ShortcutHUD visible={modifierHeld && !location.pathname.startsWith('/config')} />
       <UpdateDialog />
+      {guide && (
+        <Suspense>
+          <Guide onClose={() => setGuide(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,0 +1,548 @@
+import { Bot, FileCog, FilePlus, FileText, Github, Library, Puzzle, Trash2 } from 'lucide-react';
+import { file, skill, syncButton, thenSync, turn } from './kit';
+import { button, holder, row, sheet, swap, type Story } from './story';
+
+const SOURCE = 'settings.mode.demo.from';
+
+/** Two of a repo's skills, into a folder of their own. */
+export const options: Story = {
+  beats: [900, 900, 500, 800, 500, 1500, 900, 500, 2600, 1500],
+  says: [0, 5, 8],
+  gap: 190,
+  cols: [
+    [
+      sheet(
+        'repo',
+        'acme/skills',
+        [
+          skill('code-review', { control: { kind: 'tick', press: 2 } }),
+          skill('pdf', { control: { kind: 'tick' } }),
+          skill('release', { control: { kind: 'tick', press: 4 } }),
+        ],
+        { icon: Github, w: 290 },
+      ),
+      sheet('into', 'install.url.into', [row('work', { from: 5, typed: true })], { w: 290 }),
+      button('go', 'resources.install', 7),
+    ],
+    [
+      holder(
+        'src',
+        SOURCE,
+        [skill('code-review', { from: 8, wait: 0.9 }), skill('release', { from: 8, wait: 1.1 })],
+        { inner: { name: 'work', rows: 2, from: 8 } },
+      ),
+    ],
+  ],
+  flies: [
+    { at: 8, from: 'repo.0', to: 'src.0', text: 'code-review', icon: Puzzle },
+    { at: 8, from: 'repo.2', to: 'src.1', text: 'release', icon: Puzzle, wait: 0.2 },
+  ],
+  look: { 0: '' },
+};
+
+/** The whole repo stays, with its Git history, and a pull brings what is new. */
+export const tracked: Story = {
+  beats: [1300, 900, 500, 900, 500, 2600, 1600, 900, 500, 2200, 1500],
+  says: [0, 5, 6, 7],
+  gap: 200,
+  cols: [
+    [
+      holder(
+        'repo',
+        'acme/skills',
+        [
+          skill('react'),
+          turn(6, { text: 'vue', icon: Puzzle }, { end: 'install.url.demo.new', endTone: 'warn' }),
+        ],
+        { icon: Github },
+      ),
+      sheet(
+        'opt',
+        'acme/skills',
+        [row('install.url.track', { words: true, control: { kind: 'tick', press: 2 } })],
+        { icon: Github, w: 270, until: 6 },
+      ),
+      button('go', 'install.url.installRepo', 4, { until: 6 }),
+    ],
+    [
+      holder(
+        'src',
+        SOURCE,
+        [
+          skill('react', { from: 5, wait: 0.9 }),
+          swap(
+            { text: 'vue', icon: Puzzle, from: 5, until: 9, wait: 1 },
+            {
+              text: 'vue',
+              icon: Puzzle,
+              from: 9,
+              wait: 0.9,
+              end: 'install.url.demo.new',
+              endTone: 'new',
+            },
+          ),
+        ],
+        { inner: { name: '_acme-skills', rows: 2, from: 5 }, w: 290 },
+      ),
+      button('up', 'update.row.update', 8, { from: 6 }),
+    ],
+  ],
+  links: [{ from: 'repo', to: 'src', on: 5, wait: 0.2 }],
+  flies: [
+    { at: 5, from: 'repo', to: 'src', text: 'acme/skills', icon: Github },
+    { at: 9, from: 'repo.1', to: 'src.1', text: 'vue', icon: Puzzle },
+  ],
+  look: { 0: '', 6: 'repo src up' },
+};
+
+/** New versions come in; what you changed yourself is left alone until you say so. */
+export const update: Story = {
+  beats: [1200, 900, 500, 1600, 900, 500, 2400, 1200, 500, 2500, 1500],
+  says: [0, 1, 3, 6, 7],
+  gap: 190,
+  cols: [
+    [
+      holder(
+        'repo',
+        'acme/skills',
+        [
+          skill('code-review', { end: 'install.url.demo.new' }),
+          skill('pdf', { end: 'install.url.demo.new' }),
+        ],
+        { icon: Github },
+      ),
+    ],
+    [
+      holder(
+        'mine',
+        SOURCE,
+        [
+          swap(
+            { text: 'code-review', icon: Puzzle, until: 3 },
+            {
+              text: 'code-review',
+              icon: Puzzle,
+              from: 3,
+              until: 6,
+              end: 'update.check.updateAvailable',
+            },
+            {
+              text: 'code-review',
+              icon: Puzzle,
+              from: 6,
+              wait: 0.9,
+              end: 'update.status.updated',
+              endTone: 'new',
+            },
+          ),
+          swap(
+            {
+              text: 'pdf',
+              icon: Puzzle,
+              until: 3,
+              end: 'settings.mode.demo.edited',
+              endTone: 'warn',
+            },
+            {
+              text: 'pdf',
+              icon: Puzzle,
+              from: 3,
+              until: 6,
+              end: 'update.check.dirty',
+              endTone: 'warn',
+            },
+            {
+              text: 'pdf',
+              icon: Puzzle,
+              from: 6,
+              until: 9,
+              wait: 0.5,
+              end: 'update.status.skipped',
+              endTone: 'warn',
+            },
+            {
+              text: 'pdf',
+              icon: Puzzle,
+              from: 9,
+              wait: 0.9,
+              end: 'guide.demo.both',
+              endTone: 'new',
+            },
+          ),
+        ],
+        { w: 340 },
+      ),
+      button('go', 'update.tab.checkNow', 2, {
+        next: [
+          { from: 3, name: 'update.row.update', press: 5 },
+          { from: 7, name: 'update.updating.merge', press: 8 },
+        ],
+      }),
+    ],
+  ],
+  flies: [
+    { at: 6, from: 'repo.0', to: 'mine.0', text: 'code-review', icon: Puzzle },
+    { at: 9, from: 'repo.1', to: 'mine.1', text: 'pdf', icon: Puzzle },
+  ],
+  look: { 0: '' },
+};
+
+/** A hub lists skills; one press installs one into the source. */
+export const hub: Story = {
+  beats: [2000, 1000, 1000, 500, 2600, 1500],
+  says: [0, 1, 4],
+  gap: 190,
+  cols: [
+    [
+      sheet(
+        'list',
+        'Skillshare Hub',
+        [
+          skill('code-review'),
+          {
+            says: [
+              { text: 'pdf', icon: Puzzle, until: 4 },
+              {
+                text: 'pdf',
+                icon: Puzzle,
+                from: 4,
+                wait: 0.9,
+                end: 'hubs.browse.installed',
+                endTone: 'new',
+              },
+            ],
+            control: { kind: 'go', label: 'hubs.browse.install', from: 0, press: 3 },
+          },
+          skill('release'),
+          skill('changelog'),
+        ],
+        { icon: Library, w: 320 },
+      ),
+    ],
+    [holder('src', SOURCE, [skill('pdf', { from: 4, wait: 0.9 })])],
+  ],
+  flies: [{ at: 4, from: 'list.1', to: 'src.0', text: 'pdf', icon: Puzzle }],
+  look: { 0: '' },
+};
+
+/** Saved once, a change is in every linked tool; a copy waits for the next sync. */
+export const edit: Story = {
+  beats: [900, 1700, 900, 500, 2600, 1600, 500, 1900, 1400],
+  says: [0, 4, 5],
+  gap: 190,
+  cols: [
+    [
+      sheet(
+        'md',
+        'SKILL.md',
+        [
+          row('name: code-review'),
+          row('extras.demo.own1', { words: true, from: 1, typed: true, tone: 'new' }),
+        ],
+        { icon: FileText, w: 300 },
+      ),
+      button('go', 'common.save', 3, thenSync(5, 6)),
+    ],
+    ['claude', 'codex', 'cursor'].map((id, i) =>
+      sheet(
+        id,
+        ['Claude', 'Codex', 'Cursor'][i],
+        [
+          i < 2
+            ? row('extras.demo.own1', { words: true, from: 4, wait: 0.4, tone: 'new' })
+            : swap(
+                {
+                  text: 'settings.mode.demo.stale',
+                  words: true,
+                  from: 4,
+                  until: 7,
+                  wait: 0.6,
+                  tone: 'dim',
+                },
+                { text: 'extras.demo.own1', words: true, from: 7, wait: 0.4, tone: 'new' },
+              ),
+        ],
+        { tool: id, w: 280, end: i < 2 ? 'settings.mode.demo.link' : 'settings.mode.demo.copy' },
+      ),
+    ),
+  ],
+  links: [
+    { from: 'md', to: 'claude', on: 0 },
+    { from: 'md', to: 'codex', on: 0 },
+  ],
+  look: { 0: '' },
+};
+
+/** Off, a skill stays in the source, and the next sync takes it out of the tools. */
+export const disable: Story = {
+  beats: [1300, 1000, 500, 1300, 1000, 500, 2300, 2400],
+  says: [0, 5, 7],
+  gap: 200,
+  cols: [
+    [
+      holder(
+        'src',
+        SOURCE,
+        [
+          skill('code-review'),
+          {
+            ...turn(3, { text: 'pdf', icon: Puzzle }, { tone: 'dim' }),
+            control: { kind: 'switch', on: true, press: 2 },
+          },
+        ],
+        { w: 290 },
+      ),
+      syncButton(5),
+    ],
+    [
+      sheet('claude', 'Claude', [skill('code-review'), skill('pdf', { until: 6 })], {
+        tool: 'claude',
+        w: 280,
+      }),
+    ],
+  ],
+  links: [
+    { from: 'src.0', to: 'claude.0', on: 0 },
+    { from: 'src.1', to: 'claude.1', on: 0, until: 6 },
+  ],
+  look: { 0: '' },
+};
+
+/** Uninstalled, a skill goes to the trash, and comes back from there. */
+export const uninstall: Story = {
+  beats: [1100, 1000, 500, 2300, 1500, 1000, 500, 2200, 1400],
+  says: [0, 3, 4],
+  gap: 190,
+  cols: [
+    [
+      holder(
+        'src',
+        SOURCE,
+        [
+          skill('code-review'),
+          {
+            says: [
+              { text: 'pdf', icon: Puzzle, until: 3 },
+              { text: 'pdf', icon: Puzzle, from: 7, wait: 0.9 },
+            ],
+            control: { kind: 'go', label: 'resources.contextMenu.uninstall', from: 0, press: 2 },
+          },
+        ],
+        { w: 300 },
+      ),
+    ],
+    [
+      holder(
+        'bin',
+        'trash.title',
+        [
+          {
+            says: [{ text: 'pdf', icon: Puzzle, from: 3, until: 7, wait: 0.9 }],
+            control: { kind: 'go', label: 'trash.actions.restore', from: 4, press: 6 },
+          },
+        ],
+        { icon: Trash2, end: 'guide.demo.days', w: 300 },
+      ),
+    ],
+  ],
+  flies: [
+    { at: 3, from: 'src.1', to: 'bin.0', text: 'pdf', icon: Puzzle },
+    { at: 7, from: 'bin.0', to: 'src.1', text: 'pdf', icon: Puzzle },
+  ],
+  look: { 0: '' },
+};
+
+const PROMPTS = 'claude-prompts';
+/** The skill says itself which tools it is for; the others lose it on the next sync. */
+export const skillTargets: Story = {
+  beats: [2300, 900, 1500, 900, 900, 500, 2600, 1700],
+  says: [0, 1, 6, 7],
+  gap: 190,
+  cols: [
+    [
+      sheet(
+        'file',
+        'SKILL.md',
+        [
+          row(`name: ${PROMPTS}`),
+          row('metadata:', { from: 1, typed: true }),
+          row('targets: [claude]', { from: 2, typed: true, tone: 'new', indent: 1 }),
+        ],
+        { icon: FileText, w: 300 },
+      ),
+      button('go', 'common.save', 3, thenSync(4, 5)),
+    ],
+    [
+      sheet('claude', 'Claude', [skill(PROMPTS)], { tool: 'claude', w: 270 }),
+      sheet('codex', 'Codex', [skill(PROMPTS, { until: 6 })], { tool: 'codex', w: 270 }),
+      sheet('cursor', 'Cursor', [skill(PROMPTS, { until: 6 })], { tool: 'cursor', w: 270 }),
+    ],
+  ],
+  links: [
+    { from: 'file', to: 'claude', on: 0 },
+    { from: 'file', to: 'codex', on: 0, until: 6 },
+    { from: 'file', to: 'cursor', on: 0, until: 6 },
+  ],
+  look: { 0: '' },
+};
+
+/** An agent is one file; it has a source of its own and goes to the tools that take agents. */
+export const installAgent: Story = {
+  beats: [1300, 900, 500, 2400, 900, 500, 2300, 1500],
+  says: [0, 3, 5],
+  gap: 110,
+  cols: [
+    [
+      sheet('repo', 'acme/agents', [file('reviewer.md', { control: { kind: 'tick', on: true } })], {
+        icon: Github,
+        w: 250,
+      }),
+      button('go', 'resources.install', 2, thenSync(4, 5)),
+    ],
+    [
+      holder('src', 'layout.nav.agents', [file('reviewer.md', { from: 3, wait: 0.9 })], {
+        icon: Bot,
+        w: 250,
+      }),
+    ],
+    [
+      sheet('claude', 'Claude', [file('reviewer.md', { from: 6, wait: 0.5 })], {
+        tool: 'claude',
+        w: 240,
+      }),
+      sheet('cursor', 'Cursor', [file('reviewer.md', { from: 6, wait: 0.65 })], {
+        tool: 'cursor',
+        w: 240,
+      }),
+    ],
+  ],
+  links: [
+    { from: 'src.0', to: 'claude.0', on: 6 },
+    { from: 'src.0', to: 'cursor.0', on: 6, wait: 0.15 },
+  ],
+  flies: [{ at: 3, from: 'repo.0', to: 'src.0', text: 'reviewer.md', icon: FileText }],
+  look: { 0: '' },
+};
+
+const TAKES = [
+  ['claude', 'Claude'],
+  ['cursor', 'Cursor'],
+  ['opencode', 'OpenCode'],
+];
+/** Tools with a folder for agents get them; the others go without. */
+export const agentSupport: Story = {
+  beats: [1800, 2600, 2600, 2600, 1400],
+  says: [0, 1, 2, 3],
+  gap: 200,
+  cols: [
+    [holder('src', 'layout.nav.agents', [file('reviewer.md'), file('writer.md')], { icon: Bot })],
+    [
+      ...TAKES.map(([id, name], i) =>
+        sheet(
+          id,
+          name,
+          [row('reviewer.md, writer.md', { icon: FileText, from: 1, wait: 0.5 + i * 0.12 })],
+          { tool: id, w: 290 },
+        ),
+      ),
+      sheet(
+        'codex',
+        'Codex',
+        [
+          swap(
+            { text: 'guide.demo.needsToml', words: true, from: 2, until: 3, tone: 'dim' },
+            { text: 'reviewer.toml, writer.toml', icon: FileText, from: 3, wait: 0.5 },
+          ),
+        ],
+        { tool: 'codex', w: 290 },
+      ),
+    ],
+  ],
+  links: TAKES.map(([to], i) => ({ from: 'src', to, on: 1, wait: 0.1 + i * 0.12 })),
+  look: { 0: '' },
+};
+
+/** Codex reads another format, so a small program rewrites each file on the way there. */
+export const agentConvert: Story = {
+  beats: [2200, 2300, 500, 3300, 1500],
+  says: [0, 1, 3, 4],
+  gap: 110,
+  cols: [
+    [
+      sheet('src', 'reviewer.md', [row('name: reviewer'), row('description: …')], {
+        icon: Bot,
+        w: 240,
+      }),
+      syncButton(2),
+    ],
+    [
+      sheet('ext', 'codex-agents', [row('.md → .toml')], {
+        icon: FileCog,
+        end: 'Extension',
+        w: 250,
+        from: 1,
+      }),
+    ],
+    [
+      sheet(
+        'codex',
+        'Codex',
+        [
+          file('reviewer.toml', { from: 3, wait: 1.4 }),
+          row('name = "reviewer"', { from: 3, wait: 1.5, tone: 'new' }),
+          row('description = "…"', { from: 3, wait: 1.6, tone: 'new' }),
+        ],
+        { tool: 'codex', w: 250 },
+      ),
+    ],
+  ],
+  flies: [
+    { at: 3, from: 'src', to: 'ext', text: 'reviewer.md', icon: FileText },
+    { at: 3, from: 'ext', to: 'codex.0', text: 'reviewer.toml', icon: FileText, wait: 0.8 },
+  ],
+  look: { 0: '' },
+};
+
+/** A name and a pattern make a SKILL.md to go on from. */
+export const newSkill: Story = {
+  beats: [900, 1900, 900, 500, 2600, 2400, 900, 500, 2400, 1400],
+  says: [0, 4, 5, 8],
+  gap: 120,
+  cols: [
+    [
+      sheet(
+        'form',
+        'newSkill.title',
+        [
+          row('weekly-report', { icon: Puzzle, from: 1, typed: true }),
+          row('Generator', { words: true, control: { kind: 'radio', on: true } }),
+          row('Reviewer', { words: true, control: { kind: 'radio' } }),
+        ],
+        { icon: FilePlus, w: 260 },
+      ),
+      button('go', 'newSkill.createSkill', 3, thenSync(6, 7)),
+    ],
+    [
+      sheet(
+        'file',
+        'SKILL.md',
+        [
+          row('name: weekly-report', { from: 4, wait: 0.4 }),
+          row('description: …', { from: 4, wait: 0.55 }),
+          row('guide.demo.report', { words: true, from: 5, typed: true, tone: 'new' }),
+        ],
+        { icon: FileText, from: 4, w: 280 },
+      ),
+    ],
+    ['claude', 'codex'].map((id, i) =>
+      sheet(
+        id,
+        ['Claude', 'Codex'][i],
+        [skill('weekly-report', { from: 8, wait: 0.5 + i * 0.15 })],
+        { tool: id, w: 240 },
+      ),
+    ),
+  ],
+  links: ['claude', 'codex'].map((to, i) => ({ from: 'file', to, on: 8, wait: i * 0.15 })),
+  look: { 0: '' },
+};

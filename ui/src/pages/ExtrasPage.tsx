@@ -111,12 +111,10 @@ export default function ExtrasPage() {
                   {t('extras.map.title')}
                 </Button>
               )}
-              <span data-tour="extras-list">
-                <Button variant="primary" onClick={() => setShowAdd(true)}>
-                  <Plus size={15} />
-                  {t('extras.addExtra')}
-                </Button>
-              </span>
+              <Button variant="primary" onClick={() => setShowAdd(true)}>
+                <Plus size={15} />
+                {t('extras.addExtra')}
+              </Button>
             </>
           ) : tab === 'instructions' ? (
             <Button variant="primary" onClick={() => setCreatingShared(true)}>

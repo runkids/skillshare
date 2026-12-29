@@ -308,7 +308,7 @@ export default function GitSyncPage() {
     <div className="animate-page-in">
       {header(
         status.isRepo && (
-          <span data-tour="git-actions" className="flex flex-wrap items-center gap-2.5">
+          <span className="flex flex-wrap items-center gap-2.5">
             {status.hasRemote && !status.isDirty && status.ahead > 0 && status.behind === 0 && (
               <Button
                 variant="secondary"

@@ -16,6 +16,7 @@
 @import './styles/map.css';
 @import './styles/timeline.css';
 @import './styles/explain.css';
+@import './styles/guide.css';
 @import './styles/misc.css';
 @import './styles/theme-editor.css';
 @import './styles/code.css';
@@ -109,11 +110,6 @@ html.theme-transitioning :is(.ss-box, .ss-list, .ss-btn, .ss-tag, .ss-inp, .ss-d
     box-shadow 0.2s ease,
     color 0.2s ease,
     border-radius 0.2s ease;
-}
-
-/* Promote toast above the tour overlay */
-.tour-active [data-toast-container] {
-  z-index: 80 !important;
 }
 
 /* Scrollbar styling */

@@ -1669,11 +1669,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 </Link>
               )}
               <span className="ss-btnpair">
-                <Button
-                  variant="primary"
-                  data-tour="install-button"
-                  onClick={() => setInstall('url')}
-                >
+                <Button variant="primary" onClick={() => setInstall('url')}>
                   <Download size={15} />
                   {t('resources.install')}
                 </Button>
@@ -1696,7 +1692,6 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       <Tabs
         className="overflow-x-auto overflow-y-hidden"
         aria-label={t(isAgent ? 'layout.nav.agents' : 'layout.nav.skills')}
-        data-tour="skills-view"
       >
         {(
           [

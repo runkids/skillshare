@@ -254,7 +254,7 @@ export default function AuditPage() {
     <div className="ss-wrap animate-page-in">
       {header}
 
-      <Tabs slideKey="audit" aria-label={t('audit.header.title')} data-tour="audit-summary">
+      <Tabs slideKey="audit" aria-label={t('audit.header.title')}>
         <TabLink to="/audit" on count={findingCount > 0 ? findingCount : undefined}>
           {t('audit.tab.findings')}
         </TabLink>
