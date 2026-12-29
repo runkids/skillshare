@@ -27,7 +27,7 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 		if skill.variantRouting || selected[skill.RelPath] {
 			targets = nil
 		}
-		status, reason := ClassifySkillForTarget(skill.FlatName, targets, name, sc.Include, sc.Exclude)
+		status, reason := ClassifySkillForTarget(skill.FlatName, targets, name, sc.Include, sc.Exclude, false, sc.ProjectScope)
 		if status == "synced" && !selected[skill.RelPath] {
 			if warning, ok := selection.Skipped[skill.RelPath]; ok {
 				status, reason = "skipped", warning
@@ -50,12 +50,12 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 //   - "excluded": skill matched an exclude pattern (reason = the pattern)
 //   - "not_included": include patterns exist but skill matched none
 //   - "skill_target_mismatch": SKILL.md targets field excludes this target (reason = declared targets)
-func ClassifySkillForTarget(flatName string, skillTargets []string, targetName string, include, exclude []string) (status, reason string) {
+func ClassifySkillForTarget(flatName string, skillTargets []string, targetName string, include, exclude []string, agents, project bool) (status, reason string) {
 	// 1. Check SKILL.md targets field first
 	if skillTargets != nil {
 		matched := false
 		for _, t := range skillTargets {
-			if config.MatchesTargetName(t, targetName) {
+			if config.MatchesTargetName(t, targetName, agents, project) {
 				matched = true
 				break
 			}

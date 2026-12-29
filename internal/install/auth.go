@@ -294,7 +294,8 @@ func sanitizeTokens(text string) string {
 // password cannot hide it while an "@" in the path stays. A source without a
 // scheme, such as "user:token@host/owner/repo", is cloned over HTTPS (see
 // expandGitHubShorthand) and redacted as such; scp-style URLs and local paths
-// come back unchanged.
+// come back unchanged. So does the login of an SSH URL without a password: it
+// is no secret, and advice such as "ssh -T git@host" needs it.
 func RedactRepoURL(repoURL string) (string, *strings.Replacer) {
 	scheme, rest, ok := strings.Cut(repoURL, "://")
 	if !ok {
@@ -309,7 +310,8 @@ func RedactRepoURL(repoURL string) (string, *strings.Replacer) {
 	if i := strings.IndexByte(rest, '/'); i >= 0 {
 		host, path = rest[:i], rest[i:]
 	}
-	if at := strings.LastIndex(host, "@"); at > 0 {
+	at := strings.LastIndex(host, "@")
+	if at > 0 && !(strings.HasSuffix(scheme, "ssh") && !strings.Contains(host[:at], ":")) {
 		userinfo := host[:at]
 		host = host[at+1:]
 		pairs = append(pairs, userinfo+"@", "")

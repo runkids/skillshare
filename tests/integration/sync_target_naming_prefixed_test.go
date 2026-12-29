@@ -620,11 +620,12 @@ targets:
 }
 
 // A merge-made link renamed by a copy-mode migration points at the source,
-// so the rename has no file changes to show, and a dry run copies to the new name.
-func TestDiff_RenamedMergeLinkShowsNoFileChanges(t *testing.T) {
+// so only the name: rewrite shows as a file change, and a dry run copies to the
+// new name.
+func TestDiff_RenamedMergeLinkShowsOnlyNameChange(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Emil"})
+	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Emil", "notes.md": "same"})
 	targetPath := sb.CreateTarget("claude")
 	writeNamingConfig(sb, targetPath, "flat", "merge")
 	sb.RunCLI("sync").AssertSuccess(t)
@@ -633,12 +634,73 @@ func TestDiff_RenamedMergeLinkShowsNoFileChanges(t *testing.T) {
 	result := sb.RunCLI("diff", "--no-tui")
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "Renamed", "emil-design-prototype")
-	result.AssertOutputNotContains(t, "bytes")
+	// The link stands for its folder: only the name: rewrite is a change.
+	result.AssertOutputContains(t, "~ SKILL.md (30 → 42 bytes)")
+	if n := strings.Count(result.Stdout, " bytes)"); n != 1 {
+		t.Errorf("expected only SKILL.md to change, got %d files:\n%s", n, result.Stdout)
+	}
 
 	dryRun := sb.RunCLI("sync", "--dry-run")
 	dryRun.AssertSuccess(t)
-	dryRun.AssertAnyOutputContains(t, "-> "+filepath.Join(targetPath, "emil-design-prototype"))
+	source := filepath.Join(sb.SourcePath, "_emil-design", "skills", "prototype")
+	dryRun.AssertAnyOutputContains(t, "Would copy: "+source+" -> "+filepath.Join(targetPath, "emil-design-prototype")+"\n")
 	if out := dryRun.Stdout + dryRun.Stderr; strings.Contains(out, "-> "+filepath.Join(targetPath, "_emil-design__skills__prototype")+"\n") {
 		t.Errorf("dry run copies to the old name:\n%s", out)
 	}
+}
+
+func TestSync_TargetNamingPrefixedToFlat_DifferentFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "---\nname: diary\ndescription: Notes\n---\n"})
+	target := sb.CreateTarget("claude")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	assertEntries(t, sb, target, "diary")
+
+	writeNamingConfig(sb, target, "flat", "copy")
+	for cmd, want := range map[string]string{"status": "1 copied", "doctor": "1 managed"} {
+		result := sb.RunCLI(cmd)
+		result.AssertOutputContains(t, want)
+		result.AssertOutputNotContains(t, "not synced")
+	}
+	sb.RunCLI("sync", "--dry-run").AssertAnyOutputContains(t, "diary -> notes")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := filterVisible(sb.ListDir(target)); strings.Join(got, ",") != "notes" {
+		t.Fatalf("target entries = %v, want only notes", got)
+	}
+}
+
+func TestSync_TargetNamingPrefixedToFlatOutsideRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateNestedSkill("red/notes", map[string]string{"SKILL.md": "---\nname: notes\ndescription: Notes\n---\n# Notes"})
+	target := sb.CreateTarget("claude")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	assertEntries(t, sb, target, "notes")
+
+	writeNamingConfig(sb, target, "flat", "copy")
+	preview := sb.RunCLI("sync", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "Would rename managed target entry: notes -> red__notes")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := filterVisible(sb.ListDir(target)); len(got) != 1 || got[0] != "red__notes" {
+		t.Fatalf("after flat: entries = %v, want only red__notes", got)
+	}
+}
+
+func TestSync_TrackedRootsSharedNameAdvice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, repo := range []string{"_tools", "_extras"} {
+		dir := sb.CreateSkill(repo, map[string]string{"SKILL.md": "---\nname: pr\n---\n# PR"})
+		sb.WriteFile(filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/main\n")
+	}
+	writeNamingConfig(sb, sb.CreateTarget("claude"), "standard", "merge")
+	result := sb.RunCLI("sync")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "include/exclude filters")
+	result.AssertOutputContains(t, "prefixed naming in copy mode")
+	result.AssertOutputNotContains(t, "Rename one of them")
 }

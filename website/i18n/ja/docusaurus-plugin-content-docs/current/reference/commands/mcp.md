@@ -47,7 +47,7 @@ skillshare sync --all
 | `--file PATH` | ネイティブの JSON/JSONC、TOML、または Goose/Hermes の YAML。`.toml` はデフォルトで Codex とみなされ、他のフォーマットはその MCP セクションから検出される。明示的な方言を指定するには `--from` を使う |
 | `--sync` | 保存して同期する。非インタラクティブな add/import/remove ではそうしない限り保存のみ |
 | `--keep-files` | `remove` と併用: サーバーの管理をやめ、Agent のエントリはそのまま残す。`--sync` とは併用できない。[下記](#stop-managing-a-server)を参照 |
-| `--replace` | add/import 中に既存の source 定義を明示的に置き換える。import では、インポート元クライアントのエントリが異なる場合にそれも書き換える |
+| `--replace` | add/import 時に既存の定義を置換します。インポート元のクライアントは対象に含まれる場合のみ書き換えます。 |
 | `--dry-run`, `-n` | 保存もネイティブ設定への書き込みも行わずにプレビュー |
 | `--json` | 構造化出力。sync/preview のレポートには name、path、action が含まれ、サーバーの値は含まれない |
 | `--no-dns` | `check` で使用。リモートサーバーのホスト名の名前解決をスキップする。[下記](#check-servers-before-an-agent-starts-them)を参照 |
@@ -64,6 +64,8 @@ skillshare sync --all
 | `--global`, `-g` | global の Skillshare 設定を使う |
 | `--project`, `-p` | project の Skillshare 設定を使う |
 
+名前を指定した `mcp import --replace` では `--target` が優先されます。指定しなければ `[]` を含む既存の対象を保持します。未設定なら既定値または共有先のプロジェクトに従い、どちらもない場合のみ `--from` を使います。
+
 サブコマンドを指定しない場合、`mcp` はインタラクティブなターミナルで検索可能なマネージャーを開くか、非インタラクティブモードではステータスを表示します。名前を指定しない非インタラクティブなインポートは、解析済みの候補を選択のために一覧表示し、保存は行いません。候補にはポータブルな定義が含まれ、認識可能な secret は参照に変換されます。Agent 固有のフィールドはその Agent の [`options`](#agent-options) に入ります。`options` に保持できないフィールドは警告として一覧表示され除外されます。無効化されたサーバーと非対応のトランスポートは候補をブロックします。`restore` は適用前に必ず再度プレビューします。適用せずに確認するには `--dry-run` を使ってください。
 
 `--pi-extension`、`--pi-options-prune`、`--direct-tools` は 0.23.0 で削除され、現在は代わりに何を使うべきかを示すメッセージとともに失敗します。[0.22 からの Pi のアップグレード](#pi-migration)を参照してください。
@@ -78,6 +80,8 @@ skillshare sync --all
 `mcp edit`、`mcp remove`、`mcp restore` は、name またはバックアップ ID が省略された場合に選択メニューを提供します。エディタは command/URL、引数、環境変数、HTTP ヘッダー、bearer-token の環境変数参照、受け取り側の target、[ツールポリシー](#tool-policy)（**ツール**）をカバーします。引数は 1 行につき 1 つのリテラル引数、または JSON 配列で受け付けます。トランスポートを切り替えると、新しい接続タイプに適用されないフィールドはクリアされます。
 
 Add、edit、remove、import では、**Save and sync** または **Save only** の前にプレビューが表示されます。Remove には **Stop managing** もあり、`--keep-files` と同じ動作です。Escape で保留中のドラフトをキャンセルできます。Restore は Agent のエントリへの変更をプレビューし確認しますが、source 定義自体は書き換えません。
+
+複数のサーバーが削除済みのアカウントを参照している場合は、`mcp edit` または `mcp remove` で一つずつ修正します。最後の参照を修正すると **Save and sync** を選択できます。
 
 サーバー名を指定しないインポートは複数選択に対応しています。無効な候補はスキップされます。既存の source 名は `--replace` を指定しない限りスキップされます。バッチに対しては、互換性のある受け取り側クライアントを 1 セット選択してください。バッチ全体が検証された後、source は一度だけ保存されます。その後のネイティブファイル I/O 失敗については、既存の復旧動作が維持されます。
 
@@ -173,11 +177,11 @@ skillshare mcp edit docs --target claude   # 元に戻す
   そのリストも空であれば拒否されます。ダッシュボードでは、
   サーバーの行を展開して **デフォルトのターゲットに戻す** を押すと、独自のリスト（空でも）が削除されます。従うデフォルトがある場合にのみ表示され、
   選んだプロジェクトだけで読み込むサーバーは各プロジェクトのターゲットに従うため表示されません。編集ダイアログでは **Target** の横に
-  **デフォルトを使用** または **カスタム** と表示され、同じリンクがあります。行、ダイアログ、または Agent の **MCP** タブを開いている間は、
+  **デフォルトのターゲットを使用** または **カスタム** と表示され、同じリンクがあります。行、ダイアログ、または Agent の **MCP** タブを開いている間は、
   デフォルトに従うサーバーの Agent のチェックを外して付け直しても、デフォルトに従い続けます。
 - `none` はクライアントと組み合わせられません。
 - ターミナルの選択メニューでは、クライアントを何も選択せずに確定します。ダッシュボードでは、
-  すべてのクライアントのチェックを外します。サーバーには **Agent に同期しない** のタグが付きます。
+  すべてのクライアントのチェックを外します。サーバーの名前の下に **どの Agent にも同期していません** と表示されます。
 - project のサーバーでも、`mcp.projects` 配下のサーバーでも同じように動作します。
 - `disabled` エントリには引き続き少なくとも 1 つのクライアントが必要です。どこかでサーバーを
   オフにする必要があるためです。
@@ -223,7 +227,7 @@ OpenClaw は `openclaw.json` の `mcp.servers` にサーバーを保持します
 
 JSON エントリは、そのファイル自体のインデントに合わせて 1 行に 1 フィールドで書き込まれます。Skillshare が所有しているにもかかわらず 1 行にまとまっているエントリは `update` として報告され、改めてレイアウトされて書き込まれます。Skillshare が所有していないエントリや、手動でフォーマットされたエントリは、そのレイアウトを保持します。
 
-ダッシュボードは、現在の scope とホストのプラットフォームで利用可能な送信先のみを提供します。各サーバーは 1 行として表示され、右側のカウントボタンに送信先のクライアントのロゴが並びます。このボタンからそのサーバーの全クライアント一覧を開けます。デフォルトに従うサーバーでは、カウントの代わりに **デフォルトを使用** と表示されます。Global 専用のクライアントは project mode では選択できません。
+ダッシュボードは、現在の scope とホストのプラットフォームで利用可能な送信先のみを提供します。各サーバーは 1 行として表示され、右側のカウントボタンに送信先のクライアントのロゴが並びます。このボタンからそのサーバーの全クライアント一覧を開けます。**デフォルトのターゲット** に従うサーバーでは、名前の下にそう表示されます。Global 専用のクライアントは project mode では選択できません。
 右側の **Sync** ボックスには、まだ書き込まれていない変更が一覧表示されます。クライアントにチェックを入れるだけでは source のみが編集されます。**Sync MCP** はそれらの変更を一覧表示し、確認後に MCP の設定ファイルだけを書き込み、それぞれのバックアップを保存します。同じボックスの区切り線の下では、サーバーがあれば **チェック** で[サーバーをチェック](#check-servers-before-an-agent-starts-them)でき、**バックアップと復元** でそれらのバックアップを参照できます。その下の **Agents** には、このマシン上で検出されたクライアントが一覧表示されます。クライアントの MCP ファイルが存在するか、そのクライアントが設定を保存するフォルダが存在すれば「検出済み」と見なされるため、MCP ファイルがまだない新規インストールでも表示されます。project mode では、project が MCP ファイルを持っているか、そのクライアントが global で検出されている場合に一覧表示されます。検出された各クライアントには MCP ファイル名が表示され、**Copy path** でフルパスをコピーできます。ファイルが存在すると、**View file** でページ内に読み取り専用で表示できます。WSL が Windows から切り離されているなど、ダッシュボードを実行しているマシンで何も開けない場合でも使えます。1 MB を超えるファイルは表示されません。**Open in editor** で skill の **Open in editor** と同じエディターで開けます。ダッシュボードには表示先のターミナルがないため、`$VISUAL` や `$EDITOR` に nano や vim などの一般的なターミナルエディターが設定されていても使われません。WSL では、GUI エディターが見つからない場合、Windows がそのファイルに関連付けられたプログラムで開きます。**Open folder** はファイルを含むフォルダを、クライアントがまだファイルを書いていなければ存在する最も近いフォルダを、ファイルマネージャー（Finder、Windows と WSL ではエクスプローラー、Linux では既定のハンドラー）で開くので、`$EDITOR` を設定しなくても好きなプログラムでファイルを開けます。どちらもダッシュボードを実行しているマシン上で起動し、ファイルにはトークンが含まれていることがあるため、これらのボタンと **View file** はブラウザも同じマシン上（`localhost` または SSH ポートフォワーディング経由）で開いているときだけ表示され、LAN アドレスやリバースプロキシ経由では表示されません。
 
 追加のクライアント詳細:
@@ -424,6 +428,8 @@ skillshare sync mcp
 
 ## global config から複数の project を管理する {#manage-several-projects-from-the-global-config}
 
+`mcp.projects` にあるフォルダーが存在しない場合、同期時にパスを含む警告を表示し、フォルダーを作成せずにスキップします。他のプロジェクトとグローバル項目は引き続き同期します。フォルダーが元の場所に戻ると、その項目の管理を再開します。
+
 project mode では、各 project の MCP 設定をその project の `.skillshare/config.yaml` に保持し、
 そのフォルダー内から sync します。すべての project を 1 か所で管理したい場合は、**global** config の
 `mcp.projects` の下に project フォルダーを列挙してください。そうすれば、どこからでも `skillshare sync mcp` を
@@ -617,9 +623,9 @@ global mode では、ダッシュボードに **プロジェクト** ページ�
   **Only in this project** には、その project にのみ存在するサーバーが並びます。
 - MCP ページでは、サーバーのダイアログに **Loads in** があり、**Every project** または
   **Chosen projects** を選べます。共有サーバーがあると一覧は **Global** と **Only in chosen projects** に分かれ、共有サーバーの行には **N projects** と表示されます。その行を展開するか、ダイアログで **Chosen projects** を選ぶと、`mcp.projects` のルートごとにチェックボックスが並びます。**Save** はチェックを入れた、または外したすべてのルートの `use` に名前を一度に追加・削除します。**Add folder…** はまだ一覧にないルートを追加します。そのルートには独自の `targets` がないため、`mcp.targets` が使われます。同じ名前のサーバーを独自に定義しているルートには、**Has its own** とその名前が表示されます。各ルートの矢印はその project の **MCP** タブを開きます。ただし、チェックが保存または破棄されるまで（ダイアログではほかの項目も含めて）待機します。
-- 共有サーバーを使う project は、その設定の一部を [override](#override-a-shared-server) できます。MCP ページで行を展開すると、そのサーバーを使う各 project の override が表示されます。override がなく Pi の tool exposure を継承している場合は、それが表示されます。各行には **Override** または **Edit override** があり、行のヘッダーには override の数が表示されます。サーバーのダイアログの project 一覧にも同じ内容が表示されますが、ボタンはありません。project の **MCP** タブでは、override したサーバーに **Overridden** タグが付き、その下の 1 行に project が変更する内容が表示され、鉛筆ボタンで同じダイアログが開きます。ダイアログでは接続を読み取り専用で表示し、Agents、**Pi tool exposure**（Pi だけが読みます。情報アイコンにもそう書かれています）、tool policy を設定できます。どれも値を選ぶまでは MCP ページに従い、**Reset to default** で 1 つずつ元に戻せます。保存すると root の override が置き換えられますが、ダイアログに表示されない設定（ほかの `piOptions` や `options` など）は保持されます。共有サーバーが Pi の `toolExposure` を設定している場合、Pi は tool policy を併用できないため、ツールは固定されます。
+- 共有サーバーを使う project は、その設定の一部を [override](#override-a-shared-server) できます。MCP ページで行を展開すると、そのサーバーを使う各 project の override が表示されます。override がなく Pi がツールを使う方法を継承している場合は、それが表示されます。各行には **Override** または **Edit override** があり、行のヘッダーには override の数が表示されます。サーバーのダイアログの project 一覧にも同じ内容が表示されますが、ボタンはありません。project の **MCP** タブでは、override したサーバーに **Overridden** タグが付き、その下の 1 行に project が変更する内容が表示され、鉛筆ボタンで同じダイアログが開きます。ダイアログでは接続を読み取り専用で表示し、Agents、**Pi がこの MCP のツールを使う方法**（Pi だけが読みます。情報アイコンにもそう書かれています）、tool policy を設定できます。どれも値を選ぶまでは MCP ページに従い、**Reset to default** で 1 つずつ元に戻せます。保存すると root の override が置き換えられますが、ダイアログに表示されない設定（ほかの `piOptions` や `options` など）は保持されます。共有サーバーが Pi の `toolExposure` を設定している場合、Pi は tool policy を併用できないため、ツールは固定されます。
 - Pi がその project で読み込む global サーバーにも、project の **MCP** タブに同じ鉛筆ボタンが表示され、
-  [Pi の exposure の override](#override-a-global-server) を設定できます。そのダイアログには **Pi tool exposure** だけが表示されます。
+  [Pi の exposure の override](#override-a-global-server) を設定できます。そのダイアログには **Pi がこの MCP のツールを使う方法** だけが表示されます。
   MCP ページでは、そのサーバーの行にこうした override の数と、各 project とその変更内容が表示され、project のリンクからその **MCP** タブを開けます。
 - オフになっているサーバーには、オフになっている Agent のロゴが表示されます。オンのサーバーには読み込まれる Agent が表示され、
   同じ名前の project サーバーに置き換えられている場合は何も表示されません。project の Agent の中に
@@ -630,7 +636,7 @@ global mode では、ダッシュボードに **プロジェクト** ページ�
 - タブの Sync ボックスにある **Sync MCP** は MCP の計画全体を書き込み、そのうち何件の変更がこの project の外に
   あるかを表示します。project ページの上部にある **Sync project** は、この project の skills、agents、extras、MCP だけを
   書き込みます。
-- MCP ページの一番下にある **デフォルト** では、`mcp.targets` を編集します。
+- MCP ページの一番下にある **デフォルトのターゲット** では、`mcp.targets` を編集します。
 - project 自身の Agent ファイルに Skillshare が管理していないサーバーがある場合、タブの一覧の上にそのことが
   **Import** 付きで表示されます。[下記](#unmanaged-servers)を参照してください。
 
@@ -750,6 +756,9 @@ skillshare mcp check docs --live --timeout 30s --json
   マシン上で実行するため、`--live` は信頼できるサーバーにだけ使ってください。Skillshare は `server/discover` を
   送信します。MCP プロトコルエラーではない error を返すサーバーや、タイムアウトの 3 分の 1 以内に応答しない
   サーバーは MCP 2026-07-28 より古いものとみなされ、代わりに `initialize` ハンドシェイクが使われます。
+  何も応答せずに終了したサーバーは、もう一度だけ起動され、今度は最初のリクエストとして `initialize` を
+  受け取ります。古いサーバーの中には、別のリクエストが先に届くと停止するものがあるためです。
+  2 回目の起動が時間内に応答しない場合や `initialize` に対応していない場合は、最初の終了を報告します。
   その後 Skillshare は `tools/list` を呼び出してツール数を数え、サーバーを停止します。stdin を閉じ、次に
   サーバーのプロセスグループへ SIGTERM、さらに SIGKILL を送ります。Windows ではプロセスを終了させます。
 - **リモート (Streamable HTTP) サーバー。** Skillshare はサーバーの `headers` と `bearerToken` を付けて
@@ -968,7 +977,7 @@ npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/l
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 
@@ -1117,8 +1126,8 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 `allow` で残したツールを `deny` がすべて除外する場合はエラーです。`disabled` エントリには `tools` を
 設定できません。2 つのフラグは `mcp add`、`mcp edit`、`mcp import` で使えます。リストはカンマ区切りで、
 空の値を渡すとその部分がクリアされます。Pi がツールをどう提供するかはポリシーに含まれません。それは
-Pi の `exposure` で、[`piOptions`](#pi-options) で設定します。ダッシュボードの MCP 一覧では、既定値以外の
-exposure が `Pi：直接` のようなタグで表示されます。
+Pi の `exposure` で、[`piOptions`](#pi-options) で設定します。exposure が既定値と異なる場合は、
+ダッシュボードの MCP 一覧で名前の下に表示されます。たとえば `direct` は **Pi は最初からツールを読み込みます** と表示されます。サーバーが Pi で無効な場合や、`hidden` でも許可されたツールが残る場合、この行は表示されません。
 
 ### 各 Agent が受け取る内容 {#tool-policy-agents}
 
@@ -1307,12 +1316,12 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-ダッシュボードでは、サーバーダイアログの Pi セクションに **説明**、**ツール公開モード**、**その他の Pi 設定** があります。
-**その他の Pi 設定** が上のフィールドの設定だけを含む間は、**例を挿入** で編集用の例のフィールドを追加できます。**Pi の設定** と **ツール公開モード** の横にある情報アイコンがそれぞれを説明し、**Pi の設定** の横の
+ダッシュボードでは、サーバーダイアログの Pi セクションに **説明**、**Pi がこの MCP のツールを使う方法**、**その他の Pi 設定** があります。
+**その他の Pi 設定** が上のフィールドの設定だけを含む間は、**例を挿入** で編集用の例のフィールドを追加できます。**Pi の設定** と **Pi がこの MCP のツールを使う方法** の横にある情報アイコンがそれぞれを説明し、**Pi の設定** の横の
 リンクから Pi の MCP ドキュメントを開けます。ダイアログは保存前に **その他の Pi 設定** 内の
-`pi-mcp-adapter` のフィールドを指摘します。ツールセクションに設定がある間も **ツール公開モード** は
+`pi-mcp-adapter` のフィールドを指摘します。ツールセクションに設定がある間も **Pi がこの MCP のツールを使う方法** は
 編集できます。そのとき拒否されるのは **その他の Pi 設定** 内の `toolExposure` だけで、`tools` が書き込むため
-です。サーバーのクライアント一覧では、Pi のトグルが公開モードを短い言葉で表示します（`codemode` なら `コード経由`）。
+です。このフィールドの各選択肢には動作の説明があり、行末に対応する `exposure` の値が表示されます。
 
 ### 0.22 からの Pi のアップグレード {#pi-migration}
 

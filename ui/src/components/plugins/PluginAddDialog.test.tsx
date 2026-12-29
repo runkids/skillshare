@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PluginAddDialog from './PluginAddDialog';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { bundlesApi } from '../../api/bundles';
 import { pluginsApi } from '../../api/plugins';
 
 const context = vi.hoisted(() => ({ isProjectMode: false }));
@@ -37,6 +39,26 @@ describe('PluginAddDialog targets', () => {
         },
       ],
     });
+  });
+  it('protects the entered source while the bundle tab loads', async () => {
+    const onClose = vi.fn();
+    const list = vi.spyOn(bundlesApi, 'list').mockResolvedValue({ bundles: [] });
+    const discover = vi
+      .spyOn(bundlesApi, 'discover')
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PluginAddDialog onClose={onClose} onPreview={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('plugins.source'), { target: { value: '/demo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.discover' }));
+    fireEvent.click(await screen.findByText('bundle.add.tabBundle'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('config.discard.title')).toBeVisible();
+    list.mockRestore();
+    discover.mockRestore();
   });
   it('shows the Claude folder and release ref before preview', async () => {
     vi.mocked(pluginsApi.discover).mockResolvedValue({

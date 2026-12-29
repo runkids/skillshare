@@ -31,10 +31,12 @@ skillshare restore claude --dry-run                    # Preview
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+如果替換失敗，程式會嘗試放回原檔。若仍失敗，錯誤訊息會指出原檔的位置。
 
 ## 選項
 
@@ -45,6 +47,7 @@ flowchart TD
 | `--global, -g` | Use global mode (default for skills) |
 | `--from, -f <timestamp>` | Restore from specific backup |
 | `--force` | Overwrite without confirmation |
+| `--yes, -y` | 不詢問，直接還原從其他資料夾建立的備份（見[其他資料夾的備份](#other-folder)） |
 | `--dry-run, -n` | Preview without making changes |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
 
@@ -88,14 +91,25 @@ skillshare restore claude --force
 
 ## 還原之後
 
-`restore` 會用快照的內容取代整個 target 目錄。因為備份只保存本機內容——symlink 的 skills 會被排除，參見[備份內容](/docs/reference/commands/backup#what-gets-backed-up)——之後請執行 `sync` 把已同步的 skills 帶回來：
+`restore` 會用快照的內容取代整個 target 目錄。備份不包含指向已同步 skills 的連結（參見[備份內容](/docs/reference/commands/backup#what-gets-backed-up)），所以之後請執行 `sync` 把它們帶回來：
 
 ```bash
 skillshare restore claude    # Restore local content from backup
 skillshare sync              # Recreate symlinks for synced skills
 ```
 
-還原後的內容是一般檔案，不是 symlinks。如果 target 一直以來只存放本機的 skills，單獨執行 restore 就已經足夠。
+還原後的本機檔案是一般檔案，你自己建立的連結則會還原成連結。如果 target 一直以來只存放本機的 skills，單獨執行 restore 就已經足夠。
+
+## 其他資料夾的備份 {#other-folder}
+
+每個備份都會記錄它是從哪個資料夾建立的。如果 target 現在指向另一個資料夾，例如路徑改了，或同一個名稱被用在另一個專案，`restore` 會顯示兩個資料夾，並在取代之前詢問。`--force` 不會回答這個問題，`--yes` 才會；沒有終端機的腳本需要加上它。
+
+```bash
+skillshare restore claude --force --dry-run # 顯示兩個資料夾，不詢問
+skillshare restore claude --force --yes     # 還原到新資料夾
+```
+
+連同 `.skillshare/` 資料夾一起移動或改名的專案，視為同一個資料夾。在 skillshare 開始記錄之前建立的備份，還原時不會詢問。
 
 ## 使用情境
 
@@ -132,17 +146,22 @@ Agent 還原的方式與 skill 還原相同，但操作的是由 `backup agents`
 ```bash
 skillshare restore agents claude                       # Latest agent backup for claude
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents (the only project mode allowed)
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents only
 skillshare restore --all claude                        # Skills + agents in one shot
 ```
 
-在 project mode 下，restore 和 backup 一樣，只能操作 agents。若不加上 `agents` 參數會報錯：
+使用 `--all -g` 時，如果 skills 或 agents 其中一方沒有備份，會顯示該方沒有可還原的內容，另一方仍會照常還原。例如，只包含已同步 skills 連結的 target 沒有 skills 備份。只有兩者都沒有備份時，指令才會失敗。
+
+`claude` 的 agents 和名為 `claude-agents` 的 target 的 skills 會以相同名稱存放。每個備份都會記錄它保存的是哪一種，`restore` 不會把其中一種當成另一種使用。在 skillshare 開始記錄之前建立的備份，只要兩個 target 都已設定就會被拒絕，錯誤訊息會指出可以複製檔案的資料夾。
+
+在 project mode 下，restore 和 backup 一樣，只能操作 agents。請使用 `agents` 或 `--all`。兩者都省略時會報錯：
 
 ```
 restore is not supported in project mode (except for agents)
 ```
 
-透過 `skillshare backup --list` 列出備份時，agent 備份會以帶有 `-agents` 後綴的獨立條目顯示（例如 `claude-agents`）。
+透過 `skillshare backup --list` 列出備份時，agent 備份會以帶有 `-agents` 後綴的獨立條目顯示（例如 `claude-agents`）。名稱如此的 target，其 skills 會顯示為 `claude-agents (skills)`。
 
 ## 另請參閱
 

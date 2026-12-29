@@ -129,7 +129,11 @@ describe('Project sync dialog', () => {
     vi.mocked(mcpApi.syncProject).mockResolvedValue({ applied: [], backupIds: [] });
     vi.mocked(hooksApi.list).mockResolvedValue(inventory(hookPlan));
     vi.mocked(hooksApi.preview).mockResolvedValue({ ...hookPlan, revision: 'h2' });
-    vi.mocked(hooksApi.syncProject).mockResolvedValue({ applied: [], backupIds: [] });
+    vi.mocked(hooksApi.syncProject).mockResolvedValue({
+      plan: { ...hookPlan, warnings: ['Codex needs trust again'] },
+      applied: [],
+      backupIds: [],
+    });
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -157,6 +161,7 @@ describe('Project sync dialog', () => {
     expect(mcpApi.configure).not.toHaveBeenCalled();
     await waitFor(() => expect(hooksApi.syncProject).toHaveBeenCalledWith('/work/app', 'h2'));
     expect(hooksApi.configure).not.toHaveBeenCalled();
+    expect(screen.getByText('Codex needs trust again')).toBeInTheDocument();
     expect(api.syncExtras).not.toHaveBeenCalled();
   });
 
