@@ -138,7 +138,7 @@ Targets                     skills       agents
 
 ダッシュボード（`skillshare ui`）でも同じ状態をひと目で確認できます。
 
-![初回同期後の Dashboard：1 つの Source がすべての Target につながり、すべて同期済み](/img/web-dashboard-demo.png)
+![初回同期後の Dashboard の「関連図」タブ：7 つの Target がすべて同期済みで、claude が Source から受け取る項目を強調表示](/img/web-dashboard-demo.png)
 
 ---
 

@@ -48,12 +48,19 @@ type reads struct {
 	hosts *memo[Host]
 }
 
-// sharedHost reads an Agent once per check, however many plugins ask about it.
-func (s *Service) sharedHost(ctx context.Context, target string) Host {
+// sharedHost reads an Agent once per check, however many plugins ask about it. ids are the plugins
+// the operation looks up (see boundHost).
+func (s *Service) sharedHost(ctx context.Context, target string, ids []string) Host {
 	if s.reads == nil || s.reads.hosts == nil {
-		return s.host(ctx, target)
+		return s.boundHost(ctx, target, ids...)
 	}
-	h, _ := s.reads.hosts.get(target, func() (Host, error) { return s.readHost(ctx, target), nil })
+	h, _ := s.reads.hosts.get(target, func() (Host, error) {
+		if s.skipsCatalog(target, ids) {
+			// The page's read of everything installed may be waiting on the catalog.
+			return s.boundHost(ctx, target, ids...), nil
+		}
+		return s.readHost(ctx, target), nil
+	})
 	return h
 }
 
@@ -98,7 +105,7 @@ func (s *Service) Check(ctx context.Context, r Request, each func(name string, p
 	}
 	for _, target := range asked {
 		wg.Go(func() {
-			check.sharedHost(ctx, target)
+			check.sharedHost(ctx, target, d.boundIDs(target))
 			if agent != nil {
 				mu.Lock()
 				defer mu.Unlock()
@@ -120,7 +127,7 @@ func (s *Service) Check(ctx context.Context, r Request, each func(name string, p
 	return nil
 }
 
-// checkAll is Check as one plan in name order, failing as the first plugin that failed does.
+// checkAll is Check as one plan in name order, retaining each failure alongside the other results.
 func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 	plans, errs := map[string]*Plan{}, map[string]error{}
 	if err := s.Check(ctx, r, func(name string, p *Plan, err error) { plans[name], errs[name] = p, err }, nil); err != nil {
@@ -129,8 +136,11 @@ func (s *Service) checkAll(ctx context.Context, r Request) (*Plan, error) {
 	all := &Plan{Changes: []Change{}}
 	var revisions strings.Builder
 	for _, name := range slices.Sorted(maps.Keys(plans)) {
-		if errs[name] != nil {
-			return nil, errs[name]
+		if err := errs[name]; err != nil {
+			key, args := ErrorKey(err)
+			all.Changes = append(all.Changes, Change{Name: name, Action: "skip", Failed: true, Message: err.Error(), MessageKey: key, MessageArgs: args})
+			revisions.WriteString(hash([]byte(name + "\x00" + err.Error())))
+			continue
 		}
 		all.Changes = append(all.Changes, plans[name].Changes...)
 		all.Blocked = all.Blocked || plans[name].Blocked

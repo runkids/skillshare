@@ -96,5 +96,11 @@ A：不需要。只有创建者使用 `--config local`。队友只需运行 `ski
 **Q：队友可以安装额外的 Skill 吗？**
 A：可以。`skillshare install <repo> -p` 正常可用。安装的 Skill 会放入 `.skillshare/skills/`，该目录由 git 跟踪，因此你可以推送它供其他人使用。
 
+**Q：谁可以更新已安装的 Skill？**
+A：安装它的人，因为安装记录只保留在那台机器上。队友通过 `git pull` 获得新文件。共享的 Skill 请不要使用 `--track` 安装：tracked 仓库本身就是一个 Git checkout，无法 commit。
+
+**Q：我用旧版本设置了仓库，队友缺少已安装的 Skill，该怎么办？**
+A：从 `.skillshare/.gitignore` 中删除 `skills/<name>/` 这几行，然后与 Skill 的文件一起 commit。如果队友安装并修改过同一个 Skill，请先保存修改再 pull，因为 `git pull` 会覆盖被忽略的文件。
+
 **Q：如果队友想要不同的 Skill 怎么办？**
 A：`.skillshare/skills/` 中的 Skill 是共享的。对于真正个人化的 Skill，请使用 [global mode](/docs/understand/project-skills)（`skillshare install <repo>` 不加 `-p`）。

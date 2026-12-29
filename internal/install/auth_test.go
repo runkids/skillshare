@@ -598,6 +598,7 @@ func TestRedactRepoURL(t *testing.T) {
 		{"question mark in password", "https://someone:s3cret?token@git.example.com/owner/skills.git", "https://git.example.com/owner/skills.git", []string{"s3cret?token", "someone"}},
 		{"git+https scheme", "git+https://someone:s3cret-token@git.example.com/owner/skills.git", "git+https://git.example.com/owner/skills.git", []string{"s3cret-token", "someone"}},
 		{"ssh password", "ssh://someone:s3cret-token@git.example.com/owner/skills.git", "ssh://git.example.com/owner/skills.git", []string{"s3cret-token", "someone"}},
+		{"ssh login", "ssh://git@git.example.com/owner/skills.git", "ssh://git@git.example.com/owner/skills.git", nil},
 		{"no scheme, cloned over https", "someone:s3cret-token@git.example.com/owner/skills", "git.example.com/owner/skills", []string{"s3cret-token", "someone"}},
 		{"at sign in https path", "https://git.example.com/team@archive/skills.git", "https://git.example.com/team@archive/skills.git", nil},
 		{"at sign in file path", "file:///tmp/team@archive.git", "file:///tmp/team@archive.git", nil},

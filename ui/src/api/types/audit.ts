@@ -20,8 +20,12 @@ export interface AuditFinding {
     kind: 'membership-check' | 'comparison' | 'reference';
     snippet: string;
   }[];
-  /** Accepted earlier with --force; no longer blocks. */
+  /** Accepted earlier; no longer blocks. */
   acknowledged?: boolean;
+  /** Names the finding to acceptFinding; missing when it cannot be accepted. */
+  acceptKey?: string;
+  /** It quotes no text, so its acceptance still applies after the files change. */
+  acceptAnyChange?: boolean;
 }
 
 export interface AuditResult {
@@ -51,13 +55,16 @@ export interface AuditSummary {
   medium: number;
   low: number;
   info: number;
-  /** Findings accepted earlier with --force; left out of the severity counts. */
+  /** Findings accepted earlier; left out of the severity counts. */
   accepted?: number;
   threshold: string;
   riskScore: number;
-  riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical';
+  /** unknown: something could not be scanned and nothing else set the risk. */
+  riskLabel: 'clean' | 'low' | 'medium' | 'high' | 'critical' | 'unknown';
   byCategory?: Record<string, number>;
   scanErrors?: number;
+  /** The built-in rules did not run, so this is not a full audit. */
+  builtinRulesOff?: boolean;
 }
 
 export interface AuditAllResponse {
@@ -93,6 +100,8 @@ export interface CompiledRule {
   source: string;
   /** Context that lowers this rule's findings, such as 'python-inert'. */
   severityContext?: string;
+  /** A built-in rule that is off because all built-in rules are off. */
+  builtinOff?: boolean;
 }
 
 export interface PatternGroup {
@@ -103,11 +112,20 @@ export interface PatternGroup {
   maxSeverity: string;
 }
 
+/** Whether the rules skillshare ships run, and which audit-rules.yaml decided it. */
+export interface BuiltinRulesState {
+  enabled: boolean;
+  source: 'default' | 'global' | 'project';
+  /** Number of built-in rules the switch turns off. */
+  count: number;
+}
+
 export interface CompiledRulesResponse {
   rules: CompiledRule[];
   patterns: PatternGroup[];
   /** Preset the scan runs under: default, strict, or permissive. */
   profile: string;
+  builtin: BuiltinRulesState;
 }
 
 export interface AuditPolicy {

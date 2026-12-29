@@ -83,7 +83,7 @@ skillshare sync -p       # 显式指定 project mode
 
 **Project sync** 默认使用 merge 模式（逐个 skill symlink），但可以通过
 `skillshare target <name> --mode copy -p` 把每个 Target 单独设置为 copy 或
-symlink 模式。不会创建 Backup（project Target 可以从 Source 重新生成）。
+symlink 模式。Project 的 skill Target 可以从 Source 重新生成，所以不会备份；agent Target 会备份到 `.skillshare/backups/`。
 
 当 sync 接手手动移动的已声明 skill 时，只会更新该 skill 的 project 声明、ignore rule 和现有 lock pin。只有过期的安装记录而没有移动时，`config.yaml`、`.gitignore` 和 `skills.lock.json` 不会改变；source 中其他 remote installs 也不会加入 project 的 `skills:` 列表。
 
@@ -137,7 +137,7 @@ skillshare sync -f           # 简写形式
 |------|-------|-------------|
 | `--all` | | 在 skills 之后额外同步 agents、extras 和 MCP + hooks（plugins 仅在加 `--plugins` 时包含） |
 | `--dry-run` | `-n` | 预览变更但不写入 |
-| `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式） |
+| `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式），并移除[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)留在 Target 中的内容。Agent 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 格式输出 |
 | `--quiet` | `-q` | 不显示 token 汇总和预算警告 |
 
@@ -193,12 +193,14 @@ skillshare sync --json
 
 `ignored_count` 和 `ignored_skills` 字段显示因 `.skillignore`
 （若存在 `.skillignore.local` 则一并计入）而被排除的 skills。这些会在发现阶段被过滤掉，
-永远不会到达任何 Target。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
+只会到达 symlink 模式的 Target，且仍计入其 `context_cost`。当 `.skillignore.local` 生效时，文本输出会包含 `.local`
 来源提示。模式语法参见 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：除了位于 Source 最上层的 skill，它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`，同步仍会继续。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
+`warnings` 会在某个第一层 Source 链接未被跟随时出现（参见 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` Target 同步的两个 skill 同名时出现：它们都会改用完整路径名称同步，警告会列出它们。如果某次运行因为链接的目标不可用而保留了 Target 条目，会在这里说明；这种情况下 `pruned` 按设计为 `0`。同步前无法备份的 Target 也会以 `backup failed for <target>` 列在这里，清理旧备份失败时也会列出 `backup cleanup failed`。普通 sync 仍会继续；使用 `--force` 时，无法备份的 Target 不会被改动，并报告为失败。`sync agents --json` 也会在顶层的 `warnings` 中报告这些情况。
 
-每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器，或无法 prune 的条目。
+如果运行在向任何 Target 同步 skills 之前就停止（例如 skills Source 文件夹不存在），顶层的 `error` 会说明原因。在项目中，即使该文件夹不存在，`sync --all --json` 仍会同步 agents，并列在 `agents` 下。
+
+每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，或因为 [Source 文件夹为空或无法读取](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 会为每个代理 Target 输出一行，形状与 `details` 条目相同；该 Target 失败时会填入 `error`。如果运行在同步任何 Target 之前就停止（例如无法读取 agents Source），会填入顶层的 `error`。`sync --all --json` 会把同样的行加为 `agents`：
 
@@ -224,7 +226,7 @@ skillshare sync --json
 ```mermaid
 flowchart TD
     TITLE["skillshare sync"]
-    S1["1. Backup targets (global only)"]
+    S1["1. Backup targets (in a project, agents only)"]
     S2["2. For each target"]
     MERGE["merge mode"]
     SYMLINK["symlink mode"]
@@ -513,6 +515,8 @@ skills/                         ~/.cursor/skills/
 merge 和 copy 模式都会写入 `.skillshare-manifest.json` 来追踪受管理的 skills。
 在 copy 模式下，checksum 支持增量同步（未变更的 skills 会被跳过）；`--force` 会覆盖全部。
 
+当来源中的技能消失时，在 copy 和 merge 模式下，除非使用 `--force`，否则会保留已编辑或无法验证的技能副本。
+
 ### Symlink Mode
 
 ```
@@ -554,6 +558,8 @@ Backup 会在 `sync` 和 `target remove` 之前**自动**创建。
 快照都能保持很小。每次 sync 之后都会自动应用 Retention 策略。
 参见 [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)
 和 [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space)。
+
+如果 Backup 失败，普通的 `sync` 会保留本地文件，因此只显示警告并继续。`sync --force` 会替换本地文件，因此不会改动无法备份的 target，而是将其报告为失败，并继续同步其他 target。
 
 ### 手动 Backup
 
@@ -623,6 +629,10 @@ Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的
 Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filters
 的工作方式与 skills 完全相同。
 
+如果你自己的文件，或指向其他位置文件的有效链接，已经占用了某个 agent 的名称，sync 在 merge 和 copy 模式下会保留它，并打印
+`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 会把它列为 `Local override`。
+设置了 [extension](/docs/understand/agents#extensions) 的 target 会覆盖与输出同名的内容。
+
 ---
 
 ## Sync Plugins
@@ -660,7 +670,7 @@ skillshare sync --all             # 同步 skills + agents + extras + MCP + hook
 | Flag | 简写 | 说明 |
 |------|-------|-------------|
 | `--dry-run` | `-n` | 预览变更但不写入 |
-| `--force` | `-f` | 覆盖 target 上冲突的文件 |
+| `--force` | `-f` | 覆盖 target 上冲突的文件。被替换的文件会保留在[文件历史](/docs/reference/commands/backup#file-history)中 |
 
 extras sync 发生错误时，`--json` 会以非零状态退出。无论是否使用 `--json`，只要有 extras target 失败，`sync --all` 也会以非零状态退出。source 目录不存在的 extra 会被跳过并显示提示，而不会被创建。对单文件 extra，`--dry-run` 也会指出哪些修改将在替换前备份。
 
@@ -714,7 +724,9 @@ Source 文件存放在 `extras/` 子目录下：
 | `copy` | 逐文件复制 |
 | `symlink` | 整个 source 目录 symlink 到 target path |
 
-在 merge 模式下，只有 symlink 会被清理——用户在 target 上自行创建的本地文件会被保留。
+在 merge 模式下，只有失效的 symlink 和指向该 extra 的 source 的 symlink 会被清理——用户自行创建的本地文件，以及指向其他位置的有效链接会被保留。
+
+对于文件夹形式的 extra，在 merge 和 copy 模式下，如果要同步的名称上已有你自己的文件，或指向其他位置的链接，也会保留：sync 会将其计为已跳过，使用 `--force` 才会替换。失效的链接和指向该 extra 的 source 的链接无需 `--force` 就会被替换。如果 source 文件本身是链接，而你的链接指向同一个文件，merge 模式会保留你的链接，copy 模式会将其替换为副本。当同一个文件夹中的两个 extra 有同名文件时，已存在的那个会保留，另一个会被跳过；要同时同步两者，请为其中一个指定另一个文件夹。
 
 在未开启 Developer Mode 的 Windows 上，merge 模式（以及 symlink 模式下的[单文件 extra](./extras.md#single-file-extras)）会改为复制文件，把该 target 报告为 `(copy)`，并在其下打印 `file links need Windows Developer Mode; copying instead`。这些副本会像链接一样被更新和清理，并在文件链接可用后替换为链接。
 
@@ -734,7 +746,7 @@ flowchart TD
 
 1. 遍历 source 目录（`~/.config/skillshare/extras/<name>/`）
 2. 对每个 target，按配置的模式创建 symlink 或复制
-3. 移除 target 中在 source 内已不存在的 orphan 文件
+3. 移除 target 中在 source 内已不存在的 orphan 文件，除非其 [Source 文件夹是空的](../targets/configuration.md#empty-source-folders)
 
 ### 示例输出
 

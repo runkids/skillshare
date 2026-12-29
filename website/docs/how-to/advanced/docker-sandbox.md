@@ -54,6 +54,7 @@ Command mapping:
 | Devcontainer (restart) | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer (full reset) | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer (status) | `mise run devc:status` | `make devc-status` |
+| Devcontainer (disk usage) | `mise run devc:disk` | `make devc-disk` |
 | Dev API server | `mise run dev:docker` | `make dev-docker` |
 | Dev stop | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker build | `mise run docker:build` | `make docker-build` |
@@ -298,6 +299,7 @@ make devc-down       # stop container
 make devc-restart    # restart + re-run start-dev.sh
 make devc-reset      # full reset (remove volumes), then make devc to re-init
 make devc-status     # show container status
+make devc-disk       # report disk usage without deleting files
 ```
 
 **From VS Code:**

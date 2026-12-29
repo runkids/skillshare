@@ -12,7 +12,7 @@ import (
 )
 
 func runMCPEdit(service *mcp.Service, o mcpOptions) error {
-	source, err := mcp.LoadSource(service.ConfigPath)
+	source, err := mcp.LoadSourceForEdit(service.ConfigPath)
 	if err != nil {
 		return err
 	}

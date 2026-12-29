@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/utils"
 )
 
@@ -26,7 +27,11 @@ const keepExtraBackups = 10
 // restore uses only that record, never a newer history backup.
 func extraBackupDir(path string) string {
 	sum := sha256.Sum256([]byte(filepath.Clean(path)))
-	return filepath.Join(config.StateDir(), "extras", "backups", fmt.Sprintf("%x", sum[:8]))
+	root := fileBackupsRoot()
+	if IsHandoffPath(path) {
+		root = handoffBackupsRoot()
+	}
+	return filepath.Join(root, fmt.Sprintf("%x", sum[:8]))
 }
 
 // Why a history backup was taken; stored in its file name.
@@ -39,6 +44,7 @@ const (
 	BackupReasonCollect = "collect" // before a target's edit is collected into the shared file
 	BackupReasonAttach  = "attach"  // the file replaced when a target was first attached
 	BackupReasonRestore = "restore" // before an older version is restored
+	BackupReasonPull    = "pull"    // before init's first pull of a repository replaces the file
 	BackupReasonMigrate = "migrate" // before a sync drops settings a release retired
 )
 
@@ -87,7 +93,13 @@ func storeExtraBackupData(path string, data []byte, reason string) (string, erro
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	name := extraBackupName(reason)
-	if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+	perm := os.FileMode(0600)
+	if reason == BackupReasonDelete {
+		if info, err := os.Stat(path); err == nil {
+			perm &= info.Mode().Perm()
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), data, perm); err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	pruneExtraBackups(dir)
@@ -124,6 +136,20 @@ func backupExtraDrift(path, reason string) error {
 	}
 	pruneExtraBackups(dir)
 	return nil
+}
+
+// backupExtraFolder saves every file and link in a folder that skillshare is
+// about to replace, each in its own file history.
+func backupExtraFolder(dir string) error {
+	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("back up %s: %w", path, err)
+		}
+		if d.IsDir() {
+			return nil
+		}
+		return backupExtraDrift(path, "")
+	})
 }
 
 // extraBackupNames returns the backup file names of dir, oldest first.
@@ -201,7 +227,9 @@ func recordExtraRestorePoint(f ExtraFile) error {
 	if err == nil {
 		// What this extra put there before the mode switch (an import line or
 		// a content block) is not the user's file; restoring must not bring it back.
+		managed := false
 		if stripped, changed := removeImportLine(string(data), f.importLine()); changed {
+			managed = true
 			data = []byte(stripped)
 		}
 		// A damaged block cannot be told apart from the user's lines; keeping it
@@ -210,7 +238,15 @@ func recordExtraRestorePoint(f ExtraFile) error {
 			return findErr
 		}
 		if stripped, changed := f.removeContentBlock(string(data)); changed {
+			managed = true
 			data = []byte(stripped)
+		}
+		if managed {
+			original, err := f.restoreMoved(string(data))
+			if err != nil {
+				return err
+			}
+			data = []byte(original)
 		}
 		err = recordExtraAttach(path, attachRestore, data, 0600)
 	}
@@ -246,6 +282,87 @@ func extraAttached(path string) bool {
 		}
 	}
 	return false
+}
+
+// checkRenamedExtra stops a moved copy from becoming its own restore point
+// on the next sync, or a moved link from being removed on detach. A matching
+// relative path is a recovery hint, never authority to restore another file.
+func (f ExtraFile) checkRenamedExtra() error {
+	if (f.Mode != "copy" && f.Mode != "merge" && f.Mode != "symlink") || extraAttached(f.Target) {
+		return nil
+	}
+	info, err := os.Lstat(f.Target)
+	if err != nil || !info.Mode().IsRegular() && !f.isOurLink() {
+		return nil
+	}
+	root := f.projectRoot
+	if root == "" {
+		// Detach also runs outside sync, without a project root.
+		for dir := filepath.Dir(f.Source); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if _, ok := projectdir.Find(dir); ok {
+				root = dir
+				break
+			}
+		}
+	}
+	if root == "" {
+		return nil
+	}
+	rel, err := filepath.Rel(root, f.Target)
+	if err != nil || !filepath.IsLocal(rel) {
+		return nil
+	}
+	backups, err := fileBackupPaths()
+	if err != nil {
+		return fmt.Errorf("check restore points in %s: %w", fileBackupsRoot(), err)
+	}
+	var matches []string
+	var hash string
+	for _, old := range backups {
+		candidate, err := filepath.Rel(filepath.Dir(root), old)
+		if err != nil || !filepath.IsLocal(candidate) {
+			continue
+		}
+		folder, suffix, ok := strings.Cut(candidate, string(filepath.Separator))
+		if !ok || !utils.PathsEqual(suffix, rel) {
+			continue
+		}
+		oldRoot := filepath.Join(filepath.Dir(root), folder)
+		// An active sibling can have the same layout and shared content.
+		// A case-only rename on a case-insensitive volume is still this project.
+		if !utils.SameDir(oldRoot, root) {
+			if _, active := projectdir.Find(oldRoot); active {
+				continue
+			}
+			if _, err := os.Lstat(old); !os.IsNotExist(err) {
+				continue
+			}
+		}
+		record, _ := extraAttachRecord(old)
+		if record == "" || record == attachCreated {
+			continue
+		}
+		if info.Mode().IsRegular() {
+			want, err := os.ReadFile(filepath.Join(extraBackupDir(old), extraWritten))
+			if err != nil {
+				continue
+			}
+			if hash == "" {
+				hash, err = utils.FileHash(f.Target)
+				if err != nil {
+					return err
+				}
+			}
+			if hash != string(want) {
+				continue
+			}
+		}
+		matches = append(matches, fmt.Sprintf("%s (%s)", old, filepath.Join(extraBackupDir(old), record)))
+	}
+	if len(matches) == 0 {
+		return nil
+	}
+	return fmt.Errorf("no restore point for %s at its current path; kept the target. Possible backups: %s. If you renamed this project, return it to its original path and retry", f.Target, strings.Join(matches, ", "))
 }
 
 // putBackExtraRestorePoint recreates at path (which must not exist) the state
@@ -321,9 +438,8 @@ func clearExtraWritten(path string) {
 	_ = os.Remove(filepath.Join(extraBackupDir(path), extraWritten))
 }
 
-// extraImportBase holds the target's own content (without this extra's
-// import line) when it left import mode, so switching back rebuilds the file
-// as it was then rather than as it was at attach time. Restore ignores it.
+// extraImportBase holds the target's own lines when leaving import, append
+// or prepend mode. Switching back uses them. Detaching uses the restore point.
 const extraImportBase = "import-base"
 
 func recordExtraImportBase(path, content string) error {
@@ -343,7 +459,7 @@ func hasExtraWritten(path string) bool {
 }
 
 // extraRestoreBase returns the file content to rebuild when switching back to
-// import: the content recorded when the target left import mode, else the one
+// import or a block: the last saved local lines, else the content
 // recorded at attach time, or "" when no file existed or a link was replaced
 // (a link's content is not the user's to rebuild).
 func extraRestoreBase(path string) string {
