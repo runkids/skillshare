@@ -221,8 +221,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(fmt.Errorf("config not found: run 'skillshare init' first"))
 		}
-		ui.Error("Config not found: run 'skillshare init' first")
-		return nil
+		return fmt.Errorf("config not found: run 'skillshare init' first")
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(config.ConfigPath()), doctorWidth)
 	ui.Row(ui.MarkNone, "Config dir", shortenPath(config.BaseDir()), doctorWidth)
@@ -235,8 +234,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(fmt.Errorf("config error: %w", err))
 		}
-		ui.Error("Config error: %v", err)
-		return nil
+		return fmt.Errorf("config error: %w", err)
 	}
 
 	runDoctorChecks(cfg, result, false)
@@ -253,10 +251,7 @@ func cmdDoctorGlobal(jsonMode bool) error {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
 	}
 
-	printUpdateAvailable(<-updateCh, result)
-	printDoctorSummary(result)
-
-	return nil
+	return finalizeDoctorText(result, updateCh)
 }
 
 func cmdDoctorProject(root string, jsonMode bool) error {
@@ -280,8 +275,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(errProjectNotInitialized)
 		}
-		ui.Error("Project not initialized: run 'skillshare init -p' first")
-		return nil
+		return errProjectNotInitialized
 	}
 	ui.Row(ui.MarkOK, "Config", shortenPath(cfgPath), doctorWidth)
 
@@ -291,8 +285,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 			restoreUI()
 			return writeJSONError(fmt.Errorf("config error: %w", err))
 		}
-		ui.Error("Config error: %v", err)
-		return nil
+		return fmt.Errorf("config error: %w", err)
 	}
 
 	cfg := &config.Config{
@@ -317,10 +310,7 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		return finalizeDoctorJSON(restoreUI, result, updateCh)
 	}
 
-	printUpdateAvailable(<-updateCh, result)
-	printDoctorSummary(result)
-
-	return nil
+	return finalizeDoctorText(result, updateCh)
 }
 
 func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, projectRoots ...string) {
@@ -370,6 +360,18 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	checkDuplicateSkills(cfg, result, discovered)
 	checkSharedSkillNames(cfg, result, discovered, discoverErr == nil)
 	checkCrossScopeSkillNames(cfg, result, isProject, projectRoot, discovered, discoverErr == nil)
+}
+
+// finalizeDoctorText prints the closing summary and returns an appropriate error.
+// Shared by cmdDoctorGlobal and cmdDoctorProject.
+func finalizeDoctorText(result *doctorResult, updateCh <-chan *versioncheck.CheckResult) error {
+	printUpdateAvailable(<-updateCh, result)
+	printDoctorSummary(result)
+	if result.errors > 0 {
+		// The summary line already says so.
+		return &jsonSilentError{cause: fmt.Errorf("doctor found %d error(s)", result.errors)}
+	}
+	return nil
 }
 
 func printDoctorSummary(result *doctorResult) {

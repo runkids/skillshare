@@ -420,6 +420,13 @@ Next
 
 通过 uv、pipx 或 pip 安装时，Next 行显示对应安装工具的命令，例如 `uv tool upgrade skillshare-cli`。
 
+## 退出代码
+
+| Condition | Exit Code |
+|-----------|-----------|
+| All checks pass (or warnings only) | `0` |
+| Any check has `error` status | `1` |
+
 ## JSON 输出
 
 在 CI 流水线和自动化中使用 `--json` 获取机器可读的输出：
@@ -449,13 +456,6 @@ skillshare doctor --json
 `suggestions` 数组，给出可执行的修复步骤。当没有可建议的内容时，该字段会被省略。
 
 `cross_target_discovery` 还会在可选的 `overlaps` 数组中列出重叠，每个目标额外读取的文件夹一项：`scanner`、写入方 `targets`、`path`、从那里加载的 `skills`、无法判断时的 `unknown`、关闭 scanner 的 Skills 同步也不会少 skill 时的 `turn_off_skills`，以及能用环境变量让工具跳过该文件夹时的 `skip_var`。`details` 的最后几行逐项描述同样的重叠。
-
-### 退出代码
-
-| Condition | Exit Code |
-|-----------|-----------|
-| All checks pass (or warnings only) | `0` |
-| Any check has `error` status | `1` |
 
 ### CI 示例
 

@@ -87,8 +87,39 @@ func TestDoctor_NoConfig_ShowsError(t *testing.T) {
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t) // doctor doesn't return error, it reports issues
+	result.AssertExitCode(t, 1)
 	result.AssertOutputContains(t, "not found")
+}
+
+// The text form exits like --json, without another error line after the summary.
+func TestDoctor_Errors_ExitNonZero(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := sb.SetupProjectDir("claude")
+
+	for _, mode := range []string{"-g", "-p"} {
+		config := "source: " + sb.SourcePath + "\ntargets:\n  broken:\n    path: /nonexistent/path/skills\n"
+		write := sb.WriteConfig
+		if mode == "-p" {
+			config = "targets:\n  - name: broken\n    path: /nonexistent/path/skills\n"
+			write = func(content string) { sb.WriteProjectConfig(project, content) }
+		}
+
+		write(config)
+		result := sb.RunCLIInDir(project, "doctor", mode)
+		result.AssertExitCode(t, 1)
+		result.AssertOutputContains(t, "✗ 1 error")
+		result.AssertOutputNotContains(t, "doctor found")
+
+		write("targets: [\n")
+		result = sb.RunCLIInDir(project, "doctor", mode)
+		result.AssertExitCode(t, 1)
+		result.AssertOutputContains(t, "✗ config error")
+	}
+
+	result := sb.RunCLIInDir(t.TempDir(), "doctor", "-p")
+	result.AssertExitCode(t, 1)
+	result.AssertOutputContains(t, "project not initialized")
 }
 
 func TestDoctor_NoSource_ShowsError(t *testing.T) {
@@ -104,7 +135,7 @@ targets: {}
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertRowContains(t, "Source", "not found")
 }
 
@@ -200,7 +231,7 @@ targets:
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "parent directory not found")
 }
 
@@ -225,7 +256,7 @@ targets:
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "wrong location")
 }
 
@@ -400,7 +431,7 @@ targets:
 
 	result := sb.RunCLI("doctor")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	result.AssertAnyOutputContains(t, "broken symlink")
 }
 
