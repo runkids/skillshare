@@ -65,7 +65,7 @@ func ScanContentWithRules(content []byte, filename string, activeRules []rule) [
 			if !rulePrefilterAllows(r, line, &lineLower, &lineLowerReady) {
 				continue
 			}
-			if r.matchesLine(line) {
+			if r.reportsLine(lineNum, line) {
 				sev, sevContext := r.inertSeverity(r.findingSeverity(line, filename, codeContext), &inert, filename, text, lineNum)
 				findings = append(findings, Finding{
 					Severity:        sev,
@@ -79,6 +79,8 @@ func ScanContentWithRules(content []byte, filename string, activeRules []rule) [
 					Analyzer:        AnalyzerStatic,
 					Category:        categoryForPattern(r.Pattern),
 					Confidence:      r.Confidence,
+
+					acceptanceContext: r.acceptanceContext,
 				})
 			}
 		}

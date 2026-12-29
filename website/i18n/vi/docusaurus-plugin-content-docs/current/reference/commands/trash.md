@@ -52,6 +52,8 @@ skillshare trash agents empty            # Chỉ làm trống trash agent
 skillshare trash --all empty             # Làm trống cả hai
 ```
 
+Chỉ `list` và `ls` cho phép đặt loại sau lệnh, ví dụ `skillshare trash list agents`. Chỉ định loại một lần.
+
 Với `--all`, `restore` và `delete` tìm tên trong số skill và agent. Khi một skill và một agent trong trash trùng tên, chúng không thay đổi gì và thoát với mã 1: hãy chọn một bằng `trash skills` hoặc `trash agents` thay vì `--all`, ví dụ `skillshare trash agents restore tutor`. `restore`, `delete` và `empty` cũng từ chối `--all` cùng với `skills` hoặc `agents`.
 
 ## Lệnh con {#subcommands}

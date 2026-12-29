@@ -60,6 +60,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `invisible-payload` | Unicode タグ文字（U+E0001–U+E007F）— レンダリング上は不可視（幅 0px）だが LLM には完全に処理される。「Rules File Backdoor」攻撃の主要なベクター。通常のテキストでは使われない位置の異体字セレクタ（U+FE00–U+FE0F、U+E0100–U+E01EF）も対象で、絵文字用のセレクタ（U+FE0E、U+FE0F）が 3 つ以上連続する場合や、それ以外のセレクタがラテン文字の後に付く場合などを検出する。通常の絵文字と登録済みの漢字異体字（葛󠄀）に使われるものは報告されない |
 | `data-exfiltration` | 環境変数を外部に送信する `curl`/`wget` コマンド |
 | `credential-access` | 5 つのアクセス方法（read、copy、redirect、dd、exfil）にまたがる 30 以上の機密パスをテーブル駆動で検出。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` など。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychains など。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：シェル履歴、`/etc/openvpn/`。**INFO**：認証ログ、および未知のホームディレクトリ内のドットディレクトリに対するヒューリスティックな catch-all。`~`、`$HOME`、`${HOME}` のパス表記のバリエーションに対応 |
+| `packed-code-exec` | データを展開し（`inflateRawSync`、`gunzipSync`、`createGunzip`、`DecompressionStream` など）、約 2,000 文字以内で文字列を JavaScript として実行する（`vm`、`eval`、`Function`、`Module._compile`）コード。隠しペイロードはこの方法で配布され、人が読んでもテキストスキャンでも実行内容が分かりません。承認が有効なのはそのファイル内容だけで、ファイルが変わると再び報告されます。Node.js は未知の拡張子のファイルも JavaScript として実行するため、スキャン対象のすべてのファイルを確認します。Markdown、Python、Ruby、PHP、Go、Rust、Swift のファイルでは、`unzip()` のような一般的な名前は対象外です |
 
 > **なぜ CRITICAL なのか？** これらのパターンは assistant の挙動の上書きや機密データの露出を示す場合がありますが、ドキュメントの例でも検出されることがあります。AI に「以前の指示を無視する」よう指示する skill は、AI の挙動を乗っ取ろうとしています。環境変数を `curl` にパイプする skill はシークレットを流出させています。人間のレビューアーには見えない Unicode タグ文字は、隠されたペイロードを埋め込むことができます。ユーザーからアクションを隠す出力抑制の指示は、サプライチェーン攻撃の特徴です。
 
@@ -72,7 +73,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `hidden-unicode` | 人間のレビューからコンテンツを隠すゼロ幅文字（U+200B–U+FEFF）および双方向テキスト制御文字（U+202A–U+2069、Trojan Source CVE-2021-42574） |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 デコードのパイプ |
-| `dynamic-code-exec` | 言語組み込み機能による動的コード評価。一般的な `RegExp.prototype.exec()` 呼び出しは報告されません。対象は JavaScript の正規表現リテラル（`/x/.exec(s)` など）と、JavaScript／TypeScript ファイル内で正規表現リテラルまたは `new RegExp()` を代入し、他の場所で再束縛していない `const` です。同じ行にある他の呼び出しは引き続き報告されます |
+| `dynamic-code-exec` | 言語組み込み機能による動的コード評価。Node.js の `vm` モジュール（`runInThisContext`、`runInNewContext`、`vm.Script` など）も含みます。一般的な `RegExp.prototype.exec()` 呼び出しは報告されません。対象は JavaScript の正規表現リテラル（`/x/.exec(s)` など）と、JavaScript／TypeScript ファイル内で正規表現リテラルまたは `new RegExp()` を代入し、他の場所で再束縛していない `const` です。同じ行にある他の呼び出しは引き続き報告されます |
 | `shell-execution` | system や subprocess の呼び出しによる Python のシェル起動 |
 | `hidden-comment-injection` | HTML コメントや markdown の参照リンクコメント（`[//]: #`）内に隠されたプロンプトインジェクションのキーワード |
 | `fetch-with-pipe` | `curl`/`wget` の出力を `sh`、`bash`、`python`、`node`、その他のインタプリタにパイプ — リモートコード実行 |
@@ -103,6 +104,7 @@ Audit エンジンは、skill ディレクトリ内のすべてのテキスト�
 | `escape-obfuscation` | 3 つ以上連続する 16 進数または Unicode エスケープシーケンス |
 | `hidden-unicode` | 不可視の Unicode 文字：ソフトハイフン（U+00AD）、方向マーク（U+200E–U+200F）、不可視の数学演算子（U+2061–U+2064） |
 | `untrusted-install` | 信頼できないパッケージの自動実行：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI の URL） |
+| `vendored-node-modules` | skill フォルダーに `node_modules` があります。skill に付属してきたパッケージはレジストリから取得したものではないため、見慣れた名前でもコードの安全性は保証されません。フォルダーごとに 1 回報告し、自分で `npm install` を実行した場合も報告します。中のファイルは他のファイルと同様にスキャンします |
 | `shell-execution` | Node.js の `child_process` インポート（`require`、`import ... from`、動的 `import()`）— スクリプトがシェルコマンドを実行できる |
 
 > **なぜ MEDIUM なのか？** 外部 URL からダウンロードする skill は、悪意あるペイロードを取得している可能性があります。生の IP アドレスを含む URL は、DNS ベースのセキュリティ制御やドメインブロックリストを回避する可能性があります。markdown リンク内の `data:` URI は、無害に見えるラベルの裏に埋め込まれた HTML/JavaScript のペイロードを隠すことができます。信頼できないパッケージの実行（`npx -y`）は、確認なしに任意の npm パッケージを自動インストール・実行します。その他の不可視 Unicode 文字は、テキストのレンダリングを微妙に変えたりコンテンツを隠したりする可能性があります。
@@ -250,6 +252,7 @@ Output suppression は Markdown の文脈とは独立して、一致した証拠
 - ゼロ幅 Unicode 文字（U+200B、U+200C、U+200D、U+2060、U+FEFF）。ただしファイル先頭のバイトオーダーマーク（Windows のエディタが書き込む BOM）と、前後の文字がどちらも Unicode の Emoji 属性を持つ（ただし通常の文字として扱う `#`、`*`、数字 0〜9、©、® を除く）ゼロ幅接合子（家族や肌の色を指定した人物などの絵文字の組み立てに使われる。その組み合わせが Unicode の絵文字シーケンス一覧にあるかどうかは確認しない）は除く
 - シェル実行にパイプされた Base64 デコード（`base64 -d | bash`）
 - 長い base64 エンコード文字列（100 文字以上）
+- 展開して JavaScript として実行される圧縮データ
 - 連続する 16 進数／Unicode エスケープシーケンス
 
 **防御策：** skill ファイル内の難読化はほぼ常に悪意あるものです。AI skill に隠された Unicode や base64 エンコードされたシェルスクリプトを含める正当な理由はありません。

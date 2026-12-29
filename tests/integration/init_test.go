@@ -1422,6 +1422,8 @@ func TestInit_Headless_RemoteKeepsReplacedSourceFiles(t *testing.T) {
 
 	result := sb.RunCLI("init", "--remote", remote, "--no-skill", "--no-copy")
 	result.AssertSuccess(t)
+	result.AssertRowContains(t, "Skills", "7 in source")
+	result.AssertRowContains(t, "Pulled", "6 skills from the repo")
 	result.AssertOutputContains(t, "linked, notes, team/lint (repo version used; yours is in the trash: skillshare trash list)")
 
 	for path, want := range map[string]string{
@@ -1875,4 +1877,30 @@ func TestInitRemoteRootAlreadyLinked(t *testing.T) {
 	result.AssertOutputContains(t, "skillshare pull")
 	result.AssertOutputNotContains(t, "skillshare push")
 	result.AssertOutputNotContains(t, "Pulled")
+}
+
+func TestInit_ExistingSourceSkillsNotReportedEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha\n"})
+	sb.CreateSkill("beta", map[string]string{"SKILL.md": "---\nname: beta\n---\n# Beta\n"})
+
+	result := sb.RunCLI("init", "--no-copy", "--no-targets", "--no-git", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "2 existing")
+	result.AssertOutputNotContains(t, "empty")
+}
+
+func TestInit_OnlyIgnoredSkillsNotReportedEmpty(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "# Alpha"})
+	sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), "alpha\n")
+
+	result := sb.RunCLI("init", "--no-copy", "--no-targets", "--no-git", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertRowContains(t, "Skills", "1 ignored")
 }

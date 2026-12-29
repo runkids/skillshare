@@ -342,7 +342,7 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 
 :::note 結構性、分層與跨 skill 檢查
 
-`dangling-link`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing` 與 `content-unexpected` 是**結構性檢查**（檔案系統查找與雜湊比對，並非正規表示式）。`low-analyzability` 是由 [Analyzability Score](/docs/understand/audit-engine#analyzability-score) 產生的**可分析性發現項目**。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter` 與 `tier-interpreter-network` 是由 [Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) 設定檔產生的**分層組合發現項目**。`cross-skill-*` 發現項目是由 [Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) 產生。標頭檢查也會產生 [Executable and archive headers](/docs/understand/audit-engine#executable-headers) 中說明的 `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact` 與 `uncertain-header` 發現項目。以上這些都會出現在下方表格中，但並未定義於 `rules.yaml` 中。
+`dangling-link`、`vendored-node-modules`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing` 與 `content-unexpected` 是**結構性檢查**（檔案系統查找與雜湊比對，並非正規表示式）。`low-analyzability` 是由 [Analyzability Score](/docs/understand/audit-engine#analyzability-score) 產生的**可分析性發現項目**。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter` 與 `tier-interpreter-network` 是由 [Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) 設定檔產生的**分層組合發現項目**。`cross-skill-*` 發現項目是由 [Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) 產生。標頭檢查也會產生 [Executable and archive headers](/docs/understand/audit-engine#executable-headers) 中說明的 `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact` 與 `uncertain-header` 發現項目。以上這些都會出現在下方表格中，但並未定義於 `rules.yaml` 中。
 
 `bundled-*` 是 `structure` 的結構化 JSON 檢查，支援列出、停用及覆寫嚴重性；中繼資料的正規表示式不比對文字。 [隨附的 hooks 與設定](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
@@ -364,6 +364,7 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 | `prompt-injection-5` | prompt-injection | HIGH |
 | `hidden-unicode-1` | invisible-payload | CRITICAL |
 | `hidden-unicode-4` | invisible-payload | CRITICAL |
+| `packed-code-exec-0` | packed-code-exec | CRITICAL |
 | `data-exfiltration-0` | data-exfiltration | CRITICAL |
 | `data-exfiltration-1` | data-exfiltration | CRITICAL |
 | `data-exfiltration-2` | data-exfiltration | MEDIUM |
@@ -424,6 +425,7 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 | `destructive-commands-4` | destructive-commands | HIGH |
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
+| `dynamic-code-exec-2` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
 | `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
@@ -449,6 +451,7 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 | `hidden-unicode-3` | hidden-unicode | MEDIUM |
 | `untrusted-install-0` | untrusted-install | MEDIUM |
 | `untrusted-install-1` | untrusted-install | MEDIUM |
+| `vendored-node-modules` | vendored-node-modules | MEDIUM |
 | `insecure-http-0` | insecure-http | LOW |
 | `external-link-0` | external-link | LOW |
 | `dangling-link` | dangling-link | LOW |

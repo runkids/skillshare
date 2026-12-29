@@ -318,3 +318,53 @@ func TestCommitSourceFiles_LeftoverIsNothingToCommit(t *testing.T) {
 		t.Errorf("committed %q, %v, want nothing", out, err)
 	}
 }
+
+func TestApplyInitPlan_CountsExistingSkillsInSource(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	source := filepath.Join(t.TempDir(), "skills")
+	writeSkill(t, source, "alpha")
+	writeSkill(t, source, "beta")
+
+	p := &initPlan{base: source, mode: "merge"}
+	res, err := applyInitPlan(p)
+	if err != nil {
+		t.Fatalf("applyInitPlan: %v", err)
+	}
+	if res.existing != 2 {
+		t.Fatalf("res.existing = %d, want 2", res.existing)
+	}
+
+	out := captureStdout(t, func() {
+		printInitDone(p, res)
+	})
+	if !strings.Contains(out, "2 existing") {
+		t.Errorf("output = %q, want %q", out, "2 existing")
+	}
+	if strings.Contains(out, "empty") {
+		t.Errorf("output unexpectedly reports empty: %q", out)
+	}
+}
+
+func TestPrintInitDone_EmptyWhenNoSkillsPresent(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	source := filepath.Join(t.TempDir(), "skills")
+	if err := os.MkdirAll(filepath.Join(source, "not-a-skill"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	p := &initPlan{base: source, mode: "merge"}
+	res, err := applyInitPlan(p)
+	if err != nil {
+		t.Fatalf("applyInitPlan: %v", err)
+	}
+	if res.existing != 0 {
+		t.Fatalf("res.existing = %d, want 0", res.existing)
+	}
+
+	out := captureStdout(t, func() {
+		printInitDone(p, res)
+	})
+	if !strings.Contains(out, "empty") {
+		t.Errorf("output = %q, want %q", out, "empty")
+	}
+}
