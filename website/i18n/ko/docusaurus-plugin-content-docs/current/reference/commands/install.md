@@ -219,7 +219,7 @@ skillshare install /absolute/path/to/skill
 source 인자 없이 실행하면, `skillshare install`은 기록된 remote skill 메타데이터(global 모드) 또는 project `skills:` manifest(project 모드)를 읽어 로컬에 아직 없는 모든 remote skill을 설치합니다.
 
 ```bash
-# Global — ~/.config/skillshare/config.yaml을 읽음
+# Global — ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json을 읽음
 skillshare install
 
 # Project — .skillshare/config.yaml을 읽음
@@ -240,6 +240,16 @@ skillshare sync
 ```
 
 `tracked: true`인 skill은 전체 git 히스토리와 함께 clone되므로(--track과 동일), `skillshare update`가 정상적으로 동작합니다. 프로젝트의 고정 커밋이 바뀐 경우를 제외하고 디스크에 이미 존재하는 skill은 건너뜁니다. 그 경우에도 직접 편집한 skill, 직접 만든 커밋이 있는 저장소, 설치 기록이 없는 폴더(예: 직접 작성한 skill)는 `--force`를 사용할 때만 교체됩니다. [Lockfile](/docs/understand/project-skills#lockfile)을 참고하세요. 프로젝트에서 팀원이 config에서 옮긴 skill은 다시 설치되지 않고 [내 로컬 복사본도 함께 옮겨집니다](/docs/understand/project-skills#teammate-moves). 이는 tracked repo 디렉터리가 gitignore되어 로컬에 없는 fresh clone 이후 실행하는 복구 명령입니다. `--json`을 사용하면 프로젝트 잠금 파일이 다른 커밋을 가리켜도 기존 복사본을 건너뜁니다. 해당 고정 커밋으로 맞추려면 `--force`를 추가하세요. 옮겨진 skill은 `moved`에 나열되며 `skills`, `skipped`, `failed` 중 하나에도 포함됩니다. 이동으로 skill의 활성화 여부가 바뀌면 `warnings`에 표시됩니다.
+
+### 기록된 agent {#recorded-agents}
+
+global mode에서는 설치한 agent와 tracked agent repo가 agents source(기본값 `~/.config/skillshare/agents/`)의 `.metadata.json`에 기록됩니다. `skillshare install -g`는 그중 없는 것을 기록된 source와 branch에서 설치합니다. 이미 있는 파일이나 폴더는 바꾸지 않습니다. 직접 삭제한 agent는 다시 설치됩니다. 완전히 제거하려면 `skillshare uninstall agents <name> -g`를 실행하세요. 파일이 이미 없어도 동작합니다.
+
+이전 버전으로 설치한 tracked agent repo에는 아직 기록이 없습니다. 다음에 `skillshare update agents --all -g` 또는 `skillshare install -g`를 실행하면 추가됩니다. 단, 하위 폴더에서 설치한 repo는 제외되므로 다시 설치해야 기록됩니다.
+
+설치하지 못한 agent는 목록에 표시되고, `--json`에서는 `failed`에 들어갑니다. 기록된 skill이 없고 기록된 agent가 하나도 갖춰지지 않았거나 모든 skill이 실패하면 0이 아닌 코드로 종료합니다.
+
+이 파일이 다른 머신에 전달되어야 기록을 쓸 수 있습니다. `skillshare push`와 `pull`은 기본적으로 skills source만 옮기므로, 함께 옮기려면 [`git_root`](/docs/reference/targets/configuration#git-root)를 `agents` 또는 `root`로 설정하세요. project에서는 이 방식으로 agent를 복원하지 않습니다. 개별 agent의 소스는 skill과 마찬가지로 업데이트에 사용되므로 입력한 그대로 기록됩니다. 비공개 저장소에는 URL에 토큰을 넣지 말고 SSH나 [환경 변수](#private-repositories)를 사용하세요.
 
 소스에 연결할 수 없는 등의 이유로 설치하지 못한 skill은 project 설정이나 global 기록에 남으므로, `skillshare install`을 다시 실행하면 재시도합니다. 이후 다른 skill을 설치하거나 이동해도 여기에서 제거되지 않습니다. global mode에서는 감사 확인에서 거부한 skill의 기록이 제거되며, Esc나 Ctrl-C로 확인을 닫으면 유지됩니다. 소스가 사라진 skill을 더 이상 설치하지 않으려면 [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder)를 실행하세요.
 

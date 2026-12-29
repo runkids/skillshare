@@ -99,6 +99,7 @@ export interface SkillCheckResult {
 }
 
 export interface ConfigEntry {
+  kind: 'skill' | 'agent';
   name: string;
   source: string;
   tracked: boolean;
@@ -108,6 +109,7 @@ export interface ConfigEntry {
 export interface InstallFromConfigResult {
   installed: number;
   installedRepos: number;
+  /** The skills in those repos, or the agents when agents were installed. */
   installedRepoSkills: number;
   skipped: number;
   /** Already installed at another path and moved. Each also counts as installed, skipped or failed. */

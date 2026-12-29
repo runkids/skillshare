@@ -224,7 +224,7 @@ skillshare không lấy submodule git. Cài đặt đường dẫn là một sub
 Khi chạy mà không có đối số source, `skillshare install` đọc siêu dữ liệu skill từ xa đã ghi (chế độ toàn cục) hoặc bản kê khai `skills:` của dự án (chế độ dự án) và cài đặt mọi skill từ xa chưa tồn tại cục bộ:
 
 ```bash
-# Toàn cục — đọc ~/.config/skillshare/config.yaml
+# Toàn cục — đọc ~/.config/skillshare/skills/.metadata.json, ~/.config/skillshare/agents/.metadata.json
 skillshare install
 
 # Dự án — đọc .skillshare/config.yaml
@@ -245,6 +245,16 @@ skillshare sync
 ```
 
 Skill có `tracked: true` được sao chép với đầy đủ lịch sử git (giống `--track`), để `skillshare update` hoạt động đúng. Skill đã có trên đĩa sẽ bị bỏ qua trừ khi một ghim lock của dự án đã thay đổi. Ngay cả khi đó, skill bạn đã chỉnh sửa, repo có commit của riêng bạn, và thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết, chỉ bị thay thế bằng `--force`; xem [Lockfile](/docs/understand/project-skills#lockfile). Trong một dự án, skill mà đồng đội đã di chuyển trong cấu hình [cũng di chuyển trên máy của bạn](/docs/understand/project-skills#teammate-moves) thay vì được cài đặt lại. Đây là lệnh khôi phục cần chạy sau lần sao chép mới khi các thư mục tracked repo đã bị gitignore và thiếu cục bộ. Với `--json`, các bản sao hiện có bị bỏ qua ngay cả khi lock dự án trỏ tới commit khác; thêm `--force` để đi theo ghim đó. Skill đã di chuyển được liệt kê trong `moved`, và mỗi skill cũng nằm trong `skills`, `skipped` hoặc `failed`; `warnings` cho biết khi việc di chuyển thay đổi việc skill có được bật hay không.
+
+### Agent đã ghi {#recorded-agents}
+
+Ở chế độ toàn cục, các agent và tracked agent repo bạn đã cài được ghi trong `.metadata.json` của nguồn agents (mặc định là `~/.config/skillshare/agents/`), và `skillshare install -g` cài những mục còn thiếu từ nguồn và nhánh đã ghi. Lệnh không bao giờ thay thế file hay thư mục đang có. Agent bạn xóa bằng tay sẽ quay lại; để gỡ hẳn, chạy `skillshare uninstall agents <name> -g`, lệnh này vẫn dùng được khi các file đã mất.
+
+Tracked agent repo được cài bằng phiên bản cũ chưa có bản ghi. Lần chạy `skillshare update agents --all -g` hoặc `skillshare install -g` tiếp theo sẽ thêm bản ghi, trừ repo được cài từ một thư mục con: hãy cài lại repo đó để ghi.
+
+Agent không cài được sẽ được liệt kê, và nằm trong `failed` khi dùng `--json`. Lệnh kết thúc với mã khác 0 khi không có skill nào được ghi và không agent đã ghi nào có mặt, hoặc khi mọi skill đều thất bại.
+
+Bản ghi chỉ đến được máy khác khi file này đến đó. `skillshare push` và `pull` mặc định chỉ mang nguồn skills, nên hãy đặt [`git_root`](/docs/reference/targets/configuration#git-root) là `agents` hoặc `root` để mang cả file này. Dự án không khôi phục agent theo cách này. Nguồn của một agent đơn lẻ được ghi đúng như bạn đã nhập, giống như skill, vì việc cập nhật dùng đến nó: với repository riêng tư, hãy dùng SSH hoặc [biến môi trường](#private-repositories) thay vì đặt token trong URL.
 
 Skill không thể cài đặt, ví dụ vì source của nó không tới được, vẫn ở trong cấu hình dự án hoặc bản ghi toàn cục, vì vậy chạy lại `skillshare install` sẽ thử lại. Cài đặt hoặc di chuyển skill khác không gỡ nó khỏi danh sách đó. Ở chế độ toàn cục, skill bạn từ chối tại lời nhắc audit sẽ mất bản ghi của nó; rời lời nhắc bằng Esc hoặc Ctrl-C giữ lại bản ghi. Để ngừng cài đặt skill mà source đã mất, hãy chạy [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 

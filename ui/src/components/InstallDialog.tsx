@@ -974,7 +974,7 @@ export default function InstallDialog({
     }
     body = (
       <>
-        {!isAgent && <ConfigInstallPanel />}
+        <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="flex items-center gap-2">
           <label className="ss-inp flex-1">
@@ -1044,7 +1044,7 @@ export default function InstallDialog({
         : t(isAgent ? 'install.url.findAgents' : 'install.url.findSkills');
     body = (
       <>
-        {!isAgent && <ConfigInstallPanel />}
+        <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="ss-fld">
           <label htmlFor={`${ids}src`}>{t('install.url.sourceLabel')}</label>

@@ -76,7 +76,7 @@ skillshare uninstall my-skill another-skill --json
 }
 ```
 
-Mảng tùy chọn `record_only` là tập con của các tên trong `removed` mà bản ghi của chúng bị gỡ mà không có bản checkout hoặc thư mục skill. Các tên này không có trash entry hay trash undo; các tên khác được gỡ thành công sẽ chuyển vào trash. Với `dry_run: true`, cả hai mảng mô tả các hành động dự kiến, và chưa có gì bị gỡ. `record_only` bị bỏ qua khi tập con trống, kể cả khi gỡ agent. Các mục nhật ký gỡ cài đặt của CLI cũng dùng tập con tùy chọn `record_only`; bản xem trước JSON thêm `dry_run: true` vào nhật ký.
+Mảng tùy chọn `record_only` là tập con của các tên trong `removed` mà bản ghi của chúng bị gỡ mà không có bản checkout, thư mục skill hoặc file agent. Các tên này không có trash entry hay trash undo; các tên khác được gỡ thành công sẽ chuyển vào trash. Với `dry_run: true`, cả hai mảng mô tả các hành động dự kiến, và chưa có gì bị gỡ. `record_only` bị bỏ qua khi tập con trống. Các mục nhật ký gỡ cài đặt của CLI cũng dùng tập con tùy chọn `record_only`; bản xem trước JSON thêm `dry_run: true` vào nhật ký.
 
 Kết hợp với `--dry-run` để xem trước:
 
@@ -218,6 +218,8 @@ skillshare uninstall devops/team-skills  # Cùng repo, trừ khi đường dẫn
 - Trong chế độ toàn cục, một tracked declaration được nêu tên tường minh mà không có bản checkout tại đây (vắng mặt, một thư mục thuần, hoặc một liên kết tới một nơi không phải bản checkout) có thể bị gỡ mà không cần liên hệ source của nó, kể cả khi source không thể tiếp cận. Chỉ bản ghi và các audit acceptance của nó bị gỡ: vật chiếm chỗ và `.gitignore` vẫn không bị chạm vào, không lần kiểm tra Git nào chạy, và không có gì vào trash. `trash restore` không thể hoàn tác việc gỡ này. Hãy dùng tên `_` chuẩn hoặc đường dẫn đã ghi đầy đủ, chẳng hạn `skillshare uninstall devops/_team-skills -g`; dạng viết tắt có thể chọn một skill hoặc thư mục đã tồn tại. Các mẫu glob, `--all`, và `--group` không chọn các khai báo không có bản checkout. Đối với chế độ dự án, xem [Skill không có thư mục](#skills-without-a-folder).
 
 Việc xóa một bản checkout bằng tay để lại khai báo toàn cục của nó. Để restore các bản checkout bị thiếu thay vì loại bỏ các khai báo của chúng, hãy chạy `skillshare install -g` với các source có thể tiếp cận và các đích trống. Nếu một lần `install` hoặc đối chiếu sau này đi qua một thư mục thuần hoặc liên kết được đi theo tới một nơi không phải bản checkout tại một đường dẫn đã khai báo, nó chuẩn hóa mục đó thành một bản ghi thông thường (`Tracked=false`); việc gỡ cài đặt thông thường sau đó chuyển vật chiếm chỗ vào trash. Các đường dẫn vắng mặt và các liên kết không được đi theo hoặc không khả dụng không được chuẩn hóa theo cách này.
+
+Agent hoặc tracked agent repo mà bạn đã xóa file bằng tay cũng giữ bản ghi, và `install -g` sẽ cài lại nó. `skillshare uninstall agents <name>`, `--group` và `--all` cũng xóa bản ghi đó; không có gì được chuyển vào trash. Agent khác chỉ trùng tên thì được giữ nguyên. `--all` giữ lại bản ghi của các agent bị `.agentignore` vô hiệu hóa.
 
 ## Ví dụ {#examples}
 
