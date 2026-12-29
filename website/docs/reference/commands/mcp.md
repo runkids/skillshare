@@ -319,7 +319,9 @@ Additional client details:
 - Claude Desktop file sync supports **stdio only**, on macOS and Windows.
   Its directory is `~/Library/Application Support/Claude` on macOS and
   `%APPDATA%/Claude` on Windows. Configure remote connectors in the application.
-- Cline targets the default VS Code Stable profile, not Cline CLI or other IDEs.
+- Cline sync writes the settings file shared by its VS Code extension, CLI
+  and SDK (see the Cline note below), so servers synced to `cline` also reach
+  the Cline CLI. Separate Cline profiles in other IDEs are not targeted.
 - Copilot CLI entries get `tools`: the exact tool names the
   [tool policy](#tool-policy) allows, otherwise `["*"]`. Import reads `tools` back into
   the policy. If a project `.mcp.json` exists, sync stops because Copilot reads that

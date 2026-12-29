@@ -319,7 +319,7 @@ Chi tiết client bổ sung:
 - Sync file Claude Desktop hỗ trợ **chỉ stdio**, trên macOS và Windows.
   Thư mục của nó là `~/Library/Application Support/Claude` trên macOS và
   `%APPDATA%/Claude` trên Windows. Cấu hình các trình kết nối từ xa trong ứng dụng.
-- Cline nhắm đến hồ sơ VS Code Stable mặc định, không phải Cline CLI hoặc các IDE khác.
+- Đồng bộ Cline ghi vào tệp cài đặt dùng chung bởi tiện ích mở rộng VS Code, CLI và SDK của Cline (xem ghi chú về Cline bên dưới), nên các máy chủ đồng bộ tới `cline` cũng đến được Cline CLI. Các hồ sơ Cline riêng trong IDE khác không được nhắm đến.
 - Các mục Copilot CLI nhận `tools`: các tên công cụ chính xác mà
   [chính sách công cụ](#tool-policy) cho phép, nếu không là `["*"]`. Import đọc `tools` lại vào
   chính sách. Nếu một `.mcp.json` của dự án tồn tại, sync dừng vì Copilot đọc file đó
