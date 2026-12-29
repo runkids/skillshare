@@ -1,9 +1,8 @@
 package main
 
 import (
-	"fmt"
-	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -13,6 +12,20 @@ import (
 // isGlobPattern returns true if the string contains glob metacharacters.
 func isGlobPattern(s string) bool {
 	return strings.ContainsAny(s, "*?[")
+}
+
+// exactOrGlob resolves a name that contains glob characters. An item can be
+// called exactly that, and it wins: acting on what the pattern matches instead
+// would change or remove an item the user did not name. exact returns nothing
+// when no item has the name; an error from it stops the pattern as well.
+func exactOrGlob[T any](name string, exact func(name string) ([]T, error), glob func() ([]T, error)) ([]T, error) {
+	// A cleaned path without glob characters, such as "*/..", is not a name.
+	if literal := path.Clean(filepath.ToSlash(name)); isGlobPattern(literal) {
+		if items, err := exact(literal); err != nil || len(items) > 0 {
+			return items, err
+		}
+	}
+	return glob()
 }
 
 // matchGlob performs a case-insensitive glob match of name against pattern.
@@ -45,49 +58,4 @@ func capitalize(s string) string {
 	}
 	r, size := utf8.DecodeRuneInString(s)
 	return string(unicode.ToUpper(r)) + s[size:]
-}
-
-// copyDir copies a directory recursively.
-func copyDir(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		relPath, _ := filepath.Rel(src, path)
-		dstPath := filepath.Join(dst, relPath)
-
-		if info.IsDir() {
-			return os.MkdirAll(dstPath, info.Mode())
-		}
-
-		return copyFile(path, dstPath)
-	})
-}
-
-// copyFile copies a single file.
-func copyFile(src, dst string) error {
-	srcFile, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer srcFile.Close()
-
-	srcInfo, err := srcFile.Stat()
-	if err != nil {
-		return err
-	}
-
-	if dstInfo, err := os.Stat(dst); err == nil && os.SameFile(srcInfo, dstInfo) {
-		return fmt.Errorf("refusing to copy %s onto itself", src)
-	}
-
-	dstFile, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, srcInfo.Mode())
-	if err != nil {
-		return err
-	}
-	defer dstFile.Close()
-
-	_, err = io.Copy(dstFile, srcFile)
-	return err
 }

@@ -124,10 +124,19 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 	case "prune":
 		r := o.request
 		if positional != "" || r.Name != "" || r.Plugin != "" || r.From != "" || r.Entry != "" || r.SourceRef != "" || r.All || r.HerdrPanel || o.noPlace || o.revision != "" {
-			return o, fmt.Errorf("prune takes only --target omp, --dry-run, --json and --no-tui")
+			return o, fmt.Errorf("prune takes only --target, --dry-run, --json and --no-tui")
 		}
-		if len(o.request.Targets) != 1 || plugin.NormalizeTarget(o.request.Targets[0]) != "omp" {
-			return o, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		if len(r.Targets) > 1 {
+			return o, fmt.Errorf("prune takes one target, omp or an OMP account; without one it covers the unused plugin copies of every tool")
+		}
+		if len(r.Targets) == 1 {
+			target := r.Targets[0]
+			builtinOther := slices.ContainsFunc(plugin.TargetDefinitions(), func(d plugin.TargetDefinition) bool {
+				return d.Target == target && target != "omp"
+			})
+			if target == "" || builtinOther {
+				return o, fmt.Errorf("prune takes one target, omp or an OMP account; without one it covers the unused plugin copies of every tool")
+			}
 		}
 	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {
@@ -226,12 +235,8 @@ func runPluginCommand(args []string) error {
 			return err
 		}
 	}
-	bundleSvc := bundleServiceFromPluginService(s)
-	isBundleTarget := false
-	if o.request.Name != "" {
-		isBundleTarget, _ = bundleSvc.HasBundle(o.request.Name)
-	}
 	interactive := mcpInteractive(mcpOptions{json: o.json, noTUI: o.noTUI})
+	isBundleTarget, _ := pluginBundleTarget(s, bundleServiceFromPluginService(s), o.request)
 	if interactive && !o.dryRun && !isBundleTarget {
 		if o.request.Action == "list" {
 			return runPluginManager(s)
@@ -243,6 +248,22 @@ func runPluginCommand(args []string) error {
 	return s.WithDiscoveryCache(func() error { return executePlugin(s, o) })
 }
 
+func pluginBundleTarget(s *plugin.Service, bundles *bundle.Service, r plugin.Request) (bool, error) {
+	if r.Name == "" {
+		return false, nil
+	}
+	has, err := bundles.HasBundle(r.Name)
+	if err != nil || !has || len(r.Targets) == 0 || (r.Action != "update" && r.Action != "check") {
+		return has, err
+	}
+	inv, err := s.Packages()
+	if err != nil {
+		return false, err
+	}
+	// Removing a native plugin from its last target leaves an entry with no bindings.
+	return len(inv.Packages[r.Name].Bindings) == 0, nil
+}
+
 func executePlugin(s *plugin.Service, o pluginOptions) error {
 	ctx := context.Background()
 	r := o.request
@@ -250,9 +271,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	// check and update include the unpacked bundles. An invalid bundles: entry or
 	// an unreadable state file fails them here, instead of the bundle branches
 	// below skipping the bundles.
+	var namedBundle bool
 	if r.Action == "check" || r.Action == "update" {
-		if _, err := bundleSvc.List(); err != nil {
+		_, err := bundleSvc.List()
+		if err != nil {
 			return fmt.Errorf("unpacked plugin bundles: %w", err)
+		}
+		// A targeted revision belongs to the native preview, even after removal.
+		if len(r.Targets) == 0 || o.revision == "" {
+			namedBundle, err = pluginBundleTarget(s, bundleSvc, r)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	switch r.Action {
@@ -400,7 +430,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		return nil
 	case "check":
 		if r.Name != "" {
-			if has, _ := bundleSvc.HasBundle(r.Name); has {
+			if namedBundle {
 				results, err := bundleSvc.Check(ctx, r.Name)
 				if err != nil {
 					return err
@@ -421,24 +451,27 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				return pErr
 			}
 			if o.json {
-				return json.NewEncoder(os.Stdout).Encode(struct {
+				if err := json.NewEncoder(os.Stdout).Encode(struct {
 					*plugin.Plan
 					Bundles []bundle.CheckResult `json:"bundles,omitempty"`
-				}{Plan: p, Bundles: bResults})
+				}{Plan: p, Bundles: bResults}); err != nil {
+					return err
+				}
+			} else {
+				if len(p.Changes) > 0 {
+					printPluginPlan(p)
+				}
+				ui.Section("Unpacked plugins (bundles)")
+				printBundleCheckResults(bResults)
 			}
-			if len(p.Changes) > 0 {
-				printPluginPlan(p)
+			if slices.ContainsFunc(bResults, func(b bundle.CheckResult) bool { return b.Status == "error" }) {
+				return pluginJSONWritten(o, fmt.Errorf("some unpacked plugins could not be checked"))
 			}
-			ui.Section("Unpacked plugins (bundles)")
-			printBundleCheckResults(bResults)
-			if p.Blocked {
-				return pluginJSONWritten(o, fmt.Errorf("plugin changes are blocked"))
-			}
-			return nil
+			return pluginJSONWritten(o, pluginPlanError(p))
 		}
 	case "update":
 		if r.Name != "" {
-			if has, _ := bundleSvc.HasBundle(r.Name); has {
+			if namedBundle {
 				start := time.Now()
 				results, err := updateBundlesConfirming(ctx, bundleSvc, o.json, bundle.UpdateOptions{
 					Names:          []string{r.Name},
@@ -514,11 +547,20 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 	case "remove":
-		if r.Name != "" {
+		if r.Name != "" && len(r.Targets) == 0 {
 			if has, _ := bundleSvc.HasBundle(r.Name); has {
-				packages, packagesErr := s.BoundPackages(ctx)
-				if packagesErr != nil || packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
+				packages, err := s.BoundPackagesFor(ctx, r)
+				if err != nil {
+					return err
+				}
+				if packages[r.Name].Source == "" && len(packages[r.Name].Bindings) == 0 {
 					start := time.Now()
+					release, err := lockBundleProject(bundleSvc, o.dryRun, o.json)
+					if err != nil {
+						logPluginOperation(s, "remove", err, start)
+						return err
+					}
+					defer release()
 					res, err := bundleSvc.Remove(r.Name, o.dryRun, o.force)
 					if !o.dryRun {
 						_ = oplog.Write(s.ConfigPath, oplog.OpsFile, oplog.NewEntry("plugin remove", statusFromErr(err), time.Since(start)))
@@ -568,6 +610,9 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 	if o.dryRun || r.Action == "check" {
 		if o.dryRun {
 			updateBundles()
+			if bundleUpdateErr == nil {
+				bundleUpdateErr = bundleUpdateFailure(bundleUpdateAll)
+			}
 		}
 		if o.json {
 			if len(bundleUpdateAll) > 0 {
@@ -595,17 +640,7 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		if bundleUpdateErr != nil {
 			return pluginJSONWritten(o, bundleUpdateErr)
 		}
-		if p.Blocked {
-			return pluginJSONWritten(o, fmt.Errorf("plugin changes are blocked"))
-		}
-		if o.dryRun {
-			for _, c := range p.Changes {
-				if c.Failed {
-					return pluginJSONWritten(o, fmt.Errorf("some plugin changes failed"))
-				}
-			}
-		}
-		return nil
+		return pluginJSONWritten(o, pluginPlanError(p))
 	}
 	if p.Blocked && !o.json {
 		// Say which targets block and why; applying would only say that something does.
@@ -678,6 +713,18 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 		return pluginJSONWritten(o, err)
 	}
 	return err
+}
+
+func pluginPlanError(p *plugin.Plan) error {
+	if p.Blocked {
+		return fmt.Errorf("plugin changes are blocked")
+	}
+	for _, c := range p.Changes {
+		if c.Failed {
+			return fmt.Errorf("some plugin changes failed")
+		}
+	}
+	return nil
 }
 
 // pluginJSONWritten keeps an error from adding a line after the plan or result

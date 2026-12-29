@@ -44,7 +44,7 @@ skills source **안쪽**의 링크는 다릅니다. 기본적으로 discovery는
 
 ### Can I keep skills on an external drive?
 
-네, `follow_source_links: true`를 사용하면 됩니다. 드라이브에 있는 checkout을 source에 링크하세요(`skillshare link /Volumes/Work/dev-skills --enable`). 드라이브가 마운트되어 있지 않으면 명령은 경고와 함께 링크를 건너뛰고 아무것도 삭제하지 않습니다. 해당 skill의 target 링크, 복사본, install 메타데이터는 그대로 유지됩니다. 드라이브를 마운트하고 `skillshare sync`를 다시 실행하면 재개됩니다. 마운트 경로는 안정적으로 유지하세요(macOS에서는 `/Volumes/<name>`, Windows에서는 고정 드라이브 문자). [외장 드라이브의 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)를 참고하세요.
+네, `follow_source_links: true`를 사용하면 됩니다. 드라이브에 있는 checkout을 source에 링크하세요(`skillshare link /Volumes/Work/dev-skills --enable`). 드라이브가 마운트되어 있지 않으면 명령은 경고와 함께 링크를 건너뛰고 아무것도 삭제하지 않습니다. 해당 skill의 target 링크, 복사본, install 메타데이터는 그대로 유지됩니다. 드라이브를 마운트하고 `skillshare sync`를 다시 실행하면 재개됩니다. 마운트 경로는 안정적으로 유지하세요(macOS에서는 `/Volumes/<name>`, Windows에서는 고정 드라이브 문자). [외장 드라이브의 Skills](../reference/targets/configuration.md#skills-on-an-external-drive)를 참고하세요. source 폴더나 그 안의 폴더에 마운트한 드라이브도 사용할 수 있습니다. 마운트되어 있지 않은 동안 `sync`는 [빈 폴더의 skill을 유지합니다](../reference/targets/configuration.md#empty-source-folders).
 
 dotfiles로 `config.yaml`을 버전 관리한다면, 경로를 절대 경로 대신 `~/...`로 유지하도록 `preserve_tilde_on_save: true`를 활성화하는 것을 고려하세요 — [Configuration](/docs/reference/targets/configuration#preserve_tilde_on_save)를 참고하세요.
 
@@ -207,7 +207,7 @@ targets:
 
 **What to watch out for:**
 - **이름 충돌** — 두 도구가 같은 이름의 skill을 설치하면, 마지막 sync/install이 우선합니다. 두 도구로 동일한 skill을 설치하지 마세요.
-- **Copy 모드가 더 공격적** — copy 모드(`skillshare target universal --mode copy`)에서는, skillshare가 매 sync마다 관리형 디렉터리를 덮어씁니다. npx skills가 sync 사이에 동일한 이름의 skill을 수정하면, skillshare가 그것을 교체합니다. merge 모드(기본값)는 symlink만 생성하므로 공존에 더 안전합니다.
+- **copy 모드** — 다른 도구가 복사본을 수정하면 일반 업데이트 시 복사본을 유지하고 경고합니다. 덮어쓰려면 `sync --force` 전에 `skillshare diff`로 확인하세요.
 - **`npx skills list`에는 skillshare skill이 표시되지 않음** — npx skills CLI는 디렉터리를 스캔하는 대신 lock 파일(`~/.agents/.skill-lock.json`)로 설치를 추적합니다. skillshare가 동기화한 skill은 `npx skills list -g`에 나타나지 않지만, Agent CLI에는 **보입니다**.
 - **다른 agent 전용 Target도 여전히 유용함** — `universal`과 `claude`는 서로 다른 경로(`~/.agents/skills` vs `~/.claude/skills`)를 가리킵니다. 둘 다 선택하는 것은 안전하며 중복도 아닙니다.
 
@@ -247,6 +247,8 @@ targets:
 2. **Detect mode** — symlink 모드인지 merge 모드인지 확인
 3. **Unlink** — skillshare가 관리하는 모든 symlink를 제거하고, Source 내용을 실제 파일로 복사. merge 모드에서는 Source 디렉터리를 가리키는 symlink만 제거되며, 로컬(non-symlink) skill은 보존됨
 4. **Update config** — config.yaml에서 Target 제거
+
+드라이브가 연결되지 않은 경우처럼 source 폴더 중 하나를 사용할 수 없거나 비어 있으면 그 안의 skill을 다시 복사할 수 없으므로, `--force`를 추가하기 전까지 Target은 그대로 유지됩니다. `project remove`도 마찬가지입니다.
 
 이것이 `rm -rf ~/.claude/skills`가 Source 파일을 삭제하는 것과 달리, `skillshare target remove`가 안전한 이유입니다.
 
@@ -321,9 +323,7 @@ description: Works everywhere
 ---
 ```
 
-**이 경고가 서드파티 skill에서 나온 것이라면**, skill 작성자가 지원되지 않는 문법을 사용한 것입니다. 다음 중 하나를 선택할 수 있습니다.
-1. **경고 무시** — skill은 여전히 설치되며, 단지 특정 Target으로 자동 필터링되지 않을 뿐입니다
-2. **Fork 후 수정** — skill의 `SKILL.md`에서 `targets` 필드를 제거하거나 수정하세요
+서드파티 Skill에서는 `["*"]`를 원하는 Target 이름으로 바꾸세요. 필드를 수정하거나 제거할 때까지 merge와 copy는 새 항목을 추가하지 않습니다.
 
 전체 명세는 [Skill Format — `targets`](/docs/understand/skill-format#targets)를 참고하세요.
 

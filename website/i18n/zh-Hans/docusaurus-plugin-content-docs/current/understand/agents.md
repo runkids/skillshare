@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**逐 Agent 的 targets:** 可选的 `targets` 列表将某个 agent 限定同步到列出的 Targets(别名如 `claude-code` 会匹配 `claude`)。省略它则会同步到所有地方。其他 frontmatter 字段会被原样传递——skillshare 不会在工具之间转换它们,除非该 target 使用了 [extension](#extensions),因此为某个 harness 编写的 agent 可能无法被另一个 harness 理解。使用 `targets` 可以让同一个 agent 的多个逐 harness 变体并存(例如带有 `targets: [claude]` 的 `reviewer.md` 和带有 `targets: [opencode]` 的 `reviewer-opencode.md`)。
+**逐 Agent 的 targets:** 可选的 `targets` 名称或列表将某个 agent 限定同步到列出的 Targets(别名如 `claude-code` 会匹配 `claude`)。其他 target 只有在当前同步的模式(project 或 global)下,默认 agents 文件夹与列出的 target 相同时才会匹配;仅 skills 文件夹相同不算。省略它则会同步到所有地方。其他 frontmatter 字段会被原样传递——skillshare 不会在工具之间转换它们,除非该 target 使用了 [extension](#extensions),因此为某个 harness 编写的 agent 可能无法被另一个 harness 理解。使用 `targets` 可以让同一个 agent 的多个逐 harness 变体并存(例如带有 `targets: claude` 的 `reviewer.md` 和带有 `targets: [opencode]` 的 `reviewer-opencode.md`)。
 
 **命名规则:**
 - 文件名决定 agent 名称:`tutor.md` = "tutor"
@@ -130,9 +130,11 @@ Agent 同步支持全部三种模式,与 Skills 相同:
 
 | 模式 | 行为 |
 |------|----------|
-| **merge**(默认) | 逐文件符号链接。Target 中的本地 agent 文件会被保留。在未开启 Developer Mode 的 Windows 上，agents 会改为复制，并像链接一样被更新和清理（[详情](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
+| **merge**(默认) | 逐文件符号链接。Target 中你自己的 agent 文件，以及指向其他位置文件的链接，都会被保留。在未开启 Developer Mode 的 Windows 上，agents 会改为复制，并像链接一样被更新和清理（[详情](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
 | **symlink** | 整个 agents 目录被符号链接。 |
-| **copy** | Agent 文件被复制为真实文件。 |
+| **copy** | Agent 文件被复制为真实文件。Target 中你自己的 agent 文件，以及指向其他位置文件的链接，都会被保留。 |
+
+如果你自己的文件，或指向 agents source 之外的链接，已经占用了某个 agent 的名称，sync 会保留它，并以 `kept local agents` 报告。运行 `skillshare sync agents --force` 可以替换它。在 symlink 模式下，指向另一个 agents 文件夹的链接同样会被保留，并以 `kept the agents folder as it is` 报告。所指文件已不存在的链接会被替换。如果 agents source 移到新文件夹（例如修改了 `agents_source`），而旧文件夹仍然存在，指向旧文件夹的链接也会被视为你自己的，此时请运行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 则不同：转换 agent 时，它会覆盖与输出同名的内容。
 
 ```bash
 # Sync everything (skills + agents)
@@ -142,7 +144,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤立清理的工作方式相同——已断开的符号链接或不再有 source 的复制文件会被自动清除。
+孤立清理的工作方式相同——已断开的符号链接或不再有 source 的复制文件会被自动清除，除非其 [Source 文件夹是空的](/docs/reference/targets/configuration#empty-source-folders)。
 
 ### 使用 extension 转换 Agent {#extensions}
 
@@ -167,6 +169,8 @@ targets:
 - 转换失败的 agent 会被报出且不会写入；其他 agent 仍会照常同步。记录在 `.skillshare-manifest.json` 中的先前转换结果，以及 merge 模式留下的指向 agents source 的链接会被删除。其他文件会保留，例如你自己编写或修改过的文件，或由不做记录的旧版本生成的转换结果。
 
 Web dashboard 会从 target 的 **Agents** 标签页设置这项。
+
+如果 Agent 的 `tools` 是文本或列表（例如 `tools: Read, Grep`），OpenCode 可能无法启动。未配置扩展时，merge 和 copy 会发出警告，跳过该 Agent 到 OpenCode 的同步。`tools` 是映射或未设置的 Agent 仍会同步。symlink 模式会保持整个文件夹不变。如果现有链接已包含不兼容的文件，请改用 merge 或 copy 后重新同步。
 
 **`opencode-agents`** 会把 Claude 风格的 agents 转换成 [OpenCode](https://opencode.ai/docs/agents/) 格式。它只保留 OpenCode 文档列出的字段（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`），缺少 `mode` 时补上 `mode: subagent`。不是 `provider/model-id` 格式的 `model` 会被丢弃，缺少 `description` 则会失败。设置了 Claude `tools:`、`disallowedTools:` 或 `permissionMode:` 的 agent 会直接失败而不是靠猜：请另写一份使用 `permission:` 并加上 `targets: [opencode]` 的 OpenCode 版本。
 
@@ -244,6 +248,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 同样的参数也能从本地文件夹中选取
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```
@@ -312,4 +319,6 @@ skillshare sync -p
 ```
 
 Project agent source:`.skillshare/agents/`
-已安装的 agents(tracked)会被记录在 `.metadata.json` 中,并创建 `.gitignore` 条目,与 tracked skills 相同。
+`.skillshare/agents/` 里的 agent 文件,不论是安装的还是你自己写的,都会像其他文件一样提交,所以队友会随 project 一起得到。tracked agent repo 则不会:它会得到一个 `.gitignore` 条目,project 也没有队友能收到的记录。队友需要自己安装;`skillshare install -p` 不会安装它。
+
+在 Global mode 中,`skillshare install -g` 会安装已记录但缺少的 agents 和 tracked agent repo:参见 [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)。

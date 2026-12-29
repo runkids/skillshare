@@ -154,6 +154,14 @@ func TestHasRemote(t *testing.T) {
 	}
 }
 
+func TestComparisonBranchDetached(t *testing.T) {
+	repo := initTestRepo(t)
+	runGit(t, repo, "checkout", "--detach")
+	if branch, err := ComparisonBranch(repo); err != nil || branch != "HEAD" {
+		t.Fatalf("detached branch = %q, %v", branch, err)
+	}
+}
+
 func TestGetCurrentBranch(t *testing.T) {
 	repo := initTestRepo(t)
 	branch, err := GetCurrentBranch(repo)
@@ -250,12 +258,15 @@ func TestIsDirtyAndGetDirtyFiles(t *testing.T) {
 		t.Error("expected dirty repo")
 	}
 
+	if err := os.WriteFile(filepath.Join(repo, "變更.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	files, err := GetDirtyFiles(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) == 0 {
-		t.Error("expected at least one dirty file")
+	if !slices.Contains(files, "?? 變更.md") {
+		t.Errorf("expected readable file name, got %q", files)
 	}
 }
 
@@ -635,6 +646,38 @@ func TestPullWithProgress_FailedCheckoutKeepsLocalEdits(t *testing.T) {
 
 // Whoever resolves the merge by hand has .metadata.json to resolve as well, so
 // the message names it; the files to choose a side for leave it out (#1644).
+// Git names files from the top of the repo, so the message has to name that
+// folder too when the source is a folder inside a larger repo.
+func TestCheckConflicts_NamesTheRepoFolder(t *testing.T) {
+	repo := initTestRepo(t)
+	source := filepath.Join(repo, "skills")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	save := func(text string) {
+		if err := os.WriteFile(filepath.Join(source, "ref.md"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, repo, "add", "-A")
+		runGit(t, repo, "commit", "-m", text)
+	}
+	save("base")
+	runGit(t, repo, "branch", "other")
+	save("ours")
+	ours := strings.TrimSpace(runGit(t, repo, "rev-parse", "HEAD"))
+	runGit(t, repo, "checkout", "other")
+	save("theirs")
+	merge := exec.Command("git", "merge", ours)
+	merge.Dir = repo
+	_ = merge.Run() // expected to conflict
+
+	err := CheckConflicts(source)
+	want := "/" + filepath.Base(repo) + " with git add"
+	if err == nil || !strings.Contains(err.Error(), "conflicts in skills/ref.md;") || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want skills/ref.md and a folder ending in %q", err, want)
+	}
+}
+
 func TestPullWithProgress_ConflictNamesMetadata(t *testing.T) {
 	remote := createBareRemoteWithBranch(t, "main", map[string]string{"README.md": "# v1\n", ".metadata.json": "{}\n"})
 	repo := cloneRepo(t, remote)
@@ -1179,5 +1222,116 @@ func TestAuthEnvForRepo_ConfiguredProviderOrigins(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// No status shows a personal override, so a first pull must not replace it unasked.
+func TestFirstPull_KeepsALocalOverride(t *testing.T) {
+	for name, tc := range map[string]struct{ force, ignored bool }{
+		"force":          {force: true},
+		"ignored":        {ignored: true},
+		"ignored, force": {force: true, ignored: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			remote := createBareRemoteWithBranch(t, "main", map[string]string{"skills/.skillignore.local": "theirs\n"})
+			repo := initTestRepo(t)
+			runGit(t, repo, "remote", "add", "origin", remote)
+			local := filepath.Join(repo, "skills", ".skillignore.local")
+			if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(local, []byte("mine\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.ignored {
+				if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte(".skillignore.local\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				runGit(t, repo, "add", ".gitignore")
+				runGit(t, repo, "commit", "-m", "ignore")
+			}
+
+			_, err := FirstPull(repo, tc.force, install.ParseOptions{})
+
+			if got, _ := os.ReadFile(local); err == nil || string(got) != "mine\n" {
+				t.Errorf("err = %v, file = %q", err, got)
+			}
+		})
+	}
+}
+
+func TestFirstPull_MergesInstallRecords(t *testing.T) {
+	remote := createBareRemoteWithBranch(t, "main", map[string]string{
+		".metadata.json": `{"version":1,"entries":{"other":{"source":"remote"}}}`,
+	})
+	repo := initTestRepo(t)
+	runGit(t, repo, "remote", "add", "origin", remote)
+	if err := os.WriteFile(filepath.Join(repo, ".metadata.json"), []byte(`{"version":1,"entries":{"mine":{"source":"local"}}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "add", ".metadata.json")
+	runGit(t, repo, "commit", "-m", "local install")
+
+	if _, err := FirstPull(repo, false, install.ParseOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := install.LoadMetadata(repo)
+	if err != nil || !store.Has("mine") || !store.Has("other") || !HasUpstream(repo) {
+		t.Fatalf("expected both records and upstream tracking: %v, %v", store, err)
+	}
+	if status := runGit(t, repo, "status", "--porcelain"); status != "" {
+		t.Fatal(status)
+	}
+}
+
+func TestPullManagedIgnore(t *testing.T) {
+	const path = "skills/.gitignore"
+	const start = "# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n"
+	const end = "# END SKILLSHARE MANAGED\n"
+	for _, tc := range []struct {
+		name, base, local, other, want string
+	}{
+		{"first block", "", start + "_one/\n" + end, start + "_two/\n" + end, start + "_one/\n_two/\n" + end},
+		{"first block with local rule", "old\n", "old\nlocal\n\n" + start + "_one/\n" + end,
+			"old\n\n" + start + "_two/\n" + end, "old\nlocal\n\n" + start + "_one/\n_two/\n" + end},
+		{"keep user edits", "old\n" + start + "_shared/\n" + end, "new\n" + start + "_shared/\n_one/\n" + end,
+			"old\n" + start + "_shared/\n_two/\n" + end, "new\n" + start + "_shared/\n_one/\n_two/\n" + end},
+		{"user conflict", "old\n" + start + end, "mine\n" + start + "_one/\n" + end, "theirs\n" + start + "_two/\n" + end, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			remote := createBareRemoteWithBranch(t, "main", map[string]string{path: tc.base})
+			repo := cloneRepo(t, remote)
+			divergeFromRemote(t, remote, repo, [2]string{path, tc.other}, [2]string{path, tc.local})
+			_, err := PullWithProgress(repo, nil, nil)
+			want := tc.want
+			if want == "" {
+				var conflict *PullConflictError
+				if !errors.As(err, &conflict) || !slices.Equal(conflict.Paths(), []string{path}) {
+					t.Fatalf("expected a user conflict, got %v", err)
+				}
+				want = tc.local
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if got := runGit(t, repo, "show", "HEAD:"+path); got != strings.TrimSpace(want) {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+			if status := runGit(t, repo, "status", "--porcelain"); status != "" {
+				t.Fatal(status)
+			}
+		})
+	}
+}
+
+func TestPushNeedsPull(t *testing.T) {
+	for _, output := range []string{
+		"remote: ! [rejected] main -> main (fetch first)\n ! [remote rejected] HEAD -> main (pre-receive hook declined)",
+		" ! [rejected] HEAD -> non-fast-forward (stale info)",
+		" ! [rejected] HEAD -> main (stale info)\nhint: fetch first",
+		"fatal: Could not resolve host: example.invalid",
+	} {
+		if PushNeedsPull(output) {
+			t.Errorf("unexpected pull advice for %q", output)
+		}
 	}
 }

@@ -6,6 +6,8 @@ export interface TrashedSkill {
   date: string;
   size: number;
   path: string;
+  /** Set for a copy that plugin clean-up moved here: the plugin it holds. */
+  plugin?: string;
 }
 
 export interface TrashListResponse {
@@ -19,7 +21,13 @@ export interface BackupInfo {
   path: string;
   targets: string[];
   /** Each snapshot folder's size and file count, in `targets` order. */
-  entries?: { name: string; sizeBytes: number; files: number }[];
+  entries?: {
+    name: string;
+    target: string;
+    kind: 'skills' | 'agents';
+    sizeBytes: number;
+    files: number;
+  }[];
   date: string;
   sizeBytes: number;
 }
@@ -46,6 +54,8 @@ export interface FileBackup {
   extra?: string;
   /** The shared file itself, not a place it is put. */
   source?: boolean;
+  /** The project a handoff belongs to; a global one has none. */
+  project?: string;
 }
 
 /** `history`: saved before a write; `drift`: edits a write replaced; `origin`: the file before it was first attached. */
@@ -74,4 +84,10 @@ export interface RestoreValidateResponse {
   conflicts: string[];
   backupSizeBytes: number;
   currentIsSymlink: boolean;
+  /** The folder the backup restores into. */
+  path: string;
+  /** The folder the backup was made from, when it is another one. */
+  madeFrom: string;
+  /** What the backup may hold instead, when it does not say and two targets share its name. */
+  mayHold: { target: string; kind: 'skills' | 'agents' } | null;
 }

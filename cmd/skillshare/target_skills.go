@@ -88,7 +88,7 @@ func switchTargetSkills(name string, enabled, dryRun bool, save func() error, ta
 			ui.DryRun()
 		} else {
 			ui.Done(ui.MarkOK, "Skills on for "+name, 0)
-			ui.Next("skillshare sync", "sync skills to this target")
+			scopedNext("skillshare sync", "sync skills to this target")
 		}
 		return nil, nil
 	}
@@ -98,6 +98,9 @@ func switchTargetSkills(name string, enabled, dryRun bool, save func() error, ta
 		return nil, err
 	}
 	res, err := sync.DetachSkills(all, name, sourcePath, dryRun)
+	if err != nil && dryRun {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: skills off saved, but removing links failed: %w", name, err)
 	}

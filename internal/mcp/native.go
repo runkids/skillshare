@@ -435,6 +435,12 @@ func (n *Native) cramped(name string) bool {
 	return ok && len(object.Members) > 0 && !bytes.Contains(v.Pack(), []byte("\n"))
 }
 
+// HuJSON attaches a trailing comment to the next member when inserting it.
+// Replace only the whitespace after the comment when indenting that member.
+func indentExtra(extra hujson.Extra, indent string) hujson.Extra {
+	return append(bytes.TrimRight(extra, " \t\r\n"), "\n"+indent...)
+}
+
 // layOut gives the entries this edit wrote one line per field, at the indent the file already
 // uses. Patch inserts values without any whitespace, which left every server on a single line.
 // Only members named in changes are touched, so the rest of the file keeps the owner's layout.
@@ -460,9 +466,11 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			if !ok || literalString(member.Name) != part {
 				continue
 			}
-			if len(member.Name.BeforeExtra) == 0 { // the section itself was just created
+			if len(member.Name.BeforeExtra) == 0 {
 				member.Name.BeforeExtra = []byte("\n" + pad)
-				member.Value.BeforeExtra = []byte(" ")
+				if len(member.Value.BeforeExtra) == 0 {
+					member.Value.BeforeExtra = []byte(" ")
+				}
 			}
 			section = object
 			break
@@ -472,7 +480,7 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 		}
 		if depth < len(parts)-1 { // a level above the servers, such as OpenClaw's mcp
 			if len(section.Members) > 0 && !bytes.Contains(section.AfterExtra, []byte("\n")) {
-				section.AfterExtra = []byte("\n" + pad)
+				section.AfterExtra = indentExtra(section.AfterExtra, pad)
 			}
 			parent = section
 			continue
@@ -493,16 +501,19 @@ func layOut(v *hujson.Value, key string, changes map[string]map[string]any) {
 			if err != nil {
 				continue
 			}
-			section.Members[j].Name.BeforeExtra = []byte("\n" + pad + indent)
-			parsed.BeforeExtra = []byte(" ")
-			section.Members[j].Value = parsed
+			member := &section.Members[j]
+			member.Name.BeforeExtra = indentExtra(member.Name.BeforeExtra, pad+indent)
+			if len(bytes.TrimSpace(member.Value.BeforeExtra)) == 0 {
+				member.Value.BeforeExtra = []byte(" ")
+			}
+			member.Value.Value = parsed.Value
 		}
 		if len(section.Members) > 0 && !bytes.Contains(section.AfterExtra, []byte("\n")) {
-			section.AfterExtra = []byte("\n" + pad)
+			section.AfterExtra = indentExtra(section.AfterExtra, pad)
 		}
 	}
 	if !bytes.Contains(root.AfterExtra, []byte("\n")) { // a file that started empty
-		root.AfterExtra = []byte("\n")
+		root.AfterExtra = indentExtra(root.AfterExtra, "")
 	}
 }
 

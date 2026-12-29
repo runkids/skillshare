@@ -124,11 +124,13 @@ skillshare sync -f           # 簡寫
 |------|-------|-------------|
 | `--all` | | 在 skills 之後也同步 agents、extras 與 MCP + hooks（plugins 僅在加 `--plugins` 時包含） |
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
-| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode） |
+| `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除[空的 source 資料夾](../targets/configuration.md#empty-source-folders)留在 target 中的內容。agents 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 輸出 |
 | `--quiet` | `-q` | 隱藏 token 摘要與預算警告 |
 
 ### JSON 輸出
+
+若找不到已註冊的專案資料夾，全域模式下的 `sync` 和 `sync --all` 會在頂層 `warnings` 陣列中列出略過的專案數量，使用 `--dry-run` 時也一樣。
 
 ```bash
 skillshare sync --json
@@ -178,11 +180,11 @@ skillshare sync --json
 
 `ignored_count` 與 `ignored_skills` 欄位顯示被 `.skillignore`（若存在 `.skillignore.local` 也包含在內）排除的 skills。這些是在 discovery 階段就被篩掉的，只會到達 symlink mode 的 target，且仍計入其 `context_cost`。當 `.skillignore.local` 生效時，文字輸出會包含 `.local` 來源提示。pattern 語法見 [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional)。
 
-`warnings` 會在第一層的 source 連結未被跟進時出現（見 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` target 同步的兩個 skill 同名時出現：除了位於 source 最上層的 skill，它們都會改用完整路徑名稱同步，警告會列出它們。若某次執行因連結目標無法使用而保留了 target 項目，會在這裡說明；這種情況下 `pruned` 刻意保持為 `0`。同步前無法備份的 target 也會以 `backup failed for <target>` 列在這裡，清理舊備份失敗時也會列出 `backup cleanup failed`。一般 sync 仍會繼續；使用 `--force` 時，無法備份的 target 不會被改動，並回報為失敗。`sync agents --json` 也會在最上層的 `warnings` 中回報這些情況。
+`warnings` 會在第一層的 source 連結未被跟進時出現（見 [`follow_source_links`](../targets/configuration.md#follow_source_links)），或在 `standard` 或 `prefixed` target 同步的兩個 skill 同名時出現：它們都會改用完整路徑名稱同步，警告會列出它們。若某次執行因連結目標無法使用而保留了 target 項目，會在這裡說明；這種情況下 `pruned` 刻意保持為 `0`。同步前無法備份的 target 也會以 `backup failed for <target>` 列在這裡，清理舊備份失敗時也會列出 `backup cleanup failed`。一般 sync 仍會繼續；使用 `--force` 時，無法備份的 target 不會被改動，並回報為失敗。`sync agents --json` 也會在最上層的 `warnings` 中回報這些情況。
 
 若執行在將 skills 同步到任何 target 之前就停止（例如 skills source 資料夾不存在），最上層的 `error` 會說明原因。在專案中，即使該資料夾不存在，`sync --all --json` 仍會同步 agents，並列在 `agents` 下。
 
-每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選，或無法 prune 的項目。
+每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選、無法 prune 的項目，或因為 [source 資料夾是空的或無法讀取](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 會為每個代理 target 輸出一列，形狀與 `details` 項目相同；該 target 失敗時會填入 `error`。若執行在同步任何 target 之前就停止（例如無法讀取 agents source），會填入最上層的 `error`。`sync --all --json` 會把同樣的列加為 `agents`：
 
@@ -484,6 +486,8 @@ skills/                         ~/.cursor/skills/
 
 Merge 與 copy modes 都會寫入 `.skillshare-manifest.json` 以追蹤受管理的 skills。在 copy mode 中，checksum 讓增量同步成為可能（未變更的 skills 會被跳過）；`--force` 會覆蓋全部。
 
+當來源中的技能消失時，在 copy 和 merge 模式下，除非使用 `--force`，否則會保留已編輯或無法驗證的技能副本。
+
 ### Symlink Mode
 
 ```
@@ -585,6 +589,8 @@ Agent sync 支援全部三種 modes（merge、copy、symlink），會依照 targ
 
 孤兒清理、`.agentignore` 篩選，以及 per-target include/exclude filters，運作方式都與 skills 相同。
 
+如果你自己的檔案，或指向其他位置檔案的有效連結，已經用了某個 agent 的名稱，sync 在 merge 和 copy mode 下會保留它，並印出 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 會把它列為 `Local override`。設定了 [extension](/docs/understand/agents#extensions) 的 target 會覆寫與輸出同名的內容。
+
 ---
 
 ## Sync Plugins
@@ -672,7 +678,9 @@ Source 檔案位於 `extras/` 子目錄下：
 | `copy` | 逐檔案複製 |
 | `symlink` | 整個 source 目錄 symlink 到 target 路徑 |
 
-在 merge mode 中，只有 symlinks 會被清除 — target 上使用者自建的本地檔案會被保留。
+在 merge mode 中，只有失效的 symlink 和指向該 extra 之 source 的 symlink 會被清除 — 使用者自建的本地檔案，以及指向其他位置的有效連結會被保留。
+
+對於資料夾形式的 extra，在 merge 和 copy mode 中，如果要同步的名稱上已有你自己的檔案，或指向其他位置的連結，也會保留：sync 會將其計為略過，使用 `--force` 才會取代。失效的連結和指向該 extra 之 source 的連結不需要 `--force` 就會被取代。如果 source 檔案本身是連結，而你的連結指向同一個檔案，merge mode 會保留你的連結，copy mode 會把它換成副本。當同一個資料夾裡的兩個 extra 有同名檔案時，已存在的那個會保留，另一個會被略過；要同時同步兩者，請為其中一個指定另一個資料夾。
 
 在沒有開啟開發人員模式的 Windows 上，merge mode（以及 symlink mode 的[單一檔案 extra](./extras.md#single-file-extras)）會改為複製檔案，將 target 回報為 `(copy)`，並在其下方印出 `file links need Windows Developer Mode; copying instead`。這些副本會像連結一樣被更新與清理，並在檔案連結可用後換成連結。
 
@@ -692,7 +700,7 @@ flowchart TD
 
 1. 走訪 source 目錄（`~/.config/skillshare/extras/<name>/`）
 2. 為每個 target 依設定的 mode 建立 symlinks 或複製
-3. 移除 target 中已不存在於 source 的孤兒檔案
+3. 移除 target 中已不存在於 source 的孤兒檔案，除非其 [source 資料夾是空的](../targets/configuration.md#empty-source-folders)
 
 ### 輸出範例
 

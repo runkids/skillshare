@@ -20,7 +20,7 @@ export const installApi = {
   putHubConfig: (data: { hubs: HubSavedEntry[]; default: string }) =>
     http.put<{ success: boolean }>('/hub/saved', data),
   addHub: (hub: { label: string; url: string }) =>
-    http.post<{ success: boolean }>('/hub/saved', hub),
+    http.post<{ success: boolean; hub: HubSavedEntry }>('/hub/saved', hub),
   removeHub: (label: string) =>
     http.delete<{ success: boolean }>(`/hub/saved/${encodeURIComponent(label)}`),
   search: (q: string, limit = 20) =>
@@ -69,7 +69,8 @@ export const installApi = {
   // Entries recorded in config but not on disk (bare `skillshare install`)
   missingConfigEntries: () =>
     http.get<{ entries: ConfigEntry[]; file: string }>('/install/missing'),
-  installFromConfig: () => http.post<InstallFromConfigResult>('/install/from-config'),
+  installFromConfig: (kind: 'skill' | 'agent') =>
+    http.post<InstallFromConfigResult>(`/install/from-config?kind=${kind}`),
   installBatch: (opts: {
     source: string;
     skills: DiscoveredSkill[];

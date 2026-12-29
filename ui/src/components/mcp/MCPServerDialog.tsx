@@ -6,6 +6,7 @@ import { shortenHome } from '../../lib/paths';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
+import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import { Select } from '../Input';
@@ -293,7 +294,7 @@ function LoadsIn({
               onClick={() => onChange(chosen)}
               disabled={disabled}
             >
-              <span className={`ss-chk rad mt-0.5 shrink-0 ${on ? 'on' : ''}`} />
+              <span className={`ss-chk rad ${on ? 'on' : ''}`} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[13px] font-semibold">
                   {t(chosen ? 'mcp.shared.chosenShort' : 'mcp.shared.everywhere')}
@@ -926,6 +927,7 @@ export default function MCPServerDialog({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [picked, setPicked] = useState(users);
+  const { requestClose, confirmation } = useDraftClose(onClose, { edited, follow, picked });
   const validation = validateServerDraft(draft, off, Boolean(initial), existingNames, t);
   const { trimmed, words, options, agentOptions, title } = validation;
   const canSave = validation.canSave && !saving;
@@ -991,7 +993,7 @@ export default function MCPServerDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
+      onClose={requestClose}
       padding="none"
       preventClose={saving}
       ariaLabel={title}
@@ -999,7 +1001,7 @@ export default function MCPServerDialog({
     >
       <DialogHeader
         title={viewing ? t('mcp.viewConfig') : title}
-        onClose={onClose}
+        onClose={requestClose}
         closeDisabled={saving}
       />
       {/* The view takes the whole body, so a long file has room; the fields live in state and come back as they were. */}
@@ -1083,9 +1085,10 @@ export default function MCPServerDialog({
             setViewHeight(set && form ? form.offsetHeight : undefined);
             setViewing(true);
           }}
-          onClose={onClose}
+          onClose={requestClose}
         />
       )}
+      {confirmation}
     </DialogShell>
   );
 }

@@ -56,6 +56,35 @@ func ResolveRelativeLink(path, dest string) string {
 	return reached
 }
 
+// BrokenLink finds the link that keeps path from existing: path itself, or a
+// folder above it. dest is the missing place its chain of links leads to, or ""
+// when the link cannot be read. ok is false when no broken link is in the way.
+func BrokenLink(path string) (link, dest string, ok bool) {
+	link = filepath.Clean(path)
+	for !IsSymlinkOrJunction(link) {
+		parent := filepath.Dir(link)
+		if _, err := os.Lstat(link); !os.IsNotExist(err) || parent == link {
+			return "", "", false
+		}
+		link = parent
+	}
+	if _, err := os.Stat(link); !os.IsNotExist(err) {
+		return "", "", false
+	}
+	next := link
+	for range 40 { // the most links Linux follows
+		target, err := ResolveLinkTarget(next)
+		if err != nil {
+			break
+		}
+		dest, next = target, target
+		if !IsSymlinkOrJunction(next) {
+			break
+		}
+	}
+	return link, dest, true
+}
+
 // ResolveLinkTarget resolves the target path of a symlink or junction.
 func ResolveLinkTarget(path string) (string, error) {
 	link, err := os.Readlink(path)
@@ -72,4 +101,26 @@ func ResolveLinkTarget(path string) (string, error) {
 		return "", err
 	}
 	return filepath.Abs(resolved)
+}
+
+// GoesThrough reports whether path reaches the entry identified by linkInfo
+// (from Lstat), either directly or through a chain of links.
+func GoesThrough(path string, linkInfo os.FileInfo) bool {
+	for range 40 { // links can form a loop
+		path = filepath.Clean(path) // Lstat follows a link that ends in a slash
+		info, err := os.Lstat(path)
+		if err != nil {
+			return false
+		}
+		if os.SameFile(info, linkInfo) {
+			return true
+		}
+		if !IsLinkMode(path, info.Mode()) {
+			return false
+		}
+		if path, err = ResolveLinkTarget(path); err != nil {
+			return false
+		}
+	}
+	return false
 }

@@ -1,0 +1,42 @@
+{
+  "title": {
+    "message": "skillshare",
+    "description": "The title in the navbar"
+  },
+  "logo.alt": {
+    "message": "skillshare",
+    "description": "The alt text of navbar logo"
+  },
+  "item.label.Learn": {
+    "message": "Học",
+    "description": "Navbar item with label Learn"
+  },
+  "item.label.How-To": {
+    "message": "Hướng dẫn",
+    "description": "Navbar item with label How-To"
+  },
+  "item.label.Reference": {
+    "message": "Tham khảo",
+    "description": "Navbar item with label Reference"
+  },
+  "item.label.Feature map": {
+    "message": "Bản đồ tính năng",
+    "description": "Navbar item with label Feature map"
+  },
+  "item.label.Blog": {
+    "message": "Blog",
+    "description": "Navbar item with label Blog"
+  },
+  "item.label.Changelog": {
+    "message": "Nhật ký thay đổi",
+    "description": "Navbar item with label Changelog"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub",
+    "description": "Navbar item with label GitHub"
+  },
+  "item.label.Desktop App": {
+    "message": "Ứng dụng desktop",
+    "description": "Navbar item with label Desktop App"
+  }
+}

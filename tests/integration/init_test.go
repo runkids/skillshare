@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -173,6 +174,37 @@ targets: {}
 	}
 	if !strings.Contains(string(output), "git@github.com:test/skills.git") {
 		t.Errorf("remote should be configured, got: %s", output)
+	}
+}
+
+// init commits the source after adding a remote, so it must not publish conflict markers either.
+func TestInit_RemoteFlag_RefusesUnresolvedConflict(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	ref := filepath.Join(sb.SourcePath, "notes", "ref.md")
+	save := func(text string) {
+		sb.WriteFile(ref, text)
+		commitAll(t, sb.SourcePath, text)
+	}
+	save("base")
+	branch := strings.TrimSpace(testutil.RunGit(t, sb.SourcePath, "rev-parse", "--abbrev-ref", "HEAD"))
+	testutil.RunGit(t, sb.SourcePath, "checkout", "-b", "other")
+	save("theirs")
+	testutil.RunGit(t, sb.SourcePath, "checkout", branch)
+	save("ours")
+	head := testutil.RunGit(t, sb.SourcePath, "rev-parse", "HEAD")
+	merge := exec.Command("git", "merge", "other")
+	merge.Dir = sb.SourcePath
+	_ = merge.Run() // expected to conflict
+
+	bareRepo := filepath.Join(sb.Home, "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", bareRepo)
+	sb.RunCLI("init", "--remote", bareRepo).AssertAnyOutputContains(t, "unresolved merge conflicts in notes/ref.md")
+	if got := testutil.RunGit(t, sb.SourcePath, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD moved to %s", got)
 	}
 }
 
@@ -1561,4 +1593,286 @@ func TestInit_ForgeCodeLegacyHomeMoved(t *testing.T) {
 	if sb.FileExists(legacy) {
 		t.Error("sync should not recreate ~/forge")
 	}
+}
+
+// Regression for #1933: a relative source was saved as given, so every command
+// used the skills folder below wherever it ran.
+func TestInit_RelativeSourceStaysWhereItWasGiven(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	work, other := filepath.Join(sb.Root, "work"), filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(work, "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	sb.WriteFile(filepath.Join(other, "skills", "theirs", "SKILL.md"), "---\nname: theirs\n---\n# Theirs")
+	os.Remove(sb.ConfigPath)
+
+	sb.RunCLIInDir(work, "init", "--source", "./skills", "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+	result := sb.RunCLIInDir(other, "list", "-g", "--no-tui")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "mine")
+	result.AssertOutputNotContains(t, "theirs")
+}
+
+// $PWD keeps the name of a link the user went through, and ".." of that name is
+// another folder than the one the system means.
+func TestInit_RelativeSourceFromALinkedFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	repo, link := filepath.Join(sb.Root, "dotfiles", "repo"), filepath.Join(sb.Root, "short")
+	sb.WriteFile(filepath.Join(sb.Root, "dotfiles", "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n# Mine")
+	if err := os.MkdirAll(repo, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(repo, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows resolves .. by name")
+	}
+	for _, source := range []string{"../skills", link + "/../skills"} { // the second is what "$PWD/../skills" gives
+		os.Remove(sb.ConfigPath)
+		sb.RunCLIInDir(link, "init", "--source", source, "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+		result := sb.RunCLIInDir(sb.Root, "list", "-g", "--no-tui")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "mine")
+	}
+}
+
+func TestInit_SharedSourceKeepsCollidingFlatNames(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := sb.CreateTarget("claude")
+	for _, name := range []string{"team/alpha", "team__alpha"} {
+		sb.WriteFile(filepath.Join(dir, name, "SKILL.md"), "---\nname: alpha\n---\nsame")
+	}
+	sb.WriteFile(filepath.Join(dir, "team/alpha/.git"), "gitdir: ../repo/.git/worktrees/alpha\n")
+
+	sb.RunCLI("init", "--source", dir, "--no-copy", "--targets", "claude", "--mode", "merge", "--no-git", "--no-skill").AssertSuccess(t)
+	for _, name := range []string{"team/alpha", "team__alpha"} {
+		sb.ReadFile(filepath.Join(dir, name, "SKILL.md"))
+	}
+}
+
+func TestInitPreservesSkillLineEndingsAcrossMachines(t *testing.T) {
+	for _, tc := range []struct{ scope, from, to, eol string }{
+		{"skills", "false", "true", "\n"},
+		{"root", "true", "false", "\r\n"},
+	} {
+		t.Run(tc.scope, func(t *testing.T) {
+			first, second := testutil.NewSandbox(t), testutil.NewSandbox(t)
+			defer first.Cleanup()
+			defer second.Cleanup()
+			first.WriteFile(filepath.Join(first.Home, ".gitconfig"), "[core]\n autocrlf = "+tc.from+"\n")
+			second.WriteFile(filepath.Join(second.Home, ".gitconfig"), "[core]\n autocrlf = "+tc.to+"\n")
+			content := strings.ReplaceAll("---\nname: demo\ndescription: Example\n---\nRead me.\n", "\n", tc.eol)
+			first.WriteFile(filepath.Join(first.SourcePath, "demo", "SKILL.md"), content)
+			first.RunCLIEnv(first.MachineEnv(), "init", "--no-copy", "--no-targets", "--git-root", tc.scope, "--no-skill").AssertSuccess(t)
+			dir := first.SourcePath
+			if tc.scope == "root" {
+				dir = filepath.Dir(first.ConfigPath)
+			}
+			remote := filepath.Join(first.Root, "shared.git")
+			if out, err := exec.Command("git", "clone", "--bare", dir, remote).CombinedOutput(); err != nil {
+				t.Fatalf("clone: %v %s", err, out)
+			}
+			second.RunCLIEnv(second.MachineEnv(), "init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--no-skill").AssertSuccess(t)
+			if got := second.ReadFile(filepath.Join(second.SourcePath, "demo", "SKILL.md")); got != content {
+				t.Fatalf("autocrlf %s to %s: got %q, want %q", tc.from, tc.to, got, content)
+			}
+		})
+	}
+}
+
+func TestInitEmptyRepoThenConnectRemote(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "--no-copy", "--no-targets", "--git", "--no-skill").AssertSuccess(t)
+	remote := createSkillsRemote(t, sb.Root, map[string]string{"demo": "from remote"})
+	r := sb.RunCLI("init", "--remote", remote)
+	r.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "demo", "SKILL.md")) {
+		t.Fatal(r.Output())
+	}
+}
+
+func TestInitConnectAfterNoGitKeepsRemoteAttributes(t *testing.T) {
+	for _, scope := range []string{"default", "skills"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.RunCLI("init", "--no-copy", "--no-targets", "--no-git", "--no-skill").AssertSuccess(t)
+			sb.CreateSkill("local", map[string]string{"SKILL.md": "# Local"})
+			remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+			const rules = "*.md text eol=lf\n"
+			testutil.SeedRemoteBranch(t, sb.Home, remote, "main", map[string]string{"other/SKILL.md": "# Other", ".gitattributes": rules})
+			args := []string{"init", "--remote", "file://" + filepath.ToSlash(remote)}
+			if scope == "skills" {
+				args = append(args, "--git-root", scope)
+			}
+			sb.RunCLI(args...).AssertSuccess(t)
+			sb.RunCLI("pull").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, ".gitattributes")); got != rules {
+				t.Fatalf("remote attributes = %q", got)
+			}
+		})
+	}
+}
+
+func TestInitRemoteWithRulesButNoSkills(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "main", map[string]string{".gitattributes": "*.md text eol=lf\n"})
+	sb.RunCLI("init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--git-root", "skills", "--no-skill").AssertSuccess(t)
+	if sb.FileExists(filepath.Join(sb.SourcePath, ".gitattributes")) {
+		t.Fatal("created competing attributes before the first pull")
+	}
+}
+
+func TestInitRemoteRootWithoutSkills(t *testing.T) {
+	for _, name := range []string{"agents/helper.md", "extras/rules/guide.md", "README.md"} {
+		t.Run(name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			os.Remove(sb.ConfigPath)
+			base := filepath.Dir(sb.SourcePath)
+			work := filepath.Join(sb.Root, "remote-work")
+			sb.WriteFile(filepath.Join(work, name), "remote")
+			rules := "remote.cache\n"
+			if name != "README.md" {
+				rules += "/config.yaml\n"
+			}
+			sb.WriteFile(filepath.Join(work, ".gitignore"), rules)
+			sb.WriteFile(filepath.Join(base, ".gitignore"), "local.cache\n")
+			remote := createSkillsRemote(t, sb.Root, nil)
+			args := []string{"init", "--remote", remote, "--no-copy", "--no-targets", "--no-skill"}
+			preview := sb.RunCLI(append(args, "--dry-run")...)
+			preview.AssertSuccess(t)
+			preview.AssertOutputContains(t, "→ this machine")
+			if sb.FileExists(filepath.Join(base, name)) {
+				t.Fatal("dry run wrote remote content")
+			}
+			result := sb.RunCLI(args...)
+			result.AssertSuccess(t)
+			result.AssertOutputContains(t, "Pulled")
+			if got := sb.ReadFile(filepath.Join(base, name)); got != "remote" {
+				t.Fatalf("unexpected %s: %s", name, got)
+			}
+			ignore := sb.ReadFile(filepath.Join(base, ".gitignore"))
+			for _, rule := range []string{"remote.cache", "local.cache", "/config.yaml"} {
+				if !strings.Contains(ignore, rule) {
+					t.Errorf("missing %s in %q", rule, ignore)
+				}
+			}
+			sb.RunCLI("push").AssertSuccess(t)
+			if files := testutil.RunGit(t, base, "ls-files", "config.yaml"); files != "" {
+				t.Fatalf("tracked machine config: %s", files)
+			}
+		})
+	}
+}
+
+func TestInitRemoteRootConfigStaysLocal(t *testing.T) {
+	for _, tracked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("tracked=%v", tracked), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			os.Remove(sb.ConfigPath)
+			work := filepath.Join(sb.Root, "remote-work")
+			sb.WriteFile(filepath.Join(work, "agents", "helper.md"), "helper")
+			if tracked {
+				sb.WriteFile(filepath.Join(work, "config.yaml"), "from remote")
+			}
+			remote := createSkillsRemote(t, sb.Root, nil)
+			result := sb.RunCLI("init", "--remote", remote, "--git-root", "root", "--no-copy", "--no-targets", "--no-skill")
+			result.AssertSuccess(t)
+			if tracked {
+				result.AssertOutputContains(t, "remote tracks machine-specific config.yaml")
+				result.AssertOutputNotContains(t, "skillshare push")
+				result.AssertOutputNotContains(t, "Pulled")
+			} else {
+				result.AssertOutputContains(t, "1 agent")
+				if !sb.FileExists(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "helper.md")) {
+					t.Fatal(result.Output())
+				}
+			}
+			if files := testutil.RunGit(t, filepath.Dir(sb.SourcePath), "ls-files", "config.yaml"); files != "" {
+				t.Fatalf("tracked machine config: %s", files)
+			}
+		})
+	}
+}
+
+func TestInitExistingRootRemoteWithHistory(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "--git-root", "root", "--no-copy", "--no-targets", "--no-skill").AssertSuccess(t)
+	base := filepath.Dir(sb.SourcePath)
+	before := testutil.RunGit(t, base, "rev-parse", "HEAD")
+	sb.WriteFile(filepath.Join(sb.Root, "remote-work", "README.md"), "remote")
+	remote := createSkillsRemote(t, sb.Root, nil)
+	result := sb.RunCLI("init", "--remote", remote)
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "skillshare pull")
+	result.AssertOutputNotContains(t, "skillshare push")
+	if after := testutil.RunGit(t, base, "rev-parse", "HEAD"); before != after {
+		t.Fatalf("local history changed from %s to %s", before, after)
+	}
+}
+
+func TestInitRemoteRootUsesInspectedBranch(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "main", map[string]string{"README.md": "# Main"})
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "trunk", map[string]string{"agents/helper.md": "helper"})
+	testutil.RunGit(t, remote, "tag", "trunk", "refs/heads/trunk")
+	result := sb.RunCLI("init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--no-skill")
+	result.AssertSuccess(t)
+	base := filepath.Dir(sb.SourcePath)
+	if branch := testutil.RunGit(t, base, "rev-parse", "--abbrev-ref", "@{upstream}"); branch != "origin/trunk" {
+		t.Fatalf("upstream = %q, want origin/trunk", branch)
+	}
+	if !sb.FileExists(filepath.Join(base, "agents", "helper.md")) {
+		t.Fatal(result.Output())
+	}
+}
+
+func TestInitRemoteRootRefusesLinkedIgnore(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	base := filepath.Dir(sb.SourcePath)
+	private := filepath.Join(sb.Home, "private")
+	sb.WriteFile(private, "keep local")
+	if err := os.Symlink(private, filepath.Join(base, ".gitignore")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	work := filepath.Join(sb.Root, "remote-work")
+	sb.WriteFile(filepath.Join(work, "README.md"), "remote")
+	sb.WriteFile(filepath.Join(work, ".gitignore"), "*.tmp\n")
+	remote := createSkillsRemote(t, sb.Root, nil)
+	result := sb.RunCLI("init", "--remote", remote, "--no-copy", "--no-targets", "--no-skill")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, ".gitignore")
+	if got := sb.ReadFile(private); got != "keep local" {
+		t.Fatalf("changed linked file: %q", got)
+	}
+}
+
+func TestInitRemoteRootAlreadyLinked(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	base := filepath.Dir(sb.SourcePath)
+	sb.WriteFile(filepath.Join(sb.Root, "remote-work", "agents", "helper.md"), "remote")
+	remote := createSkillsRemote(t, sb.Root, nil)
+	testutil.RunGit(t, base, "init")
+	testutil.ConfigureGitUser(t, base)
+	testutil.RunGit(t, base, "remote", "add", "origin", remote)
+	result := sb.RunCLI("init", "--remote", remote, "--no-copy", "--no-targets", "--no-skill")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "skillshare pull")
+	result.AssertOutputNotContains(t, "skillshare push")
+	result.AssertOutputNotContains(t, "Pulled")
 }

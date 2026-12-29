@@ -18,7 +18,7 @@ func checkFollowedCheckoutClean(repoPath string, opts InstallOptions) error {
 	if !followed {
 		return nil
 	}
-	status, err := gitOutput(checkout, "status", "--porcelain")
+	status, err := gitOutput(checkout, "status", "--porcelain", "--untracked-files=normal")
 	if err != nil {
 		return fmt.Errorf("cannot check Git status of followed checkout %s; resolve the status error and commit or stash changes before updating: %w", checkout, err)
 	}
@@ -296,6 +296,7 @@ type AuditGateResult struct {
 	Threshold       string // normalized
 	AcceptedSkipped int    // findings an earlier override accepted
 	Overridden      bool   // blocking findings were let through
+	Unanswered      bool   // set by AuditConfirm when the user left the question with esc or ctrl+c
 }
 
 // AuditGateError reports a blocked update. It wraps audit.ErrBlocked.
@@ -563,7 +564,7 @@ func auditFindingWarning(f audit.Finding) string {
 		msg += " (accepted earlier)"
 	}
 	if f.Snippet != "" {
-		msg += fmt.Sprintf("\n       %q", f.Snippet)
+		msg += "\n       " + audit.QuoteSnippet(f.Snippet)
 	}
 	return msg
 }
@@ -577,7 +578,7 @@ func blockedFindingDetails(findings []audit.Finding, threshold string) []string 
 		if audit.SeverityRank(f.Severity) <= audit.SeverityRank(threshold) {
 			detail := fmt.Sprintf("  %s: %s (%s:%d)", f.Severity, f.ExplainedMessage(), f.File, f.Line)
 			if f.Snippet != "" {
-				detail += fmt.Sprintf("\n    %q", f.Snippet)
+				detail += "\n    " + audit.QuoteSnippet(f.Snippet)
 			}
 			details = append(details, detail)
 		}

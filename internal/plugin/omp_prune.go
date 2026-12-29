@@ -46,7 +46,7 @@ type OMPPruneEntry struct {
 // plugin was installed by hand with an OMP release older than 18.13.0, is not seen.
 func (s *Service) PruneOMP(ctx context.Context, target string, dryRun bool) (*OMPPrune, error) {
 	if s.agentOf(target) != "omp" {
-		return nil, fmt.Errorf("prune only cleans up Oh My Pi; run skillshare plugin prune --target omp")
+		return nil, fmt.Errorf("prune --target cleans up only omp or an OMP account of a named profile, not %q", target)
 	}
 	if !dryRun {
 		unlock, err := s.Lock()

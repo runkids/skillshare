@@ -14,6 +14,7 @@ import (
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
 	"skillshare/internal/ui"
+	"skillshare/internal/update"
 )
 
 // cmdUpdateAgents handles "skillshare update agents [name|--all]".
@@ -31,7 +32,7 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 		return parseErr
 	}
 	if opts.threshold == "" {
-		opts.threshold = cfg.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 
 	jsonUI := newJSONUISuppressor(opts.jsonOutput)
@@ -50,24 +51,14 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 	}
 
 	agentsDir := cfg.EffectiveAgentsSource()
-	if _, err := os.Stat(agentsDir); err != nil {
-		if os.IsNotExist(err) {
-			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
-			}
-			ui.Done(ui.MarkNone, "No agents source directory "+ui.DimText(shortenPath(agentsDir)), 0)
-			return nil
-		}
+	if _, err := os.Stat(agentsDir); err != nil && !os.IsNotExist(err) {
 		return failJSON(fmt.Errorf("cannot access agents source: %w", err))
 	}
 
-	// Discover agents and check status; a named agent may sit in an
-	// .agentignore'd folder, which list shows as disabled.
-	checkAgents := check.CheckAgents
-	if len(opts.names) > 0 {
-		checkAgents = check.CheckAllAgents
+	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
+	if err != nil {
+		return failJSON(err)
 	}
-	results := checkAgents(agentsDir)
 	if len(results) == 0 {
 		if opts.jsonOutput {
 			return jsonWriteResult(nil, nil)
@@ -76,23 +67,10 @@ func cmdUpdateAgents(args []string, cfg *config.Config, start time.Time) error {
 		return nil
 	}
 
-	// Filter by name if specified
-	if len(opts.names) > 0 {
-		results = filterAgentCheckResults(results, opts.names)
-		if len(results) == 0 {
-			return failJSON(fmt.Errorf("no matching agents found: %s", strings.Join(opts.names, ", ")))
-		}
-	}
-
-	// Filter by group if specified
-	if len(opts.groups) > 0 {
-		var err error
-		results, err = filterAgentResultsByGroups(results, opts.groups, agentsDir)
-		if err != nil {
-			return failJSON(err)
-		}
-		if len(results) == 0 {
-			return failJSON(fmt.Errorf("no agents found in group(s): %s", strings.Join(opts.groups, ", ")))
+	if !opts.dryRun {
+		// Repos an older release installed get the record `install -g` restores from.
+		if err := install.AdoptTrackedAgentRepos(agentsDir); err != nil {
+			ui.Warning("Failed to record tracked agent repos: %v", err)
 		}
 	}
 
@@ -181,6 +159,11 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 			},
 		}
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
+		// Agent batches have historically counted failed pulls and discards as skips.
+		var opErr *update.Error
+		if errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+			err = nil
+		}
 		var dirtyRepo *dirtyRepoError
 		if errors.As(err, &dirtyRepo) {
 			for _, m := range members {
@@ -373,19 +356,7 @@ func reinstallAgent(agentsDir string, r check.AgentCheckResult, store *install.M
 		return fmt.Errorf("no source metadata for agent %q", r.Name)
 	}
 
-	source, parseErr := install.AgentRepoSource(entry, parseOpts)
-	if parseErr != nil {
-		return fmt.Errorf("invalid source: %w", parseErr)
-	}
-
-	// Discover agents — use subdir-scoped discovery for monorepo installs.
-	var discovery *install.DiscoveryResult
-	var discErr error
-	if source.HasSubdir() {
-		discovery, discErr = install.DiscoverFromGitSubdir(source)
-	} else {
-		discovery, discErr = install.DiscoverFromGit(source)
-	}
+	discovery, discErr := install.DiscoverAgentSource(entry, projectRoot, parseOpts)
 	if discErr != nil {
 		return fmt.Errorf("discovery failed: %w", discErr)
 	}
@@ -496,21 +467,64 @@ func mergeTrackedAgentResults(results, tracked []check.AgentCheckResult) {
 	}
 }
 
-func filterAgentCheckResults(results []check.AgentCheckResult, names []string) []check.AgentCheckResult {
-	nameSet := make(map[string]bool, len(names))
-	for _, n := range names {
-		nameSet[n] = true
-		// Also index without .md suffix so "demo/tutor.md" matches "demo/tutor"
-		nameSet[strings.TrimSuffix(n, ".md")] = true
+// selectAgentCheckResults resolves each selector independently before any remote work.
+// Only explicit names can include agents in ignored folders.
+func selectAgentCheckResults(dir string, names, groups []string) ([]check.AgentCheckResult, error) {
+	if len(names) == 0 && len(groups) == 0 {
+		return check.CheckAgents(dir), nil
 	}
-	var filtered []check.AgentCheckResult
-	for _, r := range results {
-		// Match full path (e.g. "demo/code-reviewer") or basename (e.g. "code-reviewer")
-		if nameSet[r.Name] || nameSet[filepath.Base(r.Name)] {
-			filtered = append(filtered, r)
+	normalized, err := validateAgentGroups(groups, dir)
+	if err != nil {
+		return nil, err
+	}
+	var selected []resource.DiscoveredResource
+	seen := make(map[string]bool)
+	add := func(r resource.DiscoveredResource) {
+		if !seen[r.RelPath] {
+			selected = append(selected, r)
+			seen[r.RelPath] = true
 		}
 	}
-	return filtered
+	if len(names) > 0 {
+		all, err := resource.AgentKind{}.DiscoverAll(dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range names {
+			stem := strings.TrimSuffix(name, ".md")
+			found := false
+			for _, r := range all {
+				key := r.RelPath[:len(r.RelPath)-len(".md")]
+				base := filepath.Base(key)
+				if key == name || key == stem || base == name || base == stem {
+					found = true
+					add(r)
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("no matching agents found: %s", name)
+			}
+		}
+	}
+	if len(normalized) > 0 {
+		visible, err := resource.AgentKind{}.Discover(dir)
+		if err != nil {
+			return nil, err
+		}
+		for i, group := range normalized {
+			found := false
+			for _, r := range visible {
+				if matchesAnyGroup(strings.TrimSuffix(r.RelPath, ".md"), []string{group}) {
+					found = true
+					add(r)
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("no agents found in group(s): %s", groups[i])
+			}
+		}
+	}
+	return check.CheckDiscoveredAgents(dir, selected), nil
 }
 
 // validateAgentGroups checks that each group name corresponds to a subdirectory
@@ -521,7 +535,7 @@ func validateAgentGroups(groups []string, agentsDir string) ([]string, error) {
 		group = strings.TrimSuffix(group, "/")
 		info, err := os.Stat(filepath.Join(agentsDir, group))
 		if err != nil || !info.IsDir() {
-			return nil, fmt.Errorf("agent group %q not found in %s", group, agentsDir)
+			return nil, fmt.Errorf("agent group %q not found in %s", groups[i], agentsDir)
 		}
 		normalized[i] = group
 	}
@@ -535,36 +549,6 @@ func matchesAnyGroup(name string, groups []string) bool {
 		}
 	}
 	return false
-}
-
-// filterAgentResultsByGroups filters agent check results to those in the given groups.
-func filterAgentResultsByGroups(results []check.AgentCheckResult, groups []string, agentsDir string) ([]check.AgentCheckResult, error) {
-	groups, err := validateAgentGroups(groups, agentsDir)
-	if err != nil {
-		return nil, err
-	}
-	var filtered []check.AgentCheckResult
-	for _, r := range results {
-		if matchesAnyGroup(r.Name, groups) {
-			filtered = append(filtered, r)
-		}
-	}
-	return filtered, nil
-}
-
-// filterDiscoveredAgentsByGroups filters discovered agents to those in the given groups.
-func filterDiscoveredAgentsByGroups(discovered []resource.DiscoveredResource, groups []string, agentsDir string) ([]resource.DiscoveredResource, error) {
-	groups, err := validateAgentGroups(groups, agentsDir)
-	if err != nil {
-		return nil, err
-	}
-	var filtered []resource.DiscoveredResource
-	for _, d := range discovered {
-		if matchesAnyGroup(strings.TrimSuffix(d.RelPath, ".md"), groups) {
-			filtered = append(filtered, d)
-		}
-	}
-	return filtered, nil
 }
 
 func logUpdateAgentOp(cfgPath string, total, updated, failed int, dryRun, merge bool, start time.Time) {
@@ -672,6 +656,12 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return err
 	}
 
+	release, err := lockProjectChange(projectRoot, opts.dryRun, opts.jsonOutput)
+	if err != nil {
+		logBusyAgentOp(projectRoot, "update", start, err)
+		return failJSON(err)
+	}
+	defer release()
 	if err := ensureProjectConfigFor(projectRoot, opts.dryRun); err != nil {
 		return failJSON(err)
 	}
@@ -681,50 +671,24 @@ func cmdUpdateAgentsProject(args []string, projectRoot string, start time.Time) 
 		return failJSON(err)
 	}
 	if opts.threshold == "" {
-		opts.threshold = runtime.config.Audit.BlockThreshold
+		opts.threshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
 	}
 
 	agentsDir := runtime.agentsSourcePath
-	if _, err := os.Stat(agentsDir); err != nil {
-		if os.IsNotExist(err) {
-			if opts.jsonOutput {
-				return jsonWriteResult(nil, nil)
-			}
-			ui.Done(ui.MarkNone, "No project agents directory "+ui.DimText(shortenPath(agentsDir)), 0)
-			return nil
-		}
+	if _, err := os.Stat(agentsDir); err != nil && !os.IsNotExist(err) {
 		return failJSON(fmt.Errorf("cannot access project agents: %w", err))
 	}
 
-	checkAgents := check.CheckAgents
-	if len(opts.names) > 0 {
-		checkAgents = check.CheckAllAgents
+	results, err := selectAgentCheckResults(agentsDir, opts.names, opts.groups)
+	if err != nil {
+		return failJSON(err)
 	}
-	results := checkAgents(agentsDir)
 	if len(results) == 0 {
 		if opts.jsonOutput {
 			return jsonWriteResult(nil, nil)
 		}
 		ui.Done(ui.MarkNone, "No project agents found", 0)
 		return nil
-	}
-
-	if len(opts.names) > 0 {
-		results = filterAgentCheckResults(results, opts.names)
-		if len(results) == 0 {
-			return failJSON(fmt.Errorf("no matching agents found: %s", strings.Join(opts.names, ", ")))
-		}
-	}
-
-	if len(opts.groups) > 0 {
-		var err error
-		results, err = filterAgentResultsByGroups(results, opts.groups, agentsDir)
-		if err != nil {
-			return failJSON(err)
-		}
-		if len(results) == 0 {
-			return failJSON(fmt.Errorf("no agents found in group(s): %s", strings.Join(opts.groups, ", ")))
-		}
 	}
 
 	return runAgentUpdates(agentUpdateScope{
@@ -756,6 +720,7 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		return err
 	}
 
+	check.CompareLocalAgentSources(results, scope.projectRoot)
 	tracked := collectTrackedAgentResults(results)
 	if len(tracked) == 0 {
 		if err := agentUpdateError(0, reportUncheckedAgents(results, !opts.jsonOutput)); err != nil || opts.jsonOutput {
@@ -791,9 +756,9 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 			}
 		case r.Status == "update_available":
 			updatable = append(updatable, r)
-		case r.UpstreamChanged && opts.merge:
+		case r.UpstreamChanged && opts.merge, r.LocalSourceChanged && opts.force:
 			updatable = append(updatable, r)
-		case r.UpstreamChanged:
+		case r.UpstreamChanged || r.LocalSourceChanged:
 			modified = append(modified, r)
 		}
 	}
@@ -926,8 +891,13 @@ func printModifiedAgents(modified []check.AgentCheckResult) {
 		names[i] = r.Name
 	}
 	width := ui.RowWidth(names...)
+	mergeable := false
 	for _, r := range modified {
 		ui.Row(ui.MarkWarn, r.Name, r.Message, width)
+		mergeable = mergeable || r.UpstreamChanged
+	}
+	if !mergeable {
+		return
 	}
 	ui.Note("Update with --merge to keep the changes and merge upstream changes into them")
 }
@@ -962,6 +932,6 @@ func printAgentUpdateDone(updated, failed int, start time.Time) {
 	fmt.Println()
 	ui.Done(mark, text, time.Since(start))
 	if updated > 0 {
-		ui.Next("skillshare sync agents", "link the changes into your targets")
+		scopedNext("skillshare sync agents", "link the changes into your targets")
 	}
 }

@@ -31,7 +31,7 @@ This detects Claude Code's skill directory (`~/.claude/skills/`) and adds it as 
 ## Step 3: Install Your First Skill
 
 ```bash
-skillshare install anthropics/courses/prompt-eng
+skillshare install anthropics/skills/skills/pdf
 ```
 
 The skill is downloaded, audited for security, and added to your source directory.

@@ -192,7 +192,7 @@ func AddExtra(extra config.ExtraConfig) ExtrasEdit {
 			return nil, &kindError{err.Error(), ErrExtraExists}
 		}
 		if extra.File == "" && extra.Source == "" {
-			extra.Source = filepath.ToSlash(filepath.Join("projects", c.Project, extra.Name))
+			extra.Source = filepath.ToSlash(filepath.Join(config.DefaultProjectExtraSource(c.Project), extra.Name))
 		}
 		extra.Targets = slices.Clone(extra.Targets)
 		for i := range extra.Targets {
@@ -482,6 +482,8 @@ func departing(before, after []config.ExtraConfig) []delivery {
 
 // clearDepartingDeliveries takes out what the extras in before delivered and
 // no extra in after delivers, as extras remove-target --prune does.
+// It restores single files and removes the files sync placed in directories.
+// A dry run lists only targets that exist.
 func clearDepartingDeliveries(before, after []config.ExtraConfig, dryRun bool, report *DetachReport) error {
 	var errs []string
 	for _, d := range departing(before, after) {

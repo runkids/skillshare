@@ -81,20 +81,24 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
                 onClick={() => setSelected(b.id)}
                 disabled={busy}
               >
-                <span className={`ss-chk rad ${on ? 'on' : ''}`} />
-                <AgentTile target={b.target} />
-                <span className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="truncate font-mono text-[13px]" title={b.path}>
-                    {shortenHome(b.path)}
+                <span className="ss-first">
+                  <span className="ss-lead">
+                    <span className={`ss-chk rad ${on ? 'on' : ''}`} />
+                    <AgentTile target={b.target} />
                   </span>
-                  <span className="text-xs text-ink-3">
-                    {formatDateTime(b.time ? new Date(b.time) : backupTime(b.id), locale, {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="truncate font-mono text-[13px]" title={b.path}>
+                      {shortenHome(b.path)}
+                    </span>
+                    <span className="text-xs text-ink-3">
+                      {formatDateTime(b.time ? new Date(b.time) : backupTime(b.id), locale, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
                   </span>
                 </span>
               </button>

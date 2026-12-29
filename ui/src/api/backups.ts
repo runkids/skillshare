@@ -12,7 +12,7 @@ export const backupsApi = {
   createBackup: (target?: string) =>
     http.post<{ success: boolean; backedUpTargets: string[] }>('/backup', { target: target ?? '' }),
   cleanupBackups: () => http.post<{ success: boolean; removed: number }>('/backup/cleanup'),
-  restore: (opts: { timestamp: string; target: string; force?: boolean }) =>
+  restore: (opts: { timestamp: string; target: string; force?: boolean; otherFolder?: boolean }) =>
     http.post<{ success: boolean; target: string; timestamp: string }>('/restore', opts),
   validateRestore: (opts: { timestamp: string; target: string }) =>
     http.post<RestoreValidateResponse>('/restore/validate', opts),
@@ -30,10 +30,14 @@ export const backupsApi = {
   restoreFileBackup: (body: { path: string; id: string; unlink?: boolean }) =>
     http.post<{ success: boolean; backup_id?: string }>('/file-backups/restore', body),
   listTrash: () => http.get<TrashListResponse>('/trash'),
-  restoreTrash: (name: string, kind?: 'skill' | 'agent') =>
-    http.post<{ success: boolean }>(`/trash/${encodeURIComponent(name)}/restore${kindQuery(kind)}`),
-  deleteTrash: (name: string, kind?: 'skill' | 'agent') =>
-    http.delete<{ success: boolean }>(`/trash/${encodeURIComponent(name)}${kindQuery(kind)}`),
+  restoreTrash: (name: string, kind: 'skill' | 'agent', timestamp: string) =>
+    http.post<{ success: boolean }>(
+      `/trash/${encodeURIComponent(name)}/restore${kindQuery(kind)}&timestamp=${encodeURIComponent(timestamp)}`,
+    ),
+  deleteTrash: (name: string, kind: 'skill' | 'agent', timestamp: string) =>
+    http.delete<{ success: boolean }>(
+      `/trash/${encodeURIComponent(name)}${kindQuery(kind)}&timestamp=${encodeURIComponent(timestamp)}`,
+    ),
   emptyTrash: (kind: 'skill' | 'agent' | 'all' = 'all') =>
     http.post<{ success: boolean; removed: number }>(`/trash/empty${kindQuery(kind)}`),
 };

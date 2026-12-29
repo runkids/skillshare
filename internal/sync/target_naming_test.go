@@ -55,6 +55,32 @@ func TestResolveTargetSkillsForTarget_BOMFrontmatter(t *testing.T) {
 	}
 }
 
+func TestResolveTargetSkillsForTarget_StandardNamingTrackedRoot(t *testing.T) {
+	dir := t.TempDir()
+	createTempSkill(t, dir, "_rodboev-pr", "pr")
+	createTempSkill(t, dir, "_team/skills/odd", "not-odd")
+	createTempSkill(t, dir, "_invalid", "bad_name")
+	for _, repo := range []string{"_rodboev-pr", "_team", "_invalid"} {
+		mustMkdir(t, filepath.Join(dir, repo, ".git"))
+	}
+	createTempSkill(t, dir, "_draft", "review")
+	skills, err := DiscoverSourceSkills(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, skills)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolution.Skills) != 1 || resolution.Skills[0].TargetName != "pr" || resolution.Skills[0].Naming != "standard" {
+		t.Fatalf("skills = %+v, want only pr under standard naming", resolution.Skills)
+	}
+	if len(resolution.Warnings) != 3 || !strings.Contains(strings.Join(resolution.Warnings, "\n"), `SKILL.md name "review" does not match directory name "_draft"`) {
+		t.Fatalf("warnings = %v, want nested and untracked mismatches and invalid name", resolution.Warnings)
+	}
+}
+
 func TestResolveTargetSkillsForTarget_PrefixedNaming(t *testing.T) {
 	dir := t.TempDir()
 	inRepo := func(s DiscoveredSkill, repo string) DiscoveredSkill {
@@ -306,15 +332,17 @@ func TestResolveTargetSkillsForTarget_SkipsFlatNamesThatStillClash(t *testing.T)
 	})
 }
 
-// A top-level skill's flat name is its own name, so it keeps it, and with it
-// the target's naming, while the nested one moves to its flat name.
+// Only the untracked top-level skill already has its flat name.
 func TestResolveTargetSkillsForTarget_TopLevelSkillKeepsItsNameInACollision(t *testing.T) {
 	dir := t.TempDir()
 	top := createTempSkill(t, dir, "dev", "dev")
 	nested := createTempSkill(t, dir, "frontend/dev", "dev")
 	nested.FlatName = "frontend__dev"
+	root := createTempSkill(t, dir, "_team", "dev")
+	mustMkdir(t, filepath.Join(root.SourcePath, ".git"))
+	root.IsInRepo, root.RepoRelPath = true, "_team"
 
-	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{top, nested})
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{top, nested, root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,8 +350,8 @@ func TestResolveTargetSkillsForTarget_TopLevelSkillKeepsItsNameInACollision(t *t
 	for _, s := range resolution.Skills {
 		got[s.TargetName] = s.Naming
 	}
-	if len(got) != 2 || got["dev"] != "standard" || got["frontend__dev"] != "flat" {
-		t.Fatalf("skills = %v; want dev under standard and frontend__dev under flat", got)
+	if len(got) != 3 || got["_team"] != "flat" || got["dev"] != "standard" || got["frontend__dev"] != "flat" {
+		t.Fatalf("skills = %v; want dev under standard and _team and frontend__dev under flat", got)
 	}
 }
 
@@ -342,6 +370,12 @@ func TestLegacyNames_FirstSkillClaimsASharedLegacyCopy(t *testing.T) {
 	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{a, b})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolution.SyncedSkillCount("copy", target, nil); got != 1 {
+		t.Fatalf("shared legacy copy counted %d times, want once", got)
 	}
 	legacy := resolution.LegacyNames("copy", target, manifest)
 	if got := legacy["dev"].Skill.RelPath; got != "a/dev" {
@@ -368,13 +402,186 @@ func TestSelectActiveTargetNameForSync_DryRunRenamesASharedCopyOnce(t *testing.T
 	taken := resolution.ValidTargetNames()
 	var got []string
 	for _, s := range resolution.Skills {
-		name, err := selectActiveTargetNameForSync("copy", target, s, taken, manifest, true)
+		_, path, err := selectActiveTargetNameForSync("copy", target, s, taken, manifest, nil, true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got = append(got, name)
+		got = append(got, filepath.Base(path))
 	}
 	if strings.Join(got, ",") != "dev,b__dev" {
-		t.Fatalf("active names = %v, want dev for a/dev (renamed later) and b__dev", got)
+		t.Fatalf("inspected entries = %v, want dev for a/dev (renamed later) and b__dev", got)
+	}
+}
+
+func TestSelectActiveTargetNameForSync_DryRunRenamesAMergeLink(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	skill := createTempSkill(t, source, "frontend/dev", "dev")
+	skill.FlatName = "frontend__dev"
+	old := filepath.Join(target, "frontend__dev")
+	if err := os.Symlink(skill.SourcePath, old); err != nil {
+		t.Fatal(err)
+	}
+	manifest := &Manifest{Managed: map[string]string{"frontend__dev": manifestSymlink}}
+
+	name, path, err := selectActiveTargetNameForSync("merge", target, ResolvedTargetSkill{Skill: skill, TargetName: "dev"}, map[string]bool{"dev": true}, manifest, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "dev" || path != old {
+		t.Fatalf("name %q, inspected %q; want dev, inspected at its old link %q", name, path, old)
+	}
+}
+
+func TestSyncedSkillCount_PrefixedToFlat(t *testing.T) {
+	target := t.TempDir()
+	skill := createTempSkill(t, t.TempDir(), "red/notes", "notes")
+	skill.FlatName = "red__notes"
+	if err := os.Mkdir(filepath.Join(target, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := &Manifest{Managed: map[string]string{"notes": "sum"}, Naming: map[string]string{"notes": "prefixed"}}
+	if err := WriteManifest(target, manifest); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "flat"}, []DiscoveredSkill{skill})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolution.SyncedSkillCount("copy", target, nil); got != 1 {
+		t.Fatalf("synced count = %d, want 1", got)
+	}
+}
+
+func TestSyncedSkillCount_IgnoresLeftoverEntries(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	notes := createTempSkill(t, source, "notes", "notes")
+	diary := createTempSkill(t, source, "diary", "diary")
+	if err := os.Symlink(notes.SourcePath, filepath.Join(target, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteManifest(target, &Manifest{Managed: map[string]string{"notes": manifestSymlink}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"merge", "copy"} {
+		resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{Include: []string{"diary"}}, []DiscoveredSkill{notes, diary})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resolution.SyncedSkillCount(mode, target, nil); got != 0 {
+			t.Errorf("%s: a leftover entry counted as the missing skill: %d", mode, got)
+		}
+	}
+}
+
+// Standard naming keeps the entry name when a skill moves, so its copy is still
+// recorded under the old path.
+func TestSyncedSkillCount_MovedSkillCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	moved := createTempSkill(t, source, "red/dev", "dev")
+	if err := os.Mkdir(filepath.Join(target, "dev"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	checksum, err := DirChecksumWithIgnore(moved.SourcePath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{TargetNaming: "standard"}, []DiscoveredSkill{moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for recorded, want := range map[string]int{checksum: 1, "another skill": 0} {
+		manifest := &Manifest{Managed: map[string]string{"dev": recorded}, Naming: map[string]string{"dev": "standard"}, Origins: map[string]string{"dev": "dev"}}
+		if err := WriteManifest(target, manifest); err != nil {
+			t.Fatal(err)
+		}
+		if got := resolution.SyncedSkillCount("copy", target, nil); got != want {
+			t.Errorf("checksum %q: synced count = %d, want %d", recorded, got, want)
+		}
+	}
+}
+
+func TestLegacyNames_TrackedRootStandardToFlat(t *testing.T) {
+	for _, tc := range []struct {
+		mode  string
+		local bool
+	}{
+		{"merge", false}, {"merge", true},
+		{"copy", false}, {"copy", true},
+	} {
+		mode, local := tc.mode, tc.local
+		t.Run(fmt.Sprintf("%s/local=%t", mode, local), func(t *testing.T) {
+			source, target := t.TempDir(), t.TempDir()
+			root := createTempSkill(t, source, "_rodboev-pr", "pr")
+			mustMkdir(t, filepath.Join(root.SourcePath, ".git"))
+			if local {
+				createTempSkill(t, target, "pr", "local")
+			}
+			for _, naming := range []string{"flat", "standard", "flat"} {
+				cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode, TargetNaming: naming}}
+				var pruned *PruneResult
+				var err error
+				if mode == "merge" {
+					if _, err := SyncTargetMerge("claude", cfg, source, false, false, ""); err != nil {
+						t.Fatal(err)
+					}
+					pruned, err = PruneOrphanLinks(target, source, nil, nil, "claude", naming, false, false)
+				} else {
+					if _, err := SyncTargetCopy("claude", cfg, source, false, false); err != nil {
+						t.Fatal(err)
+					}
+					pruned, err = PruneOrphanCopies(target, source, nil, nil, "claude", naming, false)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(pruned.Removed) != 0 {
+					t.Fatalf("%s: pruned %v instead of migrating the entry", naming, pruned.Removed)
+				}
+				want, absent := root.FlatName, "pr"
+				if naming == "standard" && !local {
+					want, absent = absent, want
+				}
+				entry := filepath.Join(target, want)
+				if mode == "merge" {
+					if !IsSymlinkToSource(entry, root.SourcePath) {
+						t.Fatalf("%s: expected %s to link to the tracked root", naming, want)
+					}
+				} else if name, err := utils.ParseSkillName(entry); err != nil || name != "pr" || utils.IsSymlinkOrJunction(entry) {
+					t.Fatalf("%s: expected a copy of pr at %s, got name %q, err = %v", naming, want, name, err)
+				}
+				if local {
+					if name, err := utils.ParseSkillName(filepath.Join(target, "pr")); err != nil || name != "local" {
+						t.Fatalf("%s: local skill name = %q, err = %v", naming, name, err)
+					}
+				} else if _, err := os.Lstat(filepath.Join(target, absent)); !os.IsNotExist(err) {
+					t.Fatalf("%s: expected %s to be absent, got %v", naming, absent, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLegacyNames_SkillFileNameNeedsPrefixedRecord(t *testing.T) {
+	target := t.TempDir()
+	skill := createTempSkill(t, t.TempDir(), "notes", "diary")
+	if err := os.Mkdir(filepath.Join(target, "diary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := ResolveTargetSkillsForTarget("claude", config.ResourceTargetConfig{}, []DiscoveredSkill{skill})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for recorded, want := range map[string]int{"prefixed": 1, "flat": 0, "": 0} {
+		manifest := &Manifest{Managed: map[string]string{"diary": "sum"}, Naming: map[string]string{"diary": recorded, "other": "flat"}}
+		if got := len(resolution.LegacyNames("copy", target, manifest)); got != want {
+			t.Errorf("recorded naming %q: %d legacy names, want %d", recorded, got, want)
+		}
+	}
+}
+
+func TestSkillFileCandidates_RejectsInvalidName(t *testing.T) {
+	skill := createTempSkill(t, t.TempDir(), "notes", "../diary")
+	if c := (ResolvedTargetSkill{Skill: skill}).skillFileCandidates(true); len(c) != 0 {
+		t.Fatalf("invalid SKILL.md name produced candidates %v", c)
 	}
 }

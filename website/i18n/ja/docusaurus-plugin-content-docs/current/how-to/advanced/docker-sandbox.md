@@ -53,6 +53,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer（再起動） | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer（完全リセット） | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer（ステータス） | `mise run devc:status` | `make devc-status` |
+| Devcontainer（ディスク使用量） | `mise run devc:disk` | `make devc-disk` |
 | Dev API サーバー | `mise run dev:docker` | `make dev-docker` |
 | Dev 停止 | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker ビルド | `mise run docker:build` | `make docker-build` |
@@ -297,6 +298,7 @@ make devc-down       # コンテナを停止
 make devc-restart    # 再起動 + start-dev.sh を再実行
 make devc-reset      # 完全リセット（ボリュームを削除）、その後 make devc で再初期化
 make devc-status     # コンテナのステータスを表示
+make devc-disk       # ファイルを削除せずにディスク使用量を表示
 ```
 
 **VS Code から:**

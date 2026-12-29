@@ -122,7 +122,10 @@ func cmdExtrasAddTarget(args []string) error {
 		}
 	}
 
-	storedPath := storedExtraTargetPath(mode, cwd, addPath)
+	storedPath, err := storedExtraTargetPath(mode, addPath)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
+	}
 	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as, Mode: syncMode}
 	if extras[idx].File != "" && et.Mode == "" && sync.NeedsCopy(singleFileTargetPath(extras[idx], et)) {
 		et.Mode = "copy"
