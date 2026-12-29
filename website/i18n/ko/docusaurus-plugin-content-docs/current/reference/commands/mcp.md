@@ -301,8 +301,8 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
   디렉터리는 macOS에서 `~/Library/Application Support/Claude`, Windows에서
   `%APPDATA%/Claude`입니다. 원격 커넥터는 애플리케이션에서 구성하세요.
 - Cline 동기화는 VS Code 확장, CLI, SDK가 공유하는 설정 파일에 기록합니다
-  (아래 Cline 참고 참조). 따라서 `cline`에 동기화된 서버는 Cline CLI에도
-  도달합니다. 다른 IDE의 별도 Cline 프로필은 대상이 아닙니다.
+  (아래 Cline 참고 참조). 따라서 Skillshare가 그 공유 설정 파일에 기록하는 경우 `cline`에 동기화된
+  서버는 Cline CLI에도 도달합니다. 다른 IDE의 별도 Cline 프로필은 대상이 아닙니다.
 - Copilot CLI 항목에는 `tools`가 작성됩니다: [도구 정책](#tool-policy)이 허용하는
   정확한 도구 이름이며, 그렇지 않으면 `["*"]`입니다. import는 `tools`를 다시 도구
   정책으로 읽어옵니다. 프로젝트 `.mcp.json`이 존재하면, Copilot이 `.github/mcp.json`보다 그 파일을 먼저
