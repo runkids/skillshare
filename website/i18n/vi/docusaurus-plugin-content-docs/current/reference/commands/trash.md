@@ -96,6 +96,8 @@ Next
 
 Đối với agent, gợi ý restore sẽ đề xuất `skillshare sync agents` thay vào đó.
 
+Khi bạn khôi phục từ thùng rác một kỹ năng đã bỏ chọn trong plugin đã giải nén, kỹ năng đó trở thành kỹ năng độc lập. Lần cập nhật plugin tiếp theo sẽ giữ lại kỹ năng này.
+
 Các mục dưới `plugin-copies/` là bản sao plugin cũ mà [`plugin prune`](./plugin.md#prune-copies) đã chuyển tới đây. Chúng được liệt kê cùng skill, và `restore` đặt một mục trở lại thư mục trạng thái của Skillshare thay vì source, nên không cần sync.
 
 Thư mục dưới `replaced-by-init/<tool>/` là ngoại lệ: [`init`](./init.md) đã đặt chúng ở đó khi nó thay thư mục của một công cụ bằng một liên kết, và source đã chứa cùng skill, nên `restore` từ chối chúng. Hãy tự sao chép một mục trở lại từ thư mục trash bằng tay nếu bạn cần.

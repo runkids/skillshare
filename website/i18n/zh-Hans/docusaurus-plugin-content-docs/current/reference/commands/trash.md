@@ -95,6 +95,8 @@ Next
 
 对于 agents，恢复提示会改为建议运行 `skillshare sync agents`。
 
+从已解包的插件取消勾选某个技能后，如果从回收站还原该技能，它会成为独立技能。下次更新插件时会保留它。
+
 `plugin-copies/` 之下的条目是 [`plugin prune`](./plugin.md#prune-copies) 移过来的 plugin 旧副本。它们与 skills 列在一起，`restore` 会把副本放回 Skillshare 的 state 文件夹，而不是 source，因此不需要 sync。
 
 `replaced-by-init/<tool>/` 之下的文件夹是例外：它们是 [`init`](./init.md) 把工具中的文件夹替换为链接时移入的，而 source 中已有相同的 skill，所以 `restore` 拒绝恢复。需要时请从 trash 文件夹手动复制回去。
