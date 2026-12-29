@@ -38,6 +38,7 @@ import { BoxHeader, InstructionsPreview } from './ViewTabs';
 import { useSaveShortcut } from './useSaveShortcut';
 import {
   connectedTo,
+  dropsLinks,
   instructionsErrorMessage,
   importDecor,
   setupPathOf,
@@ -566,6 +567,7 @@ function SourceCard({
             count: Math.max(users.length, 1),
           })
         : t('instructions.card.ownNote', { name: data.target }),
+    linked && !data.project && dropsLinks(data.path ?? '') && t('instructions.warning.goose_link'),
     !data.exists && t('instructions.card.notCreated'),
     readBy && t('instructions.target.readBy', { names: readBy }),
     unread && t('instructions.target.unreadShort'),

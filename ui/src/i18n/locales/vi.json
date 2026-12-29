@@ -3713,6 +3713,7 @@
   "instructions.warning.would_back_up": "Sẽ backup {path} trước khi thay thế.",
   "instructions.warning.target_directory": "{path} là một thư mục; không thay thế.",
   "instructions.warning.file_link_fallback": "Liên kết file cần Windows Developer Mode; sao chép thay thế.",
+  "instructions.warning.goose_link": "Goose bỏ qua liên kết tới một file nằm ngoài thư mục của nó; hãy dùng chế độ copy.",
   "instructions.error.instructions_invalid_json": "Thân JSON không hợp lệ.",
   "instructions.error.instructions_invalid_mode": "Chế độ phải là import, symlink, hoặc copy.",
   "instructions.error.instructions_file_links_unavailable": "Liên kết file cần Windows Developer Mode; hãy dùng copy.",
