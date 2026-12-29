@@ -67,7 +67,7 @@ func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.Metadat
 		})
 		switch {
 		case declared && strings.HasPrefix(entry.Source, "file:///"):
-			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, install it from a URL they can reach.", name))
+			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, uninstall it and install it from a URL they can reach.", name))
 		case declared && !installedFromThisMachine(entry):
 			// install -p fetches it.
 		case configIsLocal && entry.Tracked:
@@ -75,7 +75,7 @@ func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.Metadat
 		case !inProject:
 			warnings = append(warnings, name+" stays on this machine: its folder is outside the project, so its files cannot be committed. To share it, keep the skills folder inside the project.")
 		case !canBeCommitted(projectRoot, dir):
-			warnings = append(warnings, name+" stays on this machine: a folder with its own .git cannot be committed. To share it, install it from its repository URL.")
+			warnings = append(warnings, name+" stays on this machine: a folder with its own .git cannot be committed. To share it, uninstall it and install it from its repository URL.")
 		case declared:
 			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, uninstall it, install it again and commit its files; teammates who edited their copy should save it before they pull.", name))
 		default:
@@ -138,7 +138,7 @@ func ignoredByGit(dir string) (ignored []string, all bool, rule string) {
 		return nil, false, ""
 	}
 	check := gitenv.Command("-C", dir, "check-ignore", "-v", "-z", "--stdin") // -z needs --stdin
-	check.Stdin = strings.NewReader(ignored[0] + "\x00")
+	check.Stdin = strings.NewReader("./" + ignored[0] + "\x00")               // Git reads a leading ":" as a pattern
 	if out, err := check.Output(); err == nil {
 		if fields := strings.Split(string(out), "\x00"); len(fields) > 1 { // file, line, pattern, path
 			rule = ruleLocation(dir, fields[0]) + ":" + fields[1]

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -133,17 +134,22 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 	for name, tt := range map[string]struct {
 		rootIgnore             string
 		link                   string // what of the source is a link into the project
+		file                   string // one more file of the skill
 		wantCommit, wantInWarn string
 	}{
 		"ignored by the project's own rule": {rootIgnore: "dist/\n.skillshare/skills/\n", wantInWarn: "ROOT/.gitignore:2"},
 		"one file ignored":                  {rootIgnore: "lib/\n", wantCommit: ".skillshare/skills/x", wantInWarn: "ignores lib/run.sh by the rule at ROOT/.gitignore:1"},
 		"several files ignored":             {rootIgnore: "lib/\n*.md\n!SKILL.md\n", wantCommit: ".skillshare/skills/x", wantInWarn: " and 1 more"},
+		"file name Git reads as a pattern":  {rootIgnore: "*x).sh\n", file: ":(x).sh", wantCommit: ".skillshare/skills/x", wantInWarn: "by the rule at ROOT/.gitignore:1"},
 		"files kept by a later rule":        {rootIgnore: "*.sh\n!run.sh\n", wantCommit: ".skillshare/skills/x"},
 		"file manager's own file":           {rootIgnore: ".DS_Store\n", wantCommit: ".skillshare/skills/x"},
 		"below a source link":               {link: "team", wantCommit: "vendor/x"},
 		"the skill is a source link":        {link: "team/x", wantCommit: "vendor/x"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			if tt.file != "" && runtime.GOOS == "windows" {
+				t.Skip("Windows does not allow this file name")
+			}
 			root := t.TempDir()
 			if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
 				t.Fatalf("git init: %v\n%s", err, out)
@@ -170,6 +176,9 @@ func TestSharingNotes_NamesWhatGitTakes(t *testing.T) {
 			files := map[string]string{filepath.Join(root, ".gitignore"): tt.rootIgnore}
 			for _, file := range []string{"SKILL.md", "notes.md", "lib/run.sh", ".DS_Store"} {
 				files[filepath.Join(dir, filepath.FromSlash(file))] = "x"
+			}
+			if tt.file != "" {
+				files[filepath.Join(dir, tt.file)] = "x"
 			}
 			for path, content := range files {
 				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
