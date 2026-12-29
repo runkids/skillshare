@@ -213,6 +213,37 @@ func TestHandleInstallFromConfig_KeepsUnrecordedFolder(t *testing.T) {
 	}
 }
 
+// A config.yaml that is not shared leaves teammates only the files.
+func TestHandleInstallFromConfig_IgnoresFilesOnlyUnderSharedConfig(t *testing.T) {
+	for _, local := range []bool{false, true} {
+		s, project := newTestProjectServerWithExtras(t, nil)
+		s.cfg.Source = s.skillsSource() // as `ui -p` starts the server
+		base := t.TempDir()
+		remote := testutil.SetupBareRemoteRepo(t, base)
+		testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n"})
+		s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Source: "file://" + remote + "//demo"}}
+		if err := s.projectCfg.Save(project); err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(project, ".skillshare")
+		if local {
+			if err := install.UpdateGitIgnoreFiles(dir, []string{"/config.yaml"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		rr := httptest.NewRecorder()
+		s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+
+		if _, err := os.Stat(filepath.Join(s.skillsSource(), "demo", "SKILL.md")); err != nil {
+			t.Fatalf("not installed: %s", rr.Body.String())
+		}
+		if got, err := install.GitignoreContains(filepath.Join(dir, ".gitignore"), "skills/demo"); err != nil || got == local {
+			t.Errorf("config not shared %v: ignored = %v (%v)", local, got, err)
+		}
+	}
+}
+
 // Git names the user part of the URL when a login fails, which can be a token.
 func TestHandleInstallFromConfig_RedactsTokenInReason(t *testing.T) {
 	refuse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

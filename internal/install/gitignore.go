@@ -211,22 +211,15 @@ func RemoveFromGitIgnoreBatch(dir string, entries []string) (int, error) {
 // MoveGitIgnoreEntries renames managed .gitignore entries, a map of old to new
 // path: what moved away is not ignored any more, and what was ignored stays so.
 func MoveGitIgnoreEntries(dir string, moved map[string]string) error {
-	path := filepath.Join(dir, ".gitignore")
-	var old, renamed []string
+	var renamed []string
 	for from, to := range moved {
-		ignored, err := GitignoreContains(path, from)
+		removed, err := RemoveFromGitIgnore(dir, from)
 		if err != nil {
 			return err
 		}
-		if ignored {
-			old, renamed = append(old, from), append(renamed, to)
+		if removed {
+			renamed = append(renamed, to)
 		}
-	}
-	if len(old) == 0 {
-		return nil
-	}
-	if _, err := RemoveFromGitIgnoreBatch(dir, old); err != nil {
-		return err
 	}
 	return UpdateGitIgnoreBatch(dir, renamed)
 }

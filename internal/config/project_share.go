@@ -75,7 +75,7 @@ func SharingNotes(projectRoot string, cfg *ProjectConfig, store *install.Metadat
 		case !inProject:
 			warnings = append(warnings, name+" stays on this machine: its folder is outside the project, so its files cannot be committed. To share it, keep the skills folder inside the project.")
 		case !canBeCommitted(projectRoot, dir):
-			warnings = append(warnings, name+" stays on this machine: a folder with its own .git cannot be committed. To share it, uninstall it and install it from its repository URL.")
+			warnings = append(warnings, name+" stays on this machine: a folder with its own .git cannot be committed. To share it, uninstall it, install it again and commit its files.")
 		case declared:
 			warnings = append(warnings, fmt.Sprintf("config.yaml lists %s at a path of this machine, so teammates cannot install it. To share it, uninstall it, install it again and commit its files; teammates who edited their copy should save it before they pull.", name))
 		default:
