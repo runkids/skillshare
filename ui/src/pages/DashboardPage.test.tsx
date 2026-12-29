@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import { mcpApi } from '../api/mcp';
 import { pluginsApi } from '../api/plugins';
 import { ToastProvider } from '../components/Toast';
 import { I18nProvider } from '../i18n';
+import { queryKeys } from '../lib/queryKeys';
 import DashboardPage from './DashboardPage';
 
 const appContext = vi.hoisted(() => ({ isProjectMode: false }));
@@ -46,6 +47,10 @@ vi.mock('../api/plugins', async (load) => {
   return { ...actual, pluginsApi: { ...actual.pluginsApi, list: vi.fn() } };
 });
 
+vi.mock('../components/relation-map/RelationMap', () => ({
+  default: () => <input aria-label="unsaved" />,
+}));
+
 function target(name: string, status: string): Target {
   return {
     name,
@@ -59,12 +64,16 @@ function target(name: string, status: string): Target {
     include: [],
     exclude: [],
     expectedSkillCount: 3,
+    missingSkillCount: 0,
   } as Target;
 }
 
-function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderPage(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  at = '/',
+) {
   return render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[at]}>
       <QueryClientProvider client={client}>
         <I18nProvider>
           <ToastProvider>
@@ -104,6 +113,29 @@ describe('DashboardPage', () => {
     vi.mocked(hooksApi.list).mockResolvedValue({
       source: { entries: { lint: { bindings: {} }, fmt: { bindings: {} } } },
     } as unknown as HookInventory);
+  });
+
+  it('keeps what is not saved on the relation map when a refetch fails', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderPage(client, '/?tab=map');
+    await userEvent.type(await screen.findByLabelText('unsaved'), 'draft');
+    vi.mocked(api.getOverview).mockRejectedValue(new Error('server stopped'));
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.overview });
+      // The page hears of the failure in a task of its own.
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    expect(client.getQueryState(queryKeys.overview)?.status).toBe('error');
+    expect(screen.getByLabelText('unsaved')).toHaveValue('draft');
+  });
+
+  it('shows pending replacements even when the linked count matches', async () => {
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [{ ...target('codex', 'merged'), missingSkillCount: 1 }],
+      sourceSkillCount: 3,
+    } as Awaited<ReturnType<typeof api.listTargets>>);
+    renderPage();
+    expect((await screen.findAllByText('1 pending')).length).toBeGreaterThan(0);
   });
 
   describe('updating a tracked repo', () => {
@@ -191,6 +223,18 @@ describe('DashboardPage', () => {
       expect(await screen.findAllByText('1 check failed')).toHaveLength(2);
       expect(screen.queryByText('All up to date')).not.toBeInTheDocument();
     });
+  });
+
+  it('lists a skill deleted upstream instead of reporting all up to date', async () => {
+    vi.mocked(api.check).mockResolvedValue({
+      tracked_repos: [],
+      linked_repos: [],
+      skills: [{ name: 'split', source: 's', version: 'v', status: 'stale' }],
+    } as unknown as Awaited<ReturnType<typeof api.check>>);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText('Deleted upstream · 1')).toBeInTheDocument();
+    expect(screen.queryByText('All up to date')).not.toBeInTheDocument();
   });
 
   describe('removing a tracked declaration without a checkout', () => {

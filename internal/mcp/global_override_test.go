@@ -248,6 +248,9 @@ func TestToolCostsCountAnOverriddenGlobalServerOnce(t *testing.T) {
 func TestGlobalOverrideReachesAPiAccount(t *testing.T) {
 	s, _ := agentAccountService(t, "pi", "")
 	tmp := s.Home
+	if err := os.Mkdir(filepath.Join(tmp, "api"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	config := strings.ReplaceAll(strings.Replace(globalOverrideConfig, "targets: [pi, claude]", "targets: [pi-work, claude]", 1), "$TMP", tmp)
 	data, err := os.ReadFile(s.ConfigPath)
 	if err != nil {

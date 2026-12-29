@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { api, type ProjectList } from '../api/client';
+import { api, ApiError, type ProjectList } from '../api/client';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
 import ProjectDetailPage from './ProjectDetailPage';
@@ -156,5 +156,48 @@ describe('Project detail page', () => {
         expect.objectContaining({ skills: null, agents: null }),
       ),
     );
+  });
+
+  it('forces a removal only after the server refused it for a missing source', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listProjects).mockResolvedValue(list('shared', ['claude']));
+    vi.mocked(api.removeProject)
+      .mockReset()
+      .mockRejectedValueOnce(new ApiError(500, 'disk full'))
+      .mockRejectedValueOnce(
+        new ApiError(409, 'no source', { code: 'source_unavailable', params: { path: '/mnt' } }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError(409, 'no source', { code: 'source_unavailable', params: { path: '/mnt' } }),
+      )
+      .mockResolvedValue({ success: true, root: '/work/app', origin: 'shared', originPath: '' });
+    render(
+      <MemoryRouter initialEntries={['/projects/%2Fwork%2Fapp']}>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <ToastProvider>
+              <Routes>
+                <Route path="/projects/:root" element={<ProjectDetailPage />} />
+              </Routes>
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Remove project' }));
+    const press = async (name: string) =>
+      user.click(await within(screen.getByRole('dialog')).findByRole('button', { name }));
+    // Any other failure keeps the plain removal.
+    await press('Remove project');
+    await screen.findByText('disk full');
+    await press('Remove project');
+    // Reopening the dialog asks the server again.
+    await within(screen.getByRole('dialog')).findByRole('button', { name: 'Remove anyway' });
+    await press('Cancel');
+    await user.click(screen.getByRole('button', { name: 'Remove project' }));
+    await press('Remove project');
+    expect(api.removeProject).toHaveBeenLastCalledWith('/work/app', false, false);
+    await press('Remove anyway');
+    expect(api.removeProject).toHaveBeenLastCalledWith('/work/app', false, true);
   });
 });

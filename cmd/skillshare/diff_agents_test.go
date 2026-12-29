@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -21,7 +22,7 @@ func TestComputeAgentDiff_ExtensionOutputInSync(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("codex", targetDir, srcDir, config.ResourceTargetConfig{Extension: "x"}, agents)
+	r := computeAgentDiff("codex", targetDir, srcDir, "", config.ResourceTargetConfig{Extension: "x"}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("expected converted output in sync, got %+v", r.items)
@@ -55,7 +56,7 @@ func TestComputeAgentDiff_InSyncThroughTargetAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("claude", targetDir, sourceDir, config.ResourceTargetConfig{}, agents)
+	r := computeAgentDiff("claude", targetDir, sourceDir, "", config.ResourceTargetConfig{}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("synced link reported by diff: %+v", r.items)
@@ -65,7 +66,7 @@ func TestComputeAgentDiff_InSyncThroughTargetAlias(t *testing.T) {
 func TestComputeAgentDiff_ExcludedAgentIsNotPending(t *testing.T) {
 	agents := []resource.DiscoveredResource{{FlatName: "helper.md", AbsPath: "/src/helper.md", RelPath: "helper.md"}}
 
-	r := computeAgentDiff("claude", t.TempDir(), t.TempDir(), config.ResourceTargetConfig{Exclude: []string{"helper*"}}, agents)
+	r := computeAgentDiff("claude", t.TempDir(), t.TempDir(), "", config.ResourceTargetConfig{Exclude: []string{"helper*"}}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("expected excluded agent to be skipped, got %+v", r.items)
@@ -99,8 +100,8 @@ func TestComputeAgentDiff_ListsOnlyOrphanLinksSyncPrunes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	merge := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{}, nil)
-	copyMode := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
+	merge := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{}, nil)
+	copyMode := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	var listed []string
 	for _, item := range merge.items {
@@ -125,13 +126,47 @@ func TestComputeAgentDiff_CopyModeMatchesWhatSyncWrites(t *testing.T) {
 	}
 	copyMode := config.ResourceTargetConfig{Mode: "copy"}
 
-	if r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents); !r.synced {
+	if r := computeAgentDiff("claude", targetDir, srcDir, "", copyMode, agents); !r.synced {
 		t.Fatalf("an unchanged copy should be in sync, got %+v", r.items)
 	}
 	os.WriteFile(srcFile, []byte("# Reviewer v2"), 0644)
-	r := computeAgentDiff("claude", targetDir, srcDir, copyMode, agents)
+	r := computeAgentDiff("claude", targetDir, srcDir, "", copyMode, agents)
 	if len(r.items) != 1 || r.items[0].reason != "content changed" {
 		t.Fatalf("expected the changed copy to be updated, got %+v", r.items)
+	}
+}
+
+// Sync keeps the converted files of an empty agents source, also after the
+// extension was removed from the target.
+func TestComputeAgentDiff_EmptySourceKeepsConvertedFiles(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	file := filepath.Join(srcDir, "gone.md")
+	if err := os.WriteFile(file, []byte("# Gone"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "gone.md", AbsPath: file, RelPath: "gone.md"}}
+	spec := &sync.ExtensionSpec{Run: []string{"cat"}, Dir: srcDir, Name: "x", OutputExt: "toml"}
+	if _, err := sync.SyncAgentsTransform(agents, srcDir, targetDir, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, ac := range []config.ResourceTargetConfig{{Extension: "x"}, {Mode: "copy"}} {
+		r := computeAgentDiff("claude", targetDir, srcDir, "", ac, nil)
+		if r.syncCount != 0 || len(r.items) != 1 || r.items[0].name != emptySourceRow {
+			t.Errorf("%+v: %+v", ac, r.items)
+		}
+	}
+}
+
+func TestCategorizeItems_ListsEachEmptySourceFolderOnItsOwn(t *testing.T) {
+	cats := categorizeItems([]copyDiffEntry{
+		{action: "skip", name: emptySourceRow, reason: "kept 1 skill from /s"},
+		{action: "skip", name: emptySourceRow, reason: "kept 1 agent from /a", kind: "agent"},
+	})
+	if len(cats) != 2 || cats[0].names[0] == cats[1].names[0] {
+		t.Errorf("%+v", cats)
 	}
 }
 
@@ -144,7 +179,7 @@ func TestComputeAgentDiff_CopyOfRemovedAgentIsPruned(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, nil)
+	r := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, nil)
 
 	if len(r.items) != 1 || r.items[0].action != "remove" || !r.items[0].isSync {
 		t.Fatalf("expected sync's prune of the removed agent's copy, got %+v", r.items)
@@ -161,9 +196,79 @@ func TestComputeAgentDiff_ClearedExtensionPrunesItsOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("claude", targetDir, srcDir, config.ResourceTargetConfig{Mode: "copy"}, agents)
+	r := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{Mode: "copy"}, agents)
 
 	if !slices.ContainsFunc(r.items, func(e copyDiffEntry) bool { return e.name == "reviewer.toml" && e.action == "remove" }) {
 		t.Fatalf("expected sync's prune of the converted output, got %+v", r.items)
+	}
+}
+
+// Through a leftover folder link the source's own files must not count as local
+// agents, which the diff offers to collect.
+func TestComputeAgentDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
+	src, target := t.TempDir(), filepath.Join(t.TempDir(), "agents")
+	writeTestFile(t, src, "a.md", "# A")
+	if err := os.Symlink(src, target); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	r := computeAgentDiff("claude", target, src, "", config.ResourceTargetConfig{Mode: "copy"}, nil)
+	if r.synced || r.localCount != 0 || r.syncCount != 1 || len(r.items) != 1 {
+		t.Errorf("want one change for the folder, got %+v", r)
+	}
+
+	var next diffNext
+	captureStdout(t, func() { renderDiffGroup(r, diffRenderOpts{}, &next, 10) })
+	if !next.agents {
+		t.Error("the change should suggest skillshare sync agents")
+	}
+}
+
+// Collect leaves a disabled agent's file in the target alone, so the diff must
+// not offer it as local only.
+func TestComputeAgentDiff_DisabledAgentIsNotLocalOnly(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "tutor.md", "# Tutor")
+	writeTestFile(t, src, ".agentignore", "tutor.md\n")
+	writeTestFile(t, target, "tutor.md", "# Local tutor")
+	writeTestFile(t, target, "mine.md", "# Mine")
+
+	r := computeAgentDiff("claude", target, src, "", config.ResourceTargetConfig{}, nil)
+
+	if r.localCount != 1 || len(r.items) != 1 || r.items[0].name != "mine.md" {
+		t.Errorf("listed %+v, want only mine.md", r.items)
+	}
+}
+
+func TestComputeAgentDiff_FlatNameCollision(t *testing.T) {
+	agents := []resource.DiscoveredResource{
+		{FlatName: "team__guide.md", RelPath: "team/guide.md"},
+		{FlatName: "team__guide.md", RelPath: "team__guide.md"},
+	}
+	r := computeAgentDiff("claude", t.TempDir(), t.TempDir(), "", config.ResourceTargetConfig{Mode: "copy"}, agents)
+	if r.inSync() || r.synced || r.mode != "copy" || len(r.items) != 1 || r.items[0].action != "skip" || r.items[0].reason == "" {
+		t.Fatalf("expected a collision diagnostic: %+v", r)
+	}
+}
+
+func TestAgentFlatNameCollisionAfterConversion(t *testing.T) {
+	ext := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ext, "extension.yaml"), []byte("run: [cat]\noutput_ext: toml\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{
+		{FlatName: "team__guide.MD", RelPath: "team/guide.MD"},
+		{FlatName: "team__guide.md", RelPath: "team__guide.md"},
+	}
+	ac := config.ResourceTargetConfig{Path: t.TempDir(), Mode: "copy", Extension: ext}
+	source := t.TempDir()
+	r := computeAgentDiff("codex", ac.Path, source, "", ac, agents)
+	if len(r.items) != 1 || r.items[0].name != "team__guide.toml" || r.inSync() {
+		t.Fatalf("converted conflict: %+v", r)
+	}
+	result := &doctorResult{}
+	checkAgentTargetInline("codex", config.TargetConfig{Agents: &ac}, nil, source, agents, result, func(_, _, _ string) {})
+	if result.errors != 1 || len(result.checks) != 1 || !strings.Contains(result.checks[0].Message, "team__guide.toml") {
+		t.Fatalf("doctor missed converted conflict: %+v", result.checks)
 	}
 }

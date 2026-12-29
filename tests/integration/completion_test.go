@@ -65,6 +65,26 @@ func TestCompletion_ProjectLocalize_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_Trash_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {`trash_subcmds="skills agents `, `trash_flags="--all --force -f `},
+		"zsh":        {"'skills:Trashed skills (default)'", "'--force[Empty without asking]'"},
+		"fish":       {"__fish_skillshare_using_command trash' -a skills", "__fish_skillshare_using_command trash' -l force -s f"},
+		"powershell": {"@{ Name = 'skills'; Desc = 'Trashed skills (default)' }", "'trash' = '--all', '--force', '-f'"},
+		"nushell":    {`{ value: "skills", description: "Trashed skills (default)" }`, "--force(-f)              # Empty without asking"},
+	} {
+		t.Run(shell, func(t *testing.T) {
+			result := sb.RunCLI("completion", shell)
+			result.AssertSuccess(t)
+			for _, w := range want {
+				result.AssertOutputContains(t, w)
+			}
+		})
+	}
+}
+
 func TestCompletion_PluginUnimport_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -347,27 +367,31 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			`backup_subcmds="files agents"`,
 			`backup_files_subcmds="list show restore"`,
 			`extras_subcmds="init list remove collect source memory"`,
-			`audit_rules_subcmds="disable enable severity reset init"`,
+			`audit_rules_subcmds="disable enable severity reset init builtin"`,
+			`audit_rules_flags="--pattern --severity --disabled --format --no-tui --yes -y --help -h"`,
 			`ui_subcmds="start stop"`,
 			"--base-path -b --trusted-origin",
 		},
 		"zsh": {
 			"'files:Versions of single files skillshare rewrote'",
 			"'1:files command:(list show restore)'",
-			"'1:rules command:(disable enable severity reset init)'",
+			"'1:rules command:(disable enable severity reset init builtin)'",
+			"'(-y --yes)'{-y,--yes}'[Turn off built-in rules without asking]'",
 			"'1:subcommand:(start stop)'",
 			"'*--trusted-origin[Also answer at this origin]:origin:'",
 		},
 		"fish": {
 			"backup' -a files",
 			"backup files' -a 'list show restore'",
-			"audit rules' -a 'disable enable severity reset init'",
+			"audit rules' -a 'disable enable severity reset init builtin'",
+			"audit rules' -l yes -s y",
 			"ui' -a 'start stop'",
 			"ui' -l trusted-origin -r",
 		},
 		"powershell": {
 			"'backup files' = @(",
 			"'audit rules' = @(",
+			"@{ Name = 'builtin'; Desc = 'Turn built-in rules on or off' }",
 			"@{ Name = 'start'; Desc = 'Start a background UI server' }",
 			"@{ Name = 'plugins'; Desc = 'Sync plugins' }",
 			"'-b', '--trusted-origin'",
@@ -375,6 +399,7 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 		"nushell": {
 			`export extern "skillshare backup files"`,
 			`export extern "skillshare audit rules"`,
+			`{ value: "builtin", description: "Turn built-in rules on or off" }`,
 			`export extern "skillshare status"`,
 			`subcommand?: string@"nu-complete skillshare ui"`,
 			"--trusted-origin: string",
@@ -407,6 +432,23 @@ func TestCompletion_Hooks_AllShells(t *testing.T) {
 		result.AssertSuccess(t)
 		result.AssertOutputContains(t, want[0])
 		result.AssertOutputContains(t, want[1])
+	}
+}
+
+func TestCompletion_RestoreYes_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `restore_flags="--from -f --force --yes -y --all`,
+		"zsh":        "'(-y --yes)'{-y,--yes}'[Restore a backup of another folder without asking]'",
+		"fish":       "__fish_skillshare_using_command restore' -l yes -s y",
+		"powershell": "'restore' = '--from', '-f', '--force', '--yes', '-y'",
+		"nushell":    "--yes(-y)                # Restore a backup of another folder without asking",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
 	}
 }
 
@@ -552,7 +594,7 @@ func TestCompletion_Fish_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras '"), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory '"), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare extras memory write --'"), "--from", "--version")
-	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare trash '"), "skills", "agents", "list", "restore", "delete", "empty")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external '"), "list", "add", "remove")
 	assertCandidates(t, completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add --'"), "--command", "--file", "--dry-run")
 	if got := completeIn(t, "fish", "--no-config", "-c", "source "+script+"; complete -C 'skillshare hooks external add '"); slices.Contains(got, "remove") {
@@ -586,7 +628,7 @@ func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras "), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory "), "init", "list", "show", "write", "delete", "instructions")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory write --"), "--from", "--version")
-	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "agents", "list", "restore", "delete", "empty")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare trash "), "skills", "agents", "list", "restore", "delete", "empty")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external "), "list", "add", "remove")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hooks external add --"), "--command", "--file", "--dry-run")
 }
@@ -595,17 +637,17 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	for shell, commands := range map[string]string{
-		"bash":       "init list show write delete instructions",
-		"zsh":        "(init list show write delete instructions)",
-		"fish":       "-a 'init list show write delete instructions'",
+		"bash":       "init list show write delete instructions recall doctor brief handoff resume",
+		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume)",
+		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume'",
 		"powershell": "'extras memory' = @(",
-		"nushell":    "[init list show write delete instructions]",
+		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume]",
 	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete"} {
 				result.AssertOutputContains(t, flag)
 			}
 		})
@@ -665,6 +707,23 @@ func TestCompletion_Move_AllShells(t *testing.T) {
 		for _, s := range want {
 			result.AssertOutputContains(t, s)
 		}
+	}
+}
+
+func TestCompletion_TargetRemoveForce_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, want := range map[string]string{
+		"bash":       `target_remove_flags="--all -a --dry-run -n --force -f"`,
+		"zsh":        "'--force[With remove: ",
+		"fish":       "using_subcommand target remove' -l force -s f",
+		"powershell": "'--all', '-a', '--force', '-f', '--dry-run', '-n', '--project'",
+		"nushell":    "--force(-f)              # With remove: ",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, want)
 	}
 }
 
@@ -738,7 +797,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "force", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag
@@ -753,10 +812,10 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			tokens := strings.FieldsFunc(block, func(r rune) bool {
 				return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-')
 			})
-			for _, short := range []string{"n", "h", "g"} {
-				found := slices.Contains(tokens, "-"+short)
+			for _, short := range []string{"n", "f", "h", "g"} {
+				found := slices.Contains(tokens, "-"+short) || shell == "nushell" && strings.Contains(block, "(-"+short+")")
 				if shell == "fish" {
-					found = strings.Contains(block, "-s "+short+"\n")
+					found = strings.Contains(block, "-s "+short+"\n") || strings.Contains(block, "-s "+short+" ")
 				}
 				if !found {
 					t.Errorf("project completions missing short flag -%s", short)
@@ -883,10 +942,10 @@ func TestCompletion_ExtrasRemovePrune_AllShells(t *testing.T) {
 
 	for shell, want := range map[string]string{
 		"bash":       `extras_remove_flags="--force -f --prune --help -h"`,
-		"zsh":        "'--prune[Project extras: also take delivered files out]'",
+		"zsh":        "'--prune[Also remove the synced files from its targets]'",
 		"fish":       "using_subcommand extras remove' -l prune",
 		"powershell": "'--add-target', '--remove-target', '--prune'",
-		"nushell":    "# With --remove-target, or remove of a project extra: delete managed files",
+		"nushell":    "# remove or --remove-target: also remove the synced files",
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

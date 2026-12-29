@@ -4,7 +4,6 @@ import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
 import { hookAgents, hooksApi } from '../../api/hooks';
 import type { HookEntry, HookMutation, HookPreview, HookUnmanaged } from '../../api/hooks';
 import { useT } from '../../i18n';
-import { queryKeys } from '../../lib/queryKeys';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import { Checkbox } from '../Input';
@@ -32,6 +31,7 @@ import {
 import type { BindingDraft } from './hooksView';
 import {
   catalogEvent,
+  catalogQuery,
   codeTemplate,
   copyDraft,
   draftEmpty,
@@ -54,12 +54,6 @@ interface Props {
   /** `synced` when the save also wrote the target files. */
   onSaved: (synced: boolean) => void;
 }
-
-const catalogQuery = {
-  queryKey: queryKeys.hooksCatalog,
-  queryFn: () => hooksApi.catalog(),
-  staleTime: Infinity,
-};
 
 /** The filled command target a new target can copy from: the first one, in display order. */
 const copySource = (

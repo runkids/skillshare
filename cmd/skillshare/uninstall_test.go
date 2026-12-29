@@ -5,10 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sourcewalk"
@@ -46,7 +48,7 @@ func TestUninstall_ResultOutput(t *testing.T) {
 		if dryRun {
 			count = 0
 		}
-		logUninstallOp(cfgPath, []string{"_record", "plain", "_restored"}, count, records, dryRun, time.Now(), nil)
+		logUninstallOp(cfgPath, []string{"_record", "plain", "_restored"}, count, records, dryRun, false, time.Now(), nil)
 		entries, err := oplog.Read(cfgPath, oplog.OpsFile, 1)
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("read uninstall log: %v %v", entries, err)
@@ -217,7 +219,7 @@ func TestResolveUninstallName_DeclarationWiring(t *testing.T) {
 	src := t.TempDir()
 	store := install.NewMetadataStore()
 	store.Set("_team", &install.MetadataEntry{Source: "unreachable", Tracked: true})
-	mode := &uninstallMode{sourceDir: src, sourceLabel: "source", store: store, declarations: true, gitignoreEntry: func(*uninstallTarget) string { return "must-not-collect" }}
+	mode := &uninstallMode{sourceDir: src, sourceLabel: "source", store: store, gitignoreEntry: func(*uninstallTarget) string { return "must-not-collect" }}
 	got, err := resolveUninstallName("_team", mode)
 	if err != nil {
 		t.Fatal(err)
@@ -263,6 +265,36 @@ func TestUninstallMode_WithoutBundleSkills(t *testing.T) {
 	}
 }
 
+func TestResolveGroupSkills_GroupRoot(t *testing.T) {
+	for _, tc := range []struct {
+		name, group string
+		skill       bool
+		want        string
+	}{
+		{"named skill", "", true, "pack/nested"},
+		{"legacy record in another group", "team", false, "pack/nested"},
+		{"installed folder", "", false, "pack"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := t.TempDir()
+			writeSkill(t, filepath.Join(source, "pack"), "nested")
+			store := install.NewMetadataStore()
+			if tc.skill {
+				writeSkill(t, source, "pack")
+			} else {
+				store.Entries["pack"] = &install.MetadataEntry{Source: "./pack", Group: tc.group}
+			}
+			targets, err := resolveGroupSkills("pack", source, store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(targets) != 1 || targets[0].name != tc.want {
+				t.Fatalf("expected only %s, got %v", tc.want, targets)
+			}
+		})
+	}
+}
+
 func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
 	src := t.TempDir()
 	for _, dir := range []string{
@@ -280,7 +312,11 @@ func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
 	if rel, err := resolveNestedSkillDir(src, ".skillshare-guide.old.dnrfdebdvb94", "source", sourcewalk.Options{}); err != nil || rel != "group/.skillshare-guide.old.dnrfdebdvb94" {
 		t.Errorf("leftover by its own name: got %q, %v", rel, err)
 	}
-	if targets, err := resolveGroupSkills("group", src); err != nil || len(targets) != 1 {
+	const staged = "group/.skillshare-pack.old.dnrfdebdvb94"
+	writeSkill(t, filepath.Join(src, staged), "nested")
+	store := install.NewMetadataStore()
+	store.Entries[staged] = &install.MetadataEntry{Source: "./pack", Group: "group"}
+	if targets, err := resolveGroupSkills("group", src, store); err != nil || len(targets) != 1 || targets[0].name != "group/guide" {
 		t.Errorf("by group: got %d targets, %v; want 1", len(targets), err)
 	}
 	if targets, err := resolveUninstallByGlob("*", src, sourcewalk.Options{}); err != nil || len(targets) != 1 {
@@ -288,5 +324,23 @@ func TestUninstallResolvers_SkipStagingDirs(t *testing.T) {
 	}
 	if names := countGroupSkills(filepath.Join(src, "group")); len(names) != 1 {
 		t.Errorf("group count: got %v, want guide", names)
+	}
+}
+
+// Only a named skill without a folder gets a record for the uninstall.
+func TestAddUninstalledEntries(t *testing.T) {
+	source := t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "present"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.ProjectConfig{Skills: []config.SkillEntry{
+		{Name: "missing", Source: "a"}, {Name: "present", Source: "b"}, {Name: "helper", Kind: "agent", Source: "c"}, {Name: "other", Source: "d"},
+	}}
+
+	store := install.NewMetadataStore()
+	added := addUninstalledEntries(store, cfg, source, []string{"missing", "present", "helper"})
+
+	if want := []string{"missing"}; !slices.Equal(added, want) || !slices.Equal(store.List(), want) {
+		t.Errorf("added %v, records %v; want %v", added, store.List(), want)
 	}
 }

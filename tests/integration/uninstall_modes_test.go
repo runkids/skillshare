@@ -98,6 +98,10 @@ func TestUninstallModes_ReinstallHint(t *testing.T) {
 	globalDry.AssertSuccess(t)
 	globalDry.AssertAnyOutputContains(t, "reinstall with skillshare install github.com/org/repo/remote\n")
 
+	globalInProject := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--dry-run", "-g")
+	globalInProject.AssertSuccess(t)
+	globalInProject.AssertAnyOutputContains(t, "reinstall with skillshare install github.com/org/repo/remote --global\n")
+
 	projectDry := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--dry-run", "-p")
 	projectDry.AssertSuccess(t)
 	projectDry.AssertAnyOutputContains(t, "reinstall with skillshare install github.com/org/repo/remote --project\n")
@@ -105,10 +109,12 @@ func TestUninstallModes_ReinstallHint(t *testing.T) {
 	global := sb.RunCLI("uninstall", "remote", "--force", "-g")
 	global.AssertSuccess(t)
 	global.AssertAnyOutputContains(t, "skillshare install github.com/org/repo/remote  ")
+	global.AssertAnyOutputContains(t, "skillshare sync --global")
 
 	project := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--force", "-p")
 	project.AssertSuccess(t)
 	project.AssertAnyOutputContains(t, "skillshare install github.com/org/repo/remote --project  ")
+	project.AssertAnyOutputContains(t, "skillshare sync --project")
 }
 
 func TestUninstallModes_DryRunGitignoreLines(t *testing.T) {

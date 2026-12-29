@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Target, type TargetSkillListing } from '../api/client';
 import { ToastProvider } from '../components/Toast';
@@ -43,11 +43,12 @@ const target = (name: string, over: Partial<Target> = {}) =>
     include: [],
     exclude: [],
     expectedSkillCount: 3,
+    missingSkillCount: 0,
     skillsEnabled: true,
     ...over,
   }) as Target;
 
-function renderPage(codex: Partial<Target>, universal: Partial<Target> = {}) {
+function renderPage(codex: Partial<Target>, universal: Partial<Target> = {}, search = '') {
   vi.mocked(api.listTargets).mockResolvedValue({
     targets: [
       target('codex', { skillsSharedWith: ['universal'], ...codex }),
@@ -55,21 +56,28 @@ function renderPage(codex: Partial<Target>, universal: Partial<Target> = {}) {
     ],
     sourceSkillCount: 3,
   });
-  render(
-    <MemoryRouter initialEntries={['/targets/codex']}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <I18nProvider>
-          <ToastProvider>
-            <Routes>
-              <Route path="/targets/:name" element={<TargetDetailPage />} />
-            </Routes>
-          </ToastProvider>
-        </I18nProvider>
-      </QueryClientProvider>
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/targets/:name',
+        element: (
+          <QueryClientProvider
+            client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+          >
+            <I18nProvider>
+              <ToastProvider>
+                <TargetDetailPage />
+              </ToastProvider>
+            </I18nProvider>
+          </QueryClientProvider>
+        ),
+      },
+      { path: '/sync', element: <div>Sync page</div> },
+    ],
+    { initialEntries: ['/sync', `/targets/codex${search}`] },
   );
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
 describe('Target page shared skills folder', () => {
@@ -127,6 +135,34 @@ describe('Target page naming', () => {
   // Both targets share the folder with the same settings, so no shared-folder warning interferes.
   const renderAlone = (mode: string, targetNaming: string) =>
     renderPage({ mode, targetNaming }, { mode, targetNaming });
+
+  it('asks before leaving a target with unsaved settings', async () => {
+    const user = userEvent.setup();
+    const router = renderAlone('copy', 'flat');
+    await user.click(await screen.findByRole('button', { name: 'prefixed' }));
+    await act(async () => {
+      await router.navigate('/sync');
+    });
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByText('Sync page')).toBeVisible();
+  });
+
+  it('leaves without prompting once the saved target has refreshed', async () => {
+    const user = userEvent.setup();
+    const router = renderAlone('copy', 'flat');
+    await user.click(await screen.findByRole('button', { name: 'prefixed' }));
+    vi.mocked(api.updateTarget).mockResolvedValue({ success: true });
+    vi.mocked(api.listTargets).mockResolvedValue({
+      targets: [target('codex', { mode: 'copy', targetNaming: 'prefixed' })],
+      sourceSkillCount: 3,
+    });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved codex.');
+    await act(async () => {
+      await router.navigate('/sync');
+    });
+    expect(await screen.findByText('Sync page')).toBeVisible();
+  });
 
   it('keeps prefixed out of reach outside copy mode', async () => {
     const user = userEvent.setup();
@@ -247,5 +283,19 @@ describe('Target page skill listing limit', () => {
     const limit = await block();
     expect(limit.queryByLabelText('Limit')).toBeNull();
     expect(limit.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+describe('Target page agent collect', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('offers no Collect for local agents of a target with an agents extension', async () => {
+    renderPage(
+      { agentPath: '/home/me/.codex/agents', agentExtension: 'same', agentLocalCount: 1 },
+      {},
+      '?tab=agents',
+    );
+    await screen.findByText('Sync mode');
+    expect(screen.queryByText(/agent exists only in this target/)).toBeNull();
   });
 });

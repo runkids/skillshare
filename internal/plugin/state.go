@@ -88,6 +88,17 @@ func (s *Service) agentConfigDir(target string) string {
 	return filepath.Join(home, "."+agent)
 }
 
+// contextChanged says why a receipt of another store is left alone. A plain omp whose shell
+// selects an account's profile is told so, since unsetting the variable is what helps.
+func (s *Service) contextChanged(target string) (key, message string, args map[string]string) {
+	if s.agentOf(target) == "omp" {
+		if _, key, message, args := s.ompRoots(target); key == "plugins.error.ompAccountStore" {
+			return key, message, args
+		}
+	}
+	return "plugins.note.accountChanged", "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", nil
+}
+
 // storeIdentity prevents an old receipt from removing a plugin in a new account.
 func (s *Service) storeIdentity(target string) string {
 	a, account := s.account(target)
@@ -96,6 +107,13 @@ func (s *Service) storeIdentity(target string) string {
 	agent := s.agentOf(target)
 	if account && agent == "muse" {
 		dir = a.DataDir
+	}
+	if account && agent == "omp" {
+		cacheRoot := ""
+		if roots, key, _, _ := s.ompSelectedRoots(target); key == "" {
+			cacheRoot = roots.cacheRoot
+		}
+		dir = a.Dir + "\x00" + cacheRoot
 	}
 	if !account {
 		switch agent {
@@ -106,7 +124,11 @@ func (s *Service) storeIdentity(target string) string {
 		case "claude", "codex":
 			dir = s.agentConfigDir(target)
 		case "omp":
-			dir = ompPluginRoot(home, "omp") + "\x00" + ompDefaultCacheRoot()
+			cacheRoot := ompDefaultCacheRoot()
+			if roots, key, _, _ := s.ompSelectedRoots(target); key == "" {
+				cacheRoot = roots.cacheRoot
+			}
+			dir = "\x00" + cacheRoot
 		case "cursor", "antigravity":
 			dir, _, _ = s.localRoot(target)
 		case "herdr-app":
@@ -117,9 +139,14 @@ func (s *Service) storeIdentity(target string) string {
 			dir = home
 		}
 	}
-	raw, _ := json.Marshal([]any{agent, dir, a.CLI, s.ProjectRoot})
+	return s.storeKey(agent, dir, a.CLI)
+}
+
+func (s *Service) storeKey(agent, dir, cli string) string {
+	raw, _ := json.Marshal([]any{agent, dir, cli, s.ProjectRoot})
 	return string(raw)
 }
+
 func (s *Service) loadState(d *document) error {
 	path := s.statePath()
 	if err := noSymlink(s.StateDir, path); err != nil {
@@ -361,6 +388,9 @@ func (s *Service) checkApplyIntent() error {
 func (s *Service) captureLegacy(d *document) {
 	for name, p := range d.legacy {
 		for target, b := range p.Bindings {
+			if !s.supportsTarget(target) {
+				continue
+			}
 			local := d.state.Bindings[name][target]
 			if local.LegacySeen {
 				continue
@@ -372,6 +402,18 @@ func (s *Service) captureLegacy(d *document) {
 			}
 			d.putLocal(name, target, local)
 		}
+	}
+}
+
+// legacyHosts answers adoptLegacy, reading each Agent once. hosts holds the ones already read.
+func (s *Service) legacyHosts(ctx context.Context, d *document, hosts map[string]Host) func(string) Host {
+	return func(target string) Host {
+		h, ok := hosts[target]
+		if !ok {
+			h = s.boundHost(ctx, target, d.boundIDs(target)...)
+			hosts[target] = h
+		}
+		return h
 	}
 }
 
@@ -397,7 +439,7 @@ func (s *Service) adoptLegacy(d *document, host func(string) Host, names ...stri
 				return
 			}
 			if marketplaceAgent(s.agentOf(target)) {
-				_, market, _ := strings.Cut(b.ID, "@")
+				market := marketOf(b.ID)
 				if filepath.Clean(h.Marketplaces[market]) != s.snapshotPath(b, target) {
 					return
 				}
@@ -538,7 +580,7 @@ func (s *Service) sourceReplacementChanges(ctx context.Context, r Request, name,
 		return append(changes, c), nil
 	}
 	if r.Action != "remove" && declared && (decl.Sync == nil || *decl.Sync) && !decl.Imported {
-		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesTargets(), removal.ompRemoval)
+		c, err := s.sourceChange(ctx, name, target, decl, r.isolatesSourceErrors(), removal.ompRemoval)
 		if err != nil {
 			return nil, err
 		}
@@ -566,7 +608,8 @@ func (s *Service) manageChanges(ctx context.Context, r Request, d *document, hos
 		}
 		b := d.packages[name].Bindings[target]
 		if b.ContextChanged {
-			changes = append(changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: "Native account or scope changed; restore the previous account settings to resolve its local receipt before rebinding.", MessageKey: "plugins.note.accountChanged"})
+			key, message, args := s.contextChanged(target)
+			changes = append(changes, Change{Name: name, Target: target, ID: b.ID, Binding: b, Action: "blocked", Message: message, MessageKey: key, MessageArgs: args})
 			continue
 		}
 		h := host(target)

@@ -104,6 +104,51 @@ func TestHandleSync_BacksUpTargetsFirst(t *testing.T) {
 	}
 }
 
+// A forced sync from the dashboard replaces no local file it could not back up,
+// and reports the target as failed (#1987).
+func TestHandleSync_ForceKeepsFilesWithoutBackup(t *testing.T) {
+	skills, agents := filepath.Join(t.TempDir(), "claude-skills"), filepath.Join(t.TempDir(), "claude-agents")
+	s, src, _ := newAgentSyncServer(t)
+	addSkill(t, src, "alpha")
+	addSkill(t, skills, "alpha")
+	local := map[string]string{filepath.Join(skills, "alpha", "SKILL.md"): "local skill", filepath.Join(agents, "tutor.md"): "local agent"}
+	if err := os.MkdirAll(agents, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range local {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: skills}, Agents: &config.ResourceTargetConfig{Path: agents},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(backup.BackupDir()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(backup.BackupDir(), []byte("in the way"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"force":true}`)))
+	if !strings.Contains(rr.Body.String(), "nothing was changed, because the backup failed") {
+		t.Errorf("response does not report the target as failed: %d %s", rr.Code, rr.Body.String())
+	}
+	for path, want := range local {
+		if got, _ := os.ReadFile(path); string(got) != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Args["targets_failed"] != float64(1) {
+		t.Errorf("ops log = %+v (%v), want one failed target", entries, err)
+	}
+}
+
 func TestHandleSync_IgnoredSkillNotPrunedFromRegistry(t *testing.T) {
 	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
@@ -192,14 +237,11 @@ func TestHandleSync_AnswersAfterWriteTimeout(t *testing.T) {
 	}
 }
 
-func TestHandleSync_AgentPrunesOrphanWhenSourceEmpty(t *testing.T) {
+func TestHandleSync_AgentPrunesOrphanAfterLastUninstall(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	agentSource := filepath.Join(t.TempDir(), "agents")
+	agentSource := uninstalledAgentsSource(t)
 	agentTarget := filepath.Join(t.TempDir(), "claude-agents")
-	if err := os.MkdirAll(agentSource, 0o755); err != nil {
-		t.Fatalf("mkdir agent source: %v", err)
-	}
 	if err := os.MkdirAll(agentTarget, 0o755); err != nil {
 		t.Fatalf("mkdir agent target: %v", err)
 	}
@@ -247,6 +289,42 @@ func TestHandleSync_AgentPrunesOrphanWhenSourceEmpty(t *testing.T) {
 	}
 	if len(resp.Results[0].Pruned) != 1 || resp.Results[0].Pruned[0] != "tutor.md" {
 		t.Fatalf("expected pruned tutor.md, got %+v", resp.Results[0].Pruned)
+	}
+}
+
+func TestHandleSync_EmptyAgentsSourceKeepsLinksUntilForce(t *testing.T) {
+	s, _ := newTestServer(t)
+	agentSource, agentTarget := t.TempDir(), t.TempDir()
+	link := filepath.Join(agentTarget, "tutor.md")
+	if err := os.Symlink(filepath.Join(agentSource, "tutor.md"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	s.cfg.AgentsSource = agentSource
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
+		Agents: &config.ResourceTargetConfig{Path: agentTarget},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	run := func(body string) string {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%d: %s", rr.Code, rr.Body.String())
+		}
+		return rr.Body.String()
+	}
+
+	if body := run(`{"kind":"agent"}`); !strings.Contains(body, "claude: kept 1 agent from "+agentSource) {
+		t.Errorf("no warning: %s", body)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("not kept: %v", err)
+	}
+	run(`{"kind":"agent","force":true}`)
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("force left it: %v", err)
 	}
 }
 
@@ -350,6 +428,9 @@ func newAgentSyncServer(t *testing.T) (*Server, string, string) {
 
 func TestHandleSync_AgentTargetFailureCountsInLog(t *testing.T) {
 	s, _, _ := newAgentSyncServer(t)
+	s.cfg.Targets["universal"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "universal-skills")},
+	}
 	s.cfg.Targets["claude"] = config.TargetConfig{
 		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
 		Agents: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-agents"), Include: []string{"["}},
@@ -380,8 +461,37 @@ func TestHandleSync_AgentTargetFailureCountsInLog(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("read ops log: %v (%d entries)", err, len(entries))
 	}
-	if e := entries[0]; e.Status != "error" || e.Args["targets_failed"] != float64(1) {
+	if e := entries[0]; e.Status != "error" || e.Args["targets_total"] != float64(1) || e.Args["targets_failed"] != float64(1) {
 		t.Fatalf("expected error sync with targets_failed 1, got status %q args %v", e.Status, e.Args)
+	}
+}
+
+func TestHandleSync_AgentTargetWithNothingToDeliverCountsInLog(t *testing.T) {
+	s, _, agentSource := newAgentSyncServer(t)
+	if err := os.Remove(filepath.Join(agentSource, "tutor.md")); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Targets["claude"] = config.TargetConfig{
+		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-skills")},
+		Agents: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "claude-agents")},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"kind":"agent"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	entries, err := oplog.Read(config.ConfigPath(), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("read ops log: %v (%d entries)", err, len(entries))
+	}
+	if e := entries[0]; e.Status != "ok" || e.Args["targets_total"] != float64(1) {
+		t.Fatalf("expected ok sync of 1 target, got status %q args %v", e.Status, e.Args)
 	}
 }
 
@@ -757,10 +867,15 @@ func TestHandleSync_SkillPruneFailureIsWarning(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(tgtPath, "orphan"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tgtPath, "orphan", "manifest.json"), []byte(`{"managed":{"orphan":"x"}}`), 0o644); err != nil {
+	// Use an ignored filename so writing the manifest does not change its own checksum.
+	sum, err := ssync.DirChecksum(filepath.Join(tgtPath, "orphan"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join("orphan", "manifest.json"), filepath.Join(tgtPath, ssync.ManifestFile)); err != nil {
+	if err := os.WriteFile(filepath.Join(tgtPath, "orphan", ".DS_Store"), []byte(`{"managed":{"orphan":"`+sum+`"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("orphan", ".DS_Store"), filepath.Join(tgtPath, ssync.ManifestFile)); err != nil {
 		t.Fatal(err)
 	}
 	s.cfg.Targets["copier"] = config.TargetConfig{
@@ -983,6 +1098,16 @@ func TestHandleSync_SymlinkConflictReplacedWithForce(t *testing.T) {
 }
 
 func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
+	t.Run("all", func(t *testing.T) {
+		testInvalidTargetConfig(t, `{}`, []string{"alpha", "tutor.md"})
+	})
+	t.Run("agents", func(t *testing.T) {
+		testInvalidTargetConfig(t, `{"kind":"agent"}`, []string{"tutor.md"})
+	})
+}
+
+func testInvalidTargetConfig(t *testing.T, body string, wantLinked []string) {
+	t.Helper()
 	s, src, _ := newAgentSyncServer(t)
 	addSkill(t, src, "alpha")
 	file := filepath.Join(t.TempDir(), "skills-file")
@@ -1002,7 +1127,7 @@ func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
 
@@ -1017,8 +1142,8 @@ func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if len(resp.Results) != 1 || resp.Results[0].Target != "claude" || !slices.Equal(resp.Results[0].Linked, []string{"alpha", "tutor.md"}) {
-		t.Fatalf("expected only the claude row with alpha and tutor.md, got %+v", resp.Results)
+	if len(resp.Results) != 1 || resp.Results[0].Target != "claude" || !slices.Equal(resp.Results[0].Linked, wantLinked) {
+		t.Fatalf("expected only the claude row with %v, got %+v", wantLinked, resp.Results)
 	}
 	if len(resp.Failed) != 1 || resp.Failed[0].Target != "broken" || resp.Failed[0].Part != "config" ||
 		!strings.Contains(resp.Failed[0].Error, "path is not a directory") || !slices.Contains(resp.Warnings, resp.Failed[0].Message) {
@@ -1032,7 +1157,7 @@ func TestHandleSync_InvalidTargetConfigFailsOnlyThatTarget(t *testing.T) {
 		t.Fatalf("read ops log: %v (%d entries)", err, len(entries))
 	}
 	got, _ := json.Marshal(entries[0].Args["failed_targets"])
-	if e := entries[0]; e.Status != "partial" || e.Args["targets_failed"] != float64(1) || string(got) != `["broken"]` {
+	if e := entries[0]; e.Status != "partial" || e.Args["targets_total"] != float64(2) || e.Args["targets_failed"] != float64(1) || string(got) != `["broken"]` {
 		t.Fatalf("expected partial sync with broken failed, got status %q args %v", e.Status, e.Args)
 	}
 }

@@ -95,6 +95,7 @@ export interface MCPPlan {
   revision: string;
   sourcePath: string;
   blocked: boolean;
+  saveOnly?: boolean;
   /** The source's notices, then one per Agent and set of tool policy parts it does not apply, worded in English. */
   notices?: string[];
   /** Syncing also saves the config without the settings 0.23.0 retired, even when no Agent file changes. */

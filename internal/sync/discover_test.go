@@ -832,6 +832,28 @@ func TestDiscoverSourceSkills_GlobNegationMatchesSyncWalk(t *testing.T) {
 	assertFlatNames(t, full, want)
 }
 
+func TestDiscoverSourceSkills_EarlierNegationDoesNotOverrideLaterFolderIgnore(t *testing.T) {
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, ".skillignore"), []byte("draft-*\n!draft-keep\narchive/\n"), 0644)
+	writeSkillMD(t, filepath.Join(src, "draft-keep"), "kept at root")
+	writeSkillMD(t, filepath.Join(src, "draft-drop"), "ignored by draft-*")
+	writeSkillMD(t, filepath.Join(src, "archive", "draft-keep"), "hidden by later archive/")
+	writeSkillMD(t, filepath.Join(src, "archive", "other"), "hidden by archive/")
+
+	want := []string{"draft-keep"}
+	skipping, err := DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, skipping, want)
+
+	full, _, err := DiscoverSourceSkillsWithStatsAndContext(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFlatNames(t, full, want)
+}
+
 func TestDiscoverSourceSkills_RootLevelGitignoreSyntax(t *testing.T) {
 	src := t.TempDir()
 
