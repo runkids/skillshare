@@ -24,6 +24,35 @@ const (
 	modeGlobal
 )
 
+// Preserve explicit scope in suggestions before auto detection.
+func (mode runMode) hintSuffix() string {
+	switch mode {
+	case modeGlobal:
+		return " -g"
+	case modeProject:
+		return " -p"
+	default:
+		return ""
+	}
+}
+
+// Like ui.ModeLabel, this is presentation state for a single CLI invocation.
+var hintFlag string
+
+func useHintScope(mode runMode) func() {
+	previous := hintFlag
+	hintFlag = mode.hintSuffix()
+	return func() { hintFlag = previous }
+}
+
+// scopedNext is for commands that accept the same scope as the caller.
+func scopedNext(pairs ...string) {
+	for i := 0; i < len(pairs); i += 2 {
+		pairs[i] += hintFlag
+	}
+	ui.Next(pairs...)
+}
+
 // parseModeArgs preserves the next token of each value-taking option for the
 // command parser, even when that value looks like a mode flag.
 func parseModeArgs(args []string, valueFlags ...string) (runMode, []string, error) {
@@ -60,6 +89,16 @@ func parseModeArgs(args []string, valueFlags ...string) (runMode, []string, erro
 	}
 
 	return mode, rest, nil
+}
+
+// unknownArg is the error for an argument a command does not take. A command
+// that skipped it would run without what the user asked for: with --dryrun,
+// for real.
+func unknownArg(arg string) error {
+	if strings.HasPrefix(arg, "-") {
+		return fmt.Errorf("unknown option: %s", arg)
+	}
+	return fmt.Errorf("unexpected argument: %s", arg)
 }
 
 // applyModeLabel sets ui.ModeLabel when in project mode.
@@ -160,6 +199,20 @@ func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 	setupUI := newJSONUISuppressor(jsonOutput)
 	defer setupUI.Flush()
 	return performProjectInit(root, projectInitOptions{})
+}
+
+// regeneratesProjectConfig reports whether prepareProjectConfig writes a config
+// even for a command that only reads: the project ignores it and it is missing.
+func regeneratesProjectConfig(root string) bool {
+	if projectConfigExists(root) {
+		return false
+	}
+	dir, ok := projectdir.FindPartial(root)
+	if !ok {
+		return false
+	}
+	gitignored, err := isConfigGitignored(dir)
+	return err == nil && gitignored
 }
 
 // projectDirHasContent reports whether the project directory holds authored

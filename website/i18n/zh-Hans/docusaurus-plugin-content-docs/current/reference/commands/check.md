@@ -39,7 +39,7 @@ result=$(skillshare check --json)
 
 ## 退出状态
 
-只要任一检查项的状态为 `error`（例如无法连接远程仓库或本地来源不存在），`check` 就会以代码 `1` 退出。仅有可用更新、过时项目或本地修改不会导致失败。使用 `--json` 时，stdout 仍包含完整结果；请查看各项的 `status` 和 `message`。指定的名称或 group 没有任何可检查的对象时，`check` 以代码 `1` 退出；使用 `--json` 时输出 `{"error": "..."}` 而不是结果。使用 `--json` 且只有部分名称被跳过时，这些名称会列在结果的 `warnings` 数组中。使用 `--json` 时的其他失败（例如无效的参数组合或缺少配置）也以同样的 `error` 对象报告。
+只要任一检查项的状态为 `error`（例如无法连接远程仓库或本地来源不存在），`check` 就会以代码 `1` 退出。仅有可用更新、过时项目或本地修改不会导致失败。使用 `--json` 时，stdout 仍包含完整结果；请查看各项的 `status` 和 `message`。指定的名称或 group 没有任何可检查的对象时，`check` 以代码 `1` 退出；使用 `--json` 时输出 `{"error": "..."}` 而不是结果。使用 `--json` 且只有部分名称被跳过时，这些名称会列在结果的 `warnings` 数组中。使用 `--json` 时的其他失败（例如无效的参数组合或缺少配置）也以同样的 `error` 对象报告。在 project 模式下检查 skills 时，如果无法读取 `.skillshare/skills.lock.json`，`check` 不会检查任何项目，直接以代码 `1` 退出。
 
 传入 `--exit-code` 后，即使所有项目都能完成检查，只要有项目不是最新，也会以退出码 `1` 结束：有可用更新、stale 或本地被修改的 skill，或者落后、有未提交更改、缺失的追踪仓库。只有状态为 `local`（没有可比较的对象）的项目不计入；从本地路径安装的 skill 若来源已变更，属于可用更新，会计入。`check agents` 与 `check --all` 同样适用，安装后文件被修改的 agent 也计入。可与 `--json` 一起使用，不能与 `--diff` 同时使用。
 
@@ -47,9 +47,9 @@ result=$(skillshare check --json)
 
 `check` 会检查你的 source 目录，并报告以下内容的更新状态：
 
-1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它
+1. **已跟踪仓库**——从 origin 拉取，显示落后多少个 commit。检出的分支与所记录的分支不同的仓库，会报告 `"status": "error"`，并附带类似 `checked out feature, tracking main` 的消息，因为 [`update`](./update.md#处理冲突) 会跳过它。[链接的 checkout](./link.md) 如果不在所记录的分支上，或者没有未提交的更改且 origin 上没有同名分支，则改为报告 `"status": "local"`。此时会附带说明原因的消息，例如 `not checked: checked out feature, tracking main`，这不算失败
 2. **已安装 skills（带 metadata）**——将已安装版本与 remote HEAD 进行比较。两者不同时，从仓库子文件夹安装的 skill 只要该子文件夹没有变化，仍算 up to date
-3. **过时的 skills**——检测哪些 skill 的子目录已在 upstream 仓库中被删除
+3. **过时的 skills**——检测哪些 skill 的子目录或其中的 `SKILL.md` 已在 upstream 仓库中被删除
 4. **本地修改过的 skills**——将从仓库安装的 skill 的文件与安装时记录的文件进行比较，如果你编辑、添加或删除了其中任何文件，则报告 `"status": "modified"`
 5. **从本地路径安装的 skills**——将安装来源路径中的文件与安装时记录的文件进行比较（参见[从本地路径安装](#local-path-installs)）
 6. **本地 skills**——将没有安装 metadata 的 skill 标记为 "local source"（没有可比较的对象）
@@ -60,6 +60,8 @@ result=$(skillshare check --json)
 与 `update` 不同，`check` 绝不会修改任何文件。
 
 ## 从本地路径安装 {#local-path-installs}
+
+从本地路径单独安装的技能（含用 `-s` 选取的技能），若已安装副本与记录的文件哈希不同，`check` 会显示 **modified**。用 `check <name> --diff` 可列出变动的文件。由于没有记录来源的 commit，即使加上 `--merge` 也会跳过更新。请先另存修改，再用 `update <name> --force` 覆盖副本。
 
 从磁盘目录安装的 skill（`skillshare install /path/to/skill`）会记录该路径以及所复制每个文件的哈希值。`check` 会重新计算该路径下文件的哈希值，并报告：
 
@@ -80,7 +82,9 @@ skillshare sync
 
 在记录文件哈希值之前安装的 skill，会保持 "local source" 状态，直到执行 update 或重新安装。在 project mode 中，相对路径（如 `./vendor/my-skill`）以 project root 为基准解析。
 
-在仪表板中安装一个还包含子 skill 的目录的根时，只会复制该根目录的 `SKILL.md`。此时 `check` 只比较 `SKILL.md`，`update` 也只重新复制 `SKILL.md`。
+在仪表板中或用 `install -s` 选择一个还包含子 skill 的目录的根时，只会复制该根目录的 `SKILL.md`。此时 `check` 只比较 `SKILL.md`，`update` 也只重新复制 `SKILL.md`。
+
+从本地文件夹中选取的 skill 和 agent（`skillshare install ./pack -s pdf -a tutor`，或在仪表板中选取）会与该文件夹中各自的文件比较。所选 skill 内部的其他 skill 不算在内：`check` 会忽略它们，`update` 也不会复制它们。
 
 ## 上游新增的 Skills {#new-skills-upstream}
 
@@ -109,7 +113,7 @@ New upstream
   pptx  anthropics/skills · skills/pptx
   xlsx  anthropics/skills · skills/xlsx
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 1 repo with uncommitted changes, 2 new upstream · 3.4s
 
 Next
   skillshare update --all            pull the updates
@@ -202,15 +206,15 @@ skillshare check --json
 |------|---------|
 | `✓` | 已是最新 |
 | `⬇` | 有可用更新（已跟踪仓库：落后的 commit 数；skill：有更新版本） |
-| `⚠` | 过时——子目录已在 upstream 被删除或重命名 |
+| `⚠` | 过时——子目录或其中的 `SKILL.md` 已在 upstream 被删除或重命名 |
 | `!` | 有未提交的更改（tracked repo）或安装后有本地更改（skill） |
 | `•` | 本地 source（没有安装 metadata 可比较） |
 
 :::info 过时的 skills
-当某个 skill 的子目录在 upstream 被重命名或删除时，`check` 会将其报告为**过时（stale）**。使用 `update --prune` 清理过时的 skills。
+当某个 skill 的子目录在 upstream 被重命名或删除，或因 skill 被拆分成更小的 skills 而不再有 `SKILL.md` 时，`check` 会将其报告为**过时（stale）**。使用 `update --prune` 清理过时的 skills。
 :::
 
-:::info 本地修改过的 skills
+:::info 从 Git 安装后在本地修改的技能
 安装后被你编辑过的 skill 会被报告为 **modified**，即使 upstream 已有更新版本；此时其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstream_changed": true`。在你运行 `skillshare update <name> --merge`（保留你的更改并把 upstream 的更改合并进去）或 `skillshare update <name> --force`（丢弃你的更改并重新安装）之前，`update` 不会处理它。操作系统的元数据文件（`.DS_Store`、`Thumbs.db`、`desktop.ini`）不算作本地修改。
 
 如需先查看更改内容，请运行 `skillshare check <name> --diff`。它会获取该 skill 安装时所在的 commit，因此即使 upstream 已经前进，diff 也只显示你自己的修改：
@@ -245,12 +249,15 @@ skillshare check -p --json             # project 的 JSON 输出
 
 ```bash
 skillshare check agents              # 检查所有 agents
+skillshare check agents reviewer -G team  # 检查一个 agent 以及 team/ 中的所有 agents
 skillshare check agents --json       # agents 的 JSON 输出
 skillshare check agents -p           # 检查 project agents
 skillshare check --all               # 同时检查 skills 和 agents
 ```
 
-每个 agent 都会与安装时的分支比较。该分支有新的 commit、但 agent 文件没有变化时，仍算 up to date。安装后被你编辑过的 agent 会被报告为 drifted；当 upstream 也有更新版本时，其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstreamChanged": true`，并且可用 `skillshare update agents <name> --merge` 合并。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
+名称和 `--group` 选择 agents 的方式与 [`update agents`](/docs/reference/commands/update) 相同：匹配任意一项的 agent 都会检查一次；只要有一个名称或 group 没有匹配到 agent，命令就会在检查开始前以代码 `1` 退出。
+
+每个 agent 都会与安装时的分支或本地文件夹比较。该分支有新的 commit、但 agent 文件没有变化时，仍算 up to date。安装后被你编辑过的 agent 会被报告为 drifted；当 upstream 也有更新版本时，其 `message` 以 `update available upstream` 结尾，`--json` 会设置 `"upstreamChanged": true`，并且可用 `skillshare update agents <name> --merge` 合并。记录的 source 被之前的 `update agents` 弄丢的 agent 会报告 `error` 并提示重新安装，参见[故障排除](/docs/troubleshooting/common-errors#agent-source-lost)。
 
 不带 `agents` 参数或 `--all` 时，`check` 仅对 skills 起作用（默认行为）。关于背景信息，参见 [Agents](/docs/understand/agents)。
 

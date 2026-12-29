@@ -20,6 +20,7 @@ func printMCPList(p *mcp.Plan, source *mcp.Source, shared []mcpSharedServer) err
 		}
 	} else {
 		printMCPSource(p.SourcePath)
+		printPlanWarnings(p.Notices)
 	}
 	names := make([]string, len(parked))
 	for i, server := range parked {

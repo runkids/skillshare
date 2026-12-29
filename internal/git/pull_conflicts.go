@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 )
 
 // PullResolution applies whole-file choices only to the revisions the user reviewed.
@@ -38,6 +39,8 @@ type PullConflictError struct {
 	RemoteHash string         `json:"remoteHash"`
 	Files      []ConflictFile `json:"files"`
 	RepoPath   string         `json:"-"`
+	// A manual merge also needs to resolve the generated files.
+	automatic []string
 }
 
 // Paths lists the conflicting files.
@@ -50,7 +53,7 @@ func (e *PullConflictError) Paths() []string {
 }
 
 func (e *PullConflictError) Error() string {
-	return fmt.Sprintf("pull stopped: this machine and the remote both changed %s; the merge was undone, resolve it with git in %s", strings.Join(e.Paths(), ", "), e.RepoPath)
+	return fmt.Sprintf("pull stopped: this machine and the remote both changed %s; the merge was undone, resolve it with git in %s", strings.Join(append(e.Paths(), e.automatic...), ", "), e.RepoPath)
 }
 
 // PullWithResolution retries a pull with the user's reviewed choices, preserving both histories.
@@ -80,7 +83,7 @@ func conflictVersion(dir, path string, stage int) ConflictVersion {
 }
 
 func resolvePullConflicts(dir string, paths []string, resolution *PullResolution) error {
-	metadata := make([]string, 0)
+	generated := make(map[string][]byte)
 	conflict := &PullConflictError{RepoPath: dir}
 	conflict.LocalHash, _ = GetCurrentFullHash(dir)
 	remote := gitenv.Command("rev-parse", "MERGE_HEAD")
@@ -88,8 +91,9 @@ func resolvePullConflicts(dir string, paths []string, resolution *PullResolution
 	out, _ := remote.Output()
 	conflict.RemoteHash = strings.TrimSpace(string(out))
 	for _, path := range paths {
-		if filepath.Base(path) == install.MetadataFileName {
-			metadata = append(metadata, path)
+		if data, ok := mergeGeneratedFile(dir, path); ok {
+			generated[path] = data
+			conflict.automatic = append(conflict.automatic, path)
 			continue
 		}
 		conflict.Files = append(conflict.Files, ConflictFile{
@@ -129,6 +133,62 @@ func resolvePullConflicts(dir string, paths []string, resolution *PullResolution
 			}
 		}
 	}
-	// This also commits the merge, including any whole-file choices above.
-	return resolveMetadataConflicts(dir, metadata)
+	if len(generated) > 0 {
+		root, err := sourcefs.Open(dir)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		for _, path := range conflict.automatic {
+			if err := root.WriteFile(path, generated[path], 0644); err != nil {
+				return err
+			}
+			add := gitenv.Command("add", "--", ":(literal)"+path)
+			add.Dir = dir
+			if err := add.Run(); err != nil {
+				return err
+			}
+		}
+	}
+	commit := gitenv.Command("commit", "--no-edit")
+	commit.Dir = dir
+	return commit.Run()
+}
+
+// Read the index, not the conflicted worktree. Only ordinary files on
+// both sides qualify. An add/add conflict has no stage 1.
+func mergeGeneratedFile(dir, path string) ([]byte, bool) {
+	name := filepath.Base(path)
+	if name != ".gitignore" && name != install.MetadataFileName {
+		return nil, false
+	}
+	cmd := gitenv.Command("ls-files", "--unmerged", "-z", "--", ":(literal)"+path)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, false
+	}
+	var stages [4][]byte
+	for record := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		header, _, _ := strings.Cut(record, "\t")
+		fields := strings.Fields(header)
+		if len(fields) != 3 || fields[0] != "100644" {
+			return nil, false
+		}
+		n, err := strconv.Atoi(fields[2])
+		if err != nil || n < 1 || n > 3 {
+			return nil, false
+		}
+		show := gitenv.Command("cat-file", "blob", fields[1])
+		show.Dir = dir
+		stages[n], err = show.Output()
+		if err != nil {
+			return nil, false
+		}
+	}
+	if name == install.MetadataFileName {
+		data, err := install.MergeMetadata(stages[1], stages[2], stages[3])
+		return data, err == nil
+	}
+	return install.MergeManagedGitignore(stages[1], stages[2], stages[3])
 }

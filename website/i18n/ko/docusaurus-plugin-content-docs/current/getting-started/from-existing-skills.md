@@ -101,7 +101,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-직접 해결하세요. 두 사본을 diff해 보고 원하는 쪽을 Source에 남긴 다음, Target 쪽 버전은 그대로 두거나(다음 `sync`에서 symlink로 대체됩니다), Target 쪽 버전을 쓰고 싶다면 `collect --force`를 다시 실행하세요.
+직접 해결하세요. 두 사본을 diff해 보고 원하는 쪽을 Source에 남긴 다음, Target 쪽 버전은 그대로 두거나(다음 `sync`에서 symlink로 대체됩니다), Target 쪽 버전을 쓰고 싶다면 `collect --force`를 다시 실행하세요. 단, 다른 skill이 들어 있는 Source 폴더는 `--force`로도 교체되지 않습니다. [충돌 처리](/docs/reference/commands/collect#handling-conflicts)를 참고하세요.
 
 ---
 

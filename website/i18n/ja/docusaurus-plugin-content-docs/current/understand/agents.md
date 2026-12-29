@@ -87,7 +87,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent ごとの targets：** 任意の `targets` リストを指定すると、その agent は列挙された Target のみに同期されます（`claude-code` のようなエイリアスも `claude` にマッチします）。省略するとすべての場所に同期されます。それ以外の frontmatter フィールドはそのまま渡されます — Target が [extension](#extensions) を使用しない限り、skillshare はツール間で変換を行わないため、あるハーネス向けに書かれた agent が別のハーネスでは理解されないことがあります。同じ agent のハーネスごとのバリアントを並存させるには `targets` を使ってください（例：`targets: [claude]` を指定した `reviewer.md` と `targets: [opencode]` を指定した `reviewer-opencode.md`）。
+**Agent ごとの targets：** 任意の `targets` に名前またはリストを指定すると、その agent は列挙された Target のみに同期されます（`claude-code` のようなエイリアスも `claude` にマッチします）。それ以外の Target は、Sync するモード（project または global）で、列挙された Target とデフォルトの agents フォルダが同じ場合にのみマッチします。skills フォルダが同じだけではマッチしません。省略するとすべての場所に同期されます。それ以外の frontmatter フィールドはそのまま渡されます — Target が [extension](#extensions) を使用しない限り、skillshare はツール間で変換を行わないため、あるハーネス向けに書かれた agent が別のハーネスでは理解されないことがあります。同じ agent のハーネスごとのバリアントを並存させるには `targets` を使ってください（例：`targets: claude` を指定した `reviewer.md` と `targets: [opencode]` を指定した `reviewer-opencode.md`）。
 
 **命名ルール：**
 - ファイル名が agent 名を決定します：`tutor.md` = "tutor"
@@ -130,9 +130,11 @@ Agent の sync は、skill と同じく 3 つのモードすべてに対応し�
 
 | モード | 挙動 |
 |------|------|
-| **merge**（デフォルト） | ファイル単位の symlink。Target 内のローカルの agent ファイルは保持されます。Developer Mode がオフの Windows では agents が代わりにコピーされ、リンクと同じように更新・削除されます（[詳細](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
+| **merge**（デフォルト） | ファイル単位の symlink。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。Developer Mode がオフの Windows では agents が代わりにコピーされ、リンクと同じように更新・削除されます（[詳細](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)）。 |
 | **symlink** | agents ディレクトリ全体を symlink します。 |
-| **copy** | Agent ファイルを実ファイルとしてコピーします。 |
+| **copy** | Agent ファイルを実ファイルとしてコピーします。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。 |
+
+自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`agents_source` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
 
 ```bash
 # Sync everything (skills + agents)
@@ -142,7 +144,7 @@ skillshare sync
 skillshare sync agents
 ```
 
-孤立ファイルの掃除も同様に動作します — Source が存在しなくなった壊れた symlink やコピーされたファイルは自動的に削除されます。
+孤立ファイルの掃除も同様に動作します — Source が存在しなくなった壊れた symlink やコピーされたファイルは自動的に削除されます（[Source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）。
 
 ### extension を使った Agent の変換 {#extensions}
 
@@ -167,6 +169,8 @@ targets:
 - 失敗した agent は報告され、書き込まれません。他の agent は引き続き sync されます。`.skillshare-manifest.json` に記録された以前の変換結果と、merge mode で作られた agents source へのリンクは削除されます。自分で作成または編集したファイルや、記録を残さないバージョンの変換結果など、それ以外のファイルは残ります。
 
 Web ダッシュボードでは、Target の **Agents** タブからこれを設定します。
+
+Agent の `tools` が文字列またはリストの場合（例: `tools: Read, Grep`）、OpenCode が起動しないことがあります。拡張機能が未設定のとき、merge と copy は警告を表示し、その Agent の OpenCode への同期をスキップします。`tools` がマッピングの場合や指定がない場合は同期されます。symlink モードはフォルダーを変更しません。既存のリンクに互換性のないファイルが含まれる場合は、merge または copy に切り替えて再同期してください。
 
 **`opencode-agents`** は Claude 形式の Agent を [OpenCode](https://opencode.ai/docs/agents/) 向けに変換します。OpenCode のドキュメントに記載されたフィールド（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`）だけを残し、`mode` がなければ `mode: subagent` を追加します。`provider/model-id` 形式でない `model` は削除され、`description` がない場合は失敗します。Claude の `tools:`、`disallowedTools:`、`permissionMode:` のいずれかを設定した Agent は推測で変換せずに失敗します。`permission:` と `targets: [opencode]` を使った OpenCode 用のバリアントを別に用意してください。
 
@@ -193,7 +197,8 @@ skillshare collect -p agents --json
 
 - 既存の Source agent はデフォルトでスキップされます
 - 既存の Source agent を上書きするには `--force` を使用します
-- `--json` は `--force` を暗黙的に有効にし、確認プロンプトをスキップします
+- `--json` は確認プロンプトをスキップします。既存の Source agent を上書きするには引き続き `--force` が必要です
+- `.agentignore` または `.agentignore.local` で[無効化](#agentignore)されている agent は、`--force` を付けても collect されません
 - agent [extension](#extensions) を持つ Target には変換済みのファイルが格納されているため、collect の対象には決してなりません。`--all` はそれらをスキップし、個別に指定するとエラーになります
 
 ---
@@ -243,6 +248,9 @@ skillshare install github.com/user/repo --kind agent
 # Install specific agents by name (-a shorthand)
 skillshare install github.com/user/repo -a tutor,reviewer
 
+# 同じフラグでローカルフォルダからも選べる
+skillshare install ./my-pack -a tutor
+
 # Install specific skills by name (unchanged)
 skillshare install github.com/user/repo -s my-skill
 ```
@@ -251,7 +259,7 @@ skillshare install github.com/user/repo -s my-skill
 
 ## CLI コマンド
 
-ほとんどのコマンドは、agent に範囲を絞るための `agents` 位置引数または `--kind agent` フラグを受け付けます。
+agent に範囲を絞るには、ほとんどのコマンドで `agents` 位置引数を、`install`、`enable`、`disable` では `--kind agent` を使います。
 
 | コマンド | 例 | 動作内容 |
 |---------|---------|--------------|
@@ -311,4 +319,6 @@ skillshare sync -p
 ```
 
 Project の agent Source：`.skillshare/agents/`
-インストールされた agent（tracked）は `.metadata.json` に記録され、tracked な skill と同様に `.gitignore` のエントリが作成されます。
+`.skillshare/agents/` の agent ファイルは、インストールしたものも自分で書いたものも、ほかのファイルと同じようにコミットされるため、チームメイトにはプロジェクトと一緒に届きます。tracked な agent リポジトリは違います。`.gitignore` のエントリが作成され、チームメイトに届く記録はプロジェクトに残りません。各自でインストールする必要があり、`skillshare install -p` ではインストールされません。
+
+Global mode では、`skillshare install -g` が記録済みの agent と tracked な agent リポジトリのうち、足りないものをインストールします。詳しくは [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments) を参照してください。

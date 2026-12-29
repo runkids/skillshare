@@ -49,7 +49,7 @@ The manifest records *what* to install. The exact commit each skill resolved to 
 
 ### Global Mode Manifest
 
-In global mode, skill records are stored in `.metadata.json` (the centralized metadata store). This file also contains runtime tracking data (hashes, timestamps) and is auto-managed.
+In global mode, skill records are stored in `.metadata.json` (the centralized metadata store). This file also contains runtime tracking data (hashes, timestamps) and is auto-managed. Agents have their own `.metadata.json` in the agents source, and `skillshare install` reads both.
 
 ## How It Works
 
@@ -68,7 +68,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-Skills that already exist are skipped automatically. In project mode, a skill whose installed commit differs from the lockfile is brought to the locked commit instead.
+Skills that already exist are skipped automatically. In project mode, a skill whose installed commit differs from the lockfile is brought to the locked commit instead. A skill you changed and a folder without an install record, such as a skill you wrote, are left alone: see [Lockfile](./project-skills.md#lockfile).
 
 ### Automatic Reconciliation
 
@@ -86,7 +86,7 @@ To drop a global declaration instead, run `skillshare uninstall _team-skills -g`
 
 A later `install` or reconcile that walks a plain folder or a followed link to a non-checkout at that path normalizes the entry to an ordinary record (`Tracked=false`). Ordinary uninstall then applies and moves the occupant to trash. An absent path or an unfollowed or unavailable link is not walked this way.
 
-In project mode, a config declaration with no local install record stays for `skillshare install -p` on a fresh clone.
+In project mode, a config declaration with no local install record stays for `skillshare install -p` on a fresh clone. `skillshare uninstall <name> -p` [removes it](../reference/commands/uninstall.md#skills-without-a-folder).
 
 ## Skill Entry Fields
 

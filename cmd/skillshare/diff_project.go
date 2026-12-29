@@ -120,7 +120,7 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	// Extras diff (always included when extras are configured)
 	var extrasResults []extraDiffResult
 	if len(runtime.config.Extras) > 0 {
-		extrasResults = collectExtrasDiff(runtime.config.Extras, func(extra config.ExtraConfig) string {
+		extrasResults = collectExtrasDiff(runtime.config.Extras, projectExtensionsDir(root), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDirProject(extra, runtime.config.EffectiveExtrasSource(root), root)
 		})
 	}
@@ -129,10 +129,10 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	results = mergeAgentDiffsProject(root, results, targetName)
 
 	if opts.jsonOutput {
-		return diffOutputJSONWithExtras(results, extrasResults, start)
+		return diffOutputJSON(results, extrasResults, start, opts.scopeFlag)
 	}
 	if shouldLaunchTUI(opts.noTUI, nil) && len(results) > 0 {
-		return runDiffTUI(results, extrasResults)
+		return runDiffTUI(results, extrasResults, opts.scopeFlag)
 	}
 	opts.noTargets = len(runtime.config.Targets) == 0
 	renderGroupedDiffs(results, extrasResults, opts)

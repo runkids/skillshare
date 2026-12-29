@@ -71,7 +71,7 @@ func TestMarkdownFloorHidesAllowedRowsButKeepsBlocked(t *testing.T) {
 
 func TestDisplayFloorPreservesAcceptedFindingAndBlocking(t *testing.T) {
 	r := &Result{Findings: []Finding{{Severity: SeverityHigh, Pattern: "accepted"}, {Severity: SeverityLow, Pattern: "low"}}}
-	r.MarkAcknowledged([]string{AcceptKey(r.Findings[0])})
+	markAccepted(r, AcceptKey(r.Findings[0]))
 	before := append([]Finding(nil), r.Findings...)
 	blocked := r.HasSeverityAtOrAbove(SeverityHigh)
 	visible := DisplayFindings(r.Findings, SeverityHigh)

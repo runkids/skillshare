@@ -98,6 +98,10 @@ func TestUninstallModes_ReinstallHint(t *testing.T) {
 	globalDry.AssertSuccess(t)
 	globalDry.AssertAnyOutputContains(t, "reinstall with skillshare install github.com/org/repo/remote\n")
 
+	globalInProject := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--dry-run", "-g")
+	globalInProject.AssertSuccess(t)
+	globalInProject.AssertAnyOutputContains(t, "reinstall with skillshare install github.com/org/repo/remote --global\n")
+
 	projectDry := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--dry-run", "-p")
 	projectDry.AssertSuccess(t)
 	projectDry.AssertAnyOutputContains(t, "reinstall with skillshare install github.com/org/repo/remote --project\n")
@@ -105,10 +109,12 @@ func TestUninstallModes_ReinstallHint(t *testing.T) {
 	global := sb.RunCLI("uninstall", "remote", "--force", "-g")
 	global.AssertSuccess(t)
 	global.AssertAnyOutputContains(t, "skillshare install github.com/org/repo/remote  ")
+	global.AssertAnyOutputContains(t, "skillshare sync --global")
 
 	project := sb.RunCLIInDir(projectRoot, "uninstall", "remote", "--force", "-p")
 	project.AssertSuccess(t)
 	project.AssertAnyOutputContains(t, "skillshare install github.com/org/repo/remote --project  ")
+	project.AssertAnyOutputContains(t, "skillshare sync --project")
 }
 
 func TestUninstallModes_DryRunGitignoreLines(t *testing.T) {
@@ -215,6 +221,103 @@ func TestUninstallModes_GlobPattern(t *testing.T) {
 	project.AssertAnyOutputContains(t, "skill 'core-*' not found in .skillshare/skills")
 }
 
+// A skill named like a pattern must not send its uninstall to the skill the
+// pattern matches.
+func TestUninstallModes_ExactNameWinsOverGlob(t *testing.T) {
+	for _, tc := range []struct {
+		name, arg     string
+		skills        []string
+		removed, says string
+	}{
+		{"top level", "b[2]", []string{"b[2]", "b2"}, "b[2]", ""},
+		{"in a folder", "b[2]", []string{"team/b[2]", "b2"}, "team/b[2]", ""},
+		{"trailing slash", "b[2]/", []string{"b[2]", "b2"}, "b[2]", ""},
+		{"in two folders", "b[2]", []string{"x/b[2]", "y/b[2]", "b2"}, "", "matches multiple skills"},
+		{"pattern only", "b[2]", []string{"b2", "b3"}, "b2", "Pattern 'b[2]' matched 1 item"},
+		{"parent path", "[x]/../team", []string{"team/b2", "b3"}, "", "no skills match pattern"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalUninstall(sb)
+			for _, rel := range tc.skills {
+				sb.CreateNestedSkill(rel, map[string]string{"SKILL.md": "# " + rel})
+			}
+
+			result := sb.RunCLI("uninstall", tc.arg, "--force", "-g")
+			if tc.removed == "" {
+				result.AssertFailure(t)
+			} else {
+				result.AssertSuccess(t)
+			}
+			result.AssertAnyOutputContains(t, tc.says)
+			for _, rel := range tc.skills {
+				if kept := sb.FileExists(filepath.Join(sb.SourcePath, rel, "SKILL.md")); kept == (rel == tc.removed) {
+					t.Errorf("%s kept = %v", rel, kept)
+				}
+			}
+		})
+	}
+}
+
+// The search cannot finish, but it did see the name: b2 must stay.
+func TestUninstallModes_GlobNamesSkillInUnreadableSource(t *testing.T) {
+	if os.Getuid() <= 0 {
+		t.Skip("root and Windows ignore folder permissions")
+	}
+	for _, unreadable := range []string{"locked", "team/b[2]"} {
+		t.Run(unreadable, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalUninstall(sb)
+			for _, name := range []string{"team/b[2]", "b2", "core-a", "locked"} {
+				sb.CreateSkill(name, map[string]string{"SKILL.md": "# skill"})
+			}
+			folder := filepath.Join(sb.SourcePath, unreadable)
+			if err := os.Chmod(folder, 0); err != nil {
+				t.Fatal(err)
+			}
+			defer os.Chmod(folder, 0755)
+
+			result := sb.RunCLI("uninstall", "b[2]", "--force", "-g")
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "failed to search for skill")
+			if !sb.FileExists(filepath.Join(sb.SourcePath, "b2", "SKILL.md")) {
+				t.Error("b2 was removed")
+			}
+			sb.RunCLI("uninstall", "core-*", "--force", "-g").AssertSuccess(t)
+		})
+	}
+}
+
+// Two repos that are recorded but not cloned share the name: neither they nor
+// the skill the pattern matches may go.
+func TestUninstallModes_GlobNamesTwoMissingRepos(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalUninstall(sb)
+	repo := filepath.Join(sb.Root, "repo")
+	writeSkill(t, repo, "one", "one", "Original")
+	testutil.RunGit(t, repo, "init", "-q")
+	testutil.ConfigureGitUser(t, repo)
+	testutil.RunGit(t, repo, "add", ".")
+	testutil.RunGit(t, repo, "commit", "-qm", "initial")
+	for _, folder := range []string{"x", "y"} {
+		sb.RunCLI("install", "file://"+repo, "--track", "--name", "r[1]", "--into", folder, "-g").AssertSuccess(t)
+		if err := os.RemoveAll(filepath.Join(sb.SourcePath, folder)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sb.CreateSkill("r1", map[string]string{"SKILL.md": "# r1"})
+
+	result := sb.RunCLI("uninstall", "r[1]", "--force", "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "multiple tracked repositories match")
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "r1", "SKILL.md")) {
+		t.Error("r1 was removed")
+	}
+}
+
 func TestUninstallModes_AmbiguousNestedName(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -301,6 +404,38 @@ func TestUninstallModes_BatchDirtyRepoMessages(t *testing.T) {
 	project.AssertAnyOutputContains(t, "1 tracked repo skipped, 2 remaining")
 	project.AssertAnyOutputContains(t, "Uninstalled 2 skills, 1 skipped")
 	project.AssertAnyOutputContains(t, "skillshare trash list --project")
+}
+
+// Issue 1475: selecting the folder above a dirty tracked repo, or --all, moved
+// the repo to the trash although selecting the repo itself was refused.
+func TestUninstallModes_FolderWithDirtyRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalUninstall(sb)
+	projectRoot := sb.SetupProjectDir("claude")
+	for flag, source := range map[string]string{"-g": sb.SourcePath, "-p": filepath.Join(projectRoot, ".skillshare", "skills")} {
+		repo := filepath.Join(source, "tools", "_papers")
+		makeDirtyRepo(t, repo)
+		clean := filepath.Join(source, "clean")
+		sb.WriteFile(filepath.Join(clean, "SKILL.md"), "# C")
+
+		single := sb.RunCLIInDirWithInput(projectRoot, "y\n", "uninstall", "tools", flag)
+		single.AssertFailure(t)
+		single.AssertAnyOutputContains(t, "Repository tools/_papers has uncommitted changes!")
+
+		all := sb.RunCLIInDirWithInput(projectRoot, "y\n", "uninstall", "--all", flag)
+		all.AssertSuccess(t)
+		all.AssertAnyOutputContains(t, "uncommitted changes")
+		all.AssertAnyOutputContains(t, "in tools/_papers")
+		if !sb.FileExists(filepath.Join(repo, "uncommitted.txt")) || sb.FileExists(clean) {
+			t.Fatalf("%s: --all should remove the clean skill and keep the dirty repo", flag)
+		}
+
+		sb.RunCLIInDir(projectRoot, "uninstall", "tools", "--force", flag).AssertSuccess(t)
+		if sb.FileExists(repo) {
+			t.Errorf("%s: --force should remove the folder", flag)
+		}
+	}
 }
 
 func TestUninstallModes_BatchAllDirtyError(t *testing.T) {

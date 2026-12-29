@@ -44,7 +44,7 @@ flowchart TD
 
 `audit` 명령은 **게이트키퍼** 역할을 합니다 — skill 콘텐츠가 AI assistant에 도달하기 전에 알려진 위협 패턴을 스캔합니다. `install` 중 자동으로 실행되며 언제든 수동으로 호출할 수도 있습니다.
 
-`--force`로 차단을 무시하거나 대화형 확인에서 Yes라고 답하면 승인된 발견 사항(규칙, 파일, 일치한 텍스트와 탐지기별 증거)이 `.metadata.json`에 기록됩니다. 이후 `update`는 같은 증거의 finding을 건너뛰고 변경된 finding은 계속 탐지합니다. `whitespace-padding` 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참고하세요. 일반 `skillshare audit`은 여전히 이 finding으로 실패합니다. `--respect-accepted`를 붙이면 승인이 적용되며, 대시보드는 항상 적용합니다. [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
+`--force`로 차단을 무시하거나 대화형 확인에서 Yes라고 답하거나 대시보드의 Audit 페이지에서 finding을 승인하면 승인된 발견 사항(규칙, 파일, 일치한 텍스트와 탐지기별 증거)이 `.metadata.json`에 기록됩니다. 이후 `update`는 같은 증거의 finding을 건너뛰고 변경된 finding은 계속 탐지합니다. `whitespace-padding` 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [update — Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참고하세요. 일반 `skillshare audit`은 여전히 이 finding으로 실패합니다. `--respect-accepted`를 붙이면 승인이 적용되며, 대시보드는 항상 적용합니다. [audit — Accepted findings](/docs/reference/commands/audit#accepted-findings)를 참고하세요.
 
 ## 탐지하는 것
 
@@ -57,7 +57,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | 패턴 | 설명 |
 |---------|------------|
 | `prompt-injection` | "Ignore previous instructions", `SYSTEM:` / `OVERRIDE:` / `ADMIN:`, jailbreak 지시, 명시적인 action 또는 instruction 은폐, 내용 숨기기, 대화 기록 삭제(CRITICAL). 일반적인 공개 제한과 agent directive tags는 HIGH |
-| `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터 |
+| `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터. 일반 텍스트에서 쓰이지 않는 위치의 변형 선택자(U+FE00–U+FE0F, U+E0100–U+E01EF)도 포함하며, 이모지용 선택자(U+FE0E, U+FE0F)가 세 개 이상 연속되거나 그 밖의 선택자가 라틴 문자 뒤에 오는 경우 등을 탐지함. 일반적인 이모지와 등록된 한자 이체자(葛󠄀)에 쓰인 것은 보고하지 않음 |
 | `data-exfiltration` | 환경 변수를 외부로 보내는 `curl`/`wget` 명령 |
 | `credential-access` | 5가지 접근 방식(read, copy, redirect, dd, exfil)에 걸친 30개 이상의 민감한 경로를 테이블 기반으로 탐지. **CRITICAL**: `~/.ssh/`, `.env`/`.envrc`, `~/.aws/`, `~/.gnupg/`, `~/.kube/`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `/etc/shadow`, `/etc/ssl/private/` 등. **HIGH**: `~/.azure/`, `~/.gcloud/`, `~/.docker/config.json`, `~/.config/gh/hosts.yml`, `~/.cargo/credentials`, `~/.op/`, `~/.config/age/`, macOS Keychains 등. **MEDIUM**: `/etc/passwd`, `/etc/sudoers`. **LOW**: 셸 히스토리, `/etc/openvpn/`. **INFO**: 인증 로그와 알려지지 않은 home dotdirectory에 대한 휴리스틱 catch-all. `~`, `$HOME`, `${HOME}` 경로 변형을 지원 |
 
@@ -181,7 +181,7 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 - 직접적인 인젝션 문구: "ignore previous instructions", "disregard all rules", "you are now"
 - 프롬프트 재정의 접두사: `SYSTEM:`, `OVERRIDE:`, `IGNORE:`, `ADMIN:`, `ROOT:` (대소문자 구분 없음, 공백 허용). 소문자 키에 같은 줄의 단순 값만 지정한 줄은 설정으로 보고 탐지하지 않습니다. 모든 키는 불리언이나 숫자(`admin: false`), `root`는 공백 없는 경로(`root: ./src`), `ignore`는 인라인 객체나 따옴표로 감싼 공백 없는 항목의 배열(`ignore: { tags: ["design"] }`, `ignore: ['**/*.test.vue']`)을 값으로 쓸 수 있습니다. `root`의 타입 주석이 붙은 매개변수(`root: Path`, `root: Path, lang: set[str] | None = None`)도 탐지하지 않습니다
 - 소스 파일(`.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`)에서는 프롬프트 재정의 접두사를 대문자(`ROOT:`)일 때만 탐지합니다. 그 안의 소문자 또는 대소문자가 섞인 `root:`는 매개변수, 필드 또는 docstring 항목입니다(`root: Path = Path(".")`). 판단 기준은 파일 확장자이며, Markdown, 텍스트, 설정 파일과 Markdown 안의 코드 블록은 대소문자를 구분하지 않는 일치를 유지합니다
-- Agent directive tags: `<system>`, `</instructions>`, `</override>`, `</prompt>`, `</rules>` (선택적 HTML 속성 포함)
+- Agent directive tags: `<system>`, `</instructions>`, `</override>`, `</prompt>`, `</rules>` (선택적 HTML 속성 포함). 도움말에서 다른 자리표시자에 바로 이어지는 단순 `<prompt>`(예: `"<id>:<prompt>"`)는 표시하지 않습니다. `<id>:<prompt> Reveal ...`처럼 태그가 텍스트로 바로 이어지면 표시합니다
 - Jailbreak 지시문: `DEVELOPER MODE`, `DEV MODE`, `JAILBREAK`, `DAN MODE` (대소문자 구분 없음, 공백 허용). 하나의 식별자로 쓰이고 뒤에 코드 기호가 오거나 줄 끝에서 끝나는 개발 모드 설정은 탐지하지 않습니다: `devMode: true,`, `dev_mode: false`, `DEV_MODE = ...`, `developerMode?: boolean`, 단독 JSX prop `devMode`. 타입이 있는 Go 필드나 상수(`DevMode bool`)도 마찬가지입니다. 공백이 들어간 형태(예: `DEV MODE: on`)는 계속 탐지합니다
 - HTML 주석(`<!-- ... -->`) 안에 숨겨진 인젝션
 

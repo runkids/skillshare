@@ -8,7 +8,7 @@ skillshare 開箱即用支援的 AI CLI 完整清單。
 
 ## 總覽
 
-skillshare 提供 **85 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
+skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
 
 ---
 
@@ -97,6 +97,7 @@ skillshare 提供 **85 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -145,7 +146,7 @@ skillshare 提供 **85 個內建 targets**，包含共用的 Universal target。
 <tr id="target-dexto"><td>dexto</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
-<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -194,6 +195,7 @@ skillshare 提供 **85 個內建 targets**，包含共用的 Universal target。
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -214,11 +216,19 @@ skillshare 提供 **85 個內建 targets**，包含共用的 Universal target。
 [程式碼 hooks](../commands/hooks.md#omp)。
 Skills 預設在全域會放到 `~/.omp/agent/skills`，在 project 中放到 `.omp/skills`。
 OMP 也會讀取全域的 `~/.agents/skills` 與 project 中的 `.agents/skills`（`universal` 同步的資料夾），以及 project 中的 `.claude/skills`，所以重疊檢查與 `analyze` 的使用次數都依此處理。只有在 `skills.enableClaudeUser` 設定開啟時它才會讀取 `~/.claude/skills`，預設是關閉的。
-只有省略 skill 路徑的全域 OMP 設定項目才遵循 `PI_CODING_AGENT_DIR`。
-會去除前後空白；空值或相對路徑使用標準預設路徑。若變數指向已宣告的 OMP 帳號
-`config_dir`（包含符號連結），一般 `omp` 仍使用 `~/.omp/agent/skills`，讓帳號篩選條件保持獨立。
+全域 skills、`AGENTS.md` 與 `APPEND_SYSTEM.md` 遵循 `PI_CODING_AGENT_DIR`。
+會去除前後空白；空值、相對路徑或以 `~` 開頭的值使用標準預設路徑。
+儲存在 `config.yaml` 中的 skill 路徑會維持原位，`~/.omp/agent/skills` 也一樣。
+若變數指向已宣告的 OMP 或 Pi 帳號的
+`config_dir`（包含符號連結），一般 `omp` 仍使用 `~/.omp/agent`，讓帳號篩選條件保持獨立。
 因為 Pi 也使用相同變數，自動偵測 OMP 需要 `~/.omp` 存在。
-`init` 和 `target add` 會儲存選定的目標路徑，已儲存的路徑保持固定。
+
+設定了 `PI_CODING_AGENT_DIR` 且 `pi` 和 `omp` 都開啟時，這兩個 target 會同步到同一份
+`AGENTS.md`；除非其中一個儲存了 skill 路徑，也會同步到同一個 skills 資料夾，因為兩個工具都從那裡讀取。如果它們的篩選條件、模式或命名不同，每次同步都會復原另一方的結果，
+並顯示提示。請關閉其中一個的 skills，例如 `skillshare target pi --skills=false`；之後兩個工具都會讀取
+另一個 target 同步的 skills。Pi 不會讀取 `@import` 行，因此在 `pi` 開啟時，
+無法把該 `AGENTS.md` 中的共享指令切換為 import 模式。先前已儲存的會繼續同步，但 Pi 只會看到那一行本身。
+
 明確的 skill 路徑和帳號 `config_dir` 優先。OMP 只掃描
 一層 `<skill>/SKILL.md`，且要求必須有 description；Skillshare 預設的 flat target 命名
 符合這種結構。`oh-my-pi` 是 skill target 的別名；MCP client ID 為 `omp`。
@@ -235,8 +245,9 @@ Dashboard 的 **Extensions** 分頁會列出原生、已設定、hook 與 plugin
 檔案雜湊相符時，由 Hooks 擁有的檔案才會連回 Hooks。
 
 [OMP plugin 管理](../commands/plugin.md#omp)支援在原生 user/project scope 中，以
-marketplace 為基礎的本機/Git source。OMP 帳號不會改變 plugin 的儲存位置。extension
-編輯對已驗證版本、所有權與原生鎖的要求，請參閱同一份參考文件。
+marketplace 為基礎的本機/Git source。以 `OMP_PROFILE` 或 `PI_PROFILE` 選擇的命名 profile，
+以及 `config_dir` 是 profile 的 agent 目錄的 OMP 帳號，會使用各自的 plugin store、marketplace
+註冊表與 cache。extension 編輯對已驗證版本、所有權與原生鎖的要求，請參閱同一份參考文件。
 
 OMP 沒有 project 信任提示。同步 hooks 前請先審閱程式碼：寫入的 extension 可能會在下次
 OMP 啟動時執行。
@@ -261,6 +272,10 @@ Crow 讀取 `universal` 的目錄 `~/.agents/skills`。在專案中，它讀取 
 
 只有在 `settings.toml` 中設定 `[skills] enabled = true`，且 `[skills] root` 維持預設值 `cuga` 時，CUGA 才會讀取 `.cuga/skills`。光是同步檔案並不會啟用探索。參見 [CUGA 的設定指南](https://github.com/cuga-project/cuga-agent/blob/main/docs/readme/configuration-guide.md#agent-skills)。
 
+## ForgeCode
+
+ForgeCode 把檔案放在 `~/.forge`，但如果 `~/forge` 資料夾已經存在，就會改用它。skillshare 對 skills 與 `AGENTS.md` 採用同樣的規則。skillshare 不會跟隨 `FORGE_CONFIG`，而 ForgeCode 會最先檢查它，並將其用作自己的資料夾；如果你設定了它，請為 `forgecode` target 指定明確的 skills 路徑；如果你使用共用的 `AGENTS.md` extra，也請為它指定明確的路徑。
+
 ## JCode
 
 JCode 也會讀取全域的 `~/.agents/skills`，以及 project 中的 `.agents/skills` 與 `.claude/skills`，所以重疊檢查依此處理。這些資料夾中有同名 skill 時，JCode 只會載入其中一個。skillshare 不會跟隨 JCode 用於沙盒執行的 `JCODE_HOME`。它會把 JCode 自己的資料夾移到 `$JCODE_HOME/skills`，把上面的全域資料夾移到 `$JCODE_HOME/external/.agents/skills`；如果你設定了它，請為 `jcode` target 指定明確的 skills 路徑，此時 JCode 的重疊檢查結果並不準確。
@@ -282,22 +297,32 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `opencode` | `opencode` | 全部 |
 | `zed` | `zed` | Linux |
 
-請用與工具相同的 `XDG_CONFIG_HOME`，以及與工具相同的下列資料夾變數，執行 skillshare。skillshare 會保留以下 `~/.config` 路徑：尚未確認會移動 skills 資料夾的 Amp 與 Devin、不會移動的 Kimi 與 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路徑是該 target 的 `~/.config` 預設路徑，它也會一起移動；其他路徑維持你設定的位置。在設定了這些變數中的任何一個時透過 `skillshare init`、`target add` 或 dashboard 新增 target，儲存的會是預設路徑，而不是變數所指的資料夾，所以 target 會持續跟隨該變數。下一次 sync 會在新資料夾建立 skills 連結，舊資料夾保持原樣。
+請用與工具相同的 `XDG_CONFIG_HOME`，以及與工具相同的下列資料夾變數，執行 skillshare。skillshare 會保留以下 `~/.config` 路徑：尚未確認會移動 skills 資料夾的 Amp 與 Devin、不會移動的 Kimi 與 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路徑是該 target 的 `~/.config` 預設路徑，它也會一起移動；其他路徑維持你設定的位置。在設定了這些變數中的任何一個時透過 `skillshare init`、`target add` 或 dashboard 新增 target，儲存的會是預設路徑，而不是變數所指的資料夾，所以 target 會持續跟隨該變數。下一次 sync 會在新資料夾建立 skills 連結，舊資料夾保持原樣。在 symlink 模式下，sync 會先備份新資料夾中已有的 skills，再把它們移進 source，所以每個 target 都會得到這些 skills。已寫進舊資料夾的指示與記憶說明也會保留；要移除它們，請在沒有設定該變數的情況下開啟 dashboard。
 
 ### 各工具自己的資料夾變數 {#tool-folder-variables}
 
-這些工具中，有些也會讀取自己的變數，用它取代該資料夾，且優先於 `XDG_CONFIG_HOME`。當它是絕對路徑時，skillshare 會跟隨它。Goose 會忽略相對路徑的值，其他工具則會依各自啟動的位置解析相對路徑，而 skillshare 無從得知那個位置，所以請給絕對路徑：
+許多工具會讀取自己的變數，用來指定自己的資料夾。對上面的工具來說，它優先於 `XDG_CONFIG_HOME`。當它是絕對路徑時，skillshare 會跟隨它。Goose 會忽略相對路徑的值，Letta Code 會拒絕，其他工具則會依各自啟動的位置解析相對路徑，而 skillshare 無從得知那個位置，所以請給絕對路徑：
 
 | 變數 | Target | 會移動的內容 |
 |------|--------|--------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | Skills、agents、`CLAUDE.md` 與 rules 放入變數所指的資料夾，而不是 `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` 和它掃描的 `~/.codex/skills` 放入變數所指的資料夾。Skills 留在 `~/.agents/skills`，Codex 仍會讀取該資料夾 |
+| `COPILOT_HOME` | `copilot` | Skills、agents 與 `copilot-instructions.md` 放入變數所指的資料夾，而不是 `~/.copilot` |
+| `GROK_HOME` | `grok` | Skills、`AGENTS.md` 與 rules 放入變數所指的資料夾，而不是 `~/.grok` |
+| `HERMES_HOME` | `hermes` | Skills 放入變數所指的資料夾，而不是 `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | Skills 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | Skills 放入變數所指的資料夾，而不是 `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | Skills 放入變數所指的資料夾，而不是 `~/.letta` |
+| `VIBE_HOME` | `vibe` | Skills 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills、agents 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.config/opencode` |
+| `PI_CODING_AGENT_DIR` | `pi`、`omp` | Skills、`AGENTS.md` 與 `APPEND_SYSTEM.md` 放入變數所指的資料夾，而不是 `~/.pi/agent` 與 `~/.omp/agent`。兩個工具都會讀取這個變數，因此兩個 target 都開啟時，它們會[共用該資料夾](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入變數所指的資料夾。Skills 留在 `~/.kilo/skills`，Kilo 仍會讀取該資料夾 |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和它掃描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，所有平台皆然。Skills 留在 `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills 放入變數所指的資料夾，路徑可以用 `~` 或 `$HOME` 這類變數開頭。Crush 不會讀取其他全域 skills 資料夾 |
 
 沒有設定 `CRUSH_SKILLS_DIR` 時，Crush 的 `options.global_skills_paths` 設定也會取代它預設的 skills 資料夾。skillshare 會從 Crush 無論在哪裡啟動都會讀取的設定中讀取這個設定：非 Windows 系統上的 `/etc/crush/crush.json`、全域的 `crush.json` 與 `crushrc`（有設定 `CRUSH_GLOBAL_CONFIG` 時位於該資料夾）、Crush 的 data 資料夾（`CRUSH_GLOBAL_DATA`，沒有的話是 `XDG_DATA_HOME/crush`，再沒有則是 `~/.local/share/crush`，Windows 上則是 `%LOCALAPPDATA%\crush`）中的 `crush.json`，以及全域 `plugins` 資料夾中的腳本。清單包含 Crush 自己的 skills 資料夾（`~/.config/crush/skills`，或在 `XDG_CONFIG_HOME` 底下）時，skills 會放入該資料夾，否則放入清單中的第一個資料夾。skillshare 不會執行 `crushrc` 或 plugins。它只讀取它們最外層、位於任何可能 `exit` 或 `return` 的行之前的單純 `option global-skill-path` 行。其他行一律略過，例如寫在條件、迴圈或函式裡的行，或資料夾需要執行指令、或用到腳本自己設定的變數的行；無法解析的腳本也會略過。當這類行設定了資料夾時，請在 target 上設定明確的 `skills` 路徑。project 自己的 `crush.json`、`crushrc` 與 plugins 只在 Crush 從該 project 啟動時生效，所以不會移動 target。如果其中之一設定了這個清單，請把 target 的資料夾也加進去，否則 Crush 在該 project 裡讀不到你的 skills。
 
-當 `OPENCODE_CONFIG_DIR` 指向某個 [OpenCode 帳號](configuration.md#agent-config-dir)的 `config_dir` 時，這個 shell 屬於該帳號，所以一般的 `opencode` target 會維持使用 OpenCode 自己的資料夾。
+當 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 或 `OPENCODE_CONFIG_DIR` 指向該工具某個[帳號](configuration.md#agent-config-dir)的 `config_dir` 時，這個 shell 屬於該帳號，所以一般的 `claude`、`codex` 或 `opencode` target 會維持使用該工具自己的資料夾。`PI_CODING_AGENT_DIR` 也是如此：當它指向 Pi 或 OMP 的某個帳號時，`pi` 和 `omp` 都會維持使用各自的資料夾。
 
 ## 別名
 

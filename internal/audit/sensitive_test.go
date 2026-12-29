@@ -313,7 +313,7 @@ func TestRuleFilesApplicability(t *testing.T) {
 		t.Fatal(err)
 	}
 	merged := mergeYAMLRules(yr, overlay)
-	listed, err := buildCompiledList(yr, nil, overlay)
+	listed, err := buildCompiledList(yr, nil, layerFile(overlay))
 	if err != nil {
 		t.Fatal(err)
 	}

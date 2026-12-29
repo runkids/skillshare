@@ -597,6 +597,9 @@ func (s *Service) applyPiProject(ctx context.Context, target string, changes []P
 	if err := native.verify(); err != nil {
 		return nil, err
 	}
+	if err := s.notePiProject(); err != nil {
+		return nil, fmt.Errorf("could not note the project; nothing was written: %w", err)
+	}
 	if err := piWriteProject(root, ".pi/settings.json", after, mode, !st.project.exists); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return nil, ErrPiExtensionsStale
