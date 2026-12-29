@@ -155,7 +155,7 @@ target 如何使用共享文件，取决于它是否会展开 `@` import：
   Your own Claude-only instructions stay here.
   ```
 
-- 不支持 `@import` 的目标使用 **全部连接** 或勾选多行连接时，已有自己的文件就用 `prepend` 把共享内容加在开头，保留原文。没有文件才创建链接，Windows 未开启开发人员模式时改用副本。单独连接时，可选择保留原文或备份后替换。 如果某个目标因文件不是 UTF-8 等原因未通过检查，界面会列出原因并继续处理其他目标。
+- 不支持 `@import` 的目标使用 **全部连接** 或勾选多行连接时，已有自己的文件就用 `prepend` 把共享内容加在开头，保留原文。没有文件才创建链接；Windows 未开启开发人员模式时改用副本，goose 会忽略指向自身文件夹之外的链接，所以也用副本。单独连接时，可选择保留原文或备份后替换。 如果某个目标因文件不是 UTF-8 等原因未通过检查，界面会列出原因并继续处理其他目标。
 
 在全局模式下，一份共享文件会这样送到各个 target：
 
@@ -216,6 +216,9 @@ flowchart LR
 
 在目标或其他位置切换连接方式时，先在对话框比较修改前后的内容，确认后才写入。在目标页点击 **更换** 改用其他共享文件时，原来的 `prepend` 或 `append` 会保留。 切换成链接或副本，再切回 `import`、`prepend` 或 `append` 时，会保留你在托管块外最后编辑的内容。
 
+Goose 会忽略指向自身文件夹之外的链接，所以使用 `symlink` 的 goose 文件（包括旧版本建立的链接）
+会显示警告。请在 mode 选择器中把它切换为 `copy`。
+
 在 Windows 上，如果 target 的文件是一个被建成文件夹的链接，就会显示警告：工具读不到它。
 把它切换为 `copy`（或运行 `skillshare sync extras`）即可修复；参见
 [Windows 疑难解答](../../troubleshooting/windows.md#agent-files-or-agentsmd-show-a-folder-icon-and-cant-be-read)。
@@ -273,7 +276,7 @@ flowchart LR
 
 - **文件夹**：完整路径，或以 `~` 开头的路径。不存在时会自动创建。
 - **文件名**：留空则使用共享文件的名称 `AGENTS.md`。
-- 这个位置获取文件的方式：`symlink`（默认）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
+- 这个位置获取文件的方式：`symlink`（默认；`.goosehints` 为 `copy`）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
   `@import`，才能选择 `import`；不支持的工具只会看到一行路径。Windows 未开启 Developer Mode 时无法使用
   `symlink`，默认改为 `copy`。
 

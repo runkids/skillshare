@@ -116,7 +116,8 @@ export default function NewSharedDialog({
     if (step.note === 'block') return t('instructions.plan.block');
     if (step.note === 'import')
       return t(tg.exists ? 'instructions.new.how.import' : 'instructions.new.how.newImport');
-    if (!tg.exists) return t(`instructions.new.how.${fileLinks ? 'link' : 'copy'}`);
+    if (!tg.exists)
+      return t(`instructions.new.how.${fileLinks && step.note === 'link' ? 'link' : 'copy'}`);
     const lines = count(tg.name);
     return lines === undefined
       ? t('instructions.new.how.replaceOwn')

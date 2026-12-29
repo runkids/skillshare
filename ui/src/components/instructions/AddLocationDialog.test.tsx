@@ -68,4 +68,46 @@ describe('Add location dialog', () => {
     });
     expect(onAdded).toHaveBeenCalledWith('./docs/ai/instructions.md', undefined);
   });
+
+  it.each(['copy', 'symlink'])('sends %s for .goosehints', async (mode) => {
+    vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
+    renderDialog();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/.config/goose');
+    if (mode === 'symlink') {
+      await user.click(screen.getByRole('radio', { name: /^symlink/ }));
+    }
+    await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
+    if (mode === 'copy') {
+      expect(screen.getByRole('radio', { name: /^copy· default/ })).toBeChecked();
+    }
+    await user.click(screen.getByRole('button', { name: 'Add and sync' }));
+
+    expect(api.addInstructionLocation).toHaveBeenCalledWith('personal', {
+      path: '~/.config/goose',
+      as: '.goosehints',
+      mode,
+    });
+  });
+
+  it('goes back to copy for .goosehints when import is turned off again', async () => {
+    renderDialog();
+    const user = userEvent.setup();
+
+    vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
+    await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/.config/goose');
+    await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
+    const supports = screen.getByRole('checkbox', { name: /supports @import/ });
+    await user.click(supports);
+    await user.click(screen.getByRole('radio', { name: /^import/ }));
+    await user.click(supports);
+
+    await user.click(screen.getByRole('button', { name: 'Add and sync' }));
+
+    expect(api.addInstructionLocation).toHaveBeenCalledWith(
+      'personal',
+      expect.objectContaining({ mode: 'copy' }),
+    );
+  });
 });
