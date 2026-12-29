@@ -149,6 +149,9 @@ func TestInspectRemote_FallbackBranchWhenDefaultUnborn(t *testing.T) {
 			runGit(t, src, "push", "origin", branch)
 
 			r := inspectRemote(fileURL(bare))
+			if r.branch != branch {
+				t.Fatalf("inspected branch = %q, want %q", r.branch, branch)
+			}
 			if !r.reachable || r.skills != 1 || !slices.Equal(r.names, []string{"pdf"}) {
 				t.Fatalf("inspectRemote(%s) = reachable:%v skills:%d names:%v; want reachable:true skills:1 names:[pdf]", branch, r.reachable, r.skills, r.names)
 			}
