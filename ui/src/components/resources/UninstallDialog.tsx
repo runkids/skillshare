@@ -13,7 +13,7 @@ import {
 import { api } from '../../api/client';
 import type { BatchUninstallItemResult, Skill } from '../../api/client';
 import { clearAuditCache } from '../../lib/auditCache';
-import { formatTrackedRepoName } from '../../lib/resourceNames';
+import { formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
 import {
   countLabel,
   descendantCount,
@@ -63,9 +63,11 @@ export function UninstallDialog({
   // A linked folder's root is only ever unlinked, never trashed, so its nested skills are removed one by one.
   const holds = (s: Skill) => sourceLinkOf(s)?.name !== s.relPath;
   const tops = kind === 'skill' ? outermost(singles, singles.filter(holds)) : singles;
-  const inside = new Map(tops.map((s) => [s.flatName, holds(s) ? descendantCount(s, skills) : 0]));
+  const inside = new Map(
+    tops.map((s) => [resourceId(s), holds(s) ? descendantCount(s, skills) : 0]),
+  );
   const nestedCount = [...inside.values()].reduce((a, b) => a + b, 0);
-  const names = [...repos.keys(), ...tops.map((s) => s.flatName)];
+  const names = [...repos.keys(), ...tops.map(resourceId)];
   const removedCount = tops.length + nestedCount + [...repos.values()].reduce((a, b) => a + b, 0);
 
   const run = async (targets: string[], withForce: boolean) => {
@@ -190,15 +192,15 @@ export function UninstallDialog({
             </div>
           ))}
           {tops.map((s) => (
-            <div key={s.flatName} className="ss-r !min-h-[42px]">
+            <div key={resourceId(s)} className="ss-r !min-h-[42px]">
               <span className={`ss-cat sm ${kind}`}>
                 {kind === 'agent' ? <Bot size={14} /> : <Puzzle size={14} />}
               </span>
               <span className="nm m flex-1 truncate">{s.name}</span>
-              {inside.get(s.flatName)! > 0 && (
+              {inside.get(resourceId(s))! > 0 && (
                 <span className="shrink-0 text-xs text-ink-3">
                   {t('resources.uninstall.inside', {
-                    what: countLabel(t, kind, inside.get(s.flatName)!),
+                    what: countLabel(t, kind, inside.get(resourceId(s))!),
                   })}
                 </span>
               )}

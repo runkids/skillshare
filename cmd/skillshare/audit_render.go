@@ -159,6 +159,7 @@ func launchAuditTUIWithTabs(results []*audit.Result, scanOutputs []audit.ScanOut
 	}
 
 	otherSummary.ScanErrors = otherScanErrors
+	otherSummary.BuiltinRulesOff = summary.BuiltinRulesOff
 	if otherKindFilter == kindSkills {
 		otherSummary.addSourceLinkWarnings(ctx.skillsWalk)
 	}
@@ -304,7 +305,7 @@ func printAuditSummary(summary auditRunSummary, kind resourceKindFilter) {
 		ui.Row(ui.MarkNone, "Severity", strings.Join(severities, ", "), width)
 	}
 	if summary.Accepted > 0 {
-		ui.Row(ui.MarkNone, "Accepted", plural(summary.Accepted, "finding")+ui.DimText(" · accepted earlier with --force"), width)
+		ui.Row(ui.MarkNone, "Accepted", plural(summary.Accepted, "finding")+ui.DimText(" · accepted earlier"), width)
 	}
 	if threats := formatCategoryBreakdown(summary.ByCategory, false); threats != "" {
 		ui.Row(ui.MarkNone, "Threats", threats, width)
@@ -340,13 +341,15 @@ func printAuditDone(summary auditRunSummary, kind resourceKindFilter, name strin
 			text = fmt.Sprintf("%d of %s with findings %s", summary.Warning, scanned, below)
 		}
 		ui.Done(ui.MarkWarn, text, took)
+	case summary.ScanErrors > 0:
+		ui.Done(ui.MarkFail, fmt.Sprintf("%d of %s could not be scanned", summary.ScanErrors, scanned), took)
 	default:
 		ui.Done(ui.MarkOK, "No issues found in "+scanned, took)
 	}
 }
 
 // acceptedFindingNote marks a finding --respect-accepted no longer fails.
-const acceptedFindingNote = "accepted earlier with --force"
+const acceptedFindingNote = "accepted earlier"
 
 // formatSeverity returns an ANSI-colored uppercase severity label.
 func formatSeverity(sev string) string {
@@ -465,10 +468,10 @@ func printAuditHelp() {
 			{"-g, --global", "Use global skills"},
 			{"-T, --threshold <t>", "Block by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i)"},
 			{"--min-severity <level>", "Display findings at/above: critical|high|medium|low|info\nDoes not change scores, gates, JSON or SARIF"},
-			{"--respect-accepted", "Do not fail on findings accepted earlier with --force\n(install/update); they are shown as accepted"},
+			{"--respect-accepted", "Do not fail on findings accepted with --force or\non the dashboard; they are shown as accepted"},
 			{"--profile <p>", "Audit profile preset: default, strict, permissive"},
 			{"--dedupe <mode>", "Dedup mode: legacy, global (default)"},
-			{"--analyzer <id>", "Only run specified analyzer (repeatable)\nIDs: static, dataflow, tier, integrity, structure, cross-skill"},
+			{"--analyzer <id>", "Only run specified analyzer (repeatable)\nIDs: static, dataflow, tier, integrity, metadata, structure, cross-skill"},
 			{"--format <f>", "Output format: text (default), json, sarif, markdown"},
 			{"--json", "Output JSON (deprecated: use --format json)"},
 			{"-q, --quiet", "Only show skills with findings + summary (skip clean ✓ lines)"},

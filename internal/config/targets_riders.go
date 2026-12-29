@@ -1,8 +1,10 @@
 package config
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -15,6 +17,21 @@ type InstructionsRider struct {
 	// Via is the configured target whose skills folder the rider reads.
 	Via string
 	InstructionsTarget
+}
+
+// WithSharedReaders turns imports off in a global file that another configured target's
+// tool reads without following them: with PI_CODING_AGENT_DIR set, Pi reads OMP's file.
+func WithSharedReaders(it InstructionsTarget, targets map[string]TargetConfig) InstructionsTarget {
+	if !it.Import {
+		return it
+	}
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
+		if other, ok := TargetInstructions(name, targets[name], false); ok && !other.Import && filepath.Clean(other.Path) == filepath.Clean(it.Path) {
+			it.Import, it.NoImport = false, name
+			break
+		}
+	}
+	return it
 }
 
 // InstructionRiders returns the riders of a configured target in global mode,
@@ -66,12 +83,15 @@ func InstructionRiders(target string, targets map[string]TargetConfig) []Instruc
 		}
 		return riders[i].Name < riders[j].Name
 	})
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	unique := riders[:0]
 	for _, r := range riders {
-		if key := filepath.Clean(r.Path); !seen[key] {
-			seen[key] = true
+		key := filepath.Clean(r.Path)
+		if i, found := seen[key]; !found {
+			seen[key] = len(unique)
 			unique = append(unique, r)
+		} else if unique[i].Import && !r.Import {
+			unique[i].Import, unique[i].NoImport = false, r.Name
 		}
 	}
 	sort.Slice(unique, func(i, j int) bool { return unique[i].Name < unique[j].Name })

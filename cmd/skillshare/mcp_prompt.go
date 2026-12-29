@@ -36,7 +36,7 @@ func mcpTargetItems(service *mcp.Service, server *mcp.Server) []checklistItemDat
 		items = append(items, checklistItemData{label: name})
 	}
 	// Accounts of an Agent follow, under the names the config gives them.
-	if source, err := mcp.LoadSource(service.ConfigPath); err == nil {
+	if source, err := mcp.LoadSourceForEdit(service.ConfigPath); err == nil {
 		paths := service.AccountPaths(source.Accounts)
 		for _, name := range slices.Sorted(maps.Keys(paths)) {
 			if server != nil {

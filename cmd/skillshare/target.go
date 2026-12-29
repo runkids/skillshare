@@ -2,11 +2,12 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"skillshare/internal/backup"
@@ -14,11 +15,11 @@ import (
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
+	"skillshare/internal/plugin"
 	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/theme"
 	"skillshare/internal/ui"
-	"skillshare/internal/utils"
 	"skillshare/internal/validate"
 )
 
@@ -41,6 +42,7 @@ func cmdTarget(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -111,7 +113,8 @@ func printTargetHelp() {
 			{"add <name> ... --no-skills", ""},
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
-			{"remove --all", "Remove all targets"},
+			{"remove --all", "Remove all targets (omit the target name)"},
+			{"remove <name> --force", "Remove it even when the source folder is not available or empty"},
 			{"list", "List configured targets"},
 			{"<name>", "Show target info or modify settings"},
 		}},
@@ -179,19 +182,14 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
-	// Expand ~
-	if utils.HasTildePrefix(path) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return fmt.Errorf("cannot expand path: %w", err)
-		}
-		path = filepath.Join(home, path[1:])
+	path, err := storedExtraTargetPath(modeGlobal, path)
+	if err != nil {
+		return fmt.Errorf("resolve target path: %w", err)
 	}
 
 	// Validate target path and get warnings. With skills off nothing is
 	// written there, so the folder need not exist yet.
 	var warnings []string
-	var err error
 	if noSkills {
 		err = validate.Path(path)
 	} else {
@@ -235,6 +233,11 @@ func targetAdd(args []string) error {
 		return err
 	}
 
+	// The tool's folder variable may move the default path: name the folder sync uses.
+	if saved, err := config.LoadWithoutProjects(); err == nil {
+		added := saved.Targets[name]
+		path = added.SkillsConfig().Path
+	}
 	reportTargetAdded(name, path, noSkills, skills.Mode != "")
 	return nil
 }
@@ -247,11 +250,11 @@ func reportTargetAdded(name, path string, noSkills, copyForced bool) {
 	}
 	if noSkills {
 		ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s (skills off)", name, shortenPath(path)), 0)
-		ui.Next(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
+		scopedNext(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
 		return
 	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s", name, shortenPath(path)), 0)
-	ui.Next("skillshare sync", "sync skills to this target")
+	scopedNext("skillshare sync", "sync skills to this target")
 }
 
 // targetAddAgentConfigDir adds another config directory of a built-in Agent, such as a
@@ -300,11 +303,13 @@ type targetRemoveOptions struct {
 	name      string
 	removeAll bool
 	dryRun    bool
+	force     bool // remove links into a source that is not available
 }
 
 // parseTargetRemoveArgs parses target remove arguments
 func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 	opts := &targetRemoveOptions{}
+	hasName := false // An empty shell argument still counts with --all.
 
 	for _, arg := range args {
 		switch arg {
@@ -312,11 +317,20 @@ func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 			opts.removeAll = true
 		case "--dry-run", "-n":
 			opts.dryRun = true
+		case "--force", "-f":
+			opts.force = true
 		default:
+			if hasName || strings.HasPrefix(arg, "-") {
+				return nil, unknownArg(arg)
+			}
+			hasName = true
 			opts.name = arg
 		}
 	}
 
+	if opts.removeAll && hasName {
+		return nil, fmt.Errorf("--all cannot be used with a target name")
+	}
 	if !opts.removeAll && opts.name == "" {
 		return nil, fmt.Errorf("usage: skillshare target remove <name> or --all")
 	}
@@ -342,12 +356,13 @@ func resolveTargetsToRemove(cfg *config.Config, opts *targetRemoveOptions) ([]st
 
 // backupTargets creates backups for targets before removal
 func backupTargets(cfg *config.Config, toRemove []string, width int) {
+	run := backup.NewRun(backup.BackupDir(), time.Now(), true)
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(targetName, sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()))
+		backupPath, err := run.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -356,7 +371,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 	}
 
 	// Also backup agent directories for targets being removed.
-	backupDir, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	_, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil || len(agentTargets) == 0 {
 		return
 	}
@@ -368,8 +383,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if _, ok := removeSet[at.name]; !ok {
 			continue
 		}
-		entryName := at.name + "-agents"
-		bp, bErr := backup.CreateInDir(backupDir, entryName, at.agentPath)
+		bp, bErr := run.Create(backup.AgentsEntry(at.name), at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {
@@ -378,21 +392,43 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 	}
 }
 
+// unlinkedWithoutCopies begins what unlinkTarget says when links were removed without a copy.
+const unlinkedWithoutCopies = "unlinked; not available or empty: "
+
+// unavailableSources names the source folders whose skills cannot be copied back.
+func unavailableSources(path, sourcePath string) string {
+	missing := sync.UnavailableSources(path, sourcePath)
+	for i := range missing {
+		missing[i] = shortenPath(missing[i])
+	}
+	return strings.Join(missing, ", ")
+}
+
 // unlinkTarget unlinks a single target and says what it did, or "" when
-// there was nothing to unlink.
-func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error) {
+// there was nothing to unlink. force also removes links into a source that is
+// not available, which leaves no skills behind.
+func unlinkTarget(target config.TargetConfig, sourcePath string, force bool) (string, error) {
 	sc := target.SkillsConfig()
+	missing := unavailableSources(sc.Path, sourcePath)
+	if missing != "" && !force {
+		return "", fmt.Errorf("%w. Make the skills in %s available again (or delete it, if it is an empty folder in the source that you no longer use), or use --force to remove the links and the target's settings anyway", sync.ErrSourceUnavailable, missing)
+	}
+	withoutCopies := unlinkedWithoutCopies + missing + "; the skills there were not copied back"
 	switch skillsUnlinkKind(sc.Path, sourcePath) {
 	case unlinkFolderLink:
-		if err := unlinkSymlinkMode(sc.Path, sourcePath); err != nil {
+		if err := sync.RestoreFolderLink(sc.Path, sourcePath); err != nil {
 			return "", err
+		}
+		if missing != "" {
+			return withoutCopies, nil
 		}
 		return "unlinked and restored", nil
 	case unlinkSkillLinks:
-		// Remove manifest if present (merge/copy mode)
-		sync.RemoveManifest(sc.Path) //nolint:errcheck
-		if err := unlinkMergeMode(sc.Path, sourcePath); err != nil {
+		if _, err := sync.DetachSkillsTarget(sc.Path, sync.DetachOptions{Source: sourcePath}); err != nil {
 			return "", err
+		}
+		if missing != "" {
+			return withoutCopies, nil
 		}
 		return "skill symlinks removed", nil
 	}
@@ -405,20 +441,23 @@ func unlinkTarget(target config.TargetConfig, sourcePath string) (string, error)
 // can show it too. projectRoot is "" in global mode.
 func copiesLeftWarning(targets map[string]config.TargetConfig, target config.TargetConfig, sourcePath, projectRoot string, leaving map[string]bool) string {
 	path := target.SkillsConfig().Path
+	if !leavesSkillCopies(path, sourcePath) {
+		return ""
+	}
+	return sync.CopiesAlsoReadWarning(targets, path, projectRoot, leaving)
+}
+
+func leavesSkillCopies(path, sourcePath string) bool {
 	left := false
 	switch skillsUnlinkKind(path, sourcePath) {
 	case unlinkFolderLink:
 		// The folder links to the source, which is copied back in its place.
-		entries, _ := os.ReadDir(path)
-		left = slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
+		left = sync.HasNonDotEntries(path)
 	case unlinkSkillLinks:
 		report, err := sync.DetachSkillsTarget(path, sync.DetachOptions{Source: sourcePath, DryRun: true})
 		left = len(sync.ManagedCopies(path)) > 0 || (err == nil && len(report.CopiedBack) > 0)
 	}
-	if !left {
-		return ""
-	}
-	return sync.CopiesAlsoReadWarning(targets, path, projectRoot, leaving)
+	return left
 }
 
 // unlinkKind is what target remove undoes in a skills folder.
@@ -439,11 +478,18 @@ func skillsUnlinkKind(path, sourcePath string) unlinkKind {
 	case sync.TargetRootExternalLink:
 		return unlinkSkillLinks
 	case sync.TargetRootPlain:
-		if info, err := os.Lstat(path); err == nil && info.IsDir() {
-			return unlinkSkillLinks
+		info, err := os.Lstat(path)
+		if folderMissing(err) || (err == nil && !info.IsDir()) {
+			return unlinkNothing
 		}
+		return unlinkSkillLinks
 	}
 	return unlinkNothing
+}
+
+// folderMissing also covers a path below a file, where no folder can be either.
+func folderMissing(err error) bool {
+	return os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR)
 }
 
 func targetRemove(args []string) error {
@@ -463,7 +509,7 @@ func targetRemove(args []string) error {
 	}
 
 	if opts.dryRun {
-		return targetRemoveDryRun(cfg, toRemove)
+		return targetRemoveDryRun(cfg, toRemove, opts.force)
 	}
 
 	width := ui.RowWidth(toRemove...)
@@ -474,7 +520,9 @@ func targetRemove(args []string) error {
 		leaving[targetName] = true
 	}
 	var warnings []string
+	var copiedFolders []string
 	removed := 0
+	failed := 0
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
 		// Another target writing the same folder (codex and universal) still owns its links.
@@ -483,37 +531,39 @@ func targetRemove(args []string) error {
 		} else if keeper := sync.SkillsFolderKeptBy(cfg.Targets, targetName, leaving, cfg.EffectiveSkillsSource()); keeper != "" {
 			ui.Row(ui.MarkNone, targetName, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
 		} else {
-			copiesWarning := copiesLeftWarning(cfg.Targets, target, cfg.EffectiveSkillsSource(), "", leaving)
-			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource())
+			path := target.SkillsConfig().Path
+			left := leavesSkillCopies(path, cfg.EffectiveSkillsSource())
+			done, err := unlinkTarget(target, cfg.EffectiveSkillsSource(), opts.force)
 			switch {
 			case err != nil:
 				ui.Row(ui.MarkFail, targetName, err.Error(), width)
+				failed++
 				continue
 			case done != "":
 				ui.Row(ui.MarkOK, targetName, done, width)
-				if copiesWarning != "" {
-					warnings = append(warnings, copiesWarning)
+				if left {
+					copiedFolders = append(copiedFolders, path)
 				}
 			default:
 				ui.Row(ui.MarkNone, targetName, "nothing to unlink", width)
 			}
 		}
-		// Read the MCP config before it is saved without the target: afterwards its
-		// own name no longer resolves, so the config no longer loads.
 		if target.Agent != "" {
-			if warning := mcp.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				warnings = append(warnings, warning)
-			}
-			if warning := hooks.ReferenceWarning(config.ConfigPath(), targetName); warning != "" {
-				warnings = append(warnings, warning)
-			}
+			warnings = append(warnings, accountRemovalWarnings(targetName)...)
 		}
 		delete(cfg.Targets, targetName)
 		removed++
 	}
 
-	if err := cfg.Save(); err != nil {
-		return err
+	if removed > 0 {
+		if err := cfg.Save(); err != nil {
+			return err
+		}
+	}
+	for _, path := range copiedFolders {
+		if warning := sync.CopiesAlsoReadWarning(cfg.Targets, path, "", nil); warning != "" {
+			warnings = append(warnings, warning)
+		}
 	}
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
@@ -522,10 +572,37 @@ func targetRemove(args []string) error {
 		fmt.Println()
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
 	}
+	if failed > 0 {
+		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
+	}
 	return nil
 }
 
-func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
+// previewUnavailable says what removing a target does when its links lead into
+// a source that is not available; "" when they do not.
+func previewUnavailable(path, sourcePath string, force bool) string {
+	missing := unavailableSources(path, sourcePath)
+	switch {
+	case missing == "":
+		return ""
+	case force:
+		return "would remove its links and remove from config · not available or empty: " + missing + "; the skills there are not copied back"
+	default:
+		return "would not be removed · not available or empty: " + missing + "; the skills there cannot be copied back; --force removes it anyway"
+	}
+}
+
+func accountRemovalWarnings(name string) []string {
+	var warnings []string
+	for _, warn := range []func(string, string) string{mcp.ReferenceWarning, hooks.ReferenceWarning, plugin.ReferenceWarning} {
+		if warning := warn(config.ConfigPath(), name); warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	return warnings
+}
+
+func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	var warnings []string
 	leaving := make(map[string]bool, len(toRemove))
@@ -534,6 +611,9 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 	}
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
+		if target.Agent != "" {
+			warnings = append(warnings, accountRemovalWarnings(targetName)...)
+		}
 		if !target.SkillsConfig().IsEnabled() {
 			ui.Row(ui.MarkNone, targetName, "would remove from config · skills off, folder left as is", width)
 			continue
@@ -543,11 +623,16 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 			continue
 		}
 		if _, err := os.Lstat(target.SkillsConfig().Path); err != nil {
-			if os.IsNotExist(err) {
+			if folderMissing(err) {
 				ui.Row(ui.MarkNone, targetName, "would remove from config · folder not found", width)
 				continue
 			}
 			ui.Row(ui.MarkWarn, targetName, err.Error(), width)
+			continue
+		}
+
+		if action := previewUnavailable(target.SkillsConfig().Path, cfg.EffectiveSkillsSource(), force); action != "" {
+			ui.Row(ui.MarkWarn, targetName, action, width)
 			continue
 		}
 
@@ -570,64 +655,6 @@ func targetRemoveDryRun(cfg *config.Config, toRemove []string) error {
 
 	fmt.Println()
 	ui.DryRun()
-	return nil
-}
-
-// unlinkSymlinkMode removes symlink and copies source contents back.
-func unlinkSymlinkMode(targetPath, sourcePath string) error {
-	// Remove the symlink
-	if err := os.Remove(targetPath); err != nil {
-		return fmt.Errorf("failed to remove symlink: %w", err)
-	}
-
-	// Copy source contents to target
-	if err := copyDir(sourcePath, targetPath); err != nil {
-		return fmt.Errorf("failed to copy skills: %w", err)
-	}
-
-	return nil
-}
-
-// unlinkMergeMode removes individual skill symlinks pointing to source and
-// copies the skill contents back so the target retains real files.
-func unlinkMergeMode(targetPath, sourcePath string) error {
-	entries, err := os.ReadDir(targetPath)
-	if err != nil {
-		return err
-	}
-
-	absSource, err := filepath.Abs(sourcePath)
-	if err != nil {
-		return fmt.Errorf("failed to resolve source path: %w", err)
-	}
-	absSourcePrefix := absSource + string(filepath.Separator)
-
-	for _, entry := range entries {
-		skillPath := filepath.Join(targetPath, entry.Name())
-
-		if !utils.IsSymlinkOrJunction(skillPath) {
-			continue // Not a symlink — preserve local skills
-		}
-
-		absLink, err := utils.ResolveLinkTarget(skillPath)
-		if err != nil {
-			continue // Can't resolve — skip
-		}
-
-		// Check if symlink points to anywhere under source directory
-		if !utils.PathHasPrefix(absLink, absSourcePrefix) {
-			continue // Not managed by skillshare — skip
-		}
-
-		// Remove symlink and copy the skill back if source still exists
-		os.Remove(skillPath)
-		if _, statErr := os.Stat(absLink); statErr == nil {
-			if err := copyDir(absLink, skillPath); err != nil {
-				return fmt.Errorf("failed to copy %s: %w", entry.Name(), err)
-			}
-		}
-	}
-
 	return nil
 }
 
@@ -709,17 +736,18 @@ func targetInfo(name string, args []string) error {
 
 	target, exists := cfg.Targets[name]
 	if !exists {
-		return fmt.Errorf("target '%s' not found. Use 'skillshare target list' to see available targets", name)
+		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)
 	}
 
 	// Apply filter updates if any
 	if filterOpts.hasUpdates() {
 		start := time.Now()
-		var changes []string
+		var changes, warnings []string
 		mutated := false
 
 		if filterOpts.Skills.hasUpdates() {
 			s := target.EnsureSkills()
+			warnings = append(warnings, missingFilterRemovals("skills", s.Include, s.Exclude, filterOpts.Skills)...)
 			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
@@ -747,6 +775,7 @@ func targetInfo(name string, args []string) error {
 			ac := target.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
+			warnings = append(warnings, missingFilterRemovals("agents", include, exclude, filterOpts.Agents)...)
 			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
@@ -766,7 +795,7 @@ func targetInfo(name string, args []string) error {
 				return err
 			}
 		}
-		printTargetFilterChanges(name, changes)
+		printTargetFilterChanges(name, changes, warnings...)
 
 		e := oplog.NewEntry("target", statusFromErr(nil), time.Since(start))
 		e.Args = map[string]any{
@@ -892,7 +921,7 @@ func (u targetSettingsUpdate) apply(settings parsedTargetSettingFlags) error {
 		ui.Warning("Agent include/exclude filters are ignored in symlink mode")
 	}
 	if changed {
-		ui.Next("skillshare sync", "apply the new settings")
+		scopedNext("skillshare sync", "apply the new settings")
 	}
 	return nil
 }
@@ -920,7 +949,7 @@ func showTargetInfo(cfg *config.Config, name string, target config.TargetConfig)
 		status, managed, local := sync.CheckStatusCopy(sc.Path, cfg.EffectiveSkillsSource())
 		statusLine = statusWithCounts(status, managed, "managed", local)
 	case effectiveMode == "merge":
-		status, linked, local := sync.CheckStatusMerge(sc.Path, cfg.EffectiveSkillsSource())
+		status, linked, local := sync.CheckStatusMerge(sc.Path, cfg.EffectiveSkillsSource(), sync.EffectiveFileIgnorePatterns(cfg.Ignore)...)
 		statusLine = statusWithCounts(status, linked, "linked", local)
 	default:
 		statusLine = sync.CheckStatus(sc.Path, cfg.EffectiveSkillsSource()).String()

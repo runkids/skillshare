@@ -53,6 +53,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer (재시작) | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer (완전 초기화) | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer (상태) | `mise run devc:status` | `make devc-status` |
+| Devcontainer (디스크 사용량) | `mise run devc:disk` | `make devc-disk` |
 | Dev API 서버 | `mise run dev:docker` | `make dev-docker` |
 | Dev 중지 | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker 빌드 | `mise run docker:build` | `make docker-build` |
@@ -297,6 +298,7 @@ make devc-down       # 컨테이너 중지
 make devc-restart    # 재시작 + start-dev.sh 재실행
 make devc-reset      # 완전 초기화 (volume 제거), 이후 make devc로 재초기화
 make devc-status     # 컨테이너 상태 표시
+make devc-disk       # 파일을 삭제하지 않고 디스크 사용량 표시
 ```
 
 **VS Code에서:**

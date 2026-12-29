@@ -1,10 +1,11 @@
+import type { useT } from '../../i18n';
 import { diffLines } from '../skill-editor/DiffView';
 
 export type FileChange = 'New' | 'Changed' | 'Deleted' | 'Renamed';
 
 /** Reads one `git status --short` line. The server may trim the leading space of an unstaged change. */
 export function parseStatusLine(line: string): { path: string; change: FileChange } {
-  const m = line.match(/^\s*(\S{1,2})\s+(.*)$/);
+  const m = line.match(/^(.{1,2}) (.*)$/s);
   const code = m?.[1] ?? '';
   const path = m?.[2] ?? line.trim();
   if (code.includes('D')) return { path, change: 'Deleted' };
@@ -47,4 +48,28 @@ export function conflictMarks(local: string, remote: string) {
     else marks.remote.push(++r);
   }
   return marks;
+}
+
+// Commit and push can report the same ignored files during a two-way sync.
+// Dry runs and failures embed warnings in the server message.
+export function gitWarningText(message: string, t: ReturnType<typeof useT>, note = '') {
+  const prefix = 'Git ignores these skill files, so they stay local: ';
+  const seen = new Set(note.split('\n'));
+  return message
+    .split('\n')
+    .flatMap((line) => {
+      const warning = line.replace(/^Warning: /, '');
+      if (warning.startsWith(prefix)) {
+        if (seen.has(warning)) return [];
+        seen.add(warning);
+        return t('gitSync.push.ignoredSkills', { paths: warning.slice(prefix.length) });
+      }
+      if (warning === 'Could not check for Git-ignored skill files') {
+        if (seen.has(warning)) return [];
+        seen.add(warning);
+        return t('gitSync.push.ignoreCheckFailed');
+      }
+      return line;
+    })
+    .join('\n');
 }

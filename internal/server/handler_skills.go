@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -52,6 +53,40 @@ type skillItem struct {
 	Description string `json:"description,omitempty"`
 	// MetadataVersion is the frontmatter's metadata.version as written; Version is the installed commit.
 	MetadataVersion string `json:"metadataVersion,omitempty"`
+	// FolderInstall is the install a skill without a record of its own came
+	// with: a folder of skills that is installed, checked and updated as one.
+	FolderInstall *folderInstallItem `json:"folderInstall,omitempty"`
+}
+
+type folderInstallItem struct {
+	Path    string `json:"path"` // relative to the source
+	Source  string `json:"source"`
+	Type    string `json:"type,omitempty"`
+	RepoURL string `json:"repoUrl,omitempty"`
+	Branch  string `json:"branch,omitempty"`
+	Version string `json:"version,omitempty"`
+}
+
+// folderInstallOf returns the folder install that relPath, a skill without a
+// record of its own, lies in. seen keeps the folders already looked up.
+func (s *Server) folderInstallOf(source, relPath string, seen map[string]*folderInstallItem) *folderInstallItem {
+	dir := path.Dir(filepath.ToSlash(relPath))
+	if dir == "." {
+		return nil
+	}
+	if item, ok := seen[dir]; ok {
+		return item
+	}
+	var item *folderInstallItem
+	entry := s.skillEntry(dir)
+	if entry != nil && entry.Source != "" && !entry.Tracked && entry.Bundle == "" &&
+		install.IsFolderInstall(filepath.Join(source, filepath.FromSlash(dir)), entry) {
+		item = &folderInstallItem{Path: dir, Source: entry.Source, Type: entry.Type, RepoURL: entry.RepoURL, Branch: entry.Branch, Version: entry.Version}
+	} else {
+		item = s.folderInstallOf(source, dir, seen)
+	}
+	seen[dir] = item
+	return item
 }
 
 // listMeta reads what a list row shows from a skill's SKILL.md or an agent's file, in one pass.
@@ -121,13 +156,15 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if found := duplicates.Find(discovered, s.skillEntryExact); found != nil {
+		if found := duplicates.Find(discovered, s.skillEntry); found != nil {
 			duplicates.MarkDiffer(found, discovered, walk.Follow)
 			dupes = found
 		}
 
 		// Resolve each first-level entry once with the same policy used for discovery.
 		linkTargets := make(map[string]string)
+		branches := make(map[string]string) // branch of each tracked repo, read once
+		folders := make(map[string]*folderInstallItem)
 		for _, d := range discovered {
 			item := skillItem{
 				Name:       filepath.Base(d.SourcePath),
@@ -153,8 +190,18 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Version = entry.Version
 				item.Branch = entry.Branch
 				item.Bundle = entry.Bundle
+			} else if !d.IsInRepo {
+				item.FolderInstall = s.folderInstallOf(source, d.RelPath, folders)
 			}
-			enrichSkillBranch(&item)
+			if item.Branch == "" && item.IsInRepo {
+				branch, seen := branches[item.RepoPath]
+				if !seen {
+					enrichSkillBranch(&item)
+					branch = item.Branch
+					branches[item.RepoPath] = branch
+				}
+				item.Branch = branch
+			}
 			item.RepoKey = install.CloneURLKey(item.RepoURL)
 
 			items = append(items, item)
@@ -164,6 +211,8 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 	// Agents — recursive discovery (supports --into subdirectories)
 	if (kindFilter == "" || kindFilter == "agent") && agentsSource != "" {
 		discovered, _ := resource.AgentKind{}.DiscoverAll(agentsSource)
+		type gitInfo struct{ url, version, branch string }
+		repos := map[string]gitInfo{} // each tracked repo is read once
 		for _, d := range discovered {
 			item := skillItem{
 				Name:       d.Name,
@@ -190,17 +239,16 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Version = entry.Version
 				item.Branch = entry.Branch
 			} else if d.RepoRelPath != "" {
-				repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
-				if repoURL, err := git.GetRemoteURL(repoPath); err == nil {
-					item.Source = repoURL
-					item.RepoURL = repoURL
+				repo, seen := repos[d.RepoRelPath]
+				if !seen {
+					repoPath := filepath.Join(agentsSource, filepath.FromSlash(d.RepoRelPath))
+					repo.url, _ = git.GetRemoteURL(repoPath)
+					repo.version, _ = git.GetCurrentFullHash(repoPath)
+					repo.branch, _ = git.GetCurrentBranch(repoPath)
+					repos[d.RepoRelPath] = repo
 				}
-				if version, err := git.GetCurrentFullHash(repoPath); err == nil {
-					item.Version = version
-				}
-				if branch, err := git.GetCurrentBranch(repoPath); err == nil {
-					item.Branch = branch
-				}
+				item.Source, item.RepoURL = repo.url, repo.url
+				item.Version, item.Branch = repo.version, repo.branch
 			}
 
 			items = append(items, item)
@@ -296,6 +344,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{
 				"resource":       item,
 				"skillMdContent": skillMdContent,
+				"contentVersion": contentVersion([]byte(skillMdContent)),
 				"files":          files,
 			})
 			return
@@ -351,6 +400,7 @@ func (s *Server) handleGetSkill(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{
 				"resource":       item,
 				"skillMdContent": string(data),
+				"contentVersion": contentVersion(data),
 				"files":          []string{filepath.Base(d.RelPath)},
 			})
 			return
@@ -571,7 +621,7 @@ func (s *Server) handleUninstallSkill(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		res := s.uninstallSkills([]uninstall.Item{skillUninstallItem(d, followed)}, false)[0]
+		res := s.uninstallSkills([]uninstall.Item{s.skillUninstallItem(d, followed)}, false)[0]
 		if writeUninstallConflict(w, res) {
 			return
 		}

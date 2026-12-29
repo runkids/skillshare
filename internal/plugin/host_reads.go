@@ -11,7 +11,8 @@ import (
 // HostReads lets reads of one Agent that run at the same time share one run of its CLI. The
 // dashboard asks every Agent for its state and checks for updates together when the Plugins
 // page opens, and both would otherwise start the same commands. Only a read still running
-// is shared: a read that starts after it ends asks the Agent again.
+// is shared: a read that starts after it ends asks the Agent again. A check of Codex that can skip
+// its remote catalog reads by itself instead of waiting on the page's read (see sharedHost).
 //
 // A read that has run longer than joinWindow is not joined either: its CLI may be hung, and
 // a refresh should ask again instead of waiting on it. The page's two requests start well

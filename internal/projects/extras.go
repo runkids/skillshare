@@ -192,7 +192,7 @@ func AddExtra(extra config.ExtraConfig) ExtrasEdit {
 			return nil, &kindError{err.Error(), ErrExtraExists}
 		}
 		if extra.File == "" && extra.Source == "" {
-			extra.Source = filepath.ToSlash(filepath.Join("projects", c.Project, extra.Name))
+			extra.Source = filepath.ToSlash(filepath.Join(config.DefaultProjectExtraSource(c.Project), extra.Name))
 		}
 		extra.Targets = slices.Clone(extra.Targets)
 		for i := range extra.Targets {

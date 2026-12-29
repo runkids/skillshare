@@ -97,7 +97,9 @@ func syncProject(cfg *config.Config, root string, dryRun bool) (*projectSyncRun,
 		return run, extrasErr
 	}
 	if !dryRun {
-		warnings = append(warnings, ssync.BackupTargets(targets, skills, agents, ssync.BackupTargetsOptions{Dir: backup.BackupDir(), Retention: backup.RetentionConfig(cfg), BuiltinAgentTargets: config.DefaultAgentTargets(), SkillsSource: cfg.EffectiveSkillsSource(), AgentsSource: cfg.EffectiveAgentsSource()})...)
+		// A project sync never forces, so a failed backup stays a warning.
+		backupWarnings, _ := ssync.BackupTargets(targets, skills, agents, ssync.BackupTargetsOptions{Dir: backup.BackupDir(), Retention: backup.RetentionConfig(cfg), BuiltinAgentTargets: config.DefaultAgentTargets(), SkillsSource: cfg.EffectiveSkillsSource(), AgentsSource: cfg.EffectiveAgentsSource()})
+		warnings = append(warnings, backupWarnings...)
 	}
 
 	discovery := ssync.TargetDiscovery{}
@@ -161,7 +163,7 @@ func syncProjectExtras(cfg *config.Config, name string, dryRun bool) ([]syncExtr
 			warnings = append(warnings, fmt.Sprintf("%s: source %s does not exist", extra.Name, source(extra)))
 		}
 	}
-	entries, err := runExtrasSyncEntries(extras, source, dryRun, false, "", nil)
+	entries, err := runExtrasSyncEntries(cfg.EffectiveExtras(), prefix, source, dryRun, false, "", nil)
 	return entries, warnings, err
 }
 
