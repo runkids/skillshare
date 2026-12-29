@@ -71,6 +71,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── log-locks/               # ログ変更用のロック
 ├── listing/
 │   ├── state.json           # sync が書き込んだ Agent の skill 一覧キー（skills.listing_budget）
 │   ├── operation.lock       # これらのキーを一度に 1 つの sync だけが書き込むようにする

@@ -71,6 +71,7 @@ skillshare 的目錄配置與檔案位置。
 ├── logs/                    # 操作記錄（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全性 audit 掃描
+├── log-locks/               # 變更記錄時使用的鎖定
 ├── listing/
 │   ├── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
 │   ├── operation.lock       # 確保同一時間只有一個 sync 寫入這些鍵

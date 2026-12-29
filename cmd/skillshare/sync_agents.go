@@ -189,7 +189,7 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 		agentErr = fmt.Errorf("some targets failed to sync")
 	}
 	logSyncOp(config.ProjectConfigPath(projectRoot), syncLogStats{
-		Targets:       len(projCfg.Targets),
+		Targets:       len(agentStats.rows) + len(invalidNames),
 		FailedTargets: mergeFailedTargets(agentStats.failed, invalidNames),
 		DryRun:        dryRun,
 		Force:         force,
@@ -204,6 +204,12 @@ func syncAgentsOnlyProject(projectRoot string, dryRun, force, jsonOutput bool, s
 // noAgentsEffect says what a sync without any agents still does. Without
 // force it removes nothing for an empty folder and warns per target instead.
 func noAgentsEffect(source string, force bool) string {
+	if info, err := os.Stat(source); err == nil && !info.IsDir() {
+		return ": it is not a folder"
+	}
+	if utils.UnreadableFolderAt(source) != "" {
+		return ": the folder cannot be read, so the ones synced before are kept"
+	}
 	if !force && utils.EmptyFolderAt(source) != "" {
 		return ""
 	}

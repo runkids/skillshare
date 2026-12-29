@@ -65,7 +65,7 @@
   },
   {
     "file": "cmd/skillshare/doctor.go",
-    "function": "findBrokenSymlinks",
+    "function": "linksWithStatError",
     "callee": "os.ReadDir",
     "root": "dir",
     "reason": "target",
@@ -1358,5 +1358,13 @@
     "root": "path",
     "reason": "safety",
     "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
+  },
+  {
+    "file": "internal/utils/empty_folder.go",
+    "function": "UnreadableFolderAt",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Find the unreadable source folder a target entry or record leads into, so prune keeps it"
   }
 ]

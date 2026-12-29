@@ -183,6 +183,11 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 		mode:   sync.EffectiveAgentMode(ac.Mode),
 		synced: true,
 	}
+	if err := sync.CheckAgentsSource(sourceDir); err != nil {
+		r.items = []copyDiffEntry{{action: "skip", name: "(agents source)", kind: "agent", reason: err.Error()}}
+		r.synced = false
+		return r
+	}
 
 	if ac.Extension == "" && sync.EffectiveMode(ac.Mode) == "symlink" {
 		if warning := sync.AgentFolderWarning(sourceDir, targetName, ac); warning != "" {

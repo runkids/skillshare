@@ -231,7 +231,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
 		res.warnExcludedAll(sc, skills)
-		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.Source, !opts.Force, result.holdPrune, opts.Force, opts.DryRun)
+		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.Source, true, result.holdPrune, opts.Force, opts.DryRun)
 		res.addPrune(prune, err)
 		if prune != nil && len(prune.Held) > 0 {
 			res.addLinkWarnings("not pruned, may be the old copy of a skill left out for its link: " + strings.Join(prune.Held, ", "))

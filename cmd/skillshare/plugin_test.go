@@ -321,3 +321,18 @@ func TestPluginSyncDryRunSkipsAgentWithoutCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginPickerSaysWhyTheRequestedPluginIsNotUsed(t *testing.T) {
+	candidates := []plugin.Candidate{
+		{Name: "external", Problem: "uses an external source"},
+		{Name: "for-claude", Targets: []string{"claude"}},
+	}
+	for name, want := range map[string]string{
+		"nope":     `plugin "nope" not found in source`,
+		"external": `plugin "external" cannot be added: uses an external source`,
+	} {
+		if got := pluginNotAddable(name, candidates); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}

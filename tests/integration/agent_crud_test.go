@@ -519,6 +519,29 @@ func TestUninstall_Agents_NameAndGroupReachIgnoredFolders(t *testing.T) {
 	}
 }
 
+func TestUninstall_Agents_DeduplicatesAliases(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	agentsDir := createAgentSource(t, sb, map[string]string{
+		"team/reviewer.md": "# Reviewer",
+	})
+	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+
+	args := []string{"uninstall", "-g", "agents", "team/reviewer", "team__reviewer.md", "reviewer", "team/reviewer.md", "--json"}
+	for _, flags := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLI(flags...)
+		result.AssertSuccess(t)
+		removed, _ := parseJSON(t, result.Stdout)["removed"].([]any)
+		if len(removed) != 1 || removed[0] != "team/reviewer" {
+			t.Fatalf("%v: expected team/reviewer once, got %v", flags, removed)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentsDir, "team", "reviewer.md")); !os.IsNotExist(err) {
+		t.Error("team/reviewer.md should be removed")
+	}
+}
+
 func TestUninstall_Agents_BareNamePrefersActiveAgent(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

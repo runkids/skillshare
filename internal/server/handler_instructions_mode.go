@@ -58,7 +58,7 @@ func (s *Server) handlePutSharedInstructionsMode(w http.ResponseWriter, r *http.
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	it, found, ok := s.targetInstructions(target)
+	it, found, ok := s.resolveTargetInstructions(target, true)
 	if !found {
 		writeCodedError(w, http.StatusNotFound, "instructions_target_not_found", "target not found: "+target, map[string]string{"target": target})
 		return

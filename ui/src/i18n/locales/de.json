@@ -2476,6 +2476,7 @@
   "sync.row.kept": "Im Ziel bearbeitet. Bleibt erhalten, außer mit Force",
   "sync.row.emptyFolder": "In der Quelle leer, vielleicht ein nicht verbundenes Laufwerk. Bleibt erhalten, außer mit Force",
   "sync.row.forceEmptyFolder": "In der Quelle leer. Was darin war, wird hier entfernt (Force)",
+  "sync.row.unreadableFolder": "In der Quelle nicht lesbar. Bleibt erhalten, auch mit Force. Prüfe die Berechtigungen und das Laufwerk",
   "sync.row.forceReplace": "Im Ziel bearbeitet. Wird ersetzt (Force)",
   "sync.row.linkedElsewhere": "Verweist auf einen anderen Ort. Bleibt erhalten, außer mit Force",
   "sync.row.forceRelink": "Verweist auf einen anderen Ort. Wird ersetzt (Force)",

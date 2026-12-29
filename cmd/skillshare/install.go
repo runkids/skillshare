@@ -362,7 +362,7 @@ func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
 	return agentsDir
 }
 
-// ensureIntoDirExists creates the Into subdirectory if opts.Into is set. It
+// ensureIntoDirExists validates --into and creates it only on apply. It
 // first refuses a folder an install must not land in: inside a skill or inside
 // a tracked checkout. Links are sourcefs's to follow or refuse.
 func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
@@ -371,6 +371,18 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	}
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
+	}
+	if opts.DryRun {
+		root, err := sourcefs.Open(sourceDir, opts.SourceFollow)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		// Check the group as a parent so a followed top-level link stays valid.
+		return root.CheckParent(filepath.Join(opts.Into, "SKILL.md"))
 	}
 	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }

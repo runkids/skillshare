@@ -257,6 +257,7 @@ Một ổ đĩa cũng có thể được gắn trên chính thư mục source ho
 - `sync --force` chỉ bao phủ skill. Dùng `sync agents --force` cho agent, `sync extras --force` cho extras, hoặc `sync --all --force` cho mọi thứ. Mỗi lệnh cũng thay thế các file ở target đã bị chỉnh sửa hoặc thêm vào ở đó dưới tên của một file trong source.
 - Ở chế độ symlink, nơi toàn bộ thư mục source được liên kết, `target remove` từ chối khi bất kỳ thư mục nào nằm trực tiếp trong source đang trống. Hãy xóa thư mục bạn không còn dùng, hoặc thêm `--force`, lệnh này sẽ sao chép các skill còn lại trở lại.
 - Một thư mục chứa bất kỳ file nào, kể cả file ẩn, thì không trống.
+- Một thư mục không đọc được, chẳng hạn do quyền truy cập, cũng giữ lại các liên kết, bản sao ở target và siêu dữ liệu cài đặt của nó. Với skill và agent được sao chép, cảnh báo ghi `which cannot be read`. `--force` không gỡ chúng, vì không biết thư mục chứa gì. Hãy làm cho nó đọc được rồi sync lại, hoặc xóa nó nếu bạn không còn dùng.
 - Một extra ở chế độ `copy` không bao giờ bị cắt tỉa, nên không có gì thay đổi với nó. Một extra đã làm phẳng được sao chép vì liên kết file không khả dụng chỉ giữ các file của nó khi toàn bộ thư mục source của nó trống.
 
 #### Ghi qua liên kết

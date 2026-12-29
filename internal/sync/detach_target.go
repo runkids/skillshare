@@ -111,7 +111,7 @@ func HasNonDotEntries(path string) bool {
 }
 
 // ErrSourceUnavailable refuses a removal that could not copy every skill back.
-var ErrSourceUnavailable = errors.New("nothing was removed: a source folder is not available or is empty, so its skills cannot be copied back")
+var ErrSourceUnavailable = errors.New("nothing was removed: a source folder is not available, cannot be read or is empty, so its skills cannot be copied back")
 
 // SourceUnavailable reports that the source is missing, cannot be read or has
 // nothing in it, as when the drive or network share it is on is not connected:
@@ -162,7 +162,7 @@ func UnavailableSources(targetPath, sourcePath string) []string {
 	for _, link := range links {
 		folder := linkedSourceFolder(link, sourcePath)
 		if folder == "" || !SourceUnavailable(folder) {
-			folder, _ = NewEmptySources(targetPath, sourcePath, nil).folder(filepath.Base(link))
+			folder, _, _ = NewEmptySources(targetPath, sourcePath, nil).folder(filepath.Base(link))
 		}
 		if folder != "" && !slices.Contains(found, folder) {
 			found = append(found, folder)

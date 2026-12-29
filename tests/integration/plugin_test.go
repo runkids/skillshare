@@ -393,3 +393,18 @@ func TestPluginAddUnknownOrMissingPluginListsAvailable(t *testing.T) {
 		t.Fatalf("expected blocked external entry to be omitted, got:\n%s", mixedWrong.Stdout+mixedWrong.Stderr)
 	}
 }
+
+func TestPluginUnpackUnknownPluginListsAvailable(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("targets: {}\n")
+	root := filepath.Join(sb.Home, "bundle")
+	sb.WriteFile(filepath.Join(root, "plugin.json"), `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"demo","version":"1.0.0"}`)
+	sb.WriteFile(filepath.Join(root, "skills", "one", "SKILL.md"), "---\nname: one\ndescription: x\n---\n")
+
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		wrong := sb.RunCLI(append([]string{"plugin", "unpack", root, "--plugin", "nope", "--no-tui", "-g"}, extra...)...)
+		wrong.AssertFailure(t)
+		wrong.AssertAnyOutputContains(t, `plugin "nope" not found in source (available: demo)`)
+	}
+}

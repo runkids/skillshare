@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+
+	"skillshare/internal/utils"
 )
 
 // InstructionsRider is a built-in target that is not configured but reads
@@ -19,26 +21,67 @@ type InstructionsRider struct {
 	InstructionsTarget
 }
 
-// WithSharedReaders turns imports off in a global file that another configured target's
-// tool reads without following them: with PI_CODING_AGENT_DIR set, Pi reads OMP's file.
-func WithSharedReaders(it InstructionsTarget, targets map[string]TargetConfig) InstructionsTarget {
-	if !it.Import {
-		return it
+// WithSharedReaders lists other readers of a global instruction file and
+// disables imports if any reader would see only the import line.
+func WithSharedReaders(target string, it InstructionsTarget, targets map[string]TargetConfig, replaceLink bool) InstructionsTarget {
+	stat := os.Stat
+	if replaceLink {
+		stat = os.Lstat
 	}
-	for _, name := range slices.Sorted(maps.Keys(targets)) {
-		if other, ok := TargetInstructions(name, targets[name], false); ok && !other.Import && filepath.Clean(other.Path) == filepath.Clean(it.Path) {
+	info, _ := stat(it.Path)
+	it.ReadBy = nil
+	add := func(name string, other InstructionsTarget) {
+		if name == target {
+			return
+		}
+		if filepath.Clean(other.Path) != filepath.Clean(it.Path) {
+			if info == nil {
+				return
+			}
+			if !readsInstructionFile(other.Path, info) {
+				return
+			}
+		}
+		it.ReadBy = append(it.ReadBy, name)
+		if it.Import && !other.Import {
 			it.Import, it.NoImport = false, name
-			break
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
+		if other, ok := TargetInstructions(name, targets[name], false); ok {
+			add(name, other)
+		}
+	}
+	// A manually linked tool need not be configured. Declared same_as
+	// readers count even before the instruction file exists.
+	specs, _ := loadTargetSpecs()
+	for _, spec := range specs {
+		if spec.Name == "" || specConfigured(spec, targets) || (info == nil && spec.Instructions.SameAs != target) {
+			continue
+		}
+		if other, ok := specInstructions(spec, false); ok {
+			add(spec.Name, other)
+		}
+	}
+	sort.Strings(it.ReadBy)
 	return it
+}
+
+// When sync replaces a managed link, only paths that pass through that
+// link change. A sibling link to the same shared source stays intact.
+func readsInstructionFile(path string, file os.FileInfo) bool {
+	if file.Mode()&os.ModeSymlink == 0 {
+		info, err := os.Stat(path)
+		return err == nil && os.SameFile(file, info)
+	}
+	return utils.GoesThrough(path, file)
 }
 
 // InstructionRiders returns the riders of a configured target in global mode,
 // sorted by name. A rider uses the target's folder as its own skills folder
 // (Codex) or also scans it (Gemini, Pi). Only tools found on this machine
 // count (see specInstalled). A tool whose file is the target's own is a
-// reader (InstructionReaders), not a rider; one whose file belongs to another
+// reader (WithSharedReaders), not a rider; one whose file belongs to another
 // configured target (Antigravity's GEMINI.md, with gemini configured) is
 // managed on that target's page. Riders are listed on universal's page only:
 // another target whose folder happens to be ~/.agents/skills (codex, with
@@ -96,30 +139,6 @@ func InstructionRiders(target string, targets map[string]TargetConfig) []Instruc
 	}
 	sort.Slice(unique, func(i, j int) bool { return unique[i].Name < unique[j].Name })
 	return unique
-}
-
-// InstructionReaders names the built-in targets that read path as their
-// global instruction file because they declare same_as target (Cline and Warp
-// read universal's ~/.agents/AGENTS.md), sorted. They are listed whether or
-// not they are installed: the list says who reads the file, and some of these
-// tools keep no folder skillshare could detect them by.
-func InstructionReaders(target, path string) []string {
-	specs, err := loadTargetSpecs()
-	if err != nil || path == "" {
-		return nil
-	}
-	var names []string
-	for _, spec := range specs {
-		if spec.Name == "" || spec.Name == target || spec.Instructions.SameAs != target {
-			continue
-		}
-		it, ok := specInstructions(spec, false)
-		if ok && filepath.Clean(it.Path) == filepath.Clean(path) {
-			names = append(names, spec.Name)
-		}
-	}
-	sort.Strings(names)
-	return names
 }
 
 // specReadsSkills reports whether a tool reads skills from folder, as its own
