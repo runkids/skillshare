@@ -92,6 +92,46 @@ func TestPrepareProjects_RejectsSharedDuplicateWithMissingLocalizedProject(t *te
 	checkHiddenSharedDuplicate(t, "shared-app")
 }
 
+// renameLocally names root on this machine only and returns the reloaded config.
+func renameLocally(t *testing.T, path string, cfg *config.Config, root, name string) *config.Config {
+	t.Helper()
+	c, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
+		p := cfg.Projects[root]
+		p.Name = name
+		l.SetLocal(root, p)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.LoadReadOnly()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+// A conflict already in config.yaml must not stop edits that leave that file alone.
+func TestPrepareProjectLayers_LocalEditIgnoresHiddenSharedDuplicate(t *testing.T) {
+	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a:\n    name: shared-app\n    targets: [claude]\n    skills: {}\n")
+	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	renameLocally(t, path, cfg, a, "local-app")
+	broken := string(original) + "  " + b + ":\n    name: shared-app\n    targets: [claude]\n    skills: {}\n"
+	if err := os.WriteFile(path, []byte(broken), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadReadOnly()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := renameLocally(t, path, cfg, a, "other").Projects[a].Name; got != "other" {
+		t.Fatalf("local name = %q, want other", got)
+	}
+}
+
 func checkHiddenSharedDuplicate(t *testing.T, localName string) {
 	t.Helper()
 	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a:\n    name: shared-app\n    targets: [claude]\n    skills: {}\n")
@@ -100,28 +140,13 @@ func checkHiddenSharedDuplicate(t *testing.T, localName string) {
 		t.Fatal(err)
 	}
 	shared := cfg.Projects[a]
-	local, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
-		p := shared
-		p.Name = localName
-		l.SetLocal(a, p)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := local.Write(); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err = config.LoadReadOnly()
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg = renameLocally(t, path, cfg, a, localName)
 	layers, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
 		l.SetShared(b, shared)
 		return nil
 	})
 	const prefix = "config.yaml without this machine's local projects: "
-	if err == nil || !strings.HasPrefix(err.Error(), prefix) || !strings.Contains(err.Error(), "both named") || layers.Write() == nil {
+	if err == nil || !strings.HasPrefix(err.Error(), prefix) || !strings.Contains(err.Error(), "both named") || !strings.Contains(err.Error(), "change them there or in the project being saved") || layers.Write() == nil {
 		t.Errorf("layer edit did not reject shared duplicate: %v", err)
 	}
 	c, err := PrepareProjects(path, cfg, func(p map[string]config.ManagedProject) error {

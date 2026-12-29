@@ -84,10 +84,20 @@ func (c *Config) ValidateProjectsForSave(writeShared bool) error {
 	shared := *c
 	shared.Projects = c.projectOverlay.shared
 	shared.projectOverlay = nil
-	if err := shared.ValidateProjects(shared.Projects); err != nil {
-		return fmt.Errorf("config.yaml without this machine's local projects: %w", err)
+	return sharedProjectsError(shared.ValidateProjects(shared.Projects))
+}
+
+// SharedProjectsNamingError is ProjectNamingError for config.yaml's own
+// declarations, which another machine reads without this one's overrides.
+func (c *Config) SharedProjectsNamingError(mode string) error {
+	return sharedProjectsError(c.ProjectNamingError(c.sharedProjectDeclarations(), mode))
+}
+
+func sharedProjectsError(err error) error {
+	if err == nil {
+		return nil
 	}
-	return nil
+	return fmt.Errorf("config.yaml without this machine's local projects: %w (other machines read the names and settings in config.yaml, not this machine's copies; change them there or in the project being saved)", err)
 }
 
 // PrepareProjectLayers snapshots an edit of both project layers without writing.
@@ -308,6 +318,16 @@ func (o *projectOverlay) check() error {
 // SharedProjectRoots includes locally hidden declarations as well as active ones.
 func (c *Config) SharedProjectRoots() []string {
 	return slices.Sorted(maps.Keys(c.sharedProjectDeclarations()))
+}
+
+// SharedProjectNames returns the names config.yaml gives its projects, which
+// this machine may have renamed.
+func (c *Config) SharedProjectNames() []string {
+	var names []string
+	for root, p := range c.sharedProjectDeclarations() {
+		names = append(names, p.ProjectName(root))
+	}
+	return names
 }
 
 // SameManagedProject compares declarations while treating omitted and empty lists equally.

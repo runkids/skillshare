@@ -90,7 +90,7 @@ Mỗi checkout trở thành một mục dự án thông thường. Không có c�
 - Một checkout có cấu hình dự án `.skillshare/` riêng bị bỏ qua. Nếu nó đã được đăng ký, nó bị bỏ qua thay vì được giữ nhưng vẫn còn đăng ký, và `skillshare sync` vẫn ghi vào nó.
 - Các checkout mới được đăng ký trong cùng một lần chạy, trong một lần ghi, nên lệnh an toàn để chạy lại từ script.
 
-Một checkout được đặt tên theo thư mục của nó. Khi một dự án khác, hoặc một checkout khác tìm thấy trong cùng lần chạy, có tên đó, checkout được đặt tên theo đường dẫn của nó bên dưới thư mục gốc thay vào đó: `.worktrees/app-a` trở thành `worktrees-app-a`, được lưu thành `name` để các lần quét sau giữ nguyên. Một checkout ngay bên dưới thư mục gốc giữ tên thư mục của nó. Nếu tên suy ra cũng đã bị chiếm, checkout đó bị bỏ qua kèm lý do; hãy thêm riêng nó bằng `--name`. `--sync` sync thư mục gốc và mọi checkout được thêm hoặc giữ lại.
+Một checkout được đặt tên theo thư mục của nó. Khi một dự án khác, hoặc một checkout khác tìm thấy trong cùng lần chạy, có tên đó, checkout được đặt tên theo đường dẫn của nó bên dưới thư mục gốc thay vào đó: `.worktrees/app-a` trở thành `worktrees-app-a`, được lưu thành `name` để các lần quét sau giữ nguyên. Một lần quét được lưu vào `config.yaml` cũng tránh các tên mà những dự án đã được đổi tên trên máy này đang dùng trong file đó. Một checkout ngay bên dưới thư mục gốc giữ tên thư mục của nó. Nếu tên suy ra cũng đã bị chiếm, checkout đó bị bỏ qua kèm lý do; hãy thêm riêng nó bằng `--name`. `--sync` sync thư mục gốc và mọi checkout được thêm hoặc giữ lại.
 
 ### Thay thế bộ lọc hoặc đặt lại ghi đè {#edit-settings}
 
@@ -101,7 +101,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-Add và edit kiểm tra toàn bộ cấu hình hiệu lực trước khi ghi. Một chỉnh sửa được lưu tại nơi dự án nằm: trong `config.yaml`, hoặc trên máy này đối với dự án chỉ thuộc máy này. Trong `config.yaml`, việc chỉnh sửa một dự án khai báo qua một anchor YAML cũng thay đổi các bí danh của anchor đó. Kết quả thay đổi liệt kê mọi thư mục gốc bị ảnh hưởng. Một add hoặc edit không làm gì trả về `applied: false` và `unchanged: true`, và vẫn tôn trọng `--sync`. Lặp lại add với cài đặt khác sẽ thất bại và chỉ tới `project edit`; với `--scan`, thư mục đó bị bỏ qua thay vào đó. Tên tùy chỉnh không được trông giống thư mục gốc (ví dụ `~name`, `./name` hoặc `C:name`).
+Add và edit kiểm tra toàn bộ cấu hình hiệu lực trước khi ghi. Mọi thay đổi dự án có ghi vào `config.yaml` còn kiểm tra file đó khi không có các dự án cục bộ của máy này, vì các máy khác đọc file theo cách đó. Khi bước kiểm tra này thất bại, không có gì được lưu. Hãy thay đổi dự án bạn đang lưu, hoặc dự án còn lại ngay trong `config.yaml`: với dự án lưu trên máy này, `project edit` chỉ thay đổi bản sao cục bộ. Một chỉnh sửa được lưu tại nơi dự án nằm: trong `config.yaml`, hoặc trên máy này đối với dự án chỉ thuộc máy này. Trong `config.yaml`, việc chỉnh sửa một dự án khai báo qua một anchor YAML cũng thay đổi các bí danh của anchor đó. Kết quả thay đổi liệt kê mọi thư mục gốc bị ảnh hưởng. Một add hoặc edit không làm gì trả về `applied: false` và `unchanged: true`, và vẫn tôn trọng `--sync`. Lặp lại add với cài đặt khác sẽ thất bại và chỉ tới `project edit`; với `--scan`, thư mục đó bị bỏ qua thay vào đó. Tên tùy chỉnh không được trông giống thư mục gốc (ví dụ `~name`, `./name` hoặc `C:name`).
 
 ### Xóa một dự án {#remove}
 
@@ -163,7 +163,7 @@ Một dự án cục bộ thay thế toàn bộ mục trong `config.yaml` tại 
 
 Registry có phiên bản là `projects/<config-identity>.yaml` dưới `$XDG_STATE_HOME/skillshare` khi được đặt, nếu không là `~/.local/state/skillshare` trên macOS/Linux hoặc `%LOCALAPPDATA%\skillshare\state` trên Windows. Hãy giữ các ghi đè trạng thái rõ ràng ở cục bộ. Danh tính theo đích cấu hình tuyệt đối đã phân giải: các bí danh symlink cấu hình chia sẻ trạng thái, các file cấu hình khác nhau thì không, và việc di chuyển đích bắt đầu một registry mới. Việc đọc không tạo file trạng thái nào. Các phiên bản registry sai định dạng hoặc không được hỗ trợ sẽ đóng kín khi thất bại (fail closed).
 
-Hành động **Convert** của dashboard thay thế các target thông thường bằng một khai báo `projects` trong `config.yaml` trong một lần ghi. Các thư mục gốc đã khai báo, bị ghi đè cục bộ, hoặc bị ẩn trên máy này không thể chuyển đổi. Các target cũng vậy khi lần sync tiếp theo khi đó sẽ thay đổi skill hoặc agent nào một thư mục nhận được, ví dụ vì tên mới, `<project>@<tool>`; thông báo nêu tên chúng. Trình chỉnh sửa cấu hình thô kiểm tra YAML đã gửi cùng với các dự án của máy này trước khi ghi nó.
+Hành động **Convert** của dashboard thay thế các target thông thường bằng một khai báo `projects` trong `config.yaml` trong một lần ghi. Các thư mục gốc đã khai báo, bị ghi đè cục bộ, hoặc bị ẩn trên máy này không thể chuyển đổi. Các target cũng vậy khi lần sync tiếp theo khi đó sẽ thay đổi skill hoặc agent nào một thư mục nhận được, ví dụ vì tên mới, `<project>@<tool>`; thông báo nêu tên chúng. Trình chỉnh sửa cấu hình thô kiểm tra YAML đã gửi cả khi có và khi không có các dự án của máy này trước khi ghi nó.
 
 ## Giữ file đã sync khỏi git status {#git-exclude}
 

@@ -89,7 +89,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 - 有自己 `.skillshare/` 專案設定的 checkout 會略過。如果它已經註冊，也會略過而不是按保留處理，但註冊仍然存在，`skillshare sync` 仍會寫入它。
 - 新的 checkout 會在同一次執行中一次寫入註冊，因此可以放心從 script 重複執行。
 
-checkout 以資料夾名稱命名。若其他專案或同一次找到的另一個 checkout 已使用該名稱，就改用它在根路徑下的路徑命名：`.worktrees/app-a` 會變成 `worktrees-app-a`，並存為 `name`，之後的掃描會沿用。直接位於根路徑下的 checkout 保留資料夾名稱。若推導出的名稱也已被使用，該 checkout 會略過並說明原因；請用 `--name` 單獨新增。`--sync` 會同步根路徑以及每個新增或保留的 checkout。
+checkout 以資料夾名稱命名。若其他專案或同一次找到的另一個 checkout 已使用該名稱，就改用它在根路徑下的路徑命名：`.worktrees/app-a` 會變成 `worktrees-app-a`，並存為 `name`，之後的掃描會沿用。儲存到 `config.yaml` 的掃描，也會避開被本機改名的專案在該檔案中使用的名稱。直接位於根路徑下的 checkout 保留資料夾名稱。若推導出的名稱也已被使用，該 checkout 會略過並說明原因；請用 `--name` 單獨新增。`--sync` 會同步根路徑以及每個新增或保留的 checkout。
 
 ### 取代 filters 或重設覆寫設定 {#edit-settings}
 
@@ -100,7 +100,7 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-Add 與 edit 會在寫入前驗證完整的有效設定，儲存 `config.yaml` 前還會驗證其不含僅限本機專案時的內容。編輯會儲存在專案所在的位置：`config.yaml`，或僅限本機專案所在的本機。在 `config.yaml` 中，編輯透過 YAML anchor 宣告的專案，也會改變該 anchor 的別名。變更結果會列出受影響的根路徑。沒有任何變化的 add 或 edit 會回傳 `applied: false` 與 `unchanged: true`，但仍會執行 `--sync`。以不同設定重複執行 add 會失敗，並提示改用 `project edit`；加上 `--scan` 時則會略過該資料夾。自訂名稱不能看起來像根路徑（例如 `~name`、`./name` 或 `C:name`）。
+Add 與 edit 會在寫入前驗證完整的有效設定。任何會寫入 `config.yaml` 的專案變更，還會驗證該檔案不含僅限本機專案時的內容，因為其他機器讀到的就是這樣。驗證失敗時不會儲存任何內容。請修改正要儲存的專案，或直接在 `config.yaml` 裡修改另一個專案：對儲存在本機的專案，`project edit` 只會改到本機副本。編輯會儲存在專案所在的位置：`config.yaml`，或僅限本機專案所在的本機。在 `config.yaml` 中，編輯透過 YAML anchor 宣告的專案，也會改變該 anchor 的別名。變更結果會列出受影響的根路徑。沒有任何變化的 add 或 edit 會回傳 `applied: false` 與 `unchanged: true`，但仍會執行 `--sync`。以不同設定重複執行 add 會失敗，並提示改用 `project edit`；加上 `--scan` 時則會略過該資料夾。自訂名稱不能看起來像根路徑（例如 `~name`、`./name` 或 `C:name`）。
 
 ### 移除專案 {#remove}
 
@@ -162,7 +162,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 儲存位置為 `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`；未指定時，Unix 使用 `~/.local/state/skillshare/projects`，Windows 使用 `%LOCALAPPDATA%\skillshare\state\projects`。請保持狀態目錄為本機位置。識別碼依解析後的設定檔目的地決定；設定檔符號連結別名共用狀態，搬移目的地會使用新註冊。讀取不建立檔案，無效版本或內容會拒絕載入。
 
-儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。如果轉換後（例如因為新名稱 `<project>@<tool>`）下次 sync 會改變某個資料夾收到的 skill 或 agent，也無法轉換；訊息會列出這些項目。原始設定編輯器會在寫入前，把提交的 YAML 與本機專案合併後再驗證。
+儀表板的 **Convert** 動作會在一次寫入中，把一般 targets 取代為 `config.yaml` 中的 `projects` 宣告。已經宣告、被本機覆寫或在本機被隱藏的根目錄無法轉換。如果轉換後（例如因為新名稱 `<project>@<tool>`）下次 sync 會改變某個資料夾收到的 skill 或 agent，也無法轉換；訊息會列出這些項目。原始設定編輯器會在寫入前，分別驗證提交的 YAML 與本機專案合併後的結果，以及不含本機專案時的內容。
 
 ## 讓同步的檔案不出現在 git status 中 {#git-exclude}
 
