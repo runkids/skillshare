@@ -128,6 +128,7 @@ skills/                         ~/.cursor/skills/
 - **チェックサムが同じ** → Skill はスキップされる(高速)
 - **チェックサムが異なる** → 未編集のコピーを更新する。編集されたコピーや検証できないコピーは保持され、警告に名前が表示される。source が変わっていなくても `skillshare diff` で確認できる。`--force` の前に必要な変更を保存する。 v0.38.10 以前に作られた未編集の `prefixed` コピーも更新される。ただし、スキルの `name:` がコメントや YAML タグ付きなど、sync が元に戻せない書き方の場合は、コピーを確認してから `sync --force` を一度実行する。
 - **`--force`** → チェックサムに関係なく、管理対象のすべての Skill が上書きされる
+- **source Skill のリンクが壊れている** → その Skill は同期されず、リンク名が警告に表示される。target にあるコピーは残り、ほかの Skill はコピーされる。権限不足など、別の理由でたどれないリンクも同じ扱いになる。そのような Skill がある間、sync はその target のコピーを一つも削除せず、残したコピーの名前を表示する。移動した Skill の古いコピーが含まれるかもしれないためである。`--force` でも変わらないので、リンクを直すか削除する。
 
 ### マニフェストのライフサイクル
 
@@ -317,7 +318,7 @@ targets:
 merge mode と copy mode の両方で、`sync` は自動的に孤立ファイルを削除します。
 
 - 削除された source Skill を指す **symlink** は削除される（[source フォルダーが空](/docs/reference/targets/configuration#empty-source-folders)の場合を除く）
-- `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される
+- `.skillshare-manifest.json` に記録されている(以前 skillshare が管理していた)**実ディレクトリ** は削除される。ただし copy mode で、たどれないリンクのために同期されない Skill がある間は残る
 - マニフェストにない **未知のディレクトリ** はユーザーが作成したものとみなされ、警告とともに保持される。名前が skillshare のものに似ているだけのフォルダー（`_repo`、`group__skill`）も含まれ、`sync --force` で削除される
 - **source の外を指す有効なリンク** は保持される。skillshare のエントリを自分のリンクに置き換えた場合も同じ。merge mode と copy mode では、同期対象のスキルと同名の場合にのみ `sync --force` が有効な外部リンクを置き換える。
 - **source の外を指す壊れたリンク** はマニフェストに記録されていれば削除される。未記録なら merge mode では警告して保持し、`--force` で削除する。copy mode では未記録のリンクはそのまま残す。

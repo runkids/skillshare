@@ -128,7 +128,7 @@ On each `skillshare sync`, the checksum of each source skill is compared to the 
 - **Same checksum** → skill is skipped (fast)
 - **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill writes `name:` in a form sync cannot restore, such as with a comment or a YAML tag. Check that copy, then run `sync --force` once.
 - **`--force`** → all managed skills are overwritten regardless of checksum
-- **Broken link in a source skill** → sync leaves that skill out with a warning that names the link, keeps any copy the target already has, and copies the other skills. A link that cannot be followed for another reason, such as missing permission, is handled the same way. If the skill has no copy in the target yet, for example because you moved it, sync also prunes no copies and names the ones it kept. `--force` does not change this; fix or remove the link.
+- **Broken link in a source skill** → sync leaves that skill out with a warning that names the link, keeps any copy the target already has, and copies the other skills. A link that cannot be followed for another reason, such as missing permission, is handled the same way. While a skill is left out, sync also prunes no copies in that target and names the ones it kept, because one of them may be the old copy of a skill you moved. `--force` does not change this; fix or remove the link.
 
 ### Manifest lifecycle
 
@@ -316,7 +316,7 @@ targets:
 In both merge and copy modes, `sync` automatically prunes orphans:
 
 - **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
-- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
+- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare), unless copy mode left a skill out because of [a link that cannot be followed](#how-updates-work)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
 - **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. In merge and copy modes, `sync --force` only replaces a working external link when a selected skill needs that name.
 - **Broken links pointing outside the source** are removed if recorded in the manifest. For unrecorded broken links, merge mode warns and keeps them unless you use `--force`. Copy mode leaves them alone.
