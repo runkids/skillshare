@@ -107,6 +107,8 @@ Các target có kết quả khác nhau (ví dụ do bộ lọc `include`/`exclud
 | Local only | Một thư mục skill (có `SKILL.md`) chỉ trong target, không trong source | `collect` để nhập |
 | From another tool | Một liên kết tới một skill bên ngoài source mà skillshare không tạo, chẳng hạn liên kết do một công cụ khác cài đặt | Không có: sync và `collect` để yên nó |
 
+Ở chế độ copy, nếu bạn đã bỏ quyền thực thi của tập lệnh ở đích, việc đổi dấu thời gian hoặc nâng cấp sẽ không tự cấp lại quyền đó. Hãy giải quyết xung đột về quyền trước khi sync. Khi liên kết ở nguồn bị hỏng, bản xem trước đánh dấu kỹ năng bị ảnh hưởng và các bản sao tạm giữ lại là đã bỏ qua.
+
 ## Chi tiết ở cấp file {#file-level-details}
 
 ### `--stat`
