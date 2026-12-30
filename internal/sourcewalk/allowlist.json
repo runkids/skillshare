@@ -32,6 +32,14 @@
     "note": "Compare agent target contents"
   },
   {
+    "file": "internal/install/placement.go",
+    "function": "folderLinks",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Compare the folder links of one skill"
+  },
+  {
     "file": "internal/sync/file_diff.go",
     "function": "walkFiles",
     "callee": "filepath.Walk",

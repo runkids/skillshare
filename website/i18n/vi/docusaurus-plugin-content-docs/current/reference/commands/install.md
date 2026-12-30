@@ -496,6 +496,10 @@ Chạy lại lệnh của chính bạn với `--force` được thêm vào, và 
 
 Nếu tên thuộc về thư mục nhóm các skill khác, `--force` xóa thư mục đó cùng mọi skill trong đó, vì vậy thay vào đó hãy cài đặt dưới tên khác (`--name`) hoặc vào thư mục khác (`--into`).
 
+### Thư mục không có bản ghi cài đặt {#folder-without-an-install-record}
+
+Một thư mục có thể thiếu bản ghi cài đặt, ví dụ khi ổ đĩa đầy trong lúc lưu bản ghi. Hãy chạy lại đúng lệnh cài đặt đó: nếu thư mục chứa chính xác skill bạn đang cài, chỉ bản ghi được thêm vào và thư mục giữ nguyên. Nếu có bất kỳ khác biệt nào, thư mục được giữ lại và lệnh cài đặt báo rằng nó đã tồn tại.
+
 ## Tình huống phổ biến {#common-scenarios}
 
 **Tên cài đặt mặc định:** Skill giữ tên thư mục của chúng. Nếu tên đó là tên chung `skill` hoặc `skills`, thay vào đó `name` frontmatter hợp lệ trong `SKILL.md` sẽ được dùng, viết thường với khoảng trắng chuẩn hóa thành dấu gạch nối (ví dụ `MinerU Document Extractor` → `mineru-document-extractor`). Tên frontmatter thiếu, không hợp lệ hoặc xung đột quay về tên thư mục. `--name` ghi đè mặc định này. Cập nhật giữ nguyên tên cài đặt hiện có, và `--track` giữ cách đặt tên repo hiện có của nó.

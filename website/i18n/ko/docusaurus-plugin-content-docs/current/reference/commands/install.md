@@ -491,6 +491,10 @@ skillshare install owner/repo-b --name my-skill
 
 그 이름이 다른 skill을 묶는 폴더의 이름이면 `--force`는 안의 모든 skill과 함께 폴더를 삭제합니다. 다른 이름(`--name`)이나 다른 폴더(`--into`)에 설치하세요.
 
+### 설치 기록이 없는 폴더 {#folder-without-an-install-record}
+
+기록을 저장하는 동안 디스크가 가득 찬 경우처럼 폴더에 설치 기록이 없을 수 있습니다. 같은 설치를 다시 실행하세요. 폴더의 내용이 설치하려는 skill과 정확히 같으면 기록만 추가되고 폴더는 그대로 유지됩니다. 하나라도 다르면 폴더를 유지하고, 이미 존재한다고 알려 줍니다.
+
 ## 일반적인 시나리오
 
 **기본 설치 이름:** 일반적으로 skill 디렉터리 이름을 사용합니다. 이름이 일반적인 `skill` 또는 `skills`이면 `SKILL.md` frontmatter의 유효한 `name`을 사용하고 소문자로 변환하고 공백을 하이픈으로 바꿉니다(예: `MinerU Document Extractor` → `mineru-document-extractor`). 이름이 없거나 유효하지 않거나 다른 skill 이름과 충돌하면 디렉터리 이름을 사용합니다. `--name`은 이 기본값을 덮어씁니다. 업데이트는 기존 설치 이름을 유지하며 `--track`의 저장소 이름 규칙은 바뀌지 않습니다.

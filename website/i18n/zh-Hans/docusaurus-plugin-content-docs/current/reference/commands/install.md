@@ -491,6 +491,10 @@ skillshare install owner/repo-b --name my-skill
 
 如果该名称是一个存放其他 skill 的文件夹，`--force` 会删除整个文件夹和其中所有 skill。请改用其他名称（`--name`）或其他文件夹（`--into`）安装。
 
+### 没有安装记录的文件夹 {#folder-without-an-install-record}
+
+文件夹可能缺少安装记录，例如保存记录时磁盘已满。再运行一次同样的安装即可：如果文件夹的内容和要安装的 skill 完全相同，就只补上记录，文件夹保持原样。只要有任何不同，文件夹会保留，安装则报告它已存在。
+
 ## 常见场景
 
 **默认安装名称：** 通常使用 Skill 的目录名。如果目录名是通用的 `skill` 或 `skills`，则改用 `SKILL.md` frontmatter 中有效的 `name`，转换为小写并将空白转换为连字符（例如 `MinerU Document Extractor` → `mineru-document-extractor`）。名称缺失、无效或与其他 Skill 名称冲突时保留目录名。`--name` 可覆盖此默认值。更新保留现有安装名称，`--track` 的仓库命名方式不变。

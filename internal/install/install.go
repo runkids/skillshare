@@ -86,11 +86,16 @@ type InstallOptions struct {
 	// CatchBatchSignals lets CLI updates finish saving a batch on interrupt.
 	// A server must leave process signals alone.
 	CatchBatchSignals bool
-	// StopBatch is MetadataBatchOptions.Stop for UpdateSkillsFromRepo.
+	// StopBatch is MetadataBatchOptions.Stop for UpdateSkillsFromRepo and
+	// InstallFromConfig, which leaves process signals alone when it is set.
 	StopBatch func() bool
 	// unlessAt stops an install whose fetch is what this entry records, before
 	// anything is copied or audited; its action is then "up-to-date".
 	unlessAt *MetadataEntry
+	// unrecorded refuses a destination folder that has no record. An install of
+	// the same files, such as one an earlier run could not record, adds its
+	// record instead.
+	unrecorded error
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
 	noBaseline          bool
@@ -316,7 +321,11 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 			return err
 		}
 		// Non-empty directory without a record — unknown origin.
-		return fmt.Errorf("already exists. %s", forceHint)
+		err := fmt.Errorf("already exists. %s", forceHint)
+		if recorded == nil {
+			return unrecordedError{err}
+		}
+		return err // recorded from a local folder
 	}
 
 	// Updating a skill installed from ".../skills/" records "skills//name".
