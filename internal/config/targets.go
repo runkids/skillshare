@@ -80,7 +80,8 @@ type targetInstructions struct {
 	SameAs string `yaml:"same_as,omitempty"`
 	// MaxChars is the length past which the runtime cuts the global file.
 	MaxChars int `yaml:"max_chars,omitempty"`
-	// ProjectFallback is the file read in a project that has no Project file.
+	// Fallback files are read when the corresponding primary file is absent.
+	GlobalFallback  string `yaml:"global_fallback,omitempty"`
 	ProjectFallback string `yaml:"project_fallback,omitempty"`
 	// ProjectOverrides are files that stop the runtime reading a project's
 	// AGENTS.md, besides Project.
@@ -91,9 +92,9 @@ type targetInstructions struct {
 	Rules targetPathPair `yaml:"rules,omitempty"`
 }
 
-// InstructionsTarget is a target's instruction file. Path (and Rules) are
-// tilde-expanded in global mode and relative to the project root in project
-// mode. Fallback, Overrides and ReadsAgents are set in project mode only.
+// InstructionsTarget is a target's instruction file. Paths are tilde-expanded
+// in global mode and relative to the project root in project mode. Overrides
+// and ReadsAgents are set in project mode only.
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
@@ -399,7 +400,7 @@ func LookupInstructions(name string, project bool) (InstructionsTarget, bool) {
 
 func specInstructions(spec targetSpec, project bool) (InstructionsTarget, bool) {
 	in := spec.Instructions
-	it := InstructionsTarget{Path: in.Global, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
+	it := InstructionsTarget{Path: in.Global, Fallback: in.GlobalFallback, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
 	if project {
 		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project, ReadsAgents: in.ProjectAgents}
 		for _, path := range in.ProjectOverrides {
@@ -1088,6 +1089,7 @@ func inFolder(path, folder string) (string, bool) {
 //   - continue: CONTINUE_GLOBAL_DIR replaces ~/.continue (core/util/paths.ts)
 //   - copilot: COPILOT_HOME replaces ~/.copilot for skills, agents and
 //     copilot-instructions.md (ran 1.0.129)
+//   - freebuff: FREEBUFF_CONFIG_DIR replaces ~/.config/manicode for detection only (cli/src/utils/config-dir.ts)
 //   - goose: GOOSE_PATH_ROOT holds config/, data/ and state/; ~/.agents/skills stays
 //     (crates/goose/src/config/paths.rs, crates/goose/src/skills/mod.rs)
 //   - grok: GROK_HOME replaces ~/.grok for skills, AGENTS.md and rules (ran 1.0.116)
@@ -1108,6 +1110,7 @@ var toolConfigDirs = map[string]struct{ env, folder, sub string }{
 	"codex":     {env: "CODEX_HOME", folder: "~/.codex"},
 	"continue":  {env: "CONTINUE_GLOBAL_DIR", folder: "~/.continue"},
 	"copilot":   {env: "COPILOT_HOME", folder: "~/.copilot"},
+	"freebuff":  {env: "FREEBUFF_CONFIG_DIR", folder: "~/.config/manicode"},
 	"goose":     {env: "GOOSE_PATH_ROOT", folder: "~/.config/goose", sub: "config"},
 	"grok":      {env: "GROK_HOME", folder: "~/.grok"},
 	"hermes":    {env: "HERMES_HOME", folder: "~/.hermes"},
