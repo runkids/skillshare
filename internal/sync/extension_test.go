@@ -759,6 +759,22 @@ func TestBundledTOMLExtensions_ReadBlockDescriptions(t *testing.T) {
 	}
 }
 
+func TestBundledGeminiCommandExtension_KeepsDollarAmounts(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{"Use $ARGUMENTS", "Use {{args}}"},
+		{"Compare $0, $1 and $9.", "Compare {{args}}, {{args}} and {{args}}."},
+		{"240 hours × $150/hour = $36,000", "240 hours × $150/hour = $36,000"},
+		{"Pay $1,500 or $0.5M", "Pay $1,500 or $0.5M"},
+	} {
+		t.Run(tc.body, func(t *testing.T) {
+			got := convertBundledTOML(t, "gemini-commands", "---\ndescription: d\n---\n"+tc.body+"\n")
+			if want := tc.want + "\n"; got["prompt"] != want {
+				t.Errorf("prompt = %q, want %q", got["prompt"], want)
+			}
+		})
+	}
+}
+
 func convertBundledTOML(t *testing.T, name, input string) map[string]string {
 	t.Helper()
 	out, err := runBundledExtension(t, name, input)
