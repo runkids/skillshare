@@ -50,7 +50,7 @@ import EmptyState from './EmptyState';
 import { useInstallAuditViews, type BlockedInstall } from './useInstallAuditViews';
 import FolderPicker from './FolderPicker';
 import SourceSuggestInput from './SourceSuggestInput';
-import { sourceSuggestions } from '../lib/sourceSuggestions';
+import { sourceKey, sourceSuggestions } from '../lib/sourceSuggestions';
 import { useNewFolderStep } from './useNewFolderStep';
 import { Select } from './Select';
 import Spinner from './Spinner';
@@ -104,14 +104,6 @@ function isGitSource(s: string) {
 
 const sameURL = (a: string, b: string) =>
   a.trim().replace(/\/+$/, '') === b.trim().replace(/\/+$/, '');
-
-function sourceKey(source: string): string {
-  const value = source.trim().replace(/\/+$/, '');
-  const github =
-    value.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)(.+)$/i)?.[1] ??
-    (/^[^/:.]+\/[^/]+/.test(value) ? value : null);
-  return github ? `github:${github.replace(/\.git(?=\/|$)/i, '').toLowerCase()}` : value;
-}
 
 // The sources a skill found in `source` may be recorded under: the server joins
 // with "/", "//" (SSH, file://) or ".git/" (GitLab, Bitbucket), and joined
