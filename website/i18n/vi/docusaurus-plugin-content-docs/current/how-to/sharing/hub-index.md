@@ -203,7 +203,7 @@ Chỉ mục tuân theo Schema v1:
 | `name` | Có | Tên hiển thị của skill |
 | `source` | Có | Source cài đặt (dạng rút gọn GitHub, URL hoặc đường dẫn cục bộ) |
 | `description` | Khuyến nghị | Mô tả ngắn để khớp tìm kiếm |
-| `skill` | Không | Một skill trong repo nhiều skill, theo tên hoặc theo đường dẫn tương đối so với `source`, chẳng hạn `skills/pdf`. Chỉ skill đó được cài |
+| `skill` | Không | Một skill trong repo nhiều skill, theo tên hoặc theo đường dẫn tương đối so với `source`, chẳng hạn `skills/pdf`. Chỉ skill đó được cài. Khi nhiều skill trùng tên, giá trị này chỉ skill nằm đúng tại đường dẫn đó; nếu không có, `search` dừng lại và liệt kê đường dẫn của chúng, còn dashboard sẽ yêu cầu bạn chọn |
 | `tags` | Không | Thẻ phân loại để lọc và nhóm |
 
 ### Trường cấp tài liệu

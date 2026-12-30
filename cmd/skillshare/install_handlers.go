@@ -546,6 +546,8 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		}
 	}
 
+	// Skills of one source can share a name; the second must not replace the first.
+	installedFrom := make(map[string]string, len(selected))
 	for i, skill := range selected {
 		if installSpinner != nil {
 			installSpinner.NextStep(fmt.Sprintf("Installing %s...", skill.Name))
@@ -564,11 +566,19 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		destPath := destWithInto(cfg.EffectiveSkillsSource(), opts, skill.Name)
 		skillOpts := opts
 
-		installResult, err := install.InstallFromDiscovery(discovery, skill, destPath, skillOpts)
+		var installResult *install.InstallResult
+		var err error
+		if first, taken := installedFrom[destPath]; taken {
+			err = fmt.Errorf("the source has another skill with this name, and %s is installed. To add this one too, install it with -s %s --name <new-name>",
+				first, shellArg(skill.Path))
+		} else {
+			installResult, err = install.InstallFromDiscovery(discovery, skill, destPath, skillOpts)
+		}
 		if err != nil {
 			r := skillInstallResult{skill: skill, success: false, message: err.Error(), err: err}
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				r.skipped = true
+				installedFrom[destPath] = skill.Path
 			}
 			results = append(results, r)
 			if progressBar != nil {
@@ -577,6 +587,7 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 			continue
 		}
 
+		installedFrom[destPath] = skill.Path
 		results = append(results, skillInstallResult{
 			skill:          skill,
 			success:        installResult.Action != "up-to-date",
@@ -1102,7 +1113,7 @@ func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.Insta
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
+		return configSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
@@ -1124,7 +1135,7 @@ func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.Insta
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
-	return allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+	return configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // renderSkillMeta prints the skill's description and license; the Install

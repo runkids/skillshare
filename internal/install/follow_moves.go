@@ -206,7 +206,7 @@ func (m *teamMoves) canMove(from, to string) bool {
 			return false
 		}
 	}
-	if _, ok := TrackedAncestor(m.root.Dir(), to, nil); ok {
+	if CheckGroup(m.root.Dir(), path.Dir(to), nil) != nil {
 		return false
 	}
 	if m.root.CheckNoLink(filepath.FromSlash(from)) != nil || m.root.CheckNoLink(filepath.FromSlash(to)) != nil {

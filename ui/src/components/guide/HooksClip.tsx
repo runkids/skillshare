@@ -1,4 +1,5 @@
 import { Ban, Check, Flag, MessageSquare, Play, Terminal, Webhook, Wrench } from 'lucide-react';
+import AgentTile from '../AgentTile';
 import { Line, Thing, World, type Spot } from './Stage';
 import { shotAt } from './places';
 import { useWords } from './useWords';
@@ -15,7 +16,7 @@ const DOWN = [0, 110, 250, 510, 630];
 /*
  * A conversation goes from moment to moment, and a hook runs at the one picked for it.
  * 1 a message  2 a tool is about to run  3 the hook runs  4 it stops the command
- * 5 the whole road, and on to the end  6 end
+ * 5 the whole road, and the tools that have the hook  6 end
  */
 export default function HooksClip({ step, tall }: { step: number; tall: boolean }) {
   const t = useWords();
@@ -28,7 +29,7 @@ export default function HooksClip({ step, tall }: { step: number; tall: boolean 
         [0, { at: at(0), zoom: 1.5 }],
         [1, { at: at(1), zoom: 1.5 }],
         [2, { at: tall ? [0, 290] : [500, 54], zoom: tall ? 1.05 : 1.35 }],
-        [5, { at: tall ? [0, 315] : [500, 60], zoom: tall ? 0.82 : 0.9 }],
+        [5, { at: tall ? [0, 345] : [500, 84], zoom: tall ? 0.8 : 0.9 }],
       ])}
     >
       {MOMENTS.slice(1).map(({ event }, i) => (
@@ -70,6 +71,11 @@ export default function HooksClip({ step, tall }: { step: number; tall: boolean 
           ./check-push.sh
         </b>
         <span className={step >= 4 ? 'on new' : 'new'}>{t('hooks.demo.pretooluse')}</span>
+      </Thing>
+      <Thing at={[hook[0], hook[1] + 84]} on={step >= 5} className="ss-hook-tools">
+        {['claude', 'codex'].map((tool) => (
+          <AgentTile key={tool} target={tool} />
+        ))}
       </Thing>
     </World>
   );
