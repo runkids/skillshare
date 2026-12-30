@@ -48,6 +48,61 @@ func TestReplaceIdenticalCopiesMovesCopiesToTrash(t *testing.T) {
 	}
 }
 
+// Hermes keeps a skill in a folder (mlops/axolotl) while the import writes a
+// flat link (mlops__axolotl). An identical original is the same copy as a
+// top-level one and goes to the trash, so the tool does not see both.
+func TestReplaceIdenticalCopiesMovesNestedOriginal(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	src := filepath.Join(t.TempDir(), "mlops", "axolotl")
+	tgt := t.TempDir()
+	body := []byte("---\nname: axolotl\n---\nsame")
+	for _, dir := range []string{src, filepath.Join(tgt, "mlops", "axolotl")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Mode: "merge", Targets: map[string]config.TargetConfig{"hermes": {Path: tgt}}}
+	skills := []ssync.DiscoveredSkill{{SourcePath: src, RelPath: "mlops/axolotl", FlatName: "mlops__axolotl"}}
+
+	if notTrashed := replaceIdenticalCopies(cfg, skills); len(notTrashed) != 0 {
+		t.Fatalf("nested original reported as not trashed: %v", notTrashed)
+	}
+	if _, err := os.Lstat(filepath.Join(tgt, "mlops", "axolotl")); !os.IsNotExist(err) {
+		t.Fatalf("nested original still in the target: %v", err)
+	}
+	matches, _ := filepath.Glob(filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, "hermes", "mlops", "axolotl_*", "SKILL.md"))
+	if len(matches) != 1 {
+		t.Fatalf("want the nested copy in the trash, found %v", matches)
+	}
+}
+
+func TestReplaceIdenticalCopiesKeepsADifferentNestedOriginal(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	src := filepath.Join(t.TempDir(), "mlops", "axolotl")
+	tgt := t.TempDir()
+	for _, dir := range []string{src, filepath.Join(tgt, "mlops", "axolotl")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("---\nname: axolotl\n---\nnew"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tgt, "mlops", "axolotl", "SKILL.md"), []byte("---\nname: axolotl\n---\nold"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Mode: "merge", Targets: map[string]config.TargetConfig{"hermes": {Path: tgt}}}
+	skills := []ssync.DiscoveredSkill{{SourcePath: src, RelPath: "mlops/axolotl", FlatName: "mlops__axolotl"}}
+
+	replaceIdenticalCopies(cfg, skills)
+	if _, err := os.Stat(filepath.Join(tgt, "mlops", "axolotl", "SKILL.md")); err != nil {
+		t.Fatalf("a different nested original must stay: %v", err)
+	}
+}
+
 func TestReplaceIdenticalCopiesKeepsLocalRepository(t *testing.T) {
 	cfg, skills, tgt := identicalCopySetup(t)
 	gitDir := filepath.Join(tgt, "alpha", ".git")

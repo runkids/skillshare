@@ -414,25 +414,43 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 			continue // sync will report the resolution failure
 		}
 		for _, s := range resolved.Skills {
-			dst := filepath.Join(sc.Path, s.TargetName)
-			info, err := os.Lstat(dst)
-			if err != nil || !info.IsDir() {
-				continue // missing, or already a link
-			}
-			if ssync.HoldsSource(dst, s.Skill.SourcePath) {
-				continue // the skill itself, not a copy; sync refuses the shared folder
-			}
-			if !sameTree(s.Skill.SourcePath, dst) || holdsGit(dst) {
-				continue
-			}
-			// Move the copy to the trash rather than deleting it, so it can be
-			// copied back by hand.
-			if _, err := trash.MoveToTrash(dst, s.TargetName, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
-				notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, s.TargetName, err))
+			for _, place := range originalCopies(sc.Path, s) {
+				dst := filepath.Join(sc.Path, place)
+				info, err := os.Lstat(dst)
+				if err != nil || !info.IsDir() {
+					continue // missing, or already a link
+				}
+				if ssync.HoldsSource(dst, s.Skill.SourcePath) {
+					continue // the skill itself, not a copy; sync refuses the shared folder
+				}
+				if !sameTree(s.Skill.SourcePath, dst) || holdsGit(dst) {
+					continue
+				}
+				// Move the copy to the trash rather than deleting it, so it can be
+				// copied back by hand. A nested original (mlops/axolotl) is not the
+				// flattened link (mlops__axolotl), so both have to be compared.
+				if _, err := trash.MoveToTrash(dst, place, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
+					notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, place, err))
+				}
 			}
 		}
 	}
 	return notTrashed
+}
+
+// originalCopies is where a target may still hold this skill as a real folder.
+// The flattened name is the one sync writes. A skill imported from a subfolder
+// also keeps its original path (mlops/axolotl beside the link mlops__axolotl).
+func originalCopies(targetPath string, s ssync.ResolvedTargetSkill) []string {
+	places := []string{s.TargetName}
+	nested := filepath.FromSlash(utils.FlatNameToPath(s.Skill.FlatName))
+	if nested == "" || nested == s.TargetName || !filepath.IsLocal(nested) {
+		return places
+	}
+	if _, err := os.Stat(filepath.Join(targetPath, nested, "SKILL.md")); err != nil {
+		return places
+	}
+	return append(places, nested)
 }
 
 // holdsGit reports whether dir is or contains a Git checkout. A folder that
