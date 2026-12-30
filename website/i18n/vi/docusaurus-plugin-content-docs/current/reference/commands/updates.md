@@ -23,7 +23,7 @@ skillshare updates --json      # Đọc tùy chọn đã lưu và đang có hi�
 | Tùy chọn | Mô tả |
 |--------|-------------|
 | `on` / `off` | Lưu tùy chọn toàn cục |
-| `check` | Kiểm tra phiên bản CLI ngay, bỏ qua tùy chọn và bộ nhớ đệm phiên bản |
+| `check` | Kiểm tra phiên bản CLI ngay, bỏ qua tùy chọn và bộ nhớ đệm phiên bản, rồi lưu kết quả vào bộ nhớ đệm |
 | `--json` | Xuất JSON |
 | `--help`, `-h` | Hiển thị trợ giúp |
 
