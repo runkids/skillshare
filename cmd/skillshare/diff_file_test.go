@@ -314,7 +314,8 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 		for _, cat := range categorizeItems(r.items) {
 			got[cat.kind] = cat.names
 		}
-		if r.syncCount != 0 || len(got) != 2 || strings.Join(got["local"], ",") != "mine,mlops__axolotl" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 2 {
+		slices.Sort(got["local"])
+		if r.syncCount != 0 || len(got) != 2 || !slices.Equal(got["local"], []string{"mine", "mlops__axolotl"}) || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 2 {
 			t.Errorf("%s: categories %v, local count %d; want local [mine mlops__axolotl], foreign [ext], count 2", mode, got, r.localCount)
 		}
 	}
