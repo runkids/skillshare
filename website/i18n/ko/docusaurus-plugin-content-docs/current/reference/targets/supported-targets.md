@@ -8,7 +8,7 @@ skillshare가 기본적으로 지원하는 AI CLI 전체 목록입니다.
 
 ## Overview
 
-skillshare는 공유 Universal target을 포함해 **87개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
+skillshare는 공유 Universal target을 포함해 **88개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
 
 ---
 
@@ -80,6 +80,7 @@ skillshare는 공유 Universal target을 포함해 **87개의 내장 target**을
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -179,6 +180,7 @@ skillshare는 공유 Universal target을 포함해 **87개의 내장 target**을
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -211,6 +213,17 @@ skillshare는 공유 Universal target을 포함해 **87개의 내장 target**을
 
 이는 [npx skills CLI](https://github.com/vercel-labs/skills)가 사용하는 것과 동일한 경로입니다. 공존 방법에 대한 자세한 내용은 [FAQ: Using universal alongside npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)를 참고하세요.
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+
+대상 또는 프로젝트에서 `pi-roam`을 선택하세요. macOS에서는 ~/Applications 및 /Applications의 Pi Roam.app도 감지합니다. Pi CLI와 Roam은 프로젝트의 `.pi/skills`를 공유하며 둘 다 그 안의 스킬을 읽을 수 있습니다. `PI_CODING_AGENT_DIR`을 설정해도 Roam 전역 스킬은 `~/.config/pi/skills`에 유지됩니다. Roam 플러그인과 MCP는 별도로 관리하세요. 다음은 Extras로 기존 Markdown 프롬프트를 공유하는 예입니다.
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 

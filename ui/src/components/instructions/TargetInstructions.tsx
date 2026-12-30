@@ -1,3 +1,4 @@
+import { targetDisplay } from '../../lib/targetDisplay';
 import { createContext, useContext, useId, useMemo, useRef, useState } from 'react';
 import { Link, useBeforeUnload, useBlocker, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -231,11 +232,11 @@ function useSetupForm(data: Data, onDone?: () => void) {
   };
 
   const title = t(builtIn ? 'instructions.setup.builtInTitle' : 'instructions.setup.title', {
-    name: data.target,
+    name: targetDisplay(data.target),
   });
   const description = builtIn
     ? t('instructions.setup.builtInDescription', { path: shortenHome(data.default_path ?? '') })
-    : t('instructions.setup.description', { name: data.target });
+    : t('instructions.setup.description', { name: targetDisplay(data.target) });
   const fields = (
     <>
       <div className="ss-fld">
@@ -372,8 +373,8 @@ function Editor({ data }: { data: Data }) {
     const why = !data.import
       ? t('instructions.target.lineNote.other')
       : data.convert.length > 0
-        ? t('instructions.target.lineNote.import', { name: data.target, file })
-        : t('instructions.target.lineNote.importOnly', { name: data.target });
+        ? t('instructions.target.lineNote.import', { name: targetDisplay(data.target), file })
+        : t('instructions.target.lineNote.importOnly', { name: targetDisplay(data.target) });
     return (lines: string[]) =>
       importDecor(lines, (line, inBlock) => {
         const name = inBlock ? sharedOfImport(line, names) : undefined;
@@ -419,7 +420,7 @@ function Editor({ data }: { data: Data }) {
         <div className="ss-note inf">
           <Info size={16} />
           <span className="flex-1">
-            {t('instructions.target.importNote', { name: data.target, file })}
+            {t('instructions.target.importNote', { name: targetDisplay(data.target), file })}
           </span>
           <Button variant="secondary" size="sm" onClick={() => setConverting(true)}>
             {t('instructions.convert.open')}
@@ -498,7 +499,7 @@ function Editor({ data }: { data: Data }) {
         <p className="flex items-center gap-2 text-[13px] text-warn">
           <TriangleAlert size={15} className="shrink-0" />
           {t('instructions.tooLong', {
-            name: data.target,
+            name: targetDisplay(data.target),
             max: data.max_chars?.toLocaleString() ?? '',
           })}
         </p>
@@ -566,7 +567,7 @@ function SourceCard({
             names: names.join(t('instructions.shared.listSep')),
             count: Math.max(users.length, 1),
           })
-        : t('instructions.card.ownNote', { name: data.target }),
+        : t('instructions.card.ownNote', { name: targetDisplay(data.target) }),
     linked && !data.project && dropsLinks(data.path ?? '') && t('instructions.warning.goose_link'),
     !data.exists && t('instructions.card.notCreated'),
     readBy && t('instructions.target.readBy', { names: readBy }),
@@ -598,7 +599,7 @@ function SourceCard({
         {source && <ArrowRight size={14} className="shrink-0 text-ink-3" />}
         <span className="inline-flex items-center gap-1.5 font-semibold">
           <AgentIcon target={data.target} size={15} />
-          {data.target}
+          {targetDisplay(data.target)}
         </span>
         {!source && <span className="ss-tag">{t('instructions.card.own')}</span>}
         {others.length > 0 && (
@@ -609,8 +610,8 @@ function SourceCard({
               max={5}
               size="sm"
               role="img"
-              aria-label={others.join(', ')}
-              title={others.join(', ')}
+              aria-label={others.map(targetDisplay).join(', ')}
+              title={others.map(targetDisplay).join(', ')}
             />
             <span className="text-[12.5px] text-ink-3">
               {t(plural('instructions.card.alsoUsed', others.length), { count: others.length })}

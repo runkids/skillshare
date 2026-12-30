@@ -7,6 +7,17 @@ sidebar_position: 3
 管理可攜式 MCP 連線定義，並同步原生 Agent 設定。
 先從 [設定一次 MCP](/docs/how-to/daily-tasks/sharing-mcp) 開始。
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+專案和 Pi CLI 共用檔案，請只選一個寫入者。Roam 支援 stdio 與 HTTP。專案能停用全域伺服器，無法覆寫連線。請在 Roam 管理憑證。不支援標頭、內嵌驗證、原生選項和變數展開。環境變數可繼承同名變數。
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash

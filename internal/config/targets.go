@@ -588,9 +588,31 @@ func DetectDir(name string) string {
 		if spec.Name != name {
 			continue
 		}
+		if name == "pi-roam" {
+			return roamDetectDir(runtime.GOOS, normalizeTargetPath(spec.Detect))
+		}
 		return normalizeTargetPath(spec.Detect)
 	}
 	return ""
+}
+
+// A desktop install may have neither a server directory nor a CLI on PATH.
+// Only server discovery follows XDG. Roam reads skills under ~/.config/pi.
+func roamDetectDir(goos, fallback string) string {
+	switch goos {
+	case "darwin":
+		for _, app := range []string{"~/Applications/Pi Roam.app", "/Applications/Pi Roam.app"} {
+			dir := normalizeTargetPath(app)
+			if info, err := os.Stat(filepath.Join(dir, "Contents", "MacOS", "Pi Roam")); err == nil && info.Mode().IsRegular() {
+				return dir
+			}
+		}
+	case "linux":
+		if root := absEnv("XDG_CONFIG_HOME"); root != "" {
+			return filepath.Join(root, "pi", "server")
+		}
+	}
+	return fallback
 }
 
 // RuntimeScanPaths returns every path a target's runtime reads: its also_scans

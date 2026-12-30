@@ -27,6 +27,7 @@ import (
 
 // Server holds the HTTP server state
 type Server struct {
+	roamTickets sync.Map // one-use preview IDs to *plugin.RoamPreview
 	cfg         *config.Config
 	skillsStore *install.MetadataStore
 	agentsStore *install.MetadataStore
@@ -704,6 +705,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/trash/empty", s.handleEmptyTrash)
 
 	// Extras
+	s.mux.HandleFunc("POST /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamAction))
+	s.mux.HandleFunc("GET /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamInventory))
 	s.mux.HandleFunc("GET /api/plugins", s.requireLocalPlugin(s.handlePluginList))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files", s.requireLocalPlugin(s.handlePluginFiles))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files/{filepath...}", s.requireLocalPlugin(s.handlePluginFile))
