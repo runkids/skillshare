@@ -27,6 +27,12 @@ type Result struct {
 	TierProfile    TierProfile `json:"tierProfile"`
 }
 
+// ScanFailure is a resource that could not be scanned, and why.
+type ScanFailure struct {
+	Name  string `json:"name"`
+	Error string `json:"error"`
+}
+
 func (r *Result) updateRisk() {
 	r.RiskScore = CalculateRiskScore(r.Findings)
 	r.RiskLabel = RiskLabelFromScoreAndMaxSeverity(r.RiskScore, r.MaxSeverity())
@@ -99,7 +105,7 @@ func (r *Result) CountBySeverityAll() (critical, high, medium, low, info int) {
 }
 
 // CountOpenBySeverity is CountBySeverityAll for the findings that still count:
-// those accepted earlier with --force are counted as accepted instead.
+// those accepted earlier are counted as accepted instead.
 func (r *Result) CountOpenBySeverity() (critical, high, medium, low, info, accepted int) {
 	return r.countSeverities(true)
 }

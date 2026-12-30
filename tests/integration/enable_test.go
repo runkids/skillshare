@@ -343,6 +343,75 @@ func TestDisable_NegatedGlob(t *testing.T) {
 	}
 }
 
+// A misspelled name must not read as an enabled skill while the real one stays off.
+func TestEnable_UnknownName(t *testing.T) {
+	const rules = "alpha\n\n"
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"name", []string{"alhpa"}, `no skill matches "alhpa"`},
+		{"trailing slash", []string{"alhpa/"}, `no skill matches "alhpa/"`},
+		{"only a slash", []string{"/"}, `no skill matches "/"`},
+		{"dry run", []string{"--dry-run", "alhpa"}, `no skill matches "alhpa"`},
+		{"json", []string{"--json", "alhpa"}, `"error": "no skill matches \"alhpa\""`},
+		{"mixed arguments", []string{"alpha", "alhpa"}, `no skill matches "alhpa"`},
+		{"agent", []string{"--kind", "agent", "alpha"}, `no agent matches "alpha"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := toggleSandbox(t, []string{"alpha"}, map[string]string{"skills/.skillignore": rules, "agents/critic.md": "# Agent"})
+
+			result := sb.RunCLI(append([]string{"enable", "-g"}, tc.args...)...)
+			result.AssertExitCode(t, 1)
+			result.AssertAnyOutputContains(t, tc.want)
+			if data := sb.ReadFile(filepath.Join(sb.SourcePath, ".skillignore")); data != rules {
+				t.Errorf(".skillignore = %q, want it unchanged", data)
+			}
+		})
+	}
+}
+
+// A line can outlive its skill, and a glob or a folder names no single skill.
+func TestEnable_LineOrFolderWithoutSkill(t *testing.T) {
+	sb := toggleSandbox(t, []string{"docs/notes"}, map[string]string{
+		"skills/.skillignore": "gone\n",
+		"agents/.agentignore": "critic.md\n/team/rev.md\n",
+	})
+
+	sb.RunCLI("disable", "-g", "gone").AssertExitCode(t, 1)
+	sb.RunCLI("enable", "-g", "gone").AssertRowContains(t, "gone", "removed from .skillignore")
+	sb.RunCLI("enable", "-g", "--kind", "agent", "critic").AssertRowContains(t, "critic.md", "removed from .agentignore")
+	sb.RunCLI("enable", "-g", "--kind", "agent", "team/rev/").AssertRowContains(t, "/team/rev.md", "removed from .agentignore")
+	for _, arg := range []string{"docs", "draft-*"} {
+		result := sb.RunCLI("enable", "-g", arg)
+		result.AssertSuccess(t)
+		result.AssertRowContains(t, arg, "not disabled")
+	}
+}
+
+// Shell completion ends a folder name with "/". A line written with one is
+// still removed as typed.
+func TestEnable_TrailingSlash(t *testing.T) {
+	for _, tc := range []struct{ name, arg, rules, want string }{
+		{"skill", "demo/", "demo\nother\n", "other\n"},
+		{"nested skill", "team/inner/", "team/inner\n", ""},
+		{"folder", "team/", "/team\n", ""},
+		{"line with a slash", "demo/", "demo/\nother\n", "other\n"},
+		{"anchored line with a slash", "team/", "/team/\n", ""},
+		{"glob", "de*/", "de*\n", "de*\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := toggleSandbox(t, []string{"demo", "team/inner"}, map[string]string{"skills/.skillignore": tc.rules})
+
+			sb.RunCLI("enable", "-g", tc.arg).AssertSuccess(t)
+			if data := sb.ReadFile(filepath.Join(sb.SourcePath, ".skillignore")); data != tc.want {
+				t.Errorf(".skillignore = %q, want %q", data, tc.want)
+			}
+		})
+	}
+}
+
 func TestDisable_UnknownAgent(t *testing.T) {
 	sb := toggleSandbox(t, nil, map[string]string{"agents/group/critic.md": "# Agent"})
 	ignorePath := filepath.Join(filepath.Dir(sb.SourcePath), "agents", ".agentignore")
@@ -975,5 +1044,91 @@ func TestDisable_JSON_ProjectModeStdoutPurity(t *testing.T) {
 	}
 	if !strings.HasSuffix(doc.IgnoreFile, ".skillignore") {
 		t.Errorf("ignore_file = %q, want it to end with .skillignore", doc.IgnoreFile)
+	}
+}
+
+func TestToggle_AmbiguousAgent(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := toggleSandbox(t, nil, nil)
+			root := sb.SetupProjectDir()
+			dir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+			if scope == "-p" {
+				dir = filepath.Join(root, ".skillshare", "agents")
+			}
+			paths := []string{"other/check.md", "team/rev.md"}
+			for _, rel := range paths {
+				sb.WriteFile(filepath.Join(dir, rel), "---\nname: critic\n---\n# Agent")
+			}
+			run := func(cmd, name string, flags ...string) *testutil.Result {
+				return sb.RunCLIInDir(root, append([]string{cmd, scope, "--kind", "agent", name}, flags...)...)
+			}
+			ignore := filepath.Join(dir, ".agentignore")
+			for _, cmd := range []string{"disable", "enable"} {
+				before, err := os.ReadFile(ignore)
+				if err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+				for _, flags := range [][]string{nil, {"--json"}, {"--dry-run"}, {"--dry-run", "--json"}} {
+					result := run(cmd, "critic", flags...)
+					result.AssertExitCode(t, 1)
+					result.AssertAnyOutputContains(t, "ambiguous")
+					for _, rel := range paths {
+						result.AssertAnyOutputContains(t, rel)
+					}
+					after, readErr := os.ReadFile(ignore)
+					if string(after) != string(before) || os.IsNotExist(readErr) != os.IsNotExist(err) {
+						t.Fatalf("%s %v changed .agentignore to %q", cmd, flags, after)
+					}
+				}
+				run(cmd, paths[0]).AssertSuccess(t)
+				if cmd == "disable" {
+					assertAgentIgnore(t, ignore, paths[0])
+				} else {
+					assertAgentIgnore(t, ignore, "")
+				}
+			}
+			run("disable", paths[1]).AssertSuccess(t)
+			assertAgentIgnore(t, ignore, paths[1])
+			run("enable", paths[1]).AssertSuccess(t)
+			assertAgentIgnore(t, ignore, "")
+		})
+	}
+}
+
+func assertAgentIgnore(t *testing.T, file, want string) {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil && !(want == "" && os.IsNotExist(err)) {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(data)); got != want {
+		t.Fatalf(".agentignore = %q, want %q", got, want)
+	}
+}
+
+func TestToggle_AgentFilename(t *testing.T) {
+	for _, tc := range []struct {
+		name, disable, enable, rule string
+	}{
+		{"path", "a/guide", "guide", "a/guide.md"},
+		{"frontmatter collision", "guide.md", "guide.md", "guide.md"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := toggleSandbox(t, nil, nil)
+			dir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+			sb.WriteFile(filepath.Join(dir, "a/guide.md"), "# Guide")
+			sb.WriteFile(filepath.Join(dir, "b/guide.md"), "# Guide")
+			ignore := filepath.Join(dir, ".agentignore")
+			if tc.name == "frontmatter collision" {
+				sb.WriteFile(filepath.Join(dir, "c/x.md"), "---\nname: guide\n---\n# Agent")
+				sb.RunCLI("disable", "-g", "--kind", "agent", "guide").AssertExitCode(t, 1)
+				assertAgentIgnore(t, ignore, "")
+			}
+			sb.RunCLI("disable", "-g", "--kind", "agent", tc.disable).AssertSuccess(t)
+			assertAgentIgnore(t, ignore, tc.rule)
+			sb.RunCLI("enable", "-g", "--kind", "agent", tc.enable).AssertSuccess(t)
+			assertAgentIgnore(t, ignore, "")
+		})
 	}
 }

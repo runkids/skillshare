@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // repoVars are the variables `git rev-parse --local-env-vars` lists that pick
@@ -57,5 +58,22 @@ func Command(args ...string) *exec.Cmd {
 func CommandContext(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Env = Environ()
+	// Only git itself is killed. Its transport helper keeps the output pipes
+	// open while the server is silent, so do not wait for them after that.
+	// Set here, because a delay from the start would also fail a git that
+	// succeeds and leaves a daemon behind.
+	kill := cmd.Cancel
+	cmd.Cancel = func() error {
+		cmd.WaitDelay = time.Second
+		return kill()
+	}
 	return cmd
+}
+
+// IsTracked reports whether path (relative to dir) is tracked in the repo at dir.
+func IsTracked(dir, path string) bool {
+	cmd := Command("ls-files", "--", path)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) != ""
 }

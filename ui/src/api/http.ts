@@ -145,8 +145,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 export type SuccessResponse = { success: boolean };
 
 function jsonRequest(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE') {
-  return <T>(path: string, body?: unknown) =>
-    apiFetch<T>(path, { method, body: JSON.stringify(body) });
+  return <T>(path: string, body?: unknown, signal?: AbortSignal) =>
+    apiFetch<T>(path, { method, body: JSON.stringify(body), ...(signal && { signal }) });
 }
 
 export const http = {

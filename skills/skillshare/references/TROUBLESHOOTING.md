@@ -25,6 +25,7 @@ make the default `~/.config/skillshare/skills` path incorrect.
 | Accidentally uninstalled | Find the item in skill/agent trash, restore it, then sync the same resource. |
 | Ambiguous short name | Use the full source-relative name shown by `list`. |
 | Git push/pull fails | Inspect the configured `git_root`, repository status, remote, and exact error. See [sync.md](sync.md). |
+| `files are here, Git data (.git) is missing` | Run `skillshare install -g` (or `-p`). If it reports `files differ from upstream`, make the listed files match upstream and run it again; adding `--force` to that command does not help. If the repo was installed from a subdirectory, do not make its files match the whole repo; reinstall it with `skillshare install <url>//<subdir> --track --name <name> --force`. See [install.md](install.md). |
 | MCP conflict | Inspect `mcp --json`; use the import/replacement workflow in [mcp.md](mcp.md). Ordinary `sync --force` is not an MCP override. |
 | Custom rules missing | Check global/project `audit-rules.yaml` and `audit rules --no-tui`; do not overwrite existing rules with a starter file. |
 | CLI waits for input | Provide names/selections and the command's supported noninteractive flags. Do not use `--force` as a universal prompt bypass. |
@@ -65,7 +66,8 @@ source recovery; target backups do not replace source version control.
   read failures while traversing the target or its subdirectories, even after some
   skills have been discovered. When the linked folder itself contains `SKILL.md`,
   `uninstall <link>` is refused; use `unlink` or dashboard **Unlink** to keep the
-  checkout untouched.
+  checkout untouched. When other skills are selected too, as with `--all`, the link is
+  skipped with a warning and the rest are uninstalled.
   Dashboard file lists include
   `SKILL.md` and attachments even when the followed link itself is the skill root.
   Git worktrees and submodules with a `.git` file have the same checkout guards:

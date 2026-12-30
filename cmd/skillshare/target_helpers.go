@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -149,10 +150,13 @@ func parseTargetSettingFlags(args []string) (parsedTargetSettingFlags, error) {
 			i++
 		case "--dry-run", "-n":
 			settings.DryRun = true
+		case "--json": // read by the project check, which reports its error as JSON
 		default:
-			if value, ok := strings.CutPrefix(args[i], "--skills="); ok {
-				err = setSkillsFlag(&settings, value)
+			value, ok := strings.CutPrefix(args[i], "--skills=")
+			if !ok {
+				return settings, unknownArg(args[i])
 			}
+			err = setSkillsFlag(&settings, value)
 		}
 		if err != nil {
 			return settings, err
@@ -252,6 +256,35 @@ func applyTargetFilterUpdates(scope string, include, exclude *[]string, opts fil
 	return changes, nil
 }
 
+// missingFilterRemovals reports any --remove-include / --remove-exclude
+// patterns that are neither present in include/exclude nor added in the same
+// command, naming the current filters so typos are not ignored silently.
+func missingFilterRemovals(scope string, include, exclude []string, opts filterUpdateOpts) []string {
+	prefix := ""
+	if scope == "agents" {
+		prefix = "agent "
+	}
+	var missing []string
+	for _, p := range opts.RemoveInclude {
+		if !containsPattern(include, p) && !containsPattern(opts.AddInclude, p) {
+			missing = append(missing, formatMissingFilterMessage(prefix+"include", p, include))
+		}
+	}
+	for _, p := range opts.RemoveExclude {
+		if !containsPattern(exclude, p) && !containsPattern(opts.AddExclude, p) {
+			missing = append(missing, formatMissingFilterMessage(prefix+"exclude", p, exclude))
+		}
+	}
+	return missing
+}
+
+func formatMissingFilterMessage(kind, pattern string, current []string) string {
+	if len(current) == 0 {
+		return fmt.Sprintf("no %s filter %q (current: none)", kind, pattern)
+	}
+	return fmt.Sprintf("no %s filter %q (current: %s)", kind, pattern, strings.Join(current, ", "))
+}
+
 func scopeFilterChanges(scope string, changes []string) []string {
 	if scope != "agents" {
 		return changes
@@ -284,14 +317,11 @@ func containsPattern(patterns []string, p string) bool {
 	return false
 }
 
+// removePattern drops every copy of p; a list can hold it twice.
 func removePattern(patterns *[]string, p string) bool {
-	for i, existing := range *patterns {
-		if existing == p {
-			*patterns = append((*patterns)[:i], (*patterns)[i+1:]...)
-			return true
-		}
-	}
-	return false
+	before := len(*patterns)
+	*patterns = slices.DeleteFunc(*patterns, func(existing string) bool { return existing == p })
+	return len(*patterns) < before
 }
 
 // findUnknownSkillTargets returns warnings for skills whose targets field

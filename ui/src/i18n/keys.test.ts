@@ -18,6 +18,8 @@ const known = (key: string) => key in en || counted(key);
 const notKeyFiles = ['../lib/fieldDocs.ts', '../components/config/FieldDocs.tsx'];
 const notKeys = new Set([
   'config.yaml', // a file name
+  'config.toml', // a file name
+  'mcp.json', // a file name
   'install.track_kind_ambiguous', // an API error code
   'install.tracked_part_missing', // an API error code
 ]);

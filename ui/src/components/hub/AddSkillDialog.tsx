@@ -263,7 +263,6 @@ export default function AddSkillDialog({ hubName, entries, onAdd, onManual, onCl
                               checked={picked.includes(s.path)}
                               disabled={already}
                               onChange={(on) => setPicked((l) => toggle(l, s.path, on))}
-                              className="mt-0.5"
                             />
                             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                               <span className="nm m font-mono">{s.name}</span>
@@ -324,7 +323,6 @@ export default function AddSkillDialog({ hubName, entries, onAdd, onManual, onCl
                         checked={installedPicked.includes(c.id)}
                         disabled={already}
                         onChange={(on) => setInstalledPicked((l) => toggle(l, c.id, on))}
-                        className="mt-0.5"
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="nm m font-mono">{c.data.name || c.id}</span>

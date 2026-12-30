@@ -108,3 +108,19 @@ func initGitOnly(t *testing.T, sb *testutil.Sandbox) {
 	testutil.ConfigureGitUser(t, sb.SourcePath)
 	testutil.RunGit(t, sb.SourcePath, "commit", "--allow-empty", "-m", "initial")
 }
+
+func TestCommit_LeavesLeftoverFolderOut(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	initGitOnly(t, sb)
+	sb.CreateSkill("fresh", map[string]string{"SKILL.md": "# Fresh"})
+	sb.CreateSkill(".skillshare-notes.old.dnrfdebdvb94", map[string]string{"SKILL.md": "# Old"})
+
+	sb.RunCLI("commit").AssertSuccess(t)
+
+	if got := testutil.RunGit(t, sb.SourcePath, "ls-files"); got != "fresh/SKILL.md" {
+		t.Errorf("committed %q, want only the new skill", got)
+	}
+}

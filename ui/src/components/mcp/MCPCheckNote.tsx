@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Check, Info, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Check, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { MCPCheckReport } from '../../api/mcpCheck';
 import Button from '../Button';
 import { formatRelativeTime, useI18n, plural } from '../../i18n';
 import { describeError } from './mcpView';
+import { InfoTip } from './ProjectSectionHead';
 import { problemsByServer, serversFor } from './useMCPCheck';
 
 interface Props {
@@ -46,30 +47,33 @@ export default function MCPCheckNote({ report, checkedAt, error, running, onRun,
     now - checkedAt < 60_000
       ? t('mcp.check.justNow')
       : t('mcp.check.checkedAt', { time: formatRelativeTime(checkedAt, locale) });
+  const details = [
+    errors > 0 && t('mcp.check.tag.error', { count: errors }),
+    warnings > 0 && t('mcp.check.tag.warning', { count: warnings }),
+    checked,
+  ].filter(Boolean);
+  // Red is for errors; warnings alone leave every server usable.
+  const tone = errors > 0 ? 'bad' : count > 0 ? 'warn' : 'inf';
   return (
-    <div className={`ss-note ${count > 0 ? 'bad' : 'inf'} !items-center`}>
+    <div className={`ss-note ${tone} !items-center !py-2`}>
       {count > 0 ? (
         <TriangleAlert size={16} className="!mt-0" />
       ) : (
         <Check size={16} className="!mt-0" />
       )}
-      <div className="min-w-0 flex-1">
-        <div>
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <span className="min-w-0">
           <b>
             {count > 0
               ? t(plural('mcp.check.problems', count), { count })
               : t(plural('mcp.check.allGood', total), { count: total })}
           </b>
-          <span className="opacity-70">
-            {' '}
-            · {count > 0 && <>{t('mcp.check.counts', { errors, warnings })} · </>}
-            {checked}
-          </span>
-        </div>
-        <div className="mt-[3px] flex items-center gap-1.5 text-xs opacity-70">
-          <Info size={13} className="shrink-0" />
-          {t('mcp.check.envNote')}
-        </div>
+          <span className="opacity-70"> · {details.join(' · ')}</span>
+        </span>
+        {/* Playful's dark note is a light fill, so the icon takes the note's own text colour. */}
+        <span className="flex shrink-0 opacity-70 [&_button]:!text-inherit [&_svg]:!text-inherit">
+          <InfoTip hint={t('mcp.check.envNote')} />
+        </span>
       </div>
       <Button size="sm" variant="secondary" disabled={running} onClick={onRun}>
         <RefreshCw size={14} />

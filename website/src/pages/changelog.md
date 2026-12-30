@@ -9,6 +9,204 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.38.10] - 2026-12-27
+
+### Behavior Changes
+
+#### Check before you update
+
+- **A later `.skillignore` rule wins** — an earlier line such as `!draft-keep` no longer brings back a skill that a later folder rule such as `archive/` hides. The next sync removes such a skill from your tools. Put the `!` line after the folder rule to keep it. (#2100)
+- **`update --all` includes local folder installs** — a folder installed with several skills was skipped before. It is now replaced from its source, which overwrites edits you made to its files. (#1639)
+- **`trash --all empty` deletes agents too** — it emptied only skills before. (#2134)
+- **`--exclude` covers nested skills** — a skill inside another one is now left out as well. (#2103)
+- **"Connect all" keeps your instruction files** — the dashboard adds the shared content as a block at the top of a tool's own file instead of replacing the file with a link. Run a sync after you change the shared file. (#2125)
+- **Project `unlink` forgets install records** — linking the same folder again leaves its skills unmanaged, so `update` skips them. `trash restore <name>` brings the link back with its records. (#1641)
+
+#### Run once if it applies to you
+
+- **`skillshare sync agents --force`** — if an agent in a target was copied before v0.23.1, or a project agent is itself a link that you now point elsewhere. Sync cannot tell these from your own files, so it keeps them. (#2145)
+- **`skillshare sync extras --force`** — if you moved an extras source and the old folder still exists. (#2152)
+- **`skillshare hub index`** — if your hub lists skills in a folder with a dot in its name, such as `team.one/guide`. (#1509)
+- **Add the hub again** — if you added one in the dashboard with a relative path. (#2148)
+
+#### More commands exit 1
+
+- **Updates** — `update` exits 1 when any skill fails, and `update --dry-run` when a local source is gone. Updating a folder by name is refused when you added a skill to it, also with `--force`. (#1647, #2172, #2158)
+- **Installs** — a local folder without skills is refused, also with `--force`. `install --update --name` over a skill that came from elsewhere needs `--force`. A preview of an install from config exits 1 when every skill would be refused. (#2157, #2117, #2111)
+- **Removing a target or project** — `target remove`, `project remove` and `project edit` stop when a skills source is missing or empty. `--force` removes anyway. (#1706, #2121, #2124)
+- **Projects in use** — a command that changes install records waits for another one to finish, and gives up after about a minute without changing anything. (#1744, #2137)
+- **Others** — `commit` and `push` during an unresolved merge, `log` filters without a value, and `ui --port` with an invalid number. (#1503, #2107, #2126)
+
+### New Features
+
+#### Shared memory
+
+- **Search shared memory and hand off a task** — find the relevant passages, prepare a brief within a budget, and preview a handoff before saving it. `extras memory doctor` checks the selected scope. See [Sharing memory](https://skillshare.runkids.cc/docs/how-to/daily-tasks/sharing-memory). (#2125)
+
+```bash
+skillshare extras memory recall "build cache" -p
+skillshare extras memory brief --query "build cache" --budget 2000 -p
+skillshare extras memory handoff build-fix --from "$HOME/task.md" -p
+```
+
+#### Installation and integrations
+
+- **Select from a local collection** — `skillshare install ./collection -s pdf -a tutor` installs just the named skill and agent. Without a selector, a local folder still installs as a unit. (#2142)
+- **Sync skills to WorkBuddy** — use the `workbuddy` target for `~/.workbuddy/skills` globally or `.workbuddy/skills` in a project. (#1522)
+
+#### Audit and plugin cleanup
+
+- **Review individual audit findings** — accept a single finding in the dashboard. If you maintain your own rules, Settings also lets you switch off all built-in regex rules, including future additions. Check the current setting with `skillshare audit rules builtin`. (#2163, #2140, #2149)
+- **Clean up unused plugins** — `skillshare plugin prune --dry-run -g` previews which copies would move to trash. Other projects may still use older versions. (#2147)
+
+### Bug Fixes
+
+#### Protect local work
+
+- **Empty sources** — when a source folder is empty, sync keeps the corresponding skills, agents and extras in place. If a drive is offline, reconnect it before removing the target. Removing one of two targets that share a skills folder leaves the other connected. (#2127, #2132, #2121, #2124, #1544)
+- **Removing a target** — a linked skill is copied back in full. If a copy or an unlink fails, the target and its links stay, and a skill in your source is no longer emptied. (#1706, #2099)
+- **Files and links** — ordinary sync keeps user-created agent files and extras links. Pruning skips links that replaced managed copies. Detaching a copied extra preserves an identical file that was already there. Switching out of append or prepend mode removes the managed block. An agent converter still replaces a file that has its output's name. (#2145, #2152, #1687, #1567, #1628)
+- **Initialization and moves** — `init` only replaces identical copies that will get a link. `move` checks target names after ignore rules change and refuses destinations reserved by another project skill, even with `--force`. (#1569, #1591, #1702)
+- **Collect** — a skill group is never replaced, even with `--force`, and unedited copies are skipped after a switch to merge mode. (#1653, #1671)
+- **Folder updates** — bulk updates include local folder installs and skip changed packs that would lose skills. A named update protects local additions. Installing over a folder that contains another independent install is refused. (#1639, #2158, #2171, #1640)
+- **Recovery** — removals in the same second get separate trash entries. Dashboard trash actions check the selected version. `trash --all` includes agents. Restore stages the backup before moving the original target aside and handles agent-only backups. (#1565, #2171, #1598, #2134, #2072, #2092)
+- **Git** — `push` stops for unresolved conflicts or a moved source that would commit deletions. Untracked `.skillignore.local` and `.agentignore.local` stay out of commits. `doctor` warns about nested repositories. (#1503, #1721, #2084, #2113)
+- **Extras folders** — `sync extras` leaves an old folder where it is when something else in your config uses it. A broken link at a target is reported instead of deleted. In copy mode, a link to a folder no longer stops the sync. (#2136, #2110, #2066)
+- **Projects** — converting targets into a project is refused when a folder would lose or gain skills. Removing a renamed project restores your original files. `project add --scan` leaves submodules out. (#2079, #1625, #2069)
+
+#### Check and update the intended item
+
+- **Linked checkouts** — `check dev` and `update dev` work when you linked a Git checkout with `--name dev --enable`. The exact name wins over `_dev`. Bulk update still skips the checkout. A clean linked branch without a matching origin branch reports `local` and allows a scheduled check to succeed. A failed fetch still reports an error. (#2170, #1698)
+- **Local sources** — a skill installed through a directory symlink no longer reports an update immediately after install. In a project, equivalent paths to the same source keep the installed alias when updating in the same group. (#1668, #1729)
+- **Project installs** — an install follows a skill moved by a teammate and respects a removed declaration. Concurrent installs preserve both records. The dashboard updates the project lock after a source or version change. (#2120, #2080, #1744, #2104, #2076)
+- **Failed installs** — a skill that could not be installed stays listed and is tried again. `uninstall` removes it if you no longer want it. (#2106)
+- **Names and options** — `install <name> --update` finds an installed skill by its name or path. `--skill` is applied before `--exclude` and `--name`, and `--into` accepts a trailing slash. A conflict no longer suggests a command that replaces another skill. (#2077, #2103, #2105, #1727)
+- **Sources** — GitLab, Azure, CNB and Gitea hosts from your config match with a port. Git errors are recognized in every system language. Tracked repositories with old metadata files update again. (#2102, #2122, #2052)
+- **Kinds stay apart** — `--kind agent` with a skill's name is refused, and `backup agents --delete` in a project deletes the project's snapshot. Edited skills that a plugin released are no longer overwritten by `update --all`. (#1501, #1502, #1604)
+- **Uninstall and unlink** — a folder and its named child move to trash just once. A batch skips linked roots. Use `skillshare unlink dev` to remove the link `_dev` if no exact entry exists. Reusing a link name no longer gives the new folder the previous project's install records. (#1651, #2156, #2150, #1641)
+- **Targets in a skill** — `targets: [cursor]` no longer reaches Muse in a global sync, where the two use different folders. Dashboard changes to an installed skill's targets survive an update. (#1622, #2167)
+- **Agent names** — uninstall prefers a typed path over an identical flattened name. If a frontmatter alias is ambiguous, enable and disable list the paths before making changes. Check and update now select the same agents. (#1597, #1664, #1659)
+- **Automation** — batch updates report all failed skills and exit 1 on failure. `status` reports missing expected skills. `list` distinguishes an unchecked checkout from one that is current, and sorts by the full install time. `update agents` lists what it skipped. (#1647, #1632, #2112, #2115, #2095)
+
+#### Configuration and integrations
+
+- **Global paths** — the CLI saves relative target paths against the current directory. Use absolute paths or `~/` in the dashboard. Quoted home paths in extras sources expand correctly. (#1656, #2173)
+- **Symlink mode** — agents switched to symlink mode get their link, and `diff` reports a pending switch. `doctor` warns when two targets share a folder through a link. (#2083, #2081, #2063)
+- **Moves and Git** — `move` updates a `.skillignore` that is a link. `push` finds new files whatever Git is set to show. The dashboard removes the ignore line of an uninstalled project skill. (#2067, #2071, #2075)
+- **Setup and checks** — `init --source` saves a full path. Removing a filter that does not exist gives a warning. `doctor` and `check -p` report an unreadable `skills.lock.json`. `extras list` shows the right status for converted files. (#2078, #2094, #2116, #1747)
+- **Audit** — help text such as `<id>:<prompt>` is no longer flagged. A rule change that has no effect is refused, and rule changes appear in the log. (#2144, #2056, #2123)
+- **Dashboard** — the Config page refuses to overwrite newer changes. Keyboard focus stays in an open dialog and returns to its trigger when closed. (#1631, #2169, #2159)
+- **MCP and hooks** — replacing a named MCP import keeps existing targets unless explicitly changed. MCP JSON stays valid on errors. Hook imports record adopted registrations and warn when removal moves trusted Codex hooks. (#2128, #2097, #2154, #2068)
+- **MCP servers and Codex agents** — `mcp check --live` works with servers that exit on an unknown first request. Changing one server or audit rule keeps your comments. Agents converted for Codex leave out Claude model names. (#2114, #2082, #2101)
+- **Hub and plugins** — global hubs remember local paths across directory changes. Named plugin checks and updates respect the requested target. (#1504, #2148, #1509, #1752)
+
+### Performance
+
+- **Install from config** — batch install records to reduce repeated writes when setting up a project with many skills. (#1771)
+- **Large collections** — audits read each metadata file once, bulk uninstalls no longer measure the whole trash, and pruning copies indexes the source once. (#2098, #2118, #2146)
+
+## [0.38.9] - 2026-12-23
+
+### New Features
+
+- **See which projects override a global MCP server** — the dashboard's MCP page counts the projects that change Pi's tool exposure for a global server, lists what each one changes and links to that project's **MCP** tab. Before, you had to open each project. See [Override a global server](https://skillshare.runkids.cc/docs/reference/commands/mcp#override-a-global-server). Refs: #1416, #1417.
+
+### Bug Fixes
+
+#### Commands stop instead of guessing
+
+- **Commands refuse options they do not know** — a mistyped `--dryrun` was skipped, so `push`, `sync`, `pull`, `commit`, `collect`, `backup`, `restore`, `target` and others ran for real. `audit rules reset`, `log --clear`, `hub remove`, `tui` and `completion --install` did the same with `--dry-run`, which they do not have. They now stop with `unknown option` or `unexpected argument` before anything is written. So does an extra name, such as `sync claude`, which synced every target, and an option without its value, such as `restore claude --from`. A script that passes such an argument now fails. See [Common errors](https://skillshare.runkids.cc/docs/troubleshooting/common-errors#unknown-option). Refs: #1619, #1946, #2012, #2043.
+- **`log --clear` refuses filters** — `log --clear --cmd sync` looked as if it removed only the sync entries, but emptied the whole log. `--clear` with `--cmd`, `--status` or `--since` is now an error, and so are an unknown `--status` and an invalid `--tail`. Refs: #1758, #2044.
+- **Nested Git repositories stop `commit` and `push` in every scope** — a skill you had cloned by hand was pushed as an empty folder while `push` reported success. Both commands now stop and say how to disable the nested repository, and the dashboard can do it for you. Submodules listed in `.gitmodules` are left alone. See [Common errors](https://skillshare.runkids.cc/docs/troubleshooting/common-errors). Refs: #1514, #1574.
+
+#### Sync
+
+- **`sync --force` stops when a backup fails** — it replaced local files even when it could not back them up, and still exited 0. A target whose backup failed now stays unchanged and is reported as failed, the other targets still sync, and the command exits non-zero. Skill targets in a project are never backed up, so `--force` still replaces local files there. Refs: #1987, #2022.
+- **`sync --force --json` makes a backup** — with `--json`, local files were replaced without the backup that text output makes. The same backup is now made, also for agents, and a failed one is listed in `warnings`. Refs: #1458, #1508.
+- **A sync keeps all of its own backups** — when backing up took longer than a second, the size limit could delete the first backups of a run before `--force` replaced those files. All target backups of one sync now share one snapshot. Refs: #2089.
+- **Switching to symlink mode keeps your edits** — it silently dropped files you had edited in the target. `sync` now stops before changing anything and names them. Copy your edits into the source, or run `sync --force` to keep the source's version. See [Changing mode](https://skillshare.runkids.cc/docs/understand/sync-modes#changing-mode). Refs: #1496, #1519, #1524.
+- **Leaving symlink mode takes effect for agents and extras** — their target stayed linked to the whole source folder, so include and exclude filters did nothing. The next `sync` now replaces the link with a real folder, and the preview shows the same result. Refs: #1441, #1542, #1601, #1884.
+- **Sync refuses a target that is the source itself** — when the source was a link to a tool's own folder, or one folder was inside the other in symlink mode, `sync` or `init` could delete the only copy of your files. That target now stays unchanged, and the message says how to separate the two folders. Refs: #1526, #1535.
+- **ForgeCode keeps its settings** — syncing created `~/forge`, and ForgeCode then used that folder instead of `~/.forge`, so your settings, provider and skills seemed to be gone. Skillshare now uses `~/.forge`, and `~/forge` only if it already exists. If this happened to you, nothing was deleted: follow [these steps](https://skillshare.runkids.cc/docs/troubleshooting/common-errors#forge-lost-settings). Refs: #1541, #1560.
+- **Copy mode recovers from a failed copy** — one failed copy could leave half a skill in the target, and later syncs took it and the skills copied before it for your own. A skill is now put in place only after a complete copy. Refs: #1970, #2050.
+- **Copy mode notices deleted and renamed files** — such a change could go unnoticed, so the old file stayed in the target. Refs: #1431, #1530.
+- **Your own agent file stays when a conversion fails** — if a target's `extension` failed for an agent, `sync` deleted the file at that place, also when you had written it yourself. It now removes only what `sync` made. Refs: #1474, #1510.
+- **Leftover folders of an interrupted install are ignored** — a hidden `.skillshare-*` folder in the source was synced as a skill, and committed and pushed. Sync and Git commands now ignore it, and `skillshare doctor` lists it with a command to clean it up. Refs: #1531, #1937.
+- **Git exclusion lists only what sync delivered** — with `git_exclude` on, your own extras file with the same content as the source, or the extras of another registered project inside the folder, were hidden from `git status` too. Refs: #1489, #1556, #1587.
+- **Smaller sync fixes** — `sync --json` gives the reason in `error` when it stops early, `sync agents --dry-run` creates no folders, and the context estimate counts disabled skills that a symlink target still exposes. Refs: #1453, #1482, #1490, #1558, #1630, #1685.
+
+#### Extras and collect
+
+- **`sync extras --force` keeps the file it replaces** — a local rule or command with the name of a synced one was replaced without a copy. The old file now goes into the [file history](https://skillshare.runkids.cc/docs/reference/commands/backup#file-history), where `skillshare backup files` lists and restores it. Refs: #2024, #2047.
+- **`extras remove --prune` cleans up any extra** — it worked only in a project, so synced files stayed in the targets. It now removes the links and copies that sync made. Your own files and edited copies stay, and the command names them. See [extras remove](https://skillshare.runkids.cc/docs/reference/commands/extras#extras-remove). Refs: #1624, #1978.
+- **`sync extras` shows files it skipped** — when some files in a folder synced, the result hid the ones that need `--force`. Excluded hidden files such as `.editorconfig` now also leave the target. Refs: #1462, #1627, #1709, #1982.
+- **A failed `collect` leaves the source as it was** — a copy that failed partway left half a skill in the source, and with `--force` the old one could be lost. The source now changes only after a complete copy. `collect` exits 1 when a target cannot be read or a copy fails, and `--json` names them in `scan_errors` and `failed`. Refs: #1487, #1497, #1523.
+- **`collect` leaves disabled skills and agents alone** — one you had disabled was collected again, and `--force` replaced the source's version with it. `diff` and the dashboard no longer offer it either. Refs: #1446, #1590, #2086, #2091.
+
+#### Update and install
+
+- **`update --force` keeps your commits in a tracked repo** — it moved the repo to upstream and dropped commits you had made there, in every repo with `--all`. It now discards only uncommitted changes and merges upstream into your commits. If both changed the same lines, nothing changes and the command names the files. Refs: #1498, #1520.
+- **Updating several skills by name keeps your edits** — in global mode, `update a b` or a glob overwrote skills you had edited and ignored `--merge`. Edited skills are now skipped until you add `--merge` or `--force`. Refs: #2026.
+- **`update` changes only the skill or agent it installed** — a skill you wrote could be overwritten when an installed one had the same name, a skill deleted upstream could be replaced by another with its name, and two agents with the same file name could get each other's text. Refs: #1486, #1606, #1637, #1941, #2001, #2020.
+- **A tracked folder that upstream removed is kept** — `update` reported success, and the next sync removed those skills from your agents. The update is now refused, and the message says how to track the new folder. Refs: #2003, #2053.
+- **The preview of `update --all` shows what would be skipped** — it said `would reinstall` for every skill, also those with local edits. With `--json`, names that could not be used are now listed in `warnings`. Refs: #1432, #1626, #1636, #2007.
+- **`install -p` keeps your own work** — when the lockfile pointed to another commit, it replaced skills you had edited, reset tracked repos with your own commits, and replaced a skill you wrote that had the name of a remote one. These are now left alone and reported with the reason. `--force` replaces them. Refs: #1512, #1568, #1586, #1919, #1947.
+- **Unreadable install records are kept** — if `.metadata.json` could not be read, for example because of leftover conflict markers, `install` replaced it and lost the records of every other skill. Commands now stop and name the file. An old `registry.yaml` is deleted only after its records are moved. Refs: #1644, #1718, #1974, #2019, #2021, #2065.
+- **Whole-repository skills stay plain folders** — updating such a skill by name left a `.git` folder in it, so a push sent an empty folder. `install -p --force` now also replaces local edits in such a skill. Refs: #2064.
+- **Search installs the skill you picked** — with several results from one repository, another skill with the same name could be installed instead. Refs: #1620, #1788.
+- **`install -p --frozen` names a missing local source** — it was reported as a lockfile mismatch. Refs: #1472, #1661.
+
+#### Init and pull
+
+- **Connecting a repo keeps the files it replaces** — `init --remote` overwrote local skills that the repo also had, without naming them. They are now copied to the trash first, and other replaced files go to the file history. If a copy cannot be made, nothing is pulled. See [init](https://skillshare.runkids.cc/docs/reference/commands/init). Refs: #1815, #2023.
+- **A failed import leaves no partial skill** — if copying a skill failed halfway during `init`, the suggested `sync --force` replaced your complete skill with the half. A skill is now copied whole or not at all. Refs: #1988, #2051.
+- **Several pulls at once no longer undo each other** — when several terminals ran `skillshare pull` at startup, one could put updated files back to their old version. Pulls now wait for each other, for up to a minute. Refs: #1715, #2057.
+- **`pull` keeps accepted findings and target choices** — when both machines had changed `.metadata.json`, the merge dropped the ones made on this machine. Refs: #1931, #2054.
+- **The "Git root mismatch" error no longer suggests moving `.git`** — following that advice made the next `push` delete or move files on the remote. The error now says to set `git_root` back. Refs: #1515, #1577.
+
+#### Backup and trash
+
+- **Backups keep the links you made** — a target backup left out every link, so restoring it deleted links you had made yourself. Links that do not lead into your source are now saved as links. The files they lead to are not copied. Refs: #1889, #2046.
+- **The newest backup is always kept** — after more than 30 days without a new backup, cleanup deleted the only one left. A target that holds only links no longer gets an empty backup that could push out a real one. Refs: #1463, #1614, #1976, #2045.
+- **`backup --all` includes agents** — it saved only skills. If one kind fails, the other is still saved. Refs: #1493.
+- **Backup and restore failures are reported** — `backup` exited 0 when a target could not be backed up, and `restore agents --dry-run` said "Would restore" when there was no backup. Each now names the problem and exits with an error. Thanks to @MFTTT11. Refs: #1447, #1451, #1470, #1485, #1555, #1559.
+- **`restore --all` restores agents and respects the project** — it restored only skills, and with `-p` it changed your global skills instead of the project's agents. Now `-p` restores only the project's agents, and `-g` restores skills and agents. If a target is named like another target's agent backup, such as `claude-agents`, `restore agents claude` stops with an error, because the two backups cannot be told apart. Refs: #1451, #1564.
+- **The restore screen says that edits are not compared** — it showed "Same skills as the target now", although a restore could replace an edit. Refs: #2031, #2062.
+- **Trash keeps items for the full 7 days** — trash times were read as UTC, so west of UTC items were deleted for good too early. Refs: #1984, #2048.
+- **The trash screen keeps to the kind you opened** — after any action, a list opened for skills also showed agents, and emptying the trash deleted them for good. Refs: #1814, #2059.
+- **Undo works in more cases** — a skill from a group whose name ends in a date and time could be deleted for good. `trash restore` now also puts back the `.gitignore` line of a tracked repository. Refs: #1464, #1529, #1658, #2070.
+- **Uninstalling a folder checks the repositories inside it** — uninstalling a folder above a tracked repository, or using `--all`, moved uncommitted work to the trash without a warning. The folder is now refused until you add `--force`. Refs: #1475, #1528, #1895.
+- **Uninstalling a group removes local folders installed into it** — their install record stayed, so the next install brought them back. `removed` in `--json` now names the folder instead of each skill. Refs: #1455, #1633.
+
+#### Hooks, plugins and audit
+
+- **`hooks sync --replace` keeps your own hooks** — it could delete a hook you wrote, or a command you added to the same group. It now replaces only a hook that runs the managed command. A group that also holds your command stays a conflict until you move that command to a group of its own. See [hooks](https://skillshare.runkids.cc/docs/reference/commands/hooks). Refs: #1954, #1972, #2058.
+- **Copilot hook files with repeated keys are left alone** — Skillshare could miss a hook you had added there and delete the whole file. Such a file is now refused. Refs: #2042.
+- **Codex plugin syncs no longer wait for the whole catalog** — downloading Codex's full plugin catalog could pass the 3-minute limit, so `plugin sync` failed again and again. Adding, syncing, checking, updating and removing now skip it, except for plugins from `openai-curated-remote` or when Codex cannot list its marketplaces one at a time. Thanks to @bellini666 for the report. Refs: #2087, #2088.
+- **Audit reports say what was not scanned** — when a scan failed, the Markdown report said `CLEAN` and the SARIF file had no error. Every format now names what was not scanned and why, and the risk is `unknown`. The exit code is still `2`. Refs: #1810, #2055.
+- **The audit finds more kinds of secrets** — GitHub OAuth, user and refresh tokens, temporary AWS keys, and more private key formats are now HIGH, so they warn at the default threshold and block under `strict`. Refs: #1419, #1421.
+
+#### Dashboard
+
+- **Ctrl+S and Cmd+S save in the skill editor** — the shortcut also opened the Sync page, and the edit was gone. It now opens the save dialog. Refs: #1699, #1787.
+- **The dashboard is readable in a narrow window** — names in lists disappeared, buttons left their boxes and editors shrank to a thin strip. The wide layout is unchanged. Refs: #1423, #1425, #1427, #1429, #1507.
+- **A new target in a project keeps its folder** — only its name was saved, so a known tool got its default folder instead of yours, and an unknown one broke `status -p`. A target added before needs its folder set again. Refs: #1981, #2061.
+- **Settings and Log show when they cannot load** — Settings showed the defaults as if they were your saved values, and Log said there were no entries. Refs: #1673, #2016.
+
+#### Other fixes
+
+- **A failed save keeps your config** — if saving `config.yaml` stopped part way, for example on a full disk, the file was left empty or cut off. The old file now stays until the new one is complete. Refs: #1971, #2018.
+- **Two saves of one memory note no longer overwrite each other** — the second save now reports a conflict. Refs: #1450, #1599.
+- **Rescanning leaves projects with their own config alone** — `project add --scan --sync` replaced the skills of a registered checkout that had since got its own project config. Refs: #1489, #1621.
+- **Moving skills keeps them enabled or disabled** — moving a disabled skill to the top of the source also disabled others with its name, and moving a folder could enable skills inside it. When several skills would land in one place, every one of them is now refused. `move` also no longer refuses targets that get symlink mode from the global default. Refs: #1430, #1443, #1516, #1527, #1563.
+- **Output to `/dev/null` no longer opens a full-screen view** — `skillshare audit >/dev/null` waited forever in a terminal, and in a script it exited `2` although all skills were clean. Refs: #1849, #2060.
+- **Lists and log show the right entries** — skills installed from a local folder are listed as local, local agents are counted on targets with an agents extension, and `init -p` and `new` appear in the log. Refs: #1441, #1448, #1600, #1611, #1616.
+
+### Performance
+
+- **The Context page opens at once** — it shows your skills with the last counts and updates them when the session logs are read. Refs: #1525.
+- **Faster with many skills and agents** — `list`, `check`, `update`, `diff`, `enable` and `disable` no longer read or write the same files again for every name. Refs: #1437, #1449, #1478, #1518, #1533, #1536, #1537.
+
 ## [0.38.8] - 2026-12-20
 
 ### New Features

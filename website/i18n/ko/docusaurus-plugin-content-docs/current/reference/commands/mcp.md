@@ -47,7 +47,7 @@ skillshare sync --all
 | `--file PATH` | 네이티브 JSON/JSONC, TOML 또는 Goose/Hermes YAML; `.toml`은 기본적으로 Codex로 처리되며, 다른 형식은 MCP 섹션에서 감지됨; 명시적인 방언을 지정하려면 `--from` 사용 |
 | `--sync` | 저장 후 동기화; noninteractive add/import/remove는 그렇지 않으면 저장만 함 |
 | `--keep-files` | `remove`와 함께 사용: 서버 관리를 멈추고 Agent 항목은 그대로 둡니다. `--sync`와 함께 쓸 수 없습니다. [아래](#stop-managing-a-server) 참고 |
-| `--replace` | add/import 중 기존 source 정의를 명시적으로 교체; import 시 가져온 client의 항목이 다르면 이것도 다시 작성 |
+| `--replace` | add/import 시 기존 정의를 바꿉니다. 가져온 클라이언트는 대상으로 선택된 경우에만 다시 씁니다. |
 | `--dry-run`, `-n` | 저장하거나 네이티브 구성을 작성하지 않고 미리보기 |
 | `--json` | 구조화된 출력; sync/preview 보고서에는 이름, 경로, 작업만 포함되며 서버 값은 포함되지 않음 |
 | `--no-dns` | `check`와 함께 사용: 원격 서버의 호스트 조회를 건너뜀. [아래](#check-servers-before-an-agent-starts-them) 참고 |
@@ -63,6 +63,8 @@ skillshare sync --all
 | `--replace-entry TARGET:SERVER` | `sync mcp`와 함께 사용: 그 Agent에서 해당 서버와 충돌하는 항목을 백업 후 source 정의로 교체하며, 충돌하는 모든 `mcp.projects` root에 적용. 반복 지정 가능. [아래](#take-over-an-entry-an-agent-already-has) 참고 |
 | `--global`, `-g` | global Skillshare 구성 사용 |
 | `--project`, `-p` | project Skillshare 구성 사용 |
+
+이름을 지정한 `mcp import --replace`는 명시한 `--target`을 우선합니다. 생략하면 `[]`를 포함한 기존 목록을 유지합니다. 목록이 없으면 기본값이나 공유 프로젝트 설정을 따르고 둘 다 없을 때만 `--from`을 사용합니다.
 
 서브커맨드 없이 실행하면 `mcp`는 대화형 터미널에서 검색 가능한 관리자를 열거나,
 noninteractive mode에서는 상태를 출력합니다. 이름 없이 noninteractive import를 실행하면
@@ -96,6 +98,8 @@ noninteractive mode에서는 상태를 출력합니다. 이름 없이 noninterac
 Add, edit, remove, import는 **Save and sync** 또는 **Save only** 전에 미리보기를
 표시합니다. Remove는 `--keep-files`와 같은 **Stop managing**도 제공합니다. Escape를 누르면 대기 중인 초안이 취소됩니다. Restore는 Agent 항목에 대한
 변경 사항을 미리보고 확인하지만, source 정의는 다시 작성하지 않습니다.
+
+여러 서버가 삭제된 계정을 참조하면 `mcp edit` 또는 `mcp remove`로 하나씩 수정하세요. 마지막 참조를 수정하면 **Save and sync**를 선택할 수 있습니다.
 
 서버 이름 없이 import하면 여러 항목을 선택할 수 있습니다. 유효하지 않은 후보는 건너뛰며, `--replace`를 지정하지 않는 한 기존 source 이름은
 건너뜁니다. 배치 전체에 대해 호환되는 하나의 수신 client 집합을 선택하세요. 전체 배치는
@@ -200,11 +204,11 @@ skillshare mcp edit docs --target claude   # 다시 되돌리기
   해당 목록도 비어 있으면 거부됩니다. 대시보드에서
   서버 행을 펼쳐 **기본 대상으로 되돌리기**를 누르면 직접 고른 목록(비어 있어도)이 제거됩니다. 따를 기본값이 있을 때만 표시되며,
   선택한 프로젝트에서만 로드되는 서버는 각 프로젝트의 대상을 따르므로 표시되지 않습니다. 편집 대화상자에서는 **Target** 옆에
-  **기본값 사용** 또는 **사용자 지정**이 표시되고 같은 링크가 있습니다. 행, 대화상자 또는 Agent의 **MCP** 탭이 열려 있는 동안에는
+  **기본 대상 사용** 또는 **사용자 지정**이 표시되고 같은 링크가 있습니다. 행, 대화상자 또는 Agent의 **MCP** 탭이 열려 있는 동안에는
   기본값을 따르는 서버의 Agent 체크를 해제했다가 다시 체크해도 계속 기본값을 따릅니다.
 - `none`은 client와 함께 지정할 수 없습니다.
 - 터미널 선택 메뉴에서는 client를 선택하지 않은 채로 확인하세요. 대시보드에서는 모든
-  client의 체크를 해제하세요. 서버에 **Agent에 동기화 안 함** 태그가 붙습니다.
+  client의 체크를 해제하세요. 서버 이름 아래에 **어떤 Agent에도 동기화되지 않음**이 표시됩니다.
 - project의 서버와 `mcp.projects` 아래의 서버에도 동일하게 동작합니다.
 - `disabled` 항목은 어딘가에서 서버를 꺼야 하므로 여전히 최소 하나의 client가
   필요합니다.
@@ -257,7 +261,7 @@ JSON 항목은 파일 자체의 들여쓰기에 맞춰 필드마다 한 줄씩 �
 소유하지 않는 항목과 사람이 직접 서식을 지정한 항목은 레이아웃이 유지됩니다.
 
 대시보드는 현재 scope와 호스트 플랫폼에서 사용 가능한 대상만 제공합니다. 각 서버는
-한 행이며, 오른쪽의 카운트 버튼에 전달될 client의 로고가 표시됩니다. 이 버튼은 해당 서버의 전체 client 목록을 엽니다. 기본값을 따르는 서버는 카운트 대신 **기본값 사용**을 표시합니다. Global 전용
+한 행이며, 오른쪽의 카운트 버튼에 전달될 client의 로고가 표시됩니다. 이 버튼은 해당 서버의 전체 client 목록을 엽니다. **기본 대상**을 따르는 서버는 이름 아래에 그렇게 표시됩니다. Global 전용
 client는 project mode에서 선택할 수 없습니다. 오른쪽의 **Sync** 박스는 아직 작성되지
 않은 변경 사항을 나열합니다: client를 체크하면 source만 편집됩니다. **Sync MCP**는 그
 변경 사항을 나열하고, 확인하면 MCP 설정 파일만 작성하며 각 파일의 백업을 남깁니다. 같은 박스의 구분선 아래에서는 서버가 있으면
@@ -296,8 +300,7 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
 - Claude Desktop 파일 동기화는 macOS와 Windows에서 **stdio만** 지원합니다.
   디렉터리는 macOS에서 `~/Library/Application Support/Claude`, Windows에서
   `%APPDATA%/Claude`입니다. 원격 커넥터는 애플리케이션에서 구성하세요.
-- Cline은 기본 VS Code Stable 프로필을 대상으로 하며, Cline CLI나 다른 IDE는
-  대상이 아닙니다.
+- Skillshare가 Cline의 공유 설정 파일에 기록하면 `cline`에 동기화한 서버를 Cline CLI에서도 사용할 수 있습니다. 기존 VS Code 설정 파일에 대해서는 아래 Cline 설명을 참조하세요. 다른 IDE의 별도 Cline 프로필은 대상이 아닙니다.
 - Copilot CLI 항목에는 `tools`가 작성됩니다: [도구 정책](#tool-policy)이 허용하는
   정확한 도구 이름이며, 그렇지 않으면 `["*"]`입니다. import는 `tools`를 다시 도구
   정책으로 읽어옵니다. 프로젝트 `.mcp.json`이 존재하면, Copilot이 `.github/mcp.json`보다 그 파일을 먼저
@@ -498,8 +501,7 @@ OpenCode 2는 global 서버를 같은 이름의 project 항목으로 교체하�
 Claude Code는 한 scope에서 전체 서버 항목을 가져오며 필드를 병합하지 않으므로,
 `.mcp.json`의 스위치는 서버를 끄는 대신 대체해 버립니다. Claude Code는 `/mcp` 패널이
 편집하는, `~/.claude.json`에 있는 자체 프로젝트별 off 목록을 유지합니다. Skillshare는
-이 프로젝트의 절대 경로 아래에 이름을 추가하며, `.mcp.json`에는 아무것도 쓰지
-않습니다.
+심볼릭 링크를 해석한 후 기본 저장소 루트에 이름을 추가하며, `.mcp.json`에는 아무것도 쓰지 않습니다. 하위 폴더나 연결된 worktree에서 실행해도 저장소 전체와 모든 worktree에서 서버가 꺼집니다.
 
 ```bash
 skillshare mcp add company-docs --disabled --target claude
@@ -541,6 +543,8 @@ skillshare sync mcp
 프로젝트의 MCP 탭에서는 **MCP 추가** 옆에 있습니다.
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
+
+`mcp.projects`에 나열된 폴더가 없으면 동기화 시 경로와 함께 경고를 표시하고 폴더를 만들지 않고 건너뜁니다. 다른 프로젝트와 전역 항목은 계속 동기화됩니다. 폴더가 원래 경로에 돌아오면 해당 항목의 관리를 재개합니다.
 
 Project mode는 각 프로젝트의 MCP 설정을 해당 프로젝트의 `.skillshare/config.yaml`에
 보관하며, 그 폴더 안에서 sync합니다. 모든 프로젝트를 한곳에서 관리하고 싶다면,
@@ -740,9 +744,9 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
   **Only in this project**는 해당 프로젝트에만 존재하는 서버를 나열합니다.
 - MCP 페이지에서 서버의 대화상자에는 **Loads in**이 있습니다: **Every project** 또는
   **Chosen projects**. shared 서버가 있으면 목록이 **Global**과 **Only in chosen projects**로 나뉘고, shared 서버의 행에는 **N projects**가 표시됩니다. 그 행을 펼치거나 대화 상자에서 **Chosen projects**를 고르면 `mcp.projects`의 루트마다 체크박스가 나옵니다. **Save**는 체크하거나 해제한 모든 루트의 `use`에서 이름을 한 번에 추가하거나 제거합니다. **Add folder…**는 아직 목록에 없는 루트를 추가하며, 자체 `targets`가 없으므로 `mcp.targets`를 사용합니다. 같은 이름의 서버를 자체적으로 정의한 루트에는 **Has its own**과 그 이름이 표시됩니다. 각 루트의 화살표는 그 프로젝트의 **MCP** 탭을 엽니다. 체크 표시가 저장되거나 취소될 때까지(대화상자에서는 다른 필드도 포함해) 기다립니다.
-- shared 서버를 사용하는 프로젝트는 그 설정 일부를 [override](#override-a-shared-server)할 수 있습니다. MCP 페이지에서 행을 펼치면 그 서버를 쓰는 각 프로젝트의 override가 표시되고, override 없이 Pi의 tool exposure를 상속하면 그 값이 표시됩니다. 각 행에는 **Override** 또는 **Edit override**가 있으며, 행 헤더에는 override 개수가 표시됩니다. 서버 대화상자의 프로젝트 목록도 같은 내용을 버튼 없이 보여 줍니다. 프로젝트의 **MCP** 탭에서는 override한 서버에 **Overridden** 태그가 붙고, 그 아래 한 줄에 프로젝트가 바꾸는 내용이 표시되며, 연필 버튼을 누르면 같은 대화상자가 열립니다. 대화상자는 연결을 읽기 전용으로 보여 주고 Agents, **Pi tool exposure**(Pi만 읽으며 정보 아이콘에도 그렇게 적혀 있습니다), tool policy를 설정할 수 있게 하며, 각각 값을 고르기 전까지는 MCP 페이지를 따릅니다. **Reset to default**는 하나를 되돌립니다. 저장하면 root의 override가 교체되지만, 대화상자에 표시되지 않는 설정(다른 `piOptions`나 `options` 등)은 유지됩니다. shared 서버가 Pi의 `toolExposure`를 설정하면 Pi가 tool policy와 함께 쓰는 것을 거부하므로 도구는 잠깁니다.
+- shared 서버를 사용하는 프로젝트는 그 설정 일부를 [override](#override-a-shared-server)할 수 있습니다. MCP 페이지에서 행을 펼치면 그 서버를 쓰는 각 프로젝트의 override가 표시되고, override 없이 Pi가 도구를 사용하는 방식을 상속하면 그 방식이 표시됩니다. 각 행에는 **Override** 또는 **Edit override**가 있으며, 행 헤더에는 override 개수가 표시됩니다. 서버 대화상자의 프로젝트 목록도 같은 내용을 버튼 없이 보여 줍니다. 프로젝트의 **MCP** 탭에서는 override한 서버에 **Overridden** 태그가 붙고, 그 아래 한 줄에 프로젝트가 바꾸는 내용이 표시되며, 연필 버튼을 누르면 같은 대화상자가 열립니다. 대화상자는 연결을 읽기 전용으로 보여 주고 Agents, **Pi가 이 MCP의 도구를 사용하는 방식**(Pi만 읽으며 정보 아이콘에도 그렇게 적혀 있습니다), tool policy를 설정할 수 있게 하며, 각각 값을 고르기 전까지는 MCP 페이지를 따릅니다. **Reset to default**는 하나를 되돌립니다. 저장하면 root의 override가 교체되지만, 대화상자에 표시되지 않는 설정(다른 `piOptions`나 `options` 등)은 유지됩니다. shared 서버가 Pi의 `toolExposure`를 설정하면 Pi가 tool policy와 함께 쓰는 것을 거부하므로 도구는 잠깁니다.
 - Pi가 프로젝트에서 로드하는 global 서버에도 프로젝트의 **MCP** 탭에 같은 연필 버튼이 있어
-  [Pi exposure override](#override-a-global-server)를 설정할 수 있습니다. 그 대화상자는 **Pi tool exposure**만 제공합니다.
+  [Pi exposure override](#override-a-global-server)를 설정할 수 있습니다. 그 대화상자는 **Pi가 이 MCP의 도구를 사용하는 방식**만 제공합니다.
   MCP 페이지에서는 그 서버의 행에 이런 override 수와 각 프로젝트 및 바꾼 내용이 표시되고, 프로젝트 링크로 그 프로젝트의 **MCP** 탭을 엽니다.
 - 꺼져 있는 서버는 꺼져 있는 Agent의 로고를 표시합니다. 켜져 있는 서버는 로드되는 Agent를 표시하고,
   같은 이름의 프로젝트 서버로 대체되면 아무것도 표시하지 않습니다. 프로젝트의 Agent 중 하나에
@@ -755,7 +759,7 @@ Global mode에서는 대시보드에 **프로젝트** 페이지가 있습니다.
 - 탭의 Sync 박스에 있는 **Sync MCP**는 전체 MCP 계획을 작성하며, 그 변경 사항 중
   몇 개가 이 프로젝트 밖에 있는지 알려줍니다. 프로젝트 페이지 상단의 **Sync project**는
   이 프로젝트의 skill, agent, extras, MCP만 작성합니다.
-- MCP 페이지 하단의 **기본값**은 `mcp.targets`를 편집합니다.
+- MCP 페이지 하단의 **기본 대상**은 `mcp.targets`를 편집합니다.
 - 프로젝트 자체의 Agent 파일에 Skillshare가 관리하지 않는 서버가 있으면, 탭은 목록 위에
   **Import**와 함께 이를 알려줍니다. [아래](#unmanaged-servers) 참고.
 
@@ -795,6 +799,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`, `headers`, `bearerToken`의 `fromEnv` 변수가 설정되지 않았거나 비어 있음 | error |
 | 로컬 서버의 `command`를 `PATH`에서 찾을 수 없음 (앞의 `~/`는 확장됨) | error |
+| 동기화 시 `~/`로 시작하는 `command`가 그대로 기록되어 Claude Code에서 실행할 수 없습니다. 절대 경로나 `PATH`에 있는 명령 이름을 사용하세요 | Claude Code는 error, 다른 Agent는 warning |
 | 로컬 서버가 `npx`, `uvx`, `pipx run`, `docker run`, `podman run`으로 실행하는 패키지에 정확한 버전이 없음(없음, `latest`, `next` 같은 dist-tag, `^1.2` 같은 범위, `==1.*` 와일드카드. npx의 각 `--package`와 uvx `--with` 포함), 또는 이미지에 태그가 없거나 `latest`임 | warning |
 | 로컬 서버의 이미지에 tag는 있지만 `@sha256:` digest가 없어 tag가 바뀔 수 있음 | info |
 | 원격 서버의 호스트가 DNS로 조회되지 않음 (제한 3초, `--no-dns`로 건너뜀) | warning |
@@ -849,6 +854,7 @@ warning으로는 실패하지 않습니다. 알 수 없는 서버 이름은 erro
 `check`는 `env`, `command`, `pin`, `url`, `dns`, `client-rule`, `sync`, `targets`,
 `tools`, `tool-change`, `live` 중 하나입니다.
 `target`은 Agent 또는 계정을 나타내며, 결과가 서버 자체에 관한 것이면 비어 있습니다.
+`~/`로 시작하는 명령에 대한 진단에는 `subject`가 없습니다.
 `subject`는 `env`, `command`, `pin`, `dns` 결과에서 변수, 명령, 패키지, 이미지, 호스트를 나타내고, 성공한 `live` 프로브에서는
 서버가 보고한 이름을, `live` 로그인 warning에서는 resource metadata URL을 나타내며, 그 외에는 생략됩니다.
 `project`는 서버의 `mcp.projects` root를 절대 경로로 나타내며 (앞의 `~`는 확장됨), global 서버에서는
@@ -877,9 +883,12 @@ error가 있는 서버나 비활성화된 항목에는 접속하지 않으며, `
   컴퓨터에서 실행하므로, 신뢰하는 서버에만 `--live`를 사용하세요. Skillshare는
   `server/discover`를 보냅니다. MCP 프로토콜 error가 아닌 error로 응답하거나 제한 시간의
   3분의 1 안에 응답하지 않는 서버는 MCP 2026-07-28보다 오래된 것으로 간주되어 대신
-  `initialize` 핸드셰이크를 받습니다. 그런 다음 Skillshare는 `tools/list`를 호출해 도구 수를
-  세고 서버를 중지합니다: stdin을 닫은 뒤, 서버의 프로세스 그룹에 SIGTERM, 이어서 SIGKILL을
-  보냅니다. Windows에서는 프로세스를 종료합니다.
+  `initialize` 핸드셰이크를 받습니다. 아무 응답 없이 종료된 서버는 한 번 더 시작되며, 이번에는
+  첫 요청으로 `initialize`를 받습니다. 일부 오래된 서버는 다른 요청이 먼저 오면 종료되기
+  때문입니다. 두 번째 시작이 제한 시간 안에 응답하지 않거나 `initialize`를 지원하지 않으면 첫 번째 종료를 보고합니다.
+  그런 다음 Skillshare는 `tools/list`를 호출해 도구 수를 세고 서버를 중지합니다:
+  stdin을 닫은 뒤, 서버의 프로세스 그룹에 SIGTERM, 이어서 SIGKILL을 보냅니다. Windows에서는
+  프로세스를 종료합니다.
 - **원격 (Streamable HTTP) 서버.** Skillshare는 서버의 `headers`와 `bearerToken`을 사용해
   `server/discover`를 POST하며, JSON 또는 SSE 응답을 읽습니다. MCP error가 없는 `400`,
   `404`, `405`는 `initialize`로 대체됩니다. `401`은 warning ("sign-in required")이며,
@@ -1021,6 +1030,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 전체 frontmatter와 함께 모든 파일이 `sha256` digest 및 크기와 함께 제공됩니다.
 내 컴퓨터의 Agent는 이미 `sync`로 skill을 받으므로, 여기에 `mcp serve`까지 연결하면 각 skill이 두 번 보입니다.
 
+추적하는 저장소의 최상위 스킬은 예외입니다. 폴더 이름의 첫 글자 `_`는 스킬 이름에 사용할 수 없으므로 `skill://_rodboev-pr/pr/SKILL.md`처럼 이름을 덧붙입니다. 하위 스킬은 기존 경로를 유지합니다. `pr/`에도 스킬이 있으면 하위 스킬이 이 주소를 사용하고 최상위 스킬은 건너뜁니다.
+
 `resources/list`는 제공되는 `SKILL.md`의 frontmatter 이름과 설명을 나열합니다.
 `directoryRead: true`로 client는 `resources/directory/read`(`uri`, 선택 사항인 `cursor`)를 통해
 `skill://_team/tools/pdf` 같은 skill 루트와 그 하위 디렉터리를 탐색할 수 있습니다. 응답의 `resources`는 바로 아래 항목만 포함하며,
@@ -1029,7 +1040,7 @@ MIME 타입이 `inode/directory`인 빈 디렉터리도 포함합니다. 디렉�
 100개를 반환합니다. `nextCursor`를 `cursor`로 전달하여 계속하며, skill과 같은 선택 및 갱신 규칙을 따릅니다.
 
 대부분의 Agent는 아직 Skills extension을 지원하지 않으므로(아래 참고), 서버는 도구 두 개도 제공합니다.
-`list_skills`는 이름, 설명, URI를 나열하며(`query`로 좁힐 수 있고, 한 번의 응답에 최대 200개),
+`list_skills`는 이름, 설명, URI를 나열하며(`query`로 범위를 좁히고 `group`으로 그룹 또는 `skill://` URI 접두사를 지정할 수 있습니다. `limit`과 `offset`으로 페이지를 지정하며 일치하는 총 개수도 표시합니다. 기본값은 페이지당 최대 200개입니다),
 `read_skill`은 skill의 `SKILL.md`나 다른 파일을 읽고, `SKILL.md`를 읽을 때는 그 skill의 다른 파일 목록도 보여 줍니다.
 MCP 도구를 사용하는 Agent라면 도구를 그대로 전달하는 게이트웨이를 거쳐도 이 방식으로 skill을 읽을 수 있습니다.
 Skills extension을 선언한 client는 skill을 네이티브로 로드하며 이 두 도구를 제공받지 않으므로 각 skill이 두 번 보이지 않습니다.
@@ -1042,7 +1053,7 @@ Claude Code(v2.1.332)는 skill 목록을 요청할 때만 extension을 선언하
   skill은 항상 source에서 가져옵니다. skills가 꺼진 target을 지정하면 오류입니다.
 - **건너뛰는 skill.** 다음 경우 skill은 stderr에 경고를 출력하고 건너뜁니다: `SKILL.md`가 링크이거나
   frontmatter로 시작하지 않을 때, `name`이 Agent Skills 명명 규칙을 어기거나 디렉터리 이름과 다를 때
-  (예: `install --name` 이후), description이 없거나 1,024자를 넘을 때, `compatibility`가 비어 있거나 500자를 넘을 때,
+  (예: `install --name` 이후, 위에서 설명한 추적 저장소 최상위 스킬은 제외), description이 없거나 1,024자를 넘을 때, `compatibility`가 비어 있거나 500자를 넘을 때,
   파일이 512개 또는 16 MiB를 넘을 때, 제공되지 않는 중첩 skill을 포함할 때.
   `skillshare mcp serve --check`는 같은 선택 플래그로 그런 skill과 사유를 나열하고, 서버를 시작하지 않고 종료합니다.
 - **변경 사항.** source는 최대 5초마다 다시 읽으므로 `install`, `update`, `enable`, `disable`이
@@ -1118,7 +1129,7 @@ npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/l
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 
@@ -1136,7 +1147,7 @@ mcp:
   `update`가 그 변경을 덮어쓰기 때문입니다.
 - **`conflict`**: 파일을 읽거나 미리 본 뒤에 파일이 바뀐 경우. 다시 읽으세요.
 - **`invalid`**: 새 내용으로는 skill이 검증에 실패하거나, 파일이 UTF-8 텍스트가 아닌 경우.
-- **`audit_blocked`**: 새 내용으로 skill에 `audit.block_threshold` 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
+- **`audit_blocked`**: 새 내용으로 skill에 `install`이 쓰는 차단 threshold 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
   `install`과 마찬가지로 `install --force`로 수락한 finding은 차단하지 않습니다. 각 finding에는 새것인지 기존 것인지
   표시되며, 줄 번호가 아니라 규칙과 일치한 줄로 대응시키므로 편집이 무엇을 추가하는지 볼 수 있습니다.
 - **`expired`**: preview가 `preview_ttl`보다 오래되었거나, 이미 적용되었거나, 서버가 재시작된 경우.
@@ -1285,7 +1296,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 `tools`를 설정할 수 없습니다. 두 flag는 `mcp add`, `mcp edit`, `mcp import`에서
 동작합니다. 목록은 쉼표로 구분하며, 빈 값은 해당 부분을 지웁니다. Pi가 도구를 어떻게
 제공하는지는 정책에 포함되지 않습니다. 이는 Pi의 `exposure`이며 [`piOptions`](#pi-options)에서
-설정합니다. 대시보드의 MCP 목록은 기본값이 아닌 exposure를 `Pi: 직접 호출` 같은 태그로 표시합니다.
+설정합니다. exposure가 기본값이 아니면 대시보드의 MCP 목록에서 이름 아래에 표시합니다. 예를 들어 `direct`는 **Pi가 처음부터 도구를 로드합니다**로 표시됩니다. 서버가 Pi에서 꺼져 있거나, `hidden`이어도 허용된 도구가 남아 있으면 이 줄은 표시되지 않습니다.
 
 ### 각 Agent가 받는 내용 {#tool-policy-agents}
 
@@ -1496,12 +1507,12 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-대시보드에서는 서버 대화상자의 Pi 섹션에 **설명**, **도구 노출 모드**, **기타 Pi 설정**이
-있습니다. **기타 Pi 설정**에 위의 필드가 설정한 내용만 있는 동안에는 **예시 넣기**가 편집할 예시 필드를 추가합니다. **Pi 설정**과 **도구 노출 모드** 옆의 정보 아이콘이 이를 설명하며, **Pi 설정**
+대시보드에서는 서버 대화상자의 Pi 섹션에 **설명**, **Pi가 이 MCP의 도구를 사용하는 방식**, **기타 Pi 설정**이
+있습니다. **기타 Pi 설정**에 위의 필드가 설정한 내용만 있는 동안에는 **예시 넣기**가 편집할 예시 필드를 추가합니다. **Pi 설정**과 **Pi가 이 MCP의 도구를 사용하는 방식** 옆의 정보 아이콘이 이를 설명하며, **Pi 설정**
 옆의 링크는 Pi의 MCP 문서를 엽니다. 대화상자는 저장하기 전에 **기타 Pi 설정**의
-`pi-mcp-adapter` 필드를 표시해 줍니다. 도구 섹션에 설정이 있어도 **도구 노출 모드**는
+`pi-mcp-adapter` 필드를 표시해 줍니다. 도구 섹션에 설정이 있어도 **Pi가 이 MCP의 도구를 사용하는 방식**은
 편집할 수 있습니다. 이때는 `tools`가 작성하는 **기타 Pi 설정**의 `toolExposure`만 거부됩니다.
-서버의 client 목록에서 Pi 토글은 노출 모드를 짧은 말로 보여 줍니다(예: `codemode`는 `코드로 호출`).
+이 필드의 각 선택지에는 동작 설명이 있고, 줄 끝에 해당 `exposure` 값이 표시됩니다.
 
 ### 0.22에서 Pi 업그레이드하기 {#pi-migration}
 

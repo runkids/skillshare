@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/search"
 )
 
 type hubConfigResponse struct {
@@ -92,8 +93,23 @@ func (s *Server) handlePostHubSaved(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	hubURL := strings.TrimSpace(req.URL)
+	// A project hub stays relative so the config works in a teammate's checkout.
+	if !s.IsProjectMode() {
+		var err error
+		if hubURL, err = search.AbsoluteHubURL(hubURL); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	hubCfg := s.hubConfig()
-	if err := hubCfg.AddHub(config.HubEntry{Label: req.Label, URL: req.URL}); err != nil {
+	// The dashboard compares what was typed, which can name a saved hub in another way.
+	if savedHubURLSet(*hubCfg)[hubURL] {
+		writeCodedError(w, http.StatusConflict, "hub_url_exists", "hub already saved: "+hubURL, nil)
+		return
+	}
+	if err := hubCfg.AddHub(config.HubEntry{Label: req.Label, URL: hubURL}); err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -105,7 +121,8 @@ func (s *Server) handlePostHubSaved(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.writeOpsLog("hub-add", "ok", start, map[string]any{"label": req.Label}, "")
-	writeJSON(w, map[string]bool{"success": true})
+	added := hubCfg.Hubs[len(hubCfg.Hubs)-1]
+	writeJSON(w, map[string]any{"success": true, "hub": hubEntryJSON{Label: added.Label, URL: added.URL}})
 }
 
 func (s *Server) handleDeleteHubSaved(w http.ResponseWriter, r *http.Request) {

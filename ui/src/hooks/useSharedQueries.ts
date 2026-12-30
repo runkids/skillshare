@@ -59,6 +59,15 @@ export const useSyncedTargetsQuery = (options?: Options<Data<typeof api.listTarg
     ...options,
   });
 
+/** Every audit rule after merging, and whether the built-in ones run. */
+export const useCompiledRulesQuery = (options?: Options<Data<typeof api.getCompiledRules>>) =>
+  useQuery({
+    queryKey: queryKeys.audit.compiled,
+    queryFn: () => api.getCompiledRules(),
+    staleTime: staleTimes.auditRules,
+    ...options,
+  });
+
 /** Pending sync changes across all targets. */
 export const useDiffQuery = (options?: Options<Data<typeof api.diff>>) =>
   useQuery({

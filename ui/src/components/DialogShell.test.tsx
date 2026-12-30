@@ -44,3 +44,29 @@ it('keeps the dialog below open when its listener runs after the one on top clos
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
   expect(outer).not.toHaveBeenCalled();
 });
+
+it('restores scrolling when discard closes a form and its confirmation together', () => {
+  const previous = document.body.style.overflow;
+  document.body.style.overflow = 'auto';
+  const dialogs = (confirm: boolean) => (
+    <>
+      <DialogShell open onClose={vi.fn()}>
+        form
+      </DialogShell>
+      {confirm && (
+        <DialogShell open onClose={vi.fn()}>
+          discard
+        </DialogShell>
+      )}
+    </>
+  );
+  const { rerender, unmount } = render(dialogs(false));
+  rerender(dialogs(true));
+  rerender(dialogs(false));
+  expect(document.body.style.overflow).toBe('hidden');
+  rerender(dialogs(true));
+  unmount();
+  const restored = document.body.style.overflow;
+  document.body.style.overflow = previous;
+  expect(restored).toBe('auto');
+});

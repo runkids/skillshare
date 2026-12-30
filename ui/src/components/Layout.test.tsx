@@ -30,7 +30,6 @@ vi.mock('../hooks/useGlobalShortcuts', () => ({
   useGlobalShortcuts: () => ({ modifierHeld: false }),
 }));
 vi.mock('../i18n', () => ({ useT: () => (key: string) => key }));
-vi.mock('./tour', () => ({ useTour: () => ({ startTour: vi.fn() }) }));
 vi.mock('./KeyboardShortcutsModal', () => ({ default: () => null }));
 vi.mock('./DialogShell', () => ({ default: () => null }));
 vi.mock('./ThemePopover', () => ({ default: () => null }));

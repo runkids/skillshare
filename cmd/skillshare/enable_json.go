@@ -3,8 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
+	"skillshare/internal/skillignore"
 	"skillshare/internal/toggle"
 )
 
@@ -37,8 +39,8 @@ type toggleDocument struct {
 }
 
 // toggleArg is one argument, exactly as typed, and the lines and items it
-// names. After Apply it holds one outcome per item, or whether its single line
-// changed when it names no item (a glob).
+// names. After Apply it holds one outcome per item, or whether one of its lines
+// changed when it names no item (a glob or a folder).
 type toggleArg struct {
 	name     string
 	lines    []string
@@ -61,24 +63,39 @@ func toggleJSONError(err error, args []string) error {
 }
 
 // collectToggleArgs resolves each argument the way the text output always has:
-// a plain name that matches no item fails the whole command (disable only, as
-// enable of an unknown name is reported as unchanged), and a glob that is not
-// negated records the count the text output prints.
-func collectToggleArgs(set *toggle.Set, patterns []string, enable bool, noun string) ([]toggleArg, error) {
+// a plain name that matches no item fails the whole command, unless enable has
+// a line of that name to remove, and a disable glob that is not negated records
+// the count the text output prints.
+func collectToggleArgs(set *toggle.Set, ignorePath string, patterns []string, enable bool, noun string) ([]toggleArg, error) {
+	// removable reports whether the ignore file has a line that enabling name removes.
+	removable := func(name string) bool {
+		lines, _ := set.Lines(name, true)
+		return slices.ContainsFunc(lines, func(line string) bool {
+			return line != "" && skillignore.HasPattern(ignorePath, line)
+		})
+	}
 	args := make([]toggleArg, len(patterns))
 	for i, pattern := range patterns {
 		a := toggleArg{name: pattern}
+		// Shell completion ends a folder name with "/". Disable keeps it, since
+		// it is part of the rule, and enable removes a line written with it.
+		if enable && strings.HasSuffix(pattern, "/") && !isGlobPattern(pattern) && !removable(pattern) {
+			pattern = strings.TrimRight(pattern, "/")
+		}
+		if err := set.ValidateName(pattern); err != nil {
+			return nil, err
+		}
 		a.lines, a.items = set.Lines(pattern, enable)
-		if !enable && len(a.items) == 0 {
+		if len(a.items) == 0 {
 			switch {
 			case isGlobPattern(pattern):
-				if !strings.HasPrefix(pattern, "!") {
+				if !enable && !strings.HasPrefix(pattern, "!") {
 					matches := set.MatchingPaths(pattern)
 					count := len(matches)
 					a.matched, a.matches = &count, matches
 				}
-			case len(set.MatchingPaths(pattern)) == 0:
-				return nil, fmt.Errorf("no %s matches %q", noun, pattern)
+			case len(set.MatchingPaths(pattern)) == 0 && !(enable && removable(pattern)):
+				return nil, fmt.Errorf("no %s matches %q", noun, a.name)
 			}
 		}
 		args[i] = a
@@ -91,7 +108,7 @@ func attachToggleResults(args []toggleArg, res toggle.Result) {
 	next := 0 // res.Items follows the arguments' items, argument by argument
 	for i := range args {
 		if len(args[i].items) == 0 {
-			args[i].changed = res.Changed[args[i].lines[0]]
+			args[i].changed = slices.ContainsFunc(args[i].lines, func(line string) bool { return res.Changed[line] })
 			continue
 		}
 		args[i].outcomes = make([]toggle.Outcome, 0, len(args[i].items))

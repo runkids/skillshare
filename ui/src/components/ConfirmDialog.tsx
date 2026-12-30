@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import Button from './Button';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 
 interface ConfirmDialogProps {
   open: boolean;
-  onConfirm: () => void;
+  onConfirm: (e: MouseEvent) => void;
   onCancel: () => void;
   title: string;
   message: ReactNode;
@@ -14,9 +14,13 @@ interface ConfirmDialogProps {
   cancelText?: string;
   variant?: 'default' | 'danger';
   loading?: boolean;
+  /** The confirm button waits, such as for what the dialog shows to load. */
+  disabled?: boolean;
   wide?: boolean;
   /** A second choice shown before the confirm button. */
   extraAction?: { label: string; onClick: () => void };
+  /** Where the focus goes on close when what opened the dialog is gone. */
+  focusNext?: () => HTMLElement | null;
 }
 
 export default function ConfirmDialog({
@@ -29,8 +33,10 @@ export default function ConfirmDialog({
   cancelText,
   variant = 'default',
   loading = false,
+  disabled = false,
   wide = false,
   extraAction,
+  focusNext,
 }: ConfirmDialogProps) {
   const t = useT();
   const resolvedCancelText = cancelText ?? t('common.cancel');
@@ -43,6 +49,7 @@ export default function ConfirmDialog({
       padding="none"
       preventClose={loading}
       ariaLabel={title}
+      focusNext={focusNext}
     >
       <DialogHeader title={title} />
       <div className="db text-ink-2 overflow-y-auto">{message}</div>
@@ -61,6 +68,7 @@ export default function ConfirmDialog({
           variant={variant === 'danger' ? 'danger' : 'primary'}
           onClick={onConfirm}
           loading={loading}
+          disabled={disabled}
         >
           {resolvedConfirmText}
         </Button>
