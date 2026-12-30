@@ -366,6 +366,8 @@ Rules `bundled-*` là kiểm tra JSON có cấu trúc dưới `structure`, đư�
 | `hidden-unicode-1` | invisible-payload | CRITICAL |
 | `hidden-unicode-4` | invisible-payload | CRITICAL |
 | `packed-code-exec-0` | packed-code-exec | CRITICAL |
+| `run-on-install-0` | run-on-install | CRITICAL |
+| `run-on-install-1` | run-on-install | CRITICAL |
 | `data-exfiltration-0` | data-exfiltration | CRITICAL |
 | `data-exfiltration-1` | data-exfiltration | CRITICAL |
 | `data-exfiltration-2` | data-exfiltration | MEDIUM |
