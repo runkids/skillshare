@@ -4,9 +4,18 @@ sidebar_position: 4
 
 # hooks
 
-名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。**タイムライン** タブは 1 回の会話を左から右へ描き、hooks を持つ Agent ごとに 1 本の線を表示します。各点には、その時点の Agent 独自の名前（Claude Code の `PreToolUse` は Gemini CLI では `BeforeTool`）と、そこで実行される hooks が表示されます。コード Agent と Git の hooks には決まった時点がないため、線の横に一覧で表示されます。幅の狭いウィンドウでは、代わりに hooks を時点ごとのリストで表示し、hook を選ぶと編集できます。図では、点を選ぶと各 hook の matcher、タイムアウト、コマンドを確認して編集でき、時点を選ぶと各 Agent での呼び名を比較できます。**会話を 1 回再生** を選ぶと、時点を順にたどりながら、どの hooks が毎回実行され、どれが matcher の一致を待つのかを確認できます。hooks は **Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
+名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。このページは管理しているかどうかにかかわらず、見つけたすべての hook を線で描きます。線は hook を起動する時点から、プログラムまたは Skillshare の hook を経て、それを実行する Agent へ伸びます。
 
-hook ダイアログは左側にセクションを並べ、それぞれに現在の内容を表示します。**名前と説明**、**ターゲット**、そしてチェックを入れたターゲットごとに、そのターゲットが実行する内容のセクションが 1 つずつ表示されます。コマンド型のターゲットが空で、チェックを入れた別のターゲットにコマンドがあるときは、それをコピーできます。`matcher` の絞り込み条件をコピー先に引き継げない場合は、対象のイベントが表示され、その条件を除いてコピーできます。Claude Code の `Interrupt` はツール名ではなく中断の発生元（`user`、`session`、`system`）で絞り込みます。Codex の `Interrupt` では絞り込み条件は使われません。
+- 実線は現在実行されるもの、破線は同期を待っているもの、末尾が×印の線はこのコンピューターにないスクリプトファイルを実行するものです。
+- プログラムまたは hook を選ぶと、実行される場所の確認、コマンドとスクリプトの閲覧、編集や削除ができます。時点または Agent を選ぶと、その hook だけを表示します。
+- **会話を再生** は時点を順にたどり、それぞれでどの hooks が実行されるかを表示します。
+- **hook を書き込むプログラム** には、独自の hook を書き込むプログラムと、Skillshare がそれぞれを最初に検出した時点が並びます。ここかプログラムのパネルで、ページから非表示にするか、[ブロック](#blocked)できます。
+
+実行回数は直近 7 日間の値で、Claude 自身のセッション記録から取得します。hook の実行が残るのはこの記録だけで、対象も一部の時点に限られます。幅の狭いウィンドウでは、代わりに hooks を時点ごとのリストで表示します。hooks は **Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
+
+**hook を追加** は例か空のフォームから始め、いつ実行するか、何を実行するか、どの Agent で使うかを指定します。会話のプレビューと、同期で書き込まれるテキストのプレビューも表示します。**AI に書いてもらう** では、任意の AI に貼り付けるプロンプトが示され、その回答をフォームに読み込みます。保存して同期するまで何も実行されません。**既存の設定を貼り付け** は、ほかの場所からコピーした hook を読み込みます。
+
+**詳細エディター** にはすべての項目があります。左側にセクションを並べ、それぞれに現在の内容を表示します。**名前と説明**、**ターゲット**、そしてチェックを入れたターゲットごとに、そのターゲットが実行する内容のセクションが 1 つずつ表示されます。コマンド型のターゲットが空で、チェックを入れた別のターゲットにコマンドがあるときは、それをコピーできます。`matcher` の絞り込み条件をコピー先に引き継げない場合は、対象のイベントが表示され、その条件を除いてコピーできます。Claude Code の `Interrupt` はツール名ではなく中断の発生元（`user`、`session`、`system`）で絞り込みます。Codex の `Interrupt` では絞り込み条件は使われません。
 
 hook の行メニューから、各ターゲットのネイティブ設定やコード、スクリプトファイルと出力先を確認できます。この読み取り専用プレビューには、その hook の内容だけを表示します。共有ファイルの他の設定は保持されます。無効な hook も確認できますが、公開されません。
 
@@ -37,9 +46,12 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-サブコマンドなしでは entries を一覧表示します。`add`／`edit` は `--file` の Entry JSON/YAML を読み込みます。インポートで名前を省略すると候補（Agent の event またはファイルごとに 1 件）を表示し、名前を指定すると保存します。インポートを保存すると、読み取った登録をその場で引き継ぎます。次回の同期は `--replace` なしで adopt し、インポートしなかった event は管理外のままです。ターゲットのネイティブフォルダから直接（`--file` なしで）インポートした場合、フラットなコードファイル（Pi、Oh My Pi、Amp、OpenCode）と Copilot の hook ファイルは、同期時に `skillshare-NAME` を書き出し、バックアップ後にインポート元のファイルを退避します（同名の既存 `skillshare-NAME` はその場で引き継ぎます。ただし出力がディレクトリパッケージになる OpenCode v2 は除きます）。退避した元のファイルは `hooks restore` で戻せます。`--file` によるインポートは指定ファイルを読むだけで退避しません。設定とコードを読むだけで実行しません。`hooks list` は、Agent が読み込むもののインポートでは読まないソースも表示します：Codex の `config.toml` 内の inline `[hooks]`、OMP の `hooks/pre` と `hooks/post`、Droid の旧 `hooks/hooks.json`、プロジェクト内の Claude の `settings.local.json`、Muse の `managed_hooks_path` が指す managed ファイル、Git config の hook。これらは `not managed` ではなく `left as is` と表示され、`--json` では `"importable": false` を持ち、Dashboard では「確認」ボタンなしで表示されます。追加、編集、インポート、有効化、無効化、削除はソースのみを保存し、`--sync` で同期します。同期と復元は適用前に再プレビューします。Dashboard の「ターゲット内の hook」ダイアログは何も選択していない状態で開き、インポートする hook にチェックを入れます。インポートしていない hook を Agent の設定ファイル内で直接編集・削除することもできます（hook が設定である Agent すべて：1 つの設定ファイルの event（Claude、Codex、Gemini、Cursor、Qwen、Muse、および Droid の `hooks.json`）、Antigravity の名前付きブロック、Copilot の hook ファイル。Copilot の hook を削除するとそのファイルを削除します。コードの hook（Pi、Oh My Pi、Amp、OpenCode）は先にインポートが必要です）。書き込み前にファイルの差分を表示してバックアップを取り、hook は管理外のままです。
+サブコマンドなしでは entries を一覧表示します。`add`／`edit` は `--file` の Entry JSON/YAML を読み込みます。インポートで名前を省略すると候補（Agent の event またはファイルごとに 1 件）を表示し、名前を指定すると保存します。インポートを保存すると、読み取った登録をその場で引き継ぎます。次回の同期は `--replace` なしで adopt し、インポートしなかった event は管理外のままです。ターゲットのネイティブフォルダから直接（`--file` なしで）インポートした場合、フラットなコードファイル（Pi、Oh My Pi、Amp、OpenCode）と Copilot の hook ファイルは、同期時に `skillshare-NAME` を書き出し、バックアップ後にインポート元のファイルを退避します（同名の既存 `skillshare-NAME` はその場で引き継ぎます。ただし出力がディレクトリパッケージになる OpenCode v2 は除きます）。退避した元のファイルは `hooks restore` で戻せます。`--file` によるインポートは指定ファイルを読むだけで退避しません。設定とコードを読むだけで実行しません。`hooks list` は、Agent が読み込むもののインポートでは読まないソースも表示します：Codex の `config.toml` 内の inline `[hooks]`、OMP の `hooks/pre` と `hooks/post`、Droid の旧 `hooks/hooks.json`、プロジェクト内の Claude の `settings.local.json`、Muse の `managed_hooks_path` が指す managed ファイル、Git config の hook。これらは `not managed` ではなく `left as is` と表示され、`--json` では `"importable": false` を持ち、Dashboard では「確認」ボタンなしで表示されます。追加、編集、インポート、有効化、無効化、削除はソースのみを保存し、`--sync` で同期します。同期と復元は適用前に再プレビューします。Dashboard の「hook を書き込むプログラム」にある「ターゲット内の hook」ダイアログは何も選択していない状態で開き、インポートする hook にチェックを入れます。インポートしていない hook を Agent の設定ファイル内で直接編集・削除することもできます（hook が設定である Agent すべて：1 つの設定ファイルの event（Claude、Codex、Gemini、Cursor、Qwen、Muse、および Droid の `hooks.json`）、Antigravity の名前付きブロック、Copilot の hook ファイル。Copilot の hook を削除するとそのファイルを削除します。コードの hook（Pi、Oh My Pi、Amp、OpenCode）は先にインポートが必要です）。書き込み前にファイルの差分を表示してバックアップを取り、hook は管理外のままです。
 
 | Option | Meaning |
 |---|---|
@@ -92,11 +104,40 @@ skillshare hooks external remove --command '*/moshi-hook *'
 
 `*` は `/` や空白を含む任意の文字列に一致します。`command` ルールは、設定ファイル内の hook のすべてのハンドラーが、ルールに一致する command を実行するときに、その hook に一致します。prompt や HTTP のハンドラーも持つ hook は管理外のままです。Copilot では `bash` と `powershell` の両方が一致する必要があり、hook ファイルはまとめて取り込まれるため、その中のすべての hook が一致したときだけ対象になります。`file` ルールは、パスではなく、コードファイル（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 のパッケージフォルダ、または Copilot の hook ファイルの名前に一致します。`moshi-hooks*.ts` は `.ts` ファイルにのみ一致しますが、`moshi-hooks*` は `moshi-hooks-tui` のようなフォルダにも一致します。
 
-一致した hook は `hooks list` で `!` なしの `external` と表示されます。`--json` では `unmanaged` ではなく `external` に入り、設定ファイルの項目には event ごとにルールが一致したコマンドが `commands` として入ります。Dashboard は通知に含めません。`hooks import` も候補に出しません。そのようなファイルをそれでもインポートするには、名前を指定します：`hooks import moshi-hooks --from omp`。設定ファイルの場合は、`claude-stop` のように event の候補を指定します。その event の管理外 hook がすべてルールに一致する場合に限ります。そうでなければ、その名前は自分の hook の候補を指し、ツールの hook は含まれません。ルールが分類するのは Skillshare が管理していない hook だけで、管理中の hook は管理されたままです。
+一致した hook は `hooks list` で `!` なしの `external` と表示されます。`--json` では `unmanaged` ではなく `external` に入り、設定ファイルの項目には event ごとにルールが一致したコマンドが `commands` として入ります。Dashboard の Hooks ページには描かれません。`hooks import` も候補に出しません。そのようなファイルをそれでもインポートするには、名前を指定します：`hooks import moshi-hooks --from omp`。設定ファイルの場合は、`claude-stop` のように event の候補を指定します。その event の管理外 hook がすべてルールに一致する場合に限ります。そうでなければ、その名前は自分の hook の候補を指し、ツールの hook は含まれません。ルールが分類するのは Skillshare が管理していない hook だけで、管理中の hook は管理されたままです。
 
 リストは設定に保存されるため、その設定を使うすべてのマシンに適用されます。project 設定には独自のリストを持てます。global のリストは `hooks.projects` のルートにも適用されます。
 
-Dashboard の **ターゲット内の hook** ダイアログでは、hook の **この hook を無視**（非表示アイコンのボタン）からダイアログが開き、その hook の Agent、ファイル、コマンドと、提案されたルールが表示されます。ルールはツールのファイル名、またはどのフォルダにあっても任意の引数で一致するプログラム名です。1 つの event に複数のコマンドがあるときは、無視するコマンドを選べます。追加する前にルールが無視する hook がすべて表示され、追加するとすぐ設定に保存されます。**無視する hook** にはルールとそれぞれが無視する hook が並び、ルールを削除するときは確認があります。
+Dashboard の **ターゲット内の hook** ダイアログでは、hook の **この hook を無視**（非表示アイコンのボタン）からダイアログが開き、その hook の Agent、ファイル、コマンドと、提案されたルールが表示されます。ルールはツールのファイル名、またはどのフォルダにあっても任意の引数で一致するプログラム名です。1 つの event に複数のコマンドがあるときは、無視するコマンドを選べます。追加する前にルールが無視する hook がすべて表示され、追加するとすぐ設定に保存されます。Hooks ページの **非表示にする** は、プログラム全体に対する同じ種類のルールを追加します。**無視する hook** にはルールとそれぞれが無視する hook が並び、ルールを削除するときは確認があります。
+
+## ツールの hook を締め出す {#blocked}
+
+一部のツールは、起動や更新のたびに自分の hook を追加し直します。`hooks.blocked` にルールを指定すると、同期のたびに取り除きます。
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hooks in a settings file, matched by command
+    - file: pane-status*              # hook files or folders, matched by name
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # 削除対象を一覧表示してからルールを追加
+skillshare hooks sync --dry-run                               # すべての内容をプレビュー
+skillshare hooks sync                                         # 各ファイルをバックアップして削除
+skillshare hooks blocked                                      # 各ルールと、現在一致する hook を表示
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+ルールの一致方法は [`hooks.external`](#external) と同じで、`add` と `remove` は同じく `--dry-run`、`--json`、`-g`、`-p` を受け付けます。ルールを追加しても変わるのは設定だけで、hook は次の同期で削除されます。いずれかの Skillshare 設定が管理している hook は、ルールで削除されることはありません。両方のリストに一致する hook は削除されます。
+
+同期は、リンクを辿って書き込むことも、フォルダを削除することもありません。リンクされたファイル内の一致する hook や、一致するフォルダは残り、プレビューには理由とともに `inactive` と表示されます。
+
+ルールを削除しても hook は戻りません。`hooks restore` でバックアップからファイルを復元するか、ツールに書き込み直させてください。
+
+`hooks.blocked` を知らないリリースは hooks の設定を無効と報告するため、ルールを追加する前に、この設定を共有するすべてのマシンで Skillshare を更新してください。
+
+ダッシュボードでは、プログラムのパネルまたは **hook を書き込むプログラム** の **ブロック** で、変更されるファイルを確認してから、ルールを保存して hook を削除します。**ブロック解除** はルールを削除します。ルールを作らずに hook を削除するには **削除** を使います。各ファイルがバックアップされ、**元に戻す** でそのバックアップを開きます。
 
 ## ソースのフィールド
 
@@ -120,7 +161,7 @@ hooks:
 
 `hooks add check --file check.yaml` のファイルは Entry の `description`、`enabled`、`bindings` のみを含み、外側の `hooks.entries` は不要です。
 
-Skillshare は `hooks` セクションをインデントした block 形式で書き込み、保存のたびに以前 1 行に詰め込まれた entry も展開します。Hooks ページの **config.yaml** ボタンは **Settings → Files** を `hooks:` セクションの位置で開きます。`hooks` のキーをクリックすると右側のパネルに説明が表示され、**整形** はネストした 1 行のセクションを展開します。`targets: [claude, codex]` のような短いリストは 1 行のままです。
+Skillshare は `hooks` セクションをインデントした block 形式で書き込み、保存のたびに以前 1 行に詰め込まれた entry も展開します。Hooks ページの **config.yaml を編集** ボタンは **Settings → Files** を `hooks:` セクションの位置で開きます。`hooks` のキーをクリックすると右側のパネルに説明が表示され、**整形** はネストした 1 行のセクションを展開します。`targets: [claude, codex]` のような短いリストは 1 行のままです。
 
 | Option | Meaning |
 |---|---|
@@ -152,6 +193,30 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### hook と一緒に保存するスクリプト {#files}
+
+コマンド型 Agent の `files` は、その Agent の `hooks/skillshare/<entry>/` フォルダに書き出されます。コマンド内でそのフォルダが入る位置に `{files}` と書くと、同期が Agent とマシンごとに置き換えます。
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+project では、パスにマシン固有の名前が入ることはありません。`$CLAUDE_PROJECT_DIR` のような Agent 自身の project 変数、Codex の場合は repository のルート、またはプロジェクトフォルダが起点になります。コミットしたファイルはどのマシンでも動作します。`{files}` は `files` を持つ binding でのみ置き換えられ、フォルダを自分で指定したコマンドは引き続き動作します。Git については [Git hooks](#git-hooks) を参照してください。
 
 ### Oh My Pi のコード binding {#omp}
 

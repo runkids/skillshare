@@ -4,9 +4,18 @@ sidebar_position: 4
 
 # hooks
 
-管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步。其中的 **時間軸** 分頁由左到右畫出一次對話，每個設有 hooks 的 Agent 各有一條線：每個點顯示該 Agent 對這個時間點的叫法（Claude Code 的 `PreToolUse` 在 Gemini CLI 中是 `BeforeTool`），以及在那裡執行的 hooks。程式碼 Agent 與 Git 的 hooks 沒有固定的時間點，因此列在線的旁邊；視窗較窄時改為依時間點列出 hooks，選取其中一個即可編輯。在圖上選取一個點可查看各個 hook 的 matcher、逾時與指令並加以編輯；選取一個時間點可比較各 Agent 怎麼稱呼它；選取 **播放一次對話** 則會依序走過各個時間點，看出哪些 hooks 每次都執行、哪些要等 matcher 符合。Hooks 在「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
+管理具名 hooks，將各 Agent 的原生定義同步至設定檔。Dashboard 的 **Hooks** 提供新增、編輯、匯入、啟用／停用、預覽與同步。它會把找到的每個 hook（不論是否受管理）畫成連線：從觸發它的時間點出發，經過寫入它的程式或 Skillshare 的 hook，接到執行它的 Agent：
 
-hook 對話框在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以複製過來。如果 `matcher` 篩選條件無法沿用到接收目標，對話框會列出受影響的事件，並提供不帶這些條件的複製選項。Claude Code 的 `Interrupt` 會依中斷來源（`user`、`session` 或 `system`）篩選，而不是依工具名稱。Codex 的 `Interrupt` 不使用篩選條件。
+- 實線代表現在就會執行，虛線代表要等同步，末端打叉的線代表它執行的腳本檔案不在這台電腦上。
+- 選取某個程式或 hook，可查看它在哪裡執行、閱讀它的指令與腳本，或編輯、移除它。選取某個時間點或 Agent，則只看它的 hook。
+- **播放一次對話** 會依序走過各個時間點，顯示每個時間點執行哪些 hook。
+- **誰在寫 hook** 列出會自行寫入 hook 的程式，以及 Skillshare 第一次發現各個 hook 的時間。在這裡或在程式的面板中，可以把它從頁面上隱藏，或[封鎖它](#blocked)。
+
+執行次數統計最近 7 天，資料來自 Claude 自己的工作階段紀錄（只有這些紀錄包含 hook 的執行情形），而且僅限部分時間點。視窗較窄時改為依時間點列出 hooks。Hooks 在「目標」、「專案」、「同步」及「設定 → 備份」也有對應入口。**Hooks** 頁面只有在瀏覽器以 `localhost`、IP 位址或 trusted origin 開啟 dashboard 時才能運作，參見 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
+
+**新增 hook** 從範例或空白表單開始，詢問它何時執行、執行什麼、在哪些 Agent 中執行，並預覽對話過程以及同步將寫入的文字。**請 AI 幫你寫** 會給你一段可貼到任何 AI 的提示詞，再把它的回答讀入表單；在你儲存並同步之前，什麼都不會執行。**貼上現有設定** 用來讀入從別處複製來的 hook。
+
+**完整編輯器** 包含所有欄位。它在左側列出各區塊，每個區塊顯示目前的內容：**名稱與說明**、**目標**，以及每個已勾選目標各一個區塊，填寫它要執行的內容。指令型目標還是空的、而另一個已勾選目標已有指令時，可以複製過來。如果 `matcher` 篩選條件無法沿用到接收目標，對話框會列出受影響的事件，並提供不帶這些條件的複製選項。Claude Code 的 `Interrupt` 會依中斷來源（`user`、`session` 或 `system`）篩選，而不是依工具名稱。Codex 的 `Interrupt` 不使用篩選條件。
 
 從 hook 每列的選單可檢視各目標的原生設定或程式碼，包括腳本檔案與目的地路徑。這個唯讀預覽只顯示該 hook 的內容，共用檔案會保留其他設定。停用的 hook 仍可檢視，但不會發布。
 
@@ -37,9 +46,12 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-沒有子指令時列出 entries。`add`／`edit` 從 `--file` 讀取 Entry JSON 或 YAML；匯入不指定名稱時列出候選項目（每個 Agent event 或檔案各一項），指定名稱才儲存。儲存匯入即原地接管讀到的註冊：下次同步直接 adopt，不需 `--replace`；沒匯入的 event 維持不受管理。直接從目標的原生目錄匯入（不帶 `--file`）時，單一檔案程式碼（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 檔會在同步時寫入 `skillshare-NAME`，並在備份後移除匯入的原始檔案（同名的既有 `skillshare-NAME` 則原地接管，但輸出為目錄套件的 OpenCode v2 除外）；可透過 `hooks restore` 還原被移除的原始檔案，`--file` 匯入則只讀取指定檔案，不會移除。匯入只讀取設定或程式碼，不會執行。`hooks list` 也會列出 Agent 會載入、但匯入不會讀取的來源：Codex `config.toml` 裡的 inline `[hooks]`、OMP 的 `hooks/pre` 與 `hooks/post`、Droid 舊版的 `hooks/hooks.json`、project 裡 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 檔案，以及 Git config 的 hook。這些來源顯示為 `left as is` 而不是 `not managed`，在 `--json` 中帶有 `"importable": false`，Dashboard 也只列出、不提供「檢視」按鈕。新增、編輯、匯入、啟用、停用與移除預設只儲存來源，加入 `--sync` 才同步。同步與還原會重新預覽。Dashboard 的「目標裡的 hook」對話框打開時不會預先勾選任何 hook，要匯入的自己勾選；它也能直接修改或移除 Agent 設定檔裡還沒匯入的 hook（hook 是設定的 Agent 都可以：存在同一個設定檔的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名區塊，或 Copilot 的 hook 檔，移除時會刪掉那個檔案；程式碼形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先匯入）。寫入前會顯示檔案差異並備份，該 hook 維持不受管理。
+沒有子指令時列出 entries。`add`／`edit` 從 `--file` 讀取 Entry JSON 或 YAML；匯入不指定名稱時列出候選項目（每個 Agent event 或檔案各一項），指定名稱才儲存。儲存匯入即原地接管讀到的註冊：下次同步直接 adopt，不需 `--replace`；沒匯入的 event 維持不受管理。直接從目標的原生目錄匯入（不帶 `--file`）時，單一檔案程式碼（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 檔會在同步時寫入 `skillshare-NAME`，並在備份後移除匯入的原始檔案（同名的既有 `skillshare-NAME` 則原地接管，但輸出為目錄套件的 OpenCode v2 除外）；可透過 `hooks restore` 還原被移除的原始檔案，`--file` 匯入則只讀取指定檔案，不會移除。匯入只讀取設定或程式碼，不會執行。`hooks list` 也會列出 Agent 會載入、但匯入不會讀取的來源：Codex `config.toml` 裡的 inline `[hooks]`、OMP 的 `hooks/pre` 與 `hooks/post`、Droid 舊版的 `hooks/hooks.json`、project 裡 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 檔案，以及 Git config 的 hook。這些來源顯示為 `left as is` 而不是 `not managed`，在 `--json` 中帶有 `"importable": false`，Dashboard 也只列出、不提供「檢視」按鈕。新增、編輯、匯入、啟用、停用與移除預設只儲存來源，加入 `--sync` 才同步。同步與還原會重新預覽。Dashboard 中位於 **誰在寫 hook** 底下的「目標裡的 hook」對話框打開時不會預先勾選任何 hook，要匯入的自己勾選；它也能直接修改或移除 Agent 設定檔裡還沒匯入的 hook（hook 是設定的 Agent 都可以：存在同一個設定檔的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名區塊，或 Copilot 的 hook 檔，移除時會刪掉那個檔案；程式碼形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先匯入）。寫入前會顯示檔案差異並備份，該 hook 維持不受管理。
 
 | Option | Meaning |
 |---|---|
@@ -92,11 +104,40 @@ skillshare hooks external remove --command '*/moshi-hook *'
 
 `*` 符合任意一段字元，包含 `/` 與空白。`command` 規則符合設定檔裡的 hook，條件是該 hook 的每個 handler 執行的指令都與規則相符；同時帶有 prompt 或 HTTP handler 的 hook 仍不受管理。對 Copilot，`bash` 與 `powershell` 必須都符合；hook 檔是整份匯入的，所以只有檔案裡每個 hook 都符合時才算。`file` 規則符合的是程式碼檔（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 套件資料夾或 Copilot hook 檔的名稱，而不是路徑。`moshi-hooks*.ts` 只符合 `.ts` 檔案；`moshi-hooks*` 還會符合 `moshi-hooks-tui` 這樣的資料夾。
 
-符合的 hook 在 `hooks list` 中顯示為 `external`，不帶 `!`。`--json` 把它們列在 `external` 而不是 `unmanaged` 之下，設定檔的項目還會在 `commands` 中列出每個 event 裡規則符合的指令。Dashboard 不會把它們放進提示。`hooks import` 不會提供它們。若仍要匯入這樣的檔案，請指定名稱：`hooks import moshi-hooks --from omp`。對於設定檔，請指定該 event 的候選項目，例如 `claude-stop`。只有在該 event 中不受管理的 hook 全都符合規則時才有效；否則該名稱指的是你自己的 hook 的候選項目，不包含該工具的 hook。規則只分類 Skillshare 沒有管理的 hook；已受管理的 hook 仍受管理。
+符合的 hook 在 `hooks list` 中顯示為 `external`，不帶 `!`。`--json` 把它們列在 `external` 而不是 `unmanaged` 之下，設定檔的項目還會在 `commands` 中列出每個 event 裡規則符合的指令。Dashboard 的 Hooks 頁面不會畫出它們。`hooks import` 不會提供它們。若仍要匯入這樣的檔案，請指定名稱：`hooks import moshi-hooks --from omp`。對於設定檔，請指定該 event 的候選項目，例如 `claude-stop`。只有在該 event 中不受管理的 hook 全都符合規則時才有效；否則該名稱指的是你自己的 hook 的候選項目，不包含該工具的 hook。規則只分類 Skillshare 沒有管理的 hook；已受管理的 hook 仍受管理。
 
 該清單存放在設定中，因此對使用該設定的每台機器都生效。project 設定可以有自己的清單。global 清單也適用於 `hooks.projects` 的根目錄。
 
-在 Dashboard 的 **目標裡的 hook** 對話框中，hook 上的 **忽略這個 hook**（隱藏圖示按鈕）會開啟一個對話框，列出這個 hook 的 Agent、檔案和指令，並建議一條規則：工具的檔名，或不限資料夾、不限參數的程式名稱。一個 event 有多個指令時，可以選要忽略哪一個。加入前會列出規則會忽略的每個 hook，加入後立即存進設定。**忽略的 hook** 列出每條規則和它忽略的 hook；刪除規則前會先確認。
+在 Dashboard 的 **目標裡的 hook** 對話框中，hook 上的 **忽略這個 hook**（隱藏圖示按鈕）會開啟一個對話框，列出這個 hook 的 Agent、檔案和指令，並建議一條規則：工具的檔名，或不限資料夾、不限參數的程式名稱。一個 event 有多個指令時，可以選要忽略哪一個。加入前會列出規則會忽略的每個 hook，加入後立即存進設定。在 Hooks 頁面上，**隱藏** 會為整個程式加入同一類規則。**忽略的 hook** 列出每條規則和它忽略的 hook；刪除規則前會先確認。
+
+## 封鎖某個工具的 hook {#blocked}
+
+有些工具每次啟動或更新時都會把自己的 hook 加回來。`hooks.blocked` 中的規則會讓每次同步再把它們移除：
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hooks in a settings file, matched by command
+    - file: pane-status*              # hook files or folders, matched by name
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # 列出將被移除的內容，然後加入規則
+skillshare hooks sync --dry-run                               # 完整預覽
+skillshare hooks sync                                         # 移除它們，並備份每個檔案
+skillshare hooks blocked                                      # 列出每條規則及其目前符合的 hook
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+規則的比對方式與 [`hooks.external`](#external) 相同，`add` 和 `remove` 也支援同樣的 `--dry-run`、`--json`、`-g` 與 `-p`。加入規則只會修改設定；下一次同步才移除 hook。任何 Skillshare 設定所管理的 hook 都不會被規則移除。同時符合兩份清單的 hook 會被移除。
+
+同步不會透過連結寫入，也不會刪除資料夾。位於連結檔案中的符合 hook 或符合的資料夾會保留；預覽會將它列為 `inactive` 並說明原因。
+
+刪除規則不會把 hook 帶回來。請用 `hooks restore` 從備份還原檔案，或讓該工具重新寫入。
+
+不認得 `hooks.blocked` 的版本會回報 hooks 設定無效，因此加入規則前，請先在共用該設定的每台機器上更新 Skillshare。
+
+在 Dashboard 中，程式面板裡或 **誰在寫 hook** 底下的 **封鎖** 會先顯示將變更的檔案，再儲存規則並移除 hook。**取消封鎖** 會刪除該規則。如果只想移除 hook 而不加規則，請使用 **移除**：它會備份每個檔案，**還原** 會開啟該備份。
 
 ## 來源欄位
 
@@ -120,7 +161,7 @@ hooks:
 
 傳給 `hooks add check --file check.yaml` 的檔案只包含 Entry 的 `description`、`enabled`、`bindings`，不包含 `hooks.entries` 外層。
 
-Skillshare 以縮排的 block 格式寫入 `hooks` 區段；每次儲存也會把先前被擠成一行的 entry 展開。Hooks 頁的 **config.yaml** 按鈕會開啟「設定 → 檔案」並定位到 `hooks:` 區段；點擊 `hooks` 底下的欄位，右側面板會顯示說明。**美化** 會展開巢狀的單行區段，`targets: [claude, codex]` 這類短清單則保持一行。
+Skillshare 以縮排的 block 格式寫入 `hooks` 區段；每次儲存也會把先前被擠成一行的 entry 展開。Hooks 頁的 **編輯 config.yaml** 按鈕會開啟「設定 → 檔案」並定位到 `hooks:` 區段；點擊 `hooks` 底下的欄位，右側面板會顯示說明。**美化** 會展開巢狀的單行區段，`targets: [claude, codex]` 這類短清單則保持一行。
 
 | Option | Meaning |
 |---|---|
@@ -152,6 +193,30 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### 與 hook 一起儲存的腳本 {#files}
+
+指令型 Agent 的 `files` 會寫入它的 `hooks/skillshare/<entry>/` 資料夾。在指令中需要填該資料夾的位置寫 `{files}`，同步時會為每個 Agent、每台機器填入實際值：
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+在專案中，這個路徑絕不會寫出你機器上的位置：它以 Agent 自己的專案變數（例如 `$CLAUDE_PROJECT_DIR`）開頭，Codex 則從儲存庫根目錄起算，其他從專案資料夾起算。你 commit 的檔案在每台機器上都能用。只有帶 `files` 的 binding 才會取代 `{files}`；直接寫出該資料夾的指令照常可用。Git 請參見 [Git hooks](#git-hooks)。
 
 ### Oh My Pi code bindings {#omp}
 

@@ -71,7 +71,6 @@
   }
   :root[data-theme='playful'] .ss-inp:focus-within {
     border-color: var(--line);
-    outline: none;
     /* A yellow note under the field, with its own ink edge so it reads on cream and on dark. */
     box-shadow:
       3px 3px 0 var(--pa),
