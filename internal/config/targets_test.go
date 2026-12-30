@@ -800,3 +800,12 @@ func TestTargetAliasResolution(t *testing.T) {
 		t.Errorf("exact configured name lost to %q", got)
 	}
 }
+
+func TestTargetAliasAmbiguousLegacyNames(t *testing.T) {
+	targets := map[string]TargetConfig{"xai": {}, "grok-cli": {}}
+	for _, name := range []string{"grok", "xai", "grok-cli"} {
+		if got := ResolveTargetKey(targets, name); got != name {
+			t.Errorf("ResolveTargetKey(%q) selected %q", name, got)
+		}
+	}
+}

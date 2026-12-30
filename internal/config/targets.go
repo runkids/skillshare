@@ -910,7 +910,7 @@ func SupportedTargetName(name string, supported []string) string {
 }
 
 // ResolveTargetKey prefers an exact configured name, then the registry name,
-// then a legacy alias stored by older versions. Never infer identity from paths.
+// then a unique legacy alias. Never infer identity from paths.
 func ResolveTargetKey(targets map[string]TargetConfig, name string) string {
 	return resolveTargetKey(name, func(key string) bool {
 		_, ok := targets[key]
@@ -934,15 +934,19 @@ func resolveTargetKey(name string, exists func(string) bool) string {
 	}
 	project, tool, qualified := SplitProjectTarget(key)
 	spec, _ := globalSpec(tool)
+	match := name
 	for _, alias := range spec.Aliases {
 		if qualified {
 			alias = ProjectTargetName(project, alias)
 		}
 		if exists(alias) {
-			return alias
+			if match != name {
+				return name // Multiple legacy entries require an exact name.
+			}
+			match = alias
 		}
 	}
-	return name
+	return match
 }
 
 // MatchesTargetName checks explicit target declarations, including aliases and
