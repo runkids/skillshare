@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -560,5 +561,31 @@ func TestLocalProjectsStaleRegistryIsNotDeleted(t *testing.T) {
 	registry, _ := LocalProjectsPath(path)
 	if data, err := os.ReadFile(registry); err != nil || !bytes.Contains(data, []byte(web)) {
 		t.Fatalf("the other process's project is gone (%v):\n%s", err, data)
+	}
+}
+
+func TestValidateProjectsForSaveRejectsInvalidSharedOverride(t *testing.T) {
+	root := t.TempDir()
+	off := false
+	for _, tc := range []struct {
+		want           string
+		skills, agents *ResourceTargetConfig
+	}{
+		{"invalid target naming", &ResourceTargetConfig{TargetNaming: "typo"}, nil},
+		{"agents.enabled", nil, &ResourceTargetConfig{Enabled: &off}},
+		{"invalid include pattern", &ResourceTargetConfig{Include: []string{"["}}, nil},
+		{"invalid exclude pattern", nil, &ResourceTargetConfig{Exclude: []string{"["}}},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			local := ManagedProject{Targets: []string{"claude"}, Skills: &ResourceTargetConfig{}}
+			shared := ManagedProject{Targets: local.Targets, Skills: tc.skills, Agents: tc.agents}
+			cfg := Config{
+				Projects:       map[string]ManagedProject{root: local},
+				projectOverlay: &projectOverlay{shared: map[string]ManagedProject{root: shared}},
+			}
+			if err := cfg.ValidateProjectsForSave(true); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected shared project error containing %q, got %v", tc.want, err)
+			}
+		})
 	}
 }

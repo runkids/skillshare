@@ -139,7 +139,7 @@ The output shows the source path and every target. A synced target shows `✓` a
 
 The dashboard (`skillshare ui`) shows the same state at a glance:
 
-![Dashboard after the first sync: one source connected to every target, all in sync](/img/web-dashboard-demo.png)
+![Dashboard after the first sync, on the Relation map tab: 7 of 7 targets synced, with everything claude gets from the source lit up](/img/web-dashboard-demo.png)
 
 ---
 

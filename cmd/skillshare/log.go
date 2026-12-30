@@ -6,7 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"skillshare/internal/config"
@@ -36,6 +38,9 @@ func cmdLog(args []string) error {
 	return runLog(rest, config.ConfigPath())
 }
 
+// logStatuses are the values an entry's status can have.
+var logStatuses = []string{"ok", "error", "partial", "blocked"}
+
 func runLog(args []string, configPath string) error {
 	auditOnly := false
 	clear := false
@@ -46,7 +51,8 @@ func runLog(args []string, configPath string) error {
 	var filter oplog.Filter
 
 	for i := 0; i < len(args); i++ {
-		switch args[i] {
+		arg := args[i]
+		switch arg {
 		case "--audit", "-a":
 			auditOnly = true
 		case "--clear", "-c":
@@ -58,35 +64,49 @@ func runLog(args []string, configPath string) error {
 		case "--stats":
 			stats = true
 		case "--cmd":
-			if i+1 < len(args) {
-				i++
-				filter.Cmd = args[i]
+			if i+1 >= len(args) {
+				return fmt.Errorf("%s requires a value", arg)
 			}
+			val := strings.TrimSpace(args[i+1])
+			if val == "" || strings.HasPrefix(val, "-") {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			i++
+			filter.Cmd = args[i]
 		case "--status":
-			if i+1 < len(args) {
-				i++
-				filter.Status = args[i]
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf("%s requires a value", arg)
+			}
+			i++
+			filter.Status = args[i]
+			if !slices.Contains(logStatuses, strings.ToLower(filter.Status)) {
+				return fmt.Errorf("unknown status %q: use %s", filter.Status, strings.Join(logStatuses, ", "))
 			}
 		case "--since":
-			if i+1 < len(args) {
-				i++
-				t, err := oplog.ParseSince(args[i])
-				if err != nil {
-					return err
-				}
-				filter.Since = t
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			t, err := oplog.ParseSince(args[i])
+			if err != nil {
+				return err
+			}
+			filter.Since = t
 		case "--tail", "-t":
-			if i+1 < len(args) {
-				i++
-				n := 0
-				if _, err := fmt.Sscanf(args[i], "%d", &n); err == nil && n > 0 {
-					limit = n
-				}
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf("%s requires a value", arg)
 			}
+			i++
+			n, err := strconv.Atoi(args[i])
+			if err != nil || n <= 0 {
+				return fmt.Errorf("invalid --tail value %q: use a number above 0", args[i])
+			}
+			limit = n
 		case "--help", "-h":
 			printLogHelp()
 			return nil
+		default:
+			return unknownArg(arg)
 		}
 	}
 
@@ -96,6 +116,9 @@ func runLog(args []string, configPath string) error {
 	}
 
 	if clear {
+		if !filter.IsEmpty() {
+			return fmt.Errorf("--clear empties the whole log and cannot be combined with --cmd, --status or --since")
+		}
 		filename := oplog.OpsFile
 		label := "Operations"
 		if auditOnly {
@@ -187,17 +210,9 @@ func printLogEntriesJSON(w io.Writer, entries []oplog.Entry) error {
 	return nil
 }
 
-// logMaxEntries returns the configured max log entries, defaulting to 1000.
-// nil (not set) → 1000, 0 → unlimited (passed as 0 to WriteWithLimit), >0 → use value, <0 → default.
+// logMaxEntries returns the limit to pass to oplog.WriteWithLimit.
 func logMaxEntries() int {
-	cfg, err := config.Load()
-	if err != nil {
-		return config.DefaultLogMaxEntries
-	}
-	if cfg.Log.MaxEntries == nil || *cfg.Log.MaxEntries < 0 {
-		return config.DefaultLogMaxEntries
-	}
-	return *cfg.Log.MaxEntries
+	return oplog.MaxEntries()
 }
 
 // statusFromErr returns "ok" for nil errors and "error" otherwise.

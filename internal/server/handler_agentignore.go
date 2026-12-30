@@ -9,6 +9,7 @@ import (
 
 	"skillshare/internal/resource"
 	"skillshare/internal/skillignore"
+	"skillshare/internal/skillpkg"
 	"skillshare/internal/utils"
 )
 
@@ -20,11 +21,12 @@ type agentignoreStats struct {
 }
 
 type agentignoreResponse struct {
-	Exists bool              `json:"exists"`
-	Path   string            `json:"path"`
-	Raw    string            `json:"raw"`
-	Local  *ignoreLocalFile  `json:"local,omitempty"`
-	Stats  *agentignoreStats `json:"stats,omitempty"`
+	Exists   bool              `json:"exists"`
+	Path     string            `json:"path"`
+	Raw      string            `json:"raw"`
+	Revision string            `json:"revision"`
+	Local    *ignoreLocalFile  `json:"local,omitempty"`
+	Stats    *agentignoreStats `json:"stats,omitempty"`
 }
 
 func (s *Server) handleGetAgentignore(w http.ResponseWriter, _ *http.Request) {
@@ -43,10 +45,11 @@ func (s *Server) handleGetAgentignore(w http.ResponseWriter, _ *http.Request) {
 	raw, err := os.ReadFile(ignorePath)
 
 	resp := agentignoreResponse{
-		Exists: err == nil,
-		Path:   ignorePath,
-		Raw:    string(raw),
-		Local:  readIgnoreLocal(ignorePath),
+		Exists:   err == nil,
+		Path:     ignorePath,
+		Raw:      string(raw),
+		Revision: skillpkg.Digest(raw),
+		Local:    readIgnoreLocal(ignorePath),
 	}
 
 	// Discover agents to compute ignore stats
@@ -85,7 +88,8 @@ func (s *Server) handlePutAgentignore(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 
 	var body struct {
-		Raw string `json:"raw"`
+		Raw      string  `json:"raw"`
+		Revision *string `json:"revision"`
 	}
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -102,6 +106,9 @@ func (s *Server) handlePutAgentignore(w http.ResponseWriter, r *http.Request) {
 
 	resolved := utils.ResolveSymlink(source)
 	ignorePath := filepath.Join(resolved, ".agentignore")
+	if ignoreFileChanged(w, ignorePath, body.Revision) {
+		return
+	}
 
 	if body.Raw == "" {
 		if err := os.Remove(ignorePath); err != nil && !errors.Is(err, os.ErrNotExist) {

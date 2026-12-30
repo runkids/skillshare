@@ -27,7 +27,7 @@ Skill 名はその名前のフォルダにあるすべての Skill を指すた�
 
 トップレベル skill のパスと同じ名前は、その skill だけを指します。`/` を含まない行は任意の深さで名前に一致するため、同名のフォルダに別の skill がある場合（`matt-pocock/tdd` の隣に `tdd` がある場合など）、`disable tdd` はトップレベルだけに一致する `/tdd` を書き込みます。`enable tdd` はどちらの行も削除します。
 
-glob 文字を含まない Skill や Agent の名前・パスが何にも一致しない場合、`disable` はルールを書き込まず、終了ステータス 1 で終了します。先頭に `!` がある名前やパスも同じです。
+glob 文字を含まない Skill や Agent の名前・パスが何にも一致しない場合、`disable` はルールを書き込まず、終了ステータス 1 で終了します。先頭に `!` がある名前やパスも同じです。`enable` も同様ですが、ignore ファイルにその名前の行があれば削除するため、削除済みの Skill が残した行も取り除けます。また `enable` は、末尾に `/` が付いた行が ignore ファイルにない限り、名前の末尾の `/` を無視します。
 
 Skill と agent（`--kind agent`）の glob は、一致がなくても保存され、あとからインストールした項目にも適用されます。一致件数を表示するのは先頭に `!` がない glob だけで、0 件の場合は `!` の印が付きます。`disable --dry-run` はルールを書き込まず、その glob に一致するパスを一覧表示します。先頭に `!` があるルールは、一致する項目を再び対象に含めます。
 
@@ -143,7 +143,7 @@ skillshare disable "draft-*" --dry-run --json
 }
 ```
 
-何も書き込む前に発生したエラー（不明なフラグ、名前なし、一致する Skill がない `disable` の名前、設定の読み込みエラーなど）は、エラーオブジェクトだけを出力し、終了ステータス 1 で終了します。
+何も書き込む前に発生したエラー（不明なフラグ、名前なし、何にも一致しない名前、設定の読み込みエラーなど）は、エラーオブジェクトだけを出力し、終了ステータス 1 で終了します。
 
 ```bash
 $ skillshare disable missing --json
@@ -256,7 +256,7 @@ skillshare enable --kind agent draft-reviewer      # 再有効化
 skillshare disable --kind agent "experimental-*"   # パターンで無効化
 ```
 
-`.agentignore` の各行は `.md` を含むファイル名にマッチします。`.md` なしの名前が同じファイル名の Agent を指す場合は `.md` を付けて書き込むため、`draft-reviewer` は `draft-reviewer.md` として書き込まれます。Agent の frontmatter `name` を指定した場合はそのパスを書き込むため、`rev.md` に対する `disable --kind agent critic` は `rev.md` を書き込みます。
+`.agentignore` の各行は `.md` を含むファイル名にマッチします。`.md` なしの名前が同じファイル名の Agent を指す場合は `.md` を付けて書き込むため、`draft-reviewer` は `draft-reviewer.md` として書き込まれます。Agent の frontmatter `name` を指定した場合はそのパスを書き込むため、`rev.md` に対する `disable --kind agent critic` は `rev.md` を書き込みます。トップレベルに `critic.md` がある場合、`critic` はその Agent を指します。ない場合に、別の Agent も `critic` を宣言しているか、サブフォルダー内の `critic.md` であれば、`enable` と `disable` は何も変更せずにそれぞれのパスを一覧表示し、ステータス 1 で終了します。そのいずれかのパスを指定するか、そのファイル名の Agent すべてを対象にする場合は `critic.md` を指定してください。
 
 | モード | `.agentignore` のパス |
 |------|---------------------|

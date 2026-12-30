@@ -109,7 +109,9 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**Note:** After restore, the target contains real files (not symlinks). Run `skillshare sync` to re-establish symlinks.
+**Note:** A restore brings back your local files and the links you made yourself. Links to synced skills are not in the backup; run `skillshare sync` to create them again.
+
+If the target now points to another folder than the one the backup was made from, restore shows both and asks first. See [Backups From Another Folder](/docs/reference/commands/restore#other-folder).
 
 ---
 
@@ -180,7 +182,9 @@ In project mode, only agents can be backed up or restored — `skillshare backup
 
 ### Get back an earlier version of a file
 
-skillshare also keeps earlier versions of single files it rewrites, such as `AGENTS.md`, `CLAUDE.md`, the locations of shared files, and skill or agent files you change from the dashboard or through MCP `apply_skill_edit`:
+If a skill, agent, instruction file or tool settings file changes on disk while you edit it in the dashboard, saving stops. Copy your draft before reloading the page, then merge your edits into the latest file and save again.
+
+skillshare also keeps earlier versions of single files it rewrites, such as `AGENTS.md`, `CLAUDE.md`, the locations of shared files, `config.yaml` saved in the dashboard's editor, and skill or agent files you change from the dashboard or through MCP `apply_skill_edit`:
 
 ```bash
 skillshare backup files                               # Files with saved versions

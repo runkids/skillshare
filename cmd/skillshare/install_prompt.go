@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -150,10 +152,12 @@ func promptMultiSelect(skills []install.SkillInfo) ([]install.SkillInfo, error) 
 
 // selectSkills routes to the appropriate skill selection method:
 // --skill filter, --all/--yes auto-select, or interactive prompt.
-// Callers are expected to apply --exclude filtering before calling this function.
 func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]install.SkillInfo, error) {
 	switch {
 	case opts.HasSkillFilter():
+		if err := checkSharedNames(skills, opts.Skills); err != nil {
+			return nil, err
+		}
 		matched, notFound := filterSkillsByName(skills, opts.Skills)
 		if len(notFound) > 0 {
 			return nil, fmt.Errorf("skills not found: %s\nAvailable: %s",
@@ -167,38 +171,46 @@ func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]in
 	}
 }
 
-// applyExclude removes skills whose names appear in the exclude list.
-// Supports glob patterns (e.g. "test-*") for pattern-based exclusion.
-func applyExclude(skills []install.SkillInfo, exclude []string) []install.SkillInfo {
-	// Split into exact names and glob patterns
-	exactSet := make(map[string]bool)
-	var globPatterns []string
-	for _, name := range exclude {
-		if isGlobPattern(name) {
-			globPatterns = append(globPatterns, name)
-		} else {
-			exactSet[name] = true
-		}
-	}
-
-	var excluded []string
-	filtered := make([]install.SkillInfo, 0, len(skills))
-	for _, s := range skills {
-		if exactSet[s.Name] {
-			excluded = append(excluded, s.Name)
-			continue
-		}
-		var matched bool
-		for _, pattern := range globPatterns {
-			if matchGlob(pattern, s.Name) {
-				excluded = append(excluded, s.Name)
-				matched = true
-				break
+// applyExclude removes the skills that exclude names from selected. It supports
+// glob patterns (e.g. "test-*"). available are the skills selected comes from:
+// one of them called exactly like a pattern is what the pattern means.
+func (summary *installLogSummary) applyExclude(selected, available []install.SkillInfo, exclude []string) []install.SkillInfo {
+	names := func(skills []install.SkillInfo, match func(name string) bool) (found []string) {
+		for _, skill := range skills {
+			if match(skill.Name) {
+				found = append(found, skill.Name)
 			}
 		}
-		if !matched {
-			filtered = append(filtered, s)
+		return found
+	}
+	dropped := make(map[string]bool)
+	var missing []string
+	for _, pattern := range exclude {
+		matched, _ := exactOrGlob(pattern, func(string) ([]string, error) {
+			return names(available, func(n string) bool { return n == pattern }), nil
+		}, func() ([]string, error) {
+			return names(selected, func(n string) bool { return n == pattern || isGlobPattern(pattern) && matchGlob(pattern, n) }), nil
+		})
+		for _, name := range matched {
+			dropped[name] = true
 		}
+		if len(names(selected, func(n string) bool { return slices.Contains(matched, n) })) == 0 && !slices.Contains(missing, pattern) {
+			missing = append(missing, pattern)
+		}
+	}
+	var excluded []string
+	filtered := make([]install.SkillInfo, 0, len(selected))
+	for _, skill := range selected {
+		if dropped[skill.Name] {
+			excluded = append(excluded, skill.Name)
+		} else {
+			filtered = append(filtered, skill)
+		}
+	}
+	if len(missing) > 0 {
+		warning := "--exclude matched no selected skills: " + strings.Join(missing, ", ")
+		ui.Warning("%s", warning)
+		summary.Warnings = append(summary.Warnings, warning)
 	}
 	if len(excluded) > 0 {
 		ui.Note("Excluded " + plural(len(excluded), "skill") + ": " + strings.Join(excluded, ", "))
@@ -208,17 +220,28 @@ func applyExclude(skills []install.SkillInfo, exclude []string) []install.SkillI
 
 // filterSkillsByName matches requested names against discovered skills.
 // It tries exact match first, then glob pattern matching (if the name
-// contains wildcards), then falls back to case-insensitive substring matching.
+// contains wildcards) or case-insensitive substring matching, and last the
+// path in the source, which a hub made from installed skills names. "." is the
+// skill at the root of the source.
 func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []install.SkillInfo, notFound []string) {
 	skillByName := make(map[string]install.SkillInfo, len(skills))
 	for _, s := range skills {
-		skillByName[s.Name] = s
+		if _, taken := skillByName[s.Name]; !taken || s.Path == s.Name {
+			skillByName[s.Name] = s
+		}
+		if s.Path == "." {
+			skillByName["."] = s
+		}
 	}
 
 	for _, name := range names {
 		// Try exact match first
 		if s, ok := skillByName[name]; ok {
 			matched = append(matched, s)
+			continue
+		}
+		if name == "." { // no skill at the root, so not a part of a name either
+			notFound = append(notFound, name)
 			continue
 		}
 
@@ -232,9 +255,11 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 			}
 			if len(globMatches) > 0 {
 				matched = append(matched, globMatches...)
-				continue
+			} else if s, ok := skillAtPath(skills, name); ok {
+				matched = append(matched, s)
+			} else {
+				notFound = append(notFound, name)
 			}
-			notFound = append(notFound, name)
 			continue
 		}
 
@@ -249,17 +274,75 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 
 		if len(candidates) == 1 {
 			matched = append(matched, candidates[0])
+		} else if s, ok := skillAtPath(skills, name); ok {
+			matched = append(matched, s)
 		} else if len(candidates) > 1 {
 			suggestions := make([]string, len(candidates))
 			for i, c := range candidates {
 				suggestions[i] = c.Name
+				if len(pathsCalled(candidates, c.Name)) > 1 {
+					suggestions[i] = c.Path
+				}
 			}
 			notFound = append(notFound, fmt.Sprintf("%s (did you mean: %s?)", name, strings.Join(suggestions, ", ")))
 		} else {
 			notFound = append(notFound, name)
 		}
 	}
-	return
+	// Overlapping selectors still identify a single install.
+	seen := make(map[install.SkillInfo]bool)
+	unique := matched[:0]
+	for _, s := range matched {
+		if !seen[s] {
+			seen[s] = true
+			unique = append(unique, s)
+		}
+	}
+	return unique, notFound
+}
+
+// checkSharedNames refuses a name that several skills have, unless one of them
+// is at exactly that path. They can be different skills, so -s does not choose.
+func checkSharedNames(skills []install.SkillInfo, names []string) error {
+	var shared []string
+	for _, name := range names {
+		if paths := pathsCalled(skills, name); len(paths) > 1 && !slices.Contains(paths, name) {
+			shared = append(shared, fmt.Sprintf("%d skills are called %s: %s\nPick one by its path, such as -s %s",
+				len(paths), name, strings.Join(paths, ", "), shellArg(examplePath(paths))))
+		}
+	}
+	if len(shared) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(shared, "\n"))
+}
+
+// pathsCalled returns the paths of the skills called name.
+func pathsCalled(skills []install.SkillInfo, name string) (paths []string) {
+	for _, s := range skills {
+		if s.Name == name {
+			paths = append(paths, s.Path)
+		}
+	}
+	return paths
+}
+
+// examplePath picks the path to suggest for -s: the root skill, or else one with
+// "/", since a path without it can also be a name, which -s tries first.
+func examplePath(paths []string) string {
+	if slices.Contains(paths, ".") {
+		return "."
+	}
+	return paths[max(0, slices.IndexFunc(paths, func(p string) bool { return strings.Contains(p, "/") }))]
+}
+
+// skillAtPath returns the skill at path in the source.
+func skillAtPath(skills []install.SkillInfo, path string) (install.SkillInfo, bool) {
+	i := slices.IndexFunc(skills, func(s install.SkillInfo) bool { return s.Path == path })
+	if i < 0 {
+		return install.SkillInfo{}, false
+	}
+	return skills[i], true
 }
 
 // skillNames returns a comma-separated list of skill names for error messages.

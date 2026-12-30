@@ -33,7 +33,7 @@ When a newer version is available, `skillshare` displays an update notification 
 
 Detection is automatic — skillshare resolves its own executable path and checks whether it resides under a Homebrew Cellar prefix (e.g. `/opt/homebrew/Cellar/skillshare/`). A binary under `/nix/store/` checks GitHub releases. It suggests `nix profile upgrade skillshare` when the binary is in your `nix profile`, and otherwise tells you to update skillshare in your Nix configuration and rebuild. A binary installed from the `skillshare-cli` package by uv, pipx, pip or pixi checks PyPI, where its installer updates from, and suggests that installer's command, such as `uv tool upgrade skillshare-cli`. A binary in a pixi environment from the `skillshare` conda package checks GitHub releases and suggests `pixi global update skillshare` or, in a pixi project, `pixi upgrade skillshare`.
 
-Version checks are cached for 24 hours at `~/.cache/skillshare/version-check.json`.
+Version checks are cached for 24 hours at `~/.cache/skillshare/version-check.json`. Each automatic check waits at most one second for GitHub or PyPI. A failed check counts too, so skillshare asks again after 24 hours.
 
 ## See Also
 

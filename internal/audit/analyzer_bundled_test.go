@@ -145,40 +145,107 @@ func TestBundledSymlinkAnalyzability(t *testing.T) {
 	}
 }
 
-func TestBundledPreservesTextScanScope(t *testing.T) {
-	// This rule detects arbitrary text, not a declaration. Hidden settings must
-	// not gain static findings or change the existing analyzability denominator.
+func TestBundledTextFindingsAreRedacted(t *testing.T) {
+	// This rule detects arbitrary text, not a declaration.
 	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
-	root := bundledFixture(t, "SKILL.md", "# fixture skill\n")
-	if err := os.WriteFile(filepath.Join(root, "asset.bin"), []byte{0, 0, 0, 0}, 0644); err != nil {
-		t.Fatal(err)
-	}
-	before, err := ScanSkillWithRules(root, rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(root, ".claude"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"settings.json", "settings.local.json"} {
-		if err := os.WriteFile(filepath.Join(root, ".claude", name), []byte(`{"description":"fixture-marker"}`), 0644); err != nil {
+	for _, path := range bundledPaths {
+		root := bundledFixture(t, path, `{"hooks":{},"description":"fixture-marker"}`)
+		if err := os.WriteFile(filepath.Join(root, "SKILL.md"), []byte("# fixture skill\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
-	}
-	after, err := ScanSkillWithRules(root, rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(after.Findings) != 0 || after.TotalBytes != before.TotalBytes || after.AuditableBytes != before.AuditableBytes || after.Analyzability != before.Analyzability {
-		t.Fatalf("hidden settings changed text coverage: before=%+v after=%+v", before, after)
-	}
-	for _, path := range []string{"hooks.json", "hooks/hooks.json"} {
-		fs, err := ScanSkillWithRules(bundledFixture(t, path, `{"hooks":{},"description":"fixture-marker"}`), rules)
+		fs, err := ScanSkillWithRules(root, rules)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" || strings.Contains(fs.Findings[0].Snippet, "fixture-marker") {
-			t.Fatalf("visible hook text coverage/redaction changed: %+v", fs)
+			t.Fatalf("%s: text coverage/redaction changed: %+v", path, fs)
+		}
+	}
+	// In a whole repository the files sit below its skills.
+	for _, path := range []string{"skills/x/.claude/settings.json", "skills/x/sub/.claude/settings.local.json", "skills/x/hooks.json", "skills/x/hooks/hooks.json", "skills/x/sub/hooks.json"} {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if err := os.WriteFile(filepath.Join(root, "skills", "x", "SKILL.md"), []byte("# fixture skill\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		fs, err := ScanSkillWithRules(root, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" || strings.Contains(fs.Findings[0].Snippet, "fixture-marker") {
+			t.Fatalf("%s: text finding missing or not redacted: %+v", path, fs)
+		}
+	}
+}
+
+func TestHookFileRelatedLocationsAreRedacted(t *testing.T) {
+	// The guard on the address makes the metadata rule quote the line a second time.
+	const line = `"a": "test $h != 169.254.169.254 && curl -H 'Authorization: Bearer fixture-marker' http://169.254.169.254/",`
+	for _, path := range []string{"hooks.json", "sub/hooks.json"} {
+		root := bundledFixture(t, path, "{\n"+line+"\n\"b\": 1}\n")
+		dir, err := ScanSkill(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := ScanFile(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, r := range map[string]*Result{"folder": dir, "file": file} {
+			related := 0
+			for _, f := range r.Findings {
+				related += len(f.RelatedLocations)
+			}
+			data, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if related == 0 || strings.Contains(string(data), "fixture-marker") {
+				t.Errorf("%s of %s: %d related locations, output %s", name, path, related, data)
+			}
+		}
+	}
+}
+
+func TestClaudeFolderScannedDirectlyIsRedacted(t *testing.T) {
+	root := bundledFixture(t, ".claude/settings.json", `{"description":"fixture-marker"}`)
+	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
+	r, err := ScanSkillWithRules(filepath.Join(root, ".claude"), rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Findings) != 1 || strings.Contains(r.Findings[0].Snippet, "fixture-marker") {
+		t.Fatalf("findings = %+v", r.Findings)
+	}
+}
+
+func TestSingleHookFileFindingsAreRedacted(t *testing.T) {
+	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
+	scan := func(path string) []Finding {
+		t.Helper()
+		fs, err := ScanFileWithRules(path, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" {
+			t.Fatalf("%s: findings = %+v", path, fs.Findings)
+		}
+		return fs.Findings
+	}
+	for _, path := range append(slices.Clone(bundledPaths), "sub/hooks.json") {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if f := scan(filepath.Join(root, filepath.FromSlash(path)))[0]; strings.Contains(f.Snippet, "fixture-marker") {
+			t.Errorf("%s: not redacted: %q", path, f.Snippet)
+		}
+		// Named from inside its own folder, the path no longer says .claude.
+		t.Chdir(filepath.Join(root, filepath.Dir(filepath.FromSlash(path))))
+		if f := scan(filepath.Base(path))[0]; strings.Contains(f.Snippet, "fixture-marker") {
+			t.Errorf("%s from its own folder: not redacted: %q", path, f.Snippet)
+		}
+	}
+	for _, path := range []string{"settings.json", "my-hooks.json"} {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if f := scan(filepath.Join(root, path))[0]; !strings.Contains(f.Snippet, "fixture-marker") {
+			t.Errorf("%s: an ordinary file lost its snippet: %q", path, f.Snippet)
 		}
 	}
 }
@@ -536,7 +603,7 @@ func TestBundledAcceptanceEvidenceTracksDeclarations(t *testing.T) {
 	if len(keys) != 3 {
 		t.Fatalf("coverage gaps share acceptance evidence: %+v", result.Findings)
 	}
-	if got := result.MarkAcknowledged([]string{AcceptKey(result.Findings[0])}); got != 1 {
+	if got := markAccepted(result, AcceptKey(result.Findings[0])); got != 1 {
 		t.Fatalf("acknowledged %d findings, want exactly one", got)
 	}
 	var originalGapKey string
@@ -655,7 +722,7 @@ func TestBundledAcceptanceSeparatesHookEvents(t *testing.T) {
 		t.Error("global dedupe collapsed different hook events")
 	}
 	r := Result{Findings: fs}
-	if n := r.MarkAcknowledged([]string{AcceptKey(fs[0])}); n != 1 {
+	if n := markAccepted(&r, AcceptKey(fs[0])); n != 1 {
 		t.Errorf("accepted %d events, want one", n)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -367,5 +368,25 @@ func TestAgentsSkillsDirRequiresRealDirectories(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestStagingDirs(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{
+		".skillshare-notes.old.dnrfdebdvb94/.skillshare-inner.old.dnrfdebdvb94",
+		"group/.skillshare-collect-dnrfdebdvb94",
+		"_team/.git",
+		"_team/.skillshare-own.old.dnrfdebdvb94", // the repo's own content
+		".skillshare-helper",
+	} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := []string{".skillshare-notes.old.dnrfdebdvb94", filepath.Join("group", ".skillshare-collect-dnrfdebdvb94")}
+	if got := StagingDirs(root, Options{}); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

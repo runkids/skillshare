@@ -54,4 +54,44 @@ describe('CollectDialog', () => {
     expect(rows[0]).toHaveTextContent(first);
     expect(rows[1]).toHaveTextContent(duplicate);
   });
+
+  it('keeps same-name skill and agent results separate', async () => {
+    const copy = (targetName: string, kind: 'skill' | 'agent') => ({
+      name: 'notes.md',
+      targetName,
+      kind,
+      path: '',
+      size: 1,
+      modTime: '',
+    });
+    vi.mocked(api.collectScan).mockResolvedValueOnce({
+      targets: [
+        { targetName: 'claude', skills: [copy('claude', 'skill')] },
+        { targetName: 'cursor', skills: [copy('cursor', 'skill'), copy('cursor', 'agent')] },
+        { targetName: 'gemini', skills: [copy('gemini', 'agent')] },
+      ],
+      totalCount: 4,
+    });
+    for (const target of ['claude', 'cursor']) {
+      vi.mocked(api.collect).mockResolvedValueOnce({
+        pulled: ['notes.md'],
+        skipped: ['notes.md'],
+        failed: {},
+        warnings: { 'notes.md': warning.replace('claude', target) },
+      });
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <CollectDialog onClose={() => {}} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect 4 items' }));
+
+    await screen.findByRole('dialog', { name: 'Collect results' });
+    expect(screen.getByText(duplicate)).toBeInTheDocument();
+    expect(screen.getByText(duplicate.replace('claude', 'cursor'))).toBeInTheDocument();
+  });
 });

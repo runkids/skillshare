@@ -169,7 +169,7 @@ func skillTypeCategory(e skillEntry) string {
 	switch {
 	case e.RepoName != "":
 		return "tracked"
-	case e.Source != "":
+	case e.Source != "" && strings.TrimSuffix(e.Type, "-subdir") != "local":
 		return "remote"
 	default:
 		return "local"

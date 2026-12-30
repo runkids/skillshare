@@ -84,7 +84,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 	skill, _ := versioncheck.FindLocalSkill(skillSourceDir, skillWalk)
 	skillVersion, skillDisabled := skill.Version, skill.Disabled
 
-	// Skill version (remote) — uses 24h cache, network call with 3s timeout
+	// Skill version (remote) — uses 24h cache unless manual
 	var skillLatest *string
 	skillUpdateAvailable := false
 	if check && skillVersion != "" && (manual || config.AutoUpdateCheckEnabled()) {
@@ -95,6 +95,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadGateway, "failed to check built-in skill version")
 				return
 			}
+			versioncheck.SaveRemoteSkillVersion(remote)
 		} else {
 			remote = versioncheck.CachedRemoteSkillVersion()
 		}

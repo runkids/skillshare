@@ -8,6 +8,8 @@ export interface MemoryNote {
   invalid?: string;
   modified_at?: string;
   starter?: boolean;
+  /** The note that replaced this one, when its link resolves. */
+  superseded_by?: string;
 }
 
 export interface MemoryIndex {
@@ -38,7 +40,15 @@ export interface MemoryGuidance {
 
 export interface MemoryGuidancePlan {
   token: string;
-  changes: { path: string; before: string; after: string; targets: string[]; created: boolean }[];
+  changes: {
+    path: string;
+    before: string;
+    after: string;
+    targets: string[];
+    created: boolean;
+    /** The guidance is taken out; an empty file stays. */
+    removed?: boolean;
+  }[];
   skipped: { target: string; reason: string }[];
   warnings: {
     code: string;
@@ -48,6 +58,15 @@ export interface MemoryGuidancePlan {
     limit?: number;
     chars?: number;
   }[];
+}
+
+/** What a change of guidance asks for. A preview and its apply send the same one. */
+export interface MemoryGuidanceRequest {
+  /** Targets to connect, or whose mode changes. */
+  targets: string[];
+  modes: Record<string, MemoryUpdateMode>;
+  /** Targets whose guidance is taken out. */
+  remove: string[];
 }
 
 export interface MemoryNotesResponse {
@@ -65,27 +84,173 @@ export interface MemoryOverviewResponse {
   notes: MemoryNote[];
 }
 
+export interface MemoryRecallHit {
+  path: string;
+  heading: string;
+  start: number;
+  end: number;
+  excerpt: string;
+  /** The query's terms this section holds, lower case. */
+  matched: string[];
+  /** Some of the query's terms are missing. */
+  partial: boolean;
+  /** The older note that matched; this section belongs to its replacement. */
+  replaces?: string;
+  warning?: MemoryReplacementProblem;
+}
+
+export type MemoryReplacementProblem =
+  | 'replacement_missing'
+  | 'replacement_cycle'
+  | 'replacement_invalid'
+  | 'replacement_conflict';
+
+export interface MemoryFinding {
+  code:
+    | 'index_error'
+    | 'broken_link'
+    | 'unindexed'
+    | 'unreadable'
+    | 'large_index'
+    | 'duplicate'
+    | 'replacement';
+  path: string;
+  /** Every note involved; a duplicate names both. */
+  paths: string[];
+  /** English advice from the CLI. */
+  detail: string;
+  /** Each place a duplicate stands, the same note twice included. */
+  locations?: { path: string; start: number; end: number }[];
+  start?: number;
+  end?: number;
+  /** The link's missing destination. */
+  target?: string;
+  reason?: string;
+  chars?: number;
+  limit?: number;
+}
+
+/** One entry a brief could hold, in the order it is packed. */
+export interface MemoryBriefSection {
+  /** Names the entry in `exclude`. */
+  key: string;
+  kind: 'pinned' | 'match' | 'handoff' | 'index';
+  path: string;
+  start: number;
+  end: number;
+  heading: string;
+  chars: number;
+  included: boolean;
+  /** Left out by hand, so it does not count as omitted. */
+  excluded: boolean;
+}
+
+export interface MemoryBrief {
+  sections: MemoryBriefSection[];
+  text: string;
+  truncated: boolean;
+  /** How many matches did not fit the budget. */
+  omitted: number;
+}
+
+export interface MemoryHandoff {
+  id: string;
+  content: string;
+  status: 'pending' | 'claimed' | 'completed';
+  version: string;
+  owner?: string;
+  branch?: string;
+  commit?: string;
+  path: string;
+  /** The checkout it belongs to. Left out for one that is not tied to a project. */
+  project?: string;
+  /** That folder is not there any more. */
+  project_missing?: boolean;
+  /** Empty in a preview, which writes nothing. */
+  updated_at: string;
+  current_branch?: string;
+  current_commit?: string;
+  warnings: ('branch_mismatch' | 'commit_mismatch')[];
+}
+
+/** In global mode this holds the global ones and those of every project on this computer. */
+export interface MemoryHandoffsResponse {
+  /** Pending and claimed ones. */
+  handoffs: MemoryHandoff[];
+  /** Closed ones. Each holds its ID until it is deleted. */
+  completed: MemoryHandoff[];
+  invalid: { path: string; error: string }[];
+  root: string;
+  template: string;
+}
+
+const writeHandoff = (body: Record<string, string>) =>
+  http.post<MemoryHandoff>('/extras/memory/handoffs', body);
+
 export const memoryApi = {
   getMemoryOverview: () => http.get<MemoryOverviewResponse>('/extras/memory/recent'),
-  listMemoryNotes: (search = '') =>
-    http.get<MemoryNotesResponse>(`/extras/memory/notes?search=${encodeURIComponent(search)}`),
+  listMemoryNotes: () => http.get<MemoryNotesResponse>('/extras/memory/notes'),
+  recallMemory: (
+    query: string,
+    opts: { limit?: number; includeSuperseded?: boolean } = {},
+    signal?: AbortSignal,
+  ) => {
+    const params = new URLSearchParams({ query });
+    if (opts.limit) params.set('limit', String(opts.limit));
+    if (opts.includeSuperseded) params.set('include_superseded', 'true');
+    return http.get<{ hits: MemoryRecallHit[] }>(`/extras/memory/recall?${params}`, signal);
+  },
+  checkMemory: (signal?: AbortSignal) =>
+    http.get<{ findings: MemoryFinding[] }>('/extras/memory/doctor', signal),
+  briefMemory: (
+    query: string,
+    budget: number,
+    handoffs: boolean,
+    exclude: string[],
+    signal?: AbortSignal,
+  ) => {
+    const params = new URLSearchParams({ query, budget: String(budget) });
+    exclude.forEach((key) => params.append('exclude', key));
+    if (handoffs) params.set('handoffs', 'true');
+    return http.get<MemoryBrief>(`/extras/memory/brief?${params}`, signal);
+  },
+  listMemoryHandoffs: (signal?: AbortSignal) =>
+    http.get<MemoryHandoffsResponse>('/extras/memory/handoffs', signal),
+  previewMemoryHandoff: (id: string, content: string) =>
+    writeHandoff({ action: 'preview', id, content }),
+  createMemoryHandoff: (id: string, content: string) =>
+    writeHandoff({ action: 'create', id, content }),
+  /** `project` picks one project's from the global dashboard; without it, this dashboard's own. */
+  completeMemoryHandoff: (id: string, version: string, project?: string) =>
+    writeHandoff({ action: 'complete', id, version, ...(project && { project }) }),
+  /** Closed ones only. The server backs the file up first. */
+  deleteMemoryHandoff: (id: string, version: string, project?: string) =>
+    http.post<{ id: string; path: string }>('/extras/memory/handoffs', {
+      action: 'delete',
+      id,
+      version,
+      ...(project && { project }),
+    }),
   initMemory: () => http.post<{ success: boolean; root: string }>('/extras/memory/init'),
   getMemoryGuidance: () => http.get<MemoryGuidance>('/extras/memory/guidance'),
-  planMemoryGuidance: (targets: string[], modes: Record<string, MemoryUpdateMode>) =>
-    http.post<MemoryGuidancePlan>('/extras/memory/guidance/plan', { targets, modes }),
-  applyMemoryGuidance: (
-    targets: string[],
-    modes: Record<string, MemoryUpdateMode>,
-    token: string,
-  ) =>
+  planMemoryGuidance: (request: MemoryGuidanceRequest, signal?: AbortSignal) =>
+    http.post<MemoryGuidancePlan>('/extras/memory/guidance/plan', request, signal),
+  applyMemoryGuidance: (request: MemoryGuidanceRequest, token: string) =>
     http.post<{
       success: boolean;
       applied: string[];
-      errors: { path: string; error: string }[];
+      errors: { path: string; error: string; code?: string }[];
       targets: MemoryGuidanceTarget[];
-    }>('/extras/memory/guidance/apply', { targets, modes, token }),
-  linkMemoryIndex: (path: string, version: string) =>
-    http.put<MemoryNote>('/extras/memory/index', { path, version }),
+    }>('/extras/memory/guidance/apply', { ...request, token }),
+  /** `token` is the preview's: the link is refused if it would now write something else. */
+  linkMemoryIndex: (path: string, version: string, token?: string) =>
+    http.put<MemoryNote>('/extras/memory/index', { path, version, token }),
+  previewMemoryIndexLink: (path: string, version: string) =>
+    http.put<{ before: string; after: string; token: string }>('/extras/memory/index', {
+      path,
+      version,
+      dry_run: true,
+    }),
   readMemoryNote: (path: string) =>
     http.get<MemoryNote>(`/extras/memory/notes/content?path=${encodeURIComponent(path)}`),
   writeMemoryNote: (path: string, content: string, version: string) =>

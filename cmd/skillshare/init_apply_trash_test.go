@@ -48,6 +48,53 @@ func TestReplaceIdenticalCopiesMovesCopiesToTrash(t *testing.T) {
 	}
 }
 
+func TestReplaceIdenticalCopiesKeepsLocalRepository(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	gitDir := filepath.Join(tgt, "alpha", ".git")
+	if err := os.Mkdir(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	replaceIdenticalCopies(cfg, skills)
+	if _, err := os.Stat(gitDir); err != nil {
+		t.Fatalf("local Git directory must stay in the target: %v", err)
+	}
+}
+
+func TestReplaceIdenticalCopiesIgnoresSourceGitDirectory(t *testing.T) {
+	for _, kind := range []string{"directory", "file"} {
+		t.Run(kind, func(t *testing.T) {
+			cfg, skills, tgt := identicalCopySetup(t)
+			gitPath := filepath.Join(skills[0].SourcePath, ".git")
+			if kind == "directory" {
+				if err := os.Mkdir(gitPath, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(gitPath, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(gitPath, []byte("gitdir: ../repo/.git/worktrees/alpha\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			replaceIdenticalCopies(cfg, skills)
+			if _, err := os.Lstat(filepath.Join(tgt, "alpha")); !os.IsNotExist(err) {
+				t.Fatalf("identical copy still in the target: %v", err)
+			}
+		})
+	}
+}
+
+func TestReplaceIdenticalCopiesKeepsSkillRoutedElsewhere(t *testing.T) {
+	cfg, skills, tgt := identicalCopySetup(t)
+	skills[0].Targets = []string{"codex"}
+
+	replaceIdenticalCopies(cfg, skills)
+	if _, err := os.Stat(filepath.Join(tgt, "alpha", "SKILL.md")); err != nil {
+		t.Fatalf("skill excluded from claude must stay in the target: %v", err)
+	}
+}
+
 // With `init --source ~/.claude/skills` the target folder is the source, so
 // every skill matches itself. None of them is a copy.
 func TestReplaceIdenticalCopiesKeepsTheSourceItself(t *testing.T) {
@@ -138,5 +185,33 @@ func TestFirstSyncReportsAgentFileKeptInTool(t *testing.T) {
 	want := "claude: kept local agents: helper.md (sync agents --force replaces them)"
 	if len(warnings) != 1 || warnings[0] != want {
 		t.Fatalf("warnings = %v, want %q", warnings, want)
+	}
+}
+
+// A Git checkout is not a copy of the source, which has neither its history nor
+// its unpushed commits: the first sync keeps it and says so.
+func TestFirstSync_KeepsGitCheckouts(t *testing.T) {
+	for _, git := range []string{".git", filepath.Join("docs", ".git")} {
+		t.Run(git, func(t *testing.T) {
+			cfg, skills, tgt := identicalCopySetup(t)
+			cfg.Source = filepath.Dir(skills[0].SourcePath)
+			head := filepath.Join(tgt, "alpha", git, "HEAD")
+			if err := os.MkdirAll(filepath.Dir(head), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(head, []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			_, warnings, err := firstSync(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(head); err != nil {
+				t.Errorf("the checkout is gone: %v", err)
+			}
+			if !strings.Contains(strings.Join(warnings, "\n"), "alpha") {
+				t.Errorf("warnings = %q, want the kept folder named", warnings)
+			}
+		})
 	}
 }

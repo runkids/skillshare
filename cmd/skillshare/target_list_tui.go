@@ -188,7 +188,7 @@ func buildTargetTUIItems(isProject bool, cwd string) ([]targetTUIItem, error) {
 			if err != nil {
 				return nil, err
 			}
-			skillSync, skillSyncText := targetSkillSyncSummary(resolved, projCfg.EffectiveSkillsSource(cwd), "")
+			skillSync, skillSyncText := targetSkillSyncSummary(resolved, projCfg.EffectiveSkillsSource(cwd), "", sync.EffectiveFileIgnorePatterns(projCfg.Ignore))
 			items = append(items, targetTUIItem{
 				name:          entry.Name,
 				target:        resolved,
@@ -214,7 +214,7 @@ func buildTargetTUIItems(isProject bool, cwd string) ([]targetTUIItem, error) {
 			if err != nil {
 				return nil, err
 			}
-			skillSync, skillSyncText := targetSkillSyncSummary(t, cfg.EffectiveSkillsSource(), cfg.Mode)
+			skillSync, skillSyncText := targetSkillSyncSummary(t, cfg.EffectiveSkillsSource(), cfg.Mode, sync.EffectiveFileIgnorePatterns(cfg.Ignore))
 			items = append(items, targetTUIItem{
 				name:          name,
 				target:        t,
@@ -1026,15 +1026,15 @@ const skillsOffSummary = "skills off (not synced)"
 
 // targetSkillSyncSummary returns the skills sync summary twice: as the TUI
 // and JSON show it, and as the plain list shows it, with zero counts left out.
-func targetSkillSyncSummary(target config.TargetConfig, sourcePath, defaultMode string) (summary, text string) {
+func targetSkillSyncSummary(target config.TargetConfig, sourcePath, defaultMode string, ignorePatterns []string) (summary, text string) {
 	sc := target.SkillsConfig()
 	if !sc.IsEnabled() {
 		return skillsOffSummary, skillsOffSummary
 	}
-	return buildTargetSkillSyncSummary(sc.Path, sourcePath, getTargetMode(sc.Mode, defaultMode))
+	return buildTargetSkillSyncSummary(sc.Path, sourcePath, getTargetMode(sc.Mode, defaultMode), ignorePatterns...)
 }
 
-func buildTargetSkillSyncSummary(targetPath, sourcePath, mode string) (summary, text string) {
+func buildTargetSkillSyncSummary(targetPath, sourcePath, mode string, ignorePatterns ...string) (summary, text string) {
 	var status fmt.Stringer
 	var synced, local int
 	label := "managed"
@@ -1042,7 +1042,7 @@ func buildTargetSkillSyncSummary(targetPath, sourcePath, mode string) (summary, 
 	case "copy":
 		status, synced, local = sync.CheckStatusCopy(targetPath, sourcePath)
 	case "merge":
-		status, synced, local = sync.CheckStatusMerge(targetPath, sourcePath)
+		status, synced, local = sync.CheckStatusMerge(targetPath, sourcePath, ignorePatterns...)
 		label = "shared"
 	default:
 		s := sync.CheckStatus(targetPath, sourcePath).String()

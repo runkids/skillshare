@@ -39,6 +39,8 @@ function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT
   switch (reason) {
     case 'already in source; collect cannot copy it onto itself':
       return t('collectDialog.skipReason.selfCopy');
+    case 'source folder holds other skills; rename the skill in the target to collect it':
+      return t('collectDialog.skipReason.holdsSkills');
     case 'followed source link preserved; collect cannot replace it':
       return t('collectDialog.skipReason.sourceLink');
     default:
@@ -104,10 +106,14 @@ export default function CollectDialog({
     setError('');
     const outcomes: Outcome[] = [];
     try {
-      // A name the source already has is only collected with force, which replaces the source copy.
+      // Results are keyed by name only. A skill and an agent may share a name.
+      const skills = chosenItems.filter((i) => i.kind !== 'agent');
+      const agents = chosenItems.filter((i) => i.kind === 'agent');
       for (const [group, force] of [
-        [chosenItems.filter((i) => !conflict(i)), false],
-        [chosenItems.filter(conflict), true],
+        [skills.filter((i) => !conflict(i)), false],
+        [agents.filter((i) => !conflict(i)), false],
+        [skills.filter(conflict), true],
+        [agents.filter(conflict), true],
       ] as const) {
         if (!group.length) continue;
         const res = await api.collect({
@@ -117,9 +123,8 @@ export default function CollectDialog({
         const reported = new Set<string>();
         for (const item of group) {
           // The API reports by name, so only the first copy sent can have been pulled or failed.
-          const id = `${item.kind ?? 'skill'}/${item.name}`;
-          const first = !reported.has(id);
-          reported.add(id);
+          const first = !reported.has(item.name);
+          reported.add(item.name);
           const failure = first ? res.failed?.[item.name] : undefined;
           outcomes.push(
             failure
@@ -264,6 +269,13 @@ export default function CollectDialog({
             </Button>
           </div>
         )}
+        {scan.data?.failed?.map((f) => (
+          <div key={`${f.targetName}/${f.error}`} className="ss-note bad">
+            <span className="min-w-0 flex-1 break-words">
+              {f.targetName}: {f.error}
+            </span>
+          </div>
+        ))}
         {scan.isPending ? (
           <div className="flex items-center gap-2 text-[13px] text-ink-2">
             <Spinner size="sm" />
@@ -274,11 +286,13 @@ export default function CollectDialog({
             <span className="flex-1">{scan.error.message}</span>
           </div>
         ) : items.length === 0 ? (
-          <div className="ss-note inf">
-            <span className="flex-1">
-              {t(target ? 'collectDialog.emptyTarget' : 'collectDialog.emptyAll')}
-            </span>
-          </div>
+          !scan.data.failed && (
+            <div className="ss-note inf">
+              <span className="flex-1">
+                {t(target ? 'collectDialog.emptyTarget' : 'collectDialog.emptyAll')}
+              </span>
+            </div>
+          )
         ) : (
           <div className="ss-list max-h-[360px] overflow-y-auto !shadow-none">
             <div className="ss-lh !px-4">

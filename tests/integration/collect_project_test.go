@@ -172,6 +172,44 @@ func TestCollectProject_PreviewSkipsAlreadyInSource(t *testing.T) {
 	preview.AssertOutputNotContains(t, "\"pulled\": [\n    \"dup-skill\"")
 }
 
+func TestCollectProject_KeepsGroup(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	group := filepath.Join(root, ".skillshare", "skills", "team")
+	children := []string{"alpha", "beta"}
+	for _, name := range children {
+		sb.WriteFile(filepath.Join(root, name, "SKILL.md"), "# "+name)
+		install := sb.RunCLIInDir(root, "install", "./"+name, "--into", "team", "-p")
+		install.AssertSuccess(t)
+		sb.WriteFile(filepath.Join(group, name, "SKILL.md"), "edited "+name)
+	}
+	sb.WriteFile(filepath.Join(root, ".claude", "skills", "team", "SKILL.md"), "# Team")
+	args := []string{"collect", "claude", "-p", "--force", "--json"}
+	for _, cmd := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLIInDir(root, cmd...)
+		result.AssertSuccess(t)
+		var out struct {
+			Pulled, Skipped []string
+			Warnings        map[string]string
+		}
+		if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Pulled) != 0 || len(out.Skipped) != 1 || out.Skipped[0] != "team" || out.Warnings["team"] != "source folder holds other skills; rename the skill in the target to collect it" {
+			t.Errorf("%v: unexpected result: %+v", cmd, out)
+		}
+		list := sb.RunCLIInDir(root, "list", "-p", "--json")
+		list.AssertSuccess(t)
+		for _, name := range children {
+			list.AssertOutputContains(t, "team/"+name)
+			if got := sb.ReadFile(filepath.Join(group, name, "SKILL.md")); got != "edited "+name {
+				t.Errorf("%s changed: %q", name, got)
+			}
+		}
+	}
+}
+
 func TestCollectProject_SharedName(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, second string
@@ -214,6 +252,8 @@ func TestCollectProject_SharedName(t *testing.T) {
 				t.Fatal("preview wrote to source")
 			}
 			check(want)
+			check(want, "--dry-run", "--force")
+			check(want, "--force")
 			if data, err := os.ReadFile(dest); err != nil || string(data) != "claude" {
 				t.Fatalf("collected %q, err %v", data, err)
 			}

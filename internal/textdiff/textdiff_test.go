@@ -43,3 +43,22 @@ func TestIsBinary(t *testing.T) {
 		t.Error("expected isBinary to return false for empty string")
 	}
 }
+
+// Regression test for #1929: semantic cleanup ran after converting back
+// from line-chars, so it shifted diff edges by single characters and
+// invented partial lines that existed in neither text.
+func TestLinesDoesNotCutLinesInHalf(t *testing.T) {
+	old := "description: Lint the web code\n---\nLint the web code\n"
+	newText := "description: Lint the code\n---\nRun eslint first.\n"
+
+	result := Lines(old, newText)
+
+	want := "- description: Lint the web code\n" +
+		"+ description: Lint the code\n" +
+		"  ---\n" +
+		"- Lint the web code\n" +
+		"+ Run eslint first.\n"
+	if result != want {
+		t.Errorf("Lines() =\n%s\nwant:\n%s", result, want)
+	}
+}

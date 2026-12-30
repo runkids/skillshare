@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createElement } from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { api, type Skill } from '../api/client';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
@@ -288,25 +288,28 @@ it('saves exact integers through the SkillEditor form and body-only paths', asyn
     '---\nname: demo\ndescription: old\ntargets: [claude]\nmetadata:\n  x-acme: 9007199254740993\n  sources:\n    - resource: a.md\n      x-acme: 9007199254740993\n---\nbody';
   const mount = () =>
     render(
-      createElement(
-        MemoryRouter,
-        null,
-        createElement(
-          I18nProvider,
-          null,
-          createElement(
-            ToastProvider,
-            null,
-            createElement(SkillEditor, {
-              resource,
-              docName: 'SKILL.md',
-              initialContent: original,
-              onBack: vi.fn(),
-              onSaved: vi.fn(),
-            }),
-          ),
-        ),
-      ),
+      createElement(RouterProvider, {
+        router: createMemoryRouter([
+          {
+            path: '/',
+            element: createElement(
+              I18nProvider,
+              null,
+              createElement(
+                ToastProvider,
+                null,
+                createElement(SkillEditor, {
+                  resource,
+                  docName: 'SKILL.md',
+                  initialContent: original,
+                  onBack: vi.fn(),
+                  onSaved: vi.fn(),
+                }),
+              ),
+            ),
+          },
+        ]),
+      }),
     );
   const first = mount();
   fireEvent.change(screen.getByLabelText('Body'), { target: { value: 'new body' } });
