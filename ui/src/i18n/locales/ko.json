@@ -1523,6 +1523,8 @@
   "install.url.install": "{items} 설치",
   "install.url.onlySkills": "agents를 찾지 못했습니다. skillshare는 소스 최상위의 agents/ 폴더만 찾으므로 이 항목은 skills이며 Skills 페이지에 표시됩니다. 하위 폴더의 agents는 경로를 붙이세요: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "이 소스에는 skills가 없습니다. 이 항목은 agents이며 Agents 페이지에 표시됩니다.",
+  "install.url.sharedName": "이름이 {names}인 skill이 여러 개 있습니다. 폴더를 보고 원하는 것을 고르세요.",
+  "install.url.notInSource": "이 소스에는 {names}라는 skill이 없어서 해당 항목을 선택하지 않았습니다.",
   "install.url.demo.to": "내 소스 폴더",
   "install.url.demo.new": "새 버전",
   "install.url.demo.again": "다시 다운로드",

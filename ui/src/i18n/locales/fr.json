@@ -1523,6 +1523,8 @@
   "install.url.install": "Installer {items}",
   "install.url.onlySkills": "Aucun agent trouvé. skillshare cherche uniquement un dossier agents/ à la racine de la source : ce sont donc des skills, visibles sur la page Skills. Pour les agents d’un sous-dossier, ajoutez son chemin : owner/repo/path/to/folder.",
   "install.url.onlyAgents": "Aucun skill dans cette source. Ce sont des agents, visibles sur la page Agents.",
+  "install.url.sharedName": "Plusieurs skills s’appellent {names} ici. Choisissez le bon d’après son dossier.",
+  "install.url.notInSource": "Cette source ne contient aucun skill nommé {names} ; rien n’a donc été sélectionné pour lui.",
   "install.url.demo.to": "Votre dossier source",
   "install.url.demo.new": "Nouvelle version",
   "install.url.demo.again": "Retélécharger",

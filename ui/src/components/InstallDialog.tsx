@@ -32,8 +32,7 @@ import {
 import { clearAuditCache } from '../lib/auditCache';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
 import { parseSkillMarkdown } from '../lib/frontmatter';
-import { parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
-import type { SkillsAddCommand } from '../lib/skillsAddCommand';
+import { hubEntryRequest, parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
 import Switch from './Switch';
 import TrackScene from './TrackScene';
 import CodeView from './CodeView';
@@ -212,9 +211,7 @@ export default function InstallDialog({
   const [nothing, setNothing] = useState<string | null>(null);
   // Skills named by a hub entry or a pasted `npx skills add --skill`; discovery of that source
   // preselects only these.
-  const [wanted, setWanted] = useState<SkillsAddCommand | null>(
-    initialSource && initialSkill ? { source: initialSource.trim(), skills: [initialSkill] } : null,
-  );
+  const [wanted, setWanted] = useState(hubEntryRequest(initialSource ?? '', initialSkill));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
   // The source picked from the installed list, and how many items use it; the hint shows until the source changes.
@@ -247,6 +244,8 @@ export default function InstallDialog({
     discoveredSources(from, item.path).some((s) => isInstalled(item.kind ?? 'skill', s));
   const isInstalledResult = (result: SearchResult) => {
     if (!result.skill) return isInstalled(kind, result.source);
+    const byPath = discoveredSources(result.source, result.skill);
+    if (byPath.some((s) => isInstalled(kind, s))) return true;
     const source = sourceKey(result.source);
     // "/" also covers the "//" join; see discoveredSources.
     return (skillsData?.resources ?? []).some(
@@ -505,7 +504,8 @@ export default function InstallDialog({
       setSource(from);
       setFound({ source: from, items });
       const preselected =
-        requestedSkills(named, from, items) ?? items.filter((i) => !isDiscoveredInstalled(from, i));
+        requestedSkills(named, from, items)?.picked ??
+        items.filter((i) => !isDiscoveredInstalled(from, i));
       setSelected(new Set(preselected.map((i) => i.path)));
       setFilter('');
       setTab('url');
@@ -565,18 +565,16 @@ export default function InstallDialog({
   const installResult = (r: SearchResult) =>
     withBusy(`row:${r.source}`, async () => {
       const d = await api.discover(r.source);
-      const matched = r.skill ? d.skills.filter((s) => s.name === r.skill) : [];
-      if (matched.length > 0) {
+      const named = hubEntryRequest(r.source, r.skill);
+      const only = d.skills.length === 1 && !d.agents?.length ? d.skills : [];
+      const skills = requestedSkills(named, r.source.trim(), d.skills)?.picked ?? only;
+      if (skills.length > 0) {
         toastWarnings(d);
-        await runBatch({ source: r.source, skills: matched });
-      } else if (d.skills.length === 1 && !d.agents?.length) {
-        toastWarnings(d);
-        await runBatch({ source: r.source, skills: d.skills });
+        await runBatch({ source: r.source, skills });
       } else {
         setTrack(false);
-        const named = r.skill ? { source: r.source, skills: [r.skill] } : null;
         setWanted(named);
-        applyDiscovery(r.source, d, named);
+        applyDiscovery(r.source.trim(), d, named);
       }
     });
 
@@ -1037,6 +1035,15 @@ export default function InstallDialog({
     const filtered = (found?.items ?? []).filter(
       (i) => !f || i.name.toLowerCase().includes(f) || i.description?.toLowerCase().includes(f),
     );
+    // Skills in different folders can share a name; their paths tell them apart.
+    const seen = new Set<string>();
+    const sharedNames = new Set<string>();
+    for (const i of found?.items ?? []) {
+      const n = i.name.toLowerCase();
+      (seen.has(n) ? sharedNames : seen).add(n);
+    }
+    const sharesName = (i: DiscoveredSkill) => sharedNames.has(i.name.toLowerCase());
+    const asked = found && !agents ? requestedSkills(wanted, found.source, found.items) : null;
     const allSelected = found !== null && selected.size === found.items.length;
     const toggle = (path: string) => {
       const next = new Set(selected);
@@ -1146,6 +1153,22 @@ export default function InstallDialog({
                 </div>
               </div>
             )}
+            {asked && asked.shared.length > 0 && (
+              <div className="ss-note inf mb-2.5">
+                <Info size={16} />
+                <div className="flex-1">
+                  {t('install.url.sharedName', { names: asked.shared.join(', ') })}
+                </div>
+              </div>
+            )}
+            {asked && asked.missing.length > 0 && (
+              <div className="ss-note inf mb-2.5">
+                <Info size={16} />
+                <div className="flex-1">
+                  {t('install.url.notInSource', { names: asked.missing.join(', ') })}
+                </div>
+              </div>
+            )}
             {/* Rows scroll inside the list frame, so the dialog keeps its height */}
             <div className="ss-list !shadow-none flex flex-col">
               <div className="max-h-[264px] overflow-y-auto">
@@ -1158,14 +1181,17 @@ export default function InstallDialog({
                     }}
                   >
                     <Checkbox
-                      label={item.name}
+                      label={sharesName(item) ? `${item.name} (${item.path})` : item.name}
                       hideLabel
                       checked={selected.has(item.path)}
                       onChange={() => toggle(item.path)}
                     />
                     <span className="nm m w-[170px] shrink-0 truncate">{item.name}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
-                      {item.description}
+                    <span className="flex min-w-0 flex-1 flex-col text-[13px] text-ink-2">
+                      {sharesName(item) && (
+                        <span className="font-mono [overflow-wrap:anywhere]">{item.path}</span>
+                      )}
+                      <span className="truncate">{item.description}</span>
                     </span>
                     {isDiscoveredInstalled(found.source, item) && (
                       <span className="ss-st ok shrink-0 text-ok">Installed</span>

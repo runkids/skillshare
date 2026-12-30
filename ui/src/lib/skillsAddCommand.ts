@@ -3,6 +3,8 @@ export type SkillsAddCommand = {
   source: string;
   /** Skill names picked with --skill; empty means no pick (or '*'). */
   skills: string[];
+  /** Set when a hub entry, not a pasted command, names the skill. */
+  hub?: boolean;
 };
 
 const RUNNERS = [['npx'], ['pnpx'], ['bunx'], ['pnpm', 'dlx'], ['yarn', 'dlx'], ['bun', 'x']];
@@ -85,23 +87,47 @@ export function parseSkillsAddCommand(value: string): SkillsAddCommand | null {
   return { source, skills: skills.includes('*') ? [] : skills };
 }
 
+/** The request of a hub entry; null when it stands for its whole source. */
+export function hubEntryRequest(source: string, skill?: string): SkillsAddCommand | null {
+  return skill ? { source: source.trim(), skills: [skill], hub: true } : null;
+}
+
+export type RequestedSkills<T> = {
+  /** The items to preselect. */
+  picked: T[];
+  /** Requests that several items share as their name; the user has to choose. */
+  shared: string[];
+  /** Requests that no item answers. */
+  missing: string[];
+};
+
 /**
- * The discovered items a pasted command asks to preselect, or null to keep the default selection:
- * no command, a different source, or no --skill (or '*'). Names match case-insensitively, as
- * upstream does; when none is found the result is empty, so a one-skill command never turns into
- * a batch of everything. A hub made from installed skills names a skill by its path in the
- * repository, so a request that is no item's name can be a path.
+ * What a pasted command or a hub entry asks to preselect among the discovered items, or null to
+ * keep the default selection: no command, a different source, or no --skill (or '*').
+ *
+ * Each request follows the terminal's rule (`namedSkill` in cmd/skillshare/search_batch.go), so
+ * both install the same skill: the only item with that name, in any letter case, or else the item
+ * at exactly that path, which is how a hub made from installed skills names one. For a hub entry a
+ * source that is one skill's own folder is that skill, whatever its name there.
  */
 export function requestedSkills<T extends { name: string; path: string }>(
   command: SkillsAddCommand | null,
   source: string,
   items: T[],
-): T[] | null {
+): RequestedSkills<T> | null {
   if (command?.source !== source || command.skills.length === 0) return null;
-  const wanted = new Set(command.skills.map((s) => s.toLowerCase()));
-  const names = new Set(items.map((i) => i.name.toLowerCase()));
-  return items.filter((i) => {
-    const path = i.path.toLowerCase();
-    return wanted.has(i.name.toLowerCase()) || (wanted.has(path) && !names.has(path));
-  });
+  const picked = new Set<T>();
+  const shared: string[] = [];
+  const missing: string[] = [];
+  for (const skill of command.skills) {
+    const named = items.filter((i) => i.name.toLowerCase() === skill.toLowerCase());
+    const onlyRoot = command.hub && items.length === 1 && items[0].path === '.';
+    const item =
+      named.length === 1
+        ? named[0]
+        : (items.find((i) => i.path === skill) ?? (onlyRoot ? items[0] : undefined));
+    if (item) picked.add(item);
+    else (named.length > 1 ? shared : missing).push(skill);
+  }
+  return { picked: items.filter((i) => picked.has(i)), shared, missing };
 }
