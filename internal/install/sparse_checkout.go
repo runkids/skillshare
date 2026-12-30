@@ -156,7 +156,12 @@ func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visit
 		return fmt.Errorf("%s links to something the sparse checkout did not fetch", linkPath)
 	}
 	target, err := os.Readlink(absLink)
-	if err != nil || filepath.IsAbs(target) || !info.IsDir() {
+	if err != nil {
+		// With core.symlinks=false Stat saw the placeholder, not its target.
+		// Retry with the full tree so the copy can resolve the indexed link.
+		return fmt.Errorf("cannot verify sparse link %s: %w", linkPath, err)
+	}
+	if filepath.IsAbs(target) || !info.IsDir() {
 		return nil
 	}
 	targetAbs := filepath.Clean(filepath.Join(filepath.Dir(absLink), target))

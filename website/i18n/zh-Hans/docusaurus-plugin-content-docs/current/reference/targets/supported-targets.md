@@ -301,6 +301,12 @@ skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
 
+## Hermes
+
+Hermes Agent 0.20.3 及更高版本从包含 `.git` 的文件夹中的 `.hermes/skills` 和 `.agents/skills` 加载项目的 skills，而且只有在你信任该仓库之后才会加载：请在其中运行一次 `hermes skills trust`。更早的版本不会读取任何项目文件夹。仅同步文件并不会启用发现功能，`hermes skills list` 也不会提示它跳过了哪些 skill。当项目不是 Git 根目录，或它读取的 Hermes 主目录（`HERMES_HOME` 或 `~/.hermes`）未信任该项目或关闭了项目发现功能时，`skillshare doctor -p` 会发出警告。参见 [Hermes 的项目本地 skills 文档](https://hermesagent.com/docs/user-guide/features/skills)。
+
+由于 Hermes 会读取这两个文件夹，同时配置了 `hermes` 和 `universal` target 的项目会把每个 skill 交给它两次，这时 Hermes 1.1.2 两份副本都不会列出。`skillshare doctor -p` 会报告这种重叠。请只保留这两个 target 中的一个：对另一个运行 `skillshare target remove <name> -p`，然后删除它留在该 target 文件夹中的 skills，因为移除 target 会保留其文件。如果只有 `hermes` target，`sync -p` 还会清除 skillshare 留在 `.agents/skills` 中的 skills。
+
 ## JCode
 
 JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/skills` 和 `.claude/skills`，因此重叠检查按此处理。这些文件夹中有同名 skill 时，JCode 只会加载其中一个。skillshare 不会跟随 JCode 用于沙盒运行的 `JCODE_HOME`。它会把 JCode 自己的文件夹移到 `$JCODE_HOME/skills`，把上面的全局文件夹移到 `$JCODE_HOME/external/.agents/skills`；如果你设置了它，请为 `jcode` target 指定明确的 skills 路径，此时 JCode 的重叠检查结果并不准确。

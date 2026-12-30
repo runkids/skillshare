@@ -1131,7 +1131,7 @@
     "file": "internal/sync/extras.go",
     "function": "CollectExtraFiles",
     "callee": "filepath.Walk",
-    "root": "targetDir",
+    "root": "walkTarget",
     "reason": "extras",
     "note": "Collect extra files from target"
   },
@@ -1139,7 +1139,7 @@
     "file": "internal/sync/extras.go",
     "function": "discoverExtraFiles",
     "callee": "filepath.Walk",
-    "root": "sourcePath",
+    "root": "walkRoot",
     "reason": "extras",
     "note": "Discover extra source files"
   },
@@ -1163,7 +1163,7 @@
     "file": "internal/sync/extras.go",
     "function": "pruneExtraManagedFiles",
     "callee": "filepath.Walk",
-    "root": "targetPath",
+    "root": "walkRoot",
     "reason": "extras",
     "note": "Prune managed extra target files"
   },
@@ -1171,7 +1171,7 @@
     "file": "internal/sync/extras.go",
     "function": "pruneExtraOrphans",
     "callee": "filepath.Walk",
-    "root": "targetPath",
+    "root": "walkRoot",
     "reason": "extras",
     "note": "Prune orphan extra target files"
   },

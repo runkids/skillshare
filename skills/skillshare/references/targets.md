@@ -3,6 +3,13 @@
 Manage AI CLI tool targets (Claude, Cursor, Windsurf, Firebender, etc.). Use `skillshare target list --json` to inspect configured targets; avoid assuming skill
 and MCP client support are identical.
 
+## Removing a target
+
+`target remove` turns managed agent links into local copies independently of skills.
+Links stay if another target uses the same agents folder or the folder is the source.
+If the agents source is unavailable or empty, reconnect it before retrying.
+Use `--force` only to discard unavailable links without copies.
+
 ## Global Targets
 
 The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.

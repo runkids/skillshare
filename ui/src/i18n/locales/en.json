@@ -670,6 +670,7 @@
   "doctor.check.source": "Source Directory",
   "doctor.check.agents_source": "Agents Source",
   "doctor.check.project_agents": "Project Agents",
+  "doctor.check.hermes_project_skills": "Hermes Project Skills",
   "doctor.check.symlink_support": "Symlink Support",
   "doctor.check.git_status": "Git Status",
   "doctor.check.skills_validity": "Skill Files",
