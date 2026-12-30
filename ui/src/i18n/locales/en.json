@@ -5098,6 +5098,7 @@
   "hooks.message.opencodeExportMissing": "OpenCode export {path} is missing: {detail}",
   "hooks.message.opencodeUndetected": "OpenCode on {target}: the installed version could not be detected ({detail}). Its hook bindings are skipped; existing output is left as it is.",
   "hooks.message.opencodeNotInstalled": "Can't find the {cli} command, so OpenCode's hooks can't be read. Install OpenCode, or make sure {cli} can be run from your terminal.",
+  "hooks.message.gitTooOld": "Git {version} can't run these hooks. They need Git 2.54 or later.",
   "hooks.message.opencodeNoVersion": "Running {cli} --version failed, so OpenCode's hooks can't be read. Details: {detail}",
   "hooks.message.opencodeUndetectedNoCli": "OpenCode on {target}: can't find the {cli} command, so its hook bindings are skipped; existing output is left as it is. Install OpenCode, or make sure {cli} can be run from your terminal.",
   "hooks.message.opencodePackageNeedsV2": "{name}: a directory package needs OpenCode v2, so it is skipped for {target}.",

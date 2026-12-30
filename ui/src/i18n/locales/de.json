@@ -5098,6 +5098,7 @@
   "hooks.message.opencodeExportMissing": "Der OpenCode-Export {path} fehlt: {detail}",
   "hooks.message.opencodeUndetected": "OpenCode auf {target}: Die installierte Version konnte nicht ermittelt werden ({detail}). Die Hook-Bindings werden übersprungen; vorhandene Ausgaben bleiben unverändert.",
   "hooks.message.opencodeNotInstalled": "Der Befehl {cli} wurde nicht gefunden, daher können die Hooks von OpenCode nicht gelesen werden. Installiere OpenCode oder stelle sicher, dass {cli} im Terminal ausgeführt werden kann.",
+  "hooks.message.gitTooOld": "Git {version} kann diese Hooks nicht ausführen. Sie benötigen Git 2.54 oder neuer.",
   "hooks.message.opencodeNoVersion": "{cli} --version ist fehlgeschlagen, daher können die Hooks von OpenCode nicht gelesen werden. Details: {detail}",
   "hooks.message.opencodeUndetectedNoCli": "OpenCode auf {target}: Der Befehl {cli} wurde nicht gefunden, daher werden die Hook-Bindings übersprungen; vorhandene Ausgaben bleiben unverändert. Installiere OpenCode oder stelle sicher, dass {cli} im Terminal ausgeführt werden kann.",
   "hooks.message.opencodePackageNeedsV2": "{name}: Ein Verzeichnispaket erfordert OpenCode v2 und wird für {target} übersprungen.",

@@ -141,6 +141,10 @@ export const hookMessage = (
     message,
   );
   if (replaced) return t('hooks.message.replacedRemoves', { commands: replaced[1] });
+  const oldGit = /^Git (\S+) cannot run config hooks; Git 2\.54 or later is required$/.exec(
+    message,
+  );
+  if (oldGit) return t('hooks.message.gitTooOld', { version: oldGit[1] });
   const importedPackage =
     /^(.+) keeps loading; remove its original files and directory registration after syncing so the plugin does not run twice$/.exec(
       message,

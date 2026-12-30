@@ -5098,6 +5098,7 @@
   "hooks.message.opencodeExportMissing": "缺少 OpenCode export {path}：{detail}",
   "hooks.message.opencodeUndetected": "{target} 的 OpenCode：无法检测已安装的版本（{detail}）。已跳过其 hook 绑定；现有输出保持不变。",
   "hooks.message.opencodeNotInstalled": "找不到 {cli} 命令，所以读不到 OpenCode 的 hook。请先安装 OpenCode，或确认终端里可以运行 {cli}。",
+  "hooks.message.gitTooOld": "Git {version} 不会运行这些 hook，需要 Git 2.54 以上。",
   "hooks.message.opencodeNoVersion": "运行 {cli} --version 失败，所以读不到 OpenCode 的 hook。详细信息：{detail}",
   "hooks.message.opencodeUndetectedNoCli": "{target} 的 OpenCode：找不到 {cli} 命令，所以跳过其 hook 绑定；现有输出保持不变。请先安装 OpenCode，或确认终端里可以运行 {cli}。",
   "hooks.message.opencodePackageNeedsV2": "{name}：目录包需要 OpenCode v2，因此在 {target} 上跳过。",

@@ -5098,6 +5098,7 @@
   "hooks.message.opencodeExportMissing": "Export OpenCode {path} bị thiếu: {detail}",
   "hooks.message.opencodeUndetected": "OpenCode trên {target}: không phát hiện được phiên bản đã cài ({detail}). Các binding hook của nó bị bỏ qua; đầu ra hiện có được để nguyên.",
   "hooks.message.opencodeNotInstalled": "Không tìm thấy lệnh {cli}, nên không đọc được hook của OpenCode. Cài OpenCode, hoặc đảm bảo {cli} chạy được từ terminal của bạn.",
+  "hooks.message.gitTooOld": "Git {version} không chạy được các hook này. Cần Git 2.54 trở lên.",
   "hooks.message.opencodeNoVersion": "Chạy {cli} --version thất bại, nên không đọc được hook của OpenCode. Chi tiết: {detail}",
   "hooks.message.opencodeUndetectedNoCli": "OpenCode trên {target}: không tìm thấy lệnh {cli}, nên các binding hook của nó bị bỏ qua; đầu ra hiện có được để nguyên. Cài OpenCode, hoặc đảm bảo {cli} chạy được từ terminal của bạn.",
   "hooks.message.opencodePackageNeedsV2": "{name}: gói thư mục cần OpenCode v2, nên nó bị bỏ qua cho {target}.",

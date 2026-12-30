@@ -136,6 +136,10 @@ func checkHooksEntries(service *hooks.Service, result *doctorResult) {
 	} else {
 		for _, c := range plan.Changes {
 			line := c.Name + " → " + c.Target
+			if c.Blocked != nil {
+				// A rule has no file of its own, so name the one that still holds the hook.
+				line = "blocked " + c.Name + " → " + shortenPath(c.Path)
+			}
 			switch c.Action {
 			case "unchanged":
 			case "inactive":
@@ -151,9 +155,12 @@ func checkHooksEntries(service *hooks.Service, result *doctorResult) {
 		}
 		warnings = append(warnings, plan.Warnings...)
 	}
-	ok := fmt.Sprintf("All %d hook(s) in sync", len(source.Entries))
+	ok, row := fmt.Sprintf("All %d hook(s) in sync", len(source.Entries)), "all "+plural(len(source.Entries), "hook")+" in sync"
+	if len(source.Entries) == 0 {
+		ok, row = "Hooks in sync", "in sync"
+	}
 	if len(errors)+len(warnings) == 0 {
-		ui.Row(ui.MarkOK, "Hooks", "all "+plural(len(source.Entries), "hook")+" in sync", doctorWidth)
+		ui.Row(ui.MarkOK, "Hooks", row, doctorWidth)
 	}
 	printResourceFindings("Hooks", doctorWidth, errors, warnings)
 	if syncable {

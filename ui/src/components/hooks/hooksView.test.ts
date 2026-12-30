@@ -413,6 +413,11 @@ describe('hookMessage', () => {
     ],
     ['OpenCode package must not contain .git', 'opencodePackageExcluded', { path: '.git' }],
     [
+      'Git 2.39.5 cannot run config hooks; Git 2.54 or later is required',
+      'gitTooOld',
+      { version: '2.39.5' },
+    ],
+    [
       'OpenCode package.json: invalid character at byte 3',
       'opencodeManifest',
       { detail: 'invalid character at byte 3' },
@@ -428,7 +433,7 @@ describe('hookMessage', () => {
       { path: '"./server.js"', detail: 'open /tmp/native/server.js: permission denied' },
     ],
   ] as const)(
-    'localizes package guidance without changing diagnostic parameters: %s',
+    'localizes guidance without changing diagnostic parameters: %s',
     (message, key, params) => {
       const t = (key: string, params?: Record<string, string>) => JSON.stringify({ key, params });
       expect(hookMessage(t, message)).toBe(t(`hooks.message.${key}`, params));
