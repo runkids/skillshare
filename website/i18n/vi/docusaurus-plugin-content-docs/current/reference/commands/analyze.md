@@ -315,7 +315,7 @@ skillshare analyze -p --json           # Đầu ra JSON
 ## Lọc {#filtering}
 
 Dùng `--filter` để thu hẹp kết quả thành một tập con các skill. Bộ lọc thực hiện khớp chuỗi con không phân biệt chữ hoa/thường
-trên đường dẫn tương đối của skill (bao gồm thư mục nhóm).
+trên tên skill hiển thị (ví dụ `frontend__react`) hoặc đường dẫn tương đối của skill (bao gồm thư mục nhóm).
 
 Ví dụ, nếu bạn đã cài đặt skill bằng `--into frontend`:
 - `--filter frontend` khớp mọi skill trong nhóm `frontend/`
@@ -339,7 +339,9 @@ Ví dụ, nếu bạn đã cài đặt skill bằng `--into frontend`:
 }
 ```
 
-Với một target có [dữ liệu mức dùng](#skill-usage), đầu ra còn có `usage`, chỉ được đếm trên các skill khớp.
+Nếu không chỉ định target, `skills` liệt kê mỗi thư mục skill được các target tải đúng một lần, cùng với các skill đang bật ở nguồn mà không target nào tải. Bản sao được giữ lại bằng [`target <name> --skills=false`](/docs/reference/commands/target#skills-off) có một dòng riêng, tách biệt với skill ở nguồn. `filtered_summary` chỉ tính các skill mà target tải, còn `--fail-on` chỉ kiểm tra các skill ở nguồn.
+
+Khi kết quả chỉ bao gồm một target có [dữ liệu mức dùng](#skill-usage), đầu ra còn có `usage`, chỉ được đếm trên các skill khớp.
 
 Web UI cũng hiển thị thanh tóm tắt token động khi tìm kiếm hoặc bộ lọc đang hoạt động.
 
