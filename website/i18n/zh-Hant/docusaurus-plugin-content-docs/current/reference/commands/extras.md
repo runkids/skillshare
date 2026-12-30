@@ -615,7 +615,8 @@ extras:
 
 `import` 會把 `@` 那一行放在 `<!-- skillshare:instructions:begin -->` 與
 `<!-- skillshare:instructions:end -->` 之間，且絕不更動檔案的其他部分。請只在會展開 `@` 匯入的工具上使用，
-例如 Claude Code。
+例如 Claude Code。路徑中的空格會寫成 `\ `，因為 Claude Code 遇到一般空格就會結束匯入；
+舊版本寫入的不含反斜線的那一行，會在下次 sync 時改寫。
 
 規則：
 

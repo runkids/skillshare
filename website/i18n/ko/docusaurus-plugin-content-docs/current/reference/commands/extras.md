@@ -633,7 +633,9 @@ extras:
 
 `import`는 `@` 줄을 `<!-- skillshare:instructions:begin -->`과
 `<!-- skillshare:instructions:end -->` 사이에 두며, 파일의 나머지 부분은 절대 바꾸지
-않습니다. Claude Code처럼 `@` import를 따르는 도구에만 사용하세요.
+않습니다. Claude Code처럼 `@` import를 따르는 도구에만 사용하세요. Claude Code는 일반 공백에서
+import를 끝내므로 경로의 공백은 `\ `로 기록됩니다. 이전 버전이 백슬래시 없이 쓴 줄은 다음 sync에서
+다시 작성됩니다.
 
 규칙:
 
