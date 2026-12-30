@@ -50,3 +50,40 @@ it('queries on demand and names disabled siblings in the source command preview'
   expect(list).toHaveBeenCalledTimes(1);
   list.mockRestore();
 });
+
+it('focuses only the clicked source and keeps built-ins collapsed when cleared', async () => {
+  const list = vi.spyOn(pluginsApi, 'roam').mockResolvedValue({
+    version: '1.12.0',
+    instance: 'default',
+    sources: ['npm:demo', 'npm:demo-tools'].map((source) => ({
+      source,
+      managed: false,
+      plugins: [],
+      state: { kind: 'ready' },
+      listing: { layer: 'app' },
+    })),
+    plugins: [
+      { name: 'pi.auth', state: 'loaded', origin: 'earendil', switch: { kind: 'free', on: true } },
+    ],
+    plans: [],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider>
+        <ToastProvider>
+          <RoamPlugins dialog={{ open: true, source: 'npm:demo', setOpen: vi.fn() }} />
+        </ToastProvider>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('demo')).toBeTruthy();
+  expect(screen.queryByText('demo-tools')).toBeNull();
+  await userEvent.clear(screen.getByRole('searchbox'));
+  expect(await screen.findByText('demo-tools')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('button', { name: /Built-in and local plugins/ })
+      .getAttribute('aria-expanded'),
+  ).toBe('false');
+  list.mockRestore();
+});

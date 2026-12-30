@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -287,7 +288,12 @@ func (s *Service) RoamList(ctx context.Context, check bool) (RoamInventory, erro
 	if s.ProjectRoot != "" {
 		return inv, fmt.Errorf("Pi Roam plugins require global mode")
 	}
-	version, err := roamRead(ctx, "--version")
+	var version, data []byte
+	var err, pathErr error
+	var probes sync.WaitGroup
+	probes.Go(func() { version, err = roamRead(ctx, "--version") })
+	probes.Go(func() { data, pathErr = roamRead(ctx, "--pi", "default", "paths", "--json") })
+	probes.Wait()
 	if err != nil {
 		return inv, err
 	}
@@ -295,9 +301,8 @@ func (s *Service) RoamList(ctx context.Context, check bool) (RoamInventory, erro
 	if !roamVersion.MatchString(inv.Version) {
 		return inv, fmt.Errorf("Pi Roam 1.12.x required")
 	}
-	data, err := roamRead(ctx, "--pi", "default", "paths", "--json")
-	if err != nil {
-		return inv, err
+	if pathErr != nil {
+		return inv, pathErr
 	}
 	var paths struct{ Config, Data string }
 	if json.Unmarshal(data, &paths) != nil || !filepath.IsAbs(paths.Config) || !filepath.IsAbs(paths.Data) || filepath.Base(paths.Config) != "default" || filepath.Base(paths.Data) != "default" {
@@ -314,17 +319,31 @@ func (s *Service) RoamList(ctx context.Context, check bool) (RoamInventory, erro
 		op = "check-updates"
 	}
 	for _, action := range []string{op, "list"} {
-		data, err = roamRead(ctx, "--pi", "default", "plugin", action, "--json")
-		if err != nil {
-			return inv, err
-		}
+		// The running owner serves the same reports as the CLI. Avoid starting
+		// two more Node processes per inventory, including each mutation check.
 		var response struct {
 			V       int
 			Sources []RoamSource
 			Plugins []RoamPlugin
 		}
-		if json.Unmarshal(data, &response) != nil || response.V != 1 {
-			return inv, fmt.Errorf("unsupported Roam inventory format")
+		var args any = struct{}{}
+		if action == "list" {
+			// The 1.12 CLI adds v:1 to the unversioned plugin-list reply.
+			args = nil
+			response.V = 1
+		}
+		readCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		err = roamOwner(readCtx, inv.dataDir, "plugin-"+action, args, &response)
+		cancel()
+		if err == ErrRoamOwnerUnavailable {
+			data, err = roamRead(ctx, "--pi", "default", "plugin", action, "--json")
+			if err == nil {
+				response.V = 0
+				err = json.Unmarshal(data, &response)
+			}
+		}
+		if err != nil || response.V != 1 {
+			return inv, fmt.Errorf("cannot read Pi Roam inventory; check the running instance")
 		}
 		if action == "list" {
 			inv.Plugins = response.Plugins

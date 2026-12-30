@@ -31,6 +31,7 @@ export function useRoamChecks(enabled: boolean) {
   });
   const count = eligible.reduce((n, s) => n + s.plugins.length, 0);
   return {
+    sources,
     count,
     checking: check.isFetching,
     failed:

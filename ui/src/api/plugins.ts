@@ -495,8 +495,8 @@ export const pluginsApi = {
   roamCheck: () => http.post<RoamInventory>('/plugins/pi-roam', { action: 'check' }),
   roamPreview: (source: string) =>
     http.post<RoamReview>('/plugins/pi-roam', { action: 'preview', source }),
-  roamConfirm: (action: 'install' | 'cancel', previewID: string) =>
-    http.post('/plugins/pi-roam', { action, previewID }),
+  roamConfirm: (action: 'install' | 'cancel', previewID: string, selected?: string[]) =>
+    http.post('/plugins/pi-roam', { action, previewID, selected }),
   roamChange: (action: 'import' | 'update', source: string, revision: string) =>
     http.post('/plugins/pi-roam', { action, source, revision }),
   roam: () => http.get<RoamInventory>('/plugins/pi-roam'),

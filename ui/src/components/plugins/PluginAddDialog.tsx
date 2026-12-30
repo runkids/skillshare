@@ -48,7 +48,7 @@ import { shortenPath } from '../../lib/paths';
 
 interface Props {
   showRoam?: boolean;
-  onRoamInstalled?: () => void;
+  onRoamSettled?: () => void;
   onClose: () => void;
   onPreview: (r: PluginRequest) => Promise<void>;
   initialSource?: string;
@@ -105,7 +105,7 @@ function candidateTag(candidate: PluginCandidate) {
 
 export default function PluginAddDialog({
   showRoam = false,
-  onRoamInstalled,
+  onRoamSettled,
   onClose,
   onPreview,
   initialSource = '',
@@ -143,7 +143,15 @@ export default function PluginAddDialog({
   const chooseId = `${id}-choose`;
   const [npmRoam, setNpmRoam] = useState(false);
   const [fallback, setFallback] = useState('');
+  const [roamSelected, setRoamSelected] = useState<string[]>([]);
   const [roamPreview, setRoamPreview] = useState<RoamReview | null>(null);
+  const roamPlugins = roamPreview?.preview.plugins ?? [];
+  const allRoam = roamPlugins.length === roamSelected.length;
+  const roamNames = new Set(roamPlugins.map((p) => p.name));
+  const selectedNames = new Set(roamSelected);
+  const missing = (dep: { name: string; state: string }) =>
+    roamNames.has(dep.name) ? !selectedNames.has(dep.name) : dep.state !== 'on';
+  const unmet = roamPlugins.some((p) => selectedNames.has(p.name) && p.requires.some(missing));
   const detectRoam = showRoam && !isProjectMode && !extending && !initialTargets.length;
   const showLauncher = !isProjectMode && !source.trim().startsWith('npm:');
   const launcherMode = showLauncher && !!launcherEntry.trim();
@@ -228,7 +236,9 @@ export default function PluginAddDialog({
     setError('');
     try {
       setFallback('');
-      setRoamPreview(await pluginsApi.roamPreview(ref));
+      const review = await pluginsApi.roamPreview(ref);
+      setRoamSelected([]);
+      setRoamPreview(review);
     } catch (e) {
       if (e instanceof ApiError && e.status === 501)
         setFallback(`skillshare plugin add ${quoteArg(ref)} --target pi-roam -g`);
@@ -342,17 +352,17 @@ export default function PluginAddDialog({
     }
   };
   const installRoam = async () => {
-    if (!roamPreview || busy) return;
+    if (!roamPreview || busy || !roamSelected.length || unmet) return;
     setBusy(true);
     setError('');
     try {
-      await pluginsApi.roamConfirm('install', roamPreview.previewID);
-      onRoamInstalled?.();
+      await pluginsApi.roamConfirm('install', roamPreview.previewID, roamSelected);
       onClose();
     } catch (e) {
       setRoamPreview(null);
       setError(pluginErrorMessage(e, t));
     } finally {
+      onRoamSettled?.();
       setBusy(false);
     }
   };
@@ -469,11 +479,48 @@ export default function PluginAddDialog({
                 {warning}
               </p>
             ))}
-            <ul className="divide-y divide-line">
-              {roamPreview.preview.plugins.map((p) => (
-                <li key={p.name} className="text-[13px] [overflow-wrap:anywhere]">
+            <div className="flex items-center gap-2">
+              <strong className="text-[13px]">{t('plugins.roamChoose')}</strong>
+              <span aria-live="polite" className="text-xs text-ink-3">
+                {t('plugins.updateDialog.selected', {
+                  count: roamSelected.length,
+                  total: roamPlugins.length,
+                })}
+              </span>
+              <button
+                type="button"
+                className="ss-more ml-auto"
+                disabled={busy}
+                onClick={() => setRoamSelected(allRoam ? [] : roamPlugins.map((p) => p.name))}
+              >
+                {t(allRoam ? 'resources.select.clear' : 'resources.select.selectAll')}
+              </button>
+            </div>
+            {unmet && (
+              <p role="alert" className="text-xs text-danger">
+                {t('plugins.roamRequires')}
+              </p>
+            )}
+            <ul className="ss-list !shadow-none">
+              {roamPlugins.map((p) => (
+                <li
+                  key={p.name}
+                  className={`ss-choice text-[13px] leading-5 [overflow-wrap:anywhere] ${roamSelected.includes(p.name) ? 'on' : ''}`}
+                >
+                  <Checkbox
+                    hideLabel
+                    label={p.name}
+                    checked={roamSelected.includes(p.name)}
+                    disabled={busy}
+                    onChange={(on) =>
+                      setRoamSelected((prev) =>
+                        on ? [...prev, p.name] : prev.filter((name) => name !== p.name),
+                      )
+                    }
+                  />
                   <RoamDisclosure
-                    buttonClass="py-2.5"
+                    className="min-w-0 flex-1"
+                    buttonClass="min-h-5"
                     defaultOpen={
                       roamPreview.preview.plugins.length === 1 ||
                       p.requires.some((dep) => dep.state !== 'on')
@@ -490,7 +537,7 @@ export default function PluginAddDialog({
                       </>
                     }
                   >
-                    <div className="space-y-1 pb-3 pl-[22px] text-ink-2">
+                    <div className="space-y-1 pt-1 pl-[22px] text-ink-2">
                       {p.description && <p>{p.description}</p>}
                       {p.requires.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
@@ -498,11 +545,11 @@ export default function PluginAddDialog({
                             <span
                               key={dep.name}
                               className={
-                                dep.state === 'on' ? 'text-xs text-ink-3' : 'text-xs text-danger'
+                                missing(dep) ? 'text-xs text-danger' : 'text-xs text-ink-3'
                               }
                             >
                               {dep.name}
-                              {dep.state !== 'on' && ' (' + dep.state + ')'}
+                              {missing(dep) && !roamNames.has(dep.name) && ' (' + dep.state + ')'}
                             </span>
                           ))}
                         </div>
@@ -1081,7 +1128,10 @@ export default function PluginAddDialog({
             <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
           )}
         {roamPreview ? (
-          <Button disabled={busy} onClick={() => void installRoam()}>
+          <Button
+            disabled={busy || !roamSelected.length || unmet}
+            onClick={() => void installRoam()}
+          >
             {busy && <Spinner size="sm" />}
             {t('resources.install')}
           </Button>

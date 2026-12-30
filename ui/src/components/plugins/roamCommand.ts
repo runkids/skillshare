@@ -19,3 +19,14 @@ export function roamAddSource(input: string): string | null {
     return value;
   return null;
 }
+
+// "git:github.com/owner/repo" reads as "repo", with "git · github.com/owner/repo" below it.
+export function roamSourceLabel(source: string) {
+  const scheme = /^([a-z][a-z0-9+.-]+):(.*)$/i.exec(source);
+  const rest = (scheme ? scheme[2] : source)
+    .replace(/^\/\/+/, '')
+    .replace(/[\\/]+$/, '')
+    .replace(/\.git$/, '');
+  const name = rest.split(/[\\/]/).pop() || source;
+  return { name, detail: scheme ? `${scheme[1]} · ${rest}` : rest };
+}

@@ -38,3 +38,48 @@ func TestRoamReviewedSourceUpdate(t *testing.T) {
 		t.Fatal("accepted blocked update")
 	}
 }
+
+func TestRoamSelection(t *testing.T) {
+	var p RoamPreview
+	if err := json.Unmarshal([]byte(`{"source":"npm:example","plugins":[{"name":"one","requires":[{"name":"two","state":"off"}]},{"name":"two","requires":[]}]}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range [][]string{nil, {"other"}, {"one"}, {"two", "two"}} {
+		if p.validateSelection(invalid) == nil {
+			t.Fatalf("accepted %v", invalid)
+		}
+	}
+	if err := p.validateSelection([]string{"two"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.validateSelection([]string{"one", "two"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRoamSwitchesStayWithinReviewedSource(t *testing.T) {
+	var p RoamPreview
+	var inv RoamInventory
+	if err := json.Unmarshal([]byte(`{"source":"npm:demo","plugins":[{"name":"one"},{"name":"two"}]}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`{"sources":[{"source":"npm:demo","listing":{"layer":"app"},"state":{"kind":"ready"},"plugins":["one","two"]}],"plugins":[
+		{"name":"one","state":"off","origin":"installed","switch":{"kind":"free"}},
+		{"name":"two","state":"loaded","origin":"installed","switch":{"kind":"free","on":true}},
+		{"name":"other","state":"loaded","origin":"installed","switch":{"kind":"free","on":true}}]}`), &inv); err != nil {
+		t.Fatal(err)
+	}
+	for on, want := range map[bool]string{true: "one", false: "two"} {
+		got, err := p.switches(inv, []string{"one"}, on, false)
+		if err != nil || len(got) != 1 || got[0] != want {
+			t.Fatalf("switch %v: %v, %v", on, got, err)
+		}
+	}
+	inv.Plugins[1].State = "on_pending"
+	if got, err := p.switches(inv, []string{"one"}, false, false); err != nil || len(got) != 1 || got[0] != "two" {
+		t.Fatal("pending activation prevented deactivation")
+	}
+	if _, err := p.switches(inv, []string{"two"}, true, true); err == nil {
+		t.Fatal("accepted a pending activation")
+	}
+}

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"net/http"
 	"time"
 
@@ -57,7 +58,10 @@ func (s *Server) handleRoamAction(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "Pi Roam plugins require global mode")
 		return
 	}
-	var req struct{ Action, Source, Revision, PreviewID string }
+	var req struct {
+		Action, Source, Revision, PreviewID string
+		Selected                            []string
+	}
 	if !decodePluginRequest(w, r, &req) {
 		return
 	}
@@ -83,8 +87,12 @@ func (s *Server) handleRoamAction(w http.ResponseWriter, r *http.Request) {
 		preview := value.(*plugin.RoamPreview)
 		if req.Action == "cancel" {
 			cancelRoamPreview(preview)
-		} else if err := service.InstallRoam(ctx, preview); err != nil {
+		} else if err := service.InstallRoam(ctx, preview, req.Selected); err != nil {
 			cancelRoamPreview(preview)
+			if errors.Is(err, plugin.ErrRoamSwitch) {
+				writeCodedError(w, 409, "plugins.roamSwitchError", err.Error(), nil)
+				return
+			}
 			writeError(w, 409, err.Error())
 			return
 		}

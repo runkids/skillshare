@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
   CircleArrowUp,
+  ChevronRight,
   Download,
   FolderOpen,
   HardDrive,
@@ -58,6 +59,7 @@ import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
 import { useAvailableTargetsQuery, useSyncedTargetsQuery } from '../hooks/useSharedQueries';
+import { roamSourceLabel } from '../components/plugins/roamCommand';
 import PluginAgents from '../components/plugins/PluginAgents';
 import CheckProgress from '../components/plugins/CheckProgress';
 import DrawnCheck from '../components/DrawnCheck';
@@ -118,6 +120,7 @@ export default function PluginsPage() {
   const t = useT();
   const cache = useQueryClient();
   const roam = useRoamChecks(showRoam);
+  const [roamSource, setRoamSource] = useState('');
   const [roamOpen, setRoamOpen] = useState(false);
   // Config answers at once; asking every Agent's CLI takes seconds. The plugin list is drawn
   // from the quick answer until full inventory supplies verified packages and Agents.
@@ -669,7 +672,15 @@ export default function PluginsPage() {
         </SyncBox>
       )}
       <PluginAgents
-        roamDialog={{ open: roamOpen, setOpen: setRoamOpen, failed: roam.failed }}
+        roamDialog={{
+          open: roamOpen,
+          source: roamSource,
+          setOpen: (open) => {
+            setRoamOpen(open);
+            if (!open) setRoamSource('');
+          },
+          failed: roam.failed,
+        }}
         showRoam={showRoam}
         inventory={data}
         answered={answered}
@@ -785,7 +796,9 @@ export default function PluginsPage() {
         <RailLayout rail={rail}>
           {/* Room below the last row for the selection bar, which floats over the page's foot. */}
           <div className={`flex flex-col gap-7 ${ticked.length > 0 ? 'pb-12' : ''}`}>
-            {(packages.length === 0 || plugins.length > 0 || bundles.length > 0) && (
+            {((packages.length === 0 && !roam.sources.length) ||
+              plugins.length > 0 ||
+              bundles.length > 0) && (
               <section aria-labelledby="plugins-managed-title" className="flex flex-col">
                 <div className="ss-sec">
                   <h2 id="plugins-managed-title">{t('plugins.managedTitle')}</h2>
@@ -833,6 +846,49 @@ export default function PluginsPage() {
                   {selectAll(piPackages, t('plugins.piTitle'))}
                 </div>
                 {list(piPackages, 'pi')}
+              </section>
+            )}
+            {roam.sources.length > 0 && (
+              <section aria-labelledby="plugins-roam-title" className="flex flex-col">
+                <div className="ss-sec">
+                  <h2 id="plugins-roam-title">Pi Roam</h2>
+                  <span className="ss-cnt">
+                    {roam.sources.reduce((sum, s) => sum + s.plugins.length, 0)}
+                  </span>
+                  <button type="button" className="more" onClick={() => setRoamOpen(true)}>
+                    {t('targetDetail.piExtensions.details.show')}
+                  </button>
+                </div>
+                <div className="ss-list">
+                  {roam.sources.map((s) => (
+                    <button
+                      key={s.source}
+                      type="button"
+                      className="ss-r w-full text-left hover:bg-sunken"
+                      onClick={() => {
+                        setRoamSource(s.source);
+                        setRoamOpen(true);
+                      }}
+                    >
+                      <AgentTile target="pi-roam" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="nm m truncate" title={s.source}>
+                          {s.plugins.length === 1 ? s.plugins[0] : roamSourceLabel(s.source).name}
+                        </span>
+                        <span className="truncate text-xs text-ink-3">
+                          {s.plugins.length === 1 ? s.source : s.plugins.join(', ')}
+                        </span>
+                      </span>
+                      {s.update?.result.kind === 'available' && (
+                        <span className="text-xs text-ink-2">
+                          {t('resourceDetail.actions.update')}
+                        </span>
+                      )}
+                      <span className="ss-cnt">{s.plugins.length}</span>
+                      <ChevronRight size={15} className="text-ink-3" />
+                    </button>
+                  ))}
+                </div>
               </section>
             )}
           </div>
@@ -984,9 +1040,8 @@ export default function PluginsPage() {
       )}
       {adding && (
         <PluginAddDialog
-          onRoamInstalled={() => {
+          onRoamSettled={() => {
             void cache.invalidateQueries({ queryKey: roamKey });
-            setRoamOpen(true);
           }}
           showRoam={showRoam}
           initialName={adding.name}

@@ -126,6 +126,9 @@ describe('PluginsPage', () => {
     vi.mocked(pluginsApi.roam).mockResolvedValue(inv);
     vi.mocked(pluginsApi.roamCheck).mockResolvedValue(inv);
     mount();
+    expect((await screen.findByRole('region', { name: 'Pi Roam' })).textContent).toContain(
+      'one, two',
+    );
     fireEvent.click(await screen.findByRole('button', { name: /Pi Roam · plugins.updateCount/ }));
     expect(pluginsApi.roamChange).not.toHaveBeenCalled();
     const update = await screen.findByRole('button', { name: 'resourceDetail.actions.update' });

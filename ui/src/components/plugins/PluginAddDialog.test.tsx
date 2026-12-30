@@ -30,7 +30,13 @@ describe('PluginAddDialog targets', () => {
         source: arg,
         artifact: { version: '1' },
         warnings: ['review warning'],
-        plugins: [{ name: 'demo.one', title: 'Demo', version: '1', description: '', requires: [] }],
+        plugins: ['demo.one', 'demo.two'].map((name) => ({
+          name,
+          title: name,
+          version: '1',
+          description: '',
+          requires: [],
+        })),
       },
     });
     vi.mocked(pluginsApi.discover).mockResolvedValue({
@@ -52,12 +58,22 @@ describe('PluginAddDialog targets', () => {
       fireEvent.click(await screen.findByRole('checkbox', { name: 'Pi Roam' }));
       fireEvent.click(screen.getByText('plugins.preview'));
     }
-    expect(await screen.findByText('demo.one')).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: 'demo.one' })).toBeTruthy();
     expect(screen.getByText('review warning')).toBeTruthy();
     expect(pluginsApi.roamPreview).toHaveBeenCalledWith(arg);
     expect(pluginsApi.roamConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText('resources.install').closest('button')?.disabled).toBe(true);
+    fireEvent.click(screen.getByText('resources.select.selectAll'));
+    expect((screen.getByRole('checkbox', { name: 'demo.two' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByText('resources.select.clear'));
+    expect(screen.getByText('resources.install').closest('button')?.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'demo.one' }));
     fireEvent.click(screen.getByText('resources.install'));
-    await waitFor(() => expect(pluginsApi.roamConfirm).toHaveBeenCalledWith('install', 'review'));
+    await waitFor(() =>
+      expect(pluginsApi.roamConfirm).toHaveBeenCalledWith('install', 'review', ['demo.one']),
+    );
     if (source.includes('npm:')) expect(pluginsApi.discover).not.toHaveBeenCalled();
     else
       expect(pluginsApi.discover).toHaveBeenCalledWith(

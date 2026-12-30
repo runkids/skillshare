@@ -14,7 +14,7 @@ import { useSyncedTargetsQuery } from '../../hooks/useSharedQueries';
 
 interface Props {
   showRoam?: boolean;
-  roamDialog?: { open: boolean; failed?: boolean; setOpen: (v: boolean) => void };
+  roamDialog?: { open: boolean; source?: string; failed?: boolean; setOpen: (v: boolean) => void };
   inventory: PluginInventory;
   /** The Agents that answered so far, by target, shown while the others are still being asked. */
   answered: Record<string, PluginInventory['hosts'][number]>;
