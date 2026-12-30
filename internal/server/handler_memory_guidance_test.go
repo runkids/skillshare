@@ -532,3 +532,38 @@ func TestMemoryGuidance_EmbeddedSourceRouting(t *testing.T) {
 		}
 	}
 }
+
+func TestMemoryGuidance_ProjectWritesTheFileCodexReads(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "codex"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte("rules\n"), 0644)
+	override := filepath.Join(root, "AGENTS.override.md")
+	os.WriteFile(override, []byte("own\n"), 0644)
+
+	plan := planGuidanceFor(t, s, `["codex"]`)
+	if len(plan.Changes) != 1 || plan.Changes[0].Path != override {
+		t.Fatalf("plan = %+v", plan)
+	}
+}
+
+func TestMemoryGuidance_ProjectFindsGuidanceInTheOwnFileOfAnAgentsReader(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "claude"}, {Name: "qwen"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte("rules\n"), 0644)
+	own := filepath.Join(root, "CLAUDE.md")
+	os.WriteFile(own, []byte("own\n"), 0644)
+	plan := planGuidanceFor(t, s, `["claude"]`)
+	applyGuidance(t, s, `["claude"]`, plan.Token)
+	if err := os.Rename(own, filepath.Join(root, "QWEN.md")); err != nil {
+		t.Fatal(err)
+	}
+	if got := guidanceState(t, s)["qwen"]; got.State != "configured" {
+		t.Errorf("qwen = %+v", got)
+	}
+}

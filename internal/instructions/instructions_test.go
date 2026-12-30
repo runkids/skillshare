@@ -479,3 +479,100 @@ func TestAssign_LinkKeepsSiblingBlock(t *testing.T) {
 		t.Fatalf("sibling changed to %q", got)
 	}
 }
+
+func TestProjectReach_OtherFilesOfTheTool(t *testing.T) {
+	const agents = "AGENTS.md"
+	cases := []struct {
+		name, target string
+		files        map[string]string // content, or "-> dest" for a symlink
+		want         Reach
+	}{
+		{"claude alone", "claude", nil, Reach{File: "CLAUDE.md", How: ReachFallback, Reads: true}},
+		{"claude nested file", "claude", map[string]string{".claude/CLAUDE.md": "own\n"}, Reach{File: ".claude/CLAUDE.md", How: ReachShadowed, Shim: ShimImport}},
+		{"claude local file", "claude", map[string]string{"CLAUDE.local.md": "own\n"}, Reach{File: "CLAUDE.local.md", How: ReachShadowed, Shim: ShimImport}},
+		{"claude root file is named first", "claude", map[string]string{"CLAUDE.md": "own\n", "CLAUDE.local.md": "own\n"}, Reach{File: "CLAUDE.md", How: ReachShadowed, Shim: ShimImport}},
+		{"claude root file imports", "claude", map[string]string{"CLAUDE.md": "@AGENTS.md\n", "CLAUDE.local.md": "own\n"}, Reach{File: "CLAUDE.md", How: ReachImport, Reads: true}},
+		{"claude nested file imports", "claude", map[string]string{".claude/CLAUDE.md": "@../AGENTS.md\n"}, Reach{File: ".claude/CLAUDE.md", How: ReachImport, Reads: true}},
+		{"claude local file imports", "claude", map[string]string{"CLAUDE.md": "own\n", "CLAUDE.local.md": "@AGENTS.md\n"}, Reach{File: "CLAUDE.local.md", How: ReachImport, Reads: true}},
+		{"claude nested file links", "claude", map[string]string{".claude/CLAUDE.md": "-> ../AGENTS.md"}, Reach{File: ".claude/CLAUDE.md", How: ReachLink, Reads: true}},
+		{"codex alone", "codex", nil, Reach{File: agents, How: ReachDirect, Reads: true}},
+		{"codex override", "codex", map[string]string{"AGENTS.override.md": "own\n"}, Reach{File: "AGENTS.override.md", How: ReachShadowed}},
+		{"codex empty override", "codex", map[string]string{"AGENTS.override.md": ""}, Reach{File: "AGENTS.override.md", How: ReachShadowed}},
+		{"codex override follows no import", "codex", map[string]string{"AGENTS.override.md": "@AGENTS.md\n"}, Reach{File: "AGENTS.override.md", How: ReachShadowed}},
+		{"codex override links", "codex", map[string]string{"AGENTS.override.md": "-> AGENTS.md"}, Reach{File: "AGENTS.override.md", How: ReachLink, Reads: true}},
+		{"other tools ignore the override", "amp", map[string]string{"AGENTS.override.md": "own\n"}, Reach{File: agents, How: ReachDirect, Reads: true}},
+		{"qwen alone", "qwen", nil, Reach{File: "QWEN.md", How: ReachDirect, Reads: true}},
+		{"qwen own file", "qwen", map[string]string{"QWEN.md": "own\n"}, Reach{File: "QWEN.md", How: ReachDirect, Reads: true}},
+		{"copilot alone", "copilot", nil, Reach{File: ".github/copilot-instructions.md", How: ReachDirect, Reads: true}},
+		{"copilot own file", "copilot", map[string]string{".github/copilot-instructions.md": "own\n"}, Reach{File: ".github/copilot-instructions.md", How: ReachDirect, Reads: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, filepath.Join(root, agents), "a\n")
+			for file, content := range tc.files {
+				path := filepath.Join(root, file)
+				dest, isLink := strings.CutPrefix(content, "-> ")
+				if !isLink {
+					write(t, path, content)
+					continue
+				}
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(dest, path); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			}
+			it, ok := config.LookupInstructions(tc.target, true)
+			if !ok {
+				t.Fatalf("%s has no instructions", tc.target)
+			}
+			tc.want.Target = tc.target
+			if got := ProjectReach(root, tc.target, it); got != tc.want {
+				t.Errorf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestApplyShim_CreatesClaudeFileBesideTheOneHidingAgents(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "AGENTS.md"), "a\n")
+	write(t, filepath.Join(root, "CLAUDE.local.md"), "own\n")
+	claude, _ := config.LookupInstructions("claude", true)
+	if err := ApplyShim(root, claude, ProjectReach(root, "claude", claude).Shim); err != nil {
+		t.Fatal(err)
+	}
+	if r := ProjectReach(root, "claude", claude); r.How != ReachImport || r.File != "CLAUDE.md" {
+		t.Errorf("after shim = %+v", r)
+	}
+	if got := read(t, filepath.Join(root, "CLAUDE.local.md")); got != "own\n" {
+		t.Errorf("CLAUDE.local.md = %q", got)
+	}
+}
+
+func TestReadOrder_AgentsHiddenByAnotherFile(t *testing.T) {
+	for target, file := range map[string]string{"claude": "CLAUDE.local.md", "codex": "AGENTS.override.md"} {
+		root := t.TempDir()
+		agents := filepath.Join(root, "AGENTS.md")
+		write(t, agents, "a\n")
+		it, _ := config.LookupInstructions(target, true)
+		reads := func() bool {
+			for _, e := range ReadOrder(Resolve(it, root), false) {
+				if e.Path == agents {
+					return e.Read
+				}
+			}
+			t.Fatalf("%s: AGENTS.md is not listed", target)
+			return false
+		}
+		if !reads() {
+			t.Errorf("%s does not read AGENTS.md", target)
+		}
+		write(t, filepath.Join(root, file), "own\n")
+		if reads() {
+			t.Errorf("%s reads AGENTS.md beside %s", target, file)
+		}
+	}
+}

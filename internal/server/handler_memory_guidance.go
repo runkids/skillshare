@@ -36,8 +36,13 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 			if reach.Reads {
 				reader.Sources = append(reader.Sources, memory.GuidanceSource{Read: agents, Live: true})
 			}
-			if reach.How != instructions.ReachDirect && reach.How != instructions.ReachLink {
-				reader.Sources = append(reader.Sources, memory.GuidanceSource{Read: filepath.Join(s.projectRoot, it.Path), Live: true})
+			own := filepath.Join(s.projectRoot, it.Path)
+			if own == agents {
+				// Another file hides AGENTS.md, so that is the one the target reads.
+				own = filepath.Join(s.projectRoot, reach.File)
+			}
+			if own != agents && reach.How != instructions.ReachLink {
+				reader.Sources = append(reader.Sources, memory.GuidanceSource{Read: own, Live: true})
 			}
 			in.Readers = append(in.Readers, reader)
 		}

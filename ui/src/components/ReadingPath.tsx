@@ -40,7 +40,10 @@ function useSources(
   });
   if (isProjectMode) {
     // AGENTS.md may be a link; the guidance then names the file behind it.
-    const direct = project.data?.targets.filter(({ how }) => how === 'direct' || how === 'link');
+    // A target that also reads a file of its own may have its guidance there.
+    const direct = project.data?.targets.filter(
+      ({ how, file }) => how === 'link' || (how === 'direct' && file === 'AGENTS.md'),
+    );
     const real = guidance.find((g) => direct?.some(({ target }) => target === g.name))?.file;
     return (
       project.data && {

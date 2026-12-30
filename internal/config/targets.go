@@ -82,13 +82,18 @@ type targetInstructions struct {
 	MaxChars int `yaml:"max_chars,omitempty"`
 	// ProjectFallback is the file read in a project that has no Project file.
 	ProjectFallback string `yaml:"project_fallback,omitempty"`
+	// ProjectOverrides are files that stop the runtime reading a project's
+	// AGENTS.md, besides Project.
+	ProjectOverrides []string `yaml:"project_overrides,omitempty"`
+	// ProjectAgents marks a runtime that reads a project's AGENTS.md as well as Project.
+	ProjectAgents bool `yaml:"project_agents,omitempty"`
 	// Rules is a directory of extra .md files the runtime loads as well.
 	Rules targetPathPair `yaml:"rules,omitempty"`
 }
 
 // InstructionsTarget is a target's instruction file. Path (and Rules) are
 // tilde-expanded in global mode and relative to the project root in project
-// mode. Fallback is set in project mode only.
+// mode. Fallback, Overrides and ReadsAgents are set in project mode only.
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
@@ -98,6 +103,9 @@ type InstructionsTarget struct {
 	MaxChars int
 	Fallback string
 	Rules    string
+
+	Overrides   []string // files that hide the project's AGENTS.md, besides Path
+	ReadsAgents bool     // the project's AGENTS.md is read as well as Path
 }
 
 type targetSpec struct {
@@ -393,7 +401,10 @@ func specInstructions(spec targetSpec, project bool) (InstructionsTarget, bool) 
 	in := spec.Instructions
 	it := InstructionsTarget{Path: in.Global, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
 	if project {
-		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project}
+		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project, ReadsAgents: in.ProjectAgents}
+		for _, path := range in.ProjectOverrides {
+			it.Overrides = append(it.Overrides, normalizeTargetPath(path))
+		}
 	}
 	if it.Path == "" {
 		return InstructionsTarget{}, false
