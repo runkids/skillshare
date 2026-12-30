@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/audit"
@@ -538,7 +539,7 @@ func TestGitTextLinksInSingleFileInstalls(t *testing.T) {
 	if err := copyDiscoveredSkill(discovery, SkillInfo{Path: "."}, dest, dest); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(filepath.Join(dest, "SKILL.md")); string(got) != "---\nname: demo\n---\n# Demo\n" {
+	if got, _ := os.ReadFile(filepath.Join(dest, "SKILL.md")); strings.ReplaceAll(string(got), "\r\n", "\n") != "---\nname: demo\n---\n# Demo\n" {
 		t.Errorf("root skill = %q", got)
 	}
 }
