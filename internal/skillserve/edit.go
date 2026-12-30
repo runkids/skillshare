@@ -33,7 +33,7 @@ type EditOptions struct {
 	// Skills are patterns matched like a target's include filter.
 	Skills     []string
 	PreviewTTL time.Duration
-	// Threshold is audit.block_threshold; a new finding at or above it refuses the edit.
+	// Threshold is the resolved block threshold; a finding at or above it refuses the edit.
 	Threshold string
 	// ProjectRoot is set in project mode, for the project's audit rules.
 	ProjectRoot string
@@ -258,14 +258,9 @@ func writable(e *EditOptions, store *install.MetadataStore, source string, skill
 }
 
 // installed reports whether the store, or a legacy sidecar file, records the
-// skill at rel. Unlike GetByPath it skips the basename-only fallback, which
-// would mistake a local team/pdf for an installed top-level pdf; tracked
-// repos are refused before.
+// skill at rel. Tracked repositories are rejected before this check.
 func installed(store *install.MetadataStore, source, rel string) bool {
-	if store.Entries[rel] != nil {
-		return true
-	}
-	if e := store.Entries[path.Base(rel)]; e != nil && path.Dir(rel) != "." && e.Group == path.Dir(rel) {
+	if store.GetByPath(rel) != nil {
 		return true
 	}
 	_, err := os.Stat(filepath.Join(source, filepath.FromSlash(rel), install.MetaFileName))
@@ -274,7 +269,7 @@ func installed(store *install.MetadataStore, source, rel string) bool {
 
 // check validates the skill with the new content in a copy and audits the
 // copy the way install does: a finding at or above the threshold refuses the
-// edit unless it was accepted with --force. Findings are marked new or
+// edit unless it was accepted earlier. Findings are marked new or
 // existing against the skill as it is.
 func (s *service) check(skill ssync.DiscoveredSkill, rel string, content []byte) (marked []markedFinding, err error) {
 	start := time.Now()
@@ -328,7 +323,7 @@ func (s *service) check(skill ssync.DiscoveredSkill, rel string, content []byte)
 			}
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "audit_blocked: with this change the skill has findings at or above audit.block_threshold (%s). %s\n", s.edit.Threshold, notWritten)
+		fmt.Fprintf(&b, "audit_blocked: with this change the skill has findings at or above the block threshold (%s). %s\n", s.edit.Threshold, notWritten)
 		writeFindings(&b, blocking)
 		return nil, errors.New(strings.TrimSpace(b.String()))
 	}

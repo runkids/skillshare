@@ -77,8 +77,8 @@ skillshare는 `__`(더블 언더스코어)를 구분자로 사용해 폴더 경�
 - `list`와 `sync`는 어떤 깊이든 중첩된 Skill을 찾아냅니다
 - `check`와 `update`도 중첩된 Skill과 함께 작동합니다
 
-:::note Agent는 중첩되지 않습니다
-이 페이지는 **Skill** 정리에 관한 내용입니다. Agent는 항상 `~/.config/skillshare/agents/`(프로젝트 모드에서는 `.skillshare/agents/`) 바로 아래에 위치하는 단일 `.md` 파일이며 — 폴더 중첩이나 자동 평탄화를 지원하지 않습니다. Agent를 정리하려면 네이밍 규칙(예: `frontend-reviewer.md`, `backend-auditor.md`)과 `.agentignore` 패턴을 사용하세요.
+:::note 하위 디렉터리의 Agent
+Agent는 하위 디렉터리에 둘 수 있습니다. 파일별 동기화는 `team/guide.md`를 `team__guide.md`로 변환합니다. 선택한 두 Agent의 출력 파일이 같으면 해당 대상의 Agent 동기화가 중단됩니다. 파일 하나의 이름을 바꾸거나 `targets`로 서로 다른 도구를 지정하세요. 폴더 전체의 심볼릭 링크는 원래 경로를 유지합니다.
 :::
 
 ---

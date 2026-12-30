@@ -145,8 +145,8 @@ func Name(visible bool) string {
 	return Default
 }
 
-// BeforeMove returns the former hidden path of a source in an active visible
-// project directory, or "" when no such directory contains it.
+// BeforeMove returns the former hidden path only when the visible project
+// is active and the old source is confirmed missing.
 func BeforeMove(path string) string {
 	path = filepath.Clean(path)
 	for dir := filepath.Dir(path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
@@ -156,7 +156,12 @@ func BeforeMove(path string) string {
 			if err != nil {
 				return ""
 			}
-			return filepath.Join(parent, Default, rel)
+			old := filepath.Join(parent, Default, rel)
+			// A visible project can still use an explicit source under .skillshare.
+			if _, err := os.Lstat(old); os.IsNotExist(err) {
+				return old
+			}
+			return ""
 		}
 	}
 	return ""

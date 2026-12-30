@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../api/client';
-import { folderSuggestions, sourceSuggestions, suggestionRows } from './sourceSuggestions';
+import {
+  folderSuggestions,
+  sourceKey,
+  sourceSuggestions,
+  suggestionRows,
+} from './sourceSuggestions';
 
 const skill = (over: Partial<Skill>): Skill => ({
   name: 'x',
@@ -59,6 +64,14 @@ describe('sourceSuggestions', () => {
     expect(s).toMatchObject({ value: 'github.com/acme/team', tracked: true, count: 2 });
   });
 
+  it('offers the folder of agents picked from this machine, not their files', () => {
+    const agent = (name: string) =>
+      skill({ source: `/work/pack/agents/${name}.md`, type: 'local-subdir' });
+    expect(sourceSuggestions([agent('tutor'), agent('coach')])).toMatchObject([
+      { value: '/work/pack/agents', count: 2, paths: [] },
+    ]);
+  });
+
   it('marks a folder on this machine as local', () => {
     const local = skill({ source: '~/Downloads/my-skill', type: 'local' });
     expect(sourceSuggestions([local])[0].local).toBe(true);
@@ -107,5 +120,17 @@ describe('folderSuggestions', () => {
 
   it('leaves out git sources', () => {
     expect(folderSuggestions([], [team('a', '')])).toEqual([]);
+  });
+});
+
+describe('sourceKey', () => {
+  it.each([
+    ['Owner/Repo/docx', 'https://github.com/owner/repo.git/docx', true],
+    ['git@github.com:Owner/Repo.git', 'owner/repo/', true],
+    ['owner/repo/docx', 'owner/repo/DOCX', false],
+    ['https://github.com/owner/repo//docx', 'https://github.com/owner/repo//DOCX', false],
+    ['https://gitlab.com/o/r.git', 'https://gitlab.com/o/R.git', false],
+  ])('%s and %s: same is %s', (a, b, same) => {
+    expect(sourceKey(a) === sourceKey(b)).toBe(same);
   });
 });

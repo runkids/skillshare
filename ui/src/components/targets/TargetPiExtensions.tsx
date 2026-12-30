@@ -37,6 +37,7 @@ import Button from '../Button';
 import EmptyState from '../EmptyState';
 import ExtensionsReviewDialog from './ExtensionsReviewDialog';
 import { PageSkeleton } from '../Skeleton';
+import Reveal from '../Reveal';
 import Tooltip from '../Tooltip';
 import { bulkGhost } from '../../lib/exitGhost';
 import { SwitchMark } from '../Switch';
@@ -393,10 +394,13 @@ function PackageCard({
           onClick={() => setDetails(!details)}
         >
           {t('targetDetail.piExtensions.details.show')}
-          <ChevronDown size={12} className={details ? 'rotate-180' : ''} />
+          <ChevronDown
+            size={12}
+            className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${details ? 'rotate-180' : ''}`}
+          />
         </button>
       </div>
-      {details && (
+      <Reveal open={details} className="ss-rv">
         <div
           role="region"
           aria-label={t('targetDetail.piExtensions.details.label', { pkg: title })}
@@ -419,7 +423,7 @@ function PackageCard({
             {pkg.otherKeys.join(', ') || t('targetDetail.piExtensions.details.none')}
           </span>
         </div>
-      )}
+      </Reveal>
       {pkg.problem && (
         <div className="ss-r !min-h-0 bg-sunken text-[13px] text-ink-2">
           <AlertCircle size={14} className="shrink-0 text-warn" />

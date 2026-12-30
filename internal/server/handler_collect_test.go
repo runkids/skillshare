@@ -204,29 +204,28 @@ func TestHandleCollectScan_AgentKind(t *testing.T) {
 }
 
 func TestHandleCollectScan_BothKinds(t *testing.T) {
-	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
-	agentPath := filepath.Join(t.TempDir(), "claude-agents")
-	agentsSource := filepath.Join(t.TempDir(), "agents-source")
-	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
-
-	// Write config YAML with both skills and agents paths.
-	cfgPath := os.Getenv("SKILLSHARE_CONFIG")
-	raw := "source: " + sourceDir + "\nagents_source: " + agentsSource +
-		"\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + tgtPath +
-		"\n    agents:\n      path: " + agentPath + "\n"
-	if err := os.WriteFile(cfgPath, []byte(raw), 0644); err != nil {
-		t.Fatalf("failed to update config: %v", err)
+	s, sourceDir := newTestServerWithTargets(t, nil)
+	raw := "source: " + sourceDir + "\nagents_source: " + t.TempDir() + "\nmode: merge\ntargets:\n"
+	for _, name := range []string{"cursor", "codex", "claude"} {
+		skills, agents := t.TempDir(), t.TempDir()
+		raw += "  " + name + ":\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n"
+		if name != "codex" {
+			continue
+		}
+		local := filepath.Join(skills, "notes")
+		if err := os.Mkdir(local, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(local, "SKILL.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(agents, "tutor.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	os.MkdirAll(agentsSource, 0755)
-
-	// Create a local skill in skill target.
-	localSkill := filepath.Join(tgtPath, "local-skill")
-	os.MkdirAll(localSkill, 0755)
-	os.WriteFile(filepath.Join(localSkill, "SKILL.md"), []byte("local"), 0644)
-
-	// Create a local agent in agent target.
-	os.MkdirAll(agentPath, 0755)
-	os.WriteFile(filepath.Join(agentPath, "reviewer.md"), []byte("# reviewer agent"), 0644)
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	// No kind parameter — should return both.
 	req := httptest.NewRequest(http.MethodGet, "/api/collect/scan", nil)
@@ -238,13 +237,27 @@ func TestHandleCollectScan_BothKinds(t *testing.T) {
 	}
 
 	var resp struct {
+		Targets    []scanTarget
 		TotalCount int `json:"totalCount"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if resp.TotalCount != 2 {
-		t.Fatalf("expected totalCount=2 (1 skill + 1 agent), got %d", resp.TotalCount)
+	if resp.TotalCount != 2 || len(resp.Targets) != 3 {
+		t.Fatalf("unexpected scan: %+v", resp)
+	}
+	for i, name := range []string{"claude", "codex", "cursor"} {
+		target := resp.Targets[i]
+		if target.TargetName != name {
+			t.Errorf("target %d: want %s, got %s", i, name, target.TargetName)
+		}
+		if name == "codex" {
+			if len(target.Skills) != 2 || target.Skills[0].Kind != kindSkill || target.Skills[1].Kind != kindAgent {
+				t.Errorf("want skill and agent, got %+v", target)
+			}
+		} else if len(target.Skills) != 0 {
+			t.Errorf("want empty target, got %+v", target)
+		}
 	}
 }
 
@@ -421,5 +434,67 @@ func TestHandleCollect_RejectsFolderWithoutSkillMd(t *testing.T) {
 
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+// A target the scan cannot read must not hide what the others hold.
+func TestHandleCollectScan_UnreadableManifestKeepsOtherTargets(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	broken, healthy := filepath.Join(t.TempDir(), "claude"), filepath.Join(t.TempDir(), "cursor")
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": broken, "cursor": healthy})
+	for _, dir := range []string{filepath.Join(broken, "mine"), filepath.Join(healthy, "mine")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: mine\n---\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(broken, ssync.ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/collect/scan", nil))
+	var resp struct {
+		TotalCount int           `json:"totalCount"`
+		Failed     []scanFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if rr.Code != http.StatusOK || resp.TotalCount != 1 || len(resp.Failed) != 1 || resp.Failed[0].TargetName != "claude" {
+		t.Errorf("want cursor's skill and claude's failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/collect/scan?target=claude", nil))
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("a scan of the broken target alone: got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleCollectScan_UnreadableAgentManifest(t *testing.T) {
+	agentPath, agentsSource := t.TempDir(), t.TempDir()
+	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir()})
+	raw := "source: " + sourceDir + "\nagents_source: " + agentsSource +
+		"\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + t.TempDir() +
+		"\n    agents:\n      path: " + agentPath + "\n      mode: copy\n"
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentPath, "helper.md"), []byte("# a copy of ours"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(agentPath, ssync.ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	for query, want := range map[string]int{"kind=agent": http.StatusOK, "kind=agent&target=claude": http.StatusInternalServerError} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/collect/scan?"+query, nil))
+		if body := rr.Body.String(); rr.Code != want || !strings.Contains(body, "failed to read manifest") || strings.Contains(body, "helper.md") {
+			t.Errorf("%s: want %d and the reason, without the copy; got %d: %s", query, want, rr.Code, body)
+		}
 	}
 }

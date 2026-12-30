@@ -211,7 +211,7 @@ wip-feature
 !private-mine
 ```
 
-`.skillignore.local` は `.gitignore` に追加してください — これはローカルに留めるためのものです。
+`.skillignore.local` はローカルに留めるためのものです。自分の source に新しく置いたものは、`push` と `commit` の対象になりません。この例のような共有リポジトリでは、そのリポジトリでコミットしている `.gitignore` に追加してください。以前にコミットしている場合は、`git rm --cached .skillignore.local` を実行し、コミットして push してください。その後、ほかのマシンで pull すると、そのマシンのファイルは削除されます。必要なら先に保存しておいてください。
 
 ### 所有権
 

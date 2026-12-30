@@ -7,6 +7,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"skillshare/internal/config"
 )
@@ -346,6 +349,18 @@ func TestSyncExtraTransform_IdempotentWhenIdentical(t *testing.T) {
 	if res.Synced != 1 || res.Skipped != 0 {
 		t.Errorf("Synced=%d Skipped=%d, want 1/0", res.Synced, res.Skipped)
 	}
+
+	manifest := filepath.Join(tgtDir, ManifestFile)
+	stamp := time.Unix(1000000000, 0)
+	if err := os.Chtimes(manifest, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(manifest); err != nil || !info.ModTime().Equal(stamp) {
+		t.Errorf("unchanged sync rewrote or lost manifest: %v", err)
+	}
 }
 
 // A symlink left over from a prior merge sync is safe to replace with the
@@ -467,6 +482,68 @@ func TestBundledCodexAgentExtension_TransformsRequiredFields(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("converted output missing %q:\n%s", want, got)
 		}
+	}
+}
+
+func TestBundledCodexAgentExtension_DropsClaudeModels(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		model string
+	}{
+		{name: "inherit", model: "inherit"},
+		{name: "opus", model: "opus"},
+		{name: "sonnet", model: "sonnet"},
+		{name: "haiku", model: "haiku"},
+		{name: "fable", model: "fable"},
+		{name: "case-insensitive-alias", model: "Opus"},
+		{name: "claude-sonnet", model: "claude-sonnet-4-5"},
+		{name: "claude-opus-date", model: "claude-opus-4-6-20260205"},
+		{name: "case-insensitive-claude-prefix", model: "Claude-3-5-Haiku"},
+		{name: "quoted-with-spaces", model: `"  sonnet  "`},
+		{name: "whitespace-only", model: `"   "`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := "---\nname: reviewer\ndescription: Review PRs\nmodel: " + tc.model + "\n---\nReview code like an owner.\n"
+			out, err := runBundledCodexAgentExtension(t, input)
+			if err != nil {
+				t.Fatalf("codex-agents convert failed: %v\n%s", err, out)
+			}
+			if strings.Contains(out, "model =") {
+				t.Errorf("expected Claude/blank model %s to be omitted, got:\n%s", tc.model, out)
+			}
+			for _, want := range []string{
+				`name = "reviewer"`,
+				`description = "Review PRs"`,
+				`developer_instructions = """`,
+			} {
+				if !strings.Contains(out, want) {
+					t.Errorf("converted output missing %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+func TestBundledCodexAgentExtension_KeepsNonClaudeModels(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{name: "gpt-5.4", raw: "gpt-5.4", want: `model = "gpt-5.4"`},
+		{name: "o3", raw: "o3", want: `model = "o3"`},
+		{name: "codex-model-trimmed", raw: `"  gpt-5.3-codex  "`, want: `model = "gpt-5.3-codex"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := "---\nname: reviewer\ndescription: Review PRs\nmodel: " + tc.raw + "\n---\nReview code like an owner.\n"
+			out, err := runBundledCodexAgentExtension(t, input)
+			if err != nil {
+				t.Fatalf("codex-agents convert failed: %v\n%s", err, out)
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("converted output missing %q:\n%s", tc.want, out)
+			}
+		})
 	}
 }
 
@@ -631,6 +708,70 @@ func TestBundledExtensions_InModuleProject(t *testing.T) {
 	}
 }
 
+// The text must reach the tool unchanged, so parse the TOML instead of matching it.
+func TestBundledTOMLExtensions_KeepBodyText(t *testing.T) {
+	for _, ext := range []struct{ name, key string }{
+		{"codex-agents", "developer_instructions"},
+		{"gemini-commands", "prompt"},
+	} {
+		for _, tc := range []struct{ name, body string }{
+			{"regular expression", `Match \d+`},
+			{"windows path", `C:\temp\notes`},
+			{"trailing backslash", "make \\\n  build \\"},
+			{"double quotes", `Print """ and C:\temp`},
+			{"single quotes", `Print ''' and C:\temp`},
+			{"both quotes", `Print """", ''' and C:\temp`},
+		} {
+			t.Run(ext.name+"/"+tc.name, func(t *testing.T) {
+				got := convertBundledTOML(t, ext.name, "---\ndescription: d\n---\n"+tc.body+"\n")
+				if want := tc.body + "\n"; got[ext.key] != want {
+					t.Errorf("%s = %q, want %q", ext.key, got[ext.key], want)
+				}
+			})
+		}
+	}
+}
+
+func TestBundledTOMLExtensions_ReadBlockDescriptions(t *testing.T) {
+	for _, ext := range []string{"codex-agents", "gemini-commands"} {
+		for _, tc := range []struct{ name, frontmatter, want string }{
+			{"folded", "description: >\n  Reviews code.\n  Use when: a PR opens.\n\n  Second paragraph.", "Reviews code. Use when: a PR opens.\nSecond paragraph."},
+			{"folded keeps indented lines", "description: >-\n  Examples:\n    - one\n    - two\n  Done.", "Examples:\n  - one\n  - two\nDone."},
+			{"literal", "description: |\n  Reviews code.\n    Indented.\n\n  Last.\n", "Reviews code.\n  Indented.\n\nLast."},
+			{"indentation indicator", "description: |2-\n    Example:\n  Reviews code.", "  Example:\nReviews code."},
+			{"header comment", "description: > # note\n  Reviews\n  code.", "Reviews code."},
+			{"windows line endings", "description: >\r\n  Reviews\r\n  code.\r", "Reviews code."},
+		} {
+			t.Run(ext+"/"+tc.name, func(t *testing.T) {
+				got := convertBundledTOML(t, ext, "---\n"+tc.frontmatter+"\nname: after\n---\nbody\n")
+				want := tc.want
+				if ext == "codex-agents" {
+					want = strings.TrimSpace(want) // its convert.js trims the description
+					if got["name"] != "after" {
+						t.Errorf("name = %q, want the key after the block", got["name"])
+					}
+				}
+				if got["description"] != want {
+					t.Errorf("description = %q, want %q", got["description"], want)
+				}
+			})
+		}
+	}
+}
+
+func convertBundledTOML(t *testing.T, name, input string) map[string]string {
+	t.Helper()
+	out, err := runBundledExtension(t, name, input)
+	if err != nil {
+		t.Fatalf("%s convert failed: %v\n%s", name, err, out)
+	}
+	var doc map[string]string
+	if err := toml.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("invalid TOML: %v\n%s", err, out)
+	}
+	return doc
+}
+
 func runBundledCodexAgentExtension(t *testing.T, input string) (string, error) {
 	t.Helper()
 	return runBundledExtension(t, "codex-agents", input)
@@ -675,5 +816,27 @@ func testRepoRoot(t *testing.T) string {
 			t.Fatal("could not find repo root")
 		}
 		dir = parent
+	}
+}
+
+func TestExtraTransformForceKeepsOtherSource(t *testing.T) {
+	src, dst, spec := transformFixture(t)
+	other := filepath.Join(dst, "a.toml", "team")
+	if err := os.MkdirAll(other, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(other, "rule.md")
+	if err := os.WriteFile(file, []byte("Team"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	mine := config.ExtraConfig{Name: "mine", Source: src}
+	check := config.NewExtraDirectoryCheck([]config.ExtraConfig{mine, {Name: "team", Source: other}},
+		func(e config.ExtraConfig) string { return e.Source }, func(p string) string { return p })
+	res, err := SyncExtraTarget(mine, config.ExtraTargetConfig{}, src, dst, "copy", spec, ExtraSyncOptions{Force: true, CheckDir: check})
+	if err != nil || len(res.Errors) == 0 || !strings.Contains(res.Errors[0], "team") {
+		t.Errorf("expected conflict with team, result=%+v err=%v", res, err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "Team" {
+		t.Fatalf("team source changed: %q, %v", data, err)
 	}
 }

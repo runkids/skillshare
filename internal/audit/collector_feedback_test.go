@@ -27,7 +27,7 @@ func TestCollectorNonTextAndDanglingLink(t *testing.T) {
 		linked, dangling bool
 		want             int
 	}{
-		{"regular", false, false, 1}, {"linked", true, false, 0}, {"dangling", true, true, 0},
+		{"regular", false, false, 1}, {"linked", true, false, 1}, {"dangling", true, true, 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -44,7 +44,7 @@ func TestCollectorNonTextAndDanglingLink(t *testing.T) {
 				target = filepath.Join(root, "target.png")
 			}
 			if !tt.dangling {
-				if err := os.WriteFile(target, []byte("ordinary asset"), 0600); err != nil {
+				if err := os.WriteFile(target, []byte("ordinary\x00asset"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}

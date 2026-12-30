@@ -1,12 +1,15 @@
 package config
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 )
 
 func TestReconcileProjectSkills_AddsNewSkill(t *testing.T) {
@@ -183,7 +186,7 @@ func TestReconcileProjectSkills_AddsToConfigSkills(t *testing.T) {
 	store := install.NewMetadataStore()
 	store.Set("new-skill", &install.MetadataEntry{Source: "github.com/user/repo"})
 
-	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+	if err := ReconcileProjectInstall(root, cfg, nil, store, skillsDir); err != nil {
 		t.Fatalf("ReconcileProjectSkills failed: %v", err)
 	}
 
@@ -356,6 +359,7 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 	}
 	store := install.NewMetadataStore()
 	store.Set("old/demo", &install.MetadataEntry{Source: "github.com/user/repo/demo", Group: "old", FileHashes: hashes})
+	store.SetInstalledTargets("old/demo", []string{"claude"})
 
 	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
 		t.Fatal(err)
@@ -364,10 +368,17 @@ func TestReconcileProjectSkills_FollowsMovedSkill(t *testing.T) {
 	if got := store.Get("new/demo"); got == nil || got.Source != "github.com/user/repo/demo" {
 		t.Errorf("moved skill entry = %+v, want the record under new/demo", got)
 	}
+	if got := store.InstalledTargets["new/demo"]; len(got) != 1 || got[0] != "claude" {
+		t.Errorf("moved target override = %v, want [claude]", got)
+	}
+	if _, ok := store.InstalledTargets["old/demo"]; ok {
+		t.Error("target override left at the old path")
+	}
 }
 
 // TestReconcileProjectSkills_MovesGitignoreRule verifies that a moved skill's
 // managed ignore rule moves with it, so the old path is not ignored forever.
+// With a config.yaml that is not shared, nothing else would ignore the new path.
 func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 	root := t.TempDir()
 	skillsDir := filepath.Join(root, ".skillshare", "skills")
@@ -379,7 +390,7 @@ func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitignore := filepath.Join(root, ".skillshare", ".gitignore")
-	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\nskills/old/demo/\n# END SKILLSHARE MANAGED\n"), 0644); err != nil {
+	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n/config.yaml\nskills/old/demo/\n# END SKILLSHARE MANAGED\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	hashes, err := install.ComputeFileHashes(moved)
@@ -615,6 +626,106 @@ func TestReconcileProjectInstall_ConfigFollowsReinstalledSource(t *testing.T) {
 	}
 }
 
+// The committed files get no login, whether the skill is new, comes from
+// another source now, or was installed again with another login. An entry that
+// an older release wrote with one stays: teammates may install with it.
+func TestReconcileProjectInstall_WritesNoLogin(t *testing.T) {
+	const clean, login, renewed = "https://example.com/o/r.git/x", "https://user:s3cret@example.com/o/r.git/x", "https://user:renewed@example.com/o/r.git/x"
+	const sha = "8f14e45fceea167a5a36dedd4bea2543ce848564"
+	for name, tt := range map[string]struct{ declared, was, now, want string }{
+		"new":                {now: login, want: clean},
+		"from elsewhere":     {declared: "https://example.com/o/old.git/x", was: "https://example.com/o/old.git/x", now: login, want: clean},
+		"another login":      {declared: login, was: login, now: renewed, want: clean},
+		"written before":     {declared: login, was: login, now: login, want: login},
+		"on a fresh clone":   {declared: login, now: login, want: login},
+		"taken out by hand":  {declared: clean, was: login, now: login, want: clean},
+		"login added to one": {declared: clean, was: clean, now: login, want: clean},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			skillsDir := filepath.Join(root, ".skillshare", "skills")
+			if err := os.MkdirAll(filepath.Join(skillsDir, "x"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}}
+			before := install.NewMetadataStore()
+			if tt.declared != "" {
+				cfg.Skills = []SkillEntry{{Name: "x", Source: tt.declared}}
+				if tt.was != "" {
+					before.Set("x", &install.MetadataEntry{Source: tt.was, Commit: sha})
+				}
+				old := install.Lock{Skills: map[string]install.LockEntry{"x": {Source: cmp.Or(tt.was, tt.declared), Commit: sha}}}
+				if err := old.Save(filepath.Join(root, ".skillshare")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := cfg.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			store := install.NewMetadataStore()
+			store.Set("x", &install.MetadataEntry{Source: tt.now, Commit: sha})
+
+			for range 2 { // the second run must not change it back
+				if err := ReconcileProjectInstall(root, cfg, before, store, skillsDir, "x"); err != nil {
+					t.Fatal(err)
+				}
+				before = store
+			}
+			loaded, err := LoadProject(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(loaded.Skills) != 1 || loaded.Skills[0].Source != tt.want {
+				t.Errorf("config skills = %+v, want one from %q", loaded.Skills, tt.want)
+			}
+			lock, err := install.LoadLock(filepath.Join(root, ".skillshare"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := lock.Skills["x"], (install.LockEntry{Source: tt.want, Commit: sha}); got != want {
+				t.Errorf("pin = %+v, want %+v", got, want)
+			}
+			if got := store.GetExact("x").Source; got != tt.now {
+				t.Errorf("recorded source = %q, want it as typed: updates need the login", got)
+			}
+		})
+	}
+}
+
+// Taking the login out of config.yaml by hand does not lose the pin of a
+// teammate who is ahead of this copy.
+func TestReconcileProjectInstall_KeepsNewerPinWithoutItsLogin(t *testing.T) {
+	const clean, login = "https://example.com/o/r.git/x", "https://user:s3cret@example.com/o/r.git/x"
+	here, ahead := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	root := t.TempDir()
+	projDir := filepath.Join(root, ".skillshare")
+	skillsDir := filepath.Join(projDir, "skills")
+	if err := os.MkdirAll(filepath.Join(skillsDir, "x"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}, Skills: []SkillEntry{{Name: "x", Source: clean}}}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	old := install.Lock{Skills: map[string]install.LockEntry{"x": {Source: login, Commit: ahead}}}
+	if err := old.Save(projDir); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("x", &install.MetadataEntry{Source: login, Commit: here})
+
+	if err := ReconcileProjectInstall(root, cfg, store, store, skillsDir); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := install.LoadLock(projDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := lock.Skills["x"], (install.LockEntry{Source: clean, Commit: ahead}); got != want {
+		t.Errorf("pin = %+v, want %+v", got, want)
+	}
+}
+
 // Regression for #862: when an update rewrites a record whose source did not
 // parse back, the config entry that declared that source follows it. A
 // declaration a teammate changed, and a record that only changed its spelling,
@@ -629,6 +740,7 @@ func TestFollowRepairedSources(t *testing.T) {
 		want     string
 	}{
 		{"declares the old record", old, install.MetadataEntry{Source: old, RepoURL: "file:///srv/skills", Subdir: "x"}, repaired, repaired},
+		{"declares it without the login", "https://gitlab.com/o/r/x", install.MetadataEntry{Source: "https://u:s3cret@gitlab.com/o/r/x", RepoURL: "https://u:s3cret@gitlab.com/o/r.git", Subdir: "x"}, "https://u:s3cret@gitlab.com/o/r.git/x", "https://gitlab.com/o/r.git/x"},
 		{"changed by a teammate", "other/repo/x", install.MetadataEntry{Source: old, RepoURL: "file:///srv/skills", Subdir: "x"}, repaired, "other/repo/x"},
 		{"record respelled by a batch update", "org/skills/x", install.MetadataEntry{Source: "org/skills/x", RepoURL: "https://github.com/org/skills.git", Subdir: "x"}, "https://github.com/org/skills.git/x", "org/skills/x"},
 	} {
@@ -703,7 +815,7 @@ func TestForgetProjectSkills_DropsEntriesAndPins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := ForgetProjectSkills(root, cfg, []string{"gone", "grp"}); err != nil {
+	if err := ForgetProjectSkills(root, cfg, []string{"gone", "grp"}, nil); err != nil {
 		t.Fatalf("ForgetProjectSkills failed: %v", err)
 	}
 
@@ -742,11 +854,172 @@ func TestReconcileProjectSkills_KeepsDeclaredSkillsNotInstalledHere(t *testing.T
 	store := install.NewMetadataStore()
 	store.Set("added", &install.MetadataEntry{Source: "github.com/user/added"})
 
-	if err := ReconcileProjectSkills(root, cfg, store, skillsDir); err != nil {
+	if err := ReconcileProjectInstall(root, cfg, nil, store, skillsDir); err != nil {
 		t.Fatalf("ReconcileProjectSkills failed: %v", err)
 	}
 
 	if len(cfg.Skills) != 2 || cfg.Skills[0].Name != "pending" {
 		t.Errorf("config skills = %+v, want pending kept and added appended", cfg.Skills)
+	}
+}
+
+// Another command can pin a skill while this one runs, such as a move of a copy
+// that is behind its pin. That pin is not this command's to change.
+func TestTrackProjectLock_KeepsAPinWrittenMeanwhile(t *testing.T) {
+	root, source := t.TempDir(), t.TempDir()
+	lockDir := projectdir.Resolve(root)
+	if err := os.MkdirAll(lockDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("grp/behind", &install.MetadataEntry{Source: "github.com/a/b/behind", Commit: "v1"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+	done := TrackProjectLock(root, &ProjectConfig{}, source)
+	pin := install.LockEntry{Source: "github.com/a/b/behind", Commit: "v2"}
+	if err := (&install.Lock{Skills: map[string]install.LockEntry{"grp/behind": pin}}).Save(lockDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := done(&ProjectConfig{Skills: []SkillEntry{{Name: "behind", Group: "grp", Source: pin.Source}}}); err != nil {
+		t.Fatal(err)
+	}
+	if lock, err := install.LoadLock(lockDir); err != nil || lock.Skills["grp/behind"] != pin {
+		t.Errorf("lock = %+v (%v), want %+v", lock, err, pin)
+	}
+}
+
+// A skill that the config does not declare stays out of it when a command moves
+// or removes another one. The command's own skill keeps its entry.
+func TestReconcileProject_LeavesUndeclaredSkillsOut(t *testing.T) {
+	for name, tt := range map[string]struct {
+		run  func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error
+		want []string
+	}{
+		"uninstall": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return ReconcileProjectSkills(root, cfg, store, dir)
+		}, []string{"declared"}},
+		"restore": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return ReconcileProjectSkills(root, cfg, store, dir, "tools")
+		}, []string{"declared", "tools/left"}},
+		"move declared": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return moveInProject(t, root, cfg, store, dir, "declared", "new/declared")
+		}, []string{"new/declared"}},
+		"move undeclared": {func(root string, cfg *ProjectConfig, store *install.MetadataStore, dir string) error {
+			return moveInProject(t, root, cfg, store, dir, "tools/left", "new/left")
+		}, []string{"declared"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, ".skillshare", "skills")
+			store := install.NewMetadataStore()
+			for _, path := range []string{"declared", "tools/left"} {
+				if err := os.MkdirAll(filepath.Join(dir, path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, path, "SKILL.md"), []byte("# x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				entry := &install.MetadataEntry{Source: "github.com/acme/" + path}
+				if d := filepath.Dir(path); d != "." {
+					entry.Group = d
+				}
+				store.Set(path, entry)
+			}
+			cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "declared", Source: "github.com/acme/declared"}}}
+			if err := tt.run(root, cfg, store, dir); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, s := range cfg.Skills {
+				got = append(got, s.FullName())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("declared = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func moveInProject(t *testing.T, root string, cfg *ProjectConfig, store *install.MetadataStore, dir, from, to string) error {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, to)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, from), filepath.Join(dir, to)); err != nil {
+		t.Fatal(err)
+	}
+	entry := store.Get(from)
+	store.Remove(from)
+	entry.Group = filepath.Dir(to)
+	store.Set(to, entry)
+	return ReconcileProjectMove(root, cfg, store, dir, map[string]string{from: to})
+}
+
+func TestUndeclaredProjectSkills_OnlyInstalledOnes(t *testing.T) {
+	dir := t.TempDir()
+	store := install.NewMetadataStore()
+	store.Set("here", &install.MetadataEntry{Source: "github.com/acme/here"})
+	store.Set("gone", &install.MetadataEntry{Source: "github.com/acme/gone"})
+	if err := os.Mkdir(filepath.Join(dir, "here"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := UndeclaredProjectSkills(dir, &ProjectConfig{}, store, dir); !slices.Equal(got, []string{"here"}) {
+		t.Errorf("undeclared = %v, want only the skill that is there", got)
+	}
+}
+
+// A teammate may take a skill out of the config that this machine never managed
+// to install; its record must not put it back.
+func TestReconcileProjectSkills_NotInstalled(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, ".skillshare", "skills")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{Skills: []SkillEntry{{Name: "offline", Source: "https://example.com/offline"}}}
+	store := install.NewMetadataStore()
+	for _, name := range []string{"offline", "dropped"} {
+		store.Set(name, &install.MetadataEntry{Source: "https://example.com/" + name, NotInstalled: true})
+	}
+
+	if err := ReconcileProjectSkills(root, cfg, store, source); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(cfg.Skills) != 1 || cfg.Skills[0].Name != "offline" || !slices.Equal(store.List(), []string{"offline"}) {
+		t.Errorf("config = %+v, records = %v; want only offline", cfg.Skills, store.List())
+	}
+}
+
+func TestAdoptMovedProjectSkills_ClearsNotInstalled(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, ".skillshare", "skills")
+	if err := os.MkdirAll(filepath.Join(source, "back"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+
+	if err := AdoptMovedProjectSkills(root, &ProjectConfig{}, store, source); err != nil {
+		t.Fatal(err)
+	}
+
+	if entry := install.LoadMetadataOrNew(source).Get("back"); entry == nil || entry.NotInstalled {
+		t.Errorf("back = %+v, want a record without a mark", entry)
+	}
+}
+
+func TestForgetProjectSkills_RecordLeavesSkillsBelow(t *testing.T) {
+	root := t.TempDir()
+	cfg := &ProjectConfig{Skills: []SkillEntry{
+		{Name: "web", Source: "example.com/r/web"},
+		{Name: "kid", Group: "web", Source: "example.com/r/kid"},
+	}}
+	if err := ForgetProjectSkills(root, cfg, nil, []string{"web"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Skills) != 1 || cfg.Skills[0].FullName() != "web/kid" {
+		t.Errorf("config = %+v, want web/kid", cfg.Skills)
 	}
 }

@@ -46,13 +46,13 @@ skillshare audit --respect-accepted
 skillshare audit --respect-accepted --threshold high --format json
 ```
 
-`install` や `update` で `--force` を使って受け入れた検出結果は `.metadata.json` に記録されます（[Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照）。通常の `audit` では、これらは引き続き失敗として扱われます。`--respect-accepted` を付けると、audit は update の gate と同じようにこれらの承認を適用します。検出結果はレポートに残りますが、失敗の原因にはなりません。ほかの検出結果がしきい値未満のリソースは警告として数えられ、ほかにしきい値に達する検出結果がなければ終了コードは `0` になります。内容が変わった検出結果は、改めて承認が必要です。
+`install` や `update` で `--force` を使って、またはダッシュボードの [Audit ページ](#web-ui)で受け入れた検出結果は `.metadata.json` に記録されます（[Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照）。通常の `audit` では、これらは引き続き失敗として扱われます。`--respect-accepted` を付けると、audit は update の gate と同じようにこれらの承認を適用します。検出結果はレポートに残りますが、失敗の原因にはなりません。ほかの検出結果がしきい値未満のリソースは警告として数えられ、ほかにしきい値に達する検出結果がなければ終了コードは `0` になります。内容が変わった検出結果は、改めて承認が必要です。
 
 承認済みの検出結果は、すべての出力形式で次のように示されます。
 
 | 形式 | 表示 |
 |------|------|
-| テキストと TUI | 検出結果の下に `accepted earlier with --force`。テキストのサマリーには **Accepted** 行が追加されます |
+| テキストと TUI | 検出結果の下に `accepted earlier`。テキストのサマリーには **Accepted** 行が追加されます |
 | JSON | 検出結果に `"acknowledged": true`。`summary.accepted` がその件数で、`summary.critical` などの重大度の件数には含めません |
 | Markdown | メッセージの後ろに `(accepted earlier)`。サマリー表には **Accepted** 行が追加されます |
 | SARIF | kind が `external` の `suppressions` エントリ |
@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` は、有効な閾値（`--threshold` または config の `audit.block_threshold`、デフォルトは `CRITICAL`）以上の findings を持つ Skill の数を数えます。
+`Failed` は、有効な閾値（`--threshold`、`--profile` または config の `audit.block_threshold`、デフォルトは `CRITICAL`）以上の findings を持つ Skill の数を数えます。
 
 `Threats` は、短縮名を使ってすべての findings をカテゴリ別に内訳表示します: `inj`（injection）、`exfil`（exfiltration）、`cred`（credential）、`obfusc`（obfuscation）、`priv`（privilege）、`integ`（integrity）、`struct`（structure）、`risk`（risk）。findings がない場合、この行は省略されます。ターミナル出力では、各カテゴリは脅威タイプごとに色分けされます。
 
@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # strict プロファイ�
 | `global` | すべての findings に対する完全な composite-key 重複排除（デフォルト） |
 | `legacy` | analyzer 単位のみの重複排除（v0.16.9 以前の動作） |
 
-### Analyzer の選択
+### Analyzer の選択 {#analyzer-selection}
 
 デフォルトではすべての analyzer が実行されます。特定の analyzer のみを実行するには `--analyzer` を使用します。
 
@@ -168,7 +168,7 @@ skillshare audit --analyzer static --analyzer dataflow # 複数の analyzer
 | `tier` | Skill 単位 | Capability tier の組み合わせリスク分析 |
 | `integrity` | Skill 単位 | コンテンツハッシュ検証（SKILL.md の `file_hashes`） |
 | `metadata` | Skill 単位 | サプライチェーンの信頼性検証（publisher の不一致、権威の主張） |
-| `structure` | Skill 単位 | ローカル Markdown リンク/画像と明示されたバンドル内パスの欠落、ルート外参照を検出; [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Skill 単位 | ローカル Markdown リンク/画像と明示されたバンドル内パスの欠落、ルート外参照を検出; [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings); skill 内の `node_modules` フォルダー |
 | `cross-skill` | バンドル単位 | Skill 間のデータ流出・権限昇格分析 |
 
 config で設定することもできます。
@@ -186,6 +186,8 @@ audit:
 2. Project config（`.skillshare/config.yaml`）
 3. グローバル config（`~/.config/skillshare/config.yaml`）
 4. プロファイルのデフォルト
+
+`--profile` は config ファイルのしきい値を厳しくするだけで、緩めることはありません。`skillshare init` が書き込む `block_threshold: CRITICAL` があっても、`--profile strict` は HIGH 以上をブロックします。すでに MEDIUM 以上をブロックする設定はそのまま維持されます。config ファイルに書いた `profile` は、明示した `block_threshold` を変更しません。常に HIGH 以上をブロックするには、`block_threshold: HIGH` を設定してください。ダッシュボードで **strict** を選ぶと、現在のしきい値がそれより緩い場合は自動で `HIGH` に設定されます。ほかの profile を選んでも、保存済みのしきい値は変わりません。
 
 ## 自動スキャン
 
@@ -227,7 +229,7 @@ install 時の audit をグローバルに無効化する config フラグはあ
 
 `skillshare update` は追跡中のリポジトリを隔離された候補に pull し、公開前に監査します。有効な閾値（デフォルトは `audit.block_threshold`、または `--audit-threshold` / `--threshold` / `-T` による上書き）以上の findings は、明示的に受け入れない限り公開をブロックします。拒否時は実際のチェックアウトを変更しません。詳細は [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) を参照してください。
 
-`--force` で受け入れた findings はその Skill について記憶されます。承認キーは行番号を無視し、rule、ファイル、一致したテキスト、および検出器固有の証拠を含みます。`whitespace-padding` では、パディングされた内容が変わると新しいキーになり、密度 finding はファイル内の対象コンテンツ全体を証拠として使います。詳しくは [Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。
+`--force` またはダッシュボードの Audit ページで受け入れた findings はその Skill について記憶されます。承認キーは行番号を無視し、rule、ファイル、一致したテキスト、および検出器固有の証拠を含みます。`whitespace-padding` では、パディングされた内容が変わると新しいキーになり、密度 finding はファイル内の対象コンテンツ全体を証拠として使います。詳しくは [Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。
 
 install 経由で追跡中のリポジトリを更新する場合（`skillshare install <repo> --track --update`）、ゲートは同じ閾値ポリシー（`audit.block_threshold` または `--audit-threshold` / `--threshold` / `-T`）を使用します。
 
@@ -321,7 +323,9 @@ skillshare ui
 
 Dashboard ページには、クイックスキャンのサマリーを含む Security Audit セクションがあります。
 
-Audit ページは常に[承認済みの検出結果](#accepted-findings)を適用します。以前に `--force` で承認済みという注記付きで薄く表示し、重大度ではなく **承認済み** として数え、ブロック済みには数えません。**承認済みを表示** を外すと非表示になります。Skill の Audit タブでは専用の展開ボタンの後ろに折りたたまれ、ダッシュボードの要対応カードでは高リスクの件数に含めません。
+Audit ページは常に[承認済みの検出結果](#accepted-findings)を適用します。以前に承認済みという注記付きで薄く表示し、重大度ではなく **承認済み** として数え、ブロック済みには数えません。**承認済みを表示** を外すと非表示になります。Skill の Audit タブでは専用の展開ボタンの後ろに折りたたまれ、ダッシュボードの要対応カードでは高リスクの件数に含めません。
+
+Audit ページの **承認** は、その Skill または agent の検出結果 1 件だけを承認します。ルールは引き続きすべてで実行され、一致したテキストが変わると再び数えます。**承認を取り消す** は承認を取り消します。`--force` で記録した承認も対象です。1 つのファイル内の同じテキストの一致は、まとめて承認・取り消しされます（`whitespace-padding` の一致は 1 件ずつ別に扱います）。`tier-stealth` や `disguised-executable` のようにテキストを引用しない検出結果は、後でファイルが変わっても承認されたままで、ダイアログにもそう表示されます。`content-*` と `low-analyzability` の検出結果は、以後の変更をすべて隠してしまうため、ここでは承認できません。`tier-stealth` のような Skill 全体に対する検出結果は、その Skill に対してだけ承認されます。追跡中のリポジトリ、Skill をまとめたフォルダー、サブ Skill を持つ Skill も全体としてスキャンされ、そこでの同じ検出結果は引き続き数えられます。そのようなリポジトリの更新には `--force`（または Updates タブの **Force Retry**）が一度必要です。ルールを全体でオフにする場合は **ルールを無視** を使います。
 
 ### カスタムルールエディタ
 
@@ -330,6 +334,7 @@ Web ダッシュボードには、ブラウザ上で直接カスタムルール�
 - **作成**: `audit-rules.yaml` が存在しない場合、「Create Rules File」をクリックしてスキャフォールドする
 - **編集**: シンタックスハイライトと検証機能付きの YAML エディタ
 - **保存**: 保存前に YAML フォーマットと正規表現パターンを検証する
+- **組み込みルール**: ルール一覧の上のスイッチは、確認する警告の後にすべての [built-in ルール](/docs/reference/commands/audit-rules#builtin-rules) をオフにし、警告なしでオンに戻す。**Settings → General** にも同じスイッチがある
 
 Audit ページの「Custom Rules」ボタンからアクセスできます。
 
@@ -341,22 +346,23 @@ Audit ページの「Custom Rules」ボタンからアクセスできます。
 | `1` | 有効な閾値以上の findings が 1 件以上あり、スキャンエラーはない |
 | `2` | スキャン失敗を含む audit の実行、使用方法、設定のエラー |
 
-`--respect-accepted` を付けると、`--force` で承認済みの検出結果は `1` の判定に数えられません。大規模スキャンの確認で No を選ぶと、スキャンせずに `0` で終了します。`list` から開始した audit も同じ終了コードを使用します。
+スキャンに失敗すると、どのレポートにもスキャンできなかった対象と理由が示されます。Markdown では **Not Scanned**、JSON では `summary.scanFailures`、SARIF では `executionSuccessful: false` の invocation です。ほかの検出結果でリスクが決まらない限り、リスクは `clean` ではなく `unknown` になります。
+
+`--respect-accepted` を付けると、承認済みの検出結果は `1` の判定に数えられません。大規模スキャンの確認で No を選ぶと、スキャンせずに `0` で終了します。`list` から開始した audit も同じ終了コードを使用します。
 
 スキャンエラーは findings より優先されます。利用可能な場合は部分的な構造化レポートも出力されます。
 
 ## スキャン対象ファイル
 
-audit は Skill ディレクトリ内のテキストベースのファイルをスキャンします。
+audit は Skill ディレクトリ内のすべてのテキストファイルを、拡張子に関係なく 6 階層まで読み取ります。先頭 512 バイトに NUL バイトがないファイルはテキストとみなします。`SKILL.md`、`references/*.md`、`scripts/*.sh`、`.env`、`page.html`、`data.dat` はすべて検査され、画像、フォント、その他のバイナリは検査されません。
 
-- `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
-- `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
-- 拡張子のないファイル（例: `Makefile`, `Dockerfile`）
+`.notes/` や `.github/` などの Skill 内の隠しディレクトリも、Skill と一緒にツールに届くため読み取ります。テキストスキャンの対象外は次の 3 か所です。
 
-テキストスキャンは隠しディレクトリを除き、各 Skill ディレクトリ内で再帰的に行われるため、サポート対象のテキストファイルタイプに一致する限り、`SKILL.md`、ネストした `references/*.md`、`scripts/*.sh` もすべて検査されます。リポジトリ全体のスキャン（`install --track` や追跡リポジトリの更新時の監査）では、隠しディレクトリをリポジトリ内の各 Skill を基準に判定するため、`.agents/skills/` や `.curated/` 内の Skill もテキストスキャンの対象になり、`.claude/skills/` などのターゲットのコピーはヘッダーのみの検査のままです。
+- `.git` と `.skillshare`。
+- リポジトリ全体のスキャン（`install --track` や追跡リポジトリの更新時の監査）における、どの Skill にも含まれない隠しディレクトリ。リポジトリ自体の `.github/` や `.claude/skills/` のターゲットのコピーは Skill の一部ではありません（リポジトリのルートに `SKILL.md` があり、リポジトリ自体が Skill の場合を除く）。`.agents/skills/` や `.curated/` 内の Skill は Skill の一部です。
+- ファイルが 200 個または合計 2 MB を超える隠しディレクトリ（通常は `.venv` などのローカル環境）。`skillshare audit` とダッシュボードは中身を読まず、`hidden-folder-not-scanned`（MEDIUM）として報告します。Skill に付属してきたディレクトリは、インストールと更新の際にすべて読み取るため、ディレクトリを水増ししても何も隠せません。1 MB を超えるファイルは読み取らず、ここでも数えません。
 
-テキストの絞り込み前に、audit は通常ファイルごとに先頭 512 バイトを読み、実行形式、CPython バイトコード、ZIP/JAR、偽装した shebang スクリプトを分類します。Skill 内の隠しディレクトリはヘッダー分類のみで、`__pycache__` も対象です。特殊ファイル以外へのリンクは従来のテキスト解析を維持します。特殊ファイルへのリンクはスキップされ、直接監査ではエラーになります。`.git`、`.skillshare`、内部・OS メタデータ、リンクと特殊ファイルはヘッダーを読みません。バイナリとサイズ超過ファイルは全文テキスト解析しません。サマリーは `binaryFiles`、`skippedFiles`、`oversizedFiles` を報告し、これらは重複して数えられます。実行動作とアーカイブ内部は解析しません。形式・重大度・上限は[実行形式とアーカイブのヘッダー](../../understand/audit-engine.md#executable-headers)を参照してください。 PE ヘッダーが範囲外の場合は、その位置から必要なバイト数だけ追加で読み取ります。 structure アナライザーは [同梱フックと設定](../../understand/audit-engine.md#bundled-hooks-and-settings) のために skill 内の `.claude/settings.json` と `.claude/settings.local.json` も読み取ります。
+テキストの絞り込み前に、audit は通常ファイルごとに先頭 512 バイトを読み、実行形式、CPython バイトコード、ZIP/JAR、偽装した shebang スクリプトを分類します。隠しディレクトリと `__pycache__` も対象で、テキストスキャンが及ばない場所も含みます。特殊ファイル以外へのリンクは、サイズに関係なくテキストスキャンします。特殊ファイルへのリンクはスキップされ、直接監査ではエラーになります。`.git`、`.skillshare`、内部・OS メタデータ、リンクと特殊ファイルはヘッダーを読みません。バイナリとサイズ超過ファイルは全文テキスト解析しません。サマリーは `binaryFiles`、`skippedFiles`、`oversizedFiles` を報告し、これらは重複して数えられます。実行動作とアーカイブ内部は解析しません。形式・重大度・上限は[実行形式とアーカイブのヘッダー](../../understand/audit-engine.md#executable-headers)を参照してください。 PE ヘッダーが範囲外の場合は、その位置から必要なバイト数だけ追加で読み取ります。 structure アナライザーは [同梱フックと設定](../../understand/audit-engine.md#bundled-hooks-and-settings) のために skill 内の `.claude/settings.json` と `.claude/settings.local.json` も読み取ります。
 
 ## オプション
 
@@ -375,7 +381,7 @@ audit は Skill ディレクトリ内のテキストベースのファイルを�
 | `--yes`, `-y` | 大規模スキャンの確認プロンプトをスキップ（自動確認） |
 | `--quiet`, `-q` | findings のある Skill とサマリーのみ表示（クリーンな ✓ 行を抑制） |
 | `--no-tui` | インタラクティブ TUI を無効化し、プレーンテキストを出力 |
-| `--respect-accepted` | `--force` で承認済みの検出結果では失敗しない。承認済みとして表示されます。[承認済みの検出結果](#accepted-findings) を参照 |
+| `--respect-accepted` | `--force` またはダッシュボードで承認済みの検出結果では失敗しない。承認済みとして表示されます。[承認済みの検出結果](#accepted-findings) を参照 |
 | `--init-rules` | スターター用の `audit-rules.yaml` を作成（`-p`/`-g` に対応） |
 | `-h`, `--help` | ヘルプを表示 |
 

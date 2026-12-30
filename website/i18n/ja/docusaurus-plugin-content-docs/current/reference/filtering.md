@@ -16,8 +16,8 @@ sidebar_position: 3
 | レイヤー | スコープ | 設定場所 | 構文 | 評価されるタイミング |
 |-------|-------|-------------|--------|-------------|
 | `.skillignore` | すべての Target から隠す | Source ディレクトリまたは Tracked repo のルート | [gitignore](https://git-scm.com/docs/gitignore) | Discovery |
-| SKILL.md `metadata.targets` | Skill をリストされた Target に制限する | Skill ごとのフロントマター | YAML リスト | Sync（discovery 時にパース） |
-| Agent `targets` | Agent をリストされた Target に制限する | Agent ごとのフロントマター | YAML リスト | Sync（discovery 時にパース） |
+| SKILL.md `metadata.targets` | Skill をリストされた Target に制限する | Skill ごとのフロントマター | 名前または YAML リスト | Sync（discovery 時にパース） |
+| Agent `targets` | Agent をリストされた Target に制限する | Agent ごとのフロントマター | 名前または YAML リスト | Sync（discovery 時にパース） |
 | Target の include/exclude | Target ごと、リソースごと | `config.yaml` または CLI フラグ | Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match) の glob | Sync |
 
 :::note Sync モードの注意点
@@ -62,6 +62,8 @@ Skill が Target に届くには、**すべての**レイヤーを通過する�
 
 ## SKILL.md targets フィールド {#skillmd-targets-field}
 
+`targets: cursor` は `targets: [cursor]` と同じです。merge と copy では、Skill または Agent の `targets` を解釈できない場合や `targets: ["*"]` を検出した場合、警告を表示し、新規同期を行わず既存の項目を保持します。symlink はディレクトリ全体をリンクします。
+
 **フォーマット:** トップレベルまたは `metadata` の下にネスト:
 
 ```yaml
@@ -77,9 +79,9 @@ targets: [claude, cursor]
 省略すると、すべての Target に Sync されます。`metadata.targets` とトップレベルの `targets` の両方が
 存在する場合、`metadata.targets` が優先されます。
 
-**Tracked repo:** tracked repo 内の Skill は、targets を SKILL.md ではなく source の `.metadata.json`（`target_overrides`。以前の dashboard が書き込んだもの）に持つこともできる。そのため clone はクリーンなままで、`update` も通常どおり動作する。この設定は Skill の `metadata.targets` より優先され、そこが空のリストなら全 target を意味する。
+**インストール済みのスキルと tracked repo**  Dashboard の選択は `metadata.targets` より優先され、`SKILL.md` を変更せずに更新後も維持されます。ソースの `.metadata.json` では、インストール済みのスキルには `installed_targets`、tracked repo 内のスキルには `target_overrides` を使います。空のリストはすべての target を許可します。
 
-**Dashboard での編集:** Skills ページの [target スイッチ](/docs/reference/commands/ui)にある **Remove the targets limit** は、ファイルの frontmatter のうち `targets` の行だけを削除します（tracked repo 内の Skill では、代わりに上書きを空のリストにします）。ほかのフィールド、改行コード、本文はそのまま残ります。この方法で安全に編集できない書き方の frontmatter は拒否され、ファイルは変更されません。たとえば frontmatter の前にほかのテキストがある場合、`---` 行がインデントされている場合や閉じる `---` 行がない場合、`metadata` が YAML エイリアスの場合や文字列以外のキーを含む場合、最上位の mapping 全体がインデントされている場合、flow 形式の `metadata: {...}` で target のリストが `[a, b]` 以外の書き方になっている場合です。その場合は、ファイル内の `targets` を直接編集してください。
+**Dashboard での編集:** Skills ページの [target スイッチ](/docs/reference/commands/ui)にある **Remove the targets limit** は、ファイルの frontmatter のうち `targets` の行だけを削除します（インストール済みの Skill や tracked repo 内の Skill では、代わりに上書きを空のリストにします）。ほかのフィールド、改行コード、本文はそのまま残ります。この方法で安全に編集できない書き方の frontmatter は拒否され、ファイルは変更されません。たとえば frontmatter の前にほかのテキストがある場合、`---` 行がインデントされている場合や閉じる `---` 行がない場合、`metadata` が YAML エイリアスの場合や文字列以外のキーを含む場合、最上位の mapping 全体がインデントされている場合、flow 形式の `metadata: {...}` で target のリストが `[a, b]` 以外の書き方になっている場合です。その場合は、ファイル内の `targets` を直接編集してください。
 
 ### Tracked repo 内の Agent 別バリアント {#agent-specific-variants-in-tracked-repositories}
 
@@ -105,7 +107,7 @@ Target に一致します。[対応する Target](/docs/reference/targets/suppor
 
 📖 [Skill フォーマット — targets フィールド](/docs/understand/skill-format#targets)
 
-**Agent** も、Agent のフロントマター内のトップレベルの `targets` リストを通じて同じホワイトリストに
+**Agent** も、Agent のフロントマター内のトップレベルの `targets` フィールドを通じて同じホワイトリストに
 対応しています。このフィールドがない Agent は、Agent 対応のすべての Target に Sync されます。
 [Agents — Agent ファイルフォーマット](/docs/understand/agents#agent-file-format) を参照してください。
 
@@ -129,8 +131,8 @@ skillshare target claude --remove-agent-include "team-*"
 Agent 用の `targets.<name>.agents.include` / `targets.<name>.agents.exclude`。
 
 **構文:** フラットなリソース名に対して照合される Go [`filepath.Match`](https://pkg.go.dev/path/filepath#Match)
-の glob パターン。Skill はフラットな Skill 名（例: `_team__frontend__ui`）を使い、Agent はフラットな
-`.md` ファイル名を使います。
+の glob パターン。Skill はフラットな Skill 名（例: `_team__frontend__ui`）を使い、Agent は `.md` を除いた
+フラットなファイル名（例: `team/beta.md` なら `team__beta`）を使います。
 
 | 対応 | 非対応 |
 |-----------|--------------|

@@ -18,8 +18,8 @@ import (
 // during the walk phase; files not in cache are read from disk as fallback.
 // allFiles (if non-nil) is the set of file relPaths collected during the main
 // walk, used to detect unexpected files without a second filepath.Walk.
-func checkContentIntegrity(skillPath string, cache map[string][]byte, allFiles map[string]bool) []Finding {
-	fileHashes := readMetaFileHashes(skillPath)
+func checkContentIntegrity(skillPath string, stores *metaStores, cache map[string][]byte, allFiles map[string]bool) []Finding {
+	fileHashes := stores.fileHashes(skillPath)
 	if len(fileHashes) == 0 {
 		return nil
 	}

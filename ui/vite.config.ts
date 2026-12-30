@@ -16,6 +16,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // The longest dialog tests type and click for about 5s, the default limit, on a busy machine.
+    testTimeout: 20_000,
     // Node's native storage globals can shadow jsdom's implementation even when
     // no storage file is configured. Let jsdom provide storage in test workers.
     execArgv: 'localStorage' in globalThis ? ['--no-experimental-webstorage'] : [],

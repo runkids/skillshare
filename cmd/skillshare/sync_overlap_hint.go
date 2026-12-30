@@ -18,11 +18,11 @@ import (
 // a specific line and the command to keep one; any other overlap keeps the
 // brief line pointing at `doctor`.
 // projectRoot is "" in global mode.
-func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[string]config.ManagedProject, projectRoot string, jsonOutput bool, defaultMode string, discovered []sync.DiscoveredSkill) {
+func printSyncOverlapHint(targets map[string]config.TargetConfig, projects map[string]config.ManagedProject, projectRoot string, jsonOutput bool, defaultMode, sourcePath string, discovered []sync.DiscoveredSkill) {
 	if jsonOutput {
 		return
 	}
-	conflicts, rest := sync.TargetFolderConflicts(targets, defaultMode, sync.PathOverlaps(targets, projectRoot, defaultMode, discovered))
+	conflicts, rest := sync.TargetFolderConflicts(targets, defaultMode, sourcePath, sync.PathOverlaps(targets, projectRoot, defaultMode, sourcePath, discovered))
 	printSyncFolderConflicts(conflicts, rest, projectRoot != "", targets, projects)
 }
 

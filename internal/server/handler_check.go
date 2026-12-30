@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/check"
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcewalk"
 )
 
@@ -128,15 +129,31 @@ func checkTrackedRepo(sourceDir, name string, parseOpts install.ParseOptions) re
 	return repoCheckResult{Name: out.Name, Status: out.Status, Behind: out.Behind, Message: out.Message}
 }
 
+// checkInstallRecords reports install records or a project lockfile that cannot
+// be read, as the check command does before it checks anything.
+func checkInstallRecords(sourceDir, projectRoot string) error {
+	if err := install.CheckMetadata(sourceDir); err != nil || projectRoot == "" {
+		return err
+	}
+	_, err := install.LoadLock(projectdir.Resolve(projectRoot))
+	return err
+}
+
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
-	// Snapshot config under RLock, then release before I/O.
+	// Snapshot config under RLock, then release before the check.
 	s.mu.RLock()
 	sourceDir := s.skillsSource()
 	projectRoot := s.projectRoot
 	walk := s.skillsWalk()
 	parseOpts := s.parseOpts()
+	// An update writes these files under the lock.
+	recordsErr := checkInstallRecords(sourceDir, projectRoot)
 	s.mu.RUnlock()
 
+	if recordsErr != nil {
+		writeError(w, http.StatusInternalServerError, recordsErr.Error())
+		return
+	}
 	repos, linked := dashboardRepos(sourceDir, walk)
 	plan := s.planSkillCheck(sourceDir, projectRoot, walk, nil)
 
