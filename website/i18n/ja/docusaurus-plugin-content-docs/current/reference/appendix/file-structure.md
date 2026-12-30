@@ -54,6 +54,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # このコンピューターで承認したコマンド
 ├── handoffs/                # 範囲別の引き継ぎ
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -192,7 +193,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `kind`、`tracked`、`group` | `kind` は Agent のエントリでは `agent`、Skill では省略されます。`tracked` は Tracked repo（`_` プレフィックス付き）を示し、`group` はエントリのインストール先フォルダです |
 | `version`、`commit`、`tree_hash` | インストール済みのリビジョン。`commit` は完全な SHA で、Project モードでは `skills.lock.json` に固定されます |
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
-| `content_hash` | HTTPS アーカイブの Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
+| `content_hash` | HTTPS アーカイブの Skill と、[CLI のコマンド](/docs/reference/commands/install#cli-skills)が書き出した Skill：インストールしたファイル全体の hash。`update`（アーカイブでは `check` も）が現在のファイルと比較します |
 | `not_installed` | `skillshare install` が Skill をインストールできなかったときに設定され、インストールが成功するか、アンインストールまたは拒否するまで、フォルダーのないエントリを残します |
 | `installed_at`、`layout` | インストール日時と、ローカルまたは Git からコピーした範囲（`SKILL.md` のみ、ディレクトリ全体、または入れ子のスキルを除いたディレクトリ） |
 | `audit_accepted` | `--force` またはダッシュボードの Audit ページで受け入れた audit の検出結果。エントリが書き換えられても保持されます |

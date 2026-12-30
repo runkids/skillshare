@@ -12,12 +12,13 @@ python3 scripts/ai-context.py <topic>
 | Topic | Use when | Main sources |
 |---|---|---|
 | `architecture` | Tracing repository structure, data flow, or CLI/Web API boundaries | `architecture.md` |
+| `install-sources` | Changing installs, checks or updates from HTTPS archives or a CLI's own install command | `install-sources.md` |
 | `cli-development` | Adding or changing Go CLI commands, flags, handlers, TUIs, or mutating behavior | `cli-development.md` |
 | `testing` | Building, testing, reproducing bugs, or using the devcontainer/ssenv | `testing.md`, `CONTRIBUTING.md` |
 | `e2e-runbooks` | Writing or running `ai_docs/tests` E2E runbooks, or verifying on a Windows guest | `e2e-runbooks.md` |
 | `frontend` | Changing React, CSS, layout, or visual behavior in the dashboard or website | `frontend.md`, `website/AGENTS.md` |
 | `motion` | Designing or building an animation that explains what a dashboard feature does | `motion.md` |
-| `feature-guide` | Adding a user-facing feature, a new dashboard page or a more complex screen: it needs a film in the feature guide | `feature-guide.md` |
+| `feature-guide` | Adding a user-facing feature, a new dashboard page or a more complex screen: it may need a film in the feature guide | `feature-guide.md` |
 | `herdr` | Changing the native Herdr panel, gallery packages, or layout integration | `herdr.md`, `herdr/AGENTS.md` |
 | `documentation` | Updating README files, website docs, flags, translations, or the built-in skill | `documentation.md`, `CONTRIBUTING.md` |
 | `release` | Writing changelogs or release notes, bumping versions, tagging, or releasing | `release.md` |

@@ -4,18 +4,19 @@ import {
   Bot,
   Brain,
   FileText,
-  FolderGit2,
   FolderPlus,
   Folders,
   Gauge,
   GitBranch,
+  GitMerge,
   PackageOpen,
   Plug,
   Puzzle,
+  RefreshCw,
   Settings,
   ShieldCheck,
-  Sparkles,
   Target,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import ExtrasClip from './ExtrasClip';
@@ -23,7 +24,6 @@ import HooksClip from './HooksClip';
 import InstructionsClip from './InstructionsClip';
 import McpClip from './McpClip';
 import MemoryClip from './MemoryClip';
-import InstallClip from './InstallClip';
 import * as projects from './films-projects';
 import * as care from './films-care';
 import * as connect from './films-connect';
@@ -53,54 +53,53 @@ interface Chapter {
   clips: Clip[];
 }
 
+const film = (story: Story): Film => ({ cues: cuesOf(story), says: story.says, story });
 const stories = (all: Record<string, Story>): Clip[] =>
-  Object.entries(all).map(([id, story]) => ({
-    id,
-    film: { cues: cuesOf(story), says: story.says, story },
-  }));
+  Object.entries(all).map(([id, story]) => ({ id, film: film(story) }));
 
-export const CHAPTERS: Chapter[] = [
+/**
+ * What skillshare is good for, on top of the list with a line each: `guide.why.<id>`. A film is in
+ * one place only, here or in a chapter.
+ */
+export const HIGHLIGHTS: (Clip & { icon: LucideIcon })[] = [
+  { icon: RefreshCw, id: 'how', film: film(start.how) },
+  { icon: GitBranch, id: 'git', film: film(care.git) },
+  { icon: Users, id: 'team', film: film(projects.team) },
+  { icon: ShieldCheck, id: 'auditBlock', film: film(care.auditBlock) },
+  { icon: GitMerge, id: 'update', film: film(skills.update) },
   {
-    name: 'guide.chapter.start',
-    icon: Sparkles,
-    clips: stories({
-      how: start.how,
-      syncPreview: start.syncPreview,
-      mode: start.mode,
-      projectKinds: projects.projectKinds,
-    }),
+    icon: Brain,
+    id: 'memory',
+    film: {
+      cues: [600, 2200, 4000, 5200, 6300, 7600, 9500, 11000, 13500],
+      says: [0, 2, 4, 6],
+      Clip: MemoryClip,
+    },
   },
+];
+
+/** How to do each thing, page by page. */
+export const CHAPTERS: Chapter[] = [
   {
     name: 'layout.nav.skills',
     icon: Puzzle,
-    clips: [
-      {
-        id: 'install',
-        film: {
-          cues: [700, 1900, 2700, 3000, 4500, 4800, 6800, 7200, 8200, 8500, 9500, 12300],
-          says: [0, 4, 8],
-          Clip: InstallClip,
-        },
-      },
-      ...stories({
-        options: skills.options,
-        tracked: skills.tracked,
-        update: skills.update,
-        hub: skills.hub,
-        newSkill: skills.newSkill,
-        edit: skills.edit,
-        skillTargets: skills.skillTargets,
-        disable: skills.disable,
-        uninstall: skills.uninstall,
-      }),
-    ],
+    clips: stories({
+      install: skills.install,
+      hub: skills.hub,
+      newSkill: skills.newSkill,
+      tracked: skills.tracked,
+      cliSkill: skills.cliSkill,
+      edit: skills.edit,
+      skillTargets: skills.skillTargets,
+      disable: skills.disable,
+      uninstall: skills.uninstall,
+    }),
   },
   {
     name: 'layout.nav.agents',
     icon: Bot,
     clips: stories({
       installAgent: skills.installAgent,
-      agentSupport: skills.agentSupport,
       agentConvert: skills.agentConvert,
     }),
   },
@@ -111,32 +110,33 @@ export const CHAPTERS: Chapter[] = [
       addTarget: targets.addTarget,
       customTarget: targets.customTarget,
       account: targets.account,
-      syncMode: targets.syncMode,
       filter: targets.filter,
-      naming: targets.naming,
       collect: targets.collect,
       limit: targets.limit,
     }),
   },
   {
-    name: 'guide.chapter.projects',
-    icon: Folders,
+    name: 'layout.nav.sync',
+    icon: RefreshCw,
     clips: stories({
-      addProject: projects.addProject,
-      scanProjects: projects.scanProjects,
-      projectPick: projects.projectPick,
-      projectMcp: projects.projectMcp,
-      projectLocal: projects.projectLocal,
-      gitExclude: projects.gitExclude,
+      syncPreview: start.syncPreview,
+      syncMode: targets.syncMode,
+      naming: targets.naming,
     }),
   },
   {
-    name: 'guide.chapter.projectMode',
-    icon: FolderGit2,
+    name: 'projects.title',
+    icon: Folders,
     clips: stories({
-      projectMode: projects.projectMode,
+      projectKinds: projects.projectKinds,
+      addProject: projects.addProject,
+      scanProjects: projects.scanProjects,
+      projectPick: projects.projectPick,
+      projectSwitch: projects.projectSwitch,
+      projectMcp: projects.projectMcp,
+      projectLocal: projects.projectLocal,
+      gitExclude: projects.gitExclude,
       projectConfig: projects.projectConfig,
-      teammate: projects.teammate,
     }),
   },
   {
@@ -171,7 +171,6 @@ export const CHAPTERS: Chapter[] = [
         },
       },
       ...stories({
-        instructionsRead: files.instructionsRead,
         instructionsOwn: files.instructionsOwn,
         instructionsConvert: files.instructionsConvert,
       }),
@@ -180,23 +179,13 @@ export const CHAPTERS: Chapter[] = [
   {
     name: 'guide.chapter.memory',
     icon: Brain,
-    clips: [
-      {
-        id: 'memory',
-        film: {
-          cues: [600, 2200, 4000, 5200, 6300, 7600, 9500, 11000, 13500],
-          says: [0, 2, 4, 6],
-          Clip: MemoryClip,
-        },
-      },
-      ...stories({
-        memoryConnect: files.memoryConnect,
-        memoryCheck: files.memoryCheck,
-        memoryPrompt: files.memoryPrompt,
-        memoryTidy: files.memoryTidy,
-        handoff: files.handoff,
-      }),
-    ],
+    clips: stories({
+      memoryConnect: files.memoryConnect,
+      memoryCheck: files.memoryCheck,
+      memoryPrompt: files.memoryPrompt,
+      memoryTidy: files.memoryTidy,
+      handoff: files.handoff,
+    }),
   },
   {
     name: 'guide.chapter.mcp',
@@ -225,7 +214,7 @@ export const CHAPTERS: Chapter[] = [
     clips: [
       {
         id: 'hooks',
-        film: { cues: [1200, 2500, 4000, 5400, 7600, 10000], says: [0, 2, 4], Clip: HooksClip },
+        film: { cues: [1200, 2500, 4000, 5400, 7600, 10500], says: [0, 2, 4, 5], Clip: HooksClip },
       },
       ...stories({
         hookFormats: connect.hookFormats,
@@ -239,7 +228,6 @@ export const CHAPTERS: Chapter[] = [
     icon: PackageOpen,
     clips: stories({
       plugins: connect.plugins,
-      pluginAdd: connect.pluginAdd,
       pluginUnpack: connect.pluginUnpack,
       pluginImport: connect.pluginImport,
       pluginShare: connect.pluginShare,
@@ -248,16 +236,12 @@ export const CHAPTERS: Chapter[] = [
   {
     name: 'layout.nav.gitSync',
     icon: GitBranch,
-    clips: stories({ git: care.git, gitConflict: care.gitConflict }),
+    clips: stories({ gitConflict: care.gitConflict }),
   },
   {
     name: 'layout.nav.audit',
     icon: ShieldCheck,
-    clips: stories({
-      audit: care.audit,
-      auditBlock: care.auditBlock,
-      auditAccept: care.auditAccept,
-    }),
+    clips: stories({ audit: care.audit, auditAccept: care.auditAccept }),
   },
   {
     name: 'layout.nav.context',

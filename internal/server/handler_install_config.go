@@ -1,13 +1,16 @@
 package server
 
 import (
+	"errors"
 	"log"
 	"maps"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"skillshare/internal/clisource"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
@@ -52,11 +55,14 @@ func (c serverInstallContext) CNBHosts() []string    { return c.s.parseOpts().CN
 func (c serverInstallContext) GiteaHosts() []string  { return c.s.parseOpts().GiteaHosts }
 
 type configEntryInfo struct {
-	Kind    string `json:"kind"` // "skill" or "agent"
-	Name    string `json:"name"`
-	Source  string `json:"source"`
-	Tracked bool   `json:"tracked"`
-	Branch  string `json:"branch,omitempty"`
+	Kind       string `json:"kind"` // "skill" or "agent"
+	Name       string `json:"name"`
+	Source     string `json:"source"`
+	Tracked    bool   `json:"tracked"`
+	Branch     string `json:"branch,omitempty"`
+	MissingGit bool   `json:"missingGit,omitempty"`
+	// Command provides the skill and is not approved on this machine.
+	Command string `json:"command,omitempty"`
 }
 
 // handleMissingConfigEntries lists config entries that are not on disk, so the
@@ -64,7 +70,9 @@ type configEntryInfo struct {
 // Agents pages each show their own kind.
 func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
-	missing := install.MissingFromConfig(serverInstallContext{s})
+	ctx := serverInstallContext{s}
+	source := ctx.SourcePath()
+	missing := install.MissingFromConfig(ctx)
 	agents, err := s.recordedAgents()
 	s.mu.RUnlock()
 	if err != nil {
@@ -72,7 +80,18 @@ func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Reque
 	}
 	entries := make([]configEntryInfo, 0, len(missing))
 	for _, m := range missing {
-		entries = append(entries, configEntryInfo{Kind: "skill", Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch})
+		command, _ := install.SourceCommand(m.Source)
+		if command != "" {
+			if approved, err := clisource.Approved(config.StateDir(), command); err != nil {
+				log.Printf("warning: %v", err)
+			} else if approved {
+				command = ""
+			}
+		}
+		entries = append(entries, configEntryInfo{
+			Kind: "skill", Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch, Command: command,
+			MissingGit: m.Tracked && install.CanRestoreGit(filepath.Join(source, m.FullName())),
+		})
 	}
 	for _, a := range agents {
 		if !a.Present && a.MovedTo == "" {
@@ -169,9 +188,41 @@ func describeFailures(list []install.SkillFailure) (failures []map[string]string
 	failures, names = make([]map[string]string, len(list)), []string{}
 	for i, f := range list {
 		failures[i] = map[string]string{"name": f.Name, "error": f.Err.Error()}
+		if errors.Is(f.Err, install.ErrCommandNotApproved) {
+			failures[i]["code"] = "command.not_approved"
+		}
 		names = append(names, f.Name)
 	}
 	return failures, names
+}
+
+// runMissingCommands approves the given commands of missing skills, then runs
+// what missing skills need before the caller takes s.mu: a CLI can take minutes.
+// The install reports each failure with its skill.
+func (s *Server) runMissingCommands(w http.ResponseWriter, runner *install.CommandRunner, approve []string) bool {
+	s.mu.RLock()
+	missing := install.MissingFromConfig(serverInstallContext{s})
+	s.mu.RUnlock()
+	var commands []string
+	for _, m := range missing {
+		if command, ok := install.SourceCommand(m.Source); ok {
+			commands = append(commands, command)
+		}
+	}
+	for _, command := range approve {
+		if !slices.Contains(commands, command) {
+			writeError(w, http.StatusConflict, "no missing skill comes from this command: "+command)
+			return false
+		}
+		if err := runner.Approve(command); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return false
+		}
+	}
+	for _, command := range commands {
+		_ = runner.Run(command) // remembered for the install
+	}
+	return true
 }
 
 func joinFailures(failures []map[string]string) string {
@@ -184,9 +235,26 @@ func joinFailures(failures []map[string]string) string {
 
 // handleInstallFromConfig installs every skill recorded in config that is
 // missing on disk, or with ?kind=agent every recorded agent. Bare `skillshare
-// install` does both.
+// install` does both. The body may approve commands: those the user was shown
+// for missing skills.
 func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	var body struct {
+		Approve []string `json:"approve"`
+	}
+	if r.ContentLength != 0 {
+		if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
+			if !errors.Is(err, errBodyTooLarge) {
+				writeError(w, http.StatusBadRequest, "invalid JSON body")
+			}
+			return
+		}
+	}
+	commands := approvedCommands()
+	defer commands.Close()
+	if r.URL.Query().Get("kind") != "agent" && !s.runMissingCommands(w, commands, body.Approve) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -204,6 +272,8 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		Quiet:          true,
 		AuditThreshold: s.auditThreshold(),
 		SourceFollow:   s.skillsWalk().Follow,
+		StopBatch:      s.stopping.Load,
+		Commands:       commands,
 	}
 	if s.IsProjectMode() {
 		// The dashboard's config-install action follows project lock advances,
@@ -264,6 +334,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, map[string]any{
 		"installed":           result.Installed,
 		"installedRepos":      result.InstalledRepos,
+		"restoredRepos":       result.RestoredRepos,
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
 		"moved":               len(result.MovedSkills),

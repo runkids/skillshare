@@ -1,15 +1,19 @@
 package gitenv
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnvironDropsRepositorySelection(t *testing.T) {
@@ -137,4 +141,38 @@ func rawGitCalls(file *ast.File) []token.Pos {
 		return true
 	})
 	return out
+}
+
+func fakeGit(t *testing.T, script string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script named git is not found by exec on Windows")
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestCommandContext_EndsWithAHelperStillRunning(t *testing.T) {
+	fakeGit(t, "sleep 20 &\nwait\n")
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := CommandContext(ctx, "clone").CombinedOutput(); err == nil {
+		t.Error("a stopped git succeeded")
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("waited %s for the helper", took)
+	}
+}
+
+func TestCommandContext_KeepsTheSuccessOfAGitThatLeavesADaemon(t *testing.T) {
+	fakeGit(t, "sleep 2 &\necho done\n")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if out, err := CommandContext(ctx, "fetch").CombinedOutput(); err != nil || string(out) != "done\n" {
+		t.Errorf("output %q, %v", out, err)
+	}
 }

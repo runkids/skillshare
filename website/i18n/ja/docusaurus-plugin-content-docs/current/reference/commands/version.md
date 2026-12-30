@@ -32,7 +32,7 @@ skillshare version 0.16.6
 
 検出は自動です。skillshare は自身の実行ファイルのパスを解決し、Homebrew の Cellar プレフィックス配下にあるかどうかを確認します（例: `/opt/homebrew/Cellar/skillshare/`）。`/nix/store/` 配下のバイナリは GitHub のリリースを確認します。バイナリが `nix profile` にある場合は `nix profile upgrade skillshare` を提案し、それ以外の場合は Nix の設定で skillshare を更新してリビルドするよう案内します。uv、pipx、pip、pixi で `skillshare-cli` パッケージからインストールしたバイナリは、インストーラーの更新元である PyPI を確認し、`uv tool upgrade skillshare-cli` のようにそのインストーラーのコマンドを提案します。pixi 環境にある `skillshare` conda パッケージのバイナリは GitHub のリリースを確認し、`pixi global update skillshare` を、pixi プロジェクトでは `pixi upgrade skillshare` を提案します。
 
-バージョンチェックの結果は `~/.cache/skillshare/version-check.json` に 24 時間キャッシュされます。
+バージョンチェックの結果は `~/.cache/skillshare/version-check.json` に 24 時間キャッシュされます。自動チェックが GitHub や PyPI の応答を待つのは、1 回につき最大 1 秒です。失敗したチェックも 1 回と数え、次に確認するのは 24 時間後です。
 
 ## 関連項目
 

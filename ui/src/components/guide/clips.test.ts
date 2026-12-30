@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import en from '../../i18n/locales/en.json';
-import { CHAPTERS } from './clips';
+import { CHAPTERS, HIGHLIGHTS } from './clips';
 import { paced } from './story';
 
 const text = en as Record<string, string>;
-const clips = CHAPTERS.flatMap((chapter) => chapter.clips);
+const clips = [...HIGHLIGHTS, ...CHAPTERS.flatMap((chapter) => chapter.clips)];
 
 describe('the feature guide', () => {
   it('has a name for every chapter and every film', () => {
-    const names = [...CHAPTERS.map((c) => c.name), ...clips.map((c) => `guide.clip.${c.id}`)];
+    const names = [
+      ...CHAPTERS.map((c) => c.name),
+      ...clips.map((c) => `guide.clip.${c.id}`),
+      ...HIGHLIGHTS.map((c) => `guide.why.${c.id}`),
+    ];
     expect(names.filter((key) => !text[key])).toEqual([]);
+  });
+
+  it('has every film in one place only', () => {
+    const ids = clips.map((c) => c.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
   it('has as many subtitles as each film shows, and none left over', () => {

@@ -93,8 +93,8 @@ func pyvenvHasUV(path string) bool {
 // FetchPyPILatestVersion returns the newest skillshare-cli version on PyPI.
 // PyPI installs upgrade from there, and its upload follows the GitHub release,
 // so GitHub can name a version their installer cannot fetch yet.
-func FetchPyPILatestVersion() (string, error) {
-	client := &http.Client{Timeout: 15 * time.Second} // GitHub's limit, since Check runs after commands
+func FetchPyPILatestVersion(timeout time.Duration) (string, error) {
+	client := &http.Client{Timeout: timeout}
 	resp, err := client.Get(pypiJSONURL)
 	if err != nil {
 		return "", err

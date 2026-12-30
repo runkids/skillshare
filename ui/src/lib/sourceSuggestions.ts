@@ -44,7 +44,8 @@ export function sourceSuggestions(items: Skill[]): SourceSuggestion[] {
   const groups = new Map<string, SourceSuggestion & { latest: string }>();
   for (const item of items) {
     const recorded = item.source?.trim();
-    if (!recorded) continue;
+    // A CLI's command is typed as it is, not as the source it is recorded as.
+    if (!recorded || recorded.startsWith('command:')) continue;
     const local = !item.repoUrl && Boolean(item.type?.startsWith('local'));
     const source = local ? localFolder(recorded) : recorded;
     // A tracked repo records its clone URL as the source, with no repoUrl.
@@ -119,4 +120,18 @@ export function suggestionRows(suggestions: SourceSuggestion[], query: string): 
     for (const p of paths) rows.push(row(s, p.value, p.count, true));
   }
   return rows;
+}
+
+/**
+ * One key for the ways to write a source: GitHub ignores the case of the owner and the
+ * repository, but two folders of a repository can differ in case only.
+ */
+export function sourceKey(source: string): string {
+  const value = source.trim().replace(/\/+$/, '');
+  const github =
+    value.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)(.+)$/i)?.[1] ??
+    (/^[^/:.]+\/[^/]+/.test(value) ? value : null);
+  if (!github) return value;
+  const path = github.replace(/\.git(?=\/|$)/i, '');
+  return `github:${path.replace(/^[^/]+\/[^/]+/, (repo) => repo.toLowerCase())}`;
 }

@@ -13,6 +13,14 @@
         }
       ]
     },
+    "install-sources": {
+      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command.",
+      "sources": [
+        {
+          "path": "wiki/install-sources.md"
+        }
+      ]
+    },
     "cli-development": {
       "description": "Add or change Go CLI commands, flags, handlers, TUIs, or mutating behavior.",
       "sources": [
@@ -61,7 +69,7 @@
       ]
     },
     "feature-guide": {
-      "description": "Add or change a film in the dashboard's feature guide; due with every new feature or harder screen.",
+      "description": "Add or change a film in the dashboard's feature guide; check it with every new feature or harder screen.",
       "sources": [
         {
           "path": "wiki/feature-guide.md"

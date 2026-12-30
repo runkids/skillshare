@@ -54,7 +54,7 @@ Explicit flags always override profile defaults. `--profile` makes a looser `aud
 
 | Level | Meaning | Default install behavior |
 |-------|---------|--------------------------|
-| **CRITICAL** | Prompt injection, invisible payloads, data exfil, credential theft, code that is decompressed and then run | **Blocked** (use `--force` to override) |
+| **CRITICAL** | Prompt injection, invisible payloads, data exfil, credential theft, code that is decompressed and then run, commands that the agent is told to start on installation | **Blocked** (use `--force` to override) |
 | **HIGH** | Destructive commands, hidden unicode, obfuscation | Warning shown |
 | **MEDIUM** | Suspicious URLs, system path writes, a `node_modules` folder | Warning shown |
 | **LOW** | Minor concerns, uncommon patterns | Warning shown |
@@ -97,7 +97,7 @@ Disable or override severity/confidence by rule ID or pattern in global/project
 
 The `structure` analyzer inspects `hooks.json`, `hooks/hooks.json`, `.claude/settings.json`, and `.claude/settings.local.json` inside a skill, with confined reads capped at 1,000,000 bytes per file. It reports lifecycle commands at MEDIUM and recognized network commands, remote POST, broad permissions, and command-valued helpers at HIGH. Findings describe potential behavior if activated. Malformed, unsupported, oversized, or unreadable declarations produce `bundled-config-unparsed` at INFO; they do not establish a clean surface. Arguments and URLs are redacted before reporting. The six `bundled-*` IDs are listed by `audit rules` and honor disabling/severity overrides. Command-valued settings inspection is limited to `apiKeyHelper` and `statusLine`; other command-valued settings are not inspected. No declaration is executed and no live settings are read.
 
-Broad grants include `*`, bare tools, `Bash(*)`, `Bash(:*)`, and MCP server-wide grants (`mcp__server__*`). Narrow prefixes such as `Bash(git diff:*)` and scoped paths such as `Read(./docs/**)` and MCP tool prefixes such as `mcp__github__get_*` stay clean. POST evidence must come from the network command's own segment. The text rules read all four files too. Their text findings are redacted, changing their fingerprints/acceptance keys and requiring prior acceptances to be renewed.
+Broad grants include `*`, bare tools, `Bash(*)`, `Bash(:*)`, and MCP server-wide grants (`mcp__server__*`). Narrow prefixes such as `Bash(git diff:*)` and scoped paths such as `Read(./docs/**)` and MCP tool prefixes such as `mcp__github__get_*` stay clean. POST evidence must come from the network command's own segment. The text rules read all four files too. Their text findings are redacted, also for a `hooks.json` or `.claude` settings file in a subfolder, a whole repository or a single-file audit, changing their fingerprints/acceptance keys and requiring prior acceptances to be renewed.
 
 ## Config
 

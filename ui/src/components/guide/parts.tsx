@@ -42,7 +42,7 @@ export function ToolFile({
 }
 
 export function Lines({ paths, on }: { paths: string[]; on: boolean }) {
-  return paths.map((d, i) => <Line key={d} d={d} on={on} delay={[0.3, 0.15, 0.4][i]} />);
+  return paths.map((d, i) => <Line key={d} d={d} on={on} delay={[0.3, 0.15][i]} />);
 }
 
 /** A conversation with a tool. */

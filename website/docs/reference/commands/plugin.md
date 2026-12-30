@@ -178,7 +178,7 @@ An unpacked plugin owns the skills and servers it wrote. Skills are marked in th
 
 ### Audit {#unpack-audit}
 
-Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else `audit.block_threshold` from the config, else the default. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
+Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else the one `install` uses: `audit.block_threshold`, else the level of `audit.profile`, else the default. A project takes what it does not set from the global config. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
 
 ### Scope and the `bundles` record {#unpack-bundles}
 
@@ -200,7 +200,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update. For managed plugins with changed content and an unchanged or empty version, reinstall with `--keep-data`. Skip disabled plugins and block if the CLI lacks that flag. |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins root manifest, or Claude manifest | Yes | No | Refresh reviewed source and add it again, only if enabled in Codex |
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root `plugin.json` with an explicit name | Yes | Yes | Replace reviewed local copy |
@@ -853,7 +853,7 @@ your own plugin store.
   install natively and import. Command-based sources are not auto-approved.
 - Complete source snapshots retain plugin scripts, assets, and safe relative
   symlinks (including `AGENTS.md → CLAUDE.md`). Absolute, escaping, dangling,
-  cyclic, and `.git`-referencing links and special files are rejected; sources are limited to 20,000 files and 100 MiB.
+  cyclic, and `.git`-referencing links and special files are rejected; sources are limited to 20,000 files and 100 MiB. For larger marketplaces, only the catalogs, selected plugin folders and files needed by their links are copied. The limits apply both per package and to the combined selection.
 - Native installation is not proof of runtime activation. Restart/reload the
   Agent and complete authentication or hook trust in that Agent.
 - Codex runs `codex` from `PATH`. When it is not there, Skillshare tries Homebrew's
@@ -871,6 +871,7 @@ your own plugin store.
 - An update reports a failed target and its reason while continuing healthy targets;
   intentional skips remain pending for a later sync. A dry run prints the complete
   plan and exits nonzero on failure; isolated failures include `failed: true` in JSON.
+- When updating an imported Claude plugin, Skillshare refreshes its marketplace first. If the installed version stays the same, the result is `unchanged`.
 - Imported plugins retain their original marketplace identity. `check` cannot
   infer release availability for an imported plugin without a source, except an npm
   package in Pi, which it checks against npm. If an

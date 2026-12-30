@@ -106,16 +106,62 @@
     gap: 14px;
     padding: 0 10px;
   }
+  .ss-film-part {
+    margin-top: 30px;
+    padding: 0 10px 12px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .ss-highlights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(280px, 30%), 1fr));
+    gap: 12px;
+    padding: 0 10px 6px;
+  }
+  .ss-highlights button {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    place-content: start stretch;
+    align-items: start;
+    gap: 4px 12px;
+    padding: 16px 18px;
+    text-align: start;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    transition:
+      background-color 0.15s ease,
+      transform 0.16s var(--out);
+  }
+  .ss-highlights button:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+  .ss-highlights button:active {
+    transform: scale(0.98);
+  }
+  .ss-highlights b {
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .ss-highlights span {
+    grid-area: 2 / 2 / auto / -1;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--on-dark-2);
+  }
+  .ss-highlights small {
+    grid-area: 1 / 3;
+    font: 500 12px/1.8 var(--fm);
+    color: var(--on-dark-2);
+  }
   .ss-chapters {
     columns: 4 240px;
     column-gap: 40px;
-    margin-top: 28px;
   }
   .ss-chapters section {
     break-inside: avoid;
     padding-bottom: 20px;
   }
-  .ss-chapters h3 {
+  .ss-chapters h4 {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -287,43 +333,6 @@
     opacity: 1;
     transform: none;
   }
-  .ss-film-ask,
-  .ss-repo,
-  .ss-tool,
-  .ss-flyer {
-    font-size: 15px;
-    color: var(--ink);
-    background: var(--surface);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.4) inset,
-      0 18px 40px rgba(0, 0, 0, 0.45);
-  }
-  .ss-film-ask {
-    display: flex;
-    gap: 10px;
-    width: 400px;
-    padding: 14px;
-    border-radius: 16px;
-  }
-  .ss-film-ask .field {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 44px;
-    padding: 0 13px;
-    font: 500 15px var(--fm);
-    background: var(--sunken);
-    border-radius: 10px;
-  }
-  .ss-film-ask .typed {
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 0.9s steps(11);
-  }
-  .ss-film-ask .typed.on {
-    clip-path: inset(0);
-  }
-  .ss-film-ask .go,
   .ss-go {
     display: flex;
     align-items: center;
@@ -333,19 +342,14 @@
     font-size: 15px;
     font-weight: 600;
     white-space: nowrap;
-    color: var(--on-pri);
-    background: var(--pri);
+    color: #141312;
+    background: #f4f2ed;
     border-radius: var(--r-btn);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
     transition:
       opacity 0.35s var(--out),
       transform 0.16s var(--out);
   }
-  .ss-go {
-    color: #141312;
-    background: #f4f2ed;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
-  }
-  .ss-film-ask .go.down,
   .ss-go.down {
     transform: scale(0.94);
   }
@@ -355,31 +359,8 @@
   .ss-go.down svg {
     transform: rotate(360deg);
   }
-  .ss-repo {
-    width: 230px;
-    padding: 8px 0;
-    border-radius: 14px;
-  }
-  .ss-repo > * {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 46px;
-    padding: 0 16px;
-    font: 500 15px var(--fm);
-  }
-  .ss-repo b {
-    height: 40px;
-    font-weight: 700;
-    border-bottom: var(--sep);
-  }
-  .ss-repo svg,
-  .ss-flyer svg,
-  .ss-tool .got svg {
+  .ss-flyer svg {
     color: var(--c-skill);
-  }
-  .ss-repo b svg {
-    color: inherit;
   }
 
   .ss-flyer {
@@ -391,7 +372,12 @@
     padding: 0 15px;
     font: 600 15px var(--fm);
     white-space: nowrap;
+    color: var(--ink);
+    background: var(--surface);
     border-radius: 10px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.4) inset,
+      0 18px 40px rgba(0, 0, 0, 0.45);
     offset-rotate: 0deg;
     offset-distance: 0%;
     opacity: 0;
@@ -462,55 +448,6 @@
   }
   .ss-bigfolder.open .front {
     transform: rotateX(-34deg);
-  }
-
-  .ss-tool {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    column-gap: 13px;
-    width: 250px;
-    padding: 14px 16px;
-    border-radius: 14px;
-  }
-  .ss-tool .ss-at {
-    grid-row: span 2;
-    width: 42px;
-    height: 42px;
-  }
-  .ss-tool .ss-at img,
-  .ss-tool .ss-at svg {
-    width: 24px;
-    height: 24px;
-  }
-  .ss-tool b {
-    font-size: 17px;
-  }
-  .ss-tool .got {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    height: 20px;
-    opacity: 0;
-    transform: translateX(-8px);
-    transition:
-      opacity 0.3s var(--out),
-      transform 0.4s var(--out);
-  }
-  .ss-tool .got.on {
-    opacity: 1;
-    transform: none;
-  }
-  .ss-tool .got .ok {
-    margin-left: 5px;
-    color: var(--ok);
-  }
-  .ss-tool.tall {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    row-gap: 7px;
-    width: 124px;
-    padding: 14px 8px;
   }
 
   /* What a tool's own file says, and what is written into it. */
@@ -681,6 +618,10 @@
   }
   .ss-stop.here i {
     transform: scale(1.18);
+  }
+  .ss-hook-tools {
+    display: flex;
+    gap: 10px;
   }
   .ss-act {
     display: flex;
@@ -1244,24 +1185,8 @@
   }
   /* The clip goes from picture to picture, without the way in between. */
   @media (prefers-reduced-motion: reduce) {
-    .ss-world,
-    .ss-hand,
-    .ss-thing,
-    .ss-bigfolder *,
-    .ss-tool .got,
-    .ss-wrote,
-    .ss-doc > span,
-    .ss-talk p,
-    .ss-stop i,
-    .ss-paper-card,
-    .ss-paper-card *,
-    .ss-holder,
-    .ss-holder *,
-    .ss-meter *,
-    .ss-line path.on,
-    .ss-film-ask .typed,
-    .ss-go svg {
-      transition: none;
+    .ss-film-stage * {
+      transition: none !important;
     }
     .ss-flyer.go,
     .ss-compass-new svg,

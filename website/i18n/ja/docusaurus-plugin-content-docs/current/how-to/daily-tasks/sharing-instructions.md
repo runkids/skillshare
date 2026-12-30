@@ -60,6 +60,7 @@ skillshare が把握しているファイルは次のとおりです。
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | いいえ |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | いいえ |
 | forgecode | `~/.forge/AGENTS.md`（`~/forge` がある場合は `~/forge/AGENTS.md`） | `AGENTS.md` | いいえ |
+| freebuff | `~/.AGENTS.md` (存在しない場合は `~/.CLAUDE.md`) | `AGENTS.md` | いいえ |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | いいえ |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | いいえ |
 | grok | `~/.grok/AGENTS.md` と `~/.grok/rules/` | `AGENTS.md` と `.grok/rules/` | いいえ |

@@ -26,7 +26,7 @@ end
 # Project command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a project -d 'Manage project folders'
 complete -c skillshare -n '__fish_skillshare_using_command project' -a 'list show add edit sync remove localize share'
-complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l name -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
@@ -45,6 +45,14 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l shared -d
 complete -c skillshare -n '__fish_skillshare_using_command project' -l force -s f -d 'Edit, remove: also remove links whose source is not available or empty'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-include -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-exclude -r
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-include -r -d 'Edit: add a skills include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-exclude -r -d 'Edit: add a skills exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-include -r -d 'Edit: remove a skills include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-exclude -r -d 'Edit: remove a skills exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-agent-include -r -d 'Edit: add an agents include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-agent-exclude -r -d 'Edit: add an agents exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-agent-include -r -d 'Edit: remove an agents include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-agent-exclude -r -d 'Edit: remove an agents exclude filter'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l sync
 complete -c skillshare -n '__fish_skillshare_using_command project' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command project' -l yes
@@ -204,6 +212,7 @@ complete -c skillshare -n '__fish_skillshare_using_command install' -l force -s 
 complete -c skillshare -n '__fish_skillshare_using_command install' -l update -s u -d 'Update if exists'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l frozen -d 'Fail unless skills match the lockfile'
+complete -c skillshare -n '__fish_skillshare_using_command install' -l from-command -r -d 'Install the skills a CLI ships by running its command'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l skip-audit -d 'Skip security audit'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l audit-verbose -d 'Verbose audit output'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l audit-threshold -r -a 'low medium high critical' -d 'Set audit threshold'

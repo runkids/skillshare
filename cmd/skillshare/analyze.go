@@ -104,11 +104,8 @@ type analyzeFilterTokens struct {
 }
 
 func skillMatchesFilter(e analyzeSkillEntry, lowerFilter string) bool {
-	searchField := e.relPath
-	if searchField == "" {
-		searchField = e.Name
-	}
-	return strings.Contains(strings.ToLower(searchField), lowerFilter)
+	return strings.Contains(strings.ToLower(e.Name), lowerFilter) ||
+		strings.Contains(strings.ToLower(e.relPath), lowerFilter)
 }
 
 func filterAnalyzeSkills(skills []analyzeSkillEntry, filter string) (matched []analyzeSkillEntry, summary analyzeFilterSummary) {
@@ -226,7 +223,7 @@ func lintFailures(discovered []ssync.DiscoveredSkill, entries []analyzeTargetEnt
 		}
 	} else {
 		for _, s := range discovered {
-			if !s.Disabled && strings.Contains(strings.ToLower(s.RelPath), lower) {
+			if !s.Disabled && skillMatchesFilter(newAnalyzeSkillEntry(s), lower) {
 				add(s.RelPath, s.LintIssues)
 			}
 		}
@@ -337,7 +334,7 @@ func runAnalyze(opts *analyzeOptions) error {
 	}
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, cfg) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(cfg.EffectiveSkillsSource(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.SkillsWalk())
+			discovered, err := ssync.DiscoverSkillsForTargetAnalysis(cfg.EffectiveSkillsSource(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.Targets, cfg.Mode, cfg.SkillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -356,12 +353,13 @@ func runAnalyze(opts *analyzeOptions) error {
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
 func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
+	opts.targetName = config.ResolveTargetKey(targets, opts.targetName)
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")
 	}
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(sourcePath, ignorePatterns, walk)
+	discovered, err := ssync.DiscoverSkillsForTargetAnalysis(sourcePath, ignorePatterns, targets, defaultMode, walk)
 	if err != nil {
 		if sp != nil {
 			sp.Fail("Analysis failed")
@@ -392,7 +390,7 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 		}
 		return err
 	}
-	if len(discovered) == 0 && len(entries) == 0 {
+	if len(discovered) == 0 && len(entries) == 0 && !(opts.json && opts.filter != "") {
 		if opts.json {
 			out := &analyzeOutput{}
 			if wantMCP {
@@ -426,22 +424,30 @@ func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ign
 
 	if opts.json {
 		gateErr := lintGateError(failures, opts)
-		if opts.filter != "" && len(entries) > 0 {
-			entry := entries[0]
-			total := len(entry.Skills)
-			matched, summary := filterAnalyzeSkills(entry.Skills, opts.filter)
-			entry.Skills = matched
+		if opts.filter != "" {
+			if opts.targetName != "" {
+				discovered = nil
+			}
+			skills, targetCount := analyzedSkills(discovered, entries)
+			matched, summary := filterAnalyzeSkills(skills[:targetCount], opts.filter)
+			unloaded, _ := filterAnalyzeSkills(skills[targetCount:], opts.filter)
+			matched = append(matched, unloaded...)
+			slices.SortFunc(matched, func(a, b analyzeSkillEntry) int {
+				return cmp.Or(cmp.Compare(b.DescriptionChars, a.DescriptionChars), cmp.Compare(a.Name, b.Name))
+			})
+			entry := analyzeTargetEntry{Skills: matched}
+			if len(entries) == 1 {
+				entry.Usage = entries[0].Usage
+			}
 			summarizeUsage(&entry)
 			return writeJSONResult(&analyzeFilteredOutput{
 				Usage:           entry.Usage,
 				Filter:          opts.filter,
 				MatchedCount:    len(matched),
-				TotalCount:      total,
+				TotalCount:      len(skills),
 				FilteredSummary: summary,
 				Skills:          matched,
 			}, gateErr)
-		} else if opts.filter != "" {
-			return writeJSONResult(&analyzeFilteredOutput{Filter: opts.filter}, gateErr)
 		}
 		out := &analyzeOutput{Targets: entries, SkillListing: checkListing(entries, targets, projectRoot != "", nil)}
 		if wantMCP {
@@ -509,6 +515,53 @@ func printAnalyzeMCP(scope string, budget int) {
 	}
 }
 
+func newAnalyzeSkillEntry(s ssync.DiscoveredSkill) analyzeSkillEntry {
+	return analyzeSkillEntry{
+		Name:              s.FlatName,
+		DescriptionChars:  s.DescChars,
+		DescriptionTokens: s.DescTokens,
+		BodyChars:         s.BodyChars,
+		BodyTokens:        s.BodyTokens,
+		LintIssues:        s.LintIssues,
+		Local:             s.Local,
+		Disabled:          s.Disabled,
+		relPath:           s.RelPath,
+		path:              s.SourcePath,
+		isTracked:         s.IsInRepo,
+		targetNames:       s.Targets,
+		description:       s.Description,
+		manualOnly:        s.ManualOnly,
+	}
+}
+
+// Include skills shown by any target and enabled source skills checked by the gate.
+func analyzedSkills(discovered []ssync.DiscoveredSkill, entries []analyzeTargetEntry) ([]analyzeSkillEntry, int) {
+	seen := make(map[string]bool)
+	var skills []analyzeSkillEntry
+	add := func(skill analyzeSkillEntry) {
+		if seen[skill.path] {
+			return
+		}
+		seen[skill.path] = true
+		if len(entries) > 1 {
+			skill.Usage = nil
+		}
+		skills = append(skills, skill)
+	}
+	for _, entry := range entries {
+		for _, skill := range entry.Skills {
+			add(skill)
+		}
+	}
+	targetCount := len(skills)
+	for _, s := range discovered {
+		if !s.Disabled {
+			add(newAnalyzeSkillEntry(s))
+		}
+	}
+	return skills, targetCount
+}
+
 func buildAnalyzeEntries(
 	discovered []ssync.DiscoveredSkill,
 	targets map[string]config.TargetConfig,
@@ -540,24 +593,10 @@ func buildAnalyzeEntries(
 			totalBodyChars += s.BodyChars
 			totalDescTokens += s.DescTokens
 			totalBodyTokens += s.BodyTokens
-			skills = append(skills, analyzeSkillEntry{
-				Name:              s.FlatName,
-				DescriptionChars:  s.DescChars,
-				DescriptionTokens: s.DescTokens,
-				BodyChars:         s.BodyChars,
-				BodyTokens:        s.BodyTokens,
-				LintIssues:        s.LintIssues,
-				Local:             s.Local,
-				Disabled:          s.Disabled,
-				relPath:           s.RelPath,
-				path:              s.SourcePath,
-				folder:            ssync.TargetEntryName(entryNames, s),
-				isTracked:         s.IsInRepo,
-				targetNames:       s.Targets,
-				description:       s.Description,
-				displayName:       ssync.SkillLabel(name, target, s),
-				manualOnly:        s.ManualOnly,
-			})
+			skill := newAnalyzeSkillEntry(s)
+			skill.folder = ssync.TargetEntryName(entryNames, s)
+			skill.displayName = ssync.SkillLabel(name, target, s)
+			skills = append(skills, skill)
 		}
 
 		slices.SortFunc(skills, func(a, b analyzeSkillEntry) int {

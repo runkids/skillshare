@@ -11,7 +11,7 @@
 
 ## sync
 
-Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them. When a symlink target exposes the whole source, `analyze` and the sync summary count these nested skills without installing them separately.
 
 Distribute skills from source to all targets using each target's sync mode (`merge` / `copy` / `symlink`).
 
@@ -126,6 +126,8 @@ For full extras management (`init`, `list`, `remove`, `collect`), see [extras.md
 
 Import skills or agents from target(s) to source.
 
+Collect searches subfolders until it finds a skill. It copies `mlops/axolotl` into the source as `mlops__axolotl`. If two paths in one target produce the same name, the scan fails for that target. Rename one of the folders and try again.
+
 ```bash
 # Global
 skillshare collect claude      # From specific target
@@ -143,6 +145,8 @@ skillshare collect -p agents --json   # Project agent JSON output
 ```
 
 A skill folder whose name is disabled in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. The same goes for agents disabled in the agents source's `.agentignore` or `.agentignore.local`.
+
+If several targets hold the same name, `collect --all` takes it from the first target in name order and skips the others, even with `--force`. To take another version, run `collect <target>` (agents: `collect agents <target>`), with `--force` if the source already has the name.
 
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 

@@ -107,6 +107,8 @@ Targets with different results (e.g. due to `include`/`exclude` filters) are sti
 | Local only | A skill folder (with `SKILL.md`) only in the target, not in source | `collect` to import |
 | From another tool | A link to a skill outside the source that skillshare did not make, such as one another tool installed | None: sync and `collect` leave it alone |
 
+In copy mode, if you removed execute permission from a target script, a timestamp change or upgrade alone will not grant it again. Resolve any conflicting permission edits before syncing. If a source link is broken, the preview marks the affected skill and any copies kept from pruning as skipped.
+
 ## File-Level Details
 
 ### `--stat`

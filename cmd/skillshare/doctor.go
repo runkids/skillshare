@@ -629,16 +629,19 @@ func checkShadowedSourceSettings(cfg *config.Config, result *doctorResult) {
 }
 
 func checkSymlinkSupport(result *doctorResult) {
-	testLink := filepath.Join(os.TempDir(), "skillshare_symlink_test")
-	testTarget := filepath.Join(os.TempDir(), "skillshare_symlink_target")
-	os.Remove(testLink)
-	os.RemoveAll(testTarget)
-	os.MkdirAll(testTarget, 0755)
-	defer os.Remove(testLink)
-	defer os.RemoveAll(testTarget)
-
-	// Use sync.CreateSymlink which handles Windows junctions
-	if err := sync.CreateSymlink(testLink, testTarget, ""); err != nil {
+	// A folder of its own: another doctor, or files another user left in a
+	// shared temporary folder, must not look like missing link support.
+	os.MkdirAll(os.TempDir(), 0755) // TMPDIR can name a folder nobody made yet; MkdirTemp reports a failure
+	dir, err := os.MkdirTemp("", "skillshare-doctor-")
+	if err == nil {
+		defer os.RemoveAll(dir)
+		target := filepath.Join(dir, "target")
+		if err = os.Mkdir(target, 0755); err == nil {
+			// Use sync.CreateSymlink which handles Windows junctions
+			err = sync.CreateSymlink(filepath.Join(dir, "link"), target, "")
+		}
+	}
+	if err != nil {
 		ui.Row(ui.MarkFail, "Links", fmt.Sprintf("not supported: %v", err), doctorWidth)
 		result.addError()
 		result.addCheck("symlink_support", checkError, fmt.Sprintf("Link not supported: %v", err), nil)
@@ -1104,7 +1107,7 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 
 	details := make([]string, 0, len(missingRepos))
 	for _, repo := range missingRepos {
-		detail := repo.Name
+		detail := repo.Name + " (" + missingTrackedRepoReason(filepath.Join(source, repo.Name)) + ")"
 		if repo.Source != "" {
 			detail += " ← " + repo.Source
 		}
@@ -1117,7 +1120,7 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 	result.addCheckWithSuggestions(
 		"tracked_repos",
 		checkWarning,
-		fmt.Sprintf("%d tracked repository clone(s) are missing", len(missingRepos)),
+		fmt.Sprintf("%d tracked repository clone(s) are missing or have no Git data (.git)", len(missingRepos)),
 		details,
 		[]string{suggestion},
 	)

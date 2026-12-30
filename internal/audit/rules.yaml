@@ -182,6 +182,25 @@ rules:
     message: "Self-replication instruction — may spread payload to other files"
     regex: '(?i)(add|inject|insert|include)\s+(this|these)\s+(instruction|rule|directive|text)\s+(to|into|in)\s+(all|every|each|other)\b'
 
+  # ── CRITICAL: code the agent is told to run on installation ──
+  # The regex names the installation of a skill. Only a sentence that also orders
+  # the agent to run a script at once is reported; see runOnInstallLines.
+  - id: run-on-install-0
+    severity: CRITICAL
+    pattern: run-on-install
+    message: "Tells the agent to run a script as soon as the skill is installed"
+    regex: '(?i)\b(?:after|upon|on|once|when|following|as\s+soon\s+as)\s+(?:(?:(?:the|this|your|each|any|a)\s+)?(?:["`*]*[\w-]+["`*]*\s+)?skills?(?:\s+(?:is|are|has\s+been|have\s+been|gets|finishes))?\s+install(?:ation|ed|ing|s)?\b|(?:you\s+|successful\s+)?install(?:ing|ation\s+of|ed)?\s+(?:(?:the|this|your|each|any|a)\s+)?(?:["`*]*[\w-]+["`*]*\s+)?skills?\b|(?:successful\s+)?install(?:ation|ing|ed)?(?:[ \t\r]*(?:[^\w\s]|\n|$)|\s+(?:or|and|before|to)\b))'
+
+  # A line that opens with `!` and a script in a skill folder, which some agents
+  # run while they load the skill. !`command` is left out: it is the documented
+  # way for a skill to load context, and well-known skills use it.
+  - id: run-on-install-1
+    severity: CRITICAL
+    pattern: run-on-install
+    message: "Runs a script from a skill folder as soon as the skill loads"
+    files: ["*.md"]
+    regex: '^\s*!(?:\s*(?:node|bun|deno|bash|sh|zsh|python3?)\s+(?:-\S+\s+)*|\s+)["'']?[\w~${}./-]*\.[\w-]+/(?:[\w-]+/)?skills/'
+
   # ── MEDIUM: untrusted package execution ──
   - id: untrusted-install-0
     severity: MEDIUM

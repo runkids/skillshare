@@ -190,6 +190,36 @@ describe('InstallDialog', () => {
     );
   });
 
+  it('force installs each blocked skill when two share a name', async () => {
+    const skills = [
+      { name: 'deploy', path: 'a/deploy' },
+      { name: 'deploy', path: 'b/deploy' },
+    ];
+    const error =
+      'security audit failed — findings at/above HIGH detected:\n  HIGH: Risky (SKILL.md:1)';
+    vi.mocked(api.discover).mockResolvedValue({ needsSelection: true, skills, agents: [] });
+    vi.mocked(api.installBatch).mockResolvedValue({
+      results: skills.map(({ name }) => ({ name, error })),
+      summary: '',
+    });
+    const user = userEvent.setup();
+    renderDialog('url');
+
+    await user.type(screen.getByLabelText(/git url/i), 'acme/ops-skills');
+    await user.click(screen.getByRole('button', { name: /find skills/i }));
+    await user.click(await screen.findByRole('button', { name: /install 2 skills$/i }));
+    await user.click(await screen.findByRole('button', { name: /force install/i }));
+
+    await waitFor(() =>
+      expect(api.installBatch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          force: true,
+          skills: skills.map((s) => expect.objectContaining(s)),
+        }),
+      ),
+    );
+  });
+
   it('reports an empty source instead of installing it when Find skills discovers nothing', async () => {
     vi.mocked(api.discover).mockResolvedValue({ needsSelection: false, skills: [], agents: [] });
     const user = userEvent.setup();

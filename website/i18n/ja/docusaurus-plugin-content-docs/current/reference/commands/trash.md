@@ -106,7 +106,7 @@ agent の場合、復元時のヒントには代わりに `skillshare sync agent
 
 ソース内の `agents` という名前のフォルダーに置いた Skill は、agent の trash に入ります。これも `restore` では復元できないため、trash フォルダーから手動でコピーして戻してください。
 
-復元では、インストール時に記録された情報も元に戻ります。GitHub などのリモートからインストールした skill、tracked repo、agent はソースを保持したままなので、`update` と `check` も引き続き使えます。古いバージョンで trash に移動された項目は local として復元されます。
+復元では、インストール時に記録された情報も元に戻ります。GitHub などのリモートからインストールした skill、tracked repo、agent はソースを保持したままなので、`update` と `check` も引き続き使えます。古いバージョンで trash に移動された項目は local として復元されます。[CLI のインストールコマンド](./install.md#cli-skills)から入れた skill は、次の `update` でコマンドの再承認が必要になることがあります。
 
 trash に移動された [source リンク](../targets/configuration.md#follow_source_links)は `link → <target>` として一覧表示され、リンク先のコピーとしてではなく、再びリンク（またはジャンクション）として復元されます。たどられたリンクの背後から trash に移動された skill（`_dev-skills/foo`）は、`follow_source_links` がオンであれば実際のチェックアウトに復元されます。設定がオフの場合、またはチェックアウトの下にネストされたリンクが別の場所を指している場合、復元は失敗し、trash のエントリは保持されます。
 

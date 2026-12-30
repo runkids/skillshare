@@ -85,6 +85,7 @@ import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import InstallDialog from '../components/InstallDialog';
+import CLIIcon from '../components/CLIIcon';
 import InstallPicture from '../components/InstallPicture';
 import SyncPreviewModal from '../components/SyncPreviewModal';
 import { countChanges, resourceGroups } from '../components/sync/syncView';
@@ -947,10 +948,15 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     const remote =
       g.upstream || g.repo ? parseRemoteURL(g.items[0]?.repoUrl ?? g.items[0]?.source) : null;
     const owner = remote?.platform === 'github' ? remote.owner.toLowerCase() : null;
-    const icon = <Icon size={15} className="shrink-0 text-ink-2" />;
+    const icon = g.cli ? (
+      <CLIIcon id={g.cli.id} size={18} />
+    ) : (
+      <Icon size={15} className="shrink-0 text-ink-2" />
+    );
     const name =
       g.bundle ??
       g.link?.name ??
+      g.cli?.label ??
       (g.upstream
         ? repoLabel(g.upstream)
         : formatTrackedRepoName(g.repo ?? SOURCE_LABEL[g.source]));
@@ -987,7 +993,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             {name}
           </b>
         ) : (
-          <b className="min-w-0 truncate">{SOURCE_LABEL[g.source]}</b>
+          <b className="min-w-0 truncate">{g.cli?.label ?? SOURCE_LABEL[g.source]}</b>
         )}
         {g.bundle && <span className="ss-tag">plugin</span>}
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}

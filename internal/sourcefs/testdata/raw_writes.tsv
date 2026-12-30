@@ -2,11 +2,10 @@
 # file	function	callee	path argument	reason
 cmd/skillshare/completion.go	cmdCompletion	os.MkdirAll	dir	shell
 cmd/skillshare/completion.go	cmdCompletion	os.WriteFile	destPath	shell
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.MkdirAll	testTarget	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.Remove	testLink	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.Remove	testLink	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.RemoveAll	testTarget	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.RemoveAll	testTarget	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.Mkdir	target	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.MkdirAll	os.TempDir()	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.MkdirTemp	""	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.RemoveAll	dir	tmp
 cmd/skillshare/doctor.go	checkTargetIssues	os.Create	testFile	target
 cmd/skillshare/doctor.go	checkTargetIssues	os.Remove	testFile	target
 cmd/skillshare/extras_init.go	extrasInitGlobal	os.MkdirAll	sourceDir	extras
@@ -110,6 +109,10 @@ internal/check/checktest/fixture.go	Seed	os.MkdirAll	dir	test-helper
 internal/check/checktest/fixture.go	Seed	os.WriteFile	filepath.Join(dir, "SKILL.md")	test-helper
 internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.MkdirTemp	""	tmp
 internal/check/tree_check.go	FetchRemoteTreeHashesForRef	os.RemoveAll	tmpDir	tmp
+internal/clisource/approvals.go	writeApprovals	os.CreateTemp	stateDir	config
+internal/clisource/approvals.go	writeApprovals	os.MkdirAll	stateDir	config
+internal/clisource/approvals.go	writeApprovals	os.Remove	tmp.Name()	config
+internal/clisource/approvals.go	writeApprovals	os.Rename	tmp.Name(), filepath.Join(stateDir, approvalsFile)	config
 internal/config/config.go	decodeConfig	os.Rename	tmpPath, dest	config
 internal/config/config.go	decodeConfig	os.WriteFile	tmpPath	config
 internal/config/extras_migrate.go	MigrateExtrasDir	os.Remove	target.Path	target
@@ -194,6 +197,10 @@ internal/install/archive.go	(*archiveExtractor).add	os.OpenFile	dest	tmp
 internal/install/archive.go	memberContentHash	os.MkdirTemp	""	tmp
 internal/install/archive.go	memberContentHash	os.RemoveAll	dir	tmp
 internal/install/batch_update.go	discoverFolders	os.MkdirTemp	""	tmp
+internal/install/command.go	DiscoverCommand	os.MkdirTemp	""	tmp
+internal/install/command.go	runSkillCommand	os.MkdirAll	filepath.Join(home, ".claude")	tmp
+internal/install/command.go	runSkillCommand	os.MkdirTemp	""	tmp
+internal/install/command.go	runSkillCommand	os.RemoveAll	home	tmp
 internal/install/copy.go	copyDirWithState	os.MkdirAll	dstPath	source-unmigrated
 internal/install/copy.go	copyFile	os.OpenFile	dst	source-unmigrated
 internal/install/git_candidate.go	(*GitUpdateCandidate).Close	os.RemoveAll	c.tempDir	tmp
@@ -216,12 +223,10 @@ internal/install/install.go	<package>	os.RemoveAll	<ref>	source-unmigrated
 internal/install/install_apply.go	copyDiscoveredSkill	os.MkdirAll	dest	source-unmigrated
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
-internal/install/install_apply.go	installFromDiscoveryInternal	os.MkdirTemp	""	tmp
-internal/install/install_apply.go	installFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
-internal/install/install_apply.go	installFromLocal	os.MkdirAll	destPath	source-unmigrated
+internal/install/install_apply.go	installFromLocal	os.MkdirAll	place.work	tmp
 internal/install/install_audit.go	cleanEmptyInstallParents	os.Remove	dir	agents
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
@@ -256,6 +261,8 @@ internal/install/metadata.go	(*MetadataStore).Save	os.Rename	tmpName, target	sou
 internal/install/metadata_migrate.go	cleanupOldRegistry	os.Remove	filepath.Join(dir, "registry.yaml")	source-unmigrated
 internal/install/metadata_migrate.go	walkAgentSidecars	os.Remove	sidecarPath	agents
 internal/install/metadata_migrate.go	walkSkillDir	os.Remove	sidecarPath	source-unmigrated
+internal/install/placement.go	newPlacement	os.MkdirTemp	""	tmp
+internal/install/placement_unix.go	inheritGroup	os.Chmod	temp	tmp
 internal/install/upstream_changes.go	UpstreamChanges	os.RemoveAll	newTmp	tmp
 internal/install/upstream_changes.go	UpstreamChanges	os.RemoveAll	oldTmp	tmp
 internal/instructions/convert.go	Apply	os.Remove	c.Path	plugin
@@ -317,6 +324,7 @@ internal/plugin/apply.go	(*Service).materialize	os.Rename	expected, backup	plugi
 internal/plugin/apply.go	(*Service).materialize	os.Rename	temp, expected	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, ".skillshare-digest")	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, ".skillshare-owner")	plugin
+internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, partialMarker)	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	p	plugin
 internal/plugin/config.go	(*Service).save	os.CreateTemp	filepath.Dir(path)	plugin
 internal/plugin/config.go	(*Service).save	os.MkdirAll	filepath.Dir(path)	plugin
@@ -451,6 +459,7 @@ internal/sync/extras.go	cleanEmptyParents	os.Remove	dir	target
 internal/sync/extras.go	pruneExtraManagedFiles	os.Remove	path	target
 internal/sync/extras.go	pruneExtraOrphans	os.Remove	path	target
 internal/sync/extras.go	pruneExtraSymlinkTarget	os.Remove	targetPath	target
+internal/sync/extras.go	syncExtraPerFile	os.Remove	parent	target
 internal/sync/extras.go	syncExtraSymlinkMode	os.Remove	targetPath	target
 internal/sync/extras.go	syncExtraSymlinkMode	os.RemoveAll	targetPath	target
 internal/sync/extras.go	syncExtraTransform	os.MkdirAll	filepath.Dir(tgtFile)	target

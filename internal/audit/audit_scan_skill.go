@@ -338,13 +338,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, fro
 			rulesForFile, &skillTierProfile,
 			hasStatic, dfEnabled, isShellFile(fi.Name()),
 		)
-		if bundled || isClaudeSettings(normalizedRel) {
-			// Existing visible hook text findings remain covered, but arbitrary
-			// JSON content must be redacted before any report receives it.
-			for i := range staticFindings {
-				staticFindings[i].Snippet = bundledEvidence(staticFindings[i].Snippet)
-			}
-		}
+		redactHookFile(path, staticFindings)
 		result.Findings = append(result.Findings, staticFindings...)
 		result.Findings = append(result.Findings,
 			DeduplicateDataflow(dfFindings, staticFindings)...)
@@ -590,7 +584,8 @@ func scanFileUnifiedPlain(
 
 // rulePrefilterAllows applies a conservative literal prefilter before regex.
 func rulePrefilterAllows(r rule, line string, lineLower *string, lineLowerReady *bool) bool {
-	if r.prefilter == "" {
+	// Lines chosen from the whole file need not hold the literal themselves.
+	if r.prefilter == "" || r.lines != nil {
 		return true
 	}
 	if !r.prefilterFold {
@@ -699,6 +694,7 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 		}, nil, linkRules)...)
 	} else {
 		result.Findings = ScanContentWithRules(data, filepath.Base(filePath), resolvedRules)
+		redactHookFile(filePath, result.Findings)
 		result.TierProfile = DetectCommandTiers(data)
 		if isShellFile(info.Name()) {
 			dfFindings = ScanShellDataflow(data, filepath.Base(filePath))

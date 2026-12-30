@@ -142,7 +142,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 
 ### Audit {#unpack-audit}
 
-모든 skill은 기록하기 전에 audit됩니다. 차단 threshold 이상의 finding이 있으면 아무것도 기록되기 전에 unpack(또는 update) 전체가 중단됩니다. threshold는 `--audit-threshold`(`critical`, `high`, `medium`, `low`, `info`, 또는 `c|h|m|l|i`), 없으면 config의 `audit.block_threshold`, 그것도 없으면 기본값입니다. `--accept-audit`은 계속 진행하고 검토한 커밋에 대해 finding을 승인한 것으로 기록하므로, 이후 update에서 다시 멈추지 않습니다. `--skip-audit`은 스캔을 건너뜁니다. 둘은 별개의 플래그입니다. 승인은 기록을 남기고, 건너뛰기는 남기지 않습니다.
+모든 skill은 기록하기 전에 audit됩니다. 차단 threshold 이상의 finding이 있으면 아무것도 기록되기 전에 unpack(또는 update) 전체가 중단됩니다. threshold는 `--audit-threshold`(`critical`, `high`, `medium`, `low`, `info`, 또는 `c|h|m|l|i`), 없으면 `install`과 같은 값입니다. 즉 `audit.block_threshold`, 없으면 `audit.profile`의 수준, 그것도 없으면 기본값입니다. 프로젝트에서 설정하지 않은 항목은 전역 config의 값을 사용합니다. `--accept-audit`은 계속 진행하고 검토한 커밋에 대해 finding을 승인한 것으로 기록하므로, 이후 update에서 다시 멈추지 않습니다. `--skip-audit`은 스캔을 건너뜁니다. 둘은 별개의 플래그입니다. 승인은 기록을 남기고, 건너뛰기는 남기지 않습니다.
 
 ### 범위와 `bundles` 기록 {#unpack-bundles}
 
@@ -164,7 +164,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | 예 | 예 | 네이티브 업데이트 |
+| Claude Code | `.claude-plugin/plugin.json` | 예 | 예 | 네이티브 업데이트. 관리 대상의 내용이 바뀌고 버전이 같거나 비어 있으면 `--keep-data`로 다시 설치합니다. 비활성화된 플러그인은 건너뛰며 CLI가 이 옵션을 지원하지 않으면 중단합니다. |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins 루트 매니페스트, 또는 Claude 매니페스트 | 예 | 아니요 | 검토된 Source를 갱신한 뒤 다시 add, Codex에서 활성화된 경우에만 |
 | Cursor | `.cursor-plugin/plugin.json` 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 검토된 로컬 사본 교체 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json` 또는 루트의 `plugin.json` (이름 명시 필수) | 예 | 예 | 검토된 로컬 사본 교체 |
@@ -411,7 +411,7 @@ Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse
 - Claude는 자체 네이티브 `.claude-plugin/plugin.json` 패키지를 요구합니다.
 - Codex는 `.codex-plugin/plugin.json`과 인식된 portable root `plugin.json` 패키지를 받아들입니다. 둘 다 있는 패키지는 Codex가 portable root `plugin.json`에서 설치하므로, Skillshare는 그 manifest의 버전을, 없으면 `1.0.0`을 예상합니다. 둘 다 없고 `.claude-plugin/plugin.json`이 있는 패키지도 Codex에 제공됩니다. Codex가 그 manifest를 직접 읽고 skills와 MCP 서버처럼 지원하는 부분만 사용하므로, Claude agent는 Codex에 제공되지 않습니다. agent만 있는 패키지처럼 지원하는 부분이 없는 패키지는 Codex에 제공되지 않습니다. Skillshare는 패키지를 변환하거나 다시 쓰지 않습니다. Codex와 마찬가지로 잘못된 JSON 또는 관련 없는 루트 `plugin.json`은 무시됩니다. 명시적인 `.codex-plugin/plugin.json` 또는 인식된 Agent Plugins 루트 manifest는 잘못되었거나 지원되지 않거나 링크이더라도 Claude manifest로 대체되지 않습니다.
 - Source에는 local plugin entry가 있는 marketplace가 포함될 수 있습니다. 네이티브 카탈로그는 plugin 이름으로 병합되며 target별 package 경로를 유지합니다. 외부 entry는 저장소를 직접 추가하거나 네이티브로 설치한 후 import하라는 안내와 함께 보고됩니다. command 기반 source는 자동으로 승인되지 않습니다.
-- 완전한 source 스냅샷은 plugin 스크립트, asset, 그리고 안전한 상대 symlink(`AGENTS.md → CLAUDE.md` 포함)를 유지합니다. 절대 경로, 범위를 벗어나는(escaping), 끊어진(dangling), 순환(cyclic), `.git`을 참조하는 링크와 특수 파일은 거부됩니다. source는 20,000개 파일과 100MiB로 제한됩니다.
+- 완전한 source 스냅샷은 plugin 스크립트, asset, 그리고 안전한 상대 symlink(`AGENTS.md → CLAUDE.md` 포함)를 유지합니다. 절대 경로, 범위를 벗어나는(escaping), 끊어진(dangling), 순환(cyclic), `.git`을 참조하는 링크와 특수 파일은 거부됩니다. source는 20,000개 파일과 100MiB로 제한됩니다. 더 큰 마켓플레이스에서는 카탈로그, 선택한 플러그인 폴더와 링크에 필요한 파일만 복사합니다. 한도는 개별 패키지와 전체 선택 항목에 모두 적용됩니다.
 - 네이티브 설치가 런타임 활성화의 증거는 아닙니다. Agent를 재시작/다시 로드하고 해당 Agent에서 인증 또는 hook trust를 완료하세요.
 - Codex는 `PATH`의 `codex`를 실행합니다. `PATH`에 없으면 Skillshare는 Homebrew의
   `/opt/homebrew/bin`과 `/usr/local/bin`, 그다음 Codex 데스크톱 app에 포함된 CLI
@@ -420,6 +420,7 @@ Muse Code는 검토된 스냅샷을 `muse plugins install`로 설치하고 `muse
 - Codex의 네이티브 project 설치는 이 adapter에서 제공되지 않습니다. global Codex 설치에 대해서는 sync 선택이 여전히 동작합니다.
 - Codex에는 update 명령이 없으므로, 업데이트는 갱신된 스냅샷에서 플러그인을 다시 add합니다. add는 항상 플러그인을 활성화하므로 Codex에서 비활성화된 플러그인은 건너뜁니다. Import한 Codex 플러그인은 `codex plugin marketplace upgrade NAME`으로 업데이트되며, 이는 Codex가 해당 마켓플레이스에서 설치한 모든 플러그인을 다시 설치합니다. Codex도 시작할 때 같은 작업을 합니다.
 - 업데이트는 실패한 Target과 이유를 보고하고 정상 Target은 계속 처리합니다. 의도적으로 건너뛴 항목은 이후 sync까지 보류됩니다. 드라이런은 전체 계획을 출력하며 실패 시 0이 아닌 코드로 종료합니다. 분리된 실패에는 JSON으로 `failed: true`가 표시됩니다.
+- 가져온 Claude plugin을 업데이트할 때 먼저 marketplace를 새로 고칩니다. 설치된 버전이 그대로면 결과는 `unchanged`입니다.
 - import된 plugin은 원래의 marketplace identity를 유지합니다. `check`는 source가 없는 import된 plugin에 대해 release 가능 여부를 추론할 수 없습니다. 단, Pi의 npm 패키지는 npm에서 확인합니다. import한 Claude 또는 Codex plugin의 네이티브 marketplace가 사라지면 sync와 update는 해당 Target을 건너뛰고 이유를 알려 줍니다. 새 머신은 같은 이름의 marketplace가 있어도 명시적인 로컬 가져오기가 필요합니다. 단, binding이 [native ID](#native-ids)를 선언한 경우는 예외입니다. Agent에서 marketplace를 복원하거나, 해당 Target을 제거한 뒤 source에서 plugin을 다시 추가하세요. Skillshare는 import된 plugin을 임의로 다른 source로 옮기지 않습니다.
 - Skillshare는 관리하는 Claude/Codex plugin마다 marketplace를 하나 등록하고 `skillshare-<plugin>-<hash>`로 이름을 붙입니다(이전 설치는 `skillshare-<hash>`를 유지). plugin을 제거하거나 제외하면 plugin이 이미 없더라도 그 marketplace도 제거하며, 실패한 정리는 다음 sync에서 다시 시도합니다. marketplace가 사라졌다면 update가 다시 등록합니다. 다른 경로에 있는 같은 이름의 등록과 import된 plugin의 marketplace는 건드리지 않습니다. 스냅샷과 네이티브 캐시는 유지됩니다.
 - 이 등록은 user 설정이든 project 설정이든 이 머신의 Skillshare 상태 디렉터리를 가리킵니다. Git이나 dotfile 관리 도구로 Agent 설정을 공유하면 다른 머신에는 없는 경로가 함께 옮겨집니다. 각 머신에서 source로부터 plugin을 추가하세요.

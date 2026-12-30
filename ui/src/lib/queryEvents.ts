@@ -9,7 +9,7 @@ const keys = (...list: QueryKey[]): InvalidateQueryFilters[] =>
  * Everything read from the skills themselves: the list, what they cost on the Context page and
  * each one's audit. The list is a large payload: add this to an event only when the skills really change.
  */
-const skills = [k.skills.all, k.analyze, k.audit.skills];
+const skills = [k.skills.all, k.analyze, k.audit.skills, k.cliSkills];
 /** Everything that shows a target's config or its effect. */
 const targets = [k.targets.all, k.projects, k.config, k.overview, k.diff(), k.syncMatrix()];
 const sourceLinks = [...skills, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
@@ -85,7 +85,10 @@ const events = {
       k.skillignore,
       k.agentignore,
     ),
-  skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll, k.analyze),
+  skillTargetFilterChanged: () =>
+    keys(k.targets.all, k.config, k.syncMatrixAll, k.diffAll, k.analyze),
+  skillProjectFilterChanged: () =>
+    keys(k.projects, k.targets.all, k.config, k.syncMatrixAll, k.diffAll, k.analyze),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),
   collected: (target?: string) =>

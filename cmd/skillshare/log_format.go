@@ -488,6 +488,12 @@ func formatProjectLogPairs(args map[string]any) []logDetailPair {
 	if root, ok := logArgString(args, "root"); ok && root != "" {
 		pairs = append(pairs, logDetailPair{key: "root", value: root})
 	}
+	if roots, ok := logArgStringSlice(args, "roots"); ok && len(roots) > 0 {
+		pairs = append(pairs, logDetailPair{key: "projects", isList: true, listValues: roots})
+	}
+	if skills, ok := logArgInt(args, "skills"); ok {
+		pairs = append(pairs, logDetailPair{key: "skills", value: strconv.Itoa(skills)})
+	}
 	if targets, ok := logArgStringSlice(args, "targets"); ok && len(targets) > 0 {
 		pairs = append(pairs, logDetailPair{key: "targets", isList: true, listValues: targets})
 	}
@@ -511,6 +517,12 @@ func formatProjectLogDetail(args map[string]any) string {
 	root, _ := logArgString(args, "root")
 	if head := strings.TrimSpace(action + " " + root); head != "" {
 		parts = append(parts, head)
+	}
+	if roots, ok := logArgStringSlice(args, "roots"); ok && len(roots) > 0 {
+		parts = append(parts, "projects="+strings.Join(roots, ", "))
+	}
+	if skills, ok := logArgInt(args, "skills"); ok {
+		parts = append(parts, "skills="+strconv.Itoa(skills))
 	}
 	if targets, ok := logArgStringSlice(args, "targets"); ok && len(targets) > 0 {
 		parts = append(parts, "targets="+strings.Join(targets, ", "))

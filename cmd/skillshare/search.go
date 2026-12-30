@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -447,7 +448,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	destPath := filepath.Join(runtime.sourcePath, result.Name)
 
 	// Check if already exists
-	if _, err := os.Stat(destPath); err == nil {
+	if occupied(result, source, runtime.sourcePath) {
 		skipOccupiedDest(result, destPath, "-p")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
@@ -457,9 +458,6 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
 	opts := searchProjectInstallOptions(runtime)
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
-	}
 	if ui.IsTTY() {
 		opts.OnProgress = func(line string) {
 			if text := parseGitProgressLine(line); text != "" {
@@ -468,8 +466,17 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 		}
 	}
 
-	installResult, err := install.Install(source, destPath, opts)
+	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	spinner.Stop()
+	var several *severalSkillsError
+	if errors.As(err, &several) {
+		return installChosenSkills(several.discovery, configFromProjectRuntime(runtime), runtime, opts, &logSummary)
+	}
+	if errors.Is(err, install.ErrSkipSameRepo) {
+		skipOccupiedDest(result, destPath, "-p")
+		logSummary.SkippedSkills = []string{result.Name}
+		return nil
+	}
 	if err != nil {
 		logSummary.FailedSkills = []string{result.Name}
 		ui.StepFail("Install", result.Name)
@@ -515,7 +522,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 	destPath := filepath.Join(cfg.EffectiveSkillsSource(), result.Name)
 
 	// Check if already exists
-	if _, err := os.Stat(destPath); err == nil {
+	if occupied(result, source, cfg.EffectiveSkillsSource()) {
 		skipOccupiedDest(result, destPath, "-g")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
@@ -525,9 +532,6 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
 	opts := searchInstallOptions(cfg)
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
-	}
 	if ui.IsTTY() {
 		opts.OnProgress = func(line string) {
 			if text := parseGitProgressLine(line); text != "" {
@@ -536,8 +540,17 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 		}
 	}
 
-	installResult, err := install.Install(source, destPath, opts)
+	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	spinner.Stop()
+	var several *severalSkillsError
+	if errors.As(err, &several) {
+		return installChosenSkills(several.discovery, cfg, nil, opts, &logSummary)
+	}
+	if errors.Is(err, install.ErrSkipSameRepo) {
+		skipOccupiedDest(result, destPath, "-g")
+		logSummary.SkippedSkills = []string{result.Name}
+		return nil
+	}
 	if err != nil {
 		logSummary.FailedSkills = []string{result.Name}
 		ui.StepFail("Install", result.Name)

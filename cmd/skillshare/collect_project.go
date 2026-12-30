@@ -17,6 +17,7 @@ func cmdCollectProject(opts collectOptions, root string, start time.Time) (colle
 		return summary, collectCommandError(err, opts.jsonOutput)
 	}
 
+	opts.targetName = runtime.config.ResolveTargetKey(opts.targetName)
 	targets, err := selectCollectProjectTargets(runtime, opts.targetName, opts.collectAll, opts.jsonOutput)
 	if err != nil {
 		return summary, collectCommandError(err, opts.jsonOutput)

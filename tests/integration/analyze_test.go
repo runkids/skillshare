@@ -354,41 +354,45 @@ targets:
 }
 
 func TestAnalyze_JSONFilterNoMatch(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+	check := func(t *testing.T, stdout, total string) {
+		t.Helper()
+		var out map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out) != 5 || string(out["filter"]) != `"missing"` || string(out["matched_count"]) != "0" ||
+			string(out["total_count"]) != total || out["filtered_summary"] == nil || string(out["skills"]) != "[]" {
+			t.Errorf("unexpected empty result: %s", stdout)
+		}
+	}
 
-	sb.CreateSkill("skill1", map[string]string{
-		"SKILL.md": "---\nname: skill1\ndescription: A test skill\n---\n# Skill 1\nBody",
+	t.Run("empty project", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		root := sb.SetupProjectDir("claude", "codex")
+		result := sb.RunCLIInDir(root, "analyze", "-p", "--json", "--filter", "missing")
+		result.AssertSuccess(t)
+		check(t, result.Stdout, "0")
 	})
-	target := sb.CreateTarget("claude")
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
+
+	t.Run("one unrelated skill", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		sb.CreateSkill("skill1", map[string]string{
+			"SKILL.md": "---\nname: skill1\ndescription: A test skill\n---\n# Skill 1\nBody",
+		})
+		target := sb.CreateTarget("claude")
+		sb.WriteConfig(`source: ` + sb.SourcePath + `
 targets:
   claude:
     path: ` + target + `
 `)
 
-	result := sb.RunCLI("analyze", "claude", "--json", "--filter", "nonexistent")
-	result.AssertSuccess(t)
-
-	var output struct {
-		MatchedCount int `json:"matched_count"`
-		TotalCount   int `json:"total_count"`
-		Skills       []struct {
-			Name string `json:"name"`
-		} `json:"skills"`
-	}
-	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-		t.Fatalf("failed to parse JSON: %v\noutput: %s", err, result.Stdout)
-	}
-	if output.MatchedCount != 0 {
-		t.Errorf("expected 0 matched skills, got %d", output.MatchedCount)
-	}
-	if output.TotalCount != 1 {
-		t.Errorf("expected 1 total skill, got %d", output.TotalCount)
-	}
-	if len(output.Skills) != 0 {
-		t.Fatalf("expected 0 skills in array, got %d", len(output.Skills))
-	}
+		result := sb.RunCLI("analyze", "claude", "--json", "--filter", "missing")
+		result.AssertSuccess(t)
+		check(t, result.Stdout, "1")
+	})
 }
 
 func TestAnalyze_JSONLintIssues(t *testing.T) {
@@ -624,6 +628,7 @@ targets:
     path: ` + claude + `
   cursor:
     path: ` + cursor + `
+    exclude: [idle]
 `)
 	sb.RunCLI("sync").AssertSuccess(t)
 	// Claude Code names the skill by its place in the target, a link into the source.
@@ -700,6 +705,11 @@ targets:
 	filtered := sb.RunCLI("analyze", "claude", "--no-tui", "--filter", "used")
 	filtered.AssertSuccess(t)
 	filtered.AssertOutputNotContains(t, "Not used in 30 days")
+
+	combined := sb.RunCLI("analyze", "--json", "--filter", "used")
+	combined.AssertSuccess(t)
+	combined.AssertOutputContains(t, `"matched_count": 1`)
+	combined.AssertOutputNotContains(t, `"usage"`)
 
 	// The filtered JSON counts the matched skills only.
 	idle := sb.RunCLI("analyze", "claude", "--json", "--filter", "idle")

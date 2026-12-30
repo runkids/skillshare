@@ -916,6 +916,22 @@ func TestCheckDest_InstallLeavesLinksToTheInstall(t *testing.T) {
 		t.Fatalf("move: refusal = %v, want linked_folder", r)
 	}
 	f.opts.Install = true
+	f.link(t, "_dev-skills")
+	disabled := f.opts
+	disabled.Follow = nil
+	if _, r := CheckDest("_dev-skills", disabled); r == nil {
+		t.Error("accepted a link with following disabled")
+	}
+	for raw, want := range map[string]string{
+		"frontend/":    "frontend",
+		"./frontend":   "frontend",
+		`frontend\`:    "frontend",
+		"_dev-skills/": "_dev-skills",
+	} {
+		if got, r := CheckDest(raw, f.opts); r != nil || got != want {
+			t.Errorf("install %q: got %q, refusal %v, want %q", raw, got, r, want)
+		}
+	}
 	if _, r := CheckDest("dev/inner", f.opts); r != nil {
 		t.Errorf("install: refusal = %v, want none", r)
 	}
@@ -1179,5 +1195,13 @@ func TestRun_FailedRuleMoveDoesNotEnableCollision(t *testing.T) {
 				t.Fatal("unexpected partial move")
 			}
 		}
+	}
+}
+
+func TestCheckDest_InvalidBeforeWalk(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "guide")
+	if _, r := CheckDest("/guide", f.opts); r == nil || r.Code != CodeInvalidDest {
+		t.Fatalf("got %v, want invalid_dest", r)
 	}
 }

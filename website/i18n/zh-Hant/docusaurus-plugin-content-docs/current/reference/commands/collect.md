@@ -28,6 +28,8 @@ skillshare collect agents claude    # Collect agents instead of skills
 
 技能資料夾必須包含 `SKILL.md`；目標中的其他資料夾（例如暫存目錄）不會被 collect。指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的）會留給該工具，同樣不會被 collect。`diff` 與儀表板會將其列為 **From another tool**。將目標從 copy mode 切換到 merge mode 後，即使尚未執行下一次 `sync`，或對應的技能已不在 source 中，skillshare 建立的未編輯副本也不會被 collect。因 `target_naming: prefixed` 而被改寫 `name:` 的副本視為已編輯：先執行 `sync` 會移除它及其修改，除非 source 有同名技能或連結失效。資料夾名稱在 source 根目錄的 `.skillignore` 或 `.skillignore.local` 中[已停用](/docs/reference/commands/enable)的技能不會被 collect，即使使用 `--force`。[Target Naming](/docs/understand/sync-modes#target-naming) 為 `standard` 或 `prefixed` 時，無法從目標資料夾的名稱辨識出依路徑停用的巢狀技能（例如 `frontend/foo`），因此本機的 `foo` 仍會作為獨立的技能被 collect。在 agents source 的 `.agentignore` 或 `.agentignore.local` 中停用的 agent 同樣不會被 collect。
 
+Collect 會逐層搜尋子資料夾，找到技能就停止往下搜尋。例如，`mlops/axolotl` 會以 `mlops__axolotl` 複製到來源。若同一目標的兩個路徑產生相同名稱，該目標的掃描會失敗。請將其中一個資料夾重新命名後再試。
+
 ## 執行流程
 
 ```mermaid
@@ -131,6 +133,10 @@ Local agents in targets
 ```
 
 如果 source 中的資料夾是群組（本身沒有 `SKILL.md`、用來存放 skills 的資料夾），或是內含 target 副本所沒有的 skills 的 skill，取代該資料夾可能會刪除其中的 skills，因此即使使用 `--force`，`collect` 也會跳過。如仍要收集，請在 target 中重新命名該 skill 的資料夾，並把其 `SKILL.md` 中的 `name:` 改成相同的名稱。
+
+如果多個 target 中有同名項目，`collect --all` 會收集依名稱排序的第一個 target 中的版本，並跳過其餘版本，無論是否使用 `--force`。
+
+若要使用其他 target 中的版本，請指定該 target 進行收集，例如 `skillshare collect cursor`（agents 使用 `skillshare collect agents cursor`）。如果 source 中已有同名項目，請加上 `--force`。
 
 ## 工作流程
 

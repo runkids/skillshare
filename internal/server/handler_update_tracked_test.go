@@ -359,6 +359,39 @@ func TestUpdateSingle_MissingTrackedCheckoutIsError(t *testing.T) {
 	if got.Action != "error" || got.Name != "_team" || !strings.Contains(got.Message, "missing on disk") {
 		t.Fatalf("got %+v, want a missing-checkout error for _team", got)
 	}
+	if err := os.Mkdir(filepath.Join(src, "_team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	got = s.updateSingleByKind("_team", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "Git data (.git) is missing") {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// The Updates page updates by name through the stream, which must not reinstall
+// over a tracked repo synced without its .git (#1534).
+func TestHandleUpdateStream_TrackedRepoWithoutGitKeepsEdits(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.s.skillsStore.Set("_team", &install.MetadataEntry{Source: "file://" + f.remote, Tracked: true})
+	if err := f.s.skillsStore.Save(filepath.Dir(f.repo)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(f.repo, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(f.repo, "child", "SKILL.md")
+	if err := os.WriteFile(local, []byte("local edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := runFollowUpdate(t, f.s, true, "_team")
+	if data, _ := os.ReadFile(local); string(data) != "local edit\n" {
+		t.Errorf("local edit was lost: %q", data)
+	}
+	if len(got) != 1 || got[0].Action != "error" ||
+		!strings.Contains(got[0].Message, install.MissingGitReason) || !strings.Contains(got[0].Message, "'skillshare install -g'") {
+		t.Errorf("got %+v, want the missing Git data refusal with skillshare install -g", got)
+	}
 }
 
 // A standalone skill installed as a full checkout is not a tracked repo; its

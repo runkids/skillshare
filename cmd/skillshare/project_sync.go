@@ -22,6 +22,8 @@ import (
 type projectResult struct {
 	projects.Result
 	Sync *projectSyncRun
+	// FilterChanges names each pattern the add/remove filter flags changed.
+	FilterChanges []string
 }
 
 // projectSyncRun is one project's sync: its targets, then the extras it

@@ -111,6 +111,7 @@ type rule struct {
 	upperLabelInSource bool // built-in prompt-injection-1; see rulesForFile
 	regexReceivers     bool // built-in dynamic-code-exec-0; see rulesForFile
 	packedCode         bool // built-in packed-code-exec-0; see rulesForFile
+	runOnInstall       bool // built-in run-on-install-0; see rulesForFile
 	// fileExclude is set per file by rulesForFile: exec on the file's RegExp constants.
 	fileExclude    *regexp.Regexp
 	upperLabelOnly bool         // set per file by rulesForFile
@@ -146,6 +147,7 @@ type yamlRule struct {
 	upperLabelInSource   bool      `yaml:"-"`
 	regexReceivers       bool      `yaml:"-"`
 	packedCode           bool      `yaml:"-"`
+	runOnInstall         bool      `yaml:"-"`
 	pythonInertContext   bool      `yaml:"-"`
 }
 
@@ -360,6 +362,7 @@ func parseBuiltinRulesYAML() ([]yamlRule, error) {
 		rules[i].upperLabelInSource = rules[i].ID == "prompt-injection-1"
 		rules[i].regexReceivers = rules[i].ID == "dynamic-code-exec-0"
 		rules[i].packedCode = rules[i].ID == rulePackedCode
+		rules[i].runOnInstall = rules[i].ID == ruleRunOnInstall
 		rules[i].pythonInertContext = rules[i].Pattern == "credential-access"
 		switch rules[i].ID {
 		case "ssrf-metadata-0":
@@ -444,6 +447,7 @@ func compileRules(yr []yamlRule) ([]rule, error) {
 			upperLabelInSource: y.upperLabelInSource,
 			regexReceivers:     y.regexReceivers,
 			packedCode:         y.packedCode,
+			runOnInstall:       y.runOnInstall,
 			pythonInertContext: y.pythonInertContext,
 		}
 		r.prefilter, r.prefilterFold = deriveRulePrefilter(y.Regex, re)

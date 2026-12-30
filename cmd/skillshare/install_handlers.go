@@ -27,7 +27,11 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 
 	trackSourceDir := cfg.EffectiveSkillsSource()
 	if trackedKind == "agent" {
-		trackSourceDir = cfg.EffectiveAgentsSource()
+		_, opts, err = agentInstallDest(cfg, opts)
+		if err != nil {
+			return installLogSummary{}, err
+		}
+		trackSourceDir = opts.SourceDir
 	} else if err := checkIntoFolder(trackSourceDir, opts); err != nil {
 		return installLogSummary{}, err
 	}
@@ -144,6 +148,20 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	return logSummary, nil
 }
 
+// discoverSource lists what a repository, an archive or a local folder holds.
+func discoverSource(source *install.Source, commands *install.CommandRunner, onProgress install.ProgressCallback) (*install.DiscoveryResult, error) {
+	switch {
+	case source.Type.IsPackage():
+		return install.DiscoverPackage(source, commands, onProgress)
+	case source.Type == install.SourceTypeLocalPath:
+		return install.DiscoverLocal(source)
+	case source.HasSubdir():
+		return install.DiscoverFromGitSubdirWithProgress(source, onProgress)
+	default:
+		return install.DiscoverFromGitWithProgress(source, onProgress)
+	}
+}
+
 // handleGitInstall installs what discovery finds in a repository, an archive,
 // or a local folder the flags pick something out of.
 func handleGitInstall(source *install.Source, cfg *config.Config, opts install.InstallOptions) (installLogSummary, error) {
@@ -156,10 +174,19 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		AuditThreshold: opts.AuditThreshold,
 	}
 
+	if command, ok := install.SourceCommand(source.Raw); ok && opts.DryRun {
+		ui.Row(ui.MarkNone, "Command", command, ui.RowWidth("Command"))
+		ui.Note("A preview does not run the command, so the skills it provides are not known.")
+		ui.DryRun()
+		return logSummary, nil
+	}
+
 	// Clone with a spinner; the Source row follows once it is done
 	progressMsg := "Cloning " + sourceLabel(source.Raw) + "..."
 	if source.Type == install.SourceTypeArchive {
 		progressMsg = "Downloading archive..."
+	} else if source.Type == install.SourceTypeCommand {
+		progressMsg = "Running " + sourceLabel(source.Raw) + "..."
 	} else if source.Type == install.SourceTypeLocalPath {
 		progressMsg = "Reading " + sourceLabel(source.Raw) + "..."
 	} else if source.HasSubdir() && source.GitHubOwner() != "" && source.GitHubRepo() != "" {
@@ -172,17 +199,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 	}
 
-	var discovery *install.DiscoveryResult
-	var err error
-	if source.Type == install.SourceTypeArchive {
-		discovery, err = install.DiscoverArchive(source, opts.OnProgress)
-	} else if source.Type == install.SourceTypeLocalPath {
-		discovery, err = install.DiscoverLocal(source)
-	} else if source.HasSubdir() {
-		discovery, err = install.DiscoverFromGitSubdirWithProgress(source, opts.OnProgress)
-	} else {
-		discovery, err = install.DiscoverFromGitWithProgress(source, opts.OnProgress)
-	}
+	discovery, err := discoverSource(source, opts.Commands, opts.OnProgress)
 	if err != nil {
 		treeSpinner.Fail("Failed to prepare source")
 		return logSummary, err
@@ -430,13 +447,13 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 
 		batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
-		if batchSummary.Err != nil {
-			return logSummary, batchSummary.Err
-		}
 		logSummary.InstalledSkills = append(logSummary.InstalledSkills, batchSummary.InstalledSkills...)
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
+		if batchSummary.Err != nil {
+			return logSummary, batchSummary.Err
+		}
 		agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 		return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 	}
@@ -460,37 +477,47 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		return logSummary, fmt.Errorf("interactive selection not available in non-TTY mode")
 	}
 
-	fmt.Println()
-
-	selected, err := promptSkillSelection(skills)
-	if err != nil {
+	batchSummary, err := askAndInstallSkills(skills, discovery, cfg, opts, &logSummary)
+	if batchSummary == nil || err != nil {
 		return logSummary, err
 	}
-
-	if len(selected) == 0 {
-		ui.Done(ui.MarkNone, "No skills selected", 0)
-		return logSummary, nil
-	}
-	if err := resolveSkillUpdateNames(selected, source, cfg, opts); err != nil {
-		return logSummary, err
-	}
-
-	batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
-	if batchSummary.Err != nil {
-		return logSummary, batchSummary.Err
-	}
-	logSummary.InstalledSkills = append(logSummary.InstalledSkills, batchSummary.InstalledSkills...)
-	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
-	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
-	logSummary.SkillCount = len(logSummary.InstalledSkills)
 	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 
 	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 }
 
+// askAndInstallSkills lets the user choose from skills, installs those, and adds
+// them to summary. It returns nil when nothing was chosen, and both the skills
+// and an error when the batch stopped early.
+func askAndInstallSkills(skills []install.SkillInfo, discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) (*installBatchSummary, error) {
+	fmt.Println()
+
+	selected, err := askWhichSkills(skills)
+	if err != nil {
+		return nil, err
+	}
+	if len(selected) == 0 {
+		ui.Done(ui.MarkNone, "No skills selected", 0)
+		return nil, nil
+	}
+	if err := resolveSkillUpdateNames(selected, discovery.Source, cfg, opts); err != nil {
+		return nil, err
+	}
+
+	batch := installSelectedSkills(selected, discovery, cfg, opts)
+	summary.InstalledSkills = append(summary.InstalledSkills, batch.InstalledSkills...)
+	summary.FailedSkills = append(summary.FailedSkills, batch.FailedSkills...)
+	summary.SkippedSkills = append(summary.SkippedSkills, batch.SkippedSkills...)
+	summary.SkillCount = len(summary.InstalledSkills)
+	return &batch, batch.Err
+}
+
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
-	if !opts.Update && source.Type != install.SourceTypeArchive {
+	if !opts.Update && !source.Type.IsPackage() {
 		return nil
+	}
+	if len(skills) > 1 {
+		opts = install.NewMetadataBatch(cfg.EffectiveSkillsSource(), install.MetadataBatchOptions{}).ReadOnlyOptions(opts)
 	}
 	names := make(map[string]bool)
 	for i := range skills {
@@ -500,8 +527,8 @@ func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source,
 		}
 		key := strings.ToLower(name)
 		if names[key] {
-			if source.Type == install.SourceTypeArchive {
-				return fmt.Errorf("selected archive skills share the install name %q; select each member separately with --name", name)
+			if source.Type.IsPackage() {
+				return fmt.Errorf("selected skills share the install name %q; select each member separately with --name", name)
 			}
 			return fmt.Errorf("skill name collision after resolving installed names: %s; update each installed skill by name instead", name)
 		}
@@ -542,7 +569,21 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		}
 	}
 
+	saved := 0
+	batch := newMetadataBatch(cfg.EffectiveSkillsSource(), install.MetadataBatchOptions{
+		CatchSignals: !opts.DryRun,
+		OnFlush:      func() { saved = len(results) },
+		Discovery:    discovery,
+	})
+	defer func() { _ = batch.Close() }()
+	batchOpts := batch.InstallOptions(opts)
+
+	// Skills of one source can share a name; the second must not replace the first.
+	installedFrom := make(map[string]string, len(selected))
 	for i, skill := range selected {
+		if batch.Halted() {
+			break
+		}
 		if installSpinner != nil {
 			installSpinner.NextStep(fmt.Sprintf("Installing %s...", skill.Name))
 			if i == 0 {
@@ -558,13 +599,21 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		// skills (Path=".") get only their SKILL.md copied (handled in
 		// install_apply.go), so no nesting is needed.
 		destPath := destWithInto(cfg.EffectiveSkillsSource(), opts, skill.Name)
-		skillOpts := opts
+		skillOpts := batchOpts
 
-		installResult, err := install.InstallFromDiscovery(discovery, skill, destPath, skillOpts)
+		var installResult *install.InstallResult
+		var err error
+		if first, taken := installedFrom[destPath]; taken {
+			err = fmt.Errorf("the source has another skill with this name, and %s is installed. To add this one too, install it with -s %s --name <new-name>",
+				first, shellArg(skill.Path))
+		} else {
+			installResult, err = install.InstallFromDiscovery(discovery, skill, destPath, skillOpts)
+		}
 		if err != nil {
 			r := skillInstallResult{skill: skill, success: false, message: err.Error(), err: err}
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				r.skipped = true
+				installedFrom[destPath] = skill.Path
 			}
 			results = append(results, r)
 			if progressBar != nil {
@@ -573,6 +622,7 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 			continue
 		}
 
+		installedFrom[destPath] = skill.Path
 		results = append(results, skillInstallResult{
 			skill:          skill,
 			success:        installResult.Action != "up-to-date",
@@ -585,6 +635,23 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		})
 		if progressBar != nil {
 			progressBar.Increment()
+		}
+		_ = batch.FlushIfFull()
+	}
+
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Preserve earlier flushes, skipped items and individual errors.
+		for i := saved; i < len(results); i++ {
+			if results[i].success {
+				results[i].success = false
+				results[i].message = batchErr.Error()
+				results[i].err = batchErr
+			}
+		}
+		err := install.NotAttempted(batchErr)
+		for _, skill := range selected[len(results):] {
+			results = append(results, skillInstallResult{skill: skill, message: err.Error(), err: err})
 		}
 	}
 
@@ -599,6 +666,7 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 	summary := installBatchSummary{
 		InstalledSkills: make([]string, 0, len(results)),
 		FailedSkills:    make([]string, 0, len(results)),
+		Err:             batchErr,
 	}
 	for _, r := range results {
 		switch {
@@ -639,6 +707,23 @@ func repoLabelFromSource(source *install.Source) string {
 	return norm
 }
 
+// newMetadataBatch is replaced in tests.
+var newMetadataBatch = install.NewMetadataBatch
+
+// printNotAttempted lists the items a stopped batch never started. There can be
+// hundreds, so only the first ones are named; --json names them all.
+func printNotAttempted(names []string, kind string) {
+	const limit = 10
+	if len(names) == 0 {
+		return
+	}
+	list := strings.Join(names[:min(limit, len(names))], ", ")
+	if len(names) > limit {
+		list += fmt.Sprintf(", +%d more", len(names)-limit)
+	}
+	ui.Warning("%s not attempted: %s", plural(len(names), kind), list)
+}
+
 // displayInstallResults shows the final install results.
 // repoLabel is used in the Skipped section header (e.g. "owner/repo").
 func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, auditVerbose bool, repoLabel string) {
@@ -669,7 +754,12 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 	// Show failures first with details
 	if failed > 0 {
 		var blockedFailures, otherFailures []skillInstallResult
+		var notAttempted []string
 		for _, r := range failures {
+			if errors.Is(r.err, install.ErrNotAttempted) {
+				notAttempted = append(notAttempted, r.skill.Name)
+				continue
+			}
 			if r.err != nil && errors.Is(r.err, audit.ErrBlocked) {
 				blockedFailures = append(blockedFailures, r)
 				continue
@@ -719,6 +809,7 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 			}
 			ui.StepFail(r.skill.Name, msg)
 		}
+		printNotAttempted(notAttempted, "skill")
 	}
 
 	// Show skipped (same-repo) — grouped by directory with repo label
@@ -1098,7 +1189,7 @@ func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.Insta
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
+		return configSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
@@ -1120,7 +1211,7 @@ func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.Insta
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
-	return allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+	return configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // renderSkillMeta prints the skill's description and license; the Install
@@ -1136,6 +1227,9 @@ func renderSkillMeta(skill install.SkillInfo) {
 
 // sourceLabel is an install source for display, with the home folder as ~.
 func sourceLabel(raw string) string {
+	if command, ok := install.SourceCommand(raw); ok {
+		return command
+	}
 	if rest, ok := strings.CutPrefix(raw, "file://"); ok {
 		return "file://" + utils.FoldHomePath(rest)
 	}
@@ -1194,6 +1288,12 @@ func truncateDesc(s string, max int) string {
 func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
 	agentOpts := opts
 	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	agentOpts.SourceFollow = nil
+	if opts.Into != "" {
+		if err := validate.AgentGroup(opts.Into); err != nil {
+			return "", agentOpts, fmt.Errorf("invalid agent group: %w", err)
+		}
+	}
 	var err error
 	if opts.DryRun && opts.Into != "" {
 		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)
@@ -1268,6 +1368,9 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
+		if batchSummary.Err != nil {
+			return logSummary, batchSummary.Err
+		}
 		return logSummary, agentsFailedError(batchSummary.Failures)
 	}
 
@@ -1294,6 +1397,9 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 	logSummary.SkillCount = len(logSummary.InstalledSkills)
+	if batchSummary.Err != nil {
+		return logSummary, batchSummary.Err
+	}
 	return logSummary, agentsFailedError(batchSummary.Failures)
 }
 
@@ -1326,12 +1432,34 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	if err != nil {
 		return err
 	}
+	var pending []string
+	saved := func() {
+		for _, name := range pending {
+			ui.StepDone(name, "installed")
+		}
+		summary.InstalledSkills = append(summary.InstalledSkills, pending...)
+		pending = nil
+	}
+	batch := newMetadataBatch(agentOpts.SourceDir, install.MetadataBatchOptions{
+		CatchSignals: !opts.DryRun,
+		OnFlush:      saved,
+	})
+	defer func() { _ = batch.Close() }()
+	agentOpts = batch.InstallOptions(agentOpts)
 	ui.Section("Agents")
 	var failures []install.SkillFailure
+	attempted := 0
 	for _, agent := range selected {
+		if batch.Halted() {
+			break
+		}
 		spinner := ui.StartSpinner(fmt.Sprintf("Installing agent %s...", agent.Name))
 		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, agentOpts)
 		spinner.Stop()
+		if errors.Is(err, install.ErrNotAttempted) {
+			break // the batch stopped during its audit
+		}
+		attempted++
 		switch {
 		case err != nil:
 			ui.StepFail(agent.Name, err.Error())
@@ -1344,10 +1472,24 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 			summary.planAgents(discovery.Source, []install.AgentInfo{agent})
 			ui.Row(ui.MarkNone, agent.Name, "would install", ui.RowWidth(agent.Name))
 		default:
-			ui.StepDone(agent.Name, "installed")
-			summary.InstalledSkills = append(summary.InstalledSkills, agent.Name)
+			pending = append(pending, agent.Name)
+			_ = batch.FlushIfFull()
 		}
 	}
+	if err := batch.Close(); err != nil {
+		for _, name := range pending {
+			ui.StepFail(name, err.Error())
+			summary.FailedSkills = append(summary.FailedSkills, name)
+		}
+		var left []string
+		for _, agent := range selected[attempted:] {
+			left = append(left, agent.Name)
+		}
+		printNotAttempted(left, "agent")
+		summary.FailedSkills = append(summary.FailedSkills, left...)
+		return errors.Join(agentsFailedError(failures), err)
+	}
+	saved()
 	return agentsFailedError(failures)
 }
 
@@ -1372,7 +1514,22 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 		installSpinner = ui.StartSpinnerWithSteps("Installing...", len(selected))
 	}
 
+	agentsRoot := opts.SourceDir
+	if agentsRoot == "" && opts.Into == "" {
+		agentsRoot = agentsDir
+	}
+	saved := 0
+	batch := newMetadataBatch(agentsRoot, install.MetadataBatchOptions{
+		CatchSignals: !opts.DryRun,
+		OnFlush:      func() { saved = len(results) },
+	})
+	defer func() { _ = batch.Close() }()
+	batchOpts := batch.InstallOptions(opts)
+
 	for i, agent := range selected {
+		if batch.Halted() {
+			break
+		}
 		if installSpinner != nil {
 			installSpinner.NextStep(fmt.Sprintf("Installing %s...", agent.Name))
 			if i == 0 {
@@ -1383,7 +1540,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 			progressBar.UpdateTitle(fmt.Sprintf("Installing %s", agent.Name))
 		}
 
-		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, opts)
+		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, batchOpts)
 		if err != nil {
 			results = append(results, agentInstallResult{agent: agent, message: err.Error(), err: err})
 		} else if result.Action == "skipped" {
@@ -1395,6 +1552,23 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 		if progressBar != nil {
 			progressBar.Increment()
 		}
+		_ = batch.FlushIfFull()
+	}
+
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Preserve earlier flushes, skipped items and individual errors.
+		for i := saved; i < len(results); i++ {
+			if results[i].success {
+				results[i].success = false
+				results[i].message = batchErr.Error()
+				results[i].err = batchErr
+			}
+		}
+		err := install.NotAttempted(batchErr)
+		for _, agent := range selected[len(results):] {
+			results = append(results, agentInstallResult{agent: agent, message: err.Error(), err: err})
+		}
 	}
 
 	if progressBar != nil {
@@ -1403,7 +1577,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 
 	displayAgentInstallResults(results, installSpinner)
 
-	summary := installBatchSummary{}
+	summary := installBatchSummary{Err: batchErr}
 	for _, r := range results {
 		if r.success {
 			summary.InstalledSkills = append(summary.InstalledSkills, r.agent.Name)
@@ -1439,11 +1613,16 @@ func displayAgentInstallResults(results []agentInstallResult, spinner *ui.Spinne
 
 	if failed > 0 {
 		ui.SectionLabel("Failed")
+		var notAttempted []string
 		for _, r := range results {
-			if !r.success && !r.skipped {
+			switch {
+			case errors.Is(r.err, install.ErrNotAttempted):
+				notAttempted = append(notAttempted, r.agent.Name)
+			case !r.success && !r.skipped:
 				ui.StepFail(r.agent.Name, r.message)
 			}
 		}
+		printNotAttempted(notAttempted, "agent")
 	}
 	if skippedCount > 0 {
 		ui.SectionLabel("Skipped")

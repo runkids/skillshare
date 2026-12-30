@@ -44,6 +44,12 @@ describe('importLines', () => {
   it('ignores @ mentions inside prose', () => {
     expect(importLines('Ask @someone before merging.')).toEqual([]);
   });
+
+  it('accepts a path whose spaces are escaped', () => {
+    expect(importLines('@/h/Mobile\\ Documents/AGENTS.md\n@/h/Mobile Documents/AGENTS.md')).toEqual(
+      [1],
+    );
+  });
 });
 
 describe('lineRanges', () => {
@@ -467,6 +473,16 @@ describe('previewParts', () => {
       imports: ['personal'],
       after: '\n# Mine\n',
     });
+  });
+
+  it('restores the escaped spaces of an import path', () => {
+    const block = (path: string) =>
+      `<!-- skillshare:instructions:begin -->\n@${path}\n<!-- skillshare:instructions:end -->\n`;
+    const { imports } = previewParts(block('/h/Mobile\\ Documents/personal/AGENTS.md'), []);
+    expect(imports).toEqual(['/h/Mobile Documents/personal/AGENTS.md']);
+    expect(previewParts(block('/h/personal/My\\ rules.md'), ['personal']).imports).toEqual([
+      'personal',
+    ]);
   });
 
   it('drops HTML comments that Markdown would show as text', () => {

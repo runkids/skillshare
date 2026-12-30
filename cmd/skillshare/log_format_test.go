@@ -509,3 +509,13 @@ func TestFormatAuditRulesLog_ShowsActionTargetSeverityAndScope(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectLogShowsSkillsSwitch(t *testing.T) {
+	// The dashboard's per-project skills switch (#2199).
+	detail := formatProjectLogDetail(map[string]any{
+		"action": "turn-off", "roots": []any{"~/work/app", "~/work/web"}, "skills": float64(3), "scope": "ui",
+	})
+	if want := "turn-off, projects=~/work/app, ~/work/web, skills=3, scope=ui"; detail != want {
+		t.Errorf("got %q, want %q", detail, want)
+	}
+}

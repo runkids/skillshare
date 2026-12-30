@@ -191,7 +191,7 @@ projects:
 - Shows up in `sync`/`status`/`diff` as `<name>@<target>` (e.g. `shop-web@claude`). Tools sharing a folder (`.agents/skills`) are one target.
 - A missing folder is skipped with a warning, never recreated.
 - With agents on, a tool with no project agents folder (e.g. `codex`) gets none; when no tool of the project has one, `project add`/`edit`/`sync` warn `No agents folder: <tools>`.
-- `skillshare target` and `collect` ignore these; use `skillshare project` or the dashboard's Projects page.
+- `skillshare target` and `collect` ignore these; use `skillshare project` or the dashboard's Projects page. The Skills page's **Set targets** menu also switches skills on or off per project.
 - MCP for the same folders lives under `mcp.projects` (see [mcp.md](mcp.md)).
 
 ### Manage projects with `project`
@@ -202,6 +202,7 @@ skillshare project show shop-web --json
 skillshare project add ~/work/shop-web --target claude,codex --skills-mode copy --agents --dry-run
 skillshare project add ~/work/shop-web --target claude,codex --skills-mode copy --agents --sync
 skillshare project edit shop-web --skills-include 'frontend-*' --skills-exclude=
+skillshare project edit shop-web --add-exclude legacy-review   # keeps the other patterns
 skillshare project edit shop-web --name= --skills-mode= --skills-naming=
 skillshare project sync shop-web --json
 skillshare project remove shop-web --dry-run --json
@@ -221,7 +222,11 @@ root explicitly. Ambiguous name/root matches fail instead of choosing one.
 
 Edit changes only supplied settings. `--target`, `--skills-include`, `--skills-exclude`,
 `--agents-include`, and `--agents-exclude` replace their lists; repeat filter flags for
-multiple patterns, use an empty value to clear. `--skills` / `--no-skills` and
+multiple patterns, use an empty value to clear. To change single patterns and keep the rest, use
+`--add-include` / `--add-exclude` / `--remove-include` / `--remove-exclude` (skills) or
+`--add-agent-include` and so on (agents), as with `target`: edit only, never together with the
+replacing flag for the same list, and only while that resource is on and not in symlink mode
+(they never turn it on). Removing the last include pattern syncs every skill again. `--skills` / `--no-skills` and
 `--agents` / `--no-agents` toggle resources. Any resource setting turns on that resource
 when it is omitted from the project. Enabling an existing resource keeps its settings.
 `--skills-mode` / `--agents-mode` accept merge, symlink or copy; an empty value inherits.

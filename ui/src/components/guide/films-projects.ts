@@ -1,12 +1,13 @@
 import {
   Anchor,
   Bot,
+  Check,
   FileText,
   Folder,
   FolderGit2,
-  FolderPlus,
   Folders,
   Globe,
+  ListChecks,
   Monitor,
   PackageOpen,
   Plug,
@@ -15,7 +16,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { file, hook, leave, plug, project, skill, thenSync } from './kit';
-import { button, holder, row, sheet, swap, type Story } from './story';
+import { button, holder, row, sheet, type Row, type Story } from './story';
 
 /*
  * A project is a folder one can look into, and what it gets are cards that land in it. Each clip
@@ -187,10 +188,51 @@ export const projectPick: Story = {
   look: { 0: '' },
 };
 
+/** One switch on the Skills page takes a skill out of every project. */
+const notWanted = (): Row => ({
+  says: [
+    { text: 'figma', icon: Puzzle, until: 5 },
+    { text: 'figma', icon: Puzzle, from: 5, until: 7, tone: 'struck' },
+  ],
+});
+export const projectSwitch: Story = {
+  beats: [2200, 1300, 500, 1000, 500, 1100, 500, 2400, 1500],
+  says: [0, 1, 7],
+  gap: 190,
+  cols: [
+    [
+      sheet(
+        'menu',
+        'resources.setTargets',
+        [
+          skill('figma'),
+          row('resources.groupTargets.allProjects', {
+            icon: Folders,
+            words: true,
+            // Pressed at 2, but off only once that is confirmed.
+            control: { kind: 'switch', on: true, press: 2, turns: [2, 5] },
+          }),
+          ...['my-app', 'blog', 'shop'].map((name) =>
+            row(name, { icon: Folder, control: { kind: 'switch', on: true, turns: [5] } }),
+          ),
+        ],
+        { icon: ListChecks, w: 290 },
+      ),
+      button('stop', 'resources.groupTargets.stop', 4, { from: 3, ...thenSync(5, 6) }),
+    ],
+    [
+      project('app', 'my-app', [notWanted(), skill('pdf')], { tools: [{ id: 'claude' }] }),
+      project('blog', 'blog', [notWanted()], { tools: [{ id: 'claude' }] }),
+      project('shop', 'shop', [notWanted(), skill('pdf')], { tools: [{ id: 'claude' }] }),
+    ],
+  ],
+  look: { 0: '' },
+};
+
 /** What all projects have, and what only this one has. */
 export const projectMcp: Story = {
-  beats: [800, 2800, 1500, 2600, 1600],
-  says: [0, 2],
+  beats: [800, 2600, 1300, 900, 500, 900, 500, 2400, 1500],
+  says: [0, 2, 7],
   gap: 200,
   cols: [
     [
@@ -203,6 +245,7 @@ export const projectMcp: Story = {
         [plug('postgres', { end: 'MCP' }), hook('./lint.sh', { end: 'Hook' })],
         { from: 2 },
       ),
+      button('go', 'common.save', 4, { from: 3, ...thenSync(5, 6) }),
     ],
     [
       sheet(
@@ -210,8 +253,8 @@ export const projectMcp: Story = {
         'Claude',
         [
           plug('github', { from: 1, wait: 0.9 }),
-          plug('postgres', { from: 3, wait: 0.9, tone: 'new' }),
-          hook('./lint.sh', { from: 3, wait: 1.05, tone: 'new' }),
+          plug('postgres', { from: 7, wait: 0.9, tone: 'new' }),
+          hook('./lint.sh', { from: 7, wait: 1.05, tone: 'new' }),
         ],
         { tool: 'claude', end: 'my-app', w: 290 },
       ),
@@ -225,8 +268,8 @@ export const projectMcp: Story = {
   flies: [
     { at: 1, from: 'all.0', to: 'in.0', text: 'github', icon: Plug },
     { at: 1, from: 'all.0', to: 'out.0', text: 'github', icon: Plug, wait: 0.15 },
-    { at: 3, from: 'own.0', to: 'in.1', text: 'postgres', icon: Plug },
-    { at: 3, from: 'own.1', to: 'in.2', text: './lint.sh', icon: Anchor, wait: 0.15 },
+    { at: 7, from: 'own.0', to: 'in.1', text: 'postgres', icon: Plug },
+    { at: 7, from: 'own.1', to: 'in.2', text: './lint.sh', icon: Anchor, wait: 0.15 },
   ],
   look: { 0: '' },
 };
@@ -307,21 +350,22 @@ export const gitExclude: Story = {
   look: { 0: 'app term', 2: '' },
 };
 
-/** The repo holds its whole setup, so whoever has the repo has it. */
-export const projectMode: Story = {
-  beats: [1000, 1500, 1300, 1700, 1900, 2500, 2300, 2200],
-  says: [0, 2, 4, 5, 6],
-  gap: 190,
+/** The setup is in the repo, so a teammate who clones it has it too, in another tool. */
+export const team: Story = {
+  beats: [2600, 1100, 1000, 1500, 1300, 1000, 1000, 1300, 2500, 1300, 1700, 1300, 2400, 1400],
+  says: [0, 1, 8, 9, 12],
+  gap: 150,
   cols: [
     [
       project(
         'mine',
         'my-app',
-        [...setup(3, 0.2), row('extras', { icon: FolderPlus, from: 3, wait: 0.65 })],
+        [file('config.yaml', { from: 2, wait: 0.5 }), skill('pdf', { from: 4, wait: 0.3 })],
         {
-          inner: { name: '.skillshare', rows: 4, from: 2 },
-          tools: [{ id: 'claude', from: 5 }],
-          w: 300,
+          inner: { name: '.skillshare', rows: 2, from: 2 },
+          tools: [{ id: 'claude' }],
+          ticked: 5,
+          w: 340,
         },
       ),
       sheet(
@@ -329,47 +373,51 @@ export const projectMode: Story = {
         'my-app',
         [
           row('$ skillshare init -p', { from: 1, typed: true }),
+          row('claude, codex', { from: 2, icon: Check, tone: 'new' }),
+          row('$ skillshare install acme/pdf -p', { from: 3, typed: true }),
           row('$ skillshare sync --all', { from: 4, typed: true }),
+          row('$ git add .skillshare', { from: 6, typed: true }),
+          row('$ git commit && git push', { from: 7, typed: true }),
         ],
-        { icon: Terminal, dark: true, w: 300 },
+        { icon: Terminal, dark: true, w: 340 },
       ),
     ],
     [
       project(
         'mate',
         'my-app',
-        [...setup(5, 0.9), row('extras', { icon: FolderPlus, from: 5, wait: 1.35 })],
+        [file('config.yaml', { from: 8, wait: 0.9 }), skill('pdf', { from: 10, wait: 0.3 })],
         {
-          inner: { name: '.skillshare', rows: 4, from: 5 },
-          tools: [{ id: 'claude', from: 7 }],
+          inner: { name: '.skillshare', rows: 2, from: 8 },
+          tools: [{ id: 'codex' }],
+          ticked: 12,
           w: 300,
-          from: 5,
         },
       ),
       sheet(
         'term2',
         'my-app',
         [
-          row('$ skillshare install -p', { from: 6, typed: true }),
-          row('$ skillshare sync --all', { from: 6, wait: 1.1, typed: true }),
+          row('$ skillshare install -p', { from: 9, typed: true }),
+          row('$ skillshare sync --all', { from: 11, typed: true }),
         ],
-        { icon: Terminal, dark: true, w: 300, from: 5 },
+        { icon: Terminal, dark: true, w: 300 },
       ),
     ],
   ],
   frames: [
     { name: 'gitSync.demo.here', icon: Monitor, around: 'mine term' },
-    { name: 'guide.demo.teammate', icon: Monitor, around: 'mate term2', from: 5 },
+    { name: 'guide.demo.teammate', icon: Monitor, around: 'mate term2' },
   ],
-  flies: [{ at: 5, from: 'mine', to: 'mate', text: 'git clone', icon: FolderGit2 }],
-  look: { 0: 'gitSync.demo.here', 5: '' },
-  lookTall: { 0: 'gitSync.demo.here', 5: 'guide.demo.teammate' },
+  flies: [{ at: 8, from: 'mine', to: 'mate', text: 'git clone', icon: FolderGit2 }],
+  look: { 0: '', 1: 'gitSync.demo.here', 8: '' },
+  lookTall: { 0: '', 1: 'gitSync.demo.here', 8: 'guide.demo.teammate' },
 };
 
 /** What the settings of a repo say, and what a sync makes of them. */
 export const projectConfig: Story = {
   beats: [2200, 1200, 1700, 900, 900, 1700, 1300, 1900, 2900, 1500],
-  says: [0, 1, 3, 6, 9],
+  says: [0, 1, 6, 9],
   gap: 200,
   cols: [
     [
@@ -416,58 +464,4 @@ export const projectConfig: Story = {
     { at: 8, from: 'yaml.4', to: 'claude.3', text: 'review-kit', icon: PackageOpen, wait: 0.45 },
   ],
   look: { 0: 'yaml', 6: '' },
-};
-
-/** A teammate's clone has the list; one press fetches what is missing, and both are the same. */
-export const teammate: Story = {
-  beats: [1000, 2200, 1700, 1200, 500, 2000, 900, 500, 1900, 1400],
-  says: [0, 2, 3, 6],
-  gap: 190,
-  cols: [
-    [
-      project('mine', 'my-app', [file('config.yaml'), skill('deploy'), skill('pdf')], {
-        inner: { name: '.skillshare', rows: 3 },
-        tools: [{ id: 'claude' }],
-        w: 300,
-      }),
-    ],
-    [
-      project(
-        'mate',
-        'my-app',
-        [
-          file('config.yaml', { from: 1, wait: 0.9 }),
-          skill('deploy', { from: 1, wait: 1.05 }),
-          swap(
-            {
-              text: 'pdf',
-              icon: Puzzle,
-              from: 2,
-              until: 5,
-              tone: 'dim',
-              end: 'guide.demo.missing',
-              endTone: 'warn',
-            },
-            { text: 'pdf', icon: Puzzle, from: 5, wait: 0.9 },
-          ),
-        ],
-        {
-          inner: { name: '.skillshare', rows: 3, from: 1 },
-          tools: [{ id: 'claude', from: 8 }],
-          w: 300,
-          from: 1,
-        },
-      ),
-      button('go', 'install.fromConfig.install', 4, { from: 3, ...thenSync(6, 7) }),
-    ],
-  ],
-  frames: [
-    { name: 'gitSync.demo.here', icon: Monitor, around: 'mine' },
-    { name: 'guide.demo.teammate', icon: Monitor, around: 'mate go', from: 1 },
-  ],
-  flies: [
-    { at: 1, from: 'mine', to: 'mate', text: 'git clone', icon: FolderGit2 },
-    { at: 5, from: 'go', to: 'mate.2', text: 'pdf', icon: Puzzle },
-  ],
-  look: { 0: '' },
 };

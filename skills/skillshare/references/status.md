@@ -70,6 +70,8 @@ skillshare search <query> -n 10     # Limit results (default: 20)
 
 **Requires:** GitHub auth (`gh` CLI or `GITHUB_TOKEN` env var).
 
+A result (or a `--hub` entry without `skill`) that is a whole repository or ZIP with several skills opens a second picker for which to install. Without a terminal, use `skillshare install <source> -s <names>` instead.
+
 **Query examples:**
 - `react performance` - Performance optimization
 - `pr review` - Code review skills

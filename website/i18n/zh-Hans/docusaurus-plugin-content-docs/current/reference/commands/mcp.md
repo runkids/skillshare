@@ -496,8 +496,7 @@ OpenCode 2 会用同名的 project 条目整个取代 global 服务器，并丢�
 Claude Code 会从某个作用域整体取用一个 server 条目，绝不会合并字段，因此
 在 `.mcp.json` 中的开关会替换该 server，而不是将其关闭。它把
 自己按项目区分的关闭列表保存在 `~/.claude.json` 中，也就是 `/mcp` 面板所编辑的那个列表。
-Skillshare 会在该项目的绝对路径下把名称添加到那里，而不会向
-`.mcp.json` 写入任何内容。
+Skillshare 解析符号链接后，使用主仓库根目录作为键来添加名称，不会写入 `.mcp.json`。即使在子目录或关联的 worktree 中执行，也会为整个仓库和所有 worktree 禁用该服务器。
 
 ```bash
 skillshare mcp add company-docs --disabled --target claude
@@ -998,6 +997,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `sha256` 摘要和大小。你自己机器上的 Agent 已经通过 `sync` 获得 skill；
 再把它们连接到 `mcp serve`，每个 skill 就会出现两次。
 
+受跟踪仓库的顶层技能是例外。仓库文件夹名称开头的 `_` 不能用在技能名称中，因此 URI 会多一层技能名称，例如 `skill://_rodboev-pr/pr/SKILL.md`。嵌套技能沿用原始路径。如果 `pr/` 也有技能，该技能会保留这个地址，顶层技能则会跳过。
+
 `resources/list` 列出所提供 `SKILL.md` 的 frontmatter 名称和描述。
 `directoryRead: true` 让 client 通过 `resources/directory/read`（`uri`、可选 `cursor`）
 浏览 skill 根目录（例如 `skill://_team/tools/pdf`）及其子目录；响应的 `resources` 只含直接子项，包括 MIME 类型为
@@ -1006,7 +1007,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 并使用与 skills 相同的选择和刷新规则。
 
 大多数 Agent 尚不支持 Skills extension（见下文），因此这个 server 还提供两个工具：
-`list_skills` 列出名称、描述和 URI（`query` 可缩小范围；一次最多列出 200 个），
+`list_skills` 列出名称、描述和 URI（`query` 可缩小范围，`group` 可按分组或 `skill://` URI 前缀筛选，`limit` 和 `offset` 可分页并显示匹配总数，默认每页最多 200 条），
 `read_skill` 读取某个 skill 的 `SKILL.md` 或其他文件，读取 `SKILL.md` 时还会列出该 skill 的
 其他文件。任何使用 MCP 工具的 Agent 都能以这种方式读取 skill，包括通过会转发工具的 gateway。
 声明了 Skills extension 的 client 会以原生方式加载 skill，不会得到这两个工具，因此不会看到
@@ -1018,7 +1019,7 @@ gateway 调用它们时不会请求确认。通过工具读取的内容对 Agent
   skill 始终来自 source。关闭了 skills 的 target 会报错。
 - **跳过的 skill。** 以下情况的 skill 会被跳过，并在 stderr 上给出 warning：其 `SKILL.md`
   是链接或不以 frontmatter 开头；其 `name` 违反 Agent Skills 命名规则或与目录名不同
-  （例如在 `install --name` 之后）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
+  （例如在 `install --name` 之后，上述受跟踪仓库的顶层技能除外）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
   超过 500 个字符；文件超过 512 个或总大小超过 16 MiB；或者它包含一个不会被提供的嵌套 skill。
   `skillshare mcp serve --check` 会使用相同的选择标志列出这些 skill 及原因，然后退出，不提供服务。
 - **变更。** source 最多每 5 秒重新读取一次，因此 `install`、`update`、`enable` 和
@@ -1109,7 +1110,7 @@ mcp:
   `update` 会覆盖这些更改。
 - **`conflict`**：文件在被读取或预览之后发生了变化。请重新读取。
 - **`invalid`**：使用新内容后该 skill 无法通过验证，或文件不是 UTF-8 文本。
-- **`audit_blocked`**：使用新内容后该 skill 存在达到或超过 `audit.block_threshold` 的发现，或审计无法运行。
+- **`audit_blocked`**：使用新内容后该 skill 存在达到或超过 `install` 所用阻止阈值的发现，或审计无法运行。
   与 `install` 一样，通过 `install --force` 接受的发现不会阻止编辑。每个发现都会标记为新增或已有，
   按规则和匹配的行而不是行号来匹配，因此你可以看到这次编辑新增了什么。
 - **`expired`**：预览已超过 `preview_ttl`、已被应用，或 server 已重启。

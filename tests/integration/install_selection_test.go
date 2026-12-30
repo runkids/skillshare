@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -358,5 +360,33 @@ func TestInstall_SkillFlag_BlockedSkillIsReportedAndAgentsInstall(t *testing.T) 
 	}
 	if !sb.FileExists(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "helper.md")) {
 		t.Error("helper should be installed although the skill was blocked")
+	}
+}
+
+// Two skills with one name install into one folder. The second must not replace
+// the first with --force, nor be told to use it (#1575).
+func TestInstall_SharedNameKeepsTheFirst(t *testing.T) {
+	for _, args := range [][]string{{"--all"}, {"--all", "--force"}, {"-s", "li*", "--force"}, {"-s", "a/lint,b/lint", "--force"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
+			repo := createMultiSkillGitRepo(t, sb, "shared-repo", []string{"a/lint", "b/lint", "pdf"})
+			source := "file://" + repo
+
+			result := sb.RunCLI(append([]string{"install", source}, args...)...)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "a/lint is installed. To add this one too, install it with -s b/lint --name <new-name>")
+			if entry := install.LoadMetadataOrNew(sb.SourcePath).GetExact("lint"); entry == nil || entry.Subdir != "a/lint" {
+				t.Errorf("record = %+v, want a/lint", entry)
+			}
+			again := sb.RunCLI(append([]string{"install", source}, args...)...)
+			again.AssertAnyOutputContains(t, "a/lint is installed. To add this one too")
+
+			sb.RunCLI("install", source, "-s", "b/lint", "--name", "lint-b").AssertSuccess(t)
+			if entry := install.LoadMetadataOrNew(sb.SourcePath).GetExact("lint-b"); entry == nil || entry.Subdir != "b/lint" {
+				t.Errorf("record = %+v, want b/lint", entry)
+			}
+		})
 	}
 }

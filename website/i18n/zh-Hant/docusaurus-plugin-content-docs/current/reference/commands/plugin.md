@@ -149,7 +149,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 ### Audit {#unpack-audit}
 
-每個 skill 在寫入前都會經過 audit。只要有 finding 達到或超過封鎖門檻，整個 unpack（或 update）會在寫入任何內容之前停止。門檻取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否則取設定中的 `audit.block_threshold`，再否則取預設值。`--accept-audit` 會繼續執行，並把這些 finding 記錄為對所檢視的 commit 已接受，之後的 update 不會再因它們停下。`--skip-audit` 會略過掃描。兩者是不同的旗標：接受會留下紀錄，略過不會。
+每個 skill 在寫入前都會經過 audit。只要有 finding 達到或超過封鎖門檻，整個 unpack（或 update）會在寫入任何內容之前停止。門檻取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否則與 `install` 相同：先取 `audit.block_threshold`，再取 `audit.profile` 對應的等級，最後取預設值。專案中未設定的項目取自全域設定。`--accept-audit` 會繼續執行，並把這些 finding 記錄為對所檢視的 commit 已接受，之後的 update 不會再因它們停下。`--skip-audit` 會略過掃描。兩者是不同的旗標：接受會留下紀錄，略過不會。
 
 ### 範圍與 `bundles` 紀錄 {#unpack-bundles}
 
@@ -171,7 +171,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新 |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新。受管理的外掛內容有變、版本相同或留空時，以 `--keep-data` 重裝。已停用的外掛會略過，CLI 不支援此旗標時會阻止重裝。 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins 根目錄 manifest 或 Claude manifest | Yes | No | 重新整理已審閱的來源後再次 add，僅限在 Codex 中為啟用狀態 |
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
@@ -539,7 +539,7 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
   再匯入。以指令為基礎的 source 不會自動核准。
 - 完整的 source 快照會保留 plugin 腳本、資產，以及安全的相對 symlink（包含
   `AGENTS.md → CLAUDE.md`）。絕對路徑、逃逸路徑、懸空、循環，以及參照 `.git` 的連結與特殊檔案
-  都會被拒絕；source 上限為 20,000 個檔案與 100 MiB。
+  都會被拒絕；source 上限為 20,000 個檔案與 100 MiB。 若市集超過上限，只複製目錄清單、選取的外掛資料夾與連結所需的檔案。單一套件與所有選取項目的總和都必須符合上限。
 - 原生安裝不代表已在執行期啟用。請重新啟動/重新載入該 Agent，並在該 Agent 中完成驗證或
   hook 信任。
 - Codex 會從 `PATH` 執行 `codex`。不在 `PATH` 上時，Skillshare 會依序嘗試 Homebrew 的
@@ -549,6 +549,7 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
 - 此 adapter 不提供 Codex 原生的專案安裝。全域 Codex 安裝的 sync 選擇仍然可用。
 - Codex 沒有 update 指令，因此更新會以重新整理後的快照再次 add 該 plugin。add 一定會啟用它，所以在 Codex 中被停用的 plugin 會被略過。匯入的 Codex plugin 會以 `codex plugin marketplace upgrade NAME` 更新，這會重新安裝 Codex 從該 marketplace 安裝的所有 plugin，Codex 啟動時也會這麼做。
 - 更新會回報失敗的 target 及其原因，同時繼續處理正常的 target；有意略過的目標仍待後續 sync 處理。預演會輸出完整計畫，失敗時以非零狀態結束；隔離的失敗在 JSON 中包含 `failed: true`。
+- 更新匯入的 Claude plugin 時，Skillshare 會先重新整理 marketplace。如果安裝的版本沒變，結果會顯示 `unchanged`。
 - 匯入的 plugin 會保留其原始的 marketplace 身分。對於沒有 source 的匯入 plugin，`check` 無法
   推斷是否有新版本可用，但 Pi 的 npm 套件會向 npm 檢查。若匯入的 Claude 或 Codex plugin 的原生 marketplace 已經不在，
   sync 和 update 會略過該 target 並說明原因。新機器即使有同名 marketplace，仍需要明確在本機匯入，除非 binding 宣告了 [native ID](#native-ids)。請在 Agent 中恢復該 marketplace，或移除該

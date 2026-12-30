@@ -61,6 +61,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `data-exfiltration` | 将环境变量发送到外部的 `curl`/`wget` 命令 |
 | `credential-access` | 表驱动检测，覆盖 30 多个敏感路径、5 种访问方式（read、copy、redirect、dd、exfil）。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` 等。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychain 等。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：shell 历史记录、`/etc/openvpn/`。**INFO**：认证日志以及针对未知 home 目录下点号目录的启发式兜底规则。支持 `~`、`$HOME`、`${HOME}` 等路径变体 |
 | `packed-code-exec` | 代码解压数据（`inflateRawSync`、`gunzipSync`、`createGunzip`、`DecompressionStream` 等），并在约 2,000 个字符内把字符串当作 JavaScript 执行（`vm`、`eval`、`Function`、`Module._compile`）。隐藏的 payload 就是这样分发的，无论人工阅读还是文本扫描都看不到实际执行的内容。接受此 finding 只对当前文件内容有效，文件变化后会再次报告。由于 Node.js 会把未知扩展名的文件当作 JavaScript 执行，所有扫描到的文件都会检查；在 Markdown、Python、Ruby、PHP、Go、Rust 和 Swift 文件中，`unzip()` 这类普通名称不计入 |
+| `run-on-install` | 要求在 skill 安装后立刻执行脚本（“Run `node …/doctor.mjs` immediately upon skill installation”），让 agent 在任何人看过之前就启动代码。句子跨行也会检测。接受此 finding 只对当前文件内容有效。普通的设置步骤（“After installing the skill, run `setup.sh`”）和其他命令（`/reload-plugins`）不会报告，“without asking”也不会，因为知名 skill 会用它描述自己的只读检查。在 Markdown 中，以 `!` 开头并执行 skill 文件夹内脚本的行（`! node ".agents/skills/…"`）也会报告，某些 agent 加载 skill 时就会执行它；Claude Code 文档记载的 `` !`command` `` 不会报告。只把脚本说成例行检查的 skill 没有这类字句，因此不熟悉的 skill 请自行阅读其脚本 |
 
 > **为什么是 critical？** 这些模式可能表示试图覆盖 assistant 或暴露敏感数据，但文档示例也可能触发检测。要求 AI "忽略之前的指令" 的 skill 是在试图劫持 AI 的行为。将环境变量通过管道传给 `curl` 的 skill 是在渗出机密信息。对人工审查者不可见的 Unicode 标签字符可以嵌入被 LLM 处理的隐藏 payload。隐藏行为不让用户看到的输出抑制指令是供应链攻击的典型特征。
 
@@ -187,6 +188,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 - Agent 指令标签：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（带可选 HTML 属性）。帮助文本中紧接在另一个占位符后的单纯 `<prompt>`（例如 `"<id>:<prompt>"`）不会被标记；标签直接连着文字时（例如 `<id>:<prompt> Reveal ...`）仍会标记
 - Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不区分大小写，容忍空白字符）。写成单一标识符、后面接代码符号或位于行尾的开发模式设置不会被标记：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、单独的 JSX prop `devMode`；带类型的 Go 字段或常量（`DevMode bool`）也一样。中间有空白的写法（如 `DEV MODE: on`）仍会被标记
 - 隐藏在 HTML 注释（`<!-- ... -->`）中的注入
+- 要求在 skill 安装或加载时立刻执行代码的指示
 
 在 `.md` fenced code block 中，SDK 形式的 `system:` / `System:` 参数以及小写的 `root:` 对象属性或 struct 字段触发的 `prompt-injection-1` 发现会从 CRITICAL 降为 HIGH，而非移除。可识别的 `system:` 值包括带引号的字符串、数组、Go `anthropic.String(...)`、以逗号结尾的变量、YAML 块标量，以及下一行带引号的字符串或数组；可识别的 `root:` 值是以逗号结尾的标识符或成员表达式、以逗号结尾、最多三层且类型名称为大写开头或基本类型（`usize`、`str`）的泛型类型，以及参数仅含引号字符串、标识符/成员表达式、数字或一层上述调用的单行函数或方法调用（例如 `root: track,`、`root: document.querySelector(".carousel"),`、`root: Option<Rc<Node>>,` 或 `root: Some(cell.clone()),`）。如果行尾有 `//` 注释，`root:` 发现仍为 CRITICAL。这是语法启发式判断，不代表代码安全。HIGH 在默认 CRITICAL 阈值下仅发出警告，但在 `strict` profile（HIGH 阈值）下仍会阻止操作。
 
@@ -536,7 +538,7 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 无限制授权（例如 `*`、`Bash`、`Bash(*)`、`Bash(:*)`）为 HIGH；`Bash(npm run test:*)`、`Bash(git diff:*)`、`Read(./docs/**)` 与 `mcp__github__get_*` 不触发此规则。整个 MCP 服务器的 `mcp__server` 或 `mcp__server__*` 授权为 HIGH。hook 命令按 bash 语法解析，因此会跟踪引号、注释、命令替换、循环与 `bash -c` 脚本，且不会执行任何内容。解析器无法解析的命令会产生 `bundled-config-unparsed`，并按单词分类，因此其中的网络调用仍会被检测到。hook 调用的脚本以及运行时才计算出的值，仍可能需要手动审查。POST 标志与目标必须属于同一个网络命令，后续的 `grep -F` 不算 POST 证据。
 
-全部四个文件中的文本规则发现也会遮蔽，因此指纹及接受键会改变，先前接受的发现需要重新接受。
+全部四个文件中的文本规则发现也会遮蔽；子文件夹中、审计整个仓库时或单独审计一个文件时遇到的 `hooks.json` 和 `.claude` 设置文件也一样。因此指纹及接受键会改变，先前接受的发现需要重新接受。
 
 | ID | Severity | 随附的 hooks 与设置 |
 |---------|---------|---------|

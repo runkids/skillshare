@@ -32,6 +32,30 @@
     "note": "Compare agent target contents"
   },
   {
+    "file": "internal/install/command.go",
+    "function": "collectCommandSkills",
+    "callee": "os.ReadDir",
+    "root": "skills",
+    "reason": "skill-dir",
+    "note": "List the skills a CLI wrote into a temporary home folder"
+  },
+  {
+    "file": "internal/install/placement.go",
+    "function": "folderShape",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Compare everything in one skill folder"
+  },
+  {
+    "file": "internal/install/placement.go",
+    "function": "spelledOnDisk",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "skill-dir",
+    "note": "Check the spelling of one install destination"
+  },
+  {
     "file": "internal/sync/file_diff.go",
     "function": "walkFiles",
     "callee": "filepath.Walk",
@@ -281,7 +305,7 @@
   },
   {
     "file": "cmd/skillshare/update_resolve.go",
-    "function": "resolveGroupUpdatable",
+    "function": "resolveGroupWithStore",
     "callee": "filepath.Walk",
     "root": "walkRoot",
     "reason": "skill-dir",
@@ -817,6 +841,14 @@
   },
   {
     "file": "internal/plugin/source.go",
+    "function": "hashPayload",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Resolve marketplace package links and count selected plugin entries before copying"
+  },
+  {
+    "file": "internal/plugin/source.go",
     "function": "hashTree",
     "callee": "filepath.WalkDir",
     "root": "root",
@@ -1057,7 +1089,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirStampWithIgnore",
+    "function": "dirStamp",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
@@ -1166,6 +1198,14 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Discover local skills in target"
+  },
+  {
+    "file": "internal/sync/pull.go",
+    "function": "(*localClassifier).localSkillsInEntry",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Scan real grouping directories inside a collect target, stopping at links and skills"
   },
   {
     "file": "internal/sync/source_folder.go",

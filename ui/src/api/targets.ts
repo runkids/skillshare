@@ -94,6 +94,13 @@ export const targetsApi = {
       names,
       exclude,
     }),
+  /** setTargetExclude for projects, named by their stored root: each has one list for all its tools. */
+  setProjectExclude: (projects: string[], names: string[], exclude: boolean) =>
+    http.post<{ success: boolean; kept?: Record<string, number> }>('/projects/exclude', {
+      projects,
+      names,
+      exclude,
+    }),
   /** What turning skills off would remove and keep, without writing anything. */
   skillsOffPreview: (name: string) =>
     http.get<SkillsOffPreview>(`/targets/${encodeURIComponent(name)}/skills-off-preview`),

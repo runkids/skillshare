@@ -151,6 +151,11 @@ type Candidate struct {
 	// catalogEntry keeps the component fields a Claude catalog entry defines itself, for the
 	// catalog Skillshare writes at install time (strict: false plugins have nothing else).
 	catalogEntry map[string]json.RawMessage
+	// digest, files and ignore describe this package's own payload, set only when the whole
+	// source is over the limits.
+	digest string
+	files  map[string]int64
+	ignore func(string) bool
 }
 
 // pathFor is the folder, relative to the source, that target installs from.
@@ -308,10 +313,16 @@ type Change struct {
 	// nativeShare records an import's native ID in shared config.
 	nativeShare string
 	// piRecordAfter records the entry Pi writes on install, which keeps another version's filters.
-	piRecordAfter   bool
+	piRecordAfter bool
+	// Compare imported updates with the live version, since Claude can update independently.
+	nativeBefore    string
 	Failed          bool   `json:"failed,omitempty"`
 	ompRefresh      bool   // the install of an OMP update's refresh, under a fresh cache identity
 	ompDependencies string // OMP cache folder whose missing npm dependencies a noop installs
+	// claudeReinstall uninstalls and reinstalls a Claude plugin whose source
+	// content changed without a version bump, since Claude's native update
+	// skips installations at the same version.
+	claudeReinstall bool
 	Name            string `json:"name"`
 	Target          string `json:"target"`
 	ID              string `json:"id"`

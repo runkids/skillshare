@@ -391,7 +391,7 @@ func TestWriteDiscoveredAgentMetadata_BlobHashWhereCheckLooks(t *testing.T) {
 			discovery := &DiscoveryResult{RepoPath: root, Source: source}
 			sourceDir := t.TempDir()
 			dest := filepath.Join(sourceDir, "a.md")
-			if err := writeDiscoveredAgentMetadata(discovery, AgentInfo{Name: "a", Path: "a.md"}, dest, agentFile, sourceDir); err != nil {
+			if err := writeDiscoveredAgentMetadata(discovery, AgentInfo{Name: "a", Path: "a.md"}, dest, agentFile, InstallOptions{SourceDir: sourceDir}); err != nil {
 				t.Fatal(err)
 			}
 			store, err := LoadMetadata(sourceDir)

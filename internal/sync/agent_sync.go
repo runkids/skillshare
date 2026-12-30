@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -312,14 +313,13 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, sourceDir, target
 			case copies.owns(name):
 				result.Linked = append(result.Linked, name)
 			case force:
-				// Already the source's content: taking it over needs no rewrite,
-				// only the record that lets later syncs update it.
-				if !dryRun {
-					copies.record(name)
-				}
 				result.Updated = append(result.Updated, name)
 			default:
 				result.Skipped = append(result.Skipped, name)
+				continue
+			}
+			if !dryRun {
+				copies.record(name, "")
 			}
 			continue
 		case !force && !copies.owns(name):
@@ -338,7 +338,7 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, sourceDir, target
 				os.Remove(targetPath)
 				return nil, fmt.Errorf("failed to copy %s: %w", name, err)
 			}
-			copies.record(name)
+			copies.record(name, "")
 		}
 		if exists {
 			result.Updated = append(result.Updated, name)
@@ -406,7 +406,7 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 		stem := strings.TrimSuffix(a.FlatName, filepath.Ext(a.FlatName))
 		stems[stem] = true
 		for key := range copies.m.Managed {
-			if used[key] || strings.TrimSuffix(key, filepath.Ext(key)) != stem {
+			if used[key] || copies.m.SourceDirs[key] != "" || strings.TrimSuffix(key, filepath.Ext(key)) != stem {
 				continue
 			}
 			rel := filepath.FromSlash(key)
@@ -420,6 +420,9 @@ func ExtensionOutputStatus(targetDir string, agents []resource.DiscoveredResourc
 		}
 	}
 	for key := range copies.m.Managed {
+		if copies.m.SourceDirs[key] != "" {
+			continue
+		}
 		if !stems[strings.TrimSuffix(key, filepath.Ext(key))] && copies.owns(filepath.FromSlash(key)) {
 			orphans = append(orphans, key)
 		}
@@ -643,7 +646,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 					os.Remove(targetPath)
 					return nil, fmt.Errorf("failed to write %s: %w", agent.FlatName, err)
 				}
-				copies.record(agent.FlatName)
+				copies.record(agent.FlatName, "")
 			}
 			result.Updated = append(result.Updated, agent.FlatName)
 			continue
@@ -654,7 +657,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 			tgtData, readErr := os.ReadFile(targetPath)
 			if readErr == nil && string(tgtData) == string(srcData) && !force {
 				if !dryRun {
-					copies.record(agent.FlatName) // adopts copies made before tracking
+					copies.record(agent.FlatName, "") // adopts copies made before tracking
 				}
 				result.Linked = append(result.Linked, agent.FlatName)
 				continue
@@ -668,7 +671,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 				if err := os.WriteFile(targetPath, srcData, 0644); err != nil {
 					return nil, fmt.Errorf("failed to write %s: %w", agent.FlatName, err)
 				}
-				copies.record(agent.FlatName)
+				copies.record(agent.FlatName, "")
 			}
 			result.Updated = append(result.Updated, agent.FlatName)
 		} else {
@@ -679,7 +682,7 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 					os.Remove(targetPath)
 					return nil, fmt.Errorf("failed to write %s: %w", agent.FlatName, err)
 				}
-				copies.record(agent.FlatName)
+				copies.record(agent.FlatName, "")
 			}
 			result.Linked = append(result.Linked, agent.FlatName)
 		}
@@ -756,7 +759,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 		}
 		existing, readErr := os.ReadFile(tgtFile)
 		if readErr == nil && bytes.Equal(existing, out) && !force {
-			copies.record(name) // adopts outputs made before tracking
+			copies.record(name, "") // adopts outputs made before tracking
 			copies.recordSource(name, agent.AbsPath)
 			result.Linked = append(result.Linked, name)
 			continue
@@ -768,7 +771,7 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			errs = append(errs, fmt.Errorf("%s: write target: %w", agent.FlatName, err))
 			continue
 		}
-		copies.record(name)
+		copies.record(name, "")
 		copies.recordSource(name, agent.AbsPath)
 		if readErr == nil {
 			result.Updated = append(result.Updated, name)
@@ -813,7 +816,9 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 	copies := loadCopyTracker(targetDir)
 	copies.followCaseRenames(agents, "", dryRun)
 	var errs []error
-	removed, err = copies.pruneOrphans(expected, empty, dryRun)
+	owned := maps.Clone(expected)
+	copies.keepOtherExtraOutputs(owned, "")
+	removed, err = copies.pruneOrphans(owned, empty, dryRun)
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -871,14 +876,15 @@ func PruneOrphanAgentCopies(targetDir string, agents []resource.DiscoveredResour
 	// A copy made before tracking under the pre-transform name is still
 	// identical to its agent; adopt it so the renamed output replaces it.
 	for _, a := range agents {
-		if ApplyOutputExt(a.FlatName, outputExt) == a.FlatName {
+		if copies.m.SourceDirs[a.FlatName] != "" || ApplyOutputExt(a.FlatName, outputExt) == a.FlatName {
 			continue
 		}
 		stale := filepath.Join(targetDir, a.FlatName)
 		if info, err := os.Lstat(stale); err == nil && info.Mode().IsRegular() && contentEqual(a.AbsPath, stale) {
-			copies.record(a.FlatName)
+			copies.record(a.FlatName, "")
 		}
 	}
+	copies.keepOtherExtraOutputs(expected, "")
 	removed, err := copies.pruneOrphans(expected, empty, dryRun)
 	if !dryRun {
 		if saveErr := copies.save(); saveErr != nil {
@@ -1038,8 +1044,13 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 
 	// Dashboard requests can arrive after the source rules have changed.
 	disabled := DisabledAgentCheck(sourcePath)
-	previewed := map[string]bool{} // what a dry run would have put in source by now
+	claimed := make(map[string]string)
 	for _, agent := range agents {
+		if target, ok := claimed[agent.Name]; ok {
+			result.skipDuplicate(agent.Name, target)
+			continue
+		}
+		claimed[agent.Name] = agent.TargetName
 		if disabled(agent.Name) {
 			result.Skipped = append(result.Skipped, agent.Name)
 			result.Warnings[agent.Name] = "disabled in source"
@@ -1052,12 +1063,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 		if opts.DryRun {
 			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil || previewed[agent.Name] {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+					claimed[agent.Name] = ""
 					result.Skipped = append(result.Skipped, agent.Name)
 					continue
 				}
 			}
-			previewed[agent.Name] = true
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
@@ -1065,6 +1076,7 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		err := PullAgent(agent, sourcePath, opts.Force)
 		if err != nil {
 			if errors.Is(err, ErrAlreadyExists) {
+				claimed[agent.Name] = ""
 				result.Skipped = append(result.Skipped, agent.Name)
 			} else if errors.Is(err, ErrSelfCollect) {
 				result.Skipped = append(result.Skipped, agent.Name)

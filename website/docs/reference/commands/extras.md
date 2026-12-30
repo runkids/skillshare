@@ -706,7 +706,9 @@ extras:
 
 `import` keeps the `@` line between `<!-- skillshare:instructions:begin -->` and
 `<!-- skillshare:instructions:end -->` and never changes the rest of the file. Use it
-only for tools that follow `@` imports, such as Claude Code.
+only for tools that follow `@` imports, such as Claude Code. Spaces in the path are
+written as `\ `, because Claude Code ends an import at a plain space; the next sync
+rewrites a line that an earlier version wrote without the backslash.
 
 `prepend` and `append` are for tools that do not: the source's content is written
 between `<!-- skillshare:extra src="<source file>" sha256=… -->` and

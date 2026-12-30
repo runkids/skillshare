@@ -115,7 +115,7 @@ func parsePluginUnpackOptions(args []string) (pluginUnpackOptions, error) {
 				o.excludeMCP = append(o.excludeMCP, splitCSV(v)...)
 			case "--target", "--mcp-target":
 				for _, t := range splitCSV(v) {
-					o.mcpTargets = append(o.mcpTargets, mcp.CanonicalTarget(t))
+					o.mcpTargets = append(o.mcpTargets, mcpClientName(t))
 				}
 			case "--audit-threshold", "--threshold", "-T":
 				t, err := normalizeInstallAuditThreshold(v)
@@ -226,7 +226,7 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 			SkillsSource:   pcfg.EffectiveSkillsSource(cwd),
 			ProjectRoot:    cwd,
 			TrashDir:       trash.ProjectTrashDir(cwd),
-			AuditThreshold: pcfg.Audit.BlockThreshold,
+			AuditThreshold: resolveAuditPolicy(projectAuditConfig(pcfg), auditOptions{}).Threshold,
 			MCPService:     &mcp.Service{ConfigPath: cfgPath, StateDir: config.StateDir(), ProjectRoot: cwd},
 		}, nil
 	}
@@ -240,7 +240,7 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 		StateDir:       config.StateDir(),
 		SkillsSource:   cfg.EffectiveSkillsSource(),
 		TrashDir:       trash.TrashDir(),
-		AuditThreshold: cfg.Audit.BlockThreshold,
+		AuditThreshold: resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold,
 		MCPService:     &mcp.Service{ConfigPath: cfgPath, StateDir: config.StateDir()},
 	}, nil
 }
@@ -263,14 +263,14 @@ func bundleServiceFromPluginService(ps *plugin.Service) *bundle.Service {
 		trashDir = trash.ProjectTrashDir(ps.ProjectRoot)
 		if pcfg, err := config.LoadProject(ps.ProjectRoot); err == nil {
 			skillsSource = pcfg.EffectiveSkillsSource(ps.ProjectRoot)
-			auditThreshold = pcfg.Audit.BlockThreshold
+			auditThreshold = resolveAuditPolicy(projectAuditConfig(pcfg), auditOptions{}).Threshold
 		} else {
 			skillsSource = filepath.Join(filepath.Dir(ps.ConfigPath), "skills")
 		}
 	} else {
 		if cfg, err := config.Load(); err == nil && filepath.Clean(config.ConfigPath()) == filepath.Clean(ps.ConfigPath) {
 			skillsSource = cfg.EffectiveSkillsSource()
-			auditThreshold = cfg.Audit.BlockThreshold
+			auditThreshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 		} else {
 			skillsSource = filepath.Join(filepath.Dir(ps.ConfigPath), "skills")
 		}
