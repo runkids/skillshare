@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -112,8 +113,23 @@ func (s *Server) handleCreateSourceLink(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	s.writeOpsLog("link", "ok", start, args, "")
-	writeJSON(w, map[string]any{"path": res.Path, "target": res.Target, "kind": res.Kind, "warning": res.Warning})
+	var warnings []string
+	if res.Warning != "" {
+		warnings = append(warnings, res.Warning)
+	}
+	status := "ok"
+	var logMsg string
+	if s.IsProjectMode() {
+		if _, igErr := config.IgnoreProjectSourceLink(s.projectRoot, s.skillsSource(), filepath.Base(res.Path)); igErr != nil {
+			msg := fmt.Sprintf("Linked, but could not update .gitignore: %v", igErr)
+			log.Printf("warning: %s", msg)
+			warnings = append(warnings, msg)
+			status = "partial"
+			logMsg = msg
+		}
+	}
+	s.writeOpsLog("link", status, start, args, logMsg)
+	writeJSON(w, map[string]any{"path": res.Path, "target": res.Target, "kind": res.Kind, "warning": strings.Join(warnings, "; ")})
 }
 
 func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) {
@@ -130,17 +146,26 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 	}
 	name = res.Name
 	args["name"] = name
-	var warning string
+	var warnings []string
 	if res.Store != nil {
 		s.skillsStore = res.Store
 	}
 	if res.MetadataErr != nil {
-		warning = fmt.Sprintf("Unlinked, but could not update metadata: %v", res.MetadataErr)
-		log.Printf("warning: %s", warning)
+		msg := fmt.Sprintf("Unlinked, but could not update metadata: %v", res.MetadataErr)
+		warnings = append(warnings, msg)
+		log.Printf("warning: %s", msg)
 	}
 	if res.ReloadErr != nil {
 		log.Printf("warning: failed to reload skills metadata: %v", res.ReloadErr)
 	}
+	if s.IsProjectMode() {
+		if igErr := config.UnignoreProjectSourceLink(s.projectRoot, s.skillsSource(), name, s.projectCfg); igErr != nil {
+			msg := fmt.Sprintf("Unlinked, but could not update .gitignore: %v", igErr)
+			warnings = append(warnings, msg)
+			log.Printf("warning: %s", msg)
+		}
+	}
+	warning := strings.Join(warnings, "; ")
 
 	s.snapshotFollow()
 	status := "ok"

@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcewalk"
+	"skillshare/internal/utils"
 )
 
 // IgnoreProjectSkills adds a batch of installed skills, and the metadata file
@@ -33,6 +34,49 @@ func IgnoreProjectSkills(projectRoot, sourcePath string, names []string) error {
 	return install.UpdateGitIgnoreFiles(dir, append(entries, prefix+"/"+install.MetadataFileName))
 }
 
+func projectSourceLinkGitignoreEntry(projectRoot, sourcePath, linkName string) (dir, rel string) {
+	dir, prefix := ProjectGitignoreTarget(projectRoot, sourcePath)
+	if dir == "" || linkName == "" {
+		return "", ""
+	}
+	if prefix == "" {
+		return dir, linkName
+	}
+	return dir, prefix + "/" + linkName
+}
+
+// IgnoreProjectSourceLink adds a first-level project source link to the
+// project's managed .gitignore block (without a trailing slash, so Git ignores
+// symlinks as well as directories). Returns the updated .gitignore path, or ""
+// when sourcePath lies outside projectRoot.
+func IgnoreProjectSourceLink(projectRoot, sourcePath, linkName string) (string, error) {
+	dir, rel := projectSourceLinkGitignoreEntry(projectRoot, sourcePath, linkName)
+	if dir == "" {
+		return "", nil
+	}
+	if err := install.UpdateGitIgnoreLink(dir, rel); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, ".gitignore"), nil
+}
+
+// UnignoreProjectSourceLink removes a first-level project source link from the
+// project's managed .gitignore block, unless projectCfg still declares a skill
+// or tracked repository at that exact path.
+func UnignoreProjectSourceLink(projectRoot, sourcePath, linkName string, projectCfg *ProjectConfig) error {
+	dir, rel := projectSourceLinkGitignoreEntry(projectRoot, sourcePath, linkName)
+	if dir == "" {
+		return nil
+	}
+	if projectCfg != nil && slices.ContainsFunc(projectCfg.Skills, func(s SkillEntry) bool {
+		return s.EffectiveKind() == "skill" && s.FullName() == linkName
+	}) {
+		return nil
+	}
+	_, err := install.RemoveFromGitIgnore(dir, rel)
+	return err
+}
+
 // ReconcileProjectSkills scans the project source directory recursively for
 // remotely-installed skills (those with install metadata or tracked repos)
 // and ensures they are present in the MetadataStore.
@@ -47,7 +91,20 @@ func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store
 			named = append(named, name)
 		}
 	}
-	return reconcileProjectFull(projectRoot, projectCfg, store, named, nil, store, sourcePath, true)
+	if err := reconcileProjectFull(projectRoot, projectCfg, store, named, nil, store, sourcePath, true); err != nil {
+		return err
+	}
+	for _, r := range restored {
+		if r == "" || r == "." || r == ".." || strings.ContainsAny(r, `/\`) {
+			continue
+		}
+		if utils.IsSymlinkOrJunction(filepath.Join(sourcePath, r)) {
+			if _, err := IgnoreProjectSourceLink(projectRoot, sourcePath, r); err != nil {
+				return fmt.Errorf("failed to update .gitignore: %w", err)
+			}
+		}
+	}
+	return nil
 }
 
 // ReconcileProjectInstall is ReconcileProjectSkills for a command that just
