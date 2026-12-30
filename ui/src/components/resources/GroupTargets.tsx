@@ -98,7 +98,7 @@ function SwitchRow({
           ref={lockRef}
           role="img"
           aria-label={title}
-          className="lock flex p-1 text-ink-3"
+          className="lock flex p-1"
           onMouseEnter={handlers.onMouseEnter}
           onMouseLeave={handlers.onMouseLeave}
           onMouseDown={handlers.onMouseDown}

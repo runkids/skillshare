@@ -309,6 +309,9 @@
     font: 500 11px/1 var(--fm);
     color: var(--ink-3);
   }
+  .ss-menu .lock {
+    color: var(--ink-3);
+  }
   .ss-tip {
     display: inline-block;
     padding: 6px 9px;
