@@ -133,6 +133,11 @@ func TestExpandFiles_QuotesPerShell(t *testing.T) {
 		{home, "command", `echo $'it\'s\n{files}'`, `echo $'it\'s\n''/home/a b/.x/files'$''`},
 		{home, "command", `bash -c $'sh {files}/a.sh\n'`, `bash -c $'sh \'/home/a b/.x/files/a.sh\'\n'`},
 		{dollar, "command", "cat <<<end\nsh {files}/a.sh", "cat <<<end\nsh '/a$b/a.sh'"},
+		{project, "command", "cat <<EOF\nin {files}\nEOF", "cat <<EOF\nin \"$CLAUDE_PROJECT_DIR/.claude/hooks/skillshare/n\"\nEOF"},
+		{project, "command", "sh -e <<EOF\nls {files}\nEOF", "sh -e <<EOF\nls \"\\$CLAUDE_PROJECT_DIR/.claude/hooks/skillshare/n\"\nEOF"},
+		{dollar, "command", "cat <<EOF\nin {files}\nEOF", "cat <<EOF\nin '/a\\$b'\nEOF"},
+		{dollar, "command", "cat <<'EOF'\nin {files}\nEOF", "cat <<'EOF'\nin '/a$b'\nEOF"},
+		{home, "command", "echo `{files}/a.sh`", "echo `'/home/a b/.x/files/a.sh'`"},
 		{home, "prompt", `read {files}`, `read {files}`},
 	} {
 		got := expandFiles(map[string]any{tc.key: tc.text}, tc.ref).(map[string]any)[tc.key]
@@ -163,6 +168,9 @@ func TestExpandFiles_RunsInSh(t *testing.T) {
 		`sh -c "sh {files}/a.sh"`, `sh -c 'sh "{files}/a.sh"'`, `sh -c "sh '{files}/a.sh'"`, `sh -c 'sh -c "sh {files}/a.sh"'`,
 		`sh -c 'x="$(cat "{files}/data")"; echo "$x"'`, `sh -ec "cat \"{files}/data\""`, `eval "sh {files}/a.sh"`,
 		`cat "${NONE:-{files}/data}"`, `(cd {files} && sh ./a.sh)`, `case x in x) sh {files}/a.sh;; esac`, `echo $((1+1)) >/dev/null; sh {files}/a.sh`,
+		": $((1<<n))\nsh {files}/a.sh", ": $(( (1<<n) ))\nsh {files}/a.sh", `echo "$(case a in a) cat {files}/data;; esac)"`, `echo "$(case a in (a) echo;; esac; cat {files}/data)"`,
+		"cat <<EOF\n$(cat {files}/data)\nEOF", `sh -o noclobber -c "cat {files}/data"`, "cat <<-E\n\tOK\n\tE\n[ -f {files}/data ]", "sh <<'E'\ncat {files}/data\nE", "echo `case a in a) cat {files}/data;; esac`",
+		"echo `cat '{files}/data'`", `: "$(echo case x)"; cat "{files}/data"`, `: "$(case a in a) echo;; esac)"; cat "{files}/data"`, "echo `echo $(cat {files}/data)`",
 	}
 	for _, name := range []string{"plain", "a b", "it's", `d"q`, "$HOME x", `back\slash`, "tick`s"} {
 		root := filepath.Join(t.TempDir(), name)

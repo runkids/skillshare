@@ -20,6 +20,12 @@ var shellCode = regexp.MustCompile(`(?:^|[\s;&|(/` + "`" + `])(?:(?:ba|da|z|k)?s
 // heredoc is the word after "<<" that ends the lines below it.
 var heredoc = regexp.MustCompile(`^<<-?\s*(?:'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)"|\\?([A-Za-z_]\w*))`)
 
+// shellInput ends the text before the "<<" of a shell that runs the lines below.
+var shellInput = regexp.MustCompile("(?:^|[\\s;&|(/`])(?:ba|da|z|k)?sh(?:\\s+-\\S+)*\\s*$")
+
+// commandStart ends the text before a word that is a command of its own.
+var commandStart = regexp.MustCompile("(?:^|[;&|({\n`]|\\s(?:then|do|else))\\s*$")
+
 // scriptRef writes a path inside an entry's script folder the way one Agent's hook
 // commands can use it.
 type scriptRef struct {
@@ -124,7 +130,20 @@ func (r scriptRef) shellIn(before, file string) string {
 		quoted = r.shell(file)
 	}
 	// Between backticks and in a plain heredoc the shell takes one level of backslashes off first.
-	if slices.ContainsFunc(open, func(in shellPart) bool { return in.kind == '`' || in.kind == '<' && !in.literal }) {
+	ticks, lines := false, false
+	for _, in := range open {
+		switch in.kind {
+		case '`':
+			ticks = true
+		case '<':
+			// A project's root is a variable, which only another shell can still read later.
+			head := before[:in.start]
+			lines = !in.literal && (r.project == "" || shellInput.MatchString(head[:strings.LastIndex(head, "<<")]))
+		case '(':
+			lines = false // "$(…)" is read as it stands
+		}
+	}
+	if ticks || lines {
 		return backquoted.Replace(quoted)
 	}
 	return quoted
@@ -138,9 +157,9 @@ var (
 )
 
 // shellPart is a part of a command that is still open: a quote, "$(" or another
-// parenthesis, a backtick, or the lines of a heredoc.
+// parenthesis, a backtick, the lines of a heredoc, or a "case" up to its "esac".
 type shellPart struct {
-	kind  byte // one of ' " ( ` < or $ for bash's $'…'
+	kind  byte // one of ' " ( ` < c or $ for bash's $'…'
 	start int
 	end   string // the line that ends a heredoc
 	// literal is a heredoc whose word is quoted, so the shell changes nothing in it.
@@ -153,6 +172,14 @@ func openShell(text string) []shellPart {
 	var open []shellPart
 	last := func(kind byte) int {
 		return slices.IndexFunc(open, func(in shellPart) bool { return in.kind == kind })
+	}
+	arithmetic := func() bool { // between "((" and "))", where "<<" shifts
+		for i := 1; i < len(open); i++ {
+			if open[i].kind == '(' && open[i-1].kind == '(' && open[i].start == open[i-1].start+1 {
+				return true
+			}
+		}
+		return false
 	}
 	var pending shellPart // a heredoc that starts on the next line
 	for i := 0; i < len(text); i++ {
@@ -190,6 +217,12 @@ func openShell(text string) []shellPart {
 		case c == '"' || c == '`':
 			open = append(open, shellPart{kind: c, start: i})
 		case in == '"':
+		case strings.HasPrefix(text[i:], "case ") && commandStart.MatchString(text[:i]):
+			open = append(open, shellPart{kind: 'c', start: i}) // its patterns end in a ")" that closes nothing
+			i += 3
+		case in == 'c' && strings.HasPrefix(text[i:], "esac") && strings.IndexByte(" \t\n;", text[i-1]) >= 0:
+			open = open[:len(open)-1]
+			i += 3
 		case strings.HasPrefix(text[i:], "$'"):
 			open = append(open, shellPart{kind: '$', start: i})
 			i++
@@ -203,7 +236,7 @@ func openShell(text string) []shellPart {
 			}
 		case strings.HasPrefix(text[i:], "<<<"):
 			i += 2
-		case c == '<' && pending.end == "":
+		case c == '<' && pending.end == "" && !arithmetic():
 			if m := heredoc.FindStringSubmatch(text[i:]); m != nil {
 				pending = shellPart{kind: '<', end: m[1] + m[2] + m[3], literal: m[3] == "" || strings.Contains(m[0], `\`)}
 				i += len(m[0]) - 1

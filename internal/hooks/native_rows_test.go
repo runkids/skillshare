@@ -44,6 +44,13 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		{"API_TOKEN=abc123 x && y", "x", "API_TOKEN=* x && y"},
 		{"osascript -e 'display notification \"x\"'", "osascript", "osascript -e 'display notification \"x\"'"},
 		{`curl -s "https://x.example/h?token=abc12345"`, "curl", `curl -s "https://x.example/*"`},
+		{"docker compose up -d web", "docker", "docker compose up -d *"},
+		{"/usr/bin/curl -fsSL https://x.example/a || true", "curl", "/usr/bin/curl -* https://x.example/* || true"},
+		{`curl -d "hello" ntfy.sh/topic`, "curl", `curl -d "*" ntfy.sh/*`},
+		{`say "done"`, "say", `say "done"`},
+		{"gh secret set hunter -b x", "gh", "gh secret set * -b *"},
+		{"docker login hunter", "docker", "docker login *"},
+		{"echo x | docker login --password-stdin", "echo", "echo * | docker login --password-stdin"},
 	} {
 		name, rule := programOf(tc.command)
 		if name != tc.name || rule.Command != tc.rule {
@@ -58,6 +65,22 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		`curl https://ntfy.sh/SECRETabc -d done`,
 		`docker login -u me -p SECRETabc reg.example`,
 		`echo SECRET123abc | tool login`,
+		`echo SECRET | docker login --password-stdin`,
+		`curl -fsSu admin:SECRET https://x.example/job`,
+		`curl -u "admin:SECRET SECRET" https://x.example/job`,
+		`curl --proxy-user bob:SECRET https://x.example`,
+		`curl ntfy.sh/SECRET`,
+		`docker login -pSECRET reg.example`,
+		`docker login -p 'SECRET SECRET'`,
+		`gh secret set NAME -b SECRET`,
+		`docker login -p SECRET.a/b reg.example`,
+		`vault login SECRET`,
+		`curl -d x ntfy.sh/a SECRET/login`,
+		`open https://ntfy.sh/SECRETabc`,
+		`bash -c "curl -su admin:SECRET https://x.example/a"`,
+		`/usr/bin/curl -u admin:SECRET https://x.example/a`,
+		`mysql -uroot -pSECRET -e 'select 1'`,
+		`KEY=SECRET curl --data=SECRET https://SECRET:SECRET@x.example/a`,
 	} {
 		if _, rule := programOf(command); strings.Contains(rule.Command, "SECRET") || !wildcard(rule.Command, command) || rule.Command == "*" {
 			t.Errorf("rule for %q = %q, want it to match without the credential", command, rule.Command)
@@ -338,7 +361,7 @@ func TestBlocked_ReportsWhatALinkedCopilotFileRuns(t *testing.T) {
 	}
 	matches, err := e.service.MatchBlocked([]External{{Command: "*/tool-hook *"}})
 	must(t, err)
-	if len(matches[0]) != 1 || matches[0][0].Reason != blockedLinkMessage {
+	if len(matches[0]) != 1 || matches[0][0].Reason != blockedLinkMessage || strings.Join(matches[0][0].Commands["sessionStart"], "|") != "/x/tool-hook start" {
 		t.Fatalf("matches = %+v, want the linked file with the reason it stays", matches)
 	}
 	must(t, e.service.AddBlocked(External{Command: "*/tool-hook *"}))

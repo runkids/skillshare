@@ -11,7 +11,7 @@ import type {
   NativeList,
 } from '../../api/hooks';
 import type { HookCatalog } from './hookCatalog';
-import { commandScriptStem, eventHasMatcher } from './hookCatalog';
+import { eventHasMatcher } from './hookCatalog';
 import { eventSlot, SLOTS, type Slot } from './hookMoments';
 import { narrows, runsOf } from './hookTimeline';
 import {
@@ -308,26 +308,24 @@ export function hooksModel(
   return { owners: list, hooks: list.flatMap((o) => o.hooks) };
 }
 
-/** Programs that run many unrelated hooks, so sharing one says nothing. */
-const COMMON =
-  /^(sh|bash|zsh|dash|ksh|fish|env|sudo|node|deno|bun|tsx|python3?|ruby|perl|php|npx|bunx|uvx?|pnpm|yarn|npm|go|cargo|make|just|task|docker|git|gh|curl|wget|jq|cat|echo|printf|touch|cp|mv|rm|test|\[|date|grep|sed|awk|osascript|notify-send|say|afplay|pwsh|powershell|cmd)(\.exe)?$/;
+/** A command's words without its options. */
+const plainWords = (command: string) =>
+  command
+    .trim()
+    .split(/\s+/)
+    .filter((word) => !word.startsWith('-'))
+    .join(' ');
 
 /**
- * Whether a hook in the file is likely ours after an edit, since taking ours back removes it. A
- * script's or a program's own name says so. A common program such as `make` also runs hooks of
- * the user's own, so its next word has to agree too, and inline code never does.
+ * Whether a hook in the file is surely ours after an edit, since taking ours back removes it. A
+ * script in the entry's own folder says so. Any other command may be a hook of the user's own that
+ * runs the same program, so only its options may differ.
  */
-const edited = (ours: ModelHook, theirs: ModelHook) => {
+const edited = (name: string, ours: ModelHook, theirs: ModelHook) => {
   if (ours.slot !== theirs.slot) return false;
-  const script = commandScriptStem(ours.command);
-  if (script) return script === commandScriptStem(theirs.command);
-  const [program = '', next = ''] = ours.command.trim().split(/\s+/);
-  const [other, otherNext = ''] = theirs.command.trim().split(/\s+/);
-  return (
-    ours.matcher === theirs.matcher &&
-    program === other &&
-    (!COMMON.test(program.replace(/^.*[\\/]/, '')) || (/^\w/.test(next) && next === otherNext))
-  );
+  const script = /\{files\}(\/[\w.-]+)/.exec(ours.command)?.[1];
+  if (script) return theirs.command.replace(/\\/g, '/').includes(`/skillshare/${name}${script}`);
+  return ours.matcher === theirs.matcher && plainWords(ours.command) === plainWords(theirs.command);
 };
 
 /**
@@ -338,7 +336,8 @@ function attachConflicting(owners: Map<string, HookOwner>) {
   for (const owner of owners.values()) {
     for (const change of owner.conflicts) {
       const ours = owner.hooks.filter((h) => h.key === change.target && h.command);
-      const theirs = (h: ModelHook) => h.key === change.target && ours.some((o) => edited(o, h));
+      const theirs = (h: ModelHook) =>
+        h.key === change.target && ours.some((o) => edited(owner.name, o, h));
       for (const other of owners.values()) {
         if (other.mine || other.other || other.project !== owner.project) continue;
         const taken = other.hooks.filter(theirs);
@@ -346,7 +345,7 @@ function attachConflicting(owners: Map<string, HookOwner>) {
         owner.conflicting.push(...taken);
         // The file runs its own version already, so the hook is not waiting and its runs are that one's.
         for (const o of ours) {
-          const there = taken.find((h) => edited(o, h));
+          const there = taken.find((h) => edited(owner.name, o, h));
           if (there) Object.assign(o, { id: there.id, state: 'live' });
         }
         other.hooks = other.hooks.filter((h) => !taken.includes(h));

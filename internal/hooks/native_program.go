@@ -66,14 +66,21 @@ var (
 	assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	// runners start another program or script, which is the one to name.
 	runners = map[string]bool{"sh": true, "bash": true, "zsh": true, "fish": true, "dash": true, "ksh": true, "env": true, "exec": true, "command": true, "sudo": true, "nohup": true, "time": true, "node": true, "deno": true, "bun": true, "tsx": true, "python": true, "python3": true, "ruby": true, "perl": true, "php": true, "npx": true, "bunx": true, "uvx": true, "uv": true, "pnpm": true, "yarn": true, "npm": true, "run": true, "dlx": true, "pwsh": true, "powershell": true, "cmd": true}
-	// bareSecrets hold a credential no name announces: the path of a webhook URL, a login
-	// joined to curl's -u, and the password of a login command. codeWord may be a token.
-	bareSecrets = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)(https?://[^/\s"'*]*/)[^\s"';|&)]+`),
-		regexp.MustCompile(`(\s-u)[^\s"':]*:[^\s"']+`),
-		regexp.MustCompile(`(\slogin\s(?:.*\s)?-p\s*)[^\s-]\S*`),
-	}
+	// urlPath may be a credential itself, as in a webhook, and codeWord may be a token.
+	urlPath  = regexp.MustCompile(`(?i)(https?://[^/\s"'*]*/)[^\s"';|&)]+`)
 	codeWord = regexp.MustCompile(`[A-Za-z0-9_-]{8,}`)
+	// signsIn finds a program that is given logins as plain words, which nothing tells apart
+	// from its other arguments.
+	signsIn  = regexp.MustCompile("(?:^|[\\s;&|(/\"'`])(?:curl|wget|https?|xh|docker|podman|gh|glab|aws|az|gcloud|vault|mysql|mysqladmin|mysqldump|psql|redis-cli|mongosh|sshpass|login)(?:\\.exe)?(?:[\\s\"']|$)")
+	argument = regexp.MustCompile("[^\\s\"'`;|&()<>]+")
+	// plainArgument is what a rule may keep of such a command: shell words, option names,
+	// variables, and the host of a URL.
+	plainArgument = regexp.MustCompile(`^(?:if|then|else|elif|fi|do|done|while|for|in|true|false|exit|cd|set|login|!|\[\[?|\]\]?|\d|--?|-[A-Za-z]|--[A-Za-z][A-Za-z-]*|\$\w+|\$\{\w+\}|/dev/null|https?://[\w.-]+(?::\d+)?/?)$`)
+	argumentStart = regexp.MustCompile(`^(?:https?://[\w.-]+(?::\d+)?[/?#]|--[A-Za-z][A-Za-z-]*=|[A-Za-z_]\w*=|-)`)
+	bareHost      = regexp.MustCompile(`^[\w-]+(?:\.[\w-]+)+(?::\d+)?/`)
+	subcommand    = regexp.MustCompile(`^[a-z][a-z-]*$`)
+	// services take a subcommand or two before their arguments.
+	services = map[string]bool{"docker": true, "podman": true, "gh": true, "glab": true, "aws": true, "az": true, "gcloud": true, "vault": true}
 	// common programs run hooks of many tools and of the user, so their name says nothing
 	// about who wrote one.
 	common = map[string]bool{"awk": true, "cargo": true, "cat": true, "cp": true, "curl": true, "date": true, "docker": true, "echo": true, "gh": true, "git": true, "go": true, "grep": true, "jq": true, "just": true, "make": true, "mv": true, "notify-send": true, "open": true, "osascript": true, "printf": true, "rm": true, "say": true, "sed": true, "task": true, "test": true, "touch": true, "wget": true, "afplay": true}
@@ -90,6 +97,38 @@ func isPath(text string) bool {
 	text = slashed(text)
 	return strings.HasPrefix(text, "/") || strings.HasPrefix(text, "~/") || strings.HasPrefix(text, "$HOME/") || strings.HasPrefix(text, "${HOME}/") ||
 		len(text) > 2 && text[1] == ':' && text[2] == '/'
+}
+
+// withoutArguments writes * for every argument that could be a credential.
+func withoutArguments(command string) string {
+	subcommands, option := 0, false
+	return argument.ReplaceAllStringFunc(command, func(text string) string {
+		name := text
+		value := option // the word an option takes
+		option = strings.HasPrefix(text, "-")
+		for _, dir := range systemDirs[:4] {
+			name = strings.TrimPrefix(name, dir)
+		}
+		switch {
+		case services[name]:
+			subcommands = 2
+			return text
+		case text == "login":
+			subcommands = 0
+			return text
+		case subcommands > 0 && subcommand.MatchString(text):
+			subcommands--
+			return text
+		}
+		subcommands = 0
+		if common[name] || runners[name] || signsIn.FindString(name) == name || plainArgument.MatchString(text) {
+			return text
+		}
+		if host := bareHost.FindString(text); host != "" && !value {
+			return host + "*"
+		}
+		return argumentStart.FindString(text) + "*"
+	})
 }
 
 // programOf names the program behind a command and a rule matching the command. It
@@ -113,15 +152,16 @@ func programOf(command string) (string, External) {
 			exact.Command = command[:head] + "*" + command[len(command)-tail:]
 		}
 	}
-	for _, re := range bareSecrets {
-		exact.Command = re.ReplaceAllString(exact.Command, "$1*")
-	}
+	exact.Command = urlPath.ReplaceAllString(exact.Command, "$1*")
 	exact.Command = codeWord.ReplaceAllStringFunc(exact.Command, func(text string) string {
 		if strings.ContainsAny(text, "0123456789") && strings.ContainsFunc(text, unicode.IsLetter) {
 			return "*"
 		}
 		return text
 	})
+	if signsIn.MatchString(command) {
+		exact.Command = withoutArguments(command)
+	}
 	fits := func(name, pattern string) (string, External) {
 		if strings.Trim(pattern, "*") != "" && wildcard(pattern, command) {
 			return name, External{Command: pattern}

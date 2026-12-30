@@ -358,6 +358,12 @@ describe('a conflicting hook changed by hand', () => {
     ['npx guard', 'npx mine', 'Bash'],
     ['guard-push', 'guard-push --mine', 'Edit'],
     ['guard-push', 'my-own-audit', 'Bash'],
+    ['npm run format', 'npm run test', 'Bash'],
+    ['docker run --rm fmt', 'docker run --rm audit', 'Bash'],
+    ['cd web && npm test', 'cd web && git push', 'Bash'],
+    ['timeout 5 make a', 'timeout 60 git push', 'Bash'],
+    ['sh {files}/check.sh', 'sh ~/mine/check.sh', 'Bash'],
+    ['sh ~/bin/run.sh fmt', 'sh ~/bin/run.sh audit', 'Bash'],
   ])('does not take a hook of the user: %s is not %s', (ours, own, matcher) => {
     const m = hooksModel(
       inventory({
@@ -372,7 +378,10 @@ describe('a conflicting hook changed by hand', () => {
 
   it.each([
     ['npx guard', 'npx guard --soft', 'Bash'],
-    ['sh {files}/guard.sh', 'bash /h/guard.sh --soft', 'Edit'],
+    ['sh {files}/guard.sh', "bash '/h/hooks/skillshare/guard/guard.sh' soft", 'Edit'],
+    ['say "done"', 'say "done"', 'Bash'],
+    ['make guard', 'make -s guard', 'Bash'],
+    ['guard-push --strict', 'guard-push --soft', 'Bash'],
   ])('finds its own hook after an edit: %s became %s', (ours, own, matcher) => {
     const m = hooksModel(
       inventory({
@@ -383,6 +392,22 @@ describe('a conflicting hook changed by hand', () => {
       catalog,
     );
     expect(m.owners[0].conflicting).toHaveLength(1);
+  });
+
+  it('keeps a second command of the hook waiting when the file holds only the first', () => {
+    const list = [
+      { matcher: 'Bash', hooks: ['guard-push', 'log-push'].map((command) => ({ command })) },
+    ];
+    const two = { bindings: { claude: { events: { PreToolUse: list } } } } as HookEntry;
+    const m = hooksModel(
+      inventory({ entries: { guard: two }, changes }),
+      native([theirs({})]),
+      catalog,
+    );
+    expect(m.owners[0].hooks.map((h) => [h.command, h.id === 'theirs'])).toEqual([
+      ['guard-push', true],
+      ['log-push', false],
+    ]);
   });
 
   it('leaves the same program at another moment alone', () => {
