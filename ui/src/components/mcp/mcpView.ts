@@ -867,6 +867,7 @@ export const keepsFollowing = (
 export const targetLabel = (target: string) =>
   ({
     pi: 'Pi',
+    'pi-roam': 'Pi Roam',
     omp: 'Oh My Pi',
     claude: 'Claude',
     codex: 'Codex',

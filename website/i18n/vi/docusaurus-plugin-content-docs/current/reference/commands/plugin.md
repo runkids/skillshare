@@ -60,6 +60,22 @@ thay đổi cấu hình dùng chung. Gỡ target hoặc gói cũng bỏ ghi đè
 một máy khác gỡ nó khỏi cấu hình dùng chung, máy này bỏ ghi đè ở
 lần sync hoặc thay đổi tiếp theo.
 
+## Pi Roam {#pi-roam}
+
+Trong chế độ toàn cục, nhập kho Git hoặc thư mục cục bộ vào **Plugin → Thêm plugin**. Skillshare nhận diện schema của manifest Pi Roam hoặc phụ thuộc ngang hàng `@earendil-works/pi-roam` và tự động hiển thị bản xem trước cài đặt nếu nguồn chỉ hỗ trợ Pi Roam. Với `npm:`, chọn Pi Roam trong danh sách đích hoặc dán `pi-roam plugin install npm:@scope/package`.
+
+Chỉ chủ sở hữu phiên bản default của Pi Roam 1.12.x đang chạy cục bộ mới quản lý được nguồn. Trên macOS và Linux, xem cảnh báo, chọn plugin cần bật rồi cài đặt. Pi Roam cài cả nguồn nên plugin bật mặc định có thể chạy trước khi Skillshare tắt các mục không được chọn. Mục Pi Roam riêng liệt kê các nguồn đã cài. Nguồn cài từ bảng điều khiển được quản lý tự động. Với nguồn khác, chọn “Quản lý bằng Skillshare” rồi xác nhận để lưu trạng thái mà không cài lại hay thay đổi trạng thái bật tắt. Trang cũng kiểm tra cập nhật cho nguồn từ xa. Trước khi cập nhật, xem phiên bản hoặc commit và mọi plugin bị ảnh hưởng. Trên Windows, dùng CLI để cài đặt. Nếu tài khoản Pi cũ có tên `pi-roam`, hãy đổi tên và cập nhật các tham chiếu trước.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+Dùng tên plugin cho `enable`, `disable` và khóa nguồn cho `inspect`, `update`, `retry` (khi lỗi), `unimport` (bỏ liên kết), `remove`. Gỡ nguồn ảnh hưởng cả plugin đã tắt. Kiểm tra phụ thuộc và khóa trong Roam. `check` kết nối mạng để tìm bản cập nhật.
+
 ## Các lệnh
 
 | Lệnh | Hành vi |

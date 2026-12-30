@@ -78,6 +78,34 @@ func TestSaveProject_AddsTargetsThatOnlyTheProjectScopeLists(t *testing.T) {
 	}
 }
 
+func TestPiRoamProjectTools(t *testing.T) {
+	s, _ := newTestServer(t)
+	root := t.TempDir()
+	body, err := json.Marshal(projectBody{Create: true, Root: root, Targets: []string{"pi", "pi-roam"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rr := projectRequest(t, s, http.MethodPut, "/api/projects", string(body)); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	var list struct {
+		Projects []projects.Item
+		Tools    []struct{ Name, SkillsPath, AgentsPath string }
+	}
+	if err := json.Unmarshal(projectRequest(t, s, http.MethodGet, "/api/projects", "").Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Projects) != 1 || strings.Join(list.Projects[0].Targets, ",") != "pi,pi-roam" || len(list.Projects[0].Groups) != 1 {
+		t.Fatalf("expected two tools with one folder: %+v", list.Projects)
+	}
+	for _, tool := range list.Tools {
+		if tool.Name == "pi-roam" && filepath.ToSlash(tool.SkillsPath) == ".pi/skills" && tool.AgentsPath == "" {
+			return
+		}
+	}
+	t.Fatal("missing Roam skills-only option")
+}
+
 func TestSaveProject_Rejected(t *testing.T) {
 	s, src := newTestServer(t)
 	root := filepath.Join(filepath.Dir(src), "app")

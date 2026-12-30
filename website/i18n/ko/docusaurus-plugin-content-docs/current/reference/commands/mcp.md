@@ -7,6 +7,17 @@ sidebar_position: 3
 이식 가능한 MCP 연결 정의를 관리하고 네이티브 Agent 설정과 동기화합니다.
 [Set up MCP once](/docs/how-to/daily-tasks/sharing-mcp)부터 시작하세요.
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Pi CLI와 공유하는 프로젝트 파일에는 하나의 도구만 쓰도록 선택하세요. stdio와 HTTP를 지원합니다. 프로젝트는 전역 서버를 비활성화할 수 있으나 연결을 재정의할 수 없습니다. 인증 정보는 Roam에서 관리하세요. 헤더, 인라인 인증, 네이티브 옵션 및 변수 확장은 지원하지 않습니다. 같은 이름의 환경 변수는 상속할 수 있습니다.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash

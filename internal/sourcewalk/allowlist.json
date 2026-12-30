@@ -824,6 +824,14 @@
     "note": "Verify Pi lock directory is empty through os.File"
   },
   {
+    "file": "internal/plugin/roam_discover.go",
+    "function": "roamAddArgument",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Inspect immediate plugin collection folders for Pi Roam manifests"
+  },
+  {
     "file": "internal/plugin/source.go",
     "function": "copyTree",
     "callee": "filepath.WalkDir",

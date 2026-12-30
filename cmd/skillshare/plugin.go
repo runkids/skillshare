@@ -138,7 +138,7 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 				return o, fmt.Errorf("prune takes one target, omp or an OMP account; without one it covers the unused plugin copies of every tool")
 			}
 		}
-	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
+	case "retry", "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {
 			if o.request.Name != "" {
 				return o, fmt.Errorf("specify one package name")
@@ -193,6 +193,16 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 	if mode == modeProject {
 		s.ConfigPath = config.ProjectConfigPath(cwd)
 		s.ProjectRoot = cwd
+	} else if slices.Contains(rest, "pi-roam") {
+		if _, err := os.Stat(s.ConfigPath); err == nil {
+			cfg, err := config.LoadReadOnlyPath(s.ConfigPath)
+			if err != nil {
+				return nil, nil, err
+			}
+			s.Accounts = pluginAccounts(cfg)
+		} else if !os.IsNotExist(err) {
+			return nil, nil, err
+		}
 	} else if cfg, err := config.Load(); err == nil {
 		s.Accounts = pluginAccounts(cfg)
 	}
@@ -229,6 +239,12 @@ func runPluginCommand(args []string) error {
 	o, err := parsePluginOptions(rest)
 	if err != nil {
 		return err
+	}
+	if slices.Contains(o.request.Targets, "pi-roam") || o.request.From == "pi-roam" {
+		return runRoamPlugin(s, o)
+	}
+	if o.request.Action == "retry" {
+		return fmt.Errorf("retry requires --target pi-roam")
 	}
 	if o.request.Action == "sync" && s.ProjectRoot != "" {
 		if err := prepareProject(s.ProjectRoot, o.json, !o.dryRun); err != nil {

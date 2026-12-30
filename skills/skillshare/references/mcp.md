@@ -6,6 +6,17 @@ connectivity, resolves a secret or copies OAuth credentials. The exceptions are
 `mcp check --live`, which starts or calls servers only when asked, and `mcp serve`,
 which runs Skillshare's own skills server, read-only unless `mcp.serve.edit` is set.
 
+## Pi Roam
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Use one writer for the project file shared with Pi CLI. Roam supports stdio and HTTP. A project may disable a machine server but cannot redefine its connection. Keep credentials in Roam. Headers, inline authentication, native options and variable expansion are unsupported. An environment variable may inherit its own name.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash
