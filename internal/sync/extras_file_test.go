@@ -244,6 +244,81 @@ func TestSyncExtraFile_ImportIdempotent(t *testing.T) {
 	}
 }
 
+func TestSyncExtraFile_ImportEscapesSpaces(t *testing.T) {
+	_, tgt := setupExtraFileTest(t, "# agents")
+	src := filepath.Join(t.TempDir(), "Mobile Documents", "personal")
+	if err := os.MkdirAll(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(src, "AGENTS.md"), []byte("# agents"), 0644)
+	target := filepath.Join(tgt, "CLAUDE.md")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
+
+	unescaped := "@" + filepath.Join(src, "AGENTS.md")
+	escaped := "@" + strings.ReplaceAll(filepath.ToSlash(filepath.Join(src, "AGENTS.md")), " ", `\ `)
+	block := func(lines ...string) string {
+		return importBegin + "\n" + strings.Join(lines, "\n") + "\n" + importEnd + "\n\n# Mine\n"
+	}
+	cases := []struct{ name, before, want, restored string }{
+		{"new line", "# Mine\n", block(escaped), "# Mine\n"},
+		{"line of an earlier version", block(unescaped, "@/x/TEAM.md"), block(escaped, "@/x/TEAM.md"), block("@/x/TEAM.md")},
+		{"line fixed by hand and added again", block(escaped, unescaped), block(escaped), "# Mine\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			os.WriteFile(target, []byte(tc.before), 0644)
+			for i := 0; i < 2; i++ {
+				if _, err := SyncExtraFile(f, false, ""); err != nil {
+					t.Fatal(err)
+				}
+				if got := readFile(t, target); got != tc.want {
+					t.Fatalf("content =\n%s\nwant\n%s", got, tc.want)
+				}
+			}
+			if got := ExtraFileStatus(f); got != "synced" {
+				t.Errorf("status = %q, want synced", got)
+			}
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, target); got != tc.restored {
+				t.Errorf("restored = %q, want %q", got, tc.restored)
+			}
+		})
+	}
+
+	// An earlier version's line does not load, and goes even without a sync first.
+	os.WriteFile(target, []byte(block(unescaped)), 0644)
+	if got := ExtraFileStatus(f); got != "drift" {
+		t.Errorf("status = %q, want drift", got)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, target); got != "# Mine\n" {
+		t.Errorf("restored = %q, want only the user lines", got)
+	}
+
+	// Another mode replaces it too, and a block still names the plain path.
+	for _, mode := range []string{"append", "copy"} {
+		os.WriteFile(target, []byte(block(unescaped)), 0644)
+		other := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", mode)
+		if _, err := SyncExtraFile(other, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		got := readFile(t, target)
+		if strings.Contains(got, unescaped) || mode == "append" && !strings.Contains(got, `src="`+filepath.ToSlash(unescaped[1:])+`"`) {
+			t.Errorf("%s: target = %q", mode, got)
+		}
+		if _, err := RestoreExtraTarget(other); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, target); got != "# Mine\n" {
+			t.Errorf("%s: restored = %q, want only the user lines", mode, got)
+		}
+	}
+}
+
 func TestSyncExtraFile_ImportTwoExtrasThenRemoveOne(t *testing.T) {
 	src, tgt := setupExtraFileTest(t, "# agents")
 	os.WriteFile(filepath.Join(src, "TEAM.md"), []byte("# team"), 0644)

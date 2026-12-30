@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -82,9 +83,9 @@ func (f ExtraFile) siblingKeepsBlock(block contentBlock) bool {
 func (f ExtraFile) removeUnsharedImports(content string) (string, bool) {
 	original := content
 lines:
-	for _, line := range []string{"@" + f.Source, f.relativeImportLine()} {
+	for _, line := range f.ownImportLines() {
 		for _, other := range f.others {
-			if other.Mode == "import" && (line == "@"+other.Source || line == other.relativeImportLine()) && utils.SameDir(f.Target, other.Target) {
+			if other.Mode == "import" && slices.Contains(other.ownImportLines(), line) && utils.SameDir(f.Target, other.Target) {
 				continue lines
 			}
 		}
@@ -372,29 +373,74 @@ func replacementWarning(path string, dryRun bool) FileWarning {
 	return FileWarning{Code: code, Params: map[string]string{"path": path}, Message: message}
 }
 
-func (f ExtraFile) relativeImportLine() string {
+func (f ExtraFile) relativeImportPath() string {
 	rel, err := filepath.Rel(filepath.Dir(f.Target), f.Source)
 	if err != nil {
-		return "@" + f.Source
+		return f.Source
 	}
-	return "@" + filepath.ToSlash(rel)
+	return filepath.ToSlash(rel)
 }
 
-func (f ExtraFile) importLine() string {
+func (f ExtraFile) importPath() string {
 	if shouldUseRelative(f.projectRoot, f.Source, f.Target) {
-		return f.relativeImportLine()
+		return f.relativeImportPath()
 	}
-	return "@" + f.Source
+	return f.Source
+}
+
+func (f ExtraFile) importLine() string { return FormatImportLine(f.importPath()) }
+
+// FormatImportLine returns the @path line that imports path. Claude ends an
+// import at an unescaped space, so spaces are written as "\ "; such a path uses
+// forward slashes, leaving the backslash as the escape only.
+func FormatImportLine(path string) string {
+	if !strings.Contains(path, " ") {
+		return "@" + path
+	}
+	return "@" + strings.ReplaceAll(filepath.ToSlash(path), " ", `\ `)
+}
+
+// ownImportLines returns every line that may import the source: absolute or
+// relative, and with the unescaped spaces that earlier versions wrote.
+func (f ExtraFile) ownImportLines() []string {
+	var lines []string
+	for _, path := range []string{f.Source, f.relativeImportPath()} {
+		lines = append(lines, FormatImportLine(path), "@"+path)
+	}
+	return lines
 }
 
 func (f ExtraFile) hasImport(content string) bool {
-	return hasImportLine(content, "@"+f.Source) || hasImportLine(content, f.relativeImportLine())
+	return hasImportLine(content, FormatImportLine(f.Source)) || hasImportLine(content, FormatImportLine(f.relativeImportPath()))
 }
 
 func (f ExtraFile) removeImport(content string) (string, bool) {
-	content, a := removeImportLine(content, "@"+f.Source)
-	content, b := removeImportLine(content, f.relativeImportLine())
-	return content, a || b
+	original := content
+	for _, line := range f.ownImportLines() {
+		content, _ = removeImportLine(content, line)
+	}
+	return content, content != original
+}
+
+// escapeImport rewrites this extra's import lines with unescaped spaces in
+// place, or drops them when the escaped line is already there.
+func (f ExtraFile) escapeImport(content string) string {
+	for _, path := range []string{f.Source, f.relativeImportPath()} {
+		old := "@" + path
+		if old == FormatImportLine(path) {
+			continue
+		}
+		lines := strings.Split(content, "\n")
+		begin, end := findImportBlock(lines)
+		for i := begin + 1; i < end && !f.hasImport(content); i++ {
+			if strings.TrimSpace(lines[i]) == old {
+				lines[i] = strings.Replace(lines[i], old, f.importLine(), 1)
+				content = strings.Join(lines, "\n")
+			}
+		}
+		content, _ = removeImportLine(content, old)
+	}
+	return content
 }
 
 // ImportLine is the @path line import mode keeps in the target file.
@@ -499,13 +545,13 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		for _, line := range others {
 			updated, _ = addImportLine(updated, line)
 		}
-		updated, _ = addImportLine(updated, f.importLine())
+		updated, _ = addImportLine(f.escapeImport(updated), f.importLine())
 	} else {
-		if f.hasImport(string(data)) {
-			updated, changed = string(data), false
-		} else {
-			updated, changed = addImportLine(string(data), f.importLine())
+		updated = f.escapeImport(string(data))
+		if !f.hasImport(updated) {
+			updated, _ = addImportLine(updated, f.importLine())
 		}
+		changed = updated != string(data)
 	}
 	if editedCopy {
 		warning := replacementWarning(f.Target, dryRun)
