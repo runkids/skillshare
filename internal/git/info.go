@@ -84,7 +84,14 @@ func FetchWithEnv(repoPath string, extraEnv []string) error {
 	if len(extraEnv) > 0 {
 		cmd.Env = append(cmd.Env, extraEnv...)
 	}
-	return cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		if msg := strings.TrimSpace(string(out)); msg != "" {
+			return fmt.Errorf("%s", msg)
+		}
+		return err
+	}
+	return nil
 }
 
 // GetCommitsBetween returns commits between two refs
@@ -1386,13 +1393,17 @@ func ListRemoteBranches(repoPath string) ([]string, error) {
 	return branches, nil
 }
 
+// HasLocalBranch reports whether branch exists as a local ref.
+func HasLocalBranch(repoPath, branch string) bool {
+	check := gitenv.Command("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	check.Dir = repoPath
+	return check.Run() == nil
+}
+
 // Checkout switches to the given branch. If the branch exists only on
 // the remote, a new local tracking branch is created automatically.
 func Checkout(repoPath, branch string) error {
-	// Check if local branch exists
-	check := gitenv.Command("rev-parse", "--verify", "refs/heads/"+branch)
-	check.Dir = repoPath
-	if check.Run() == nil {
+	if HasLocalBranch(repoPath, branch) {
 		// Local branch exists — simple checkout
 		cmd := gitenv.Command("checkout", branch)
 		cmd.Dir = repoPath
