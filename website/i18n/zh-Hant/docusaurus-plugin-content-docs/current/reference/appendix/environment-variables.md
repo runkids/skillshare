@@ -55,6 +55,7 @@ export XDG_CONFIG_HOME=~/my-config
 
 :::note
 如果你是在初次設定完成後才設定 `XDG_CONFIG_HOME`，請手動將現有的 `~/.config/skillshare/` 目錄搬移到新位置。
+在 `config.yaml` 的 `sources:` 下，只修改指向舊目錄的路徑。執行 `skillshare sync -g` 更新全域連結。
 :::
 
 ---

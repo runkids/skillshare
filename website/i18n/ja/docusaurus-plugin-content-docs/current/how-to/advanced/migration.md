@@ -198,31 +198,35 @@ git サブモジュールを使っていた場合:
 
 ### ステップ 1: サブモジュールの内容をエクスポートする
 
+初期化済みの各サブモジュールの Git インデックスからファイルをエクスポートします。含めたい変更は先にステージし、同じシェルでインポートまで進めてください。
+
 ```bash
 # 既存の Skill リポジトリ内で
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+export_dir=$(mktemp -d) && export export_dir &&
+git submodule foreach 'git checkout-index --all --prefix="${export_dir:?}/$sm_path/"'
 ```
 
 ### ステップ 2: skillshare を初期化する
 
 ```bash
-skillshare init
+skillshare init -g
 ```
 
 ### ステップ 3: Skill をインポートする
 
 ```bash
 # Source にコピー
-cp -r ~/temp-skills/* ~/.config/skillshare/skills/
+source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/skills"
+cp -Rn "${export_dir:?}/." "$source_dir/"
 
 # または Tracked repos としてインストール
-skillshare install github.com/org/skill-repo --track
+skillshare install github.com/org/skill-repo --track -g
 ```
 
 ### ステップ 4: Sync する
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
 ---
