@@ -122,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # 선택; 기본값은 <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -308,7 +309,7 @@ Agent는 Skill과는 별도의 리소스 종류입니다. 형제 관계의 Sourc
 .skillshare/agents/               # Project mode
 ```
 
-Agent Source는 `skillshare init`이 아니라 agent를 추가하는 첫 명령이 생성합니다. `agents_source` 설정 필드로 Global 위치를 재정의할 수 있으며, Project mode는 항상 `.skillshare/agents/`를 사용합니다.
+첫 에이전트를 추가할 때 디렉터리가 생성됩니다. 전역 설정에서 기본 경로 `~/.config/skillshare/agents/`를 바꾸려면 `config.yaml`의 `sources.agents`를 수정하세요. 이 값은 `agents_source`보다 우선합니다. 프로젝트의 기본 경로는 `.skillshare/agents/`입니다. `.skillshare/config.yaml`의 `sources.agents`로 변경할 수 있습니다.
 
 ### Agent 파일 형식
 

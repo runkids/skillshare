@@ -429,6 +429,8 @@ uv、pipx、pip でインストールした場合、Next 行は `uv tool upgrade
 
 グローバルモードでは、`config.yaml` 内の不明なキーに警告が表示されます。例えば `targets.claude.skills.excludes` は `targets.claude.skills.exclude` に修正してください。誤記したキーは無視され、除外したいスキルが同期時にコピーまたはリンクされることがあります。JSON のチェック名は `config_unknown_keys` です。
 
+グローバルモードでは、`sources` が旧キーより優先される場合に `skillshare doctor` が警告します。`sources` の値を更新し、不要な旧キーを削除してください。 `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
+
 CI パイプラインや自動化のために、機械可読な出力には `--json` を使用します。
 
 ```bash

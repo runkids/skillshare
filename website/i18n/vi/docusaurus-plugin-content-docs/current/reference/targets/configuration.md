@@ -75,8 +75,6 @@ Hoặc đơn giản là chạy lại `skillshare init --force` (toàn cục) ho�
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Thư mục source (nơi bạn chỉnh sửa skill)
-source: ~/.config/skillshare/skills
 
 # Đi theo các liên kết thư mục nằm ngay dưới source skills (phải bật thủ công)
 # follow_source_links: true
@@ -121,11 +119,10 @@ skills:
 # Thư mục cho commit/push/pull (mặc định skills, agents, extras, root)
 # git_root: skills
 
-# Source agents tùy chỉnh (tùy chọn, ghi đè vị trí mặc định)
-agents_source: ~/my-agents
-
-# Source extras tùy chỉnh (tùy chọn, ghi đè vị trí mặc định)
-extras_source: ~/my-extras
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # Tài nguyên không phải skill cần sync
 extras:
@@ -671,21 +668,25 @@ Danh sách `skills:` được tự động cập nhật sau mỗi thao tác `ins
 Kể từ v0.16.2, các mục skill đã cài chuyển từ `config.yaml` sang một file riêng. Trong phiên bản hiện tại, mọi siêu dữ liệu cài đặt được lưu trong một `.metadata.json` tập trung bên trong thư mục `skills/`. Việc chuyển đổi từ các định dạng cũ hơn (`registry.yaml`, `.skillshare-meta.json` theo từng skill) diễn ra tự động ở lần chạy đầu tiên.
 :::
 
-### `agents_source` {#agents-source}
+### `sources.agents` {#agents-source}
 
-Thư mục source tùy chỉnh cho agent. Ghi đè mặc định `~/.config/skillshare/agents/`.
+Để đổi thư mục mặc định `~/.config/skillshare/agents/`, hãy sửa `sources.agents` trong `config.yaml` toàn cục. Giá trị này được ưu tiên hơn `agents_source`. Dự án mặc định dùng `.skillshare/agents/`. Bạn có thể đổi bằng `sources.agents` trong `.skillshare/config.yaml`.
+
+Từ v0.19.16, mỗi nguồn được xét riêng trong cấu hình toàn cục. Giá trị khác rỗng bên trái được ưu tiên. Nếu thiếu hoặc để trống, khóa cũ bên phải vẫn có hiệu lực. Bạn không cần chuyển đổi cấu hình hiện có.
+
+| Ưu tiên | Khóa cũ |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+Ví dụ, để chuyển `agents_source: ~/my-agents`, hãy giữ các mục khác trong khối `sources` do `skillshare init` tạo, sửa `agents` như bên dưới và xóa `agents_source` ở cấp cao nhất. Khi cả hai có giá trị, `skillshare doctor` cảnh báo rằng khóa cũ bị bỏ qua.
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
 ```
-
-Khi được đặt, mọi agent được đọc từ thư mục này thay vì mặc định. Hỗ trợ mở rộng `~`.
-
-Mặc định: `~/.config/skillshare/agents/` (tự động phát hiện, không cần đặt rõ ràng trừ khi bạn muốn một vị trí tùy chỉnh).
-
-:::note Chỉ chế độ toàn cục
-Chế độ dự án luôn dùng `.skillshare/agents/` và không hỗ trợ `agents_source`.
-:::
 
 Xem [Agent](/docs/understand/agents) để biết chi tiết về định dạng file agent, hành vi sync và các target được hỗ trợ.
 

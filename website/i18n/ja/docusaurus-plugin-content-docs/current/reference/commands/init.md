@@ -78,7 +78,7 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 :::
 
 :::tip agents source path
-agents source のデフォルトは `<source parent>/agents`（デフォルトインストールの場合は `~/.config/skillshare/agents/`）です。`config.yaml` で `agents_source:` を設定すると場所を上書きできます。project mode では常に project ディレクトリ内の `agents/` を使用し、`agents_source` は無視されます。[エージェントをサポートする target](/docs/understand/agents#supported-targets)は `skillshare sync agents`（または `skillshare sync --all`）を実行すると自動的に agent を取り込みます。
+グローバル設定では、`config.yaml` の `sources.agents` を変更すると、既定の `~/.config/skillshare/agents/` から場所を変更できます。`agents_source` より優先されます。 プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。 [エージェントをサポートする target](/docs/understand/agents#supported-targets)は `skillshare sync agents`（または `skillshare sync --all`）を実行すると自動的に agent を取り込みます。
 :::
 
 ## Project Mode
