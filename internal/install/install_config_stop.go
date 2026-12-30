@@ -67,32 +67,35 @@ func (s *configStop) hold() {
 		end := func() { signal.Stop(seen); signal.Stop(held) }
 		released := make(chan struct{})
 		release = func() { end(); close(released) }
-		go func() {
-			select {
-			case <-seen:
-			case <-released:
-				if len(seen) == 0 {
-					return
-				}
-				<-seen // the first one, which landed during the release
-			}
-			fmt.Fprintln(os.Stderr, "\nStopping after the current skill...")
-			if s.saveNow == nil {
-				end()
-				return
-			}
-			select {
-			case sig := <-seen:
-				s.saveNow()
-				exitProcess(signalExitCode(sig))
-			case <-released:
-				if len(seen) > 0 { // it arrived before the release; all is saved
-					exitProcess(signalExitCode(<-seen))
-				}
-			}
-		}()
+		go s.watch(seen, released, end)
 	}
 	s.held, s.release = held, func() { release(); signal.Stop(pipe) }
+}
+
+// watch acts on the signals of one hold. They are in seen before released closes.
+func (s *configStop) watch(seen <-chan os.Signal, released <-chan struct{}, end func()) {
+	select {
+	case <-seen:
+	case <-released:
+		if len(seen) == 0 {
+			return
+		}
+		<-seen // the first one, which landed during the release
+	}
+	fmt.Fprintln(os.Stderr, "\nStopping after the current skill...")
+	if s.saveNow == nil {
+		end()
+		return
+	}
+	select {
+	case sig := <-seen:
+		s.saveNow()
+		exitProcess(signalExitCode(sig))
+	case <-released:
+		if len(seen) > 0 { // it arrived before the release; all is saved
+			exitProcess(signalExitCode(<-seen))
+		}
+	}
 }
 
 // signalExitCode is the code a shell reports for a process sig ended.

@@ -5,7 +5,7 @@ package install
 import (
 	"fmt"
 	"os"
-	"os/signal"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -147,32 +147,58 @@ func TestMetadataBatch_SecondSignalSavesFinishedSkills(t *testing.T) {
 	<-done
 }
 
-// One signal that lands while a hold ends is still the first one.
-func TestConfigStop_OneSignalDuringReleaseDoesNotExit(t *testing.T) {
-	caught := make(chan os.Signal, 1)
-	signal.Notify(caught, syscall.SIGINT) // it must not end the tests
-	defer signal.Stop(caught)
-	exited := make(chan int, 1)
-	exitProcess = func(code int) { exited <- code }
+// Only a second signal ends the process, also when both landed as the hold ended.
+func TestConfigStop_SignalsDuringRelease(t *testing.T) {
 	defer func() { exitProcess = os.Exit }()
-
-	for i := range 3000 {
-		stop := configStop{saveNow: func() {}}
-		stop.hold()
-		sent := make(chan struct{})
-		go func() {
-			for start := time.Now(); time.Since(start) < time.Duration(i%60)*time.Microsecond; {
+	for signals, want := range []int{0, 0, 1} {
+		for range 100 { // select picks at random
+			exits := 0
+			exitProcess = func(int) { exits++ }
+			seen, released := make(chan os.Signal, 2), make(chan struct{})
+			for range signals {
+				seen <- syscall.SIGINT
 			}
-			_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
-			close(sent)
-		}()
-		stop.unhold()
-		<-sent
-		<-caught
+			close(released)
+			(&configStop{saveNow: func() {}}).watch(seen, released, func() {})
+			if exits != want {
+				t.Fatalf("%d signals: exited %d times, want %d", signals, exits, want)
+			}
+		}
 	}
-	select {
-	case code := <-exited:
-		t.Errorf("one signal ended the process with %d", code)
-	case <-time.After(50 * time.Millisecond):
+}
+
+// A config install has no saveNow: its second signal ends the process as usual.
+func TestConfigStop_SecondSignalWithoutSaveNowEndsTheProcess(t *testing.T) {
+	if os.Getenv("SKILLSHARE_TEST_HOLD") != "" {
+		(&configStop{}).hold()
+		fmt.Println("held")
+		time.Sleep(10 * time.Second)
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run", "^"+t.Name()+"$")
+	cmd.Env = append(os.Environ(), "SKILLSHARE_TEST_HOLD=1")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := out.Read(make([]byte, 4)); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(ended) }()
+	for signals := 0; ; signals++ {
+		select {
+		case <-ended:
+			status, _ := cmd.ProcessState.Sys().(syscall.WaitStatus)
+			if signals < 2 || !status.Signaled() {
+				t.Errorf("ended with %v after %d signals, want a signal after the second", cmd.ProcessState, signals)
+			}
+			return
+		case <-time.After(50 * time.Millisecond):
+			_ = cmd.Process.Signal(syscall.SIGTERM)
+		}
 	}
 }

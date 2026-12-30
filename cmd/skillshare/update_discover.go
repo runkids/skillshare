@@ -279,7 +279,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 
 	var out []upstreamResult
 	saved := 0
-	batch := install.NewMetadataBatch(uc.sourcePath, install.MetadataBatchOptions{
+	batch := newMetadataBatch(uc.sourcePath, install.MetadataBatchOptions{
 		CatchSignals: true,
 		Discovery:    discovery,
 		OnFlush:      func() { saved = len(out) },

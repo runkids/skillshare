@@ -327,3 +327,12 @@ func TestMetadataBatchDropsReplacedLoginAfterLastChunk(t *testing.T) {
 		}
 	}
 }
+
+// A batch can be told to stop while a skill is audited, before its copy.
+func TestMetadataBatch_SkillInHandIsNotAttempted(t *testing.T) {
+	batch := NewMetadataBatch(t.TempDir(), MetadataBatchOptions{Stop: func() bool { return true }})
+	batch.Halted()
+	if err := batch.beginCopy(); !errors.Is(err, ErrNotAttempted) || !errors.Is(err, ErrStopping) {
+		t.Errorf("beginCopy = %v, want not attempted", err)
+	}
+}

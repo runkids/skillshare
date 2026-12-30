@@ -8,55 +8,54 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
-// slowBody takes the audit longer than a batch waits between saves. The audit
-// skips files over 1 MB, so more text would be faster.
-func slowBody(name string) string {
-	return "---\nname: " + name + "\ndescription: d\n---\n" + strings.Repeat("Review one paragraph and keep its table tidy.\n", 4500)
+func skillBody(name string) string {
+	return "---\nname: " + name + "\ndescription: d\n---\n# " + name + "\n"
 }
 
-// failSavesOnce makes every later save of root's records fail once ready
-// accepts them, and returns a function that gives the records saved until then.
-func failSavesOnce(t *testing.T, root string, ready func(*install.MetadataStore) bool) func() *install.MetadataStore {
+// More than two full batches: the first save succeeds and the second one fails
+// while items remain, however fast the machine is.
+const stoppedBatchSize = 105
+
+// failSecondSave makes every save of root's records after the first one fail,
+// and returns the records the first one wrote.
+func failSecondSave(t *testing.T, root string) func() *install.MetadataStore {
 	t.Helper()
-	path := filepath.Join(root, install.MetadataFileName)
-	saved := make(chan *install.MetadataStore, 1)
-	go func() {
-		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-			store := install.LoadMetadataOrNew(root)
-			if !ready(store) {
-				continue
+	var saved *install.MetadataStore
+	newMetadataBatch = func(dir string, opts install.MetadataBatchOptions) *install.MetadataBatch {
+		flushed := opts.OnFlush
+		opts.OnFlush = func() {
+			if flushed != nil {
+				flushed()
 			}
-			broken := filepath.Join(root, ".broken")
-			if os.WriteFile(broken, []byte("not json"), 0o644) == nil && os.Rename(broken, path) == nil {
-				saved <- store
-				return
+			if saved == nil {
+				saved = install.LoadMetadataOrNew(root)
+				writeTestFile(t, root, install.MetadataFileName, "not json")
 			}
 		}
-		saved <- nil
-	}()
+		return install.NewMetadataBatch(dir, opts)
+	}
+	t.Cleanup(func() { newMetadataBatch = install.NewMetadataBatch })
 	return func() *install.MetadataStore {
 		t.Helper()
-		store := <-saved
-		if store == nil {
+		if saved == nil {
 			t.Fatal("no record was saved during the batch")
 		}
-		return store
+		return saved
 	}
 }
 
-// localRepo commits slow skills named name-0.. and returns the repository URL.
+// localRepo commits skills named name-0.. and returns the repository URL.
 func localRepo(t *testing.T, dir, name string, n int) string {
 	t.Helper()
 	for i := range n {
 		skill := fmt.Sprintf("%s-%d", name, i)
-		writeTestFile(t, filepath.Join(dir, skill), "SKILL.md", slowBody(skill))
+		writeTestFile(t, filepath.Join(dir, skill), "SKILL.md", skillBody(skill))
 	}
 	testutil.RunGit(t, dir, "init", "-q")
 	testutil.ConfigureGitUser(t, dir)
@@ -66,7 +65,7 @@ func localRepo(t *testing.T, dir, name string, n int) string {
 }
 
 func TestInstallSelected_FailedSaveListsEveryItem(t *testing.T) {
-	const n = 5
+	const n = stoppedBatchSize
 	check := func(t *testing.T, summary installBatchSummary, saved *install.MetadataStore) {
 		t.Helper()
 		if summary.Err == nil || len(summary.InstalledSkills)+len(summary.FailedSkills) != n || len(summary.Failures) != len(summary.FailedSkills) {
@@ -84,23 +83,22 @@ func TestInstallSelected_FailedSaveListsEveryItem(t *testing.T) {
 			t.Errorf("last item: %v, want not attempted", last.Err)
 		}
 	}
-	anySaved := func(store *install.MetadataStore) bool { return len(store.List()) > 0 }
 
 	t.Run("skills", func(t *testing.T) {
 		src, root := t.TempDir(), t.TempDir()
 		discovery := &install.DiscoveryResult{RepoPath: src, Source: &install.Source{Type: install.SourceTypeLocalPath, Path: src, Raw: src}}
 		for i := range n {
 			name := fmt.Sprintf("s-%d", i)
-			writeTestFile(t, filepath.Join(src, name), "SKILL.md", slowBody(name))
+			writeTestFile(t, filepath.Join(src, name), "SKILL.md", skillBody(name))
 			discovery.Skills = append(discovery.Skills, install.SkillInfo{Name: name, Path: name})
 		}
-		saved := failSavesOnce(t, root, anySaved)
+		saved := failSecondSave(t, root)
 		var summary installBatchSummary
 		output := captureStdoutStderr(t, func() {
 			summary = installSelectedSkills(discovery.Skills, discovery, &config.Config{Source: root}, install.InstallOptions{SourceDir: root})
 		})
 		check(t, summary, saved())
-		if !strings.Contains(output, "not attempted: ") || !strings.Contains(output, "s-4") {
+		if !strings.Contains(output, "not attempted: ") || !strings.Contains(output, "more") {
 			t.Errorf("output does not name the skills left:\n%s", output)
 		}
 	})
@@ -109,10 +107,10 @@ func TestInstallSelected_FailedSaveListsEveryItem(t *testing.T) {
 		discovery := &install.DiscoveryResult{RepoPath: src, Source: &install.Source{Type: install.SourceTypeLocalPath, Path: src, Raw: src}}
 		for i := range n {
 			name := fmt.Sprintf("a-%d", i)
-			writeTestFile(t, src, name+".md", slowBody(name))
+			writeTestFile(t, src, name+".md", skillBody(name))
 			discovery.Agents = append(discovery.Agents, install.AgentInfo{Name: name, Path: name + ".md", FileName: name + ".md"})
 		}
-		saved := failSavesOnce(t, root, anySaved)
+		saved := failSecondSave(t, root)
 		var summary installBatchSummary
 		output := captureStdoutStderr(t, func() {
 			summary = installSelectedAgents(discovery.Agents, discovery, root, install.InstallOptions{SourceDir: root})
@@ -127,10 +125,10 @@ func TestInstallSelected_FailedSaveListsEveryItem(t *testing.T) {
 		discovery := &install.DiscoveryResult{RepoPath: src, Source: &install.Source{Type: install.SourceTypeLocalPath, Path: src, Raw: src}}
 		for i := range n {
 			name := fmt.Sprintf("a-%d", i)
-			writeTestFile(t, src, name+".md", slowBody(name))
+			writeTestFile(t, src, name+".md", skillBody(name))
 			discovery.Agents = append(discovery.Agents, install.AgentInfo{Name: name, Path: name + ".md", FileName: name + ".md"})
 		}
-		saved := failSavesOnce(t, root, anySaved)
+		saved := failSecondSave(t, root)
 		var summary installLogSummary
 		var err error
 		captureStdoutStderr(t, func() {
@@ -200,13 +198,13 @@ func TestInstallNewUpstream_FailedSaveKeepsAHintForTheRest(t *testing.T) {
 	root := t.TempDir()
 	var all []install.NewUpstreamSkill
 	for _, repo := range []string{"a", "b"} {
-		url := localRepo(t, t.TempDir(), repo, 4)
-		for i := range 4 {
+		url := localRepo(t, t.TempDir(), repo, stoppedBatchSize)
+		for i := range stoppedBatchSize {
 			all = append(all, install.NewUpstreamSkill{RepoURL: url, Path: fmt.Sprintf("%s-%d", repo, i)})
 		}
 	}
 	uc := &updateContext{sourcePath: root, opts: &updateOptions{discover: true}, newUpstream: all}
-	saved := failSavesOnce(t, root, func(store *install.MetadataStore) bool { return store.Has("a-0") })
+	saved := failSecondSave(t, root)
 
 	var result updateResult
 	var err error

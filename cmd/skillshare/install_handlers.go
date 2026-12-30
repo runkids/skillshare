@@ -550,7 +550,7 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 	}
 
 	saved := 0
-	batch := install.NewMetadataBatch(cfg.EffectiveSkillsSource(), install.MetadataBatchOptions{
+	batch := newMetadataBatch(cfg.EffectiveSkillsSource(), install.MetadataBatchOptions{
 		CatchSignals: !opts.DryRun,
 		OnFlush:      func() { saved = len(results) },
 		Discovery:    discovery,
@@ -686,6 +686,9 @@ func repoLabelFromSource(source *install.Source) string {
 	}
 	return norm
 }
+
+// newMetadataBatch is replaced in tests.
+var newMetadataBatch = install.NewMetadataBatch
 
 // printNotAttempted lists the items a stopped batch never started. There can be
 // hundreds, so only the first ones are named; --json names them all.
@@ -1408,7 +1411,7 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 		summary.InstalledSkills = append(summary.InstalledSkills, pending...)
 		pending = nil
 	}
-	batch := install.NewMetadataBatch(agentOpts.SourceDir, install.MetadataBatchOptions{
+	batch := newMetadataBatch(agentOpts.SourceDir, install.MetadataBatchOptions{
 		CatchSignals: !opts.DryRun,
 		OnFlush:      saved,
 	})
@@ -1484,7 +1487,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 		agentsRoot = agentsDir
 	}
 	saved := 0
-	batch := install.NewMetadataBatch(agentsRoot, install.MetadataBatchOptions{
+	batch := newMetadataBatch(agentsRoot, install.MetadataBatchOptions{
 		CatchSignals: !opts.DryRun,
 		OnFlush:      func() { saved = len(results) },
 	})
