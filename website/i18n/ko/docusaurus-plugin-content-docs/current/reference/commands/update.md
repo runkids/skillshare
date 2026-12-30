@@ -124,7 +124,7 @@ skillshare update --all --json
 
 선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. `--all`이 설치된 폴더를 건너뛴 이유도 여기에 표시됩니다. 이런 폴더는 `skipped`에 집계되고 자체 항목이 있습니다. 그 밖의 경고는 `skipped` 값을 늘리지 않으며, 어떤 경고도 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
 
-`new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
+`new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나, 설치에 실패했거나, 실행이 중단되어 설치하지 못한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
 tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없는 경우, 각각은 간결한 `error`(`clone directory absent`)와 함께 skipped `repo` 항목으로 보고되며, 집계된 `missing_tracked_repos` 요약에는 이름과 일회성 재수화(rehydration) 힌트가 포함됩니다:
 
@@ -344,7 +344,7 @@ New upstream
 - **설치 위치.** 각 skill은 같은 소스에서 이미 설치된 skill 옆에 들어갑니다. 그 skill들이 한 폴더를 공유하면 그곳에, 아니면 skills source의 최상위에 들어갑니다.
 - **보안.** 모든 skill은 `skillshare install`과 같은 설치와 audit을 거칩니다. 터미널에서는 임계값 이상의 발견이 있으면 그래도 설치할지 묻습니다. 터미널이 없거나 `--json`이면 해당 skill을 차단하고 첫 번째 발견과 함께 `✗`로 표시하며(`--audit-verbose`를 쓰면 모든 발견), 명령은 0이 아닌 코드로 종료합니다. 임계값 미만의 발견은 skill 이름과 함께 행 아래에 나열됩니다. `--skip-audit`과 `-T`는 업데이트와 같게 동작합니다. `--force`는 이 skill들의 audit을 건너뛰게 하지 않습니다. Next는 차단된 skill마다 `skillshare install`을 알려 주며, 이 명령은 발견을 보여 주고 터미널에서는 다시 묻습니다. 발견을 읽은 뒤 `--force`로 설치할 수도 있습니다.
 - **이미 사용 중인 이름.** 이미 가진 skill과 이름이 같은 skill은 건너뛰고 나열하며, 아무것도 덮어쓰지 않습니다.
-- **한 번만.** 업데이트가 저장소의 기록을 앞으로 옮기므로, 설치되었거나 건너뛰었거나 차단된 skill은 다음 `check`나 `update --discover`에서 다시 제안되지 않습니다. Next는 차단된 skill이나 설치에 실패한 skill의 설치 명령을 알려 줍니다. 건너뛴 skill은 `skillshare install`로 직접 설치하세요.
+- **한 번만.** 업데이트가 저장소의 기록을 앞으로 옮기므로, 설치되었거나 건너뛰었거나 차단된 skill은 다음 `check`나 `update --discover`에서 다시 제안되지 않습니다. Next는 차단된 skill, 설치에 실패한 skill, 실행이 중단되어 설치하지 못한 skill의 설치 명령을 알려 줍니다. 건너뛴 skill은 `skillshare install`로 직접 설치하세요.
 
 `--discover`는 `--dry-run`과 함께 쓸 수 없습니다. skill에만 적용되며 agent와 tracked 저장소는 스캔하지 않습니다.
 

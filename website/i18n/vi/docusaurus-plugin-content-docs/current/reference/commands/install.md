@@ -422,7 +422,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
+Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Khi một lần cài đặt từ source bị gián đoạn hoặc không lưu được bản ghi, `failed` cũng liệt kê các skill chưa được xử lý, và lệnh thoát khác 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
 
 ```json
 {

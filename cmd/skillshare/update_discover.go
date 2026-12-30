@@ -166,7 +166,7 @@ func (uc *updateContext) upstreamNext() []string {
 
 // installLeftHint says how to get the new skills an interrupted --discover left:
 // their baseline has moved, so another run does not find them.
-const installLeftHint = "install the remaining new skills by name, since another run does not offer them again"
+const installLeftHint = "install each remaining new skill from its listed source, since another run does not offer them again"
 
 // discoverStopError words an interrupt for a --discover that left new skills.
 // updates says whether updates were left too, which another run does finish.

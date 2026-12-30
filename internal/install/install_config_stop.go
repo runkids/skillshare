@@ -1,12 +1,10 @@
 package install
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 )
 
@@ -14,7 +12,7 @@ import (
 var ErrInterrupted = errors.New("install interrupted; run it again to finish")
 
 // ErrStopping ends a batch whose process is shutting down.
-var ErrStopping = errors.New("skillshare is shutting down; run it again to finish")
+var ErrStopping = errors.New("skillshare is shutting down")
 
 // ErrNotAttempted marks an item a stopped batch never started, as opposed to
 // one that was copied but whose record could not be saved.
@@ -63,36 +61,36 @@ func (s *configStop) hold() {
 	release := func() {}
 	if len(signals) > 0 { // Notify without signals would catch all of them
 		signal.Notify(held, signals...)
-		// ctx ends on the first signal; held keeps one that lands during release.
-		ctx, stop := signal.NotifyContext(context.Background(), signals...)
-		end := func() { stop(); signal.Stop(held) }
+		// seen gets the same signals as held, which must keep the first one.
+		seen := make(chan os.Signal, 2)
+		signal.Notify(seen, signals...)
+		end := func() { signal.Stop(seen); signal.Stop(held) }
 		released := make(chan struct{})
-		release = sync.OnceFunc(func() { end(); close(released) })
-		context.AfterFunc(ctx, func() {
-			second := make(chan os.Signal, 1)
-			if s.saveNow != nil {
-				signal.Notify(second, signals...) // before end, so none is missed
-			}
-			end()
-			if len(held) == 0 { // released without a signal
-				signal.Stop(second)
-				return
+		release = func() { end(); close(released) }
+		go func() {
+			select {
+			case <-seen:
+			case <-released:
+				if len(seen) == 0 {
+					return
+				}
+				<-seen // the first one, which landed during the release
 			}
 			fmt.Fprintln(os.Stderr, "\nStopping after the current skill...")
 			if s.saveNow == nil {
+				end()
 				return
 			}
 			select {
-			case sig := <-second:
+			case sig := <-seen:
 				s.saveNow()
 				exitProcess(signalExitCode(sig))
 			case <-released:
-				signal.Stop(second)
-				if len(second) > 0 { // it arrived during the release; all is saved
-					exitProcess(signalExitCode(<-second))
+				if len(seen) > 0 { // it arrived before the release; all is saved
+					exitProcess(signalExitCode(<-seen))
 				}
 			}
-		})
+		}()
 	}
 	s.held, s.release = held, func() { release(); signal.Stop(pipe) }
 }

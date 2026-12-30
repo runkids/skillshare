@@ -5,6 +5,7 @@ package install
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -144,4 +145,34 @@ func TestMetadataBatch_SecondSignalSavesFinishedSkills(t *testing.T) {
 	batch.mu.Unlock()
 	writer.Close()
 	<-done
+}
+
+// One signal that lands while a hold ends is still the first one.
+func TestConfigStop_OneSignalDuringReleaseDoesNotExit(t *testing.T) {
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGINT) // it must not end the tests
+	defer signal.Stop(caught)
+	exited := make(chan int, 1)
+	exitProcess = func(code int) { exited <- code }
+	defer func() { exitProcess = os.Exit }()
+
+	for i := range 3000 {
+		stop := configStop{saveNow: func() {}}
+		stop.hold()
+		sent := make(chan struct{})
+		go func() {
+			for start := time.Now(); time.Since(start) < time.Duration(i%60)*time.Microsecond; {
+			}
+			_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+			close(sent)
+		}()
+		stop.unhold()
+		<-sent
+		<-caught
+	}
+	select {
+	case code := <-exited:
+		t.Errorf("one signal ended the process with %d", code)
+	case <-time.After(50 * time.Millisecond):
+	}
 }

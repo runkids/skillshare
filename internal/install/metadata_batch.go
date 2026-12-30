@@ -128,7 +128,7 @@ func (b *MetadataBatch) beginCopy() error {
 		return nil
 	}
 	if err := b.Err(); err != nil {
-		return err
+		return NotAttempted(err)
 	}
 	if b.opts.CatchSignals {
 		b.stop.hold()

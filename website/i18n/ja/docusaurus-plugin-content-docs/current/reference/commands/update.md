@@ -124,7 +124,7 @@ skillshare update --all --json
 
 省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。`--all` がインストール済みフォルダをスキップした理由もここに入ります。そのフォルダは `skipped` に数えられ、専用の項目もあります。それ以外の警告で `skipped` の値が増えることはなく、どの警告でも正常な更新が失敗扱いになることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
 
-`new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
+`new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたもの、インストールに失敗したもの、中断によりインストールされなかったものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
 
 tracked repos が metadata に宣言されているがディスク上に存在しない場合、それぞれがスキップされた `repo` 項目として簡潔な `error`（`clone directory absent`）と共に報告され、集計された `missing_tracked_repos` サマリーに名前と再水和（rehydration）のヒントがまとめて含まれます。
 
@@ -344,7 +344,7 @@ New upstream
 - **インストール先。** 各 skill は同じソースから既にインストールされている skill の隣に入ります。それらが 1 つのフォルダを共有していればそこへ、そうでなければ skills source の最上位に入ります。
 - **セキュリティ。** どの skill も `skillshare install` と同じインストールと audit を通ります。ターミナルでは、しきい値以上の検出があるとインストールを続けるか確認します。ターミナルがない場合や `--json` ではその skill をブロックし、最初の検出内容とともに `✗` と表示し（`--audit-verbose` ではすべての検出内容）、コマンドは 0 以外で終了します。しきい値未満の検出内容は、skill 名を付けて各行の下に一覧表示されます。`--skip-audit` と `-T` は更新と同じように使えます。 `--force` では、これらの skill の audit は省略されません。Next には、ブロックされた skill ごとに `skillshare install` が示されます。これは検出内容を表示し、ターミナルでは再度確認を求めます。検出内容を読んだうえで `--force` を付けてインストールすることもできます。
 - **名前が使用済み。** 既にある skill と名前が同じ skill はスキップして一覧に出し、何も上書きしません。
-- **一度だけ。** 更新はリポジトリの記録を進めるため、インストール済み・スキップ・ブロックされた skill は、次の `check` や `update --discover` では再び提示されません。Next には、ブロックされた skill やインストールに失敗した skill のインストールコマンドが示されます。スキップされたものは `skillshare install` で手動インストールできます。
+- **一度だけ。** 更新はリポジトリの記録を進めるため、インストール済み・スキップ・ブロックされた skill は、次の `check` や `update --discover` では再び提示されません。Next には、ブロックされた skill、インストールに失敗した skill、中断によりインストールされなかった skill のインストールコマンドが示されます。スキップされたものは `skillshare install` で手動インストールできます。
 
 `--discover` は `--dry-run` と併用できません。対象は skill で、agent とトラック対象リポジトリはスキャンされません。
 
