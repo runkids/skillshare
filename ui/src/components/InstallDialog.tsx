@@ -1178,22 +1178,22 @@ export default function InstallDialog({
         )}
 
         {canTrack && (
-          <div className="flex items-start gap-3.5">
-            <Switch
-              checked={track}
-              aria-labelledby={`${ids}track`}
-              className="mt-0.5"
-              onChange={setTrack}
-            />
-            <div className="flex flex-1 flex-col gap-0.5">
-              <span id={`${ids}track`} className="font-semibold">
-                {t('install.url.track')}
-              </span>
-              <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
-              <div className="mt-2.5">
-                <TrackScene track={track} agents={isAgent} />
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start gap-3.5">
+              <Switch
+                checked={track}
+                aria-labelledby={`${ids}track`}
+                className="mt-0.5"
+                onChange={setTrack}
+              />
+              <div className="flex flex-1 flex-col gap-0.5">
+                <span id={`${ids}track`} className="font-semibold">
+                  {t('install.url.track')}
+                </span>
+                <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
               </div>
             </div>
+            <TrackScene track={track} agents={isAgent} />
           </div>
         )}
 
