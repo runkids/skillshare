@@ -77,6 +77,8 @@ flowchart TD
 | CLI | 更新来源 |
 |-----|----------|
 | Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
 | Rex | `rex skill setup --agent claude --autostart=false` |
 | Yaak | `yaak agent install` |
 | msgvault | `msgvault skills install` |

@@ -78,6 +78,8 @@ Skillshare also knows some CLIs whose skills you may have copied into your sourc
 | CLI | Updates from |
 |-----|--------------|
 | Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
 | Rex | `rex skill setup --agent claude --autostart=false` |
 | Yaak | `yaak agent install` |
 | msgvault | `msgvault skills install` |

@@ -82,3 +82,14 @@ func TestApprovalIsForTheExactCommand(t *testing.T) {
 		t.Fatalf("a damaged list must not approve: %v, %v", ok, err)
 	}
 }
+
+func TestForSourceTellsHerdrFromHerdrCore(t *testing.T) {
+	for source, want := range map[string]string{
+		"github.com/herdrdev/herdr/skills/herdr":           "herdr",
+		"github.com/herdrdev/herdr-core/skills/herdr-core": "herdr-core",
+	} {
+		if got, ok := ForSource(source); !ok || got.ID != want {
+			t.Errorf("ForSource(%q) = %q, want %q", source, got.ID, want)
+		}
+	}
+}

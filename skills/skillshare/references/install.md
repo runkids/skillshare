@@ -17,8 +17,8 @@ runs without a shell in a temporary home folder and `update` runs it again. Typi
 only; ask the user before running a command they did not give you, and never put a token in it (it is saved as plain
 text). `check` does not run it. When a CLI renames its command, run `install --from-command "<new command>"`; no
 `--force` is needed and the old copy goes to the trash. `update` also offers a source for unrecorded skills of Orca,
-Rex, Yaak, msgvault and roborev when that CLI is installed, but asks in a terminal: with `--json` or without a
-terminal it only names them.
+Herdr, Herdr Core, Rex, Yaak, msgvault and roborev when that CLI is installed, but asks in a terminal: with
+`--json` or without a terminal it only names them.
 
 Skills normally keep their directory name. For generic `skill` or `skills` directories,
 a valid `SKILL.md` frontmatter `name` is used, lowercased with spaces normalized to hyphens

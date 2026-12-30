@@ -78,6 +78,8 @@ Skillshare cũng nhận biết một số CLI có skill mà bạn có thể đã
 | CLI | Cập nhật từ |
 |-----|-------------|
 | Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
 | Rex | `rex skill setup --agent claude --autostart=false` |
 | Yaak | `yaak agent install` |
 | msgvault | `msgvault skills install` |

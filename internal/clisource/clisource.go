@@ -32,7 +32,8 @@ type Provider struct {
 // providers lists what was compared with the files each CLI writes (2026-12-30).
 // Repo is used only when they are the same: Yaak's repository holds a template
 // the CLI fills in, roborev's main branch describes unreleased behavior, and
-// msgvault generates its skills.
+// msgvault generates its skills. Herdr and Herdr Core only print their skill;
+// their public files are the same as in the current releases.
 var providers = []Provider{
 	{
 		ID: "orca", Label: "Orca", Bin: "orca",
@@ -43,6 +44,16 @@ var providers = []Provider{
 			"orca-emulator-android", "orca-jira", "orca-linear", "orca-per-workspace-env",
 			"orca-plugin-authoring", "orchestration",
 		},
+	},
+	{
+		ID: "herdr", Label: "Herdr", Bin: "herdr",
+		Repo:   "herdrdev/herdr/skills",
+		Skills: []string{"herdr"},
+	},
+	{
+		ID: "herdr-core", Label: "Herdr Core", Bin: "hc",
+		Repo:   "herdrdev/herdr-core/skills",
+		Skills: []string{"herdr-core"},
 	},
 	{
 		ID: "rex", Label: "Rex", Bin: "rex",
