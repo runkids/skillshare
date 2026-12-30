@@ -90,6 +90,14 @@ var (
 	sharedDirs = map[string]bool{".config": true, ".local": true, ".cache": true}
 )
 
+// sharedProgram reports a program many hooks run, wherever it is installed and whatever its
+// version: naming it, or the folder of its version manager, would match them all.
+func sharedProgram(text string) bool {
+	name := strings.TrimSuffix(path.Base(slashed(text)), ".exe")
+	plain := strings.TrimRight(name, "0123456789.")
+	return runners[name] || common[name] || runners[plain] || common[plain]
+}
+
 func slashed(text string) string { return strings.ReplaceAll(text, `\`, "/") }
 
 // isPath reports a word that names a file by an absolute or home path.
@@ -169,6 +177,9 @@ func programOf(command string) (string, External) {
 		return name, exact
 	}
 	for i, w := range words {
+		if i > 0 && words[i-1].text == "cd" || isPath(w.text) && sharedProgram(w.text) {
+			continue
+		}
 		if !isPath(w.text) || slices.ContainsFunc(systemDirs, func(dir string) bool { return strings.HasPrefix(slashed(w.text), dir) }) {
 			if simple && i == 0 && !runners[path.Base(slashed(w.text))] && !assignment.MatchString(w.text) {
 				break
@@ -189,9 +200,12 @@ func programOf(command string) (string, External) {
 		name := parts[len(parts)-1]
 		return fits(name, "*/"+name+afterWord(command, w.end))
 	}
-	for _, w := range words {
+	for i, w := range words {
 		name := path.Base(slashed(w.text))
-		if assignment.MatchString(w.text) || runners[name] || strings.HasPrefix(w.text, "-") {
+		if w.text == "cd" || i > 0 && words[i-1].text == "cd" {
+			continue
+		}
+		if assignment.MatchString(w.text) || runners[name] || !common[name] && sharedProgram(w.text) || strings.HasPrefix(w.text, "-") {
 			if w.text == "-c" || w.text == "-e" || w.text == "-lc" || w.text == "-Command" {
 				break // inline code, which no name describes
 			}
