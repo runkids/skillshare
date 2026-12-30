@@ -1335,3 +1335,14 @@ func TestPushNeedsPull(t *testing.T) {
 		}
 	}
 }
+
+func TestFetchWithEnvRedactsCredentials(t *testing.T) {
+	repo := initTestRepo(t)
+	remote := "file://" + filepath.ToSlash(filepath.Join(t.TempDir(), "private-env.git")) + "?token=private-query"
+	addRemote(t, repo, remote)
+	t.Setenv("GITHUB_TOKEN", "private-env")
+	err := FetchWithEnv(repo, nil)
+	if err == nil || strings.Contains(err.Error(), "private-") || strings.Contains(err.Error(), "exit status") {
+		t.Fatal("expected sanitized fetch diagnostic")
+	}
+}
