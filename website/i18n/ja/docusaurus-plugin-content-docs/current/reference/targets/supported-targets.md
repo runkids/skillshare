@@ -311,6 +311,12 @@ skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
 
+## Hermes
+
+Hermes Agent 0.20.3 以降は、project の skills を `.git` があるフォルダの `.hermes/skills` と `.agents/skills` から読み込みます。ただし、そのリポジトリを信頼した後に限られるため、そのリポジトリで `hermes skills trust` を一度実行してください。それより前のバージョンは project のフォルダを読みません。ファイルを同期しただけでは検出は有効にならず、`hermes skills list` はスキップした skill について何も表示しません。`skillshare doctor -p` は、project が Git のルートでない場合や、読み取る Hermes のホーム（`HERMES_HOME` または `~/.hermes`）で project が信頼されていないか project の検出がオフになっている場合に警告します。[Hermes の project-local skills のドキュメント](https://hermesagent.com/docs/user-guide/features/skills)を参照してください。
+
+Hermes は両方のフォルダを読むため、`hermes` と `universal` の target を持つ project では、すべての skill が 2 回渡されます。この場合、Hermes 1.1.2 はどちらのコピーも一覧に表示しません。この重複は `skillshare doctor -p` が報告します。2 つの target のうち一方だけを残してください。もう一方には `skillshare target remove <name> -p` を実行し、そのあと、その target のフォルダに残った skills を削除します。target を削除してもファイルは残るためです。`hermes` target だけがある場合は、`sync -p` が `.agents/skills` に skillshare が残した skills も削除します。
+
 ## JCode
 
 JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.claude/skills` も読むため、重複チェックはそれを前提に扱います。これらのフォルダに同名の skill がある場合、JCode が読み込むのはそのうち 1 つだけです。skillshare は JCode がサンドボックス実行に使う `JCODE_HOME` には従いません。この変数は JCode 自身のフォルダを `$JCODE_HOME/skills` に、上記の global フォルダを `$JCODE_HOME/external/.agents/skills` に移します。設定している場合は `jcode` target に skills パスを明示してください。その場合、JCode の重複チェックは正しくなりません。

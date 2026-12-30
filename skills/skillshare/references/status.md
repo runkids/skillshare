@@ -88,6 +88,8 @@ A first-level link to a folder, or to a missing place, in the agents source is i
 
 In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed. The same goes for `project_agents`: an error for an unreadable `.skillshare/agents.lock.json`, a warning for a tracked agent repo that `agents/.gitignore` names but `config.yaml` does not. `source_logins` is a warning for a source URL in `config.yaml` or the lockfile that holds a login, as older releases wrote it.
 
+In project mode with a `hermes` target, `hermes_project_skills` warns when Hermes will load none of the synced skills: the project folder does not hold `.git`, Hermes has `skills.project_discovery` off, or the project is not trusted yet (`hermes skills trust`, Hermes 0.20.3 or later). It reads the Hermes home (`HERMES_HOME`, or `~/.hermes`) and says nothing about trust when another Hermes profile is active.
+
 Hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the source are a `leftover_folders` warning. They are not skills, and `commit`, `push` and `pull` leave them out. Doctor suggests `skillshare uninstall <folder>` (moves it to trash), or renaming it back when it is the only copy of the skill; never delete one without checking that.
 
 The `git_status` check warns about what `commit` and `push` refuse: an invalid `git_root`, a repository in another folder than `git_root` selects, and a nested repository that is neither ignored nor a submodule. Its suggestion says how to fix it.
