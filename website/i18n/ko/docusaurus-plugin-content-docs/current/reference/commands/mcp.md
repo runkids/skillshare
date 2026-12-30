@@ -1146,7 +1146,7 @@ mcp:
   `update`가 그 변경을 덮어쓰기 때문입니다.
 - **`conflict`**: 파일을 읽거나 미리 본 뒤에 파일이 바뀐 경우. 다시 읽으세요.
 - **`invalid`**: 새 내용으로는 skill이 검증에 실패하거나, 파일이 UTF-8 텍스트가 아닌 경우.
-- **`audit_blocked`**: 새 내용으로 skill에 `audit.block_threshold` 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
+- **`audit_blocked`**: 새 내용으로 skill에 `install`이 쓰는 차단 threshold 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
   `install`과 마찬가지로 `install --force`로 수락한 finding은 차단하지 않습니다. 각 finding에는 새것인지 기존 것인지
   표시되며, 줄 번호가 아니라 규칙과 일치한 줄로 대응시키므로 편집이 무엇을 추가하는지 볼 수 있습니다.
 - **`expired`**: preview가 `preview_ttl`보다 오래되었거나, 이미 적용되었거나, 서버가 재시작된 경우.
