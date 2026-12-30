@@ -37,7 +37,7 @@ jobs:
           source: ./skills
           audit: true
           audit-threshold: high
-      - run: skillshare sync --dry-run
+      - run: skillshare sync -g --dry-run
 ```
 
 ### GitHub Actions with SARIF Upload
@@ -75,7 +75,7 @@ jobs:
           sarif_file: results.sarif
           category: skillshare-audit
 
-      - run: skillshare sync --dry-run
+      - run: skillshare sync -g --dry-run
 
       - name: Fail on audit findings
         if: steps.skillshare.outputs.audit-exit-code != '0'
@@ -95,9 +95,9 @@ jobs:
       - run: |
           curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: skillshare init --no-copy --all-targets --no-git --no-skill --source ./skills
-      - run: skillshare audit --threshold high --format json
-      - run: skillshare sync --dry-run
+      - run: skillshare init -g --no-copy --all-targets --no-git --no-skill --source ./skills
+      - run: skillshare audit -g --threshold high --format json
+      - run: skillshare sync -g --dry-run
 ```
 
 ### GitLab CI
@@ -106,12 +106,14 @@ Create `.gitlab-ci.yml`:
 
 ```yaml
 skill-validation:
-  image: ghcr.io/runkids/skillshare-ci:latest
+  image:
+    name: ghcr.io/runkids/skillshare-ci:latest
+    entrypoint: [""]
   stage: test
   script:
-    - skillshare init --no-copy --all-targets --no-git --no-skill --source "$CI_PROJECT_DIR/skills"
-    - skillshare audit --threshold high --format json
-    - skillshare sync --dry-run
+    - skillshare init -g --no-copy --all-targets --no-git --no-skill --source "$CI_PROJECT_DIR/skills"
+    - skillshare audit -g --threshold high --format json
+    - skillshare sync -g --dry-run
   rules:
     - changes:
         - skills/**/*
@@ -130,7 +132,7 @@ jobs:
       image: ghcr.io/runkids/skillshare-ci:latest
     steps:
       - uses: actions/checkout@v4
-      - run: skillshare init --no-copy --all-targets --no-git --no-skill --source "$PWD/skills" && skillshare audit --format json
+      - run: skillshare init -g --no-copy --all-targets --no-git --no-skill --source "$PWD/skills" && skillshare audit -g --format json
 ```
 
 ## Output Formats
@@ -189,13 +191,13 @@ The report includes:
 
 ```bash
 # List all skills with CRITICAL findings
-skillshare audit --json | jq '[.results[] | select(.findings[] | .severity == "CRITICAL")]'
+skillshare audit --json | jq '[.results[]? | select(any(.findings[]?; .severity == "CRITICAL"))]'
 
 # Extract risk scores for all skills
-skillshare audit --json | jq '.results[] | {name: .skillName, score: .riskScore, label: .riskLabel}'
+skillshare audit --json | jq '.results[]? | {name: .skillName, score: .riskScore, label: .riskLabel}'
 
 # Count findings by severity
-skillshare audit --json | jq '[.results[].findings[].severity] | group_by(.) | map({(.[0]): length}) | add'
+skillshare audit --json | jq '[.results[]?.findings[]?.severity] | group_by(.) | map({(.[0]): length}) | add // {}'
 ```
 
 ## Verification

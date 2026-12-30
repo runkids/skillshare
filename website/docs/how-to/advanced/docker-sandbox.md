@@ -467,7 +467,10 @@ docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills 
 # Dry-run install to verify a repo. A fresh container has no config, and
 # install reads it before --dry-run, so initialize in the same container.
 # The image's entrypoint is skillshare, so override it to run both.
-docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c 'skillshare init --no-copy --all-targets --no-git --no-skill && skillshare install org/repo --dry-run'
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox image

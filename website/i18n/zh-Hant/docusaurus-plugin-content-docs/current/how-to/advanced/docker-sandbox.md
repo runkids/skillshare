@@ -464,7 +464,10 @@ CI 映像檔的 entrypoint 就是 `skillshare` 本身，因此可以直接傳入
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # 以 dry-run 方式安裝來驗證某個 repo
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox 映像檔
