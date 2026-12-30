@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "اکنون در فایل",
   "hooks.board.compare.keep": "نگه داشتن نسخهٔ فایل",
   "hooks.board.compare.keepNote": "فایل می‌ماند و تنظیمات Skillshare مطابق آن تغییر می‌کند",
+  "hooks.board.compare.notInFile": "این hook دیگر در فایل نیست، پس چیزی برای نگه‌داشتن وجود ندارد",
   "hooks.board.compare.ours": "نسخهٔ Skillshare",
   "hooks.board.compare.use": "استفاده از نسخهٔ Skillshare",
   "hooks.board.compare.useNote": "همگام‌سازی بعدی فایل را بازنویسی می‌کند، اول پشتیبان گرفته می‌شود",

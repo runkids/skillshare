@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "檔案裡現在的",
   "hooks.board.compare.keep": "保留檔案裡的",
   "hooks.board.compare.keepNote": "檔案不動，Skillshare 的設定改成跟檔案一樣",
+  "hooks.board.compare.notInFile": "檔案裡已經找不到這個 hook，沒有內容可以保留",
   "hooks.board.compare.ours": "Skillshare 的",
   "hooks.board.compare.use": "用 Skillshare 的",
   "hooks.board.compare.useNote": "下次同步會改寫檔案，改寫前先備份",

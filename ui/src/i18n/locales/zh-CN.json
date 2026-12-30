@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "文件中的现有内容",
   "hooks.board.compare.keep": "保留文件中的版本",
   "hooks.board.compare.keepNote": "文件保持不变，Skillshare 的设置改为与它一致",
+  "hooks.board.compare.notInFile": "文件里已经找不到这个 hook，没有内容可以保留",
   "hooks.board.compare.ours": "Skillshare 的版本",
   "hooks.board.compare.use": "使用 Skillshare 的版本",
   "hooks.board.compare.useNote": "下次同步会改写文件，改写前先备份",

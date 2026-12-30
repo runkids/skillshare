@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "지금 파일 내용",
   "hooks.board.compare.keep": "파일 버전 유지",
   "hooks.board.compare.keepNote": "파일은 그대로 두고 Skillshare 설정을 파일에 맞춥니다",
+  "hooks.board.compare.notInFile": "파일에 이 hook이 더 이상 없어 유지할 내용이 없습니다",
   "hooks.board.compare.ours": "Skillshare 버전",
   "hooks.board.compare.use": "Skillshare 버전 사용",
   "hooks.board.compare.useNote": "다음 동기화 때 백업한 뒤 파일을 다시 씁니다",

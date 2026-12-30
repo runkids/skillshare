@@ -84,6 +84,8 @@ var (
 	// common programs run hooks of many tools and of the user, so their name says nothing
 	// about who wrote one.
 	common = map[string]bool{"awk": true, "cargo": true, "cat": true, "cp": true, "curl": true, "date": true, "docker": true, "echo": true, "gh": true, "git": true, "go": true, "grep": true, "jq": true, "just": true, "make": true, "mv": true, "notify-send": true, "open": true, "osascript": true, "printf": true, "rm": true, "say": true, "sed": true, "task": true, "test": true, "touch": true, "wget": true, "afplay": true}
+	// verbs are among them, but a tool may well call its own script that.
+	verbs = map[string]bool{"run": true, "exec": true, "command": true, "time": true, "task": true, "test": true, "open": true, "date": true, "dlx": true}
 	// systemDirs hold programs every machine has; a path below them names nobody.
 	systemDirs = []string{"/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/dev/", "/tmp/", "/etc/", "/proc/"}
 	// sharedDirs are home folders many programs write to, so the next part names one.
@@ -95,7 +97,7 @@ var (
 func sharedProgram(text string) bool {
 	name := strings.TrimSuffix(path.Base(slashed(text)), ".exe")
 	plain := strings.TrimRight(name, "0123456789.")
-	return runners[name] || common[name] || runners[plain] || common[plain]
+	return !verbs[name] && (runners[name] || common[name] || runners[plain] || common[plain])
 }
 
 func slashed(text string) string { return strings.ReplaceAll(text, `\`, "/") }

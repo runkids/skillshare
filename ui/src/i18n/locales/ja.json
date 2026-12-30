@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "現在のファイル",
   "hooks.board.compare.keep": "ファイルの版を残す",
   "hooks.board.compare.keepNote": "ファイルはそのままで、Skillshare の設定を合わせます",
+  "hooks.board.compare.notInFile": "ファイルにこの hook はもうないため、残せる内容がありません",
   "hooks.board.compare.ours": "Skillshare の版",
   "hooks.board.compare.use": "Skillshare の版を使う",
   "hooks.board.compare.useNote": "次の同期でバックアップしてからファイルを書き換えます",

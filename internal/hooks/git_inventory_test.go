@@ -53,19 +53,23 @@ func TestGitUnmanaged_ListsAHookSplitOverTwoConfigs(t *testing.T) {
 	if out, err := exec.Command("git", "init", "-q", root).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s", out)
 	}
-	write(t, filepath.Join(e.home, ".gitconfig"), "[hook \"lint\"]\n command = make lint\n[hook \"gone\"]\n command = make gone\n event = pre-commit\n")
+	write(t, filepath.Join(e.home, ".gitconfig"), "[hook \"lint\"]\n command = make lint\n[hook \"gone\"]\n command = make gone\n event = pre-commit\n[hook \"moved\"]\n command = make moved\n event = pre-commit\n")
 	local := filepath.Join(root, ".git", "config")
-	write(t, local, read(t, local)+"[hook \"lint\"]\n event = pre-commit\n[hook \"gone\"]\n event =\n")
-	var commands, events string
+	write(t, local, read(t, local)+"[hook \"lint\"]\n event = pre-commit\n[hook \"gone\"]\n event =\n[hook \"moved\"]\n event =\n event = pre-push\n")
+	var commands, events, moved string
 	for _, u := range project.gitUnmanaged(ledger{}) {
 		commands += u.Git["lint"].Command
 		events += strings.Join(u.Git["lint"].Events, ",")
+		moved += strings.Join(u.Git["moved"].Events, ",")
 		if _, listed := u.Git["gone"]; listed {
 			t.Errorf("%s lists a hook whose events the repository clears", u.Path)
 		}
 	}
 	if commands != "make lint" || events != "pre-commit" {
 		t.Errorf("command %q at %q, want the one from the home config at the repository's event", commands, events)
+	}
+	if moved != "pre-push" {
+		t.Errorf("moved runs at %q, want only what the repository sets after clearing", moved)
 	}
 }
 

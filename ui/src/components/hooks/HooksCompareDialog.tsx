@@ -36,7 +36,6 @@ export default function HooksCompareDialog({
 }) {
   const t = useT();
   const cache = useQueryClient();
-  const [ours, setOurs] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
   const change = owner.conflicts[0];
@@ -55,6 +54,8 @@ export default function HooksCompareDialog({
     gcTime: 0,
   });
   const theirs = owner.conflicting.filter((h) => h.key === key);
+  // Nothing in the file is surely this hook, so only Skillshare's can be used.
+  const [ours, setOurs] = useState(theirs.length === 0);
   const found = useQuery({
     queryKey: queryKeys.hooksImport(project ?? '', key),
     queryFn: () => hooksApi.import({ from: key, ...(project && { root: project }) }),
@@ -159,7 +160,9 @@ export default function HooksCompareDialog({
             ? t('hooks.board.compare.useNote')
             : kept || found.isFetching
               ? t('hooks.board.compare.keepNote')
-              : t('hooks.board.compare.cannotKeep')}
+              : theirs.length === 0
+                ? t('hooks.board.compare.notInFile')
+                : t('hooks.board.compare.cannotKeep')}
         </p>
         <Button variant="ghost" onClick={onClose} disabled={running}>
           {t('common.cancel')}

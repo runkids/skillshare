@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "Trong file hiện tại",
   "hooks.board.compare.keep": "Giữ bản trong file",
   "hooks.board.compare.keepNote": "File giữ nguyên, cấu hình Skillshare đổi theo file",
+  "hooks.board.compare.notInFile": "Tệp không còn hook này nên không có gì để giữ lại",
   "hooks.board.compare.ours": "Bản của Skillshare",
   "hooks.board.compare.use": "Dùng bản Skillshare",
   "hooks.board.compare.useNote": "Lần sync sau sẽ ghi lại file, có backup trước",

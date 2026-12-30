@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "In the file now",
   "hooks.board.compare.keep": "Keep the file's version",
   "hooks.board.compare.keepNote": "The file stays, and Skillshare's settings change to match it",
+  "hooks.board.compare.notInFile": "The file no longer holds this hook, so there is nothing to keep",
   "hooks.board.compare.ours": "Skillshare's",
   "hooks.board.compare.use": "Use Skillshare's",
   "hooks.board.compare.useNote": "The next sync rewrites the file, with a backup first",

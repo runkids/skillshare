@@ -5388,6 +5388,7 @@
   "hooks.board.compare.file": "Di file sekarang",
   "hooks.board.compare.keep": "Pertahankan versi file",
   "hooks.board.compare.keepNote": "File tetap, dan pengaturan Skillshare disesuaikan dengannya",
+  "hooks.board.compare.notInFile": "File tidak lagi berisi hook ini, jadi tidak ada yang bisa dipertahankan",
   "hooks.board.compare.ours": "Versi Skillshare",
   "hooks.board.compare.use": "Pakai versi Skillshare",
   "hooks.board.compare.useNote": "Sinkronisasi berikutnya menulis ulang file, dicadangkan dulu",
