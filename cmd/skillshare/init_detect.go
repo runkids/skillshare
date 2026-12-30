@@ -41,6 +41,22 @@ func isSharedUniversalSkillsAlias(name string, target config.TargetConfig, defau
 	return filepath.Clean(target.SkillsConfig().Path) == filepath.Clean(universal.SkillsConfig().Path)
 }
 
+// installedUniversalAlias reports whether name is a tool found on this machine
+// that reads the universal skills folder, as Codex reads ~/.agents/skills. Its
+// skills path can't identify it, so its install dir does, and it is set up as
+// the universal target.
+func installedUniversalAlias(name string, target config.TargetConfig, defaultTargets map[string]config.TargetConfig) bool {
+	if !isSharedUniversalSkillsAlias(name, target, defaultTargets) {
+		return false
+	}
+	dir := config.DetectDir(name)
+	if dir == "" {
+		return false
+	}
+	_, err := os.Stat(dir)
+	return err == nil
+}
+
 // detectedByOwnFolder reports whether only the tool's own folder shows that it is
 // installed. Pi and OMP may share a skills folder, and Roam can be installed
 // as a desktop app before its skills folder exists.
@@ -67,12 +83,9 @@ func detectCLIDirectories() []detectedDir {
 		}
 
 		if isSharedUniversalSkillsAlias(name, target, defaultTargets) {
-			// The skills path can't identify the tool (it belongs to universal),
-			// so fall back to its install dir and credit universal instead.
-			if dir := config.DetectDir(name); dir != "" {
-				if _, err := os.Stat(dir); err == nil {
-					aliases = append(aliases, name)
-				}
+			// Credit universal instead.
+			if installedUniversalAlias(name, target, defaultTargets) {
+				aliases = append(aliases, name)
 			}
 			continue
 		}

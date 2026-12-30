@@ -885,11 +885,9 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 			continue
 		}
 		if isSharedUniversalSkillsAlias(name, target, defaultTargets) {
-			// Detected through its install dir instead; counts for universal.
-			if dir := config.DetectDir(name); dir != "" {
-				if _, err := os.Stat(dir); err == nil {
-					universalAlias = true
-				}
+			// Counts for universal.
+			if installedUniversalAlias(name, target, defaultTargets) {
+				universalAlias = true
 			}
 			continue
 		}
@@ -1067,10 +1065,19 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 			continue
 		}
 
+		// A tool that reads the universal folder is set up as universal,
+		// unless the config already names it.
+		alias := ""
+		if _, own := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; !own && installedUniversalAlias(name, defaultTargets[name], defaultTargets) {
+			alias, name = name, "universal"
+		}
+
 		// Check if it's in the available new agents
 		if !availableAgents[name] {
 			// Check if it's already in config
-			if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists {
+			if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists && alias != "" {
+				fmt.Printf("  %s is set up as universal, which is already in your config (skipped)\n", alias)
+			} else if exists {
 				fmt.Printf("  %s is already set up (skipped)\n", name)
 			} else if _, ok := defaultTargets[name]; !ok {
 				ui.Warning("Unknown AI tool: %s (skipped)", name)
@@ -1086,6 +1093,9 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 			existingCfg.Targets[name] = target
 			delete(availableAgents, name)
 			addedNames = append(addedNames, name)
+			if alias != "" {
+				fmt.Printf("  %s reads the universal skills folder: adding universal\n", alias)
+			}
 		}
 	}
 

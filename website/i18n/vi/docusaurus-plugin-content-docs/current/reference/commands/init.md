@@ -50,7 +50,7 @@ Mỗi câu trả lời đều có mặc định, nên nhấn <kbd>Enter</kbd> qu
 
 **Thay đổi cài đặt** trong bản tóm tắt chỉnh sửa đường dẫn source, chế độ sync, và những gì git quản lý phiên bản.
 
-**Kết nối repo hiện có của tôi** dành cho máy thứ hai. Nó kiểm tra repo trước, mà không ghi gì cả, và xác định bố cục của repo: một repo được đẩy với `--git-root root` trở thành toàn bộ thư mục skillshare, và một repo có skill nằm trong thư mục `skills/` sẽ dùng thư mục đó làm source. Skill tồn tại cả trên máy này lẫn trong repo sẽ dùng phiên bản của repo; skill đã có trong thư mục source sẽ được sao chép vào [trash](./trash.md) trước. Skill chỉ có trên máy này sẽ được đề nghị giữ lại, và được thêm vào repo ở lần `skillshare push` tiếp theo của bạn.
+**Kết nối repo hiện có của tôi** dành cho máy thứ hai. Nó kiểm tra repo trước, mà không ghi gì cả, và xác định bố cục của repo: một repo được đẩy với `--git-root root` trở thành toàn bộ thư mục skillshare, và một repo có skill nằm trong thư mục `skills/` sẽ dùng thư mục đó làm source. Skill tồn tại cả trên máy này lẫn trong repo sẽ dùng phiên bản của repo; skill đã có trong thư mục source sẽ được sao chép vào [trash](./trash.md) trước. Skill chỉ có trên máy này sẽ được đề nghị giữ lại, và được thêm vào repo ở lần `skillshare push` tiếp theo của bạn. Repo không bao gồm `config.yaml`, nên bản tóm tắt lưu ý rằng target, đường dẫn và bộ lọc `include` / `exclude` của máy kia không được kéo về. Xem [Target và bộ lọc trên máy mới](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
 Trong lần sync đầu tiên, thư mục skill của một công cụ được thay bằng một liên kết nếu công cụ đó nhận skill đó và thư mục giống hệt từng byte với bản sao ở source. Thư mục được chuyển vào trash trước, và `skillshare trash list` hiển thị nó dưới `replaced-by-init/<tool>/` cho tới khi việc dọn trash loại bỏ nó (7 ngày). `trash restore` từ chối các mục này, vì nó restore vào source, nơi đã chứa cùng skill đó; hãy sao chép thư mục trở lại từ trash bằng tay nếu bạn cần. Các thư mục khác biệt hoặc chứa `.git` ở bất kỳ độ sâu nào, và các liên kết mà công cụ khác đặt lên tên của một skill, được giữ lại và liệt kê; chạy `skillshare sync --force` để thay thế chúng. Một file agent mà công cụ đã có dưới tên của một agent cũng được giữ lại và liệt kê theo cùng cách; `skillshare sync agents --force` thay thế nó.
 
@@ -68,7 +68,7 @@ Khi stdin hoặc stdout không phải terminal (CI, script, một agent AI), `in
 ✓ Sync     merge (--mode)
 ```
 
-Với `--remote`, một repo đã có skill sẽ được kéo về, và skill trùng tên dùng phiên bản của repo; tên của chúng được liệt kê. Một skill đã có trong thư mục source được sao chép vào trash trước khi phiên bản của repo thay thế nó, và mọi file bị thay thế khác, chẳng hạn một agent, được lưu vào [lịch sử file](./backup.md#file-history). Đầu ra không có terminal không có màu hay mã thoát.
+Với `--remote`, một repo đã có skill sẽ được kéo về, và skill trùng tên dùng phiên bản của repo; tên của chúng được liệt kê. Một skill đã có trong thư mục source được sao chép vào trash trước khi phiên bản của repo thay thế nó, và mọi file bị thay thế khác, chẳng hạn một agent, được lưu vào [lịch sử file](./backup.md#file-history). Kế hoạch cũng lưu ý rằng `config.yaml` không được kéo về. Ở đây không có gì hỏi trước lần sync đầu tiên, nên hãy truyền `--no-targets` để thiết lập target và bộ lọc của chúng trước. Đầu ra không có terminal không có màu hay mã thoát.
 
 Khi thiết lập `root` lần đầu, lệnh vẫn kéo nhánh mặc định dù chỉ có agents, extras hoặc README. Quy tắc của cả hai tệp `.gitignore` được giữ lại, với quy tắc cục bộ ở cuối. `config.yaml` chỉ được lưu cục bộ. Nếu kho từ xa đang theo dõi tệp này, hãy ngừng theo dõi ở đó trước khi kéo. Kho root cục bộ hiện có giữ nguyên lịch sử. Chạy `skillshare pull` trước khi đẩy.
 
@@ -116,10 +116,10 @@ Chạy lại init trên một thiết lập hiện có để phát hiện và th
 
 ```bash
 skillshare init --discover              # Chọn tương tác
-skillshare init --discover --select codex,opencode  # Không tương tác
+skillshare init --discover --select cursor,opencode  # Không tương tác
 ```
 
-Quét tìm các AI CLI mới cài đặt chưa có trong cấu hình của bạn và hỏi nên thêm những cái nào; tất cả bắt đầu ở trạng thái đã chọn. Không có terminal, mọi công cụ mới đều được thêm. Target `universal` (`~/.agents/skills`) tự động được đề xuất bất cứ khi nào bất kỳ CLI nào được phát hiện.
+Quét tìm các AI CLI mới cài đặt chưa có trong cấu hình của bạn và hỏi nên thêm những cái nào; tất cả bắt đầu ở trạng thái đã chọn. Không có terminal, mọi công cụ mới đều được thêm. Target `universal` (`~/.agents/skills`) tự động được đề xuất bất cứ khi nào bất kỳ CLI nào được phát hiện. Codex đọc thư mục đó, nên `--select codex` sẽ thêm `universal` khi tìm thấy Codex trên máy này.
 
 ### Dự án
 
@@ -158,7 +158,7 @@ Nếu bạn chạy `skillshare init` trên một thiết lập đã khởi tạo
 | `--no-copy` | Bỏ qua việc sao chép skill từ các công cụ. Các skill có sẵn trong nguồn vẫn được giữ lại. |
 | `--targets, -t <list>` | Tên target phân tách bằng dấu phẩy |
 | `--all-targets` | Thêm mọi target được phát hiện |
-| `--no-targets` | Bỏ qua việc chọn target |
+| `--no-targets` | Bỏ qua việc chọn target. Khi không có target nào, `init` không chạy lần sync đầu tiên |
 | `--mode, -m <mode>` | Đặt chế độ mặc định cho các target mới cấu hình (`merge`, `copy`, `symlink`). Với `--discover`, chỉ ảnh hưởng các target mới thêm. |
 | `--git` | Khởi tạo git mà không hỏi (mặc định) |
 | `--no-git` | Bỏ qua khởi tạo git |
