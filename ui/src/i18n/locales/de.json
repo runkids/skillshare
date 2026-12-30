@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "Alles in Ordnung – {count} früher akzeptierte Befunde werden nicht gezählt",
   "dashboard.security.quickScan": "Schnellscan",
   "dashboard.source.label": "Quelle",
-  "dashboard.starCta.dismiss": "Stern-Erinnerung schließen",
-  "dashboard.starCta.enjoying": "Gefällt dir skillshare?",
   "dashboard.starCta.link": "Gib ihm einen Stern auf GitHub",
   "dashboard.stats.agents": "Agents",
   "dashboard.stats.extras": "Extras",

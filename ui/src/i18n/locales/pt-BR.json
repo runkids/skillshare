@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "Tudo limpo — {count} achados aceitos antes não são contados",
   "dashboard.security.quickScan": "Verificação Rápida",
   "dashboard.source.label": "Origem",
-  "dashboard.starCta.dismiss": "Dispensar lembrete de estrela",
-  "dashboard.starCta.enjoying": "Gostando do skillshare?",
   "dashboard.starCta.link": "Dê uma estrela no GitHub",
   "dashboard.stats.agents": "Agentes",
   "dashboard.stats.extras": "Extras",

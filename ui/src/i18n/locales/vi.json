@@ -432,8 +432,6 @@
   "dashboard.security.allClearAccepted.other": "Ổn cả — {count} phát hiện đã chấp nhận trước đó không được tính",
   "dashboard.security.quickScan": "Quét nhanh",
   "dashboard.source.label": "Source",
-  "dashboard.starCta.dismiss": "Đóng nhắc tặng sao",
-  "dashboard.starCta.enjoying": "Bạn thích skillshare chứ?",
   "dashboard.starCta.link": "Tặng sao trên GitHub",
   "dashboard.stats.agents": "Agents",
   "dashboard.stats.extras": "Extras",

@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "異常なし — 以前に承認した検出 {count} 件は数えていません",
   "dashboard.security.quickScan": "クイックスキャン",
   "dashboard.source.label": "ソース",
-  "dashboard.starCta.dismiss": "スターのリマインダーを閉じる",
-  "dashboard.starCta.enjoying": "skillshare を気に入っていますか？",
   "dashboard.starCta.link": "GitHub でスターを付ける",
   "dashboard.stats.agents": "エージェント",
   "dashboard.stats.extras": "Extras",
