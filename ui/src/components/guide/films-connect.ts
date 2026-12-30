@@ -11,14 +11,14 @@ import {
   Webhook,
 } from 'lucide-react';
 import { hook, plug, saveThenSync, skill, syncButton, thenSync, turn } from './kit';
-import { button, holder, row, sheet, swap, type Fly, type Row, type Story } from './story';
+import { button, holder, row, sheet, swap, type Story } from './story';
 
 const GLOBAL = 'mcp.projects.globalServers';
 
-/** An MCP that one tool has is taken over, and a sync gives it to the others. */
+/** An MCP that one tool has is taken over, and a sync gives it to the other. */
 export const mcpImport: Story = {
-  beats: [1700, 800, 400, 500, 400, 800, 500, 2500, 900, 500, 2500, 1500],
-  says: [0, 1, 8],
+  beats: [1700, 900, 500, 900, 500, 2500, 900, 500, 2500, 1500],
+  says: [0, 1, 6],
   gap: 110,
   cols: [
     [
@@ -26,27 +26,17 @@ export const mcpImport: Story = {
       sheet(
         'to',
         'layout.nav.targets',
-        [
-          row('Codex', { tool: 'codex', words: true, control: { kind: 'tick', press: 2 } }),
-          row('Cursor', { tool: 'cursor', words: true, control: { kind: 'tick', press: 4 } }),
-        ],
+        [row('Codex', { tool: 'codex', words: true, control: { kind: 'tick', press: 2 } })],
         { icon: Target, w: 240 },
       ),
-      button('go', 'mcp.importCount.one', 6, { count: 1, ...thenSync(8, 9) }),
+      button('go', 'mcp.importCount.one', 4, { count: 1, ...thenSync(6, 7) }),
     ],
-    [holder('mine', 'MCP', [plug('github', { from: 7, wait: 0.9 })], { icon: Plug, w: 250 })],
-    [
-      sheet('codex', 'Codex', [plug('github', { from: 10, wait: 0.9 })], { tool: 'codex', w: 240 }),
-      sheet('cursor', 'Cursor', [plug('github', { from: 10, wait: 1.05 })], {
-        tool: 'cursor',
-        w: 240,
-      }),
-    ],
+    [holder('mine', 'MCP', [plug('github', { from: 5, wait: 0.9 })], { icon: Plug, w: 250 })],
+    [sheet('codex', 'Codex', [plug('github', { from: 8, wait: 0.9 })], { tool: 'codex', w: 240 })],
   ],
   flies: [
-    { at: 7, from: 'claude.0', to: 'mine.0', text: 'github', icon: Plug },
-    { at: 10, from: 'mine.0', to: 'codex.0', text: 'github', icon: Plug },
-    { at: 10, from: 'mine.0', to: 'cursor.0', text: 'github', icon: Plug, wait: 0.15 },
+    { at: 5, from: 'claude.0', to: 'mine.0', text: 'github', icon: Plug },
+    { at: 8, from: 'mine.0', to: 'codex.0', text: 'github', icon: Plug },
   ],
   look: { 0: '' },
 };
@@ -162,12 +152,12 @@ export const mcpOff: Story = {
 
 const MOMENTS = [
   ['claude', 'Claude', 'PreToolUse'],
-  ['cursor', 'Cursor', 'preToolUse'],
+  ['codex', 'Codex', 'PreToolUse'],
   ['gemini', 'Gemini', 'BeforeTool'],
 ];
 /** Every tool writes a hook its own way; here, one hook holds a version for each. */
 export const hookFormats: Story = {
-  beats: [1500, 700, 700, 1600, 3000, 1500],
+  beats: [1500, 700, 700, 1600, 1500, 900, 500, 1200, 500, 2400, 1400],
   says: [0, 1, 4],
   gap: 200,
   cols: [
@@ -176,10 +166,15 @@ export const hookFormats: Story = {
         'hook',
         './check.sh',
         MOMENTS.map(([tool, name, event], i) =>
-          row(name, { tool, words: true, from: 4, wait: 0.9 + i * 0.15, end: event }),
+          row(name, { tool, words: true, from: [4, 7, 9][i], wait: i ? 0.3 : 0.9, end: event }),
         ),
         { icon: Webhook, w: 290 },
       ),
+      button('copy', 'hooks.copyFrom', 6, {
+        from: 5,
+        who: 'Claude',
+        next: [{ from: 7, name: 'hooks.copyFrom', who: 'Claude', press: 8 }],
+      }),
     ],
     MOMENTS.map(([id, name, event], i) =>
       sheet(id, name, [hook('./check.sh'), row(event, { from: i + 1, tone: 'new' })], {
@@ -188,14 +183,7 @@ export const hookFormats: Story = {
       }),
     ),
   ],
-  flies: MOMENTS.map(([from, , event], i): Fly => ({
-    at: 4,
-    from: `${from}.1`,
-    to: `hook.${i}`,
-    text: event,
-    icon: Anchor,
-    wait: i * 0.15,
-  })),
+  flies: [{ at: 4, from: 'claude.1', to: 'hook.0', text: MOMENTS[0][2], icon: Anchor }],
   look: { 0: '' },
 };
 
@@ -267,48 +255,25 @@ export const hookGit: Story = {
   look: { 0: '' },
 };
 
-const parts = (from: number, wait: number): Row[] => [
-  skill('code-review', { from, wait, end: 'Skill' }),
-  plug('github', { from, wait: wait + 0.15, end: 'MCP' }),
-  hook('./test.sh', { from, wait: wait + 0.3, end: 'Hook' }),
-];
-/** One package holds skills, MCPs and hooks, and goes to a tool as a whole. */
-export const plugins: Story = {
-  beats: [1700, 2600, 2600, 1500],
-  says: [0, 1, 2],
-  gap: 210,
-  cols: [
-    [holder('box', 'review-kit', parts(1, 0), { icon: PackageOpen, w: 290 })],
-    ['claude', 'codex'].map((id, i) =>
-      sheet(
-        id,
-        ['Claude', 'Codex'][i],
-        [row('review-kit', { icon: PackageOpen, from: 2, wait: 0.9 + i * 0.15 })],
-        {
-          tool: id,
-          w: 270,
-        },
-      ),
-    ),
-  ],
-  flies: ['claude.0', 'codex.0'].map((to, i) => ({
-    at: 2,
-    from: 'box',
-    to,
-    text: 'review-kit',
-    icon: PackageOpen,
-    wait: i * 0.15,
-  })),
-  look: { 0: '' },
-};
-
 const kit = (rest = {}) => row('review-kit', { icon: PackageOpen, ...rest });
-/** A repo, the tools for it, and it is installed in both. */
-export const pluginAdd: Story = {
-  beats: [700, 1500, 700, 500, 1000, 500, 800, 500, 900, 500, 900, 500, 2600, 1500],
-  says: [0, 4, 10],
-  gap: 200,
+/** One package with several things in it, installed from here into both tools at once. */
+export const plugins: Story = {
+  beats: [2800, 1200, 700, 500, 1000, 500, 800, 500, 900, 500, 900, 500, 2600, 1500],
+  says: [0, 1, 10],
+  gap: 90,
   cols: [
+    [
+      holder(
+        'box',
+        'review-kit',
+        [
+          skill('code-review', { end: 'Skill' }),
+          plug('github', { end: 'MCP' }),
+          hook('./test.sh', { end: 'Hook' }),
+        ],
+        { icon: PackageOpen, w: 270 },
+      ),
+    ],
     [
       sheet(
         'add',
@@ -328,9 +293,10 @@ export const pluginAdd: Story = {
             control: { kind: 'tick', press: 7 },
           }),
         ],
-        { icon: PackageOpen, w: 290 },
+        { icon: PackageOpen, w: 270, from: 1 },
       ),
       button('go', 'plugins.discover', 3, {
+        from: 1,
         next: [
           { from: 4, name: 'plugins.preview', press: 9 },
           { from: 10, name: 'plugins.apply', press: 11 },
@@ -340,19 +306,19 @@ export const pluginAdd: Story = {
     ['claude', 'codex'].map((id, i) =>
       sheet(id, ['Claude', 'Codex'][i], [kit({ from: 12, wait: 0.9 + i * 0.15 })], {
         tool: id,
-        w: 270,
+        w: 250,
       }),
     ),
   ],
   flies: ['claude.0', 'codex.0'].map((to, i) => ({
     at: 12,
-    from: 'go',
+    from: 'box',
     to,
     text: 'review-kit',
     icon: PackageOpen,
     wait: i * 0.15,
   })),
-  look: { 0: '' },
+  look: { 0: 'box', 1: '' },
 };
 
 /** A plugin a tool has joins the list, and nothing about it changes in the tool. */
@@ -471,7 +437,7 @@ export const mcpServe: Story = {
 
 /** Two things out of a package, kept like the skills and MCPs one already has. */
 export const pluginUnpack: Story = {
-  beats: [1500, 900, 500, 900, 500, 900, 500, 900, 500, 2700, 1500],
+  beats: [1500, 900, 500, 900, 500, 900, 500, 900, 500, 2000, 900, 500, 2200, 1300],
   says: [0, 1, 9],
   gap: 200,
   cols: [
@@ -487,14 +453,19 @@ export const pluginUnpack: Story = {
         { icon: PackageOpen, w: 290 },
       ),
       button('go', 'plugins.preview', 6, {
-        next: [{ from: 7, name: 'plugins.apply', press: 8 }],
+        next: [{ from: 7, name: 'plugins.apply', press: 8 }, ...thenSync(10, 11).next],
       }),
     ],
     [
       holder('src', 'settings.mode.demo.from', [skill('code-review', { from: 9, wait: 0.9 })], {
         w: 270,
+        tools: [{ id: 'claude', from: 12 }],
       }),
-      holder('servers', 'MCP', [plug('github', { from: 9, wait: 1.05 })], { icon: Plug, w: 270 }),
+      holder('servers', 'MCP', [plug('github', { from: 9, wait: 1.05 })], {
+        icon: Plug,
+        w: 270,
+        tools: [{ id: 'claude', from: 12 }],
+      }),
     ],
   ],
   flies: [
