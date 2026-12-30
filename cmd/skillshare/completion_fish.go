@@ -26,7 +26,7 @@ end
 # Project command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a project -d 'Manage project folders'
 complete -c skillshare -n '__fish_skillshare_using_command project' -a 'list show add edit sync remove localize share'
-complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l name -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
@@ -77,7 +77,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a search -d 'Search o
 complete -c skillshare -n __fish_skillshare_no_subcommand -a sync -d 'Sync skills/agents/extras/MCP to targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a plugin -d 'Manage complete native plugins'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -a 'add discover import unimport list inspect sync check update enable disable remove prune unpack'
-complete -c skillshare -n '__fish_skillshare_using_command plugin' -l target -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app' -d 'Plugin target'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l target -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi pi-roam opencode omp herdr-app' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l from -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l plugin -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l name -r
@@ -122,8 +122,8 @@ complete -c skillshare -n '__fish_skillshare_using_command mcp' -l tls-key -r -F
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l http-allow-insecure -d 'serve --http: allow plain HTTP on a trusted private network'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l check -d 'serve: list skipped skills without serving'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l url -r -d 'MCP endpoint'
-complete -c skillshare -n '__fish_skillshare_using_command mcp' -l target -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp' -d 'Receiving client'
-complete -c skillshare -n '__fish_skillshare_using_command mcp' -l from -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp' -d 'Import client'
+complete -c skillshare -n '__fish_skillshare_using_command mcp' -l target -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp' -d 'Receiving client'
+complete -c skillshare -n '__fish_skillshare_using_command mcp' -l from -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp' -d 'Import client'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l file -r -F -d 'Import file'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l sync -d 'Sync after saving'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l replace -d 'Replace an existing entry'

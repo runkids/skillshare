@@ -33,6 +33,7 @@ import {
 } from '../api/plugins';
 import AgentIcon from '../components/AgentIcon';
 import AgentTile from '../components/AgentTile';
+import { useAppContext } from '../context/AppContext';
 import Button from '../components/Button';
 import PluginPicture from '../components/plugins/PluginPicture';
 import { Checkbox } from '../components/Checkbox';
@@ -56,6 +57,7 @@ import PluginLocalDialog from '../components/plugins/PluginLocalDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
+import { useAvailableTargetsQuery, useSyncedTargetsQuery } from '../hooks/useSharedQueries';
 import PluginAgents from '../components/plugins/PluginAgents';
 import CheckProgress from '../components/plugins/CheckProgress';
 import DrawnCheck from '../components/DrawnCheck';
@@ -104,6 +106,14 @@ function herdrPreviewKey(plan: NonNullable<PluginPlan['herdrPanel']>) {
 }
 
 export default function PluginsPage() {
+  const { isProjectMode } = useAppContext();
+  const synced = useSyncedTargetsQuery().data?.targets ?? [];
+  const available = useAvailableTargetsQuery({ enabled: !isProjectMode });
+  const showRoam =
+    !isProjectMode &&
+    (synced.some((x) => x.name === 'pi-roam') ||
+      !!available.data?.targets.some((x) => x.name === 'pi-roam' && (x.detected || x.installed)));
+
   const t = useT();
   const cache = useQueryClient();
   // Config answers at once; asking every Agent's CLI takes seconds. The plugin list is drawn
@@ -654,6 +664,7 @@ export default function PluginsPage() {
         </SyncBox>
       )}
       <PluginAgents
+        showRoam={showRoam}
         inventory={data}
         answered={answered}
         ready={hostsReady}
@@ -945,6 +956,7 @@ export default function PluginsPage() {
       )}
       {adding && (
         <PluginAddDialog
+          showRoam={showRoam}
           initialName={adding.name}
           initialSource={adding.source}
           initialTargets={adding.targets}

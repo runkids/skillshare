@@ -68,6 +68,7 @@ skillshare 知道以下指示文件：
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | 否 |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | 否 |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | 否 |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | 否 |
 | qoder | `~/.qoder/AGENTS.md`，以及 `~/.qoder/rules/` | `AGENTS.md`，以及 `.qoder/rules/` | 是 |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | 是 |

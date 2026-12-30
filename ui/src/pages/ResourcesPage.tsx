@@ -1,3 +1,4 @@
+import { targetDisplay } from '../lib/targetDisplay';
 import { useResourceToggle } from '../hooks/useResourceToggle';
 import {
   useEffect,
@@ -258,7 +259,7 @@ function TargetStack({
   );
   if (reachable.length === 0)
     return (
-      <span className="inline-flex items-center" title={names.join(', ')}>
+      <span className="inline-flex items-center" title={names.map(targetDisplay).join(', ')}>
         {icons}
       </span>
     );
@@ -270,7 +271,7 @@ function TargetStack({
           {global.length > 0 && (
             <>
               <span className="font-semibold">{t('resources.targets.global')}</span>
-              <span className="opacity-70">{global.join(', ')}</span>
+              <span className="opacity-70">{global.map(targetDisplay).join(', ')}</span>
             </>
           )}
           <span className={`font-semibold ${global.length > 0 ? 'mt-1.5' : ''}`}>
@@ -280,7 +281,7 @@ function TargetStack({
             <span key={p} className="flex justify-between gap-4">
               <span>{p}</span>
               <span className="opacity-70">
-                {synced.get(p)?.join(', ') ?? t('resources.targets.notIncluded')}
+                {synced.get(p)?.map(targetDisplay).join(', ') ?? t('resources.targets.notIncluded')}
               </span>
             </span>
           ))}
@@ -497,7 +498,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           }
         : {
             value: name,
-            label: `${name} (${set.size})`,
+            label: `${targetDisplay(name)} (${set.size})`,
             group: grouped ? t('resources.targets.global') : undefined,
           },
     );

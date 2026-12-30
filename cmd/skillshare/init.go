@@ -900,7 +900,7 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 
 		sc := target.SkillsConfig()
 		parent := filepath.Dir(sc.Path)
-		if _, err := os.Stat(parent); err != nil {
+		if _, err := os.Stat(parent); err != nil && name != "pi-roam" {
 			continue
 		}
 

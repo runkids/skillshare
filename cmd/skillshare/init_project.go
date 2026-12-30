@@ -470,6 +470,7 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 
 	// Non-interactive: --select (accepts canonical or member names)
 	if opts.selectArg != "" {
+		newTargets = projectToolChoices(newTargets)
 		names := strings.Split(opts.selectArg, ",")
 		seen := make(map[string]bool)
 		for _, name := range names {

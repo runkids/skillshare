@@ -9,9 +9,11 @@ import PluginDocsLink from './PluginDocsLink';
 import { keyedText } from './outcomeText';
 import { useT, plural } from '../../i18n';
 import { useSlow } from '../../hooks/useSlow';
+import RoamPlugins from './RoamPlugins';
 import { useSyncedTargetsQuery } from '../../hooks/useSharedQueries';
 
 interface Props {
+  showRoam?: boolean;
   inventory: PluginInventory;
   /** The Agents that answered so far, by target, shown while the others are still being asked. */
   answered: Record<string, PluginInventory['hosts'][number]>;
@@ -24,6 +26,7 @@ interface Props {
 
 /** Agents grouped by what you would do about them: use it, open it, leave it, or install its CLI. */
 export default function PluginAgents({
+  showRoam,
   inventory,
   answered,
   ready,
@@ -38,14 +41,14 @@ export default function PluginAgents({
   const labels = targetMap(definitions);
   const label = (target: string) => labels[target]?.label ?? target;
   // Native registrations need not be managed by Skillshare; extension selection stays on each Pi and Oh My Pi target.
+  const synced = useSyncedTargetsQuery().data?.targets ?? [];
   const extensionTargets = new Set(
-    (useSyncedTargetsQuery().data?.targets ?? [])
-      .filter((x) => isPiTarget(x) || isOmpTarget(x))
-      .map((x) => x.name),
+    synced.filter((x) => isPiTarget(x) || isOmpTarget(x)).map((x) => x.name),
   );
   const manual = inventory.hosts.filter((h) => labels[h.target]?.operations.length === 0);
   const byStatus = (status: string) =>
     inventory.hosts.filter((h) => h.status === status && !manual.includes(h));
+  const readyCount = byStatus('ready').length + Number(!!showRoam);
   const registered = (h: PluginInventory['hosts'][number]) =>
     h.installed.length > 0 && (
       <span className="shrink-0 text-xs text-ink-3">
@@ -74,7 +77,7 @@ export default function PluginAgents({
   return (
     <RailSection
       title={t('plugins.hostsTitle')}
-      count={definitions.length}
+      count={definitions.length + Number(!!showRoam)}
       action={
         <IconButton
           icon={<RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />}
@@ -105,8 +108,8 @@ export default function PluginAgents({
         </RailGroup>
       ) : (
         <>
-          {byStatus('ready').length > 0 && (
-            <RailGroup label={t('plugins.hostReady')} count={byStatus('ready').length}>
+          {readyCount > 0 && (
+            <RailGroup label={t('plugins.hostReady')} count={readyCount}>
               {byStatus('ready').map((h) => (
                 <RailRow
                   key={h.target}
@@ -136,6 +139,7 @@ export default function PluginAgents({
                   }
                 />
               ))}
+              {showRoam && <RoamPlugins />}
             </RailGroup>
           )}
           {byStatus('blocked').length > 0 && (

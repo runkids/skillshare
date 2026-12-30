@@ -60,6 +60,22 @@ changes the shared config. Removing the target or package drops it too; when
 another machine removes it from the shared config, this machine drops it on its
 next sync or other change.
 
+## Pi Roam {#pi-roam}
+
+In global mode, paste a Git repository or local folder into **Plugins → Add plugin**. Skillshare recognizes the Pi Roam manifest schema or the `@earendil-works/pi-roam` peer dependency. For a Roam-only source it previews the terminal command automatically. For `npm:` packages, choose Pi Roam in the target list or paste `pi-roam plugin install npm:@scope/package` directly.
+
+Only the owner of a running local default instance of Pi Roam 1.12.x can manage sources. Open Plugins → Pi Roam to inspect state and copy a command. Run it in a terminal. Installation asks for native confirmation. Import the exact key from the list to track it locally. If an older Pi account is named `pi-roam`, rename that account and its references first.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+Use `enable` or `disable` with a plugin name. Use `inspect`, `update`, `retry` (failed sources), `unimport` (forget the binding) or `remove` with a source key. Removal affects every plugin, including disabled ones. Review dependencies and locked switches in Roam. Only `check` queries upstream for updates.
+
 ## Commands
 
 | Command | Behavior |

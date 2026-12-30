@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../Toast';
 import PluginAddDialog from './PluginAddDialog';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { bundlesApi } from '../../api/bundles';
@@ -13,10 +14,56 @@ vi.mock('../../i18n', async (importOriginal) => ({
 }));
 vi.mock('../../api/plugins', async (original) => ({
   ...(await original<typeof import('../../api/plugins')>()),
-  pluginsApi: { discover: vi.fn() },
+  pluginsApi: { discover: vi.fn(), roam: vi.fn() },
 }));
 
 describe('PluginAddDialog targets', () => {
+  it.each([
+    ['example/suite', 'https://github.com/example/suite.git'],
+    ['npm:@acme/polls', 'npm:@acme/polls'],
+    ['pi-roam plugin install npm:@acme/polls', 'npm:@acme/polls'],
+  ])('routes %s to the native preview without applying it', async (source, arg) => {
+    vi.mocked(pluginsApi.roam).mockResolvedValue({
+      instance: 'default',
+      version: '1.12.0',
+      plugins: [],
+      sources: [],
+      plans: [],
+    });
+    vi.mocked(pluginsApi.discover).mockResolvedValue({
+      roamSource: arg,
+      source: arg,
+      digest: '',
+      candidates: [],
+    });
+    const preview = vi.fn();
+    render(
+      <ToastProvider>
+        <PluginAddDialog showRoam onClose={() => {}} onPreview={preview} />
+      </ToastProvider>,
+    );
+    const input = screen.getByPlaceholderText('owner/repo');
+    fireEvent.change(input, { target: { value: source } });
+    fireEvent.submit(input.closest('form')!);
+    if (source.startsWith('npm:')) {
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Pi Roam' }));
+      fireEvent.click(screen.getByText('plugins.preview'));
+    }
+    expect(
+      await screen.findByText(`skillshare plugin add ${arg} --target pi-roam -g`),
+    ).toBeTruthy();
+    if (source.includes('npm:')) expect(pluginsApi.discover).not.toHaveBeenCalled();
+    else
+      expect(pluginsApi.discover).toHaveBeenCalledWith(
+        source,
+        undefined,
+        undefined,
+        undefined,
+        true,
+      );
+    expect(preview).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     context.isProjectMode = false;

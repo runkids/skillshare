@@ -40,6 +40,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local`은 선택을 공유 config 대신 이 머신의 plugin 상태에 저장하므로 다른 머신은 공유 선택을 그대로 유지합니다. 이 머신에서는 `sync plugins`, `update --all`, `check`가 이 선택을 따르고, `list`와 `inspect`는 target에 `enabled on this machine only` 또는 `disabled on this machine only`로 표시합니다. 공유 config가 이미 선택한 값을 고르면(예: 이미 활성화된 target에 `enable --machine-local`) 이 재정의가 해제되며, 공유 config도 함께 바꾸는 일반 `enable`이나 `disable`도 마찬가지입니다. target이나 패키지를 제거해도 해제됩니다. 다른 머신이 공유 config에서 제거한 경우에는 이 머신의 다음 sync나 다른 변경 때 해제됩니다.
 
+## Pi Roam {#pi-roam}
+
+전역 모드에서 **플러그인 → 플러그인 추가**에 Git 저장소나 로컬 폴더를 입력하세요. Pi Roam 매니페스트 스키마 또는 `@earendil-works/pi-roam` 피어 의존성을 감지하고 Pi Roam 전용이면 터미널 명령을 자동으로 표시합니다. `npm:` 패키지는 대상 목록에서 Pi Roam을 선택하거나 `pi-roam plugin install npm:@scope/package`를 붙여넣으세요.
+
+실행 중인 로컬 Pi Roam 1.12.x 기본 인스턴스 소유자만 소스를 관리합니다. 플러그인 → Pi Roam에서 상태를 확인하고 명령을 터미널에 복사하세요. Roam에서 설치를 승인한 후 목록의 정확한 소스 키를 가져오세요. 기존 Pi 계정명이 `pi-roam`이면 먼저 이름과 참조를 변경하세요.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable`과 `disable`에는 플러그인 이름을 사용합니다. `inspect`, `update`, `retry`(실패 시), `unimport`(연결 해제), `remove`에는 소스 키를 사용합니다. 제거하면 비활성 플러그인도 모두 영향을 받습니다. 종속성과 잠금은 Roam에서 확인합니다. `check`는 네트워크로 업데이트를 확인합니다.
+
 ## 명령
 
 | Command | 동작 |

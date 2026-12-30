@@ -42,6 +42,7 @@ const synced = vi.hoisted(() => ({
   targets: [{ name: 'pi' }] as { name: string; agent?: string }[],
 }));
 vi.mock('../hooks/useSharedQueries', () => ({
+  useAvailableTargetsQuery: () => ({ data: { targets: [] } }),
   useSyncedTargetsQuery: () => ({ data: synced }),
   useMcpQuery: () => ({ data: { source: { targets: ['claude'] } } }),
 }));

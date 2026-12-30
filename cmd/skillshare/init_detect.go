@@ -42,8 +42,9 @@ func isSharedUniversalSkillsAlias(name string, target config.TargetConfig, defau
 }
 
 // detectedByOwnFolder reports whether only the tool's own folder shows that it is
-// installed: PI_CODING_AGENT_DIR names one skills folder for both OMP and Pi.
-func detectedByOwnFolder(name string) bool { return name == "omp" || name == "pi" }
+// installed. Pi and OMP may share a skills folder, and Roam can be installed
+// as a desktop app before its skills folder exists.
+func detectedByOwnFolder(name string) bool { return name == "omp" || name == "pi" || name == "pi-roam" }
 
 func hasTargetInstall(name string) bool {
 	if !detectedByOwnFolder(name) {
