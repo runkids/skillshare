@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestHandlePutSkillContent_WritesFile(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "my-skill")
 
-	body := skillContentRequest{Content: "---\nname: my-skill\ndescription: edited\n---\n# Updated"}
+	body := editorContentRequest{Content: "---\nname: my-skill\ndescription: edited\n---\n# Updated"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
@@ -62,7 +63,7 @@ func TestHandlePutSkillContent_KeepsTheReplacedVersion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, _ := json.Marshal(skillContentRequest{Content: tc.content})
+		raw, _ := json.Marshal(editorContentRequest{Content: tc.content})
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPut, tc.url, bytes.NewReader(raw)))
 		if rr.Code != http.StatusOK {
@@ -83,7 +84,7 @@ func TestHandlePutSkillContent_RefusesABundleSkill(t *testing.T) {
 	}
 	before, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
 
-	raw, _ := json.Marshal(skillContentRequest{Content: "# edited"})
+	raw, _ := json.Marshal(editorContentRequest{Content: "# edited"})
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/owned/content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
@@ -107,7 +108,7 @@ func TestHandlePutSkillContent_EditsANestedSkillNamedLikeABundleSkill(t *testing
 		t.Fatal(err)
 	}
 
-	raw, _ := json.Marshal(skillContentRequest{Content: "# edited"})
+	raw, _ := json.Marshal(editorContentRequest{Content: "# edited"})
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/mygroup__pdf/content", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
@@ -121,7 +122,7 @@ func TestHandlePutSkillContent_EditsANestedSkillNamedLikeABundleSkill(t *testing
 func TestHandlePutSkillContent_NotFound(t *testing.T) {
 	s, _ := newTestServer(t)
 
-	body := skillContentRequest{Content: "foo"}
+	body := editorContentRequest{Content: "foo"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/nope/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -154,7 +155,7 @@ func TestHandlePutSkillContent_TooLarge(t *testing.T) {
 	for i := range huge {
 		huge[i] = 'x'
 	}
-	body := skillContentRequest{Content: string(huge)}
+	body := editorContentRequest{Content: string(huge)}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -169,7 +170,7 @@ func TestHandlePutSkillContent_AtomicTempCleanup(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "my-skill")
 
-	body := skillContentRequest{Content: "new content"}
+	body := editorContentRequest{Content: "new content"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -204,7 +205,7 @@ func TestHandlePutSkillContent_RefusesLinkedSkillFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	raw, _ := json.Marshal(skillContentRequest{Content: "replaced"})
+	raw, _ := json.Marshal(editorContentRequest{Content: "replaced"})
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/my-skill/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
@@ -230,7 +231,7 @@ func TestHandlePutSkillContent_RejectsTraversal(t *testing.T) {
 	s, src := newTestServer(t)
 	addSkill(t, src, "victim")
 
-	body := skillContentRequest{Content: "boom"}
+	body := editorContentRequest{Content: "boom"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/resources/..%2Fescape/content", bytes.NewReader(raw))
 	rr := httptest.NewRecorder()
@@ -334,6 +335,17 @@ func TestHandlePatchSkillSource_UpdatesRemoteAndMetadata(t *testing.T) {
 		t.Fatalf("save metadata: %v", err)
 	}
 
+	// A mixed source and content edit must reject a stale draft before changing origin.
+	stale := instructionsRequest(t, s, http.MethodPatch, "/api/resources/_team-repo__skill-a/source", `{"source":"https://github.com/new/repo/skill-a","expectedVersion":"older"}`)
+	if stale.Code != http.StatusConflict {
+		t.Fatalf("stale patch: %d %s", stale.Code, stale.Body.String())
+	}
+	remote := exec.Command("git", "remote", "get-url", "origin")
+	remote.Dir = repoDir
+	if out, err := remote.Output(); err != nil || strings.TrimSpace(string(out)) != "https://github.com/old/repo.git" {
+		t.Fatalf("origin after stale save: %s (%v)", out, err)
+	}
+
 	body := patchSourceRequest{Source: "https://github.com/new/repo/skill-a"}
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPatch, "/api/resources/_team-repo__skill-a/source", bytes.NewReader(raw))
@@ -435,7 +447,7 @@ func TestHandlePutSkillContent_FollowedSourceLink(t *testing.T) {
 		}
 
 		edited := "---\nname: foo\ndescription: edited\n---\n# Foo"
-		raw, _ := json.Marshal(skillContentRequest{Content: edited})
+		raw, _ := json.Marshal(editorContentRequest{Content: edited})
 		req := httptest.NewRequest(http.MethodPut, "/api/resources/_dev-skills__foo/content", bytes.NewReader(raw))
 		rr := httptest.NewRecorder()
 		s.handler.ServeHTTP(rr, req)
@@ -780,5 +792,55 @@ func TestHandlePatchSkillSource_ProjectModeTeammateInstallSucceedsAfterRepoMove(
 	}
 	if _, err := os.Stat(filepath.Join(teammateSkillsDir, "one", "SKILL.md")); err != nil {
 		t.Fatalf("teammate skill 'one' not installed: %v", err)
+	}
+}
+
+// A source typed with a login: the record keeps it for updates, and the files
+// that teammates get do not. The tracked repo has no record, so its entry is
+// written from the clone URL.
+func TestHandlePatchSkillSource_ProjectKeepsTheLoginOut(t *testing.T) {
+	const old, oldLogin = "https://example.com/o/old.git", "https://user:before@example.com/o/old.git"
+	const login, clean = "https://user:s3cret@example.com/o/new.git", "https://example.com/o/new.git"
+	const sha = "8f14e45fceea167a5a36dedd4bea2543ce848564"
+	s, projectRoot := newProjectTargetServer(t, nil)
+	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+	addSkill(t, skillsDir, "one")
+	repoDir := filepath.Join(skillsDir, "_team")
+	addSkill(t, repoDir, "two")
+	initGitRepo(t, repoDir)
+	if out, err := exec.Command("git", "-C", repoDir, "remote", "add", "origin", oldLogin).CombinedOutput(); err != nil {
+		t.Fatalf("git remote add: %v\n%s", err, out)
+	}
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("one", &install.MetadataEntry{Source: old, RepoURL: old, Commit: sha})
+	if err := s.skillsStore.Save(skillsDir); err != nil {
+		t.Fatal(err)
+	}
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "one", Source: old}, {Name: "_team", Source: strings.TrimSuffix(oldLogin, ".git"), Tracked: true}}
+	if err := s.projectCfg.Save(projectRoot); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"one", "_team__two"} {
+		requestOK(t, s, http.MethodPatch, "/api/resources/"+name+"/source?kind=skill", `{"source":"`+login+`"}`)
+	}
+
+	loaded, err := config.LoadProject(projectRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []config.SkillEntry{{Name: "one", Source: clean}, {Name: "_team", Source: strings.TrimSuffix(clean, ".git"), Tracked: true}}
+	if !reflect.DeepEqual(loaded.Skills, want) {
+		t.Errorf("config skills = %+v, want %+v", loaded.Skills, want)
+	}
+	lock, err := install.LoadLock(config.ProjectDir(projectRoot))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lock.Skills["one"]; got.Source != clean || got.Commit != sha {
+		t.Errorf("pin = %+v, want %q at %s", got, clean, sha)
+	}
+	if got := s.skillsStore.GetExact("one").Source; got != login {
+		t.Errorf("recorded source = %q, want it as typed", got)
 	}
 }

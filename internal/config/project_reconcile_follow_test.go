@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"skillshare/internal/install"
@@ -74,6 +75,46 @@ func TestReconcileSkills_KeepsRecordsBelowAnEmptyFolder(t *testing.T) {
 	}
 	if project.Has("nas/dropped") {
 		t.Error("a record that was never installed and is not in the config stays")
+	}
+	if len(cfg.Skills) != 1 || cfg.Skills[0].Name != "one" {
+		t.Errorf("config skills = %v", cfg.Skills)
+	}
+}
+
+func TestReconcileSkills_KeepsRecordsBelowAnUnreadableFolder(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root, and Windows, read directories regardless of mode")
+	}
+	root := t.TempDir()
+	skillsDir := filepath.Join(root, ".skillshare", "skills")
+	locked := filepath.Join(skillsDir, "nas")
+	if err := os.MkdirAll(filepath.Join(locked, "one"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0755) })
+	record := func() *install.MetadataStore {
+		store := install.NewMetadataStore()
+		store.Set("nas/one", &install.MetadataEntry{Source: "github.com/user/one", Group: "nas"})
+		store.Set("gone/two", &install.MetadataEntry{Source: "github.com/user/two", Group: "gone"})
+		return store
+	}
+	cfg := &ProjectConfig{Targets: []ProjectTargetEntry{{Name: "claude"}}, Skills: []SkillEntry{
+		{Name: "one", Group: "nas", Source: "github.com/user/one"}, {Name: "two", Group: "gone", Source: "github.com/user/two"},
+	}}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	project, global := record(), record()
+	if err := errors.Join(ReconcileProjectSkills(root, cfg, project, skillsDir), ReconcileGlobalSkills(&Config{Source: skillsDir}, global)); err != nil {
+		t.Fatal(err)
+	}
+	for name, store := range map[string]*install.MetadataStore{"project": project, "global": global} {
+		if !store.Has("nas/one") || store.Has("gone/two") {
+			t.Errorf("%s: records = %v", name, store.List())
+		}
 	}
 	if len(cfg.Skills) != 1 || cfg.Skills[0].Name != "one" {
 		t.Errorf("config skills = %v", cfg.Skills)

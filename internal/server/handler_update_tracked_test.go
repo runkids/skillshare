@@ -187,6 +187,39 @@ func TestUpdateTrackedRepo_PullErrorSuggestsForce(t *testing.T) {
 	}
 }
 
+// The login in the checkout's origin is used with --force too.
+func TestUpdateTrackedRepo_RefusedLoginDoesNotSuggestForce(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	testutil.RunGit(t, f.repo, "remote", "set-url", "origin", strings.Replace(srv.URL, "://", "://user:s3cret@", 1)+"/r.git")
+
+	got := f.s.updateSingle("_team", false, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "the login in the source URL did not work") ||
+		strings.Contains(got.Message, "try force") || strings.Contains(got.Message, "s3cret") {
+		t.Fatalf("got %+v, want the refused login named without it or a force hint", got)
+	}
+
+	edited := filepath.Join(f.repo, "child", "SKILL.md")
+	if err := os.WriteFile(edited, []byte(trackedCleanSkill+"mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.s.updateSingle("_team", false, false); got.repoSkip != "dirty" || !strings.Contains(got.Message, "the login in the source URL did not work") {
+		t.Fatalf("with local edits: got %+v, want the refused login named", got)
+	}
+	testutil.RunGit(t, f.repo, "checkout", "-q", "--", ".")
+
+	// The same login from an insteadOf rule is not the source's.
+	testutil.RunGit(t, f.repo, "remote", "set-url", "origin", "https://alias.example/r.git")
+	testutil.RunGit(t, f.repo, "config", "url."+strings.Replace(srv.URL, "://", "://user:s3cret@", 1)+"/.insteadOf", "https://alias.example/")
+	if got := f.s.updateSingle("_team", false, false); got.Action != "error" || strings.Contains(got.Message, "the login in the source URL") {
+		t.Fatalf("insteadOf: got %+v, want an error that does not blame the source URL", got)
+	}
+}
+
 // --force keeps the checkout's own commits, so it cannot settle their conflict
 // and the message must not offer Force Retry.
 func TestUpdateTrackedRepo_CommitConflictDoesNotSuggestForce(t *testing.T) {
@@ -446,7 +479,7 @@ func TestUpdateSkipsUnownedNamesake(t *testing.T) {
 	writeSizedSkill(t, src, "notes", 10)
 	writeSizedSkill(t, src, "tools/notes", 10)
 	s.skillsStore.Set("notes", &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
-	names, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk())
+	names, _, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk(), nil, s.projectRoot)
 	if err != nil || len(names) != 1 || names[0] != "notes" {
 		t.Errorf("updatable skills = %v, err = %v", names, err)
 	}

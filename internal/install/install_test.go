@@ -121,6 +121,14 @@ func TestDiscoverSkills_RootAndChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	dep := filepath.Join(repoPath, "node_modules", "pkg")
+	if err := os.MkdirAll(dep, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dep, "SKILL.md"), []byte("# Dependency"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
 	skills := discoverSkills(repoPath, true)
 	if len(skills) != 2 {
 		t.Fatalf("expected 2 skills, got %d", len(skills))
@@ -970,5 +978,39 @@ func TestDownloadErrorNamesSourceWithoutCredentials(t *testing.T) {
 		if !strings.HasPrefix(got, "could not download ") || !strings.Contains(got, "heygen-com/hyperframes") || strings.Contains(got, "s3cret") {
 			t.Errorf("downloadError(%q) = %q", raw, got)
 		}
+	}
+}
+
+func TestDownloadErrorNamesARefusedLogin(t *testing.T) {
+	refused, other := errors.New("fatal: Authentication failed for 'https://github.com/o/r/'"), errors.New("git said: x")
+	for _, tt := range []struct {
+		raw  string
+		err  error
+		want bool
+	}{
+		{"https://user:s3cret@github.com/o/r", refused, true},
+		{"https://github.com/o/r", refused, false},
+		{"https://org@dev.azure.com/org/p/_git/r", refused, false},
+		{"https://user:s3cret@github.com/o/r", other, false},
+	} {
+		got := downloadError(&Source{Raw: tt.raw}, tt.err).Error()
+		if strings.Contains(got, "the login in the source URL did not work") != tt.want || strings.Contains(got, "s3cret") {
+			t.Errorf("downloadError(%q, %v) = %q, want the login named: %v", tt.raw, tt.err, got, tt.want)
+		}
+	}
+}
+
+func TestKeepInstalledShape_LegacyRootWithDependency(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"SKILL.md": "# Report", "node_modules/pkg/SKILL.md": "# Dependency", "README.md": "Other files",
+	})
+	entry := &MetadataEntry{FileHashes: map[string]string{"SKILL.md": "old"}}
+	if _, err := keepInstalledShape(entry, &Source{Type: SourceTypeGitHTTPS}, dir); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "SKILL.md" {
+		t.Fatalf("updated root contains %v, want only SKILL.md: %v", entries, err)
 	}
 }

@@ -21,7 +21,19 @@ export function folderOf(resource: {
   return i > 0 ? resource.relPath.slice(0, i) : '';
 }
 
+type Identified =
+  | { kind: 'skill'; flatName: string }
+  | { kind: 'skill' | 'agent'; flatName: string; relPath: string };
+
+/**
+ * The name the dashboard selects, opens and acts on a resource by. An agent goes by its path,
+ * because two agent files can share a flat name (`team/guide.md` and `team__guide.md`).
+ */
+export function resourceId(resource: Identified): string {
+  return resource.kind === 'agent' ? resource.relPath : resource.flatName;
+}
+
 /** Detail page URL. Skills and agents live under their own top-level routes. */
-export function resourceHref(resource: { flatName: string; kind: 'skill' | 'agent' }): string {
-  return `/${resource.kind === 'agent' ? 'agents' : 'skills'}/${encodeURIComponent(resource.flatName)}`;
+export function resourceHref(resource: Identified): string {
+  return `/${resource.kind === 'agent' ? 'agents' : 'skills'}/${encodeURIComponent(resourceId(resource))}`;
 }

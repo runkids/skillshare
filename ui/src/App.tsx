@@ -20,7 +20,6 @@ import { I18nProvider } from './i18n';
 import { PageSkeleton } from './components/Skeleton';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import Layout from './components/Layout';
-import { TourProvider, TourOverlay, TourTooltip } from './components/tour';
 import TruncateTip from './components/TruncateTip';
 import DashboardPage from './pages/DashboardPage';
 import { BASE_PATH } from './lib/basePath';
@@ -103,228 +102,224 @@ function AppRoutes() {
   useRouteReport();
   return (
     <ErrorBoundary>
-      <TourProvider>
-        <TourOverlay />
-        <TourTooltip />
-        <TruncateTip />
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<DashboardPage />} />
-            <Route
-              path="skills"
-              element={
-                <Lazy>
-                  <SkillsPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="hubs"
-              element={
-                <Lazy>
-                  <HubPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="skills/new"
-              element={
-                <Lazy>
-                  <NewSkillPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="skills/:name"
-              element={
-                <Lazy>
-                  <ResourceDetailPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="agents"
-              element={
-                <Lazy>
-                  <ResourcesPage key="agent" kind="agent" />
-                </Lazy>
-              }
-            />
-            <Route
-              path="agents/:name"
-              element={
-                <Lazy>
-                  <ResourceDetailPage />
-                </Lazy>
-              }
-            />
-            <Route path="resources" element={<LegacyResourceRedirect />} />
-            <Route path="resources/new" element={<Navigate to="/skills/new" replace />} />
-            <Route path="resources/:name" element={<LegacyResourceRedirect />} />
-            <Route path="uninstall" element={<Navigate to="/skills" replace />} />
-            <Route
-              path="targets"
-              element={
-                <Lazy>
-                  <TargetsPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="targets/:name"
-              element={
-                <Lazy>
-                  <TargetDetailPage />
-                </Lazy>
-              }
-            />
-            <Route path="targets/:name/filters" element={<LegacyTargetRedirect />} />
-            <Route
-              path="extras"
-              element={
-                <Lazy>
-                  <ExtrasPage />
-                </Lazy>
-              }
-            />
-            <Route path="extras/instructions/:name" element={<LegacySharedInstructionRedirect />} />
-            <Route
-              path="plugins"
-              element={
-                <Lazy>
-                  <PluginsPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="projects"
-              element={
-                <Lazy>
-                  <ProjectsPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="projects/:root"
-              element={
-                <Lazy>
-                  <ProjectDetailPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="mcp"
-              element={
-                <Lazy>
-                  <MCPPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="hooks"
-              element={
-                <Lazy>
-                  <HooksPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="sync"
-              element={
-                <Lazy>
-                  <SyncPage />
-                </Lazy>
-              }
-            />
-            <Route path="collect" element={<LegacyTargetRedirect />} />
-            <Route
-              path="backup"
-              element={
-                <Lazy>
-                  <BackupPage />
-                </Lazy>
-              }
-            />
-            <Route path="trash" element={<Navigate to="/skills?tab=trash" replace />} />
-            <Route
-              path="git"
-              element={
-                <Lazy>
-                  <GitSyncPage />
-                </Lazy>
-              }
-            />
-            <Route path="search" element={<Navigate to="/skills?install=search" replace />} />
-            <Route path="install" element={<Navigate to="/skills?install=url" replace />} />
-            <Route path="update" element={<Navigate to="/skills?tab=updates" replace />} />
-            <Route
-              path="audit"
-              element={
-                <Lazy>
-                  <AuditPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="audit/rules"
-              element={
-                <Lazy>
-                  <AuditRulesPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="context"
-              element={
-                <Lazy>
-                  <ContextPage />
-                </Lazy>
-              }
-            />
-            <Route path="analyze" element={<AnalyzeRedirect />} />
-            <Route
-              path="log"
-              element={
-                <Lazy>
-                  <LogPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="settings"
-              element={
-                <Lazy>
-                  <SettingsPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="appearance"
-              element={
-                <Lazy>
-                  <AppearancePage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="config"
-              element={
-                <Lazy>
-                  <ConfigPage />
-                </Lazy>
-              }
-            />
-            <Route
-              path="doctor"
-              element={
-                <Lazy>
-                  <DoctorPage />
-                </Lazy>
-              }
-            />
-          </Route>
-        </Routes>
-      </TourProvider>
+      <TruncateTip />
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<DashboardPage />} />
+          <Route
+            path="skills"
+            element={
+              <Lazy>
+                <SkillsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="hubs"
+            element={
+              <Lazy>
+                <HubPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="skills/new"
+            element={
+              <Lazy>
+                <NewSkillPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="skills/:name"
+            element={
+              <Lazy>
+                <ResourceDetailPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="agents"
+            element={
+              <Lazy>
+                <ResourcesPage key="agent" kind="agent" />
+              </Lazy>
+            }
+          />
+          <Route
+            path="agents/:name"
+            element={
+              <Lazy>
+                <ResourceDetailPage />
+              </Lazy>
+            }
+          />
+          <Route path="resources" element={<LegacyResourceRedirect />} />
+          <Route path="resources/new" element={<Navigate to="/skills/new" replace />} />
+          <Route path="resources/:name" element={<LegacyResourceRedirect />} />
+          <Route path="uninstall" element={<Navigate to="/skills" replace />} />
+          <Route
+            path="targets"
+            element={
+              <Lazy>
+                <TargetsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="targets/:name"
+            element={
+              <Lazy>
+                <TargetDetailPage />
+              </Lazy>
+            }
+          />
+          <Route path="targets/:name/filters" element={<LegacyTargetRedirect />} />
+          <Route
+            path="extras"
+            element={
+              <Lazy>
+                <ExtrasPage />
+              </Lazy>
+            }
+          />
+          <Route path="extras/instructions/:name" element={<LegacySharedInstructionRedirect />} />
+          <Route
+            path="plugins"
+            element={
+              <Lazy>
+                <PluginsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="projects"
+            element={
+              <Lazy>
+                <ProjectsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="projects/:root"
+            element={
+              <Lazy>
+                <ProjectDetailPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="mcp"
+            element={
+              <Lazy>
+                <MCPPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="hooks"
+            element={
+              <Lazy>
+                <HooksPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="sync"
+            element={
+              <Lazy>
+                <SyncPage />
+              </Lazy>
+            }
+          />
+          <Route path="collect" element={<LegacyTargetRedirect />} />
+          <Route
+            path="backup"
+            element={
+              <Lazy>
+                <BackupPage />
+              </Lazy>
+            }
+          />
+          <Route path="trash" element={<Navigate to="/skills?tab=trash" replace />} />
+          <Route
+            path="git"
+            element={
+              <Lazy>
+                <GitSyncPage />
+              </Lazy>
+            }
+          />
+          <Route path="search" element={<Navigate to="/skills?install=search" replace />} />
+          <Route path="install" element={<Navigate to="/skills?install=url" replace />} />
+          <Route path="update" element={<Navigate to="/skills?tab=updates" replace />} />
+          <Route
+            path="audit"
+            element={
+              <Lazy>
+                <AuditPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="audit/rules"
+            element={
+              <Lazy>
+                <AuditRulesPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="context"
+            element={
+              <Lazy>
+                <ContextPage />
+              </Lazy>
+            }
+          />
+          <Route path="analyze" element={<AnalyzeRedirect />} />
+          <Route
+            path="log"
+            element={
+              <Lazy>
+                <LogPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <Lazy>
+                <SettingsPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="appearance"
+            element={
+              <Lazy>
+                <AppearancePage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="config"
+            element={
+              <Lazy>
+                <ConfigPage />
+              </Lazy>
+            }
+          />
+          <Route
+            path="doctor"
+            element={
+              <Lazy>
+                <DoctorPage />
+              </Lazy>
+            }
+          />
+        </Route>
+      </Routes>
     </ErrorBoundary>
   );
 }

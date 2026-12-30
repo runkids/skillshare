@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -316,14 +317,11 @@ func containsPattern(patterns []string, p string) bool {
 	return false
 }
 
+// removePattern drops every copy of p; a list can hold it twice.
 func removePattern(patterns *[]string, p string) bool {
-	for i, existing := range *patterns {
-		if existing == p {
-			*patterns = append((*patterns)[:i], (*patterns)[i+1:]...)
-			return true
-		}
-	}
-	return false
+	before := len(*patterns)
+	*patterns = slices.DeleteFunc(*patterns, func(existing string) bool { return existing == p })
+	return len(*patterns) < before
 }
 
 // findUnknownSkillTargets returns warnings for skills whose targets field

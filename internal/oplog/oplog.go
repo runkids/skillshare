@@ -5,6 +5,7 @@ package oplog
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,6 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/gofrs/flock"
+	"gopkg.in/yaml.v3"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -71,10 +75,81 @@ func IsProjectConfig(configPath string) bool {
 // sourceArgs are the args that hold a source as the user typed it.
 var sourceArgs = []string{"source", "oldSource", "newSource"}
 
+// MaxEntries returns the per-file limit, or zero for unlimited retention.
+func MaxEntries() int {
+	limit := configuredLimit()
+	if limit == nil || *limit < 0 {
+		return config.DefaultLogMaxEntries
+	}
+	return *limit
+}
+
+// configuredLimit reads only the log section. An existing config that cannot be
+// read or parsed, or is empty during a save, keeps all history.
+func configuredLimit() *int {
+	data, err := os.ReadFile(config.ReadOnlyConfigPath())
+	if os.IsNotExist(err) {
+		return nil
+	}
+	var cfg struct{ Log config.LogConfig }
+	if err != nil || len(bytes.TrimSpace(data)) == 0 || yaml.Unmarshal(data, &cfg) != nil {
+		return new(int)
+	}
+	return cfg.Log.MaxEntries
+}
+
+// lockWait is how long a log change waits for another process.
+var lockWait = 5 * time.Second
+
+// ErrBusy is returned when another process kept the log.
+var ErrBusy = errors.New("another skillshare process is using the log; retry when it finishes")
+
+// lockLog makes the processes that change the logs in dir take turns. The lock
+// lives in the state dir, like the project lock, so a project that commits its
+// logs does not get a lock file beside them. Where it cannot be created, the
+// change goes ahead without it: a log must not need more than its own folder.
+// It returns ErrBusy when another process keeps the lock.
+func lockLog(dir string) (release func(), err error) {
+	path, err := lockPath(dir)
+	if err != nil {
+		return func() {}, nil
+	}
+	lock := flock.New(path, flock.SetPermissions(0644))
+	ctx, cancel := context.WithTimeout(context.Background(), lockWait)
+	defer cancel()
+	_, err = lock.TryLockContext(ctx, 10*time.Millisecond)
+	if errors.Is(err, context.DeadlineExceeded) {
+		_ = lock.Close()
+		return nil, ErrBusy
+	}
+	return func() { _ = lock.Close() }, nil
+}
+
+func lockPath(dir string) (string, error) {
+	state := config.ProjectStateDir()
+	// Without a home folder the state directory is relative to the current one.
+	if !filepath.IsAbs(state) {
+		return "", errors.New("the state directory is not an absolute path")
+	}
+	id, err := config.ProjectConfigIdentity(dir)
+	if err != nil {
+		return "", err
+	}
+	locks := filepath.Join(state, "log-locks")
+	if err := os.MkdirAll(locks, 0o700); err != nil {
+		return "", err
+	}
+	return filepath.Join(locks, id+".lock"), nil
+}
+
 // Write appends a single JSONL entry to the named log file. A source keeps no
 // credentials: its userinfo and query are dropped, also where the message
 // echoes them.
 func Write(configPath, filename string, e Entry) error {
+	return WriteWithLimit(configPath, filename, e, MaxEntries())
+}
+
+func appendEntry(path string, e Entry) error {
 	e.Args = maps.Clone(e.Args)
 	for _, key := range sourceArgs {
 		if source, ok := e.Args[key].(string); ok {
@@ -84,6 +159,26 @@ func Write(configPath, filename string, e Entry) error {
 		}
 	}
 
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	return json.NewEncoder(f).Encode(e)
+}
+
+func ensureProjectLogGitignore(configPath string) {
+	configDir, ok := projectConfigDir(configPath)
+	if !ok {
+		return
+	}
+	_ = install.UpdateGitIgnore(configDir, "/logs")
+}
+
+// WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
+// maxEntries <= 0 means unlimited.
+func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error {
 	// A command that failed in a folder that is not a project must not create
 	// the project directory just to log the failure.
 	if projectDir, ok := projectConfigDir(configPath); ok {
@@ -111,39 +206,24 @@ func Write(configPath, filename string, e Entry) error {
 		ensureProjectLogGitignore(configPath)
 	}
 
-	f, err := os.OpenFile(filepath.Join(dir, filename), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		return err
+	path := filepath.Join(dir, filename)
+	release, lockErr := lockLog(dir)
+	if lockErr == nil {
+		defer release()
 	}
-	defer f.Close()
 
-	return json.NewEncoder(f).Encode(e)
-}
-
-func ensureProjectLogGitignore(configPath string) {
-	configDir, ok := projectConfigDir(configPath)
-	if !ok {
-		return
-	}
-	_ = install.UpdateGitIgnore(configDir, "/logs")
-}
-
-// WriteWithLimit appends an entry and truncates the file if it exceeds maxEntries.
-// maxEntries <= 0 means unlimited (same as Write).
-func WriteWithLimit(configPath, filename string, e Entry, maxEntries int) error {
-	if err := Write(configPath, filename, e); err != nil {
+	if err := appendEntry(path, e); err != nil {
 		return err
 	}
 
-	if maxEntries <= 0 {
+	// Without its turn, the entry is still recorded and a later write trims.
+	if maxEntries <= 0 || lockErr != nil {
 		return nil
 	}
 
 	// Hysteresis: only truncate when 20% over limit to avoid frequent rewrites
-	threshold := maxEntries + maxEntries/5
-	path := filepath.Join(LogDir(configPath), filename)
 	entries, err := readAllEntries(path)
-	if err != nil || len(entries) <= threshold {
+	if err != nil || len(entries)-maxEntries <= maxEntries/5 {
 		return nil
 	}
 
@@ -247,7 +327,14 @@ func DeleteEntries(configPath, filename string, matches []Entry) (int, error) {
 		return 0, nil
 	}
 
-	path := filepath.Join(LogDir(configPath), filename)
+	dir := LogDir(configPath)
+	path := filepath.Join(dir, filename)
+	release, err := lockLog(dir)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+
 	all, err := readAllEntries(path)
 	if err != nil {
 		return 0, err
@@ -290,10 +377,17 @@ func DeleteEntries(configPath, filename string, matches []Entry) (int, error) {
 
 // Clear truncates the named log file.
 func Clear(configPath, filename string) error {
-	path := filepath.Join(LogDir(configPath), filename)
+	dir := LogDir(configPath)
+	path := filepath.Join(dir, filename)
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	}
+	release, err := lockLog(dir)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	return os.Truncate(path, 0)
 }
 

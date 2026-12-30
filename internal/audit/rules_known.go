@@ -15,6 +15,8 @@ var generatedChecks = map[string]bool{
 	"dangling-link":                 true,
 	"reference-escapes-root":        true,
 	"reference-check-incomplete":    true,
+	ruleVendoredNodeModules:         true,
+	ruleLargeHiddenFolder:           true,
 	ruleTierStealth:                 true,
 	"tier-destructive-network":      true,
 	"tier-network-heavy":            true,

@@ -116,7 +116,7 @@ export default function DuplicatesDialog({ sets, busy, onDisable, onClose }: Pro
                         className="ss-choice"
                         onClick={() => setPicked((p) => ({ ...p, [setKey(s)]: c.relPath }))}
                       >
-                        <span className={`ss-chk rad mt-px ${on ? 'on' : ''}`} />
+                        <span className={`ss-chk rad ${on ? 'on' : ''}`} />
                         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                           <span className="flex items-center gap-2">
                             <span

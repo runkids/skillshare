@@ -226,7 +226,7 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 			SkillsSource:   pcfg.EffectiveSkillsSource(cwd),
 			ProjectRoot:    cwd,
 			TrashDir:       trash.ProjectTrashDir(cwd),
-			AuditThreshold: pcfg.Audit.BlockThreshold,
+			AuditThreshold: resolveAuditPolicy(projectAuditConfig(pcfg), auditOptions{}).Threshold,
 			MCPService:     &mcp.Service{ConfigPath: cfgPath, StateDir: config.StateDir(), ProjectRoot: cwd},
 		}, nil
 	}
@@ -240,9 +240,18 @@ func bundleServiceFromScope(mode runMode, cwd string) (*bundle.Service, error) {
 		StateDir:       config.StateDir(),
 		SkillsSource:   cfg.EffectiveSkillsSource(),
 		TrashDir:       trash.TrashDir(),
-		AuditThreshold: cfg.Audit.BlockThreshold,
+		AuditThreshold: resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold,
 		MCPService:     &mcp.Service{ConfigPath: cfgPath, StateDir: config.StateDir()},
 	}, nil
+}
+
+// lockBundleProject takes the project lock for a bundle command: in project
+// mode it changes the project's install records. Global mode has no such lock.
+func lockBundleProject(svc *bundle.Service, dryRun, jsonOutput bool) (func(), error) {
+	if svc.ProjectRoot == "" {
+		return func() {}, nil
+	}
+	return lockProjectChange(svc.ProjectRoot, dryRun, jsonOutput)
 }
 
 // bundleServiceFromPluginService builds a bundle.Service matching an existing plugin.Service.
@@ -254,14 +263,14 @@ func bundleServiceFromPluginService(ps *plugin.Service) *bundle.Service {
 		trashDir = trash.ProjectTrashDir(ps.ProjectRoot)
 		if pcfg, err := config.LoadProject(ps.ProjectRoot); err == nil {
 			skillsSource = pcfg.EffectiveSkillsSource(ps.ProjectRoot)
-			auditThreshold = pcfg.Audit.BlockThreshold
+			auditThreshold = resolveAuditPolicy(projectAuditConfig(pcfg), auditOptions{}).Threshold
 		} else {
 			skillsSource = filepath.Join(filepath.Dir(ps.ConfigPath), "skills")
 		}
 	} else {
 		if cfg, err := config.Load(); err == nil && filepath.Clean(config.ConfigPath()) == filepath.Clean(ps.ConfigPath) {
 			skillsSource = cfg.EffectiveSkillsSource()
-			auditThreshold = cfg.Audit.BlockThreshold
+			auditThreshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 		} else {
 			skillsSource = filepath.Join(filepath.Dir(ps.ConfigPath), "skills")
 		}
@@ -326,9 +335,11 @@ func runPluginUnpack(args []string) error {
 						filtered = append(filtered, p)
 					}
 				}
-				if len(filtered) > 0 {
-					disc.Plugins = filtered
+				if len(filtered) == 0 {
+					_, err := bundle.SelectPlugin(disc.Plugins, o.plugin)
+					return err
 				}
+				disc.Plugins = filtered
 			}
 			if o.json {
 				return json.NewEncoder(os.Stdout).Encode(disc)
@@ -337,6 +348,11 @@ func runPluginUnpack(args []string) error {
 			return nil
 		}
 		if !interactive {
+			if o.plugin != "" {
+				if _, err := bundle.SelectPlugin(disc.Plugins, o.plugin); err != nil {
+					return err
+				}
+			}
 			return formatSelectionRequiredError(disc, o.plugin)
 		}
 		pluginName, sSel, mSel, cancelled, pickErr := interactiveUnpackSelection(disc, o.plugin, o.mcpTargets)
@@ -368,6 +384,12 @@ func runPluginUnpack(args []string) error {
 	}
 
 	start := time.Now()
+	release, err := lockBundleProject(svc, o.dryRun, o.json)
+	if err != nil {
+		_ = oplog.Write(svc.ConfigPath, oplog.OpsFile, oplog.NewEntry("plugin unpack", statusFromErr(err), time.Since(start)))
+		return err
+	}
+	defer release()
 	res, err := svc.Unpack(ctx, req)
 	if errors.Is(err, bundle.ErrMCPChangeUnconfirmed) && res != nil {
 		ok, askErr := askBundleMCPChanges(res.Bundle.EffectiveName(), res.Items, o.json)
@@ -416,17 +438,11 @@ func interactiveUnpackSelection(disc *bundle.Discovery, requestedPlugin string, 
 
 	var chosen bundle.PluginInfo
 	if requestedPlugin != "" {
-		found := false
-		for _, p := range candidates {
-			if p.Name == requestedPlugin {
-				chosen = p
-				found = true
-				break
-			}
+		p, err := bundle.SelectPlugin(disc.Plugins, requestedPlugin)
+		if err != nil {
+			return "", nil, nil, false, err
 		}
-		if !found {
-			return "", nil, nil, false, fmt.Errorf("plugin %q not found in source", requestedPlugin)
-		}
+		chosen = *p
 	} else if len(candidates) == 1 {
 		chosen = candidates[0]
 	} else {
@@ -758,6 +774,11 @@ func printBundleCheckResults(results []bundle.CheckResult) {
 // --json it asks nothing and the results stay needs_confirm. A dry run never
 // stops there: it lists the changes it would make.
 func updateBundlesConfirming(ctx context.Context, svc *bundle.Service, jsonOut bool, opts bundle.UpdateOptions) ([]bundle.UpdateResult, error) {
+	release, err := lockBundleProject(svc, opts.DryRun, jsonOut)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	results, err := svc.Update(ctx, opts)
 	if err != nil || opts.DryRun || opts.ConfirmMCP {
 		return results, err

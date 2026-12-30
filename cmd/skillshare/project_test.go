@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/oplog"
 	"skillshare/internal/projects"
 	ssync "skillshare/internal/sync"
 )
@@ -51,6 +53,116 @@ func TestProjectPatchKeepsResourceSettingsAndCopiesLists(t *testing.T) {
 	}
 	if next.Skills.Mode != "copy" || !reflect.DeepEqual(next.Skills.Include, []string{"new"}) || !reflect.DeepEqual(entry.Skills.Include, original.Include) || len(entry.Agents.Exclude) != 0 {
 		t.Fatalf("next %+v original %+v", next, entry)
+	}
+}
+
+func TestProjectFilterFlagsRejectMisuse(t *testing.T) {
+	for want, args := range map[string][]string{
+		"--add-exclude requires project edit; use --skills-exclude with project add":       {"add", "app", "--target", "claude", "--add-exclude", "x"},
+		"--add-agent-include requires project edit; use --agents-include with project add": {"add", "app", "--target", "claude", "--add-agent-include=x"},
+		"--remove-exclude requires a pattern":                                              {"edit", "app", "--remove-exclude="},
+		"--no-skills and --add-exclude are contradictory":                                  {"edit", "app", "--no-skills", "--add-exclude", "x"},
+		"--no-agents and --remove-agent-include are contradictory":                         {"edit", "app", "--no-agents", "--remove-agent-include", "x"},
+		"--skills-exclude replaces the list, so it cannot be combined with --add-exclude":  {"edit", "app", "--skills-exclude", "x", "--add-exclude", "y"},
+	} {
+		if _, err := parseProjectArgs(args); err == nil || err.Error() != want {
+			t.Errorf("%v: got %v, want %s", args, err, want)
+		}
+	}
+}
+
+func TestPatchProjectFilters(t *testing.T) {
+	off := func() *config.ResourceTargetConfig {
+		rc := &config.ResourceTargetConfig{Exclude: []string{"old"}}
+		rc.SetEnabled(false)
+		return rc
+	}
+	for name, tt := range map[string]struct {
+		entry   config.ManagedProject
+		mode    string
+		args    []string
+		include []string // of the resource the flags name
+		exclude []string
+		changes string
+		warning string
+		wantErr string
+	}{
+		"adds one and keeps the rest": {
+			entry: config.ManagedProject{Skills: &config.ResourceTargetConfig{Exclude: []string{"old"}}},
+			args:  []string{"--add-exclude", "new"}, exclude: []string{"old", "new"},
+		},
+		"removes every copy of a pattern": {
+			entry: config.ManagedProject{Skills: &config.ResourceTargetConfig{Exclude: []string{"x", "old", "x"}}},
+			args:  []string{"--remove-exclude", "x"}, exclude: []string{"old"},
+		},
+		"edits agents only": {
+			entry: config.ManagedProject{Skills: &config.ResourceTargetConfig{}, Agents: &config.ResourceTargetConfig{Include: []string{"a"}}},
+			args:  []string{"--add-agent-include", "b", "--remove-agent-include", "a"}, include: []string{"b"},
+			changes: "added agent include: b|removed agent include: a",
+		},
+		"warns about a pattern that is not there": {
+			entry: config.ManagedProject{Skills: &config.ResourceTargetConfig{Exclude: []string{"old"}}},
+			args:  []string{"--remove-exclude", "typo"}, exclude: []string{"old"},
+			warning: `no exclude filter "typo" (current: old)`,
+		},
+		"does not turn on skills that are off": {
+			entry: config.ManagedProject{Skills: off()},
+			args:  []string{"--add-exclude", "new"}, wantErr: "skills are off for this project",
+		},
+		"does not turn on agents that were never on": {
+			entry: config.ManagedProject{Skills: &config.ResourceTargetConfig{}},
+			args:  []string{"--add-agent-exclude", "new"}, wantErr: "agents are off for this project",
+		},
+		"turns them on when asked": {
+			entry: config.ManagedProject{Skills: off()},
+			args:  []string{"--skills", "--add-exclude", "new"}, exclude: []string{"old", "new"},
+		},
+		"refuses an inherited symlink mode": {
+			entry: config.ManagedProject{Skills: &config.ResourceTargetConfig{}}, mode: "symlink",
+			args: []string{"--add-exclude", "new"}, wantErr: "skills include/exclude filters are ignored in symlink mode; use --skills-mode merge or copy",
+		},
+		"agents do not inherit symlink mode": {
+			entry: config.ManagedProject{Agents: &config.ResourceTargetConfig{Exclude: []string{"old"}}}, mode: "symlink",
+			args: []string{"--remove-agent-exclude", "old"},
+		},
+		"refuses agents in symlink mode": {
+			entry: config.ManagedProject{Agents: &config.ResourceTargetConfig{Mode: "symlink"}},
+			args:  []string{"--add-agent-exclude", "new"}, wantErr: "agents include/exclude filters are ignored in symlink mode; use --agents-mode merge or copy",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o, err := parseProjectArgs(append([]string{"edit", "app"}, tt.args...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			entry, err := patchProject(tt.entry, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			changes, warnings, err := patchProjectFilters(entry, o, tt.mode)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("got %v, want %s", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			rc := entry.Skills
+			if strings.Contains(tt.args[0], "agent") {
+				rc = entry.Agents
+			}
+			if strings.Join(rc.Include, ",") != strings.Join(tt.include, ",") || strings.Join(rc.Exclude, ",") != strings.Join(tt.exclude, ",") {
+				t.Errorf("include %v exclude %v", rc.Include, rc.Exclude)
+			}
+			if got := strings.Join(changes, "|"); tt.changes != "" && got != tt.changes {
+				t.Errorf("changes %q", got)
+			}
+			if strings.Join(warnings, "|") != tt.warning {
+				t.Errorf("warnings %q", warnings)
+			}
+		})
 	}
 }
 
@@ -168,6 +280,63 @@ func TestProjectPartialEditRendering(t *testing.T) {
 	}
 }
 
+func TestProjectRemoveDryRunAndNormalRendering(t *testing.T) {
+	r := projectResult{Result: projects.Result{
+		Item:         &projects.Item{Name: "app", Targets: []string{"claude"}},
+		Affected:     []string{"/app"},
+		Registration: "kept",
+		Detach: &projects.DetachReport{
+			Removed:    []string{"/app/.claude/skills/.skillshare-manifest.json"},
+			CopiedBack: []string{"/app/.claude/skills/one"},
+			Retained:   []string{"/app/.claude/skills/two"},
+		},
+	}}
+
+	dryRunOut := stripANSIWarnings(captureStdout(t, func() {
+		_ = renderProjectResult(projectOptions{action: "remove", dryRun: true}, r, nil, time.Now())
+	}))
+	for _, want := range []string{"Would remove", "Would copy back", "Retained", "Registration", "would be removed"} {
+		if !strings.Contains(dryRunOut, want) {
+			t.Fatalf("dry-run output missing %q:\n%s", want, dryRunOut)
+		}
+	}
+	for _, forbidden := range []string{"✓", "Removed", "Copied back"} {
+		if strings.Contains(dryRunOut, forbidden) {
+			t.Fatalf("dry-run output should not contain %q:\n%s", forbidden, dryRunOut)
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		affected []string
+		err      error
+		want     string
+	}{
+		{"edit", r.Affected, nil, "would be updated"},
+		{"unchanged", nil, nil, "kept"},
+		{"failed", r.Affected, fmt.Errorf("boom"), "kept"},
+	} {
+		preview := r
+		preview.Affected = tc.affected
+		out := stripANSIWarnings(captureStdout(t, func() {
+			_ = renderProjectResult(projectOptions{action: "edit", dryRun: true}, preview, tc.err, time.Now())
+		}))
+		if !strings.Contains(out, "Registration  "+tc.want) {
+			t.Errorf("%s preview: want registration %q:\n%s", tc.name, tc.want, out)
+		}
+	}
+
+	r.Registration = "removed"
+	normalOut := stripANSIWarnings(captureStdout(t, func() {
+		_ = renderProjectResult(projectOptions{action: "remove"}, r, nil, time.Now())
+	}))
+	for _, want := range []string{"✓", "Removed", "Copied back", "Retained", "Registration", "removed"} {
+		if !strings.Contains(normalOut, want) {
+			t.Fatalf("normal output missing %q:\n%s", want, normalOut)
+		}
+	}
+}
+
 func TestProjectDisabledResourceJSON(t *testing.T) {
 	output := captureStdout(t, func() {
 		_ = renderProjectResult(projectOptions{action: "edit", json: true}, projectResult{Result: projects.Result{Item: &projects.Item{Name: "app", Skills: &projects.Resource{Disabled: true}, Agents: &projects.Resource{Disabled: true}}}}, nil, time.Now())
@@ -226,5 +395,22 @@ func TestProjectPatchAgentSymlinkFiltersOnlyRejectsFlagsThatAddThem(t *testing.T
 		if (err != nil) != tc.wantErr {
 			t.Errorf("%v: err = %v, want error %v", tc.args, err, tc.wantErr)
 		}
+	}
+}
+
+func TestLogProjectUsesGlobalLimit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	t.Setenv("SKILLSHARE_CONFIG", path)
+	t.Setenv("XDG_STATE_HOME", dir)
+	if err := os.WriteFile(path, []byte("source: /tmp/skills\nlog:\n  max_entries: 1\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"add", "remove"} {
+		logProject("project", action, dir, "ok", nil, time.Now(), nil)
+	}
+	entries, err := oplog.Read(path, oplog.OpsFile, 0)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1: %v", len(entries), err)
 	}
 }

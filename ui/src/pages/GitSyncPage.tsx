@@ -30,7 +30,8 @@ import PageHeader from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
-import { parseStatusLine } from '../components/git/gitView';
+import { gitWarningText, parseStatusLine } from '../components/git/gitView';
+import GitPicture from '../components/git/GitPicture';
 import PullConflictDialog from '../components/git/PullConflictDialog';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
 import UnmatchedNotices from '../components/sync/UnmatchedNotices';
@@ -238,6 +239,9 @@ export default function GitSyncPage() {
     run('scope', async () => {
       const res = await api.gitSetRoot(scope, remoteURL);
       toast(t('gitSync.scope.switched', { scope: res.scope }), 'success');
+      if (res.commitError) {
+        toast(t('gitSync.scope.commitFailed', { error: res.commitError }), 'warning');
+      }
     });
 
   const header = (actions?: React.ReactNode) => (
@@ -307,7 +311,7 @@ export default function GitSyncPage() {
     <div className="animate-page-in">
       {header(
         status.isRepo && (
-          <span data-tour="git-actions" className="flex flex-wrap items-center gap-2.5">
+          <span className="flex flex-wrap items-center gap-2.5">
             {status.hasRemote && !status.isDirty && status.ahead > 0 && status.behind === 0 && (
               <Button
                 variant="secondary"
@@ -406,7 +410,7 @@ export default function GitSyncPage() {
             <AlertCircle size={16} />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="whitespace-pre-wrap break-words">
-                {conflict ? t('gitSync.conflict.stopped') : runError}
+                {conflict ? t('gitSync.conflict.stopped') : gitWarningText(runError, t, note)}
               </span>
               {lockedPath && (
                 <>
@@ -503,9 +507,9 @@ export default function GitSyncPage() {
       {!status.isRepo ? (
         !status.scopeMismatch && (
           <EmptyState
-            icon={GitBranch}
+            picture={<GitPicture />}
             title={t('gitSync.setup.title')}
-            description={t('gitSync.setup.description')}
+            pictureText={t('gitSync.setup.description')}
             action={
               <Button variant="primary" onClick={() => setSetup({ kind: 'init', scope })}>
                 {t('gitSync.setup.button')}
@@ -615,7 +619,9 @@ export default function GitSyncPage() {
               {note && (
                 <div className="ss-note inf">
                   <Info size={16} />
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{note}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                    {gitWarningText(note, t)}
+                  </span>
                 </div>
               )}
             </div>

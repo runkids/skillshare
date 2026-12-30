@@ -23,6 +23,10 @@ skillshare audit rules severity destructive-commands-2 medium      # 単一ル�
 skillshare audit rules severity --pattern destructive-commands low  # グループ全体を引き下げ
 skillshare audit rules reset                    # カスタムルールをすべて削除し、デフォルトに戻す
 
+skillshare audit rules builtin                  # built-in ルールが実行されるか表示する
+skillshare audit rules builtin off              # すべての built-in ルールをオフにする（確認あり）
+skillshare audit rules builtin on               # built-in ルールをオンに戻す
+
 skillshare audit rules init                     # スターター用の audit-rules.yaml を作成
 skillshare audit rules init -p                  # project レベルのルールファイルを作成
 ```
@@ -49,6 +53,47 @@ rules:
 ```
 
 パターン単位のエントリは `id` なしで `pattern` を使用します。マージ順序: まずパターン単位のルールが適用され、その後 id 単位のルールが、無効化されたグループ内の個々のエントリを上書きできます。
+
+## Built-in ルールをオフにする {#builtin-rules}
+
+独自のルールセットを管理している場合は、built-in ルールをオフにできます:
+
+```bash
+skillshare audit rules builtin off          # グローバル。オフにする前に確認する
+skillshare audit rules builtin off -p       # このプロジェクトのみ
+skillshare audit rules builtin off --yes    # 確認なし（スクリプト向け）
+skillshare audit rules builtin on           # オンに戻す
+```
+
+`off` は `audit-rules.yaml` の先頭、ルールの隣に `builtin: false` を書き込みます:
+
+```yaml
+builtin: false
+rules:
+  - id: my-custom-rule
+    severity: HIGH
+    pattern: custom-check
+    message: "Custom pattern detected"
+    regex: 'DANGEROUS_PATTERN'
+```
+
+- すべての built-in の regex ルールが停止します。今後のリリースで追加されるルールも含みます。独自のルールと、独自の `regex` で置き換えた built-in ID は引き続き実行されます。
+- `bundled-*` の設定チェックと `whitespace-padding` は、`regex` では置き換えられないコード内のチェックのため、引き続き実行されます。不要な場合は ID ごとに `enabled: false` でオフにします。
+- built-in ルールへの上書き（`severity`、`confidence`、`files`、`enabled`）はファイルに残り、`builtin on` の後に再び適用されます。オフの間、`audit rules enable <id>` はエントリを保存しますが、ルールはオフのままです。
+- `builtin` を設定した最も内側のファイルが優先されるため、プロジェクトのファイルがグローバルのファイルを上書きします。グローバルのファイルでオフにしているプロジェクトで `builtin on` を実行すると、プロジェクトのファイルに `builtin: true` が書き込まれます。プロジェクトのファイルには、グローバルと同じ選択でも常に記録されるため、チーム全員が同じ結果になります。グローバルのファイルでは、オンが既定値のため `builtin on` はキーを削除します。
+- ルールを使わずに analyzer が生成する検出結果は引き続き報告されます: 構造、dataflow、tier、cross-skill、ヘッダー、analyzability、integrity、metadata の検出結果です。analyzer は [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) で選ぶか、その ID を無効にします。
+- `audit rules reset` はファイルとその `builtin` キーを削除します。
+- built-in ルールがオフの間、`audit` はスキャン前と Markdown レポートでそのことを示し、JSON では `summary.builtinRulesOff`、SARIF では run プロパティ `skillshareBuiltinRulesOff` として出力します。ダッシュボードの Audit ページにも注記が表示されます。
+
+`audit rules builtin --format json` は状態を出力し、`audit rules --format json` は同じ内容を `builtin` に含めます:
+
+| フィールド | 説明 |
+|-------|-------------|
+| `enabled` | built-in ルールがオフの間は `false` |
+| `source` | `default`、`global`、`project`: 決定したファイル |
+| `count` | スイッチでオフになる built-in ルールの数 |
+
+スイッチでオフになった各ルールには `"builtinOff": true` が付きます。`--format json` でオフにするには `--yes` が必要です。端末がない場合、`off` は標準入力から回答を読み取り、回答がなければ何も変更せずに取り消します。ダッシュボードでは、Audit Rules ページの **組み込みルール** スイッチと **Settings → General** の **組み込みの監査ルール** スイッチが同じ操作を行い、オフにする前に確認します。
 
 ## カスタムルール {#custom-rules}
 
@@ -129,6 +174,7 @@ rules:
 - **`pattern` のみ**（`id` なし）+ `enabled: false` → そのパターンに一致するすべてのルールを無効化する
 - **`pattern` のみ** + `severity` または `confidence` → 一致するすべてのルールの該当フィールドを上書きする
 - **パターンの後に id** → id 単位のエントリは、無効化されたパターングループ内の個々のルールを再有効化できる
+- **ファイル先頭の `builtin: false`** → すべての built-in ルールをオフにする。[Built-in ルールをオフにする](#builtin-rules) を参照
 
 ### 実用的なテンプレート
 
@@ -172,6 +218,13 @@ skillshare audit rules init -p       # → .skillshare/audit-rules.yaml
 #
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
+#
+# builtin: false turns off the regex rules skillshare ships, including rules
+# added by later releases. The rules below, the bundled-* and whitespace-padding
+# checks and the analyzers keep running. Remove it or set builtin: true to turn
+# them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -289,7 +342,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 
 :::note 構造チェック、tier チェック、Skill 間チェック
 
-`dangling-link`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing`、`content-unexpected` は**構造チェック**です（正規表現ではなく、ファイルシステムの検索とハッシュ比較）。`low-analyzability` は [Analyzability Score](/docs/understand/audit-engine#analyzability-score) から生成される**分析可能性の finding** です。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter`、`tier-interpreter-network` は、[Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) プロファイルから生成される**ティアの組み合わせの finding** です。`cross-skill-*` の findings は、[Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) から生成されます。ヘッダー検査では、[Executable and archive headers](/docs/understand/audit-engine#executable-headers) で説明されている `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact`、`uncertain-header` も生成されます。これらはすべて下記の表に記載されていますが、`rules.yaml` には定義されていません。
+`dangling-link`、`vendored-node-modules`、`hidden-folder-not-scanned`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing`、`content-unexpected` は**構造チェック**です（正規表現ではなく、ファイルシステムの検索とハッシュ比較）。`low-analyzability` は [Analyzability Score](/docs/understand/audit-engine#analyzability-score) から生成される**分析可能性の finding** です。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter`、`tier-interpreter-network` は、[Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) プロファイルから生成される**ティアの組み合わせの finding** です。`cross-skill-*` の findings は、[Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) から生成されます。ヘッダー検査では、[Executable and archive headers](/docs/understand/audit-engine#executable-headers) で説明されている `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact`、`uncertain-header` も生成されます。これらはすべて下記の表に記載されていますが、`rules.yaml` には定義されていません。
 
 `bundled-*` は `structure` の構造化 JSON チェックです。ルール一覧、無効化、重大度の上書きに対応し、メタデータの正規表現はテキストに一致しません。 [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
@@ -310,6 +363,8 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `prompt-injection-4` | prompt-injection | CRITICAL |
 | `prompt-injection-5` | prompt-injection | HIGH |
 | `hidden-unicode-1` | invisible-payload | CRITICAL |
+| `hidden-unicode-4` | invisible-payload | CRITICAL |
+| `packed-code-exec-0` | packed-code-exec | CRITICAL |
 | `data-exfiltration-0` | data-exfiltration | CRITICAL |
 | `data-exfiltration-1` | data-exfiltration | CRITICAL |
 | `data-exfiltration-2` | data-exfiltration | MEDIUM |
@@ -370,6 +425,7 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `destructive-commands-4` | destructive-commands | HIGH |
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
+| `dynamic-code-exec-2` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
 | `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
@@ -395,6 +451,8 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `hidden-unicode-3` | hidden-unicode | MEDIUM |
 | `untrusted-install-0` | untrusted-install | MEDIUM |
 | `untrusted-install-1` | untrusted-install | MEDIUM |
+| `vendored-node-modules` | vendored-node-modules | MEDIUM |
+| `hidden-folder-not-scanned` | hidden-folder-not-scanned | MEDIUM |
 | `insecure-http-0` | insecure-http | LOW |
 | `external-link-0` | external-link | LOW |
 | `dangling-link` | dangling-link | LOW |
@@ -444,6 +502,9 @@ skillshare audit --json | jq '.skills[].findings'  # findings をプログラム
 | `rules severity <id> <level>` | 単一ルールの重大度を上書き |
 | `rules severity --pattern <p> <level>` | パターングループ内のすべてのルールの重大度を上書き |
 | `rules reset` | すべてのカスタムルールを削除（built-in のデフォルトに戻す） |
+| `rules builtin` | built-in ルールが実行されるかと、それを決めたファイルを表示 |
+| `rules builtin off` | 今後追加されるものも含め、すべての built-in ルールをオフにする。`--yes` がなければ確認する |
+| `rules builtin on` | built-in ルールを上書きごとオンに戻す |
 | `rules init` | スターター用の `audit-rules.yaml` を作成（`audit --init-rules` と同じ） |
 
 ## 関連項目

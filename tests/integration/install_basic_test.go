@@ -323,23 +323,28 @@ targets: {}
 	result.AssertAnyOutputContains(t, "does not exist")
 }
 
-func TestInstall_NoSKILLmd_ShowsWarning(t *testing.T) {
+// A mistyped local path must fail in both modes and leave nothing in the
+// source, which the next push uploads (#1790).
+func TestInstall_LocalFolderWithoutSkill_WritesNothing(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := sb.SetupProjectDir("claude")
 
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets: {}
-`)
+	notes := filepath.Join(t.TempDir(), "notes")
+	sb.WriteFile(filepath.Join(notes, "diary.md"), "made up")
 
-	// Create local skill without SKILL.md
-	localSkillPath := filepath.Join(sb.Root, "no-skillmd")
-	os.MkdirAll(localSkillPath, 0755)
-	os.WriteFile(filepath.Join(localSkillPath, "README.md"), []byte("# Readme"), 0644)
-
-	result := sb.RunCLI("install", localSkillPath)
-
-	result.AssertSuccess(t)
-	result.AssertOutputContains(t, "no SKILL.md")
+	for mode, source := range map[string]string{
+		"-g": sb.SourcePath,
+		"-p": filepath.Join(project, ".skillshare", "skills"),
+	} {
+		result := sb.RunCLIInDir(project, "install", notes, mode, "--json")
+		result.AssertFailure(t)
+		result.AssertOutputContains(t, "no skill found in ")
+		if _, err := os.Stat(filepath.Join(source, "notes")); !os.IsNotExist(err) {
+			t.Errorf("install %s left the folder in the source: %v", mode, err)
+		}
+	}
 }
 
 func TestInstall_Help_ShowsUsage(t *testing.T) {

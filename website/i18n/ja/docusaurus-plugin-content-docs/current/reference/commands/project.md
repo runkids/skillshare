@@ -37,6 +37,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard`、`prefixed` のいずれか。空の値で継承に戻します |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 繰り返して複数の glob パターンを指定します。対応するリストを置き換え、空の値で解除します |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 用で、置き換えの扱いは同じです。フィルタには merge または copy モードが必要です |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | スキルのパターンを 1 つ追加または削除し、ほかのパターンはそのまま残します。複数指定するには繰り返します。すでにあるパターンを追加しても何も変わらず、存在しないパターンの削除は警告だけです。最後の include パターンを削除すると、すべてのスキルが再び同期されます。スキルが有効で、merge または copy モードである必要があります |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agent 用で、動作は同じです |
 | `--git-exclude`, `--no-git-exclude` | add, edit | sync がフォルダーに配置したものを Git の `info/exclude` に載せる、または載せるのをやめます。どちらも指定しない場合は [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) に従います。[sync したファイルを git status に出さない](#git-exclude)を参照してください |
 | `--scan DIR` | add | ルート内のこのフォルダー以下にある各 Git checkout も同じ設定で追加します。複数のフォルダーは繰り返し指定します。[ワークスペース内の checkout](#scan) を参照してください |
 | `--machine-local` | add | `config.yaml` ではなく、このマシンだけに保存します |
@@ -49,7 +51,9 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--global`, `-g` | all | global スコープを明示します（このコマンドのデフォルトでもあります） |
 | `--help`, `-h` | all | ヘルプを表示します |
 
-リソースの設定を指定するとそのリソースが有効になり、既存の `enabled: false` も解除されます。設定を省略した場合、無効状態は保持されます。edit は指定した設定だけを変更し、既存のリソースを有効化してもその設定は保持されます。相反するトグルや、`--no-skills --skills-mode copy` のような無効化と設定の組み合わせは拒否されます。Agent の命名方式のフラグはありません。[`target`](/docs/reference/commands/target) と異なり、これらの include/exclude フラグは個々のパターンを追加・削除するのではなく、リストを置き換えます。
+名前の変更でプロジェクトに届くスキルやエージェントが変わる場合、CLI と API は差分を表示し、保存を中止します。`app` を `shop` に変更するときに `app@claude` 専用のスキルを残すには、先にその `targets` に `shop@claude` を追加し、変更後に古い名前を削除します。
+
+リソースの設定を指定するとそのリソースが有効になり、既存の `enabled: false` も解除されます。設定を省略した場合、無効状態は保持されます。edit は指定した設定だけを変更し、既存のリソースを有効化してもその設定は保持されます。相反するトグルや、`--no-skills --skills-mode copy` のような無効化と設定の組み合わせは拒否されます。Agent の命名方式のフラグはありません。`--skills-include`、`--skills-exclude` と、その Agent 用のフラグはリスト全体を置き換えます。個々のパターンを変更するには、[`target`](/docs/reference/commands/target) と同じ名前の追加・削除フラグを使います。同じリストに対して両方を組み合わせることはできません。追加・削除フラグがリソースを有効にすることはないため、多数のプロジェクトに同じコマンドを実行しても、スキルや Agent が無効なプロジェクトで同期が始まることはありません。
 
 ## 例 {#examples}
 
@@ -87,7 +91,7 @@ skillshare project add ~/work/suite --scan . --scan .worktrees \
 - 独自の `.skillshare/` project 設定を持つ checkout はスキップされます。登録済みの場合も維持の扱いにはならずスキップされますが、登録は残り、`skillshare sync` は引き続きそこに書き込みます。
 - 新しい checkout は同じ実行の中で 1 回の書き込みで登録されるため、スクリプトから安全に再実行できます。
 
-checkout にはフォルダー名が付きます。ほかの project、または同じ実行で見つかった別の checkout がその名前を使っている場合は、ルートからのパスで名前を付けます: `.worktrees/app-a` は `worktrees-app-a` になり、`name` として保存されるので、以降のスキャンでも変わりません。ルート直下の checkout はフォルダー名を使います。導き出した名前も使われている場合、その checkout は理由とともにスキップされます。`--name` を付けて個別に追加してください。`--sync` はルートと、追加または維持されたすべての checkout を sync します。
+checkout にはフォルダー名が付きます。ほかの project、または同じ実行で見つかった別の checkout がその名前を使っている場合は、ルートからのパスで名前を付けます: `.worktrees/app-a` は `worktrees-app-a` になり、`name` として保存されるので、以降のスキャンでも変わりません。`config.yaml` に保存するスキャンでは、このマシンで名前を変えた project が `config.yaml` で使っている名前も避けます。ルート直下の checkout はフォルダー名を使います。導き出した名前も使われている場合、その checkout は理由とともにスキップされます。`--name` を付けて個別に追加してください。`--sync` はルートと、追加または維持されたすべての checkout を sync します。
 
 ### フィルタの置き換えと上書き設定のリセット {#edit-settings}
 
@@ -98,7 +102,16 @@ skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
 ```
 
-add と edit は、書き込む前に有効な設定全体を検証します。編集は project が保存されている場所（`config.yaml`、またはこのマシンだけの project ならこのマシン）に保存されます。`config.yaml` では、YAML アンカーで宣言された project を編集すると、そのアンカーのエイリアスも変更されます。変更の結果には影響を受けたルートが列挙されます。何も変わらない add や edit は `applied: false` と `unchanged: true` を返し、それでも `--sync` は実行されます。異なる設定で add を繰り返すと失敗し、`project edit` を案内します。`--scan` を付けた場合は、そのフォルダーをスキップします。カスタム名はルートに見える形（例: `~name`、`./name`、`C:name`）にはできません。
+ほかのフィルタを変えずに、1 つのスキルを複数のプロジェクトから除外します。
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
+```
+
+add と edit は、書き込む前に有効な設定全体を検証します。`config.yaml` に書き込む project の変更では、このマシンだけの project を除いた内容も検証します。ほかのマシンはその内容を読み込むためです。この検証に失敗すると何も保存されません。保存しようとしている project を変更するか、`config.yaml` 内のもう一方の project を直接変更してください。このマシンに保存された project では、`project edit` はローカルのコピーだけを変更します。編集は project が保存されている場所（`config.yaml`、またはこのマシンだけの project ならこのマシン）に保存されます。`config.yaml` では、YAML アンカーで宣言された project を編集すると、そのアンカーのエイリアスも変更されます。変更の結果には影響を受けたルートが列挙されます。何も変わらない add や edit は `applied: false` と `unchanged: true` を返し、それでも `--sync` は実行されます。異なる設定で add を繰り返すと失敗し、`project edit` を案内します。`--scan` を付けた場合は、そのフォルダーをスキップします。カスタム名はルートに見える形（例: `~name`、`./name`、`C:name`）にはできません。
 
 ### project の削除 {#remove}
 
@@ -114,6 +127,8 @@ skillshare project remove shop-web --yes --json
 merge モードでは、ドライブが接続されていないなどの理由で source フォルダー、またはその中のフォルダー（[`link`](/docs/reference/commands/link) で追加したものなど）を利用できない、または空の場合、その Skill をコピーし直すことはできません。このとき削除は何も変更せず、エラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと project を削除してください。
 
 削除では、その project の [extras](/docs/reference/targets/configuration#projects) もフォルダーから取り除かれます。`extras <project>@<extra> --remove-target <path> --prune` と同じ動作で、単一ファイルの extra の Target は Skillshare が置き換える前の状態に戻り、ディレクトリの extra は sync が配置したファイルを失います。`config.yaml` に残っている宣言がまだ持つ extras は残ります。dry run ではこれらを `removed` に一覧表示し、そのまま残します。
+
+extras の `removed` に表示されるのは解除対象の Target だけです。たとえば、共有設定で `rules` を `.claude/rules` に配置し、ローカル設定で `.cursor/rules` を追加した場合、ローカル設定を削除すると `.cursor/rules` だけが解除されます。共有の Target は残り、`removed` には表示されません。dry run では何も変更せず、解除対象のうち存在する Target を、Skillshare が配置したファイルがなくても一覧表示します。
 
 削除しても、そのフォルダーの `mcp.projects` と `hooks.projects` のエントリーは残り、それぞれについて警告が表示されます。ダッシュボードの **Projects** ページにはフォルダーが表示されたままです。そこでもう一度削除するとこれらのエントリーも消えます。`config.yaml` を直接編集してもかまいません。
 
@@ -160,7 +175,7 @@ skillshare project share shop-web --dry-run --json      # move it into config.ya
 
 保存先は `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`、未指定なら Unix では `~/.local/state/skillshare/projects`、Windows では `%LOCALAPPDATA%\skillshare\state\projects` です。状態ディレクトリはローカルに保ってください。識別子は解決済み設定ファイルの保存先に基づき、設定シンボリックリンクの別名は状態を共有します。保存先の移動は新しい登録領域になります。読み取りはファイルを作成せず、不正な内容やバージョンは拒否します。
 
-ダッシュボードの **Convert** は、通常の Target を `config.yaml` の `projects` 宣言に 1 回の書き込みで置き換えます。すでに宣言済み、ローカルで上書き済み、またはこのマシンで隠されているルートは変換できません。新しい名前 `<project>@<tool>` などが原因で、次の sync でフォルダーに入る skill や agent が変わる場合も変換できません。メッセージに該当するものが表示されます。生の設定エディターは、提出された YAML とこのマシンの project の統合結果を、書き込み前に検証します。
+ダッシュボードの **Convert** は、通常の Target を `config.yaml` の `projects` 宣言に 1 回の書き込みで置き換えます。すでに宣言済み、ローカルで上書き済み、またはこのマシンで隠されているルートは変換できません。新しい名前 `<project>@<tool>` などが原因で、次の sync でフォルダーに入る skill や agent が変わる場合も変換できません。メッセージに該当するものが表示されます。生の設定エディターは、提出された YAML を、このマシンの project と統合した場合と除いた場合の両方で、書き込み前に検証します。
 
 ## sync したファイルを git status に出さない {#git-exclude}
 

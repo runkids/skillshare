@@ -672,7 +672,7 @@ func TestUninstall_JSON_NoSkillsFound_ReturnsJSONError(t *testing.T) {
 
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
-	result := sb.RunCLI("uninstall", "nonexistent-skill", "--json")
+	result := sb.RunCLI("uninstall", "red", "blue", "--json")
 	result.AssertFailure(t)
 
 	// stdout must be a valid JSON error envelope, not plain text
@@ -683,8 +683,11 @@ func TestUninstall_JSON_NoSkillsFound_ReturnsJSONError(t *testing.T) {
 	assertPureJSON(t, stdout)
 
 	output := parseJSON(t, result.Stdout)
-	if _, ok := output["error"]; !ok {
-		t.Error("expected 'error' field in JSON output")
+	msg, _ := output["error"].(string)
+	for _, name := range []string{"red", "blue"} {
+		if !strings.Contains(msg, name+": skill '"+name+"' not found") {
+			t.Errorf("expected error to include the reason for %s, got %q", name, msg)
+		}
 	}
 }
 
@@ -943,6 +946,14 @@ func TestUninstall_JSON_DirtyRepoRequiresExplicitForce(t *testing.T) {
 	}
 	if !sb.FileExists(repoPath) {
 		t.Fatal("dirty tracked repo should remain without explicit --force")
+	}
+
+	result = sb.RunCLI("uninstall", "gone", "uninst-preflight", "--json")
+	result.AssertFailure(t)
+	assertPureJSON(t, strings.TrimSpace(result.Stdout))
+	msg, _ := parseJSON(t, result.Stdout)["error"].(string)
+	if !strings.Contains(msg, "gone: skill 'gone' not found") || !strings.Contains(msg, "uninst-preflight: uncommitted changes") {
+		t.Errorf("expected both names and reasons in error, got %q", msg)
 	}
 
 	// An all-dirty batch should explain why pre-flight rejected every target.

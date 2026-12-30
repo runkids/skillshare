@@ -85,6 +85,7 @@ func TestUninstall_Agents_ProjectMode(t *testing.T) {
 	result := sb.RunCLIInDir(projectDir, "uninstall", "-p", "agents", "tutor", "--force")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Uninstalled 1 agent")
+	result.AssertAnyOutputContains(t, "skillshare sync agents -p")
 
 	// Verify removed
 	if _, err := os.Stat(filepath.Join(agentsDir, "tutor.md")); !os.IsNotExist(err) {

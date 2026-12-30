@@ -9,6 +9,7 @@
 #   restart   Restart devcontainer
 #   reset     Stop + remove volumes (full reset)
 #   status    Show devcontainer status
+#   disk      Report disk usage without cleanup
 #   logs      Tail devcontainer logs
 set -euo pipefail
 
@@ -30,6 +31,7 @@ usage() {
   echo "  restart   Restart devcontainer"
   echo "  reset     Stop + remove volumes (full reset)"
   echo "  status    Show devcontainer status"
+  echo "  disk      Report disk usage without cleanup"
   echo "  logs      Tail devcontainer logs"
 }
 
@@ -110,6 +112,37 @@ cmd_status() {
   docker compose -f "$COMPOSE_FILE" ps
 }
 
+cmd_disk() {
+  cd "$PROJECT_ROOT"
+  echo "Host filesystem (KiB)"
+  df -Pk .
+  echo "Worktrees (KiB estimates, may overlap; do not sum)"
+  git worktree list --porcelain -z | while IFS= read -r -d '' field; do
+    [[ "$field" == "worktree "* ]] || continue
+    path=${field#worktree }
+    if [[ -d "$path" ]]; then
+      /usr/bin/du -sk "$path" || printf 'Incomplete: %q\n' "$path" >&2
+    else
+      printf 'Unavailable: %q\n' "$path"
+    fi
+  done
+
+  require_docker
+  echo "Docker engine (all projects; reclaimable does not mean safe to delete)"
+  docker system df
+  if is_running; then
+    echo "Running devcontainer (KiB; Rspack is included in website dependencies)"
+    docker compose -f "$COMPOSE_FILE" exec -T "$SERVICE" sh -ec '
+      for dir in /go/build-cache /go/pkg/mod /workspace/ui/node_modules /workspace/website/node_modules /workspace/website/node_modules/.cache/rspack; do
+        if [ -d "$dir" ]; then
+          du -sk "$dir" || echo "Incomplete: $dir" >&2
+        fi
+      done'
+  else
+    echo "Devcontainer unavailable; skipping container paths."
+  fi
+}
+
 cmd_logs() {
   require_docker
   cd "$PROJECT_ROOT"
@@ -131,6 +164,7 @@ case "$CMD" in
   restart)  cmd_restart "$@" ;;
   reset)    cmd_reset "$@" ;;
   status)   cmd_status "$@" ;;
+  disk)     cmd_disk "$@" ;;
   logs)     cmd_logs "$@" ;;
   help|--help|-h)
     usage

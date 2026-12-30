@@ -40,7 +40,7 @@ export const resourcesApi = {
       duplicates?: DuplicateSet[];
     }>(`/resources${kindQuery(kind)}`, signal),
   getResource: (name: string, kind?: 'skill' | 'agent') =>
-    http.get<{ resource: Skill; skillMdContent: string; files: string[] }>(
+    http.get<{ resource: Skill; skillMdContent: string; contentVersion?: string; files: string[] }>(
       `/resources/${encodeURIComponent(name)}${kindQuery(kind)}`,
     ),
   deleteResource: (name: string, kind?: 'skill' | 'agent') =>
@@ -94,18 +94,32 @@ export const resourcesApi = {
   getRepoUpstreamChanges: (name: string) =>
     http.get<RepoUpstreamChanges>(`/repos/${encodeURIComponent(name)}/upstream-changes`),
   // Save SKILL.md / agent markdown.
-  saveSkillContent: (name: string, content: string, kind?: 'skill' | 'agent') =>
+  saveSkillContent: (
+    name: string,
+    content: string,
+    kind?: 'skill' | 'agent',
+    expectedVersion?: string,
+  ) =>
     http.put<{
+      contentVersion: string;
       bytesWritten: number;
       path: string;
       contentType: string;
       savedAt: string;
-    }>(`/resources/${encodeURIComponent(name)}/content${kindQuery(kind)}`, { content }),
+    }>(`/resources/${encodeURIComponent(name)}/content${kindQuery(kind)}`, {
+      content,
+      expectedVersion,
+    }),
   // Update source URL for a tracked skill or agent.
-  updateSkillSource: (name: string, source: string, kind?: 'skill' | 'agent') =>
+  updateSkillSource: (
+    name: string,
+    source: string,
+    kind?: 'skill' | 'agent',
+    expectedVersion?: string,
+  ) =>
     http.patch<{ success: boolean; source: string; repoUrl: string }>(
       `/resources/${encodeURIComponent(name)}/source${kindQuery(kind)}`,
-      { source },
+      { source, expectedVersion },
     ),
   // Launch an external editor (VS Code / Cursor / $EDITOR) against the skill file.
   openSkillInEditor: (name: string, opts?: { editor?: string; kind?: 'skill' | 'agent' }) =>

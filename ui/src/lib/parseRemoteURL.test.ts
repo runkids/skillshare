@@ -27,6 +27,15 @@ describe('parseRemoteURL', () => {
     expect(result!.platform).toBe('github');
   });
 
+  it('recognizes GitHub over SSH with an explicit port', () => {
+    expect(parseRemoteURL('ssh://git@GitHub.com:22/runkids/my-skills.git')).toMatchObject({
+      owner: 'runkids',
+      hostname: 'github.com',
+      platform: 'github',
+      webURL: 'https://github.com/runkids/my-skills',
+    });
+  });
+
   it('parses HTTPS format', () => {
     const result = parseRemoteURL('https://github.com/runkids/my-skills.git');
     expect(result).toEqual({

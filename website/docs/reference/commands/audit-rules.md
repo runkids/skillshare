@@ -24,6 +24,10 @@ skillshare audit rules severity destructive-commands-2 medium      # Downgrade o
 skillshare audit rules severity --pattern destructive-commands low  # Downgrade entire group
 skillshare audit rules reset                    # Remove all custom rules, restore defaults
 
+skillshare audit rules builtin                  # Show whether built-in rules run
+skillshare audit rules builtin off              # Turn off all built-in rules (asks first)
+skillshare audit rules builtin on               # Turn built-in rules back on
+
 skillshare audit rules init                     # Create starter audit-rules.yaml
 skillshare audit rules init -p                  # Create project-level rules file
 ```
@@ -50,6 +54,47 @@ rules:
 ```
 
 Pattern-level entries use `pattern` without `id`. Merge order: pattern-level rules apply first, then id-level rules can override individual entries within a disabled group.
+
+## Turning Off Built-in Rules {#builtin-rules}
+
+If you maintain your own rule set, turn off the built-in rules:
+
+```bash
+skillshare audit rules builtin off          # Global; asks before turning them off
+skillshare audit rules builtin off -p       # This project only
+skillshare audit rules builtin off --yes    # Without asking, for scripts
+skillshare audit rules builtin on           # Turn them back on
+```
+
+`off` writes `builtin: false` at the top of `audit-rules.yaml`, next to your rules:
+
+```yaml
+builtin: false
+rules:
+  - id: my-custom-rule
+    severity: HIGH
+    pattern: custom-check
+    message: "Custom pattern detected"
+    regex: 'DANGEROUS_PATTERN'
+```
+
+- Every built-in regex rule stops running, including rules that later releases add. Your own rules keep running, and so does a built-in ID you replace with your own `regex`.
+- The `bundled-*` configuration checks and `whitespace-padding` keep running, because they are checks in code that no `regex` can replace. Turn them off by ID with `enabled: false` if you do not want them.
+- Overrides of built-in rules (`severity`, `confidence`, `files`, `enabled`) stay in the file and apply again after `builtin on`. While the rules are off, `audit rules enable <id>` saves the entry, but the rule stays off.
+- The innermost file that sets `builtin` decides, so a project file overrides the global one. `builtin on` in a project whose global file turns the rules off writes `builtin: true` to the project file. A project file always records the choice, also when the global file says the same, so every teammate gets the same result. In the global file, `builtin on` removes the key, because on is the default.
+- Findings that analyzers produce without a rule keep coming: structural, dataflow, tier, cross-skill, header, analyzability, integrity and metadata findings. Choose analyzers with [`audit.enabled_analyzers`](/docs/reference/commands/audit#analyzer-selection) or disable their IDs.
+- `audit rules reset` deletes the file and its `builtin` key.
+- While the built-in rules are off, `audit` says so before the scan, in its Markdown report, as `summary.builtinRulesOff` in JSON and as the run property `skillshareBuiltinRulesOff` in SARIF. The dashboard's Audit page shows a note.
+
+`audit rules builtin --format json` prints the state, and `audit rules --format json` includes it under `builtin`:
+
+| Field | Description |
+|-------|-------------|
+| `enabled` | `false` while built-in rules are off |
+| `source` | `default`, `global` or `project`: the file that decided |
+| `count` | Number of built-in rules the switch turns off |
+
+Each rule the switch turns off carries `"builtinOff": true`. Turning the rules off with `--format json` requires `--yes`. Without a terminal, `off` reads the answer from standard input, and no answer cancels it without a change. In the dashboard, the **Built-in rules** switch on the Audit Rules page and the **Built-in audit rules** switch in **Settings → General** do the same and ask before turning them off.
 
 ## Custom Rules {#custom-rules}
 
@@ -130,6 +175,7 @@ Each layer (global, then project) is applied on top of the previous:
 - **`pattern` only** (no `id`) + `enabled: false` → disables all rules matching that pattern
 - **`pattern` only** + `severity` or `confidence` → overrides that field for all matching rules
 - **Pattern then id** → id-level entries can re-enable individual rules within a disabled pattern group
+- **`builtin: false`** at the top of the file → turns off all built-in rules; see [Turning Off Built-in Rules](#builtin-rules)
 
 ### Practical Templates
 
@@ -173,6 +219,13 @@ The generated file looks like this:
 #
 # Each rule needs: id, severity, pattern, message, regex.
 # Optional: exclude (suppress match), files (scope), enabled (false to disable).
+#
+# builtin: false turns off the regex rules skillshare ships, including rules
+# added by later releases. The rules below, the bundled-* and whitespace-padding
+# checks and the analyzers keep running. Remove it or set builtin: true to turn
+# them back on with the overrides below. Analyzers are configured with
+# audit.enabled_analyzers in config.yaml.
+# builtin: false
 
 rules:
   # Example: flag TODO comments as informational
@@ -290,7 +343,7 @@ The file-level `whitespace-padding` detector is also registered in `rules.yaml`.
 
 :::note Structural, tier, and cross-skill checks
 
-`dangling-link`, `reference-escapes-root`, `reference-check-incomplete`, `content-tampered`, `content-oversize`, `content-missing`, and `content-unexpected` are **structural checks** (filesystem lookups and hash comparisons, not regex). `low-analyzability` is an **analyzability finding** generated from the [Analyzability Score](/docs/understand/audit-engine#analyzability-score). `tier-stealth`, `tier-destructive-network`, `tier-network-heavy`, `tier-interpreter`, and `tier-interpreter-network` are **tier combination findings** generated from [Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) profiles. `cross-skill-*` findings are generated from [Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection). Header checks also generate `disguised-executable`, `python-bytecode`, `executable-artifact`, `archive-artifact`, and `uncertain-header` findings described in [Executable and archive headers](/docs/understand/audit-engine#executable-headers). All of these appear in the table below but are not defined in `rules.yaml`.
+`dangling-link`, `vendored-node-modules`, `hidden-folder-not-scanned`, `reference-escapes-root`, `reference-check-incomplete`, `content-tampered`, `content-oversize`, `content-missing`, and `content-unexpected` are **structural checks** (filesystem lookups and hash comparisons, not regex). `low-analyzability` is an **analyzability finding** generated from the [Analyzability Score](/docs/understand/audit-engine#analyzability-score). `tier-stealth`, `tier-destructive-network`, `tier-network-heavy`, `tier-interpreter`, and `tier-interpreter-network` are **tier combination findings** generated from [Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) profiles. `cross-skill-*` findings are generated from [Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection). Header checks also generate `disguised-executable`, `python-bytecode`, `executable-artifact`, `archive-artifact`, and `uncertain-header` findings described in [Executable and archive headers](/docs/understand/audit-engine#executable-headers). All of these appear in the table below but are not defined in `rules.yaml`.
 
 `bundled-*` rules are structured JSON checks under `structure`, registered for listing, disabling, and severity overrides. Their metadata regex never matches text; see [bundled hooks and settings](/docs/understand/audit-engine#bundled-hooks-and-settings).
 
@@ -311,6 +364,8 @@ The file-level `whitespace-padding` detector is also registered in `rules.yaml`.
 | `prompt-injection-4` | prompt-injection | CRITICAL |
 | `prompt-injection-5` | prompt-injection | HIGH |
 | `hidden-unicode-1` | invisible-payload | CRITICAL |
+| `hidden-unicode-4` | invisible-payload | CRITICAL |
+| `packed-code-exec-0` | packed-code-exec | CRITICAL |
 | `data-exfiltration-0` | data-exfiltration | CRITICAL |
 | `data-exfiltration-1` | data-exfiltration | CRITICAL |
 | `data-exfiltration-2` | data-exfiltration | MEDIUM |
@@ -371,6 +426,7 @@ The file-level `whitespace-padding` detector is also registered in `rules.yaml`.
 | `destructive-commands-4` | destructive-commands | HIGH |
 | `dynamic-code-exec-0` | dynamic-code-exec | HIGH |
 | `dynamic-code-exec-1` | dynamic-code-exec | HIGH |
+| `dynamic-code-exec-2` | dynamic-code-exec | HIGH |
 | `shell-execution-0` | shell-execution | HIGH |
 | `shell-execution-1` | shell-execution | MEDIUM |
 | `hidden-comment-injection-0` | hidden-comment-injection | HIGH |
@@ -396,6 +452,8 @@ The file-level `whitespace-padding` detector is also registered in `rules.yaml`.
 | `hidden-unicode-3` | hidden-unicode | MEDIUM |
 | `untrusted-install-0` | untrusted-install | MEDIUM |
 | `untrusted-install-1` | untrusted-install | MEDIUM |
+| `vendored-node-modules` | vendored-node-modules | MEDIUM |
+| `hidden-folder-not-scanned` | hidden-folder-not-scanned | MEDIUM |
 | `insecure-http-0` | insecure-http | LOW |
 | `external-link-0` | external-link | LOW |
 | `dangling-link` | dangling-link | LOW |
@@ -445,6 +503,9 @@ In `audit rules --format json`, rules marked *context* above carry `"severityCon
 | `rules severity <id> <level>` | Override severity for a single rule |
 | `rules severity --pattern <p> <level>` | Override severity for all rules in a pattern group |
 | `rules reset` | Remove all custom rules (restore built-in defaults) |
+| `rules builtin` | Show whether built-in rules run, and which file decided |
+| `rules builtin off` | Turn off all built-in rules, including ones added later; asks first unless `--yes` |
+| `rules builtin on` | Turn built-in rules back on, with their overrides |
 | `rules init` | Create a starter `audit-rules.yaml` (same as `audit --init-rules`) |
 
 ## See Also

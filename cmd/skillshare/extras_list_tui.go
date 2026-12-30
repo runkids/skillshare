@@ -950,6 +950,9 @@ func (m extrasListTUIModel) doSetMode(name, targetPath, newMode string) (string,
 		if err := setMode(projCfg.Extras); err != nil {
 			return "", err
 		}
+		if err := projCfg.ValidateExtras(m.cwd, name); err != nil {
+			return "", err
+		}
 		if err := projCfg.Save(m.cwd); err != nil {
 			return "", err
 		}
@@ -959,6 +962,9 @@ func (m extrasListTUIModel) doSetMode(name, targetPath, newMode string) (string,
 			return "", err
 		}
 		if err := setMode(cfg.Extras); err != nil {
+			return "", err
+		}
+		if err := cfg.ValidateExtras(name); err != nil {
 			return "", err
 		}
 		if err := cfg.Save(); err != nil {
@@ -1069,12 +1075,29 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 		return "", err
 	}
 
+	var extras []config.ExtraConfig
+	if m.projCfg != nil {
+		extras = m.projCfg.Extras
+		err = m.projCfg.ValidateExtras(m.cwd, name)
+	} else {
+		extras = m.cfg.EffectiveExtras()
+		err = m.cfg.ValidateExtras(name)
+	}
+	if err != nil {
+		return "", err
+	}
 	sourceDir := m.sourceFunc(*extra)
 	projectRoot := m.projectRoot()
-	synced := 0
+	resolve := config.ExpandPath
+	if projectRoot != "" {
+		resolve = func(path string) string { return resolveProjectPath(projectRoot, path) }
+	}
+	check := config.NewExtraDirectoryCheck(extras, m.sourceFunc, resolve)
+	synced, skipped := 0, 0
+	messages := []string{fmt.Sprintf("✓ Synced %q to %d target(s)", name, len(targets))}
 	for _, t := range targets {
 		mode := sync.EffectiveMode(t.Mode)
-		resolved := config.ExpandPath(t.Path)
+		resolved := resolve(t.Path)
 		// Resolve the per-target transform extension so the TUI sync applies
 		// it instead of copying files verbatim.
 		var spec *sync.ExtensionSpec
@@ -1094,13 +1117,18 @@ func (m extrasListTUIModel) doSync(name, targetPath string) (string, error) {
 				return "", fmt.Errorf("sync %s: %w", t.Path, specErr)
 			}
 		}
-		_, err := sync.SyncExtraTarget(*extra, t, sourceDir, resolved, mode, spec, sync.ExtraSyncOptions{ProjectRoot: projectRoot})
+		result, err := sync.SyncExtraTarget(*extra, t, sourceDir, resolved, mode, spec, sync.ExtraSyncOptions{ProjectRoot: projectRoot, ResolvePath: resolve, CheckDir: check})
 		if err != nil {
-			return "", fmt.Errorf("sync %s: %w", t.Path, err)
+			return "", fmt.Errorf("%s: %w", strings.Join(append(messages[1:], "sync "+t.Path), " · "), err)
 		}
+		messages = append(messages, result.Warnings...)
 		synced++
+		skipped += result.Skipped - result.Preserved - result.Explained
 	}
-	return fmt.Sprintf("✓ Synced %q to %d target(s)", name, synced), nil
+	if skipped > 0 {
+		messages[0] = fmt.Sprintf("Synced %q to %d target(s), %s skipped (skillshare diff shows why)", name, synced, plural(skipped, "file"))
+	}
+	return strings.Join(messages, " · "), nil // one line: the frame has no room for a second
 }
 
 func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
@@ -1114,13 +1142,21 @@ func (m extrasListTUIModel) doCollect(name, targetPath string) (string, error) {
 	}
 	sourceDir := m.sourceFunc(*extra)
 	collected := 0
+	var problems []string
 	for _, t := range targets {
 		resolved := config.ExpandPath(t.Path)
 		result, err := sync.CollectExtraFiles(sourceDir, resolved, t, sync.ExtraSyncOptions{ProjectRoot: m.projectRoot()})
 		if err != nil {
-			return "", fmt.Errorf("collect from %s: %w", t.Path, err)
+			problems = append(problems, fmt.Sprintf("%v (from %s)", err, t.Path))
+			break
 		}
 		collected += result.Collected
+		for _, problem := range result.Errors {
+			problems = append(problems, fmt.Sprintf("%s (from %s)", problem, t.Path))
+		}
+	}
+	if len(problems) > 0 {
+		return "", fmt.Errorf("%s; collected %d file(s) into %q", strings.Join(problems, "; "), collected, name)
 	}
 
 	return fmt.Sprintf("✓ Collected %d file(s) into %q", collected, name), nil

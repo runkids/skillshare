@@ -47,7 +47,7 @@ skillshare sync --all
 | `--file PATH` | 原生 JSON/JSONC、TOML 或 Goose/Hermes YAML；`.toml` 預設為 Codex，其他格式會從其 MCP 區段偵測；使用 `--from` 可明確指定格式 |
 | `--sync` | 儲存並同步；非互動式的 add/import/remove 預設只會儲存 |
 | `--keep-files` | 搭配 `remove`：停止管理該 server，並讓它在各 Agent 中的項目維持原樣。不可與 `--sync` 併用。參見[下方說明](#stop-managing-a-server) |
-| `--replace` | 在 add/import 期間明確取代既有的 source 定義；在 import 時，若匯入的 client 項目不同也會一併改寫 |
+| `--replace` | 新增或匯入時取代既有定義。只有選取來源用戶端時才會改寫它的項目。 |
 | `--dry-run`, `-n` | 只預覽，不儲存或寫入原生設定 |
 | `--json` | 結構化輸出；sync/preview 報告只包含名稱、路徑與動作，不含 server 的值 |
 | `--no-dns` | 搭配 `check` 使用：略過遠端 server 的主機名稱解析。參見[下方說明](#check-servers-before-an-agent-starts-them) |
@@ -64,6 +64,8 @@ skillshare sync --all
 | `--global`, `-g` | 使用 global Skillshare 設定 |
 | `--project`, `-p` | 使用 project Skillshare 設定 |
 
+依名稱執行 `mcp import --replace` 時，明確指定的 `--target` 優先。省略時保留既有目標，包括 `[]`。沒有獨立清單時沿用預設值或共用專案設定，兩者都沒有時才使用 `--from`。
+
 不帶任何 subcommand 時，`mcp` 會在互動式終端機中開啟可搜尋的管理介面，或在非互動模式下印出狀態。不帶名稱的非互動式匯入，會列出解析出的候選項供選擇，且不會儲存。候選項包含可攜式定義，可識別的機密資料會轉換為參照。Agent 專屬欄位會放入該 Agent 的 [`options`](#agent-options)；`options` 無法容納的欄位會列為警告並被省略。已停用的 servers 與不支援的傳輸方式會擋下該候選項。`restore` 一律會先重新預覽再套用；使用 `--dry-run` 可只檢視而不套用。
 
 `--pi-extension`、`--pi-options-prune` 與 `--direct-tools` 已在 0.23.0 移除，現在使用時會失敗，並以訊息說明應改用什麼。參見[從 0.22 升級 Pi](#pi-migration)。
@@ -77,6 +79,8 @@ skillshare sync --all
 當省略名稱或 backup ID 時，`mcp edit`、`mcp remove` 與 `mcp restore` 會提供選單。編輯器涵蓋 command/URL、參數、環境變數、HTTP headers、bearer-token 環境參照、接收端 targets 與[工具政策](#tool-policy)（**工具**）。參數接受一行一個字面參數，或一個 JSON 陣列。切換傳輸方式會清除不適用於新連線類型的欄位。
 
 Add、edit、remove 與 import 在 **Save and sync** 或 **Save only** 之前會顯示預覽。Remove 另外提供 **Stop managing**，效果與 `--keep-files` 相同。Escape 可取消待處理的草稿。Restore 會預覽並確認對 Agent 項目的變更；它不會改寫 source 定義。
+
+若多個 server 指定了已刪除的帳號，請用 `mcp edit` 或 `mcp remove` 逐一修正。修正最後一筆後才能選擇 **Save and sync**。
 
 不帶 server 名稱的 import 支援多重選取。無效的候選項會被跳過；除非指定 `--replace`，否則既有的 source 名稱會被跳過。此批次要選擇一組相容的接收端 clients。整個批次會先驗證完畢，source 才會一次儲存；後續原生檔案 I/O 失敗仍維持既有的復原行為。
 
@@ -167,13 +171,13 @@ skillshare mcp edit docs --target claude   # 恢復同步
 
 - **省略 `targets` 是另一回事。** 這時 server 會繼承 `mcp.targets`，
   而該清單也是空的時候，它會被拒絕。在 dashboard 中，
-  展開 server 列後的 **改回沿用預設值** 會移除它自己的清單（不論是否為空）。有預設值可沿用時才會出現；
+  展開 server 列後的 **改用預設目標** 會移除它自己的清單（不論是否為空）。有預設目標可用時才會出現；
   只在指定專案載入的 server 跟著各專案的目標走，不提供這個動作。編輯對話框會在 **目標** 旁顯示
-  **沿用預設值** 或 **自訂**，並提供同一個連結。在列、對話框或 Agent 的 **MCP** 分頁開著的期間，
-  沿用預設值的 server 即使取消再勾回某個 Agent，也會繼續沿用。
+  **使用預設目標** 或 **自訂**，並提供同一個連結。在列、對話框或 Agent 的 **MCP** 分頁開著的期間，
+  使用預設目標的 server 即使取消再勾回某個 Agent，也會繼續使用預設目標。
 - `none` 不能與其他 client 一起使用。
 - 在終端機的選單中，不選任何 client 直接確認。在 dashboard 中，取消勾選
-  每個 client；該 server 會被標示為 **不同步到 Agent**。
+  每個 client；該 server 的名稱下面會顯示 **沒有同步到任何 Agent**。
 - Project 的 servers 與 `mcp.projects` 底下的 servers 也是同樣的運作方式。
 - `disabled` 項目仍然需要至少一個 client，因為它必須在某個地方把 server
   關閉。
@@ -225,7 +229,7 @@ JSON 項目會依照檔案本身的縮排，一行寫入一個欄位。若 Skill
 以及有人手動格式化過的項目，會保留原有排版。
 
 Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 server 各佔一列，右側的計數按鈕
-顯示它會寫入的 clients 的 logo，並會開啟該 server 的完整 client 清單。沿用預設值的 server 會以 **沿用預設值** 取代計數。僅限 Global 的 clients 在 project mode 中無法選擇。
+顯示它會寫入的 clients 的 logo，並會開啟該 server 的完整 client 清單。使用 **預設目標** 的 server 會在名稱下面說明。僅限 Global 的 clients 在 project mode 中無法選擇。
 右側的 **Sync** 框會列出尚未寫入的變更：勾選某個 client 只會編輯 source。
 **Sync MCP** 會列出這些變更，確認後只寫入 MCP 設定檔，並為每個檔案保留備份。
 同一個框中分隔線下方，有 server 時會出現 **檢查**，可[檢查這些 servers](#check-servers-before-an-agent-starts-them)；
@@ -259,7 +263,7 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
 - Claude Desktop 的檔案同步僅支援 **stdio**，僅限 macOS 與 Windows。
   其目錄在 macOS 上為 `~/Library/Application Support/Claude`，在 Windows 上為
   `%APPDATA%/Claude`。遠端連接器請在應用程式內設定。
-- Cline 只作用於預設的 VS Code Stable profile，不含 Cline CLI 或其他 IDE。
+- 當 Skillshare 寫入 Cline 的共用設定檔時，同步到 `cline` 的伺服器也能在 Cline CLI 中使用。舊版 VS Code 設定檔的處理方式請見下方的 Cline 說明。其他 IDE 中的獨立 Cline 設定檔不在同步範圍內。
 - Copilot CLI 項目會寫入 `tools`：[工具政策](#tool-policy)允許的完整工具名稱，
   否則為 `["*"]`。匯入時會把 `tools` 讀回政策中。若存在 project 層級的 `.mcp.json`，sync 會停止，因為 Copilot 會優先讀取該
   檔案而非 `.github/mcp.json`；請先整合這些檔案。
@@ -502,6 +506,8 @@ skillshare sync mcp
 
 ## Manage several projects from the global config {#manage-several-projects-from-the-global-config}
 
+若 `mcp.projects` 列出的資料夾不存在，同步時會顯示路徑並略過該資料夾，不會建立它。其他專案和全域項目仍會同步。資料夾回到原路徑後，同步會恢復管理其中的項目。
+
 Project mode 會把每個 project 的 MCP 設定放在該 project 的
 `.skillshare/config.yaml` 中，並在該資料夾內執行同步。如果你比較想把所有 project
 集中在一處管理，請在 **global** config 的 `mcp.projects` 下列出這些 project 資料夾。
@@ -696,9 +702,9 @@ Pi 1.0.1 起，沒有 `command`、`url` 或 `type` 的項目只改 global server
   **Only in this project** 則列出只存在於該 project 的 servers。
 - 在 MCP 頁面中，server 的對話框有 **Loads in**：**Every project**，或 **Chosen
   projects**。只要有共用 server，清單就會分成 **Global** 與 **Only in chosen projects** 兩區，共用 server 的列會顯示 **N projects**。展開該列，或在對話框選擇 **Chosen projects**，會為 `mcp.projects` 的每個根目錄列出一個勾選框。**Save** 會一次在所有勾選或取消勾選的根目錄的 `use` 中加入或移除該名稱。**Add folder…** 會加入尚未列出的根目錄；它沒有自己的 `targets`，所以使用 `mcp.targets`。若某個根目錄自己定義了同名 server，會標上 **Has its own** 與該名稱。每個列出的根目錄上的箭頭會開啟該 project 的 **MCP** 分頁；它會等到勾選（在對話框中還包括其他欄位）已儲存或放棄後才執行。
-- 使用共用 server 的 project 可以 [override](#override-a-shared-server) 其中一部分設定。在 MCP 頁面展開該列，每個使用該 server 的 project 都會顯示它的 override；若 project 繼承了 Pi 的 tool exposure，則顯示該值，並附有 **Override** 或 **Edit override**；列標題會統計 override 的數量。server 對話框中的 project 清單也顯示相同內容，但沒有按鈕。在 project 的 **MCP** 分頁上，被 override 的 server 會帶 **Overridden** 標籤，其下一行說明該 project 改了什麼，鉛筆按鈕會開啟同一個對話框。對話框以唯讀方式顯示連線，並提供 Agents、**Pi tool exposure**（只有 Pi 會讀取，其資訊圖示也這樣說明）和 tool policy，三者在你選擇值之前都跟隨 MCP 頁面；**Reset to default** 可清除其中一項。儲存會取代該 root 的 override，並保留對話框不顯示的設定，例如其他 `piOptions` 或 `options`。當共用 server 設定了 Pi 的 `toolExposure` 時，工具會被鎖定，因為 Pi 不接受與它並用的 tool policy。
+- 使用共用 server 的 project 可以 [override](#override-a-shared-server) 其中一部分設定。在 MCP 頁面展開該列，每個使用該 server 的 project 都會顯示它的 override；若 project 繼承了 Pi 使用工具的方式，則顯示該方式，並附有 **Override** 或 **Edit override**；列標題會統計 override 的數量。server 對話框中的 project 清單也顯示相同內容，但沒有按鈕。在 project 的 **MCP** 分頁上，被 override 的 server 會帶 **Overridden** 標籤，其下一行說明該 project 改了什麼，鉛筆按鈕會開啟同一個對話框。對話框以唯讀方式顯示連線，並提供 Agents、**Pi 怎麼使用這個 MCP 的工具**（只有 Pi 會讀取，其資訊圖示也這樣說明）和 tool policy，三者在你選擇值之前都跟隨 MCP 頁面；**Reset to default** 可清除其中一項。儲存會取代該 root 的 override，並保留對話框不顯示的設定，例如其他 `piOptions` 或 `options`。當共用 server 設定了 Pi 的 `toolExposure` 時，工具會被鎖定，因為 Pi 不接受與它並用的 tool policy。
 - Pi 在該 project 中載入的 global server，在 project 的 **MCP** 分頁上也有同樣的鉛筆按鈕，
-  用來 [override Pi 的 exposure](#override-a-global-server)。它的對話框只提供 **Pi tool exposure**。
+  用來 [override Pi 的 exposure](#override-a-global-server)。它的對話框只提供 **Pi 怎麼使用這個 MCP 的工具**。
   在 MCP 頁面上，該 server 的列會統計這些 override，並列出每個 project 及其改動，點 project 連結可開啟它的 **MCP** 分頁。
 - 已關閉的 server 會顯示它在哪些 Agents 中被關閉的 logo。已開啟的 server 會顯示載入它的 Agents；
   被同名的 project server 取代時則不顯示。當 project 的某個 Agent
@@ -710,7 +716,7 @@ Pi 1.0.1 起，沒有 `command`、`url` 或 `type` 的項目只改 global server
 - 分頁 Sync 框中的 **Sync MCP** 會寫入整份 MCP 計畫，並說明其中有多少變更不屬於
   這個 project。專案頁面頂端的 **Sync project** 只會寫入這個 project 的 skills、
   agents、extras 與 MCP。
-- **預設值** 位於 MCP 頁面底部，用來編輯 `mcp.targets`。
+- **預設目標** 位於 MCP 頁面底部，用來編輯 `mcp.targets`。
 - 當 project 自己的 Agent 檔案中有 Skillshare 未管理的 servers 時，分頁會在清單上方
   說明，並附上 **Import**。參見[下方說明](#unmanaged-servers)。
 
@@ -747,6 +753,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`、`headers` 或 `bearerToken` 中的 `fromEnv` 變數未設定或為空 | error |
 | 在 `PATH` 上找不到本機 server 的 `command`（開頭的 `~/` 會被展開） | error |
+| 同步會原樣寫入以 `~/` 開頭的 `command`，Claude Code 無法啟動它。請改用絕對路徑或 `PATH` 中的指令 | Claude Code 為 error，其他 Agent 為 warning |
 | 本機 server 以 `npx`、`uvx`、`pipx run`、`docker run` 或 `podman run` 執行的套件沒有確切版本（未指定、`latest`、`next` 之類的 dist-tag、`^1.2` 之類的範圍或 `==1.*` 萬用字元，包含 npx 的每個 `--package` 和 uvx 的 `--with`），或映像沒有標籤或為 `latest` | warning |
 | 本機 server 的映像有 tag 但沒有 `@sha256:` digest，tag 可能被移動 | info |
 | 遠端 server 的主機無法透過 DNS 解析（限時 3 秒；可用 `--no-dns` 略過） | warning |
@@ -799,6 +806,7 @@ skillshare mcp check --no-dns
 
 `check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change` 或 `live` 其中之一。
 `target` 表示 Agent 或帳號；當該項發現是針對 server 本身時則為空。
+以 `~/` 開頭的指令提示不含 `subject`。
 `subject` 在 `env`、`command`、`pin` 與 `dns` 發現中表示變數、指令、套件、映像或主機；在成功的 `live` 探測中表示 server
 回報的名稱；在 `live` 登入 warning 中表示 resource metadata URL；其他情況下省略。
 `project` 是該 server 所屬的 `mcp.projects` 根目錄，以絕對路徑表示（開頭的 `~` 會被展開）；
@@ -960,6 +968,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `sha256` 摘要與大小。你自己機器上的 Agents 已經透過 `sync` 取得 skills；
 若也把它們連到 `mcp serve`，每個 skill 會出現兩次。
 
+受追蹤儲存庫的頂層技能是例外。儲存庫資料夾名稱開頭的 `_` 不能用在技能名稱中，因此 URI 會多一層技能名稱，例如 `skill://_rodboev-pr/pr/SKILL.md`。巢狀技能沿用原始路徑。如果 `pr/` 也有技能，該技能會保留這個位址，頂層技能則會略過。
+
 `resources/list` 列出所提供 `SKILL.md` 的 frontmatter 名稱與描述。
 `directoryRead: true` 讓 client 透過 `resources/directory/read`（`uri`、選填 `cursor`）
 瀏覽 skill 根目錄（例如 `skill://_team/tools/pdf`）及其子目錄；回應的 `resources` 只含直接子項目，包括 MIME 類型為
@@ -981,7 +991,7 @@ skill 核准機制不適用。
   sync mode；skills 一律來自 source。若該 target 關閉了 skills，會是錯誤。
 - **跳過的 skills。** 以下情況的 skill 會被跳過，並在 stderr 顯示警告：它的 `SKILL.md`
   是連結或不是以 frontmatter 開頭；它的 `name` 違反 Agent Skills 命名規則，或與目錄名稱
-  不同（例如使用 `install --name` 之後）；它的描述缺少或超過 1,024 個字元，或
+  不同（例如使用 `install --name` 之後，上述受追蹤儲存庫的頂層技能除外）；它的描述缺少或超過 1,024 個字元，或
   `compatibility` 為空或超過 500 個字元；它有超過 512 個檔案或超過 16 MiB；或它包含一個
   不會被提供的巢狀 skill。
   `skillshare mcp serve --check` 會列出這些 skills 及原因，使用相同的選取 flags，
@@ -1059,7 +1069,7 @@ npx @modelcontextprotocol/inspector --cli skillshare mcp serve --method skills/l
 mcp:
   serve:
     edit:
-      skills: [pdf, _team__*]   # flat names, matched like a target's include
+      skills: [pdf, frontend__*]   # flat names, matched like a target's include
       preview_ttl: 30m          # how long a preview can be applied; default 30m
 ```
 
@@ -1077,7 +1087,7 @@ mcp:
   `update` 會覆蓋這些變更。
 - **`conflict`**：檔案在被讀取或預覽之後有變動。請重新讀取。
 - **`invalid`**：套用新內容後該 skill 無法通過驗證，或檔案不是 UTF-8 文字。
-- **`audit_blocked`**：套用新內容後該 skill 存在達到或超過 `audit.block_threshold` 的發現，或稽核無法執行。
+- **`audit_blocked`**：套用新內容後該 skill 存在達到或超過 `install` 所用封鎖門檻的發現，或稽核無法執行。
   與 `install` 相同，透過 `install --force` 接受的發現不會阻擋編輯。每個發現都會標示為新增或既有，
   依規則與符合的行而不是行號來比對，所以你可以看到這次編輯新增了什麼。
 - **`expired`**：預覽已超過 `preview_ttl`、已被套用，或 server 已重新啟動。
@@ -1220,7 +1230,7 @@ skillshare mcp import github --from claude --target pi --tools-deny get_secret
 空白與逗號都會被拒絕，重複列出的名稱也一樣。若 `deny` 清單移除了 `allow` 保留的每個工具，
 會是錯誤。`disabled` 項目不能設定 `tools`。這兩個旗標可搭配 `mcp add`、`mcp edit` 與
 `mcp import` 使用；清單以逗號分隔，空值會清除該部分。
-Pi 如何提供工具不屬於政策：那是 Pi 的 `exposure`，在 [`piOptions`](#pi-options) 中設定。Dashboard 的 MCP 清單會用標籤顯示非預設的 exposure，例如 `Pi：直接`。
+Pi 如何提供工具不屬於政策：那是 Pi 的 `exposure`，在 [`piOptions`](#pi-options) 中設定。exposure 不是預設時，Dashboard 的 MCP 清單會在名稱下面說明，例如 `direct` 顯示為 **Pi 一開始就載入工具**。server 在 Pi 中關閉，或 `hidden` 搭配仍允許的工具時，不會顯示這一行。
 
 ### 各 Agent 會收到什麼 {#tool-policy-agents}
 
@@ -1409,12 +1419,12 @@ skillshare mcp edit docs --pi-options '{"timeout":60}' --no-tui
 skillshare mcp edit docs --pi-options '{}' --no-tui
 ```
 
-在 dashboard 中，server 對話框的 Pi 區塊有 **描述**、**工具曝光模式** 與 **其他 Pi 設定**。
-當 **其他 Pi 設定** 只包含上方欄位所設的內容時，**插入範例** 會向其中加入可編輯的範例欄位。**Pi 設定** 與 **工具曝光模式** 旁的資訊圖示會說明它們，**Pi 設定** 旁的連結則會開啟
+在 dashboard 中，server 對話框的 Pi 區塊有 **描述**、**Pi 怎麼使用這個 MCP 的工具** 與 **其他 Pi 設定**。
+當 **其他 Pi 設定** 只包含上方欄位所設的內容時，**插入範例** 會向其中加入可編輯的範例欄位。**Pi 設定** 與 **Pi 怎麼使用這個 MCP 的工具** 旁的資訊圖示會說明它們，**Pi 設定** 旁的連結則會開啟
 Pi 的 MCP 文件。對話框會在你儲存前標出 **其他 Pi 設定** 中的 `pi-mcp-adapter` 欄位。
-工具區塊有設定時，**工具曝光模式** 仍可編輯；此時只有 **其他 Pi 設定** 中的 `toolExposure`
-會被拒絕，因為它由 `tools` 寫入。在 server 的 client 清單中，Pi 的切換開關會以簡短文字顯示曝光模式，例如
-`codemode` 顯示為 `透過程式碼`。
+工具區塊有設定時，**Pi 怎麼使用這個 MCP 的工具** 仍可編輯；此時只有 **其他 Pi 設定** 中的 `toolExposure`
+會被拒絕，因為它由 `tools` 寫入。這個欄位的每個選項都會說明它的作用，
+並在行尾顯示對應的 `exposure` 值。
 
 ### 從 0.22 升級 Pi {#pi-migration}
 
@@ -1465,7 +1475,7 @@ servers，例如：
 | `piOptions.includeTools` / `excludeTools` | `tools.allow` / `tools.deny`；同時設定的 `directTools` 仍會轉為 `piOptions.exposure` |
 | `piOptions` 中其他 `pi-mcp-adapter` 欄位：`approveTools`、字串形式的 `auth`（Pi 自己的 `auth` 物件會保留）、`bearerToken`、`bearerTokenEnv`、`bearerTokenStore`、`caFile`、`debug`、`exposeResources`、`idleTimeout`、`inheritEnv`、`lifecycle`、`protocolVersion`、`requestHeadersCommand`、`requestTimeoutMs`、`searchKeywords`、`socket`、`tasks`、`toolPrefix`、`trace` | 移除，因為 Pi 內建 MCP 不會讀取它們 |
 
-若 `directTools`、`includeTools` 或 `excludeTools` 會覆寫 server 已設定的曝光模式，或不是
+若 `directTools`、`includeTools` 或 `excludeTools` 會覆寫 server 已設定的 exposure，或不是
 工具名稱清單，就會被捨棄，並顯示各自的 warning。
 
 第一次套用這些變更的同步，也會儲存不含已淘汰設定的 Skillshare 設定：`config.yaml`，或

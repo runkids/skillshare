@@ -359,9 +359,9 @@ cp -r ~/.config/skillshare/skills/deploy-rules .skillshare/skills/
 ### Step 3: Remove from global (optional)
 
 ```bash
-skillshare uninstall api-guide
-skillshare uninstall deploy-rules
-skillshare sync   # Clean up global symlinks
+skillshare uninstall api-guide -g
+skillshare uninstall deploy-rules -g
+skillshare sync -g   # Clean up global symlinks
 ```
 
 ### Step 4: Sync and commit
@@ -413,8 +413,13 @@ skillshare restore cursor
 ### Start fresh
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# Backups of targets do not include config.yaml. Keep the original and restore your MCP, hooks, extras and filters before syncing.
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

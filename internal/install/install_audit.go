@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/gitenv"
 	"skillshare/internal/sourcewalk"
 )
 
@@ -177,6 +178,43 @@ func cleanEmptyInstallParents(path, stopAt string) {
 	}
 }
 
+// cameWithRepo tells a folder of the repository from one made in the checkout,
+// such as a .venv: Git tracks nothing in the latter. When Git cannot tell, the
+// folder counts as part of the repository. Paths are compared on disk, since a
+// case-insensitive or Unicode-normalizing file system can name a tracked folder
+// differently from Git.
+func cameWithRepo(repoPath string) func(relDir string) bool {
+	return func(relDir string) bool {
+		out, err := gitenv.Command("-C", repoPath, "ls-files", "-z").Output()
+		if err != nil || len(out) == 0 {
+			return true
+		}
+		parts := strings.Split(relDir, "/")
+		seen := map[string]bool{}
+		for _, tracked := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+			// A shorter path can only match as a submodule that holds the folder.
+			names := strings.Split(tracked, "/")
+			n := min(len(names), len(parts))
+			prefix := strings.Join(names[:n], "/")
+			if seen[prefix] {
+				continue
+			}
+			seen[prefix] = true
+			if prefix == strings.Join(parts[:n], "/") || sameFile(repoPath, prefix, strings.Join(parts[:n], "/")) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// sameFile does not follow links: a tracked link to a folder is not that folder.
+func sameFile(root, a, b string) bool {
+	infoA, errA := os.Lstat(filepath.Join(root, filepath.FromSlash(a)))
+	infoB, errB := os.Lstat(filepath.Join(root, filepath.FromSlash(b)))
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
 // auditTrackedRepo scans an entire tracked repo directory for security threats.
 // It blocks installation when findings are at or above configured threshold
 // unless force is enabled. On block or a failed scan, the repo directory is
@@ -195,12 +233,7 @@ func auditTrackedRepo(repoPath string, result *TrackedRepoResult, opts InstallOp
 	}
 	result.AuditThreshold = threshold
 
-	var scanResult *audit.Result
-	if opts.AuditProjectRoot != "" {
-		scanResult, err = audit.ScanSkillForProject(repoPath, opts.AuditProjectRoot, opts.SourceFollow)
-	} else {
-		scanResult, err = audit.ScanSkillWithFollow(repoPath, opts.SourceFollow)
-	}
+	scanResult, err := audit.ScanIncomingRepo(repoPath, opts.AuditProjectRoot, opts.SourceFollow, cameWithRepo(repoPath))
 	if err != nil {
 		return scanFailedError(repoPath, err, func() error { return removeAll(repoPath) })
 	}
@@ -363,12 +396,7 @@ func (g AuditGate) Run() (*AuditGateResult, error) {
 			return nil, g.block(&AuditGateError{ScanErr: err, Threshold: threshold})
 		}
 	}
-	var scanResult *audit.Result
-	if g.ProjectRoot != "" {
-		scanResult, err = audit.ScanSkillForProject(g.RepoPath, g.ProjectRoot, g.Follow)
-	} else {
-		scanResult, err = audit.ScanSkillWithFollow(g.RepoPath, g.Follow)
-	}
+	scanResult, err := audit.ScanIncomingRepo(g.RepoPath, g.ProjectRoot, g.Follow, cameWithRepo(g.RepoPath))
 	if err != nil {
 		return nil, g.block(&AuditGateError{ScanErr: err, Threshold: threshold})
 	}
@@ -564,7 +592,7 @@ func auditFindingWarning(f audit.Finding) string {
 		msg += " (accepted earlier)"
 	}
 	if f.Snippet != "" {
-		msg += fmt.Sprintf("\n       %q", f.Snippet)
+		msg += "\n       " + audit.QuoteSnippet(f.Snippet)
 	}
 	return msg
 }
@@ -578,7 +606,7 @@ func blockedFindingDetails(findings []audit.Finding, threshold string) []string 
 		if audit.SeverityRank(f.Severity) <= audit.SeverityRank(threshold) {
 			detail := fmt.Sprintf("  %s: %s (%s:%d)", f.Severity, f.ExplainedMessage(), f.File, f.Line)
 			if f.Snippet != "" {
-				detail += fmt.Sprintf("\n    %q", f.Snippet)
+				detail += "\n    " + audit.QuoteSnippet(f.Snippet)
 			}
 			details = append(details, detail)
 		}

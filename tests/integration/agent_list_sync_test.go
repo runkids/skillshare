@@ -298,3 +298,79 @@ targets:
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "\nSkills\n")
 }
+
+func TestSyncAgentsOpenCodeTools(t *testing.T) {
+	for _, mode := range []string{"merge", "copy", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			oc := filepath.Join(sb.Home, "oc-output")
+			claude := createAgentTarget(t, sb, "claude")
+			sb.WriteConfig("targets:\n  opencode:\n    agents:\n      path: " + oc + "\n      mode: " + mode + "\n  claude:\n    agents:\n      path: " + claude + "\n")
+			createAgentSource(t, sb, map[string]string{
+				"reviewer.md": "---\ndescription: Reviewer\ntools: Read, Grep, Glob\n---\nReview",
+				"list.md":     "---\ntools: [Read, Grep]\n---\nReview",
+				"native.md":   "---\ntools: {bash: false}\n---\nNative",
+				"basic.md":    "---\nmetadata: {tools: Read}\n---\ntools: Read",
+			})
+			preview := sb.RunCLI("sync", "agents", "-g", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "opencode-agents")
+			preview.AssertAnyOutputContains(t, "reviewer.md")
+			r := sb.RunCLI("sync", "agents", "-g", "--json")
+			r.AssertSuccess(t)
+			r.AssertOutputContains(t, "opencode-agents")
+			for _, name := range []string{"reviewer.md", "list.md", "native.md", "basic.md"} {
+				if !sb.FileExists(filepath.Join(claude, name)) {
+					t.Errorf("Claude did not receive %s", name)
+				}
+				want := mode != "symlink" && (name == "native.md" || name == "basic.md")
+				if got := sb.FileExists(filepath.Join(oc, name)); got != want {
+					t.Errorf("OpenCode %s exists=%v want %v", name, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestSyncProjectOpenCodeDropsIncompatibleAgent(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, "project")
+	sb.WriteProjectConfig(root, "targets:\n  - opencode\n")
+	src := filepath.Join(root, ".skillshare", "agents", "review.md")
+	dst := filepath.Join(root, ".opencode", "agents", "review.md")
+	sb.WriteFile(src, "---\ndescription: Reviewer\n---\nReview")
+	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
+	if !sb.FileExists(dst) {
+		t.Fatal("initial agent missing")
+	}
+	sb.WriteFile(src, "---\ndescription: Reviewer\ntools: Read\n---\nReview")
+	r := sb.RunCLIInDir(root, "sync", "agents", "-p")
+	r.AssertSuccess(t)
+	r.AssertAnyOutputContains(t, "opencode-agents")
+	if _, err := os.Lstat(dst); !os.IsNotExist(err) {
+		t.Fatal("previously synced agent still present")
+	}
+	if !sb.FileExists(src) {
+		t.Fatal("source removed")
+	}
+}
+
+func TestSyncAgentsOpenCodeSymlinkIncludesIgnoredFiles(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dst := filepath.Join(sb.Home, "oc-output")
+	sb.WriteConfig("targets:\n  opencode:\n    agents:\n      path: " + dst + "\n      mode: symlink\n")
+	createAgentSource(t, sb, map[string]string{
+		"native.md":    "# Native",
+		".agentignore": "reviewer.md\n",
+		"reviewer.md":  "---\ntools: Read\n---\nReview",
+	})
+	r := sb.RunCLI("sync", "agents", "-g")
+	r.AssertSuccess(t)
+	r.AssertAnyOutputContains(t, "reviewer.md")
+	if sb.FileExists(filepath.Join(dst, "reviewer.md")) {
+		t.Fatal("folder link exposed ignored agent")
+	}
+}

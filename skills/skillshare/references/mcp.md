@@ -36,7 +36,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   unsupported and cannot bypass a conflict.
 - `--target none` (YAML `targets: []`) keeps a server in Skillshare and writes it to no
   client; the next sync removes entries it had. Omitting `--target` inherits
-  `mcp.targets` instead, and fails when that is empty. Not valid with `--disabled`.
+  `mcp.targets` instead, and fails when that is empty — except for a named `mcp import`,
+  which keeps an existing entry's `targets` on `--replace` and otherwise falls back to
+  the `--from` client when `mcp.targets` is empty and the server is not shared with projects. Shared servers follow their projects. Not valid with `--disabled`.
 - `add`, `edit`, `import` and `remove` save the source only. Add `--sync` to write the
   Agent files too. `sync --all` includes MCP along with skills, agents and extras.
 - Scripted `edit` accepts `--url`, repeated `--target`, `--tools-allow`,
@@ -54,6 +56,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   on an error (unset `fromEnv` variable, command not on PATH, client rule, conflict);
   an unresolved host, an unpinned package or image (`pin`) or an unsynced entry is only a warning. In global mode it also checks
   servers under `mcp.projects`; `--json` marks each with its `project` root.
+  A local `command` starting with `~/` is expanded only for lookup. Sync writes it
+  literally, so `mcp check` reports an error for Claude Code and a warning for
+  other Agents. Use an absolute path or a command on `PATH`.
 - `mcp check --live [--timeout 10s]` also starts each local server (your environment plus
   its `env`) and POSTs to each remote one, skipping servers with a static error. A local server that exits before it answers
   anything is started a second time. A 401 is a
@@ -77,8 +82,11 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   direct children in `resources`, including empty directories (`inode/directory`).
   Directory URIs have no trailing slash; unknown directories and files return `-32602`.
   Both listings return at most 100 resources in URI order; continue with `nextCursor` as `cursor`.
+  A tracked repo's top-level skill uses `skill://_repo/<name>/SKILL.md` because the checkout
+  folder starts with `_`. Nested skills keep their source paths. If a nested skill already
+  occupies that address, the top-level skill is skipped.
   Skipped skills (`SKILL.md` a link or not starting with frontmatter, name not matching
-  its directory, description missing or over 1,024 characters, compatibility empty or over 500, over 512 files/16 MiB) are
+  its directory except for tracked roots, description missing or over 1,024 characters, compatibility empty or over 500, over 512 files/16 MiB) are
   listed on stderr; `--check` lists them without serving. `--http` on a non-loopback address requires `SKILLSHARE_MCP_TOKEN` and, by default, `--tls-cert`/`--tls-key` (or bind loopback behind a TLS proxy). On a trusted private network, explicitly opt in to plain HTTP with `--http-allow-insecure`; this logs a startup warning and still requires the token. Cross-origin browser requests to the MCP endpoint are refused.
   Do not connect local Agents that already sync skills; they would see each skill twice.
   Connect one with `mcp add skillshare --target CLIENT --sync -- skillshare mcp serve`, or a
@@ -98,7 +106,7 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   With editing on, `read_skill` ends with `Revision: sha256:...` (the `skills/list` digest),
   which is not part of the content. Refusals write nothing: `not_writable` (unlisted,
   tracked repo, installed or nested in an installed skill), `conflict`, `invalid`,
-  `audit_blocked` (any finding at or above `audit.block_threshold` not accepted with
+  `audit_blocked` (any finding at or above the block threshold `install` uses, not accepted with
   `install --force`; findings are marked new or existing), `expired`. No create, delete
   or rename. Apply re-checks the whole skill. Saves are logged as `mcp serve`, audits in
   `audit.log`; the old content stays in `backup files` history (reason `edit`). A legacy `registry.yaml` keeps every skill read-only until migrated.
@@ -175,6 +183,13 @@ Names such as `company-docs` (letters, digits, hyphens) work across all clients.
 
 Read the matching note before writing for one of these Agents. They are where MCP
 setups usually go wrong.
+
+### Cline
+
+When Skillshare writes to Cline's shared settings file, the CLI also sees the
+servers synced to `cline`. With default paths, if `~/.cline/data` is missing
+and the older VS Code settings file exists, Skillshare writes to that file
+instead. Check the destination before configuring the CLI separately.
 
 ### Oh My Pi (OMP)
 
@@ -478,6 +493,8 @@ skillshare sync mcp -p
 - For a server Skillshare itself defines, unselect the Agent on that server instead.
 
 ## Several projects from the global config
+
+If a folder listed in `mcp.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
 
 `mcp.projects` in the global config writes project files for many folders in one sync,
 without a `.skillshare/config.yaml` in each. Keys are absolute paths or start with `~`.

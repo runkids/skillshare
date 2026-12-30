@@ -203,7 +203,7 @@ The index follows Schema v1:
 | `name` | Yes | Skill display name |
 | `source` | Yes | Install source (GitHub shorthand, URL, or local path) |
 | `description` | Recommended | Short description for search matching |
-| `skill` | No | Specific skill name within a multi-skill repo (used with `install -s`) |
+| `skill` | No | One skill of a multi-skill repo, by its name or by its path relative to `source`, such as `skills/pdf`. Only that skill is installed |
 | `tags` | No | Classification tags for filtering and grouping |
 
 ### Document-Level Fields
@@ -225,6 +225,8 @@ source:     _team/frontend-skill
 ```
 
 This prevents relative paths from being misinterpreted as GitHub shorthand (`owner/repo`).
+
+A skill in a folder whose name contains a dot is written as `./team.one/skill`, because `team.one/skill` would read as a host.
 
 ### Pinning a Source to a Tag or Commit
 

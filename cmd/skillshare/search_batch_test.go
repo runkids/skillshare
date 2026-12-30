@@ -260,7 +260,7 @@ func TestGroupByRepo_ConfiguredHosts(t *testing.T) {
 			defer install.CleanupDiscovery(discovery)
 			dest := t.TempDir()
 			for _, result := range selected {
-				got := installFromDiscoveryResult(discovery, result, dest, tt.opts)
+				got := installFromDiscoveryResult(discovery, result, dest, install.InstallOptions{ParseOptions: tt.opts})
 				if got.status != "installed" {
 					t.Fatalf("grouped install %s: %+v", result.Name, got)
 				}
@@ -293,5 +293,18 @@ func TestMatchDiscoveredSkill_SameName(t *testing.T) {
 		if skill.Path != tt.want || found != (tt.want != "") {
 			t.Errorf("picked %s: got %q (found %v), want %q", tt.picked, skill.Path, found, tt.want)
 		}
+	}
+}
+
+// The skill at the shared path is the folder's own, not the one the entry names.
+func TestGroupByRepo_NamedSkillStaysSingle(t *testing.T) {
+	selected := []search.SearchResult{
+		{Name: "pdf", Source: "github.com/org/repo/skills", Skill: "pdf"},
+		{Name: "a", Source: "github.com/org/repo/skills/a", Skill: "a"},
+		{Name: "b", Source: "github.com/org/repo/skills/b"},
+	}
+	groups, singles := groupByRepo(selected, install.ParseOptions{}, func(*install.Source) error { return nil })
+	if len(groups) != 1 || len(groups[0].results) != 2 || len(singles) != 1 || singles[0].Name != "pdf" {
+		t.Errorf("groups = %+v, singles = %+v", groups, singles)
 	}
 }

@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.9 — 这一版主要是保护你的文件。备份失败时，`sync --force` 不会改动那个目标；要替换的规则或命令文件也会先保存。`update --force` 会保留你的本地提交。命令遇到不认识的选项会直接拒绝，把 `--dry-run` 误写成 `--dryrun` 不会再真的执行。Dashboard 会列出哪些项目覆盖了全局 MCP server。 [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.38.10 — 源文件夹为空时，同步会保留已部署的文件。 预览未使用的插件副本 (`skillshare plugin prune --dry-run`) · 搜索共享笔记中的段落 (`skillshare extras memory recall "build"`). [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

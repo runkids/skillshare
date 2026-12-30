@@ -29,11 +29,17 @@ skillshare push --dry-run        # 미리보기
 flowchart TD
     CMD["skillshare push"]
     CHECK["1. Check repository status"]
-    STAGE["2. Stage all changes"]
+    STAGE["2. Stage eligible changes"]
     COMMIT["3. Commit"]
     PUSH["4. Push to remote"]
     CMD --> CHECK --> STAGE --> COMMIT --> PUSH
 ```
+
+Git에서 추적하지 않는 `.skillignore.local`과 `.agentignore.local`은 로컬에 남습니다. 이미 추적하는 파일의 변경은 포함됩니다. 미리 보기 전에도 병합 충돌을 해결하세요.
+
+Skillshare는 Python 캐시(`__pycache__/`, `*.pyc`)를 경고 없이 제외합니다. 다음 커밋에서 이 패턴에 해당하는 일반 파일의 추적을 중단하고 로컬 사본은 유지합니다. 다른 컴퓨터에서 pull할 때 사본이 삭제될 수 있습니다.
+
+Git이 스킬 폴더에서 추적하지 않는 파일을 무시하면 미리 보기에서도 경고에 경로가 최대 5개까지 표시됩니다. 이 파일은 로컬에만 남습니다. 다른 컴퓨터에서도 필요하다면 스킬의 `.gitignore`와 Git 전역 무시 규칙을 확인하세요.
 
 ## 옵션
 
@@ -91,6 +97,8 @@ skillshare push --dry-run
 
 ## 충돌 처리
 
+Git이 `fetch first` 또는 `non-fast-forward`를 표시하면 원격의 새 커밋을 먼저 가져오세요. `[remote rejected]`가 표시되면 오류 위에 있는 서버의 설명을 확인하세요. 풀을 실행해도 브랜치 보호 규칙이나 파일 크기 제한은 해제되지 않습니다.
+
 remote에 더 새로운 커밋이 있는 경우:
 
 ```bash
@@ -120,7 +128,7 @@ skillshare push    # 내 변경 사항 push
 3. 결과를 push합니다
 4. `pull`처럼 git root scope에 포함된 항목에 대해 target을 sync합니다
 
-병합 중 충돌이 발생하면 아무것도 push되지 않고 target도 sync되지 않습니다. 변경 사항은 로컬에 커밋된 상태로 남아 있으니, 충돌을 해결한 뒤 `skillshare push --pull`을 다시 실행하세요. push는 성공했지만 target sync가 실패한 경우에는 remote가 이미 업데이트되었으므로 출력된 `skillshare sync ... --global` 명령(`git_root`에 맞는 리소스별 명령)을 실행해 다시 시도하세요.
+병합 중 충돌이 발생하면 병합이 취소되고 아무것도 push되지 않고 target도 sync되지 않습니다. 변경 사항은 로컬에 커밋된 상태로 남아 있으니, [`pull`](/docs/reference/commands/pull)의 설명대로 remote를 직접 병합한 뒤 `skillshare push --pull`을 다시 실행하세요. 직접 시작한 병합에 해결되지 않은 충돌이 남아 있으면 dry run을 포함해 `push`와 `commit`이 중단되고 해당 파일을 표시합니다. push는 성공했지만 target sync가 실패한 경우에는 remote가 이미 업데이트되었으므로 출력된 `skillshare sync ... --global` 명령(`git_root`에 맞는 리소스별 명령)을 실행해 다시 시도하세요.
 
 `git_root: root`에서 병합으로 remote가 추적하는 `config.yaml`이 들어오면, `push --pull`은 이 머신의 사본을 유지하고 같은 push에서 remote의 `config.yaml`을 제거합니다.
 

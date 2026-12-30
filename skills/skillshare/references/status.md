@@ -14,7 +14,7 @@ skillshare status --json   # JSON output (global and project)
 
 Project mode output includes: source path, targets with sync mode, remote skills list.
 
-**Sync drift detection:** Warns when targets have fewer linked skills than source (merge mode). Example: `⚠ claude: 3 skill(s) not synced (12/15 linked)`. Run `skillshare sync` to fix.
+**Sync drift detection:** Warns when a skill a target should have is not in place yet (merge and copy modes). Example: `! 3 skills not synced — run skillshare sync`. Run `skillshare sync` to fix.
 
 **Filter warnings:** `status` also reports an include filter that matches nothing and an exclude filter that removes everything the include selects, for skills and agents. In `--json` they appear as `filter_warnings` on each entry in `targets` and `agents.targets`. An include list with an exclude made only of `*` is invalid config that sync skips; status reports it as `invalid config, sync skips this target: ...`.
 
@@ -34,6 +34,8 @@ skillshare diff --json         # JSON output (implies --no-tui)
 skillshare diff -p             # Project mode
 skillshare diff -g             # Force global
 ```
+
+Suggested commands keep an explicit `-g` or `-p`. For example, inside a project, follow `skillshare diff -g` with `skillshare sync --force -g` only if you intend to replace local copies in global targets. Omitting `-g` would sync the project instead.
 
 TUI features: left panel target list with status icons (`✓`/`!`/`✗`), right panel detail with categorized diffs. Enter expands file-level diff. `--stat` and `--patch` imply `--no-tui`.
 
@@ -80,7 +82,9 @@ Diagnose configuration and environment issues. Also checks sync drift for skills
 
 In global and project mode, each first-level symlink or Windows junction in the skills source gets a line. With `follow_source_links` off (default) it is info: discovery does not follow it, so its contents are invisible to skillshare; set `follow_source_links: true` in the global or project config to follow such links one level. With it on, the line says `followed as a directory`, or warns `not followed: <reason>` (target missing, source root, or sync target overlap); target links behind an unavailable link are reported as kept, not as broken links to prune; while any link is unavailable, sync prunes nothing, so other broken links it would prune are reported as kept too. With no such links, it adds no output. In `doctor --json`, each link is an `undeclared_source_links` check with status `info` or `warning`.
 
-In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed.
+A first-level link to a folder, or to a missing place, in the agents source is info too: agent discovery never follows it, and `follow_source_links` does not apply to agents. Move the agent files into the agents source, or link each `.md` file instead. A link named `*.md` counts as an agent and gets no line. In `doctor --json`, each reported link is an `agents_source_links` check.
+
+In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed. The same goes for `project_agents`: an error for an unreadable `.skillshare/agents.lock.json`, a warning for a tracked agent repo that `agents/.gitignore` names but `config.yaml` does not. `source_logins` is a warning for a source URL in `config.yaml` or the lockfile that holds a login, as older releases wrote it.
 
 Hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the source are a `leftover_folders` warning. They are not skills, and `commit`, `push` and `pull` leave them out. Doctor suggests `skillshare uninstall <folder>` (moves it to trash), or renaming it back when it is the only copy of the skill; never delete one without checking that.
 

@@ -148,7 +148,7 @@ func TestHeaderFollowedRootAndAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := next.MarkAcknowledged([]string{AcceptKey(finding)}); n != 1 {
+	if n := markAccepted(next, AcceptKey(finding)); n != 1 {
 		t.Fatalf("header was not accepted: %+v", next.Findings)
 	}
 	for _, f := range next.Findings {

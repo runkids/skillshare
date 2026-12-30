@@ -65,7 +65,7 @@
   },
   {
     "file": "cmd/skillshare/doctor.go",
-    "function": "findBrokenSymlinks",
+    "function": "linksWithStatError",
     "callee": "os.ReadDir",
     "root": "dir",
     "reason": "target",
@@ -272,6 +272,14 @@
     "note": "Classify a selected uninstall candidate by contents"
   },
   {
+    "file": "internal/install/folder_update.go",
+    "function": "addedRepoOrLink",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Find repositories and links added to one folder install"
+  },
+  {
     "file": "cmd/skillshare/update_resolve.go",
     "function": "resolveGroupUpdatable",
     "callee": "filepath.Walk",
@@ -296,6 +304,22 @@
     "note": "Inspect one skill's content integrity; root remapping deferred"
   },
   {
+    "file": "internal/audit/skill_roots.go",
+    "function": "(*skillRoots).hiddenSize",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Measure one hidden folder inside a skill"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "CheckReadable",
+    "callee": "filepath.WalkDir",
+    "root": "targetPath",
+    "reason": "target",
+    "note": "Check backup input permissions during forced previews without following child links"
+  },
+  {
     "file": "internal/backup/backup.go",
     "function": "HasLocalContent",
     "callee": "filepath.WalkDir",
@@ -318,6 +342,14 @@
     "root": "backupPath",
     "reason": "backup",
     "note": "List backed up targets"
+  },
+  {
+    "file": "internal/backup/backup.go",
+    "function": "snapshotTime",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "backup",
+    "note": "Find the newest manual backup slot"
   },
   {
     "file": "internal/backup/backup.go",
@@ -401,7 +433,7 @@
   },
   {
     "file": "internal/backup/restore.go",
-    "function": "ValidateRestore",
+    "function": "checkDestination",
     "callee": "os.ReadDir",
     "root": "destPath",
     "reason": "target",
@@ -422,14 +454,6 @@
     "root": "targetDir",
     "reason": "backup",
     "note": "List saved skills inside backup version"
-  },
-  {
-    "file": "internal/config/project_reconcile.go",
-    "function": "ReconcileProjectAgents",
-    "callee": "os.ReadDir",
-    "root": "agentsSourcePath",
-    "reason": "agents",
-    "note": "Reconcile project agent metadata"
   },
   {
     "file": "internal/config/crush_scripts.go",
@@ -521,7 +545,7 @@
   },
   {
     "file": "internal/install/install_discovery.go",
-    "function": "discoverSkillsIn",
+    "function": "scanSkillFiles",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "clone",
@@ -542,6 +566,14 @@
     "root": "dir",
     "reason": "agents",
     "note": "Discover agents in repository"
+  },
+  {
+    "file": "internal/install/batch_update.go",
+    "function": "holdsRenamedSkillFile",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "clone",
+    "note": "Look for a SKILL.md in another case at the top of the downloaded new version"
   },
   {
     "file": "internal/install/install_update.go",
@@ -640,6 +672,54 @@
     "note": "List a plugin package or the extensions folder for the dashboard's read-only viewer"
   },
   {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "cache",
+    "reason": "plugin",
+    "note": "List OMP's plugin cache folders to find the copies they came from, not the skills source"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(root, \"profiles\")",
+    "reason": "plugin",
+    "note": "List OMP profiles that may use a plugin copy, not the skills source"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "home",
+    "reason": "plugin",
+    "note": "Find each tool's config folders in the home folder that may use a plugin copy"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).copyRegistries",
+    "callee": "os.ReadDir",
+    "root": "s.piProjectsDir()",
+    "reason": "plugin",
+    "note": "List the projects whose Pi settings Skillshare changed, noted in the state folder"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "(*Service).pluginCopies",
+    "callee": "os.ReadDir",
+    "root": "managed",
+    "reason": "plugin",
+    "note": "List this configuration's plugin copies in the state folder"
+  },
+  {
+    "file": "internal/plugin/copies.go",
+    "function": "copyUnchanged",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Check a plugin copy for files Skillshare did not write"
+  },
+  {
     "file": "internal/plugin/herdr_app.go",
     "function": "herdrCandidates",
     "callee": "os.ReadDir",
@@ -696,6 +776,14 @@
     "note": "Measure an OMP cache folder or plugin snapshot that prune removes, not the skills source"
   },
   {
+    "file": "internal/plugin/omp_remove.go",
+    "function": "ompCacheLinked",
+    "callee": "os.ReadDir",
+    "root": "modules",
+    "reason": "plugin",
+    "note": "Look for an OMP runtime link into a removed plugin's cache, not the skills source"
+  },
+  {
     "file": "internal/plugin/pi_extensions_discover.go",
     "function": "(*piLayout).autoEntries",
     "callee": "(*os.File).ReadDir",
@@ -726,6 +814,14 @@
     "root": "dir",
     "reason": "plugin",
     "note": "Name the files changed in a managed plugin folder that Skillshare refused to replace or remove"
+  },
+  {
+    "file": "internal/plugin/source.go",
+    "function": "hashPayload",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Resolve marketplace package links and count selected plugin entries before copying"
   },
   {
     "file": "internal/plugin/source.go",
@@ -1009,7 +1105,7 @@
   },
   {
     "file": "internal/sync/extras.go",
-    "function": "DiscoverExtraFiles",
+    "function": "discoverExtraFiles",
     "callee": "filepath.Walk",
     "root": "sourcePath",
     "reason": "extras",
@@ -1054,14 +1150,6 @@
     "root": "dir",
     "reason": "backup",
     "note": "List extra backup names"
-  },
-  {
-    "file": "internal/sync/file_backups.go",
-    "function": "ListFileBackups",
-    "callee": "os.ReadDir",
-    "root": "fileBackupsRoot()",
-    "reason": "backup",
-    "note": "List file backup storage"
   },
   {
     "file": "internal/sync/leaked.go",
@@ -1278,5 +1366,13 @@
     "root": "path",
     "reason": "safety",
     "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
+  },
+  {
+    "file": "internal/utils/empty_folder.go",
+    "function": "UnreadableFolderAt",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "safety",
+    "note": "Find the unreadable source folder a target entry or record leads into, so prune keeps it"
   }
 ]
