@@ -356,14 +356,14 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `tabnine-cli` | `tabnine` | 帶 CLI 後綴 |
 | `zenflow` | `zencoder` | 完整產品名稱 |
 
-你可以在所有指令中使用別名或正式名稱：
+選擇技能目標時可使用別名或正式名稱。以下兩個專案指令效果相同。
 
 ```bash
-skillshare target add claude           # 正式名稱
-skillshare target add claude-code      # 別名 — 結果相同
+skillshare target add -p claude           # 正式名稱
+skillshare target add -p claude-code      # 別名 — 結果相同
 ```
 
-別名會自動被解析。設定檔與狀態輸出中使用的是正式名稱。
+新增目標會儲存正式名稱。既有設定檔中完全相符的名稱優先。MCP 也會優先使用自己的用戶端 ID，因此 `factory` 在 MCP 中代表 Factory，在技能目標中則代表 `droid`。
 
 ---
 

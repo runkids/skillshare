@@ -783,3 +783,20 @@ func TestForgeCodeExplicitHome(t *testing.T) {
 		t.Errorf("explicit ~/.forge/skills moved to %q", moved)
 	}
 }
+
+func TestTargetAliasResolution(t *testing.T) {
+	targets := map[string]TargetConfig{"claude": {}, "work@claude": {}, "custom": {}, "cursor": {}}
+	for input, want := range map[string]string{
+		"claude-code": "claude", "work@claude-code": "work@claude",
+		"other@claude-code": "other@claude-code", "custom": "custom",
+		"codex": "codex", "unknown": "unknown",
+	} {
+		if got := ResolveTargetKey(targets, input); got != want {
+			t.Errorf("ResolveTargetKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+	targets["claude-code"] = TargetConfig{}
+	if got := ResolveTargetKey(targets, "claude-code"); got != "claude-code" {
+		t.Errorf("exact configured name lost to %q", got)
+	}
+}

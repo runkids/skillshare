@@ -355,14 +355,14 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `tabnine-cli` | `tabnine` | 带 CLI 后缀 |
 | `zenflow` | `zencoder` | 完整产品名称 |
 
-在所有命令中，你可以使用别名或规范名称：
+选择技能目标时可使用别名或规范名称。以下两条项目命令效果相同。
 
 ```bash
-skillshare target add claude           # 规范名称
-skillshare target add claude-code      # 别名——效果相同
+skillshare target add -p claude           # 规范名称
+skillshare target add -p claude-code      # 别名——效果相同
 ```
 
-别名会被自动解析。配置文件和状态输出中使用的是规范名称。
+新增目标会保存规范名称。现有配置文件中完全匹配的名称优先。MCP 也会优先使用自己的客户端 ID，因此 `factory` 在 MCP 中代表 Factory，在技能目标中则代表 `droid`。
 
 ---
 

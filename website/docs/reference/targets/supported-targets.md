@@ -367,14 +367,14 @@ Some targets have alternative names for backward compatibility or convenience:
 | `tabnine-cli` | `tabnine` | With CLI suffix |
 | `zenflow` | `zencoder` | Full product name |
 
-You can use either the alias or the canonical name in all commands:
+Use either name when selecting a skill target. These project commands are equivalent.
 
 ```bash
-skillshare target add claude           # canonical
-skillshare target add claude-code      # alias — same result
+skillshare target add -p claude           # canonical
+skillshare target add -p claude-code      # alias — same result
 ```
 
-Aliases are resolved automatically. The canonical name is used in config files and status output.
+New targets use the canonical name. An exact name in an existing config takes precedence. MCP client IDs also take precedence, so `factory` selects Factory for MCP and `droid` for skills.
 
 ---
 
