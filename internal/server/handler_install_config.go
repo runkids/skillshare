@@ -204,6 +204,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		Quiet:          true,
 		AuditThreshold: s.auditThreshold(),
 		SourceFollow:   s.skillsWalk().Follow,
+		StopBatch:      s.stopping.Load,
 	}
 	if s.IsProjectMode() {
 		// The dashboard's config-install action follows project lock advances,

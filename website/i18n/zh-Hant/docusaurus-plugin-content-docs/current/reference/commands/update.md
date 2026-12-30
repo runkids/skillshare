@@ -124,7 +124,7 @@ skillshare update --all --json
 
 選用的 `warnings` 陣列列出選取技能時發現的問題，例如找不到指定的技能或來源連結失效。其中也會說明 `--all` 略過已安裝資料夾的原因；這類資料夾會計入 `skipped`，並有自己的項目。其他警告不會增加 `skipped` 計數，而且所有警告都不會讓原本成功的更新失敗。若指定的名稱或群組全都遭拒，則只輸出 `error`，並附上原因。
 
-`new_skills` 列出 update 已記為看過但沒有安裝的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式與 `check --json` 相同：不加 `--discover` 時是找到的所有新 skill，加 `--discover` 時是被稽核阻擋或安裝失敗的那些。沒有時以及 `--dry-run` 時為 `[]`。之後的 `update` 與 `check` 不會再回報它們，所以執行 `update --json` 的 script 應依這份清單處理。
+`new_skills` 列出 update 已記為看過但沒有安裝的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式與 `check --json` 相同：不加 `--discover` 時是找到的所有新 skill，加 `--discover` 時是被稽核阻擋、安裝失敗，或執行中斷而沒裝到的那些。沒有時以及 `--dry-run` 時為 `[]`。之後的 `update` 與 `check` 不會再回報它們，所以執行 `update --json` 的 script 應依這份清單處理。
 
 當 tracked 儲存庫已在 metadata 中宣告但實際磁碟上缺失時，每個項目會被回報為已跳過的 `repo` 項目，附上簡短的 `error`（`clone directory absent` 或 `files are here, Git data (.git) is missing`），並在彙總的 `missing_tracked_repos` 中列出名稱及一次性的復原提示：
 
@@ -346,7 +346,7 @@ New upstream
 - **安裝到哪裡。** 每個 skill 會裝在同一來源既有 skills 旁邊：它們共用一個資料夾時就放在那裡，否則放在 skills source 的最上層。
 - **安全性。** 每個 skill 都走和 `skillshare install` 相同的安裝與 audit。在終端機中，達到或超過門檻的發現會詢問是否仍要安裝；沒有終端機或使用 `--json` 時則會擋下該 skill，列為 `✗` 並附上第一筆發現（加上 `--audit-verbose` 則列出全部發現），並讓指令以非零結束代碼結束。低於門檻的發現會以 skill 名稱列在各列下方。`--skip-audit` 與 `-T` 的用法和更新相同。 `--force` 不會讓這些 skills 略過 audit；Next 會為每個被擋下的 skill 給出一條 `skillshare install`，它會顯示發現，並在終端機中再次詢問，或在你讀完發現後用 `--force` 安裝。
 - **名稱已被使用。** 名稱與你現有 skill 相同的 skill 會被略過並列出，不會覆蓋任何東西。
-- **只提示一次。** 更新會移動儲存庫的紀錄，所以已安裝、被略過或被擋下的 skill，下次 `check` 或 `update --discover` 不會再提供。Next 會給出被擋下或安裝失敗的 skill 的安裝指令；被略過的可以用 `skillshare install` 手動安裝。
+- **只提示一次。** 更新會移動儲存庫的紀錄，所以已安裝、被略過或被擋下的 skill，下次 `check` 或 `update --discover` 不會再提供。Next 會給出被擋下、安裝失敗或因執行中斷而沒裝到的 skill 的安裝指令；被略過的可以用 `skillshare install` 手動安裝。
 
 `--discover` 不能與 `--dry-run` 同時使用。它只適用於 skills；agents 與 tracked 儲存庫不會被掃描。
 

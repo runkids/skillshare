@@ -635,6 +635,9 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		err := installChosenSkills(r.discovery, installCfg, projectRT, installOpts, &summary)
 		logInstallOp(cfgPath, r.source, start, err, summary)
 		errs = append(errs, err)
+		if errors.Is(err, install.ErrInterrupted) {
+			break // do not ask about the next source
+		}
 	}
 
 	// Return error if any failed

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/sourcewalk"
@@ -26,9 +27,15 @@ func copyDirExcluding(src, dst string, excludes map[string]bool) error {
 
 // copyDirWithin recursively copies src into dst, dereferencing directory
 // symlinks as real directories. When boundary is non-empty, symlink targets
-// must resolve inside boundary and outside its `.git` directory.
-func copyDirWithin(src, dst, boundary string, excludes map[string]bool) error {
-	canonicalDst := sourcewalk.Canonical(dst)
+// must resolve inside boundary and outside its `.git` directory. finalDst names
+// where a staged dst goes afterwards, which src may hold, or be, as well.
+func copyDirWithin(src, dst, boundary string, excludes map[string]bool, finalDst ...string) error {
+	dsts := []string{sourcewalk.Canonical(dst)}
+	for _, d := range finalDst {
+		if d = sourcewalk.Canonical(d); !pathSameOrDescendant(sourcewalk.Canonical(src), d) {
+			dsts = append(dsts, d)
+		}
+	}
 
 	var resolvedBoundary string
 	if boundary != "" {
@@ -41,16 +48,16 @@ func copyDirWithin(src, dst, boundary string, excludes map[string]bool) error {
 
 	if resolvedBoundary != "" {
 		// Walked once without writing, so a refused link leaves nothing half copied.
-		if err := copyDirWithState(src, dst, canonicalDst, resolvedBoundary, "", excludes, map[string]bool{}, true); err != nil {
+		if err := copyDirWithState(src, dst, dsts, resolvedBoundary, "", excludes, map[string]bool{}, true); err != nil {
 			return err
 		}
 	}
-	return copyDirWithState(src, dst, canonicalDst, resolvedBoundary, "", excludes, map[string]bool{}, false)
+	return copyDirWithState(src, dst, dsts, resolvedBoundary, "", excludes, map[string]bool{}, false)
 }
 
 // copyDirWithState copies src into dst; with checkOnly it walks the same
 // links and checks them without writing.
-func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string, excludes, active map[string]bool, checkOnly bool) error {
+func copyDirWithState(src, dst string, dsts []string, resolvedBoundary, relPrefix string, excludes, active map[string]bool, checkOnly bool) error {
 	resolvedSrc, err := resolveCopyRoot(src)
 	if err != nil {
 		return err
@@ -82,7 +89,7 @@ func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string
 
 		// Never traverse dst or the previous version a --force reinstall set
 		// aside beside it when copying a source tree that contains dst.
-		if info.IsDir() && (pathSameOrDescendant(path, canonicalDst) || isBackupOf(path, canonicalDst)) {
+		if info.IsDir() && isDestination(path, dsts) {
 			return filepath.SkipDir
 		}
 
@@ -125,7 +132,7 @@ func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string
 				return fmt.Errorf("failed to stat symlink target %s: %w", fullRel, statErr)
 			}
 			if targetInfo.IsDir() {
-				if pathSameOrDescendant(resolvedTarget, canonicalDst) || isBackupOf(resolvedTarget, canonicalDst) {
+				if isDestination(resolvedTarget, dsts) {
 					return nil
 				}
 				if info.Name() == ".git" || filepath.Base(resolvedTarget) == ".git" {
@@ -134,7 +141,7 @@ func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string
 				if len(excludes) > 0 && fullRel != "" && excludes[fullRel] {
 					return nil
 				}
-				return copyDirWithState(resolvedTarget, dstPath, canonicalDst, resolvedBoundary, fullRel, excludes, active, checkOnly)
+				return copyDirWithState(resolvedTarget, dstPath, dsts, resolvedBoundary, fullRel, excludes, active, checkOnly)
 			}
 			if checkOnly {
 				return nil
@@ -178,6 +185,12 @@ func joinRelPath(prefix, rel string) string {
 		return rel
 	}
 	return prefix + "/" + rel
+}
+
+func isDestination(path string, dsts []string) bool {
+	return slices.ContainsFunc(dsts, func(dst string) bool {
+		return pathSameOrDescendant(path, dst) || isBackupOf(path, dst)
+	})
 }
 
 // isBackupOf reports whether path is a previous version of dst that

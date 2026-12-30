@@ -30,6 +30,7 @@ import {
   type SearchResult,
 } from '../api/client';
 import { clearAuditCache } from '../lib/auditCache';
+import { explainInstallStop, joinItemErrors } from '../lib/batchStop';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
 import { parseSkillMarkdown } from '../lib/frontmatter';
 import { hubEntryRequest, parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
@@ -426,7 +427,7 @@ export default function InstallDialog({
     }
     const blockedItems: DiscoveredSkill[] = [];
     const findings: Finding[] = [];
-    const errors: string[] = [];
+    const errors: { name: string; error: string }[] = [];
     const existing: string[] = [];
     const warningLines: string[] = [];
     let threshold = '';
@@ -443,7 +444,7 @@ export default function InstallDialog({
         // Kept as installed. The server's hint is a CLI command; the dialog's own Force overwrite option does the same
         existing.push(formatSkillDisplayName(item.name));
       } else if (item.error) {
-        errors.push(`${formatSkillDisplayName(item.name)}: ${item.error}`);
+        errors.push({ name: formatSkillDisplayName(item.name), error: item.error });
       } else {
         ok++;
       }
@@ -454,9 +455,21 @@ export default function InstallDialog({
         t('install.toast.exists', { count: existing.length, names: existing.join(', ') }),
         'warning',
       );
-    if (errors.length > 0)
-      toast(t('common.nFailed', { count: errors.length, details: errors.join('; ') }), 'error');
-    if (ok > 0) toast(res.summary, blockedItems.length > 0 ? 'warning' : 'success');
+    const stop = explainInstallStop(errors, t);
+    if (stop.others.length > 0)
+      toast(
+        t('common.nFailed', {
+          count: stop.others.length,
+          details: joinItemErrors(stop.others),
+        }),
+        'error',
+      );
+    if (stop.message)
+      toast(stop.message, 'error', {
+        title: t('install.stop.title', { done: ok, total: res.results.length }),
+      });
+    else if (ok > 0)
+      toast(res.summary, blockedItems.length > 0 || errors.length > 0 ? 'warning' : 'success');
     for (const note of res.notes ?? []) toast(note, 'warning');
     if (blockedItems.length > 0) {
       if (ok > 0) refresh();

@@ -290,6 +290,26 @@ func TestHandleMissingConfigEntries_ListsAbsentEntries(t *testing.T) {
 	}
 }
 
+func TestHandleInstallFromConfig_ServerStops(t *testing.T) {
+	s, src := newTestServer(t)
+	from := t.TempDir()
+	writeSizedSkill(t, from, "one", 10)
+	store := install.LoadMetadataOrNew(src)
+	store.Set("one", &install.MetadataEntry{Source: filepath.Join(from, "one"), Type: "local"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	s.stopping.Store(true)
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	if !strings.Contains(rr.Body.String(), install.ErrStopping.Error()) {
+		t.Errorf("%d: %s, want the reason it stopped", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, "one")); !os.IsNotExist(err) {
+		t.Errorf("installed while stopping: %v", err)
+	}
+}
+
 func TestHandleInstallFromConfig_NothingMissing(t *testing.T) {
 	s, _ := newTestServer(t)
 	rr := httptest.NewRecorder()

@@ -424,7 +424,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
+Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Khi một lần cài đặt từ source bị gián đoạn hoặc không lưu được bản ghi, `failed` cũng liệt kê các skill chưa được xử lý, và lệnh thoát khác 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
 
 ```json
 {
@@ -495,6 +495,10 @@ skillshare install owner/repo-b --name my-skill
 Chạy lại lệnh của chính bạn với `--force` được thêm vào, và giữ các tùy chọn khác của nó, chẳng hạn `--name` và `--into`. `--force` áp dụng cho mọi thứ lệnh chọn, và chấp nhận phát hiện audit của chúng, vì vậy để chỉ thay thế một số skill, hãy dùng `--skill` thay cho `--all` hoặc `--yes`. `--json` cũng chọn mọi thứ trừ khi bạn nêu tên chúng. Với `--track`, nó luôn thay thế toàn bộ repo.
 
 Nếu tên thuộc về thư mục nhóm các skill khác, `--force` xóa thư mục đó cùng mọi skill trong đó, vì vậy thay vào đó hãy cài đặt dưới tên khác (`--name`) hoặc vào thư mục khác (`--into`).
+
+### Thư mục không có bản ghi cài đặt {#folder-without-an-install-record}
+
+Một thư mục có thể thiếu bản ghi cài đặt, ví dụ khi ổ đĩa đầy trong lúc lưu bản ghi. Hãy chạy lại đúng lệnh cài đặt đó: nếu thư mục chứa chính xác skill bạn đang cài, chỉ bản ghi được thêm vào và thư mục giữ nguyên. Nếu có bất kỳ khác biệt nào, trừ các tệp do hệ thống thêm vào như `.DS_Store`, thư mục được giữ lại và lệnh cài đặt báo rằng nó đã tồn tại.
 
 ## Tình huống phổ biến {#common-scenarios}
 

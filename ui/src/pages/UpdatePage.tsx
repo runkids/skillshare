@@ -35,6 +35,7 @@ import type {
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
+import { stoppedItemMessage } from '../lib/batchStop';
 import { itemsNamed } from '../lib/itemsNamed';
 import { describeOffBranch, offBranch } from '../lib/offBranch';
 import { keptFolderReason } from '../lib/keptFolder';
@@ -601,7 +602,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           if (name)
             patchRun(name, {
               status: actionToStatus(item.action),
-              message: item.message,
+              message: stoppedItemMessage(item.message, t),
               auditRiskLabel: item.auditRiskLabel,
             });
           if (names[index]) begin(index);
@@ -651,7 +652,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         (item) =>
           patchRun(name, {
             status: actionToStatus(item.action),
-            message: item.message,
+            message: stoppedItemMessage(item.message, t),
             auditRiskLabel: item.auditRiskLabel,
           }),
         (data) => {
@@ -731,7 +732,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               );
               patch([s], { status: 'blocked', message: item.error });
             } else if (!item || item.error) {
-              patch([s], { status: 'failed', message: item?.error });
+              patch([s], {
+                status: 'failed',
+                message: stoppedItemMessage(item?.error, t),
+              });
             } else {
               patch([s], { status: 'installed' });
             }
