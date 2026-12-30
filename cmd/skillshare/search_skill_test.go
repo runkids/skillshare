@@ -131,18 +131,43 @@ func TestNamedSkill_AdvicePath(t *testing.T) {
 	}
 }
 
-// The skill at the root of the source owns all of it, also the files beside the
-// skills below it.
-func TestInstallSearchPick_RootSkillKeepsItsFiles(t *testing.T) {
-	repo := skillRepo(t, map[string]string{"": "root", "skills/child": "child"})
-	if err := os.WriteFile(filepath.Join(repo, "run.sh"), []byte("echo hi\n"), 0o644); err != nil {
-		t.Fatal(err)
+// Update keeps only SKILL.md of a skill at the root of a repository with skills
+// below it, so installing the files beside it would lose them later. A folder of
+// a repository, or a local one, keeps all of its files.
+func TestInstallSearchPick_RootSkillInstallsWhatUpdateKeeps(t *testing.T) {
+	repo := skillRepo(t, map[string]string{"": "root", "skills/child": "child", "kit": "kit", "kit/skills/child": "child"})
+	for _, f := range []string{"run.sh", "kit/run.sh"} {
+		if err := os.WriteFile(filepath.Join(repo, f), []byte("echo hi\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	commitAll(t, repo)
-	dest := pickFrom(t, repo, filepath.Base(repo)).SkillPath
-	for _, f := range []string{"SKILL.md", "run.sh", "skills/child/SKILL.md"} {
-		if _, err := os.Stat(filepath.Join(dest, f)); err != nil {
-			t.Error(err)
+	url := "file://" + filepath.ToSlash(repo)
+	payload := testutil.ZIP(t, map[string]string{"SKILL.md": "# root", "run.sh": "echo hi", "skills/child/SKILL.md": "# child"})
+	for _, tc := range []struct {
+		source, skill string
+		whole         bool
+	}{
+		{testutil.ServeZIP(t, &payload) + "/pack.zip", ".", false},
+		{url, filepath.Base(repo), false},
+		{url, ".", false},
+		{url + "//kit", "kit", true},
+		{filepath.Join(repo, "kit"), "kit", true},
+	} {
+		source, err := install.ParseSource(tc.source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		skills := t.TempDir()
+		opts := install.InstallOptions{SourceDir: skills}
+		dest := filepath.Join(skills, "picked")
+		if _, err := installSearchPick(source, dest, tc.skill, opts); err != nil {
+			t.Fatal(err)
+		}
+		for f, want := range map[string]bool{"SKILL.md": true, "run.sh": tc.whole, "skills/child/SKILL.md": tc.whole} {
+			if _, err := os.Stat(filepath.Join(dest, f)); (err == nil) != want {
+				t.Errorf("%s: %s installed = %v, want %v", tc.source, f, err == nil, want)
+			}
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -978,11 +979,14 @@ func (meta *SkillMeta) setSkillFilter(dir string, skills []SkillInfo, opts Parse
 		rootName = source.Name
 	}
 	applySkillInstallNames(skills, dir, rootName)
-	for _, skill := range skills {
-		if skill.Path == "." {
-			meta.SkillFilter = skill.Name
-			return
-		}
+	root := slices.IndexFunc(skills, func(s SkillInfo) bool { return s.Path == "." })
+	if root < 0 {
+		return
+	}
+	meta.SkillFilter = skills[root].Name
+	// --skill refuses a name that several skills have; "." is the root's path.
+	if slices.ContainsFunc(skills, func(s SkillInfo) bool { return s.Path != "." && s.Name == meta.SkillFilter }) {
+		meta.SkillFilter = "."
 	}
 }
 

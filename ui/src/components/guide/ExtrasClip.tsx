@@ -5,18 +5,18 @@ import { shotAt } from './places';
 import { useWords } from './useWords';
 
 const EXTRAS = [
-  { name: 'rules', files: ['style.md', 'tests.md'] },
   { name: 'commands', files: ['review.md', 'ship.md'] },
+  { name: 'rules', files: ['style.md', 'tests.md'] },
 ];
 const TOOLS = [
-  { target: 'claude', name: 'Claude', gets: ['rules', 'commands'] },
-  { target: 'cursor', name: 'Cursor', gets: ['rules'] },
+  { target: 'claude', name: 'Claude', gets: ['commands', 'rules'] },
+  { target: 'opencode', name: 'OpenCode', gets: ['commands'] },
 ];
 
 /*
  * Folders other than skills, each going to the tools picked for it.
- * 1 rules opens, files in  2 commands, files in  3 the tools  4 hand to Sync  5 press  6 rules to both
- * 7 commands to one  8 end
+ * 1 commands opens, files in  2 rules, files in  3 the tools  4 hand to Sync  5 press  6 commands to both
+ * 7 rules to one  8 end
  */
 export default function ExtrasClip({ step, tall }: { step: number; tall: boolean }) {
   const t = useWords();

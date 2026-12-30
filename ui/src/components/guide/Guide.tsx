@@ -3,7 +3,7 @@ import { ArrowLeft, MonitorDown, Pause, Play, RotateCcw, Star, X } from 'lucide-
 import { useT } from '../../i18n';
 import DialogShell from '../DialogShell';
 import { inApp } from '../../lib/embeddingApp';
-import { CHAPTERS, type Film } from './clips';
+import { CHAPTERS, HIGHLIGHTS, type Clip, type Film } from './clips';
 import { Stage } from './Stage';
 import StoryClip from './StoryClip';
 import { paced } from './story';
@@ -78,12 +78,22 @@ function Player({ id, film, onBack }: { id: string; film: Film; onBack: () => vo
   );
 }
 
-/** Every guide in one list; picking one plays it, in front of the darkened page. */
+/** What skillshare is good for, then every how-to; picking one plays it, in front of the darkened page. */
 export default function Guide({ onClose }: { onClose: () => void }) {
   const t = useT();
   const [playing, setPlaying] = useState<{ id: string; film: Film } | null>(null);
   const [last, setLast] = useState('');
   const back = () => setPlaying(null);
+  const open = ({ id, film }: Clip) => ({
+    autoFocus: id === last,
+    onClick: () => {
+      setLast(id);
+      setPlaying({ id, film });
+    },
+  });
+  const time = ({ id, film }: Clip) => (
+    <small>{length(paced(film.cues, film.says, linesOf(t, id, film)))}</small>
+  );
   return (
     <DialogShell
       open
@@ -121,26 +131,30 @@ export default function Guide({ onClose }: { onClose: () => void }) {
               </a>
             </div>
           </div>
+          <h3 className="ss-film-part">{t('guide.highlights')}</h3>
+          <div className="ss-highlights">
+            {HIGHLIGHTS.map(({ icon: Icon, ...clip }) => (
+              <button key={clip.id} type="button" {...open(clip)}>
+                <Icon size={20} />
+                <b>{t(`guide.clip.${clip.id}`)}</b>
+                <span>{t(`guide.why.${clip.id}`)}</span>
+                {time(clip)}
+              </button>
+            ))}
+          </div>
+          <h3 className="ss-film-part">{t('guide.howto')}</h3>
           <div className="ss-chapters">
             {CHAPTERS.map(({ name, icon: Icon, clips }) => (
               <section key={name}>
-                <h3>
+                <h4>
                   <Icon size={16} />
                   {t(name)}
-                </h3>
-                {clips.map(({ id, film }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    autoFocus={id === last}
-                    onClick={() => {
-                      setLast(id);
-                      setPlaying({ id, film });
-                    }}
-                  >
+                </h4>
+                {clips.map((clip) => (
+                  <button key={clip.id} type="button" {...open(clip)}>
                     <Play size={13} />
-                    <span>{t(`guide.clip.${id}`)}</span>
-                    <small>{length(paced(film.cues, film.says, linesOf(t, id, film)))}</small>
+                    <span>{t(`guide.clip.${clip.id}`)}</span>
+                    {time(clip)}
                   </button>
                 ))}
               </section>

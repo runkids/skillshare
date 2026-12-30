@@ -7,7 +7,6 @@ import { useWords } from './useWords';
 const TOOLS = [
   { target: 'claude', name: 'Claude', file: '.claude.json', wrote: '"github": { … }' },
   { target: 'codex', name: 'Codex', file: 'config.toml', wrote: '[mcp_servers.github]' },
-  { target: 'cursor', name: 'Cursor', file: 'mcp.json', wrote: '"github": { … }' },
 ];
 
 /*
@@ -23,8 +22,8 @@ export default function McpClip({ step, tall }: { step: number; tall: boolean })
     <World
       shot={shotAt(step, [
         [0, { at: [0, 30], zoom: tall ? 1.05 : 1.6 }],
-        [7, { at: tall ? [0, 190] : [310, 20], zoom: tall ? 0.94 : 1, lean: tall ? 0 : 8 }],
-        [9, { at: tall ? [24, 340] : [600, 0], zoom: tall ? 1.05 : 1.4 }],
+        [7, { at: tall ? [0, 150] : [310, 20], zoom: tall ? 0.94 : 1, lean: tall ? 0 : 8 }],
+        [9, { at: tall ? [24, 280] : [600, 0], zoom: tall ? 1.05 : 1.4 }],
       ])}
     >
       <Thing at={[0, 0]} className="ss-doc short">
