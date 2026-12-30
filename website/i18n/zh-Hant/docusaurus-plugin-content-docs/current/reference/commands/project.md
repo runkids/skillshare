@@ -37,7 +37,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard` 或 `prefixed`；空值代表沿用繼承值 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 重複指定以提供多個 glob pattern；會取代對應的清單；空值會清空清單 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agents 套用相同的取代規則；filters 需要 merge 或 copy 模式 |
-| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 新增或移除一個 skills pattern，其餘保持不變；可重複指定。新增已存在的 pattern 不會有任何變更，移除不存在的 pattern 只會顯示警告。Skills 必須已啟用，且為 merge 或 copy 模式 |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 新增或移除一個 skills pattern，其餘保持不變；可重複指定。新增已存在的 pattern 不會有任何變更，移除不存在的 pattern 只會顯示警告。移除最後一個 include pattern 後，會重新同步所有 skills。Skills 必須已啟用，且為 merge 或 copy 模式 |
 | `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agents 套用相同的規則 |
 | `--git-exclude`, `--no-git-exclude` | add, edit | 把 sync 放進資料夾的內容列入 Git 的 `info/exclude`，或停止列入；兩者都不指定時，由 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) 決定。請參閱[讓同步的檔案不出現在 git status 中](#git-exclude) |
 | `--scan DIR` | add | 一併新增根路徑中此資料夾底下的每個 Git checkout，設定相同；可重複指定多個資料夾。請參閱[工作區裡的 checkout](#scan) |

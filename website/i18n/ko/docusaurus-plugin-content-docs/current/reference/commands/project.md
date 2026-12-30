@@ -37,7 +37,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`, `standard`, `prefixed` 중 하나. 빈 값은 상속으로 돌아갑니다 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 여러 glob 패턴은 반복해서 지정합니다. 해당 목록을 교체하며, 빈 값은 목록을 지웁니다 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | agent에 대해 같은 교체 규칙을 적용합니다. 필터에는 merge 또는 copy mode가 필요합니다 |
-| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 스킬 패턴 하나를 추가하거나 제거하고 나머지는 그대로 둡니다. 여러 개는 반복해서 지정합니다. 이미 있는 패턴을 추가하면 아무것도 바뀌지 않고, 없는 패턴을 제거하면 경고만 표시합니다. 스킬이 켜져 있고 merge 또는 copy mode여야 합니다 |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 스킬 패턴 하나를 추가하거나 제거하고 나머지는 그대로 둡니다. 여러 개는 반복해서 지정합니다. 이미 있는 패턴을 추가하면 아무것도 바뀌지 않고, 없는 패턴을 제거하면 경고만 표시합니다. 마지막 include 패턴을 제거하면 다시 모든 스킬이 동기화됩니다. 스킬이 켜져 있고 merge 또는 copy mode여야 합니다 |
 | `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | agent에 대해 같은 규칙을 적용합니다 |
 | `--git-exclude`, `--no-git-exclude` | add, edit | sync가 폴더에 배치한 항목을 Git의 `info/exclude`에 나열하거나, 나열을 중단합니다. 둘 다 지정하지 않으면 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude)가 결정합니다. [sync한 파일을 git status에서 제외하기](#git-exclude) 참고 |
 | `--scan DIR` | add | 루트 안의 이 폴더 아래에 있는 각 Git checkout도 같은 설정으로 추가합니다. 여러 폴더는 반복해서 지정합니다. [워크스페이스의 checkout](#scan) 참고 |

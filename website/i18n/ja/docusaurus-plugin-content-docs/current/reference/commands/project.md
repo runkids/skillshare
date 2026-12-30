@@ -37,7 +37,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard`、`prefixed` のいずれか。空の値で継承に戻します |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 繰り返して複数の glob パターンを指定します。対応するリストを置き換え、空の値で解除します |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 用で、置き換えの扱いは同じです。フィルタには merge または copy モードが必要です |
-| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | スキルのパターンを 1 つ追加または削除し、ほかのパターンはそのまま残します。複数指定するには繰り返します。すでにあるパターンを追加しても何も変わらず、存在しないパターンの削除は警告だけです。スキルが有効で、merge または copy モードである必要があります |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | スキルのパターンを 1 つ追加または削除し、ほかのパターンはそのまま残します。複数指定するには繰り返します。すでにあるパターンを追加しても何も変わらず、存在しないパターンの削除は警告だけです。最後の include パターンを削除すると、すべてのスキルが再び同期されます。スキルが有効で、merge または copy モードである必要があります |
 | `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agent 用で、動作は同じです |
 | `--git-exclude`, `--no-git-exclude` | add, edit | sync がフォルダーに配置したものを Git の `info/exclude` に載せる、または載せるのをやめます。どちらも指定しない場合は [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) に従います。[sync したファイルを git status に出さない](#git-exclude)を参照してください |
 | `--scan DIR` | add | ルート内のこのフォルダー以下にある各 Git checkout も同じ設定で追加します。複数のフォルダーは繰り返し指定します。[ワークスペース内の checkout](#scan) を参照してください |

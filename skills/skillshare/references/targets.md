@@ -226,7 +226,7 @@ multiple patterns, use an empty value to clear. To change single patterns and ke
 `--add-include` / `--add-exclude` / `--remove-include` / `--remove-exclude` (skills) or
 `--add-agent-include` and so on (agents), as with `target`: edit only, never together with the
 replacing flag for the same list, and only while that resource is on and not in symlink mode
-(they never turn it on). `--skills` / `--no-skills` and
+(they never turn it on). Removing the last include pattern syncs every skill again. `--skills` / `--no-skills` and
 `--agents` / `--no-agents` toggle resources. Any resource setting turns on that resource
 when it is omitted from the project. Enabling an existing resource keeps its settings.
 `--skills-mode` / `--agents-mode` accept merge, symlink or copy; an empty value inherits.

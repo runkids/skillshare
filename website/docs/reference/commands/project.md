@@ -38,7 +38,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`, `standard`, or `prefixed`; empty value inherits |
 | `--skills-include P`, `--skills-exclude P` | add, edit | Repeat for multiple glob patterns; replaces the corresponding list; empty value clears it |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Same replacement semantics for agents; filters require merge or copy mode |
-| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | Add or remove one skills pattern and keep the others; repeat for more. An added pattern that is already there changes nothing; removing one that is not there only warns. Skills must be on and in merge or copy mode |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | Add or remove one skills pattern and keep the others; repeat for more. An added pattern that is already there changes nothing; removing one that is not there only warns. Once the last include pattern is gone, every skill syncs again. Skills must be on and in merge or copy mode |
 | `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | The same for agents |
 | `--git-exclude`, `--no-git-exclude` | add, edit | List what sync delivers into the folder in its Git `info/exclude`, or stop; without either, [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) decides. See [keep synced files out of git status](#git-exclude) |
 | `--scan DIR` | add | Also add each Git checkout below this folder of the root, with the same settings; repeat for more folders. See [checkouts in a workspace](#scan) |

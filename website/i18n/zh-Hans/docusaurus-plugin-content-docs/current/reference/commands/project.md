@@ -37,7 +37,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard` 或 `prefixed`；空值表示继承 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 重复使用以指定多个 glob 模式；替换对应的列表；空值会清空列表 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 使用相同的替换规则；过滤器需要 merge 或 copy 模式 |
-| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 添加或移除一个技能模式，保留其余模式；可重复指定。添加已有的模式不会改变任何内容，移除不存在的模式只会警告。技能必须已启用，并使用 merge 或 copy 模式 |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 添加或移除一个技能模式，保留其余模式；可重复指定。添加已有的模式不会改变任何内容，移除不存在的模式只会警告。移除最后一个 include 模式后，会重新同步所有技能。技能必须已启用，并使用 merge 或 copy 模式 |
 | `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agent 使用相同的规则 |
 | `--git-exclude`, `--no-git-exclude` | add, edit | 把 sync 放进文件夹的内容列入 Git 的 `info/exclude`，或停止列入；两者都不指定时，由 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) 决定。参见[让同步的文件不出现在 git status 中](#git-exclude) |
 | `--scan DIR` | add | 同时添加根路径中此文件夹下的每个 Git checkout，设置相同；可重复指定多个文件夹。参见[工作区中的 checkout](#scan) |
