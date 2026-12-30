@@ -39,8 +39,9 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
   /** Why the run failed, or one line per failed entry. An entry may be missing from `entries`, which lists absent ones only. */
   const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
   const warnings = (result?.warnings ?? []).join('\n');
-  const installedRepos = result?.installedRepos ?? 0;
-  const installed = result?.installed ?? 0;
+  const restored = result?.restoredRepos ?? 0;
+  const installedRepos = (result?.installedRepos ?? 0) - restored;
+  const installed = (result?.installed ?? 0) - restored;
   const moved = result?.moved ?? 0;
   const repos = entries.filter((e) => e.tracked).length;
   /** What a finished run did: "Installed 1 tracked repo (12 skills), 1 failed". */
@@ -50,9 +51,10 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
         items: counts(
           installedRepos,
           installed - installedRepos,
-          installedRepos > 0 ? repoSkills : undefined,
+          installedRepos > 0 && !restored ? repoSkills : undefined,
         ),
       }),
+    restored > 0 && t('install.fromConfig.restored', { items: counts(restored, 0) }),
     moved > 0 && t('install.fromConfig.moved', { count: moved }),
     failed.size > 0 && t('install.fromConfig.failed', { count: failed.size }),
   ]
@@ -67,6 +69,13 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
     setError(null);
     try {
       const r = await api.installFromConfig(kind);
+      if (r.restoredRepos) {
+        setSnapshot((rows) =>
+          rows.map((row) =>
+            row.missingGit && !r.failed.includes(row.name) ? { ...row, missingGit: false } : row,
+          ),
+        );
+      }
       setResult(r);
       setPhase('done');
       void invalidate(queryClient, 'configInstalled');
@@ -100,6 +109,7 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
     warnings,
     summary,
     contents,
+    restoredOnly: restored > 0 && installed === 0 && moved === 0,
     error,
     run,
     dismiss,
