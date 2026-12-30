@@ -74,8 +74,6 @@ targets:
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source 디렉터리 (skill을 편집하는 곳)
-source: ~/.config/skillshare/skills
 
 # skills source 바로 아래의 디렉터리 링크 따라가기 (opt-in)
 # follow_source_links: true
@@ -120,11 +118,10 @@ skills:
 # commit/push/pull 대상 디렉터리 (skills 기본값, agents, extras, root)
 # git_root: skills
 
-# Custom agents source (옵션, 기본 위치를 재정의)
-agents_source: ~/my-agents
-
-# Custom extras source (옵션, 기본 위치를 재정의)
-extras_source: ~/my-extras
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # 동기화할 non-skill 리소스
 extras:
@@ -666,20 +663,23 @@ skills:
 v0.16.2부터 설치된 skill 항목이 `config.yaml`에서 별도 파일로 이동했습니다. 현재 버전에서는 모든 설치 메타데이터가 `skills/` 디렉터리 내부의 중앙화된 `.metadata.json`에 저장됩니다. 이전 형식(`registry.yaml`, skill별 `.skillshare-meta.json`)에서의 마이그레이션은 처음 실행 시 자동으로 이루어집니다.
 :::
 
-### `agents_source` {#agents-source}
+### `sources.agents` {#agents-source}
 
 Agent를 위한 Custom source 디렉터리. 기본값인 `~/.config/skillshare/agents/`를 재정의합니다.
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
 설정하면, 모든 agent가 기본값 대신 이 디렉터리에서 읽힙니다. `~` 확장을 지원합니다.
 
 Default: `~/.config/skillshare/agents/` (자동 감지되므로, custom 위치를 원하지 않는 한 명시적으로 설정할 필요 없음).
 
-:::note Global mode only
-Project mode는 항상 `.skillshare/agents/`를 사용하며 `agents_source`를 지원하지 않습니다.
+:::note
+전역 설정에서 기본 경로 `~/.config/skillshare/agents/`를 바꾸려면 `config.yaml`의 `sources.agents`를 수정하세요. 이 값은 `agents_source`보다 우선합니다. 프로젝트의 기본 경로는 `.skillshare/agents/`입니다. `.skillshare/config.yaml`의 `sources.agents`로 변경할 수 있습니다.
+
+전역 모드에서 `sources` 설정이 이전 키보다 우선하면 `skillshare doctor`가 경고합니다. 중첩된 값을 수정하고 중복 키를 삭제하세요. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`.
 :::
 
 Agent 파일 형식, Sync 동작, 지원되는 Target에 대한 자세한 내용은 [Agents](/docs/understand/agents)를 참고하세요.

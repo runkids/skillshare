@@ -122,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # Tùy chọn; mặc định là <thư mục cha của source>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -308,7 +309,7 @@ Agent là một loại tài nguyên riêng, khác với skill. Chúng nằm tron
 .skillshare/agents/               # Chế độ dự án
 ```
 
-Source agent được tạo bởi lệnh đầu tiên thêm một agent, không phải bởi `skillshare init`. Bạn có thể ghi đè vị trí toàn cục bằng trường cấu hình `agents_source`; chế độ dự án luôn dùng `.skillshare/agents/`.
+Thư mục được tạo khi bạn thêm agent đầu tiên. Để đổi thư mục mặc định `~/.config/skillshare/agents/`, hãy sửa `sources.agents` trong `config.yaml` toàn cục. Giá trị này được ưu tiên hơn `agents_source`. Dự án mặc định dùng `.skillshare/agents/`. Bạn có thể đổi bằng `sources.agents` trong `.skillshare/config.yaml`.
 
 ### Định dạng file agent {#agent-file-format}
 

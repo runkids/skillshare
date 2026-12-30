@@ -429,6 +429,8 @@ Next
 
 全域模式會警告 `config.yaml` 中無法辨識的鍵。例如，請將 `targets.claude.skills.excludes` 改成 `targets.claude.skills.exclude`。拼錯的鍵不會生效，同步時仍可能複製或連結原本要排除的技能。JSON 檢查項目為 `config_unknown_keys`。
 
+在全域模式下，如果 `sources` 覆蓋舊欄位，`skillshare doctor` 會發出警告。請更新巢狀設定值並移除多餘的舊欄位。 `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
+
 在 CI pipelines 與自動化中使用 `--json` 取得機器可讀輸出：
 
 ```bash

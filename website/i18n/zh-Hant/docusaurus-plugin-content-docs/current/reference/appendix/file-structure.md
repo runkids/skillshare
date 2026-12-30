@@ -122,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # 選用；預設為 <source 上層目錄>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -308,7 +309,7 @@ Agents 是與 skills 不同的另一種資源類型。它們存放在一個相�
 .skillshare/agents/               # Project mode
 ```
 
-Agent source 會由第一個新增 agent 的指令建立，而非 `skillshare init`。你可以透過 `agents_source` 設定欄位覆寫 global 模式下的位置；project mode 一律使用 `.skillshare/agents/`。
+第一次新增 agent 時會建立目錄。 要變更預設目錄 `~/.config/skillshare/agents/`，請修改全域 `config.yaml` 裡的 `sources.agents`。這個值優先於 `agents_source`。 專案預設使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
 
 ### Agent 檔案格式
 

@@ -67,6 +67,8 @@ sources:
   agents: ~/my-agents
 ```
 
+In global mode, `skillshare doctor` warns when a setting in `sources` overrides a legacy key. Update the nested value and remove the redundant key. (`sources.agents` → `agents_source`)
+
 Project mode uses `.skillshare/agents/` by default (customizable via `sources.agents` in `.skillshare/config.yaml`) and does not support the legacy top-level `agents_source` key.
 
 See [Configuration — sources.agents](/docs/reference/targets/configuration#agents-source) for details.

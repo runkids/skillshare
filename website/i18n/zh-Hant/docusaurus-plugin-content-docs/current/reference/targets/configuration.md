@@ -74,8 +74,6 @@ targets:
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source 目錄（你編輯 Skill 的地方）
-source: ~/.config/skillshare/skills
 
 # 跟進 skills source 第一層的目錄連結（需自行啟用）
 # follow_source_links: true
@@ -120,11 +118,10 @@ skills:
 # commit/push/pull 使用的目錄（預設 skills，還有 agents、extras、root）
 # git_root: skills
 
-# 自訂 Agent Source（選用，覆寫預設位置）
-agents_source: ~/my-agents
-
-# 自訂 Extras Source（選用，覆寫預設位置）
-extras_source: ~/my-extras
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # 要同步的非 Skill 資源
 extras:
@@ -661,20 +658,23 @@ skills:
 從 v0.16.2 開始，已安裝 Skill 的項目從 `config.yaml` 遷移到一個獨立的檔案。在目前版本中，所有安裝中繼資料都集中儲存在 `skills/` 目錄下的 `.metadata.json` 中。從舊格式（`registry.yaml`、各 Skill 各自的 `.skillshare-meta.json`）遷移會在第一次執行時自動進行。
 :::
 
-### `agents_source` {#agents-source}
+### `sources.agents` {#agents-source}
 
 Agent 的自訂 Source 目錄。覆寫預設的 `~/.config/skillshare/agents/`。
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
 設定後，所有 Agent 都會從這個目錄讀取，而非預設位置。支援 `~` 展開。
 
 預設值：`~/.config/skillshare/agents/`（自動偵測，除非你想要自訂位置，否則不需要明確設定）。
 
-:::note 僅限 Global mode
-Project mode 一律使用 `.skillshare/agents/`，不支援 `agents_source`。
+:::note
+要變更預設目錄 `~/.config/skillshare/agents/`，請修改全域 `config.yaml` 裡的 `sources.agents`。這個值優先於 `agents_source`。 專案預設使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
+
+在全域模式下，如果 `sources` 覆蓋舊欄位，`skillshare doctor` 會發出警告。請更新巢狀設定值並移除多餘的舊欄位。 `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`.
 :::
 
 Agent 檔案格式、同步行為與支援的 Target 詳情，請參閱 [Agents](/docs/understand/agents)。

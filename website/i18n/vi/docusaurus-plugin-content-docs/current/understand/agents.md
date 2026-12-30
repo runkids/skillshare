@@ -17,7 +17,7 @@ Một số AI CLI (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, J
 |---|---|---|
 | **Hình dạng** | Thư mục chứa `SKILL.md` + file tùy chọn | Một file `.md` duy nhất |
 | **Phân giải tên** | Trường `name` trong frontmatter của `SKILL.md` | Tên file (ví dụ `tutor.md` = "tutor"), trường `name` trong frontmatter tùy chọn ghi đè |
-| **Thư mục source** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/` (tùy chỉnh qua `agents_source`) |
+| **Thư mục source** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/` (tùy chỉnh qua `sources.agents`) |
 | **Source dự án** | `.skillshare/skills/` | `.skillshare/agents/` |
 | **File bỏ qua** | `.skillignore` | `.agentignore` |
 | **Đơn vị sync** | Symlink thư mục (merge), symlink toàn bộ thư mục (symlink), sao chép thư mục (copy) | Symlink file (merge), symlink toàn bộ thư mục (symlink), sao chép file (copy) |
@@ -60,15 +60,18 @@ Một số AI CLI (Claude Code, Cursor, OpenCode, Augment, Copilot CLI, Droid, J
 
 ### Thư mục source tùy chỉnh
 
-Ở chế độ toàn cục, source agent mặc định là `~/.config/skillshare/agents/`. Để dùng vị trí tùy chỉnh, đặt `agents_source` trong `config.yaml`:
+Ở chế độ toàn cục, source agent mặc định là `~/.config/skillshare/agents/`. Để dùng vị trí tùy chỉnh, đặt `sources.agents` trong `config.yaml`:
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
-Chế độ dự án luôn dùng `.skillshare/agents/` và không hỗ trợ `agents_source`.
+Ở chế độ toàn cục, `skillshare doctor` cảnh báo khi `sources` ghi đè khóa cũ. Hãy cập nhật giá trị trong `sources` rồi xóa khóa thừa. (`sources.agents` → `agents_source`)
 
-Xem [Cấu hình — agents_source](/docs/reference/targets/configuration#agents-source) để biết chi tiết.
+Dự án mặc định dùng `.skillshare/agents/`. Bạn có thể đổi bằng `sources.agents` trong `.skillshare/config.yaml`.
+
+Xem [Cấu hình — sources.agents](/docs/reference/targets/configuration#agents-source) để biết chi tiết.
 
 ---
 
@@ -135,7 +138,7 @@ Việc sync agent hỗ trợ cả ba chế độ, giống như skill:
 | **symlink** | Toàn bộ thư mục agent được symlink. |
 | **copy** | File agent được sao chép thành file thật. Các bản sao được theo dõi trong `.skillshare-manifest.json`, nên việc dọn dẹp mục mồ côi chỉ gỡ bỏ các bản sao skillshare đã ghi và bạn chưa sửa; file agent của riêng bạn trong target, và liên kết tới file ở nơi khác, được giữ lại. |
 
-Khi file của riêng bạn, hoặc một liên kết dẫn ra ngoài source agent, đã có tên của một agent, sync giữ lại nó và báo cáo là `kept local agents`. `skillshare sync agents --force` thay thế nó. Ở chế độ symlink, liên kết tới một thư mục agent khác được giữ nguyên theo cách tương tự và báo cáo là `kept the agents folder as it is`. Liên kết mà file của nó đã mất sẽ bị thay thế. Nếu source agent chuyển sang thư mục mới, chẳng hạn qua `agents_source`, và thư mục cũ vẫn còn, các liên kết vào thư mục cũ cũng được tính là của riêng bạn, nên hãy chạy `sync agents --force` một lần. [Extension](#extensions) thì khác: khi nó chuyển đổi một agent, nó ghi đè bất cứ thứ gì có tên đầu ra của nó.
+Khi file của riêng bạn, hoặc một liên kết dẫn ra ngoài source agent, đã có tên của một agent, sync giữ lại nó và báo cáo là `kept local agents`. `skillshare sync agents --force` thay thế nó. Ở chế độ symlink, liên kết tới một thư mục agent khác được giữ nguyên theo cách tương tự và báo cáo là `kept the agents folder as it is`. Liên kết mà file của nó đã mất sẽ bị thay thế. Nếu source agent chuyển sang thư mục mới, chẳng hạn qua `sources.agents`, và thư mục cũ vẫn còn, các liên kết vào thư mục cũ cũng được tính là của riêng bạn, nên hãy chạy `sync agents --force` một lần. [Extension](#extensions) thì khác: khi nó chuyển đổi một agent, nó ghi đè bất cứ thứ gì có tên đầu ra của nó.
 
 ```bash
 # Sync skill, agent, extras, MCP và hooks

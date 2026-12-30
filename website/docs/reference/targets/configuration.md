@@ -75,8 +75,6 @@ Or simply re-run `skillshare init --force` (global) or `skillshare init -p --for
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source directory (where you edit skills)
-source: ~/.config/skillshare/skills
 
 # Follow directory links directly under the skills source (opt-in)
 # follow_source_links: true
@@ -685,8 +683,10 @@ When set, all agents are read from this directory instead of the default. Suppor
 
 Default: `~/.config/skillshare/agents/` (auto-detected, no need to set explicitly unless you want a custom location).
 
-:::note Precedence with legacy `agents_source`
-Configs created by `skillshare init` write `sources.agents`. The legacy top-level `agents_source` field is still accepted when `sources.agents` is unset, but `sources.agents` always takes precedence when both are present. The same applies to `sources.skills` over `source` and `sources.extras` over `extras_source`.
+:::note
+Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
+
+Configs created by `skillshare init` write `sources.agents`. The legacy top-level `agents_source` field is still accepted when `sources.agents` is unset, but `sources.agents` always takes precedence when both are present. The same applies to `sources.skills` over `source` and `sources.extras` over `extras_source`. In global mode, `skillshare doctor` warns when a setting in `sources` overrides a legacy key. Update the nested value and remove the redundant key.
 :::
 
 See [Agents](/docs/understand/agents) for details on agent file format, sync behavior, and supported targets.

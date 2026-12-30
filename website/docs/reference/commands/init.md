@@ -79,7 +79,7 @@ When any AI CLI is detected, `init` automatically recommends the **universal** t
 :::
 
 :::tip Agents source path
-The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Update `sources.agents` in `config.yaml` to change the location (legacy top-level `agents_source` is ignored when `sources.agents` is set). Project mode always uses `agents/` inside the project directory and does not honor `sources.agents` or `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync agents` (or `skillshare sync --all`).
+Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it. [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync agents` (or `skillshare sync --all`).
 :::
 
 ## Project Mode
