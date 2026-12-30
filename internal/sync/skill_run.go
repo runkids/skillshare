@@ -166,7 +166,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 				}
 				// Copying reads the source, so a skill it cannot read fails here too.
 				_, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns)
-				if isLinkError(err) {
+				if IsLinkError(err) {
 					links = append(links, linkWarning(resolved.TargetName, err))
 					continue
 				}

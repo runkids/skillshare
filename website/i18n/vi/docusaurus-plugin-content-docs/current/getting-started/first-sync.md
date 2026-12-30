@@ -167,7 +167,7 @@ Xem [Chế độ sync](/docs/understand/sync-modes) để biết ma trận quy�
 
 ## Biến thể: restore trên máy khác
 
-Bạn đã dùng skillshare ở nơi khác và có repo skill cá nhân trên GitHub. Trên laptop, devcontainer hoặc VM mới, bốn lệnh restore mọi thứ — không lời nhắc, không lựa chọn, chạy lại vẫn an toàn (idempotent):
+Bạn đã dùng skillshare ở nơi khác và có repo skill cá nhân trên GitHub. Trên laptop, devcontainer hoặc VM mới, bốn lệnh đưa skill của bạn trở lại — không lời nhắc, không lựa chọn, chạy lại vẫn an toàn (idempotent):
 
 ```bash
 # 1. Cài đặt CLI (Homebrew hoặc curl|sh — giống Bước 1 ở trên)
@@ -188,6 +188,8 @@ skillshare sync
 ```
 
 `--no-skill` bỏ qua skill tích hợp sẵn; thêm sau bằng `skillshare upgrade --skill` nếu bạn muốn có nó trên máy này.
+
+`config.yaml` không nằm trong repo, nên máy này bắt đầu với các công cụ mà `init` phát hiện và không có bộ lọc `include` / `exclude` nào. Xem [Target và bộ lọc trên máy mới](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
 ---
 

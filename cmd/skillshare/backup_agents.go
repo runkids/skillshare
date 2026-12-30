@@ -17,7 +17,7 @@ import (
 // Agent backups use "<target>-agents" as the backup entry name.
 // In project mode, backups are stored under <project-dir>/backups/.
 func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error {
-	backupDir, targets, err := resolveAgentBackupContext(mode, cwd, targetName)
+	backupDir, targets, err := resolveAgentBackupContext(mode, cwd, &targetName)
 	if err != nil {
 		return err
 	}
@@ -87,16 +87,16 @@ func restoreAgentBackup(mode runMode, cwd, targetName string, o restoreOptions) 
 	var backupDir string
 	var targets []agentTarget
 	var err error
-	entry := backup.AgentsEntry(targetName)
-	ownName := true // project backups hold agents only
+	var globalTargets map[string]config.TargetConfig
 	if mode == modeProject {
-		backupDir, targets, err = resolveProjectAgentBackupContext(cwd, "")
+		backupDir, targets, err = resolveProjectAgentBackupContext(cwd, &targetName)
 	} else {
 		cfg, loadErr := config.Load()
 		if loadErr != nil {
 			return loadErr
 		}
-		ownName = !backupNameShared(entry, cfg.Targets)
+		targetName = config.ResolveTargetKey(cfg.Targets, targetName)
+		globalTargets = cfg.Targets
 		backupDir, targets, err = resolveGlobalAgentBackupContextFromCfg(cfg)
 	}
 	if err != nil {
@@ -113,6 +113,8 @@ func restoreAgentBackup(mode runMode, cwd, targetName string, o restoreOptions) 
 	if agentPath == "" {
 		return fmt.Errorf("target '%s' has no agent path configured", targetName)
 	}
+	entry := backup.AgentsEntry(targetName)
+	ownName := mode == modeProject || !backupNameShared(entry, globalTargets)
 	return restoreEntry(backupDir, entry, agentPath, ownName, o)
 }
 
@@ -125,26 +127,23 @@ type agentTarget struct {
 
 // resolveAgentBackupContext returns the backup directory and agent-capable targets
 // for the given mode.
-func resolveAgentBackupContext(mode runMode, cwd, targetName string) (string, []agentTarget, error) {
+func resolveAgentBackupContext(mode runMode, cwd string, targetName *string) (string, []agentTarget, error) {
 	if mode == modeProject {
 		return resolveProjectAgentBackupContext(cwd, targetName)
 	}
-	return resolveGlobalAgentBackupContext(targetName)
-}
 
-func resolveGlobalAgentBackupContext(targetName string) (string, []agentTarget, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return "", nil, err
 	}
-	if _, ok := cfg.Targets[targetName]; targetName != "" && !ok {
-		return "", nil, fmt.Errorf("target '%s' not found", targetName)
+	*targetName = config.ResolveTargetKey(cfg.Targets, *targetName)
+	if _, ok := cfg.Targets[*targetName]; *targetName != "" && !ok {
+		return "", nil, fmt.Errorf("target '%s' not found", *targetName)
 	}
 	return resolveGlobalAgentBackupContextFromCfg(cfg)
 }
 
-// resolveGlobalAgentBackupContextFromCfg is like resolveGlobalAgentBackupContext
-// but accepts an already-loaded config to avoid redundant config.Load() calls.
+// resolveGlobalAgentBackupContextFromCfg reuses the already-loaded config.
 func resolveGlobalAgentBackupContextFromCfg(cfg *config.Config) (string, []agentTarget, error) {
 	builtinAgents := config.DefaultAgentTargets()
 	var targets []agentTarget
@@ -158,16 +157,17 @@ func resolveGlobalAgentBackupContextFromCfg(cfg *config.Config) (string, []agent
 	return backup.BackupDir(), targets, nil
 }
 
-func resolveProjectAgentBackupContext(cwd, targetName string) (string, []agentTarget, error) {
+func resolveProjectAgentBackupContext(cwd string, targetName *string) (string, []agentTarget, error) {
 	projCfg, err := config.LoadProject(cwd)
 	if err != nil {
 		return "", nil, fmt.Errorf("cannot load project config: %w", err)
 	}
 
-	if targetName != "" && !slices.ContainsFunc(projCfg.Targets, func(entry config.ProjectTargetEntry) bool {
-		return entry.Name == targetName
+	*targetName = projCfg.ResolveTargetKey(*targetName)
+	if *targetName != "" && !slices.ContainsFunc(projCfg.Targets, func(entry config.ProjectTargetEntry) bool {
+		return entry.Name == *targetName
 	}) {
-		return "", nil, fmt.Errorf("target '%s' not found", targetName)
+		return "", nil, fmt.Errorf("target '%s' not found", *targetName)
 	}
 
 	builtinAgents := config.ProjectAgentTargets()

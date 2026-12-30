@@ -107,7 +107,7 @@ Folders under `replaced-by-init/<tool>/` are the exception: [`init`](./init.md) 
 
 A skill you keep in a source folder named `agents` is trashed among the agents. `restore` refuses it as well; copy it back from the trash folder by hand.
 
-Restore also brings back what the install recorded: a skill, tracked repo or agent installed from GitHub or another remote keeps its source, so `update` and `check` still work. Items trashed by an older version come back as local.
+Restore also brings back what the install recorded: a skill, tracked repo or agent installed from GitHub or another remote keeps its source, so `update` and `check` still work. Items trashed by an older version come back as local. A skill that comes from a [CLI's install command](./install.md#cli-skills) may need the command approved again at the next `update`.
 
 A trashed [source link](../targets/configuration.md#follow_source_links) is listed as `link → <target>` and restored as a link (or junction) again, never as a copy of its target. A skill trashed from behind a followed link (`_dev-skills/foo`) is restored into the real checkout when `follow_source_links` is on; the restore fails and keeps the trash entry when the setting is off or a nested link below the checkout leads elsewhere.
 

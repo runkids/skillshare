@@ -56,6 +56,7 @@ result=$(skillshare check --json)
 7. **Skill 層級的 `targets` 驗證** — 對 SKILL.md `targets` frontmatter 欄位中未知的 target 名稱發出警告
 8. **上游新增的 skills** — 列出自你上次安裝或更新後才加進來源儲存庫的 skills（參見[上游新增的 Skills](#new-skills-upstream)）
 9. **HTTPS 封存檔 skills** — 每個記錄的 URL 只下載一次，並將每個 skill 安裝時的檔案與其成員現在的檔案比對；重新打包的封存檔或其他成員的變更不會回報，封存檔中已不存在的成員視為錯誤；`check <name> --diff` 列出變更的檔案，不含逐行差異。從含查詢參數的 URL 安裝的技能沒有記錄的 URL，不會被檢查
+10. **CLI 附帶的 skill** — 不檢查，因為只有 [`update`](./update.md#cli-skills) 會執行指令；該列會顯示是哪個指令
 
 與 `update` 不同，`check` 絕不會修改任何檔案。
 

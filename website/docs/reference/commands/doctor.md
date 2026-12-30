@@ -129,6 +129,7 @@ Version
 | Lockfile | Project mode, shown only when `.skillshare/skills.lock.json` cannot be read, such as after a merge conflict. This is an error. In `--json` the check is `lockfile` |
 | Source logins | Project mode, shown only when a source URL in `config.yaml` or `.skillshare/skills.lock.json` holds a login, as releases up to v0.38.10 wrote it. A warning that names the entries: take the login out of the URL in each file, and revoke a password or token that was committed. In `--json` the check is `source_logins` |
 | Agents | Project mode, shown only on a problem: an error when `.skillshare/agents.lock.json` cannot be read, and a warning for a tracked agent repo that `.skillshare/agents/.gitignore` names but `config.yaml` does not, when it is not installed here. In `--json` the check is `project_agents` |
+| Hermes | Project mode with a `hermes` target at `.hermes/skills`, shown only on a problem: a warning when the project folder does not hold `.git`, when Hermes has `skills.project_discovery` off, or when the project is not in Hermes's `skills.trusted_project_dirs`. In each case Hermes does not load the project's skills from that folder. In `--json` the check is `hermes_project_skills` |
 | Links | System can create symlinks |
 | Git | Repository status and remote configuration of the folder [`git_root`](./commit.md#git-root-scope) selects. Warns about what `commit` and `push` refuse: a `git_root` that is not a valid scope, a repository in another folder, and a subfolder with its own `.git` that is neither ignored nor a submodule |
 
@@ -225,6 +226,13 @@ Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md)
 ```
 
 Resolution: stop tracking the file (`git rm --cached`) if it should not be committed, or keep it and accept that its changes show in `git status`.
+
+**`hermes_project_skills`** — runs in project mode when the project has a `hermes` target with skills on. [Hermes](../targets/supported-targets.md#hermes) loads a project's skills only from the folder that holds `.git`, and only once that folder is trusted, so a sync that reports `linked` can leave Hermes with nothing. The check reads `config.yaml` in Hermes's home folder (`HERMES_HOME`, or `~/.hermes`). A project folder without `.git` always warns. The other two warnings say nothing where skillshare cannot tell what Hermes reads: when that folder is missing or the file cannot be read, when a Hermes profile other than `default` is active or `HERMES_DATA_DIR_SUFFIX` is set, on Windows without `HERMES_HOME`, and when the trusted list holds a relative path. The whole check is skipped when the target has its own skills path and when the project is your home folder.
+
+```text
+! hermes: this project is not in skills.trusted_project_dirs of ~/.hermes/config.yaml, so Hermes does not load its skills
+  suggestion: Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).
+```
 
 ### Version
 
@@ -434,6 +442,8 @@ A uv, pipx or pip install gets its installer's command as its Next line, such as
 ## JSON Output
 
 In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The JSON check is `config_unknown_keys`.
+
+In global mode, `skillshare doctor` warns when a setting in `sources` overrides a legacy key. Update the nested value and remove the redundant key. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
 
 Use `--json` for machine-readable output in CI pipelines and automation:
 

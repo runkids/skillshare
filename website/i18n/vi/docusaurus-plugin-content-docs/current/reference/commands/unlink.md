@@ -47,6 +47,8 @@ $ skillshare unlink my-skill
 | `<name> is not a link` | Mục đó là thư mục hoặc file thông thường; hãy dùng [`uninstall`](./uninstall.md) |
 | `"<name>" is not a first-level name` | Tên chứa dấu phân cách đường dẫn hoặc là `.` / `..` |
 
+Trong dự án, khi gỡ liên kết, quy tắc `.gitignore` được quản lý cũng bị xóa trừ khi cấu hình vẫn khai báo skill hoặc kho được theo dõi cùng tên. Khôi phục liên kết sẽ thêm lại quy tắc.
+
 ## Tùy chọn {#options}
 
 | Flag | Mô tả |

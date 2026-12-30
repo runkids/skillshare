@@ -6,6 +6,10 @@ export interface UpdateResultItem {
   isRepo: boolean;
   auditRiskScore?: number;
   auditRiskLabel?: string;
+  /** `command.failed`, `.missing`, `.timeout`, `.no_skill` or `.not_approved`, for a skill a CLI's command updates. */
+  code?: string;
+  /** The end of what the command printed. */
+  output?: string;
 }
 
 export interface UpdateStreamSummary {

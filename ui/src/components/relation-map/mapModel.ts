@@ -1,3 +1,4 @@
+import { targetDisplay } from '../../lib/targetDisplay';
 import type {
   AvailableTarget,
   Extra,
@@ -151,7 +152,7 @@ export function relationMap(input: MapInput): RelationMap {
     const client = accounts[tg.name] ? tg.name : mcpClient(tg.name);
     add({
       id: tg.name,
-      name: tg.name,
+      name: targetDisplay(tg.name),
       path: shortenHome(tg.configDir || tg.path),
       type: tg.agent ? 'account' : 'target',
       targets: [tg],
@@ -173,7 +174,7 @@ export function relationMap(input: MapInput): RelationMap {
       : [
           add({
             id: name,
-            name,
+            name: targetDisplay(name),
             path: shortenHome(input.mcpPaths?.[name] ?? ''),
             type: 'other',
             targets: [],

@@ -74,7 +74,7 @@ skillshare push --pull
 - **Tự động sync khi đăng nhập**: Thêm `skillshare pull && skillshare sync` vào hồ sơ shell của bạn (`.bashrc` / `.zshrc`)
 - **Giải quyết xung đột**: `pull` merge các commit từ cả hai máy và tự giải quyết các xung đột `.metadata.json`. Nếu cả hai máy sửa cùng một file skill, `pull` dừng lại, hoàn tác merge, và nêu tên file — hãy giải quyết bằng git trong thư mục source
 - **Không có Git lưu trữ**: Giữ repository trên một trong các máy của bạn và tiếp cận nó qua SSH, và cập nhật một máy khác bằng `ssh <host> skillshare pull`. Xem [Máy trên mạng riêng](/docs/how-to/sharing/private-network)
-- **Sync chọn lọc**: Dùng các bộ lọc `include` / `exclude` theo từng target trong `config.yaml` để kiểm soát skill nào sync tới từng máy
+- **Sync chọn lọc**: Dùng các bộ lọc `include` / `exclude` theo từng target trong `config.yaml` để kiểm soát skill nào mỗi công cụ nhận được. `config.yaml` không được push, nên hãy đặt chúng trên mỗi máy cần đến. Xem [Target và bộ lọc trên máy mới](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)
 - **Plugin, MCP và hook**: Chúng nằm trong `config.yaml`, mà `push` / `pull` không bao giờ mang theo. Xem [Plugin, MCP và hook](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks)
 
 ## Liên quan
