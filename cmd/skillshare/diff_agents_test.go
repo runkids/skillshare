@@ -297,3 +297,42 @@ func TestRenderGroupedDiffs_CountsEmptyAndUnreadableSourceFolders(t *testing.T) 
 		t.Errorf("got:\n%s", out)
 	}
 }
+
+func TestRenderGroupedDiffs_AgentPatchAndStat(t *testing.T) {
+	srcDir, targetDir := t.TempDir(), t.TempDir()
+	nestedDir := filepath.Join(srcDir, "team")
+	if err := os.MkdirAll(nestedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srcFile := filepath.Join(nestedDir, "guide.md")
+	if err := os.WriteFile(srcFile, []byte("# Guide\nsource line\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "team__guide.md", AbsPath: srcFile, RelPath: "team/guide.md"}}
+	ac := config.ResourceTargetConfig{Mode: "copy"}
+	if _, err := sync.SyncAgents(agents, srcDir, targetDir, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(targetDir, "team__guide.md"), []byte("# Guide\ntarget line\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	r := computeAgentDiff("claude", targetDir, srcDir, "", ac, agents)
+	if len(r.items) != 1 || r.items[0].action != "modify" {
+		t.Fatalf("expected 1 modified agent item, got %+v", r.items)
+	}
+
+	out := captureStdout(t, func() {
+		renderGroupedDiffs([]targetDiffResult{r}, nil, diffRenderOpts{showPatch: true, noTUI: true})
+	})
+	for _, want := range []string{"--- team__guide.md", "- target line", "+ source line"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--patch output missing %q:\n%s", want, out)
+		}
+	}
+
+	msg := expandDiffCmd(&r.items[0])().(diffExpandMsg)
+	if !strings.Contains(msg.diff, "- target line") || !strings.Contains(msg.diff, "+ source line") {
+		t.Errorf("TUI expandDiffCmd missing diff lines:\n%s", msg.diff)
+	}
+}

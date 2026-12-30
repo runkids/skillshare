@@ -191,6 +191,10 @@ func (e *copyDiffEntry) ensureFiles() {
 	if e.srcDir == "" && e.dstDir == "" {
 		return
 	}
+	if e.kind == "agent" {
+		e.files, _ = sync.DiffFile(e.srcDir, e.dstDir, e.name)
+		return
+	}
 	e.files, _ = sync.DiffFiles(e.srcDir, e.dstDir, e.copyName, e.copyIgnore)
 }
 
