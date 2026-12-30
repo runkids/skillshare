@@ -322,6 +322,9 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		spinner := ui.StartSpinner("Installing " + skill.Name + "...")
 		res, err := install.InstallFromDiscovery(discovery, skill, dest, batchOpts)
 		spinner.Stop()
+		if errors.Is(err, install.ErrNotAttempted) {
+			break // the batch stopped during its audit
+		}
 		switch {
 		case err == nil:
 			out = append(out, upstreamResult{

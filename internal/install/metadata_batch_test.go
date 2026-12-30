@@ -336,3 +336,14 @@ func TestMetadataBatch_SkillInHandIsNotAttempted(t *testing.T) {
 		t.Errorf("beginCopy = %v, want not attempted", err)
 	}
 }
+
+// ui/src/lib/batchStop.ts reads these texts.
+func TestBatchStopTexts(t *testing.T) {
+	if got, want := NotAttempted(ErrStopping).Error(), "not attempted: skillshare is shutting down"; got != want {
+		t.Errorf("stopping = %q, want %q", got, want)
+	}
+	stop := configStop{saveErr: errors.New("disk full")}
+	if got, want := stop.err().Error(), "failed to save install metadata: disk full"; got != want {
+		t.Errorf("failed save = %q, want %q", got, want)
+	}
+}

@@ -1424,10 +1424,13 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 		if batch.Halted() {
 			break
 		}
-		attempted++
 		spinner := ui.StartSpinner(fmt.Sprintf("Installing agent %s...", agent.Name))
 		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, agentOpts)
 		spinner.Stop()
+		if errors.Is(err, install.ErrNotAttempted) {
+			break // the batch stopped during its audit
+		}
+		attempted++
 		switch {
 		case err != nil:
 			ui.StepFail(agent.Name, err.Error())

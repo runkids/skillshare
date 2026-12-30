@@ -164,6 +164,10 @@ func (b *MetadataBatch) Flush() error {
 		return nil
 	}
 	defer b.stop.unhold()
+	return b.save()
+}
+
+func (b *MetadataBatch) save() error {
 	if len(b.writes) == 0 {
 		return b.stop.err()
 	}
@@ -213,12 +217,7 @@ func (b *MetadataBatch) FlushIfFull() error {
 	if b == nil || len(b.writes) == 0 || len(b.writes) < maxPendingRecords && time.Since(b.savedAt) < maxSaveInterval {
 		return b.Err()
 	}
-	err := b.Flush()
-	if b.opts.CatchSignals && b.stop.err() == nil {
-		// The next copy starts right away; keep signals held across the boundary.
-		b.stop.hold()
-	}
-	return err
+	return b.save() // signals stay held: the next copy starts right away
 }
 
 // Close flushes remaining buffered records, releases any signal handlers, and

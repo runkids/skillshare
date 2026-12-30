@@ -202,3 +202,21 @@ func TestConfigStop_SecondSignalWithoutSaveNowEndsTheProcess(t *testing.T) {
 		}
 	}
 }
+
+// A signal between two copies must stop the batch, not end the process.
+func TestMetadataBatch_KeepsHoldingSignalsBetweenSaves(t *testing.T) {
+	batch := NewMetadataBatch(t.TempDir(), MetadataBatchOptions{CatchSignals: true})
+	defer batch.Close()
+	if err := batch.beginCopy(); err != nil {
+		t.Fatal(err)
+	}
+	held := batch.stop.held
+	batch.queue(filepath.Join(batch.sourceDir, "a"), &SkillMeta{Source: "x"})
+	batch.savedAt = time.Time{}
+	if err := batch.FlushIfFull(); err != nil || len(batch.writes) != 0 {
+		t.Fatalf("save = %v, %d records left", err, len(batch.writes))
+	}
+	if batch.stop.release == nil || batch.stop.held != held {
+		t.Error("the save let go of the signals")
+	}
+}
