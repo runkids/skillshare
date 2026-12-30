@@ -71,6 +71,12 @@ func Load(dir string) (*Package, error) {
 		return nil, fmt.Errorf("SKILL.md has %w", err)
 	}
 	name, _ := fm["name"].(string)
+	// A tracked checkout is named _repo, which can never equal a skill name.
+	// Its top-level skill is addressed by that name instead, so the directory
+	// check uses the name. A nested skill keeps the real directory.
+	if utils.IsTrackedRepoDir(dirName) && isGitCheckout(dir) {
+		dirName = name
+	}
 	if reason := ValidateName(name, dirName); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -215,6 +221,12 @@ func hashAtMost(path string, info os.FileInfo, limit int64) (string, int64, bool
 		return "", 0, false, errTooLarge
 	}
 	return fmt.Sprintf("sha256:%x", h.Sum(nil)), n, text, nil
+}
+
+// isGitCheckout reports a checkout whose .git is a directory or a gitdir file.
+func isGitCheckout(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, ".git"))
+	return err == nil && (info.IsDir() || info.Mode().IsRegular())
 }
 
 // ValidateName returns why a SKILL.md name breaks the Agent Skills naming rules

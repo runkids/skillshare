@@ -9,10 +9,12 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/skillpkg"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
@@ -192,6 +194,18 @@ func load(s ssync.DiscoveredSkill) (*Skill, map[string]servedFile, []string, str
 		return nil, nil, nil, err.Error()
 	}
 	base := "skill://" + escapePath(s.RelPath)
+	// A tracked repo lives in a _-prefixed folder, which can never equal a
+	// skill name. Serve its top-level skill one segment deeper, as
+	// skill://_repo/<name>/SKILL.md, so the address ends with the name.
+	// Nested skills keep the source path. A nested skill in its own <name>/
+	// folder already holds that address, so the top-level one is skipped.
+	if s.IsInRepo && s.RelPath == s.RepoRelPath && install.IsTrackedCheckout(s.SourcePath) {
+		name, _ := p.Frontmatter["name"].(string)
+		if _, err := os.Lstat(filepath.Join(s.SourcePath, name)); err == nil {
+			return nil, nil, nil, fmt.Sprintf("a nested skill in %s/ already uses skill://%s/%s", s.RelPath+"/"+name, escapePath(s.RelPath), escapePath(name))
+		}
+		base += "/" + escapePath(name)
+	}
 	skill := &Skill{URI: base + "/SKILL.md", Frontmatter: p.Frontmatter, src: s}
 	files := make(map[string]servedFile, len(p.Files))
 	for _, f := range p.Files {
