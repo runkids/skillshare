@@ -40,6 +40,9 @@ func validateRuleFiles(files []string) error {
 // The built-in packed-code-exec-0 applies only to lines that also have data
 // unpacked close by. Its findings are accepted for that content alone: the
 // packed data can change while the line that runs it stays the same.
+// The built-in run-on-install-0 applies only where a sentence orders the agent
+// to run a script, and is accepted the same way: the command can be on another
+// line than the one reported, or in the code block that follows.
 func rulesForFile(rules []rule, filename, text string) []rule {
 	name := strings.ToLower(filepath.ToSlash(filename))
 	sourceFile := metadataCodeFile(filename) || otherSourceFile(name)
@@ -58,6 +61,13 @@ func rulesForFile(rules []rule, filename, text string) []rule {
 		}
 		if r.packedCode {
 			r.lines = packedCodeLines(r.Regex, filename, text)
+			if len(r.lines) == 0 {
+				continue
+			}
+			r.acceptanceContext = paddingTextDigest(text)
+		}
+		if r.runOnInstall {
+			r.lines = runOnInstallLines(r.Regex, text)
 			if len(r.lines) == 0 {
 				continue
 			}

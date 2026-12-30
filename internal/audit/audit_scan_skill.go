@@ -584,7 +584,8 @@ func scanFileUnifiedPlain(
 
 // rulePrefilterAllows applies a conservative literal prefilter before regex.
 func rulePrefilterAllows(r rule, line string, lineLower *string, lineLowerReady *bool) bool {
-	if r.prefilter == "" {
+	// Lines chosen from the whole file need not hold the literal themselves.
+	if r.prefilter == "" || r.lines != nil {
 		return true
 	}
 	if !r.prefilterFold {
