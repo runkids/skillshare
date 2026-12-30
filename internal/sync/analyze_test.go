@@ -1031,3 +1031,28 @@ func TestTargetSkills_PrefixedCopyExcludesRejectedNames(t *testing.T) {
 		t.Fatalf("skills: %+v, err %v", got, err)
 	}
 }
+
+func TestTargetSkills_WholeLinkExposesDependencies(t *testing.T) {
+	src := t.TempDir()
+	writeAnalyzeSkill(t, src, "parent", "body")
+	writeAnalyzeSkill(t, src, "parent/lib/node_modules/nested", "body")
+	linked := skillTarget(t.TempDir(), "symlink")
+	all, err := DiscoverSkillsForTargetAnalysis(src, nil, map[string]config.TargetConfig{"claude": linked}, "merge", sourcewalk.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := TargetSkills("claude", linked, "merge", src, all)
+	if err != nil || len(got) != 2 {
+		t.Errorf("whole folder: %+v %v", got, err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		items, err := TargetSkills("claude", skillTarget(t.TempDir(), mode), "merge", src, all)
+		if err != nil || len(items) != 1 {
+			t.Errorf("%s: %+v %v", mode, items, err)
+		}
+	}
+	enabled, cost, stats, err := DiscoverSkillsForSync(src, map[string]config.TargetConfig{"claude": linked}, "merge", sourcewalk.Options{})
+	if err != nil || len(enabled) != 1 || len(cost) != 2 || len(stats.IgnoredSkills) != 0 {
+		t.Errorf("enabled=%d cost=%d stats=%+v err=%v", len(enabled), len(cost), stats, err)
+	}
+}
