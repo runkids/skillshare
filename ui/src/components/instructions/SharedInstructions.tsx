@@ -6,7 +6,6 @@ import {
   ChevronDown,
   Copy,
   Ellipsis,
-  FilePlus,
   FileText,
   FolderPlus,
   Info,
@@ -28,6 +27,7 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import ConfirmDialog from '../ConfirmDialog';
 import EmptyState from '../EmptyState';
+import SourcePicture from '../SourcePicture';
 import { PageSkeleton } from '../Skeleton';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
@@ -142,9 +142,9 @@ export default function SharedInstructions({
       {failed}
       {!current ? (
         <EmptyState
-          icon={FilePlus}
+          picture={<SourcePicture kind="instructions" />}
           title={t('instructions.shared.empty.title')}
-          description={t('instructions.shared.empty.description')}
+          pictureText={t('instructions.shared.empty.description')}
           action={
             <Button variant="primary" onClick={() => setCreating(true)}>
               <Plus size={15} />

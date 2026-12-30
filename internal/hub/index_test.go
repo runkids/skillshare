@@ -596,3 +596,26 @@ func TestIndexAndCandidates_AgreeOnTextAndLocalSource(t *testing.T) {
 		}
 	}
 }
+
+// An index is made to be published.
+func TestBuildIndex_HoldsNoLogin(t *testing.T) {
+	source := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, "x"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "x", "SKILL.md"), []byte("---\nname: x\n---\nX."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("x", &install.MetadataEntry{Source: "https://user:s3cret@example.com/o/r.git/x", RepoURL: "https://user:s3cret@example.com/o/r.git", Subdir: "x"})
+	if err := store.Save(source); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := BuildIndex(source, true, false)
+	if err != nil || len(idx.Skills) != 1 {
+		t.Fatalf("BuildIndex: %v, %+v", err, idx)
+	}
+	if got := idx.Skills[0]; got.Source != "https://example.com/o/r.git/x" || got.RepoURL != "https://example.com/o/r.git" {
+		t.Errorf("source = %q, repoUrl = %q, want both without the login", got.Source, got.RepoURL)
+	}
+}

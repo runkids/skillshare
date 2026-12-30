@@ -178,7 +178,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, up
 		return updateResult{skipped: 1, items: []updateJSONItem{repoConflictItem(repoName, conflict)}}, err
 	case errors.As(err, &opErr):
 		msg := opErr.Error()
-		if !uc.opts.force && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+		if !uc.opts.force && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) && !errors.Is(err, install.ErrLoginRefused) {
 			msg += " (try --force)"
 		}
 		printUpdateRow(ui.MarkFail, repoName, msg, 0)

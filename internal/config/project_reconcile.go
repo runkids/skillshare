@@ -128,7 +128,7 @@ func UndeclaredProjectSkills(projectRoot string, cfg *ProjectConfig, store *inst
 	return names
 }
 
-// skillOrigin is what a config entry declares and an install record holds.
+// skillOrigin is what a config entry declares about an installed skill.
 type skillOrigin struct {
 	source  string
 	tracked bool
@@ -145,11 +145,15 @@ func followInstalledSources(cfg *ProjectConfig, before, store *install.MetadataS
 		if skill.EffectiveKind() != "skill" || now == nil || now.Source == "" || now.Kind == "agent" {
 			continue
 		}
-		installed := skillOrigin{now.Source, now.Tracked, now.Branch}
-		if was := before.GetExact(skill.FullName()); was != nil && installed == (skillOrigin{was.Source, was.Tracked, was.Branch}) {
+		if was := before.GetExact(skill.FullName()); was != nil && now.Source == was.Source && now.Tracked == was.Tracked && now.Branch == was.Branch {
 			continue
 		}
-		if installed == (skillOrigin{skill.Source, skill.Tracked, skill.Branch}) {
+		installed := skillOrigin{now.Source, now.Tracked, now.Branch}
+		declared := skillOrigin{skill.Source, skill.Tracked, skill.Branch}
+		if installed == declared {
+			continue // also when an older release wrote it with a login: teammates may rely on that
+		}
+		if installed.source = install.DeclaredSource(now.Source); installed == declared {
 			continue
 		}
 		skill.Source, skill.Tracked, skill.Branch = installed.source, installed.tracked, installed.branch
@@ -168,13 +172,13 @@ func FollowRepairedSources(projectRoot string, cfg *ProjectConfig, before, store
 	for i := range cfg.Skills {
 		skill := &cfg.Skills[i]
 		was, now := before.GetExact(skill.FullName()), store.GetExact(skill.FullName())
-		if skill.EffectiveKind() != "skill" || was == nil || now == nil || skill.Source != was.Source || now.Source == was.Source {
+		if skill.EffectiveKind() != "skill" || was == nil || now == nil || !install.SameSource(skill.Source, was.Source) || now.Source == was.Source {
 			continue
 		}
 		if install.RecordedSourceString(was, opts) == was.Source {
 			continue
 		}
-		skill.Source = now.Source
+		skill.Source = install.DeclaredSource(now.Source)
 		changed = true
 	}
 	if !changed {
@@ -491,11 +495,12 @@ func writeProjectLock(projectRoot string, cfg *ProjectConfig, store *install.Met
 		name := s.FullName()
 		commit := now[name]
 		prev, pinned := old.Skills[name]
-		pinned = pinned && prev.Source == s.Source
+		pinned = pinned && install.SameSource(prev.Source, s.Source)
 		moved := before != nil && before.commits[name] != commit && before.pins[name] == prev
 		// Keep the pin unless this command moved the skill. An unknown commit
 		// (not installed here, or a source without one) never replaces a pin.
 		if pinned && (!moved || commit == "") {
+			prev.Source = s.Source // without a login that was taken out of the config
 			lock.Skills[name] = prev
 			continue
 		}
@@ -540,7 +545,7 @@ func reconcileProjectConfigSkills(cfg *ProjectConfig, store *install.MetadataSto
 		}
 		cfg.Skills = append(cfg.Skills, SkillEntry{
 			Name:    skillBaseName(name),
-			Source:  entry.Source,
+			Source:  install.DeclaredSource(entry.Source),
 			Tracked: entry.Tracked,
 			Group:   entry.Group,
 			Branch:  entry.Branch,

@@ -53,7 +53,7 @@ func (l *Lock) CommitFor(name, source string) string {
 	if l == nil {
 		return ""
 	}
-	if e, ok := l.Skills[name]; ok && e.Source == source && isFullCommit(e.Commit) {
+	if e, ok := l.Skills[name]; ok && SameSource(e.Source, source) && isFullCommit(e.Commit) {
 		return e.Commit
 	}
 	return ""

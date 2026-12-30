@@ -7,6 +7,7 @@ import { mcpCheckApi } from '../../api/mcpCheck';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
+import ContextPicture from './ContextPicture';
 import { Select } from '../Select';
 import Spinner from '../Spinner';
 import { plural, useT } from '../../i18n';
@@ -86,9 +87,9 @@ export default function MCPCostPanel({ actions }: { actions: HTMLElement | null 
   if (groups.length === 0)
     return (
       <EmptyState
-        icon={Plug}
+        picture={<ContextPicture kind="mcp" />}
         title={t('context.mcp.empty.title')}
-        description={t('context.mcp.empty.description')}
+        pictureText={t('context.mcp.empty.description')}
         action={
           <Link to="/mcp" className="ss-btn">
             {t('context.mcp.openMCP')}
