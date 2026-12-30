@@ -99,13 +99,12 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 	for _, dir := range trusted {
 		// Hermes keeps a $NAME or ${NAME} that is not set, as a folder name may
 		// hold one, so the entry as written counts too.
-		for _, dir := range []string{config.ExpandPath(dir), config.ExpandPath(os.ExpandEnv(dir))} {
-			if !filepath.IsAbs(dir) {
-				return // Hermes reads it against the folder it was started in.
-			}
-			if sourcewalk.Canonical(dir) == root {
-				return
-			}
+		expanded := config.ExpandPath(os.ExpandEnv(dir))
+		if !filepath.IsAbs(expanded) {
+			return // Hermes reads it against the folder it was started in.
+		}
+		if sourcewalk.Canonical(expanded) == root || sourcewalk.Canonical(dir) == root {
+			return
 		}
 	}
 	warn(fmt.Sprintf("this project is not in skills.trusted_project_dirs of %s, so Hermes does not load its skills", shortenPath(hermesConfig)),
