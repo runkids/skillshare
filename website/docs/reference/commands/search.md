@@ -58,6 +58,10 @@ skill beside the list. Select several to install them together; with nothing
 selected, `Enter` installs the highlighted one. The keys are listed at the bottom
 of the screen.
 
+When a result is a whole repository or ZIP with several skills, `search` then asks
+which of them to install. Pick the same result again later to add others. Agents
+in it are not installed; `search` prints the command that adds them.
+
 ## Options
 
 | Flag | Description |

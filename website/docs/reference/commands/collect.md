@@ -29,6 +29,8 @@ Examples:
 
 A skill folder must contain a `SKILL.md`; other folders in a target (such as scratch directories) are not collected. A link to a skill outside the source that skillshare did not make, such as one another tool installed, stays with that tool and is not collected either. `diff` and the dashboard list it as **From another tool**. After you switch a target from copy to merge mode, an unedited copy that skillshare made is not collected, even before the next `sync` or when its skill is no longer in the source. A copy whose `name:` was rewritten for `target_naming: prefixed` counts as edited: syncing first removes it and any edits, unless a source skill syncs under its name or a source link is unavailable. A skill folder whose name is [disabled](/docs/reference/commands/enable) in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. With `standard` or `prefixed` [target naming](/docs/understand/sync-modes#target-naming), a nested skill disabled by its path, such as `frontend/foo`, is not recognized from the target folder's name, so a local `foo` is still collected, as a separate skill. An agent disabled in the agents source's `.agentignore` or `.agentignore.local` is not collected either.
 
+Collect searches subfolders until it finds a skill. It copies `mlops/axolotl` into the source as `mlops__axolotl`. If two paths in one target produce the same name, the scan fails for that target. Rename one of the folders and try again.
+
 ## What Happens
 
 ```mermaid
@@ -132,6 +134,10 @@ Local agents in targets
 ```
 
 Even with `--force`, `collect` skips a skill if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing the folder could delete them. To collect it anyway, rename its folder in the target, and the `name:` in its `SKILL.md` to match.
+
+If several targets hold an item with the same name, `collect --all` takes the one from the first target in name order and skips the others, with or without `--force`.
+
+To take another target's version, collect from that target: `skillshare collect cursor` (agents: `skillshare collect agents cursor`). Add `--force` if the source already has the name.
 
 ## Workflow
 

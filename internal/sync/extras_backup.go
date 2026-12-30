@@ -227,8 +227,10 @@ func recordExtraRestorePoint(f ExtraFile) error {
 	if err == nil {
 		// What this extra put there before the mode switch (an import line or
 		// a content block) is not the user's file; restoring must not bring it back.
-		managed := false
-		if stripped, changed := f.removeImport(string(data)); changed {
+		content := f.removeDuplicateOldBlock(string(data))
+		managed := content != string(data)
+		data = []byte(content)
+		if stripped, changed := f.removeImport(content); changed {
 			managed = true
 			data = []byte(stripped)
 		}

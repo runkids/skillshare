@@ -27,7 +27,11 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 
 	trackSourceDir := cfg.EffectiveSkillsSource()
 	if trackedKind == "agent" {
-		trackSourceDir = cfg.EffectiveAgentsSource()
+		_, opts, err = agentInstallDest(cfg, opts)
+		if err != nil {
+			return installLogSummary{}, err
+		}
+		trackSourceDir = opts.SourceDir
 	} else if err := checkIntoFolder(trackSourceDir, opts); err != nil {
 		return installLogSummary{}, err
 	}
@@ -464,32 +468,41 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		return logSummary, fmt.Errorf("interactive selection not available in non-TTY mode")
 	}
 
-	fmt.Println()
-
-	selected, err := promptSkillSelection(skills)
-	if err != nil {
+	batchSummary, err := askAndInstallSkills(skills, discovery, cfg, opts, &logSummary)
+	if batchSummary == nil || err != nil {
 		return logSummary, err
 	}
-
-	if len(selected) == 0 {
-		ui.Done(ui.MarkNone, "No skills selected", 0)
-		return logSummary, nil
-	}
-	if err := resolveSkillUpdateNames(selected, source, cfg, opts); err != nil {
-		return logSummary, err
-	}
-
-	batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
-	if batchSummary.Err != nil {
-		return logSummary, batchSummary.Err
-	}
-	logSummary.InstalledSkills = append(logSummary.InstalledSkills, batchSummary.InstalledSkills...)
-	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
-	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
-	logSummary.SkillCount = len(logSummary.InstalledSkills)
 	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 
 	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
+}
+
+// askAndInstallSkills lets the user choose from skills, installs those, and adds
+// them to summary. It returns nil when nothing was chosen.
+func askAndInstallSkills(skills []install.SkillInfo, discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) (*installBatchSummary, error) {
+	fmt.Println()
+
+	selected, err := askWhichSkills(skills)
+	if err != nil {
+		return nil, err
+	}
+	if len(selected) == 0 {
+		ui.Done(ui.MarkNone, "No skills selected", 0)
+		return nil, nil
+	}
+	if err := resolveSkillUpdateNames(selected, discovery.Source, cfg, opts); err != nil {
+		return nil, err
+	}
+
+	batch := installSelectedSkills(selected, discovery, cfg, opts)
+	if batch.Err != nil {
+		return nil, batch.Err
+	}
+	summary.InstalledSkills = append(summary.InstalledSkills, batch.InstalledSkills...)
+	summary.FailedSkills = append(summary.FailedSkills, batch.FailedSkills...)
+	summary.SkippedSkills = append(summary.SkippedSkills, batch.SkippedSkills...)
+	summary.SkillCount = len(summary.InstalledSkills)
+	return &batch, nil
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
@@ -1209,6 +1222,12 @@ func truncateDesc(s string, max int) string {
 func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
 	agentOpts := opts
 	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	agentOpts.SourceFollow = nil
+	if opts.Into != "" {
+		if err := validate.AgentGroup(opts.Into); err != nil {
+			return "", agentOpts, fmt.Errorf("invalid agent group: %w", err)
+		}
+	}
 	var err error
 	if opts.DryRun && opts.Into != "" {
 		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)

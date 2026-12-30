@@ -145,7 +145,7 @@ Việc phát hiện kiểm tra `.skillshare/config.yaml` trước và `skillshar
 
 - Dự án hiện hữu không bị ảnh hưởng.
 - Nếu cả hai thư mục đều tồn tại, `.skillshare/` thắng.
-- Để di chuyển một dự án hiện hữu, chạy `mv .skillshare skillshare`, rồi `skillshare sync -p` để sửa các symlink của target vẫn trỏ tới thư mục cũ. Nếu cài đặt `sources` của bạn tham chiếu tường minh tới `.skillshare/`, hãy cập nhật các đường dẫn đó trong `config.yaml` trước khi sync.
+- Để di chuyển một dự án hiện hữu, chạy `mv .skillshare skillshare`, rồi `skillshare sync -p --all` để sửa các target vẫn trỏ tới thư mục cũ. Nếu cài đặt `sources` của bạn tham chiếu tường minh tới `.skillshare/`, hãy cập nhật các đường dẫn đó trong `config.yaml` trước khi sync.
 
 `init -p` không kèm `--visible` vẫn tiếp tục tạo `.skillshare/`.
 

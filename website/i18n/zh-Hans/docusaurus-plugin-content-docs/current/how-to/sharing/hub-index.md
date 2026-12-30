@@ -200,7 +200,7 @@ SSH hub 来源会使用你的 SSH agent/密钥来克隆，因此适用于私有�
 | `name` | 是 | Skill 显示名称 |
 | `source` | 是 | 安装来源（GitHub 简写、URL 或本地路径） |
 | `description` | 建议 | 用于搜索匹配的简短描述 |
-| `skill` | 否 | 多 Skill 仓库中的一个 Skill，可用名称或它相对于 `source` 的路径，如 `skills/pdf`。只会安装这个 Skill。有多个 Skill 同名时，指的是路径与该值完全相同的那一个；没有的话，`search` 会停止并列出它们的路径，仪表板则会请你选择 |
+| `skill` | 否 | 多 Skill 仓库中的一个 Skill，可用名称或它相对于 `source` 的路径，如 `skills/pdf`。只会安装这个 Skill。有多个 Skill 同名时，指的是路径与该值完全相同的那一个；没有的话，`search` 会停止并列出它们的路径，仪表板则会请你选择。没有写 `skill`，而 `source` 是含有多个 Skill 的仓库或 ZIP 时，两者都会问你要安装哪些 |
 | `tags` | 否 | 用于筛选与分组的分类标签 |
 
 ### 文件级字段

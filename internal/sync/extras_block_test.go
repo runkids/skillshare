@@ -764,3 +764,235 @@ func TestRestoreExtraTarget_RefusedLinkedBlockSwitch(t *testing.T) {
 		}
 	}
 }
+
+func movedExtraFile(t *testing.T, mode string) ExtraFile {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	src := filepath.Join(root, "skillshare")
+	f := NewExtraFile(src, "note.md", root, "CLAUDE.md", mode)
+	writeFile(t, filepath.Join(src, "config.yaml"), "")
+	writeFile(t, f.Source, "team\n")
+	return f
+}
+
+func TestSyncExtraFile_VisibleAfterRename(t *testing.T) {
+	for _, mode := range []string{"append", "prepend"} {
+		cases := []string{"duplicate", "remove", "edited duplicate"}
+		if mode == "append" {
+			cases = append(cases, "unchanged", "edited", "import", "copy")
+		}
+		for _, tc := range cases {
+			t.Run(mode+"/"+tc, func(t *testing.T) {
+				f := movedExtraFile(t, mode)
+				old := renderContentBlock(f.beforeMove().blockSrc(), "team", "\n")
+				current := renderContentBlock(f.blockSrc(), "team", "\n")
+				if strings.HasPrefix(tc, "edited") {
+					old = strings.Replace(old, "team", "edited", 1)
+				}
+				content := old
+				if tc != "unchanged" && tc != "edited" {
+					content = "personal\n\n" + old + "\n" + current
+					if mode == "prepend" {
+						content = current + "\n" + old + "\npersonal\n"
+					}
+				}
+				writeFile(t, f.Target, content)
+				if tc == "unchanged" && ExtraFileStatus(f) != "drift" {
+					t.Error("stale marker reported synced")
+				}
+				if tc == "copy" {
+					f.Mode = "copy"
+					if _, err := SyncExtraFile(f, false, ""); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc == "remove" {
+					for _, previous := range []*string{nil, &content} {
+						p, err := PreviewDetach(f, previous)
+						if err != nil || p.Content != "personal\n" || readFile(t, f.Target) != content {
+							t.Fatalf("preview: %+v, %v", p, err)
+						}
+					}
+				}
+				if tc == "remove" || tc == "copy" {
+					if _, err := RestoreExtraTarget(f); err != nil || readFile(t, f.Target) != "personal\n" {
+						t.Fatalf("restore: %v, %q", err, readFile(t, f.Target))
+					}
+					return
+				}
+				if tc == "import" {
+					f.Mode = "import"
+				}
+				_, err := SyncExtraFile(f, false, "")
+				got := readFile(t, f.Target)
+				if strings.HasPrefix(tc, "edited") {
+					if err == nil || got != content {
+						t.Fatalf("expected refusal without changes, got %q, err=%v", got, err)
+					}
+					return
+				}
+				want := strings.Replace(content, old+"\n", "", 1)
+				if tc == "unchanged" {
+					want = current
+				}
+				if tc == "import" {
+					want, _ = addImportLine("personal\n", f.importLine())
+				}
+				if err != nil || got != want {
+					t.Fatalf("want %q, got %q, err=%v", want, got, err)
+				}
+			})
+		}
+	}
+}
+
+func TestVisibleAfterRenameImport(t *testing.T) {
+	for _, both := range []bool{false, true} {
+		f := movedExtraFile(t, "import")
+		content, _ := addImportLine("personal\n", f.beforeMove().importLine())
+		if both {
+			content, _ = addImportLine(content, f.importLine())
+		}
+		writeFile(t, f.Target, "heading\n"+content)
+		if got := ExtraFileStatus(f); got != "drift" {
+			t.Errorf("both=%v: status %s", both, got)
+		}
+		want, _ := addImportLine("personal\n", f.importLine())
+		if _, err := SyncExtraFile(f, false, ""); err != nil || readFile(t, f.Target) != "heading\n"+want {
+			t.Errorf("both=%v: %v, %q", both, err, readFile(t, f.Target))
+		}
+	}
+}
+
+func TestVisibleAfterRenameFileLink(t *testing.T) {
+	f := movedExtraFile(t, "symlink")
+	old := f.beforeMove()
+	writeFile(t, old.Source, "team\n")
+	writeFile(t, f.Target, "personal\n")
+	if _, err := SyncExtraFile(old, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(old.Source); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := SyncExtraFile(f, true, ""); err != nil || len(r.Warnings) > 0 {
+		t.Errorf("preview: %+v %v", r, err)
+	}
+	if ok, err := RestoreExtraTarget(f); err != nil || !ok || readFile(t, f.Target) != "personal\n" {
+		t.Errorf("restore: %v %v", ok, err)
+	}
+}
+
+func TestVisibleLivePersonalLink(t *testing.T) {
+	f := movedExtraFile(t, "symlink")
+	old := f.beforeMove()
+	writeFile(t, old.Source, "personal\n")
+	if err := os.Symlink(old.Source, f.Target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.Readlink(f.Target); err != nil || got != old.Source {
+		t.Errorf("restored link = %q, %v, want %q", got, err, old.Source)
+	}
+}
+
+func TestVisibleModeSwitch(t *testing.T) {
+	for _, tc := range []struct{ from, to, action string }{
+		{"symlink", "import", "sync"},
+		{"symlink", "append", "sync"},
+		{"symlink", "import", "remove"},
+		{"symlink", "append", "remove"},
+		{"import", "copy", "sync"},
+		{"import", "copy", "return"},
+	} {
+		t.Run(tc.from+"/"+tc.to+"/"+tc.action, func(t *testing.T) {
+			f := movedExtraFile(t, tc.from)
+			old := f.beforeMove()
+			writeFile(t, old.Source, "team\n")
+			writeFile(t, f.Target, "personal\n")
+			syncFile := func(file ExtraFile) {
+				t.Helper()
+				if _, err := SyncExtraFile(file, false, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.action == "return" {
+				old.Mode = "copy"
+				syncFile(old)
+				old.Mode = "import"
+			}
+			syncFile(old)
+			if tc.action == "return" {
+				writeFile(t, f.Target, "heading\n"+readFile(t, f.Target))
+			}
+			if err := os.Remove(old.Source); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(filepath.Dir(old.Source)); err != nil {
+				t.Fatal(err)
+			}
+			f.Mode = tc.to
+			if tc.action != "remove" {
+				syncFile(f)
+				if tc.from == "symlink" && ExtraFileStatus(f) != "synced" {
+					t.Error("replacement not synced")
+				}
+			}
+			want := "personal\n"
+			if tc.action == "return" {
+				f.Mode = "import"
+				syncFile(f)
+				want = "heading\n" + want
+			}
+			if ok, err := RestoreExtraTarget(f); err != nil || !ok {
+				t.Fatalf("restore: %v %v", ok, err)
+			}
+			if got := readFile(t, f.Target); got != want {
+				t.Fatalf("want %q, got %q", want, got)
+			}
+		})
+	}
+}
+
+func TestVisibleCoexistingSources(t *testing.T) {
+	for _, mode := range []string{"import", "append"} {
+		t.Run(mode, func(t *testing.T) {
+			f := movedExtraFile(t, mode)
+			old := f.beforeMove()
+			writeFile(t, old.Source, "personal\n")
+			if _, err := SyncExtraFile(old, false, ""); err != nil {
+				t.Fatal(err)
+			}
+			original := readFile(t, f.Target)
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+			got := readFile(t, f.Target)
+			if mode == "import" && (!old.hasImport(got) || !f.hasImport(got)) ||
+				mode == "append" && (!strings.Contains(got, original) || !strings.Contains(got, "team")) {
+				t.Fatalf("lost a live source: %q", got)
+			}
+		})
+	}
+}
+
+func TestVisibleAfterRenameImportWithSpaces(t *testing.T) {
+	f := movedExtraFile(t, "import")
+	f.Source = filepath.Join(filepath.Dir(f.Source), "shared note.md")
+	writeFile(t, f.Source, "team\n")
+	old := f.beforeMove()
+	for _, line := range []string{old.importLine(), "@" + old.Source} {
+		content, _ := addImportLine("personal\n", line)
+		writeFile(t, f.Target, content)
+		want, _ := addImportLine("personal\n", f.importLine())
+		if _, err := SyncExtraFile(f, false, ""); err != nil || readFile(t, f.Target) != want {
+			t.Fatalf("migrating %q: %v, got %q", line, err, readFile(t, f.Target))
+		}
+	}
+}

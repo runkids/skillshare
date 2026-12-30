@@ -249,6 +249,9 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 			}
 			return StatusLinked
 		}
+		if brokenFormerLink(absSource, targetPath) {
+			return StatusBroken
+		}
 		// The user's own link to a folder that links to the source gives the same files.
 		if IsSymlinkToSource(targetPath, sourcePath) && !goesThrough(sourcePath, targetPath) {
 			return StatusLinked
@@ -1309,8 +1312,9 @@ func CheckStatusMerge(targetPath, sourcePath string, ignorePatterns ...string) (
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns...) == LocalSkill {
-			localCount++
+		} else {
+			items, _ := scan.localSkillsInEntry(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns)
+			localCount += len(items)
 		}
 	}
 

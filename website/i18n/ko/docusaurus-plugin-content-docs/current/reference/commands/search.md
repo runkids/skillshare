@@ -54,6 +54,8 @@ Interactive selector → Install selected skill
 
 터미널에서는 결과가 선택기로 열리고, 커서가 있는 skill의 상세 정보가 목록 옆에 표시됩니다. 여러 개를 선택해 함께 설치할 수 있으며, 아무것도 선택하지 않으면 `Enter`가 커서가 있는 skill을 설치합니다. 키는 화면 하단에 표시됩니다.
 
+결과가 여러 skill을 담은 저장소 전체나 ZIP이면 `search`가 이어서 그중 어떤 skill을 설치할지 묻습니다. 나중에 같은 결과를 다시 고르면 나머지를 추가할 수 있습니다. 안에 있는 agent는 설치되지 않으며, 추가하는 명령이 표시됩니다.
+
 ## 옵션
 
 | Flag | Description |

@@ -190,6 +190,14 @@ func (f ExtraFile) blockSrc() string {
 // ownsContentBlock matches a block written for this source by either of the
 // names importPath can produce.
 func (f ExtraFile) ownsContentBlock(b contentBlock) bool {
+	if f.matchesBlockSource(b) {
+		return true
+	}
+	old := f.beforeMove()
+	return old.Source != "" && old.matchesBlockSource(b)
+}
+
+func (f ExtraFile) matchesBlockSource(b contentBlock) bool {
 	return b.src == filepath.ToSlash(f.Source) || b.src == f.relativeImportPath()
 }
 
@@ -201,6 +209,32 @@ func (f ExtraFile) blockBody() (string, error) {
 		return "", fmt.Errorf("failed to read source: %w", err)
 	}
 	return strings.TrimRight(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n"), nil
+}
+
+// Older versions could write a second block after a project move. Only
+// discard the former block if it still contains exactly what we wrote.
+func (f ExtraFile) removeDuplicateOldBlock(content string) string {
+	old := f.beforeMove()
+	if old.Source == "" {
+		return content
+	}
+	blocks, ok := parseContentBlocks(strings.Split(content, "\n"))
+	if !ok {
+		return content
+	}
+	var current, uneditedOld bool
+	for _, b := range blocks {
+		if f.matchesBlockSource(b) {
+			current = true
+		}
+		if old.matchesBlockSource(b) && !b.edited() {
+			uneditedOld = true
+		}
+	}
+	if current && uneditedOld {
+		content, _ = old.removeContentBlock(content)
+	}
+	return content
 }
 
 // findContentBlock returns this source's block in lines. It fails on damaged
@@ -253,7 +287,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 
 	// A link to the source is left over from symlink mode; writing through it
 	// would edit the source, so it is replaced by a new file.
-	ourLink := f.isOurLink()
+	ourLink := f.ownsFileLink()
 	var data []byte
 	if dryRun && f.previewBase != nil {
 		data, ourLink, attached = []byte(*f.previewBase), false, false
@@ -290,7 +324,9 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		result.addFileWarning(warning.Code, warning.Message, warning.Params)
 	}
 	// This extra's own @ line is left over from import mode; the block takes its place.
+	beforeCleanup := content
 	content, _ = f.removeImport(content)
+	content = f.removeDuplicateOldBlock(content)
 
 	eol := "\n"
 	if strings.Contains(content, "\r\n") {
@@ -332,7 +368,7 @@ func applyExtraBlock(f ExtraFile, dryRun, overwriteEdited bool) (*ExtraResult, e
 		}
 	case found.edited() && !overwriteEdited:
 		return nil, f.editedBlockError()
-	case found.body == body && !found.edited():
+	case content == beforeCleanup && f.matchesBlockSource(*found) && found.body == body && !found.edited():
 		if !dryRun && f.previousBlockMode() == "" {
 			return result, f.rememberBlockMode()
 		}
@@ -466,7 +502,7 @@ func extraBlockStatus(f ExtraFile) string {
 	if found.edited() {
 		return "modified"
 	}
-	if body, err := f.blockBody(); err == nil && body == found.body && f.blockInPlace(found, strings.Split(string(data), "\n")) {
+	if body, err := f.blockBody(); err == nil && body == found.body && f.matchesBlockSource(*found) && f.blockInPlace(found, strings.Split(string(data), "\n")) {
 		return "synced"
 	}
 	return "drift"
@@ -548,7 +584,8 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("failed to read target: %w", err)
 	}
-	found, err := f.findContentBlock(strings.Split(string(data), "\n"))
+	content := f.removeDuplicateOldBlock(string(data))
+	found, err := f.findContentBlock(strings.Split(content, "\n"))
 	if err != nil {
 		return false, err // a damaged block stays configured until it is repaired, so it can still be removed
 	}
@@ -561,7 +598,7 @@ func restoreExtraBlock(f ExtraFile) (bool, error) {
 			return false, err
 		}
 	}
-	updated, _ := f.removeContentBlock(string(data))
+	updated, _ := f.removeContentBlock(content)
 	updated, err = f.restoreMoved(updated)
 	if err != nil {
 		return false, err
