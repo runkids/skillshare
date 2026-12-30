@@ -5303,7 +5303,7 @@
   "guide.clip.context": "找出沒在用的 skill",
   "guide.clip.scanProjects": "一次加入多個 repo",
   "guide.clip.projectPick": "每個專案各選內容",
-  "guide.clip.projectSwitch": "一次關掉所有專案的 skill",
+  "guide.clip.projectSwitch": "在所有專案關掉一個 skill",
   "guide.clip.projectMcp": "專案自己的 MCP 與 hooks",
   "guide.clip.projectLocal": "只存在這台電腦",
   "guide.clip.gitExclude": "不出現在 git status",

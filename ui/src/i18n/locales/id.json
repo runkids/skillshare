@@ -5446,7 +5446,7 @@
   "guide.say.projectPick.1": "Ada skill yang tidak diperlukan proyek? Kecualikan, lalu simpan",
   "guide.say.projectPick.2": "Setelah sinkronisasi, tiap folder proyek hanya berisi pilihannya",
   "guide.say.projectSwitch.1": "Ada skill yang tidak diperlukan proyek Anda? Tidak perlu membukanya satu per satu",
-  "guide.say.projectSwitch.2": "Buka “Atur target” di halaman Skills, lalu matikan semua proyek sekaligus",
+  "guide.say.projectSwitch.2": "Buka “Atur target” di halaman Skill, lalu matikan semua proyek sekaligus",
   "guide.say.projectSwitch.3": "Setelah sinkronisasi, tidak ada proyek yang memilikinya. Tiap proyek juga punya sakelar sendiri",
   "guide.say.projectMcp.1": "MCP yang diperlukan semua proyek? Atur sekali saja",
   "guide.say.projectMcp.2": "MCP atau hook yang hanya diperlukan my-app? Tambahkan ke proyek itu, lalu simpan",

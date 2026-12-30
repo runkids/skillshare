@@ -5303,7 +5303,7 @@
   "guide.clip.context": "안 쓰는 skill 찾기",
   "guide.clip.scanProjects": "여러 repo 한 번에 추가",
   "guide.clip.projectPick": "프로젝트별로 고르기",
-  "guide.clip.projectSwitch": "모든 프로젝트에서 한 번에 끄기",
+  "guide.clip.projectSwitch": "모든 프로젝트에서 skill 하나 끄기",
   "guide.clip.projectMcp": "프로젝트 전용 MCP와 hook",
   "guide.clip.projectLocal": "이 컴퓨터에만 두기",
   "guide.clip.gitExclude": "git status에서 숨기기",

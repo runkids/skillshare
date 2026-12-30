@@ -71,6 +71,14 @@ function SwitchRow({
   const LockIcon = locked && LOCK_ICONS[locked];
   const lockRef = useRef<HTMLSpanElement>(null);
   const { handlers, tip } = useTooltip({ content: locked && title });
+  const shown = Boolean(tip);
+  const hide = handlers.onBlur;
+  // The tip is fixed to the page: scrolling the list would leave it beside another row.
+  useEffect(() => {
+    if (!shown) return;
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [shown, hide]);
   // The tip stands at the icon, also when the row itself is pressed or tabbed to.
   const atIcon =
     <E extends React.SyntheticEvent>(show: ((e: E) => void) | undefined) =>

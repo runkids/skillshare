@@ -5447,7 +5447,7 @@
   "guide.say.projectPick.2": "Após sincronizar, a pasta de cada projeto só tem o que foi escolhido para ele",
   "guide.say.projectSwitch.1": "Uma skill que não serve aos seus projetos? Não precisa abrir um por um",
   "guide.say.projectSwitch.2": "Abra “Definir destinos” na página Skills e desligue todos os projetos de uma vez",
-  "guide.say.projectSwitch.3": "Após sincronizar, nenhum deles a tem. Cada projeto também tem seu próprio botão",
+  "guide.say.projectSwitch.3": "Após sincronizar, nenhum deles a tem. Cada projeto também tem seu próprio interruptor",
   "guide.say.projectMcp.1": "Todo projeto precisa de um MCP? Configure uma vez",
   "guide.say.projectMcp.2": "Só my-app precisa de um MCP ou hook? Adicione a esse projeto e salve",
   "guide.say.projectMcp.3": "Após sincronizar, o Claude os tem em my-app, e não em blog",
