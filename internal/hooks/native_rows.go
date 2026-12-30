@@ -26,6 +26,8 @@ type NativeHook struct {
 	// Event is empty for a code Agent's file, whose events are in its code.
 	Event   string `json:"event,omitempty"`
 	Matcher string `json:"matcher,omitempty"`
+	// Condition is the command's own `if`, which some Agents check besides the matcher.
+	Condition string `json:"condition,omitempty"`
 	// Type is the handler type when it is not a command.
 	Type     string   `json:"type,omitempty"`
 	Commands []string `json:"commands,omitempty"`
@@ -440,6 +442,7 @@ func (b *rowBuilder) element(s *Service, base NativeHook, event string, item any
 		row.Event, row.handler = event, handlerPlace{event, index, i}
 		row.Removable = row.Editable
 		row.Matcher, _ = obj["matcher"].(string)
+		row.Condition, _ = h["if"].(string)
 		if kind, _ := h["type"].(string); kind != "command" {
 			row.Type = kind
 		}

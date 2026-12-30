@@ -40,6 +40,8 @@ interface Props {
   data: HookInventory;
   /** A root under hooks.projects: read that folder's target files and save into that project. */
   project?: string;
+  /** The target to open on, when one hook of its file is to be taken over. */
+  from?: string;
   onClose: () => void;
   /** How many hooks were imported, and how many were changed or removed in their target files instead. */
   onImported: (count: number, changed: number) => void;
@@ -63,6 +65,7 @@ export default function HooksImportDialog({
   onClose,
   onImported,
   onChanged,
+  from,
 }: Props) {
   const t = useT();
   const existing = scopeEntries(data, project);
@@ -81,7 +84,9 @@ export default function HooksImportDialog({
       retry: false,
     })),
   });
-  const [picked, setPicked] = useState(targets[0] ?? PASTE);
+  const [picked, setPicked] = useState(
+    from && targets.includes(from) ? from : (targets[0] ?? PASTE),
+  );
   const [pasteFrom, setPasteFrom] = useState<string>(hookAgents[0]);
   const [content, setContent] = useState('');
   const [pasted, setPasted] = useState<HookCandidate[] | null>(null);

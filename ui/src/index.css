@@ -14,7 +14,9 @@
 @import './styles/overlays.css';
 @import './styles/relations.css';
 @import './styles/map.css';
-@import './styles/timeline.css';
+@import './styles/hook-composer.css';
+@import './styles/hooks-canvas.css';
+@import './styles/hooks-board.css';
 @import './styles/explain.css';
 @import './styles/guide.css';
 @import './styles/misc.css';

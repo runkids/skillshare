@@ -152,6 +152,12 @@ export const queryKeys = {
     ['omp-extensions-preview', name, revision, changes] as const,
   hooks: ['hooks'] as const,
   hooksCatalog: ['hooks', 'catalog'] as const,
+  hooksNative: ['hooks', 'native'] as const,
+  hooksNativeFile: (id: string, path: string) => ['hooks', 'native-file', id, path] as const,
+  hooksDropPreview: (ids: readonly string[]) => ['hooks-drop-preview', ids] as const,
+  hooksBlockPreview: (rule: string) => ['hooks-block-preview', rule] as const,
+  // Outside the hooks root: reading session logs is slow, and saving a hook does not change them.
+  hooksRuns: ['hooks-runs'] as const,
   hooksImport: (project: string, from: string) => ['hooks', 'import', project, from] as const,
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
   hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,

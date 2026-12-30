@@ -102,6 +102,15 @@ func TestNativeHooks_ShowsOnlyWhatACommandRuns(t *testing.T) {
 	}
 }
 
+func TestNativeHooks_TellsACommandsOwnCondition(t *testing.T) {
+	e := newEnv(t)
+	write(t, filepath.Join(e.home, ".claude", "settings.json"), `{"hooks":{"PreToolUse":[
+		{"matcher":"Bash","hooks":[{"type":"command","command":"guard","if":"Bash(git *)"}]}]}}`)
+	if got := row(t, rowsOf(t, e.service), func(r NativeHook) bool { return true }).Condition; got != "Bash(git *)" {
+		t.Errorf("condition = %q", got)
+	}
+}
+
 func TestMarkSeen_LaterHooksAreNew(t *testing.T) {
 	e := newEnv(t)
 	settings := filepath.Join(e.home, ".claude", "settings.json")

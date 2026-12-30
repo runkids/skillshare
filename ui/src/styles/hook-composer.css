@@ -1,0 +1,972 @@
+@layer components {
+  /* ---- Starting points ---- */
+  /* The conversation as a line, read from left to right; stacked where six columns do not fit. */
+  @keyframes hc-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  /* Commands and paths keep their own direction on a right-to-left page. */
+  [dir='rtl'] :is(.hc, .hb-side, .hw-list) :is(code, pre, .font-mono) {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  [dir='rtl'] :is(.hc, .hb-side, .hw-list) code {
+    text-align: match-parent;
+  }
+  /* ---- The hook in one sentence ---- */
+  .hc-line {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .hc-line b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .hc-title .hc-line::first-letter {
+    text-transform: uppercase;
+  }
+  .hc-line code {
+    font: 500 0.93em var(--fm);
+    color: var(--ink);
+  }
+  /* ---- The conversation ---- */
+  /* The shared split view: each side scrolls by itself. */
+  .hc-body {
+    flex: 1;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .hc-body > .l {
+    gap: 0;
+    padding: 0;
+  }
+  .hc-body > .r {
+    background: var(--surface);
+  }
+  .hc-body > :is(.l, .r) {
+    overscroll-behavior: contain;
+  }
+  .hc-body > .hc-form {
+    overflow-y: auto;
+  }
+  /* ---- The form: one question under another ---- */
+  .hc-block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 22px 20px;
+    border-top: var(--sep);
+  }
+  .hc-block:first-child {
+    border-top: 0;
+  }
+  /* The moments as one line, in the order a conversation has them. */
+  .hc-rail {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .hc-rail.git {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hc-rail::before {
+    content: '';
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: 50%;
+    height: 1px;
+    background: var(--line-2);
+  }
+  .hc-mo {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 70px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 4px;
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-ctl);
+    background: var(--surface);
+    color: var(--ink-2);
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.16s var(--spring);
+  }
+  .hc-mo span {
+    max-width: 100%;
+    font: 600 12.5px/1.35 var(--f);
+    text-align: center;
+  }
+  .hc-mo > svg {
+    color: var(--ink-3);
+    transition: color 0.15s ease;
+  }
+  .hc-from {
+    transition:
+      background-color 0.15s ease,
+      transform 0.15s var(--spring);
+  }
+  .hc-mo[aria-pressed='true'],
+  .hc-pick[aria-pressed='true'] {
+    background: var(--accent-bg);
+    color: var(--ink);
+  }
+  .hc-mo[aria-pressed='true'] > svg,
+  .hc-pick.tool[aria-pressed='true'] > svg {
+    color: var(--ink);
+  }
+  .hc-mo:disabled {
+    cursor: not-allowed;
+    color: var(--ink-3);
+    border-style: dashed;
+  }
+  .hc-mo:not(:disabled):active,
+  .hc-pick:active {
+    transform: scale(0.97);
+  }
+  .hc-block > div:first-child > .ss-btn.ghost {
+    margin-inline-end: -12px;
+  }
+  :root[data-theme='playful'] .hc-block > div:first-child > .ss-btn.ghost {
+    margin-inline-end: 0;
+  }
+  .hc-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .hc-tools > span {
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .hc-tools {
+    transition: opacity 0.2s ease;
+  }
+  @starting-style {
+    .hc-tools {
+      opacity: 0;
+    }
+  }
+  .hc-pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 14px 0 11px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-ctl);
+    background: var(--surface);
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.16s var(--spring);
+  }
+  .hc-pick.tool {
+    min-height: 32px;
+    gap: 6px;
+    padding: 0 11px 0 9px;
+    font-size: 13px;
+  }
+  .hc-pick.tool > svg {
+    color: var(--ink-3);
+  }
+  .hc-pick.bad {
+    border-color: var(--bad);
+  }
+  /* The dashboard's own Agent choice, tall enough to hit; one without this moment says so. */
+  .hc-ag {
+    min-height: 34px;
+    text-align: start;
+    line-height: 1.3;
+    color: var(--ink-2);
+  }
+  .hc-ag[aria-disabled] {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .hc-ag small {
+    font-size: 11.5px;
+  }
+  /* ---- The side that is only read ---- */
+  .hc-body > .hc-see {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--sunken);
+  }
+  .hc-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 14px;
+    min-height: 60px;
+    padding: 12px 20px;
+  }
+  .hc-talk {
+    min-height: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 8px 28px 24px;
+  }
+  .hc-talk > div {
+    display: flex;
+    width: 100%;
+    max-width: 560px;
+    flex-direction: column;
+    margin: auto;
+  }
+  .hc-talk > div > :not(.hc-gap) {
+    margin-block: 5px;
+    transition: opacity 0.2s ease;
+  }
+  .hc-mark {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .hc-mark::before,
+  .hc-mark::after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background: var(--line-2);
+  }
+  .hc-tool {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    margin-inline-start: 34px;
+    padding: 0 12px;
+    border-radius: var(--r-inner);
+    font-size: 13px;
+    color: var(--ink-2);
+    background: var(--surface);
+  }
+  .hc-talk.git .hc-tool {
+    margin-inline-start: 0;
+  }
+  .hc-tool :is(code, del) {
+    min-width: 0;
+    font: 12.5px/1.4 var(--fm);
+    color: var(--ink-3);
+  }
+  .hc-talk.git .hc-tool code {
+    color: var(--ink);
+  }
+  .hc-say {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .hc-say span:not(.ss-at) {
+    max-width: 84%;
+    padding: 9px 14px;
+    border-radius: 14px;
+    border-end-start-radius: 4px;
+    background: var(--surface);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  /* The words change with the moment picked. */
+  .hc-tool :is(code, del),
+  .hc-say > span {
+    transition: opacity 0.2s ease;
+  }
+  @starting-style {
+    .hc-tool :is(code, del),
+    .hc-say > span:not(.ss-at) {
+      opacity: 0;
+    }
+  }
+  .hc-say.you {
+    justify-content: flex-end;
+  }
+  .hc-say.you > span {
+    border-end-start-radius: 14px;
+    border-end-end-radius: 4px;
+    background: var(--ink);
+    color: var(--surface);
+  }
+  /* Every place the hook could run is there, folded shut, so picking one opens it instead of jumping. */
+  .hc-gap {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0fr;
+    margin-inline-start: 34px;
+    transition:
+      grid-template-rows 0.24s var(--spring),
+      opacity 0.2s ease;
+  }
+  .hc-talk.git .hc-gap {
+    margin-inline-start: 0;
+  }
+  .hc-gap.on {
+    grid-template-rows: 1fr;
+  }
+  .hc-gap > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .hc-gap.on > div {
+    overflow: visible;
+  }
+  .hc-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    min-height: 40px;
+    margin-block: 5px;
+    padding: 0 12px;
+    border-radius: var(--r-inner);
+    background: var(--accent-bg);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    opacity: 0;
+    transform: scale(0.97);
+    visibility: hidden;
+    transition:
+      opacity 0.18s ease,
+      transform 0.22s var(--spring),
+      visibility 0.18s;
+  }
+  :root[data-theme='playful'] .hc-card {
+    box-shadow: 0 0 0 1.5px var(--ink);
+  }
+  .hc-gap.on .hc-card {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+  .hc-card > .ss-cat {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    margin-inline-start: -4px;
+    border-radius: var(--r-sm);
+  }
+  .hc-card > span:not(.ss-stack, .ss-cat) {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hc-card > .ss-stack {
+    flex: none;
+  }
+  .hc-card.fire {
+    animation: hc-fire 1.3s var(--spring);
+  }
+  .hc-card.fire::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 2px var(--ink);
+    opacity: 0;
+    animation: hc-ring 1.3s ease-out;
+  }
+  @keyframes hc-fire {
+    0% {
+      transform: none;
+    }
+    22% {
+      transform: scale(1.025);
+    }
+  }
+  @keyframes hc-ring {
+    from {
+      opacity: 0.9;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.05, 1.5);
+    }
+  }
+  /* Pointing at a moment marks its places; it takes no room, so nothing moves under the pointer. */
+  .hc-gap > i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-50%);
+    font: 600 12px/1.5 var(--f);
+    color: var(--ink);
+    white-space: nowrap;
+    transition: opacity 0.12s ease;
+  }
+  .hc-gap > i::after {
+    content: '';
+    flex: 1;
+    border-top: 1.5px dashed var(--ink);
+  }
+  .hc-gap.hint > i {
+    opacity: 1;
+  }
+  .hc-gap > i {
+    text-shadow:
+      0 0 3px var(--sunken),
+      0 0 3px var(--sunken),
+      0 0 3px var(--sunken);
+  }
+  .playing .later {
+    opacity: 0.3;
+  }
+  .playing .hc-tool.now {
+    box-shadow: inset 0 0 0 1.5px var(--ink-2);
+  }
+  .hc-cap {
+    min-width: 0;
+    flex: 1;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .hc-cap b {
+    font-weight: 650;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hc-cap span {
+    display: inline-block;
+    margin-inline-start: 10px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .hc-file-view {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    padding: 4px 20px 20px;
+  }
+  .ss-code.hc-code {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px 6px 12px 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .hc-code > button,
+  .hc-code > span:last-child {
+    flex: none;
+    margin-top: -4px;
+  }
+  .hc-code .mk {
+    border-radius: 4px;
+    background: var(--warn-bg);
+    color: var(--ink);
+  }
+  :is(.hc-see) .hc-code {
+    background: var(--surface);
+  }
+  /* Two versions of one file, each with the button that keeps it. */
+  .hc-diff {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-y: auto;
+  }
+  .hc-diff > section {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 22px 22px;
+  }
+  .hc-diff > section + section {
+    border-left: var(--sep);
+  }
+  .hc-from {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-inner);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hc-from.on {
+    background: var(--accent-bg);
+  }
+  .hc-from:active {
+    transform: scale(0.99);
+  }
+  .hc-from > .ss-chk {
+    margin-block: 0;
+  }
+  .hc-diff .hc-code {
+    flex: 1;
+  }
+  /* ---- The other questions ---- */
+  /* Settings few people need: a quiet line under the question they belong to. */
+  .hc-other {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .hc-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+  .hc-side label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .hc-side label .ss-inp {
+    width: 92px;
+    min-height: 32px;
+    height: 32px;
+    text-align: center;
+  }
+  .hc-file {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--r-inner);
+    background: var(--sunken);
+  }
+  .hc-split {
+    display: flex;
+    flex-direction: column;
+    border-top: var(--sep);
+  }
+  .hc-split > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    border-bottom: var(--sep);
+    font-size: 13px;
+  }
+  /* What a press opens unfolds and pushes the rest down; it folds away a little faster. The margin takes the gap above with it. */
+  .hc-open {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 0.24s var(--spring),
+      margin-top 0.24s var(--spring),
+      opacity 0.2s ease;
+  }
+  .hc-open > * {
+    min-height: 0;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
+  @starting-style {
+    .hc-open.grow {
+      grid-template-rows: 0fr;
+      margin-top: calc(-1 * var(--gap, 12px));
+      opacity: 0;
+    }
+  }
+  .hc-open.out {
+    grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--gap, 12px));
+    opacity: 0;
+    transition-duration: 0.2s;
+  }
+  .hc-raw {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 6px;
+  }
+  .hc-raw input {
+    flex: 1;
+    min-width: 0;
+  }
+  /* The dialog's own window: the title and the save bar stay, the middle scrolls. */
+  .hc-dlg {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .hc-dlg .dh {
+    gap: 10px;
+  }
+  .hc-dlg .db {
+    flex: 1;
+  }
+  .hc-title {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+  }
+  /* Changing page: the shared step slide, longer because the window is this wide. */
+  .hc-page {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .hc-page > * {
+    flex: 1;
+  }
+  .page-fwd {
+    animation: hc-fwd 0.32s var(--spring);
+  }
+  .page-back {
+    animation: hc-back 0.32s var(--spring);
+  }
+  @keyframes hc-fwd {
+    from {
+      opacity: 0;
+      transform: translateX(48px);
+    }
+  }
+  @keyframes hc-back {
+    from {
+      opacity: 0;
+      transform: translateX(-48px);
+    }
+  }
+  .hc-body > .hc-paste {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 22px;
+  }
+  /* Choosing is a small window; it grows into the workspace once there is something to work on. */
+  .hc-win {
+    max-width: min(760px, 100%) !important;
+    height: auto;
+    interpolate-size: allow-keywords;
+    transition:
+      height 0.32s var(--spring),
+      max-width 0.32s var(--spring);
+  }
+  /* Fills the screen up to 16:9 of a height the form needs, so neither a wide nor a tall screen stretches it. */
+  .hc-win:has(.hc-body) {
+    --h: min(100dvh - 2rem, 940px);
+    height: var(--h);
+    max-width: min(100%, max(1100px, var(--h) * 16 / 9)) !important;
+  }
+  .hc-body:has(> .l.hc-paste) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+  .hc-body.even:has(> .l.hc-paste) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hc-prompt {
+    min-height: 160px;
+    flex: 1;
+    overflow: auto;
+    padding: 14px 16px;
+    border-radius: var(--r-inner);
+    background: var(--sunken);
+    font: 12.5px/1.65 var(--f);
+    color: var(--ink-2);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .hc-prompt:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .hc-got {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 4px 14px;
+    padding: 11px 16px;
+    border-top: var(--sep);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .hc-got:first-child {
+    border-top: 0;
+  }
+  .hc-got b {
+    font-weight: 600;
+  }
+  .hc-got > span {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .hc-got pre {
+    margin-top: 4px;
+    font: 12px/1.6 var(--fm);
+    color: var(--ink-2);
+    white-space: pre-wrap;
+  }
+  .hc-body > .hc-paste.found {
+    background: var(--sunken);
+  }
+  .hc-body > .hc-paste.found > .ss-empty {
+    margin: auto;
+  }
+  .hc-body > .hc-paste > .ss-code {
+    flex-shrink: 1;
+  }
+  .hc-files {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .hc-files code {
+    overflow: hidden;
+    font: 12px var(--fm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hc :is(button):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hc-other:hover {
+      color: var(--ink);
+    }
+    .hc-mo:not(:disabled):hover,
+    .hc-pick:hover {
+      color: var(--ink);
+    }
+    .hc-mo:not(:disabled, [aria-pressed='true']):hover,
+    .hc-pick:not([aria-pressed='true']):hover {
+      border-color: var(--ink-3);
+    }
+  }
+  /* The save bar holds the corner the back-to-top button would take. */
+  :root:has(.hc-files) .ss-top {
+    display: none;
+  }
+  @media (max-width: 767px) {
+    .hc-body,
+    .hc-body.even:has(> .l.hc-paste),
+    .hc-body:has(> .l.hc-paste) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hc-body > :is(.l, .r) {
+      overscroll-behavior: auto;
+    }
+    /* One column scrolls as one page: the questions first, the picture under them. */
+    .hc-body:has(> .hc-form) {
+      display: block;
+      overflow-y: auto;
+    }
+    .hc-body > :is(.hc-form, .hc-see) {
+      height: auto;
+      max-height: none;
+      overflow: visible;
+    }
+    .hc-body > .hc-see {
+      border-top: var(--sep);
+    }
+    .hc-talk,
+    .hc-file-view {
+      flex: none;
+      overflow: visible;
+    }
+  }
+  @media (max-width: 599px) {
+    .hc-block {
+      padding-inline: 14px;
+    }
+    .hc-top {
+      flex-wrap: wrap;
+      padding-inline: 14px;
+    }
+    .hc-talk {
+      padding-inline: 14px;
+    }
+    .hc-rail,
+    .hc-rail.git {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hc-rail::before {
+      display: none;
+    }
+    .hc-mo {
+      min-height: 44px;
+      flex-direction: row;
+      justify-content: flex-start;
+      padding-inline: 12px;
+    }
+    .hc-diff {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hc-diff > section + section {
+      border-left: 0;
+      border-top: var(--sep);
+    }
+    .hc-files {
+      font-size: 12px;
+    }
+    .hc-got {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hide-s,
+    .hc-files code,
+    .hc-files .ss-stack,
+    .hc-files > span {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hc-open {
+      transition: opacity 0.2s ease;
+    }
+    .hc-gap,
+    .hc-mo,
+    .hc-pick,
+    .hc-from {
+      transition: none;
+    }
+    .hc-card {
+      transform: none;
+      transition: opacity 0.18s ease;
+    }
+    .hc-win {
+      transition: none;
+    }
+    .page-fwd,
+    .page-back {
+      animation-name: hc-in-still;
+    }
+    @keyframes hc-in-still {
+      from {
+        opacity: 0;
+      }
+    }
+    .hc-mo:not(:disabled):active,
+    .hc-pick:active,
+    .hc-from:active {
+      transform: none;
+    }
+    .hc-card.fire {
+      animation: none;
+    }
+    .hc-card.fire::after {
+      animation-name: hc-ring-still;
+    }
+    @keyframes hc-ring-still {
+      from {
+        opacity: 0.9;
+      }
+    }
+  }
+}
+@layer components {
+  @media (max-width: 599px) {
+    .hc-dlg .dh,
+    .hc-dlg .db,
+    .hc-dlg .df {
+      flex-wrap: wrap;
+      padding-inline: 14px;
+    }
+  }
+}
+@layer components {
+  /* ---- Who writes hooks ---- */
+  .hw-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 62px;
+    padding: 8px 22px;
+    border-top: var(--sep);
+  }
+  .hw-list > .hw-row:first-child {
+    border-top: 0;
+  }
+  .hw-who {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 0 -8px;
+    padding: 6px 8px;
+    border-radius: var(--r-sm);
+    text-align: left;
+  }
+  .hw-news {
+    align-items: center;
+    padding-block: 5px;
+  }
+  .hw-news .ss-cat {
+    width: 26px;
+    height: 26px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hw-who:not(:disabled):hover {
+      background: var(--sunken);
+    }
+  }
+  @media (max-width: 767px) {
+    .hw-row {
+      flex-wrap: wrap;
+      padding-inline: 14px;
+    }
+    .hw-who {
+      flex-basis: 100%;
+    }
+    .hw-news {
+      flex-wrap: wrap;
+      padding-block: 10px;
+    }
+    .hw-news > span:nth-child(2) {
+      flex: 1 1 calc(100% - 50px) !important;
+    }
+    .hw-who .truncate {
+      white-space: normal !important;
+    }
+  }
+}

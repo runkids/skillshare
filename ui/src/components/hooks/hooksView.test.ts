@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  unsyncedCount,
   hookAccounts,
   keyLabel,
   agentOfKey,
@@ -28,7 +27,6 @@ import {
   isCodeAgent,
   hookLabel,
   hookNote,
-  groupChanges,
   scopeProblems,
   applyFix,
   fixText,
@@ -345,6 +343,44 @@ describe('project isolation', () => {
 
 describe('hookMessage', () => {
   it.each([
+    ['blocked by hooks.blocked', 'blocked', undefined],
+    [
+      'a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it',
+      'changedOutside',
+      undefined,
+    ],
+    [
+      'file changed or removed outside Skillshare; import it or explicitly replace it',
+      'changedOutside',
+      undefined,
+    ],
+    [
+      'a file Skillshare does not manage already exists here; import it or explicitly replace it',
+      'fileExists',
+      undefined,
+    ],
+    ['adding a registration removed outside Skillshare', 'addedBack', undefined],
+    [
+      'adding a registration removed outside Skillshare; the hook now in its place runs something else and stays, so remove it if it is an edited copy',
+      'addedBackBeside',
+      undefined,
+    ],
+    ['replacing a registration changed outside Skillshare', 'replaced', undefined],
+    [
+      'replacing a registration changed outside Skillshare; removes a.sh; b.sh',
+      'replacedRemoves',
+      { commands: 'a.sh; b.sh' },
+    ],
+    [
+      'blocked by hooks.blocked, but reached through a link; remove it from the linked file yourself',
+      'blockedLink',
+      undefined,
+    ],
+    [
+      'blocked by hooks.blocked, but it is a folder; remove it yourself',
+      'blockedFolder',
+      undefined,
+    ],
     [
       'OpenCode server exports must be a string (. or ./server); conditional and fallback exports cannot be verified offline',
       'opencodeExports',
@@ -505,35 +541,6 @@ describe('account target keys', () => {
   });
 });
 
-describe('groupChanges', () => {
-  it('puts one hook with one action together, whatever target it goes to', () => {
-    const c = (name: string, target: string, action: string) => ({ name, target, action });
-    expect(
-      groupChanges([
-        c('lint', 'claude', 'add'),
-        c('lint', 'cursor', 'add'),
-        c('lint', 'codex', 'remove'),
-      ]).map((g) => [g.name, g.action, g.changes.map((x) => x.target)]),
-    ).toEqual([
-      ['lint', 'add', ['claude', 'cursor']],
-      ['lint', 'remove', ['codex']],
-    ]);
-  });
-});
-
-describe('groupChanges across projects', () => {
-  it('keeps hooks of the same name in different projects apart', () => {
-    const c = (root?: string) => ({ name: 'lint', target: 'claude', action: 'add', root });
-    expect(
-      groupChanges([c(), c('/a'), c('/b'), c('/a')]).map((g) => [g.root, g.changes.length]),
-    ).toEqual([
-      [undefined, 1],
-      ['/a', 2],
-      ['/b', 1],
-    ]);
-  });
-});
-
 describe('inactive Git sync decisions', () => {
   it('never counts a skipped inactive output as a pending write', () => {
     expect(writes({ action: 'inactive' })).toBe(false);
@@ -631,19 +638,5 @@ describe('hook problems', () => {
   it('lists every fixed event of the binding', () => {
     const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
     expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
-  });
-});
-
-describe('unsyncedCount', () => {
-  it("counts the global changes a sync still writes, not a project's and not a takeover", () => {
-    expect(
-      unsyncedCount([
-        { action: 'add' },
-        { action: 'conflict' },
-        { action: 'add', root: '/work/app' },
-        { action: 'adopt' },
-        { action: 'unchanged' },
-      ]),
-    ).toBe(2);
   });
 });

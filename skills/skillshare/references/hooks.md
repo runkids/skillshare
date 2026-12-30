@@ -25,7 +25,9 @@ as `external` (JSON `external`, not `unmanaged`; settings-file entries add `comm
 the import name is the file's, or an event's (such as `claude-stop`) whose
 unmanaged hooks all match a rule. `hooks external [list|add|remove] --command '<pattern>' | --file <name>` (`-n`, `--json`)
 and the dashboard's Hooks in targets dialog add
-and remove these rules (Ignore this hook on a row, Ignored hooks).
+and remove these rules (Ignore this hook on a row, Ignored hooks), as does **Hide on this
+page** on the Hooks page. That page draws every native hook, managed or not, from the moment
+that starts it to the Agent that runs it, and can block or remove another program's hooks.
 `hooks.blocked` takes the same rules and does the opposite: every sync removes the
 unmanaged hooks they match, with a backup (`hooks blocked [list|add|remove]`, same flags).
 `add` only saves the rule and lists what goes; preview with `hooks sync --dry-run` and get
