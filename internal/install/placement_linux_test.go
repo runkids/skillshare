@@ -42,7 +42,7 @@ func TestInstall_KeepsTheGroupOfASharedSource(t *testing.T) {
 	for name, install := range skillInstalls(t, cleanSkill) {
 		root := t.TempDir()
 		if err := os.Chmod(root, 0o755|os.ModeSetgid); err != nil {
-			t.Fatal(err)
+			t.Skip(err) // a Nix build sandbox forbids the bit
 		}
 		if err := install(filepath.Join(root, "demo"), InstallOptions{SourceDir: root}); err != nil {
 			t.Fatal(err)
