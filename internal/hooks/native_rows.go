@@ -92,18 +92,23 @@ type nativeSource struct {
 	importable, native bool
 }
 
-// linkedDoc reads the settings file a link leads to, or nil. Its hooks run like any
-// other, but nothing here writes through a link.
+// readLinked is safeRead for listing only: it also reads the file a link leads to, whose
+// hooks run like any other. Nothing here writes through a link.
+func readLinked(path string) (data []byte, linked, ok bool) {
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		linked = true
+		if path, err = filepath.EvalSymlinks(path); err != nil {
+			return nil, true, false
+		}
+	}
+	data, exists, _, err := safeRead(path)
+	return data, linked, err == nil && exists
+}
+
+// linkedDoc reads the settings file a link leads to, or nil.
 func linkedDoc(agent, path string) *nativeDoc {
-	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		return nil
-	}
-	real, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return nil
-	}
-	data, exists, _, err := safeRead(real)
-	if err != nil || !exists {
+	data, linked, ok := readLinked(path)
+	if !linked || !ok {
 		return nil
 	}
 	doc, err := parseNative(agent, data)
@@ -117,6 +122,15 @@ func linkedDoc(agent, path string) *nativeDoc {
 // names holds only the files no record owns.
 func (s *Service) nativeSources(state ledger) []nativeSource {
 	var out []nativeSource
+	readOnly := func(sc *Service, target, agent, path string) {
+		doc, _, err := sc.readDoc(agent, path)
+		if err != nil || doc == nil {
+			doc = linkedDoc(agent, path)
+		}
+		if doc != nil {
+			out = append(out, nativeSource{target: target, agent: agent, path: path, doc: doc})
+		}
+	}
 	for _, t := range s.targetDefs() {
 		if t.Kind == KindGit {
 			continue
@@ -141,9 +155,7 @@ func (s *Service) nativeSources(state ledger) []nativeSource {
 		if agent == "muse" && s.ProjectRoot == "" {
 			// Muse also runs the managed hooks file its settings name; Skillshare never writes it.
 			if managed := museManagedHooks(path); managed != "" {
-				if doc, _, err := sc.readDoc(agent, managed); err == nil && doc != nil {
-					out = append(out, nativeSource{target: t.Name, agent: agent, path: managed, doc: doc})
-				}
+				readOnly(sc, t.Name, agent, managed)
 			}
 		}
 		if agent == "copilot" || t.Kind == KindCode {
@@ -168,14 +180,10 @@ func (s *Service) nativeSources(state ledger) []nativeSource {
 		}
 	}
 	legacy := filepath.Join(dir("droid"), "hooks", "hooks.json")
-	if doc, _, err := s.readDoc("droid", legacy); err == nil && doc != nil {
-		out = append(out, nativeSource{target: "droid", agent: "droid", path: legacy, doc: doc})
-	}
+	readOnly(s, "droid", "droid", legacy)
 	if s.ProjectRoot != "" {
 		local := filepath.Join(dir("claude"), "settings.local.json")
-		if doc, _, err := s.readDoc("claude", local); err == nil && doc != nil {
-			out = append(out, nativeSource{target: "claude", agent: "claude", path: local, doc: doc})
-		}
+		readOnly(s, "claude", "claude", local)
 	}
 	return out
 }
@@ -413,9 +421,12 @@ func (b *rowBuilder) own(row *NativeHook, r record) {
 
 func (b *rowBuilder) copilot(s *Service, src nativeSource, base NativeHook, project string) {
 	add := func(path string, row NativeHook) {
-		data, _, _, err := safeRead(path)
-		if err != nil {
+		data, linked, ok := readLinked(path)
+		if !ok {
 			return
+		}
+		if linked {
+			row.Editable, row.Importable = false, false
 		}
 		events, err := copilotHooks(filepath.Base(path), data)
 		if err != nil {
@@ -494,8 +505,8 @@ func matchingRule(rules []External, row NativeHook) *External {
 // codexInline is the event map inline in Codex's config.toml, without Codex's own
 // [hooks.state] trust ledger.
 func codexInline(path string) map[string][]any {
-	data, exists, _, err := safeRead(path)
-	if err != nil || !exists {
+	data, _, ok := readLinked(path)
+	if !ok {
 		return nil
 	}
 	var doc struct {

@@ -9,7 +9,8 @@ export interface Paste {
   text: string;
 }
 
-/** The hooks the server reads in the pasted text, once typing pauses. */
+/** The hooks the server reads in the pasted text, once typing pauses. Until it has read the
+ * current text there are none, so what an earlier text held cannot be added. */
 export function usePasted(paste: Paste | null, project?: string) {
   const text = paste?.text.trim() ?? '';
   const agent = paste?.agent ?? '';
@@ -18,11 +19,12 @@ export function usePasted(paste: Paste | null, project?: string) {
     const id = setTimeout(() => setSettled(text), 300);
     return () => clearTimeout(id);
   }, [text]);
-  return useQuery({
+  const read = useQuery({
     queryKey: [...queryKeys.hooksImport(project ?? '', agent), settled],
     queryFn: () =>
       hooksApi.import({ from: agent, content: settled, ...(project && { root: project }) }),
     enabled: Boolean(paste && settled),
     retry: false,
   });
+  return text === settled ? read : { data: undefined, error: null };
 }

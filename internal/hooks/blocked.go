@@ -210,10 +210,8 @@ func (pl *planner) blockedFiles(d *desired, state ledger) ([]*filePlan, error) {
 				var before, left map[string]any
 				if rule == nil && src.agent == "copilot" {
 					// A linked file runs like any other; it is reported below and never written.
-					if real, err := filepath.EvalSymlinks(path); err == nil {
-						if data, _, _, err := safeRead(real); err == nil {
-							before, _ = copilotHooks(name, data)
-						}
+					if data, _, ok := readLinked(path); ok {
+						before, _ = copilotHooks(name, data)
 					}
 					left, rule = unblockedEvents(pl.source.Blocked, before)
 				}

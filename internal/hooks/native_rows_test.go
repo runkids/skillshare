@@ -379,6 +379,60 @@ func TestBlocked_ReportsWhatALinkedCopilotFileRuns(t *testing.T) {
 	}
 }
 
+func TestNativeHooks_ListsHooksInLinkedFiles(t *testing.T) {
+	const events = `{"Stop":[{"hooks":[{"type":"command","command":"/x/tool-hook stop"}]}]}`
+	for _, c := range []struct {
+		target, link, body string
+		project            bool
+	}{
+		{"copilot", ".copilot/hooks/tools.json", `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":"/x/tool-hook stop"}]}}`, false},
+		{"codex", ".codex/config.toml", "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"/x/tool-hook stop\"\n", false},
+		{"droid", ".factory/hooks/hooks.json", events, false},
+		{"claude", ".claude/settings.local.json", `{"hooks":` + events + `}`, true},
+		{"muse", ".config/muse/managed.json", `{"hooks":` + events + `}`, false},
+	} {
+		t.Run(c.target, func(t *testing.T) {
+			e := newEnv(t)
+			write(t, filepath.Join(e.home, ".config", "muse", "settings.json"), `{"managed_hooks_path":"managed.json"}`)
+			s, root := e.service, e.home
+			if c.project {
+				root = filepath.Join(filepath.Dir(e.home), "work")
+				must(t, os.MkdirAll(root, 0755))
+				s = s.scoped(root)
+			}
+			real, link := filepath.Join(filepath.Dir(e.home), "real-"+c.target), filepath.Join(root, filepath.FromSlash(c.link))
+			write(t, real, c.body)
+			must(t, os.MkdirAll(filepath.Dir(link), 0755))
+			if err := os.Symlink(real, link); err != nil {
+				t.Skip(err)
+			}
+			rows := s.nativeHooks(&Source{}, ledger{})
+			if len(rows) != 1 || rows[0].Target != c.target || rows[0].Path != link || rows[0].Editable || rows[0].Removable || rows[0].Importable {
+				t.Errorf("hooks = %+v, want the one at the link, which nothing here can change", rows)
+			}
+		})
+	}
+}
+
+func TestNativeHooks_ListsItsOwnCopilotFileMovedBehindALink(t *testing.T) {
+	e := newEnv(t)
+	write(t, e.config, "targets: {}\nhooks:\n  entries:\n    check:\n      bindings:\n        copilot: {events: {sessionStart: [{type: command, bash: /x/check}]}}\n")
+	sync(t, e.service)
+	dir := filepath.Join(e.home, ".copilot", "hooks")
+	files, err := os.ReadDir(dir)
+	must(t, err)
+	path, real := filepath.Join(dir, files[0].Name()), filepath.Join(filepath.Dir(e.home), "moved.json")
+	must(t, os.Rename(path, real))
+	if err := os.Symlink(real, path); err != nil {
+		t.Skip(err)
+	}
+	list, err := e.service.NativeHooks()
+	must(t, err)
+	if len(list.Hooks) != 1 || list.Hooks[0].Entry != "check" {
+		t.Errorf("hooks = %+v, want the hook the link still runs", list.Hooks)
+	}
+}
+
 func TestNativeHooks_ListsALinkedDroidSettingsFile(t *testing.T) {
 	e := newEnv(t)
 	real := filepath.Join(filepath.Dir(e.home), "droid.json")

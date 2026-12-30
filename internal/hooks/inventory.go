@@ -180,8 +180,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 // museManagedHooks is the managed hooks file a Muse settings file names, resolved
 // against the settings file's folder, or "" when it names none.
 func museManagedHooks(settings string) string {
-	data, exists, _, err := safeRead(settings)
-	if err != nil || !exists {
+	data, _, ok := readLinked(settings)
+	if !ok {
 		return ""
 	}
 	v, err := hujson.Parse(data)
