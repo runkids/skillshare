@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+
+	"skillshare/internal/config"
 )
 
 func TestDetachSkillsTarget_DryRun(t *testing.T) {
@@ -496,5 +498,212 @@ func TestUnavailableSources_UnreadableLinkedFolder(t *testing.T) {
 	}
 	if _, err := os.Readlink(link); err != nil {
 		t.Errorf("the link is gone: %v", err)
+	}
+}
+
+func TestDetachAgentsTarget_Links(t *testing.T) {
+	external := filepath.Join(t.TempDir(), "personal.md")
+	writeDetachFile(t, external, "personal")
+	for _, tc := range []struct {
+		name, dest string
+		keep       bool
+	}{
+		{"gone.md", "../source/gone.md", false},
+		{"team__nested.MD", "../source/team/nested.MD", false},
+		{"alias.md", "../real.md", true},
+		{"alias.md", "../source/alias.md", false},
+		{"personal.md", external, true},
+		{"mine.md", "reviewer.md", true},
+		{"mine.md", "../source/reviewer.md", true},
+		{"mine.txt", "../source/mine.txt", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			source, target := filepath.Join(root, "source"), filepath.Join(root, "agents")
+			for _, name := range []string{"source/team/nested.MD", "source/reviewer.md", "source/mine.txt", "real.md"} {
+				writeDetachFile(t, filepath.Join(root, name), "original")
+			}
+			mustLink(t, "../real.md", filepath.Join(source, "alias.md"))
+			mustLink(t, external, filepath.Join(source, "personal.md"))
+			mustLink(t, "../source/reviewer.md", filepath.Join(target, "reviewer.md"))
+			manifest := filepath.Join(target, ManifestFile)
+			writeDetachFile(t, manifest, `{"managed":{"alpha":"checksum"}}`)
+			link := filepath.Join(target, tc.name)
+			mustLink(t, tc.dest, link)
+			detachAgentsNow(t, target, source)
+			assertDetachContent(t, manifest, `{"managed":{"alpha":"checksum"}}`)
+			if tc.keep {
+				if got, err := os.Readlink(link); err != nil || got != filepath.FromSlash(tc.dest) {
+					t.Fatalf("user link: %q, %v", got, err)
+				}
+			} else if tc.name == "gone.md" {
+				assertDetachAbsent(t, link)
+			} else {
+				if _, err := os.Readlink(link); err == nil {
+					t.Fatal("agent still linked")
+				}
+				assertDetachContent(t, link, "original")
+				if info, err := os.Stat(link); err != nil || info.Mode().Perm()&0111 != 0 {
+					t.Fatalf("expected non-executable agent, got %v, %v", info, err)
+				}
+			}
+		})
+	}
+}
+
+// Nothing changes until Apply, so a removal that fails leaves the links as they were.
+func TestPrepareAgentDetach_WaitsForApply(t *testing.T) {
+	for _, mode := range []string{"per file", "folder"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			source, target := filepath.Join(root, "source"), filepath.Join(root, "tool", "agents")
+			writeDetachFile(t, filepath.Join(source, "reviewer.md"), "original")
+			links := map[string]string{target: source}
+			if mode == "per file" {
+				links = map[string]string{
+					filepath.Join(target, "reviewer.md"): filepath.Join("..", "..", "source", "reviewer.md"),
+					filepath.Join(target, "gone.md"):     filepath.Join(source, "gone.md"),
+				}
+			}
+			for link, dest := range links {
+				mustLink(t, dest, link)
+			}
+			assertLinks := func() {
+				t.Helper()
+				for link, dest := range links {
+					if got, err := os.Readlink(link); err != nil || got != dest {
+						t.Fatalf("link %s = %q, %v; want %q", link, got, err, dest)
+					}
+				}
+			}
+			opts := DetachOptions{Source: source}
+			dropped, err := PrepareAgentDetach(target, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertLinks()
+			dropped.Discard()
+			assertLinks()
+
+			// Two targets naming one folder each prepare it.
+			first, err := PrepareAgentDetach(target, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			second, err := PrepareAgentDetach(target, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range []*AgentDetach{first, second} {
+				changed, err := d.Apply()
+				if err != nil || changed != (d == first) {
+					t.Fatalf("apply = %v, %v", changed, err)
+				}
+				d.Discard()
+			}
+			assertDetachContent(t, filepath.Join(target, "reviewer.md"), "original")
+			assertDetachAbsent(t, filepath.Join(target, "gone.md"))
+			for _, dir := range []string{target, filepath.Dir(target)} {
+				if left, _ := filepath.Glob(filepath.Join(dir, ".agents-*")); len(left) > 0 {
+					t.Fatalf("staging left behind: %v", left)
+				}
+			}
+		})
+	}
+}
+
+func detachAgentsNow(t *testing.T, target, source string) {
+	t.Helper()
+	d, err := PrepareAgentDetach(target, DetachOptions{Source: source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Discard()
+	if _, err := d.Apply(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAgentsFolderKeptBySource(t *testing.T) {
+	for _, layout := range []string{"same link", "real folder"} {
+		t.Run(layout, func(t *testing.T) {
+			real := t.TempDir()
+			target, source := filepath.Join(t.TempDir(), "agents"), filepath.Join(t.TempDir(), "source")
+			if layout == "real folder" {
+				target = real
+			} else {
+				mustLink(t, real, target)
+			}
+			if layout == "same link" {
+				source = target
+			} else {
+				mustLink(t, target, source)
+			}
+			targets := map[string]config.TargetConfig{"claude": {Agents: &config.ResourceTargetConfig{Path: target}}}
+			if _, keeper := AgentsFolderKeptBy(targets, "claude", nil, source, false); keeper != "the agents source" {
+				t.Fatalf("keeper = %q", keeper)
+			}
+		})
+	}
+}
+
+func TestDetachAgentsTarget_SkipsGit(t *testing.T) {
+	source := t.TempDir()
+	target := filepath.Join(t.TempDir(), "agents")
+	writeDetachFile(t, filepath.Join(source, ".git", "config"), "local")
+	writeDetachFile(t, filepath.Join(source, "reviewer.md"), "original")
+	mustLink(t, source, target)
+	detachAgentsNow(t, target, source)
+	assertDetachAbsent(t, filepath.Join(target, ".git"))
+	assertDetachContent(t, filepath.Join(target, "reviewer.md"), "original")
+}
+
+func TestAgentDetachOfflineSource(t *testing.T) {
+	for _, whole := range []bool{true, false} {
+		root := t.TempDir()
+		source, target := filepath.Join(root, "offline"), filepath.Join(root, "agents")
+		link, dest := target, source
+		if !whole {
+			link, dest = filepath.Join(target, "writer.md"), filepath.Join(source, "writer.md")
+		}
+		mustLink(t, dest, link)
+		for _, dry := range []bool{true, false} {
+			if d, err := PrepareAgentDetach(target, DetachOptions{Source: source, DryRun: dry}); err == nil {
+				d.Discard()
+				t.Fatal("accepted unavailable agent source")
+			}
+		}
+		if _, err := os.Readlink(link); err != nil {
+			t.Fatal(err)
+		}
+		d, err := PrepareAgentDetach(target, DetachOptions{Source: source, Force: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Discard()
+		if _, err = d.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		assertDetachAbsent(t, link)
+	}
+}
+
+func TestAgentsFolderKeptByParentAlias(t *testing.T) {
+	root, source := t.TempDir(), t.TempDir()
+	path := filepath.Join(root, "agents")
+	alias := filepath.Join(t.TempDir(), "alias")
+	mustLink(t, source, path)
+	mustLink(t, root, alias)
+	targets := map[string]config.TargetConfig{
+		"first":  {Agents: &config.ResourceTargetConfig{Path: path}},
+		"second": {Agents: &config.ResourceTargetConfig{Path: filepath.Join(alias, "agents")}},
+	}
+	if _, keeper := AgentsFolderKeptBy(targets, "first", nil, source, false); keeper != "second" {
+		t.Fatalf("same link via parent alias: %q", keeper)
+	}
+	targets["second"].Agents.Path = filepath.Join(root, "different")
+	mustLink(t, source, targets["second"].Agents.Path)
+	if _, keeper := AgentsFolderKeptBy(targets, "first", nil, source, false); keeper != "" {
+		t.Fatalf("separate links: %q", keeper)
 	}
 }
