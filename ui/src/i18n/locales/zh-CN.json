@@ -1523,6 +1523,8 @@
   "install.url.install": "安装 {items}",
   "install.url.onlySkills": "找不到 agents。skillshare 只在来源最上层查找 agents/ 文件夹，所以这些是 skills，会出现在 Skills 页。要安装子文件夹里的 agents，请在地址加上路径：owner/repo/path/to/folder。",
   "install.url.onlyAgents": "这个来源没有 skills。这些是 agents，会出现在 Agents 页。",
+  "install.url.sharedName": "这里有多个 skill 都叫 {names}。请看文件夹，选你要的那一个。",
+  "install.url.notInSource": "这个来源没有叫 {names} 的 skill，所以没有替你勾选。",
   "install.url.demo.to": "你的来源文件夹",
   "install.url.demo.new": "新版本",
   "install.url.demo.again": "重新下载",

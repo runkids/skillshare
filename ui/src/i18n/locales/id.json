@@ -1523,6 +1523,8 @@
   "install.url.install": "Instal {items}",
   "install.url.onlySkills": "Tidak ada agents. skillshare hanya mencari folder agents/ di tingkat teratas sumber, jadi ini adalah skills dan akan muncul di halaman Skills. Untuk agents di subfolder, tambahkan jalurnya: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "Tidak ada skills di sumber ini. Ini adalah agents dan akan muncul di halaman Agents.",
+  "install.url.sharedName": "Ada beberapa skill bernama {names} di sini. Pilih yang Anda mau berdasarkan foldernya.",
+  "install.url.notInSource": "Sumber ini tidak punya skill bernama {names}, jadi tidak ada yang dipilih untuknya.",
   "install.url.demo.to": "Folder sumber Anda",
   "install.url.demo.new": "Versi baru",
   "install.url.demo.again": "Unduh lagi",

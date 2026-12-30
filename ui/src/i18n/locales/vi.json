@@ -1523,6 +1523,8 @@
   "install.url.install": "Cài đặt {items}",
   "install.url.onlySkills": "Không tìm thấy agent. skillshare tìm thư mục agents/ ở cấp trên cùng của source, nên đây là skill và sẽ hiện ở trang Skills. Để lấy agent từ thư mục con, thêm đường dẫn của nó: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "Không tìm thấy skill nào trong source này. Đây là agent và sẽ hiện ở trang Agents.",
+  "install.url.sharedName": "Có nhiều skill cùng tên {names} ở đây. Hãy chọn theo thư mục của skill bạn cần.",
+  "install.url.notInSource": "Source này không có skill nào tên {names}, nên không có mục nào được chọn cho nó.",
   "install.url.demo.to": "Thư mục source của bạn",
   "install.url.demo.new": "Bản mới",
   "install.url.demo.again": "Tải lại",

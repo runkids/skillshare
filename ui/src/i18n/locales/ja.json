@@ -1523,6 +1523,8 @@
   "install.url.install": "{items}をインストール",
   "install.url.onlySkills": "agents が見つかりません。skillshare はソースの最上位にある agents/ フォルダーだけを探すため、これらは skills として Skills ページに表示されます。サブフォルダーの agents を入れるにはパスを付けてください: owner/repo/path/to/folder。",
   "install.url.onlyAgents": "このソースには skills がありません。これらは agents で、Agents ページに表示されます。",
+  "install.url.sharedName": "{names} という名前の skill が複数あります。フォルダーを見て、使うものを選んでください。",
+  "install.url.notInSource": "このソースに {names} という skill はないため、該当するものは選択されていません。",
   "install.url.demo.to": "ソースフォルダー",
   "install.url.demo.new": "新しい版",
   "install.url.demo.again": "再ダウンロード",
