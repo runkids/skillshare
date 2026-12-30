@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "Alterar o escopo do git?",
   "gitSync.scope.confirmMessage": "Mudar para \"{scope}\" inicializará um repositório git nesse diretório, caso ainda não exista, e versionará esse escopo a partir de agora. Isso NÃO moverá o histórico atual do seu repositório. O escopo \"root\" versiona skills, agents e extras em conjunto.",
   "gitSync.scope.switched": "Escopo do git alterado para {scope}",
+  "gitSync.scope.commitFailed": "O primeiro commit falhou, então o pull só é possível depois de fazer commit. {error}",
   "gitSync.scope.remoteLabel": "URL remota (opcional)",
   "gitSync.scope.remoteHint": "Deixe em branco para configurar o remoto depois. Se já existir um remoto, sua URL será substituída.",
   "gitSync.scope.initTitle": "Inicializar repositório git?",

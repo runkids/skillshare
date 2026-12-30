@@ -733,6 +733,7 @@
   "gitSync.scope.confirmTitle": "变更 Git 范围？",
   "gitSync.scope.confirmMessage": "切换到「{scope}」将在该目录初始化 git 仓库（若尚不存在），并从现在起对该范围进行版本控制。这不会迁移现有仓库的历史记录。「root」范围将同时对 skills、agents 和 extras 进行版本控制。",
   "gitSync.scope.switched": "Git 范围已切换为 {scope}",
+  "gitSync.scope.commitFailed": "首次提交失败，因此需要先提交才能拉取。{error}",
   "gitSync.scope.remoteLabel": "远程 URL(可选)",
   "gitSync.scope.remoteHint": "留空可稍后再设置远程。若已有远程,将替换其 URL。",
   "gitSync.scope.initTitle": "初始化 git 仓库?",

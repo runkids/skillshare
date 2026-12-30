@@ -1306,7 +1306,7 @@ Một chỉnh sửa bị từ chối, và không gì được ghi, khi:
 - **`invalid`**: skill sẽ không qua xác thực với nội dung mới, hoặc file
   không phải văn bản UTF-8.
 - **`audit_blocked`**: với nội dung mới, skill có một phát hiện ở hoặc trên
-  `audit.block_threshold`, hoặc audit không thể chạy. Như với `install`, một phát hiện
+  ngưỡng chặn mà `install` dùng, hoặc audit không thể chạy. Như với `install`, một phát hiện
   được chấp nhận với `install --force` không chặn. Mỗi phát hiện được đánh dấu mới hoặc hiện có,
   khớp theo rule và dòng đã khớp thay vì số dòng, để bạn có thể thấy những gì
   chỉnh sửa thêm.

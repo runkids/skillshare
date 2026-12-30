@@ -733,6 +733,7 @@
   "gitSync.scope.confirmTitle": "變更 Git 範圍？",
   "gitSync.scope.confirmMessage": "切換到「{scope}」將會在該目錄初始化 git repository（若尚未存在），並從現在起對該範圍進行版本控制。這不會搬移現有 repository 的歷史記錄。「root」範圍會同時對 skills、agents 和 extras 進行版本控制。",
   "gitSync.scope.switched": "Git 範圍已切換為 {scope}",
+  "gitSync.scope.commitFailed": "第一次 commit 失敗，所以要先 commit 才能 pull。{error}",
   "gitSync.scope.remoteLabel": "遠端 URL(選填)",
   "gitSync.scope.remoteHint": "留空可稍後再設定遠端。若已有遠端,將取代其 URL。",
   "gitSync.scope.initTitle": "初始化 git 版本庫?",

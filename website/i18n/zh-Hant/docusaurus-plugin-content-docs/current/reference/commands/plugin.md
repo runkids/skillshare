@@ -149,7 +149,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 ### Audit {#unpack-audit}
 
-每個 skill 在寫入前都會經過 audit。只要有 finding 達到或超過封鎖門檻，整個 unpack（或 update）會在寫入任何內容之前停止。門檻取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否則取設定中的 `audit.block_threshold`，再否則取預設值。`--accept-audit` 會繼續執行，並把這些 finding 記錄為對所檢視的 commit 已接受，之後的 update 不會再因它們停下。`--skip-audit` 會略過掃描。兩者是不同的旗標：接受會留下紀錄，略過不會。
+每個 skill 在寫入前都會經過 audit。只要有 finding 達到或超過封鎖門檻，整個 unpack（或 update）會在寫入任何內容之前停止。門檻取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否則與 `install` 相同：先取 `audit.block_threshold`，再取 `audit.profile` 對應的等級，最後取預設值。專案中未設定的項目取自全域設定。`--accept-audit` 會繼續執行，並把這些 finding 記錄為對所檢視的 commit 已接受，之後的 update 不會再因它們停下。`--skip-audit` 會略過掃描。兩者是不同的旗標：接受會留下紀錄，略過不會。
 
 ### 範圍與 `bundles` 紀錄 {#unpack-bundles}
 

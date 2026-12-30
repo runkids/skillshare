@@ -178,7 +178,7 @@ An unpacked plugin owns the skills and servers it wrote. Skills are marked in th
 
 ### Audit {#unpack-audit}
 
-Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else `audit.block_threshold` from the config, else the default. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
+Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else the one `install` uses: `audit.block_threshold`, else the level of `audit.profile`, else the default. A project takes what it does not set from the global config. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
 
 ### Scope and the `bundles` record {#unpack-bundles}
 

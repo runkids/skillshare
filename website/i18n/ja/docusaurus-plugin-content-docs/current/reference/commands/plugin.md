@@ -142,7 +142,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 ### Audit {#unpack-audit}
 
-すべての skill は書き込み前に audit されます。ブロックしきい値以上の検出があると、何も書き込まれる前に unpack（または update）全体が停止します。しきい値は `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`、または `c|h|m|l|i`）、なければ config の `audit.block_threshold`、それもなければデフォルトです。`--accept-audit` は処理を続行し、レビューしたコミットについて検出を承認済みとして記録するため、以降の update で再び止まることはありません。`--skip-audit` はスキャンを省略します。この 2 つは別のフラグです。承認は記録を残し、スキップは残しません。
+すべての skill は書き込み前に audit されます。ブロックしきい値以上の検出があると、何も書き込まれる前に unpack（または update）全体が停止します。しきい値は `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`、または `c|h|m|l|i`）、なければ `install` と同じ値です。つまり `audit.block_threshold`、なければ `audit.profile` のレベル、それもなければデフォルトです。プロジェクトで設定していない項目はグローバル config の値を使います。`--accept-audit` は処理を続行し、レビューしたコミットについて検出を承認済みとして記録するため、以降の update で再び止まることはありません。`--skip-audit` はスキャンを省略します。この 2 つは別のフラグです。承認は記録を残し、スキップは残しません。
 
 ### スコープと `bundles` の記録 {#unpack-bundles}
 

@@ -797,7 +797,7 @@ func TestCompletion_Project_AllShells(t *testing.T) {
 			if !strings.Contains(result.Stdout, registration[shell]) {
 				t.Error("missing top-level project command")
 			}
-			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "sync", "dry-run", "yes", "force", "json", "help", "global"} {
+			for _, flag := range []string{"target", "name", "skills", "no-skills", "agents", "no-agents", "git-exclude", "no-git-exclude", "skills-mode", "agents-mode", "skills-naming", "skills-include", "skills-exclude", "agents-include", "agents-exclude", "add-include", "add-exclude", "remove-include", "remove-exclude", "add-agent-include", "add-agent-exclude", "remove-agent-include", "remove-agent-exclude", "sync", "dry-run", "yes", "force", "json", "help", "global"} {
 				pattern := "--" + flag
 				if shell == "fish" {
 					pattern = "-l " + flag
@@ -885,7 +885,7 @@ func TestCompletion_Project_RealShells(t *testing.T) {
 			assertCandidates(t, complete("skillshare project "), "list", "show", "add", "edit", "sync", "remove")
 			for _, action := range []string{"add", "edit"} {
 				prefix := "skillshare project " + action + " example "
-				assertCandidates(t, complete(prefix+"--"), "--target", "--name", "--skills", "--no-skills", "--agents", "--no-agents", "--skills-mode", "--agents-mode", "--skills-naming", "--skills-include", "--skills-exclude", "--agents-include", "--agents-exclude", "--sync", "--dry-run", "--json", "--help", "--global")
+				assertCandidates(t, complete(prefix+"--"), "--target", "--name", "--skills", "--no-skills", "--agents", "--no-agents", "--skills-mode", "--agents-mode", "--skills-naming", "--skills-include", "--skills-exclude", "--agents-include", "--agents-exclude", "--add-exclude", "--remove-agent-include", "--sync", "--dry-run", "--json", "--help", "--global")
 				assertCandidates(t, complete(prefix+"-"), "-n", "-h", "-g")
 				for _, flag := range []string{"--skills-mode", "--agents-mode"} {
 					assertCandidates(t, complete(prefix+flag+" "), "merge", "symlink", "copy")

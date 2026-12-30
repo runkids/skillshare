@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "¿Cambiar el ámbito de git?",
   "gitSync.scope.confirmMessage": "Cambiar a \"{scope}\" inicializará un repositorio git en ese directorio si no existe uno, y versionará ese ámbito a partir de ahora. NO moverá el historial actual de tu repositorio. El ámbito \"root\" versiona skills, agents y extras en conjunto.",
   "gitSync.scope.switched": "Ámbito de git cambiado a {scope}",
+  "gitSync.scope.commitFailed": "El primer commit falló, así que no se puede hacer pull hasta que hagas commit. {error}",
   "gitSync.scope.remoteLabel": "URL remota (opcional)",
   "gitSync.scope.remoteHint": "Déjalo en blanco para configurar el remoto más tarde. Si ya existe un remoto, se reemplaza su URL.",
   "gitSync.scope.initTitle": "¿Inicializar repositorio git?",

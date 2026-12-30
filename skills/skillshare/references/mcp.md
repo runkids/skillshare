@@ -103,7 +103,7 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   With editing on, `read_skill` ends with `Revision: sha256:...` (the `skills/list` digest),
   which is not part of the content. Refusals write nothing: `not_writable` (unlisted,
   tracked repo, installed or nested in an installed skill), `conflict`, `invalid`,
-  `audit_blocked` (any finding at or above `audit.block_threshold` not accepted with
+  `audit_blocked` (any finding at or above the block threshold `install` uses, not accepted with
   `install --force`; findings are marked new or existing), `expired`. No create, delete
   or rename. Apply re-checks the whole skill. Saves are logged as `mcp serve`, audits in
   `audit.log`; the old content stays in `backup files` history (reason `edit`). A legacy `registry.yaml` keeps every skill read-only until migrated.

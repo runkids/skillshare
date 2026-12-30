@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "git スコープを変更しますか？",
   "gitSync.scope.confirmMessage": "\"{scope}\" に切り替えると、そのディレクトリに git リポジトリが存在しない場合は初期化され、今後はそのスコープをバージョン管理します。現在のリポジトリ履歴は移動されません。\"root\" スコープは skills、agents、extras をまとめてバージョン管理します。",
   "gitSync.scope.switched": "git スコープを {scope} に変更しました",
+  "gitSync.scope.commitFailed": "最初のコミットに失敗したため、コミットするまで pull できません。{error}",
   "gitSync.scope.remoteLabel": "リモート URL(任意)",
   "gitSync.scope.remoteHint": "空欄のままにすると後で設定できます。既存のリモートがある場合は URL を置き換えます。",
   "gitSync.scope.initTitle": "git リポジトリを初期化しますか?",
