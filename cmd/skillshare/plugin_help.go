@@ -16,7 +16,15 @@ func printPluginHelp() {
 			{"enable [name]", "Select managed targets for the next sync"},
 			{"disable [name]", "Deselect managed targets; the next sync removes their installs"},
 			{"remove [name]", "Uninstall managed bindings; retain shared marketplaces"},
-			{"prune --target omp", "Remove OMP marketplaces and cache that earlier updates\nleft behind and nothing uses"},
+			{"prune", "Move plugin copies that updates and removals left behind and\nnothing uses to the trash"},
+			{"prune --target omp", "Remove OMP marketplaces and cache that earlier updates\nleft behind and nothing uses (or name an OMP account)"},
+		}},
+		helpGroup{title: "Pi Roam (default instance, -g --target pi-roam)", rows: []helpRow{
+			{"list | check", "List plugins locally or explicitly check upstream updates"},
+			{"add <source>", "Install with native confirmation, then import the reviewed source key"},
+			{"import | unimport <key>", "Manage or forget a local source binding without uninstalling"},
+			{"enable | disable <plugin>", "Switch one independent plugin"},
+			{"inspect | update | retry | remove <key>", "Review or change one exact source and all its plugins"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--target <target>", "Receiving client (repeat to select several; add without\nit keeps the plugin in Skillshare only; unpack sets mcp.targets)"},

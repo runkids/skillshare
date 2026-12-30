@@ -23,11 +23,11 @@ func cmdAnalyzeProject(root string, opts *analyzeOptions) error {
 
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, nil) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(runtime.sourcePath, ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.skillsWalk())
+			discovered, err := ssync.DiscoverSkillsForTargetAnalysis(runtime.sourcePath, ssync.EffectiveFileIgnorePatterns(runtime.config.Ignore), runtime.targets, "", runtime.skillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
-			entries, err := buildAnalyzeEntries(discovered, runtime.targets, "", runtime.sourcePath, "")
+			entries, err := buildAnalyzeEntries(discovered, runtime.targets, "", runtime.sourcePath, "", runtime.config.Ignore)
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}

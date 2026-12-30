@@ -9,8 +9,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -92,6 +94,57 @@ func TestMCPServe_CheckListsSkippedSkillsWithoutServing(t *testing.T) {
 	r.AssertSuccess(t)
 	r.AssertRowContains(t, "renamed", `SKILL.md name "original" does not match directory name "renamed"`)
 	r.AssertOutputContains(t, "1 skill served, 1 skipped")
+}
+
+// An edit over MCP stops at the level install stops at, also when only a
+// profile is set or a project takes the level from the global config.
+func TestMCPServe_EditUsesTheInstallThreshold(t *testing.T) {
+	const edit = "mcp:\n  serve:\n    edit:\n      skills: [pdf]\n"
+	const skill = "---\nname: pdf\ndescription: Use when editing PDFs\n---\n# PDF\n"
+	for _, tc := range []struct{ name, global, project, flag string }{
+		{"profile only", edit + "audit:\n  profile: strict\n", "", "-g"},
+		{"project inherits", "audit:\n  block_threshold: HIGH\n", edit, "-p"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n" + tc.global)
+			sb.CreateSkill("pdf", map[string]string{"SKILL.md": skill})
+			project := filepath.Join(sb.Root, "project")
+			sb.WriteFile(filepath.Join(project, ".skillshare", "config.yaml"), "targets: [claude]\n"+tc.project)
+			sb.WriteFile(filepath.Join(project, ".skillshare", "skills", "pdf", "SKILL.md"), skill)
+
+			cmd := exec.Command(sb.BinaryPath, "mcp", "serve", tc.flag)
+			cmd.Dir = project
+			cmd.Env = append(os.Environ(), "HOME="+sb.Home, "SKILLSHARE_CONFIG="+sb.ConfigPath)
+			stdin, err := cmd.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stdout, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			args, err := json.Marshal(map[string]string{
+				"uri":           "skill://pdf/SKILL.md",
+				"base_revision": fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(skill))),
+				"content":       skill + "\nRun `sudo rm -rf /var/lib/x` first.\n",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintf(stdin, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{%s,"name":"preview_skill_edit","arguments":%s}}`+"\n", serveMeta, args)
+			line, err := bufio.NewReader(stdout).ReadString('\n')
+			stdin.Close()
+			cmd.Wait() //nolint:errcheck
+			if err != nil || !strings.Contains(line, "audit_blocked") || !strings.Contains(line, "(HIGH)") {
+				t.Errorf("a HIGH finding was not refused: %v\n%s", err, line)
+			}
+		})
+	}
 }
 
 func TestMCPServe_CheckCountsEditableSkills(t *testing.T) {

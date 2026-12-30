@@ -73,6 +73,8 @@ export const queryKeys = {
   updateCheck: ['update-check'] as const,
   // Skills the last full check found added upstream, kept client-side (see UpdatePage).
   updateNewSkills: ['update-new-skills'] as const,
+  // Skills that CLIs provide, and the CLIs installed on this computer.
+  cliSkills: ['cli-skills'] as const,
   // The default branch of each remote a check reached, kept client-side (see UpdatePage).
   defaultBranches: ['default-branches'] as const,
   syncMatrix: (target?: string) => ['sync-matrix', target ?? '__all'] as const,
@@ -92,9 +94,18 @@ export const queryKeys = {
   memory: {
     all: ['memory'] as const,
     overview: ['memory', 'overview'] as const,
-    list: (search: string) => ['memory', 'notes', search] as const,
+    list: ['memory', 'notes'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
     guidance: ['memory', 'guidance'] as const,
+    recall: (query: string, includeSuperseded: boolean) =>
+      ['memory', 'recall', query, includeSuperseded] as const,
+    doctor: ['memory', 'doctor'] as const,
+    briefs: ['memory', 'brief'] as const,
+    brief: (query: string, budget: number, handoffs: boolean, exclude: string[]) =>
+      ['memory', 'brief', query, budget, handoffs, exclude] as const,
+    guidancePlan: (request: object) => ['memory', 'guidance', 'plan', request] as const,
+    fix: (finding: string) => ['memory', 'fix', finding] as const,
+    handoffs: ['memory', 'handoffs'] as const,
   },
   instructions: {
     all: ['instructions'] as const,
@@ -105,6 +116,12 @@ export const queryKeys = {
       ['instructions', 'restore-preview', name, target] as const,
     locationRestorePreview: (name: string, path: string) =>
       ['instructions', 'location-restore-preview', name, path] as const,
+    assignPreview: (target: string, extras: string[], mode?: string) =>
+      ['instructions', 'assign-preview', target, extras, mode] as const,
+    modePreview: (name: string, on: { target: string } | { path: string }, mode: string) =>
+      ['instructions', 'mode-preview', name, on, mode] as const,
+    syncPreview: (name: string, targets: string[]) =>
+      ['instructions', 'sync-preview', name, targets] as const,
     project: ['instructions', 'project'] as const,
     convert: (target: string, body: unknown) => ['instructions', 'convert', target, body] as const,
   },
@@ -151,6 +168,8 @@ export const queryKeys = {
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,
+  // Not under `plugins`: it hashes every copy, so only the clean-up dialog asks for it.
+  pluginCopies: ['plugin-copies'] as const,
   // Unpacked plugins (bundles:). Under `bundles`, so writes refresh the list and update checks together.
   bundles: ['bundles'] as const,
   bundleCheck: ['bundles', 'check'] as const,

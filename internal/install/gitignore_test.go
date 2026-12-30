@@ -199,3 +199,146 @@ func TestRemoveFromGitIgnore_NormalizesBackslashes(t *testing.T) {
 		t.Errorf("entry should have been removed, got:\n%s", string(content))
 	}
 }
+
+// What a moved skill's line hid stays hidden, and nothing else becomes so.
+func TestMoveGitIgnoreEntries_RenamesOnlyWhatWasIgnored(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("skills/own/\n"), 0644); err != nil { // the user's line
+		t.Fatal(err)
+	}
+	if err := UpdateGitIgnoreBatch(dir, []string{"skills/a"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := MoveGitIgnoreEntries(dir, map[string]string{"skills/a": "skills/g/a", "skills/b": "skills/g/b", "skills/own": "skills/g/own"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for entry, want := range map[string]bool{"skills/a": false, "skills/g/a": true, "skills/g/b": false, "skills/own": true, "skills/g/own": false} {
+		if got, err := GitignoreContains(filepath.Join(dir, ".gitignore"), entry); err != nil || got != want {
+			t.Errorf("%s ignored = %v (%v), want %v", entry, got, err, want)
+		}
+	}
+}
+
+func TestMergeManagedGitignore(t *testing.T) {
+	block := func(entries string) []byte {
+		return []byte(gitignoreMarkerStart + "\n" + entries + gitignoreMarkerEnd + "\n")
+	}
+	base := block("_removed/\n")
+	local := block("_shared/\n_one/\n")
+	remote := block("_removed/\n_shared/\n_two/\n")
+	merged, ok := MergeManagedGitignore(base, local, remote)
+	if !ok || string(merged) != string(block("_shared/\n_one/\n_two/\n")) {
+		t.Fatalf("expected unique additions and the removal to survive, got %q", merged)
+	}
+	for _, bad := range [][]byte{nil, []byte(gitignoreMarkerStart), append(local, local...)} {
+		if _, ok := MergeManagedGitignore(base, bad, remote); ok {
+			t.Errorf("unexpected merge for %q", bad)
+		}
+	}
+}
+
+func TestUpdateGitIgnoreLink_AnchoredWithoutTrailingSlash(t *testing.T) {
+	dir := t.TempDir()
+
+	if err := UpdateGitIgnoreLink(dir, "skills/_team"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateGitIgnoreLink(dir, "skills/_team"); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(raw)
+	want := gitignoreMarkerStart + "\n/skills/_team\n" + gitignoreMarkerEnd + "\n"
+	if got != want {
+		t.Fatalf(".gitignore = %q, want %q", got, want)
+	}
+
+	removed, err := RemoveFromGitIgnore(dir, "skills/_team")
+	if err != nil || !removed {
+		t.Fatalf("RemoveFromGitIgnore = %v, %v; want true, nil", removed, err)
+	}
+	raw, _ = os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if strings.Contains(string(raw), "_team") {
+		t.Fatalf("entry still present after removal:\n%s", raw)
+	}
+}
+
+func TestUpdateGitIgnoreLink_UpgradesTrailingSlashEntry(t *testing.T) {
+	dir := t.TempDir()
+	if err := UpdateGitIgnore(dir, "skills/_team"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateGitIgnoreLink(dir, "skills/_team"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := gitignoreMarkerStart + "\n/skills/_team\n" + gitignoreMarkerEnd + "\n"
+	if string(raw) != want {
+		t.Fatalf("trailing-slash entry not upgraded:\ngot:  %q\nwant: %q", string(raw), want)
+	}
+}
+
+func TestUpdateGitIgnoreLink_EscapesLiteralNamesAndRoundTrips(t *testing.T) {
+	names := []string{
+		"skills/-my notes",
+		"skills/trailing ",
+		"skills/_dev [a]*? skills",
+		"skills/#hash",
+		"skills/!bang",
+		"_root_link",
+	}
+	dir := t.TempDir()
+	gi := filepath.Join(dir, ".gitignore")
+
+	for _, rel := range names {
+		if err := UpdateGitIgnoreLink(dir, rel); err != nil {
+			t.Fatalf("UpdateGitIgnoreLink(%q): %v", rel, err)
+		}
+		// Idempotent on repeat call
+		before, _ := os.ReadFile(gi)
+		if err := UpdateGitIgnoreLink(dir, rel); err != nil {
+			t.Fatalf("repeat UpdateGitIgnoreLink(%q): %v", rel, err)
+		}
+		after, _ := os.ReadFile(gi)
+		if string(before) != string(after) {
+			t.Fatalf("repeat call for %q changed .gitignore:\nbefore: %q\nafter:  %q", rel, before, after)
+		}
+		ok, err := GitignoreContains(gi, rel+"/")
+		if err != nil || !ok {
+			t.Fatalf("GitignoreContains(%q) = %v, %v; want true, nil", rel, ok, err)
+		}
+	}
+
+	for _, rel := range names {
+		removed, err := RemoveFromGitIgnore(dir, rel)
+		if err != nil || !removed {
+			t.Fatalf("RemoveFromGitIgnore(%q) = %v, %v; want true, nil", rel, removed, err)
+		}
+	}
+	raw, _ := os.ReadFile(gi)
+	want := gitignoreMarkerStart + "\n" + gitignoreMarkerEnd + "\n"
+	if string(raw) != want {
+		t.Fatalf("leftover entries after removing all links:\ngot:  %q\nwant: %q", string(raw), want)
+	}
+}
+
+func TestUpdateGitIgnoreLinkRejectsLineBreaks(t *testing.T) {
+	dir := t.TempDir()
+	for _, entry := range []string{"skills/foo\nother", "skills/foo\rother"} {
+		if err := UpdateGitIgnoreLink(dir, entry); err == nil {
+			t.Errorf("accepted %q", entry)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitignore")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected write: %v", err)
+	}
+}

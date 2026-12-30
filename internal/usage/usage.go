@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/mcp"
 	"skillshare/internal/utils"
 )
 
@@ -52,7 +53,7 @@ func SourceFor(name string, target config.TargetConfig) (Source, bool) {
 	agent, dir := cmp.Or(config.CanonicalTargetName(target.Agent), target.Agent), target.ConfigDir
 	if agent == "" {
 		agent = config.CanonicalTargetName(name)
-		dir = configDir(agent, target.SkillsConfig().Path)
+		dir = configDir(agent, target)
 	}
 	if _, known := parsers[agent]; !known || dir == "" {
 		return Source{}, false
@@ -60,19 +61,15 @@ func SourceFor(name string, target config.TargetConfig) (Source, bool) {
 	return Source{Agent: agent, ConfigDir: dir}, true
 }
 
-// configDir is where an agent keeps its session logs. Oh My Pi follows
-// PI_CODING_AGENT_DIR, as its skills target does, unless the target keeps the
-// default folder: an account may own the directory the variable names, and the plain
-// target then stays on the default one. skills is the target's own skills folder, "" when
-// the logs are read for a folder that another target syncs to.
-func configDir(agent, skills string) string {
+// configDir is where a plain target's agent keeps its session logs: the folder its
+// variable names, as for its skills, unless an account owns that one. An omp target on the
+// default skills folder keeps the default logs too.
+func configDir(agent string, target config.TargetConfig) string {
 	dir := config.AgentConfigDir(agent)
-	if agent == "omp" && (skills == "" || !utils.PathsEqual(filepath.Clean(skills), filepath.Join(dir, "skills"))) {
-		if home := config.AgentHomeOverride(agent); home != "" {
-			return home
-		}
+	if skills := target.SkillsConfig().Path; agent == "omp" && skills != "" && utils.PathsEqual(filepath.Clean(skills), filepath.Join(dir, "skills")) {
+		return dir
 	}
-	return dir
+	return target.AgentHome(agent)
 }
 
 // sourcesFor names the logs that record a target's skill loads. A target whose agent
@@ -99,7 +96,14 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 		if !config.ToolReadsSkills(agent, folder, projectRoot) {
 			continue
 		}
-		if dir := configDir(agent, ""); dir != "" {
+		dir := config.TargetConfig{}.AgentHome(agent)
+		if slices.ContainsFunc(accounts, func(src Source) bool {
+			// Pi and OMP read one variable, so an account of either owns the shell.
+			return mcp.AccountEnv[src.Agent] == mcp.AccountEnv[agent] && utils.SameDir(src.ConfigDir, dir)
+		}) {
+			dir = config.AgentConfigDir(agent) // The variable is set for that account's shell.
+		}
+		if dir != "" {
 			srcs = append(srcs, Source{Agent: agent, ConfigDir: dir})
 		}
 		for _, src := range accounts {
@@ -111,22 +115,40 @@ func sourcesFor(name string, target config.TargetConfig, projectRoot string, acc
 	return withPiSessionDirs(srcs), ""
 }
 
+// logs is the source src's logs are read as. PI_CODING_AGENT_DIR gives Pi and OMP one
+// sessions folder; reading it once, as OMP's, whose parser covers Pi's logs too, keeps a
+// load in it from counting twice.
+func (src Source) logs() Source {
+	if shared := (config.TargetConfig{}).AgentHome("omp"); !src.SessionDir && (src.Agent == "pi" || src.Agent == "omp") && utils.SameDir(src.ConfigDir, shared) {
+		return Source{Agent: "omp", ConfigDir: shared}
+	}
+	return src
+}
+
 // withPiSessionDirs adds the folder each Pi source moved its new sessions to. Sources
 // that name the same folder, as every Pi does under PI_CODING_AGENT_SESSION_DIR, share
 // one entry, so a target reading several of them counts its logs once.
 func withPiSessionDirs(srcs []Source) []Source {
-	// A folder inside a Pi source's sessions/ is already read as one working directory's.
-	read := map[string]bool{}
-	for _, src := range srcs {
-		if src.Agent == "pi" && !src.SessionDir {
-			read[filepath.Join(src.ConfigDir, "sessions")] = true
-		}
+	// A folder inside a source's sessions/ is already read as one working directory's, and
+	// one a level deeper too where the logs are read as OMP's, for its subagents.
+	covered := func(dir string) bool {
+		return slices.ContainsFunc(srcs, func(src Source) bool {
+			sessions, parent := filepath.Join(src.ConfigDir, "sessions"), filepath.Dir(dir)
+			switch {
+			case src.SessionDir:
+				return false
+			case src.logs().Agent == "omp":
+				return parent == sessions || filepath.Dir(parent) == sessions
+			default:
+				return src.Agent == "pi" && parent == sessions
+			}
+		})
 	}
 	for _, src := range srcs {
 		if src.Agent != "pi" || src.SessionDir {
 			continue
 		}
-		if dir := piSessionDir(src.ConfigDir); dir != "" && !read[filepath.Dir(dir)] {
+		if dir := piSessionDir(src.ConfigDir); dir != "" && !covered(dir) {
 			if moved := (Source{Agent: "pi", ConfigDir: dir, SessionDir: true}); !slices.Contains(srcs, moved) {
 				srcs = append(srcs, moved)
 			}
@@ -308,16 +330,19 @@ func (r *Reader) Target(name string, target config.TargetConfig, projectRoot str
 	var from []string
 	who := true
 	for _, src := range srcs {
-		ix, done := r.indexes[src]
+		logs := src.logs()
+		ix, done := r.indexes[logs]
 		if !done {
-			report := r.scan(src)
+			report := r.scan(logs)
 			if report.Sessions > 0 {
-				ix = newIndex(src.Agent, report.Events)
+				ix = newIndex(logs.Agent, report.Events)
 			}
-			r.indexes[src] = ix
+			r.indexes[logs] = ix
 		}
 		if ix != nil {
-			ixs = append(ixs, ix)
+			if !slices.Contains(ixs, ix) {
+				ixs = append(ixs, ix)
+			}
 			who = who && ix.who
 			if agent == "" && !slices.Contains(from, src.Agent) {
 				from = append(from, src.Agent)
@@ -462,7 +487,9 @@ func SharingLogs(name string, targets map[string]config.TargetConfig, projectRoo
 	var sharing []string
 	for _, other := range slices.Sorted(maps.Keys(targets)) {
 		srcs, _ := sourcesFor(other, targets[other], projectRoot, accounts)
-		if slices.ContainsFunc(srcs, func(src Source) bool { return slices.Contains(mine, src) }) {
+		if slices.ContainsFunc(srcs, func(src Source) bool {
+			return slices.ContainsFunc(mine, func(own Source) bool { return own.logs() == src.logs() })
+		}) {
 			sharing = append(sharing, other)
 		}
 	}

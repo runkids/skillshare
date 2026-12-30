@@ -17,8 +17,8 @@ type CatalogEvent struct {
 type AgentCatalog struct {
 	Events      []CatalogEvent `json:"events"`
 	TimeoutUnit string         `json:"timeoutUnit"` // seconds or milliseconds
-	// aliases are other spellings the Agent documents for its events.
-	aliases []string
+	// Aliases are other spellings the Agent documents for its events: the same event in another case.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 func ev(name string, matcher bool, description string) CatalogEvent {
@@ -127,7 +127,7 @@ var Catalog = map[string]AgentCatalog{
 		ev("PreCompress", false, "Before history is summarized."),
 	}},
 	// https://docs.github.com/en/copilot/reference/hooks-reference
-	"copilot": {TimeoutUnit: "seconds", aliases: []string{"PreToolUse", "PostToolUse", "PermissionRequest", "PreCompact"}, Events: []CatalogEvent{
+	"copilot": {TimeoutUnit: "seconds", Aliases: []string{"PreToolUse", "PostToolUse", "PermissionRequest", "PreCompact"}, Events: []CatalogEvent{
 		ev("sessionStart", false, "A new or resumed session begins."),
 		ev("sessionEnd", false, "The session terminates."),
 		ev("userPromptSubmitted", false, "The user submits a prompt."),
@@ -243,7 +243,7 @@ func knownEvent(target, event string) bool {
 	if !ok {
 		return true
 	}
-	return slices.Contains(c.aliases, event) || slices.ContainsFunc(c.Events, func(e CatalogEvent) bool { return e.Name == event })
+	return slices.Contains(c.Aliases, event) || slices.ContainsFunc(c.Events, func(e CatalogEvent) bool { return e.Name == event })
 }
 
 // EventWarnings names the events of an entry its Agents do not document.

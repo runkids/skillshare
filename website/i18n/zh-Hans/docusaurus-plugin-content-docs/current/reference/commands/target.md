@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+全局模式下，CLI 会将目标相对路径转换为基于当前目录的绝对路径保存。在仪表板或配置文件中，请使用绝对路径或以 `~/` 开头的路径。
+
 添加一个新的 target 用于 skill 同步。
 
 ```bash
@@ -73,9 +75,11 @@ Muse 账号只有使用 `--data-dir`（该账号的 Muse 读取为 `$XDG_DATA_HO
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。Codex、OpenCode、Pi、OMP 或 Muse 账号会把它的 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 还有 agents 目录。Muse 账号支持 skills、agents、MCP 和 hooks，有 `--data-dir` 时还支持 plugins。OMP 账号支持 skills、指示文件、files、MCP 和原生代码 hooks，但不支持 plugin 命令。该目录必须是绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，也不能被两个 target 共用。
+`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 和 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）以及 `muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录）。Codex、OpenCode、Pi、OMP 或 Muse 账号会把它的 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 还有 agents 目录。Muse 账号支持 skills、agents、MCP 和 hooks，有 `--data-dir` 时还支持 plugins。OMP 账号支持 skills、指示文件、files、MCP、原生代码 hooks，并且当 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时也支持 plugins。该目录必须是绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，也不能被两个 target 共用。
 
 移除这类 target 不会因为 MCP 而失败：即使 `mcp.targets` 或某个 server 的 `targets` 仍然写着它，`skillshare target remove` 也会移除该 target，并提醒你把那里的名称也一并删掉。
+
+移除账号 `work` 时，请留意插件绑定和 MCP 目标的警告。运行 `skillshare plugin remove review --target work -g` 只会解除该绑定，原账号已安装的插件会保留。对每个受影响的 MCP 服务器，运行 `skillshare mcp edit docs --target cursor -g` 重新指定目标，或运行 `skillshare mcp remove docs -g` 移除该服务器。请将示例名称换成实际名称。如果 `mcp.targets` 包含 `work`，请先从此处移除。全部修正后再同步。
 
 ### target remove
 
@@ -85,6 +89,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # source 文件夹已彻底不存在
 ```
 
 **会发生什么：**
@@ -95,6 +100,10 @@ skillshare target remove cursor --dry-run # Preview
    - **Copy 模式：**移除 `.skillshare-manifest.json`。受管理的副本和本地 skills 会作为普通目录保留。
 3. 从配置中移除该 target
 
+如果第 2 步无法复制某个 skill，链接和该 target 都会保留，命令以错误退出。使用 `--all` 时，没有失败的 target 仍会被移除。
+
+如果 source 文件夹或其中的某个文件夹（例如用 [`link`](/docs/reference/commands/link) 加入的文件夹）无法使用或是空的（例如所在的磁盘没有连接），就无法复制回其中的 skill。链接到它的 target 会保留链接和设置，命令以错误退出。请让 source 恢复可用，或加上 `--force`，在不复制这些 skill 的情况下移除链接和该 target。在 symlink 模式下，如果是新项目（其 `config.yaml` 没有列出任何 skill），空的 source 文件夹只表示还没有 skill，因此会照常移除该 target。
+
 如果还有其他 target 写入同一个 skills 文件夹（例如 `codex` 和 `universal` 都使用 `~/.agents/skills`），会跳过第 2 步：skills 仍为那个 target 保持链接，只有被移除的 target 从配置中删除。
 
 如果 skills 文件夹是另一个工具的链接（dotfiles manager），该链接会保留，第 2 步会在它指向的目录中执行。文件夹指向的目录与另一个 target 相同时，视为与该 target 共用。
@@ -103,7 +112,7 @@ skillshare target remove cursor --dry-run # Preview
 
 Agent 链接会变成普通副本，但与 skills 分开判断：只有另一个 target 也向同一个文件夹同步 agents，或该文件夹就是 agents source 时，它们才会保持原样。共用 skills 文件夹或关闭 skills 都不影响 agents。
 
-如果 target 的 skills 无法解除链接，或 agents 无法复制，该 target 会保留在配置中，命令以错误退出。如果之后无法替换 agent 链接，命令同样以错误退出，但 target 已被移除。在 project 模式下，skills 解除失败只会显示警告，target 仍会被移除。
+如果 target 的 skills 无法解除链接，或 agents 无法复制，该 target 会保留在配置中，命令以错误退出。如果之后无法替换 agent 链接，命令同样以错误退出，但 target 已被移除。如果 agents 来源不可用或为空，请重新连接来源，或使用 `--force` 移除链接而不保留副本。
 
 如果另一个 target 的工具也会读取该文件夹（例如 goose 会读取 project 的 `.claude/skills`），它会继续加载第 2 步留下的 skills，而这些 skills 不再跟随你的 source。`target remove` 会警告哪些 target 读取它们，`--dry-run` 也会先显示同样的警告；不想让那些工具加载的话，请删除它们。
 
@@ -322,8 +331,9 @@ skillshare target pi --skills=false
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | Remove all targets |
+| `--all, -a` | 移除所有目标，不能同时指定目标名称。 |
 | `--dry-run, -n` | Preview without making changes |
+| `--force, -f` | 即使 source 文件夹无法使用或是空的也移除该 target；不会复制回其中的 skill |
 
 ### target list
 

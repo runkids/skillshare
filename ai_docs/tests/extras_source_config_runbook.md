@@ -217,7 +217,7 @@ ss doctor -g 2>&1
 ```
 
 Expected:
-- exit_code: 0
+- exit_code: 1
 - override-commands
 
 ### 15. Merge mode: file synced as symlink with correct content

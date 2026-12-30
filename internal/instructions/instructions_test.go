@@ -32,9 +32,9 @@ func read(t *testing.T, path string) string {
 }
 
 func TestImportLines_SkipsFencesAndProse(t *testing.T) {
-	content := "# Title\n@rules/a.md\nsee @b.md here\n```\n@not-an-import\n```\n  @~/c.md\n"
-	if got := ImportLines(content); !slices.Equal(got, []int{2, 7}) {
-		t.Errorf("ImportLines = %v, want [2 7]", got)
+	content := "# Title\n@rules/a.md\nsee @b.md here\n```\n@not-an-import\n```\n  @~/c.md\n@~/my\\ rules/d.md\n"
+	if got := ImportLines(content); !slices.Equal(got, []int{2, 7, 8}) {
+		t.Errorf("ImportLines = %v, want [2 7 8]", got)
 	}
 }
 
@@ -108,6 +108,21 @@ func TestPlanConvert_AppendIntoExistingShared(t *testing.T) {
 	}
 }
 
+func TestPlanConvert_ManagedImportEscapesSpaces(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "CLAUDE.md")
+	shared := filepath.Join(dir, "Mobile Documents", "AGENTS.md")
+	write(t, src, "Be brief.\n")
+
+	changes, err := PlanConvert(src, ConvertOptions{Method: MethodImport, KeepToolLines: true, Dest: shared, Managed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := changes[1].After; !strings.Contains(got, `/Mobile\ Documents/AGENTS.md`) {
+		t.Errorf("CLAUDE.md = %q, want the space escaped", got)
+	}
+}
+
 func TestPlanConvert_RenameNeedsProject(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "CLAUDE.md")
 	write(t, src, "x\n")
@@ -133,6 +148,22 @@ func newResolver(sourceDir string) Resolver {
 	return Resolver{
 		SourceDir: func(e config.ExtraConfig) string { return filepath.Join(sourceDir, e.Name) },
 		TargetDir: func(p string) string { return p },
+	}
+}
+
+func TestAssign_GooseDefaultsToCopy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src := t.TempDir()
+	write(t, filepath.Join(src, "personal", "AGENTS.md"), "p\n")
+	extras := []config.ExtraConfig{{Name: "personal", File: "AGENTS.md"}}
+	target := Target{Name: "goose", File: filepath.Join(t.TempDir(), ".goosehints")}
+
+	extras, err := Assign(extras, target, []string{"personal"}, newResolver(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := extras[0].Targets[0].Mode; mode != "copy" {
+		t.Errorf("saved mode = %q, want copy", mode)
 	}
 }
 
@@ -329,6 +360,18 @@ func TestProjectReach(t *testing.T) {
 	}
 }
 
+func TestProjectReach_ImportWithEscapedSpace(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "my project")
+	agents := filepath.Join(root, "AGENTS.md")
+	write(t, agents, "a\n")
+	write(t, filepath.Join(root, "CLAUDE.md"), "@"+strings.ReplaceAll(filepath.ToSlash(agents), " ", `\ `)+"\n")
+	claude := config.InstructionsTarget{Path: "CLAUDE.md", Fallback: "AGENTS.md", Import: true}
+
+	if r := ProjectReach(root, "claude", claude); r.How != ReachImport {
+		t.Errorf("claude = %+v, want import", r)
+	}
+}
+
 func TestApplyShim(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	root := t.TempDir()
@@ -411,5 +454,28 @@ func TestAssignments_DirectoryInTheWay(t *testing.T) {
 	got := Assignments(extras, target, r)
 	if len(got) != 1 || got[0].Reason != ReasonDirectory {
 		t.Fatalf("Assignments = %+v, want reason %q", got, ReasonDirectory)
+	}
+}
+
+func TestAssign_LinkKeepsSiblingBlock(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src, dir := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(src, "rules", AgentsFile), "rule\n")
+	r := newResolver(src)
+	extra := config.ExtraConfig{Name: "rules", File: AgentsFile, Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+	f := ExtraFile(extra, 0, r)
+	if _, err := syncpkg.SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := read(t, f.Target)
+	target := Target{Name: "claude", File: filepath.Join(t.TempDir(), "CLAUDE.md")}
+	if err := os.Symlink(f.Target, target.File); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Assign([]config.ExtraConfig{extra}, target, []string{"rules"}, r); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, f.Target); got != want {
+		t.Fatalf("sibling changed to %q", got)
 	}
 }

@@ -20,19 +20,19 @@ _skillshare() {
 
     # Subcommands
     local target_subcmds="add remove list"
-    local trash_subcmds="agents list restore delete empty"
+    local trash_subcmds="skills agents list restore delete empty"
     local hub_subcmds="add list remove default index help"
     local extras_subcmds="init list remove collect source memory"
     local backup_subcmds="files agents"
     local backup_files_subcmds="list show restore"
     local audit_subcmds="rules agents"
-    local audit_rules_subcmds="disable enable severity reset init"
+    local audit_rules_subcmds="disable enable severity reset init builtin"
     local ui_subcmds="start stop"
     local completion_subcmds="bash zsh fish powershell nushell"
 
     # Per-command flags
     local init_flags="--source -s --remote --copy-from -c --no-copy --targets -t --all-targets --no-targets --mode -m --git --no-git --git-root --skill --no-skill --discover -d --select --subdir --visible --config --dry-run -n --help -h"
-    local install_flags="--name --force -f --update -u --dry-run -n --skip-audit --audit-verbose --audit-threshold --threshold -T --branch -b --track -t --kind --agent -a --skill -s --exclude --into --all --yes -y --frozen --json --help -h"
+    local install_flags="--name --force -f --update -u --dry-run -n --skip-audit --audit-verbose --audit-threshold --threshold -T --branch -b --track -t --kind --agent -a --skill -s --exclude --into --all --yes -y --frozen --json --from-command --help -h"
     local uninstall_flags="--all --force -f --dry-run -n --json --group -G --help -h"
     local link_flags="--name --enable --help -h"
     local unlink_flags="--help -h"
@@ -46,22 +46,22 @@ _skillshare() {
     local diff_flags="--no-tui --patch --stat --json --help -h"
     local backup_flags="--list -l --cleanup -c --delete --all --dry-run -n --target -t --help -h"
     local backup_files_restore_flags="--unlink --dry-run -n --help -h"
-    local restore_flags="--from -f --force --all --dry-run -n --no-tui --help -h"
+    local restore_flags="--from -f --force --yes -y --all --dry-run -n --no-tui --help -h"
     local collect_flags="--all -a --dry-run -n --force -f --json --help -h"
     local pull_flags="--dry-run -n --force -f --help -h"
     local push_flags="--dry-run -n --pull --message -m --help -h"
     local commit_flags="--dry-run -n --message -m --help -h"
     local doctor_flags="--json --help -h"
     local target_flags="--json --no-tui --help -h --mode -m --agent-mode --target-naming --add-include --add-exclude --remove-include --remove-exclude --add-agent-include --add-agent-exclude --remove-agent-include --remove-agent-exclude --agent --config-dir --cli --data-dir --skills --no-skills --dry-run"
-    local target_remove_flags="--all -a --dry-run -n"
+    local target_remove_flags="--all -a --dry-run -n --force -f"
     local upgrade_flags="--dry-run -n --force -f --skill --cli --help -h"
     local update_flags="--all -a --dry-run -n --force -f --merge --skip-audit --audit-threshold --threshold -T --diff --audit-verbose --prune --discover --json --group -G --help -h"
     local check_flags="--json --diff --exit-code --all --group -G --help -h"
     local new_flags="--pattern -P --dry-run -n --help -h"
     local search_flags="--json --list -l --hub --limit -n --help -h"
-    local trash_flags="--all --no-tui --help -h"
+    local trash_flags="--all --force -f --no-tui --help -h"
     local audit_flags="--min-severity --init-rules --json --format --quiet -q --yes -y --no-tui --respect-accepted --threshold -T --group -G --profile --dedupe --analyzer --help -h"
-    local audit_rules_flags="--pattern --severity --disabled --format --no-tui --help -h"
+    local audit_rules_flags="--pattern --severity --disabled --format --no-tui --yes -y --help -h"
     local hub_flags="--help -h"
     local hub_index_flags="--source -s --output -o --full --audit --help -h"
     local hub_add_flags="--label -l --help -h"
@@ -91,13 +91,13 @@ _skillshare() {
     # Project command
     if [[ "${cmd}" == project ]]; then
         local project_subcmds="list show add edit sync remove localize share"
-        local project_flags="--target --name --skills --no-skills --agents --no-agents --git-exclude --no-git-exclude --skills-mode --agents-mode --skills-naming --skills-include --skills-exclude --agents-include --agents-exclude --scan --machine-local --shared --sync --dry-run -n --yes --json --help -h --global -g"
+        local project_flags="--target --name --skills --no-skills --agents --no-agents --git-exclude --no-git-exclude --skills-mode --agents-mode --skills-naming --skills-include --skills-exclude --agents-include --agents-exclude --add-include --add-exclude --remove-include --remove-exclude --add-agent-include --add-agent-exclude --remove-agent-include --remove-agent-exclude --scan --machine-local --shared --force -f --sync --dry-run -n --yes --json --help -h --global -g"
         case "${prev}" in
             --skills-mode|--agents-mode) COMPREPLY=($(compgen -W "merge symlink copy" -- "${cur}")); return ;;
             --skills-naming) COMPREPLY=($(compgen -W "flat standard prefixed" -- "${cur}")); return ;;
-            --target) COMPREPLY=($(compgen -W "adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder" -- "${cur}")); return ;;
+            --target) COMPREPLY=($(compgen -W "adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder" -- "${cur}")); return ;;
             --scan) COMPREPLY=($(compgen -d -- "${cur}")); return ;;
-            --name|--skills-include|--skills-exclude|--agents-include|--agents-exclude) return ;;
+            --name|--skills-include|--skills-exclude|--agents-include|--agents-exclude|--add-include|--add-exclude|--remove-include|--remove-exclude|--add-agent-include|--add-agent-exclude|--remove-agent-include|--remove-agent-exclude) return ;;
         esac
         if [[ ${cword} -eq 2 ]]; then
             COMPREPLY=($(compgen -W "${project_subcmds} ${project_flags}" -- "${cur}"))
@@ -109,7 +109,7 @@ _skillshare() {
     # End project command
 
     if [[ "${cmd}" == mcp && ( "${prev}" == --target || "${prev}" == --from ) ]]; then
-        COMPREPLY=($(compgen -W "claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp" -- "${cur}"))
         return
     fi
     if [[ "${cmd}" == target && "${prev}" == --agent ]]; then
@@ -123,7 +123,7 @@ _skillshare() {
     fi
 
     if [[ "${cmd}" == plugin && "${prev}" == --target ]]; then
-        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app" -- "${cur}"))
+        COMPREPLY=($(compgen -W "claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi pi-roam opencode omp herdr-app" -- "${cur}"))
         return
     fi
 
@@ -238,6 +238,8 @@ _skillshare() {
                     rules)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "${audit_rules_subcmds} ${audit_rules_flags} ${global_flags}" -- "${cur}"))
+                        elif [[ ${cword} -eq 4 && "${words[3]}" == builtin ]]; then
+                            COMPREPLY=($(compgen -W "on off ${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         else
                             COMPREPLY=($(compgen -W "${audit_rules_flags} ${global_flags}" -- "${cur}"))
                         fi
@@ -247,9 +249,15 @@ _skillshare() {
                 ;;
             trash)
                 case "${subcmd}" in
-                    agents)
+                    list|ls)
                         if [[ ${cword} -eq 3 ]]; then
-                            COMPREPLY=($(compgen -W "list restore delete empty ${trash_flags} ${global_flags}" -- "${cur}"))
+                            COMPREPLY=($(compgen -W "skills agents --all --no-tui --help -h ${global_flags}" -- "${cur}"))
+                            return
+                        fi
+                        ;;
+                    skills|agents)
+                        if [[ ${cword} -eq 3 ]]; then
+                            COMPREPLY=($(compgen -W "list restore delete empty --force -f --no-tui --help -h ${global_flags}" -- "${cur}"))
                             return
                         fi
                         ;;
@@ -259,10 +267,14 @@ _skillshare() {
                 case "${subcmd}" in
                     memory)
                         if [[ ${cword} -eq 3 ]]; then
-                            COMPREPLY=($(compgen -W "init list show write delete instructions --help -h ${global_flags}" -- "${cur}"))
+                            COMPREPLY=($(compgen -W "init list show write delete instructions recall doctor brief handoff resume --help -h ${global_flags}" -- "${cur}"))
                         else
                             local memory_flags="--json --help -h"
                             case "${words[3]}" in
+                                recall) memory_flags="${memory_flags} --limit --include-superseded" ;;
+                                brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;
+                                handoff) memory_flags="${memory_flags} --from --apply --completed --delete --version" ;;
+                                resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;
                                 delete) memory_flags="${memory_flags} --version" ;;
                                 write) memory_flags="${memory_flags} --from --version" ;;

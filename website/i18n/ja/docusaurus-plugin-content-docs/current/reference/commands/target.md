@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # Skill の同期を停止
 
 ### target add
 
+グローバルモードの CLI は相対パスを現在のディレクトリを基準に絶対パスで保存します。ダッシュボードや設定ファイルでは絶対パスか `~/` で始まるパスを使います。
+
 Skill 同期のための新しい Target を追加します。
 
 ```bash
@@ -73,9 +75,11 @@ Muse のアカウントは、`--data-dir`（そのアカウントの Muse が `$
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP、hooks に対応し、`--data-dir` を付けた場合は plugin にも対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応しますが、plugin コマンドには対応しません。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
+`--agent` は `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` と `omp`（どちらも `PI_CODING_AGENT_DIR`）、`muse`（Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリ）を受け付けます。Codex、OpenCode、Pi、OMP、Muse のアカウントは Skill を `<config_dir>/skills` に sync します。Claude、OpenCode、Muse には agents ディレクトリもあります。Muse のアカウントは Skill、agents、MCP、hooks に対応し、`--data-dir` を付けた場合は plugin にも対応します。OMP のアカウントは Skill、instructions、files、MCP、ネイティブのコード hooks に対応し、`config_dir` が名前付きプロファイルの agent ディレクトリ `~/.omp/profiles/<name>/agent` である場合は plugin にも対応します。ディレクトリは絶対パスか `~` で始まる必要があり、Agent のデフォルトのディレクトリであってはならず、2 つの Target で共有することもできません。
 
 この種の Target の削除が MCP を理由に失敗することはありません。`mcp.targets` やサーバーの `targets` にまだその名前が残っていても、`skillshare target remove` は Target を削除し、そちらからも名前を取り除くよう警告します。
+
+アカウント `work` を削除するときは、プラグインの紐付けと MCP のターゲットに関する警告を確認してください。`skillshare plugin remove review --target work -g` は紐付けだけを解除し、元のアカウントにインストールされたプラグインは残します。該当する MCP サーバーごとに `skillshare mcp edit docs --target cursor -g` でターゲットを変更するか、`skillshare mcp remove docs -g` でサーバーを削除します。例の名前は実際の名前に置き換えてください。`mcp.targets` に `work` がある場合は、先にそこから削除してください。すべて修正してから同期します。
 
 ### target remove
 
@@ -85,6 +89,7 @@ Target を削除し、その Skill と Agent を通常のファイルに復元�
 skillshare target remove cursor           # 単一の Target を削除
 skillshare target remove --all            # すべての Target を削除
 skillshare target remove cursor --dry-run # プレビュー
+skillshare target remove cursor --force   # source フォルダーがもう存在しない場合
 ```
 
 **実行される内容:**
@@ -95,6 +100,10 @@ skillshare target remove cursor --dry-run # プレビュー
    - **Copy モード:** `.skillshare-manifest.json` を削除する。管理対象のコピーとローカルの Skill は通常のディレクトリとして保持される
 3. Target を config から削除
 
+手順 2 で Skill をコピーできない場合、リンクと Target はそのまま残り、コマンドはエラーで終了します。`--all` の場合も、失敗しなかった Target は削除されます。
+
+ドライブが接続されていないなどの理由で source フォルダー、またはその中のフォルダー（[`link`](/docs/reference/commands/link) で追加したものなど）を利用できない、または空の場合、その Skill をコピーし直すことはできません。そこへリンクしている Target はリンクも設定もそのまま残り、コマンドはエラーで終了します。source を利用できる状態に戻すか、`--force` を付けて、それらの Skill をコピーせずにリンクと Target を削除してください。symlink モードでは、`config.yaml` に Skill が1つも記載されていない新しい project の空の source フォルダーは、まだ Skill がないだけとみなし、Target を削除します。
+
 同じ skills フォルダーに書き込む別の Target がある場合（たとえば `codex` と `universal` はどちらも `~/.agents/skills` を使う）、手順 2 はスキップされます。skills はその Target 用にリンクされたまま残り、削除した Target だけが config から外れます。
 
 skills フォルダーが別のツールのリンク（dotfiles manager）である場合、リンクはそのまま残り、手順 2 はリンク先のディレクトリで実行されます。フォルダーのリンク先が別の Target と同じディレクトリである場合は、その Target と共有しているものとして扱われます。
@@ -103,7 +112,7 @@ skills フォルダーが別のツールのリンク（dotfiles manager）であ
 
 Agent のリンクは通常のコピーに置き換えられますが、Skill とは別に判定されます。そのまま残るのは、別の Target が同じフォルダーに Agent を同期している場合か、そのフォルダーが Agent の source である場合だけです。skills フォルダーの共有や Skill のオフは影響しません。
 
-Skill を切り離せない、または Agent をコピーできない Target は config に残り、コマンドはエラーで終了します。その後で Agent のリンクを置き換えられなかった場合もエラーで終了しますが、Target はすでに削除されています。project モードでは、Skill の失敗は警告だけで、Target は削除されます。
+Skill を切り離せない、または Agent をコピーできない Target は config に残り、コマンドはエラーで終了します。その後で Agent のリンクを置き換えられなかった場合もエラーで終了しますが、Target はすでに削除されています。Agent の source が利用できないか空の場合は、再接続するか、`--force` でコピーせずにリンクを削除してください。
 
 別の Target のツールもそのフォルダーを読む場合（たとえば goose は project の `.claude/skills` を読みます）、そのツールは手順 2 で残った Skill を読み込み続けますが、それらはもう source に追従しません。`target remove` はそれらを読む Target を警告で示し、`--dry-run` でも同じ警告を事前に表示します。そのツールに読み込ませたくない場合は削除してください。
 
@@ -319,8 +328,9 @@ Web ダッシュボードでは、Target の Skills タブ上部にある **Skil
 
 | フラグ | 説明 |
 |------|-------------|
-| `--all, -a` | すべての Target を削除 |
+| `--all, -a` | すべての Target を削除します。Target 名とは併用できません。 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
+| `--force, -f` | source フォルダーを利用できない、または空の場合でも Target を削除（その Skill はコピーし直されない） |
 
 ### target list
 

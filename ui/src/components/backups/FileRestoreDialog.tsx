@@ -11,7 +11,7 @@ import { formatDateTime, useI18n } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
 import { lineDiff } from '../instructions/instructionsView';
-import { fileBackupErrorMessage, reasonKey } from './backupView';
+import { fileBackupErrorMessage, fileLabel, reasonKey } from './backupView';
 import Tabs, { TabButton } from '../Tabs';
 
 /** Shows what a file goes back to, then restores that version. */
@@ -45,7 +45,7 @@ export default function FileRestoreDialog({
     onSuccess: onDone,
   });
 
-  const short = shortenHome(path);
+  const short = fileLabel(path);
   const title = t('backup.files.restore.title', { path: short });
   // A link is cut rather than saved; a regular file is saved first; a version that was no file deletes it.
   const note = [
@@ -71,6 +71,7 @@ export default function FileRestoreDialog({
     >
       <DialogHeader
         title={title}
+        titleClassName="[overflow-wrap:anywhere]"
         subtitle={t('backup.files.restore.subtitle', {
           time: formatDateTime(version.time, locale, {
             dateStyle: 'medium',

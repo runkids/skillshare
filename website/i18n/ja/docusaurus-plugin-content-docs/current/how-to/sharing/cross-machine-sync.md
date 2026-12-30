@@ -32,6 +32,32 @@ Codex`"]
 
 ---
 
+## マシン間で移動するもの {#what-moves}
+
+`push` と `pull` がバージョン管理するのは git root ディレクトリ内のファイルです。`config.yaml` がこの repository に含まれることはありません。デフォルトの `skills` scope では repo の外に置かれ、`root` scope では ignore されます。各マシンは独自の `config.yaml` を持つため、新しいマシンは `init` がそのマシンで検出したツール、そのデフォルトのパス、Target フィルターなしの状態から始まります。
+
+| リソース | 保存先 | `push` / `pull` で移動するか |
+|---|---|---|
+| Skills | Skills source | `git_root: skills`（デフォルト）または `root` の場合 |
+| Agents | Agents source | `git_root: agents` または `root` の場合 |
+| Extras | Extras source | `git_root: extras` または `root` の場合 |
+| `.skillignore` と各 Skill の `targets` フィールド | Skills source | Skills と一緒に移動 |
+| Targets、そのパス、sync mode、`include` / `exclude` フィルター、`extras:` の定義 | `config.yaml` | いいえ |
+| MCP サーバー | `config.yaml`、または `sources.mcp` で指定したファイル | そのファイルが repository 内にある場合のみ |
+| Plugins | `config.yaml` の `plugins:` | いいえ |
+| Hooks | `config.yaml` の `hooks:` | いいえ |
+
+### フィルター {#filters}
+
+どの Skill がどのツールに届くかを決めるルールは 2 か所にあり、移動するのは 1 つ目だけです:
+
+- **リポジトリ内:** `.skillignore` と、Skill の `SKILL.md` の `targets` フィールド。リポジトリを pull するすべてのマシンがこれに従います。
+- **各マシン上:** `config.yaml` にある各 Target の `include` / `exclude` パターンと、`.skillignore.local`。設定したマシンにのみ適用されるため、必要なマシンごとに設定し直してください。[新しいマシンの Target とフィルター](#second-machine-filters)を参照してください。
+
+構文とルールの適用順は[フィルタリングリファレンス](/docs/reference/filtering)にあります。
+
+---
+
 ## 最初のマシンのセットアップ
 
 ### インタラクティブ（ガイド付きプロンプト）
@@ -72,7 +98,7 @@ skillshare push
 ```bash
 skillshare init --remote git@github.com:you/my-skills.git
 ```
-これは初期セットアップ後でも動作します — remote を追加するだけです。
+これは初期セットアップ後でも動作します。remote を追加し、このマシンにまだ Skill がない場合はリポジトリの Skill を pull します。
 :::
 
 ---
@@ -97,7 +123,7 @@ Init は何も書き込まずに先にリポジトリを確認し、その後 pu
 1. リポジトリを一時フォルダに clone して Skill 数を数え、構成を判断する: `--git-root root` で push したフォルダ全体か、`skills/` フォルダ内の Skill か
 2. このマシンにあるリポジトリと同名の Skill はリポジトリ版を使う。このマシンにしかない Skill は残し、次の `skillshare push` でリポジトリに追加される
 3. 確認後: source を作成し、git を初期化し、remote を追加し、remote ブランチにリセットしてトラッキングを設定する
-4. 検出されたローカルの Target を設定し、初回 sync を提案する
+4. このマシンで検出されたツールを設定し、初回 sync を提案する。ターミナルがない場合は、確認せずにその sync を実行する
 :::
 
 手動で制御したい場合:
@@ -108,6 +134,41 @@ git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
 skillshare init --source ~/.config/skillshare/skills
 skillshare sync
 ```
+
+### 新しいマシンの Target とフィルター {#second-machine-filters}
+
+リポジトリに `config.yaml` は含まれないため、`init` はこのマシンで検出したツールを `include` / `exclude` フィルターなしでセットアップします。その場合、初回 sync はすべての Skill を各ツールに送ります。ただし `.skillignore` や Skill の `targets` フィールドで指定されている場合は除きます。まだ設定がないマシンでは、`init --remote` が pull の前にそのことを表示します:
+
+```text
+Remote   git@github.com:you/my-skills.git (12 skills → this machine)
+         config.yaml is not pulled: targets, paths, include/exclude filters
+```
+
+上記の手動 `git clone` の手順でも、この行が表示されないだけで同じ状態から始まります。
+
+別のマシンでツールが受け取る Skill を制限している場合は、ここでも同じフィルターを設定してください。いちばん簡単なのは初回 sync の後に行う方法です。フィルターを 1 つずつ追加し、`skillshare sync` をもう一度実行します。
+
+```bash
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+```
+
+merge モードと copy モードでは、`sync` はフィルターで除外された Skill について、そのツールに配置したものを削除します。ツール内で編集したコピーは保持され、一覧表示されます。symlink モードはフォルダ全体をリンクするため、Target フィルターは効果がありません。
+
+それらの Skill を最初からツールに入れないようにするには、初回 sync の前にフィルターを設定します:
+
+- **プロンプトあり:** 「Sync to N tools now?」に **No** と答え、フィルターを追加してから `skillshare sync` を実行します。
+- **ターミナルなし:** 初回 sync の前に確認はありません。Target なしで始め、その後 Target とフィルターを自分で追加します:
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git --no-targets
+skillshare init --discover --select claude,cursor
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+skillshare sync agents   # リポジトリに Agent がある場合
+```
+
+自分で実行する初回 sync は、`init` が実行するものより行うことが少なくなります。Agent は `skillshare sync agents` に任せ、ツールにすでにある Skill フォルダは、リポジトリのコピーと同一でもそのまま保持します。`sync` はそれらのフォルダを一覧表示し、`skillshare sync --force` を実行すると、ツールのフォルダをバックアップしたうえでリポジトリ版に置き換えます。
 
 ---
 
@@ -148,16 +209,7 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins、MCP、Hooks {#plugins-mcp-hooks}
 
-`push` と `pull` がバージョン管理するのは git root ディレクトリ内のファイルです。Plugins、hooks、MCP サーバーは `config.yaml` 内の設定であり、`config.yaml` がこの repository に含まれることはありません。デフォルトの `skills` scope では repo の外に置かれ、`root` scope では ignore されます。各マシンは独自の `config.yaml` を持ち、targets とパスもマシンごとに異なります。
-
-| リソース | 保存先 | `push` / `pull` で移動するか |
-|---|---|---|
-| Skills | Skills source | はい |
-| Agents | Agents source | `git_root: agents` または `root` の場合 |
-| Extras | Extras source | `git_root: extras` または `root` の場合 |
-| MCP サーバー | `config.yaml`、または `sources.mcp` で指定したファイル | そのファイルが repository 内にある場合のみ |
-| Plugins | `config.yaml` の `plugins:` | いいえ |
-| Hooks | `config.yaml` の `hooks:` | いいえ |
+Plugins、hooks、MCP サーバーは `config.yaml` 内の設定であり、`push` と `pull` で移動することはありません。[マシン間で移動するもの](#what-moves)を参照してください。
 
 別のマシンで pull した後、残りは自分で適用します：
 
@@ -204,6 +256,7 @@ Hooks には別ファイルがありません。`config.yaml` の `hooks:` セ�
 
 ### 各マシンに残るもの {#per-machine}
 
+- Targets、そのパス、sync mode、`include` / `exclude` フィルター。すべて `config.yaml` にあります。[新しいマシンの Target とフィルター](#second-machine-filters)を参照してください。
 - plugin をインストールする native CLI（`claude`、`codex` など）は、Skillshare を実行する環境にインストールされ、`PATH` 上にある必要があります。スケジュールされたジョブの `PATH` は、ターミナルより短いことがよくあります。Codex は Codex デスクトップ app と Homebrew のフォルダーからも探されます。別の場所にあるマシンでは [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) を設定してください。
 - サインイン、OAuth トークン、native の信頼確認、有効/無効の状態は各 Agent に残ります。
 - MCP サーバーが参照する環境変数の値。
@@ -276,12 +329,16 @@ skillshare pull
 
 ### Push が失敗する（remote が先に進んでいる）
 
+Git が `fetch first` または `non-fast-forward` を返した場合は、先にリモートの新しいコミットを取り込んでください。`[remote rejected]` の場合は、エラーの上にあるサーバーの説明を確認してください。プルしてもブランチ保護やファイルサイズの制限は解除されません。
+
 ```
 $ skillshare push
-Push failed
+✗ Push failed
   Remote may have newer changes
-  Run: skillshare pull
-  Then: skillshare push
+
+Next
+  skillshare pull  get them first
+  skillshare push  then push again
 ```
 
 **解決策:**
@@ -318,7 +375,7 @@ git stash pop
 
 ### マージの競合
 
-両方のマシンでコミットした場合、`pull` はそれらをマージします。`.metadata.json` の競合は自動で解決されます。それ以外のファイルで競合が起きると、`pull` は停止してマージを取り消し、該当ファイルを表示します:
+初回の pull でも `.metadata.json` をエントリごとにマージし、両マシンで `.gitignore` の管理ブロックに追加したルールをまとめます。どちらかで削除したルールは復活しません。ブロック外の競合は手動で解決してください。 その他の競合があると pull は停止し、マージを取り消して対象ファイルを表示します。
 
 ```
 $ skillshare pull

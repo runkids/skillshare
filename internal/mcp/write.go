@@ -205,8 +205,26 @@ func (s *Service) applyPlan(p *Plan) (*Result, error) { return s.applyScoped(p, 
 func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 	result := &Result{Plan: p, Applied: []string{}, BackupIDs: []string{}}
 	roots := sortedKeys(p.source.Projects)
-	inScope := func(target, path string) bool {
-		return root == nil || changeRoot(target, path, s.ProjectRoot, roots) == *root
+	files := p.files
+	if root != nil {
+		files = nil
+		for _, f := range p.files {
+			if f.switchRoots == nil {
+				if changeRoot(f.target, f.path, s.ProjectRoot, roots) == *root {
+					files = append(files, f)
+				}
+				continue
+			}
+			// A shared Claude list can have edits from several projects.
+			scoped := *f
+			scoped.changes = maps.Clone(f.changes)
+			maps.DeleteFunc(scoped.changes, func(name string, _ map[string]any) bool {
+				return f.switchRoots[name] != *root
+			})
+			if len(scoped.changes) > 0 {
+				files = append(files, &scoped)
+			}
+		}
 	}
 	blocked := p.Blocked
 	if root != nil {
@@ -227,16 +245,13 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 		return result, fmt.Errorf("MCP ownership changed; preview again")
 	}
 	// Check every file before the first write, and each file again at its write.
-	for _, f := range p.files {
-		if !inScope(f.target, f.path) {
-			continue
-		}
+	for _, f := range files {
 		if _, _, _, _, err := refreshFile(f); err != nil {
 			return result, err
 		}
 	}
-	for _, f := range p.files {
-		if !inScope(f.target, f.path) || bytes.Equal(f.before, f.after) || len(f.changes)+len(f.museDrop) == 0 {
+	for _, f := range files {
+		if bytes.Equal(f.before, f.after) || len(f.changes)+len(f.museDrop) == 0 {
 			continue
 		}
 		data, exists, mode, native, err := refreshFile(f)
@@ -298,12 +313,12 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 		// Take the plan's ownership only for this root's entries.
 		final = ledger{Version: state.Version, Entries: maps.Clone(state.Entries)}
 		for key, owned := range state.Entries {
-			if _, kept := p.state.Entries[key]; !kept && inScope(owned.Target, owned.Path) {
+			if _, kept := p.state.Entries[key]; !kept && owned.changeRoot(s.ProjectRoot, roots) == *root {
 				delete(final.Entries, key)
 			}
 		}
 		for key, owned := range p.state.Entries {
-			if inScope(owned.Target, owned.Path) {
+			if owned.changeRoot(s.ProjectRoot, roots) == *root {
 				final.Entries[key] = owned
 			}
 		}

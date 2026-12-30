@@ -190,6 +190,36 @@ describe('InstallDialog', () => {
     );
   });
 
+  it('force installs each blocked skill when two share a name', async () => {
+    const skills = [
+      { name: 'deploy', path: 'a/deploy' },
+      { name: 'deploy', path: 'b/deploy' },
+    ];
+    const error =
+      'security audit failed — findings at/above HIGH detected:\n  HIGH: Risky (SKILL.md:1)';
+    vi.mocked(api.discover).mockResolvedValue({ needsSelection: true, skills, agents: [] });
+    vi.mocked(api.installBatch).mockResolvedValue({
+      results: skills.map(({ name }) => ({ name, error })),
+      summary: '',
+    });
+    const user = userEvent.setup();
+    renderDialog('url');
+
+    await user.type(screen.getByLabelText(/git url/i), 'acme/ops-skills');
+    await user.click(screen.getByRole('button', { name: /find skills/i }));
+    await user.click(await screen.findByRole('button', { name: /install 2 skills$/i }));
+    await user.click(await screen.findByRole('button', { name: /force install/i }));
+
+    await waitFor(() =>
+      expect(api.installBatch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          force: true,
+          skills: skills.map((s) => expect.objectContaining(s)),
+        }),
+      ),
+    );
+  });
+
   it('reports an empty source instead of installing it when Find skills discovers nothing', async () => {
     vi.mocked(api.discover).mockResolvedValue({ needsSelection: false, skills: [], agents: [] });
     const user = userEvent.setup();
@@ -254,6 +284,28 @@ describe('InstallDialog', () => {
     expect(screen.getByText(/skipped git submodule "vendor\/up"/)).toBeInTheDocument();
   });
 
+  it('says what an installed skill still needs to reach teammates', async () => {
+    vi.mocked(api.discover).mockResolvedValue({
+      needsSelection: false,
+      skills: [{ name: 'pdf', path: '.' }],
+      agents: [],
+    } as unknown as Awaited<ReturnType<typeof api.discover>>);
+    const note = 'Teammates get the files from Git, so commit .skillshare/skills/pdf';
+    vi.mocked(api.installBatch).mockResolvedValue({
+      results: [{ name: 'pdf', action: 'installed' }],
+      summary: 'Installed 1',
+      notes: [note],
+    });
+    const user = userEvent.setup();
+    renderDialog('url');
+
+    await user.type(screen.getByLabelText(/git url/i), '/home/me/pdf');
+    await user.click(screen.getByRole('button', { name: /^(install|continue|next|find)/i }));
+    await user.click(await screen.findByRole('button', { name: /install 1 skill/i }));
+
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+
   it('shows a hub entry as installed when its skill is recorded under the source the server writes for its host', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({
       resources: [
@@ -310,9 +362,10 @@ describe('InstallDialog', () => {
     });
     // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
     HTMLElement.prototype.scrollIntoView = vi.fn();
-    vi.mocked(api.install).mockResolvedValue({ skillName: 'team' } as Awaited<
-      ReturnType<typeof api.install>
-    >);
+    vi.mocked(api.install).mockResolvedValue({
+      skillName: 'team',
+      notes: ['team stays on this machine'],
+    } as Awaited<ReturnType<typeof api.install>>);
     const user = userEvent.setup();
     renderDialog('url');
 
@@ -327,6 +380,7 @@ describe('InstallDialog', () => {
         expect.objectContaining({ source: 'acme/team-skills', into: 'frontend' }),
       ),
     );
+    expect(await screen.findByText('team stays on this machine')).toBeInTheDocument();
   });
 
   it('makes a new folder in the picked folder through the new-folder step', async () => {
@@ -357,6 +411,8 @@ describe('InstallDialog', () => {
     await user.click(await screen.findByRole('option', { name: /new folder/i }));
     await user.type(screen.getByRole('textbox', { name: /^name$/i }), 'office');
 
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByText('frontend/office')).toBeInTheDocument();
     expect(screen.getByText(/frontend__office__/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /use this folder/i }));

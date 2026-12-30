@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"slices"
 	"testing"
 
 	"skillshare/internal/config"
@@ -72,7 +74,7 @@ func TestDetachSkillsTarget_DryRun(t *testing.T) {
 	}
 }
 
-func TestDetachSkillsTarget_CopyFailureReportsRemovedLink(t *testing.T) {
+func TestDetachSkillsTarget_CopyFailureKeepsLinks(t *testing.T) {
 	root := t.TempDir()
 	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
 	writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "source")
@@ -85,16 +87,38 @@ func TestDetachSkillsTarget_CopyFailureReportsRemovedLink(t *testing.T) {
 	if err := os.Symlink(filepath.Join(source, "alpha"), alpha); err != nil {
 		t.Fatal(err)
 	}
+	writeDetachFile(t, filepath.Join(source, "aaa", "SKILL.md"), "first")
+	if err := os.Symlink(filepath.Join(source, "aaa"), filepath.Join(target, "aaa")); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshotDetachTree(t, root)
 	report, err := DetachSkillsTarget(target, DetachOptions{Source: source})
 	if err == nil {
 		t.Fatal("expected copy failure")
 	}
-	want := DetachReport{Removed: []string{filepath.Join(target, ManifestFile), alpha}}
-	if !reflect.DeepEqual(report, want) {
-		t.Errorf("completed work = %+v, want %+v", report, want)
+	if !reflect.DeepEqual(report, DetachReport{}) {
+		t.Errorf("unexpected completed work: %+v", report)
 	}
-	if info, statErr := os.Lstat(alpha); statErr != nil || info.Mode()&os.ModeSymlink != 0 {
-		t.Fatalf("removed link must not be reported as restored: %v", statErr)
+	after := snapshotDetachTree(t, root)
+	// Creating and cleaning up the staging directory changes the target mtime.
+	delete(before, target)
+	delete(after, target)
+	if !reflect.DeepEqual(before, after) {
+		t.Errorf("copy failure changed tree: %v", after)
+	}
+}
+
+func TestRestoreFolderLink_MissingSourceRemovesLink(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	if err := os.Symlink(source, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := RestoreFolderLink(target, source); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Errorf("dangling link still there: %v", err)
 	}
 }
 
@@ -109,6 +133,9 @@ func TestDetachSkillsTarget_MissingAndPlainFile(t *testing.T) {
 			}
 			file := filepath.Join(root, "file")
 			writeDetachFile(t, file, "local")
+			if report, err := DetachSkillsTarget(filepath.Join(file, "skills"), opts); err != nil || !reflect.DeepEqual(report, DetachReport{}) {
+				t.Fatalf("target below a file = %+v, %v", report, err)
+			}
 			report, err := DetachSkillsTarget(file, opts)
 			if err != nil || !reflect.DeepEqual(report, DetachReport{Retained: []string{file}}) {
 				t.Fatalf("plain file = %+v, %v", report, err)
@@ -306,6 +333,174 @@ func TestDetachSkillsTarget_ExternalRootLinkCleanedThrough(t *testing.T) {
 	}
 }
 
+func TestUnavailableSources(t *testing.T) {
+	root := t.TempDir()
+	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")
+	writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "alpha")
+	writeDetachFile(t, filepath.Join(target, "mine", "SKILL.md"), "mine")
+	link := func(dest, path string) {
+		t.Helper()
+		if err := os.Symlink(dest, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link(filepath.Join(source, "alpha"), filepath.Join(target, "alpha"))
+	link(filepath.Join(source, "deleted"), filepath.Join(target, "deleted"))
+	link(filepath.Join(root, "elsewhere"), filepath.Join(target, "elsewhere"))
+	writeDetachFile(t, filepath.Join(root, "drive", "kept", "SKILL.md"), "kept")
+	link(filepath.Join(root, "drive"), filepath.Join(source, "_drive"))
+	link(filepath.Join(source, "_drive", "deleted"), filepath.Join(target, "_drive__deleted"))
+	if got := UnavailableSources(target, source); len(got) != 0 {
+		t.Errorf("a deleted skill or another tool's link counted: %v", got)
+	}
+
+	for _, drive := range []string{"_one", "_two"} {
+		link(filepath.Join(root, "unmounted", drive), filepath.Join(source, drive))
+		link(filepath.Join(source, drive, "a"), filepath.Join(target, drive+"__a"))
+		link(filepath.Join(source, drive, "b"), filepath.Join(target, drive+"__b"))
+	}
+	want := []string{filepath.Join(source, "_one"), filepath.Join(source, "_two")}
+	if got := UnavailableSources(target, source); !slices.Equal(got, want) {
+		t.Errorf("linked folders: got %v, want %v", got, want)
+	}
+
+	if err := os.Rename(source, source+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+	if got := UnavailableSources(target, source); !slices.Equal(got, []string{source}) {
+		t.Errorf("missing source: got %v", got)
+	}
+}
+
+// A linked folder that is there but cannot be read fails the copy, which removes
+// nothing; reporting it as missing would suggest a force that fails as well.
+// The mount point of a drive that is not connected can stay behind as an empty
+// folder. Without the drive's skills it counts as missing, and is not copied.
+func TestUnavailableSources_EmptyLinkedFolder(t *testing.T) {
+	for _, mode := range []string{"merge", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			source, target, drive := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "drive")
+			linked := filepath.Join(source, "_drive")
+			writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "alpha")
+			writeDetachFile(t, filepath.Join(root, "notes.md"), "notes")
+			links := map[string]string{linked: drive, filepath.Join(source, "notes.md"): filepath.Join(root, "notes.md"), target: source}
+			if mode == "merge" {
+				delete(links, target)
+				if err := os.Mkdir(target, 0755); err != nil {
+					t.Fatal(err)
+				}
+				links[filepath.Join(target, "alpha")] = filepath.Join(source, "alpha")
+				links[filepath.Join(target, "_drive")] = linked
+			}
+			if err := os.Mkdir(drive, 0755); err != nil {
+				t.Fatal(err)
+			}
+			for path, dest := range links {
+				if err := os.Symlink(dest, path); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if got := UnavailableSources(target, source); !slices.Equal(got, []string{linked}) {
+				t.Errorf("got %v, want the empty folder", got)
+			}
+			var err error
+			if mode == "symlink" {
+				err = RestoreFolderLink(target, source)
+			} else {
+				_, err = DetachSkillsTarget(target, DetachOptions{Source: source})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(filepath.Join(target, "_drive")); !os.IsNotExist(err) {
+				t.Errorf("the empty folder was copied: %v", err)
+			}
+			if got, _ := os.ReadFile(filepath.Join(target, "alpha", "SKILL.md")); string(got) != "alpha" {
+				t.Errorf("alpha was not copied back: %q", got)
+			}
+		})
+	}
+}
+
+// A drive can also be mounted on an ordinary folder in the source.
+func TestUnavailableSources_EmptyFolder(t *testing.T) {
+	for _, mode := range []string{"merge", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			source, target, mount := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "source", "nas")
+			writeDetachFile(t, filepath.Join(source, "alpha", "SKILL.md"), "alpha")
+			if err := os.Mkdir(mount, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "symlink" {
+				if err := os.Symlink(source, target); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := errors.Join(os.Mkdir(target, 0755), os.Symlink(filepath.Join(mount, "one"), filepath.Join(target, "nas__one"))); err != nil {
+				t.Fatal(err)
+			}
+			if got := UnavailableSources(target, source); !slices.Equal(got, []string{mount}) {
+				t.Errorf("got %v, want the empty folder", got)
+			}
+		})
+	}
+}
+
+func TestIsUnusedSource(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "app", ".skillshare", "skills")
+	global := filepath.Join(root, "skillshare", "skills")
+	for _, dir := range []string{project, global} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	projectConfig := filepath.Join(filepath.Dir(project), "config.yaml")
+	writeDetachFile(t, projectConfig, "targets:\n  - claude\n")
+	writeDetachFile(t, filepath.Join(filepath.Dir(global), "config.yaml"), "source: "+global+"\n")
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(filepath.Dir(global), "config.yaml"))
+	if !isUnusedSource(project + string(filepath.Separator)) {
+		t.Error("a new project's source counts as a missing drive")
+	}
+	if isUnusedSource(global) {
+		t.Error("an empty global source counts as unused")
+	}
+	writeDetachFile(t, projectConfig, "targets:\n  - claude\nskills:\n  - name: alpha\n    source: github.com/user/repo\n")
+	if isUnusedSource(project) {
+		t.Error("a project that lists skills has an unused source")
+	}
+}
+
+func TestUnavailableSources_UnreadableLinkedFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs folder permissions")
+	}
+	root := t.TempDir()
+	source, target, linked := filepath.Join(root, "source"), filepath.Join(root, "target"), filepath.Join(root, "linked")
+	for _, dir := range []string{source, target, linked} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(target, "_linked")
+	if err := errors.Join(os.Symlink(linked, filepath.Join(source, "_linked")), os.Symlink(filepath.Join(source, "_linked"), link), os.Chmod(linked, 0)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(linked, 0755) })
+
+	if got := UnavailableSources(target, source); len(got) != 0 {
+		t.Errorf("an unreadable folder counted as missing: %v", got)
+	}
+	if _, err := DetachSkillsTarget(target, DetachOptions{Source: source}); err == nil {
+		t.Error("want the failed copy")
+	}
+	if _, err := os.Readlink(link); err != nil {
+		t.Errorf("the link is gone: %v", err)
+	}
+}
+
 func TestDetachAgentsTarget_Links(t *testing.T) {
 	external := filepath.Join(t.TempDir(), "personal.md")
 	writeDetachFile(t, external, "personal")
@@ -315,7 +510,7 @@ func TestDetachAgentsTarget_Links(t *testing.T) {
 	}{
 		{"gone.md", "../source/gone.md", false},
 		{"team__nested.MD", "../source/team/nested.MD", false},
-		{"alias.md", "../real.md", false},
+		{"alias.md", "../real.md", true},
 		{"alias.md", "../source/alias.md", false},
 		{"personal.md", external, true},
 		{"mine.md", "reviewer.md", true},
@@ -461,4 +656,54 @@ func TestDetachAgentsTarget_SkipsGit(t *testing.T) {
 	detachAgentsNow(t, target, source)
 	assertDetachAbsent(t, filepath.Join(target, ".git"))
 	assertDetachContent(t, filepath.Join(target, "reviewer.md"), "original")
+}
+
+func TestAgentDetachOfflineSource(t *testing.T) {
+	for _, whole := range []bool{true, false} {
+		root := t.TempDir()
+		source, target := filepath.Join(root, "offline"), filepath.Join(root, "agents")
+		link, dest := target, source
+		if !whole {
+			link, dest = filepath.Join(target, "writer.md"), filepath.Join(source, "writer.md")
+		}
+		mustLink(t, dest, link)
+		for _, dry := range []bool{true, false} {
+			if d, err := PrepareAgentDetach(target, DetachOptions{Source: source, DryRun: dry}); err == nil {
+				d.Discard()
+				t.Fatal("accepted unavailable agent source")
+			}
+		}
+		if _, err := os.Readlink(link); err != nil {
+			t.Fatal(err)
+		}
+		d, err := PrepareAgentDetach(target, DetachOptions{Source: source, Force: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Discard()
+		if _, err = d.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		assertDetachAbsent(t, link)
+	}
+}
+
+func TestAgentsFolderKeptByParentAlias(t *testing.T) {
+	root, source := t.TempDir(), t.TempDir()
+	path := filepath.Join(root, "agents")
+	alias := filepath.Join(t.TempDir(), "alias")
+	mustLink(t, source, path)
+	mustLink(t, root, alias)
+	targets := map[string]config.TargetConfig{
+		"first":  {Agents: &config.ResourceTargetConfig{Path: path}},
+		"second": {Agents: &config.ResourceTargetConfig{Path: filepath.Join(alias, "agents")}},
+	}
+	if _, keeper := AgentsFolderKeptBy(targets, "first", nil, source, false); keeper != "second" {
+		t.Fatalf("same link via parent alias: %q", keeper)
+	}
+	targets["second"].Agents.Path = filepath.Join(root, "different")
+	mustLink(t, source, targets["second"].Agents.Path)
+	if _, keeper := AgentsFolderKeptBy(targets, "first", nil, source, false); keeper != "" {
+		t.Fatalf("separate links: %q", keeper)
+	}
 }

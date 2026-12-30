@@ -23,7 +23,7 @@ sidebar_position: 1
 | 모든 도구에 대해 MCP 서버를 한 번에 설정하기 | [`mcp`](./mcp.md) |
 | 지원되는 도구 전반에서 완전한 plugin 관리하기 | [`plugin`](./plugin.md) |
 | skill이 아닌 리소스(rules, commands) 관리하기 | [`extras`](./extras.md) |
-| 단일 파일 `.md` agent 관리하기 | 대부분의 명령어가 `agents` 또는 `--kind agent`를 지원합니다 — [Agents](/docs/understand/agents) 참고 |
+| 단일 파일 `.md` agent 관리하기 | 대부분의 명령어는 `agents`를, `install`, `enable`, `disable`은 `--kind agent`를 사용합니다 — [Agents](/docs/understand/agents) 참고 |
 | 어떤 skill이 가장 많은 context 토큰을 사용하는지 확인하기 | [`analyze`](./analyze.md) |
 | 문제 해결하기 | [`doctor`](./doctor.md) |
 | 셸에서 탭 완성 활성화하기 | [`completion`](./completion.md) |

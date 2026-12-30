@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -295,5 +296,80 @@ func TestProjectSyncStatus_CountsExtras(t *testing.T) {
 
 	if got := projectSyncStatus(r, errors.New("1 extras sync error(s)")); got != "partial" {
 		t.Fatalf("status = %q, want partial", got)
+	}
+}
+
+// The project sync summary says "copied" for a target that copies skills
+// and "linked" for one that links them, as sync does (#1734).
+func TestRenderProjectSyncSaysCopiedInCopyMode(t *testing.T) {
+	synced := &projectSyncRun{ExecuteResult: ssync.ExecuteResult{Results: []ssync.TargetResult{
+		{Target: "pc@codex", Linked: []string{"alpha"}},
+		{Target: "pc@claude", Linked: []string{"alpha"}},
+		{Target: "pc@cursor", Linked: []string{"alpha"}},
+	}}}
+	expanded := &config.Config{Mode: "merge", Targets: map[string]config.TargetConfig{
+		"pc@codex":  {Skills: &config.ResourceTargetConfig{Path: "/pc/codex/skills", Mode: "copy"}},
+		"pc@claude": {Skills: &config.ResourceTargetConfig{Path: "/pc/claude/skills", Mode: "merge"}},
+		"pc@cursor": {Skills: &config.ResourceTargetConfig{Path: "/pc/cursor/skills"}},
+	}}
+	out := captureStdout(t, func() { renderProjectSync(synced, expanded) })
+	for _, want := range []string{"pc@codex", "1 copied, 0 updated", "pc@claude", "1 linked, 0 updated", "pc@cursor"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "1 linked") != 2 || strings.Count(out, "1 copied") != 1 {
+		t.Errorf("want two linked rows and one copied row:\n%s", out)
+	}
+	// Without an expanded config the summary keeps saying linked.
+	out = captureStdout(t, func() { renderProjectSync(synced, nil) })
+	if strings.Count(out, "1 linked") != 3 {
+		t.Errorf("nil config: want three linked rows:\n%s", out)
+	}
+}
+
+// The row counts skills and agents together, so the word follows every kind the
+// project syncs into that target, each by its own mode.
+func TestRenderProjectSyncWordFollowsEnabledKinds(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, tool, project, want string
+	}{
+		{"skills copy and agents link", "merge", "claude", "skills: {mode: copy}\n    agents: {}", "3 synced"},
+		{"skills link and agents copy", "merge", "claude", "skills: {}\n    agents: {mode: copy}", "3 synced"},
+		{"both copy", "merge", "claude", "skills: {mode: copy}\n    agents: {mode: copy}", "3 copied"},
+		{"both link", "merge", "claude", "skills: {}\n    agents: {}", "3 linked"},
+		{"skills folder link and agents link", "merge", "claude", "skills: {mode: symlink}\n    agents: {}", "3 linked"},
+		{"skills link and agents folder link", "merge", "claude", "skills: {}\n    agents: {mode: symlink}", "2 linked"},
+		{"agents do not inherit the global mode", "copy", "claude", "skills: {}\n    agents: {}", "3 synced"},
+		{"no skills declared", "copy", "claude", "agents: {}", "2 linked"},
+		{"skills off", "copy", "claude", "skills: {enabled: false}\n    agents: {}", "2 linked"},
+		{"no agents declared", "merge", "claude", "skills: {mode: copy}", "1 copied"},
+		{"agents copy without file links", "merge", "claude", "agents: {}", "2 copied"},
+		{"tool without an agents folder", "merge", "goose", "skills: {mode: copy}\n    agents: {}", "1 copied"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			defer ssync.SetFileLinksForTest(tc.name != "agents copy without file links")()
+			path, dir := projectSyncFixture(t, func(source string) string {
+				root := filepath.ToSlash(filepath.Join(filepath.Dir(source), "app"))
+				return "source: " + filepath.ToSlash(source) + "\nmode: " + tc.mode + "\ntargets: {}\nprojects:\n  " + root + ":\n    targets: [" + tc.tool + "]\n    " + tc.project + "\n"
+			})
+			cfg, err := config.LoadReadOnlyPath(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.AgentsSource = t.TempDir()
+			for _, name := range []string{"one.md", "two.md"} {
+				if err := os.WriteFile(filepath.Join(cfg.AgentsSource, name), []byte("# Agent\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			synced, err := syncProject(cfg, filepath.ToSlash(filepath.Join(dir, "app")), true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out := captureStdout(t, func() { renderProjectSync(synced, cfg) }); !strings.Contains(out, tc.want+", 0 updated") {
+				t.Errorf("output lacks %q:\n%s", tc.want, out)
+			}
+		})
 	}
 }

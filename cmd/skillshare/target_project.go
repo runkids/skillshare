@@ -40,6 +40,7 @@ func targetAddProject(args []string, root string) error {
 		return err
 	}
 
+	name = config.TargetKey(name)
 	knownPath := ""
 	if known, ok := config.LookupProjectTarget(name); ok {
 		knownPath = filepath.ToSlash(known.Path)
@@ -89,7 +90,7 @@ func targetAddProject(args []string, root string) error {
 	}
 
 	for _, entry := range cfg.Targets {
-		if entry.Name == name {
+		if config.TargetKey(entry.Name) == name {
 			return fmt.Errorf("target '%s' already exists", name)
 		}
 	}
@@ -161,50 +162,77 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, cfg.EffectiveAgentsSource(root), root)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, cfg.EffectiveAgentsSource(root), root, opts.force)
 	}
 
+	width := ui.RowWidth(toRemove...)
 	leaving := make(map[string]bool, len(toRemove))
 	for _, name := range toRemove {
 		leaving[name] = true
 	}
-	wanted := len(toRemove)
-	agents := removeAgents(targets, toRemove, leaving, cfg.EffectiveAgentsSource(root), true)
+	var copiedFolders []string
+	var removed []string
+	agents := removeAgents(targets, toRemove, leaving, cfg.EffectiveAgentsSource(root), true, opts.force)
 	defer agents.discard()
-	toRemove = agents.names
-	var copyWarnings []string
-	for _, name := range toRemove {
+	failed := len(toRemove) - len(agents.names)
+	for _, name := range agents.names {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
-			warning := copiesLeftWarning(targets, target, sourcePath, root, leaving)
-			if _, err := unlinkTarget(target, sourcePath); err != nil {
-				ui.Warning("%s: %v", name, err)
-			} else if warning != "" {
-				copyWarnings = append(copyWarnings, warning)
+			if keeper := sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath); keeper != "" {
+				ui.Row(ui.MarkNone, name, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
+			} else {
+				path := target.SkillsConfig().Path
+				left := leavesSkillCopies(path, sourcePath)
+				done, err := unlinkTarget(target, sourcePath, opts.force)
+				if err != nil {
+					ui.Row(ui.MarkFail, name, err.Error(), width)
+					failed++
+					continue
+				}
+				if strings.HasPrefix(done, unlinkedWithoutCopies) {
+					ui.Row(ui.MarkOK, name, done, width)
+				}
+				if left {
+					copiedFolders = append(copiedFolders, path)
+				}
 			}
+		}
+		delete(targets, name)
+		removed = append(removed, name)
+	}
+
+	if len(removed) > 0 {
+		cfg.Targets = filterProjectTargets(cfg.Targets, removed)
+		if err := cfg.Save(root); err != nil {
+			return err
+		}
+	}
+	err = agents.finish(targets)
+	for _, path := range copiedFolders {
+		if warning := sync.CopiesAlsoReadWarning(targets, path, root, nil); warning != "" {
+			ui.Warning("%s", warning)
 		}
 	}
 
-	cfg.Targets = filterProjectTargets(cfg.Targets, toRemove)
-	if err := cfg.Save(root); err != nil {
-		return err
+	if len(removed) > 0 {
+		ui.Done(ui.MarkOK, "Removed "+plural(len(removed), "target"), 0)
+		scopedNext("skillshare sync", "update target links")
 	}
-	err = agents.finish(nil)
-	for _, warning := range copyWarnings {
-		ui.Warning("%s", warning)
+	if failed > 0 {
+		return errors.Join(err, fmt.Errorf("failed to remove %s", plural(failed, "target")))
 	}
-
-	err = errors.Join(err, reportRemoved(len(toRemove), wanted))
-	ui.Next("skillshare sync", "update target links")
 	return err
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, agentsSource, root string) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, agentsSource, root string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	leaving := make(map[string]bool, len(toRemove))
 	for _, name := range toRemove {
 		leaving[name] = true
 	}
 	var warnings []string
+	if err := previewAgentRemoval(targets, toRemove, leaving, agentsSource, true, force, width); err != nil {
+		return err
+	}
 	for _, name := range toRemove {
 		target, ok := targets[name]
 		if !ok {
@@ -217,12 +245,21 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 			ui.Row(ui.MarkNone, name, "would remove from config · skills off, folder left as is", width)
 			continue
 		}
+		if keeper := sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath); keeper != "" {
+			ui.Row(ui.MarkNone, name, fmt.Sprintf("would remove from config · skills kept, %s uses the same folder", keeper), width)
+			continue
+		}
 		if _, err := os.Lstat(sc.Path); err != nil {
-			if os.IsNotExist(err) {
+			if folderMissing(err) {
 				ui.Row(ui.MarkNone, name, "would remove from config · folder not found", width)
 				continue
 			}
 			ui.Row(ui.MarkWarn, name, err.Error(), width)
+			continue
+		}
+
+		if action := previewUnavailable(sc.Path, sourcePath, force); action != "" {
+			ui.Row(ui.MarkWarn, name, action, width)
 			continue
 		}
 
@@ -238,9 +275,6 @@ func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.Targ
 		if warning := copiesLeftWarning(targets, target, sourcePath, root, leaving); warning != "" && !slices.Contains(warnings, warning) {
 			warnings = append(warnings, warning)
 		}
-	}
-	if err := previewAgentRemoval(targets, toRemove, leaving, agentsSource, true, width); err != nil {
-		return err
 	}
 	for _, warning := range warnings {
 		ui.Warning("%s", warning)
@@ -260,6 +294,7 @@ func resolveProjectTargetsToRemove(cfg *config.ProjectConfig, opts *targetRemove
 		return toRemove, nil
 	}
 
+	opts.name = cfg.ResolveTargetKey(opts.name)
 	for _, entry := range cfg.Targets {
 		if entry.Name == opts.name {
 			return []string{opts.name}, nil
@@ -346,6 +381,7 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 
+	name = cfg.ResolveTargetKey(name)
 	var targetIdx int = -1
 	for i := range cfg.Targets {
 		if cfg.Targets[i].Name == name {
@@ -355,18 +391,19 @@ func targetInfoProject(name string, args []string, root string) error {
 	}
 
 	if targetIdx < 0 {
-		return fmt.Errorf("target '%s' not found. Use 'skillshare target list' to see available targets", name)
+		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)
 	}
 
 	// Apply filter updates if any
 	if filterOpts.hasUpdates() {
 		start := time.Now()
 		entry := &cfg.Targets[targetIdx]
-		var changes []string
+		var changes, warnings []string
 		mutated := false
 
 		if filterOpts.Skills.hasUpdates() {
 			s := entry.EnsureSkills()
+			warnings = append(warnings, missingFilterRemovals("skills", s.Include, s.Exclude, filterOpts.Skills)...)
 			skillChanges, fErr := applyTargetFilterUpdates("skills", &s.Include, &s.Exclude, filterOpts.Skills)
 			if fErr != nil {
 				return fErr
@@ -394,6 +431,7 @@ func targetInfoProject(name string, args []string, root string) error {
 			ac := entry.AgentsConfig()
 			include := append([]string(nil), ac.Include...)
 			exclude := append([]string(nil), ac.Exclude...)
+			warnings = append(warnings, missingFilterRemovals("agents", include, exclude, filterOpts.Agents)...)
 			agentChanges, fErr := applyTargetFilterUpdates("agents", &include, &exclude, filterOpts.Agents)
 			if fErr != nil {
 				return fErr
@@ -412,7 +450,7 @@ func targetInfoProject(name string, args []string, root string) error {
 				return err
 			}
 		}
-		printTargetFilterChanges(name, changes)
+		printTargetFilterChanges(name, changes, warnings...)
 
 		e := oplog.NewEntry("target", statusFromErr(nil), time.Since(start))
 		e.Args = map[string]any{
@@ -477,7 +515,7 @@ func targetInfoProject(name string, args []string, root string) error {
 		status, managed, local := sync.CheckStatusCopy(resolvedSC.Path, sourcePath)
 		statusLine = statusWithCounts(status, managed, "managed", local)
 	default:
-		status, linked, local := sync.CheckStatusMerge(resolvedSC.Path, sourcePath)
+		status, linked, local := sync.CheckStatusMerge(resolvedSC.Path, sourcePath, sync.EffectiveFileIgnorePatterns(cfg.Ignore)...)
 		statusLine = statusWithCounts(status, linked, "linked", local)
 	}
 

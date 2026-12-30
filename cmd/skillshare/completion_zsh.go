@@ -76,7 +76,7 @@ _skillshare() {
                         '--remote[Set git remote]:url:' \
                         '--copy-from[Copy skills from existing CLI directory]:name:' \
                         '-c[Copy skills from existing CLI directory]:name:' \
-                        '--no-copy[Start with empty source]' \
+                        '--no-copy[Skip copying skills from tools]' \
                         '--targets[Comma-separated target names]:targets:' \
                         '-t[Comma-separated target names]:targets:' \
                         '--all-targets[Add all detected targets]' \
@@ -106,8 +106,8 @@ _skillshare() {
                         '--tools-allow[Only these tools, comma-separated, * matches any characters; empty clears]:tools:' \
                         '--tools-deny[Never these tools, comma-separated, * matches any characters; empty clears]:tools:' \
                         '--pi-options[Other Pi built-in per-server fields as JSON]:json:' \
-                        '--target[Receiving client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp)' \
-                        '--from[Import client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp)' \
+                        '--target[Receiving client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp)' \
+                        '--from[Import client]:target:(claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp)' \
                         '--url[MCP endpoint]:url:' \
                         '--file[Import file]:file:_files' \
                         '--sync[Sync after saving]' \
@@ -165,7 +165,7 @@ _skillshare() {
                 plugin)
                     _arguments \
                         '1:command:(add discover import unimport list inspect sync check update enable disable remove prune unpack)' \
-                        '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app)' \
+                        '--target[Receiving target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi pi-roam opencode omp herdr-app)' \
                         '--from[Import target]:target:(claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp)' \
                         '--plugin[Source plugin]:name:' \
                         '--name[Logical package name]:name:' \
@@ -214,6 +214,7 @@ _skillshare() {
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--frozen[Fail unless skills match the lockfile]' \
+                        '--from-command[Install the skills a CLI ships by running its command]:command:' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-verbose[Verbose audit output]' \
                         '--audit-threshold[Set audit threshold]:level:(low medium high critical)' \
@@ -241,7 +242,7 @@ _skillshare() {
                 uninstall)
                     _arguments \
                         '1:scope:(agents)' \
-                        '--all[Remove all skills]' \
+                        '--all[Remove all enabled skills]' \
                         '--force[Skip confirmation]' \
                         '-f[Skip confirmation]' \
                         '--dry-run[Preview changes]' \
@@ -339,7 +340,7 @@ _skillshare() {
                         shift words; (( CURRENT-- ))
                         _arguments \
                             '1:files command:(list show restore)' \
-                            '--unlink[restore: replace a symlink with a regular file]' \
+                            '--unlink[restore: replace a symlink]' \
                             '--dry-run[Preview changes]' \
                             '-n[Preview changes]' \
                             $global_flags \
@@ -379,6 +380,7 @@ _skillshare() {
                         '--from[Restore from timestamp]:timestamp:' \
                         '-f[Restore from timestamp]:timestamp:' \
                         '--force[Overwrite without confirmation]' \
+                        '(-y --yes)'{-y,--yes}'[Restore a backup of another folder without asking]' \
                         '--all[Restore skills + agents]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
@@ -441,7 +443,7 @@ _skillshare() {
                     _arguments \
                         '1:project command:(list show add edit sync remove localize share)' \
                         '2:project: ' \
-                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder)' \
+                        '*--target[Replace targets]:target:(adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder)' \
                         '--name[Set project name]:name: ' \
                         '--skills[Enable skills]' \
                         '--no-skills[Disable skills]' \
@@ -456,9 +458,19 @@ _skillshare() {
                         '*--skills-exclude[Replace skills exclude filters]:pattern: ' \
                         '*--agents-include[Replace agents include filters]:pattern: ' \
                         '*--agents-exclude[Replace agents exclude filters]:pattern: ' \
+                        '*--add-include[Edit: add a skills include filter]:pattern: ' \
+                        '*--add-exclude[Edit: add a skills exclude filter]:pattern: ' \
+                        '*--remove-include[Edit: remove a skills include filter]:pattern: ' \
+                        '*--remove-exclude[Edit: remove a skills exclude filter]:pattern: ' \
+                        '*--add-agent-include[Edit: add an agents include filter]:pattern: ' \
+                        '*--add-agent-exclude[Edit: add an agents exclude filter]:pattern: ' \
+                        '*--remove-agent-include[Edit: remove an agents include filter]:pattern: ' \
+                        '*--remove-agent-exclude[Edit: remove an agents exclude filter]:pattern: ' \
                         '*--scan[Also add Git checkouts below this folder]:folder:_directories' \
                         '--machine-local[Save a new project on this machine only]' \
                         '--shared[Save in config.yaml, or also remove its copy]' \
+                        '--force[Edit, remove: also remove links whose source is not available or empty]' \
+                        '-f[Edit, remove: also remove links whose source is not available or empty]' \
                         '--sync[Sync after add or edit]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
@@ -501,6 +513,8 @@ _skillshare() {
                         '--no-skills[With add: do not sync skills]' \
                         '--all[With remove: remove all targets]' \
                         '-a[With remove: remove all targets]' \
+                        '--force[With remove: remove even when the source folder is not available or empty]' \
+                        '-f[With remove: remove even when the source folder is not available or empty]' \
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         $global_flags \
@@ -586,6 +600,7 @@ _skillshare() {
                 trash)
                     local -a trash_subcmds
                     trash_subcmds=(
+                        'skills:Trashed skills (default)'
                         'agents:Trashed agents'
                         'list:List trashed items'
                         'restore:Restore from trash'
@@ -595,6 +610,8 @@ _skillshare() {
                     _arguments -C \
                         '1:subcommand:->subcmd' \
                         '--all[Include skills + agents]' \
+                        '--force[Empty without asking]' \
+                        '-f[Empty without asking]' \
                         '--no-tui[Skip interactive TUI]' \
                         $global_flags \
                         '--help[Show help]' \
@@ -608,13 +625,18 @@ _skillshare() {
                 audit)
                     if (( CURRENT > 2 )) && [[ ${words[2]} == rules ]]; then
                         shift words; (( CURRENT-- ))
+                        if (( CURRENT == 3 )) && [[ ${words[2]} == builtin ]]; then
+                            _values 'built-in rules' on off
+                            return
+                        fi
                         _arguments \
-                            '1:rules command:(disable enable severity reset init)' \
+                            '1:rules command:(disable enable severity reset init builtin)' \
                             '--pattern[Filter by pattern name]:pattern:' \
                             '--severity[Filter by minimum severity]:level:(critical high medium low info)' \
                             '--disabled[Only show disabled rules]' \
                             '--format[Output format]:format:(json)' \
                             '--no-tui[Skip interactive TUI]' \
+                            '(-y --yes)'{-y,--yes}'[Turn off built-in rules without asking]' \
                             $global_flags \
                             '--help[Show help]' \
                             '-h[Show help]'
@@ -748,9 +770,13 @@ _skillshare() {
                         if [[ ${words[2]} == memory ]]; then
                             shift words; (( CURRENT-- ))
                             if (( CURRENT == 2 )); then
-                                _arguments '1:command:(init list show write delete instructions)' $global_flags '--help[Show help]' '-h[Show help]'
+                                _arguments '1:command:(init list show write delete instructions recall doctor brief handoff resume)' $global_flags '--help[Show help]' '-h[Show help]'
                             else
                                 case ${words[2]} in
+                                    recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]') ;;
+                                    brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include local handoffs]') ;;
+                                    handoff) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--apply[Apply creation or deletion]' '--completed[List completed handoffs]' '--delete[Delete a completed handoff]' '--version[Last read hash]:hash:') ;;
+                                    resume) extras_sub_flags=('--claim[Claim task]:owner:' '--complete[Complete task]' '--version[Last read hash]:hash:') ;;
                                     list) extras_sub_flags=('--search[Search names and content]:text:') ;;
                                     delete) extras_sub_flags=('--version[Last read hash]:hash:') ;;
                                     write) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--version[Last read hash]:hash:') ;;
@@ -786,7 +812,7 @@ _skillshare() {
                                 extras_sub_flags=(
                                     '--force[Skip confirmation]'
                                     '-f[Skip confirmation]'
-                                    '--prune[Project extras: also take delivered files out]'
+                                    '--prune[Also remove the synced files from its targets]'
                                 )
                                 ;;
                             collect)

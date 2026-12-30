@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -117,6 +119,58 @@ func TestInspectRemote_AnchoredConfigRuleMeansRootScope(t *testing.T) {
 	}
 }
 
+func TestInspectRemote_FallbackBranchWhenDefaultUnborn(t *testing.T) {
+	fileURL := func(p string) string {
+		u := filepath.ToSlash(p)
+		if !strings.HasPrefix(u, "/") {
+			u = "/" + u
+		}
+		return "file://" + u
+	}
+
+	for _, branch := range []string{"master", "develop"} {
+		t.Run(branch, func(t *testing.T) {
+			bare := filepath.Join(t.TempDir(), "remote.git")
+			runGit(t, filepath.Dir(bare), "init", "--bare", bare)
+			// Bare repo HEAD points to an unborn default branch ("main").
+			runGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+
+			src := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(src, "pdf"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(src, "pdf", "SKILL.md"), []byte("---\nname: pdf\n---\n# pdf\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			runGit(t, src, "init")
+			runGit(t, src, "checkout", "-b", branch)
+			runGit(t, src, "add", ".")
+			runGit(t, src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "skills")
+			runGit(t, src, "remote", "add", "origin", bare)
+			runGit(t, src, "push", "origin", branch)
+
+			r := inspectRemote(fileURL(bare))
+			if r.branch != branch {
+				t.Fatalf("inspected branch = %q, want %q", r.branch, branch)
+			}
+			if !r.reachable || r.skills != 1 || !slices.Equal(r.names, []string{"pdf"}) {
+				t.Fatalf("inspectRemote(%s) = reachable:%v skills:%d names:%v; want reachable:true skills:1 names:[pdf]", branch, r.reachable, r.skills, r.names)
+			}
+		})
+	}
+
+	t.Run("truly_empty_repo", func(t *testing.T) {
+		bare := filepath.Join(t.TempDir(), "empty.git")
+		runGit(t, filepath.Dir(bare), "init", "--bare", bare)
+		runGit(t, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+
+		r := inspectRemote(fileURL(bare))
+		if !r.reachable || r.skills != 0 || len(r.names) != 0 {
+			t.Fatalf("inspectRemote(empty) = reachable:%v skills:%d names:%v; want reachable:true skills:0 names:[]", r.reachable, r.skills, r.names)
+		}
+	})
+}
+
 func TestSameNameAsRemote_ListsImportsTheRepoAlsoHas(t *testing.T) {
 	p := &initPlan{
 		pull:    true,
@@ -126,6 +180,24 @@ func TestSameNameAsRemote_ListsImportsTheRepoAlsoHas(t *testing.T) {
 
 	if got := p.sameNameAsRemote(); !slices.Equal(got, []string{"pdf"}) {
 		t.Errorf("same = %v, want [pdf]", got)
+	}
+}
+
+// The summary is redrawn in place by line count, so the note must also fit
+// one 80-column row instead of wrapping.
+func TestSummaryLines_PulledRepoSaysConfigIsNotPulled(t *testing.T) {
+	has := func(p *initPlan) bool {
+		return strings.Contains(strings.Join(summaryLines(p, "Ready to set up", ""), "\n"), notPulledNote)
+	}
+	remote := &remoteRepo{reachable: true, skills: 2}
+	if !has(&initPlan{mode: "merge", git: true, remoteURL: "u", remote: remote, pull: true}) {
+		t.Error("a pulled repo should say config.yaml is not pulled")
+	}
+	if has(&initPlan{mode: "merge", git: true, remoteURL: "u", remote: remote}) {
+		t.Error("a linked-only remote brings nothing here, so there is nothing to say")
+	}
+	if row := fmt.Sprintf("  %-8s %s", "", notPulledNote); len(row) > 80 {
+		t.Errorf("note row is %d columns, want at most 80", len(row))
 	}
 }
 
@@ -194,6 +266,40 @@ func TestDetectCLIDirectories_OMPRequiresOwnInstall(t *testing.T) {
 		}
 	}
 	t.Fatal("installed OMP did not retain its environment-selected skills path")
+}
+
+func TestDetectCLIDirectories_PiRequiresOwnInstall(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	ompHome := filepath.Join(home, "omp-home")
+	if err := os.MkdirAll(filepath.Join(ompHome, "skills", "omp-skill"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PI_CODING_AGENT_DIR", ompHome)
+	found := func() string {
+		for _, d := range detectCLIDirectories() {
+			if d.name == "pi" {
+				return d.path
+			}
+		}
+		return ""
+	}
+	if got := found(); got != "" {
+		t.Fatalf("OMP-only home detected as Pi: %s", got)
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".pi", "agent"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := found(), filepath.Join(ompHome, "skills"); got != want {
+		t.Fatalf("installed Pi's skills path = %q, want %q", got, want)
+	}
+	// Pi creates the variable's folder when it first starts with it.
+	fresh := filepath.Join(home, "fresh")
+	t.Setenv("PI_CODING_AGENT_DIR", fresh)
+	if got, want := found(), filepath.Join(fresh, "skills"); got != want {
+		t.Fatalf("installed Pi's skills path before its folder exists = %q, want %q", got, want)
+	}
 }
 
 func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {

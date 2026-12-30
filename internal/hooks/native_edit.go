@@ -167,6 +167,17 @@ func (s *Service) PreviewNativeEdits(edits []NativeEdit) (*Plan, error) {
 				return nil, fmt.Errorf("%s: %w", f.path, err)
 			}
 			f.after = after
+			if f.agent == "codex" {
+				written, err := parseNative(f.agent, after)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", f.path, err)
+				}
+				owner, err := filepath.Abs(s.ConfigPath)
+				if err != nil {
+					return nil, fmt.Errorf("resolve hooks config owner: %w", err)
+				}
+				p.Warnings = append(p.Warnings, movedCodexHooks(f.path, f.root, owner, s.ProjectRoot != "", file.doc, written, state.Records)...)
+			}
 		}
 		revision += digest([]byte(f.path + "\x00" + f.section))
 	}

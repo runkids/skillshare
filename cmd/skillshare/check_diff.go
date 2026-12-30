@@ -24,6 +24,10 @@ func runCheckDiff(sourceDir string, targets []updateTarget, parseOpts install.Pa
 	failed := 0
 	for _, t := range targets {
 		if t.isRepo {
+			if !install.IsGitRepo(t.path) {
+				ui.Row(ui.MarkWarn, t.name, missingTrackedRepoReason(t.path), width)
+				continue
+			}
 			ui.Row(ui.MarkNone, t.name, ui.DimText("tracked repo · run git diff in "+t.path), width)
 			continue
 		}
@@ -59,9 +63,9 @@ func runCheckDiff(sourceDir string, targets []updateTarget, parseOpts install.Pa
 	switch len(changed) {
 	case 0:
 	case 1:
-		ui.Next("skillshare update "+changed[0]+" --force", "discard them and reinstall")
+		scopedNext("skillshare update "+changed[0]+" --force", "discard them and reinstall")
 	default:
-		ui.Next("skillshare update <name> --force", "discard a skill's changes and reinstall")
+		scopedNext("skillshare update <name> --force", "discard a skill's changes and reinstall")
 	}
 	if failed > 0 {
 		return fmt.Errorf("could not compare %s", plural(failed, "skill"))

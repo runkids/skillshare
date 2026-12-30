@@ -45,7 +45,7 @@ For a linked tracked repo such as `_dev-skills`, `skillshare update _dev-skills`
 
 ### Can I keep skills on an external drive?
 
-Yes, with `follow_source_links: true`: link the checkout on the drive into the source (`skillshare link /Volumes/Work/dev-skills --enable`). When the drive is not mounted, commands skip the link with a warning and delete nothing: target links, copies, and install metadata for those skills stay as they are. Mount the drive and run `skillshare sync` again to resume. Keep the mount path stable (`/Volumes/<name>` on macOS, a fixed drive letter on Windows). See [Skills on an external drive](../reference/targets/configuration.md#skills-on-an-external-drive).
+Yes, with `follow_source_links: true`: link the checkout on the drive into the source (`skillshare link /Volumes/Work/dev-skills --enable`). When the drive is not mounted, commands skip the link with a warning and delete nothing: target links, copies, and install metadata for those skills stay as they are. Mount the drive and run `skillshare sync` again to resume. Keep the mount path stable (`/Volumes/<name>` on macOS, a fixed drive letter on Windows). See [Skills on an external drive](../reference/targets/configuration.md#skills-on-an-external-drive). A drive mounted on the source folder, or on a folder inside it, works too: while it is not mounted, `sync` [keeps the skills of the empty folder](../reference/targets/configuration.md#empty-source-folders).
 
 If you version-control `config.yaml` via dotfiles, consider enabling `preserve_tilde_on_save: true` to keep paths as `~/...` instead of absolute — see [Configuration](/docs/reference/targets/configuration#preserve_tilde_on_save).
 
@@ -145,7 +145,7 @@ Run `skillshare doctor` to see current trash status (item count, size, age).
 | **Location** | `~/.local/share/skillshare/backups/` | `~/.local/share/skillshare/trash/` |
 | **Triggered by** | `sync`, `target remove` | `uninstall` |
 | **Restore with** | `skillshare restore <target>` | `skillshare trash restore <name>` |
-| **Auto-cleanup** | manual (`backup --cleanup`) | 7 days |
+| **Auto-cleanup** | after each `sync` (10 snapshots, 30 days, 500 MB) | 7 days |
 
 They are complementary — backup protects targets from sync changes, trash protects source skills from accidental deletion.
 
@@ -208,7 +208,7 @@ The `universal` target points to `~/.agents/skills`, the same directory used by 
 
 **What to watch out for:**
 - **Name collision** — If both tools install a skill with the same name, the last sync/install wins. Avoid installing the same skill through both tools.
-- **Copy mode is more aggressive** — In copy mode (`skillshare target universal --mode copy`), skillshare overwrites managed directories on every sync. If npx skills modifies a same-named skill between syncs, skillshare will replace it. Merge mode (default) only creates symlinks, which is safer for coexistence.
+- **Copy mode** — If another tool edits a managed copy, a normal source update keeps the edited copy and warns you. Check `skillshare diff` before using `sync --force`, which replaces it.
 - **`npx skills list` won't show skillshare skills** — The npx skills CLI tracks installs via a lock file (`~/.agents/.skill-lock.json`), not by scanning the directory. Skills synced by skillshare won't appear in `npx skills list -g`, but they **are** visible to agent CLIs.
 - **Other agent-specific targets still useful** — `universal` and `claude` point to different paths (`~/.agents/skills` vs `~/.claude/skills`). Selecting both is safe and not redundant.
 
@@ -248,6 +248,8 @@ Yes, it's safe:
 2. **Detect mode** — Checks if symlink or merge mode
 3. **Unlink** — Removes all skillshare-managed symlinks, copies source content back as real files. In merge mode, only symlinks pointing to the source directory are removed; local (non-symlink) skills are preserved.
 4. **Update config** — Removes target from config.yaml
+
+If a source folder is not available or is empty, for example because its drive is not connected, its skills cannot be copied back, so the target is kept until you add `--force`. `project remove` works the same way.
 
 This is why `skillshare target remove` is safe, while `rm -rf ~/.claude/skills` would delete your source files.
 
@@ -322,9 +324,7 @@ description: Works everywhere
 ---
 ```
 
-**If this warning is from a third-party skill**, the skill author used an unsupported syntax. You can:
-1. **Ignore the warning** — the skill still installs, it just won't auto-filter to specific targets
-2. **Fork and fix** — Remove or correct the `targets` field in the skill's `SKILL.md`
+For a third-party skill, replace `["*"]` with the target names you want. Merge and copy skip new deliveries until you correct the field or remove it.
 
 See [Skill Format — `targets`](/docs/understand/skill-format#targets) for the full specification.
 
@@ -374,7 +374,7 @@ Thousands of small skills work fine.
 
 ### How long are backups kept?
 
-By default, indefinitely. Clean up with:
+Each `sync` keeps the last 10 snapshots, removes those older than 30 days, and caps the total at 500 MB. The newest one is always kept. See [Cleanup Old Backups](/docs/reference/commands/backup#cleanup-old-backups) to change the limits, or clean up now with:
 ```bash
 skillshare backup --cleanup
 ```

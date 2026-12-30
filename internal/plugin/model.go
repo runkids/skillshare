@@ -103,6 +103,12 @@ func (r Request) isolatesTargets() bool {
 	return r.All || r.Action == "update" && len(r.Targets) != 1
 }
 
+// A sync can leave an unavailable source untouched and reconcile the others.
+// Native conflicts and approval requirements still block the entire sync.
+func (r Request) isolatesSourceErrors() bool {
+	return r.Action == "sync" && r.Name == "" || r.isolatesTargets()
+}
+
 // ProblemKey names the sentence the dashboard can translate and ProblemArgs fill its
 // {placeholders}. Problem stays the English the CLI prints, and is the fallback.
 type TargetPackage struct {
@@ -145,6 +151,11 @@ type Candidate struct {
 	// catalogEntry keeps the component fields a Claude catalog entry defines itself, for the
 	// catalog Skillshare writes at install time (strict: false plugins have nothing else).
 	catalogEntry map[string]json.RawMessage
+	// digest, files and ignore describe this package's own payload, set only when the whole
+	// source is over the limits.
+	digest string
+	files  map[string]int64
+	ignore func(string) bool
 }
 
 // pathFor is the folder, relative to the source, that target installs from.
@@ -187,6 +198,7 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
+	RoamSource        string             `json:"roamSource,omitempty"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
 	SourceRef         string             `json:"sourceRef,omitempty"`
@@ -302,10 +314,16 @@ type Change struct {
 	// nativeShare records an import's native ID in shared config.
 	nativeShare string
 	// piRecordAfter records the entry Pi writes on install, which keeps another version's filters.
-	piRecordAfter   bool
+	piRecordAfter bool
+	// Compare imported updates with the live version, since Claude can update independently.
+	nativeBefore    string
 	Failed          bool   `json:"failed,omitempty"`
 	ompRefresh      bool   // the install of an OMP update's refresh, under a fresh cache identity
 	ompDependencies string // OMP cache folder whose missing npm dependencies a noop installs
+	// claudeReinstall uninstalls and reinstalls a Claude plugin whose source
+	// content changed without a version bump, since Claude's native update
+	// skips installations at the same version.
+	claudeReinstall bool
 	Name            string `json:"name"`
 	Target          string `json:"target"`
 	ID              string `json:"id"`
@@ -363,6 +381,9 @@ type Service struct {
 	// Accounts are the targets that are another config directory of a built-in Agent,
 	// keyed by the name the config gives them.
 	Accounts map[string]Account
+	// ProjectRoots are the projects a global configuration lists. Their own settings can
+	// name a plugin copy of the global scope.
+	ProjectRoots []string
 	// ExtrasSources maps each extra to its source folder, so a Pi extension that an
 	// extra links into Pi's folder is shown as that extra's file.
 	ExtrasSources map[string]string

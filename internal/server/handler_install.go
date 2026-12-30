@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,8 +34,8 @@ func (s *Server) reloadSkillsStore() error {
 
 // reconcileSkillsConfig syncs the skills config with the metadata store,
 // logging failures as warnings so the calling operation still succeeds.
-func (s *Server) reconcileSkillsConfig(sourceDir string) {
-	if err := s.reconcileSkills(sourceDir, true); err != nil {
+func (s *Server) reconcileSkillsConfig(sourceDir string, restored ...string) {
+	if err := s.reconcileSkills(sourceDir, true, restored...); err != nil {
 		log.Printf("warning: failed to reconcile skills config: %v", err)
 	}
 }
@@ -49,23 +51,31 @@ func (s *Server) skillsStoreOnDisk() *install.MetadataStore {
 
 // reconcileInstalledSkills is reconcileSkillsConfig after an install. before
 // is the store as it was before the install, so a project config entry follows
-// a skill installed from another source (config.ReconcileProjectInstall).
-func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceDir string) {
+// a skill installed from another source (config.ReconcileProjectInstall). named
+// holds the source-relative paths of the skills the user asked for. notes says
+// what they still need to reach teammates (config.SharingNotes).
+func (s *Server) reconcileInstalledSkills(before *install.MetadataStore, sourceDir string, named ...string) (notes []string) {
 	if !s.IsProjectMode() {
 		s.reconcileSkillsConfig(sourceDir)
-		return
+		return nil
 	}
-	if err := config.ReconcileProjectInstall(s.projectRoot, s.projectCfg, before, s.skillsStore, sourceDir); err != nil {
+	if err := config.ReconcileProjectInstall(s.projectRoot, s.projectCfg, before, s.skillsStore, sourceDir, named...); err != nil {
 		log.Printf("warning: failed to reconcile skills config: %v", err)
+		return nil
 	}
+	commit, notes := config.SharingNotes(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir, named)
+	if note := config.CommitNote(commit); note != "" {
+		notes = append(notes, note)
+	}
+	return notes
 }
 
 // reconcileSkills is reconcileSkillsConfig for a caller that reports the error.
 // Without prune it only adopts moved records.
-func (s *Server) reconcileSkills(sourceDir string, prune bool) error {
+func (s *Server) reconcileSkills(sourceDir string, prune bool, restored ...string) error {
 	if s.IsProjectMode() {
 		if prune {
-			return config.ReconcileProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir)
+			return config.ReconcileProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir, restored...)
 		}
 		return config.AdoptMovedProjectSkills(s.projectRoot, s.projectCfg, s.skillsStore, sourceDir)
 	}
@@ -107,8 +117,8 @@ func (s *Server) checkInstallInto(w http.ResponseWriter, into, kind string) bool
 }
 
 func discoverInstallSource(source *install.Source) (*install.DiscoveryResult, error) {
-	if source.Type == install.SourceTypeArchive {
-		return install.DiscoverArchive(source, nil)
+	if source.Type.IsPackage() {
+		return install.DiscoverPackage(source, nil, nil) // runs no command; see handler_cli_skills.go
 	}
 	if source.IsGit() {
 		if source.HasSubdir() {
@@ -254,6 +264,11 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	if !s.checkInstallInto(w, body.Into, body.Kind) {
 		return
 	}
+	agentsDone, _, err := s.trackProjectAgents(body.Kind == "agent")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	type batchResultItem struct {
 		Name     string   `json:"name"`
@@ -296,8 +311,21 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		installOpts.SourceDir, installOpts.SourceFollow = s.agentsSource(), nil
 	}
 
+	saved := 0
+	batchOpts := install.MetadataBatchOptions{Stop: s.stopping.Load, OnFlush: func() { saved = len(results) }}
+	if !isAgent {
+		batchOpts.Discovery = discovery
+	}
+	batch := install.NewMetadataBatch(installOpts.SourceDir, batchOpts)
+	defer func() { _ = batch.Close() }()
+	batchInstallOpts := batch.InstallOptions(installOpts)
+
 	archiveNames := make(map[string]bool)
+	installedFrom := make(map[string]string, len(body.Skills)) // destination → path of the skill there
 	for _, sel := range body.Skills {
+		if batch.Halted() {
+			break
+		}
 		skillName := sel.Name
 		if body.Name != "" && len(body.Skills) == 1 {
 			skillName = body.Name
@@ -322,7 +350,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				Path:     sel.Path,
 				FileName: filepath.Base(sel.Path),
 			}
-			res, err := install.InstallAgentFromDiscovery(discovery, agentInfo, agentsDir, installOpts)
+			res, err := install.InstallAgentFromDiscovery(discovery, agentInfo, agentsDir, batchInstallOpts)
 			if err != nil {
 				results = append(results, batchResultItem{
 					Name:  skillName,
@@ -338,12 +366,17 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Skill install: copy directory to skills source
 			destPath := filepath.Join(s.cfg.EffectiveSkillsSource(), body.Into, skillName)
+			if first, taken := installedFrom[destPath]; taken {
+				results = append(results, batchResultItem{Name: skillName, Error: fmt.Sprintf("the source has another skill with this name, and %s is installed. To add %s too, install it alone with another name", first, sel.Path)})
+				continue
+			}
 			res, err := install.InstallFromDiscovery(discovery, install.SkillInfo{
 				Name: sel.Name,
 				Path: sel.Path,
-			}, destPath, installOpts)
+			}, destPath, batchInstallOpts)
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				// Already installed from this repo: kept, as an existing agent is.
+				installedFrom[destPath] = sel.Path
 				results = append(results, batchResultItem{Name: skillName, Action: "skipped"})
 				continue
 			}
@@ -354,10 +387,30 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				})
 				continue
 			}
+			installedFrom[destPath] = sel.Path
 			results = append(results, batchResultItem{
 				Name:     skillName,
 				Action:   res.Action,
 				Warnings: res.Warnings,
+			})
+		}
+		if err := batch.FlushIfFull(); err != nil {
+			break
+		}
+	}
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Report the saved chunks, unsaved copies and unattempted items separately.
+		for i := saved; i < len(results); i++ {
+			if results[i].Error == "" && results[i].Action != "skipped" && results[i].Action != "up-to-date" {
+				results[i].Action = ""
+				results[i].Error = batchErr.Error()
+			}
+		}
+		for _, item := range body.Skills[len(results):] {
+			results = append(results, batchResultItem{
+				Name:  item.Name,
+				Error: install.NotAttempted(batchErr).Error(),
 			})
 		}
 	}
@@ -423,8 +476,10 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeOpsLog("install", status, start, args, firstErr)
 
-	// Reconcile config after install
-	if installed > 0 {
+	// Reconcile config after install. A skill that was there already is one the
+	// user asked for, so the project config declares it too.
+	var notes []string
+	if installed > 0 || len(skippedSkills) > 0 {
 		if isAgent {
 			if st, loadErr := install.LoadMetadataWithMigration(s.agentsSource(), install.MetadataKindAgent); loadErr == nil && st != nil {
 				s.agentsStore = st
@@ -432,13 +487,34 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.reloadSkillsStore()
 		}
-		s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource())
+		var named []string
+		for _, name := range slices.Concat(installedSkills, skippedSkills) {
+			named = append(named, path.Join(filepath.ToSlash(body.Into), name))
+		}
+		if isAgent {
+			notes = agentsDone(named...)
+		} else {
+			notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), named...)
+		}
 	}
 
 	writeJSON(w, map[string]any{
 		"results": results,
 		"summary": summary,
+		"notes":   notes,
 	})
+}
+
+// recordAgentRepo records a tracked agent repo for a bare install.
+func (s *Server) recordAgentRepo(rel string, source *install.Source, existed bool) error {
+	if err := install.RecordTrackedAgentRepo(s.agentsSource(), rel, source, existed); err != nil {
+		return err
+	}
+	st, err := install.LoadMetadata(s.agentsSource())
+	if err == nil {
+		s.agentsStore = st
+	}
+	return err
 }
 
 func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
@@ -523,6 +599,11 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			trackSourceDir, trackFollow = s.agentsSource(), nil
 		}
 
+		agentsDone, _, err := s.trackProjectAgents(trackedKind == "agent")
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		installOpts := install.InstallOptions{
 			Name:           body.Name,
 			Kind:           trackedKind,
@@ -552,7 +633,15 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		})
 		if errors.Is(err, install.ErrSkipSameRepo) && result != nil {
 			// Already tracked from this repo: kept, not failed. Nothing was
-			// installed, so the request is still refused.
+			// installed, so the request is still refused. The project declares
+			// it, as after the same install in the CLI.
+			if trackedKind == "skill" {
+				s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
+			} else if err := s.recordAgentRepo(path.Join(filepath.ToSlash(body.Into), result.RepoName), source, true); err != nil {
+				log.Printf("warning: failed to record tracked agent repo %s: %v", result.RepoName, err)
+			} else {
+				agentsDone(path.Join(filepath.ToSlash(body.Into), result.RepoName))
+			}
 			s.writeOpsLog("install", "ok", start, map[string]any{
 				"source":         body.Source,
 				"mode":           s.installLogMode(),
@@ -587,13 +676,23 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 				})
 				return
 			}
+			var kind *install.TrackedKindMissingError
+			if errors.As(err, &kind) {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		// Reconcile config after tracked repo install
+		var notes []string
 		if trackedKind == "skill" {
 			s.reloadSkillsStore()
-			s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource())
+			notes = s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), result.RepoName))
+		} else if err := s.recordAgentRepo(path.Join(filepath.ToSlash(body.Into), result.RepoName), source, false); err != nil {
+			result.Warnings = append(result.Warnings, "failed to record the tracked agent repo: "+err.Error())
+		} else {
+			notes = agentsDone(path.Join(filepath.ToSlash(body.Into), result.RepoName))
 		}
 
 		args := map[string]any{
@@ -625,6 +724,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			"agents":     result.Agents,
 			"action":     result.Action,
 			"warnings":   result.Warnings,
+			"notes":      notes,
 		})
 		return
 	}
@@ -647,6 +747,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := install.Install(source, destPath, install.InstallOptions{
+		SourceDir:      s.cfg.EffectiveSkillsSource(),
+		Into:           body.Into,
 		SourceFollow:   s.skillsWalk().Follow,
 		Name:           body.Name,
 		Force:          body.Force,
@@ -670,13 +772,16 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 			"scope":         "ui",
 			"failed_skills": []string{source.Name},
 		}, err.Error())
+		if errors.Is(err, install.ErrSkipSameRepo) { // declared, as after the same install in the CLI
+			s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), source.Name))
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
 	// Reconcile config after single install
 	s.reloadSkillsStore()
-	s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource())
+	notes := s.reconcileInstalledSkills(before, s.cfg.EffectiveSkillsSource(), path.Join(filepath.ToSlash(body.Into), source.Name))
 
 	okArgs := map[string]any{
 		"source":           body.Source,
@@ -699,6 +804,7 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 		"skillName": result.SkillName,
 		"action":    result.Action,
 		"warnings":  result.Warnings,
+		"notes":     notes,
 	})
 }
 
