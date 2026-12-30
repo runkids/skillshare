@@ -241,17 +241,20 @@ nhận cùng các cờ `--dry-run`, `--json`, `-g` và `-p`. Thêm một rule ch
 cấu hình; lần sync tiếp theo mới gỡ hook. Hook mà bất kỳ cấu hình Skillshare nào quản lý
 không bao giờ bị rule gỡ. Hook khớp cả hai danh sách thì bị gỡ.
 
-Sync không ghi qua liên kết và không xóa thư mục. Hook khớp trong một file được liên kết, hoặc
-một thư mục khớp, vẫn được giữ lại; bản xem trước liệt kê nó là `inactive` kèm lý do.
+Trong một nhóm chạy nhiều lệnh, chỉ những lệnh khớp bị gỡ. Sync không ghi qua liên kết, không
+xóa thư mục, và không sửa các file mà nó chỉ đọc, chẳng hạn hook viết trong `config.toml` của
+Codex. Hook khớp ở những nơi đó vẫn được giữ lại: `hooks blocked` liệt kê nó kèm lý do, và bản
+xem trước khi sync hiển thị nó là `inactive`.
 
 Gỡ một rule không đưa hook trở lại. Khôi phục file từ backup
 bằng `hooks restore`, hoặc để công cụ ghi lại chúng.
 
-Bản phát hành không biết `hooks.blocked` sẽ báo cấu hình hooks không hợp lệ,
+v0.38.10 trở về trước không biết `hooks.blocked`. Chúng báo cấu hình hooks không hợp lệ,
 vì vậy hãy cập nhật Skillshare trên mọi máy dùng chung cấu hình trước khi thêm rule.
 
-Trong dashboard, **Chặn** trong panel của một chương trình hoặc dưới **Ai ghi hook** hiển thị
-các file sẽ thay đổi, rồi lưu rule và gỡ hook. **Bỏ chặn** xóa rule.
+Trong dashboard, **Chặn** trong panel của một chương trình, hoặc **Chặn** bên cạnh chương trình đó
+dưới **Ai ghi hook**, hiển thị các file sẽ thay đổi, rồi lưu rule và gỡ hook. **Bỏ chặn**, hoặc
+**Cho phép** ở đó, xóa rule.
 Để gỡ hook mà không tạo rule, dùng **Gỡ**: nó backup từng file, và **Hoàn tác** mở
 bản backup đó.
 
@@ -372,6 +375,9 @@ Trong một dự án, đường dẫn không bao giờ chứa tên máy của b�
 riêng của Agent như `$CLAUDE_PROJECT_DIR`, từ thư mục gốc repository với Codex, hoặc từ
 thư mục dự án. File bạn commit chạy được trên mọi máy. `{files}` chỉ được thay thế trong binding có `files`; một lệnh
 tự nêu tên thư mục vẫn hoạt động. Với Git, xem [Git hooks](#git-hooks).
+
+v0.38.10 trở về trước chỉ thay `{files}` cho Git. Các máy dùng chung một cấu hình nhưng chạy
+phiên bản khác nhau sẽ lần lượt ghi đè lệnh như vậy, vì vậy hãy cập nhật tất cả trước.
 
 ### Binding mã Oh My Pi {#omp}
 

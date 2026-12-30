@@ -131,13 +131,13 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 
 規則的比對方式與 [`hooks.external`](#external) 相同，`add` 和 `remove` 也支援同樣的 `--dry-run`、`--json`、`-g` 與 `-p`。加入規則只會修改設定；下一次同步才移除 hook。任何 Skillshare 設定所管理的 hook 都不會被規則移除。同時符合兩份清單的 hook 會被移除。
 
-同步不會透過連結寫入，也不會刪除資料夾。位於連結檔案中的符合 hook 或符合的資料夾會保留；預覽會將它列為 `inactive` 並說明原因。
+在執行多個指令的群組中，只有符合的指令會被移除。同步不會透過連結寫入、不會刪除資料夾，也不會編輯它只讀取的檔案，例如寫在 Codex 的 `config.toml` 中的 hook。位於這些地方的符合 hook 會保留：`hooks blocked` 會列出它並說明原因，同步預覽則將它顯示為 `inactive`。
 
 刪除規則不會把 hook 帶回來。請用 `hooks restore` 從備份還原檔案，或讓該工具重新寫入。
 
-不認得 `hooks.blocked` 的版本會回報 hooks 設定無效，因此加入規則前，請先在共用該設定的每台機器上更新 Skillshare。
+v0.38.10 及更早版本不認得 `hooks.blocked`。它們會回報 hooks 設定無效，因此加入規則前，請先在共用該設定的每台機器上更新 Skillshare。
 
-在 Dashboard 中，程式面板裡或 **誰在寫 hook** 底下的 **封鎖** 會先顯示將變更的檔案，再儲存規則並移除 hook。**取消封鎖** 會刪除該規則。如果只想移除 hook 而不加規則，請使用 **移除**：它會備份每個檔案，**還原** 會開啟該備份。
+在 Dashboard 中，程式面板裡的 **封鎖**，或 **誰在寫 hook** 底下該程式旁的 **封鎖**，會先顯示將變更的檔案，再儲存規則並移除 hook。**取消封鎖**，或該處的 **允許**，會刪除該規則。如果只想移除 hook 而不加規則，請使用 **移除**：它會備份每個檔案，**還原** 會開啟該備份。
 
 ## 來源欄位
 
@@ -217,6 +217,8 @@ hooks:
 ```
 
 在專案中，這個路徑絕不會寫出你機器上的位置：它以 Agent 自己的專案變數（例如 `$CLAUDE_PROJECT_DIR`）開頭，Codex 則從儲存庫根目錄起算，其他從專案資料夾起算。你 commit 的檔案在每台機器上都能用。只有帶 `files` 的 binding 才會取代 `{files}`；直接寫出該資料夾的指令照常可用。Git 請參見 [Git hooks](#git-hooks)。
+
+v0.38.10 及更早版本只為 Git 取代 `{files}`。共用同一份設定但執行不同版本的機器會輪流改寫這類指令，因此請先全部更新。
 
 ### Oh My Pi code bindings {#omp}
 

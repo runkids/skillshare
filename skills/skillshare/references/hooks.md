@@ -32,7 +32,8 @@ that starts it to the Agent that runs it, and can block or remove another progra
 unmanaged hooks they match, with a backup (`hooks blocked [list|add|remove]`, same flags).
 `add` only saves the rule and lists what goes; preview with `hooks sync --dry-run` and get
 the user's approval before syncing. `remove` does not bring hooks back: use `hooks restore`.
-Older releases reject a config with `hooks.blocked`.
+v0.38.10 and earlier reject a config with `hooks.blocked`. `hooks blocked` gives a `reason`
+for a hook sync leaves in place (linked files, folders, Codex `config.toml`).
 Give a command Agent's script to `files` and write `{files}/<name>` in the command
 (`sh {files}/check.sh`); sync puts in the real folder, without a machine path in a project.
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.

@@ -131,13 +131,13 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 
 规则的匹配方式与 [`hooks.external`](#external) 相同，`add` 和 `remove` 也支持同样的 `--dry-run`、`--json`、`-g` 和 `-p`。添加规则只修改配置；下一次同步才移除 hook。任何 Skillshare 配置管理的 hook 都不会被规则移除。同时匹配两个列表的 hook 会被移除。
 
-同步不会通过链接写入，也不会删除文件夹。位于链接文件中的匹配 hook 或匹配的文件夹会保留；预览会将它列为 `inactive` 并说明原因。
+在运行多个命令的组中，只有匹配的命令会被移除。同步不会通过链接写入、不会删除文件夹，也不会编辑它只读取的文件，例如写在 Codex 的 `config.toml` 中的 hook。位于这些位置的匹配 hook 会保留：`hooks blocked` 会列出它并说明原因，同步预览则将它显示为 `inactive`。
 
 删除规则不会把 hook 带回来。请用 `hooks restore` 从备份恢复文件，或让该工具重新写入。
 
-不认识 `hooks.blocked` 的版本会报告 hooks 配置无效，因此添加规则前，请先在共用该配置的每台机器上更新 Skillshare。
+v0.38.10 及更早版本不认识 `hooks.blocked`。它们会报告 hooks 配置无效，因此添加规则前，请先在共用该配置的每台机器上更新 Skillshare。
 
-在 Dashboard 中，程序面板里或 **谁在写入 hook** 下的 **屏蔽** 会先显示将变更的文件，然后保存规则并移除 hook。**取消屏蔽** 会删除该规则。如果只想移除 hook 而不添加规则，请使用 **移除**：它会备份每个文件，**撤销** 会打开该备份。
+在 Dashboard 中，程序面板里的 **屏蔽**，或 **谁在写入 hook** 下该程序旁的 **已屏蔽**，会先显示将变更的文件，然后保存规则并移除 hook。**取消屏蔽**，或该处的 **允许**，会删除该规则。如果只想移除 hook 而不添加规则，请使用 **移除**：它会备份每个文件，**撤销** 会打开该备份。
 
 ## 来源字段
 
@@ -217,6 +217,8 @@ hooks:
 ```
 
 在项目中，这个路径绝不会写出你机器上的位置：它以 Agent 自己的项目变量（例如 `$CLAUDE_PROJECT_DIR`）开头，Codex 则从仓库根目录算起，其余从项目文件夹算起。你提交的文件在每台机器上都能用。只有带 `files` 的 binding 才会替换 `{files}`；直接写出该文件夹的命令照常可用。Git 请参见 [Git hooks](#git-hooks)。
+
+v0.38.10 及更早版本只为 Git 替换 `{files}`。共用同一配置但运行不同版本的机器会轮流改写这样的命令，因此请先全部更新。
 
 ### Oh My Pi code binding {#omp}
 

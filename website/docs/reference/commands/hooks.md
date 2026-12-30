@@ -241,17 +241,20 @@ take the same `--dry-run`, `--json`, `-g` and `-p`. Adding a rule changes only t
 config; the next sync removes the hooks. A hook that any Skillshare config manages is
 never removed by a rule. A hook that matches both lists is removed.
 
-Sync does not write through links or delete folders. A matching hook in a linked file, or
-a matching folder, stays; the preview lists it as `inactive` with the reason.
+In a group that runs several commands, only the matching ones go. Sync does not write
+through links, delete folders, or edit files it only reads, such as hooks written in Codex's
+`config.toml`. A matching hook there stays: `hooks blocked` lists it with the reason, and
+the sync preview shows it as `inactive`.
 
 Removing a rule does not bring the hooks back. Restore the file from its backup
 with `hooks restore`, or let the tool write them again.
 
-A release that does not know `hooks.blocked` reports the hooks config as invalid,
+v0.38.10 and earlier do not know `hooks.blocked`. They report the hooks config as invalid,
 so update Skillshare on every machine that shares the config before you add a rule.
 
-In the dashboard, **Block** in a program's panel or under **Who writes hooks** shows the
-files that change, then saves the rule and removes the hooks. **Unblock** removes the rule.
+In the dashboard, **Block** in a program's panel, or **Blocked** beside it under **Who writes
+hooks**, shows the files that change, then saves the rule and removes the hooks. **Unblock**,
+or **Allow** there, removes the rule.
 To remove hooks without a rule, use **Remove**: it backs up each file, and **Undo** opens
 that backup.
 
@@ -372,6 +375,9 @@ In a project, the path never names your machine: it starts from the Agent's own 
 variable such as `$CLAUDE_PROJECT_DIR`, from the repository root for Codex, or from the
 project folder. The file you commit works on every machine. `{files}` is replaced only in a binding that has `files`; a command that
 names the folder itself keeps working. For Git, see [Git hooks](#git-hooks).
+
+v0.38.10 and earlier replace `{files}` for Git only. Machines that share a config but run
+different versions rewrite such a command in turn, so update them all first.
 
 ### Oh My Pi code bindings {#omp}
 

@@ -693,7 +693,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           onClose={() => setFixing('')}
           onFixed={() => {
             setFixing('');
-            refresh();
+            void refresh();
           }}
         />
       )}
@@ -785,7 +785,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           onSynced={() => void markSeen()}
           onClose={() => {
             setTakingOver('');
-            refresh();
+            void refresh();
           }}
         />
       )}
