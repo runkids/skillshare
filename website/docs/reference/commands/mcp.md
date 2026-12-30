@@ -1169,7 +1169,11 @@ implements the [Skills extension](https://modelcontextprotocol.io/seps/2640-skil
 (`io.modelcontextprotocol/skills`, SEP-2640): `skills/list`, `skills/get`,
 `resources/list`, `resources/read` and `resources/directory/read`. Each skill is one entry whose URI follows its source path, such as
 `skill://_team/tools/pdf/SKILL.md`, with its full frontmatter and every file with a
-`sha256` digest and size. Agents on your own machine already receive skills through
+`sha256` digest and size. A tracked repo's top-level skill is the exception: its folder
+starts with `_`, which cannot be a skill name, so it is served one segment deeper, as
+`skill://_rodboev-pr/pr/SKILL.md`. Nested skills of that repo keep their source path. When
+the repo also has a skill in its own `pr/` folder, that nested skill keeps the address and
+the top-level skill is skipped. Agents on your own machine already receive skills through
 `sync`; connecting them to `mcp serve` as well shows each skill twice.
 
 `resources/list` enumerates served `SKILL.md` files with their frontmatter name and
@@ -1182,8 +1186,9 @@ Both listings use URI order and at most 100 resources per page; pass `nextCursor
 as `cursor` to continue. They use the same selection and refresh rules as skills.
 
 Most Agents do not support the Skills extension yet (see below), so the server also offers
-two tools: `list_skills` lists names, descriptions and URIs (`query` narrows them; one
-answer lists at most 200), and `read_skill` reads a `SKILL.md` or another file of a skill,
+two tools: `list_skills` lists names, descriptions and URIs (`query` narrows them, `group`
+filters by group or `skill://` URI prefix, and `limit`/`offset` page the matches with a total
+count; one answer lists at most 200 by default), and `read_skill` reads a `SKILL.md` or another file of a skill,
 and for a `SKILL.md` lists the skill's other files. Any Agent that uses MCP tools can read
 skills this way, including through a gateway that passes tools on. A client that declares
 the Skills extension loads skills natively and is not offered these two tools, so it does not
@@ -1198,7 +1203,8 @@ is ordinary text to the Agent: its own skill approval does not apply.
   an error.
 - **Skipped skills.** A skill is skipped, with a warning on stderr, when its `SKILL.md`
   is a link or does not begin with its frontmatter, when its `name` breaks the Agent Skills naming
-  rules or differs from its directory name (for example after `install --name`), when
+  rules or differs from its directory name (for example after `install --name`; the top-level skill
+  of a tracked repo is served under its name instead, unless a nested skill already has that folder), when
   its description is missing or over 1,024 characters or its `compatibility` is empty or over 500,
   when it has more than 512 files
   or 16 MiB, or when it contains a nested skill that is not served.

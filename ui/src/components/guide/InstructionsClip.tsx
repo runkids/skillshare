@@ -7,7 +7,6 @@ import { useWords } from './useWords';
 const TOOLS = [
   { target: 'claude', name: 'Claude', file: 'CLAUDE.md' },
   { target: 'codex', name: 'Codex', file: 'AGENTS.md' },
-  { target: 'gemini', name: 'Gemini', file: 'GEMINI.md' },
 ];
 
 /*
@@ -21,7 +20,7 @@ export default function InstructionsClip({ step, tall }: { step: number; tall: b
   const rules = [t('extras.demo.shared1'), t('extras.demo.shared2'), t('extras.demo.own2')];
   const near = { at: [0, 20], zoom: tall ? 1.05 : 1.6 } as const;
   const all = tall
-    ? ({ at: [0, 200], zoom: 0.84 } as const)
+    ? ({ at: [0, 150], zoom: 0.94 } as const)
     : ({ at: [310, 0], zoom: 0.98, lean: 8 } as const);
   return (
     <World

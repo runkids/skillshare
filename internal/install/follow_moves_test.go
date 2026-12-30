@@ -41,6 +41,9 @@ func TestFollowTeamMoves(t *testing.T) {
 		"below a skill not installed yet":    {declared: "web=U web/one=S", installed: "one=S"},
 		"a folder is at the new path":        {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) { writeSkillAt(t, dir, "web/one", "mine") }},
 		"a file is where the folder must be": {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) { writeFileAt(t, filepath.Join(dir, "web"), "x") }},
+		"the new folder is inside a skill": {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) {
+			writeFileAt(t, filepath.Join(dir, "web", "SKILL.md"), "web")
+		}},
 		"the old folder is gone": {declared: "web/one=S", installed: "one=S", setup: func(t *testing.T, dir string) {
 			if err := os.RemoveAll(filepath.Join(dir, "one")); err != nil {
 				t.Fatal(err)

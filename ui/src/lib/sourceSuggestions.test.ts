@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../api/client';
-import { folderSuggestions, sourceSuggestions, suggestionRows } from './sourceSuggestions';
+import {
+  folderSuggestions,
+  sourceKey,
+  sourceSuggestions,
+  suggestionRows,
+} from './sourceSuggestions';
 
 const skill = (over: Partial<Skill>): Skill => ({
   name: 'x',
@@ -115,5 +120,17 @@ describe('folderSuggestions', () => {
 
   it('leaves out git sources', () => {
     expect(folderSuggestions([], [team('a', '')])).toEqual([]);
+  });
+});
+
+describe('sourceKey', () => {
+  it.each([
+    ['Owner/Repo/docx', 'https://github.com/owner/repo.git/docx', true],
+    ['git@github.com:Owner/Repo.git', 'owner/repo/', true],
+    ['owner/repo/docx', 'owner/repo/DOCX', false],
+    ['https://github.com/owner/repo//docx', 'https://github.com/owner/repo//DOCX', false],
+    ['https://gitlab.com/o/r.git', 'https://gitlab.com/o/R.git', false],
+  ])('%s and %s: same is %s', (a, b, same) => {
+    expect(sourceKey(a) === sourceKey(b)).toBe(same);
   });
 });

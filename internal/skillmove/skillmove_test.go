@@ -1181,3 +1181,11 @@ func TestRun_FailedRuleMoveDoesNotEnableCollision(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckDest_InvalidBeforeWalk(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "guide")
+	if _, r := CheckDest("/guide", f.opts); r == nil || r.Code != CodeInvalidDest {
+		t.Fatalf("got %v, want invalid_dest", r)
+	}
+}

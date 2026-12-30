@@ -171,7 +171,7 @@ func main() {
 	if !isStructuredOutput(args) && !serving && !memoryText {
 		fmt.Println()
 
-		// Check for updates (non-blocking, silent on errors)
+		// Check for updates (at most one lookup a day, silent on errors)
 		// Skip for upgrade (just upgraded, old version in process) and doctor (has its own check)
 		if !skipMaintenance && cmd != "upgrade" && cmd != "doctor" && cmd != "updates" && config.AutoUpdateCheckEnabled() {
 			method := versioncheck.DetectCurrentInstallMethod()

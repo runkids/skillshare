@@ -998,6 +998,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `sha256` 摘要和大小。你自己机器上的 Agent 已经通过 `sync` 获得 skill；
 再把它们连接到 `mcp serve`，每个 skill 就会出现两次。
 
+受跟踪仓库的顶层技能是例外。仓库文件夹名称开头的 `_` 不能用在技能名称中，因此 URI 会多一层技能名称，例如 `skill://_rodboev-pr/pr/SKILL.md`。嵌套技能沿用原始路径。如果 `pr/` 也有技能，该技能会保留这个地址，顶层技能则会跳过。
+
 `resources/list` 列出所提供 `SKILL.md` 的 frontmatter 名称和描述。
 `directoryRead: true` 让 client 通过 `resources/directory/read`（`uri`、可选 `cursor`）
 浏览 skill 根目录（例如 `skill://_team/tools/pdf`）及其子目录；响应的 `resources` 只含直接子项，包括 MIME 类型为
@@ -1006,7 +1008,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 并使用与 skills 相同的选择和刷新规则。
 
 大多数 Agent 尚不支持 Skills extension（见下文），因此这个 server 还提供两个工具：
-`list_skills` 列出名称、描述和 URI（`query` 可缩小范围；一次最多列出 200 个），
+`list_skills` 列出名称、描述和 URI（`query` 可缩小范围，`group` 可按分组或 `skill://` URI 前缀筛选，`limit` 和 `offset` 可分页并显示匹配总数，默认每页最多 200 条），
 `read_skill` 读取某个 skill 的 `SKILL.md` 或其他文件，读取 `SKILL.md` 时还会列出该 skill 的
 其他文件。任何使用 MCP 工具的 Agent 都能以这种方式读取 skill，包括通过会转发工具的 gateway。
 声明了 Skills extension 的 client 会以原生方式加载 skill，不会得到这两个工具，因此不会看到
@@ -1018,7 +1020,7 @@ gateway 调用它们时不会请求确认。通过工具读取的内容对 Agent
   skill 始终来自 source。关闭了 skills 的 target 会报错。
 - **跳过的 skill。** 以下情况的 skill 会被跳过，并在 stderr 上给出 warning：其 `SKILL.md`
   是链接或不以 frontmatter 开头；其 `name` 违反 Agent Skills 命名规则或与目录名不同
-  （例如在 `install --name` 之后）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
+  （例如在 `install --name` 之后，上述受跟踪仓库的顶层技能除外）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
   超过 500 个字符；文件超过 512 个或总大小超过 16 MiB；或者它包含一个不会被提供的嵌套 skill。
   `skillshare mcp serve --check` 会使用相同的选择标志列出这些 skill 及原因，然后退出，不提供服务。
 - **变更。** source 最多每 5 秒重新读取一次，因此 `install`、`update`、`enable` 和

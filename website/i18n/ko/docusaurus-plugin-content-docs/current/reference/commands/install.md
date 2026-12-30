@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## 선택적 설치 (비인터랙티브)
 
-프롬프트 없이 여러 skill이 있는 repo에서 특정 skill을 선택할 수 있습니다. `--skill` 플래그는 **fuzzy matching**과 **glob 패턴**을 지원합니다 — 정확한 이름을 찾지 못하면 glob 매칭(`*`, `?`, `[...]`)을 시도한 후, 가장 가까운 substring 매치로 폴백합니다.
+프롬프트 없이 여러 skill이 있는 repo에서 특정 skill을 선택할 수 있습니다. `--skill` 플래그는 **fuzzy matching**과 **glob 패턴**을 지원합니다 — 정확한 이름을 찾지 못하면 glob 매칭(`*`, `?`, `[...]`)을 시도한 후, 가장 가까운 substring 매치로 폴백하고, 마지막으로 소스 기준 skill 상대 경로와 비교합니다.
 
 ```bash
 # 이름으로 특정 skill 설치 (정확히 일치 또는 fuzzy)
@@ -162,6 +162,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # glob 패턴에 일치하는 skill 설치
 skillshare install anthropics/skills -s "core-*"
+
+# 소스 기준 상대 경로로 설치 (예: 이름이 같은 skill이 두 개일 때)
+skillshare install anthropics/skills -s skills/pdf
 
 # 발견된 모든 skill 설치
 skillshare install anthropics/skills --all
@@ -175,6 +178,8 @@ skillshare install anthropics/skills --all -p
 ```
 
 Glob 매칭은 대소문자를 구분하지 않습니다: `"Core-*"`는 `core-auth`, `CORE-DB` 등에 일치합니다.
+
+소스에 이름이 같은 skill이 여러 개 있으면 `-s`는 각 경로를 표시하고 아무것도 설치하지 않습니다. 원하는 skill의 경로를 지정하세요(소스 루트에 있는 skill은 `.`). 이름이 그 경로 중 하나와도 같으면(예: 최상위 `pdf/` 폴더에 대한 `pdf`) 해당 skill이 설치됩니다. Git 소스에서는 `--all`과 glob 패턴이 그중 하나를 설치하고 다른 skill을 추가하는 명령을 표시합니다. `--update`를 함께 쓰거나 ZIP에서 설치할 때는 설치하지 않고 중단합니다.
 
 :::tip Shell glob 보호
 `*`가 현재 디렉터리의 파일 이름으로 확장되지 않도록 glob 패턴은 항상 따옴표로 감싸세요(`"core-*"`).
@@ -342,7 +347,7 @@ skillshare sync
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
 | `--kind <skill\|agent>` | | 설치를 하나의 리소스 종류로 제한 |
 | `--agent <names>` | `-a` | repo 또는 로컬 폴더에서 특정 agent만 선택 (쉼표로 구분) |
-| `--skill` | `-s` | multi-skill repo 또는 로컬 폴더에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
+| `--skill` | `-s` | multi-skill repo 또는 로컬 폴더에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴과 `skills/pdf`와 같은 소스 기준 상대 경로 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
 | `--all` | | 선택 프롬프트 없이 발견된 모든 skill 설치 |
 | `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합). 터미널에서는 audit findings 확인을 계속 묻습니다 |
@@ -794,7 +799,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 skill이 제외되면, 무엇이 건너뛰어졌는지 메시지로 표시됩니다: `Excluded 2 skills: cli-sentry, delayed-command`.
 
-`b[2]`와 `b2`라는 skill이 있으면 `--exclude "b[2]"`는 `b[2]`만 건너뜁니다. 정확히 일치하는 이름이 패턴보다 우선합니다.
+`--exclude`는 이름만 받으며 경로는 받지 않습니다. `b[2]`와 `b2`라는 skill이 있으면 `--exclude "b[2]"`는 `b[2]`만 건너뜁니다. 정확히 일치하는 이름이 패턴보다 우선합니다.
 
 :::note Multi-skill discovery 필요
 `--exclude`는 여러 skill을 포함하는 **git repo** 또는 `--skill`을 쓴 로컬 폴더에서 설치할 때만 동작합니다. `--all`, `--yes`, `--skill`, 그리고 인터랙티브 선택 모드와 함께 동작합니다. 직접 설치(폴더 전체를 설치하는 로컬 경로 또는 단일 skill git URL)에는 `--exclude`가 적용되지 않으며, 지정하면 경고가 표시됩니다.

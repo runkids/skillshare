@@ -134,7 +134,7 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 		prefixed := naming == "prefixed"
 		folder := filepath.Base(filepath.Clean(skill.SourcePath))
 		nameNotFolder := prefixed && skillName != folder
-		if nameNotFolder || skill.isTrackedRoot() {
+		if nameNotFolder || skill.IsTrackedRoot() {
 			folder = skillName
 		}
 		if reason := skillpkg.ValidateName(skillName, folder); reason != "" {
@@ -355,7 +355,8 @@ func RenameReason(old string) string {
 // namedTarget is the entry name a skill gets under one target naming.
 type namedTarget struct{ naming, name string }
 
-func (s DiscoveredSkill) isTrackedRoot() bool {
+// IsTrackedRoot reports whether the skill lives at the root of a tracked checkout.
+func (s DiscoveredSkill) IsTrackedRoot() bool {
 	return s.IsInRepo && s.RelPath == s.RepoRelPath && install.IsTrackedCheckout(s.SourcePath)
 }
 
@@ -382,7 +383,7 @@ func pathNameCandidates(skill DiscoveredSkill) []namedTarget {
 
 // skillFileCandidates covers names that differ from the source folder.
 func (r ResolvedTargetSkill) skillFileCandidates(prefixed bool) []namedTarget {
-	standard := r.Skill.isTrackedRoot()
+	standard := r.Skill.IsTrackedRoot()
 	if !standard && !prefixed {
 		return nil
 	}

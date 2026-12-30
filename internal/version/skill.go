@@ -129,21 +129,20 @@ const skillCacheFileName = "skill-version-check.json"
 
 // CachedRemoteSkillVersion returns the latest published skill version,
 // asking GitHub at most once per checkInterval like Check does for the
-// CLI. Returns "" when offline with no fresh cache.
+// CLI, also when that attempt fails. Returns "" when offline with no fresh cache.
 func CachedRemoteSkillVersion() string {
 	// The CLI and skill ship in the same release, so a newer cached CLI release means this cache predates it.
 	if cache, _ := loadCacheAt(skillCachePath()); cache != nil && time.Since(cache.LastChecked) < checkInterval && !SkillOutdated(cache.LatestVersion, GetCachedVersion()) {
 		return cache.LatestVersion
 	}
-	latest := FetchRemoteSkillVersion()
-	if latest != "" {
-		SaveRemoteSkillVersion(latest)
-	}
+	latest := fetchRemoteSkillVersion(checkTimeout)
+	SaveRemoteSkillVersion(latest)
 	return latest
 }
 
 // SaveRemoteSkillVersion records a freshly fetched skill version, so a
 // command that already asked GitHub spares the next one the request.
+// "" records an attempt that found none.
 func SaveRemoteSkillVersion(latest string) {
 	_ = saveCacheAt(skillCachePath(), &Cache{LastChecked: time.Now(), LatestVersion: latest})
 }
@@ -154,7 +153,11 @@ func skillCachePath() string {
 
 // FetchRemoteSkillVersion fetches the latest skill version from GitHub (3s timeout).
 func FetchRemoteSkillVersion() string {
-	client := &http.Client{Timeout: 3 * time.Second}
+	return fetchRemoteSkillVersion(3 * time.Second)
+}
+
+func fetchRemoteSkillVersion(timeout time.Duration) string {
+	client := &http.Client{Timeout: timeout}
 	resp, err := client.Get(SkillSourceURL)
 	if err != nil {
 		return ""

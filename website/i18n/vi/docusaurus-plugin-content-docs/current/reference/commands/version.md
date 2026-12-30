@@ -33,7 +33,7 @@ Khi có phiên bản mới hơn, `skillshare` hiển thị một thông báo c�
 
 Việc phát hiện diễn ra tự động — skillshare phân giải đường dẫn file thực thi của chính nó và kiểm tra xem nó có nằm dưới một tiền tố Cellar của Homebrew hay không (ví dụ: `/opt/homebrew/Cellar/skillshare/`). Một binary nằm dưới `/nix/store/` sẽ kiểm tra các bản phát hành trên GitHub. Nó gợi ý `nix profile upgrade skillshare` khi binary nằm trong `nix profile` của bạn, và trong trường hợp còn lại sẽ yêu cầu bạn cập nhật skillshare trong cấu hình Nix của mình rồi rebuild. Một binary được cài đặt từ gói `skillshare-cli` bởi uv, pipx, pip hoặc pixi sẽ kiểm tra PyPI, nơi trình cài đặt của nó cập nhật từ đó, và gợi ý lệnh của trình cài đặt đó, chẳng hạn `uv tool upgrade skillshare-cli`. Một binary trong một môi trường pixi từ gói conda `skillshare` sẽ kiểm tra các bản phát hành trên GitHub và gợi ý `pixi global update skillshare` hoặc, trong một dự án pixi, `pixi upgrade skillshare`.
 
-Kết quả kiểm tra phiên bản được lưu trong bộ nhớ đệm 24 giờ tại `~/.cache/skillshare/version-check.json`.
+Kết quả kiểm tra phiên bản được lưu trong bộ nhớ đệm 24 giờ tại `~/.cache/skillshare/version-check.json`. Mỗi lần kiểm tra tự động chờ GitHub hoặc PyPI tối đa một giây. Lần kiểm tra thất bại cũng được tính, nên skillshare hỏi lại sau 24 giờ.
 
 ## Xem thêm {#see-also}
 

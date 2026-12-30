@@ -125,6 +125,7 @@ func TestUninstall_ReinstallPreservesSelection(t *testing.T) {
 		{"root", "--skill original-extractor --branch develop --name root --into tools"},
 		{"collision", "--skill skills --branch develop --name collision --into tools"},
 		{"duplicate", "--skill skills --branch develop --name duplicate --into tools"},
+		{"shared", "--skill . --branch develop --name shared --into tools"},
 		{"nested", "--skill pack --branch develop --name nested --into tools"},
 		{"scoped", "--skill original-extractor --branch develop --name scoped --into tools"},
 	} {
@@ -149,6 +150,9 @@ func TestUninstall_ReinstallPreservesSelection(t *testing.T) {
 				sb.WriteFile(filepath.Join(repo, "original-extractor", "SKILL.md"), "# Other")
 			case "duplicate":
 				sb.WriteFile(filepath.Join(repo, "skill", "SKILL.md"), "---\nname: Original Extractor\n---\n# Other")
+			case "shared":
+				sb.WriteFile(filepath.Join(folder, "SKILL.md"), "# Original")
+				sb.WriteFile(filepath.Join(repo, "other", "skills", "SKILL.md"), "# Other")
 			case "root", "nested":
 				sb.WriteFile(filepath.Join(folder, "child", "SKILL.md"), "# Child")
 			}

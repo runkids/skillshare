@@ -1166,6 +1166,8 @@ triển khai [tiện ích mở rộng Skills](https://modelcontextprotocol.io/se
 digest `sha256` và kích thước. Các Agent trên máy riêng của bạn đã nhận skill thông qua
 `sync`; kết nối chúng với `mcp serve` nữa hiển thị mỗi skill hai lần.
 
+Skill ở thư mục gốc của repo được theo dõi là ngoại lệ. Vì tên skill không được bắt đầu bằng `_` như tên thư mục repo, URI có thêm tên skill, ví dụ `skill://_rodboev-pr/pr/SKILL.md`. Các skill con giữ đường dẫn gốc. Nếu `pr/` cũng chứa một skill, skill con giữ URI này và skill ở thư mục gốc bị bỏ qua.
+
 `resources/list` liệt kê các file `SKILL.md` được phục vụ với tên và
 mô tả frontmatter của chúng. Với `directoryRead: true`, client có thể duyệt một thư mục gốc skill như
 `skill://_team/tools/pdf` hoặc bất kỳ thư mục con nào của nó thông qua
@@ -1176,8 +1178,8 @@ Cả hai danh sách dùng thứ tự URI và tối đa 100 tài nguyên mỗi tr
 dưới dạng `cursor` để tiếp tục. Chúng dùng cùng các rules lựa chọn và làm mới như skill.
 
 Hầu hết các Agent chưa hỗ trợ tiện ích mở rộng Skills (xem bên dưới), vì vậy máy chủ cũng đưa ra
-hai công cụ: `list_skills` liệt kê tên, mô tả và URI (`query` thu hẹp chúng; một
-câu trả lời liệt kê tối đa 200), và `read_skill` đọc một `SKILL.md` hoặc một file khác của một skill,
+hai công cụ: `list_skills` liệt kê tên, mô tả và URI (`query` thu hẹp kết quả, `group` lọc theo nhóm hoặc tiền tố URI `skill://`,
+`limit` và `offset` phân trang kèm tổng số kết quả khớp, mặc định tối đa 200 mục mỗi trang), và `read_skill` đọc một `SKILL.md` hoặc một file khác của một skill,
 và đối với một `SKILL.md` liệt kê các file khác của skill. Bất kỳ Agent nào dùng công cụ MCP đều có thể đọc
 skill theo cách này, bao gồm thông qua một gateway truyền các công cụ đi. Một client khai báo
 tiện ích mở rộng Skills tải skill gốc và không được đưa ra hai công cụ này, vì vậy nó không
@@ -1192,7 +1194,7 @@ là văn bản thông thường đối với Agent: phê duyệt skill riêng c�
   một lỗi.
 - **Skill bị bỏ qua.** Một skill bị bỏ qua, với một cảnh báo trên stderr, khi `SKILL.md` của nó
   là một liên kết hoặc không bắt đầu với frontmatter của nó, khi `name` của nó vi phạm các rules đặt tên Agent Skills
-  hoặc khác tên thư mục của nó (ví dụ sau `install --name`), khi
+  hoặc khác tên thư mục của nó (ví dụ sau `install --name`, trừ trường hợp repo được theo dõi nêu trên), khi
   mô tả của nó bị thiếu hoặc trên 1.024 ký tự hoặc `compatibility` của nó trống hoặc trên 500,
   khi nó có hơn 512 file
   hoặc 16 MiB, hoặc khi nó chứa một skill lồng nhau không được phục vụ.

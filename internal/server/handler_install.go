@@ -312,6 +312,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	archiveNames := make(map[string]bool)
+	installedFrom := make(map[string]string, len(body.Skills)) // destination → path of the skill there
 	for _, sel := range body.Skills {
 		skillName := sel.Name
 		if body.Name != "" && len(body.Skills) == 1 {
@@ -353,12 +354,17 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Skill install: copy directory to skills source
 			destPath := filepath.Join(s.cfg.EffectiveSkillsSource(), body.Into, skillName)
+			if first, taken := installedFrom[destPath]; taken {
+				results = append(results, batchResultItem{Name: skillName, Error: fmt.Sprintf("the source has another skill with this name, and %s is installed. To add %s too, install it alone with another name", first, sel.Path)})
+				continue
+			}
 			res, err := install.InstallFromDiscovery(discovery, install.SkillInfo{
 				Name: sel.Name,
 				Path: sel.Path,
 			}, destPath, installOpts)
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				// Already installed from this repo: kept, as an existing agent is.
+				installedFrom[destPath] = sel.Path
 				results = append(results, batchResultItem{Name: skillName, Action: "skipped"})
 				continue
 			}
@@ -369,6 +375,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				})
 				continue
 			}
+			installedFrom[destPath] = sel.Path
 			results = append(results, batchResultItem{
 				Name:     skillName,
 				Action:   res.Action,
