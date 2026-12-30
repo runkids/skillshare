@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -129,10 +130,12 @@ func (pl *planner) noteCommands(key string, events map[string]any) {
 				if blockingHandler(pl.source.Blocked, h) == nil {
 					continue
 				}
-				if pl.events[key] == nil {
+				if pl.commands[key] == nil {
 					pl.events[key], pl.commands[key] = map[string]string{}, map[string][]string{}
 				}
-				pl.events[key][event] = "removed"
+				if pl.changes[key].Action == "remove" {
+					pl.events[key][event] = "removed"
+				}
 				pl.commands[key][event] = append(pl.commands[key][event], handlerCommands(h)...)
 			}
 		}
@@ -195,7 +198,7 @@ func (pl *planner) blockedFiles(d *desired, state ledger) ([]*filePlan, error) {
 					continue
 				}
 				if rule := blockedIn(pl.source.Blocked, src.doc.events); rule != nil && checkPath(base, src.path) != nil {
-					pl.noteBlocked(src.target, src.path, root, rule.label(), rule, "inactive", blockedLinkMessage)
+					pl.noteCommands(pl.noteBlocked(src.target, src.path, root, rule.label(), rule, "inactive", blockedLinkMessage), anyEvents(src.doc.events))
 				} else if rule != nil {
 					d.targets[src.path], d.roots[src.path] = src.target, root
 				}
@@ -277,7 +280,7 @@ func (pl *planner) noteReadOnly(src nativeSource, root string) {
 		events = src.doc.events
 	}
 	if rule := blockedIn(pl.source.Blocked, events); rule != nil {
-		pl.noteBlocked(src.target, src.path, root, rule.label(), rule, "inactive", blockedReadOnlyMessage)
+		pl.noteCommands(pl.noteBlocked(src.target, src.path, root, rule.label(), rule, "inactive", blockedReadOnlyMessage), anyEvents(events))
 	}
 	for _, name := range src.names {
 		path := filepath.Join(src.path, name)
@@ -285,6 +288,42 @@ func (pl *planner) noteReadOnly(src nativeSource, root string) {
 			pl.noteBlocked(src.target, path, root, name, rule, "inactive", blockedReadOnlyMessage)
 		}
 	}
+}
+
+// MatchBlocked lists, for each rule, what a sync would do about it alone: the hooks it
+// takes out, and with a Reason those it leaves.
+func (s *Service) MatchBlocked(rules []External) ([][]Unmanaged, error) {
+	s = s.memoProbe()
+	out := make([][]Unmanaged, len(rules))
+	for i, rule := range rules {
+		if err := rule.check(fmt.Sprintf("rules[%d]", i)); err != nil {
+			return nil, err
+		}
+		source, err := s.loadSource()
+		if err != nil {
+			return nil, err
+		}
+		source.Blocked = []External{rule}
+		plan, err := s.previewSource(source, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = []Unmanaged{}
+		for _, c := range plan.Changes {
+			if c.Blocked == nil {
+				continue
+			}
+			u := Unmanaged{Project: c.Root, Target: c.Target, Path: c.Path, Names: sortedKeys(c.Commands), Commands: c.Commands}
+			if len(u.Names) == 0 {
+				u.Names = []string{c.Name}
+			}
+			if c.Action != "remove" {
+				u.Reason = c.Message
+			}
+			out[i] = append(out[i], u)
+		}
+	}
+	return out, nil
 }
 
 func (pl *planner) blocksFile(agent, path string) *External {
@@ -295,4 +334,12 @@ func (pl *planner) blocksFile(agent, path string) *External {
 		}
 	}
 	return nil
+}
+
+func anyEvents(events map[string][]any) map[string]any {
+	out := make(map[string]any, len(events))
+	for event, items := range events {
+		out[event] = items
+	}
+	return out
 }

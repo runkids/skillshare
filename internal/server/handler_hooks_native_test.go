@@ -73,6 +73,10 @@ func TestHooksAPINative_DropNeedsItsPreview(t *testing.T) {
 	if err := json.Unmarshal(preview.Body.Bytes(), &plan); err != nil || plan.Revision == "" {
 		t.Fatalf("preview: %v %s", err, preview.Body)
 	}
+	both := `{"drop":["` + view.Hooks[0].ID + `"],"edits":[{"target":"claude"}]}`
+	if w := hooksPost(s, s.handleHooksNativePreview, "/api/hooks/native", both); w.Code != http.StatusBadRequest {
+		t.Errorf("edits with drop = %d %s", w.Code, w.Body)
+	}
 	if w := drop(s.handleHooksNativeApply, "stale"); w.Code != http.StatusConflict {
 		t.Errorf("stale revision = %d", w.Code)
 	}

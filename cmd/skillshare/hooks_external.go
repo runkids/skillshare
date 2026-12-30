@@ -21,6 +21,7 @@ import (
 type hooksRuleList struct {
 	key                              string
 	rules                            func(*hooks.Inventory) []hooks.External
+	match                            func(*hooks.Service, []hooks.External) ([][]hooks.Unmanaged, error)
 	add, remove                      func(*hooks.Service, hooks.External) error
 	empty, example, exampleHint      string
 	added, removed, still, stillRest string
@@ -31,6 +32,7 @@ var hooksRuleLists = map[string]hooksRuleList{
 	"external": {
 		key:     "external",
 		rules:   func(inv *hooks.Inventory) []hooks.External { return inv.Source.External },
+		match:   (*hooks.Service).MatchExternal,
 		add:     (*hooks.Service).AddExternal,
 		remove:  (*hooks.Service).RemoveExternal,
 		empty:   "No ignored hooks",
@@ -42,14 +44,24 @@ var hooksRuleLists = map[string]hooksRuleList{
 	"blocked": {
 		key:     "blocked",
 		rules:   func(inv *hooks.Inventory) []hooks.External { return inv.Source.Blocked },
+		match:   matchBlockedHooks,
 		add:     (*hooks.Service).AddBlocked,
 		remove:  (*hooks.Service).RemoveBlocked,
 		empty:   "No blocked hooks",
 		example: "skillshare hooks blocked add --command '*/tool-hook *'", exampleHint: "keep a tool's hooks out",
-		added: "The next sync removes", removed: "Stays when the tool writes it again",
+		added: "On the next sync", removed: "Stays when the tool writes it again",
 		still: "Another rule still blocks the hooks it matches.", stillRest: "Another rule still blocks the rest.",
 		elsewhere: "Hooks it matches later are removed by a sync.",
 	},
+}
+
+// matchBlockedHooks lists what a sync does about each rule. When something else keeps the
+// sync from being planned, a rule can still be listed and taken out by what it names.
+func matchBlockedHooks(service *hooks.Service, rules []hooks.External) ([][]hooks.Unmanaged, error) {
+	if matches, err := service.MatchBlocked(rules); err == nil {
+		return matches, nil
+	}
+	return service.MatchExternal(rules)
 }
 
 type hooksExternalOptions struct {
@@ -148,7 +160,7 @@ func runHooksRulesList(list hooksRuleList, service *hooks.Service, o hooksExtern
 	rules := list.rules(inv)
 	matches := make([][]hooks.Unmanaged, len(rules))
 	if len(rules) > 0 {
-		if matches, err = service.MatchExternal(rules); err != nil {
+		if matches, err = list.match(service, rules); err != nil {
 			return err
 		}
 	}
@@ -175,7 +187,7 @@ func runHooksRulesList(list hooksRuleList, service *hooks.Service, o hooksExtern
 
 func runHooksRulesEdit(list hooksRuleList, service *hooks.Service, add bool, o hooksExternalOptions) error {
 	start := time.Now()
-	matches, err := service.MatchExternal([]hooks.External{o.rule})
+	matches, err := list.match(service, []hooks.External{o.rule})
 	if err != nil {
 		return err
 	}
@@ -198,7 +210,7 @@ func runHooksRulesEdit(list hooksRuleList, service *hooks.Service, add bool, o h
 			}
 		}
 		if len(others) > 0 {
-			om, err := service.MatchExternal(others)
+			om, err := list.match(service, others)
 			if err != nil {
 				return err
 			}
@@ -254,6 +266,9 @@ func runHooksRulesEdit(list hooksRuleList, service *hooks.Service, add bool, o h
 		ui.Done(ui.MarkNone, label+" is already in hooks."+list.key, 0)
 	case add:
 		ui.Done(ui.MarkOK, "Added "+label+" to hooks."+list.key, time.Since(start))
+		if list.key == "blocked" {
+			ui.Note("Skillshare v0.38.10 and earlier cannot read a config with hooks.blocked.")
+		}
 		if list.key == "blocked" && len(shown) > 0 {
 			ui.Next("skillshare hooks sync --dry-run", "preview what goes; each file is backed up")
 		}
@@ -348,6 +363,9 @@ func printHooksExternalHooks(list []hooks.Unmanaged) {
 			if commands := u.Commands[name]; len(commands) > 0 {
 				ui.Note(strings.Repeat(" ", width+2) + name + ": " + strings.Join(commands, " · "))
 			}
+		}
+		if u.Reason != "" {
+			ui.Note(strings.Repeat(" ", width+2) + "stays: " + u.Reason)
 		}
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"skillshare/internal/textdiff"
 )
 
 // word is one shell word of a command: its text without quotes, and where it ends in
@@ -83,6 +85,10 @@ func isPath(text string) bool {
 func programOf(command string) (string, External) {
 	words, simple := shellWords(command)
 	exact := External{Command: command}
+	// The rule is saved in the config and the log, where a credential must not go.
+	if hidden := strings.ReplaceAll(textdiff.Scrub(command), textdiff.Mask, "*"); wildcard(hidden, command) {
+		exact.Command = hidden
+	}
 	fits := func(name, pattern string) (string, External) {
 		if strings.Trim(pattern, "*") != "" && wildcard(pattern, command) {
 			return name, External{Command: pattern}

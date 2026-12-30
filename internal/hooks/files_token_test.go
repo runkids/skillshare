@@ -114,6 +114,13 @@ func TestExpandFiles_QuotesPerShell(t *testing.T) {
 		{project, "command", `{files}/a.sh`, `"$CLAUDE_PROJECT_DIR/.claude/hooks/skillshare/n/a.sh"`},
 		{windows, "command", `sh {files}/a.sh`, `sh "C:/Users/a b/files/a.sh"`},
 		{home, "commandWindows", `sh {files}/a.sh`, `sh "/home/a b/.x/files/a.sh"`},
+		{home, "command", `bash "{files}/a.sh --x"`, `bash ""'/home/a b/.x/files/a.sh'" --x"`},
+		{home, "command", `sh -c 'cd {files} && ./a.sh'`, `sh -c 'cd '\''/home/a b/.x/files'\'' && ./a.sh'`},
+		{home, "command", `sh -c 'cd "{files}" && ./a.sh'`, `sh -c 'cd ""'\''/home/a b/.x/files'\''"" && ./a.sh'`},
+		{home, "command", `sh -lc "{files}/a.sh"`, `sh -lc "'/home/a b/.x/files/a.sh'"`},
+		{project, "command", `sh -c "{files}/a.sh x"`, `sh -c "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/skillshare/n/a.sh\" x"`},
+		{windows, "command", `sh "{files}/a.sh --x"`, `sh "C:/Users/a b/files/a.sh --x"`},
+		{project, "commandWindows", `sh {files}/a.sh`, `sh "./.claude/hooks/skillshare/n/a.sh"`},
 		{home, "prompt", `read {files}`, `read {files}`},
 	} {
 		got := expandFiles(map[string]any{tc.key: tc.text}, tc.ref).(map[string]any)[tc.key]

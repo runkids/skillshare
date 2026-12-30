@@ -218,6 +218,8 @@ type Unmanaged struct {
 	// Importable is false for sources Skillshare only lists: Codex inline TOML, OMP
 	// factories, Droid's legacy file, Claude's local project settings and Git config.
 	Importable bool `json:"importable"`
+	// Reason is why a sync leaves hooks a hooks.blocked rule names.
+	Reason string `json:"reason,omitempty"`
 }
 
 // Inventory is everything the list views need.

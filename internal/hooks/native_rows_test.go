@@ -41,6 +41,7 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		{"FOO=1 notify-me now", "notify-me", "* notify-me *"},
 		{"npx foo-hook || true", "foo-hook", "npx foo-hook || true"},
 		{"command -v x >/dev/null && x hook", "x", "command -v x >/dev/null && x hook"},
+		{"API_TOKEN=abc123 x && y", "x", "API_TOKEN=* x && y"},
 		{"osascript -e 'display notification \"x\"'", "osascript", "osascript *"},
 	} {
 		name, rule := programOf(tc.command)
@@ -176,6 +177,67 @@ func TestBlocked_SyncTakesOutOnlyWhatTheRuleNames(t *testing.T) {
 	}
 	if len(events(t, settings, true)["Stop"]) != 2 || !exists(extension) {
 		t.Fatal("the backups put the hooks back")
+	}
+}
+
+func TestMatchBlocked_SaysWhatASyncTakesOutAndWhatStays(t *testing.T) {
+	e := newEnv(t)
+	settings := filepath.Join(e.home, ".claude", "settings.json")
+	write(t, settings, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/x/tool-hook stop"},{"type":"command","command":"mine"}]}]}}`)
+	write(t, filepath.Join(e.home, ".codex", "config.toml"), "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"/x/tool-hook inline\"\n")
+	matches, err := e.service.MatchBlocked([]External{{Command: "*/tool-hook *"}, {Command: "none *"}})
+	must(t, err)
+	got := map[string]string{}
+	for _, u := range matches[0] {
+		got[u.Target] = strings.Join(u.Commands["Stop"], ",") + "|" + u.Reason
+	}
+	if got["claude"] != "/x/tool-hook stop|" || got["codex"] != "/x/tool-hook inline|"+blockedReadOnlyMessage {
+		t.Errorf("matches = %v", got)
+	}
+	if len(matches[0]) != 2 || len(matches[1]) != 0 {
+		t.Errorf("matches = %+v", matches)
+	}
+	p, err := e.service.PreviewMutation(Mutation{Block: []External{{Command: "*/tool-hook *"}}})
+	must(t, err)
+	for _, c := range p.Changes {
+		if removed := c.Events != nil && len(c.Events.Removed) == 1; removed != (c.Action == "remove") || len(c.Commands["Stop"]) != 1 {
+			t.Errorf("%s: %s, events %+v, commands %v", c.Target, c.Action, c.Events, c.Commands)
+		}
+	}
+}
+
+func TestBlocked_LeavesAProjectWithItsOwnConfig(t *testing.T) {
+	e := newEnv(t)
+	root := t.TempDir()
+	settings := filepath.Join(root, ".claude", "settings.json")
+	write(t, settings, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/x/tool-hook stop"}]}]}}`)
+	write(t, e.config, blockedRules+"  projects:\n    "+root+":\n      entries: {}\n")
+	p, err := e.service.Preview()
+	must(t, err)
+	if len(p.Changes) != 1 || p.Changes[0].Root != root {
+		t.Fatalf("a project of the global config is covered: %s", actions(p))
+	}
+	write(t, filepath.Join(root, ".skillshare", "config.yaml"), "targets: []\n")
+	p, err = e.service.Preview()
+	must(t, err)
+	for _, c := range p.Changes {
+		if c.Blocked != nil {
+			t.Fatalf("plan = %s", actions(p))
+		}
+	}
+}
+
+func TestBlocked_ANewRuleOutdatesTheRevision(t *testing.T) {
+	e := newEnv(t)
+	write(t, filepath.Join(e.home, ".codex", "config.toml"), "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"/x/tool-hook a\"\n")
+	revision := func(rule string) string {
+		write(t, e.config, "targets: {}\nhooks:\n  blocked:\n    - command: '"+rule+"'\n")
+		p, err := e.service.Preview()
+		must(t, err)
+		return p.Revision
+	}
+	if revision("*/tool-hook *") == revision("*/tool-hook a") {
+		t.Fatal("two rules share a revision")
 	}
 }
 
@@ -440,6 +502,23 @@ func TestRuns_CountsEachRunOnce(t *testing.T) {
 	must(t, err)
 	if got := runs.Groups["program::fmt"].Days[6]; got != 2 {
 		t.Fatalf("after an append = %d", got)
+	}
+}
+
+func TestRuns_GivesARunToTheMatcherThatFits(t *testing.T) {
+	e := newEnv(t)
+	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	write(t, filepath.Join(e.home, ".claude", "settings.json"), `{"hooks":{"PostToolUse":[
+		{"matcher":"Edit|Write","hooks":[{"type":"command","command":"fmt"}]},
+		{"matcher":"Bash","hooks":[{"type":"command","command":"fmt"}]}]}}`)
+	session := filepath.Join(e.home, ".claude", "projects", "p", "s.jsonl")
+	write(t, session, `{"uuid":"a","timestamp":"2026-12-31T10:00:00Z","attachment":{"type":"hook_success","hookEvent":"PostToolUse","hookName":"PostToolUse:Bash","command":"fmt","durationMs":12}}`+"\n")
+	must(t, os.Chtimes(session, now, now))
+	runs, err := e.service.Runs(&RunCache{}, now)
+	must(t, err)
+	bash := row(t, rowsOf(t, e.service), func(r NativeHook) bool { return r.Matcher == "Bash" })
+	if len(runs.Hooks) != 1 || runs.Hooks[bash.ID] == nil || runs.Groups[bash.Group].Days[6] != 1 {
+		t.Fatalf("hooks = %+v, group = %+v", runs.Hooks, runs.Groups[bash.Group])
 	}
 }
 

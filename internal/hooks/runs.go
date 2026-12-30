@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -38,9 +39,9 @@ type Runs struct {
 }
 
 type hookRun struct {
-	uuid, event, command, cwd string
-	index, ms                 int
-	at                        time.Time
+	uuid, event, value, command, cwd string // value is what the matcher saw, such as Bash
+	index, ms                        int
+	at                               time.Time
 }
 
 // RunCache keeps the runs read from each session file. Claude only appends to these
@@ -111,6 +112,8 @@ func (s *Service) Runs(cache *RunCache, now time.Time) (*Runs, error) {
 			if !ok {
 				continue
 			}
+			// Claude runs an identical command once, whichever of its matchers fit.
+			var ran *NativeHook
 			for _, row := range rows[place{r.event, r.command}] {
 				project := row.Project
 				if project == "" {
@@ -119,8 +122,13 @@ func (s *Service) Runs(cache *RunCache, now time.Time) (*Runs, error) {
 				if project != "" && r.cwd != project && !strings.HasPrefix(r.cwd, project+string(filepath.Separator)) {
 					continue
 				}
-				count(out.Hooks, row.ID, at, r.ms)
-				count(out.Groups, row.Group, at, r.ms)
+				if ran == nil || !matcherFits(ran.Matcher, r.value) && matcherFits(row.Matcher, r.value) {
+					ran = &row
+				}
+			}
+			if ran != nil {
+				count(out.Hooks, ran.ID, at, r.ms)
+				count(out.Groups, ran.Group, at, r.ms)
 			}
 		}
 	}
@@ -129,6 +137,16 @@ func (s *Service) Runs(cache *RunCache, now time.Time) (*Runs, error) {
 		run.P50, run.P95 = ms[len(ms)/2], ms[len(ms)*95/100]
 	}
 	return out, nil
+}
+
+// matcherFits reports whether Claude's matcher lets a value through: names between "|",
+// or an expression that covers the whole value.
+func matcherFits(matcher, value string) bool {
+	if matcher == "" || matcher == "*" || value == "" {
+		return true
+	}
+	re, err := regexp.Compile("^(?:" + matcher + ")$")
+	return err == nil && re.MatchString(value)
 }
 
 // scan returns the runs recorded below dir since a time. A resumed session repeats
@@ -251,26 +269,28 @@ func parseRuns(line []byte) []hookRun {
 			timed
 			Type  string `json:"type"`
 			Event string `json:"hookEvent"`
+			Name  string `json:"hookName"`
 		} `json:"attachment"`
 	}
 	if json.Unmarshal(line, &d) != nil || d.UUID == "" || d.Timestamp.IsZero() {
 		return nil
 	}
-	run := func(event string, index int, t timed) []hookRun {
+	run := func(event, value string, index int, t timed) []hookRun {
 		if t.Command == "" || t.Duration == nil {
 			return nil
 		}
-		return []hookRun{{uuid: d.UUID, event: event, command: strings.Clone(t.Command), cwd: d.Cwd, index: index, ms: *t.Duration, at: d.Timestamp}}
+		return []hookRun{{uuid: d.UUID, event: event, value: strings.Clone(value), command: strings.Clone(t.Command), cwd: d.Cwd, index: index, ms: *t.Duration, at: d.Timestamp}}
 	}
 	if d.Subtype == "stop_hook_summary" {
 		var out []hookRun
 		for i, t := range d.HookInfos {
-			out = append(out, run("Stop", i, t)...)
+			out = append(out, run("Stop", "", i, t)...)
 		}
 		return out
 	}
 	if a := d.Attachment; strings.HasPrefix(a.Type, "hook_") && a.Event != "Stop" {
-		return run(a.Event, 0, a.timed)
+		_, value, _ := strings.Cut(a.Name, ":")
+		return run(a.Event, value, 0, a.timed)
 	}
 	return nil
 }
