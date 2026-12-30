@@ -67,6 +67,7 @@ func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string
 	}
 	active[resolvedSrc] = true
 	defer delete(active, resolvedSrc)
+	links := checkoutLinkTexts(resolvedSrc)
 
 	return filepath.Walk(resolvedSrc, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -107,8 +108,8 @@ func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string
 			return os.MkdirAll(dstPath, info.Mode().Perm()|0700)
 		}
 
-		if utils.IsLinkMode(path, info.Mode()) {
-			resolvedTarget, resolveErr := resolveCopyRoot(path)
+		if utils.IsLinkMode(path, info.Mode()) || links[filepath.ToSlash(fullRel)] != "" {
+			resolvedTarget, resolveErr := resolveCopyTarget(path, links[filepath.ToSlash(fullRel)])
 			if resolveErr != nil {
 				if resolvedBoundary != "" && errors.Is(resolveErr, fs.ErrNotExist) {
 					if err := danglingWithin(resolvedBoundary, path, fullRel); err != nil {
@@ -150,10 +151,50 @@ func copyDirWithState(src, dst, canonicalDst, resolvedBoundary, relPrefix string
 }
 
 func resolveCopyRoot(path string) (string, error) {
+	return resolveCopyTarget(path, "")
+}
+
+// resolveCopyTarget follows path. linkText is the target Git recorded when the
+// checkout wrote the link as a text file instead of a link.
+func resolveCopyTarget(path, linkText string) (string, error) {
+	if linkText != "" {
+		if !filepath.IsAbs(linkText) {
+			linkText = filepath.Join(filepath.Dir(path), linkText)
+		}
+		return filepath.EvalSymlinks(linkText)
+	}
 	if info, err := os.Lstat(path); err == nil && utils.IsLinkMode(path, info.Mode()) {
 		path = sourcewalk.Canonical(path)
 	}
 	return filepath.EvalSymlinks(path)
+}
+
+// checkoutLinkTexts lists the links committed in the checkout at root, as the
+// path of each mapped to the text Git stored. A checkout with core.symlinks
+// off writes that text into the file instead of creating the link. A folder
+// that is not a checkout, or whose listing fails, has none.
+func checkoutLinkTexts(root string) map[string]string {
+	links := map[string]string{}
+	out, err := gitOutput(root, "ls-files", "--stage", "-z")
+	if err != nil {
+		return links
+	}
+	for _, entry := range strings.Split(out, "\x00") {
+		meta, name, ok := strings.Cut(entry, "\t")
+		if !ok || !strings.HasPrefix(meta, "120000 ") {
+			continue
+		}
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if info, err := os.Lstat(path); err != nil || info.IsDir() || utils.IsLinkMode(path, info.Mode()) {
+			continue
+		}
+		text, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		links[name] = strings.TrimRight(string(text), "\r\n")
+	}
+	return links
 }
 
 func checkCopyBoundary(resolvedTarget, resolvedBoundary, relPath string) error {

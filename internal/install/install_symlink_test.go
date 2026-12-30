@@ -337,6 +337,33 @@ func TestInstallFromDiscovery_RefusesOutsideLinkInLinkedFolder(t *testing.T) {
 
 // A subdirectory install fetches only the folder; a link to a file elsewhere
 // in the repository must still bring that file.
+// Git with core.symlinks=false writes a committed link as a text file that
+// holds the path. Install still has to copy the file the link names, from the
+// checkout it was given, not from a fresh clone that may create real links.
+func TestInstall_CopiesLinkWhenGitWritesThePathAsText(t *testing.T) {
+	repo := linkedRepo(t, "skills/demo/guide.md", filepath.Join("..", "..", "shared", "ref.md"))
+	sourceDir := t.TempDir()
+	clone := filepath.Join(t.TempDir(), "clone")
+	runGit(t, sourceDir, "clone", "--quiet", "--config", "core.symlinks=false", repo, clone)
+	info, err := os.Lstat(filepath.Join(clone, "skills", "demo", "guide.md"))
+	if err != nil || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("the checkout must hold the link as a file, mode %v, err %v", info.Mode(), err)
+	}
+	source, err := ParseSource(clone + "//skills/demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(sourceDir, "demo")
+
+	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := os.ReadFile(filepath.Join(dest, "guide.md")); string(got) != "shared reference" {
+		t.Fatalf("guide.md = %q, want the shared file, not the link path", got)
+	}
+}
+
 func TestInstall_SubdirCopiesLinkInsideRepository(t *testing.T) {
 	repo := linkedRepo(t, "skills/demo/ref.md", filepath.Join("..", "..", "shared", "ref.md"))
 	source, err := ParseSource("file://" + repo + "//skills/demo")
