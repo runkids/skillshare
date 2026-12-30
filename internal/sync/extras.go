@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -350,7 +351,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 const (
 	ExtraLinkSynced    = "synced"           // a link to the source
 	ExtraLinkMissing   = "missing"          // nothing there yet
-	ExtraLinkElsewhere = "linked elsewhere" // a link to another path; replaced only with --force
+	ExtraLinkElsewhere = "linked elsewhere" // a link to another path
 	ExtraLinkNotLink   = "not a symlink"    // a real file or folder; --force replaces it only when it holds nothing but what sync placed
 	// ExtraFolderHoldsOwnFiles is a real folder that holds files skillshare did
 	// not place: not replaced, even with --force.
@@ -372,6 +373,20 @@ func ExtraDirLinkState(sourcePath, targetPath string) string {
 		return ExtraLinkElsewhere
 	}
 	return ExtraLinkSynced
+}
+
+// CanRepairExtraDirLink reports whether plain sync can replace a link
+// pointing to the project's former location after a folder move.
+func CanRepairExtraDirLink(sourcePath, targetPath string) bool {
+	return brokenFormerLink(sourcePath, targetPath)
+}
+
+func brokenFormerLink(sourcePath, targetPath string) bool {
+	if _, err := os.Stat(targetPath); !os.IsNotExist(err) {
+		return false
+	}
+	old := projectdir.BeforeMove(sourcePath)
+	return old != "" && LinksTo(targetPath, old)
 }
 
 // OwnExtraFiles lists what sits in dir that a directory extra synced from
@@ -456,7 +471,7 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		result.Synced = 1
 		return result, nil
 	case ExtraLinkElsewhere:
-		if !force {
+		if !force && !CanRepairExtraDirLink(absSrc, targetPath) {
 			result.Skipped = 1
 			return result, nil
 		}

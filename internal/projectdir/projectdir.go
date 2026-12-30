@@ -144,3 +144,25 @@ func Name(visible bool) string {
 	}
 	return Default
 }
+
+// BeforeMove returns the former hidden path only when the visible project
+// is active and the old source is confirmed missing.
+func BeforeMove(path string) string {
+	path = filepath.Clean(path)
+	for dir := filepath.Dir(path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		parent := filepath.Dir(dir)
+		if filepath.Base(dir) == Visible && Resolve(parent) == dir {
+			rel, err := filepath.Rel(dir, path)
+			if err != nil {
+				return ""
+			}
+			old := filepath.Join(parent, Default, rel)
+			// A visible project can still use an explicit source under .skillshare.
+			if _, err := os.Lstat(old); os.IsNotExist(err) {
+				return old
+			}
+			return ""
+		}
+	}
+	return ""
+}

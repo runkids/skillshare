@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -36,5 +37,53 @@ func TestSyncProject_VisibleDirectoryAfterRename(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, ".skillshare")); !os.IsNotExist(err) {
 		t.Fatalf("sync recreated the hidden project directory: %v", err)
+	}
+}
+
+func TestSyncProject_VisibleSymlinksAfterRename(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, "project")
+	if err := os.Mkdir(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "init", "-p", "--targets", "claude", "--mode", "symlink").AssertSuccess(t)
+	sb.CreateProjectSkill(root, "demo", map[string]string{"SKILL.md": "# Demo"})
+	sb.RunCLIInDir(root, "extras", "init", "rules", "-p", "--target", ".claude/rules", "--mode", "symlink").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(root, ".skillshare/extras/rules/guide.md"), "guide")
+	sb.RunCLIInDir(root, "sync", "-p", "--all").AssertSuccess(t)
+	if err := os.Rename(filepath.Join(root, ".skillshare"), filepath.Join(root, "skillshare")); err != nil {
+		t.Fatal(err)
+	}
+	diff := sb.RunCLIInDir(root, "diff", "-p")
+	diff.AssertOutputContains(t, "linked to previous project folder")
+	diff.AssertOutputNotContains(t, "--force")
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
+	for path, want := range map[string]string{"skills/demo/SKILL.md": "# Demo", "rules/guide.md": "guide"} {
+		if got := sb.ReadFile(filepath.Join(root, ".claude", path)); got != want {
+			t.Errorf("%s = %q", path, got)
+		}
+	}
+}
+
+func TestSyncProject_VisibleFileAfterRename(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	target := filepath.Join(root, ".claude", "CLAUDE.md")
+	sb.WriteFile(target, "personal\n")
+	sb.RunCLIInDir(root, "extras", "init", "prompts", "--file", "note.md", "--as", "CLAUDE.md", "--target", ".claude", "--mode", "append", "-p").AssertSuccess(t)
+	source := "extras/prompts/note.md"
+	sb.WriteFile(filepath.Join(root, ".skillshare", source), "original\n")
+	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
+	if err := os.Rename(filepath.Join(root, ".skillshare"), filepath.Join(root, "skillshare")); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(root, "skillshare", source), "revised\n")
+	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
+	got := sb.ReadFile(target)
+	if strings.Contains(got, ".skillshare") || strings.Contains(got, "original") || strings.Count(got, "skillshare/"+source) != 1 || strings.Count(got, "revised") != 1 {
+		t.Fatalf("after sync: %q", got)
 	}
 }
