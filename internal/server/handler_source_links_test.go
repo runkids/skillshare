@@ -215,6 +215,11 @@ func TestHandleRemoveSourceLink(t *testing.T) {
 		if rr := postSourceLink(t, s, sourceLinkRequest{Path: target, Name: "_team"}); rr.Code != http.StatusOK {
 			t.Fatal(rr.Body.String())
 		}
+		giPath := filepath.Join(root, ".skillshare", ".gitignore")
+		raw, err := os.ReadFile(giPath)
+		if err != nil || !strings.Contains(string(raw), "\n/skills/_team\n") {
+			t.Fatalf("project link not added to .gitignore: %q, %v", raw, err)
+		}
 		s.skillsStore.Set("_team", &install.MetadataEntry{Source: "vendor", Tracked: true})
 		source := s.projectCfg.EffectiveSkillsSource(root)
 		if err := s.skillsStore.Save(source); err != nil {
@@ -229,7 +234,56 @@ func TestHandleRemoveSourceLink(t *testing.T) {
 		if entry := trash.FindByName(s.trashBase(), "_team"); entry == nil {
 			t.Fatal("project link not trashed")
 		}
+		if raw, err := os.ReadFile(giPath); err != nil || strings.Contains(string(raw), "_team") {
+			t.Fatalf("project unlink left _team in .gitignore: %q, %v", raw, err)
+		}
+		// Restoring the link from trash through the dashboard re-adds its .gitignore rule.
+		restoreRR := httptest.NewRecorder()
+		s.handler.ServeHTTP(restoreRR, httptest.NewRequest(http.MethodPost, "/api/trash/_team/restore", nil))
+		if restoreRR.Code != http.StatusOK {
+			t.Fatalf("restore failed: %d %s", restoreRR.Code, restoreRR.Body.String())
+		}
+		if raw, err := os.ReadFile(giPath); err != nil || !strings.Contains(string(raw), "\n/skills/_team\n") {
+			t.Fatalf("project trash restore did not re-add _team to .gitignore: %q, %v", raw, err)
+		}
 	})
+}
+
+func TestHandleCreateSourceLink_GlobalDoesNotCreateGitignore(t *testing.T) {
+	s, src := newTestServer(t)
+	if rr := postSourceLink(t, s, sourceLinkRequest{Path: t.TempDir(), Name: "_team"}); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, ".gitignore")); !os.IsNotExist(err) {
+		t.Fatalf("global source link unexpectedly created .gitignore: %v", err)
+	}
+}
+
+func TestHandleCreateSourceLink_ProjectGitignoreFailureWarnsPartial(t *testing.T) {
+	s, root := newProjectTargetServer(t, nil)
+	giPath := filepath.Join(root, ".skillshare", ".gitignore")
+	if err := os.WriteFile(giPath, []byte(""), 0444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(giPath, 0644) })
+	if f, err := os.OpenFile(giPath, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("requires file write permissions to be enforced")
+	}
+	target := t.TempDir()
+	initGitRepo(t, target)
+	rr := postSourceLink(t, s, sourceLinkRequest{Path: target, Name: "_team"})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got %d: %s", rr.Code, rr.Body.String())
+	}
+	var body struct{ Warning string }
+	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil || !strings.Contains(body.Warning, "Linked, but .gitignore may not protect this link") {
+		t.Fatalf("missing gitignore warning: %s %v", rr.Body.String(), err)
+	}
+	entries, err := oplog.Read(s.configPath(), oplog.OpsFile, 10)
+	if err != nil || len(entries) == 0 || entries[0].Command != "link" || entries[0].Status != "partial" {
+		t.Fatalf("expected partial link oplog entry, got %+v %v", entries, err)
+	}
 }
 
 func TestHandleRemoveSourceLink_StaleSelection(t *testing.T) {
@@ -301,5 +355,56 @@ func TestHandleRemoveSourceLink_MetadataReloadFailure(t *testing.T) {
 	}
 	if got, err := os.ReadFile(install.MetadataPath(src)); err != nil || !bytes.Equal(got, invalid) || !s.skillsStore.Has("_team") {
 		t.Fatalf("reload failure saved stale metadata: %q, %v", got, err)
+	}
+}
+
+func TestRestoreSourceLinkIgnoreFailure(t *testing.T) {
+	s, root := newProjectTargetServer(t, nil)
+	if rr := postSourceLink(t, s, sourceLinkRequest{Path: t.TempDir(), Name: "_team"}); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/source-links/_team", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	path := filepath.Join(root, ".skillshare", ".gitignore")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/trash/_team/restore", nil))
+	var result struct {
+		Success bool
+		Warning string
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil || !result.Success || !strings.Contains(result.Warning, ".gitignore") {
+		t.Fatalf("missing partial restore: %s", rr.Body.String())
+	}
+}
+
+func TestUnlinkReportsIgnoreWarning(t *testing.T) {
+	s, root := newProjectTargetServer(t, nil)
+	if rr := postSourceLink(t, s, sourceLinkRequest{Path: t.TempDir(), Name: "_team"}); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	path := filepath.Join(root, ".skillshare", ".gitignore")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/source-links/_team", nil))
+	var result struct {
+		GitignoreWarning bool
+		Warning          string
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil || !result.GitignoreWarning || !strings.Contains(result.Warning, ".gitignore") {
+		t.Fatalf("missing ignore warning: %s", rr.Body.String())
 	}
 }
