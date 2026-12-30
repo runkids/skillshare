@@ -417,6 +417,62 @@ func TestReconcileProjectSkills_MovesGitignoreRule(t *testing.T) {
 	}
 }
 
+func TestReconcileProjectSkills_GroupedLegacyRepoWithoutGit(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	skills := filepath.Join(dir, "skills")
+	const name = "team/_repo"
+	const source = "github.com/example/repo"
+	if err := os.MkdirAll(filepath.Join(skills, name), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ProjectConfig{
+		Targets: []ProjectTargetEntry{{Name: "claude"}},
+		Skills:  []SkillEntry{{Name: "_repo", Group: "team", Source: source, Tracked: true}},
+	}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	pin := strings.Repeat("a", 40)
+	lock := &install.Lock{Skills: map[string]install.LockEntry{name: {Source: source, Commit: pin}}}
+	if err := lock.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	// Migrated registry entries can still use a basename and a separate group.
+	store.Set("_repo", &install.MetadataEntry{Group: "team", Source: source, Tracked: true})
+	if err := store.Save(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReconcileProjectSkills(root, cfg, store, skills); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := install.LoadMetadata(skills)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry := saved.Get(name); entry == nil || !entry.Tracked || entry.Source != source || saved.Has("_repo") {
+		t.Errorf("expected a tracked record under the full key, got %+v", saved.Entries)
+	}
+	loaded, err := LoadProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The legacy key and full path describe one declaration, not two.
+	if len(loaded.Skills) != 1 {
+		t.Errorf("expected exactly one declaration for %s, got %d: %+v", name, len(loaded.Skills), loaded.Skills)
+	} else if skill := loaded.Skills[0]; skill.FullName() != name || skill.Source != source || !skill.Tracked {
+		t.Errorf("unexpected grouped declaration: %+v", skill)
+	}
+	pins, err := install.LoadLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pins.Skills[name].Commit != pin {
+		t.Errorf("lost pin: %+v", pins.Skills)
+	}
+}
+
 // TestReconcileProjectSkills_MovedSkillKeepsGroupAndPin follows a move made by
 // skillmove: the record and the lock pin are re-keyed, then reconcile runs. The
 // config entry must take the new group and the pin must keep the older commit.

@@ -281,7 +281,7 @@
   },
   {
     "file": "cmd/skillshare/update_resolve.go",
-    "function": "resolveGroupUpdatable",
+    "function": "resolveGroupWithStore",
     "callee": "filepath.Walk",
     "root": "walkRoot",
     "reason": "skill-dir",
