@@ -31,14 +31,25 @@ esac
 SH
 cat > "$TEST_ROOT/mock-bin/sudo" <<'SH'
 #!/bin/sh
+set -e
 echo "$*" >> "$INSTALL_TEST_SUDO_LOG"
-# This fixture owns the protected directory; make the simulated sudo move possible.
-if [ "$1" = mv ]; then
-  case "$3" in
-    "$INSTALL_TEST_ROOT"/*) chmod u+w "$3" ;;
-    *) echo 'Refusing sudo outside the test fixture' >&2; exit 1 ;;
-  esac
+case "$3" in
+  "$INSTALL_TEST_ROOT"/*) ;;
+  *) echo 'Refusing sudo outside the test fixture' >&2; exit 1 ;;
+esac
+if [ "$1" = "${INSTALL_TEST_DENY_SUDO:-}" ]; then
+  echo "sudo $1 denied" >&2
+  exit 1
 fi
+# Simulate a root-owned directory that only the sudo move can write to.
+case "$1" in
+  mkdir)
+    chmod u+w "$(dirname "$3")"
+    umask 222
+    ;;
+  mv) chmod u+w "$3" ;;
+  *) exit 1 ;;
+esac
 "$@"
 SH
 chmod +x "$TEST_ROOT/mock-bin/"*
@@ -118,9 +129,31 @@ mkdir -p "$protected_dir"
 chmod u-w "$protected_dir"
 run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$protected_dir"
 test -x "$protected_dir/skillshare"
+test "$(wc -l < "$case_home/sudo")" -eq 1
 assert_contains "$case_home/sudo" "mv "
 assert_contains "$case_home/output" "Need sudo to install to $protected_dir"
 echo 'PASS: explicit protected directory retains sudo installation'
+
+protected_parent="$TEST_ROOT/protected prefix"
+mkdir "$protected_parent"
+chmod u-w "$protected_parent"
+case_home="$TEST_ROOT/denied"
+if run_install "$case_home" "$TEST_PATH" Darwin INSTALL_DIR="$protected_parent/bin" INSTALL_TEST_DENY_SUDO=mkdir > /dev/null; then
+  echo 'FAIL: installer ignored a failed sudo mkdir' >&2
+  exit 1
+fi
+assert_contains "$case_home/output" 'sudo mkdir denied'
+test "$(cat "$case_home/sudo")" = "mkdir -p $protected_parent/bin"
+test ! -e "$case_home/executed"
+echo 'PASS: denied directory creation stops before moving or running the binary'
+
+case_home="$TEST_ROOT/missing"
+run_install "$case_home" "$TEST_PATH" Darwin INSTALL_DIR="$protected_parent/bin"
+test -x "$protected_parent/bin/skillshare"
+assert_contains "$case_home/sudo" "mkdir -p $protected_parent/bin"
+assert_contains "$case_home/sudo" 'mv '
+assert_contains "$case_home/output" 'skillshare mock v0.0.0'
+echo 'PASS: sudo creates a missing directory under a protected parent and installs there'
 
 cat > "$TEST_ROOT/archive/skillshare" <<'SH'
 #!/bin/sh
