@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **86 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **87 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -50,6 +50,7 @@ skillshare 提供 **86 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -147,6 +148,7 @@ skillshare 提供 **86 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -205,7 +207,7 @@ skillshare 提供 **86 个内置 target**，其中包括共享的 Universal targ
 </table>
 
 :::info Universal target
-**universal** target（`&#126;/.agents/skills`）是一个共享的 Agent 目录，多个 AI CLI 都可以从中读取。当检测到任何其他 Agent 存在时，`skillshare init` 会自动检测到它。在 Project mode 下，`amp`、`codex`、`cursor`、`dexto`、`kimi`、`purecode`、`replit`、`warp`、`witsy`、`zed` 和 `zencoder` 共享同一个 `.agents/skills` 路径，并会被自动归类到 `universal` 下。
+**universal** target（`&#126;/.agents/skills`）是一个共享的 Agent 目录，多个 AI CLI 都可以从中读取。当检测到任何其他 Agent 存在时，`skillshare init` 会自动检测到它。在 Project mode 下，`amp`、`codex`、`cursor`、`dexto`、`freebuff`、`kimi`、`purecode`、`replit`、`warp`、`witsy`、`zed` 和 `zencoder` 共享同一个 `.agents/skills` 路径，并会被自动归类到 `universal` 下。
 
 这与 [npx skills CLI](https://github.com/vercel-labs/skills) 使用的路径相同。共存相关细节参见 [FAQ: Using universal alongside npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)。
 :::
@@ -275,6 +277,17 @@ Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 
 
 ForgeCode 把文件放在 `~/.forge`，但如果 `~/forge` 文件夹已经存在，就会改用它。skillshare 对 skills 和 `AGENTS.md` 采用同样的规则。skillshare 不会跟随 `FORGE_CONFIG`，而 ForgeCode 会最先检查它，并将其用作自己的文件夹；如果你设置了它，请为 `forgecode` target 指定明确的 skills 路径；如果你使用共享的 `AGENTS.md` extra，也请为它指定明确的路径。
 
+## Freebuff
+
+Freebuff CLI 也会扫描用户主目录和项目中的 `.claude/skills`。检测使用 `~/.config/manicode` 或 `FREEBUFF_CONFIG_DIR` 指定的绝对路径。文件夹名称必须与 skill 的 `name` 相同，且只能使用小写英文字母、数字和单个连字符分隔，否则 Freebuff 会静默跳过。对于嵌套 skill，可在同步共享目录的 target 上设置 `--target-naming standard`。
+
+全局初始化和项目设置请使用正式名称 `freebuff`。
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
 ## JCode
 
 JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/skills` 和 `.claude/skills`，因此重叠检查按此处理。这些文件夹中有同名 skill 时，JCode 只会加载其中一个。skillshare 不会跟随 JCode 用于沙盒运行的 `JCODE_HOME`。它会把 JCode 自己的文件夹移到 `$JCODE_HOME/skills`，把上面的全局文件夹移到 `$JCODE_HOME/external/.agents/skills`；如果你设置了它，请为 `jcode` target 指定明确的 skills 路径，此时 JCode 的重叠检查结果并不准确。
@@ -300,7 +313,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 
 ### 各工具自己的文件夹变量 {#tool-folder-variables}
 
-许多工具会读取自己的变量来指定自己的文件夹。对于上面的工具，它优先于 `XDG_CONFIG_HOME`。当它是绝对路径时，skillshare 会遵循它。Goose 会忽略相对路径的值，Letta Code 会拒绝，其他工具则从各自的启动位置解析相对路径，而 skillshare 无法得知该位置，因此请使用绝对路径：
+许多工具会读取自己的变量来指定自己的文件夹。对于上面的工具，它优先于 `XDG_CONFIG_HOME`。当它是绝对路径时，skillshare 会遵循它。Goose 会忽略相对路径的值，Freebuff 和 Letta Code 会拒绝，其他工具则从各自的启动位置解析相对路径，而 skillshare 无法得知该位置，因此请使用绝对路径：
 
 | 变量 | Target | 移动的内容 |
 |----------|--------|------------|
@@ -316,6 +329,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.config/opencode` |
 | `PI_CODING_AGENT_DIR` | `pi`、`omp` | skills、`AGENTS.md` 和 `APPEND_SYSTEM.md` 放入变量所指的文件夹，而不是 `~/.pi/agent` 和 `~/.omp/agent`。两个工具都读取这个变量，因此两个 target 都开启时，它们[共用该文件夹](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入变量所指的文件夹。skills 保留在 `~/.kilo/skills`，Kilo 仍会读取该文件夹 |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | 仅改变检测目录，skills 仍在 `~/.agents/skills` |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和扫描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，在所有平台上都是如此。skills 保留在 `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | skills 放入变量所指的文件夹，该路径可以以 `~` 或 `$HOME` 等变量开头。Crush 不会读取其他全局 skills 文件夹 |
 
@@ -341,6 +355,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `deep-agents` | `deepagents` | 带连字符的变体 |
 | `factory` | `droid` | 品牌 / 配置目录名 |
 | `forge-code` | `forgecode` | 带连字符的变体 |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | 带 CLI 后缀 |
 | `github-copilot` | `copilot` | 完整产品名称 |
 | `iflow-cli` | `iflow` | 带 CLI 后缀 |

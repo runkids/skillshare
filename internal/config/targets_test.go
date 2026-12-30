@@ -784,6 +784,38 @@ func TestForgeCodeExplicitHome(t *testing.T) {
 	}
 }
 
+func TestFreebuffPaths(t *testing.T) {
+	if target, ok := LookupProjectTarget("codebuff"); !ok || target.Path != filepath.Join(".agents", "skills") {
+		t.Errorf("codebuff project alias = %+v", target)
+	}
+	t.Setenv("FREEBUFF_CONFIG_DIR", "")
+	if got := DetectDir("freebuff"); got != normalizeTargetPath("~/.config/manicode") {
+		t.Errorf("default detection directory = %q", got)
+	}
+	dir := t.TempDir()
+	t.Setenv("FREEBUFF_CONFIG_DIR", dir)
+	if got := DetectDir("freebuff"); got != dir {
+		t.Errorf("detection directory = %q, want %q", got, dir)
+	}
+	global, ok := LookupInstructions("codebuff", false)
+	if !ok || global.Path != normalizeTargetPath("~/.AGENTS.md") || global.Fallback != normalizeTargetPath("~/.CLAUDE.md") {
+		t.Errorf("global instructions = %+v", global)
+	}
+	if project, ok := LookupInstructions("freebuff", true); !ok || project.Path != "AGENTS.md" {
+		t.Errorf("project instructions = %+v", project)
+	}
+	for _, project := range []bool{false, true} {
+		paths := RuntimeScanPaths("freebuff", project)
+		want := []string{filepath.Join(".claude", "skills"), filepath.Join(".agents", "skills")}
+		if !project {
+			want = []string{normalizeTargetPath("~/.claude/skills"), normalizeTargetPath("~/.agents/skills")}
+		}
+		if !slices.Equal(paths, want) {
+			t.Errorf("project=%t: paths = %v, want %v", project, paths, want)
+		}
+	}
+}
+
 func TestTargetAliasResolution(t *testing.T) {
 	targets := map[string]TargetConfig{"claude": {}, "work@claude": {}, "custom": {}, "cursor": {}}
 	for input, want := range map[string]string{

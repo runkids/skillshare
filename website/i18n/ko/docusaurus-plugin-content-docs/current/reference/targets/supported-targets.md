@@ -8,7 +8,7 @@ skillshare가 기본적으로 지원하는 AI CLI 전체 목록입니다.
 
 ## Overview
 
-skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
+skillshare는 공유 Universal target을 포함해 **87개의 내장 target**을 제공합니다. `skillshare init`을 실행하면 설치된 도구를 자동으로 감지하고 설정합니다.
 
 ---
 
@@ -50,6 +50,7 @@ skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -147,6 +148,7 @@ skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -205,7 +207,7 @@ skillshare는 공유 Universal target을 포함해 **86개의 내장 target**을
 </table>
 
 :::info Universal target
-**universal** target (`&#126;/.agents/skills`)은 여러 AI CLI가 함께 읽을 수 있는 공유 agent 디렉터리입니다. 다른 agent가 하나라도 발견되면 `skillshare init` 중에 자동 감지됩니다. Project mode에서는 `amp`, `codex`, `cursor`, `dexto`, `kimi`, `purecode`, `replit`, `warp`, `witsy`, `zed`, `zencoder`가 동일한 `.agents/skills` 경로를 공유하며 자동으로 `universal` 아래에 그룹화됩니다.
+**universal** target (`&#126;/.agents/skills`)은 여러 AI CLI가 함께 읽을 수 있는 공유 agent 디렉터리입니다. 다른 agent가 하나라도 발견되면 `skillshare init` 중에 자동 감지됩니다. Project mode에서는 `amp`, `codex`, `cursor`, `dexto`, `freebuff`, `kimi`, `purecode`, `replit`, `warp`, `witsy`, `zed`, `zencoder`가 동일한 `.agents/skills` 경로를 공유하며 자동으로 `universal` 아래에 그룹화됩니다.
 
 이는 [npx skills CLI](https://github.com/vercel-labs/skills)가 사용하는 것과 동일한 경로입니다. 공존 방법에 대한 자세한 내용은 [FAQ: Using universal alongside npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)를 참고하세요.
 :::
@@ -278,6 +280,17 @@ CUGA는 `settings.toml`에서 `[skills] enabled = true`이고 `[skills] root`가
 
 ForgeCode는 파일을 `~/.forge`에 두지만, `~/forge` 폴더가 이미 있으면 그 폴더를 대신 사용합니다. skillshare도 skills와 `AGENTS.md`에 같은 규칙을 따릅니다. skillshare는 ForgeCode가 가장 먼저 확인해 자신의 폴더로 사용하는 `FORGE_CONFIG`를 따르지 않습니다. 이 값을 설정했다면 `forgecode` target에 skills 경로를 직접 지정하고, 공유 `AGENTS.md` extra를 사용한다면 그 경로도 직접 지정하세요.
 
+## Freebuff
+
+Freebuff CLI는 홈과 프로젝트의 `.claude/skills`도 검색합니다. 감지에는 `~/.config/manicode` 또는 `FREEBUFF_CONFIG_DIR`의 절대 경로를 사용합니다. 폴더 이름이 skill의 `name`과 다르거나 영문 소문자, 숫자, 구분용 단일 하이픈 이외의 문자가 있으면 경고 없이 건너뜁니다. 중첩된 skill은 공유 폴더를 동기화하는 target에 `--target-naming standard`를 설정하세요.
+
+전역 초기화와 프로젝트 설정에는 정식 이름 `freebuff`를 사용하세요.
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
 ## JCode
 
 JCode는 global의 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/skills`도 읽으므로, 중복 검사는 이를 전제로 처리합니다. 이 폴더들에 같은 이름의 skill이 있으면 JCode는 그중 하나만 불러옵니다. skillshare는 JCode가 샌드박스 실행에 쓰는 `JCODE_HOME`을 따르지 않습니다. 이 변수는 JCode 자신의 폴더를 `$JCODE_HOME/skills`로, 위의 global 폴더를 `$JCODE_HOME/external/.agents/skills`로 옮깁니다. 이 값을 설정했다면 `jcode` target에 skills 경로를 직접 지정하세요. 이 경우 JCode의 중복 검사는 정확하지 않습니다.
@@ -303,7 +316,7 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 
 ### 각 도구 자체의 폴더 변수 {#tool-folder-variables}
 
-많은 도구가 자신의 폴더를 지정하는 자체 변수를 읽습니다. 위의 도구에서는 이 변수가 `XDG_CONFIG_HOME`보다 우선합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, Letta Code는 거부하며, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
+많은 도구가 자신의 폴더를 지정하는 자체 변수를 읽습니다. 위의 도구에서는 이 변수가 `XDG_CONFIG_HOME`보다 우선합니다. skillshare는 그 값이 절대 경로일 때 이를 따릅니다. Goose는 상대 경로 값을 무시하고, Freebuff와 Letta Code는 거부하며, 다른 도구는 시작된 위치를 기준으로 상대 경로를 읽는데 skillshare는 그 위치를 알 수 없으므로, 절대 경로를 지정하세요:
 
 | 변수 | Target | 이동하는 것 |
 |----------|--------|------------|
@@ -319,6 +332,7 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents, `AGENTS.md`가 `~/.config/opencode` 대신 변수의 폴더로 갑니다 |
 | `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skills, `AGENTS.md`, `APPEND_SYSTEM.md`가 `~/.pi/agent`와 `~/.omp/agent` 대신 변수의 폴더로 갑니다. 두 도구 모두 이 변수를 읽으므로, 두 target을 모두 켜면 [해당 폴더를 공유합니다](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md`가 변수의 폴더로 갑니다. Skills는 Kilo가 계속 읽는 `~/.kilo/skills`에 그대로 남습니다 |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | 감지 경로만 바뀝니다. Skills는 `~/.agents/skills`에 유지됩니다 |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints`와 스캔 대상인 `~/.config/goose/skills`는 모든 플랫폼에서 `<GOOSE_PATH_ROOT>/config`로 갑니다. Skills는 `~/.agents/skills`에 그대로 남습니다 |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills가 변수의 폴더로 가며, 이 폴더는 `~`나 `$HOME` 같은 변수로 시작할 수 있습니다. Crush는 다른 global skills 폴더를 읽지 않습니다 |
 
@@ -344,6 +358,7 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 | `deep-agents` | `deepagents` | 하이픈 변형 |
 | `factory` | `droid` | 브랜드 / config 디렉터리 이름 |
 | `forge-code` | `forgecode` | 하이픈 변형 |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | CLI 접미사가 붙은 형태 |
 | `github-copilot` | `copilot` | 전체 제품명 |
 | `iflow-cli` | `iflow` | CLI 접미사가 붙은 형태 |
