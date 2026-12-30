@@ -79,10 +79,11 @@ func (s *Server) handleCreateSourceLink(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "path is required")
 		return
 	}
+	target := config.ExpandPath(body.Path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	res, err := sourcelink.Create(s.skillsSource(), config.SkillsTargetPaths(s.cfg.Targets), body.Path, body.Name)
-	args := map[string]any{"name": body.Name, "target": body.Path, "enable": body.Enable, "scope": "ui"}
+	res, err := sourcelink.Create(s.skillsSource(), config.SkillsTargetPaths(s.cfg.Targets), target, body.Name)
+	args := map[string]any{"name": body.Name, "target": target, "enable": body.Enable, "scope": "ui"}
 	if err != nil {
 		s.writeOpsLog("link", "error", start, args, err.Error())
 		writeError(w, http.StatusBadRequest, err.Error())
