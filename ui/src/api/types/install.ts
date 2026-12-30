@@ -99,6 +99,7 @@ export interface SkillCheckResult {
 }
 
 export interface ConfigEntry {
+  missingGit?: boolean;
   kind: 'skill' | 'agent';
   name: string;
   source: string;
@@ -107,6 +108,7 @@ export interface ConfigEntry {
 }
 
 export interface InstallFromConfigResult {
+  restoredRepos?: number;
   installed: number;
   installedRepos: number;
   /** The skills in those repos, or the agents when agents were installed. */

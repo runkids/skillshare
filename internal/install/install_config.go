@@ -467,6 +467,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		result.InstalledSkills = append(result.InstalledSkills, installed.skills...)
 		result.Installed++
 		result.InstalledRepos++
+		if e.restoreGit {
+			result.RestoredRepos++
+		}
 		result.InstalledRepoSkills += installed.skillCount
 	}
 
