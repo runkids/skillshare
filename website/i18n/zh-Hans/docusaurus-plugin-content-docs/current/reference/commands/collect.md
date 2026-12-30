@@ -132,6 +132,10 @@ Local agents in targets
 
 如果 source 中的文件夹是分组（自身没有 `SKILL.md`、用来存放 skills 的文件夹），或是内含 target 副本所没有的 skills 的 skill，替换该文件夹可能会删除其中的 skills，因此即使使用 `--force`，`collect` 也会跳过。如仍要收集，请在 target 中重命名该 skill 的文件夹，并把其 `SKILL.md` 中的 `name:` 改成相同的名称。
 
+如果多个 targets 中有同名项目，`collect --all` 会收集按名称排序的第一个 target 中的版本，并跳过其余版本，无论是否使用 `--force`。
+
+要使用其他 target 中的版本，请指定该 target 进行收集，例如 `skillshare collect cursor`（agents 使用 `skillshare collect agents cursor`）。如果 source 中已有同名项目，请加上 `--force`。
+
 ## 工作流
 
 在 target 中创建 skill 后的典型工作流：

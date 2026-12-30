@@ -202,7 +202,7 @@ SSH hub source 會使用你的 SSH agent/金鑰進行 clone，因此適用於私
 | `name` | 是 | Skill 顯示名稱 |
 | `source` | 是 | 安裝 source（GitHub 簡寫、URL，或本機路徑） |
 | `description` | 建議 | 用於搜尋比對的簡短描述 |
-| `skill` | 否 | 多 skill repo 中的一個 skill，可用名稱或它相對於 `source` 的路徑，如 `skills/pdf`。只會安裝這個 skill。有多個 skill 同名時，指的是路徑和這個值完全相同的那一個；沒有的話，`search` 會停止並列出它們的路徑，dashboard 則會請你選 |
+| `skill` | 否 | 多 skill repo 中的一個 skill，可用名稱或它相對於 `source` 的路徑，如 `skills/pdf`。只會安裝這個 skill。有多個 skill 同名時，指的是路徑和這個值完全相同的那一個；沒有的話，`search` 會停止並列出它們的路徑，dashboard 則會請你選。沒寫 `skill`，而 `source` 是含有多個 skill 的 repo 或 ZIP 時，兩者都會問你要安裝哪些 |
 | `tags` | 否 | 用於篩選與分組的分類標籤 |
 
 ### 文件層級欄位

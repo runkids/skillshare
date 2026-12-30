@@ -133,6 +133,10 @@ Local agents in targets
 
 Even with `--force`, `collect` skips a skill if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing the folder could delete them. To collect it anyway, rename its folder in the target, and the `name:` in its `SKILL.md` to match.
 
+If several targets hold an item with the same name, `collect --all` takes the one from the first target in name order and skips the others, with or without `--force`.
+
+To take another target's version, collect from that target: `skillshare collect cursor` (agents: `skillshare collect agents cursor`). Add `--force` if the source already has the name.
+
 ## Workflow
 
 Typical workflow after creating a skill in a target:

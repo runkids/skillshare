@@ -144,6 +144,8 @@ skillshare collect -p agents --json   # Project agent JSON output
 
 A skill folder whose name is disabled in the source root's `.skillignore` or `.skillignore.local` is not collected, even with `--force`. The same goes for agents disabled in the agents source's `.agentignore` or `.agentignore.local`.
 
+If several targets hold the same name, `collect --all` takes it from the first target in name order and skips the others, even with `--force`. To take another version, run `collect <target>` (agents: `collect agents <target>`), with `--force` if the source already has the name.
+
 Exits 1 when a target could not be read (`scan_errors` in JSON, by target) or an item failed to copy (`failed`, by item); everything else is still collected. A failed copy leaves the source unchanged, so fix the cause and rerun.
 
 Even with `--force`, a skill is skipped if its source folder is a group (skills in a folder with no `SKILL.md` of its own), or a skill with nested skills that the target's copy lacks, because replacing it could delete them; rename its folder in the

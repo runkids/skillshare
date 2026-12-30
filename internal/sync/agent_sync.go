@@ -1044,8 +1044,13 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 
 	// Dashboard requests can arrive after the source rules have changed.
 	disabled := DisabledAgentCheck(sourcePath)
-	previewed := map[string]bool{} // what a dry run would have put in source by now
+	claimed := make(map[string]string)
 	for _, agent := range agents {
+		if target, ok := claimed[agent.Name]; ok {
+			result.skipDuplicate(agent.Name, target)
+			continue
+		}
+		claimed[agent.Name] = agent.TargetName
 		if disabled(agent.Name) {
 			result.Skipped = append(result.Skipped, agent.Name)
 			result.Warnings[agent.Name] = "disabled in source"
@@ -1058,12 +1063,12 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		}
 		if opts.DryRun {
 			if !opts.Force {
-				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil || previewed[agent.Name] {
+				if _, err := os.Stat(filepath.Join(sourcePath, agent.Name)); err == nil {
+					claimed[agent.Name] = ""
 					result.Skipped = append(result.Skipped, agent.Name)
 					continue
 				}
 			}
-			previewed[agent.Name] = true
 			result.Pulled = append(result.Pulled, agent.Name)
 			continue
 		}
@@ -1071,6 +1076,7 @@ func PullAgents(agents []LocalAgentInfo, sourcePath string, opts PullOptions) (*
 		err := PullAgent(agent, sourcePath, opts.Force)
 		if err != nil {
 			if errors.Is(err, ErrAlreadyExists) {
+				claimed[agent.Name] = ""
 				result.Skipped = append(result.Skipped, agent.Name)
 			} else if errors.Is(err, ErrSelfCollect) {
 				result.Skipped = append(result.Skipped, agent.Name)

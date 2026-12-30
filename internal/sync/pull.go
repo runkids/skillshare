@@ -295,8 +295,13 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 
 	// Dashboard requests can arrive after the source rules have changed.
 	ignore := skillignore.ReadMatcher(sourcePath)
-	previewed := map[string]string{} // what a dry run would have put in source by now
+	claimed := make(map[string]string)
 	for _, skill := range skills {
+		if target, ok := claimed[skill.Name]; ok {
+			result.skipDuplicate(skill.Name, target)
+			continue
+		}
+		claimed[skill.Name] = skill.TargetName
 		dest := filepath.Join(sourcePath, skill.Name)
 		if disabledInSource(ignore, sourcePath, skill.Name) {
 			result.Skipped = append(result.Skipped, skill.Name)
@@ -315,11 +320,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 				continue
 			}
 		}
-		inSource := dest
-		if path, ok := previewed[skill.Name]; ok {
-			inSource = path
-		}
-		drops, err := wouldDropSkills(inSource, skill.Path)
+		drops, err := wouldDropSkills(dest, skill.Path)
 		if err != nil && opts.Force {
 			result.Failed[skill.Name] = err
 			continue
@@ -333,12 +334,12 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 			// Preview must match apply: an entry already in source is
 			// skipped without --force, not predicted as pulled.
 			if !opts.Force {
-				if _, err := os.Stat(inSource); err == nil {
+				if _, err := os.Stat(dest); err == nil {
+					claimed[skill.Name] = ""
 					result.Skipped = append(result.Skipped, skill.Name)
 					continue
 				}
 			}
-			previewed[skill.Name] = skill.Path
 			result.Pulled = append(result.Pulled, skill.Name)
 			continue
 		}
@@ -349,6 +350,7 @@ func PullSkills(skills []LocalSkillInfo, sourcePath string, opts PullOptions) (*
 				result.Skipped = append(result.Skipped, skill.Name)
 				result.Warnings[skill.Name] = err.Error()
 			} else if errors.Is(err, ErrAlreadyExists) {
+				claimed[skill.Name] = ""
 				result.Skipped = append(result.Skipped, skill.Name)
 			} else {
 				result.Failed[skill.Name] = err
@@ -375,4 +377,11 @@ func CalculateDirSize(path string) int64 {
 		return nil
 	})
 	return size
+}
+
+func (r *PullResult) skipDuplicate(name, target string) {
+	r.Skipped = append(r.Skipped, name)
+	if _, ok := r.Warnings[name]; !ok && target != "" {
+		r.Warnings[name] = fmt.Sprintf("in more than one target; selected the one from %s", target)
+	}
 }
