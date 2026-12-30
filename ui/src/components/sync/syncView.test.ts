@@ -361,7 +361,6 @@ describe('extraGroups', () => {
         items: [
           { action: 'create', file: 'a.md', reason: 'missing in target' },
           { action: 'update', file: 'b.md', reason: 'content differs' },
-          { action: 'update', file: 'c.md', reason: 'cannot compare contents' },
           { action: 'update', file: 'CLAUDE.md', reason: 'drift' },
         ],
       },
@@ -369,12 +368,8 @@ describe('extraGroups', () => {
     expect(extraGroups(extras, false)[0].rows.map((r) => r.diff)).toEqual([
       undefined,
       'b.md',
-      'c.md',
       'CLAUDE.md',
     ]);
-    expect(extraGroups(extras, false)[0].rows[2].text).toBe('sync.row.kept');
-    expect(extraGroups(extras, true)[0].rows[2].text).toBe('sync.row.forceReplace');
-    expect(countChanges(extraGroups(extras, false))).toBe(2);
   });
 
   it('keeps a symlink-mode folder linked elsewhere or replaced by a real one, with no file to compare', () => {

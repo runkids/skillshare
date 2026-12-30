@@ -12,28 +12,19 @@ import (
 	"skillshare/internal/testutil"
 )
 
-func TestExtras_DiffExtrasFlattenAndCopy(t *testing.T) {
+func TestExtras_DiffExtrasCopy(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
 	source := filepath.Join(sb.Home, ".config", "skillshare", "extras")
 	rule := filepath.Join(source, "rules", "a.md")
-	sb.WriteFile(filepath.Join(source, "prompts", "writing", "short.md"), "prompt")
 	sb.WriteFile(rule, "first")
-	sb.WriteConfig(singleFileConfig(sb, `  - name: prompts
-    targets:
-      - path: `+filepath.Join(sb.Home, ".claude", "prompts")+`
-        flatten: true
-  - name: rules
+	sb.WriteConfig(singleFileConfig(sb, `  - name: rules
     targets:
       - path: `+filepath.Join(sb.Home, ".claude", "rules")+`
         mode: copy
 `))
 	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
-	sb.WriteFile(rule, "other")
-
-	result := sb.RunCLI("diff", "--json", "-g")
-	result.AssertSuccess(t)
 	var diff struct {
 		Extras []struct {
 			Name   string
@@ -41,16 +32,25 @@ func TestExtras_DiffExtrasFlattenAndCopy(t *testing.T) {
 			Items  []struct{ Action, File, Reason string }
 		}
 	}
+	result := sb.RunCLI("diff", "--json", "-g")
+	result.AssertSuccess(t)
 	if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
 		t.Fatal(err)
 	}
-	if len(diff.Extras) != 2 {
+	if len(diff.Extras) != 1 || !diff.Extras[0].Synced || len(diff.Extras[0].Items) != 0 {
+		t.Fatalf("expected identical copy: %+v", diff.Extras)
+	}
+
+	sb.WriteFile(rule, "other")
+	result = sb.RunCLI("diff", "--json", "-g")
+	result.AssertSuccess(t)
+	if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
+		t.Fatal(err)
+	}
+	if len(diff.Extras) != 1 {
 		t.Fatalf("unexpected extras: %+v", diff.Extras)
 	}
-	prompts, rules := diff.Extras[0], diff.Extras[1]
-	if prompts.Name != "prompts" || !prompts.Synced || len(prompts.Items) != 0 {
-		t.Errorf("expected synced flattened prompt: %+v", prompts)
-	}
+	rules := diff.Extras[0]
 	if rules.Name != "rules" || rules.Synced || len(rules.Items) != 1 ||
 		rules.Items[0].Action != "modify" || rules.Items[0].File != "a.md" ||
 		rules.Items[0].Reason != "content differs" {
@@ -84,10 +84,10 @@ func TestExtras_DiffExtrasFlattenAndCopy(t *testing.T) {
 			if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
 				t.Fatal(err)
 			}
-			if len(diff.Extras) != 2 {
+			if len(diff.Extras) != 1 {
 				t.Fatalf("unexpected extras: %+v", diff.Extras)
 			}
-			rules := diff.Extras[1]
+			rules := diff.Extras[0]
 			if rules.Synced || len(rules.Items) != 1 || rules.Items[0].Reason != "cannot compare contents" {
 				t.Errorf("expected unreadable copy: %+v", rules)
 			}

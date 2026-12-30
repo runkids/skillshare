@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"log"
@@ -411,11 +412,17 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 				})
 			}
 		case "copy":
-			if reason := syncpkg.ExtraCopyDiffReason(sourceFile, targetFile, info, outputExt != ""); reason != "" {
+			if !info.Mode().IsRegular() {
 				items = append(items, extrasDiffItem{
 					Action: "update",
 					File:   rel,
-					Reason: reason,
+					Reason: "not a regular file",
+				})
+			} else if outputExt == "" && !filesEqual(sourceFile, targetFile) {
+				items = append(items, extrasDiffItem{
+					Action: "update",
+					File:   rel,
+					Reason: "content differs",
 				})
 			}
 		}
@@ -441,6 +448,18 @@ func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 	default:
 		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	}
+}
+
+func filesEqual(a, b string) bool {
+	left, err := os.ReadFile(a)
+	if err != nil {
+		return false
+	}
+	right, err := os.ReadFile(b)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(left, right)
 }
 
 // extraCreateBody is the request body of POST /api/extras. A name of the form

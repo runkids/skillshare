@@ -873,31 +873,14 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 	return 1, nil
 }
 
-// ExtraCopyDiffReason compares a copy with its source. Generated output may differ by design.
-func ExtraCopyDiffReason(source, target string, info os.FileInfo, generated bool) string {
-	if !info.Mode().IsRegular() {
-		return "not a regular file"
-	}
-	if generated {
-		return ""
-	}
-	equal, err := compareContent(source, target)
-	if err != nil {
-		return "cannot compare contents"
-	}
-	if !equal {
-		return "content differs"
-	}
-	return ""
-}
-
 // contentEqual returns true if two files have identical content.
 func contentEqual(a, b string) bool {
-	equal, _ := compareContent(a, b)
+	equal, _ := CompareContent(a, b)
 	return equal
 }
 
-func compareContent(a, b string) (bool, error) {
+// CompareContent reports whether the files have identical contents or could not be read.
+func CompareContent(a, b string) (bool, error) {
 	fa, err := os.Open(a)
 	if err != nil {
 		return false, err
@@ -1001,7 +984,10 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 				return "drift"
 			}
 		case "copy":
-			if ExtraCopyDiffReason(sourceFile, targetFile, tInfo, outputExt != "") != "" {
+			if !tInfo.Mode().IsRegular() {
+				return "drift"
+			}
+			if outputExt == "" && !contentEqual(sourceFile, targetFile) {
 				return "drift"
 			}
 		}
