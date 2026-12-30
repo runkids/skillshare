@@ -1113,7 +1113,7 @@ func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.Insta
 	treeSpinner.Stop()
 	if opts.DryRun {
 		ui.DryRun()
-		return allSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
+		return configSkillsFailedError(len(ctx.ConfigSkills())-len(result.Failures), result.Failures)
 	}
 
 	elapsed := time.Since(installStart)
@@ -1135,7 +1135,7 @@ func installSkillsFromGlobalConfig(ctx *globalInstallContext, opts install.Insta
 		ui.Next("skillshare sync", "link them into your targets")
 	}
 
-	return allSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+	return configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // renderSkillMeta prints the skill's description and license; the Install

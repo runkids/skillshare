@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -543,5 +544,98 @@ func TestInstallFromConfig_DeclineClearsMark(t *testing.T) {
 	}
 	if ctx.reconciled != 1 || LoadMetadataOrNew(ctx.dir).Get("flagged").NotInstalled {
 		t.Errorf("reconciled %d times; want once, without a mark on flagged", ctx.reconciled)
+	}
+}
+
+func TestInstallFromConfig_RefusesOccupiedGroups(t *testing.T) {
+	root := t.TempDir()
+	guide := createLocalSkillSource(t, root, "guide")
+	store := NewMetadataStore()
+	for name, source := range map[string]string{
+		"single":   "./vendor/single",
+		"a":        "github.com/org/repo/skills/a",
+		"b":        "github.com/org/repo/skills/b",
+		"_tracked": "github.com/org/tracked",
+	} {
+		store.Set("guide/sub/"+name, &MetadataEntry{Source: source, Group: "guide/sub", Tracked: name == "_tracked"})
+	}
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, dry := range []bool{true, false} {
+		result, err := InstallFromConfig(metadataInstallContext{root}, InstallOptions{Quiet: true, DryRun: dry})
+		if err != nil || len(result.Failures) != 4 {
+			t.Fatalf("dry=%v: got %+v, %v", dry, result, err)
+		}
+		for _, failure := range result.Failures {
+			if !strings.Contains(failure.Err.Error(), "dest_is_skill") {
+				t.Errorf("%s: %v", failure.Name, failure.Err)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(guide, "sub")); !os.IsNotExist(err) {
+			t.Fatalf("unexpected group directory, stat error: %v", err)
+		}
+	}
+}
+
+func TestInstallFromConfig_DeclaredGroups(t *testing.T) {
+	root, vendor := t.TempDir(), t.TempDir()
+	store := NewMetadataStore()
+	store.Set("guide", &MetadataEntry{Source: createLocalSkillSource(t, vendor, "guide")})
+	store.Set("guide/tutor", &MetadataEntry{Source: createLocalSkillSource(t, vendor, "tutor"), Group: "guide"})
+	store.Set("my.tools/demo", &MetadataEntry{Source: createLocalSkillSource(t, vendor, "demo"), Group: "my.tools"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	result, err := InstallFromConfig(metadataInstallContext{root}, InstallOptions{Quiet: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Failures) != 1 || !strings.Contains(result.Failures[0].Err.Error(), "dest_is_skill") {
+		t.Errorf("unexpected failures: %+v", result.Failures)
+	}
+	for _, name := range []string{"guide", "my.tools/demo"} {
+		if _, err := os.Stat(filepath.Join(root, name, "SKILL.md")); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "guide", "tutor")); !os.IsNotExist(err) {
+		t.Errorf("unexpected nested skill, stat error: %v", err)
+	}
+}
+
+func TestCheckGroup_DeclaredPath(t *testing.T) {
+	groups := []string{"missing/../guide", " team/guide"}
+	// Windows strips trailing spaces from the final component when creating the fixture.
+	if runtime.GOOS != "windows" {
+		groups = append(groups, "guide ")
+	}
+	for _, group := range groups {
+		root := t.TempDir()
+		createLocalSkillSource(t, root, group)
+		if err := CheckGroup(root, group, nil); err == nil || !strings.Contains(err.Error(), "dest_is_skill") {
+			t.Errorf("group %q: %v", group, err)
+		}
+	}
+}
+
+func TestInstallFromConfig_RechecksTrackedGroup(t *testing.T) {
+	root := t.TempDir()
+	repo := createLocalSkillSource(t, t.TempDir(), "guide")
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "commit", "-m", "guide")
+	store := NewMetadataStore()
+	store.Set("_guide", &MetadataEntry{Source: repo, Tracked: true})
+	store.Set("_guide/_tutor", &MetadataEntry{Source: repo, Group: "_guide", Tracked: true})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	result, err := InstallFromConfig(metadataInstallContext{root}, InstallOptions{Quiet: true})
+	if err != nil || len(result.Failures) != 1 || !strings.Contains(result.Failures[0].Err.Error(), "dest_inside_tracked_repo") {
+		t.Fatalf("result %+v, err %v", result, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "_guide", "_tutor")); !os.IsNotExist(err) {
+		t.Fatalf("nested checkout: %v", err)
 	}
 }
