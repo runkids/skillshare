@@ -102,3 +102,17 @@ func TestInstall_FolderOfSkillsNeedsNoSkillFile(t *testing.T) {
 		t.Errorf("warnings = %v, error = %v; want none", result.Warnings, err)
 	}
 }
+
+func TestFolderInstallChanged_SkillBecameDirectory(t *testing.T) {
+	dir, upstream := t.TempDir(), t.TempDir()
+	writeTree(t, dir, map[string]string{"a/SKILL.md": "# A", "b/SKILL.md": "# B"})
+	writeTree(t, upstream, map[string]string{"a/SKILL.md/README.md": "notes", "b/SKILL.md": "# B"})
+	files, err := ComputeFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reason, _ := FolderInstallChanged("pack", dir, upstream, &MetadataEntry{FileHashes: files}, nil, "-p")
+	if !strings.Contains(reason, "no longer has pack/a") {
+		t.Fatalf("would replace a missing skill: %q", reason)
+	}
+}
