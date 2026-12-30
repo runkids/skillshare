@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "Todo en orden — {count} hallazgos aceptados antes no se cuentan",
   "dashboard.security.quickScan": "Análisis rápido",
   "dashboard.source.label": "Origen",
-  "dashboard.starCta.dismiss": "Descartar recordatorio de estrella",
-  "dashboard.starCta.enjoying": "¿Disfrutas skillshare?",
   "dashboard.starCta.link": "Dale una estrella en GitHub",
   "dashboard.stats.agents": "Agentes",
   "dashboard.stats.extras": "Extras",

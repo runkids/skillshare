@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "Semua Aman — {count} temuan yang diterima sebelumnya tidak dihitung",
   "dashboard.security.quickScan": "Pemindaian Cepat",
   "dashboard.source.label": "Sumber",
-  "dashboard.starCta.dismiss": "Tutup pengingat bintang",
-  "dashboard.starCta.enjoying": "Menikmati skillshare?",
   "dashboard.starCta.link": "Beri bintang di GitHub",
   "dashboard.stats.agents": "Agen",
   "dashboard.stats.extras": "Extras",

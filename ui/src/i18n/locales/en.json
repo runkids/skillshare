@@ -432,8 +432,6 @@
   "dashboard.security.allClearAccepted.other": "All Clear — {count} findings accepted earlier are not counted",
   "dashboard.security.quickScan": "Quick Scan",
   "dashboard.source.label": "Source",
-  "dashboard.starCta.dismiss": "Dismiss star reminder",
-  "dashboard.starCta.enjoying": "Enjoying skillshare?",
   "dashboard.starCta.link": "Give it a star on GitHub",
   "dashboard.stats.agents": "Agents",
   "dashboard.stats.extras": "Extras",

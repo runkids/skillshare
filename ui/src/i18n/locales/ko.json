@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "보안 문제 없음 — 이전에 승인한 발견 {count}건은 집계하지 않습니다",
   "dashboard.security.quickScan": "빠른 검사",
   "dashboard.source.label": "소스",
-  "dashboard.starCta.dismiss": "별표 알림 닫기",
-  "dashboard.starCta.enjoying": "skillshare가 마음에 드시나요?",
   "dashboard.starCta.link": "GitHub에서 스타 주기",
   "dashboard.stats.agents": "에이전트",
   "dashboard.stats.extras": "Extras",
