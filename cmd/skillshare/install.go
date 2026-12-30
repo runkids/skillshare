@@ -777,14 +777,14 @@ func cmdInstall(args []string) error {
 	if summary.Source == "" {
 		summary.Source = parsed.sourceArg
 	}
-	if err == nil && !parsed.opts.DryRun {
+	if !parsed.opts.DryRun && (err == nil || len(summary.InstalledSkills) > 0) {
 		store, storeErr := install.LoadMetadataWithMigration(cfg.EffectiveSkillsSource(), "")
 		if storeErr != nil {
 			ui.Warning("Failed to load metadata: %v", storeErr)
 		} else if rErr := config.ReconcileGlobalSkills(cfg, store); rErr != nil {
 			ui.Warning("Failed to reconcile global skills config: %v", rErr)
 		}
-		if summary.TrackedAgents || parsed.opts.IsAgentMode() {
+		if err == nil && (summary.TrackedAgents || parsed.opts.IsAgentMode()) {
 			if rErr := recordGlobalAgentRepos(cfg.EffectiveAgentsSource(), source, summary); rErr != nil {
 				ui.Warning("Failed to record tracked agent repos: %v", rErr)
 			}

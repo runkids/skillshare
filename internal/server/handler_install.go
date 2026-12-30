@@ -311,8 +311,20 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		installOpts.SourceDir, installOpts.SourceFollow = s.agentsSource(), nil
 	}
 
+	saved := 0
+	batchOpts := install.MetadataBatchOptions{OnFlush: func() { saved = len(results) }}
+	if !isAgent {
+		batchOpts.Discovery = discovery
+	}
+	batch := install.NewMetadataBatch(installOpts.SourceDir, batchOpts)
+	defer func() { _ = batch.Close() }()
+	batchInstallOpts := batch.InstallOptions(installOpts)
+
 	archiveNames := make(map[string]bool)
 	for _, sel := range body.Skills {
+		if batch.Halted() {
+			break
+		}
 		skillName := sel.Name
 		if body.Name != "" && len(body.Skills) == 1 {
 			skillName = body.Name
@@ -337,7 +349,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				Path:     sel.Path,
 				FileName: filepath.Base(sel.Path),
 			}
-			res, err := install.InstallAgentFromDiscovery(discovery, agentInfo, agentsDir, installOpts)
+			res, err := install.InstallAgentFromDiscovery(discovery, agentInfo, agentsDir, batchInstallOpts)
 			if err != nil {
 				results = append(results, batchResultItem{
 					Name:  skillName,
@@ -356,7 +368,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 			res, err := install.InstallFromDiscovery(discovery, install.SkillInfo{
 				Name: sel.Name,
 				Path: sel.Path,
-			}, destPath, installOpts)
+			}, destPath, batchInstallOpts)
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				// Already installed from this repo: kept, as an existing agent is.
 				results = append(results, batchResultItem{Name: skillName, Action: "skipped"})
@@ -373,6 +385,25 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				Name:     skillName,
 				Action:   res.Action,
 				Warnings: res.Warnings,
+			})
+		}
+		if err := batch.FlushIfFull(); err != nil {
+			break
+		}
+	}
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Report the saved chunks, unsaved copies and unattempted items separately.
+		for i := saved; i < len(results); i++ {
+			if results[i].Error == "" && results[i].Action != "skipped" && results[i].Action != "up-to-date" {
+				results[i].Action = ""
+				results[i].Error = batchErr.Error()
+			}
+		}
+		for _, item := range body.Skills[len(results):] {
+			results = append(results, batchResultItem{
+				Name:  item.Name,
+				Error: "not attempted after an earlier metadata save failed",
 			})
 		}
 	}

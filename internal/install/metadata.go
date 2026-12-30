@@ -668,7 +668,17 @@ type metadataWrite struct {
 	meta     *SkillMeta
 }
 
+type upstreamBaseline struct {
+	repoURL string
+	branch  string
+	paths   []string
+}
+
 func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
+	return writeMetadataBatchWithBaseline(sourceDir, writes, nil)
+}
+
+func writeMetadataBatchWithBaseline(sourceDir string, writes []metadataWrite, baseline *upstreamBaseline) error {
 	if len(writes) == 0 {
 		return nil
 	}
@@ -678,12 +688,27 @@ func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
 		return err
 	}
 	changed := false
+	updatedRepos := make(map[string]bool)
 	for _, w := range writes {
 		applied, err := applyMetadata(store, sourceDir, w.destPath, w.meta)
 		if err != nil {
 			return err
 		}
 		changed = changed || applied
+		if applied && w.meta.Kind != MetadataKindAgent && w.meta.RepoURL != "" {
+			updatedRepos[w.meta.RepoURL] = true
+		}
+	}
+	// The last skill using a replaced URL can be in a later chunk.
+	for repoURL := range updatedRepos {
+		if store.dropReplacedBaselines(repoURL) {
+			changed = true
+		}
+	}
+	if baseline != nil && baseline.repoURL != "" {
+		if store.SetBaseline(baseline.repoURL, baseline.branch, baseline.paths) {
+			changed = true
+		}
 	}
 	if changed {
 		return store.Save(sourceDir)

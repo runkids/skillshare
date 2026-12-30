@@ -278,6 +278,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s from %s...", plural(groupedCount, "grouped skill"), plural(len(repoGroups), "repo")))
 		}
 	}
+	var batchErr error
 	for group, groupTargets := range repoGroups {
 		repoURL, branch := splitURLBranch(group.key)
 		if uc.opts.dryRun {
@@ -364,6 +365,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		}
 
 		batchOpts := uc.makeInstallOpts()
+		batchOpts.CatchBatchSignals = true
 		if ui.IsTTY() {
 			batchOpts.OnProgress = func(line string) {
 				if handleGroupedBatchProgress(progressBar, line) {
@@ -374,10 +376,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		}
 
 		batchResult, err := install.UpdateSkillsFromRepo(repoURL, branch, skillTargetMap, batchOpts)
-		if err == nil {
+		if batchResult != nil {
 			uc.noteNewUpstream(batchResult.NewUpstream)
 		}
-		if err != nil {
+		if err != nil && batchResult == nil {
 			failure := fetchFailedEntry(repoURL, err)
 			// A second copy of a skill fetches the same repository again.
 			if !slices.Contains(fetchFailedEntries, failure) {
@@ -434,16 +436,23 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				progressBar.Increment()
 			}
 		}
+		if err != nil {
+			batchErr = err
+			break
+		}
 	}
 
 	// Phase 3: standalone skills
-	if len(standaloneSkills) > 0 {
+	if batchErr == nil && len(standaloneSkills) > 0 {
 		phaseCurrent++
 		if phaseTotal > 1 {
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s...", plural(len(standaloneSkills), "standalone skill")))
 		}
 	}
 	for _, t := range standaloneSkills {
+		if batchErr != nil {
+			break
+		}
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
 		if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
 			modifiedNames = append(modifiedNames, t.name)
@@ -526,7 +535,13 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		displayNotMergedSection(notMergedEntries)
 		displayMissingTrackedReposWarning(missingRepoNames, uc.isProject())
 		displayUpdateAuditResults(auditEntries, uc.opts.auditVerbose)
-		installedNew, upstreamErr = uc.reportUpstream(&result)
+		if batchErr == nil {
+			installedNew, upstreamErr = uc.reportUpstream(&result)
+		} else {
+			uc.newLeft = uc.newUpstream
+			result.newSkills = uc.newSkillsJSON()
+			upstreamErr = batchErr
+		}
 		ui.UpdateSummary(ui.UpdateStats{
 			Updated:        result.updated,
 			UpToDate:       result.upToDate,

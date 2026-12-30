@@ -727,7 +727,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 	for subdir, name := range owners {
 		item := updateResultItem{Name: name}
 		switch {
-		case err != nil:
+		case err != nil && res == nil:
 			item.Action, item.Message = "error", err.Error()
 		case res.Errors[subdir] != nil:
 			item.Action, item.Message = "error", res.Errors[subdir].Error()
@@ -744,7 +744,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		}
 		b.done[name] = item
 	}
-	if err != nil || s.reloadSkillsStore() != nil {
+	if res == nil || s.reloadSkillsStore() != nil {
 		return
 	}
 	// The shared fetch records each source in the repository's canonical

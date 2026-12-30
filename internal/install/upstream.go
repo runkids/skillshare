@@ -319,10 +319,19 @@ func listUpstream(source *Source, cloneRoot string) *upstreamListing {
 func (d *DiscoveryResult) upstreamPaths() ([]string, bool) {
 	if !d.upstreamDone {
 		d.upstreamDone = true
-		if l := listUpstream(d.Source, discoverySourceRoot(d)); l != nil {
-			d.upstream = l.paths
-			if d.upstream == nil {
-				d.upstream = []string{}
+		if d.Source != nil && d.Source.IsGit() && d.Source.CloneURL != "" {
+			cloneRoot := discoverySourceRoot(d)
+			if _, err := os.Stat(filepath.Join(cloneRoot, ".git")); err == nil {
+				if idx := d.gitTreeIndex(); idx != nil {
+					if paths, err := SkillPathsInTree(idx.raw, func(oids map[string]string) (map[string]string, error) {
+						return LinkTexts(cloneRoot, oids, d.Source.authEnv())
+					}); err == nil {
+						d.upstream = paths
+						if d.upstream == nil {
+							d.upstream = []string{}
+						}
+					}
+				}
 			}
 		}
 	}

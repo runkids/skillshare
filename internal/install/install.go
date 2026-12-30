@@ -83,6 +83,9 @@ type InstallOptions struct {
 	// skills or bring one back.
 	UpdateAll       bool
 	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
+	// CatchBatchSignals lets CLI updates finish saving a batch on interrupt.
+	// A server must leave process signals alone.
+	CatchBatchSignals bool
 	// unlessAt stops an install whose fetch is what this entry records, before
 	// anything is copied or audited; its action is then "up-to-date".
 	unlessAt *MetadataEntry
@@ -90,6 +93,7 @@ type InstallOptions struct {
 	// step of a larger one, or of an update that records it once itself.
 	noBaseline          bool
 	metadataQueue       *[]metadataWrite
+	metadataBatch       *MetadataBatch
 	beforeMetadataBatch func()
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
@@ -112,13 +116,26 @@ func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 
 func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
 	if o.metadataQueue != nil {
-		if len(*o.metadataQueue) == 0 {
+		if o.metadataBatch != nil && o.SourceDir != "" && filepath.Clean(o.SourceDir) != o.metadataBatch.sourceDir {
+			return WriteMetaToStore(o.SourceDir, destPath, meta)
+		}
+		if len(*o.metadataQueue) == 0 && o.beforeMetadataBatch != nil {
 			o.beforeMetadataBatch()
 		}
 		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
+		if o.metadataBatch != nil {
+			o.metadataBatch.notePending(destPath)
+		}
 		return nil
 	}
 	return WriteMetaToStore(o.SourceDir, destPath, meta)
+}
+
+func (o InstallOptions) readMetadata(sourceDir, destPath string) *MetadataStore {
+	if o.metadataBatch != nil {
+		return o.metadataBatch.readMetadata(sourceDir, destPath)
+	}
+	return LoadMetadataOrNew(sourceDir)
 }
 
 // auditAcceptTarget returns the (sourceDir, path) pair used to key accepted
@@ -214,6 +231,17 @@ type DiscoveryResult struct {
 	// batch of installs from one discovery would otherwise list again for each.
 	upstream     []string
 	upstreamDone bool
+
+	// commitDone avoids re-running `git rev-parse HEAD` per skill when
+	// CommitHash is empty (e.g. non-git folders or API fallbacks).
+	commitDone     bool
+	fallbackCommit string
+
+	// treeIndex caches HEAD's tree, blob, and symlink entries from a single
+	// `git ls-tree -r -t -z --full-tree HEAD` call, shared across subdir
+	// tree-hash lookups, agent blob-hash lookups, and upstream path listing.
+	treeIndex     *repoTreeIndex
+	treeIndexDone bool
 }
 
 // HasAgents reports whether the discovery found any agents.
@@ -505,7 +533,16 @@ func checkRecordable(dir string, opts InstallOptions) error {
 	if opts.NoMetadata || opts.metadataQueue != nil && len(*opts.metadataQueue) > 0 {
 		return nil
 	}
-	return CheckMetadata(dir)
+	if opts.metadataBatch != nil && opts.metadataBatch.isChecked(dir) {
+		return nil
+	}
+	if err := CheckMetadata(dir); err != nil {
+		return err
+	}
+	if opts.metadataBatch != nil {
+		opts.metadataBatch.markChecked(dir)
+	}
+	return nil
 }
 
 // InstallTrackedRepo clones a git repository as a tracked repo.

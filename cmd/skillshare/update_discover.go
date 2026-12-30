@@ -60,7 +60,7 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 	}
 
 	ui.Section("New upstream")
-	results := uc.installNewUpstream()
+	results, batchErr := uc.installNewUpstream()
 	names := make([]string, len(results))
 	for i, res := range results {
 		names[i] = res.name
@@ -104,9 +104,9 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		}
 	}
 	if blocked > 0 {
-		return len(installed), fmt.Errorf("%s blocked by security audit", plural(blocked, "new skill"))
+		return len(installed), errors.Join(batchErr, fmt.Errorf("%s blocked by security audit", plural(blocked, "new skill")))
 	}
-	return len(installed), nil
+	return len(installed), batchErr
 }
 
 // newSkillsLeft is the new skills an update left uninstalled. The update
@@ -182,7 +182,7 @@ type upstreamResult struct {
 // beside the skills already installed from its source and through the same
 // install and audit as skillshare install. A skill whose name is taken is
 // skipped.
-func (uc *updateContext) installNewUpstream() []upstreamResult {
+func (uc *updateContext) installNewUpstream() ([]upstreamResult, error) {
 	type repoKey struct{ url, branch string }
 	var order []repoKey
 	byRepo := map[repoKey][]string{}
@@ -195,13 +195,24 @@ func (uc *updateContext) installNewUpstream() []upstreamResult {
 	}
 
 	var results []upstreamResult
+	var batchErr error
 	for _, k := range order {
-		results = append(results, uc.installFromRepo(k.url, k.branch, byRepo[k])...)
+		paths := byRepo[k]
+		if batchErr == nil {
+			var rows []upstreamResult
+			rows, batchErr = uc.installFromRepo(k.url, k.branch, paths)
+			results = append(results, rows...)
+			paths = paths[len(rows):]
+		}
+		// The baseline has moved, so keep a retry hint for every unattempted path.
+		for _, p := range paths {
+			uc.newLeft = append(uc.newLeft, install.NewUpstreamSkill{RepoURL: k.url, Branch: k.branch, Path: p})
+		}
 	}
-	return results
+	return results, batchErr
 }
 
-func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string) []upstreamResult {
+func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string) ([]upstreamResult, error) {
 	label := check.RepoLabel(repoURL)
 	failAll := func(msg string) []upstreamResult {
 		var out []upstreamResult
@@ -218,7 +229,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 
 	source, err := install.ParseSourceWithOptions(repoURL, uc.parseOpts)
 	if err != nil {
-		return failAll(err.Error())
+		return failAll(err.Error()), nil
 	}
 	source.ApplyRecordedBranch(branch)
 
@@ -227,7 +238,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 	spinner.Stop()
 	if err != nil {
 		_, redact := install.RedactRepoURL(repoURL)
-		return failAll("could not fetch: " + redact.Replace(err.Error()))
+		return failAll("could not fetch: " + redact.Replace(err.Error())), nil
 	}
 	defer install.CleanupDiscovery(discovery)
 
@@ -247,7 +258,19 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 	}
 
 	var out []upstreamResult
+	saved := 0
+	batch := install.NewMetadataBatch(uc.sourcePath, install.MetadataBatchOptions{
+		CatchSignals: true,
+		Discovery:    discovery,
+		OnFlush:      func() { saved = len(out) },
+	})
+	defer func() { _ = batch.Close() }()
+	batchOpts := batch.InstallOptions(opts)
+
 	for _, p := range paths {
+		if batch.Halted() {
+			break
+		}
 		skill, ok := found[p]
 		if !ok {
 			name := skillNameOf(repoURL, p)
@@ -277,7 +300,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		}
 
 		spinner := ui.StartSpinner("Installing " + skill.Name + "...")
-		res, err := install.InstallFromDiscovery(discovery, skill, dest, opts)
+		res, err := install.InstallFromDiscovery(discovery, skill, dest, batchOpts)
 		spinner.Stop()
 		switch {
 		case err == nil:
@@ -287,6 +310,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 				path:     path.Join(filepath.ToSlash(opts.Into), skill.Name),
 				warnings: res.Warnings, result: res,
 			})
+			_ = batch.FlushIfFull()
 		case isSecurityError(err):
 			// The same digest a batch install shows for a blocked skill.
 			blocked := skillInstallResult{skill: skill, message: err.Error(), err: err}
@@ -304,7 +328,17 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 			})
 		}
 	}
-	return out
+	err = batch.Close()
+	if err != nil {
+		for i := saved; i < len(out); i++ {
+			if out[i].item.Status == "installed" {
+				out[i].mark, out[i].detail = ui.MarkFail, err.Error()
+				out[i].item.Status, out[i].item.Error = "failed", err.Error()
+				out[i].left = &install.NewUpstreamSkill{RepoURL: repoURL, Branch: branch, Path: paths[i]}
+			}
+		}
+	}
+	return out, err
 }
 
 // skillNameOf names a skill that was not found again: its folder, or the

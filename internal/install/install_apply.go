@@ -293,7 +293,7 @@ func DiscoveredAgentBlobHash(discovery *DiscoveryResult, agent AgentInfo) string
 	if discovery.Source.Type == SourceTypeLocalPath {
 		return ""
 	}
-	return getFileBlobHash(discoverySourceRoot(discovery), discoveredAgentFile(discovery, agent))
+	return discovery.fileBlobHash(discoveredAgentFile(discovery, agent))
 }
 
 // checkFindsAgentFile reports whether parsing source, the agent's recorded
@@ -307,7 +307,7 @@ func checkFindsAgentFile(discovery *DiscoveryResult, agent AgentInfo, source str
 
 // writeDiscoveredAgentMetadata records the agent at destFile, with the hash of
 // hashFile: the upstream version it was installed or updated from.
-func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, destFile, hashFile, sourceDir string) error {
+func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, destFile, hashFile string, opts InstallOptions) error {
 	source := buildDiscoveredAgentSource(discovery, agent)
 	meta := NewMetaFromSource(source)
 	meta.Kind = "agent"
@@ -323,7 +323,7 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 	if checkFindsAgentFile(discovery, agent, meta.Source) {
 		meta.TreeHash = DiscoveredAgentBlobHash(discovery, agent)
 	}
-	return WriteMetaToStore(sourceDir, destFile, meta)
+	return opts.writeMeta(destFile, meta)
 }
 
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
@@ -412,12 +412,15 @@ func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentIn
 	if err := src.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create agents directory: %w", err)
 	}
+	if err := opts.metadataBatch.beginCopy(); err != nil {
+		return nil, err
+	}
 	if err := src.WriteFileAtomic(rel, written, 0o644); err != nil {
 		return nil, fmt.Errorf("failed to write agent %s: %w", agent.FileName, err)
 	}
 	// Hash the staged upstream file: after a merge the agent must still read
 	// as modified, or the next update would overwrite the local edits.
-	if err := writeDiscoveredAgentMetadata(discovery, agent, destFile, filepath.Join(tempDir, tempName), opts.SourceDir); err != nil {
+	if err := writeDiscoveredAgentMetadata(discovery, agent, destFile, filepath.Join(tempDir, tempName), opts); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to write metadata: %v", err))
 	}
 
@@ -824,7 +827,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
 		checkConflict := !opts.Force && !opts.DryRun
 		if checkConflict || opts.Update && discovery.Source.Type == SourceTypeLocalPath {
-			store := LoadMetadataOrNew(opts.SourceDir)
+			store := opts.readMetadata(opts.SourceDir, destPath)
 			key := filepath.Join(opts.Into, filepath.Base(destPath))
 			meta := store.GetByPath(key)
 			knownUpdate := opts.Update && meta != nil && isDiscoverySkillSource(meta, discovery.Source, skill.Path, opts.AuditProjectRoot) && meta.Group == opts.Into && !meta.Tracked && meta.EffectiveKind() == "skill"
@@ -876,6 +879,9 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 		workDest = filepath.Join(tempDir, "skill")
 	}
 
+	if err := opts.metadataBatch.beginCopy(); err != nil {
+		return nil, err
+	}
 	if err := copyDiscoveredSkill(discovery, skill, workDest); err != nil {
 		return nil, err
 	}
@@ -1011,13 +1017,11 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 			meta.setSkillFilter(filepath.Join(sourceRoot, fullSubdir), scoped, opts.ParseOptions)
 		}
 	}
-	if discovery.CommitHash != "" {
-		meta.Version = discovery.CommitHash
-	} else if hash, err := getGitCommit(sourceRoot); err == nil && discovery.Source.Type != SourceTypeArchive {
+	if hash := discovery.commitHash(); hash != "" {
 		meta.Version = hash
 	}
 	if fullSubdir != "" && discovery.Source.Type != SourceTypeArchive {
-		meta.TreeHash = getSubdirTreeHash(sourceRoot, fullSubdir)
+		meta.TreeHash = discovery.subdirTreeHash(fullSubdir)
 	}
 	if discovery.Source.Type == SourceTypeArchive && !ArchiveURLRecordable(fullSource) {
 		// A record without a source is not live, so reconcile drops it and any

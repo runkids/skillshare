@@ -443,11 +443,14 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	defer stop.unhold()
 	opts.beforeMetadataBatch = stop.hold
 	var writes []metadataWrite
+	var pendingBaseline *upstreamBaseline
 	opts.metadataQueue = &writes
 	start := len(result.InstalledSkills)
 	flush := func() {
-		if err := writeMetadataBatch(sourcePath, writes); err != nil {
+		if err := writeMetadataBatchWithBaseline(sourcePath, writes, pendingBaseline); err != nil {
 			stop.saveErr = err
+		} else if len(writes) > 0 {
+			pendingBaseline = nil
 		}
 		writes = nil
 		if names := result.InstalledSkills[start:]; len(names) > 0 {
@@ -496,6 +499,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			continue
 		}
 
+		var groupBaseline *upstreamBaseline
+		if !opts.DryRun && !opts.NoMetadata && discovery.Source != nil {
+			if paths, ok := discovery.upstreamPaths(); ok {
+				groupBaseline = &upstreamBaseline{
+					repoURL: discovery.Source.CloneURL,
+					branch:  discovery.Source.Branch,
+					paths:   paths,
+				}
+			}
+		}
+
 		var fallback []configSkillEntry
 		for _, e := range group.skills {
 			if stop.halt() {
@@ -524,10 +538,16 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				}
 			}
 
-			_, err := InstallFromDiscovery(discovery, skill, destPath, e.optsFor(opts))
+			skillOpts := e.optsFor(opts)
+			skillOpts.noBaseline = true
+			_, err := InstallFromDiscovery(discovery, skill, destPath, skillOpts)
 			if err != nil {
 				fail(displayName, err)
 				continue
+			}
+			if groupBaseline != nil {
+				pendingBaseline = groupBaseline
+				groupBaseline = nil
 			}
 
 			if opts.DryRun {
