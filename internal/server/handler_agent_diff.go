@@ -180,6 +180,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 	}
 	pruned := sync.PrunedAgentCopies(ac.Mode, targetDir, kept)
 	disabled := sync.DisabledAgentCheck(sourceDir)
+	manifest, _ := sync.ReadManifest(targetDir)
 	for name, fileType := range existing {
 		if _, ok := expected[name]; ok {
 			continue
@@ -201,7 +202,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 				continue
 			}
 			items = append(items, diffItem{Skill: name, Action: "prune", Reason: "orphan copy", Kind: kindAgent})
-		} else if !disabled(name) {
+		} else if !disabled(name) && (manifest == nil || manifest.SourceDirs[name] == "") {
 			items = append(items, diffItem{
 				Skill:  name,
 				Action: "local",

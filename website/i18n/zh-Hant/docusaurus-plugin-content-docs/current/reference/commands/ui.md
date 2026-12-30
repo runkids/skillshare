@@ -103,7 +103,7 @@ skillshare ui start --clear-cache
 | **Audit** | 對 skills 與 agents 進行安全掃描，依嚴重程度列出發現項目。[跟進的 source 連結](/docs/reference/targets/configuration#follow_source_links)無法讀取時，Skills / Agents 分頁旁會標出 **掃描不完整**，以免把部分掃描誤認為完整掃描；此時掃描完成後會顯示警告而不是一切正常，dashboard 的 **Needs attention** 中也會列出。**Rules** 分頁可依分類瀏覽每一項規則：關閉某項、變更其嚴重程度、對整個分類套用嚴重程度、選擇掃描設定檔（`default`、`strict`、`permissive`；選擇 `strict` 會把較寬鬆的阻擋門檻一併提高到 `HIGH`），或開啟編輯器自訂 `audit-rules.yaml` |
 | **Settings** | 分頁式：**General**（source 路徑、同步模式、更新檢查、[內建稽核規則](./audit-rules.md#builtin-rules)、稽核門檻、日誌保留筆數，以及清理 [plugin 舊副本](./plugin.md#prune-copies)）、**Appearance**（風格、模式、語言與自訂主題編輯器）、**Backup**（target 資料夾快照、`AGENTS.md` 這類檔案的較早版本，以及 MCP 設定備份；參見 [`backup`](./backup.md#dashboard)）、**Log**（操作歷史）、**Health**（與 [`doctor`](/docs/reference/commands/doctor) 相同的檢查）、**Extensions**（同步時的檔案轉換；**View files** 在頁面中以唯讀方式顯示 extensions 資料夾，**Open directory** 在檔案管理員中開啟它）、**Files**（直接編輯 `config.yaml`、`.skillignore` 與 `.agentignore`；有 `.skillignore.local` 或 `.agentignore.local` 時，因為它在該檔案之後套用、可以覆蓋它，編輯器會在上方顯示它的規則） |
 
-按側邊欄底部的指南針按鈕，會打開 **功能導覽**：依頁面分組的短片，說明 Skillshare 每個部分做什麼。選一部就會播放；下方的進度列可以暫停或跳到其他時間點，箭頭回到清單。開啟減少動態效果時，短片只切換畫面，不會移動。
+按側邊欄底部的指南針按鈕，會打開 **功能導覽**：給新手看的短片。最上面六支介紹 Skillshare 能幫你做什麼，例如一份設定給每個工具用、換電腦時把 skill 一起帶走；下面的操作說明依頁面分組。選一部就會播放；下方的進度列可以暫停或跳到其他時間點，箭頭回到清單。開啟減少動態效果時，短片只切換畫面，不會移動。
 
 還沒有內容的頁面，以及不容易想像的選項（例如追蹤 repo 或新增專案），會播放一次簡短的示範，按 **重播** 可以再看一次。設定頁的示範要等你換了同步模式才播放。開啟減少動態效果時，只顯示示範的最後畫面。
 

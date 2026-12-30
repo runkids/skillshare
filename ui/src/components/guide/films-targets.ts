@@ -4,10 +4,12 @@ import { button, holder, row, sheet, swap, type Meter, type Story } from './stor
 
 const SOURCE = 'settings.mode.demo.from';
 
-/** A tool is picked once; after a sync it has every skill. */
+/** A skill the tool has of its own */
+const own = skill('my-own', { end: 'guide.demo.own' });
+/** A tool is picked once; after a sync it has every skill, next to its own. */
 export const addTarget: Story = {
-  beats: [1000, 900, 500, 800, 500, 1900, 900, 500, 2300, 1400],
-  says: [0, 1, 5, 7],
+  beats: [1800, 900, 500, 800, 500, 900, 900, 500, 2300, 2300, 1300],
+  says: [0, 1, 6, 9],
   gap: 120,
   cols: [
     [
@@ -15,15 +17,15 @@ export const addTarget: Story = {
         'pick',
         'targets.addTarget',
         [
-          row('Codex', { tool: 'codex', words: true, control: { kind: 'radio' } }),
-          row('Cursor', { tool: 'cursor', words: true, control: { kind: 'radio', press: 2 } }),
+          row('Codex', { tool: 'codex', words: true, control: { kind: 'radio', press: 2 } }),
           row('Gemini', { tool: 'gemini', words: true, control: { kind: 'radio' } }),
+          row('OpenCode', { tool: 'opencode', words: true, control: { kind: 'radio' } }),
         ],
         { icon: Target, w: 250 },
       ),
       button('go', 'targets.addTarget', undefined, {
         next: [
-          { from: 2, name: 'targets.add.addNamed', who: 'cursor', press: 4 },
+          { from: 2, name: 'targets.add.addNamed', who: 'codex', press: 4 },
           ...thenSync(6, 7).next,
         ],
       }),
@@ -31,24 +33,26 @@ export const addTarget: Story = {
     [holder('src', SOURCE, [skill('code-review'), skill('pdf')], { w: 250 })],
     [
       sheet(
-        'cursor',
-        'Cursor',
-        [skill('code-review', { from: 8, wait: 0.5 }), skill('pdf', { from: 8, wait: 0.65 })],
-        { tool: 'cursor', from: 5, w: 250 },
+        'codex',
+        'Codex',
+        [
+          { ...own, lit: [9, 10] },
+          skill('code-review', { from: 8, wait: 0.5 }),
+          skill('pdf', { from: 8, wait: 0.65 }),
+        ],
+        { tool: 'codex', w: 270, from: 5 },
       ),
     ],
   ],
   links: [
-    { from: 'src.0', to: 'cursor.0', on: 8 },
-    { from: 'src.1', to: 'cursor.1', on: 8, wait: 0.15 },
+    { from: 'src.0', to: 'codex.1', on: 8 },
+    { from: 'src.1', to: 'codex.2', on: 8, wait: 0.15 },
   ],
   look: { 0: '' },
 };
 
 const was = { text: 'react', icon: Puzzle };
 const edited = { end: 'settings.mode.demo.edited', endTone: 'warn' as const };
-/** A skill the tool has of its own: there is no place for it once the whole folder is a link */
-const own = skill('my-own', { end: 'guide.demo.own' });
 /** Merge links each skill, copy makes copies, symlink links the folder; then the source changes. */
 export const syncMode: Story = {
   beats: [1500, 2300, 2300, 2300, 1100, 3000, 1400],
@@ -78,7 +82,7 @@ export const syncMode: Story = {
           skill('vue', { from: 2, wait: 1.05 }),
           own,
         ],
-        { tool: 'cursor', end: 'settings.mode.demo.copy', w: 300 },
+        { tool: 'gemini', end: 'settings.mode.demo.copy', w: 300 },
       ),
       sheet(
         'whole',
@@ -148,7 +152,7 @@ export const filter: Story = {
 /** The same skills under the names each choice gives them; the source stays as it is. */
 export const naming: Story = {
   beats: [1700, 2400, 900, 500, 700, 400, 700, 400, 2200, 900, 500, 700, 400, 700, 400, 2600, 1400],
-  says: [0, 1, 3, 10],
+  says: [0, 1, 3, 10, 16],
   gap: 90,
   cols: [
     [
@@ -364,16 +368,14 @@ export const collect: Story = {
       button('go', 'collectDialog.run.skill.one', 2, { count: 1, ...thenSync(4, 5) }),
     ],
     [holder('src', SOURCE, [skill('weekly-report', { from: 3, wait: 0.9 })], { w: 250 })],
-    ['codex', 'gemini'].map((id, i) =>
-      sheet(
-        id,
-        ['Codex', 'Gemini'][i],
-        [skill('weekly-report', { from: 6, wait: 0.5 + i * 0.15 })],
-        { tool: id, w: 240 },
-      ),
-    ),
+    [
+      sheet('codex', 'Codex', [skill('weekly-report', { from: 6, wait: 0.5 })], {
+        tool: 'codex',
+        w: 240,
+      }),
+    ],
   ],
-  links: ['codex', 'gemini'].map((to, i) => ({ from: 'src', to, on: 6, wait: i * 0.15 })),
+  links: [{ from: 'src', to: 'codex', on: 6 }],
   flies: [{ at: 3, from: 'claude.0', to: 'src.0', text: 'weekly-report', icon: Puzzle }],
   look: { 0: '' },
 };

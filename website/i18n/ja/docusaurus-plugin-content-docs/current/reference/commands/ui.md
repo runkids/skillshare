@@ -103,7 +103,7 @@ skillshare ui start --clear-cache
 | **Audit** | Skill と Agent のセキュリティスキャン。重大度別の検出結果を表示。[たどる source link](/docs/reference/targets/configuration#follow_source_links) を読み取れなかった場合は、Skills / Agents タブの横に **スキャン未完了** と表示され、部分的なスキャンが完全なスキャンと誤認されないようになる。このときスキャン後は問題なしではなく警告を表示し、ダッシュボードの **Needs attention** にも表示される。**Rules** タブでは、カテゴリごとにすべてのルールを閲覧できる: ルールをオフにする、重大度を変更する、カテゴリ全体に重大度を適用する、スキャンプロファイル（`default`、`strict`、`permissive`。`strict` を選ぶと、より緩いブロックしきい値も `HIGH` になる）を選ぶ、カスタム `audit-rules.yaml` のエディタを開く、のいずれかができる |
 | **Settings** | タブ分け: **General**（Source パス、sync モード、更新の確認、[組み込みの監査ルール](./audit-rules.md#builtin-rules)、監査のしきい値、ログの件数、[plugin の古いコピー](./plugin.md#prune-copies)の整理）、**Appearance**（スタイル、モード、言語、カスタムテーマエディタ）、**Backup**（Target フォルダのスナップショット、`AGENTS.md` などのファイルの以前のバージョン、MCP 設定のバックアップ。[`backup`](./backup.md#dashboard) を参照）、**Log**（操作履歴）、**Health**（[`doctor`](/docs/reference/commands/doctor) と同じチェック）、**Extensions**（sync 時のファイル変換。**View files** で extensions フォルダをページ内に読み取り専用で表示し、**Open directory** でファイルマネージャーで開く）、**Files**（`config.yaml`、`.skillignore`、`.agentignore` の直接編集。`.skillignore.local` または `.agentignore.local` がある場合は、ファイルの後に適用されて上書きできるため、エディタの上にそのルールを表示します） |
 
-サイドバー下部のコンパスボタンを押すと **使い方を見る** が開きます。Skillshare の各機能を見せる短いクリップが、ページごとに並んでいます。選ぶと再生され、下のバーで一時停止や場面の移動ができ、矢印で一覧に戻ります。動きを減らす設定がオンのときは、動かずに場面だけが切り替わります。
+サイドバー下部のコンパスボタンを押すと **使い方を見る** が開きます。はじめての人向けの短いクリップです。上の 6 本は、1 つの設定をすべてのツールで使う、新しいパソコンでも同じ skill を使うなど、Skillshare でできることを紹介します。その下には操作方法のクリップがページごとに並んでいます。選ぶと再生され、下のバーで一時停止や場面の移動ができ、矢印で一覧に戻ります。動きを減らす設定がオンのときは、動かずに場面だけが切り替わります。
 
 まだ何もないページと、repo の追跡や project の追加のように想像しにくい選択肢では、短い例が一度再生されます。**リプレイ** でもう一度再生できます。設定ページの例は、別の sync モードを選ぶまで再生されません。動きを減らす設定がオンのときは、例の最後だけが表示されます。
 

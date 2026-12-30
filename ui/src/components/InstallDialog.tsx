@@ -431,13 +431,13 @@ export default function InstallDialog({
     const warningLines: string[] = [];
     let threshold = '';
     let ok = 0;
-    for (const item of res.results) {
+    for (const [i, item] of res.results.entries()) {
       if (item.error && isAuditBlock(item.error)) {
         threshold = threshold || thresholdOf(item.error);
         findings.push(
           ...parseFindings(item.error.split('\n'), false).map((f) => ({ ...f, name: item.name })),
         );
-        const skill = opts.skills.find((s) => s.name === item.name);
+        const skill = opts.skills[i]; // one result per skill, in order; names can repeat
         if (skill) blockedItems.push(skill);
       } else if (item.action === 'skipped' || item.error?.startsWith('already exists')) {
         // Kept as installed. The server's hint is a CLI command; the dialog's own Force overwrite option does the same

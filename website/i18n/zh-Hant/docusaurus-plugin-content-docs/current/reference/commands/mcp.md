@@ -978,7 +978,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 並使用與 skills 相同的選取與更新規則。
 
 大多數 Agent 還不支援 Skills extension（見下方），所以 server 也提供兩個工具：
-`list_skills` 列出名稱、描述與 URI（`query` 可縮小範圍；一次回應最多列出 200 個），
+`list_skills` 列出名稱、描述與 URI（`query` 可縮小範圍，`group` 可依群組或 `skill://` URI 前綴篩選，`limit` 和 `offset` 可分頁並顯示符合的總數，預設每頁最多 200 筆），
 `read_skill` 讀取某個 skill 的 `SKILL.md` 或其他檔案，讀取 `SKILL.md` 時也會列出該
 skill 的其他檔案。任何會使用 MCP 工具的 Agent 都能這樣讀取 skills，包括透過會轉送工具的
 gateway。宣告支援 Skills extension 的 client 會原生載入 skills，不會收到這兩個工具，因此

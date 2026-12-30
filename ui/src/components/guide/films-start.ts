@@ -1,119 +1,79 @@
-import { FolderGit2, Globe, Puzzle, RefreshCw } from 'lucide-react';
-import { skill, syncButton } from './kit';
-import { holder, row, sheet, swap, type Story } from './story';
+import { Plug, Puzzle, RefreshCw } from 'lucide-react';
+import { plug, skill, syncButton } from './kit';
+import { holder, sheet, swap, type Story } from './story';
 
 const TOOLS = [
   ['claude', 'Claude'],
   ['codex', 'Codex'],
-  ['cursor', 'Cursor'],
 ] as const;
-/** What a skill is, why a copy in every tool is a nuisance, and one copy linked into all of them. */
+/** The same skill and MCP set up in every tool; then once in skillshare, for all of them. */
 export const how: Story = {
-  beats: [3000, 3600, 3200, 900, 500, 2800, 1300, 2300, 1400],
+  beats: [3000, 3000, 3000, 900, 500, 2800, 2600, 1400],
   says: [0, 1, 2, 3, 6],
-  gap: 200,
+  gap: 210,
   cols: [
     [
-      sheet(
-        'doc',
-        'code-review',
+      holder(
+        'src',
+        'skillshare',
         [
-          row('guide.demo.skill1', { words: true }),
           swap(
-            { text: 'guide.demo.skill2', words: true, until: 6 },
-            { text: 'guide.demo.skill3', words: true, from: 6, tone: 'new' },
+            { text: 'code-review', icon: Puzzle, from: 2, until: 6, wait: 0.9, end: 'Skill' },
+            {
+              text: 'code-review',
+              icon: Puzzle,
+              from: 6,
+              end: 'settings.mode.demo.edited',
+              endTone: 'new',
+            },
           ),
+          plug('github', { from: 2, wait: 1.05, end: 'MCP' }),
         ],
-        { icon: Puzzle, w: 290 },
+        { from: 2, w: 290 },
       ),
-      holder('src', 'settings.mode.demo.from', [skill('code-review', { from: 2, wait: 0.9 })], {
-        from: 2,
-        w: 290,
-      }),
       { ...syncButton(4), from: 2 },
     ],
-    TOOLS.map(([id, name], i) =>
-      sheet(
+    TOOLS.map(([id, name], i) => {
+      const first = i ? { from: 1, wait: i * 0.4 } : {};
+      return sheet(
         id,
         name,
         [
           swap(
+            { text: 'code-review', icon: Puzzle, end: 'Skill', until: 2, ...first },
+            { text: 'code-review', icon: Puzzle, from: 5, until: 6, wait: 0.5 + i * 0.12 },
             {
               text: 'code-review',
               icon: Puzzle,
-              from: 1,
-              until: 2,
-              wait: 0.9 + i * 0.35,
-              end: 'settings.mode.demo.copy',
-              endTone: 'warn',
-            },
-            { text: 'code-review', icon: Puzzle, from: 5, until: 7, wait: 0.5 + i * 0.12 },
-            {
-              text: 'code-review',
-              icon: Puzzle,
-              from: 7,
+              from: 6,
               end: 'settings.mode.demo.edited',
               endTone: 'new',
-              wait: i * 0.1,
+              wait: 0.5 + i * 0.1,
             },
           ),
+          swap(
+            { text: 'github', icon: Plug, end: 'MCP', until: 2, ...first },
+            { text: 'github', icon: Plug, from: 5, wait: 0.9 + i * 0.12 },
+          ),
         ],
-        { tool: id, w: 290, from: 1 },
-      ),
-    ),
+        { tool: id, w: 290, from: i ? 1 : 0 },
+      );
+    }),
   ],
-  links: TOOLS.map(([to], i) => ({ from: 'src', to, on: 5, wait: 0.2 + i * 0.12 })),
+  links: TOOLS.map(([id], i) => ({ from: 'src.0', to: `${id}.0`, on: 5, wait: 0.2 + i * 0.12 })),
   flies: [
-    ...TOOLS.map(([to], i) => ({
-      at: 1,
-      from: 'doc',
-      to: `${to}.0`,
-      text: 'code-review',
-      icon: Puzzle,
-      wait: i * 0.35,
+    { at: 2, from: 'claude.0', to: 'src.0', text: 'code-review', icon: Puzzle },
+    { at: 2, from: 'claude.1', to: 'src.1', text: 'github', icon: Plug, wait: 0.15 },
+    ...TOOLS.map(([id], i) => ({
+      at: 5,
+      from: 'src.1',
+      to: `${id}.1`,
+      text: 'github',
+      icon: Plug,
+      wait: i * 0.12,
     })),
-    { at: 2, from: 'doc', to: 'src.0', text: 'code-review', icon: Puzzle },
   ],
-  look: { 0: 'doc', 1: 'doc claude codex cursor', 2: '' },
-};
-
-/** What is global works in every folder; what a repo holds itself works only in there. */
-export const mode: Story = {
-  beats: [800, 2800, 1500, 2400, 1600],
-  says: [0, 2],
-  gap: 200,
-  cols: [
-    [
-      holder('g', 'app.global', [skill('pdf')], { icon: Globe }),
-      holder('p', 'my-app', [skill('deploy')], {
-        icon: FolderGit2,
-        inner: { name: '.skillshare', rows: 1 },
-        from: 2,
-      }),
-    ],
-    [
-      sheet(
-        'in',
-        'Claude',
-        [
-          skill('pdf', { from: 1, wait: 0.5 }),
-          skill('deploy', { from: 3, wait: 0.5, tone: 'new' }),
-        ],
-        { tool: 'claude', end: 'my-app', w: 290 },
-      ),
-      sheet('out', 'Claude', [skill('pdf', { from: 1, wait: 0.65 })], {
-        tool: 'claude',
-        end: 'blog',
-        w: 290,
-      }),
-    ],
-  ],
-  links: [
-    { from: 'g.0', to: 'in.0', on: 1 },
-    { from: 'g.0', to: 'out.0', on: 1, wait: 0.15 },
-    { from: 'p.0', to: 'in.1', on: 3 },
-  ],
-  look: { 0: '' },
+  look: { 0: 'claude', 1: 'claude codex', 2: '' },
 };
 
 /** Sync lists what it is about to do; the tools only change once it is pressed. */

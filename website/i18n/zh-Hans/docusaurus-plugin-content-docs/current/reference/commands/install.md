@@ -179,6 +179,8 @@ skillshare install anthropics/skills --all -p
 
 Glob 匹配不区分大小写：`"Core-*"` 会匹配 `core-auth`、`CORE-DB` 等。
 
+来源中有多个同名的 Skill 时，`-s` 会列出它们的路径，不会安装任何一个；请改为指定你要的路径，位于来源根目录的 Skill 用 `.`。如果名称刚好也是其中一个路径，例如顶层 `pdf/` 文件夹的 `pdf`，就会安装那一个。从 Git 来源安装时，`--all` 和 glob 模式会安装其中一个，并显示添加其他 Skill 的命令；使用 `--update` 或从 ZIP 安装时则会停止，不会安装。
+
 :::tip Shell glob 保护
 请始终为 glob 模式加上引号（`"core-*"`），以防止 shell 将 `*` 展开为当前目录下的文件名。
 :::

@@ -161,7 +161,7 @@ function Drawn({ item, step }: { item: Item; step: number }): ReactNode {
           {t(now.name, {
             ...(now.count !== undefined && { count: now.count }),
             ...(now.what && { items: countLabel(t, now.what, now.count!) }),
-            ...(now.who && { name: now.who }),
+            ...(now.who && { name: now.who, agent: now.who }),
           })}
         </div>
       );
