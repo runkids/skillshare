@@ -532,6 +532,7 @@
   "dashboard.pending": "{count} pendentes",
   "doctor.check.agents_source": "Fonte dos Agentes",
   "doctor.check.project_agents": "Agentes do projeto",
+  "doctor.check.hermes_project_skills": "Skills de projeto do Hermes",
   "doctor.check.backup": "Backups",
   "doctor.check.broken_symlinks": "Symlinks Quebrados",
   "doctor.check.bundled_references": "Referências do pacote",

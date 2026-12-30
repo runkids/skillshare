@@ -533,6 +533,7 @@
   "doctor.error.failedToLoad": "Gagal memuat pemeriksaan kesehatan: {error}",
   "doctor.check.agents_source": "Sumber Agen",
   "doctor.check.project_agents": "Agent proyek",
+  "doctor.check.hermes_project_skills": "Skills proyek Hermes",
   "doctor.check.backup": "Cadangan",
   "doctor.check.broken_symlinks": "Symlink Rusak",
   "doctor.check.bundled_references": "Referensi dalam paket",

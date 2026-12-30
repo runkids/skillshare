@@ -65,6 +65,7 @@ const CATEGORY: Record<string, DoctorCategory> = {
   agents_source: 'setup',
   agents_source_links: 'setup',
   project_agents: 'setup',
+  hermes_project_skills: 'targets',
   symlink_support: 'setup',
   git_status: 'setup',
   skillignore: 'setup',

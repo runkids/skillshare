@@ -545,6 +545,7 @@
   "doctor.filter.warning": "警告",
   "doctor.check.agents_source": "Agent 来源",
   "doctor.check.project_agents": "项目 Agent",
+  "doctor.check.hermes_project_skills": "Hermes 项目 Skill",
   "doctor.check.backup": "备份",
   "doctor.check.broken_symlinks": "失效符号链接",
   "doctor.check.bundled_references": "技能包内引用",

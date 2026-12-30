@@ -128,6 +128,7 @@ Version
 | Lockfile | プロジェクトモードのみ。マージコンフリクトの後など、`.skillshare/skills.lock.json` を読み取れない場合にだけエラーとして表示します。`--json` でのチェック名は `lockfile` |
 | Source logins | プロジェクトモードのみ。`config.yaml` または `.skillshare/skills.lock.json` のソース URL にログイン情報が含まれる場合にだけ表示します（v0.38.10 までのバージョンが書き込んだもの）。該当する項目を示す警告です。各ファイルの URL からログイン情報を取り除き、パスワードやトークンをコミット済みの場合は失効させてください。`--json` でのチェック名は `source_logins` |
 | Agents | プロジェクトモードのみ。問題がある場合にだけ表示します。`.skillshare/agents.lock.json` を読み取れない場合はエラー、`.skillshare/agents/.gitignore` に名前があるのに `config.yaml` にはない tracked agent repo がここにインストールされていない場合は警告です。`--json` でのチェック名は `project_agents` |
+| Hermes | `.hermes/skills` を使う `hermes` target がある project モードで、問題がある場合にだけ表示します。project フォルダに `.git` がない場合、Hermes の `skills.project_discovery` がオフの場合、または project が Hermes の `skills.trusted_project_dirs` に含まれていない場合は警告です。いずれの場合も、Hermes は同期された skill を 1 つも読み込みません。`--json` でのチェック名は `hermes_project_skills` |
 | Links | システムがシンボリックリンクを作成できること |
 | Git | [`git_root`](./commit.md#git-root-scope) が選ぶフォルダーのリポジトリの状態と remote の設定。`commit` と `push` が拒否する状態を警告します。`git_root` の値が無効な場合、リポジトリが別のフォルダーにある場合、ignore 対象でも submodule でもないサブフォルダーが独自の `.git` を持つ場合です |
 
@@ -224,6 +225,13 @@ JCode（`jcode`）も `~/.agents/skills`、project の `.agents/skills` と `.cl
 ```
 
 解決方法: そのファイルをコミットしないなら追跡をやめ（`git rm --cached`）、残すなら変更が `git status` に表示されることを受け入れてください。
+
+**`hermes_project_skills`** — project に skills が有効な `hermes` target がある場合に、project モードで実行されます。[Hermes](../targets/supported-targets.md#hermes) は `.git` があるフォルダからしか project の skills を読み込まず、そのフォルダが信頼されている必要もあるため、同期が `linked` と報告しても Hermes には何も渡らないことがあります。このチェックは Hermes のホームフォルダ（`HERMES_HOME` または `~/.hermes`）にある `config.yaml` を読み取ります。Hermes が何を読み込むかを判断できない場合は何も表示しません。該当するのは、そのフォルダがないかファイルを読み取れない場合、`default` 以外の Hermes プロファイルが有効な場合、`HERMES_HOME` を設定していない Windows の場合、target に独自の skills パスがある場合、そして project がホームフォルダそのものである場合です。
+
+```text
+! hermes: this project is not in skills.trusted_project_dirs of ~/.hermes/config.yaml, so Hermes does not load its skills
+  suggestion: Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).
+```
 
 ### バージョン
 

@@ -300,6 +300,12 @@ skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
 
+## Hermes
+
+Hermes Agent 0.20.3 and later loads a project's skills from `.hermes/skills` and `.agents/skills` in the folder that holds `.git`, and only after you trust that repository: run `hermes skills trust` in it once. Earlier releases read no project folder. Syncing files alone does not enable discovery, and `hermes skills list` says nothing about skills it skipped. `skillshare doctor -p` warns when the project is not a Git root or is not trusted in Hermes's default profile. See [Hermes's project-local skills documentation](https://hermesagent.com/docs/user-guide/features/skills).
+
+Because Hermes reads both folders, a project with the `hermes` and `universal` targets hands it every skill twice, and Hermes 1.1.2 then lists neither copy. `skillshare doctor -p` reports the overlap. Keep one of the two: run `skillshare target remove <name> -p` for the other, then delete the skills it left in that target's folder, because removing a target keeps its files. With only the `hermes` target, `sync -p` also clears skills that skillshare left in `.agents/skills`.
+
 ## JCode
 
 JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/skills` in a project, so overlap checks treat it that way. When these folders hold skills with the same name, JCode loads only one of them. skillshare does not follow `JCODE_HOME`, which JCode uses for sandboxed runs. It moves JCode's own folder to `$JCODE_HOME/skills` and the global folder above to `$JCODE_HOME/external/.agents/skills`; if you set it, give the `jcode` target an explicit skills path, and expect overlap checks for JCode to be wrong.

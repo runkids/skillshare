@@ -532,6 +532,7 @@
   "dashboard.pending": "{count} en attente",
   "doctor.check.agents_source": "Source des agents",
   "doctor.check.project_agents": "Agents du projet",
+  "doctor.check.hermes_project_skills": "Skills de projet Hermes",
   "doctor.check.backup": "Sauvegardes",
   "doctor.check.broken_symlinks": "Liens symboliques cassés",
   "doctor.check.bundled_references": "Références du paquet",
