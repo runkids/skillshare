@@ -1523,6 +1523,8 @@
   "install.url.install": "Instalar {items}",
   "install.url.onlySkills": "No se encontraron agents. skillshare solo busca una carpeta agents/ en el nivel superior del origen, así que estos son skills y aparecerán en la página Skills. Para agents de una subcarpeta, añade su ruta: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "No hay skills en este origen. Estos son agents y aparecerán en la página Agents.",
+  "install.url.sharedName": "Aquí hay varios skills llamados {names}. Elige el que quieras por su carpeta.",
+  "install.url.notInSource": "Este origen no tiene ningún skill llamado {names}, así que no se ha seleccionado nada para él.",
   "install.url.demo.to": "Tu carpeta de origen",
   "install.url.demo.new": "Nueva versión",
   "install.url.demo.again": "Descargar de nuevo",
