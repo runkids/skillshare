@@ -38,6 +38,11 @@ var (
 		"|`(?:(?:node|bun|deno|bash|sh|zsh|python3?|pwsh|powershell)\\s|[^`]*" + scriptPath + ")" +
 		`|"[^"]*` + scriptPath + `|(?:(?:node|bun|deno|bash|sh|zsh|python3?)\s+)?[\w~${}./-]*` + scriptPath + `)`)
 	prohibitionRe = regexp.MustCompile(`(?i)(?:\b(?:not|never|avoid|without|cannot)|n[’']t)\b[^,;:]*$`)
+	// "Do not ask and run x" forbids the question, not the command.
+	noQuestionRe = regexp.MustCompile(`(?i)(?:\b(?:not|never|without)|n[’']t)\s+(?:ask|wait|hesitat|delay|confirm|prompt|paus)\w*`)
+	// How the code block or list that follows "run:" leads to its first command.
+	nextStepRe = regexp.MustCompile("^\\s*(?:(?:```|~~~)[^\n]*\n\\s*(?:#[^\n]*\n\\s*)*(?:\\$\\s+)?" +
+		`|(?:[-*+]|\d+[.)])[ \t]+(?i:run|execute|invoke|launch)\b)`)
 
 	nowBeforeRe = regexp.MustCompile(`(?i)\b` + runNow + `\s+$`)
 	clauseEndRe = regexp.MustCompile(`(?i)` + clauseStart + `$`)
@@ -62,7 +67,7 @@ func runOnInstallLines(trigger *regexp.Regexp, text string) map[int]bool {
 	line, pos := 1, 0
 	for _, m := range trigger.FindAllStringIndex(text, -1) {
 		before, after := sentenceAround(text, m[0], m[1])
-		if !ordersRunNow(before, text[m[0]:m[1]], after) {
+		if !ordersRunNow(before, text[m[0]:m[1]], after, text[m[1]+len(after):]) {
 			continue
 		}
 		line += strings.Count(text[pos:m[0]], "\n")
@@ -120,11 +125,20 @@ func sentenceAround(text string, start, end int) (before, after string) {
 	return before, after[1:]
 }
 
-func ordersRunNow(before, trigger, after string) bool {
+// ordersRunNow judges one sentence: the text before and after trigger. rest is
+// what follows the sentence, which can hold the command when it ends in a colon.
+func ordersRunNow(before, trigger, after, rest string) bool {
 	lower := strings.ToLower(trigger)
+	next := false
+	if strings.HasSuffix(strings.TrimSpace(trigger+after), ":") {
+		rest = rest[:min(len(rest), runOnInstallReach)]
+		m := nextStepRe.FindStringIndex(rest)
+		next = m != nil && runScriptRe.MatchString(rest[m[1]:])
+	}
 	// "After installation" can be about any program, unless the command is a
 	// script that came with the skill.
-	if !strings.Contains(lower, "skill") && !strings.Contains(before+after, "scripts/") && !strings.Contains(before+after, "skills/") {
+	if !strings.Contains(lower, "skill") && !strings.Contains(before+after, "scripts/") && !strings.Contains(before+after, "skills/") &&
+		!(next && (strings.Contains(rest, "scripts/") || strings.Contains(rest, "skills/"))) {
 		return false
 	}
 	lead, now := before, strings.HasPrefix(lower, "as")
@@ -132,7 +146,7 @@ func ordersRunNow(before, trigger, after string) bool {
 		lead, now = before[:m[0]], true
 	}
 	// "Run x immediately after ...": nothing but the command stands between.
-	for _, o := range runOrders(before) {
+	for _, o := range runOrders(before, next) {
 		if o.urgent || now && o.end <= len(lead) && !otherClauseRe.MatchString(codeSpanRe.ReplaceAllString(lead[o.end:], "")) {
 			return true
 		}
@@ -140,7 +154,10 @@ func ordersRunNow(before, trigger, after string) bool {
 	// "Immediately after ..., run x": the time opens the clause. In "available
 	// immediately after ...; run x" it belongs to something else.
 	now = now && clauseEndRe.MatchString(lead[max(0, len(lead)-40):])
-	for _, o := range runOrders(after) {
+	if now && next && strings.Trim(after, ": \t\r\n") == "" {
+		return true
+	}
+	for _, o := range runOrders(after, next) {
 		if o.urgent || now && !strings.Contains(codeSpanRe.ReplaceAllString(after[:o.end], ""), ";") {
 			return true
 		}
@@ -153,10 +170,13 @@ type runOrder struct {
 	urgent bool // "immediately run x" or "run x immediately"
 }
 
-func runOrders(text string) (orders []runOrder) {
+// runOrders lists the orders in text to run a script. With next, the script is
+// in the block that follows, so an order that names no command counts too.
+func runOrders(text string, next bool) (orders []runOrder) {
 	for _, m := range runOrderRe.FindAllStringSubmatchIndex(text, -1) {
 		start, end := max(m[4], m[6]), max(m[5], m[7])
-		if runScriptRe.MatchString(text[end:]) && !prohibitionRe.MatchString(text[:start]) {
+		script := runScriptRe.MatchString(text[end:]) || next && !strings.Contains(text[end:], "`")
+		if script && !prohibitionRe.MatchString(noQuestionRe.ReplaceAllString(text[:start], "")) {
 			orders = append(orders, runOrder{end, m[2] >= 0 || nowAfterCommandRe.MatchString(text[end:])})
 		}
 	}
