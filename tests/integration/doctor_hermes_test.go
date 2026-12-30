@@ -89,6 +89,27 @@ func TestDoctor_HermesProjectSkills(t *testing.T) {
 	}
 }
 
+// In symlink mode .hermes/skills is itself a link to the source.
+func TestDoctor_HermesProjectSkills_SymlinkMode(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("hermes")
+	sb.WriteProjectConfig(root, "targets:\n  - name: hermes\n    skills:\n      mode: symlink\n")
+	sb.CreateProjectSkill(root, "review", map[string]string{"SKILL.md": "---\nname: review\ndescription: d\n---\n"})
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(filepath.Join(sb.Home, ".hermes", "config.yaml"), "skills: {}\n")
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	for _, c := range parseDoctorJSON(t, sb.RunCLIInDir(root, "doctor", "-p", "--json").Stdout).Checks {
+		if c.Name == "hermes_project_skills" {
+			return
+		}
+	}
+	t.Error("want a hermes_project_skills warning for an untrusted project")
+}
+
 // States where skillshare cannot tell what Hermes reads say nothing.
 func TestDoctor_HermesProjectSkills_SilentWhenUnknown(t *testing.T) {
 	cases := []struct {

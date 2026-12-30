@@ -31,7 +31,9 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 		return
 	}
 	root := sourcewalk.Canonical(projectRoot)
-	if sourcewalk.Canonical(target.SkillsConfig().Path) != filepath.Join(root, ".hermes", "skills") {
+	// The folder itself is a link to the source in symlink mode: compare its place.
+	path := target.SkillsConfig().Path
+	if filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path)) != filepath.Join(root, ".hermes", "skills") {
 		return
 	}
 	if home, err := os.UserHomeDir(); err != nil || sourcewalk.Canonical(home) == root {
@@ -62,8 +64,8 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 			return
 		}
 	}
-	path := filepath.Join(home, "config.yaml")
-	data, err := os.ReadFile(path)
+	hermesConfig := filepath.Join(home, "config.yaml")
+	data, err := os.ReadFile(hermesConfig)
 	if err != nil {
 		if _, homeErr := os.Stat(home); homeErr != nil || !os.IsNotExist(err) {
 			return // Hermes is not set up on this machine, or its config cannot be read.
@@ -81,7 +83,7 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 	}
 	// Hermes turns discovery off only for a YAML false; 0 and "false" keep it on.
 	if d := hermes.Skills.ProjectDiscovery; d.Tag == "!!bool" && !yamlTrue(d.Value) {
-		warn(fmt.Sprintf("skills.project_discovery is off in %s, so Hermes loads no project skills", shortenPath(path)),
+		warn(fmt.Sprintf("skills.project_discovery is off in %s, so Hermes loads no project skills", shortenPath(hermesConfig)),
 			"Remove that setting to let Hermes read this project's skills.")
 		return
 	}
@@ -101,7 +103,7 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 			return
 		}
 	}
-	warn(fmt.Sprintf("this project is not in skills.trusted_project_dirs of %s, so Hermes does not load its skills", shortenPath(path)),
+	warn(fmt.Sprintf("this project is not in skills.trusted_project_dirs of %s, so Hermes does not load its skills", shortenPath(hermesConfig)),
 		"Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).")
 }
 
