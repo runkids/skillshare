@@ -236,7 +236,7 @@ func TestSync_PruneAfterSymlinkModeKeepsSource(t *testing.T) {
 	symlinkOrSkip(t, source, target)
 	record := func() {
 		copies := loadCopyTracker(target)
-		copies.record("notes.md")
+		copies.record("notes.md", "")
 		if err := copies.save(); err != nil {
 			t.Fatal(err)
 		}

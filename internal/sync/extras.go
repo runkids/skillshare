@@ -310,9 +310,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			default:
 				// Regular file: idempotent if identical, otherwise needs --force.
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
-					copies.record(tgtRel)
+					copies.record(tgtRel, sourcePath)
 					copies.recordSource(tgtRel, srcFile)
-					copies.recordSourceDir(tgtRel, sourcePath)
 					result.Synced++
 					continue
 				}
@@ -338,9 +337,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: write target: %v", rel, wErr))
 			continue
 		}
-		copies.record(tgtRel)
+		copies.record(tgtRel, sourcePath)
 		copies.recordSource(tgtRel, srcFile)
-		copies.recordSourceDir(tgtRel, sourcePath)
 		result.Synced++
 	}
 
@@ -629,11 +627,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			// Outputs another extra's extension converted share this manifest,
 			// and this extra does not own them. Its own earlier outputs, from
 			// before it stopped using an extension, are pruned.
-			for key, dir := range copies.m.SourceDirs {
-				if dir != sourcePath {
-					sourceSet[filepath.FromSlash(key)] = true
-				}
-			}
+			copies.keepOtherExtraOutputs(sourceSet, sourcePath)
 			removed, err := copies.pruneOrphans(sourceSet, empty, dryRun)
 			if err != nil {
 				result.Errors = append(result.Errors, err.Error())
@@ -765,7 +759,7 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
-			copies.record(tgtRel)
+			copies.record(tgtRel, "")
 		}
 	}
 
