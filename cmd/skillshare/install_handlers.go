@@ -438,13 +438,13 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 
 		batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
-		if batchSummary.Err != nil {
-			return logSummary, batchSummary.Err
-		}
 		logSummary.InstalledSkills = append(logSummary.InstalledSkills, batchSummary.InstalledSkills...)
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
+		if batchSummary.Err != nil {
+			return logSummary, batchSummary.Err
+		}
 		agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 		return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
 	}
@@ -478,7 +478,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 }
 
 // askAndInstallSkills lets the user choose from skills, installs those, and adds
-// them to summary. It returns nil when nothing was chosen.
+// them to summary. It returns nil when nothing was chosen, and both the skills
+// and an error when the batch stopped early.
 func askAndInstallSkills(skills []install.SkillInfo, discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) (*installBatchSummary, error) {
 	fmt.Println()
 
@@ -495,19 +496,19 @@ func askAndInstallSkills(skills []install.SkillInfo, discovery *install.Discover
 	}
 
 	batch := installSelectedSkills(selected, discovery, cfg, opts)
-	if batch.Err != nil {
-		return nil, batch.Err
-	}
 	summary.InstalledSkills = append(summary.InstalledSkills, batch.InstalledSkills...)
 	summary.FailedSkills = append(summary.FailedSkills, batch.FailedSkills...)
 	summary.SkippedSkills = append(summary.SkippedSkills, batch.SkippedSkills...)
 	summary.SkillCount = len(summary.InstalledSkills)
-	return &batch, nil
+	return &batch, batch.Err
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
 	if !opts.Update && source.Type != install.SourceTypeArchive {
 		return nil
+	}
+	if len(skills) > 1 {
+		opts = install.NewMetadataBatch(cfg.EffectiveSkillsSource(), install.MetadataBatchOptions{}).ReadOnlyOptions(opts)
 	}
 	names := make(map[string]bool)
 	for i := range skills {
@@ -559,9 +560,21 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		}
 	}
 
+	saved := 0
+	batch := newMetadataBatch(cfg.EffectiveSkillsSource(), install.MetadataBatchOptions{
+		CatchSignals: !opts.DryRun,
+		OnFlush:      func() { saved = len(results) },
+		Discovery:    discovery,
+	})
+	defer func() { _ = batch.Close() }()
+	batchOpts := batch.InstallOptions(opts)
+
 	// Skills of one source can share a name; the second must not replace the first.
 	installedFrom := make(map[string]string, len(selected))
 	for i, skill := range selected {
+		if batch.Halted() {
+			break
+		}
 		if installSpinner != nil {
 			installSpinner.NextStep(fmt.Sprintf("Installing %s...", skill.Name))
 			if i == 0 {
@@ -577,7 +590,7 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		// skills (Path=".") get only their SKILL.md copied (handled in
 		// install_apply.go), so no nesting is needed.
 		destPath := destWithInto(cfg.EffectiveSkillsSource(), opts, skill.Name)
-		skillOpts := opts
+		skillOpts := batchOpts
 
 		var installResult *install.InstallResult
 		var err error
@@ -614,6 +627,23 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 		if progressBar != nil {
 			progressBar.Increment()
 		}
+		_ = batch.FlushIfFull()
+	}
+
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Preserve earlier flushes, skipped items and individual errors.
+		for i := saved; i < len(results); i++ {
+			if results[i].success {
+				results[i].success = false
+				results[i].message = batchErr.Error()
+				results[i].err = batchErr
+			}
+		}
+		err := install.NotAttempted(batchErr)
+		for _, skill := range selected[len(results):] {
+			results = append(results, skillInstallResult{skill: skill, message: err.Error(), err: err})
+		}
 	}
 
 	if progressBar != nil {
@@ -627,6 +657,7 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 	summary := installBatchSummary{
 		InstalledSkills: make([]string, 0, len(results)),
 		FailedSkills:    make([]string, 0, len(results)),
+		Err:             batchErr,
 	}
 	for _, r := range results {
 		switch {
@@ -667,6 +698,23 @@ func repoLabelFromSource(source *install.Source) string {
 	return norm
 }
 
+// newMetadataBatch is replaced in tests.
+var newMetadataBatch = install.NewMetadataBatch
+
+// printNotAttempted lists the items a stopped batch never started. There can be
+// hundreds, so only the first ones are named; --json names them all.
+func printNotAttempted(names []string, kind string) {
+	const limit = 10
+	if len(names) == 0 {
+		return
+	}
+	list := strings.Join(names[:min(limit, len(names))], ", ")
+	if len(names) > limit {
+		list += fmt.Sprintf(", +%d more", len(names)-limit)
+	}
+	ui.Warning("%s not attempted: %s", plural(len(names), kind), list)
+}
+
 // displayInstallResults shows the final install results.
 // repoLabel is used in the Skipped section header (e.g. "owner/repo").
 func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, auditVerbose bool, repoLabel string) {
@@ -697,7 +745,12 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 	// Show failures first with details
 	if failed > 0 {
 		var blockedFailures, otherFailures []skillInstallResult
+		var notAttempted []string
 		for _, r := range failures {
+			if errors.Is(r.err, install.ErrNotAttempted) {
+				notAttempted = append(notAttempted, r.skill.Name)
+				continue
+			}
 			if r.err != nil && errors.Is(r.err, audit.ErrBlocked) {
 				blockedFailures = append(blockedFailures, r)
 				continue
@@ -747,6 +800,7 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 			}
 			ui.StepFail(r.skill.Name, msg)
 		}
+		printNotAttempted(notAttempted, "skill")
 	}
 
 	// Show skipped (same-repo) — grouped by directory with repo label
@@ -1302,6 +1356,9 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 		logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 		logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 		logSummary.SkillCount = len(logSummary.InstalledSkills)
+		if batchSummary.Err != nil {
+			return logSummary, batchSummary.Err
+		}
 		return logSummary, agentsFailedError(batchSummary.Failures)
 	}
 
@@ -1328,6 +1385,9 @@ func handleAgentInstall(discovery *install.DiscoveryResult, agentsDir string, op
 	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
 	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
 	logSummary.SkillCount = len(logSummary.InstalledSkills)
+	if batchSummary.Err != nil {
+		return logSummary, batchSummary.Err
+	}
 	return logSummary, agentsFailedError(batchSummary.Failures)
 }
 
@@ -1360,12 +1420,34 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	if err != nil {
 		return err
 	}
+	var pending []string
+	saved := func() {
+		for _, name := range pending {
+			ui.StepDone(name, "installed")
+		}
+		summary.InstalledSkills = append(summary.InstalledSkills, pending...)
+		pending = nil
+	}
+	batch := newMetadataBatch(agentOpts.SourceDir, install.MetadataBatchOptions{
+		CatchSignals: !opts.DryRun,
+		OnFlush:      saved,
+	})
+	defer func() { _ = batch.Close() }()
+	agentOpts = batch.InstallOptions(agentOpts)
 	ui.Section("Agents")
 	var failures []install.SkillFailure
+	attempted := 0
 	for _, agent := range selected {
+		if batch.Halted() {
+			break
+		}
 		spinner := ui.StartSpinner(fmt.Sprintf("Installing agent %s...", agent.Name))
 		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, agentOpts)
 		spinner.Stop()
+		if errors.Is(err, install.ErrNotAttempted) {
+			break // the batch stopped during its audit
+		}
+		attempted++
 		switch {
 		case err != nil:
 			ui.StepFail(agent.Name, err.Error())
@@ -1378,10 +1460,24 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 			summary.planAgents(discovery.Source, []install.AgentInfo{agent})
 			ui.Row(ui.MarkNone, agent.Name, "would install", ui.RowWidth(agent.Name))
 		default:
-			ui.StepDone(agent.Name, "installed")
-			summary.InstalledSkills = append(summary.InstalledSkills, agent.Name)
+			pending = append(pending, agent.Name)
+			_ = batch.FlushIfFull()
 		}
 	}
+	if err := batch.Close(); err != nil {
+		for _, name := range pending {
+			ui.StepFail(name, err.Error())
+			summary.FailedSkills = append(summary.FailedSkills, name)
+		}
+		var left []string
+		for _, agent := range selected[attempted:] {
+			left = append(left, agent.Name)
+		}
+		printNotAttempted(left, "agent")
+		summary.FailedSkills = append(summary.FailedSkills, left...)
+		return errors.Join(agentsFailedError(failures), err)
+	}
+	saved()
 	return agentsFailedError(failures)
 }
 
@@ -1406,7 +1502,22 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 		installSpinner = ui.StartSpinnerWithSteps("Installing...", len(selected))
 	}
 
+	agentsRoot := opts.SourceDir
+	if agentsRoot == "" && opts.Into == "" {
+		agentsRoot = agentsDir
+	}
+	saved := 0
+	batch := newMetadataBatch(agentsRoot, install.MetadataBatchOptions{
+		CatchSignals: !opts.DryRun,
+		OnFlush:      func() { saved = len(results) },
+	})
+	defer func() { _ = batch.Close() }()
+	batchOpts := batch.InstallOptions(opts)
+
 	for i, agent := range selected {
+		if batch.Halted() {
+			break
+		}
 		if installSpinner != nil {
 			installSpinner.NextStep(fmt.Sprintf("Installing %s...", agent.Name))
 			if i == 0 {
@@ -1417,7 +1528,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 			progressBar.UpdateTitle(fmt.Sprintf("Installing %s", agent.Name))
 		}
 
-		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, opts)
+		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, batchOpts)
 		if err != nil {
 			results = append(results, agentInstallResult{agent: agent, message: err.Error(), err: err})
 		} else if result.Action == "skipped" {
@@ -1429,6 +1540,23 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 		if progressBar != nil {
 			progressBar.Increment()
 		}
+		_ = batch.FlushIfFull()
+	}
+
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Preserve earlier flushes, skipped items and individual errors.
+		for i := saved; i < len(results); i++ {
+			if results[i].success {
+				results[i].success = false
+				results[i].message = batchErr.Error()
+				results[i].err = batchErr
+			}
+		}
+		err := install.NotAttempted(batchErr)
+		for _, agent := range selected[len(results):] {
+			results = append(results, agentInstallResult{agent: agent, message: err.Error(), err: err})
+		}
 	}
 
 	if progressBar != nil {
@@ -1437,7 +1565,7 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 
 	displayAgentInstallResults(results, installSpinner)
 
-	summary := installBatchSummary{}
+	summary := installBatchSummary{Err: batchErr}
 	for _, r := range results {
 		if r.success {
 			summary.InstalledSkills = append(summary.InstalledSkills, r.agent.Name)
@@ -1473,11 +1601,16 @@ func displayAgentInstallResults(results []agentInstallResult, spinner *ui.Spinne
 
 	if failed > 0 {
 		ui.SectionLabel("Failed")
+		var notAttempted []string
 		for _, r := range results {
-			if !r.success && !r.skipped {
+			switch {
+			case errors.Is(r.err, install.ErrNotAttempted):
+				notAttempted = append(notAttempted, r.agent.Name)
+			case !r.success && !r.skipped:
 				ui.StepFail(r.agent.Name, r.message)
 			}
 		}
+		printNotAttempted(notAttempted, "agent")
 	}
 	if skippedCount > 0 {
 		ui.SectionLabel("Skipped")

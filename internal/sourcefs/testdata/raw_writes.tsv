@@ -215,12 +215,10 @@ internal/install/install.go	<package>	os.RemoveAll	<ref>	source-unmigrated
 internal/install/install_apply.go	copyDiscoveredSkill	os.MkdirAll	dest	source-unmigrated
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installAgentFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
-internal/install/install_apply.go	installFromDiscoveryInternal	os.MkdirTemp	""	tmp
-internal/install/install_apply.go	installFromDiscoveryInternal	os.RemoveAll	tempDir	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.MkdirTemp	""	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
 internal/install/install_apply.go	installFromGitSubdir	os.RemoveAll	tempRepoPath	tmp
-internal/install/install_apply.go	installFromLocal	os.MkdirAll	destPath	source-unmigrated
+internal/install/install_apply.go	installFromLocal	os.MkdirAll	place.work	tmp
 internal/install/install_audit.go	cleanEmptyInstallParents	os.Remove	dir	agents
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.MkdirTemp	""	tmp
 internal/install/install_discovery.go	discoverFromGitSubdirWithProgressImpl	os.RemoveAll	repoPath	tmp
@@ -255,6 +253,8 @@ internal/install/metadata.go	(*MetadataStore).Save	os.Rename	tmpName, target	sou
 internal/install/metadata_migrate.go	cleanupOldRegistry	os.Remove	filepath.Join(dir, "registry.yaml")	source-unmigrated
 internal/install/metadata_migrate.go	walkAgentSidecars	os.Remove	sidecarPath	agents
 internal/install/metadata_migrate.go	walkSkillDir	os.Remove	sidecarPath	source-unmigrated
+internal/install/placement.go	newPlacement	os.MkdirTemp	""	tmp
+internal/install/placement_unix.go	inheritGroup	os.Chmod	temp	tmp
 internal/install/upstream_changes.go	UpstreamChanges	os.RemoveAll	newTmp	tmp
 internal/install/upstream_changes.go	UpstreamChanges	os.RemoveAll	oldTmp	tmp
 internal/instructions/convert.go	Apply	os.Remove	c.Path	plugin

@@ -4,6 +4,7 @@ import (
 	"log"
 	"maps"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -52,11 +53,12 @@ func (c serverInstallContext) CNBHosts() []string    { return c.s.parseOpts().CN
 func (c serverInstallContext) GiteaHosts() []string  { return c.s.parseOpts().GiteaHosts }
 
 type configEntryInfo struct {
-	Kind    string `json:"kind"` // "skill" or "agent"
-	Name    string `json:"name"`
-	Source  string `json:"source"`
-	Tracked bool   `json:"tracked"`
-	Branch  string `json:"branch,omitempty"`
+	Kind       string `json:"kind"` // "skill" or "agent"
+	Name       string `json:"name"`
+	Source     string `json:"source"`
+	Tracked    bool   `json:"tracked"`
+	Branch     string `json:"branch,omitempty"`
+	MissingGit bool   `json:"missingGit,omitempty"`
 }
 
 // handleMissingConfigEntries lists config entries that are not on disk, so the
@@ -64,7 +66,9 @@ type configEntryInfo struct {
 // Agents pages each show their own kind.
 func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
-	missing := install.MissingFromConfig(serverInstallContext{s})
+	ctx := serverInstallContext{s}
+	source := ctx.SourcePath()
+	missing := install.MissingFromConfig(ctx)
 	agents, err := s.recordedAgents()
 	s.mu.RUnlock()
 	if err != nil {
@@ -72,7 +76,10 @@ func (s *Server) handleMissingConfigEntries(w http.ResponseWriter, r *http.Reque
 	}
 	entries := make([]configEntryInfo, 0, len(missing))
 	for _, m := range missing {
-		entries = append(entries, configEntryInfo{Kind: "skill", Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch})
+		entries = append(entries, configEntryInfo{
+			Kind: "skill", Name: m.FullName(), Source: m.Source, Tracked: m.Tracked, Branch: m.Branch,
+			MissingGit: m.Tracked && install.CanRestoreGit(filepath.Join(source, m.FullName())),
+		})
 	}
 	for _, a := range agents {
 		if !a.Present && a.MovedTo == "" {
@@ -204,6 +211,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 		Quiet:          true,
 		AuditThreshold: s.auditThreshold(),
 		SourceFollow:   s.skillsWalk().Follow,
+		StopBatch:      s.stopping.Load,
 	}
 	if s.IsProjectMode() {
 		// The dashboard's config-install action follows project lock advances,
@@ -264,6 +272,7 @@ func (s *Server) handleInstallFromConfig(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, map[string]any{
 		"installed":           result.Installed,
 		"installedRepos":      result.InstalledRepos,
+		"restoredRepos":       result.RestoredRepos,
 		"installedRepoSkills": result.InstalledRepoSkills,
 		"skipped":             result.Skipped,
 		"moved":               len(result.MovedSkills),

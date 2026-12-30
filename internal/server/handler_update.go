@@ -228,9 +228,6 @@ func (s *Server) updateSingleByKind(name, kind string, force, skipAudit, merge b
 	// tracked state, so checkouts go to the tracked-repo update. A tracked repo
 	// whose checkout is gone is not reinstalled, nor matched by basename.
 	if entry := s.skillsStore.GetByPath(name); entry != nil && entry.Source != "" && !install.IsTrackedCheckout(skillPath) {
-		if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) {
-			return updateResultItem{Name: name, Action: "error", Message: fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name)}
-		}
 		return s.updateRegularSkill(name, skillPath, force, skipAudit, merge, walk.Follow)
 	}
 
@@ -515,6 +512,30 @@ func (s *Server) updateRegularSkill(name, skillPath string, force, skipAudit, me
 	return s.reinstallRegularSkill(name, skillPath, "", merge, opts)
 }
 
+// reinstallRefusal says why name must not be reinstalled from its record, or
+// returns nil when it may be.
+func (s *Server) reinstallRefusal(name, skillPath string, entry *install.MetadataEntry) *updateResultItem {
+	refuse := func(message string) *updateResultItem {
+		return &updateResultItem{Name: name, Action: "error", Message: message}
+	}
+	// A reinstall would replace a tracked repo's folder, local edits included.
+	if entry.Tracked && utils.IsTrackedRepoDir(filepath.Base(name)) && !install.IsTrackedCheckout(skillPath) {
+		if install.CanRestoreGit(skillPath) {
+			scope := "-g"
+			if s.IsProjectMode() {
+				scope = "-p"
+			}
+			return refuse(fmt.Sprintf("tracked repo '%s': %s; run 'skillshare install %s' to restore it", name, install.MissingGitReason, scope))
+		}
+		return refuse(fmt.Sprintf("tracked repo '%s' is declared in metadata but missing on disk", name))
+	}
+	// A reinstall would drop the bundle ownership; the bundle updates its skills.
+	if bErr := install.BundleSkillError(name, entry); bErr != nil {
+		return refuse(bErr.Error())
+	}
+	return nil
+}
+
 // reinstallRegularSkill reinstalls a skill from its recorded source, from
 // branch when set and from the recorded branch otherwise.
 func (s *Server) reinstallRegularSkill(name, skillPath, branch string, merge bool, opts install.InstallOptions) updateResultItem {
@@ -525,9 +546,8 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, merge boo
 	if entry == nil {
 		return updateResultItem{Name: name, Action: "error", Message: "no metadata found"}
 	}
-	// A reinstall would drop the bundle ownership; the bundle updates its skills.
-	if bErr := install.BundleSkillError(name, entry); bErr != nil {
-		return updateResultItem{Name: name, Action: "error", Message: bErr.Error()}
+	if refusal := s.reinstallRefusal(name, skillPath, entry); refusal != nil {
+		return *refusal
 	}
 	modified := !opts.Reinstall && entry.LocallyModified(skillPath, opts.SourceFollow)
 	if modified && entry.IsLocalSource() {
@@ -585,6 +605,10 @@ func (s *Server) updateAll(force, skipAudit, merge bool) []updateResultItem {
 	repos, err := install.GetTrackedRepos(s.cfg.EffectiveSkillsSource(), walk)
 	if err == nil {
 		for _, repo := range repos {
+			if s.stopping.Load() {
+				results = append(results, notAttempted(repo))
+				continue
+			}
 			repoPath := filepath.Join(s.cfg.EffectiveSkillsSource(), repo)
 			results = append(results, s.updateTrackedRepo(repo, repoPath, s.cfg.EffectiveSkillsSource(), force, skipAudit, walk.Follow))
 		}
@@ -602,6 +626,11 @@ func (s *Server) updateAll(force, skipAudit, merge bool) []updateResultItem {
 	}
 
 	return results
+}
+
+// notAttempted reports an item left out because the server is stopping.
+func notAttempted(name string) updateResultItem {
+	return updateResultItem{Name: name, Action: "error", Message: install.NotAttempted(install.ErrStopping).Error()}
 }
 
 // skillUpdateOpts returns the install options every regular-skill update uses.
@@ -643,6 +672,9 @@ func (s *Server) newSkillBatch(names []string, force, skipAudit, merge bool, fol
 
 // alone updates one skill without the fetch its repository's other skills share.
 func (b *skillBatch) alone(name, skillPath string) updateResultItem {
+	if b.s.stopping.Load() {
+		return notAttempted(name)
+	}
 	opts := b.s.skillUpdateOpts(b.force, b.skipAudit)
 	opts.SourceFollow = b.follow
 	opts.UpdateAll = b.all
@@ -663,6 +695,9 @@ func (b *skillBatch) update(name string) updateResultItem {
 	if entry == nil || entry.RepoURL == "" {
 		skillPath := filepath.Join(b.s.cfg.EffectiveSkillsSource(), name)
 		return b.alone(name, skillPath)
+	}
+	if b.s.stopping.Load() {
+		return notAttempted(name) // without the fetch
 	}
 	b.updateRepo(entry.RepoURL, entry.Branch)
 	return b.done[name]
@@ -723,11 +758,12 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 
 	opts := s.skillUpdateOpts(b.force, b.skipAudit)
 	opts.SourceFollow = b.follow
+	opts.StopBatch = s.stopping.Load
 	res, err := install.UpdateSkillsFromRepo(repoURL, branch, targets, opts)
 	for subdir, name := range owners {
 		item := updateResultItem{Name: name}
 		switch {
-		case err != nil:
+		case err != nil && res == nil:
 			item.Action, item.Message = "error", err.Error()
 		case res.Errors[subdir] != nil:
 			item.Action, item.Message = "error", res.Errors[subdir].Error()
@@ -744,7 +780,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 		}
 		b.done[name] = item
 	}
-	if err != nil || s.reloadSkillsStore() != nil {
+	if res == nil || s.reloadSkillsStore() != nil {
 		return
 	}
 	// The shared fetch records each source in the repository's canonical

@@ -249,7 +249,7 @@ skillshare install -p    # Cài đặt skill từ xa và agent trong cấu hình
 skillshare sync
 ```
 
-Skill có `tracked: true` được sao chép với đầy đủ lịch sử git (giống `--track`), để `skillshare update` hoạt động đúng. Skill đã có trên đĩa sẽ bị bỏ qua trừ khi một ghim lock của dự án đã thay đổi. Ngay cả khi đó, skill bạn đã chỉnh sửa, repo có commit của riêng bạn, và thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết, chỉ bị thay thế bằng `--force`; xem [Lockfile](/docs/understand/project-skills#lockfile). Trong một dự án, skill mà đồng đội đã di chuyển trong cấu hình [cũng di chuyển trên máy của bạn](/docs/understand/project-skills#teammate-moves) thay vì được cài đặt lại. Đây là lệnh khôi phục cần chạy sau lần sao chép mới khi các thư mục tracked repo đã bị gitignore và thiếu cục bộ. Với `--json`, các bản sao hiện có bị bỏ qua ngay cả khi lock dự án trỏ tới commit khác; thêm `--force` để đi theo ghim đó. Skill đã di chuyển được liệt kê trong `moved`, và mỗi skill cũng nằm trong `skills`, `skipped` hoặc `failed`; `warnings` cho biết khi việc di chuyển thay đổi việc skill có được bật hay không.
+Skill có `tracked: true` được sao chép với đầy đủ lịch sử git (giống `--track`), để `skillshare update` hoạt động đúng. Skill đã có trên đĩa sẽ bị bỏ qua trừ khi phiên bản ghim của dự án đã thay đổi hoặc thư mục tracked repo [thiếu `.git`](/docs/understand/tracked-repositories#files-without-git). Ngay cả khi đó, skill bạn đã chỉnh sửa, repo có commit của riêng bạn, và thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết, chỉ bị thay thế bằng `--force`; xem [Lockfile](/docs/understand/project-skills#lockfile). Trong một dự án, skill mà đồng đội đã di chuyển trong cấu hình [cũng di chuyển trên máy của bạn](/docs/understand/project-skills#teammate-moves) thay vì được cài đặt lại. Đây là lệnh khôi phục cần chạy sau lần sao chép mới khi các thư mục tracked repo đã bị gitignore và thiếu cục bộ. Với `--json`, các bản sao hiện có bị bỏ qua ngay cả khi lock dự án trỏ tới commit khác; thêm `--force` để đi theo ghim đó. Skill đã di chuyển được liệt kê trong `moved`, và mỗi skill cũng nằm trong `skills`, `skipped` hoặc `failed`; `warnings` cho biết khi việc di chuyển thay đổi việc skill có được bật hay không.
 
 ### Agent đã ghi {#recorded-agents}
 
@@ -276,7 +276,7 @@ Với `-p`, `--frozen` biến cài đặt không đối số thành kiểm tra �
 - không có mục lock, hoặc mục của nó được tạo cho source khác;
 - có mục không có SHA commit đầy đủ, vì vậy không thể xác minh;
 - được cài đặt ở commit khác. `--frozen` không bao giờ di chuyển bản sao đã cài đặt, vì vậy hãy chạy `skillshare install -p` để đưa nó tới commit đã khóa;
-- có tên của thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết. Đổi tên thư mục, hoặc thay thế nó bằng `skillshare install -p --force`;
+- có tên của thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết. Đổi tên thư mục, hoặc thay thế nó bằng `skillshare install -p --force`. Khi tracked repo thiếu `.git`, `install -p` so sánh các tệp với commit đã ghim ngay cả khi thiếu `.metadata.json`. Nếu khớp, lệnh chỉ khôi phục `.git`. Nếu khác, lệnh giữ nguyên thư mục kể cả khi có `--force`.
 - có thay đổi cục bộ: file khác với `tree_hash` đã khóa hoặc với những gì đã cài đặt, hoặc thay đổi chưa commit trong bản sao tracked repo.
 
 Lock không đáng tin cậy sẽ thất bại trước khi bất cứ thứ gì được cài đặt. Chỉ các skill còn thiếu mới được cài đặt tại commit đã khóa của chúng, với audit như thường lệ, vì vậy bản sao CI mới sẽ đạt. Skill có source đường dẫn cục bộ không bị khóa và được hiển thị như vậy. Nếu một skill không thể cài đặt, lệnh cũng thoát 1 và báo cáo nó riêng khỏi các không khớp lock.
@@ -424,7 +424,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
+Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Khi một lần cài đặt từ source bị gián đoạn hoặc không lưu được bản ghi, `failed` cũng liệt kê các skill chưa được xử lý, và lệnh thoát khác 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
 
 ```json
 {
@@ -495,6 +495,10 @@ skillshare install owner/repo-b --name my-skill
 Chạy lại lệnh của chính bạn với `--force` được thêm vào, và giữ các tùy chọn khác của nó, chẳng hạn `--name` và `--into`. `--force` áp dụng cho mọi thứ lệnh chọn, và chấp nhận phát hiện audit của chúng, vì vậy để chỉ thay thế một số skill, hãy dùng `--skill` thay cho `--all` hoặc `--yes`. `--json` cũng chọn mọi thứ trừ khi bạn nêu tên chúng. Với `--track`, nó luôn thay thế toàn bộ repo.
 
 Nếu tên thuộc về thư mục nhóm các skill khác, `--force` xóa thư mục đó cùng mọi skill trong đó, vì vậy thay vào đó hãy cài đặt dưới tên khác (`--name`) hoặc vào thư mục khác (`--into`).
+
+### Thư mục không có bản ghi cài đặt {#folder-without-an-install-record}
+
+Một thư mục có thể thiếu bản ghi cài đặt, ví dụ khi ổ đĩa đầy trong lúc lưu bản ghi. Hãy chạy lại đúng lệnh cài đặt đó: nếu thư mục chứa chính xác skill bạn đang cài, chỉ bản ghi được thêm vào và thư mục giữ nguyên. Nếu có bất kỳ khác biệt nào, trừ các tệp do hệ thống thêm vào như `.DS_Store`, thư mục được giữ lại và lệnh cài đặt báo rằng nó đã tồn tại.
 
 ## Tình huống phổ biến {#common-scenarios}
 

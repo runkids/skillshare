@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -108,6 +107,9 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 	return opts
 }
 
+// updateSkillsFromRepo is replaced in tests.
+var updateSkillsFromRepo = install.UpdateSkillsFromRepo
+
 // executeBatchUpdate runs the 3-phase batch update loop shared by global and
 // project modes. Returns combined updateResult and any security error.
 func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...updateJSONItem) (updateResult, error) {
@@ -154,6 +156,12 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		item := updateJSONItem{Name: name, Type: kind, Status: "failed", Error: err.Error()}
 		result.record(item)
 		failedEntries = append(failedEntries, batchBlockedEntry{name: item.Name, errMsg: item.Error})
+	}
+
+	var notAttempted []string
+	recordNotAttempted := func(name string, err error) {
+		result.record(updateJSONItem{Name: name, Type: "skill", Status: "failed", Error: err.Error()})
+		notAttempted = append(notAttempted, name)
 	}
 
 	// Group skills by RepoURL to optimize updates
@@ -214,10 +222,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
 		// Tracked repo declared in metadata but clone dir is absent (issue #212):
 		// surface it instead of silently skipping (mirrors the single-target path).
-		if _, statErr := os.Stat(t.path); os.IsNotExist(statErr) {
+		if mr, missing := missingTrackedRepoResult(t); missing {
 			result.skipped++
 			missingRepoNames = append(missingRepoNames, t.name)
-			result.items = append(result.items, updateJSONItem{Name: t.name, Type: "repo", Status: "skipped", Error: missingTrackedRepoShortReason})
+			result.items = append(result.items, mr.items[0])
 			progressBar.Increment()
 			continue
 		}
@@ -257,8 +265,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			}
 		} else if updated {
 			result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "updated"})
-		} else {
+		} else if uc.opts.dryRun {
 			result.record(updateJSONItem{Name: t.name, Type: "repo", Status: "skipped"})
+		} else {
+			result.upToDate++
 		}
 		if auditResult != nil {
 			auditEntries = append(auditEntries, batchAuditEntryFromAuditResult(t.name, auditResult, uc.opts.skipAudit))
@@ -278,7 +288,15 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s from %s...", plural(groupedCount, "grouped skill"), plural(len(repoGroups), "repo")))
 		}
 	}
+	var batchErr error
 	for group, groupTargets := range repoGroups {
+		if batchErr != nil {
+			for _, t := range groupTargets {
+				recordNotAttempted(t.name, install.NotAttempted(batchErr))
+				progressBar.Increment()
+			}
+			continue
+		}
 		repoURL, branch := splitURLBranch(group.key)
 		if uc.opts.dryRun {
 			for _, t := range groupTargets {
@@ -364,6 +382,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		}
 
 		batchOpts := uc.makeInstallOpts()
+		batchOpts.CatchBatchSignals = true
 		if ui.IsTTY() {
 			batchOpts.OnProgress = func(line string) {
 				if handleGroupedBatchProgress(progressBar, line) {
@@ -373,11 +392,11 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			}
 		}
 
-		batchResult, err := install.UpdateSkillsFromRepo(repoURL, branch, skillTargetMap, batchOpts)
-		if err == nil {
+		batchResult, err := updateSkillsFromRepo(repoURL, branch, skillTargetMap, batchOpts)
+		if batchResult != nil {
 			uc.noteNewUpstream(batchResult.NewUpstream)
 		}
-		if err != nil {
+		if err != nil && batchResult == nil {
 			failure := fetchFailedEntry(repoURL, err)
 			// A second copy of a skill fetches the same repository again.
 			if !slices.Contains(fetchFailedEntries, failure) {
@@ -398,6 +417,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				var nested *install.NestedSkillError
 				if errors.As(err, &nested) {
 					recordRefusal(t, err)
+				} else if errors.Is(err, install.ErrNotAttempted) {
+					recordNotAttempted(t.name, err)
 				} else if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
@@ -434,16 +455,22 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				progressBar.Increment()
 			}
 		}
+		batchErr = err
 	}
 
 	// Phase 3: standalone skills
-	if len(standaloneSkills) > 0 {
+	if batchErr == nil && len(standaloneSkills) > 0 {
 		phaseCurrent++
 		if phaseTotal > 1 {
 			progressBar.SetHeader(ui.FormatPhaseHeader(phaseCurrent, phaseTotal, "Updating %s...", plural(len(standaloneSkills), "standalone skill")))
 		}
 	}
 	for _, t := range standaloneSkills {
+		if batchErr != nil {
+			recordNotAttempted(t.name, install.NotAttempted(batchErr))
+			progressBar.Increment()
+			continue
+		}
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
 		if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
 			modifiedNames = append(modifiedNames, t.name)
@@ -514,6 +541,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries, refused) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
+		slices.Sort(notAttempted)
+		printNotAttempted(notAttempted, "skill")
 		for _, e := range offBranchEntries {
 			ui.Error("%s: %s; switch back to update it", e.name, e.errMsg)
 		}
@@ -524,9 +553,15 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		displayStaleWarning(staleNames)
 		displayModifiedWarning(modifiedNames)
 		displayNotMergedSection(notMergedEntries)
-		displayMissingTrackedReposWarning(missingRepoNames, uc.isProject())
+		displayMissingTrackedReposWarning(uc.sourcePath, missingRepoNames, uc.isProject())
 		displayUpdateAuditResults(auditEntries, uc.opts.auditVerbose)
-		installedNew, upstreamErr = uc.reportUpstream(&result)
+		if batchErr == nil {
+			installedNew, upstreamErr = uc.reportUpstream(&result)
+		} else {
+			uc.newLeft = uc.newUpstream
+			result.newSkills = uc.newSkillsJSON()
+			upstreamErr = uc.discoverStopError(batchErr, true)
+		}
 		ui.UpdateSummary(ui.UpdateStats{
 			Updated:        result.updated,
 			UpToDate:       result.upToDate,
@@ -545,6 +580,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		dirty := make(map[string]string, len(dirtyEntries))
 		for _, e := range dirtyEntries {
 			dirty[e.name] = e.errMsg
+		}
+		for _, name := range missingRepoNames {
+			dirty[name] = missingTrackedRepoReason(filepath.Join(uc.sourcePath, name))
 		}
 		failed := make(map[string]string, len(failedEntries))
 		for _, e := range failedEntries {
@@ -568,10 +606,10 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			}
 		}
 		var parts []string
-		if repos > 0 {
+		if len(trackedRepos) > 0 {
 			parts = append(parts, plural(repos, "tracked repo"))
 		}
-		skills := total - repos - len(offBranchEntries) - len(dirtyEntries) - len(modifiedNames) - kept
+		skills := total - repos - len(offBranchEntries) - len(dirty) - len(modifiedNames) - kept
 		if skills > 0 {
 			parts = append(parts, plural(skills, "skill"))
 		}

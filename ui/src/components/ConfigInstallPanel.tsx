@@ -46,12 +46,26 @@ export function MissingEntries({
   if (entries.length === 0) return null;
 
   const bad = failed.size > 0;
+  const recoveries = entries.filter((entry) => entry.missingGit).length;
+  const project = file === '.skillshare/config.yaml';
+  const restoreOnly = recoveries === entries.length && !project;
+  let actionLabel = t('install.fromConfig.install');
   let icon = <FolderDown size={16} className="text-ink-2" />;
   let title = t('install.fromConfig.title', { items: contents });
   let note = t('install.fromConfig.hint', { file });
+  if (recoveries) {
+    title = t('install.fromConfig.pending', { items: contents });
+    note = t('install.fromConfig.restoreHint');
+    if (project) note += ' ' + t('install.fromConfig.projectHint');
+    actionLabel = restoreOnly
+      ? t('install.fromConfig.restore')
+      : t('install.fromConfig.installRestore');
+  }
   if (phase === 'running') {
     icon = <Download size={16} className="text-ink-2" />;
-    title = t('install.fromConfig.installing', { file });
+    title = restoreOnly
+      ? t('install.fromConfig.restoring')
+      : t('install.fromConfig.installing', { file });
     note = t('install.audited');
   } else if (done) {
     icon = bad ? (
@@ -60,7 +74,7 @@ export function MissingEntries({
       <Check size={16} strokeWidth={2.6} className="ss-pop text-ok" />
     );
     title = summary;
-    note = bad ? '' : t('install.fromConfig.syncHint', { file });
+    note = bad || state.restoredOnly ? '' : t('install.fromConfig.syncHint', { file });
   }
   const problems = [done && bad ? reasons : error, done && warnings].filter(Boolean).join('\n');
 
@@ -69,7 +83,7 @@ export function MissingEntries({
     action = (
       <Button variant={compact && !done ? 'primary' : 'secondary'} size="sm" onClick={run}>
         <Download size={14} />
-        {t(done ? 'install.preview.retry' : 'install.fromConfig.install')}
+        {done ? t('install.preview.retry') : actionLabel}
       </Button>
     );
   } else if (done && compact) {
@@ -131,7 +145,13 @@ export function MissingEntries({
                     </span>
                   )}
                   <span className="nm m truncate shrink-0 max-w-[55%]">{e.name}</span>
-                  {e.tracked && <span className="ss-tag">tracked</span>}
+                  {e.tracked && (
+                    <span className="ss-tag">
+                      {e.missingGit && (!done || lost)
+                        ? t('install.fromConfig.missingGit')
+                        : 'tracked'}
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
                     {parseRemoteURL(e.source)?.ownerRepo ?? e.source}
                   </span>

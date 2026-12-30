@@ -118,15 +118,15 @@ skillshare update --all --json
 
 可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安装的新 skill 会是 `installed`。当某项失败时，会包含 `error` 字段。因本地更改而被跳过的远程 skill，是一个带有 `"error": "local changes since install"` 的 `skipped` 项。使用 `--merge` 时，upstream 更改已合并进其编辑内容的 skill 是一个 `merged` 项，并计入已更新；无法合并的是一个 `conflict` 项，其 `error` 会列出冲突的文件，并计入已跳过。自己的 commit 与 upstream 冲突的 tracked 仓库也是一个 `conflict` 项，无论是否使用 `--force`。
 
-批量更新时，如果远程 skill 已经处于 upstream commit，会保持不变并计入 `up_to_date` 字段。计数为 0 时省略该字段。
+批量更新时，如果远程 skill 或 tracked repo 已经处于 upstream commit，会保持不变并计入 `up_to_date` 字段。计数为 0 时省略该字段。
 
 计入 `up_to_date` 或 `pruned` 的 skill 不会出现在 `items` 中。
 
 可选的 `warnings` 数组列出选择技能时发现的问题，例如找不到指定的技能或来源链接失效。其中也会说明 `--all` 跳过已安装文件夹的原因；这类文件夹会计入 `skipped`，并有自己的条目。其他警告不会增加 `skipped` 计数，而且所有警告都不会让原本成功的更新失败。如果指定的名称或组全部被拒绝，则只输出 `error`，并附上原因。
 
-`new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止或安装失败的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
+`new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止、安装失败，或执行中断而没装到的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
 
-当元数据中声明了 tracked repos 但在磁盘上缺失时，每个都会被报告为 `skipped` 的 `repo` 项，并附带简短的 `error`（`clone directory absent`），同时一个聚合的 `missing_tracked_repos` 摘要会列出名称和一次性的恢复提示：
+当元数据中声明了 tracked repos 但在磁盘上缺失时，每个都会被报告为 `skipped` 的 `repo` 项，并附带简短的 `error`（`clone directory absent` 或 `files are here, Git data (.git) is missing`），同时一个聚合的 `missing_tracked_repos` 摘要会列出名称和一次性的恢复提示：
 
 ```json
 {
@@ -289,12 +289,14 @@ Next
 如果 `.metadata.json` 声明了某个 tracked repo（`tracked: true`），但其克隆目录在磁盘上不存在——这在全新机器上很常见，因为克隆目录位于受管理的 `.gitignore` 区块内——`update --all` 不再对此静默跳过。它会报告每个缺失的 repo，并提示你恢复它：
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 这适用于全局模式和项目（`-p`）模式。要从 metadata 重新创建克隆，运行不带参数的 [install](/docs/reference/commands/install)（参见 [全新克隆后的恢复](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
+
+文件夹存在但没有 `.git` 的 repo 也会以同样方式报告，原因为 `files are here, Git data (.git) is missing`；不带参数的 `install` 会[补上 Git 数据](/docs/understand/tracked-repositories#files-without-git)。
 
 在全局模式下，也可以运行 `skillshare uninstall <name> -g` 移除没有 checkout 的多余声明；不会移入 trash，因此无法通过 trash 撤销。在项目模式下，`skillshare uninstall <name> -p` 也会将它从共享的 `config.yaml` 移除。
 
@@ -344,7 +346,7 @@ New upstream
 - **安装到哪里。** 每个 skill 会装在同一来源已有 skills 旁边：它们共用一个文件夹时就放在那里，否则放在 skills source 的最上层。
 - **安全性。** 每个 skill 都走和 `skillshare install` 相同的安装与 audit。在终端中，达到或超过阈值的发现会询问是否仍要安装；没有终端或使用 `--json` 时则会拦下该 skill，列为 `✗` 并附上第一条发现（加上 `--audit-verbose` 则列出全部发现），并让命令以非零退出码结束。低于阈值的发现会以 skill 名称列在各行下方。`--skip-audit` 与 `-T` 的用法和更新相同。 `--force` 不会让这些 skills 跳过 audit；Next 会为每个被拦下的 skill 给出一条 `skillshare install`，它会显示发现，并在终端中再次询问，或在你读完发现后用 `--force` 安装。
 - **名称已被占用。** 名称与你现有 skill 相同的 skill 会被跳过并列出，不会覆盖任何东西。
-- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。Next 会给出被拦下或安装失败的 skill 的安装命令；被跳过的可以用 `skillshare install` 手动安装。
+- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。Next 会给出被拦下、安装失败或因执行中断而没装到的 skill 的安装命令；被跳过的可以用 `skillshare install` 手动安装。
 
 `--discover` 不能与 `--dry-run` 同时使用。它只适用于 skills；agents 与 tracked 仓库不会被扫描。
 

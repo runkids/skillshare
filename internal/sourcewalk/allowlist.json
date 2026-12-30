@@ -32,6 +32,22 @@
     "note": "Compare agent target contents"
   },
   {
+    "file": "internal/install/placement.go",
+    "function": "folderShape",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Compare everything in one skill folder"
+  },
+  {
+    "file": "internal/install/placement.go",
+    "function": "spelledOnDisk",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "skill-dir",
+    "note": "Check the spelling of one install destination"
+  },
+  {
     "file": "internal/sync/file_diff.go",
     "function": "walkFiles",
     "callee": "filepath.Walk",
@@ -281,7 +297,7 @@
   },
   {
     "file": "cmd/skillshare/update_resolve.go",
-    "function": "resolveGroupUpdatable",
+    "function": "resolveGroupWithStore",
     "callee": "filepath.Walk",
     "root": "walkRoot",
     "reason": "skill-dir",

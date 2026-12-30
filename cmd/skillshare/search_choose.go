@@ -70,9 +70,10 @@ func installChosenSkills(discovery *install.DiscoveryResult, cfg *config.Config,
 
 	opts.OnProgress = nil // it draws on a display that is gone
 	batch, err := askAndInstallSkills(discovery.Skills, discovery, cfg, opts, summary)
-	if batch == nil || err != nil {
+	if batch == nil {
 		return err
 	}
+	stopErr := err
 	command, modeFlag := "skillshare install "+shellArg(discovery.Source.Raw), " -g"
 	if projectRT != nil {
 		modeFlag = " -p"
@@ -80,10 +81,10 @@ func installChosenSkills(discovery *install.DiscoveryResult, cfg *config.Config,
 	if len(batch.FailedSkills)+len(batch.SkippedSkills) > 0 {
 		ui.Note("Options named above, such as -s or --force, belong to: " + command + modeFlag)
 	}
-	if n := len(discovery.Agents); n > 0 {
+	if n := len(discovery.Agents); n > 0 && stopErr == nil {
 		ui.Note("The source also has " + plural(n, "agent") + ". To add: " + command + " --kind agent" + modeFlag)
 	}
-	err = allSkillsFailedError(len(batch.InstalledSkills)+len(batch.SkippedSkills), batch.Failures)
+	err = firstError(stopErr, allSkillsFailedError(len(batch.InstalledSkills)+len(batch.SkippedSkills), batch.Failures))
 	if projectRT != nil {
 		named := summary.namedPaths("")
 		if rErr := reconcileProjectInstalledSkills(projectRT, named...); rErr != nil {

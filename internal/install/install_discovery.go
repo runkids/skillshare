@@ -219,7 +219,7 @@ func ExistingSkillInstallName(sourceDir string, source *Source, skill SkillInfo,
 		return skill.Name, nil
 	}
 	fullSource := buildDiscoverySkillSource(source, skill.Path)
-	store := LoadMetadataOrNew(sourceDir)
+	store := opts.readMetadata(sourceDir, "")
 	var existing string
 	for _, key := range store.List() {
 		entry := store.Get(key)

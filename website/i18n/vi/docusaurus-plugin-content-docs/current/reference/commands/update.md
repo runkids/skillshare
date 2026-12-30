@@ -75,7 +75,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | Cập nhật mọi tracked repo/skill, hoặc mọi agent khi dùng dưới dạng `update agents --all`. Một tracked repo phía sau một [followed source link](../targets/configuration.md#follow_source_links) bị bỏ qua kèm cảnh báo, vì nó là bản checkout của chính bạn; hãy cập nhật nó theo tên |
 | `--group, -G <name>` | Cập nhật mọi skill có thể cập nhật trong một nhóm, hoặc mọi agent trong một thư mục con agent |
-| `--force, -f` | Loại bỏ các thay đổi chưa commit và các chỉnh sửa skill, tiếp tục bất chấp các phát hiện audit, và cài đặt lại các skill từ xa đã ở commit upstream. Nó không cập nhật một tracked repo đang checkout ngoài nhánh đã ghi của nó; xem [Xử lý xung đột](#handling-conflicts) |
+| `--force, -f` | Loại bỏ các thay đổi chưa commit và các chỉnh sửa skill, tiếp tục bất chấp các phát hiện audit, và cài đặt lại các skill từ xa hoặc tracked repo đã ở commit upstream. Nó không cập nhật một tracked repo đang checkout ngoài nhánh đã ghi của nó; xem [Xử lý xung đột](#handling-conflicts) |
 | `--merge` | Giữ các thay đổi cục bộ đối với một skill hoặc agent được cài đặt từ một repo và hợp nhất các thay đổi upstream vào chúng; xem [Hợp nhất thay đổi từ upstream](#merging-upstream-changes). Không thể kết hợp với `--force` |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi hoặc kiểm tra upstream. Một skill mà source cục bộ của nó bị thiếu hoặc không còn chứa skill nữa được báo cáo là lỗi, và mã thoát khác 0 |
 | `--skip-audit` | Bỏ qua cổng audit bảo mật |
@@ -119,15 +119,15 @@ skillshare update --all --json
 
 Các giá trị `status` có thể: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, và `installed` cho một skill mới mà `--discover` đã cài đặt. Khi một mục thất bại, trường `error` được đưa vào. Một skill từ xa bị bỏ qua vì các thay đổi cục bộ của nó là một mục `skipped` với `"error": "local changes since install"`. Với `--merge`, một skill mà các thay đổi upstream của nó đã được hợp nhất vào các chỉnh sửa của nó là một mục `merged` và được tính là đã cập nhật; một skill không thể hợp nhất là một mục `conflict` mà `error` của nó nêu tên các file xung đột, và được tính là bị bỏ qua. Một tracked repo mà các commit của chính nó xung đột với upstream cũng là một mục `conflict`, có hoặc không có `--force`.
 
-Khi một lần cập nhật theo đợt tìm thấy các skill từ xa đã ở commit upstream, nó để nguyên chúng và đếm chúng trong một trường `up_to_date`. Trường này bị bỏ qua khi số đếm bằng 0.
+Khi một lần cập nhật theo đợt tìm thấy các skill từ xa hoặc tracked repo đã ở commit upstream, nó để nguyên chúng và đếm chúng trong một trường `up_to_date`. Trường này bị bỏ qua khi số đếm bằng 0.
 
 Các skill được đếm trong `up_to_date` hoặc `pruned` không có mục trong `items`.
 
 Mảng tùy chọn `warnings` liệt kê các vấn đề tìm thấy khi chọn skill, chẳng hạn tên bị thiếu hoặc source link bị hỏng. Nó cũng cho biết lý do `--all` bỏ qua một thư mục đã cài đặt, thư mục này được tính trong `skipped` và có mục riêng của nó. Các cảnh báo còn lại không làm tăng `skipped`, và không cảnh báo nào khiến một lần cập nhật vốn thành công bị thất bại. Nếu mọi tên hoặc nhóm được yêu cầu đều bị từ chối, đầu ra chỉ là `error`, kèm các lý do.
 
-`new_skills` liệt kê các [skill được thêm ở upstream](/docs/reference/commands/check#new-skills-upstream) mà lần cập nhật đã ghi là đã thấy mà không cài đặt, dưới cùng dạng như `check --json`: mọi skill mới nó tìm thấy mà không có `--discover`, và với `--discover` là những skill mà audit đã chặn hoặc việc cài đặt của chúng thất bại. Nó là `[]` khi không có skill nào và với `--dry-run`. Một lần `update` hoặc `check` sau này không còn báo cáo chúng nữa, vì vậy một script chạy `update --json` nên hành động dựa trên danh sách này.
+`new_skills` liệt kê các [skill được thêm ở upstream](/docs/reference/commands/check#new-skills-upstream) mà lần cập nhật đã ghi là đã thấy mà không cài đặt, dưới cùng dạng như `check --json`: mọi skill mới nó tìm thấy mà không có `--discover`, và với `--discover` là những skill mà audit đã chặn, việc cài đặt của chúng thất bại, hoặc lần chạy bị gián đoạn chưa cài tới. Nó là `[]` khi không có skill nào và với `--dry-run`. Một lần `update` hoặc `check` sau này không còn báo cáo chúng nữa, vì vậy một script chạy `update --json` nên hành động dựa trên danh sách này.
 
-Khi các tracked repo được khai báo trong siêu dữ liệu nhưng bị thiếu trên đĩa, mỗi repo được báo cáo là một mục `repo` bị bỏ qua với một `error` ngắn gọn (`clone directory absent`), và một tóm tắt tổng hợp `missing_tracked_repos` chứa các tên cộng với một gợi ý tái tạo một lần:
+Khi các tracked repo được khai báo trong siêu dữ liệu nhưng bị thiếu trên đĩa, mỗi repo được báo cáo là một mục `repo` bị bỏ qua với một `error` ngắn gọn (`clone directory absent` hoặc `files are here, Git data (.git) is missing`), và một tóm tắt tổng hợp `missing_tracked_repos` chứa các tên cộng với một gợi ý tái tạo một lần:
 
 ```json
 {
@@ -290,12 +290,14 @@ Next
 Nếu `.metadata.json` khai báo một tracked repo (`tracked: true`) nhưng thư mục sao chép của nó vắng mặt trên đĩa — thường gặp trên một máy mới, vì các thư mục sao chép nằm trong khối `.gitignore` được quản lý — `update --all` không còn bỏ qua nó lặng lẽ. Nó báo cáo mỗi repo bị thiếu và chỉ bạn tới việc tái tạo:
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 Điều này áp dụng cho cả chế độ toàn cục và dự án (`-p`). Để tạo lại các bản sao chép từ siêu dữ liệu, hãy chạy [install](/docs/reference/commands/install) không đối số (xem [Tái tạo sau một lần sao chép mới](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)).
+
+Nếu thư mục vẫn còn nhưng thiếu `.git`, `update` báo `files are here, Git data (.git) is missing`. Chạy `install` không có đối số để [khôi phục dữ liệu Git](/docs/understand/tracked-repositories#files-without-git).
 
 Trong chế độ toàn cục, thay vào đó bạn có thể chạy `skillshare uninstall <name> -g` để gỡ một khai báo không mong muốn mà không có bản checkout; không có gì chuyển vào trash và không có trash undo. Trong chế độ dự án, `skillshare uninstall <name> -p` cũng gỡ nó khỏi `config.yaml` được chia sẻ.
 
@@ -345,7 +347,7 @@ New upstream
 - **Chúng đi đâu.** Mỗi skill cài đặt bên cạnh các skill đã được cài đặt từ source của nó, trong thư mục của chúng khi chúng dùng chung một thư mục, nếu không thì ở cấp cao nhất của skills source.
 - **Bảo mật.** Mỗi skill đi qua cùng quá trình cài đặt và audit như `skillshare install`. Trong một terminal, các phát hiện ở hoặc trên ngưỡng sẽ hỏi có cài đặt bất kể thế nào hay không; không có terminal, hoặc với `--json`, chúng chặn skill, skill này được liệt kê là `✗` kèm phát hiện đầu tiên của nó (mọi phát hiện với `--audit-verbose`) và khiến lệnh thoát với mã khác 0. Các phát hiện dưới ngưỡng được liệt kê dưới các hàng, được nêu tên theo skill. `--skip-audit` và `-T` áp dụng như đối với một lần cập nhật. `--force` không ghi đè việc audit đối với các skill này; Next nêu tên một `skillshare install` cho mỗi skill bị chặn, lệnh này hiển thị các phát hiện và hỏi lại trong một terminal, hoặc cài đặt với `--force` một khi bạn đã đọc chúng.
 - **Tên đã được dùng.** Một skill mà tên của nó đã bị một skill bạn đã có chiếm sẽ bị bỏ qua và được liệt kê; không có gì bị ghi đè.
-- **Một lần.** Lần cập nhật di chuyển bản ghi của repo, vì vậy một skill đã được cài đặt, bị bỏ qua hoặc bị chặn không được đề xuất lại bởi lần `check` hoặc `update --discover` tiếp theo. Next nêu tên lệnh cài đặt cho một skill bị chặn hoặc một skill mà việc cài đặt của nó thất bại; hãy cài đặt một skill bị bỏ qua bằng tay với `skillshare install`.
+- **Một lần.** Lần cập nhật di chuyển bản ghi của repo, vì vậy một skill đã được cài đặt, bị bỏ qua hoặc bị chặn không được đề xuất lại bởi lần `check` hoặc `update --discover` tiếp theo. Next nêu tên lệnh cài đặt cho một skill bị chặn, một skill mà việc cài đặt của nó thất bại, hoặc một skill mà lần chạy bị gián đoạn chưa cài tới; hãy cài đặt một skill bị bỏ qua bằng tay với `skillshare install`.
 
 `--discover` không thể kết hợp với `--dry-run`. Nó áp dụng cho skill; agent và tracked repo không được quét.
 

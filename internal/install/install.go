@@ -16,6 +16,7 @@ import (
 
 // InstallOptions configures the install behavior
 type InstallOptions struct {
+	restoreGit       bool
 	Name             string // Override skill name
 	Kind             string // "skill", "agent", or "" (auto-detect)
 	Force            bool   // Overwrite existing
@@ -83,13 +84,27 @@ type InstallOptions struct {
 	// skills or bring one back.
 	UpdateAll       bool
 	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
+	// CatchBatchSignals lets CLI updates finish saving a batch on interrupt.
+	// A server must leave process signals alone.
+	CatchBatchSignals bool
+	// StopBatch is MetadataBatchOptions.Stop for UpdateSkillsFromRepo and
+	// InstallFromConfig, which leaves process signals alone when it is set.
+	StopBatch func() bool
+	// KeepUnrecorded makes InstallFromConfig leave every folder without a record
+	// alone, also one that holds the declared skill (install --frozen).
+	KeepUnrecorded bool
 	// unlessAt stops an install whose fetch is what this entry records, before
 	// anything is copied or audited; its action is then "up-to-date".
 	unlessAt *MetadataEntry
+	// unrecorded refuses a destination folder that has no record. An install of
+	// the same files, such as one an earlier run could not record, adds its
+	// record instead.
+	unrecorded error
 	// noBaseline leaves the source's upstream baseline alone: the install is a
 	// step of a larger one, or of an update that records it once itself.
 	noBaseline          bool
 	metadataQueue       *[]metadataWrite
+	metadataBatch       *MetadataBatch
 	beforeMetadataBatch func()
 
 	// SourceFollow is the operation's follow policy for SourceDir, so writes
@@ -112,13 +127,27 @@ func (o InstallOptions) recordMeta(destPath string, meta *SkillMeta) error {
 
 func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
 	if o.metadataQueue != nil {
-		if len(*o.metadataQueue) == 0 {
+		if o.metadataBatch != nil && o.SourceDir != "" && filepath.Clean(o.SourceDir) != o.metadataBatch.sourceDir {
+			return WriteMetaToStore(o.SourceDir, destPath, meta)
+		}
+		if len(*o.metadataQueue) == 0 && o.beforeMetadataBatch != nil {
 			o.beforeMetadataBatch()
 		}
-		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
+		if o.metadataBatch != nil {
+			o.metadataBatch.queue(destPath, meta)
+		} else {
+			*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
+		}
 		return nil
 	}
 	return WriteMetaToStore(o.SourceDir, destPath, meta)
+}
+
+func (o InstallOptions) readMetadata(sourceDir, destPath string) *MetadataStore {
+	if o.metadataBatch != nil {
+		return o.metadataBatch.readMetadata(sourceDir, destPath)
+	}
+	return LoadMetadataOrNew(sourceDir)
 }
 
 // auditAcceptTarget returns the (sourceDir, path) pair used to key accepted
@@ -214,6 +243,17 @@ type DiscoveryResult struct {
 	// batch of installs from one discovery would otherwise list again for each.
 	upstream     []string
 	upstreamDone bool
+
+	// commitDone avoids re-running `git rev-parse HEAD` per skill when
+	// CommitHash is empty (e.g. non-git folders or API fallbacks).
+	commitDone     bool
+	fallbackCommit string
+
+	// treeIndex caches HEAD's tree, blob, and symlink entries from a single
+	// `git ls-tree -r -t -z --full-tree HEAD` call, shared across subdir
+	// tree-hash lookups, agent blob-hash lookups, and upstream path listing.
+	treeIndex     *repoTreeIndex
+	treeIndexDone bool
 }
 
 // HasAgents reports whether the discovery found any agents.
@@ -285,7 +325,11 @@ func checkExistingConflict(destPath string, recorded *MetadataEntry, incomingClo
 			return err
 		}
 		// Non-empty directory without a record — unknown origin.
-		return fmt.Errorf("already exists. %s", forceHint)
+		err := fmt.Errorf("already exists. %s", forceHint)
+		if recorded == nil {
+			return unrecordedError{err}
+		}
+		return err // recorded from a local folder
 	}
 
 	// Updating a skill installed from ".../skills/" records "skills//name".
@@ -505,7 +549,16 @@ func checkRecordable(dir string, opts InstallOptions) error {
 	if opts.NoMetadata || opts.metadataQueue != nil && len(*opts.metadataQueue) > 0 {
 		return nil
 	}
-	return CheckMetadata(dir)
+	if opts.metadataBatch != nil && opts.metadataBatch.isChecked(dir) {
+		return nil
+	}
+	if err := CheckMetadata(dir); err != nil {
+		return err
+	}
+	if opts.metadataBatch != nil {
+		opts.metadataBatch.markChecked(dir)
+	}
+	return nil
 }
 
 // InstallTrackedRepo clones a git repository as a tracked repo.

@@ -232,7 +232,7 @@ func memberContentHash(raw, root string) (string, error) {
 	}
 	defer os.RemoveAll(dir)
 	dest := filepath.Join(dir, "skill")
-	if err := copyDiscoveredSkill(discovery, skill, dest); err != nil {
+	if err := copyDiscoveredSkill(discovery, skill, dest, dest); err != nil {
 		return "", err
 	}
 	return contentHash(dest)

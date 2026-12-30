@@ -46,6 +46,10 @@ type Server struct {
 	// follow is nil while follow_source_links is off; see snapshotFollow.
 	follow atomic.Pointer[followConfig]
 
+	// stopping is set once shutdown starts: batches save after the current item
+	// and start no other, since the process exits soon after.
+	stopping atomic.Bool
+
 	// pluginStop asks the running plugin batch update to start no further plugins.
 	pluginStop atomic.Bool
 	// pluginReads lets the dashboard's Agent list and update check share each Agent's CLI run.
@@ -522,6 +526,7 @@ func (s *Server) StartWithContext(ctx context.Context) error {
 	case <-ctx.Done():
 	}
 
+	s.stopping.Store(true)
 	fmt.Println("\nShutting down server...")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
