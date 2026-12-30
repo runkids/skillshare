@@ -24,6 +24,19 @@ describe('formatLogDetail', () => {
     ).toBe('convert ~/work/app, targets=claude, cursor, scope=ui — partial');
   });
 
+  it('says which projects a skills switch changed, and which way', () => {
+    expect(
+      formatLogDetail(
+        entry('project', {
+          action: 'turn-off',
+          roots: ['~/work/app', '~/work/web'],
+          skills: 3,
+          scope: 'ui',
+        }),
+      ),
+    ).toBe('turn-off, projects=~/work/app, ~/work/web, skills=3, scope=ui');
+  });
+
   it('names the project a sync touched', () => {
     expect(
       formatLogDetail(

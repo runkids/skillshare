@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"slices"
@@ -64,10 +65,7 @@ func (s *Server) handleTargetExclude(w http.ResponseWriter, r *http.Request) {
 		target := s.cfg.Targets[name]
 		// Skills is shared with the loaded config; edit a copy.
 		sk := *target.EnsureSkills()
-		sk.Exclude = editExclude(sk.Exclude, body.Names, body.Exclude)
-		if !body.Exclude {
-			sk.Include = widenInclude(sk.Include, body.Names)
-		}
+		switchSkills(&sk, body.Names, body.Exclude)
 		target.Skills = &sk
 		s.cfg.Targets[name] = target
 		if s.IsProjectMode() {
@@ -100,33 +98,46 @@ func excludeRefusal(name string, target config.TargetConfig, defaultMode string)
 	if target.ProjectRoot() != "" {
 		return name + " belongs to a project; edit the project instead"
 	}
-	sc := target.SkillsConfig()
+	return skillsSwitchRefusal(name, target.SkillsConfig(), defaultMode)
+}
+
+// skillsSwitchRefusal says why skills settings take no exclude list, or "". An
+// empty mode inherits the global one.
+func skillsSwitchRefusal(name string, sc config.ResourceTargetConfig, defaultMode string) string {
 	if !sc.IsEnabled() {
 		return name + " has skills off"
 	}
-	if sc.Mode == "symlink" || (sc.Mode == "" && defaultMode == "symlink") {
+	if cmp.Or(sc.Mode, defaultMode) == "symlink" {
 		return name + " uses symlink mode, where exclude does not apply"
 	}
 	return ""
+}
+
+// switchSkills turns the named skills off (exclude) or on in one skills filter.
+func switchSkills(sk *config.ResourceTargetConfig, names []string, exclude bool) {
+	sk.Exclude = editExclude(sk.Exclude, names, exclude)
+	if !exclude {
+		sk.Include = widenInclude(sk.Include, names)
+	}
 }
 
 func (s *Server) excludeLogArgs(targets, names []string, exclude bool) map[string]any {
 	return map[string]any{"action": "exclude", "targets": targets, "names": len(names), "exclude": exclude, "scope": "ui"}
 }
 
-// editExclude adds each name as a literal pattern, once, or removes the entries
-// that name it exactly, written either way.
+// editExclude adds each name as a literal pattern, once, or removes that entry.
+// A pattern spelled like a name, such as b[2], matches other skills and stays.
 func editExclude(list, names []string, add bool) []string {
 	out := slices.Clone(list)
 	for _, name := range names {
 		lit := ssync.LiteralPattern(name)
 		if add {
-			if !slices.Contains(out, lit) && !slices.Contains(out, name) {
+			if !slices.Contains(out, lit) {
 				out = append(out, lit)
 			}
 			continue
 		}
-		out = slices.DeleteFunc(out, func(p string) bool { return p == lit || p == name })
+		out = slices.DeleteFunc(out, func(p string) bool { return p == lit })
 	}
 	return out
 }
@@ -151,9 +162,19 @@ func widenInclude(list, names []string) []string {
 // out: the dashboard already shows that target locked for it. Callers hold s.mu.
 func (s *Server) keptOut(targets, names []string) map[string]int {
 	kept := map[string]int{}
+	for name, skills := range s.filteredOut(targets, names) {
+		kept[name] = len(skills)
+	}
+	return kept
+}
+
+// filteredOut lists, per target, the paths of the named skills its filters keep
+// out. A target that keeps none has no entry. Callers hold s.mu.
+func (s *Server) filteredOut(targets, names []string) map[string][]string {
+	out := map[string][]string{}
 	skills, err := ssync.DiscoverSourceSkills(s.cfg.EffectiveSkillsSource(), s.skillsWalk())
 	if err != nil {
-		return kept
+		return out
 	}
 	all := s.cloneTargets()
 	for _, name := range targets {
@@ -165,9 +186,9 @@ func (s *Server) keptOut(targets, names []string) map[string]int {
 		for _, sk := range skills {
 			status := rows[sk.RelPath].Status
 			if slices.Contains(names, sk.FlatName) && (status == "excluded" || status == "not_included") {
-				kept[name]++
+				out[name] = append(out[name], sk.RelPath)
 			}
 		}
 	}
-	return kept
+	return out
 }
