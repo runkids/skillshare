@@ -500,7 +500,7 @@ If the name belongs to a folder that groups other skills, `--force` deletes that
 
 ### Folder without an install record
 
-A folder can lack its install record, for example when the disk was full while the record was saved. Run the same install again: if the folder holds exactly the skill you are installing, only the record is added and the folder stays as it is. If anything differs, the folder is kept and the install reports that it already exists.
+A folder can lack its install record, for example when the disk was full while the record was saved. Run the same install again: if the folder holds exactly the skill you are installing, only the record is added and the folder stays as it is. If anything differs, apart from files your system adds such as `.DS_Store`, the folder is kept and the install reports that it already exists.
 
 ## Common Scenarios
 

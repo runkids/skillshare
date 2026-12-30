@@ -85,6 +85,7 @@ func (o InstallOptions) unrecordedConflict(destPath, from string, conflict error
 // sameSkillFolder reports whether an install left dir as it left staged, down to
 // what file hashes leave out: an update replaces the whole folder once it has a
 // record, so anything of the user's in it, such as a checkout, rules it out.
+// Files the system adds, such as .DS_Store, do not count.
 func sameSkillFolder(staged, dir string) bool {
 	want, err := folderShape(staged)
 	if err != nil {
@@ -103,7 +104,7 @@ func sameSkillFolder(staged, dir string) bool {
 }
 
 // folderShape lists dir and everything below it with its kind, permissions and
-// link target, without reading files: that can block, as on a pipe.
+// link target. It reads no file that hashing would, since a pipe can block.
 func folderShape(dir string) (map[string]string, error) {
 	shape := map[string]string{}
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -129,6 +130,13 @@ func folderShape(dir string) (map[string]string, error) {
 		case mode.IsRegular() && utils.IsOSMetadataFile(d.Name()):
 		default:
 			shape[rel] = (mode.Type() | mode.Perm()).String()
+			if mode.IsRegular() && d.Name() == MetadataFileName { // hashing skips it
+				hash, err := utils.FileHashFormatted(path)
+				if err != nil {
+					return err
+				}
+				shape[rel] += hash
+			}
 		}
 		return nil
 	})

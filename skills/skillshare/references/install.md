@@ -331,7 +331,7 @@ skillshare uninstall my-skill --json
 
 **Skills without a folder:** A skill that `skillshare install` could not install keeps its record (`not_installed` in `.metadata.json`), so the next bare `install` retries it, also after `install <source>` or `move`. In global mode, one declined at the audit prompt loses its record (Esc or Ctrl-C keeps it). `skillshare uninstall <full recorded path>` removes such a record and its acceptances, and in project mode its `config.yaml` entry, lockfile pin and ignore rule, also for a skill or tracked repo never installed here; nothing goes to trash. A plain folder at a project repo's declared path does go to trash.
 
-**Folders without a record:** When saving the record failed (a full disk, for example), run the same install again without `--force`: a folder that holds exactly the skill being installed only gets its record. A folder that differs in any way is kept and reported as `already exists`.
+**Folders without a record:** When saving the record failed (a full disk, for example), run the same install again without `--force`: a folder that holds exactly the skill being installed only gets its record. A folder that differs in any way, apart from files the system adds such as `.DS_Store`, is kept and reported as `already exists`.
 
 **After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
 

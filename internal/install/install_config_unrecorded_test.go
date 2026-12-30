@@ -12,6 +12,7 @@ import (
 )
 
 func TestInstallFromConfig_FolderWithoutRecord(t *testing.T) {
+	keepLineEndings(t)
 	for name, tc := range map[string]struct {
 		have               string
 		opts               InstallOptions

@@ -498,7 +498,7 @@ Nếu tên thuộc về thư mục nhóm các skill khác, `--force` xóa thư m
 
 ### Thư mục không có bản ghi cài đặt {#folder-without-an-install-record}
 
-Một thư mục có thể thiếu bản ghi cài đặt, ví dụ khi ổ đĩa đầy trong lúc lưu bản ghi. Hãy chạy lại đúng lệnh cài đặt đó: nếu thư mục chứa chính xác skill bạn đang cài, chỉ bản ghi được thêm vào và thư mục giữ nguyên. Nếu có bất kỳ khác biệt nào, thư mục được giữ lại và lệnh cài đặt báo rằng nó đã tồn tại.
+Một thư mục có thể thiếu bản ghi cài đặt, ví dụ khi ổ đĩa đầy trong lúc lưu bản ghi. Hãy chạy lại đúng lệnh cài đặt đó: nếu thư mục chứa chính xác skill bạn đang cài, chỉ bản ghi được thêm vào và thư mục giữ nguyên. Nếu có bất kỳ khác biệt nào, trừ các tệp do hệ thống thêm vào như `.DS_Store`, thư mục được giữ lại và lệnh cài đặt báo rằng nó đã tồn tại.
 
 ## Tình huống phổ biến {#common-scenarios}
 

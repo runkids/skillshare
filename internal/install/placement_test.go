@@ -1,6 +1,7 @@
 package install
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -226,7 +227,17 @@ func TestInstallFromDiscovery_ForceDoesNotCopyTheInstalledSkill(t *testing.T) {
 	}
 }
 
+// keepLineEndings lets a hand-written file equal its checkout on Windows, where
+// Git makes the line endings CRLF.
+func keepLineEndings(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+}
+
 func TestInstall_BlockedAuditKeepsTheFolderWithoutRecord(t *testing.T) {
+	keepLineEndings(t)
 	for name, install := range skillInstalls(t, flaggedSkill) {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
@@ -338,5 +349,31 @@ func TestInstall_FolderWithoutRecordInAnotherCase(t *testing.T) {
 		if err := install(filepath.Join(root, "demo"), InstallOptions{SourceDir: root}); err == nil || !strings.Contains(err.Error(), "already exists") {
 			t.Errorf("%s: err = %v, want already exists", name, err)
 		}
+	}
+}
+
+func TestSameSkillFolder_MetadataFile(t *testing.T) {
+	staged, dir := t.TempDir(), t.TempDir()
+	writeTree(t, staged, map[string]string{"SKILL.md": cleanSkill, MetadataFileName: "theirs\n"})
+	writeTree(t, dir, map[string]string{"SKILL.md": cleanSkill, MetadataFileName: "theirs\n"})
+	if !sameSkillFolder(staged, dir) {
+		t.Error("an equal folder counts as another one")
+	}
+	writeTree(t, dir, map[string]string{MetadataFileName: "mine\n"})
+	if sameSkillFolder(staged, dir) {
+		t.Error("another metadata file counts as the same folder")
+	}
+}
+
+func TestGitTimeoutError(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
+	<-ctx.Done()
+	killed := errors.New("signal: killed")
+	if got := gitTimeoutError(ctx, killed); !strings.Contains(got.Error(), "3 minutes") {
+		t.Errorf("err = %v, want the time limit", got)
+	}
+	if got := gitTimeoutError(context.Background(), killed); got != killed {
+		t.Errorf("err = %v, want git's own", got)
 	}
 }
