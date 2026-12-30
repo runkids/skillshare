@@ -1399,6 +1399,48 @@ func TestInit_Headless_RemoteWithSameNameSkill_UsesRepoVersion(t *testing.T) {
 	}
 }
 
+// A pulled repo never holds config.yaml, and nothing asks before the first
+// sync without a terminal, so the plan says so and names the flag that skips it.
+func TestInit_Headless_RemotePull_SaysConfigIsNotPulled(t *testing.T) {
+	const note = "config.yaml is not pulled"
+	const flag = "--no-targets skips the first sync"
+
+	for _, tc := range []struct {
+		name     string
+		skills   map[string]string
+		args     []string
+		wantNote bool
+		wantFlag bool
+	}{
+		{"pull with targets", map[string]string{"tdd": "repo tdd"}, nil, true, true},
+		{"pull without targets", map[string]string{"tdd": "repo tdd"}, []string{"--no-targets"}, true, false},
+		{"empty remote", nil, nil, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+
+			os.Remove(sb.ConfigPath)
+			os.MkdirAll(filepath.Join(sb.Home, ".claude", "skills"), 0755)
+			remote := "file://" + filepath.Join(sb.Root, "empty.git")
+			if tc.skills != nil {
+				remote = createSkillsRemote(t, sb.Root, tc.skills)
+			} else if out, err := exec.Command("git", "init", "-q", "--bare", strings.TrimPrefix(remote, "file://")).CombinedOutput(); err != nil {
+				t.Fatalf("git init --bare: %v (%s)", err, out)
+			}
+
+			result := sb.RunCLI(append([]string{"init", "--remote", remote, "--no-skill", "--no-copy"}, tc.args...)...)
+			result.AssertSuccess(t)
+			if got := strings.Contains(result.Output(), note); got != tc.wantNote {
+				t.Errorf("config note shown = %v, want %v:\n%s", got, tc.wantNote, result.Output())
+			}
+			if got := strings.Contains(result.Output(), flag); got != tc.wantFlag {
+				t.Errorf("--no-targets hint shown = %v, want %v:\n%s", got, tc.wantFlag, result.Output())
+			}
+		})
+	}
+}
+
 // A skill already in the source also gives way to the repo's version, and git
 // would replace its files without a copy (#1815).
 func TestInit_Headless_RemoteKeepsReplacedSourceFiles(t *testing.T) {

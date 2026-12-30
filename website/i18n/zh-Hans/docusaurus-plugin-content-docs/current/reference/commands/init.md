@@ -49,7 +49,7 @@ flowchart TD
 
 摘要中的 **Change settings** 可以修改 source 路径、sync mode，以及 git 要对哪些内容做版本控制。
 
-**Connect my existing repo** 用于第二台机器。它会先检查 repo（不写入任何东西）并判断结构：用 `--git-root root` 推送的 repo 会成为整个 skillshare 文件夹；skills 放在 `skills/` 文件夹的 repo 会以该文件夹作为 source。这台机器和 repo 都有的同名 skill 使用 repo 版本；已在 source 文件夹中的 skill 会先复制到 [trash](./trash.md)。只存在于这台机器的 skills 会询问是否保留，并在下次 `skillshare push` 时加入 repo。
+**Connect my existing repo** 用于第二台机器。它会先检查 repo（不写入任何东西）并判断结构：用 `--git-root root` 推送的 repo 会成为整个 skillshare 文件夹；skills 放在 `skills/` 文件夹的 repo 会以该文件夹作为 source。这台机器和 repo 都有的同名 skill 使用 repo 版本；已在 source 文件夹中的 skill 会先复制到 [trash](./trash.md)。只存在于这台机器的 skills 会询问是否保留，并在下次 `skillshare push` 时加入 repo。repo 不包含 `config.yaml`，所以摘要会说明另一台机器的 targets、路径和 `include` / `exclude` 过滤器不会被 pull。参见 [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)。
 
 第一次 sync 时，如果工具会接收某个 skill，且工具中的该 skill 文件夹与 source 逐字节相同，就会替换为链接。文件夹会先移到 trash，在 trash 清理将其删除之前（7 天），`skillshare trash list` 会把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 会恢复到 source，而 source 中已有相同的 skill，所以它拒绝恢复这些条目；需要时请从 trash 文件夹手动复制回去。内容不同或任意层级含有 `.git` 的文件夹，以及其他工具以同名放置的链接，会保留并列出；运行 `skillshare sync --force` 可以替换它们。工具里已有与 agent 同名的文件时，也会同样保留并列出；运行 `skillshare sync agents --force` 可以替换它。
 
@@ -67,7 +67,7 @@ stdin 或 stdout 不是终端时（CI、脚本、AI agent），`init` 不会提�
 ✓ Sync     merge (--mode)
 ```
 
-使用 `--remote` 时，已有 skills 的 repo 会被 pull 下来，同名 skill 使用 repo 版本，并列出名称。已在 source 文件夹中的 skill 会在被 repo 版本替换之前复制到 trash，其他被替换的文件（例如 agent）会保存到[文件历史](./backup.md#file-history)。没有终端时的输出不含颜色或控制码。
+使用 `--remote` 时，已有 skills 的 repo 会被 pull 下来，同名 skill 使用 repo 版本，并列出名称。已在 source 文件夹中的 skill 会在被 repo 版本替换之前复制到 trash，其他被替换的文件（例如 agent）会保存到[文件历史](./backup.md#file-history)。计划中也会说明 `config.yaml` 不会被 pull。这里在首次 sync 之前不会有任何询问，所以请传入 `--no-targets`，先设置好 targets 及其过滤器。没有终端时的输出不含颜色或控制码。
 
 首次设置 `root` 时，即使默认分支只有 agents、extras 或 README，也会拉取。两边的 `.gitignore` 规则都会保留，本地规则放在最后。`config.yaml` 只保留在本机，如果远程仓库已跟踪此文件，请先在远程仓库取消跟踪再拉取。已有的本地 root 仓库会保留历史，请先运行 `skillshare pull` 再推送。
 
@@ -115,7 +115,7 @@ init 完成后，将 project 目录（`skills/`，以及添加 agent 后的 `age
 
 ```bash
 skillshare init --discover              # 交互式选择
-skillshare init --discover --select codex,opencode  # 非交互式
+skillshare init --discover --select cursor,opencode  # 非交互式
 ```
 
 扫描尚未加入配置的新安装 AI CLI，并询问要添加哪些；默认全部勾选。没有终端时会添加所有新工具。只要检测到任何 CLI，就会自动推荐 `universal` target（`~/.agents/skills`）。
@@ -157,7 +157,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--no-copy` | 跳过从工具复制技能的步骤，保留源目录中已有的技能。 |
 | `--targets, -t <list>` | 以逗号分隔的 target 名称列表 |
 | `--all-targets` | 添加所有检测到的 targets |
-| `--no-targets` | 跳过 target 选择 |
+| `--no-targets` | 跳过 target 选择。没有任何 target 时，`init` 不会执行首次同步 |
 | `--mode, -m <mode>` | 为新配置的 targets 设置默认 mode（`merge`、`copy`、`symlink`）。配合 `--discover` 时，仅影响新添加的 targets。 |
 | `--git` | 初始化 git，不做提示（默认） |
 | `--no-git` | 跳过 git 初始化 |

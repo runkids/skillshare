@@ -32,7 +32,7 @@ New `skills` and `root` repositories get `* -text` in `.gitattributes` so Git pr
 
 ### AI Usage (Non-Interactive)
 
-Without a terminal, `init` asks nothing and uses the defaults: every detected tool, every existing skill imported, git on, built-in skill installed, then a first sync. Each decision is printed with the flag that changes it.
+Without a terminal, `init` asks nothing and uses the defaults: every detected tool, every existing skill imported, git on, built-in skill installed, then a first sync. Each decision is printed with the flag that changes it. A pulled repo never includes `config.yaml`, so the other machine's targets, paths and `include` / `exclude` filters are not restored; pass `--no-targets` to set them up before the first sync.
 
 ```bash
 # Defaults: a working setup in one command

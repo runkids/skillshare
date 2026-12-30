@@ -49,7 +49,7 @@ flowchart TD
 
 サマリーの **Change settings** で、source パス、sync mode、git でバージョン管理する範囲を変更できます。
 
-**Connect my existing repo** は 2 台目のマシン向けです。何も書き込まずに先にリポジトリを確認し、構成を判断します。`--git-root root` で push したリポジトリは skillshare フォルダ全体になり、Skill が `skills/` フォルダにあるリポジトリはそのフォルダを source にします。このマシンとリポジトリの両方にある同名の Skill はリポジトリ版を使います。source フォルダにすでにある Skill は、先に [trash](./trash.md) へコピーされます。このマシンにしかない Skill は残すかどうかを尋ね、次の `skillshare push` でリポジトリに追加されます。
+**Connect my existing repo** は 2 台目のマシン向けです。何も書き込まずに先にリポジトリを確認し、構成を判断します。`--git-root root` で push したリポジトリは skillshare フォルダ全体になり、Skill が `skills/` フォルダにあるリポジトリはそのフォルダを source にします。このマシンとリポジトリの両方にある同名の Skill はリポジトリ版を使います。source フォルダにすでにある Skill は、先に [trash](./trash.md) へコピーされます。このマシンにしかない Skill は残すかどうかを尋ね、次の `skillshare push` でリポジトリに追加されます。リポジトリに `config.yaml` は含まれないため、サマリーには、別のマシンの Target、パス、`include` / `exclude` フィルターは pull されないことが表示されます。[新しいマシンの Target とフィルター](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)を参照してください。
 
 初回の sync では、ツールが受け取る Skill のうち、source とバイト単位で同一のツール側フォルダはリンクに置き換えられます。フォルダは先に trash へ移され、trash のクリーンアップで削除されるまで（7 日間）`skillshare trash list` の `replaced-by-init/<tool>/` 以下に表示されます。`trash restore` は source に復元するコマンドで、source には同じ Skill がすでにあるため、これらのエントリは復元できません。必要な場合は trash のフォルダから手動でコピーしてください。内容が異なるフォルダ、階層を問わず `.git` を含むフォルダ、他のツールが Skill と同じ名前で置いたリンクは、残して一覧表示します。`skillshare sync --force` で置き換えられます。ツール側に Agent と同じ名前のファイルがすでにある場合も、同じように残して一覧表示します。`skillshare sync agents --force` で置き換えられます。
 
@@ -67,7 +67,7 @@ stdin または stdout がターミナルでない場合（CI、スクリプト�
 ✓ Sync     merge (--mode)
 ```
 
-`--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。source フォルダにすでにある Skill は、リポジトリ版で置き換える前に trash へコピーされ、Agent など置き換えられるその他のファイルは[ファイル履歴](./backup.md#file-history)に保存されます。ターミナルがないときの出力には色やエスケープコードが含まれません。
+`--remote` を指定すると、Skill があるリポジトリは pull され、同名の Skill はリポジトリ版を使い、その名前を表示します。source フォルダにすでにある Skill は、リポジトリ版で置き換える前に trash へコピーされ、Agent など置き換えられるその他のファイルは[ファイル履歴](./backup.md#file-history)に保存されます。プランにも `config.yaml` は pull されないことが表示されます。ここでは初回 sync の前に何も確認されないため、先に Target とそのフィルターをセットアップするには `--no-targets` を渡してください。ターミナルがないときの出力には色やエスケープコードが含まれません。
 
 `root` の新規設定では、デフォルトブランチに agents、extras、README しかなくても取得します。両方の `.gitignore` のルールを保持し、ローカルのルールを最後に置きます。`config.yaml` はローカル専用です。リモートで追跡している場合は、先に追跡を解除してください。既存のローカル root リポジトリの履歴は保持されます。プッシュ前に `skillshare pull` を実行してください。
 
@@ -115,7 +115,7 @@ init 後は、project ディレクトリ（`skills/`、および agent を追加
 
 ```bash
 skillshare init --discover              # インタラクティブ選択
-skillshare init --discover --select codex,opencode  # 非インタラクティブ
+skillshare init --discover --select cursor,opencode  # 非インタラクティブ
 ```
 
 config にまだない新しくインストールされた AI CLI をスキャンし、追加するものを尋ねます（すべて選択済み）。ターミナルがない場合は新しいツールをすべて追加します。CLI が検出されると、`universal` Target（`~/.agents/skills`）が自動的に推奨されます。
@@ -157,7 +157,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--no-copy` | ツールからのスキルのコピーをスキップします。ソース内の既存のスキルは残ります。 |
 | `--targets, -t <list>` | カンマ区切りの Target 名 |
 | `--all-targets` | 検出されたすべての Target を追加 |
-| `--no-targets` | Target 選択をスキップ |
+| `--no-targets` | Target 選択をスキップ。Target がない場合、`init` は初回 sync を実行しません |
 | `--mode, -m <mode>` | 新たに設定される Target のデフォルト mode を設定（`merge`、`copy`、`symlink`）。`--discover` を伴う場合、新たに追加された Target にのみ影響する。 |
 | `--git` | プロンプトなしで git を初期化（デフォルト） |
 | `--no-git` | git の初期化をスキップ |
