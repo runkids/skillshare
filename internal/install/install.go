@@ -89,6 +89,9 @@ type InstallOptions struct {
 	// StopBatch is MetadataBatchOptions.Stop for UpdateSkillsFromRepo and
 	// InstallFromConfig, which leaves process signals alone when it is set.
 	StopBatch func() bool
+	// KeepUnrecorded makes InstallFromConfig leave every folder without a record
+	// alone, also one that holds the declared skill (install --frozen).
+	KeepUnrecorded bool
 	// unlessAt stops an install whose fetch is what this entry records, before
 	// anything is copied or audited; its action is then "up-to-date".
 	unlessAt *MetadataEntry

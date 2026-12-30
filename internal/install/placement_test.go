@@ -79,6 +79,7 @@ func TestInstall_RecordsTheSameFolder(t *testing.T) {
 			if err := os.Remove(MetadataPath(root)); err != nil {
 				t.Fatal(err)
 			}
+			writeTree(t, dest, map[string]string{".DS_Store": "opened in Finder"})
 			before, err := os.Stat(dest)
 			if err != nil {
 				t.Fatal(err)
@@ -104,6 +105,24 @@ func TestInstall_KeepsAnotherFolderWithoutRecord(t *testing.T) {
 		"extra file": func(t *testing.T, dest string) { writeTree(t, dest, map[string]string{"notes.md": "mine\n"}) },
 		"checkout": func(t *testing.T, dest string) {
 			writeTree(t, dest, map[string]string{".git/HEAD": "ref: refs/heads/main\n"})
+		},
+		"nested checkout": func(t *testing.T, dest string) {
+			writeTree(t, dest, map[string]string{"ref/.git/HEAD": "ref: refs/heads/main\n"})
+		},
+		"empty folder": func(t *testing.T, dest string) {
+			if err := os.Mkdir(filepath.Join(dest, "drafts"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"linked file": func(t *testing.T, dest string) {
+			mine := filepath.Join(t.TempDir(), "a.md")
+			writeTree(t, filepath.Dir(mine), map[string]string{"a.md": "a\n"})
+			if err := os.Remove(filepath.Join(dest, "ref", "a.md")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(mine, filepath.Join(dest, "ref", "a.md")); err != nil {
+				t.Skip(err)
+			}
 		},
 		"linked folder": func(t *testing.T, dest string) {
 			if err := os.Symlink(t.TempDir(), filepath.Join(dest, "assets")); err != nil {
@@ -295,6 +314,29 @@ func TestInstall_FromItself(t *testing.T) {
 	for file, want := range files {
 		if data, err := os.ReadFile(filepath.Join(root, file)); err != nil || string(data) != want {
 			t.Errorf("%s = %q, %v, want %q", file, data, err, want)
+		}
+	}
+}
+
+func TestSpelledOnDisk(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"Group/Demo/SKILL.md": cleanSkill})
+	for path, want := range map[string]bool{"Group/Demo": true, "Group/demo": false, "group/Demo": false} {
+		if got := spelledOnDisk(root, filepath.Join(root, filepath.FromSlash(path))); got != want {
+			t.Errorf("%s = %v, want %v", path, got, want)
+		}
+	}
+}
+
+func TestInstall_FolderWithoutRecordInAnotherCase(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, filepath.Join(root, "Demo"), map[string]string{"SKILL.md": cleanSkill, "ref/a.md": "a\n"})
+	if _, err := os.Stat(filepath.Join(root, "demo")); err != nil {
+		t.Skip("this disk tells letter case apart")
+	}
+	for name, install := range skillInstalls(t, cleanSkill) {
+		if err := install(filepath.Join(root, "demo"), InstallOptions{SourceDir: root}); err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Errorf("%s: err = %v, want already exists", name, err)
 		}
 	}
 }

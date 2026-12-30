@@ -664,6 +664,24 @@ func TestLock_InstallKeepsAHandMadeGitFolder(t *testing.T) {
 	}
 }
 
+// --frozen only checks, so it does not add the record that a plain install adds.
+func TestLock_FrozenRefusesTheSameFolderWithoutARecord(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	records := filepath.Join(project, ".skillshare", "skills", install.MetadataFileName)
+	if err := os.Remove(records); err != nil {
+		t.Fatal(err)
+	}
+	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	frozen.AssertFailure(t)
+	frozen.AssertAnyOutputContains(t, "no install record")
+	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", "-p", "--frozen").AssertSuccess(t)
+}
+
 // git pull leaves such a folder behind when it deletes a skill's files.
 func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
 	sb := testutil.NewSandbox(t)

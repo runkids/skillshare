@@ -747,6 +747,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := install.Install(source, destPath, install.InstallOptions{
+		SourceDir:      s.cfg.EffectiveSkillsSource(),
+		Into:           body.Into,
 		SourceFollow:   s.skillsWalk().Follow,
 		Name:           body.Name,
 		Force:          body.Force,

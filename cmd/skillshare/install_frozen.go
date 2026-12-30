@@ -108,6 +108,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 		}
 	}
 	opts.Quiet = true // the rows below report each skill and agent
+	opts.KeepUnrecorded = true
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s from config...", frozenCount(checks, nil)))
 	result, err := install.InstallFromConfig(ctx, opts)
 	spinner.Stop()

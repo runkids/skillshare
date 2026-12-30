@@ -335,7 +335,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			// Exact, so a nested skill never borrows the record of a root namesake.
 			entry := store.GetExact(at)
 			pinned = (opts.Force || opts.Update) && locked != ""
-			unrecorded = !skill.Tracked && !opts.DryRun && !(pinned && opts.Force) && !IsGitRepo(destPath) &&
+			unrecorded = !skill.Tracked && !opts.DryRun && !opts.KeepUnrecorded && !(pinned && opts.Force) && !IsGitRepo(destPath) &&
 				IsUnrecordedFolder(destPath, entry, false) && (opts.Committed == nil || !opts.Committed(at))
 			if !unrecorded && (!pinned || InstalledCommit(destPath, entry) == locked) {
 				skip(skill, followed)

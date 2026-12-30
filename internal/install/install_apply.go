@@ -384,7 +384,7 @@ func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentIn
 	}
 	data, err := os.ReadFile(agentPath)
 	if unrecorded {
-		if have, haveErr := os.ReadFile(destFile); err != nil || haveErr != nil || samePath(agentPath, destFile) || !bytes.Equal(have, data) {
+		if have, haveErr := os.ReadFile(destFile); err != nil || haveErr != nil || sameDir(agentPath, destFile) || !spelledOnDisk(opts.SourceDir, destFile) || !bytes.Equal(have, data) {
 			return exists()
 		}
 	}
@@ -785,13 +785,6 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	checkSkillFile(place.work, result)
 	result.Warnings = append(result.Warnings, SubmoduleWarnings(place.work, source.authEnv())...)
 
-	// Security audit
-	if err := place.audit(source, result); err != nil {
-		return nil, err
-	}
-
-	// Write metadata with file hashes once the clone is kept, so a failed
-	// --force reinstall does not leave it on the restored skill.
 	meta := NewMetaFromSource(source)
 	meta.Layout = LayoutDirectory
 	if hash, err := getGitCommit(place.work); err == nil {
@@ -802,9 +795,16 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	if err := removeAll(filepath.Join(place.work, ".git")); err != nil {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("failed to remove the clone's .git folder: %v", err))
 	}
+
+	// Security audit
+	if err := place.audit(source, result); err != nil {
+		return nil, err
+	}
 	if err := place.publish(); err != nil {
 		return nil, err
 	}
+	// Written once the clone is kept, so a failed --force reinstall does not
+	// leave it on the restored skill.
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}

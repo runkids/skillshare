@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
@@ -32,6 +33,7 @@ func newPlacement(dest string, opts InstallOptions) (*placement, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to create temp directory: %w", err)
 	}
+	inheritGroup(temp, filepath.Dir(dest))
 	return &placement{work: filepath.Join(temp, "skill"), dest: dest, temp: temp, opts: opts}, nil
 }
 
@@ -66,12 +68,6 @@ func (p *placement) publish() error {
 	return SwapStagedIntoSource(p.opts.SourceDir, p.work, p.dest, p.opts.SourceFollow)
 }
 
-func samePath(a, b string) bool {
-	aInfo, aErr := os.Stat(a)
-	bInfo, bErr := os.Stat(b)
-	return aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo)
-}
-
 // unrecordedError refuses a folder that no install record accounts for.
 type unrecordedError struct{ error }
 
@@ -80,50 +76,79 @@ type unrecordedError struct{ error }
 // A folder installed from itself has no source to record.
 func (o InstallOptions) unrecordedConflict(destPath, from string, conflict error) error {
 	var unrecorded unrecordedError
-	if o.NoMetadata || samePath(from, destPath) || o.AuditAcceptPath != "" || !errors.As(conflict, &unrecorded) || o.checkReplacement(destPath) != nil {
+	if o.NoMetadata || sameDir(from, destPath) || !spelledOnDisk(o.SourceDir, destPath) || o.AuditAcceptPath != "" || !errors.As(conflict, &unrecorded) || o.checkReplacement(destPath) != nil {
 		return nil
 	}
 	return conflict
 }
 
-// sameSkillFolder reports whether an install left dir as it left staged. A
-// checkout is the user's own: an install keeps no .git.
+// sameSkillFolder reports whether an install left dir as it left staged, down to
+// what file hashes leave out: an update replaces the whole folder once it has a
+// record, so anything of the user's in it, such as a checkout, rules it out.
 func sameSkillFolder(staged, dir string) bool {
-	if IsGitRepo(dir) {
-		return false
-	}
-	want, err := ComputeFileHashes(staged)
+	want, err := folderShape(staged)
 	if err != nil {
 		return false
 	}
-	have, err := ComputeFileHashes(dir)
+	have, err := folderShape(dir)
 	if err != nil || !maps.Equal(want, have) {
 		return false
 	}
-	wantLinks, err := folderLinks(staged)
+	wantHashes, err := ComputeFileHashes(staged)
 	if err != nil {
 		return false
 	}
-	haveLinks, err := folderLinks(dir)
-	return err == nil && slices.Equal(wantLinks, haveLinks)
+	haveHashes, err := ComputeFileHashes(dir)
+	return err == nil && maps.Equal(wantHashes, haveHashes)
 }
 
-// folderLinks lists the links to folders below dir, which file hashes leave out.
-func folderLinks(dir string) ([]string, error) {
-	var links []string
+// folderShape lists dir and everything below it with its kind, permissions and
+// link target, without reading files: that can block, as on a pipe.
+func folderShape(dir string) (map[string]string, error) {
+	shape := map[string]string{}
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || path == dir {
+		if err != nil {
 			return err
 		}
 		info, err := d.Info()
-		if err != nil || !utils.IsLinkMode(path, info.Mode()) {
+		if err != nil {
 			return err
 		}
-		if target, err := os.Stat(path); err == nil && target.IsDir() {
-			rel, _ := filepath.Rel(dir, path)
-			links = append(links, rel)
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		mode := info.Mode()
+		switch {
+		case utils.IsLinkMode(path, mode):
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			shape[rel] = "link " + target
+		case mode.IsRegular() && utils.IsOSMetadataFile(d.Name()):
+		default:
+			shape[rel] = (mode.Type() | mode.Perm()).String()
 		}
 		return nil
 	})
-	return links, err
+	return shape, err
+}
+
+// spelledOnDisk reports whether path, below root, exists in that very spelling.
+// Many disks also open it in another letter case, but a record under a name the
+// folder does not have is lost.
+func spelledOnDisk(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	for _, name := range strings.Split(rel, string(filepath.Separator)) {
+		entries, err := os.ReadDir(root)
+		if err != nil || !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == name }) {
+			return false
+		}
+		root = filepath.Join(root, name)
+	}
+	return true
 }
