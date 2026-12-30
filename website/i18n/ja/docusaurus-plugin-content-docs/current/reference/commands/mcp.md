@@ -903,6 +903,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `mcp serve` は、Skill の同期先フォルダーにアクセスできない Agent（使い捨ての VM 上の Agent や MCP gateway の背後にある Agent など）向けの MCP サーバーで、[編集をオンにしない限り](#edit-skills-over-mcp)読み取り専用です。[Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension)
 （`io.modelcontextprotocol/skills`、SEP-2640）の `skills/list`、`skills/get`、`resources/list`、`resources/read`、`resources/directory/read` を実装しています。各 Skill は 1 つのエントリで、その URI は `skill://_team/tools/pdf/SKILL.md` のように source 内のパスに従います。エントリには frontmatter 全体と、`sha256` ダイジェストとサイズ付きのすべてのファイルが含まれます。自分のマシン上の Agent はすでに `sync` で Skill を受け取っているため、それらを `mcp serve` にも接続すると各 Skill が二重に表示されます。
 
+追跡対象リポジトリのルートにある Skill は例外です。フォルダー名の先頭の `_` は Skill 名に使えないため、`skill://_rodboev-pr/pr/SKILL.md` のように名前を追加します。入れ子の Skill は元のパスを使います。`pr/` にも Skill がある場合はそちらを優先し、ルートの Skill をスキップします。
+
 `resources/list` は、提供する `SKILL.md` の frontmatter の名前と説明を一覧表示します。
 `directoryRead: true` により、client は `resources/directory/read`（`uri`、任意の `cursor`）で
 `skill://_team/tools/pdf` のような Skill のルートとそのサブディレクトリを参照できます。応答の `resources` は直下の項目のみで、
@@ -917,7 +919,7 @@ MIME タイプが `inode/directory` の空ディレクトリも含みます。�
   は、sync mode にかかわらず、その target の `include`/`exclude` フィルターと frontmatter の `targets` を適用します。Skill は常に source から取得されます。Skill がオフになっている target を指定するとエラーになります。
 - **スキップされる Skill。** 次の場合、Skill は stderr に警告を出してスキップされます。`SKILL.md`
   がリンクである、または frontmatter で始まっていない場合。`name` が Agent Skills の命名規則に違反している、
-  またはディレクトリ名と異なる場合（`install --name` の後など）。説明がない、または 1,024 文字を超える場合、
+  またはディレクトリ名と異なる場合（`install --name` の後など。上記の追跡対象リポジトリのルートは例外です）。説明がない、または 1,024 文字を超える場合、
   あるいは `compatibility` が空または 500 文字を超える場合。ファイルが 512 個を超える、または 16 MiB を超える場合。
   提供されないネストした Skill を含む場合。
   `skillshare mcp serve --check` は、同じ選択フラグでそれらの Skill と理由を一覧表示し、提供せずに終了します。

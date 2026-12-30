@@ -1031,6 +1031,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 전체 frontmatter와 함께 모든 파일이 `sha256` digest 및 크기와 함께 제공됩니다.
 내 컴퓨터의 Agent는 이미 `sync`로 skill을 받으므로, 여기에 `mcp serve`까지 연결하면 각 skill이 두 번 보입니다.
 
+추적하는 저장소의 최상위 스킬은 예외입니다. 폴더 이름의 첫 글자 `_`는 스킬 이름에 사용할 수 없으므로 `skill://_rodboev-pr/pr/SKILL.md`처럼 이름을 덧붙입니다. 하위 스킬은 기존 경로를 유지합니다. `pr/`에도 스킬이 있으면 하위 스킬이 이 주소를 사용하고 최상위 스킬은 건너뜁니다.
+
 `resources/list`는 제공되는 `SKILL.md`의 frontmatter 이름과 설명을 나열합니다.
 `directoryRead: true`로 client는 `resources/directory/read`(`uri`, 선택 사항인 `cursor`)를 통해
 `skill://_team/tools/pdf` 같은 skill 루트와 그 하위 디렉터리를 탐색할 수 있습니다. 응답의 `resources`는 바로 아래 항목만 포함하며,
@@ -1052,7 +1054,7 @@ Claude Code(v2.1.332)는 skill 목록을 요청할 때만 extension을 선언하
   skill은 항상 source에서 가져옵니다. skills가 꺼진 target을 지정하면 오류입니다.
 - **건너뛰는 skill.** 다음 경우 skill은 stderr에 경고를 출력하고 건너뜁니다: `SKILL.md`가 링크이거나
   frontmatter로 시작하지 않을 때, `name`이 Agent Skills 명명 규칙을 어기거나 디렉터리 이름과 다를 때
-  (예: `install --name` 이후), description이 없거나 1,024자를 넘을 때, `compatibility`가 비어 있거나 500자를 넘을 때,
+  (예: `install --name` 이후, 위에서 설명한 추적 저장소 최상위 스킬은 제외), description이 없거나 1,024자를 넘을 때, `compatibility`가 비어 있거나 500자를 넘을 때,
   파일이 512개 또는 16 MiB를 넘을 때, 제공되지 않는 중첩 skill을 포함할 때.
   `skillshare mcp serve --check`는 같은 선택 플래그로 그런 skill과 사유를 나열하고, 서버를 시작하지 않고 종료합니다.
 - **변경 사항.** source는 최대 5초마다 다시 읽으므로 `install`, `update`, `enable`, `disable`이

@@ -129,6 +129,39 @@ func TestBuild_ServesTrackedRootUnderItsSkillName(t *testing.T) {
 	}
 }
 
+func TestBuild_TrackedRootResources(t *testing.T) {
+	for _, resource := range []string{"pr", "pr/notes.md", "notes.md"} {
+		t.Run(resource, func(t *testing.T) {
+			src := t.TempDir()
+			root := filepath.Join(src, "_repo")
+			writeFile(t, filepath.Join(root, "SKILL.md"), skillMD("pr"))
+			writeFile(t, filepath.Join(root, ".git"), "gitdir: /private/checkout")
+			writeFile(t, filepath.Join(root, resource), "notes")
+
+			c, err := (&Builder{Source: src}).Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			const base = "skill://_repo/pr/"
+			s := find(c, base+"SKILL.md")
+			if s == nil {
+				t.Fatalf("ordinary resource blocked root: %v", c.Skipped)
+			}
+			if data, err := c.Read(base + resource); err != nil || string(data) != "notes" {
+				t.Fatalf("read resource: %q, %v", data, err)
+			}
+			for _, f := range s.Resources {
+				if f.URI == base+".git" {
+					t.Error("gitdir file in manifest")
+				}
+			}
+			if _, err := c.Read(base + ".git"); err == nil {
+				t.Error("gitdir file readable")
+			}
+		})
+	}
+}
+
 func uris(c *Catalog) []string {
 	out := make([]string, len(c.Skills))
 	for i, s := range c.Skills {

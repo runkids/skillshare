@@ -82,8 +82,11 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   direct children in `resources`, including empty directories (`inode/directory`).
   Directory URIs have no trailing slash; unknown directories and files return `-32602`.
   Both listings return at most 100 resources in URI order; continue with `nextCursor` as `cursor`.
+  A tracked repo's top-level skill uses `skill://_repo/<name>/SKILL.md` because the checkout
+  folder starts with `_`. Nested skills keep their source paths. If a nested skill already
+  occupies that address, the top-level skill is skipped.
   Skipped skills (`SKILL.md` a link or not starting with frontmatter, name not matching
-  its directory, description missing or over 1,024 characters, compatibility empty or over 500, over 512 files/16 MiB) are
+  its directory except for tracked roots, description missing or over 1,024 characters, compatibility empty or over 500, over 512 files/16 MiB) are
   listed on stderr; `--check` lists them without serving. `--http` on a non-loopback address requires `SKILLSHARE_MCP_TOKEN` and, by default, `--tls-cert`/`--tls-key` (or bind loopback behind a TLS proxy). On a trusted private network, explicitly opt in to plain HTTP with `--http-allow-insecure`; this logs a startup warning and still requires the token. Cross-origin browser requests to the MCP endpoint are refused.
   Do not connect local Agents that already sync skills; they would see each skill twice.
   Connect one with `mcp add skillshare --target CLIENT --sync -- skillshare mcp serve`, or a
