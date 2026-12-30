@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus, Target as TargetIcon } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { api, type Target } from '../api/client';
 import { isPiTarget } from '../api/piExtensions';
 import { isOmpTarget } from '../api/ompExtensions';
@@ -9,6 +9,7 @@ import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import SourcePicture from '../components/SourcePicture';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AddTargetDialog from '../components/targets/AddTargetDialog';
@@ -152,11 +153,7 @@ export default function TargetsPage() {
 
   return (
     <div className="animate-page-in">
-      <PageHeader
-        title={t('targets.title')}
-        subtitle={t('targets.subtitle')}
-        actions={<span data-tour="targets-grid">{addButton}</span>}
-      />
+      <PageHeader title={t('targets.title')} subtitle={t('targets.subtitle')} actions={addButton} />
 
       {isPending ? (
         <PageSkeleton />
@@ -166,9 +163,9 @@ export default function TargetsPage() {
         </div>
       ) : targets.length === 0 ? (
         <EmptyState
-          icon={TargetIcon}
+          picture={<SourcePicture kind="targets" />}
           title={t('targets.emptyTitle')}
-          description={t('targets.emptyDescription')}
+          pictureText={t('targets.picture')}
           action={addButton}
         />
       ) : (

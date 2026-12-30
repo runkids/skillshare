@@ -163,7 +163,7 @@ export default function LogPage() {
       />
       <SettingsTabs current="log" />
 
-      <div className="flex flex-wrap items-center gap-2.5" data-tour="log-filters">
+      <div className="flex flex-wrap items-center gap-2.5">
         <label className="ss-inp w-[210px]">
           <Search size={15} className="text-ink-3" />
           <input

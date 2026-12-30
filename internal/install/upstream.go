@@ -135,12 +135,25 @@ func RecordUpstream(sourceDir, repoURL, branch string, current []string) ([]NewU
 	for _, p := range store.NewUpstreamPaths(repoURL, branch, current) {
 		fresh = append(fresh, NewUpstreamSkill{RepoURL: repoURL, Branch: branch, Path: p})
 	}
-	if store.SetBaseline(repoURL, branch, current) {
+	changed := store.SetBaseline(repoURL, branch, current)
+	if store.dropReplacedBaselines(repoURL) || changed {
 		if err := store.Save(sourceDir); err != nil {
 			return fresh, err
 		}
 	}
 	return fresh, nil
+}
+
+// dropReplacedBaselines drops the baselines of the same repository under another
+// URL that no installed skill belongs to. One may hold a login that the user
+// replaced by installing again from repoURL.
+func (s *MetadataStore) dropReplacedBaselines(repoURL string) bool {
+	had := len(s.Baselines)
+	s.Baselines = slices.DeleteFunc(s.Baselines, func(b *SourceBaseline) bool {
+		return sameCloneURL(b.RepoURL, repoURL) && !repoURLsMatch(b.RepoURL, repoURL) &&
+			len(s.installedFrom(b.RepoURL, b.Branch)) == 0
+	})
+	return len(s.Baselines) != had
 }
 
 // pruneBaselines drops the baselines no installed skill belongs to, so a

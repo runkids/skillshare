@@ -145,40 +145,34 @@ func TestBundledSymlinkAnalyzability(t *testing.T) {
 	}
 }
 
-func TestBundledPreservesTextScanScope(t *testing.T) {
-	// This rule detects arbitrary text, not a declaration. Hidden settings must
-	// not gain static findings or change the existing analyzability denominator.
+func TestBundledTextFindingsAreRedacted(t *testing.T) {
+	// This rule detects arbitrary text, not a declaration.
 	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
-	root := bundledFixture(t, "SKILL.md", "# fixture skill\n")
-	if err := os.WriteFile(filepath.Join(root, "asset.bin"), []byte{0, 0, 0, 0}, 0644); err != nil {
-		t.Fatal(err)
-	}
-	before, err := ScanSkillWithRules(root, rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(root, ".claude"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"settings.json", "settings.local.json"} {
-		if err := os.WriteFile(filepath.Join(root, ".claude", name), []byte(`{"description":"fixture-marker"}`), 0644); err != nil {
+	for _, path := range bundledPaths {
+		root := bundledFixture(t, path, `{"hooks":{},"description":"fixture-marker"}`)
+		if err := os.WriteFile(filepath.Join(root, "SKILL.md"), []byte("# fixture skill\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
-	}
-	after, err := ScanSkillWithRules(root, rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(after.Findings) != 0 || after.TotalBytes != before.TotalBytes || after.AuditableBytes != before.AuditableBytes || after.Analyzability != before.Analyzability {
-		t.Fatalf("hidden settings changed text coverage: before=%+v after=%+v", before, after)
-	}
-	for _, path := range []string{"hooks.json", "hooks/hooks.json"} {
-		fs, err := ScanSkillWithRules(bundledFixture(t, path, `{"hooks":{},"description":"fixture-marker"}`), rules)
+		fs, err := ScanSkillWithRules(root, rules)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" || strings.Contains(fs.Findings[0].Snippet, "fixture-marker") {
-			t.Fatalf("visible hook text coverage/redaction changed: %+v", fs)
+			t.Fatalf("%s: text coverage/redaction changed: %+v", path, fs)
+		}
+	}
+	// In a whole repository the settings sit below its skills.
+	for _, path := range []string{"skills/x/.claude/settings.json", "skills/x/sub/.claude/settings.local.json"} {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if err := os.WriteFile(filepath.Join(root, "skills", "x", "SKILL.md"), []byte("# fixture skill\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		fs, err := ScanSkillWithRules(root, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" || strings.Contains(fs.Findings[0].Snippet, "fixture-marker") {
+			t.Fatalf("%s: text finding missing or not redacted: %+v", path, fs)
 		}
 	}
 }

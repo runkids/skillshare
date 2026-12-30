@@ -19,6 +19,7 @@ import { plural, useT } from '../../i18n';
 import { copyText } from '../../lib/copyText';
 import { relativeTo, shortenHome } from '../../lib/paths';
 import Button from '../Button';
+import HookPicture from './HookPicture';
 import ConfirmDialog from '../ConfirmDialog';
 import IconButton from '../IconButton';
 import EmptyState from '../EmptyState';
@@ -463,7 +464,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
                 onFix={setFixing}
               />
             ) : (
-              <p className="text-[13px] text-ink-3">{t('hooks.emptyHint')}</p>
+              <p className="text-[13px] text-ink-3">{t('hooks.empty')}</p>
             )}
             <Button
               className="flush mt-3 self-start"
@@ -488,9 +489,9 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           />
         ) : (
           <EmptyState
-            icon={Webhook}
+            picture={<HookPicture />}
             title={t('hooks.empty')}
-            description={t('hooks.emptyHint')}
+            pictureText={t('hooks.emptyHint')}
             action={
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={() => setImporting(true)}>

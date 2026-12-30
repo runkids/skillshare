@@ -35,6 +35,7 @@ import { parseSkillMarkdown } from '../lib/frontmatter';
 import { parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
 import type { SkillsAddCommand } from '../lib/skillsAddCommand';
 import Switch from './Switch';
+import TrackScene from './TrackScene';
 import CodeView from './CodeView';
 import MarkdownView, { ViewToggle } from './MarkdownView';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -89,8 +90,8 @@ const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
   preview: '!max-w-[640px]',
-  blocked: '!max-w-[600px]',
-  warnings: '!max-w-[600px]',
+  blocked: '!max-w-[860px]',
+  warnings: '!max-w-[860px]',
   kind: '!max-w-[460px]',
   folder: '!max-w-[560px]',
 };
@@ -1182,6 +1183,9 @@ export default function InstallDialog({
                 {t('install.url.track')}
               </span>
               <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+              <div className="mt-2.5">
+                <TrackScene track={track} agents={isAgent} />
+              </div>
             </div>
           </div>
         )}
