@@ -435,6 +435,8 @@ A uv, pipx or pip install gets its installer's command as its Next line, such as
 
 In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The JSON check is `config_unknown_keys`.
 
+In global mode, `skillshare doctor` warns when a setting in `sources` overrides a legacy key. Update the nested value and remove the redundant key. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
+
 Use `--json` for machine-readable output in CI pipelines and automation:
 
 ```bash

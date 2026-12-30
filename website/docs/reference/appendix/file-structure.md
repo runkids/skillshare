@@ -123,8 +123,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # Optional; defaults to <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -309,7 +310,7 @@ Agents are a separate resource kind from skills. They live in a sibling source d
 .skillshare/agents/               # Project mode
 ```
 
-The agents source is created by the first command that adds an agent, not by `skillshare init`. You can override the global location with the `agents_source` config field; project mode always uses `.skillshare/agents/`.
+The first command that adds an agent creates the directory. Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
 
 ### Agent file format
 

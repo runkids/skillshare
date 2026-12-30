@@ -76,8 +76,6 @@ targets:
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source ディレクトリ（Skill を編集する場所）
-source: ~/.config/skillshare/skills
 
 # Skill の Source 直下のディレクトリリンクをたどる（オプトイン）
 # follow_source_links: true
@@ -122,11 +120,10 @@ skills:
 # commit/push/pull 対象のディレクトリ（skills がデフォルト、agents、extras、root）
 # git_root: skills
 
-# カスタム agents Source（オプション、デフォルトの場所を上書き）
-agents_source: ~/my-agents
-
-# カスタム extras Source（オプション、デフォルトの場所を上書き）
-extras_source: ~/my-extras
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # 任意のディレクトリに Sync する非 Skill リソース
 extras:
@@ -690,23 +687,25 @@ v0.16.2 以降、インストール済み Skill のエントリは `config.yaml`
 `.skillshare-meta.json`）からの移行は、初回実行時に自動的に行われます。
 :::
 
-### `agents_source` {#agents-source}
+### `sources.agents` {#agents-source}
 
-Agent 用のカスタム Source ディレクトリ。デフォルトの `~/.config/skillshare/agents/` を上書きします。
+グローバル設定では、`config.yaml` の `sources.agents` を変更すると、既定の `~/.config/skillshare/agents/` から場所を変更できます。`agents_source` より優先されます。 プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。
+
+v0.19.16 以降、グローバル設定はソースごとに判定されます。左の値が空でなければ優先され、未設定または空なら右の旧キーが使われます。既存の設定を移行する必要はありません。
+
+| 優先 | 旧キー |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+例えば `agents_source: ~/my-agents` を移行する場合、`skillshare init` が作成した `sources` 内の他の項目は残し、次のように `agents` を変更してトップレベルの `agents_source` を削除します。両方に値があると、`skillshare doctor` が旧キーは無視されると警告します。
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
 ```
-
-設定すると、すべての Agent がデフォルトの代わりにこのディレクトリから読み込まれます。`~` の展開に
-対応しています。
-
-デフォルト: `~/.config/skillshare/agents/`（自動検出されるため、カスタムの場所を使いたい場合を
-除き明示的に設定する必要はありません）。
-
-:::note グローバルモードのみ
-プロジェクトモードは常に `.skillshare/agents/` を使用し、`agents_source` には対応していません。
-:::
 
 Agent ファイルフォーマット、Sync の挙動、対応する Target の詳細は [Agents](/docs/understand/agents)
 を参照してください。
