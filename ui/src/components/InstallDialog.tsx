@@ -505,8 +505,7 @@ export default function InstallDialog({
       setSource(from);
       setFound({ source: from, items });
       const preselected =
-        requestedSkills(named, from, items) ??
-        items.filter((i) => !isDiscoveredInstalled(from, i));
+        requestedSkills(named, from, items) ?? items.filter((i) => !isDiscoveredInstalled(from, i));
       setSelected(new Set(preselected.map((i) => i.path)));
       setFilter('');
       setTab('url');
